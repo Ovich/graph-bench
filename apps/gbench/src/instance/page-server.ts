@@ -3,7 +3,7 @@
 import { basename } from "node:path";
 import type { InstanceState } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
-import linkUsedHtml from "@graph-bench/page/src/link-used.html";
+import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
 import packageJson from "../../package.json";
 import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 

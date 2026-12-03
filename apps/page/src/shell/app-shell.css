@@ -39,6 +39,10 @@
 	gap: 6px;
 	font: 12px var(--mono);
 }
+/* Before `.tb .inst b`: the lower specificity first (Biome noDescendingSpecificity). */
+.empty b {
+	color: var(--ink);
+}
 .tb .inst b {
 	font: 600 13px var(--sans);
 	letter-spacing: -0.01em;
@@ -146,9 +150,6 @@
 	color: var(--mute);
 	line-height: 1.7;
 	font-size: 13px;
-}
-.empty b {
-	color: var(--ink);
 }
 .empty .cmd {
 	color: var(--ink);
