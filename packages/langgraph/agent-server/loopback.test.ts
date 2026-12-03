@@ -1,6 +1,6 @@
 // The loopback rule (grounding#D10, #1118): a bare port finds a server on `::1` only and one on `127.0.0.1` only.
 import { afterAll, expect, test } from "bun:test";
-import { AgentServer } from ".";
+import { AgentServer, MalformedServerAddress } from ".";
 
 const scratchServers: Array<{ stop(force?: boolean): void }> = [];
 afterAll(() => {
@@ -39,4 +39,18 @@ test.each([
 test("a port nothing listens on is refused within its bound", async () => {
 	const server = await AgentServer.connect("4173", { timeoutMs: 1_000 });
 	expect(server).toMatchObject({ ok: false, why: "refused" });
+});
+
+test("host:port without a scheme reads as http://host:port", async () => {
+	scratchAgentServer("127.0.0.1", 4180);
+	const server = await AgentServer.connect("localhost:4180", {
+		timeoutMs: 3_000,
+	});
+	expect(server.ok).toBe(true);
+});
+
+test("a value that is no server address is refused as malformed, never as unreachable", async () => {
+	await expect(
+		AgentServer.connect("localhost:not-a-port"),
+	).rejects.toBeInstanceOf(MalformedServerAddress);
 });

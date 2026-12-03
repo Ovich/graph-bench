@@ -1,6 +1,6 @@
 // gbench's entry (grounding §3): reads the verb and hands it to its feature.
 import { basename, resolve } from "node:path";
-import { doctor, doctorText } from "./doctor";
+import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { Instance, SERVE_VERB, serveInstance } from "./instance";
 import { EXIT, type Outcome, printOutcome } from "./lib/cli-output";
 import { closestName, usageText, verbTable } from "./lib/verb-table";
@@ -70,7 +70,14 @@ async function doctorOutcome(
 		return refusal("doctor", address, "--url needs a URL or a port", [
 			"gbench doctor --url http://localhost:2024",
 		]);
-	const report = await doctor(folder, { url });
+	const report = await doctor(folder, { url }).catch((error: unknown) => {
+		if (error instanceof MalformedServerAddress) return error;
+		throw error;
+	});
+	if (report instanceof MalformedServerAddress)
+		return refusal("doctor", address, report.message, [
+			"gbench doctor --url http://localhost:2024",
+		]);
 	return {
 		kind: "doctor",
 		address,

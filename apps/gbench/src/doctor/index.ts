@@ -7,6 +7,9 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
+
+export { MalformedServerAddress } from "@graph-bench/langgraph";
+
 import { Instance } from "../instance";
 
 export type ServerFinding =

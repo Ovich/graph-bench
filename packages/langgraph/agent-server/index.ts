@@ -51,12 +51,33 @@ type CandidateOutcome =
 
 const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
 
+/** The value is none of a port, `host:port` or an http(s) URL. */
+export class MalformedServerAddress extends Error {
+	constructor(readonly typed: string) {
+		super(
+			`not a server address: ${typed} (a port, host:port, or an http(s) URL)`,
+		);
+	}
+}
+
+/** An http(s) URL as given; `host:port` (`localhost:2024`, `[::1]:2024`) read as `http://host:port`. */
+function serverUrlOf(typed: string): URL {
+	const withScheme = /^https?:\/\//i.test(typed)
+		? typed
+		: /^(\[[0-9a-f:]+\]|[\w.-]+):\d+\/?$/i.test(typed)
+			? `http://${typed}`
+			: undefined;
+	if (withScheme === undefined || !URL.canParse(withScheme))
+		throw new MalformedServerAddress(typed);
+	return new URL(withScheme);
+}
+
 /** A bare port, or a URL on a loopback host, tries every loopback host, the given one first (#1118). */
 function candidateUrls(urlOrPort: string): string[] {
 	const trimmed = urlOrPort.trim();
 	if (/^\d+$/.test(trimmed))
 		return loopbackHosts.map((host) => `http://${host}:${trimmed}`);
-	const url = new URL(trimmed);
+	const url = serverUrlOf(trimmed);
 	const base = `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, "")}`;
 	if (!loopbackHosts.includes(url.hostname)) return [base];
 	const others = loopbackHosts
