@@ -10,9 +10,9 @@ A Bun workspace: `apps/gbench` (the CLI and the instance, one `bun build --compi
 
 ## Layout
 
-1. **MUST name folders after the product's features, the same name in `apps/gbench/src/` and `apps/page/src/` (`instance/`, `doctor/`, `shell/`, `theme/`, later `attach/`, `runs/`, `traces/`…), each with `index.ts` as its only entry; `lib/` holds only what names no product concept.** Layer folders (`cli/`, `services/`, `utils/`) hide where a feature lives. Plan `grounding#D13`.
-2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, trace), naming nothing of graph-bench's surfaces; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.
-3. **MUST NOT couple graph-bench to the project it attaches to: nothing in the workspace imports `examples/` or `probes/`, and the examples import nothing of the repository.** graph-bench attaches by URL and LangSmith's standard variables, as LangGraph Studio does; an example that leans on our code proves nothing about a stranger's project.
+1. **MUST name folders after the product's features, the same name in `apps/gbench/src/` and `apps/page/src/` (`instance/`, `doctor/`, `shell/`, `theme/`, later `attach/`, `runs/`, `calls/`…), each with `index.ts` as its only entry; `lib/` holds only what names no product concept.** Layer folders (`cli/`, `services/`, `utils/`) hide where a feature lives. Plan `grounding#D13`.
+2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, stream), naming nothing of graph-bench's surfaces; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.
+3. **MUST NOT couple graph-bench to the project it attaches to: nothing in the workspace imports `examples/` or `probes/`, and the examples import nothing of the repository.** graph-bench attaches by URL and the Agent Server's API and streams, as LangGraph Studio does; an example that leans on our code proves nothing about a stranger's project.
 
 ## Making things
 

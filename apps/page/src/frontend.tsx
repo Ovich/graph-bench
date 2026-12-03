@@ -11,7 +11,8 @@ import { AppShell } from "./shell";
 import { applyPreferredTheme } from "./theme";
 
 applyPreferredTheme();
-const elem = document.getElementById("root")!;
+const elem = document.getElementById("root");
+if (!elem) throw new Error("index.html has no #root element");
 const app = (
 	<StrictMode>
 		<AppShell />
