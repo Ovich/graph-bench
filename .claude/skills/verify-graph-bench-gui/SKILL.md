@@ -9,7 +9,7 @@ You are the quality owner of graph-bench's page, and of this skill. Its consumer
 
 ## Run the app
 
-Through the `run-graph-bench` skill (`.claude/skills/run-graph-bench/SKILL.md`), which builds the binary (`bun build --compile apps/gbench/src/main.ts`, as CI does) into `$S/bin/gbench.exe`. In the paired walk the CLI verifier runs it and posts the link; this verifier only opens it. Alone, run it yourself.
+Through the `run-graph-bench` skill (`.claude/skills/run-graph-bench/SKILL.md`), which builds the binary (`bun run build`, as the README and CI do) into `$S/bin/gbench.exe`. In the paired walk the CLI verifier runs it and posts the link; this verifier only opens it. Alone, run it yourself.
 
 What the page meets (proven by sprint 1's shakedown, 2026-12-04):
 
