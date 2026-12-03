@@ -25,6 +25,8 @@ Both take under 5 s; the binary is about 115 MB. A command the README lacks or t
 - sh: `S=$(cygpath -u "<S>"); export HOME="$S/home" USERPROFILE="$S/home" NO_COLOR=1 COLUMNS=100 PATH="$S/bin:$PATH"`. **The POSIX form is required**: a `C:/…` entry in `PATH` splits on its colon and `gbench` is not found (exit 127).
 - PowerShell: `$env:HOME="$S\home"; $env:USERPROFILE="$S\home"; $env:NO_COLOR='1'; $env:COLUMNS='100'; $env:PATH="$Sin;$env:PATH"`
 
+**The swarm board's CLI reads its store from the real `HOME`**: run every `swarm.mjs` call from `C:/graph-bench` in a shell where `HOME` was not moved (a subshell for the `gbench` calls), else it answers `unknown member`.
+
 List the person's real `~/.graph-bench` before and after (`find "$USERPROFILE/.graph-bench" -exec stat -c '%n %Y %s' {} \;`, run before `HOME` is moved): it must not change. It may already hold a record from a builder's run; only a change during the pass counts.
 
 ## 3. The servers (when the scope needs them)
