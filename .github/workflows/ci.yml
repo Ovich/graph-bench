@@ -73,8 +73,9 @@ jobs:
           bun run --filter '@graph-bench/page' build
           bun build --compile apps/gbench/src/main.ts --outfile gbench
       - name: the binary runs
-        run: timeout 30 "./${{ matrix.bin }}" --help
-      - uses: actions/upload-artifact@v5
+        timeout-minutes: 1
+        run: '"./${{ matrix.bin }}" --help'
+      - uses: actions/upload-artifact@v6
         with:
           name: gbench-${{ runner.os }}
           path: ${{ matrix.bin }}
@@ -98,7 +99,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: bun install --frozen-lockfile
       - name: build the binary
         run: |
@@ -118,7 +119,7 @@ jobs:
             nohup uv run --with "langgraph-cli[inmem]" langgraph dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
           fi
           for _ in $(seq 1 90); do
-            curl -sf "http://127.0.0.1:${{ matrix.port }}/ok" > /dev/null && exit 0
+            curl -sf "http://localhost:${{ matrix.port }}/ok" > /dev/null && exit 0
             sleep 2
           done
           cat "$RUNNER_TEMP/server.log"; echo "::error::${{ matrix.example }}'s langgraph dev did not answer /ok within 180 s"; exit 1
