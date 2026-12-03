@@ -1,0 +1,108 @@
+{
+  "values": {
+    "messages": [
+      {
+        "content": "Which lamp was cleaned first? One short sentence.",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "human",
+        "name": null,
+        "id": "266e1f67-4911-41bb-95a4-e9786065ce19"
+      },
+      {
+        "content": [
+          {
+            "signature": "CAQSgAYKEAgUGAI4AUIIdGhpbmtpbmcSDNrUtrod4ck0zQ4Y/BoMoOIeQppTIRsCAxn3IjDfsewzzMS3OVLt/bIPQG9pl8z+eNPnMJ9cbu1IDjDhJTF6v0L3ewNYxz4eldRG4+EqnQU6S2ueeJ2yATFBc8eELxTuEN0EzNreULLbZrMMxqx+hTHKmnOZOhhdMwYYcEpzTgnTjwGbZSnyJnrC4dNJQ4HY09IYXufmLrZKbSEKqJTir0MW3g5rTo0FmFja97gHgc/N/nOAmDMv68Fr4/+NLAox6MUrRlVq8ZfDQVVvdQVSk6R1I/z6FvBlhoIGKibHjEeJcWjzOtSSUanqFnN4iXRdHcNmWlxYYq9onhkywuc+znwXdQJ4/WCS9P6HwN1PpekCVQIqCvZa0gtpv33mOYH56d7nYIw2rAT2M6Vs1ZsmH/FaOWDJ2q3Tk80HubikDr0pzJb9LzVcWr3hwDMXOFGwWDJnd3amIziRQFsphCM5u6Nd74K+Ty8z4ArPLqgW/Is1M7A0/5H3TzGxdYSe3bIYysWc1QVwdO6xQC9V9SEwU3K2oNAC4gykIZ4rjon5URxOUgW6tzy9rY+Atir448sF5/2C4CBcwhOI+0ND/o/O08/TWqyE3ckRuftP3tTQQbw6m9mEDL/84P0dwpQuHpDjbLTTM7Q1f6zzLCkBcJ13+l/pr+3HIAqxI9oj6+Jf/8eZFgWXtpMmccZ6bqvCBD98kpNCpYnCB5LF69iuvqj1ALB0KV186+7McbUBpYIE/yZeNyVFHU5h1N5jFDL5w5Ys9KKGsIGUox+CI8LMGdY8pA4u6DIJ3W6uVEI03SENHd56ITqxPBnFUUG6ePvi81QtSatY+S1p1bc/fVX6ZadMO/6bbHgICFNvpMMGI/cjczbTy2nn28kEr5EJNChvDVkLCkfVAlAL/iv2uIWMHNvPYdmq2T2Mho62eNE3omBEFI97bYPt89TJCMpNWQZUqT+k3+v6hZoi4RQB9cOaC4bZYBfrjFHiV1VSCWdOSVcYAQ==",
+            "thinking": "",
+            "type": "thinking"
+          }
+        ],
+        "additional_kwargs": {},
+        "response_metadata": {
+          "id": "msg_011ChfbeaAFLJeeBkrtDSMRk",
+          "container": null,
+          "diagnostics": null,
+          "model": "claude-haiku-5-5",
+          "stop_details": null,
+          "stop_reason": "max_tokens",
+          "stop_sequence": null,
+          "usage": {
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 13581,
+              "ephemeral_5m_input_tokens": 2023
+            },
+            "cache_creation_input_tokens": 15604,
+            "cache_read_input_tokens": 0,
+            "inference_geo": "global",
+            "input_tokens": 24,
+            "output_tokens": 64,
+            "output_tokens_details": {
+              "thinking_tokens": 64
+            },
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard"
+          },
+          "model_name": "claude-haiku-5-5",
+          "model_provider": "anthropic",
+          "finish_reason": "max_tokens",
+          "normalized_finish_reason": "length",
+          "finish_state": "complete"
+        },
+        "type": "ai",
+        "name": null,
+        "id": "lc_run--01a23e11-b1b7-735d-8ee0-84e9aa0a0949-0",
+        "tool_calls": [],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 15628,
+          "output_tokens": 64,
+          "total_tokens": 15692,
+          "input_token_details": {
+            "cache_creation": 0,
+            "cache_read": 0,
+            "ephemeral_5m_input_tokens": 2023,
+            "ephemeral_1h_input_tokens": 13581
+          },
+          "output_token_details": {
+            "reasoning": 64
+          }
+        }
+      }
+    ]
+  },
+  "next": [],
+  "tasks": [],
+  "metadata": {
+    "step": 1,
+    "parents": {},
+    "langgraph_version": "1.2.25",
+    "langgraph_host": "self-hosted",
+    "langgraph_plan": "enterprise",
+    "user_id": "",
+    "run_attempt": 1,
+    "assistant_id": "0996f1d3-bb23-5016-ae7c-1b04f77b8588",
+    "thread_id": "01a23e11-b1a9-7233-bd2b-91ca632785a3",
+    "langgraph_api_version": "0.19.3",
+    "langgraph_graph_load_ms": 0.05,
+    "graph_id": "unstreamed",
+    "created_by": "system",
+    "langgraph_api_url": "http://127.0.0.1:2025",
+    "source": "loop",
+    "run_id": "01a23e11-b1ac-71e7-bc0d-3392cef8d673"
+  },
+  "created_at": "2026-12-03T22:41:17.752132+00:00",
+  "checkpoint": {
+    "checkpoint_id": "1f1ef6aa-74ba-68e7-8001-44337f1fd587",
+    "thread_id": "01a23e11-b1a9-7233-bd2b-91ca632785a3",
+    "checkpoint_ns": ""
+  },
+  "parent_checkpoint": {
+    "checkpoint_id": "1f1ef6aa-6af2-6702-8000-937b5d3fe3d5",
+    "thread_id": "01a23e11-b1a9-7233-bd2b-91ca632785a3",
+    "checkpoint_ns": ""
+  },
+  "interrupts": [],
+  "checkpoint_id": "1f1ef6aa-74ba-68e7-8001-44337f1fd587",
+  "parent_checkpoint_id": "1f1ef6aa-6af2-6702-8000-937b5d3fe3d5"
+}

@@ -17,3 +17,4 @@ probes/**/__pycache__/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+probes/**/__pycache__/

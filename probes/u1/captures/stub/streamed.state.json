@@ -1,0 +1,72 @@
+{
+  "values": {
+    "messages": [
+      {
+        "content": "Which lamp was cleaned first? One short sentence.",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "human",
+        "name": null,
+        "id": "c122a019-5701-4947-a8d4-1e8f102677f5"
+      },
+      {
+        "content": "The stub answers in six tokens.",
+        "additional_kwargs": {},
+        "response_metadata": {
+          "model_name": "claude-haiku-5-5",
+          "model_provider": "anthropic",
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "finish_reason": "end_turn",
+          "normalized_finish_reason": "stop",
+          "finish_state": "complete"
+        },
+        "type": "ai",
+        "name": null,
+        "id": "lc_run--01a23e11-52b2-76ce-8e00-c619f905789f",
+        "tool_calls": [],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 0,
+          "output_tokens": 6,
+          "total_tokens": 6,
+          "input_token_details": {}
+        }
+      }
+    ]
+  },
+  "next": [],
+  "tasks": [],
+  "metadata": {
+    "step": 1,
+    "parents": {},
+    "langgraph_version": "1.2.25",
+    "langgraph_host": "self-hosted",
+    "langgraph_plan": "enterprise",
+    "user_id": "",
+    "run_attempt": 1,
+    "assistant_id": "902cb374-de91-57dd-921a-646ce097a765",
+    "thread_id": "01a23e11-529c-7571-9269-e1d44ec76e73",
+    "langgraph_api_version": "0.19.3",
+    "langgraph_graph_load_ms": 0.06,
+    "graph_id": "streamed",
+    "created_by": "system",
+    "langgraph_api_url": "http://127.0.0.1:2025",
+    "source": "loop",
+    "run_id": "01a23e11-52a0-754d-8c6b-54128a048d9a"
+  },
+  "created_at": "2026-12-03T22:40:53.017990+00:00",
+  "checkpoint": {
+    "checkpoint_id": "1f1ef6a9-88d8-6782-8001-6b923cda9acc",
+    "thread_id": "01a23e11-529c-7571-9269-e1d44ec76e73",
+    "checkpoint_ns": ""
+  },
+  "parent_checkpoint": {
+    "checkpoint_id": "1f1ef6a9-82f8-61d6-8000-73b336a9d3b0",
+    "thread_id": "01a23e11-529c-7571-9269-e1d44ec76e73",
+    "checkpoint_ns": ""
+  },
+  "interrupts": [],
+  "checkpoint_id": "1f1ef6a9-88d8-6782-8001-6b923cda9acc",
+  "parent_checkpoint_id": "1f1ef6a9-82f8-61d6-8000-73b336a9d3b0"
+}

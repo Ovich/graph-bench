@@ -1,0 +1,9 @@
+{
+  "dependencies": ["../../../examples/py-graph"],
+  "graphs": {
+    "agent": "../../../examples/py-graph/src/agent/graph.py:graph"
+  },
+  "http": {
+    "configurable_headers": { "include": ["user-agent", "origin", "x-*"] }
+  }
+}

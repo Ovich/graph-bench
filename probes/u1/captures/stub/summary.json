@@ -1,0 +1,215 @@
+{
+  "mode": "stub",
+  "graphs": {
+    "streamed": {
+      "eventsOnChatModelEnd": {
+        "usage_metadata": {
+          "input_tokens": 0,
+          "output_tokens": 6,
+          "total_tokens": 6,
+          "input_token_details": {}
+        },
+        "response_metadata_usage": null,
+        "id": "lc_run--01a23e11-52b2-76ce-8e00-c619f905789f"
+      },
+      "messagesTupleChunksWithUsage": [
+        {
+          "usage_metadata": {
+            "input_tokens": 0,
+            "output_tokens": 6,
+            "total_tokens": 6,
+            "input_token_details": {}
+          },
+          "response_metadata_usage": null,
+          "id": "lc_run--01a23e11-52b2-76ce-8e00-c619f905789f"
+        }
+      ],
+      "lastValues": {
+        "usage_metadata": {
+          "input_tokens": 0,
+          "output_tokens": 6,
+          "total_tokens": 6,
+          "input_token_details": {}
+        },
+        "response_metadata_usage": null,
+        "id": "lc_run--01a23e11-52b2-76ce-8e00-c619f905789f"
+      },
+      "threadState": {
+        "usage_metadata": {
+          "input_tokens": 0,
+          "output_tokens": 6,
+          "total_tokens": 6,
+          "input_token_details": {}
+        },
+        "response_metadata_usage": null,
+        "id": "lc_run--01a23e11-52b2-76ce-8e00-c619f905789f"
+      }
+    },
+    "unstreamed": {
+      "eventsOnChatModelEnd": {
+        "usage_metadata": {
+          "input_tokens": 1225,
+          "output_tokens": 6,
+          "total_tokens": 1231,
+          "input_token_details": {
+            "cache_read": 0,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 800,
+            "ephemeral_1h_input_tokens": 400
+          }
+        },
+        "response_metadata_usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 400,
+            "ephemeral_5m_input_tokens": 800
+          },
+          "cache_creation_input_tokens": 1200,
+          "cache_read_input_tokens": 0,
+          "inference_geo": null,
+          "input_tokens": 25,
+          "output_tokens": 6,
+          "output_tokens_details": null,
+          "server_tool_use": null,
+          "service_tier": null,
+          "speed": null
+        },
+        "id": "lc_run--01a23e11-5549-70a3-87e2-e456dfe3905f-0"
+      },
+      "messagesTupleChunksWithUsage": [
+        {
+          "usage_metadata": {
+            "input_tokens": 1225,
+            "output_tokens": 6,
+            "total_tokens": 1231,
+            "input_token_details": {
+              "cache_read": 0,
+              "cache_creation": 0,
+              "ephemeral_5m_input_tokens": 800,
+              "ephemeral_1h_input_tokens": 400
+            }
+          },
+          "response_metadata_usage": {
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 400,
+              "ephemeral_5m_input_tokens": 800
+            },
+            "cache_creation_input_tokens": 1200,
+            "cache_read_input_tokens": 0,
+            "inference_geo": null,
+            "input_tokens": 25,
+            "output_tokens": 6,
+            "output_tokens_details": null,
+            "server_tool_use": null,
+            "service_tier": null,
+            "speed": null
+          },
+          "id": "lc_run--01a23e11-5549-70a3-87e2-e456dfe3905f-0"
+        }
+      ],
+      "lastValues": {
+        "usage_metadata": {
+          "input_tokens": 1225,
+          "output_tokens": 6,
+          "total_tokens": 1231,
+          "input_token_details": {
+            "cache_read": 0,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 800,
+            "ephemeral_1h_input_tokens": 400
+          }
+        },
+        "response_metadata_usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 400,
+            "ephemeral_5m_input_tokens": 800
+          },
+          "cache_creation_input_tokens": 1200,
+          "cache_read_input_tokens": 0,
+          "inference_geo": null,
+          "input_tokens": 25,
+          "output_tokens": 6,
+          "output_tokens_details": null,
+          "server_tool_use": null,
+          "service_tier": null,
+          "speed": null
+        },
+        "id": "lc_run--01a23e11-5549-70a3-87e2-e456dfe3905f-0"
+      },
+      "threadState": {
+        "usage_metadata": {
+          "input_tokens": 1225,
+          "output_tokens": 6,
+          "total_tokens": 1231,
+          "input_token_details": {
+            "cache_creation": 0,
+            "cache_read": 0,
+            "ephemeral_5m_input_tokens": 800,
+            "ephemeral_1h_input_tokens": 400
+          }
+        },
+        "response_metadata_usage": {
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 400,
+            "ephemeral_5m_input_tokens": 800
+          },
+          "cache_creation_input_tokens": 1200,
+          "cache_read_input_tokens": 0,
+          "inference_geo": null,
+          "input_tokens": 25,
+          "output_tokens": 6,
+          "output_tokens_details": null,
+          "server_tool_use": null,
+          "service_tier": null,
+          "speed": null
+        },
+        "id": "lc_run--01a23e11-5549-70a3-87e2-e456dfe3905f-0"
+      }
+    }
+  },
+  "wire": [
+    {
+      "stream": true,
+      "markers": {
+        "count": 2,
+        "ttls": [
+          "1h",
+          "5m"
+        ],
+        "topLevel": false
+      },
+      "status": 200,
+      "usage": {
+        "input_tokens": 25,
+        "output_tokens": 6,
+        "cache_creation_input_tokens": 1200,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 800,
+          "ephemeral_1h_input_tokens": 400
+        }
+      }
+    },
+    {
+      "stream": false,
+      "markers": {
+        "count": 2,
+        "ttls": [
+          "1h",
+          "5m"
+        ],
+        "topLevel": false
+      },
+      "status": 200,
+      "usage": {
+        "input_tokens": 25,
+        "output_tokens": 6,
+        "cache_creation_input_tokens": 1200,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 800,
+          "ephemeral_1h_input_tokens": 400
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,330 @@
+{
+  "js": {
+    "streamMetadataEvent": {
+      "run_id": "01a23e17-1968-7016-a603-990026f9bb73",
+      "attempt": 1
+    },
+    "threadIdInEventsMetadata": "01a23e17-1969-763d-b899-fe1b1bde7a1f",
+    "threadsSearchDuringRun": [
+      {
+        "thread_id": "01a23e17-1969-763d-b899-fe1b1bde7a1f",
+        "status": "busy",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e14-abf5-726e-b34f-fc4e06e61519",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e14-8b20-74da-a0a3-baaa0b6e2ecc",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e14-898a-74b4-bddc-ae492a4c9eb7",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e14-7db6-728d-abd0-15502e33ed50",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e14-71cd-741d-b68e-9a710f468380",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e13-33d5-77f7-8ea6-2efe928dd6bd",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e13-12e9-730c-9df3-b02a23a59baf",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e13-114e-71fb-ac3d-f95ae8f7eebd",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e13-0574-7157-adcd-ddba1ad6cc37",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e12-f968-776d-a66a-6fe432b3b468",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e12-6e69-71bd-9e00-462c5c7dab10",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e12-6cd5-773f-9030-af1a9954351e",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e12-60af-77ee-a985-b3bc69ed205b",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e12-54dc-7264-887e-ebd632c31aba",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e08-8be1-76cd-b406-a5da37618733",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e08-5124-710c-b793-30fe1be95502",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e08-161b-75da-b289-3758000a3039",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e07-dae1-728c-9372-19adf43c8339",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      },
+      {
+        "thread_id": "01a23e07-a043-726a-982f-27496421770d",
+        "status": "idle",
+        "metadata": {
+          "graph_id": "agent",
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+        }
+      }
+    ],
+    "tempThreadDuringRunListed": true,
+    "threadAfterRun": 404,
+    "runAfterRun": 404,
+    "threadsSearchAfter": 19,
+    "runsWaitAnswerKeys": [
+      "messages"
+    ]
+  },
+  "py": {
+    "streamMetadataEvent": {
+      "run_id": "01a23e15-65e0-738b-9053-77cc53f29c5b",
+      "attempt": 1
+    },
+    "threadIdInEventsMetadata": "01a23e15-65e0-738b-9053-77cd6be49674",
+    "threadsSearchDuringRun": [
+      {
+        "thread_id": "01a23e15-65e0-738b-9053-77cd6be49674",
+        "status": "busy",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e0b-839c-7372-9ede-4ca23fa1a763",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e0b-8109-77b5-b69a-b120cb45c114",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e0b-7e72-7437-8040-7c214e3b2e3f",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e0b-7bed-73bb-9f8f-079d59082af1",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e0b-790e-708e-ba4e-e52f0525223d",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e09-c02b-74ba-bdc9-5e71fc2dfa12",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e09-8407-7151-bfef-7ab27a8aa71a",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e09-477b-74f7-b745-fc9bae3d92ce",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e09-08fc-756a-8a15-7151ea566dec",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e08-ccb1-724a-a484-08bfaf632639",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e06-fb1f-72a8-8b58-93ad44419027",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e06-f7b7-71f1-ab0c-fdc8c8118643",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e06-f40d-768d-b081-7ba7e05cfec1",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e06-a3a9-76db-afe2-fce39c8eea70",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e06-5772-73fa-8be1-e2d55b69884f",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      },
+      {
+        "thread_id": "01a23e05-ab23-70f5-8725-6cfe862c7878",
+        "status": "idle",
+        "metadata": {
+          "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+          "graph_id": "agent"
+        }
+      }
+    ],
+    "tempThreadDuringRunListed": true,
+    "threadAfterRun": 404,
+    "runAfterRun": 404,
+    "threadsSearchAfter": 16,
+    "runsWaitAnswerKeys": [
+      "messages"
+    ]
+  }
+}
