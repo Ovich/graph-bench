@@ -6,7 +6,7 @@ A rule may be deviated from at a specific site with a comment beginning `AGENTS 
 
 ## Architecture (context you must not break)
 
-A Bun workspace: `apps/gbench` (the CLI and the instance, one `bun build --compile` binary per OS), `apps/page` (the React page the instance embeds and serves), `packages/langgraph` (the Agent Server client), `packages/contracts` (types shared by the instance and the page, `InstanceState` first). `examples/` (plain LangGraph projects) and `probes/` (scripts behind the probe references) sit outside the workspace, Biome, `tsc` and `bun test`.
+A Bun workspace: `apps/gbench` (the CLI and the instance, one `bun build --compile` binary per OS; a folder's instance listens on 127.0.0.1 at a port in 47100–47599, its realpath hashed, grounding#D19), `apps/page` (the React page the instance embeds and serves), `packages/langgraph` (the Agent Server client), `packages/contracts` (types shared by the instance and the page, `InstanceState` first). `examples/` (plain LangGraph projects) and `probes/` (scripts behind the probe references) sit outside the workspace, Biome, `tsc` and `bun test`.
 
 ## Layout
 

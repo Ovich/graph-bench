@@ -1,0 +1,37 @@
+// The folder's port (grounding#D19): stable across restarts; the next free one when something else holds it.
+import { INSTANCE_PORT_COUNT, INSTANCE_PORT_FIRST } from "./consts";
+import { folderHash } from "./instance-record";
+
+export function hashedPort(canonical: string): number {
+	const offset =
+		Number.parseInt(folderHash(canonical).slice(0, 8), 16) %
+		INSTANCE_PORT_COUNT;
+	return INSTANCE_PORT_FIRST + offset;
+}
+
+function portIsFree(port: number): boolean {
+	try {
+		const probe = Bun.listen({
+			hostname: "127.0.0.1",
+			port,
+			socket: { data() {} },
+		});
+		probe.stop(true);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** The preferred port when free, else the next free one in the range, wrapping. */
+export function freePortFrom(preferred: number): number {
+	for (let step = 0; step < INSTANCE_PORT_COUNT; step++) {
+		const port =
+			INSTANCE_PORT_FIRST +
+			((preferred - INSTANCE_PORT_FIRST + step) % INSTANCE_PORT_COUNT);
+		if (portIsFree(port)) return port;
+	}
+	throw new Error(
+		`no free port in ${INSTANCE_PORT_FIRST}-${INSTANCE_PORT_FIRST + INSTANCE_PORT_COUNT - 1}`,
+	);
+}

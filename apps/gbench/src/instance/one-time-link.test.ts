@@ -1,0 +1,33 @@
+// A one-time link sets a session once; used again it gives none (grounding#D9, #D20).
+import { afterAll, expect, test } from "bun:test";
+import { servePage } from "./page-server";
+
+const port = 4181;
+const secret = "test-secret";
+const server = servePage({
+	folder: import.meta.dir,
+	port,
+	secret,
+	onStopAsked: () => {},
+});
+afterAll(() => server.stop(true));
+
+test("a one-time link used twice gives no session the second time", async () => {
+	const minted = await fetch(`http://127.0.0.1:${port}/_instance/link`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${secret}` },
+	});
+	const { link } = (await minted.json()) as { link: string };
+
+	const first = await fetch(link, { redirect: "manual" });
+	expect(first.status).toBe(302);
+	const session = first.headers.get("set-cookie")?.split(";")[0] ?? "";
+	const state = await fetch(`http://127.0.0.1:${port}/api/state`, {
+		headers: { cookie: session },
+	});
+	expect(state.status).toBe(200);
+
+	const second = await fetch(link, { redirect: "manual" });
+	expect(second.status).toBe(401);
+	expect(second.headers.get("set-cookie")).toBeNull();
+});

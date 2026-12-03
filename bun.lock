@@ -13,8 +13,10 @@
     },
     "apps/gbench": {
       "name": "gbench",
+      "version": "0.1.0",
       "dependencies": {
         "@graph-bench/contracts": "workspace:*",
+        "@graph-bench/langgraph": "workspace:*",
         "@graph-bench/page": "workspace:*",
       },
       "devDependencies": {

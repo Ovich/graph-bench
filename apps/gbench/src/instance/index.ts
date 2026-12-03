@@ -1,0 +1,150 @@
+// The folder's instance (grounding §3, #D19, #D26): started detached, joined when it runs, stopped by `--stop`.
+// Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
+import { spawn } from "node:child_process";
+import { waitUntil } from "../lib/bounded-wait";
+import {
+	INSTANCE_REQUEST_TIMEOUT_MS,
+	INSTANCE_START_LIMIT_MS,
+	INSTANCE_STOP_LIMIT_MS,
+} from "./consts";
+import { freePortFrom, hashedPort } from "./folder-port";
+import {
+	canonicalFolder,
+	type InstanceRecord,
+	readInstanceRecord,
+	writeInstanceRecord,
+} from "./instance-record";
+import { servePage } from "./page-server";
+
+/** The hidden verb the detached child runs. */
+export const SERVE_VERB = "__serve-instance";
+
+async function instanceAnswers(record: InstanceRecord): Promise<boolean> {
+	try {
+		const response = await fetch(
+			`http://127.0.0.1:${record.port}/_instance/ping`,
+			{
+				headers: { authorization: `Bearer ${record.secret}` },
+				signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
+			},
+		);
+		if (!response.ok) return false;
+		const ping = (await response.json()) as { folder: string };
+		return ping.folder === record.folder;
+	} catch {
+		return false;
+	}
+}
+
+async function mintLink(record: InstanceRecord): Promise<string> {
+	const response = await fetch(
+		`http://127.0.0.1:${record.port}/_instance/link`,
+		{
+			method: "POST",
+			headers: { authorization: `Bearer ${record.secret}` },
+			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
+		},
+	);
+	return ((await response.json()) as { link: string }).link;
+}
+
+/** The command that runs this program again: the binary itself once compiled, else bun and the entry. */
+function selfCommand(): string[] {
+	const compiled = Bun.main.includes("$bunfs") || Bun.main.includes("~BUN");
+	return compiled ? [process.execPath] : [process.execPath, Bun.main];
+}
+
+function spawnDetached(canonical: string): number {
+	const [command, ...args] = selfCommand();
+	const child = spawn(command as string, [...args, SERVE_VERB, canonical], {
+		cwd: canonical,
+		detached: true,
+		stdio: "ignore",
+		windowsHide: true,
+	});
+	child.unref();
+	if (child.pid === undefined) throw new Error("the instance did not start");
+	return child.pid;
+}
+
+async function startOrJoin(
+	folder: string,
+): Promise<{ port: number; token: string; link: string; started: boolean }> {
+	const canonical = canonicalFolder(folder);
+	const recorded = readInstanceRecord(canonical);
+	if (recorded && (await instanceAnswers(recorded))) {
+		const link = await mintLink(recorded);
+		return { port: recorded.port, token: tokenOf(link), link, started: false };
+	}
+	// None runs (never started, stopped, or a stale pid): start on the recorded port, else the folder's, else the next free.
+	const port = freePortFrom(recorded?.port ?? hashedPort(canonical));
+	const record: InstanceRecord = {
+		folder: canonical,
+		port,
+		secret: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString(
+			"base64url",
+		),
+		pid: null,
+		startedAt: null,
+	};
+	writeInstanceRecord(record);
+	record.pid = spawnDetached(canonical);
+	record.startedAt = new Date().toISOString();
+	writeInstanceRecord(record);
+	await waitUntil(
+		() => instanceAnswers(record),
+		INSTANCE_START_LIMIT_MS,
+		`the instance on port ${port}`,
+	);
+	const link = await mintLink(record);
+	return { port, token: tokenOf(link), link, started: true };
+}
+
+function tokenOf(link: string): string {
+	return new URL(link).searchParams.get("t") ?? "";
+}
+
+async function stop(folder: string): Promise<void> {
+	const canonical = canonicalFolder(folder);
+	const record = readInstanceRecord(canonical);
+	if (!record) return;
+	if (await instanceAnswers(record)) {
+		await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
+			method: "POST",
+			headers: { authorization: `Bearer ${record.secret}` },
+			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
+		}).catch(() => undefined);
+		await waitUntil(
+			async () => !(await instanceAnswers(record)),
+			INSTANCE_STOP_LIMIT_MS,
+			"the instance to stop",
+		);
+	}
+	writeInstanceRecord({ ...record, pid: null, startedAt: null });
+}
+
+/** Never starts one: what doctor reports. */
+async function read(
+	folder: string,
+): Promise<{ port: number; running: boolean } | null> {
+	const record = readInstanceRecord(canonicalFolder(folder));
+	if (!record) return null;
+	return { port: record.port, running: await instanceAnswers(record) };
+}
+
+export const Instance = { startOrJoin, stop, read };
+
+/** The detached child's body: serve the folder's page on its recorded port until stopped. */
+export function serveInstance(canonical: string): void {
+	const record = readInstanceRecord(canonical);
+	if (!record) throw new Error(`no instance record for ${canonical}`);
+	const server = servePage({
+		folder: canonical,
+		port: record.port,
+		secret: record.secret,
+		onStopAsked: () => {
+			server.stop(true);
+			process.exit(0);
+		},
+	});
+}

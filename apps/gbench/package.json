@@ -3,6 +3,7 @@
 	"module": "src/main.ts",
 	"type": "module",
 	"private": true,
+	"version": "0.1.0",
 	"devDependencies": {
 		"@types/bun": "latest",
 		"typescript": "^5"
@@ -12,6 +13,7 @@
 	},
 	"dependencies": {
 		"@graph-bench/contracts": "workspace:*",
+		"@graph-bench/langgraph": "workspace:*",
 		"@graph-bench/page": "workspace:*"
 	}
 }
