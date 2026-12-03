@@ -1,0 +1,154 @@
+{
+  "language": "py",
+  "starters": {
+    "studio": {
+      "sent": {
+        "headers": {
+          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+          "origin": "https://smith.langchain.com",
+          "x-probe-starter": "studio"
+        },
+        "metadata": null
+      },
+      "traceRootMetadata": {
+        "created_by": "system",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "run_attempt": 1,
+        "langgraph_version": "1.2.25",
+        "langgraph_api_version": "0.19.3",
+        "langgraph_plan": "enterprise",
+        "langgraph_host": "self-hosted",
+        "langgraph_api_url": "http://127.0.0.1:2025",
+        "langgraph_graph_load_ms": 0.07,
+        "graph_id": "agent",
+        "run_id": "01a23e06-f411-76c2-b0b9-5ff696b83995",
+        "thread_id": "01a23e06-f40d-768d-b081-7ba7e05cfec1",
+        "ls_integration": "langgraph",
+        "user_id": "",
+        "langgraph_auth_user_id": "",
+        "langgraph_request_id": "7d73e5df-6ff5-4019-a3e4-5bb48589c8a4",
+        "LANGSMITH_ENDPOINT": "http://127.0.0.1:4142",
+        "LANGSMITH_LANGGRAPH_API_VARIANT": "local_dev",
+        "LANGSMITH_TRACING": "true",
+        "revision_id": "00c6041-dirty"
+      },
+      "llmRunMetadataHasUserAgent": false,
+      "apiRunMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "apiRunKwargsConfigurable": {
+        "thread_id": "01a23e06-f40d-768d-b081-7ba7e05cfec1",
+        "graph_id": "agent",
+        "__after_seconds__": 0,
+        "langgraph_auth_permissions": [],
+        "user_id": "",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "langgraph_auth_user_id": "",
+        "langgraph_auth_user": null,
+        "__request_start_time_ms__": 1796336972817,
+        "langgraph_request_id": "7d73e5df-6ff5-4019-a3e4-5bb48589c8a4",
+        "run_id": "01a23e06-f411-76c2-b0b9-5ff696b83995"
+      }
+    },
+    "sdk": {
+      "sent": {
+        "headers": {
+          "user-agent": "langgraph-sdk-py/0.4.14",
+          "x-probe-starter": "sdk"
+        },
+        "metadata": null
+      },
+      "traceRootMetadata": {
+        "created_by": "system",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "run_attempt": 1,
+        "langgraph_version": "1.2.25",
+        "langgraph_api_version": "0.19.3",
+        "langgraph_plan": "enterprise",
+        "langgraph_host": "self-hosted",
+        "langgraph_api_url": "http://127.0.0.1:2025",
+        "langgraph_graph_load_ms": 0.05,
+        "graph_id": "agent",
+        "run_id": "01a23e06-f7bb-747c-9ae5-83309690f947",
+        "thread_id": "01a23e06-f7b7-71f1-ab0c-fdc8c8118643",
+        "ls_integration": "langgraph",
+        "user_id": "",
+        "langgraph_auth_user_id": "",
+        "langgraph_request_id": "b6e126b3-08e3-4bd6-8e82-5802896e5489",
+        "LANGSMITH_ENDPOINT": "http://127.0.0.1:4142",
+        "LANGSMITH_LANGGRAPH_API_VARIANT": "local_dev",
+        "LANGSMITH_TRACING": "true",
+        "revision_id": "00c6041-dirty"
+      },
+      "llmRunMetadataHasUserAgent": false,
+      "apiRunMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "apiRunKwargsConfigurable": {
+        "thread_id": "01a23e06-f7b7-71f1-ab0c-fdc8c8118643",
+        "graph_id": "agent",
+        "__after_seconds__": 0,
+        "langgraph_auth_permissions": [],
+        "user_id": "",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "langgraph_auth_user_id": "",
+        "langgraph_auth_user": null,
+        "__request_start_time_ms__": 1796336973755,
+        "langgraph_request_id": "b6e126b3-08e3-4bd6-8e82-5802896e5489",
+        "run_id": "01a23e06-f7bb-747c-9ae5-83309690f947"
+      }
+    },
+    "app": {
+      "sent": {
+        "headers": {
+          "user-agent": "probe-app/1.0",
+          "x-probe-starter": "app"
+        },
+        "metadata": {
+          "started_by": "probe-app"
+        }
+      },
+      "traceRootMetadata": {
+        "started_by": "probe-app",
+        "created_by": "system",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "run_attempt": 1,
+        "langgraph_version": "1.2.25",
+        "langgraph_api_version": "0.19.3",
+        "langgraph_plan": "enterprise",
+        "langgraph_host": "self-hosted",
+        "langgraph_api_url": "http://127.0.0.1:2025",
+        "langgraph_graph_load_ms": 0.05,
+        "graph_id": "agent",
+        "run_id": "01a23e06-fb22-7432-a5cc-afbb1fe0c2aa",
+        "thread_id": "01a23e06-fb1f-72a8-8b58-93ad44419027",
+        "ls_integration": "langgraph",
+        "user_id": "",
+        "langgraph_auth_user_id": "",
+        "langgraph_request_id": "fb634ed8-e772-4f16-974f-729730d7cbbe",
+        "LANGSMITH_ENDPOINT": "http://127.0.0.1:4142",
+        "LANGSMITH_LANGGRAPH_API_VARIANT": "local_dev",
+        "LANGSMITH_TRACING": "true",
+        "revision_id": "00c6041-dirty"
+      },
+      "llmRunMetadataHasUserAgent": false,
+      "apiRunMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "started_by": "probe-app"
+      },
+      "apiRunKwargsConfigurable": {
+        "thread_id": "01a23e06-fb1f-72a8-8b58-93ad44419027",
+        "graph_id": "agent",
+        "__after_seconds__": 0,
+        "langgraph_auth_permissions": [],
+        "user_id": "",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "langgraph_auth_user_id": "",
+        "__request_start_time_ms__": 1796336974626,
+        "langgraph_auth_user": null,
+        "langgraph_request_id": "fb634ed8-e772-4f16-974f-729730d7cbbe",
+        "run_id": "01a23e06-fb22-7432-a5cc-afbb1fe0c2aa"
+      }
+    }
+  }
+}

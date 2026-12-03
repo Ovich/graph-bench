@@ -1,0 +1,127 @@
+{
+  "language": "js",
+  "starters": {
+    "studio": {
+      "sent": {
+        "headers": {
+          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+          "origin": "https://smith.langchain.com",
+          "x-probe-starter": "studio"
+        },
+        "metadata": null
+      },
+      "traceRootMetadata": {
+        "LANGSMITH_TRACING": "true",
+        "ls_integration": "langgraph",
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "run_attempt": 1,
+        "langgraph_version": "1.7.7",
+        "langgraph_plan": "developer",
+        "langgraph_host": "self-hosted",
+        "langgraph_api_url": "http://localhost:2024",
+        "thread_id": "01a23e06-bc6b-7652-a343-56faefc39656",
+        "run_id": "01a23e06-bc6e-72d5-845f-16c29e6d5c9f",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+        "x-probe-starter": "studio"
+      },
+      "llmRunMetadataHasUserAgent": true,
+      "apiRunMetadata": {
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "apiRunKwargsConfigurable": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+        "x-probe-starter": "studio",
+        "run_id": "01a23e06-bc6e-72d5-845f-16c29e6d5c9f",
+        "thread_id": "01a23e06-bc6b-7652-a343-56faefc39656",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      }
+    },
+    "sdk": {
+      "sent": {
+        "headers": {
+          "user-agent": "langgraph-sdk-py/0.4.14",
+          "x-probe-starter": "sdk"
+        },
+        "metadata": null
+      },
+      "traceRootMetadata": {
+        "LANGSMITH_TRACING": "true",
+        "ls_integration": "langgraph",
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "run_attempt": 1,
+        "langgraph_version": "1.7.7",
+        "langgraph_plan": "developer",
+        "langgraph_host": "self-hosted",
+        "langgraph_api_url": "http://localhost:2024",
+        "thread_id": "01a23e06-c114-715a-89cb-4d18b2af2414",
+        "run_id": "01a23e06-c115-757c-8fd3-82bd25dfa5b6",
+        "user-agent": "langgraph-sdk-py/0.4.14",
+        "x-probe-starter": "sdk"
+      },
+      "llmRunMetadataHasUserAgent": true,
+      "apiRunMetadata": {
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "apiRunKwargsConfigurable": {
+        "user-agent": "langgraph-sdk-py/0.4.14",
+        "x-probe-starter": "sdk",
+        "run_id": "01a23e06-c115-757c-8fd3-82bd25dfa5b6",
+        "thread_id": "01a23e06-c114-715a-89cb-4d18b2af2414",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      }
+    },
+    "app": {
+      "sent": {
+        "headers": {
+          "user-agent": "probe-app/1.0",
+          "x-probe-starter": "app"
+        },
+        "metadata": {
+          "started_by": "probe-app"
+        }
+      },
+      "traceRootMetadata": {
+        "LANGSMITH_TRACING": "true",
+        "ls_integration": "langgraph",
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "started_by": "probe-app",
+        "run_attempt": 1,
+        "langgraph_version": "1.7.7",
+        "langgraph_plan": "developer",
+        "langgraph_host": "self-hosted",
+        "langgraph_api_url": "http://localhost:2024",
+        "thread_id": "01a23e06-c613-70ce-b392-c2932f4362b3",
+        "run_id": "01a23e06-c614-7456-b3e6-17228b66a236",
+        "user-agent": "probe-app/1.0",
+        "x-probe-starter": "app"
+      },
+      "llmRunMetadataHasUserAgent": true,
+      "apiRunMetadata": {
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "started_by": "probe-app"
+      },
+      "apiRunKwargsConfigurable": {
+        "user-agent": "probe-app/1.0",
+        "x-probe-starter": "app",
+        "run_id": "01a23e06-c614-7456-b3e6-17228b66a236",
+        "thread_id": "01a23e06-c613-70ce-b392-c2932f4362b3",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      }
+    }
+  }
+}

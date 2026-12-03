@@ -1,0 +1,70 @@
+{
+  "language": "py",
+  "threadRun": {
+    "runId": "01a23e05-ab27-7275-8900-968e43414cf1",
+    "threadId": "01a23e05-ab23-70f5-8725-6cfe862c7878",
+    "seen": true,
+    "rootId": "01a23e05-ab27-7275-8900-968e43414cf1",
+    "idIsRunId": true,
+    "name": "py-graph",
+    "thread_id": "01a23e05-ab23-70f5-8725-6cfe862c7878",
+    "metadataKeys": [
+      "LANGSMITH_ENDPOINT",
+      "LANGSMITH_LANGGRAPH_API_VARIANT",
+      "LANGSMITH_TRACING",
+      "assistant_id",
+      "created_by",
+      "graph_id",
+      "langgraph_api_url",
+      "langgraph_api_version",
+      "langgraph_auth_user_id",
+      "langgraph_graph_load_ms",
+      "langgraph_host",
+      "langgraph_plan",
+      "langgraph_request_id",
+      "langgraph_version",
+      "ls_integration",
+      "revision_id",
+      "run_attempt",
+      "run_id",
+      "thread_id",
+      "user_id"
+    ],
+    "runsInTrace": 4
+  },
+  "statelessRun": {
+    "seen": true,
+    "rootId": "01a23e05-adf0-7306-852f-2438df096d0d",
+    "idIsRunId": true,
+    "name": "py-graph",
+    "thread_id": "01a23e05-adf0-7306-852f-24399bec1518",
+    "metadataKeys": [
+      "LANGSMITH_ENDPOINT",
+      "LANGSMITH_LANGGRAPH_API_VARIANT",
+      "LANGSMITH_TRACING",
+      "assistant_id",
+      "created_by",
+      "graph_id",
+      "langgraph_api_url",
+      "langgraph_api_version",
+      "langgraph_auth_user_id",
+      "langgraph_graph_load_ms",
+      "langgraph_host",
+      "langgraph_plan",
+      "langgraph_request_id",
+      "langgraph_version",
+      "ls_integration",
+      "revision_id",
+      "run_attempt",
+      "run_id",
+      "thread_id",
+      "user_id"
+    ],
+    "runsInTrace": 4
+  },
+  "statelessThreadIdInMetadata": "01a23e05-adf0-7306-852f-24399bec1518",
+  "threadStatusAfter": {
+    "threadRun": 200,
+    "statelessRun": 404
+  }
+}

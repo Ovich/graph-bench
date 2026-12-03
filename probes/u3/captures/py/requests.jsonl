@@ -1,0 +1,6 @@
+{"t":452,"method":"GET","url":"/info","type":null,"encoding":null,"bytes":0,"userAgent":"Bun/1.3.11"}
+{"t":2939,"method":"GET","url":"/info","type":null,"encoding":null,"bytes":0,"userAgent":"langsmith-py/0.16.7-httpx2"}
+{"t":7330,"method":"GET","url":"/info","type":null,"encoding":null,"bytes":0,"userAgent":"langsmith-py/0.16.7-httpx2"}
+{"t":7447,"method":"POST","url":"/runs/multipart","type":"multipart/form-data; boundary=f5af5633f16644f6bc3a31fba3442c55","encoding":null,"bytes":9538,"userAgent":"langsmith-py/0.16.7-httpx2"}
+{"t":8099,"method":"POST","url":"/runs/multipart","type":"multipart/form-data; boundary=f5af5633f16644f6bc3a31fba3442c55","encoding":null,"bytes":26892,"userAgent":"langsmith-py/0.16.7-httpx2"}
+{"t":8660,"method":"POST","url":"/runs/multipart","type":"multipart/form-data; boundary=f5af5633f16644f6bc3a31fba3442c55","encoding":null,"bytes":17392,"userAgent":"langsmith-py/0.16.7-httpx2"}

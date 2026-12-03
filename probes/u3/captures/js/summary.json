@@ -1,0 +1,56 @@
+{
+  "language": "js",
+  "threadRun": {
+    "runId": "01a23e03-b33f-707e-ae17-332d6ad1980d",
+    "threadId": "01a23e03-b33d-762c-a367-b68042245e95",
+    "seen": true,
+    "rootId": "01a23e03-b33f-707e-ae17-332d6ad1980d",
+    "idIsRunId": true,
+    "name": "js-graph",
+    "thread_id": "01a23e03-b33d-762c-a367-b68042245e95",
+    "metadataKeys": [
+      "LANGSMITH_TRACING",
+      "assistant_id",
+      "created_by",
+      "graph_id",
+      "langgraph_api_url",
+      "langgraph_host",
+      "langgraph_plan",
+      "langgraph_version",
+      "ls_integration",
+      "run_attempt",
+      "run_id",
+      "thread_id",
+      "user-agent"
+    ],
+    "runsInTrace": 5
+  },
+  "statelessRun": {
+    "seen": true,
+    "rootId": "01a23e03-b85a-73aa-8005-3ed4ffd6bbde",
+    "idIsRunId": true,
+    "name": "js-graph",
+    "thread_id": "01a23e03-b85a-73aa-8005-417fe2620ab4",
+    "metadataKeys": [
+      "LANGSMITH_TRACING",
+      "assistant_id",
+      "created_by",
+      "graph_id",
+      "langgraph_api_url",
+      "langgraph_host",
+      "langgraph_plan",
+      "langgraph_version",
+      "ls_integration",
+      "run_attempt",
+      "run_id",
+      "thread_id",
+      "user-agent"
+    ],
+    "runsInTrace": 5
+  },
+  "statelessThreadIdInMetadata": "01a23e03-b85a-73aa-8005-417fe2620ab4",
+  "threadStatusAfter": {
+    "threadRun": 200,
+    "statelessRun": 404
+  }
+}
