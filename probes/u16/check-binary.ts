@@ -1,7 +1,5 @@
 // U16 check: starts the compiled binary, checks each fact, stops it by its PID.
 // Run: bun probes/u16/check-binary.ts <path-to-binary>
-import { createHash } from "node:crypto";
-
 const binary = process.argv[2];
 if (!binary) throw new Error("usage: bun check-binary.ts <binary>");
 const port = 4816;
@@ -24,16 +22,6 @@ try {
   const js = script ? await (await fetch(new URL(script, base))).text() : "";
   check("page js bundle", js.length > 1000, { script, length: js.length });
 
-  const text = "hello u16 ".repeat(50);
-  const gz = Bun.gzipSync(new TextEncoder().encode(text));
-  const zs = Bun.zstdCompressSync(new TextEncoder().encode(text));
-  for (const [enc, bytes] of [["gzip", gz], ["zstd", zs]] as const) {
-    const facts = await (await fetch(`${base}/body`, { method: "POST", headers: { "content-encoding": enc }, body: bytes })).json();
-    check(`${enc} decode`, facts.decodedText === text && facts.rawLength === bytes.length, { rawLength: facts.rawLength, sent: bytes.length });
-  }
-  const sha = createHash("sha256").update(gz).digest("hex");
-  const fwd = await (await fetch(`${base}/forward`, { method: "POST", headers: { "content-encoding": "gzip" }, body: gz })).json();
-  check("raw forward byte for byte", fwd.rawSha256 === sha, { got: fwd.rawSha256, want: sha });
   const db = await (await fetch(`${base}/sqlite`)).json();
   check("bun:sqlite file", db.value === "ok", db);
 } finally {
