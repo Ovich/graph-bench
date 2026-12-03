@@ -1,0 +1,219 @@
+[
+  {
+    "method": "GET",
+    "path": "/ok",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/info",
+    "none": {
+      "status": 200,
+      "wwwAuthenticate": null
+    },
+    "wrong": {
+      "status": 200,
+      "wwwAuthenticate": null
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/docs",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 404,
+      "wwwAuthenticate": null,
+      "body": "404 Not Found"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/openapi.json",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 404,
+      "wwwAuthenticate": null,
+      "body": "404 Not Found"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/assistants/search",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/assistants/<assistant>",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/assistants/<assistant>/graph",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/assistants/<assistant>/schemas",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 400,
+      "wwwAuthenticate": null,
+      "body": "Malformed JSON in request body"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/threads/search",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/threads/<thread>/state",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/threads/<thread>/runs",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/threads/<thread>/runs/wait",
+    "none": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "wrong": {
+      "status": 401,
+      "wwwAuthenticate": null,
+      "body": "probe: bearer token required"
+    },
+    "right": {
+      "status": 200,
+      "wwwAuthenticate": null
+    }
+  }
+]

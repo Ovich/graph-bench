@@ -1,0 +1,41 @@
+{
+  "values": {
+    "question": "Name one colour.",
+    "answer": "Blue"
+  },
+  "next": [],
+  "tasks": [],
+  "metadata": {
+    "graph_id": "parsed",
+    "assistant_id": "c499a4b0-2eec-529e-ad6a-40a9f7503bae",
+    "user_id": "",
+    "created_by": "system",
+    "run_attempt": 1,
+    "langgraph_version": "1.2.14",
+    "langgraph_api_version": "0.17.1",
+    "langgraph_plan": "enterprise",
+    "langgraph_host": "self-hosted",
+    "langgraph_api_url": "http://127.0.0.1:2124",
+    "run_id": "01a23e03-772a-7032-890c-471e8c59a7dc",
+    "thread_id": "01a23e03-7729-7620-a082-28b199e2652d",
+    "source": "loop",
+    "step": 1,
+    "parents": {},
+    "langgraph_auth_user_id": "",
+    "langgraph_request_id": "5537c4e7-e582-483e-ba8e-d8adb6361959"
+  },
+  "created_at": "2026-12-03T22:25:45.773841+00:00",
+  "checkpoint": {
+    "checkpoint_id": "1f1ef687-bcb0-6eef-8001-7e4cda18e2b7",
+    "thread_id": "01a23e03-7729-7620-a082-28b199e2652d",
+    "checkpoint_ns": ""
+  },
+  "parent_checkpoint": {
+    "checkpoint_id": "1f1ef687-b797-62be-8000-470a64ed3e9b",
+    "thread_id": "01a23e03-7729-7620-a082-28b199e2652d",
+    "checkpoint_ns": ""
+  },
+  "interrupts": [],
+  "checkpoint_id": "1f1ef687-bcb0-6eef-8001-7e4cda18e2b7",
+  "parent_checkpoint_id": "1f1ef687-b797-62be-8000-470a64ed3e9b"
+}

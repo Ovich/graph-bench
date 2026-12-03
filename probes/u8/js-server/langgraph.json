@@ -1,0 +1,13 @@
+{
+  "node_version": "20",
+  "graphs": {
+    "agent": "./src/agent/graph.ts:graph"
+  },
+  "dependencies": [
+    "."
+  ],
+  "image_distro": "wolfi",
+  "auth": {
+    "path": "./src/agent/token-auth.ts:auth"
+  }
+}

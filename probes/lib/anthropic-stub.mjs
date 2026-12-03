@@ -3,7 +3,7 @@
 // request to the real API and logs the real answer's usage (forward mode).
 // Stub answers: a text block (and a thinking block first when the request asks for thinking), usage with a cache
 // write split 5 min / 1 h when the request carries cache_control markers. Streamed answers wait STUB_FIRST_MS before
-// the first token and STUB_TOKEN_MS between tokens.
+// the first token and STUB_TOKEN_MS between tokens; message_delta carries the whole usage, as the real API does.
 // usage: bun probes/lib/anthropic-stub.mjs <port> <capture-dir> [--forward https://api.anthropic.com]
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -32,6 +32,10 @@ const stubUsage = (markers) => {
   return { input_tokens: 25, output_tokens: 6, cache_creation_input_tokens: written, cache_read_input_tokens: 0, cache_creation: { ephemeral_5m_input_tokens: written - hourWritten, ephemeral_1h_input_tokens: hourWritten } };
 };
 
+/** A request that forces one tool (structured output) is answered with that tool's call, its input STUB_TOOL_INPUT. */
+const forcedToolOf = (request) => (request.tool_choice?.type === "tool" ? request.tool_choice.name : null);
+const TOOL_INPUT = JSON.parse(process.env.STUB_TOOL_INPUT ?? '{"answer":"stub"}');
+
 const TOKENS = ["The", " stub", " answers", " in", " six", " tokens."];
 
 const sse = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`);
@@ -48,10 +52,16 @@ const streamStub = async (res, request, usage, id) => {
     sse(res, "content_block_stop", { index });
     index += 1;
   }
-  sse(res, "content_block_start", { index, content_block: { type: "text", text: "" } });
-  for (const token of TOKENS) { sse(res, "content_block_delta", { index, delta: { type: "text_delta", text: token } }); await wait(TOKEN_MS); }
+  const tool = forcedToolOf(request);
+  if (tool) {
+    sse(res, "content_block_start", { index, content_block: { type: "tool_use", id: `toolu_stub_${id}`, name: tool, input: {} } });
+    sse(res, "content_block_delta", { index, delta: { type: "input_json_delta", partial_json: JSON.stringify(TOOL_INPUT) } });
+  } else {
+    sse(res, "content_block_start", { index, content_block: { type: "text", text: "" } });
+    for (const token of TOKENS) { sse(res, "content_block_delta", { index, delta: { type: "text_delta", text: token } }); await wait(TOKEN_MS); }
+  }
   sse(res, "content_block_stop", { index });
-  sse(res, "message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: usage.output_tokens } });
+  sse(res, "message_delta", { delta: { stop_reason: tool ? "tool_use" : "end_turn", stop_sequence: null }, usage });
   sse(res, "message_stop", {});
   res.end();
 };
@@ -62,10 +72,10 @@ const answerStub = async (res, request, id) => {
   await wait(FIRST_MS + TOKEN_MS * TOKENS.length);
   const content = [
     ...(request.thinking?.type === "enabled" ? [{ type: "thinking", thinking: "Thinking it over.", signature: "stub-signature" }] : []),
-    { type: "text", text: TOKENS.join("") },
+    forcedToolOf(request) ? { type: "tool_use", id: `toolu_stub_${id}`, name: forcedToolOf(request), input: TOOL_INPUT } : { type: "text", text: TOKENS.join("") },
   ];
   res.writeHead(200, { "content-type": "application/json", "request-id": `req_stub_${id}` });
-  res.end(JSON.stringify({ id: `msg_stub_${id}`, type: "message", role: "assistant", model: request.model, content, stop_reason: "end_turn", stop_sequence: null, usage }));
+  res.end(JSON.stringify({ id: `msg_stub_${id}`, type: "message", role: "assistant", model: request.model, content, stop_reason: forcedToolOf(request) ? "tool_use" : "end_turn", stop_sequence: null, usage }));
   return usage;
 };
 
@@ -81,7 +91,7 @@ const answerForwarded = async (req, res, raw) => {
   if (!(answer.headers.get("content-type") ?? "").includes("event-stream")) {
     try { const parsed = JSON.parse(text); return { status: answer.status, usage: parsed.usage, error: parsed.error }; } catch { return { status: answer.status }; }
   }
-  const usages = [...text.matchAll(/"usage":(\{[^}]*(?:\{[^}]*\}[^}]*)?\})/g)].map((m) => JSON.parse(m[1]));
+  const usages = text.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => JSON.parse(line.slice(5))).map((event) => event.message?.usage ?? event.usage).filter(Boolean);
   return { status: answer.status, usage: Object.assign({}, ...usages), events: (text.match(/^event: /gm) ?? []).length };
 };
 

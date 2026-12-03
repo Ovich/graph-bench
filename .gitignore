@@ -9,6 +9,7 @@ dist/
 # probes: environments and captures of scratch servers
 probes/**/.venv/
 probes/**/.langgraph_api/
+probes/**/__pycache__/
 
 # Playwright
 /test-results/

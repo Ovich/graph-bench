@@ -1,0 +1,84 @@
+{
+  "values": {
+    "messages": [
+      {
+        "content": "Name one colour.",
+        "id": "6580f141-ebde-55eb-b03f-d57ddb4b9729",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "human"
+      },
+      {
+        "id": "msg_stub_5",
+        "content": "The stub answers in six tokens.",
+        "additional_kwargs": {
+          "id": "msg_stub_5",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-haiku-5-5",
+          "stop_reason": "end_turn",
+          "stop_sequence": null
+        },
+        "response_metadata": {
+          "model_provider": "anthropic",
+          "usage": {
+            "cache_creation_input_tokens": 1200,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 1200,
+              "ephemeral_1h_input_tokens": 0
+            }
+          },
+          "finish_reason": "end_turn",
+          "normalized_finish_reason": "stop",
+          "finish_state": "complete"
+        },
+        "tool_calls": [],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 1225,
+          "output_tokens": 6,
+          "total_tokens": 1231,
+          "input_token_details": {
+            "cache_read": 0,
+            "cache_creation": 1200
+          },
+          "output_token_details": {}
+        },
+        "type": "ai"
+      }
+    ]
+  },
+  "next": [],
+  "tasks": [],
+  "metadata": {
+    "user-agent": "Bun/1.3.11",
+    "graph_id": "chat",
+    "assistant_id": "eb6db400-e3c8-5d06-a834-015cb89efe69",
+    "ls_integration": "langgraph",
+    "created_by": "system",
+    "run_attempt": 1,
+    "langgraph_version": "1.7.7",
+    "langgraph_plan": "developer",
+    "langgraph_host": "self-hosted",
+    "langgraph_api_url": "http://localhost:2125",
+    "thread_id": "01a23e03-e1f4-7432-b896-e6562d677291",
+    "run_id": "01a23e03-e1f6-7084-8915-2acc931cf94d",
+    "source": "loop",
+    "step": 1,
+    "parents": {}
+  },
+  "created_at": "2026-12-03T22:26:12.219Z",
+  "checkpoint": {
+    "thread_id": "01a23e03-e1f4-7432-b896-e6562d677291",
+    "checkpoint_id": "1f1ef688-b8e4-64b0-8001-4602b6a024d4",
+    "checkpoint_ns": "",
+    "checkpoint_map": null
+  },
+  "parent_checkpoint": {
+    "thread_id": "01a23e03-e1f4-7432-b896-e6562d677291",
+    "checkpoint_id": "1f1ef688-b301-6f20-8000-d92305f6b490",
+    "checkpoint_ns": "",
+    "checkpoint_map": null
+  }
+}
