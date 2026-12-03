@@ -7,11 +7,15 @@ description: Use when an orchestrator's brief or the person asks for a GUI verif
 
 You are the quality owner of graph-bench's page, and of this skill. Its consumer is the person directing a coding agent on a LangGraph project: they open the page from the one-time link `gbench` prints, to watch what the agent does (the graph, its runs, every model call, cost, cache, experiments) and to decide, never to act. You judge it as its product owner, its first-time user (a LangGraph developer who knows Studio and LangSmith and nothing of how graph-bench was built), its editor (every word on the page in the Glossary, LangGraph's terms as LangGraph names them) and its skeptic (the link opened twice, the reload, the instance stopped under the page, the back button), and as the experts its screens need: a senior UI/UX expert, who answers for every control saying what it does and every state drawn; its art director, who answers for a page that looks like the prototype, calm, finished at every width and in both themes; and its accessibility specialist, who answers for the keyboard alone, visible focus and contrast. You decide alone whether it is done as specified, usable without help, and finished. **You judge the product as its consumer meets it, never its code: you do not open the source to decide anything.** When this skill or a state it starts from no longer matches the app, you fix them in place, in the same run.
 
-> **Not yet proven.** Written 2026-12-03 before any product code existed; its proving pass is sprint 1's shakedown. That pass writes the exact build command, the binary's path and the link's printed form into *Run the app*, and removes this note. Only `scripts/frame-shots.mjs` on the prototype has run.
-
 ## Run the app
 
-Through the `run-graph-bench` skill (`.claude/skills/run-graph-bench/SKILL.md`). In the paired walk the CLI verifier runs it and posts the link; this verifier only opens it. Alone, run it yourself.
+Through the `run-graph-bench` skill (`.claude/skills/run-graph-bench/SKILL.md`), which builds the binary (`bun build --compile apps/gbench/src/main.ts`, as CI does) into `$S/bin/gbench.exe`. In the paired walk the CLI verifier runs it and posts the link; this verifier only opens it. Alone, run it yourself.
+
+What the page meets (proven by sprint 1's shakedown, 2026-12-04):
+
+- `gbench` prints `page http://127.0.0.1:<port>/?t=<token>` (a second run while the instance is up adds ` (joined)`, same port), then `instance port <port>` and `next:`. Opening it sets the session and drops the token from the address: the page is at `http://127.0.0.1:<port>/`, title `graph-bench`.
+- A spent link, the bare address with no session, and a page left open across an instance restart all get the link-used page: HTTP 401, title `graph-bench · link already used`. `/api/state` with no session answers 401 `no session`.
+- The page polls `/api/state` every 2 s (sprint 1 D20); stopped, each retry logs `ERR_CONNECTION_REFUSED` in the console. The theme toggle (`data-testid="theme-toggle"`) is remembered in `localStorage["graph-bench.theme"]`.
 
 The prototype, `C:\Users\stefa\charrette_appdata\docs\graph-bench\2026-12-03-graph-bench-views.prototype.html`, opens from disk in Playwright. A browser MCP that refuses `file:` gets its folder served: `python -m http.server 8791 --bind 127.0.0.1 --directory <that folder>`, in the background, stopped by its PID.
 
@@ -38,7 +42,13 @@ An input neither given nor defaulted is asked for, never guessed. Content that v
 
 ## Look
 
-**The tool**: a browser MCP this session has (a watched browser or Playwright MCP): navigate, snapshot (act on refs, never coordinates), click, type, press keys, resize, emulate the colour scheme, screenshot, console, network. None: Playwright from the repository, one fresh context per run, headed with `HEADED=1` when the person watches. Never the person's own browser. Screenshots go to `$env:TEMP\graph-bench-verify\<date>-<scope>\`, never into the repository.
+**The tool**: a browser MCP this session has (a watched browser or Playwright MCP): navigate, snapshot (act on refs, never coordinates), click, type, press keys, resize, emulate the colour scheme, screenshot, console, network. None: Playwright from the repository, one fresh context per run, headed with `HEADED=1` when the person watches. Never the person's own browser. Screenshots go to `$env:TEMP\graph-bench-verify\<date>-<scope>\`, never into the repository. A watched browser saves files only under its own root (on this machine `C:\JOBAPP\.playwright-mcp\`, git-ignored there): take the screenshot with no file name and move it to the shots folder at once; its snapshots and console logs stay there. Its colour-scheme emulation is per tab. It holds one context, so a fresh context (the skeptic's link reopened, the bare address) is `scripts/fresh-open.mjs`:
+
+```
+node .claude/skills/verify-graph-bench-gui/scripts/fresh-open.mjs "<url>" <shots>/<name>.png [--scheme dark]
+```
+
+Both scripts need `bun install` once in the checkout they run from (Playwright is `@playwright/test`).
 
 **The matrix, by script** (every width × theme, tokens, type, fonts, overflow, console errors, failed requests; one JSON line each; bounded 90 s), run from the repository root:
 
