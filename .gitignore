@@ -5,3 +5,7 @@ dist/
 *.log
 .DS_Store
 .langgraph_api/
+
+# probes: environments and captures of scratch servers
+probes/**/.venv/
+probes/**/.langgraph_api/
