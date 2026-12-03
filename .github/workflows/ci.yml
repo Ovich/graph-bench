@@ -1,5 +1,6 @@
 name: ci
 
+# grounding#D14, #D23: every push and pull request. grounding#D17: no paid call, no key set.
 on:
   push:
   pull_request:
@@ -7,24 +8,121 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun test
-      - run: bunx biome ci .
-      - run: bun run typecheck
+      - name: lint (biome)
+        run: bunx biome ci .
+      - name: types (tsc --noEmit, each workspace)
+        run: bun run typecheck
+      - name: tests (bun test, the convention test included)
+        run: bun test
 
-  # U16: a binary embedding the page, compiled and run on each OS (grounding#D2, #D5).
+  # The page's smoke test against the real binary, started in a scratch folder with a fresh link.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: build the page and the binary
+        run: |
+          bun run --filter '@graph-bench/page' build
+          bun build --compile apps/gbench/src/main.ts --outfile "$RUNNER_TEMP/gbench"
+      - run: bunx playwright install --with-deps chromium
+      - name: start gbench in a scratch folder and read its one-time link
+        run: |
+          mkdir -p "$RUNNER_TEMP/scratch" && cd "$RUNNER_TEMP/scratch"
+          timeout 30 "$RUNNER_TEMP/gbench" > gbench.out 2>&1 || { cat gbench.out; echo "::error::gbench did not start within 30 s"; exit 1; }
+          cat gbench.out
+          link=$(grep -oE 'https?://[^ ]+' gbench.out | head -1)
+          [ -n "$link" ] || { echo "::error::gbench printed no page link"; exit 1; }
+          echo "GB_BASE_URL=$link" >> "$GITHUB_ENV"
+      - name: Playwright smoke
+        run: timeout 300 bunx playwright test --reporter=list
+      - name: stop gbench
+        if: always()
+        run: cd "$RUNNER_TEMP/scratch" 2>/dev/null && timeout 30 "$RUNNER_TEMP/gbench" --stop || true
+
+  # The binary on each OS, downloadable (grounding#D2, #D5; no release).
   compile:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            bin: gbench.exe
+          - os: macos-latest
+            bin: gbench
+          - os: ubuntu-latest
+            bin: gbench
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun build --compile probes/u16/serve-page.ts --outfile u16-bin
-      - run: bun probes/u16/check-binary.ts ./u16-bin${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: build the page and the binary
+        run: |
+          bun run --filter '@graph-bench/page' build
+          bun build --compile apps/gbench/src/main.ts --outfile gbench
+      - name: the binary runs
+        run: timeout 30 "./${{ matrix.bin }}" --help
+      - uses: actions/upload-artifact@v5
+        with:
+          name: gbench-${{ runner.os }}
+          path: ${{ matrix.bin }}
+          if-no-files-found: error
+
+  # The examples served by their own `langgraph dev`, read by `gbench doctor`: graph_id `agent`, no key.
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - example: js-graph
+            port: 2024
+          - example: py-graph
+            port: 2025
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+      - run: bun install --frozen-lockfile
+      - name: build the binary
+        run: |
+          bun run --filter '@graph-bench/page' build
+          bun build --compile apps/gbench/src/main.ts --outfile "$RUNNER_TEMP/gbench"
+      - name: install ${{ matrix.example }}
+        working-directory: examples/${{ matrix.example }}
+        run: |
+          touch .env
+          if [ -f package.json ]; then corepack enable && yarn install --frozen-lockfile; else uv sync --frozen; fi
+      - name: serve ${{ matrix.example }} with langgraph dev
+        working-directory: examples/${{ matrix.example }}
+        run: |
+          if [ -f package.json ]; then
+            nohup npx --yes @langchain/langgraph-cli dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
+          else
+            nohup uv run --with "langgraph-cli[inmem]" langgraph dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
+          fi
+          for _ in $(seq 1 90); do
+            curl -sf "http://127.0.0.1:${{ matrix.port }}/ok" > /dev/null && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/server.log"; echo "::error::${{ matrix.example }}'s langgraph dev did not answer /ok within 180 s"; exit 1
+      - name: gbench doctor finds graph_id agent
+        run: |
+          timeout 60 "$RUNNER_TEMP/gbench" doctor --url http://localhost:${{ matrix.port }} | tee doctor.out
+          grep -qw 'agent' doctor.out || { echo "::error::doctor did not report graph_id agent on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
