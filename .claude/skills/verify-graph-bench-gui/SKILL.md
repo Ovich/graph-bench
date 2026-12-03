@@ -47,7 +47,7 @@ node .claude/skills/verify-graph-bench-gui/scripts/frame-shots.mjs "<link>" <sho
 node .claude/skills/verify-graph-bench-gui/scripts/frame-shots.mjs "file:///C:/Users/stefa/charrette_appdata/docs/graph-bench/2026-12-03-graph-bench-views.prototype.html" <shots> --label proto --theme-attr --story "<story>" --step <n>
 ```
 
-It spends the link: run `gbench` again for the walk's own. The prototype's states are its stories layer: *States the page must show* steps 10 (no graph attached), 11 (the bench disconnected), 12 (a link used or expired); 1–9 the run, failed run, can't reach, reloading, stale structure, observed without traces, budget reached, with you, no experiment yet; the other stories by title (the `stories` chip lists them). Compare `app-*` with `proto-*` at the same theme and width, and the token lines key by key.
+It spends the link: run `gbench` again for the walk's own. The prototype's states are its stories layer: *States the page must show* steps 10 (no graph attached), 11 (the bench disconnected), 12 (a link used or expired); 1–9 the run, failed run, can't reach, reloading, stale structure, an observed run whose calls come from state, budget reached, with you, no experiment yet; the other stories by title (the `stories` chip lists them). Compare `app-*` with `proto-*` at the same theme and width, and the token lines key by key.
 
 **The walk, by hand**: what the script cannot: Tab through the page alone (order, visible focus, nothing trapped), every key the page's hint line names; the theme toggle, then a reload (remembered); every navigation (sidebar, tool tabs, address bar, back); the skeptic's moves: reload, the same link in a fresh context, the bare `http://127.0.0.1:<port>/` with no session, `gbench --stop` with the page open, then `gbench` again. The agent's side comes from the paired walk: each step the CLI verifier posts is checked on the page, which follows the newest act and marks what it does not show (product design D34).
 
@@ -71,12 +71,12 @@ What a pass walks grows with the roadmap (`…\2026-12-03-graph-bench.roadmap.md
 
 | Sprint | The page adds | Prototype stories |
 |---|---|---|
-| 1 gb-grounding | the frame served by the binary through its one-time link: top bar (project, address field, theme toggle), sidebar (Experiments entry, the servers-and-graphs area empty, the sources line), the empty state "No graph attached yet" with its command (D28), the activity line; both themes, tokens, fonts; reads the instance's state | "States the page must show": no graph attached, the bench disconnected, a link already used or expired (D20) |
+| 1 gb-grounding | the frame served by the binary through its one-time link: top bar (project, address field, theme toggle), sidebar (Experiments entry, the servers-and-graphs area empty, the one server light), the empty state "No graph attached yet" with its command (D28), the activity line; both themes, tokens, fonts; reads the instance's state | "States the page must show": no graph attached, the bench disconnected, a link already used or expired (D20) |
 | 2 gb-see-graph | the Graph tool live, servers and graphs with up · reloading · unhealthy · can't reach, runs and the run picker, the address bar and `g` / `/`, following and marks (D34); empty state now `gbench attach` | a-start, a-run, a-structure, a-down, p-attention, p-find; p-states 1–5, 10–12 |
-| 3 gb-traces | Trace: calls placed by node, one context one block with the parameters card (D90), copy ↑ (D35), observed runs and what traces would add (D87) | a-observe, p-copy; p-states 6 |
+| 3 gb-calls | Calls: each model call from the events stream, observed runs and what they lack | a-observe, p-copy; p-states 6 |
 | 4 gb-cost-cache | Cost and Cache: only what happened (D91), markers and causes, the timeline (D99), "approx.", "no usage", "no price" | a-cache |
-| 5 gb-call-labs | "call lab ↗" from a Trace call; lab files never shown on the page (D96) | a-lab |
+| 5 gb-call-labs | call lab ↗ from a call in Calls; lab files never shown on the page (D96) | a-lab |
 | 6 gb-experiments | Experiments: head, Pause / Continue (D94), rounds (D96, D100), the round panel, budget reached, with you, no experiment yet | a-exp, a-involve, a-peers, p-pause, p-read; p-states 7–9 |
 | 7 gb-release | the same page from `npx graph-bench` and the released binaries | all |
 
-Settled 2026-12-03 by the person: the bottom strip is **Activity** (the Glossary's term); with nothing attached the sources lights are grey; `--mono` is JetBrains Mono, bundled (D27).
+Settled 2026-12-03 by the person: the bottom strip is **Activity** (the Glossary's term); with nothing attached the one server light is grey; `--mono` is JetBrains Mono, bundled (D27).

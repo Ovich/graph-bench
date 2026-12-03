@@ -17,7 +17,7 @@ Each sprint's plan adds its steps when it is approved; every pass walks its spri
 
 | Step | The CLI verifier runs | Expected output | The page should show |
 |---|---|---|---|
-| W1 | `gbench` in `$S/project` | `page <link>`, `next:`; exit 0 | the link opens the frame: top bar, sidebar with the sources lights grey ("no server attached", "no traces yet"), the empty state "No graph attached yet" with `gbench doctor --url http://localhost:2024` (D28), the Activity line |
+| W1 | `gbench` in `$S/project` | `page <link>`, `next:`; exit 0 | the link opens the frame: top bar, sidebar with the one server light grey ("no server attached"), the empty state "No graph attached yet" with `gbench doctor --url http://localhost:2024` (D28), the Activity line |
 | W2 | `gbench` again | a fresh link, `(joined)`, the same port; exit 0 | the new link opens a session; the W1 link, opened again in a fresh context, gets "a link already used or expired" with how to get a new one (sprint 1 D20) |
 | W3 | `gbench doctor --url 2024` (JS example up) | one line for the server: URL, language, its `graph_id`s; the instance's port and that it runs; `next:`; exit 0 | unchanged: doctor attaches nothing in sprint 1, so the page invents no server or graph |
 | W3b | `gbench doctor --url 2025` (Python example up) | one line for the server: URL, `python`, its `graph_id`; `next:`; exit 0 | unchanged |
