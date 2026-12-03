@@ -80,12 +80,16 @@ export async function doctor(
 const whyWords: Record<Unreachable["why"], string> = {
 	refused:
 		"can't reach: nothing answered (the server is not started, is reloading, or one of its graphs failed to import: see its console)",
-	timeout: "can't reach: no answer within the bound",
+	timeout:
+		"something there accepts the connection but does not answer as an Agent Server",
 	"not-agent-server":
 		"answers, but is not an Agent Server (no LangGraph version in /info)",
 	unhealthy:
 		"unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)",
 };
+
+const startHint =
+	"\n  start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)";
 
 function graphsLine(graphs: Graph[]): string {
 	if (graphs.length === 0)
@@ -108,7 +112,7 @@ function serverLines(finding: ServerFinding): string {
 		case "graphs-unreadable":
 			return `${finding.info.url}  ${finding.info.language} ${finding.info.version}  up, but /assistants/search answered ${finding.status}`;
 		case "unreachable":
-			return `${finding.target}  ${whyWords[finding.why]}\n  tried ${finding.tried.join(", ")}\n  start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)`;
+			return `${finding.tried[0] ?? finding.target}  ${whyWords[finding.why]}\n  tried ${finding.tried.join(", ")}${finding.why === "refused" ? startHint : ""}`;
 	}
 }
 
@@ -116,9 +120,5 @@ export function doctorText(report: DoctorReport): string {
 	const instanceLine = report.instance
 		? `instance  port ${report.instance.port}  ${report.instance.running ? "running" : "not running"}`
 		: "instance  none for this folder yet";
-	return [
-		...report.servers.map(serverLines),
-		"model calls made outside LangChain can't be seen by the bench",
-		instanceLine,
-	].join("\n");
+	return [...report.servers.map(serverLines), instanceLine].join("\n");
 }

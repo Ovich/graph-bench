@@ -82,7 +82,7 @@ async function doctorOutcome(
 		kind: "doctor",
 		address,
 		text: doctorText(report),
-		data: report,
+		data: { servers: report.servers, instance: report.instance },
 		next: report.next,
 		exitCode: report.noServerAnswered ? EXIT.serverUnreachable : EXIT.done,
 	};
@@ -105,13 +105,23 @@ async function outcomeOf(args: string[], folder: string): Promise<Outcome> {
 			[guess ? `gbench ${guess} --help` : "gbench --help"],
 		);
 	}
+	const helpText = !verb
+		? usageText()
+		: entry.sprint === undefined
+			? entry.usage
+			: `${entry.usage}
+not yet: sprint ${entry.sprint}`;
 	if (rest.includes("--help"))
 		return {
 			kind: "help",
 			address,
-			text: verb ? entry.usage : usageText(),
-			data: { usage: verb ? entry.usage : usageText() },
-			next: [],
+			text: helpText,
+			data: { usage: helpText },
+			next: verb
+				? [
+						`gbench ${verb === "doctor" ? "doctor --url http://localhost:2024" : "--help"}`,
+					]
+				: ["gbench doctor --url http://localhost:2024"],
 			exitCode: EXIT.done,
 		};
 	if (entry.sprint !== undefined)
