@@ -7,3 +7,15 @@ It attaches to your running Agent Server by URL, the way LangGraph Studio does, 
 Status: being built, sprint by sprint. Not usable yet.
 
 License: MIT.
+
+## Prerequisites
+
+Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. Docker only for probe U15. `ANTHROPIC_API_KEY` in the environment only to run the examples' graphs or the probes, never for `bun test` or CI.
+
+## Commands
+
+```sh
+bun install          # the workspace
+bun test             # every workspace's tests
+bun run typecheck    # tsc --noEmit in each workspace; bunx biome check . for lint and format
+```
