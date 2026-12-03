@@ -9,11 +9,11 @@ Everything happens in one scratch folder of the run's own, `S` (`$TEMP/gbv-<stam
 
 ## 1. Build
 
-The branch the scope names (sprint 1: `sprint-1-grounding`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). **The README gives no build** (sprint 1, finding): build as CI does (`.github/workflows/ci.yml`, job `compile`), from the checkout's root:
+The branch the scope names (sprint 1: `sprint-1-grounding`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
 
 ```sh
-bun run --filter '@graph-bench/page' build
-bun build --compile apps/gbench/src/main.ts --outfile "$S/bin/gbench.exe"
+bun run build
+mkdir -p "$S/bin" && cp dist/gbench.exe "$S/bin/gbench.exe"
 ```
 
 Both take under 5 s; the binary is about 115 MB. A command the README lacks or that fails is a finding, never worked around silently. Every command bounded; none over 2 minutes in the foreground.

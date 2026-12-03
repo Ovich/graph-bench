@@ -30,8 +30,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: build the page and the binary
         run: |
-          bun run --filter '@graph-bench/page' build
-          bun build --compile apps/gbench/src/main.ts --outfile "$RUNNER_TEMP/gbench"
+          bun run build
+          cp dist/gbench "$RUNNER_TEMP/gbench"
       - run: bunx playwright install --with-deps chromium
       - name: start gbench in a scratch folder and read its one-time link
         run: |
@@ -70,8 +70,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: build the page and the binary
         run: |
-          bun run --filter '@graph-bench/page' build
-          bun build --compile apps/gbench/src/main.ts --outfile gbench
+          bun run build
+          cp dist/${{ matrix.bin }} ${{ matrix.bin }}
       - name: the binary runs
         timeout-minutes: 1
         run: '"./${{ matrix.bin }}" --help'
@@ -103,8 +103,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: build the binary
         run: |
-          bun run --filter '@graph-bench/page' build
-          bun build --compile apps/gbench/src/main.ts --outfile "$RUNNER_TEMP/gbench"
+          bun run build
+          cp dist/gbench "$RUNNER_TEMP/gbench"
       - name: install ${{ matrix.example }}
         working-directory: examples/${{ matrix.example }}
         run: |
