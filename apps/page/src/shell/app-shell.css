@@ -84,17 +84,35 @@
 }
 .sb .xnav {
 	display: flex;
-	justify-content: space-between;
 	align-items: center;
-	margin: 4px 6px 8px;
+	gap: 9px;
+	margin: 2px 8px 10px;
 	padding: 6px 10px;
-	border: 1px solid var(--line2);
 	border-radius: var(--r);
-	background: var(--card);
-	font: 500 13px var(--sans);
+	font: 13px var(--sans);
+	color: var(--mute);
+	cursor: pointer;
+}
+.sb .xnav:hover {
+	background: var(--hov);
+	color: var(--ink);
+}
+.sb .xnav .ic {
+	width: 16px;
+	height: 16px;
+	opacity: 0.75;
+}
+.sb .xnav .xnl {
+	flex: 1;
 }
 .sb .xnav .c {
 	font: 12px var(--sans);
+	color: var(--faint);
+}
+.sb .empty2 {
+	padding: 8px 18px;
+	font-size: 13px;
+	line-height: 1.6;
 	color: var(--faint);
 }
 .sb .srv {
@@ -135,9 +153,9 @@
 	background: var(--bg);
 }
 .banner {
-	margin: 12px 16px 0;
 	padding: 6px 14px;
-	border-radius: 8px;
+	border-bottom: 1px solid var(--line);
+	background: color-mix(in srgb, var(--wait) 10%, transparent);
 	font-size: 12px;
 }
 .banner.err {
@@ -151,8 +169,15 @@
 	line-height: 1.7;
 	font-size: 13px;
 }
-.empty .cmd {
+.empty .m {
+	display: inline-block;
+	margin: 2px 0;
+	padding: 1px 8px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
 	color: var(--ink);
+	font-size: 12px;
 }
 
 .con {
@@ -182,4 +207,19 @@
 	white-space: nowrap;
 	font: 12px var(--mono);
 	color: var(--mute);
+}
+
+/* Narrow windows: the sidebar and the address field drop, as the prototype v16 does. */
+@media (max-width: 900px) {
+	.app {
+		grid-template-columns: 1fr;
+	}
+	.tb,
+	.con {
+		grid-column: 1;
+	}
+	.sb,
+	.tb .addr {
+		display: none;
+	}
 }

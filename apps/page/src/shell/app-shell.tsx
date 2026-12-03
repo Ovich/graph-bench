@@ -54,6 +54,11 @@ function TopBar(props: {
 				type="button"
 				className="theme"
 				title="theme"
+				aria-label={
+					props.theme === "dark"
+						? "switch to light theme"
+						: "switch to dark theme"
+				}
 				data-testid="theme-toggle"
 				onClick={props.onToggleTheme}
 			>
@@ -67,9 +72,19 @@ function Sidebar(props: { state: InstanceState | null }) {
 	const servers = props.state?.servers ?? [];
 	return (
 		<nav className="sb">
-			<div className="xnav">
-				Experiments <span className="c">0</span>
+			<div
+				className="xnav"
+				title="the project's experiments: steps on any graph's calls"
+			>
+				<ExperimentsIcon />
+				<span className="xnl">Experiments</span>
+				<span className="c">0</span>
 			</div>
+			{servers.length === 0 && (
+				<div className="empty2" data-testid="sidebar-no-graph">
+					no graph attached yet
+				</div>
+			)}
 			{servers.map((server) => (
 				<div key={server.url}>
 					<div className="srv">
@@ -100,10 +115,27 @@ function NoGraphYet() {
 			your own way, then check it answers.
 			<br />
 			<br />
-			<span className="mono cmd">
-				gbench doctor --url http://localhost:2024
-			</span>
+			The agent gets the same on its terminal:{" "}
+			<span className="m mono">gbench doctor --url http://localhost:2024</span>
 		</div>
+	);
+}
+
+/** The prototype's flask, its Experiments icon. */
+function ExperimentsIcon() {
+	return (
+		<svg
+			className="ic"
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.5"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M6 2h4M6.75 2v4.4L3.2 12.6A1 1 0 0 0 4.07 14.1h7.86a1 1 0 0 0 .87-1.5L9.25 6.4V2M4.7 10.25h6.6" />
+		</svg>
 	);
 }
 
