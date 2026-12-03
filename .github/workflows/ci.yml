@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bunx biome ci .
+      - run: bun run typecheck
+
+  # U16: a binary embedding the page, compiled and run on each OS (grounding#D2, #D5).
+  compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun build --compile probes/u16/serve-page.ts --outfile u16-bin
+      - run: bun probes/u16/check-binary.ts ./u16-bin${{ runner.os == 'Windows' && '.exe' || '' }}
