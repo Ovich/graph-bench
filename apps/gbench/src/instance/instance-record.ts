@@ -2,9 +2,13 @@
 import { createHash } from "node:crypto";
 import {
 	chmodSync,
+	closeSync,
 	mkdirSync,
+	openSync,
 	readFileSync,
 	realpathSync,
+	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
@@ -61,4 +65,29 @@ function restrictToUserOnWindows(path: string): void {
 		["icacls", path, "/inheritance:r", "/grant:r", `${userInfo().username}:F`],
 		{ stdout: "ignore", stderr: "ignore" },
 	);
+}
+
+/** Takes the folder's start lock (an exclusive file beside the record), or false when another start holds it. */
+export function takeStartLock(
+	canonical: string,
+	staleAfterMs: number,
+): boolean {
+	const path = recordPath(canonical).replace(/\.json$/, ".lock");
+	mkdirSync(join(path, ".."), { recursive: true });
+	try {
+		if (Date.now() - statSync(path).mtimeMs > staleAfterMs)
+			rmSync(path, { force: true });
+	} catch {
+		// no lock yet
+	}
+	try {
+		closeSync(openSync(path, "wx"));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+export function releaseStartLock(canonical: string): void {
+	rmSync(recordPath(canonical).replace(/\.json$/, ".lock"), { force: true });
 }

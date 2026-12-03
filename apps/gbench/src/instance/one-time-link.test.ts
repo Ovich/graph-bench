@@ -31,3 +31,17 @@ test("a one-time link used twice gives no session the second time", async () => 
 	expect(second.status).toBe(401);
 	expect(second.headers.get("set-cookie")).toBeNull();
 });
+
+test("the session holds after another cookie the browser sends first", async () => {
+	const minted = await fetch(`http://127.0.0.1:${port}/_instance/link`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${secret}` },
+	});
+	const { link } = (await minted.json()) as { link: string };
+	const opened = await fetch(link, { redirect: "manual" });
+	const session = opened.headers.get("set-cookie")?.split(";")[0] ?? "";
+	const state = await fetch(`http://127.0.0.1:${port}/api/state`, {
+		headers: { cookie: `other_app=1; ${session}` },
+	});
+	expect(state.status).toBe(200);
+});

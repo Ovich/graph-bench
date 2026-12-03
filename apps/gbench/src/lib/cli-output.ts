@@ -1,5 +1,10 @@
 // PD42's output rules: `next:` lines runnable as printed in sh and PowerShell; `--json` prints one envelope.
-export const EXIT = { done: 0, refused: 2, serverUnreachable: 5 } as const;
+export const EXIT = {
+	done: 0,
+	failed: 1,
+	refused: 2,
+	serverUnreachable: 5,
+} as const;
 
 export interface Outcome {
 	kind: string;

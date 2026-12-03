@@ -56,20 +56,6 @@ async function findingFor(target: string): Promise<ServerFinding> {
 	}
 }
 
-function nextFor(finding: ServerFinding, retry: string): string {
-	switch (finding.kind) {
-		case "up":
-			return "gbench";
-		case "needs-credentials":
-		case "graphs-unreadable":
-			return retry;
-		case "unreachable":
-			return finding.why === "refused" || finding.why === "timeout"
-				? "langgraph dev"
-				: retry;
-	}
-}
-
 export async function doctor(
 	folder: string,
 	opts: { url?: string },
@@ -79,13 +65,12 @@ export async function doctor(
 		findingFor(target),
 		Instance.read(folder),
 	]);
-	const retry = `gbench doctor --url ${target}`;
-	const first = nextFor(finding, retry);
 	return {
 		servers: [finding],
 		instance,
 		noServerAnswered: finding.kind === "unreachable",
-		next: first === "gbench" ? ["gbench"] : [first, retry],
+		next:
+			finding.kind === "up" ? ["gbench"] : [`gbench doctor --url ${target}`],
 	};
 }
 
@@ -120,7 +105,7 @@ function serverLines(finding: ServerFinding): string {
 		case "graphs-unreadable":
 			return `${finding.info.url}  ${finding.info.language} ${finding.info.version}  up, but /assistants/search answered ${finding.status}`;
 		case "unreachable":
-			return `${finding.target}  ${whyWords[finding.why]}\n  tried ${finding.tried.join(", ")}`;
+			return `${finding.target}  ${whyWords[finding.why]}\n  tried ${finding.tried.join(", ")}\n  start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)`;
 	}
 }
 

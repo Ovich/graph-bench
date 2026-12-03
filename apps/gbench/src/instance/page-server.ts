@@ -34,10 +34,12 @@ export function servePage(options: PageServerOptions) {
 		return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
 	};
 	const hasSession = (request: Request) => {
-		const cookie = request.headers.get("cookie") ?? "";
-		const session = cookie.match(
-			new RegExp(`(?:^|;s*)${SESSION_COOKIE}=([^;]+)`),
-		)?.[1];
+		// The browser sends every cookie set on 127.0.0.1, other ports' included: ours may come after any of them.
+		const session = (request.headers.get("cookie") ?? "")
+			.split(";")
+			.map((pair) => pair.trim())
+			.find((pair) => pair.startsWith(`${SESSION_COOKIE}=`))
+			?.slice(SESSION_COOKIE.length + 1);
 		return session !== undefined && sessions.has(session);
 	};
 	const fromSecretHolder = (request: Request) =>

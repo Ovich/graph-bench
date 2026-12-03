@@ -12,6 +12,8 @@ import {
 	canonicalFolder,
 	type InstanceRecord,
 	readInstanceRecord,
+	releaseStartLock,
+	takeStartLock,
 	writeInstanceRecord,
 } from "./instance-record";
 import { servePage } from "./page-server";
@@ -45,6 +47,10 @@ async function mintLink(record: InstanceRecord): Promise<string> {
 			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
 		},
 	);
+	if (!response.ok)
+		throw new Error(
+			`the instance on port ${record.port} refused a new link (${response.status}): run gbench --stop, then gbench`,
+		);
 	return ((await response.json()) as { link: string }).link;
 }
 
@@ -67,15 +73,39 @@ function spawnDetached(canonical: string): number {
 	return child.pid;
 }
 
+async function joined(record: InstanceRecord) {
+	const link = await mintLink(record);
+	return { port: record.port, token: tokenOf(link), link, started: false };
+}
+
 async function startOrJoin(
 	folder: string,
 ): Promise<{ port: number; token: string; link: string; started: boolean }> {
 	const canonical = canonicalFolder(folder);
 	const recorded = readInstanceRecord(canonical);
-	if (recorded && (await instanceAnswers(recorded))) {
-		const link = await mintLink(recorded);
-		return { port: recorded.port, token: tokenOf(link), link, started: false };
+	if (recorded && (await instanceAnswers(recorded))) return joined(recorded);
+	if (!takeStartLock(canonical, INSTANCE_START_LIMIT_MS)) {
+		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26).
+		await waitUntil(
+			async () => {
+				const starting = readInstanceRecord(canonical);
+				return starting !== null && (await instanceAnswers(starting));
+			},
+			INSTANCE_START_LIMIT_MS,
+			"the instance another gbench is starting",
+		);
+		return joined(readInstanceRecord(canonical) as InstanceRecord);
 	}
+	try {
+		return await startHoldingLock(canonical);
+	} finally {
+		releaseStartLock(canonical);
+	}
+}
+
+async function startHoldingLock(canonical: string) {
+	const recorded = readInstanceRecord(canonical);
+	if (recorded && (await instanceAnswers(recorded))) return joined(recorded);
 	// None runs (never started, stopped, or a stale pid): start on the recorded port, else the folder's, else the next free.
 	const port = freePortFrom(recorded?.port ?? hashedPort(canonical));
 	const record: InstanceRecord = {
@@ -96,8 +126,7 @@ async function startOrJoin(
 		INSTANCE_START_LIMIT_MS,
 		`the instance on port ${port}`,
 	);
-	const link = await mintLink(record);
-	return { port, token: tokenOf(link), link, started: true };
+	return { ...(await joined(record)), started: true };
 }
 
 function tokenOf(link: string): string {

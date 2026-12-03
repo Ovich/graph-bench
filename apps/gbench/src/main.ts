@@ -131,5 +131,15 @@ const args = process.argv.slice(2);
 if (args[0] === SERVE_VERB) {
 	serveInstance(resolve(args[1] ?? process.cwd()));
 } else {
-	printOutcome(await outcomeOf(args, process.cwd()), args.includes("--json"));
+	const outcome = await outcomeOf(args, process.cwd()).catch(
+		(error: unknown): Outcome => ({
+			kind: "failed",
+			address: `gbench://${basename(process.cwd())}`,
+			text: error instanceof Error ? error.message : String(error),
+			data: { failed: String(error) },
+			next: ["gbench --stop", "gbench"],
+			exitCode: EXIT.failed,
+		}),
+	);
+	printOutcome(outcome, args.includes("--json"));
 }
