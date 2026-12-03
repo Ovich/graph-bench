@@ -21,6 +21,7 @@ export function startProcess(command, args, { cwd, env, log }) {
   const child = Bun.spawn(["cmd", "/c", command, ...args], { cwd, env, stdout: out, stderr: out, stdin: "ignore" });
   const handle = {
     pid: child.pid,
+    exited: child.exited,
     stop: () => {
       Bun.spawnSync(["taskkill", "/PID", String(child.pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore" });
       const at = started.indexOf(handle);

@@ -1,0 +1,128 @@
+{
+  "js multipart": {
+    "endpoints": [
+      "/runs/multipart"
+    ],
+    "encodings": [
+      null
+    ],
+    "errors": [],
+    "runs": [
+      {
+        "name": "probe_parent",
+        "attachments": null
+      },
+      {
+        "name": "describe_file",
+        "attachments": [
+          "note",
+          "image"
+        ]
+      }
+    ]
+  },
+  "js multipart-compressed": {
+    "endpoints": [
+      "/runs/multipart"
+    ],
+    "encodings": [
+      "zstd"
+    ],
+    "errors": [],
+    "runs": [
+      {
+        "name": "probe_parent",
+        "attachments": null
+      },
+      {
+        "name": "describe_file",
+        "attachments": [
+          "note",
+          "image"
+        ]
+      }
+    ]
+  },
+  "js batch-only": {
+    "endpoints": [
+      "/runs/batch"
+    ],
+    "encodings": [
+      null
+    ],
+    "errors": [],
+    "runs": [
+      {
+        "name": "probe_parent",
+        "attachments": null
+      },
+      {
+        "name": "describe_file",
+        "attachments": null
+      }
+    ]
+  },
+  "py multipart": {
+    "endpoints": [
+      "/runs/multipart"
+    ],
+    "encodings": [
+      null
+    ],
+    "errors": [],
+    "runs": [
+      {
+        "name": "probe_parent",
+        "attachments": null
+      },
+      {
+        "name": "describe_file",
+        "attachments": [
+          "note",
+          "image"
+        ]
+      }
+    ]
+  },
+  "py multipart-compressed": {
+    "endpoints": [
+      "/runs/multipart"
+    ],
+    "encodings": [
+      "zstd"
+    ],
+    "errors": [],
+    "runs": [
+      {
+        "name": "probe_parent",
+        "attachments": null
+      },
+      {
+        "name": "describe_file",
+        "attachments": [
+          "note",
+          "image"
+        ]
+      }
+    ]
+  },
+  "py batch-only": {
+    "endpoints": [
+      "/runs/batch"
+    ],
+    "encodings": [
+      null
+    ],
+    "errors": [],
+    "runs": [
+      {
+        "name": "probe_parent",
+        "attachments": null
+      },
+      {
+        "name": "describe_file",
+        "attachments": null
+      }
+    ]
+  }
+}

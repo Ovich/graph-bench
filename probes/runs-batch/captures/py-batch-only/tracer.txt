@@ -1,0 +1,2 @@
+Attachments are not supported when use_multipart_endpoint is False
+py traced
