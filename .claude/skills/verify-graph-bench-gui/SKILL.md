@@ -9,7 +9,7 @@ You are the quality owner of graph-bench's page, and of this skill. Its consumer
 
 ## Run the app
 
-Through the `run-graph-bench` skill (`.claude/skills/run-graph-bench/SKILL.md`), which builds the binary (`bun run build`, as the README and CI do) into `$S/bin/gbench.exe`. In the paired walk the CLI verifier runs it and posts the link; this verifier only opens it. Alone, run it yourself.
+Through the `run-graph-bench` skill (`.claude/skills/run-graph-bench/SKILL.md`), which builds the binary (`bun run build`, as the README and CI do) into `$S/bin/gbench.exe`. In the paired walk the CLI verifier runs it and posts the link; this verifier only opens it. Alone, run it yourself. It opens it with Playwright from the repository (*Look*), the watched browser only when the person watches.
 
 What the page meets (proven by sprint 1's shakedown, 2026-12-04):
 
@@ -42,7 +42,7 @@ An input neither given nor defaulted is asked for, never guessed. Content that v
 
 ## Look
 
-**The tool**: a browser MCP this session has (a watched browser or Playwright MCP): navigate, snapshot (act on refs, never coordinates), click, type, press keys, resize, emulate the colour scheme, screenshot, console, network. None: Playwright from the repository, one fresh context per run, headed with `HEADED=1` when the person watches. Never the person's own browser. Screenshots go to `$env:TEMP\graph-bench-verify\<date>-<scope>\`, never into the repository. A watched browser saves files only under its own root (on this machine `C:\JOBAPP\.playwright-mcp\`, git-ignored there): take the screenshot with no file name and move it to the shots folder at once; its snapshots and console logs stay there. Its colour-scheme emulation is per tab. It holds one context, so a fresh context (the skeptic's link reopened, the bare address) is `scripts/fresh-open.mjs`:
+**The tool**: by default Playwright from the repository (`scripts/frame-shots.mjs`, `scripts/fresh-open.mjs`, scripts of your own), its output under `$env:TEMP`. The watched browser only when the person watches; then, at the end, move everything it left in `C:\JOBAPP\.playwright-mcp\` out to the shots folder. Through a browser MCP: navigate, snapshot (act on refs, never coordinates), click, type, press keys, resize, emulate the colour scheme, screenshot, console, network. None: Playwright from the repository, one fresh context per run, headed with `HEADED=1` when the person watches. Never the person's own browser. Screenshots go to `$env:TEMP\graph-bench-verify\<date>-<scope>\`, never into the repository. A watched browser saves files only under its own root (on this machine `C:\JOBAPP\.playwright-mcp\`, git-ignored there): take the screenshot with no file name and move it to the shots folder at once; its snapshots and console logs stay there. Its colour-scheme emulation is per tab. It holds one context, so a fresh context (the skeptic's link reopened, the bare address) is `scripts/fresh-open.mjs`:
 
 ```
 node .claude/skills/verify-graph-bench-gui/scripts/fresh-open.mjs "<url>" <shots>/<name>.png [--scheme dark]
