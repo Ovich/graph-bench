@@ -1,0 +1,184 @@
+/* The frame's rules, from the prototype v16 (grounding#D20); its tokens come from theme/. */
+.app {
+	display: grid;
+	grid-template-columns: 210px 1fr;
+	grid-template-rows: 44px 1fr 34px;
+	height: 100vh;
+}
+.f {
+	color: var(--faint);
+}
+.dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ok);
+	display: inline-block;
+	flex: none;
+}
+.dot.off {
+	background: var(--line2);
+}
+
+.tb {
+	grid-column: 1 / 3;
+	display: flex;
+	align-items: stretch;
+	gap: 2px;
+	padding: 0 10px;
+	background: var(--bar);
+	border-bottom: 1px solid var(--line);
+	font-size: 13px;
+}
+.tb > * {
+	display: flex;
+	align-items: center;
+	padding: 0 8px;
+}
+.tb .inst {
+	gap: 6px;
+	font: 12px var(--mono);
+}
+.tb .inst b {
+	font: 600 13px var(--sans);
+	letter-spacing: -0.01em;
+}
+.tb .addr {
+	flex: 1;
+	gap: 4px;
+	margin: 6px 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	background: var(--bg);
+	font: 12.5px var(--mono);
+	color: var(--mute);
+}
+.tb .addr b {
+	color: var(--ink);
+	font-weight: 500;
+}
+.tb .theme {
+	margin: 6px 0;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--faint);
+	font-size: 11px;
+	cursor: pointer;
+}
+.tb .theme:hover {
+	background: var(--hov);
+}
+
+.sb {
+	display: flex;
+	flex-direction: column;
+	padding: 6px 0 0;
+	background: var(--bar);
+	border-right: 1px solid var(--line);
+	overflow: auto;
+}
+.sb .xnav {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin: 4px 6px 8px;
+	padding: 6px 10px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	font: 500 13px var(--sans);
+}
+.sb .xnav .c {
+	font: 12px var(--sans);
+	color: var(--faint);
+}
+.sb .srv {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	padding: 16px 16px 6px;
+	font: 500 11px var(--sans);
+	color: var(--faint);
+}
+.sb .g {
+	margin: 1px 8px;
+	padding: 6px 10px 6px 18px;
+	border-radius: var(--r);
+	font: 13px var(--sans);
+	color: var(--mute);
+}
+.sbstat {
+	margin-top: auto;
+	display: flex;
+	gap: 14px;
+	padding: 12px 16px;
+	border-top: 1px solid var(--line);
+	font: 11px var(--sans);
+	color: var(--faint);
+}
+.sbstat span {
+	display: inline-flex;
+	align-items: center;
+}
+.sbstat i.dot {
+	margin-right: 6px;
+}
+
+.main {
+	overflow: auto;
+	min-width: 0;
+	background: var(--bg);
+}
+.banner {
+	margin: 12px 16px 0;
+	padding: 6px 14px;
+	border-radius: 8px;
+	font-size: 12px;
+}
+.banner.err {
+	background: var(--err-bg);
+}
+.empty {
+	max-width: 60ch;
+	margin: 56px auto;
+	text-align: center;
+	color: var(--mute);
+	line-height: 1.7;
+	font-size: 13px;
+}
+.empty b {
+	color: var(--ink);
+}
+.empty .cmd {
+	color: var(--ink);
+}
+
+.con {
+	grid-column: 1 / 3;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	background: var(--bar);
+	border-top: 1px solid var(--line);
+}
+.con .ch {
+	height: 34px;
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 0 14px;
+}
+.con .ch b {
+	font: 600 12px var(--sans);
+	color: var(--mute);
+}
+.con .ch .lastcmd {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: 12px var(--mono);
+	color: var(--mute);
+}

@@ -7,12 +7,14 @@
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./shell";
+import { AppShell } from "./shell";
+import { applyPreferredTheme } from "./theme";
 
+applyPreferredTheme();
 const elem = document.getElementById("root")!;
 const app = (
 	<StrictMode>
-		<App />
+		<AppShell />
 	</StrictMode>
 );
 

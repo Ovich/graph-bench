@@ -1,1 +1,1 @@
-export { App } from "./App";
+export { AppShell } from "./app-shell";
