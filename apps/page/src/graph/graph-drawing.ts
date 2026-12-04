@@ -1,5 +1,10 @@
 // The run drawn on its graph (see-graph#D26): `/graph?xray=1`'s nodes, grouped by subgraph, each lit by the run's tasks.
-import type { RunDetail, RunTask } from "@graph-bench/contracts";
+import {
+	type RunDetail,
+	type RunInterrupt,
+	type RunTask,
+	resumeLineOf,
+} from "@graph-bench/contracts";
 
 /** `/assistants/{id}/graph?xray=1` as the server sends it. */
 export interface ServedGraph {
@@ -58,7 +63,7 @@ function stateOf(
 ): NodeRunState | undefined {
 	const own = tasks.filter((task) => drawingIdOf(task) === drawingId);
 	if (run.interrupt?.node === drawingId && run.status !== "running")
-		return run.interrupt.kind === "static" ? "waiting" : "interrupted";
+		return interruptStateOf(run.interrupt.kind);
 	if (own.length === 0) return undefined;
 	if (own.some((task) => task.error)) return "failed";
 	if (own.some((task) => task.endedAt === undefined))
@@ -151,13 +156,27 @@ export function pictureOf(served: ServedGraph, run?: RunDetail): GraphPicture {
 	return { nodes, edges, stale: fromRun.stale };
 }
 
-/** The line that resumes a run's interrupt (see-graph#D15, #D40 (5)): a hint for a dynamic one, the runnable line for a static one. */
-export function resumeLineOf(run: RunDetail): string | undefined {
-	if (!run.interrupt) return undefined;
-	const thread = `${run.graphId}/thread:${run.threadId}`;
-	return run.interrupt.kind === "dynamic"
-		? `answer it: gbench resume ${thread} --value <your answer>`
-		: `gbench resume ${thread}`;
+/** The line that resumes a run's interrupt (see-graph#D15, #D40 (5)), the CLI's own (c1-F3). */
+export function runResumeLineOf(run: RunDetail): string | undefined {
+	return run.interrupt
+		? resumeLineOf(`${run.graphId}/thread:${run.threadId}`, run.interrupt)
+		: undefined;
+}
+
+/** A node's state at its interrupt, by the interrupt's kind (c1-F3): `waiting` before a static one, `interrupted` in a dynamic one. */
+function interruptStateOf(kind: RunInterrupt["kind"]): NodeRunState {
+	switch (kind) {
+		case "static":
+			return "waiting";
+		case "dynamic":
+			return "interrupted";
+		default: {
+			const unknownKind: never = kind;
+			throw new Error(
+				`an interrupt of an unknown kind: ${String(unknownKind)}`,
+			);
+		}
+	}
 }
 
 /** The moments a run can be scrubbed to (see-graph#D26): before its first task, each task's start, its end. */

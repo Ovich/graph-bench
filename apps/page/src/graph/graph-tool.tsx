@@ -1,12 +1,12 @@
 // The Graph tool (see-graph#D26): the graph as its server draws it, the run's nodes lit, the interrupt and the line that resumes it, the task timeline.
-import type { RunDetail } from "@graph-bench/contracts";
+import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
 import { useEffect, useMemo, useState } from "react";
 import {
 	type GraphPicture,
 	pictureOf,
 	playbackMomentsOf,
-	resumeLineOf,
 	runAtMoment,
+	runResumeLineOf,
 	type ServedGraph,
 } from "./graph-drawing";
 import { type GraphLayout, layoutOf } from "./graph-layout";
@@ -109,17 +109,31 @@ export function GraphTool(props: {
 	);
 }
 
+/** The panel's words before the node, by the interrupt's kind (c1-F3). */
+function interruptWordsOf(kind: RunInterrupt["kind"]): string {
+	switch (kind) {
+		case "static":
+			return "waiting before it runs (static interrupt): ";
+		case "dynamic":
+			return "interrupted at ";
+		default: {
+			const unknownKind: never = kind;
+			throw new Error(
+				`an interrupt of an unknown kind: ${String(unknownKind)}`,
+			);
+		}
+	}
+}
+
 function InterruptPanel(props: { run: RunDetail }) {
 	const { interrupt } = props.run;
-	const line = resumeLineOf(props.run);
+	const line = runResumeLineOf(props.run);
 	if (!interrupt || !line || props.run.threadStatus !== "interrupted")
 		return null;
 	return (
 		<div className="wait" data-testid="interrupt-panel">
 			<div>
-				{interrupt.kind === "static"
-					? "waiting before it runs (static interrupt): "
-					: "interrupted at "}
+				{interruptWordsOf(interrupt.kind)}
 				<b className="mono">{interrupt.node}</b>
 			</div>
 			{interrupt.payload !== undefined && (
