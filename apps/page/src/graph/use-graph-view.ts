@@ -1,7 +1,7 @@
 // What the Graph tool shows: the graph's structure, live (see-graph#D6), its runs and the picked run, refetched at each live seq.
 import type { RunDetail, RunSummary } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
-import type { ServedGraph } from "../graph";
+import type { ServedGraph } from "./graph-drawing";
 
 export interface GraphView {
 	served: ServedGraph | null;

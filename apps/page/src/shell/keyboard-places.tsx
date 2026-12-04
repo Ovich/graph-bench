@@ -19,6 +19,13 @@ export function GraphSwitcher(props: {
 		if (graphId) props.onGo(graphId);
 		props.onClose();
 	};
+	/** The switcher's keys and what each does (c1-F8). */
+	const switcherKeys: Record<string, () => void> = {
+		Escape: props.onClose,
+		Enter: () => go(shown[chosen]?.graph_id),
+		ArrowDown: () => setChosen((at) => Math.min(at + 1, shown.length - 1)),
+		ArrowUp: () => setChosen((at) => Math.max(at - 1, 0)),
+	};
 	return (
 		<div className="pal-back">
 			<div
@@ -37,13 +44,7 @@ export function GraphSwitcher(props: {
 						setFilter(event.target.value);
 						setChosen(0);
 					}}
-					onKeyDown={(event) => {
-						if (event.key === "Escape") props.onClose();
-						if (event.key === "Enter") go(shown[chosen]?.graph_id);
-						if (event.key === "ArrowDown")
-							setChosen((at) => Math.min(at + 1, shown.length - 1));
-						if (event.key === "ArrowUp") setChosen((at) => Math.max(at - 1, 0));
-					}}
+					onKeyDown={(event) => switcherKeys[event.key]?.()}
 				/>
 				{shown.map((graph, index) => (
 					<button

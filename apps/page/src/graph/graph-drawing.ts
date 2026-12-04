@@ -68,26 +68,31 @@ function stateOf(
 	return "ran";
 }
 
-export function pictureOf(served: ServedGraph, run?: RunDetail): GraphPicture {
-	const servedIds = new Set(served.nodes.map((node) => node.id));
+/** The subgraph boxes: prefixes of `a:b` ids, and compiled graphs the server did not expand. */
+function subgraphIdsOf(served: ServedGraph): Set<string> {
 	const groups = new Set<string>();
 	for (const node of served.nodes) {
 		const [first, ...rest] = node.id.split(":");
 		if (rest.length > 0 && first) groups.add(first);
 		if (isCompiledGraph(node)) groups.add(node.id);
 	}
+	return groups;
+}
+
+/** Today's served nodes, plus a box for each group named only by its children's prefix. */
+function servedNodesOf(served: ServedGraph, groups: Set<string>): DrawnNode[] {
+	const servedIds = new Set(served.nodes.map((node) => node.id));
 	const nodes: DrawnNode[] = served.nodes.map((node) => {
 		const parts = node.id.split(":");
 		return {
 			id: node.id,
 			label: parts[parts.length - 1] ?? node.id,
 			parent: parts.length > 1 ? parts[0] : undefined,
-			isSubgraph: false,
+			isSubgraph: groups.has(node.id),
 			isTerminal: isTerminal(node.id),
 			fromRun: false,
 		};
 	});
-	// A group named only by its children's prefix gets its own box.
 	for (const group of groups)
 		if (!servedIds.has(group))
 			nodes.push({
@@ -97,36 +102,53 @@ export function pictureOf(served: ServedGraph, run?: RunDetail): GraphPicture {
 				isTerminal: false,
 				fromRun: false,
 			});
-	for (const node of nodes) if (groups.has(node.id)) node.isSubgraph = true;
+	return nodes;
+}
+
+/** The run's nodes today's structure lacks: inside a known box they are drawn from the run; elsewhere they are stale (PD75). */
+function runOnlyNodes(
+	served: ServedGraph,
+	groups: Set<string>,
+	run: RunDetail,
+): { drawn: DrawnNode[]; stale: string[] } {
+	const servedIds = new Set(served.nodes.map((node) => node.id));
+	const drawn: DrawnNode[] = [];
 	const stale: string[] = [];
-	if (run) {
-		const runIds = new Set(run.tasks.map(drawingIdOf));
-		for (const id of runIds) {
-			if (servedIds.has(id) || groups.has(id)) continue;
-			const parent = id.split(":").slice(0, -1).join(":");
-			if (parent && groups.has(parent))
-				nodes.push({
-					id,
-					label: id.split(":").pop() ?? id,
-					parent,
-					isSubgraph: false,
-					isTerminal: false,
-					fromRun: true,
-				});
-			else stale.push(id);
-		}
-		for (const node of nodes)
-			node.state = node.isTerminal
-				? undefined
-				: stateOf(run.tasks, run, node.id);
+	for (const id of new Set(run.tasks.map(drawingIdOf))) {
+		if (servedIds.has(id) || groups.has(id)) continue;
+		const parent = id.split(":").slice(0, -1).join(":");
+		if (parent && groups.has(parent))
+			drawn.push({
+				id,
+				label: id.split(":").pop() ?? id,
+				parent,
+				isSubgraph: false,
+				isTerminal: false,
+				fromRun: true,
+			});
+		else stale.push(id);
 	}
-	// Edges into a group's children are drawn to the group itself (`publish:post` → `publish`) when the group is drawn as a box.
+	return { drawn, stale };
+}
+
+export function pictureOf(served: ServedGraph, run?: RunDetail): GraphPicture {
+	const groups = subgraphIdsOf(served);
+	const fromRun = run
+		? runOnlyNodes(served, groups, run)
+		: { drawn: [], stale: [] };
+	const nodes = [...servedNodesOf(served, groups), ...fromRun.drawn].map(
+		(node) => ({
+			...node,
+			state:
+				run && !node.isTerminal ? stateOf(run.tasks, run, node.id) : undefined,
+		}),
+	);
 	const edges = served.edges.map((edge) => ({
 		source: edge.source,
 		target: edge.target,
 		conditional: edge.conditional === true,
 	}));
-	return { nodes, edges, stale };
+	return { nodes, edges, stale: fromRun.stale };
 }
 
 /** The line that resumes a run's interrupt (see-graph#D15, #D40 (5)): a hint for a dynamic one, the runnable line for a static one. */

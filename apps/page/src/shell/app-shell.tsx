@@ -6,15 +6,16 @@ import type {
 	InstanceState,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import { GraphTool } from "../graph";
+import { usePageAttention } from "../attention";
+import { GraphTool, useGraphView } from "../graph";
 import { RunPicker, SummaryStrip } from "../runs";
 import { useThemeToggle } from "../theme";
 import { AddressField, GraphSwitcher } from "./keyboard-places";
 import { useBenchConnection } from "./use-bench-connection";
-import { useGraphView } from "./use-graph-view";
+
 import { useLiveSeq } from "./use-live-seq";
 import { useOpenedPlace } from "./use-opened-place";
-import { usePageAttention } from "./use-page-attention";
+
 import "./app-shell.css";
 
 /** The page's frame as the prototype v17 draws it: top bar, sidebar, the tools, Activity (see-graph#D27). */

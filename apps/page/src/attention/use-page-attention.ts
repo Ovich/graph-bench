@@ -1,7 +1,7 @@
 // The page's attention (see-graph#D4, #D28): new Activity rows through `Attention`; a click, a key or a scroll pauses; `f` follows.
 import type { ActivityRow } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
-import { Attention, type PageAddress, type PageState } from "../attention";
+import { Attention, type PageAddress, type PageState } from "./page-attention";
 
 /** At most this many rows per `/api/activity` page; the catch-up reads every page (v2-F15). */
 const ACTIVITY_PAGE_MAX = 500;
