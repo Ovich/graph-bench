@@ -48,7 +48,22 @@ export function AppShell() {
 	const labName = labNameOf(page.shown?.graphId);
 	const onLabs = labName !== undefined;
 	const labs = useLabList(liveSeq);
-	const [labRound, setLabRound] = useState<string>();
+	// The round the person opened, kept with its lab: following to another lab, or any following, shows the newest round,
+	// and the address names what is shown (v2-F11).
+	const [openedRound, setOpenedRound] = useState<{
+		lab: string;
+		round: string;
+	}>();
+	const labRound =
+		!page.following && openedRound && openedRound.lab === labName
+			? openedRound.round
+			: undefined;
+	const setLabRound = (round: string | undefined) =>
+		setOpenedRound(
+			round === undefined || labName === undefined
+				? undefined
+				: { lab: labName, round },
+		);
 	const shownGraphId = onLabs ? undefined : page.shown?.graphId;
 	const openLab = (name: string) => {
 		setLabRound(undefined);
@@ -91,7 +106,12 @@ export function AppShell() {
 		(place) => {
 			if (place.address) restore(place.address);
 			setTool(place.tool);
-			setLabRound(place.labRound);
+			const restoredLab = labNameOf(place.address?.graphId);
+			setOpenedRound(
+				place.labRound && restoredLab !== undefined
+					? { lab: restoredLab, round: place.labRound }
+					: undefined,
+			);
 		},
 	);
 	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
