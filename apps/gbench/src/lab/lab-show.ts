@@ -99,7 +99,7 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 		variants.length ? "variants:" : "no variant yet",
 		...variants.map((variant) => {
 			const tries = context.records.tries.ofVariant(variant.name);
-			return `  ${variantAddress(variant.name)}${variant.parent ? `  from ${variant.parent}` : "  baseline"}  ${changesText(variant.changes)}  ${tries.length} tries  ${moneyText(costOf(tries))}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
+			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${tries.length} tries  ${moneyText(costOf(tries))}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
 		}),
 	];
 	const last = variants.at(-1);
@@ -129,11 +129,20 @@ function tryLine(each: TryRecord, k: number): string {
 	return `  ${address}  answered  ${each.cost === undefined ? "cost —" : moneyText(each.cost)}${took}  ${each.kind === "ask" ? `asked: ${each.question ?? ""}` : firstLineOf(each.response)}`;
 }
 
+/** Where a variant comes from: its parent, the failed call it was opened from (call-labs#D14), or the baseline. */
+export function originWordsOf(
+	variant: VariantRecord,
+	lab: LabRecord | undefined,
+): string {
+	if (variant.parent) return `  from ${variant.parent}`;
+	return lab?.error ? "  from the failed call" : "  baseline";
+}
+
 function variantShown(context: LabContext, variant: VariantRecord): VerbAnswer {
 	const tries = context.records.tries.ofVariant(variant.name);
 	const rounds = [...new Set(tries.map((each) => each.round))];
 	const lines = [
-		`${variantAddress(variant.name)}  lab:${variant.lab}${variant.parent ? `  from ${variant.parent}` : "  baseline"}`,
+		`${variantAddress(variant.name)}  lab:${variant.lab}${originWordsOf(variant, context.records.labs.get(variant.lab))}`,
 		...(variant.why ? [`why: ${variant.why}`] : []),
 		`changes: ${changesText(variant.changes)}`,
 		...(variant.match ? [`match: ${matchWordsOf(variant.match)}`] : []),

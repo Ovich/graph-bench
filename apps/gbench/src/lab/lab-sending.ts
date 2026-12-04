@@ -267,10 +267,11 @@ function matchOf(
 	lab: LabRecord,
 	outcome: RoundOutcome,
 ): MatchVerdict | undefined {
-	const first = outcome.tries[0];
-	if (first?.answer.status !== 200) return undefined;
+	// call-labs#D14: a failed call's lab compares with nothing, whatever its first send answered
 	if (lab.error)
 		return { verdict: "nothing to compare", why: "the call failed" };
+	const first = outcome.tries[0];
+	if (first?.answer.status !== 200) return undefined;
 	if (lab.source.from !== "call")
 		return {
 			verdict: "nothing to compare",

@@ -12,7 +12,7 @@ import type {
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import type { LabRecord, TryRecord } from "../records";
-import { FORMAT_FILE, PARAMS_FILE, TOOLS_FILE } from "./consts";
+import { FORMAT_FILE, TOOLS_FILE } from "./consts";
 import { tryAddress, variantAddress } from "./lab-addresses";
 import type { LabReadContext } from "./lab-context";
 import {
@@ -185,21 +185,20 @@ function blocksOf(
 }
 
 /**
- * The lab's own files beside its blocks (call-labs#D22, #D26, v2-F3): `tools.json`, `params.json`, `format.json`, each
- * drawn as a block named by its file when sent or changed, its change the kind `--diff` gives, so the context lists
- * every change `--diff` lists.
+ * The lab's own files beside its blocks (call-labs#D22, #D26, v2-F3, v2-F10): `tools.json` and `format.json`, each
+ * drawn as a block named by its file only when changed against the parent, its change the kind `--diff` gives;
+ * `params.json` never (its keys are the Parameters card's, PD96: the page never shows the lab's working files).
  */
 export function fileBlocksOf(
 	written: WrittenBody,
 	parent: WrittenBody | undefined,
 ): LabBlock[] {
-	const missing = missingFiles(written.files);
-	return [TOOLS_FILE, PARAMS_FILE, FORMAT_FILE].flatMap((file): LabBlock[] => {
+	return [TOOLS_FILE, FORMAT_FILE].flatMap((file): LabBlock[] => {
 		const text = written.files[file];
 		if (text === undefined) return [];
 		const before = parent?.files[file];
 		const changed = parent !== undefined && before !== text;
-		if (!changed && missing.includes(file)) return [];
+		if (!changed) return [];
 		return [
 			{
 				address: file,
@@ -257,10 +256,13 @@ export function variantContext(
 	const parentLab = parentVariant
 		? context.records.labs.get(parentVariant.lab)
 		: undefined;
+	// call-labs#D14: a failed call's first variant has the call as its parent: its recorded body.
 	const parent =
 		parentLab && parentVariant
 			? readBody(parentLab.folder, parentVariant.name)
-			: undefined;
+			: lab.error && variantName === lab.name
+				? readBody(lab.folder, null)
+				: undefined;
 	const {
 		system: _system,
 		messages: _messages,
