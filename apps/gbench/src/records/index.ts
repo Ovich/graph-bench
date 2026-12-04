@@ -333,6 +333,16 @@ function readsOf(database: Database, folder: string) {
 		},
 		activity: {
 			since: activitySince,
+			/** The seqs of the rows that mark a graph since its mark was last cleared (see-graph#D28). */
+			markSeqsOf: (graphId: string): number[] => {
+				const marking = database
+					.query<{ seq: number; mark: string }, [string]>(
+						"SELECT seq, mark FROM activity WHERE graph_id = ? AND mark IS NOT NULL ORDER BY seq",
+					)
+					.all(graphId);
+				const lastClear = marking.findLastIndex((row) => row.mark === "");
+				return marking.slice(lastClear + 1).map((row) => row.seq);
+			},
 			/** The newest `limit` rows, oldest first. */
 			tail: (limit: number): ActivityRow[] =>
 				activitySince(Math.max(0, newestSeq() - limit), limit),

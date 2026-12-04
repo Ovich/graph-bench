@@ -206,7 +206,10 @@ function verbHoldMs(request: VerbRequest): number {
 }
 
 /** Records from a newer gbench refuse every verb, exit 2 (see-graph#D10); checked before the instance starts on them. */
-function recordsRefusal(folder: string, verb: VerbName): VerbAnswer | null {
+function recordsRefusal(
+	folder: string,
+	verb: VerbName | "instance" = "instance",
+): VerbAnswer | null {
 	try {
 		Records.read(canonicalFolder(folder))?.close();
 		return null;
@@ -294,7 +297,7 @@ async function read(
 		: { port: record.port, running: false };
 }
 
-export const Instance = { startOrJoin, call, stop, read };
+export const Instance = { startOrJoin, call, stop, read, recordsRefusal };
 
 /** The detached child's body: serve the folder's page on its recorded port until stopped. */
 export function serveInstance(canonical: string): void {

@@ -63,6 +63,7 @@ function serversOf(records: Records): AgentServerState[] {
 			name: graph.graphId,
 			state: graph.state,
 			since: graph.since,
+			markSources: records.activity.markSeqsOf(graph.graphId),
 		});
 		servers.set(graph.url, server);
 	}
