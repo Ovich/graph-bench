@@ -1,33 +1,33 @@
 {
-  "path": "javascript, streamed",
-  "node": "research › think (1 of 2, sent together)",
-  "model": "claude-haiku-5-5",
-  "marker": "5m",
-  "recorded": "2026-12-04",
-  "how": "real Anthropic API, read where LangChain puts them: usage_metadata and response_metadata.usage (the provider usage); usage only",
-  "note": "both parallel calls wrote: a double write",
-  "usage_metadata": {
-    "input_tokens": 5052,
-    "output_tokens": 256,
-    "total_tokens": 5308,
-    "input_token_details": {
-      "cache_read": 0,
-      "cache_creation": 5027
-    },
-    "output_token_details": {}
-  },
-  "provider_usage": {
-    "cache_creation_input_tokens": 5027,
-    "cache_read_input_tokens": 0,
-    "cache_creation": {
-      "ephemeral_5m_input_tokens": 5027,
-      "ephemeral_1h_input_tokens": 0
-    },
-    "service_tier": "standard",
-    "inference_geo": "global",
-    "speed": "standard",
-    "output_tokens_details": {
-      "thinking_tokens": 256
-    }
-  }
+	"path": "javascript, streamed",
+	"node": "research › think (1 of 2, sent together)",
+	"model": "claude-haiku-5-5",
+	"marker": "5m",
+	"recorded": "2026-12-04",
+	"how": "real Anthropic API, read where LangChain puts them: usage_metadata and response_metadata.usage (the provider usage); usage only",
+	"note": "both parallel calls wrote: a double write",
+	"usage_metadata": {
+		"input_tokens": 5052,
+		"output_tokens": 256,
+		"total_tokens": 5308,
+		"input_token_details": {
+			"cache_read": 0,
+			"cache_creation": 5027
+		},
+		"output_token_details": {}
+	},
+	"provider_usage": {
+		"cache_creation_input_tokens": 5027,
+		"cache_read_input_tokens": 0,
+		"cache_creation": {
+			"ephemeral_5m_input_tokens": 5027,
+			"ephemeral_1h_input_tokens": 0
+		},
+		"service_tier": "standard",
+		"inference_geo": "global",
+		"speed": "standard",
+		"output_tokens_details": {
+			"thinking_tokens": 256
+		}
+	}
 }

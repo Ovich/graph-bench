@@ -65,7 +65,10 @@ test("a run is priced per call by its tier and its geo, costliest node first, an
 				input_token_details: { cache_read: 2_000, cache_creation: 3_000 },
 			},
 			{
-				cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 3_000 },
+				cache_creation: {
+					ephemeral_5m_input_tokens: 0,
+					ephemeral_1h_input_tokens: 3_000,
+				},
 				inference_geo: "global",
 			},
 		),
@@ -102,7 +105,10 @@ test("a run with no call costs 0; one whose calls are all unpriced has no cost",
 	expect(runCostOf(table, []).cost).toBe(0);
 	expect(
 		runCostOf(table, [
-			modelCall(["agent"], "not-a-model", { input_tokens: 5, output_tokens: 1 }),
+			modelCall(["agent"], "not-a-model", {
+				input_tokens: 5,
+				output_tokens: 1,
+			}),
 		]).cost,
 	).toBeNull();
 });

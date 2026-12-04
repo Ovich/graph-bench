@@ -286,5 +286,5 @@ export function cacheRunOf(
 		calls,
 		doubleWrites,
 		rulesBroken: own.flatMap(rulesOf),
-	} as CacheRun;
+	};
 }
