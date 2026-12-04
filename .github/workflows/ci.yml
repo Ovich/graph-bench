@@ -140,3 +140,45 @@ jobs:
           [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
           # only the other example's test skips: this one ran
           grep -qE '^ *1 skip' runs-test.out || { echo "::error::the review_${{ matrix.lang }} test did not run"; exit 1; }
+      # see-graph#D36, US2, US4: the review flow through the binary, in a scratch folder, no key.
+      - name: the review flow through gbench (run, interrupt, resume, a static interrupt, an outside run)
+        timeout-minutes: 6
+        env:
+          G: review_${{ matrix.lang }}
+          B: http://${{ matrix.lang == 'js' && 'localhost' || '127.0.0.1' }}:${{ matrix.port }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/flow" && cd "$RUNNER_TEMP/flow"
+          gb() { echo "\$ gbench $*"; set +e; timeout 120 "$RUNNER_TEMP/gbench" "$@" > out.txt 2>&1; code=$?; set -e; cat out.txt; echo "exit $code"; }
+          expect() { [ "$code" -eq "$1" ] || { echo "::error::$2: exit $code, expected $1"; cat "$RUNNER_TEMP/server.log" | tail -40; exit 1; }; }
+          thread_of() { grep -oE "$G/thread:[A-Za-z0-9-]+" out.txt | head -1; }
+
+          gb attach "$B"; expect 0 "attach"
+          gb run "$G" --input '@example'; expect 6 "a run stops at the dynamic interrupt"
+          grep -q "Publish this draft?" out.txt || { echo "::error::the interrupt's payload is not printed"; exit 1; }
+          T=$(thread_of); [ -n "$T" ] || { echo "::error::no thread address printed"; exit 1; }
+          gb resume "$T" --value yes; expect 0 "the resume ends success"
+          gb show "$G/@last"; expect 0 "show the resumed run"
+
+          gb run "$G" --input '@example' --interrupt-before approve; expect 6 "a static interrupt before approve"
+          T=$(thread_of); line=$(grep -oE "^next: gbench resume $G/thread:[A-Za-z0-9-]+\$" out.txt | head -1)
+          [ -n "$line" ] || { echo "::error::the static interrupt's next: line is missing"; exit 1; }
+          gb resume "$T"; expect 6 "the static resume runs on into approve's own interrupt"
+          gb resume "$T" --value yes; expect 0 "the answer ends it"
+
+          # another client starts a run (D30); the bench's watch records it
+          OUT=$(curl -sf -m 10 -X POST "$B/threads" -H 'Content-Type: application/json' -d '{}' | grep -oE '"thread_id":"[^"]+"' | cut -d'"' -f4)
+          curl -sf -m 10 -X POST "$B/threads/$OUT/runs" -H 'Content-Type: application/json' -d "{\"assistant_id\":\"$G\",\"input\":{},\"metadata\":{\"started_by\":\"the developer's app\"}}" > /dev/null
+          for _ in $(seq 1 20); do
+            gb show '@interrupted'
+            grep -q "$OUT" out.txt && break
+            sleep 1
+          done
+          grep -q "$OUT" out.txt || { echo "::error::the outside run's thread $OUT was not seen within 20 s"; exit 1; }
+          timeout 30 "$RUNNER_TEMP/gbench" --stop || true
+      - run: bunx playwright install --with-deps chromium
+      # see-graph#D36, US3: the page's Graph tool on a review run stopped at approve.
+      - name: the page's Graph tool e2e on review_${{ matrix.lang }}
+        timeout-minutes: 6
+        run: |
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          bunx playwright test graph-tool-review --reporter=list
