@@ -13,6 +13,17 @@ export {
 	type Unreachable,
 } from "./agent-server";
 export {
+	type AiMessage,
+	type ChatEvent,
+	ChatEvents,
+	ChatMessages,
+	type ChunkBlock,
+	type Message,
+	type Part,
+	type Placement,
+	type Role,
+} from "./chat-events";
+export {
 	type PendingInterrupt,
 	payloadOf,
 	pendingInterruptOf,
