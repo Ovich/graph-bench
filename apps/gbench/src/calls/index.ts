@@ -12,30 +12,43 @@ import {
 	type ShowOptions,
 	showCallForm,
 } from "./call-show";
-import { callCountsOf, callsFromOf, detailOf, rowOf } from "./call-views";
+import {
+	callCountsOf,
+	callsFromOf,
+	detailOf,
+	type RunFacts,
+	requestOf,
+	rowOf,
+} from "./call-views";
 import { callsFromState } from "./state-calls";
 
 export type { CallsPart, RunOutcome } from "./call-fold";
 export { countsLine, type RunCallsPart } from "./call-show";
+export type { CallFacts, RequestMarker, RunFacts } from "./call-views";
 
 function follow(context: CallsContext, run: CallsRun): CallFold {
 	return new CallFold(context, run);
 }
 
-function rows(context: CallsContext, run: CallsRun): CallRow[] {
+function rows(
+	context: CallsContext,
+	run: CallsRun,
+	facts?: RunFacts,
+): CallRow[] {
 	const held = context.records.runs.get(run);
 	if (!held) return [];
-	return context.records.calls.of(run).map((call) => rowOf(held, call));
+	return context.records.calls.of(run).map((call) => rowOf(held, call, facts));
 }
 
 function detail(
 	context: CallsContext,
 	run: CallsRun,
 	n: number,
+	facts?: RunFacts,
 ): CallDetail | null {
 	const held = context.records.runs.get(run);
 	const call = held ? context.records.calls.get(run, n) : undefined;
-	return held && call ? detailOf(held, call) : null;
+	return held && call ? detailOf(held, call, facts) : null;
 }
 
 function summary(
@@ -46,8 +59,12 @@ function summary(
 }
 
 /** A run's calls for its show (calls#D19): the lines after sprint 2's, their `next:`, the rows for its JSON. */
-function runPart(context: CallsContext, run: RunRow): RunCallsPart {
-	return runCallsPart(context, run);
+function runPart(
+	context: CallsContext,
+	run: RunRow,
+	facts?: RunFacts,
+): RunCallsPart {
+	return runCallsPart(context, run, facts);
 }
 
 /** `show <graph>/<run>/<call>[:<block>]` on a run the caller resolved, `part` what follows the run (calls#D19). */
@@ -56,8 +73,9 @@ function show(
 	run: RunRow,
 	part: string,
 	options: ShowOptions = {},
+	facts?: RunFacts,
 ): VerbAnswer {
-	return showCallForm(context, run, part, options);
+	return showCallForm(context, run, part, { ...options, facts });
 }
 
 export const Calls = {
@@ -71,4 +89,6 @@ export const Calls = {
 	summary,
 	rows,
 	detail,
+	/** A call's request blocks and its `cache_control` markers, in API order (cost-cache#D14). */
+	request: requestOf,
 };

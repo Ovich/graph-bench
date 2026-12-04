@@ -17,11 +17,14 @@ export {
 	type ChatEvent,
 	ChatEvents,
 	ChatMessages,
+	ChatUsage,
 	type ChunkBlock,
 	type Message,
 	type Part,
 	type Placement,
 	type Role,
+	type Usage,
+	type UsageSplit,
 } from "./chat-events";
 export {
 	type PendingInterrupt,

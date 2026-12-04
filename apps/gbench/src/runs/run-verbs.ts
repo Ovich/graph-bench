@@ -8,6 +8,7 @@ import {
 } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
+import { Cost, costText } from "../cost";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -184,7 +185,9 @@ function waitAnswer(
 	const ended =
 		outcome === "success" || outcome === "error" || outcome === "interrupted";
 	const ran = `${nodes.length ? `\n  nodes: ${nodesText(nodes)}` : ""}${
-		ended ? `\n  ${countsLine(Calls.summary(context, run))}` : ""
+		ended && row
+			? `\n  ${countsLine(Calls.summary(context, run))} · cost ${costText(Cost.ofRun(context, row).cost)}`
+			: ""
 	}`;
 	const threadRef = `${run.graphId}/thread:${row?.threadId ?? ""}`;
 	const lines: Record<WaitOutcome, () => { text: string; next: string[] }> = {

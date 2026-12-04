@@ -7,6 +7,7 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
+import { Cost } from "../cost";
 import { AUTH_ENV, DEFAULT_SERVER, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
 import { Records } from "../records";
@@ -43,6 +44,8 @@ interface DoctorServer {
 export interface DoctorReport {
 	servers: DoctorServer[];
 	auth: string;
+	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
+	prices: string;
 	instance: { port: number; running: boolean } | null;
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
@@ -236,12 +239,22 @@ export async function doctor(
 	return {
 		servers,
 		auth,
+		prices: pricesLine(folder),
 		instance: instance
 			? { port: instance.port, running: instance.running }
 			: null,
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
+}
+
+function pricesLine(folder: string): string {
+	const table = Cost.table({ records: { project: { folder } } });
+	const shipped = `prices: shipped ${table.read} (${table.source})`;
+	if (!table.project) return shipped;
+	if ("ignored" in table.project)
+		return `${shipped}; .graph-bench/prices.json ignored: ${table.project.ignored}`;
+	return `${shipped}, ${table.project.models.length} models from .graph-bench/prices.json`;
 }
 
 const startHint =
@@ -317,6 +330,7 @@ export function doctorText(report: DoctorReport): string {
 		...report.servers.map(serverLines),
 		CALLS_NOT_SEEN_LINE,
 		report.auth,
+		report.prices,
 		instanceLine,
 	].join("\n");
 }
