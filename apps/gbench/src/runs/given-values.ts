@@ -51,15 +51,22 @@ function resolved(schema: JsonSchema, root: JsonSchema, depth = 0): JsonSchema {
 		const parts = resolvedSchema.allOf.map((part) =>
 			resolved(part, root, depth + 1),
 		);
-		resolvedSchema = parts.reduce<JsonSchema>(
-			(merged, part) => ({
-				...merged,
-				...part,
-				properties: { ...merged.properties, ...part.properties },
-				required: [...(merged.required ?? []), ...(part.required ?? [])],
-			}),
-			{ ...resolvedSchema, allOf: undefined },
-		);
+		const merged: JsonSchema = {
+			...resolvedSchema,
+			allOf: undefined,
+			properties: { ...resolvedSchema.properties },
+			required: [...(resolvedSchema.required ?? [])],
+		};
+		for (const part of parts) {
+			Object.assign(merged, part, {
+				properties: merged.properties,
+				required: merged.required,
+				allOf: undefined,
+			});
+			Object.assign(merged.properties ?? {}, part.properties);
+			merged.required?.push(...(part.required ?? []));
+		}
+		resolvedSchema = merged;
 	}
 	return resolvedSchema;
 }
