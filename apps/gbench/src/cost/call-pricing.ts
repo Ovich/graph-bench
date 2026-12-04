@@ -85,11 +85,15 @@ const pricedSum = (costs: (number | null)[]): number | null => {
 
 export function runCostOf(table: PriceTable, calls: CallRecord[]): RunCost {
 	const models = calls.filter((call) => call.kind === "model");
-	const priced = models.map((call) => ({
-		call,
-		usage: usageOfCall(call),
-		cost: callCostOf(table, call).cost,
-	}));
+	const priced = models.map((call) => {
+		const callCost = callCostOf(table, call);
+		return {
+			call,
+			usage: usageOfCall(call),
+			cost: callCost.cost,
+			why: callCost.why,
+		};
+	});
 	const input = sumOf(priced.map(({ usage }) => usage.input ?? 0));
 	const read = sumOf(priced.map(({ usage }) => usage.read));
 	const runCost =
@@ -101,8 +105,10 @@ export function runCostOf(table: PriceTable, calls: CallRecord[]): RunCost {
 	}
 	const perNode: NodeCost[] = [...byNode.values()].map((entries) => {
 		const cost = pricedSum(entries.map((entry) => entry.cost));
+		const why = entries.find((entry) => entry.cost === null)?.why;
 		return {
 			path: entries[0]?.call.path ?? [],
+			...(cost === null && why ? { why } : {}),
 			calls: entries.length,
 			cost,
 			share: runCost && cost ? cost / runCost : 0,

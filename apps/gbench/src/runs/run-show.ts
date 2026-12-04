@@ -178,6 +178,24 @@ async function refreshThreadStatus(
 	const thread = await Threads.get(server, row.threadId).catch(() => undefined);
 	if (thread && thread.status !== row.threadStatus)
 		runs.records.runs.update(run, { threadStatus: thread.status });
+	// v1-F1: another client's run whose thread is no longer busy, its calls not read yet (the watcher reads them a
+	// moment after the run ends): read them now, so show never prices an ended run as one that made no call
+	if (outsideCallsUnread(row, thread?.status, runs.records.calls.of(run)))
+		await Calls.fromState({ records: runs.records }, run, server);
+}
+
+/** v1-F1: another client's run, its thread no longer busy, none of its model calls read yet. */
+export function outsideCallsUnread(
+	run: { byBench: boolean },
+	threadStatus: string | undefined,
+	calls: { kind: string }[],
+): boolean {
+	return (
+		!run.byBench &&
+		threadStatus !== undefined &&
+		threadStatus !== "busy" &&
+		!calls.some((call) => call.kind === "model")
+	);
 }
 
 /** `--read <path>`: its value, or that the run's values do not hold it and what they hold (v3-F6). */

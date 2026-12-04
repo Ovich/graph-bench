@@ -220,6 +220,7 @@ export function rowOf(
 					read: found.read,
 					written: found.written,
 					cost: found.cost.cost,
+					...(found.cost.why ? { costWhy: found.cost.why } : {}),
 					outcome: found.outcome,
 				}
 			: {}),
