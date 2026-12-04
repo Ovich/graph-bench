@@ -1,8 +1,7 @@
 // The Graph tool (see-graph#D26, prototype v17): the graph pane (its xray switch and the run's time on top, the graph as its server
 // draws it with the run's nodes lit, ✓ on those that ran, calls#D22, the playback at its foot) beside the run's summary strip and Tasks.
 import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
-import { useEffect, useMemo, useState } from "react";
-import { runDurationOf, SummaryStrip } from "../runs";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
 	type GraphPicture,
 	pictureOf,
@@ -23,6 +22,10 @@ export function GraphTool(props: {
 	run?: RunDetail;
 	/** The interrupt this run resumed, for the playback's position before its first task. */
 	resumedFrom?: RunDetail["interrupt"];
+	/** The run's summary strip, composed by the shell, drawn above Tasks (prototype v17). */
+	summaryStrip?: ReactNode;
+	/** The run's time, shown at the top of the graph pane. */
+	runTime?: string;
 	xray: GraphXray;
 	onXray: (xray: GraphXray) => void;
 	/** Each node's calls and tokens, keyed by its drawn id (calls#D36), as calls/ counts them. */
@@ -75,9 +78,9 @@ export function GraphTool(props: {
 			<div className="graph-pane">
 				<div className="pane-top">
 					<XraySwitch xray={props.xray} onXray={props.onXray} />
-					{props.run && (
+					{props.runTime && (
 						<span className="run-time" data-testid="graph-run-time">
-							{runDurationOf(props.run)}
+							{props.runTime}
 						</span>
 					)}
 				</div>
@@ -129,7 +132,7 @@ export function GraphTool(props: {
 			</div>
 			{props.run && (
 				<div className="graph-side">
-					<SummaryStrip run={props.run} />
+					{props.summaryStrip}
 					{props.run.tasks.length > 0 && <TaskTimeline run={props.run} />}
 				</div>
 			)}

@@ -9,7 +9,12 @@ import { usePageAttention } from "../attention";
 import { CallsTool, nodeCallsOf, useRunCalls } from "../calls";
 import { GraphTool, useGraphView } from "../graph";
 import { releaseFocusAfterPointer } from "../lib/page-key";
-import { RunFailedBanner, RunPicker, SummaryStrip } from "../runs";
+import {
+	RunFailedBanner,
+	RunPicker,
+	runDurationOf,
+	SummaryStrip,
+} from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { AddressField, GraphSwitcher } from "./keyboard-places";
@@ -147,6 +152,8 @@ export function AppShell() {
 									resumedFrom={view.resumedFrom}
 									xray={view.xray}
 									onXray={view.setXray}
+									summaryStrip={shownRun && <SummaryStrip run={shownRun} />}
+									runTime={shownRun && runDurationOf(shownRun)}
 								/>
 							}
 							calls={
