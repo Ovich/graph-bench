@@ -293,7 +293,7 @@ export class FolderRuns {
 		const stream = RunStream.join(server, run.threadId, run.runId, {
 			...(run.lastEventId ? { lastEventId: run.lastEventId } : {}),
 		});
-		await this.followed.follow(server, run, stream);
+		await this.followed.follow(server, run, stream, true);
 	}
 
 	/** When the server's graphs were attached: the earliest `since` of its graph rows. */

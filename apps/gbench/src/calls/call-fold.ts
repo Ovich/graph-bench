@@ -39,6 +39,14 @@ type Timing = Pick<
 	"firstContentMs" | "firstThinkingMs" | "firstTextMs" | "lastChunkMs"
 >;
 
+/** A timing column set only for a part received live (calls#D3): a replayed one leaves it as it was. */
+function timeAt<K extends "sentMs" | "endedMs">(
+	column: K,
+	atMs: number | null,
+): Partial<Record<K, number>> {
+	return atMs === null ? {} : ({ [column]: atMs } as Record<K, number>);
+}
+
 export class CallFold {
 	private readonly seqByLcRun = new Map<string, number>();
 	private readonly timingBySeq = new Map<number, Timing>();
@@ -52,9 +60,13 @@ export class CallFold {
 		this.startedAtMs = startedAt ? Date.parse(startedAt) : Date.now();
 	}
 
-	/** Every part of the run's stream; what is not a call, a tool or a custom event is ignored. */
-	part(part: CallsPart, arrivedAtMs: number): void {
-		const atMs = Math.max(0, arrivedAtMs - this.startedAtMs);
+	/**
+	 * Every part of the run's stream; what is not a call, a tool or a custom event is ignored. `arrivedAtMs` null: the
+	 * part was replayed after a rejoin, not received live, so it sets no time (calls#D3, T14).
+	 */
+	part(part: CallsPart, arrivedAtMs: number | null): void {
+		const atMs =
+			arrivedAtMs === null ? null : Math.max(0, arrivedAtMs - this.startedAtMs);
 		if (part.event === "custom") {
 			this.custom(part, atMs);
 			return;
@@ -77,7 +89,7 @@ export class CallFold {
 				});
 	}
 
-	private take(event: ChatEvent, atMs: number): void {
+	private take(event: ChatEvent, atMs: number | null): void {
 		switch (event.kind) {
 			case "chat-model-start":
 				this.seqByLcRun.set(
@@ -98,7 +110,7 @@ export class CallFold {
 							temperature: event.temperature,
 						},
 						context: event.messages,
-						sentMs: atMs,
+						...timeAt("sentMs", atMs),
 						state: "answering",
 						source: "live",
 					}),
@@ -112,7 +124,7 @@ export class CallFold {
 					response: { ...event.output, stopReason: event.stopReason },
 					usage: event.usage,
 					responseUsage: event.responseUsage,
-					endedMs: atMs,
+					...timeAt("endedMs", atMs),
 					state: "ended",
 				});
 				return;
@@ -127,7 +139,7 @@ export class CallFold {
 						step: event.at.step,
 						model: event.name,
 						context: event.input,
-						sentMs: atMs,
+						...timeAt("sentMs", atMs),
 						state: "running",
 						source: "live",
 					}),
@@ -136,14 +148,14 @@ export class CallFold {
 			case "tool-end":
 				this.change(event.lcRunId, {
 					response: event.output,
-					endedMs: atMs,
+					...timeAt("endedMs", atMs),
 					state: "ended",
 				});
 				return;
 		}
 	}
 
-	private custom(part: CallsPart, atMs: number): void {
+	private custom(part: CallsPart, atMs: number | null): void {
 		const path = pathOfNamespace(part.namespace);
 		this.context.records.calls.add(this.run, {
 			kind: "custom",
@@ -151,16 +163,16 @@ export class CallFold {
 			path,
 			step: 0,
 			response: part.data,
-			sentMs: atMs,
-			endedMs: atMs,
+			...timeAt("sentMs", atMs),
+			...timeAt("endedMs", atMs),
 			state: "ended",
 			source: "live",
 		});
 	}
 
-	private chunk(lcRunId: string, blocks: string[], atMs: number): void {
+	private chunk(lcRunId: string, blocks: string[], atMs: number | null): void {
 		const seq = this.seqOf(lcRunId);
-		if (seq === undefined || blocks.length === 0) return;
+		if (seq === undefined || blocks.length === 0 || atMs === null) return;
 		const timing = this.timingBySeq.get(seq) ?? {};
 		const next: Timing = {
 			firstContentMs: timing.firstContentMs ?? atMs,

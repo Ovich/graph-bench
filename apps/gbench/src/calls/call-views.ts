@@ -5,6 +5,7 @@ import {
 	type CallDetail,
 	type CallParameters,
 	type CallRow,
+	type CallsFrom,
 	callNumberOf,
 	isModelCall,
 } from "@graph-bench/contracts";
@@ -228,4 +229,13 @@ export function callCountsOf(
 	run: CallsRun,
 ): { calls: number; tools: number } {
 	return context.records.calls.countsOf(run);
+}
+
+/** Where a run's calls come from (calls#D18), decided here only: the CLI's words and the page's read it. */
+export function callsFromOf(run: {
+	byBench: boolean;
+	threadStatus?: string;
+}): CallsFrom {
+	if (run.byBench) return "stream";
+	return run.threadStatus === "gone" ? "no-state" : "state";
 }

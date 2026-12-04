@@ -52,3 +52,5 @@ export const ACTIVITY_LOOKBACK = 2_000;
 export const SPRINT_OF_CALL_LABS = 5;
 /** `show`'s cap when no `--max` is given: about 2k tokens, as every verb's output (D6, PD §3.10). */
 export const SHOW_MAX_DEFAULT = 2_000;
+/** A join's replay arrives at once: a part this long after the one before is live again (calls#D3, T14). */
+export const REPLAY_GAP_MS = 250;

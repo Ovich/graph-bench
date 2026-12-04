@@ -34,6 +34,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		startedAt: run.startedAt,
 		endedAt: run.endedAt,
 		...Calls.summary({ records }, run),
+		callsFrom: Calls.from(run),
 	};
 }
 

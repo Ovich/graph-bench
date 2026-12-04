@@ -136,6 +136,8 @@ export interface RunSummary {
 	calls: number;
 	/** The run's tool calls (calls#D23). */
 	tools: number;
+	/** Where its calls come from (calls#D18, T14): the bench's stream, the thread's state, or no state kept by the server. */
+	callsFrom: CallsFrom;
 }
 
 export interface RunTask {
@@ -338,3 +340,10 @@ export function isLiveRow(row: { state: CallState }): boolean {
 export function callNumberOf(n: number): string {
 	return String(n).padStart(4, "0");
 }
+
+/**
+ * Where a run's calls come from (calls#D18): `stream` a run the bench started, followed live; `state` another
+ * client's run, read from its thread's state; `no-state` another client's stateless run, which the server keeps no
+ * state for, so it has no calls to read.
+ */
+export type CallsFrom = "stream" | "state" | "no-state";

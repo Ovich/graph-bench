@@ -16,6 +16,7 @@ import {
 	ACTIVITY_LOOKBACK,
 	REJOIN_PAUSE_MS,
 	REJOINS_MOST,
+	REPLAY_GAP_MS,
 	RUNS_SCAN_MAX,
 } from "./consts";
 import { interruptWords, THREAD_GONE_WORDS } from "./run-words";
@@ -202,6 +203,34 @@ function goneEnding(run: FollowedRun): RunEnding & { interrupt?: undefined } {
 	};
 }
 
+/**
+ * Whether a part was received live or replayed (calls#D3, G2-D17, T14): a join by `Last-Event-ID` first sends what
+ * the run emitted while the bench was not reading, all at once; those parts were not seen live and carry no time.
+ * The replay ends at the first part that arrives `REPLAY_GAP_MS` or more after the one before (or after the join
+ * opened): from there on the run is followed live.
+ */
+class ReplayWindow {
+	private replaying: boolean;
+	private lastAtMs: number;
+
+	constructor(
+		opensOnReplay: boolean,
+		private readonly nowMs: () => number,
+	) {
+		this.replaying = opensOnReplay;
+		this.lastAtMs = nowMs();
+	}
+
+	/** The part's arrival time when it was received live; null when it was replayed. */
+	arrivedAtMs(): number | null {
+		const atMs = this.nowMs();
+		if (this.replaying && atMs - this.lastAtMs >= REPLAY_GAP_MS)
+			this.replaying = false;
+		this.lastAtMs = atMs;
+		return this.replaying ? null : atMs;
+	}
+}
+
 /** The runs the instance follows, with the parts each has sent: a wait's 3 against 4 (D20). */
 export class FollowedRuns {
 	private readonly partsByRun = new Map<string, number>();
@@ -220,6 +249,8 @@ export class FollowedRuns {
 		server: ServerConnection,
 		run: FollowedRun,
 		firstStream: AsyncIterable<StreamPart>,
+		/** The first stream is itself a join after the instance restarted (R23): it opens on a replay. */
+		firstIsRejoin = false,
 	): Promise<void> {
 		const key = `${run.graphId}/${run.name}`;
 		const reading = new StreamReading(this.records, run, () =>
@@ -231,11 +262,14 @@ export class FollowedRuns {
 			: undefined;
 		let stream: AsyncIterable<StreamPart> = firstStream;
 		for (let rejoins = 0; ; rejoins++) {
+			const replay = new ReplayWindow(firstIsRejoin || rejoins > 0, () =>
+				this.now().getTime(),
+			);
 			try {
 				for await (const part of stream) {
 					this.partsByRun.set(key, (this.partsByRun.get(key) ?? 0) + 1);
 					reading.take(part);
-					calls?.part(part, this.now().getTime());
+					calls?.part(part, replay.arrivedAtMs());
 				}
 			} catch {
 				// the stream dropped: its end is read from the thread below, else it is joined again

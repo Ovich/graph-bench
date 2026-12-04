@@ -177,3 +177,31 @@ test("an outside run's calls come from the AI messages first present in its own 
 		source: "state",
 	});
 });
+
+test("parts replayed after a rejoin set no time: a live start keeps its sent, its replayed end shows no took (D3, T14)", () => {
+	const { records, run, context } = recordsWith("agent_js");
+	const fold = Calls.follow(context, run);
+	const parts = readFileSync(
+		join(import.meta.dir, "captures", "js.capture.jsonl"),
+		"utf8",
+	)
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line) as CapturedPart)
+		.filter((part) => part.run === "agent_js");
+	const firstEnd = parts.findIndex(
+		(part) =>
+			(part.data as { event?: string } | undefined)?.event ===
+			"on_chat_model_end",
+	);
+	parts.forEach((part, at) => {
+		fold.part(part, at < firstEnd ? clock().getTime() + part.t : null);
+	});
+	const [first, , second] = Calls.rows(context, run);
+	expect(first?.sentAt).toBeDefined();
+	expect(first?.state).toBe("ended");
+	expect(first?.tookMs).toBeUndefined();
+	expect(second?.sentAt).toBeUndefined();
+	expect(second?.firstTokenMs).toBeUndefined();
+	expect(records.calls.get(run, 2)?.endedMs).toBeUndefined();
+});

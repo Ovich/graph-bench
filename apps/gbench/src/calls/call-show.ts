@@ -13,7 +13,7 @@ import {
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import type { CallsContext } from "./call-fold";
-import { callCountsOf, detailOf, rowOf } from "./call-views";
+import { callCountsOf, callsFromOf, detailOf, rowOf } from "./call-views";
 import {
 	CHARS_PER_TOKEN,
 	FRAME_MARGIN_CHARS,
@@ -102,7 +102,8 @@ function outsideNote(
 	run: RunRow,
 	rows: CallRow[],
 ): { lines: string[]; next: string[] } {
-	if (run.byBench) return { lines: [], next: [] };
+	const from = callsFromOf(run);
+	if (from === "stream") return { lines: [], next: [] };
 	const again = `gbench run ${run.graphId} --input ${run.input === undefined ? "'@example'" : "'@last'"}`;
 	if (rows.length > 0)
 		return {
@@ -115,7 +116,7 @@ function outsideNote(
 		return { lines: [], next: [] };
 	return {
 		lines: [
-			run.threadStatus === "gone"
+			from === "no-state"
 				? "calls: no state kept by the server"
 				: "calls: no model call kept in its state",
 		],

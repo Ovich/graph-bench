@@ -11,7 +11,7 @@ import {
 	type ShowOptions,
 	showCallForm,
 } from "./call-show";
-import { callCountsOf, detailOf, rowOf } from "./call-views";
+import { callCountsOf, callsFromOf, detailOf, rowOf } from "./call-views";
 import { callsFromState } from "./state-calls";
 
 export type { CallsPart, RunOutcome } from "./call-fold";
@@ -64,6 +64,7 @@ export const Calls = {
 	fromState: (context: CallsContext, run: CallsRun, server: ServerConnection) =>
 		callsFromState(context, run, server),
 	runPart,
+	from: callsFromOf,
 	show,
 	summary,
 	rows,
