@@ -1,0 +1,60 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { expect, test } from "@playwright/test";
+
+// The Graph tool on a review run (see-graph#D26, US3): drawn from /graph, `approve` lit interrupted, the resume line shown.
+// Needs a served example: GBENCH_EXAMPLE_JS or GBENCH_EXAMPLE_PY (see-graph#D36).
+const examples = [
+	["review_js", process.env.GBENCH_EXAMPLE_JS],
+	["review_py", process.env.GBENCH_EXAMPLE_PY],
+] as const;
+const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
+
+for (const [graphId, url] of examples) {
+	test(`${graphId}: a run stopped at approve is drawn with approve interrupted and its resume line`, async ({
+		page,
+	}) => {
+		test.skip(
+			!url,
+			`${graphId}'s example is not served: set GBENCH_EXAMPLE_${graphId.endsWith("js") ? "JS" : "PY"}`,
+		);
+		const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
+		const environment = { ...process.env, HOME: scratch, USERPROFILE: scratch };
+		const gbench = (...args: string[]) => {
+			const ran = spawnSync("bun", [entry, ...args], {
+				cwd: scratch,
+				env: environment,
+				encoding: "utf8",
+				timeout: 100_000,
+			});
+			return { exit: ran.status, out: ran.stdout };
+		};
+		try {
+			expect(gbench("attach", url as string).exit).toBe(0);
+			const ran = gbench("run", graphId, "--input", "@example");
+			test.skip(
+				ran.out.includes("not yet: sprint"),
+				"gbench run is not built yet",
+			);
+			expect(ran.exit).toBe(6);
+			const opened = JSON.parse(gbench("--json").out) as {
+				data: { link: string };
+			};
+			await page.goto(opened.data.link);
+			await page.getByTestId(`sidebar-graph-${graphId}`).click();
+			await expect(page.getByTestId("graph-picture")).toBeVisible();
+			await expect(page.locator('[data-node="draft"]')).toBeVisible();
+			await expect(page.locator('[data-node="approve"]')).toHaveAttribute(
+				"data-state",
+				"interrupted",
+			);
+			await expect(page.getByTestId("resume-line")).toContainText(
+				`gbench resume ${graphId}/thread:`,
+			);
+		} finally {
+			gbench("--stop");
+		}
+	});
+}

@@ -9,7 +9,7 @@ npx -y yarn@1.22.22 install
 npx @langchain/langgraph-cli dev --no-browser --port 2024
 ```
 
-The server lists the graph `agent` with no key (the model is built inside its node). Running the graph needs `ANTHROPIC_API_KEY` in the environment.
+The server lists two graphs with no key: `agent_js` (the model is built inside its node; running it needs `ANTHROPIC_API_KEY`) and `review_js` (`src/review/graph.ts`: `draft` → `approve`, an `interrupt()` asking "Publish this draft?" → a `publish` subgraph fanning out with `Send` → `done`; no model call, its input defaulted).
 
 ---
 

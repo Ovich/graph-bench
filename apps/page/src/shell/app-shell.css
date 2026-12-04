@@ -2,7 +2,7 @@
 .app {
 	display: grid;
 	grid-template-columns: 210px 1fr;
-	grid-template-rows: 44px 1fr 34px;
+	grid-template-rows: 44px minmax(0, 1fr) auto;
 	height: 100vh;
 }
 .f {
@@ -39,10 +39,6 @@
 	gap: 6px;
 	font: 12px var(--mono);
 }
-/* Before `.tb .inst b`: the lower specificity first (Biome noDescendingSpecificity). */
-.empty b {
-	color: var(--ink);
-}
 .tb .inst b {
 	font: 600 13px var(--sans);
 	letter-spacing: -0.01em;
@@ -66,8 +62,10 @@
 	border: 0;
 	border-radius: var(--r);
 	background: none;
-	color: var(--faint);
-	font-size: 11px;
+	color: var(--mute);
+	font-size: 14px;
+	min-width: 32px;
+	justify-content: center;
 	cursor: pointer;
 }
 .tb .theme:hover {
@@ -90,11 +88,6 @@
 	padding: 6px 10px;
 	border-radius: var(--r);
 	font: 13px var(--sans);
-	color: var(--mute);
-	cursor: pointer;
-}
-.sb .xnav:hover {
-	background: var(--hov);
 	color: var(--ink);
 }
 .sb .xnav .ic {
@@ -110,7 +103,7 @@
 	color: var(--faint);
 }
 .sb .empty2 {
-	padding: 8px 18px;
+	padding: 8px 10px 8px 18px;
 	font-size: 13px;
 	line-height: 1.6;
 	color: var(--faint);
@@ -161,9 +154,19 @@
 .banner.err {
 	background: var(--err-bg);
 }
+.sb .empty2 .cmd {
+	display: block;
+	margin-top: 4px;
+	font: 11.5px var(--mono);
+	color: var(--mute);
+	overflow-wrap: break-word;
+}
+/* The prototype v17's two `.empty` rules, merged: its padding, its margin, and its width as measured there (420 px). */
 .empty {
-	max-width: 60ch;
+	box-sizing: border-box;
+	max-width: 420px;
 	margin: 56px auto;
+	padding: 40px 14px;
 	text-align: center;
 	color: var(--mute);
 	line-height: 1.7;
@@ -222,4 +225,258 @@
 	.tb .addr {
 		display: none;
 	}
+}
+
+/* see-graph#D27: the follow state, the tool tabs, the graphs' marks and states. */
+.tb .follow {
+	font: 12px var(--sans);
+	color: var(--wait);
+	white-space: nowrap;
+}
+.tb .follow.on {
+	color: var(--faint);
+}
+.toolbar {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 0 20px;
+	border-bottom: 1px solid var(--line);
+}
+.tabs {
+	display: flex;
+	gap: 2px;
+}
+.tab {
+	padding: 9px 12px 8px;
+	font: 500 13px var(--sans);
+	color: var(--mute);
+	border-bottom: 2px solid transparent;
+}
+.tab.on {
+	color: var(--ink);
+	border-bottom-color: var(--acc);
+}
+.tab.off {
+	color: var(--faint);
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+.sb button.g {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: calc(100% - 16px);
+	border: 0;
+	background: none;
+	text-align: left;
+	cursor: pointer;
+	font: 12.5px var(--mono);
+}
+.sb button.g:hover {
+	color: var(--ink);
+	background: var(--hov);
+}
+.sb button.g.on {
+	background: var(--sel);
+	color: var(--ink);
+}
+.sb .g .gname {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.gmark {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: none;
+}
+.gmark.running {
+	border: 2px solid var(--acc);
+	box-sizing: border-box;
+}
+.gmark.interrupted {
+	background: var(--wait);
+}
+.gmark.down {
+	background: var(--err);
+}
+.gmark.new {
+	background: var(--acc);
+}
+/* A server's state on its own line(s) under its URL, the sidebar's full width (v2-F2; prototype v17 a-down). */
+.sb .srv {
+	flex-wrap: wrap;
+}
+.srv .sst {
+	flex: 1 0 100%;
+	padding-left: 13px;
+	color: var(--wait);
+	font-size: 11px;
+	line-height: 1.45;
+	white-space: normal;
+	overflow-wrap: break-word;
+}
+.note {
+	color: var(--faint);
+	font-size: 12px;
+}
+
+/* see-graph#D27, prototype p-find: the `g` switcher, the `/` field and the key hints. */
+.pal-back {
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	padding-top: 90px;
+	background: color-mix(in srgb, var(--bg) 40%, transparent);
+}
+.pal {
+	width: 420px;
+	max-width: calc(100vw - 32px);
+	display: flex;
+	flex-direction: column;
+	padding: 6px;
+	border: 1px solid var(--line2);
+	border-radius: var(--rc);
+	background: var(--card);
+	box-shadow: 0 12px 32px #0003;
+}
+.pal input {
+	margin-bottom: 4px;
+	padding: 8px 10px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--ink);
+	font: 13px var(--sans);
+}
+.pal-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--ink);
+	font: 13px var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+.pal-row .mono {
+	flex: 1;
+}
+.pal-row.on,
+.pal-row:hover {
+	background: var(--sel);
+}
+.pal-none {
+	padding: 6px 10px;
+	color: var(--faint);
+	font-size: 12px;
+}
+.tb .addr.editing input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: 12.5px var(--mono);
+	outline: none;
+}
+.addr-problem {
+	color: var(--err);
+	font: 11.5px var(--sans);
+	white-space: nowrap;
+}
+.con .ch .keys {
+	font: 11.5px var(--sans);
+	color: var(--faint);
+	white-space: nowrap;
+}
+.con .ch .keys kbd {
+	padding: 0 4px;
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	font: 11px var(--mono);
+	color: var(--mute);
+}
+.dot.some-down {
+	background: var(--wait);
+}
+.dot.down {
+	background: var(--err);
+}
+/* Names and commands whole, in mono (v2-F17). */
+code.whole {
+	font: 10.5px var(--mono);
+	white-space: nowrap;
+}
+
+/* Activity open (v4-F5, prototype v17's console). */
+.con.open {
+	max-height: 40vh;
+}
+.con .con-toggle {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+.con .ls {
+	overflow: auto;
+	flex: 1;
+	min-height: 0;
+	border-top: 1px solid var(--line);
+}
+.cl {
+	display: grid;
+	grid-template-columns: 70px 54px minmax(0, 1fr) minmax(0, 40%);
+	gap: 10px;
+	padding: 2px 14px;
+	font: 12px / 20px var(--mono);
+}
+.cl > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cl .p {
+	color: var(--faint);
+}
+.cl .ag {
+	color: var(--acc);
+	font-size: 11px;
+}
+.cl .ag.bench {
+	color: var(--wait);
+}
+.cl .eff {
+	color: var(--mute);
+}
+.cl.act .line {
+	font-weight: 600;
+}
+.cl.act {
+	box-shadow: inset 2px 0 0 var(--acc);
+}
+.cl.last {
+	background: var(--sel);
+}
+/* A graph whose server is not up (v4-F11, prototype p-states 3). */
+/* Greyed by its state's word and a struck dot, its name kept at 4.5:1 (v4-F15). */
+.sb button.g.dim .gname {
+	color: var(--faint);
+}
+.sb .g .gstate {
+	font: 10.5px var(--sans);
+	color: var(--faint);
 }

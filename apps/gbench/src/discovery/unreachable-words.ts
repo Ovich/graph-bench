@@ -1,0 +1,15 @@
+// What each reason a server did not answer means, said the same by attach, brief and doctor.
+import type { Unreachable } from "@graph-bench/langgraph";
+
+export const unreachableWords: Record<Unreachable["why"], string> = {
+	refused:
+		"can't reach: nothing answered (the server is not started, is reloading, or one of its graphs failed to import: see its console)",
+	timeout:
+		"something there accepts the connection but does not answer as an Agent Server",
+	"not-agent-server":
+		"answers, but is not an Agent Server (no LangGraph version in /info)",
+	"scheme-mismatch":
+		"can't reach on this scheme: the server answers on the other one (http or https); use that URL",
+	unhealthy:
+		"unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)",
+};

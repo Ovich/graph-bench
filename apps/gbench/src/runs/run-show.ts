@@ -1,0 +1,403 @@
+// `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
+
+import { EXIT, resumeLineOf } from "@graph-bench/contracts";
+import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
+import { Discovery } from "../discovery";
+import { aboutAddress, answerOf } from "../lib/verb-answers";
+import type {
+	VerbContext,
+	VerbHandler as VerbHandlerOf,
+} from "../lib/verb-handler";
+import type { Records } from "../records";
+
+type InstanceContext = VerbContext<Records>;
+type VerbHandler = VerbHandlerOf<Records>;
+
+import { gbenchLine } from "../lib/command-lines";
+import type { RunRow } from "../records";
+import {
+	CHARS_PER_TOKEN,
+	SHOW_MAX_EXAMPLE,
+	SHOW_RUNS_MAX,
+	SPRINT_OF_COST_CACHE,
+	SPRINT_OF_FORM,
+} from "./consts";
+import { type FolderRuns, folderRunsOf } from "./folder-runs";
+import { fileHint } from "./next-lines";
+import { runAddressOf } from "./run-names";
+import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
+import {
+	interruptWords,
+	ranInWords,
+	THREAD_GONE_WORDS,
+	threadGone,
+} from "./run-words";
+
+function runLine(run: RunRow): string {
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
+}
+
+/** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
+function drawingText(drawing: GraphDrawing): string {
+	const lines = drawing.nodes.map((node) => {
+		const depth = node.id.split(":").length - 1;
+		return `${"  ".repeat(depth + 1)}${node.id}`;
+	});
+	const edges = drawing.edges.map(
+		(edge) =>
+			`  ${edge.source} ${edge.conditional ? "-?->" : "-->"} ${edge.target}`,
+	);
+	return ["nodes:", ...lines, "edges:", ...edges].join("\n");
+}
+
+async function graphAnswer(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+) {
+	const row = runs.discovery.graphRow(graphId);
+	if (!row) return undefined;
+	const drawing = await Discovery.structure(runs.discovery, graphId).catch(
+		() => undefined,
+	);
+	const graphRuns = runs.records.runs.list({ graphId, limit: SHOW_RUNS_MAX });
+	const text = [
+		`${graphId}  ${row.url}  ${row.language}  ${row.state}`,
+		drawing
+			? drawingText(drawing)
+			: `structure: can't be read from ${row.url} now`,
+		graphRuns.length ? "runs, newest first:" : "no runs yet",
+		...graphRuns.map(runLine),
+	].join("\n");
+	return aboutAddress(
+		context,
+		answerOf(
+			context,
+			"graph",
+			text,
+			[gbenchLine("run", graphId, "--input", "@example")],
+			EXIT.done,
+			{
+				graph: row,
+				structure: drawing,
+				runs: graphRuns,
+			},
+		),
+		graphId,
+	);
+}
+
+async function inputExampleAnswer(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+) {
+	const example = await inputExampleOf(runs, graphId);
+	if (example.found)
+		return answerOf(
+			context,
+			"input-example",
+			[
+				`an input for ${graphId}:`,
+				JSON.stringify(example.value, null, 2),
+				...(example.schema === undefined
+					? []
+					: [
+							"the input schema, its defaults included:",
+							JSON.stringify(example.schema, null, 2),
+						]),
+			].join("\n"),
+			[gbenchLine("run", graphId, "--input", "@example")],
+			EXIT.done,
+			{
+				example: example.value,
+			},
+		);
+	return answerOf(
+		context,
+		"input-example",
+		`no example: required fields have no default. The input schema:\n${JSON.stringify(example.schema, null, 2)}`,
+		[fileHint(`run ${graphId}`, "--input-file")],
+		EXIT.done,
+		{ schema: example.schema },
+	);
+}
+
+function interruptedAnswer(runs: FolderRuns, context: InstanceContext) {
+	const waiting = new Map<string, RunRow>();
+	for (const run of runs.records.runs.list({ limit: 1_000 }))
+		if (run.threadStatus === "interrupted" && !waiting.has(run.threadId))
+			waiting.set(run.threadId, run);
+	const rows = [...waiting.values()].slice(0, SHOW_RUNS_MAX);
+	const text = rows.length
+		? rows
+				.map(
+					(run) =>
+						`${run.graphId}/thread:${run.threadId}  ${run.interrupt ? interruptWords(run.interrupt) : "interrupted"}  run ${run.graphId}/${run.name}  started by ${run.startedBy}${run.interrupt?.payload === undefined ? "" : `\n  asks: ${JSON.stringify(run.interrupt.payload)}`}`,
+				)
+				.join("\n")
+		: "no thread waits on a resume";
+	const first = rows[0];
+	const next = first?.interrupt
+		? [
+				resumeLineOf(
+					`${first.graphId}/thread:${first.threadId}`,
+					first.interrupt,
+				),
+			]
+		: [];
+	return answerOf(context, "interrupted", text, next, 0, { threads: rows });
+}
+
+function readPath(values: unknown, path: string): unknown {
+	return path
+		.split(".")
+		.filter(Boolean)
+		.reduce<unknown>(
+			(value, key) =>
+				value && typeof value === "object"
+					? (value as Record<string, unknown>)[key]
+					: undefined,
+			values,
+		);
+}
+
+/** v3-F1: a run's thread state read live from its server before it is shown, the same in every view of it. */
+async function refreshThreadStatus(
+	runs: FolderRuns,
+	run: { graphId: string; name: string },
+) {
+	const row = runs.records.runs.get(run);
+	const server = runs.connectionOf(run.graphId);
+	if (!row || !server || threadGone(row)) return;
+	const thread = await Threads.get(server, row.threadId).catch(() => undefined);
+	if (thread && thread.status !== row.threadStatus)
+		runs.records.runs.update(run, { threadStatus: thread.status });
+}
+
+/** `--read <path>`: its value, or that the run's values do not hold it and what they hold (v3-F6). */
+function readLine(values: unknown, path: string): string {
+	const value = readPath(values, path);
+	if (value !== undefined) return `${path}: ${JSON.stringify(value)}`;
+	const held =
+		values && typeof values === "object"
+			? Object.keys(values).join(", ")
+			: "nothing";
+	return `${path}: not in the run's values (they hold: ${held || "nothing"})`;
+}
+
+function runAnswer(
+	runs: FolderRuns,
+	context: InstanceContext,
+	run: { graphId: string; name: string },
+	flags: Record<string, string | boolean>,
+) {
+	const row = runs.records.runs.get(run);
+	if (!row) return undefined;
+	const address = `${run.graphId}/${run.name}`;
+	const tasks = runs.records.tasks.list(run);
+	const byNamespace = new Map<string, string[]>();
+	for (const task of tasks)
+		byNamespace.set(task.namespace, [
+			...(byNamespace.get(task.namespace) ?? []),
+			`${task.node}${task.error ? " (failed)" : ""}`,
+		]);
+	const statusWords = threadGone(row) ? THREAD_GONE_WORDS : row.status;
+	const duration = row.endedAt
+		? `${((Date.parse(row.endedAt) - Date.parse(row.startedAt)) / 1000).toFixed(1)} s`
+		: "still running";
+	const lines = [
+		`${address}  ${statusWords}  thread ${row.threadId}${row.threadStatus && !threadGone(row) ? ` (${row.threadStatus})` : ""}`,
+		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
+		`duration ${duration}`,
+		...[...byNamespace].map(
+			([namespace, nodes]) =>
+				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodes.join(" → ")}${row.byBench ? "" : "  (root only, from the server's history)"}`,
+		),
+		...(row.interrupt
+			? [
+					`${interruptWords(row.interrupt)}${row.interrupt.payload === undefined ? "" : `: ${JSON.stringify(row.interrupt.payload)}`}`,
+				]
+			: []),
+		...(row.error ? [`error: ${row.error}`] : []),
+	];
+	if (flags.checkpoints)
+		lines.push(
+			"checkpoints:",
+			...runs.records.checkpoints
+				.list(run)
+				.map(
+					(checkpoint) =>
+						`  ${checkpoint.namespace || "(root)"}  step ${checkpoint.step}  ${checkpoint.checkpointId}`,
+				),
+		);
+	if (typeof flags.read === "string")
+		for (const path of flags.read.split(","))
+			lines.push(readLine(row.values, path));
+	const text = lines.join("\n");
+	const threadRef = `${run.graphId}/thread:${row.threadId}`;
+	const next =
+		row.threadStatus === "interrupted" && row.interrupt
+			? [resumeLineOf(threadRef, row.interrupt)]
+			: row.status === "running"
+				? [gbenchLine("wait", address)]
+				: [gbenchLine("show", run.graphId)];
+	return aboutAddress(
+		context,
+		answerOf(context, "run", text, next, 0, { run: row, tasks }),
+		`${run.graphId}/${run.name}`,
+	);
+}
+
+/** The sprint that builds a show form not built yet (D22, G1-D21, R20): calls 3, cost and cache 4, labs 5, experiments 6. */
+function laterSprintOf(
+	typed: string,
+	flags: Record<string, string | boolean>,
+): number | undefined {
+	if (flags.cost || flags.cache) return SPRINT_OF_COST_CACHE;
+	const kind = /(?:^|\/)(call|block|lens|lab|variant|experiment):/.exec(
+		typed,
+	)?.[1];
+	return kind === undefined ? undefined : SPRINT_OF_FORM[kind];
+}
+
+/** The address a later sprint's form was asked of, shown as it works today (v3-F7). */
+function showLineBeforeLaterForm(typed: string): string {
+	const base = typed.replace(
+		/\/(call|block|lens|lab|variant|experiment):.*$/,
+		"",
+	);
+	return /^(call|block|lens|lab|variant|experiment):/.test(base)
+		? "gbench show '@interrupted'"
+		: gbenchLine("show", base);
+}
+
+/** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
+const showAnswer: VerbHandler = async (context, request) => {
+	const runs = folderRunsOf(context);
+	const typed = request.args[0];
+	if (!typed)
+		return answerOf(
+			context,
+			"show",
+			"show needs an address: a graph_id, <graph_id>/<run> or '@interrupted'",
+			["gbench show '@interrupted'"],
+			EXIT.refused,
+		);
+	const later = laterSprintOf(typed, request.flags);
+	if (later !== undefined)
+		return answerOf(
+			context,
+			"show",
+			`not yet: sprint ${later}`,
+			[showLineBeforeLaterForm(typed)],
+			EXIT.refused,
+		);
+	const address = runAddressOf(typed);
+	if (address.kind === "interrupted") return interruptedAnswer(runs, context);
+	if (address.kind === "inside-run") {
+		// D22: what is inside a run (its calls) comes in sprint 3; the run itself must exist (v1-F4)
+		const run = runOfAddress(
+			runs,
+			context,
+			"show",
+			`${address.graphId}/${address.run}`,
+		);
+		if ("exit" in run) return run;
+		return answerOf(
+			context,
+			"show",
+			`not yet: sprint ${SPRINT_OF_FORM.call}`,
+			[gbenchLine("show", `${run.graphId}/${run.name}`)],
+			EXIT.refused,
+		);
+	}
+	if (address.kind === "graph") {
+		const answer = request.flags["input-example"]
+			? runs.discovery.graphRow(address.graphId) &&
+				(await inputExampleAnswer(runs, context, address.graphId))
+			: await graphAnswer(runs, context, address.graphId);
+		if (answer) return answer;
+		const attached = knownGraph(runs, context, "show", address.graphId);
+		if ("exit" in attached) return attached;
+	}
+	const run = runOfAddress(runs, context, "show", typed);
+	if ("exit" in run) return run;
+	await refreshThreadStatus(runs, run);
+	return (
+		runAnswer(runs, context, run, request.flags) ??
+		answerOf(
+			context,
+			"show",
+			`no run ${typed}`,
+			["gbench show '@interrupted'"],
+			EXIT.refused,
+		)
+	);
+};
+
+/** `--max <tokens>` cuts at a line boundary and says what was left (D22, PD42, v1-F6); undefined keeps the whole text. */
+export function cappedText(
+	text: string,
+	maxTokens: number | undefined,
+): { text: string; truncated: boolean } {
+	if (maxTokens === undefined) return { text, truncated: false };
+	const lines = text.split("\n");
+	const budget = maxTokens * CHARS_PER_TOKEN;
+	let used = 0;
+	let kept = 0;
+	for (const line of lines) {
+		if (kept > 0 && used + line.length + 1 > budget) break;
+		used += line.length + 1;
+		kept++;
+	}
+	if (kept >= lines.length) return { text, truncated: false };
+	const left = lines.length - kept;
+	return {
+		text: [
+			...lines.slice(0, kept),
+			`… ${left} more line${left === 1 ? "" : "s"}: narrow with --read <path> or a higher --max`,
+		].join("\n"),
+		truncated: true,
+	};
+}
+
+/** `gbench show` with its `--max` checked first and applied to every form. */
+export const showVerb: VerbHandler = async (context, request) => {
+	const typedMax = request.flags.max;
+	let maxTokens: number | undefined;
+	if (typedMax !== undefined) {
+		maxTokens = Number(typedMax);
+		if (
+			typeof typedMax !== "string" ||
+			!Number.isInteger(maxTokens) ||
+			maxTokens <= 0
+		)
+			return answerOf(
+				context,
+				"show",
+				`--max takes a whole number of tokens above 0, not ${String(typedMax)}`,
+				[
+					gbenchLine(
+						"show",
+						request.args[0] ?? "@interrupted",
+						"--max",
+						String(SHOW_MAX_EXAMPLE),
+					),
+				],
+				EXIT.refused,
+			);
+	}
+	const answer = await showAnswer(context, request);
+	// D14 (v1-F21): the address line is kept whatever the cap cuts
+	const lines = answer.text.split("\n");
+	const addressLine = lines.at(-1)?.startsWith("address: ")
+		? lines.pop()
+		: undefined;
+	const capped = cappedText(lines.join("\n"), maxTokens);
+	return {
+		...answer,
+		text: addressLine ? `${capped.text}\n${addressLine}` : capped.text,
+		truncated: answer.truncated || capped.truncated,
+	};
+};

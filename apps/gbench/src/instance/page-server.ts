@@ -1,16 +1,32 @@
 // The instance's server (grounding#D9, #D12, #D20): the embedded page behind a one-time link and its session,
-// `GET /api/state`, and the CLI's own routes behind the instance's secret. 127.0.0.1 only.
-import { basename } from "node:path";
-import type { InstanceState } from "@graph-bench/contracts";
+// the read API and its live feed (see-graph#D25), and the CLI's own routes behind the instance's secret. 127.0.0.1 only.
+import {
+	type InstancePing,
+	VERB_NAMES,
+	type VerbName,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
 import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
 import packageJson from "../../package.json";
+import { Discovery } from "../discovery";
 import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
+import { answerVerb } from "./control-api";
+import {
+	activityResponse,
+	liveResponse,
+	runDetailResponse,
+	runsResponse,
+	stateOf,
+} from "./read-api";
+import type { InstanceContext } from "./verb-routes";
 
 export interface PageServerOptions {
 	folder: string;
 	port: number;
 	secret: string;
+	/** What each verb's handler is given. */
+	verbContext: InstanceContext;
 	/** Called once the stop route has answered. */
 	onStopAsked: () => void;
 }
@@ -20,6 +36,7 @@ const randomToken = () =>
 
 export function servePage(options: PageServerOptions) {
 	const { folder, port, secret } = options;
+	const { records } = options.verbContext;
 	const startedAt = new Date().toISOString();
 	/** One-time tokens, each to its expiry; a session lives as long as this process (a restart resumes none). */
 	const unusedTokens = new Map<string, number>();
@@ -54,12 +71,16 @@ export function servePage(options: PageServerOptions) {
 	const refusedHost = () =>
 		new Response("refused: unknown Host", { status: 403 });
 
-	const instanceState = (): InstanceState => ({
-		project: { folder, name: basename(folder) },
-		// Sprint 1 attaches nothing: doctor remembers nothing (grounding#D18), so the instance reports no server.
-		servers: [],
-		instance: { port, startedAt, version: packageJson.version },
-	});
+	const instance = { port, startedAt, version: packageJson.version };
+	/** A read API route: our Host and a page session, else refused. */
+	const forPage =
+		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
+		(request: R) => {
+			if (!hostIsOurs(request)) return refusedHost();
+			if (!hasSession(request))
+				return new Response("no session", { status: 401 });
+			return answer(request);
+		};
 
 	return Bun.serve({
 		hostname: "127.0.0.1",
@@ -90,16 +111,52 @@ export function servePage(options: PageServerOptions) {
 					? bundled(pagePath, 200)
 					: bundled(linkUsedPath, 401);
 			},
-			"/api/state": (request) => {
-				if (!hostIsOurs(request)) return refusedHost();
-				if (!hasSession(request))
-					return new Response("no session", { status: 401 });
-				return Response.json(instanceState());
+			"/api/state": forPage(() =>
+				Response.json(stateOf({ records, instance })),
+			),
+			"/api/runs": forPage((request) =>
+				runsResponse(records, new URL(request.url)),
+			),
+			"/api/runs/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
+				runDetailResponse(
+					records,
+					request.params.graphId ?? "",
+					request.params.run ?? "",
+				),
+			),
+			"/api/graphs/:graphId/structure": forPage(
+				async (request: Bun.BunRequest<string>) => {
+					const graphId = request.params.graphId ?? "";
+					// Live from the graph's server, never stored (see-graph#D6, #D25).
+					const drawing = await Discovery.structure(
+						Discovery.open(records, options.verbContext),
+						graphId,
+					).catch(() => null);
+					if (drawing === undefined)
+						return new Response(`no graph ${graphId}`, { status: 404 });
+					if (drawing === null)
+						return new Response(`${graphId}'s server did not answer`, {
+							status: 502,
+						});
+					return Response.json(drawing);
+				},
+			),
+			"/api/activity": forPage((request) =>
+				activityResponse(records, new URL(request.url)),
+			),
+			"/api/live": (request, server) => {
+				server.timeout(request, 0);
+				return forPage((live: Request) => liveResponse(records, live))(request);
 			},
 			"/_instance/ping": (request) => {
 				if (!fromSecretHolder(request))
 					return new Response(null, { status: 401 });
-				return Response.json({ folder, pid: process.pid });
+				const ping: InstancePing = {
+					folder,
+					pid: process.pid,
+					authHeader: options.verbContext.authHeader !== undefined,
+				};
+				return Response.json(ping);
 			},
 			"/_instance/link": {
 				POST: (request) => {
@@ -108,6 +165,24 @@ export function servePage(options: PageServerOptions) {
 					const token = randomToken();
 					unusedTokens.set(token, Date.now() + LINK_LIFETIME_MS);
 					return Response.json({ link: `${origin}/?t=${token}` });
+				},
+			},
+			"/_instance/verb/:verb": {
+				POST: async (
+					request: Bun.BunRequest<string>,
+					server: Bun.Server<undefined>,
+				) => {
+					if (!fromSecretHolder(request))
+						return new Response(null, { status: 401 });
+					const verb = request.params.verb as VerbName;
+					if (!VERB_NAMES.includes(verb))
+						return new Response(`no verb ${verb}`, { status: 404 });
+					// `run` and `wait` are held up to their bound (see-graph#D11): the CLI's own timeout ends the request.
+					server.timeout(request, 0);
+					const verbRequest = (await request.json()) as VerbRequest;
+					return Response.json(
+						await answerVerb(options.verbContext, verb, verbRequest),
+					);
 				},
 			},
 			"/_instance/stop": {

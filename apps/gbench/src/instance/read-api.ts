@@ -1,0 +1,160 @@
+// The page's read API (see-graph#D25), behind the page session: state, runs, activity and the live feed.
+import type {
+	AgentServerState,
+	InstanceState,
+	LiveMessage,
+	RunDetail,
+	RunSummary,
+} from "@graph-bench/contracts";
+import type { Records, RunRow } from "../records";
+import {
+	ACTIVITY_PAGE_MAX,
+	ACTIVITY_TAIL_SIZE,
+	LIVE_CHECK_INTERVAL_MS,
+	NEWEST_RUNS_SIZE,
+} from "./consts";
+
+interface ReadApiOptions {
+	records: Records;
+	instance: InstanceState["instance"];
+}
+
+function runSummaryOf(records: Records, run: RunRow): RunSummary {
+	return {
+		graphId: run.graphId,
+		name: run.name,
+		address: `gbench://${records.project.name}/${run.graphId}/${run.name}`,
+		threadId: run.threadId,
+		runId: run.runId,
+		status: run.status,
+		threadStatus: run.threadStatus,
+		startedBy: run.startedBy,
+		byBench: run.byBench,
+		startedAt: run.startedAt,
+		endedAt: run.endedAt,
+	};
+}
+
+function serversOf(records: Records): AgentServerState[] {
+	const graphs = records.graphs.list();
+	const servers = new Map<string, AgentServerState>(
+		records.servers.list().map((server) => [
+			server.url,
+			{
+				url: server.url,
+				language: server.language,
+				up: server.state === "up",
+				state: server.state,
+				graphs: [],
+			},
+		]),
+	);
+	for (const graph of graphs) {
+		const server: AgentServerState = servers.get(graph.url) ?? {
+			url: graph.url,
+			language: graph.language,
+			up: graph.state === "up",
+			state: graph.state === "gone" ? undefined : graph.state,
+			graphs: [],
+		};
+		server.graphs.push({
+			graph_id: graph.graphId,
+			assistant_id: graph.graphId,
+			name: graph.graphId,
+			state: graph.state,
+			since: graph.since,
+			markSources: records.activity.markSeqsOf(graph.graphId),
+		});
+		servers.set(graph.url, server);
+	}
+	return [...servers.values()];
+}
+
+export function stateOf(options: ReadApiOptions): InstanceState {
+	const { records } = options;
+	return {
+		project: { folder: records.project.folder, name: records.project.name },
+		servers: serversOf(records),
+		instance: options.instance,
+		runs: records.runs
+			.list({ limit: NEWEST_RUNS_SIZE })
+			.map((run) => runSummaryOf(records, run)),
+		activity: records.activity.tail(ACTIVITY_TAIL_SIZE),
+	};
+}
+
+export function runsResponse(records: Records, url: URL): Response {
+	const graphId = url.searchParams.get("graph") ?? undefined;
+	return Response.json(
+		records.runs
+			.list({ graphId, limit: NEWEST_RUNS_SIZE })
+			.map((run) => runSummaryOf(records, run)),
+	);
+}
+
+export function runDetailResponse(
+	records: Records,
+	graphId: string,
+	name: string,
+): Response {
+	const run = records.runs.get({ graphId, name });
+	if (!run) return new Response(`no run ${graphId}/${name}`, { status: 404 });
+	const detail: RunDetail = {
+		...runSummaryOf(records, run),
+		tasks: records.tasks.list(run),
+		checkpoints: records.checkpoints.list(run),
+		interrupt: run.interrupt,
+		error: run.error,
+		values: run.values,
+		worktree: run.worktree,
+		commit: run.commit,
+	};
+	return Response.json(detail);
+}
+
+export function activityResponse(records: Records, url: URL): Response {
+	const since = Number(url.searchParams.get("since") ?? 0);
+	return Response.json(
+		records.activity.since(
+			Number.isFinite(since) ? since : 0,
+			ACTIVITY_PAGE_MAX,
+		),
+	);
+}
+
+/** `GET /api/live` (SSE): the newest seq, now and on every records change (see-graph#D25). */
+export function liveResponse(records: Records, request: Request): Response {
+	const encoder = new TextEncoder();
+	let timer: ReturnType<typeof setInterval> | undefined;
+	const stream = new ReadableStream<Uint8Array>({
+		start(controller) {
+			const send = () => {
+				const message: LiveMessage = { seq: records.seq() };
+				controller.enqueue(
+					encoder.encode(`data: ${JSON.stringify(message)}\n\n`),
+				);
+			};
+			let lastMark = records.changeMark();
+			send();
+			timer = setInterval(() => {
+				const mark = records.changeMark();
+				if (mark === lastMark) return;
+				lastMark = mark;
+				send();
+			}, LIVE_CHECK_INTERVAL_MS);
+			request.signal.addEventListener("abort", () => {
+				clearInterval(timer);
+				controller.close();
+			});
+		},
+		cancel() {
+			clearInterval(timer);
+		},
+	});
+	return new Response(stream, {
+		headers: {
+			"content-type": "text/event-stream",
+			"cache-control": "no-cache",
+		},
+	});
+}

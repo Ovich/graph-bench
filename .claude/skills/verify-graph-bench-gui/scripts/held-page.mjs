@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]
+// held-page.mjs look <dir> <png> [--click "<text>" | --click-sel "<css>"] [--key f] [--settle light|dark]
+//                                [--wait-text "<text>" --within <s>] [--scheme light|dark] [--width <px>]
+// The paired walk's page: opened once from the link and held open across the walk's steps, so following,
+// marks and "paused · f to follow" are judged on a page never reloaded (a reload is the skeptic's move).
+// open  runs in the background and stays up: one Chromium (persistent profile under <dir>, a CDP port), the
+//       link opened once; writes <dir>/held.json {pid, cdp, url} and appends each console error, page error
+//       and failed request to <dir>/held-console.jsonl. Exits by itself after --hold-min minutes (default 90)
+//       or when the browser closes; stop it earlier by its pid. Exits 4 if the page does not open in 30 s.
+// look  reaches the held page over CDP, does at most one of the person's acts (a click on a text or a selector,
+//       e.g. the theme toggle '[data-testid="theme-toggle"]', a key), waits, bounded, for the page to settle on a
+//       theme (--settle) or for a text if asked, saves a screenshot and prints one JSON line: the URL, the title,
+//       the page's text (first 600 characters), the console errors so far. --scheme and --width apply to this
+//       look only (Chromium drops them when look disconnects); a scheme switch waits for the page to settle as
+//       frame-shots.mjs does. Never reloads, never navigates. Bounded: exits 4 after 30 s.
+// Run from the repository root after `bun install` (Playwright is resolved from the current folder).
+import { createRequire } from "node:module";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const argv = process.argv.slice(2);
+const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
+const [mode, a1, a2] = argv;
+const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--scheme light|dark] [--width <px>]";
+if (!["open", "look"].includes(mode) || !a1 || !a2 || a1.startsWith("--") || a2.startsWith("--")) { console.error(usage); process.exit(2); }
+
+const req = createRequire(join(process.cwd(), "noop.js"));
+let pw;
+for (const id of ["playwright", "@playwright/test"]) { try { pw = req(id); break; } catch {} }
+if (!pw) { console.error("held-page: Playwright not found; run from the repository root after `bun install`"); process.exit(3); }
+const { chromium } = pw;
+
+if (mode === "open") {
+  const [url, dir] = [a1, resolve(a2)];
+  const holdMin = Number(opt("hold-min", "90"));
+  const cdp = Number(opt("cdp", "9333"));
+  mkdirSync(dir, { recursive: true });
+  const log = join(dir, "held-console.jsonl");
+  const note = (o) => appendFileSync(log, `${JSON.stringify({ at: new Date().toISOString(), ...o })}\n`);
+  const opening = setTimeout(() => { console.error("held-page: the page did not open in 30 s; is the instance up?"); process.exit(4); }, 30_000);
+  const ctx = await chromium.launchPersistentContext(join(dir, "profile"), {
+    headless: !process.env.HEADED,
+    viewport: { width: Number(opt("width", "1600")), height: Number(opt("height", "900")) },
+    colorScheme: opt("scheme", "light"),
+    args: [`--remote-debugging-port=${cdp}`],
+  });
+  const page = ctx.pages()[0] ?? (await ctx.newPage());
+  page.on("console", (m) => { if (m.type() === "error") note({ console: m.text().slice(0, 300) }); });
+  page.on("pageerror", (e) => note({ pageerror: String(e.message).slice(0, 300) }));
+  page.on("requestfailed", (r) => note({ failed: `${r.failure()?.errorText ?? "failed"} ${r.url()}` }));
+  page.on("response", (r) => { if (r.status() >= 400) note({ failed: `${r.status()} ${r.url()}` }); });
+  const resp = await page.goto(url, { waitUntil: "load", timeout: 25_000 });
+  clearTimeout(opening);
+  const held = { pid: process.pid, cdp, url, status: resp?.status() ?? null, finalUrl: page.url(), holdMin };
+  writeFileSync(join(dir, "held.json"), JSON.stringify(held));
+  console.log(JSON.stringify(held));
+  const stop = () => { ctx.close().catch(() => {}).finally(() => process.exit(0)); };
+  setTimeout(stop, holdMin * 60_000);
+  ctx.on("close", () => process.exit(0));
+} else {
+  const [dir, png] = [resolve(a1), resolve(a2)];
+  const timer = setTimeout(() => { console.error("held-page look: past 30 s, stopped; is the held page still open?"); process.exit(4); }, 30_000);
+  if (!existsSync(join(dir, "held.json"))) { console.error(`held-page look: no ${join(dir, "held.json")}; run open first`); process.exit(2); }
+  const held = JSON.parse(readFileSync(join(dir, "held.json"), "utf8"));
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${held.cdp}`, { timeout: 10_000 });
+  try {
+    const pages = browser.contexts().flatMap((c) => c.pages());
+    const origin = new URL(held.finalUrl ?? held.url).origin;
+    const page = pages.find((p) => p.url().startsWith(origin)) ?? pages[0];
+    if (!page) throw new Error("no page held");
+    const did = {};
+    const scheme = opt("scheme");
+    if (scheme) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const t0 = Date.now();
+      did.settled = await page.waitForFunction(themeSettled, scheme, { timeout: 5_000, polling: "raf" }).then(() => true, () => false);
+      did.settleMs = Date.now() - t0;
+    }
+    if (opt("width")) { await page.setViewportSize({ width: Number(opt("width")), height: page.viewportSize()?.height ?? 900 }); did.width = Number(opt("width")); }
+    if (opt("click")) { await page.getByText(opt("click"), { exact: true }).first().click({ timeout: 5_000 }); did.click = opt("click"); }
+    else if (opt("click-sel")) { await page.locator(opt("click-sel")).first().click({ timeout: 5_000 }); did.click = opt("click-sel"); }
+    if (opt("key")) { await page.keyboard.press(opt("key")); did.key = opt("key"); }
+    if (opt("settle")) {
+      const t0 = Date.now();
+      did.settled = await page.waitForFunction(themeSettled, opt("settle"), { timeout: 5_000, polling: "raf" }).then(() => true, () => false);
+      did.settleMs = Date.now() - t0;
+    }
+    const wait = opt("wait-text");
+    if (wait) {
+      const within = Math.min(Number(opt("within", "10")), 25) * 1000;
+      const t0 = Date.now();
+      did.waited = { text: wait, seen: await page.getByText(wait).first().waitFor({ timeout: within }).then(() => true, () => false), ms: Date.now() - t0 };
+    }
+    await page.screenshot({ path: png });
+    const errors = existsSync(join(dir, "held-console.jsonl")) ? readFileSync(join(dir, "held-console.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+    console.log(JSON.stringify({ png, url: page.url(), title: await page.title(), ...did, text: (await page.locator("body").innerText()).slice(0, 600), errors }));
+  } finally {
+    await browser.close(); // a CDP connection: disconnects, the held browser and its page stay
+    clearTimeout(timer);
+  }
+}
+
+// In the page: whether the computed --bg (else the body's background) has reached `want` and no CSS transition runs.
+function themeSettled(want) {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || getComputedStyle(document.body).backgroundColor;
+  const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  c.fillStyle = "#808080"; c.fillStyle = bg; c.fillRect(0, 0, 1, 1);
+  const [r, g, b] = c.getImageData(0, 0, 1, 1).data;
+  const dark = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.5;
+  const moving = document.getAnimations().some((a) => typeof CSSTransition !== "undefined" && a instanceof CSSTransition && a.playState === "running");
+  return dark === (want === "dark") && !moving;
+}

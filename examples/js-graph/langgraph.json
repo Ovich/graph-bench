@@ -1,7 +1,8 @@
 {
   "node_version": "20",
   "graphs": {
-    "agent": "./src/agent/graph.ts:graph"
+    "agent_js": "./src/agent/graph.ts:graph",
+    "review_js": "./src/review/graph.ts:graph"
   },
   "env": ".env",
   "dependencies": ["."],

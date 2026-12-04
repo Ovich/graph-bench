@@ -1,6 +1,7 @@
 // The folder's port (grounding#D19): stable across restarts; the next free one when something else holds it.
+
+import { folderHash } from "../lib/folder-hash";
 import { INSTANCE_PORT_COUNT, INSTANCE_PORT_FIRST } from "./consts";
-import { folderHash } from "./instance-record";
 
 export function hashedPort(canonical: string): number {
 	const offset =

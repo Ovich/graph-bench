@@ -1,0 +1,167 @@
+// Attention's table (see-graph#D4, #D28): acts move a following page, events only mark, the strongest mark wins.
+import { expect, test } from "bun:test";
+import type { ActivityRow } from "@graph-bench/contracts";
+import { Attention, type PageState } from ".";
+
+const row = (fields: Partial<ActivityRow>): ActivityRow => ({
+	seq: 1,
+	at: "2026-12-04T00:00:00Z",
+	kind: "verb",
+	act: false,
+	text: "",
+	...fields,
+});
+const following: PageState = {
+	following: true,
+	shown: { graphId: "agent_js" },
+	marks: {},
+	newSeen: {},
+};
+const paused: PageState = { ...following, following: false };
+
+test.each([
+	[
+		"an act on a following page goes to its run and marks",
+		row({ act: true, graphId: "review_js", run: "r1", mark: "running" }),
+		following,
+		{
+			goTo: { graphId: "review_js", run: "r1" },
+			mark: { graphId: "review_js", mark: "running" },
+		},
+	],
+	[
+		"a second attach's first graph, an act, moves a following page and marks it new (v2-F1)",
+		row({ kind: "event", act: true, graphId: "agent_py", mark: "new" }),
+		following,
+		{
+			goTo: { graphId: "agent_py", run: undefined },
+			mark: { graphId: "agent_py", mark: "new" },
+		},
+	],
+	[
+		"an event only marks",
+		row({ kind: "event", graphId: "review_py", run: "r2", mark: "running" }),
+		following,
+		{ mark: { graphId: "review_py", mark: "running" } },
+	],
+	[
+		"an act on a paused page only marks",
+		row({ act: true, graphId: "review_js", run: "r1", mark: "interrupted" }),
+		paused,
+		{ mark: { graphId: "review_js", mark: "interrupted" } },
+	],
+	[
+		"a row's mark is the graph's mark as its writer kept it (v4-F14)",
+		row({ kind: "event", graphId: "agent_js", mark: "running" }),
+		{ ...following, marks: { agent_js: "interrupted" } },
+		{ mark: { graphId: "agent_js", mark: "running" } },
+	],
+	[
+		"a new mark the person already saw is no mark (v4-F4)",
+		row({ kind: "event", graphId: "agent_js", mark: "new" }),
+		{ ...following, newSeen: { agent_js: true } },
+		{ mark: { graphId: "agent_js", mark: null } },
+	],
+	[
+		"a stronger mark replaces",
+		row({ kind: "event", graphId: "agent_js", mark: "down" }),
+		{ ...following, marks: { agent_js: "interrupted" } },
+		{ mark: { graphId: "agent_js", mark: "down" } },
+	],
+	[
+		"a clear clears",
+		row({ kind: "event", graphId: "agent_js", mark: null }),
+		{ ...following, marks: { agent_js: "down" } },
+		{ mark: { graphId: "agent_js", mark: null } },
+	],
+	["a row with no graph does nothing", row({ act: true }), following, {}],
+] as const)("%s", (_, event, page, outcome) => {
+	expect(Attention.on(event, page)).toEqual(outcome);
+});
+
+test("a graph shown loses its new mark", () => {
+	const page = Attention.apply(
+		{ ...following, marks: { review_js: "new" } },
+		{ goTo: { graphId: "review_js" } },
+	);
+	expect(page.marks).toEqual({});
+});
+
+test("a fresh page catching up lands on the newest act, marks kept, an old new mark seen stays cleared (v2-F15, F16)", () => {
+	const page = Attention.catchUp(
+		{ following: true, marks: {}, newSeen: { agent_js: true } },
+		[
+			row({
+				seq: 1,
+				kind: "event",
+				act: true,
+				graphId: "agent_js",
+				mark: "new",
+			}),
+			row({
+				seq: 2,
+				act: true,
+				graphId: "review_js",
+				run: "r5",
+				mark: "running",
+			}),
+			row({
+				seq: 3,
+				act: true,
+				graphId: "review_js",
+				run: "r6",
+				mark: "interrupted",
+			}),
+			row({ seq: 4, kind: "event", graphId: "review_py", mark: "down" }),
+		],
+	);
+	expect(page.shown).toEqual({ graphId: "review_js", run: "r6" });
+	expect(page.marks).toEqual({ review_js: "interrupted", review_py: "down" });
+});
+
+test.each([
+	["a key in the run picker pauses (v2-F21)", "ArrowDown", "field", false],
+	["a key on the page pauses", "j", "page", false],
+	["f follows again", "f", "page", true],
+	["f typed in a field does not follow", "f", "field", false],
+] as const)("%s", (_, pressed, place, followingAfter) => {
+	expect(
+		Attention.key(
+			{ ...following, lastAct: { graphId: "review_js" } },
+			pressed,
+			place,
+		).following,
+	).toBe(followingAfter && true);
+});
+
+test("an interrupted mark clears when its thread is resumed by anyone, and the next run shows running (v4-F14)", () => {
+	const rows = [
+		row({
+			seq: 1,
+			act: true,
+			graphId: "review_py",
+			run: "r1",
+			mark: "interrupted",
+		}),
+		row({
+			seq: 2,
+			kind: "event",
+			graphId: "review_py",
+			run: "r1",
+			mark: null,
+			text: "review_py/thread:t1 resumed",
+		}),
+		row({
+			seq: 3,
+			kind: "event",
+			graphId: "review_py",
+			run: "r2",
+			mark: "running",
+		}),
+	];
+	const afterResume = rows.slice(0, 2).reduce(Attention.read, paused);
+	expect(afterResume.marks).toEqual({});
+	expect(rows.reduce(Attention.read, paused).marks).toEqual({
+		review_py: "running",
+	});
+});

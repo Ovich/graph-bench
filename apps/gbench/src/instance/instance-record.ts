@@ -1,7 +1,5 @@
 // The instance's record, `~/.graph-bench/instances/<hash(realpath)>.json`, readable by the user alone (grounding §5, #D19).
-import { createHash } from "node:crypto";
 import {
-	chmodSync,
 	closeSync,
 	mkdirSync,
 	openSync,
@@ -11,8 +9,10 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { homedir, userInfo } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { folderHash } from "../lib/folder-hash";
+import { restrictToOwner } from "../lib/owner-only-access";
 
 export interface InstanceRecord {
 	folder: string;
@@ -26,10 +26,6 @@ export interface InstanceRecord {
 
 export function canonicalFolder(folder: string): string {
 	return realpathSync.native(folder);
-}
-
-export function folderHash(canonical: string): string {
-	return createHash("sha256").update(canonical).digest("hex").slice(0, 16);
 }
 
 function recordPath(canonical: string): string {
@@ -55,16 +51,7 @@ export function writeInstanceRecord(record: InstanceRecord): void {
 	const path = recordPath(record.folder);
 	mkdirSync(join(path, ".."), { recursive: true });
 	writeFileSync(path, JSON.stringify(record, null, 2), { mode: 0o600 });
-	chmodSync(path, 0o600);
-	if (process.platform === "win32") restrictToUserOnWindows(path);
-}
-
-/** Windows ignores the mode: the file's ACL is cut to its user alone. */
-function restrictToUserOnWindows(path: string): void {
-	Bun.spawnSync(
-		["icacls", path, "/inheritance:r", "/grant:r", `${userInfo().username}:F`],
-		{ stdout: "ignore", stderr: "ignore" },
-	);
+	restrictToOwner(path, 0o600);
 }
 
 /** Takes the folder's start lock (an exclusive file beside the record), or false when another start holds it. */

@@ -1,0 +1,602 @@
+// The project's records (see-graph#D10): one SQLite database per folder, the instance its only writer.
+// Hides SQLite, the schema and its version, the records' id and path, and the project's display name.
+import { Database } from "bun:sqlite";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type {
+	ActivityRow,
+	GraphMark,
+	GraphServingState,
+	ReachabilityState,
+	RunCheckpoint,
+	RunInterrupt,
+	RunStatus,
+	RunTask,
+} from "@graph-bench/contracts";
+import { folderHash } from "../lib/folder-hash";
+import { restrictToOwner } from "../lib/owner-only-access";
+import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
+import { projectDisplayName } from "./project-name";
+import { RECORDS_TABLES } from "./records-schema";
+
+/** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
+export class RecordsTooNew extends Error {
+	constructor(path: string) {
+		super(
+			`these records were written by a newer gbench (${path}): update gbench`,
+		);
+	}
+}
+
+type ServerLanguage = "js" | "python";
+
+interface ServerRow {
+	url: string;
+	language: ServerLanguage;
+	state: ReachabilityState;
+	since: string;
+}
+
+interface GraphRow {
+	graphId: string;
+	url: string;
+	language: ServerLanguage;
+	state: GraphServingState;
+	since: string;
+}
+
+interface RunRef {
+	graphId: string;
+	name: string;
+}
+
+export interface RunRow extends RunRef {
+	threadId: string;
+	runId: string;
+	startedBy: string;
+	byBench: boolean;
+	label?: string;
+	input?: unknown;
+	worktree: string;
+	commit: string;
+	status: RunStatus;
+	threadStatus?: string;
+	startedAt: string;
+	endedAt?: string;
+	interrupt?: RunInterrupt;
+	error?: string;
+	values?: unknown;
+	lastEventId?: string;
+}
+
+type RunCreation = Omit<RunRow, "status" | "startedAt"> &
+	Partial<Pick<RunRow, "status" | "startedAt">>;
+
+type RunChange = Partial<
+	Pick<
+		RunRow,
+		| "status"
+		| "threadStatus"
+		| "endedAt"
+		| "interrupt"
+		| "error"
+		| "values"
+		| "lastEventId"
+	>
+>;
+
+type ActivityEntry = Omit<ActivityRow, "seq" | "at">;
+
+interface RecordsOptions {
+	/** The records' time, injected so a test can pin it. */
+	clock: () => Date;
+	/** Where `.graph-bench` lives; the user's home by default. */
+	home?: string;
+}
+
+const asJson = (value: unknown) =>
+	value === undefined ? null : JSON.stringify(value);
+const fromJson = (text: string | null) =>
+	text === null ? undefined : (JSON.parse(text) as unknown);
+const orUndefined = <T>(value: T | null) =>
+	value === null ? undefined : value;
+
+function recordsPath(folder: string, home: string): string {
+	return join(
+		home,
+		".graph-bench",
+		"projects",
+		folderHash(folder),
+		"records.sqlite",
+	);
+}
+
+/** Refuses records written by a newer gbench, for the writer and the reader alike (see-graph#D10). */
+function refuseNewer(database: Database, path: string) {
+	const stored = database
+		.query<{ version: number }, []>("SELECT version FROM schema_version")
+		.get();
+	if (stored && stored.version > RECORDS_SCHEMA_VERSION)
+		throw new RecordsTooNew(path);
+}
+
+/** The writer's side (c1-F9): the version table made and stamped once, then refused if newer. */
+function createVersion(database: Database, path: string) {
+	database.run(
+		"CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
+	);
+	refuseNewer(database, path);
+	const stored = database
+		.query<{ version: number }, []>("SELECT version FROM schema_version")
+		.get();
+	if (!stored)
+		database.run("INSERT INTO schema_version (version) VALUES (?)", [
+			RECORDS_SCHEMA_VERSION,
+		]);
+}
+
+interface RunRecord {
+	graph_id: string;
+	name: string;
+	thread_id: string;
+	run_id: string;
+	started_by: string;
+	by_bench: number;
+	label: string | null;
+	input: string | null;
+	worktree: string;
+	commit_sha: string;
+	status: RunStatus;
+	thread_status: string | null;
+	started_at: string;
+	ended_at: string | null;
+	interrupt: string | null;
+	error: string | null;
+	run_values: string | null;
+	last_event_id: string | null;
+}
+
+const runOf = (row: RunRecord): RunRow => ({
+	graphId: row.graph_id,
+	name: row.name,
+	threadId: row.thread_id,
+	runId: row.run_id,
+	startedBy: row.started_by,
+	byBench: row.by_bench === 1,
+	label: orUndefined(row.label),
+	input: fromJson(row.input),
+	worktree: row.worktree,
+	commit: row.commit_sha,
+	status: row.status,
+	threadStatus: orUndefined(row.thread_status),
+	startedAt: row.started_at,
+	endedAt: orUndefined(row.ended_at),
+	interrupt: fromJson(row.interrupt) as RunInterrupt | undefined,
+	error: orUndefined(row.error),
+	values: fromJson(row.run_values),
+	lastEventId: orUndefined(row.last_event_id),
+});
+
+const runChangeColumns: Record<keyof RunChange, string> = {
+	status: "status",
+	threadStatus: "thread_status",
+	endedAt: "ended_at",
+	interrupt: "interrupt",
+	error: "error",
+	values: "run_values",
+	lastEventId: "last_event_id",
+};
+const jsonChanges = new Set<keyof RunChange>(["interrupt", "values"]);
+
+function readsOf(database: Database, folder: string) {
+	const graphRow = (row: {
+		graph_id: string;
+		url: string;
+		language: ServerLanguage;
+		state: GraphServingState;
+		since: string;
+	}): GraphRow => ({
+		graphId: row.graph_id,
+		url: row.url,
+		language: row.language,
+		state: row.state,
+		since: row.since,
+	});
+	/** Rows after `seq`, oldest first, at most `limit`. */
+	const activitySince = (seq: number, limit: number): ActivityRow[] =>
+		database
+			.query<
+				{
+					seq: number;
+					at: string;
+					kind: "verb" | "event";
+					act: number;
+					graph_id: string | null;
+					run: string | null;
+					mark: string | null;
+					command: string | null;
+					text: string;
+				},
+				[number, number]
+			>("SELECT * FROM activity WHERE seq > ? ORDER BY seq LIMIT ?")
+			.all(seq, limit)
+			.map((row) => ({
+				seq: row.seq,
+				at: row.at,
+				kind: row.kind,
+				act: row.act === 1,
+				graphId: orUndefined(row.graph_id),
+				run: orUndefined(row.run),
+				// NULL leaves the graph's mark, '' clears it (see-graph#D28).
+				mark:
+					row.mark === null
+						? undefined
+						: row.mark === ""
+							? null
+							: (row.mark as GraphMark),
+				command: orUndefined(row.command),
+				text: row.text,
+			}));
+	const newestSeq = (): number =>
+		database
+			.query<{ seq: number | null }, []>("SELECT MAX(seq) AS seq FROM activity")
+			.get()?.seq ?? 0;
+	return {
+		project: {
+			id: folderHash(folder),
+			name: projectDisplayName(folder),
+			folder,
+		},
+		servers: {
+			list: (): ServerRow[] =>
+				database
+					.query<ServerRow, []>("SELECT * FROM servers ORDER BY url")
+					.all(),
+		},
+		graphs: {
+			list: (): GraphRow[] =>
+				database
+					.query<Parameters<typeof graphRow>[0], []>(
+						"SELECT * FROM graphs ORDER BY graph_id",
+					)
+					.all()
+					.map(graphRow),
+			get: (graphId: string): GraphRow | undefined => {
+				const row = database
+					.query<Parameters<typeof graphRow>[0], [string]>(
+						"SELECT * FROM graphs WHERE graph_id = ?",
+					)
+					.get(graphId);
+				return row ? graphRow(row) : undefined;
+			},
+		},
+		runs: {
+			get: (run: RunRef): RunRow | undefined => {
+				const row = database
+					.query<RunRecord, [string, string]>(
+						"SELECT * FROM runs WHERE graph_id = ? AND name = ?",
+					)
+					.get(run.graphId, run.name);
+				return row ? runOf(row) : undefined;
+			},
+			/** Newest first; one graph's when given. */
+			list: (options: { graphId?: string; limit: number }): RunRow[] =>
+				database
+					.query<RunRecord, [string | null, string | null, number]>(
+						"SELECT * FROM runs WHERE (? IS NULL OR graph_id = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?",
+					)
+					.all(options.graphId ?? null, options.graphId ?? null, options.limit)
+					.map(runOf),
+		},
+		tasks: {
+			list: (run: RunRef): RunTask[] =>
+				database
+					.query<
+						{
+							namespace: string;
+							node: string;
+							task_id: string;
+							step: number;
+							started_at: string;
+							ended_at: string | null;
+							error: string | null;
+						},
+						[string, string]
+					>(
+						"SELECT * FROM tasks WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
+					)
+					.all(run.graphId, run.name)
+					.map((row) => ({
+						namespace: row.namespace,
+						node: row.node,
+						taskId: row.task_id,
+						step: row.step,
+						startedAt: row.started_at,
+						endedAt: orUndefined(row.ended_at),
+						error: orUndefined(row.error),
+					})),
+		},
+		checkpoints: {
+			list: (run: RunRef): RunCheckpoint[] =>
+				database
+					.query<
+						{
+							namespace: string;
+							checkpoint_id: string;
+							parent_id: string | null;
+							step: number;
+							created_at: string;
+						},
+						[string, string]
+					>(
+						"SELECT * FROM checkpoints WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
+					)
+					.all(run.graphId, run.name)
+					.map((row) => ({
+						namespace: row.namespace,
+						checkpointId: row.checkpoint_id,
+						parentId: orUndefined(row.parent_id),
+						step: row.step,
+						createdAt: row.created_at,
+					})),
+		},
+		activity: {
+			since: activitySince,
+			/** The seqs of the rows that mark a graph since its mark was last cleared (see-graph#D28). */
+			markSeqsOf: (graphId: string): number[] => {
+				const marking = database
+					.query<{ seq: number; mark: string }, [string]>(
+						"SELECT seq, mark FROM activity WHERE graph_id = ? AND mark IS NOT NULL ORDER BY seq",
+					)
+					.all(graphId);
+				const lastClear = marking.findLastIndex((row) => row.mark === "");
+				return marking.slice(lastClear + 1).map((row) => row.seq);
+			},
+			/** The newest `limit` rows, oldest first. */
+			tail: (limit: number): ActivityRow[] =>
+				activitySince(Math.max(0, newestSeq() - limit), limit),
+		},
+		/** The newest Activity seq, 0 when none. */
+		seq: newestSeq,
+		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */
+		changeMark: (): string => {
+			const own =
+				database
+					.query<{ changes: number }, []>("SELECT total_changes() AS changes")
+					.get()?.changes ?? 0;
+			const other =
+				database
+					.query<{ data_version: number }, []>("PRAGMA data_version")
+					.get()?.data_version ?? 0;
+			return `${own}:${other}`;
+		},
+		meta: {
+			get: (key: string): string | undefined =>
+				database
+					.query<{ value: string }, [string]>(
+						"SELECT value FROM meta WHERE key = ?",
+					)
+					.get(key)?.value,
+		},
+		close: () => database.close(),
+	};
+}
+
+type RecordsReader = ReturnType<typeof readsOf>;
+
+function open(folder: string, options: RecordsOptions) {
+	const path = recordsPath(folder, options.home ?? homedir());
+	const projectFolder = join(path, "..");
+	mkdirSync(projectFolder, { recursive: true, mode: 0o700 });
+	restrictToOwner(projectFolder, 0o700);
+	const database = new Database(path, { create: true, strict: true });
+	restrictToOwner(path, 0o600);
+	try {
+		database.run("PRAGMA journal_mode = WAL");
+		createVersion(database, path);
+	} catch (error) {
+		database.close();
+		throw error;
+	}
+	database.run(RECORDS_TABLES);
+	// Records written before the activity's mark (same sprint, schema 1): the column added.
+	const activityColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(activity)")
+		.all();
+	if (!activityColumns.some((column) => column.name === "mark"))
+		database.run("ALTER TABLE activity ADD COLUMN mark TEXT");
+	if (!activityColumns.some((column) => column.name === "command"))
+		database.run("ALTER TABLE activity ADD COLUMN command TEXT");
+	const now = () => options.clock().toISOString();
+	const reads = readsOf(database, folder);
+	const upsertState = (
+		table: "servers" | "graphs",
+		key: string,
+		row: { url: string; language: ServerLanguage; state: GraphServingState },
+	) => {
+		const keyColumn = table === "servers" ? "url" : "graph_id";
+		const current = database
+			.query<{ state: string; since: string }, [string]>(
+				`SELECT state, since FROM ${table} WHERE ${keyColumn} = ?`,
+			)
+			.get(key);
+		const since =
+			current && current.state === row.state ? current.since : now();
+		if (table === "servers")
+			database.run(
+				"INSERT OR REPLACE INTO servers (url, language, state, since) VALUES (?, ?, ?, ?)",
+				[row.url, row.language, row.state, since],
+			);
+		else
+			database.run(
+				"INSERT OR REPLACE INTO graphs (graph_id, url, language, state, since) VALUES (?, ?, ?, ?, ?)",
+				[key, row.url, row.language, row.state, since],
+			);
+	};
+	return {
+		...reads,
+		servers: {
+			...reads.servers,
+			upsert: (server: Omit<ServerRow, "since">) =>
+				upsertState("servers", server.url, server),
+			/** A server no graph is attached from any more is not kept (see-graph#D1, v4-F2). */
+			remove: (url: string) => {
+				database.run("DELETE FROM servers WHERE url = ?", [url]);
+			},
+		},
+		graphs: {
+			...reads.graphs,
+			/** `since` moves only when the state changes. */
+			upsert: (graph: Omit<GraphRow, "since">) =>
+				upsertState("graphs", graph.graphId, graph),
+		},
+		runs: {
+			...reads.runs,
+			create: (run: RunCreation) => {
+				database.run(
+					`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
+						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					[
+						run.graphId,
+						run.name,
+						run.threadId,
+						run.runId,
+						run.startedBy,
+						run.byBench ? 1 : 0,
+						run.label ?? null,
+						asJson(run.input),
+						run.worktree,
+						run.commit,
+						run.status ?? "pending",
+						run.threadStatus ?? null,
+						run.startedAt ?? now(),
+						run.endedAt ?? null,
+						asJson(run.interrupt),
+						run.error ?? null,
+						asJson(run.values),
+						run.lastEventId ?? null,
+					],
+				);
+			},
+			update: (run: RunRef, change: RunChange) => {
+				const keys = (Object.keys(change) as (keyof RunChange)[]).filter(
+					(key) => key in runChangeColumns,
+				);
+				if (keys.length === 0) return;
+				database.run(
+					`UPDATE runs SET ${keys.map((key) => `${runChangeColumns[key]} = ?`).join(", ")} WHERE graph_id = ? AND name = ?`,
+					[
+						...keys.map((key) =>
+							jsonChanges.has(key)
+								? asJson(change[key])
+								: ((change[key] as string | undefined) ?? null),
+						),
+						run.graphId,
+						run.name,
+					],
+				);
+			},
+		},
+		tasks: {
+			...reads.tasks,
+			add: (run: RunRef, task: Omit<RunTask, "endedAt" | "error">) => {
+				database.run(
+					"INSERT OR IGNORE INTO tasks (graph_id, run_name, namespace, node, task_id, step, started_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+					[
+						run.graphId,
+						run.name,
+						task.namespace,
+						task.node,
+						task.taskId,
+						task.step,
+						task.startedAt,
+					],
+				);
+			},
+			end: (
+				run: RunRef,
+				taskId: string,
+				ending: { endedAt: string; error?: string },
+			) => {
+				database.run(
+					"UPDATE tasks SET ended_at = ?, error = ? WHERE graph_id = ? AND run_name = ? AND task_id = ?",
+					[ending.endedAt, ending.error ?? null, run.graphId, run.name, taskId],
+				);
+			},
+		},
+		checkpoints: {
+			...reads.checkpoints,
+			add: (run: RunRef, checkpoint: RunCheckpoint) => {
+				database.run(
+					"INSERT OR IGNORE INTO checkpoints (graph_id, run_name, namespace, checkpoint_id, parent_id, step, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+					[
+						run.graphId,
+						run.name,
+						checkpoint.namespace,
+						checkpoint.checkpointId,
+						checkpoint.parentId ?? null,
+						checkpoint.step,
+						checkpoint.createdAt,
+					],
+				);
+			},
+		},
+		activity: {
+			...reads.activity,
+			/** Returns the row's seq. */
+			add: (entry: ActivityEntry): number =>
+				Number(
+					database.run(
+						"INSERT INTO activity (at, kind, act, graph_id, run, mark, command, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+						[
+							now(),
+							entry.kind,
+							entry.act ? 1 : 0,
+							entry.graphId ?? null,
+							entry.run ?? null,
+							entry.mark === undefined ? null : (entry.mark ?? ""),
+							entry.command ?? null,
+							entry.text,
+						],
+					).lastInsertRowid,
+				),
+		},
+		meta: {
+			...reads.meta,
+			set: (key: string, value: string) => {
+				database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+					key,
+					value,
+				]);
+			},
+		},
+	};
+}
+
+export type Records = ReturnType<typeof open>;
+
+/** Read-only (doctor, with no instance running); null when the folder has no records yet. */
+function read(
+	folder: string,
+	options: { home?: string } = {},
+): RecordsReader | null {
+	const path = recordsPath(folder, options.home ?? homedir());
+	let database: Database;
+	try {
+		database = new Database(path, { readonly: true, strict: true });
+	} catch {
+		return null;
+	}
+	database.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
+	try {
+		refuseNewer(database, path);
+	} catch (error) {
+		database.close();
+		throw error;
+	}
+	return readsOf(database, folder);
+}
+
+export const Records = { open, read };

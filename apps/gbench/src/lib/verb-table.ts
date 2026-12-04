@@ -1,71 +1,271 @@
 // The 11 verbs of the product design §3.10 (#1109, PD103: no `env`); those not built yet name their sprint (grounding#D21).
+// A verb is parsed by its row (see-graph#D39): the seat that builds a verb edits only that verb's row.
+import type { VerbName } from "@graph-bench/contracts";
+import { shellValue } from "./command-lines";
+
+/** `switch` takes no value; `text` takes the next argument. */
+type FlagKind = "switch" | "text";
+
 export interface VerbEntry {
 	verb: string;
 	usage: string;
 	/** The sprint that builds it; undefined once built. */
 	sprint?: number;
+	/** The flags it takes beside `--json` and `--help`, without their dashes. */
+	flags: Record<string, FlagKind>;
+	/** The control API's verb it is answered by (see-graph#D11); none: the CLI answers it. */
+	answeredBy?: VerbName;
 }
 
-export const verbTable: VerbEntry[] = [
+/** D15's rules, in run's and resume's --help (v1-F3). */
+const JSON_RULES = [
+	"  JSON in a shell: give it from a file (--input-file <path>, --value-file <path>) or stdin (-); @<file> is accepted too.",
+	"  inline JSON that does not parse is refused, exit 2, with the file form as a hint.",
+	'  --value text that is not JSON is taken as a JSON string: --value yes is "yes".',
+].join("\n");
+
+const verbTable: VerbEntry[] = [
 	{
 		verb: "",
 		usage:
-			"gbench [--stop]            start or join this folder's instance; print a fresh link to the page",
+			"gbench [<url>] [--stop]    start or join this folder's instance; print a fresh link to the page; attach <url>, brief",
+		flags: { stop: "switch" },
 	},
 	{
 		verb: "attach",
-		usage: "gbench attach <url>        attach an Agent Server's graphs",
-		sprint: 2,
+		usage:
+			"gbench attach <url> | <graph_id> <url>   attach an Agent Server's graphs, or re-point one graph",
+		flags: {},
+		answeredBy: "attach",
 	},
 	{
 		verb: "doctor",
 		usage:
 			"gbench doctor [--url <url|port>]   an Agent Server's state, language and graphs; the instance",
+		flags: { url: "text" },
 	},
 	{
 		verb: "run",
-		usage: "gbench run <graph_id> --input <json|@file|->   start a run",
-		sprint: 2,
+		usage:
+			[
+				"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run, wait up to 90 s",
+				"  --label <name>   name the run (unique per graph; not a number, r<n>, a graph_id or @…)",
+				"  --interrupt-before <node,…> | --interrupt-after <node,…>   stop the run there (a static interrupt)",
+				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>",
+			].join("\n") +
+			"\n" +
+			JSON_RULES,
+		flags: {
+			input: "text",
+			"input-file": "text",
+			label: "text",
+			"interrupt-before": "text",
+			"interrupt-after": "text",
+			background: "switch",
+		},
+		answeredBy: "run",
 	},
 	{
 		verb: "wait",
 		usage: "gbench wait <run> [--for 90]   wait on a run",
-		sprint: 2,
+		flags: { for: "text" },
+		answeredBy: "wait",
 	},
 	{
 		verb: "resume",
 		usage:
-			"gbench resume <thread> [--value <json|@file|->]   resume an interrupted thread",
-		sprint: 2,
+			"gbench resume <thread> [--value <text|json> | --value-file <path> | --value -]   resume an interrupted thread\n" +
+			JSON_RULES,
+		flags: { value: "text", "value-file": "text" },
+		answeredBy: "resume",
 	},
 	{
 		verb: "show",
-		usage: "gbench show <address>      read a run, a call, a block or a lens",
-		sprint: 2,
+		usage: [
+			"gbench show <address>      read a graph, a run or '@interrupted'",
+			"  <graph_id> [--input-example]   its server, nodes and edges, runs; or an input built from its schema",
+			"  <graph_id>/<run> [--checkpoints] [--read <path,…>]   a run's nodes per namespace, its interrupt or error; its checkpoints; values at paths",
+			"  '@interrupted'   the threads waiting on a resume",
+			"  --max <tokens>   cap the output at a line boundary, saying what was left",
+			"  --cost, --cache (sprint 4); calls, blocks, lenses (sprint 3)",
+		].join("\n"),
+		flags: {
+			"input-example": "switch",
+			checkpoints: "switch",
+			cost: "switch",
+			cache: "switch",
+			read: "text",
+			max: "text",
+		},
+		answeredBy: "show",
 	},
 	{
 		verb: "lab",
 		usage: "gbench lab <call> --as <name>   a call lab from a call",
 		sprint: 5,
+		flags: {},
 	},
 	{
 		verb: "resend",
 		usage: "gbench resend <lab> [--n 3]   send a lab's variant",
 		sprint: 5,
+		flags: {},
 	},
 	{
 		verb: "experiment",
 		usage:
 			'gbench experiment "<question>" --mandate <file|->   open an experiment',
 		sprint: 6,
+		flags: {},
 	},
 	{
 		verb: "verdict",
 		usage:
 			"gbench verdict <variant> keep|drop|next '<what holds>'   record a verdict",
 		sprint: 6,
+		flags: {},
 	},
 ];
+
+/** What people type for a flag of the bare verb, as a verb (v3-F8). */
+const FLAG_TYPED_AS_VERB: Record<string, string> = {
+	stop: "--stop",
+	help: "--help",
+	"-h": "--help",
+};
+
+const FLAGS_OF_EVERY_VERB: Record<string, FlagKind> = {
+	json: "switch",
+	help: "switch",
+};
+
+export interface ParsedCommand {
+	entry: VerbEntry;
+	args: string[];
+	flags: Record<string, string | boolean>;
+}
+
+/** Why a command was refused, and the line to try instead. */
+interface CommandRefusal {
+	refused: string;
+	instead: string;
+}
+
+function unknownVerb(verb: string): CommandRefusal {
+	const asFlag = FLAG_TYPED_AS_VERB[verb];
+	const guess =
+		asFlag ??
+		closestName(verb, verbTable.map((known) => known.verb).filter(Boolean));
+	const shown = asFlag ? `gbench ${asFlag}` : guess;
+	return {
+		refused: `unknown verb ${verb}${shown ? `: did you mean ${shown}?` : ""}`,
+		instead: asFlag
+			? `gbench ${asFlag}`
+			: guess
+				? `gbench ${guess} --help`
+				: "gbench --help",
+	};
+}
+
+function unknownFlag(entry: VerbEntry, typed: string): CommandRefusal {
+	const known = Object.keys({ ...entry.flags, ...FLAGS_OF_EVERY_VERB });
+	const guess = closestName(typed.replace(/^-+/, ""), known);
+	const verbPart = entry.verb ? `${entry.verb} ` : "";
+	return {
+		refused: `unknown option ${typed}${guess ? `: did you mean --${guess}?` : ""}`,
+		instead: `gbench ${verbPart}--help`,
+	};
+}
+
+/** A flag that belongs to another verb (v3-F8: `run … --for 5` is `wait`'s): did-you-mean that verb, on the same target. */
+function flagOfAnotherVerb(
+	entry: VerbEntry,
+	name: string,
+	after: string[],
+	positionals: string[],
+): CommandRefusal | undefined {
+	const owner = verbTable.find(
+		(other) =>
+			other !== entry && other.sprint === undefined && other.flags[name],
+	);
+	if (!owner) return undefined;
+	const target = positionals[0];
+	// a graph_id names its newest run where the other verb reads a run
+	const address =
+		target === undefined
+			? undefined
+			: target.includes("/") || target.startsWith("@") || owner.verb === "show"
+				? target
+				: `${target}/@last`;
+	const value = owner.flags[name] === "text" ? after[0] : undefined;
+	const line = [
+		"gbench",
+		owner.verb,
+		...(address ? [shellValue(address)] : []),
+		`--${name}`,
+		...(value ? [shellValue(value)] : []),
+	].join(" ");
+	return {
+		refused: `--${name} belongs to gbench ${owner.verb}: did you mean ${line}?`,
+		instead: line,
+	};
+}
+
+/** Reads a command by its verb's row: its positionals, and its flags as the row declares them. */
+export function parseCommand(typed: string[]): ParsedCommand | CommandRefusal {
+	const first = typed[0] ?? "";
+	// The bare verb takes a server's address (see-graph#D23): `gbench http://localhost:2024`, `gbench 2024`.
+	const verb =
+		first.startsWith("--") || /^(https?:\/\/|\d+$|[\w.-]+:\d+)/i.test(first)
+			? ""
+			: first;
+	const entry = verbTable.find((known) => known.verb === verb);
+	if (!entry) return unknownVerb(verb);
+	const rest = verb ? typed.slice(1) : typed;
+	// A verb of a later sprint takes whatever it is given: it answers "not yet" (grounding#D21).
+	if (entry.sprint !== undefined)
+		return {
+			entry,
+			args: rest,
+			flags: { help: rest.includes("--help") || rest.includes("-h") },
+		};
+	const kinds = { ...entry.flags, ...FLAGS_OF_EVERY_VERB };
+	const args: string[] = [];
+	const flags: Record<string, string | boolean> = {};
+	for (let at = 0; at < rest.length; at++) {
+		const word = rest[at] ?? "";
+		if (word === "-h") {
+			flags.help = true;
+			continue;
+		}
+		if (!word.startsWith("--")) {
+			args.push(word);
+			continue;
+		}
+		const name = word.slice(2);
+		const kind = kinds[name];
+		if (!kind)
+			return (
+				flagOfAnotherVerb(entry, name, rest.slice(at + 1), [
+					...args,
+					...rest.slice(at + 1).filter((later) => !later.startsWith("-")),
+				]) ?? unknownFlag(entry, word)
+			);
+		if (kind === "switch") {
+			flags[name] = true;
+			continue;
+		}
+		const value = rest[at + 1];
+		if (value === undefined || (value.startsWith("--") && value !== "-"))
+			return {
+				refused: `${word} needs a value`,
+				instead: `gbench ${verb ? `${verb} ` : ""}--help`,
+			};
+		flags[name] = value;
+		at++;
+	}
+	return { entry, args, flags };
+}
 
 export function usageText(): string {
 	return [

@@ -1,0 +1,334 @@
+// The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
+import {
+	EXIT,
+	resumeLineOf,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { aboutAddress, answerOf } from "../lib/verb-answers";
+import type {
+	VerbContext,
+	VerbHandler as VerbHandlerOf,
+} from "../lib/verb-handler";
+import type { Records } from "../records";
+
+type InstanceContext = VerbContext<Records>;
+type VerbHandler = VerbHandlerOf<Records>;
+
+import {
+	type AttachedServers,
+	type AttachOutcome,
+	openDiscovery,
+	type ServerView,
+} from "./attached-servers";
+import {
+	AUTH_ENV,
+	BRIEF_NOTICES_MAX,
+	DEFAULT_SERVER,
+	LAST_BRIEF_SEQ,
+} from "./consts";
+import { unreachableWords } from "./unreachable-words";
+
+/** D13: the variable set in the shell that starts the bench, then the bench restarted (R9). */
+const credentialsNext = [
+	`set ${AUTH_ENV} in this shell, then: gbench --stop`,
+	"gbench",
+];
+
+/** v3-F18, D40 (6): graphs said in graph_id order, refused ones as attached ones. */
+function inGraphIdOrder<G extends { graphId: string }>(graphs: G[]): G[] {
+	return [...graphs].sort((left, right) =>
+		left.graphId.localeCompare(right.graphId),
+	);
+}
+
+function discoveryOf(context: InstanceContext): AttachedServers {
+	return openDiscovery(context.records, context);
+}
+
+/** The first graph of an attach, by `graph_id` in alphabetical order (D40 (6)). */
+function firstGraphId(
+	outcome: AttachOutcome & { kind: "attached" },
+): string | undefined {
+	return outcome.attached.map((graph) => graph.graphId).sort()[0];
+}
+
+function attachAnswer(
+	context: InstanceContext,
+	address: string,
+	outcome: AttachOutcome,
+): VerbAnswer {
+	switch (outcome.kind) {
+		case "unreachable":
+			return answerOf(
+				context,
+				"attach",
+				`${outcome.tried[0] ?? address}  ${unreachableWords[outcome.why]}\n  tried ${outcome.tried.join(", ")}`,
+				// v3-F4: nothing or no Agent Server answered: the start hint alone, never doctor, which points back here
+				outcome.why === "unhealthy" || outcome.why === "scheme-mismatch"
+					? [`gbench doctor --url ${address}`]
+					: [
+							"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
+						],
+				EXIT.serverUnreachable,
+				outcome,
+			);
+		case "needs-credentials":
+			return answerOf(
+				context,
+				"attach",
+				`${outcome.server.url}  ${outcome.server.language}  needs credentials: recorded with no graphs; set ${AUTH_ENV} and restart the bench`,
+				credentialsNext,
+				EXIT.serverUnreachable,
+				outcome,
+			);
+		case "graphs-unreadable":
+			return answerOf(
+				context,
+				"attach",
+				`${outcome.server.url}  up, but /assistants/search answered ${outcome.status}`,
+				[`gbench doctor --url ${outcome.server.url}`],
+				EXIT.serverUnreachable,
+				outcome,
+			);
+		case "unknown-graph":
+			return answerOf(
+				context,
+				"attach",
+				`${address} does not serve ${outcome.graphId}`,
+				[`gbench doctor --url ${address}`],
+				EXIT.refused,
+				outcome,
+			);
+		case "attached": {
+			const url = outcome.server.url;
+			// nothing attached: the refusal leads, and is the Activity's line (v2-F3)
+			const lines = [
+				...(outcome.attached.length > 0
+					? [
+							`attached ${outcome.attached.length} graph${outcome.attached.length === 1 ? "" : "s"} from ${url} (${outcome.server.language})`,
+						]
+					: []),
+				...outcome.attached.map((graph) => `  ${graph.graphId}  ${graph.url}`),
+				...inGraphIdOrder(outcome.refused).map(
+					(graph) =>
+						`${graph.graphId}: not attached, already attached from ${graph.attachedFrom}`,
+				),
+			];
+			const first = firstGraphId(outcome);
+			const next = [
+				...inGraphIdOrder(outcome.refused).map(
+					(graph) => `gbench attach ${graph.graphId} ${url}`,
+				),
+				...(first
+					? [`gbench run ${first} --input '@example'`, "gbench doctor"]
+					: []),
+			];
+			return answerOf(
+				context,
+				"attach",
+				lines.join("\n"),
+				next,
+				first ? EXIT.done : EXIT.refused,
+				outcome,
+			);
+		}
+	}
+}
+
+/** `gbench attach <url>` or `gbench attach <graph_id> <url>` (D1). */
+export const attachVerb: VerbHandler = async (
+	context,
+	request: VerbRequest,
+) => {
+	const [first, second] = request.args;
+	if (first === undefined || request.args.length > 2)
+		return answerOf(
+			context,
+			"attach",
+			"attach needs a server's URL or port, or a graph_id and a URL",
+			["gbench attach http://localhost:2024"],
+			EXIT.refused,
+			{ refused: "no address" },
+		);
+	const discovery = discoveryOf(context);
+	const outcome =
+		second === undefined
+			? await discovery.attach(first)
+			: await discovery.repoint(first, second);
+	const answer = attachAnswer(context, second ?? first, outcome);
+	return second !== undefined && answer.exit === 0
+		? aboutAddress(context, answer, first)
+		: answer;
+};
+
+function stateWords(server: ServerView): string {
+	switch (server.reachability.kind) {
+		case "up":
+			return "up";
+		case "reloading":
+			return "reloading";
+		case "cant-reach":
+			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console`;
+		case "unhealthy":
+			return unreachableWords.unhealthy;
+		case "needs-credentials":
+			return `needs credentials: set ${AUTH_ENV}, then gbench --stop and gbench`;
+	}
+}
+
+function fixesOf(server: ServerView): string[] {
+	switch (server.reachability.kind) {
+		case "up":
+		case "reloading":
+			return [];
+		case "needs-credentials":
+			return credentialsNext;
+		case "cant-reach":
+			// D12, D15: the re-attach as a runnable line, the moved server as a hint (R7)
+			return server.graphs[0]
+				? [
+						`gbench attach ${server.graphs[0].graphId} ${server.url}`,
+						"if your server moved: the same with its new URL",
+					]
+				: [`gbench doctor --url ${server.url}`];
+		case "unhealthy":
+			// a restart is the fix; the bench sees it come back by itself (R6)
+			return [
+				`restart your server at ${server.url} in its project, then: gbench`,
+			];
+	}
+}
+
+function briefText(servers: ServerView[]): string {
+	return servers
+		.flatMap((server) => [
+			`${server.url}  ${server.language}  ${stateWords(server)}`,
+			...server.graphs.map(
+				(graph) =>
+					`  ${graph.graphId}${graph.state === "gone" ? `  not served by ${server.url} any more` : ""}`,
+			),
+			...server.alsoServes.map(
+				(graph) =>
+					`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
+			),
+		])
+		.join("\n");
+}
+
+/** The bare `gbench [<url>]` (D23): attach the URL if given, else try the known servers, `localhost:2024` while none; then brief. */
+export const briefVerb: VerbHandler = async (context, request) => {
+	const discovery = discoveryOf(context);
+	const url = request.args[0];
+	// v3-F16: a bare `gbench <url>` says what it attached, before the brief
+	let attachedText: string | undefined;
+	if (url !== undefined) {
+		const attached = attachAnswer(context, url, await discovery.attach(url));
+		if (attached.exit !== 0) return attached;
+		attachedText = attached.text;
+	} else if (discovery.isEmpty()) {
+		const tried = await discovery.attach(DEFAULT_SERVER);
+		if (tried.kind !== "attached")
+			return answerOf(
+				context,
+				"brief",
+				`nothing attached; no Agent Server at ${DEFAULT_SERVER}`,
+				["gbench doctor"],
+				EXIT.done,
+				{ servers: [] },
+			);
+	}
+	// the states are the watch's own (R4): the brief checks nothing itself
+	const servers = discovery.view();
+	const fixes = servers.map(fixesOf).find((lines) => lines.length > 0);
+	const firstGraph = servers
+		.flatMap((server) => server.graphs.map((graph) => graph.graphId))
+		.sort()[0];
+	const { notices, waiting } = noticesSinceLastBrief(context);
+	// D23: the first fix, a server's, then a thread still waiting on its resume, before a new run (v1-F2)
+	// v1-F19: a thread waiting from before the last brief still comes before a new run
+	const stillWaiting = waiting ?? newestWaitingThread(context);
+	const next = fixes
+		? fixes
+		: stillWaiting
+			? [
+					resumeLineOf(
+						`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
+						stillWaiting,
+					),
+				]
+			: firstGraph
+				? [`gbench run ${firstGraph} --input '@example'`]
+				: [];
+	const text = [
+		...(attachedText ? [attachedText] : []),
+		briefText(servers),
+		...(notices.length
+			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
+			: ["nothing new since the last brief"]),
+	].join("\n");
+	return answerOf(context, "brief", text, next, 0, { servers, notices });
+};
+
+/** Any thread the records know as waiting on a resume, the newest run's first (D23). */
+function newestWaitingThread(
+	context: InstanceContext,
+): WaitingThread | undefined {
+	const run = context.records.runs
+		.list({ limit: BRIEF_NOTICES_MAX })
+		.find((each) => each.threadStatus === "interrupted" && each.interrupt);
+	return run
+		? {
+				graphId: run.graphId,
+				threadId: run.threadId,
+				kind: run.interrupt?.kind ?? "dynamic",
+			}
+		: undefined;
+}
+
+interface WaitingThread {
+	graphId: string;
+	threadId: string;
+	kind: "static" | "dynamic";
+}
+
+/**
+ * What happened since the last brief (D23, v1-F2): runs other clients started, and the threads interrupted since
+ * that still wait now, one line each; a thread resumed since is not listed. The seq is kept in the records' meta.
+ */
+function noticesSinceLastBrief(context: InstanceContext): {
+	notices: string[];
+	waiting: WaitingThread | undefined;
+} {
+	const { records } = context;
+	const lastSeq = Number(records.meta.get(LAST_BRIEF_SEQ) ?? 0);
+	const notices: string[] = [];
+	const listedThreads = new Set<string>();
+	let waiting: WaitingThread | undefined;
+	for (const row of records.activity.since(lastSeq, BRIEF_NOTICES_MAX)) {
+		if (
+			row.kind !== "event" ||
+			row.graphId === undefined ||
+			row.run === undefined
+		)
+			continue;
+		const run = records.runs.get({ graphId: row.graphId, name: row.run });
+		if (!run) continue;
+		if (!run.byBench && row.text.startsWith("outside run"))
+			notices.push(row.text);
+		const stillWaiting = run.threadStatus === "interrupted" && run.interrupt;
+		if (!stillWaiting || listedThreads.has(run.threadId)) continue;
+		listedThreads.add(run.threadId);
+		const thread: WaitingThread = {
+			graphId: run.graphId,
+			threadId: run.threadId,
+			kind: run.interrupt?.kind ?? "dynamic",
+		};
+		notices.push(
+			`${run.graphId}/thread:${run.threadId} waits at ${run.interrupt?.node ?? "?"} (run ${run.graphId}/${run.name}, started by ${run.startedBy})`,
+		);
+		waiting ??= thread;
+	}
+	records.meta.set(LAST_BRIEF_SEQ, String(records.seq()));
+	return { notices, waiting };
+}

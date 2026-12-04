@@ -1,0 +1,31 @@
+// The records' tables (see-graph#D10, #D18): this sprint's graphs, servers, runs, tasks, checkpoints, activity, meta.
+export const RECORDS_TABLES = `
+CREATE TABLE IF NOT EXISTS servers (
+	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS graphs (
+	graph_id TEXT PRIMARY KEY, url TEXT NOT NULL, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS runs (
+	graph_id TEXT NOT NULL, name TEXT NOT NULL, thread_id TEXT NOT NULL, run_id TEXT NOT NULL,
+	started_by TEXT NOT NULL, by_bench INTEGER NOT NULL, label TEXT, input TEXT,
+	worktree TEXT NOT NULL, commit_sha TEXT NOT NULL, status TEXT NOT NULL, thread_status TEXT,
+	started_at TEXT NOT NULL, ended_at TEXT, interrupt TEXT, error TEXT, run_values TEXT, last_event_id TEXT,
+	PRIMARY KEY (graph_id, name)
+);
+CREATE TABLE IF NOT EXISTS tasks (
+	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL, node TEXT NOT NULL,
+	task_id TEXT NOT NULL, step INTEGER NOT NULL, started_at TEXT NOT NULL, ended_at TEXT, error TEXT,
+	PRIMARY KEY (graph_id, run_name, task_id)
+);
+CREATE TABLE IF NOT EXISTS checkpoints (
+	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL, checkpoint_id TEXT NOT NULL,
+	parent_id TEXT, step INTEGER NOT NULL, created_at TEXT NOT NULL,
+	PRIMARY KEY (graph_id, run_name, checkpoint_id)
+);
+CREATE TABLE IF NOT EXISTS activity (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, act INTEGER NOT NULL,
+	graph_id TEXT, run TEXT, mark TEXT, command TEXT, text TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+`;
