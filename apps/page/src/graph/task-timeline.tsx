@@ -28,7 +28,8 @@ export function TaskTimeline(props: { run: RunDetail }) {
 			<div className="tlh">
 				Tasks{" "}
 				<span className="tlh-n">
-					{tasks.length} · {Math.round(span / 100) / 10} s
+					{/* One duration per run: the summary strip's (v4-F9). */}
+					{tasks.length} {tasks.length === 1 ? "task" : "tasks"}
 				</span>
 			</div>
 			{namespaces.map((namespace) => (

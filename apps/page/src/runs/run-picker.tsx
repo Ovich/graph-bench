@@ -24,7 +24,11 @@ export function RunPicker(props: {
 			<span className="f">run</span>
 			<select
 				value={props.picked ?? ""}
-				onChange={(event) => props.onPick(event.target.value)}
+				onChange={(event) => {
+					props.onPick(event.target.value);
+					// Focus goes back to the page, so g and f work at once (v4-F10).
+					event.target.blur();
+				}}
 			>
 				{props.runs.map((run) => (
 					<option key={run.name} value={run.name}>

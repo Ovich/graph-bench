@@ -2,7 +2,7 @@
 .app {
 	display: grid;
 	grid-template-columns: 210px 1fr;
-	grid-template-rows: 44px 1fr 34px;
+	grid-template-rows: 44px minmax(0, 1fr) auto;
 	height: 100vh;
 }
 .f {
@@ -415,4 +415,63 @@
 code.whole {
 	font: 10.5px var(--mono);
 	white-space: nowrap;
+}
+
+/* Activity open (v4-F5, prototype v17's console). */
+.con.open {
+	max-height: 40vh;
+}
+.con .con-toggle {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+.con .ls {
+	overflow: auto;
+	flex: 1;
+	min-height: 0;
+	border-top: 1px solid var(--line);
+}
+.cl {
+	display: grid;
+	grid-template-columns: 70px 54px minmax(0, 1fr) auto;
+	gap: 10px;
+	padding: 2px 14px;
+	font: 12px / 20px var(--mono);
+}
+.cl > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cl .p {
+	color: var(--faint);
+}
+.cl .ag {
+	color: var(--acc);
+	font-size: 11px;
+}
+.cl .ag.bench {
+	color: var(--wait);
+}
+.cl .eff {
+	color: var(--mute);
+}
+.cl.act .line {
+	font-weight: 600;
+}
+.cl.act {
+	box-shadow: inset 2px 0 0 var(--acc);
+}
+.cl.last {
+	background: var(--sel);
+}
+/* A graph whose server is not up (v4-F11, prototype p-states 3). */
+.sb button.g.dim {
+	opacity: 0.5;
 }

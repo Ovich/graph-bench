@@ -1,6 +1,7 @@
 // The page's attention (see-graph#D4, #D28): new Activity rows through `Attention`; a click, a key or a scroll pauses; `f` follows.
 import type { ActivityRow } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
+import { isTextField } from "../lib/text-field";
 import { Attention, type PageAddress, type PageState } from "./page-attention";
 
 /** At most this many rows per `/api/activity` page; the catch-up reads every page (v2-F15). */
@@ -84,11 +85,7 @@ export function usePageAttention(
 				state.following ? { ...state, following: false } : state,
 			);
 		const onKey = (event: KeyboardEvent) => {
-			const place =
-				event.target instanceof HTMLInputElement ||
-				event.target instanceof HTMLSelectElement
-					? "field"
-					: "page";
+			const place = isTextField(event.target) ? "field" : "page";
 			setPage((state) => Attention.key(state, event.key, place));
 		};
 		window.addEventListener("pointerdown", pause);

@@ -1,5 +1,4 @@
 import type {
-	ActivityRow,
 	AgentServerState,
 	GraphMark,
 	GraphServingState,
@@ -10,6 +9,7 @@ import { usePageAttention } from "../attention";
 import { GraphTool, useGraphView } from "../graph";
 import { RunPicker, SummaryStrip } from "../runs";
 import { useThemeToggle } from "../theme";
+import { ActivityPanel } from "./activity-panel";
 import { AddressField, GraphSwitcher } from "./keyboard-places";
 import { useBenchConnection } from "./use-bench-connection";
 
@@ -50,6 +50,7 @@ export function AppShell() {
 					.filter(Boolean)
 					.join("/")}
 				following={page.following}
+				onOpenAddress={opened.openAddress}
 				addressField={
 					opened.place === "address" ? (
 						<AddressField
@@ -126,7 +127,7 @@ export function AppShell() {
 					<NoGraphYet />
 				)}
 			</main>
-			<ActivityLine rows={rows} />
+			<ActivityPanel rows={rows} />
 		</div>
 	);
 }
@@ -200,6 +201,7 @@ function TopBar(props: {
 	following: boolean;
 	/** The `/` field, in place of the address while it is open. */
 	addressField?: ReactNode;
+	onOpenAddress: () => void;
 	theme: string;
 	onToggleTheme: () => void;
 }) {
@@ -212,10 +214,17 @@ function TopBar(props: {
 				{props.state && <span className="f">:{props.state.instance.port}</span>}
 			</div>
 			{props.addressField ?? (
+				// biome-ignore lint/a11y/useSemanticElements: the address bar holds the address and opens the field; a button would not hold the text as one.
 				<div
 					className="addr"
-					title="the canonical address, to paste to the agent; / to go to another"
+					title="the canonical address, to paste to the agent; / or Enter to go to another"
 					data-testid="address-bar"
+					role="button"
+					tabIndex={0}
+					onKeyDown={(event) => {
+						if (event.key === "Enter") props.onOpenAddress();
+					}}
+					onClick={props.onOpenAddress}
 				>
 					<span className="f">gbench://</span>
 					<b>{props.address}</b>
@@ -314,7 +323,7 @@ function Sidebar(props: {
 					{server.graphs.map((graph) => (
 						<button
 							type="button"
-							className={graph.graph_id === props.shownGraph ? "g on" : "g"}
+							className={`g${graph.graph_id === props.shownGraph ? " on" : ""}${graph.state && graph.state !== "up" ? " dim" : ""}`}
 							key={graph.graph_id}
 							data-testid={`sidebar-graph-${graph.graph_id}`}
 							onClick={() => props.onShow(graph.graph_id)}
@@ -366,22 +375,5 @@ function ExperimentsIcon() {
 		>
 			<path d="M6 2h4M6.75 2v4.4L3.2 12.6A1 1 0 0 0 4.07 14.1h7.86a1 1 0 0 0 .87-1.5L9.25 6.4V2M4.7 10.25h6.6" />
 		</svg>
-	);
-}
-
-function ActivityLine(props: { rows: ActivityRow[] }) {
-	const last = props.rows[props.rows.length - 1];
-	return (
-		<footer className="con">
-			<div className="ch">
-				<b>Activity</b>
-				<span className="lastcmd" data-testid="activity-last">
-					{last?.text ?? ""}
-				</span>
-				<span className="keys" data-testid="key-hints">
-					<kbd>g</kbd> graphs · <kbd>/</kbd> address · <kbd>f</kbd> follow
-				</span>
-			</div>
-		</footer>
 	);
 }

@@ -64,6 +64,14 @@ export function GraphTool(props: {
 	}, [props.served, props.run]);
 	return (
 		<div className="graph-tool" data-testid="graph-tool">
+			{/* Where the run is read, above the fold (v4-F13). */}
+			{props.run && !props.run.byBench && (
+				<p className="note" data-testid="outside-run-note">
+					{props.run.endedAt
+						? "An outside run: drawn from its history, root only."
+						: "An outside run: its nodes come from the server's history, root only, once it ends."}
+				</p>
+			)}
 			{shownRun && <InterruptPanel run={shownRun} />}
 			{props.run && moments.length > 1 && (
 				<PlaybackScrubber
@@ -97,13 +105,6 @@ export function GraphTool(props: {
 			)}
 			{props.run && props.run.tasks.length > 0 && (
 				<TaskTimeline run={props.run} />
-			)}
-			{props.run && !props.run.byBench && (
-				<p className="note" data-testid="outside-run-note">
-					{props.run.endedAt
-						? "An outside run: drawn from its history, root only."
-						: "An outside run: its nodes come from the server's history, root only, once it ends."}
-				</p>
 			)}
 		</div>
 	);
