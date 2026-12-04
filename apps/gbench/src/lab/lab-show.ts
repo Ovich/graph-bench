@@ -371,7 +371,11 @@ export function labShownFor(
 ): VerbAnswer {
 	const address = labAddressOf(typed);
 	const notFound = (what: string) =>
-		refused(context, "show", `no ${what}`, ["gbench show '@interrupted'"]);
+		refused(context, "show", `no ${what}`, [
+			address && address.kind !== "lab"
+				? `gbench show 'v:${address.variant}'`
+				: "gbench show '@interrupted'",
+		]);
 	if (!address) return notFound(typed);
 	if (address.kind === "lab") {
 		const lab = context.records.labs.get(address.lab);

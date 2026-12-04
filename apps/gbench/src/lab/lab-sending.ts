@@ -532,7 +532,7 @@ export async function sentLab(
 				if (match)
 					context.records.variants.update(plan.name, {
 						match,
-						matchBy: tryAddress(plan.name, 1),
+						matchBy: tryAddress(plan.name, outcome.tries[0]?.n ?? 1),
 					});
 			}
 			return outcome;

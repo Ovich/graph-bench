@@ -68,6 +68,28 @@ export function labNameRefusal(
 	return undefined;
 }
 
+/**
+ * A name `labNameRefusal` accepts, near the refused one, for a `next:` that runs as printed in sh and PowerShell
+ * (call-labs#D12, v1-F4): no `@`, no quote, no `-<n>` end, never a bare number, then `_lab`, `_lab2`… while taken.
+ */
+export function acceptedLabNameNear(
+	refused: string,
+	graphIds: string[],
+	taken: string[],
+): string {
+	const cleaned = refused
+		.replace(/^@+/, "")
+		.replace(/[^\w-]+/g, "_")
+		.replace(/-(\d+)$/, "_$1");
+	const base =
+		cleaned === "" || /^\d+$/.test(cleaned) ? `lab_${cleaned}` : cleaned;
+	for (let n = 1; ; n++) {
+		const name =
+			n === 1 ? base : n === 2 ? `${base}_lab` : `${base}_lab${n - 1}`;
+		if (!labNameRefusal(name, graphIds, taken)) return name;
+	}
+}
+
 /** The variant name after the lab's last: `<lab>-2`, `<lab>-3`… */
 export function nextVariantName(lab: string, taken: string[]): string {
 	for (let n = 2; ; n++) {

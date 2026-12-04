@@ -212,6 +212,13 @@ export function labReadsOf(database: Database) {
 						"SELECT MAX(round) AS round FROM tries WHERE variant = ?",
 					)
 					.get(variant)?.round ?? 0,
+			/** The variant's last try number across its rounds, 0 when none: a round's tries count on from it (call-labs#D15). */
+			lastTryNumberOf: (variant: string): number =>
+				database
+					.query<{ n: number | null }, [string]>(
+						"SELECT MAX(n) AS n FROM tries WHERE variant = ? AND kind = 'try'",
+					)
+					.get(variant)?.n ?? 0,
 		},
 		reads: {
 			/** Oldest first. */

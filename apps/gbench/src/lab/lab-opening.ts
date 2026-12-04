@@ -13,6 +13,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import { DECODED_LOSSES, MISSING_IN_STATE, MISSING_IN_STREAM } from "./consts";
 import {
+	acceptedLabNameNear,
 	type CallAddress,
 	callAddressOf,
 	callNumber,
@@ -146,12 +147,11 @@ function takenNames(context: LabContext): string[] {
 }
 
 function nameRefusal(context: LabContext, name: string): string | undefined {
-	return labNameRefusal(
-		name,
-		context.records.graphs.list().map((graph) => graph.graphId),
-		takenNames(context),
-	);
+	return labNameRefusal(name, graphIdsOf(context), takenNames(context));
 }
+
+const graphIdsOf = (context: LabContext): string[] =>
+	context.records.graphs.list().map((graph) => graph.graphId);
 
 /** A lab made on disk and in the records, then said (US1). */
 function madeLab(
@@ -367,12 +367,18 @@ export function openedLab(
 				: "gbench lab --help",
 		]);
 	const refusal = nameRefusal(context, name);
-	if (refusal)
+	if (refusal) {
+		const accepted = acceptedLabNameNear(
+			name,
+			graphIdsOf(context),
+			takenNames(context),
+		);
 		return refused(context, "lab", refusal, [
 			typeof flags.new === "string"
-				? `gbench lab --new ${name}2`
-				: `gbench lab ${typed ?? ""} --as ${name}2`,
+				? `gbench lab --new ${accepted}`
+				: `gbench lab ${typed ?? ""} --as ${accepted}`,
 		]);
+	}
 	if (typeof flags.new === "string")
 		return created(
 			context,

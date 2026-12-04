@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Span } from "@graph-bench/langgraph";
-import { nextVariantName } from "./lab-addresses";
+import { acceptedLabNameNear, nextVariantName } from "./lab-addresses";
 import {
 	bodyChangesOf,
 	fileChangesOf,
@@ -159,7 +159,7 @@ test("thinking and effort are each marked missing, left out of the body until fi
 	expect(body.thinking).toBeUndefined();
 });
 
-test("a variant's context lists every change --diff lists, a filled tools.json and a changed params.json included", () => {
+test("a variant's context draws a block for a changed tools.json, never for params.json (v2-F10)", () => {
 	const recorded = recordedBody();
 	const params = JSON.parse(recorded.files["params.json"] ?? "{}");
 	params.max_tokens = 300;
@@ -178,6 +178,19 @@ test("a variant's context lists every change --diff lists, a filled tools.json a
 	const byFile = (left: { file: string }, right: { file: string }) =>
 		left.file.localeCompare(right.file);
 	expect(listed.sort(byFile)).toEqual(
-		fileChangesOf(recorded.files, files).sort(byFile),
+		fileChangesOf(recorded.files, files)
+			.filter((change) => change.file !== "params.json")
+			.sort(byFile),
 	);
+});
+
+test("a refused lab name's suggestion is one the same rules accept (v1-F4)", () => {
+	const near = (name: string) => acceptedLabNameNear(name, ["agent_js"], ["x"]);
+	expect(["7", "cap-9", "@x", "agent_js", "a b"].map(near)).toEqual([
+		"lab_7",
+		"cap_9",
+		"x_lab",
+		"agent_js_lab",
+		"a_b",
+	]);
 });

@@ -118,11 +118,15 @@ export function sentRound(
 				}),
 			),
 		};
+	// a try's number counts on across the variant's rounds, one address per try (call-labs#D15)
+	const before = context.records.tries.lastTryNumberOf(request.variant);
 	let releaseRest: () => void = () => {};
 	const firstBegan = new Promise<void>((resolve) => {
 		releaseRest = resolve;
 	});
-	const first = started(context, request, round, 1, () => releaseRest());
+	const first = started(context, request, round, before + 1, () =>
+		releaseRest(),
+	);
 	let firstFailed = false;
 	const firstEnded = first.then((outcome) => {
 		firstFailed = outcome.answer.status !== 200 || !!outcome.answer.error;
@@ -134,7 +138,7 @@ export function sentRound(
 		const rest = firstFailed
 			? []
 			: Array.from({ length: request.n - 1 }, (_, index) =>
-					started(context, request, round, index + 2),
+					started(context, request, round, before + index + 2),
 				);
 		const tries = await Promise.all([firstEnded, ...rest]);
 		return {
