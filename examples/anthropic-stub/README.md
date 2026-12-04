@@ -14,7 +14,7 @@ Ready when it prints:
 anthropic stand-in listening on 127.0.0.1:<port>
 ```
 
-With a `capture-dir`, one line per request goes to `<capture-dir>/calls.jsonl` (the key logged only as `present` or `absent`).
+With a `capture-dir`, one line per request goes to `<capture-dir>/calls.jsonl`: its model, `stream`, `max_tokens`, markers, the answer's kind and its `tools` as sent (`null` when none: a lab's `tools.json` is filled from it); the key logged only as `present` or `absent`.
 
 Its environment, read at its start:
 
@@ -52,6 +52,10 @@ Streamed when the request asks.
 - An entry lives 5 min, or 1 h for a `ttl: "1h"` marker, counted from each send that carried it.
 - A prefix below `STUB_CACHE_MIN` tokens is not cached.
 - The cache lives in the process: **a restart empties it**. `POST /_stub/reset` empties it too, for a person's hand (`curl -s -m 5 -X POST http://127.0.0.1:<port>/_stub/reset`); tests isolate by topic instead.
+
+## Its input count
+
+`input_tokens` (before the cache's split) counts each block's content, `cache_control` stripped and a string content as one text block, over `tools`, `system` and `messages`, characters ÷ 4. Two requests of the same blocks count alike, whatever their key order or string form; a lab sent without its call's tools counts less by the tools' tokens. `tests/lab-flow/stub-input-count.test.ts` holds it.
 
 ## Its usage, as the real API's wire
 

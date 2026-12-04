@@ -21,8 +21,11 @@
 //
 // usage: node examples/anthropic-stub/anthropic-stub.mjs <port> [capture-dir]
 // ready line (stdout): "anthropic stand-in listening on 127.0.0.1:<port>"
-// With a capture-dir, one line per request is appended to <capture-dir>/calls.jsonl; the key is logged only as
-// "present" or "absent", never its value.
+// With a capture-dir, one line per request is appended to <capture-dir>/calls.jsonl, its tools as sent; the key is
+// logged only as "present" or "absent", never its value.
+//
+// input_tokens is held (call-labs#D28): each block's content, cache_control stripped and a string content as one
+// text block, over tools, system and messages, characters / 4; a call and a lab's send of the same body count alike.
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
@@ -253,6 +256,8 @@ const answerRequest = async (req, res, id, request, sentAt) => {
       max_tokens: request.max_tokens,
       markers,
       answer: answer.kind,
+      // as sent, so a lab's tools.json can be filled with exactly what the call carried (call-labs#D28)
+      tools: request.tools ?? null,
     };
     appendFileSync(`${captureDir}/calls.jsonl`, `${JSON.stringify(entry)}\n`);
   }
