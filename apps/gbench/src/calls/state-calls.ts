@@ -1,11 +1,15 @@
-// An outside run's calls read from its thread's history once it ended (calls#D18): each AI message first present in a
+// A run's calls read from its thread's history once it ended (calls#D18, #D35): each AI message first present in a
 // checkpoint of this run is a call, with what the state keeps of it: model, usage, answer; no request, no timing.
+// An outside run has only these. A bench run closed from its thread after the bench was down keeps what its stream
+// gave: a call whose message the state holds is completed from it, a message the stream never showed is added.
 import {
+	type AiMessage,
 	ChatMessages,
 	type ServerConnection,
 	type ThreadState,
 	Threads,
 } from "@graph-bench/langgraph";
+import type { CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { HISTORY_STATES_MAX } from "./consts";
 
@@ -34,21 +38,17 @@ function ofThisRun(
 	};
 }
 
-export async function callsFromState(
-	context: CallsContext,
-	run: CallsRun,
-	server: ServerConnection,
-): Promise<void> {
-	const row = context.records.runs.get(run);
-	if (!row || context.records.calls.of(run).length > 0) return;
-	const history = await Threads.history(server, row.threadId, {
-		limit: HISTORY_STATES_MAX,
-	}).catch(() => undefined);
-	if (!history) return;
+type StateCall = { ai: AiMessage; node: string; step: number };
+
+/** The AI messages first present in this run's checkpoints, in the order they first appear (calls#D11, #D18). */
+function stateCallsOf(
+	history: ThreadState[],
+	run: { runId: string; startedAt: string; endedAt?: string },
+): StateCall[] {
 	const oldestFirst = history.slice().reverse();
-	const isThisRun = ofThisRun(oldestFirst, row);
+	const isThisRun = ofThisRun(oldestFirst, run);
 	const seen = new Set<string>();
-	let n = 0;
+	const found: StateCall[] = [];
 	oldestFirst.forEach((state, at) => {
 		const previous = oldestFirst[at - 1];
 		for (const ai of aiMessagesOf(state.values)) {
@@ -58,23 +58,84 @@ export async function callsFromState(
 			if (!isThisRun(state)) continue;
 			const node =
 				previous?.next.length === 1 ? (previous.next[0] ?? "—") : "—";
-			n++;
-			context.records.calls.add(run, {
-				kind: "model",
-				n,
-				...(ai.id ? { lcRunId: ai.id } : {}),
-				node,
-				path: [node],
-				step:
-					typeof state.metadata?.step === "number" ? state.metadata.step : 0,
-				...(ai.model ? { model: ai.model } : {}),
-				params: { model: ai.model },
-				response: { ...ai.message, stopReason: ai.stopReason },
-				...(ai.usage ? { usage: ai.usage } : {}),
-				...(ai.responseUsage ? { responseUsage: ai.responseUsage } : {}),
-				state: "ended",
-				source: "state",
-			});
+			const step =
+				typeof state.metadata?.step === "number" ? state.metadata.step : 0;
+			found.push({ ai, node, step });
 		}
 	});
+	return found;
+}
+
+/**
+ * The message ids a recorded call answers to (D35): the state message it was read from; else its stream answer's, its
+ * first chunk's (JS `msg_…`), and the id Python's state gives a call's message, `lc_run--<its LangChain run id>-0`.
+ */
+function messageIdsOf(call: CallRecord): string[] {
+	if (call.source === "state") return call.lcRunId ? [call.lcRunId] : [];
+	const textAt = (value: unknown, key: string): string[] => {
+		const held = (value as Record<string, unknown> | undefined)?.[key];
+		return typeof held === "string" ? [held] : [];
+	};
+	return [
+		...textAt(call.response, "messageId"),
+		...textAt(call.params, "messageId"),
+		...(call.lcRunId ? [`lc_run--${call.lcRunId}-0`] : []),
+	];
+}
+
+function answerOf(ai: AiMessage) {
+	return {
+		response: { ...ai.message, stopReason: ai.stopReason, messageId: ai.id },
+		...(ai.usage ? { usage: ai.usage } : {}),
+		...(ai.responseUsage ? { responseUsage: ai.responseUsage } : {}),
+	};
+}
+
+export async function callsFromState(
+	context: CallsContext,
+	run: CallsRun,
+	server: ServerConnection,
+): Promise<void> {
+	const row = context.records.runs.get(run);
+	if (!row) return;
+	const history = await Threads.history(server, row.threadId, {
+		limit: HISTORY_STATES_MAX,
+	}).catch(() => undefined);
+	if (!history) return;
+	const recorded = context.records.calls
+		.of(run)
+		.filter((call) => call.n !== undefined);
+	const byMessageId = new Map(
+		recorded.flatMap((call) =>
+			messageIdsOf(call).map((id) => [id, call] as const),
+		),
+	);
+	let n = Math.max(0, ...recorded.map((call) => call.n ?? 0));
+	for (const { ai, node, step } of stateCallsOf(history, row)) {
+		const held = ai.id ? byMessageId.get(ai.id) : undefined;
+		if (held) {
+			// D35: a stream row keeps its own data; its answer, usage and stop come from the state when its end was not seen
+			if (held.source === "live" && held.state !== "ended")
+				context.records.calls.update(run, held.seq, {
+					...answerOf(ai),
+					state: "ended",
+					error: undefined,
+				});
+			continue;
+		}
+		n++;
+		context.records.calls.add(run, {
+			kind: "model",
+			n,
+			...(ai.id ? { lcRunId: ai.id } : {}),
+			node,
+			path: [node],
+			step,
+			...(ai.model ? { model: ai.model } : {}),
+			params: { model: ai.model },
+			...answerOf(ai),
+			state: "ended",
+			source: "state",
+		});
+	}
 }

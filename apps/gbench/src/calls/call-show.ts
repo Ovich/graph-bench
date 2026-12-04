@@ -124,6 +124,24 @@ function outsideNote(
 	};
 }
 
+/** D35: a bench run whose calls were completed from its state says from which call on, and why. */
+function readWhileDownLine(run: RunRow, rows: CallRow[]): string[] {
+	if (callsFromOf(run) !== "stream") return [];
+	// read from state: added from it, or a streamed call whose end the bench did not see, completed from it
+	const fromState = (row: CallRow) =>
+		row.source === "state" ||
+		(row.state === "ended" &&
+			row.sentAt !== undefined &&
+			row.tookMs === undefined);
+	const models = rows.filter(isModelCall);
+	const first = models.findIndex(fromState);
+	if (first < 0) return [];
+	const last = models[first - 1]?.number;
+	return [
+		`calls ${last ? `after ${last} ` : ""}read from its state: the bench was down while it ran`,
+	];
+}
+
 /** A run's calls for its show: the lines after sprint 2's, their `next:`, and the rows for its JSON. */
 export interface RunCallsPart {
 	lines: string[];
@@ -141,6 +159,7 @@ export function runCallsPart(context: CallsContext, run: RunRow): RunCallsPart {
 		rows,
 		lines: [
 			countsLine(callCountsOf(context, run)),
+			...readWhileDownLine(run, rows),
 			...note.lines,
 			...rows.map((row) => `  ${rowLine(row)}`),
 		],

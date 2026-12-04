@@ -205,3 +205,89 @@ test("parts replayed after a rejoin set no time: a live start keeps its sent, it
 	expect(second?.firstTokenMs).toBeUndefined();
 	expect(records.calls.get(run, 2)?.endedMs).toBeUndefined();
 });
+
+test("a bench run closed while the bench was down: its streamed call completed from state, the rest added, the line said (D35)", async () => {
+	const { records, run, context } = recordsWith("research_js");
+	const fold = Calls.follow(context, run);
+	const parts = readFileSync(
+		join(import.meta.dir, "captures", "js.capture.jsonl"),
+		"utf8",
+	)
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line) as CapturedPart)
+		.filter((part) => part.run === "research_js");
+	const eventOf = (part: CapturedPart) =>
+		part.data as {
+			event?: string;
+			data?: { chunk?: { id?: string } };
+		};
+	const firstChunk = parts.findIndex(
+		(part) =>
+			eventOf(part).event === "on_chat_model_stream" &&
+			typeof eventOf(part).data?.chunk?.id === "string",
+	);
+	const messageId = eventOf(parts[firstChunk] as CapturedPart).data?.chunk
+		?.id as string;
+	for (const part of parts.slice(0, firstChunk + 1))
+		fold.part(part, clock().getTime() + part.t);
+	fold.end({ status: "success" });
+	expect(records.calls.get(run, 1)?.state).toBe("failed");
+
+	const ai = (id: string) => ({
+		type: "ai",
+		id,
+		content: "the answer",
+		response_metadata: {
+			model_name: "claude-haiku-5-5",
+			stop_reason: "end_turn",
+		},
+		usage_metadata: { input_tokens: 19, output_tokens: 6 },
+	});
+	const history = [
+		{ next: ["plan"], messages: [] },
+		{
+			next: [],
+			messages: [ai(messageId), ai("msg_2"), ai("msg_3"), ai("msg_4")],
+		},
+	]
+		.map((checkpoint, at) => ({
+			values: { messages: checkpoint.messages },
+			next: checkpoint.next,
+			tasks: [],
+			checkpoint: {
+				thread_id: "t1",
+				checkpoint_ns: "",
+				checkpoint_id: `c${at}`,
+			},
+			metadata: { run_id: "run-1", step: at },
+			created_at: clock().toISOString(),
+		}))
+		.reverse();
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = (async () =>
+		Response.json(history)) as unknown as typeof fetch;
+	try {
+		await Calls.fromState(context, run, {
+			url: "http://stand-in.invalid",
+			headers: {},
+		} as unknown as ServerConnection);
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+	const rows = Calls.rows(context, run).filter((row) => row.kind === "model");
+	expect(rows.map((row) => [row.number, row.source, row.state])).toEqual([
+		["0001", "live", "ended"],
+		["0002", "state", "ended"],
+		["0003", "state", "ended"],
+		["0004", "state", "ended"],
+	]);
+	expect(rows[0]?.sentAt).toBeDefined();
+	expect(rows[0]?.tookMs).toBeUndefined();
+	expect(rows[0]?.outputTokens).toBe(6);
+	const held = records.runs.get(run);
+	if (!held) throw new Error("no run");
+	expect(Calls.runPart(context, held).lines).toContain(
+		"calls read from its state: the bench was down while it ran",
+	);
+});

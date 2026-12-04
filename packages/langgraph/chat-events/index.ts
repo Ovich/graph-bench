@@ -31,10 +31,18 @@ export type ChatEvent =
 			temperature: number | null;
 			messages: Message[];
 	  }
-	| { kind: "chat-model-chunk"; lcRunId: string; blocks: ChunkBlock[] }
+	| {
+			kind: "chat-model-chunk";
+			lcRunId: string;
+			/** The answer's message id when the chunk carries it (JS's first chunk: `msg_…`). */
+			messageId: string | null;
+			blocks: ChunkBlock[];
+	  }
 	| {
 			kind: "chat-model-end";
 			lcRunId: string;
+			/** The AI message's id, as the thread's state keeps it too (`msg_…` on JS, `lc_run--…` on Python). */
+			messageId: string | null;
 			output: Message;
 			stopReason: string | null;
 			usage: unknown;
@@ -300,6 +308,7 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 			return {
 				kind: "chat-model-chunk",
 				lcRunId,
+				messageId: textOrNull(fieldsOf(data.chunk).id),
 				blocks: chunkBlocksOf(fieldsOf(data.chunk)),
 			};
 		case "on_chat_model_end": {
@@ -307,6 +316,7 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 			return {
 				kind: "chat-model-end",
 				lcRunId,
+				messageId: textOrNull(output.id),
 				output: messageOf({ ...output, type: "ai" }),
 				stopReason: stopReasonOf(output),
 				usage: output.usage_metadata ?? null,

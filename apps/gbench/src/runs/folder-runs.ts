@@ -289,7 +289,11 @@ export class FolderRuns {
 		server: ServerConnection,
 		run: FollowedRun & { lastEventId?: string },
 	) {
-		if (await this.followed.end(server, run)) return;
+		if (await this.followed.end(server, run)) {
+			// D35: closed from its thread with nothing replayed: its calls completed from the thread's state
+			await Calls.fromState(this.context, run, server);
+			return;
+		}
 		const stream = RunStream.join(server, run.threadId, run.runId, {
 			...(run.lastEventId ? { lastEventId: run.lastEventId } : {}),
 		});

@@ -50,6 +50,7 @@ function timeAt<K extends "sentMs" | "endedMs">(
 export class CallFold {
 	private readonly seqByLcRun = new Map<string, number>();
 	private readonly timingBySeq = new Map<number, Timing>();
+	private readonly idSeen = new Set<number>();
 	private readonly startedAtMs: number;
 
 	constructor(
@@ -117,11 +118,16 @@ export class CallFold {
 				);
 				return;
 			case "chat-model-chunk":
+				this.messageIdSeen(event.lcRunId, event.messageId);
 				this.chunk(event.lcRunId, event.blocks, atMs);
 				return;
 			case "chat-model-end":
 				this.change(event.lcRunId, {
-					response: { ...event.output, stopReason: event.stopReason },
+					response: {
+						...event.output,
+						stopReason: event.stopReason,
+						messageId: event.messageId,
+					},
 					usage: event.usage,
 					responseUsage: event.responseUsage,
 					...timeAt("endedMs", atMs),
@@ -186,6 +192,19 @@ export class CallFold {
 		};
 		this.timingBySeq.set(seq, { ...timing, ...next });
 		this.context.records.calls.update(this.run, seq, next);
+	}
+
+	/** The answer's message id, kept from its first chunk, so a state read finds a call whose end was not seen (D35). */
+	private messageIdSeen(lcRunId: string, messageId: string | null): void {
+		const seq = this.seqOf(lcRunId);
+		if (seq === undefined || messageId === null || this.idSeen.has(seq)) return;
+		this.idSeen.add(seq);
+		const params = this.context.records.calls
+			.of(this.run)
+			.find((call) => call.seq === seq)?.params;
+		this.context.records.calls.update(this.run, seq, {
+			params: { ...(params as object), messageId },
+		});
 	}
 
 	private change(lcRunId: string, change: CallChange): void {
