@@ -296,18 +296,25 @@ export class FolderRuns {
 		await this.followed.follow(server, run, stream);
 	}
 
+	/** When the server's graphs were attached: the earliest `since` of its graph rows. */
+	private attachedAt(url: string): string | undefined {
+		return this.records.graphs
+			.list()
+			.filter((graph) => graph.url === url)
+			.map((graph) => graph.since)
+			.sort()[0];
+	}
+
 	/** One tick for one server that is up (D19): runs on its attached graphs that no one here started are recorded. */
 	async observe(url: string): Promise<void> {
 		const server = this.discovery.connectionTo(url);
 		const nowIso = this.context.clock().toISOString();
 		// kept in the records, so a start catches up on what ran while the instance was down (R17)
 		const sinceKey = `${OBSERVED_SINCE_KEY}${url}`;
-		const since = this.records.meta.get(sinceKey);
-		if (since === undefined) {
-			// the first look at this server: runs that ended before it was attached are not imported (D19)
-			this.records.meta.set(sinceKey, nowIso);
-			return;
-		}
+		// the first look at this server counts from its attach, not from now: runs that ended before the attach are not
+		// imported (D19), one started between the attach and this tick is (T5, R1)
+		const since =
+			this.records.meta.get(sinceKey) ?? this.attachedAt(url) ?? nowIso;
 		const threads = await Threads.search(server, {
 			limit: OUTSIDE_THREADS_PER_TICK,
 			sortBy: "updated_at",

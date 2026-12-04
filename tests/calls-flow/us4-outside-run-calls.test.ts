@@ -13,9 +13,6 @@ afterAll(async () => {
 	await session.stop();
 });
 const SEEN_LIMIT_MS = 30_000;
-// The instance's watch does not see a run that starts and ends in its first seconds after attach (reported to the
-// orchestrator, T3 review); the outside run starts once it has settled.
-const WATCH_SETTLE_MS = 5_000;
 
 async function startOutsideRun(url: string, graph: string) {
 	const thread = (await (
@@ -51,7 +48,6 @@ for (const example of servedExamples) {
 			: `US4 ${graph}: an outside run's calls from its state`,
 		async () => {
 			expect((await session.gbench("attach", example.url ?? "")).code).toBe(0);
-			await Bun.sleep(WATCH_SETTLE_MS);
 			await startOutsideRun(example.url ?? "", graph);
 
 			const deadline = Date.now() + SEEN_LIMIT_MS;
