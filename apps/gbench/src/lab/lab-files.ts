@@ -58,11 +58,13 @@ export function filesOfBody(body: SpannedBody): LabFiles {
 	const params: Record<string, unknown> = Object.fromEntries(
 		Object.entries(rest).filter(([key]) => !BLOCK_KEYS.includes(key)),
 	);
-	if (output_config !== undefined && Object.keys(outputRest).length)
-		params.output_config = outputRest;
 	params.tool_choice ??= MISSING_IN_STREAM;
-	if (params.thinking === undefined && outputRest.effort === undefined)
-		params.thinking = MISSING_IN_STREAM;
+	// call-labs#D2: thinking and effort each marked when the stream did not carry it; effort in output_config (D12)
+	params.thinking ??= MISSING_IN_STREAM;
+	params.output_config = {
+		...outputRest,
+		effort: outputRest.effort ?? MISSING_IN_STREAM,
+	};
 	files[PARAMS_FILE] = jsonText(params);
 	files[TOOLS_FILE] = jsonText(tools ?? MISSING_IN_STREAM);
 	files[FORMAT_FILE] = jsonText(format ?? MISSING_IN_STREAM);
@@ -78,12 +80,35 @@ export function missingFiles(files: LabFiles): string[] {
 
 /** `params.json`'s keys still "missing". */
 export function missingParams(files: LabFiles): string[] {
-	const params = parsedOr(files[PARAMS_FILE]);
-	return params && typeof params === "object"
-		? Object.entries(params)
-				.filter(([, value]) => isMissing(value))
-				.map(([key]) => key)
-		: [];
+	return Object.entries(flatParams(parsedOr(files[PARAMS_FILE])))
+		.filter(([, value]) => isMissing(value))
+		.map(([key]) => key);
+}
+
+/** `params.json` one level flat: `output_config`'s keys as `output_config.<key>`. */
+function flatParams(params: unknown): Record<string, unknown> {
+	if (!params || typeof params !== "object") return {};
+	const { output_config, ...rest } = params as Record<string, unknown>;
+	const output =
+		output_config && typeof output_config === "object" ? output_config : {};
+	return {
+		...rest,
+		...Object.fromEntries(
+			Object.entries(output).map(([key, value]) => [
+				`output_config.${key}`,
+				value,
+			]),
+		),
+	};
+}
+
+/** An object with its "missing" keys left out (what is sent, D2). */
+function withoutMissing(value: unknown): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries((value ?? {}) as Record<string, unknown>).filter(
+			([, each]) => !isMissing(each),
+		),
+	);
 }
 
 function parsedOr(text: string | undefined): unknown {
@@ -119,6 +144,9 @@ function topLevelOfFiles(files: LabFiles): Record<string, unknown> {
 			([key, value]) => !isMissing(value) && key !== "betas",
 		),
 	);
+	const output = withoutMissing(top.output_config);
+	if (Object.keys(output).length) top.output_config = output;
+	else delete top.output_config;
 	if (!isMissing(tools)) top.tools = tools;
 	if (!isMissing(format))
 		top.output_config = {
@@ -167,14 +195,8 @@ export function onlyFills(
 		if (change.file === TOOLS_FILE || change.file === FORMAT_FILE)
 			return isMissing(parsedOr(parent[change.file]));
 		if (change.file !== PARAMS_FILE) return false;
-		const before = (parsedOr(parent[PARAMS_FILE]) ?? {}) as Record<
-			string,
-			unknown
-		>;
-		const after = (parsedOr(current[PARAMS_FILE]) ?? {}) as Record<
-			string,
-			unknown
-		>;
+		const before = flatParams(parsedOr(parent[PARAMS_FILE]));
+		const after = flatParams(parsedOr(current[PARAMS_FILE]));
 		const changed = [
 			...new Set([...Object.keys(before), ...Object.keys(after)]),
 		].filter(

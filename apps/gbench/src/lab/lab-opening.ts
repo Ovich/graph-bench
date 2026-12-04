@@ -125,7 +125,7 @@ export function fillHint(files: WrittenBody["files"]): string | undefined {
 		...missing,
 		...(params.length
 			? [
-					`params.json (${params.map((key) => (key === "thinking" ? "thinking or effort" : key)).join(", ")})`,
+					`params.json (${params.map((key) => key.replace("output_config.", "")).join(", ")})`,
 				]
 			: []),
 	];

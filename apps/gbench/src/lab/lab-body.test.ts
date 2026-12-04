@@ -138,3 +138,22 @@ test("a file the bench did not write is ignored, named", () => {
 	writeFileSync(join(folder, "notes.txt"), "mine");
 	expect(readFiles(folder, readIndex(folder)).ignored).toEqual(["notes.txt"]);
 });
+
+test("thinking and effort are each marked missing, left out of the body until filled; a fill of effort is a fill only", () => {
+	const recorded = recordedBody();
+	const params = JSON.parse(recorded.files["params.json"] ?? "{}");
+	expect(params.thinking).toBe("missing: not in the stream");
+	expect(params.output_config.effort).toBe("missing: not in the stream");
+	expect(bodyChangesOf(recorded, recorded.files)).toEqual([]);
+	params.output_config.effort = "low";
+	const files = {
+		...recorded.files,
+		"params.json": JSON.stringify(params, null, 2),
+	};
+	const changes = fileChangesOf(recorded.files, files);
+	expect(onlyFills(recorded.files, files, changes)).toBe(true);
+	const sent = splicedBody(recorded, bodyChangesOf(recorded, files));
+	const body = JSON.parse(sent.body.toString("utf8"));
+	expect(body.output_config).toEqual({ effort: "low" });
+	expect(body.thinking).toBeUndefined();
+});
