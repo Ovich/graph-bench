@@ -1,7 +1,7 @@
 // The instance's one watch (plan D12, D39): every second, per attached server, `Discovery.check`, then, when it is up, `Runs.observe` (D19).
 import { DEFAULT_SERVER, Discovery, SERVER_WATCH_EVERY_MS } from "../discovery";
+import type { InstanceContext } from "../lib/verb-handler";
 import { Runs } from "../runs";
-import type { InstanceContext } from "./verb-routes";
 
 export interface ServerWatch {
 	stop(): void;

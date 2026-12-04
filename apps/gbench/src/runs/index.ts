@@ -1,5 +1,5 @@
 // runs (plan §3): the bench's runs and the others', followed into the records; the run, wait, resume and show verbs.
-import type { InstanceContext } from "../instance/verb-routes";
+import type { InstanceContext } from "../lib/verb-handler";
 import { instanceRunsOf } from "./instance-runs";
 
 export { showVerb } from "./run-show";

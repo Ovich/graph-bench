@@ -1,6 +1,6 @@
 // D14: run names; D15: next lines quote @ values.
 import { expect, test } from "bun:test";
-import { aboutAddress } from "../discovery";
+import { aboutAddress } from "../lib/verb-answers";
 import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, nextRunName } from "./run-names";
 import { cappedText } from "./run-show";

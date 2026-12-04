@@ -1,14 +1,7 @@
 // PD42's output rules: `next:` lines runnable as printed in sh and PowerShell; `--json` prints one envelope.
-import type { ExitCode, VerbAnswer } from "@graph-bench/contracts";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 
-/** PD33's exit codes the CLI itself gives; the instance's answers carry their own. */
-export const EXIT = {
-	done: 0,
-	failed: 1,
-	refused: 2,
-	stillRunning: 3,
-	serverUnreachable: 5,
-} as const satisfies Record<string, ExitCode>;
+export { EXIT } from "@graph-bench/contracts";
 
 /** An answer the CLI builds itself, refusing what it typed (exit 2). */
 export function refusalAnswer(

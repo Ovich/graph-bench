@@ -1,13 +1,14 @@
 // The `run`, `wait` and `resume` verbs (D14–D21): resolve what was typed, call the instance's runs, render the outcome.
 import {
-	type ExitCode,
+	EXIT,
 	resumeLineOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
-import { aboutAddress, Discovery } from "../discovery";
-import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
+import { Discovery } from "../discovery";
+import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
+import type { InstanceContext, VerbHandler } from "../lib/verb-handler";
 import { closestName } from "../lib/verb-table";
 import {
 	RUN_WAIT_S,
@@ -25,34 +26,6 @@ import {
 import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, runAddressOf } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
-
-export function answerOf(
-	context: InstanceContext,
-	kind: string,
-	text: string,
-	next: string[],
-	exit: ExitCode,
-	data: unknown = {},
-): VerbAnswer {
-	return {
-		kind,
-		address: `gbench://${context.records.project.name}`,
-		data,
-		truncated: false,
-		next,
-		text,
-		exit,
-	};
-}
-
-function refused(
-	context: InstanceContext,
-	kind: string,
-	why: string,
-	next: string[],
-): VerbAnswer {
-	return answerOf(context, kind, why, next, 2, { refused: why });
-}
 
 /** A graph_id the records know, or a refusal with did-you-mean (PD42). */
 function knownGraph(
@@ -95,7 +68,7 @@ function unreachableAnswer(
 			gbenchLine("attach", graphId, url),
 			"if your server moved: the same with its new URL",
 		],
-		5,
+		EXIT.serverUnreachable,
 	);
 }
 
@@ -341,7 +314,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 				"run",
 				`${address}  started in the background (thread ${started.threadId})`,
 				[gbenchLine("wait", address)],
-				3,
+				EXIT.stillRunning,
 				{ run: address, thread: started.threadId },
 			),
 			address,
@@ -374,7 +347,12 @@ async function startAnswered(
 				error.exit,
 			);
 		if (!(error instanceof ServerRefused)) throw error;
-		const exit = error.status === 0 ? 5 : error.status < 500 ? 2 : 1;
+		const exit =
+			error.status === 0
+				? EXIT.serverUnreachable
+				: error.status < 500
+					? EXIT.refused
+					: EXIT.failed;
 		return answerOf(
 			context,
 			kind,

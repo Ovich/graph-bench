@@ -1,6 +1,6 @@
 // The runs of one instance (plan §3 runs): start, resume and wait on the bench's runs, observe the others (D19),
 // rejoin at start the ones recorded running (D17). Writes the records; the verbs render.
-import type { RunStatus } from "@graph-bench/contracts";
+import { EXIT, type RunStatus } from "@graph-bench/contracts";
 import {
 	type PendingInterrupt,
 	pendingInterruptOf,
@@ -13,7 +13,7 @@ import {
 	Threads,
 } from "@graph-bench/langgraph";
 import { type AttachedServers, Discovery } from "../discovery";
-import type { InstanceContext } from "../instance/verb-routes";
+import type { InstanceContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import {
 	BENCH_STARTER,
@@ -39,7 +39,10 @@ export interface StartedRun {
 export class RunStartFailed extends Error {
 	constructor(
 		message: string,
-		readonly exit: 1 | 2 | 5,
+		readonly exit:
+			| typeof EXIT.failed
+			| typeof EXIT.refused
+			| typeof EXIT.serverUnreachable,
 	) {
 		super(message);
 	}
@@ -102,13 +105,14 @@ export class InstanceRuns {
 		if (first === "silent")
 			throw new RunStartFailed(
 				`the server sent nothing in ${RUN_START_LIMIT_MS / 1000} s`,
-				5,
+				EXIT.serverUnreachable,
 			);
 		const metadata = first.done
 			? undefined
 			: (first.value.data as { run_id?: string });
 		const runId = metadata?.run_id;
-		if (!runId) throw new RunStartFailed("the server's stream named no run", 1);
+		if (!runId)
+			throw new RunStartFailed("the server's stream named no run", EXIT.failed);
 		this.knownRunIds.add(runId);
 		this.records.runs.create({
 			graphId: run.graphId,

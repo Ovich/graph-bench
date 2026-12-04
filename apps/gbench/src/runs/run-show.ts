@@ -1,9 +1,10 @@
 // `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
 
-import { resumeLineOf } from "@graph-bench/contracts";
+import { EXIT, resumeLineOf } from "@graph-bench/contracts";
 import type { GraphDrawing } from "@graph-bench/langgraph";
-import { aboutAddress, Discovery } from "../discovery";
-import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
+import { Discovery } from "../discovery";
+import { aboutAddress, answerOf } from "../lib/verb-answers";
+import type { InstanceContext, VerbHandler } from "../lib/verb-handler";
 import type { RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
@@ -15,7 +16,7 @@ import {
 import { type InstanceRuns, instanceRunsOf } from "./instance-runs";
 import { fileHint, gbenchLine } from "./next-lines";
 import { runAddressOf } from "./run-names";
-import { answerOf, inputExampleOf, runOfAddress } from "./run-verbs";
+import { inputExampleOf, runOfAddress } from "./run-verbs";
 
 function runLine(run: RunRow): string {
 	return `  ${run.graphId}/${run.name}  ${run.threadStatus === "gone" ? "ended (stateless)" : run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
@@ -60,7 +61,7 @@ async function graphAnswer(
 			"graph",
 			text,
 			[gbenchLine("run", graphId, "--input", "@example")],
-			0,
+			EXIT.done,
 			{
 				graph: row,
 				structure: drawing,
@@ -91,7 +92,7 @@ async function inputExampleAnswer(
 						]),
 			].join("\n"),
 			[gbenchLine("run", graphId, "--input", "@example")],
-			0,
+			EXIT.done,
 			{
 				example: example.value,
 			},
@@ -101,7 +102,7 @@ async function inputExampleAnswer(
 		"input-example",
 		`no example: required fields have no default. The input schema:\n${JSON.stringify(example.schema, null, 2)}`,
 		[fileHint(`run ${graphId}`, "--input-file")],
-		0,
+		EXIT.done,
 		{ schema: example.schema },
 	);
 }
@@ -233,7 +234,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 			"show",
 			"show needs an address: a graph_id, <graph_id>/<run> or '@interrupted'",
 			["gbench show '@interrupted'"],
-			2,
+			EXIT.refused,
 		);
 	const later = laterSprintOf(typed, request.flags);
 	if (later !== undefined)
@@ -242,7 +243,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 			"show",
 			`not yet: sprint ${later}`,
 			["gbench show '@interrupted'"],
-			2,
+			EXIT.refused,
 		);
 	const address = runAddressOf(typed);
 	if (address.kind === "interrupted") return interruptedAnswer(runs, context);
@@ -260,7 +261,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 			"show",
 			`not yet: sprint ${SPRINT_OF_FORM.call}`,
 			[gbenchLine("show", `${run.graphId}/${run.name}`)],
-			2,
+			EXIT.refused,
 		);
 	}
 	if (address.kind === "graph") {
@@ -279,7 +280,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 			"show",
 			`no run ${typed}`,
 			["gbench show '@interrupted'"],
-			2,
+			EXIT.refused,
 		)
 	);
 };
@@ -333,7 +334,7 @@ export const showVerb: VerbHandler = async (context, request) => {
 						String(SHOW_MAX_EXAMPLE),
 					),
 				],
-				2,
+				EXIT.refused,
 			);
 	}
 	const answer = await showAnswer(context, request);

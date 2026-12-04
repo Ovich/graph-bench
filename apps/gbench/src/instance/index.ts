@@ -2,16 +2,17 @@
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
 import { spawn } from "node:child_process";
 import { parse } from "node:path";
-import type {
-	InstancePing,
-	VerbAnswer,
-	VerbName,
-	VerbRequest,
+import {
+	EXIT,
+	type InstancePing,
+	type VerbAnswer,
+	type VerbName,
+	type VerbRequest,
 } from "@graph-bench/contracts";
+import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { Records, RecordsTooNew } from "../records";
 import {
-	AUTH_HEADER_VARIABLE,
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
 	INSTANCE_STOP_LIMIT_MS,
@@ -229,7 +230,7 @@ function recordsRefusal(
 			truncated: false,
 			next: [],
 			text: error.message,
-			exit: 2,
+			exit: EXIT.refused,
 		};
 	}
 }
@@ -314,7 +315,7 @@ export function serveInstance(canonical: string): void {
 	const verbContext = {
 		folder: canonical,
 		clock,
-		authHeader: process.env[AUTH_HEADER_VARIABLE] || undefined,
+		authHeader: process.env[AUTH_ENV] || undefined,
 		records: Records.open(canonical, { clock }),
 	};
 	const watch = startServerWatch(verbContext);

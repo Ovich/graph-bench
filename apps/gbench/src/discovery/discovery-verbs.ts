@@ -1,11 +1,12 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
 import {
-	type ExitCode,
+	EXIT,
 	resumeLineOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
+import { aboutAddress, answerOf } from "../lib/verb-answers";
+import type { InstanceContext, VerbHandler } from "../lib/verb-handler";
 import {
 	type AttachedServers,
 	type AttachOutcome,
@@ -25,43 +26,6 @@ const credentialsNext = [
 	`set ${AUTH_ENV} in this shell, then: gbench --stop`,
 	"gbench",
 ];
-
-/**
- * D14, PD42 (v1-F5): the answer is about `about` (`<graph_id>`, `<graph_id>/<run>`, `<graph_id>/thread:<id>`):
- * the envelope's address is its canonical one, and the text prints it once, last.
- */
-export function aboutAddress(
-	context: InstanceContext,
-	answer: VerbAnswer,
-	about: string,
-): VerbAnswer {
-	const address = `gbench://${context.records.project.name}/${about}`;
-	return {
-		...answer,
-		address,
-		text: `${answer.text}
-address: ${address}`,
-	};
-}
-
-function answerOf(
-	context: InstanceContext,
-	kind: string,
-	text: string,
-	next: string[],
-	exit: ExitCode,
-	data: unknown,
-): VerbAnswer {
-	return {
-		kind,
-		address: `gbench://${context.records.project.name}`,
-		data,
-		truncated: false,
-		next,
-		text,
-		exit,
-	};
-}
 
 function discoveryOf(context: InstanceContext): AttachedServers {
 	return openDiscovery(context.records, context);
@@ -86,7 +50,7 @@ function attachAnswer(
 				"attach",
 				`${outcome.tried[0] ?? address}  ${unreachableWords[outcome.why]}\n  tried ${outcome.tried.join(", ")}`,
 				[`gbench doctor --url ${address}`],
-				5,
+				EXIT.serverUnreachable,
 				outcome,
 			);
 		case "needs-credentials":
@@ -95,7 +59,7 @@ function attachAnswer(
 				"attach",
 				`${outcome.server.url}  ${outcome.server.language}  needs credentials: recorded with no graphs; set ${AUTH_ENV} and restart the bench`,
 				credentialsNext,
-				5,
+				EXIT.serverUnreachable,
 				outcome,
 			);
 		case "graphs-unreadable":
@@ -104,7 +68,7 @@ function attachAnswer(
 				"attach",
 				`${outcome.server.url}  up, but /assistants/search answered ${outcome.status}`,
 				[`gbench doctor --url ${outcome.server.url}`],
-				5,
+				EXIT.serverUnreachable,
 				outcome,
 			);
 		case "unknown-graph":
@@ -113,7 +77,7 @@ function attachAnswer(
 				"attach",
 				`${address} does not serve ${outcome.graphId}`,
 				[`gbench doctor --url ${address}`],
-				2,
+				EXIT.refused,
 				outcome,
 			);
 		case "attached": {
@@ -145,7 +109,7 @@ function attachAnswer(
 				"attach",
 				lines.join("\n"),
 				next,
-				first ? 0 : 2,
+				first ? EXIT.done : EXIT.refused,
 				outcome,
 			);
 		}
@@ -164,7 +128,7 @@ export const attachVerb: VerbHandler = async (
 			"attach",
 			"attach needs a server's URL or port, or a graph_id and a URL",
 			["gbench attach http://localhost:2024"],
-			2,
+			EXIT.refused,
 			{ refused: "no address" },
 		);
 	const discovery = discoveryOf(context);
@@ -247,7 +211,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 				"brief",
 				`nothing attached; no Agent Server at ${DEFAULT_SERVER}`,
 				["gbench doctor"],
-				0,
+				EXIT.done,
 				{ servers: [] },
 			);
 	}

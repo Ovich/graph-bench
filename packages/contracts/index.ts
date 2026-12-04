@@ -28,8 +28,18 @@ export interface VerbRequest {
 	valueText?: string;
 }
 
-/** PD33: 0 done · 1 failed · 2 refused · 3 still running · 4 no progress · 5 server unreachable · 6 interrupted. */
-export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+/** PD33's exit codes, one table for the CLI and every verb's handler (see-graph §9, c1-F10). */
+export const EXIT = {
+	done: 0,
+	failed: 1,
+	refused: 2,
+	stillRunning: 3,
+	noProgress: 4,
+	serverUnreachable: 5,
+	interrupted: 6,
+} as const;
+
+export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
 /** PD42's envelope, plus the text the CLI prints and its exit code. */
 export interface VerbAnswer {

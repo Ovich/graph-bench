@@ -14,8 +14,6 @@ export const VERB_BOUND_DEFAULT_S = 90;
 export const VERB_BOUND_MAX_S = 600;
 /** The CLI holds a verb's request this long past the verb's own bound (see-graph#D11). */
 export const VERB_HOLD_MARGIN_S = 5;
-/** The header that reaches attached servers (see-graph#D13), read from the instance's environment at its start. */
-export const AUTH_HEADER_VARIABLE = "GBENCH_ATTACH_AUTHORIZATION";
 /** The read API's page sizes (see-graph#D25). */
 export const NEWEST_RUNS_SIZE = 20;
 export const ACTIVITY_TAIL_SIZE = 50;

@@ -1,5 +1,5 @@
 // A verb's wait on a run (D20): its end, or the bound, told apart by whether stream parts arrived meanwhile.
-import type { RunStatus } from "@graph-bench/contracts";
+import { EXIT, type ExitCode, type RunStatus } from "@graph-bench/contracts";
 import { WAIT_POLL_MS } from "./consts";
 
 export type WaitOutcome =
@@ -52,11 +52,11 @@ export async function waitForRun(
 	}
 }
 
-export const exitOfWait: Record<WaitOutcome, 0 | 1 | 3 | 4 | 5 | 6> = {
-	success: 0,
-	error: 1,
-	running: 3,
-	"no-progress": 4,
-	unreachable: 5,
-	interrupted: 6,
+export const exitOfWait: Record<WaitOutcome, ExitCode> = {
+	success: EXIT.done,
+	error: EXIT.failed,
+	running: EXIT.stillRunning,
+	"no-progress": EXIT.noProgress,
+	unreachable: EXIT.serverUnreachable,
+	interrupted: EXIT.interrupted,
 };
