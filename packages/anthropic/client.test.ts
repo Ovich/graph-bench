@@ -1,6 +1,7 @@
 // The client's seam (D10): the body goes out with "stream":true right after its opening brace and nothing else
 // changed; a streamed answer is assembled and its first content timed; a refusal comes back in the API's words.
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { type AddressInfo, createServer } from "node:net";
 import { AnthropicClient } from "./index";
 
 const received: string[] = [];
@@ -111,4 +112,37 @@ test("a send whose server accepts and never answers ends after the idle limit, i
 	silent.stop(true);
 	expect(answer.status).toBe(0);
 	expect(answer.error?.message).toContain("no answer from the API for 0.2 s");
+});
+
+test("a stream cut mid-way by a reset socket comes back as an answer's error, never a throw", async () => {
+	const cut = createServer((socket) => {
+		socket.on("error", () => {});
+		socket.once("data", () => {
+			const event = sse("message_start", {
+				message: { id: "m", content: [], usage: { input_tokens: 9 } },
+			});
+			socket.write(
+				`HTTP/1.1 200 OK
+
+content-type: text/event-stream
+
+transfer-encoding: chunked
+
+
+
+${event.length.toString(16)}
+
+${event}
+
+`,
+			);
+			setTimeout(() => socket.destroy(), 50);
+		});
+	});
+	await new Promise<void>((resolve) => cut.listen(0, "127.0.0.1", resolve));
+	const { port } = cut.address() as AddressInfo;
+	process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`;
+	const answer = await AnthropicClient.send("{}", { version: "2023-06-01" });
+	cut.close();
+	expect(answer.error?.type).toBe("connection_error");
 });

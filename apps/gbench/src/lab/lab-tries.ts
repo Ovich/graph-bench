@@ -84,13 +84,14 @@ function started(
 	n: number,
 	onFirstContent?: () => void,
 ): Promise<TryOutcome> {
+	const sentMs = context.clock().getTime();
 	context.records.tries.add({
 		variant: request.variant,
 		round,
 		n,
 		kind: request.kind,
 		...(request.question === undefined ? {} : { question: request.question }),
-		sentMs: context.clock().getTime(),
+		sentMs,
 		status: "sending",
 		bodyHash: hashOf(request.body),
 	});
@@ -98,7 +99,23 @@ function started(
 		version: request.version,
 		...(request.betas.length ? { betas: request.betas } : {}),
 		...(onFirstContent ? { onFirstContent } : {}),
-	}).then((answer) => recorded(context, request, round, n, answer));
+	})
+		.catch(
+			// rule 5: a send that rejects still ends its try, failed, so none stays `sending`
+			(error: unknown): Answer => ({
+				status: 0,
+				error: {
+					type: "connection_error",
+					message: error instanceof Error ? error.message : String(error),
+				},
+				timing: {
+					sent: sentMs,
+					firstContent: null,
+					ended: context.clock().getTime(),
+				},
+			}),
+		)
+		.then((answer) => recorded(context, request, round, n, answer));
 }
 
 /** The round sent in the method's order; the promise ends when every try ended. */

@@ -62,6 +62,8 @@ function errorOf(
 class StreamedMessage {
 	message: Fields | undefined;
 	error: { type: string; message: string } | undefined;
+	/** `message_stop` came: the stream ended whole. */
+	stopped = false;
 	private partial = new Map<number, string>();
 
 	apply(event: Fields): boolean {
@@ -87,6 +89,9 @@ class StreamedMessage {
 				return false;
 			case "message_delta":
 				this.applyMessageDelta(event);
+				return false;
+			case "message_stop":
+				this.stopped = true;
 				return false;
 			case "error":
 				this.error = errorOf(event, "the stream ended on an error");
@@ -193,6 +198,11 @@ const idleError = (limitMs: number) => ({
 	message: `no answer from the API for ${limitMs / 1000} s: the send was ended`,
 });
 
+const thrownError = (error: unknown) => ({
+	type: "connection_error",
+	message: error instanceof Error ? error.message : String(error),
+});
+
 /** Why a send cannot leave, in the client's words, when no key is in the environment (§6); undefined when one is. */
 function keyMissing(): string | undefined {
 	return process.env.ANTHROPIC_API_KEY
@@ -204,8 +214,16 @@ function keyMissing(): string | undefined {
 async function send(body: string, options: SendOptions): Promise<Answer> {
 	const limitMs = options.idleLimitMs ?? STREAM_IDLE_LIMIT_MS;
 	const watch = idleWatch(limitMs);
+	const began = Date.now();
 	try {
 		return await sent(body, options, watch, limitMs);
+	} catch (error) {
+		// rule 5: whatever ends a send comes back as an answer, never a throw
+		return {
+			status: 0,
+			error: watch.idled() ? idleError(limitMs) : thrownError(error),
+			timing: { sent: began, firstContent: null, ended: Date.now() },
+		};
 	} finally {
 		watch.stop();
 	}
@@ -258,6 +276,7 @@ async function sent(
 		};
 	}
 	const streamed = new StreamedMessage();
+	let ended: { type: string; message: string } | undefined;
 	try {
 		for await (const event of eventsOf(response.body, watch.restart)) {
 			if (streamed.apply(event) && firstContent === null) {
@@ -265,11 +284,19 @@ async function sent(
 				options.onFirstContent?.();
 			}
 		}
-	} catch (error) {
-		if (!watch.idled()) throw error;
+	} catch (thrown) {
+		ended = watch.idled() ? idleError(limitMs) : thrownError(thrown);
 	}
 	const message = streamed.message;
-	const error = watch.idled() ? idleError(limitMs) : streamed.error;
+	const error =
+		ended ??
+		streamed.error ??
+		(streamed.stopped
+			? undefined
+			: {
+					type: "connection_error",
+					message: "the stream ended before message_stop",
+				});
 	return {
 		status: response.status,
 		...(message ? { message, usage: message.usage } : {}),
