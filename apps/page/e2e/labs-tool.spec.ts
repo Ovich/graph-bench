@@ -41,7 +41,10 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		return { exit: ran.status, out: ran.stdout, err: ran.stderr };
 	};
 	try {
-		expect(gbench("attach", url as string).exit).toBe(0);
+		// A bench started while localhost:2024 serves attaches it first (D40 (4)): research_js is pointed at our URL by name.
+		gbench("attach", url as string);
+		const pointed = gbench("attach", "research_js", url as string);
+		expect(pointed.exit, pointed.out + pointed.err).toBe(0);
 		const ran = JSON.parse(
 			gbench("run", "research_js", "--input", "@example", "--json").out,
 		) as { address: string };

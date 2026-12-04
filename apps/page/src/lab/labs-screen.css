@@ -470,3 +470,10 @@
 	color: var(--faint);
 	font-style: italic;
 }
+.xpreply .cutmark {
+	margin-top: 6px;
+	padding-top: 4px;
+	border-top: 1px dashed var(--line2);
+	font-size: 12px;
+	color: var(--mute);
+}

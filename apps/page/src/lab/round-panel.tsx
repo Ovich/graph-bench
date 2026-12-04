@@ -38,8 +38,9 @@ export function RoundPanel(props: {
 		>
 			<div className="rphd">
 				<b className="rpname" data-testid="round-variant">
-					v:{round.variant}
-					{round.kind === "ask" && <span className="tlk">ask</span>}
+					{round.kind === "ask"
+						? `ask · ${round.variant}`
+						: `v:${round.variant}`}
 				</b>
 				<span className="rpback">
 					←{" "}
@@ -49,9 +50,9 @@ export function RoundPanel(props: {
 						className="rpcall"
 					/>
 				</span>
-				{variant?.parent && (
+				{(round.kind === "ask" ? round.variant : variant?.parent) && (
 					<span className="rpfrom" data-testid="round-parent">
-						from {variant.parent}
+						from {round.kind === "ask" ? round.variant : variant?.parent}
 					</span>
 				)}
 				{lab.model && <code className="rpmodel">{lab.model}</code>}
@@ -66,14 +67,16 @@ export function RoundPanel(props: {
 				)}
 			</div>
 			<div className="rpscroll">
-				<RoundContext
-					lab={lab}
-					variant={round.variant}
-					liveSeq={props.liveSeq}
-				/>
 				{round.kind === "ask" ? (
-					<AskExchange round={round} />
+					<AskExchange lab={lab} round={round} />
 				) : (
+					<RoundContext
+						lab={lab}
+						variant={round.variant}
+						liveSeq={props.liveSeq}
+					/>
+				)}
+				{round.kind === "ask" ? null : (
 					<Replies tries={round.tries} mode={shownMode} readPaths={readPaths} />
 				)}
 			</div>
@@ -352,27 +355,103 @@ function Replies(props: {
 	);
 }
 
-/** An ask's exchange (v17 `AskExchange`, `AskReply`): the question, then the call's answer. */
-function AskExchange(props: { round: LabRound }) {
-	return (
-		<section className="xpsec" aria-label="ask">
-			{props.round.tries.map((ask) => (
-				<div className="askx" key={ask.address} data-testid="ask-exchange">
-					<div className="aq">{ask.question}</div>
-					<div className="aa" data-testid="ask-reply">
-						{ask.status === "failed"
-							? (ask.error ?? "failed")
-							: ask.status === "sending"
-								? "asking…"
-								: ask.reply}
+/** The try an ask asked: the same variant's try `n`, from its latest resend round before the ask. */
+function askedTryOf(
+	lab: LabDetail,
+	ask: LabRound,
+	n: number,
+): LabTry | undefined {
+	return lab.rounds
+		.filter(
+			(round) =>
+				round.variant === ask.variant &&
+				round.kind === "try" &&
+				round.round < ask.round,
+		)
+		.flatMap((round) => round.tries)
+		.filter((each) => each.n === n)
+		.pop();
+}
+
+/** The two turns an ask adds to the try's request (D21): the try's answer, then the question. */
+function askTurnsOf(asked: LabTry | undefined, ask: LabTry): ContextBlock[] {
+	const answer = asked?.reply ?? "";
+	const question = ask.question ?? "";
+	return [
+		{
+			address: `${asked?.address ?? "the try"} · answer`,
+			role: "assistant",
+			type: "text",
+			chars: answer.length,
+			cacheControl: false,
+			text: answer,
+			change: "text",
+		},
+		{
+			address: "question",
+			role: "user",
+			type: "text",
+			chars: question.length,
+			cacheControl: false,
+			text: question,
+			change: "text",
+		},
+	];
+}
+
+/** "cut at <n> tokens · max_tokens" when the answer stopped at its cap. */
+function cutWordsOf(ask: LabTry): string | undefined {
+	const stop = (ask.response as { stop_reason?: unknown } | undefined)
+		?.stop_reason;
+	return stop === "max_tokens"
+		? `cut at ${ask.usage?.output.toLocaleString() ?? "—"} tokens · max_tokens`
+		: undefined;
+}
+
+/** An ask's round (v17 a-exp 5, `AskExchange`, `AskReply`): its context `+2 messages`, then its Reply. */
+function AskExchange(props: { lab: LabDetail; round: LabRound }) {
+	return props.round.tries.map((ask) => {
+		const turns = askTurnsOf(askedTryOf(props.lab, props.round, ask.n), ask);
+		const cut = cutWordsOf(ask);
+		const facts = [
+			"answer",
+			ask.status === "sending" ? "asking…" : secondsOf(ask),
+			ask.usage && `${ask.usage.output.toLocaleString()} tokens out`,
+		]
+			.filter(Boolean)
+			.join(" · ");
+		return (
+			<div key={ask.address} data-testid="ask-exchange">
+				<details className="xpcard" data-testid="round-context">
+					<summary>
+						<b>Context</b>
+						<span className="f" data-testid="context-change-summary">
+							+2 messages
+						</span>
+					</summary>
+					<div className="xpbody">
+						<div className="xc">
+							<ContextBlocks blocks={turns} />
+						</div>
 					</div>
-					<div className="f">
-						{ask.address}
-						{ask.usage && ` · ${ask.usage.output.toLocaleString()} tokens out`}
-						{` · ${dollarsOf(ask.cost)}`}
+				</details>
+				<section className="xpsec" aria-label="reply">
+					<div className="rphead">
+						<h3>Reply</h3>
 					</div>
-				</div>
-			))}
-		</section>
-	);
+					<div className="xpreplies">
+						<div className="xpreply" data-testid="ask-reply">
+							<div className="xpfacts">{facts}</div>
+							<pre>
+								{ask.status === "failed"
+									? (ask.error ?? "failed")
+									: (ask.reply ?? "")}
+							</pre>
+							{cut && <div className="cutmark">{cut}</div>}
+						</div>
+					</div>
+				</section>
+			</div>
+		);
+	});
 }
