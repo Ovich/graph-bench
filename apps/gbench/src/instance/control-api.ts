@@ -1,5 +1,6 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
 import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import { labLinkedBy } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -14,11 +15,14 @@ const actingVerbs = new Set<VerbName>([
 ]);
 const actingExits = new Set([0, 3, 6]);
 
-/** `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as the address goes. */
-function addressedGraphAndRun(address: string): {
+/** `gbench://<project>/lab:<name>` → its lab; `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as it goes. */
+function addressedPlace(address: string): {
 	graphId?: string;
 	run?: string;
+	lab?: string;
 } {
+	const lab = labLinkedBy(address);
+	if (lab !== undefined) return { lab };
 	const [, graphId, run] = address.replace(/^gbench:\/\//, "").split("/");
 	return { graphId: graphId || undefined, run: run || undefined };
 }
@@ -63,7 +67,7 @@ export async function answerVerb(
 	context.records.activity.add({
 		kind: "verb",
 		act: actingVerbs.has(verb) && actingExits.has(answer.exit),
-		...addressedGraphAndRun(answer.address),
+		...addressedPlace(answer.address),
 		command: commandOf(verb, request),
 		text: answer.text.split("\n")[0] ?? "",
 	});

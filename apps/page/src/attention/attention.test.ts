@@ -165,3 +165,14 @@ test("an interrupted mark clears when its thread is resumed by anyone, and the n
 		review_py: "running",
 	});
 });
+
+test("a lab's act goes to the lab when following, marks the Experiments entry when paused, the mark gone once shown (call-labs D35 (5))", () => {
+	const act = row({ act: true, lab: "probe" });
+	expect(Attention.read(following, act).shown).toEqual({ lab: "probe" });
+	const marked = Attention.read(paused, act);
+	expect(marked.shown).toEqual({ graphId: "agent_js" });
+	expect(marked.labsMarked).toBe(true);
+	expect(Attention.apply(marked, { goTo: { lab: "" } }).labsMarked).toBe(
+		undefined,
+	);
+});

@@ -1,7 +1,5 @@
 export {
-	labAddressOf,
-	labNameOf,
 	labOfTyped,
-	variantAddressOf,
+	labScreenAddressOf,
 } from "./lab-address";
 export { LabsScreen, useLabList } from "./labs-screen";

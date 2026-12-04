@@ -3,6 +3,7 @@
 import {
 	type LabDetail,
 	type LabList,
+	type LabRound,
 	type LabSummary,
 	matchWordsOf,
 } from "@graph-bench/contracts";
@@ -10,7 +11,7 @@ import { useReadJson } from "../lib/use-read-json";
 import { CallOfLab } from "./call-of-lab";
 import { budgetShareOf, budgetWordsOf } from "./lab-words";
 import { RoundPanel } from "./round-panel";
-import { RoundsTimeline, roundKeyOf } from "./rounds-timeline";
+import { RoundsTimeline } from "./rounds-timeline";
 import "./labs-screen.css";
 
 export interface LabsScreenProps {
@@ -19,9 +20,9 @@ export interface LabsScreenProps {
 	liveSeq: number;
 	/** Following opens the newest round (PD §3.7). */
 	following: boolean;
-	/** The round opened, `<variant>#<round>`; none: the newest. */
-	round?: string;
-	onRound: (round: string) => void;
+	/** The round opened; none: the newest. */
+	round?: Pick<LabRound, "variant" | "round">;
+	onRound: (round: Pick<LabRound, "variant" | "round">) => void;
 	onPickLab: (name: string) => void;
 	/** Opens the lab's call in its graph's Calls, `<graph>/<run>/<0001>`. */
 	onOpenCall: (address: string) => void;
@@ -65,7 +66,11 @@ export function LabsScreen(props: LabsScreenProps) {
 	const newest = lab.rounds[lab.rounds.length - 1];
 	const opened =
 		(!props.following &&
-			lab.rounds.find((round) => roundKeyOf(round) === props.round)) ||
+			lab.rounds.find(
+				(round) =>
+					round.variant === props.round?.variant &&
+					round.round === props.round.round,
+			)) ||
 		newest;
 	return (
 		<div className="labs" data-testid="labs-screen">
@@ -79,7 +84,9 @@ export function LabsScreen(props: LabsScreenProps) {
 				<RoundsTimeline
 					lab={lab}
 					opened={opened}
-					onOpen={(round) => props.onRound(roundKeyOf(round))}
+					onOpen={(round) =>
+						props.onRound({ variant: round.variant, round: round.round })
+					}
 					onOpenCall={props.onOpenCall}
 				/>
 				{opened ? (

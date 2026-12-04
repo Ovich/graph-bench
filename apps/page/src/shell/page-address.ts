@@ -1,6 +1,6 @@
-// What `/` takes (see-graph#D27, prototype p-find): a canonical address, `<graph_id>[/<run>[/<call>]]`, or `lab:<name>` / `v:<variant>` (call-labs#D15), read into where the page goes (calls#D21).
+// What `/` takes (see-graph#D27, prototype p-find): a canonical address, `<graph_id>[/<run>[/<call>]]`, or a lab's address, read by `lab/` (call-labs#D15), read into where the page goes (calls#D21).
 import type { PageAddress } from "../attention";
-import { labAddressOf, labOfTyped } from "../lab";
+import { labOfTyped } from "../lab";
 
 type AddressReading = { goTo: PageAddress } | { problem: string };
 
@@ -10,7 +10,7 @@ export function addressFrom(
 	graphIds: string[],
 ): AddressReading {
 	const lab = labOfTyped(typed);
-	if (lab !== undefined) return { goTo: { graphId: labAddressOf(lab) } };
+	if (lab !== undefined) return { goTo: { lab } };
 	const parts = typed
 		.trim()
 		.replace(/^gbench:\/\//, "")

@@ -26,6 +26,12 @@ export function labAddressOf(typed: string): LabAddress | undefined {
 	return { kind: "ask", variant: name, n: Number(n), k: Number(k) };
 }
 
+/** The lab a verb's answer names, `gbench://<project>/lab:<name>`; undefined for a graph's address. */
+export function labLinkedBy(link: string): string | undefined {
+	const named = labAddressOf(link.replace(/^gbench:\/\/[^/]*\//, ""));
+	return named?.kind === "lab" ? named.lab : undefined;
+}
+
 /** `research_py/r1/0004` or `research_py/r1/0004:messages[0].content[0]`. */
 export function callAddressOf(typed: string): CallAddress | undefined {
 	const match = /^([^/]+)\/([^/]+)\/(\d+)(?::(.+))?$/.exec(typed);
