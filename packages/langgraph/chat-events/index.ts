@@ -356,4 +356,11 @@ function toolOutputOf(output: unknown): unknown {
 
 export const ChatEvents = { of: eventOf };
 
+export {
+	type ChatLanguage,
+	type ChatParams,
+	ChatRequest,
+	type RebuiltRequest,
+	type Span,
+} from "./chat-request";
 export { ChatUsage, type Usage, type UsageSplit } from "./chat-usage";
