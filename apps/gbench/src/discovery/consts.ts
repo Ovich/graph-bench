@@ -6,3 +6,6 @@ export const DEFAULT_SERVER = "localhost:2024";
 export const AUTH_ENV = "GBENCH_ATTACH_AUTHORIZATION";
 /** The instance watch's period, per attached server (D12). */
 export const SERVER_WATCH_EVERY_MS = 1_000;
+/** The records' meta key of the last Activity seq the bare verb's brief covered (D23), and the most notices it lists. */
+export const LAST_BRIEF_SEQ = "last_brief_seq";
+export const BRIEF_NOTICES_MAX = 50;

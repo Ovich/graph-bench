@@ -1,5 +1,4 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
-import { basename } from "node:path";
 import type { ExitCode, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
 import {
@@ -8,7 +7,12 @@ import {
 	openDiscovery,
 	type ServerView,
 } from "./attached-servers";
-import { AUTH_ENV, DEFAULT_SERVER } from "./consts";
+import {
+	AUTH_ENV,
+	BRIEF_NOTICES_MAX,
+	DEFAULT_SERVER,
+	LAST_BRIEF_SEQ,
+} from "./consts";
 import { unreachableWords } from "./unreachable-words";
 
 const credentialsNext = ["gbench --stop", "gbench"];
@@ -23,7 +27,7 @@ function answerOf(
 ): VerbAnswer {
 	return {
 		kind,
-		address: `gbench://${basename(context.folder)}`,
+		address: `gbench://${context.records.project.name}`,
 		data,
 		truncated: false,
 		next,
@@ -219,5 +223,28 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		: firstGraph
 			? [`gbench run ${firstGraph} --input '@example'`]
 			: [];
-	return answerOf(context, "brief", briefText(servers), next, 0, { servers });
+	const notices = noticesSinceLastBrief(context);
+	const text = [
+		briefText(servers),
+		...(notices.length
+			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
+			: []),
+	].join("\n");
+	return answerOf(context, "brief", text, next, 0, { servers, notices });
 };
+
+/** Outside runs and interrupts since the last brief, the seq kept in the records' meta (D23). */
+function noticesSinceLastBrief(context: InstanceContext): string[] {
+	const lastSeq = Number(context.records.meta.get(LAST_BRIEF_SEQ) ?? 0);
+	const notices = context.records.activity
+		.since(lastSeq, BRIEF_NOTICES_MAX)
+		.filter(
+			(row) =>
+				row.kind === "event" &&
+				row.run !== undefined &&
+				(!row.act || row.text.includes("interrupted")),
+		)
+		.map((row) => row.text);
+	context.records.meta.set(LAST_BRIEF_SEQ, String(context.records.seq()));
+	return notices;
+}

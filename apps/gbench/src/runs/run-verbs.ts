@@ -1,0 +1,450 @@
+// The `run`, `wait` and `resume` verbs (D14–D21): resolve what was typed, call the instance's runs, render the outcome.
+import type { ExitCode, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import { Discovery } from "../discovery";
+import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
+import { closestName } from "../lib/verb-table";
+import { RUN_WAIT_S, WAIT_DEFAULT_S, WAIT_MOST_S } from "./consts";
+import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
+import { type InstanceRuns, instanceRunsOf } from "./instance-runs";
+import { gbenchLine } from "./next-lines";
+import { labelRefusal, runAddressOf } from "./run-names";
+import { exitOfWait, type WaitOutcome } from "./run-waiting";
+
+export function answerOf(
+	context: InstanceContext,
+	kind: string,
+	text: string,
+	next: string[],
+	exit: ExitCode,
+	data: unknown = {},
+): VerbAnswer {
+	return {
+		kind,
+		address: `gbench://${context.records.project.name}`,
+		data,
+		truncated: false,
+		next,
+		text,
+		exit,
+	};
+}
+
+function refused(
+	context: InstanceContext,
+	kind: string,
+	why: string,
+	next: string[],
+): VerbAnswer {
+	return answerOf(context, kind, why, next, 2, { refused: why });
+}
+
+/** A graph_id the records know, or a refusal with did-you-mean (PD42). */
+function knownGraph(
+	runs: InstanceRuns,
+	context: InstanceContext,
+	kind: string,
+	graphId: string | undefined,
+) {
+	const known = runs.records.graphs.list().map((graph) => graph.graphId);
+	if (graphId && known.includes(graphId)) return { graphId };
+	const guess = graphId ? closestName(graphId, known) : undefined;
+	return refused(
+		context,
+		kind,
+		graphId
+			? `no graph ${graphId} attached${guess ? `: did you mean ${guess}?` : ""}`
+			: "which graph? give its graph_id",
+		[
+			guess
+				? gbenchLine("show", guess)
+				: known[0]
+					? gbenchLine("show", known[0])
+					: "gbench doctor",
+		],
+	);
+}
+
+function unreachableAnswer(
+	runs: InstanceRuns,
+	context: InstanceContext,
+	kind: string,
+	graphId: string,
+): VerbAnswer {
+	const url = runs.discovery.graphRow(graphId)?.url ?? "";
+	return answerOf(
+		context,
+		kind,
+		`can't reach ${url} (${graphId})`,
+		[gbenchLine("attach", graphId, url)],
+		5,
+	);
+}
+
+/** The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). */
+async function inputOf(
+	runs: InstanceRuns,
+	graphId: string,
+	request: VerbRequest,
+): Promise<
+	{ ok: true; value: unknown } | { ok: false; why: string; next: string[] }
+> {
+	const typed = request.inputText ?? request.flags.input;
+	const fileForm = [`gbench run ${graphId} --input-file input.json`];
+	if (typed === undefined || typeof typed === "boolean")
+		return {
+			ok: false,
+			why: "run needs --input",
+			next: [gbenchLine("run", graphId, "--input", "@example")],
+		};
+	if (typed === "@last") {
+		const last = runs.records.runs.list({ graphId, limit: 1 })[0];
+		return last
+			? { ok: true, value: last.input }
+			: {
+					ok: false,
+					why: `${graphId} has no run yet`,
+					next: [gbenchLine("run", graphId, "--input", "@example")],
+				};
+	}
+	if (typed === "@example") {
+		const example = await inputExampleOf(runs, graphId);
+		return example.found
+			? { ok: true, value: example.value }
+			: {
+					ok: false,
+					why: `no example input for ${graphId}: its schema has required fields with no default`,
+					next: [`gbench show ${graphId} --input-example`],
+				};
+	}
+	const parsed = jsonOf(typed);
+	return parsed.ok
+		? parsed
+		: {
+				ok: false,
+				why: `the input is not JSON (${parsed.why}); give JSON from a file: gbench run ${graphId} --input-file <path>`,
+				next: fileForm,
+			};
+}
+
+/** The newest input a recorded run of the graph took, else one built from `/schemas` (D16). */
+export async function inputExampleOf(
+	runs: InstanceRuns,
+	graphId: string,
+): Promise<
+	{ found: true; value: unknown } | { found: false; schema: unknown }
+> {
+	const recorded = runs.records.runs
+		.list({ graphId, limit: 50 })
+		.find(
+			(run) => run.byBench && run.input !== undefined && run.input !== null,
+		);
+	if (recorded) return { found: true, value: recorded.input };
+	const schemas = await Discovery.schemas(runs.discovery, graphId).catch(
+		() => undefined,
+	);
+	const built = exampleFromSchema(schemas?.input_schema);
+	return built === undefined
+		? { found: false, schema: schemas?.input_schema }
+		: { found: true, value: built };
+}
+
+const listOf = (flag: string | boolean | undefined) =>
+	typeof flag === "string"
+		? flag
+				.split(",")
+				.map((node) => node.trim())
+				.filter(Boolean)
+		: undefined;
+
+/** The answer of a wait on a run, `run`'s and `resume`'s included. */
+function waitAnswer(
+	runs: InstanceRuns,
+	context: InstanceContext,
+	kind: string,
+	run: { graphId: string; name: string },
+	outcome: WaitOutcome,
+): VerbAnswer {
+	const address = `${run.graphId}/${run.name}`;
+	const row = runs.records.runs.get(run);
+	const nodes = runs.records.tasks
+		.list(run)
+		.filter((task) => task.namespace === "")
+		.map((task) => task.node);
+	const ran = nodes.length ? `\n  nodes: ${nodes.join(" → ")}` : "";
+	const threadRef = `${run.graphId}/thread:${row?.threadId ?? ""}`;
+	const lines: Record<WaitOutcome, () => { text: string; next: string[] }> = {
+		success: () => ({
+			text: `${address}  success${ran}`,
+			next: [gbenchLine("show", address)],
+		}),
+		error: () => ({
+			text: `${address}  error: ${row?.error ?? "failed"}${ran}`,
+			next: [gbenchLine("show", address)],
+		}),
+		interrupted: () => {
+			const interrupt = row?.interrupt;
+			const dynamic = interrupt?.kind === "dynamic";
+			return {
+				text: `${address}  interrupted at ${interrupt?.node ?? "?"} (${interrupt?.kind ?? "?"})${ran}${
+					dynamic ? `\n  asks: ${JSON.stringify(interrupt?.payload)}` : ""
+				}`,
+				next: dynamic
+					? [`answer it: gbench resume ${threadRef} --value <your answer>`]
+					: [gbenchLine("resume", threadRef)],
+			};
+		},
+		running: () => ({
+			text: `${address}  still running${ran}`,
+			next: [gbenchLine("wait", address)],
+		}),
+		"no-progress": () => ({
+			text: `${address}  no progress: nothing arrived from the run during the wait${ran}`,
+			next: [gbenchLine("wait", address)],
+		}),
+		unreachable: () => ({
+			text: `${address}  can't reach ${runs.discovery.graphRow(run.graphId)?.url ?? "its server"}`,
+			next: [
+				gbenchLine(
+					"attach",
+					run.graphId,
+					runs.discovery.graphRow(run.graphId)?.url ?? "",
+				),
+			],
+		}),
+	};
+	const { text, next } = lines[outcome]();
+	return answerOf(context, kind, text, next, exitOfWait[outcome], {
+		run: address,
+		outcome,
+		thread: row?.threadId,
+		interrupt: row?.interrupt,
+		values: row?.values,
+	});
+}
+
+/** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
+export const runVerb: VerbHandler = async (context, request) => {
+	const runs = instanceRunsOf(context);
+	const graph = knownGraph(runs, context, "run", request.args[0]);
+	if (!("graphId" in graph) || "exit" in graph) return graph as VerbAnswer;
+	const { graphId } = graph;
+	if (runs.unreachable(graphId))
+		return unreachableAnswer(runs, context, "run", graphId);
+	const label =
+		typeof request.flags.label === "string" ? request.flags.label : undefined;
+	const graphIds = runs.records.graphs.list().map((each) => each.graphId);
+	const badLabel =
+		label === undefined
+			? undefined
+			: labelRefusal(label, graphIds, runs.namesOf(graphId));
+	if (badLabel)
+		return refused(context, "run", badLabel, [
+			gbenchLine(
+				"run",
+				graphId,
+				"--input",
+				"@example",
+				"--label",
+				`${label}-2`,
+			),
+		]);
+	const input = await inputOf(runs, graphId, request);
+	if (!input.ok) return refused(context, "run", input.why, input.next);
+	const interruptBefore = listOf(request.flags["interrupt-before"]);
+	const interruptAfter = listOf(request.flags["interrupt-after"]);
+	const started = await runs.start(graphId, input.value, {
+		...(label ? { label } : {}),
+		...(interruptBefore ? { interruptBefore } : {}),
+		...(interruptAfter ? { interruptAfter } : {}),
+	});
+	const address = `${graphId}/${started.name}`;
+	if (request.flags.background)
+		return answerOf(
+			context,
+			"run",
+			`${address}  started in the background (thread ${started.threadId})`,
+			[gbenchLine("wait", address)],
+			3,
+			{
+				run: address,
+				thread: started.threadId,
+			},
+		);
+	return waitAnswer(
+		runs,
+		context,
+		"run",
+		started,
+		await runs.wait(started, RUN_WAIT_S * 1000),
+	);
+};
+
+/** A run's address resolved against the records: `<graph_id>/<run>`, `<graph_id>/@last`, `@last` (one graph attached). */
+export function runOfAddress(
+	runs: InstanceRuns,
+	context: InstanceContext,
+	kind: string,
+	typed: string | undefined,
+): { graphId: string; name: string } | VerbAnswer {
+	if (!typed)
+		return refused(
+			context,
+			kind,
+			`${kind} needs a run's address: <graph_id>/<run>`,
+			["gbench show '@interrupted'"],
+		);
+	const address = runAddressOf(typed);
+	const graphIds = runs.records.graphs.list().map((graph) => graph.graphId);
+	if (address.kind === "last") {
+		const graphId =
+			address.graphId ?? (graphIds.length === 1 ? graphIds[0] : undefined);
+		if (!graphId)
+			return refused(
+				context,
+				kind,
+				"@last names one graph's newest run: which graph?",
+				graphIds.map((each) => gbenchLine(kind, `${each}/@last`)),
+			);
+		const last = runs.records.runs.list({ graphId, limit: 1 })[0];
+		return last
+			? { graphId, name: last.name }
+			: refused(context, kind, `${graphId} has no run yet`, [
+					gbenchLine("run", graphId, "--input", "@example"),
+				]);
+	}
+	if (address.kind !== "run")
+		return refused(
+			context,
+			kind,
+			`not a run's address: ${typed} (<graph_id>/<run>)`,
+			[gbenchLine("show", "@interrupted")],
+		);
+	if (runs.records.runs.get({ graphId: address.graphId, name: address.run }))
+		return { graphId: address.graphId, name: address.run };
+	const names = runs.namesOf(address.graphId);
+	const guess = closestName(address.run, names);
+	return refused(
+		context,
+		kind,
+		`no run ${address.graphId}/${address.run}${guess ? `: did you mean ${address.graphId}/${guess}?` : ""}`,
+		[
+			guess
+				? gbenchLine(kind, `${address.graphId}/${guess}`)
+				: gbenchLine("show", address.graphId),
+		],
+	);
+}
+
+/** `gbench wait <run> [--for s]` (D20, D40 (7)). */
+export const waitVerb: VerbHandler = async (context, request) => {
+	const runs = instanceRunsOf(context);
+	const run = runOfAddress(runs, context, "wait", request.args[0]);
+	if ("exit" in run) return run;
+	const typedFor = request.flags.for;
+	const forS = typedFor === undefined ? WAIT_DEFAULT_S : Number(typedFor);
+	if (!Number.isFinite(forS) || forS <= 0)
+		return refused(
+			context,
+			"wait",
+			`--for takes seconds, 1 to ${WAIT_MOST_S}`,
+			[
+				gbenchLine(
+					"wait",
+					`${run.graphId}/${run.name}`,
+					"--for",
+					String(WAIT_DEFAULT_S),
+				),
+			],
+		);
+	if (forS > WAIT_MOST_S)
+		return refused(context, "wait", `--for is at most ${WAIT_MOST_S} s`, [
+			gbenchLine(
+				"wait",
+				`${run.graphId}/${run.name}`,
+				"--for",
+				String(WAIT_MOST_S),
+			),
+		]);
+	return waitAnswer(
+		runs,
+		context,
+		"wait",
+		run,
+		await runs.wait(run, forS * 1000),
+	);
+};
+
+/** `gbench resume <thread|run> [--value …]` (D21): a dynamic interrupt needs a value, a static one refuses it. */
+export const resumeVerb: VerbHandler = async (context, request) => {
+	const runs = instanceRunsOf(context);
+	const typed = request.args[0];
+	const address = typed ? runAddressOf(typed) : undefined;
+	let thread: { graphId: string; threadId: string } | undefined;
+	if (address?.kind === "thread") thread = address;
+	else {
+		const run = runOfAddress(runs, context, "resume", typed);
+		if ("exit" in run) return run;
+		const row = runs.records.runs.get(run);
+		if (row) thread = { graphId: row.graphId, threadId: row.threadId };
+	}
+	if (!thread)
+		return refused(context, "resume", "which thread?", [
+			"gbench show '@interrupted'",
+		]);
+	if (runs.unreachable(thread.graphId))
+		return unreachableAnswer(runs, context, "resume", thread.graphId);
+	const threadRef = `${thread.graphId}/thread:${thread.threadId}`;
+	const interrupt = await runs.pendingInterrupt(
+		thread.graphId,
+		thread.threadId,
+	);
+	if (!interrupt)
+		return refused(context, "resume", `${threadRef} is not interrupted`, [
+			"gbench show '@interrupted'",
+		]);
+	const typedValue =
+		request.valueText ??
+		(typeof request.flags.value === "string" ? request.flags.value : undefined);
+	if (interrupt.kind === "static" && typedValue !== undefined)
+		return refused(
+			context,
+			"resume",
+			`${threadRef} waits before ${interrupt.node} (a static interrupt): it takes no value`,
+			[gbenchLine("resume", threadRef)],
+		);
+	if (interrupt.kind === "dynamic" && typedValue === undefined)
+		return refused(
+			context,
+			"resume",
+			`${threadRef} asks at ${interrupt.node}: ${JSON.stringify(interrupt.value)}; it needs a value`,
+			[`answer it: gbench resume ${threadRef} --value <your answer>`],
+		);
+	let value: unknown;
+	if (typedValue !== undefined) {
+		const parsed =
+			request.valueText !== undefined
+				? jsonOf(typedValue)
+				: resumeValueOf(typedValue);
+		if (!parsed.ok)
+			return refused(
+				context,
+				"resume",
+				`the value is not JSON (${parsed.why}); give JSON from a file: gbench resume ${threadRef} --value-file <path>`,
+				[gbenchLine("resume", threadRef, "--value-file", "value.json")],
+			);
+		value = parsed.value;
+	}
+	const started = await runs.resume(
+		thread.graphId,
+		thread.threadId,
+		interrupt,
+		value,
+	);
+	return waitAnswer(
+		runs,
+		context,
+		"resume",
+		started,
+		await runs.wait(started, RUN_WAIT_S * 1000),
+	);
+};

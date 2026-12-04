@@ -1,5 +1,6 @@
-// The instance's one watch (plan D12, D39): every second, per attached server, `Discovery.check`; P2 adds `Runs.observe`.
+// The instance's one watch (plan D12, D39): every second, per attached server, `Discovery.check`, then, when it is up, `Runs.observe` (D19).
 import { DEFAULT_SERVER, Discovery, SERVER_WATCH_EVERY_MS } from "../discovery";
+import { Runs } from "../runs";
 import type { InstanceContext } from "./verb-routes";
 
 export interface ServerWatch {
@@ -12,12 +13,16 @@ export function startServerWatch(context: InstanceContext): ServerWatch {
 	const checking = new Set<string>();
 	if (discovery.isEmpty())
 		void discovery.attach(DEFAULT_SERVER).catch(() => undefined);
+	Runs.rejoinRunning(context);
 	const tick = () => {
 		for (const url of discovery.serverUrls()) {
 			if (checking.has(url)) continue;
 			checking.add(url);
 			discovery
 				.check(url)
+				.then((reachability) =>
+					reachability.kind === "up" ? Runs.observe(context, url) : undefined,
+				)
 				.catch(() => undefined)
 				.finally(() => checking.delete(url));
 		}

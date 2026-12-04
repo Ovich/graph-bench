@@ -1,0 +1,30 @@
+/** `run` waits this long before answering 3 (D20). */
+export const RUN_WAIT_S = 90;
+/** `wait --for`: default and most (D20, D40 (7)). */
+export const WAIT_DEFAULT_S = 90;
+export const WAIT_MOST_S = 600;
+/** How often a waiting verb reads its run's state. */
+export const WAIT_POLL_MS = 200;
+/** The seven stream modes of the bench's runs (D2, D17). */
+export const BENCH_STREAM_MODES = [
+	"values",
+	"updates",
+	"tasks",
+	"checkpoints",
+	"custom",
+	"events",
+	"messages-tuple",
+] as const;
+/** Outside runs: threads read per tick (D19). */
+export const OUTSIDE_THREADS_PER_TICK = 20;
+/** `show`'s run list and `@interrupted`'s length. */
+export const SHOW_RUNS_MAX = 20;
+/** The most runs scanned to name or find a run. */
+export const RUNS_SCAN_MAX = 10_000;
+/** A rough token: four characters, for `--max` (D22). */
+export const CHARS_PER_TOKEN = 4;
+/** The `started_by` of the bench's own runs (D17). */
+export const BENCH_STARTER = "graph-bench";
+/** A run's stream that drops is joined again by its last event id, at most this many times, this far apart (D17). */
+export const REJOINS_MOST = 60;
+export const REJOIN_PAUSE_MS = 1_000;

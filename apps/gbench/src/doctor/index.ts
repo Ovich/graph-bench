@@ -36,6 +36,8 @@ export interface DoctorServer {
 	instanceSays?: string;
 	/** Graphs this server serves whose `graph_id` is attached from another URL (D1). */
 	alsoServes: Array<{ graphId: string; attachedFrom: string }>;
+	/** Graphs attached from this server that it no longer serves, kept with their history (D12). */
+	gone: string[];
 }
 
 export interface DoctorReport {
@@ -164,6 +166,9 @@ export async function doctor(
 		return {
 			finding,
 			alsoServes,
+			gone: recordedGraphs
+				.filter((row) => row.url === finding.asked && row.state === "gone")
+				.map((row) => row.graphId),
 			...(differs ? { instanceSays: recorded.state } : {}),
 		};
 	});
@@ -229,6 +234,10 @@ function serverLines(server: DoctorServer): string {
 		...(server.instanceSays
 			? [`  the running bench says: ${server.instanceSays}`]
 			: []),
+		...server.gone.map(
+			(graphId) =>
+				`  ${graphId}: not served by ${server.finding.asked} any more`,
+		),
 		...server.alsoServes.map(
 			(graph) =>
 				`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,

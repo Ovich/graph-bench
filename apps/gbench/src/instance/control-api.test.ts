@@ -30,10 +30,10 @@ afterAll(() => {
 	records.close();
 });
 
-test("a stub verb answers not yet, exit 2, and writes its Activity row", async () => {
+test("a verb of a later sprint's form answers not yet, exit 2, and writes its Activity row", async () => {
 	const request: VerbRequest = {
 		verb: "show",
-		args: ["r1"],
+		args: ["call:1"],
 		flags: {},
 		folder,
 	};
@@ -44,10 +44,10 @@ test("a stub verb answers not yet, exit 2, and writes its Activity row", async (
 	});
 	const answer = (await response.json()) as VerbAnswer;
 	expect(answer.exit).toBe(2);
-	expect(answer.text).toContain("not yet: sprint 2");
+	expect(answer.text).toContain("not yet: sprint 3");
 	expect(records.activity.tail(1)[0]).toMatchObject({
 		kind: "verb",
 		act: false,
-		text: "not yet: sprint 2",
+		text: "not yet: sprint 3",
 	});
 });

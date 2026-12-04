@@ -149,6 +149,13 @@ export class AttachedServers {
 		});
 	}
 
+	/** The attached graph an assistant belongs to, as its server last listed it. */
+	graphOfAssistant(assistantId: string): string | undefined {
+		for (const [graphId, assistant] of this.assistantByGraph)
+			if (assistant === assistantId) return graphId;
+		return undefined;
+	}
+
 	assistantOf(graphId: string): string | undefined {
 		return this.assistantByGraph.get(graphId);
 	}

@@ -1,0 +1,21 @@
+// Who started an outside run (D19): `metadata.started_by`, else its client's user-agent, else unknown.
+import type { Run } from "@graph-bench/langgraph";
+import { BENCH_STARTER } from "./consts";
+
+export function startedByOf(run: Run): string {
+	const metadata = run.metadata ?? {};
+	const said = metadata.started_by;
+	if (typeof said === "string" && said !== "")
+		return said === BENCH_STARTER ? "graph-bench (another folder)" : said;
+	const configurable = (
+		run.kwargs as
+			| { config?: { configurable?: Record<string, unknown> } }
+			| undefined
+	)?.config?.configurable;
+	const userAgent = String(
+		configurable?.["user-agent"] ?? configurable?.user_agent ?? "",
+	);
+	if (userAgent.startsWith("langgraph-sdk")) return "an SDK client";
+	if (/mozilla|chrome|safari/i.test(userAgent)) return "Studio or a browser";
+	return "unknown";
+}

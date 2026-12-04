@@ -1,8 +1,9 @@
 // The control API's route table (see-graph#D39): one line per verb, to the handler its feature exports.
-// A seat that builds a verb's handler replaces its `notYet` here, and nothing else.
+// A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
 import { attachVerb, briefVerb } from "../discovery";
 import type { Records } from "../records";
+import { resumeVerb, runVerb, showVerb, waitVerb } from "../runs";
 
 /** What the instance hands every verb's handler. */
 export interface InstanceContext {
@@ -21,21 +22,11 @@ export type VerbHandler = (
 	request: VerbRequest,
 ) => Promise<VerbAnswer>;
 
-const notYet: VerbHandler = async (context, request) => ({
-	kind: request.verb,
-	address: `gbench://${context.records.project.name}`,
-	data: { refused: "not yet: sprint 2" },
-	truncated: false,
-	next: ["gbench doctor"],
-	text: "not yet: sprint 2",
-	exit: 2,
-});
-
 export const verbRoutes: Record<VerbName, VerbHandler> = {
 	brief: briefVerb,
 	attach: attachVerb,
-	run: notYet,
-	wait: notYet,
-	resume: notYet,
-	show: notYet,
+	run: runVerb,
+	wait: waitVerb,
+	resume: resumeVerb,
+	show: showVerb,
 };
