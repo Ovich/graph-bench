@@ -1,0 +1,168 @@
+/* The Cache tool (prototype v17 `cache()`): the request bars, their markers, the node filter, the timeline. */
+.cache-tool .chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 10px;
+}
+.cache-tool .chips .tg {
+	margin-left: 0;
+	line-height: 1.4;
+}
+.cache-tool .rules {
+	margin: 8px 0 0;
+}
+.cache-tool .note {
+	margin: 6px 0 0;
+}
+.nodef {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 18px;
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+}
+.nodef button {
+	font: 12px var(--mono);
+	padding: 3px 10px;
+	border: 1px solid var(--line2);
+	border-radius: 4px;
+	background: none;
+	color: var(--mute);
+	cursor: pointer;
+}
+.nodef button:hover {
+	color: var(--ink);
+}
+.nodef button.on {
+	background: var(--sel);
+	border-color: var(--acc);
+	color: var(--ink);
+}
+.cache-tool .legend-line .k.marker {
+	width: 1px;
+	height: 14px;
+	vertical-align: -3px;
+	background: var(--ink);
+	border-radius: 0;
+}
+.cache-calls tr.row {
+	cursor: pointer;
+}
+.cache-calls tr.row:hover td,
+.cache-calls tr.row.on td {
+	background: var(--hov);
+}
+.cache-calls td.rq {
+	width: 46%;
+}
+.cache-calls .cause {
+	margin-left: 8px;
+	font: 12px var(--sans);
+	color: var(--mute);
+}
+.req {
+	display: flex;
+	height: 14px;
+	max-width: 100%;
+	margin: 4px 0;
+}
+.req i {
+	position: relative;
+	flex-basis: 0;
+	border-right: 2px solid var(--bg);
+}
+.req i:last-child {
+	border-right: 0;
+}
+/* A marker: a 1 px tick above and below the bar where the cached prefix ends (cost-cache#D5). */
+.req i.mark::before,
+.req i.mark::after {
+	content: "";
+	position: absolute;
+	right: -2px;
+	width: 1px;
+	height: 4px;
+	background: var(--ink);
+}
+.req i.mark::before {
+	top: -5px;
+}
+.req i.mark::after {
+	bottom: -5px;
+}
+.tl {
+	font: 11.5px var(--mono);
+}
+.tl-axis,
+.tl-row {
+	display: grid;
+	grid-template-columns: 230px 1fr;
+	align-items: center;
+}
+.tl-axis .ticks {
+	position: relative;
+	height: 16px;
+	color: var(--faint);
+	font-size: 10.5px;
+}
+.tl-axis .ticks span {
+	position: absolute;
+	transform: translateX(-50%);
+}
+.tl-axis .ticks span:first-child {
+	transform: none;
+}
+.tl-row {
+	height: 22px;
+}
+.tl-row:hover {
+	background: var(--hov);
+}
+.tl-row .lab {
+	overflow: hidden;
+	padding-right: 8px;
+	color: var(--mute);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.lane {
+	position: relative;
+	height: 12px;
+	border-bottom: 1px solid var(--line);
+}
+.lane span {
+	position: absolute;
+	top: 0;
+	height: 12px;
+	border-radius: 2px;
+	background: var(--plain);
+}
+.tl-row.o-read .lane span {
+	background: var(--read);
+}
+.tl-row.o-written .lane span {
+	background: var(--written);
+}
+.tl-row.o-double-write .lane span,
+.tl-row.o-failed .lane span {
+	background: var(--err);
+}
+.lane .s-prompt-read {
+	opacity: 0.35;
+}
+.lane .s-thinking {
+	opacity: 0.65;
+}
+.k.s-prompt-read {
+	background: var(--mute);
+	opacity: 0.35;
+}
+.k.s-thinking {
+	background: var(--mute);
+	opacity: 0.65;
+}
+.k.s-answering {
+	background: var(--mute);
+}

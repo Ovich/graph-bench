@@ -1,5 +1,6 @@
-// The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); cost and cache are sprint 4's ("—").
+// The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
 import type { RunDetail } from "@graph-bench/contracts";
+import { percentOf, totalDollarsOf } from "../lib/amount-words";
 
 /** The run's duration, or how long so far while it runs. */
 export function runDurationOf(run: RunDetail): string {
@@ -40,11 +41,17 @@ export function SummaryStrip(props: { run: RunDetail }) {
 			</span>
 			<span>
 				<i>cost</i>
-				<b>—</b>
+				<b data-testid="run-cost">
+					{run.cost === undefined ? "—" : totalDollarsOf(run.cost, run.calls)}
+				</b>
 			</span>
 			<span>
 				<i>cache</i>
-				<b>—</b>
+				<b data-testid="run-cache-share">
+					{run.readShare === null || run.readShare === undefined
+						? "—"
+						: `${percentOf(run.readShare)} read`}
+				</b>
 			</span>
 			{run.error && (
 				<span className="err-text">

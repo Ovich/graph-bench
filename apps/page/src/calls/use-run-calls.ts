@@ -1,6 +1,7 @@
 // The shown run's calls from the read API (calls#D23): the list at each live seq, and the call opened, whole.
 import type { CallDetail, CallRow } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
+import { readJson } from "../lib/read-json";
 import { OPENED_CALL_RETRY_MS } from "./consts";
 
 /** The opened call as the page has it: the one asked for, read, failed, or still being read; never another call's (V4-2). */
@@ -15,21 +16,12 @@ export interface RunCalls {
 	opened?: OpenedCall;
 }
 
-type JsonReading<T> = { value: T } | { problem: string };
-
-async function readJson<T>(path: string): Promise<JsonReading<T>> {
-	try {
-		const response = await fetch(path);
-		if (!response.ok)
-			return { problem: `${response.status} ${await response.text()}` };
-		return { value: (await response.json()) as T };
-	} catch (error) {
-		return { problem: String(error) };
-	}
-}
+/** A run's read API path; its calls, cost and cache are read beneath it. */
+export const runPathOf = (graphId: string, runName: string) =>
+	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}`;
 
 const callsPathOf = (graphId: string, runName: string) =>
-	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/calls`;
+	`${runPathOf(graphId, runName)}/calls`;
 
 /** `callNumber` is the opened call's address part, `0002`. */
 export function useRunCalls(

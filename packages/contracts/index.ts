@@ -572,6 +572,8 @@ export interface CacheRun {
 	read: number;
 	written: number;
 	plain: number;
+	/** The calls shown's cost in dollars, the meter's (D34); null when none is priced. */
+	cost: number | null;
 	/** False for an outside run: "not followed live: no markers, no cause, no timeline". */
 	followedLive: boolean;
 	calls: CacheCall[];

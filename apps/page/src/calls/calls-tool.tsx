@@ -8,8 +8,10 @@ import {
 	type RunDetail,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { dollarsOf } from "../lib/amount-words";
 import { isPageKey, releaseFocusAfterPointer } from "../lib/page-key";
 import { CallView } from "./call-view";
+import { OutcomeTag } from "./outcome-tag";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
 
@@ -134,6 +136,7 @@ export function CallsTool(props: {
 						<col />
 						<col className="model-col" />
 						<col className="ms-col" />
+						<col className="cost-col" />
 						<col className="inout-col" />
 					</colgroup>
 					<thead>
@@ -143,6 +146,7 @@ export function CallsTool(props: {
 							<th>node</th>
 							<th>model</th>
 							<th className="r">ms</th>
+							<th className="r cost-col">cost</th>
 							<th className="r">in / out</th>
 						</tr>
 					</thead>
@@ -151,7 +155,7 @@ export function CallsTool(props: {
 							<Fragment key={group.key}>
 								{group.heading && (
 									<tr className="grp" data-testid="calls-group">
-										<td colSpan={6}>
+										<td colSpan={7}>
 											<b>{group.heading}</b>{" "}
 											<span className="f">{group.counts}</span>
 										</td>
@@ -178,7 +182,7 @@ export function CallsTool(props: {
 											/>
 											{isOpen && (
 												<tr className="exp">
-													<td colSpan={6}>
+													<td colSpan={7}>
 														<OpenedCallView opened={props.opened} />
 													</td>
 												</tr>
@@ -259,6 +263,9 @@ function CallsTableRow(props: {
 						: "—"
 					: `${row.tookMs.toLocaleString()} ms`}
 			</td>
+			<td className="r cost-col">
+				{isModelCall(row) && !isLiveRow(row) ? dollarsOf(row.cost) : ""}
+			</td>
 			<td className="r">
 				{isModelCall(row)
 					? `${row.inputTokens?.toLocaleString() ?? "—"} / ${row.outputTokens?.toLocaleString() ?? "—"}`
@@ -276,6 +283,7 @@ function RowTags(props: { row: CallRow }) {
 		case "model":
 			return (
 				<>
+					<OutcomeTag call={row} onRow />
 					{row.tags.map((tag) => (
 						<span key={tag} className="tg tool">
 							{tag}
@@ -383,7 +391,7 @@ function countsOf(rows: CallRow[]): { calls: number; tools: number } {
 }
 
 /** The call asked for, or the state of its reading: never another call's content, never a wait without an end (V4-2). */
-function OpenedCallView(props: { opened?: OpenedCall }) {
+export function OpenedCallView(props: { opened?: OpenedCall }) {
 	const opened = props.opened ?? { reading: "pending" };
 	switch (opened.reading) {
 		case "done":

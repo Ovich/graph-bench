@@ -1,0 +1,17 @@
+.cost-tool .share-cell {
+	width: 26%;
+}
+.cost-tool .share {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--line);
+	overflow: hidden;
+}
+.cost-tool .share i {
+	display: block;
+	height: 100%;
+	background: var(--acc);
+}
+.cost-tool > .f {
+	margin: 10px 0 0;
+}

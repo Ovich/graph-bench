@@ -139,6 +139,18 @@
 .tracet col.inout-col {
 	width: 120px;
 }
+.tracet col.cost-col {
+	width: 90px;
+}
+.tg.written {
+	color: var(--written);
+}
+/* The cost column hides below 1,100 px (D34). */
+@media (max-width: 1099px) {
+	.tracet .cost-col {
+		display: none;
+	}
+}
 @media (max-width: 1100px) {
 	.tracet col.model-col {
 		width: 110px;

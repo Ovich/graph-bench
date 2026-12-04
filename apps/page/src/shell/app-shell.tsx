@@ -6,7 +6,9 @@ import type {
 } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { usePageAttention } from "../attention";
+import { CacheTool } from "../cache";
 import { CallsTool, nodeCallsOf, useRunCalls } from "../calls";
+import { CostTool } from "../cost";
 import { GraphTool, useGraphView } from "../graph";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import {
@@ -52,10 +54,10 @@ export function AppShell() {
 	const [tool, setTool] = usePageTool();
 	const openedCall = page.shown?.call;
 	const calls = useRunCalls(page.shown?.graphId, runName, openedCall, liveSeq);
-	// An address naming a call opens it in the Calls tool (calls#D21).
+	// An address naming a call opens it in the Calls tool (calls#D21); one opened from a Cache row opens there (cost-cache#D20).
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only a newly named call switches the tool.
 	useEffect(() => {
-		if (openedCall) setTool("calls");
+		if (openedCall && tool !== "cache") setTool("calls");
 	}, [openedCall]);
 	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
 	const pickableRuns =
@@ -180,6 +182,33 @@ export function AppShell() {
 											gbench run {page.shown.graphId} --input '@example'
 										</span>
 									</div>
+								)
+							}
+							cost={
+								shownRun && (
+									<CostTool
+										graphId={shownRun.graphId}
+										runName={shownRun.name}
+										liveSeq={liveSeq}
+									/>
+								)
+							}
+							cache={
+								shownRun && (
+									<CacheTool
+										graphId={shownRun.graphId}
+										runName={shownRun.name}
+										liveSeq={liveSeq}
+										opened={calls.opened}
+										openedNumber={openedCall}
+										onOpen={(call) =>
+											show({
+												graphId: shownRun.graphId,
+												run: shownRun.name,
+												call,
+											})
+										}
+									/>
 								)
 							}
 						/>
@@ -359,11 +388,13 @@ function TopBar(props: {
 	);
 }
 
-/** The tool chosen; Cost and Cache come in sprint 4 (calls#D22). */
+/** The tool chosen (calls#D22); Cost and Cache with no run say so, as Calls does. */
 function ShownTool(props: {
 	tool: PageTool;
 	graph: ReactNode;
 	calls: ReactNode;
+	cost: ReactNode;
+	cache: ReactNode;
 }) {
 	switch (props.tool) {
 		case "graph":
@@ -371,17 +402,22 @@ function ShownTool(props: {
 		case "calls":
 			return props.calls;
 		case "cost":
+			return props.cost ?? <NoRunYet tool="Cost" />;
 		case "cache":
-			return (
-				<div className="empty" data-testid="tool-later">
-					{props.tool === "cost" ? "Cost" : "Cache"} arrives in sprint 4.
-				</div>
-			);
+			return props.cache ?? <NoRunYet tool="Cache" />;
 		default: {
 			const unknownTool: never = props.tool;
 			throw new Error(`an unknown tool: ${String(unknownTool)}`);
 		}
 	}
+}
+
+function NoRunYet(props: { tool: string }) {
+	return (
+		<div className="empty" data-testid="tool-no-run">
+			{props.tool}: no run yet
+		</div>
+	);
 }
 
 function Sidebar(props: {
