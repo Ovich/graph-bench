@@ -2,9 +2,11 @@
  * A synthetic agent for graph-bench to attach to: one model call (Haiku) that may call one tool,
  * `word_count`, then answers. The model is built inside the node, never when the graph loads, so
  * `langgraph dev` serves and lists this graph with no ANTHROPIC_API_KEY (graph-bench-grounding#D25).
+ * A user text holding `five markers` sends five marked system blocks, one holding `mixed ttl` a 5 min block then a
+ * 1 h one: the two requests the API refuses (graph-bench-cost-cache#D9).
  */
 import { ChatAnthropic } from "@langchain/anthropic";
-import { AIMessage } from "@langchain/core/messages";
+import { AIMessage, BaseMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { RunnableConfig } from "@langchain/core/runnables";
 import { tool } from "@langchain/core/tools";
 import { StateGraph } from "@langchain/langgraph";
@@ -24,12 +26,31 @@ const wordCount = tool(
   },
 );
 
+type MarkerTtl = "5m" | "1h";
+const markedBlockOf = (index: number, ttl: MarkerTtl) => ({
+  type: "text" as const,
+  text: `Marked block ${index + 1}.`,
+  cache_control: { type: "ephemeral" as const, ttl },
+});
+
+/** The marked system blocks a user text asks for: five, or a 5 min then a 1 h one, else none. */
+const askedMarkersOf = (messages: BaseMessage[]): SystemMessage[] => {
+  const lastUserText = [...messages].reverse().find((message) => message instanceof HumanMessage)?.text ?? "";
+  if (lastUserText.includes("five markers")) {
+    return [new SystemMessage({ content: [0, 1, 2, 3, 4].map((index) => markedBlockOf(index, "5m")) })];
+  }
+  if (lastUserText.includes("mixed ttl")) {
+    return [new SystemMessage({ content: [markedBlockOf(0, "5m"), markedBlockOf(1, "1h")] })];
+  }
+  return [];
+};
+
 const callModel = async (
   state: typeof StateAnnotation.State,
   config: RunnableConfig,
 ): Promise<typeof StateAnnotation.Update> => {
   const model = new ChatAnthropic({ model: HAIKU_MODEL, maxTokens: 512 }).bindTools([wordCount]);
-  const reply = await model.invoke(state.messages, config);
+  const reply = await model.invoke([...askedMarkersOf(state.messages), ...state.messages], config);
   return { messages: [reply] };
 };
 
