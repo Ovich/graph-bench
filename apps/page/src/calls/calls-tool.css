@@ -221,3 +221,6 @@
 	overflow: auto;
 	color: var(--ink);
 }
+.calls-tool .note {
+	margin: 10px 20px 0;
+}
