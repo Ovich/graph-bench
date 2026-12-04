@@ -5,12 +5,15 @@ import type {
 	GraphServingState,
 	InstanceState,
 } from "@graph-bench/contracts";
+import type { ReactNode } from "react";
 import { GraphTool } from "../graph";
 import { RunPicker, SummaryStrip } from "../runs";
 import { useThemeToggle } from "../theme";
+import { AddressField, GraphSwitcher } from "./keyboard-places";
 import { useBenchConnection } from "./use-bench-connection";
 import { useGraphView } from "./use-graph-view";
 import { useLiveSeq } from "./use-live-seq";
+import { useOpenedPlace } from "./use-opened-place";
 import { usePageAttention } from "./use-page-attention";
 import "./app-shell.css";
 
@@ -32,6 +35,7 @@ export function AppShell() {
 		`${shownGraph?.state ?? ""}`,
 	);
 	const projectName = lastState?.project.name ?? "";
+	const opened = useOpenedPlace();
 	const runName = page.shown?.run ?? view.run?.name;
 	return (
 		<div className="app" data-testid="app-shell">
@@ -41,9 +45,27 @@ export function AppShell() {
 					.filter(Boolean)
 					.join("/")}
 				following={page.following}
+				addressField={
+					opened.place === "address" ? (
+						<AddressField
+							projectName={projectName}
+							graphIds={graphs.map((graph) => graph.graph_id)}
+							onGo={show}
+							onClose={opened.close}
+						/>
+					) : undefined
+				}
 				theme={theme}
 				onToggleTheme={toggleTheme}
 			/>
+			{opened.place === "graphs" && (
+				<GraphSwitcher
+					graphs={graphs}
+					marks={page.marks}
+					onGo={(graphId) => show({ graphId })}
+					onClose={opened.close}
+				/>
+			)}
 			<Sidebar
 				state={lastState}
 				marks={page.marks}
@@ -128,6 +150,8 @@ function TopBar(props: {
 	state: InstanceState | null;
 	address: string;
 	following: boolean;
+	/** The `/` field, in place of the address while it is open. */
+	addressField?: ReactNode;
 	theme: string;
 	onToggleTheme: () => void;
 }) {
@@ -139,14 +163,16 @@ function TopBar(props: {
 				<b data-testid="project-name">{projectName}</b>
 				{props.state && <span className="f">:{props.state.instance.port}</span>}
 			</div>
-			<div
-				className="addr"
-				title="the canonical address, to paste to the agent"
-				data-testid="address-bar"
-			>
-				<span className="f">gbench://</span>
-				<b>{props.address}</b>
-			</div>
+			{props.addressField ?? (
+				<div
+					className="addr"
+					title="the canonical address, to paste to the agent; / to go to another"
+					data-testid="address-bar"
+				>
+					<span className="f">gbench://</span>
+					<b>{props.address}</b>
+				</div>
+			)}
 			<div
 				className={props.following ? "follow on" : "follow"}
 				data-testid="follow-state"
@@ -304,6 +330,9 @@ function ActivityLine(props: { rows: ActivityRow[] }) {
 				<b>Activity</b>
 				<span className="lastcmd" data-testid="activity-last">
 					{last?.text ?? ""}
+				</span>
+				<span className="keys" data-testid="key-hints">
+					<kbd>g</kbd> graphs · <kbd>/</kbd> address · <kbd>f</kbd> follow
 				</span>
 			</div>
 		</footer>

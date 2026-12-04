@@ -322,3 +322,86 @@
 	color: var(--faint);
 	font-size: 12px;
 }
+
+/* see-graph#D27, prototype p-find: the `g` switcher, the `/` field and the key hints. */
+.pal-back {
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	padding-top: 90px;
+	background: color-mix(in srgb, var(--bg) 40%, transparent);
+}
+.pal {
+	width: 420px;
+	max-width: calc(100vw - 32px);
+	display: flex;
+	flex-direction: column;
+	padding: 6px;
+	border: 1px solid var(--line2);
+	border-radius: var(--rc);
+	background: var(--card);
+	box-shadow: 0 12px 32px #0003;
+}
+.pal input {
+	margin-bottom: 4px;
+	padding: 8px 10px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--ink);
+	font: 13px var(--sans);
+}
+.pal-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--ink);
+	font: 13px var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+.pal-row .mono {
+	flex: 1;
+}
+.pal-row.on,
+.pal-row:hover {
+	background: var(--sel);
+}
+.pal-none {
+	padding: 6px 10px;
+	color: var(--faint);
+	font-size: 12px;
+}
+.tb .addr.editing input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: 12.5px var(--mono);
+	outline: none;
+}
+.addr-problem {
+	color: var(--err);
+	font: 11.5px var(--sans);
+	white-space: nowrap;
+}
+.con .ch .keys {
+	font: 11.5px var(--sans);
+	color: var(--faint);
+	white-space: nowrap;
+}
+.con .ch .keys kbd {
+	padding: 0 4px;
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	font: 11px var(--mono);
+	color: var(--mute);
+}
