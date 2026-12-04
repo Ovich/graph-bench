@@ -2,6 +2,7 @@
 import {
 	type CallRow,
 	type CallState,
+	type CallsFrom,
 	isLiveRow,
 	isModelCall,
 	type RunDetail,
@@ -45,7 +46,7 @@ export function CallsTool(props: {
 	const groups = useMemo(() => groupsOf(shownRows, order), [shownRows, order]);
 	const ordered = groups.flatMap((group) => group.rows);
 	const lastRowRef = useRef<HTMLTableRowElement | null>(null);
-	const fromState = props.rows.some((row) => row.source === "state");
+	const fromState = props.run.callsFrom === "state";
 	const callCount = props.run.calls;
 	const toolCount = props.run.tools;
 
@@ -120,9 +121,7 @@ export function CallsTool(props: {
 			</div>
 			{props.rows.length === 0 ? (
 				<div className="empty" data-testid="calls-empty">
-					{fromState || !props.run.byBench
-						? "no model call kept in its state"
-						: "no model call in this run yet"}
+					{emptyWordsOf(props.run.callsFrom)}
 				</div>
 			) : (
 				<table className="tracet" data-testid="calls-table">
@@ -401,6 +400,22 @@ function OpenedCallView(props: { opened?: OpenedCall }) {
 		default: {
 			const unknownReading: never = opened;
 			throw new Error(`an unknown reading: ${String(unknownReading)}`);
+		}
+	}
+}
+
+/** What an empty Calls tool says, by where the run's calls come from (calls#D18, V4-6). */
+function emptyWordsOf(callsFrom: CallsFrom): string {
+	switch (callsFrom) {
+		case "stream":
+			return "no model call in this run yet";
+		case "state":
+			return "no model call kept in its state";
+		case "no-state":
+			return "no state kept by the server";
+		default: {
+			const unknownSource: never = callsFrom;
+			throw new Error(`calls from an unknown source: ${String(unknownSource)}`);
 		}
 	}
 }
