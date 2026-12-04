@@ -1,7 +1,7 @@
 // The `run`, `wait` and `resume` verbs (D14–D21): resolve what was typed, call the instance's runs, render the outcome.
 import type { ExitCode, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
-import { Discovery } from "../discovery";
+import { aboutAddress, Discovery } from "../discovery";
 import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
 import { closestName } from "../lib/verb-table";
 import {
@@ -224,13 +224,17 @@ function waitAnswer(
 		}),
 	};
 	const { text, next } = lines[outcome]();
-	return answerOf(context, kind, text, next, exitOfWait[outcome], {
-		run: address,
-		outcome,
-		thread: row?.threadId,
-		interrupt: row?.interrupt,
-		values: row?.values,
-	});
+	return aboutAddress(
+		context,
+		answerOf(context, kind, text, next, exitOfWait[outcome], {
+			run: address,
+			outcome,
+			thread: row?.threadId,
+			interrupt: row?.interrupt,
+			values: row?.values,
+		}),
+		address,
+	);
 }
 
 /** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
@@ -273,16 +277,17 @@ export const runVerb: VerbHandler = async (context, request) => {
 	if ("exit" in started) return started;
 	const address = `${graphId}/${started.name}`;
 	if (request.flags.background)
-		return answerOf(
+		return aboutAddress(
 			context,
-			"run",
-			`${address}  started in the background (thread ${started.threadId})`,
-			[gbenchLine("wait", address)],
-			3,
-			{
-				run: address,
-				thread: started.threadId,
-			},
+			answerOf(
+				context,
+				"run",
+				`${address}  started in the background (thread ${started.threadId})`,
+				[gbenchLine("wait", address)],
+				3,
+				{ run: address, thread: started.threadId },
+			),
+			address,
 		);
 	return waitAnswer(
 		runs,

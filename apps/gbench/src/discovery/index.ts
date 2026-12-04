@@ -16,7 +16,7 @@ export type {
 	ServerView,
 } from "./attached-servers";
 export { AUTH_ENV, DEFAULT_SERVER, SERVER_WATCH_EVERY_MS } from "./consts";
-export { attachVerb, briefVerb } from "./discovery-verbs";
+export { aboutAddress, attachVerb, briefVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export { unreachableWords } from "./unreachable-words";
 

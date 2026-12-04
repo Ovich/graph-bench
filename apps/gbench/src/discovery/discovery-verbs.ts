@@ -21,6 +21,24 @@ const credentialsNext = [
 	"gbench",
 ];
 
+/**
+ * D14, PD42 (v1-F5): the answer is about `about` (`<graph_id>`, `<graph_id>/<run>`, `<graph_id>/thread:<id>`):
+ * the envelope's address is its canonical one, and the text prints it once, last.
+ */
+export function aboutAddress(
+	context: InstanceContext,
+	answer: VerbAnswer,
+	about: string,
+): VerbAnswer {
+	const address = `gbench://${context.records.project.name}/${about}`;
+	return {
+		...answer,
+		address,
+		text: `${answer.text}
+address: ${address}`,
+	};
+}
+
 function answerOf(
 	context: InstanceContext,
 	kind: string,
@@ -149,7 +167,10 @@ export const attachVerb: VerbHandler = async (
 		second === undefined
 			? await discovery.attach(first)
 			: await discovery.repoint(first, second);
-	return attachAnswer(context, second ?? first, outcome);
+	const answer = attachAnswer(context, second ?? first, outcome);
+	return second !== undefined && answer.exit === 0
+		? aboutAddress(context, answer, first)
+		: answer;
 };
 
 function stateWords(server: ServerView): string {

@@ -1,7 +1,7 @@
 // `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
 
 import type { GraphDrawing } from "@graph-bench/langgraph";
-import { Discovery } from "../discovery";
+import { aboutAddress, Discovery } from "../discovery";
 import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
 import type { RunRow } from "../records";
 import {
@@ -51,17 +51,21 @@ async function graphAnswer(
 		graphRuns.length ? "runs, newest first:" : "no runs yet",
 		...graphRuns.map(runLine),
 	].join("\n");
-	return answerOf(
+	return aboutAddress(
 		context,
-		"graph",
-		text,
-		[gbenchLine("run", graphId, "--input", "@example")],
-		0,
-		{
-			graph: row,
-			structure: drawing,
-			runs: graphRuns,
-		},
+		answerOf(
+			context,
+			"graph",
+			text,
+			[gbenchLine("run", graphId, "--input", "@example")],
+			0,
+			{
+				graph: row,
+				structure: drawing,
+				runs: graphRuns,
+			},
+		),
+		graphId,
 	);
 }
 
@@ -198,7 +202,11 @@ function runAnswer(
 				? [gbenchLine("wait", address)]
 				: [gbenchLine("show", run.graphId)];
 	return {
-		...answerOf(context, "run", text, next, 0, { run: row, tasks }),
+		...aboutAddress(
+			context,
+			answerOf(context, "run", text, next, 0, { run: row, tasks }),
+			`${run.graphId}/${run.name}`,
+		),
 		truncated,
 	};
 }

@@ -1,5 +1,6 @@
 // D14: run names; D15: next lines quote @ values.
 import { expect, test } from "bun:test";
+import { aboutAddress } from "../discovery";
 import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, nextRunName } from "./run-names";
 
@@ -24,5 +25,28 @@ test("malformed inline JSON's file form is a hint line, never a gbench next: wit
 	expect(hint.startsWith("gbench")).toBe(false);
 	expect(hint).toBe(
 		"give JSON from a file: gbench run review_js --input-file <path>",
+	);
+});
+
+test("an answer about a run carries the run's canonical address, and prints it (v1-F5, D14)", () => {
+	const context = {
+		records: { project: { name: "shop" } },
+	} as unknown as Parameters<typeof aboutAddress>[0];
+	const answer = aboutAddress(
+		context,
+		{
+			kind: "run",
+			address: "gbench://shop",
+			data: {},
+			truncated: false,
+			next: [],
+			text: "review_js/r1  success",
+			exit: 0,
+		},
+		"review_js/r1",
+	);
+	expect(answer.address).toBe("gbench://shop/review_js/r1");
+	expect(answer.text.endsWith("address: gbench://shop/review_js/r1")).toBe(
+		true,
 	);
 });
