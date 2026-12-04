@@ -37,14 +37,11 @@ test("a stub verb answers not yet, exit 2, and writes its Activity row", async (
 		flags: {},
 		folder,
 	};
-	const response = await fetch(
-		`http://127.0.0.1:${port}/_instance/verb/show`,
-		{
-			method: "POST",
-			headers: { authorization: `Bearer ${secret}` },
-			body: JSON.stringify(request),
-		},
-	);
+	const response = await fetch(`http://127.0.0.1:${port}/_instance/verb/show`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${secret}` },
+		body: JSON.stringify(request),
+	});
 	const answer = (await response.json()) as VerbAnswer;
 	expect(answer.exit).toBe(2);
 	expect(answer.text).toContain("not yet: sprint 2");

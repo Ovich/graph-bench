@@ -146,7 +146,8 @@ function stateWords(server: ServerView): string {
 		case "reloading":
 			return "reloading";
 		case "cant-reach":
-			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console`;
+			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console
+  if your server moved: gbench attach <graph_id> <its new URL>`;
 		case "unhealthy":
 			return unreachableWords.unhealthy;
 		case "needs-credentials":
