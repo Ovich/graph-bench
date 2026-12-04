@@ -115,9 +115,17 @@ function changeSummaryOf(
 		return isBaseline
 			? `the call's context · ${context.blocks.length} blocks`
 			: `unchanged from ${context.parent ?? "its parent"}`;
-	return changed
-		.map((block) => `${block.address} · ${block.change}`)
-		.join(", ");
+	return changed.map(changeWordsOf).join(", ");
+}
+
+/** `system[0] · 1 line changed` (v17's summary), or the change's kind when it is not a text change. */
+function changeWordsOf(block: ContextBlock): string {
+	if (block.change !== "text" || block.parentText === undefined)
+		return `${block.address} · ${block.change}`;
+	const lines = lineDiffOf(block.parentText, block.text).filter(
+		(line) => line.sign === "+",
+	).length;
+	return `${block.address} · ${lines} ${lines === 1 ? "line" : "lines"} changed`;
 }
 
 /** The context, folded to its change summary (v17 `StepContext`). */
