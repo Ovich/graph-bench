@@ -75,7 +75,14 @@ export const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "show",
-		usage: "gbench show <address>      read a run, a call, a block or a lens",
+		usage: [
+			"gbench show <address>      read a graph, a run or '@interrupted'",
+			"  <graph_id> [--input-example]   its server, nodes and edges, runs; or an input built from its schema",
+			"  <graph_id>/<run> [--checkpoints] [--read <path,…>]   a run's nodes per namespace, its interrupt or error; its checkpoints; values at paths",
+			"  '@interrupted'   the threads waiting on a resume",
+			"  --max <tokens>   cap the output at a line boundary, saying what was left",
+			"  --cost, --cache (sprint 4); calls, blocks, lenses (sprint 3)",
+		].join("\n"),
 		flags: {
 			"input-example": "switch",
 			checkpoints: "switch",

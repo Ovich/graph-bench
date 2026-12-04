@@ -46,3 +46,5 @@ export const SPRINT_OF_FORM: Record<string, number> = {
 	experiment: 6,
 };
 export const SPRINT_OF_COST_CACHE = 4;
+/** The `--max` a refused value's next: line offers (v1-F6). */
+export const SHOW_MAX_EXAMPLE = 500;

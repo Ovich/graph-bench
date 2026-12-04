@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { aboutAddress } from "../discovery";
 import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, nextRunName } from "./run-names";
+import { cappedText } from "./run-show";
 
 test("a label that reads as a number, r<n>, a graph_id, @… or a taken name is refused; r<n> counts per graph", () => {
 	const graphs = ["review_js", "agent_js"];
@@ -49,4 +50,16 @@ test("an answer about a run carries the run's canonical address, and prints it (
 	expect(answer.text.endsWith("address: gbench://shop/review_js/r1")).toBe(
 		true,
 	);
+});
+
+test("--max cuts at a line boundary and says what was left (v1-F6)", () => {
+	const capped = cappedText(
+		["first line", "second line", "third line"].join("\n"),
+		4,
+	);
+	expect(capped.truncated).toBe(true);
+	expect(capped.text.split("\n")).toEqual([
+		"first line",
+		"… 2 more lines: narrow with --read <path> or a higher --max",
+	]);
 });

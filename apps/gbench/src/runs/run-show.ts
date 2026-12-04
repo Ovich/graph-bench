@@ -6,6 +6,7 @@ import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
 import type { RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
+	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
 	SPRINT_OF_COST_CACHE,
 	SPRINT_OF_FORM,
@@ -181,17 +182,7 @@ function runAnswer(
 	if (typeof flags.read === "string")
 		for (const path of flags.read.split(","))
 			lines.push(`${path}: ${JSON.stringify(readPath(row.values, path))}`);
-	let text = lines.join("\n");
-	let truncated = false;
-	const maxTokens = Number(flags.max);
-	if (
-		Number.isFinite(maxTokens) &&
-		maxTokens > 0 &&
-		text.length > maxTokens * CHARS_PER_TOKEN
-	) {
-		text = `${text.slice(0, maxTokens * CHARS_PER_TOKEN)}…`;
-		truncated = true;
-	}
+	const text = lines.join("\n");
 	const threadRef = `${run.graphId}/thread:${row.threadId}`;
 	const next =
 		row.threadStatus === "interrupted"
@@ -201,14 +192,11 @@ function runAnswer(
 			: row.status === "running"
 				? [gbenchLine("wait", address)]
 				: [gbenchLine("show", run.graphId)];
-	return {
-		...aboutAddress(
-			context,
-			answerOf(context, "run", text, next, 0, { run: row, tasks }),
-			`${run.graphId}/${run.name}`,
-		),
-		truncated,
-	};
+	return aboutAddress(
+		context,
+		answerOf(context, "run", text, next, 0, { run: row, tasks }),
+		`${run.graphId}/${run.name}`,
+	);
 }
 
 /** The sprint that builds a show form not built yet (D22, G1-D21, R20): calls 3, cost and cache 4, labs 5, experiments 6. */
@@ -224,7 +212,7 @@ function laterSprintOf(
 }
 
 /** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
-export const showVerb: VerbHandler = async (context, request) => {
+const showAnswer: VerbHandler = async (context, request) => {
 	const runs = instanceRunsOf(context);
 	const typed = request.args[0];
 	if (!typed)
@@ -282,4 +270,65 @@ export const showVerb: VerbHandler = async (context, request) => {
 			2,
 		)
 	);
+};
+
+/** `--max <tokens>` cuts at a line boundary and says what was left (D22, PD42, v1-F6); undefined keeps the whole text. */
+export function cappedText(
+	text: string,
+	maxTokens: number | undefined,
+): { text: string; truncated: boolean } {
+	if (maxTokens === undefined) return { text, truncated: false };
+	const lines = text.split("\n");
+	const budget = maxTokens * CHARS_PER_TOKEN;
+	let used = 0;
+	let kept = 0;
+	for (const line of lines) {
+		if (kept > 0 && used + line.length + 1 > budget) break;
+		used += line.length + 1;
+		kept++;
+	}
+	if (kept >= lines.length) return { text, truncated: false };
+	const left = lines.length - kept;
+	return {
+		text: [
+			...lines.slice(0, kept),
+			`… ${left} more line${left === 1 ? "" : "s"}: narrow with --read <path> or a higher --max`,
+		].join("\n"),
+		truncated: true,
+	};
+}
+
+/** `gbench show` with its `--max` checked first and applied to every form. */
+export const showVerb: VerbHandler = async (context, request) => {
+	const typedMax = request.flags.max;
+	let maxTokens: number | undefined;
+	if (typedMax !== undefined) {
+		maxTokens = Number(typedMax);
+		if (
+			typeof typedMax !== "string" ||
+			!Number.isInteger(maxTokens) ||
+			maxTokens <= 0
+		)
+			return answerOf(
+				context,
+				"show",
+				`--max takes a whole number of tokens above 0, not ${String(typedMax)}`,
+				[
+					gbenchLine(
+						"show",
+						request.args[0] ?? "@interrupted",
+						"--max",
+						String(SHOW_MAX_EXAMPLE),
+					),
+				],
+				2,
+			);
+	}
+	const answer = await showAnswer(context, request);
+	const capped = cappedText(answer.text, maxTokens);
+	return {
+		...answer,
+		text: capped.text,
+		truncated: answer.truncated || capped.truncated,
+	};
 };
