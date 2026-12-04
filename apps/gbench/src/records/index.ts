@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type {
 	ActivityRow,
+	GraphMark,
 	GraphServingState,
 	ReachabilityState,
 	RunCheckpoint,
@@ -205,6 +206,7 @@ function readsOf(database: Database, folder: string) {
 					act: number;
 					graph_id: string | null;
 					run: string | null;
+					mark: string | null;
 					text: string;
 				},
 				[number, number]
@@ -217,6 +219,13 @@ function readsOf(database: Database, folder: string) {
 				act: row.act === 1,
 				graphId: orUndefined(row.graph_id),
 				run: orUndefined(row.run),
+				// NULL leaves the graph's mark, '' clears it (see-graph#D28).
+				mark:
+					row.mark === null
+						? undefined
+						: row.mark === ""
+							? null
+							: (row.mark as GraphMark),
 				text: row.text,
 			}));
 	const newestSeq = (): number =>
@@ -371,6 +380,12 @@ function open(folder: string, options: RecordsOptions) {
 		throw error;
 	}
 	database.run(RECORDS_TABLES);
+	// Records written before the activity's mark (same sprint, schema 1): the column added.
+	const activityColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(activity)")
+		.all();
+	if (!activityColumns.some((column) => column.name === "mark"))
+		database.run("ALTER TABLE activity ADD COLUMN mark TEXT");
 	const now = () => options.clock().toISOString();
 	const reads = readsOf(database, folder);
 	const upsertState = (
@@ -508,13 +523,14 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, text) VALUES (?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, mark, text) VALUES (?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
 							entry.act ? 1 : 0,
 							entry.graphId ?? null,
 							entry.run ?? null,
+							entry.mark === undefined ? null : (entry.mark ?? ""),
 							entry.text,
 						],
 					).lastInsertRowid,

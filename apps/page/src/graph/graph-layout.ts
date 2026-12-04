@@ -1,0 +1,107 @@
+// The picture laid out by elkjs (PD101): layered, top to bottom, subgraphs as nested boxes.
+import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
+import type { DrawnNode, GraphPicture } from "./graph-drawing";
+
+const elk = new ELK();
+const NODE_HEIGHT = 32;
+const CHAR_WIDTH = 7.5;
+const NODE_PADDING_X = 28;
+const GROUP_PADDING = "[top=30,left=14,bottom=14,right=14]";
+
+export interface PlacedNode extends DrawnNode {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+export interface PlacedEdge {
+	source: string;
+	target: string;
+	conditional: boolean;
+	points: Array<{ x: number; y: number }>;
+}
+
+export interface GraphLayout {
+	nodes: PlacedNode[];
+	edges: PlacedEdge[];
+	width: number;
+	height: number;
+}
+
+export async function layoutOf(picture: GraphPicture): Promise<GraphLayout> {
+	const byId = new Map(picture.nodes.map((node) => [node.id, node]));
+	const elkNodeOf = (node: DrawnNode): ElkNode => {
+		const children = picture.nodes
+			.filter((child) => child.parent === node.id)
+			.map(elkNodeOf);
+		return children.length > 0 || node.isSubgraph
+			? {
+					id: node.id,
+					children,
+					layoutOptions: { "elk.padding": GROUP_PADDING },
+					...(children.length === 0
+						? {
+								width: node.label.length * CHAR_WIDTH + NODE_PADDING_X,
+								height: NODE_HEIGHT,
+							}
+						: {}),
+				}
+			: {
+					id: node.id,
+					width: node.label.length * CHAR_WIDTH + NODE_PADDING_X,
+					height: NODE_HEIGHT,
+				};
+	};
+	const known = new Set(picture.nodes.map((node) => node.id));
+	const graph: ElkNode = {
+		id: "root",
+		layoutOptions: {
+			"elk.algorithm": "layered",
+			"elk.direction": "DOWN",
+			"elk.hierarchyHandling": "INCLUDE_CHILDREN",
+			"elk.layered.spacing.nodeNodeBetweenLayers": "36",
+			"elk.spacing.nodeNode": "24",
+		},
+		children: picture.nodes.filter((node) => !node.parent).map(elkNodeOf),
+		edges: picture.edges
+			.filter((edge) => known.has(edge.source) && known.has(edge.target))
+			.map((edge, index) => ({
+				id: `e${index}`,
+				sources: [edge.source],
+				targets: [edge.target],
+			})),
+	};
+	const laid = await elk.layout(graph);
+	const nodes: PlacedNode[] = [];
+	const place = (elkNode: ElkNode, offsetX: number, offsetY: number) => {
+		const x = offsetX + (elkNode.x ?? 0);
+		const y = offsetY + (elkNode.y ?? 0);
+		const drawn = byId.get(elkNode.id);
+		if (drawn)
+			nodes.push({
+				...drawn,
+				x,
+				y,
+				width: elkNode.width ?? 0,
+				height: elkNode.height ?? 0,
+			});
+		for (const child of elkNode.children ?? []) place(child, x, y);
+	};
+	for (const child of laid.children ?? []) place(child, 0, 0);
+	const edges: PlacedEdge[] = (laid.edges ?? []).map((edge, index) => {
+		const served = picture.edges.filter(
+			(each) => known.has(each.source) && known.has(each.target),
+		)[index];
+		const section = edge.sections?.[0];
+		return {
+			source: served?.source ?? "",
+			target: served?.target ?? "",
+			conditional: served?.conditional ?? false,
+			points: section
+				? [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]
+				: [],
+		};
+	});
+	return { nodes, edges, width: laid.width ?? 0, height: laid.height ?? 0 };
+}

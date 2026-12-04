@@ -10,9 +10,10 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
+		"@graph-bench/contracts": "workspace:*",
+		"elkjs": "^0.12.2",
 		"react": "^19",
-		"react-dom": "^19",
-		"@graph-bench/contracts": "workspace:*"
+		"react-dom": "^19"
 	},
 	"devDependencies": {
 		"@types/react": "^19",

@@ -165,8 +165,13 @@ export interface ActivityRow {
 	act: boolean;
 	graphId?: string;
 	run?: string;
+	/** The mark the row sets on its graph (see-graph#D28); null clears it; absent leaves it. */
+	mark?: GraphMark | null;
 	text: string;
 }
+
+/** A graph's mark in the sidebar, the strongest first (see-graph#D4). */
+export type GraphMark = "down" | "interrupted" | "running" | "new";
 
 /** One message of `GET /api/live` (SSE): the records' newest seq. */
 export interface LiveMessage {

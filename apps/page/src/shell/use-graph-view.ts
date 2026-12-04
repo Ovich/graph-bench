@@ -1,0 +1,83 @@
+// What the Graph tool shows: the graph's structure, live (see-graph#D6), its runs and the picked run, refetched at each live seq.
+import type { RunDetail, RunSummary } from "@graph-bench/contracts";
+import { useEffect, useState } from "react";
+import type { ServedGraph } from "../graph";
+
+export interface GraphView {
+	served: ServedGraph | null;
+	structureProblem?: string;
+	runs: RunSummary[];
+	run?: RunDetail;
+}
+
+async function readJson<T>(path: string): Promise<T | { problem: string }> {
+	try {
+		const response = await fetch(path);
+		if (!response.ok) return { problem: await response.text() };
+		return (await response.json()) as T;
+	} catch (error) {
+		return { problem: String(error) };
+	}
+}
+const isProblem = (value: unknown): value is { problem: string } =>
+	typeof value === "object" && value !== null && "problem" in value;
+
+/** `structureKey` changes when the graph's server comes back, so its structure is read again. */
+export function useGraphView(
+	graphId: string | undefined,
+	runName: string | undefined,
+	liveSeq: number,
+	structureKey: string,
+): GraphView {
+	const [view, setView] = useState<GraphView>({ served: null, runs: [] });
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `structureKey` asks for the structure again when the server comes back.
+	useEffect(() => {
+		if (!graphId) return;
+		let current = true;
+		setView((held) => (held.served ? { served: null, runs: held.runs } : held));
+		readJson<ServedGraph>(
+			`/api/graphs/${encodeURIComponent(graphId)}/structure`,
+		).then((served) => {
+			if (!current) return;
+			setView((held) =>
+				isProblem(served)
+					? {
+							...held,
+							served: held.served,
+							structureProblem: held.served ? undefined : served.problem,
+						}
+					: { ...held, served, structureProblem: undefined },
+			);
+		});
+		return () => {
+			current = false;
+		};
+	}, [graphId, structureKey]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the runs again (see-graph#D25).
+	useEffect(() => {
+		if (!graphId) return;
+		let current = true;
+		(async () => {
+			const runs = await readJson<RunSummary[]>(
+				`/api/runs?graph=${encodeURIComponent(graphId)}`,
+			);
+			const list = isProblem(runs) ? [] : runs;
+			const name = runName ?? list[0]?.name;
+			const run = name
+				? await readJson<RunDetail>(
+						`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(name)}`,
+					)
+				: undefined;
+			if (current)
+				setView((held) => ({
+					...held,
+					runs: list,
+					run: run && !isProblem(run) ? run : undefined,
+				}));
+		})();
+		return () => {
+			current = false;
+		};
+	}, [graphId, runName, liveSeq]);
+	return view;
+}

@@ -226,3 +226,92 @@
 		display: none;
 	}
 }
+
+/* see-graph#D27: the follow state, the tool tabs, the graphs' marks and states. */
+.tb .follow {
+	font: 12px var(--sans);
+	color: var(--wait);
+	white-space: nowrap;
+}
+.tb .follow.on {
+	color: var(--faint);
+}
+.toolbar {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 0 20px;
+	border-bottom: 1px solid var(--line);
+}
+.tabs {
+	display: flex;
+	gap: 2px;
+}
+.tab {
+	padding: 9px 12px 8px;
+	font: 500 13px var(--sans);
+	color: var(--mute);
+	border-bottom: 2px solid transparent;
+}
+.tab.on {
+	color: var(--ink);
+	border-bottom-color: var(--acc);
+}
+.tab.off {
+	color: var(--faint);
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+.sb button.g {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: calc(100% - 16px);
+	border: 0;
+	background: none;
+	text-align: left;
+	cursor: pointer;
+	font: 12.5px var(--mono);
+}
+.sb button.g:hover {
+	color: var(--ink);
+	background: var(--hov);
+}
+.sb button.g.on {
+	background: var(--sel);
+	color: var(--ink);
+}
+.sb .g .gname {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.gmark {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: none;
+}
+.gmark.running {
+	border: 2px solid var(--acc);
+	box-sizing: border-box;
+}
+.gmark.interrupted {
+	background: var(--wait);
+}
+.gmark.down {
+	background: var(--err);
+}
+.gmark.new {
+	background: var(--acc);
+}
+.srv .sst {
+	margin-left: auto;
+	color: var(--wait);
+	font-size: 10.5px;
+	white-space: normal;
+}
+.note {
+	color: var(--faint);
+	font-size: 12px;
+}

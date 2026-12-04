@@ -1,0 +1,56 @@
+/* The run picker and the summary strip, from the prototype v17. */
+.sumstrip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 22px;
+	padding: 12px 20px;
+	border-bottom: 1px solid var(--line);
+	font: 13px var(--sans);
+	color: var(--ink);
+}
+.sumstrip > span {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+}
+.sumstrip i {
+	font: 500 11px var(--sans);
+	color: var(--faint);
+	font-style: normal;
+}
+.sumstrip b {
+	font-weight: 600;
+}
+.sumstrip code {
+	font-size: 12px;
+	color: var(--err);
+}
+.sumstrip .st-success {
+	color: var(--ok);
+}
+.sumstrip .st-error {
+	color: var(--err);
+}
+.sumstrip .st-interrupted {
+	color: var(--wait);
+}
+.sumstrip .st-running {
+	color: var(--acc);
+}
+.run-picker {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font: 12px var(--sans);
+	color: var(--mute);
+}
+.run-picker select {
+	font: 12px var(--mono);
+	color: var(--ink);
+	background: var(--card);
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	padding: 2px 6px;
+}

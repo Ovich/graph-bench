@@ -1,16 +1,55 @@
-import type { InstanceState } from "@graph-bench/contracts";
+import type {
+	ActivityRow,
+	AgentServerState,
+	GraphMark,
+	GraphServingState,
+	InstanceState,
+} from "@graph-bench/contracts";
+import { GraphTool } from "../graph";
+import { RunPicker, SummaryStrip } from "../runs";
 import { useThemeToggle } from "../theme";
 import { useBenchConnection } from "./use-bench-connection";
+import { useGraphView } from "./use-graph-view";
+import { useLiveSeq } from "./use-live-seq";
+import { usePageAttention } from "./use-page-attention";
 import "./app-shell.css";
 
-/** The page's frame as the prototype v16 draws it: top bar, sidebar, content, Activity line (grounding#D20). */
+/** The page's frame as the prototype v17 draws it: top bar, sidebar, the tools, Activity (see-graph#D27). */
 export function AppShell() {
-	const { lastState, disconnected } = useBenchConnection();
+	const liveSeq = useLiveSeq();
+	const { lastState, disconnected } = useBenchConnection(liveSeq);
 	const { theme, toggleTheme } = useThemeToggle();
+	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
+	const firstGraph = graphs.map((graph) => graph.graph_id).sort()[0];
+	const { page, rows, show } = usePageAttention(liveSeq, firstGraph);
+	const shownGraph = graphs.find(
+		(graph) => graph.graph_id === page.shown?.graphId,
+	);
+	const view = useGraphView(
+		page.shown?.graphId,
+		page.shown?.run,
+		liveSeq,
+		`${shownGraph?.state ?? ""}`,
+	);
+	const projectName = lastState?.project.name ?? "";
+	const runName = page.shown?.run ?? view.run?.name;
 	return (
 		<div className="app" data-testid="app-shell">
-			<TopBar state={lastState} theme={theme} onToggleTheme={toggleTheme} />
-			<Sidebar state={lastState} />
+			<TopBar
+				state={lastState}
+				address={[projectName, page.shown?.graphId, runName]
+					.filter(Boolean)
+					.join("/")}
+				following={page.following}
+				theme={theme}
+				onToggleTheme={toggleTheme}
+			/>
+			<Sidebar
+				state={lastState}
+				marks={page.marks}
+				shownGraph={page.shown?.graphId}
+				onShow={(graphId) => show({ graphId })}
+			/>
 			<main className="main">
 				{disconnected && (
 					<div
@@ -23,15 +62,71 @@ export function AppShell() {
 						every 2 s.
 					</div>
 				)}
-				<NoGraphYet />
+				{page.shown ? (
+					<>
+						<ToolBar
+							runs={view.runs}
+							picked={runName}
+							onPick={(run) =>
+								show({ graphId: page.shown?.graphId ?? "", run })
+							}
+						/>
+						{shownGraph &&
+							shownGraph.state !== undefined &&
+							shownGraph.state !== "up" && (
+								<div className="banner" data-testid="graph-state-banner">
+									{stateWords(
+										shownGraph.state,
+										serverOf(lastState, shownGraph.graph_id)?.url ?? "",
+									)}
+								</div>
+							)}
+						{view.run && <SummaryStrip run={view.run} />}
+						<GraphTool
+							served={view.served}
+							structureProblem={view.structureProblem}
+							run={view.run}
+						/>
+					</>
+				) : (
+					<NoGraphYet />
+				)}
 			</main>
-			<ActivityLine />
+			<ActivityLine rows={rows} />
 		</div>
 	);
 }
 
+const serverOf = (
+	state: InstanceState | null,
+	graphId: string,
+): AgentServerState | undefined =>
+	state?.servers.find((server) =>
+		server.graphs.some((graph) => graph.graph_id === graphId),
+	);
+
+/** A server's or a graph's state in words (see-graph#D12). */
+function stateWords(state: GraphServingState, url: string): string {
+	switch (state) {
+		case "up":
+			return "up";
+		case "reloading":
+			return "reloading";
+		case "cant-reach":
+			return `can't reach ${url}: stopped, moved, or a graph failed to import`;
+		case "unhealthy":
+			return "unhealthy";
+		case "needs-credentials":
+			return "needs credentials: set GBENCH_ATTACH_AUTHORIZATION, then gbench --stop and gbench";
+		case "gone":
+			return `not served by ${url} any more`;
+	}
+}
+
 function TopBar(props: {
 	state: InstanceState | null;
+	address: string;
+	following: boolean;
 	theme: string;
 	onToggleTheme: () => void;
 }) {
@@ -46,9 +141,16 @@ function TopBar(props: {
 			<div
 				className="addr"
 				title="the canonical address, to paste to the agent"
+				data-testid="address-bar"
 			>
 				<span className="f">gbench://</span>
-				<b>{projectName.toLowerCase()}</b>
+				<b>{props.address}</b>
+			</div>
+			<div
+				className={props.following ? "follow on" : "follow"}
+				data-testid="follow-state"
+			>
+				{props.following ? "following" : "paused · f to follow"}
 			</div>
 			<button
 				type="button"
@@ -68,7 +170,41 @@ function TopBar(props: {
 	);
 }
 
-function Sidebar(props: { state: InstanceState | null }) {
+function ToolBar(props: {
+	runs: InstanceState["runs"];
+	picked?: string;
+	onPick: (run: string) => void;
+}) {
+	return (
+		<div className="toolbar">
+			<div className="tabs">
+				<span className="tab on">Graph</span>
+				{["Calls", "Cost", "Cache"].map((tool) => (
+					<span
+						key={tool}
+						className="tab off"
+						aria-disabled="true"
+						title="not built yet"
+					>
+						{tool}
+					</span>
+				))}
+			</div>
+			<RunPicker
+				runs={props.runs}
+				picked={props.picked}
+				onPick={props.onPick}
+			/>
+		</div>
+	);
+}
+
+function Sidebar(props: {
+	state: InstanceState | null;
+	marks: Record<string, GraphMark>;
+	shownGraph?: string;
+	onShow: (graphId: string) => void;
+}) {
 	const servers = props.state?.servers ?? [];
 	return (
 		<nav className="sb">
@@ -88,15 +224,33 @@ function Sidebar(props: { state: InstanceState | null }) {
 				</div>
 			)}
 			{servers.map((server) => (
-				<div key={server.url}>
+				<div key={server.url} data-testid="sidebar-server">
 					<div className="srv">
 						<span className={server.up ? "dot" : "dot off"} />
 						{server.url} · {server.language}
+						{server.state && server.state !== "up" && (
+							<span className="sst" data-testid="server-state">
+								{stateWords(server.state, server.url)}
+							</span>
+						)}
 					</div>
 					{server.graphs.map((graph) => (
-						<div className="g" key={graph.graph_id}>
-							{graph.name}
-						</div>
+						<button
+							type="button"
+							className={graph.graph_id === props.shownGraph ? "g on" : "g"}
+							key={graph.graph_id}
+							data-testid={`sidebar-graph-${graph.graph_id}`}
+							onClick={() => props.onShow(graph.graph_id)}
+						>
+							<span className="gname">{graph.name}</span>
+							{props.marks[graph.graph_id] && (
+								<span
+									className={`gmark ${props.marks[graph.graph_id]}`}
+									data-testid={`mark-${graph.graph_id}`}
+									title={props.marks[graph.graph_id]}
+								/>
+							)}
+						</button>
 					))}
 				</div>
 			))}
@@ -141,12 +295,15 @@ function ExperimentsIcon() {
 	);
 }
 
-function ActivityLine() {
+function ActivityLine(props: { rows: ActivityRow[] }) {
+	const last = props.rows[props.rows.length - 1];
 	return (
 		<footer className="con">
 			<div className="ch">
 				<b>Activity</b>
-				<span className="lastcmd" />
+				<span className="lastcmd" data-testid="activity-last">
+					{last?.text ?? ""}
+				</span>
 			</div>
 		</footer>
 	);

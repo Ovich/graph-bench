@@ -1,0 +1,72 @@
+// Attention's table (see-graph#D4, #D28): acts move a following page, events only mark, the strongest mark wins.
+import { expect, test } from "bun:test";
+import type { ActivityRow } from "@graph-bench/contracts";
+import { Attention, type PageState } from ".";
+
+const row = (fields: Partial<ActivityRow>): ActivityRow => ({
+	seq: 1,
+	at: "2026-12-04T00:00:00Z",
+	kind: "verb",
+	act: false,
+	text: "",
+	...fields,
+});
+const following: PageState = {
+	following: true,
+	shown: { graphId: "agent_js" },
+	marks: {},
+};
+const paused: PageState = { ...following, following: false };
+
+test.each([
+	[
+		"an act on a following page goes to its run and marks",
+		row({ act: true, graphId: "review_js", run: "r1", mark: "running" }),
+		following,
+		{
+			goTo: { graphId: "review_js", run: "r1" },
+			mark: { graphId: "review_js", mark: "running" },
+		},
+	],
+	[
+		"an event only marks",
+		row({ kind: "event", graphId: "review_py", run: "r2", mark: "running" }),
+		following,
+		{ mark: { graphId: "review_py", mark: "running" } },
+	],
+	[
+		"an act on a paused page only marks",
+		row({ act: true, graphId: "review_js", run: "r1", mark: "interrupted" }),
+		paused,
+		{ mark: { graphId: "review_js", mark: "interrupted" } },
+	],
+	[
+		"a weaker mark keeps the stronger",
+		row({ kind: "event", graphId: "agent_js", mark: "running" }),
+		{ ...following, marks: { agent_js: "down" } },
+		{ mark: { graphId: "agent_js", mark: "down" } },
+	],
+	[
+		"a stronger mark replaces",
+		row({ kind: "event", graphId: "agent_js", mark: "down" }),
+		{ ...following, marks: { agent_js: "interrupted" } },
+		{ mark: { graphId: "agent_js", mark: "down" } },
+	],
+	[
+		"a clear clears",
+		row({ kind: "event", graphId: "agent_js", mark: null }),
+		{ ...following, marks: { agent_js: "down" } },
+		{ mark: { graphId: "agent_js", mark: null } },
+	],
+	["a row with no graph does nothing", row({ act: true }), following, {}],
+] as const)("%s", (_, event, page, outcome) => {
+	expect(Attention.on(event, page)).toEqual(outcome);
+});
+
+test("a graph shown loses its new mark", () => {
+	const page = Attention.apply(
+		{ ...following, marks: { review_js: "new" } },
+		{ goTo: { graphId: "review_js" } },
+	);
+	expect(page.marks).toEqual({});
+});

@@ -26,6 +26,8 @@ const featureFoldersByApp: Record<string, string[]> = {
 		"shell",
 		"theme",
 		"graph",
+		"runs",
+		"attention",
 		"calls",
 		"cost",
 		"cache",

@@ -9,6 +9,7 @@ import {
 import pageHtml from "@graph-bench/page/src/index.html";
 import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
 import packageJson from "../../package.json";
+import { Discovery } from "../discovery";
 import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 import { answerVerb } from "./control-api";
 import {
@@ -73,7 +74,7 @@ export function servePage(options: PageServerOptions) {
 	const instance = { port, startedAt, version: packageJson.version };
 	/** A read API route: our Host and a page session, else refused. */
 	const forPage =
-		<R extends Request>(answer: (request: R) => Response) =>
+		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
 		(request: R) => {
 			if (!hostIsOurs(request)) return refusedHost();
 			if (!hasSession(request))
@@ -122,6 +123,23 @@ export function servePage(options: PageServerOptions) {
 					request.params.graphId ?? "",
 					request.params.run ?? "",
 				),
+			),
+			"/api/graphs/:graphId/structure": forPage(
+				async (request: Bun.BunRequest<string>) => {
+					const graphId = request.params.graphId ?? "";
+					// Live from the graph's server, never stored (see-graph#D6, #D25).
+					const drawing = await Discovery.structure(
+						Discovery.open(records, options.verbContext),
+						graphId,
+					).catch(() => null);
+					if (drawing === undefined)
+						return new Response(`no graph ${graphId}`, { status: 404 });
+					if (drawing === null)
+						return new Response(`${graphId}'s server did not answer`, {
+							status: 502,
+						});
+					return Response.json(drawing);
+				},
 			),
 			"/api/activity": forPage((request) =>
 				activityResponse(records, new URL(request.url)),

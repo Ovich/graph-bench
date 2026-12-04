@@ -1,0 +1,38 @@
+// The run picker (see-graph#D27): a graph's runs, newest first, each with who started it.
+import type { RunSummary } from "@graph-bench/contracts";
+
+const timeOf = (iso: string) =>
+	new Date(iso).toLocaleTimeString([], { hour12: false });
+
+export function RunPicker(props: {
+	runs: RunSummary[];
+	picked?: string;
+	onPick: (run: string) => void;
+}) {
+	if (props.runs.length === 0)
+		return (
+			<span className="run-picker none" data-testid="run-picker">
+				no run yet:{" "}
+				<span className="mono">
+					gbench run &lt;graph_id&gt; --input '@example'
+				</span>
+			</span>
+		);
+	return (
+		<label className="run-picker" data-testid="run-picker">
+			<span className="f">run</span>
+			<select
+				value={props.picked ?? ""}
+				onChange={(event) => props.onPick(event.target.value)}
+			>
+				{props.runs.map((run) => (
+					<option key={run.name} value={run.name}>
+						{run.name} · {timeOf(run.startedAt)} ·{" "}
+						{run.threadStatus === "interrupted" ? "interrupted" : run.status}
+						{run.byBench ? "" : ` · started by ${run.startedBy}`}
+					</option>
+				))}
+			</select>
+		</label>
+	);
+}

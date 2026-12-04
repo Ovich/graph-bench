@@ -1,0 +1,146 @@
+/* The Graph tool, from the prototype v17's graph and timeline rules; its colours from theme/. */
+.graph-tool {
+	padding: 14px 20px 24px;
+}
+.graph-picture {
+	display: block;
+	margin: 8px auto 16px;
+	max-width: 100%;
+	height: auto;
+}
+.graph-picture .subgraph rect {
+	fill: color-mix(in srgb, var(--line) 30%, transparent);
+	stroke: var(--line2);
+	stroke-dasharray: 4 3;
+}
+.graph-picture .subgraph text {
+	fill: var(--mute);
+	font: 500 11px var(--mono);
+}
+.graph-picture .node rect {
+	fill: var(--card);
+	stroke: var(--line2);
+	stroke-width: 1.2;
+}
+.graph-picture .node text {
+	fill: var(--ink);
+	font: 550 12.5px var(--sans);
+}
+.graph-picture .node.term rect {
+	fill: var(--bg);
+}
+.graph-picture .node.term text {
+	fill: var(--faint);
+	font-weight: 400;
+	font-size: 11px;
+}
+.graph-picture .node.from-run rect {
+	stroke-dasharray: 3 3;
+}
+.graph-picture .node.ran rect {
+	stroke: var(--ok);
+}
+.graph-picture .node.running rect {
+	stroke: var(--acc);
+	stroke-width: 2;
+	animation: node-pulse 1s infinite;
+}
+.graph-picture .node.interrupted rect {
+	stroke: var(--wait);
+	stroke-width: 2;
+	fill: color-mix(in srgb, var(--wait) 12%, var(--card));
+}
+.graph-picture .node.failed rect {
+	stroke: var(--err);
+	stroke-width: 2;
+}
+.graph-picture .edge {
+	fill: none;
+	stroke: var(--line2);
+	stroke-width: 1.4;
+}
+.graph-picture .edge.cond {
+	stroke-dasharray: 4 4;
+}
+.graph-picture .arrowhead {
+	fill: var(--line2);
+}
+@keyframes node-pulse {
+	50% {
+		stroke-opacity: 0.4;
+	}
+}
+.wait {
+	border-left: 2px solid var(--wait);
+	padding: 6px 12px;
+	margin: 0 0 12px;
+	background: color-mix(in srgb, var(--wait) 7%, transparent);
+	font-size: 13px;
+}
+.wait pre {
+	margin: 4px 0;
+	font: 11.5px / 1.5 var(--mono);
+	white-space: pre-wrap;
+}
+.wait .resume-line {
+	display: inline-block;
+	margin-top: 4px;
+	padding: 2px 8px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	font: 12px var(--mono);
+	user-select: all;
+}
+.tl {
+	font: 11.5px var(--mono);
+}
+.tlh {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 12px 0 6px;
+	font: 600 12px var(--sans);
+	color: var(--mute);
+}
+.tlh-n {
+	font-weight: 400;
+	color: var(--faint);
+}
+.tl-ns {
+	padding: 4px 0 2px;
+	color: var(--faint);
+}
+.tl-row {
+	display: grid;
+	grid-template-columns: 210px 1fr;
+	align-items: center;
+	height: 20px;
+}
+.tl-row:hover {
+	background: var(--hov);
+}
+.tl-row .lab {
+	color: var(--mute);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.tl-row .lane {
+	position: relative;
+	height: 12px;
+	border-bottom: 1px solid var(--line);
+}
+.tl-row .bar {
+	position: absolute;
+	top: 0;
+	height: 12px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--ok) 45%, transparent);
+}
+.tl-row .bar.open {
+	background: color-mix(in srgb, var(--acc) 45%, transparent);
+}
+.tl-row .bar.failed {
+	background: var(--err);
+}
