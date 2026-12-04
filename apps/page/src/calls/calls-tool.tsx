@@ -40,6 +40,8 @@ export function CallsTool(props: {
 	openedNumber?: string;
 	following: boolean;
 	onOpen: (callNumber: string | undefined) => void;
+	/** Opens one of the call's labs on the Experiments screen (call-labs#D27). */
+	onOpenLab?: (name: string) => void;
 }) {
 	const [order, setOrder] = useState<CallsOrder>("as-sent");
 	const [filter, setFilter] = useState("");
@@ -169,7 +171,10 @@ export function CallsTool(props: {
 											{isOpen && (
 												<tr className="exp">
 													<td colSpan={7}>
-														<OpenedCallView opened={props.opened} />
+														<OpenedCallView
+															opened={props.opened}
+															onOpenLab={props.onOpenLab}
+														/>
 													</td>
 												</tr>
 											)}
@@ -385,11 +390,14 @@ function countsOf(rows: CallRow[]): { calls: number; tools: number } {
 }
 
 /** The call asked for, or the state of its reading: never another call's content, never a wait without an end (V4-2). */
-export function OpenedCallView(props: { opened?: OpenedCall }) {
+export function OpenedCallView(props: {
+	opened?: OpenedCall;
+	onOpenLab?: (name: string) => void;
+}) {
 	const opened = props.opened ?? { reading: "pending" };
 	switch (opened.reading) {
 		case "done":
-			return <CallView call={opened.detail} />;
+			return <CallView call={opened.detail} onOpenLab={props.onOpenLab} />;
 		case "pending":
 			return (
 				<div className="f call-reading" data-testid="call-reading">

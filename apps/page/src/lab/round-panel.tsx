@@ -1,0 +1,332 @@
+// A round's panel (call-labs#D26, v17's round pane): its header, the context folded to its change summary
+// (`StepContext`: changes · whole · raw, the Parameters card, the blocks against the parent), an ask's exchange
+// (`AskExchange`), and the replies newest first, as read or whole, with find and `FoldAll` (`AskReply` for an ask).
+import type {
+	LabContext,
+	LabDetail,
+	LabRound,
+	LabTry,
+} from "@graph-bench/contracts";
+import { useState } from "react";
+import { type ContextBlock, ContextBlocks } from "../calls";
+import { dollarsOf } from "../lib/amount-words";
+import { lineDiffOf } from "../lib/line-diff";
+import { useReadJson } from "../lib/use-read-json";
+import { CallOfLab } from "./call-of-lab";
+import { readPathsOf, valueAtPath } from "./reply-reading";
+
+type ContextMode = "changes" | "whole" | "raw";
+type ReplyMode = "as read" | "whole";
+
+export function RoundPanel(props: {
+	lab: LabDetail;
+	round: LabRound;
+	liveSeq: number;
+	onOpenCall: (address: string) => void;
+}) {
+	const { lab, round } = props;
+	const variant = lab.variants.find((each) => each.name === round.variant);
+	const readPaths = readPathsOf(lab.reads, round.variant);
+	const [replyMode, setReplyMode] = useState<ReplyMode>("as read");
+	const shownMode: ReplyMode = readPaths.length ? replyMode : "whole";
+	return (
+		<section
+			className="rpane"
+			aria-label="round"
+			data-testid="round-panel"
+			data-round={`${round.variant}#${round.round}`}
+		>
+			<div className="rphd">
+				<b className="rpname" data-testid="round-variant">
+					v:{round.variant}
+					{round.kind === "ask" && <span className="tlk">ask</span>}
+				</b>
+				<span className="rpback">
+					←{" "}
+					<CallOfLab
+						source={lab.source}
+						onOpenCall={props.onOpenCall}
+						className="rpcall"
+					/>
+				</span>
+				{variant?.parent && (
+					<span className="rpfrom" data-testid="round-parent">
+						from {variant.parent}
+					</span>
+				)}
+				{lab.model && <code className="rpmodel">{lab.model}</code>}
+				<span className="grow" />
+				{readPaths.length > 0 && (
+					<Segments
+						modes={["as read", "whole"]}
+						mode={shownMode}
+						onMode={setReplyMode}
+						testId="reply-mode"
+					/>
+				)}
+			</div>
+			<div className="rpscroll">
+				<RoundContext
+					lab={lab}
+					variant={round.variant}
+					liveSeq={props.liveSeq}
+				/>
+				{round.kind === "ask" ? (
+					<AskExchange round={round} />
+				) : (
+					<Replies tries={round.tries} mode={shownMode} readPaths={readPaths} />
+				)}
+			</div>
+		</section>
+	);
+}
+
+function Segments<Mode extends string>(props: {
+	modes: Mode[];
+	mode: Mode;
+	onMode: (mode: Mode) => void;
+	testId: string;
+}) {
+	return (
+		<span className="seg" data-testid={props.testId}>
+			{props.modes.map((mode) => (
+				<button
+					type="button"
+					key={mode}
+					className={mode === props.mode ? "on" : ""}
+					aria-pressed={mode === props.mode}
+					onClick={() => props.onMode(mode)}
+				>
+					{mode}
+				</button>
+			))}
+		</span>
+	);
+}
+
+/** "system[0] · text, messages[2].content[0] · whitespace only", or what the context is when nothing changed. */
+function changeSummaryOf(
+	context: LabContext | undefined,
+	isBaseline: boolean,
+): string {
+	if (!context) return "reading…";
+	const changed = context.blocks.filter((block) => block.change);
+	if (changed.length === 0)
+		return isBaseline
+			? `the call's context · ${context.blocks.length} blocks`
+			: `unchanged from ${context.parent ?? "its parent"}`;
+	return changed
+		.map((block) => `${block.address} · ${block.change}`)
+		.join(", ");
+}
+
+/** The context, folded to its change summary (v17 `StepContext`). */
+function RoundContext(props: {
+	lab: LabDetail;
+	variant: string;
+	liveSeq: number;
+}) {
+	const reading = useReadJson<LabContext>(
+		`/api/labs/${encodeURIComponent(props.lab.name)}/variants/${encodeURIComponent(props.variant)}/context`,
+		props.liveSeq,
+	);
+	const context = reading && "value" in reading ? reading.value : undefined;
+	const [mode, setMode] = useState<ContextMode>("changes");
+	const changed = context?.blocks.filter((block) => block.change) ?? [];
+	const shownMode: ContextMode =
+		mode === "changes" && changed.length === 0 ? "whole" : mode;
+	return (
+		<details className="xpcard" data-testid="round-context">
+			<summary>
+				<b>Context</b>
+				<span className="f" data-testid="context-change-summary">
+					{reading && "problem" in reading
+						? `could not be read (${reading.problem})`
+						: changeSummaryOf(context, props.variant === props.lab.name)}
+				</span>
+			</summary>
+			{context && (
+				<div className="xpbody">
+					<Segments
+						modes={["changes", "whole", "raw"]}
+						mode={shownMode}
+						onMode={setMode}
+						testId="context-mode"
+					/>
+					<ParametersCard context={context} />
+					{shownMode === "raw" ? (
+						<pre className="rawctx" data-testid="context-raw">
+							{JSON.stringify(
+								{ ...context.parameters, blocks: context.blocks },
+								null,
+								2,
+							)}
+						</pre>
+					) : (
+						<div className="xc">
+							<ContextBlocks
+								blocks={shownMode === "changes" ? changed : context.blocks}
+								diff={(block) => <TextDiff block={block} />}
+							/>
+						</div>
+					)}
+				</div>
+			)}
+		</details>
+	);
+}
+
+function ParametersCard(props: { context: LabContext }) {
+	const entries = Object.entries(props.context.parameters);
+	return (
+		<details className="xpcard params" data-testid="round-parameters">
+			<summary>
+				<b>Parameters</b>
+				<span className="f">
+					{entries.length} keys
+					{props.context.missing.length > 0 &&
+						` · not sent: ${props.context.missing.join(", ")}`}
+				</span>
+			</summary>
+			<dl>
+				{entries.map(([key, value]) => (
+					<div key={key}>
+						<dt>{key}</dt>
+						<dd>{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+					</div>
+				))}
+			</dl>
+		</details>
+	);
+}
+
+/** A changed block's text against its parent's, line by line. */
+function TextDiff(props: { block: ContextBlock }) {
+	const lines = lineDiffOf(props.block.parentText ?? "", props.block.text);
+	return (
+		<pre className="tdiff" data-testid="block-diff">
+			{lines.map((line, index) => (
+				<span
+					// biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines are its order; equal lines repeat.
+					key={index}
+					className={
+						line.sign === "+" ? "add" : line.sign === "-" ? "del" : "same"
+					}
+				>
+					{line.sign} {line.text}
+					{"\n"}
+				</span>
+			))}
+		</pre>
+	);
+}
+
+const secondsOf = (tryShown: LabTry) =>
+	tryShown.tookMs === undefined
+		? undefined
+		: `${(tryShown.tookMs / 1000).toFixed(1)} s`;
+
+function factsOf(tryShown: LabTry): string {
+	return [
+		`try ${tryShown.n}`,
+		tryShown.status === "sending" ? "sending…" : secondsOf(tryShown),
+		tryShown.status === "answered" ? dollarsOf(tryShown.cost) : undefined,
+		tryShown.status === "failed" ? "failed" : undefined,
+	]
+		.filter(Boolean)
+		.join(" · ");
+}
+
+/** What a try shows: its read paths' values (as read), its reply whole, its error, or that it is still sending. */
+function replyTextOf(
+	tryShown: LabTry,
+	mode: ReplyMode,
+	readPaths: string[],
+): string {
+	if (tryShown.status === "failed") return tryShown.error ?? "failed";
+	if (tryShown.status === "sending") return tryShown.reply ?? "";
+	if (mode === "whole") return tryShown.reply ?? "";
+	return readPaths
+		.map((path) => {
+			const value = valueAtPath(tryShown.response, path);
+			return `${path}: ${typeof value === "string" ? value : JSON.stringify(value)}`;
+		})
+		.join("\n");
+}
+
+function Replies(props: {
+	tries: LabTry[];
+	mode: ReplyMode;
+	readPaths: string[];
+}) {
+	const [find, setFind] = useState("");
+	const [folded, setFolded] = useState(false);
+	const newestFirst = [...props.tries].sort((left, right) => right.n - left.n);
+	return (
+		<section className="xpsec" aria-label="replies">
+			<div className="rphead">
+				<h3>Replies, newest first</h3>
+				<span className="grow" />
+				<input
+					className="pane-find"
+					placeholder="Find in replies"
+					aria-label="find in replies"
+					data-testid="replies-find"
+					value={find}
+					onChange={(event) => setFind(event.target.value)}
+				/>
+				<button
+					type="button"
+					className="rpfold"
+					data-testid="fold-all"
+					onClick={() => setFolded((was) => !was)}
+				>
+					{folded ? "Unfold all" : "Fold all"}
+				</button>
+			</div>
+			<div className="xpreplies">
+				{newestFirst.map((tryShown) => {
+					const text = replyTextOf(tryShown, props.mode, props.readPaths);
+					const hit = !find || text.toLowerCase().includes(find.toLowerCase());
+					return (
+						<details
+							key={tryShown.address}
+							className={`xpreply${hit ? "" : " nohit"} st-${tryShown.status}`}
+							open={!folded}
+							data-testid="reply"
+							data-status={tryShown.status}
+						>
+							<summary className="xpfacts">{factsOf(tryShown)}</summary>
+							<pre>{text}</pre>
+						</details>
+					);
+				})}
+			</div>
+		</section>
+	);
+}
+
+/** An ask's exchange (v17 `AskExchange`, `AskReply`): the question, then the call's answer. */
+function AskExchange(props: { round: LabRound }) {
+	return (
+		<section className="xpsec" aria-label="ask">
+			{props.round.tries.map((ask) => (
+				<div className="askx" key={ask.address} data-testid="ask-exchange">
+					<div className="aq">{ask.question}</div>
+					<div className="aa" data-testid="ask-reply">
+						{ask.status === "failed"
+							? (ask.error ?? "failed")
+							: ask.status === "sending"
+								? "asking…"
+								: ask.reply}
+					</div>
+					<div className="f">
+						{ask.address}
+						{ask.usage && ` · ${ask.usage.output.toLocaleString()} tokens out`}
+						{` · ${dollarsOf(ask.cost)}`}
+					</div>
+				</div>
+			))}
+		</section>
+	);
+}

@@ -25,12 +25,18 @@ interface AttentionOutcome {
 	mark?: { graphId: string; mark: GraphMark | null };
 }
 
+/** A lab's acts name it `lab:<name>` as their graph (call-labs#D15). */
+const LAB_ACT_PREFIX = "lab:";
+
 /** An act moves a following page to its graph and run; an event, or any row on a paused page, only marks. */
 function on(event: ActivityRow, page: PageState): AttentionOutcome {
 	if (event.graphId === undefined) return {};
 	const graphId = event.graphId;
 	const goTo =
 		event.act && page.following ? { graphId, run: event.run } : undefined;
+	// A lab's act (`lab`, `resend`) on a paused page marks the Experiments entry (call-labs D35 (5)).
+	if (event.act && !page.following && graphId.startsWith(LAB_ACT_PREFIX))
+		return { mark: { graphId, mark: "new" } };
 	if (event.mark === undefined) return goTo ? { goTo } : {};
 	// A row's mark is the graph's whole mark now, its writer having kept the strongest (D4): shown as it comes (v4-F14).
 	const mark =

@@ -1,0 +1,51 @@
+// Two texts compared line by line (a longest common subsequence): each line kept, removed or added, in order.
+
+export interface DiffLine {
+	sign: " " | "-" | "+";
+	text: string;
+}
+
+/** Past this many lines on a side, the texts are shown whole, removed then added: the table would be too large. */
+const DIFF_LINES_MAX = 2_000;
+
+export function lineDiffOf(before: string, after: string): DiffLine[] {
+	const left = before.split("\n");
+	const right = after.split("\n");
+	if (left.length > DIFF_LINES_MAX || right.length > DIFF_LINES_MAX)
+		return [
+			...left.map((text) => ({ sign: "-" as const, text })),
+			...right.map((text) => ({ sign: "+" as const, text })),
+		];
+	// common at (i, j): the longest common run of left[i..] and right[j..], one flat table.
+	const width = right.length + 1;
+	const common = new Int32Array((left.length + 1) * width);
+	const at = (i: number, j: number) => common[i * width + j] ?? 0;
+	for (let i = left.length - 1; i >= 0; i--)
+		for (let j = right.length - 1; j >= 0; j--)
+			common[i * width + j] =
+				left[i] === right[j]
+					? at(i + 1, j + 1) + 1
+					: Math.max(at(i + 1, j), at(i, j + 1));
+	const lines: DiffLine[] = [];
+	let i = 0;
+	let j = 0;
+	while (i < left.length || j < right.length) {
+		const kept = left[i];
+		const added = right[j];
+		if (kept !== undefined && kept === added) {
+			lines.push({ sign: " ", text: kept });
+			i++;
+			j++;
+		} else if (
+			kept !== undefined &&
+			(added === undefined || at(i + 1, j) >= at(i, j + 1))
+		) {
+			lines.push({ sign: "-", text: kept });
+			i++;
+		} else {
+			lines.push({ sign: "+", text: added ?? "" });
+			j++;
+		}
+	}
+	return lines;
+}

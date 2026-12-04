@@ -531,3 +531,21 @@ code.whole {
 		display: none;
 	}
 }
+/* The Experiments entry is a button (call-labs#D26). */
+.sb button.xnav {
+	width: calc(100% - 16px);
+	border: 0;
+	background: none;
+	color: var(--mute);
+	font: 13px var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+.sb button.xnav:hover {
+	background: var(--hov);
+	color: var(--ink);
+}
+.sb button.xnav.on {
+	background: var(--sel);
+	color: var(--ink);
+}

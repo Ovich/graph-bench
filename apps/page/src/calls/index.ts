@@ -1,3 +1,4 @@
+export { type ContextBlock, ContextBlocks } from "./call-view";
 export { CallsTool, OpenedCallView } from "./calls-tool";
 export { type NodeCalls, nodeCallsOf } from "./node-calls";
 export { OutcomeTag } from "./outcome-tag";

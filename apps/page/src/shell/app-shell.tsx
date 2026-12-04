@@ -5,12 +5,19 @@ import {
 	type InstanceState,
 	isFailedModelCall,
 } from "@graph-bench/contracts";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { usePageAttention } from "../attention";
 import { CacheTool } from "../cache";
 import { CallsTool, nodeCallsOf, useRunCalls } from "../calls";
 import { CostTool } from "../cost";
 import { GraphTool, useGraphView } from "../graph";
+import {
+	LabsScreen,
+	labAddressOf,
+	labNameOf,
+	useLabList,
+	variantAddressOf,
+} from "../lab";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import {
 	RunFailedBanner,
@@ -36,11 +43,28 @@ export function AppShell() {
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
 	const firstGraph = graphs.map((graph) => graph.graph_id).sort()[0];
 	const { page, rows, show } = usePageAttention(liveSeq, firstGraph);
+	// A lab's place is carried as `lab:<name>` (call-labs#D26); the graph's own reads then read nothing.
+	const labName = labNameOf(page.shown?.graphId);
+	const onLabs = labName !== undefined;
+	const labs = useLabList(liveSeq);
+	const [labRound, setLabRound] = useState<string>();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another lab opens on its newest round.
+	useEffect(() => setLabRound(undefined), [labName]);
+	const shownGraphId = onLabs ? undefined : page.shown?.graphId;
+	const openLab = (name: string) => {
+		setLabRound(undefined);
+		show({ graphId: labAddressOf(name) });
+	};
+	/** `<graph>/<run>/<0001>`: the lab's call, opened in its graph's Calls. */
+	const openCall = (address: string) => {
+		const [graphId = "", run, call] = address.split("/");
+		show({ graphId, run, call });
+	};
 	const shownGraph = graphs.find(
 		(graph) => graph.graph_id === page.shown?.graphId,
 	);
 	const view = useGraphView(
-		page.shown?.graphId,
+		shownGraphId,
 		page.shown?.run,
 		liveSeq,
 		// The structure is read again when the graph's server comes back, moves (a re-point) or changes state (v2-F6).
@@ -54,7 +78,7 @@ export function AppShell() {
 	const runName = page.shown?.run ?? shownRun?.name;
 	const [tool, setTool] = usePageTool();
 	const openedCall = page.shown?.call;
-	const calls = useRunCalls(page.shown?.graphId, runName, openedCall, liveSeq);
+	const calls = useRunCalls(shownGraphId, runName, openedCall, liveSeq);
 	// An address naming a call opens it in the Calls tool (calls#D21); one opened from a Cache row opens there (cost-cache#D20).
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only a newly named call switches the tool.
 	useEffect(() => {
@@ -77,14 +101,23 @@ export function AppShell() {
 		<div className="app" data-testid="app-shell">
 			<TopBar
 				state={lastState}
-				address={[projectName, page.shown?.graphId, runName, openedCall]
-					.filter(Boolean)
-					.join("/")}
-				graphName={page.shown?.graphId}
+				address={
+					onLabs
+						? [
+								projectName,
+								labRound
+									? variantAddressOf(labRound.split("#")[0] ?? "")
+									: labAddressOf(labName),
+							].join("/")
+						: [projectName, page.shown?.graphId, runName, openedCall]
+								.filter(Boolean)
+								.join("/")
+				}
+				graphName={shownGraphId}
 				tool={tool}
 				onTool={setTool}
 				runPicker={
-					page.shown ? (
+					page.shown && !onLabs ? (
 						<RunPicker
 							graphId={page.shown.graphId}
 							runs={pickableRuns}
@@ -120,6 +153,9 @@ export function AppShell() {
 			)}
 			<Sidebar
 				state={lastState}
+				labCount={labs.length}
+				onLabs={onLabs}
+				onExperiments={() => openLab(labName ?? "")}
 				marks={page.marks}
 				shownGraph={page.shown?.graphId}
 				onShow={(graphId) => show({ graphId })}
@@ -136,7 +172,17 @@ export function AppShell() {
 						every 2 s.
 					</div>
 				)}
-				{page.shown ? (
+				{onLabs ? (
+					<LabsScreen
+						labName={labName}
+						liveSeq={liveSeq}
+						following={page.following}
+						round={labRound}
+						onRound={setLabRound}
+						onPickLab={openLab}
+						onOpenCall={openCall}
+					/>
+				) : page.shown ? (
 					<>
 						{shownGraph &&
 							shownGraph.state !== undefined &&
@@ -180,6 +226,7 @@ export function AppShell() {
 										opened={calls.opened}
 										openedNumber={openedCall}
 										following={page.following}
+										onOpenLab={openLab}
 										onOpen={(call) =>
 											show({
 												graphId: shownRun.graphId,
@@ -440,6 +487,9 @@ function NoRunYet(props: { graphId: string; tool: PageTool }) {
 
 function Sidebar(props: {
 	state: InstanceState | null;
+	labCount: number;
+	onLabs: boolean;
+	onExperiments: () => void;
 	marks: Record<string, GraphMark>;
 	shownGraph?: string;
 	onShow: (graphId: string) => void;
@@ -447,14 +497,26 @@ function Sidebar(props: {
 	const servers = props.state?.servers ?? [];
 	return (
 		<nav className="sb">
-			<div
-				className="xnav"
-				title="the project's experiments: steps on any graph's calls"
+			<button
+				type="button"
+				className={props.onLabs ? "xnav on" : "xnav"}
+				title="the project's call labs"
+				data-testid="experiments-entry"
+				onClick={props.onExperiments}
 			>
 				<ExperimentsIcon />
 				<span className="xnl">Experiments</span>
-				<span className="c">0</span>
-			</div>
+				{labMarked(props.marks) && (
+					<span
+						className="gmark new"
+						data-testid="experiments-mark"
+						title="a lab acted on while paused"
+					/>
+				)}
+				<span className="c" data-testid="experiments-count">
+					{props.labCount}
+				</span>
+			</button>
 			{servers.length === 0 && (
 				<div className="empty2" data-testid="sidebar-no-graph">
 					no graph attached yet
@@ -507,6 +569,10 @@ function Sidebar(props: {
 		</nav>
 	);
 }
+
+/** A lab acted on while the page was paused marks the Experiments entry (D35 (5)). */
+const labMarked = (marks: Record<string, GraphMark>): boolean =>
+	Object.keys(marks).some((key) => labNameOf(key) !== undefined);
 
 function NoGraphYet() {
 	return (
