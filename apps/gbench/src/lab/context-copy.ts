@@ -124,6 +124,23 @@ export function contextCopyOf(
 		: { sendable: false, why, headers, body: cut.body, added: cut.added };
 }
 
+/** Writes the copy to `path`; what went wrong, in words, when it could not (v1-F1: refused, never a 500). */
+export function copyWriteFailureOf(
+	path: string,
+	whole: string,
+): string | undefined {
+	const folder = dirname(path);
+	if (!existsSync(folder))
+		return `--out: no folder ${folder}: make it first, or name a file in a folder that exists`;
+	try {
+		writeFileSync(path, whole);
+		return undefined;
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `--out: could not write ${path}: ${why}`;
+	}
+}
+
 /** `gbench show '<call>:<block>' --up-to [--check] [--out <file>]`. */
 export function copiedUpTo(
 	context: LabContext,
@@ -156,15 +173,11 @@ export function copiedUpTo(
 	];
 	if (options.out) {
 		const path = resolve(context.folder, options.out);
-		const folder = dirname(path);
-		if (!existsSync(folder))
-			return refused(
-				context,
-				"show",
-				`--out: no folder ${folder}: make it first, or name a file in a folder that exists`,
-				[`gbench show '${typed}' --up-to --out copy.json`],
-			);
-		writeFileSync(path, whole);
+		const failure = copyWriteFailureOf(path, whole);
+		if (failure)
+			return refused(context, "show", failure, [
+				`gbench show '${typed}' --up-to --out copy.json`,
+			]);
 		lines.push(`written ${path}`);
 	} else lines.push(whole);
 	return answerOf(
