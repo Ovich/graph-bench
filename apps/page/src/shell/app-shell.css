@@ -512,8 +512,9 @@ code.whole {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.tb .run-picker select {
-	max-width: 240px;
+.tb .run-button {
+	max-width: 280px;
+	overflow: hidden;
 	text-overflow: ellipsis;
 }
 @media (max-width: 900px) {
@@ -522,8 +523,8 @@ code.whole {
 	}
 }
 @media (max-width: 1000px) {
-	.tb .run-picker select {
-		max-width: 130px;
+	.tb .run-button {
+		max-width: 160px;
 	}
 	.tab kbd,
 	.tb .inst .f {
