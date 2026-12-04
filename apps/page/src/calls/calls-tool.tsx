@@ -86,6 +86,9 @@ export function CallsTool(props: {
 	return (
 		<div className="calls-tool" data-testid="calls-tool">
 			{fromState && <OutsideRunNote graphId={props.run.graphId} />}
+			{props.run.readFromState && (
+				<ReadFromStateNote after={props.run.readFromState.after} />
+			)}
 			<div className="ctl">
 				<span className="seg">
 					{(["as-sent", "by-node"] as const).map((each) => (
@@ -420,4 +423,15 @@ function emptyWordsOf(callsFrom: CallsFrom): string {
 			throw new Error(`calls from an unknown source: ${String(unknownSource)}`);
 		}
 	}
+}
+
+/** A bench run whose later calls came from its thread's state, the bench having been down while it ran (calls#D35, V4-17). */
+function ReadFromStateNote(props: { after: string | null }) {
+	return (
+		<div className="note" data-testid="calls-read-from-state">
+			{props.after
+				? `calls after ${props.after} read from its state: the bench was down while it ran`
+				: "calls read from its state: the bench was down while it ran"}
+		</div>
+	);
 }
