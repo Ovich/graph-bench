@@ -174,7 +174,17 @@ export function callsResponse(records: Records, params: CallsParams): Response {
 	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
 	if (!records.runs.get(run))
 		return new Response(`no run ${run.graphId}/${run.name}`, { status: 404 });
-	return Response.json(Calls.rows({ records }, run, factsOf(records, run)));
+	const rows = Calls.rows({ records }, run, factsOf(records, run));
+	// call-labs D35 (8): a call with labs carries a `lab` tag, composed here
+	return Response.json(
+		rows.map((row) =>
+			row.n !== undefined &&
+			Lab.ofCall({ records }, { graphId: run.graphId, run: run.name, n: row.n })
+				.length
+				? { ...row, tags: [...row.tags, "lab"] }
+				: row,
+		),
+	);
 }
 
 /** `GET /api/runs/:graphId/:run/calls/:call`: model call `0001`… whole (calls#D23). */
