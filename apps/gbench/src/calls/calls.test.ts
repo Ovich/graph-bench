@@ -296,6 +296,7 @@ test("a bench run closed while the bench was down: its streamed call completed f
 	expect(Calls.runPart(context, held).lines).toContain(
 		"calls read from its state: the bench was down while it ran",
 	);
+	expect(Calls.readFromState(context, held)).toEqual({ after: null });
 });
 
 test("a Python call is matched to its state message by the id chat-events gives at its start (D35, c1-F13)", () => {
@@ -305,4 +306,10 @@ test("a Python call is matched to its state message by the id chat-events gives 
 	};
 	const ended = records.calls.get(run, 1)?.response as { messageId?: string };
 	expect(params.stateMessageIds).toContain(ended.messageId);
+});
+
+test("an outside run still running reads its calls as pending, read when it ends (D18, V4-21)", () => {
+	const running = { byBench: false, status: "running" };
+	expect(Calls.from(running)).toBe("pending");
+	expect(Calls.from({ ...running, status: "success" })).toBe("state");
 });

@@ -7,6 +7,7 @@ import {
 	RunStream,
 	type ServerConnection,
 	ServerRefused,
+	Runs as ServerRuns,
 	type StreamPart,
 	Threads,
 } from "@graph-bench/langgraph";
@@ -284,6 +285,23 @@ export class FollowedRuns {
 		}
 	}
 
+	/**
+	 * When the run ended, as its server says (the run's `updated_at`), so a run closed from its thread after the bench
+	 * was down keeps its true duration (T20, V4-18); the bench's time only when the server gives none.
+	 */
+	private async endedAtOf(
+		server: ServerConnection,
+		run: FollowedRun,
+	): Promise<string> {
+		const held = await ServerRuns.get(server, run.threadId, run.runId).catch(
+			() => undefined,
+		);
+		const at = held?.updated_at ? Date.parse(held.updated_at) : Number.NaN;
+		return Number.isNaN(at)
+			? this.now().toISOString()
+			: new Date(at).toISOString();
+	}
+
 	/** Writes the run's end when its thread says it ended (R14); false while the thread is busy or can't be read. */
 	async end(
 		server: ServerConnection,
@@ -301,7 +319,7 @@ export class FollowedRuns {
 		this.records.runs.update(run, {
 			status: ending.status,
 			threadStatus: ending.threadStatus,
-			endedAt: this.now().toISOString(),
+			endedAt: await this.endedAtOf(server, run),
 			...(ending.interrupt ? { interrupt: ending.interrupt } : {}),
 			...(ending.status === "error" && streamError
 				? { error: streamError }

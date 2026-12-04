@@ -35,6 +35,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		endedAt: run.endedAt,
 		...Calls.summary({ records }, run),
 		callsFrom: Calls.from(run),
+		readFromState: Calls.readFromState({ records }, run),
 	};
 }
 

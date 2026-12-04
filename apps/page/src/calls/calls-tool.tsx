@@ -413,6 +413,8 @@ function emptyWordsOf(callsFrom: CallsFrom): string {
 			return "no model call kept in its state";
 		case "no-state":
 			return "no state kept by the server";
+		case "pending":
+			return "its calls are read from its state when it ends";
 		default: {
 			const unknownSource: never = callsFrom;
 			throw new Error(`calls from an unknown source: ${String(unknownSource)}`);

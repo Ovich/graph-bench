@@ -7,6 +7,7 @@ import type { RunRow } from "../records";
 import { CallFold, type CallsContext, type CallsRun } from "./call-fold";
 import {
 	type RunCallsPart,
+	readFromStateOf,
 	runCallsPart,
 	type ShowOptions,
 	showCallForm,
@@ -65,6 +66,7 @@ export const Calls = {
 		callsFromState(context, run, server),
 	runPart,
 	from: callsFromOf,
+	readFromState: readFromStateOf,
 	show,
 	summary,
 	rows,

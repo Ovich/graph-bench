@@ -104,6 +104,11 @@ function outsideNote(
 ): { lines: string[]; next: string[] } {
 	const from = callsFromOf(run);
 	if (from === "stream") return { lines: [], next: [] };
+	if (from === "pending")
+		return {
+			lines: ["calls: read from its state when it ends"],
+			next: [],
+		};
 	const again = `gbench run ${run.graphId} --input ${run.input === undefined ? "'@example'" : "'@last'"}`;
 	if (rows.length > 0)
 		return {
@@ -126,7 +131,19 @@ function outsideNote(
 
 /** D35: a bench run whose calls were completed from its state says from which call on, and why. */
 function readWhileDownLine(context: CallsContext, run: RunRow): string[] {
-	if (callsFromOf(run) !== "stream") return [];
+	const read = readFromStateOf(context, run);
+	if (!read) return [];
+	return [
+		`calls ${read.after ? `after ${read.after} ` : ""}read from its state: the bench was down while it ran`,
+	];
+}
+
+/** D35, decided here only for the CLI's line and the read API: from which call on a bench run's calls came from state. */
+export function readFromStateOf(
+	context: CallsContext,
+	run: RunRow,
+): { after: string | null } | null {
+	if (callsFromOf(run) !== "stream") return null;
 	// read from state, as recorded on the row: added from it, or a streamed call completed from it (state-calls.ts)
 	const fromState = (call: CallRecord) =>
 		call.source === "state" ||
@@ -134,12 +151,9 @@ function readWhileDownLine(context: CallsContext, run: RunRow): string[] {
 			true;
 	const models = context.records.calls.of(run).filter(isModelCall);
 	const first = models.findIndex(fromState);
-	if (first < 0) return [];
+	if (first < 0) return null;
 	const before = models[first - 1]?.n;
-	const last = before === undefined ? undefined : callNumberOf(before);
-	return [
-		`calls ${last ? `after ${last} ` : ""}read from its state: the bench was down while it ran`,
-	];
+	return { after: before === undefined ? null : callNumberOf(before) };
 }
 
 /** A run's calls for its show: the lines after sprint 2's, their `next:`, and the rows for its JSON. */

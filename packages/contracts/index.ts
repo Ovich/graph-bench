@@ -138,6 +138,12 @@ export interface RunSummary {
 	tools: number;
 	/** Where its calls come from (calls#D18, T14): the bench's stream, the thread's state, or no state kept by the server. */
 	callsFrom: CallsFrom;
+	/**
+	 * D35: a bench run whose calls were (partly) read from its thread's state because the bench was down while it ran;
+	 * `after` the last call read from its stream (`"0001"`), null when the first call was already read from state.
+	 * Null when none was. The CLI's line: "calls after <after> read from its state: the bench was down while it ran".
+	 */
+	readFromState: { after: string | null } | null;
 }
 
 export interface RunTask {
@@ -344,6 +350,6 @@ export function callNumberOf(n: number): string {
 /**
  * Where a run's calls come from (calls#D18): `stream` a run the bench started, followed live; `state` another
  * client's run, read from its thread's state; `no-state` another client's stateless run, which the server keeps no
- * state for, so it has no calls to read.
+ * state for, so it has no calls to read; `pending` another client's run still running, its calls read when it ends.
  */
-export type CallsFrom = "stream" | "state" | "no-state";
+export type CallsFrom = "stream" | "state" | "no-state" | "pending";

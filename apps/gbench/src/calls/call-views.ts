@@ -234,8 +234,10 @@ export function callCountsOf(
 /** Where a run's calls come from (calls#D18), decided here only: the CLI's words and the page's read it. */
 export function callsFromOf(run: {
 	byBench: boolean;
+	status: string;
 	threadStatus?: string;
 }): CallsFrom {
 	if (run.byBench) return "stream";
+	if (run.status === "running" || run.status === "pending") return "pending";
 	return run.threadStatus === "gone" ? "no-state" : "state";
 }
