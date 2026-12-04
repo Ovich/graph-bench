@@ -211,6 +211,7 @@ export class AttachedServers {
 			state: "up",
 		});
 		const attached: AttachedGraph[] = [];
+		const newlyAttached = new Set<string>();
 		const refused: Array<{ graphId: string; attachedFrom: string }> = [];
 		for (const graph of read.graphs) {
 			const known = this.graphRow(graph.graph_id);
@@ -227,14 +228,24 @@ export class AttachedServers {
 			};
 			this.records.graphs.upsert(row);
 			attached.push(row);
-			if (!known)
-				this.records.activity.add({
-					kind: "event",
-					act: false,
-					graphId: graph.graph_id,
-					text: `attached ${graph.graph_id} from ${server.url}`,
-					mark: "new",
-				});
+			if (!known) newlyAttached.add(graph.graph_id);
+		}
+		// Each attach moves a following page to its first graph by graph_id, the first attach and every later one
+		// (see-graph#D28, #D40 (6), v2-F1): that graph's row is an act; the others only mark new.
+		const byGraphId = [...attached].sort((left, right) =>
+			left.graphId < right.graphId ? -1 : 1,
+		);
+		const firstGraphId = byGraphId[0]?.graphId;
+		for (const each of byGraphId) {
+			const isNew = newlyAttached.has(each.graphId);
+			if (!isNew && each.graphId !== firstGraphId) continue;
+			this.records.activity.add({
+				kind: "event",
+				act: each.graphId === firstGraphId,
+				graphId: each.graphId,
+				text: `attached ${each.graphId} from ${server.url}`,
+				...(isNew ? { mark: "new" as const } : {}),
+			});
 		}
 		this.alsoServesByUrl.set(server.url, refused);
 		return { kind: "attached", server, attached, refused };

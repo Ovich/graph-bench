@@ -29,6 +29,15 @@ test.each([
 		},
 	],
 	[
+		"a second attach's first graph, an act, moves a following page and marks it new (v2-F1)",
+		row({ kind: "event", act: true, graphId: "agent_py", mark: "new" }),
+		following,
+		{
+			goTo: { graphId: "agent_py", run: undefined },
+			mark: { graphId: "agent_py", mark: "new" },
+		},
+	],
+	[
 		"an event only marks",
 		row({ kind: "event", graphId: "review_py", run: "r2", mark: "running" }),
 		following,
