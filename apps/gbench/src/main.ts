@@ -16,6 +16,9 @@ async function startOrJoinAnswer(
 	address: string,
 	serverUrl: string | undefined,
 ): Promise<VerbAnswer> {
+	// Records from a newer gbench are refused before an instance starts on them (D10, R3).
+	const refusal = Instance.recordsRefusal(folder);
+	if (refusal) return refusal;
 	const instance = await Instance.startOrJoin(folder);
 	const brief = await Instance.call(folder, "brief", {
 		verb: "brief",
