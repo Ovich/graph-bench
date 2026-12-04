@@ -86,7 +86,10 @@ function unreachableAnswer(
 		context,
 		kind,
 		`can't reach ${url} (${graphId})`,
-		[gbenchLine("attach", graphId, url)],
+		[
+			gbenchLine("attach", graphId, url),
+			"if your server moved: the same with its new URL",
+		],
 		5,
 	);
 }
@@ -144,19 +147,25 @@ export async function inputExampleOf(
 	runs: InstanceRuns,
 	graphId: string,
 ): Promise<
-	{ found: true; value: unknown } | { found: false; schema: unknown }
+	| { found: true; value: unknown; schema?: unknown }
+	| { found: false; schema: unknown }
 > {
 	const recorded = runs.records.runs
 		.list({ graphId, limit: 50 })
 		.find((run) => run.input !== undefined && run.input !== null);
-	if (recorded) return { found: true, value: recorded.input };
 	const schemas = await Discovery.schemas(runs.discovery, graphId).catch(
 		() => undefined,
 	);
+	if (recorded)
+		return {
+			found: true,
+			value: recorded.input,
+			schema: schemas?.input_schema,
+		};
 	const built = exampleFromSchema(schemas?.input_schema);
 	return built === undefined
 		? { found: false, schema: schemas?.input_schema }
-		: { found: true, value: built };
+		: { found: true, value: built, schema: schemas?.input_schema };
 }
 
 const listOf = (flag: string | boolean | undefined) =>
@@ -194,6 +203,23 @@ function waitAnswer(
 		}),
 		interrupted: () => {
 			const interrupt = row?.interrupt;
+			// D20, D21 (v1-F14): its thread was resumed since; the run's end, and the newer run to read
+			if (row && row.threadStatus !== "interrupted") {
+				const newer = runs.records.runs
+					.list({ graphId: run.graphId, limit: RUNS_SCAN_MAX })
+					.find(
+						(each) => each.threadId === row.threadId && each.name !== run.name,
+					);
+				return {
+					text: `${address}  interrupted at ${interrupt?.node ?? "?"}${ran}\n  its thread moved on since${newer ? `: run ${run.graphId}/${newer.name}` : ""}`,
+					next: [
+						gbenchLine(
+							"show",
+							newer ? `${run.graphId}/${newer.name}` : address,
+						),
+					],
+				};
+			}
 			const dynamic = interrupt?.kind === "dynamic";
 			return {
 				text: `${address}  interrupted at ${interrupt?.node ?? "?"} (${interrupt?.kind ?? "?"})${ran}${
@@ -220,6 +246,7 @@ function waitAnswer(
 					run.graphId,
 					runs.discovery.graphRow(run.graphId)?.url ?? "",
 				),
+				"if your server moved: the same with its new URL",
 			],
 		}),
 	};
@@ -237,6 +264,31 @@ function waitAnswer(
 	);
 }
 
+/** D15 (v1-F13): the command as typed, only its label changed; an input read from a file is the agent's to give again. */
+export function sameRunRelabelled(
+	request: VerbRequest,
+	graphId: string,
+	label: string,
+): string {
+	const words = [graphId];
+	for (const [name, value] of Object.entries(request.flags)) {
+		if (name === "label" || name === "json" || name === "help") continue;
+		if (name === "input" && typeof value === "string" && /^\s*[[{]/.test(value))
+			continue;
+		if (value === true) words.push(`--${name}`);
+		else if (typeof value === "string") words.push(`--${name}`, value);
+	}
+	const inlineJson =
+		typeof request.flags.input === "string" &&
+		/^\s*[[{]/.test(request.flags.input);
+	if (
+		(request.inputText !== undefined && request.flags.input === undefined) ||
+		inlineJson
+	)
+		return `give the same input again: gbench run ${words.join(" ")} --input-file <path> --label ${label}`;
+	return gbenchLine("run", ...words, "--label", label);
+}
+
 /** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
 export const runVerb: VerbHandler = async (context, request) => {
 	const runs = instanceRunsOf(context);
@@ -247,21 +299,20 @@ export const runVerb: VerbHandler = async (context, request) => {
 		return unreachableAnswer(runs, context, "run", graphId);
 	const label =
 		typeof request.flags.label === "string" ? request.flags.label : undefined;
-	const graphIds = runs.records.graphs.list().map((each) => each.graphId);
+	// D14 (v1-F12): any graph_id a known server serves, attached here or not
+	const graphIds = [
+		...runs.records.graphs.list().map((each) => each.graphId),
+		...runs.discovery
+			.view()
+			.flatMap((server) => server.alsoServes.map((each) => each.graphId)),
+	];
 	const badLabel =
 		label === undefined
 			? undefined
 			: labelRefusal(label, graphIds, runs.namesOf(graphId));
 	if (badLabel)
 		return refused(context, "run", badLabel, [
-			gbenchLine(
-				"run",
-				graphId,
-				"--input",
-				"@example",
-				"--label",
-				`${label}-2`,
-			),
+			sameRunRelabelled(request, graphId, `${label}-2`),
 		]);
 	const input = await inputOf(runs, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);

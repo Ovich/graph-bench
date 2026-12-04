@@ -5,6 +5,7 @@ import {
 	pendingInterruptOf,
 	RunStream,
 	type ServerConnection,
+	ServerRefused,
 	type StreamPart,
 	Threads,
 } from "@graph-bench/langgraph";
@@ -183,6 +184,14 @@ export async function runEndingOf(
 	};
 }
 
+function goneEnding(run: FollowedRun): RunEnding & { interrupt?: undefined } {
+	return {
+		status: "success",
+		threadStatus: "gone",
+		text: `run ${run.graphId}/${run.name} ended; its thread is gone (a stateless run), kept as far as seen`,
+	};
+}
+
 /** The runs the instance follows, with the parts each has sent: a wait's 3 against 4 (D20). */
 export class FollowedRuns {
 	private readonly partsByRun = new Map<string, number>();
@@ -233,7 +242,11 @@ export class FollowedRuns {
 		streamError?: string,
 	): Promise<boolean> {
 		const ending = await runEndingOf(server, run, streamError).catch(
-			() => undefined,
+			(error: unknown) =>
+				// D19 (v1-F18): a stateless run's thread is deleted at its end; it is kept as far as seen
+				error instanceof ServerRefused && error.status === 404
+					? goneEnding(run)
+					: undefined,
 		);
 		if (!ending || ending.status === "running") return false;
 		this.records.runs.update(run, {

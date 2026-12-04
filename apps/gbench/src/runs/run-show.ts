@@ -17,7 +17,7 @@ import { runAddressOf } from "./run-names";
 import { answerOf, inputExampleOf, runOfAddress } from "./run-verbs";
 
 function runLine(run: RunRow): string {
-	return `  ${run.graphId}/${run.name}  ${run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
+	return `  ${run.graphId}/${run.name}  ${run.threadStatus === "gone" ? "ended (stateless)" : run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
 }
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
@@ -80,7 +80,15 @@ async function inputExampleAnswer(
 		return answerOf(
 			context,
 			"input-example",
-			JSON.stringify(example.value, null, 2),
+			[
+				JSON.stringify(example.value, null, 2),
+				...(example.schema === undefined
+					? []
+					: [
+							"the input schema, its defaults included:",
+							JSON.stringify(example.schema, null, 2),
+						]),
+			].join("\n"),
 			[gbenchLine("run", graphId, "--input", "@example")],
 			0,
 			{
@@ -107,7 +115,7 @@ function interruptedAnswer(runs: InstanceRuns, context: InstanceContext) {
 		? rows
 				.map(
 					(run) =>
-						`${run.graphId}/thread:${run.threadId}  at ${run.interrupt?.node ?? "?"} (${run.interrupt?.kind ?? "?"})  run ${run.graphId}/${run.name}  started by ${run.startedBy}`,
+						`${run.graphId}/thread:${run.threadId}  at ${run.interrupt?.node ?? "?"} (${run.interrupt?.kind ?? "?"})  run ${run.graphId}/${run.name}  started by ${run.startedBy}${run.interrupt?.payload === undefined ? "" : `\n  asks: ${JSON.stringify(run.interrupt.payload)}`}`,
 				)
 				.join("\n")
 		: "no thread waits on a resume";
@@ -151,11 +159,15 @@ function runAnswer(
 			...(byNamespace.get(task.namespace) ?? []),
 			`${task.node}${task.error ? " (failed)" : ""}`,
 		]);
+	const statusWords =
+		row.threadStatus === "gone"
+			? "ended: its thread is gone (a stateless run), kept as far as seen"
+			: row.status;
 	const duration = row.endedAt
 		? `${((Date.parse(row.endedAt) - Date.parse(row.startedAt)) / 1000).toFixed(1)} s`
 		: "still running";
 	const lines = [
-		`${address}  ${row.status}  thread ${row.threadId}${row.threadStatus ? ` (${row.threadStatus})` : ""}`,
+		`${address}  ${statusWords}  thread ${row.threadId}${row.threadStatus && row.threadStatus !== "gone" ? ` (${row.threadStatus})` : ""}`,
 		`started by ${row.startedBy}${row.byBench ? `  in ${row.worktree} at ${row.commit}` : ""}`,
 		`duration ${duration}`,
 		...[...byNamespace].map(
@@ -325,10 +337,15 @@ export const showVerb: VerbHandler = async (context, request) => {
 			);
 	}
 	const answer = await showAnswer(context, request);
-	const capped = cappedText(answer.text, maxTokens);
+	// D14 (v1-F21): the address line is kept whatever the cap cuts
+	const lines = answer.text.split("\n");
+	const addressLine = lines.at(-1)?.startsWith("address: ")
+		? lines.pop()
+		: undefined;
+	const capped = cappedText(lines.join("\n"), maxTokens);
 	return {
 		...answer,
-		text: capped.text,
+		text: addressLine ? `${capped.text}\n${addressLine}` : capped.text,
 		truncated: answer.truncated || capped.truncated,
 	};
 };

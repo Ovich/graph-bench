@@ -112,6 +112,12 @@ function authLine(
 		: "auth: none needed";
 }
 
+function otherSchemeOf(url: string): string {
+	return url.startsWith("https:")
+		? `http:${url.slice("https:".length)}`
+		: `https:${url.slice("http:".length)}`;
+}
+
 function fixOf(server: DoctorServer): string[] | undefined {
 	const { finding } = server;
 	switch (finding.kind) {
@@ -122,6 +128,16 @@ function fixOf(server: DoctorServer): string[] | undefined {
 		case "graphs-unreadable":
 			return [`gbench doctor --url ${finding.asked}`];
 		case "unreachable":
+			// v1-F9, v2-F8: an unhealthy server is restarted, and the bench sees it come back
+			if (finding.why === "unhealthy")
+				return [
+					`restart your server at ${finding.tried[0] ?? finding.asked} in its project, then: gbench`,
+				];
+			// v1-F10: the URL on the scheme that answers
+			if (finding.why === "scheme-mismatch")
+				return [
+					`gbench attach ${otherSchemeOf(finding.tried[0] ?? finding.asked)}`,
+				];
 			// v1-F1: never the failing check again; once the server is started, attach it
 			return [
 				"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
@@ -189,7 +205,21 @@ export async function doctor(
 	const anyServerDown =
 		judged && servers.some((server) => server.finding.kind !== "up");
 	const auth = authLine(Boolean(authorization), instance?.authHeader, servers);
-	const fix = servers.map(fixOf).find((lines) => lines !== undefined);
+	// D24 (v1-F8): a server `--url` checked that answers and is not attached yet: attach it
+	const attachedUrls = new Set(
+		(Records.read(folder)?.graphs.list() ?? []).map((graph) => graph.url),
+	);
+	const toAttach = servers.find(
+		(server) =>
+			opts.url !== undefined &&
+			server.finding.kind === "up" &&
+			!attachedUrls.has(server.finding.info.url),
+	);
+	const fix =
+		servers.map(fixOf).find((lines) => lines !== undefined) ??
+		(toAttach?.finding.kind === "up"
+			? [`gbench attach ${toAttach.finding.info.url}`]
+			: undefined);
 	const authFix =
 		auth === "auth: set here, not in the running bench"
 			? ["gbench --stop", "gbench"]

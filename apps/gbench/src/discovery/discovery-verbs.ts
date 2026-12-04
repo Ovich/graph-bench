@@ -254,10 +254,12 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		.sort()[0];
 	const { notices, waiting } = noticesSinceLastBrief(context);
 	// D23: the first fix, a server's, then a thread still waiting on its resume, before a new run (v1-F2)
+	// v1-F19: a thread waiting from before the last brief still comes before a new run
+	const stillWaiting = waiting ?? newestWaitingThread(context);
 	const next = fixes
 		? fixes
-		: waiting
-			? [resumeLineOf(waiting)]
+		: stillWaiting
+			? [resumeLineOf(stillWaiting)]
 			: firstGraph
 				? [`gbench run ${firstGraph} --input '@example'`]
 				: [];
@@ -265,10 +267,26 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		briefText(servers),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
-			: []),
+			: ["nothing new since the last brief"]),
 	].join("\n");
 	return answerOf(context, "brief", text, next, 0, { servers, notices });
 };
+
+/** Any thread the records know as waiting on a resume, the newest run's first (D23). */
+function newestWaitingThread(
+	context: InstanceContext,
+): WaitingThread | undefined {
+	const run = context.records.runs
+		.list({ limit: BRIEF_NOTICES_MAX })
+		.find((each) => each.threadStatus === "interrupted" && each.interrupt);
+	return run
+		? {
+				graphId: run.graphId,
+				threadId: run.threadId,
+				kind: run.interrupt?.kind ?? "dynamic",
+			}
+		: undefined;
+}
 
 interface WaitingThread {
 	graphId: string;

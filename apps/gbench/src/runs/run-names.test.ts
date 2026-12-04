@@ -4,6 +4,7 @@ import { aboutAddress } from "../discovery";
 import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, nextRunName } from "./run-names";
 import { cappedText } from "./run-show";
+import { sameRunRelabelled } from "./run-verbs";
 
 test("a label that reads as a number, r<n>, a graph_id, @… or a taken name is refused; r<n> counts per graph", () => {
 	const graphs = ["review_js", "agent_js"];
@@ -62,4 +63,19 @@ test("--max cuts at a line boundary and says what was left (v1-F6)", () => {
 		"first line",
 		"… 2 more lines: narrow with --read <path> or a higher --max",
 	]);
+});
+
+test("a refused label's next: is the same command with only its label changed (v1-F13); a graph_id label is refused (v1-F12)", () => {
+	expect(
+		labelRefusal("review_py", ["review_js", "review_py"], []),
+	).toBeDefined();
+	const request = {
+		verb: "run" as const,
+		args: ["review_js"],
+		flags: { input: "@last", label: "7", background: true },
+		folder: "/project",
+	};
+	expect(sameRunRelabelled(request, "review_js", "7-2")).toBe(
+		"gbench run review_js --input '@last' --background --label 7-2",
+	);
 });

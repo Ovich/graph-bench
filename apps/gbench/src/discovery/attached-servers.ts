@@ -443,7 +443,7 @@ function changeText(
 		case "cant-reach":
 			return `can't reach ${url}`;
 		case "unhealthy":
-			return `${url} unhealthy`;
+			return `${url} unhealthy: restart it in its project; the bench sees it come back`;
 		case "needs-credentials":
 			return `${url} needs credentials`;
 	}
