@@ -8,14 +8,14 @@ const CHAR_WIDTH = 7.5;
 const NODE_PADDING_X = 28;
 const GROUP_PADDING = "[top=30,left=14,bottom=14,right=14]";
 
-export interface PlacedNode extends DrawnNode {
+interface PlacedNode extends DrawnNode {
 	x: number;
 	y: number;
 	width: number;
 	height: number;
 }
 
-export interface PlacedEdge {
+interface PlacedEdge {
 	source: string;
 	target: string;
 	conditional: boolean;

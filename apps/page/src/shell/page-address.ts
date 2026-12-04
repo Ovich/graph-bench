@@ -1,7 +1,7 @@
 // What `/` takes (see-graph#D27, prototype p-find): a canonical address or `<graph_id>[/<run>]`, read into where the page goes.
 import type { PageAddress } from "../attention";
 
-export type AddressReading = { goTo: PageAddress } | { problem: string };
+type AddressReading = { goTo: PageAddress } | { problem: string };
 
 export function addressFrom(
 	typed: string,

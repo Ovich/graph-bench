@@ -20,7 +20,7 @@ const newSeenUpTo = (): Record<string, number> => {
 /** The Activity rows the page keeps for its line. */
 const ROWS_KEPT = 200;
 
-export interface PageAttention {
+interface PageAttention {
 	page: PageState;
 	rows: ActivityRow[];
 	show: (address: PageAddress) => void;

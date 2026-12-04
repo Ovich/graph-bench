@@ -3,7 +3,7 @@ import type { RunDetail, RunSummary } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import type { ServedGraph } from "./graph-drawing";
 
-export interface GraphView {
+interface GraphView {
 	served: ServedGraph | null;
 	structureProblem?: string;
 	runs: RunSummary[];

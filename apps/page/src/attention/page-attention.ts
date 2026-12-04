@@ -16,7 +16,7 @@ export interface PageState {
 	lastAct?: PageAddress;
 }
 
-export interface AttentionOutcome {
+interface AttentionOutcome {
 	goTo?: PageAddress;
 	mark?: { graphId: string; mark: GraphMark | null };
 }
@@ -30,7 +30,7 @@ const MARK_STRENGTH: Record<GraphMark, number> = {
 };
 
 /** The mark a graph keeps: a clear (null) clears; else the stronger of what it had and what came. */
-export function strongerMark(
+function strongerMark(
 	held: GraphMark | undefined,
 	came: GraphMark | null,
 ): GraphMark | null {
@@ -95,7 +95,7 @@ function catchUp(
 
 /** A key the person presses: `f` follows again, to the newest act; any other key pauses, in a field or not (D4, v2-F21). */
 /** Where a key was pressed: on the page, or typed into a field (an input, the run picker) (c1-F16). */
-export type KeyPlace = "page" | "field";
+type KeyPlace = "page" | "field";
 
 function key(page: PageState, pressed: string, place: KeyPlace): PageState {
 	if (pressed === FOLLOW_KEY && place === "page")

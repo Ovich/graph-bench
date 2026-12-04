@@ -13,12 +13,7 @@ export interface ServedGraph {
 }
 
 /** `waiting` is a static interrupt: held before the node runs, told apart from a node that ran into `interrupt()` (v2-F10). */
-export type NodeRunState =
-	| "ran"
-	| "running"
-	| "interrupted"
-	| "waiting"
-	| "failed";
+type NodeRunState = "ran" | "running" | "interrupted" | "waiting" | "failed";
 
 export interface DrawnNode {
 	id: string;
