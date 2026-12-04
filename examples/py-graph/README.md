@@ -8,7 +8,7 @@ A synthetic LangGraph (Python) agent for graph-bench to attach to: one Haiku cal
 uv run langgraph dev --no-browser --port 2025
 ```
 
-The server lists the graph `agent` with no key (the model is built inside its node). Running the graph needs `ANTHROPIC_API_KEY` in the environment.
+The server lists two graphs with no key: `agent_py` (the model is built inside its node; running it needs `ANTHROPIC_API_KEY`) and `review_py` (`src/review/graph.py`: `draft` → `approve`, an `interrupt()` asking "Publish this draft?" → a `publish` subgraph fanning out with `Send` → `done`; no model call, its input defaulted).
 
 ---
 

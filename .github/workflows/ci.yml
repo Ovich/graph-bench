@@ -81,7 +81,8 @@ jobs:
           path: ${{ matrix.bin }}
           if-no-files-found: error
 
-  # The examples served by their own `langgraph dev`, read by `gbench doctor`: graph_id `agent`, no key.
+  # The examples served by their own `langgraph dev`, read by `gbench doctor`: each serves `agent_*` and
+  # `review_*` (see-graph#D29), no key.
   examples:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -91,8 +92,10 @@ jobs:
         include:
           - example: js-graph
             port: 2024
+            lang: js
           - example: py-graph
             port: 2025
+            lang: py
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -123,7 +126,9 @@ jobs:
             sleep 2
           done
           cat "$RUNNER_TEMP/server.log"; echo "::error::${{ matrix.example }}'s langgraph dev did not answer /ok within 180 s"; exit 1
-      - name: gbench doctor finds graph_id agent
+      - name: gbench doctor finds agent_${{ matrix.lang }} and review_${{ matrix.lang }}
         run: |
           timeout 60 "$RUNNER_TEMP/gbench" doctor --url http://localhost:${{ matrix.port }} | tee doctor.out
-          grep -qw 'agent' doctor.out || { echo "::error::doctor did not report graph_id agent on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
+          for graph in agent_${{ matrix.lang }} review_${{ matrix.lang }}; do
+            grep -qw "$graph" doctor.out || { echo "::error::doctor did not report graph_id $graph on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
+          done
