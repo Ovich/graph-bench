@@ -6,7 +6,7 @@ import {
 	isFailedModelCall,
 } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { usePageAttention } from "../attention";
+import { type PageAddress, usePageAttention } from "../attention";
 import { CacheTool } from "../cache";
 import { CallsTool, nodeCallsOf, useRunCalls } from "../calls";
 import { CostTool } from "../cost";
@@ -18,6 +18,7 @@ import {
 	useLabList,
 	variantAddressOf,
 } from "../lab";
+import { useBrowserHistory } from "../lib/browser-history";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import {
 	RunFailedBanner,
@@ -42,14 +43,12 @@ export function AppShell() {
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
 	const firstGraph = graphs.map((graph) => graph.graph_id).sort()[0];
-	const { page, rows, show } = usePageAttention(liveSeq, firstGraph);
+	const { page, rows, show, restore } = usePageAttention(liveSeq, firstGraph);
 	// A lab's place is carried as `lab:<name>` (call-labs#D26); the graph's own reads then read nothing.
 	const labName = labNameOf(page.shown?.graphId);
 	const onLabs = labName !== undefined;
 	const labs = useLabList(liveSeq);
 	const [labRound, setLabRound] = useState<string>();
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another lab opens on its newest round.
-	useEffect(() => setLabRound(undefined), [labName]);
 	const shownGraphId = onLabs ? undefined : page.shown?.graphId;
 	const openLab = (name: string) => {
 		setLabRound(undefined);
@@ -84,6 +83,17 @@ export function AppShell() {
 	useEffect(() => {
 		if (openedCall && tool !== "cache") setTool("calls");
 	}, [openedCall]);
+	// Back and Forward move through the person's moves; following and the page's own moves replace the entry (D36).
+	useBrowserHistory<HistoryPlace>(
+		{ address: page.shown, tool, labRound },
+		JSON.stringify,
+		!page.following,
+		(place) => {
+			if (place.address) restore(place.address);
+			setTool(place.tool);
+			setLabRound(place.labRound);
+		},
+	);
 	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
 	const failedCalls = calls.rows.filter(isFailedModelCall).length;
 	// A paused page keeps the run it shows: a new run of its graph never takes its place until `f` (V4-1, sprint 2 D28).
@@ -281,6 +291,13 @@ export function AppShell() {
 			<ActivityPanel rows={rows} newSeen={page.newSeen} />
 		</div>
 	);
+}
+
+/** What one history entry restores (D36). */
+interface HistoryPlace {
+	address?: PageAddress;
+	tool: PageTool;
+	labRound?: string;
 }
 
 const serverOf = (
