@@ -1,12 +1,15 @@
-import type {
-	AgentServerState,
-	GraphMark,
-	GraphServingState,
-	InstanceState,
+import {
+	type AgentServerState,
+	type GraphMark,
+	type GraphServingState,
+	type InstanceState,
+	isFailedModelCall,
 } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { usePageAttention } from "../attention";
+import { CacheTool } from "../cache";
 import { CallsTool, nodeCallsOf, useRunCalls } from "../calls";
+import { CostTool } from "../cost";
 import { GraphTool, useGraphView } from "../graph";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import {
@@ -52,12 +55,19 @@ export function AppShell() {
 	const [tool, setTool] = usePageTool();
 	const openedCall = page.shown?.call;
 	const calls = useRunCalls(page.shown?.graphId, runName, openedCall, liveSeq);
-	// An address naming a call opens it in the Calls tool (calls#D21).
+	// An address naming a call opens it in the Calls tool (calls#D21); one opened from a Cache row opens there (cost-cache#D20).
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only a newly named call switches the tool.
 	useEffect(() => {
-		if (openedCall) setTool("calls");
+		if (openedCall && tool !== "cache") setTool("calls");
 	}, [openedCall]);
 	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
+	const failedCalls = calls.rows.filter(isFailedModelCall).length;
+	// A paused page keeps the run it shows: a new run of its graph never takes its place until `f` (V4-1, sprint 2 D28).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only a pause, or a run first shown while paused, pins it.
+	useEffect(() => {
+		if (!page.following && page.shown && !page.shown.run && shownRun)
+			show({ graphId: shownRun.graphId, run: shownRun.name });
+	}, [page.following, page.shown, shownRun?.name]);
 	const pickableRuns =
 		page.shown &&
 		(shownRun || view.runs.every((run) => run.graphId === page.shown?.graphId))
@@ -140,7 +150,9 @@ export function AppShell() {
 							)}
 						{shownRun && <RunFailedBanner run={shownRun} calls={calls.rows} />}
 						{/* The Graph tool holds the strip in its own right pane, above Tasks (prototype v17). */}
-						{shownRun && tool !== "graph" && <SummaryStrip run={shownRun} />}
+						{shownRun && tool !== "graph" && (
+							<SummaryStrip run={shownRun} failedCalls={failedCalls} />
+						)}
 						<ShownTool
 							tool={tool}
 							graph={
@@ -152,7 +164,11 @@ export function AppShell() {
 									resumedFrom={view.resumedFrom}
 									xray={view.xray}
 									onXray={view.setXray}
-									summaryStrip={shownRun && <SummaryStrip run={shownRun} />}
+									summaryStrip={
+										shownRun && (
+											<SummaryStrip run={shownRun} failedCalls={failedCalls} />
+										)
+									}
 									runTime={shownRun && runDurationOf(shownRun)}
 								/>
 							}
@@ -173,13 +189,40 @@ export function AppShell() {
 										}
 									/>
 								) : (
-									<div className="empty" data-testid="calls-no-run">
-										No run of{" "}
-										<span className="m mono">{page.shown.graphId}</span> yet:{" "}
-										<span className="m mono">
-											gbench run {page.shown.graphId} --input '@example'
-										</span>
-									</div>
+									<NoRunYet graphId={page.shown.graphId} tool="calls" />
+								)
+							}
+							cost={
+								shownRun ? (
+									<CostTool
+										graphId={shownRun.graphId}
+										runName={shownRun.name}
+										liveSeq={liveSeq}
+										callsFrom={shownRun.callsFrom}
+									/>
+								) : (
+									<NoRunYet graphId={page.shown.graphId} tool="cost" />
+								)
+							}
+							cache={
+								shownRun ? (
+									<CacheTool
+										graphId={shownRun.graphId}
+										runName={shownRun.name}
+										liveSeq={liveSeq}
+										callsFrom={shownRun.callsFrom}
+										opened={calls.opened}
+										openedNumber={openedCall}
+										onOpen={(call) =>
+											show({
+												graphId: shownRun.graphId,
+												run: shownRun.name,
+												call,
+											})
+										}
+									/>
+								) : (
+									<NoRunYet graphId={page.shown.graphId} tool="cache" />
 								)
 							}
 						/>
@@ -359,11 +402,13 @@ function TopBar(props: {
 	);
 }
 
-/** The tool chosen; Cost and Cache come in sprint 4 (calls#D22). */
+/** The tool chosen (calls#D22). */
 function ShownTool(props: {
 	tool: PageTool;
 	graph: ReactNode;
 	calls: ReactNode;
+	cost: ReactNode;
+	cache: ReactNode;
 }) {
 	switch (props.tool) {
 		case "graph":
@@ -371,17 +416,26 @@ function ShownTool(props: {
 		case "calls":
 			return props.calls;
 		case "cost":
+			return props.cost;
 		case "cache":
-			return (
-				<div className="empty" data-testid="tool-later">
-					{props.tool === "cost" ? "Cost" : "Cache"} arrives in sprint 4.
-				</div>
-			);
+			return props.cache;
 		default: {
 			const unknownTool: never = props.tool;
 			throw new Error(`an unknown tool: ${String(unknownTool)}`);
 		}
 	}
+}
+
+/** A tool of a graph with no run yet: the command that makes one (calls#D21). */
+function NoRunYet(props: { graphId: string; tool: PageTool }) {
+	return (
+		<div className="empty" data-testid={`${props.tool}-no-run`}>
+			No run of <span className="m mono">{props.graphId}</span> yet:{" "}
+			<span className="m mono">
+				gbench run {props.graphId} --input '@example'
+			</span>
+		</div>
+	);
 }
 
 function Sidebar(props: {

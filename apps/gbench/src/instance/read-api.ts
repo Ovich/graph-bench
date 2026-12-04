@@ -6,7 +6,9 @@ import type {
 	RunDetail,
 	RunSummary,
 } from "@graph-bench/contracts";
+import { Cache } from "../cache";
 import { Calls } from "../calls";
+import { Cost } from "../cost";
 import type { Records, RunRow } from "../records";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -36,7 +38,54 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		...Calls.summary({ records }, run),
 		callsFrom: Calls.from(run),
 		readFromState: Calls.readFromState({ records }, run),
+		...costSummaryOf(records, run),
 	};
+}
+
+/** cost-cache#D19: the run's cost and share read, computed when read. */
+function costSummaryOf(
+	records: Records,
+	run: RunRow,
+): Pick<RunSummary, "cost" | "readShare"> {
+	const cost = Cost.ofRun({ records }, run);
+	return { cost: cost.cost, readShare: cost.readShare };
+}
+
+/** `GET /api/runs/:graphId/:run/cost`: `RunCost` (cost-cache#D19). */
+export function costResponse(records: Records, params: CallsParams): Response {
+	const run = records.runs.get({
+		graphId: params.graphId ?? "",
+		name: params.run ?? "",
+	});
+	if (!run)
+		return new Response(`no run ${params.graphId}/${params.run}`, {
+			status: 404,
+		});
+	return Response.json(Cost.ofRun({ records }, run));
+}
+
+/** `GET /api/runs/:graphId/:run/cache?node=`: `CacheRun` (cost-cache#D19). */
+export function cacheResponse(
+	records: Records,
+	params: CallsParams,
+	url: URL,
+): Response {
+	const run = records.runs.get({
+		graphId: params.graphId ?? "",
+		name: params.run ?? "",
+	});
+	if (!run)
+		return new Response(`no run ${params.graphId}/${params.run}`, {
+			status: 404,
+		});
+	const node = url.searchParams.get("node") || undefined;
+	return Response.json(Cache.ofRun({ records }, run, node ? { node } : {}));
+}
+
+/** Each model call's cache and cost facts, composed for calls/ (cost-cache §3 *Composition*). */
+function factsOf(records: Records, run: { graphId: string; name: string }) {
+	const held = records.runs.get(run);
+	return held ? Cache.facts({ records }, held) : undefined;
 }
 
 function serversOf(records: Records): AgentServerState[] {
@@ -124,7 +173,7 @@ export function callsResponse(records: Records, params: CallsParams): Response {
 	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
 	if (!records.runs.get(run))
 		return new Response(`no run ${run.graphId}/${run.name}`, { status: 404 });
-	return Response.json(Calls.rows({ records }, run));
+	return Response.json(Calls.rows({ records }, run, factsOf(records, run)));
 }
 
 /** `GET /api/runs/:graphId/:run/calls/:call`: model call `0001`… whole (calls#D23). */
@@ -134,7 +183,9 @@ export function callDetailResponse(
 ): Response {
 	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
 	const n = /^\d+$/.test(params.call ?? "") ? Number(params.call) : Number.NaN;
-	const detail = Number.isNaN(n) ? null : Calls.detail({ records }, run, n);
+	const detail = Number.isNaN(n)
+		? null
+		: Calls.detail({ records }, run, n, factsOf(records, run));
 	if (!detail)
 		return new Response(`no call ${run.graphId}/${run.name}/${params.call}`, {
 			status: 404,

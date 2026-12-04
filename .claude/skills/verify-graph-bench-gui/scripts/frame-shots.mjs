@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // frame-shots.mjs <url> <outdir> [--label app] [--widths 1600,1280,900] [--height 900]
-//                 [--themes light,dark] [--theme-attr] [--story "<title>" --step <n>]
+//                 [--themes light,dark] [--theme-attr] [--story "<title>" --step <n>] [--key <key>] [--wait-text "<text>"]
 // Opens <url> once (a one-time link is spent here), then for each theme and width:
 // a screenshot <label>-<theme>-<width>.png, horizontal overflow, and per theme the
 // resolved design tokens, the body type and the fonts loaded. Ends with the console
 // errors, page errors and failed requests seen. One JSON line per result on stdout.
 // --theme-attr: also sets <html data-theme> (the prototype switches theme that way).
 // --story/--step: the prototype's stories layer, put at that step, its panel closed.
+// --key: one key pressed once the page is open (after the story, if any): `3` Cost, `4` Cache, on the prototype and the
+// page alike. --wait-text: then waits for that text, bounded (WAIT_MS); without it one render after the key (300 ms).
 // After each colour-scheme switch it waits, bounded (SETTLE_MS), for the page to settle: the computed
 // --bg (else the body's background) reaching the requested theme (dark: luminance under 0.5) and no CSS
 // transition running; a line {theme, settled, settleMs, bg} says how it went. settled:false is evidence
@@ -19,6 +21,7 @@ import { join, resolve } from "node:path";
 
 const LIMIT_MS = 90_000;
 const SETTLE_MS = 5_000;
+const WAIT_MS = 10_000;
 const TOKENS = ["--bg", "--bg2", "--card", "--bar", "--line", "--line2", "--ink", "--mute", "--faint",
   "--sel", "--hov", "--acc", "--read", "--read-bg", "--written", "--written-bg", "--plain",
   "--err", "--err-bg", "--ok", "--wait", "--sans", "--mono"];
@@ -27,7 +30,7 @@ const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
 const [url, outdirArg] = argv; // the two positionals come first
 if (!url || !outdirArg || url.startsWith("--") || outdirArg.startsWith("--")) {
-  console.error("usage: frame-shots.mjs <url> <outdir> [--label app] [--widths 1600,1280,900] [--height 900] [--themes light,dark] [--theme-attr] [--story \"<title>\" --step <n>]");
+  console.error("usage: frame-shots.mjs <url> <outdir> [--label app] [--widths 1600,1280,900] [--height 900] [--themes light,dark] [--theme-attr] [--story \"<title>\" --step <n>] [--key <key>] [--wait-text \"<text>\"]");
   process.exit(2);
 }
 const label = opt("label", "app");
@@ -37,6 +40,8 @@ const themes = opt("themes", "light,dark").split(",");
 const themeAttr = argv.includes("--theme-attr");
 const story = opt("story");
 const step = Number(opt("step", "1"));
+const key = opt("key");
+const waitText = opt("wait-text");
 const outdir = resolve(outdirArg);
 mkdirSync(outdir, { recursive: true });
 
@@ -91,6 +96,13 @@ try {
     await page.click("#stx");
     out({ story, step, main: (await page.locator("#main").innerText()).slice(0, 200) });
   }
+
+  if (key) { await page.keyboard.press(key); out({ key }); }
+  if (waitText) {
+    const t0 = Date.now();
+    const seen = await page.getByText(waitText).first().waitFor({ timeout: WAIT_MS }).then(() => true, () => false);
+    out({ waited: waitText, seen, ms: Date.now() - t0 });
+  } else if (key) await page.waitForTimeout(300); // one render after the key, not a wait on the app
 
   for (const theme of themes) {
     await page.emulateMedia({ colorScheme: theme });

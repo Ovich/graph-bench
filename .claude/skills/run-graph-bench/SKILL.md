@@ -1,6 +1,6 @@
 ---
 name: run-graph-bench
-description: Use whenever graph-bench must run outside its own tests, to judge, walk or demonstrate it: a verifier's pass (verify-graph-bench-cli, verify-graph-bench-gui, their paired walk), a shakedown, the person's check. Builds the binary from a clean clone or a working tree into a scratch folder with its own home, serves the example Agent Servers (from sprint 2 also a scratch copy of one, a server stopped and restarted, another client's runs; from sprint 3 against the examples' own stand-in for Anthropic, slowed so calls are seen answering, with the refused call, an outside run on `agent_py` and the 152-call run), starts the instance, and stops only what it started. Not for developing graph-bench (the README) nor for judging it (the verify skills).
+description: Use whenever graph-bench must run outside its own tests, to judge, walk or demonstrate it: a verifier's pass (verify-graph-bench-cli, verify-graph-bench-gui, their paired walk), a shakedown, the person's check. Builds the binary from a clean clone or a working tree into a scratch folder with its own home, serves the example Agent Servers (from sprint 2 also a scratch copy of one, a server stopped and restarted, another client's runs; from sprint 3 against the examples' own stand-in for Anthropic, slowed so calls are seen answering, with the refused call, an outside run on `agent_py` and the 152-call run; from sprint 4 with the stand-in's cache, each story on a topic of its own, its second run within a minute, the `five markers` and `mixed ttl` messages), starts the instance, and stops only what it started. Not for developing graph-bench (the README) nor for judging it (the verify skills).
 ---
 
 # Run graph-bench
@@ -9,7 +9,7 @@ Everything happens in one scratch folder of the run's own, `S` (`$TEMP/gbv-<stam
 
 ## 1. Build
 
-The branch the scope names (sprint 1: `sprint-1-grounding`; sprint 2: `sprint-2-see-graph`; sprint 3: `sprint-3-calls`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
+The branch the scope names (sprint 1: `sprint-1-grounding`; sprint 2: `sprint-2-see-graph`; sprint 3: `sprint-3-calls`; sprint 4: `sprint-4-cost-cache`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
 
 ```sh
 bun run build
@@ -41,6 +41,8 @@ The repository's examples, `examples/js-graph` on port 2024 and `examples/py-gra
 - `research_*`: input `{"topic": <string>, "fanout": <number>}` with defaults (`fanout` 2); `plan` (one call; Python's unstreamed, so its first token reads `—`, D16) → `fanout` `Send`s to `research`, a compiled subgraph of one node `think` (one call each, in parallel, each writing one custom event `{"researching": …}` placed at `research`) → `write` (one call, its system prompt marked `cache_control`) → end. `'@example'` gives **four model calls and two custom events**; `fanout` 150 gives **152 calls**, the 100+ calls state (PD71).
 - `review_*` as sprint 2: no model call.
 
+**From sprint 4** (sprint 4 plan, aiview #1143, D9), the same graphs, grown: `research_*`'s `plan` (a 1 h marker; Python's unstreamed), `think` (one system prompt shared by both calls, 5 min) and `write` (5 min) each carry a long system prompt of their own (at least 10,000 characters), marked, holding the run's topic and the example's language; `agent_*` marks five blocks when the user's text holds `five markers`, and a 5 min block then a 1 h one when it holds `mixed ttl` (the stand-in refuses both, below). Against the stand-in's cache a `research_*` run on a cold topic writes on all four calls, its second `think` a parallel double write; the same topic again within the entries' lifetime reads on all four.
+
 A sprint 1 or 2 pass serves its own branch's examples with no key, as below without the stand-in's lines.
 
 Neither port is held before the start (PowerShell: `foreach ($p in 2024,2025) { try { Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction Stop | Out-Null; "port $p held" } catch { "port $p free" } }`; from sprint 3 the stand-in's port too): a listener there is someone else's, never stopped; ask. Neither example holds a `.env` (`langgraph.json` names one; a clean clone has none; one in a working tree is never read or copied: serve from a clean clone instead). Install first, bounded: `npx -y yarn@1.22.22 install` in `js-graph` (about 7 s), `uv sync` in `py-graph` (about 3 s). From sprint 3 the stand-in starts next (*The stand-in for Anthropic*, below). Then each example served by its own `langgraph dev --no-browser --port <port>` as the example's README says, started detached so it outlives the shell call, its PID written to `S`, from one PowerShell call that first sets the environment the servers inherit (it does not persist to the next call):
@@ -55,7 +57,8 @@ $env:ANTHROPIC_API_KEY = 'stub-not-a-key'   # the placeholder, not a key (AGENTS
 $env:LANGSMITH_TRACING = 'false'            # as the probes ran them (probes/lib/probe-stack.mjs): no trace leaves the machine
 # then, either way:
 $js = Start-Process cmd.exe -ArgumentList '/c','npx @langchain/langgraph-cli dev --no-browser --port 2024' -WorkingDirectory <examples>\js-graph -RedirectStandardOutput "$S\js.out" -RedirectStandardError "$S\js.err" -WindowStyle Hidden -PassThru; $js.Id | Set-Content "$S\js.pid"
-$py = Start-Process cmd.exe -ArgumentList '/c','uv run langgraph dev --no-browser --port 2025' -WorkingDirectory <examples>\py-graph -RedirectStandardOutput "$S\py.out" -RedirectStandardError "$S\py.err" -WindowStyle Hidden -PassThru; $py.Id | Set-Content "$S\py.pid"
+$py = Start-Process cmd.exe -ArgumentList '/c','uv run langgraph dev --no-browser --no-reload --port 2025' -WorkingDirectory <examples>\py-graph -RedirectStandardOutput "$S\py.out" -RedirectStandardError "$S\py.err" -WindowStyle Hidden -PassThru; $py.Id | Set-Content "$S\py.pid"
+# --no-reload on Windows: a reload of a served file kills the Python server (gRPC not ready)
 ```
 
 Every later start of an example (sprint 2 US5's restart, the scratch copy) sets the same lines in its own call first.
@@ -71,25 +74,46 @@ Then each lists its graphs: `curl -s -m 10 -X POST <base>/assistants/search -H '
 
 **Odd states** are built in `S`, never in the clone's examples, by one script of the pass's own, started detached with its PID: nothing on a port (any free port); a plain HTTP server (`python -m http.server <port> --bind 127.0.0.1`); a listener that accepts and never answers (a `net.createServer` whose sockets swallow `error`: doctor resets them, and an unhandled reset kills the script and every server in it); an Agent Server with no graph (`/ok` → `{"ok":true}`, `/info` in the real shape, e.g. `{"version":"0.19.3","langgraph_py_version":"1.2.25","flags":{"assistants":true}}`, `POST /assistants/search` → `[]`). From sprint 2, for the states no example reaches (D12, D13): **one that needs credentials** (`/info` answers, every other route 401 `{"detail":"Unauthorized"}`, as #1125 found; with `Authorization: Bearer <the pass's dummy>` it answers like the next one); **one that turns unhealthy** (`/ok` 200 until the pass calls its `POST /_unhealthy`, then 500 `{"ok":false}`; `/info` as above; `POST /assistants/search` one assistant of graph `stub_<name>`, `{"assistant_id":"<uuid>","graph_id":"stub_<name>","name":"stub_<name>","config":{},"metadata":{"created_by":"system"}}`; `GET /assistants/<id>/graph` two nodes, `{"nodes":[{"id":"__start__"},{"id":"step"},{"id":"__end__"}],"edges":[{"source":"__start__","target":"step"},{"source":"step","target":"__end__"}]}`; `GET /assistants/<id>/schemas` `{}`; `POST /threads/search` `[]`). Ports from the brief's scratch range (4400–4499).
 
-### The stand-in for Anthropic (from sprint 3, D24)
+### The stand-in for Anthropic (from sprint 3, D24; its cache from sprint 4, D9)
 
-`examples/anthropic-stub/` in the checkout: the probes' stand-in moved there, its stub mode only, run with `node` (or `bun`), no dependency. The probes' own copy (`probes/lib/anthropic-stub.mjs`) is history, never started. The bench never knows it: it is the examples' (PD85). Its command line, arguments and ready line are read from its README or its header before it starts; this section writes the probe's form, `<port> <capture-dir>` (it then logs one line per request to `<capture-dir>/calls.jsonl`, the key only `present` or `absent`, never a value). A moved stand-in that takes other arguments is started as it says, and this section fixed in the same run.
+`examples/anthropic-stub/` in the checkout: one file, no dependency, run with `node` (or `bun`). The probes' own copy (`probes/lib/anthropic-stub.mjs`) is history, never started. The bench never knows it: it is the examples' (PD85). **Its command line**, as its README and its header write it (sprint 4 D28, #1138 #29), run from the checkout's root:
 
-What it answers, in this order (D24): a user text holding `refuse this call` → 400 `invalid_request_error`; a request carrying tools whose last message is a user's text → `tool_use` of the first tool, input `{"text": <that text>}`; otherwise a short text answer. Streamed when the request asks; `stop_reason` `tool_use` or `end_turn`; usage as the real API sends it (`input_tokens` above 0; a cache write when the request carries `cache_control`).
+```
+node examples/anthropic-stub/anthropic-stub.mjs <port> [capture-dir]
+```
 
-**Its pace**, set when it starts: `STUB_FIRST_MS` before the first token, `STUB_TOKEN_MS` between tokens; a call takes about `FIRST + 6 × TOKEN` ms. **The walk's pace is slowed, `3000` and `300`: about 5 s a call**, so the page shows each call answering before it fills (sprint 3 US3); CI's is `800`/`80` (D26). A check that needs it faster stops it by its PID and starts it again on the same port with other values: the examples keep its address and are never restarted for it.
+Ready when its stdout prints `anthropic stand-in listening on 127.0.0.1:<port>`. The capture folder is optional; the pass gives `$S\stub`, so each request is one line of `$S/stub/calls.jsonl` (its model, `stream`, `max_tokens` and markers; the key only `present` or `absent`, never a value). The README and the header are read before it starts: a stand-in that takes other arguments or prints another ready line is started as it says, and this section fixed in the same run.
+
+What it answers, in this order (D24; sprint 4's refusals from D9): a user text holding `refuse this call` → 400 `invalid_request_error`; from sprint 4, five `cache_control` blocks → 400 with the API's words, "A maximum of 4 blocks with cache_control may be provided. Found 5.", and a `ttl: "1h"` marker after a 5 min one → 400 with the API's words, "<path>: a ttl='1h' cache_control block must not come after a ttl='5m' cache_control block. Note that blocks are processed in the following order: `tools`, `system`, `messages`." (#1113 T3, T5); a request carrying tools whose last message is a user's text → `tool_use` of the first tool, input `{"text": <that text>}`; otherwise a short text answer. Streamed when the request asks; `stop_reason` `tool_use` or `end_turn`; usage as the real API sends it on the wire (`input_tokens` above 0; in sprint 3 a 1,200-token write whenever the request carries `cache_control`; from sprint 4 its cache, below, with `message_start`'s and `message_delta`'s usage as the real API's).
+
+**Its cache** (from sprint 4, D9, D30):
+
+- A marked prefix (the request's blocks in `tools`, `system`, `messages` order up to each `cache_control`) is **written** when no live entry holds it and **read** when one does: `cache_creation_input_tokens` with its split (`cache_creation.ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`), or `cache_read_input_tokens`.
+- It **holds `message_start` for `STUB_FIRST_MS`** (the real API's time to first token), and an entry becomes readable only at its writer's `message_start`: two calls sent within that time both write, the parallel double write (#1113 T1). At the walk's 3000 ms, `research_*`'s two `think` calls always do.
+- An entry lives **5 min, or 1 h** for a `ttl: "1h"` marker, counted from each send that carried it.
+- A prefix below **`STUB_CACHE_MIN`** tokens (characters ÷ 4) is not cached. Unset, its default is the price table's `cache_min_tokens` for `claude-haiku-5-5`, copied into the stand-in: 512 (Anthropic's prompt caching docs). The walk leaves it unset; only a check that names it sets it.
+- **It lives in its process: a restart empties it.** Never restart it between a story's two runs; a topic run before a restart reads cold after it.
+- **`POST /_stub/reset` empties it, for a person's hand only** (D9, D22): when the person asks to see a story start cold again on its own topic, `curl -s -m 5 -X POST "http://127.0.0.1:$P/_stub/reset"`. The walk and the checks never call it: they isolate by topic.
+
+**A topic of its own per story** (D9): two runs share a prefix only on the same topic and the same language, so each story of the walk, and each check that judges a cache outcome, starts cold on a topic file of its own (§5, `topic-us1.json`…), never `'@example'`: its topic `graph-bench` is sprint 3's steps', and after a run `'@example'` is the graph's newest input (sprint 2 D16; after W51 the 152-call run's).
+
+**The second run within a minute** (D30): the only way to see reads. A story's second run starts within a minute of its first's end, on the same topic file, the stand-in not restarted between (the entries' 5 min lifetime, with margin): its calls read what the first wrote.
+
+**Its pace**, set when it starts: `STUB_FIRST_MS` before the first token (from sprint 4 also the hold before `message_start`, the double-write window), `STUB_TOKEN_MS` between tokens; a call takes about `FIRST + 6 × TOKEN` ms. **The walk's pace is slowed, `3000` and `300`: about 5 s a call**, so the page shows each call answering before it fills (sprint 3 US3); CI's is `800`/`80` (D26). A check that needs it faster stops it by its PID and starts it again on the same port with other values: the examples keep its address and are never restarted for it. From sprint 4 that restart empties its cache: only between stories, never inside one.
 
 Its port: a free one of the scratch range (4400–4499), checked free as 2024 and 2025 are, never reused for an odd state; e.g. 4401. Started detached, its PID in `S`, from `<checkout>` (the clone's root):
 
 ```powershell
 $P = 4401; New-Item -ItemType Directory -Force "$S\stub" | Out-Null
-$env:STUB_FIRST_MS = '3000'; $env:STUB_TOKEN_MS = '300'
-$stub = Start-Process node -ArgumentList "<checkout>\examples\anthropic-stub\anthropic-stub.mjs",$P,"$S\stub" -RedirectStandardOutput "$S\stub.out" -RedirectStandardError "$S\stub.err" -WindowStyle Hidden -PassThru; $stub.Id | Set-Content "$S\stub.pid"
+$env:STUB_FIRST_MS = '3000'; $env:STUB_TOKEN_MS = '300'    # the walk's pace
+$env:STUB_CACHE_MIN = $null                                 # from sprint 4: its default (D9), unless a check names a value
+$stub = Start-Process node -ArgumentList 'examples/anthropic-stub/anthropic-stub.mjs',$P,"$S\stub" -WorkingDirectory <checkout> -RedirectStandardOutput "$S\stub.out" -RedirectStandardError "$S\stub.err" -WindowStyle Hidden -PassThru; $stub.Id | Set-Content "$S\stub.pid"
 $end = (Get-Date).AddSeconds(10)
-while ($true) { try { Get-NetTCPConnection -LocalPort $P -State Listen -ErrorAction Stop | Out-Null; "stand-in on $P"; break } catch { if ((Get-Date) -gt $end) { throw "stand-in not listening on $P after 10 s: see $S\stub.err" }; Start-Sleep -Milliseconds 250 } }
+while (-not ((Test-Path "$S\stub.out") -and (Select-String -Quiet -SimpleMatch -Path "$S\stub.out" -Pattern "anthropic stand-in listening on 127.0.0.1:$P"))) { if ((Get-Date) -gt $end) { throw "stand-in not ready on $P after 10 s: see $S\stub.err" }; Start-Sleep -Milliseconds 250 }
+"stand-in on $P"
 ```
 
-Then two bounded requests of the pass's own, so the walk's answers are known to be the stand-in's (each logged as one request; about 5 s each at the walk's pace):
+Then bounded requests of the pass's own, so the walk's answers are known to be the stand-in's (each logged as one request; about 5 s each at the walk's pace):
 
 ```sh
 P=4401; M="http://127.0.0.1:$P/v1/messages"
@@ -97,7 +121,20 @@ curl -s -m 15 -X POST "$M" -H 'content-type: application/json' -d '{"model": "cl
 curl -s -m 15 -o /dev/null -w '%{http_code}\n' -X POST "$M" -H 'content-type: application/json' -d '{"model": "claude-haiku-5-5", "max_tokens": 16, "messages": [{"role": "user", "content": "refuse this call"}]}'   # 400
 ```
 
-Not as written (no answer, a 200 to the refusal, usage 0): a finding against D24, filed before the walk, which then judges no model call.
+From sprint 4 its cache too, one shell call (about 30 s at the walk's pace), each request on a system text of the pass's own (the stamp in it, 40,000 characters: above any minimum), so none shares a prefix with the walk:
+
+```sh
+P=4401; M="http://127.0.0.1:$P/v1/messages"; st=<the pass's stamp, the end of S>
+body() { node -e "const [f,s,k]=process.argv.slice(1);const t=(n,ttl)=>({type:'text',text:(n+' '+s+' ').repeat(4000).slice(0,40000),cache_control:ttl?{type:'ephemeral',ttl}:{type:'ephemeral'}});const sys=k==='five'?[1,2,3,4,5].map((i)=>t('block'+i)):k==='mixed'?[t('first'),t('second','1h')]:[t(k)];require('fs').writeFileSync(f,JSON.stringify({model:'claude-haiku-5-5',max_tokens:16,system:sys,messages:[{role:'user',content:'ping'}]}))" "$S/in/stub-$1.json" "$st" "$1"; }
+use() { grep -oE '"cache_(creation|read)_input_tokens": *[0-9]+' "$1" | tr '\n' ' '; echo; }
+mkdir -p "$S/in"; body seq; body par; body five; body mixed
+for i in 1 2; do curl -s -m 15 -X POST "$M" -H 'content-type: application/json' --data-binary @- < "$S/in/stub-seq.json" > "$S/stub-seq-$i.out"; use "$S/stub-seq-$i.out"; done   # 1: creation about 10,000, read 0; 2 (sent once 1 ended): read about 10,000, creation 0
+for i in 1 2; do curl -s -m 15 -X POST "$M" -H 'content-type: application/json' --data-binary @- < "$S/in/stub-par.json" > "$S/stub-par-$i.out" & done; wait; use "$S/stub-par-1.out"; use "$S/stub-par-2.out"   # both creation about 10,000: sent together, both write
+curl -s -m 15 -X POST "$M" -H 'content-type: application/json' --data-binary @- < "$S/in/stub-five.json"; echo    # 400, "A maximum of 4 blocks with cache_control may be provided. Found 5."
+curl -s -m 15 -X POST "$M" -H 'content-type: application/json' --data-binary @- < "$S/in/stub-mixed.json"; echo   # 400, "system.1.cache_control.ttl: a ttl='1h' cache_control block must not come after a ttl='5m' cache_control block. …"
+```
+
+Each `curl` is bounded by `-m 15`, so the `wait` on the two parallel ones is too. Not as written (no answer, a 200 to a refusal, usage 0, a second sequential call that writes again, two parallel calls of which one reads, other words than the API's): a finding against D24 (from sprint 4 D9), filed before the walk, which then judges no model call (from sprint 4 no cache outcome either).
 
 ### Stop and restart a server (US5)
 
@@ -109,7 +146,7 @@ $end = (Get-Date).AddSeconds(10)
 while ($true) { try { Get-NetTCPConnection -LocalPort 2024 -State Listen -ErrorAction Stop | Out-Null } catch { 'port 2024 free'; break }; if ((Get-Date) -gt $end) { throw 'port 2024 still held 10 s after the stop' }; Start-Sleep -Milliseconds 250 }
 ```
 
-A JS dev server is a tree of about six processes on Windows: `/T` takes them all. A listener still on the port after the tree kill is an orphan of this run's server only when the port was free before this run started it (checked above): stop that PID by its number and say so in the report; otherwise stop nothing and file it. **Restart**: the start line above again, its environment lines first (from sprint 3 the stand-in's), same folder and port, its output to `js2.out`/`js2.err`, its new PID written over the old, then ready as above.
+A JS dev server is a tree of about six processes on Windows: `/T` takes them all. A listener still on the port after the tree kill is an orphan of this run's server only when the port was free before this run started it (checked above): stop that PID by its number and say so in the report; otherwise stop nothing and file it. **Restart**: the start line above again, its environment lines first (from sprint 3 the stand-in's; the stand-in itself keeps running, its cache with it), same folder and port, its output to `js2.out`/`js2.err`, its new PID written over the old, then ready as above.
 
 ### Another client (US4, D30)
 
@@ -216,6 +253,20 @@ node -e "require('fs').writeFileSync(process.argv[1], JSON.stringify({messages: 
 
 PowerShell writes the same with no BOM in 5.1 and 7: `[IO.File]::WriteAllText("$S\in\delay20.json", '{"delay_s": 20}')`. (5.1's `Set-Content -Encoding utf8` adds a BOM and its `Out-File` writes UTF-16: an agent's file may carry either, and how `gbench` reads it is the CLI verifier's check.) Passed as `--input-file "$S/in/delay20.json"` in sh (Git Bash converts the POSIX path for the native binary, `@` forms included) and `--input-file "$S\in\delay20.json"` in PowerShell.
 
+From sprint 4 (D9), a topic of the pass's own per story and per check, so each starts cold (*The stand-in for Anthropic*, a topic of its own), and US5's messages:
+
+```sh
+st=<the pass's stamp, the end of S>
+for k in us1 us3 going rejoin expired price nocache; do printf '{"topic": "gbv-%s %s", "fanout": 2}\n' "$st" "$k" > "$S/in/topic-$k.json"; done
+printf '%s\n' '{"messages": [{"role": "user", "content": "Count the words of: five markers"}]}' > "$S/in/five-markers.json"
+printf '%s\n' '{"messages": [{"role": "user", "content": "Count the words of: mixed ttl"}]}' > "$S/in/mixed-ttl.json"
+node -e "require('fs').writeFileSync(process.argv[1], JSON.stringify({messages: [{role: 'user', content: 'Count the words of: ' + 'bench '.repeat(75000)}]}))" "$S/in/agent-huge.json"   # 450k characters: a prompt over 100,000 tokens, the second tier
+```
+
+PowerShell: `foreach ($k in 'us1','us3','going','rejoin','expired','price','nocache') { [IO.File]::WriteAllText("$S\in\topic-$k.json", ('{"topic": "gbv-' + $st + ' ' + $k + '", "fanout": 2}')) }`.
+
+`topic-us1.json` is US1's (`research_py`, run twice), `topic-us3.json` US3's (`research_js`, run twice); `topic-going` and `topic-rejoin` take `'@example'`'s place in sprint 3's D19 and D17 checks (after W51 `'@example'` is the 152-call input, #1138 #29), on every sprint from 3; `topic-expired`, `topic-price`, `topic-nocache` are sprint 4's checks'. `five-markers.json` and `mixed-ttl.json` are US5's (the example then marks five blocks, or a 5 min block then a 1 h one); `agent-huge.json` the second tier's. A check that needs another cold start writes its own `topic-<name>.json` the same way, never reuses one.
+
 ## 6. Stop
 
-Only what this run started: `gbench --stop` from `$S/project` (prints `stopped`, `next: gbench`; the record stays, keeping the folder's port); each `langgraph dev` and the scratch copy by its PID and child tree (`taskkill /PID <pid> /T /F`, as in §3), then its port confirmed free; the stand-in for Anthropic by its PID (`$S\stub.pid`), its port confirmed free; any scratch server by its PID. Never by name or pattern; never an instance or server this run did not start. **A shakedown's seat keeps all of it up until the run closes.**
+Only what this run started: `gbench --stop` from `$S/project` (prints `stopped`, `next: gbench`; the record stays, keeping the folder's port); each `langgraph dev` and the scratch copy by its PID and child tree (`taskkill /PID <pid> /T /F`, as in §3), then its port confirmed free; the stand-in for Anthropic by its PID (`$S\stub.pid`), its port confirmed free (its cache goes with it); any scratch server by its PID. Never by name or pattern; never an instance or server this run did not start. **A shakedown's seat keeps all of it up until the run closes.**

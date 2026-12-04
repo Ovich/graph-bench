@@ -5,11 +5,16 @@ import {
 	type CallsFrom,
 	isLiveRow,
 	isModelCall,
+	missingCostWordsOf,
+	noCallWordsOf,
 	type RunDetail,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { isPageKey, releaseFocusAfterPointer } from "../lib/page-key";
+import { dollarsOf } from "../lib/amount-words";
+import { releaseFocusAfterPointer } from "../lib/page-key";
+import { useRowKeys } from "../lib/row-keys";
 import { CallView } from "./call-view";
+import { OutcomeTag } from "./outcome-tag";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
 
@@ -38,7 +43,6 @@ export function CallsTool(props: {
 }) {
 	const [order, setOrder] = useState<CallsOrder>("as-sent");
 	const [filter, setFilter] = useState("");
-	const [selected, setSelected] = useState<number | null>(null);
 	const shownRows = useMemo(
 		() => props.rows.filter((row) => matches(row, filter)),
 		[props.rows, filter],
@@ -62,26 +66,10 @@ export function CallsTool(props: {
 		if (number === null) return;
 		props.onOpen(props.openedNumber === number ? undefined : number);
 	};
-	const keyActs = useRef<Record<string, () => void>>({});
-	keyActs.current = {
-		j: () => setSelected((at) => Math.min((at ?? -1) + 1, ordered.length - 1)),
-		k: () => setSelected((at) => Math.max((at ?? ordered.length) - 1, 0)),
-		Enter: () => {
-			const row = selected === null ? undefined : ordered[selected];
-			if (row) toggle(row);
-		},
-	};
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (!isPageKey(event)) return;
-			const act = keyActs.current[event.key];
-			if (!act) return;
-			event.preventDefault();
-			act();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, []);
+	const { selected, select: setSelected } = useRowKeys(ordered.length, (at) => {
+		const row = ordered[at];
+		if (row) toggle(row);
+	});
 
 	return (
 		<div className="calls-tool" data-testid="calls-tool">
@@ -124,7 +112,7 @@ export function CallsTool(props: {
 			</div>
 			{props.rows.length === 0 ? (
 				<div className="empty" data-testid="calls-empty">
-					{emptyWordsOf(props.run.callsFrom)}
+					{noCallWordsOf(props.run.callsFrom)}
 				</div>
 			) : (
 				<table className="tracet" data-testid="calls-table">
@@ -134,6 +122,7 @@ export function CallsTool(props: {
 						<col />
 						<col className="model-col" />
 						<col className="ms-col" />
+						<col className="cost-col" />
 						<col className="inout-col" />
 					</colgroup>
 					<thead>
@@ -143,6 +132,7 @@ export function CallsTool(props: {
 							<th>node</th>
 							<th>model</th>
 							<th className="r">ms</th>
+							<th className="r cost-col">cost</th>
 							<th className="r">in / out</th>
 						</tr>
 					</thead>
@@ -151,7 +141,7 @@ export function CallsTool(props: {
 							<Fragment key={group.key}>
 								{group.heading && (
 									<tr className="grp" data-testid="calls-group">
-										<td colSpan={6}>
+										<td colSpan={7}>
 											<b>{group.heading}</b>{" "}
 											<span className="f">{group.counts}</span>
 										</td>
@@ -178,7 +168,7 @@ export function CallsTool(props: {
 											/>
 											{isOpen && (
 												<tr className="exp">
-													<td colSpan={6}>
+													<td colSpan={7}>
 														<OpenedCallView opened={props.opened} />
 													</td>
 												</tr>
@@ -259,6 +249,17 @@ function CallsTableRow(props: {
 						: "—"
 					: `${row.tookMs.toLocaleString()} ms`}
 			</td>
+			<td
+				className="r cost-col"
+				data-testid="call-cost"
+				title={
+					isModelCall(row) && !isLiveRow(row) && row.cost == null
+						? missingCostWordsOf(row.costWhy)
+						: undefined
+				}
+			>
+				{isModelCall(row) && !isLiveRow(row) ? dollarsOf(row.cost) : ""}
+			</td>
 			<td className="r">
 				{isModelCall(row)
 					? `${row.inputTokens?.toLocaleString() ?? "—"} / ${row.outputTokens?.toLocaleString() ?? "—"}`
@@ -276,6 +277,7 @@ function RowTags(props: { row: CallRow }) {
 		case "model":
 			return (
 				<>
+					<OutcomeTag call={row} onRow />
 					{row.tags.map((tag) => (
 						<span key={tag} className="tg tool">
 							{tag}
@@ -383,7 +385,7 @@ function countsOf(rows: CallRow[]): { calls: number; tools: number } {
 }
 
 /** The call asked for, or the state of its reading: never another call's content, never a wait without an end (V4-2). */
-function OpenedCallView(props: { opened?: OpenedCall }) {
+export function OpenedCallView(props: { opened?: OpenedCall }) {
 	const opened = props.opened ?? { reading: "pending" };
 	switch (opened.reading) {
 		case "done":
@@ -403,24 +405,6 @@ function OpenedCallView(props: { opened?: OpenedCall }) {
 		default: {
 			const unknownReading: never = opened;
 			throw new Error(`an unknown reading: ${String(unknownReading)}`);
-		}
-	}
-}
-
-/** What an empty Calls tool says, by where the run's calls come from (calls#D18, V4-6). */
-function emptyWordsOf(callsFrom: CallsFrom): string {
-	switch (callsFrom) {
-		case "stream":
-			return "no model call in this run yet";
-		case "state":
-			return "no model call kept in its state";
-		case "no-state":
-			return "no state kept by the server";
-		case "pending":
-			return "its calls are read from its state when it ends";
-		default: {
-			const unknownSource: never = callsFrom;
-			throw new Error(`calls from an unknown source: ${String(unknownSource)}`);
 		}
 	}
 }

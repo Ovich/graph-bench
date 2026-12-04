@@ -1,8 +1,15 @@
 // `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
 
-import { EXIT, resumeLineOf } from "@graph-bench/contracts";
+import {
+	type CallKind,
+	EXIT,
+	isModelCall,
+	resumeLineOf,
+} from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
+import { Cache } from "../cache";
 import { Calls } from "../calls";
+import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
@@ -22,7 +29,6 @@ import {
 	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
 	SPRINT_OF_CALL_LABS,
-	SPRINT_OF_COST_CACHE,
 	SPRINT_OF_FORM,
 } from "./consts";
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
@@ -177,6 +183,24 @@ async function refreshThreadStatus(
 	const thread = await Threads.get(server, row.threadId).catch(() => undefined);
 	if (thread && thread.status !== row.threadStatus)
 		runs.records.runs.update(run, { threadStatus: thread.status });
+	// v1-F1: another client's run whose thread is no longer busy, its calls not read yet (the watcher reads them a
+	// moment after the run ends): read them now, so show never prices an ended run as one that made no call
+	if (outsideCallsUnread(row, thread?.status, runs.records.calls.of(run)))
+		await Calls.fromState({ records: runs.records }, run, server);
+}
+
+/** v1-F1: another client's run, its thread no longer busy, none of its model calls read yet. */
+export function outsideCallsUnread(
+	run: { byBench: boolean },
+	threadStatus: string | undefined,
+	calls: { kind: CallKind }[],
+): boolean {
+	return (
+		!run.byBench &&
+		threadStatus !== undefined &&
+		threadStatus !== "busy" &&
+		!calls.some(isModelCall)
+	);
 }
 
 /** `--read <path>`: its value, or that the run's values do not hold it and what they hold (v3-F6). */
@@ -239,7 +263,7 @@ function runAnswer(
 		for (const path of flags.read.split(","))
 			lines.push(readLine(row.values, path));
 	// calls#D19: the run's calls after sprint 2's lines, their `next:` after its wait or resume
-	const calls = Calls.runPart(context, row);
+	const calls = Calls.runPart(context, row, Cache.facts(context, row));
 	lines.push(...calls.lines);
 	const text = lines.join("\n");
 	const threadRef = `${run.graphId}/thread:${row.threadId}`;
@@ -262,12 +286,11 @@ function runAnswer(
 	);
 }
 
-/** The sprint that builds a show form not built yet (D22, G1-D21, R20): cost and cache 4, labs 5, experiments 6. */
+/** The sprint that builds a show form not built yet (D22, G1-D21, R20): labs 5, experiments 6. */
 function laterSprintOf(
 	typed: string,
 	flags: Record<string, string | boolean>,
 ): number | undefined {
-	if (flags.cost || flags.cache) return SPRINT_OF_COST_CACHE;
 	if (flags["up-to"] || flags.find) return SPRINT_OF_CALL_LABS;
 	const kind = /(?:^|\/)(call|block|lens|lab|variant|experiment):/.exec(
 		typed,
@@ -284,6 +307,20 @@ function showLineBeforeLaterForm(typed: string): string {
 	return /^(call|block|lens|lab|variant|experiment):/.test(base)
 		? "gbench show '@interrupted'"
 		: gbenchLine("show", base);
+}
+
+/** cost-cache#D18: `--cost`, `--cache [--node <path>]` on a run the records hold. */
+function lensAnswer(
+	context: InstanceContext,
+	run: { graphId: string; name: string },
+	flags: Record<string, string | boolean>,
+) {
+	const row = context.records.runs.get(run);
+	if (!row) return undefined;
+	if (flags.cost) return Cost.show(context, row);
+	if (!flags.cache) return undefined;
+	const node = typeof flags.node === "string" ? flags.node : undefined;
+	return Cache.show(context, row, node ? { node } : {});
 }
 
 /** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
@@ -327,14 +364,20 @@ const showAnswer: VerbHandler = async (context, request) => {
 				["gbench show '@interrupted'"],
 				EXIT.refused,
 			);
-		return Calls.show(context, row, address.part, {
-			...(typeof request.flags.read === "string"
-				? { read: request.flags.read }
-				: {}),
-			...(typeof request.flags.max === "string"
-				? { max: Number(request.flags.max) }
-				: {}),
-		});
+		return Calls.show(
+			context,
+			row,
+			address.part,
+			{
+				...(typeof request.flags.read === "string"
+					? { read: request.flags.read }
+					: {}),
+				...(typeof request.flags.max === "string"
+					? { max: Number(request.flags.max) }
+					: {}),
+			},
+			Cache.facts(context, row),
+		);
 	}
 	if (address.kind === "graph") {
 		const answer = request.flags["input-example"]
@@ -348,6 +391,8 @@ const showAnswer: VerbHandler = async (context, request) => {
 	const run = runOfAddress(runs, context, "show", typed);
 	if ("exit" in run) return run;
 	await refreshThreadStatus(runs, run);
+	const lens = lensAnswer(context, run, request.flags);
+	if (lens) return lens;
 	return (
 		runAnswer(runs, context, run, request.flags) ??
 		answerOf(
@@ -419,6 +464,15 @@ function dataWithin(data: unknown, chars: number): unknown {
 	return cut.length ? { ...kept, cut } : kept;
 }
 
+/** The lens flags of a show, as typed: `--cost`, `--cache`, `--node <path>`. */
+function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
+	return [
+		...(flags.cost ? ["--cost"] : []),
+		...(flags.cache ? ["--cache"] : []),
+		...(typeof flags.node === "string" ? ["--node", flags.node] : []),
+	];
+}
+
 /** `gbench show` with its `--max` checked first and applied to every form. */
 export const showVerb: VerbHandler = async (context, request) => {
 	const typedMax = request.flags.max;
@@ -460,6 +514,8 @@ export const showVerb: VerbHandler = async (context, request) => {
 	const widerLine = [
 		"gbench show",
 		/^@|[[:]/.test(typed) ? `'${typed}'` : typed,
+		// V3-1: the lens asked for stays in the wider line
+		...lensFlagsOf(request.flags),
 		"--max",
 		String(cap * 4),
 	].join(" ");

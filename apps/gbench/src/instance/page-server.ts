@@ -14,8 +14,10 @@ import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 import { answerVerb } from "./control-api";
 import {
 	activityResponse,
+	cacheResponse,
 	callDetailResponse,
 	callsResponse,
+	costResponse,
 	liveResponse,
 	runDetailResponse,
 	runsResponse,
@@ -129,6 +131,14 @@ export function servePage(options: PageServerOptions) {
 			"/api/runs/:graphId/:run/calls": forPage(
 				(request: Bun.BunRequest<string>) =>
 					callsResponse(records, request.params),
+			),
+			"/api/runs/:graphId/:run/cost": forPage(
+				(request: Bun.BunRequest<string>) =>
+					costResponse(records, request.params),
+			),
+			"/api/runs/:graphId/:run/cache": forPage(
+				(request: Bun.BunRequest<string>) =>
+					cacheResponse(records, request.params, new URL(request.url)),
 			),
 			"/api/runs/:graphId/:run/calls/:call": forPage(
 				(request: Bun.BunRequest<string>) =>

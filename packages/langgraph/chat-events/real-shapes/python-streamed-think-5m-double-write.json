@@ -1,0 +1,22 @@
+{
+	"path": "python, streamed",
+	"node": "research › think (2 of 2, sent together)",
+	"model": "claude-haiku-5-5",
+	"marker": "5m",
+	"recorded": "2026-12-04",
+	"how": "real Anthropic API, read where LangChain puts them: usage_metadata and response_metadata.usage (the provider usage); usage only",
+	"note": "the parallel double write",
+	"usage_metadata": {
+		"input_tokens": 4761,
+		"output_tokens": 256,
+		"total_tokens": 5017,
+		"input_token_details": {
+			"cache_creation": 4736,
+			"cache_read": 0
+		},
+		"output_token_details": {
+			"reasoning": 181
+		}
+	},
+	"provider_usage": null
+}

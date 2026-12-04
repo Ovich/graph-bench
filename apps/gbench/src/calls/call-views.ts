@@ -2,14 +2,18 @@
 // whole with its blocks addressed as Anthropic's request lays them out.
 import {
 	type Block,
+	type CallCost,
 	type CallDetail,
 	type CallParameters,
 	type CallRow,
 	type CallsFrom,
+	type Cause,
 	callNumberOf,
 	isModelCall,
+	type Outcome,
+	type Usage,
 } from "@graph-bench/contracts";
-import type { Message, Part } from "@graph-bench/langgraph";
+import { ChatUsage, type Message, type Part } from "@graph-bench/langgraph";
 import type { CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
@@ -81,6 +85,34 @@ export function contextBlocksOf(messages: Message[]): Block[] {
 	];
 }
 
+/** A `cache_control` part of the request, by its block's index in `contextBlocksOf`'s order (cost-cache#D14). */
+export interface RequestMarker {
+	block: number;
+	ttl: "5m" | "1h";
+}
+
+/** The request's blocks and its markers, in API order: the system parts, then the other messages' parts. */
+export function requestOf(call: CallRecord): {
+	blocks: Block[];
+	markers: RequestMarker[];
+} {
+	if (!Array.isArray(call.context)) return { blocks: [], markers: [] };
+	const messages = call.context as Message[];
+	const parts = [
+		...messages.filter((message) => message.role === "system"),
+		...messages.filter((message) => message.role !== "system"),
+	].flatMap((message) => message.parts);
+	const markers = parts.flatMap((part, block) =>
+		part.cacheControl === undefined
+			? []
+			: [{ block, ttl: ttlOf(part.cacheControl) }],
+	);
+	return { blocks: contextBlocksOf(messages), markers };
+}
+
+const ttlOf = (cacheControl: unknown): "5m" | "1h" =>
+	fieldsOf(cacheControl).ttl === "1h" ? "1h" : "5m";
+
 export function responseBlocksOf(response: unknown): Block[] {
 	if (!isMessage(response)) return [];
 	return response.parts.map((part, j) =>
@@ -121,10 +153,33 @@ function previewFieldOf(call: CallRecord): { preview?: string } {
 	return { preview: previewOf(call.response) };
 }
 
+/**
+ * What cache/ and cost/ found of a model call, handed in by runs/ and instance/ (cost-cache §3 *Composition*): calls/
+ * imports neither.
+ */
+export interface CallFacts {
+	outcome: Outcome;
+	cause: Cause | null;
+	read: number | null;
+	written: number | null;
+	split: Usage["split"];
+	cost: CallCost;
+	/** The cost as the CLI prints it, in cost/'s words. */
+	costText: string;
+}
+
+/** A run's facts by call number, `0001`. */
+export type RunFacts = Map<string, CallFacts>;
+
+const factsFor = (call: CallRecord, facts: RunFacts | undefined) =>
+	call.n === undefined ? undefined : facts?.get(callNumberOf(call.n));
+
 export function rowOf(
 	run: CallsRun & { startedAt: string },
 	call: CallRecord,
+	facts?: RunFacts,
 ): CallRow {
+	const found = factsFor(call, facts);
 	const usage = fieldsOf(call.usage);
 	const startedAtMs = Date.parse(run.startedAt);
 	const response = isMessage(call.response) ? call.response : undefined;
@@ -162,6 +217,15 @@ export function rowOf(
 		...(call.error ? { error: call.error } : {}),
 		...previewFieldOf(call),
 		source: call.source,
+		...(found
+			? {
+					read: found.read,
+					written: found.written,
+					cost: found.cost.cost,
+					...(found.cost.why ? { costWhy: found.cost.why } : {}),
+					outcome: found.outcome,
+				}
+			: {}),
 	};
 }
 
@@ -185,13 +249,15 @@ function parametersOf(call: CallRecord): CallParameters {
 export function detailOf(
 	run: CallsRun & { startedAt: string },
 	call: CallRecord,
+	facts?: RunFacts,
 ): CallDetail {
+	const found = factsFor(call, facts);
 	const response = isMessage(call.response) ? call.response : undefined;
 	const context = Array.isArray(call.context)
 		? contextBlocksOf(call.context as Message[])
 		: [];
 	return {
-		row: rowOf(run, call),
+		row: rowOf(run, call, facts),
 		parameters: parametersOf(call),
 		context,
 		response: responseBlocksOf(call.response),
@@ -216,6 +282,14 @@ export function detailOf(
 		...(call.responseUsage === undefined
 			? {}
 			: { responseUsage: call.responseUsage }),
+		outputFrom: ChatUsage.of(call.usage, call.responseUsage).outputFrom,
+		...(found
+			? {
+					split: found.split,
+					cause: found.cause,
+					...(found.cost.why ? { costWhy: found.cost.why } : {}),
+				}
+			: {}),
 	};
 }
 

@@ -1,0 +1,52 @@
+// cache (cost-cache plan §3 cache): each call's outcome, cause and the rules it breaks, found after the fact from
+// every call of the project still inside a prefix's lifetime (D14–D17). Imports neither runs/, discovery/ nor
+// instance/; prices through cost/. Nothing stored (D19).
+import type { CacheRun, VerbAnswer } from "@graph-bench/contracts";
+import type { RunFacts } from "../calls";
+import { Cost, type CostContext, callCostText, usageOfCall } from "../cost";
+import type { RunRow } from "../records";
+import { cacheLensOf } from "./cache-lens";
+import { cacheRunOf } from "./cache-reading";
+import { projectCallsOf } from "./project-calls";
+
+function ofRun(
+	context: CostContext,
+	run: RunRow,
+	options: { node?: string } = {},
+): CacheRun {
+	return cacheRunOf(
+		run,
+		projectCallsOf(context.records, usageOfCall),
+		Cost.pricer(context),
+		options.node,
+	);
+}
+
+/** `--cache [--node <path>]`. */
+function show(
+	context: CostContext,
+	run: RunRow,
+	options: { node?: string } = {},
+): VerbAnswer {
+	return cacheLensOf(context, run, ofRun(context, run, options));
+}
+
+/** Each call's facts for calls/' rows and header (cost-cache §3 *Composition*). */
+function facts(context: CostContext, run: RunRow): RunFacts {
+	return new Map(
+		ofRun(context, run).calls.map((call) => [
+			call.call,
+			{
+				outcome: call.outcome,
+				cause: call.cause,
+				read: call.read,
+				written: call.written,
+				split: call.split,
+				cost: call.cost,
+				costText: callCostText(call.cost),
+			},
+		]),
+	);
+}
+
+export const Cache = { ofRun, show, facts };

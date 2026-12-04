@@ -1,0 +1,33 @@
+{
+	"path": "javascript, streamed",
+	"node": "plan",
+	"model": "claude-haiku-5-5",
+	"marker": "1h",
+	"recorded": "2026-12-04",
+	"how": "real Anthropic API, read where LangChain puts them: usage_metadata and response_metadata.usage (the provider usage); usage only",
+	"note": "first write of the prefix",
+	"usage_metadata": {
+		"input_tokens": 4858,
+		"output_tokens": 256,
+		"total_tokens": 5114,
+		"input_token_details": {
+			"cache_read": 0,
+			"cache_creation": 4833
+		},
+		"output_token_details": {}
+	},
+	"provider_usage": {
+		"cache_creation_input_tokens": 4833,
+		"cache_read_input_tokens": 0,
+		"cache_creation": {
+			"ephemeral_5m_input_tokens": 0,
+			"ephemeral_1h_input_tokens": 4833
+		},
+		"service_tier": "standard",
+		"inference_geo": "global",
+		"speed": "standard",
+		"output_tokens_details": {
+			"thinking_tokens": 256
+		}
+	}
+}

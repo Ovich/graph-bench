@@ -1,0 +1,51 @@
+{
+	"read": "2026-12-04",
+	"source": "https://platform.claude.com/docs/en/about-claude/pricing",
+	"rowsReadFrom": {
+		"ids": "https://platform.claude.com/docs/en/about-claude/models/overview (Claude API ID)",
+		"prices": "https://platform.claude.com/docs/en/about-claude/pricing (Model pricing)",
+		"cache_min_tokens": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (Cache limitations)"
+	},
+	"models": {
+		"claude-fable-5-2": {
+			"input": 8,
+			"output": 40,
+			"cache_read": 0.2,
+			"write_5m": 10,
+			"write_1h": 16,
+			"cache_min_tokens": 512
+		},
+		"claude-opus-5-5": {
+			"input": 4,
+			"output": 20,
+			"cache_read": 0.2,
+			"write_5m": 5,
+			"write_1h": 8,
+			"cache_min_tokens": 512
+		},
+		"claude-sonnet-5-5": {
+			"input": 2,
+			"output": 10,
+			"cache_read": 0.1,
+			"write_5m": 2.5,
+			"write_1h": 4,
+			"cache_min_tokens": 512
+		},
+		"claude-haiku-5-5": {
+			"input": 0.1,
+			"output": 0.5,
+			"cache_read": 0.01,
+			"write_5m": 0.125,
+			"write_1h": 0.2,
+			"cache_min_tokens": 512,
+			"tier2": {
+				"over": 100000,
+				"input": 0.5,
+				"output": 2.5,
+				"cache_read": 0.05,
+				"write_5m": 0.625,
+				"write_1h": 1
+			}
+		}
+	}
+}

@@ -2,6 +2,7 @@
 // its facts, then the context collapsed beside the response.
 import { type Block, type CallDetail, isLiveRow } from "@graph-bench/contracts";
 import { useState } from "react";
+import { dollarsOf, MISSING, tokensOf } from "../lib/amount-words";
 import "./call-view.css";
 
 const clockOf = (iso: string) =>
@@ -48,9 +49,18 @@ export function CallView(props: { call: CallDetail }) {
 					<Fact name="took" value={fromState ? "—" : msOf(row.tookMs)} />
 					<Fact name="first token" value={msOf(row.firstTokenMs)} />
 					<Fact name="in" value={countOf(row.inputTokens)} />
+					<Fact name="cache read" value={tokensOf(row.read)} />
+					<Fact name="cache written" value={writtenWordsOf(call)} />
 					<Fact name="out" value={countOf(row.outputTokens)} />
+					<Fact name="cost" value={costWordsOf(call)} />
 					<Fact name="stop" value={call.stopReason ?? "—"} />
 					{row.error && <Fact name="failed" value={row.error} />}
+					{call.cause && <Fact name="cause" value={call.cause} />}
+					{call.outputFrom === "provider" && (
+						<span className="f" data-testid="output-from-provider">
+							output from the provider's usage
+						</span>
+					)}
 				</div>
 			</div>
 			<div className="callb">
@@ -85,6 +95,22 @@ export function CallView(props: { call: CallDetail }) {
 		</div>
 	);
 }
+
+/** Cache written with its split, or "split not reported" (cost-cache#D21). */
+function writtenWordsOf(call: CallDetail): string {
+	const written = call.row.written;
+	if (written === null || written === undefined) return MISSING;
+	if (written === 0 || !call.split) return tokensOf(written);
+	if (call.split === "not reported")
+		return `${tokensOf(written)} · split not reported`;
+	return `${tokensOf(written)} · 5m ${tokensOf(call.split.fiveMin)} · 1h ${tokensOf(call.split.oneHour)}`;
+}
+
+/** The cost, or its why when it has none (cost-cache §6). */
+const costWordsOf = (call: CallDetail): string =>
+	call.row.cost === null || call.row.cost === undefined
+		? (call.costWhy ?? MISSING)
+		: dollarsOf(call.row.cost);
 
 function Fact(props: { name: string; value: string }) {
 	return (

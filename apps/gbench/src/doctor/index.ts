@@ -7,6 +7,7 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
+import { Cost } from "../cost";
 import { AUTH_ENV, DEFAULT_SERVER, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
 import { Records } from "../records";
@@ -43,6 +44,8 @@ interface DoctorServer {
 export interface DoctorReport {
 	servers: DoctorServer[];
 	auth: string;
+	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
+	prices: string;
 	instance: { port: number; running: boolean } | null;
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
@@ -236,6 +239,7 @@ export async function doctor(
 	return {
 		servers,
 		auth,
+		prices: Cost.pricesLine(folder),
 		instance: instance
 			? { port: instance.port, running: instance.running }
 			: null,
@@ -317,6 +321,7 @@ export function doctorText(report: DoctorReport): string {
 		...report.servers.map(serverLines),
 		CALLS_NOT_SEEN_LINE,
 		report.auth,
+		report.prices,
 		instanceLine,
 	].join("\n");
 }

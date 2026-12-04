@@ -13,7 +13,13 @@ import {
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import type { CallsContext } from "./call-fold";
-import { callCountsOf, callsFromOf, detailOf, rowOf } from "./call-views";
+import {
+	callCountsOf,
+	callsFromOf,
+	detailOf,
+	type RunFacts,
+	rowOf,
+} from "./call-views";
 import {
 	CHARS_PER_TOKEN,
 	FRAME_MARGIN_CHARS,
@@ -26,6 +32,8 @@ import {
 export interface ShowOptions {
 	read?: string;
 	max?: number;
+	/** What cache/ and cost/ found, handed in by the caller (cost-cache §3 *Composition*). */
+	facts?: RunFacts;
 }
 
 /** A `gbench show` line; an address holding `[` or `:` single-quoted, as sh and both PowerShells take it (calls#D19). */
@@ -164,8 +172,14 @@ export interface RunCallsPart {
 }
 
 /** The run's calls, after sprint 2's lines: the list and its `next:` (calls#D19). */
-export function runCallsPart(context: CallsContext, run: RunRow): RunCallsPart {
-	const rows = context.records.calls.of(run).map((call) => rowOf(run, call));
+export function runCallsPart(
+	context: CallsContext,
+	run: RunRow,
+	facts?: RunFacts,
+): RunCallsPart {
+	const rows = context.records.calls
+		.of(run)
+		.map((call) => rowOf(run, call, facts));
 	const note = outsideNote(run, rows);
 	if (rows.length === 0) return { ...note, rows };
 	const target = rows.find(isFailedModelCall) ?? rows.find(isModelCall);
@@ -207,7 +221,11 @@ function parametersLine(detail: CallDetail): string {
 	].join("  ");
 }
 
-function headerLine(address: string, detail: CallDetail): string {
+function headerLine(
+	address: string,
+	detail: CallDetail,
+	costText?: string,
+): string {
 	const row = detail.row;
 	return [
 		address,
@@ -219,9 +237,36 @@ function headerLine(address: string, detail: CallDetail): string {
 		`in ${tokensOf(row.inputTokens)}`,
 		`out ${tokensOf(row.outputTokens)}`,
 		`stop ${detail.stopReason ?? "—"}`,
+		...cacheAndCostOf(detail, costText),
 		row.state,
 		...(row.error ? [`error: ${row.error}`] : []),
 	].join("  ");
+}
+
+/** cost-cache#D18: `cache read <r>`, `cache written <w>` with its split, `cost $<x>` or its why; absent without facts. */
+function cacheAndCostOf(
+	detail: CallDetail,
+	costText: string | undefined,
+): string[] {
+	const row = detail.row;
+	if (row.outcome === undefined || row.outcome === null) return [];
+	const split =
+		(row.written ?? 0) === 0 || !detail.split
+			? ""
+			: detail.split === "not reported"
+				? " (split not reported)"
+				: ` (5m ${detail.split.fiveMin} · 1h ${detail.split.oneHour})`;
+	return [
+		`cache read ${row.read ?? "—"}`,
+		`cache written ${row.written ?? "—"}${split}`,
+		// D15: a failed call has no cost; its failure follows, in the provider's words
+		...(row.state === "failed" || costText === undefined
+			? []
+			: [`cost ${costText}`]),
+		...(detail.outputFrom === "provider"
+			? ["output from the provider's usage"]
+			: []),
+	];
 }
 
 /** The call's JSON that `--read` masks (calls#D19). */
@@ -265,7 +310,8 @@ function callAnswer({
 	address,
 	options,
 }: ShownCall): VerbAnswer {
-	const detail = detailOf(run, call);
+	const detail = detailOf(run, call, options.facts);
+	const costText = options.facts?.get(callNumberOf(call.n ?? 0))?.costText;
 	const runAddress = `${run.graphId}/${run.name}`;
 	if (options.read) {
 		const json = callJsonOf(detail);
@@ -300,7 +346,7 @@ function callAnswer({
 	// T8: the frame (header, parameters, each block's header and cut line, the address) taken out first, so the
 	// default line cap never drops a block the call form has budgeted
 	const frame =
-		headerLine(address, detail).length +
+		headerLine(address, detail, costText).length +
 		parametersLine(detail).length +
 		blocks.reduce((sum, block) => sum + blockHeader(block).length + 40, 0) +
 		FRAME_MARGIN_CHARS;
@@ -323,7 +369,7 @@ function callAnswer({
 			? ["context: the request is not in the run's state"]
 			: ["context:", ...detail.context.flatMap(blockLines)];
 	const text = [
-		headerLine(address, detail),
+		headerLine(address, detail, costText),
 		parametersLine(detail),
 		...contextLines,
 		"response:",
@@ -350,7 +396,7 @@ function callAnswer({
 
 function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 	const { context, run, call, address, options } = shown;
-	const detail = detailOf(run, call);
+	const detail = detailOf(run, call, options.facts);
 	const blocks = [...detail.context, ...detail.response];
 	const block = blocks.find((each) => each.address === blockAddress);
 	if (!block)

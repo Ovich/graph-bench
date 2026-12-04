@@ -1,0 +1,22 @@
+{
+	"path": "python, streamed",
+	"node": "write",
+	"model": "claude-haiku-5-5",
+	"marker": "5m",
+	"recorded": "2026-12-04",
+	"how": "real Anthropic API, read where LangChain puts them: usage_metadata and response_metadata.usage (the provider usage); usage only",
+	"note": "a read: an earlier call (whose stream was lost) wrote the prefix",
+	"usage_metadata": {
+		"input_tokens": 4655,
+		"output_tokens": 256,
+		"total_tokens": 4911,
+		"input_token_details": {
+			"cache_creation": 0,
+			"cache_read": 4639
+		},
+		"output_token_details": {
+			"reasoning": 174
+		}
+	},
+	"provider_usage": null
+}
