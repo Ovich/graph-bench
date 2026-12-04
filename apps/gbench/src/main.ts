@@ -10,15 +10,24 @@ import { type ParsedCommand, parseCommand, usageText } from "./lib/verb-table";
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
 const INPUT_ALIASES = ["@example", "@last"];
 
+/** The bare verb (see-graph#D23): start or join, print the link, then the instance's brief, attaching `serverUrl` if given. */
 async function startOrJoinAnswer(
 	folder: string,
 	address: string,
+	serverUrl: string | undefined,
 ): Promise<VerbAnswer> {
 	const instance = await Instance.startOrJoin(folder);
+	const brief = await Instance.call(folder, "brief", {
+		verb: "brief",
+		args: serverUrl === undefined ? [] : [serverUrl],
+		flags: {},
+		folder,
+	});
 	const lines = [
 		...(instance.portMoved ? [instance.portMoved] : []),
 		`page ${instance.link}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
+		brief.text,
 	];
 	return {
 		kind: "instance",
@@ -28,10 +37,11 @@ async function startOrJoinAnswer(
 			port: instance.port,
 			link: instance.link,
 			started: instance.started,
+			brief: brief.data,
 		},
 		truncated: false,
-		next: ["gbench doctor"],
-		exit: EXIT.done,
+		next: brief.next.length > 0 ? brief.next : ["gbench doctor"],
+		exit: brief.exit,
 	};
 }
 
@@ -175,7 +185,7 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 		);
 	return flags.stop
 		? stopAnswer(folder, address)
-		: startOrJoinAnswer(folder, address);
+		: startOrJoinAnswer(folder, address, command.args[0]);
 }
 
 const typed = process.argv.slice(2);

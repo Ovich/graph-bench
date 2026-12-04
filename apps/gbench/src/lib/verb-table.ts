@@ -20,12 +20,13 @@ export const verbTable: VerbEntry[] = [
 	{
 		verb: "",
 		usage:
-			"gbench [--stop]            start or join this folder's instance; print a fresh link to the page",
+			"gbench [<url>] [--stop]    start or join this folder's instance; print a fresh link to the page; attach <url>, brief",
 		flags: { stop: "switch" },
 	},
 	{
 		verb: "attach",
-		usage: "gbench attach <url>        attach an Agent Server's graphs",
+		usage:
+			"gbench attach <url> | <graph_id> <url>   attach an Agent Server's graphs, or re-point one graph",
 		flags: {},
 		answeredBy: "attach",
 	},
@@ -154,7 +155,11 @@ function unknownFlag(entry: VerbEntry, typed: string): CommandRefusal {
 /** Reads a command by its verb's row: its positionals, and its flags as the row declares them. */
 export function parseCommand(typed: string[]): ParsedCommand | CommandRefusal {
 	const first = typed[0] ?? "";
-	const verb = first.startsWith("--") ? "" : first;
+	// The bare verb takes a server's address (see-graph#D23): `gbench http://localhost:2024`, `gbench 2024`.
+	const verb =
+		first.startsWith("--") || /^(https?:\/\/|\d+$|[\w.-]+:\d+)/i.test(first)
+			? ""
+			: first;
 	const entry = verbTable.find((known) => known.verb === verb);
 	if (!entry) return unknownVerb(verb);
 	const rest = verb ? typed.slice(1) : typed;

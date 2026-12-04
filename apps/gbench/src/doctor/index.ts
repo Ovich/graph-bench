@@ -144,8 +144,10 @@ export async function doctor(
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
 	]);
+	// The instance's states read after doctor's own checks, so both speak of the same moment.
+	const instanceStates = records?.servers.list() ?? [];
 	const servers = findings.map((finding): DoctorServer => {
-		const recorded = recordedServers.find(
+		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
 		);
 		const differs =
