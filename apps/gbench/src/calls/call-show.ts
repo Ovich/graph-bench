@@ -146,6 +146,15 @@ export function runCallsPart(
 	};
 }
 
+/** A block's text under its header, every line indented. */
+const indented = (text: string): string =>
+	text
+		.split("
+")
+		.map((line) => `    ${line}`)
+		.join("
+");
+
 function blockHeader(block: Block): string {
 	return `  ${block.address}  ${block.role}  ${block.type}  ${block.chars} chars${block.cacheControl ? "  ▲ cache_control" : ""}`;
 }
@@ -262,7 +271,8 @@ function callAnswer({
 		if (left > 0) cuts.push(`${address}:${block.address}`);
 		return [
 			blockHeader(block),
-			`    ${left > 0 ? `${block.text.slice(0, share)}\n    cut: ${left} chars left` : block.text}`,
+			indented(left > 0 ? block.text.slice(0, share) : block.text),
+			...(left > 0 ? [`    cut: ${left} chars left`] : []),
 		];
 	};
 	const contextLines =
