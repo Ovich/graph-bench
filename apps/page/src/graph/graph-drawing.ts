@@ -7,7 +7,13 @@ export interface ServedGraph {
 	edges: Array<{ source: string; target: string; conditional?: boolean }>;
 }
 
-export type NodeRunState = "ran" | "running" | "interrupted" | "failed";
+/** `waiting` is a static interrupt: held before the node runs, told apart from a node that ran into `interrupt()` (v2-F10). */
+export type NodeRunState =
+	| "ran"
+	| "running"
+	| "interrupted"
+	| "waiting"
+	| "failed";
 
 export interface DrawnNode {
 	id: string;
@@ -52,7 +58,7 @@ function stateOf(
 ): NodeRunState | undefined {
 	const own = tasks.filter((task) => drawingIdOf(task) === drawingId);
 	if (run.interrupt?.node === drawingId && run.status !== "running")
-		return "interrupted";
+		return run.interrupt.kind === "static" ? "waiting" : "interrupted";
 	if (own.length === 0) return undefined;
 	if (own.some((task) => task.error)) return "failed";
 	if (own.some((task) => task.endedAt === undefined))

@@ -2,7 +2,9 @@
 import type { RunDetail } from "@graph-bench/contracts";
 
 function durationOf(run: RunDetail): string {
-	if (!run.endedAt) return "running";
+	// A run in progress says how long so far (v2-F12).
+	if (!run.endedAt)
+		return `${((Date.now() - new Date(run.startedAt).getTime()) / 1000).toFixed(1)} s so far`;
 	const seconds =
 		(new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()) /
 		1000;

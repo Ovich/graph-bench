@@ -62,12 +62,6 @@ export function GraphTool(props: {
 			current = false;
 		};
 	}, [props.served, props.run]);
-	if (props.structureProblem)
-		return (
-			<div className="empty" data-testid="graph-unavailable">
-				{props.structureProblem}
-			</div>
-		);
 	return (
 		<div className="graph-tool" data-testid="graph-tool">
 			{shownRun && <InterruptPanel run={shownRun} />}
@@ -90,7 +84,13 @@ export function GraphTool(props: {
 					is missing from today's /graph.
 				</div>
 			)}
-			{laid ? (
+			{props.structureProblem ? (
+				// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
+				<div className="banner" data-testid="graph-unavailable">
+					the graph's structure can't be read now: {props.structureProblem}. The
+					run below is from the records.
+				</div>
+			) : laid ? (
 				<GraphPictureSvg layout={laid.layout} states={states} />
 			) : (
 				<div className="empty">drawing the graph…</div>
@@ -98,9 +98,11 @@ export function GraphTool(props: {
 			{props.run && props.run.tasks.length > 0 && (
 				<TaskTimeline run={props.run} />
 			)}
-			{props.run && props.run.tasks.length === 0 && !props.run.byBench && (
-				<p className="note">
-					An outside run: its nodes come from the server's history once it ends.
+			{props.run && !props.run.byBench && (
+				<p className="note" data-testid="outside-run-note">
+					{props.run.endedAt
+						? "An outside run: drawn from its history, root only."
+						: "An outside run: its nodes come from the server's history, root only, once it ends."}
 				</p>
 			)}
 		</div>
@@ -116,7 +118,7 @@ function InterruptPanel(props: { run: RunDetail }) {
 		<div className="wait" data-testid="interrupt-panel">
 			<div>
 				{interrupt.kind === "static"
-					? "static interrupt before "
+					? "waiting before it runs (static interrupt): "
 					: "interrupted at "}
 				<b className="mono">{interrupt.node}</b>
 			</div>

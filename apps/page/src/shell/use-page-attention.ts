@@ -3,12 +3,41 @@ import type { ActivityRow } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { Attention, type PageAddress, type PageState } from "../attention";
 
-const FOLLOW_KEY = "f";
+/** At most this many rows per `/api/activity` page; the catch-up reads every page (v2-F15). */
+const ACTIVITY_PAGE_MAX = 500;
+/** Where the page remembers, per graph, the newest `new` mark the person saw (the browser's, as the theme is). */
+const NEW_SEEN_KEY = "graph-bench.new-seen";
+const newSeenUpTo = (): Record<string, number> => {
+	try {
+		return JSON.parse(localStorage.getItem(NEW_SEEN_KEY) ?? "{}") as Record<
+			string,
+			number
+		>;
+	} catch {
+		return {};
+	}
+};
+/** The Activity rows the page keeps for its line. */
+const ROWS_KEPT = 200;
 
 export interface PageAttention {
 	page: PageState;
 	rows: ActivityRow[];
 	show: (address: PageAddress) => void;
+}
+
+async function rowsAfter(since: number): Promise<ActivityRow[]> {
+	const read: ActivityRow[] = [];
+	let after = since;
+	for (;;) {
+		const response = await fetch(`/api/activity?since=${after}`);
+		if (!response.ok) return read;
+		const page = (await response.json()) as ActivityRow[];
+		read.push(...page);
+		const last = page[page.length - 1];
+		if (!last || page.length < ACTIVITY_PAGE_MAX) return read;
+		after = last.seq;
+	}
 }
 
 export function usePageAttention(
@@ -18,7 +47,6 @@ export function usePageAttention(
 	const [page, setPage] = useState<PageState>({ following: true, marks: {} });
 	const [rows, setRows] = useState<ActivityRow[]>([]);
 	const readUpTo = useRef<number | null>(null);
-	const lastAct = useRef<PageAddress | undefined>(undefined);
 
 	useEffect(() => {
 		if (page.shown === undefined && firstGraph)
@@ -31,30 +59,18 @@ export function usePageAttention(
 	useEffect(() => {
 		let current = true;
 		const since = readUpTo.current ?? 0;
-		fetch(`/api/activity?since=${since}`)
-			.then((response) =>
-				response.ok ? (response.json() as Promise<ActivityRow[]>) : [],
-			)
+		const catchingUp = readUpTo.current === null;
+		rowsAfter(since)
 			.then((fresh) => {
 				if (!current) return;
-				// The first read only catches up: rows from before the page opened mark, never move it.
-				const catchingUp = readUpTo.current === null;
-				if (fresh.length === 0) {
-					readUpTo.current = since;
-					return;
-				}
 				readUpTo.current = fresh[fresh.length - 1]?.seq ?? since;
-				setRows((held) => [...held, ...fresh].slice(-200));
-				setPage((start) => {
-					let state = start;
-					for (const row of fresh) {
-						if (row.act && row.graphId)
-							lastAct.current = { graphId: row.graphId, run: row.run };
-						const seenAs = catchingUp ? { ...state, following: false } : state;
-						state = Attention.apply(state, Attention.on(row, seenAs));
-					}
-					return state;
-				});
+				if (fresh.length === 0) return;
+				setRows((held) => [...held, ...fresh].slice(-ROWS_KEPT));
+				setPage((start) =>
+					catchingUp
+						? Attention.catchUp(start, fresh, newSeenUpTo())
+						: fresh.reduce(Attention.read, start),
+				);
 			})
 			.catch(() => undefined);
 		return () => {
@@ -68,18 +84,10 @@ export function usePageAttention(
 				state.following ? { ...state, following: false } : state,
 			);
 		const onKey = (event: KeyboardEvent) => {
-			if (
+			const inField =
 				event.target instanceof HTMLInputElement ||
-				event.target instanceof HTMLSelectElement
-			)
-				return;
-			if (event.key !== FOLLOW_KEY) return pause();
-			setPage((state) =>
-				Attention.apply(
-					{ ...state, following: true },
-					lastAct.current ? { goTo: lastAct.current } : {},
-				),
-			);
+				event.target instanceof HTMLSelectElement;
+			setPage((state) => Attention.key(state, event.key, inField));
 		};
 		window.addEventListener("pointerdown", pause);
 		window.addEventListener("wheel", pause, { passive: true });
@@ -90,6 +98,20 @@ export function usePageAttention(
 			window.removeEventListener("keydown", onKey);
 		};
 	}, []);
+
+	// A graph shown: its `new` mark is seen up to the newest row read, and stays cleared across a restart (v2-F15).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each batch of rows read moves what was seen.
+	useEffect(() => {
+		const graphId = page.shown?.graphId;
+		const upTo = readUpTo.current;
+		if (!graphId || upTo === null) return;
+		const seen = newSeenUpTo();
+		if ((seen[graphId] ?? 0) >= upTo) return;
+		localStorage.setItem(
+			NEW_SEEN_KEY,
+			JSON.stringify({ ...seen, [graphId]: upTo }),
+		);
+	}, [page.shown?.graphId, rows]);
 
 	const show = (address: PageAddress) =>
 		setPage((state) => Attention.apply(state, { goTo: address }));

@@ -12,6 +12,8 @@ export interface PageState {
 	following: boolean;
 	shown?: PageAddress;
 	marks: Record<string, GraphMark>;
+	/** The newest act read, where `f` goes. */
+	lastAct?: PageAddress;
 }
 
 export interface AttentionOutcome {
@@ -60,4 +62,47 @@ function apply(page: PageState, outcome: AttentionOutcome): PageState {
 	return { ...page, shown, marks };
 }
 
-export const Attention = { on, apply };
+/** One row read live: its outcome applied, and the newest act kept for `f`. */
+function read(page: PageState, row: ActivityRow): PageState {
+	const read = Attention.apply(page, on(row, page));
+	return row.act && row.graphId
+		? { ...read, lastAct: { graphId: row.graphId, run: row.run } }
+		: read;
+}
+
+/** The rows from before the page opened: they mark, never move it, one by one; then a following page lands on the newest act (v2-F16). */
+function catchUp(
+	page: PageState,
+	rows: ActivityRow[],
+	/** Per graph, the newest seq whose `new` mark the person already saw: not raised again (v2-F15). */
+	newSeenUpTo: Record<string, number> = {},
+): PageState {
+	let state = page;
+	for (const row of rows) {
+		if (
+			row.mark === "new" &&
+			row.graphId &&
+			row.seq <= (newSeenUpTo[row.graphId] ?? 0)
+		)
+			continue;
+		const marked = read({ ...state, following: false }, row);
+		state = { ...marked, following: page.following };
+	}
+	return state.following && state.lastAct
+		? apply(state, { goTo: state.lastAct })
+		: state;
+}
+
+/** A key the person presses: `f` follows again, to the newest act; any other key pauses, in a field or not (D4, v2-F21). */
+function key(page: PageState, pressed: string, inField: boolean): PageState {
+	if (pressed === FOLLOW_KEY && !inField)
+		return apply(
+			{ ...page, following: true },
+			page.lastAct ? { goTo: page.lastAct } : {},
+		);
+	return page.following ? { ...page, following: false } : page;
+}
+
+const FOLLOW_KEY = "f";
+
+export const Attention = { on, apply, read, catchUp, key };

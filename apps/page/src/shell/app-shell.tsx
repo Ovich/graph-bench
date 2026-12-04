@@ -37,7 +37,10 @@ export function AppShell() {
 	);
 	const projectName = lastState?.project.name ?? "";
 	const opened = useOpenedPlace();
-	const runName = page.shown?.run ?? view.run?.name;
+	// The run read for another graph is never shown over this one, even for a moment (v2-F20).
+	const shownRun =
+		view.run?.graphId === page.shown?.graphId ? view.run : undefined;
+	const runName = page.shown?.run ?? shownRun?.name;
 	return (
 		<div className="app" data-testid="app-shell">
 			<TopBar
@@ -88,7 +91,13 @@ export function AppShell() {
 				{page.shown ? (
 					<>
 						<ToolBar
-							runs={view.runs}
+							graphId={page.shown.graphId}
+							runs={
+								shownRun ||
+								view.runs.every((run) => run.graphId === page.shown?.graphId)
+									? view.runs
+									: []
+							}
 							picked={runName}
 							onPick={(run) =>
 								show({ graphId: page.shown?.graphId ?? "", run })
@@ -104,11 +113,11 @@ export function AppShell() {
 									)}
 								</div>
 							)}
-						{view.run && <SummaryStrip run={view.run} />}
+						{shownRun && <SummaryStrip run={shownRun} />}
 						<GraphTool
 							served={view.served}
 							structureProblem={view.structureProblem}
-							run={view.run}
+							run={shownRun}
 							resumedFrom={view.resumedFrom}
 						/>
 					</>
@@ -130,7 +139,35 @@ const serverOf = (
 	);
 
 /** A server's or a graph's state in words (see-graph#D12). */
-function stateWords(state: GraphServingState, url: string): string {
+/** The footer sums the servers: all up, or how many are not (v2-F14, prototype p-states 3). */
+function ServersSummary(props: { servers: AgentServerState[] }) {
+	const total = props.servers.length;
+	const notUp = props.servers.filter(
+		(server) => (server.state ?? (server.up ? "up" : "cant-reach")) !== "up",
+	);
+	const light =
+		total === 0
+			? "dot off"
+			: notUp.length === 0
+				? "dot"
+				: notUp.length === total
+					? "dot down"
+					: "dot some-down";
+	const words =
+		total === 0
+			? "no server attached"
+			: notUp.length === 0
+				? `${total} ${total === 1 ? "server" : "servers"} up`
+				: `${notUp.length} of ${total} ${total === 1 ? "server" : "servers"} not up`;
+	return (
+		<span title="the Agent Servers, by URL, as Studio connects">
+			<i className={light} />
+			{words}
+		</span>
+	);
+}
+
+function stateWords(state: GraphServingState, url: string): ReactNode {
 	switch (state) {
 		case "up":
 			return "up";
@@ -139,9 +176,18 @@ function stateWords(state: GraphServingState, url: string): string {
 		case "cant-reach":
 			return `can't reach ${url}: stopped, moved, or a graph failed to import`;
 		case "unhealthy":
-			return "unhealthy";
+			// As the CLI says it (v2-F8).
+			return "unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)";
 		case "needs-credentials":
-			return "needs credentials: set GBENCH_ATTACH_AUTHORIZATION, then gbench --stop and gbench";
+			// Names and commands whole, in mono (v2-F17).
+			return (
+				<>
+					needs credentials: set{" "}
+					<code className="whole">GBENCH_ATTACH_AUTHORIZATION</code>, then{" "}
+					<code className="whole">gbench --stop</code> and{" "}
+					<code className="whole">gbench</code>
+				</>
+			);
 		case "gone":
 			return `not served by ${url} any more`;
 	}
@@ -199,6 +245,7 @@ function TopBar(props: {
 }
 
 function ToolBar(props: {
+	graphId: string;
 	runs: InstanceState["runs"];
 	picked?: string;
 	onPick: (run: string) => void;
@@ -219,6 +266,7 @@ function ToolBar(props: {
 				))}
 			</div>
 			<RunPicker
+				graphId={props.graphId}
 				runs={props.runs}
 				picked={props.picked}
 				onPick={props.onPick}
@@ -283,10 +331,7 @@ function Sidebar(props: {
 				</div>
 			))}
 			<div className="sbstat" data-testid="sources-line">
-				<span title="the Agent Servers, by URL, as Studio connects">
-					<i className={servers.length ? "dot" : "dot off"} />
-					{servers.length ? "servers" : "no server attached"}
-				</span>
+				<ServersSummary servers={servers} />
 			</div>
 		</nav>
 	);

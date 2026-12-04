@@ -160,3 +160,10 @@
 	font: 12px var(--mono);
 	color: var(--mute);
 }
+/* A static interrupt: held before the node runs (v2-F10). */
+.graph-picture .node.waiting rect {
+	stroke: var(--wait);
+	stroke-width: 2;
+	stroke-dasharray: 5 3;
+	fill: var(--card);
+}

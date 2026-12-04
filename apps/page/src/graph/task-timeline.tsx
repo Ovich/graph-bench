@@ -47,6 +47,7 @@ export function TaskTimeline(props: { run: RunDetail }) {
 								start={start}
 								span={span}
 								nested={namespace !== ""}
+								runEnded={props.run.endedAt !== undefined}
 							/>
 						))}
 				</div>
@@ -60,6 +61,7 @@ function TaskRow(props: {
 	start: number;
 	span: number;
 	nested: boolean;
+	runEnded: boolean;
 }) {
 	const { task } = props;
 	const left = ((msOf(task.startedAt) - props.start) / props.span) * 100;
@@ -69,7 +71,12 @@ function TaskRow(props: {
 				0.6,
 			)
 		: 100 - left;
-	const state = task.error ? "failed" : task.endedAt ? "ran" : "open";
+	// A task with no end in a run that ended is drawn by the run's end, never as still running (v2-F7).
+	const state = task.error
+		? "failed"
+		: task.endedAt || props.runEnded
+			? "ran"
+			: "open";
 	return (
 		<div className="tl-row" title={task.error ?? `step ${task.step}`}>
 			<span className="lab" style={{ paddingLeft: props.nested ? 14 : 0 }}>

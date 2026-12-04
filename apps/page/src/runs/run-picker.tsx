@@ -5,6 +5,7 @@ const timeOf = (iso: string) =>
 	new Date(iso).toLocaleTimeString([], { hour12: false });
 
 export function RunPicker(props: {
+	graphId: string;
 	runs: RunSummary[];
 	picked?: string;
 	onPick: (run: string) => void;
@@ -14,7 +15,7 @@ export function RunPicker(props: {
 			<span className="run-picker none" data-testid="run-picker">
 				no run yet:{" "}
 				<span className="mono">
-					gbench run &lt;graph_id&gt; --input '@example'
+					gbench run {props.graphId} --input '@example'
 				</span>
 			</span>
 		);

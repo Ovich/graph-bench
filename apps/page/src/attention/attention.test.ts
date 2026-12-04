@@ -79,3 +79,51 @@ test("a graph shown loses its new mark", () => {
 	);
 	expect(page.marks).toEqual({});
 });
+
+test("a fresh page catching up lands on the newest act, marks kept, an old new mark seen stays cleared (v2-F15, F16)", () => {
+	const page = Attention.catchUp(
+		{ following: true, marks: {} },
+		[
+			row({
+				seq: 1,
+				kind: "event",
+				act: true,
+				graphId: "agent_js",
+				mark: "new",
+			}),
+			row({
+				seq: 2,
+				act: true,
+				graphId: "review_js",
+				run: "r5",
+				mark: "running",
+			}),
+			row({
+				seq: 3,
+				act: true,
+				graphId: "review_js",
+				run: "r6",
+				mark: "interrupted",
+			}),
+			row({ seq: 4, kind: "event", graphId: "review_py", mark: "down" }),
+		],
+		{ agent_js: 1 },
+	);
+	expect(page.shown).toEqual({ graphId: "review_js", run: "r6" });
+	expect(page.marks).toEqual({ review_js: "interrupted", review_py: "down" });
+});
+
+test.each([
+	["a key in the run picker pauses (v2-F21)", "ArrowDown", true, false],
+	["a key on the page pauses", "j", false, false],
+	["f follows again", "f", false, true],
+	["f typed in a field does not follow", "f", true, false],
+] as const)("%s", (_, pressed, inField, followingAfter) => {
+	expect(
+		Attention.key(
+			{ ...following, lastAct: { graphId: "review_js" } },
+			pressed,
+			inField,
+		).following,
+	).toBe(followingAfter && true);
+});

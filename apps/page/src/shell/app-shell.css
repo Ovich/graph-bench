@@ -159,7 +159,7 @@
 	margin-top: 4px;
 	font: 11.5px var(--mono);
 	color: var(--mute);
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 /* The prototype v17's two `.empty` rules, merged: its padding, its margin, and its width as measured there (420 px). */
 .empty {
@@ -316,7 +316,7 @@
 	font-size: 11px;
 	line-height: 1.45;
 	white-space: normal;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .note {
 	color: var(--faint);
@@ -404,4 +404,15 @@
 	border-radius: 3px;
 	font: 11px var(--mono);
 	color: var(--mute);
+}
+.dot.some-down {
+	background: var(--wait);
+}
+.dot.down {
+	background: var(--err);
+}
+/* Names and commands whole, in mono (v2-F17). */
+code.whole {
+	font: 10.5px var(--mono);
+	white-space: nowrap;
 }

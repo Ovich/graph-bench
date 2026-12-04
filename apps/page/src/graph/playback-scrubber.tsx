@@ -16,7 +16,9 @@ export function PlaybackScrubber(props: {
 		props.position === 0
 			? "before the run"
 			: props.position === last
-				? "the run as it ended"
+				? props.run.endedAt
+					? "the run as it ended"
+					: "now: the run is running"
 				: `step ${props.position} of ${last - 1} · ${startedHere.join(", ")}`;
 	return (
 		<div className="scrubber" data-testid="playback-scrubber">
