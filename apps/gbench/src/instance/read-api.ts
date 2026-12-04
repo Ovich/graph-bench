@@ -156,8 +156,11 @@ export function liveResponse(records: Records, request: Request): Response {
 	let timer: ReturnType<typeof setInterval> | undefined;
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
+			// calls#D23 (T6): the seq moves on every records write, a call row's included, which adds no Activity row; the
+			// page reads it as "something changed", never as an Activity seq (it reads Activity from its own last row)
+			let writesSeen = 0;
 			const send = () => {
-				const message: LiveMessage = { seq: records.seq() };
+				const message: LiveMessage = { seq: records.seq() + writesSeen };
 				controller.enqueue(
 					encoder.encode(`data: ${JSON.stringify(message)}\n\n`),
 				);
@@ -168,6 +171,7 @@ export function liveResponse(records: Records, request: Request): Response {
 				const mark = records.changeMark();
 				if (mark === lastMark) return;
 				lastMark = mark;
+				writesSeen++;
 				send();
 			}, LIVE_CHECK_INTERVAL_MS);
 			request.signal.addEventListener("abort", () => {
