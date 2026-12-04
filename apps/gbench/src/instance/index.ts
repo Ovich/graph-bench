@@ -92,14 +92,23 @@ function spawnDetached(canonical: string): number {
 interface RunningInstance {
 	record: InstanceRecord;
 	started: boolean;
+	/** The folder's port, when another program held it and the instance started on the next free one (v3-F10). */
+	takenPort?: number;
+}
+
+/** A recorded instance that was stopped (pid null) is not pinged: a foreign program on its port may hold the ping to its timeout (v3-F10). */
+async function recordedRunning(
+	record: InstanceRecord | null,
+): Promise<InstanceRecord | null> {
+	if (record === null || record.pid === null) return null;
+	return (await instanceAnswers(record)) ? record : null;
 }
 
 /** The folder's instance, started when none answers (grounding#D26). */
 async function runningInstance(folder: string): Promise<RunningInstance> {
 	const canonical = canonicalFolder(folder);
-	const recorded = readInstanceRecord(canonical);
-	if (recorded && (await instanceAnswers(recorded)))
-		return { record: recorded, started: false };
+	const running = await recordedRunning(readInstanceRecord(canonical));
+	if (running) return { record: running, started: false };
 	if (!takeStartLock(canonical, INSTANCE_START_LIMIT_MS)) {
 		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26).
 		await waitUntil(
@@ -124,10 +133,11 @@ async function runningInstance(folder: string): Promise<RunningInstance> {
 
 async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 	const recorded = readInstanceRecord(canonical);
-	if (recorded && (await instanceAnswers(recorded)))
-		return { record: recorded, started: false };
+	const running = await recordedRunning(recorded);
+	if (running) return { record: running, started: false };
 	// None runs (never started, stopped, or a stale pid): start on the recorded port, else the folder's, else the next free.
-	const port = freePortFrom(recorded?.port ?? hashedPort(canonical));
+	const preferredPort = recorded?.port ?? hashedPort(canonical);
+	const port = freePortFrom(preferredPort);
 	const record: InstanceRecord = {
 		folder: canonical,
 		port,
@@ -146,15 +156,42 @@ async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 		INSTANCE_START_LIMIT_MS,
 		`the instance on port ${port}`,
 	);
-	return { record, started: true };
+	return {
+		record,
+		started: true,
+		takenPort: port === preferredPort ? undefined : preferredPort,
+	};
 }
 
-async function startOrJoin(
-	folder: string,
-): Promise<{ port: number; token: string; link: string; started: boolean }> {
-	const { record, started } = await runningInstance(folder);
-	const link = await mintLink(record);
-	return { port: record.port, token: tokenOf(link), link, started };
+/** The line that says a start, and a taken port when the instance moved (see-graph#D11, v3-F10). */
+function startedLine(running: RunningInstance): string {
+	const moved =
+		running.takenPort === undefined
+			? ""
+			: ` (port ${running.takenPort} was taken by another program)`;
+	return `bench started on 127.0.0.1:${running.record.port}${moved}; the page: gbench`;
+}
+
+async function startOrJoin(folder: string): Promise<{
+	port: number;
+	token: string;
+	link: string;
+	started: boolean;
+	/** Set when the folder's port was taken and the instance moved: the line that says so (v3-F10). */
+	portMoved?: string;
+}> {
+	const running = await runningInstance(folder);
+	const link = await mintLink(running.record);
+	return {
+		port: running.record.port,
+		token: tokenOf(link),
+		link,
+		started: running.started,
+		portMoved:
+			running.takenPort === undefined
+				? undefined
+				: `port ${running.takenPort} was taken by another program: the bench moved to ${running.record.port}`,
+	};
 }
 
 /** How long the CLI holds a verb's request: the verb's bound, plus a margin (see-graph#D11, #D20). */
@@ -194,7 +231,8 @@ async function call(
 ): Promise<VerbAnswer> {
 	const refusal = recordsRefusal(folder, verb);
 	if (refusal) return refusal;
-	const { record, started } = await runningInstance(folder);
+	const running = await runningInstance(folder);
+	const { record } = running;
 	const response = await fetch(
 		`http://127.0.0.1:${record.port}/_instance/verb/${verb}`,
 		{
@@ -212,10 +250,10 @@ async function call(
 			`the instance on port ${record.port} refused ${verb} (${response.status}): run gbench --stop, then gbench`,
 		);
 	const answer = (await response.json()) as VerbAnswer;
-	if (!started) return answer;
+	if (!running.started) return answer;
 	return {
 		...answer,
-		text: `bench started on 127.0.0.1:${record.port}; the page: gbench
+		text: `${startedLine(running)}
 ${answer.text}`,
 	};
 }
