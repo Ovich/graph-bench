@@ -1,5 +1,5 @@
 // One call opened inline (calls#D21, prototype v17 `callDetail`): its header, its parameters collapsed, the request as one context, the response.
-import type { Block, CallDetail } from "@graph-bench/contracts";
+import { type Block, type CallDetail, isLiveRow } from "@graph-bench/contracts";
 
 const clockOf = (iso: string) =>
 	new Date(iso).toLocaleTimeString([], { hour12: false });
@@ -48,9 +48,7 @@ export function CallView(props: { call: CallDetail }) {
 					{call.response.length > 0 ? (
 						<BlockList blocks={call.response} />
 					) : (
-						<p className="f">
-							{row.state === "answering" ? "answering…" : "no response"}
-						</p>
+						<p className="f">{isLiveRow(row) ? "answering…" : "no response"}</p>
 					)}
 				</section>
 			</div>

@@ -48,6 +48,3 @@ export function useRunCalls(
 	}, [graphId, runName, callNumber, liveSeq]);
 	return calls;
 }
-
-/** A model call's address part: `1` is `0001` (calls#D11). */
-export const callNumberOf = (n: number): string => String(n).padStart(4, "0");

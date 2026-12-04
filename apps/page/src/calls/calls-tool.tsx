@@ -1,9 +1,15 @@
 // The Calls tool (calls#D21, prototype v17 `trace()`): the run's calls, tools and custom events in run order, one opened inline.
-import type { CallDetail, CallRow, RunDetail } from "@graph-bench/contracts";
+import {
+	type CallDetail,
+	type CallRow,
+	type CallState,
+	isLiveRow,
+	isModelCall,
+	type RunDetail,
+} from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { isTextField } from "../lib/text-field";
 import { CallView } from "./call-view";
-import { callNumberOf } from "./use-run-calls";
 import "./calls-tool.css";
 
 type CallsOrder = "as-sent" | "by-node";
@@ -40,8 +46,8 @@ export function CallsTool(props: {
 	const ordered = groups.flatMap((group) => group.rows);
 	const lastRowRef = useRef<HTMLTableRowElement | null>(null);
 	const fromState = props.rows.some((row) => row.source === "state");
-	const callCount = props.rows.filter((row) => row.kind === "model").length;
-	const toolCount = props.rows.filter((row) => row.kind === "tool").length;
+	const callCount = props.run.calls;
+	const toolCount = props.run.tools;
 
 	// While following, the newest row is kept in view (G2-D4).
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new row is what moves the view.
@@ -51,8 +57,8 @@ export function CallsTool(props: {
 	}, [props.following, props.rows.length]);
 
 	const toggle = (row: CallRow) => {
-		if (row.n === undefined) return;
-		const number = callNumberOf(row.n);
+		const number = row.number;
+		if (number === null) return;
 		props.onOpen(props.openedNumber === number ? undefined : number);
 	};
 	const keyActs = useRef<Record<string, () => void>>({});
@@ -148,10 +154,9 @@ export function CallsTool(props: {
 								)}
 								{group.rows.map((row) => {
 									const at = ordered.indexOf(row);
-									const number =
-										row.n === undefined ? undefined : callNumberOf(row.n);
+									const number = row.number;
 									const isOpen =
-										number !== undefined && number === props.openedNumber;
+										number !== null && number === props.openedNumber;
 									return (
 										<Fragment key={row.seq}>
 											<CallsTableRow
@@ -213,8 +218,8 @@ function CallsTableRow(props: {
 	const className = [
 		"row",
 		props.selected || props.open ? "on" : "",
-		row.state === "failed" ? "failed" : "",
-		row.state === "answering" || row.state === "running" ? "live" : "",
+		stateLookOf(row.state).rowClass,
+		isLiveRow(row) ? "live" : "",
 	]
 		.filter(Boolean)
 		.join(" ");
@@ -225,25 +230,25 @@ function CallsTableRow(props: {
 			data-testid="call-row"
 			data-kind={row.kind}
 			data-state={row.state}
-			data-call={row.n === undefined ? undefined : callNumberOf(row.n)}
+			data-call={row.number ?? undefined}
 			onClick={props.onClick}
 		>
 			<td className="f">{fromState ? "—" : clockOf(row.sentAt)}</td>
-			<td>{row.n === undefined ? "—" : callNumberOf(row.n)}</td>
+			<td>{row.number ?? "—"}</td>
 			<td>
 				{pathOf(row)}
 				<RowTags row={row} />
 			</td>
-			<td className="f">{row.kind === "model" ? (row.model ?? "—") : ""}</td>
+			<td className="f">{isModelCall(row) ? (row.model ?? "—") : ""}</td>
 			<td className="r">
 				{fromState || row.tookMs === undefined
-					? row.state === "answering" || row.state === "running"
+					? isLiveRow(row)
 						? "…"
 						: "—"
 					: `${row.tookMs.toLocaleString()} ms`}
 			</td>
 			<td className="r">
-				{row.kind === "model"
+				{isModelCall(row)
 					? `${row.inputTokens?.toLocaleString() ?? "—"} / ${row.outputTokens?.toLocaleString() ?? "—"}`
 					: row.preview
 						? `→ ${row.preview}`
@@ -264,27 +269,14 @@ function RowTags(props: { row: CallRow }) {
 							{tag}
 						</span>
 					))}
-					{row.state === "answering" && (
-						<span className="tg waiting">answering…</span>
-					)}
-					{row.state === "failed" && (
-						<span className="tg err">failed · {row.error ?? "failed"}</span>
-					)}
+					<StateTag row={row} />
 				</>
 			);
 		case "tool":
 			return (
 				<>
 					<span className="tg tool">tool · {row.name ?? row.model ?? ""}</span>
-					<span
-						className={`tg ${row.state === "failed" ? "err" : row.state === "running" ? "waiting" : "read"}`}
-					>
-						{row.state === "failed"
-							? `tool-error${row.error ? ` · ${row.error}` : ""}`
-							: row.state === "running"
-								? "running…"
-								: "tool-finished"}
-					</span>
+					<StateTag row={row} />
 				</>
 			);
 		case "custom":
@@ -314,8 +306,7 @@ function groupsOf(rows: CallRow[], order: CallsOrder): CallsGroup[] {
 		byPath.set(path, [...(byPath.get(path) ?? []), row]);
 	}
 	return [...byPath].map(([path, grouped]) => {
-		const calls = grouped.filter((row) => row.kind === "model").length;
-		const tools = grouped.filter((row) => row.kind === "tool").length;
+		const { calls, tools } = countsOf(grouped);
 		return {
 			key: path,
 			heading: path,
@@ -323,4 +314,58 @@ function groupsOf(rows: CallRow[], order: CallsOrder): CallsGroup[] {
 			rows: grouped,
 		};
 	});
+}
+
+/** A row's state as the table draws it (calls#D17): its row class, and its tag's tone and words. */
+function stateLookOf(state: CallState): {
+	rowClass: string;
+	tone: string;
+	words?: string;
+} {
+	switch (state) {
+		case "answering":
+			return { rowClass: "", tone: "waiting", words: "answering…" };
+		case "running":
+			return { rowClass: "", tone: "waiting", words: "running…" };
+		case "ended":
+			return { rowClass: "", tone: "read" };
+		case "failed":
+			return { rowClass: "failed", tone: "err", words: "failed" };
+		default: {
+			const unknownState: never = state;
+			throw new Error(`a call in an unknown state: ${String(unknownState)}`);
+		}
+	}
+}
+
+/** A row's state tag; an ended model call has none, an ended tool reads tool-finished. */
+function StateTag(props: { row: CallRow }) {
+	const look = stateLookOf(props.row.state);
+	const model = isModelCall(props.row);
+	const words =
+		look.words === "failed"
+			? `${model ? "failed" : "tool-error"}${props.row.error ? ` · ${props.row.error}` : ""}`
+			: (look.words ?? (model ? undefined : "tool-finished"));
+	return words ? <span className={`tg ${look.tone}`}>{words}</span> : null;
+}
+
+/** A group's model calls and tools, counted once by kind. */
+function countsOf(rows: CallRow[]): { calls: number; tools: number } {
+	const counts = { calls: 0, tools: 0 };
+	for (const row of rows)
+		switch (row.kind) {
+			case "model":
+				counts.calls += 1;
+				break;
+			case "tool":
+				counts.tools += 1;
+				break;
+			case "custom":
+				break;
+			default: {
+				const unknownKind: never = row.kind;
+				throw new Error(`a call of an unknown kind: ${String(unknownKind)}`);
+			}
+		}
+	return counts;
 }
