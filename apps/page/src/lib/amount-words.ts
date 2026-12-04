@@ -6,9 +6,9 @@ export const MISSING = "—";
 export function dollarsOf(dollars: number | null | undefined): string {
 	if (dollars === null || dollars === undefined) return MISSING;
 	if (dollars === 0) return "$0.00";
-	// Three significant digits kept whole, `$0.00190` as the CLI writes it; below a millionth no exponent.
+	// The CLI's rule, digit for digit (D32): three significant digits with their trailing zeros, never an exponent.
 	if (dollars < 1)
-		return `$${dollars >= 1e-6 ? dollars.toPrecision(3) : dollars.toFixed(9)}`;
+		return `$${dollars.toFixed(2 - Math.floor(Math.log10(dollars)))}`;
 	return `$${dollars.toFixed(2)}`;
 }
 
