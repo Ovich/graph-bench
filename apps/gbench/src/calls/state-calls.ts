@@ -68,7 +68,7 @@ function stateCallsOf(
 
 /**
  * The message ids a recorded call answers to (D35): the state message it was read from; else its stream answer's, its
- * first chunk's (JS `msg_…`), and the id Python's state gives a call's message, `lc_run--<its LangChain run id>-0`.
+ * first chunk's (JS `msg_…`), or those its start named (Python's, chat-events' `stateMessageIds`), kept in its parameters.
  */
 function messageIdsOf(call: CallRecord): string[] {
 	if (call.source === "state") return call.lcRunId ? [call.lcRunId] : [];
@@ -79,7 +79,8 @@ function messageIdsOf(call: CallRecord): string[] {
 	return [
 		...textAt(call.response, "messageId"),
 		...textAt(call.params, "messageId"),
-		...(call.lcRunId ? [`lc_run--${call.lcRunId}-0`] : []),
+		...(((call.params as { stateMessageIds?: unknown } | undefined)
+			?.stateMessageIds as string[] | undefined) ?? []),
 	];
 }
 
@@ -118,6 +119,7 @@ export async function callsFromState(
 			if (held.source === "live" && held.state !== "ended")
 				context.records.calls.update(run, held.seq, {
 					...answerOf(ai),
+					params: { ...(held.params as object), readFromState: true },
 					state: "ended",
 					error: undefined,
 				});

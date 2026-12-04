@@ -125,18 +125,18 @@ function outsideNote(
 }
 
 /** D35: a bench run whose calls were completed from its state says from which call on, and why. */
-function readWhileDownLine(run: RunRow, rows: CallRow[]): string[] {
+function readWhileDownLine(context: CallsContext, run: RunRow): string[] {
 	if (callsFromOf(run) !== "stream") return [];
-	// read from state: added from it, or a streamed call whose end the bench did not see, completed from it
-	const fromState = (row: CallRow) =>
-		row.source === "state" ||
-		(row.state === "ended" &&
-			row.sentAt !== undefined &&
-			row.tookMs === undefined);
-	const models = rows.filter(isModelCall);
+	// read from state, as recorded on the row: added from it, or a streamed call completed from it (state-calls.ts)
+	const fromState = (call: CallRecord) =>
+		call.source === "state" ||
+		(call.params as { readFromState?: unknown } | undefined)?.readFromState ===
+			true;
+	const models = context.records.calls.of(run).filter(isModelCall);
 	const first = models.findIndex(fromState);
 	if (first < 0) return [];
-	const last = models[first - 1]?.number;
+	const before = models[first - 1]?.n;
+	const last = before === undefined ? undefined : callNumberOf(before);
 	return [
 		`calls ${last ? `after ${last} ` : ""}read from its state: the bench was down while it ran`,
 	];
@@ -159,7 +159,7 @@ export function runCallsPart(context: CallsContext, run: RunRow): RunCallsPart {
 		rows,
 		lines: [
 			countsLine(callCountsOf(context, run)),
-			...readWhileDownLine(run, rows),
+			...readWhileDownLine(context, run),
 			...note.lines,
 			...rows.map((row) => `  ${rowLine(row)}`),
 		],

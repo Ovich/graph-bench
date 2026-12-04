@@ -204,6 +204,12 @@ test("parts replayed after a rejoin set no time: a live start keeps its sent, it
 	expect(second?.sentAt).toBeUndefined();
 	expect(second?.firstTokenMs).toBeUndefined();
 	expect(records.calls.get(run, 2)?.endedMs).toBeUndefined();
+	// c1-F12: a replayed end is not a call read from state
+	const held = records.runs.get(run);
+	if (!held) throw new Error("no run");
+	expect(Calls.runPart(context, held).lines.join(" ")).not.toContain(
+		"read from its state",
+	);
 });
 
 test("a bench run closed while the bench was down: its streamed call completed from state, the rest added, the line said (D35)", async () => {
@@ -290,4 +296,13 @@ test("a bench run closed while the bench was down: its streamed call completed f
 	expect(Calls.runPart(context, held).lines).toContain(
 		"calls read from its state: the bench was down while it ran",
 	);
+});
+
+test("a Python call is matched to its state message by the id chat-events gives at its start (D35, c1-F13)", () => {
+	const { records, run } = folded("py", "agent");
+	const params = records.calls.get(run, 1)?.params as {
+		stateMessageIds?: string[];
+	};
+	const ended = records.calls.get(run, 1)?.response as { messageId?: string };
+	expect(params.stateMessageIds).toContain(ended.messageId);
 });

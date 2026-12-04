@@ -30,6 +30,12 @@ export type ChatEvent =
 			maxTokens: number | null;
 			temperature: number | null;
 			messages: Message[];
+			/**
+			 * The ids the thread's state may give this call's AI message when LangChain names it from the run (Python:
+			 * `lc_run--<run id>` streamed, `lc_run--<run id>-0` not); none when the provider's id is kept (JS: `msg_…`,
+			 * known from a chunk or the end).
+			 */
+			stateMessageIds: string[];
 	  }
 	| {
 			kind: "chat-model-chunk";
@@ -303,6 +309,10 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 				maxTokens: numberOrNull(metadata.ls_max_tokens),
 				temperature: numberOrNull(metadata.ls_temperature),
 				messages: startMessagesOf(fieldsOf(data.input)),
+				stateMessageIds:
+					"lc_versions" in metadata
+						? [`lc_run--${lcRunId}`, `lc_run--${lcRunId}-0`]
+						: [],
 			};
 		case "on_chat_model_stream":
 			return {

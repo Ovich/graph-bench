@@ -109,6 +109,9 @@ export class CallFold {
 							provider: event.provider,
 							maxTokens: event.maxTokens,
 							temperature: event.temperature,
+							...(event.stateMessageIds.length
+								? { stateMessageIds: event.stateMessageIds }
+								: {}),
 						},
 						context: event.messages,
 						...timeAt("sentMs", atMs),
