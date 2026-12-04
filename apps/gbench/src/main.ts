@@ -188,20 +188,34 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 		: startOrJoinAnswer(folder, address, command.args[0]);
 }
 
+/** A held verb the instance did not answer within its bound is still running (PD33: 3), never a failure (R12). */
+function failedAnswer(error: unknown): VerbAnswer {
+	const address = `gbench://${basename(process.cwd())}`;
+	if (error instanceof DOMException && error.name === "TimeoutError")
+		return {
+			kind: "still-running",
+			address,
+			text: "the bench held the verb past its bound without an answer; what it started may still be running",
+			data: { stillRunning: true },
+			truncated: false,
+			next: ["gbench show '@interrupted'", "gbench doctor"],
+			exit: EXIT.stillRunning,
+		};
+	return {
+		kind: "failed",
+		address,
+		text: error instanceof Error ? error.message : String(error),
+		data: { failed: String(error) },
+		truncated: false,
+		next: ["gbench --stop", "gbench"],
+		exit: EXIT.failed,
+	};
+}
+
 const typed = process.argv.slice(2);
 if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else {
-	const answer = await answerOf(typed, process.cwd()).catch(
-		(error: unknown): VerbAnswer => ({
-			kind: "failed",
-			address: `gbench://${basename(process.cwd())}`,
-			text: error instanceof Error ? error.message : String(error),
-			data: { failed: String(error) },
-			truncated: false,
-			next: ["gbench --stop", "gbench"],
-			exit: EXIT.failed,
-		}),
-	);
+	const answer = await answerOf(typed, process.cwd()).catch(failedAnswer);
 	printAnswer(answer, typed.includes("--json"), ["gbench", ...typed].join(" "));
 }

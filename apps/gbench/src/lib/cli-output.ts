@@ -6,6 +6,7 @@ export const EXIT = {
 	done: 0,
 	failed: 1,
 	refused: 2,
+	stillRunning: 3,
 	serverUnreachable: 5,
 } as const satisfies Record<string, ExitCode>;
 
