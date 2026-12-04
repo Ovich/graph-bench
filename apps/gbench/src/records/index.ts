@@ -228,6 +228,7 @@ function readsOf(database: Database, folder: string, path: string) {
 					act: number;
 					graph_id: string | null;
 					run: string | null;
+					lab: string | null;
 					mark: string | null;
 					command: string | null;
 					text: string;
@@ -242,6 +243,7 @@ function readsOf(database: Database, folder: string, path: string) {
 				act: row.act === 1,
 				graphId: orUndefined(row.graph_id),
 				run: orUndefined(row.run),
+				lab: orUndefined(row.lab),
 				// NULL leaves the graph's mark, '' clears it (see-graph#D28).
 				mark:
 					row.mark === null
@@ -433,6 +435,9 @@ function open(folder: string, options: RecordsOptions) {
 		database.run("ALTER TABLE activity ADD COLUMN mark TEXT");
 	if (!activityColumns.some((column) => column.name === "command"))
 		database.run("ALTER TABLE activity ADD COLUMN command TEXT");
+	// A lab's act names its lab apart from any graph (call-labs#D15, c1-F3): the column added in place.
+	if (!activityColumns.some((column) => column.name === "lab"))
+		database.run("ALTER TABLE activity ADD COLUMN lab TEXT");
 	// A v2 database: the calls' raw input added in place (call-labs#D13, #D34); its rows have none.
 	const callColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(calls)")
@@ -580,13 +585,14 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, mark, command, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
 							entry.act ? 1 : 0,
 							entry.graphId ?? null,
 							entry.run ?? null,
+							entry.lab ?? null,
 							entry.mark === undefined ? null : (entry.mark ?? ""),
 							entry.command ?? null,
 							entry.text,
