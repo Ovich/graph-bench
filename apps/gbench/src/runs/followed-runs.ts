@@ -9,7 +9,7 @@ import {
 	Threads,
 } from "@graph-bench/langgraph";
 import type { Records } from "../records";
-import { REJOIN_PAUSE_MS, REJOINS_MOST } from "./consts";
+import { REJOIN_PAUSE_MS, REJOINS_MOST, RUNS_SCAN_MAX } from "./consts";
 
 export interface FollowedRun {
 	graphId: string;
@@ -113,14 +113,23 @@ function errorText(data: unknown): string {
 }
 
 /** The mark a run's end sets on its graph (D28): interrupted, down on an error, cleared on success. */
-const endingMark: Record<RunStatus, GraphMark | null> = {
-	success: null,
-	error: "down",
-	timeout: "down",
-	interrupted: "interrupted",
-	running: "running",
-	pending: "running",
-};
+function endingMark(
+	status: RunStatus,
+	whatRemains: () => GraphMark | null,
+): GraphMark | null {
+	switch (status) {
+		case "error":
+		case "timeout":
+			return "down";
+		case "interrupted":
+			return "interrupted";
+		case "running":
+		case "pending":
+			return "running";
+		case "success":
+			return whatRemains();
+	}
+}
 
 export type RunEnding = {
 	status: RunStatus;
@@ -144,6 +153,12 @@ export async function runEndingOf(
 	]);
 	const pending = pendingInterruptOf(thread, threadState);
 	const address = `${run.graphId}/${run.name}`;
+	if (thread.status === "busy")
+		return {
+			status: "running",
+			threadStatus: thread.status,
+			text: `run ${address} still running`,
+		};
 	if (streamError !== undefined || thread.status === "error")
 		return {
 			status: "error",
@@ -191,30 +206,36 @@ export class FollowedRuns {
 		const reading = new StreamReading(this.records, run, () =>
 			this.now().toISOString(),
 		);
-		let stream: AsyncIterable<StreamPart> | undefined = firstStream;
-		for (let rejoins = 0; stream && rejoins <= REJOINS_MOST; rejoins++) {
+		let stream: AsyncIterable<StreamPart> = firstStream;
+		for (let rejoins = 0; ; rejoins++) {
 			try {
 				for await (const part of stream) {
 					this.partsByRun.set(key, (this.partsByRun.get(key) ?? 0) + 1);
 					reading.take(part);
 				}
-				stream = undefined;
 			} catch {
-				await Bun.sleep(REJOIN_PAUSE_MS);
-				const lastEventId = this.records.runs.get(run)?.lastEventId;
-				stream = RunStream.join(server, run.threadId, run.runId, {
-					...(lastEventId ? { lastEventId } : {}),
-				});
+				// the stream dropped: its end is read from the thread below, else it is joined again
 			}
+			if (await this.end(server, run, reading.error)) return;
+			if (rejoins >= REJOINS_MOST) return; // still running as far as the records know; rejoined at the next start
+			await Bun.sleep(REJOIN_PAUSE_MS);
+			const lastEventId = this.records.runs.get(run)?.lastEventId;
+			stream = RunStream.join(server, run.threadId, run.runId, {
+				...(lastEventId ? { lastEventId } : {}),
+			});
 		}
-		await this.end(server, run, reading.error);
 	}
 
-	async end(server: ServerConnection, run: FollowedRun, streamError?: string) {
+	/** Writes the run's end when its thread says it ended (R14); false while the thread is busy or can't be read. */
+	async end(
+		server: ServerConnection,
+		run: FollowedRun,
+		streamError?: string,
+	): Promise<boolean> {
 		const ending = await runEndingOf(server, run, streamError).catch(
 			() => undefined,
 		);
-		if (!ending) return;
+		if (!ending || ending.status === "running") return false;
 		this.records.runs.update(run, {
 			status: ending.status,
 			threadStatus: ending.threadStatus,
@@ -230,7 +251,35 @@ export class FollowedRuns {
 			graphId: run.graphId,
 			run: run.name,
 			text: ending.text,
-			mark: endingMark[ending.status],
+			mark: endingMark(ending.status, () => graphMarkNow(this.records, run)),
 		});
+		return true;
 	}
+}
+
+/**
+ * The graph's strongest mark once a run left it (R22, D4, D28): its server down, another thread interrupted,
+ * another run running, else cleared.
+ */
+export function graphMarkNow(
+	records: Records,
+	leaving: { graphId: string; name: string },
+): GraphMark | null {
+	const state = records.graphs.get(leaving.graphId)?.state;
+	if (
+		state === "cant-reach" ||
+		state === "unhealthy" ||
+		state === "needs-credentials"
+	)
+		return "down";
+	const others = records.runs
+		.list({ graphId: leaving.graphId, limit: RUNS_SCAN_MAX })
+		.filter((run) => run.name !== leaving.name);
+	if (others.some((run) => run.threadStatus === "interrupted"))
+		return "interrupted";
+	if (
+		others.some((run) => run.status === "running" || run.status === "pending")
+	)
+		return "running";
+	return null;
 }

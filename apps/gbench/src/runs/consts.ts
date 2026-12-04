@@ -30,3 +30,19 @@ export const REJOINS_MOST = 60;
 export const REJOIN_PAUSE_MS = 1_000;
 /** The most checkpoints read from an outside run's history (D19); Python answers one unless asked. */
 export const HISTORY_STATES_MAX = 200;
+/** A run's stream must name its run within this long (D20, R21). */
+export const RUN_START_LIMIT_MS = 15_000;
+/** The records' meta key, per server URL, of the last outside-runs poll (D19, R17). */
+export const OBSERVED_SINCE_KEY = "observed_since:";
+/** How deep an input schema is followed to build an example (R18). */
+export const SCHEMA_DEPTH_MOST = 8;
+/** The sprint that builds each later form of `show` (the roadmap: gb-calls 3, gb-cost-cache 4, gb-call-labs 5, gb-experiments 6). */
+export const SPRINT_OF_FORM: Record<string, number> = {
+	call: 3,
+	block: 3,
+	lens: 3,
+	lab: 5,
+	variant: 5,
+	experiment: 6,
+};
+export const SPRINT_OF_COST_CACHE = 4;

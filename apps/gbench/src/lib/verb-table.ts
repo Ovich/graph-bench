@@ -69,6 +69,8 @@ export const verbTable: VerbEntry[] = [
 		flags: {
 			"input-example": "switch",
 			checkpoints: "switch",
+			cost: "switch",
+			cache: "switch",
 			read: "text",
 			max: "text",
 		},

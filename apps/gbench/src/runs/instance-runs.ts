@@ -19,10 +19,12 @@ import {
 	BENCH_STARTER,
 	BENCH_STREAM_MODES,
 	HISTORY_STATES_MAX,
+	OBSERVED_SINCE_KEY,
 	OUTSIDE_THREADS_PER_TICK,
+	RUN_START_LIMIT_MS,
 	RUNS_SCAN_MAX,
 } from "./consts";
-import { type FollowedRun, FollowedRuns } from "./followed-runs";
+import { type FollowedRun, FollowedRuns, graphMarkNow } from "./followed-runs";
 import { nextRunName } from "./run-names";
 import { startedByOf } from "./run-starters";
 import { type WaitOutcome, waitForRun } from "./run-waiting";
@@ -31,6 +33,16 @@ export interface StartedRun {
 	graphId: string;
 	name: string;
 	threadId: string;
+}
+
+/** A run that could not start: its words, and the exit (1 failed, 2 refused, 5 server unreachable, PD33). */
+export class RunStartFailed extends Error {
+	constructor(
+		message: string,
+		readonly exit: 1 | 2 | 5,
+	) {
+		super(message);
+	}
 }
 
 const terminal: RunStatus[] = ["success", "error", "interrupted", "timeout"];
@@ -48,7 +60,6 @@ function commitOf(folder: string): string {
 export class InstanceRuns {
 	readonly followed: FollowedRuns;
 	readonly discovery: AttachedServers;
-	private readonly observedSince = new Map<string, string>();
 	private readonly knownRunIds = new Set<string>();
 
 	constructor(
@@ -84,11 +95,20 @@ export class InstanceRuns {
 		recorded: { input: unknown; label?: string },
 	): Promise<void> {
 		const iterator = stream[Symbol.asyncIterator]();
-		const first = await iterator.next();
+		const first = await Promise.race([
+			iterator.next(),
+			Bun.sleep(RUN_START_LIMIT_MS).then(() => "silent" as const),
+		]);
+		if (first === "silent")
+			throw new RunStartFailed(
+				`the server sent nothing in ${RUN_START_LIMIT_MS / 1000} s`,
+				5,
+			);
 		const metadata = first.done
 			? undefined
 			: (first.value.data as { run_id?: string });
-		const runId = metadata?.run_id ?? "";
+		const runId = metadata?.run_id;
+		if (!runId) throw new RunStartFailed("the server's stream named no run", 1);
 		this.knownRunIds.add(runId);
 		this.records.runs.create({
 			graphId: run.graphId,
@@ -195,7 +215,8 @@ export class InstanceRuns {
 			metadata: this.metadataOf(name),
 		});
 		await this.startFollowing(server, { graphId, name, threadId }, stream, {
-			input: "command" in resumeStart ? resumeStart.command : null,
+			// a resume's Command is no graph input: @last and @example skip it (R13)
+			input: undefined,
 		});
 		// the earlier runs on this thread are no longer waiting (the interrupted mark clears, D21)
 		for (const earlier of this.records.runs.list({
@@ -231,34 +252,63 @@ export class InstanceRuns {
 			if (terminal.includes(run.status)) continue;
 			const server = this.connectionOf(run.graphId);
 			if (!server) continue;
-			const stream = RunStream.join(server, run.threadId, run.runId, {
-				...(run.lastEventId ? { lastEventId: run.lastEventId } : {}),
-			});
-			void this.followed.follow(
-				server,
-				{ ...run, byBench: run.byBench },
-				stream,
-			);
+			void this.rejoinOne(server, { ...run, byBench: run.byBench });
 		}
+	}
+
+	/** A run that ended while the instance was down is closed from its thread; one still running is joined (R23). */
+	private async rejoinOne(
+		server: ServerConnection,
+		run: FollowedRun & { lastEventId?: string },
+	) {
+		if (await this.followed.end(server, run)) return;
+		const stream = RunStream.join(server, run.threadId, run.runId, {
+			...(run.lastEventId ? { lastEventId: run.lastEventId } : {}),
+		});
+		await this.followed.follow(server, run, stream);
 	}
 
 	/** One tick for one server that is up (D19): runs on its attached graphs that no one here started are recorded. */
 	async observe(url: string): Promise<void> {
 		const server = this.discovery.connectionTo(url);
 		const nowIso = this.context.clock().toISOString();
-		const since = this.observedSince.get(url);
-		this.observedSince.set(url, nowIso);
-		if (since === undefined) return; // runs that ended before this watch began are not imported
+		// kept in the records, so a start catches up on what ran while the instance was down (R17)
+		const sinceKey = `${OBSERVED_SINCE_KEY}${url}`;
+		const since = this.records.meta.get(sinceKey);
+		if (since === undefined) {
+			// the first look at this server: runs that ended before it was attached are not imported (D19)
+			this.records.meta.set(sinceKey, nowIso);
+			return;
+		}
 		const threads = await Threads.search(server, {
 			limit: OUTSIDE_THREADS_PER_TICK,
 			sortBy: "updated_at",
 		});
+		this.records.meta.set(sinceKey, nowIso);
 		for (const thread of threads) {
 			if (Date.parse(thread.updated_at) < Date.parse(since)) continue;
+			this.leftInterrupted(thread.thread_id, thread.status);
 			const runs = await ServerRuns.list(server, thread.thread_id);
 			for (const run of runs.slice().reverse())
 				await this.observeRun(server, url, thread.metadata, run, since);
 		}
+	}
+
+	/** A recorded interrupted thread that left `interrupted`, whoever resumed it, is no longer listed (R15, D21). */
+	private leftInterrupted(threadId: string, status: string) {
+		if (status === "interrupted") return;
+		for (const run of this.records.runs.list({ limit: RUNS_SCAN_MAX }))
+			if (run.threadId === threadId && run.threadStatus === "interrupted") {
+				this.records.runs.update(run, { threadStatus: status });
+				this.records.activity.add({
+					kind: "event",
+					act: false,
+					graphId: run.graphId,
+					run: run.name,
+					text: `${run.graphId}/thread:${threadId} resumed`,
+					mark: graphMarkNow(this.records, run),
+				});
+			}
 	}
 
 	private async observeRun(

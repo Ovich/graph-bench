@@ -1,11 +1,22 @@
 // The `run`, `wait` and `resume` verbs (D14–D21): resolve what was typed, call the instance's runs, render the outcome.
 import type { ExitCode, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import { ServerRefused } from "@graph-bench/langgraph";
 import { Discovery } from "../discovery";
 import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
 import { closestName } from "../lib/verb-table";
-import { RUN_WAIT_S, WAIT_DEFAULT_S, WAIT_MOST_S } from "./consts";
+import {
+	RUN_WAIT_S,
+	RUNS_SCAN_MAX,
+	WAIT_DEFAULT_S,
+	WAIT_MOST_S,
+} from "./consts";
 import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
-import { type InstanceRuns, instanceRunsOf } from "./instance-runs";
+import {
+	type InstanceRuns,
+	instanceRunsOf,
+	RunStartFailed,
+	type StartedRun,
+} from "./instance-runs";
 import { gbenchLine } from "./next-lines";
 import { labelRefusal, runAddressOf } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
@@ -97,7 +108,10 @@ async function inputOf(
 			next: [gbenchLine("run", graphId, "--input", "@example")],
 		};
 	if (typed === "@last") {
-		const last = runs.records.runs.list({ graphId, limit: 1 })[0];
+		// the newest run that took a graph input; a resume's Command is none (R13)
+		const last = runs.records.runs
+			.list({ graphId, limit: RUNS_SCAN_MAX })
+			.find((run) => run.input !== undefined && run.input !== null);
 		return last
 			? { ok: true, value: last.input }
 			: {
@@ -135,9 +149,7 @@ export async function inputExampleOf(
 > {
 	const recorded = runs.records.runs
 		.list({ graphId, limit: 50 })
-		.find(
-			(run) => run.byBench && run.input !== undefined && run.input !== null,
-		);
+		.find((run) => run.input !== undefined && run.input !== null);
 	if (recorded) return { found: true, value: recorded.input };
 	const schemas = await Discovery.schemas(runs.discovery, graphId).catch(
 		() => undefined,
@@ -252,11 +264,14 @@ export const runVerb: VerbHandler = async (context, request) => {
 	if (!input.ok) return refused(context, "run", input.why, input.next);
 	const interruptBefore = listOf(request.flags["interrupt-before"]);
 	const interruptAfter = listOf(request.flags["interrupt-after"]);
-	const started = await runs.start(graphId, input.value, {
-		...(label ? { label } : {}),
-		...(interruptBefore ? { interruptBefore } : {}),
-		...(interruptAfter ? { interruptAfter } : {}),
-	});
+	const started = await startAnswered(context, "run", graphId, () =>
+		runs.start(graphId, input.value, {
+			...(label ? { label } : {}),
+			...(interruptBefore ? { interruptBefore } : {}),
+			...(interruptAfter ? { interruptAfter } : {}),
+		}),
+	);
+	if ("exit" in started) return started;
 	const address = `${graphId}/${started.name}`;
 	if (request.flags.background)
 		return answerOf(
@@ -278,6 +293,40 @@ export const runVerb: VerbHandler = async (context, request) => {
 		await runs.wait(started, RUN_WAIT_S * 1000),
 	);
 };
+
+/** A start the server refused or never confirmed answers with its exit, never a thrown error (R21, PD33). */
+async function startAnswered(
+	context: InstanceContext,
+	kind: string,
+	graphId: string,
+	starting: () => Promise<StartedRun>,
+): Promise<StartedRun | VerbAnswer> {
+	try {
+		return await starting();
+	} catch (error) {
+		if (error instanceof RunStartFailed)
+			return answerOf(
+				context,
+				kind,
+				`${graphId}: the run did not start: ${error.message}`,
+				[gbenchLine("show", graphId)],
+				error.exit,
+			);
+		if (!(error instanceof ServerRefused)) throw error;
+		const exit = error.status === 0 ? 5 : error.status < 500 ? 2 : 1;
+		return answerOf(
+			context,
+			kind,
+			`${graphId}: the server refused the run (${error.message})`,
+			[
+				exit === 5
+					? "gbench doctor"
+					: gbenchLine("show", graphId, "--input-example"),
+			],
+			exit,
+		);
+	}
+}
 
 /** A run's address resolved against the records: `<graph_id>/<run>`, `<graph_id>/@last`, `@last` (one graph attached). */
 export function runOfAddress(
@@ -434,12 +483,11 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 			);
 		value = parsed.value;
 	}
-	const started = await runs.resume(
-		thread.graphId,
-		thread.threadId,
-		interrupt,
-		value,
+	const resumed = thread;
+	const started = await startAnswered(context, "resume", thread.graphId, () =>
+		runs.resume(resumed.graphId, resumed.threadId, interrupt, value),
 	);
+	if ("exit" in started) return started;
 	return waitAnswer(
 		runs,
 		context,

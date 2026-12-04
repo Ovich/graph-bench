@@ -4,7 +4,12 @@ import type { GraphDrawing } from "@graph-bench/langgraph";
 import { Discovery } from "../discovery";
 import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
 import type { RunRow } from "../records";
-import { CHARS_PER_TOKEN, SHOW_RUNS_MAX } from "./consts";
+import {
+	CHARS_PER_TOKEN,
+	SHOW_RUNS_MAX,
+	SPRINT_OF_COST_CACHE,
+	SPRINT_OF_FORM,
+} from "./consts";
 import { type InstanceRuns, instanceRunsOf } from "./instance-runs";
 import { gbenchLine } from "./next-lines";
 import { runAddressOf } from "./run-names";
@@ -198,6 +203,18 @@ function runAnswer(
 	};
 }
 
+/** The sprint that builds a show form not built yet (D22, G1-D21, R20): calls 3, cost and cache 4, labs 5, experiments 6. */
+function laterSprintOf(
+	typed: string,
+	flags: Record<string, string | boolean>,
+): number | undefined {
+	if (flags.cost || flags.cache) return SPRINT_OF_COST_CACHE;
+	const kind = /(?:^|\/)(call|block|lens|lab|variant|experiment):/.exec(
+		typed,
+	)?.[1];
+	return kind === undefined ? undefined : SPRINT_OF_FORM[kind];
+}
+
 /** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
 export const showVerb: VerbHandler = async (context, request) => {
 	const runs = instanceRunsOf(context);
@@ -210,11 +227,12 @@ export const showVerb: VerbHandler = async (context, request) => {
 			["gbench show '@interrupted'"],
 			2,
 		);
-	if (/(^|\/)(call|lab|variant|experiment|block|lens):/.test(typed))
+	const later = laterSprintOf(typed, request.flags);
+	if (later !== undefined)
 		return answerOf(
 			context,
 			"show",
-			"not yet: sprint 3",
+			`not yet: sprint ${later}`,
 			["gbench show '@interrupted'"],
 			2,
 		);
