@@ -32,13 +32,13 @@ afterAll(() => {
 
 test("a stub verb answers not yet, exit 2, and writes its Activity row", async () => {
 	const request: VerbRequest = {
-		verb: "attach",
-		args: ["http://localhost:2024"],
+		verb: "show",
+		args: ["r1"],
 		flags: {},
 		folder,
 	};
 	const response = await fetch(
-		`http://127.0.0.1:${port}/_instance/verb/attach`,
+		`http://127.0.0.1:${port}/_instance/verb/show`,
 		{
 			method: "POST",
 			headers: { authorization: `Bearer ${secret}` },

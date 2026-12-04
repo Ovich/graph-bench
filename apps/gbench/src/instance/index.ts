@@ -28,6 +28,7 @@ import {
 	writeInstanceRecord,
 } from "./instance-record";
 import { servePage } from "./page-server";
+import { startServerWatch } from "./server-watch";
 
 /** The hidden verb the detached child runs. */
 export const SERVE_VERB = "__serve-instance";
@@ -300,17 +301,20 @@ export function serveInstance(canonical: string): void {
 	const record = readInstanceRecord(canonical);
 	if (!record) throw new Error(`no instance record for ${canonical}`);
 	const clock = () => new Date();
+	const verbContext = {
+		folder: canonical,
+		clock,
+		authHeader: process.env[AUTH_HEADER_VARIABLE] || undefined,
+		records: Records.open(canonical, { clock }),
+	};
+	const watch = startServerWatch(verbContext);
 	const server = servePage({
 		folder: canonical,
 		port: record.port,
 		secret: record.secret,
-		verbContext: {
-			folder: canonical,
-			clock,
-			authHeader: process.env[AUTH_HEADER_VARIABLE] || undefined,
-			records: Records.open(canonical, { clock }),
-		},
+		verbContext,
 		onStopAsked: () => {
+			watch.stop();
 			server.stop(true);
 			process.exit(0);
 		},

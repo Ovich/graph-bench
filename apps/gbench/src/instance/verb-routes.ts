@@ -1,6 +1,7 @@
 // The control API's route table (see-graph#D39): one line per verb, to the handler its feature exports.
 // A seat that builds a verb's handler replaces its `notYet` here, and nothing else.
 import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import { attachVerb, briefVerb } from "../discovery";
 import type { Records } from "../records";
 
 /** What the instance hands every verb's handler. */
@@ -31,8 +32,8 @@ const notYet: VerbHandler = async (context, request) => ({
 });
 
 export const verbRoutes: Record<VerbName, VerbHandler> = {
-	brief: notYet,
-	attach: notYet,
+	brief: briefVerb,
+	attach: attachVerb,
 	run: notYet,
 	wait: notYet,
 	resume: notYet,
