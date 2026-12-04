@@ -18,6 +18,7 @@ import type { Records } from "../records";
 import {
 	BENCH_STARTER,
 	BENCH_STREAM_MODES,
+	HISTORY_STATES_MAX,
 	OUTSIDE_THREADS_PER_TICK,
 	RUNS_SCAN_MAX,
 } from "./consts";
@@ -322,18 +323,22 @@ export class InstanceRuns {
 
 	/** An outside run's root nodes, read from the thread's history at its end (D19). */
 	private async recordHistory(server: ServerConnection, run: FollowedRun) {
-		const history = await Threads.history(server, run.threadId).catch(() => []);
+		const history = await Threads.history(server, run.threadId, {
+			limit: HISTORY_STATES_MAX,
+		}).catch(() => []);
 		for (const state of history.slice().reverse()) {
 			const step =
 				typeof state.metadata?.step === "number" ? state.metadata.step : 0;
-			for (const task of state.tasks)
-				this.records.tasks.add(run, {
-					namespace: "",
-					node: task.name,
-					taskId: task.id,
-					step: step + 1,
-					startedAt: state.created_at ?? this.context.clock().toISOString(),
-				});
+			// each checkpoint names the nodes that ran next from it; a finished one lists no tasks (Python)
+			for (const node of state.next)
+				if (node !== "__start__")
+					this.records.tasks.add(run, {
+						namespace: "",
+						node,
+						taskId: `${state.checkpoint.checkpoint_id}:${node}`,
+						step: step + 1,
+						startedAt: state.created_at ?? this.context.clock().toISOString(),
+					});
 		}
 	}
 }

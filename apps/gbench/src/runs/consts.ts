@@ -28,3 +28,5 @@ export const BENCH_STARTER = "graph-bench";
 /** A run's stream that drops is joined again by its last event id, at most this many times, this far apart (D17). */
 export const REJOINS_MOST = 60;
 export const REJOIN_PAUSE_MS = 1_000;
+/** The most checkpoints read from an outside run's history (D19); Python answers one unless asked. */
+export const HISTORY_STATES_MAX = 200;
