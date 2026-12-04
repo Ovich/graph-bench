@@ -146,6 +146,28 @@ export interface RunInterrupt {
 	payload?: unknown;
 }
 
+/**
+ * How a waiting thread is resumed (see-graph#D15, #D21): a dynamic interrupt's answer is the agent's to choose, so
+ * its line is a hint; a static one resumes as printed. `threadRef` is `<graph_id>/thread:<id>`.
+ */
+export function resumeLineOf(
+	threadRef: string,
+	interrupt: Pick<RunInterrupt, "kind">,
+): string {
+	switch (interrupt.kind) {
+		case "dynamic":
+			return `answer it: gbench resume ${threadRef} --value <your answer>`;
+		case "static":
+			return `gbench resume ${threadRef}`;
+		default: {
+			const unknownKind: never = interrupt.kind;
+			throw new Error(
+				`an interrupt of an unknown kind: ${String(unknownKind)}`,
+			);
+		}
+	}
+}
+
 /** `GET /api/runs/:graphId/:run`. */
 export interface RunDetail extends RunSummary {
 	tasks: RunTask[];

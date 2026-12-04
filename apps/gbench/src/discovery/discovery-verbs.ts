@@ -1,5 +1,10 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
-import type { ExitCode, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import {
+	type ExitCode,
+	resumeLineOf,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
 import {
 	type AttachedServers,
@@ -259,7 +264,12 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const next = fixes
 		? fixes
 		: stillWaiting
-			? [resumeLineOf(stillWaiting)]
+			? [
+					resumeLineOf(
+						`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
+						stillWaiting,
+					),
+				]
 			: firstGraph
 				? [`gbench run ${firstGraph} --input '@example'`]
 				: [];
@@ -292,14 +302,6 @@ interface WaitingThread {
 	graphId: string;
 	threadId: string;
 	kind: "static" | "dynamic";
-}
-
-/** D15: a dynamic interrupt's answer is the agent's to choose (a hint); a static one resumes as printed. */
-function resumeLineOf(thread: WaitingThread): string {
-	const ref = `${thread.graphId}/thread:${thread.threadId}`;
-	return thread.kind === "dynamic"
-		? `answer it: gbench resume ${ref} --value <your answer>`
-		: `gbench resume ${ref}`;
 }
 
 /**

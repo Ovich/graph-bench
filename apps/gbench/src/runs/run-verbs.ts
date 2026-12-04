@@ -1,5 +1,10 @@
 // The `run`, `wait` and `resume` verbs (D14–D21): resolve what was typed, call the instance's runs, render the outcome.
-import type { ExitCode, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import {
+	type ExitCode,
+	resumeLineOf,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
 import { aboutAddress, Discovery } from "../discovery";
 import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
@@ -220,14 +225,15 @@ function waitAnswer(
 					],
 				};
 			}
-			const dynamic = interrupt?.kind === "dynamic";
 			return {
 				text: `${address}  interrupted at ${interrupt?.node ?? "?"} (${interrupt?.kind ?? "?"})${ran}${
-					dynamic ? `\n  asks: ${JSON.stringify(interrupt?.payload)}` : ""
+					interrupt?.payload === undefined
+						? ""
+						: `\n  asks: ${JSON.stringify(interrupt.payload)}`
 				}`,
-				next: dynamic
-					? [`answer it: gbench resume ${threadRef} --value <your answer>`]
-					: [gbenchLine("resume", threadRef)],
+				next: interrupt
+					? [resumeLineOf(threadRef, interrupt)]
+					: [gbenchLine("show", address)],
 			};
 		},
 		running: () => ({
@@ -509,20 +515,27 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 	const typedValue =
 		request.valueText ??
 		(typeof request.flags.value === "string" ? request.flags.value : undefined);
-	if (interrupt.kind === "static" && typedValue !== undefined)
-		return refused(
-			context,
-			"resume",
-			`${threadRef} waits before ${interrupt.node} (a static interrupt): it takes no value`,
-			[gbenchLine("resume", threadRef)],
-		);
-	if (interrupt.kind === "dynamic" && typedValue === undefined)
-		return refused(
-			context,
-			"resume",
-			`${threadRef} asks at ${interrupt.node}: ${JSON.stringify(interrupt.value)}; it needs a value`,
-			[`answer it: gbench resume ${threadRef} --value <your answer>`],
-		);
+	// D21: a dynamic interrupt needs a value, a static one refuses it
+	switch (interrupt.kind) {
+		case "static":
+			if (typedValue !== undefined)
+				return refused(
+					context,
+					"resume",
+					`${threadRef} waits before ${interrupt.node} (a static interrupt): it takes no value`,
+					[resumeLineOf(threadRef, interrupt)],
+				);
+			break;
+		case "dynamic":
+			if (typedValue === undefined)
+				return refused(
+					context,
+					"resume",
+					`${threadRef} asks at ${interrupt.node}: ${JSON.stringify(interrupt.value)}; it needs a value`,
+					[resumeLineOf(threadRef, interrupt)],
+				);
+			break;
+	}
 	let value: unknown;
 	if (typedValue !== undefined) {
 		const parsed =

@@ -1,5 +1,6 @@
 // `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
 
+import { resumeLineOf } from "@graph-bench/contracts";
 import type { GraphDrawing } from "@graph-bench/langgraph";
 import { aboutAddress, Discovery } from "../discovery";
 import type { InstanceContext, VerbHandler } from "../instance/verb-routes";
@@ -120,12 +121,13 @@ function interruptedAnswer(runs: InstanceRuns, context: InstanceContext) {
 				.join("\n")
 		: "no thread waits on a resume";
 	const first = rows[0];
-	const next = first
-		? first.interrupt?.kind === "dynamic"
-			? [
-					`answer it: gbench resume ${first.graphId}/thread:${first.threadId} --value <your answer>`,
-				]
-			: [gbenchLine("resume", `${first.graphId}/thread:${first.threadId}`)]
+	const next = first?.interrupt
+		? [
+				resumeLineOf(
+					`${first.graphId}/thread:${first.threadId}`,
+					first.interrupt,
+				),
+			]
 		: [];
 	return answerOf(context, "interrupted", text, next, 0, { threads: rows });
 }
@@ -197,10 +199,8 @@ function runAnswer(
 	const text = lines.join("\n");
 	const threadRef = `${run.graphId}/thread:${row.threadId}`;
 	const next =
-		row.threadStatus === "interrupted"
-			? row.interrupt?.kind === "dynamic"
-				? [`answer it: gbench resume ${threadRef} --value <your answer>`]
-				: [gbenchLine("resume", threadRef)]
+		row.threadStatus === "interrupted" && row.interrupt
+			? [resumeLineOf(threadRef, row.interrupt)]
 			: row.status === "running"
 				? [gbenchLine("wait", address)]
 				: [gbenchLine("show", run.graphId)];
