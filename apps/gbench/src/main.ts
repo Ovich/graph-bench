@@ -1,52 +1,44 @@
-// gbench's entry (grounding §3): reads the verb and hands it to its feature.
+// gbench's entry (grounding §3, see-graph#D39): reads a verb by its row and hands it to the instance, or answers it here.
 import { basename, resolve } from "node:path";
+import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { Instance, SERVE_VERB, serveInstance } from "./instance";
-import { EXIT, type Outcome, printOutcome } from "./lib/cli-output";
-import { closestName, usageText, verbTable } from "./lib/verb-table";
+import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
+import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
+import { type ParsedCommand, parseCommand, usageText } from "./lib/verb-table";
 
-const knownFlags = ["--json", "--help", "--stop", "--url"];
+/** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
+const INPUT_ALIASES = ["@example", "@last"];
 
-function refusal(
-	kind: string,
-	address: string,
-	text: string,
-	next: string[],
-): Outcome {
-	return {
-		kind,
-		address,
-		text,
-		data: { refused: text },
-		next,
-		exitCode: EXIT.refused,
-	};
-}
-
-function unknownFlag(args: string[]): string | undefined {
-	return args.find((arg) => arg.startsWith("--") && !knownFlags.includes(arg));
-}
-
-async function startOrJoinOutcome(
+async function startOrJoinAnswer(
 	folder: string,
 	address: string,
-): Promise<Outcome> {
+): Promise<VerbAnswer> {
 	const instance = await Instance.startOrJoin(folder);
+	const lines = [
+		...(instance.portMoved ? [instance.portMoved] : []),
+		`page ${instance.link}${instance.started ? "" : " (joined)"}`,
+		`instance port ${instance.port}`,
+	];
 	return {
 		kind: "instance",
 		address,
-		text: `page ${instance.link}${instance.started ? "" : " (joined)"}\ninstance port ${instance.port}`,
+		text: lines.join("\n"),
 		data: {
 			port: instance.port,
 			link: instance.link,
 			started: instance.started,
 		},
+		truncated: false,
 		next: ["gbench doctor"],
-		exitCode: EXIT.done,
+		exit: EXIT.done,
 	};
 }
 
-async function stopOutcome(folder: string, address: string): Promise<Outcome> {
+async function stopAnswer(
+	folder: string,
+	address: string,
+): Promise<VerbAnswer> {
 	const running = (await Instance.read(folder))?.running === true;
 	if (running) await Instance.stop(folder);
 	return {
@@ -54,28 +46,23 @@ async function stopOutcome(folder: string, address: string): Promise<Outcome> {
 		address,
 		text: running ? "stopped" : "no instance running",
 		data: { stopped: running },
+		truncated: false,
 		next: ["gbench"],
-		exitCode: EXIT.done,
+		exit: EXIT.done,
 	};
 }
 
-async function doctorOutcome(
+async function doctorAnswer(
 	folder: string,
 	address: string,
-	args: string[],
-): Promise<Outcome> {
-	const urlAt = args.indexOf("--url");
-	const url = urlAt >= 0 ? args[urlAt + 1] : undefined;
-	if (urlAt >= 0 && (url === undefined || url.startsWith("--")))
-		return refusal("doctor", address, "--url needs a URL or a port", [
-			"gbench doctor --url http://localhost:2024",
-		]);
+	url: string | undefined,
+): Promise<VerbAnswer> {
 	const report = await doctor(folder, { url }).catch((error: unknown) => {
 		if (error instanceof MalformedServerAddress) return error;
 		throw error;
 	});
 	if (report instanceof MalformedServerAddress)
-		return refusal("doctor", address, report.message, [
+		return refusalAnswer("doctor", address, report.message, [
 			"gbench doctor --url http://localhost:2024",
 		]);
 	return {
@@ -83,80 +70,128 @@ async function doctorOutcome(
 		address,
 		text: doctorText(report),
 		data: { servers: report.servers, instance: report.instance },
+		truncated: false,
 		next: report.next,
-		exitCode: report.anyServerDown ? EXIT.serverUnreachable : EXIT.done,
+		exit: report.anyServerDown ? EXIT.serverUnreachable : EXIT.done,
 	};
 }
 
-async function outcomeOf(args: string[], folder: string): Promise<Outcome> {
-	const address = `gbench://${basename(folder)}`;
-	const verb = args[0] && !args[0].startsWith("--") ? args[0] : "";
-	const rest = verb ? args.slice(1) : args;
-	const entry = verbTable.find((known) => known.verb === verb);
-	if (!entry) {
-		const guess = closestName(
-			verb,
-			verbTable.map((known) => known.verb).filter(Boolean),
-		);
-		return refusal(
-			"refused",
-			address,
-			`unknown verb ${verb}${guess ? `: did you mean ${guess}?` : ""}`,
-			[guess ? `gbench ${guess} --help` : "gbench --help"],
-		);
-	}
-	const helpText = !verb
+function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
+	const { entry } = command;
+	const text = !entry.verb
 		? usageText()
 		: entry.sprint === undefined
 			? entry.usage
-			: `${entry.usage}
-not yet: sprint ${entry.sprint}`;
-	if (rest.includes("--help"))
-		return {
-			kind: "help",
-			address,
-			text: helpText,
-			data: { usage: helpText },
-			next: verb
-				? [
-						`gbench ${verb === "doctor" ? "doctor --url http://localhost:2024" : "--help"}`,
-					]
-				: ["gbench doctor --url http://localhost:2024"],
-			exitCode: EXIT.done,
-		};
-	if (entry.sprint !== undefined)
-		return refusal(verb, address, `not yet: sprint ${entry.sprint}`, [
-			"gbench doctor",
-		]);
-	const strayFlag = unknownFlag(rest);
-	if (strayFlag) {
-		const guess = closestName(strayFlag, knownFlags);
-		return refusal(
-			verb || "instance",
-			address,
-			`unknown option ${strayFlag}${guess ? `: did you mean ${guess}?` : ""}`,
-			[`gbench ${verb ? `${verb} ` : ""}--help`],
-		);
-	}
-	if (verb === "doctor") return doctorOutcome(folder, address, rest);
-	return rest.includes("--stop")
-		? stopOutcome(folder, address)
-		: startOrJoinOutcome(folder, address);
+			: `${entry.usage}\nnot yet: sprint ${entry.sprint}`;
+	return {
+		kind: "help",
+		address,
+		text,
+		data: { usage: text },
+		truncated: false,
+		next: [
+			entry.verb && entry.verb !== "doctor"
+				? "gbench --help"
+				: "gbench doctor --url http://localhost:2024",
+		],
+		exit: EXIT.done,
+	};
 }
 
-const args = process.argv.slice(2);
-if (args[0] === SERVE_VERB) {
-	serveInstance(resolve(args[1] ?? process.cwd()));
+/** `--input-file`, `--input -`, `--input '@<path>'` (and the same for `--value`) read into the request's text. */
+async function givenText(
+	flags: Record<string, string | boolean>,
+	name: "input" | "value",
+	aliases: string[],
+): Promise<string | undefined> {
+	const fromFile = flags[`${name}-file`];
+	const inline = flags[name];
+	delete flags[`${name}-file`];
+	if (typeof fromFile === "string") return readGivenText(fromFile);
+	if (inline === "-") {
+		delete flags[name];
+		return readGivenText("-");
+	}
+	if (
+		typeof inline === "string" &&
+		inline.startsWith("@") &&
+		!aliases.includes(inline)
+	) {
+		delete flags[name];
+		return readGivenText(inline.slice(1));
+	}
+	return undefined;
+}
+
+async function instanceAnswer(
+	command: ParsedCommand,
+	folder: string,
+	address: string,
+): Promise<VerbAnswer> {
+	const verb = command.entry.answeredBy;
+	if (!verb) throw new Error(`${command.entry.verb} is not the instance's`);
+	const flags = { ...command.flags };
+	delete flags.json;
+	try {
+		const request: VerbRequest = {
+			verb,
+			args: command.args,
+			flags,
+			folder,
+			inputText: await givenText(flags, "input", INPUT_ALIASES),
+			valueText: await givenText(flags, "value", []),
+		};
+		return await Instance.call(folder, verb, request);
+	} catch (error) {
+		if (!(error instanceof UnreadableGivenFile)) throw error;
+		return refusalAnswer(verb, address, error.message, [
+			`gbench ${verb} --help`,
+		]);
+	}
+}
+
+async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
+	const address = `gbench://${basename(folder)}`;
+	const command = parseCommand(typed);
+	if ("refused" in command)
+		return refusalAnswer("refused", address, command.refused, [
+			command.instead,
+		]);
+	const { entry, flags } = command;
+	if (flags.help) return helpAnswer(command, address);
+	if (entry.sprint !== undefined)
+		return refusalAnswer(
+			entry.verb,
+			address,
+			`not yet: sprint ${entry.sprint}`,
+			["gbench doctor"],
+		);
+	if (entry.answeredBy) return instanceAnswer(command, folder, address);
+	if (entry.verb === "doctor")
+		return doctorAnswer(
+			folder,
+			address,
+			typeof flags.url === "string" ? flags.url : undefined,
+		);
+	return flags.stop
+		? stopAnswer(folder, address)
+		: startOrJoinAnswer(folder, address);
+}
+
+const typed = process.argv.slice(2);
+if (typed[0] === SERVE_VERB) {
+	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else {
-	const outcome = await outcomeOf(args, process.cwd()).catch(
-		(error: unknown): Outcome => ({
+	const answer = await answerOf(typed, process.cwd()).catch(
+		(error: unknown): VerbAnswer => ({
 			kind: "failed",
 			address: `gbench://${basename(process.cwd())}`,
 			text: error instanceof Error ? error.message : String(error),
 			data: { failed: String(error) },
+			truncated: false,
 			next: ["gbench --stop", "gbench"],
-			exitCode: EXIT.failed,
+			exit: EXIT.failed,
 		}),
 	);
-	printOutcome(outcome, args.includes("--json"));
+	printAnswer(answer, typed.includes("--json"), ["gbench", ...typed].join(" "));
 }
