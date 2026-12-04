@@ -1,9 +1,9 @@
 name: ci
 
 # grounding#D14, #D23: every push and pull request. grounding#D17: no paid call, no key set.
+# push and pull_request triggers off while Actions billing is down (the person, 2026-12-04); restored before the merge
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
