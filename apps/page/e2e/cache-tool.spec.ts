@@ -57,6 +57,18 @@ test("research_js run twice: the first names its double write, the second's call
 
 		await page.locator('[data-testid="cache-call"][data-call="0001"]').click();
 		await expect(page.getByTestId("call-view")).toBeVisible();
+
+		// By the keyboard (T10, D20): a row takes the focus, j and k move it, Enter opens the row's call view.
+		const row = (number: string) =>
+			page.locator(`[data-testid="cache-call"][data-call="${number}"]`);
+		await expect(row("0001")).toHaveAttribute("tabindex", "0");
+		await row("0001").focus();
+		await page.keyboard.press("j");
+		await expect(row("0002")).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(row("0002")).toHaveAttribute("aria-expanded", "true");
+		await page.keyboard.press("k");
+		await expect(row("0001")).toBeFocused();
 	} finally {
 		gbench("--stop");
 	}

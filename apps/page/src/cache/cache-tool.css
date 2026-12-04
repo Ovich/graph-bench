@@ -182,3 +182,8 @@
 .k.s-answering {
 	background: var(--mute);
 }
+/* A row reached by the keyboard shows where the focus is (T10, D20). */
+.cache-calls tr.row:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: -2px;
+}

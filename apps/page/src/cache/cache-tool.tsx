@@ -7,7 +7,7 @@ import type {
 	DoubleWrite,
 	RuleBroken,
 } from "@graph-bench/contracts";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { type OpenedCall, OpenedCallView, OutcomeTag } from "../calls";
 import {
 	dollarsOf,
@@ -15,6 +15,7 @@ import {
 	percentOf,
 	tokensOf,
 } from "../lib/amount-words";
+import { useRowKeys } from "../lib/row-keys";
 import { useReadJson } from "../lib/use-read-json";
 import { CallTimeline } from "./call-timeline";
 import { RequestBar } from "./request-bar";
@@ -260,6 +261,23 @@ function CallsTable(props: {
 		0,
 		...props.cache.calls.map((call) => call.read + call.written + call.plain),
 	);
+	const toggle = (number: string) =>
+		props.onOpen(props.openedNumber === number ? undefined : number);
+	const { selected, select } = useRowKeys(props.cache.calls.length, (at) => {
+		const call = props.cache.calls[at];
+		if (call) toggle(call.call);
+	});
+	const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+	// A row reached by Tab keeps the focus as j and k move the selection, so the focus ring follows it.
+	useEffect(() => {
+		const focused = document.activeElement;
+		if (
+			selected === null ||
+			!rowRefs.current.includes(focused as HTMLTableRowElement)
+		)
+			return;
+		rowRefs.current[selected]?.focus();
+	}, [selected]);
 	return (
 		<table className="cache-calls" data-testid="cache-calls">
 			<thead>
@@ -273,16 +291,22 @@ function CallsTable(props: {
 				</tr>
 			</thead>
 			<tbody>
-				{props.cache.calls.map((call) => {
+				{props.cache.calls.map((call, at) => {
 					const open = props.openedNumber === call.call;
 					return (
 						<Fragment key={call.call}>
 							<tr
-								className={open ? "row on" : "row"}
+								ref={(row) => {
+									rowRefs.current[at] = row;
+								}}
+								className={open || selected === at ? "row on" : "row"}
+								tabIndex={0}
+								aria-expanded={open}
 								data-testid="cache-call"
 								data-call={call.call}
 								data-outcome={call.outcome}
-								onClick={() => props.onOpen(open ? undefined : call.call)}
+								onFocus={() => select(at)}
+								onClick={() => toggle(call.call)}
 							>
 								<td>{call.call}</td>
 								<td>{call.path.join(" › ")}</td>
