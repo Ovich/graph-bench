@@ -83,6 +83,8 @@ function Sidebar(props: { state: InstanceState | null }) {
 			{servers.length === 0 && (
 				<div className="empty2" data-testid="sidebar-no-graph">
 					no graph attached yet
+					<span className="cmd">gbench attach &lt;url&gt;</span>
+					with your graph server's URL
 				</div>
 			)}
 			{servers.map((server) => (
@@ -111,12 +113,12 @@ function Sidebar(props: { state: InstanceState | null }) {
 function NoGraphYet() {
 	return (
 		<div className="empty" data-testid="empty-state">
-			<b>No graph attached yet.</b> The bench never starts your server: run it
-			your own way, then check it answers.
+			No graph attached yet. The bench never starts your server: run it your own
+			way, then attach its URL.
 			<br />
 			<br />
 			The agent gets the same on its terminal:{" "}
-			<span className="m mono">gbench doctor --url http://localhost:2024</span>
+			<span className="m mono">gbench attach http://localhost:2024</span>
 		</div>
 	);
 }

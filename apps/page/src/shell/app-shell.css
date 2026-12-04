@@ -39,10 +39,6 @@
 	gap: 6px;
 	font: 12px var(--mono);
 }
-/* Before `.tb .inst b`: the lower specificity first (Biome noDescendingSpecificity). */
-.empty b {
-	color: var(--ink);
-}
 .tb .inst b {
 	font: 600 13px var(--sans);
 	letter-spacing: -0.01em;
@@ -66,8 +62,10 @@
 	border: 0;
 	border-radius: var(--r);
 	background: none;
-	color: var(--faint);
-	font-size: 11px;
+	color: var(--mute);
+	font-size: 14px;
+	min-width: 32px;
+	justify-content: center;
 	cursor: pointer;
 }
 .tb .theme:hover {
@@ -90,11 +88,6 @@
 	padding: 6px 10px;
 	border-radius: var(--r);
 	font: 13px var(--sans);
-	color: var(--mute);
-	cursor: pointer;
-}
-.sb .xnav:hover {
-	background: var(--hov);
 	color: var(--ink);
 }
 .sb .xnav .ic {
@@ -110,7 +103,7 @@
 	color: var(--faint);
 }
 .sb .empty2 {
-	padding: 8px 18px;
+	padding: 8px 10px 8px 18px;
 	font-size: 13px;
 	line-height: 1.6;
 	color: var(--faint);
@@ -161,9 +154,19 @@
 .banner.err {
 	background: var(--err-bg);
 }
+.sb .empty2 .cmd {
+	display: block;
+	margin-top: 4px;
+	font: 11.5px var(--mono);
+	color: var(--mute);
+	overflow-wrap: anywhere;
+}
+/* The prototype v17's two `.empty` rules, merged: its padding, its margin, and its width as measured there (420 px). */
 .empty {
-	max-width: 60ch;
+	box-sizing: border-box;
+	max-width: 420px;
 	margin: 56px auto;
+	padding: 40px 14px;
 	text-align: center;
 	color: var(--mute);
 	line-height: 1.7;
