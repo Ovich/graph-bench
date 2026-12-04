@@ -61,7 +61,14 @@ export async function layoutOf(picture: GraphPicture): Promise<GraphLayout> {
 					height: node.isTerminal ? NODE_HEIGHT : CARD_HEIGHT,
 				};
 	};
-	const known = new Set(picture.nodes.map((node) => node.id));
+	const topNodes = picture.nodes.filter((node) => !node.parent).map(elkNodeOf);
+	// Only what is placed in ELK's tree may be an edge's end: ELK refuses a reference to any other shape (V4-24).
+	const known = new Set<string>();
+	const collect = (elkNode: ElkNode) => {
+		known.add(elkNode.id);
+		for (const child of elkNode.children ?? []) collect(child);
+	};
+	for (const node of topNodes) collect(node);
 	const graph: ElkNode = {
 		id: "root",
 		layoutOptions: {
@@ -71,7 +78,7 @@ export async function layoutOf(picture: GraphPicture): Promise<GraphLayout> {
 			"elk.layered.spacing.nodeNodeBetweenLayers": "36",
 			"elk.spacing.nodeNode": "24",
 		},
-		children: picture.nodes.filter((node) => !node.parent).map(elkNodeOf),
+		children: topNodes,
 		edges: picture.edges
 			.filter((edge) => known.has(edge.source) && known.has(edge.target))
 			.map((edge, index) => ({

@@ -47,28 +47,34 @@ export function GraphTool(props: {
 			? runAtMoment(props.run, moments[position] ?? 0, props.resumedFrom)
 			: props.run;
 	const states = useMemo(
-		() =>
-			props.served && shownRun
-				? new Map(
-						pictureOf(props.served, shownRun, props.xray).nodes.map((node) => [
-							node.id,
-							node.state,
-						]),
-					)
-				: undefined,
+		() => statesAt(props.served, shownRun, props.xray),
 		[props.served, shownRun, props.xray],
 	);
 	const [laid, setLaid] = useState<{
 		layout: GraphLayout;
 		picture: GraphPicture;
 	} | null>(null);
+	/** A layout that failed: the last drawing stays, said so (V4-24). */
+	const [layoutProblem, setLayoutProblem] = useState<string | null>(null);
 	useEffect(() => {
 		if (!props.served) return;
 		let current = true;
-		const picture = pictureOf(props.served, props.run, props.xray);
-		layoutOf(picture).then((layout) => {
-			if (current) setLaid({ layout, picture });
+		const served = props.served;
+		// The picture and its layout fail together, caught: a structure the page cannot draw never empties the pane (V4-24).
+		const drawing = Promise.resolve().then(async () => {
+			const picture = pictureOf(served, props.run, props.xray);
+			return { picture, layout: await layoutOf(picture) };
 		});
+		drawing.then(
+			({ layout, picture }) => {
+				if (!current) return;
+				setLaid({ layout, picture });
+				setLayoutProblem(null);
+			},
+			(error: unknown) => {
+				if (current) setLayoutProblem(String(error));
+			},
+		);
 		return () => {
 			current = false;
 		};
@@ -93,6 +99,12 @@ export function GraphTool(props: {
 					</p>
 				)}
 				{shownRun && <InterruptPanel run={shownRun} />}
+				{layoutProblem && (
+					<div className="banner" data-testid="layout-problem">
+						the graph could not be laid out: {layoutProblem}. The last drawing
+						stays.
+					</div>
+				)}
 				{laid && laid.picture.stale.length > 0 && (
 					<div className="banner" data-testid="stale-structure">
 						structure may be stale: restart your server. This run's{" "}
@@ -318,3 +330,19 @@ interface NodeCalls {
 
 const nodeCallsWords = (counts: NodeCalls): string =>
 	`${counts.calls} ${counts.calls === 1 ? "call" : "calls"} · ${counts.tokens.toLocaleString()} tok`;
+
+/** Each drawn node's state at the playback's moment; none when the structure cannot be drawn, its layout saying why (V4-24). */
+function statesAt(
+	served: ServedGraph | null,
+	run: RunDetail | undefined,
+	xray: GraphXray,
+): Map<string, string | undefined> | undefined {
+	if (!served || !run) return undefined;
+	try {
+		return new Map(
+			pictureOf(served, run, xray).nodes.map((node) => [node.id, node.state]),
+		);
+	} catch {
+		return undefined;
+	}
+}

@@ -8,6 +8,8 @@ export type GraphXray = 0 | 1;
 
 interface GraphView {
 	served: ServedGraph | null;
+	/** The xray the served structure was read at: a structure is drawn only at its own xray (V4-24). */
+	servedXray?: GraphXray;
 	structureProblem?: string;
 	runs: RunSummary[];
 	run?: RunDetail;
@@ -39,7 +41,8 @@ export function useGraphView(
 	useEffect(() => {
 		if (!graphId) return;
 		let current = true;
-		setView((held) => (held.served ? { served: null, runs: held.runs } : held));
+		// The structure is read again; the run and its runs stay shown meanwhile (V4-24: a cleared run emptied the pane).
+		setView((held) => (held.served ? { ...held, served: null } : held));
 		readJson<ServedGraph>(
 			`/api/graphs/${encodeURIComponent(graphId)}/structure?xray=${xray}`,
 		).then((served) => {
@@ -51,7 +54,7 @@ export function useGraphView(
 							served: held.served,
 							structureProblem: held.served ? undefined : served.problem,
 						}
-					: { ...held, served, structureProblem: undefined },
+					: { ...held, served, servedXray: xray, structureProblem: undefined },
 			);
 		});
 		return () => {
@@ -100,5 +103,7 @@ export function useGraphView(
 			current = false;
 		};
 	}, [graphId, runName, liveSeq]);
-	return { ...view, xray, setXray };
+	// Until the structure at the chosen xray arrives, none is handed on: the graph keeps its last drawing (V4-24).
+	const served = view.servedXray === xray ? view.served : null;
+	return { ...view, served, xray, setXray };
 }
