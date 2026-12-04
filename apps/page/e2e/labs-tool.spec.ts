@@ -21,7 +21,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		"research_js or the stand-in is not served: set GBENCH_EXAMPLE_JS and GBENCH_STUB",
 	);
 	expect(new URL(stub as string).hostname).toBe("127.0.0.1");
-	test.setTimeout(120_000);
+	test.setTimeout(90_000);
 	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
 	const environment = {
@@ -79,6 +79,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		await page.getByTestId("lab-call").first().click();
 		await expect(page.getByTestId("call-view")).toBeVisible();
 		await expect(page.getByTestId("call-lab-link")).toContainText("warm");
+		await page.getByTestId("call-context").locator("summary").first().click();
 		await page.getByTestId("copy-up-to").first().click();
 		await expect(page.getByTestId("copy-said")).toContainText("copied");
 		const copied = JSON.parse(

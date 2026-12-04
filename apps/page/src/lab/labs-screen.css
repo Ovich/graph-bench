@@ -144,7 +144,7 @@
 .tlr {
 	position: relative;
 	display: grid;
-	grid-template-columns: 40px 14px minmax(0, 1fr) auto 62px;
+	grid-template-columns: 40px 14px minmax(0, 1fr) auto minmax(62px, auto);
 	gap: 8px;
 	align-items: center;
 	width: calc(100% - 12px);
@@ -465,4 +465,8 @@
 .askx .aa {
 	font: 13px / 1.6 var(--sans);
 	white-space: pre-wrap;
+}
+.rpane .tdiff .fold {
+	color: var(--faint);
+	font-style: italic;
 }

@@ -10,7 +10,7 @@ import type {
 import { useState } from "react";
 import { type ContextBlock, ContextBlocks } from "../calls";
 import { dollarsOf } from "../lib/amount-words";
-import { lineDiffOf } from "../lib/line-diff";
+import { type DiffLine, lineDiffOf } from "../lib/line-diff";
 import { useReadJson } from "../lib/use-read-json";
 import { CallOfLab } from "./call-of-lab";
 import { readPathsOf, valueAtPath } from "./reply-reading";
@@ -208,23 +208,61 @@ function ParametersCard(props: { context: LabContext }) {
 	);
 }
 
-/** A changed block's text against its parent's, line by line. */
+/** Unchanged lines kept around each change; longer unchanged runs fold to one line. */
+const DIFF_CONTEXT_LINES = 2;
+
+type DiffShown = DiffLine | { folded: number };
+
+/** The diff's hunks: each change with its context, the unchanged runs between folded. */
+function hunksOf(lines: DiffLine[]): DiffShown[] {
+	const near = lines.map((_, index) =>
+		lines
+			.slice(
+				Math.max(0, index - DIFF_CONTEXT_LINES),
+				index + DIFF_CONTEXT_LINES + 1,
+			)
+			.some((line) => line.sign !== " "),
+	);
+	const shown: DiffShown[] = [];
+	lines.forEach((line, index) => {
+		if (near[index]) {
+			shown.push(line);
+			return;
+		}
+		const last = shown[shown.length - 1];
+		if (last && "folded" in last) last.folded++;
+		else shown.push({ folded: 1 });
+	});
+	return shown;
+}
+
+/** A changed block's text against its parent's, as hunks. */
 function TextDiff(props: { block: ContextBlock }) {
-	const lines = lineDiffOf(props.block.parentText ?? "", props.block.text);
+	const shown = hunksOf(
+		lineDiffOf(props.block.parentText ?? "", props.block.text),
+	);
 	return (
 		<pre className="tdiff" data-testid="block-diff">
-			{lines.map((line, index) => (
-				<span
+			{shown.map((line, index) =>
+				"folded" in line ? (
 					// biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines are its order; equal lines repeat.
-					key={index}
-					className={
-						line.sign === "+" ? "add" : line.sign === "-" ? "del" : "same"
-					}
-				>
-					{line.sign} {line.text}
-					{"\n"}
-				</span>
-			))}
+					<span key={index} className="fold">
+						{`  … ${line.folded} unchanged ${line.folded === 1 ? "line" : "lines"}
+`}
+					</span>
+				) : (
+					<span
+						// biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines are its order; equal lines repeat.
+						key={index}
+						className={
+							line.sign === "+" ? "add" : line.sign === "-" ? "del" : "same"
+						}
+					>
+						{line.sign} {line.text}
+						{"\n"}
+					</span>
+				),
+			)}
 		</pre>
 	);
 }
