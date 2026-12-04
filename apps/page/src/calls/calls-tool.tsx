@@ -5,10 +5,11 @@ import {
 	type CallsFrom,
 	isLiveRow,
 	isModelCall,
+	noPriceWordsOf,
 	type RunDetail,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { dollarsOf, noPriceWordsOf } from "../lib/amount-words";
+import { dollarsOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { useRowKeys } from "../lib/row-keys";
 import { CallView } from "./call-view";

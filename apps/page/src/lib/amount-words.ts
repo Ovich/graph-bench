@@ -23,19 +23,3 @@ export function percentOf(share: number | null | undefined): string {
 	if (share === null || share === undefined) return MISSING;
 	return `${Math.round(share * 100)}%`;
 }
-
-/** A sum of priced items: none counted is `$0.00`; items counted but none priced is "— (no call priced)" (D34). */
-export function totalDollarsOf(
-	total: number | null | undefined,
-	counted: number,
-): string {
-	if (counted === 0) return dollarsOf(0);
-	if (total === null || total === undefined)
-		return `${MISSING} (no call priced)`;
-	return dollarsOf(total);
-}
-
-/** A missing cost's why, as the CLI says it (cost-cache#D32): `no price`, `no price: model not in state`. */
-export function noPriceWordsOf(why: string | undefined): string {
-	return !why || why === "no price" ? "no price" : `no price: ${why}`;
-}

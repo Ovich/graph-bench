@@ -1,14 +1,13 @@
 // The Cost tool (cost-cache#D20, prototype v17 `cost()`): the run's cost, then per node, costliest first; every number from the read API.
-import type { NodeCost, RunCost } from "@graph-bench/contracts";
 import {
-	dollarsOf,
+	type NodeCost,
 	noPriceWordsOf,
-	percentOf,
-	tokensOf,
-	totalDollarsOf,
-} from "../lib/amount-words";
+	type RunCost,
+} from "@graph-bench/contracts";
+import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
 import { useReadJson } from "../lib/use-read-json";
 import "./cost-tool.css";
+import { runCostWordsOf } from "./run-cost-words";
 
 const costPathOf = (graphId: string, runName: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/cost`;
@@ -40,7 +39,7 @@ export function CostTool(props: {
 			<section className="tool-card">
 				<div className="stats" data-testid="cost-stats">
 					<Stat
-						value={totalDollarsOf(cost.cost, cost.calls)}
+						value={runCostWordsOf(cost.cost, cost.calls)}
 						name="cost"
 						testId="cost-total"
 					/>

@@ -1,6 +1,7 @@
 // The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
 import type { RunDetail } from "@graph-bench/contracts";
-import { percentOf, totalDollarsOf } from "../lib/amount-words";
+import { runCostWordsOf } from "../cost";
+import { percentOf } from "../lib/amount-words";
 
 /** The run's duration, or how long so far while it runs. */
 export function runDurationOf(run: RunDetail): string {
@@ -42,7 +43,7 @@ export function SummaryStrip(props: { run: RunDetail }) {
 			<span>
 				<i>cost</i>
 				<b data-testid="run-cost">
-					{run.cost === undefined ? "—" : totalDollarsOf(run.cost, run.calls)}
+					{run.cost === undefined ? "—" : runCostWordsOf(run.cost, run.calls)}
 				</b>
 			</span>
 			<span>

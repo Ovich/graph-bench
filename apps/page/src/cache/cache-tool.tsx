@@ -1,20 +1,16 @@
 // The Cache tool (cost-cache#D20, prototype v17 `cache()`): the meter, the double writes and the rules broken, each
 // call's request bar with its outcome, cause and cost, a row opening the call view, then "When each call ran".
 // Every number is the read API's; the node filter asks it again with `?node=`, so the meter and the table re-sum there.
-import type {
-	CacheCall,
-	CacheRun,
-	DoubleWrite,
-	RuleBroken,
+import {
+	type CacheCall,
+	type CacheRun,
+	type DoubleWrite,
+	noPriceWordsOf,
+	type RuleBroken,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { type OpenedCall, OpenedCallView, OutcomeTag } from "../calls";
-import {
-	dollarsOf,
-	noPriceWordsOf,
-	percentOf,
-	tokensOf,
-} from "../lib/amount-words";
+import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
 import { useRowKeys } from "../lib/row-keys";
 import { useReadJson } from "../lib/use-read-json";
 import { CallTimeline } from "./call-timeline";

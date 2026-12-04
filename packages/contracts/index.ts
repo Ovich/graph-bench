@@ -403,6 +403,11 @@ export type CostWhy =
 	| "no usage in state"
 	| "model not in state";
 
+/** A missing cost's why as the CLI and the page say it (cost-cache#D32): `no price`, `no price: model not in state`. */
+export function noPriceWordsOf(why: CostWhy | undefined): string {
+	return !why || why === "no price" ? "no price" : `no price: ${why}`;
+}
+
 /** A call's cost (cost-cache §3 cost). */
 export interface CallCost {
 	/** Dollars, null when not priced. */
