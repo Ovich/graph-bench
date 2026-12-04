@@ -167,11 +167,7 @@ function RoundContext(props: {
 					<ParametersCard context={context} />
 					{shownMode === "raw" ? (
 						<pre className="rawctx" data-testid="context-raw">
-							{JSON.stringify(
-								{ ...context.parameters, blocks: context.blocks },
-								null,
-								2,
-							)}
+							{JSON.stringify(context.sent ?? null, null, 2)}
 						</pre>
 					) : (
 						<div className="xc">
@@ -465,6 +461,49 @@ function cutWordsOf(ask: LabTry): string | undefined {
 }
 
 /** An ask's round (v17 a-exp 5, `AskExchange`, `AskReply`): its context `+2 messages`, then its Reply. */
+/** An ask's context: its two added turns, or (raw) the ask's own body as it was sent (call-labs#D21, #D26). */
+function AskContext(props: {
+	lab: LabDetail;
+	round: LabRound;
+	turns: ContextBlock[];
+}) {
+	const [mode, setMode] = useState<"whole" | "raw">("whole");
+	const reading = useReadJson<LabContext>(
+		mode === "raw"
+			? `/api/labs/${encodeURIComponent(props.lab.name)}/variants/${encodeURIComponent(props.round.variant)}/context?round=${props.round.round}`
+			: undefined,
+		0,
+	);
+	const sent = reading && "value" in reading ? reading.value.sent : undefined;
+	return (
+		<details className="xpcard" data-testid="round-context">
+			<summary>
+				<b>Context</b>
+				<span className="f" data-testid="context-change-summary">
+					+2 messages
+				</span>
+			</summary>
+			<div className="xpbody">
+				<Segments
+					modes={["whole", "raw"]}
+					mode={mode}
+					onMode={setMode}
+					testId="context-mode"
+				/>
+				{mode === "raw" ? (
+					<pre className="rawctx" data-testid="context-raw">
+						{sent === undefined ? "reading…" : JSON.stringify(sent, null, 2)}
+					</pre>
+				) : (
+					<div className="xc">
+						<ContextBlocks blocks={props.turns} />
+					</div>
+				)}
+			</div>
+		</details>
+	);
+}
+
 function AskExchange(props: { lab: LabDetail; round: LabRound }) {
 	return props.round.tries.map((ask) => {
 		const turns = askTurnsOf(askedTryOf(props.lab, props.round, ask.n), ask);
@@ -478,19 +517,7 @@ function AskExchange(props: { lab: LabDetail; round: LabRound }) {
 			.join(" · ");
 		return (
 			<div key={ask.address} data-testid="ask-exchange">
-				<details className="xpcard" data-testid="round-context">
-					<summary>
-						<b>Context</b>
-						<span className="f" data-testid="context-change-summary">
-							+2 messages
-						</span>
-					</summary>
-					<div className="xpbody">
-						<div className="xc">
-							<ContextBlocks blocks={turns} />
-						</div>
-					</div>
-				</details>
+				<AskContext lab={props.lab} round={props.round} turns={turns} />
 				<section className="xpsec" aria-label="reply">
 					<div className="rphead">
 						<h3>Reply</h3>

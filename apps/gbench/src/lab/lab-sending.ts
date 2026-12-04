@@ -712,7 +712,7 @@ export async function askedTry(
 }
 
 /** The try's request, its answer as an assistant turn, the question as a user turn; tool_choice and format dropped. */
-function askBodyOf(
+export function askBodyOf(
 	written: WrittenBody,
 	response: unknown,
 	question: string,

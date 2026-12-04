@@ -222,14 +222,20 @@ export const labsResponse = (records: Records): Response =>
 export const labResponse = (records: Records, name: string): Response =>
 	found(Lab.detail({ records }, name), `no lab ${name}`);
 
-/** `GET /api/labs/:name/variants/:variant/context`. */
+const roundOf = (url: URL): number | undefined => {
+	const round = Number(url.searchParams.get("round"));
+	return Number.isInteger(round) && round > 0 ? round : undefined;
+};
+
+/** `GET /api/labs/:name/variants/:variant/context[?round=<r>]`: an ask's round gets the ask's own body as sent. */
 export const variantContextResponse = (
 	records: Records,
 	name: string,
 	variant: string,
+	url: URL,
 ): Response =>
 	found(
-		Lab.context({ records }, name, variant),
+		Lab.context({ records }, name, variant, roundOf(url)),
 		`no variant v:${variant} in lab ${name}`,
 	);
 

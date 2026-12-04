@@ -162,6 +162,7 @@ export function servePage(options: PageServerOptions) {
 						records,
 						request.params.name ?? "",
 						request.params.variant ?? "",
+						new URL(request.url),
 					),
 			),
 			"/api/graphs/:graphId/structure": forPage(

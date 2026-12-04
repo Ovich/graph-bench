@@ -783,6 +783,8 @@ export interface LabContext {
 	/** Files still `"missing: not in the stream"`, left out of what is sent. */
 	missing: string[];
 	blocks: LabBlock[];
+	/** The request body as it was sent (`"stream":true` first, call-labs#D10), parsed: the round's raw mode (D26); an ask's round, the ask's own body. */
+	sent?: unknown;
 }
 
 /** The copy route's answer (call-labs#D6, #D23): a context up to a block, sendable or not; copied either way (D35). */

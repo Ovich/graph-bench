@@ -22,7 +22,7 @@ import {
 	type WrittenBody,
 } from "./lab-files";
 import { readBody } from "./lab-folder";
-import { answerText } from "./lab-sending";
+import { answerText, askBodyOf } from "./lab-sending";
 import { topLevelValues } from "./request-body";
 
 /** A lab's latest match verdict (call-labs#D16): its newest variant that has one. */
@@ -219,11 +219,32 @@ export function fileBlocksOf(
 	});
 }
 
-/** `GET /api/labs/:name/variants/:variant/context`. */
+/** A body as the client sends it: `"stream":true,` right after its opening brace (call-labs#D10). */
+const asSent = (body: string): unknown =>
+	JSON.parse(body.startsWith("{") ? `{"stream":true,${body.slice(1)}` : body);
+
+/** An ask's round's body (call-labs#D21): rebuilt from the asked try's answer and the question, as it was sent. */
+function askSentOf(
+	context: LabReadContext,
+	variantName: string,
+	written: WrittenBody,
+	round: number,
+): unknown {
+	const tries = context.records.tries.ofVariant(variantName);
+	const ask = tries.find((each) => each.round === round && each.kind === "ask");
+	if (!ask) return undefined;
+	const asked = tries.findLast(
+		(each) => each.kind === "try" && each.n === ask.n && each.round < round,
+	);
+	return asSent(askBodyOf(written, asked?.response, ask.question ?? "").body);
+}
+
+/** `GET /api/labs/:name/variants/:variant/context[?round=<r>]`. */
 export function variantContext(
 	context: LabReadContext,
 	name: string,
 	variantName: string,
+	round?: number,
 ): LabContextAnswer | null {
 	const lab = context.records.labs.get(name);
 	const variant = context.records.variants.get(variantName);
@@ -252,6 +273,10 @@ export function variantContext(
 		parameters,
 		missing: missingFiles(written.files),
 		blocks: [...fileBlocksOf(written, parent), ...blocksOf(written, parent)],
+		sent:
+			(round !== undefined &&
+				askSentOf(context, variantName, written, round)) ||
+			asSent(written.body.toString("utf8")),
 	};
 }
 

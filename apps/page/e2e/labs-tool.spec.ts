@@ -91,6 +91,17 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		await expect(
 			page.getByTestId("round-context").getByTestId("call-block").first(),
 		).toBeVisible();
+		// raw is the body as it was sent (D26, D10): the API's keys, never the bench's block list.
+		await page
+			.getByTestId("context-mode")
+			.getByRole("button", { name: "raw" })
+			.click();
+		const raw = JSON.parse(
+			(await page.getByTestId("context-raw").textContent()) ?? "null",
+		) as Record<string, unknown>;
+		expect(raw.stream).toBe(true);
+		expect(raw).toHaveProperty("messages");
+		expect(raw).not.toHaveProperty("blocks");
 
 		await page.getByTestId("lab-call").first().click();
 		await expect(page.getByTestId("call-view")).toBeVisible();
