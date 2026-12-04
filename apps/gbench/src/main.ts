@@ -84,7 +84,7 @@ async function doctorOutcome(
 		text: doctorText(report),
 		data: { servers: report.servers, instance: report.instance },
 		next: report.next,
-		exitCode: report.noServerAnswered ? EXIT.serverUnreachable : EXIT.done,
+		exitCode: report.anyServerDown ? EXIT.serverUnreachable : EXIT.done,
 	};
 }
 

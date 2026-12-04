@@ -1,5 +1,5 @@
-// `gbench doctor` (grounding §3, §4, #D18, #D22): one line per server, the instance's port and whether it runs,
-// and `next:`. Starts nothing and mints no link.
+// `gbench doctor` (plan D24, D40, D32): one line per server the records know, checked live by doctor itself, the
+// instance's own state beside it when they differ, the auth line, and the instance. Starts nothing, mints no link.
 import {
 	AgentServer,
 	AssistantsRefused,
@@ -7,51 +7,72 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
+import { AUTH_ENV, DEFAULT_SERVER, unreachableWords } from "../discovery";
+import { Instance } from "../instance";
+import { Records } from "../records";
+import { DOCTOR_CONNECT_TIMEOUT_MS } from "./consts";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
 
-import { Instance } from "../instance";
-
 export type ServerFinding =
-	| { kind: "up"; info: ServerInfo; graphs: Graph[] }
-	| { kind: "needs-credentials"; info: ServerInfo }
-	| { kind: "graphs-unreadable"; info: ServerInfo; status: number }
+	| { kind: "up"; asked: string; info: ServerInfo; graphs: Graph[] }
+	| { kind: "needs-credentials"; asked: string; info: ServerInfo }
+	| {
+			kind: "graphs-unreadable";
+			asked: string;
+			info: ServerInfo;
+			status: number;
+	  }
 	| {
 			kind: "unreachable";
-			target: string;
+			asked: string;
 			tried: string[];
 			why: Unreachable["why"];
 	  };
 
+export interface DoctorServer {
+	finding: ServerFinding;
+	/** The running instance's own state of this server when it differs from doctor's (only it can say reloading). */
+	instanceSays?: string;
+	/** Graphs this server serves whose `graph_id` is attached from another URL (D1). */
+	alsoServes: Array<{ graphId: string; attachedFrom: string }>;
+}
+
 export interface DoctorReport {
-	servers: ServerFinding[];
+	servers: DoctorServer[];
+	auth: string;
 	instance: { port: number; running: boolean } | null;
-	/** True when no server answered: exit 5 (grounding#D22). */
-	noServerAnswered: boolean;
+	/** True when any server is not up: exit 5 (D40 (1)). */
+	anyServerDown: boolean;
 	next: string[];
 }
 
-const DEFAULT_TARGET = "2024";
-
-async function findingFor(target: string): Promise<ServerFinding> {
-	const server = await AgentServer.connect(target);
+async function findingFor(
+	asked: string,
+	headers: Record<string, string>,
+): Promise<ServerFinding> {
+	const server = await AgentServer.connect(asked, {
+		headers,
+		timeoutMs: DOCTOR_CONNECT_TIMEOUT_MS,
+	});
 	if (!server.ok)
-		return {
-			kind: "unreachable",
-			target,
-			tried: server.tried,
-			why: server.why,
-		};
+		return { kind: "unreachable", asked, tried: server.tried, why: server.why };
 	try {
-		return { kind: "up", info: server.info, graphs: await server.graphs() };
+		return {
+			kind: "up",
+			asked,
+			info: server.info,
+			graphs: await server.graphs(),
+		};
 	} catch (error) {
 		if (!(error instanceof AssistantsRefused)) throw error;
 		switch (error.why) {
 			case "needs-credentials":
-				return { kind: "needs-credentials", info: server.info };
+				return { kind: "needs-credentials", asked, info: server.info };
 			case "failed":
 				return {
 					kind: "graphs-unreadable",
+					asked,
 					info: server.info,
 					status: error.status,
 				};
@@ -59,36 +80,108 @@ async function findingFor(target: string): Promise<ServerFinding> {
 	}
 }
 
+/** doctor's own word for a finding, in the records' vocabulary, to compare with the instance's. */
+function stateOf(finding: ServerFinding): string {
+	switch (finding.kind) {
+		case "up":
+		case "graphs-unreadable":
+			return "up";
+		case "needs-credentials":
+			return "needs-credentials";
+		case "unreachable":
+			return finding.why === "unhealthy" ? "unhealthy" : "cant-reach";
+	}
+}
+
+function authLine(
+	headerHere: boolean,
+	instanceHasHeader: boolean | undefined,
+	servers: DoctorServer[],
+): string {
+	if (headerHere && instanceHasHeader === false)
+		return "auth: set here, not in the running bench";
+	if (headerHere) return "auth: header set";
+	const needing = servers.find(
+		(server) => server.finding.kind === "needs-credentials",
+	);
+	return needing
+		? `auth: needed by ${needing.finding.asked}, ${AUTH_ENV} not set`
+		: "auth: none needed";
+}
+
+function fixOf(server: DoctorServer): string | undefined {
+	const { finding } = server;
+	switch (finding.kind) {
+		case "up":
+			return undefined;
+		case "needs-credentials":
+			return "gbench --stop";
+		case "graphs-unreadable":
+		case "unreachable":
+			return `gbench doctor --url ${finding.asked}`;
+	}
+}
+
+/** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `localhost:2024`. */
 export async function doctor(
 	folder: string,
 	opts: { url?: string },
 ): Promise<DoctorReport> {
-	const target = opts.url ?? DEFAULT_TARGET;
-	const [finding, instance] = await Promise.all([
-		findingFor(target),
+	const authorization = process.env[AUTH_ENV];
+	const headers: Record<string, string> = authorization
+		? { authorization }
+		: {};
+	const records = opts.url === undefined ? Records.read(folder) : null;
+	const recordedServers = records?.servers.list() ?? [];
+	const recordedGraphs = records?.graphs.list() ?? [];
+	const asked =
+		opts.url !== undefined
+			? [opts.url]
+			: recordedServers.length > 0
+				? recordedServers.map((server) => server.url)
+				: [DEFAULT_SERVER];
+	const [findings, instance] = await Promise.all([
+		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
 	]);
+	const servers = findings.map((finding): DoctorServer => {
+		const recorded = recordedServers.find(
+			(server) => server.url === finding.asked,
+		);
+		const differs =
+			instance?.running && recorded && recorded.state !== stateOf(finding);
+		const served = finding.kind === "up" ? finding.graphs : [];
+		const alsoServes = served.flatMap((graph) => {
+			const attached = recordedGraphs.find(
+				(row) => row.graphId === graph.graph_id,
+			);
+			return attached && attached.url !== finding.asked
+				? [{ graphId: graph.graph_id, attachedFrom: attached.url }]
+				: [];
+		});
+		return {
+			finding,
+			alsoServes,
+			...(differs ? { instanceSays: recorded.state } : {}),
+		};
+	});
+	const anyServerDown = servers.some((server) => server.finding.kind !== "up");
+	const auth = authLine(Boolean(authorization), instance?.authHeader, servers);
+	const fix = servers.map(fixOf).find((line) => line !== undefined);
+	const authFix =
+		auth === "auth: set here, not in the running bench"
+			? "gbench --stop"
+			: undefined;
 	return {
-		servers: [finding],
-		instance,
-		noServerAnswered: finding.kind === "unreachable",
-		next:
-			finding.kind === "up" ? ["gbench"] : [`gbench doctor --url ${target}`],
+		servers,
+		auth,
+		instance: instance
+			? { port: instance.port, running: instance.running }
+			: null,
+		anyServerDown,
+		next: [authFix ?? fix ?? "gbench"],
 	};
 }
-
-const whyWords: Record<Unreachable["why"], string> = {
-	refused:
-		"can't reach: nothing answered (the server is not started, is reloading, or one of its graphs failed to import: see its console)",
-	timeout:
-		"something there accepts the connection but does not answer as an Agent Server",
-	"not-agent-server":
-		"answers, but is not an Agent Server (no LangGraph version in /info)",
-	"scheme-mismatch":
-		"can't reach on this scheme: the server answers on the other one (http or https); use that URL",
-	unhealthy:
-		"unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)",
-};
 
 const startHint =
 	"\n  start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)";
@@ -103,24 +196,49 @@ function graphsLine(graphs: Graph[]): string {
 		.join("\n");
 }
 
-function serverLines(finding: ServerFinding): string {
+/** The address asked and the one that answered, when another loopback host answered (v3-F5). */
+function answeredAt(finding: ServerFinding & { info: ServerInfo }): string {
+	const asked = finding.asked;
+	const sameHost =
+		finding.info.url === asked || finding.info.url.endsWith(`//${asked}`);
+	return sameHost || /^\d+$/.test(asked)
+		? finding.info.url
+		: `${finding.info.url} (asked ${asked}, answered at ${new URL(finding.info.url).hostname})`;
+}
+
+function findingLines(finding: ServerFinding): string {
 	switch (finding.kind) {
 		case "up": {
 			const { info } = finding;
-			return `${info.url}  ${info.language} ${info.version}  up (${info.liveness} answered)\n${graphsLine(finding.graphs)}`;
+			return `${answeredAt(finding)}  ${info.language} ${info.version}  up (${info.liveness} answered)\n${graphsLine(finding.graphs)}`;
 		}
 		case "needs-credentials":
-			return `${finding.info.url}  ${finding.info.language} ${finding.info.version}  needs credentials: /assistants/search refused`;
+			return `${answeredAt(finding)}  ${finding.info.language} ${finding.info.version}  needs credentials: /assistants/search refused; set ${AUTH_ENV}, then gbench --stop and gbench`;
 		case "graphs-unreadable":
-			return `${finding.info.url}  ${finding.info.language} ${finding.info.version}  up, but /assistants/search answered ${finding.status}`;
+			return `${answeredAt(finding)}  ${finding.info.language} ${finding.info.version}  up, but /assistants/search answered ${finding.status}`;
 		case "unreachable":
-			return `${finding.tried[0] ?? finding.target}  ${whyWords[finding.why]}\n  tried ${finding.tried.join(", ")}${finding.why === "refused" ? startHint : ""}`;
+			return `${finding.tried[0] ?? finding.asked}  ${unreachableWords[finding.why]}\n  tried ${finding.tried.join(", ")}${finding.why === "refused" ? startHint : ""}`;
 	}
+}
+
+function serverLines(server: DoctorServer): string {
+	return [
+		findingLines(server.finding),
+		...(server.instanceSays
+			? [`  the running bench says: ${server.instanceSays}`]
+			: []),
+		...server.alsoServes.map(
+			(graph) =>
+				`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
+		),
+	].join("\n");
 }
 
 export function doctorText(report: DoctorReport): string {
 	const instanceLine = report.instance
 		? `instance  port ${report.instance.port}  ${report.instance.running ? "running" : "not running"}`
 		: "instance  none for this folder yet";
-	return [...report.servers.map(serverLines), instanceLine].join("\n");
+	return [...report.servers.map(serverLines), report.auth, instanceLine].join(
+		"\n",
+	);
 }
