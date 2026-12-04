@@ -149,11 +149,9 @@ export function runCallsPart(
 /** A block's text under its header, every line indented. */
 const indented = (text: string): string =>
 	text
-		.split("
-")
+		.split("\n")
 		.map((line) => `    ${line}`)
-		.join("
-");
+		.join("\n");
 
 function blockHeader(block: Block): string {
 	return `  ${block.address}  ${block.role}  ${block.type}  ${block.chars} chars${block.cacheControl ? "  ▲ cache_control" : ""}`;
