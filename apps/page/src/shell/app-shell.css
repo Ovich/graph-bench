@@ -236,31 +236,43 @@
 .tb .follow.on {
 	color: var(--faint);
 }
-.toolbar {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	padding: 0 20px;
-	border-bottom: 1px solid var(--line);
+/* The tools and the run picker in the top bar (calls#D22). */
+.tb .name {
+	font: 600 13px var(--mono);
+	color: var(--ink);
 }
-.tabs {
+.tb .tabs {
 	display: flex;
 	gap: 2px;
+	padding: 0;
 }
 .tab {
-	padding: 9px 12px 8px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 9px 10px 8px;
 	font: 500 13px var(--sans);
 	color: var(--mute);
+	background: none;
+	border: 0;
 	border-bottom: 2px solid transparent;
+	cursor: pointer;
 }
 .tab.on {
 	color: var(--ink);
 	border-bottom-color: var(--acc);
 }
-.tab.off {
+.tab kbd {
+	font: 10px var(--mono);
 	color: var(--faint);
-	opacity: 0.6;
-	cursor: not-allowed;
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	padding: 0 4px;
+}
+.sb .g .c {
+	margin-left: auto;
+	font: 11px var(--mono);
+	color: var(--faint);
 }
 .sb button.g {
 	display: flex;
@@ -479,4 +491,43 @@ code.whole {
 .sb .g .gstate {
 	font: 10.5px var(--sans);
 	color: var(--faint);
+}
+
+/* The page fits its width (v2-F3, calls#D22): the frame's columns never grow past the window, the top bar shrinks its address and run picker first. */
+.app {
+	grid-template-columns: 210px minmax(0, 1fr);
+	overflow: hidden;
+}
+.tb {
+	min-width: 0;
+	overflow: hidden;
+}
+.tb > * {
+	flex: none;
+	white-space: nowrap;
+}
+.tb .addr {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.tb .run-button {
+	max-width: 280px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+	.app {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (max-width: 1000px) {
+	.tb .run-button {
+		max-width: 160px;
+	}
+	.tab kbd,
+	.tb .inst .f {
+		display: none;
+	}
 }

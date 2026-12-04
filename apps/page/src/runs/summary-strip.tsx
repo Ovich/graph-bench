@@ -1,7 +1,8 @@
-// The run summary strip (see-graph#D27): status, duration, started by; calls, cost and cache are later sprints' ("—").
+// The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); cost and cache are sprint 4's ("—").
 import type { RunDetail } from "@graph-bench/contracts";
 
-function durationOf(run: RunDetail): string {
+/** The run's duration, or how long so far while it runs. */
+export function runDurationOf(run: RunDetail): string {
 	// A run in progress says how long so far (v2-F12).
 	if (!run.endedAt)
 		return `${((Date.now() - new Date(run.startedAt).getTime()) / 1000).toFixed(1)} s so far`;
@@ -25,7 +26,7 @@ export function SummaryStrip(props: { run: RunDetail }) {
 			</span>
 			<span>
 				<i>duration</i>
-				<b>{durationOf(run)}</b>
+				<b>{runDurationOf(run)}</b>
 			</span>
 			<span>
 				<i>started by</i>
@@ -35,7 +36,7 @@ export function SummaryStrip(props: { run: RunDetail }) {
 			</span>
 			<span>
 				<i>calls</i>
-				<b>—</b>
+				<b data-testid="run-calls">{run.calls}</b>
 			</span>
 			<span>
 				<i>cost</i>

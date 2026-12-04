@@ -14,6 +14,8 @@ import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 import { answerVerb } from "./control-api";
 import {
 	activityResponse,
+	callDetailResponse,
+	callsResponse,
 	liveResponse,
 	runDetailResponse,
 	runsResponse,
@@ -124,13 +126,24 @@ export function servePage(options: PageServerOptions) {
 					request.params.run ?? "",
 				),
 			),
+			"/api/runs/:graphId/:run/calls": forPage(
+				(request: Bun.BunRequest<string>) =>
+					callsResponse(records, request.params),
+			),
+			"/api/runs/:graphId/:run/calls/:call": forPage(
+				(request: Bun.BunRequest<string>) =>
+					callDetailResponse(records, request.params),
+			),
 			"/api/graphs/:graphId/structure": forPage(
 				async (request: Bun.BunRequest<string>) => {
 					const graphId = request.params.graphId ?? "";
 					// Live from the graph's server, never stored (see-graph#D6, #D25).
+					// `?xray=0` draws each subgraph as one node; the default draws its insides (calls#D36).
+					const xray = new URL(request.url).searchParams.get("xray") !== "0";
 					const drawing = await Discovery.structure(
 						Discovery.open(records, options.verbContext),
 						graphId,
+						{ xray },
 					).catch(() => null);
 					if (drawing === undefined)
 						return new Response(`no graph ${graphId}`, { status: 404 });

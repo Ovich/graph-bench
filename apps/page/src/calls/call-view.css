@@ -1,0 +1,148 @@
+/* A call opened inline, from the prototype v17's callDetail: header, facts, context beside the response. */
+.callv {
+	padding: 16px 18px 22px;
+}
+.callh {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-bottom: 14px;
+	margin-bottom: 14px;
+	border-bottom: 1px solid var(--line);
+}
+.callt {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	align-items: baseline;
+	min-width: 0;
+}
+.callt > b {
+	font: 600 14px var(--sans);
+}
+.callt .mu {
+	color: var(--faint);
+	font-size: 12px;
+}
+.callmodel {
+	font: 12px var(--mono);
+	color: var(--mute);
+}
+.pbtn {
+	font: 12px var(--sans);
+	color: var(--ink);
+	background: var(--card);
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	padding: 1px 8px;
+	cursor: pointer;
+}
+.pbtn[aria-expanded="true"] {
+	border-color: var(--acc);
+}
+.ppanel {
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	padding: 6px 12px;
+	font: 12px var(--sans);
+}
+.ppanel dl {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 4px 16px;
+	margin: 4px 0;
+}
+.ppanel dl > div {
+	display: contents;
+}
+.ppanel dt {
+	color: var(--faint);
+}
+.ppanel dd {
+	margin: 0;
+	font-family: var(--mono);
+}
+.callf {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	font: 12px var(--sans);
+	color: var(--faint);
+}
+.callf > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.callf b {
+	font: 500 12px var(--mono);
+	color: var(--ink);
+	margin-left: 6px;
+}
+.callb {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 16px;
+	align-items: start;
+}
+@media (max-width: 1100px) {
+	.callb {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.xc {
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	min-width: 0;
+}
+.xch {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	padding: 8px 12px;
+	cursor: pointer;
+	font: 12px var(--sans);
+}
+.xcl {
+	font-weight: 600;
+	color: var(--ink);
+}
+.xcn {
+	font-family: var(--mono);
+	color: var(--faint);
+}
+.ctx[open] > .xch {
+	border-bottom: 1px solid var(--line);
+}
+.xb + .xb {
+	border-top: 1px solid var(--line);
+}
+.xbh {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+	align-items: center;
+	padding: 6px 10px;
+	font: 12px var(--sans);
+	color: var(--mute);
+	cursor: pointer;
+}
+.xbh b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.xbh .bp {
+	color: var(--written);
+}
+.xb[open] > .xbh {
+	border-bottom: 1px solid var(--line2);
+}
+.xb pre {
+	margin: 0;
+	padding: 8px 10px;
+	font: 12px / 1.5 var(--mono);
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 320px;
+	overflow: auto;
+	color: var(--ink);
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { isTextField } from "../lib/text-field";
+import { isPageKey } from "../lib/page-key";
 
 /** Which keyboard place is open: `g` the graph switcher, `/` the address field (see-graph#D27); the key itself pauses following (D4). */
 export function useOpenedPlace(): {
@@ -10,13 +10,7 @@ export function useOpenedPlace(): {
 	const [place, setPlace] = useState<"graphs" | "address" | null>(null);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (
-				isTextField(event.target) ||
-				event.ctrlKey ||
-				event.metaKey ||
-				event.altKey
-			)
-				return;
+			if (!isPageKey(event)) return;
 			if (event.key === "g") {
 				event.preventDefault();
 				setPlace("graphs");

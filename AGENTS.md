@@ -10,7 +10,24 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
 
 ## Layout
 
-1. **MUST name folders after the product's features, the same name in `apps/gbench/src/` and `apps/page/src/` (`instance/`, `doctor/`, `discovery/`, `records/`, `shell/`, `theme/`, `graph/`, `runs/`, later `calls/`…), each with `index.ts` as its only entry; `lib/` holds only what names no product concept.** Layer folders (`cli/`, `services/`, `utils/`) hide where a feature lives. Plan `grounding#D13`.
+1. **MUST name folders after the product's features, the same name in `apps/gbench/src/` and `apps/page/src/` (the product map below), each with `index.ts` as its only entry; `lib/` holds only what names no product concept.** Layer folders (`cli/`, `services/`, `utils/`) hide where a feature lives. Plan `grounding#D13`, the map `calls#D27`; `tests/conventions/layout.test.ts` reads its folders from the map, so a new feature folder is a new row here first.
+
+   **The product map**: each product area and its folder on each side (— where a side has none).
+
+   | Product area                       | `apps/gbench/src/` | `apps/page/src/` |
+   | ---------------------------------- | ------------------ | ---------------- |
+   | attach and reachability            | `discovery/`       | —                |
+   | runs                               | `runs/`            | `runs/`          |
+   | calls                              | `calls/`           | `calls/`         |
+   | doctor                             | `doctor/`          | —                |
+   | the records                        | `records/`         | —                |
+   | the instance                       | `instance/`        | —                |
+   | the frame: sidebar, top bar, tools | —                  | `shell/`         |
+   | the graph                          | —                  | `graph/`         |
+   | what needs the person's attention  | —                  | `attention/`     |
+   | the theme                          | —                  | `theme/`         |
+   | names no product concept           | `lib/`             | `lib/`           |
+
 2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, stream), naming nothing of graph-bench's surfaces; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.
 3. **MUST NOT couple graph-bench to the project it attaches to: nothing in the workspace imports `examples/` or `probes/`, and the examples import nothing of the repository.** graph-bench attaches by URL and the Agent Server's API and streams, as LangGraph Studio does; an example that leans on our code proves nothing about a stranger's project.
 

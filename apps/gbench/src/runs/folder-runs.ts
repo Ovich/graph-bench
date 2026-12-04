@@ -1,5 +1,6 @@
 // The runs of one folder (plan §3 runs): start, resume and wait on the bench's runs, observe the others (D19),
 // rejoin at start the ones recorded running (D17). Writes the records; the verbs render.
+
 import { EXIT, type RunStatus } from "@graph-bench/contracts";
 import {
 	type PendingInterrupt,
@@ -12,6 +13,7 @@ import {
 	type StreamPart,
 	Threads,
 } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
@@ -94,6 +96,18 @@ export class FolderRuns {
 		return state === "cant-reach" || state === "gone";
 	}
 
+	/** Names given out, recorded or not yet: a bench run waits on its stream before its row exists, while the observer names outside runs. */
+	private readonly givenNames = new Map<string, Set<string>>();
+
+	/** The graph's next `r<n>`, given once: a bench run and an observed one never share it. */
+	newRunName(graphId: string): string {
+		const given = this.givenNames.get(graphId) ?? new Set<string>();
+		const name = nextRunName([...this.namesOf(graphId), ...given]);
+		given.add(name);
+		this.givenNames.set(graphId, given);
+		return name;
+	}
+
 	namesOf(graphId: string): string[] {
 		return this.records.runs
 			.list({ graphId, limit: RUNS_SCAN_MAX })
@@ -171,7 +185,7 @@ export class FolderRuns {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
 		const thread = await Threads.create(server);
-		const name = opts.label ?? nextRunName(this.namesOf(graphId));
+		const name = opts.label ?? this.newRunName(graphId);
 		const stream = RunStream.start(server, thread.thread_id, {
 			assistantId: graphId,
 			input,
@@ -218,7 +232,7 @@ export class FolderRuns {
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
-		const name = nextRunName(this.namesOf(graphId));
+		const name = this.newRunName(graphId);
 		const resumeStart = resumeStartOf(interrupt, value);
 		const stream = RunStream.start(server, threadId, {
 			assistantId: graphId,
@@ -275,11 +289,24 @@ export class FolderRuns {
 		server: ServerConnection,
 		run: FollowedRun & { lastEventId?: string },
 	) {
-		if (await this.followed.end(server, run)) return;
+		if (await this.followed.end(server, run)) {
+			// D35: closed from its thread with nothing replayed: its calls completed from the thread's state
+			await Calls.fromState(this.context, run, server);
+			return;
+		}
 		const stream = RunStream.join(server, run.threadId, run.runId, {
 			...(run.lastEventId ? { lastEventId: run.lastEventId } : {}),
 		});
-		await this.followed.follow(server, run, stream);
+		await this.followed.follow(server, run, stream, true);
+	}
+
+	/** When the server's graphs were attached: the earliest `since` of its graph rows. */
+	private attachedAt(url: string): string | undefined {
+		return this.records.graphs
+			.list()
+			.filter((graph) => graph.url === url)
+			.map((graph) => graph.since)
+			.sort()[0];
 	}
 
 	/** One tick for one server that is up (D19): runs on its attached graphs that no one here started are recorded. */
@@ -288,12 +315,10 @@ export class FolderRuns {
 		const nowIso = this.context.clock().toISOString();
 		// kept in the records, so a start catches up on what ran while the instance was down (R17)
 		const sinceKey = `${OBSERVED_SINCE_KEY}${url}`;
-		const since = this.records.meta.get(sinceKey);
-		if (since === undefined) {
-			// the first look at this server: runs that ended before it was attached are not imported (D19)
-			this.records.meta.set(sinceKey, nowIso);
-			return;
-		}
+		// the first look at this server counts from its attach, not from now: runs that ended before the attach are not
+		// imported (D19), one started between the attach and this tick is (T5, R1)
+		const since =
+			this.records.meta.get(sinceKey) ?? this.attachedAt(url) ?? nowIso;
 		const threads = await Threads.search(server, {
 			limit: OUTSIDE_THREADS_PER_TICK,
 			sortBy: "updated_at",
@@ -343,7 +368,7 @@ export class FolderRuns {
 				: undefined);
 		if (!graphId || this.discovery.graphRow(graphId)?.url !== url) return;
 		this.knownRunIds.add(run.run_id);
-		const name = nextRunName(this.namesOf(graphId));
+		const name = this.newRunName(graphId);
 		const startedBy = startedByOf(run);
 		const ended = terminal.includes(run.status as RunStatus);
 		this.records.runs.create({
@@ -384,6 +409,7 @@ export class FolderRuns {
 		const finish = async () => {
 			await this.followed.end(server, followed);
 			await this.recordHistory(server, followed);
+			await Calls.fromState(this.context, followed, server);
 		};
 		if (ended) {
 			await finish();
@@ -392,7 +418,8 @@ export class FolderRuns {
 		const stream = RunStream.join(server, run.thread_id, run.run_id);
 		void this.followed
 			.follow(server, followed, stream)
-			.then(() => this.recordHistory(server, followed));
+			.then(() => this.recordHistory(server, followed))
+			.then(() => Calls.fromState(this.context, followed, server));
 	}
 
 	/** An outside run's root nodes, read from the thread's history at its end (D19). */

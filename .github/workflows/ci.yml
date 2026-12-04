@@ -1,9 +1,9 @@
 name: ci
 
 # grounding#D14, #D23: every push and pull request. grounding#D17: no paid call, no key set.
+# push and pull_request triggers off while Actions billing is down (the person, 2026-12-04); restored before the merge
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
@@ -81,8 +81,8 @@ jobs:
           path: ${{ matrix.bin }}
           if-no-files-found: error
 
-  # The examples served by their own `langgraph dev`, read by `gbench doctor`: each serves `agent_*` and
-  # `review_*` (see-graph#D29), no key.
+  # The examples served by their own `langgraph dev` against their stand-in for Anthropic (calls#D24), read by
+  # `gbench doctor`: each serves `agent_*`, `research_*` (calls#D25) and `review_*` (see-graph#D29), no key.
   examples:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -113,8 +113,25 @@ jobs:
         run: |
           touch .env
           if [ -f package.json ]; then corepack enable && yarn install --frozen-lockfile; else uv sync --frozen; fi
-      - name: serve ${{ matrix.example }} with langgraph dev
+      # calls#D24, #D26: the examples' own stand-in for Anthropic, paced so a call is seen answering; no key.
+      - name: start the stand-in for Anthropic
+        env:
+          STUB_FIRST_MS: 800
+          STUB_TOKEN_MS: 80
+        run: |
+          nohup node examples/anthropic-stub/anthropic-stub.mjs 2330 > "$RUNNER_TEMP/stub.log" 2>&1 &
+          for _ in $(seq 1 20); do
+            grep -q "listening on 127.0.0.1:2330" "$RUNNER_TEMP/stub.log" && exit 0
+            sleep 0.5
+          done
+          cat "$RUNNER_TEMP/stub.log"; echo "::error::the stand-in did not start within 10 s"; exit 1
+      - name: serve ${{ matrix.example }} with langgraph dev, against the stand-in
         working-directory: examples/${{ matrix.example }}
+        env:
+          ANTHROPIC_BASE_URL: http://127.0.0.1:2330
+          ANTHROPIC_API_URL: http://127.0.0.1:2330
+          ANTHROPIC_API_KEY: stub-not-a-key
+          LANGSMITH_TRACING: "false"
         run: |
           if [ -f package.json ]; then
             nohup npx --yes @langchain/langgraph-cli dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
@@ -126,10 +143,10 @@ jobs:
             sleep 2
           done
           cat "$RUNNER_TEMP/server.log"; echo "::error::${{ matrix.example }}'s langgraph dev did not answer /ok within 180 s"; exit 1
-      - name: gbench doctor finds agent_${{ matrix.lang }} and review_${{ matrix.lang }}
+      - name: gbench doctor finds agent_${{ matrix.lang }}, research_${{ matrix.lang }} and review_${{ matrix.lang }}
         run: |
           timeout 60 "$RUNNER_TEMP/gbench" doctor --url http://localhost:${{ matrix.port }} | tee doctor.out
-          for graph in agent_${{ matrix.lang }} review_${{ matrix.lang }}; do
+          for graph in agent_${{ matrix.lang }} research_${{ matrix.lang }} review_${{ matrix.lang }}; do
             grep -qw "$graph" doctor.out || { echo "::error::doctor did not report graph_id $graph on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
           done
       - name: the runs client against review_${{ matrix.lang }} (run, interrupt, resume; no key)
@@ -175,7 +192,25 @@ jobs:
           done
           grep -q "$OUT" out.txt || { echo "::error::the outside run's thread $OUT was not seen within 20 s"; exit 1; }
           timeout 30 "$RUNNER_TEMP/gbench" --stop || true
+      # calls#D26, US1, US2, US4, US5: the calls flow on this job's example, against the stand-in; the other language skips.
+      - name: the calls flow on ${{ matrix.example }} (tests/calls-flow)
+        timeout-minutes: 6
+        env:
+          GBENCH_STUB: http://127.0.0.1:2330
+        run: |
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          timeout 300 bun test tests/calls-flow 2>&1 | tee calls-flow.out
+          [ "${PIPESTATUS[0]}" -eq 0 ] || { tail -60 "$RUNNER_TEMP/server.log"; exit 1; }
+          # each story's file runs this language's test and skips the other one's
+          grep -qE '^ *4 pass' calls-flow.out || { echo "::error::the calls flow did not run its four stories"; exit 1; }
       - run: bunx playwright install --with-deps chromium
+      # calls#D26, US3: the page's Calls tool on research_js, a call seen answering, then ended, opened at its address.
+      - name: the page's Calls tool e2e on research_js
+        if: matrix.lang == 'js'
+        timeout-minutes: 6
+        run: |
+          export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}
+          bunx playwright test calls-tool --reporter=list
       # see-graph#D36, US3: the page's Graph tool on a review run stopped at approve.
       - name: the page's Graph tool e2e on review_${{ matrix.lang }}
         timeout-minutes: 6

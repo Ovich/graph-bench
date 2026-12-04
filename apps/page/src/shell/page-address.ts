@@ -1,4 +1,4 @@
-// What `/` takes (see-graph#D27, prototype p-find): a canonical address or `<graph_id>[/<run>]`, read into where the page goes.
+// What `/` takes (see-graph#D27, prototype p-find): a canonical address or `<graph_id>[/<run>[/<call>]]`, read into where the page goes (calls#D21).
 import type { PageAddress } from "../attention";
 
 type AddressReading = { goTo: PageAddress } | { problem: string };
@@ -14,13 +14,16 @@ export function addressFrom(
 		.split("/")
 		.filter(Boolean);
 	if (parts[0] === projectName && parts.length > 1) parts.shift();
-	const [graphId, run, ...rest] = parts;
+	const [graphId, run, call, ...rest] = parts;
 	if (!graphId) return { problem: "type an address: <graph_id>/<run>" };
 	if (!graphIds.includes(graphId))
 		return {
 			problem: `no graph ${graphId} attached; attached: ${graphIds.join(", ") || "none"}`,
 		};
-	if (rest.length > 0)
-		return { problem: `${typed.trim()}: an address is <graph_id>/<run>` };
+	if (rest.length > 0 || (call !== undefined && !/^\d{4}$/.test(call)))
+		return {
+			problem: `${typed.trim()}: an address is <graph_id>/<run>/<call>, a call as 0001`,
+		};
+	if (call && run) return { goTo: { graphId, run, call } };
 	return { goTo: run ? { graphId, run } : { graphId } };
 }

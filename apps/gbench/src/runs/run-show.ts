@@ -2,6 +2,7 @@
 
 import { EXIT, resumeLineOf } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
@@ -17,8 +18,10 @@ import { gbenchLine } from "../lib/command-lines";
 import type { RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
+	SHOW_MAX_DEFAULT,
 	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
+	SPRINT_OF_CALL_LABS,
 	SPRINT_OF_COST_CACHE,
 	SPRINT_OF_FORM,
 } from "./consts";
@@ -28,6 +31,7 @@ import { runAddressOf } from "./run-names";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
 	interruptWords,
+	nodesText,
 	ranInWords,
 	THREAD_GONE_WORDS,
 	threadGone,
@@ -212,7 +216,7 @@ function runAnswer(
 		`duration ${duration}`,
 		...[...byNamespace].map(
 			([namespace, nodes]) =>
-				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodes.join(" → ")}${row.byBench ? "" : "  (root only, from the server's history)"}`,
+				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench ? "" : "  (root only, from the server's history)"}`,
 		),
 		...(row.interrupt
 			? [
@@ -234,27 +238,37 @@ function runAnswer(
 	if (typeof flags.read === "string")
 		for (const path of flags.read.split(","))
 			lines.push(readLine(row.values, path));
+	// calls#D19: the run's calls after sprint 2's lines, their `next:` after its wait or resume
+	const calls = Calls.runPart(context, row);
+	lines.push(...calls.lines);
 	const text = lines.join("\n");
 	const threadRef = `${run.graphId}/thread:${row.threadId}`;
-	const next =
+	const runNext =
 		row.threadStatus === "interrupted" && row.interrupt
 			? [resumeLineOf(threadRef, row.interrupt)]
 			: row.status === "running"
 				? [gbenchLine("wait", address)]
-				: [gbenchLine("show", run.graphId)];
+				: [];
+	const next = [...runNext, ...calls.next];
+	if (next.length === 0) next.push(gbenchLine("show", run.graphId));
 	return aboutAddress(
 		context,
-		answerOf(context, "run", text, next, 0, { run: row, tasks }),
+		answerOf(context, "run", text, next, 0, {
+			run: row,
+			calls: calls.rows,
+			tasks,
+		}),
 		`${run.graphId}/${run.name}`,
 	);
 }
 
-/** The sprint that builds a show form not built yet (D22, G1-D21, R20): calls 3, cost and cache 4, labs 5, experiments 6. */
+/** The sprint that builds a show form not built yet (D22, G1-D21, R20): cost and cache 4, labs 5, experiments 6. */
 function laterSprintOf(
 	typed: string,
 	flags: Record<string, string | boolean>,
 ): number | undefined {
 	if (flags.cost || flags.cache) return SPRINT_OF_COST_CACHE;
+	if (flags["up-to"] || flags.find) return SPRINT_OF_CALL_LABS;
 	const kind = /(?:^|\/)(call|block|lens|lab|variant|experiment):/.exec(
 		typed,
 	)?.[1];
@@ -296,7 +310,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 	const address = runAddressOf(typed);
 	if (address.kind === "interrupted") return interruptedAnswer(runs, context);
 	if (address.kind === "inside-run") {
-		// D22: what is inside a run (its calls) comes in sprint 3; the run itself must exist (v1-F4)
+		// calls#D19: a call or a block of a run the records hold (v1-F4)
 		const run = runOfAddress(
 			runs,
 			context,
@@ -304,13 +318,23 @@ const showAnswer: VerbHandler = async (context, request) => {
 			`${address.graphId}/${address.run}`,
 		);
 		if ("exit" in run) return run;
-		return answerOf(
-			context,
-			"show",
-			`not yet: sprint ${SPRINT_OF_FORM.call}`,
-			[gbenchLine("show", `${run.graphId}/${run.name}`)],
-			EXIT.refused,
-		);
+		const row = runs.records.runs.get(run);
+		if (!row)
+			return answerOf(
+				context,
+				"show",
+				`no run ${run.graphId}/${run.name}`,
+				["gbench show '@interrupted'"],
+				EXIT.refused,
+			);
+		return Calls.show(context, row, address.part, {
+			...(typeof request.flags.read === "string"
+				? { read: request.flags.read }
+				: {}),
+			...(typeof request.flags.max === "string"
+				? { max: Number(request.flags.max) }
+				: {}),
+		});
 	}
 	if (address.kind === "graph") {
 		const answer = request.flags["input-example"]
@@ -362,6 +386,39 @@ export function cappedText(
 	};
 }
 
+/**
+ * The answer's data under the cap (D6, T7): each top-level value kept while the whole fits; a list that does not fit
+ * keeps its first items that do; what was left is named in `cut` (`"calls: 140 of 158 left"`).
+ */
+function dataWithin(data: unknown, chars: number): unknown {
+	if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+	let used = 0;
+	const kept: Record<string, unknown> = {};
+	const cut: string[] = [];
+	for (const [key, value] of Object.entries(data)) {
+		const size = JSON.stringify(value ?? null).length;
+		if (used + size <= chars) {
+			kept[key] = value;
+			used += size;
+			continue;
+		}
+		if (!Array.isArray(value)) {
+			cut.push(key);
+			continue;
+		}
+		const items: unknown[] = [];
+		for (const item of value) {
+			const itemSize = JSON.stringify(item ?? null).length + 1;
+			if (used + itemSize > chars) break;
+			items.push(item);
+			used += itemSize;
+		}
+		kept[key] = items;
+		cut.push(`${key}: ${value.length - items.length} of ${value.length} left`);
+	}
+	return cut.length ? { ...kept, cut } : kept;
+}
+
 /** `gbench show` with its `--max` checked first and applied to every form. */
 export const showVerb: VerbHandler = async (context, request) => {
 	const typedMax = request.flags.max;
@@ -394,10 +451,23 @@ export const showVerb: VerbHandler = async (context, request) => {
 	const addressLine = lines.at(-1)?.startsWith("address: ")
 		? lines.pop()
 		: undefined;
-	const capped = cappedText(lines.join("\n"), maxTokens);
+	// D6, T7: with no `--max`, the cap is about 2k tokens, as every verb's output
+	const cap = maxTokens ?? SHOW_MAX_DEFAULT;
+	const capped = cappedText(lines.join("\n"), cap);
+	const text = addressLine ? `${capped.text}\n${addressLine}` : capped.text;
+	if (!capped.truncated) return { ...answer, text };
+	const typed = request.args[0] ?? "@interrupted";
+	const widerLine = [
+		"gbench show",
+		/^@|[[:]/.test(typed) ? `'${typed}'` : typed,
+		"--max",
+		String(cap * 4),
+	].join(" ");
 	return {
 		...answer,
-		text: addressLine ? `${capped.text}\n${addressLine}` : capped.text,
-		truncated: answer.truncated || capped.truncated,
+		text,
+		data: dataWithin(answer.data, cap * CHARS_PER_TOKEN),
+		next: [...answer.next, widerLine],
+		truncated: true,
 	};
 };

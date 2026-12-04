@@ -87,7 +87,8 @@ const verbTable: VerbEntry[] = [
 			"  <graph_id>/<run> [--checkpoints] [--read <path,…>]   a run's nodes per namespace, its interrupt or error; its checkpoints; values at paths",
 			"  '@interrupted'   the threads waiting on a resume",
 			"  --max <tokens>   cap the output at a line boundary, saying what was left",
-			"  --cost, --cache (sprint 4); calls, blocks, lenses (sprint 3)",
+			"  <graph_id>/<run>/<call>[:<block>] [--read <path,…>]   a model call (0001…): header, parameters, context, response; one block of it",
+			"  --cost, --cache (sprint 4); --up-to, --find (sprint 5)",
 		].join("\n"),
 		flags: {
 			"input-example": "switch",
@@ -96,6 +97,8 @@ const verbTable: VerbEntry[] = [
 			cache: "switch",
 			read: "text",
 			max: "text",
+			"up-to": "text",
+			find: "text",
 		},
 		answeredBy: "show",
 	},

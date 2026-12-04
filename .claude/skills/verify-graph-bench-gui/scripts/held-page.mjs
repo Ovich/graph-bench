@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 // held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]
-// held-page.mjs look <dir> <png> [--click "<text>" | --click-sel "<css>"] [--key f] [--settle light|dark]
-//                                [--wait-text "<text>" --within <s>] [--scheme light|dark] [--width <px>]
+// held-page.mjs look <dir> <png> [--click "<text>" | --click-sel "<css>"] [--key f] [--type "<text>"] [--then <key>]
+//                                [--wheel <px>] [--settle light|dark] [--wait-text "<text>" --within <s>] [--frames <s>]
+//                                [--scheme light|dark] [--width <px>]
 // The paired walk's page: opened once from the link and held open across the walk's steps, so following,
 // marks and "paused · f to follow" are judged on a page never reloaded (a reload is the skeptic's move).
-// open  runs in the background and stays up: one Chromium (persistent profile under <dir>, a CDP port), the
+// open  runs in the background and stays up: one Chromium of its own (persistent profile under <dir>, a CDP port,
+//       headed with HEADED=1; never 9222, the watched browser's port, which other sessions share: refused), the
 //       link opened once; writes <dir>/held.json {pid, cdp, url} and appends each console error, page error
 //       and failed request to <dir>/held-console.jsonl. Exits by itself after --hold-min minutes (default 90)
 //       or when the browser closes; stop it earlier by its pid. Exits 4 if the page does not open in 30 s.
-// look  reaches the held page over CDP, does at most one of the person's acts (a click on a text or a selector,
-//       e.g. the theme toggle '[data-testid="theme-toggle"]', a key), waits, bounded, for the page to settle on a
-//       theme (--settle) or for a text if asked, saves a screenshot and prints one JSON line: the URL, the title,
-//       the page's text (first 600 characters), the console errors so far. --scheme and --width apply to this
+// look  reaches the held page over CDP, does at most one of the person's acts, in this order: a click on a text or
+//       a selector (e.g. the theme toggle '[data-testid="theme-toggle"]'), a key, a text typed after it and a key
+//       after that (an address: --key / --type "<address>" --then Enter), a scroll over the page's middle (--wheel);
+//       waits, bounded, for the page to settle on a theme (--settle) or for a text if asked; with --frames <s> (at
+//       most 10) measures the longest gap between the page's animation frames over that time (a frozen page shows
+//       a gap of a second or more; the window must be visible, or the browser throttles its frames); saves a
+//       screenshot and prints one JSON line: the URL, the title, the page's text (first 600 characters), the
+//       console errors so far. --scheme and --width apply to this
 //       look only (Chromium drops them when look disconnects); a scheme switch waits for the page to settle as
 //       frame-shots.mjs does. Never reloads, never navigates. Bounded: exits 4 after 30 s.
 // Run from the repository root after `bun install` (Playwright is resolved from the current folder).
@@ -22,8 +28,9 @@ import { join, resolve } from "node:path";
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
 const [mode, a1, a2] = argv;
-const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--scheme light|dark] [--width <px>]";
+const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>]";
 if (!["open", "look"].includes(mode) || !a1 || !a2 || a1.startsWith("--") || a2.startsWith("--")) { console.error(usage); process.exit(2); }
+if (mode === "open" && Number(opt("cdp", "9333")) === 9222) { console.error("held-page: 9222 is the watched browser's CDP port, shared by other sessions; take another (--cdp 9333)"); process.exit(2); }
 
 const req = createRequire(join(process.cwd(), "noop.js"));
 let pw;
@@ -81,6 +88,14 @@ if (mode === "open") {
     if (opt("click")) { await page.getByText(opt("click"), { exact: true }).first().click({ timeout: 5_000 }); did.click = opt("click"); }
     else if (opt("click-sel")) { await page.locator(opt("click-sel")).first().click({ timeout: 5_000 }); did.click = opt("click-sel"); }
     if (opt("key")) { await page.keyboard.press(opt("key")); did.key = opt("key"); }
+    if (opt("type")) { await page.keyboard.type(opt("type"), { delay: 20 }); did.typed = opt("type"); }
+    if (opt("then")) { await page.keyboard.press(opt("then")); did.then = opt("then"); }
+    if (opt("wheel")) {
+      const vp = page.viewportSize() ?? { width: 1600, height: 900 };
+      await page.mouse.move(vp.width / 2, vp.height / 2);
+      await page.mouse.wheel(0, Number(opt("wheel")));
+      did.wheel = Number(opt("wheel"));
+    }
     if (opt("settle")) {
       const t0 = Date.now();
       did.settled = await page.waitForFunction(themeSettled, opt("settle"), { timeout: 5_000, polling: "raf" }).then(() => true, () => false);
@@ -92,6 +107,7 @@ if (mode === "open") {
       const t0 = Date.now();
       did.waited = { text: wait, seen: await page.getByText(wait).first().waitFor({ timeout: within }).then(() => true, () => false), ms: Date.now() - t0 };
     }
+    if (opt("frames")) did.frames = await page.evaluate(watchFrames, Math.min(Number(opt("frames")), 10) * 1000);
     await page.screenshot({ path: png });
     const errors = existsSync(join(dir, "held-console.jsonl")) ? readFileSync(join(dir, "held-console.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
     console.log(JSON.stringify({ png, url: page.url(), title: await page.title(), ...did, text: (await page.locator("body").innerText()).slice(0, 600), errors }));
@@ -110,4 +126,17 @@ function themeSettled(want) {
   const dark = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.5;
   const moving = document.getAnimations().some((a) => typeof CSSTransition !== "undefined" && a instanceof CSSTransition && a.playState === "running");
   return dark === (want === "dark") && !moving;
+}
+
+// In the page: the longest gap between animation frames over `ms`, and how many frames came.
+function watchFrames(ms) {
+  return new Promise((done) => {
+    const t0 = performance.now();
+    let last = t0, longest = 0, count = 0;
+    const tick = (t) => {
+      longest = Math.max(longest, t - last); last = t; count += 1;
+      if (t - t0 < ms) requestAnimationFrame(tick); else done({ ms, count, longestMs: Math.round(longest) });
+    };
+    requestAnimationFrame(tick);
+  });
 }

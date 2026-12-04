@@ -1,0 +1,243 @@
+// A run's calls as the read API and show read them (calls#D11, #D13, #D14, #D15, #D16): rows in run order, a call
+// whole with its blocks addressed as Anthropic's request lays them out.
+import {
+	type Block,
+	type CallDetail,
+	type CallParameters,
+	type CallRow,
+	type CallsFrom,
+	callNumberOf,
+	isModelCall,
+} from "@graph-bench/contracts";
+import type { Message, Part } from "@graph-bench/langgraph";
+import type { CallRecord } from "../records";
+import type { CallsContext, CallsRun } from "./call-fold";
+import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
+
+type Fields = Record<string, unknown>;
+const fieldsOf = (value: unknown): Fields =>
+	typeof value === "object" && value !== null && !Array.isArray(value)
+		? (value as Fields)
+		: {};
+
+/** A stored response: the decoded output message, its stop reason beside it. */
+type StoredResponse = Message & { stopReason?: string | null };
+
+const isMessage = (value: unknown): value is StoredResponse =>
+	Array.isArray(fieldsOf(value).parts);
+
+export function partText(part: Part): string {
+	switch (part.type) {
+		case "text":
+		case "thinking":
+			return part.text;
+		case "tool_use":
+			return `${part.name} ${JSON.stringify(part.input ?? {})}`;
+		case "tool_result":
+			return typeof part.content === "string"
+				? part.content
+				: JSON.stringify(part.content);
+		case "json":
+			return JSON.stringify(part.value);
+	}
+}
+
+function blockOf(address: string, role: Block["role"], part: Part): Block {
+	const text = partText(part);
+	return {
+		address,
+		role,
+		type: part.type,
+		chars: text.length,
+		cacheControl: part.cacheControl !== undefined,
+		text,
+	};
+}
+
+/**
+ * The context's blocks (calls#D13): the system messages' parts lifted out as `system[j]`, then Anthropic's `messages`,
+ * consecutive tool and user messages merged into one user message, each part `messages[i].content[j]`.
+ */
+export function contextBlocksOf(messages: Message[]): Block[] {
+	const system = messages
+		.filter((message) => message.role === "system")
+		.flatMap((message) => message.parts)
+		.map((part, j) => blockOf(`system[${j}]`, "system", part));
+	const merged: { role: "user" | "assistant"; parts: Part[] }[] = [];
+	for (const message of messages) {
+		if (message.role === "system") continue;
+		const role = message.role === "assistant" ? "assistant" : "user";
+		const last = merged.at(-1);
+		if (last && last.role === role) last.parts.push(...message.parts);
+		else merged.push({ role, parts: [...message.parts] });
+	}
+	return [
+		...system,
+		...merged.flatMap((message, i) =>
+			message.parts.map((part, j) =>
+				blockOf(`messages[${i}].content[${j}]`, message.role, part),
+			),
+		),
+	];
+}
+
+export function responseBlocksOf(response: unknown): Block[] {
+	if (!isMessage(response)) return [];
+	return response.parts.map((part, j) =>
+		blockOf(`response.content[${j}]`, "assistant", part),
+	);
+}
+
+const numberAt = (fields: Fields, key: string): number | undefined =>
+	typeof fields[key] === "number" ? (fields[key] as number) : undefined;
+
+function cut(text: string, most: number): string {
+	return text.length > most ? `${text.slice(0, most - 1)}…` : text;
+}
+
+function previewOf(value: unknown): string {
+	return cut(
+		typeof value === "string" ? value : JSON.stringify(value ?? null),
+		PREVIEW_CHARS,
+	);
+}
+
+/** What names a row: a model call's model, a tool's name, nothing for a custom row (calls#D21). */
+function namedOf(call: CallRecord): { model?: string; name?: string } {
+	if (!call.model) return {};
+	switch (call.kind) {
+		case "model":
+			return { model: call.model };
+		case "tool":
+			return { name: call.model };
+		case "custom":
+			return {};
+	}
+}
+
+/** A tool's output or a custom event's data, cut, for its row; a model call has its blocks instead. */
+function previewFieldOf(call: CallRecord): { preview?: string } {
+	if (isModelCall(call) || call.response === undefined) return {};
+	return { preview: previewOf(call.response) };
+}
+
+export function rowOf(
+	run: CallsRun & { startedAt: string },
+	call: CallRecord,
+): CallRow {
+	const usage = fieldsOf(call.usage);
+	const startedAtMs = Date.parse(run.startedAt);
+	const response = isMessage(call.response) ? call.response : undefined;
+	const inputTokens = numberAt(usage, "input_tokens");
+	const outputTokens = numberAt(usage, "output_tokens");
+	return {
+		seq: call.seq,
+		kind: call.kind,
+		...(call.n === undefined
+			? { number: null }
+			: {
+					n: call.n,
+					number: callNumberOf(call.n),
+					address: `${run.graphId}/${run.name}/${callNumberOf(call.n)}`,
+				}),
+		node: call.node,
+		path: call.path.length ? call.path : [call.node],
+		step: call.step,
+		...namedOf(call),
+		state: call.state,
+		...(call.sentMs === undefined
+			? {}
+			: { sentAt: new Date(startedAtMs + call.sentMs).toISOString() }),
+		...(call.sentMs !== undefined && call.endedMs !== undefined
+			? { tookMs: call.endedMs - call.sentMs }
+			: {}),
+		...(call.sentMs !== undefined && call.firstContentMs !== undefined
+			? { firstTokenMs: call.firstContentMs - call.sentMs }
+			: {}),
+		...(inputTokens === undefined ? {} : { inputTokens }),
+		...(outputTokens === undefined ? {} : { outputTokens }),
+		tags: (response?.parts ?? []).flatMap((part) =>
+			part.type === "tool_use" ? [`tool_use ${part.name}`] : [],
+		),
+		...(call.error ? { error: call.error } : {}),
+		...previewFieldOf(call),
+		source: call.source,
+	};
+}
+
+function parametersOf(call: CallRecord): CallParameters {
+	const params = fieldsOf(call.params);
+	const text = (key: string) =>
+		typeof params[key] === "string" ? (params[key] as string) : undefined;
+	const model = text("model") ?? call.model;
+	const provider = text("provider") ?? call.provider;
+	const maxTokens = numberAt(params, "maxTokens");
+	const temperature = numberAt(params, "temperature");
+	return {
+		...(model ? { model } : {}),
+		...(provider ? { provider } : {}),
+		...(maxTokens === undefined ? {} : { maxTokens }),
+		...(temperature === undefined ? {} : { temperature }),
+		notInStream: NOT_IN_STREAM,
+	};
+}
+
+export function detailOf(
+	run: CallsRun & { startedAt: string },
+	call: CallRecord,
+): CallDetail {
+	const response = isMessage(call.response) ? call.response : undefined;
+	const context = Array.isArray(call.context)
+		? contextBlocksOf(call.context as Message[])
+		: [];
+	return {
+		row: rowOf(run, call),
+		parameters: parametersOf(call),
+		context,
+		response: responseBlocksOf(call.response),
+		timing: {
+			...(call.sentMs === undefined ? {} : { sentMs: call.sentMs }),
+			...(call.firstContentMs === undefined
+				? {}
+				: { firstContentMs: call.firstContentMs }),
+			...(call.firstThinkingMs === undefined
+				? {}
+				: { firstThinkingMs: call.firstThinkingMs }),
+			...(call.firstTextMs === undefined
+				? {}
+				: { firstTextMs: call.firstTextMs }),
+			...(call.lastChunkMs === undefined
+				? {}
+				: { lastChunkMs: call.lastChunkMs }),
+			...(call.endedMs === undefined ? {} : { endedMs: call.endedMs }),
+		},
+		...(response?.stopReason ? { stopReason: response.stopReason } : {}),
+		...(call.usage === undefined ? {} : { usage: call.usage }),
+		...(call.responseUsage === undefined
+			? {}
+			: { responseUsage: call.responseUsage }),
+	};
+}
+
+export function runOf(context: CallsContext, run: CallsRun) {
+	return context.records.runs.get(run);
+}
+
+/** The run's model calls and tools, counted once by the records (calls#D23). */
+export function callCountsOf(
+	context: CallsContext,
+	run: CallsRun,
+): { calls: number; tools: number } {
+	return context.records.calls.countsOf(run);
+}
+
+/** Where a run's calls come from (calls#D18), decided here only: the CLI's words and the page's read it. */
+export function callsFromOf(run: {
+	byBench: boolean;
+	status: string;
+	threadStatus?: string;
+}): CallsFrom {
+	if (run.byBench) return "stream";
+	if (run.status === "running" || run.status === "pending") return "pending";
+	return run.threadStatus === "gone" ? "no-state" : "state";
+}

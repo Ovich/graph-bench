@@ -1,0 +1,183 @@
+// The run's calls in the records (calls#D10): model calls, tools and custom events in run order, one row per
+// LangChain run id; JSON kept as text, read back whole. What a call is to the bench is `calls/`'s.
+import type { Database } from "bun:sqlite";
+import type { CallKind, CallSource, CallState } from "@graph-bench/contracts";
+
+interface RunRef {
+	graphId: string;
+	name: string;
+}
+
+/** A row as stored; `seq` is its place in the run. */
+export interface CallRecord {
+	seq: number;
+	kind: CallKind;
+	/** A model call's number (calls#D11). */
+	n?: number;
+	lcRunId?: string;
+	node: string;
+	path: string[];
+	step: number;
+	model?: string;
+	provider?: string;
+	params?: unknown;
+	context?: unknown;
+	response?: unknown;
+	usage?: unknown;
+	responseUsage?: unknown;
+	sentMs?: number;
+	firstContentMs?: number;
+	firstThinkingMs?: number;
+	firstTextMs?: number;
+	lastChunkMs?: number;
+	endedMs?: number;
+	state: CallState;
+	error?: string;
+	source: CallSource;
+}
+
+export type CallCreation = Omit<CallRecord, "seq">;
+export type CallChange = Partial<Omit<CallRecord, "seq" | "kind" | "lcRunId">>;
+
+const columnOf: Record<keyof CallCreation, string> = {
+	kind: "kind",
+	n: "n",
+	lcRunId: "lc_run_id",
+	node: "node",
+	path: "path",
+	step: "step",
+	model: "model",
+	provider: "provider",
+	params: "params",
+	context: "context",
+	response: "response",
+	usage: "usage",
+	responseUsage: "response_usage",
+	sentMs: "sent_ms",
+	firstContentMs: "first_content_ms",
+	firstThinkingMs: "first_thinking_ms",
+	firstTextMs: "first_text_ms",
+	lastChunkMs: "last_chunk_ms",
+	endedMs: "ended_ms",
+	state: "state",
+	error: "error",
+	source: "source",
+};
+const jsonFields = new Set<keyof CallCreation>([
+	"path",
+	"params",
+	"context",
+	"response",
+	"usage",
+	"responseUsage",
+]);
+const fieldOfColumn = new Map(
+	Object.entries(columnOf).map(([field, column]) => [column, field]),
+);
+
+type StoredValue = string | number | null;
+
+const storedOf = (field: keyof CallCreation, value: unknown): StoredValue => {
+	if (value === undefined || value === null) return null;
+	if (jsonFields.has(field)) return JSON.stringify(value);
+	return value as StoredValue;
+};
+
+function recordOf(row: Record<string, StoredValue>): CallRecord {
+	const record: Record<string, unknown> = { seq: row.seq };
+	for (const [column, value] of Object.entries(row)) {
+		const field = fieldOfColumn.get(column) as keyof CallCreation | undefined;
+		if (!field || value === null) continue;
+		record[field] = jsonFields.has(field)
+			? (JSON.parse(value as string) as unknown)
+			: value;
+	}
+	return record as unknown as CallRecord;
+}
+
+export function callReadsOf(database: Database) {
+	return {
+		/** In run order. */
+		of: (run: RunRef): CallRecord[] =>
+			database
+				.query<Record<string, StoredValue>, [string, string]>(
+					"SELECT * FROM calls WHERE graph_id = ? AND run_name = ? ORDER BY seq",
+				)
+				.all(run.graphId, run.name)
+				.map(recordOf),
+		/** Model call `n`. */
+		get: (run: RunRef, n: number): CallRecord | undefined => {
+			const row = database
+				.query<Record<string, StoredValue>, [string, string, number]>(
+					"SELECT * FROM calls WHERE graph_id = ? AND run_name = ? AND kind = 'model' AND n = ?",
+				)
+				.get(run.graphId, run.name, n);
+			return row ? recordOf(row) : undefined;
+		},
+		/** The run's model calls and tools, counted (calls#D23). */
+		countsOf: (run: RunRef): { calls: number; tools: number } => {
+			const counts = database
+				.query<
+					{ calls: number | null; tools: number | null },
+					[string, string]
+				>(
+					"SELECT SUM(kind = 'model') AS calls, SUM(kind = 'tool') AS tools FROM calls WHERE graph_id = ? AND run_name = ?",
+				)
+				.get(run.graphId, run.name);
+			return { calls: counts?.calls ?? 0, tools: counts?.tools ?? 0 };
+		},
+	};
+}
+
+export function callWritesOf(database: Database) {
+	return {
+		...callReadsOf(database),
+		/** A row at its start; the same LangChain run id again returns the row it already has (calls#D12). Returns its seq. */
+		add: (run: RunRef, call: CallCreation): number => {
+			if (call.lcRunId !== undefined) {
+				const held = database
+					.query<{ seq: number }, [string, string, string]>(
+						"SELECT seq FROM calls WHERE graph_id = ? AND run_name = ? AND lc_run_id = ?",
+					)
+					.get(run.graphId, run.name, call.lcRunId);
+				if (held) return held.seq;
+			}
+			const seq =
+				(database
+					.query<{ seq: number | null }, [string, string]>(
+						"SELECT MAX(seq) AS seq FROM calls WHERE graph_id = ? AND run_name = ?",
+					)
+					.get(run.graphId, run.name)?.seq ?? 0) + 1;
+			const fields = (Object.keys(call) as (keyof CallCreation)[]).filter(
+				(field) => field in columnOf,
+			);
+			database.run(
+				`INSERT INTO calls (graph_id, run_name, seq, ${fields.map((field) => columnOf[field]).join(", ")})
+				VALUES (?, ?, ?, ${fields.map(() => "?").join(", ")})`,
+				[
+					run.graphId,
+					run.name,
+					seq,
+					...fields.map((field) => storedOf(field, call[field])),
+				],
+			);
+			return seq;
+		},
+		/** Its chunks' times, its end, its state. */
+		update: (run: RunRef, seq: number, change: CallChange) => {
+			const fields = (Object.keys(change) as (keyof CallChange)[]).filter(
+				(field) => field in columnOf,
+			);
+			if (fields.length === 0) return;
+			database.run(
+				`UPDATE calls SET ${fields.map((field) => `${columnOf[field]} = ?`).join(", ")} WHERE graph_id = ? AND run_name = ? AND seq = ?`,
+				[
+					...fields.map((field) => storedOf(field, change[field])),
+					run.graphId,
+					run.name,
+					seq,
+				],
+			);
+		},
+	};
+}

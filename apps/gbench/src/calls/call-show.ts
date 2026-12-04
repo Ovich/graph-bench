@@ -1,0 +1,434 @@
+// show's call forms (calls#D19): a run's calls listed, a call whole, a block, `--read` on a call; refusals exit 2.
+import {
+	type Block,
+	type CallDetail,
+	type CallRow,
+	callNumberOf,
+	EXIT,
+	isFailedModelCall,
+	isLiveRow,
+	isModelCall,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
+import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
+import type { CallRecord, RunRow } from "../records";
+import type { CallsContext } from "./call-fold";
+import { callCountsOf, callsFromOf, detailOf, rowOf } from "./call-views";
+import {
+	CHARS_PER_TOKEN,
+	FRAME_MARGIN_CHARS,
+	MIN_BLOCK_CHARS,
+	NOT_IN_STREAM,
+	PREVIEW_CHARS,
+	SHOW_CHARS_DEFAULT,
+} from "./consts";
+
+export interface ShowOptions {
+	read?: string;
+	max?: number;
+}
+
+/** A `gbench show` line; an address holding `[` or `:` single-quoted, as sh and both PowerShells take it (calls#D19). */
+export function showLineOf(address: string, ...more: string[]): string {
+	const quoted = /[[:@]/.test(address) ? `'${address}'` : address;
+	return ["gbench show", quoted, ...more].join(" ");
+}
+
+/** `<graph>/<run>/<call>[:<block>]`, the project prefix dropped. */
+/** What follows a run in a call's address, `<call>[:<block>]`: `0002`, `0002:messages[2].content[0]`. */
+function callPartOf(part: string): { call: string; block?: string } {
+	const colon = part.indexOf(":");
+	if (colon < 0) return { call: part };
+	return { call: part.slice(0, colon), block: part.slice(colon + 1) };
+}
+
+const clockOf = (iso: string | undefined): string =>
+	iso ? (iso.split("T")[1]?.slice(0, 8) ?? "—") : "—";
+const msOf = (ms: number | undefined): string =>
+	ms === undefined ? "—" : `${ms} ms`;
+const tokensOf = (n: number | undefined): string =>
+	n === undefined ? "—" : String(n);
+const pathText = (row: CallRow): string => row.path.join(" › ");
+const oneLine = (text: string, most: number): string => {
+	const flat = text.replace(/\s+/g, " ");
+	return flat.length > most ? `${flat.slice(0, most - 1)}…` : flat;
+};
+
+function rowLine(row: CallRow): string {
+	switch (row.kind) {
+		case "model":
+			return [
+				row.number ?? "—",
+				clockOf(row.sentAt),
+				pathText(row),
+				row.model ?? "not in state",
+				msOf(row.tookMs),
+				`in ${tokensOf(row.inputTokens)} / out ${tokensOf(row.outputTokens)}`,
+				...row.tags,
+				...(isLiveRow(row) ? ["answering…"] : []),
+				...(row.error ? [`failed: ${oneLine(row.error, PREVIEW_CHARS)}`] : []),
+			].join("  ");
+		case "tool":
+			return [
+				"—   ",
+				clockOf(row.sentAt),
+				pathText(row),
+				`tool ${row.name ?? "?"}`,
+				msOf(row.tookMs),
+				row.error
+					? `failed: ${oneLine(row.error, PREVIEW_CHARS)}`
+					: `→ ${row.preview ?? (isLiveRow(row) ? "running…" : "")}`,
+			].join("  ");
+		case "custom":
+			return [
+				"—   ",
+				clockOf(row.sentAt),
+				pathText(row),
+				"custom",
+				row.preview ?? "",
+			].join("  ");
+	}
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** `calls: 2 model calls, 1 tool` (calls#D19, D34). */
+export function countsLine(counts: { calls: number; tools: number }): string {
+	return `calls: ${plural(counts.calls, "model call")}, ${plural(counts.tools, "tool")}`;
+}
+
+/** What an outside run's calls are, and the run that gives them whole (calls#D18). */
+function outsideNote(
+	run: RunRow,
+	rows: CallRow[],
+): { lines: string[]; next: string[] } {
+	const from = callsFromOf(run);
+	if (from === "stream") return { lines: [], next: [] };
+	if (from === "pending")
+		return {
+			lines: ["calls: read from its state when it ends"],
+			next: [],
+		};
+	const again = `gbench run ${run.graphId} --input ${run.input === undefined ? "'@example'" : "'@last'"}`;
+	if (rows.length > 0)
+		return {
+			lines: [
+				`started by ${run.startedBy} · its calls as its state keeps them: model, usage and answer · their requests and timing come with a run the bench starts`,
+			],
+			next: [again],
+		};
+	if (run.status === "running" || run.status === "pending")
+		return { lines: [], next: [] };
+	return {
+		lines: [
+			from === "no-state"
+				? "calls: no state kept by the server"
+				: "calls: no model call kept in its state",
+		],
+		next: [again],
+	};
+}
+
+/** D35: a bench run whose calls were completed from its state says from which call on, and why. */
+function readWhileDownLine(context: CallsContext, run: RunRow): string[] {
+	const read = readFromStateOf(context, run);
+	if (!read) return [];
+	return [
+		`calls ${read.after ? `after ${read.after} ` : ""}read from its state: the bench was down while it ran`,
+	];
+}
+
+/** D35, decided here only for the CLI's line and the read API: from which call on a bench run's calls came from state. */
+export function readFromStateOf(
+	context: CallsContext,
+	run: RunRow,
+): { after: string | null } | null {
+	if (callsFromOf(run) !== "stream") return null;
+	// read from state, as recorded on the row: added from it, or a streamed call completed from it (state-calls.ts)
+	const fromState = (call: CallRecord) =>
+		call.source === "state" ||
+		(call.params as { readFromState?: unknown } | undefined)?.readFromState ===
+			true;
+	const models = context.records.calls.of(run).filter(isModelCall);
+	const first = models.findIndex(fromState);
+	if (first < 0) return null;
+	const before = models[first - 1]?.n;
+	return { after: before === undefined ? null : callNumberOf(before) };
+}
+
+/** A run's calls for its show: the lines after sprint 2's, their `next:`, and the rows for its JSON. */
+export interface RunCallsPart {
+	lines: string[];
+	next: string[];
+	rows: CallRow[];
+}
+
+/** The run's calls, after sprint 2's lines: the list and its `next:` (calls#D19). */
+export function runCallsPart(context: CallsContext, run: RunRow): RunCallsPart {
+	const rows = context.records.calls.of(run).map((call) => rowOf(run, call));
+	const note = outsideNote(run, rows);
+	if (rows.length === 0) return { ...note, rows };
+	const target = rows.find(isFailedModelCall) ?? rows.find(isModelCall);
+	return {
+		rows,
+		lines: [
+			countsLine(callCountsOf(context, run)),
+			...readWhileDownLine(context, run),
+			...note.lines,
+			...rows.map((row) => `  ${rowLine(row)}`),
+		],
+		next: [
+			...note.next,
+			...(target?.address ? [showLineOf(target.address)] : []),
+		],
+	};
+}
+
+/** A block's text under its header, every line indented. */
+const indented = (text: string): string =>
+	text
+		.split("\n")
+		.map((line) => `    ${line}`)
+		.join("\n");
+
+function blockHeader(block: Block): string {
+	return `  ${block.address}  ${block.role}  ${block.type}  ${block.chars} chars${block.cacheControl ? "  ▲ cache_control" : ""}`;
+}
+
+function parametersLine(detail: CallDetail): string {
+	const p = detail.parameters;
+	return [
+		"parameters:",
+		`model ${p.model ?? "not in state"}`,
+		...(p.provider ? [`provider ${p.provider}`] : []),
+		`max_tokens ${p.maxTokens ?? "—"}`,
+		`temperature ${p.temperature ?? "—"}`,
+		`· not in the stream: ${NOT_IN_STREAM.join(", ")}`,
+	].join("  ");
+}
+
+function headerLine(address: string, detail: CallDetail): string {
+	const row = detail.row;
+	return [
+		address,
+		pathText(row),
+		row.model ?? "not in state",
+		`sent ${clockOf(row.sentAt)}`,
+		`took ${msOf(row.tookMs)}`,
+		`first token ${msOf(row.firstTokenMs)}`,
+		`in ${tokensOf(row.inputTokens)}`,
+		`out ${tokensOf(row.outputTokens)}`,
+		`stop ${detail.stopReason ?? "—"}`,
+		row.state,
+		...(row.error ? [`error: ${row.error}`] : []),
+	].join("  ");
+}
+
+/** The call's JSON that `--read` masks (calls#D19). */
+function callJsonOf(detail: CallDetail): Record<string, unknown> {
+	return {
+		row: detail.row,
+		parameters: detail.parameters,
+		timing: detail.timing,
+		context: detail.context,
+		response: detail.response,
+		stopReason: detail.stopReason ?? null,
+		usage: {
+			usage_metadata: detail.usage ?? null,
+			"response_metadata.usage": detail.responseUsage ?? null,
+		},
+	};
+}
+
+function readAt(value: unknown, path: string): unknown {
+	const keys = path.match(/[^.[\]]+/g) ?? [];
+	return keys.reduce<unknown>((at, key) => {
+		if (Array.isArray(at)) return at[Number(key)];
+		if (at && typeof at === "object")
+			return (at as Record<string, unknown>)[key];
+		return undefined;
+	}, value);
+}
+
+interface ShownCall {
+	context: CallsContext;
+	run: RunRow;
+	call: CallRecord;
+	address: string;
+	options: ShowOptions;
+}
+
+function callAnswer({
+	context,
+	run,
+	call,
+	address,
+	options,
+}: ShownCall): VerbAnswer {
+	const detail = detailOf(run, call);
+	const runAddress = `${run.graphId}/${run.name}`;
+	if (options.read) {
+		const json = callJsonOf(detail);
+		const lines: string[] = [];
+		for (const path of options.read.split(",")) {
+			const value = readAt(json, path.trim());
+			if (value === undefined)
+				return refused(
+					context,
+					"show",
+					`${address} has no ${path.trim()}; its keys: ${Object.keys(json).join(", ")}`,
+					[showLineOf(address)],
+				);
+			lines.push(`${path.trim()}: ${JSON.stringify(value, null, 2)}`);
+		}
+		return aboutAddress(
+			context,
+			answerOf(
+				context,
+				"call",
+				lines.join("\n"),
+				[showLineOf(address)],
+				EXIT.done,
+				detail,
+			),
+			address,
+		);
+	}
+	const budget =
+		(options.max ?? SHOW_CHARS_DEFAULT / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
+	const blocks = [...detail.context, ...detail.response];
+	// T8: the frame (header, parameters, each block's header and cut line, the address) taken out first, so the
+	// default line cap never drops a block the call form has budgeted
+	const frame =
+		headerLine(address, detail).length +
+		parametersLine(detail).length +
+		blocks.reduce((sum, block) => sum + blockHeader(block).length + 40, 0) +
+		FRAME_MARGIN_CHARS;
+	const share = Math.max(
+		MIN_BLOCK_CHARS,
+		Math.floor((budget - frame) / Math.max(1, blocks.length)),
+	);
+	const cuts: string[] = [];
+	const blockLines = (block: Block) => {
+		const left = block.text.length - share;
+		if (left > 0) cuts.push(`${address}:${block.address}`);
+		return [
+			blockHeader(block),
+			indented(left > 0 ? block.text.slice(0, share) : block.text),
+			...(left > 0 ? [`    cut: ${left} chars left`] : []),
+		];
+	};
+	const contextLines =
+		call.source === "state"
+			? ["context: the request is not in the run's state"]
+			: ["context:", ...detail.context.flatMap(blockLines)];
+	const text = [
+		headerLine(address, detail),
+		parametersLine(detail),
+		...contextLines,
+		"response:",
+		...(detail.response.length
+			? detail.response.flatMap(blockLines)
+			: [`  ${isLiveRow(call) ? "still answering" : "no answer"}`]),
+	].join("\n");
+	const nextCall = context.records.calls.get(run, (call.n ?? 0) + 1);
+	const next = [
+		...(cuts[0] ? [showLineOf(cuts[0])] : []),
+		nextCall?.n
+			? showLineOf(`${runAddress}/${callNumberOf(nextCall.n)}`)
+			: showLineOf(runAddress),
+	];
+	return aboutAddress(
+		context,
+		{
+			...answerOf(context, "call", text, next, EXIT.done, detail),
+			truncated: cuts.length > 0,
+		},
+		address,
+	);
+}
+
+function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
+	const { context, run, call, address, options } = shown;
+	const detail = detailOf(run, call);
+	const blocks = [...detail.context, ...detail.response];
+	const block = blocks.find((each) => each.address === blockAddress);
+	if (!block)
+		return refused(
+			context,
+			"show",
+			`${address} has blocks: ${blocks.map((each) => each.address).join(", ") || "none"}`,
+			[showLineOf(address)],
+		);
+	const budget =
+		(options.max ?? SHOW_CHARS_DEFAULT / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
+	// T8: the block's text up to the cap, its header, cut line and address left room under it
+	const room = Math.max(
+		MIN_BLOCK_CHARS,
+		budget - blockHeader(block).length - FRAME_MARGIN_CHARS,
+	);
+	const left = block.text.length - room;
+	const text = [
+		blockHeader(block).trim(),
+		left > 0
+			? `${block.text.slice(0, room)}\ncut: ${left} chars left`
+			: block.text,
+	].join("\n");
+	return aboutAddress(
+		context,
+		{
+			...answerOf(
+				context,
+				"block",
+				text,
+				[
+					...(left > 0
+						? [
+								showLineOf(
+									`${address}:${blockAddress}`,
+									"--max",
+									String(
+										Math.ceil(
+											(block.text.length + FRAME_MARGIN_CHARS) /
+												CHARS_PER_TOKEN,
+										),
+									),
+								),
+							]
+						: []),
+					showLineOf(address),
+				],
+				EXIT.done,
+				block,
+			),
+			truncated: left > 0,
+		},
+		`${address}:${blockAddress}`,
+	);
+}
+
+/** `show <graph>/<run>/<call>[:<block>]` on a run the records hold, given what follows the run. */
+export function showCallForm(
+	context: CallsContext,
+	run: RunRow,
+	part: string,
+	options: ShowOptions,
+): VerbAnswer {
+	const runAddress = `${run.graphId}/${run.name}`;
+	const parsed = callPartOf(part);
+	const calls = context.records.calls.of(run).filter(isModelCall);
+	const numbers = calls.flatMap((call) =>
+		call.n === undefined ? [] : [call.n],
+	);
+	const n = /^\d+$/.test(parsed.call) ? Number(parsed.call) : undefined;
+	const call = n === undefined ? undefined : calls.find((each) => each.n === n);
+	if (!call) {
+		const has = numbers.length
+			? `${runAddress} has calls ${callNumberOf(Math.min(...numbers))}–${callNumberOf(Math.max(...numbers))}`
+			: `${runAddress} has no model call`;
+		return refused(context, "show", has, [showLineOf(runAddress)]);
+	}
+	const address = `${runAddress}/${callNumberOf(call.n ?? 0)}`;
+	const shown = { context, run, call, address, options };
+	return parsed.block ? blockAnswer(shown, parsed.block) : callAnswer(shown);
+}

@@ -10,7 +10,7 @@ import {
 import { AUTH_ENV, DEFAULT_SERVER, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
 import { Records } from "../records";
-import { DOCTOR_CONNECT_TIMEOUT_MS } from "./consts";
+import { CALLS_NOT_SEEN_LINE, DOCTOR_CONNECT_TIMEOUT_MS } from "./consts";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
 
@@ -312,7 +312,11 @@ export function doctorText(report: DoctorReport): string {
 	const instanceLine = report.instance
 		? `instance  port ${report.instance.port}  ${report.instance.running ? "running" : "not running"}`
 		: "instance  none for this folder yet";
-	return [...report.servers.map(serverLines), report.auth, instanceLine].join(
-		"\n",
-	);
+	// calls#D20: always, after the servers
+	return [
+		...report.servers.map(serverLines),
+		CALLS_NOT_SEEN_LINE,
+		report.auth,
+		instanceLine,
+	].join("\n");
 }

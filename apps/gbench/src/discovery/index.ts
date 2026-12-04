@@ -33,14 +33,15 @@ async function assistantFor(
 		: undefined;
 }
 
-/** `/assistants/{id}/graph?xray=1`, live, never stored (PD52). */
+/** `/assistants/{id}/graph`, live, never stored (PD52); subgraphs drawn inside unless `xray` is false (calls#D36). */
 async function structure(
 	discovery: AttachedGraphs,
 	graphId: string,
+	{ xray = true }: { xray?: boolean } = {},
 ): Promise<GraphDrawing | undefined> {
 	const found = await assistantFor(discovery, graphId);
 	return found
-		? AgentServer.graph(found.connection, found.assistantId, { xray: true })
+		? AgentServer.graph(found.connection, found.assistantId, { xray })
 		: undefined;
 }
 

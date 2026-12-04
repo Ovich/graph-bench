@@ -33,7 +33,7 @@ afterAll(() => {
 test("a verb of a later sprint's form answers not yet, exit 2, and writes its Activity row", async () => {
 	const request: VerbRequest = {
 		verb: "show",
-		args: ["call:1"],
+		args: ["lens:1"],
 		flags: {},
 		folder,
 	};
@@ -44,10 +44,10 @@ test("a verb of a later sprint's form answers not yet, exit 2, and writes its Ac
 	});
 	const answer = (await response.json()) as VerbAnswer;
 	expect(answer.exit).toBe(2);
-	expect(answer.text).toContain("not yet: sprint 3");
+	expect(answer.text).toContain("not yet: sprint 4");
 	expect(records.activity.tail(1)[0]).toMatchObject({
 		kind: "verb",
 		act: false,
-		text: "not yet: sprint 3",
+		text: "not yet: sprint 4",
 	});
 });

@@ -1,6 +1,6 @@
 ---
 name: run-graph-bench
-description: Use whenever graph-bench must run outside its own tests, to judge, walk or demonstrate it: a verifier's pass (verify-graph-bench-cli, verify-graph-bench-gui, their paired walk), a shakedown, the person's check. Builds the binary from a clean clone or a working tree into a scratch folder with its own home, serves the example Agent Servers (from sprint 2 also a scratch copy of one, a server stopped and restarted, another client's runs), starts the instance, and stops only what it started. Not for developing graph-bench (the README) nor for judging it (the verify skills).
+description: Use whenever graph-bench must run outside its own tests, to judge, walk or demonstrate it: a verifier's pass (verify-graph-bench-cli, verify-graph-bench-gui, their paired walk), a shakedown, the person's check. Builds the binary from a clean clone or a working tree into a scratch folder with its own home, serves the example Agent Servers (from sprint 2 also a scratch copy of one, a server stopped and restarted, another client's runs; from sprint 3 against the examples' own stand-in for Anthropic, slowed so calls are seen answering, with the refused call, an outside run on `agent_py` and the 152-call run), starts the instance, and stops only what it started. Not for developing graph-bench (the README) nor for judging it (the verify skills).
 ---
 
 # Run graph-bench
@@ -9,7 +9,7 @@ Everything happens in one scratch folder of the run's own, `S` (`$TEMP/gbv-<stam
 
 ## 1. Build
 
-The branch the scope names (sprint 1: `sprint-1-grounding`; sprint 2: `sprint-2-see-graph`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
+The branch the scope names (sprint 1: `sprint-1-grounding`; sprint 2: `sprint-2-see-graph`; sprint 3: `sprint-3-calls`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
 
 ```sh
 bun run build
@@ -33,15 +33,32 @@ List the person's real `~/.graph-bench` before and after (`find "$USERPROFILE/.g
 
 ## 3. The servers (when the scope needs them)
 
-The repository's examples, `examples/js-graph` on port 2024 and `examples/py-graph` on 2025. From sprint 2 each serves two graphs (D29): JS `agent_js` and `review_js`, Python `agent_py` and `review_py`. `review_*` calls no model: `draft` (sleeps `delay_s`) → `approve` (an `interrupt()` asking "Publish this draft?"; `yes` goes on, anything else ends at `done`) → the `publish` subgraph, which fans out with `Send` to `post` once per item of `posts` → `done`; its input defaults are `topic` "graph-bench", `posts` 2, `delay_s` 0. `agent_*` makes one model call, so with no key its run fails (US6's failed run).
+The repository's examples, `examples/js-graph` on port 2024 and `examples/py-graph` on 2025. From sprint 2 each serves two graphs (D29): JS `agent_js` and `review_js`, Python `agent_py` and `review_py`. `review_*` calls no model: `draft` (sleeps `delay_s`) → `approve` (an `interrupt()` asking "Publish this draft?"; `yes` goes on, anything else ends at `done`) → the `publish` subgraph, which fans out with `Send` to `post` once per item of `posts` → `done`; its input defaults are `topic` "graph-bench", `posts` 2, `delay_s` 0. `agent_*` makes one model call, so with no key its run fails (sprint 2's US6 failed run).
 
-Neither port is held before the start (PowerShell: `foreach ($p in 2024,2025) { try { Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction Stop | Out-Null; "port $p held" } catch { "port $p free" } }`): a listener there is someone else's, never stopped; ask. Neither example holds a `.env` (`langgraph.json` names one; a clean clone has none; one in a working tree is never read or copied: serve from a clean clone instead). Install first, bounded: `npx -y yarn@1.22.22 install` in `js-graph` (about 7 s), `uv sync` in `py-graph` (about 3 s). Then each served by its own `langgraph dev --no-browser --port <port>` as the example's README says, from a shell with `ANTHROPIC_API_KEY` removed (the graphs list with no key, sprint 1 D25; a run of `agent_*` then fails as US6 expects), started detached so it outlives the shell call, its PID written to `S`:
+**From sprint 3 each serves three graphs, against the examples' own stand-in for Anthropic** (sprint 3 plan, aiview #1139, D24, D25), never with no key and never with a real one: JS `agent_js`, `research_js`, `review_js`; Python `agent_py`, `research_py`, `review_py`.
+
+- `agent_*`: `callModel` (Python `call_model`; model `claude-haiku-5-5`, `max_tokens` 512, the tool `word_count` bound) → `tools` (`word_count`) → the model again → end: **two model calls and one tool**, `success`. A user text holding `refuse this call` is refused by the stand-in (400 `invalid_request_error`): the first call fails and the run ends `error` (sprint 3 US5).
+- `research_*`: input `{"topic": <string>, "fanout": <number>}` with defaults (`fanout` 2); `plan` (one call; Python's unstreamed, so its first token reads `—`, D16) → `fanout` `Send`s to `research`, a compiled subgraph of one node `think` (one call each, in parallel, each writing one custom event `{"researching": …}` placed at `research`) → `write` (one call, its system prompt marked `cache_control`) → end. `'@example'` gives **four model calls and two custom events**; `fanout` 150 gives **152 calls**, the 100+ calls state (PD71).
+- `review_*` as sprint 2: no model call.
+
+A sprint 1 or 2 pass serves its own branch's examples with no key, as below without the stand-in's lines.
+
+Neither port is held before the start (PowerShell: `foreach ($p in 2024,2025) { try { Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction Stop | Out-Null; "port $p held" } catch { "port $p free" } }`; from sprint 3 the stand-in's port too): a listener there is someone else's, never stopped; ask. Neither example holds a `.env` (`langgraph.json` names one; a clean clone has none; one in a working tree is never read or copied: serve from a clean clone instead). Install first, bounded: `npx -y yarn@1.22.22 install` in `js-graph` (about 7 s), `uv sync` in `py-graph` (about 3 s). From sprint 3 the stand-in starts next (*The stand-in for Anthropic*, below). Then each example served by its own `langgraph dev --no-browser --port <port>` as the example's README says, started detached so it outlives the shell call, its PID written to `S`, from one PowerShell call that first sets the environment the servers inherit (it does not persist to the next call):
 
 ```powershell
-$env:ANTHROPIC_API_KEY = $null   # this shell only; the servers inherit its environment
+# sprint 1-2: no key (the graphs list with no key, sprint 1 D25; a run of agent_* then fails, sprint 2 US6)
+$env:ANTHROPIC_API_KEY = $null
+# from sprint 3, in its place: the stand-in's address and the examples' placeholder (D24)
+$P = 4401                                   # the stand-in's port (below)
+$env:ANTHROPIC_BASE_URL = "http://127.0.0.1:$P"; $env:ANTHROPIC_API_URL = "http://127.0.0.1:$P"   # the second is Python's
+$env:ANTHROPIC_API_KEY = 'stub-not-a-key'   # the placeholder, not a key (AGENTS.md rule 7); a real key in this shell is replaced, never read or printed
+$env:LANGSMITH_TRACING = 'false'            # as the probes ran them (probes/lib/probe-stack.mjs): no trace leaves the machine
+# then, either way:
 $js = Start-Process cmd.exe -ArgumentList '/c','npx @langchain/langgraph-cli dev --no-browser --port 2024' -WorkingDirectory <examples>\js-graph -RedirectStandardOutput "$S\js.out" -RedirectStandardError "$S\js.err" -WindowStyle Hidden -PassThru; $js.Id | Set-Content "$S\js.pid"
 $py = Start-Process cmd.exe -ArgumentList '/c','uv run langgraph dev --no-browser --port 2025' -WorkingDirectory <examples>\py-graph -RedirectStandardOutput "$S\py.out" -RedirectStandardError "$S\py.err" -WindowStyle Hidden -PassThru; $py.Id | Set-Content "$S\py.pid"
 ```
+
+Every later start of an example (sprint 2 US5's restart, the scratch copy) sets the same lines in its own call first.
 
 **Ready** when `/ok` answers, each polled on the address it listens on: JS `http://localhost:2024/ok` → `{"ok":true}` (it listens on `::1` only), **Python `http://127.0.0.1:2025/ok`** → `{"ok":true,"services":{…}}` (it listens on `127.0.0.1` only; `localhost` may try `::1` first). `curl` polls it on `127.0.0.1`, but `gbench` names it `http://localhost:2025` (`doctor --url 2025`, `attach 2025`, the records): `localhost` reaches it through its `127.0.0.1` fallback, so that is the host that answered, never a swap. At most 60 s per server, one shell call each (about 6 s in practice); past that, the start is a finding:
 
@@ -50,9 +67,37 @@ ready() { end=$(( $(date +%s) + 60 )); until curl -s -m 2 "$1/ok" | grep -Eq '"o
 ready http://localhost:2024        # the next call: ready http://127.0.0.1:2025
 ```
 
-Then each lists its graphs: `curl -s -m 10 -X POST <base>/assistants/search -H 'Content-Type: application/json' -d '{}'` names `agent_js` and `review_js` (on 2025 `agent_py` and `review_py`). A missing one is a finding (D29), never worked around.
+Then each lists its graphs: `curl -s -m 10 -X POST <base>/assistants/search -H 'Content-Type: application/json' -d '{}'` names `agent_js` and `review_js` (on 2025 `agent_py` and `review_py`), from sprint 3 `research_js` (`research_py`) too. A missing one is a finding (sprint 2 D29, sprint 3 D25), never worked around.
 
 **Odd states** are built in `S`, never in the clone's examples, by one script of the pass's own, started detached with its PID: nothing on a port (any free port); a plain HTTP server (`python -m http.server <port> --bind 127.0.0.1`); a listener that accepts and never answers (a `net.createServer` whose sockets swallow `error`: doctor resets them, and an unhandled reset kills the script and every server in it); an Agent Server with no graph (`/ok` → `{"ok":true}`, `/info` in the real shape, e.g. `{"version":"0.19.3","langgraph_py_version":"1.2.25","flags":{"assistants":true}}`, `POST /assistants/search` → `[]`). From sprint 2, for the states no example reaches (D12, D13): **one that needs credentials** (`/info` answers, every other route 401 `{"detail":"Unauthorized"}`, as #1125 found; with `Authorization: Bearer <the pass's dummy>` it answers like the next one); **one that turns unhealthy** (`/ok` 200 until the pass calls its `POST /_unhealthy`, then 500 `{"ok":false}`; `/info` as above; `POST /assistants/search` one assistant of graph `stub_<name>`, `{"assistant_id":"<uuid>","graph_id":"stub_<name>","name":"stub_<name>","config":{},"metadata":{"created_by":"system"}}`; `GET /assistants/<id>/graph` two nodes, `{"nodes":[{"id":"__start__"},{"id":"step"},{"id":"__end__"}],"edges":[{"source":"__start__","target":"step"},{"source":"step","target":"__end__"}]}`; `GET /assistants/<id>/schemas` `{}`; `POST /threads/search` `[]`). Ports from the brief's scratch range (4400–4499).
+
+### The stand-in for Anthropic (from sprint 3, D24)
+
+`examples/anthropic-stub/` in the checkout: the probes' stand-in moved there, its stub mode only, run with `node` (or `bun`), no dependency. The probes' own copy (`probes/lib/anthropic-stub.mjs`) is history, never started. The bench never knows it: it is the examples' (PD85). Its command line, arguments and ready line are read from its README or its header before it starts; this section writes the probe's form, `<port> <capture-dir>` (it then logs one line per request to `<capture-dir>/calls.jsonl`, the key only `present` or `absent`, never a value). A moved stand-in that takes other arguments is started as it says, and this section fixed in the same run.
+
+What it answers, in this order (D24): a user text holding `refuse this call` → 400 `invalid_request_error`; a request carrying tools whose last message is a user's text → `tool_use` of the first tool, input `{"text": <that text>}`; otherwise a short text answer. Streamed when the request asks; `stop_reason` `tool_use` or `end_turn`; usage as the real API sends it (`input_tokens` above 0; a cache write when the request carries `cache_control`).
+
+**Its pace**, set when it starts: `STUB_FIRST_MS` before the first token, `STUB_TOKEN_MS` between tokens; a call takes about `FIRST + 6 × TOKEN` ms. **The walk's pace is slowed, `3000` and `300`: about 5 s a call**, so the page shows each call answering before it fills (sprint 3 US3); CI's is `800`/`80` (D26). A check that needs it faster stops it by its PID and starts it again on the same port with other values: the examples keep its address and are never restarted for it.
+
+Its port: a free one of the scratch range (4400–4499), checked free as 2024 and 2025 are, never reused for an odd state; e.g. 4401. Started detached, its PID in `S`, from `<checkout>` (the clone's root):
+
+```powershell
+$P = 4401; New-Item -ItemType Directory -Force "$S\stub" | Out-Null
+$env:STUB_FIRST_MS = '3000'; $env:STUB_TOKEN_MS = '300'
+$stub = Start-Process node -ArgumentList "<checkout>\examples\anthropic-stub\anthropic-stub.mjs",$P,"$S\stub" -RedirectStandardOutput "$S\stub.out" -RedirectStandardError "$S\stub.err" -WindowStyle Hidden -PassThru; $stub.Id | Set-Content "$S\stub.pid"
+$end = (Get-Date).AddSeconds(10)
+while ($true) { try { Get-NetTCPConnection -LocalPort $P -State Listen -ErrorAction Stop | Out-Null; "stand-in on $P"; break } catch { if ((Get-Date) -gt $end) { throw "stand-in not listening on $P after 10 s: see $S\stub.err" }; Start-Sleep -Milliseconds 250 } }
+```
+
+Then two bounded requests of the pass's own, so the walk's answers are known to be the stand-in's (each logged as one request; about 5 s each at the walk's pace):
+
+```sh
+P=4401; M="http://127.0.0.1:$P/v1/messages"
+curl -s -m 15 -X POST "$M" -H 'content-type: application/json' -d '{"model": "claude-haiku-5-5", "max_tokens": 16, "messages": [{"role": "user", "content": "ping"}]}'; echo " exit=$?"              # a message, "usage" with input_tokens above 0
+curl -s -m 15 -o /dev/null -w '%{http_code}\n' -X POST "$M" -H 'content-type: application/json' -d '{"model": "claude-haiku-5-5", "max_tokens": 16, "messages": [{"role": "user", "content": "refuse this call"}]}'   # 400
+```
+
+Not as written (no answer, a 200 to the refusal, usage 0): a finding against D24, filed before the walk, which then judges no model call.
 
 ### Stop and restart a server (US5)
 
@@ -64,7 +109,7 @@ $end = (Get-Date).AddSeconds(10)
 while ($true) { try { Get-NetTCPConnection -LocalPort 2024 -State Listen -ErrorAction Stop | Out-Null } catch { 'port 2024 free'; break }; if ((Get-Date) -gt $end) { throw 'port 2024 still held 10 s after the stop' }; Start-Sleep -Milliseconds 250 }
 ```
 
-A JS dev server is a tree of about six processes on Windows: `/T` takes them all. A listener still on the port after the tree kill is an orphan of this run's server only when the port was free before this run started it (checked above): stop that PID by its number and say so in the report; otherwise stop nothing and file it. **Restart**: the start line above again, same folder and port, its output to `js2.out`/`js2.err`, its new PID written over the old, then ready as above.
+A JS dev server is a tree of about six processes on Windows: `/T` takes them all. A listener still on the port after the tree kill is an orphan of this run's server only when the port was free before this run started it (checked above): stop that PID by its number and say so in the report; otherwise stop nothing and file it. **Restart**: the start line above again, its environment lines first (from sprint 3 the stand-in's), same folder and port, its output to `js2.out`/`js2.err`, its new PID written over the old, then ready as above.
 
 ### Another client (US4, D30)
 
@@ -92,6 +137,33 @@ Invoke-RestMethod -Method Post -Uri "$B/threads/$($t.thread_id)/runs" -ContentTy
 
 The run never goes through `gbench`: the bench must find it on its own (D19). Without `metadata` the bench names the starter from the `user-agent` it finds, else "unknown" (curl's is neither an SDK's nor a browser's).
 
+**From sprint 3, on `agent_py`** (sprint 3 US4; on `agent_js` the same with `B=http://localhost:2024`, `G=agent_js`): the body carries one user message, so the stand-in answers its two calls, and the run is waited on to its end, at most 60 s (about 10 s at the walk's pace): its calls are read from its state once it has ended (D18). sh:
+
+```sh
+B=http://127.0.0.1:2025; G=agent_py; mkdir -p "$S/in"
+cat > "$S/in/outside-agent.json" <<EOF
+{"assistant_id": "$G", "input": {"messages": [{"role": "user", "content": "Count the words of: the quick brown fox"}]}, "metadata": {"started_by": "the developer's app"}}
+EOF
+T=$(curl -s -m 10 -X POST "$B/threads" -H 'Content-Type: application/json' -d '{}' | grep -o '"thread_id": *"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/')
+curl -s -m 10 -X POST "$B/threads/$T/runs" -H 'Content-Type: application/json' --data-binary @- < "$S/in/outside-agent.json" > "$S/outside.out"; cat "$S/outside.out"; echo
+R=$(grep -o '"run_id": *"[^"]*"' "$S/outside.out" | head -1 | sed -E 's/.*"([^"]*)"$/\1/'); echo "thread=$T run=$R"
+end=$(( $(date +%s) + 60 )); until s=$(curl -s -m 5 "$B/threads/$T/runs/$R" | grep -o '"status": *"[^"]*"' | head -1); echo "$s" | grep -Eq '"(success|error|interrupted|timeout)"'; do [ "$(date +%s)" -ge "$end" ] && { echo "not ended after 60 s: $s" >&2; break; }; sleep 1; done; echo "ended $s"
+```
+
+PowerShell:
+
+```powershell
+$B = 'http://127.0.0.1:2025'; $G = 'agent_py'
+$t = Invoke-RestMethod -Method Post -Uri "$B/threads" -ContentType 'application/json' -Body '{}' -TimeoutSec 10
+$body = @{ assistant_id = $G; input = @{ messages = @(@{ role = 'user'; content = 'Count the words of: the quick brown fox' }) }; metadata = @{ started_by = "the developer's app" } } | ConvertTo-Json -Depth 6
+$r = Invoke-RestMethod -Method Post -Uri "$B/threads/$($t.thread_id)/runs" -ContentType 'application/json' -Body $body -TimeoutSec 10; $r
+$end = (Get-Date).AddSeconds(60)
+do { Start-Sleep -Milliseconds 500; $s = (Invoke-RestMethod -Uri "$B/threads/$($t.thread_id)/runs/$($r.run_id)" -TimeoutSec 5).status } until ($s -in 'success','error','interrupted','timeout' -or (Get-Date) -gt $end)
+"ended status=$s thread=$($t.thread_id) run=$($r.run_id)"
+```
+
+A run not ended after 60 s is written down with its status and judged by the walk; the poll is the pass's own, never the bench's.
+
 ### A scratch copy of the JS example (US5's stale structure)
 
 Never the clone's example. The copy takes the checkout's tracked files only (no `node_modules`, no `.langgraph_api/`):
@@ -108,7 +180,7 @@ grep -rlE "[\"']done[\"']" "$d" | xargs sed -i -E "s/([\"'])done\1/\1finish\1/g"
 grep -rnE "[\"']done[\"']" "$d"; grep -rn finish "$d" | head     # no done left; finish where it was
 ```
 
-A name the substitution does not reach (built from a constant) is renamed by hand in the copy, and said in the report. Then install (`npx -y yarn@1.22.22 install` in the copy, about 7 s) and serve it as JS is served, on a free port `P` of the scratch range (e.g. 4424), from `$S\js-copy`, its output to `copy.out`/`copy.err`, its PID in `$S\copy.pid`, ready at `http://localhost:<P>/ok`. Its structure is checked before the walk uses it: `POST /assistants/search` with `{"graph_id": "review_js"}` gives the assistant, and `GET /assistants/<assistant_id>/graph?xray=1` names `finish` and no `done`. The copy serves `agent_js` too: attached from 2024 already, it is never attached from the copy, and doctor names it on the copy's line, "also serves agent_js (attached from http://localhost:2024)" (D1). The copy is stopped by its PID once `review_js` is re-pointed back to 2024.
+A name the substitution does not reach (built from a constant) is renamed by hand in the copy, and said in the report. Then install (`npx -y yarn@1.22.22 install` in the copy, about 7 s) and serve it as JS is served, on a free port `P` of the scratch range (e.g. 4424), from `$S\js-copy`, its output to `copy.out`/`copy.err`, its PID in `$S\copy.pid`, ready at `http://localhost:<P>/ok`. Its structure is checked before the walk uses it: `POST /assistants/search` with `{"graph_id": "review_js"}` gives the assistant, and `GET /assistants/<assistant_id>/graph?xray=1` names `finish` and no `done`. The copy serves `agent_js` too (from sprint 3 `research_js` as well): attached from 2024 already, it is never attached from the copy, and doctor names it on the copy's line, "also serves agent_js (attached from http://localhost:2024)" (D1; from sprint 3 both graphs named). The copy is stopped by its PID once `review_js` is re-pointed back to 2024.
 
 ## 4. The instance
 
@@ -133,10 +205,17 @@ mkdir -p "$S/in"
 printf '%s\n' '{"delay_s": 20}' > "$S/in/delay20.json"
 printf '%s\n' '{"messages": [{"role": "user", "content": "Count the words of: the bench sees the graph"}]}' > "$S/in/agent-message.json"
 printf '%s\n' '"yes"' > "$S/in/yes.json"
+# from sprint 3
+printf '%s\n' '{"messages": [{"role": "user", "content": "Count the words of: the quick brown fox"}]}' > "$S/in/agent-fox.json"
+printf '%s\n' '{"messages": [{"role": "user", "content": "Count the words of: refuse this call"}]}' > "$S/in/refuse.json"
+printf '%s\n' '{"topic": "graph-bench", "fanout": 150}' > "$S/in/fanout150.json"
+node -e "require('fs').writeFileSync(process.argv[1], JSON.stringify({messages: [{role: 'user', content: 'Count the words of: ' + 'bench '.repeat(4000)}]}))" "$S/in/agent-long.json"   # 24k characters: a block show must cut
 ```
+
+`agent-fox.json` is US1's message, `refuse.json` US5's (the stand-in refuses any user text holding `refuse this call`), `fanout150.json` US3's 152-call run, `agent-long.json` the cut check.
 
 PowerShell writes the same with no BOM in 5.1 and 7: `[IO.File]::WriteAllText("$S\in\delay20.json", '{"delay_s": 20}')`. (5.1's `Set-Content -Encoding utf8` adds a BOM and its `Out-File` writes UTF-16: an agent's file may carry either, and how `gbench` reads it is the CLI verifier's check.) Passed as `--input-file "$S/in/delay20.json"` in sh (Git Bash converts the POSIX path for the native binary, `@` forms included) and `--input-file "$S\in\delay20.json"` in PowerShell.
 
 ## 6. Stop
 
-Only what this run started: `gbench --stop` from `$S/project` (prints `stopped`, `next: gbench`; the record stays, keeping the folder's port); each `langgraph dev` and the scratch copy by its PID and child tree (`taskkill /PID <pid> /T /F`, as in §3), then its port confirmed free; any scratch server by its PID. Never by name or pattern; never an instance or server this run did not start. **A shakedown's seat keeps all of it up until the run closes.**
+Only what this run started: `gbench --stop` from `$S/project` (prints `stopped`, `next: gbench`; the record stays, keeping the folder's port); each `langgraph dev` and the scratch copy by its PID and child tree (`taskkill /PID <pid> /T /F`, as in §3), then its port confirmed free; the stand-in for Anthropic by its PID (`$S\stub.pid`), its port confirmed free; any scratch server by its PID. Never by name or pattern; never an instance or server this run did not start. **A shakedown's seat keeps all of it up until the run closes.**

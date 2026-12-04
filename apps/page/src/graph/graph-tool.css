@@ -1,6 +1,8 @@
 /* The Graph tool, from the prototype v17's graph and timeline rules; its colours from theme/. */
 .graph-tool {
-	padding: 14px 20px 24px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-height: 100%;
 }
 .graph-picture {
 	display: block;
@@ -166,4 +168,106 @@
 	stroke-width: 2;
 	stroke-dasharray: 5 3;
 	fill: var(--card);
+}
+
+/* The graph pane beside the strip and Tasks from 1280 px wide; under that graph, playback, strip, Tasks (prototype v17, calls#D22). */
+.graph-pane {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 10px 14px 0;
+}
+.graph-canvas {
+	flex: 1;
+	min-width: 0;
+	overflow: auto;
+}
+.pane-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+.pane-top .run-time {
+	font: 12px var(--mono);
+	color: var(--mute);
+}
+.xray {
+	display: inline-flex;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	overflow: hidden;
+}
+.xray button {
+	font: 12px var(--sans);
+	color: var(--mute);
+	background: var(--card);
+	border: 0;
+	padding: 2px 10px;
+	cursor: pointer;
+}
+.xray button + button {
+	border-left: 1px solid var(--line2);
+}
+.xray button.on {
+	color: var(--ink);
+	background: var(--sel);
+	text-decoration: underline;
+}
+.graph-pane .scrubber {
+	padding: 8px 0;
+	margin: 0;
+	border-top: 1px solid var(--line);
+}
+.graph-side {
+	min-width: 0;
+	padding: 0 20px 24px;
+}
+.graph-side .sumstrip {
+	margin: 0 -20px;
+}
+@media (min-width: 1280px) {
+	.graph-tool {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.graph-pane {
+		border-right: 1px solid var(--line);
+	}
+}
+.graph-picture .ran-mark {
+	fill: var(--ok);
+}
+.graph-picture .node text.node-calls {
+	font: 400 10.5px var(--mono);
+	fill: var(--faint);
+}
+/* Tasks' Checkpoints, disclosed under the timeline (calls#D36, prototype v17 a-run). */
+.tl-checkpoints {
+	margin-top: 12px;
+	font: 12px var(--sans);
+}
+.tl-checkpoints summary {
+	cursor: pointer;
+	color: var(--mute);
+}
+.tl-checkpoints table {
+	width: 100%;
+	border-collapse: collapse;
+	margin-top: 6px;
+	font: 11.5px var(--mono);
+}
+.tl-checkpoints th {
+	text-align: left;
+	font: 500 11px var(--sans);
+	color: var(--faint);
+	padding: 3px 6px;
+}
+.tl-checkpoints td {
+	padding: 3px 6px;
+	border-top: 1px solid var(--line);
+	color: var(--ink);
+}
+.tl-checkpoints .r {
+	text-align: right;
 }

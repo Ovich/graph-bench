@@ -6,6 +6,7 @@ import type {
 	RunDetail,
 	RunSummary,
 } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import type { Records, RunRow } from "../records";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -32,6 +33,9 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		byBench: run.byBench,
 		startedAt: run.startedAt,
 		endedAt: run.endedAt,
+		...Calls.summary({ records }, run),
+		callsFrom: Calls.from(run),
+		readFromState: Calls.readFromState({ records }, run),
 	};
 }
 
@@ -64,6 +68,7 @@ function serversOf(records: Records): AgentServerState[] {
 			state: graph.state,
 			since: graph.since,
 			markSources: records.activity.markSeqsOf(graph.graphId),
+			runCount: records.runs.countOf(graph.graphId),
 		});
 		servers.set(graph.url, server);
 	}
@@ -112,6 +117,31 @@ export function runDetailResponse(
 	return Response.json(detail);
 }
 
+type CallsParams = { graphId?: string; run?: string; call?: string };
+
+/** `GET /api/runs/:graphId/:run/calls`: the run's calls in run order (calls#D23). */
+export function callsResponse(records: Records, params: CallsParams): Response {
+	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
+	if (!records.runs.get(run))
+		return new Response(`no run ${run.graphId}/${run.name}`, { status: 404 });
+	return Response.json(Calls.rows({ records }, run));
+}
+
+/** `GET /api/runs/:graphId/:run/calls/:call`: model call `0001`… whole (calls#D23). */
+export function callDetailResponse(
+	records: Records,
+	params: CallsParams,
+): Response {
+	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
+	const n = /^\d+$/.test(params.call ?? "") ? Number(params.call) : Number.NaN;
+	const detail = Number.isNaN(n) ? null : Calls.detail({ records }, run, n);
+	if (!detail)
+		return new Response(`no call ${run.graphId}/${run.name}/${params.call}`, {
+			status: 404,
+		});
+	return Response.json(detail);
+}
+
 export function activityResponse(records: Records, url: URL): Response {
 	const since = Number(url.searchParams.get("since") ?? 0);
 	return Response.json(
@@ -128,8 +158,11 @@ export function liveResponse(records: Records, request: Request): Response {
 	let timer: ReturnType<typeof setInterval> | undefined;
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
+			// calls#D23 (T6): the seq moves on every records write, a call row's included, which adds no Activity row; the
+			// page reads it as "something changed", never as an Activity seq (it reads Activity from its own last row)
+			let writesSeen = 0;
 			const send = () => {
-				const message: LiveMessage = { seq: records.seq() };
+				const message: LiveMessage = { seq: records.seq() + writesSeen };
 				controller.enqueue(
 					encoder.encode(`data: ${JSON.stringify(message)}\n\n`),
 				);
@@ -140,6 +173,7 @@ export function liveResponse(records: Records, request: Request): Response {
 				const mark = records.changeMark();
 				if (mark === lastMark) return;
 				lastMark = mark;
+				writesSeen++;
 				send();
 			}, LIVE_CHECK_INTERVAL_MS);
 			request.signal.addEventListener("abort", () => {

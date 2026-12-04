@@ -3,6 +3,7 @@
   "dependencies": ["."],
   "graphs": {
     "agent_py": "./src/agent/graph.py:graph",
+    "research_py": "./src/research/graph.py:graph",
     "review_py": "./src/review/graph.py:graph"
   },
   "env": ".env",

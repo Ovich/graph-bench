@@ -5,35 +5,35 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "../..");
 
-// grounding#D13: product features (this sprint's and the ones the plan names for later) or `lib/`.
-const featureFoldersByApp: Record<string, string[]> = {
-	"apps/gbench/src": [
-		"lib",
-		"instance",
-		"records",
-		"doctor",
-		"discovery",
-		"attach",
-		"runs",
-		"calls",
-		"cost",
-		"cache",
-		"labs",
-		"experiments",
-	],
-	"apps/page/src": [
-		"lib",
-		"shell",
-		"theme",
-		"graph",
-		"runs",
-		"attention",
-		"calls",
-		"cost",
-		"cache",
-		"experiments",
-	],
-};
+// grounding#D13, calls#D27: the feature folders are read from AGENTS.md's product map, one column per app.
+const productMapApps = ["apps/gbench/src", "apps/page/src"];
+
+function featureFoldersFromProductMap(): Record<string, string[]> {
+	const agents = readFileSync(join(repoRoot, "AGENTS.md"), "utf8");
+	const linesAfterMap = agents
+		.slice(agents.indexOf("**The product map**"))
+		.split(/\r?\n/)
+		.map((line) => line.trim());
+	const tableStart = linesAfterMap.findIndex((line) => line.startsWith("|"));
+	const tableEnd = linesAfterMap.findIndex(
+		(line, index) => index > tableStart && !line.startsWith("|"),
+	);
+	// the header row and the separator row are skipped
+	const mapRows = linesAfterMap.slice(tableStart + 2, tableEnd);
+	const cellsOf = (row: string) => row.split("|").slice(2, -1);
+	const folderIn = (cell: string) => cell.match(/`([a-z-]+)\/`/)?.[1];
+	return Object.fromEntries(
+		productMapApps.map((app, column) => [
+			app,
+			mapRows.flatMap((row) => {
+				const folder = folderIn(cellsOf(row)[column] ?? "");
+				return folder ? [folder] : [];
+			}),
+		]),
+	);
+}
+
+const featureFoldersByApp = featureFoldersFromProductMap();
 
 const workspaceNameToFolder: Record<string, string> = {
 	gbench: "apps/gbench",
@@ -106,7 +106,12 @@ const describeEdges = (edges: ImportEdge[]) =>
 	edges.map((edge) => `${edge.from} imports ${edge.to}`);
 const workspaceImports = [...importsUnder("apps"), ...importsUnder("packages")];
 
-test("each app's src/ holds only product features or lib/ (D13)", () => {
+test("AGENTS.md's product map names each app's folders (D27)", () => {
+	for (const app of productMapApps)
+		expect(featureFoldersByApp[app]).toContain("lib");
+});
+
+test("each app's src/ holds only the product map's folders (D13, D27)", () => {
 	const offenders = Object.entries(featureFoldersByApp).flatMap(
 		([srcFolder, allowed]) =>
 			readdirSync(join(repoRoot, srcFolder))
@@ -116,7 +121,7 @@ test("each app's src/ holds only product features or lib/ (D13)", () => {
 				.filter((folder) => !allowed.includes(folder))
 				.map(
 					(folder) =>
-						`${srcFolder}/${folder}/ is neither a product feature of D13 nor lib/`,
+						`${srcFolder}/${folder}/ is not in AGENTS.md's product map`,
 				),
 	);
 	expect(offenders).toEqual([]);
@@ -176,6 +181,24 @@ const forbiddenImports: Array<{ from: string; to: string; why: string }> = [
 		why: "the instance's watch calls both (D12)",
 	},
 ];
+
+// calls §3: calls/ is handed what it folds.
+forbiddenImports.push(
+	...["runs", "discovery", "instance"].map((feature) => ({
+		from: "apps/gbench/src/calls/",
+		to: `apps/gbench/src/${feature}`,
+		why: "calls is handed what it folds",
+	})),
+);
+
+test("packages/langgraph/chat-events imports nothing of the workspace but itself (calls §3)", () => {
+	const chatEvents = "packages/langgraph/chat-events";
+	const offenders = workspaceImports.filter(
+		(edge) =>
+			edge.from.startsWith(`${chatEvents}/`) && !lands(edge, chatEvents),
+	);
+	expect(describeEdges(offenders)).toEqual([]);
+});
 
 for (const rule of forbiddenImports) {
 	test(`${rule.from} imports no ${rule.to}: ${rule.why}`, () => {

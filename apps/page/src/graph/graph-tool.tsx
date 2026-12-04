@@ -1,6 +1,7 @@
-// The Graph tool (see-graph#D26): the graph as its server draws it, the run's nodes lit, the interrupt and the line that resumes it, the task timeline.
+// The Graph tool (see-graph#D26, prototype v17): the graph pane (its xray switch and the run's time on top, the graph as its server
+// draws it with the run's nodes lit, ✓ on those that ran, calls#D22, the playback at its foot) beside the run's summary strip and Tasks.
 import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
 	type GraphPicture,
 	pictureOf,
@@ -12,6 +13,7 @@ import {
 import { type GraphLayout, layoutOf } from "./graph-layout";
 import { PlaybackScrubber } from "./playback-scrubber";
 import { TaskTimeline } from "./task-timeline";
+import type { GraphXray } from "./use-graph-view";
 import "./graph-tool.css";
 
 export function GraphTool(props: {
@@ -20,7 +22,16 @@ export function GraphTool(props: {
 	run?: RunDetail;
 	/** The interrupt this run resumed, for the playback's position before its first task. */
 	resumedFrom?: RunDetail["interrupt"];
+	/** The run's summary strip, composed by the shell, drawn above Tasks (prototype v17). */
+	summaryStrip?: ReactNode;
+	/** The run's time, shown at the top of the graph pane. */
+	runTime?: string;
+	xray: GraphXray;
+	onXray: (xray: GraphXray) => void;
+	/** Each node's calls and tokens, keyed by its drawn id (calls#D36), as calls/ counts them. */
+	nodeCalls: Map<string, NodeCalls>;
 }) {
+	const { nodeCalls } = props;
 	const moments = useMemo(
 		() => (props.run ? playbackMomentsOf(props.run) : []),
 		[props.run],
@@ -36,77 +47,131 @@ export function GraphTool(props: {
 			? runAtMoment(props.run, moments[position] ?? 0, props.resumedFrom)
 			: props.run;
 	const states = useMemo(
-		() =>
-			props.served && shownRun
-				? new Map(
-						pictureOf(props.served, shownRun).nodes.map((node) => [
-							node.id,
-							node.state,
-						]),
-					)
-				: undefined,
-		[props.served, shownRun],
+		() => statesAt(props.served, shownRun, props.xray),
+		[props.served, shownRun, props.xray],
 	);
 	const [laid, setLaid] = useState<{
 		layout: GraphLayout;
 		picture: GraphPicture;
 	} | null>(null);
+	/** A layout that failed: the last drawing stays, said so (V4-24). */
+	const [layoutProblem, setLayoutProblem] = useState<string | null>(null);
 	useEffect(() => {
 		if (!props.served) return;
 		let current = true;
-		const picture = pictureOf(props.served, props.run);
-		layoutOf(picture).then((layout) => {
-			if (current) setLaid({ layout, picture });
+		const served = props.served;
+		// The picture and its layout fail together, caught: a structure the page cannot draw never empties the pane (V4-24).
+		const drawing = Promise.resolve().then(async () => {
+			const picture = pictureOf(served, props.run, props.xray);
+			return { picture, layout: await layoutOf(picture) };
 		});
+		drawing.then(
+			({ layout, picture }) => {
+				if (!current) return;
+				setLaid({ layout, picture });
+				setLayoutProblem(null);
+			},
+			(error: unknown) => {
+				if (current) setLayoutProblem(String(error));
+			},
+		);
 		return () => {
 			current = false;
 		};
-	}, [props.served, props.run]);
+	}, [props.served, props.run, props.xray]);
 	return (
 		<div className="graph-tool" data-testid="graph-tool">
-			{/* Where the run is read, above the fold (v4-F13). */}
-			{props.run && !props.run.byBench && (
-				<p className="note" data-testid="outside-run-note">
-					{props.run.endedAt
-						? "An outside run: drawn from its history, root only."
-						: "An outside run: its nodes come from the server's history, root only, once it ends."}
-				</p>
-			)}
-			{shownRun && <InterruptPanel run={shownRun} />}
-			{props.run && moments.length > 1 && (
-				<PlaybackScrubber
-					run={props.run}
-					moments={moments}
-					position={position ?? moments.length - 1}
-					onMove={setPosition}
-				/>
-			)}
-			{laid && laid.picture.stale.length > 0 && (
-				<div className="banner" data-testid="stale-structure">
-					structure may be stale: restart your server. This run's{" "}
-					{laid.picture.stale.map((id) => (
-						<b key={id} className="mono">
-							{id}{" "}
-						</b>
-					))}
-					is missing from today's /graph.
+			<div className="graph-pane">
+				<div className="pane-top">
+					<XraySwitch xray={props.xray} onXray={props.onXray} />
+					{props.runTime && (
+						<span className="run-time" data-testid="graph-run-time">
+							{props.runTime}
+						</span>
+					)}
 				</div>
-			)}
-			{props.structureProblem ? (
-				// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
-				<div className="banner" data-testid="graph-unavailable">
-					the graph's structure can't be read now: {props.structureProblem}. The
-					run below is from the records.
+				{/* Where the run is read, above the fold (v4-F13). */}
+				{props.run && !props.run.byBench && (
+					<p className="note" data-testid="outside-run-note">
+						{props.run.endedAt
+							? "An outside run: drawn from its history, root only."
+							: "An outside run: its nodes come from the server's history, root only, once it ends."}
+					</p>
+				)}
+				{shownRun && <InterruptPanel run={shownRun} />}
+				{layoutProblem && (
+					<div className="banner" data-testid="layout-problem">
+						the graph could not be laid out: {layoutProblem}. The last drawing
+						stays.
+					</div>
+				)}
+				{laid && laid.picture.stale.length > 0 && (
+					<div className="banner" data-testid="stale-structure">
+						structure may be stale: restart your server. This run's{" "}
+						{laid.picture.stale.map((id) => (
+							<b key={id} className="mono">
+								{id}{" "}
+							</b>
+						))}
+						is missing from today's /graph.
+					</div>
+				)}
+				<div className="graph-canvas">
+					{props.structureProblem ? (
+						// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
+						<div className="banner" data-testid="graph-unavailable">
+							the graph's structure can't be read now: {props.structureProblem}.
+							The run below is from the records.
+						</div>
+					) : laid ? (
+						<GraphPictureSvg
+							layout={laid.layout}
+							states={states}
+							nodeCalls={nodeCalls}
+						/>
+					) : (
+						<div className="empty">drawing the graph…</div>
+					)}
 				</div>
-			) : laid ? (
-				<GraphPictureSvg layout={laid.layout} states={states} />
-			) : (
-				<div className="empty">drawing the graph…</div>
-			)}
-			{props.run && props.run.tasks.length > 0 && (
-				<TaskTimeline run={props.run} />
+				{props.run && moments.length > 1 && (
+					<PlaybackScrubber
+						run={props.run}
+						moments={moments}
+						position={position ?? moments.length - 1}
+						onMove={setPosition}
+					/>
+				)}
+			</div>
+			{props.run && (
+				<div className="graph-side">
+					{props.summaryStrip}
+					{props.run.tasks.length > 0 && <TaskTimeline run={props.run} />}
+				</div>
 			)}
 		</div>
+	);
+}
+
+/** `xray 0` draws each subgraph as one node, `xray 1` its insides (calls#D36). */
+function XraySwitch(props: {
+	xray: GraphXray;
+	onXray: (xray: GraphXray) => void;
+}) {
+	return (
+		<span className="xray" title="subgraph depth">
+			{([0, 1] as const).map((depth) => (
+				<button
+					type="button"
+					key={depth}
+					className={props.xray === depth ? "on" : ""}
+					aria-pressed={props.xray === depth}
+					data-testid={`xray-${depth}`}
+					onClick={() => props.onXray(depth)}
+				>
+					xray {depth}
+				</button>
+			))}
+		</span>
 	);
 }
 
@@ -150,6 +215,7 @@ function InterruptPanel(props: { run: RunDetail }) {
 }
 
 function GraphPictureSvg(props: {
+	nodeCalls: Map<string, NodeCalls>;
 	layout: GraphLayout;
 	states?: Map<string, string | undefined>;
 }) {
@@ -226,13 +292,57 @@ function GraphPictureSvg(props: {
 						/>
 						<text
 							x={node.x + node.width / 2}
-							y={node.y + node.height / 2 + 4}
+							y={
+								node.y +
+								node.height / 2 +
+								(props.nodeCalls.has(node.id) ? -2 : 4)
+							}
 							textAnchor="middle"
 						>
 							{node.isTerminal ? node.label.replaceAll("_", "") : node.label}
+							{(props.states ? props.states.get(node.id) : node.state) ===
+								"ran" && <tspan className="ran-mark"> ✓</tspan>}
 						</text>
+						{props.nodeCalls.get(node.id) && (
+							<text
+								className="node-calls"
+								data-testid={`node-calls-${node.id}`}
+								x={node.x + node.width / 2}
+								y={node.y + node.height / 2 + 13}
+								textAnchor="middle"
+							>
+								{nodeCallsWords(
+									props.nodeCalls.get(node.id) ?? { calls: 0, tokens: 0 },
+								)}
+							</text>
+						)}
 					</g>
 				))}
 		</svg>
 	);
+}
+
+/** A node card's second line (calls#D36). */
+interface NodeCalls {
+	calls: number;
+	tokens: number;
+}
+
+const nodeCallsWords = (counts: NodeCalls): string =>
+	`${counts.calls} ${counts.calls === 1 ? "call" : "calls"} · ${counts.tokens.toLocaleString()} tok`;
+
+/** Each drawn node's state at the playback's moment; none when the structure cannot be drawn, its layout saying why (V4-24). */
+function statesAt(
+	served: ServedGraph | null,
+	run: RunDetail | undefined,
+	xray: GraphXray,
+): Map<string, string | undefined> | undefined {
+	if (!served || !run) return undefined;
+	try {
+		return new Map(
+			pictureOf(served, run, xray).nodes.map((node) => [node.id, node.state]),
+		);
+	} catch {
+		return undefined;
+	}
 }

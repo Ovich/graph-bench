@@ -36,11 +36,9 @@ export const RUN_START_LIMIT_MS = 15_000;
 export const OBSERVED_SINCE_KEY = "observed_since:";
 /** How deep an input schema is followed to build an example (R18). */
 export const SCHEMA_DEPTH_MOST = 8;
-/** The sprint that builds each later form of `show` (the roadmap: gb-calls 3, gb-cost-cache 4, gb-call-labs 5, gb-experiments 6). */
+/** The sprint that builds each later form of `show` (the roadmap: gb-cost-cache 4, gb-call-labs 5, gb-experiments 6). */
 export const SPRINT_OF_FORM: Record<string, number> = {
-	call: 3,
-	block: 3,
-	lens: 3,
+	lens: 4,
 	lab: 5,
 	variant: 5,
 	experiment: 6,
@@ -50,3 +48,9 @@ export const SPRINT_OF_COST_CACHE = 4;
 export const SHOW_MAX_EXAMPLE = 500;
 /** How many Activity rows a mark looks back over (v4-F4). */
 export const ACTIVITY_LOOKBACK = 2_000;
+/** `--up-to` and `--find` on a call: call labs (calls#D19). */
+export const SPRINT_OF_CALL_LABS = 5;
+/** `show`'s cap when no `--max` is given: about 2k tokens, as every verb's output (D6, PD §3.10). */
+export const SHOW_MAX_DEFAULT = 2_000;
+/** A join's replay arrives at once: a part this long after the one before is live again (calls#D3, T14). */
+export const REPLAY_GAP_MS = 250;

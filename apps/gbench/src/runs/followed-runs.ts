@@ -7,14 +7,17 @@ import {
 	RunStream,
 	type ServerConnection,
 	ServerRefused,
+	Runs as ServerRuns,
 	type StreamPart,
 	Threads,
 } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
 import type { Records } from "../records";
 import {
 	ACTIVITY_LOOKBACK,
 	REJOIN_PAUSE_MS,
 	REJOINS_MOST,
+	REPLAY_GAP_MS,
 	RUNS_SCAN_MAX,
 } from "./consts";
 import { interruptWords, THREAD_GONE_WORDS } from "./run-words";
@@ -201,6 +204,34 @@ function goneEnding(run: FollowedRun): RunEnding & { interrupt?: undefined } {
 	};
 }
 
+/**
+ * Whether a part was received live or replayed (calls#D3, G2-D17, T14): a join by `Last-Event-ID` first sends what
+ * the run emitted while the bench was not reading, all at once; those parts were not seen live and carry no time.
+ * The replay ends at the first part that arrives `REPLAY_GAP_MS` or more after the one before (or after the join
+ * opened): from there on the run is followed live.
+ */
+class ReplayWindow {
+	private replaying: boolean;
+	private lastAtMs: number;
+
+	constructor(
+		opensOnReplay: boolean,
+		private readonly nowMs: () => number,
+	) {
+		this.replaying = opensOnReplay;
+		this.lastAtMs = nowMs();
+	}
+
+	/** The part's arrival time when it was received live; null when it was replayed. */
+	arrivedAtMs(): number | null {
+		const atMs = this.nowMs();
+		if (this.replaying && atMs - this.lastAtMs >= REPLAY_GAP_MS)
+			this.replaying = false;
+		this.lastAtMs = atMs;
+		return this.replaying ? null : atMs;
+	}
+}
+
 /** The runs the instance follows, with the parts each has sent: a wait's 3 against 4 (D20). */
 export class FollowedRuns {
 	private readonly partsByRun = new Map<string, number>();
@@ -219,17 +250,27 @@ export class FollowedRuns {
 		server: ServerConnection,
 		run: FollowedRun,
 		firstStream: AsyncIterable<StreamPart>,
+		/** The first stream is itself a join after the instance restarted (R23): it opens on a replay. */
+		firstIsRejoin = false,
 	): Promise<void> {
 		const key = `${run.graphId}/${run.name}`;
 		const reading = new StreamReading(this.records, run, () =>
 			this.now().toISOString(),
 		);
+		// calls#D9: the bench's own runs carry `events`; an outside run's calls are read from its state at its end
+		const calls = run.byBench
+			? Calls.follow({ records: this.records }, run)
+			: undefined;
 		let stream: AsyncIterable<StreamPart> = firstStream;
 		for (let rejoins = 0; ; rejoins++) {
+			const replay = new ReplayWindow(firstIsRejoin || rejoins > 0, () =>
+				this.now().getTime(),
+			);
 			try {
 				for await (const part of stream) {
 					this.partsByRun.set(key, (this.partsByRun.get(key) ?? 0) + 1);
 					reading.take(part);
+					calls?.part(part, replay.arrivedAtMs());
 				}
 			} catch {
 				// the stream dropped: its end is read from the thread below, else it is joined again
@@ -242,6 +283,28 @@ export class FollowedRuns {
 				...(lastEventId ? { lastEventId } : {}),
 			});
 		}
+	}
+
+	/**
+	 * When the run ended, so its duration is the server's (T20, V4-18; T26, V3-15): the bench's start plus the server's
+	 * own `created_at` → `updated_at`, never negative, both read on the server's clock; its `updated_at` alone when it
+	 * gives no start and it is not before the bench's start; the bench's time only when the server gives neither.
+	 */
+	private async endedAtOf(
+		server: ServerConnection,
+		run: FollowedRun,
+	): Promise<string> {
+		const held = await ServerRuns.get(server, run.threadId, run.runId).catch(
+			() => undefined,
+		);
+		const startedAt = this.records.runs.get(run)?.startedAt;
+		const tookMs = serverDurationMs(held);
+		if (tookMs !== undefined && startedAt)
+			return new Date(Date.parse(startedAt) + tookMs).toISOString();
+		const at = held?.updated_at ? Date.parse(held.updated_at) : Number.NaN;
+		return Number.isNaN(at) || !startedAt || at < Date.parse(startedAt)
+			? this.now().toISOString()
+			: new Date(at).toISOString();
 	}
 
 	/** Writes the run's end when its thread says it ended (R14); false while the thread is busy or can't be read. */
@@ -261,11 +324,16 @@ export class FollowedRuns {
 		this.records.runs.update(run, {
 			status: ending.status,
 			threadStatus: ending.threadStatus,
-			endedAt: this.now().toISOString(),
+			endedAt: await this.endedAtOf(server, run),
 			...(ending.interrupt ? { interrupt: ending.interrupt } : {}),
 			...(ending.status === "error" && streamError
 				? { error: streamError }
 				: {}),
+		});
+		// calls#D17: what still answers when the run ended fails, with the run's error when it failed
+		Calls.follow({ records: this.records }, run).end({
+			status: ending.status,
+			...(streamError ? { error: streamError } : {}),
 		});
 		this.records.activity.add({
 			kind: "event",
@@ -330,4 +398,14 @@ function wasMarkedNew(records: Records, graphId: string): boolean {
 	return records.activity
 		.tail(ACTIVITY_LOOKBACK)
 		.some((row) => row.graphId === graphId && row.mark === "new");
+}
+
+/** The server's own run duration, `created_at` → `updated_at`, never negative; undefined when it gives either not. */
+function serverDurationMs(
+	run: { created_at?: string; updated_at?: string } | undefined,
+): number | undefined {
+	const from = run?.created_at ? Date.parse(run.created_at) : Number.NaN;
+	const to = run?.updated_at ? Date.parse(run.updated_at) : Number.NaN;
+	if (Number.isNaN(from) || Number.isNaN(to)) return undefined;
+	return Math.max(0, to - from);
 }

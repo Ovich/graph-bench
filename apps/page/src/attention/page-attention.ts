@@ -1,10 +1,12 @@
 // Following and marks (see-graph#D4, #D28; PD §3.7): what one Activity row does to the page, pure.
 import type { ActivityRow, GraphMark } from "@graph-bench/contracts";
 
-/** Where the page is: a graph and, when one is picked, a run of it. */
+/** Where the page is: a graph and, when one is picked, a run of it and a model call of the run (calls#D21). */
 export interface PageAddress {
 	graphId: string;
 	run?: string;
+	/** A model call's address part, `0002`. */
+	call?: string;
 }
 
 export interface PageState {
