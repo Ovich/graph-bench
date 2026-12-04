@@ -15,6 +15,7 @@ const following: PageState = {
 	following: true,
 	shown: { graphId: "agent_js" },
 	marks: {},
+	newSeen: {},
 };
 const paused: PageState = { ...following, following: false };
 
@@ -50,10 +51,16 @@ test.each([
 		{ mark: { graphId: "review_js", mark: "interrupted" } },
 	],
 	[
-		"a weaker mark keeps the stronger",
+		"a row's mark is the graph's mark as its writer kept it (v4-F14)",
 		row({ kind: "event", graphId: "agent_js", mark: "running" }),
-		{ ...following, marks: { agent_js: "down" } },
-		{ mark: { graphId: "agent_js", mark: "down" } },
+		{ ...following, marks: { agent_js: "interrupted" } },
+		{ mark: { graphId: "agent_js", mark: "running" } },
+	],
+	[
+		"a new mark the person already saw is no mark (v4-F4)",
+		row({ kind: "event", graphId: "agent_js", mark: "new" }),
+		{ ...following, newSeen: { agent_js: true } },
+		{ mark: { graphId: "agent_js", mark: null } },
 	],
 	[
 		"a stronger mark replaces",
@@ -82,7 +89,7 @@ test("a graph shown loses its new mark", () => {
 
 test("a fresh page catching up lands on the newest act, marks kept, an old new mark seen stays cleared (v2-F15, F16)", () => {
 	const page = Attention.catchUp(
-		{ following: true, marks: {} },
+		{ following: true, marks: {}, newSeen: { agent_js: true } },
 		[
 			row({
 				seq: 1,
@@ -107,7 +114,6 @@ test("a fresh page catching up lands on the newest act, marks kept, an old new m
 			}),
 			row({ seq: 4, kind: "event", graphId: "review_py", mark: "down" }),
 		],
-		{ agent_js: 1 },
 	);
 	expect(page.shown).toEqual({ graphId: "review_js", run: "r6" });
 	expect(page.marks).toEqual({ review_js: "interrupted", review_py: "down" });
@@ -126,4 +132,36 @@ test.each([
 			place,
 		).following,
 	).toBe(followingAfter && true);
+});
+
+test("an interrupted mark clears when its thread is resumed by anyone, and the next run shows running (v4-F14)", () => {
+	const rows = [
+		row({
+			seq: 1,
+			act: true,
+			graphId: "review_py",
+			run: "r1",
+			mark: "interrupted",
+		}),
+		row({
+			seq: 2,
+			kind: "event",
+			graphId: "review_py",
+			run: "r1",
+			mark: null,
+			text: "review_py/thread:t1 resumed",
+		}),
+		row({
+			seq: 3,
+			kind: "event",
+			graphId: "review_py",
+			run: "r2",
+			mark: "running",
+		}),
+	];
+	const afterResume = rows.slice(0, 2).reduce(Attention.read, paused);
+	expect(afterResume.marks).toEqual({});
+	expect(rows.reduce(Attention.read, paused).marks).toEqual({
+		review_py: "running",
+	});
 });

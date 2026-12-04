@@ -1,6 +1,6 @@
 // `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
 
-import { EXIT, resumeLineOf, type VerbAnswer } from "@graph-bench/contracts";
+import { EXIT, resumeLineOf } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf } from "../lib/verb-answers";

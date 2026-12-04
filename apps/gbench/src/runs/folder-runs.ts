@@ -27,7 +27,12 @@ import {
 	RUN_START_LIMIT_MS,
 	RUNS_SCAN_MAX,
 } from "./consts";
-import { type FollowedRun, FollowedRuns, graphMarkNow } from "./followed-runs";
+import {
+	type FollowedRun,
+	FollowedRuns,
+	graphMarkNow,
+	graphMarkWithRunning,
+} from "./followed-runs";
 import { nextRunName } from "./run-names";
 import { startedByOf } from "./run-starters";
 import { type WaitOutcome, waitForRun } from "./run-waiting";
@@ -138,7 +143,7 @@ export class FolderRuns {
 			graphId: run.graphId,
 			run: run.name,
 			text: `run ${run.graphId}/${run.name} started`,
-			mark: "running",
+			mark: graphMarkWithRunning(this.records, run),
 		});
 		const rest: AsyncIterable<StreamPart> = {
 			[Symbol.asyncIterator]: () => iterator,
@@ -359,7 +364,15 @@ export class FolderRuns {
 			graphId,
 			run: name,
 			text: `outside run ${graphId}/${name} started by ${startedBy}`,
-			...(ended ? {} : { mark: "running" as const }),
+			...(ended
+				? {}
+				: {
+						mark: graphMarkWithRunning(this.records, {
+							graphId,
+							name,
+							threadId: run.thread_id,
+						}),
+					}),
 		});
 		const followed: FollowedRun = {
 			graphId,

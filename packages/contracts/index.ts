@@ -199,6 +199,8 @@ export interface ActivityRow {
 	run?: string;
 	/** The mark the row sets on its graph (see-graph#D28); null clears it; absent leaves it. */
 	mark?: GraphMark | null;
+	/** A verb row's command as the agent ran it (`gbench run review_js --input '@example'`); `text` is then its result (v4-F16). */
+	command?: string;
 	text: string;
 }
 

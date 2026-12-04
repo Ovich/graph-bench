@@ -215,6 +215,7 @@ function readsOf(database: Database, folder: string) {
 					graph_id: string | null;
 					run: string | null;
 					mark: string | null;
+					command: string | null;
 					text: string;
 				},
 				[number, number]
@@ -234,6 +235,7 @@ function readsOf(database: Database, folder: string) {
 						: row.mark === ""
 							? null
 							: (row.mark as GraphMark),
+				command: orUndefined(row.command),
 				text: row.text,
 			}));
 	const newestSeq = (): number =>
@@ -404,6 +406,8 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!activityColumns.some((column) => column.name === "mark"))
 		database.run("ALTER TABLE activity ADD COLUMN mark TEXT");
+	if (!activityColumns.some((column) => column.name === "command"))
+		database.run("ALTER TABLE activity ADD COLUMN command TEXT");
 	const now = () => options.clock().toISOString();
 	const reads = readsOf(database, folder);
 	const upsertState = (
@@ -545,7 +549,7 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, mark, text) VALUES (?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, mark, command, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
@@ -553,6 +557,7 @@ function open(folder: string, options: RecordsOptions) {
 							entry.graphId ?? null,
 							entry.run ?? null,
 							entry.mark === undefined ? null : (entry.mark ?? ""),
+							entry.command ?? null,
 							entry.text,
 						],
 					).lastInsertRowid,

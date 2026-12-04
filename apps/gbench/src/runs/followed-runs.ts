@@ -285,7 +285,7 @@ export class FollowedRuns {
  */
 export function graphMarkNow(
 	records: Records,
-	leaving: { graphId: string; name: string },
+	leaving: { graphId: string; name: string; threadId?: string },
 ): GraphMark | null {
 	const state = records.graphs.get(leaving.graphId)?.state;
 	if (
@@ -296,7 +296,12 @@ export function graphMarkNow(
 		return "down";
 	const others = records.runs
 		.list({ graphId: leaving.graphId, limit: RUNS_SCAN_MAX })
-		.filter((run) => run.name !== leaving.name);
+		.filter((run) => run.name !== leaving.name)
+		// A run on the same thread is this one's past: a resume ends that thread's interrupt (v4-F14).
+		.filter(
+			(run) =>
+				leaving.threadId === undefined || run.threadId !== leaving.threadId,
+		);
 	if (others.some((run) => run.threadStatus === "interrupted"))
 		return "interrupted";
 	if (
@@ -306,6 +311,18 @@ export function graphMarkNow(
 	// D4, D28 (v4-F4): the attach's `new` comes back once a stronger mark ends; the page clears it when the graph is shown
 	if (wasMarkedNew(records, leaving.graphId)) return "new";
 	return null;
+}
+
+/**
+ * The graph's mark as a run of it starts (v4-F14): a row's mark is the graph's whole mark, which the page shows as it
+ * comes, so a start keeps a stronger mark another thread holds (down, interrupted) and is `running` otherwise.
+ */
+export function graphMarkWithRunning(
+	records: Records,
+	starting: { graphId: string; name: string; threadId?: string },
+): GraphMark {
+	const now = graphMarkNow(records, starting);
+	return now === "down" || now === "interrupted" ? now : "running";
 }
 
 /** Whether an attach row marked the graph `new` (whether the person opened it since is the page's to say). */

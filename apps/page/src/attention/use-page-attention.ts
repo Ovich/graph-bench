@@ -6,13 +6,13 @@ import { Attention, type PageAddress, type PageState } from "./page-attention";
 
 /** At most this many rows per `/api/activity` page; the catch-up reads every page (v2-F15). */
 const ACTIVITY_PAGE_MAX = 500;
-/** Where the page remembers, per graph, the newest `new` mark the person saw (the browser's, as the theme is). */
+/** Where the page remembers the graphs whose `new` mark the person saw (the browser's, as the theme is; v2-F15). */
 const NEW_SEEN_KEY = "graph-bench.new-seen";
-const newSeenUpTo = (): Record<string, number> => {
+const storedNewSeen = (): Record<string, true> => {
 	try {
 		return JSON.parse(localStorage.getItem(NEW_SEEN_KEY) ?? "{}") as Record<
 			string,
-			number
+			true
 		>;
 	} catch {
 		return {};
@@ -45,7 +45,11 @@ export function usePageAttention(
 	liveSeq: number,
 	firstGraph?: string,
 ): PageAttention {
-	const [page, setPage] = useState<PageState>({ following: true, marks: {} });
+	const [page, setPage] = useState<PageState>(() => ({
+		following: true,
+		marks: {},
+		newSeen: storedNewSeen(),
+	}));
 	const [rows, setRows] = useState<ActivityRow[]>([]);
 	const readUpTo = useRef<number | null>(null);
 
@@ -69,7 +73,7 @@ export function usePageAttention(
 				setRows((held) => [...held, ...fresh].slice(-ROWS_KEPT));
 				setPage((start) =>
 					catchingUp
-						? Attention.catchUp(start, fresh, newSeenUpTo())
+						? Attention.catchUp(start, fresh)
 						: fresh.reduce(Attention.read, start),
 				);
 			})
@@ -98,19 +102,10 @@ export function usePageAttention(
 		};
 	}, []);
 
-	// A graph shown: its `new` mark is seen up to the newest row read, and stays cleared across a restart (v2-F15).
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each batch of rows read moves what was seen.
+	// The graphs whose `new` the person saw stay seen across a restart (v2-F15).
 	useEffect(() => {
-		const graphId = page.shown?.graphId;
-		const upTo = readUpTo.current;
-		if (!graphId || upTo === null) return;
-		const seen = newSeenUpTo();
-		if ((seen[graphId] ?? 0) >= upTo) return;
-		localStorage.setItem(
-			NEW_SEEN_KEY,
-			JSON.stringify({ ...seen, [graphId]: upTo }),
-		);
-	}, [page.shown?.graphId, rows]);
+		localStorage.setItem(NEW_SEEN_KEY, JSON.stringify(page.newSeen));
+	}, [page.newSeen]);
 
 	const show = (address: PageAddress) =>
 		setPage((state) => Attention.apply(state, { goTo: address }));

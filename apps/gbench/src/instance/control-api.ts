@@ -1,5 +1,6 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
 import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer moves the page (see-graph#D28), when they did not fail or refuse. */
@@ -15,6 +16,32 @@ function addressedGraphAndRun(address: string): {
 	return { graphId: graphId || undefined, run: run || undefined };
 }
 
+/** The command the agent ran, as it would type it (v4-F16): `brief` is the bare `gbench`. */
+function commandOf(verb: VerbName, request: VerbRequest): string {
+	const flags = Object.entries(request.flags).flatMap(([flag, value]) =>
+		value === true
+			? [`--${flag}`]
+			: value === false
+				? []
+				: [`--${flag}`, value],
+	);
+	// A value the CLI read from a file or stdin reaches the instance as text, its path not: named by its flag (v4-F16).
+	const readValues = [
+		...(request.inputText !== undefined && request.flags.input === undefined
+			? ["--input-file", "<file>"]
+			: []),
+		...(request.valueText !== undefined && request.flags.value === undefined
+			? ["--value-file", "<file>"]
+			: []),
+	];
+	return gbenchLine(
+		...(verb === "brief" ? [] : [verb]),
+		...request.args,
+		...flags,
+		...readValues,
+	);
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
@@ -25,6 +52,7 @@ export async function answerVerb(
 		kind: "verb",
 		act: actingVerbs.has(verb) && actingExits.has(answer.exit),
 		...addressedGraphAndRun(answer.address),
+		command: commandOf(verb, request),
 		text: answer.text.split("\n")[0] ?? "",
 	});
 	return answer;

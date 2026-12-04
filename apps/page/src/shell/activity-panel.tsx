@@ -9,10 +9,15 @@ const timeOf = (iso: string) =>
 	new Date(iso).toLocaleTimeString([], { hour12: false });
 
 /** What a row did to the page: an act moves a following page; a mark is set or cleared (see-graph#D28). */
-function effectOf(row: ActivityRow): string {
+function effectOf(row: ActivityRow, newSeen: Record<string, true>): string {
 	const moved = row.act ? "the page goes here" : "";
+	// A `new` the person already saw is no mark, as the sidebar shows it (v4-F14).
+	const seenNew =
+		row.mark === "new" &&
+		row.graphId !== undefined &&
+		newSeen[row.graphId] === true;
 	const marked =
-		row.mark === undefined
+		row.mark === undefined || seenNew
 			? ""
 			: row.mark === null
 				? "mark cleared"
@@ -23,13 +28,32 @@ function effectOf(row: ActivityRow): string {
 /** How a row of each kind reads, decided once by its kind (c1-F23): who wrote it and how its line is shown. */
 const lookByKind: Record<
 	ActivityRow["kind"],
-	{ who: string; whoClass: string; line: (text: string) => string }
+	{
+		who: string;
+		whoClass: string;
+		line: (row: ActivityRow) => string;
+		result: (row: ActivityRow) => string;
+	}
 > = {
-	verb: { who: "agent", whoClass: "ag", line: (text) => `$ gbench · ${text}` },
-	event: { who: "bench", whoClass: "ag bench", line: (text) => text },
+	// A verb row: the command the agent ran, its result the effect (v4-F16, prototype v17's Activity).
+	verb: {
+		who: "agent",
+		whoClass: "ag",
+		line: (row) => `$ ${row.command ?? "gbench"}`,
+		result: (row) => row.text,
+	},
+	event: {
+		who: "bench",
+		whoClass: "ag bench",
+		line: (row) => row.text,
+		result: () => "",
+	},
 };
 
-export function ActivityPanel(props: { rows: ActivityRow[] }) {
+export function ActivityPanel(props: {
+	rows: ActivityRow[];
+	newSeen: Record<string, true>;
+}) {
 	const [open, setOpen] = useState(false);
 	const list = useRef<HTMLDivElement>(null);
 	const last = props.rows[props.rows.length - 1];
@@ -77,8 +101,12 @@ export function ActivityPanel(props: { rows: ActivityRow[] }) {
 							>
 								<span className="p">{timeOf(row.at)}</span>
 								<span className={look.whoClass}>{look.who}</span>
-								<span className="line">{look.line(row.text)}</span>
-								<span className="eff">{effectOf(row)}</span>
+								<span className="line">{look.line(row)}</span>
+								<span className="eff">
+									{[look.result(row), effectOf(row, props.newSeen)]
+										.filter(Boolean)
+										.join(" · ")}
+								</span>
 							</div>
 						);
 					})}

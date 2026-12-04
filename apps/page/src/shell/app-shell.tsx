@@ -127,7 +127,7 @@ export function AppShell() {
 					<NoGraphYet />
 				)}
 			</main>
-			<ActivityPanel rows={rows} />
+			<ActivityPanel rows={rows} newSeen={page.newSeen} />
 		</div>
 	);
 }
@@ -168,6 +168,16 @@ function ServersSummary(props: { servers: AgentServerState[] }) {
 		</span>
 	);
 }
+
+/** A graph's state in a word, beside its name in the sidebar (v4-F15). */
+const graphStateShort: Record<GraphServingState, string> = {
+	up: "up",
+	reloading: "reloading",
+	"cant-reach": "down",
+	unhealthy: "unhealthy",
+	"needs-credentials": "credentials",
+	gone: "gone",
+};
 
 function stateWords(state: GraphServingState, url: string): ReactNode {
 	switch (state) {
@@ -329,6 +339,9 @@ function Sidebar(props: {
 							onClick={() => props.onShow(graph.graph_id)}
 						>
 							<span className="gname">{graph.name}</span>
+							{graph.state && graph.state !== "up" && (
+								<span className="gstate">{graphStateShort[graph.state]}</span>
+							)}
 							{props.marks[graph.graph_id] && (
 								<span
 									className={`gmark ${props.marks[graph.graph_id]}`}

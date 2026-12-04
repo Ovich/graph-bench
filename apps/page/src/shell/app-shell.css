@@ -439,7 +439,7 @@ code.whole {
 }
 .cl {
 	display: grid;
-	grid-template-columns: 70px 54px minmax(0, 1fr) auto;
+	grid-template-columns: 70px 54px minmax(0, 1fr) minmax(0, 40%);
 	gap: 10px;
 	padding: 2px 14px;
 	font: 12px / 20px var(--mono);
@@ -472,6 +472,11 @@ code.whole {
 	background: var(--sel);
 }
 /* A graph whose server is not up (v4-F11, prototype p-states 3). */
-.sb button.g.dim {
-	opacity: 0.5;
+/* Greyed by its state's word and a struck dot, its name kept at 4.5:1 (v4-F15). */
+.sb button.g.dim .gname {
+	color: var(--faint);
+}
+.sb .g .gstate {
+	font: 10.5px var(--sans);
+	color: var(--faint);
 }

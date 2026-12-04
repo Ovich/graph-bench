@@ -14,29 +14,13 @@ export interface PageState {
 	marks: Record<string, GraphMark>;
 	/** The newest act read, where `f` goes. */
 	lastAct?: PageAddress;
+	/** The graphs whose `new` mark the person has seen: a later `new` for them is no mark (D40 (6), v4-F4). */
+	newSeen: Record<string, true>;
 }
 
 interface AttentionOutcome {
 	goTo?: PageAddress;
 	mark?: { graphId: string; mark: GraphMark | null };
-}
-
-/** Strongest first: a graph shows one mark, the strongest (see-graph#D4). */
-const MARK_STRENGTH: Record<GraphMark, number> = {
-	down: 4,
-	interrupted: 3,
-	running: 2,
-	new: 1,
-};
-
-/** The mark a graph keeps: a clear (null) clears; else the stronger of what it had and what came. */
-function strongerMark(
-	held: GraphMark | undefined,
-	came: GraphMark | null,
-): GraphMark | null {
-	if (came === null) return null;
-	if (held === undefined) return came;
-	return MARK_STRENGTH[came] >= MARK_STRENGTH[held] ? came : held;
 }
 
 /** An act moves a following page to its graph and run; an event, or any row on a paused page, only marks. */
@@ -46,7 +30,9 @@ function on(event: ActivityRow, page: PageState): AttentionOutcome {
 	const goTo =
 		event.act && page.following ? { graphId, run: event.run } : undefined;
 	if (event.mark === undefined) return goTo ? { goTo } : {};
-	const mark = strongerMark(page.marks[graphId], event.mark);
+	// A row's mark is the graph's whole mark now, its writer having kept the strongest (D4): shown as it comes (v4-F14).
+	const mark =
+		event.mark === "new" && page.newSeen[graphId] ? null : event.mark;
 	return { ...(goTo ? { goTo } : {}), mark: { graphId, mark } };
 }
 
@@ -58,8 +44,15 @@ function apply(page: PageState, outcome: AttentionOutcome): PageState {
 		else marks[outcome.mark.graphId] = outcome.mark.mark;
 	}
 	const shown = outcome.goTo ?? page.shown;
-	if (shown && marks[shown.graphId] === "new") delete marks[shown.graphId];
-	return { ...page, shown, marks };
+	if (!shown || marks[shown.graphId] !== "new")
+		return { ...page, shown, marks };
+	delete marks[shown.graphId];
+	return {
+		...page,
+		shown,
+		marks,
+		newSeen: { ...page.newSeen, [shown.graphId]: true },
+	};
 }
 
 /** One row read live: its outcome applied, and the newest act kept for `f`. */
@@ -71,20 +64,9 @@ function read(page: PageState, row: ActivityRow): PageState {
 }
 
 /** The rows from before the page opened: they mark, never move it, one by one; then a following page lands on the newest act (v2-F16). */
-function catchUp(
-	page: PageState,
-	rows: ActivityRow[],
-	/** Per graph, the newest seq whose `new` mark the person already saw: not raised again (v2-F15). */
-	newSeenUpTo: Record<string, number> = {},
-): PageState {
+function catchUp(page: PageState, rows: ActivityRow[]): PageState {
 	let state = page;
 	for (const row of rows) {
-		if (
-			row.mark === "new" &&
-			row.graphId &&
-			row.seq <= (newSeenUpTo[row.graphId] ?? 0)
-		)
-			continue;
 		const marked = read({ ...state, following: false }, row);
 		state = { ...marked, following: page.following };
 	}
