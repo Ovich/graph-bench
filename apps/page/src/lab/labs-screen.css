@@ -488,3 +488,30 @@
 	box-shadow: 0 0 0 1px color-mix(in srgb, var(--written) 50%, transparent);
 	border-radius: 2px;
 }
+/* Below v17's stack width the timeline sits above the round panel, full width, and the screen scrolls as one
+   (v2-F7): the panel's header wraps rather than clips. */
+@media (max-width: 1100px) {
+	.labcols {
+		display: block;
+		overflow: auto;
+	}
+	.rounds {
+		overflow: visible;
+		border-right: none;
+		border-bottom: 1px solid var(--line);
+	}
+	.rpane {
+		display: block;
+	}
+	.rphd {
+		flex-wrap: wrap;
+		white-space: normal;
+		overflow: visible;
+	}
+	.rpscroll {
+		overflow: visible;
+	}
+	.rphead {
+		flex-wrap: wrap;
+	}
+}
