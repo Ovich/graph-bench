@@ -1,6 +1,6 @@
 // The Graph tool (see-graph#D26, prototype v17): the graph pane (its xray switch and the run's time on top, the graph as its server
 // draws it with the run's nodes lit, ✓ on those that ran, calls#D22, the playback at its foot) beside the run's summary strip and Tasks.
-import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
+import type { CallRow, RunDetail, RunInterrupt } from "@graph-bench/contracts";
 import { useEffect, useMemo, useState } from "react";
 import { runDurationOf, SummaryStrip } from "../runs";
 import {
@@ -12,6 +12,7 @@ import {
 	type ServedGraph,
 } from "./graph-drawing";
 import { type GraphLayout, layoutOf } from "./graph-layout";
+import { type NodeCalls, nodeCallsOf, nodeCallsWords } from "./node-calls";
 import { PlaybackScrubber } from "./playback-scrubber";
 import { TaskTimeline } from "./task-timeline";
 import type { GraphXray } from "./use-graph-view";
@@ -25,7 +26,13 @@ export function GraphTool(props: {
 	resumedFrom?: RunDetail["interrupt"];
 	xray: GraphXray;
 	onXray: (xray: GraphXray) => void;
+	/** The run's calls rows: each node card's calls and tokens (calls#D36). */
+	callRows: CallRow[];
 }) {
+	const nodeCalls = useMemo(
+		() => nodeCallsOf(props.callRows),
+		[props.callRows],
+	);
 	const moments = useMemo(
 		() => (props.run ? playbackMomentsOf(props.run) : []),
 		[props.run],
@@ -106,7 +113,11 @@ export function GraphTool(props: {
 							The run below is from the records.
 						</div>
 					) : laid ? (
-						<GraphPictureSvg layout={laid.layout} states={states} />
+						<GraphPictureSvg
+							layout={laid.layout}
+							states={states}
+							nodeCalls={nodeCalls}
+						/>
 					) : (
 						<div className="empty">drawing the graph…</div>
 					)}
@@ -193,6 +204,7 @@ function InterruptPanel(props: { run: RunDetail }) {
 }
 
 function GraphPictureSvg(props: {
+	nodeCalls: Map<string, NodeCalls>;
 	layout: GraphLayout;
 	states?: Map<string, string | undefined>;
 }) {
@@ -269,13 +281,30 @@ function GraphPictureSvg(props: {
 						/>
 						<text
 							x={node.x + node.width / 2}
-							y={node.y + node.height / 2 + 4}
+							y={
+								node.y +
+								node.height / 2 +
+								(props.nodeCalls.has(node.id) ? -2 : 4)
+							}
 							textAnchor="middle"
 						>
 							{node.isTerminal ? node.label.replaceAll("_", "") : node.label}
 							{(props.states ? props.states.get(node.id) : node.state) ===
 								"ran" && <tspan className="ran-mark"> ✓</tspan>}
 						</text>
+						{props.nodeCalls.get(node.id) && (
+							<text
+								className="node-calls"
+								data-testid={`node-calls-${node.id}`}
+								x={node.x + node.width / 2}
+								y={node.y + node.height / 2 + 13}
+								textAnchor="middle"
+							>
+								{nodeCallsWords(
+									props.nodeCalls.get(node.id) ?? { calls: 0, tokens: 0 },
+								)}
+							</text>
+						)}
 					</g>
 				))}
 		</svg>

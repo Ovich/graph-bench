@@ -4,6 +4,9 @@ import type { DrawnNode, GraphPicture } from "./graph-drawing";
 
 const elk = new ELK();
 const NODE_HEIGHT = 32;
+/** A node that may run gets a second line, its calls and tokens (calls#D36): taller, and wide enough for it. */
+const CARD_HEIGHT = 46;
+const CARD_MIN_WIDTH = 132;
 const CHAR_WIDTH = 7.5;
 const NODE_PADDING_X = 28;
 const GROUP_PADDING = "[top=30,left=14,bottom=14,right=14]";
@@ -49,8 +52,13 @@ export async function layoutOf(picture: GraphPicture): Promise<GraphLayout> {
 				}
 			: {
 					id: node.id,
-					width: node.label.length * CHAR_WIDTH + NODE_PADDING_X,
-					height: NODE_HEIGHT,
+					width: node.isTerminal
+						? node.label.length * CHAR_WIDTH + NODE_PADDING_X
+						: Math.max(
+								node.label.length * CHAR_WIDTH + NODE_PADDING_X,
+								CARD_MIN_WIDTH,
+							),
+					height: node.isTerminal ? NODE_HEIGHT : CARD_HEIGHT,
 				};
 	};
 	const known = new Set(picture.nodes.map((node) => node.id));

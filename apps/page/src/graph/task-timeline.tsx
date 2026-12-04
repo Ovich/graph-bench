@@ -53,6 +53,7 @@ export function TaskTimeline(props: { run: RunDetail }) {
 						))}
 				</div>
 			))}
+			<RunCheckpoints run={props.run} />
 		</div>
 	);
 }
@@ -90,5 +91,41 @@ function TaskRow(props: {
 				/>
 			</span>
 		</div>
+	);
+}
+
+const clockOf = (iso: string) =>
+	new Date(iso).toLocaleTimeString([], { hour12: false });
+
+/** The run's checkpoints as the records hold them, disclosed under Tasks (calls#D36; sprint 2's `--checkpoints` lens). */
+function RunCheckpoints(props: { run: RunDetail }) {
+	const { checkpoints } = props.run;
+	if (checkpoints.length === 0) return null;
+	return (
+		<details className="tl-checkpoints" data-testid="run-checkpoints">
+			<summary>
+				Checkpoints <span className="f">{checkpoints.length}</span>
+			</summary>
+			<table>
+				<thead>
+					<tr>
+						<th>at</th>
+						<th>ns</th>
+						<th className="r">step</th>
+						<th>checkpoint</th>
+					</tr>
+				</thead>
+				<tbody>
+					{checkpoints.map((checkpoint) => (
+						<tr key={`${checkpoint.namespace}|${checkpoint.checkpointId}`}>
+							<td>{clockOf(checkpoint.createdAt)}</td>
+							<td>{checkpoint.namespace || "·"}</td>
+							<td className="r">{checkpoint.step}</td>
+							<td className="f">{checkpoint.checkpointId.slice(0, 20)}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</details>
 	);
 }

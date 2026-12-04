@@ -238,3 +238,36 @@
 .graph-picture .ran-mark {
 	fill: var(--ok);
 }
+.graph-picture .node text.node-calls {
+	font: 400 10.5px var(--mono);
+	fill: var(--faint);
+}
+/* Tasks' Checkpoints, disclosed under the timeline (calls#D36, prototype v17 a-run). */
+.tl-checkpoints {
+	margin-top: 12px;
+	font: 12px var(--sans);
+}
+.tl-checkpoints summary {
+	cursor: pointer;
+	color: var(--mute);
+}
+.tl-checkpoints table {
+	width: 100%;
+	border-collapse: collapse;
+	margin-top: 6px;
+	font: 11.5px var(--mono);
+}
+.tl-checkpoints th {
+	text-align: left;
+	font: 500 11px var(--sans);
+	color: var(--faint);
+	padding: 3px 6px;
+}
+.tl-checkpoints td {
+	padding: 3px 6px;
+	border-top: 1px solid var(--line);
+	color: var(--ink);
+}
+.tl-checkpoints .r {
+	text-align: right;
+}

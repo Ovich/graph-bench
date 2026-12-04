@@ -139,6 +139,7 @@ export function AppShell() {
 							tool={tool}
 							graph={
 								<GraphTool
+									callRows={calls.rows}
 									served={view.served}
 									structureProblem={view.structureProblem}
 									run={shownRun}
