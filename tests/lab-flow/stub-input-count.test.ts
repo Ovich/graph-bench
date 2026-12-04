@@ -68,6 +68,25 @@ const system = [
 	},
 ];
 
+const CAPTURE_LIMIT_MS = 5_000;
+
+/** The capture's lines once it holds `count` (the stand-in appends a request's line after its answer ends). */
+async function capturedLines(count: number): Promise<{ tools: unknown }[]> {
+	const end = Date.now() + CAPTURE_LIMIT_MS;
+	for (;;) {
+		const lines = readFileSync(join(capture, "calls.jsonl"), "utf8")
+			.trim()
+			.split(/\r?\n/)
+			.map((line) => JSON.parse(line));
+		if (lines.length >= count) return lines;
+		if (Date.now() > end)
+			throw new Error(
+				`the capture holds ${lines.length} lines after ${CAPTURE_LIMIT_MS} ms, not ${count}`,
+			);
+		await Bun.sleep(50);
+	}
+}
+
 async function inputOf(request: object): Promise<number> {
 	const answer = await fetch(`${base}/v1/messages`, {
 		method: "POST",
@@ -115,10 +134,7 @@ test("a send without the call's tools counts less by the tools' tokens, and the 
 	const withTools = await inputOf({ tools: [tool], system, messages });
 	const without = await inputOf({ system, messages });
 	expect(withTools - without).toBe(Math.ceil(JSON.stringify(tool).length / 4));
-	const lines = readFileSync(join(capture, "calls.jsonl"), "utf8")
-		.trim()
-		.split("\n")
-		.map((line) => JSON.parse(line));
+	const lines = await capturedLines(4);
 	expect(lines.at(-2).tools).toEqual([tool]);
 	expect(lines.at(-1).tools).toBeNull();
 });
