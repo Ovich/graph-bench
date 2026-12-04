@@ -1,4 +1,5 @@
 // The `run`, `wait` and `resume` verbs (D14–D21): resolve what was typed, call the instance's runs, render the outcome.
+
 import {
 	EXIT,
 	resumeLineOf,
@@ -6,6 +7,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
+import { Calls, countsLine } from "../calls";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -178,7 +180,12 @@ function waitAnswer(
 		.list(run)
 		.filter((task) => task.namespace === "")
 		.map((task) => task.node);
-	const ran = nodes.length ? `\n  nodes: ${nodes.join(" → ")}` : "";
+	// calls#D19, D34: a run that ended counts its calls, none included
+	const ended =
+		outcome === "success" || outcome === "error" || outcome === "interrupted";
+	const ran = `${nodes.length ? `\n  nodes: ${nodes.join(" → ")}` : ""}${
+		ended ? `\n  ${countsLine(Calls.summary(context, run))}` : ""
+	}`;
 	const threadRef = `${run.graphId}/thread:${row?.threadId ?? ""}`;
 	const lines: Record<WaitOutcome, () => { text: string; next: string[] }> = {
 		success: () => ({

@@ -1,5 +1,6 @@
 // The runs of one folder (plan §3 runs): start, resume and wait on the bench's runs, observe the others (D19),
 // rejoin at start the ones recorded running (D17). Writes the records; the verbs render.
+
 import { EXIT, type RunStatus } from "@graph-bench/contracts";
 import {
 	type PendingInterrupt,
@@ -12,6 +13,7 @@ import {
 	type StreamPart,
 	Threads,
 } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
@@ -384,6 +386,7 @@ export class FolderRuns {
 		const finish = async () => {
 			await this.followed.end(server, followed);
 			await this.recordHistory(server, followed);
+			await Calls.fromState(this.context, followed, server);
 		};
 		if (ended) {
 			await finish();
@@ -392,7 +395,8 @@ export class FolderRuns {
 		const stream = RunStream.join(server, run.thread_id, run.run_id);
 		void this.followed
 			.follow(server, followed, stream)
-			.then(() => this.recordHistory(server, followed));
+			.then(() => this.recordHistory(server, followed))
+			.then(() => Calls.fromState(this.context, followed, server));
 	}
 
 	/** An outside run's root nodes, read from the thread's history at its end (D19). */

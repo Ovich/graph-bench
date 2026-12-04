@@ -2,6 +2,7 @@
 
 import { EXIT, resumeLineOf } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
@@ -19,6 +20,7 @@ import {
 	CHARS_PER_TOKEN,
 	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
+	SPRINT_OF_CALL_LABS,
 	SPRINT_OF_COST_CACHE,
 	SPRINT_OF_FORM,
 } from "./consts";
@@ -234,14 +236,19 @@ function runAnswer(
 	if (typeof flags.read === "string")
 		for (const path of flags.read.split(","))
 			lines.push(readLine(row.values, path));
+	// calls#D19: the run's calls after sprint 2's lines, their `next:` after its wait or resume
+	const calls = Calls.show(context, address);
+	if (calls.text) lines.push(calls.text);
 	const text = lines.join("\n");
 	const threadRef = `${run.graphId}/thread:${row.threadId}`;
-	const next =
+	const runNext =
 		row.threadStatus === "interrupted" && row.interrupt
 			? [resumeLineOf(threadRef, row.interrupt)]
 			: row.status === "running"
 				? [gbenchLine("wait", address)]
-				: [gbenchLine("show", run.graphId)];
+				: [];
+	const next = [...runNext, ...calls.next];
+	if (next.length === 0) next.push(gbenchLine("show", run.graphId));
 	return aboutAddress(
 		context,
 		answerOf(context, "run", text, next, 0, { run: row, tasks }),
@@ -249,12 +256,13 @@ function runAnswer(
 	);
 }
 
-/** The sprint that builds a show form not built yet (D22, G1-D21, R20): calls 3, cost and cache 4, labs 5, experiments 6. */
+/** The sprint that builds a show form not built yet (D22, G1-D21, R20): cost and cache 4, labs 5, experiments 6. */
 function laterSprintOf(
 	typed: string,
 	flags: Record<string, string | boolean>,
 ): number | undefined {
 	if (flags.cost || flags.cache) return SPRINT_OF_COST_CACHE;
+	if (flags["up-to"] || flags.find) return SPRINT_OF_CALL_LABS;
 	const kind = /(?:^|\/)(call|block|lens|lab|variant|experiment):/.exec(
 		typed,
 	)?.[1];
@@ -296,7 +304,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 	const address = runAddressOf(typed);
 	if (address.kind === "interrupted") return interruptedAnswer(runs, context);
 	if (address.kind === "inside-run") {
-		// D22: what is inside a run (its calls) comes in sprint 3; the run itself must exist (v1-F4)
+		// calls#D19: a call or a block of a run the records hold (v1-F4)
 		const run = runOfAddress(
 			runs,
 			context,
@@ -304,13 +312,19 @@ const showAnswer: VerbHandler = async (context, request) => {
 			`${address.graphId}/${address.run}`,
 		);
 		if ("exit" in run) return run;
-		return answerOf(
-			context,
-			"show",
-			`not yet: sprint ${SPRINT_OF_FORM.call}`,
-			[gbenchLine("show", `${run.graphId}/${run.name}`)],
-			EXIT.refused,
-		);
+		const inside = typed
+			.replace(/^gbench:\/\/[^/]+\//, "")
+			.split("/")
+			.slice(2)
+			.join("/");
+		return Calls.show(context, `${run.graphId}/${run.name}/${inside}`, {
+			...(typeof request.flags.read === "string"
+				? { read: request.flags.read }
+				: {}),
+			...(typeof request.flags.max === "string"
+				? { max: Number(request.flags.max) }
+				: {}),
+		});
 	}
 	if (address.kind === "graph") {
 		const answer = request.flags["input-example"]

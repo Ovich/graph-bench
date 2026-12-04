@@ -1,2 +1,5 @@
 /** How long doctor tries each server, all loopback hosts included. */
 export const DOCTOR_CONNECT_TIMEOUT_MS = 3_000;
+/** What the bench can't see of a run's calls (calls#D20, PD105). */
+export const CALLS_NOT_SEEN_LINE =
+	"calls: model calls made outside LangChain (a provider's SDK called in a node) can't be seen; the node's duration is all the bench has of them";

@@ -6,6 +6,7 @@ import type {
 	RunDetail,
 	RunSummary,
 } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import type { Records, RunRow } from "../records";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -32,7 +33,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		byBench: run.byBench,
 		startedAt: run.startedAt,
 		endedAt: run.endedAt,
-		...records.calls.countsOf(run),
+		...Calls.summary({ records }, run),
 	};
 }
 
@@ -110,6 +111,31 @@ export function runDetailResponse(
 		worktree: run.worktree,
 		commit: run.commit,
 	};
+	return Response.json(detail);
+}
+
+type CallsParams = { graphId?: string; run?: string; call?: string };
+
+/** `GET /api/runs/:graphId/:run/calls`: the run's calls in run order (calls#D23). */
+export function callsResponse(records: Records, params: CallsParams): Response {
+	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
+	if (!records.runs.get(run))
+		return new Response(`no run ${run.graphId}/${run.name}`, { status: 404 });
+	return Response.json(Calls.rows({ records }, run));
+}
+
+/** `GET /api/runs/:graphId/:run/calls/:call`: model call `0001`… whole (calls#D23). */
+export function callDetailResponse(
+	records: Records,
+	params: CallsParams,
+): Response {
+	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
+	const n = /^\d+$/.test(params.call ?? "") ? Number(params.call) : Number.NaN;
+	const detail = Number.isNaN(n) ? null : Calls.detail({ records }, run, n);
+	if (!detail)
+		return new Response(`no call ${run.graphId}/${run.name}/${params.call}`, {
+			status: 404,
+		});
 	return Response.json(detail);
 }
 

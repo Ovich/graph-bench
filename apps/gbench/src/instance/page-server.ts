@@ -14,6 +14,8 @@ import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 import { answerVerb } from "./control-api";
 import {
 	activityResponse,
+	callDetailResponse,
+	callsResponse,
 	liveResponse,
 	runDetailResponse,
 	runsResponse,
@@ -123,6 +125,14 @@ export function servePage(options: PageServerOptions) {
 					request.params.graphId ?? "",
 					request.params.run ?? "",
 				),
+			),
+			"/api/runs/:graphId/:run/calls": forPage(
+				(request: Bun.BunRequest<string>) =>
+					callsResponse(records, request.params),
+			),
+			"/api/runs/:graphId/:run/calls/:call": forPage(
+				(request: Bun.BunRequest<string>) =>
+					callDetailResponse(records, request.params),
 			),
 			"/api/graphs/:graphId/structure": forPage(
 				async (request: Bun.BunRequest<string>) => {

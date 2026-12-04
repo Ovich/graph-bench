@@ -1,0 +1,13 @@
+/** What a call's parameters can't say: LangChain's stream does not carry them (calls#D2, #D14). */
+export const NOT_IN_STREAM = ["tools", "tool_choice", "thinking or effort"];
+/** show's output, about 2k tokens of four characters (calls#D6, #D19). */
+export const SHOW_CHARS_DEFAULT = 8_000;
+export const CHARS_PER_TOKEN = 4;
+/** A tool's output or a custom event's data, cut, in a row. */
+export const PREVIEW_CHARS = 80;
+/** A call's number, `0001` (calls#D11). */
+export const CALL_NUMBER_DIGITS = 4;
+/** The most checkpoints read from an outside run's history (calls#D18). */
+export const HISTORY_STATES_MAX = 200;
+/** A call still answering when its run ended without an error (calls#D17). */
+export const END_NOT_SEEN = "its end was not seen by the bench";

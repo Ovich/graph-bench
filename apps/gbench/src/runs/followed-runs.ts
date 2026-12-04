@@ -10,6 +10,7 @@ import {
 	type StreamPart,
 	Threads,
 } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
 import type { Records } from "../records";
 import {
 	ACTIVITY_LOOKBACK,
@@ -224,12 +225,17 @@ export class FollowedRuns {
 		const reading = new StreamReading(this.records, run, () =>
 			this.now().toISOString(),
 		);
+		// calls#D9: the bench's own runs carry `events`; an outside run's calls are read from its state at its end
+		const calls = run.byBench
+			? Calls.follow({ records: this.records }, run)
+			: undefined;
 		let stream: AsyncIterable<StreamPart> = firstStream;
 		for (let rejoins = 0; ; rejoins++) {
 			try {
 				for await (const part of stream) {
 					this.partsByRun.set(key, (this.partsByRun.get(key) ?? 0) + 1);
 					reading.take(part);
+					calls?.part(part, this.now().getTime());
 				}
 			} catch {
 				// the stream dropped: its end is read from the thread below, else it is joined again
@@ -266,6 +272,11 @@ export class FollowedRuns {
 			...(ending.status === "error" && streamError
 				? { error: streamError }
 				: {}),
+		});
+		// calls#D17: what still answers when the run ended fails, with the run's error when it failed
+		Calls.follow({ records: this.records }, run).end({
+			status: ending.status,
+			...(streamError ? { error: streamError } : {}),
 		});
 		this.records.activity.add({
 			kind: "event",
