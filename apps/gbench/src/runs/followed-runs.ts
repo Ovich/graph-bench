@@ -2,6 +2,7 @@
 // and at its end what the thread says (status, interrupt), so a verb only reads the records and waits.
 import type { GraphMark, RunStatus } from "@graph-bench/contracts";
 import {
+	payloadOf,
 	pendingInterruptOf,
 	RunStream,
 	type ServerConnection,
@@ -174,7 +175,9 @@ export async function runEndingOf(
 			interrupt: {
 				kind: pending.kind,
 				node: pending.node,
-				...(pending.kind === "dynamic" ? { payload: pending.value } : {}),
+				...(payloadOf(pending) === undefined
+					? {}
+					: { payload: payloadOf(pending) }),
 			},
 		};
 	return {

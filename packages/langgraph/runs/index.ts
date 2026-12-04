@@ -317,6 +317,16 @@ export function pendingInterruptOf(
 	return node === undefined ? undefined : { kind: "static", node };
 }
 
+/** What a waiting thread asks: a dynamic interrupt's value; a static one asks nothing. */
+export function payloadOf(interrupt: PendingInterrupt): unknown {
+	switch (interrupt.kind) {
+		case "dynamic":
+			return interrupt.value;
+		case "static":
+			return undefined;
+	}
+}
+
 /** How a run resumes an interrupt (#1128): a `Command` carrying the answer for a dynamic one, `input: null` for a static one. */
 export function resumeStartOf(
 	interrupt: PendingInterrupt,

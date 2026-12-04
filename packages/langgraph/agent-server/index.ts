@@ -254,6 +254,38 @@ async function graphs(connection: ServerConnection): Promise<Graph[]> {
 	return [...byGraphId.values()];
 }
 
+/** A server that answered without being healthy: told at once, and named as the one host tried (v1-F9). */
+function answered(why: Unreachable["why"]): boolean {
+	return why === "unhealthy" || why === "not-agent-server";
+}
+
+type RoundOutcome =
+	| { kind: "connected"; connected: Connected }
+	| { kind: "down"; why: Unreachable["why"]; answeredAt?: string };
+
+/** One round over the candidates: the first that connects, else the most telling reason (`whyRank`). */
+async function bestOutcome(
+	candidates: string[],
+	headers: Record<string, string>,
+): Promise<RoundOutcome> {
+	let best: RoundOutcome & { kind: "down" } = { kind: "down", why: "refused" };
+	for (const url of candidates) {
+		const outcome = await tryCandidate({ url, headers });
+		if (outcome.kind === "connected")
+			return {
+				kind: "connected",
+				connected: connectedTo(outcome.info, headers),
+			};
+		if (whyRank[outcome.why] > whyRank[best.why])
+			best = {
+				kind: "down",
+				why: outcome.why,
+				...(answered(outcome.why) ? { answeredAt: url } : {}),
+			};
+	}
+	return best;
+}
+
 async function connect(
 	urlOrPort: string,
 	opts: { timeoutMs?: number; headers?: Record<string, string> } = {},
@@ -261,23 +293,16 @@ async function connect(
 	const headers = opts.headers ?? {};
 	const candidates = candidateUrls(urlOrPort);
 	const deadline = performance.now() + (opts.timeoutMs ?? CONNECT_TIMEOUT_MS);
-	let why: Unreachable["why"] = "refused";
-	/** The host that answered without being healthy: the only one worth naming as tried (v1-F9). */
-	let answeredAt: string | undefined;
+	let round: RoundOutcome & { kind: "down" } = { kind: "down", why: "refused" };
 	do {
-		for (const url of candidates) {
-			const outcome = await tryCandidate({ url, headers });
-			if (outcome.kind === "connected")
-				return connectedTo(outcome.info, headers);
-			if (whyRank[outcome.why] > whyRank[why]) {
-				why = outcome.why;
-				if (why === "unhealthy" || why === "not-agent-server") answeredAt = url;
-			}
-		}
-		// A server that answered without being healthy is told at once; only silence is retried.
-		if (why === "not-agent-server" || why === "unhealthy") break;
+		const outcome = await bestOutcome(candidates, headers);
+		if (outcome.kind === "connected") return outcome.connected;
+		round = outcome;
+		// only silence is retried
+		if (answered(round.why)) break;
 		await Bun.sleep(RETRY_PAUSE_MS);
 	} while (performance.now() < deadline);
+	let why = round.why;
 	const first = candidates[0];
 	if (
 		why !== "unhealthy" &&
@@ -285,7 +310,11 @@ async function connect(
 		(await answersOnOtherScheme({ url: first, headers }))
 	)
 		why = "scheme-mismatch";
-	return { ok: false, tried: answeredAt ? [answeredAt] : candidates, why };
+	return {
+		ok: false,
+		tried: round.answeredAt ? [round.answeredAt] : candidates,
+		why,
+	};
 }
 
 /** One liveness check of a known connection, no retry and no other host: a watch's tick. */

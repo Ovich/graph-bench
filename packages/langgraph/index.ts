@@ -14,6 +14,7 @@ export {
 } from "./agent-server";
 export {
 	type PendingInterrupt,
+	payloadOf,
 	pendingInterruptOf,
 	type Run,
 	type RunStart,
