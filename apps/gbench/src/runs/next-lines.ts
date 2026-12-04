@@ -1,7 +1,7 @@
 // `next:` lines that run as printed in sh, PowerShell 7 and Windows PowerShell 5.1 (D15).
 
 /** A value starting with `@` single-quoted, so PowerShell does not splat it. */
-export function shellValue(value: string): string {
+function shellValue(value: string): string {
 	return value.startsWith("@") ? `'${value}'` : value;
 }
 

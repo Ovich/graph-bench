@@ -9,7 +9,6 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
-import { DEFAULT_SERVER } from "./consts";
 import {
 	nextReachability,
 	type ProbeOutcome,
@@ -50,9 +49,9 @@ export interface DiscoveryRecords {
 	};
 }
 
-export type GraphReachability = Reachability["kind"] | "gone";
+type GraphReachability = Reachability["kind"] | "gone";
 
-export interface AttachedGraph {
+interface AttachedGraph {
 	graphId: string;
 	url: string;
 	language: ServerInfo["language"];
@@ -414,8 +413,6 @@ export class AttachedServers {
 		return this.serverUrls().length === 0;
 	}
 }
-
-export const defaultServer = DEFAULT_SERVER;
 
 /** The mark a reachability change sets on its graphs (D12, D28): down, cleared when it answers, none while reloading. */
 function markOf(next: Reachability): GraphMark | null | undefined {

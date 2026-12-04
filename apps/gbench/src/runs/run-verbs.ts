@@ -8,7 +8,15 @@ import {
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
-import type { InstanceContext, VerbHandler } from "../lib/verb-handler";
+import type {
+	VerbContext,
+	VerbHandler as VerbHandlerOf,
+} from "../lib/verb-handler";
+import type { Records } from "../records";
+
+type InstanceContext = VerbContext<Records>;
+type VerbHandler = VerbHandlerOf<Records>;
+
 import { closestName } from "../lib/verb-table";
 import {
 	RUN_WAIT_S,

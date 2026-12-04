@@ -13,8 +13,11 @@ import {
 	Threads,
 } from "@graph-bench/langgraph";
 import { type AttachedGraphs, Discovery } from "../discovery";
-import type { InstanceContext } from "../lib/verb-handler";
+import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
+
+type InstanceContext = VerbContext<Records>;
+
 import {
 	BENCH_STARTER,
 	BENCH_STREAM_MODES,

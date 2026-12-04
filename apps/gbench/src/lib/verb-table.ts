@@ -3,7 +3,7 @@
 import type { VerbName } from "@graph-bench/contracts";
 
 /** `switch` takes no value; `text` takes the next argument. */
-export type FlagKind = "switch" | "text";
+type FlagKind = "switch" | "text";
 
 export interface VerbEntry {
 	verb: string;
@@ -23,7 +23,7 @@ const JSON_RULES = [
 	'  --value text that is not JSON is taken as a JSON string: --value yes is "yes".',
 ].join("\n");
 
-export const verbTable: VerbEntry[] = [
+const verbTable: VerbEntry[] = [
 	{
 		verb: "",
 		usage:
@@ -145,7 +145,7 @@ export interface ParsedCommand {
 }
 
 /** Why a command was refused, and the line to try instead. */
-export interface CommandRefusal {
+interface CommandRefusal {
 	refused: string;
 	instead: string;
 }

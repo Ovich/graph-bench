@@ -133,7 +133,7 @@ function endingMark(
 	}
 }
 
-export type RunEnding = {
+type RunEnding = {
 	status: RunStatus;
 	threadStatus: string;
 	text: string;

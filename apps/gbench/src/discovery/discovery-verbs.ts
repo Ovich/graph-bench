@@ -6,7 +6,15 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
-import type { InstanceContext, VerbHandler } from "../lib/verb-handler";
+import type {
+	VerbContext,
+	VerbHandler as VerbHandlerOf,
+} from "../lib/verb-handler";
+import type { Records } from "../records";
+
+type InstanceContext = VerbContext<Records>;
+type VerbHandler = VerbHandlerOf<Records>;
+
 import {
 	type AttachedServers,
 	type AttachOutcome,

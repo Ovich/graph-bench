@@ -29,16 +29,16 @@ export class RecordsTooNew extends Error {
 	}
 }
 
-export type ServerLanguage = "js" | "python";
+type ServerLanguage = "js" | "python";
 
-export interface ServerRow {
+interface ServerRow {
 	url: string;
 	language: ServerLanguage;
 	state: ReachabilityState;
 	since: string;
 }
 
-export interface GraphRow {
+interface GraphRow {
 	graphId: string;
 	url: string;
 	language: ServerLanguage;
@@ -46,7 +46,7 @@ export interface GraphRow {
 	since: string;
 }
 
-export interface RunRef {
+interface RunRef {
 	graphId: string;
 	name: string;
 }
@@ -70,10 +70,10 @@ export interface RunRow extends RunRef {
 	lastEventId?: string;
 }
 
-export type RunCreation = Omit<RunRow, "status" | "startedAt"> &
+type RunCreation = Omit<RunRow, "status" | "startedAt"> &
 	Partial<Pick<RunRow, "status" | "startedAt">>;
 
-export type RunChange = Partial<
+type RunChange = Partial<
 	Pick<
 		RunRow,
 		| "status"
@@ -86,9 +86,9 @@ export type RunChange = Partial<
 	>
 >;
 
-export type ActivityEntry = Omit<ActivityRow, "seq" | "at">;
+type ActivityEntry = Omit<ActivityRow, "seq" | "at">;
 
-export interface RecordsOptions {
+interface RecordsOptions {
 	/** The records' time, injected so a test can pin it. */
 	clock: () => Date;
 	/** Where `.graph-bench` lives; the user's home by default. */
@@ -381,7 +381,7 @@ function readsOf(database: Database, folder: string) {
 	};
 }
 
-export type RecordsReader = ReturnType<typeof readsOf>;
+type RecordsReader = ReturnType<typeof readsOf>;
 
 function open(folder: string, options: RecordsOptions) {
 	const path = recordsPath(folder, options.home ?? homedir());

@@ -1,6 +1,6 @@
 // A `text/event-stream` read into its events, lines ended by CRLF, LF or CR (the SSE spec; JS and Python servers differ).
 
-export interface ServerSentEvent {
+interface ServerSentEvent {
 	id?: string;
 	event: string;
 	data: string;

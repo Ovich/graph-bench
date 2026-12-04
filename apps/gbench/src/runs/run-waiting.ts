@@ -10,7 +10,7 @@ export type WaitOutcome =
 	| "no-progress"
 	| "unreachable";
 
-export interface WaitedRun {
+interface WaitedRun {
 	status(): RunStatus | undefined;
 	parts(): number;
 	unreachable(): boolean;

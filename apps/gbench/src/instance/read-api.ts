@@ -14,7 +14,7 @@ import {
 	NEWEST_RUNS_SIZE,
 } from "./consts";
 
-export interface ReadApiOptions {
+interface ReadApiOptions {
 	records: Records;
 	instance: InstanceState["instance"];
 }

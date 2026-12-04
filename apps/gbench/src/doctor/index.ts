@@ -30,7 +30,7 @@ export type ServerFinding =
 			why: Unreachable["why"];
 	  };
 
-export interface DoctorServer {
+interface DoctorServer {
 	finding: ServerFinding;
 	/** The running instance's own state of this server when it differs from doctor's (only it can say reloading). */
 	instanceSays?: string;

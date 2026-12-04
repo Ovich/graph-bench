@@ -1,7 +1,7 @@
 // What a run is given (D15, D16): the input from JSON, a file, stdin, `@last` or `@example`; a resume's value.
 import { SCHEMA_DEPTH_MOST } from "./consts";
 
-export type Parsed = { ok: true; value: unknown } | { ok: false; why: string };
+type Parsed = { ok: true; value: unknown } | { ok: false; why: string };
 
 /** Text read from a file or stdin, its UTF-8 BOM skipped (D40 (9)), parsed as JSON. */
 export function jsonOf(text: string): Parsed {

@@ -1,7 +1,5 @@
 // Run names and addresses (D14): `--label` or `r<n>` per graph; `<graph_id>/<run>`, `@last`, `thread:<id>`.
 
-export type LabelRefusal = { refused: string };
-
 /** A label is refused when it could be read as something else: a number, `r<digits>`, a graph_id, `@…`. */
 export function labelRefusal(
 	label: string,
@@ -31,7 +29,7 @@ export function nextRunName(takenNames: string[]): string {
 	return `r${Math.max(0, ...numbers) + 1}`;
 }
 
-export type RunAddress =
+type RunAddress =
 	| { kind: "run"; graphId: string; run: string }
 	| { kind: "last"; graphId?: string }
 	| { kind: "thread"; graphId: string; threadId: string }

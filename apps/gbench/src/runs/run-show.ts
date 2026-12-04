@@ -4,7 +4,15 @@ import { EXIT, resumeLineOf } from "@graph-bench/contracts";
 import type { GraphDrawing } from "@graph-bench/langgraph";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
-import type { InstanceContext, VerbHandler } from "../lib/verb-handler";
+import type {
+	VerbContext,
+	VerbHandler as VerbHandlerOf,
+} from "../lib/verb-handler";
+import type { Records } from "../records";
+
+type InstanceContext = VerbContext<Records>;
+type VerbHandler = VerbHandlerOf<Records>;
+
 import type { RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,

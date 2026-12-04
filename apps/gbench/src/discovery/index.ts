@@ -9,10 +9,8 @@ import {
 import { type AttachedServers, openDiscovery } from "./attached-servers";
 
 export type {
-	AttachedGraph,
 	AttachOutcome,
 	DiscoveryRecords,
-	GraphReachability,
 	ServerView,
 } from "./attached-servers";
 export { AUTH_ENV, DEFAULT_SERVER, SERVER_WATCH_EVERY_MS } from "./consts";

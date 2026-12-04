@@ -2,10 +2,16 @@
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbName } from "@graph-bench/contracts";
 import { attachVerb, briefVerb } from "../discovery";
-import type { VerbHandler } from "../lib/verb-handler";
+import type {
+	VerbContext,
+	VerbHandler as VerbHandlerOf,
+} from "../lib/verb-handler";
+import type { Records } from "../records";
 import { resumeVerb, runVerb, showVerb, waitVerb } from "../runs";
 
-export type { InstanceContext, VerbHandler } from "../lib/verb-handler";
+/** The context and handler of this instance's verbs: lib/'s, fixed with the folder's records. */
+export type InstanceContext = VerbContext<Records>;
+export type VerbHandler = VerbHandlerOf<Records>;
 
 export const verbRoutes: Record<VerbName, VerbHandler> = {
 	brief: briefVerb,

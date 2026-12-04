@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const UTF8_BOM = "\uFEFF";
 
 /** A file or stdin that begins with a UTF-8 byte order mark (Windows PowerShell 5.1 writes one) reads without it. */
-export function withoutByteOrderMark(text: string): string {
+function withoutByteOrderMark(text: string): string {
 	return text.startsWith(UTF8_BOM) ? text.slice(UTF8_BOM.length) : text;
 }
 
