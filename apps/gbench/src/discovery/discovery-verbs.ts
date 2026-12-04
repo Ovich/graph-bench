@@ -213,9 +213,12 @@ function briefText(servers: ServerView[]): string {
 export const briefVerb: VerbHandler = async (context, request) => {
 	const discovery = discoveryOf(context);
 	const url = request.args[0];
+	// v3-F16: a bare `gbench <url>` says what it attached, before the brief
+	let attachedText: string | undefined;
 	if (url !== undefined) {
 		const attached = attachAnswer(context, url, await discovery.attach(url));
 		if (attached.exit !== 0) return attached;
+		attachedText = attached.text;
 	} else if (discovery.isEmpty()) {
 		const tried = await discovery.attach(DEFAULT_SERVER);
 		if (tried.kind !== "attached")
@@ -251,6 +254,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 				? [`gbench run ${firstGraph} --input '@example'`]
 				: [];
 	const text = [
+		...(attachedText ? [attachedText] : []),
 		briefText(servers),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]

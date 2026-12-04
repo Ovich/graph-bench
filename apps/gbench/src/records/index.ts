@@ -436,6 +436,10 @@ function open(folder: string, options: RecordsOptions) {
 			...reads.servers,
 			upsert: (server: Omit<ServerRow, "since">) =>
 				upsertState("servers", server.url, server),
+			/** A server no graph is attached from any more is not kept (see-graph#D1, v4-F2). */
+			remove: (url: string) => {
+				database.run("DELETE FROM servers WHERE url = ?", [url]);
+			},
 		},
 		graphs: {
 			...reads.graphs,

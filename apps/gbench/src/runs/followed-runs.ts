@@ -11,7 +11,13 @@ import {
 	Threads,
 } from "@graph-bench/langgraph";
 import type { Records } from "../records";
-import { REJOIN_PAUSE_MS, REJOINS_MOST, RUNS_SCAN_MAX } from "./consts";
+import {
+	ACTIVITY_LOOKBACK,
+	REJOIN_PAUSE_MS,
+	REJOINS_MOST,
+	RUNS_SCAN_MAX,
+} from "./consts";
+import { interruptWords, THREAD_GONE_WORDS } from "./run-words";
 
 export interface FollowedRun {
 	graphId: string;
@@ -171,7 +177,7 @@ export async function runEndingOf(
 		return {
 			status: "interrupted",
 			threadStatus: thread.status,
-			text: `run ${address} interrupted at ${pending.node}`,
+			text: `run ${address} ${interruptWords(pending)}`,
 			interrupt: {
 				kind: pending.kind,
 				node: pending.node,
@@ -191,7 +197,7 @@ function goneEnding(run: FollowedRun): RunEnding & { interrupt?: undefined } {
 	return {
 		status: "success",
 		threadStatus: "gone",
-		text: `run ${run.graphId}/${run.name} ended; its thread is gone (a stateless run), kept as far as seen`,
+		text: `run ${run.graphId}/${run.name} ${THREAD_GONE_WORDS}`,
 	};
 }
 
@@ -246,7 +252,7 @@ export class FollowedRuns {
 	): Promise<boolean> {
 		const ending = await runEndingOf(server, run, streamError).catch(
 			(error: unknown) =>
-				// D19 (v1-F18): a stateless run's thread is deleted at its end; it is kept as far as seen
+				// D19 (v1-F18, v3-F10): a thread the server no longer has (a stateless run, a restart); kept as far as seen
 				error instanceof ServerRefused && error.status === 404
 					? goneEnding(run)
 					: undefined,
@@ -297,5 +303,14 @@ export function graphMarkNow(
 		others.some((run) => run.status === "running" || run.status === "pending")
 	)
 		return "running";
+	// D4, D28 (v4-F4): the attach's `new` comes back once a stronger mark ends; the page clears it when the graph is shown
+	if (wasMarkedNew(records, leaving.graphId)) return "new";
 	return null;
+}
+
+/** Whether an attach row marked the graph `new` (whether the person opened it since is the page's to say). */
+function wasMarkedNew(records: Records, graphId: string): boolean {
+	return records.activity
+		.tail(ACTIVITY_LOOKBACK)
+		.some((row) => row.graphId === graphId && row.mark === "new");
 }

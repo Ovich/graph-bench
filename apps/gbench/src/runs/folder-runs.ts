@@ -31,6 +31,7 @@ import { type FollowedRun, FollowedRuns, graphMarkNow } from "./followed-runs";
 import { nextRunName } from "./run-names";
 import { startedByOf } from "./run-starters";
 import { type WaitOutcome, waitForRun } from "./run-waiting";
+import { NOT_A_GIT_REPOSITORY } from "./run-words";
 
 export interface StartedRun {
 	graphId: string;
@@ -60,7 +61,7 @@ function commitOf(folder: string): string {
 	});
 	return git.exitCode === 0
 		? git.stdout.toString().trim()
-		: "not a git repository";
+		: NOT_A_GIT_REPOSITORY;
 }
 
 /** The runs of one folder's records: the bench's own, followed, and the others' observed (plan §3 runs). */

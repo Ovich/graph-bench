@@ -16,6 +16,8 @@ export function startedByOf(run: Run): string {
 		configurable?.["user-agent"] ?? configurable?.user_agent ?? "",
 	);
 	if (userAgent.startsWith("langgraph-sdk")) return "an SDK client";
-	if (/mozilla|chrome|safari/i.test(userAgent)) return "Studio or a browser";
+	// a browser names its engine; Windows PowerShell says "Mozilla" without one (v3-F9)
+	if (/(Chrome|Safari|Firefox|Edg)\//.test(userAgent))
+		return "Studio or a browser";
 	return "unknown";
 }

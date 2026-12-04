@@ -1,0 +1,27 @@
+// The words a run's states are said in, the same in every verb (v3-F10, F14, F15).
+import type { RunInterrupt } from "@graph-bench/contracts";
+
+/** v3-F14: one wording for an interrupt, in run, wait, resume, show and the Activity. */
+export function interruptWords(
+	interrupt: Pick<RunInterrupt, "kind" | "node">,
+): string {
+	switch (interrupt.kind) {
+		case "static":
+			return `waiting before ${interrupt.node} (static)`;
+		case "dynamic":
+			return `asking at ${interrupt.node} (dynamic)`;
+	}
+}
+
+/** v3-F10: a run whose thread the server no longer has (deleted at its end, or lost in a restart). */
+export const THREAD_GONE_WORDS =
+	"ended: its thread is gone from the server, kept as far as seen";
+
+/** v3-F15: where a bench run ran, as a sentence. */
+export function ranInWords(worktree: string, commit: string): string {
+	return commit === NOT_A_GIT_REPOSITORY
+		? `in ${worktree} (not a git repository)`
+		: `in ${worktree} at ${commit}`;
+}
+
+export const NOT_A_GIT_REPOSITORY = "not a git repository";

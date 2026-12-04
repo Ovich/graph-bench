@@ -47,6 +47,9 @@ function recordsInMemory(): DiscoveryRecords {
 		servers: {
 			list: () => [...servers.values()],
 			upsert: (row) => servers.set(row.url, row),
+			remove: (url) => {
+				servers.delete(url);
+			},
 		},
 		activity: { add: () => 0 },
 	};
@@ -104,4 +107,17 @@ test("an attach whose every graph is refused records no server (v2-F3)", async (
 	expect(records.servers.list().map((server) => server.url)).toEqual([
 		"http://127.0.0.1:4195",
 	]);
+});
+
+test("a server a re-point leaves with no attached graph is no longer kept (v4-F2)", async () => {
+	scratchAgentServer(4197, ["moving_js"]);
+	scratchAgentServer(4198, ["moving_js"]);
+	const records = recordsInMemory();
+	const discovery = new AttachedServers(records, {}, () => 0);
+	await discovery.attach("http://127.0.0.1:4197");
+	await discovery.repoint("moving_js", "http://127.0.0.1:4198");
+	expect(records.servers.list().map((server) => server.url)).toEqual([
+		"http://127.0.0.1:4198",
+	]);
+	expect(discovery.serverUrls()).toEqual(["http://127.0.0.1:4198"]);
 });

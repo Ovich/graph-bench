@@ -100,15 +100,17 @@ function authLine(
 	headerHere: boolean,
 	instanceHasHeader: boolean | undefined,
 	servers: DoctorServer[],
+	recordedNeeding: string[],
 ): string {
 	if (headerHere && instanceHasHeader === false)
 		return "auth: set here, not in the running bench";
 	if (headerHere) return "auth: header set";
-	const needing = servers.find(
-		(server) => server.finding.kind === "needs-credentials",
-	);
+	// v3-F12: the same line in every doctor, `--url` or not: the records' servers needing credentials count too
+	const needing =
+		servers.find((server) => server.finding.kind === "needs-credentials")
+			?.finding.asked ?? recordedNeeding[0];
 	return needing
-		? `auth: needed by ${needing.finding.asked}, ${AUTH_ENV} not set`
+		? `auth: needed by ${needing}, ${AUTH_ENV} not set`
 		: "auth: none needed";
 }
 
@@ -203,7 +205,15 @@ export async function doctor(
 	const judged = opts.url !== undefined || recordedServers.length > 0;
 	const anyServerDown =
 		judged && servers.some((server) => server.finding.kind !== "up");
-	const auth = authLine(Boolean(authorization), instance?.authHeader, servers);
+	const recordedNeeding = (Records.read(folder)?.servers.list() ?? [])
+		.filter((server) => server.state === "needs-credentials")
+		.map((server) => server.url);
+	const auth = authLine(
+		Boolean(authorization),
+		instance?.authHeader,
+		servers,
+		recordedNeeding,
+	);
 	// D24 (v1-F8): a server `--url` checked that answers and is not attached yet: attach it
 	const attachedUrls = new Set(
 		(Records.read(folder)?.graphs.list() ?? []).map((graph) => graph.url),
@@ -257,11 +267,15 @@ function answeredAt(finding: ServerFinding & { info: ServerInfo }): string {
 		: `${finding.info.url} (asked ${asked}, answered at ${new URL(finding.info.url).hostname})`;
 }
 
-function findingLines(finding: ServerFinding): string {
+/** v3-F5: a server lists the graphs attached from it; one attached from another server is "also serves" alone. */
+function findingLines(
+	finding: ServerFinding,
+	attachedElsewhere: Set<string>,
+): string {
 	switch (finding.kind) {
 		case "up": {
 			const { info } = finding;
-			return `${answeredAt(finding)}  ${info.language} ${info.version}  up (${info.liveness} answered)\n${graphsLine(finding.graphs)}`;
+			return `${answeredAt(finding)}  ${info.language} ${info.version}  up (${info.liveness} answered)\n${graphsLine(finding.graphs.filter((graph) => !attachedElsewhere.has(graph.graph_id)))}`;
 		}
 		case "needs-credentials":
 			return `${answeredAt(finding)}  ${finding.info.language} ${finding.info.version}  needs credentials: /assistants/search refused; set ${AUTH_ENV}, then gbench --stop and gbench`;
@@ -274,7 +288,10 @@ function findingLines(finding: ServerFinding): string {
 
 function serverLines(server: DoctorServer): string {
 	return [
-		findingLines(server.finding),
+		findingLines(
+			server.finding,
+			new Set(server.alsoServes.map((graph) => graph.graphId)),
+		),
 		...(server.instanceSays
 			? [`  the running bench says: ${server.instanceSays}`]
 			: []),

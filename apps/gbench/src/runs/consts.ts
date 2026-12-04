@@ -48,3 +48,5 @@ export const SPRINT_OF_FORM: Record<string, number> = {
 export const SPRINT_OF_COST_CACHE = 4;
 /** The `--max` a refused value's next: line offers (v1-F6). */
 export const SHOW_MAX_EXAMPLE = 500;
+/** How many Activity rows a mark looks back over (v4-F4). */
+export const ACTIVITY_LOOKBACK = 2_000;

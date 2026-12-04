@@ -34,6 +34,7 @@ import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
 import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
+import { interruptWords } from "./run-words";
 
 /** A graph_id the records know, or a refusal with did-you-mean (PD42). */
 function knownGraph(
@@ -197,7 +198,7 @@ function waitAnswer(
 						(each) => each.threadId === row.threadId && each.name !== run.name,
 					);
 				return {
-					text: `${address}  interrupted at ${interrupt?.node ?? "?"}${ran}\n  its thread moved on since${newer ? `: run ${run.graphId}/${newer.name}` : ""}`,
+					text: `${address}  ${interrupt ? interruptWords(interrupt) : "interrupted"}${ran}\n  its thread moved on since${newer ? `: run ${run.graphId}/${newer.name}` : ""}`,
 					next: [
 						gbenchLine(
 							"show",
@@ -207,7 +208,7 @@ function waitAnswer(
 				};
 			}
 			return {
-				text: `${address}  interrupted at ${interrupt?.node ?? "?"} (${interrupt?.kind ?? "?"})${ran}${
+				text: `${address}  ${interrupt ? interruptWords(interrupt) : "interrupted"}${ran}${
 					interrupt?.payload === undefined
 						? ""
 						: `\n  asks: ${JSON.stringify(interrupt.payload)}`
@@ -512,7 +513,7 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 				return refused(
 					context,
 					"resume",
-					`${threadRef} waits before ${interrupt.node} (a static interrupt): it takes no value`,
+					`${threadRef} is ${interruptWords(interrupt)}: it takes no value`,
 					[resumeLineOf(threadRef, interrupt)],
 				);
 			break;

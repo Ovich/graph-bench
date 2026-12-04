@@ -1,7 +1,7 @@
 // `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
 
 import { EXIT, resumeLineOf, type VerbAnswer } from "@graph-bench/contracts";
-import type { GraphDrawing } from "@graph-bench/langgraph";
+import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
@@ -26,9 +26,10 @@ import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { fileHint, gbenchLine } from "./next-lines";
 import { runAddressOf } from "./run-names";
 import { inputExampleOf, runOfAddress } from "./run-verbs";
+import { interruptWords, ranInWords, THREAD_GONE_WORDS } from "./run-words";
 
 function runLine(run: RunRow): string {
-	return `  ${run.graphId}/${run.name}  ${run.threadStatus === "gone" ? "ended (stateless)" : run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
+	return `  ${run.graphId}/${run.name}  ${run.threadStatus === "gone" ? "ended (thread gone)" : run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
 }
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
@@ -92,6 +93,7 @@ async function inputExampleAnswer(
 			context,
 			"input-example",
 			[
+				`an input for ${graphId}:`,
 				JSON.stringify(example.value, null, 2),
 				...(example.schema === undefined
 					? []
@@ -126,7 +128,7 @@ function interruptedAnswer(runs: FolderRuns, context: InstanceContext) {
 		? rows
 				.map(
 					(run) =>
-						`${run.graphId}/thread:${run.threadId}  at ${run.interrupt?.node ?? "?"} (${run.interrupt?.kind ?? "?"})  run ${run.graphId}/${run.name}  started by ${run.startedBy}${run.interrupt?.payload === undefined ? "" : `\n  asks: ${JSON.stringify(run.interrupt.payload)}`}`,
+						`${run.graphId}/thread:${run.threadId}  ${run.interrupt ? interruptWords(run.interrupt) : "interrupted"}  run ${run.graphId}/${run.name}  started by ${run.startedBy}${run.interrupt?.payload === undefined ? "" : `\n  asks: ${JSON.stringify(run.interrupt.payload)}`}`,
 				)
 				.join("\n")
 		: "no thread waits on a resume";
@@ -155,6 +157,30 @@ function readPath(values: unknown, path: string): unknown {
 		);
 }
 
+/** v3-F1: a run's thread state read live from its server before it is shown, the same in every view of it. */
+async function refreshThreadStatus(
+	runs: FolderRuns,
+	run: { graphId: string; name: string },
+) {
+	const row = runs.records.runs.get(run);
+	const server = runs.connectionOf(run.graphId);
+	if (!row || !server || row.threadStatus === "gone") return;
+	const thread = await Threads.get(server, row.threadId).catch(() => undefined);
+	if (thread && thread.status !== row.threadStatus)
+		runs.records.runs.update(run, { threadStatus: thread.status });
+}
+
+/** `--read <path>`: its value, or that the run's values do not hold it and what they hold (v3-F6). */
+function readLine(values: unknown, path: string): string {
+	const value = readPath(values, path);
+	if (value !== undefined) return `${path}: ${JSON.stringify(value)}`;
+	const held =
+		values && typeof values === "object"
+			? Object.keys(values).join(", ")
+			: "nothing";
+	return `${path}: not in the run's values (they hold: ${held || "nothing"})`;
+}
+
 function runAnswer(
 	runs: FolderRuns,
 	context: InstanceContext,
@@ -172,23 +198,21 @@ function runAnswer(
 			`${task.node}${task.error ? " (failed)" : ""}`,
 		]);
 	const statusWords =
-		row.threadStatus === "gone"
-			? "ended: its thread is gone (a stateless run), kept as far as seen"
-			: row.status;
+		row.threadStatus === "gone" ? THREAD_GONE_WORDS : row.status;
 	const duration = row.endedAt
 		? `${((Date.parse(row.endedAt) - Date.parse(row.startedAt)) / 1000).toFixed(1)} s`
 		: "still running";
 	const lines = [
 		`${address}  ${statusWords}  thread ${row.threadId}${row.threadStatus && row.threadStatus !== "gone" ? ` (${row.threadStatus})` : ""}`,
-		`started by ${row.startedBy}${row.byBench ? `  in ${row.worktree} at ${row.commit}` : ""}`,
+		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
 		`duration ${duration}`,
 		...[...byNamespace].map(
 			([namespace, nodes]) =>
-				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodes.join(" → ")}`,
+				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodes.join(" → ")}${row.byBench ? "" : "  (root only, from the server's history)"}`,
 		),
 		...(row.interrupt
 			? [
-					`interrupted at ${row.interrupt.node} (${row.interrupt.kind})${row.interrupt.payload === undefined ? "" : `: ${JSON.stringify(row.interrupt.payload)}`}`,
+					`${interruptWords(row.interrupt)}${row.interrupt.payload === undefined ? "" : `: ${JSON.stringify(row.interrupt.payload)}`}`,
 				]
 			: []),
 		...(row.error ? [`error: ${row.error}`] : []),
@@ -205,7 +229,7 @@ function runAnswer(
 		);
 	if (typeof flags.read === "string")
 		for (const path of flags.read.split(","))
-			lines.push(`${path}: ${JSON.stringify(readPath(row.values, path))}`);
+			lines.push(readLine(row.values, path));
 	const text = lines.join("\n");
 	const threadRef = `${run.graphId}/thread:${row.threadId}`;
 	const next =
@@ -318,6 +342,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 	}
 	const run = runOfAddress(runs, context, "show", typed);
 	if ("exit" in run) return run;
+	await refreshThreadStatus(runs, run);
 	return (
 		runAnswer(runs, context, run, request.flags) ??
 		answerOf(

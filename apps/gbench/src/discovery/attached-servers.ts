@@ -35,6 +35,7 @@ export interface DiscoveryRecords {
 	servers: {
 		list(): Array<{ url: string; language: string; state: string }>;
 		upsert(row: { url: string; language: string; state: string }): void;
+		remove(url: string): void;
 	};
 	activity: {
 		add(row: {
@@ -262,6 +263,8 @@ export class AttachedServers {
 			});
 		}
 		this.alsoServesByUrl.set(server.url, refused);
+		// D40 (6) (v4-F1, v3-F11): listed by graph_id, the first listed is the one followed
+		attached.sort((left, right) => (left.graphId < right.graphId ? -1 : 1));
 		return { kind: "attached", server, attached, refused };
 	}
 
@@ -279,6 +282,7 @@ export class AttachedServers {
 		const graph = read.graphs.find((served) => served.graph_id === graphId);
 		if (!graph) return { kind: "unknown-graph", graphId };
 		this.assistantByGraph.set(graphId, graph.assistant_id);
+		const leftUrl = this.graphRow(graphId)?.url;
 		this.reachabilityByUrl.set(server.url, {
 			kind: "up",
 			answeredAt: this.now(),
@@ -295,6 +299,8 @@ export class AttachedServers {
 			state: "up",
 		};
 		this.records.graphs.upsert(row);
+		if (leftUrl !== undefined && leftUrl !== server.url)
+			this.dropIfEmpty(leftUrl);
 		// D28, D1: a re-point is an attach, its graph an act a following page goes to (v2-F5)
 		this.records.activity.add({
 			kind: "event",
@@ -303,6 +309,18 @@ export class AttachedServers {
 			text: `attached ${graphId} from ${server.url}`,
 		});
 		return { kind: "attached", server, attached: [row], refused: [] };
+	}
+
+	/** D1, D27 (v4-F2): a server no graph is attached from is no longer kept, the credentials server of D40 (2) excepted. */
+	private dropIfEmpty(url: string) {
+		if (this.graphRows().some((row) => row.url === url)) return;
+		const state = this.records.servers
+			.list()
+			.find((row) => row.url === url)?.state;
+		if (state === "needs-credentials") return;
+		this.records.servers.remove(url);
+		this.reachabilityByUrl.delete(url);
+		this.alsoServesByUrl.delete(url);
 	}
 
 	/** One tick of the instance's watch for one server (D12); returns its reachability. */
