@@ -1,22 +1,171 @@
+// The types the instance, the CLI and the page share (see-graph#D11, #D25): the control API and the read API.
+
+// ---------- the control API (the CLI's, behind the instance's secret; see-graph#D11) ----------
+
+/** The verbs that reach the instance; `doctor` and `--stop` stay in the CLI (see-graph#D11). */
+export type VerbName = "brief" | "attach" | "run" | "wait" | "resume" | "show";
+
+export const VERB_NAMES: readonly VerbName[] = [
+	"brief",
+	"attach",
+	"run",
+	"wait",
+	"resume",
+	"show",
+];
+
+export interface VerbRequest {
+	verb: VerbName;
+	/** The positionals after the verb. */
+	args: string[];
+	/** The flags as `lib/` parsed them, without their dashes. */
+	flags: Record<string, string | boolean>;
+	/** The caller's working folder. */
+	folder: string;
+	/** `--input-file`, `--input -`: read by the CLI, unparsed. */
+	inputText?: string;
+	/** `--value-file`, `--value -`: read by the CLI, unparsed. */
+	valueText?: string;
+}
+
+/** PD33: 0 done · 1 failed · 2 refused · 3 still running · 4 no progress · 5 server unreachable · 6 interrupted. */
+export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/** PD42's envelope, plus the text the CLI prints and its exit code. */
+export interface VerbAnswer {
+	kind: string;
+	address: string;
+	data: unknown;
+	truncated: boolean;
+	next: string[];
+	/** The output lines, rendered by the instance; Activity stores the first. */
+	text: string;
+	exit: ExitCode;
+}
+
+/** `GET /_instance/ping`. */
+export interface InstancePing {
+	folder: string;
+	pid: number;
+	/** Whether the instance was started with `GBENCH_ATTACH_AUTHORIZATION` (see-graph#D13, #D24); never its value. */
+	authHeader: boolean;
+}
+
+// ---------- the read API (the page's, behind the page session; see-graph#D25) ----------
+
 /** What the instance serves at `GET /api/state` and the page's frame reads (grounding#D30, #D20). */
 export interface InstanceState {
 	/** The project folder the instance was started in. */
 	project: { folder: string; name: string };
-	/** The Agent Servers attached; empty until attach exists (sprint 2). */
+	/** The Agent Servers attached, each with its graphs. */
 	servers: AgentServerState[];
 	instance: { port: number; startedAt: string; version: string };
+	/** The newest runs, newest first. */
+	runs: RunSummary[];
+	/** The newest Activity rows, oldest first. */
+	activity: ActivityRow[];
 }
+
+export type ReachabilityState =
+	| "up"
+	| "reloading"
+	| "cant-reach"
+	| "unhealthy"
+	| "needs-credentials";
 
 export interface AgentServerState {
 	url: string;
 	language: "js" | "python";
 	up: boolean;
+	state?: ReachabilityState;
 	graphs: GraphState[];
 }
 
-/** A graph as the Agent Server names it. */
+/** A graph as the Agent Server names it, with the bench's state of it. */
 export interface GraphState {
 	graph_id: string;
 	assistant_id: string;
 	name: string;
+	state?: ReachabilityState;
+	/** When `state` last changed (ISO). */
+	since?: string;
+	/** The Activity seqs that mark this graph (see-graph#D28): the page decides the mark. */
+	markSources?: number[];
+}
+
+/** `GET /api/graphs/:graphId/structure`: `/assistants/{id}/graph?xray=1` as the server sends it, never stored (see-graph#D6). */
+export type GraphStructure = unknown;
+
+export type RunStatus =
+	| "pending"
+	| "running"
+	| "success"
+	| "error"
+	| "interrupted"
+	| "timeout";
+
+export interface RunSummary {
+	graphId: string;
+	/** `r<n>` or its label (see-graph#D14). */
+	name: string;
+	address: string;
+	threadId: string;
+	runId: string;
+	status: RunStatus;
+	threadStatus?: string;
+	startedBy: string;
+	byBench: boolean;
+	startedAt: string;
+	endedAt?: string;
+}
+
+export interface RunTask {
+	namespace: string;
+	node: string;
+	taskId: string;
+	step: number;
+	startedAt: string;
+	endedAt?: string;
+	error?: string;
+}
+
+export interface RunCheckpoint {
+	namespace: string;
+	checkpointId: string;
+	parentId?: string;
+	step: number;
+	createdAt: string;
+}
+
+export interface RunInterrupt {
+	kind: "static" | "dynamic";
+	node: string;
+	payload?: unknown;
+}
+
+/** `GET /api/runs/:graphId/:run`. */
+export interface RunDetail extends RunSummary {
+	tasks: RunTask[];
+	checkpoints: RunCheckpoint[];
+	interrupt?: RunInterrupt;
+	error?: string;
+	values?: unknown;
+	worktree: string;
+	commit: string;
+}
+
+export interface ActivityRow {
+	seq: number;
+	at: string;
+	kind: "verb" | "event";
+	/** Whether the row is an act the page follows (see-graph#D28). */
+	act: boolean;
+	graphId?: string;
+	run?: string;
+	text: string;
+}
+
+/** One message of `GET /api/live` (SSE): the records' newest seq. */
+export interface LiveMessage {
+	seq: number;
 }

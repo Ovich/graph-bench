@@ -1,16 +1,25 @@
 // The instance's server (grounding#D9, #D12, #D20): the embedded page behind a one-time link and its session,
 // `GET /api/state`, and the CLI's own routes behind the instance's secret. 127.0.0.1 only.
 import { basename } from "node:path";
-import type { InstanceState } from "@graph-bench/contracts";
+import {
+	type InstancePing,
+	type InstanceState,
+	VERB_NAMES,
+	type VerbName,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
 import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
 import packageJson from "../../package.json";
 import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
+import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 export interface PageServerOptions {
 	folder: string;
 	port: number;
 	secret: string;
+	/** What each verb's handler is given. */
+	verbContext: InstanceContext;
 	/** Called once the stop route has answered. */
 	onStopAsked: () => void;
 }
@@ -59,6 +68,8 @@ export function servePage(options: PageServerOptions) {
 		// Sprint 1 attaches nothing: doctor remembers nothing (grounding#D18), so the instance reports no server.
 		servers: [],
 		instance: { port, startedAt, version: packageJson.version },
+		runs: [],
+		activity: [],
 	});
 
 	return Bun.serve({
@@ -99,7 +110,12 @@ export function servePage(options: PageServerOptions) {
 			"/_instance/ping": (request) => {
 				if (!fromSecretHolder(request))
 					return new Response(null, { status: 401 });
-				return Response.json({ folder, pid: process.pid });
+				const ping: InstancePing = {
+					folder,
+					pid: process.pid,
+					authHeader: options.verbContext.authHeader !== undefined,
+				};
+				return Response.json(ping);
 			},
 			"/_instance/link": {
 				POST: (request) => {
@@ -108,6 +124,24 @@ export function servePage(options: PageServerOptions) {
 					const token = randomToken();
 					unusedTokens.set(token, Date.now() + LINK_LIFETIME_MS);
 					return Response.json({ link: `${origin}/?t=${token}` });
+				},
+			},
+			"/_instance/verb/:verb": {
+				POST: async (
+					request: Bun.BunRequest<string>,
+					server: Bun.Server<undefined>,
+				) => {
+					if (!fromSecretHolder(request))
+						return new Response(null, { status: 401 });
+					const verb = request.params.verb as VerbName;
+					if (!VERB_NAMES.includes(verb))
+						return new Response(`no verb ${verb}`, { status: 404 });
+					// `run` and `wait` are held up to their bound (see-graph#D11): the CLI's own timeout ends the request.
+					server.timeout(request, 0);
+					const verbRequest = (await request.json()) as VerbRequest;
+					return Response.json(
+						await verbRoutes[verb](options.verbContext, verbRequest),
+					);
 				},
 			},
 			"/_instance/stop": {

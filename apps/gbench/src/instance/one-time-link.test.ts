@@ -8,6 +8,11 @@ const server = servePage({
 	folder: import.meta.dir,
 	port,
 	secret,
+	verbContext: {
+		folder: import.meta.dir,
+		clock: () => new Date(),
+		authHeader: undefined,
+	},
 	onStopAsked: () => {},
 });
 afterAll(() => server.stop(true));

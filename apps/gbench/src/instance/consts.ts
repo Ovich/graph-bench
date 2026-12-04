@@ -9,3 +9,10 @@ export const INSTANCE_STOP_LIMIT_MS = 5_000;
 /** One request from the CLI to its instance. */
 export const INSTANCE_REQUEST_TIMEOUT_MS = 1_000;
 export const SESSION_COOKIE = "gbench_session";
+/** Every verb is bounded at 90 s by default (PD §D5); `wait --for` at most 600 (see-graph#D20). */
+export const VERB_BOUND_DEFAULT_S = 90;
+export const VERB_BOUND_MAX_S = 600;
+/** The CLI holds a verb's request this long past the verb's own bound (see-graph#D11). */
+export const VERB_HOLD_MARGIN_S = 5;
+/** The header that reaches attached servers (see-graph#D13), read from the instance's environment at its start. */
+export const AUTH_HEADER_VARIABLE = "GBENCH_ATTACH_AUTHORIZATION";
