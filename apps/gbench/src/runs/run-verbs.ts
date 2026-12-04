@@ -32,7 +32,7 @@ import {
 } from "./folder-runs";
 import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
 import { fileHint, gbenchLine } from "./next-lines";
-import { labelRefusal, runAddressOf } from "./run-names";
+import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 
 /** A graph_id the records know, or a refusal with did-you-mean (PD42). */
@@ -299,7 +299,11 @@ export const runVerb: VerbHandler = async (context, request) => {
 			: labelRefusal(label, graphIds, runs.namesOf(graphId));
 	if (badLabel)
 		return refused(context, "run", badLabel, [
-			sameRunRelabelled(request, graphId, `${label}-2`),
+			sameRunRelabelled(
+				request,
+				graphId,
+				validLabelLike(label ?? "", graphIds, runs.namesOf(graphId)),
+			),
 		]);
 	const input = await inputOf(runs, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);

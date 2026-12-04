@@ -1,6 +1,6 @@
 // `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
 
-import { EXIT, resumeLineOf } from "@graph-bench/contracts";
+import { EXIT, resumeLineOf, type VerbAnswer } from "@graph-bench/contracts";
 import type { GraphDrawing } from "@graph-bench/langgraph";
 import { Discovery } from "../discovery";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
@@ -8,6 +8,7 @@ import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
+import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
 
 type InstanceContext = VerbContext<Records>;
@@ -232,6 +233,40 @@ function laterSprintOf(
 	return kind === undefined ? undefined : SPRINT_OF_FORM[kind];
 }
 
+/** A graph form whose graph_id is not attached: the cause as `run` names it, with did-you-mean (v3-F2). */
+function unknownGraphAnswer(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+): VerbAnswer {
+	const known = runs.records.graphs.list().map((graph) => graph.graphId);
+	const guess = closestName(graphId, known);
+	return answerOf(
+		context,
+		"show",
+		`no graph ${graphId} attached${guess ? `: did you mean ${guess}?` : ""}`,
+		[
+			guess
+				? gbenchLine("show", guess)
+				: known[0]
+					? gbenchLine("show", known[0])
+					: "gbench doctor",
+		],
+		EXIT.refused,
+	);
+}
+
+/** The address a later sprint's form was asked of, shown as it works today (v3-F7). */
+function showLineBeforeLaterForm(typed: string): string {
+	const base = typed.replace(
+		/\/(call|block|lens|lab|variant|experiment):.*$/,
+		"",
+	);
+	return /^(call|block|lens|lab|variant|experiment):/.test(base)
+		? "gbench show '@interrupted'"
+		: gbenchLine("show", base);
+}
+
 /** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
 const showAnswer: VerbHandler = async (context, request) => {
 	const runs = folderRunsOf(context);
@@ -250,7 +285,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 			context,
 			"show",
 			`not yet: sprint ${later}`,
-			["gbench show '@interrupted'"],
+			[showLineBeforeLaterForm(typed)],
 			EXIT.refused,
 		);
 	const address = runAddressOf(typed);
@@ -278,6 +313,8 @@ const showAnswer: VerbHandler = async (context, request) => {
 				(await inputExampleAnswer(runs, context, address.graphId))
 			: await graphAnswer(runs, context, address.graphId);
 		if (answer) return answer;
+		if (!runs.records.graphs.get(address.graphId))
+			return unknownGraphAnswer(runs, context, address.graphId);
 	}
 	const run = runOfAddress(runs, context, "show", typed);
 	if ("exit" in run) return run;

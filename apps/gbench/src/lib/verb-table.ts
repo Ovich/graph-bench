@@ -176,6 +176,43 @@ function unknownFlag(entry: VerbEntry, typed: string): CommandRefusal {
 	};
 }
 
+/** A value starting with `@` single-quoted, so PowerShell does not splat it (D15). */
+const shellWord = (word: string) => (word.startsWith("@") ? `'${word}'` : word);
+
+/** A flag that belongs to another verb (v3-F8: `run … --for 5` is `wait`'s): did-you-mean that verb, on the same target. */
+function flagOfAnotherVerb(
+	entry: VerbEntry,
+	name: string,
+	after: string[],
+	positionals: string[],
+): CommandRefusal | undefined {
+	const owner = verbTable.find(
+		(other) =>
+			other !== entry && other.sprint === undefined && other.flags[name],
+	);
+	if (!owner) return undefined;
+	const target = positionals[0];
+	// a graph_id names its newest run where the other verb reads a run
+	const address =
+		target === undefined
+			? undefined
+			: target.includes("/") || target.startsWith("@") || owner.verb === "show"
+				? target
+				: `${target}/@last`;
+	const value = owner.flags[name] === "text" ? after[0] : undefined;
+	const line = [
+		"gbench",
+		owner.verb,
+		...(address ? [shellWord(address)] : []),
+		`--${name}`,
+		...(value ? [shellWord(value)] : []),
+	].join(" ");
+	return {
+		refused: `--${name} belongs to gbench ${owner.verb}: did you mean ${line}?`,
+		instead: line,
+	};
+}
+
 /** Reads a command by its verb's row: its positionals, and its flags as the row declares them. */
 export function parseCommand(typed: string[]): ParsedCommand | CommandRefusal {
 	const first = typed[0] ?? "";
@@ -209,7 +246,13 @@ export function parseCommand(typed: string[]): ParsedCommand | CommandRefusal {
 		}
 		const name = word.slice(2);
 		const kind = kinds[name];
-		if (!kind) return unknownFlag(entry, word);
+		if (!kind)
+			return (
+				flagOfAnotherVerb(entry, name, rest.slice(at + 1), [
+					...args,
+					...rest.slice(at + 1).filter((later) => !later.startsWith("-")),
+				]) ?? unknownFlag(entry, word)
+			);
 		if (kind === "switch") {
 			flags[name] = true;
 			continue;

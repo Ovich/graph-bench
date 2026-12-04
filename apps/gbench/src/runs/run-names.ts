@@ -38,6 +38,26 @@ type RunAddress =
 	/** `<graph_id>/<run>/<more>`: a call, block or lens inside a run (sprint 3, v1-F4). */
 	| { kind: "inside-run"; graphId: string; run: string };
 
+/** A label close to a refused one that is itself valid (v3-F3): its `@` and `/` dropped, then `-2`, `-3`… until free. */
+export function validLabelLike(
+	refused: string,
+	graphIds: string[],
+	takenNames: string[],
+): string {
+	const cleaned = refused.replace(/^@+/, "").replaceAll("/", "-").trim();
+	const base =
+		/^\d+$|^r\d+$/.test(cleaned) || cleaned === ""
+			? `run-${cleaned || "1"}`
+			: cleaned;
+	const fits = (label: string) =>
+		labelRefusal(label, graphIds, takenNames) === undefined;
+	if (fits(base)) return base;
+	for (let suffix = 2; ; suffix++) {
+		const candidate = `${base}-${suffix}`;
+		if (fits(candidate)) return candidate;
+	}
+}
+
 /** Reads `gbench://<project>/<graph_id>/<run>`, `<graph_id>/<run>`, `<graph_id>/@last`, `@last`, `<graph_id>/thread:<id>`, `@interrupted`, `<graph_id>`. */
 export function runAddressOf(typed: string): RunAddress {
 	const bare = typed.replace(/^gbench:\/\/[^/]+\//, "");

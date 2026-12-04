@@ -57,7 +57,12 @@ function attachAnswer(
 				context,
 				"attach",
 				`${outcome.tried[0] ?? address}  ${unreachableWords[outcome.why]}\n  tried ${outcome.tried.join(", ")}`,
-				[`gbench doctor --url ${address}`],
+				// v3-F4: nothing or no Agent Server answered: the start hint alone, never doctor, which points back here
+				outcome.why === "unhealthy" || outcome.why === "scheme-mismatch"
+					? [`gbench doctor --url ${address}`]
+					: [
+							"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
+						],
 				EXIT.serverUnreachable,
 				outcome,
 			);

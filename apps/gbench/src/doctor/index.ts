@@ -138,10 +138,9 @@ function fixOf(server: DoctorServer): string[] | undefined {
 				return [
 					`gbench attach ${otherSchemeOf(finding.tried[0] ?? finding.asked)}`,
 				];
-			// v1-F1: never the failing check again; once the server is started, attach it
+			// v1-F1, v3-F4: nothing or no Agent Server answered: the start hint alone, never a line that loops back here
 			return [
 				"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
-				`gbench attach ${finding.tried[0] ?? finding.asked}`,
 			];
 	}
 }

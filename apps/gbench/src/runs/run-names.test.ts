@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { aboutAddress } from "../lib/verb-answers";
 import { fileHint, gbenchLine } from "./next-lines";
-import { labelRefusal, nextRunName } from "./run-names";
+import { labelRefusal, nextRunName, validLabelLike } from "./run-names";
 import { cappedText } from "./run-show";
 import { sameRunRelabelled } from "./run-verbs";
 
@@ -78,4 +78,19 @@ test("a refused label's next: is the same command with only its label changed (v
 	expect(sameRunRelabelled(request, "review_js", "7-2")).toBe(
 		"gbench run review_js --input '@last' --background --label 7-2",
 	);
+});
+
+test("a refused label's suggestion is itself a valid label (v3-F3)", () => {
+	const graphs = ["review_js"];
+	for (const [refused, taken] of [
+		["@x", []],
+		["@x", ["x"]],
+		["r7", []],
+		["42", []],
+		["review_js", []],
+		["first", ["first", "first-2"]],
+	] as const) {
+		const suggested = validLabelLike(refused, graphs, [...taken]);
+		expect(labelRefusal(suggested, graphs, [...taken])).toBeUndefined();
+	}
 });
