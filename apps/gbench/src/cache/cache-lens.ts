@@ -7,7 +7,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText, percentText } from "../lib/money-text";
+import { moneyText, noPriceText, percentText } from "../lib/money-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type { Records, RunRow } from "../records";
 
@@ -44,9 +44,13 @@ function callLine(call: CacheCall): string {
 		call.path.join("/"),
 		`${call.outcome}${tokens === null ? "" : ` ${tokens}`}`,
 		...(call.cause ? [`cause: ${call.cause}`] : []),
-		call.cost.cost === null
-			? `— (${call.cost.why})`
-			: moneyText(call.cost.cost),
+		...(call.outcome === "failed"
+			? []
+			: [
+					call.cost.cost === null
+						? noPriceText(call.cost.why)
+						: moneyText(call.cost.cost),
+				]),
 		...splitText(call),
 	].join("  ");
 }

@@ -10,7 +10,7 @@ import {
 	isModelCall,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { moneyText } from "../lib/money-text";
+import { moneyText, noPriceText } from "../lib/money-text";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import type { CallsContext } from "./call-fold";
@@ -254,7 +254,7 @@ function cacheAndCostOf(detail: CallDetail): string[] {
 		`cache read ${row.read ?? 0}`,
 		`cache written ${row.written ?? 0}${split}`,
 		row.cost === null || row.cost === undefined
-			? `cost — (${detail.costWhy ?? "no price"})`
+			? `cost ${noPriceText(detail.costWhy)}`
 			: `cost ${moneyText(row.cost)}`,
 		...(detail.outputFrom === "provider"
 			? ["output from the provider's usage"]
