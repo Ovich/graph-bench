@@ -62,8 +62,8 @@ export function costLensOf(
 	const address = `${run.graphId}/${run.name}`;
 	const lines = [
 		headline(cost),
-		...cost.perNode.map(nodeLine),
 		...(cost.notPriced ? [`${cost.notPriced} calls not priced`] : []),
+		...cost.perNode.map(nodeLine),
 	];
 	const costliest = cost.perNode[0]?.path.join("/");
 	const first = calls.find(

@@ -257,8 +257,8 @@ function cacheAndCostOf(
 				? " (split not reported)"
 				: ` (5m ${detail.split.fiveMin} · 1h ${detail.split.oneHour})`;
 	return [
-		`cache read ${row.read ?? 0}`,
-		`cache written ${row.written ?? 0}${split}`,
+		`cache read ${row.read ?? "—"}`,
+		`cache written ${row.written ?? "—"}${split}`,
 		// D15: a failed call has no cost; its failure follows, in the provider's words
 		...(row.state === "failed" || costText === undefined
 			? []

@@ -464,6 +464,15 @@ function dataWithin(data: unknown, chars: number): unknown {
 	return cut.length ? { ...kept, cut } : kept;
 }
 
+/** The lens flags of a show, as typed: `--cost`, `--cache`, `--node <path>`. */
+function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
+	return [
+		...(flags.cost ? ["--cost"] : []),
+		...(flags.cache ? ["--cache"] : []),
+		...(typeof flags.node === "string" ? ["--node", flags.node] : []),
+	];
+}
+
 /** `gbench show` with its `--max` checked first and applied to every form. */
 export const showVerb: VerbHandler = async (context, request) => {
 	const typedMax = request.flags.max;
@@ -505,6 +514,8 @@ export const showVerb: VerbHandler = async (context, request) => {
 	const widerLine = [
 		"gbench show",
 		/^@|[[:]/.test(typed) ? `'${typed}'` : typed,
+		// V3-1: the lens asked for stays in the wider line
+		...lensFlagsOf(request.flags),
 		"--max",
 		String(cap * 4),
 	].join(" ");

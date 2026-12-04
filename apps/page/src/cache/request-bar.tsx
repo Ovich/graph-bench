@@ -17,15 +17,15 @@ interface DrawnBlock {
 /** The call's blocks as drawn: the input spread over them by characters, read first, then written, then plain. */
 function drawnBlocksOf(call: CacheCall): DrawnBlock[] {
 	const chars = call.blocks.reduce((sum, block) => sum + block.chars, 0) || 1;
-	const input = call.read + call.written + call.plain;
+	const input = (call.read ?? 0) + (call.written ?? 0) + (call.plain ?? 0);
 	const marked = new Set(call.markers.map((marker) => marker.block));
 	let before = 0;
 	return call.blocks.map((block, at) => {
 		const share = block.chars / chars;
 		const shade: Shade =
-			before < call.read
+			before < (call.read ?? 0)
 				? "read"
-				: before < call.read + call.written
+				: before < (call.read ?? 0) + (call.written ?? 0)
 					? "written"
 					: "plain";
 		before += share * input;
@@ -41,7 +41,7 @@ function drawnBlocksOf(call: CacheCall): DrawnBlock[] {
 /** `widest` is the largest input among the calls shown: the bar's length is its input against it. */
 export function RequestBar(props: { call: CacheCall; widest: number }) {
 	const { call } = props;
-	const input = call.read + call.written + call.plain;
+	const input = (call.read ?? 0) + (call.written ?? 0) + (call.plain ?? 0);
 	const length =
 		props.widest > 0 ? Math.max(4, (input / props.widest) * 100) : 4;
 	return (

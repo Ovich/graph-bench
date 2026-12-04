@@ -32,7 +32,7 @@ function tokensOf(call: CacheCall): number | null {
 }
 
 function splitText(call: CacheCall): string[] {
-	if (call.written === 0) return [];
+	if (!call.written) return [];
 	return call.split === "not reported"
 		? ["split not reported"]
 		: [`5m ${call.split.fiveMin} · 1h ${call.split.oneHour}`];
@@ -65,7 +65,6 @@ export function cacheLensOf(
 		...(cache.followedLive
 			? []
 			: ["not followed live: no markers, no cause, no timeline"]),
-		...cache.calls.map(callLine),
 		...cache.doubleWrites.map(
 			(group) =>
 				`double write: ${group.calls.join(", ")} wrote ${group.prefixTokens} each · ${group.writtenTwice} written twice · ${group.cost === null ? "— (no price)" : moneyText(group.cost)} · fix: ${group.fix}`,
@@ -76,6 +75,8 @@ export function cacheLensOf(
 						`rule broken: ${broken.call}  ${broken.rule} (${broken.found})`,
 				)
 			: ["rules: none broken"]),
+		// V3-1: the run's summary first, so a cap cuts only the per-call rows
+		...cache.calls.map(callLine),
 	];
 	const shown =
 		cache.calls.find((call) => call.outcome === "written") ?? cache.calls[0];

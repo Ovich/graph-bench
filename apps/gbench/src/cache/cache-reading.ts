@@ -241,9 +241,14 @@ export function cacheRunOf(
 					? { error: entry.call.error }
 					: {}),
 				input: entry.usage.reported === "none" ? null : entry.usage.input,
-				read: entry.usage.read,
-				written: entry.usage.written,
-				plain: entry.usage.plain,
+				// V3-4: no usage reported (a failed call): missing, never 0
+				...(entry.usage.reported === "none"
+					? { read: null, written: null, plain: null }
+					: {
+							read: entry.usage.read,
+							written: entry.usage.written,
+							plain: entry.usage.plain,
+						}),
 				blocks: followedLive
 					? entry.blocks.map(({ address, role, type, chars }) => ({
 							address,
@@ -277,15 +282,15 @@ export function cacheRunOf(
 				})
 		: [];
 	const input = sumOf(calls.map((call) => call.input ?? 0));
-	const read = sumOf(calls.map((call) => call.read));
+	const read = sumOf(calls.map((call) => call.read ?? 0));
 	const costs = calls.flatMap((call) =>
 		call.cost.cost === null ? [] : [call.cost.cost],
 	);
 	return {
 		share: input > 0 ? read / input : null,
 		read,
-		written: sumOf(calls.map((call) => call.written)),
-		plain: sumOf(calls.map((call) => call.plain)),
+		written: sumOf(calls.map((call) => call.written ?? 0)),
+		plain: sumOf(calls.map((call) => call.plain ?? 0)),
 		cost: calls.length === 0 ? 0 : costs.length ? sumOf(costs) : null,
 		followedLive,
 		calls,

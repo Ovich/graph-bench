@@ -255,7 +255,9 @@ function CallsTable(props: {
 }) {
 	const widest = Math.max(
 		0,
-		...props.cache.calls.map((call) => call.read + call.written + call.plain),
+		...props.cache.calls.map(
+			(call) => (call.read ?? 0) + (call.written ?? 0) + (call.plain ?? 0),
+		),
 	);
 	const toggle = (number: string) =>
 		props.onOpen(props.openedNumber === number ? undefined : number);

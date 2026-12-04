@@ -92,7 +92,7 @@ test("run twice within a minute: r1 writes each prefix first, its second think a
 	expect(r1.doubleWrites.map((group) => group.calls)).toEqual([
 		["0002", "0003"],
 	]);
-	expect(r1.doubleWrites[0]?.writtenTwice).toBe(r1.calls[2]?.written);
+	expect(r1.doubleWrites[0]?.writtenTwice).toBe(r1.calls[2]?.written ?? -1);
 	const r2 = Cache.ofRun(context, heldRun(records, "r2"));
 	expect(r2.calls.map((call) => call.outcome)).toEqual([
 		"read",

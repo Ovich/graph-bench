@@ -564,9 +564,10 @@ export interface CacheCall {
 	error?: string;
 	/** As reported; `input` null with no usage. */
 	input: number | null;
-	read: number;
-	written: number;
-	plain: number;
+	/** Null with no usage (a failed call): missing, never 0 (V3-4). */
+	read: number | null;
+	written: number | null;
+	plain: number | null;
 	/** Empty for an outside run (not followed live). */
 	blocks: CacheBlock[];
 	markers: Marker[];

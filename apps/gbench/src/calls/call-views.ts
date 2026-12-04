@@ -160,8 +160,8 @@ function previewFieldOf(call: CallRecord): { preview?: string } {
 export interface CallFacts {
 	outcome: Outcome;
 	cause: Cause | null;
-	read: number;
-	written: number;
+	read: number | null;
+	written: number | null;
 	split: Usage["split"];
 	cost: CallCost;
 	/** The cost as the CLI prints it, in cost/'s words. */
