@@ -44,7 +44,8 @@ async function startOrJoinAnswer(
 		},
 		truncated: false,
 		next: brief.next.length > 0 ? brief.next : ["gbench doctor"],
-		exit: brief.exit,
+		// v3-F17, PD42: the bare verb is never refused; a refusal its brief carries is said there, with its next: lines
+		exit: brief.exit === EXIT.refused ? EXIT.done : brief.exit,
 	};
 }
 

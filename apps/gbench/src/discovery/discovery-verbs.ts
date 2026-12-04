@@ -35,6 +35,13 @@ const credentialsNext = [
 	"gbench",
 ];
 
+/** v3-F18, D40 (6): graphs said in graph_id order, refused ones as attached ones. */
+function inGraphIdOrder<G extends { graphId: string }>(graphs: G[]): G[] {
+	return [...graphs].sort((left, right) =>
+		left.graphId.localeCompare(right.graphId),
+	);
+}
+
 function discoveryOf(context: InstanceContext): AttachedServers {
 	return openDiscovery(context.records, context);
 }
@@ -103,14 +110,14 @@ function attachAnswer(
 						]
 					: []),
 				...outcome.attached.map((graph) => `  ${graph.graphId}  ${graph.url}`),
-				...outcome.refused.map(
+				...inGraphIdOrder(outcome.refused).map(
 					(graph) =>
 						`${graph.graphId}: not attached, already attached from ${graph.attachedFrom}`,
 				),
 			];
 			const first = firstGraphId(outcome);
 			const next = [
-				...outcome.refused.map(
+				...inGraphIdOrder(outcome.refused).map(
 					(graph) => `gbench attach ${graph.graphId} ${url}`,
 				),
 				...(first

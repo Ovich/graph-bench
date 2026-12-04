@@ -250,7 +250,9 @@ const startHint =
 function graphsLine(graphs: Graph[]): string {
 	if (graphs.length === 0)
 		return "  serves no graph: a graph may fail to import, see your server's console";
-	return graphs
+	// v3-F18: by graph_id, as attach and the brief list them (D40 (6))
+	return [...graphs]
+		.sort((left, right) => left.graph_id.localeCompare(right.graph_id))
 		.map(
 			(graph) => `  graph ${graph.graph_id}  (assistant ${graph.assistant_id})`,
 		)
