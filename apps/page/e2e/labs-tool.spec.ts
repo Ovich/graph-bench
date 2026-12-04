@@ -1,0 +1,94 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { expect, test } from "@playwright/test";
+
+// The labs on research_js (call-labs US4, D26, D27): a call's lab opened and sent by the agent, then read on the
+// Experiments screen, its round's panel opened; the call view links to it and copies its context up to a block.
+// Needs research_js served against the examples' stand-in (GBENCH_EXAMPLE_JS) and the bench's own client pointed at a
+// loopback stand-in (GBENCH_STUB, the stand-in's URL; the key is the placeholder): no real model call.
+const url = process.env.GBENCH_EXAMPLE_JS;
+const stub = process.env.GBENCH_STUB;
+const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
+
+test("research_js: a lab is listed, its round opens, the call links to it and copies its context", async ({
+	page,
+	context,
+}) => {
+	test.skip(
+		!url || !stub,
+		"research_js or the stand-in is not served: set GBENCH_EXAMPLE_JS and GBENCH_STUB",
+	);
+	expect(new URL(stub as string).hostname).toBe("127.0.0.1");
+	test.setTimeout(120_000);
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
+	const environment = {
+		...process.env,
+		HOME: scratch,
+		USERPROFILE: scratch,
+		ANTHROPIC_BASE_URL: stub,
+		ANTHROPIC_API_KEY: "stub-not-a-key",
+	};
+	const gbench = (...args: string[]) => {
+		const ran = spawnSync("bun", [entry, ...args], {
+			cwd: scratch,
+			env: environment,
+			encoding: "utf8",
+			timeout: 90_000,
+		});
+		return { exit: ran.status, out: ran.stdout, err: ran.stderr };
+	};
+	try {
+		expect(gbench("attach", url as string).exit).toBe(0);
+		const ran = JSON.parse(
+			gbench("run", "research_js", "--input", "@example", "--json").out,
+		) as { address: string };
+		const run = ran.address.split("/").pop() as string;
+		const call = `research_js/${run}/0004`;
+		const opened = gbench("lab", call, "--as", "warm");
+		expect(opened.exit, opened.out + opened.err).toBe(0);
+		const sent = gbench("resend", "warm", "--n", "2");
+		expect(sent.exit, sent.out + sent.err).toBe(0);
+
+		const link = JSON.parse(gbench("--json").out) as {
+			data: { link: string };
+		};
+		await page.goto(link.data.link);
+		await expect(page.getByTestId("experiments-count")).toHaveText("1");
+		await page.getByTestId("experiments-entry").click();
+		await expect(page.getByTestId("lab-name")).toHaveText("warm");
+		await expect(page.getByTestId("address-bar")).toContainText("lab:warm");
+		await expect(page.getByTestId("lab-match")).not.toHaveText("not sent yet");
+
+		const round = page.locator(
+			'[data-testid="round-row"][data-round="warm#1"]',
+		);
+		await round.click();
+		await expect(page.getByTestId("round-panel")).toHaveAttribute(
+			"data-round",
+			"warm#1",
+		);
+		await expect(page.getByTestId("reply")).toHaveCount(2);
+		await page.getByTestId("round-context").locator("summary").first().click();
+		await expect(
+			page.getByTestId("round-context").getByTestId("call-block").first(),
+		).toBeVisible();
+
+		await page.getByTestId("lab-call").first().click();
+		await expect(page.getByTestId("call-view")).toBeVisible();
+		await expect(page.getByTestId("call-lab-link")).toContainText("warm");
+		await page.getByTestId("copy-up-to").first().click();
+		await expect(page.getByTestId("copy-said")).toContainText("copied");
+		const copied = JSON.parse(
+			await page.evaluate(() => navigator.clipboard.readText()),
+		) as { headers: Record<string, string>; body: unknown };
+		expect(Object.keys(copied.headers)).not.toContain("x-api-key");
+
+		await page.getByTestId("call-lab-link").click();
+		await expect(page.getByTestId("lab-name")).toHaveText("warm");
+	} finally {
+		gbench("--stop");
+	}
+});
