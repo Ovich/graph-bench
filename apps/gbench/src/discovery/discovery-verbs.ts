@@ -226,12 +226,15 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const firstGraph = servers
 		.flatMap((server) => server.graphs.map((graph) => graph.graphId))
 		.sort()[0];
+	const { notices, waiting } = noticesSinceLastBrief(context);
+	// D23: the first fix, a server's, then a thread still waiting on its resume, before a new run (v1-F2)
 	const next = fixes
 		? fixes
-		: firstGraph
-			? [`gbench run ${firstGraph} --input '@example'`]
-			: [];
-	const notices = noticesSinceLastBrief(context);
+		: waiting
+			? [resumeLineOf(waiting)]
+			: firstGraph
+				? [`gbench run ${firstGraph} --input '@example'`]
+				: [];
 	const text = [
 		briefText(servers),
 		...(notices.length
@@ -241,18 +244,57 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	return answerOf(context, "brief", text, next, 0, { servers, notices });
 };
 
-/** Outside runs and interrupts since the last brief, the seq kept in the records' meta (D23). */
-function noticesSinceLastBrief(context: InstanceContext): string[] {
-	const lastSeq = Number(context.records.meta.get(LAST_BRIEF_SEQ) ?? 0);
-	const notices = context.records.activity
-		.since(lastSeq, BRIEF_NOTICES_MAX)
-		.filter(
-			(row) =>
-				row.kind === "event" &&
-				row.run !== undefined &&
-				(!row.act || row.text.includes("interrupted")),
+interface WaitingThread {
+	graphId: string;
+	threadId: string;
+	kind: "static" | "dynamic";
+}
+
+/** D15: a dynamic interrupt's answer is the agent's to choose (a hint); a static one resumes as printed. */
+function resumeLineOf(thread: WaitingThread): string {
+	const ref = `${thread.graphId}/thread:${thread.threadId}`;
+	return thread.kind === "dynamic"
+		? `answer it: gbench resume ${ref} --value <your answer>`
+		: `gbench resume ${ref}`;
+}
+
+/**
+ * What happened since the last brief (D23, v1-F2): runs other clients started, and the threads interrupted since
+ * that still wait now, one line each; a thread resumed since is not listed. The seq is kept in the records' meta.
+ */
+function noticesSinceLastBrief(context: InstanceContext): {
+	notices: string[];
+	waiting: WaitingThread | undefined;
+} {
+	const { records } = context;
+	const lastSeq = Number(records.meta.get(LAST_BRIEF_SEQ) ?? 0);
+	const notices: string[] = [];
+	const listedThreads = new Set<string>();
+	let waiting: WaitingThread | undefined;
+	for (const row of records.activity.since(lastSeq, BRIEF_NOTICES_MAX)) {
+		if (
+			row.kind !== "event" ||
+			row.graphId === undefined ||
+			row.run === undefined
 		)
-		.map((row) => row.text);
-	context.records.meta.set(LAST_BRIEF_SEQ, String(context.records.seq()));
-	return notices;
+			continue;
+		const run = records.runs.get({ graphId: row.graphId, name: row.run });
+		if (!run) continue;
+		if (!run.byBench && row.text.startsWith("outside run"))
+			notices.push(row.text);
+		const stillWaiting = run.threadStatus === "interrupted" && run.interrupt;
+		if (!stillWaiting || listedThreads.has(run.threadId)) continue;
+		listedThreads.add(run.threadId);
+		const thread: WaitingThread = {
+			graphId: run.graphId,
+			threadId: run.threadId,
+			kind: run.interrupt?.kind ?? "dynamic",
+		};
+		notices.push(
+			`${run.graphId}/thread:${run.threadId} waits at ${run.interrupt?.node ?? "?"} (run ${run.graphId}/${run.name}, started by ${run.startedBy})`,
+		);
+		waiting ??= thread;
+	}
+	records.meta.set(LAST_BRIEF_SEQ, String(records.seq()));
+	return { notices, waiting };
 }
