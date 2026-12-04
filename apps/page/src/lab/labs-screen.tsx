@@ -159,8 +159,20 @@ function LabHead(props: {
 function NoRoundYet(props: { lab: LabDetail }) {
 	return (
 		<div className="empty" data-testid="lab-no-round">
-			No round yet. The agent sends the lab:{" "}
-			<span className="m mono">gbench resend {props.lab.name}</span>
+			{props.lab.error ? (
+				<>
+					No round yet. This call failed, so the lab has no baseline and no free
+					tries: the agent changes its files, then sends them with a budget:{" "}
+					<span className="m mono">
+						gbench resend {props.lab.name} --budget 0.15
+					</span>
+				</>
+			) : (
+				<>
+					No round yet. The agent sends the lab:{" "}
+					<span className="m mono">gbench resend {props.lab.name}</span>
+				</>
+			)}
 		</div>
 	);
 }

@@ -3,6 +3,11 @@ import type { LabSummary } from "@graph-bench/contracts";
 import { dollarsOf } from "../lib/amount-words";
 
 export function budgetWordsOf(lab: LabSummary): string {
+	// A failed call's lab has no baseline, so no free tries: every send needs a budget (call-labs#D14, #D19).
+	if (lab.budget === undefined && lab.error)
+		return lab.spent > 0
+			? `spent ${dollarsOf(lab.spent)} · budget: none given (needed: this call failed, no free tries)`
+			: "budget: none given (needed: this call failed, no free tries)";
 	if (lab.budget === undefined)
 		return lab.spent > 0
 			? `spent ${dollarsOf(lab.spent)} · budget: none given (3 free tries of the baseline)`
