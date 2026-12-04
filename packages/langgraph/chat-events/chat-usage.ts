@@ -89,4 +89,36 @@ function usageOf(usageMetadata: unknown, providerUsage: unknown): Usage {
 	};
 }
 
-export const ChatUsage = { of: usageOf };
+/**
+ * The API's own usage (a Messages API answer's `usage`, call-labs#D16): `input_tokens` is the uncached part, so the
+ * whole input is it plus the cache read and the cache creation.
+ */
+function usageOfProvider(apiUsage: unknown): Usage {
+	const usage = fieldsOrNull(apiUsage);
+	if (!usage || countOrNull(usage.input_tokens) === null) return NO_USAGE;
+	const plain = countOf(usage.input_tokens);
+	const read = countOf(usage.cache_read_input_tokens);
+	const written = countOf(usage.cache_creation_input_tokens);
+	const split = fieldsOrNull(usage.cache_creation);
+	return {
+		input: plain + read + written,
+		read,
+		written,
+		plain,
+		output: countOf(usage.output_tokens),
+		split: split
+			? {
+					fiveMin: countOf(split.ephemeral_5m_input_tokens),
+					oneHour: countOf(split.ephemeral_1h_input_tokens),
+				}
+			: written === 0
+				? { fiveMin: 0, oneHour: 0 }
+				: "not reported",
+		inferenceGeo:
+			typeof usage.inference_geo === "string" ? usage.inference_geo : null,
+		reported: "whole",
+		outputFrom: "provider",
+	};
+}
+
+export const ChatUsage = { of: usageOf, ofProvider: usageOfProvider };

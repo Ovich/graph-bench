@@ -1,8 +1,14 @@
 // cost (cost-cache plan §3 cost): the price table and each call's, node's and run's cost, computed when read from
 // the records and the table (D19). Imports neither cache/ nor runs/, discovery/, instance/.
 import type { CallCost, RunCost, VerbAnswer } from "@graph-bench/contracts";
+import type { Usage } from "@graph-bench/langgraph";
 import type { CallRecord, RunRow } from "../records";
-import { callCostOf, runCostOf, writeCostOf } from "./call-pricing";
+import {
+	callCostOf,
+	runCostOf,
+	usageCostOf,
+	writeCostOf,
+} from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
 import { type CostContext, costLensOf } from "./cost-lens";
 import { type PriceTable, priceTableOf } from "./price-table";
@@ -20,6 +26,15 @@ function table(context: {
 
 function ofCall(context: CostContext, call: CallRecord): CallCost {
 	return callCostOf(table(context), call);
+}
+
+/** A usage priced by model, not a recorded call's (call-labs#D16: a lab's try). */
+function ofUsage(
+	context: CostContext,
+	model: string | null,
+	usage: Usage,
+): CallCost {
+	return usageCostOf(table(context), model, usage);
 }
 
 function ofRun(context: CostContext, run: RunRow): RunCost {
@@ -56,4 +71,12 @@ function pricesLine(folder: string): string {
 	return `${shipped}, ${read.project.models.length} models from ${PROJECT_PRICES_FILE}`;
 }
 
-export const Cost = { ofCall, ofRun, table, show, pricer, pricesLine };
+export const Cost = {
+	ofCall,
+	ofUsage,
+	ofRun,
+	table,
+	show,
+	pricer,
+	pricesLine,
+};
