@@ -37,7 +37,7 @@ import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
 import { fileHint } from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
-import { interruptWords } from "./run-words";
+import { interruptWords, nodesText } from "./run-words";
 
 /** A graph_id the records know, or the one "no graph … attached" refusal with did-you-mean (PD42, v3-F2). */
 export function knownGraph(
@@ -183,7 +183,7 @@ function waitAnswer(
 	// calls#D19, D34: a run that ended counts its calls, none included
 	const ended =
 		outcome === "success" || outcome === "error" || outcome === "interrupted";
-	const ran = `${nodes.length ? `\n  nodes: ${nodes.join(" → ")}` : ""}${
+	const ran = `${nodes.length ? `\n  nodes: ${nodesText(nodes)}` : ""}${
 		ended ? `\n  ${countsLine(Calls.summary(context, run))}` : ""
 	}`;
 	const threadRef = `${run.graphId}/thread:${row?.threadId ?? ""}`;

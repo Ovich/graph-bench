@@ -30,3 +30,16 @@ export function ranInWords(worktree: string, commit: string): string {
 }
 
 export const NOT_A_GIT_REPOSITORY = "not a git repository";
+
+/** A node path with consecutive repeats folded: `plan → research ×150 → write` (R8). */
+export function nodesText(nodes: string[]): string {
+	const folded: { node: string; times: number }[] = [];
+	for (const node of nodes) {
+		const last = folded.at(-1);
+		if (last?.node === node) last.times++;
+		else folded.push({ node, times: 1 });
+	}
+	return folded
+		.map(({ node, times }) => (times > 1 ? `${node} ×${times}` : node))
+		.join(" → ");
+}

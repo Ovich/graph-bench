@@ -18,6 +18,7 @@ import { gbenchLine } from "../lib/command-lines";
 import type { RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
+	SHOW_MAX_DEFAULT,
 	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
 	SPRINT_OF_CALL_LABS,
@@ -30,6 +31,7 @@ import { runAddressOf } from "./run-names";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
 	interruptWords,
+	nodesText,
 	ranInWords,
 	THREAD_GONE_WORDS,
 	threadGone,
@@ -214,7 +216,7 @@ function runAnswer(
 		`duration ${duration}`,
 		...[...byNamespace].map(
 			([namespace, nodes]) =>
-				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodes.join(" → ")}${row.byBench ? "" : "  (root only, from the server's history)"}`,
+				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench ? "" : "  (root only, from the server's history)"}`,
 		),
 		...(row.interrupt
 			? [
@@ -251,7 +253,11 @@ function runAnswer(
 	if (next.length === 0) next.push(gbenchLine("show", run.graphId));
 	return aboutAddress(
 		context,
-		answerOf(context, "run", text, next, 0, { run: row, tasks }),
+		answerOf(context, "run", text, next, 0, {
+			run: row,
+			calls: (calls.data as { calls?: unknown[] }).calls ?? [],
+			tasks,
+		}),
 		`${run.graphId}/${run.name}`,
 	);
 }
@@ -376,6 +382,39 @@ export function cappedText(
 	};
 }
 
+/**
+ * The answer's data under the cap (D6, T7): each top-level value kept while the whole fits; a list that does not fit
+ * keeps its first items that do; what was left is named in `cut` (`"calls: 140 of 158 left"`).
+ */
+function dataWithin(data: unknown, chars: number): unknown {
+	if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+	let used = 0;
+	const kept: Record<string, unknown> = {};
+	const cut: string[] = [];
+	for (const [key, value] of Object.entries(data)) {
+		const size = JSON.stringify(value ?? null).length;
+		if (used + size <= chars) {
+			kept[key] = value;
+			used += size;
+			continue;
+		}
+		if (!Array.isArray(value)) {
+			cut.push(key);
+			continue;
+		}
+		const items: unknown[] = [];
+		for (const item of value) {
+			const itemSize = JSON.stringify(item ?? null).length + 1;
+			if (used + itemSize > chars) break;
+			items.push(item);
+			used += itemSize;
+		}
+		kept[key] = items;
+		cut.push(`${key}: ${value.length - items.length} of ${value.length} left`);
+	}
+	return cut.length ? { ...kept, cut } : kept;
+}
+
 /** `gbench show` with its `--max` checked first and applied to every form. */
 export const showVerb: VerbHandler = async (context, request) => {
 	const typedMax = request.flags.max;
@@ -408,10 +447,23 @@ export const showVerb: VerbHandler = async (context, request) => {
 	const addressLine = lines.at(-1)?.startsWith("address: ")
 		? lines.pop()
 		: undefined;
-	const capped = cappedText(lines.join("\n"), maxTokens);
+	// D6, T7: with no `--max`, the cap is about 2k tokens, as every verb's output
+	const cap = maxTokens ?? SHOW_MAX_DEFAULT;
+	const capped = cappedText(lines.join("\n"), cap);
+	const text = addressLine ? `${capped.text}\n${addressLine}` : capped.text;
+	if (!capped.truncated) return { ...answer, text };
+	const typed = request.args[0] ?? "@interrupted";
+	const widerLine = [
+		"gbench show",
+		/^@|[[:]/.test(typed) ? `'${typed}'` : typed,
+		"--max",
+		String(cap * 4),
+	].join(" ");
 	return {
 		...answer,
-		text: addressLine ? `${capped.text}\n${addressLine}` : capped.text,
-		truncated: answer.truncated || capped.truncated,
+		text,
+		data: dataWithin(answer.data, cap * CHARS_PER_TOKEN),
+		next: [...answer.next, widerLine],
+		truncated: true,
 	};
 };

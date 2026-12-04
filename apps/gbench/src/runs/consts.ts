@@ -50,3 +50,5 @@ export const SHOW_MAX_EXAMPLE = 500;
 export const ACTIVITY_LOOKBACK = 2_000;
 /** `--up-to` and `--find` on a call: call labs (calls#D19). */
 export const SPRINT_OF_CALL_LABS = 5;
+/** `show`'s cap when no `--max` is given: about 2k tokens, as every verb's output (D6, PD §3.10). */
+export const SHOW_MAX_DEFAULT = 2_000;
