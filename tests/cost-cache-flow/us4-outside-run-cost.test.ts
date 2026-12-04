@@ -1,5 +1,5 @@
 // US4 (cost-cache#D22): a run another client starts on agent_* is priced from its state and read with no cause,
-// marker or timeline; on JS its model is not in state, so its calls have no price.
+// marker or timeline; on JS its model is not in state, so each call reads "no price: model not in state".
 import { afterAll, expect, test } from "bun:test";
 import {
 	callRowsOf,
@@ -80,7 +80,7 @@ for (const example of servedExamples) {
 				"not followed live: no markers, no cause, no timeline",
 			);
 			if (example.lang === "js")
-				expect(cost.out).toContain("model not in state");
+				expect(cache.out).toContain("no price: model not in state");
 		},
 		FLOW_TEST_LIMIT_MS,
 	);
