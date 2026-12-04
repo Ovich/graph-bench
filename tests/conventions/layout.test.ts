@@ -12,6 +12,7 @@ const featureFoldersByApp: Record<string, string[]> = {
 		"instance",
 		"records",
 		"doctor",
+		"discovery",
 		"attach",
 		"runs",
 		"calls",

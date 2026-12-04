@@ -354,3 +354,22 @@ function changeText(
 			return `${url} needs credentials`;
 	}
 }
+
+const discoveryByRecords = new WeakMap<DiscoveryRecords, AttachedServers>();
+
+/** The one discovery of an instance's records; the auth header (D13) is sent as `Authorization` on every call. */
+export function openDiscovery(
+	records: DiscoveryRecords,
+	opts: { authHeader: string | undefined; clock: () => Date },
+): AttachedServers {
+	const known = discoveryByRecords.get(records);
+	if (known) return known;
+	const headers: Record<string, string> = opts.authHeader
+		? { authorization: opts.authHeader }
+		: {};
+	const opened = new AttachedServers(records, headers, () =>
+		opts.clock().getTime(),
+	);
+	discoveryByRecords.set(records, opened);
+	return opened;
+}
