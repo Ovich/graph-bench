@@ -9,7 +9,8 @@ import {
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { dollarsOf, noPriceWordsOf } from "../lib/amount-words";
-import { isPageKey, releaseFocusAfterPointer } from "../lib/page-key";
+import { releaseFocusAfterPointer } from "../lib/page-key";
+import { useRowKeys } from "../lib/row-keys";
 import { CallView } from "./call-view";
 import { OutcomeTag } from "./outcome-tag";
 import type { OpenedCall } from "./use-run-calls";
@@ -40,7 +41,6 @@ export function CallsTool(props: {
 }) {
 	const [order, setOrder] = useState<CallsOrder>("as-sent");
 	const [filter, setFilter] = useState("");
-	const [selected, setSelected] = useState<number | null>(null);
 	const shownRows = useMemo(
 		() => props.rows.filter((row) => matches(row, filter)),
 		[props.rows, filter],
@@ -64,26 +64,10 @@ export function CallsTool(props: {
 		if (number === null) return;
 		props.onOpen(props.openedNumber === number ? undefined : number);
 	};
-	const keyActs = useRef<Record<string, () => void>>({});
-	keyActs.current = {
-		j: () => setSelected((at) => Math.min((at ?? -1) + 1, ordered.length - 1)),
-		k: () => setSelected((at) => Math.max((at ?? ordered.length) - 1, 0)),
-		Enter: () => {
-			const row = selected === null ? undefined : ordered[selected];
-			if (row) toggle(row);
-		},
-	};
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (!isPageKey(event)) return;
-			const act = keyActs.current[event.key];
-			if (!act) return;
-			event.preventDefault();
-			act();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, []);
+	const { selected, select: setSelected } = useRowKeys(ordered.length, (at) => {
+		const row = ordered[at];
+		if (row) toggle(row);
+	});
 
 	return (
 		<div className="calls-tool" data-testid="calls-tool">
