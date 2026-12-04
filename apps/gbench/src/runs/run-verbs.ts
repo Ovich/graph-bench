@@ -16,20 +16,20 @@ import {
 	WAIT_DEFAULT_S,
 	WAIT_MOST_S,
 } from "./consts";
-import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
 import {
-	type InstanceRuns,
-	instanceRunsOf,
+	type FolderRuns,
+	folderRunsOf,
 	RunStartFailed,
 	type StartedRun,
-} from "./instance-runs";
+} from "./folder-runs";
+import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
 import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, runAddressOf } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 
 /** A graph_id the records know, or a refusal with did-you-mean (PD42). */
 function knownGraph(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	context: InstanceContext,
 	kind: string,
 	graphId: string | undefined,
@@ -54,7 +54,7 @@ function knownGraph(
 }
 
 function unreachableAnswer(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	context: InstanceContext,
 	kind: string,
 	graphId: string,
@@ -74,7 +74,7 @@ function unreachableAnswer(
 
 /** The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). */
 async function inputOf(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	graphId: string,
 	request: VerbRequest,
 ): Promise<
@@ -122,7 +122,7 @@ async function inputOf(
 
 /** The newest input a recorded run of the graph took, else one built from `/schemas` (D16). */
 export async function inputExampleOf(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	graphId: string,
 ): Promise<
 	| { found: true; value: unknown; schema?: unknown }
@@ -156,7 +156,7 @@ const listOf = (flag: string | boolean | undefined) =>
 
 /** The answer of a wait on a run, `run`'s and `resume`'s included. */
 function waitAnswer(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	context: InstanceContext,
 	kind: string,
 	run: { graphId: string; name: string },
@@ -270,7 +270,7 @@ export function sameRunRelabelled(
 
 /** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
 export const runVerb: VerbHandler = async (context, request) => {
-	const runs = instanceRunsOf(context);
+	const runs = folderRunsOf(context);
 	const graph = knownGraph(runs, context, "run", request.args[0]);
 	if (!("graphId" in graph) || "exit" in graph) return graph as VerbAnswer;
 	const { graphId } = graph;
@@ -369,7 +369,7 @@ async function startAnswered(
 
 /** A run's address resolved against the records: `<graph_id>/<run>`, `<graph_id>/@last`, `@last` (one graph attached). */
 export function runOfAddress(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	context: InstanceContext,
 	kind: string,
 	typed: string | undefined,
@@ -425,7 +425,7 @@ export function runOfAddress(
 
 /** `gbench wait <run> [--for s]` (D20, D40 (7)). */
 export const waitVerb: VerbHandler = async (context, request) => {
-	const runs = instanceRunsOf(context);
+	const runs = folderRunsOf(context);
 	const run = runOfAddress(runs, context, "wait", request.args[0]);
 	if ("exit" in run) return run;
 	const typedFor = request.flags.for;
@@ -464,7 +464,7 @@ export const waitVerb: VerbHandler = async (context, request) => {
 
 /** `gbench resume <thread|run> [--value …]` (D21): a dynamic interrupt needs a value, a static one refuses it. */
 export const resumeVerb: VerbHandler = async (context, request) => {
-	const runs = instanceRunsOf(context);
+	const runs = folderRunsOf(context);
 	const typed = request.args[0];
 	const address = typed ? runAddressOf(typed) : undefined;
 	let thread: { graphId: string; threadId: string } | undefined;

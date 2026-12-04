@@ -129,6 +129,12 @@ export class AttachedServers {
 		return fromRecord;
 	}
 
+	/** The connection to the server a graph is attached from, its auth header included; undefined for an unknown graph. */
+	connectionOf(graphId: string): ServerConnection | undefined {
+		const row = this.graphRow(graphId);
+		return row ? this.connectionTo(row.url) : undefined;
+	}
+
 	connectionTo(url: string): ServerConnection {
 		return { url, headers: this.headers };
 	}
@@ -316,12 +322,7 @@ export class AttachedServers {
 		this.reachabilityByUrl.set(url, next);
 		if (next.kind !== previous.kind) this.recordChange(url, previous, next);
 		if (read?.kind === "read" && probed.ok)
-			this.reconcile(
-				url,
-				probed.info.language,
-				read.graphs,
-				previous.kind !== "up",
-			);
+			this.reconcile(url, probed.info.language, read.graphs, previous);
 		return next;
 	}
 
@@ -360,8 +361,10 @@ export class AttachedServers {
 		url: string,
 		language: ServerInfo["language"],
 		served: Graph[],
-		cameBack: boolean,
+		previous: Reachability,
 	) {
+		// a server that was down announces each graph it serves again (c1-F9: the state passed, not a flag)
+		const cameBack = previous.kind !== "up";
 		const alsoServes: Array<{ graphId: string; attachedFrom: string }> = [];
 		for (const graph of served) {
 			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);

@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
 import { OBSERVED_SINCE_KEY } from "./consts";
+import { FolderRuns } from "./folder-runs";
 import { runEndingOf } from "./followed-runs";
-import { InstanceRuns } from "./instance-runs";
 
 const port = 4194;
 const url = `http://127.0.0.1:${port}`;
@@ -86,7 +86,7 @@ test("a run created while the instance was down is recorded at the next start's 
 		state: "up",
 	});
 	records.meta.set(`${OBSERVED_SINCE_KEY}${url}`, "2026-12-04T09:59:00Z");
-	const restarted = new InstanceRuns(records, {
+	const restarted = new FolderRuns(records, {
 		folder,
 		clock,
 		authHeader: undefined,

@@ -1,4 +1,4 @@
-// The runs of one instance (plan §3 runs): start, resume and wait on the bench's runs, observe the others (D19),
+// The runs of one folder (plan §3 runs): start, resume and wait on the bench's runs, observe the others (D19),
 // rejoin at start the ones recorded running (D17). Writes the records; the verbs render.
 import { EXIT, type RunStatus } from "@graph-bench/contracts";
 import {
@@ -12,7 +12,7 @@ import {
 	type StreamPart,
 	Threads,
 } from "@graph-bench/langgraph";
-import { type AttachedServers, Discovery } from "../discovery";
+import { type AttachedGraphs, Discovery } from "../discovery";
 import type { InstanceContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import {
@@ -60,9 +60,10 @@ function commitOf(folder: string): string {
 		: "not a git repository";
 }
 
-export class InstanceRuns {
+/** The runs of one folder's records: the bench's own, followed, and the others' observed (plan §3 runs). */
+export class FolderRuns {
 	readonly followed: FollowedRuns;
-	readonly discovery: AttachedServers;
+	readonly discovery: AttachedGraphs;
 	private readonly knownRunIds = new Set<string>();
 
 	constructor(
@@ -76,7 +77,7 @@ export class InstanceRuns {
 	}
 
 	connectionOf(graphId: string): ServerConnection | undefined {
-		return Discovery.connection(this.discovery, graphId);
+		return this.discovery.connectionOf(graphId);
 	}
 
 	unreachable(graphId: string): boolean {
@@ -399,12 +400,12 @@ export class InstanceRuns {
 	}
 }
 
-const runsByRecords = new WeakMap<Records, InstanceRuns>();
+const folderRunsByRecords = new WeakMap<Records, FolderRuns>();
 
-export function instanceRunsOf(context: InstanceContext): InstanceRuns {
-	const known = runsByRecords.get(context.records);
+export function folderRunsOf(context: InstanceContext): FolderRuns {
+	const known = folderRunsByRecords.get(context.records);
 	if (known) return known;
-	const opened = new InstanceRuns(context.records, context);
-	runsByRecords.set(context.records, opened);
+	const opened = new FolderRuns(context.records, context);
+	folderRunsByRecords.set(context.records, opened);
 	return opened;
 }

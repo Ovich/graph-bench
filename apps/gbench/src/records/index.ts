@@ -112,17 +112,25 @@ function recordsPath(folder: string, home: string): string {
 	);
 }
 
-function guardVersion(database: Database, path: string, writable: boolean) {
-	if (writable)
-		database.run(
-			"CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
-		);
+/** Refuses records written by a newer gbench, for the writer and the reader alike (see-graph#D10). */
+function refuseNewer(database: Database, path: string) {
 	const stored = database
 		.query<{ version: number }, []>("SELECT version FROM schema_version")
 		.get();
 	if (stored && stored.version > RECORDS_SCHEMA_VERSION)
 		throw new RecordsTooNew(path);
-	if (!stored && writable)
+}
+
+/** The writer's side (c1-F9): the version table made and stamped once, then refused if newer. */
+function createVersion(database: Database, path: string) {
+	database.run(
+		"CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
+	);
+	refuseNewer(database, path);
+	const stored = database
+		.query<{ version: number }, []>("SELECT version FROM schema_version")
+		.get();
+	if (!stored)
 		database.run("INSERT INTO schema_version (version) VALUES (?)", [
 			RECORDS_SCHEMA_VERSION,
 		]);
@@ -384,7 +392,7 @@ function open(folder: string, options: RecordsOptions) {
 	restrictToOwner(path, 0o600);
 	try {
 		database.run("PRAGMA journal_mode = WAL");
-		guardVersion(database, path, true);
+		createVersion(database, path);
 	} catch (error) {
 		database.close();
 		throw error;
@@ -574,7 +582,7 @@ function read(
 	}
 	database.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
 	try {
-		guardVersion(database, path, false);
+		refuseNewer(database, path);
 	} catch (error) {
 		database.close();
 		throw error;

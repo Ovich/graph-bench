@@ -13,7 +13,7 @@ import {
 	SPRINT_OF_COST_CACHE,
 	SPRINT_OF_FORM,
 } from "./consts";
-import { type InstanceRuns, instanceRunsOf } from "./instance-runs";
+import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { fileHint, gbenchLine } from "./next-lines";
 import { runAddressOf } from "./run-names";
 import { inputExampleOf, runOfAddress } from "./run-verbs";
@@ -36,7 +36,7 @@ function drawingText(drawing: GraphDrawing): string {
 }
 
 async function graphAnswer(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	context: InstanceContext,
 	graphId: string,
 ) {
@@ -73,7 +73,7 @@ async function graphAnswer(
 }
 
 async function inputExampleAnswer(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	context: InstanceContext,
 	graphId: string,
 ) {
@@ -107,7 +107,7 @@ async function inputExampleAnswer(
 	);
 }
 
-function interruptedAnswer(runs: InstanceRuns, context: InstanceContext) {
+function interruptedAnswer(runs: FolderRuns, context: InstanceContext) {
 	const waiting = new Map<string, RunRow>();
 	for (const run of runs.records.runs.list({ limit: 1_000 }))
 		if (run.threadStatus === "interrupted" && !waiting.has(run.threadId))
@@ -147,7 +147,7 @@ function readPath(values: unknown, path: string): unknown {
 }
 
 function runAnswer(
-	runs: InstanceRuns,
+	runs: FolderRuns,
 	context: InstanceContext,
 	run: { graphId: string; name: string },
 	flags: Record<string, string | boolean>,
@@ -226,7 +226,7 @@ function laterSprintOf(
 
 /** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
 const showAnswer: VerbHandler = async (context, request) => {
-	const runs = instanceRunsOf(context);
+	const runs = folderRunsOf(context);
 	const typed = request.args[0];
 	if (!typed)
 		return answerOf(

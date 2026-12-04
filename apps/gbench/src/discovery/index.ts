@@ -20,20 +20,11 @@ export { attachVerb, briefVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export { unreachableWords } from "./unreachable-words";
 
-/** The connection to the server a graph is attached from, its auth header included; undefined for an unknown graph. */
-function connection(
-	discovery: AttachedServers,
-	graphId: string,
-): ServerConnection | undefined {
-	const row = discovery.graphRow(graphId);
-	return row ? discovery.connectionTo(row.url) : undefined;
-}
-
 async function assistantFor(
-	discovery: AttachedServers,
+	discovery: AttachedGraphs,
 	graphId: string,
 ): Promise<{ connection: ServerConnection; assistantId: string } | undefined> {
-	const server = connection(discovery, graphId);
+	const server = discovery.connectionOf(graphId);
 	if (!server) return undefined;
 	const remembered = discovery.assistantOf(graphId);
 	if (remembered) return { connection: server, assistantId: remembered };
@@ -46,7 +37,7 @@ async function assistantFor(
 
 /** `/assistants/{id}/graph?xray=1`, live, never stored (PD52). */
 async function structure(
-	discovery: AttachedServers,
+	discovery: AttachedGraphs,
 	graphId: string,
 ): Promise<GraphDrawing | undefined> {
 	const found = await assistantFor(discovery, graphId);
@@ -57,7 +48,7 @@ async function structure(
 
 /** `/assistants/{id}/schemas`, live. */
 async function schemas(
-	discovery: AttachedServers,
+	discovery: AttachedGraphs,
 	graphId: string,
 ): Promise<GraphSchemas | undefined> {
 	const found = await assistantFor(discovery, graphId);
@@ -66,10 +57,29 @@ async function schemas(
 		: undefined;
 }
 
-export const Discovery = {
-	open: openDiscovery,
-	connection,
-	structure,
-	schemas,
-};
-export type { AttachedServers };
+/**
+ * What an instance's discovery lets its callers do (c1-F12): the watch's tick and the start's attach, a graph's row
+ * and connection, a server's connection, a run's graph by its assistant; the rest stays inside.
+ */
+export type AttachedGraphs = Pick<
+	AttachedServers,
+	| "attach"
+	| "check"
+	| "isEmpty"
+	| "serverUrls"
+	| "view"
+	| "graphRow"
+	| "connectionOf"
+	| "connectionTo"
+	| "assistantOf"
+	| "graphOfAssistant"
+>;
+
+function open(
+	records: Parameters<typeof openDiscovery>[0],
+	opts: Parameters<typeof openDiscovery>[1],
+): AttachedGraphs {
+	return openDiscovery(records, opts);
+}
+
+export const Discovery = { open, structure, schemas };
