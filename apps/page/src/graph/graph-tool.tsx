@@ -1,6 +1,6 @@
 // The Graph tool (see-graph#D26, prototype v17): the graph pane (its xray switch and the run's time on top, the graph as its server
 // draws it with the run's nodes lit, ✓ on those that ran, calls#D22, the playback at its foot) beside the run's summary strip and Tasks.
-import type { CallRow, RunDetail, RunInterrupt } from "@graph-bench/contracts";
+import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
 import { useEffect, useMemo, useState } from "react";
 import { runDurationOf, SummaryStrip } from "../runs";
 import {
@@ -12,7 +12,6 @@ import {
 	type ServedGraph,
 } from "./graph-drawing";
 import { type GraphLayout, layoutOf } from "./graph-layout";
-import { type NodeCalls, nodeCallsOf, nodeCallsWords } from "./node-calls";
 import { PlaybackScrubber } from "./playback-scrubber";
 import { TaskTimeline } from "./task-timeline";
 import type { GraphXray } from "./use-graph-view";
@@ -26,13 +25,10 @@ export function GraphTool(props: {
 	resumedFrom?: RunDetail["interrupt"];
 	xray: GraphXray;
 	onXray: (xray: GraphXray) => void;
-	/** The run's calls rows: each node card's calls and tokens (calls#D36). */
-	callRows: CallRow[];
+	/** Each node's calls and tokens, keyed by its drawn id (calls#D36), as calls/ counts them. */
+	nodeCalls: Map<string, NodeCalls>;
 }) {
-	const nodeCalls = useMemo(
-		() => nodeCallsOf(props.callRows),
-		[props.callRows],
-	);
+	const { nodeCalls } = props;
 	const moments = useMemo(
 		() => (props.run ? playbackMomentsOf(props.run) : []),
 		[props.run],
@@ -310,3 +306,12 @@ function GraphPictureSvg(props: {
 		</svg>
 	);
 }
+
+/** A node card's second line (calls#D36). */
+interface NodeCalls {
+	calls: number;
+	tokens: number;
+}
+
+const nodeCallsWords = (counts: NodeCalls): string =>
+	`${counts.calls} ${counts.calls === 1 ? "call" : "calls"} · ${counts.tokens.toLocaleString()} tok`;

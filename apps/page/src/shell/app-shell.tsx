@@ -4,9 +4,9 @@ import type {
 	GraphServingState,
 	InstanceState,
 } from "@graph-bench/contracts";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { usePageAttention } from "../attention";
-import { CallsTool, useRunCalls } from "../calls";
+import { CallsTool, nodeCallsOf, useRunCalls } from "../calls";
 import { GraphTool, useGraphView } from "../graph";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { RunFailedBanner, RunPicker, SummaryStrip } from "../runs";
@@ -52,6 +52,7 @@ export function AppShell() {
 	useEffect(() => {
 		if (openedCall) setTool("calls");
 	}, [openedCall]);
+	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
 	const pickableRuns =
 		page.shown &&
 		(shownRun || view.runs.every((run) => run.graphId === page.shown?.graphId))
@@ -139,7 +140,7 @@ export function AppShell() {
 							tool={tool}
 							graph={
 								<GraphTool
-									callRows={calls.rows}
+									nodeCalls={nodeCalls}
 									served={view.served}
 									structureProblem={view.structureProblem}
 									run={shownRun}

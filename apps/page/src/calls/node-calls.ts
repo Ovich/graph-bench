@@ -1,4 +1,4 @@
-// Each node's model calls and tokens, from the run's calls rows (calls#D36, prototype v17 a-run): "<n> calls · <tok> tok".
+// Each node's model calls and tokens, from the run's calls rows (calls#D36): what the graph's node cards read, decided here, not in graph/ (c1-F17).
 import { type CallRow, isModelCall } from "@graph-bench/contracts";
 
 export interface NodeCalls {
@@ -20,6 +20,3 @@ export function nodeCallsOf(rows: CallRow[]): Map<string, NodeCalls> {
 	}
 	return byNode;
 }
-
-export const nodeCallsWords = (counts: NodeCalls): string =>
-	`${counts.calls} ${counts.calls === 1 ? "call" : "calls"} · ${counts.tokens.toLocaleString()} tok`;
