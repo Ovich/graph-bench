@@ -15,30 +15,33 @@
 .cache-tool .note {
 	margin: 6px 0 0;
 }
+/* The node filter: one segmented row, as v17's. */
 .nodef {
-	display: flex;
+	display: inline-flex;
 	flex-wrap: wrap;
-	gap: 4px;
 	margin-top: 18px;
-	padding-top: 12px;
-	border-top: 1px solid var(--line);
+	border: 1px solid var(--line2);
+	border-radius: 5px;
+	overflow: hidden;
 }
 .nodef button {
-	font: 12px var(--mono);
-	padding: 3px 10px;
-	border: 1px solid var(--line2);
-	border-radius: 4px;
+	font: 12.5px var(--sans);
+	padding: 4px 11px;
+	border: 0;
+	border-right: 1px solid var(--line2);
 	background: none;
-	color: var(--mute);
+	color: var(--ink);
 	cursor: pointer;
 }
+.nodef button:last-child {
+	border-right: 0;
+}
 .nodef button:hover {
-	color: var(--ink);
+	background: var(--hov);
 }
 .nodef button.on {
-	background: var(--sel);
-	border-color: var(--acc);
-	color: var(--ink);
+	background: var(--ink);
+	color: var(--card);
 }
 .cache-tool .legend-line .k.marker {
 	width: 1px;
@@ -57,10 +60,23 @@
 .cache-calls td.rq {
 	width: 46%;
 }
+.cache-calls th,
+.cache-calls td:not(.cause-cell) {
+	white-space: nowrap;
+}
+.cache-calls .tg {
+	margin-left: 0;
+}
 .cache-calls .cause {
-	margin-left: 8px;
-	font: 12px var(--sans);
+	margin-left: 4px;
+	font: 500 11px / 1 var(--sans);
 	color: var(--mute);
+}
+.cache-calls .cause.o-written {
+	color: var(--written);
+}
+.cache-calls .cause.o-double-write {
+	color: var(--err);
 }
 .req {
 	display: flex;

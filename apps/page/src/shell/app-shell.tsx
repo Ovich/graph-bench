@@ -175,26 +175,22 @@ export function AppShell() {
 										}
 									/>
 								) : (
-									<div className="empty" data-testid="calls-no-run">
-										No run of{" "}
-										<span className="m mono">{page.shown.graphId}</span> yet:{" "}
-										<span className="m mono">
-											gbench run {page.shown.graphId} --input '@example'
-										</span>
-									</div>
+									<NoRunYet graphId={page.shown.graphId} tool="calls" />
 								)
 							}
 							cost={
-								shownRun && (
+								shownRun ? (
 									<CostTool
 										graphId={shownRun.graphId}
 										runName={shownRun.name}
 										liveSeq={liveSeq}
 									/>
+								) : (
+									<NoRunYet graphId={page.shown.graphId} tool="cost" />
 								)
 							}
 							cache={
-								shownRun && (
+								shownRun ? (
 									<CacheTool
 										graphId={shownRun.graphId}
 										runName={shownRun.name}
@@ -209,6 +205,8 @@ export function AppShell() {
 											})
 										}
 									/>
+								) : (
+									<NoRunYet graphId={page.shown.graphId} tool="cache" />
 								)
 							}
 						/>
@@ -388,7 +386,7 @@ function TopBar(props: {
 	);
 }
 
-/** The tool chosen (calls#D22); Cost and Cache with no run say so, as Calls does. */
+/** The tool chosen (calls#D22). */
 function ShownTool(props: {
 	tool: PageTool;
 	graph: ReactNode;
@@ -402,9 +400,9 @@ function ShownTool(props: {
 		case "calls":
 			return props.calls;
 		case "cost":
-			return props.cost ?? <NoRunYet tool="Cost" />;
+			return props.cost;
 		case "cache":
-			return props.cache ?? <NoRunYet tool="Cache" />;
+			return props.cache;
 		default: {
 			const unknownTool: never = props.tool;
 			throw new Error(`an unknown tool: ${String(unknownTool)}`);
@@ -412,10 +410,14 @@ function ShownTool(props: {
 	}
 }
 
-function NoRunYet(props: { tool: string }) {
+/** A tool of a graph with no run yet: the command that makes one (calls#D21). */
+function NoRunYet(props: { graphId: string; tool: PageTool }) {
 	return (
-		<div className="empty" data-testid="tool-no-run">
-			{props.tool}: no run yet
+		<div className="empty" data-testid={`${props.tool}-no-run`}>
+			No run of <span className="m mono">{props.graphId}</span> yet:{" "}
+			<span className="m mono">
+				gbench run {props.graphId} --input '@example'
+			</span>
 		</div>
 	);
 }

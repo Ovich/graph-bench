@@ -1,6 +1,10 @@
 // A model call's cache outcome as a tag (cost-cache#D15, #D21, prototype v17 `trace()`): `read <n>`, `written <n>`,
 // `double write`; a closed union, each outcome its tone and words. The Calls rows and the Cache tool show the same tag.
-import type { CallState, Outcome } from "@graph-bench/contracts";
+import {
+	type CallState,
+	isLiveRow,
+	type Outcome,
+} from "@graph-bench/contracts";
 import { tokensOf } from "../lib/amount-words";
 
 export interface OutcomeOfCall {
@@ -48,7 +52,7 @@ function lookOf(call: OutcomeOfCall, outcome: Outcome): OutcomeLook {
 /** `onRow`: on a Calls row, which says answering and failed with its own state tag. */
 export function OutcomeTag(props: { call: OutcomeOfCall; onRow?: boolean }) {
 	const { call } = props;
-	if (call.state === "answering")
+	if (isLiveRow(call))
 		return props.onRow ? null : <span className="tg waiting">answering…</span>;
 	if (!call.outcome) return null;
 	const look = lookOf(call, call.outcome);

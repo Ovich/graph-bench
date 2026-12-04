@@ -36,49 +36,53 @@ export function CostTool(props: {
 	const cost = reading.value;
 	return (
 		<div className="tool-pad cost-tool" data-testid="cost-tool">
-			<div className="stats" data-testid="cost-stats">
-				<Stat
-					value={totalDollarsOf(cost.cost, cost.calls)}
-					name="cost"
-					testId="cost-total"
-				/>
-				<Stat value={tokensOf(cost.calls)} name="calls" />
-				<Stat value={tokensOf(cost.input)} name="tokens in" />
-				<Stat value={tokensOf(cost.output)} name="tokens out" />
-				<Stat
-					value={percentOf(cost.readShare)}
-					name="of input read from the cache"
-				/>
-			</div>
-			{cost.fromState && (
-				<p className="f" data-testid="cost-from-state">
-					from state: the usage its thread's state kept
-				</p>
-			)}
-			<h3>Per node, costliest first</h3>
-			<table className="cost-nodes" data-testid="cost-nodes">
-				<thead>
-					<tr>
-						<th>node</th>
-						<th className="r">calls</th>
-						<th className="r">cost</th>
-						<th className="r">share</th>
-						<th />
-						<th className="r">read · written · plain</th>
-						<th className="r">out</th>
-					</tr>
-				</thead>
-				<tbody>
-					{cost.perNode.map((node) => (
-						<NodeCostRow key={node.path.join("/")} node={node} />
-					))}
-				</tbody>
-			</table>
-			{cost.notPriced > 0 && (
-				<p className="f" data-testid="cost-not-priced">
-					{cost.notPriced} calls not priced
-				</p>
-			)}
+			<section className="tool-card">
+				<div className="stats" data-testid="cost-stats">
+					<Stat
+						value={totalDollarsOf(cost.cost, cost.calls)}
+						name="cost"
+						testId="cost-total"
+					/>
+					<Stat value={tokensOf(cost.calls)} name="calls" />
+					<Stat value={tokensOf(cost.input)} name="tokens in" />
+					<Stat value={tokensOf(cost.output)} name="tokens out" />
+					<Stat
+						value={percentOf(cost.readShare)}
+						name="of input read from the cache"
+					/>
+				</div>
+				{cost.fromState && (
+					<p className="f" data-testid="cost-from-state">
+						from state: the usage its thread's state kept
+					</p>
+				)}
+			</section>
+			<section className="tool-card">
+				<h3>Per node, costliest first</h3>
+				<table className="cost-nodes" data-testid="cost-nodes">
+					<thead>
+						<tr>
+							<th>node</th>
+							<th className="r">calls</th>
+							<th className="r">cost</th>
+							<th className="r">share</th>
+							<th />
+							<th className="r">read · written · plain</th>
+							<th className="r">out</th>
+						</tr>
+					</thead>
+					<tbody>
+						{cost.perNode.map((node) => (
+							<NodeCostRow key={node.path.join("/")} node={node} />
+						))}
+					</tbody>
+				</table>
+				{cost.notPriced > 0 && (
+					<p className="f" data-testid="cost-not-priced">
+						{cost.notPriced} calls not priced
+					</p>
+				)}
+			</section>
 		</div>
 	);
 }

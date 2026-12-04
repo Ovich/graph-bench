@@ -55,32 +55,40 @@ export function CacheTool(props: {
 	const allCalls = "value" in whole ? whole.value.calls : cache.calls;
 	return (
 		<div className="tool-pad cache-tool" data-testid="cache-tool">
-			<CacheMeter cache={cache} />
-			<NodeFilter
-				calls={allCalls}
-				node={node}
-				onNode={(chosen) => setNode(chosen)}
-			/>
-			<h3>
-				Cache markers, reads and writes
-				<span className="h3n">
-					per call · each bar is the request, its blocks in API order
-				</span>
-			</h3>
-			{cache.followedLive ? (
-				<CacheLegend />
-			) : (
-				<p className="note" data-testid="cache-not-followed">
-					not followed live: no markers, no cause, no timeline
-				</p>
+			<section className="tool-card">
+				<CacheMeter cache={cache} />
+				<NodeFilter
+					calls={allCalls}
+					node={node}
+					onNode={(chosen) => setNode(chosen)}
+				/>
+			</section>
+			<section className="tool-card">
+				<h3>
+					Cache markers, reads and writes
+					<span className="h3n">
+						per call · each bar is the request, its blocks in API order
+					</span>
+				</h3>
+				{cache.followedLive ? (
+					<CacheLegend />
+				) : (
+					<p className="note" data-testid="cache-not-followed">
+						not followed live: no markers, no cause, no timeline
+					</p>
+				)}
+				<CallsTable
+					cache={cache}
+					opened={props.opened}
+					openedNumber={props.openedNumber}
+					onOpen={props.onOpen}
+				/>
+			</section>
+			{cache.followedLive && (
+				<section className="tool-card">
+					<CallTimeline calls={cache.calls} />
+				</section>
 			)}
-			<CallsTable
-				cache={cache}
-				opened={props.opened}
-				openedNumber={props.openedNumber}
-				onOpen={props.onOpen}
-			/>
-			{cache.followedLive && <CallTimeline calls={cache.calls} />}
 		</div>
 	);
 }
@@ -279,11 +287,14 @@ function CallsTable(props: {
 									)}
 								</td>
 								<td className="r">{tokensOf(call.read)}</td>
-								<td>
+								<td className="cause-cell">
 									<OutcomeTag call={call} />
 									{call.cause && (
-										<span className="cause" data-testid="cache-cause">
-											{call.cause}
+										<span
+											className={`cause o-${call.outcome.replace(" ", "-")}`}
+											data-testid="cache-cause"
+										>
+											· {call.cause}
 										</span>
 									)}
 								</td>

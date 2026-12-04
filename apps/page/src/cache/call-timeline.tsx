@@ -1,6 +1,6 @@
 // "When each call ran" (cost-cache#D5, #D31): one lane per call, sent · prompt read · thinking · answering · ended, from
 // the times the stream gave (G3-D16); a call still answering is drawn to the latest time known and says "answering…".
-import type { CacheCall, Timing } from "@graph-bench/contracts";
+import { type CacheCall, isLiveRow, type Timing } from "@graph-bench/contracts";
 import { TIMELINE_STEPS_MS } from "./consts";
 
 interface Span {
@@ -56,7 +56,7 @@ export function CallTimeline(props: { calls: CacheCall[] }) {
 	const ticks: number[] = [];
 	for (let tick = 0; tick <= spanMs; tick += step) ticks.push(tick);
 	return (
-		<section data-testid="call-timeline">
+		<div data-testid="call-timeline">
 			<h3>
 				When each call ran
 				<span className="h3n">
@@ -93,11 +93,11 @@ export function CallTimeline(props: { calls: CacheCall[] }) {
 						key={call.call}
 						className={`tl-row o-${call.outcome.replace(" ", "-")}`}
 						data-testid="timeline-lane"
-						title={`${call.call} ${call.path.join(" › ")}: sent ${secondsOf(timing.sentMs - fromMs)}${timing.endedMs === undefined ? ", answering…" : `, ended ${secondsOf(timing.endedMs - fromMs)}`}`}
+						title={`${call.call} ${call.path.join(" › ")}: sent ${secondsOf(timing.sentMs - fromMs)}${timing.endedMs === undefined ? (isLiveRow(call) ? ", answering…" : "") : `, ended ${secondsOf(timing.endedMs - fromMs)}`}`}
 					>
 						<span className="lab">
 							{call.call} {call.path.join(" › ")}
-							{timing.endedMs === undefined && (
+							{isLiveRow(call) && (
 								<span className="tg waiting">answering…</span>
 							)}
 						</span>
@@ -116,6 +116,6 @@ export function CallTimeline(props: { calls: CacheCall[] }) {
 					</div>
 				))}
 			</div>
-		</section>
+		</div>
 	);
 }

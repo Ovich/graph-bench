@@ -1,36 +1,42 @@
 /* The parts the Cost and Cache tools share (prototype v17): the padded body, its headings, the stats row, the read/written/plain bar and its legend, the outcome tags. */
 .tool-pad {
-	padding: 16px 20px 24px;
+	padding: 18px 20px 24px;
 	overflow: auto;
 }
+.tool-card {
+	margin-bottom: 16px;
+	padding: 18px 18px 16px;
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+}
+.tool-card > .f {
+	margin: 10px 0 0;
+}
 .tool-pad h3 {
-	margin: 22px 0 8px;
-	font: 600 12px var(--sans);
-	color: var(--mute);
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
+	margin: 0 0 12px;
+	font: 600 15px var(--sans);
+	color: var(--ink);
 }
 .tool-pad h3 .h3n {
-	margin-left: 8px;
-	font-weight: 400;
-	text-transform: none;
-	letter-spacing: 0;
+	margin-left: 10px;
+	font: 400 12px var(--sans);
 	color: var(--faint);
 }
 .tool-pad table {
 	width: 100%;
 	border-collapse: collapse;
-	font: 12.5px var(--sans);
+	font: 13px var(--sans);
 }
 .tool-pad th {
 	text-align: left;
-	font: 500 11px var(--sans);
-	color: var(--faint);
-	padding: 4px 8px;
+	font: 500 12px var(--sans);
+	color: var(--mute);
+	padding: 8px 12px;
 	border-bottom: 1px solid var(--line);
 }
 .tool-pad td {
-	padding: 5px 8px;
+	padding: 8px 12px;
 	border-bottom: 1px solid var(--line);
 	font-variant-numeric: tabular-nums;
 }
@@ -47,7 +53,7 @@
 	flex-direction: column;
 }
 .stats b {
-	font: 600 20px var(--sans);
+	font: 600 23px var(--sans);
 	font-variant-numeric: tabular-nums;
 }
 .stats span {
