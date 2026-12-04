@@ -9,9 +9,18 @@ import {
 	type Message,
 	type Span,
 } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
+import { Cost, callCostText } from "../cost";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
-import { DECODED_LOSSES, MISSING_IN_STATE, MISSING_IN_STREAM } from "./consts";
+import {
+	DECODED_LOSSES,
+	MISSING_IN_STATE,
+	MISSING_IN_STREAM,
+	NEW_LAB_DEFAULTS,
+	NEW_LAB_MAX_TOKENS,
+	NEW_LAB_MODEL,
+} from "./consts";
 import {
 	acceptedLabNameNear,
 	type CallAddress,
@@ -247,18 +256,25 @@ function notInState(
 	found: FoundCall,
 	name: string,
 ): VerbAnswer {
-	const response = found.call.response as { parts?: { text?: string }[] };
-	const answer = (response?.parts ?? [])
-		.map((part) => part.text ?? "")
-		.join("")
-		.split("\n")[0];
+	// call-labs#D24, §6: opened as far as the state carries it, its answer and usage read as `show` reads them
+	const detail = Calls.detail(context, found.run, found.call.n ?? 0);
+	const first = detail?.response[0];
+	const answer = first
+		? `${first.address}  ${first.type}  ${first.text.split("\n")[0] ?? ""}`
+		: "—";
+	const usage = detail
+		? [
+				`usage: in ${detail.row.inputTokens ?? "—"}  out ${detail.row.outputTokens ?? "—"}  cost ${callCostText(Cost.ofCall(context, found.call))}`,
+			]
+		: [];
 	return refused(
 		context,
 		"lab",
 		[
 			`${found.address}: an outside run's call, its request not in the stream`,
 			`model: ${found.call.model ?? MISSING_IN_STATE}`,
-			`answer: ${answer || "—"}`,
+			`answer: ${answer}`,
+			...usage,
 			`messages: ${MISSING_IN_STATE}`,
 		].join("\n"),
 		[`gbench lab --new ${name} --from ${found.address}`],
@@ -333,10 +349,13 @@ function created(
 		);
 	const call = typeof found === "object" ? found : undefined;
 	const params = call ? paramsOf(call.call) : undefined;
-	const written = newBody(
-		params?.model || "missing: give a model",
-		params?.maxTokens ?? "missing: give max_tokens",
-	);
+	// D37: with no call, the defaults are written and said
+	const written = call
+		? newBody(
+				params?.model || "missing: give a model",
+				params?.maxTokens ?? "missing: give max_tokens",
+			)
+		: newBody(NEW_LAB_MODEL, NEW_LAB_MAX_TOKENS);
 	return madeLab(
 		context,
 		name,
@@ -344,7 +363,9 @@ function created(
 		written,
 		// call-labs#D10: a lab with no call is sent as Python's
 		{ language: call?.language ?? "python" },
-		`lab ${name}  new${call ? ` from ${call.address}'s model` : ""}`,
+		call
+			? `lab ${name}  new from ${call.address}'s model`
+			: `lab ${name}  new\n${NEW_LAB_DEFAULTS}`,
 	);
 }
 

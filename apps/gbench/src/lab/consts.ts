@@ -17,6 +17,16 @@ export const ANTHROPIC_VERSION_OF = { python: "2023-06-01", js: "2026-10-21" };
 export const ASKED_INSTEAD = "not run: asked instead";
 /** A body key the API requires: a part still missing there refuses the send (call-labs#D18). */
 export const REQUIRED_KEYS = ["model", "max_tokens"];
+/** A lab written new without a call: the price table's newest Haiku and its answer's bound (call-labs#D24, D37). */
+export const NEW_LAB_MODEL = "claude-haiku-5-5";
+export const NEW_LAB_MAX_TOKENS = 1024;
+/** What `lab --new` says of those defaults (D37). */
+export const NEW_LAB_DEFAULTS = `defaults: model ${NEW_LAB_MODEL}, max_tokens ${NEW_LAB_MAX_TOKENS}: change them in params.json`;
+/** What a required key still missing is set to by the refusal's next: (D37). */
+export const REQUIRED_FILLS: Record<string, string | number> = {
+	model: NEW_LAB_MODEL,
+	max_tokens: NEW_LAB_MAX_TOKENS,
+};
 /** The top-level keys that are not parameters (call-labs#D12). */
 export const BLOCK_KEYS = ["system", "messages"];
 /** The bench's own files in a lab's folder, beside its blocks' (call-labs#D12). */

@@ -18,6 +18,7 @@ import {
 	BUDGET_SUGGESTED,
 	FIRST_LINE_CHARS,
 	FREE_TRIES,
+	REQUIRED_FILLS,
 	REQUIRED_KEYS,
 	RESEND_BOUND_MS,
 	TRIES_DEFAULT,
@@ -252,7 +253,8 @@ function plannedVariants(
 		...(base === null && sourceParent ? { parent: sourceParent } : {}),
 		written: parent,
 		changes: [],
-		checks: base === null && lab.source.from === "call",
+		// a lab with no call to compare to says so on its first send (call-labs#D16)
+		checks: base === null,
 		free: (base ?? lab.name) === lab.name,
 	};
 	if (!changed) return [baseline];
@@ -425,7 +427,9 @@ function prepared(
 			context,
 			"resend",
 			`params.json's ${missingRequired.join(", ")} still missing: the API requires it`,
-			[`gbench resend ${lab.name} --set 'params.json:max_tokens=1024' --dry`],
+			[
+				`gbench resend ${lab.name} --set 'params.json:${missingRequired[0]}=${REQUIRED_FILLS[missingRequired[0] ?? ""]}'`,
+			],
 		);
 	return {
 		lab: held,

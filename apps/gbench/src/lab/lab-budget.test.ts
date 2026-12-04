@@ -1,6 +1,7 @@
 // A lab's budget (call-labs#D19, D35 (1)): the baseline's 3 free tries, then a budget the agent gives, refused once
 // spent reaches it.
 import { expect, test } from "bun:test";
+import { REQUIRED_FILLS, REQUIRED_KEYS } from "./consts";
 import { budgetWhy } from "./lab-sending";
 
 const baseline = { free: true, isNew: false };
@@ -23,4 +24,8 @@ test("a changed variant needs the lab's budget, refused once spent reaches it", 
 	expect(budgetWhy({ spent: 0.000113, budget: 0.00001 }, changed, 3, 0)).toBe(
 		"budget reached",
 	);
+});
+
+test("every required key has a fill, so a missing-key refusal's next: always sends (D37)", () => {
+	for (const key of REQUIRED_KEYS) expect(REQUIRED_FILLS[key]).toBeDefined();
 });
