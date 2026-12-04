@@ -305,11 +305,18 @@
 .gmark.new {
 	background: var(--acc);
 }
+/* A server's state on its own line(s) under its URL, the sidebar's full width (v2-F2; prototype v17 a-down). */
+.sb .srv {
+	flex-wrap: wrap;
+}
 .srv .sst {
-	margin-left: auto;
+	flex: 1 0 100%;
+	padding-left: 13px;
 	color: var(--wait);
-	font-size: 10.5px;
+	font-size: 11px;
+	line-height: 1.45;
 	white-space: normal;
+	overflow-wrap: anywhere;
 }
 .note {
 	color: var(--faint);
