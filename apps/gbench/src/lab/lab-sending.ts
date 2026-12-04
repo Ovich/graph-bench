@@ -549,7 +549,7 @@ export async function sentLab(
 		const outcome = ended ? settled[index] : undefined;
 		const variant = context.records.variants.get(plan.name);
 		lines.push(
-			`v:${plan.name}${plan.parent ? `  from ${plan.parent}` : lab.error ? "  from the failed call" : "  (baseline)"}  round ${outcome?.round ?? "?"}  ${n} tries${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
+			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (baseline)"}  round ${outcome?.round ?? "?"}  ${n} tries${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
 			...plan.changes.map(
 				(change) => `  changed ${change.file}  ${change.change}`,
 			),
