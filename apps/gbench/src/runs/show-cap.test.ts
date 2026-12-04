@@ -37,18 +37,20 @@ test("24k-char context and response blocks are cut, with what is left, under the
 		source: "live",
 	});
 	const context = { records };
-	for (const address of [
-		"agent_js/r5/0001",
-		"agent_js/r5/0001:messages[0].content[0]",
-		"agent_js/r5/0001:response.content[0]",
+	const held = records.runs.get(run);
+	if (!held) throw new Error("no run");
+	for (const part of [
+		"0001",
+		"0001:messages[0].content[0]",
+		"0001:response.content[0]",
 	]) {
-		const answer = Calls.show(context, address, { max: SHOW_MAX_DEFAULT });
+		const answer = Calls.show(context, held, part, { max: SHOW_MAX_DEFAULT });
 		const capped = cappedText(answer.text, SHOW_MAX_DEFAULT);
 		expect(capped.truncated).toBe(false);
 		expect(answer.text).toContain("chars left");
 		expect(answer.truncated).toBe(true);
 	}
-	const call = Calls.show(context, "agent_js/r5/0001", {
+	const call = Calls.show(context, held, "0001", {
 		max: SHOW_MAX_DEFAULT,
 	});
 	expect(call.text.match(/cut: \d+ chars left/g)).toHaveLength(2);

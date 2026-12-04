@@ -1,24 +1,23 @@
 // A run's calls as the read API and show read them (calls#D11, #D13, #D14, #D15, #D16): rows in run order, a call
 // whole with its blocks addressed as Anthropic's request lays them out.
-import type {
-	Block,
-	CallDetail,
-	CallParameters,
-	CallRow,
+import {
+	type Block,
+	type CallDetail,
+	type CallParameters,
+	type CallRow,
+	callNumberOf,
+	isModelCall,
 } from "@graph-bench/contracts";
 import type { Message, Part } from "@graph-bench/langgraph";
 import type { CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
-import { CALL_NUMBER_DIGITS, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
+import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
 
 type Fields = Record<string, unknown>;
 const fieldsOf = (value: unknown): Fields =>
 	typeof value === "object" && value !== null && !Array.isArray(value)
 		? (value as Fields)
 		: {};
-
-export const callNumberOf = (n: number): string =>
-	String(n).padStart(CALL_NUMBER_DIGITS, "0");
 
 /** A stored response: the decoded output message, its stop reason beside it. */
 type StoredResponse = Message & { stopReason?: string | null };
@@ -102,6 +101,25 @@ function previewOf(value: unknown): string {
 	);
 }
 
+/** What names a row: a model call's model, a tool's name, nothing for a custom row (calls#D21). */
+function namedOf(call: CallRecord): { model?: string; name?: string } {
+	if (!call.model) return {};
+	switch (call.kind) {
+		case "model":
+			return { model: call.model };
+		case "tool":
+			return { name: call.model };
+		case "custom":
+			return {};
+	}
+}
+
+/** A tool's output or a custom event's data, cut, for its row; a model call has its blocks instead. */
+function previewFieldOf(call: CallRecord): { preview?: string } {
+	if (isModelCall(call) || call.response === undefined) return {};
+	return { preview: previewOf(call.response) };
+}
+
 export function rowOf(
 	run: CallsRun & { startedAt: string },
 	call: CallRecord,
@@ -115,16 +133,16 @@ export function rowOf(
 		seq: call.seq,
 		kind: call.kind,
 		...(call.n === undefined
-			? {}
+			? { number: null }
 			: {
 					n: call.n,
+					number: callNumberOf(call.n),
 					address: `${run.graphId}/${run.name}/${callNumberOf(call.n)}`,
 				}),
 		node: call.node,
 		path: call.path.length ? call.path : [call.node],
 		step: call.step,
-		...(call.kind === "model" && call.model ? { model: call.model } : {}),
-		...(call.kind === "tool" && call.model ? { name: call.model } : {}),
+		...namedOf(call),
 		state: call.state,
 		...(call.sentMs === undefined
 			? {}
@@ -141,9 +159,7 @@ export function rowOf(
 			part.type === "tool_use" ? [`tool_use ${part.name}`] : [],
 		),
 		...(call.error ? { error: call.error } : {}),
-		...(call.kind === "model" || call.response === undefined
-			? {}
-			: { preview: previewOf(call.response) }),
+		...previewFieldOf(call),
 		source: call.source,
 	};
 }
@@ -204,4 +220,12 @@ export function detailOf(
 
 export function runOf(context: CallsContext, run: CallsRun) {
 	return context.records.runs.get(run);
+}
+
+/** The run's model calls and tools, counted once by the records (calls#D23). */
+export function callCountsOf(
+	context: CallsContext,
+	run: CallsRun,
+): { calls: number; tools: number } {
+	return context.records.calls.countsOf(run);
 }

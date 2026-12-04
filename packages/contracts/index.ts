@@ -236,6 +236,8 @@ export interface CallRow {
 	kind: CallKind;
 	/** A model call's number, `1` for `0001` (calls#D11); tools and custom rows have none. */
 	n?: number;
+	/** A model call's number as shown, `"0001"`; null for a tool or a custom row (calls#D11). */
+	number: string | null;
 	/** `<graph>/<run>/<0001>` for a model call, its address in `show` and the page. */
 	address?: string;
 	node: string;
@@ -310,4 +312,29 @@ export interface CallDetail {
 	/** `usage_metadata` and `response_metadata.usage`, as stored. */
 	usage?: unknown;
 	responseUsage?: unknown;
+}
+
+// The calls' rules, decided once (calls plan §9): every reader of a row asks these, never its kind or state strings.
+
+/** A model call, numbered and addressable (calls#D11); a tool or a custom row is not. */
+export function isModelCall(row: { kind: CallKind }): boolean {
+	return row.kind === "model";
+}
+
+/** A model call that failed (calls#D17): the one a failed run names. */
+export function isFailedModelCall(row: {
+	kind: CallKind;
+	state: CallState;
+}): boolean {
+	return isModelCall(row) && row.state === "failed";
+}
+
+/** A row still live: a model call answering or a tool running (calls#D17). */
+export function isLiveRow(row: { state: CallState }): boolean {
+	return row.state === "answering" || row.state === "running";
+}
+
+/** A model call's number as shown, `0001` (calls#D11). */
+export function callNumberOf(n: number): string {
+	return String(n).padStart(4, "0");
 }

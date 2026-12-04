@@ -36,7 +36,7 @@ type RunAddress =
 	| { kind: "interrupted" }
 	| { kind: "graph"; graphId: string }
 	/** `<graph_id>/<run>/<more>`: a call, block or lens inside a run (sprint 3, v1-F4). */
-	| { kind: "inside-run"; graphId: string; run: string };
+	| { kind: "inside-run"; graphId: string; run: string; part: string };
 
 /** A label close to a refused one that is itself valid (v3-F3): its `@` and `/` dropped, then `-2`, `-3`… until free. */
 export function validLabelLike(
@@ -65,7 +65,8 @@ export function runAddressOf(typed: string): RunAddress {
 	if (bare === "@last") return { kind: "last" };
 	const [graphId = "", run, ...rest] = bare.split("/");
 	if (run === undefined) return { kind: "graph", graphId };
-	if (rest.length > 0) return { kind: "inside-run", graphId, run };
+	if (rest.length > 0)
+		return { kind: "inside-run", graphId, run, part: rest.join("/") };
 	if (run === "@last") return { kind: "last", graphId };
 	if (run.startsWith("thread:"))
 		return { kind: "thread", graphId, threadId: run.slice("thread:".length) };

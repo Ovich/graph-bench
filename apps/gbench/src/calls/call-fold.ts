@@ -1,6 +1,6 @@
 // A followed run's stream folded into its calls (calls#D1, #D11, #D12, #D16, #D17, #D25): `events` parts become
 // model calls and tools, `custom` parts custom rows placed by their namespace; a run's end fails what still answers.
-import type { RunStatus } from "@graph-bench/contracts";
+import { isLiveRow, type RunStatus } from "@graph-bench/contracts";
 import { type ChatEvent, ChatEvents } from "@graph-bench/langgraph";
 import type { CallChange, CallRecord, Records } from "../records";
 import { END_NOT_SEEN } from "./consts";
@@ -70,7 +70,7 @@ export class CallFold {
 				? (outcome.error ?? "the run failed")
 				: END_NOT_SEEN;
 		for (const call of this.context.records.calls.of(this.run))
-			if (call.state === "answering" || call.state === "running")
+			if (isLiveRow(call))
 				this.context.records.calls.update(this.run, call.seq, {
 					state: "failed",
 					error,

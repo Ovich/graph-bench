@@ -86,19 +86,19 @@ for (const language of ["js", "py"] as const) {
 }
 
 test("the second call's tool result is its block messages[2].content[0], merged from the tool message (D13)", () => {
-	const { context, run } = folded("js", "agent");
+	const { context, run, records } = folded("js", "agent");
+	const held = records.runs.get(run);
+	if (!held) throw new Error("no run");
 	const detail = Calls.detail(context, run, 2);
 	const block = detail?.context.find(
 		(each) => each.address === "messages[2].content[0]",
 	);
 	expect(block?.type).toBe("tool_result");
 	expect(block?.role).toBe("user");
-	const answer = Calls.show(context, "agent_js/r1/0002:messages[2].content[0]");
+	const answer = Calls.show(context, held, "0002:messages[2].content[0]");
 	expect(answer.exit).toBe(0);
-	expect(
-		Calls.show(context, "agent_js/r1/0002:messages[9].content[0]").exit,
-	).toBe(2);
-	expect(Calls.show(context, "agent_js/r1/0009").exit).toBe(2);
+	expect(Calls.show(context, held, "0002:messages[9].content[0]").exit).toBe(2);
+	expect(Calls.show(context, held, "0009").exit).toBe(2);
 });
 
 test("a call still answering when its run fails takes the run's error (D17)", () => {

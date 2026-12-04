@@ -3,13 +3,17 @@ import {
 	type Block,
 	type CallDetail,
 	type CallRow,
+	callNumberOf,
 	EXIT,
+	isFailedModelCall,
+	isLiveRow,
+	isModelCall,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import type { CallsContext } from "./call-fold";
-import { callNumberOf, detailOf, rowOf } from "./call-views";
+import { callCountsOf, detailOf, rowOf } from "./call-views";
 import {
 	CHARS_PER_TOKEN,
 	FRAME_MARGIN_CHARS,
@@ -31,14 +35,11 @@ export function showLineOf(address: string, ...more: string[]): string {
 }
 
 /** `<graph>/<run>/<call>[:<block>]`, the project prefix dropped. */
-export function callAddressOf(
-	typed: string,
-): { graphId: string; run: string; call: string; block?: string } | undefined {
-	const bare = typed.replace(/^gbench:\/\/[^/]+\//, "");
-	const match = /^([^/]+)\/([^/]+)\/([^:]+)(?::(.+))?$/.exec(bare);
-	if (!match) return undefined;
-	const [, graphId = "", run = "", call = "", block] = match;
-	return { graphId, run, call, ...(block ? { block } : {}) };
+/** What follows a run in a call's address, `<call>[:<block>]`: `0002`, `0002:messages[2].content[0]`. */
+function callPartOf(part: string): { call: string; block?: string } {
+	const colon = part.indexOf(":");
+	if (colon < 0) return { call: part };
+	return { call: part.slice(0, colon), block: part.slice(colon + 1) };
 }
 
 const clockOf = (iso: string | undefined): string =>
@@ -57,14 +58,14 @@ function rowLine(row: CallRow): string {
 	switch (row.kind) {
 		case "model":
 			return [
-				callNumberOf(row.n ?? 0),
+				row.number ?? "—",
 				clockOf(row.sentAt),
 				pathText(row),
 				row.model ?? "not in state",
 				msOf(row.tookMs),
 				`in ${tokensOf(row.inputTokens)} / out ${tokensOf(row.outputTokens)}`,
 				...row.tags,
-				...(row.state === "answering" ? ["answering…"] : []),
+				...(isLiveRow(row) ? ["answering…"] : []),
 				...(row.error ? [`failed: ${oneLine(row.error, PREVIEW_CHARS)}`] : []),
 			].join("  ");
 		case "tool":
@@ -76,7 +77,7 @@ function rowLine(row: CallRow): string {
 				msOf(row.tookMs),
 				row.error
 					? `failed: ${oneLine(row.error, PREVIEW_CHARS)}`
-					: `→ ${row.preview ?? (row.state === "running" ? "running…" : "")}`,
+					: `→ ${row.preview ?? (isLiveRow(row) ? "running…" : "")}`,
 			].join("  ");
 		case "custom":
 			return [
@@ -122,22 +123,23 @@ function outsideNote(
 	};
 }
 
+/** A run's calls for its show: the lines after sprint 2's, their `next:`, and the rows for its JSON. */
+export interface RunCallsPart {
+	lines: string[];
+	next: string[];
+	rows: CallRow[];
+}
+
 /** The run's calls, after sprint 2's lines: the list and its `next:` (calls#D19). */
-export function runCallsPart(
-	context: CallsContext,
-	run: RunRow,
-): { lines: string[]; next: string[] } {
+export function runCallsPart(context: CallsContext, run: RunRow): RunCallsPart {
 	const rows = context.records.calls.of(run).map((call) => rowOf(run, call));
 	const note = outsideNote(run, rows);
-	if (rows.length === 0) return note;
-	const models = rows.filter((row) => row.kind === "model");
-	const target = models.find((row) => row.state === "failed") ?? models[0];
+	if (rows.length === 0) return { ...note, rows };
+	const target = rows.find(isFailedModelCall) ?? rows.find(isModelCall);
 	return {
+		rows,
 		lines: [
-			countsLine({
-				calls: models.length,
-				tools: rows.filter((row) => row.kind === "tool").length,
-			}),
+			countsLine(callCountsOf(context, run)),
 			...note.lines,
 			...rows.map((row) => `  ${rowLine(row)}`),
 		],
@@ -293,7 +295,7 @@ function callAnswer({
 		"response:",
 		...(detail.response.length
 			? detail.response.flatMap(blockLines)
-			: [`  ${call.state === "answering" ? "still answering" : "no answer"}`]),
+			: [`  ${isLiveRow(call) ? "still answering" : "no answer"}`]),
 	].join("\n");
 	const nextCall = context.records.calls.get(run, (call.n ?? 0) + 1);
 	const next = [
@@ -371,25 +373,22 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 	);
 }
 
-/** `show <graph>/<run>/<call>[:<block>]` on a run the records hold. */
+/** `show <graph>/<run>/<call>[:<block>]` on a run the records hold, given what follows the run. */
 export function showCallForm(
 	context: CallsContext,
 	run: RunRow,
-	typed: string,
+	part: string,
 	options: ShowOptions,
 ): VerbAnswer {
 	const runAddress = `${run.graphId}/${run.name}`;
-	const parsed = callAddressOf(typed);
-	const calls = context.records.calls
-		.of(run)
-		.filter((call) => call.kind === "model");
+	const parsed = callPartOf(part);
+	const calls = context.records.calls.of(run).filter(isModelCall);
 	const numbers = calls.flatMap((call) =>
 		call.n === undefined ? [] : [call.n],
 	);
-	const n =
-		parsed && /^\d+$/.test(parsed.call) ? Number(parsed.call) : undefined;
+	const n = /^\d+$/.test(parsed.call) ? Number(parsed.call) : undefined;
 	const call = n === undefined ? undefined : calls.find((each) => each.n === n);
-	if (!parsed || !call) {
+	if (!call) {
 		const has = numbers.length
 			? `${runAddress} has calls ${callNumberOf(Math.min(...numbers))}–${callNumberOf(Math.max(...numbers))}`
 			: `${runAddress} has no model call`;

@@ -239,8 +239,8 @@ function runAnswer(
 		for (const path of flags.read.split(","))
 			lines.push(readLine(row.values, path));
 	// calls#D19: the run's calls after sprint 2's lines, their `next:` after its wait or resume
-	const calls = Calls.show(context, address);
-	if (calls.text) lines.push(calls.text);
+	const calls = Calls.runPart(context, row);
+	lines.push(...calls.lines);
 	const text = lines.join("\n");
 	const threadRef = `${run.graphId}/thread:${row.threadId}`;
 	const runNext =
@@ -255,7 +255,7 @@ function runAnswer(
 		context,
 		answerOf(context, "run", text, next, 0, {
 			run: row,
-			calls: (calls.data as { calls?: unknown[] }).calls ?? [],
+			calls: calls.rows,
 			tasks,
 		}),
 		`${run.graphId}/${run.name}`,
@@ -318,12 +318,16 @@ const showAnswer: VerbHandler = async (context, request) => {
 			`${address.graphId}/${address.run}`,
 		);
 		if ("exit" in run) return run;
-		const inside = typed
-			.replace(/^gbench:\/\/[^/]+\//, "")
-			.split("/")
-			.slice(2)
-			.join("/");
-		return Calls.show(context, `${run.graphId}/${run.name}/${inside}`, {
+		const row = runs.records.runs.get(run);
+		if (!row)
+			return answerOf(
+				context,
+				"show",
+				`no run ${run.graphId}/${run.name}`,
+				["gbench show '@interrupted'"],
+				EXIT.refused,
+			);
+		return Calls.show(context, row, address.part, {
 			...(typeof request.flags.read === "string"
 				? { read: request.flags.read }
 				: {}),

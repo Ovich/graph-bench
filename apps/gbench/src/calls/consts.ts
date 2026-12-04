@@ -5,8 +5,6 @@ export const SHOW_CHARS_DEFAULT = 8_000;
 export const CHARS_PER_TOKEN = 4;
 /** A tool's output or a custom event's data, cut, in a row. */
 export const PREVIEW_CHARS = 80;
-/** A call's number, `0001` (calls#D11). */
-export const CALL_NUMBER_DIGITS = 4;
 /** The most checkpoints read from an outside run's history (calls#D18). */
 export const HISTORY_STATES_MAX = 200;
 /** A call still answering when its run ended without an error (calls#D17). */
