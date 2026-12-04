@@ -40,3 +40,5 @@ export const FIRST_LINE_CHARS = 100;
 /** What the lab says of a call rebuilt from its decoded messages (call-labs#D34). */
 export const DECODED_LOSSES =
 	"rebuilt from the decoded messages: string forms, thinking signatures, is_error and caller not kept; run the graph again for an exact lab";
+/** What a resend refused for a missing key says to do (call-labs §6). */
+export const KEY_HINT = "hint: set it, then restart the bench: gbench --stop";

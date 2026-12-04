@@ -96,3 +96,19 @@ test("a refusal comes back with the API's words", async () => {
 		message: "refused here",
 	});
 });
+
+test("a send whose server accepts and never answers ends after the idle limit, in words naming the wait", async () => {
+	const silent = Bun.serve({
+		port: 0,
+		hostname: "127.0.0.1",
+		fetch: () => new Promise<Response>(() => {}),
+	});
+	process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${silent.port}`;
+	const answer = await AnthropicClient.send("{}", {
+		version: "2023-06-01",
+		idleLimitMs: 200,
+	});
+	silent.stop(true);
+	expect(answer.status).toBe(0);
+	expect(answer.error?.message).toContain("no answer from the API for 0.2 s");
+});

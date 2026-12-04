@@ -1,3 +1,5 @@
+import { STREAM_IDLE_LIMIT_MS } from "./consts";
+
 const DEFAULT_BASE_URL = "https://api.anthropic.com";
 // D10: inserted right after the body's opening `{`, outside every block, so the rest of the body is sent as given.
 const STREAM_FIELD = '"stream":true,';
@@ -9,6 +11,8 @@ export type SendOptions = {
 	betas?: string[];
 	/** Called once, when the answer's first content arrives. */
 	onFirstContent?: () => void;
+	/** No byte for this long ends the send; `STREAM_IDLE_LIMIT_MS` when not given. */
+	idleLimitMs?: number;
 };
 
 export type Answer = {
@@ -141,10 +145,12 @@ class StreamedMessage {
 /** Each `data:` payload of a server-sent event stream, as its frames complete. */
 async function* eventsOf(
 	body: ReadableStream<Uint8Array>,
+	onBytes: () => void,
 ): AsyncGenerator<Fields> {
 	const decoder = new TextDecoder();
 	let pending = "";
 	for await (const chunk of body) {
+		onBytes();
 		pending += decoder.decode(chunk, { stream: true });
 		const frames = pending.split(/\r?\n\r?\n/);
 		pending = frames.pop() ?? "";
@@ -165,8 +171,52 @@ async function* eventsOf(
 	}
 }
 
-/** `POST <base>/v1/messages`, streamed; the key and base URL from the environment (D10). */
+/** A timer that aborts when no byte came for `limitMs`, restarted at each byte. */
+function idleWatch(limitMs: number) {
+	const controller = new AbortController();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const restart = () => {
+		clearTimeout(timer);
+		timer = setTimeout(() => controller.abort(), limitMs);
+	};
+	restart();
+	return {
+		signal: controller.signal,
+		restart,
+		stop: () => clearTimeout(timer),
+		idled: () => controller.signal.aborted,
+	};
+}
+
+const idleError = (limitMs: number) => ({
+	type: "timeout_error",
+	message: `no answer from the API for ${limitMs / 1000} s: the send was ended`,
+});
+
+/** Why a send cannot leave, in the client's words, when no key is in the environment (§6); undefined when one is. */
+function keyMissing(): string | undefined {
+	return process.env.ANTHROPIC_API_KEY
+		? undefined
+		: "no ANTHROPIC_API_KEY in the environment of the shell that started the bench";
+}
+
+/** `POST <base>/v1/messages`, streamed; the key and base URL from the environment (D10); every wait bounded. */
 async function send(body: string, options: SendOptions): Promise<Answer> {
+	const limitMs = options.idleLimitMs ?? STREAM_IDLE_LIMIT_MS;
+	const watch = idleWatch(limitMs);
+	try {
+		return await sent(body, options, watch, limitMs);
+	} finally {
+		watch.stop();
+	}
+}
+
+async function sent(
+	body: string,
+	options: SendOptions,
+	watch: ReturnType<typeof idleWatch>,
+	limitMs: number,
+): Promise<Answer> {
 	const base = (process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL).replace(
 		/\/+$/,
 		"",
@@ -180,17 +230,21 @@ async function send(body: string, options: SendOptions): Promise<Answer> {
 			method: "POST",
 			headers: headersOf(options),
 			body: streamedBodyOf(body),
+			signal: watch.signal,
 		});
 	} catch (error) {
 		return {
 			status: 0,
-			error: {
-				type: "connection_error",
-				message: error instanceof Error ? error.message : String(error),
-			},
+			error: watch.idled()
+				? idleError(limitMs)
+				: {
+						type: "connection_error",
+						message: error instanceof Error ? error.message : String(error),
+					},
 			timing: timing(),
 		};
 	}
+	watch.restart();
 	if (!response.ok || !response.body) {
 		const text = await response.text();
 		let parsed: unknown = null;
@@ -204,19 +258,24 @@ async function send(body: string, options: SendOptions): Promise<Answer> {
 		};
 	}
 	const streamed = new StreamedMessage();
-	for await (const event of eventsOf(response.body)) {
-		if (streamed.apply(event) && firstContent === null) {
-			firstContent = Date.now();
-			options.onFirstContent?.();
+	try {
+		for await (const event of eventsOf(response.body, watch.restart)) {
+			if (streamed.apply(event) && firstContent === null) {
+				firstContent = Date.now();
+				options.onFirstContent?.();
+			}
 		}
+	} catch (error) {
+		if (!watch.idled()) throw error;
 	}
 	const message = streamed.message;
+	const error = watch.idled() ? idleError(limitMs) : streamed.error;
 	return {
 		status: response.status,
 		...(message ? { message, usage: message.usage } : {}),
-		...(streamed.error ? { error: streamed.error } : {}),
+		...(error ? { error } : {}),
 		timing: timing(),
 	};
 }
 
-export const AnthropicClient = { send };
+export const AnthropicClient = { send, keyMissing };

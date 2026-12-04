@@ -1,5 +1,7 @@
 // `gbench resend` (call-labs#D14, #D16–#D21, D35 (1), (4)): the lab's files as a variant (the baseline first),
 // refused or sent in the method's order, its match checked, its tries said; `--ask` on one try.
+
+import { AnthropicClient } from "@graph-bench/anthropic";
 import {
 	EXIT,
 	type ExitCode,
@@ -18,6 +20,7 @@ import {
 	BUDGET_SUGGESTED,
 	FIRST_LINE_CHARS,
 	FREE_TRIES,
+	KEY_HINT,
 	REQUIRED_FILLS,
 	REQUIRED_KEYS,
 	RESEND_BOUND_MS,
@@ -482,13 +485,11 @@ export async function sentLab(
 	const send = prepared(context, typed, options);
 	if ("exit" in send) return send;
 	if (options.dry) return dryAnswer(context, send, n);
-	if (!process.env.ANTHROPIC_API_KEY)
-		return refused(
-			context,
-			"resend",
-			"no ANTHROPIC_API_KEY in the environment of the shell that started the bench\nhint: set it, then restart the bench: gbench --stop",
-			[`gbench resend ${typed} --dry`],
-		);
+	const keyMissing = AnthropicClient.keyMissing();
+	if (keyMissing)
+		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
+			`gbench resend ${typed} --dry`,
+		]);
 	const lab = send.lab;
 	if (!send.direct) writeFiles(lab.folder, send.files);
 	const lines: string[] = [];
@@ -663,13 +664,11 @@ export async function askedTry(
 			why,
 			`${typed} --ask '${question.replaceAll("'", "")}'`,
 		);
-	if (!process.env.ANTHROPIC_API_KEY)
-		return refused(
-			context,
-			"resend",
-			"no ANTHROPIC_API_KEY in the environment of the shell that started the bench\nhint: set it, then restart the bench: gbench --stop",
-			["gbench --stop"],
-		);
+	const keyMissing = AnthropicClient.keyMissing();
+	if (keyMissing)
+		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
+			"gbench --stop",
+		]);
 	const { body, dropped } = askBodyOf(written, asked.response, question);
 	const index = readIndex(lab.folder);
 	const round = sentRound(context, {
