@@ -17,7 +17,7 @@ import {
 	RunStartFailed,
 	type StartedRun,
 } from "./instance-runs";
-import { gbenchLine } from "./next-lines";
+import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, runAddressOf } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 
@@ -100,7 +100,6 @@ async function inputOf(
 	{ ok: true; value: unknown } | { ok: false; why: string; next: string[] }
 > {
 	const typed = request.inputText ?? request.flags.input;
-	const fileForm = [`gbench run ${graphId} --input-file input.json`];
 	if (typed === undefined || typeof typed === "boolean")
 		return {
 			ok: false,
@@ -135,8 +134,8 @@ async function inputOf(
 		? parsed
 		: {
 				ok: false,
-				why: `the input is not JSON (${parsed.why}); give JSON from a file: gbench run ${graphId} --input-file <path>`,
-				next: fileForm,
+				why: `the input is not JSON: ${parsed.why}`,
+				next: [fileHint(`run ${graphId}`, "--input-file")],
 			};
 }
 
@@ -478,8 +477,8 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 			return refused(
 				context,
 				"resume",
-				`the value is not JSON (${parsed.why}); give JSON from a file: gbench resume ${threadRef} --value-file <path>`,
-				[gbenchLine("resume", threadRef, "--value-file", "value.json")],
+				`the value is not JSON: ${parsed.why}`,
+				[fileHint(`resume ${threadRef}`, "--value-file")],
 			);
 		value = parsed.value;
 	}

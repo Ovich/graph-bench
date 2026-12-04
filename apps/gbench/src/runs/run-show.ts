@@ -11,7 +11,7 @@ import {
 	SPRINT_OF_FORM,
 } from "./consts";
 import { type InstanceRuns, instanceRunsOf } from "./instance-runs";
-import { gbenchLine } from "./next-lines";
+import { fileHint, gbenchLine } from "./next-lines";
 import { runAddressOf } from "./run-names";
 import { answerOf, inputExampleOf, runOfAddress } from "./run-verbs";
 
@@ -86,7 +86,7 @@ async function inputExampleAnswer(
 		context,
 		"input-example",
 		`no example: required fields have no default. The input schema:\n${JSON.stringify(example.schema, null, 2)}`,
-		[`gbench run ${graphId} --input-file input.json`],
+		[fileHint(`run ${graphId}`, "--input-file")],
 		0,
 		{ schema: example.schema },
 	);

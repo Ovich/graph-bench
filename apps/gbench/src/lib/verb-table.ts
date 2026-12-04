@@ -16,6 +16,13 @@ export interface VerbEntry {
 	answeredBy?: VerbName;
 }
 
+/** D15's rules, in run's and resume's --help (v1-F3). */
+const JSON_RULES = [
+	"  JSON in a shell: give it from a file (--input-file <path>, --value-file <path>) or stdin (-); @<file> is accepted too.",
+	"  inline JSON that does not parse is refused, exit 2, with the file form as a hint.",
+	'  --value text that is not JSON is taken as a JSON string: --value yes is "yes".',
+].join("\n");
+
 export const verbTable: VerbEntry[] = [
 	{
 		verb: "",
@@ -39,7 +46,9 @@ export const verbTable: VerbEntry[] = [
 	{
 		verb: "run",
 		usage:
-			"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run",
+			"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run" +
+			"\n" +
+			JSON_RULES,
 		flags: {
 			input: "text",
 			"input-file": "text",
@@ -59,7 +68,8 @@ export const verbTable: VerbEntry[] = [
 	{
 		verb: "resume",
 		usage:
-			"gbench resume <thread> [--value <text|json> | --value-file <path> | --value -]   resume an interrupted thread",
+			"gbench resume <thread> [--value <text|json> | --value-file <path> | --value -]   resume an interrupted thread\n" +
+			JSON_RULES,
 		flags: { value: "text", "value-file": "text" },
 		answeredBy: "resume",
 	},

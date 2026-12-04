@@ -1,6 +1,6 @@
 // D14: run names; D15: next lines quote @ values.
 import { expect, test } from "bun:test";
-import { gbenchLine } from "./next-lines";
+import { fileHint, gbenchLine } from "./next-lines";
 import { labelRefusal, nextRunName } from "./run-names";
 
 test("a label that reads as a number, r<n>, a graph_id, @… or a taken name is refused; r<n> counts per graph", () => {
@@ -17,4 +17,12 @@ test("a next line single-quotes values starting with @", () => {
 		"gbench run review_js --input '@example'",
 	);
 	expect(gbenchLine("show", "@interrupted")).toBe("gbench show '@interrupted'");
+});
+
+test("malformed inline JSON's file form is a hint line, never a gbench next: with a file that may not exist (v1-F3)", () => {
+	const hint = fileHint("run review_js", "--input-file");
+	expect(hint.startsWith("gbench")).toBe(false);
+	expect(hint).toBe(
+		"give JSON from a file: gbench run review_js --input-file <path>",
+	);
 });
