@@ -5,6 +5,10 @@ import {
 	RUNS_REQUEST_TIMEOUT_MS,
 	THREADS_SEARCH_LIMIT_DEFAULT,
 } from "./consts";
+import {
+	type OpenedEventStream,
+	openEventStream,
+} from "./event-stream-request";
 import { serverSentEventsOf } from "./server-sent-events";
 
 export type ThreadStatus = "idle" | "busy" | "interrupted" | "error";
@@ -205,9 +209,9 @@ async function* streamOf(
 		signal?: AbortSignal;
 	},
 ): AsyncIterable<StreamPart> {
-	let response: Response;
+	let response: OpenedEventStream;
 	try {
-		response = await fetch(`${server.url}${path}`, {
+		response = await openEventStream(`${server.url}${path}`, {
 			method: init.method,
 			headers: {
 				...server.headers,
@@ -215,15 +219,17 @@ async function* streamOf(
 				accept: "text/event-stream",
 				"content-type": "application/json",
 			},
-			body: init.body === undefined ? undefined : JSON.stringify(init.body),
-			signal: init.signal,
+			...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+			...(init.signal ? { signal: init.signal } : {}),
 		});
 	} catch {
 		if (init.signal?.aborted) return;
 		throw new ServerRefused(path, 0);
 	}
-	if (!response.ok || !response.body)
+	if (response.status < 200 || response.status >= 300) {
+		await response.body.cancel();
 		throw new ServerRefused(path, response.status);
+	}
 	try {
 		for await (const event of serverSentEventsOf(response.body))
 			yield streamPartOf(event);
