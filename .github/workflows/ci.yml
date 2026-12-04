@@ -132,3 +132,11 @@ jobs:
           for graph in agent_${{ matrix.lang }} review_${{ matrix.lang }}; do
             grep -qw "$graph" doctor.out || { echo "::error::doctor did not report graph_id $graph on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
           done
+      - name: the runs client against review_${{ matrix.lang }} (run, interrupt, resume; no key)
+        run: |
+          # see-graph#D36: the gated tests read the served example's URL; the other one stays unset and skips.
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          timeout 120 bun test packages/langgraph/runs 2>&1 | tee runs-test.out
+          [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+          # only the other example's test skips: this one ran
+          grep -qE '^ *1 skip' runs-test.out || { echo "::error::the review_${{ matrix.lang }} test did not run"; exit 1; }
