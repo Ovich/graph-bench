@@ -36,7 +36,9 @@ export type RunAddress =
 	| { kind: "last"; graphId?: string }
 	| { kind: "thread"; graphId: string; threadId: string }
 	| { kind: "interrupted" }
-	| { kind: "graph"; graphId: string };
+	| { kind: "graph"; graphId: string }
+	/** `<graph_id>/<run>/<more>`: a call, block or lens inside a run (sprint 3, v1-F4). */
+	| { kind: "inside-run"; graphId: string; run: string };
 
 /** Reads `gbench://<project>/<graph_id>/<run>`, `<graph_id>/<run>`, `<graph_id>/@last`, `@last`, `<graph_id>/thread:<id>`, `@interrupted`, `<graph_id>`. */
 export function runAddressOf(typed: string): RunAddress {
@@ -44,7 +46,8 @@ export function runAddressOf(typed: string): RunAddress {
 	if (bare === "@interrupted") return { kind: "interrupted" };
 	if (bare === "@last") return { kind: "last" };
 	const [graphId = "", run, ...rest] = bare.split("/");
-	if (run === undefined || rest.length > 0) return { kind: "graph", graphId };
+	if (run === undefined) return { kind: "graph", graphId };
+	if (rest.length > 0) return { kind: "inside-run", graphId, run };
 	if (run === "@last") return { kind: "last", graphId };
 	if (run.startsWith("thread:"))
 		return { kind: "thread", graphId, threadId: run.slice("thread:".length) };

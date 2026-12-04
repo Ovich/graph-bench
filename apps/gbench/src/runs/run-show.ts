@@ -238,6 +238,23 @@ export const showVerb: VerbHandler = async (context, request) => {
 		);
 	const address = runAddressOf(typed);
 	if (address.kind === "interrupted") return interruptedAnswer(runs, context);
+	if (address.kind === "inside-run") {
+		// D22: what is inside a run (its calls) comes in sprint 3; the run itself must exist (v1-F4)
+		const run = runOfAddress(
+			runs,
+			context,
+			"show",
+			`${address.graphId}/${address.run}`,
+		);
+		if ("exit" in run) return run;
+		return answerOf(
+			context,
+			"show",
+			`not yet: sprint ${SPRINT_OF_FORM.call}`,
+			[gbenchLine("show", `${run.graphId}/${run.name}`)],
+			2,
+		);
+	}
 	if (address.kind === "graph") {
 		const answer = request.flags["input-example"]
 			? runs.discovery.graphRow(address.graphId) &&
