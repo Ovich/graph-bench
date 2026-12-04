@@ -1,6 +1,6 @@
 // The page's four tools (calls#D22): their tabs in the top bar, `1`–`4` switch them; following never changes the one chosen.
 import { useEffect, useState } from "react";
-import { isTextField } from "../lib/text-field";
+import { isPageKey } from "../lib/page-key";
 
 export type PageTool = "graph" | "calls" | "cost" | "cache";
 
@@ -15,13 +15,7 @@ export function usePageTool(): [PageTool, (tool: PageTool) => void] {
 	const [tool, setTool] = useState<PageTool>("graph");
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (
-				isTextField(event.target) ||
-				event.ctrlKey ||
-				event.metaKey ||
-				event.altKey
-			)
-				return;
+			if (!isPageKey(event)) return;
 			const chosen = PAGE_TOOLS[Number(event.key) - 1];
 			if (chosen) setTool(chosen.tool);
 		};

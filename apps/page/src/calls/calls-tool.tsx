@@ -1,6 +1,5 @@
 // The Calls tool (calls#D21, prototype v17 `trace()`): the run's calls, tools and custom events in run order, one opened inline.
 import {
-	type CallDetail,
 	type CallRow,
 	type CallState,
 	isLiveRow,
@@ -8,8 +7,9 @@ import {
 	type RunDetail,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { isTextField } from "../lib/text-field";
+import { isPageKey, releaseFocusAfterPointer } from "../lib/page-key";
 import { CallView } from "./call-view";
+import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
 
 type CallsOrder = "as-sent" | "by-node";
@@ -29,7 +29,7 @@ function matches(row: CallRow, filter: string): boolean {
 export function CallsTool(props: {
 	run: RunDetail;
 	rows: CallRow[];
-	opened?: CallDetail;
+	opened?: OpenedCall;
 	/** The opened call's address part, `0002`. */
 	openedNumber?: string;
 	following: boolean;
@@ -72,7 +72,7 @@ export function CallsTool(props: {
 	};
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (isTextField(event.target) || event.ctrlKey || event.metaKey) return;
+			if (!isPageKey(event)) return;
 			const act = keyActs.current[event.key];
 			if (!act) return;
 			event.preventDefault();
@@ -93,7 +93,10 @@ export function CallsTool(props: {
 							key={each}
 							className={order === each ? "on" : ""}
 							data-testid={`calls-order-${each}`}
-							onClick={() => setOrder(each)}
+							onClick={(event) => {
+								setOrder(each);
+								releaseFocusAfterPointer(event);
+							}}
 						>
 							{each === "as-sent" ? "as sent" : "by node"}
 						</button>
@@ -174,11 +177,7 @@ export function CallsTool(props: {
 											{isOpen && (
 												<tr className="exp">
 													<td colSpan={6}>
-														{props.opened ? (
-															<CallView call={props.opened} />
-														) : (
-															<div className="f">reading the call…</div>
-														)}
+														<OpenedCallView opened={props.opened} />
 													</td>
 												</tr>
 											)}
@@ -195,15 +194,26 @@ export function CallsTool(props: {
 	);
 }
 
-/** An outside run: its calls as its state keeps them (calls#D18, prototype `OutsideRunNote`). */
+/** An outside run: its calls as its state keeps them (calls#D18, US4, prototype `OutsideRunNote`): the note, then the command apart, to copy. */
 function OutsideRunNote(props: { graphId: string }) {
 	return (
 		<div className="note" data-testid="calls-outside-note">
-			started by your app · its calls as its state keeps them: model, usage and
-			answer · their requests and timing come with{" "}
-			<code>gbench run {props.graphId} --input '@last'</code>
+			<p>
+				started by the developer's app · its calls as its state keeps them:
+				model, usage and answer · their requests and timing come with a run the
+				bench starts
+			</p>
+			<code className="whole" data-testid="calls-outside-command">
+				gbench run {props.graphId} --input '@last'
+			</code>
 		</div>
 	);
+}
+
+/** A model call's model; a state call whose state kept none says so (US4, U21). */
+function modelWordsOf(row: CallRow): string {
+	if (row.model) return row.model;
+	return row.source === "state" ? "not in state" : "—";
 }
 
 function CallsTableRow(props: {
@@ -239,7 +249,7 @@ function CallsTableRow(props: {
 				{pathOf(row)}
 				<RowTags row={row} />
 			</td>
-			<td className="f">{isModelCall(row) ? (row.model ?? "—") : ""}</td>
+			<td className="f">{isModelCall(row) ? modelWordsOf(row) : ""}</td>
 			<td className="r">
 				{fromState || row.tookMs === undefined
 					? isLiveRow(row)
@@ -368,4 +378,29 @@ function countsOf(rows: CallRow[]): { calls: number; tools: number } {
 			}
 		}
 	return counts;
+}
+
+/** The call asked for, or the state of its reading: never another call's content, never a wait without an end (V4-2). */
+function OpenedCallView(props: { opened?: OpenedCall }) {
+	const opened = props.opened ?? { reading: "pending" };
+	switch (opened.reading) {
+		case "done":
+			return <CallView call={opened.detail} />;
+		case "pending":
+			return (
+				<div className="f call-reading" data-testid="call-reading">
+					reading the call…
+				</div>
+			);
+		case "failed":
+			return (
+				<div className="f call-reading" data-testid="call-read-failed">
+					the call could not be read ({opened.problem}); trying again
+				</div>
+			);
+		default: {
+			const unknownReading: never = opened;
+			throw new Error(`an unknown reading: ${String(unknownReading)}`);
+		}
+	}
 }

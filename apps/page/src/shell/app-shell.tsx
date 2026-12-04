@@ -8,6 +8,7 @@ import { type ReactNode, useEffect } from "react";
 import { usePageAttention } from "../attention";
 import { CallsTool, useRunCalls } from "../calls";
 import { GraphTool, useGraphView } from "../graph";
+import { releaseFocusAfterPointer } from "../lib/page-key";
 import { RunFailedBanner, RunPicker, SummaryStrip } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
@@ -290,7 +291,10 @@ function TopBar(props: {
 							aria-selected={props.tool === each.tool}
 							className={props.tool === each.tool ? "tab on" : "tab"}
 							data-testid={`tool-tab-${each.tool}`}
-							onClick={() => props.onTool(each.tool)}
+							onClick={(event) => {
+								props.onTool(each.tool);
+								releaseFocusAfterPointer(event);
+							}}
 						>
 							{each.label}
 							<kbd>{index + 1}</kbd>
@@ -332,7 +336,10 @@ function TopBar(props: {
 						: "switch to dark theme"
 				}
 				data-testid="theme-toggle"
-				onClick={props.onToggleTheme}
+				onClick={(event) => {
+					props.onToggleTheme();
+					releaseFocusAfterPointer(event);
+				}}
 			>
 				{props.theme === "dark" ? "☀" : "☾"}
 			</button>

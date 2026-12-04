@@ -258,3 +258,9 @@
 		width: 90px;
 	}
 }
+.calls-tool .note p {
+	margin: 0 0 6px;
+}
+.call-reading {
+	padding: 14px 18px;
+}
