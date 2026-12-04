@@ -20,6 +20,15 @@ function effectOf(row: ActivityRow): string {
 	return [moved, marked].filter(Boolean).join(" · ");
 }
 
+/** How a row of each kind reads, decided once by its kind (c1-F23): who wrote it and how its line is shown. */
+const lookByKind: Record<
+	ActivityRow["kind"],
+	{ who: string; whoClass: string; line: (text: string) => string }
+> = {
+	verb: { who: "agent", whoClass: "ag", line: (text) => `$ gbench · ${text}` },
+	event: { who: "bench", whoClass: "ag bench", line: (text) => text },
+};
+
 export function ActivityPanel(props: { rows: ActivityRow[] }) {
 	const [open, setOpen] = useState(false);
 	const list = useRef<HTMLDivElement>(null);
@@ -58,22 +67,21 @@ export function ActivityPanel(props: { rows: ActivityRow[] }) {
 			</div>
 			{open && (
 				<div className="ls" ref={list} data-testid="activity-rows">
-					{props.rows.map((row) => (
-						<div
-							key={row.seq}
-							className={`cl ${row.kind}${row.act ? " act" : ""}${row === last ? " last" : ""}`}
-							data-act={row.act}
-						>
-							<span className="p">{timeOf(row.at)}</span>
-							<span className={row.kind === "verb" ? "ag" : "ag bench"}>
-								{row.kind === "verb" ? "agent" : "bench"}
-							</span>
-							<span className="line">
-								{row.kind === "verb" ? `$ gbench · ${row.text}` : row.text}
-							</span>
-							<span className="eff">{effectOf(row)}</span>
-						</div>
-					))}
+					{props.rows.map((row) => {
+						const look = lookByKind[row.kind];
+						return (
+							<div
+								key={row.seq}
+								className={`cl ${row.kind}${row.act ? " act" : ""}${row === last ? " last" : ""}`}
+								data-act={row.act}
+							>
+								<span className="p">{timeOf(row.at)}</span>
+								<span className={look.whoClass}>{look.who}</span>
+								<span className="line">{look.line(row.text)}</span>
+								<span className="eff">{effectOf(row)}</span>
+							</div>
+						);
+					})}
 				</div>
 			)}
 		</footer>
