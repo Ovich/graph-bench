@@ -1,0 +1,356 @@
+// Discovery's own memory over the records (plan §3 discovery): the servers, their graphs and their reachability.
+import {
+	AgentServer,
+	AssistantsRefused,
+	type Graph,
+	type ServerConnection,
+	type ServerInfo,
+	type Unreachable,
+} from "@graph-bench/langgraph";
+import { DEFAULT_SERVER } from "./consts";
+import {
+	nextReachability,
+	type ProbeOutcome,
+	type Reachability,
+} from "./reachability";
+
+/** What discovery reads and writes in the records (records/ is the only store; discovery keeps no file). */
+export interface DiscoveryRecords {
+	graphs: {
+		list(): Array<{
+			graphId: string;
+			url: string;
+			language: string;
+			state: string;
+		}>;
+		upsert(row: {
+			graphId: string;
+			url: string;
+			language: string;
+			state: string;
+		}): void;
+	};
+	servers: {
+		list(): Array<{ url: string; language: string; state: string }>;
+		upsert(row: { url: string; language: string; state: string }): void;
+	};
+	activity: {
+		add(row: {
+			kind: "verb" | "event";
+			act: boolean;
+			graphId?: string;
+			text: string;
+		}): number;
+	};
+}
+
+export type GraphReachability = Reachability["kind"] | "gone";
+
+export interface AttachedGraph {
+	graphId: string;
+	url: string;
+	language: ServerInfo["language"];
+	state: GraphReachability;
+}
+
+export type AttachOutcome =
+	| {
+			kind: "attached";
+			server: ServerInfo;
+			attached: AttachedGraph[];
+			refused: Array<{ graphId: string; attachedFrom: string }>;
+	  }
+	| { kind: "unreachable"; tried: string[]; why: Unreachable["why"] }
+	| { kind: "needs-credentials"; server: ServerInfo }
+	| { kind: "graphs-unreadable"; server: ServerInfo; status: number }
+	| { kind: "unknown-graph"; graphId: string };
+
+export interface ServerView {
+	url: string;
+	language: string;
+	reachability: Reachability;
+	graphs: AttachedGraph[];
+	/** Graphs this server serves whose `graph_id` is attached from another URL (D1). */
+	alsoServes: Array<{ graphId: string; attachedFrom: string }>;
+}
+
+type GraphsRead =
+	| { kind: "read"; graphs: Graph[] }
+	| { kind: "needs-credentials" }
+	| { kind: "failed"; status: number };
+
+async function readGraphs(connection: ServerConnection): Promise<GraphsRead> {
+	try {
+		return { kind: "read", graphs: await AgentServer.graphs(connection) };
+	} catch (error) {
+		if (!(error instanceof AssistantsRefused)) throw error;
+		return error.why === "needs-credentials"
+			? { kind: "needs-credentials" }
+			: { kind: "failed", status: error.status };
+	}
+}
+
+function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
+	return why === "unhealthy" ? "unhealthy" : "silent";
+}
+
+/** The servers and graphs one instance attached, their state kept in the records and in memory. */
+export class AttachedServers {
+	private readonly reachabilityByUrl = new Map<string, Reachability>();
+	private readonly assistantByGraph = new Map<string, string>();
+	private readonly alsoServesByUrl = new Map<
+		string,
+		Array<{ graphId: string; attachedFrom: string }>
+	>();
+
+	constructor(
+		private readonly records: DiscoveryRecords,
+		private readonly headers: Record<string, string>,
+		private readonly now: () => number,
+	) {}
+
+	connectionTo(url: string): ServerConnection {
+		return { url, headers: this.headers };
+	}
+
+	private graphRows(): AttachedGraph[] {
+		return this.records.graphs.list().map((row) => ({
+			graphId: row.graphId,
+			url: row.url,
+			language: row.language as ServerInfo["language"],
+			state: row.state as GraphReachability,
+		}));
+	}
+
+	graphRow(graphId: string): AttachedGraph | undefined {
+		return this.graphRows().find((row) => row.graphId === graphId);
+	}
+
+	/** The servers the records know: each graph's URL and every server recorded with none (D40 (2)). */
+	serverUrls(): string[] {
+		const urls = new Set(this.records.servers.list().map((row) => row.url));
+		for (const row of this.graphRows()) urls.add(row.url);
+		return [...urls];
+	}
+
+	view(): ServerView[] {
+		const languages = new Map(
+			this.records.servers.list().map((row) => [row.url, row.language]),
+		);
+		return this.serverUrls().map((url) => {
+			const graphs = this.graphRows().filter((row) => row.url === url);
+			return {
+				url,
+				language: languages.get(url) ?? graphs[0]?.language ?? "js",
+				reachability: this.reachabilityByUrl.get(url) ?? { kind: "up" },
+				graphs,
+				alsoServes: this.alsoServesByUrl.get(url) ?? [],
+			};
+		});
+	}
+
+	assistantOf(graphId: string): string | undefined {
+		return this.assistantByGraph.get(graphId);
+	}
+
+	/** Attach every graph a server serves; a `graph_id` attached from another URL is refused, per graph (D1). */
+	async attach(address: string): Promise<AttachOutcome> {
+		const found = await AgentServer.connect(address, { headers: this.headers });
+		if (!found.ok)
+			return { kind: "unreachable", tried: found.tried, why: found.why };
+		const server = found.info;
+		const read = await readGraphs(found.connection);
+		this.reachabilityByUrl.set(server.url, { kind: "up" });
+		switch (read.kind) {
+			case "needs-credentials":
+				this.reachabilityByUrl.set(server.url, { kind: "needs-credentials" });
+				this.records.servers.upsert({
+					url: server.url,
+					language: server.language,
+					state: "needs-credentials",
+				});
+				return { kind: "needs-credentials", server };
+			case "failed":
+				return { kind: "graphs-unreadable", server, status: read.status };
+			case "read":
+				break;
+		}
+		this.records.servers.upsert({
+			url: server.url,
+			language: server.language,
+			state: "up",
+		});
+		const attached: AttachedGraph[] = [];
+		const refused: Array<{ graphId: string; attachedFrom: string }> = [];
+		for (const graph of read.graphs) {
+			const known = this.graphRow(graph.graph_id);
+			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
+			if (known && known.url !== server.url) {
+				refused.push({ graphId: graph.graph_id, attachedFrom: known.url });
+				continue;
+			}
+			const row: AttachedGraph = {
+				graphId: graph.graph_id,
+				url: server.url,
+				language: server.language,
+				state: "up",
+			};
+			this.records.graphs.upsert(row);
+			attached.push(row);
+		}
+		this.alsoServesByUrl.set(server.url, refused);
+		return { kind: "attached", server, attached, refused };
+	}
+
+	/** Re-point one graph to another server, its history kept (D1). */
+	async repoint(graphId: string, address: string): Promise<AttachOutcome> {
+		const found = await AgentServer.connect(address, { headers: this.headers });
+		if (!found.ok)
+			return { kind: "unreachable", tried: found.tried, why: found.why };
+		const server = found.info;
+		const read = await readGraphs(found.connection);
+		if (read.kind === "needs-credentials")
+			return { kind: "needs-credentials", server };
+		if (read.kind === "failed")
+			return { kind: "graphs-unreadable", server, status: read.status };
+		const graph = read.graphs.find((served) => served.graph_id === graphId);
+		if (!graph) return { kind: "unknown-graph", graphId };
+		this.assistantByGraph.set(graphId, graph.assistant_id);
+		this.reachabilityByUrl.set(server.url, { kind: "up" });
+		this.records.servers.upsert({
+			url: server.url,
+			language: server.language,
+			state: "up",
+		});
+		const row: AttachedGraph = {
+			graphId,
+			url: server.url,
+			language: server.language,
+			state: "up",
+		};
+		this.records.graphs.upsert(row);
+		return { kind: "attached", server, attached: [row], refused: [] };
+	}
+
+	/** One tick of the instance's watch for one server (D12); returns its reachability. */
+	async check(url: string): Promise<Reachability> {
+		const previous = this.reachabilityByUrl.get(url) ?? { kind: "up" };
+		const probed = await AgentServer.probe(this.connectionTo(url));
+		let outcome: ProbeOutcome = probed.ok
+			? "answered"
+			: probeOutcomeOf(probed.why);
+		let read: GraphsRead | undefined;
+		if (probed.ok) {
+			read = await readGraphs(probed.connection);
+			if (read.kind === "needs-credentials") outcome = "needs-credentials";
+		}
+		const next = nextReachability(previous, outcome, this.now());
+		this.reachabilityByUrl.set(url, next);
+		if (next.kind !== previous.kind) this.recordChange(url, previous, next);
+		if (read?.kind === "read" && probed.ok)
+			this.reconcile(
+				url,
+				probed.info.language,
+				read.graphs,
+				previous.kind !== "up",
+			);
+		return next;
+	}
+
+	private recordChange(
+		url: string,
+		previous: Reachability,
+		next: Reachability,
+	) {
+		for (const row of this.graphRows().filter((graph) => graph.url === url))
+			if (row.state !== "gone")
+				this.records.graphs.upsert({ ...row, state: next.kind });
+		const language =
+			this.records.servers.list().find((row) => row.url === url)?.language ??
+			"js";
+		this.records.servers.upsert({ url, language, state: next.kind });
+		this.records.activity.add({
+			kind: "event",
+			act: false,
+			text: changeText(url, previous, next),
+		});
+	}
+
+	/** A server's graphs re-read: a new one attached, a missing one kept as gone, one attached elsewhere named (D1, D12). */
+	private reconcile(
+		url: string,
+		language: ServerInfo["language"],
+		served: Graph[],
+		cameBack: boolean,
+	) {
+		const alsoServes: Array<{ graphId: string; attachedFrom: string }> = [];
+		for (const graph of served) {
+			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
+			const known = this.graphRow(graph.graph_id);
+			if (known && known.url !== url) {
+				alsoServes.push({ graphId: graph.graph_id, attachedFrom: known.url });
+				continue;
+			}
+			if (known && known.state === "up") continue;
+			this.records.graphs.upsert({
+				graphId: graph.graph_id,
+				url,
+				language,
+				state: "up",
+			});
+			if (!known || known.state === "gone" || cameBack)
+				this.records.activity.add({
+					kind: "event",
+					act: false,
+					graphId: graph.graph_id,
+					text: known
+						? `${graph.graph_id} served again by ${url}`
+						: `attached ${graph.graph_id} from ${url} (new)`,
+				});
+		}
+		const servedIds = new Set(served.map((graph) => graph.graph_id));
+		for (const row of this.graphRows())
+			if (
+				row.url === url &&
+				row.state !== "gone" &&
+				!servedIds.has(row.graphId)
+			) {
+				this.records.graphs.upsert({ ...row, state: "gone" });
+				this.records.activity.add({
+					kind: "event",
+					act: false,
+					graphId: row.graphId,
+					text: `${row.graphId}: not served by ${url} any more`,
+				});
+			}
+		this.alsoServesByUrl.set(url, alsoServes);
+	}
+
+	/** At the instance's start, and by every bare `gbench` while nothing is attached: `localhost:2024` (D40 (4)). */
+	isEmpty(): boolean {
+		return this.serverUrls().length === 0;
+	}
+}
+
+export const defaultServer = DEFAULT_SERVER;
+
+function changeText(
+	url: string,
+	previous: Reachability,
+	next: Reachability,
+): string {
+	switch (next.kind) {
+		case "up":
+			return previous.kind === "needs-credentials"
+				? `${url} answers with credentials`
+				: `${url} back`;
+		case "reloading":
+			return `${url} reloading`;
+		case "cant-reach":
+			return `can't reach ${url}`;
+		case "unhealthy":
+			return `${url} unhealthy`;
+		case "needs-credentials":
+			return `${url} needs credentials`;
+	}
+}
