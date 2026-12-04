@@ -265,6 +265,18 @@ grep -rnE "[\"']done[\"']" "$d"; grep -rn finish "$d" | head     # no done left;
 
 A name the substitution does not reach (built from a constant) is renamed by hand in the copy, and said in the report. Then install (`npx -y yarn@1.22.22 install` in the copy, about 7 s) and serve it as JS is served, on a free port `P` of the scratch range (e.g. 4424), from `$S\js-copy`, its output to `copy.out`/`copy.err`, its PID in `$S\copy.pid`, ready at `http://localhost:<P>/ok`. Its structure is checked before the walk uses it: `POST /assistants/search` with `{"graph_id": "review_js"}` gives the assistant, and `GET /assistants/<assistant_id>/graph?xray=1` names `finish` and no `done`. The copy serves `agent_js` too (from sprint 3 `research_js` as well): attached from 2024 already, it is never attached from the copy, and doctor names it on the copy's line, "also serves agent_js (attached from http://localhost:2024)" (D1; from sprint 3 both graphs named). The copy is stopped by its PID once `review_js` is re-pointed back to 2024.
 
+### The gated lab flows (from sprint 5, US6, D29)
+
+`tests/lab-flow/` runs only with the stand-in named; from the checkout's root, the servers of §3 up (the stand-in on `<P>`, its capture folder `$S/stub`):
+
+```sh
+GBENCH_STUB=http://127.0.0.1:<P> GBENCH_STUB_CAPTURE="$S/stub" GBENCH_EXAMPLE_JS=http://localhost:2024 GBENCH_EXAMPLE_PY=http://127.0.0.1:2025 timeout 115 bun test tests/lab-flow
+```
+
+- `GBENCH_STUB`: the stand-in's base URL, loopback only (any other host fails the file before an instance starts, §6); unset, every story skips.
+- `GBENCH_STUB_CAPTURE`: the stand-in's capture folder (`$S/stub`, the one holding `calls.jsonl`); US3 fills `tools.json` from it. Unset, US3 skips ("GBENCH_STUB_CAPTURE unset"): a skip is not a pass, so a pass that judges US6 sets it.
+- `GBENCH_EXAMPLE_JS`, `GBENCH_EXAMPLE_PY`: each language's example; unset, its stories skip.
+
 ## 4. The instance
 
 In an empty folder `$S/project`, outside any repository: `gbench`. It returns in under 0.5 s, the instance left running detached (sprint 1 D26), and prints:
