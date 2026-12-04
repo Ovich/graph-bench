@@ -1,7 +1,7 @@
 // Copy ↑ and `--find` on a call (call-labs#D6, #D23, D35 (3), (6), (7)): the context up to a block as `{headers,
 // body}` from the call's rebuild, checked sendable or said why not; the blocks holding some words, as `--patch` takes them.
-import { writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import {
 	type ContextCopy,
 	EXIT,
@@ -156,6 +156,14 @@ export function copiedUpTo(
 	];
 	if (options.out) {
 		const path = resolve(context.folder, options.out);
+		const folder = dirname(path);
+		if (!existsSync(folder))
+			return refused(
+				context,
+				"show",
+				`--out: no folder ${folder}: make it first, or name a file in a folder that exists`,
+				[`gbench show '${typed}' --up-to --out copy.json`],
+			);
 		writeFileSync(path, whole);
 		lines.push(`written ${path}`);
 	} else lines.push(whole);
