@@ -1,0 +1,77 @@
+// A lab's addresses (call-labs#D15): `lab:<name>`, `v:<variant>`, `v:<variant>/t:<n>`, `v:<variant>/t:<n>/ask:<k>`;
+// a call `<graph_id>/<run>/<call>[:<block>]`; and the rules a lab's name follows (call-labs#D12).
+
+export type LabAddress =
+	| { kind: "lab"; lab: string }
+	| { kind: "variant"; variant: string }
+	| { kind: "try"; variant: string; n: number }
+	| { kind: "ask"; variant: string; n: number; k: number };
+
+export interface CallAddress {
+	graphId: string;
+	run: string;
+	n: number;
+	block?: string;
+}
+
+/** `lab:<name>` or a `v:` address; undefined for anything else. */
+export function labAddressOf(typed: string): LabAddress | undefined {
+	const lab = /^lab:([^/]+)$/.exec(typed);
+	if (lab?.[1]) return { kind: "lab", lab: lab[1] };
+	const variant = /^v:([^/]+)(?:\/t:(\d+)(?:\/ask:(\d+))?)?$/.exec(typed);
+	if (!variant?.[1]) return undefined;
+	const [, name, n, k] = variant;
+	if (n === undefined) return { kind: "variant", variant: name };
+	if (k === undefined) return { kind: "try", variant: name, n: Number(n) };
+	return { kind: "ask", variant: name, n: Number(n), k: Number(k) };
+}
+
+/** `research_py/r1/0004` or `research_py/r1/0004:messages[0].content[0]`. */
+export function callAddressOf(typed: string): CallAddress | undefined {
+	const match = /^([^/]+)\/([^/]+)\/(\d+)(?::(.+))?$/.exec(typed);
+	if (!match?.[1] || !match[2] || !match[3]) return undefined;
+	return {
+		graphId: match[1],
+		run: match[2],
+		n: Number(match[3]),
+		...(match[4] ? { block: match[4] } : {}),
+	};
+}
+
+export const callNumber = (n: number): string => String(n).padStart(4, "0");
+
+export function variantAddress(variant: string): string {
+	return `v:${variant}`;
+}
+
+export function tryAddress(variant: string, n: number): string {
+	return `v:${variant}/t:${n}`;
+}
+
+/** A lab's name is refused when it reads as something else (G2's run-label rules, call-labs#D12). */
+export function labNameRefusal(
+	name: string,
+	graphIds: string[],
+	taken: string[],
+): string | undefined {
+	if (name.trim() === "") return "a lab's name can't be empty";
+	if (/^\d+$/.test(name)) return `lab name ${name} is a number; give it a word`;
+	if (name.startsWith("@"))
+		return `lab name ${name} starts with @, kept for @last and @interrupted`;
+	if (/[/:\s'"]/.test(name))
+		return `lab name ${name} holds a / : quote or space, which an address reads`;
+	if (/-\d+$/.test(name))
+		return `lab name ${name} ends in -<n>, the form of its variants`;
+	if (graphIds.includes(name)) return `lab name ${name} is a graph_id`;
+	if (taken.includes(name))
+		return `lab name ${name} is taken by a lab or a variant`;
+	return undefined;
+}
+
+/** The variant name after the lab's last: `<lab>-2`, `<lab>-3`… */
+export function nextVariantName(lab: string, taken: string[]): string {
+	for (let n = 2; ; n++) {
+		const name = `${lab}-${n}`;
+		if (!taken.includes(name)) return name;
+	}
+}

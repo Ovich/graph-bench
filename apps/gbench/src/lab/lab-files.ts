@@ -1,0 +1,231 @@
+// A lab's files (call-labs#D12): one per block named by its address, `params.json`, `tools.json`, `format.json`,
+// written as raw bytes; read back, compared with the variant they started from, and hashed into a snapshot.
+import { createHash } from "node:crypto";
+import type { LabChangeKind, LabFileChange } from "@graph-bench/contracts";
+import {
+	BLOCK_KEYS,
+	FORMAT_FILE,
+	MISSING_IN_STREAM,
+	PARAMS_FILE,
+	TOOLS_FILE,
+} from "./consts";
+import {
+	type BlockSpan,
+	type BodyChange,
+	type SpannedBody,
+	textLiteral,
+	topLevelValues,
+} from "./request-body";
+
+/** A lab's files by name, their bytes as text (UTF-8, newlines as written). */
+export type LabFiles = Record<string, string>;
+
+/** A body, its spans and the files it was written as: a variant, or the recorded call. */
+export interface WrittenBody extends SpannedBody {
+	files: LabFiles;
+}
+
+/** `messages[0].content[0].user.md`, `system[0].system.md`, `messages[1].content[0].tool_use.json`. */
+export function fileOfSpan(span: BlockSpan): string {
+	return span.type === "text"
+		? `${span.address}.${span.role}.md`
+		: `${span.address}.${span.type}.json`;
+}
+
+const isMissing = (value: unknown): boolean =>
+	typeof value === "string" && value.startsWith("missing: ");
+
+const jsonText = (value: unknown): string =>
+	`${JSON.stringify(value, null, 2)}\n`;
+
+function sliceOf(body: SpannedBody, span: BlockSpan): string {
+	return body.body.subarray(span.start, span.end).toString("utf8");
+}
+
+/** The files a body is written as (call-labs#D12): its blocks, its parameters, its tools and format or "missing". */
+export function filesOfBody(body: SpannedBody): LabFiles {
+	const files: LabFiles = {};
+	for (const span of body.spans) {
+		const value = JSON.parse(sliceOf(body, span));
+		files[fileOfSpan(span)] =
+			span.type === "text" ? String(value) : jsonText(value);
+	}
+	const { tools, output_config, ...rest } = topLevelValues(body.body);
+	const { format, ...outputRest } = (output_config ?? {}) as Record<
+		string,
+		unknown
+	>;
+	const params: Record<string, unknown> = Object.fromEntries(
+		Object.entries(rest).filter(([key]) => !BLOCK_KEYS.includes(key)),
+	);
+	if (output_config !== undefined && Object.keys(outputRest).length)
+		params.output_config = outputRest;
+	params.tool_choice ??= MISSING_IN_STREAM;
+	if (params.thinking === undefined && outputRest.effort === undefined)
+		params.thinking = MISSING_IN_STREAM;
+	files[PARAMS_FILE] = jsonText(params);
+	files[TOOLS_FILE] = jsonText(tools ?? MISSING_IN_STREAM);
+	files[FORMAT_FILE] = jsonText(format ?? MISSING_IN_STREAM);
+	return files;
+}
+
+/** The files still "missing", left out of what is sent (call-labs §6: "sent without: tools.json"). */
+export function missingFiles(files: LabFiles): string[] {
+	return [TOOLS_FILE, FORMAT_FILE].filter((file) =>
+		isMissing(parsedOr(files[file])),
+	);
+}
+
+/** `params.json`'s keys still "missing". */
+export function missingParams(files: LabFiles): string[] {
+	const params = parsedOr(files[PARAMS_FILE]);
+	return params && typeof params === "object"
+		? Object.entries(params)
+				.filter(([, value]) => isMissing(value))
+				.map(([key]) => key)
+		: [];
+}
+
+function parsedOr(text: string | undefined): unknown {
+	if (text === undefined) return undefined;
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
+/** A JSON file that does not parse, named for the refusal. */
+export class UnreadableLabFile extends Error {}
+
+function parsedFile(files: LabFiles, file: string): unknown {
+	const text = files[file] ?? "";
+	try {
+		return JSON.parse(text);
+	} catch (error) {
+		throw new UnreadableLabFile(
+			`${file} is not JSON: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+}
+
+/** The top-level keys the files make: `params.json`'s, `tools`, `output_config` merged with `format.json` (D12). */
+function topLevelOfFiles(files: LabFiles): Record<string, unknown> {
+	const params = parsedFile(files, PARAMS_FILE) as Record<string, unknown>;
+	const tools = parsedFile(files, TOOLS_FILE);
+	const format = parsedFile(files, FORMAT_FILE);
+	const top: Record<string, unknown> = Object.fromEntries(
+		Object.entries(params ?? {}).filter(
+			([key, value]) => !isMissing(value) && key !== "betas",
+		),
+	);
+	if (!isMissing(tools)) top.tools = tools;
+	if (!isMissing(format))
+		top.output_config = {
+			...((top.output_config as object | undefined) ?? {}),
+			format,
+		};
+	return top;
+}
+
+/** The betas `params.json` names (call-labs#D10), sent as a header, never in the body. */
+export function betasOf(files: LabFiles): string[] {
+	const params = parsedOr(files[PARAMS_FILE]) as { betas?: unknown };
+	return Array.isArray(params?.betas) ? params.betas.map(String) : [];
+}
+
+/** How a file changed: line endings, whitespace, or its text (call-labs#D3). */
+export function changeKindOf(before: string, after: string): LabChangeKind {
+	if (before.replace(/\r\n/g, "\n") === after.replace(/\r\n/g, "\n"))
+		return "line endings only";
+	if (before.replace(/\s+/g, "") === after.replace(/\s+/g, ""))
+		return "whitespace only";
+	return "text";
+}
+
+/** The files that changed against the variant they started from. */
+export function fileChangesOf(
+	parent: LabFiles,
+	current: LabFiles,
+): LabFileChange[] {
+	return Object.keys(parent)
+		.filter((file) => current[file] !== parent[file])
+		.map((file) => ({
+			file,
+			change: changeKindOf(parent[file] ?? "", current[file] ?? ""),
+		}));
+}
+
+/** Only parts the stream did not carry were filled: the match check runs again (call-labs#D16). */
+export function onlyFills(
+	parent: LabFiles,
+	current: LabFiles,
+	changes: LabFileChange[],
+): boolean {
+	if (changes.length === 0) return false;
+	return changes.every((change) => {
+		if (change.file === TOOLS_FILE || change.file === FORMAT_FILE)
+			return isMissing(parsedOr(parent[change.file]));
+		if (change.file !== PARAMS_FILE) return false;
+		const before = (parsedOr(parent[PARAMS_FILE]) ?? {}) as Record<
+			string,
+			unknown
+		>;
+		const after = (parsedOr(current[PARAMS_FILE]) ?? {}) as Record<
+			string,
+			unknown
+		>;
+		const changed = [
+			...new Set([...Object.keys(before), ...Object.keys(after)]),
+		].filter(
+			(key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+		);
+		return changed.every((key) => isMissing(before[key]));
+	});
+}
+
+/** The body changes the files make against their parent (call-labs#D14): changed blocks, then changed keys. */
+export function bodyChangesOf(
+	parent: WrittenBody,
+	current: LabFiles,
+): BodyChange[] {
+	const blocks = parent.spans.flatMap((span): BodyChange[] => {
+		const file = fileOfSpan(span);
+		const text = current[file];
+		if (text === undefined || text === parent.files[file]) return [];
+		const literal =
+			span.type === "text"
+				? textLiteral(text, sliceOf(parent, span))
+				: JSON.stringify(parsedFile(current, file));
+		return [{ kind: "block", address: span.address, literal }];
+	});
+	const before = Object.fromEntries(
+		Object.entries(topLevelValues(parent.body)).filter(
+			([key]) => !BLOCK_KEYS.includes(key),
+		),
+	);
+	const after = topLevelOfFiles(current);
+	const keys: BodyChange[] = [
+		...Object.entries(after)
+			.filter(
+				([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key]),
+			)
+			.map(([key, value]): BodyChange => ({ kind: "key", key, value })),
+		...Object.keys(before)
+			.filter((key) => !(key in after))
+			.map((key): BodyChange => ({ kind: "drop-key", key })),
+	];
+	return [...blocks, ...keys];
+}
+
+/** The snapshot of a lab's files: a hash of each file's name and bytes (call-labs#D14). */
+export function snapshotOf(files: LabFiles): string {
+	const hash = createHash("sha256");
+	for (const file of Object.keys(files).sort())
+		hash
+			.update(file)
+			.update("\0")
+			.update(files[file] ?? "")
+			.update("\0");
+	return hash.digest("hex").slice(0, 16);
+}

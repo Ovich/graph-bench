@@ -3,7 +3,15 @@
 // ---------- the control API (the CLI's, behind the instance's secret; see-graph#D11) ----------
 
 /** The verbs that reach the instance; `doctor` and `--stop` stay in the CLI (see-graph#D11). */
-export type VerbName = "brief" | "attach" | "run" | "wait" | "resume" | "show";
+export type VerbName =
+	| "brief"
+	| "attach"
+	| "run"
+	| "wait"
+	| "resume"
+	| "show"
+	| "lab"
+	| "resend";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -12,6 +20,8 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"wait",
 	"resume",
 	"show",
+	"lab",
+	"resend",
 ];
 
 export interface VerbRequest {

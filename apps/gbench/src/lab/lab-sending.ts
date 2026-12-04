@@ -1,0 +1,753 @@
+// `gbench resend` (call-labs#D14, #D16–#D21, D35 (1), (4)): the lab's files as a variant (the baseline first),
+// refused or sent in the method's order, its match checked, its tries said; `--ask` on one try.
+import {
+	EXIT,
+	type ExitCode,
+	type LabFileChange,
+	type MatchVerdict,
+	matchWordsOf,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
+import { usageOfCall } from "../cost";
+import { moneyText } from "../lib/money-text";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { LabRecord } from "../records";
+import {
+	ANTHROPIC_VERSION_OF,
+	ASKED_INSTEAD,
+	BUDGET_SUGGESTED,
+	FIRST_LINE_CHARS,
+	FREE_TRIES,
+	REQUIRED_KEYS,
+	RESEND_BOUND_MS,
+	TRIES_DEFAULT,
+	TRIES_MOST,
+} from "./consts";
+import { editedFiles } from "./file-edits";
+import {
+	callAddressOf,
+	labAddressOf,
+	nextVariantName,
+	tryAddress,
+} from "./lab-addresses";
+import type { LabContext } from "./lab-context";
+import {
+	betasOf,
+	bodyChangesOf,
+	fileChangesOf,
+	type LabFiles,
+	missingFiles,
+	missingParams,
+	onlyFills,
+	snapshotOf,
+	UnreadableLabFile,
+	type WrittenBody,
+} from "./lab-files";
+import {
+	type LabIndex,
+	readBody,
+	readFiles,
+	readIndex,
+	storeVariant,
+	writeFiles,
+	writeIndex,
+} from "./lab-folder";
+import { foundCall } from "./lab-opening";
+import { type RoundOutcome, sentRound } from "./lab-tries";
+import { type BodyChange, splicedBody } from "./request-body";
+
+export interface SendOptions {
+	n?: number;
+	set?: string;
+	patch?: string;
+	why?: string;
+	dry?: boolean;
+	dropThinking?: boolean;
+	budget?: number;
+}
+
+/** One variant a resend sends: the baseline, more tries of one, or a new one. */
+export interface PlannedVariant {
+	name: string;
+	isNew: boolean;
+	parent?: string;
+	written: WrittenBody;
+	changes: LabFileChange[];
+	/** The match check runs on its try 1 (call-labs#D16). */
+	checks: boolean;
+	/** The baseline unchanged within its free tries (call-labs#D19). */
+	free: boolean;
+}
+
+const answerText = (response: unknown): string => {
+	const content = (response as { content?: { type?: string; text?: string }[] })
+		?.content;
+	return Array.isArray(content)
+		? content
+				.map((block) =>
+					block.type === "text"
+						? (block.text ?? "")
+						: block.type === "tool_use"
+							? `[tool_use ${JSON.stringify(block)}]`
+							: "",
+				)
+				.join("")
+		: "";
+};
+
+/** A reply's first line, for a try's row. */
+export const firstLineOf = (response: unknown): string => {
+	const line = answerText(response).trim().split("\n")[0] ?? "";
+	return line.length > FIRST_LINE_CHARS
+		? `${line.slice(0, FIRST_LINE_CHARS)}…`
+		: line;
+};
+
+export { answerText };
+
+const labAnswer = (
+	context: LabContext,
+	lab: string,
+	text: string,
+	next: string[],
+	exit: ExitCode,
+	data: unknown,
+): VerbAnswer => ({
+	...answerOf(context, "resend", text, next, exit, data),
+	address: `gbench://${context.records.project.name}/lab:${lab}`,
+});
+
+/** The budget refusal (call-labs#D19, D35 (1)): what was spent and the line to give one. */
+function budgetRefusal(
+	context: LabContext,
+	lab: LabRecord,
+	why: string,
+	typed: string,
+): VerbAnswer {
+	return refused(
+		context,
+		"resend",
+		[
+			`${why}; spent ${moneyText(lab.spent)}${lab.budget === undefined ? "" : ` of ${moneyText(lab.budget)}`}`,
+			`hint: $${BUDGET_SUGGESTED} is the AI bench's habit: give your own`,
+		].join("\n"),
+		[`gbench resend ${typed} --budget ${BUDGET_SUGGESTED}`],
+	);
+}
+
+function triesOfVariant(context: LabContext, variant: string): number {
+	return context.records.tries
+		.ofVariant(variant)
+		.filter((each) => each.kind === "try").length;
+}
+
+/** Why a planned send needs a budget it does not have, if it does (call-labs#D19). */
+export function budgetWhy(
+	lab: Pick<LabRecord, "budget" | "spent">,
+	plan: Pick<PlannedVariant, "free" | "isNew">,
+	n: number,
+	triesSoFar: number,
+): string | undefined {
+	if (plan.free && triesSoFar + n <= FREE_TRIES) return undefined;
+	if (lab.budget === undefined)
+		return plan.free
+			? `the baseline's ${FREE_TRIES} free tries are spent: a budget is needed`
+			: plan.isNew
+				? `a changed variant needs the lab's budget`
+				: `this send needs the lab's budget`;
+	if (lab.spent >= lab.budget) return "budget reached";
+	return undefined;
+}
+
+/** The changes a send makes to its parent's body; the thinking rule applied (call-labs#D3, PD64). */
+function bodyChanges(
+	parent: WrittenBody,
+	files: LabFiles,
+	dropThinking: boolean,
+): BodyChange[] | "thinking" {
+	const changes = bodyChangesOf(parent, files);
+	const firstEdit = Math.min(
+		...changes.flatMap((change) => {
+			if (change.kind !== "block") return [];
+			const span = parent.spans.find((each) => each.address === change.address);
+			return span ? [span.start] : [];
+		}),
+	);
+	const thinkingAfter = parent.spans.filter(
+		(span) =>
+			(span.type === "thinking" || span.type === "redacted_thinking") &&
+			span.start > firstEdit,
+	);
+	if (thinkingAfter.length === 0) return changes;
+	if (!dropThinking) return "thinking";
+	return [
+		...changes,
+		...thinkingAfter.map(
+			(span): BodyChange => ({ kind: "drop-block", address: span.address }),
+		),
+	];
+}
+
+function newVariant(
+	lab: LabRecord,
+	parentName: string | undefined,
+	parent: WrittenBody,
+	files: LabFiles,
+	dropThinking: boolean,
+	name: string,
+): PlannedVariant | "thinking" {
+	const changes = bodyChanges(parent, files, dropThinking);
+	if (changes === "thinking") return "thinking";
+	const spliced = splicedBody(parent, changes);
+	const fileChanges = fileChangesOf(parent.files, files);
+	return {
+		name,
+		isNew: true,
+		...(parentName ? { parent: parentName } : {}),
+		written: { ...spliced, files },
+		changes: fileChanges,
+		checks:
+			lab.source.from === "call" &&
+			!lab.error &&
+			onlyFills(parent.files, files, fileChanges),
+		free: false,
+	};
+}
+
+function variantNames(context: LabContext): string[] {
+	return context.records.labs
+		.list()
+		.flatMap((each) => [
+			each.name,
+			...context.records.variants.ofLab(each.name).map((v) => v.name),
+		]);
+}
+
+/** What a resend of the lab's files sends (call-labs#D14). */
+function plannedVariants(
+	context: LabContext,
+	lab: LabRecord,
+	index: LabIndex,
+	files: LabFiles,
+	dropThinking: boolean,
+): PlannedVariant[] | string {
+	const base = index.base;
+	const parent = readBody(lab.folder, base);
+	if (!parent) return "the lab's recorded body is missing from .lab/";
+	const changed = fileChangesOf(parent.files, files).length > 0;
+	const taken = variantNames(context);
+	const sourceParent =
+		lab.source.from === "variant" ? lab.source.variant : undefined;
+	const make = (name: string, parentName: string | undefined) =>
+		newVariant(lab, parentName, parent, files, dropThinking, name);
+	if (base === null && lab.error) {
+		if (!changed) return "this call failed: change its files, then resend";
+		const first = make(lab.name, undefined);
+		// call-labs#D14: its first send is matched against nothing, the call failed
+		return first === "thinking" ? "thinking" : [{ ...first, checks: true }];
+	}
+	const baseline: PlannedVariant = {
+		name: base ?? lab.name,
+		isNew: base === null,
+		...(base === null && sourceParent ? { parent: sourceParent } : {}),
+		written: parent,
+		changes: [],
+		checks: base === null && lab.source.from === "call",
+		free: (base ?? lab.name) === lab.name,
+	};
+	if (!changed) return [baseline];
+	const next = make(nextVariantName(lab.name, taken), base ?? lab.name);
+	if (next === "thinking") return "thinking";
+	return base === null ? [baseline, next] : [next];
+}
+
+/** The variant's match verdict from its try 1 (call-labs#D16). */
+function matchOf(
+	context: LabContext,
+	lab: LabRecord,
+	outcome: RoundOutcome,
+): MatchVerdict | undefined {
+	const first = outcome.tries[0];
+	if (first?.answer.status !== 200) return undefined;
+	if (lab.error)
+		return { verdict: "nothing to compare", why: "the call failed" };
+	if (lab.source.from !== "call")
+		return {
+			verdict: "nothing to compare",
+			why:
+				lab.source.from === "variant"
+					? `opened from v:${lab.source.variant}`
+					: "a lab written by hand",
+		};
+	const address = callAddressOf(lab.source.address);
+	const found = address ? foundCall(context, address) : undefined;
+	const callInput =
+		typeof found === "object" ? usageOfCall(found.call).input : null;
+	if (callInput === null || first.usage.input === null)
+		return { verdict: "nothing to compare", why: "the call has no usage" };
+	const by = Math.abs(first.usage.input - callInput);
+	return by === 0
+		? { verdict: "matches" }
+		: { verdict: "differs", byTokens: by };
+}
+
+function roundLines(
+	variant: string,
+	outcome: RoundOutcome | undefined,
+	n: number,
+): string[] {
+	if (!outcome) return [`  ${n} tries still answering`];
+	return [
+		...outcome.tries.map((each) => {
+			const took = (
+				(each.answer.timing.ended - each.answer.timing.sent) /
+				1000
+			).toFixed(1);
+			const status =
+				each.answer.status === 200 && !each.answer.error
+					? `answered  ${each.cost === null ? "cost —" : moneyText(each.cost)}  ${took} s  ${firstLineOf(each.answer.message)}`
+					: `failed  ${each.answer.status} ${each.answer.error?.type ?? ""}: ${each.answer.error?.message ?? ""}  no cost`;
+			return `  ${tryAddress(variant, each.n)}  ${status}`;
+		}),
+		...(outcome.stoppedAfterFirst
+			? ["  try 1 failed: the other tries were not sent"]
+			: []),
+	];
+}
+
+/** Resolved before anything is sent: the lab, its files with the edits, what goes. */
+interface PreparedSend {
+	lab: LabRecord;
+	index: LabIndex;
+	files: LabFiles;
+	ignored: string[];
+	plans: PlannedVariant[];
+	/** A variant addressed directly (`resend v:<variant>`): its own body, its tries. */
+	direct: boolean;
+}
+
+function prepared(
+	context: LabContext,
+	typed: string,
+	options: SendOptions,
+): PreparedSend | VerbAnswer {
+	const address = labAddressOf(typed);
+	if (address && address.kind !== "variant" && address.kind !== "lab")
+		return refused(
+			context,
+			"resend",
+			`resend takes a lab or v:<variant>, not ${typed}`,
+			["gbench resend --help"],
+		);
+	const variantName = address?.kind === "variant" ? address.variant : undefined;
+	const variant = variantName
+		? context.records.variants.get(variantName)
+		: undefined;
+	const labName =
+		variant?.lab ?? (address?.kind === "lab" ? address.lab : typed);
+	const lab = context.records.labs.get(labName);
+	if (!lab || (variantName && !variant))
+		return refused(
+			context,
+			"resend",
+			variantName ? `no variant v:${variantName}` : `no lab ${labName}`,
+			["gbench lab --help"],
+		);
+	if (options.budget !== undefined)
+		context.records.labs.update(lab.name, { budget: options.budget });
+	const held = context.records.labs.get(lab.name) ?? lab;
+	const index = readIndex(lab.folder);
+	if (variantName && variant) {
+		const written = readBody(lab.folder, variantName);
+		if (!written)
+			return refused(context, "resend", `v:${variantName}'s body is missing`, [
+				`gbench show lab:${lab.name}`,
+			]);
+		return {
+			lab: held,
+			index,
+			files: written.files,
+			ignored: [],
+			direct: true,
+			plans: [
+				{
+					name: variantName,
+					isNew: false,
+					written,
+					changes: [],
+					checks: false,
+					free: variantName === lab.name && !lab.error,
+				},
+			],
+		};
+	}
+	const read = readFiles(lab.folder, index);
+	const parent = readBody(lab.folder, index.base);
+	if (!parent)
+		return refused(context, "resend", "the lab's recorded body is missing", [
+			`gbench show lab:${lab.name}`,
+		]);
+	const files = editedFiles(read.files, parent, options);
+	if (typeof files === "string")
+		return refused(context, "resend", files, ["gbench resend --help"]);
+	let plans: PlannedVariant[] | string;
+	try {
+		plans = plannedVariants(
+			context,
+			held,
+			index,
+			files,
+			!!options.dropThinking,
+		);
+	} catch (error) {
+		if (!(error instanceof UnreadableLabFile)) throw error;
+		return refused(context, "resend", error.message, [
+			`gbench show lab:${lab.name} --diff`,
+		]);
+	}
+	if (plans === "thinking")
+		return refused(
+			context,
+			"resend",
+			"an edit before a thinking block: its signature no longer holds",
+			[`gbench resend ${lab.name} --drop-thinking`],
+		);
+	if (typeof plans === "string")
+		return refused(context, "resend", plans, [
+			`gbench show lab:${lab.name} --diff`,
+		]);
+	const missingRequired = missingParams(files).filter((key) =>
+		REQUIRED_KEYS.includes(key),
+	);
+	if (missingRequired.length)
+		return refused(
+			context,
+			"resend",
+			`params.json's ${missingRequired.join(", ")} still missing: the API requires it`,
+			[`gbench resend ${lab.name} --set 'params.json:max_tokens=1024' --dry`],
+		);
+	return {
+		lab: held,
+		index,
+		files,
+		ignored: read.ignored,
+		plans,
+		direct: false,
+	};
+}
+
+function dryAnswer(
+	context: LabContext,
+	send: PreparedSend,
+	n: number,
+): VerbAnswer {
+	const lines = send.plans.flatMap((plan) => [
+		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} tries  body ${plan.written.body.length} bytes`,
+		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
+	]);
+	const missing = missingFiles(send.files);
+	return labAnswer(
+		context,
+		send.lab.name,
+		[
+			...lines,
+			...(missing.length ? [`would send without: ${missing.join(", ")}`] : []),
+			"dry: nothing sent, the files left as they were, no cost",
+		].join("\n"),
+		[`gbench resend ${send.lab.name}`],
+		EXIT.done,
+		{ dry: true, variants: send.plans.map((plan) => plan.name) },
+	);
+}
+
+/** `gbench resend <lab|v:variant>`. */
+export async function sentLab(
+	context: LabContext,
+	typed: string,
+	options: SendOptions,
+): Promise<VerbAnswer> {
+	const n = options.n ?? TRIES_DEFAULT;
+	if (!Number.isInteger(n) || n < 1 || n > TRIES_MOST)
+		return refused(
+			context,
+			"resend",
+			`--n takes 1 to ${TRIES_MOST}, not ${options.n}`,
+			[`gbench resend ${typed} --n ${TRIES_DEFAULT}`],
+		);
+	const send = prepared(context, typed, options);
+	if ("exit" in send) return send;
+	if (options.dry) return dryAnswer(context, send, n);
+	if (!process.env.ANTHROPIC_API_KEY)
+		return refused(
+			context,
+			"resend",
+			"no ANTHROPIC_API_KEY in the environment of the shell that started the bench\nhint: set it, then restart the bench: gbench --stop",
+			[`gbench resend ${typed} --dry`],
+		);
+	const lab = send.lab;
+	if (!send.direct) writeFiles(lab.folder, send.files);
+	const lines: string[] = [];
+	const bound = boundOf(context);
+	const outcomes: { plan: PlannedVariant; done: Promise<RoundOutcome> }[] = [];
+	let refusal: VerbAnswer | undefined;
+	for (const plan of send.plans) {
+		const current = context.records.labs.get(lab.name) ?? lab;
+		const why = budgetWhy(current, plan, n, triesOfVariant(context, plan.name));
+		if (why) {
+			refusal = budgetRefusal(
+				context,
+				current,
+				`v:${plan.name}: ${why}`,
+				typed,
+			);
+			break;
+		}
+		if (plan.isNew) {
+			storeVariant(lab.folder, plan.name, plan.written);
+			context.records.variants.add({
+				name: plan.name,
+				lab: lab.name,
+				...(plan.parent ? { parent: plan.parent } : {}),
+				snapshot: snapshotOf(plan.written.files),
+				...(options.why ? { why: options.why } : {}),
+				changes: plan.changes,
+			});
+		}
+		if (!send.direct)
+			writeIndex(lab.folder, { ...send.index, base: plan.name });
+		const round = sentRound(context, {
+			lab: lab.name,
+			variant: plan.name,
+			body: plan.written.body.toString("utf8"),
+			n,
+			version: ANTHROPIC_VERSION_OF[send.index.language],
+			betas: betasOf(plan.written.files),
+			model: modelOf(plan.written),
+			kind: "try",
+		});
+		const done = round.done.then((outcome) => {
+			if (plan.checks) {
+				const match = matchOf(context, lab, outcome);
+				if (match)
+					context.records.variants.update(plan.name, {
+						match,
+						matchBy: tryAddress(plan.name, 1),
+					});
+			}
+			return outcome;
+		});
+		outcomes.push({ plan, done });
+		// a baseline's answer comes before its changed variant is sent
+		await Promise.race([done, bound]);
+	}
+	const settled = await Promise.race([
+		Promise.all(outcomes.map((each) => each.done)),
+		bound,
+	]);
+	const ended = Array.isArray(settled);
+	for (const [index, { plan }] of outcomes.entries()) {
+		const outcome = ended ? settled[index] : undefined;
+		const variant = context.records.variants.get(plan.name);
+		lines.push(
+			`v:${plan.name}${plan.parent ? `  from ${plan.parent}` : lab.error ? "  from the failed call" : "  (baseline)"}  round ${outcome?.round ?? "?"}  ${n} tries${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
+			...plan.changes.map(
+				(change) => `  changed ${change.file}  ${change.change}`,
+			),
+			...roundLines(plan.name, outcome, n),
+			...(variant?.match ? [`match: ${matchWordsOf(variant.match)}`] : []),
+		);
+	}
+	const missing = missingFiles(send.files);
+	const after = context.records.labs.get(lab.name) ?? lab;
+	if (outcomes.length)
+		lines.push(
+			...(missing.length ? [`sent without: ${missing.join(", ")}`] : []),
+			...(send.ignored.length ? [`ignored: ${send.ignored.join(", ")}`] : []),
+			`spent ${moneyText(after.spent)}${after.budget === undefined ? " (no budget given)" : ` of ${moneyText(after.budget)}`}`,
+		);
+	const last = outcomes.at(-1)?.plan.name ?? lab.name;
+	if (refusal)
+		return {
+			...refusal,
+			text: [...lines, refusal.text].join("\n"),
+		};
+	if (!ended)
+		return labAnswer(
+			context,
+			lab.name,
+			[...lines, "past 90 s: the tries go on in the background"].join("\n"),
+			[`gbench show v:${last}`],
+			EXIT.stillRunning,
+			{ variants: outcomes.map((each) => each.plan.name) },
+		);
+	const answered = settled.some((outcome) =>
+		outcome.tries.some(
+			(each) => each.answer.status === 200 && !each.answer.error,
+		),
+	);
+	return labAnswer(
+		context,
+		lab.name,
+		lines.join("\n"),
+		[`gbench show v:${last}`, `gbench show lab:${lab.name} --diff`],
+		answered ? EXIT.done : EXIT.failed,
+		{ variants: outcomes.map((each) => each.plan.name) },
+	);
+}
+
+/** The resend's one bound (call-labs#D17): every wait of it ends by then. */
+function boundOf(context: LabContext): Promise<"bound"> {
+	void context;
+	return new Promise((resolve) => {
+		const timer = setTimeout(() => resolve("bound"), RESEND_BOUND_MS);
+		timer.unref?.();
+	});
+}
+
+function modelOf(written: WrittenBody): string | null {
+	const match = /"model":("(?:[^"\\]|\\.)*")/.exec(
+		written.body.toString("utf8"),
+	);
+	return match?.[1] ? (JSON.parse(match[1]) as string) : null;
+}
+
+/** `gbench resend v:<variant>/t:<n> --ask '<question>'` (call-labs#D21). */
+export async function askedTry(
+	context: LabContext,
+	typed: string,
+	question: string,
+	budget: number | undefined,
+): Promise<VerbAnswer> {
+	const address = labAddressOf(typed);
+	if (address?.kind !== "try")
+		return refused(
+			context,
+			"resend",
+			`--ask takes a try, v:<variant>/t:<n>, not ${typed}`,
+			["gbench resend --help"],
+		);
+	const variant = context.records.variants.get(address.variant);
+	const lab = variant ? context.records.labs.get(variant.lab) : undefined;
+	const asked = context.records.tries
+		.ofVariant(address.variant)
+		.find((each) => each.kind === "try" && each.n === address.n);
+	const written = lab ? readBody(lab.folder, address.variant) : undefined;
+	if (!variant || !lab || !asked || !written)
+		return refused(context, "resend", `no try ${typed}`, [
+			`gbench show v:${address.variant}`,
+		]);
+	if (asked.status !== "answered")
+		return refused(
+			context,
+			"resend",
+			`${typed} did not answer: nothing to ask`,
+			[`gbench show ${typed}`],
+		);
+	if (budget !== undefined) context.records.labs.update(lab.name, { budget });
+	const current = context.records.labs.get(lab.name) ?? lab;
+	const why =
+		current.budget === undefined
+			? "an ask needs the lab's budget"
+			: current.spent >= current.budget
+				? "budget reached"
+				: undefined;
+	if (why)
+		return budgetRefusal(
+			context,
+			current,
+			why,
+			`${typed} --ask '${question.replaceAll("'", "")}'`,
+		);
+	if (!process.env.ANTHROPIC_API_KEY)
+		return refused(
+			context,
+			"resend",
+			"no ANTHROPIC_API_KEY in the environment of the shell that started the bench\nhint: set it, then restart the bench: gbench --stop",
+			["gbench --stop"],
+		);
+	const { body, dropped } = askBodyOf(written, asked.response, question);
+	const index = readIndex(lab.folder);
+	const round = sentRound(context, {
+		lab: lab.name,
+		variant: address.variant,
+		body,
+		n: 1,
+		version: ANTHROPIC_VERSION_OF[index.language],
+		betas: betasOf(written.files),
+		model: modelOf(written),
+		kind: "ask",
+		question,
+		askedN: address.n,
+	});
+	const settled = await Promise.race([round.done, boundOf(context)]);
+	const k = context.records.tries
+		.ofVariant(address.variant)
+		.filter((each) => each.kind === "ask" && each.n === address.n).length;
+	const askAddress = `${typed}/ask:${k}`;
+	if (settled === "bound")
+		return labAnswer(
+			context,
+			lab.name,
+			"past 90 s: the ask goes on in the background",
+			[`gbench show ${askAddress}`],
+			EXIT.stillRunning,
+			{},
+		);
+	const outcome = settled.tries[0];
+	const ok = outcome && outcome.answer.status === 200 && !outcome.answer.error;
+	return labAnswer(
+		context,
+		lab.name,
+		[
+			`${askAddress}  asked ${typed}: ${question}`,
+			`sent: the try's request, its answer as an assistant turn, the question as a user turn${dropped.length ? `; dropped: ${dropped.join(", ")}` : ""}`,
+			ok
+				? `answer (${outcome.cost === null ? "cost —" : moneyText(outcome.cost)}):\n${answerText(outcome.answer.message)}`
+				: `failed: ${outcome?.answer.status} ${outcome?.answer.error?.message ?? ""}`,
+		].join("\n"),
+		[`gbench show ${askAddress}`],
+		ok ? EXIT.done : EXIT.failed,
+		{ ask: askAddress },
+	);
+}
+
+/** The try's request, its answer as an assistant turn, the question as a user turn; tool_choice and format dropped. */
+function askBodyOf(
+	written: WrittenBody,
+	response: unknown,
+	question: string,
+): { body: string; dropped: string[] } {
+	const request = JSON.parse(written.body.toString("utf8")) as Record<
+		string,
+		unknown
+	>;
+	const content = ((response as { content?: unknown[] })?.content ?? []) as {
+		type?: string;
+		id?: string;
+	}[];
+	const answers = content
+		.filter((block) => block.type === "tool_use")
+		.map((block) => ({
+			type: "tool_result",
+			tool_use_id: block.id,
+			content: ASKED_INSTEAD,
+		}));
+	const dropped: string[] = [];
+	if ("tool_choice" in request) {
+		delete request.tool_choice;
+		dropped.push("tool_choice");
+	}
+	const output = request.output_config as Record<string, unknown> | undefined;
+	if (output && "format" in output) {
+		delete output.format;
+		dropped.push("the format");
+	}
+	if (answers.length)
+		dropped.push(`${answers.length} tool_use answered "${ASKED_INSTEAD}"`);
+	request.messages = [
+		...((request.messages as unknown[]) ?? []),
+		{ role: "assistant", content },
+		{ role: "user", content: [...answers, { type: "text", text: question }] },
+	];
+	return { body: JSON.stringify(request), dropped };
+}

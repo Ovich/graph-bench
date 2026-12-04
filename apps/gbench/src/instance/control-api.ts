@@ -4,7 +4,14 @@ import { gbenchLine } from "../lib/command-lines";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer moves the page (see-graph#D28), when they did not fail or refuse. */
-const actingVerbs = new Set<VerbName>(["attach", "run", "resume"]);
+const actingVerbs = new Set<VerbName>([
+	"attach",
+	"run",
+	"resume",
+	// call-labs D35 (5): a lab opened or sent moves a following page to the lab
+	"lab",
+	"resend",
+]);
 const actingExits = new Set([0, 3, 6]);
 
 /** `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as the address goes. */
@@ -27,11 +34,16 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	);
 	// A value the CLI read from a file or stdin reaches the instance as text, its path not: named by its flag (v4-F16).
 	const readValues = [
-		...(request.inputText !== undefined && request.flags.input === undefined
+		...(request.inputText !== undefined &&
+		request.flags.input === undefined &&
+		verb !== "resend"
 			? ["--input-file", "<file>"]
 			: []),
 		...(request.valueText !== undefined && request.flags.value === undefined
 			? ["--value-file", "<file>"]
+			: []),
+		...(request.inputText !== undefined && verb === "resend"
+			? ["--patch", "<file>"]
 			: []),
 	];
 	return gbenchLine(

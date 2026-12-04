@@ -1,0 +1,390 @@
+// `gbench lab` (call-labs#D2, #D12, #D14, #D24, #D34): a call rebuilt from its stream and written as a lab's
+// files; a lab from a variant's files; a lab written new, or from a call's model and max_tokens.
+import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { EXIT, type LabSource, type VerbAnswer } from "@graph-bench/contracts";
+import {
+	type ChatLanguage,
+	ChatRequest,
+	type Message,
+	type Span,
+} from "@graph-bench/langgraph";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { CallRecord, RunRow } from "../records";
+import { DECODED_LOSSES, MISSING_IN_STATE, MISSING_IN_STREAM } from "./consts";
+import {
+	type CallAddress,
+	callAddressOf,
+	callNumber,
+	labAddressOf,
+	labNameRefusal,
+} from "./lab-addresses";
+import type { LabContext, LabReadContext } from "./lab-context";
+import {
+	filesOfBody,
+	missingFiles,
+	missingParams,
+	type WrittenBody,
+} from "./lab-files";
+import {
+	labFolderOf,
+	readBody,
+	readFiles,
+	readIndex,
+	writeLab,
+} from "./lab-folder";
+
+/** A call the records hold, its run and graph language. */
+export interface FoundCall {
+	address: string;
+	run: RunRow;
+	call: CallRecord;
+	language: ChatLanguage;
+}
+
+/** `research_py/r1/0004` (or `@last` for the run) → the call the records hold, or why not. */
+export function foundCall(
+	context: LabReadContext,
+	address: CallAddress,
+): FoundCall | string {
+	const run =
+		address.run === "@last"
+			? context.records.runs.list({ graphId: address.graphId, limit: 1 })[0]
+			: context.records.runs.get({
+					graphId: address.graphId,
+					name: address.run,
+				});
+	if (!run) return `no run ${address.graphId}/${address.run}`;
+	const call = context.records.calls
+		.of(run)
+		.find((each) => each.kind === "model" && each.n === address.n);
+	const callText = `${address.graphId}/${run.name}/${callNumber(address.n)}`;
+	if (!call) return `no model call ${callText}`;
+	const language =
+		context.records.graphs.get(address.graphId)?.language === "js"
+			? "js"
+			: "python";
+	return { address: callText, run, call, language };
+}
+
+/** The call's params as the stream carried them (G3-D14). */
+function paramsOf(call: CallRecord) {
+	const params = (call.params ?? {}) as {
+		model?: string | null;
+		maxTokens?: number | null;
+		temperature?: number | null;
+	};
+	return {
+		model: params.model ?? call.model ?? "",
+		maxTokens: params.maxTokens ?? null,
+		temperature: params.temperature ?? null,
+	};
+}
+
+/** The call's request rebuilt (call-labs#D11, #D34): from its raw input, else from its decoded messages, said. */
+export function rebuiltOf(
+	found: FoundCall,
+): { written: WrittenBody; note?: string } | undefined {
+	const { call, language } = found;
+	const raw = Array.isArray(call.rawInput) ? call.rawInput : undefined;
+	const decoded = Array.isArray(call.context)
+		? (call.context as Message[])
+		: [];
+	if (!raw && (call.source === "state" || decoded.length === 0))
+		return undefined;
+	const rebuilt = raw
+		? ChatRequest.anthropicBodyOf(raw, paramsOf(call), language)
+		: ChatRequest.anthropicBodyOfDecoded(decoded, paramsOf(call), language);
+	const body = Buffer.from(rebuilt.body, "utf8");
+	const spanned = { body, spans: rebuilt.spans };
+	return {
+		written: { ...spanned, files: filesOfBody(spanned) },
+		...(raw ? {} : { note: DECODED_LOSSES }),
+	};
+}
+
+const sizeText = (bytes: number): string =>
+	bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} kB`;
+
+/** The folder's files, each with its size, "missing" marked (US1). */
+export function filesLines(folder: string, written: WrittenBody): string[] {
+	const { files } = readFiles(folder, readIndex(folder));
+	const missing = missingFiles(files);
+	return Object.keys(written.files).map((file) => {
+		if (missing.includes(file)) return `  ${file}  ${MISSING_IN_STREAM}`;
+		const path = join(folder, file);
+		return `  ${file}  ${existsSync(path) ? sizeText(statSync(path).size) : "deleted"}`;
+	});
+}
+
+/** The hint naming what the agent fills from the project's code (call-labs#D2). */
+export function fillHint(files: WrittenBody["files"]): string | undefined {
+	const missing = missingFiles(files);
+	const params = missingParams(files);
+	const parts = [
+		...missing,
+		...(params.length
+			? [
+					`params.json (${params.map((key) => (key === "thinking" ? "thinking or effort" : key)).join(", ")})`,
+				]
+			: []),
+	];
+	return parts.length
+		? `hint: fill from the project's code: ${parts.join(", ")}`
+		: undefined;
+}
+
+function takenNames(context: LabContext): string[] {
+	return [
+		...context.records.labs.list().map((lab) => lab.name),
+		...context.records.labs
+			.list()
+			.flatMap((lab) =>
+				context.records.variants.ofLab(lab.name).map((each) => each.name),
+			),
+	];
+}
+
+function nameRefusal(context: LabContext, name: string): string | undefined {
+	return labNameRefusal(
+		name,
+		context.records.graphs.list().map((graph) => graph.graphId),
+		takenNames(context),
+	);
+}
+
+/** A lab made on disk and in the records, then said (US1). */
+function madeLab(
+	context: LabContext,
+	name: string,
+	source: LabSource,
+	written: WrittenBody,
+	options: { language: ChatLanguage; note?: string; error?: string },
+	head: string,
+): VerbAnswer {
+	const folder = labFolderOf(context.records.project.recordsFolder, name);
+	writeLab(folder, written, {
+		language: options.language,
+		...(options.note ? { note: options.note } : {}),
+	});
+	context.records.labs.create({
+		name,
+		source,
+		folder,
+		...(options.error ? { error: options.error } : {}),
+	});
+	const hint = fillHint(written.files);
+	const lines = [
+		head,
+		...(options.error
+			? [
+					`the call failed: ${options.error}`,
+					"no baseline: change its files, then resend (it needs a --budget)",
+				]
+			: []),
+		...(options.note ? [options.note] : []),
+		`folder: ${folder}`,
+		"files:",
+		...filesLines(folder, written),
+		...(hint ? [hint] : []),
+	];
+	return {
+		...answerOf(
+			context,
+			"lab",
+			lines.join("\n"),
+			[`gbench resend ${name}`, `gbench show lab:${name}`],
+			EXIT.done,
+			{ lab: name, folder, files: Object.keys(written.files), source },
+		),
+		address: `gbench://${context.records.project.name}/lab:${name}`,
+	};
+}
+
+function fromCall(
+	context: LabContext,
+	typed: string,
+	name: string,
+): VerbAnswer {
+	const address = callAddressOf(typed);
+	if (!address || address.block)
+		return refused(
+			context,
+			"lab",
+			`${typed} is not a call: give <graph_id>/<run>/<call> or v:<variant>`,
+			["gbench lab --help"],
+		);
+	const found = foundCall(context, address);
+	if (typeof found === "string")
+		return refused(context, "lab", found, [`gbench show ${address.graphId}`]);
+	const rebuilt = rebuiltOf(found);
+	if (!rebuilt) return notInState(context, found, name);
+	return madeLab(
+		context,
+		name,
+		{
+			from: "call",
+			address: found.address,
+			graphId: address.graphId,
+			node: found.call.node,
+			n: address.n,
+		},
+		rebuilt.written,
+		{
+			language: found.language,
+			...(rebuilt.note ? { note: rebuilt.note } : {}),
+			...(found.call.state === "failed"
+				? { error: found.call.error ?? "the call failed" }
+				: {}),
+		},
+		`lab ${name}  from ${found.address} (${found.call.node})  ${found.call.model ?? ""}`.trimEnd(),
+	);
+}
+
+/** An outside run's call (call-labs#D24): what its state carries, and the lab to write by hand. */
+function notInState(
+	context: LabContext,
+	found: FoundCall,
+	name: string,
+): VerbAnswer {
+	const response = found.call.response as { parts?: { text?: string }[] };
+	const answer = (response?.parts ?? [])
+		.map((part) => part.text ?? "")
+		.join("")
+		.split("\n")[0];
+	return refused(
+		context,
+		"lab",
+		[
+			`${found.address}: an outside run's call, its request not in the stream`,
+			`model: ${found.call.model ?? MISSING_IN_STATE}`,
+			`answer: ${answer || "—"}`,
+			`messages: ${MISSING_IN_STATE}`,
+		].join("\n"),
+		[`gbench lab --new ${name} --from ${found.address}`],
+	);
+}
+
+function fromVariant(
+	context: LabContext,
+	variant: string,
+	name: string,
+): VerbAnswer {
+	const held = context.records.variants.get(variant);
+	const lab = held ? context.records.labs.get(held.lab) : undefined;
+	const written = lab ? readBody(lab.folder, variant) : undefined;
+	if (!held || !lab || !written)
+		return refused(context, "lab", `no variant v:${variant}`, [
+			"gbench lab --help",
+		]);
+	return madeLab(
+		context,
+		name,
+		{ from: "variant", variant },
+		written,
+		{ language: readIndex(lab.folder).language },
+		`lab ${name}  from v:${variant}`,
+	);
+}
+
+/** An empty system and user turn, the model and max_tokens given or missing (call-labs#D24). */
+function newBody(model: unknown, maxTokens: unknown): WrittenBody {
+	const head = `{"model":${JSON.stringify(model)},"max_tokens":${JSON.stringify(maxTokens)},"system":[{"type":"text","text":`;
+	const middle = '}],"messages":[{"role":"user","content":';
+	const empty = '""';
+	const body = `${head}${empty}${middle}${empty}}]}`;
+	const systemStart = Buffer.byteLength(head);
+	const userStart = systemStart + 2 + Buffer.byteLength(middle);
+	const spans: Span[] = [
+		{
+			address: "system[0]",
+			role: "system",
+			type: "text",
+			start: systemStart,
+			end: systemStart + 2,
+			wasString: false,
+		},
+		{
+			address: "messages[0].content[0]",
+			role: "user",
+			type: "text",
+			start: userStart,
+			end: userStart + 2,
+			wasString: true,
+		},
+	];
+	const spanned = { body: Buffer.from(body, "utf8"), spans };
+	return { ...spanned, files: filesOfBody(spanned) };
+}
+
+function created(
+	context: LabContext,
+	name: string,
+	from: string | undefined,
+): VerbAnswer {
+	const address = from === undefined ? undefined : callAddressOf(from);
+	const found = address ? foundCall(context, address) : undefined;
+	if (from !== undefined && (!address || typeof found === "string"))
+		return refused(
+			context,
+			"lab",
+			typeof found === "string" ? found : `${from} is not a call`,
+			[`gbench lab --new ${name}`],
+		);
+	const call = typeof found === "object" ? found : undefined;
+	const params = call ? paramsOf(call.call) : undefined;
+	const written = newBody(
+		params?.model || "missing: give a model",
+		params?.maxTokens ?? "missing: give max_tokens",
+	);
+	return madeLab(
+		context,
+		name,
+		{ from: "new" },
+		written,
+		// call-labs#D10: a lab with no call is sent as Python's
+		{ language: call?.language ?? "python" },
+		`lab ${name}  new${call ? ` from ${call.address}'s model` : ""}`,
+	);
+}
+
+/** `gbench lab <call|v:variant> --as <name>` and `gbench lab --new <name> [--from <call>]`. */
+export function openedLab(
+	context: LabContext,
+	typed: string | undefined,
+	flags: Record<string, string | boolean>,
+): VerbAnswer {
+	const name =
+		typeof flags.new === "string"
+			? flags.new
+			: typeof flags.as === "string"
+				? flags.as
+				: undefined;
+	if (!name)
+		return refused(context, "lab", "a lab needs a name: --as <name>", [
+			typed
+				? `gbench lab ${typed} --as ${typed.replace(/\W+/g, "_")}_lab`
+				: "gbench lab --help",
+		]);
+	const refusal = nameRefusal(context, name);
+	if (refusal)
+		return refused(context, "lab", refusal, [
+			typeof flags.new === "string"
+				? `gbench lab --new ${name}2`
+				: `gbench lab ${typed ?? ""} --as ${name}2`,
+		]);
+	if (typeof flags.new === "string")
+		return created(
+			context,
+			name,
+			typeof flags.from === "string" ? flags.from : undefined,
+		);
+	if (!typed)
+		return refused(context, "lab", "lab needs a call or a variant", [
+			"gbench lab --help",
+		]);
+	const variant = labAddressOf(typed);
+	if (variant?.kind === "variant")
+		return fromVariant(context, variant.variant, name);
+	return fromCall(context, typed, name);
+}

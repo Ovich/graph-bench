@@ -1,0 +1,32 @@
+/** What the stream does not carry, written in its file or key until the agent fills it (call-labs#D2, #D12). */
+export const MISSING_IN_STREAM = "missing: not in the stream";
+/** What an outside run's state does not carry (call-labs#D24). */
+export const MISSING_IN_STATE = "missing: not in state";
+/** The baseline's free tries, unchanged, with no budget (call-labs#D19). */
+export const FREE_TRIES = 3;
+/** `--n`: its default and most (call-labs#D17). */
+export const TRIES_DEFAULT = 3;
+export const TRIES_MOST = 5;
+/** `resend` answers within this long; its tries go on past it (call-labs#D17, PD33). */
+export const RESEND_BOUND_MS = 90_000;
+/** The budget the refusal suggests, never applied by itself (call-labs#D19, D35 (1)). */
+export const BUDGET_SUGGESTED = 0.15;
+/** `anthropic-version` per the call's language (call-labs#D10, #1124). */
+export const ANTHROPIC_VERSION_OF = { python: "2023-06-01", js: "2026-10-21" };
+/** What an ask's placeholder `tool_result` says (call-labs#D21). */
+export const ASKED_INSTEAD = "not run: asked instead";
+/** A body key the API requires: a part still missing there refuses the send (call-labs#D18). */
+export const REQUIRED_KEYS = ["model", "max_tokens"];
+/** The top-level keys that are not parameters (call-labs#D12). */
+export const BLOCK_KEYS = ["system", "messages"];
+/** The bench's own files in a lab's folder, beside its blocks' (call-labs#D12). */
+export const PARAMS_FILE = "params.json";
+export const TOOLS_FILE = "tools.json";
+export const FORMAT_FILE = "format.json";
+/** The lab's own records in its folder (call-labs §5). */
+export const LAB_DIR = ".lab";
+/** A reply's first line, in a variant's tries. */
+export const FIRST_LINE_CHARS = 100;
+/** What the lab says of a call rebuilt from its decoded messages (call-labs#D34). */
+export const DECODED_LOSSES =
+	"rebuilt from the decoded messages: string forms, thinking signatures, is_error and caller not kept; run the graph again for an exact lab";

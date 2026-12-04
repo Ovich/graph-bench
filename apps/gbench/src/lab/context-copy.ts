@@ -1,0 +1,217 @@
+// Copy ↑ and `--find` on a call (call-labs#D6, #D23, D35 (3), (6), (7)): the context up to a block as `{headers,
+// body}` from the call's rebuild, checked sendable or said why not; the blocks holding some words, as `--patch` takes them.
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+	type ContextCopy,
+	EXIT,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
+import { answerOf, refused } from "../lib/verb-answers";
+import { ANTHROPIC_VERSION_OF, ASKED_INSTEAD } from "./consts";
+import { callAddressOf } from "./lab-addresses";
+import type { LabContext, LabReadContext } from "./lab-context";
+import { type FoundCall, foundCall, rebuiltOf } from "./lab-opening";
+
+type Turn = { role: string; content: string | Record<string, unknown>[] };
+
+const blocksOf = (turn: Turn): Record<string, unknown>[] =>
+	typeof turn.content === "string" ? [] : turn.content;
+
+/** Every `tool_use` answered by a later `tool_result` (D6). */
+function unansweredToolUse(messages: Turn[]): boolean {
+	const answered = new Set(
+		messages.flatMap((turn) =>
+			blocksOf(turn)
+				.filter((block) => block.type === "tool_result")
+				.map((block) => block.tool_use_id),
+		),
+	);
+	return messages.some((turn) =>
+		blocksOf(turn).some(
+			(block) => block.type === "tool_use" && !answered.has(block.id),
+		),
+	);
+}
+
+/** The body up to and including the block, and what was added to it. */
+function cutBody(
+	body: Record<string, unknown>,
+	block: string,
+): { body: Record<string, unknown>; added: string[] } | string {
+	const messages = (body.messages ?? []) as Turn[];
+	const system = /^system\[(\d+)\]$/.exec(block);
+	if (system) {
+		const firstUser = messages[0]?.role === "user" ? [messages[0]] : [];
+		return {
+			body: {
+				...body,
+				system: ((body.system ?? []) as unknown[]).slice(
+					0,
+					Number(system[1]) + 1,
+				),
+				messages: firstUser,
+			},
+			added: firstUser.length ? ["the call's first user turn"] : [],
+		};
+	}
+	const part = /^messages\[(\d+)\](?:\.content\[(\d+)\])?$/.exec(block);
+	if (!part)
+		return `${block} is not a block: system[<j>] or messages[<i>].content[<j>]`;
+	const at = Number(part[1]);
+	const turn = messages[at];
+	if (!turn) return `no block ${block} in the call`;
+	const kept =
+		part[2] === undefined || typeof turn.content === "string"
+			? turn
+			: { ...turn, content: turn.content.slice(0, Number(part[2]) + 1) };
+	const cut = [...messages.slice(0, at), kept];
+	const added: string[] = [];
+	const last = cut.at(-1);
+	const trailing =
+		last?.role === "assistant"
+			? blocksOf(last).filter((each) => each.type === "tool_use")
+			: [];
+	if (trailing.length) {
+		cut.push({
+			role: "user",
+			content: trailing.map((each) => ({
+				type: "tool_result",
+				tool_use_id: each.id,
+				content: ASKED_INSTEAD,
+			})),
+		});
+		added.push("a placeholder tool_result");
+	}
+	return { body: { ...body, messages: cut }, added };
+}
+
+/** Why the copy is not sendable, if it is not (D6, D35 (3)). */
+function notSendableWhy(body: Record<string, unknown>): string | undefined {
+	const messages = (body.messages ?? []) as Turn[];
+	if (messages.length === 0) return "no messages";
+	const holdsToolUse = messages.some((turn) =>
+		blocksOf(turn).some((block) => block.type === "tool_use"),
+	);
+	if (holdsToolUse && body.tools === undefined)
+		return "tools not in the stream: open a lab and fill tools.json";
+	if (unansweredToolUse(messages)) return "a tool_use is not answered";
+	if (messages.at(-1)?.role !== "user") return "it ends on an assistant turn";
+	return undefined;
+}
+
+/** The copy of a call's context up to a block (the read API's copy route too). */
+export function contextCopyOf(
+	context: LabReadContext,
+	typedCall: string,
+	block: string,
+): ContextCopy | string {
+	const address = callAddressOf(typedCall);
+	if (!address) return `${typedCall} is not a call`;
+	const found = foundCall(context, address);
+	if (typeof found === "string") return found;
+	const rebuilt = rebuiltOf(found);
+	if (!rebuilt) return `${found.address}: its request is not in the stream`;
+	const cut = cutBody(JSON.parse(rebuilt.written.body.toString("utf8")), block);
+	if (typeof cut === "string") return cut;
+	const headers = {
+		"anthropic-version": ANTHROPIC_VERSION_OF[found.language],
+		"content-type": "application/json",
+	};
+	const why = notSendableWhy(cut.body);
+	return why === undefined
+		? { sendable: true, headers, body: cut.body, added: cut.added }
+		: { sendable: false, why, headers, body: cut.body, added: cut.added };
+}
+
+/** `gbench show '<call>:<block>' --up-to [--check] [--out <file>]`. */
+export function copiedUpTo(
+	context: LabContext,
+	typed: string,
+	options: { check?: boolean; out?: string },
+): VerbAnswer {
+	const address = callAddressOf(typed);
+	if (!address?.block)
+		return refused(
+			context,
+			"show",
+			`--up-to takes a block: '<call>:messages[0].content[0]', not ${typed}`,
+			["gbench show --help"],
+		);
+	const call = typed.slice(0, typed.lastIndexOf(":"));
+	const copy = contextCopyOf(context, call, address.block);
+	if (typeof copy === "string")
+		return refused(context, "show", copy, ["gbench show --help"]);
+	const verdict = copy.sendable
+		? "sendable"
+		: `context, not sendable: ${copy.why}`;
+	const whole = JSON.stringify(
+		{ headers: copy.headers, body: copy.body },
+		null,
+		2,
+	);
+	const lines = [
+		...(options.check || options.out ? [verdict] : []),
+		...copy.added.map((added) => `added: ${added}`),
+	];
+	if (options.out) {
+		const path = resolve(context.folder, options.out);
+		writeFileSync(path, whole);
+		lines.push(`written ${path}`);
+	} else lines.push(whole);
+	return answerOf(
+		context,
+		"copy",
+		lines.join("\n"),
+		[`gbench lab ${call} --as ${address.graphId}_${address.n}`],
+		EXIT.done,
+		copy,
+	);
+}
+
+/** `gbench show '<call>[:<block>]' --find 'words'`: each block holding them and its `--patch` fragment. */
+export function foundWords(
+	context: LabContext,
+	typed: string,
+	words: string,
+): VerbAnswer {
+	const address = callAddressOf(typed);
+	const found: FoundCall | string = address
+		? foundCall(context, address)
+		: `${typed} is not a call`;
+	if (typeof found === "string")
+		return refused(context, "show", found, ["gbench show --help"]);
+	const rebuilt = rebuiltOf(found);
+	if (!rebuilt)
+		return refused(
+			context,
+			"show",
+			`${found.address}: its request is not in the stream`,
+			["gbench show --help"],
+		);
+	const body = rebuilt.written.body;
+	const hits = rebuilt.written.spans.flatMap((span) => {
+		if (address?.block && span.address !== address.block) return [];
+		const value = JSON.parse(
+			body.subarray(span.start, span.end).toString("utf8"),
+		);
+		const text = typeof value === "string" ? value : JSON.stringify(value);
+		return text.includes(words) ? [span.address] : [];
+	});
+	const lines = hits.length
+		? hits.flatMap((at) => [
+				at,
+				`  --patch: ${JSON.stringify([{ at, old: words, new: words }])}`,
+			])
+		: [`"${words}" is in no block of ${found.address}`];
+	return answerOf(
+		context,
+		"find",
+		lines.join("\n"),
+		[
+			`gbench lab ${found.address} --as ${address?.graphId ?? "call"}_${address?.n ?? 1}`,
+		],
+		EXIT.done,
+		{ blocks: hits },
+	);
+}

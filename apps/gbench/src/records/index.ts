@@ -3,7 +3,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type {
 	ActivityRow,
 	GraphMark,
@@ -203,7 +203,7 @@ const runChangeColumns: Record<keyof RunChange, string> = {
 };
 const jsonChanges = new Set<keyof RunChange>(["interrupt", "values"]);
 
-function readsOf(database: Database, folder: string) {
+function readsOf(database: Database, folder: string, path: string) {
 	const graphRow = (row: {
 		graph_id: string;
 		url: string;
@@ -261,6 +261,8 @@ function readsOf(database: Database, folder: string) {
 			id: folderHash(folder),
 			name: projectDisplayName(folder),
 			folder,
+			/** The project's own folder under `~/.graph-bench/projects/`, where its labs live (call-labs#D12). */
+			recordsFolder: dirname(path),
 		},
 		servers: {
 			list: (): ServerRow[] =>
@@ -438,7 +440,7 @@ function open(folder: string, options: RecordsOptions) {
 	if (!callColumns.some((column) => column.name === "raw_input"))
 		database.run("ALTER TABLE calls ADD COLUMN raw_input TEXT");
 	const now = () => options.clock().toISOString();
-	const reads = readsOf(database, folder);
+	const reads = readsOf(database, folder, path);
 	const upsertState = (
 		table: "servers" | "graphs",
 		key: string,
@@ -627,7 +629,7 @@ function read(
 		database.close();
 		throw error;
 	}
-	return readsOf(database, folder);
+	return readsOf(database, folder, path);
 }
 
 export const Records = { open, read };

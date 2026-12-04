@@ -2,6 +2,7 @@
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbName } from "@graph-bench/contracts";
 import { attachVerb, briefVerb } from "../discovery";
+import { labVerb, resendVerb } from "../lab";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
@@ -20,4 +21,6 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	wait: waitVerb,
 	resume: resumeVerb,
 	show: showVerb,
+	lab: labVerb,
+	resend: resendVerb,
 };

@@ -9,6 +9,7 @@ import type {
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
+import { Lab } from "../lab";
 import type { Records, RunRow } from "../records";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -190,7 +191,52 @@ export function callDetailResponse(
 		return new Response(`no call ${run.graphId}/${run.name}/${params.call}`, {
 			status: 404,
 		});
-	return Response.json(detail);
+	// call-labs#D25: the labs opened from the call, composed here
+	const labs = Lab.ofCall(
+		{ records },
+		{ graphId: run.graphId, run: run.name, n },
+	);
+	return Response.json(labs.length ? { ...detail, labs } : detail);
+}
+
+const found = (value: unknown, missing: string): Response =>
+	value === null || value === undefined
+		? new Response(missing, { status: 404 })
+		: Response.json(value);
+
+/** `GET /api/labs` (call-labs#D25). */
+export const labsResponse = (records: Records): Response =>
+	Response.json(Lab.list({ records }));
+
+/** `GET /api/labs/:name`. */
+export const labResponse = (records: Records, name: string): Response =>
+	found(Lab.detail({ records }, name), `no lab ${name}`);
+
+/** `GET /api/labs/:name/variants/:variant/context`. */
+export const variantContextResponse = (
+	records: Records,
+	name: string,
+	variant: string,
+): Response =>
+	found(
+		Lab.context({ records }, name, variant),
+		`no variant v:${variant} in lab ${name}`,
+	);
+
+/** `GET /api/runs/:graphId/:run/calls/:call/copy?block=` (call-labs#D23): `ContextCopy`. */
+export function copyResponse(
+	records: Records,
+	params: CallsParams,
+	url: URL,
+): Response {
+	const copy = Lab.copy(
+		{ records },
+		`${params.graphId ?? ""}/${params.run ?? ""}/${params.call ?? ""}`,
+		url.searchParams.get("block") ?? "",
+	);
+	return typeof copy === "string"
+		? new Response(copy, { status: 404 })
+		: Response.json(copy);
 }
 
 export function activityResponse(records: Records, url: URL): Response {
