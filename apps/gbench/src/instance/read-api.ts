@@ -32,6 +32,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		byBench: run.byBench,
 		startedAt: run.startedAt,
 		endedAt: run.endedAt,
+		...records.calls.countsOf(run),
 	};
 }
 

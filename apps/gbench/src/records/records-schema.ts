@@ -1,4 +1,4 @@
-// The records' tables (see-graph#D10, #D18): this sprint's graphs, servers, runs, tasks, checkpoints, activity, meta.
+// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10).
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
 	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL
@@ -26,6 +26,14 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 CREATE TABLE IF NOT EXISTS activity (
 	seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, act INTEGER NOT NULL,
 	graph_id TEXT, run TEXT, mark TEXT, command TEXT, text TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS calls (
+	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, n INTEGER,
+	lc_run_id TEXT, node TEXT NOT NULL, path TEXT NOT NULL, step INTEGER NOT NULL, model TEXT, provider TEXT,
+	params TEXT, context TEXT, response TEXT, usage TEXT, response_usage TEXT,
+	sent_ms INTEGER, first_content_ms INTEGER, first_thinking_ms INTEGER, first_text_ms INTEGER,
+	last_chunk_ms INTEGER, ended_ms INTEGER, state TEXT NOT NULL, error TEXT, source TEXT NOT NULL,
+	PRIMARY KEY (graph_id, run_name, seq), UNIQUE (graph_id, run_name, lc_run_id)
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;

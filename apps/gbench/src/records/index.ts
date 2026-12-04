@@ -16,9 +16,12 @@ import type {
 } from "@graph-bench/contracts";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
+import { callReadsOf, callWritesOf } from "./calls-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { projectDisplayName } from "./project-name";
 import { RECORDS_TABLES } from "./records-schema";
+
+export type { CallChange, CallCreation, CallRecord } from "./calls-records";
 
 /** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
 export class RecordsTooNew extends Error {
@@ -121,7 +124,7 @@ function refuseNewer(database: Database, path: string) {
 		throw new RecordsTooNew(path);
 }
 
-/** The writer's side (c1-F9): the version table made and stamped once, then refused if newer. */
+/** The writer's side (c1-F9): the version table made and stamped once, refused if newer, an older one upgraded in place (calls#D10): its tables are created after, all `IF NOT EXISTS`. */
 function createVersion(database: Database, path: string) {
 	database.run(
 		"CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
@@ -132,6 +135,10 @@ function createVersion(database: Database, path: string) {
 		.get();
 	if (!stored)
 		database.run("INSERT INTO schema_version (version) VALUES (?)", [
+			RECORDS_SCHEMA_VERSION,
+		]);
+	else if (stored.version < RECORDS_SCHEMA_VERSION)
+		database.run("UPDATE schema_version SET version = ?", [
 			RECORDS_SCHEMA_VERSION,
 		]);
 }
@@ -371,6 +378,7 @@ function readsOf(database: Database, folder: string) {
 					.get()?.data_version ?? 0;
 			return `${own}:${other}`;
 		},
+		calls: callReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -563,6 +571,7 @@ function open(folder: string, options: RecordsOptions) {
 					).lastInsertRowid,
 				),
 		},
+		calls: callWritesOf(database),
 		meta: {
 			...reads.meta,
 			set: (key: string, value: string) => {

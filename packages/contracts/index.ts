@@ -130,6 +130,10 @@ export interface RunSummary {
 	byBench: boolean;
 	startedAt: string;
 	endedAt?: string;
+	/** The run's model calls (calls#D23). */
+	calls: number;
+	/** The run's tool calls (calls#D23). */
+	tools: number;
 }
 
 export interface RunTask {
@@ -210,4 +214,98 @@ export type GraphMark = "down" | "interrupted" | "running" | "new";
 /** One message of `GET /api/live` (SSE): the records' newest seq. */
 export interface LiveMessage {
 	seq: number;
+}
+
+// ---------- the run's calls (calls#D10, #D13, #D14, #D16, #D17, #D21, #D23) ----------
+
+/** A model call, a tool, or a custom event of the run's `custom` stream (calls#D25). */
+export type CallKind = "model" | "tool" | "custom";
+
+/** A model call answers, a tool runs; both end or fail (calls#D17). */
+export type CallState = "answering" | "running" | "ended" | "failed";
+
+/** Where a row came from: the bench's own stream, or an outside run's thread state (calls#D18). */
+export type CallSource = "live" | "state";
+
+/** One row of `GET /api/runs/:graphId/:run/calls`, in run order. */
+export interface CallRow {
+	/** The row's place in the run, 1-based, every kind counted. */
+	seq: number;
+	kind: CallKind;
+	/** A model call's number, `1` for `0001` (calls#D11); tools and custom rows have none. */
+	n?: number;
+	/** `<graph>/<run>/<0001>` for a model call, its address in `show` and the page. */
+	address?: string;
+	node: string;
+	/** The node path from the root, `["research", "think"]`. */
+	path: string[];
+	step: number;
+	/** A model call's model; a tool's name. */
+	model?: string;
+	/** A tool's or a custom event's name. */
+	name?: string;
+	state: CallState;
+	/** When it was sent (ISO), absent for a state call. */
+	sentAt?: string;
+	/** Ended − sent (calls#D16). */
+	tookMs?: number;
+	/** First content − sent; absent when no chunk came. */
+	firstTokenMs?: number;
+	/** `usage_metadata.input_tokens` (calls#D15). */
+	inputTokens?: number;
+	/** `usage_metadata.output_tokens`. */
+	outputTokens?: number;
+	/** The row's tags: `tool_use <name>` for each tool it asked for. */
+	tags: string[];
+	error?: string;
+	/** A tool's output or a custom event's data, cut, for the row. */
+	preview?: string;
+	source: CallSource;
+}
+
+/** One block of a call's context or response, addressed as PD90 (calls#D13). */
+export interface Block {
+	/** `system[0]`, `messages[2].content[0]`, `response.content[1]`. */
+	address: string;
+	role: "system" | "user" | "assistant";
+	type: "text" | "thinking" | "tool_use" | "tool_result" | "json";
+	chars: number;
+	/** Whether the part carries a `cache_control`. */
+	cacheControl: boolean;
+	text: string;
+}
+
+/** The parameters the stream carries, and what it does not (calls#D14). */
+export interface CallParameters {
+	model?: string;
+	provider?: string;
+	maxTokens?: number;
+	/** Absent when not set: the page reads `—`. */
+	temperature?: number;
+	/** `tools`, `tool_choice`, `thinking or effort`. */
+	notInStream: string[];
+}
+
+/** The timing stored whole, ms from the run's start (calls#D16). */
+export interface CallTiming {
+	sentMs?: number;
+	firstContentMs?: number;
+	firstThinkingMs?: number;
+	firstTextMs?: number;
+	lastChunkMs?: number;
+	endedMs?: number;
+}
+
+/** `GET /api/runs/:graphId/:run/calls/:call`: a model call whole. */
+export interface CallDetail {
+	row: CallRow;
+	parameters: CallParameters;
+	/** The request's blocks in the cache prefix's order; empty for a state call. */
+	context: Block[];
+	response: Block[];
+	timing: CallTiming;
+	stopReason?: string;
+	/** `usage_metadata` and `response_metadata.usage`, as stored. */
+	usage?: unknown;
+	responseUsage?: unknown;
 }
