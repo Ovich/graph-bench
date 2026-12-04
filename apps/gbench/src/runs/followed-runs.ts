@@ -286,8 +286,9 @@ export class FollowedRuns {
 	}
 
 	/**
-	 * When the run ended, as its server says (the run's `updated_at`), so a run closed from its thread after the bench
-	 * was down keeps its true duration (T20, V4-18); the bench's time only when the server gives none.
+	 * When the run ended, so its duration is the server's (T20, V4-18; T26, V3-15): the bench's start plus the server's
+	 * own `created_at` → `updated_at`, never negative, both read on the server's clock; its `updated_at` alone when it
+	 * gives no start and it is not before the bench's start; the bench's time only when the server gives neither.
 	 */
 	private async endedAtOf(
 		server: ServerConnection,
@@ -296,8 +297,12 @@ export class FollowedRuns {
 		const held = await ServerRuns.get(server, run.threadId, run.runId).catch(
 			() => undefined,
 		);
+		const startedAt = this.records.runs.get(run)?.startedAt;
+		const tookMs = serverDurationMs(held);
+		if (tookMs !== undefined && startedAt)
+			return new Date(Date.parse(startedAt) + tookMs).toISOString();
 		const at = held?.updated_at ? Date.parse(held.updated_at) : Number.NaN;
-		return Number.isNaN(at)
+		return Number.isNaN(at) || !startedAt || at < Date.parse(startedAt)
 			? this.now().toISOString()
 			: new Date(at).toISOString();
 	}
@@ -393,4 +398,14 @@ function wasMarkedNew(records: Records, graphId: string): boolean {
 	return records.activity
 		.tail(ACTIVITY_LOOKBACK)
 		.some((row) => row.graphId === graphId && row.mark === "new");
+}
+
+/** The server's own run duration, `created_at` → `updated_at`, never negative; undefined when it gives either not. */
+function serverDurationMs(
+	run: { created_at?: string; updated_at?: string } | undefined,
+): number | undefined {
+	const from = run?.created_at ? Date.parse(run.created_at) : Number.NaN;
+	const to = run?.updated_at ? Date.parse(run.updated_at) : Number.NaN;
+	if (Number.isNaN(from) || Number.isNaN(to)) return undefined;
+	return Math.max(0, to - from);
 }
