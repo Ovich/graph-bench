@@ -150,3 +150,36 @@ test("the examples import nothing of the repository (PD85)", () => {
 	);
 	expect(describeEdges(offenders)).toEqual([]);
 });
+
+// see-graph §3: the imports that must not exist between the instance's features and the page.
+const forbiddenImports: Array<{ from: string; to: string; why: string }> = [
+	{
+		from: "apps/page/",
+		to: "apps/gbench",
+		why: "the page reads only the instance's APIs",
+	},
+	{
+		from: "apps/gbench/src/records/",
+		to: "apps/gbench/src/discovery",
+		why: "records knows no server",
+	},
+	{
+		from: "apps/gbench/src/records/",
+		to: "apps/gbench/src/runs",
+		why: "records knows no server",
+	},
+	{
+		from: "apps/gbench/src/discovery/",
+		to: "apps/gbench/src/runs",
+		why: "the instance's watch calls both (D12)",
+	},
+];
+
+for (const rule of forbiddenImports) {
+	test(`${rule.from} imports no ${rule.to}: ${rule.why}`, () => {
+		const offenders = workspaceImports.filter(
+			(edge) => edge.from.startsWith(rule.from) && lands(edge, rule.to),
+		);
+		expect(describeEdges(offenders)).toEqual([]);
+	});
+}
