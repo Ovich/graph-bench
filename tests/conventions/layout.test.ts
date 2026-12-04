@@ -191,6 +191,57 @@ forbiddenImports.push(
 	})),
 );
 
+// cost-cache §3: cache prices its double writes through cost, never the reverse; calls is handed cost and cache facts;
+// neither cost nor cache reaches the CLI's or the instance's own features.
+forbiddenImports.push(
+	{
+		from: "apps/gbench/src/cost/",
+		to: "apps/gbench/src/cache",
+		why: "cache prices through cost, never the reverse",
+	},
+	...["cost", "cache"].map((feature) => ({
+		from: "apps/gbench/src/calls/",
+		to: `apps/gbench/src/${feature}`,
+		why: "calls is handed its cost and cache facts",
+	})),
+	...["cost", "cache"].flatMap((feature) =>
+		["runs", "discovery", "instance"].map((caller) => ({
+			from: `apps/gbench/src/${feature}/`,
+			to: `apps/gbench/src/${caller}`,
+			why: `${caller} composes ${feature}, never the reverse`,
+		})),
+	),
+);
+
+// cost-cache §3: the page's Cost and Cache tools read only the contracts, the page's lib/ and theme/, and, for
+// cache/, the Calls tool's entry (its call view, opened from a Cache row, D20).
+const pageToolImportsAllowed: Record<string, string[]> = {
+	"apps/page/src/cost": [
+		"packages/contracts",
+		"apps/page/src/lib",
+		"apps/page/src/theme",
+	],
+	"apps/page/src/cache": [
+		"packages/contracts",
+		"apps/page/src/lib",
+		"apps/page/src/theme",
+	],
+};
+const pageCallsEntry = ["apps/page/src/calls", "apps/page/src/calls/index"];
+
+for (const [tool, allowed] of Object.entries(pageToolImportsAllowed)) {
+	test(`${tool}/ imports only ${allowed.join(", ")}${tool.endsWith("cache") ? " and the page calls/' entry" : ""} (cost-cache §3)`, () => {
+		const offenders = workspaceImports.filter(
+			(edge) =>
+				edge.from.startsWith(`${tool}/`) &&
+				!lands(edge, tool) &&
+				!allowed.some((prefix) => lands(edge, prefix)) &&
+				!(tool.endsWith("cache") && pageCallsEntry.includes(edge.to)),
+		);
+		expect(describeEdges(offenders)).toEqual([]);
+	});
+}
+
 test("packages/langgraph/chat-events imports nothing of the workspace but itself (calls §3)", () => {
 	const chatEvents = "packages/langgraph/chat-events";
 	const offenders = workspaceImports.filter(
