@@ -3,6 +3,7 @@
 // Opens <url> once in a fresh Chromium context (no cookie, no storage): the skeptic's
 // "same link in a fresh context" and "the bare address with no session". Prints one JSON
 // line: the status, the final URL, the page's text, the console errors; saves a screenshot.
+// Its own Chromium, headed with HEADED=1; never the watched browser (CDP 9222) nor an MCP browser.
 // Run from the repository root after `bun install` (Playwright resolved from there).
 // Bounded: exits 4 after 30 s.
 import { createRequire } from "node:module";
@@ -21,7 +22,7 @@ let pw;
 for (const id of ["playwright", "@playwright/test"]) { try { pw = req(id); break; } catch {} }
 if (!pw) { console.error("fresh-open: Playwright not found; run from the repository root after `bun install`"); process.exit(3); }
 
-const browser = await pw.chromium.launch();
+const browser = await pw.chromium.launch({ headless: !process.env.HEADED }); // its own Chromium, headed with HEADED=1
 try {
   const ctx = await browser.newContext({ viewport: { width: Number(opt("width", "1600")), height: 900 }, colorScheme: opt("scheme", "light") });
   const page = await ctx.newPage();
