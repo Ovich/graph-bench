@@ -18,10 +18,17 @@ import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
 import { callReadsOf, callWritesOf } from "./calls-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
+import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { RECORDS_TABLES } from "./records-schema";
 
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
+export type {
+	LabRecord,
+	ReadRecord,
+	TryRecord,
+	VariantRecord,
+} from "./labs-records";
 
 /** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
 export class RecordsTooNew extends Error {
@@ -386,6 +393,7 @@ function readsOf(database: Database, folder: string) {
 			return `${own}:${other}`;
 		},
 		calls: callReadsOf(database),
+		...labReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -423,6 +431,12 @@ function open(folder: string, options: RecordsOptions) {
 		database.run("ALTER TABLE activity ADD COLUMN mark TEXT");
 	if (!activityColumns.some((column) => column.name === "command"))
 		database.run("ALTER TABLE activity ADD COLUMN command TEXT");
+	// A v2 database: the calls' raw input added in place (call-labs#D13, #D34); its rows have none.
+	const callColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(calls)")
+		.all();
+	if (!callColumns.some((column) => column.name === "raw_input"))
+		database.run("ALTER TABLE calls ADD COLUMN raw_input TEXT");
 	const now = () => options.clock().toISOString();
 	const reads = readsOf(database, folder);
 	const upsertState = (
@@ -579,6 +593,7 @@ function open(folder: string, options: RecordsOptions) {
 				),
 		},
 		calls: callWritesOf(database),
+		...labWritesOf(database, now),
 		meta: {
 			...reads.meta,
 			set: (key: string, value: string) => {

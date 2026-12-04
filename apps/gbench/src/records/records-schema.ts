@@ -1,4 +1,4 @@
-// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10).
+// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34).
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
 	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL
@@ -32,8 +32,25 @@ CREATE TABLE IF NOT EXISTS calls (
 	lc_run_id TEXT, node TEXT NOT NULL, path TEXT NOT NULL, step INTEGER NOT NULL, model TEXT, provider TEXT,
 	params TEXT, context TEXT, response TEXT, usage TEXT, response_usage TEXT,
 	sent_ms INTEGER, first_content_ms INTEGER, first_thinking_ms INTEGER, first_text_ms INTEGER,
-	last_chunk_ms INTEGER, ended_ms INTEGER, state TEXT NOT NULL, error TEXT, source TEXT NOT NULL,
+	last_chunk_ms INTEGER, ended_ms INTEGER, state TEXT NOT NULL, error TEXT, source TEXT NOT NULL, raw_input TEXT,
 	PRIMARY KEY (graph_id, run_name, seq), UNIQUE (graph_id, run_name, lc_run_id)
+);
+CREATE TABLE IF NOT EXISTS labs (
+	name TEXT PRIMARY KEY, source TEXT NOT NULL, folder TEXT NOT NULL, created TEXT NOT NULL,
+	budget REAL, spent REAL NOT NULL DEFAULT 0, error TEXT
+);
+CREATE TABLE IF NOT EXISTS variants (
+	name TEXT PRIMARY KEY, lab TEXT NOT NULL, parent TEXT, snapshot TEXT NOT NULL, why TEXT,
+	changes TEXT NOT NULL, match TEXT, match_by TEXT, created TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tries (
+	variant TEXT NOT NULL, round INTEGER NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, question TEXT,
+	sent_ms INTEGER, first_content_ms INTEGER, ended_ms INTEGER, status TEXT NOT NULL,
+	response TEXT, usage TEXT, cost REAL, error TEXT, body_hash TEXT,
+	PRIMARY KEY (variant, round, n)
+);
+CREATE TABLE IF NOT EXISTS reads (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT, variant TEXT NOT NULL, paths TEXT NOT NULL, at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;

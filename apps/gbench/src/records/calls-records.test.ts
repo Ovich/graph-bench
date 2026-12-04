@@ -83,7 +83,7 @@ test("a call written at its start and changed at its end reads back whole, once 
 	records.close();
 });
 
-test("a v1 database opened by the instance is upgraded in place to v2", () => {
+test("a v1 database opened by the instance is upgraded in place to the current version", () => {
 	const { home, folder, path } = projectAt();
 	Records.open(folder, { home, clock }).close();
 	const older = new Database(path);
@@ -107,6 +107,6 @@ test("a v1 database opened by the instance is upgraded in place to v2", () => {
 		upgraded
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(2);
+	).toBe(3);
 	upgraded.close();
 });
