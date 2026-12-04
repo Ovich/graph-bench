@@ -253,9 +253,14 @@ function cacheAndCostOf(detail: CallDetail): string[] {
 	return [
 		`cache read ${row.read ?? 0}`,
 		`cache written ${row.written ?? 0}${split}`,
-		row.cost === null || row.cost === undefined
-			? `cost ${noPriceText(detail.costWhy)}`
-			: `cost ${moneyText(row.cost)}`,
+		// D15: a failed call has no cost; its failure follows, in the provider's words
+		...(row.state === "failed"
+			? []
+			: [
+					row.cost === null || row.cost === undefined
+						? `cost ${noPriceText(detail.costWhy)}`
+						: `cost ${moneyText(row.cost)}`,
+				]),
 		...(detail.outputFrom === "provider"
 			? ["output from the provider's usage"]
 			: []),

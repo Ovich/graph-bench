@@ -235,6 +235,9 @@ export function cacheRunOf(
 				state: entry.call.state,
 				outcome,
 				cause: followedLive ? causeOf(scene, outcome) : null,
+				...(outcome === "failed" && entry.call.error
+					? { error: entry.call.error }
+					: {}),
 				input: entry.usage.reported === "none" ? null : entry.usage.input,
 				read: entry.usage.read,
 				written: entry.usage.written,

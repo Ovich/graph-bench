@@ -63,6 +63,9 @@ export function writeCostOf(
 
 export function callCostOf(table: PriceTable, call: CallRecord): CallCost {
 	const usage = usageOfCall(call);
+	// D15, §6: a call the provider refused has no cost and no why: its failure says it
+	if (call.state === "failed")
+		return { cost: null, tier: 1, geo: 1, splitNotReported: false };
 	const why = whyUnpriced(call, usage, table);
 	const row = table.rowOf(call.model);
 	if (why !== null || !row) return unpriced(why ?? "no price");

@@ -45,7 +45,9 @@ function callLine(call: CacheCall): string {
 		`${call.outcome}${tokens === null ? "" : ` ${tokens}`}`,
 		...(call.cause ? [`cause: ${call.cause}`] : []),
 		...(call.outcome === "failed"
-			? []
+			? call.error
+				? [call.error]
+				: []
 			: [
 					call.cost.cost === null
 						? noPriceText(call.cost.why)

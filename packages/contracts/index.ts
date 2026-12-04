@@ -555,6 +555,8 @@ export interface CacheCall {
 	state: CallState;
 	outcome: Outcome;
 	cause: Cause | null;
+	/** A failed call's failure, the provider's words (cost-cache#D15, §6); absent otherwise. */
+	error?: string;
 	/** As reported; `input` null with no usage. */
 	input: number | null;
 	read: number;
