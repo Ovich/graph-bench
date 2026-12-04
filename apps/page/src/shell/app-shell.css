@@ -492,3 +492,41 @@ code.whole {
 	font: 10.5px var(--sans);
 	color: var(--faint);
 }
+
+/* The page fits its width (v2-F3, calls#D22): the frame's columns never grow past the window, the top bar shrinks its address and run picker first. */
+.app {
+	grid-template-columns: 210px minmax(0, 1fr);
+	overflow: hidden;
+}
+.tb {
+	min-width: 0;
+	overflow: hidden;
+}
+.tb > * {
+	flex: none;
+	white-space: nowrap;
+}
+.tb .addr {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.tb .run-picker select {
+	max-width: 240px;
+	text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+	.app {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (max-width: 1000px) {
+	.tb .run-picker select {
+		max-width: 130px;
+	}
+	.tab kbd,
+	.tb .inst .f {
+		display: none;
+	}
+}

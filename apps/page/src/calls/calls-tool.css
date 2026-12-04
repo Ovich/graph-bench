@@ -224,3 +224,37 @@
 .calls-tool .note {
 	margin: 10px 20px 0;
 }
+.callf > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.callt {
+	flex-wrap: wrap;
+	min-width: 0;
+}
+.calls-tool .ctl {
+	flex-wrap: wrap;
+}
+.calls-tool .ctl input {
+	max-width: 100%;
+}
+.tracet col.model-col {
+	width: 150px;
+}
+.tracet col.ms-col {
+	width: 90px;
+}
+.tracet col.inout-col {
+	width: 120px;
+}
+@media (max-width: 1100px) {
+	.tracet col.model-col {
+		width: 110px;
+	}
+	.tracet col.ms-col {
+		width: 70px;
+	}
+	.tracet col.inout-col {
+		width: 90px;
+	}
+}

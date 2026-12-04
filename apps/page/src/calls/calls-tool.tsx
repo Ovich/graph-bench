@@ -121,9 +121,9 @@ export function CallsTool(props: {
 						<col style={{ width: 88 }} />
 						<col style={{ width: 56 }} />
 						<col />
-						<col style={{ width: 150 }} />
-						<col style={{ width: 90 }} />
-						<col style={{ width: 120 }} />
+						<col className="model-col" />
+						<col className="ms-col" />
+						<col className="inout-col" />
 					</colgroup>
 					<thead>
 						<tr>
