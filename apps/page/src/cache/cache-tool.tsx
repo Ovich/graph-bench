@@ -4,8 +4,10 @@
 import {
 	type CacheCall,
 	type CacheRun,
+	type CallsFrom,
 	type DoubleWrite,
-	noPriceWordsOf,
+	missingCostWordsOf,
+	noCallWordsOf,
 	type RuleBroken,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -26,6 +28,8 @@ export function CacheTool(props: {
 	graphId: string;
 	runName: string;
 	liveSeq: number;
+	/** Where the run's calls come from: what a run with no model call says (V4-3). */
+	callsFrom: CallsFrom;
 	opened?: OpenedCall;
 	/** The opened call's address part, `0002`. */
 	openedNumber?: string;
@@ -65,31 +69,41 @@ export function CacheTool(props: {
 					onNode={(chosen) => setNode(chosen)}
 				/>
 			</section>
-			<section className="tool-card">
-				<h3>
-					Cache markers, reads and writes
-					<span className="h3n">
-						per call · each bar is the request, its blocks in API order
-					</span>
-				</h3>
-				{cache.followedLive ? (
-					<CacheLegend />
-				) : (
-					<p className="note" data-testid="cache-not-followed">
-						not followed live: no markers, no cause, no timeline
-					</p>
-				)}
-				<CallsTable
-					cache={cache}
-					opened={props.opened}
-					openedNumber={props.openedNumber}
-					onOpen={props.onOpen}
-				/>
-			</section>
-			{cache.followedLive && (
+			{allCalls.length === 0 ? (
 				<section className="tool-card">
-					<CallTimeline calls={cache.calls} />
+					<p className="f" data-testid="cache-no-call">
+						{noCallWordsOf(props.callsFrom)}
+					</p>
 				</section>
+			) : (
+				<>
+					<section className="tool-card">
+						<h3>
+							Cache markers, reads and writes
+							<span className="h3n">
+								per call · each bar is the request, its blocks in API order
+							</span>
+						</h3>
+						{cache.followedLive ? (
+							<CacheLegend />
+						) : (
+							<p className="note" data-testid="cache-not-followed">
+								not followed live: no markers, no cause, no timeline
+							</p>
+						)}
+						<CallsTable
+							cache={cache}
+							opened={props.opened}
+							openedNumber={props.openedNumber}
+							onOpen={props.onOpen}
+						/>
+					</section>
+					{cache.followedLive && (
+						<section className="tool-card">
+							<CallTimeline calls={cache.calls} />
+						</section>
+					)}
+				</>
 			)}
 		</div>
 	);
@@ -120,7 +134,17 @@ function CacheMeter(props: { cache: CacheRun }) {
 					<span>plain</span>
 				</div>
 				<div>
-					<b>{dollarsOf(cache.cost)}</b>
+					<b
+						title={
+							cache.cost === null &&
+							cache.calls.length > 0 &&
+							cache.calls.every((call) => call.outcome === "failed")
+								? "failed"
+								: undefined
+						}
+					>
+						{dollarsOf(cache.cost)}
+					</b>
 					<span>cost</span>
 				</div>
 			</div>
@@ -329,7 +353,7 @@ function CallsTable(props: {
 									className="r"
 									title={
 										call.cost.cost === null
-											? noPriceWordsOf(call.cost.why)
+											? missingCostWordsOf(call.cost.why)
 											: undefined
 									}
 								>

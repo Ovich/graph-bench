@@ -1,8 +1,9 @@
-import type {
-	AgentServerState,
-	GraphMark,
-	GraphServingState,
-	InstanceState,
+import {
+	type AgentServerState,
+	type GraphMark,
+	type GraphServingState,
+	type InstanceState,
+	isFailedModelCall,
 } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { usePageAttention } from "../attention";
@@ -60,6 +61,13 @@ export function AppShell() {
 		if (openedCall && tool !== "cache") setTool("calls");
 	}, [openedCall]);
 	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
+	const failedCalls = calls.rows.filter(isFailedModelCall).length;
+	// A paused page keeps the run it shows: a new run of its graph never takes its place until `f` (V4-1, sprint 2 D28).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only a pause, or a run first shown while paused, pins it.
+	useEffect(() => {
+		if (!page.following && page.shown && !page.shown.run && shownRun)
+			show({ graphId: shownRun.graphId, run: shownRun.name });
+	}, [page.following, page.shown, shownRun?.name]);
 	const pickableRuns =
 		page.shown &&
 		(shownRun || view.runs.every((run) => run.graphId === page.shown?.graphId))
@@ -142,7 +150,9 @@ export function AppShell() {
 							)}
 						{shownRun && <RunFailedBanner run={shownRun} calls={calls.rows} />}
 						{/* The Graph tool holds the strip in its own right pane, above Tasks (prototype v17). */}
-						{shownRun && tool !== "graph" && <SummaryStrip run={shownRun} />}
+						{shownRun && tool !== "graph" && (
+							<SummaryStrip run={shownRun} failedCalls={failedCalls} />
+						)}
 						<ShownTool
 							tool={tool}
 							graph={
@@ -154,7 +164,11 @@ export function AppShell() {
 									resumedFrom={view.resumedFrom}
 									xray={view.xray}
 									onXray={view.setXray}
-									summaryStrip={shownRun && <SummaryStrip run={shownRun} />}
+									summaryStrip={
+										shownRun && (
+											<SummaryStrip run={shownRun} failedCalls={failedCalls} />
+										)
+									}
 									runTime={shownRun && runDurationOf(shownRun)}
 								/>
 							}
@@ -184,6 +198,7 @@ export function AppShell() {
 										graphId={shownRun.graphId}
 										runName={shownRun.name}
 										liveSeq={liveSeq}
+										callsFrom={shownRun.callsFrom}
 									/>
 								) : (
 									<NoRunYet graphId={page.shown.graphId} tool="cost" />
@@ -195,6 +210,7 @@ export function AppShell() {
 										graphId={shownRun.graphId}
 										runName={shownRun.name}
 										liveSeq={liveSeq}
+										callsFrom={shownRun.callsFrom}
 										opened={calls.opened}
 										openedNumber={openedCall}
 										onOpen={(call) =>

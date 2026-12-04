@@ -408,6 +408,11 @@ export function noPriceWordsOf(why: CostWhy | undefined): string {
 	return !why || why === "no price" ? "no price" : `no price: ${why}`;
 }
 
+/** A missing cost's words for its tooltip: its why, or "failed" for a call the provider refused, which has none (D15, §6). */
+export function missingCostWordsOf(why: CostWhy | undefined): string {
+	return why ? noPriceWordsOf(why) : "failed";
+}
+
 /** A call's cost (cost-cache §3 cost). */
 export interface CallCost {
 	/** Dollars, null when not priced. */
@@ -591,4 +596,22 @@ export interface CacheRun {
 	calls: CacheCall[];
 	doubleWrites: DoubleWrite[];
 	rulesBroken: RuleBroken[];
+}
+
+/** What a tool says of a run with no model call, by where its calls come from (calls#D18, V4-6); Calls, Cost and Cache alike (V4-3, D7). */
+export function noCallWordsOf(callsFrom: CallsFrom): string {
+	switch (callsFrom) {
+		case "stream":
+			return "no model call in this run yet";
+		case "state":
+			return "no model call kept in its state";
+		case "no-state":
+			return "no state kept by the server";
+		case "pending":
+			return "its calls are read from its state when it ends";
+		default: {
+			const unknownSource: never = callsFrom;
+			throw new Error(`calls from an unknown source: ${String(unknownSource)}`);
+		}
+	}
 }

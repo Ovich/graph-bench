@@ -14,7 +14,8 @@ export function runDurationOf(run: RunDetail): string {
 	return `${seconds.toFixed(1)} s`;
 }
 
-export function SummaryStrip(props: { run: RunDetail }) {
+/** `failedCalls`: the run's model calls that failed, from its rows; the strip's cost says "failed" when all did (V4-4). */
+export function SummaryStrip(props: { run: RunDetail; failedCalls?: number }) {
 	const { run } = props;
 	const status =
 		run.threadStatus === "interrupted" ? "interrupted" : run.status;
@@ -43,7 +44,9 @@ export function SummaryStrip(props: { run: RunDetail }) {
 			<span>
 				<i>cost</i>
 				<b data-testid="run-cost">
-					{run.cost === undefined ? "—" : runCostWordsOf(run.cost, run.calls)}
+					{run.cost === undefined
+						? "—"
+						: runCostWordsOf(run.cost, run.calls, props.failedCalls)}
 				</b>
 			</span>
 			<span>

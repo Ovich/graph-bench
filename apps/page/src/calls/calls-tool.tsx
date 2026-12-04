@@ -5,7 +5,8 @@ import {
 	type CallsFrom,
 	isLiveRow,
 	isModelCall,
-	noPriceWordsOf,
+	missingCostWordsOf,
+	noCallWordsOf,
 	type RunDetail,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -111,7 +112,7 @@ export function CallsTool(props: {
 			</div>
 			{props.rows.length === 0 ? (
 				<div className="empty" data-testid="calls-empty">
-					{emptyWordsOf(props.run.callsFrom)}
+					{noCallWordsOf(props.run.callsFrom)}
 				</div>
 			) : (
 				<table className="tracet" data-testid="calls-table">
@@ -253,7 +254,7 @@ function CallsTableRow(props: {
 				data-testid="call-cost"
 				title={
 					isModelCall(row) && !isLiveRow(row) && row.cost == null
-						? noPriceWordsOf(row.costWhy)
+						? missingCostWordsOf(row.costWhy)
 						: undefined
 				}
 			>
@@ -404,24 +405,6 @@ export function OpenedCallView(props: { opened?: OpenedCall }) {
 		default: {
 			const unknownReading: never = opened;
 			throw new Error(`an unknown reading: ${String(unknownReading)}`);
-		}
-	}
-}
-
-/** What an empty Calls tool says, by where the run's calls come from (calls#D18, V4-6). */
-function emptyWordsOf(callsFrom: CallsFrom): string {
-	switch (callsFrom) {
-		case "stream":
-			return "no model call in this run yet";
-		case "state":
-			return "no model call kept in its state";
-		case "no-state":
-			return "no state kept by the server";
-		case "pending":
-			return "its calls are read from its state when it ends";
-		default: {
-			const unknownSource: never = callsFrom;
-			throw new Error(`calls from an unknown source: ${String(unknownSource)}`);
 		}
 	}
 }
