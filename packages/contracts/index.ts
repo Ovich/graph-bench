@@ -774,6 +774,13 @@ export interface LabBlock extends Block {
 	parentText?: string;
 }
 
+/** One parameter's change against the parent variant. */
+export interface LabParameterChange {
+	key: string;
+	before?: unknown;
+	after?: unknown;
+}
+
 /** `GET /api/labs/:name/variants/:variant/context`. */
 export interface LabContext {
 	variant: string;
@@ -783,6 +790,8 @@ export interface LabContext {
 	/** Files still `"missing: not in the stream"`, left out of what is sent. */
 	missing: string[];
 	blocks: LabBlock[];
+	/** Each `params.json` key changed against the parent (call-labs#D26, v2-F12); absent `before`: added, absent `after`: removed. */
+	parameterChanges?: LabParameterChange[];
 	/** The request body as it was sent (`"stream":true` first, call-labs#D10), parsed: the round's raw mode (D26); an ask's round, the ask's own body. */
 	sent?: unknown;
 }

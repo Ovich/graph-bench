@@ -4,6 +4,7 @@
 import type {
 	LabContext,
 	LabDetail,
+	LabParameterChange,
 	LabRound,
 	LabTry,
 } from "@graph-bench/contracts";
@@ -114,11 +115,14 @@ function changeSummaryOf(
 ): string {
 	if (!context) return "reading…";
 	const changed = context.blocks.filter((block) => block.change);
+	const keys = (context.parameterChanges ?? []).map((change) => change.key);
+	const parameters = keys.length ? [`parameters · ${keys.join(", ")}`] : [];
+	if (changed.length === 0 && parameters.length) return parameters.join(", ");
 	if (changed.length === 0)
 		return isBaseline
 			? `the call's context · ${context.blocks.length} blocks`
 			: `unchanged from ${context.parent ?? "its parent"}`;
-	return changed.map(changeWordsOf).join(", ");
+	return [...changed.map(changeWordsOf), ...parameters].join(", ");
 }
 
 /** `system[0] · 1 line changed` (v17's summary), or the change's kind when it is not a text change. */
@@ -183,10 +187,53 @@ function RoundContext(props: {
 	);
 }
 
-function ParametersCard(props: { context: LabContext }) {
-	const entries = Object.entries(props.context.parameters);
+const valueText = (value: unknown) =>
+	typeof value === "string" ? value : JSON.stringify(value);
+
+/** A parameter's value; changed against the parent, the old one struck with the new beside (v2-F12). */
+function ParameterValue(props: {
+	value: unknown;
+	change: LabParameterChange | undefined;
+}) {
+	if (!props.change) return <>{valueText(props.value)}</>;
 	return (
-		<details className="xpcard params" data-testid="round-parameters">
+		<span data-testid="parameter-change">
+			{"before" in props.change ? (
+				<del>{valueText(props.change.before)}</del>
+			) : (
+				<em>added</em>
+			)}{" "}
+			{valueText(props.value)}
+		</span>
+	);
+}
+
+function ParametersCard(props: { context: LabContext }) {
+	const changes = new Map(
+		(props.context.parameterChanges ?? []).map((change) => [
+			change.key,
+			change,
+		]),
+	);
+	// a key only params.json holds (betas: a header) is listed from its change
+	const entries = [
+		...Object.entries(props.context.parameters),
+		...[...changes.values()]
+			.filter(
+				(change) =>
+					"after" in change && !(change.key in props.context.parameters),
+			)
+			.map((change) => [change.key, change.after] as [string, unknown]),
+	];
+	const removed = [...changes.values()].filter(
+		(change) => !("after" in change),
+	);
+	return (
+		<details
+			className="xpcard params"
+			data-testid="round-parameters"
+			open={changes.size > 0}
+		>
 			<summary>
 				<b>Parameters</b>
 				<span className="f">
@@ -199,7 +246,17 @@ function ParametersCard(props: { context: LabContext }) {
 				{entries.map(([key, value]) => (
 					<div key={key}>
 						<dt>{key}</dt>
-						<dd>{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+						<dd>
+							<ParameterValue value={value} change={changes.get(key)} />
+						</dd>
+					</div>
+				))}
+				{removed.map((change) => (
+					<div key={change.key} data-testid="parameter-change">
+						<dt>{change.key}</dt>
+						<dd>
+							<del>{valueText(change.before)}</del> removed
+						</dd>
 					</div>
 				))}
 			</dl>

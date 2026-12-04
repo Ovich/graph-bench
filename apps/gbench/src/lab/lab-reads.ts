@@ -6,13 +6,20 @@ import type {
 	LabContext as LabContextAnswer,
 	LabDetail,
 	LabList,
+	LabParameterChange,
 	LabRound,
 	LabSummary,
 	LabTry,
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import type { LabRecord, TryRecord } from "../records";
-import { FORMAT_FILE, TOOLS_FILE } from "./consts";
+import {
+	FORMAT_FILE,
+	MISSING_IN_STATE,
+	MISSING_IN_STREAM,
+	PARAMS_FILE,
+	TOOLS_FILE,
+} from "./consts";
 import { tryAddress, variantAddress } from "./lab-addresses";
 import type { LabReadContext } from "./lab-context";
 import {
@@ -218,6 +225,45 @@ export function fileBlocksOf(
 	});
 }
 
+/** `params.json`'s keys with a value, a "missing" marker counted as no value. */
+function parameterValuesOf(
+	body: WrittenBody | undefined,
+): Record<string, unknown> {
+	let values: Record<string, unknown> = {};
+	try {
+		values = JSON.parse(body?.files[PARAMS_FILE] ?? "{}");
+	} catch {
+		return {};
+	}
+	return Object.fromEntries(
+		Object.entries(values).filter(
+			([, value]) => value !== MISSING_IN_STREAM && value !== MISSING_IN_STATE,
+		),
+	);
+}
+
+/** Each parameter changed against the parent (v2-F12): `params.json` read as keys, never drawn as a file (PD96). */
+export function parameterChangesOf(
+	written: WrittenBody,
+	parent: WrittenBody | undefined,
+): LabParameterChange[] {
+	if (!parent) return [];
+	const before = parameterValuesOf(parent);
+	const after = parameterValuesOf(written);
+	const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+	return keys.flatMap((key) =>
+		JSON.stringify(before[key]) === JSON.stringify(after[key])
+			? []
+			: [
+					{
+						key,
+						...(key in before ? { before: before[key] } : {}),
+						...(key in after ? { after: after[key] } : {}),
+					},
+				],
+	);
+}
+
 /** A body as the client sends it: `"stream":true,` right after its opening brace (call-labs#D10). */
 const asSent = (body: string): unknown =>
 	JSON.parse(body.startsWith("{") ? `{"stream":true,${body.slice(1)}` : body);
@@ -275,6 +321,7 @@ export function variantContext(
 		parameters,
 		missing: missingFiles(written.files),
 		blocks: [...fileBlocksOf(written, parent), ...blocksOf(written, parent)],
+		parameterChanges: parameterChangesOf(written, parent),
 		sent:
 			(round !== undefined &&
 				askSentOf(context, variantName, written, round)) ||
