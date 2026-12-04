@@ -8,7 +8,7 @@ import {
 	type RunDetail,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { dollarsOf } from "../lib/amount-words";
+import { dollarsOf, noPriceWordsOf } from "../lib/amount-words";
 import { isPageKey, releaseFocusAfterPointer } from "../lib/page-key";
 import { CallView } from "./call-view";
 import { OutcomeTag } from "./outcome-tag";
@@ -263,7 +263,15 @@ function CallsTableRow(props: {
 						: "—"
 					: `${row.tookMs.toLocaleString()} ms`}
 			</td>
-			<td className="r cost-col">
+			<td
+				className="r cost-col"
+				data-testid="call-cost"
+				title={
+					isModelCall(row) && !isLiveRow(row) && row.cost == null
+						? noPriceWordsOf(row.costWhy)
+						: undefined
+				}
+			>
 				{isModelCall(row) && !isLiveRow(row) ? dollarsOf(row.cost) : ""}
 			</td>
 			<td className="r">

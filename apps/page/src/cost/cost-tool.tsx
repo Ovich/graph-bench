@@ -2,6 +2,7 @@
 import type { NodeCost, RunCost } from "@graph-bench/contracts";
 import {
 	dollarsOf,
+	noPriceWordsOf,
 	percentOf,
 	tokensOf,
 	totalDollarsOf,
@@ -102,7 +103,13 @@ function NodeCostRow(props: { node: NodeCost }) {
 		<tr data-testid="cost-node">
 			<td>{node.path.join(" › ")}</td>
 			<td className="r">{node.calls}</td>
-			<td className="r">{dollarsOf(node.cost)}</td>
+			<td
+				className="r"
+				title={node.cost === null ? noPriceWordsOf(node.why) : undefined}
+				data-testid="cost-node-cost"
+			>
+				{dollarsOf(node.cost)}
+			</td>
 			<td className="r">{percentOf(node.share)}</td>
 			<td className="share-cell">
 				<div className="share">

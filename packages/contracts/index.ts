@@ -278,8 +278,10 @@ export interface CallRow {
 	read?: number | null;
 	/** A model call's tokens written to the cache. */
 	written?: number | null;
-	/** A model call's cost in dollars, null when not priced (its why in `CallDetail.costWhy`). */
+	/** A model call's cost in dollars, null when not priced. */
 	cost?: number | null;
+	/** Why `cost` is null (cost-cache#D32: the "—" cell's tooltip). */
+	costWhy?: CostWhy;
 	/** A model call's cache outcome (cost-cache#D15), null for a tool or a custom row. */
 	outcome?: Outcome | null;
 	/** A tool's output or a custom event's data, cut, for the row. */
@@ -421,6 +423,8 @@ export interface NodeCost {
 	calls: number;
 	/** Dollars, null when none of its calls is priced. */
 	cost: number | null;
+	/** Why `cost` is null: its first unpriced call's (cost-cache#D32, as `--cost` says it). */
+	why?: CostWhy;
 	/** Its share of the run's cost, 0 to 1 (D34). */
 	share: number;
 	read: number;

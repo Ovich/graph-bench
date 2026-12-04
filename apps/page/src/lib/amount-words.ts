@@ -34,3 +34,8 @@ export function totalDollarsOf(
 		return `${MISSING} (no call priced)`;
 	return dollarsOf(total);
 }
+
+/** A missing cost's why, as the CLI says it (cost-cache#D32): `no price`, `no price: model not in state`. */
+export function noPriceWordsOf(why: string | undefined): string {
+	return !why || why === "no price" ? "no price" : `no price: ${why}`;
+}

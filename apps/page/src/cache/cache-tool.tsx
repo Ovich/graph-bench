@@ -9,7 +9,12 @@ import type {
 } from "@graph-bench/contracts";
 import { Fragment, useState } from "react";
 import { type OpenedCall, OpenedCallView, OutcomeTag } from "../calls";
-import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
+import {
+	dollarsOf,
+	noPriceWordsOf,
+	percentOf,
+	tokensOf,
+} from "../lib/amount-words";
 import { useReadJson } from "../lib/use-read-json";
 import { CallTimeline } from "./call-timeline";
 import { RequestBar } from "./request-bar";
@@ -298,7 +303,14 @@ function CallsTable(props: {
 										</span>
 									)}
 								</td>
-								<td className="r" title={call.cost.why}>
+								<td
+									className="r"
+									title={
+										call.cost.cost === null
+											? noPriceWordsOf(call.cost.why)
+											: undefined
+									}
+								>
 									{dollarsOf(call.cost.cost)}
 								</td>
 							</tr>
