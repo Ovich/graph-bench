@@ -133,7 +133,8 @@ export function AppShell() {
 								</div>
 							)}
 						{shownRun && <RunFailedBanner run={shownRun} calls={calls.rows} />}
-						{shownRun && <SummaryStrip run={shownRun} />}
+						{/* The Graph tool holds the strip in its own right pane, above Tasks (prototype v17). */}
+						{shownRun && tool !== "graph" && <SummaryStrip run={shownRun} />}
 						<ShownTool
 							tool={tool}
 							graph={
@@ -142,6 +143,8 @@ export function AppShell() {
 									structureProblem={view.structureProblem}
 									run={shownRun}
 									resumedFrom={view.resumedFrom}
+									xray={view.xray}
+									onXray={view.setXray}
 								/>
 							}
 							calls={

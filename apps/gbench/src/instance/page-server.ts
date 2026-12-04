@@ -138,9 +138,12 @@ export function servePage(options: PageServerOptions) {
 				async (request: Bun.BunRequest<string>) => {
 					const graphId = request.params.graphId ?? "";
 					// Live from the graph's server, never stored (see-graph#D6, #D25).
+					// `?xray=0` draws each subgraph as one node; the default draws its insides (calls#D36).
+					const xray = new URL(request.url).searchParams.get("xray") !== "0";
 					const drawing = await Discovery.structure(
 						Discovery.open(records, options.verbContext),
 						graphId,
+						{ xray },
 					).catch(() => null);
 					if (drawing === undefined)
 						return new Response(`no graph ${graphId}`, { status: 404 });

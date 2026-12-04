@@ -3,6 +3,9 @@ import type { RunDetail, RunSummary } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import type { ServedGraph } from "./graph-drawing";
 
+/** The graph drawn with each subgraph as one node (0) or with its insides (1), as the server's `xray` (calls#D36). */
+export type GraphXray = 0 | 1;
+
 interface GraphView {
 	served: ServedGraph | null;
 	structureProblem?: string;
@@ -29,15 +32,16 @@ export function useGraphView(
 	runName: string | undefined,
 	liveSeq: number,
 	structureKey: string,
-): GraphView {
+): GraphView & { xray: GraphXray; setXray: (xray: GraphXray) => void } {
 	const [view, setView] = useState<GraphView>({ served: null, runs: [] });
+	const [xray, setXray] = useState<GraphXray>(1);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `structureKey` asks for the structure again when the server comes back.
 	useEffect(() => {
 		if (!graphId) return;
 		let current = true;
 		setView((held) => (held.served ? { served: null, runs: held.runs } : held));
 		readJson<ServedGraph>(
-			`/api/graphs/${encodeURIComponent(graphId)}/structure`,
+			`/api/graphs/${encodeURIComponent(graphId)}/structure?xray=${xray}`,
 		).then((served) => {
 			if (!current) return;
 			setView((held) =>
@@ -53,7 +57,7 @@ export function useGraphView(
 		return () => {
 			current = false;
 		};
-	}, [graphId, structureKey]);
+	}, [graphId, structureKey, xray]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the runs again (see-graph#D25).
 	useEffect(() => {
 		if (!graphId) return;
@@ -96,5 +100,5 @@ export function useGraphView(
 			current = false;
 		};
 	}, [graphId, runName, liveSeq]);
-	return view;
+	return { ...view, xray, setXray };
 }

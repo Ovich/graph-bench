@@ -5,6 +5,7 @@ import {
 	type RunTask,
 	resumeLineOf,
 } from "@graph-bench/contracts";
+import type { GraphXray } from "./use-graph-view";
 
 /** `/assistants/{id}/graph?xray=1` as the server sends it. */
 export interface ServedGraph {
@@ -110,6 +111,7 @@ function runOnlyNodes(
 	served: ServedGraph,
 	groups: Set<string>,
 	run: RunDetail,
+	xray: GraphXray,
 ): { drawn: DrawnNode[]; stale: string[] } {
 	const servedIds = new Set(served.nodes.map((node) => node.id));
 	const drawn: DrawnNode[] = [];
@@ -117,6 +119,8 @@ function runOnlyNodes(
 	for (const id of new Set(run.tasks.map(drawingIdOf))) {
 		if (servedIds.has(id) || groups.has(id)) continue;
 		const parent = id.split(":").slice(0, -1).join(":");
+		// At xray 0 a subgraph is one node: what ran inside it is its own.
+		if (xray === 0 && parent && servedIds.has(id.split(":")[0] ?? "")) continue;
 		if (parent && groups.has(parent))
 			drawn.push({
 				id,
@@ -131,10 +135,15 @@ function runOnlyNodes(
 	return { drawn, stale };
 }
 
-export function pictureOf(served: ServedGraph, run?: RunDetail): GraphPicture {
-	const groups = subgraphIdsOf(served);
+/** The picture at `xray` 1 draws each subgraph as a box holding its nodes, at 0 as one node (calls#D36). */
+export function pictureOf(
+	served: ServedGraph,
+	run?: RunDetail,
+	xray: GraphXray = 1,
+): GraphPicture {
+	const groups = xray === 1 ? subgraphIdsOf(served) : new Set<string>();
 	const fromRun = run
-		? runOnlyNodes(served, groups, run)
+		? runOnlyNodes(served, groups, run, xray)
 		: { drawn: [], stale: [] };
 	const nodes = [...servedNodesOf(served, groups), ...fromRun.drawn].map(
 		(node) => ({

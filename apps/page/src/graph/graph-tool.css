@@ -1,6 +1,8 @@
 /* The Graph tool, from the prototype v17's graph and timeline rules; its colours from theme/. */
 .graph-tool {
-	padding: 14px 20px 24px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-height: 100%;
 }
 .graph-picture {
 	display: block;
@@ -168,20 +170,69 @@
 	fill: var(--card);
 }
 
-/* Tasks beside the graph from 1280 px wide, below it under that (calls#D22). */
-.graph-split {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 12px;
-}
+/* The graph pane beside the strip and Tasks from 1280 px wide; under that graph, playback, strip, Tasks (prototype v17, calls#D22). */
 .graph-pane {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 10px 14px 0;
+}
+.graph-canvas {
+	flex: 1;
 	min-width: 0;
 	overflow: auto;
 }
+.pane-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+.pane-top .run-time {
+	font: 12px var(--mono);
+	color: var(--mute);
+}
+.xray {
+	display: inline-flex;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	overflow: hidden;
+}
+.xray button {
+	font: 12px var(--sans);
+	color: var(--mute);
+	background: var(--card);
+	border: 0;
+	padding: 2px 10px;
+	cursor: pointer;
+}
+.xray button + button {
+	border-left: 1px solid var(--line2);
+}
+.xray button.on {
+	color: var(--ink);
+	background: var(--sel);
+	text-decoration: underline;
+}
+.graph-pane .scrubber {
+	padding: 8px 0;
+	margin: 0;
+	border-top: 1px solid var(--line);
+}
+.graph-side {
+	min-width: 0;
+	padding: 0 20px 24px;
+}
+.graph-side .sumstrip {
+	margin: 0 -20px;
+}
 @media (min-width: 1280px) {
-	.graph-split {
+	.graph-tool {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		align-items: start;
+	}
+	.graph-pane {
+		border-right: 1px solid var(--line);
 	}
 }
 .graph-picture .ran-mark {

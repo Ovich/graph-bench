@@ -1,6 +1,8 @@
-// The Graph tool (see-graph#D26): the graph as its server draws it, the run's nodes lit (✓ on those that ran, calls#D22), the interrupt and the line that resumes it, the task timeline beside it from 1280 px.
+// The Graph tool (see-graph#D26, prototype v17): the graph pane (its xray switch and the run's time on top, the graph as its server
+// draws it with the run's nodes lit, ✓ on those that ran, calls#D22, the playback at its foot) beside the run's summary strip and Tasks.
 import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
 import { useEffect, useMemo, useState } from "react";
+import { runDurationOf, SummaryStrip } from "../runs";
 import {
 	type GraphPicture,
 	pictureOf,
@@ -12,6 +14,7 @@ import {
 import { type GraphLayout, layoutOf } from "./graph-layout";
 import { PlaybackScrubber } from "./playback-scrubber";
 import { TaskTimeline } from "./task-timeline";
+import type { GraphXray } from "./use-graph-view";
 import "./graph-tool.css";
 
 export function GraphTool(props: {
@@ -20,6 +23,8 @@ export function GraphTool(props: {
 	run?: RunDetail;
 	/** The interrupt this run resumed, for the playback's position before its first task. */
 	resumedFrom?: RunDetail["interrupt"];
+	xray: GraphXray;
+	onXray: (xray: GraphXray) => void;
 }) {
 	const moments = useMemo(
 		() => (props.run ? playbackMomentsOf(props.run) : []),
@@ -39,13 +44,13 @@ export function GraphTool(props: {
 		() =>
 			props.served && shownRun
 				? new Map(
-						pictureOf(props.served, shownRun).nodes.map((node) => [
+						pictureOf(props.served, shownRun, props.xray).nodes.map((node) => [
 							node.id,
 							node.state,
 						]),
 					)
 				: undefined,
-		[props.served, shownRun],
+		[props.served, shownRun, props.xray],
 	);
 	const [laid, setLaid] = useState<{
 		layout: GraphLayout;
@@ -54,46 +59,46 @@ export function GraphTool(props: {
 	useEffect(() => {
 		if (!props.served) return;
 		let current = true;
-		const picture = pictureOf(props.served, props.run);
+		const picture = pictureOf(props.served, props.run, props.xray);
 		layoutOf(picture).then((layout) => {
 			if (current) setLaid({ layout, picture });
 		});
 		return () => {
 			current = false;
 		};
-	}, [props.served, props.run]);
+	}, [props.served, props.run, props.xray]);
 	return (
 		<div className="graph-tool" data-testid="graph-tool">
-			{/* Where the run is read, above the fold (v4-F13). */}
-			{props.run && !props.run.byBench && (
-				<p className="note" data-testid="outside-run-note">
-					{props.run.endedAt
-						? "An outside run: drawn from its history, root only."
-						: "An outside run: its nodes come from the server's history, root only, once it ends."}
-				</p>
-			)}
-			{shownRun && <InterruptPanel run={shownRun} />}
-			{props.run && moments.length > 1 && (
-				<PlaybackScrubber
-					run={props.run}
-					moments={moments}
-					position={position ?? moments.length - 1}
-					onMove={setPosition}
-				/>
-			)}
-			{laid && laid.picture.stale.length > 0 && (
-				<div className="banner" data-testid="stale-structure">
-					structure may be stale: restart your server. This run's{" "}
-					{laid.picture.stale.map((id) => (
-						<b key={id} className="mono">
-							{id}{" "}
-						</b>
-					))}
-					is missing from today's /graph.
+			<div className="graph-pane">
+				<div className="pane-top">
+					<XraySwitch xray={props.xray} onXray={props.onXray} />
+					{props.run && (
+						<span className="run-time" data-testid="graph-run-time">
+							{runDurationOf(props.run)}
+						</span>
+					)}
 				</div>
-			)}
-			<div className="graph-split">
-				<div className="graph-pane">
+				{/* Where the run is read, above the fold (v4-F13). */}
+				{props.run && !props.run.byBench && (
+					<p className="note" data-testid="outside-run-note">
+						{props.run.endedAt
+							? "An outside run: drawn from its history, root only."
+							: "An outside run: its nodes come from the server's history, root only, once it ends."}
+					</p>
+				)}
+				{shownRun && <InterruptPanel run={shownRun} />}
+				{laid && laid.picture.stale.length > 0 && (
+					<div className="banner" data-testid="stale-structure">
+						structure may be stale: restart your server. This run's{" "}
+						{laid.picture.stale.map((id) => (
+							<b key={id} className="mono">
+								{id}{" "}
+							</b>
+						))}
+						is missing from today's /graph.
+					</div>
+				)}
+				<div className="graph-canvas">
 					{props.structureProblem ? (
 						// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
 						<div className="banner" data-testid="graph-unavailable">
@@ -106,11 +111,45 @@ export function GraphTool(props: {
 						<div className="empty">drawing the graph…</div>
 					)}
 				</div>
-				{props.run && props.run.tasks.length > 0 && (
-					<TaskTimeline run={props.run} />
+				{props.run && moments.length > 1 && (
+					<PlaybackScrubber
+						run={props.run}
+						moments={moments}
+						position={position ?? moments.length - 1}
+						onMove={setPosition}
+					/>
 				)}
 			</div>
+			{props.run && (
+				<div className="graph-side">
+					<SummaryStrip run={props.run} />
+					{props.run.tasks.length > 0 && <TaskTimeline run={props.run} />}
+				</div>
+			)}
 		</div>
+	);
+}
+
+/** `xray 0` draws each subgraph as one node, `xray 1` its insides (calls#D36). */
+function XraySwitch(props: {
+	xray: GraphXray;
+	onXray: (xray: GraphXray) => void;
+}) {
+	return (
+		<span className="xray" title="subgraph depth">
+			{([0, 1] as const).map((depth) => (
+				<button
+					type="button"
+					key={depth}
+					className={props.xray === depth ? "on" : ""}
+					aria-pressed={props.xray === depth}
+					data-testid={`xray-${depth}`}
+					onClick={() => props.onXray(depth)}
+				>
+					xray {depth}
+				</button>
+			))}
+		</span>
 	);
 }
 
