@@ -4,7 +4,11 @@ export {
 	AssistantsRefused,
 	type Connected,
 	type Graph,
+	type GraphDrawing,
+	type GraphSchemas,
 	MalformedServerAddress,
+	type ServerConnection,
 	type ServerInfo,
+	ServerRefused,
 	type Unreachable,
 } from "./agent-server";

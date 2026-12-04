@@ -22,9 +22,17 @@ export interface Graph {
 	name: string;
 }
 
+/** An Agent Server's base URL and the headers every call to it carries (an `Authorization`, say). */
+export interface ServerConnection {
+	url: string;
+	headers: Record<string, string>;
+}
+
 export interface Connected {
 	ok: true;
 	info: ServerInfo;
+	/** The base URL that answered, with the headers given to `connect`. */
+	connection: ServerConnection;
 	/** One entry per `graph_id`; throws `AssistantsRefused` when the server refuses the search. */
 	graphs(): Promise<Graph[]>;
 }
@@ -32,7 +40,13 @@ export interface Connected {
 export interface Unreachable {
 	ok: false;
 	tried: string[];
-	why: "refused" | "timeout" | "not-agent-server" | "unhealthy";
+	/** `scheme-mismatch`: nothing answered on the scheme given, the other scheme (http/https) did. */
+	why:
+		| "refused"
+		| "timeout"
+		| "not-agent-server"
+		| "unhealthy"
+		| "scheme-mismatch";
 }
 
 /** The server answered `/assistants/search` with a refusal: `needs-credentials` on 401/403. */
@@ -69,14 +83,23 @@ function serverUrlOf(typed: string): URL {
 			: undefined;
 	if (withScheme === undefined || !URL.canParse(withScheme))
 		throw new MalformedServerAddress(typed);
-	return new URL(withScheme);
+	const url = new URL(withScheme);
+	if (url.port === "0") throw new MalformedServerAddress(typed);
+	return url;
+}
+
+function isPort(typed: string): boolean {
+	const port = Number(typed);
+	return Number.isInteger(port) && port >= 1 && port <= 65_535;
 }
 
 /** A bare port, or a URL on a loopback host, tries every loopback host, the given one first (#1118). */
 function candidateUrls(urlOrPort: string): string[] {
 	const trimmed = urlOrPort.trim();
-	if (/^\d+$/.test(trimmed))
+	if (/^\d+$/.test(trimmed)) {
+		if (!isPort(trimmed)) throw new MalformedServerAddress(trimmed);
 		return loopbackHosts.map((host) => `http://${host}:${trimmed}`);
+	}
 	const url = serverUrlOf(trimmed);
 	const base = `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, "")}`;
 	if (!loopbackHosts.includes(url.hostname)) return [base];
@@ -94,10 +117,15 @@ type Fetched =
 	| { kind: "answered"; response: Response }
 	| { kind: "failed"; why: "refused" | "timeout" };
 
-async function fetchBounded(url: string, init?: RequestInit): Promise<Fetched> {
+async function fetchBounded(
+	url: string,
+	headers: Record<string, string>,
+	init: RequestInit = {},
+): Promise<Fetched> {
 	try {
 		const response = await fetch(url, {
 			...init,
+			headers: { ...headers, ...(init.headers as Record<string, string>) },
 			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		});
 		return { kind: "answered", response };
@@ -109,10 +137,11 @@ async function fetchBounded(url: string, init?: RequestInit): Promise<Fetched> {
 }
 
 async function serverInfoAt(
-	base: string,
+	connection: ServerConnection,
 	liveness: ServerInfo["liveness"],
 ): Promise<CandidateOutcome> {
-	const fetched = await fetchBounded(`${base}/info`);
+	const base = connection.url;
+	const fetched = await fetchBounded(`${base}/info`, connection.headers);
 	if (fetched.kind === "failed") return { kind: "down", why: fetched.why };
 	if (!fetched.response.ok) return { kind: "down", why: "not-agent-server" };
 	const body = (await fetched.response.json().catch(() => null)) as Record<
@@ -134,15 +163,39 @@ async function serverInfoAt(
 	return { kind: "down", why: "not-agent-server" };
 }
 
-async function tryCandidate(base: string): Promise<CandidateOutcome> {
-	const fetched = await fetchBounded(`${base}/ok`);
+async function tryCandidate(
+	connection: ServerConnection,
+): Promise<CandidateOutcome> {
+	const fetched = await fetchBounded(
+		`${connection.url}/ok`,
+		connection.headers,
+	);
 	if (fetched.kind === "failed") return { kind: "down", why: fetched.why };
 	const status = fetched.response.status;
 	await fetched.response.body?.cancel();
-	if (fetched.response.ok) return serverInfoAt(base, "/ok");
-	if (status === 401 || status === 403) return serverInfoAt(base, "/info");
+	if (fetched.response.ok) return serverInfoAt(connection, "/ok");
+	if (status === 401 || status === 403)
+		return serverInfoAt(connection, "/info");
 	if (status >= 500) return { kind: "down", why: "unhealthy" };
 	return { kind: "down", why: "not-agent-server" };
+}
+
+/** The same base on the other scheme, http for https and back. */
+function otherScheme(base: string): string {
+	return base.startsWith("https:")
+		? `http:${base.slice("https:".length)}`
+		: `https:${base.slice("http:".length)}`;
+}
+
+/** Nothing (or no Agent Server) answered on the scheme given: does the other scheme answer? (v3-F7) */
+async function answersOnOtherScheme(
+	connection: ServerConnection,
+): Promise<boolean> {
+	const outcome = await tryCandidate({
+		...connection,
+		url: otherScheme(connection.url),
+	});
+	return outcome.kind === "connected";
 }
 
 /** A server that answered (unhealthy, not an Agent Server) is the reason over one that did not. */
@@ -151,19 +204,33 @@ const whyRank: Record<Unreachable["why"], number> = {
 	timeout: 1,
 	"not-agent-server": 2,
 	unhealthy: 3,
+	"scheme-mismatch": 4,
 };
 
-async function graphsOf(base: string): Promise<Graph[]> {
+function connectedTo(
+	info: ServerInfo,
+	headers: Record<string, string>,
+): Connected {
+	const connection = { url: info.url, headers };
+	return { ok: true, info, connection, graphs: () => graphs(connection) };
+}
+
+/** Every graph the server serves, one per `graph_id`, read from `/assistants/search` page by page. */
+async function graphs(connection: ServerConnection): Promise<Graph[]> {
 	const byGraphId = new Map<string, Graph>();
 	for (let page = 0; page < ASSISTANTS_PAGES_MAX; page++) {
-		const fetched = await fetchBounded(`${base}/assistants/search`, {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				limit: ASSISTANTS_PAGE_SIZE,
-				offset: page * ASSISTANTS_PAGE_SIZE,
-			}),
-		});
+		const fetched = await fetchBounded(
+			`${connection.url}/assistants/search`,
+			connection.headers,
+			{
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					limit: ASSISTANTS_PAGE_SIZE,
+					offset: page * ASSISTANTS_PAGE_SIZE,
+				}),
+			},
+		);
 		if (fetched.kind === "failed") throw new AssistantsRefused("failed", 0);
 		const { response } = fetched;
 		if (response.status === 401 || response.status === 403)
@@ -189,25 +256,112 @@ async function graphsOf(base: string): Promise<Graph[]> {
 
 async function connect(
 	urlOrPort: string,
-	opts: { timeoutMs?: number } = {},
+	opts: { timeoutMs?: number; headers?: Record<string, string> } = {},
 ): Promise<Connected | Unreachable> {
+	const headers = opts.headers ?? {};
 	const candidates = candidateUrls(urlOrPort);
 	const deadline = performance.now() + (opts.timeoutMs ?? CONNECT_TIMEOUT_MS);
 	let why: Unreachable["why"] = "refused";
 	do {
-		for (const base of candidates) {
-			const outcome = await tryCandidate(base);
-			if (outcome.kind === "connected") {
-				const info = outcome.info;
-				return { ok: true, info, graphs: () => graphsOf(info.url) };
-			}
+		for (const url of candidates) {
+			const outcome = await tryCandidate({ url, headers });
+			if (outcome.kind === "connected")
+				return connectedTo(outcome.info, headers);
 			if (whyRank[outcome.why] > whyRank[why]) why = outcome.why;
 		}
 		// A server that answered without being healthy is told at once; only silence is retried.
 		if (why === "not-agent-server" || why === "unhealthy") break;
 		await Bun.sleep(RETRY_PAUSE_MS);
 	} while (performance.now() < deadline);
+	const first = candidates[0];
+	if (
+		why !== "unhealthy" &&
+		first !== undefined &&
+		(await answersOnOtherScheme({ url: first, headers }))
+	)
+		why = "scheme-mismatch";
 	return { ok: false, tried: candidates, why };
 }
 
-export const AgentServer = { connect };
+/** One liveness check of a known connection, no retry and no other host: a watch's tick. */
+async function probe(
+	connection: ServerConnection,
+): Promise<Connected | Unreachable> {
+	const outcome = await tryCandidate(connection);
+	if (outcome.kind === "connected")
+		return connectedTo(outcome.info, connection.headers);
+	return { ok: false, tried: [connection.url], why: outcome.why };
+}
+
+/** The server answered a read with a status other than 2xx; `needs-credentials` on 401/403. */
+export class ServerRefused extends Error {
+	constructor(
+		readonly path: string,
+		readonly status: number,
+	) {
+		super(`${path} answered ${status || "nothing"}`);
+	}
+	get needsCredentials(): boolean {
+		return this.status === 401 || this.status === 403;
+	}
+}
+
+async function readJson(
+	connection: ServerConnection,
+	path: string,
+): Promise<unknown> {
+	const fetched = await fetchBounded(
+		`${connection.url}${path}`,
+		connection.headers,
+	);
+	if (fetched.kind === "failed") throw new ServerRefused(path, 0);
+	if (!fetched.response.ok)
+		throw new ServerRefused(path, fetched.response.status);
+	return fetched.response.json();
+}
+
+/** A graph's drawing as the server gives it: nodes and edges; `xray` draws subgraphs' insides. */
+export interface GraphDrawing {
+	nodes: Array<{ id: string; type?: string; data?: unknown }>;
+	edges: Array<{
+		source: string;
+		target: string;
+		conditional?: boolean;
+		data?: unknown;
+	}>;
+}
+
+/** `/assistants/{id}/graph`, read live, never kept. */
+async function graph(
+	connection: ServerConnection,
+	assistantId: string,
+	opts: { xray?: boolean } = {},
+): Promise<GraphDrawing> {
+	const query = opts.xray ? "?xray=1" : "";
+	return (await readJson(
+		connection,
+		`/assistants/${encodeURIComponent(assistantId)}/graph${query}`,
+	)) as GraphDrawing;
+}
+
+/** `/assistants/{id}/schemas`: the graph's input, output, state and config schemas as JSON Schema. */
+export interface GraphSchemas {
+	graph_id: string;
+	input_schema?: unknown;
+	output_schema?: unknown;
+	state_schema?: unknown;
+	config_schema?: unknown;
+	context_schema?: unknown;
+}
+
+async function schemas(
+	connection: ServerConnection,
+	assistantId: string,
+): Promise<GraphSchemas> {
+	return (await readJson(
+		connection,
+		`/assistants/${encodeURIComponent(assistantId)}/schemas`,
+	)) as GraphSchemas;
+}
+
+export const AgentServer = { connect, probe, graphs, graph, schemas };
