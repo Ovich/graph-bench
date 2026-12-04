@@ -1,4 +1,6 @@
 // Discovery's own memory over the records (plan §3 discovery): the servers, their graphs and their reachability.
+
+import type { GraphMark } from "@graph-bench/contracts";
 import {
 	AgentServer,
 	AssistantsRefused,
@@ -12,6 +14,7 @@ import {
 	nextReachability,
 	type ProbeOutcome,
 	type Reachability,
+	reachabilityFromRecord,
 } from "./reachability";
 
 /** What discovery reads and writes in the records (records/ is the only store; discovery keeps no file). */
@@ -39,7 +42,10 @@ export interface DiscoveryRecords {
 			kind: "verb" | "event";
 			act: boolean;
 			graphId?: string;
+			run?: string;
 			text: string;
+			/** The mark the row sets on its graph (D28); null clears it. */
+			mark?: GraphMark | null;
 		}): number;
 	};
 }
@@ -83,7 +89,9 @@ async function readGraphs(connection: ServerConnection): Promise<GraphsRead> {
 	try {
 		return { kind: "read", graphs: await AgentServer.graphs(connection) };
 	} catch (error) {
-		if (!(error instanceof AssistantsRefused)) throw error;
+		// any other failure of the read is the server answering badly: the tick still yields a state (R11)
+		if (!(error instanceof AssistantsRefused))
+			return { kind: "failed", status: 0 };
 		return error.why === "needs-credentials"
 			? { kind: "needs-credentials" }
 			: { kind: "failed", status: error.status };
@@ -108,6 +116,18 @@ export class AttachedServers {
 		private readonly headers: Record<string, string>,
 		private readonly now: () => number,
 	) {}
+
+	/** The watch's state of a server; at the instance's start, the one the records kept (R1). */
+	reachabilityOf(url: string): Reachability {
+		const known = this.reachabilityByUrl.get(url);
+		if (known) return known;
+		const recorded = this.records.servers
+			.list()
+			.find((row) => row.url === url)?.state;
+		const fromRecord = reachabilityFromRecord(recorded, this.now());
+		this.reachabilityByUrl.set(url, fromRecord);
+		return fromRecord;
+	}
 
 	connectionTo(url: string): ServerConnection {
 		return { url, headers: this.headers };
@@ -142,7 +162,7 @@ export class AttachedServers {
 			return {
 				url,
 				language: languages.get(url) ?? graphs[0]?.language ?? "js",
-				reachability: this.reachabilityByUrl.get(url) ?? { kind: "up" },
+				reachability: this.reachabilityOf(url),
 				graphs,
 				alsoServes: this.alsoServesByUrl.get(url) ?? [],
 			};
@@ -167,7 +187,10 @@ export class AttachedServers {
 			return { kind: "unreachable", tried: found.tried, why: found.why };
 		const server = found.info;
 		const read = await readGraphs(found.connection);
-		this.reachabilityByUrl.set(server.url, { kind: "up" });
+		this.reachabilityByUrl.set(server.url, {
+			kind: "up",
+			answeredAt: this.now(),
+		});
 		switch (read.kind) {
 			case "needs-credentials":
 				this.reachabilityByUrl.set(server.url, { kind: "needs-credentials" });
@@ -204,6 +227,14 @@ export class AttachedServers {
 			};
 			this.records.graphs.upsert(row);
 			attached.push(row);
+			if (!known)
+				this.records.activity.add({
+					kind: "event",
+					act: false,
+					graphId: graph.graph_id,
+					text: `attached ${graph.graph_id} from ${server.url}`,
+					mark: "new",
+				});
 		}
 		this.alsoServesByUrl.set(server.url, refused);
 		return { kind: "attached", server, attached, refused };
@@ -223,7 +254,10 @@ export class AttachedServers {
 		const graph = read.graphs.find((served) => served.graph_id === graphId);
 		if (!graph) return { kind: "unknown-graph", graphId };
 		this.assistantByGraph.set(graphId, graph.assistant_id);
-		this.reachabilityByUrl.set(server.url, { kind: "up" });
+		this.reachabilityByUrl.set(server.url, {
+			kind: "up",
+			answeredAt: this.now(),
+		});
 		this.records.servers.upsert({
 			url: server.url,
 			language: server.language,
@@ -241,7 +275,7 @@ export class AttachedServers {
 
 	/** One tick of the instance's watch for one server (D12); returns its reachability. */
 	async check(url: string): Promise<Reachability> {
-		const previous = this.reachabilityByUrl.get(url) ?? { kind: "up" };
+		const previous = this.reachabilityOf(url);
 		const probed = await AgentServer.probe(this.connectionTo(url));
 		let outcome: ProbeOutcome = probed.ok
 			? "answered"
@@ -276,11 +310,22 @@ export class AttachedServers {
 			this.records.servers.list().find((row) => row.url === url)?.language ??
 			"js";
 		this.records.servers.upsert({ url, language, state: next.kind });
-		this.records.activity.add({
-			kind: "event",
-			act: false,
-			text: changeText(url, previous, next),
-		});
+		const text = changeText(url, previous, next);
+		const mark = markOf(next);
+		const graphs = this.graphRows().filter(
+			(graph) => graph.url === url && graph.state !== "gone",
+		);
+		// one row per graph, so each is marked (R2); a server with no graph (needs credentials) gets one row
+		if (graphs.length === 0)
+			this.records.activity.add({ kind: "event", act: false, text });
+		for (const graph of graphs)
+			this.records.activity.add({
+				kind: "event",
+				act: false,
+				graphId: graph.graphId,
+				text,
+				...(mark === undefined ? {} : { mark }),
+			});
 	}
 
 	/** A server's graphs re-read: a new one attached, a missing one kept as gone, one attached elsewhere named (D1, D12). */
@@ -313,6 +358,7 @@ export class AttachedServers {
 					text: known
 						? `${graph.graph_id} served again by ${url}`
 						: `attached ${graph.graph_id} from ${url} (new)`,
+					...(known ? {} : { mark: "new" as const }),
 				});
 		}
 		const servedIds = new Set(served.map((graph) => graph.graph_id));
@@ -340,6 +386,20 @@ export class AttachedServers {
 }
 
 export const defaultServer = DEFAULT_SERVER;
+
+/** The mark a reachability change sets on its graphs (D12, D28): down, cleared when it answers, none while reloading. */
+function markOf(next: Reachability): GraphMark | null | undefined {
+	switch (next.kind) {
+		case "up":
+			return null;
+		case "reloading":
+			return undefined;
+		case "cant-reach":
+		case "unhealthy":
+		case "needs-credentials":
+			return "down";
+	}
+}
 
 function changeText(
 	url: string,

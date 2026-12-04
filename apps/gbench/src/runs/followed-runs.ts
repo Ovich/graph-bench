@@ -1,6 +1,6 @@
 // The instance follows every run it knows that still runs (D2, D17, D18, D19): its stream's parts into the records,
 // and at its end what the thread says (status, interrupt), so a verb only reads the records and waits.
-import type { RunStatus } from "@graph-bench/contracts";
+import type { GraphMark, RunStatus } from "@graph-bench/contracts";
 import {
 	pendingInterruptOf,
 	RunStream,
@@ -112,6 +112,16 @@ function errorText(data: unknown): string {
 	return JSON.stringify(data);
 }
 
+/** The mark a run's end sets on its graph (D28): interrupted, down on an error, cleared on success. */
+const endingMark: Record<RunStatus, GraphMark | null> = {
+	success: null,
+	error: "down",
+	timeout: "down",
+	interrupted: "interrupted",
+	running: "running",
+	pending: "running",
+};
+
 export type RunEnding = {
 	status: RunStatus;
 	threadStatus: string;
@@ -220,6 +230,7 @@ export class FollowedRuns {
 			graphId: run.graphId,
 			run: run.name,
 			text: ending.text,
+			mark: endingMark[ending.status],
 		});
 	}
 }

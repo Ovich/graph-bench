@@ -2,7 +2,7 @@
 import { CANT_REACH_AFTER_MS } from "./consts";
 
 export type Reachability =
-	| { kind: "up" }
+	| { kind: "up"; answeredAt: number }
 	| { kind: "reloading"; lastAnswerAt: number }
 	| { kind: "cant-reach"; lastAnswerAt: number }
 	| { kind: "unhealthy" }
@@ -21,6 +21,7 @@ function lastAnswerOf(previous: Reachability, now: number): number {
 		case "cant-reach":
 			return previous.lastAnswerAt;
 		case "up":
+			return previous.answeredAt;
 		case "unhealthy":
 		case "needs-credentials":
 			return now;
@@ -35,7 +36,7 @@ export function nextReachability(
 ): Reachability {
 	switch (outcome) {
 		case "answered":
-			return { kind: "up" };
+			return { kind: "up", answeredAt: now };
 		case "unhealthy":
 			return { kind: "unhealthy" };
 		case "needs-credentials":
@@ -46,5 +47,23 @@ export function nextReachability(
 				? { kind: "reloading", lastAnswerAt }
 				: { kind: "cant-reach", lastAnswerAt };
 		}
+	}
+}
+
+/** A state read back from the records at the instance's start (R1): down states keep counting from long ago. */
+export function reachabilityFromRecord(
+	state: string | undefined,
+	now: number,
+): Reachability {
+	switch (state) {
+		case "cant-reach":
+		case "reloading":
+			return { kind: "cant-reach", lastAnswerAt: 0 };
+		case "unhealthy":
+			return { kind: "unhealthy" };
+		case "needs-credentials":
+			return { kind: "needs-credentials" };
+		default:
+			return { kind: "up", answeredAt: now };
 	}
 }

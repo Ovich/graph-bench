@@ -86,8 +86,9 @@ async function findingFor(
 function stateOf(finding: ServerFinding): string {
 	switch (finding.kind) {
 		case "up":
-		case "graphs-unreadable":
 			return "up";
+		case "graphs-unreadable":
+			return "unhealthy";
 		case "needs-credentials":
 			return "needs-credentials";
 		case "unreachable":
@@ -111,18 +112,24 @@ function authLine(
 		: "auth: none needed";
 }
 
-function fixOf(server: DoctorServer): string | undefined {
+function fixOf(server: DoctorServer): string[] | undefined {
 	const { finding } = server;
 	switch (finding.kind) {
 		case "up":
 			return undefined;
 		case "needs-credentials":
-			return "gbench --stop";
+			return credentialsFix;
 		case "graphs-unreadable":
 		case "unreachable":
-			return `gbench doctor --url ${finding.asked}`;
+			return [`gbench doctor --url ${finding.asked}`];
 	}
 }
+
+/** D13, D24: the variable set where the bench starts, then the bench restarted (R9). */
+const credentialsFix = [
+	`set ${AUTH_ENV} in this shell, then: gbench --stop`,
+	"gbench",
+];
 
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `localhost:2024`. */
 export async function doctor(
@@ -172,12 +179,15 @@ export async function doctor(
 			...(differs ? { instanceSays: recorded.state } : {}),
 		};
 	});
-	const anyServerDown = servers.some((server) => server.finding.kind !== "up");
+	// D40 (1): the exit speaks of the recorded servers, or of the one --url names (R10)
+	const judged = opts.url !== undefined || recordedServers.length > 0;
+	const anyServerDown =
+		judged && servers.some((server) => server.finding.kind !== "up");
 	const auth = authLine(Boolean(authorization), instance?.authHeader, servers);
-	const fix = servers.map(fixOf).find((line) => line !== undefined);
+	const fix = servers.map(fixOf).find((lines) => lines !== undefined);
 	const authFix =
 		auth === "auth: set here, not in the running bench"
-			? "gbench --stop"
+			? ["gbench --stop", "gbench"]
 			: undefined;
 	return {
 		servers,
@@ -186,7 +196,7 @@ export async function doctor(
 			? { port: instance.port, running: instance.running }
 			: null,
 		anyServerDown,
-		next: [authFix ?? fix ?? "gbench"],
+		next: authFix ?? fix ?? ["gbench"],
 	};
 }
 

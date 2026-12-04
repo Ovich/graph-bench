@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { nextReachability, type Reachability } from "./reachability";
 
 test("silent under 5 s since the last answer is reloading, 5 s or more is can't reach, an answer is up", () => {
-	let state: Reachability = { kind: "up" };
+	let state: Reachability = { kind: "up", answeredAt: 10_000 };
 	const seen: string[] = [];
 	for (const [outcome, at] of [
 		["silent", 10_000],

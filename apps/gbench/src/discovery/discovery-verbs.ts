@@ -15,7 +15,11 @@ import {
 } from "./consts";
 import { unreachableWords } from "./unreachable-words";
 
-const credentialsNext = ["gbench --stop", "gbench"];
+/** D13: the variable set in the shell that starts the bench, then the bench restarted (R9). */
+const credentialsNext = [
+	`set ${AUTH_ENV} in this shell, then: gbench --stop`,
+	"gbench",
+];
 
 function answerOf(
 	context: InstanceContext,
@@ -150,8 +154,7 @@ function stateWords(server: ServerView): string {
 		case "reloading":
 			return "reloading";
 		case "cant-reach":
-			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console
-  if your server moved: gbench attach <graph_id> <its new URL>`;
+			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console`;
 		case "unhealthy":
 			return unreachableWords.unhealthy;
 		case "needs-credentials":
@@ -167,10 +170,18 @@ function fixesOf(server: ServerView): string[] {
 		case "needs-credentials":
 			return credentialsNext;
 		case "cant-reach":
-		case "unhealthy":
+			// D12, D15: the re-attach as a runnable line, the moved server as a hint (R7)
 			return server.graphs[0]
-				? [`gbench attach ${server.graphs[0].graphId} ${server.url}`]
+				? [
+						`gbench attach ${server.graphs[0].graphId} ${server.url}`,
+						"if your server moved: the same with its new URL",
+					]
 				: [`gbench doctor --url ${server.url}`];
+		case "unhealthy":
+			// a restart is the fix; the bench sees it come back by itself (R6)
+			return [
+				`restart your server at ${server.url} in its project, then: gbench`,
+			];
 	}
 }
 
@@ -208,18 +219,15 @@ export const briefVerb: VerbHandler = async (context, request) => {
 				0,
 				{ servers: [] },
 			);
-	} else {
-		await Promise.all(
-			discovery.serverUrls().map((known) => discovery.check(known)),
-		);
 	}
+	// the states are the watch's own (R4): the brief checks nothing itself
 	const servers = discovery.view();
-	const fix = servers.flatMap(fixesOf)[0];
+	const fixes = servers.map(fixesOf).find((lines) => lines.length > 0);
 	const firstGraph = servers
 		.flatMap((server) => server.graphs.map((graph) => graph.graphId))
 		.sort()[0];
-	const next = fix
-		? [fix]
+	const next = fixes
+		? fixes
 		: firstGraph
 			? [`gbench run ${firstGraph} --input '@example'`]
 			: [];

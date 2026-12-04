@@ -64,3 +64,31 @@ test("a second server serving an attached graph_id attaches its other graphs and
 		refused: [{ graphId: "review_js", attachedFrom: "http://127.0.0.1:4191" }],
 	});
 });
+
+test("a server recorded down that answers after the instance restarts reads up, its graphs re-read and unmarked (R1)", async () => {
+	scratchAgentServer(4193, ["review_js", "late_js"]);
+	const url = "http://127.0.0.1:4193";
+	const records = recordsInMemory();
+	const marks: Array<{ graphId?: string; mark?: unknown }> = [];
+	records.activity.add = (row) => {
+		marks.push({ graphId: row.graphId, mark: row.mark });
+		return marks.length;
+	};
+	records.servers.upsert({ url, language: "js", state: "cant-reach" });
+	records.graphs.upsert({
+		graphId: "review_js",
+		url,
+		language: "js",
+		state: "cant-reach",
+	});
+	const restarted = new AttachedServers(records, {}, () => 0);
+	expect((await restarted.check(url)).kind).toBe("up");
+	expect(
+		records.graphs.list().map((graph) => [graph.graphId, graph.state]),
+	).toEqual([
+		["review_js", "up"],
+		["late_js", "up"],
+	]);
+	expect(marks).toContainEqual({ graphId: "review_js", mark: null });
+	expect(marks).toContainEqual({ graphId: "late_js", mark: "new" });
+});

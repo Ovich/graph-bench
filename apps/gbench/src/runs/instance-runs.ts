@@ -109,6 +109,7 @@ export class InstanceRuns {
 			graphId: run.graphId,
 			run: run.name,
 			text: `run ${run.graphId}/${run.name} started`,
+			mark: "running",
 		});
 		const rest: AsyncIterable<StreamPart> = {
 			[Symbol.asyncIterator]: () => iterator,
@@ -299,6 +300,7 @@ export class InstanceRuns {
 			graphId,
 			run: name,
 			text: `outside run ${graphId}/${name} started by ${startedBy}`,
+			...(ended ? {} : { mark: "running" as const }),
 		});
 		const followed: FollowedRun = {
 			graphId,
