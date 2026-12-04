@@ -23,7 +23,7 @@ async function readJson<T>(path: string): Promise<T | { problem: string }> {
 const isProblem = (value: unknown): value is { problem: string } =>
 	typeof value === "object" && value !== null && "problem" in value;
 
-/** `structureKey` changes when the graph's server comes back, so its structure is read again. */
+/** `structureKey` changes when the graph's server comes back or the graph is re-pointed, so its structure is read again. */
 export function useGraphView(
 	graphId: string | undefined,
 	runName: string | undefined,

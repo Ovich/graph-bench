@@ -32,7 +32,8 @@ export function AppShell() {
 		page.shown?.graphId,
 		page.shown?.run,
 		liveSeq,
-		`${shownGraph?.state ?? ""}`,
+		// The structure is read again when the graph's server comes back, moves (a re-point) or changes state (v2-F6).
+		`${shownGraph?.state ?? ""}|${shownGraph?.since ?? ""}|${page.shown ? (serverOf(lastState, page.shown.graphId)?.url ?? "") : ""}`,
 	);
 	const projectName = lastState?.project.name ?? "";
 	const opened = useOpenedPlace();
