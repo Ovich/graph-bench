@@ -144,6 +144,10 @@ export interface RunSummary {
 	 * Null when none was. The CLI's line: "calls after <after> read from its state: the bench was down while it ran".
 	 */
 	readFromState: { after: string | null } | null;
+	/** The run's cost in dollars, null when no call is priced (cost-cache#D19); absent until composed. */
+	cost?: number | null;
+	/** The share of the run's input read from the cache, 0 to 1, null with no input reported (cost-cache#D19). */
+	readShare?: number | null;
 }
 
 export interface RunTask {
@@ -270,6 +274,14 @@ export interface CallRow {
 	/** The row's tags: `tool_use <name>` for each tool it asked for. */
 	tags: string[];
 	error?: string;
+	/** A model call's tokens read from the cache (cost-cache#D19, #D21); absent for a tool or a custom row. */
+	read?: number | null;
+	/** A model call's tokens written to the cache. */
+	written?: number | null;
+	/** A model call's cost in dollars, null when not priced (its why in `CallDetail.costWhy`). */
+	cost?: number | null;
+	/** A model call's cache outcome (cost-cache#D15), null for a tool or a custom row. */
+	outcome?: Outcome | null;
 	/** A tool's output or a custom event's data, cut, for the row. */
 	preview?: string;
 	source: CallSource;
@@ -320,6 +332,14 @@ export interface CallDetail {
 	/** `usage_metadata` and `response_metadata.usage`, as stored. */
 	usage?: unknown;
 	responseUsage?: unknown;
+	/** The cache write's split, or "not reported" (cost-cache#D21); null with no usage. */
+	split?: Usage["split"] | null;
+	/** Why the call read, wrote or did not (cost-cache#D15); null when not followed live or a read. */
+	cause?: Cause | null;
+	/** Why the call has no cost, when it has none. */
+	costWhy?: CallCost["why"];
+	/** Where the output count came from (cost-cache#D10): "provider" when the stream's count was over. */
+	outputFrom?: Usage["outputFrom"];
 }
 
 // The calls' rules, decided once (calls plan §9): every reader of a row asks these, never its kind or state strings.
@@ -353,3 +373,208 @@ export function callNumberOf(n: number): string {
  * state for, so it has no calls to read; `pending` another client's run still running, its calls read when it ends.
  */
 export type CallsFrom = "stream" | "state" | "no-state" | "pending";
+
+// ---------- usage, cost and cache (cost-cache#D10, #D15–#D21) ----------
+
+/** A call's usage, read by its shape whatever path gave it (cost-cache §3 chat-events, #D10). */
+export interface Usage {
+	/** The whole input as reported (`input_tokens`): plain + read + written. */
+	input: number | null;
+	read: number;
+	written: number;
+	plain: number;
+	output: number;
+	/** The write's split, or not reported (Python streamed). */
+	split: { fiveMin: number; oneHour: number } | "not reported";
+	/** The provider's `inference_geo`, when it gives it. */
+	inferenceGeo: string | null;
+	/** `none`: no usage at all (a graph that keeps only parsed output). */
+	reported: "whole" | "none";
+	/** `provider` only where the stream's output was over-counted (cost-cache#D10). */
+	outputFrom: "usage" | "provider";
+}
+
+/** Why a call has no cost (cost-cache §6). */
+export type CostWhy =
+	| "no price"
+	| "no usage"
+	| "no usage in state"
+	| "model not in state";
+
+/** A call's cost (cost-cache §3 cost). */
+export interface CallCost {
+	/** Dollars, null when not priced. */
+	cost: number | null;
+	why?: CostWhy;
+	/** The price tier: 2 when the prompt is over the model's second-tier threshold. */
+	tier: 1 | 2;
+	/** 1.1 when `inferenceGeo` is `us`. */
+	geo: 1 | 1.1;
+	/** A write priced as 5 min writes because its split was not reported. */
+	splitNotReported: boolean;
+}
+
+/** One node's line of `RunCost.perNode`. */
+export interface NodeCost {
+	/** The node path from the root, `["research", "think"]`. */
+	path: string[];
+	calls: number;
+	/** Dollars, null when none of its calls is priced. */
+	cost: number | null;
+	/** Its share of the run's cost, 0 to 1 (D34). */
+	share: number;
+	read: number;
+	written: number;
+	plain: number;
+	output: number;
+}
+
+/** `GET /api/runs/:graphId/:run/cost` (cost-cache#D19, #D20). */
+export interface RunCost {
+	/** Dollars; 0 for a run with no call; null when no call is priced (D34). */
+	cost: number | null;
+	calls: number;
+	/** How many calls had no price. */
+	notPriced: number;
+	input: number;
+	output: number;
+	/** Share of the input read from the cache, 0 to 1; null with no input. */
+	readShare: number | null;
+	/** An outside run, its usage read from its thread's state. */
+	fromState: boolean;
+	/** Costliest first. */
+	perNode: NodeCost[];
+}
+
+/** A call's cache outcome, from its usage alone (cost-cache#D15). */
+export type Outcome =
+	| "read"
+	| "written"
+	| "plain"
+	| "double write"
+	| "failed"
+	| "no usage";
+
+export const OUTCOMES: readonly Outcome[] = [
+	"read",
+	"written",
+	"plain",
+	"double write",
+	"failed",
+	"no usage",
+];
+
+/** Why a call read, wrote or did not (cost-cache §3 cache, #D15), verbatim. */
+export type Cause =
+	| "first write of this prefix"
+	| "an earlier block changed"
+	| "the prefix expired"
+	| "a parallel call wrote the same prefix"
+	| "no marker"
+	| "markers set below LangChain: not visible"
+	| "below the model's minimum"
+	| "unexplained";
+
+export const CAUSES: readonly Cause[] = [
+	"first write of this prefix",
+	"an earlier block changed",
+	"the prefix expired",
+	"a parallel call wrote the same prefix",
+	"no marker",
+	"markers set below LangChain: not visible",
+	"below the model's minimum",
+	"unexplained",
+];
+
+/** One block of a call's request, in API order, for its cache bar; no text (cost-cache#D20). */
+export interface CacheBlock {
+	/** As `Block.address`: `system[0]`, `messages[2].content[0]`. */
+	address: string;
+	role: Block["role"];
+	type: Block["type"];
+	/** Characters: the bar's width is drawing only, never a token count. */
+	chars: number;
+}
+
+/** A `cache_control` part found in the call's request (cost-cache#D14, #D17). */
+export interface Marker {
+	/** The index in `CacheCall.blocks` of the block the prefix ends with. */
+	block: number;
+	ttl: "5m" | "1h";
+}
+
+/** When a call ran, ms from the run's start (cost-cache#D5, G3-D16): sent · prompt read · thinking · answering · ended. */
+export interface Timing {
+	sentMs: number;
+	/** The first chunk: the prompt read. */
+	firstContentMs?: number;
+	firstThinkingMs?: number;
+	/** The first text: answering. */
+	firstTextMs?: number;
+	/** Absent while the call still answers. */
+	endedMs?: number;
+}
+
+/** A parallel double write (cost-cache#D16). */
+export interface DoubleWrite {
+	/** The group's calls, first sent first (`0002`); the first kept `written`. */
+	calls: string[];
+	/** The tokens each wrote, the first's write. */
+	prefixTokens: number;
+	/** The sum of the later calls' writes. */
+	writtenTwice: number;
+	/** Their writes' cost, null when not priced. */
+	cost: number | null;
+	/** "gate the second call until the first has begun". */
+	fix: string;
+}
+
+/** A cache rule a call's visible markers break (cost-cache#D17). */
+export type CacheRule =
+	| "more than four markers"
+	| "a 1h marker after a 5m one"
+	| "a marker past the 20-block lookback";
+
+export interface RuleBroken {
+	call: string;
+	rule: CacheRule;
+	/** What was found, short: `five markers`. */
+	found: string;
+}
+
+/** One model call on the Cache tool (cost-cache §3 cache). */
+export interface CacheCall {
+	/** `0001`. */
+	call: string;
+	/** The node path from the root, for the node filter. */
+	path: string[];
+	state: CallState;
+	outcome: Outcome;
+	cause: Cause | null;
+	/** As reported; `input` null with no usage. */
+	input: number | null;
+	read: number;
+	written: number;
+	plain: number;
+	/** Empty for an outside run (not followed live). */
+	blocks: CacheBlock[];
+	markers: Marker[];
+	/** Null for an outside run. */
+	timing: Timing | null;
+	cost: CallCost;
+	split: Usage["split"];
+}
+
+/** `GET /api/runs/:graphId/:run/cache?node=` (cost-cache#D19, #D20): its sums over the calls shown. */
+export interface CacheRun {
+	/** Share of the input read, 0 to 1; null with no input. */
+	share: number | null;
+	read: number;
+	written: number;
+	plain: number;
+	/** False for an outside run: "not followed live: no markers, no cause, no timeline". */
+	followedLive: boolean;
+	calls: CacheCall[];
+	doubleWrites: DoubleWrite[];
+	rulesBroken: RuleBroken[];
+}
