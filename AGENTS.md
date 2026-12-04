@@ -14,19 +14,19 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
 
    **The product map**: each product area and its folder on each side (— where a side has none).
 
-   | Product area | `apps/gbench/src/` | `apps/page/src/` |
-   | --- | --- | --- |
-   | attach and reachability | `discovery/` | — |
-   | runs | `runs/` | `runs/` |
-   | calls | `calls/` | `calls/` |
-   | doctor | `doctor/` | — |
-   | the records | `records/` | — |
-   | the instance | `instance/` | — |
-   | the frame: sidebar, top bar, tools | — | `shell/` |
-   | the graph | — | `graph/` |
-   | what needs the person's attention | — | `attention/` |
-   | the theme | — | `theme/` |
-   | names no product concept | `lib/` | `lib/` |
+   | Product area                       | `apps/gbench/src/` | `apps/page/src/` |
+   | ---------------------------------- | ------------------ | ---------------- |
+   | attach and reachability            | `discovery/`       | —                |
+   | runs                               | `runs/`            | `runs/`          |
+   | calls                              | `calls/`           | `calls/`         |
+   | doctor                             | `doctor/`          | —                |
+   | the records                        | `records/`         | —                |
+   | the instance                       | `instance/`        | —                |
+   | the frame: sidebar, top bar, tools | —                  | `shell/`         |
+   | the graph                          | —                  | `graph/`         |
+   | what needs the person's attention  | —                  | `attention/`     |
+   | the theme                          | —                  | `theme/`         |
+   | names no product concept           | `lib/`             | `lib/`           |
 
 2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, stream), naming nothing of graph-bench's surfaces; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.
 3. **MUST NOT couple graph-bench to the project it attaches to: nothing in the workspace imports `examples/` or `probes/`, and the examples import nothing of the repository.** graph-bench attaches by URL and the Agent Server's API and streams, as LangGraph Studio does; an example that leans on our code proves nothing about a stranger's project.
