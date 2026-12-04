@@ -8,6 +8,7 @@ export interface GraphView {
 	structureProblem?: string;
 	runs: RunSummary[];
 	run?: RunDetail;
+	resumedFrom?: RunDetail["interrupt"];
 }
 
 async function readJson<T>(path: string): Promise<T | { problem: string }> {
@@ -68,11 +69,27 @@ export function useGraphView(
 						`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(name)}`,
 					)
 				: undefined;
+			const shown = run && !isProblem(run) ? run : undefined;
+			// The run before it on the same thread: the interrupt a resume answered (the playback's first position).
+			const earlier = shown
+				? list
+						.slice(list.findIndex((each) => each.name === shown.name) + 1)
+						.find((each) => each.threadId === shown.threadId)
+				: undefined;
+			const earlierDetail = earlier
+				? await readJson<RunDetail>(
+						`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(earlier.name)}`,
+					)
+				: undefined;
 			if (current)
 				setView((held) => ({
 					...held,
 					runs: list,
-					run: run && !isProblem(run) ? run : undefined,
+					run: shown,
+					resumedFrom:
+						earlierDetail && !isProblem(earlierDetail)
+							? earlierDetail.interrupt
+							: undefined,
 				}));
 		})();
 		return () => {

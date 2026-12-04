@@ -144,3 +144,19 @@
 .tl-row .bar.failed {
 	background: var(--err);
 }
+.scrubber {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 8px;
+	font: 12px var(--sans);
+}
+.scrubber input {
+	flex: 1;
+	max-width: 420px;
+	accent-color: var(--acc);
+}
+.scrubber .where {
+	font: 12px var(--mono);
+	color: var(--mute);
+}

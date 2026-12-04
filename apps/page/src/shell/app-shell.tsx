@@ -86,6 +86,7 @@ export function AppShell() {
 							served={view.served}
 							structureProblem={view.structureProblem}
 							run={view.run}
+							resumedFrom={view.resumedFrom}
 						/>
 					</>
 				) : (

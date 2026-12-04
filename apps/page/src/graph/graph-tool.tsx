@@ -1,13 +1,16 @@
 // The Graph tool (see-graph#D26): the graph as its server draws it, the run's nodes lit, the interrupt and the line that resumes it, the task timeline.
 import type { RunDetail } from "@graph-bench/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
 	type GraphPicture,
 	pictureOf,
+	playbackMomentsOf,
 	resumeLineOf,
+	runAtMoment,
 	type ServedGraph,
 } from "./graph-drawing";
 import { type GraphLayout, layoutOf } from "./graph-layout";
+import { PlaybackScrubber } from "./playback-scrubber";
 import { TaskTimeline } from "./task-timeline";
 import "./graph-tool.css";
 
@@ -15,7 +18,35 @@ export function GraphTool(props: {
 	served: ServedGraph | null;
 	structureProblem?: string;
 	run?: RunDetail;
+	/** The interrupt this run resumed, for the playback's position before its first task. */
+	resumedFrom?: RunDetail["interrupt"];
 }) {
+	const moments = useMemo(
+		() => (props.run ? playbackMomentsOf(props.run) : []),
+		[props.run],
+	);
+	const [position, setPosition] = useState<number | null>(null);
+	const runKey = props.run ? `${props.run.graphId}/${props.run.name}` : "";
+	// A new run is shown as it stands now; a scrubbed position stays while the same run refreshes.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the run shown changes.
+	useEffect(() => setPosition(null), [runKey]);
+	const atEnd = position === null || position >= moments.length - 1;
+	const shownRun =
+		props.run && !atEnd
+			? runAtMoment(props.run, moments[position] ?? 0, props.resumedFrom)
+			: props.run;
+	const states = useMemo(
+		() =>
+			props.served && shownRun
+				? new Map(
+						pictureOf(props.served, shownRun).nodes.map((node) => [
+							node.id,
+							node.state,
+						]),
+					)
+				: undefined,
+		[props.served, shownRun],
+	);
 	const [laid, setLaid] = useState<{
 		layout: GraphLayout;
 		picture: GraphPicture;
@@ -39,7 +70,15 @@ export function GraphTool(props: {
 		);
 	return (
 		<div className="graph-tool" data-testid="graph-tool">
-			{props.run && <InterruptPanel run={props.run} />}
+			{shownRun && <InterruptPanel run={shownRun} />}
+			{props.run && moments.length > 1 && (
+				<PlaybackScrubber
+					run={props.run}
+					moments={moments}
+					position={position ?? moments.length - 1}
+					onMove={setPosition}
+				/>
+			)}
 			{laid && laid.picture.stale.length > 0 && (
 				<div className="banner" data-testid="stale-structure">
 					structure may be stale: restart your server. This run's{" "}
@@ -52,7 +91,7 @@ export function GraphTool(props: {
 				</div>
 			)}
 			{laid ? (
-				<GraphPictureSvg layout={laid.layout} />
+				<GraphPictureSvg layout={laid.layout} states={states} />
 			) : (
 				<div className="empty">drawing the graph…</div>
 			)}
@@ -93,7 +132,10 @@ function InterruptPanel(props: { run: RunDetail }) {
 	);
 }
 
-function GraphPictureSvg(props: { layout: GraphLayout }) {
+function GraphPictureSvg(props: {
+	layout: GraphLayout;
+	states?: Map<string, string | undefined>;
+}) {
 	const { layout } = props;
 	const margin = 12;
 	return (
@@ -124,7 +166,7 @@ function GraphPictureSvg(props: { layout: GraphLayout }) {
 				.map((node) => (
 					<g
 						key={node.id}
-						className={`subgraph ${node.state ?? ""}`}
+						className={`subgraph ${(props.states ? props.states.get(node.id) : node.state) ?? ""}`}
 						data-node={node.id}
 					>
 						<rect
@@ -152,9 +194,11 @@ function GraphPictureSvg(props: { layout: GraphLayout }) {
 				.map((node) => (
 					<g
 						key={node.id}
-						className={`node ${node.isTerminal ? "term" : ""} ${node.state ?? ""} ${node.fromRun ? "from-run" : ""}`}
+						className={`node ${node.isTerminal ? "term" : ""} ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${node.fromRun ? "from-run" : ""}`}
 						data-node={node.id}
-						data-state={node.state ?? "idle"}
+						data-state={
+							(props.states ? props.states.get(node.id) : node.state) ?? "idle"
+						}
 					>
 						<rect
 							x={node.x}

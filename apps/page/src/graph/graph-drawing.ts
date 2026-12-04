@@ -131,3 +131,58 @@ export function resumeLineOf(run: RunDetail): string | undefined {
 		? `answer it: gbench resume ${thread} --value <your answer>`
 		: `gbench resume ${thread}`;
 }
+
+/** The moments a run can be scrubbed to (see-graph#D26): before its first task, each task's start, its end. */
+export function playbackMomentsOf(run: RunDetail): number[] {
+	const starts = [
+		...new Set(run.tasks.map((task) => new Date(task.startedAt).getTime())),
+	].sort((a, b) => a - b);
+	const first = starts[0];
+	if (first === undefined) return [];
+	const lastSeen = Math.max(
+		...run.tasks.map((task) =>
+			new Date(task.endedAt ?? task.startedAt).getTime(),
+		),
+		run.endedAt ? new Date(run.endedAt).getTime() : 0,
+	);
+	return [
+		first - 1,
+		...starts,
+		Math.max(lastSeen, (starts[starts.length - 1] ?? first) + 1),
+	];
+}
+
+/** The run as it stood at `moment`: tasks started by then, ended only if they had; before its first task, the interrupt it resumed. */
+export function runAtMoment(
+	run: RunDetail,
+	moment: number,
+	resumedFrom?: RunDetail["interrupt"],
+): RunDetail {
+	const ended =
+		run.endedAt !== undefined && new Date(run.endedAt).getTime() <= moment;
+	const lastMoment = playbackMomentsOf(run).at(-1);
+	if (ended || (lastMoment !== undefined && moment >= lastMoment)) return run;
+	const tasks = run.tasks
+		.filter((task) => new Date(task.startedAt).getTime() <= moment)
+		.map((task) =>
+			task.endedAt && new Date(task.endedAt).getTime() <= moment
+				? task
+				: { ...task, endedAt: undefined, error: undefined },
+		);
+	if (tasks.length === 0 && resumedFrom)
+		return {
+			...run,
+			tasks,
+			status: "interrupted",
+			threadStatus: "interrupted",
+			interrupt: resumedFrom,
+		};
+	return {
+		...run,
+		tasks,
+		status: "running",
+		threadStatus: "busy",
+		interrupt: undefined,
+		error: undefined,
+	};
+}

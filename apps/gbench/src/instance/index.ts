@@ -1,6 +1,7 @@
 // The folder's instance (grounding §3, #D19, #D26): started detached, joined when it runs, stopped by `--stop`.
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
 import { spawn } from "node:child_process";
+import { parse } from "node:path";
 import type {
 	InstancePing,
 	VerbAnswer,
@@ -72,15 +73,21 @@ async function mintLink(record: InstanceRecord): Promise<string> {
 }
 
 /** The command that runs this program again: the binary itself once compiled, else bun and the entry. */
+const isCompiled = () =>
+	Bun.main.includes("$bunfs") || Bun.main.includes("~BUN");
+
 function selfCommand(): string[] {
-	const compiled = Bun.main.includes("$bunfs") || Bun.main.includes("~BUN");
-	return compiled ? [process.execPath] : [process.execPath, Bun.main];
+	return isCompiled() ? [process.execPath] : [process.execPath, Bun.main];
 }
 
 function spawnDetached(canonical: string): number {
 	const [command, ...args] = selfCommand();
 	const child = spawn(command as string, [...args, SERVE_VERB, canonical], {
-		cwd: canonical,
+		// Run from source, Bun bundles the embedded page with asset URLs relative from the page's folder to the working
+		// folder: a project folder elsewhere gives `/../../<folder>/chunk-*.js`, which no route serves, and the page stays
+		// blank (T9). From the drive's root the URL is only `..`s, which the browser folds to `/chunk-*.js`. The served
+		// folder is the argument, never the working folder; the compiled binary embeds its assets either way.
+		cwd: isCompiled() ? canonical : parse(Bun.main).root,
 		detached: true,
 		stdio: "ignore",
 		windowsHide: true,
