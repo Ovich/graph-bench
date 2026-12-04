@@ -120,8 +120,13 @@ function fixOf(server: DoctorServer): string[] | undefined {
 		case "needs-credentials":
 			return credentialsFix;
 		case "graphs-unreadable":
-		case "unreachable":
 			return [`gbench doctor --url ${finding.asked}`];
+		case "unreachable":
+			// v1-F1: never the failing check again; once the server is started, attach it
+			return [
+				"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
+				`gbench attach ${finding.tried[0] ?? finding.asked}`,
+			];
 	}
 }
 
