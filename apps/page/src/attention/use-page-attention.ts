@@ -84,10 +84,12 @@ export function usePageAttention(
 				state.following ? { ...state, following: false } : state,
 			);
 		const onKey = (event: KeyboardEvent) => {
-			const inField =
+			const place =
 				event.target instanceof HTMLInputElement ||
-				event.target instanceof HTMLSelectElement;
-			setPage((state) => Attention.key(state, event.key, inField));
+				event.target instanceof HTMLSelectElement
+					? "field"
+					: "page";
+			setPage((state) => Attention.key(state, event.key, place));
 		};
 		window.addEventListener("pointerdown", pause);
 		window.addEventListener("wheel", pause, { passive: true });

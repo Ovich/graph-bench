@@ -1,6 +1,7 @@
 export {
 	Attention,
 	type AttentionOutcome,
+	type KeyPlace,
 	type PageAddress,
 	type PageState,
 	strongerMark,

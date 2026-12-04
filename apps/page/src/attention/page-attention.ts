@@ -94,8 +94,11 @@ function catchUp(
 }
 
 /** A key the person presses: `f` follows again, to the newest act; any other key pauses, in a field or not (D4, v2-F21). */
-function key(page: PageState, pressed: string, inField: boolean): PageState {
-	if (pressed === FOLLOW_KEY && !inField)
+/** Where a key was pressed: on the page, or typed into a field (an input, the run picker) (c1-F16). */
+export type KeyPlace = "page" | "field";
+
+function key(page: PageState, pressed: string, place: KeyPlace): PageState {
+	if (pressed === FOLLOW_KEY && place === "page")
 		return apply(
 			{ ...page, following: true },
 			page.lastAct ? { goTo: page.lastAct } : {},

@@ -114,16 +114,16 @@ test("a fresh page catching up lands on the newest act, marks kept, an old new m
 });
 
 test.each([
-	["a key in the run picker pauses (v2-F21)", "ArrowDown", true, false],
-	["a key on the page pauses", "j", false, false],
-	["f follows again", "f", false, true],
-	["f typed in a field does not follow", "f", true, false],
-] as const)("%s", (_, pressed, inField, followingAfter) => {
+	["a key in the run picker pauses (v2-F21)", "ArrowDown", "field", false],
+	["a key on the page pauses", "j", "page", false],
+	["f follows again", "f", "page", true],
+	["f typed in a field does not follow", "f", "field", false],
+] as const)("%s", (_, pressed, place, followingAfter) => {
 	expect(
 		Attention.key(
 			{ ...following, lastAct: { graphId: "review_js" } },
 			pressed,
-			inField,
+			place,
 		).following,
 	).toBe(followingAfter && true);
 });
