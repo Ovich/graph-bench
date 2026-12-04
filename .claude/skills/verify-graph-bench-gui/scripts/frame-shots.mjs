@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// frame-shots.mjs <url> <outdir> [--label app] [--widths 1600,1280,900] [--height 900]
+//                 [--themes light,dark] [--theme-attr] [--story "<title>" --step <n>]
+// Opens <url> once (a one-time link is spent here), then for each theme and width:
+// a screenshot <label>-<theme>-<width>.png, horizontal overflow, and per theme the
+// resolved design tokens, the body type and the fonts loaded. Ends with the console
+// errors, page errors and failed requests seen. One JSON line per result on stdout.
+// --theme-attr: also sets <html data-theme> (the prototype switches theme that way).
+// --story/--step: the prototype's stories layer, put at that step, its panel closed.
+// Run from the repository root (Playwright is resolved from the current folder).
+// Bounded: exits 4 after 90 s.
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const LIMIT_MS = 90_000;
+const TOKENS = ["--bg", "--bg2", "--card", "--bar", "--line", "--line2", "--ink", "--mute", "--faint",
+  "--sel", "--hov", "--acc", "--read", "--read-bg", "--written", "--written-bg", "--plain",
+  "--err", "--err-bg", "--ok", "--wait", "--sans", "--mono"];
+
+const argv = process.argv.slice(2);
+const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
+const [url, outdirArg] = argv; // the two positionals come first
+if (!url || !outdirArg || url.startsWith("--") || outdirArg.startsWith("--")) {
+  console.error("usage: frame-shots.mjs <url> <outdir> [--label app] [--widths 1600,1280,900] [--height 900] [--themes light,dark] [--theme-attr] [--story \"<title>\" --step <n>]");
+  process.exit(2);
+}
+const label = opt("label", "app");
+const widths = opt("widths", "1600,1280,900").split(",").map(Number);
+const height = Number(opt("height", "900"));
+const themes = opt("themes", "light,dark").split(",");
+const themeAttr = argv.includes("--theme-attr");
+const story = opt("story");
+const step = Number(opt("step", "1"));
+const outdir = resolve(outdirArg);
+mkdirSync(outdir, { recursive: true });
+
+const out = (o) => console.log(JSON.stringify(o));
+const timer = setTimeout(() => { console.error(`frame-shots: past ${LIMIT_MS / 1000} s, stopped; is the page answering? open ${url} by hand`); process.exit(4); }, LIMIT_MS);
+
+function playwright() {
+  const req = createRequire(join(process.cwd(), "noop.js"));
+  for (const id of ["playwright", "@playwright/test"]) {
+    try { return req(id); } catch {}
+  }
+  for (const sub of ["apps/page"]) {
+    const r = createRequire(join(process.cwd(), sub, "noop.js"));
+    for (const id of ["playwright", "@playwright/test"]) { try { return r(id); } catch {} }
+  }
+  console.error("frame-shots: Playwright not found from this folder; run from the repository root after `bun install` (and `bunx playwright install chromium`)");
+  process.exit(3);
+}
+
+const { chromium } = playwright();
+const browser = await chromium.launch({ headless: !process.env.HEADED });
+try {
+  const ctx = await browser.newContext({ viewport: { width: widths[0], height } });
+  const page = await ctx.newPage();
+  const errors = [], failed = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 300)); });
+  page.on("pageerror", (e) => errors.push(`pageerror: ${String(e.message).slice(0, 300)}`));
+  page.on("requestfailed", (r) => failed.push(`${r.failure()?.errorText ?? "failed"} ${r.url()}`));
+  page.on("response", (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
+
+  const resp = await page.goto(url, { waitUntil: "load", timeout: 30_000 });
+  out({ opened: url, status: resp?.status() ?? null, finalUrl: page.url() });
+
+  if (story) {
+    await page.click("text=stories");
+    await page.locator("#story").getByText(story, { exact: true }).first().click();
+    for (let i = 0; i < step; i++) await page.click("#stnext");
+    await page.click("#stx");
+    out({ story, step, main: (await page.locator("#main").innerText()).slice(0, 200) });
+  }
+
+  for (const theme of themes) {
+    await page.emulateMedia({ colorScheme: theme });
+    if (themeAttr) await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+    await page.evaluate(() => document.fonts.ready);
+    const read = await page.evaluate((names) => {
+      const cs = getComputedStyle(document.documentElement);
+      const body = getComputedStyle(document.body);
+      const loaded = [...document.fonts].filter((f) => f.status === "loaded").map((f) => `${f.family} ${f.weight}`);
+      return {
+        tokens: Object.fromEntries(names.map((n) => [n, cs.getPropertyValue(n).trim()]).filter(([, v]) => v)),
+        body: { font: body.fontFamily, size: body.fontSize, lineHeight: body.lineHeight, color: body.color, background: body.backgroundColor },
+        fontsLoaded: [...new Set(loaded)],
+        dataTheme: document.documentElement.dataset.theme ?? null,
+      };
+    }, TOKENS);
+    out({ theme, ...read });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(150); // one layout settle after a resize, not a wait on the app
+      const file = join(outdir, `${label}-${theme}-${width}.png`);
+      await page.screenshot({ path: file });
+      const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+      out({ theme, width, file, overflowX });
+    }
+  }
+  out({ consoleErrors: errors, failedRequests: failed });
+} finally {
+  await browser.close();
+  clearTimeout(timer);
+}

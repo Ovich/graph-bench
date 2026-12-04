@@ -1,0 +1,25 @@
+# AGENTS.md
+
+Conventions of this repository: the decisions a fresh agent would otherwise guess differently. What a tool enforces lives in the tool (`biome.json`, `tsconfig.json`, the tests); a rule here needs judgment.
+
+A rule may be deviated from at a specific site with a comment beginning `AGENTS EXCEPTION (rule N):` and the reason; without one, deviation is a review finding, and so is a marker whose reason does not hold. A decision made during a session that would pass the `write-conventions` skill's five filters is said in chat before the session ends, and written here only on the person's yes.
+
+## Architecture (context you must not break)
+
+A Bun workspace: `apps/gbench` (the CLI and the instance, one `bun build --compile` binary per OS; a folder's instance listens on 127.0.0.1 at a port in 47100–47599, its realpath hashed, grounding#D19), `apps/page` (the React page the instance embeds and serves), `packages/langgraph` (the Agent Server client), `packages/contracts` (types shared by the instance and the page, `InstanceState` first). `examples/` (plain LangGraph projects) and `probes/` (scripts behind the probe references) sit outside the workspace, Biome, `tsc` and `bun test`.
+
+## Layout
+
+1. **MUST name folders after the product's features, the same name in `apps/gbench/src/` and `apps/page/src/` (`instance/`, `doctor/`, `shell/`, `theme/`, later `attach/`, `runs/`, `calls/`…), each with `index.ts` as its only entry; `lib/` holds only what names no product concept.** Layer folders (`cli/`, `services/`, `utils/`) hide where a feature lives. Plan `grounding#D13`.
+2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, stream), naming nothing of graph-bench's surfaces; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.
+3. **MUST NOT couple graph-bench to the project it attaches to: nothing in the workspace imports `examples/` or `probes/`, and the examples import nothing of the repository.** graph-bench attaches by URL and the Agent Server's API and streams, as LangGraph Studio does; an example that leans on our code proves nothing about a stranger's project.
+
+## Making things
+
+4. **MUST scaffold every project, package and tool with its own CLI (`bun init`, `bun init --react`, `bunx @biomejs/biome init`, `bunx create-playwright`, `langgraph new`), reading its `--help` first, then adjust; never hand-write a scaffold.** A hand-made scaffold drifts from what the tool's makers maintain. Plan `grounding#D8`.
+
+## Running things
+
+5. **MUST bound every wait (a poll, a server start, a `gh run watch`) by a limit that ends in a clear error; no loop on a marker file.** An unbounded wait holds an agent for ever when the thing it waits on crashed.
+6. **MUST stop only processes you started, by their PID; never by name or pattern (`pkill node`, `taskkill /IM bun.exe`).** Several agents and the person's own servers share the machine; a pattern kill takes theirs down.
+7. **MUST NOT write a model key (`ANTHROPIC_API_KEY`, `LANGSMITH_API_KEY`) into any file; read it from the environment, and keep it out of `bun test` and CI.** A committed key is leaked; a test that needs one fails on every clean machine.

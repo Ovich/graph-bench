@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "streamed": "./cache_graph.py:streamed",
+    "unstreamed": "./cache_graph.py:unstreamed"
+  }
+}

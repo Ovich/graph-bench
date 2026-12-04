@@ -1,0 +1,11 @@
+{
+  "node_version": "20",
+  "graphs": {
+    "calls": "./src/agent/call-graphs.ts:calls",
+    "parallel": "./src/agent/call-graphs.ts:parallel"
+  },
+  "dependencies": [
+    "."
+  ],
+  "image_distro": "wolfi"
+}

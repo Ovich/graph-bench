@@ -1,0 +1,11 @@
+{
+  "$schema": "https://langgra.ph/schema.json",
+  "dependencies": [
+    "."
+  ],
+  "graphs": {
+    "chat": "./src/agent/usage_graphs.py:chat",
+    "parsed": "./src/agent/usage_graphs.py:parsed"
+  },
+  "image_distro": "wolfi"
+}

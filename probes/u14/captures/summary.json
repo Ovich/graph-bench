@@ -1,0 +1,313 @@
+{
+  "js": {
+    "studio": {
+      "sent": {
+        "headers": {
+          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+          "origin": "https://smith.langchain.com",
+          "x-probe-starter": "studio"
+        },
+        "metadata": null
+      },
+      "runMetadata": {
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "configurableFromHeaders": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+        "x-probe-starter": "studio"
+      },
+      "configurableKeys": [
+        "assistant_id",
+        "graph_id",
+        "run_id",
+        "thread_id",
+        "user-agent",
+        "x-probe-starter"
+      ],
+      "threadMetadata": {
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      }
+    },
+    "agent": {
+      "sent": {
+        "headers": {
+          "user-agent": "langgraph-sdk-py/0.4.14",
+          "x-probe-starter": "agent"
+        },
+        "metadata": null
+      },
+      "runMetadata": {
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "configurableFromHeaders": {
+        "user-agent": "langgraph-sdk-py/0.4.14",
+        "x-probe-starter": "agent"
+      },
+      "configurableKeys": [
+        "assistant_id",
+        "graph_id",
+        "run_id",
+        "thread_id",
+        "user-agent",
+        "x-probe-starter"
+      ],
+      "threadMetadata": {
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      }
+    },
+    "app": {
+      "sent": {
+        "headers": {
+          "user-agent": "probe-app/1.0",
+          "x-probe-starter": "app"
+        },
+        "metadata": {
+          "started_by": "probe-app"
+        }
+      },
+      "runMetadata": {
+        "created_by": "system",
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "started_by": "probe-app"
+      },
+      "configurableFromHeaders": {
+        "user-agent": "probe-app/1.0",
+        "x-probe-starter": "app"
+      },
+      "configurableKeys": [
+        "assistant_id",
+        "graph_id",
+        "run_id",
+        "thread_id",
+        "user-agent",
+        "x-probe-starter"
+      ],
+      "threadMetadata": {
+        "graph_id": "agent",
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      }
+    }
+  },
+  "py": {
+    "studio": {
+      "sent": {
+        "headers": {
+          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+          "origin": "https://smith.langchain.com",
+          "x-probe-starter": "studio"
+        },
+        "metadata": null
+      },
+      "runMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "configurableFromHeaders": {},
+      "configurableKeys": [
+        "__after_seconds__",
+        "__request_start_time_ms__",
+        "assistant_id",
+        "graph_id",
+        "langgraph_auth_permissions",
+        "langgraph_auth_user",
+        "langgraph_auth_user_id",
+        "langgraph_request_id",
+        "run_id",
+        "thread_id",
+        "user_id"
+      ],
+      "threadMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "graph_id": "agent"
+      }
+    },
+    "agent": {
+      "sent": {
+        "headers": {
+          "user-agent": "langgraph-sdk-py/0.4.14",
+          "x-probe-starter": "agent"
+        },
+        "metadata": null
+      },
+      "runMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "configurableFromHeaders": {},
+      "configurableKeys": [
+        "__after_seconds__",
+        "__request_start_time_ms__",
+        "assistant_id",
+        "graph_id",
+        "langgraph_auth_permissions",
+        "langgraph_auth_user",
+        "langgraph_auth_user_id",
+        "langgraph_request_id",
+        "run_id",
+        "thread_id",
+        "user_id"
+      ],
+      "threadMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "graph_id": "agent"
+      }
+    },
+    "app": {
+      "sent": {
+        "headers": {
+          "user-agent": "probe-app/1.0",
+          "x-probe-starter": "app"
+        },
+        "metadata": {
+          "started_by": "probe-app"
+        }
+      },
+      "runMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "started_by": "probe-app"
+      },
+      "configurableFromHeaders": {},
+      "configurableKeys": [
+        "__after_seconds__",
+        "__request_start_time_ms__",
+        "assistant_id",
+        "graph_id",
+        "langgraph_auth_permissions",
+        "langgraph_auth_user",
+        "langgraph_auth_user_id",
+        "langgraph_request_id",
+        "run_id",
+        "thread_id",
+        "user_id"
+      ],
+      "threadMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "graph_id": "agent"
+      }
+    }
+  },
+  "py-headers": {
+    "studio": {
+      "sent": {
+        "headers": {
+          "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+          "origin": "https://smith.langchain.com",
+          "x-probe-starter": "studio"
+        },
+        "metadata": null
+      },
+      "runMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "configurableFromHeaders": {
+        "x-request-id": "3ac3f479-2be8-49bd-a3e7-3535d809341e",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0",
+        "x-probe-starter": "studio",
+        "origin": "https://smith.langchain.com"
+      },
+      "configurableKeys": [
+        "__after_seconds__",
+        "__request_start_time_ms__",
+        "assistant_id",
+        "graph_id",
+        "langgraph_auth_permissions",
+        "langgraph_auth_user",
+        "langgraph_auth_user_id",
+        "langgraph_request_id",
+        "origin",
+        "run_id",
+        "thread_id",
+        "user-agent",
+        "user_id",
+        "x-probe-starter",
+        "x-request-id"
+      ],
+      "threadMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "graph_id": "agent"
+      }
+    },
+    "agent": {
+      "sent": {
+        "headers": {
+          "user-agent": "langgraph-sdk-py/0.4.14",
+          "x-probe-starter": "agent"
+        },
+        "metadata": null
+      },
+      "runMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca"
+      },
+      "configurableFromHeaders": {
+        "x-request-id": "81ae1aff-9bf5-4e6c-9fab-4a6bd1b831c1",
+        "user-agent": "langgraph-sdk-py/0.4.14",
+        "x-probe-starter": "agent"
+      },
+      "configurableKeys": [
+        "__after_seconds__",
+        "__request_start_time_ms__",
+        "assistant_id",
+        "graph_id",
+        "langgraph_auth_permissions",
+        "langgraph_auth_user",
+        "langgraph_auth_user_id",
+        "langgraph_request_id",
+        "run_id",
+        "thread_id",
+        "user-agent",
+        "user_id",
+        "x-probe-starter",
+        "x-request-id"
+      ],
+      "threadMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "graph_id": "agent"
+      }
+    },
+    "app": {
+      "sent": {
+        "headers": {
+          "user-agent": "probe-app/1.0",
+          "x-probe-starter": "app"
+        },
+        "metadata": {
+          "started_by": "probe-app"
+        }
+      },
+      "runMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "started_by": "probe-app"
+      },
+      "configurableFromHeaders": {
+        "x-request-id": "9ae734ed-96cd-4b3a-96d3-b556eb07b572",
+        "user-agent": "probe-app/1.0",
+        "x-probe-starter": "app"
+      },
+      "configurableKeys": [
+        "__after_seconds__",
+        "__request_start_time_ms__",
+        "assistant_id",
+        "graph_id",
+        "langgraph_auth_permissions",
+        "langgraph_auth_user",
+        "langgraph_auth_user_id",
+        "langgraph_request_id",
+        "run_id",
+        "thread_id",
+        "user-agent",
+        "user_id",
+        "x-probe-starter",
+        "x-request-id"
+      ],
+      "threadMetadata": {
+        "assistant_id": "fe096781-5601-53d2-b2f6-0d3403f7e9ca",
+        "graph_id": "agent"
+      }
+    }
+  }
+}

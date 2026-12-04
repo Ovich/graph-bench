@@ -1,0 +1,96 @@
+/* The prototype v16's resolved tokens, both themes (grounding#D27): its cascade flattened, nothing else of it. */
+@font-face {
+	font-family: "Inter";
+	src: url("./fonts/InterVariable.woff2") format("woff2");
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: "JetBrains Mono";
+	src: url("./fonts/JetBrainsMono-Regular.woff2") format("woff2");
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: "JetBrains Mono";
+	src: url("./fonts/JetBrainsMono-Medium.woff2") format("woff2");
+	font-weight: 500;
+	font-display: swap;
+}
+@font-face {
+	font-family: "JetBrains Mono";
+	src: url("./fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
+	font-weight: 600;
+	font-display: swap;
+}
+
+:root {
+	--sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+	--mono:
+		"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--r: 6px;
+	--rc: 8px;
+}
+
+[data-theme="light"] {
+	--bg: #f4f5f7;
+	--bg2: #fbfbfc;
+	--card: #ffffff;
+	--bar: #fbfbfc;
+	--line: #e6e8ec;
+	--line2: #dcdfe5;
+	--ink: #333a48;
+	--mute: #5d6676;
+	--faint: #5f6776;
+	--sel: #e9edf9;
+	--hov: #eef0f4;
+	--acc: #4b62c4;
+	--read: #2f7556;
+	--read-bg: #e6f1ec;
+	--written: #84601c;
+	--written-bg: #f6eedd;
+	--plain: #9aa1ad;
+	--err: #b04e46;
+	--err-bg: #f7e7e5;
+	--ok: #3d8566;
+	--wait: #996f22;
+	color-scheme: light;
+}
+
+[data-theme="dark"] {
+	--bg: #121519;
+	--bg2: #171a20;
+	--card: #171a20;
+	--bar: #171a20;
+	--line: #22262e;
+	--line2: #2a2f38;
+	--ink: #dde1e8;
+	--mute: #9aa2b0;
+	--faint: #8a92a1;
+	--sel: #1c2236;
+	--hov: #1b1f26;
+	--acc: #8396e6;
+	--read: #6eae92;
+	--read-bg: #18261f;
+	--written: #c4a067;
+	--written-bg: #2a2418;
+	--plain: #3c4350;
+	--err: #cf8a81;
+	--err-bg: #2b1c1b;
+	--ok: #6eae92;
+	--wait: #c4a067;
+	color-scheme: dark;
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	background: var(--bg);
+	color: var(--ink);
+	font: 13px / 1.5 var(--sans);
+}
+
+.mono {
+	font-family: var(--mono);
+}

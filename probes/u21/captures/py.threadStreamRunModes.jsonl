@@ -1,0 +1,3 @@
+{"t":4033,"event":"metadata","data":{"run_id":"01a23e13-e554-7166-bacd-e76d303bf24e","attempt":1}}
+{"t":4036,"event":"values","data":{"messages":[{"content":"Count the words in 'quiet lighthouses guard the bay'.","additional_kwargs":{},"response_metadata":{},"type":"human","name":null,"id":"b5f5417d-956e-4680-a9dd-10ec276b88d5"}]}}
+{"t":6451,"event":"values","data":{"messages":[{"content":"Count the words in 'quiet lighthouses guard the bay'.","additional_kwargs":{},"response_metadata":{},"type":"human","name":null,"id":"b5f5417d-956e-4680-a9dd-10ec276b88d5"}],"plan":"The stub answers in six tokens."}}

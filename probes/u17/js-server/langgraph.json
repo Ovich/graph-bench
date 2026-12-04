@@ -1,0 +1,11 @@
+{
+  "node_version": "20",
+  "graphs": {
+    "static_interrupt": "./src/agent/interrupt-graphs.ts:staticInterrupt",
+    "dynamic_interrupt": "./src/agent/interrupt-graphs.ts:dynamicInterrupt"
+  },
+  "dependencies": [
+    "."
+  ],
+  "image_distro": "wolfi"
+}

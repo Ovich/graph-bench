@@ -1,0 +1,6 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "probe_graph": "./probe_graph.py:graph"
+  }
+}

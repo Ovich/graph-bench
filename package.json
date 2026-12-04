@@ -1,0 +1,21 @@
+{
+	"name": "graph-bench",
+	"type": "module",
+	"private": true,
+	"workspaces": [
+		"apps/*",
+		"packages/*"
+	],
+	"scripts": {
+		"build": "bun run --filter '@graph-bench/page' build && bun build --compile apps/gbench/src/main.ts --outfile dist/gbench",
+		"test": "bun test",
+		"typecheck": "bun run --filter '*' typecheck",
+		"lint": "biome check ."
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.10",
+		"@playwright/test": "^1.65.2",
+		"@types/bun": "latest",
+		"typescript": "^5"
+	}
+}

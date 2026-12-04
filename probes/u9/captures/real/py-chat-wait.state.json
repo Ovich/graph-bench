@@ -1,0 +1,103 @@
+{
+  "values": {
+    "messages": [
+      {
+        "content": "Name one colour.",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "human",
+        "name": null,
+        "id": "73b78d04-78e2-4ecd-9d9d-9c93dbee0deb"
+      },
+      {
+        "content": "Blue.",
+        "additional_kwargs": {},
+        "response_metadata": {
+          "id": "msg_011ChfaTgcGnF7RF2wt144w1",
+          "container": null,
+          "diagnostics": null,
+          "model": "claude-haiku-5-5",
+          "stop_details": null,
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "cache_creation": {
+              "ephemeral_1h_input_tokens": 0,
+              "ephemeral_5m_input_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "inference_geo": "global",
+            "input_tokens": 25,
+            "output_tokens": 6,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard"
+          },
+          "model_name": "claude-haiku-5-5",
+          "model_provider": "anthropic",
+          "finish_reason": "end_turn",
+          "normalized_finish_reason": "stop",
+          "finish_state": "complete"
+        },
+        "type": "ai",
+        "name": null,
+        "id": "lc_run--01a23e03-6ec4-70b6-95d2-1770fc3e4843-0",
+        "tool_calls": [],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 25,
+          "output_tokens": 6,
+          "total_tokens": 31,
+          "input_token_details": {
+            "cache_read": 0,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    ]
+  },
+  "next": [],
+  "tasks": [],
+  "metadata": {
+    "graph_id": "chat",
+    "assistant_id": "eb6db400-e3c8-5d06-a834-015cb89efe69",
+    "user_id": "",
+    "created_by": "system",
+    "run_attempt": 1,
+    "langgraph_version": "1.2.14",
+    "langgraph_api_version": "0.17.1",
+    "langgraph_plan": "enterprise",
+    "langgraph_host": "self-hosted",
+    "langgraph_api_url": "http://127.0.0.1:2124",
+    "run_id": "01a23e03-6b1c-7390-b48c-79fba4e0cc21",
+    "thread_id": "01a23e03-6b1b-74bd-8c31-f274f64319a9",
+    "source": "loop",
+    "step": 1,
+    "parents": {},
+    "langgraph_auth_user_id": "",
+    "langgraph_request_id": "00184252-df6d-46dd-b53b-6ef65ee380d6"
+  },
+  "created_at": "2026-12-03T22:25:42.716912+00:00",
+  "checkpoint": {
+    "checkpoint_id": "1f1ef687-9f89-6b97-8001-5dae7e628e71",
+    "thread_id": "01a23e03-6b1b-74bd-8c31-f274f64319a9",
+    "checkpoint_ns": ""
+  },
+  "parent_checkpoint": {
+    "checkpoint_id": "1f1ef687-997d-6395-8000-7e423bfeb1e2",
+    "thread_id": "01a23e03-6b1b-74bd-8c31-f274f64319a9",
+    "checkpoint_ns": ""
+  },
+  "interrupts": [],
+  "checkpoint_id": "1f1ef687-9f89-6b97-8001-5dae7e628e71",
+  "parent_checkpoint_id": "1f1ef687-997d-6395-8000-7e423bfeb1e2"
+}

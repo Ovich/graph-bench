@@ -1,0 +1,128 @@
+// The instance's server (grounding#D9, #D12, #D20): the embedded page behind a one-time link and its session,
+// `GET /api/state`, and the CLI's own routes behind the instance's secret. 127.0.0.1 only.
+import { basename } from "node:path";
+import type { InstanceState } from "@graph-bench/contracts";
+import pageHtml from "@graph-bench/page/src/index.html";
+import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
+import packageJson from "../../package.json";
+import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
+
+export interface PageServerOptions {
+	folder: string;
+	port: number;
+	secret: string;
+	/** Called once the stop route has answered. */
+	onStopAsked: () => void;
+}
+
+const randomToken = () =>
+	Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
+
+export function servePage(options: PageServerOptions) {
+	const { folder, port, secret } = options;
+	const startedAt = new Date().toISOString();
+	/** One-time tokens, each to its expiry; a session lives as long as this process (a restart resumes none). */
+	const unusedTokens = new Map<string, number>();
+	const sessions = new Set<string>();
+	// The bundles are routed under paths no one can guess, and proxied to `/` only with a session.
+	const pagePath = `/__page-${randomToken()}`;
+	const linkUsedPath = `/__link-used-${randomToken()}`;
+	const origin = `http://127.0.0.1:${port}`;
+
+	const hostIsOurs = (request: Request) => {
+		const host = request.headers.get("host");
+		return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
+	};
+	const hasSession = (request: Request) => {
+		// The browser sends every cookie set on 127.0.0.1, other ports' included: ours may come after any of them.
+		const session = (request.headers.get("cookie") ?? "")
+			.split(";")
+			.map((pair) => pair.trim())
+			.find((pair) => pair.startsWith(`${SESSION_COOKIE}=`))
+			?.slice(SESSION_COOKIE.length + 1);
+		return session !== undefined && sessions.has(session);
+	};
+	const fromSecretHolder = (request: Request) =>
+		request.headers.get("authorization") === `Bearer ${secret}`;
+	const bundled = async (path: string, status: number) => {
+		const response = await fetch(`${origin}${path}`);
+		return new Response(response.body, {
+			status,
+			headers: { "content-type": "text/html;charset=utf-8" },
+		});
+	};
+	const refusedHost = () =>
+		new Response("refused: unknown Host", { status: 403 });
+
+	const instanceState = (): InstanceState => ({
+		project: { folder, name: basename(folder) },
+		// Sprint 1 attaches nothing: doctor remembers nothing (grounding#D18), so the instance reports no server.
+		servers: [],
+		instance: { port, startedAt, version: packageJson.version },
+	});
+
+	return Bun.serve({
+		hostname: "127.0.0.1",
+		port,
+		development: false,
+		routes: {
+			[pagePath]: pageHtml,
+			[linkUsedPath]: linkUsedHtml,
+			"/": (request) => {
+				if (!hostIsOurs(request)) return refusedHost();
+				const token = new URL(request.url).searchParams.get("t");
+				if (token !== null) {
+					const expiry = unusedTokens.get(token);
+					unusedTokens.delete(token);
+					if (expiry === undefined || expiry < Date.now())
+						return bundled(linkUsedPath, 401);
+					const session = randomToken();
+					sessions.add(session);
+					return new Response(null, {
+						status: 302,
+						headers: {
+							location: "/",
+							"set-cookie": `${SESSION_COOKIE}=${session}; HttpOnly; SameSite=Strict; Path=/`,
+						},
+					});
+				}
+				return hasSession(request)
+					? bundled(pagePath, 200)
+					: bundled(linkUsedPath, 401);
+			},
+			"/api/state": (request) => {
+				if (!hostIsOurs(request)) return refusedHost();
+				if (!hasSession(request))
+					return new Response("no session", { status: 401 });
+				return Response.json(instanceState());
+			},
+			"/_instance/ping": (request) => {
+				if (!fromSecretHolder(request))
+					return new Response(null, { status: 401 });
+				return Response.json({ folder, pid: process.pid });
+			},
+			"/_instance/link": {
+				POST: (request) => {
+					if (!fromSecretHolder(request))
+						return new Response(null, { status: 401 });
+					const token = randomToken();
+					unusedTokens.set(token, Date.now() + LINK_LIFETIME_MS);
+					return Response.json({ link: `${origin}/?t=${token}` });
+				},
+			},
+			"/_instance/stop": {
+				POST: (request) => {
+					if (!fromSecretHolder(request))
+						return new Response(null, { status: 401 });
+					setTimeout(options.onStopAsked, 50);
+					return Response.json({ stopping: true });
+				},
+			},
+		},
+		fetch(request) {
+			return hostIsOurs(request)
+				? new Response("not found", { status: 404 })
+				: refusedHost();
+		},
+	});
+}
