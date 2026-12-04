@@ -17,6 +17,11 @@ export function interruptWords(
 export const THREAD_GONE_WORDS =
 	"ended: its thread is gone from the server, kept as far as seen";
 
+/** A run whose thread the server no longer has (v3-F10). */
+export function threadGone(run: { threadStatus?: string | null }): boolean {
+	return run.threadStatus === "gone";
+}
+
 /** v3-F15: where a bench run ran, as a sentence. */
 export function ranInWords(worktree: string, commit: string): string {
 	return commit === NOT_A_GIT_REPOSITORY

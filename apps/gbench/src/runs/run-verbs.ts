@@ -17,6 +17,7 @@ import type { Records } from "../records";
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
+import { gbenchLine } from "../lib/command-lines";
 import { closestName } from "../lib/verb-table";
 import {
 	RUN_WAIT_S,
@@ -31,13 +32,13 @@ import {
 	type StartedRun,
 } from "./folder-runs";
 import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
-import { fileHint, gbenchLine } from "./next-lines";
+import { fileHint } from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 import { interruptWords } from "./run-words";
 
-/** A graph_id the records know, or a refusal with did-you-mean (PD42). */
-function knownGraph(
+/** A graph_id the records know, or the one "no graph … attached" refusal with did-you-mean (PD42, v3-F2). */
+export function knownGraph(
 	runs: FolderRuns,
 	context: InstanceContext,
 	kind: string,

@@ -1,6 +1,7 @@
 // The 11 verbs of the product design §3.10 (#1109, PD103: no `env`); those not built yet name their sprint (grounding#D21).
 // A verb is parsed by its row (see-graph#D39): the seat that builds a verb edits only that verb's row.
 import type { VerbName } from "@graph-bench/contracts";
+import { shellValue } from "./command-lines";
 
 /** `switch` takes no value; `text` takes the next argument. */
 type FlagKind = "switch" | "text";
@@ -176,9 +177,6 @@ function unknownFlag(entry: VerbEntry, typed: string): CommandRefusal {
 	};
 }
 
-/** A value starting with `@` single-quoted, so PowerShell does not splat it (D15). */
-const shellWord = (word: string) => (word.startsWith("@") ? `'${word}'` : word);
-
 /** A flag that belongs to another verb (v3-F8: `run … --for 5` is `wait`'s): did-you-mean that verb, on the same target. */
 function flagOfAnotherVerb(
 	entry: VerbEntry,
@@ -203,9 +201,9 @@ function flagOfAnotherVerb(
 	const line = [
 		"gbench",
 		owner.verb,
-		...(address ? [shellWord(address)] : []),
+		...(address ? [shellValue(address)] : []),
 		`--${name}`,
-		...(value ? [shellWord(value)] : []),
+		...(value ? [shellValue(value)] : []),
 	].join(" ");
 	return {
 		refused: `--${name} belongs to gbench ${owner.verb}: did you mean ${line}?`,

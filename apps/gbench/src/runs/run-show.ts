@@ -8,12 +8,12 @@ import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
-import { closestName } from "../lib/verb-table";
 import type { Records } from "../records";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
+import { gbenchLine } from "../lib/command-lines";
 import type { RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
@@ -23,13 +23,18 @@ import {
 	SPRINT_OF_FORM,
 } from "./consts";
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
-import { fileHint, gbenchLine } from "./next-lines";
+import { fileHint } from "./next-lines";
 import { runAddressOf } from "./run-names";
-import { inputExampleOf, runOfAddress } from "./run-verbs";
-import { interruptWords, ranInWords, THREAD_GONE_WORDS } from "./run-words";
+import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
+import {
+	interruptWords,
+	ranInWords,
+	THREAD_GONE_WORDS,
+	threadGone,
+} from "./run-words";
 
 function runLine(run: RunRow): string {
-	return `  ${run.graphId}/${run.name}  ${run.threadStatus === "gone" ? "ended (thread gone)" : run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
 }
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
@@ -164,7 +169,7 @@ async function refreshThreadStatus(
 ) {
 	const row = runs.records.runs.get(run);
 	const server = runs.connectionOf(run.graphId);
-	if (!row || !server || row.threadStatus === "gone") return;
+	if (!row || !server || threadGone(row)) return;
 	const thread = await Threads.get(server, row.threadId).catch(() => undefined);
 	if (thread && thread.status !== row.threadStatus)
 		runs.records.runs.update(run, { threadStatus: thread.status });
@@ -197,13 +202,12 @@ function runAnswer(
 			...(byNamespace.get(task.namespace) ?? []),
 			`${task.node}${task.error ? " (failed)" : ""}`,
 		]);
-	const statusWords =
-		row.threadStatus === "gone" ? THREAD_GONE_WORDS : row.status;
+	const statusWords = threadGone(row) ? THREAD_GONE_WORDS : row.status;
 	const duration = row.endedAt
 		? `${((Date.parse(row.endedAt) - Date.parse(row.startedAt)) / 1000).toFixed(1)} s`
 		: "still running";
 	const lines = [
-		`${address}  ${statusWords}  thread ${row.threadId}${row.threadStatus && row.threadStatus !== "gone" ? ` (${row.threadStatus})` : ""}`,
+		`${address}  ${statusWords}  thread ${row.threadId}${row.threadStatus && !threadGone(row) ? ` (${row.threadStatus})` : ""}`,
 		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
 		`duration ${duration}`,
 		...[...byNamespace].map(
@@ -255,29 +259,6 @@ function laterSprintOf(
 		typed,
 	)?.[1];
 	return kind === undefined ? undefined : SPRINT_OF_FORM[kind];
-}
-
-/** A graph form whose graph_id is not attached: the cause as `run` names it, with did-you-mean (v3-F2). */
-function unknownGraphAnswer(
-	runs: FolderRuns,
-	context: InstanceContext,
-	graphId: string,
-): VerbAnswer {
-	const known = runs.records.graphs.list().map((graph) => graph.graphId);
-	const guess = closestName(graphId, known);
-	return answerOf(
-		context,
-		"show",
-		`no graph ${graphId} attached${guess ? `: did you mean ${guess}?` : ""}`,
-		[
-			guess
-				? gbenchLine("show", guess)
-				: known[0]
-					? gbenchLine("show", known[0])
-					: "gbench doctor",
-		],
-		EXIT.refused,
-	);
 }
 
 /** The address a later sprint's form was asked of, shown as it works today (v3-F7). */
@@ -337,8 +318,8 @@ const showAnswer: VerbHandler = async (context, request) => {
 				(await inputExampleAnswer(runs, context, address.graphId))
 			: await graphAnswer(runs, context, address.graphId);
 		if (answer) return answer;
-		if (!runs.records.graphs.get(address.graphId))
-			return unknownGraphAnswer(runs, context, address.graphId);
+		const attached = knownGraph(runs, context, "show", address.graphId);
+		if ("exit" in attached) return attached;
 	}
 	const run = runOfAddress(runs, context, "show", typed);
 	if ("exit" in run) return run;
