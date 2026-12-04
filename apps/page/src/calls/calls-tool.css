@@ -1,0 +1,223 @@
+/* The Calls tool, from the prototype v17's `trace()` and `callDetail`. */
+.calls-tool {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+.calls-tool .ctl {
+	display: flex;
+	gap: 16px;
+	align-items: center;
+	padding: 12px 20px 6px;
+	color: var(--mute);
+	font: 12px var(--sans);
+}
+.calls-tool .seg {
+	display: inline-flex;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	overflow: hidden;
+	background: var(--card);
+}
+.calls-tool .seg button {
+	font: 12px var(--sans);
+	color: var(--mute);
+	background: none;
+	border: 0;
+	padding: 4px 12px;
+	cursor: pointer;
+}
+.calls-tool .seg button + button {
+	border-left: 1px solid var(--line);
+}
+.calls-tool .seg button.on {
+	background: var(--sel);
+	color: var(--ink);
+}
+.calls-tool .ctl input {
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	color: var(--ink);
+	font: 12px var(--mono);
+	padding: 4px 10px;
+	width: 240px;
+}
+.tracet {
+	table-layout: fixed;
+	width: 100%;
+	border-collapse: collapse;
+	font: 13px var(--sans);
+}
+.tracet th {
+	text-align: left;
+	font: 500 11px var(--sans);
+	color: var(--faint);
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--line);
+}
+.tracet td,
+.tracet th {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.tracet td {
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--line);
+	color: var(--ink);
+}
+.tracet tr.exp td {
+	white-space: normal;
+	padding: 0;
+	background: var(--card);
+}
+.tracet td:nth-child(1),
+.tracet td:nth-child(2) {
+	font: 12px var(--mono);
+	color: var(--faint);
+}
+.tracet td:nth-child(3) {
+	font-weight: 500;
+}
+.tracet .r {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.tracet tr.row {
+	cursor: pointer;
+}
+.tracet tr.row:hover {
+	background: var(--hov);
+}
+.tracet tr.row.on {
+	background: var(--sel);
+}
+.tracet tr.row.failed td:nth-child(3) {
+	color: var(--err);
+}
+.tracet tr.grp td {
+	background: var(--bg2);
+	font: 500 12px var(--sans);
+}
+.tg {
+	font: 500 11px / 1 var(--sans);
+	margin-left: 10px;
+	color: var(--faint);
+}
+.tg.read {
+	color: var(--read);
+}
+.tg.err {
+	color: var(--err);
+}
+.tg.waiting {
+	color: var(--wait);
+}
+.tg.tool {
+	color: var(--mute);
+}
+.calls-tool .foot {
+	padding: 8px 20px;
+	font: 12px var(--sans);
+}
+.callv {
+	padding: 16px 18px 22px;
+}
+.callh {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-bottom: 14px;
+	margin-bottom: 14px;
+	border-bottom: 1px solid var(--line);
+}
+.callt {
+	display: flex;
+	gap: 12px;
+	align-items: baseline;
+}
+.callt .mu {
+	color: var(--faint);
+	font-size: 12px;
+}
+.callf {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	font: 12px var(--sans);
+	color: var(--faint);
+}
+.callf b {
+	font: 500 12px var(--mono);
+	color: var(--ink);
+	margin-left: 6px;
+}
+.pcard {
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	padding: 6px 12px;
+	margin-bottom: 14px;
+	font: 12px var(--sans);
+}
+.pcard summary {
+	cursor: pointer;
+	display: flex;
+	gap: 12px;
+	align-items: center;
+}
+.pcard .pt {
+	font-weight: 600;
+}
+.pcard dl {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 4px 16px;
+	margin: 10px 0 4px;
+}
+.pcard dl > div {
+	display: contents;
+}
+.pcard dt {
+	color: var(--faint);
+}
+.pcard dd {
+	margin: 0;
+	font-family: var(--mono);
+}
+.callb h4 {
+	font: 600 11px var(--sans);
+	color: var(--faint);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	margin: 14px 0 6px;
+}
+.xc {
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+}
+.xb + .xb {
+	border-top: 1px solid var(--line);
+}
+.xbh {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 6px 10px;
+	font: 12px var(--sans);
+	color: var(--mute);
+	border-bottom: 1px solid var(--line2);
+}
+.xbh .bp {
+	color: var(--written);
+}
+.xb pre {
+	margin: 0;
+	padding: 8px 10px;
+	font: 12px / 1.5 var(--mono);
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 320px;
+	overflow: auto;
+	color: var(--ink);
+}

@@ -85,7 +85,7 @@ export function AddressField(props: {
 				// biome-ignore lint/a11y/noAutofocus: the field opens on `/` to be typed into at once.
 				autoFocus
 				value={typed}
-				placeholder={`${props.projectName}/<graph_id>/<run>`}
+				placeholder={`${props.projectName}/<graph_id>/<run>/<call>`}
 				aria-label="address"
 				data-testid="address-input"
 				onChange={(event) => {

@@ -1,4 +1,4 @@
-// The run picker (see-graph#D27): a graph's runs, newest first, each with who started it.
+// The run picker (see-graph#D27, calls#D22): in the top bar, a graph's runs, newest first, each with its calls, its end and who started it.
 import type { RunSummary } from "@graph-bench/contracts";
 
 const timeOf = (iso: string) =>
@@ -32,7 +32,7 @@ export function RunPicker(props: {
 			>
 				{props.runs.map((run) => (
 					<option key={run.name} value={run.name}>
-						{run.name} · {timeOf(run.startedAt)} ·{" "}
+						{run.name} · {timeOf(run.startedAt)} · {run.calls} calls ·{" "}
 						{run.threadStatus === "interrupted" ? "interrupted" : run.status}
 						{run.byBench ? "" : ` · started by ${run.startedBy}`}
 					</option>

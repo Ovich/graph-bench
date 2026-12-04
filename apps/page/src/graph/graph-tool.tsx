@@ -1,4 +1,4 @@
-// The Graph tool (see-graph#D26): the graph as its server draws it, the run's nodes lit, the interrupt and the line that resumes it, the task timeline.
+// The Graph tool (see-graph#D26): the graph as its server draws it, the run's nodes lit (✓ on those that ran, calls#D22), the interrupt and the line that resumes it, the task timeline beside it from 1280 px.
 import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -92,20 +92,24 @@ export function GraphTool(props: {
 					is missing from today's /graph.
 				</div>
 			)}
-			{props.structureProblem ? (
-				// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
-				<div className="banner" data-testid="graph-unavailable">
-					the graph's structure can't be read now: {props.structureProblem}. The
-					run below is from the records.
+			<div className="graph-split">
+				<div className="graph-pane">
+					{props.structureProblem ? (
+						// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
+						<div className="banner" data-testid="graph-unavailable">
+							the graph's structure can't be read now: {props.structureProblem}.
+							The run below is from the records.
+						</div>
+					) : laid ? (
+						<GraphPictureSvg layout={laid.layout} states={states} />
+					) : (
+						<div className="empty">drawing the graph…</div>
+					)}
 				</div>
-			) : laid ? (
-				<GraphPictureSvg layout={laid.layout} states={states} />
-			) : (
-				<div className="empty">drawing the graph…</div>
-			)}
-			{props.run && props.run.tasks.length > 0 && (
-				<TaskTimeline run={props.run} />
-			)}
+				{props.run && props.run.tasks.length > 0 && (
+					<TaskTimeline run={props.run} />
+				)}
+			</div>
 		</div>
 	);
 }
@@ -230,6 +234,8 @@ function GraphPictureSvg(props: {
 							textAnchor="middle"
 						>
 							{node.isTerminal ? node.label.replaceAll("_", "") : node.label}
+							{(props.states ? props.states.get(node.id) : node.state) ===
+								"ran" && <tspan className="ran-mark"> ✓</tspan>}
 						</text>
 					</g>
 				))}

@@ -4,21 +4,22 @@ import type {
 	GraphServingState,
 	InstanceState,
 } from "@graph-bench/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { usePageAttention } from "../attention";
+import { CallsTool, useRunCalls } from "../calls";
 import { GraphTool, useGraphView } from "../graph";
-import { RunPicker, SummaryStrip } from "../runs";
+import { RunFailedBanner, RunPicker, SummaryStrip } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { AddressField, GraphSwitcher } from "./keyboard-places";
+import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
 import { useBenchConnection } from "./use-bench-connection";
-
 import { useLiveSeq } from "./use-live-seq";
 import { useOpenedPlace } from "./use-opened-place";
 
 import "./app-shell.css";
 
-/** The page's frame as the prototype v17 draws it: top bar, sidebar, the tools, Activity (see-graph#D27). */
+/** The page's frame as the prototype v17 draws it: top bar (tools, run picker), sidebar, the tool shown, Activity (see-graph#D27, calls#D22). */
 export function AppShell() {
 	const liveSeq = useLiveSeq();
 	const { lastState, disconnected } = useBenchConnection(liveSeq);
@@ -42,13 +43,41 @@ export function AppShell() {
 	const shownRun =
 		view.run?.graphId === page.shown?.graphId ? view.run : undefined;
 	const runName = page.shown?.run ?? shownRun?.name;
+	const [tool, setTool] = usePageTool();
+	const openedCall = page.shown?.call;
+	const calls = useRunCalls(page.shown?.graphId, runName, openedCall, liveSeq);
+	// An address naming a call opens it in the Calls tool (calls#D21).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only a newly named call switches the tool.
+	useEffect(() => {
+		if (openedCall) setTool("calls");
+	}, [openedCall]);
+	const pickableRuns =
+		page.shown &&
+		(shownRun || view.runs.every((run) => run.graphId === page.shown?.graphId))
+			? view.runs
+			: [];
 	return (
 		<div className="app" data-testid="app-shell">
 			<TopBar
 				state={lastState}
-				address={[projectName, page.shown?.graphId, runName]
+				address={[projectName, page.shown?.graphId, runName, openedCall]
 					.filter(Boolean)
 					.join("/")}
+				graphName={page.shown?.graphId}
+				tool={tool}
+				onTool={setTool}
+				runPicker={
+					page.shown ? (
+						<RunPicker
+							graphId={page.shown.graphId}
+							runs={pickableRuns}
+							picked={runName}
+							onPick={(run) =>
+								show({ graphId: page.shown?.graphId ?? "", run })
+							}
+						/>
+					) : undefined
+				}
 				following={page.following}
 				onOpenAddress={opened.openAddress}
 				addressField={
@@ -92,19 +121,6 @@ export function AppShell() {
 				)}
 				{page.shown ? (
 					<>
-						<ToolBar
-							graphId={page.shown.graphId}
-							runs={
-								shownRun ||
-								view.runs.every((run) => run.graphId === page.shown?.graphId)
-									? view.runs
-									: []
-							}
-							picked={runName}
-							onPick={(run) =>
-								show({ graphId: page.shown?.graphId ?? "", run })
-							}
-						/>
 						{shownGraph &&
 							shownGraph.state !== undefined &&
 							shownGraph.state !== "up" && (
@@ -115,12 +131,44 @@ export function AppShell() {
 									)}
 								</div>
 							)}
+						{shownRun && <RunFailedBanner run={shownRun} calls={calls.rows} />}
 						{shownRun && <SummaryStrip run={shownRun} />}
-						<GraphTool
-							served={view.served}
-							structureProblem={view.structureProblem}
-							run={shownRun}
-							resumedFrom={view.resumedFrom}
+						<ShownTool
+							tool={tool}
+							graph={
+								<GraphTool
+									served={view.served}
+									structureProblem={view.structureProblem}
+									run={shownRun}
+									resumedFrom={view.resumedFrom}
+								/>
+							}
+							calls={
+								shownRun ? (
+									<CallsTool
+										run={shownRun}
+										rows={calls.rows}
+										opened={calls.opened}
+										openedNumber={openedCall}
+										following={page.following}
+										onOpen={(call) =>
+											show({
+												graphId: shownRun.graphId,
+												run: shownRun.name,
+												call,
+											})
+										}
+									/>
+								) : (
+									<div className="empty" data-testid="calls-no-run">
+										No run of{" "}
+										<span className="m mono">{page.shown.graphId}</span> yet:{" "}
+										<span className="m mono">
+											gbench run {page.shown.graphId} --input '@example'
+										</span>
+									</div>
+								)
+							}
 						/>
 					</>
 				) : (
@@ -214,6 +262,10 @@ function TopBar(props: {
 	onOpenAddress: () => void;
 	theme: string;
 	onToggleTheme: () => void;
+	graphName?: string;
+	tool: PageTool;
+	onTool: (tool: PageTool) => void;
+	runPicker?: ReactNode;
 }) {
 	const projectName = props.state?.project.name ?? "";
 	return (
@@ -223,6 +275,30 @@ function TopBar(props: {
 				<b data-testid="project-name">{projectName}</b>
 				{props.state && <span className="f">:{props.state.instance.port}</span>}
 			</div>
+			{props.graphName && (
+				<div className="name" data-testid="graph-name" title="g: switch graph">
+					{props.graphName}
+				</div>
+			)}
+			{props.graphName && (
+				<div className="tabs" role="tablist">
+					{PAGE_TOOLS.map((each, index) => (
+						<button
+							type="button"
+							role="tab"
+							key={each.tool}
+							aria-selected={props.tool === each.tool}
+							className={props.tool === each.tool ? "tab on" : "tab"}
+							data-testid={`tool-tab-${each.tool}`}
+							onClick={() => props.onTool(each.tool)}
+						>
+							{each.label}
+							<kbd>{index + 1}</kbd>
+						</button>
+					))}
+				</div>
+			)}
+			{props.runPicker}
 			{props.addressField ?? (
 				// biome-ignore lint/a11y/useSemanticElements: the address bar holds the address and opens the field; a button would not hold the text as one.
 				<div
@@ -264,35 +340,29 @@ function TopBar(props: {
 	);
 }
 
-function ToolBar(props: {
-	graphId: string;
-	runs: InstanceState["runs"];
-	picked?: string;
-	onPick: (run: string) => void;
+/** The tool chosen; Cost and Cache come in sprint 4 (calls#D22). */
+function ShownTool(props: {
+	tool: PageTool;
+	graph: ReactNode;
+	calls: ReactNode;
 }) {
-	return (
-		<div className="toolbar">
-			<div className="tabs">
-				<span className="tab on">Graph</span>
-				{["Calls", "Cost", "Cache"].map((tool) => (
-					<span
-						key={tool}
-						className="tab off"
-						aria-disabled="true"
-						title="not built yet"
-					>
-						{tool}
-					</span>
-				))}
-			</div>
-			<RunPicker
-				graphId={props.graphId}
-				runs={props.runs}
-				picked={props.picked}
-				onPick={props.onPick}
-			/>
-		</div>
-	);
+	switch (props.tool) {
+		case "graph":
+			return props.graph;
+		case "calls":
+			return props.calls;
+		case "cost":
+		case "cache":
+			return (
+				<div className="empty" data-testid="tool-later">
+					{props.tool === "cost" ? "Cost" : "Cache"} arrives in sprint 4.
+				</div>
+			);
+		default: {
+			const unknownTool: never = props.tool;
+			throw new Error(`an unknown tool: ${String(unknownTool)}`);
+		}
+	}
 }
 
 function Sidebar(props: {
@@ -339,6 +409,11 @@ function Sidebar(props: {
 							onClick={() => props.onShow(graph.graph_id)}
 						>
 							<span className="gname">{graph.name}</span>
+							{graph.runCount !== undefined && (
+								<span className="c" data-testid="graph-run-count">
+									{graph.runCount}r
+								</span>
+							)}
 							{graph.state && graph.state !== "up" && (
 								<span className="gstate">{graphStateShort[graph.state]}</span>
 							)}

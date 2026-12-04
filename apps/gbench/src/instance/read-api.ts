@@ -66,6 +66,7 @@ function serversOf(records: Records): AgentServerState[] {
 			state: graph.state,
 			since: graph.since,
 			markSources: records.activity.markSeqsOf(graph.graphId),
+			runCount: records.runs.countOf(graph.graphId),
 		});
 		servers.set(graph.url, server);
 	}

@@ -104,6 +104,8 @@ export interface GraphState {
 	since?: string;
 	/** The Activity seqs that mark this graph (see-graph#D28): the page decides the mark. */
 	markSources?: number[];
+	/** How many runs the records hold for it, the sidebar's `3r` (calls#D22). */
+	runCount?: number;
 }
 
 /** `GET /api/graphs/:graphId/structure`: `/assistants/{id}/graph?xray=1` as the server sends it, never stored (see-graph#D6). */

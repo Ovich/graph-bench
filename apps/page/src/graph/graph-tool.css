@@ -167,3 +167,23 @@
 	stroke-dasharray: 5 3;
 	fill: var(--card);
 }
+
+/* Tasks beside the graph from 1280 px wide, below it under that (calls#D22). */
+.graph-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+.graph-pane {
+	min-width: 0;
+	overflow: auto;
+}
+@media (min-width: 1280px) {
+	.graph-split {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		align-items: start;
+	}
+}
+.graph-picture .ran-mark {
+	fill: var(--ok);
+}

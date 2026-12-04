@@ -236,31 +236,43 @@
 .tb .follow.on {
 	color: var(--faint);
 }
-.toolbar {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	padding: 0 20px;
-	border-bottom: 1px solid var(--line);
+/* The tools and the run picker in the top bar (calls#D22). */
+.tb .name {
+	font: 600 13px var(--mono);
+	color: var(--ink);
 }
-.tabs {
+.tb .tabs {
 	display: flex;
 	gap: 2px;
+	padding: 0;
 }
 .tab {
-	padding: 9px 12px 8px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 9px 10px 8px;
 	font: 500 13px var(--sans);
 	color: var(--mute);
+	background: none;
+	border: 0;
 	border-bottom: 2px solid transparent;
+	cursor: pointer;
 }
 .tab.on {
 	color: var(--ink);
 	border-bottom-color: var(--acc);
 }
-.tab.off {
+.tab kbd {
+	font: 10px var(--mono);
 	color: var(--faint);
-	opacity: 0.6;
-	cursor: not-allowed;
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	padding: 0 4px;
+}
+.sb .g .c {
+	margin-left: auto;
+	font: 11px var(--mono);
+	color: var(--faint);
 }
 .sb button.g {
 	display: flex;

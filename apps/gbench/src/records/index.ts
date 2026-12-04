@@ -287,6 +287,13 @@ function readsOf(database: Database, folder: string) {
 					.get(run.graphId, run.name);
 				return row ? runOf(row) : undefined;
 			},
+			/** How many runs one graph has. */
+			countOf: (graphId: string): number =>
+				database
+					.query<{ count: number }, [string]>(
+						"SELECT COUNT(*) AS count FROM runs WHERE graph_id = ?",
+					)
+					.get(graphId)?.count ?? 0,
 			/** Newest first; one graph's when given. */
 			list: (options: { graphId?: string; limit: number }): RunRow[] =>
 				database
