@@ -1,8 +1,14 @@
 // The folder's instance (grounding §3, #D19, #D26): started detached, joined when it runs, stopped by `--stop`.
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
 import { spawn } from "node:child_process";
-import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import type {
+	InstancePing,
+	VerbAnswer,
+	VerbName,
+	VerbRequest,
+} from "@graph-bench/contracts";
 import { waitUntil } from "../lib/bounded-wait";
+import { Records, RecordsTooNew } from "../records";
 import {
 	AUTH_HEADER_VARIABLE,
 	INSTANCE_REQUEST_TIMEOUT_MS,
@@ -27,6 +33,11 @@ import { servePage } from "./page-server";
 export const SERVE_VERB = "__serve-instance";
 
 async function instanceAnswers(record: InstanceRecord): Promise<boolean> {
+	return (await pingOf(record)) !== null;
+}
+
+/** The instance's ping when it answers as this folder's, else null. */
+async function pingOf(record: InstanceRecord): Promise<InstancePing | null> {
 	try {
 		const response = await fetch(
 			`http://127.0.0.1:${record.port}/_instance/ping`,
@@ -35,11 +46,11 @@ async function instanceAnswers(record: InstanceRecord): Promise<boolean> {
 				signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
 			},
 		);
-		if (!response.ok) return false;
-		const ping = (await response.json()) as { folder: string };
-		return ping.folder === record.folder;
+		if (!response.ok) return null;
+		const ping = (await response.json()) as InstancePing;
+		return ping.folder === record.folder ? ping : null;
 	} catch {
-		return false;
+		return null;
 	}
 }
 
@@ -156,12 +167,33 @@ function verbHoldMs(request: VerbRequest): number {
 	return (boundSeconds + VERB_HOLD_MARGIN_S) * 1000;
 }
 
+/** Records from a newer gbench refuse every verb, exit 2 (see-graph#D10); checked before the instance starts on them. */
+function recordsRefusal(folder: string, verb: VerbName): VerbAnswer | null {
+	try {
+		Records.read(canonicalFolder(folder))?.close();
+		return null;
+	} catch (error) {
+		if (!(error instanceof RecordsTooNew)) throw error;
+		return {
+			kind: verb,
+			address: "gbench://",
+			data: { refused: error.message },
+			truncated: false,
+			next: [],
+			text: error.message,
+			exit: 2,
+		};
+	}
+}
+
 /** A verb through the control API (see-graph#D11): starts the instance when none runs, and says so in one line. */
 async function call(
 	folder: string,
 	verb: VerbName,
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
+	const refusal = recordsRefusal(folder, verb);
+	if (refusal) return refusal;
 	const { record, started } = await runningInstance(folder);
 	const response = await fetch(
 		`http://127.0.0.1:${record.port}/_instance/verb/${verb}`,
@@ -214,10 +246,13 @@ async function stop(folder: string): Promise<void> {
 /** Never starts one: what doctor reports. */
 async function read(
 	folder: string,
-): Promise<{ port: number; running: boolean } | null> {
+): Promise<{ port: number; running: boolean; authHeader?: boolean } | null> {
 	const record = readInstanceRecord(canonicalFolder(folder));
 	if (!record) return null;
-	return { port: record.port, running: await instanceAnswers(record) };
+	const ping = await pingOf(record);
+	return ping
+		? { port: record.port, running: true, authHeader: ping.authHeader }
+		: { port: record.port, running: false };
 }
 
 export const Instance = { startOrJoin, call, stop, read };
@@ -226,14 +261,16 @@ export const Instance = { startOrJoin, call, stop, read };
 export function serveInstance(canonical: string): void {
 	const record = readInstanceRecord(canonical);
 	if (!record) throw new Error(`no instance record for ${canonical}`);
+	const clock = () => new Date();
 	const server = servePage({
 		folder: canonical,
 		port: record.port,
 		secret: record.secret,
 		verbContext: {
 			folder: canonical,
-			clock: () => new Date(),
+			clock,
 			authHeader: process.env[AUTH_HEADER_VARIABLE] || undefined,
+			records: Records.open(canonical, { clock }),
 		},
 		onStopAsked: () => {
 			server.stop(true);

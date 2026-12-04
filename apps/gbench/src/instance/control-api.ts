@@ -1,0 +1,31 @@
+// The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
+import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import { type InstanceContext, verbRoutes } from "./verb-routes";
+
+/** The verbs whose answer moves the page (see-graph#D28), when they did not fail or refuse. */
+const actingVerbs = new Set<VerbName>(["attach", "run", "resume"]);
+const actingExits = new Set([0, 3, 6]);
+
+/** `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as the address goes. */
+function addressedGraphAndRun(address: string): {
+	graphId?: string;
+	run?: string;
+} {
+	const [, graphId, run] = address.replace(/^gbench:\/\//, "").split("/");
+	return { graphId: graphId || undefined, run: run || undefined };
+}
+
+export async function answerVerb(
+	context: InstanceContext,
+	verb: VerbName,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const answer = await verbRoutes[verb](context, request);
+	context.records.activity.add({
+		kind: "verb",
+		act: actingVerbs.has(verb) && actingExits.has(answer.exit),
+		...addressedGraphAndRun(answer.address),
+		text: answer.text.split("\n")[0] ?? "",
+	});
+	return answer;
+}

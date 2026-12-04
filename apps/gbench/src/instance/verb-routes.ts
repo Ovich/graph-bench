@@ -1,7 +1,7 @@
 // The control API's route table (see-graph#D39): one line per verb, to the handler its feature exports.
 // A seat that builds a verb's handler replaces its `notYet` here, and nothing else.
-import { basename } from "node:path";
 import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import type { Records } from "../records";
 
 /** What the instance hands every verb's handler. */
 export interface InstanceContext {
@@ -11,6 +11,8 @@ export interface InstanceContext {
 	clock: () => Date;
 	/** `GBENCH_ATTACH_AUTHORIZATION` as the instance read it at its start (see-graph#D13); never stored or printed. */
 	authHeader: string | undefined;
+	/** The folder's records; the instance is their only writer (see-graph#D10). */
+	records: Records;
 }
 
 export type VerbHandler = (
@@ -20,7 +22,7 @@ export type VerbHandler = (
 
 const notYet: VerbHandler = async (context, request) => ({
 	kind: request.verb,
-	address: `gbench://${basename(context.folder)}`,
+	address: `gbench://${context.records.project.name}`,
 	data: { refused: "not yet: sprint 2" },
 	truncated: false,
 	next: ["gbench doctor"],

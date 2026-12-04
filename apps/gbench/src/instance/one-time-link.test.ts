@@ -1,6 +1,12 @@
 // A one-time link sets a session once; used again it gives none (grounding#D9, #D20).
 import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Records } from "../records";
 import { servePage } from "./page-server";
+
+const scratchHome = mkdtempSync(join(tmpdir(), "gbench-link-"));
 
 const port = 4181;
 const secret = "test-secret";
@@ -12,6 +18,10 @@ const server = servePage({
 		folder: import.meta.dir,
 		clock: () => new Date(),
 		authHeader: undefined,
+		records: Records.open(import.meta.dir, {
+			home: scratchHome,
+			clock: () => new Date(),
+		}),
 	},
 	onStopAsked: () => {},
 });

@@ -10,6 +10,7 @@ const featureFoldersByApp: Record<string, string[]> = {
 	"apps/gbench/src": [
 		"lib",
 		"instance",
+		"records",
 		"doctor",
 		"attach",
 		"runs",

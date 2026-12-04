@@ -73,6 +73,9 @@ export type ReachabilityState =
 	| "unhealthy"
 	| "needs-credentials";
 
+/** A graph's state: its server's reachability, or `gone` when its server no longer serves it, kept with its history (see-graph#D12). */
+export type GraphServingState = ReachabilityState | "gone";
+
 export interface AgentServerState {
 	url: string;
 	language: "js" | "python";
@@ -86,7 +89,7 @@ export interface GraphState {
 	graph_id: string;
 	assistant_id: string;
 	name: string;
-	state?: ReachabilityState;
+	state?: GraphServingState;
 	/** When `state` last changed (ISO). */
 	since?: string;
 	/** The Activity seqs that mark this graph (see-graph#D28): the page decides the mark. */

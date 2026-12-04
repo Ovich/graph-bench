@@ -16,3 +16,9 @@ export const VERB_BOUND_MAX_S = 600;
 export const VERB_HOLD_MARGIN_S = 5;
 /** The header that reaches attached servers (see-graph#D13), read from the instance's environment at its start. */
 export const AUTH_HEADER_VARIABLE = "GBENCH_ATTACH_AUTHORIZATION";
+/** The read API's page sizes (see-graph#D25). */
+export const NEWEST_RUNS_SIZE = 20;
+export const ACTIVITY_TAIL_SIZE = 50;
+export const ACTIVITY_PAGE_MAX = 500;
+/** How often the live feed checks the records for a change (see-graph#D25). */
+export const LIVE_CHECK_INTERVAL_MS = 250;

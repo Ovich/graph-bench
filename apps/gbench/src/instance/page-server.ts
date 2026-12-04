@@ -1,9 +1,7 @@
 // The instance's server (grounding#D9, #D12, #D20): the embedded page behind a one-time link and its session,
-// `GET /api/state`, and the CLI's own routes behind the instance's secret. 127.0.0.1 only.
-import { basename } from "node:path";
+// the read API and its live feed (see-graph#D25), and the CLI's own routes behind the instance's secret. 127.0.0.1 only.
 import {
 	type InstancePing,
-	type InstanceState,
 	VERB_NAMES,
 	type VerbName,
 	type VerbRequest,
@@ -12,7 +10,15 @@ import pageHtml from "@graph-bench/page/src/index.html";
 import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
 import packageJson from "../../package.json";
 import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
-import { type InstanceContext, verbRoutes } from "./verb-routes";
+import { answerVerb } from "./control-api";
+import {
+	activityResponse,
+	liveResponse,
+	runDetailResponse,
+	runsResponse,
+	stateOf,
+} from "./read-api";
+import type { InstanceContext } from "./verb-routes";
 
 export interface PageServerOptions {
 	folder: string;
@@ -29,6 +35,7 @@ const randomToken = () =>
 
 export function servePage(options: PageServerOptions) {
 	const { folder, port, secret } = options;
+	const { records } = options.verbContext;
 	const startedAt = new Date().toISOString();
 	/** One-time tokens, each to its expiry; a session lives as long as this process (a restart resumes none). */
 	const unusedTokens = new Map<string, number>();
@@ -63,14 +70,16 @@ export function servePage(options: PageServerOptions) {
 	const refusedHost = () =>
 		new Response("refused: unknown Host", { status: 403 });
 
-	const instanceState = (): InstanceState => ({
-		project: { folder, name: basename(folder) },
-		// Sprint 1 attaches nothing: doctor remembers nothing (grounding#D18), so the instance reports no server.
-		servers: [],
-		instance: { port, startedAt, version: packageJson.version },
-		runs: [],
-		activity: [],
-	});
+	const instance = { port, startedAt, version: packageJson.version };
+	/** A read API route: our Host and a page session, else refused. */
+	const forPage =
+		<R extends Request>(answer: (request: R) => Response) =>
+		(request: R) => {
+			if (!hostIsOurs(request)) return refusedHost();
+			if (!hasSession(request))
+				return new Response("no session", { status: 401 });
+			return answer(request);
+		};
 
 	return Bun.serve({
 		hostname: "127.0.0.1",
@@ -101,11 +110,25 @@ export function servePage(options: PageServerOptions) {
 					? bundled(pagePath, 200)
 					: bundled(linkUsedPath, 401);
 			},
-			"/api/state": (request) => {
-				if (!hostIsOurs(request)) return refusedHost();
-				if (!hasSession(request))
-					return new Response("no session", { status: 401 });
-				return Response.json(instanceState());
+			"/api/state": forPage(() =>
+				Response.json(stateOf({ records, instance })),
+			),
+			"/api/runs": forPage((request) =>
+				runsResponse(records, new URL(request.url)),
+			),
+			"/api/runs/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
+				runDetailResponse(
+					records,
+					request.params.graphId ?? "",
+					request.params.run ?? "",
+				),
+			),
+			"/api/activity": forPage((request) =>
+				activityResponse(records, new URL(request.url)),
+			),
+			"/api/live": (request, server) => {
+				server.timeout(request, 0);
+				return forPage((live: Request) => liveResponse(records, live))(request);
 			},
 			"/_instance/ping": (request) => {
 				if (!fromSecretHolder(request))
@@ -140,7 +163,7 @@ export function servePage(options: PageServerOptions) {
 					server.timeout(request, 0);
 					const verbRequest = (await request.json()) as VerbRequest;
 					return Response.json(
-						await verbRoutes[verb](options.verbContext, verbRequest),
+						await answerVerb(options.verbContext, verb, verbRequest),
 					);
 				},
 			},
