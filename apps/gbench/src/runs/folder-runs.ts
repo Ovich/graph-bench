@@ -96,6 +96,18 @@ export class FolderRuns {
 		return state === "cant-reach" || state === "gone";
 	}
 
+	/** Names given out, recorded or not yet: a bench run waits on its stream before its row exists, while the observer names outside runs. */
+	private readonly givenNames = new Map<string, Set<string>>();
+
+	/** The graph's next `r<n>`, given once: a bench run and an observed one never share it. */
+	newRunName(graphId: string): string {
+		const given = this.givenNames.get(graphId) ?? new Set<string>();
+		const name = nextRunName([...this.namesOf(graphId), ...given]);
+		given.add(name);
+		this.givenNames.set(graphId, given);
+		return name;
+	}
+
 	namesOf(graphId: string): string[] {
 		return this.records.runs
 			.list({ graphId, limit: RUNS_SCAN_MAX })
@@ -173,7 +185,7 @@ export class FolderRuns {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
 		const thread = await Threads.create(server);
-		const name = opts.label ?? nextRunName(this.namesOf(graphId));
+		const name = opts.label ?? this.newRunName(graphId);
 		const stream = RunStream.start(server, thread.thread_id, {
 			assistantId: graphId,
 			input,
@@ -220,7 +232,7 @@ export class FolderRuns {
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
-		const name = nextRunName(this.namesOf(graphId));
+		const name = this.newRunName(graphId);
 		const resumeStart = resumeStartOf(interrupt, value);
 		const stream = RunStream.start(server, threadId, {
 			assistantId: graphId,
@@ -345,7 +357,7 @@ export class FolderRuns {
 				: undefined);
 		if (!graphId || this.discovery.graphRow(graphId)?.url !== url) return;
 		this.knownRunIds.add(run.run_id);
-		const name = nextRunName(this.namesOf(graphId));
+		const name = this.newRunName(graphId);
 		const startedBy = startedByOf(run);
 		const ended = terminal.includes(run.status as RunStatus);
 		this.records.runs.create({
