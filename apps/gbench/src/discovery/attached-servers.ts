@@ -205,6 +205,21 @@ export class AttachedServers {
 			case "read":
 				break;
 		}
+		const refused: Array<{ graphId: string; attachedFrom: string }> = [];
+		const attachable = read.graphs.filter((graph) => {
+			const known = this.graphRow(graph.graph_id);
+			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
+			if (known && known.url !== server.url) {
+				refused.push({ graphId: graph.graph_id, attachedFrom: known.url });
+				return false;
+			}
+			return true;
+		});
+		// D1 (v2-F3): an attach whose every graph is refused attaches nothing, so it records no server either
+		if (attachable.length === 0 && refused.length > 0) {
+			this.reachabilityByUrl.delete(server.url);
+			return { kind: "attached", server, attached: [], refused };
+		}
 		this.records.servers.upsert({
 			url: server.url,
 			language: server.language,
@@ -212,14 +227,8 @@ export class AttachedServers {
 		});
 		const attached: AttachedGraph[] = [];
 		const newlyAttached = new Set<string>();
-		const refused: Array<{ graphId: string; attachedFrom: string }> = [];
-		for (const graph of read.graphs) {
+		for (const graph of attachable) {
 			const known = this.graphRow(graph.graph_id);
-			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
-			if (known && known.url !== server.url) {
-				refused.push({ graphId: graph.graph_id, attachedFrom: known.url });
-				continue;
-			}
 			const row: AttachedGraph = {
 				graphId: graph.graph_id,
 				url: server.url,

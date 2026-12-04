@@ -95,8 +95,13 @@ function attachAnswer(
 			);
 		case "attached": {
 			const url = outcome.server.url;
+			// nothing attached: the refusal leads, and is the Activity's line (v2-F3)
 			const lines = [
-				`attached ${outcome.attached.length} graph${outcome.attached.length === 1 ? "" : "s"} from ${url} (${outcome.server.language})`,
+				...(outcome.attached.length > 0
+					? [
+							`attached ${outcome.attached.length} graph${outcome.attached.length === 1 ? "" : "s"} from ${url} (${outcome.server.language})`,
+						]
+					: []),
 				...outcome.attached.map((graph) => `  ${graph.graphId}  ${graph.url}`),
 				...outcome.refused.map(
 					(graph) =>

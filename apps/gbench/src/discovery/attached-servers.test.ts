@@ -92,3 +92,16 @@ test("a server recorded down that answers after the instance restarts reads up, 
 	expect(marks).toContainEqual({ graphId: "review_js", mark: null });
 	expect(marks).toContainEqual({ graphId: "late_js", mark: "new" });
 });
+
+test("an attach whose every graph is refused records no server (v2-F3)", async () => {
+	scratchAgentServer(4195, ["only_js"]);
+	scratchAgentServer(4196, ["only_js"]);
+	const records = recordsInMemory();
+	const discovery = new AttachedServers(records, {}, () => 0);
+	await discovery.attach("http://127.0.0.1:4195");
+	const refused = await discovery.attach("http://127.0.0.1:4196");
+	expect(refused).toMatchObject({ kind: "attached", attached: [] });
+	expect(records.servers.list().map((server) => server.url)).toEqual([
+		"http://127.0.0.1:4195",
+	]);
+});
