@@ -311,6 +311,12 @@ function Replies(props: {
 	const [find, setFind] = useState("");
 	const [folded, setFolded] = useState(false);
 	const newestFirst = [...props.tries].sort((left, right) => right.n - left.n);
+	const shown = newestFirst.map((tryShown) => {
+		const text = replyTextOf(tryShown, props.mode, props.readPaths);
+		return { tryShown, text, found: foundIn(text, find) };
+	});
+	const total = shown.reduce((sum, each) => sum + each.found.length, 0);
+	const holding = shown.filter((each) => each.found.length > 0).length;
 	return (
 		<section className="xpsec" aria-label="replies">
 			<div className="rphead">
@@ -324,6 +330,12 @@ function Replies(props: {
 					value={find}
 					onChange={(event) => setFind(event.target.value)}
 				/>
+				{find && (
+					<span className="findn" data-testid="replies-find-count">
+						{total} in {holding} of {shown.length}{" "}
+						{shown.length === 1 ? "try" : "tries"}
+					</span>
+				)}
 				<button
 					type="button"
 					className="rpfold"
@@ -334,9 +346,8 @@ function Replies(props: {
 				</button>
 			</div>
 			<div className="xpreplies">
-				{newestFirst.map((tryShown) => {
-					const text = replyTextOf(tryShown, props.mode, props.readPaths);
-					const hit = !find || text.toLowerCase().includes(find.toLowerCase());
+				{shown.map(({ tryShown, text, found }) => {
+					const hit = !find || found.length > 0;
 					return (
 						<details
 							key={tryShown.address}
@@ -344,15 +355,60 @@ function Replies(props: {
 							open={!folded}
 							data-testid="reply"
 							data-status={tryShown.status}
+							data-found={find ? found.length : undefined}
 						>
-							<summary className="xpfacts">{factsOf(tryShown)}</summary>
-							<pre>{text}</pre>
+							<summary className="xpfacts">
+								{factsOf(tryShown)}
+								{find && found.length > 0 && (
+									<span className="findn" data-testid="reply-find-count">
+										{" · "}
+										{found.length} found
+									</span>
+								)}
+							</summary>
+							<pre>
+								<MarkedText text={text} found={found} length={find.length} />
+							</pre>
 						</details>
 					);
 				})}
 			</div>
 		</section>
 	);
+}
+
+/** Where the words are found in a reply, case ignored: each match's start. */
+function foundIn(text: string, words: string): number[] {
+	if (!words) return [];
+	const haystack = text.toLowerCase();
+	const needle = words.toLowerCase();
+	const starts: number[] = [];
+	for (
+		let at = haystack.indexOf(needle);
+		at !== -1;
+		at = haystack.indexOf(needle, at + needle.length)
+	)
+		starts.push(at);
+	return starts;
+}
+
+/** A reply with each found match in a `<mark>`. */
+function MarkedText(props: { text: string; found: number[]; length: number }) {
+	if (props.found.length === 0) return props.text;
+	const { length } = props;
+	const parts: React.ReactNode[] = [];
+	let from = 0;
+	for (const start of props.found) {
+		parts.push(props.text.slice(from, start));
+		parts.push(
+			<mark key={start} data-testid="find-mark">
+				{props.text.slice(start, start + length)}
+			</mark>,
+		);
+		from = start + length;
+	}
+	parts.push(props.text.slice(from));
+	return parts;
 }
 
 /** The try an ask asked: the same variant's try `n`, from its latest resend round before the ask. */

@@ -41,10 +41,23 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		return { exit: ran.status, out: ran.stdout, err: ran.stderr };
 	};
 	try {
-		// A bench started while localhost:2024 serves attaches it first (D40 (4)): research_js is pointed at our URL by name.
-		gbench("attach", url as string);
-		const pointed = gbench("attach", "research_js", url as string);
-		expect(pointed.exit, pointed.out + pointed.err).toBe(0);
+		// A bench with nothing attached tries localhost:2024 at its start (D40 (4)), which may be another's server:
+		// the records hold our server before the bench starts, so it never reaches out there.
+		const recordsEntry = resolve(
+			import.meta.dirname,
+			"../../gbench/src/records",
+		);
+		const seeded = spawnSync(
+			"bun",
+			[
+				"-e",
+				`const { Records } = await import(${JSON.stringify(recordsEntry)}); const records = Records.open(process.cwd(), { home: process.cwd(), clock: () => new Date() }); records.servers.upsert({ url: ${JSON.stringify(url)}, language: "js", state: "up" }); records.close();`,
+			],
+			{ cwd: scratch, encoding: "utf8", timeout: 30_000 },
+		);
+		expect(seeded.status, seeded.stderr).toBe(0);
+		const attached = gbench("attach", url as string);
+		expect(attached.exit, attached.out + attached.err).toBe(0);
 		const ran = JSON.parse(
 			gbench("run", "research_js", "--input", "@example", "--json").out,
 		) as { address: string };
