@@ -2,7 +2,7 @@
 // held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]
 // held-page.mjs look <dir> <png> [--click "<text>" | --click-sel "<css>"] [--key f] [--type "<text>"] [--then <key>]
 //                                [--wheel <px>] [--settle light|dark] [--wait-text "<text>" --within <s>] [--frames <s>]
-//                                [--scheme light|dark] [--width <px>]
+//                                [--scheme light|dark] [--width <px>] [--titles "<css>"] [--shot-sel "<css>"]
 // The paired walk's page: opened once from the link and held open across the walk's steps, so following,
 // marks and "paused · f to follow" are judged on a page never reloaded (a reload is the skeptic's move).
 // open  runs in the background and stays up: one Chromium of its own (persistent profile under <dir>, a CDP port,
@@ -19,7 +19,9 @@
 //       screenshot and prints one JSON line: the URL, the title, the page's text (first 600 characters), the
 //       console errors so far. --scheme and --width apply to this
 //       look only (Chromium drops them when look disconnects); a scheme switch waits for the page to settle as
-//       frame-shots.mjs does. Never reloads, never navigates. Bounded: exits 4 after 30 s.
+//       frame-shots.mjs does. --titles prints the title attribute of each element the selector matches (at most 30:
+//       the tooltips a screenshot cannot show); --shot-sel shoots the first element it matches instead of the page
+//       (a Cache bar and its 1 px marker ticks). Never reloads, never navigates. Bounded: exits 4 after 30 s.
 // Run from the repository root after `bun install` (Playwright is resolved from the current folder).
 import { createRequire } from "node:module";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,7 +30,7 @@ import { join, resolve } from "node:path";
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
 const [mode, a1, a2] = argv;
-const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>]";
+const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>] [--titles \"<css>\"] [--shot-sel \"<css>\"]";
 if (!["open", "look"].includes(mode) || !a1 || !a2 || a1.startsWith("--") || a2.startsWith("--")) { console.error(usage); process.exit(2); }
 if (mode === "open" && Number(opt("cdp", "9333")) === 9222) { console.error("held-page: 9222 is the watched browser's CDP port, shared by other sessions; take another (--cdp 9333)"); process.exit(2); }
 
@@ -108,7 +110,9 @@ if (mode === "open") {
       did.waited = { text: wait, seen: await page.getByText(wait).first().waitFor({ timeout: within }).then(() => true, () => false), ms: Date.now() - t0 };
     }
     if (opt("frames")) did.frames = await page.evaluate(watchFrames, Math.min(Number(opt("frames")), 10) * 1000);
-    await page.screenshot({ path: png });
+    if (opt("titles")) did.titles = await page.locator(opt("titles")).evaluateAll((els) => els.slice(0, 30).map((el) => el.getAttribute("title")));
+    if (opt("shot-sel")) { await page.locator(opt("shot-sel")).first().screenshot({ path: png, timeout: 5_000 }); did.shot = opt("shot-sel"); }
+    else await page.screenshot({ path: png });
     const errors = existsSync(join(dir, "held-console.jsonl")) ? readFileSync(join(dir, "held-console.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
     console.log(JSON.stringify({ png, url: page.url(), title: await page.title(), ...did, text: (await page.locator("body").innerText()).slice(0, 600), errors }));
   } finally {
