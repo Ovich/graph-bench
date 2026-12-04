@@ -13,6 +13,12 @@ const countOf = (value: number | undefined) =>
 const blocksCountOf = (blocks: Block[]) =>
 	`${blocks.length} block${blocks.length === 1 ? "" : "s"}`;
 
+/** The call's model; a state call whose state kept none says so, as its row does (US4, U21, V4-4). */
+const modelOf = (call: CallDetail) =>
+	call.parameters.model ??
+	call.row.model ??
+	(call.row.source === "state" ? "not in state" : "—");
+
 export function CallView(props: { call: CallDetail }) {
 	const { call } = props;
 	const { row } = call;
@@ -23,9 +29,7 @@ export function CallView(props: { call: CallDetail }) {
 			<div className="callh">
 				<div className="callt">
 					<b>{row.path.join(" › ") || row.node}</b>
-					<code className="callmodel">
-						{call.parameters.model ?? row.model ?? "—"}
-					</code>
+					<code className="callmodel">{modelOf(call)}</code>
 					<button
 						type="button"
 						className="pbtn"
@@ -95,7 +99,7 @@ function Fact(props: { name: string; value: string }) {
 function CallParameters(props: { call: CallDetail }) {
 	const { parameters } = props.call;
 	const shown: [string, string][] = [
-		["model", parameters.model ?? "—"],
+		["model", modelOf(props.call)],
 		["provider", parameters.provider ?? "—"],
 		["max_tokens", parameters.maxTokens?.toString() ?? "—"],
 		["temperature", parameters.temperature?.toString() ?? "—"],
