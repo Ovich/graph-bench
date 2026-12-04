@@ -12,6 +12,8 @@ import type { CallsContext } from "./call-fold";
 import { callNumberOf, detailOf, rowOf } from "./call-views";
 import {
 	CHARS_PER_TOKEN,
+	FRAME_MARGIN_CHARS,
+	MIN_BLOCK_CHARS,
 	NOT_IN_STREAM,
 	PREVIEW_CHARS,
 	SHOW_CHARS_DEFAULT,
@@ -259,9 +261,16 @@ function callAnswer({
 	const budget =
 		(options.max ?? SHOW_CHARS_DEFAULT / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
 	const blocks = [...detail.context, ...detail.response];
+	// T8: the frame (header, parameters, each block's header and cut line, the address) taken out first, so the
+	// default line cap never drops a block the call form has budgeted
+	const frame =
+		headerLine(address, detail).length +
+		parametersLine(detail).length +
+		blocks.reduce((sum, block) => sum + blockHeader(block).length + 40, 0) +
+		FRAME_MARGIN_CHARS;
 	const share = Math.max(
-		80,
-		Math.floor(budget / Math.max(1, blocks.length)) - 80,
+		MIN_BLOCK_CHARS,
+		Math.floor((budget - frame) / Math.max(1, blocks.length)),
 	);
 	const cuts: string[] = [];
 	const blockLines = (block: Block) => {
@@ -317,11 +326,16 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 		);
 	const budget =
 		(options.max ?? SHOW_CHARS_DEFAULT / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
-	const left = block.text.length - budget;
+	// T8: the block's text up to the cap, its header, cut line and address left room under it
+	const room = Math.max(
+		MIN_BLOCK_CHARS,
+		budget - blockHeader(block).length - FRAME_MARGIN_CHARS,
+	);
+	const left = block.text.length - room;
 	const text = [
 		blockHeader(block).trim(),
 		left > 0
-			? `${block.text.slice(0, budget)}\ncut: ${left} chars left`
+			? `${block.text.slice(0, room)}\ncut: ${left} chars left`
 			: block.text,
 	].join("\n");
 	return aboutAddress(
@@ -331,7 +345,23 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 				context,
 				"block",
 				text,
-				[showLineOf(address)],
+				[
+					...(left > 0
+						? [
+								showLineOf(
+									`${address}:${blockAddress}`,
+									"--max",
+									String(
+										Math.ceil(
+											(block.text.length + FRAME_MARGIN_CHARS) /
+												CHARS_PER_TOKEN,
+										),
+									),
+								),
+							]
+						: []),
+					showLineOf(address),
+				],
 				EXIT.done,
 				block,
 			),

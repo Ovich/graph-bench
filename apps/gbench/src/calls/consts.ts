@@ -11,3 +11,7 @@ export const CALL_NUMBER_DIGITS = 4;
 export const HISTORY_STATES_MAX = 200;
 /** A call still answering when its run ended without an error (calls#D17). */
 export const END_NOT_SEEN = "its end was not seen by the bench";
+/** What a call's or a block's text gives way to under the cap: its lines' frame, the address and the cap's own notice. */
+export const FRAME_MARGIN_CHARS = 400;
+/** The least of a block's text shown, however many blocks share the cap. */
+export const MIN_BLOCK_CHARS = 80;
