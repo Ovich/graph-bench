@@ -43,7 +43,7 @@ $js = Start-Process cmd.exe -ArgumentList '/c','npx @langchain/langgraph-cli dev
 $py = Start-Process cmd.exe -ArgumentList '/c','uv run langgraph dev --no-browser --port 2025' -WorkingDirectory <examples>\py-graph -RedirectStandardOutput "$S\py.out" -RedirectStandardError "$S\py.err" -WindowStyle Hidden -PassThru; $py.Id | Set-Content "$S\py.pid"
 ```
 
-**Ready** when `/ok` answers, each polled on the address it listens on: JS `http://localhost:2024/ok` → `{"ok":true}` (it listens on `::1` only), **Python `http://127.0.0.1:2025/ok`** → `{"ok":true,"services":{…}}` (it listens on `127.0.0.1` only; `localhost` may try `::1` first). At most 60 s per server, one shell call each (about 6 s in practice); past that, the start is a finding:
+**Ready** when `/ok` answers, each polled on the address it listens on: JS `http://localhost:2024/ok` → `{"ok":true}` (it listens on `::1` only), **Python `http://127.0.0.1:2025/ok`** → `{"ok":true,"services":{…}}` (it listens on `127.0.0.1` only; `localhost` may try `::1` first). `curl` polls it on `127.0.0.1`, but `gbench` names it `http://localhost:2025` (`doctor --url 2025`, `attach 2025`, the records): `localhost` reaches it through its `127.0.0.1` fallback, so that is the host that answered, never a swap. At most 60 s per server, one shell call each (about 6 s in practice); past that, the start is a finding:
 
 ```sh
 ready() { end=$(( $(date +%s) + 60 )); until curl -s -m 2 "$1/ok" | grep -Eq '"ok": ?true'; do [ "$(date +%s)" -ge "$end" ] && { echo "not ready after 60 s: $1" >&2; return 1; }; sleep 1; done; echo "ready $1"; }
