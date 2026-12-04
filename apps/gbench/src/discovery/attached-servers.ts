@@ -290,6 +290,13 @@ export class AttachedServers {
 			state: "up",
 		};
 		this.records.graphs.upsert(row);
+		// D28, D1: a re-point is an attach, its graph an act a following page goes to (v2-F5)
+		this.records.activity.add({
+			kind: "event",
+			act: true,
+			graphId,
+			text: `attached ${graphId} from ${server.url}`,
+		});
 		return { kind: "attached", server, attached: [row], refused: [] };
 	}
 
