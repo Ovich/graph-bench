@@ -28,7 +28,10 @@ function ofRun(context: CostContext, run: RunRow): RunCost {
 /** `--cost`. */
 function show(context: CostContext, run: RunRow): VerbAnswer {
 	const calls = context.records.calls.of(run);
-	return costLensOf(context, run, runCostOf(table(context), calls), calls);
+	const read = table(context);
+	return costLensOf(context, run, runCostOf(read, calls), calls, (call) =>
+		callCostOf(read, call),
+	);
 }
 
 /** Pricing many calls against one reading of the table (cache/ prices a run's calls and its double writes). */

@@ -156,7 +156,7 @@ function rulesOf(entry: ProjectCall): RuleBroken[] {
 		markers.slice(firstFiveMin).some((marker) => marker.ttl === "1h")
 	)
 		broken.push({
-			rule: "a 1h marker after a 5m one",
+			rule: "a 1 h marker after a 5 min one",
 			found: `1h at block ${markers.findLast((marker) => marker.ttl === "1h")?.block}, 5m at block ${markers[firstFiveMin]?.block}`,
 		});
 	const far = markers.find(

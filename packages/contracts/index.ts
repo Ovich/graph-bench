@@ -532,7 +532,7 @@ export interface DoubleWrite {
 /** A cache rule a call's visible markers break (cost-cache#D17). */
 export type CacheRule =
 	| "more than four markers"
-	| "a 1h marker after a 5m one"
+	| "a 1 h marker after a 5 min one"
 	| "a marker past the 20-block lookback";
 
 export interface RuleBroken {
