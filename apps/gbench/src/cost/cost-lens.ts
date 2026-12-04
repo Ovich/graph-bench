@@ -1,13 +1,15 @@
 // `gbench show <run> --cost` (cost-cache#D18, #D34): the headline, then per node costliest first; `next:` the
 // costliest node's first call.
 import {
+	type CallCost,
 	callNumberOf,
 	EXIT,
+	isModelCall,
 	type RunCost,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText, noPriceText, percentText } from "../lib/money-text";
+import { moneyText, percentText } from "../lib/money-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type { CallRecord, Records, RunRow } from "../records";
 
@@ -15,6 +17,15 @@ import type { CallRecord, Records, RunRow } from "../records";
 export interface CostContext {
 	records: Records;
 }
+
+/** A missing cost and its why (cost-cache §6, US4): `no price`, `no price: model not in state`. */
+export function noPriceText(why: string | undefined): string {
+	return !why || why === "no price" ? "no price" : `no price: ${why}`;
+}
+
+/** A call's cost as every verb prints it: its money, or no price and why. */
+export const callCostText = (cost: CallCost): string =>
+	cost.cost === null ? noPriceText(cost.why) : moneyText(cost.cost);
 
 /** A run's cost as every verb prints it (cost-cache#D34). */
 export const costText = (cost: number | null) =>
@@ -56,7 +67,7 @@ export function costLensOf(
 	];
 	const costliest = cost.perNode[0]?.path.join("/");
 	const first = calls.find(
-		(call) => call.kind === "model" && call.path.join("/") === costliest,
+		(call) => isModelCall(call) && call.path.join("/") === costliest,
 	);
 	const next =
 		first?.n === undefined

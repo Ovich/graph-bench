@@ -1,6 +1,11 @@
 // `gbench show` (D22): a graph, its input example, a run (and its checkpoints), `@interrupted`; `--read`, `--max`.
 
-import { EXIT, resumeLineOf } from "@graph-bench/contracts";
+import {
+	type CallKind,
+	EXIT,
+	isModelCall,
+	resumeLineOf,
+} from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
@@ -188,13 +193,13 @@ async function refreshThreadStatus(
 export function outsideCallsUnread(
 	run: { byBench: boolean },
 	threadStatus: string | undefined,
-	calls: { kind: string }[],
+	calls: { kind: CallKind }[],
 ): boolean {
 	return (
 		!run.byBench &&
 		threadStatus !== undefined &&
 		threadStatus !== "busy" &&
-		!calls.some((call) => call.kind === "model")
+		!calls.some(isModelCall)
 	);
 }
 

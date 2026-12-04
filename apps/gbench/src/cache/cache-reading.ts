@@ -37,6 +37,27 @@ function usageOutcomeOf(entry: ProjectCall): Outcome {
 	return entry.usage.read > 0 ? "read" : "plain";
 }
 
+const firstContentOf = (entry: ProjectCall) =>
+	entry.firstContentAt ?? Number.POSITIVE_INFINITY;
+
+/** One prefix's writers, in send order, cut into the runs each sent before any earlier one's first content. */
+function overlappingWritersOf(writers: ProjectCall[]): ProjectCall[][] {
+	const groups: ProjectCall[][] = [];
+	let group: ProjectCall[] = [];
+	let firstContent = Number.POSITIVE_INFINITY;
+	for (const entry of writers) {
+		if ((entry.sentAt ?? 0) >= firstContent) {
+			groups.push(group);
+			group = [];
+			firstContent = Number.POSITIVE_INFINITY;
+		}
+		group.push(entry);
+		firstContent = Math.min(firstContent, firstContentOf(entry));
+	}
+	groups.push(group);
+	return groups.filter((each) => each.length > 1);
+}
+
 /**
  * D16: calls writing the same first marked prefix, each sent before any other's first content. The groups, each in
  * send order, the first kept `written`.
@@ -49,26 +70,7 @@ function doubleWriteGroupsOf(project: ProjectCall[]): ProjectCall[][] {
 			continue;
 		byPrefix.set(key, [...(byPrefix.get(key) ?? []), entry]);
 	}
-	const groups: ProjectCall[][] = [];
-	for (const writers of byPrefix.values()) {
-		let group: ProjectCall[] = [];
-		let firstContent = Number.POSITIVE_INFINITY;
-		for (const entry of writers) {
-			if ((entry.sentAt ?? 0) < firstContent) {
-				group.push(entry);
-				firstContent = Math.min(
-					firstContent,
-					entry.firstContentAt ?? Number.POSITIVE_INFINITY,
-				);
-				continue;
-			}
-			if (group.length > 1) groups.push(group);
-			group = [entry];
-			firstContent = entry.firstContentAt ?? Number.POSITIVE_INFINITY;
-		}
-		if (group.length > 1) groups.push(group);
-	}
-	return groups;
+	return [...byPrefix.values()].flatMap(overlappingWritersOf);
 }
 
 interface CauseScene {

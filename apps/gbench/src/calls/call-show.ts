@@ -10,7 +10,6 @@ import {
 	isModelCall,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { moneyText, noPriceText } from "../lib/money-text";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import type { CallsContext } from "./call-fold";
@@ -222,7 +221,11 @@ function parametersLine(detail: CallDetail): string {
 	].join("  ");
 }
 
-function headerLine(address: string, detail: CallDetail): string {
+function headerLine(
+	address: string,
+	detail: CallDetail,
+	costText?: string,
+): string {
 	const row = detail.row;
 	return [
 		address,
@@ -234,14 +237,17 @@ function headerLine(address: string, detail: CallDetail): string {
 		`in ${tokensOf(row.inputTokens)}`,
 		`out ${tokensOf(row.outputTokens)}`,
 		`stop ${detail.stopReason ?? "—"}`,
-		...cacheAndCostOf(detail),
+		...cacheAndCostOf(detail, costText),
 		row.state,
 		...(row.error ? [`error: ${row.error}`] : []),
 	].join("  ");
 }
 
 /** cost-cache#D18: `cache read <r>`, `cache written <w>` with its split, `cost $<x>` or its why; absent without facts. */
-function cacheAndCostOf(detail: CallDetail): string[] {
+function cacheAndCostOf(
+	detail: CallDetail,
+	costText: string | undefined,
+): string[] {
 	const row = detail.row;
 	if (row.outcome === undefined || row.outcome === null) return [];
 	const split =
@@ -254,13 +260,9 @@ function cacheAndCostOf(detail: CallDetail): string[] {
 		`cache read ${row.read ?? 0}`,
 		`cache written ${row.written ?? 0}${split}`,
 		// D15: a failed call has no cost; its failure follows, in the provider's words
-		...(row.state === "failed"
+		...(row.state === "failed" || costText === undefined
 			? []
-			: [
-					row.cost === null || row.cost === undefined
-						? `cost ${noPriceText(detail.costWhy)}`
-						: `cost ${moneyText(row.cost)}`,
-				]),
+			: [`cost ${costText}`]),
 		...(detail.outputFrom === "provider"
 			? ["output from the provider's usage"]
 			: []),
@@ -309,6 +311,7 @@ function callAnswer({
 	options,
 }: ShownCall): VerbAnswer {
 	const detail = detailOf(run, call, options.facts);
+	const costText = options.facts?.get(callNumberOf(call.n ?? 0))?.costText;
 	const runAddress = `${run.graphId}/${run.name}`;
 	if (options.read) {
 		const json = callJsonOf(detail);
@@ -343,7 +346,7 @@ function callAnswer({
 	// T8: the frame (header, parameters, each block's header and cut line, the address) taken out first, so the
 	// default line cap never drops a block the call form has budgeted
 	const frame =
-		headerLine(address, detail).length +
+		headerLine(address, detail, costText).length +
 		parametersLine(detail).length +
 		blocks.reduce((sum, block) => sum + blockHeader(block).length + 40, 0) +
 		FRAME_MARGIN_CHARS;
@@ -366,7 +369,7 @@ function callAnswer({
 			? ["context: the request is not in the run's state"]
 			: ["context:", ...detail.context.flatMap(blockLines)];
 	const text = [
-		headerLine(address, detail),
+		headerLine(address, detail, costText),
 		parametersLine(detail),
 		...contextLines,
 		"response:",

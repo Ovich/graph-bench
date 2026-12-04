@@ -3,7 +3,7 @@
 // instance/; prices through cost/. Nothing stored (D19).
 import type { CacheRun, VerbAnswer } from "@graph-bench/contracts";
 import type { RunFacts } from "../calls";
-import { Cost, type CostContext, usageOfCall } from "../cost";
+import { Cost, type CostContext, callCostText, usageOfCall } from "../cost";
 import type { RunRow } from "../records";
 import { cacheLensOf } from "./cache-lens";
 import { cacheRunOf } from "./cache-reading";
@@ -43,6 +43,7 @@ function facts(context: CostContext, run: RunRow): RunFacts {
 				written: call.written,
 				split: call.split,
 				cost: call.cost,
+				costText: callCostText(call.cost),
 			},
 		]),
 	);

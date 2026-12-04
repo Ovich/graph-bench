@@ -11,8 +11,3 @@ export function moneyText(dollars: number): string {
 export function percentText(share: number): string {
 	return `${Math.round(share * 100)}%`;
 }
-
-/** A missing cost and its why (cost-cache §6, US4): `no price`, `no price: model not in state`. */
-export function noPriceText(why: string | undefined): string {
-	return !why || why === "no price" ? "no price" : `no price: ${why}`;
-}

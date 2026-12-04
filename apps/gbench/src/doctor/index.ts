@@ -239,22 +239,13 @@ export async function doctor(
 	return {
 		servers,
 		auth,
-		prices: pricesLine(folder),
+		prices: Cost.pricesLine(folder),
 		instance: instance
 			? { port: instance.port, running: instance.running }
 			: null,
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
-}
-
-function pricesLine(folder: string): string {
-	const table = Cost.table({ records: { project: { folder } } });
-	const shipped = `prices: shipped ${table.read} (${table.source})`;
-	if (!table.project) return shipped;
-	if ("ignored" in table.project)
-		return `${shipped}; .graph-bench/prices.json ignored: ${table.project.ignored}`;
-	return `${shipped}, ${table.project.models.length} models from .graph-bench/prices.json`;
 }
 
 const startHint =

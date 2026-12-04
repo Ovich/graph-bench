@@ -164,6 +164,8 @@ export interface CallFacts {
 	written: number;
 	split: Usage["split"];
 	cost: CallCost;
+	/** The cost as the CLI prints it, in cost/'s words. */
+	costText: string;
 }
 
 /** A run's facts by call number, `0001`. */

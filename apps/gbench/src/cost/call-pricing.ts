@@ -1,11 +1,12 @@
 // A call's and a run's cost (cost-cache#D3, #D13): the reported usage × the model's row, per million; the second
 // tier when the prompt (`Usage.input`) is over the row's threshold; × 1.1 for US-only inference; a write whose split
 // was not reported priced as 5 min writes. Nothing stored: computed when read (D19).
-import type {
-	CallCost,
-	CostWhy,
-	NodeCost,
-	RunCost,
+import {
+	type CallCost,
+	type CostWhy,
+	isModelCall,
+	type NodeCost,
+	type RunCost,
 } from "@graph-bench/contracts";
 import { ChatUsage, type Usage } from "@graph-bench/langgraph";
 import type { CallRecord } from "../records";
@@ -87,7 +88,7 @@ const pricedSum = (costs: (number | null)[]): number | null => {
 };
 
 export function runCostOf(table: PriceTable, calls: CallRecord[]): RunCost {
-	const models = calls.filter((call) => call.kind === "model");
+	const models = calls.filter(isModelCall);
 	const priced = models.map((call) => {
 		const callCost = callCostOf(table, call);
 		return {

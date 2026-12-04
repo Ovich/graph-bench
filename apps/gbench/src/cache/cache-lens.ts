@@ -6,8 +6,9 @@ import {
 	EXIT,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText, noPriceText, percentText } from "../lib/money-text";
+import { moneyText, percentText } from "../lib/money-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type { Records, RunRow } from "../records";
 
@@ -48,11 +49,7 @@ function callLine(call: CacheCall): string {
 			? call.error
 				? [call.error]
 				: []
-			: [
-					call.cost.cost === null
-						? noPriceText(call.cost.why)
-						: moneyText(call.cost.cost),
-				]),
+			: [callCostText(call.cost)]),
 		...splitText(call),
 	].join("  ");
 }

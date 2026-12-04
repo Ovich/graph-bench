@@ -2,7 +2,7 @@
 // hashed from the stored request in API order, system and messages only), its absolute send and first content, its
 // family (node path + thread) and its usage.
 import { createHash } from "node:crypto";
-import type { Block } from "@graph-bench/contracts";
+import { type Block, isModelCall } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
 import { Calls, type RequestMarker } from "../calls";
 import type { CallRecord, Records, RunRow } from "../records";
@@ -74,7 +74,7 @@ export function projectCallsOf(
 		.flatMap((run) =>
 			records.calls
 				.of(run)
-				.filter((call) => call.kind === "model")
+				.filter(isModelCall)
 				.map((call) => projectCallOf(run, call, usageOf)),
 		)
 		.sort(

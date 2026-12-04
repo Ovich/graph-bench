@@ -3,11 +3,12 @@
 import type { CallCost, RunCost, VerbAnswer } from "@graph-bench/contracts";
 import type { CallRecord, RunRow } from "../records";
 import { callCostOf, runCostOf, writeCostOf } from "./call-pricing";
+import { PROJECT_PRICES_FILE } from "./consts";
 import { type CostContext, costLensOf } from "./cost-lens";
 import { type PriceTable, priceTableOf } from "./price-table";
 
 export { usageOfCall } from "./call-pricing";
-export { type CostContext, costText } from "./cost-lens";
+export { type CostContext, callCostText, costText } from "./cost-lens";
 export type { PriceTable } from "./price-table";
 
 /** The shipped table with the project's rows over it; doctor hands only the folder. */
@@ -45,4 +46,14 @@ function pricer(context: CostContext) {
 	};
 }
 
-export const Cost = { ofCall, ofRun, table, show, pricer };
+/** doctor's line (cost-cache#D11, #D34): the shipped table's date and source, the project's rows or why ignored. */
+function pricesLine(folder: string): string {
+	const read = table({ records: { project: { folder } } });
+	const shipped = `prices: shipped ${read.read} (${read.source})`;
+	if (!read.project) return shipped;
+	if ("ignored" in read.project)
+		return `${shipped}; ${PROJECT_PRICES_FILE} ignored: ${read.project.ignored}`;
+	return `${shipped}, ${read.project.models.length} models from ${PROJECT_PRICES_FILE}`;
+}
+
+export const Cost = { ofCall, ofRun, table, show, pricer, pricesLine };
