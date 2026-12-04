@@ -15,6 +15,7 @@ import {
 	type WrittenBody,
 } from "./lab-files";
 import { readBody, readFiles, readIndex, writeLab } from "./lab-folder";
+import { fileBlocksOf } from "./lab-reads";
 import { splicedBody } from "./request-body";
 
 const SYSTEM = 'You write "reports".\nKeep it short: naïve readers.';
@@ -156,4 +157,27 @@ test("thinking and effort are each marked missing, left out of the body until fi
 	const body = JSON.parse(sent.body.toString("utf8"));
 	expect(body.output_config).toEqual({ effort: "low" });
 	expect(body.thinking).toBeUndefined();
+});
+
+test("a variant's context lists every change --diff lists, a filled tools.json and a changed params.json included", () => {
+	const recorded = recordedBody();
+	const params = JSON.parse(recorded.files["params.json"] ?? "{}");
+	params.max_tokens = 300;
+	const files = {
+		...recorded.files,
+		"tools.json": JSON.stringify([{ name: "word_count" }]),
+		"params.json": JSON.stringify(params, null, 2),
+	};
+	const child = {
+		...splicedBody(recorded, bodyChangesOf(recorded, files)),
+		files,
+	};
+	const listed = fileBlocksOf(child, recorded)
+		.filter((block) => block.change)
+		.map((block) => ({ file: block.address, change: block.change }));
+	const byFile = (left: { file: string }, right: { file: string }) =>
+		left.file.localeCompare(right.file);
+	expect(listed.sort(byFile)).toEqual(
+		fileChangesOf(recorded.files, files).sort(byFile),
+	);
 });

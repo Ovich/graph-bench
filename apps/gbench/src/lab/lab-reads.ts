@@ -12,6 +12,7 @@ import type {
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import type { LabRecord, TryRecord } from "../records";
+import { FORMAT_FILE, PARAMS_FILE, TOOLS_FILE } from "./consts";
 import { tryAddress, variantAddress } from "./lab-addresses";
 import type { LabReadContext } from "./lab-context";
 import {
@@ -183,6 +184,41 @@ function blocksOf(
 	});
 }
 
+/**
+ * The lab's own files beside its blocks (call-labs#D22, #D26, v2-F3): `tools.json`, `params.json`, `format.json`, each
+ * drawn as a block named by its file when sent or changed, its change the kind `--diff` gives, so the context lists
+ * every change `--diff` lists.
+ */
+export function fileBlocksOf(
+	written: WrittenBody,
+	parent: WrittenBody | undefined,
+): LabBlock[] {
+	const missing = missingFiles(written.files);
+	return [TOOLS_FILE, PARAMS_FILE, FORMAT_FILE].flatMap((file): LabBlock[] => {
+		const text = written.files[file];
+		if (text === undefined) return [];
+		const before = parent?.files[file];
+		const changed = parent !== undefined && before !== text;
+		if (!changed && missing.includes(file)) return [];
+		return [
+			{
+				address: file,
+				role: "system",
+				type: "json",
+				chars: text.length,
+				cacheControl: false,
+				text,
+				...(changed
+					? {
+							change: changeKindOf(before ?? "", text),
+							parentText: before ?? "",
+						}
+					: {}),
+			},
+		];
+	});
+}
+
 /** `GET /api/labs/:name/variants/:variant/context`. */
 export function variantContext(
 	context: LabReadContext,
@@ -215,7 +251,7 @@ export function variantContext(
 		...(variant.parent ? { parent: variant.parent } : {}),
 		parameters,
 		missing: missingFiles(written.files),
-		blocks: blocksOf(written, parent),
+		blocks: [...fileBlocksOf(written, parent), ...blocksOf(written, parent)],
 	};
 }
 
