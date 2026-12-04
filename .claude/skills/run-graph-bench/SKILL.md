@@ -57,7 +57,8 @@ $env:ANTHROPIC_API_KEY = 'stub-not-a-key'   # the placeholder, not a key (AGENTS
 $env:LANGSMITH_TRACING = 'false'            # as the probes ran them (probes/lib/probe-stack.mjs): no trace leaves the machine
 # then, either way:
 $js = Start-Process cmd.exe -ArgumentList '/c','npx @langchain/langgraph-cli dev --no-browser --port 2024' -WorkingDirectory <examples>\js-graph -RedirectStandardOutput "$S\js.out" -RedirectStandardError "$S\js.err" -WindowStyle Hidden -PassThru; $js.Id | Set-Content "$S\js.pid"
-$py = Start-Process cmd.exe -ArgumentList '/c','uv run langgraph dev --no-browser --port 2025' -WorkingDirectory <examples>\py-graph -RedirectStandardOutput "$S\py.out" -RedirectStandardError "$S\py.err" -WindowStyle Hidden -PassThru; $py.Id | Set-Content "$S\py.pid"
+$py = Start-Process cmd.exe -ArgumentList '/c','uv run langgraph dev --no-browser --no-reload --port 2025' -WorkingDirectory <examples>\py-graph -RedirectStandardOutput "$S\py.out" -RedirectStandardError "$S\py.err" -WindowStyle Hidden -PassThru; $py.Id | Set-Content "$S\py.pid"
+# --no-reload on Windows: a reload of a served file kills the Python server (gRPC not ready)
 ```
 
 Every later start of an example (sprint 2 US5's restart, the scratch copy) sets the same lines in its own call first.
@@ -90,7 +91,7 @@ What it answers, in this order (D24; sprint 4's refusals from D9): a user text h
 - A marked prefix (the request's blocks in `tools`, `system`, `messages` order up to each `cache_control`) is **written** when no live entry holds it and **read** when one does: `cache_creation_input_tokens` with its split (`cache_creation.ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`), or `cache_read_input_tokens`.
 - It **holds `message_start` for `STUB_FIRST_MS`** (the real API's time to first token), and an entry becomes readable only at its writer's `message_start`: two calls sent within that time both write, the parallel double write (#1113 T1). At the walk's 3000 ms, `research_*`'s two `think` calls always do.
 - An entry lives **5 min, or 1 h** for a `ttl: "1h"` marker, counted from each send that carried it.
-- A prefix below **`STUB_CACHE_MIN`** tokens (characters ÷ 4) is not cached. Unset, its default is the price table's `cache_min_tokens` for `claude-haiku-5-5`, copied into the stand-in (1,024 when the docs give none). The walk leaves it unset; only a check that names it sets it.
+- A prefix below **`STUB_CACHE_MIN`** tokens (characters ÷ 4) is not cached. Unset, its default is the price table's `cache_min_tokens` for `claude-haiku-5-5`, copied into the stand-in: 512 (Anthropic's prompt caching docs). The walk leaves it unset; only a check that names it sets it.
 - **It lives in its process: a restart empties it.** Never restart it between a story's two runs; a topic run before a restart reads cold after it.
 - **`POST /_stub/reset` empties it, for a person's hand only** (D9, D22): when the person asks to see a story start cold again on its own topic, `curl -s -m 5 -X POST "http://127.0.0.1:$P/_stub/reset"`. The walk and the checks never call it: they isolate by topic.
 
