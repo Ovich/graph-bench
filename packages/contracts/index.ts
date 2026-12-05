@@ -632,8 +632,13 @@ export function noCallWordsOf(callsFrom: CallsFrom): string {
 
 // ---------- call labs (call-labs#D13–#D16, #D23, #D25) ----------
 
-/** How a lab's file changed against its parent (call-labs#D3): named apart so a whitespace edit is never read as a text one. */
-export type LabChangeKind = "text" | "whitespace only" | "line endings only";
+/** How a lab's file changed against its parent (call-labs#D3): named apart so a whitespace edit is never read as a text one;
+ * `fill`, a part the stream did not carry written in (call-labs#D14), never a change of what was sent. */
+export type LabChangeKind =
+	| "text"
+	| "whitespace only"
+	| "line endings only"
+	| "fill";
 
 /** A round's send: a `resend`'s tries, or an `--ask` of one try (call-labs#D21). */
 export type TryKind = "try" | "ask";
@@ -772,8 +777,10 @@ export interface LabList {
 export interface LabBlock extends Block {
 	/** Absent when unchanged. */
 	change?: LabChangeKind;
-	/** The parent's text of a changed block, for the diff. */
+	/** The parent's text of a changed block, for the diff; absent for a fill. */
 	parentText?: string;
+	/** The lab's own file this block draws (`tools.json`, `format.json`), not a block of the request's context. */
+	file?: string;
 }
 
 /** One parameter's change against the parent variant. */

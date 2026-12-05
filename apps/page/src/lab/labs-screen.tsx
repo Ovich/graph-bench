@@ -7,6 +7,7 @@ import {
 	type LabSummary,
 	matchWordsOf,
 } from "@graph-bench/contracts";
+import { useState } from "react";
 import { useReadJson } from "../lib/use-read-json";
 import { CallOfLab } from "./call-of-lab";
 import { budgetShareOf, budgetWordsOf } from "./lab-words";
@@ -115,22 +116,11 @@ function LabHead(props: {
 	const reached = lab.budget !== undefined && lab.spent >= lab.budget;
 	return (
 		<div className="labhead" data-testid="lab-head">
-			<select
-				className="labpick"
-				aria-label="the project's labs"
-				data-testid="lab-picker"
-				value={lab.name}
-				onChange={(event) => props.onPickLab(event.target.value)}
-			>
-				{props.labs.map((each) => (
-					<option key={each.name} value={each.name}>
-						{each.name}
-					</option>
-				))}
-			</select>
-			<b className="labname" data-testid="lab-name">
-				{lab.name}
-			</b>
+			<LabPicker
+				name={lab.name}
+				labs={props.labs}
+				onPickLab={props.onPickLab}
+			/>
 			<CallOfLab
 				source={lab.source}
 				onOpenCall={props.onOpenCall}
@@ -160,6 +150,51 @@ function LabHead(props: {
 				</div>
 			)}
 		</div>
+	);
+}
+
+/** v17 `ExperimentPicker`: the lab's name is the picker, one title with its ▾ (D26); the project's labs drop below it. */
+function LabPicker(props: {
+	name: string;
+	labs: LabSummary[];
+	onPickLab: (name: string) => void;
+}) {
+	const [open, setOpen] = useState(false);
+	return (
+		<span className="labpick">
+			<button
+				type="button"
+				className="labname"
+				aria-haspopup="true"
+				aria-expanded={open}
+				title={`the project's labs: ${props.labs.length}`}
+				data-testid="lab-name"
+				onClick={() => setOpen((was) => !was)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") setOpen(false);
+				}}
+			>
+				{props.name}
+			</button>
+			{open && (
+				<div className="labmenu" data-testid="lab-picker">
+					{props.labs.map((each) => (
+						<button
+							type="button"
+							key={each.name}
+							className={each.name === props.name ? "labopt on" : "labopt"}
+							aria-pressed={each.name === props.name}
+							onClick={() => {
+								setOpen(false);
+								props.onPickLab(each.name);
+							}}
+						>
+							{each.name}
+						</button>
+					))}
+				</div>
+			)}
+		</span>
 	);
 }
 

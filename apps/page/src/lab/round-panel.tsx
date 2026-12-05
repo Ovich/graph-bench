@@ -72,6 +72,7 @@ export function RoundPanel(props: {
 					<AskExchange lab={lab} round={round} />
 				) : (
 					<RoundContext
+						key={round.variant}
 						lab={lab}
 						variant={round.variant}
 						liveSeq={props.liveSeq}
@@ -99,7 +100,12 @@ function Segments<Mode extends string>(props: {
 					key={mode}
 					className={mode === props.mode ? "on" : ""}
 					aria-pressed={mode === props.mode}
-					onClick={() => props.onMode(mode)}
+					onClick={(event) => {
+						// inside a summary, a mode never folds its card
+						event.preventDefault();
+						event.stopPropagation();
+						props.onMode(mode);
+					}}
 				>
 					{mode}
 				</button>
@@ -125,8 +131,9 @@ function changeSummaryOf(
 	return [...changed.map(changeWordsOf), ...parameters].join(", ");
 }
 
-/** `system[0] · 1 line changed` (v17's summary), or the change's kind when it is not a text change. */
+/** `system[0] · 1 line changed` (v17's summary), `tools.json filled`, or the change's kind when it is neither. */
 function changeWordsOf(block: ContextBlock): string {
+	if (block.change === "fill") return `${block.address} filled`;
 	if (block.change !== "text" || block.parentText === undefined)
 		return `${block.address} · ${block.change}`;
 	const lines = lineDiffOf(block.parentText, block.text).filter(
@@ -147,11 +154,19 @@ function RoundContext(props: {
 	);
 	const context = reading && "value" in reading ? reading.value : undefined;
 	const [mode, setMode] = useState<ContextMode>("changes");
+	const [open, setOpen] = useState(false);
 	const changed = context?.blocks.filter((block) => block.change) ?? [];
+	// a round that changed only a parameter has changes too: its Parameters card (V4-3)
+	const anyChange =
+		changed.length > 0 || (context?.parameterChanges?.length ?? 0) > 0;
 	const shownMode: ContextMode =
-		mode === "changes" && changed.length === 0 ? "whole" : mode;
+		mode === "changes" && !anyChange ? "whole" : mode;
 	return (
-		<details className="xpcard" data-testid="round-context">
+		<details
+			className="xpcard"
+			data-testid="round-context"
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
 			<summary>
 				<b>Context</b>
 				<span className="f" data-testid="context-change-summary">
@@ -159,20 +174,26 @@ function RoundContext(props: {
 						? `could not be read (${reading.problem})`
 						: changeSummaryOf(context, props.variant === props.lab.name)}
 				</span>
-			</summary>
-			{context && (
-				<div className="xpbody">
+				<span className="grow" />
+				{/* v17 `LabMode`: on the summary line, right, while the context is open */}
+				{context && open && (
 					<Segments
 						modes={["changes", "whole", "raw"]}
 						mode={shownMode}
 						onMode={setMode}
 						testId="context-mode"
 					/>
-					<ParametersCard context={context} />
+				)}
+			</summary>
+			{context && (
+				<div className="xpbody">
+					<ParametersCard key={context.variant} context={context} />
 					{shownMode === "raw" ? (
 						<pre className="rawctx" data-testid="context-raw">
 							{JSON.stringify(context.sent ?? null, null, 2)}
 						</pre>
+					) : shownMode === "changes" && changed.length === 0 ? (
+						<div className="f labnote">No change in context.</div>
 					) : (
 						<div className="xc">
 							<ContextBlocks
@@ -294,9 +315,14 @@ function hunksOf(lines: DiffLine[]): DiffShown[] {
 
 /** A changed block's text against its parent's, as hunks. */
 function TextDiff(props: { block: ContextBlock }) {
-	const shown = hunksOf(
-		lineDiffOf(props.block.parentText ?? "", props.block.text),
-	);
+	// a fill is all added: the request never held the placeholder it replaces (D32)
+	const lines =
+		props.block.change === "fill"
+			? props.block.text
+					.split("\n")
+					.map((text): DiffLine => ({ sign: "+", text }))
+			: lineDiffOf(props.block.parentText ?? "", props.block.text);
+	const shown = hunksOf(lines);
 	return (
 		<pre className="tdiff" data-testid="block-diff">
 			{shown.map((line, index) =>

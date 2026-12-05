@@ -187,6 +187,8 @@ function CallLabLink(props: { lab: CallLab; onOpen?: (name: string) => void }) {
 export type ContextBlock = Block & {
 	change?: LabChangeKind;
 	parentText?: string;
+	/** A lab's own file drawn as a block (`tools.json`): named by it, never by a role. */
+	file?: string;
 };
 
 /** What Copy ↑ said: copied, with its why when the context is not sendable, or why it could not copy (call-labs#D6, D35 (6)). */
@@ -223,7 +225,7 @@ export function ContextBlocks(props: {
 			data-change={block.change}
 		>
 			<summary className="xbh">
-				<b>{block.role}</b>
+				<b>{block.file ? block.file.replace(/\.json$/, "") : block.role}</b>
 				<span className="mono">{block.address}</span>
 				<span>{block.type}</span>
 				<span>{block.chars.toLocaleString()} ch</span>
@@ -237,7 +239,9 @@ export function ContextBlocks(props: {
 					<CopyUpTo callAddress={props.copyFrom} block={block.address} />
 				)}
 			</summary>
-			{block.change && block.parentText !== undefined && props.diff ? (
+			{block.change &&
+			(block.parentText !== undefined || block.change === "fill") &&
+			props.diff ? (
 				props.diff(block)
 			) : (
 				<pre>{block.text}</pre>

@@ -23,16 +23,58 @@
 	background: var(--card);
 }
 .labpick {
-	height: 30px;
-	padding: 0 8px;
+	position: relative;
+	min-width: 0;
+}
+.labname {
+	border: 0;
+	background: none;
+	padding: 0;
+	color: var(--ink);
+	font: 600 15px var(--sans);
+	cursor: pointer;
+	white-space: nowrap;
+}
+.labname::after {
+	content: "▾";
+	margin-left: 6px;
+	color: var(--faint);
+	font-weight: 400;
+}
+.labmenu {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 20;
+	min-width: 180px;
+	max-height: 320px;
+	overflow: auto;
+	margin: 0;
+	padding: 4px;
+	list-style: none;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
 	background: var(--card);
+	box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+}
+.labopt {
+	display: block;
+	width: 100%;
+	padding: 5px 10px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
 	color: var(--ink);
 	font: 13px var(--sans);
+	text-align: left;
+	cursor: pointer;
 }
-.labname {
-	font: 600 15px var(--sans);
+.labopt:hover,
+.labopt.on {
+	background: var(--sel);
+}
+.labnote {
+	font-size: 12px;
 }
 .labcall,
 .rpcall,
@@ -514,4 +556,8 @@
 	.rphead {
 		flex-wrap: wrap;
 	}
+}
+
+.xpcard > summary .seg {
+	flex: none;
 }

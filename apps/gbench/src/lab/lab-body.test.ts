@@ -105,7 +105,7 @@ test("a filled tools.json is a key inserted, a fill only; files changed make the
 		"tools.json": JSON.stringify(tools),
 	};
 	const changes = fileChangesOf(recorded.files, files);
-	expect(changes).toEqual([{ file: "tools.json", change: "text" }]);
+	expect(changes).toEqual([{ file: "tools.json", change: "fill" }]);
 	expect(onlyFills(recorded.files, files, changes)).toBe(true);
 	expect(snapshotOf(files)).not.toBe(snapshotOf(recorded.files));
 	const sent = splicedBody(recorded, bodyChangesOf(recorded, files));

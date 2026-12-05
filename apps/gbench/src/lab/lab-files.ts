@@ -162,8 +162,9 @@ export function betasOf(files: LabFiles): string[] {
 	return Array.isArray(params?.betas) ? params.betas.map(String) : [];
 }
 
-/** How a file changed: line endings, whitespace, or its text (call-labs#D3). */
+/** How a file changed: a fill of a part the stream did not carry (D14), line endings, whitespace, or its text (call-labs#D3). */
 export function changeKindOf(before: string, after: string): LabChangeKind {
+	if (isMissing(parsedOr(before))) return "fill";
 	if (before.replace(/\r\n/g, "\n") === after.replace(/\r\n/g, "\n"))
 		return "line endings only";
 	if (before.replace(/\s+/g, "") === after.replace(/\s+/g, ""))

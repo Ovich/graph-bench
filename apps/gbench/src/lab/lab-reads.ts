@@ -206,20 +206,19 @@ export function fileBlocksOf(
 		const before = parent?.files[file];
 		const changed = parent !== undefined && before !== text;
 		if (!changed) return [];
+		const change = changeKindOf(before ?? "", text);
 		return [
 			{
 				address: file,
+				file,
 				role: "system",
 				type: "json",
 				chars: text.length,
 				cacheControl: false,
 				text,
-				...(changed
-					? {
-							change: changeKindOf(before ?? "", text),
-							parentText: before ?? "",
-						}
-					: {}),
+				change,
+				// a fill has no parent text: the request never held the placeholder (D32)
+				...(change === "fill" ? {} : { parentText: before ?? "" }),
 			},
 		];
 	});
