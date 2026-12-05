@@ -7,16 +7,16 @@ authors = [
 ]
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "langchain-anthropic>=1.7.10",
-    "langgraph>=1.2.14",
-    "python-dotenv>=1.0.1",
+    "langchain-anthropic>=1.9.0",
+    "langgraph>=1.2.25",
+    "python-dotenv>=1.2.4",
 ]
 
 
 [project.optional-dependencies]
-dev = ["mypy>=1.11.1", "ruff>=0.6.1"]
+dev = ["mypy>=2.4.1", "ruff>=0.17.6"]
 
 [build-system]
 requires = ["setuptools>=84.1.0", "wheel"]
@@ -58,9 +58,9 @@ convention = "google"
 
 [dependency-groups]
 dev = [
-    "anyio>=4.14.2",
-    "langgraph-cli[inmem]>=0.4.14",
-    "mypy>=1.13.0",
-    "pytest>=9.0.3",
-    "ruff>=0.8.2",
+    "anyio>=4.16.0",
+    "langgraph-cli[inmem]>=0.4.45",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
 ]
