@@ -10,6 +10,7 @@ import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
 import { Cost, costText } from "../cost";
 import { Discovery } from "../discovery";
+import { Experiment } from "../experiment";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -449,6 +450,9 @@ export function runOfAddress(
 
 /** `gbench wait <run> [--for s]` (D20, D40 (7)). */
 export const waitVerb: VerbHandler = async (context, request) => {
+	// experiments#D17: `wait '@exp'` waits on the person
+	if (request.args[0] === "@exp")
+		return Experiment.wait(context, request.flags.for);
 	const runs = folderRunsOf(context);
 	const run = runOfAddress(runs, context, "wait", request.args[0]);
 	if ("exit" in run) return run;

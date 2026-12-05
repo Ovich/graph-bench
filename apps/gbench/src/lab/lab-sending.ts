@@ -11,13 +11,13 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { usageOfCall } from "../cost";
+import { Experiment, type GateAnswer } from "../experiment";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
 import {
 	ANTHROPIC_VERSION_OF,
 	ASKED_INSTEAD,
-	BUDGET_SUGGESTED,
 	FIRST_LINE_CHARS,
 	FREE_TRIES,
 	KEY_HINT,
@@ -69,7 +69,6 @@ export interface SendOptions {
 	why?: string;
 	dry?: boolean;
 	dropThinking?: boolean;
-	budget?: number;
 }
 
 /** One variant a resend sends: the baseline, more tries of one, or a new one. */
@@ -129,22 +128,15 @@ const sentAnswer = (...args: Parameters<typeof labAnswer>): VerbAnswer => ({
 	acted: true,
 });
 
-/** The budget refusal (call-labs#D19, D35 (1)): what was spent and the line to give one. */
-function budgetRefusal(
+/** A send the experiment's gate stopped (experiments#D12, #D19): its words and exit, nothing sent. */
+function gateRefusal(
 	context: LabContext,
-	lab: LabRecord,
-	why: string,
-	typed: string,
+	lab: string,
+	stopped: Extract<GateAnswer, { go: false }>,
 ): VerbAnswer {
-	return refused(
-		context,
-		"resend",
-		[
-			`${why}; spent ${moneyText(lab.spent)}${lab.budget === undefined ? "" : ` of ${moneyText(lab.budget)}`}`,
-			`hint: $${BUDGET_SUGGESTED} is the AI bench's habit: give your own`,
-		].join("\n"),
-		[`gbench resend ${typed} --budget ${BUDGET_SUGGESTED}`],
-	);
+	return labAnswer(context, lab, stopped.why, stopped.next, stopped.exit, {
+		refused: stopped.why.split("\n")[0],
+	});
 }
 
 function triesOfVariant(context: LabContext, variant: string): number {
@@ -153,26 +145,13 @@ function triesOfVariant(context: LabContext, variant: string): number {
 		.filter((each) => each.kind === "try").length;
 }
 
-/** Why a planned send needs a budget it does not have, if it does (call-labs#D19). */
-export function budgetWhy(
-	lab: Pick<LabRecord, "budget" | "spent"> & {
-		source?: Pick<LabRecord["source"], "from">;
-	},
-	plan: Pick<PlannedVariant, "free" | "isNew">,
+/** Whether a send is free (experiments#D12): the unchanged baseline within its free tries, the planned --n included. */
+export function isFreeSend(
+	plan: Pick<PlannedVariant, "free">,
 	n: number,
 	triesSoFar: number,
-): string | undefined {
-	if (plan.free && triesSoFar + n <= FREE_TRIES) return undefined;
-	if (lab.budget === undefined)
-		return plan.free
-			? `the baseline's ${FREE_TRIES} free tries are spent: a budget is needed`
-			: lab.source?.from === "new"
-				? `a lab written new has no baseline, so no free tries: its sends need the lab's budget`
-				: plan.isNew
-					? `a changed variant needs the lab's budget`
-					: `this send needs the lab's budget`;
-	if (lab.spent >= lab.budget) return "budget reached";
-	return undefined;
+): boolean {
+	return plan.free && triesSoFar + n <= FREE_TRIES;
 }
 
 /** The changes a send makes to its parent's body; the thinking rule applied (call-labs#D3, PD64). */
@@ -410,9 +389,7 @@ function prepared(
 			variantName ? `no variant v:${variantName}` : `no lab ${labName}`,
 			["gbench lab --help"],
 		);
-	if (options.budget !== undefined)
-		context.records.labs.update(lab.name, { budget: options.budget });
-	const held = context.records.labs.get(lab.name) ?? lab;
+	const held = lab;
 	const index = readIndex(lab.folder);
 	if (variantName && variant) {
 		const written = readBody(lab.folder, variantName);
@@ -488,8 +465,7 @@ function prepared(
 			"resend",
 			`params.json's ${missingRequired} still missing: the API requires it`,
 			[
-				// D38: the fill makes a changed variant, so the line carries a budget when the lab has none
-				`gbench resend ${lab.name} --set 'params.json:${missingRequired}=${REQUIRED_FILLS[missingRequired]}'${held.budget === undefined ? ` --budget ${BUDGET_SUGGESTED}` : ""}`,
+				`gbench resend ${lab.name} --set 'params.json:${missingRequired}=${REQUIRED_FILLS[missingRequired]}'`,
 			],
 		);
 	const emptyUser = emptyUserRefusal(context, held, files);
@@ -558,15 +534,16 @@ export async function sentLab(
 	const outcomes: { plan: PlannedVariant; done: Promise<RoundOutcome> }[] = [];
 	let refusal: VerbAnswer | undefined;
 	for (const plan of send.plans) {
-		const current = context.records.labs.get(lab.name) ?? lab;
-		const why = budgetWhy(current, plan, n, triesOfVariant(context, plan.name));
-		if (why) {
-			refusal = budgetRefusal(
-				context,
-				current,
-				`v:${plan.name}: ${why}`,
-				typed,
-			);
+		// experiments#D12, #D15: every round asks the gate; a refused one writes no variant
+		const gated = Experiment.gate(context, {
+			lab: lab.name,
+			variant: plan.name,
+			kind: isFreeSend(plan, n, triesOfVariant(context, plan.name))
+				? "free"
+				: "counted",
+		});
+		if (!gated.go) {
+			refusal = gateRefusal(context, lab.name, gated);
 			break;
 		}
 		if (plan.isNew) {
@@ -591,6 +568,9 @@ export async function sentLab(
 			betas: betasOf(plan.written.files),
 			model: modelOf(plan.written),
 			kind: "try",
+			...(gated.experiment === undefined
+				? {}
+				: { experiment: gated.experiment }),
 		});
 		const done = round.done.then((outcome) => {
 			if (plan.checks) {
@@ -630,7 +610,8 @@ export async function sentLab(
 		lines.push(
 			...(missing.length ? [`sent without: ${missing.join(", ")}`] : []),
 			...(send.ignored.length ? [`ignored: ${send.ignored.join(", ")}`] : []),
-			`spent ${moneyText(after.spent)}${after.budget === undefined ? " (no budget given)" : ` of ${moneyText(after.budget)}`}`,
+			`spent ${moneyText(after.spent)} on the lab`,
+			...(Experiment.spendLine(context) ?? []),
 		);
 	const last = outcomes.at(-1)?.plan.name ?? lab.name;
 	// D35 (5): what was sent moves a following page, whatever its tries answered
@@ -686,7 +667,6 @@ export async function askedTry(
 	context: LabContext,
 	typed: string,
 	question: string,
-	budget: number | undefined,
 ): Promise<VerbAnswer> {
 	const address = labAddressOf(typed);
 	if (address?.kind !== "try")
@@ -713,21 +693,12 @@ export async function askedTry(
 			`${typed} did not answer: nothing to ask`,
 			[`gbench show ${typed}`],
 		);
-	if (budget !== undefined) context.records.labs.update(lab.name, { budget });
-	const current = context.records.labs.get(lab.name) ?? lab;
-	const why =
-		current.budget === undefined
-			? "an ask needs the lab's budget"
-			: current.spent >= current.budget
-				? "budget reached"
-				: undefined;
-	if (why)
-		return budgetRefusal(
-			context,
-			current,
-			why,
-			`${typed} --ask '${question.replaceAll("'", "")}'`,
-		);
+	const gated = Experiment.gate(context, {
+		lab: lab.name,
+		variant: address.variant,
+		kind: "ask",
+	});
+	if (!gated.go) return gateRefusal(context, lab.name, gated);
 	const keyMissing = AnthropicClient.keyMissing();
 	if (keyMissing)
 		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
@@ -746,6 +717,7 @@ export async function askedTry(
 		kind: "ask",
 		question,
 		askedN: address.n,
+		...(gated.experiment === undefined ? {} : { experiment: gated.experiment }),
 	});
 	const settled = await Promise.race([round.done, boundOf(context)]);
 	const k = context.records.tries

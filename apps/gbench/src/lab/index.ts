@@ -1,7 +1,7 @@
 // lab (call-labs §3): a call worked as plain text. A call's request rebuilt and written as a lab's files, sent as
 // variants through the bench's own client, its tries recorded and read back; Copy ↑ and `--find` on a call.
 // Hides the folder and `.lab/`, the snapshot, the splice, the change kinds, the thinking rule, the match check, the
-// budget, the send order and the anthropic-version per language. Imports neither runs/, discovery/ nor instance/.
+// send order and the anthropic-version per language. Imports neither runs/, discovery/ nor instance/.
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
@@ -37,16 +37,16 @@ export const resendVerb: VerbHandler<Records> = async (context, request) => {
 			"resend needs a lab: gbench resend <name>",
 			["gbench resend --help"],
 		);
-	const budget = numberOf(request.flags.budget);
-	if (budget !== undefined && !(budget >= 0))
+	// experiments#D12, §6: sprint 5's lab budget is gone
+	if (request.flags.budget !== undefined)
 		return refused(
 			context,
 			"resend",
-			`--budget takes dollars, not ${String(request.flags.budget)}`,
-			[`gbench resend ${typed} --budget 0.15`],
+			"the lab budget is gone: an experiment's mandate holds the budget",
+			["gbench experiment --help"],
 		);
 	const question = text(request.flags.ask);
-	if (question !== undefined) return askedTry(context, typed, question, budget);
+	if (question !== undefined) return askedTry(context, typed, question);
 	const options: SendOptions = {
 		...(request.flags.n === undefined ? {} : { n: numberOf(request.flags.n) }),
 		...(text(request.flags.set) ? { set: text(request.flags.set) } : {}),
@@ -55,7 +55,6 @@ export const resendVerb: VerbHandler<Records> = async (context, request) => {
 		...(text(request.flags.why) ? { why: text(request.flags.why) } : {}),
 		dry: request.flags.dry === true,
 		dropThinking: request.flags["drop-thinking"] === true,
-		...(budget === undefined ? {} : { budget }),
 	};
 	return sentLab(context, typed, options);
 };

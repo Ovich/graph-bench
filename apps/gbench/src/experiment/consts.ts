@@ -1,0 +1,18 @@
+/** The involve mode a mandate without one takes (D2). */
+export const INVOLVE_DEFAULT = "on [keep, out-of-mandate, against-good]";
+/** `gbench wait '@exp'`: its default and most, in seconds (D17, G2-D40 (7)). */
+export const WAIT_DEFAULT_S = 90;
+export const WAIT_MOST_S = 600;
+/** How often `wait '@exp'` reads the records while it waits. */
+export const WAIT_POLL_MS = 250;
+/** The AI bench's habit, a suggestion in `--help`, never applied (D3, D10). */
+export const BUDGET_SUGGESTED = 0.15;
+/** A reply in `--brief`, cut to this many characters (D18). */
+export const BRIEF_REPLY_CHARS = 600;
+/** The line every stop's answer adds, the agent's way to lift it (D15). */
+export const ASK_HINT =
+	"hint: ask the person, then: gbench experiment --asked '<your question>' --answer '<their words>'";
+/** The waiting line every exit 7 prints (D19, D35 (1)). */
+export const WAIT_LINE = "gbench wait '@exp'";
+/** The hint a send with no experiment, or a malformed mandate, points to (D12, §6). */
+export const HELP_LINE = "gbench experiment --help";

@@ -162,7 +162,7 @@
 	border-right: 1px solid var(--line);
 	background: var(--card);
 }
-.tlh {
+.rounds .tlh {
 	display: flex;
 	align-items: baseline;
 	gap: 8px;
@@ -170,7 +170,7 @@
 	font: 600 12px var(--sans);
 	color: var(--mute);
 }
-.tlh-n {
+.rounds .tlh-n {
 	font-weight: 400;
 	color: var(--faint);
 }

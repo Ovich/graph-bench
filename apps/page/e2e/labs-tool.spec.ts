@@ -72,9 +72,9 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 			data: { link: string };
 		};
 		await page.goto(link.data.link);
-		await expect(page.getByTestId("experiments-count")).toHaveText("1");
+		await expect(page.getByTestId("experiments-count")).toHaveText("0");
 		await page.getByTestId("experiments-entry").click();
-		await expect(page.getByTestId("lab-name")).toHaveText("warm");
+		await expect(page.getByTestId("experiment-picker")).toContainText("warm");
 		await expect(page.getByTestId("address-bar")).toContainText("lab:warm");
 		await expect(page.getByTestId("lab-match")).not.toHaveText("not sent yet");
 
@@ -115,7 +115,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		expect(Object.keys(copied.headers)).not.toContain("x-api-key");
 
 		await page.getByTestId("call-lab-link").click();
-		await expect(page.getByTestId("lab-name")).toHaveText("warm");
+		await expect(page.getByTestId("experiment-picker")).toContainText("warm");
 
 		// Back returns to the call, paused; Forward goes to the lab again (D36).
 		await page.goBack();
@@ -123,7 +123,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		await expect(page.getByTestId("address-bar")).toContainText(`${run}/0004`);
 		await expect(page.getByTestId("follow-state")).toContainText("paused");
 		await page.goForward();
-		await expect(page.getByTestId("lab-name")).toHaveText("warm");
+		await expect(page.getByTestId("experiment-picker")).toContainText("warm");
 	} finally {
 		gbench("--stop");
 	}

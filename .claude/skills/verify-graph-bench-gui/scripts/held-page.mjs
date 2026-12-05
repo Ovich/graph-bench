@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]
-// held-page.mjs look <dir> <png> [--hover-sel "<css>"] [--click "<text>" | --click-sel "<css>"] [--key f] [--type "<text>"]
+// held-page.mjs look <dir> <png> [--when-text "<text>" [--when-within <s>]] [--hover-sel "<css>"] [--click "<text>" | --click-sel "<css>"]
+//                                [--key f] [--type "<text>"]
 //                                [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text "<text>" --within <s>]
 //                                [--frames <s>] [--scheme light|dark] [--width <px>] [--titles "<css>"] [--shot-sel "<css>"]
 //                                [--clip <file>]
@@ -9,7 +10,9 @@
 // open  runs in the background and stays up: one Chromium of its own (persistent profile under <dir>, a CDP port,
 //       headed with HEADED=1; never 9222, the watched browser's port, which other sessions share: refused), the
 //       link opened once; writes <dir>/held.json {pid, cdp, url} and appends each console error, page error
-//       and failed request to <dir>/held-console.jsonl. Exits by itself after --hold-min minutes (default 90)
+//       and failed request to <dir>/held-console.jsonl, and each write the page makes (any request but GET and HEAD:
+//       sprint 6's Pause and Continue are the page's only ones) to <dir>/held-writes.jsonl {at, method, url, status}.
+//       Exits by itself after --hold-min minutes (default 90)
 //       or when the browser closes; stop it earlier by its pid. Exits 4 if the page does not open in 30 s.
 // look  reaches the held page over CDP, does at most one of the person's acts, in this order: a click on a text or
 //       a selector (e.g. the theme toggle '[data-testid="theme-toggle"]'), a key, a text typed after it and a key
@@ -28,7 +31,10 @@
 //       clipboard (the person's own stays untouched), and a copy event's text is caught too; after the act it waits
 //       for a copy (5 s), writes it to <file> and prints {file, chars, json, keys, keyMark}: keys the top-level keys
 //       when it parses as JSON, keyMark whether it holds x-api-key, authorization, stub-not-a-key or sk-ant- (any is a
-//       blocker); no copy seen reads "clip": null. Never reloads, never navigates. Bounded: exits 4 after 30 s.
+//       blocker); no copy seen reads "clip": null. --when-text waits, bounded (--when-within, default 10 s, at most
+//       20), for a text before any act, and acts only once it shows ("when": {seen: false} and no act past the bound):
+//       Pause pressed while a round is in flight. Each look's line lists the page's writes so far ("writes").
+//       Never reloads, never navigates. Bounded: exits 4 after 30 s.
 // Run from the repository root after `bun install` (Playwright is resolved from the current folder).
 import { createRequire } from "node:module";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -37,7 +43,7 @@ import { join, resolve } from "node:path";
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
 const [mode, a1, a2] = argv;
-const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--hover-sel \"<css>\"] [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>] [--titles \"<css>\"] [--shot-sel \"<css>\"] [--clip <file>]";
+const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--when-text \"<text>\" [--when-within <s>]] [--hover-sel \"<css>\"] [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>] [--titles \"<css>\"] [--shot-sel \"<css>\"] [--clip <file>]";
 if (!["open", "look"].includes(mode) || !a1 || !a2 || a1.startsWith("--") || a2.startsWith("--")) { console.error(usage); process.exit(2); }
 if (mode === "open" && Number(opt("cdp", "9333")) === 9222) { console.error("held-page: 9222 is the watched browser's CDP port, shared by other sessions; take another (--cdp 9333)"); process.exit(2); }
 
@@ -66,6 +72,11 @@ if (mode === "open") {
   page.on("pageerror", (e) => note({ pageerror: String(e.message).slice(0, 300) }));
   page.on("requestfailed", (r) => note({ failed: `${r.failure()?.errorText ?? "failed"} ${r.url()}` }));
   page.on("response", (r) => { if (r.status() >= 400) note({ failed: `${r.status()} ${r.url()}` }); });
+  const writes = join(dir, "held-writes.jsonl");
+  const wrote = (o) => appendFileSync(writes, `${JSON.stringify({ at: new Date().toISOString(), ...o })}\n`);
+  const isWrite = (q) => !["GET", "HEAD"].includes(q.method());
+  page.on("response", (r) => { const q = r.request(); if (isWrite(q)) wrote({ method: q.method(), url: q.url(), status: r.status() }); });
+  page.on("requestfailed", (q) => { if (isWrite(q)) wrote({ method: q.method(), url: q.url(), failed: q.failure()?.errorText ?? "failed" }); });
   const resp = await page.goto(url, { waitUntil: "load", timeout: 25_000 });
   clearTimeout(opening);
   const held = { pid: process.pid, cdp, url, status: resp?.status() ?? null, finalUrl: page.url(), holdMin };
@@ -95,13 +106,21 @@ if (mode === "open") {
     }
     if (opt("width")) { await page.setViewportSize({ width: Number(opt("width")), height: page.viewportSize()?.height ?? 900 }); did.width = Number(opt("width")); }
     if (opt("clip")) await page.evaluate(holdClipboard);
-    if (opt("hover-sel")) { await page.locator(opt("hover-sel")).first().hover({ timeout: 5_000 }); did.hover = opt("hover-sel"); }
-    if (opt("click")) { await page.getByText(opt("click"), { exact: true }).first().click({ timeout: 5_000 }); did.click = opt("click"); }
-    else if (opt("click-sel")) { await page.locator(opt("click-sel")).first().click({ timeout: 5_000 }); did.click = opt("click-sel"); }
-    if (opt("key")) { await page.keyboard.press(opt("key")); did.key = opt("key"); }
-    if (opt("type")) { await page.keyboard.type(opt("type"), { delay: 20 }); did.typed = opt("type"); }
-    if (opt("then")) { await page.keyboard.press(opt("then")); did.then = opt("then"); }
-    if (opt("wheel")) {
+    let act = true;
+    if (opt("when-text")) {
+      const within = Math.min(Number(opt("when-within", "10")), 20) * 1000;
+      const t0 = Date.now();
+      const seen = await page.getByText(opt("when-text")).first().waitFor({ timeout: within }).then(() => true, () => false);
+      did.when = { text: opt("when-text"), seen, ms: Date.now() - t0 };
+      act = seen; // the act belongs to that state: not seen, no act
+    }
+    if (act && opt("hover-sel")) { await page.locator(opt("hover-sel")).first().hover({ timeout: 5_000 }); did.hover = opt("hover-sel"); }
+    if (act && opt("click")) { await page.getByText(opt("click"), { exact: true }).first().click({ timeout: 5_000 }); did.click = opt("click"); }
+    else if (act && opt("click-sel")) { await page.locator(opt("click-sel")).first().click({ timeout: 5_000 }); did.click = opt("click-sel"); }
+    if (act && opt("key")) { await page.keyboard.press(opt("key")); did.key = opt("key"); }
+    if (act && opt("type")) { await page.keyboard.type(opt("type"), { delay: 20 }); did.typed = opt("type"); }
+    if (act && opt("then")) { await page.keyboard.press(opt("then")); did.then = opt("then"); }
+    if (act && opt("wheel")) {
       const vp = page.viewportSize() ?? { width: 1600, height: 900 };
       await page.mouse.move(vp.width / 2, vp.height / 2);
       await page.mouse.wheel(0, Number(opt("wheel")));
@@ -133,8 +152,9 @@ if (mode === "open") {
     if (opt("titles")) did.titles = await page.locator(opt("titles")).evaluateAll((els) => els.slice(0, 30).map((el) => el.getAttribute("title")));
     if (opt("shot-sel")) { await page.locator(opt("shot-sel")).first().screenshot({ path: png, timeout: 5_000 }); did.shot = opt("shot-sel"); }
     else await page.screenshot({ path: png });
-    const errors = existsSync(join(dir, "held-console.jsonl")) ? readFileSync(join(dir, "held-console.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
-    console.log(JSON.stringify({ png, url: page.url(), title: await page.title(), ...did, text: (await page.locator("body").innerText()).slice(0, 600), errors }));
+    const lines = (name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const errors = lines("held-console.jsonl"), writes = lines("held-writes.jsonl");
+    console.log(JSON.stringify({ png, url: page.url(), title: await page.title(), ...did, text: (await page.locator("body").innerText()).slice(0, 600), errors, writes }));
   } finally {
     await browser.close(); // a CDP connection: disconnects, the held browser and its page stay
     clearTimeout(timer);

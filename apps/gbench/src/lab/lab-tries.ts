@@ -20,6 +20,8 @@ export interface RoundRequest {
 	question?: string;
 	/** An ask's tried try: its `n` (call-labs#D21). */
 	askedN?: number;
+	/** The open experiment it is a round of, `n` of `exp:<n>` (experiments#D12). */
+	experiment?: number;
 }
 
 /** A try as it ended. */
@@ -94,6 +96,9 @@ function started(
 		sentMs,
 		status: "sending",
 		bodyHash: hashOf(request.body),
+		...(request.experiment === undefined
+			? {}
+			: { experiment: request.experiment }),
 	});
 	return AnthropicClient.send(request.body, {
 		version: request.version,

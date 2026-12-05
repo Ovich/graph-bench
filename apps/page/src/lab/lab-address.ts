@@ -12,12 +12,15 @@ export const labAddressOf = (name: string): string => `${LAB_PREFIX}${name}`;
 export const variantAddressOf = (variant: string): string =>
 	`${VARIANT_PREFIX}${variant}`;
 
-/** The Experiments screen's address: the opened round's `v:<variant>`, else `lab:<name>`. */
+/** The Experiments screen's address: the opened round's `v:<variant>`, else the experiment's `exp:<n>` (experiments#D22), else `lab:<name>`. */
 export const labScreenAddressOf = (place: {
 	lab: string;
+	experiment?: string;
 	round?: Pick<LabRound, "variant">;
-}): string =>
-	place.round ? variantAddressOf(place.round.variant) : labAddressOf(place.lab);
+}): string => {
+	if (place.round) return variantAddressOf(place.round.variant);
+	return place.experiment ?? labAddressOf(place.lab);
+};
 
 /** What `/` reads as a lab (D35 (8)): `lab:<name>`, or `v:<variant>`, whose lab is its name without `-<n>` (D12). */
 export function labOfTyped(typed: string): string | undefined {

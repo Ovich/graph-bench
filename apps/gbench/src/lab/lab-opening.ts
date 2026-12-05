@@ -188,7 +188,7 @@ function madeLab(
 		...(options.error
 			? [
 					`the call failed: ${options.error}`,
-					"no baseline: change its files, then resend (it needs a --budget)",
+					"no baseline: change its files, then resend (under an agreed experiment)",
 				]
 			: []),
 		...(options.note ? [options.note] : []),

@@ -7,10 +7,9 @@ import {
 	type LabSummary,
 	matchWordsOf,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useReadJson } from "../lib/use-read-json";
 import { CallOfLab } from "./call-of-lab";
-import { budgetShareOf, budgetWordsOf } from "./lab-words";
 import { RoundPanel } from "./round-panel";
 import { RoundsTimeline } from "./rounds-timeline";
 import "./labs-screen.css";
@@ -27,6 +26,8 @@ export interface LabsScreenProps {
 	onPickLab: (name: string) => void;
 	/** Opens the lab's call in its graph's Calls, `<graph>/<run>/<0001>`. */
 	onOpenCall: (address: string) => void;
+	/** The Experiments screen's picker (experiments#D35 (6)), in place of the labs' own. */
+	picker?: ReactNode;
 }
 
 /** The project's labs, newest first, re-read at each live seq: the sidebar's count and the picker. */
@@ -35,13 +36,18 @@ export function useLabList(liveSeq: number): LabSummary[] {
 	return reading && "value" in reading ? reading.value.labs : [];
 }
 
+/** One lab, re-read at each live seq; none read without a name. */
+export function useLabDetail(name: string | undefined, liveSeq: number) {
+	return useReadJson<LabDetail>(
+		name ? `/api/labs/${encodeURIComponent(name)}` : undefined,
+		liveSeq,
+	);
+}
+
 export function LabsScreen(props: LabsScreenProps) {
 	const labs = useLabList(props.liveSeq);
 	const name = props.labName || labs[0]?.name;
-	const reading = useReadJson<LabDetail>(
-		name ? `/api/labs/${encodeURIComponent(name)}` : undefined,
-		props.liveSeq,
-	);
+	const reading = useLabDetail(name, props.liveSeq);
 	if (labs.length === 0 && !props.labName)
 		return (
 			<div className="empty" data-testid="labs-empty">
@@ -80,6 +86,7 @@ export function LabsScreen(props: LabsScreenProps) {
 				labs={labs}
 				onPickLab={props.onPickLab}
 				onOpenCall={props.onOpenCall}
+				picker={props.picker}
 			/>
 			<div className="labcols">
 				<RoundsTimeline
@@ -110,17 +117,18 @@ function LabHead(props: {
 	labs: LabSummary[];
 	onPickLab: (name: string) => void;
 	onOpenCall: (address: string) => void;
+	picker?: ReactNode;
 }) {
 	const { lab } = props;
-	const share = budgetShareOf(lab);
-	const reached = lab.budget !== undefined && lab.spent >= lab.budget;
 	return (
 		<div className="labhead" data-testid="lab-head">
-			<LabPicker
-				name={lab.name}
-				labs={props.labs}
-				onPickLab={props.onPickLab}
-			/>
+			{props.picker ?? (
+				<LabPicker
+					name={lab.name}
+					labs={props.labs}
+					onPickLab={props.onPickLab}
+				/>
+			)}
 			<CallOfLab
 				source={lab.source}
 				onOpenCall={props.onOpenCall}
@@ -133,16 +141,9 @@ function LabHead(props: {
 				{lab.match ? matchWordsOf(lab.match) : "not sent yet"}
 			</span>
 			<span className="grow" />
-			<span
-				className={reached ? "labbud over" : "labbud"}
-				data-testid="lab-budget"
-			>
-				{budgetWordsOf(lab)}
-				{share !== undefined && (
-					<i>
-						<b style={{ width: `${Math.round(share * 100)}%` }} />
-					</i>
-				)}
+			{/* Sprint 5's lab budget is gone: an experiment's mandate holds the budget (experiments#D12). */}
+			<span className="labbud" data-testid="lab-no-experiment">
+				no experiment: the baseline's 3 free tries and asks
 			</span>
 			{lab.error && (
 				<div className="labfailed" data-testid="lab-failed">
@@ -205,18 +206,14 @@ function NoRoundYet(props: { lab: LabDetail }) {
 				<>
 					No round yet. The agent writes{" "}
 					<span className="m mono">messages[0].content[0].user.md</span>, then
-					sends it with a budget (a new lab has no free tries):{" "}
-					<span className="m mono">
-						gbench resend {props.lab.name} --budget 0.15
-					</span>
+					an experiment the person agreed sends it (a new lab has no free
+					tries): <span className="m mono">gbench experiment --help</span>
 				</>
 			) : props.lab.error ? (
 				<>
 					No round yet. This call failed, so the lab has no baseline and no free
-					tries: the agent changes its files, then sends them with a budget:{" "}
-					<span className="m mono">
-						gbench resend {props.lab.name} --budget 0.15
-					</span>
+					tries: the agent changes its files, then sends them under an
+					experiment: <span className="m mono">gbench experiment --help</span>
 				</>
 			) : (
 				<>

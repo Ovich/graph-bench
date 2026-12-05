@@ -52,6 +52,8 @@ export interface TryRecord {
 	error?: string;
 	/** The hash of the body sent. */
 	bodyHash?: string;
+	/** The experiment it was sent under, `n` of `exp:<n>` (experiments#D12, #D13). */
+	experiment?: number;
 }
 
 export interface ReadRecord {
@@ -127,6 +129,7 @@ const tryOf = (row: Row): TryRecord => ({
 	cost: orUndefined(row.cost as number | null),
 	error: orUndefined(row.error as string | null),
 	bodyHash: orUndefined(row.body_hash as string | null),
+	experiment: orUndefined(row.experiment as number | null),
 });
 
 const tryColumns: Record<keyof TryChange, string> = {
@@ -219,6 +222,14 @@ export function labReadsOf(database: Database) {
 						"SELECT MAX(n) AS n FROM tries WHERE variant = ? AND kind = 'try'",
 					)
 					.get(variant)?.n ?? 0,
+			/** Every try sent under an experiment, round by round (experiments#D13). */
+			ofExperiment: (experiment: number): TryRecord[] =>
+				database
+					.query<Row, [number]>(
+						"SELECT * FROM tries WHERE experiment = ? ORDER BY rowid",
+					)
+					.all(experiment)
+					.map(tryOf),
 		},
 		reads: {
 			/** Oldest first. */
@@ -304,8 +315,8 @@ export function labWritesOf(database: Database, now: () => string) {
 			add: (row: TryRecord) => {
 				database.run(
 					`INSERT INTO tries (variant, round, n, kind, question, sent_ms, first_content_ms, ended_ms,
-						status, response, usage, cost, error, body_hash)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						status, response, usage, cost, error, body_hash, experiment)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						row.variant,
 						row.round,
@@ -321,6 +332,7 @@ export function labWritesOf(database: Database, now: () => string) {
 						row.cost ?? null,
 						row.error ?? null,
 						row.bodyHash ?? null,
+						row.experiment ?? null,
 					],
 				);
 			},

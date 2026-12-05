@@ -1,0 +1,413 @@
+// `gbench experiment` (D10, D11, D15, D20): open (or re-propose), agree, ask and answer, flag, continue, end, list;
+// the page's Pause and Continue. The person's words are recorded only as the agent writes them.
+import { EXIT, type ExitCode, type VerbAnswer } from "@graph-bench/contracts";
+import { moneyText } from "../lib/money-text";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { ExperimentRecord } from "../records";
+import { ASK_HINT, BUDGET_SUGGESTED, HELP_LINE, WAIT_LINE } from "./consts";
+import { mandateLines, mandateOf } from "./experiment-mandate";
+import { type ExperimentContext, roundsOf } from "./experiment-rounds";
+import {
+	experimentAddress,
+	shownStateOf,
+	spendWords,
+	stateWords,
+} from "./experiment-state";
+
+/** What a verb of the experiment is handed: the records and the project's name. */
+export type ExperimentVerbContext = ExperimentContext & {
+	records: { project: { name: string } };
+};
+
+/** The mandate's example and the habit, printed by `gbench experiment --help` (D10, D20). */
+export const MANDATE_EXAMPLE = [
+	"a mandate, from a file or stdin (--mandate <file|->):",
+	'  { "good": "every fact kept, shorter", "read": ["response.content[0].text"], "budget": 0.05,',
+	'    "involve": "every 2 rounds", "peers": [{ "name": "editor", "looks_for": "a terse editor" }] }',
+	"  required: good, read, budget; involve (default on [keep, out-of-mandate, against-good]) and peers optional",
+	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
+	`  the AI bench's habit, a suggestion: 3 tries a wording, 5 wordings, $${BUDGET_SUGGESTED}`,
+	"--agreed, --answer: the person's own words, as they said them; the bench cannot know they are theirs",
+].join("\n");
+
+export function experimentAnswer(
+	context: ExperimentVerbContext,
+	id: number | undefined,
+	text: string,
+	next: string[],
+	exit: ExitCode = EXIT.done,
+	data: unknown = {},
+): VerbAnswer {
+	const answer = answerOf(context, "experiment", text, next, exit, data);
+	if (id === undefined) return answer;
+	const address = `${answer.address}/${experimentAddress(id)}`;
+	return { ...answer, address, text: `${text}\naddress: ${address}` };
+}
+
+const noneOpen = (context: ExperimentVerbContext, kind = "experiment") =>
+	refused(context, kind, "no open experiment", [HELP_LINE]);
+
+function headLines(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): string[] {
+	const shown = shownStateOf(context, experiment);
+	return [
+		`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
+		spendWords(shown.spent, experiment.mandate.budget),
+	];
+}
+
+/** `gbench experiment "<question>" --mandate <file|->` (D10): proposed until agreed; re-proposed while proposed. */
+export function opened(
+	context: ExperimentVerbContext,
+	question: string,
+	mandateText: string | undefined,
+): VerbAnswer {
+	const asked = question.trim();
+	if (!mandateText)
+		return refused(
+			context,
+			"experiment",
+			"an experiment needs its mandate: --mandate <file|->",
+			[HELP_LINE],
+		);
+	const mandate = mandateOf(asked, mandateText);
+	if ("refused" in mandate)
+		return refused(
+			context,
+			"experiment",
+			`mandate refused: ${mandate.refused}`,
+			[HELP_LINE],
+		);
+	const current = context.records.experiments.current();
+	if (current && current.state !== "proposed")
+		return refused(
+			context,
+			"experiment",
+			`${experimentAddress(current.id)} is open: one experiment at a time`,
+			["gbench experiment --end"],
+		);
+	if (current && current.question !== asked)
+		return refused(
+			context,
+			"experiment",
+			`${experimentAddress(current.id)} is proposed with another question: end it first`,
+			["gbench experiment --end"],
+		);
+	const id =
+		current?.id ??
+		context.records.experiments.open({ question: asked, mandate });
+	if (current) context.records.experiments.update(id, { mandate });
+	const experiment = context.records.experiments.get(id) as ExperimentRecord;
+	return {
+		...experimentAnswer(
+			context,
+			id,
+			[
+				current ? "re-proposed: the mandate replaced" : "proposed",
+				...mandateLines(mandate),
+				...headLines(context, experiment),
+				"hint: show the person this mandate; once they agree: gbench experiment --agreed '<their words>'",
+			].join("\n"),
+			[WAIT_LINE],
+		),
+		acted: true,
+	};
+}
+
+/** `--agreed '<their words>'` (D4, D20). */
+export function agreed(
+	context: ExperimentVerbContext,
+	words: string,
+): VerbAnswer {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return noneOpen(context);
+	if (experiment.state !== "proposed")
+		return refused(
+			context,
+			"experiment",
+			`${experimentAddress(experiment.id)} is already agreed`,
+			["gbench show '@exp'"],
+		);
+	const at = context.clock().toISOString();
+	context.records.experiments.update(experiment.id, {
+		state: "agreed",
+		agreedWords: words,
+		agreedAt: at,
+	});
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "agreed",
+		text: words,
+		by: "agent",
+		round: roundsOf(context, experiment.id).length,
+	});
+	const now = context.records.experiments.get(
+		experiment.id,
+	) as ExperimentRecord;
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`agreed: "${words}"`,
+				...headLines(context, now),
+				"sends go under the mandate: gbench resend <lab>",
+			].join("\n"),
+			["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/** `--asked '…' --answer '…'` (D4, D11): recorded on the open experiment, else the last ended one; it lifts every due stop. */
+export function answered(
+	context: ExperimentVerbContext,
+	asked: string,
+	answer: string,
+): VerbAnswer {
+	const experiment =
+		context.records.experiments.current() ??
+		context.records.experiments.lastEnded();
+	if (!experiment) return noneOpen(context);
+	const round = roundsOf(context, experiment.id).length;
+	const lifted = shownStateOf(context, experiment).reasons;
+	for (const [kind, text] of [
+		["asked", asked],
+		["answered", answer],
+	] as const)
+		context.records.experimentEvents.add({
+			experiment: experiment.id,
+			kind,
+			text,
+			by: "agent",
+			round,
+		});
+	const now = context.records.experiments.get(
+		experiment.id,
+	) as ExperimentRecord;
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`asked: ${asked}`,
+				`the person: "${answer}"`,
+				...(experiment.state === "ended"
+					? ["recorded on the ended experiment: nothing to lift"]
+					: lifted.length
+						? [`lifted: ${lifted.join("; ")}`]
+						: []),
+				...headLines(context, now),
+			].join("\n"),
+			["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/** `--flag out-of-mandate|against-good --why '…'` (D15): recorded in every mode, a stop where its trigger is named. */
+export function flagged(
+	context: ExperimentVerbContext,
+	kind: string,
+	why: string | undefined,
+): VerbAnswer {
+	if (kind !== "out-of-mandate" && kind !== "against-good")
+		return refused(
+			context,
+			"experiment",
+			`--flag takes out-of-mandate or against-good, not ${kind}`,
+			[HELP_LINE],
+		);
+	if (!why?.trim())
+		return refused(context, "experiment", "--flag needs --why '<why>'", [
+			HELP_LINE,
+		]);
+	const experiment = context.records.experiments.current();
+	if (!experiment) return noneOpen(context);
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "flag",
+		text: `${kind}: ${why.trim()}`,
+		by: "agent",
+		round: roundsOf(context, experiment.id).length,
+	});
+	const shown = shownStateOf(context, experiment);
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`flagged ${kind}: ${why.trim()}`,
+				...headLines(context, experiment),
+				...(shown.state === "with you" ? [ASK_HINT] : []),
+			].join("\n"),
+			shown.state === "with you" ? [WAIT_LINE] : ["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/** The page's Pause (D5, D23): the flag set and recorded; false when no experiment is open. */
+export function paused(context: ExperimentContext): boolean {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return false;
+	if (experiment.paused) return true;
+	context.records.experiments.update(experiment.id, { paused: true });
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "paused",
+		by: "page",
+		round: roundsOf(context, experiment.id).length,
+	});
+	return true;
+}
+
+/** Continue, on the page or `gbench experiment --continue` (D5). */
+export function continued(
+	context: ExperimentVerbContext,
+	by: "agent" | "page",
+): VerbAnswer {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return noneOpen(context);
+	if (!experiment.paused)
+		return experimentAnswer(
+			context,
+			experiment.id,
+			[
+				"not paused: nothing to continue",
+				...headLines(context, experiment),
+			].join("\n"),
+			["gbench show '@exp'"],
+		);
+	context.records.experiments.update(experiment.id, { paused: false });
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "continued",
+		by,
+		round: roundsOf(context, experiment.id).length,
+	});
+	const now = context.records.experiments.get(
+		experiment.id,
+	) as ExperimentRecord;
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`continued by ${by === "page" ? "the person" : "the agent"}`,
+				...headLines(context, now),
+			].join("\n"),
+			["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/** The person's words recorded on an experiment, as quotes (D20). */
+export function personWordsLines(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	hiddenVariants: Set<string> = new Set(),
+): string[] {
+	const events = context.records.experimentEvents.of(experiment.id);
+	// D18 (v1-F1): a yes on a verdict the reader may not see yet is hidden with it
+	const verdicts = context.records.verdicts
+		.of(experiment.id)
+		.filter((verdict) => !hiddenVariants.has(verdict.variant));
+	return [
+		...events.flatMap((event, index) => {
+			if (event.kind === "agreed")
+				return [`  agreed (${event.at}): "${event.text ?? ""}"`];
+			if (event.kind !== "answered") return [];
+			const asked = events[index - 1];
+			return [
+				`  answered (${event.at})${asked?.kind === "asked" ? ` to "${asked.text ?? ""}"` : ""}: "${event.text ?? ""}"`,
+			];
+		}),
+		...verdicts.flatMap((verdict) =>
+			verdict.agreedWords
+				? [
+						`  on v:${verdict.variant}'s ${verdict.kind} (${verdict.at}): "${verdict.agreedWords}"`,
+					]
+				: [],
+		),
+	];
+}
+
+/** `--end` (D11): closed with its summary, its rounds staying readable. */
+export function ended(context: ExperimentVerbContext): VerbAnswer {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return noneOpen(context);
+	const rounds = roundsOf(context, experiment.id);
+	context.records.experiments.update(experiment.id, {
+		state: "ended",
+		ended: context.clock().toISOString(),
+	});
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "ended",
+		by: "agent",
+		round: rounds.length,
+	});
+	const kept = [
+		...new Set(
+			context.records.verdicts
+				.of(experiment.id)
+				.filter(
+					(verdict) =>
+						verdict.by === "agent" &&
+						verdict.kind === "keep" &&
+						verdict.state === "held",
+				)
+				.map((verdict) => `v:${verdict.variant}`),
+		),
+	];
+	const words = personWordsLines(context, experiment);
+	const atEnd = experiment.mandate.involve.mode === "at-end";
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`ended ${experimentAddress(experiment.id)}: ${experiment.question}`,
+				`rounds: ${rounds.length}`,
+				`spent ${moneyText(context.records.experiments.spendOf(experiment.id))} here; ${spendWords(context.records.experiments.questionSpendOf(experiment.question), experiment.mandate.budget)}`,
+				`kept: ${kept.length ? kept.join(", ") : "none"}`,
+				words.length ? "the person's words:" : "the person's words: none",
+				...words,
+				...(atEnd ? [ASK_HINT] : []),
+			].join("\n"),
+			["gbench experiment --list"],
+		),
+		acted: true,
+	};
+}
+
+/** `--list` (D11): every experiment, newest first. */
+export function listed(context: ExperimentVerbContext): VerbAnswer {
+	const experiments = context.records.experiments.list();
+	if (experiments.length === 0)
+		return experimentAnswer(context, undefined, "no experiment yet", [
+			HELP_LINE,
+		]);
+	const lines = experiments.map((experiment) => {
+		const shown = shownStateOf(context, experiment);
+		const kept = new Set(
+			context.records.verdicts
+				.of(experiment.id)
+				.filter(
+					(verdict) =>
+						verdict.kind === "keep" &&
+						verdict.state === "held" &&
+						verdict.by === "agent",
+				)
+				.map((verdict) => verdict.variant),
+		).size;
+		return `${experimentAddress(experiment.id)}  ${stateWords(shown)}  ${moneyText(context.records.experiments.spendOf(experiment.id))}  ${roundsOf(context, experiment.id).length} rounds  ${kept} kept  ${experiment.question}`;
+	});
+	return experimentAnswer(context, undefined, lines.join("\n"), [
+		context.records.experiments.current() ? "gbench show '@exp'" : HELP_LINE,
+	]);
+}

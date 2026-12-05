@@ -9,8 +9,6 @@ export const TRIES_DEFAULT = 3;
 export const TRIES_MOST = 5;
 /** `resend` answers within this long; its tries go on past it (call-labs#D17, PD33). */
 export const RESEND_BOUND_MS = 90_000;
-/** The budget the refusal suggests, never applied by itself (call-labs#D19, D35 (1)). */
-export const BUDGET_SUGGESTED = 0.15;
 /** `anthropic-version` per the call's language (call-labs#D10, #1124). */
 export const ANTHROPIC_VERSION_OF = { python: "2023-06-01", js: "2026-10-21" };
 /** What an ask's placeholder `tool_result` says (call-labs#D21). */

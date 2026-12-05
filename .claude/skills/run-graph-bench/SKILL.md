@@ -1,6 +1,6 @@
 ---
 name: run-graph-bench
-description: Use whenever graph-bench must run outside its own tests, to judge, walk or demonstrate it: a verifier's pass (verify-graph-bench-cli, verify-graph-bench-gui, their paired walk), a shakedown, the person's check. Builds the binary from a clean clone or a working tree into a scratch folder with its own home, serves the example Agent Servers (from sprint 2 also a scratch copy of one, a server stopped and restarted, another client's runs; from sprint 3 against the examples' own stand-in for Anthropic, slowed so calls are seen answering, with the refused call, an outside run on `agent_py` and the 152-call run; from sprint 4 with the stand-in's cache, each story on a topic of its own, its second run within a minute, the `five markers` and `mixed ttl` messages; from sprint 5 the bench's own client pointed at the stand-in with the placeholder key through a tap of the pass's own that keeps each send's bytes, a lab's folder under the walk's home, its files edited as raw bytes, and the stand-in's capture read for a request's tools), starts the instance, and stops only what it started. Not for developing graph-bench (the README) nor for judging it (the verify skills).
+description: Use whenever graph-bench must run outside its own tests, to judge, walk or demonstrate it: a verifier's pass (verify-graph-bench-cli, verify-graph-bench-gui, their paired walk), a shakedown, the person's check. Builds the binary from a clean clone or a working tree into a scratch folder with its own home, serves the example Agent Servers (from sprint 2 also a scratch copy of one, a server stopped and restarted, another client's runs; from sprint 3 against the examples' own stand-in for Anthropic, slowed so calls are seen answering, with the refused call, an outside run on `agent_py` and the 152-call run; from sprint 4 with the stand-in's cache, each story on a topic of its own, its second run within a minute, the `five markers` and `mixed ttl` messages; from sprint 5 the bench's own client pointed at the stand-in with the placeholder key through a tap of the pass's own that keeps each send's bytes, a lab's folder under the walk's home, its files edited as raw bytes, and the stand-in's capture read for a request's tools; from sprint 6 a mandate file per story, the person's words given verbatim to `--agreed` and `--answer`, a peer played by the CLI verifier with `--by`, the page's Pause pressed by the GUI verifier, and waits on the person run in the background), starts the instance, and stops only what it started. Not for developing graph-bench (the README) nor for judging it (the verify skills).
 ---
 
 # Run graph-bench
@@ -9,7 +9,7 @@ Everything happens in one scratch folder of the run's own, `S` (`$TEMP/gbv-<stam
 
 ## 1. Build
 
-The branch the scope names (sprint 1: `sprint-1-grounding`; sprint 2: `sprint-2-see-graph`; sprint 3: `sprint-3-calls`; sprint 4: `sprint-4-cost-cache`; sprint 5: `sprint-5-call-labs`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
+The branch the scope names (sprint 1: `sprint-1-grounding`; sprint 2: `sprint-2-see-graph`; sprint 3: `sprint-3-calls`; sprint 4: `sprint-4-cost-cache`; sprint 5: `sprint-5-call-labs`; sprint 6: `sprint-6-experiments`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
 
 ```sh
 bun run build
@@ -277,6 +277,18 @@ GBENCH_STUB=http://127.0.0.1:<P> GBENCH_STUB_CAPTURE="$S/stub" GBENCH_EXAMPLE_JS
 - `GBENCH_STUB_CAPTURE`: the stand-in's capture folder (`$S/stub`, the one holding `calls.jsonl`); US3 fills `tools.json` from it. Unset, US3 skips ("GBENCH_STUB_CAPTURE unset"): a skip is not a pass, so a pass that judges US6 sets it.
 - `GBENCH_EXAMPLE_JS`, `GBENCH_EXAMPLE_PY`: each language's example; unset, its stories skip.
 
+From sprint 6 (D12) `tests/lab-flow/`' US2, US3 and US5 open an agreed experiment before a changed send; the command is the same.
+
+### The gated experiment flows (from sprint 6, US6, D27)
+
+`tests/experiment-flow/` (US1, US2, US3, US5, the last through the Pause route) runs as the lab flows do, the same servers up, its variables as the README names them (expected the lab flows' four; another name or one more: as the README says, and this section fixed in the same run):
+
+```sh
+GBENCH_STUB=http://127.0.0.1:<P> GBENCH_STUB_CAPTURE="$S/stub" GBENCH_EXAMPLE_JS=http://localhost:2024 GBENCH_EXAMPLE_PY=http://127.0.0.1:2025 timeout 115 bun test tests/experiment-flow
+```
+
+A story skipped is not a pass. The page's experiments e2e on `research_js` runs as the README says; a command past 2 minutes runs in the background (the tool's background run), bounded by its own `timeout`, and is read when it ends.
+
 ## 4. The instance
 
 In an empty folder `$S/project`, outside any repository: `gbench`. It returns in under 0.5 s, the instance left running detached (sprint 1 D26), and prints:
@@ -298,6 +310,15 @@ From sprint 2 (D11, D23): after the link the bare `gbench [<url>]` briefs (the g
 `gbench lab` writes a lab under the walk's HOME, `$S/home/.graph-bench/projects/<records-id>/labs/<name>/` (`<records-id>` the folder's, as the records'; a lab opened in `$S/project2` lives under its own), and prints it: a printed `~` is `$S/home` here. Written down once per lab as `L`: sh `L="$S/home/.graph-bench/projects/<records-id>/labs/warm"`; PowerShell `$L = "$S\home\.graph-bench\projects\<records-id>\labs\warm"`. **In PowerShell never type `~`**: it is the person's real home, fixed when the shell started, whatever `$env:HOME` says, and a lab path through it reaches the real `~/.graph-bench`.
 
 Its files: one per block named by its address (`system[0].system.md`, `messages[0].content[0].user.md`, `messages[1].content[0].tool_use.json`…), `params.json`, `tools.json`, `format.json`, and the bench's `.lab/` (`recorded.body`, `index.json`, `variants/<name>.body`). Listed: sh `ls -la "$L" "$L/.lab" "$L/.lab/variants"`; PowerShell `Get-ChildItem -Force -LiteralPath $L`. **A file name holds `[` and `]`**: in sh always quoted (`"$L/system[0].system.md"`; unquoted, Git Bash globs it); in PowerShell only through `-LiteralPath` or .NET (`[IO.File]`), never `-Path` nor a cmdlet's positional path, which read `[0]` as a wildcard and find nothing, or another file. The agent's files are edited with §5's raw helpers; `.lab/` is the bench's, read for the byte check (§3, *The tap*), never written.
+
+### The person, a peer and Pause (from sprint 6, D31)
+
+An experiment is governed by the person, who is not in the walk: the walk plays them, never the bench (sprint 6 plan, aiview #1150, D4, D5, D6, D20).
+
+- **The person's words**: what the person says in chat (an agreement, an answer, a yes) is fixed by the walk, verbatim, in §5's *The person's words*, and given as written to `--agreed` or `--answer`: never paraphrased, never shortened, never words the pass makes up at the step. The agent's own question goes to `--asked`. The bench cannot know they are the person's (D20); the page shows each as a quote with its time, and the GUI verifier finds it there word for word. A check of the pass's own writes its own words the same way, holding no `'`, `"`, `$` or backtick, so they run as written in sh, PowerShell 5.1 and 7.
+- **Pause and Continue**: the page's one control (D5, D23), pressed by the GUI verifier alone, on its held page (`verify-graph-bench-gui`, *Look*), where the walk says. The CLI verifier never presses it through the page; its checks of the route's guard drive the route with a session of their own (`verify-graph-bench-cli`, *Sprint 6's checks*). Nothing is left paused at a step's end unless the step says so, nor at the walk's end.
+- **A peer**: played by the CLI verifier under the name the mandate's `peers` gives it (`editor` in the walk). Until it has filed it reads only with `--by <name>` (a read without `--by` is the agent's and shows every verdict, D18), then files with `--by <name>`.
+- **Waiting on the person**: an exit 7 prints `next: gbench wait '@exp'`. The walk runs that line as printed in the tool's background run (its output to `$S/wait-W<n>.out`), then lifts the stop within 30 s (the answer, the yes, or the GUI verifier's Continue); the wait returns on its own, bounded by its 90 s (at most 600, D17) and the tool's. Never a loop or a `sleep` of the pass's own.
 
 ## 5. Inputs as files (D15)
 
@@ -358,6 +379,32 @@ function Edit-LabText([string]$f, [string]$old, [string]$new) { $u = New-Object 
 
 `Edit-LabText "$L\messages[0].content[0].user.md" '<old text>' '<new text>'` (.NET reads `[0]` literally). A whole file written by the pass (a fill, a `[]`): sh `printf '%s' '[]' > "$L/tools.json"` or `cp` of a file of its own; PowerShell `[IO.File]::WriteAllText("$L\tools.json", '[]')` (UTF-8, no BOM, no final newline). **The fill** (US3): the tools the original call sent, from the stand-in's capture (§3, *Reading the capture*), `cp "$S/saved/tools-0001.json" "$L/tools.json"`.
 
+From sprint 6 (D10, D31): **a mandate file per story**, JSON with no BOM, never inline (`--mandate <file>`, or `-` from stdin where a check names it). The walk's four, its question the command line's where the file gives one (US3's second leaves it out: the field is optional, D10):
+
+```sh
+printf '%s\n' '{"question": "Do the labs send what their files make?", "good": "every send the body its files make", "read": ["response.content[0].text"], "budget": 0.5}' > "$S/in/mandate-s5.json"
+printf '%s\n' '{"question": "Can write give a shorter report that keeps every fact?", "good": "every fact of the report kept, in fewer words", "read": ["response.content[0].text"], "budget": 0.05, "involve": "every 2 rounds", "peers": [{"name": "editor", "looks_for": "a terse editor: words that can go, facts that must stay"}]}' > "$S/in/mandate-us1.json"
+printf '%s\n' '{"good": "every fact of the report kept, in fewer words", "read": ["response.content[0].text"], "budget": 0.0001}' > "$S/in/mandate-us3b.json"
+printf '%s\n' '{"question": "Does callModel still call word_count on a shorter text?", "good": "a tool_use of word_count on every try", "read": ["response.content[0].name"], "budget": 0.5}' > "$S/in/mandate-us5.json"
+printf '%s\n' '{"question": "Do the sprint 5 checks still hold?", "good": "each check as sprint 5 wrote it", "read": ["response.content[0].text"], "budget": 1}' > "$S/in/mandate-s5c.json"
+printf '{"topic": "gbv-%s %s", "fanout": 2}\n' "$st" v3 > "$S/in/topic-v3.json"
+```
+
+PowerShell: each text through `[IO.File]::WriteAllText("$S\in\mandate-us1.json", '<the same text>')`, single-quoted (an `every $0.001` stays literal). `mandate-s5.json` is the regression's (W90b, sprint 5's steps under D12), `mandate-us1.json` US1–US3's (budget $0.05, `every 2 rounds`, one peer `editor`), `mandate-us3b.json` US3's second experiment (its budget below the spend W131's `--end` prints: checked there, else halved from that spend and the file written again), `mandate-us5.json` US5's (the default involve, so nothing stops a round but Pause), `mandate-s5c.json` sprint 5's checks run under D12 (`verify-graph-bench-cli`), `topic-v3.json` the records-v4 check's. A check's own mandate is written the same way, with a question of its own.
+
+**The person's words** (D20, D31), typed verbatim where the step says:
+
+| Step | Given to | The person's words |
+|---|---|---|
+| W90b | `--agreed` (the regression's experiment) | `yes, go ahead with the regression` |
+| W117 | `--agreed` (US1) | `yes, go: five cents, and stop me every two rounds` |
+| W122 | `--answer`, after the agent's `--asked 'Two rounds cut the report by a third. Shall I keep cutting?'` | `yes, keep cutting, but every date stays` |
+| W126 | `--agreed` on `short-4`'s keep | `yes, keep short-4` |
+| W133 | `--agreed` (US3's second experiment) | `yes, one more try with what is left` |
+| W137 | `--agreed` (US5) | `yes, go: fifty cents, tell me at a keep` |
+
+The peer is `editor`; what it files is the walk's (W128: `drop 'drops the date'`).
+
 ## 6. Stop
 
-Only what this run started: `gbench --stop` from `$S/project` (prints `stopped`, `next: gbench`; the record stays, keeping the folder's port); each `langgraph dev` and the scratch copy by its PID and child tree (`taskkill /PID <pid> /T /F`, as in §3), then its port confirmed free; the stand-in for Anthropic by its PID (`$S\stub.pid`), its port confirmed free (its cache goes with it); from sprint 5 the tap by its PID (`$S\tap.pid`), its port confirmed free (`$S/tap/` stays, the pass's evidence); any scratch server by its PID. Never by name or pattern; never an instance or server this run did not start. **A shakedown's seat keeps all of it up until the run closes.**
+Only what this run started: `gbench --stop` from `$S/project` (prints `stopped`, `next: gbench`; the record stays, keeping the folder's port); each `langgraph dev` and the scratch copy by its PID and child tree (`taskkill /PID <pid> /T /F`, as in §3), then its port confirmed free; the stand-in for Anthropic by its PID (`$S\stub.pid`), its port confirmed free (its cache goes with it); from sprint 5 the tap by its PID (`$S\tap.pid`), its port confirmed free (`$S/tap/` stays, the pass's evidence); any scratch server by its PID. From sprint 6 the experiments the pass opened stay in its records as they are (the walk ends them, W143), none left paused; a background `gbench wait` still running is let end at its own bound, never killed by name. Never by name or pattern; never an instance or server this run did not start. **A shakedown's seat keeps all of it up until the run closes.**

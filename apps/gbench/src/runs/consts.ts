@@ -36,10 +36,9 @@ export const RUN_START_LIMIT_MS = 15_000;
 export const OBSERVED_SINCE_KEY = "observed_since:";
 /** How deep an input schema is followed to build an example (R18). */
 export const SCHEMA_DEPTH_MOST = 8;
-/** The sprint that builds each later form of `show` (the roadmap: gb-cost-cache 4, gb-call-labs 5, gb-experiments 6). */
+/** The sprint that builds each later form of `show` (the roadmap: gb-cost-cache 4); none left after sprint 6 but the lens. */
 export const SPRINT_OF_FORM: Record<string, number> = {
 	lens: 4,
-	experiment: 6,
 };
 /** The `--max` a refused value's next: line offers (v1-F6). */
 export const SHOW_MAX_EXAMPLE = 500;

@@ -2,7 +2,7 @@
 // against their stand-in, the bench's own client pointed at the stand-in by ANTHROPIC_BASE_URL with the placeholder
 // key. Skipped without GBENCH_STUB; refused, never run, when the base URL is not a loopback address, so no key in
 // the shell ever reaches the real API.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gbenchSession } from "../cost-cache-flow/cost-cache-session";
 
@@ -57,4 +57,61 @@ export function capturedToolsOf(captureFolder: string): unknown {
 		.split("\n")
 		.map((line) => JSON.parse(line) as { tools: unknown });
 	return lines.findLast((line) => Array.isArray(line.tools))?.tools;
+}
+
+/** The mandate a flow agrees (experiments#D10): the write call's reply read, every 2 rounds by default. */
+export interface FlowMandate {
+	budget: number;
+	involve?: string;
+	peers?: Array<{ name: string; looks_for: string }>;
+}
+
+/** Writes the mandate's JSON file into the session's folder and returns its path (experiments#D10). */
+export function mandateFileOf(
+	session: ReturnType<typeof labSession>,
+	name: string,
+	mandate: FlowMandate,
+): Promise<string> {
+	return session.inputFile(`${name}.mandate.json`, {
+		good: "every fact of the report kept, in fewer words",
+		read: ["response.content[0].text"],
+		...mandate,
+	});
+}
+
+/**
+ * Opens an experiment on `question` and records the person's agreement, so a changed send goes (experiments#D12);
+ * the experiment stays open until the caller ends it with `gbench experiment --end`.
+ */
+export async function openAgreedExperiment(
+	session: ReturnType<typeof labSession>,
+	question: string,
+	mandate: FlowMandate,
+): Promise<void> {
+	const file = await mandateFileOf(
+		session,
+		`agreed-${crypto.randomUUID()}`,
+		mandate,
+	);
+	const opened = await session.gbench(
+		"experiment",
+		question,
+		"--mandate",
+		file,
+	);
+	if (opened.code !== 0)
+		throw new Error(`experiment not opened: ${opened.out}`);
+	const agreed = await session.gbench(
+		"experiment",
+		"--agreed",
+		"yes, go ahead",
+	);
+	if (agreed.code !== 0)
+		throw new Error(`experiment not agreed: ${agreed.out}`);
+}
+
+/** Appends a line to the lab's system file, so its next send is a changed variant. */
+export function changeSystemFile(folder: string, line: string): void {
+	const systemFile = join(folder, "system[0].system.md");
+	writeFileSync(systemFile, `${readFileSync(systemFile, "utf8")}\n${line}`);
 }

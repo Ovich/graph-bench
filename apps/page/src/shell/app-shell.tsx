@@ -1,5 +1,6 @@
 import type {
 	AgentServerState,
+	ExperimentList,
 	GraphMark,
 	GraphServingState,
 	InstanceState,
@@ -11,7 +12,12 @@ import {
 	type PageAddress,
 	usePageAttention,
 } from "../attention";
-import { LabsScreen, labScreenAddressOf, useLabList } from "../lab";
+import {
+	type ExperimentsPick,
+	ExperimentsScreen,
+	useExperimentList,
+} from "../experiment";
+import { labScreenAddressOf } from "../lab";
 import { useBrowserHistory } from "../lib/browser-history";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { RunPicker } from "../runs";
@@ -36,7 +42,7 @@ export function AppShell() {
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
 	const firstGraph = graphs.map((graph) => graph.graph_id).sort()[0];
 	const { page, rows, show, restore } = usePageAttention(liveSeq, firstGraph);
-	const labs = useLabList(liveSeq);
+	const experiments = useExperimentList(liveSeq);
 	const labPlace = labPlaceShown(page.shown, page.following);
 	const graphPlace =
 		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
@@ -52,6 +58,13 @@ export function AppShell() {
 		show,
 	});
 	const openLab = (lab: string) => show({ lab });
+	/** The Experiments screen at an experiment or at a lab outside any (experiments#D35 (6)). */
+	const openPick = (pick: ExperimentsPick) =>
+		show(
+			"lab" in pick
+				? { lab: pick.lab }
+				: { lab: "", experiment: pick.experiment },
+		);
 	/** `<graph>/<run>/<0001>`: the lab's call, opened in its graph's Calls. */
 	const openCall = (address: string) => {
 		const [graphId = "", run, call] = address.split("/");
@@ -117,10 +130,16 @@ export function AppShell() {
 			)}
 			<Sidebar
 				state={lastState}
-				labCount={labs.length}
+				experimentCount={experiments.experiments.length}
 				onLabs={labPlace !== undefined}
 				labsMarked={page.labsMarked === true}
-				onExperiments={() => openLab(labPlace?.lab || (labs[0]?.name ?? ""))}
+				onExperiments={() =>
+					show(
+						labPlace
+							? { lab: labPlace.lab, experiment: labPlace.experiment }
+							: firstPlaceOf(experiments),
+					)
+				}
 				marks={page.marks}
 				shownGraph={graphPlace?.graphId}
 				onShow={(graphId) => show({ graphId })}
@@ -138,13 +157,20 @@ export function AppShell() {
 					</div>
 				)}
 				{labPlace && (
-					<LabsScreen
-						labName={labPlace.lab}
+					<ExperimentsScreen
+						experimentId={labPlace.experiment}
+						labName={labPlace.lab || undefined}
 						liveSeq={liveSeq}
 						following={page.following}
 						round={labPlace.round}
-						onRound={(round) => show({ lab: labPlace.lab, round })}
-						onPickLab={openLab}
+						onRound={(round) =>
+							show({
+								lab: labPlace.lab,
+								experiment: labPlace.experiment,
+								round,
+							})
+						}
+						onPick={openPick}
 						onOpenCall={openCall}
 					/>
 				)}
@@ -173,13 +199,21 @@ export function AppShell() {
 	);
 }
 
+/** The Experiments screen's first place: the open experiment first, else the newest, else the newest lab outside any (experiments#D35 (6)). */
+function firstPlaceOf(list: ExperimentList): LabPlace {
+	const experiment = list.experiments[0]?.id;
+	return experiment
+		? { lab: "", experiment }
+		: { lab: list.labsOutside[0] ?? "" };
+}
+
 /** The Experiments screen's place; the round the person opened is kept only while paused, following showing the newest (v2-F11). */
 function labPlaceShown(
 	shown: PageAddress | undefined,
 	following: boolean,
 ): LabPlace | undefined {
 	if (!shown || !isLabPlace(shown)) return undefined;
-	return following ? { lab: shown.lab } : shown;
+	return following ? { lab: shown.lab, experiment: shown.experiment } : shown;
 }
 
 /** What one history entry restores (D36). */
@@ -321,7 +355,7 @@ function TopBar(props: {
 
 function Sidebar(props: {
 	state: InstanceState | null;
-	labCount: number;
+	experimentCount: number;
 	onLabs: boolean;
 	labsMarked: boolean;
 	onExperiments: () => void;
@@ -335,7 +369,7 @@ function Sidebar(props: {
 			<button
 				type="button"
 				className={props.onLabs ? "xnav on" : "xnav"}
-				title="the project's call labs"
+				title="the project's experiments"
 				data-testid="experiments-entry"
 				onClick={props.onExperiments}
 			>
@@ -345,11 +379,11 @@ function Sidebar(props: {
 					<span
 						className="gmark new"
 						data-testid="experiments-mark"
-						title="a lab acted on while paused"
+						title="an experiment waits for you, or a lab acted on while paused"
 					/>
 				)}
 				<span className="c" data-testid="experiments-count">
-					{props.labCount}
+					{props.experimentCount}
 				</span>
 			</button>
 			{servers.length === 0 && (

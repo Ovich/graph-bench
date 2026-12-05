@@ -16,13 +16,14 @@ function effectOf(row: ActivityRow, newSeen: Record<string, true>): string {
 		row.mark === "new" &&
 		row.graphId !== undefined &&
 		newSeen[row.graphId] === true;
+	const withYou = row.experiment?.withYou ? "Experiments marked" : "";
 	const marked =
 		row.mark === undefined || seenNew
 			? ""
 			: row.mark === null
 				? "mark cleared"
 				: `marked ${row.mark}`;
-	return [moved, marked].filter(Boolean).join(" · ");
+	return [moved, marked, withYou].filter(Boolean).join(" · ");
 }
 
 /** How a row of each kind reads, decided once by its kind (c1-F23): who wrote it and how its line is shown. */
@@ -49,6 +50,11 @@ const lookByKind: Record<
 		result: () => "",
 	},
 };
+
+/** The page's own Pause and Continue are the person's, written as events (experiments#D21, #D23); the CLI's `--continue` is a verb, the agent's. */
+const byThePerson = (row: ActivityRow): boolean =>
+	row.kind === "event" &&
+	(row.experiment?.act === "pause" || row.experiment?.act === "continue");
 
 export function ActivityPanel(props: {
 	rows: ActivityRow[];
@@ -100,7 +106,9 @@ export function ActivityPanel(props: {
 								data-act={row.act}
 							>
 								<span className="p">{timeOf(row.at)}</span>
-								<span className={look.whoClass}>{look.who}</span>
+								<span className={look.whoClass}>
+									{byThePerson(row) ? "you" : look.who}
+								</span>
 								<span className="line">{look.line(row)}</span>
 								<span className="eff">
 									{[look.result(row), effectOf(row, props.newSeen)]

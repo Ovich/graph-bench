@@ -9,6 +9,7 @@ import type {
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
+import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
 import type { Records, RunRow } from "../records";
 import {
@@ -253,6 +254,38 @@ export function copyResponse(
 	return typeof copy === "string"
 		? new Response(copy, { status: 404 })
 		: Response.json(copy);
+}
+
+/** `GET /api/experiments` (experiments#D34). */
+export const experimentsResponse = (context: ExperimentContext): Response =>
+	Response.json(Experiment.list(context));
+
+/** `GET /api/experiments/:id`, `exp:<n>` or `<n>` (experiments#D34). */
+export const experimentResponse = (
+	context: ExperimentContext,
+	id: string,
+): Response => found(Experiment.detail(context, id), `no experiment ${id}`);
+
+/** `POST /api/experiment/pause` and `/continue` (experiments#D5, #D23): the page's only write, the flag, its event and Activity row. */
+export function pauseResponse(
+	context: ExperimentContext,
+	pressed: "pause" | "continue",
+): Response {
+	const id = Experiment.openId(context);
+	if (!id) return new Response("no open experiment", { status: 409 });
+	if (pressed === "pause") Experiment.pause(context);
+	else Experiment.continue(context, "page");
+	context.records.activity.add({
+		kind: "event",
+		act: true,
+		text: `${pressed === "pause" ? "paused" : "continued"} ${id} on the page`,
+		experiment: {
+			id,
+			act: pressed,
+			withYou: Experiment.withYou(context),
+		},
+	});
+	return Response.json({ paused: pressed === "pause" });
 }
 
 export function activityResponse(records: Records, url: URL): Response {

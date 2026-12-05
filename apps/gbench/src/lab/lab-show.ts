@@ -70,10 +70,9 @@ function sourceText(lab: LabRecord): string {
 	}
 }
 
+/** The lab's spend, all its tries (experiments#D35 (12)); the budget is an experiment's. */
 function budgetText(lab: LabRecord): string {
-	if (lab.budget === undefined)
-		return `budget: none given (${lab.source.from === "new" ? NEW_LAB_NO_FREE_TRIES : "3 free tries of the baseline"}) · spent ${moneyText(lab.spent)}`;
-	return `spent ${moneyText(lab.spent)} of ${moneyText(lab.budget)}${lab.spent >= lab.budget ? " · budget reached" : ""}`;
+	return `spent ${moneyText(lab.spent)} on the lab${lab.source.from === "new" ? ` (${NEW_LAB_NO_FREE_TRIES})` : ""}`;
 }
 
 const changesText = (changes: LabFileChange[]): string =>
