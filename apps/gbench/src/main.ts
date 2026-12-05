@@ -5,6 +5,7 @@ import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
 import { Instance, SERVE_VERB, serveInstance } from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
+import { typedCommandLine } from "./lib/command-lines";
 import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
 import {
 	type ParsedCommand,
@@ -149,6 +150,7 @@ async function instanceAnswer(
 	command: ParsedCommand,
 	folder: string,
 	address: string,
+	typed: string[],
 ): Promise<VerbAnswer> {
 	const verb = command.entry.answeredBy;
 	if (!verb) throw new Error(`${command.entry.verb} is not the instance's`);
@@ -171,6 +173,9 @@ async function instanceAnswer(
 					: await givenText(flags, "input", INPUT_ALIASES),
 			valueText: await givenText(flags, "value", []),
 		};
+		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
+		const typedLine = typedCommandLine(typed, folder);
+		if (typedLine) request.command = typedLine;
 		return await Instance.call(folder, verb, request);
 	} catch (error) {
 		if (!(error instanceof UnreadableGivenFile)) throw error;
@@ -196,7 +201,7 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 			`not yet: sprint ${entry.sprint}`,
 			["gbench doctor"],
 		);
-	if (entry.answeredBy) return instanceAnswer(command, folder, address);
+	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "doctor")
 		return doctorAnswer(
 			folder,

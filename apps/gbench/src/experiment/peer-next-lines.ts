@@ -31,7 +31,9 @@ export function peerNextLines(
 		variant !== undefined &&
 		context.records.verdicts
 			.ofVariant(variant)
-			.some((verdict) => verdict.by === peer);
+			.some(
+				(verdict) => typeof verdict.by === "object" && verdict.by.peer === peer,
+			);
 	const hint = `hint: once you have read it: gbench verdict v:${variant ?? "<variant>"} keep|drop|next '<what holds>' ${byPeer}`;
 	return {
 		...answer,

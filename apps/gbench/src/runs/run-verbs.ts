@@ -125,7 +125,7 @@ async function inputOf(
 			? { ok: true, value: example.value }
 			: {
 					ok: false,
-					why: `no example input for ${graphId}: its schema has required fields with no default`,
+					why: `no example input for ${graphId}: a required field has no default, or a messages state has no message yet`,
 					next: [gbenchLine("show", graphId, "--input-example")],
 				};
 	}

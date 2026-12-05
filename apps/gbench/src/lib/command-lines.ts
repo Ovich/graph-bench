@@ -1,4 +1,5 @@
 // `gbench` command lines that run as printed in sh, PowerShell 7 and Windows PowerShell 5.1 (D15, fixes#D1, D10).
+import { resolve } from "node:path";
 
 /** A word that needs no quote in any of the three shells. */
 // `,` makes an array and `%` is ForEach-Object in PowerShell: both quoted (w3-R3)
@@ -49,5 +50,22 @@ export function sendLineAfterDry(typed: string[]): string | undefined {
 		if (word === "--set" && holdsJson(value.split("=").slice(1).join("=")))
 			return undefined;
 	}
+	return runnableLine(words);
+}
+
+/** The flags whose value is a file the CLI reads: echoed by its absolute path (fixes#D16, v2-F2). */
+const FILE_FLAGS = ["--input-file", "--value-file", "--patch", "--mandate"];
+
+/** The command as typed, its file values made absolute, quoted to re-run; undefined when it cannot run as printed. */
+export function typedCommandLine(
+	typed: string[],
+	folder: string,
+): string | undefined {
+	const words = typed.map((word, at) => {
+		const flag = typed[at - 1] ?? "";
+		return FILE_FLAGS.includes(flag) && word !== "-"
+			? resolve(folder, word)
+			: word;
+	});
 	return runnableLine(words);
 }

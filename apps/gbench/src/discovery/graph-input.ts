@@ -138,6 +138,22 @@ export interface InputSkeleton {
 	required: string[];
 }
 
+/** Whether the input schema is a messages state (fixes#D23): a field `messages`, an array of message objects. */
+export function hasMessagesField(schema: unknown): boolean {
+	const root = (schema ?? {}) as JsonSchema;
+	const messages = resolved(root, root, 0).properties?.messages;
+	return (
+		messages !== undefined &&
+		isMessagesField("messages", resolved(messages, root, 1))
+	);
+}
+
+/** An example a messages state can run (fixes#D23): one carrying at least one message. */
+function carriesMessage(example: unknown): boolean {
+	const messages = (example as { messages?: unknown } | null)?.messages;
+	return Array.isArray(messages) && messages.length > 0;
+}
+
 export function inputSkeletonOf(schema: unknown): InputSkeleton {
 	const root = (schema ?? {}) as JsonSchema;
 	const full = resolved(root, root, 0);
@@ -150,6 +166,9 @@ export function inputSkeletonOf(schema: unknown): InputSkeleton {
 			? [{ role: "user", content: MESSAGE_PLACEHOLDER }]
 			: placeholderOf(name, property);
 	}
+	// fixes#D23: a messages state starts from one message, `messages` required or not
+	if (hasMessagesField(schema) && !("messages" in skeleton))
+		skeleton.messages = [{ role: "user", content: MESSAGE_PLACEHOLDER }];
 	return { skeleton, required };
 }
 
@@ -196,7 +215,11 @@ export async function inputExample(
 	if (recorded)
 		return { found: true, value: recorded.input, schema: read?.input_schema };
 	const built = exampleFromSchema(read?.input_schema);
-	return built === undefined
+	// fixes#D23: a messages state whose example carries no message is not buildable
+	const unbuildable =
+		built === undefined ||
+		(hasMessagesField(read?.input_schema) && !carriesMessage(built));
+	return unbuildable
 		? { found: false, schema: read?.input_schema }
 		: { found: true, value: built, schema: read?.input_schema };
 }
@@ -211,7 +234,29 @@ export async function firstRunLine(
 	graphId: string,
 ): Promise<string> {
 	const example = await inputExample(discovery, records, graphId);
-	return example.found
+	const line = example.found
 		? gbenchLine("run", graphId, "--input", "@example")
 		: gbenchLine("show", graphId, "--input-example");
+	firstRunLinesSeen.set(graphId, line);
+	return line;
+}
+
+/** The last first-run line found per graph, so the read API answers without asking the server (fixes#D7, v2-F4). */
+const firstRunLinesSeen = new Map<string, string>();
+
+/**
+ * A graph's first-run line as last found by the brief, attach or show, read without the network (fixes#D7, v2-F4):
+ * a recorded input makes `'@example'` buildable; never found yet, the skeleton's verb, which always runs.
+ */
+export function knownFirstRunLine(
+	records: Pick<Records, "runs">,
+	graphId: string,
+): string {
+	const recorded = records.runs
+		.list({ graphId, limit: RECORDED_INPUTS_SCAN })
+		.some((run) => run.input !== undefined && run.input !== null);
+	return recorded
+		? gbenchLine("run", graphId, "--input", "@example")
+		: (firstRunLinesSeen.get(graphId) ??
+				gbenchLine("show", graphId, "--input-example"));
 }

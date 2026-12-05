@@ -111,11 +111,17 @@ export function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 	const lines = answer.text.split("\n").map((line) => line.trim());
 	const jsonStart = lines.findIndex((line) => /^[{[]/.test(line));
 	const prose = jsonStart < 0 ? lines : lines.slice(0, jsonStart);
-	const first = lines.find(Boolean) ?? answer.kind;
+	// v2-F2: a fallback names the act, never a fragment of what it printed (`show: {`)
+	const first = prose.find(
+		(line) => line && !/^(usage:|address:|hint:)/.test(line),
+	);
 	const summary =
 		prose.find((line) => line && !FRAGMENT_LINE.test(line)) ??
-		`${verb}: ${first}`;
-	return summary;
+		(first ? `${verb}: ${first}` : `${verb}: ${answer.kind}`);
+	// v2-F1: the row carries its own time, the page shows it in the person's zone; no clock inside the text
+	return summary
+		.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
+		.replace(/\s+\d\d:\d\d:\d\d\b/g, "");
 }
 
 export async function answerVerb(
@@ -129,7 +135,7 @@ export async function answerVerb(
 		kind: "verb",
 		act: isAct(verb, answer),
 		...addressedPlace(answer.address),
-		command: commandOf(verb, request),
+		command: request.command ?? commandOf(verb, request),
 		text: activitySummaryOf(verb, answer),
 		...(experiment ? { experiment } : {}),
 	});

@@ -10,6 +10,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Discovery, inputSkeletonOf } from "./discovery";
+import { hasMessagesField } from "./discovery/graph-input";
 import { Experiment, experimentVerb, verdictVerb } from "./experiment";
 import { Lab, labVerb, resendVerb } from "./lab";
 import { sendCheckOf } from "./lab/lab-sending";
@@ -413,4 +414,40 @@ test("PowerShell-special words are quoted; a word no quoting runs gives no line 
 	expect(
 		sendLineAfterDry(["resend", "warm", "--why", "it's $5", "--dry"]),
 	).toBeUndefined();
+});
+
+test("a messages state with no required field is not buildable: the skeleton, never '@example' (fixes#D23, v1-F1)", () => {
+	const agentJs = {
+		type: "object",
+		properties: { messages: { type: "array", items: { type: "object" } } },
+	};
+	expect(hasMessagesField(agentJs)).toBe(true);
+	expect(inputSkeletonOf(agentJs).skeleton).toEqual({
+		messages: [{ role: "user", content: "<write the message>" }],
+	});
+});
+
+test("a peer that filed reads its brief with no filing hint (v1-F2)", async () => {
+	const context = project();
+	await newLab(context);
+	await experimentVerb(
+		context,
+		request("experiment", ["Shorter?"], { agreed: "yes" }, MANDATE),
+	);
+	spentRound(context, "warm-2", 0.0001);
+	const before = await showVerb(
+		context,
+		request("show", ["v:warm-2"], { brief: true, by: "editor" }),
+	);
+	expect(before.text).toContain("once you have read it");
+	await verdictVerb(
+		context,
+		request("verdict", ["v:warm-2", "next", "shorter"], { by: "editor" }),
+	);
+	const after = await showVerb(
+		context,
+		request("show", ["v:warm-2"], { brief: true, by: "editor" }),
+	);
+	expect(after.text).not.toContain("once you have read it");
+	context.records.close();
 });

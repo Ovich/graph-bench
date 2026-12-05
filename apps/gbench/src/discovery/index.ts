@@ -6,6 +6,7 @@ import {
 	assistantFor,
 	firstRunLine,
 	inputExample,
+	knownFirstRunLine,
 	schemas,
 } from "./graph-input";
 
@@ -61,6 +62,8 @@ export type { InputExample, InputSkeleton } from "./graph-input";
 export { inputSkeletonOf } from "./graph-input";
 
 export const Discovery = {
+	/** The graph's first-run line without the network, for the read API (fixes#D7, v2-F4). */
+	knownFirstRunLine,
 	open,
 	structure,
 	schemas,

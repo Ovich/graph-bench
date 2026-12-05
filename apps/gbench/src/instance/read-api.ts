@@ -9,6 +9,7 @@ import type {
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
+import { Discovery } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
 import type { Records, RunRow } from "../records";
@@ -120,6 +121,7 @@ function serversOf(records: Records): AgentServerState[] {
 			since: graph.since,
 			markSources: records.activity.markSeqsOf(graph.graphId),
 			runCount: records.runs.countOf(graph.graphId),
+			firstRun: Discovery.knownFirstRunLine(records, graph.graphId),
 		});
 		servers.set(graph.url, server);
 	}

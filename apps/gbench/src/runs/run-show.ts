@@ -133,41 +133,43 @@ async function inputExampleAnswer(
 	graphId: string,
 ) {
 	const example = await inputExampleOf(runs, graphId);
-	if (example.found)
-		return answerOf(
-			context,
-			"input-example",
-			[
-				`an input for ${graphId}:`,
-				JSON.stringify(example.value, null, 2),
-				...(example.schema === undefined
-					? []
-					: [
-							"the input schema, its defaults included:",
-							JSON.stringify(example.schema, null, 2),
-						]),
-			].join("\n"),
-			[gbenchLine("run", graphId, "--input", "@example")],
-			EXIT.done,
-			{
-				example: example.value,
-			},
-		);
-	// fixes#D7: a skeleton written once, the agent's edits kept; the whole schema behind --read schema
+	// fixes#D7 (v1-F3): the input, the required fields and the skeleton's file; the whole schema behind --read schema
 	const file = skeletonFileOf(context, graphId, example.schema);
+	const required = file.required.length ? file.required.join(", ") : "none";
+	const head = example.found
+		? [
+				`an input for ${graphId} (its newest, or built from its defaults):`,
+				JSON.stringify(example.value, null, 2),
+			]
+		: [
+				file.required.length
+					? `no example: required fields have no default (${required})`
+					: "no example: a messages state needs its first message",
+			];
 	return answerOf(
 		context,
 		"input-example",
 		[
-			`no example: required fields have no default (${file.required.join(", ")})`,
-			`${file.kept ? "kept" : "wrote"} ${file.path}:`,
-			file.text.trimEnd(),
-			`hint: edit ${file.path}, then run the line`,
+			...head,
+			`required: ${required}`,
+			`skeleton: ${file.kept ? "kept" : "wrote"} ${file.path}`,
+			...(example.found
+				? []
+				: [file.text.trimEnd(), `hint: edit ${file.path}, then run the line`]),
 			`the whole input schema: ${gbenchLine("show", graphId, "--read", "schema")}`,
-		].join("\n"),
-		[gbenchLine("run", graphId, "--input-file", file.path)],
+		].join(String.fromCharCode(10)),
+		[
+			example.found
+				? gbenchLine("run", graphId, "--input", "@example")
+				: gbenchLine("run", graphId, "--input-file", file.path),
+		],
 		EXIT.done,
-		{ file: file.path, required: file.required, skeleton: file.skeleton },
+		{
+			...(example.found ? { example: example.value } : {}),
+			file: file.path,
+			required: file.required,
+			skeleton: file.skeleton,
+		},
 	);
 }
 
@@ -594,6 +596,9 @@ function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
 	return [
 		...(flags.cost ? ["--cost"] : []),
 		...(flags.cache ? ["--cache"] : []),
+		...(typeof flags.read === "string" ? ["--read", flags.read] : []),
+		// fixes#D7 (v1-F3): a capped --input-example stays one
+		...(flags["input-example"] ? ["--input-example"] : []),
 		...(typeof flags.node === "string" ? ["--node", flags.node] : []),
 	];
 }
