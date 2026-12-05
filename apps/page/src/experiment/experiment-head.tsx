@@ -6,7 +6,7 @@ import {
 	type MatchVerdict,
 	matchWordsOf,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
 import { differsWordsOf, stateLookOf, stateWordsOf } from "./experiment-words";
@@ -130,23 +130,25 @@ export function ExperimentHead(props: {
 	onPick: (pick: ExperimentsPick) => void;
 }) {
 	const { experiment } = props;
-	// Pressed, the toggle and the state show the move at once (D25), until the records say otherwise.
-	const [pressed, setPressed] = useState<
-		{ paused: boolean; problem?: string } | undefined
-	>(undefined);
+	// Pressed, the toggle and the state show the move at once (D25); once the records report it, they alone are shown,
+	// so a later change from elsewhere (`gbench experiment --continue`) shows as it comes.
+	const [pendingPaused, setPendingPaused] = useState<boolean | undefined>();
+	const [refusal, setRefusal] = useState<string | undefined>();
 	const recordedPaused = experiment.pause.paused;
-	const paused =
-		pressed && pressed.paused !== recordedPaused
-			? pressed.paused
-			: recordedPaused;
+	useEffect(() => {
+		if (pendingPaused === recordedPaused) setPendingPaused(undefined);
+	}, [pendingPaused, recordedPaused]);
+	const paused = pendingPaused ?? recordedPaused;
 	const state =
 		paused && experiment.state !== "ended" ? "paused" : experiment.state;
 	const shownState = !paused && state === "paused" ? "running" : state;
 	const onPressed = (move: PauseMove) => {
-		setPressed({ paused: move === "pause" });
+		setPendingPaused(move === "pause");
+		setRefusal(undefined);
 		postPauseMove(move).then((answer) => {
-			if ("problem" in answer)
-				setPressed({ paused: recordedPaused, problem: answer.problem });
+			if (!("problem" in answer)) return;
+			setPendingPaused(undefined);
+			setRefusal(answer.problem);
 		});
 	};
 	return (
@@ -181,9 +183,9 @@ export function ExperimentHead(props: {
 					{stateWordsOf(shownState)}
 				</span>
 			</div>
-			{pressed?.problem && (
+			{refusal && (
 				<div className="labfailed" role="status" data-testid="pause-failed">
-					the bench refused it: {pressed.problem}
+					the bench refused it: {refusal}
 				</div>
 			)}
 		</div>
