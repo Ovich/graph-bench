@@ -1,10 +1,9 @@
 // US5 (call-labs#D29): a failed call's lab has no baseline and is refused until its files change; on a research
-// write call's lab, past the baseline's 3 free tries, a fourth try and a changed variant with no budget are refused
-// (exit 2, the --budget line), and a budget below what was spent is refused with what was spent (D19, D35).
+// write call's lab with no open experiment, past the baseline's 3 free tries, a fourth try and a changed variant are
+// refused (exit 2, the hint `gbench experiment --help`), and sprint 5's --budget is refused (experiments#D12, §6).
 import { afterAll, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import {
+	changeSystemFile,
 	coldTopicInput,
 	FLOW_TEST_LIMIT_MS,
 	labFolderOf,
@@ -79,32 +78,23 @@ for (const example of servedExamples) {
 
 			const fourth = await session.gbench("resend", name, "--n", "1");
 			expect(fourth.code).toBe(2);
-			expect(fourth.out).toContain(`next: gbench resend ${name} --budget 0.15`);
+			expect(fourth.out).toContain("gbench experiment --help");
 
-			const systemFile = join(folder, "system[0].system.md");
-			writeFileSync(
-				systemFile,
-				readFileSync(systemFile, "utf8").replace(
-					"keep to what the topic asks",
-					"keep to the topic",
-				),
-			);
+			changeSystemFile(folder, "Keep to the topic.");
 			const changed = await session.gbench("resend", name, "--n", "1");
 			expect(changed.code).toBe(2);
-			expect(changed.out).toContain("needs the lab's budget");
+			expect(changed.out).toContain("gbench experiment --help");
 
-			const tooSmall = await session.gbench(
+			const budgeted = await session.gbench(
 				"resend",
 				name,
 				"--n",
 				"1",
 				"--budget",
-				"0.00001",
+				"0.05",
 			);
-			expect(tooSmall.code).toBe(2);
-			expect(tooSmall.out).toMatch(
-				/budget reached; spent \$\S+ of \$0\.0000100/,
-			);
+			expect(budgeted.code).toBe(2);
+			expect(budgeted.out).toContain("the lab budget is gone");
 		},
 		FLOW_TEST_LIMIT_MS,
 	);

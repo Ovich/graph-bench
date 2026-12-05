@@ -1,5 +1,6 @@
 // US2 (call-labs#D29): a sentence of the system file edited, the diff against the variant, a changed variant sent
-// under a budget, its replies read with --varies, a try asked why, and a --dry --set that writes nothing.
+// under an agreed experiment (experiments#D12), its replies read with --varies, a try asked why, and a --dry --set
+// that writes nothing.
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +9,7 @@ import {
 	FLOW_TEST_LIMIT_MS,
 	labFolderOf,
 	labSession,
+	openAgreedExperiment,
 	runAddressOf,
 	servedExamples,
 	skipReasonOf,
@@ -52,6 +54,11 @@ for (const example of servedExamples) {
 			expect(diff.out).toContain("system[0].system.md: text");
 			expect(diff.out).toContain("+");
 
+			await openAgreedExperiment(
+				session,
+				`Does a shorter rule keep the ${example.lang} report?`,
+				{ budget: 0.05, involve: "at-end" },
+			);
 			const sent = await session.gbench(
 				"resend",
 				name,
@@ -59,8 +66,6 @@ for (const example of servedExamples) {
 				"3",
 				"--why",
 				"shorter rule",
-				"--budget",
-				"0.05",
 			);
 			expect(sent.code).toBe(0);
 			expect(sent.out).toContain(`v:${name}-2  from ${name}`);
@@ -97,6 +102,7 @@ for (const example of servedExamples) {
 			expect(readFileSync(join(folder, "params.json")).equals(params)).toBe(
 				true,
 			);
+			expect((await session.gbench("experiment", "--end")).code).toBe(0);
 		},
 		FLOW_TEST_LIMIT_MS,
 	);
