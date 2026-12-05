@@ -2,7 +2,7 @@
 // body-tap.mjs <port> <upstream-port> <dir>
 // body-tap.mjs diff <sent.body> <base.body>
 // The pass's eyes on what the bench's own client sends (sprint 5, D10): never the bench's, which knows only its
-// ANTHROPIC_BASE_URL. The walk points that variable here; the tap forwards every request untouched to the stand-in on
+// GBENCH_ANTHROPIC_BASE_URL (experience-fixes#D25). The walk points that variable here; the tap forwards every request untouched to the stand-in on
 // 127.0.0.1:<upstream-port> and streams its answer back as it comes (the send order and its timing unchanged).
 // tap   listens on 127.0.0.1:<port> only; keeps each request's body bytes as <dir>/<n>.body (n from 0001) and appends
 //       one line to <dir>/sends.jsonl: {n, at, firstByteAt, endedAt, method, path, status, version, beta, key, auth,

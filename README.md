@@ -10,7 +10,7 @@ License: MIT.
 
 ## Prerequisites
 
-Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. `ANTHROPIC_API_KEY` in the environment only to run the examples' graphs or the probes, never for `bun test` or CI.
+Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs or the probes, never exported in an agent's shell (Claude Code takes it in place of the person's subscription); neither for `bun test` or CI.
 
 ## Commands
 
@@ -38,6 +38,8 @@ What an agent works with, in the words the CLI and the page use:
 - **Pause**: the person's stop, pressed on the page; while paused, no round is sent until they press Continue.
 
 The loop an agent runs: **run → show → lab → resend → experiment → verdict**. Run the graph, read its calls, take the call in question to a lab, edit and resend it, ask the question under an agreed experiment, and close it with a verdict. Every answer ends with a `next:` line, the command that comes next, runnable as printed.
+
+`gbench resend` sends from the instance with `GBENCH_ANTHROPIC_API_KEY` to `GBENCH_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`), read from the shell that started it; the bench never reads `ANTHROPIC_*`, which an agent's own harness takes.
 
 Exit codes, the same for every verb:
 

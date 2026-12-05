@@ -28,8 +28,8 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		...process.env,
 		HOME: scratch,
 		USERPROFILE: scratch,
-		ANTHROPIC_BASE_URL: stub,
-		ANTHROPIC_API_KEY: "stub-not-a-key",
+		GBENCH_ANTHROPIC_BASE_URL: stub,
+		GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
 	};
 	const gbench = (...args: string[]) => {
 		const ran = spawnSync("bun", [entry, ...args], {

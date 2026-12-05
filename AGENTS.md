@@ -43,4 +43,4 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
 
 5. **MUST bound every wait (a poll, a server start, a `gh run watch`) by a limit that ends in a clear error; no loop on a marker file.** An unbounded wait holds an agent for ever when the thing it waits on crashed.
 6. **MUST stop only processes you started, by their PID; never by name or pattern (`pkill node`, `taskkill /IM bun.exe`).** Several agents and the person's own servers share the machine; a pattern kill takes theirs down.
-7. **MUST NOT write a model key (`ANTHROPIC_API_KEY`, `LANGSMITH_API_KEY`) into any file; read it from the environment, and keep it out of `bun test` and CI.** A committed key is leaked; a test that needs one fails on every clean machine.
+7. **MUST NOT write a model key (`GBENCH_ANTHROPIC_API_KEY`, the bench's own; `ANTHROPIC_API_KEY`, the examples'; `LANGSMITH_API_KEY`) into any file; read it from the environment, and keep it out of `bun test` and CI.** The bench reads only `GBENCH_ANTHROPIC_*`: `ANTHROPIC_*` in an agent's shell is taken by the agent itself. A committed key is leaked; a test that needs one fails on every clean machine.

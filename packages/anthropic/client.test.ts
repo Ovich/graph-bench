@@ -8,7 +8,11 @@ const received: string[] = [];
 const sse = (type: string, data: object) =>
 	`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 let server: ReturnType<typeof Bun.serve>;
-const saved = { ...process.env };
+/** What the bench passes at each send (experience-fixes#D25): the stand-in's URL and the placeholder, never a key. */
+const toServer = () => ({
+	apiKey: "stub-not-a-key",
+	baseUrl: `http://127.0.0.1:${server.port}`,
+});
 
 beforeAll(() => {
 	server = Bun.serve({
@@ -58,13 +62,10 @@ beforeAll(() => {
 			);
 		},
 	});
-	process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${server.port}`;
-	process.env.ANTHROPIC_API_KEY = "stub-not-a-key";
 });
 
 afterAll(() => {
 	server.stop(true);
-	process.env = saved;
 });
 
 test("sends the body streamed, byte for byte past the insertion, and assembles the answer", async () => {
@@ -72,6 +73,7 @@ test("sends the body streamed, byte for byte past the insertion, and assembles t
 	const body =
 		'{"model":"m","max_tokens":5,"messages":[{"role":"user","content":"é"}]}';
 	const answer = await AnthropicClient.send(body, {
+		...toServer(),
 		version: "2023-06-01",
 		onFirstContent: () => firstContentCalls++,
 	});
@@ -89,7 +91,7 @@ test("sends the body streamed, byte for byte past the insertion, and assembles t
 test("a refusal comes back with the API's words", async () => {
 	const answer = await AnthropicClient.send(
 		'{"model":"m","messages":[{"role":"user","content":"refuse"}]}',
-		{ version: "2023-06-01" },
+		{ ...toServer(), version: "2023-06-01" },
 	);
 	expect(answer.status).toBe(400);
 	expect(answer.error).toEqual({
@@ -104,8 +106,8 @@ test("a send whose server accepts and never answers ends after the idle limit, i
 		hostname: "127.0.0.1",
 		fetch: () => new Promise<Response>(() => {}),
 	});
-	process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${silent.port}`;
 	const answer = await AnthropicClient.send("{}", {
+		baseUrl: `http://127.0.0.1:${silent.port}`,
 		version: "2023-06-01",
 		idleLimitMs: 200,
 	});
@@ -141,8 +143,10 @@ ${event}
 	});
 	await new Promise<void>((resolve) => cut.listen(0, "127.0.0.1", resolve));
 	const { port } = cut.address() as AddressInfo;
-	process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`;
-	const answer = await AnthropicClient.send("{}", { version: "2023-06-01" });
+	const answer = await AnthropicClient.send("{}", {
+		baseUrl: `http://127.0.0.1:${port}`,
+		version: "2023-06-01",
+	});
 	cut.close();
 	expect(answer.error?.type).toBe("connection_error");
 });

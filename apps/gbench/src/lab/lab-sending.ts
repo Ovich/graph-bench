@@ -1,7 +1,6 @@
 // `gbench resend` (call-labs#D14, #D16–#D21, D35 (1), (4)): the lab's files as a variant (the baseline first),
 // refused or sent in the method's order, its match checked, its tries said; `--ask` on one try.
 
-import { AnthropicClient } from "@graph-bench/anthropic";
 import {
 	EXIT,
 	type ExitCode,
@@ -15,6 +14,7 @@ import { Experiment, type GateAnswer } from "../experiment";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
+import { benchKeyMissing } from "./anthropic-endpoint";
 import {
 	ANTHROPIC_VERSION_OF,
 	ASKED_INSTEAD,
@@ -574,7 +574,7 @@ export async function sentLab(
 	const send = prepared(context, typed, options);
 	if ("exit" in send) return send;
 	if (options.dry) return dryAnswer(context, send, n);
-	const keyMissing = AnthropicClient.keyMissing();
+	const keyMissing = benchKeyMissing();
 	if (keyMissing)
 		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
 			`gbench resend ${typed} --dry`,
@@ -751,7 +751,7 @@ export async function askedTry(
 		kind: "ask",
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);
-	const keyMissing = AnthropicClient.keyMissing();
+	const keyMissing = benchKeyMissing();
 	if (keyMissing)
 		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
 			"gbench --stop",
