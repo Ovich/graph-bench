@@ -5,6 +5,7 @@ import { afterAll, expect, test } from "bun:test";
 import {
 	changeSystemFile,
 	coldTopicInput,
+	endsExperimentAfterEach,
 	FLOW_TEST_LIMIT_MS,
 	labSession,
 	openAgreedExperiment,
@@ -17,6 +18,7 @@ const session = labSession();
 afterAll(async () => {
 	await session.stop();
 });
+endsExperimentAfterEach(session);
 
 for (const example of servedExamples) {
 	const graph = `research_${example.lang}`;

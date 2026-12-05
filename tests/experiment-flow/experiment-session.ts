@@ -1,5 +1,6 @@
 // What each experiment flow test stands on (experiments#D27): the lab flows' session, sending only to a loopback
 // stand-in with the placeholder key, skipped without GBENCH_STUB; and the page's session, for the Pause route (D23).
+import { afterEach } from "bun:test";
 import type { labSession } from "../lab-flow/lab-session";
 
 export {
@@ -34,7 +35,7 @@ export async function writeCallLab(
  */
 export async function pageSessionOf(session: ReturnType<typeof labSession>) {
 	const brief = await session.gbench();
-	const link = brief.out.match(/^page (\S+)$/m)?.[1];
+	const link = brief.out.match(/^page (\S+)/m)?.[1];
 	if (!link) throw new Error(`no page link in the brief: ${brief.out}`);
 	const origin = new URL(link).origin;
 	const opened = await fetch(link, { redirect: "manual" });
@@ -48,4 +49,16 @@ export async function pageSessionOf(session: ReturnType<typeof labSession>) {
 				headers: { cookie, origin },
 			}),
 	};
+}
+
+/**
+ * Ends the open experiment after each story, so a story that failed midway leaves the next one (the other
+ * example's, on the same instance) free to open its own: one open experiment per project (experiments#D11).
+ */
+export function endsExperimentAfterEach(
+	session: ReturnType<typeof labSession>,
+) {
+	afterEach(async () => {
+		if (process.env.GBENCH_STUB) await session.gbench("experiment", "--end");
+	});
 }

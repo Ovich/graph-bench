@@ -4,6 +4,7 @@ import { afterAll, expect, test } from "bun:test";
 import {
 	changeSystemFile,
 	coldTopicInput,
+	endsExperimentAfterEach,
 	FLOW_TEST_LIMIT_MS,
 	labSession,
 	openAgreedExperiment,
@@ -16,6 +17,7 @@ const session = labSession();
 afterAll(async () => {
 	await session.stop();
 });
+endsExperimentAfterEach(session);
 
 for (const example of servedExamples) {
 	const graph = `research_${example.lang}`;
@@ -70,6 +72,8 @@ for (const example of servedExamples) {
 			);
 			expect(brief.code).toBe(0);
 			expect(brief.out).not.toContain("keeps every fact, 30% shorter");
+			const blind = await session.gbench("show", "@exp", "--by", "editor");
+			expect(blind.out).not.toContain("keeps every fact, 30% shorter");
 			const filed = await session.gbench(
 				"verdict",
 				variant,
@@ -79,7 +83,7 @@ for (const example of servedExamples) {
 				"editor",
 			);
 			expect(filed.code).toBe(0);
-			const seen = await session.gbench("show", variant, "--by", "editor");
+			const seen = await session.gbench("show", "@exp", "--by", "editor");
 			expect(seen.out).toContain("keeps every fact, 30% shorter");
 
 			const ended = await session.gbench("experiment", "--end");
