@@ -26,6 +26,7 @@ import {
 	REQUIRED_FILLS,
 	REQUIRED_KEYS,
 	RESEND_BOUND_MS,
+	RESTART_LINE,
 	TRIES_DEFAULT,
 	TRIES_MOST,
 } from "./consts";
@@ -495,11 +496,21 @@ type SendCheck =
 	| { sendable: true }
 	| { sendable: false; why: string; next: string[] };
 
+/** A send with no key in the instance's environment: why, and the fix as its `next:`, never back to `--dry` (D25). */
+const keyRefusal = (keyMissing: string) => ({
+	sendable: false as const,
+	why: `${keyMissing}\n${KEY_HINT}`,
+	next: [RESTART_LINE],
+});
+
 function checkedPlans(
 	context: LabContext,
 	send: PreparedSend,
 	n: number,
 ): SendCheck {
+	// fixes#D8, experience-fixes#D25: the key is one of the verb's own rules, checked before the gate as a send does
+	const keyMissing = benchKeyMissing();
+	if (keyMissing) return keyRefusal(keyMissing);
 	for (const plan of send.plans) {
 		const checked = Experiment.check(context, {
 			lab: send.lab.name,
@@ -575,10 +586,10 @@ export async function sentLab(
 	if ("exit" in send) return send;
 	if (options.dry) return dryAnswer(context, send, n);
 	const keyMissing = benchKeyMissing();
-	if (keyMissing)
-		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
-			`gbench resend ${typed} --dry`,
-		]);
+	if (keyMissing) {
+		const { why, next } = keyRefusal(keyMissing);
+		return refused(context, "resend", why, next);
+	}
 	const lab = send.lab;
 	if (!send.direct) writeFiles(lab.folder, send.files);
 	const lines: string[] = [];
@@ -752,10 +763,10 @@ export async function askedTry(
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);
 	const keyMissing = benchKeyMissing();
-	if (keyMissing)
-		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
-			"gbench --stop",
-		]);
+	if (keyMissing) {
+		const { why, next } = keyRefusal(keyMissing);
+		return refused(context, "resend", why, next);
+	}
 	const { body, dropped } = askBodyOf(written, asked.response, question);
 	const index = readIndex(lab.folder);
 	const round = sentRound(context, {

@@ -45,6 +45,8 @@ export const DECODED_LOSSES =
 	"rebuilt from the decoded messages: string forms, thinking signatures, is_error and caller not kept; run the graph again for an exact lab";
 /** What a resend refused for a missing key says to do (call-labs §6). */
 export const KEY_HINT = "hint: set it, then restart the bench: gbench --stop";
+/** The line that restarts the bench, a missing key's fix (D25): the instance reads its environment once, at start. */
+export const RESTART_LINE = "gbench --stop";
 /** What a lab written new says of its budget: its empty baseline is never sent, so it has no free tries (D19, D38). */
 export const NEW_LAB_NO_FREE_TRIES =
 	"needed: a lab written new has no baseline, no free tries";

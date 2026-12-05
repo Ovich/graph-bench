@@ -13,6 +13,7 @@ import { Discovery, inputSkeletonOf } from "./discovery";
 import { hasMessagesField } from "./discovery/graph-input";
 import { Experiment, experimentVerb, verdictVerb } from "./experiment";
 import { Lab, labVerb, resendVerb } from "./lab";
+import { BENCH_KEY_VARIABLE } from "./lab/anthropic-endpoint";
 import { sendCheckOf } from "./lab/lab-sending";
 import { sendLineAfterDry } from "./lib/command-lines";
 import { parseCommand } from "./lib/verb-table";
@@ -178,7 +179,28 @@ function spentRound(context: Project, variant: string, cost: number) {
 	});
 }
 
-test("lab and resend: no experiment, an open one, a dry send, budget reached, a typo", async () => {
+/** The family run with a placeholder in the key's place (never a key, never sent: no network), or with none. */
+async function withBenchKey(
+	key: string | undefined,
+	family: () => Promise<void>,
+) {
+	const before = process.env[BENCH_KEY_VARIABLE];
+	if (key === undefined) delete process.env[BENCH_KEY_VARIABLE];
+	else process.env[BENCH_KEY_VARIABLE] = key;
+	try {
+		await family();
+	} finally {
+		if (before === undefined) delete process.env[BENCH_KEY_VARIABLE];
+		else process.env[BENCH_KEY_VARIABLE] = before;
+	}
+}
+
+const PLACEHOLDER_KEY = "placeholder-not-a-key";
+
+test("lab and resend: no experiment, an open one, a dry send, budget reached, a typo", () =>
+	withBenchKey(PLACEHOLDER_KEY, labAndResendFamily));
+
+async function labAndResendFamily() {
 	const context = project();
 	const lab = await newLab(context);
 	// no experiment: a counted send is refused, so no line offers it
@@ -221,7 +243,31 @@ test("lab and resend: no experiment, an open one, a dry send, budget reached, a 
 	])
 		expectRunnable(context, answer);
 	context.records.close();
-});
+}
+
+test("lab and resend with no key in the bench's environment: no line offers the send, the refusal's line restarts (v1-F14)", () =>
+	withBenchKey(undefined, async () => {
+		const context = project();
+		const lab = await newLab(context);
+		await openAgreed(context);
+		const dry = await resendVerb(
+			context,
+			request("resend", [lab], { dry: true }),
+		);
+		expect((dry.data as { sendable: boolean }).sendable).toBe(false);
+		expect(dry.next).toEqual(["gbench --stop"]);
+		const sent = await resendVerb(context, request("resend", [lab]));
+		expect(sent.exit).toBe(EXIT.refused);
+		expect(sent.next).toEqual(["gbench --stop"]);
+		for (const answer of [
+			dry,
+			sent,
+			Lab.show(context, `lab:${lab}`, {}),
+			Lab.show(context, `lab:${lab}`, { diff: true }),
+		])
+			expectRunnable(context, answer);
+		context.records.close();
+	}));
 
 test("experiment, verdict and wait: proposed, agreed, a peer's verdict, none open", async () => {
 	const context = project();
