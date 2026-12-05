@@ -215,10 +215,12 @@ export function ContextBlocks(props: {
 	copyFrom?: string;
 	/** A changed block shows its diff against the parent. */
 	diff?: (block: ContextBlock) => React.ReactNode;
+	/** Blocks an ask added to the context (call-labs#D21): each tagged `added`. */
+	added?: boolean;
 }) {
 	return props.blocks.map((block) => (
 		<details
-			className={block.change ? "xb changed" : "xb"}
+			className={block.change || props.added ? "xb changed" : "xb"}
 			key={block.address}
 			open
 			data-testid="call-block"
@@ -230,9 +232,9 @@ export function ContextBlocks(props: {
 				<span>{block.type}</span>
 				<span>{block.chars.toLocaleString()} ch</span>
 				{block.cacheControl && <span className="bp">▲ cache_control</span>}
-				{block.change && (
+				{(block.change || props.added) && (
 					<span className="chg" data-testid="block-change">
-						{block.change}
+						{props.added ? "added" : block.change}
 					</span>
 				)}
 				{props.copyFrom && (

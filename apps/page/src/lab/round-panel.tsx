@@ -520,7 +520,6 @@ function askTurnsOf(asked: LabTry | undefined, ask: LabTry): ContextBlock[] {
 			chars: answer.length,
 			cacheControl: false,
 			text: answer,
-			change: "text",
 		},
 		{
 			address: "question",
@@ -529,7 +528,6 @@ function askTurnsOf(asked: LabTry | undefined, ask: LabTry): ContextBlock[] {
 			chars: question.length,
 			cacheControl: false,
 			text: question,
-			change: "text",
 		},
 	];
 }
@@ -551,35 +549,52 @@ function AskContext(props: {
 	turns: ContextBlock[];
 }) {
 	const [mode, setMode] = useState<"whole" | "raw">("whole");
+	const [open, setOpen] = useState(false);
+	const variantPath = `/api/labs/${encodeURIComponent(props.lab.name)}/variants/${encodeURIComponent(props.round.variant)}/context`;
+	// whole: the variant's context as the try sent it; raw: the ask's own body
 	const reading = useReadJson<LabContext>(
-		mode === "raw"
-			? `/api/labs/${encodeURIComponent(props.lab.name)}/variants/${encodeURIComponent(props.round.variant)}/context?round=${props.round.round}`
+		open
+			? mode === "raw"
+				? `${variantPath}?round=${props.round.round}`
+				: variantPath
 			: undefined,
 		0,
 	);
-	const sent = reading && "value" in reading ? reading.value.sent : undefined;
+	const context = reading && "value" in reading ? reading.value : undefined;
 	return (
-		<details className="xpcard" data-testid="round-context">
+		<details
+			className="xpcard"
+			data-testid="round-context"
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
 			<summary>
 				<b>Context</b>
 				<span className="f" data-testid="context-change-summary">
 					+2 messages
 				</span>
+				<span className="grow" />
+				{/* v17 a-exp 5: the modes on the summary line, right, as V4-2 */}
+				{open && (
+					<Segments
+						modes={["whole", "raw"]}
+						mode={mode}
+						onMode={setMode}
+						testId="context-mode"
+					/>
+				)}
 			</summary>
 			<div className="xpbody">
-				<Segments
-					modes={["whole", "raw"]}
-					mode={mode}
-					onMode={setMode}
-					testId="context-mode"
-				/>
 				{mode === "raw" ? (
 					<pre className="rawctx" data-testid="context-raw">
-						{sent === undefined ? "reading…" : JSON.stringify(sent, null, 2)}
+						{context?.sent === undefined
+							? "reading…"
+							: JSON.stringify(context.sent, null, 2)}
 					</pre>
 				) : (
 					<div className="xc">
-						<ContextBlocks blocks={props.turns} />
+						{context && <ContextBlocks blocks={context.blocks} />}
+						{/* the asked try's answer and the question: the two turns the ask added (D21) */}
+						<ContextBlocks blocks={props.turns} added />
 					</div>
 				)}
 			</div>

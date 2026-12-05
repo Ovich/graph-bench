@@ -120,7 +120,7 @@ export function AppShell() {
 				labCount={labs.length}
 				onLabs={labPlace !== undefined}
 				labsMarked={page.labsMarked === true}
-				onExperiments={() => openLab(labPlace?.lab ?? "")}
+				onExperiments={() => openLab(labPlace?.lab || (labs[0]?.name ?? ""))}
 				marks={page.marks}
 				shownGraph={graphPlace?.graphId}
 				onShow={(graphId) => show({ graphId })}
