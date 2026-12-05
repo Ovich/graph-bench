@@ -267,7 +267,7 @@ function plannedVariants(
 }
 
 /** The variant's match verdict from its try 1 (call-labs#D16). */
-function matchOf(
+export function matchOf(
 	context: LabContext,
 	lab: LabRecord,
 	outcome: RoundOutcome,
@@ -275,8 +275,7 @@ function matchOf(
 	// call-labs#D14: a failed call's lab compares with nothing, whatever its first send answered
 	if (lab.error)
 		return { verdict: "nothing to compare", why: "the call failed" };
-	const first = outcome.tries[0];
-	if (first?.answer.status !== 200) return undefined;
+	// call-labs#D16: a lab with no call to compare says so at its first send, whatever it answered
 	if (lab.source.from !== "call")
 		return {
 			verdict: "nothing to compare",
@@ -285,6 +284,8 @@ function matchOf(
 					? `opened from v:${lab.source.variant}`
 					: "a lab written by hand",
 		};
+	const first = outcome.tries[0];
+	if (first?.answer.status !== 200) return undefined;
 	const address = callAddressOf(lab.source.address);
 	const found = address ? foundCall(context, address) : undefined;
 	const callInput =
