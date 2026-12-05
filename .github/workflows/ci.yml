@@ -14,8 +14,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.11
       - run: bun install --frozen-lockfile
       - name: lint (biome)
         run: bunx biome ci .
@@ -29,8 +33,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.11
       - run: bun install --frozen-lockfile
       - name: build the page and the binary
         run: |
@@ -69,8 +77,12 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.11
       - run: bun install --frozen-lockfile
       - name: build the page and the binary
         run: |
@@ -86,7 +98,7 @@ jobs:
           GBENCH_BIN="./${{ matrix.bin }}" bun test tests/compiled-binary 2>&1 | tee binary-test.out
           [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
           grep -qE '^ *1 pass' binary-test.out || { echo "::error::the compiled-binary test did not run"; exit 1; }
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: gbench-${{ runner.os }}
           path: ${{ matrix.bin }}
@@ -108,9 +120,13 @@ jobs:
             port: 2025
             lang: py
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - uses: actions/setup-node@v5
+        with:
+          bun-version: 1.3.11
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
@@ -145,9 +161,9 @@ jobs:
           LANGSMITH_TRACING: "false"
         run: |
           if [ -f package.json ]; then
-            nohup npx --yes @langchain/langgraph-cli dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
+            nohup npx --yes @langchain/langgraph-cli@1.9.0 dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
           else
-            nohup uv run --with "langgraph-cli[inmem]" langgraph dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
+            nohup uv run --with "langgraph-cli[inmem]==0.4.45" langgraph dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
           fi
           for _ in $(seq 1 90); do
             curl -sf "http://localhost:${{ matrix.port }}/ok" > /dev/null && exit 0
