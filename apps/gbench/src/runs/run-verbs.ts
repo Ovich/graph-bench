@@ -92,33 +92,18 @@ function unreachableAnswer(
 	);
 }
 
-type GivenInput =
-	| { ok: true; value: unknown }
-	| { ok: false; why: string; next: string[] };
-
-/** The input in any of its forms, refused while it still holds a skeleton's placeholder (first-release#D29). */
+/**
+ * The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). What the agent wrote is
+ * refused while it still holds a skeleton's placeholder (first-release#D29); `@example` (the schema's defaults) and
+ * `@last` (an input already run) are not checked.
+ */
 async function inputOf(
 	runs: FolderRuns,
 	graphId: string,
 	request: VerbRequest,
-): Promise<GivenInput> {
-	const given = await givenInputOf(runs, graphId, request);
-	const placeholder = given.ok ? placeholderPathOf(given.value) : undefined;
-	return placeholder === undefined
-		? given
-		: {
-				ok: false,
-				why: `the input still holds the skeleton's placeholder at ${placeholder}: write its value first`,
-				next: [writeFirstHint(graphId, placeholder)],
-			};
-}
-
-/** The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). */
-async function givenInputOf(
-	runs: FolderRuns,
-	graphId: string,
-	request: VerbRequest,
-): Promise<GivenInput> {
+): Promise<
+	{ ok: true; value: unknown } | { ok: false; why: string; next: string[] }
+> {
 	const typed = request.inputText ?? request.flags.input;
 	if (typed === undefined || typeof typed === "boolean")
 		return {
@@ -150,12 +135,19 @@ async function givenInputOf(
 				};
 	}
 	const parsed = jsonOf(typed);
-	return parsed.ok
+	if (!parsed.ok)
+		return {
+			ok: false,
+			why: `the input is not JSON: ${parsed.why}`,
+			next: [fileHint(`run ${graphId}`, "--input-file")],
+		};
+	const placeholder = placeholderPathOf(parsed.value);
+	return placeholder === undefined
 		? parsed
 		: {
 				ok: false,
-				why: `the input is not JSON: ${parsed.why}`,
-				next: [fileHint(`run ${graphId}`, "--input-file")],
+				why: `the input still holds the skeleton's placeholder at ${placeholder}: write its value first`,
+				next: [writeFirstHint(graphId, placeholder)],
 			};
 }
 
