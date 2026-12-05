@@ -310,3 +310,42 @@ test("a peer's verdict prints no next: line without its --by", async () => {
 	expect(filed.next.length).toBeGreaterThan(0);
 	for (const line of filed.next) expect(line).toContain("--by editor");
 });
+
+test("a failed call's changed round is no baseline and compares with nothing (call-labs#D14)", async () => {
+	const project = projectWith("at-end");
+	await openAgreed(project);
+	project.records.labs.create({
+		name: "f",
+		source: { from: "new" },
+		folder: join(project.context.folder, "f"),
+		error: "refused",
+	});
+	project.records.variants.add({
+		name: "f",
+		lab: "f",
+		snapshot: "s",
+		changes: [],
+		match: { verdict: "nothing to compare", why: "the call failed" },
+	});
+	const gated = Experiment.gate(project.context, {
+		lab: "f",
+		variant: "f",
+		kind: "counted",
+	});
+	expect(gated.go).toBe(true);
+	project.records.tries.add({
+		variant: "f",
+		round: 1,
+		n: 1,
+		kind: "try",
+		status: "failed",
+		sentMs: 1,
+		...(gated.go && gated.experiment !== undefined
+			? { experiment: gated.experiment }
+			: {}),
+	});
+	const detail = Experiment.detail(project.context, "1");
+	const group = detail?.calls.find((each) => each.lab === "f");
+	expect(group?.rounds[0]?.dot).toBe("open");
+	expect(group?.match?.verdict).toBe("nothing to compare");
+});
