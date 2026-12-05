@@ -1,11 +1,10 @@
 // Activity (see-graph#D27, prototype v17's console): a line when closed; open, its rows: time, who, the line, its effect.
 import type { ActivityRow } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
+import { ACTIVITY_KEY } from "../attention";
 import { countOf } from "../lib/amount-words";
 import { localTimeOf } from "../lib/local-time";
 import { isTextField } from "../lib/text-field";
-
-const ACTIVITY_KEY = "a";
 
 const timeOf = (iso: string) => localTimeOf(iso);
 
@@ -63,21 +62,34 @@ interface ActivityLine {
 	alike: ActivityRow[];
 }
 
-/** The bench's events that say the same in the same second (one per graph of a server) read as one line (experience-fixes#D16, v2-X4). */
+/** One line per act: a run's rows read as one line, and the bench's same event in the same second (one per graph of a server) too (experience-fixes#D16). */
 function linesOf(rows: ActivityRow[]): ActivityLine[] {
 	const lines: ActivityLine[] = [];
 	for (const row of rows) {
 		const previous = lines.at(-1);
-		const sameEvent =
-			previous !== undefined &&
-			row.kind === "event" &&
-			previous.row.kind === "event" &&
-			previous.row.text === row.text &&
-			previous.row.at.slice(0, 19) === row.at.slice(0, 19);
-		if (sameEvent) previous.alike.push(row);
-		else lines.push({ row, alike: [row] });
+		if (previous && isSameAct(previous, row)) {
+			previous.alike.push(row);
+			// The agent's own line speaks for the act; else the newest event (v2-F2).
+			if (row.kind === "verb" || previous.row.kind !== "verb")
+				previous.row = row;
+		} else lines.push({ row, alike: [row] });
 	}
 	return lines;
+}
+
+/** One act: rows of one run (its start, its end, the agent's command), or the same event in the same second (v2-F2, v2-X4). */
+function isSameAct(line: ActivityLine, row: ActivityRow): boolean {
+	const first = line.alike[0];
+	if (!first) return false;
+	if (row.run !== undefined)
+		return first.run === row.run && first.graphId === row.graphId;
+	return (
+		row.kind === "event" &&
+		first.kind === "event" &&
+		first.run === undefined &&
+		first.text === row.text &&
+		first.at.slice(0, 19) === row.at.slice(0, 19)
+	);
 }
 
 export function ActivityPanel(props: {

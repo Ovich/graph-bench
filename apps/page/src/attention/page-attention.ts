@@ -150,7 +150,7 @@ function catchUp(page: PageState, rows: ActivityRow[]): PageState {
 		: state;
 }
 
-/** A key the person presses: `f` follows again, to the newest act; any other key pauses, in a field or not (D4, v2-F21). */
+/** A key the person presses: `f` follows again, to the newest act; `a` (Activity) keeps it; any other key pauses, in a field or not (D4, v2-F21). */
 /** Where a key was pressed: on the page, or typed into a field (an input, the run picker) (c1-F16). */
 type KeyPlace = "page" | "field";
 
@@ -160,9 +160,12 @@ function key(page: PageState, pressed: string, place: KeyPlace): PageState {
 			{ ...page, following: true },
 			page.lastAct ? { goTo: page.lastAct } : {},
 		);
+	if (pressed === ACTIVITY_KEY && place === "page") return page;
 	return page.following ? { ...page, following: false } : page;
 }
 
 const FOLLOW_KEY = "f";
+/** Activity's key keeps following, as its toggle's click does (experience-fixes#D14, v2-F3). */
+export const ACTIVITY_KEY = "a";
 
 export const Attention = { on, apply, read, catchUp, key };
