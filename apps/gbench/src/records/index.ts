@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
 	ActivityRow,
+	ExperimentAct,
 	GraphMark,
 	GraphServingState,
 	ReachabilityState,
@@ -18,11 +19,17 @@ import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
 import { callReadsOf, callWritesOf } from "./calls-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
+import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { RECORDS_TABLES } from "./records-schema";
 
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
+export type {
+	ExperimentEventRecord,
+	ExperimentRecord,
+	VerdictRecord,
+} from "./experiments-records";
 export type {
 	LabRecord,
 	ReadRecord,
@@ -232,6 +239,7 @@ function readsOf(database: Database, folder: string, path: string) {
 					mark: string | null;
 					command: string | null;
 					text: string;
+					experiment: string | null;
 				},
 				[number, number]
 			>("SELECT * FROM activity WHERE seq > ? ORDER BY seq LIMIT ?")
@@ -252,6 +260,10 @@ function readsOf(database: Database, folder: string, path: string) {
 							? null
 							: (row.mark as GraphMark),
 				command: orUndefined(row.command),
+				experiment:
+					row.experiment === null
+						? undefined
+						: (JSON.parse(row.experiment) as ExperimentAct),
 				text: row.text,
 			}));
 	const newestSeq = (): number =>
@@ -398,6 +410,7 @@ function readsOf(database: Database, folder: string, path: string) {
 		},
 		calls: callReadsOf(database),
 		...labReadsOf(database),
+		...experimentReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -444,6 +457,14 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!callColumns.some((column) => column.name === "raw_input"))
 		database.run("ALTER TABLE calls ADD COLUMN raw_input TEXT");
+	// A v3 database: a try names its experiment, an Activity row its experiment act (experiments#D13, #D21); the old rows none.
+	if (!activityColumns.some((column) => column.name === "experiment"))
+		database.run("ALTER TABLE activity ADD COLUMN experiment TEXT");
+	const tryColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(tries)")
+		.all();
+	if (!tryColumns.some((column) => column.name === "experiment"))
+		database.run("ALTER TABLE tries ADD COLUMN experiment INTEGER");
 	const now = () => options.clock().toISOString();
 	const reads = readsOf(database, folder, path);
 	const upsertState = (
@@ -585,7 +606,7 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, experiment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
@@ -596,12 +617,14 @@ function open(folder: string, options: RecordsOptions) {
 							entry.mark === undefined ? null : (entry.mark ?? ""),
 							entry.command ?? null,
 							entry.text,
+							entry.experiment ? JSON.stringify(entry.experiment) : null,
 						],
 					).lastInsertRowid,
 				),
 		},
 		calls: callWritesOf(database),
 		...labWritesOf(database, now),
+		...experimentWritesOf(database, now),
 		meta: {
 			...reads.meta,
 			set: (key: string, value: string) => {

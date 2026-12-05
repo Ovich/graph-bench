@@ -47,6 +47,8 @@ export const EXIT = {
 	noProgress: 4,
 	serverUnreachable: 5,
 	interrupted: 6,
+	/** Waiting on the person: the mandate not agreed, a stop due, a keep waiting for the yes, paused (experiments#D19). */
+	waitingOnPerson: 7,
 } as const;
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
@@ -233,6 +235,8 @@ export interface ActivityRow {
 	mark?: GraphMark | null;
 	/** A verb row's command as the agent ran it (`gbench run review_js --input '@example'`); `text` is then its result (v4-F16). */
 	command?: string;
+	/** The experiment an experiment's act names (experiments#D21). */
+	experiment?: ExperimentAct;
 	text: string;
 }
 
@@ -824,3 +828,243 @@ export type ContextCopy =
 			body: unknown;
 			added: string[];
 	  };
+
+// ---------- experiments (experiments#D2, #D10, #D13, #D15, #D16, #D21, #D34) ----------
+
+/** A trigger of `involve: on [...]` (experiments#D15): `budget <share>` once the question's spend first reaches that share. */
+export type InvolveTrigger =
+	| { trigger: "keep" }
+	| { trigger: "out-of-mandate" }
+	| { trigger: "against-good" }
+	| { trigger: "budget"; share: number };
+
+/** When the person is brought in (experiments#D4, #D15), a closed union of the mandate's modes. */
+export type InvolveMode =
+	| { mode: "together" }
+	| { mode: "at-end" }
+	| { mode: "every rounds"; rounds: number }
+	| { mode: "every dollars"; dollars: number }
+	| { mode: "on"; triggers: InvolveTrigger[] };
+
+/** The mandate's default involvement (experiments#D2). */
+export const DEFAULT_INVOLVE: InvolveMode = {
+	mode: "on",
+	triggers: [
+		{ trigger: "keep" },
+		{ trigger: "out-of-mandate" },
+		{ trigger: "against-good" },
+	],
+};
+
+function involveTriggerWordsOf(trigger: InvolveTrigger): string {
+	switch (trigger.trigger) {
+		case "keep":
+		case "out-of-mandate":
+		case "against-good":
+			return trigger.trigger;
+		case "budget":
+			return `budget ${trigger.share}`;
+	}
+}
+
+/** An involvement as the mandate file writes it and the page shows it (experiments#D10): `every 2 rounds`, `on [keep, budget 0.5]`. */
+export function involveWordsOf(involve: InvolveMode): string {
+	switch (involve.mode) {
+		case "together":
+		case "at-end":
+			return involve.mode;
+		case "every rounds":
+			return `every ${involve.rounds} rounds`;
+		case "every dollars":
+			return `every $${involve.dollars}`;
+		case "on":
+			return `on [${involve.triggers.map(involveTriggerWordsOf).join(", ")}]`;
+	}
+}
+
+/** A peer the mandate names (experiments#D6, #D10). */
+export interface MandatePeer {
+	name: string;
+	/** What it looks for, the file's `looks_for`. */
+	looksFor: string;
+}
+
+/** The six-field mandate (experiments#D2, #D10), parsed. */
+export interface Mandate {
+	question: string;
+	/** What good means. */
+	good: string;
+	/** The reply's paths read first, `response.content[0].text`. */
+	read: string[];
+	/** Dollars, across the question's experiments (experiments#D3, #D14). */
+	budget: number;
+	involve: InvolveMode;
+	peers: MandatePeer[];
+}
+
+/** An experiment's stored state (experiments#D13). */
+export type ExperimentStoredState = "proposed" | "agreed" | "ended";
+
+/** An experiment's state as shown (experiments#D35 (4)); the page words "paused" and "with you" as "paused by you" and "waiting for you". */
+export type ExperimentState =
+	| "proposed"
+	| "running"
+	| "paused"
+	| "with you"
+	| "budget reached"
+	| "ended";
+
+/** An experiment's event (experiments#D13). */
+export type ExperimentEventKind =
+	| "agreed"
+	| "asked"
+	| "answered"
+	| "paused"
+	| "continued"
+	| "stop"
+	| "flag"
+	| "ended";
+
+/** Who wrote an event or a verdict: the agent, the page (Pause, Continue) or a peer by its name. */
+export type ExperimentActor = "agent" | "page" | { peer: string };
+
+export interface ExperimentEvent {
+	kind: ExperimentEventKind;
+	/** The words, the question asked, a stop's or a flag's reason. */
+	text?: string;
+	by: ExperimentActor;
+	/** The round it followed, when any. */
+	round?: number;
+	at: string;
+}
+
+/** A verdict's kind (experiments#D16). */
+export type VerdictKind = "keep" | "drop" | "next";
+
+/** A keep waits for the person's yes; everything else holds at once (experiments#D16). */
+export type VerdictState = "held" | "waiting";
+
+export interface ExperimentVerdict {
+	/** The variant's name. */
+	variant: string;
+	kind: VerdictKind;
+	/** What holds, as filed. */
+	what: string;
+	by: "agent" | { peer: string };
+	/** The person's words given with `--agreed`. */
+	agreedWords?: string;
+	state: VerdictState;
+	at: string;
+}
+
+/** The person's words as the agent recorded them (experiments#D20), shown as a quote with its time. */
+export interface PersonWords {
+	/** What they answered: the mandate's agreement, a question, a verdict's yes. */
+	on: "agreement" | "answer" | "verdict";
+	words: string;
+	/** The agent's question, for an answer. */
+	asked?: string;
+	/** The variant a verdict's yes is on. */
+	variant?: string;
+	/** The round it followed, when any. */
+	round?: number;
+	at: string;
+}
+
+/** The page's pause flag (experiments#D5, #D23). */
+export interface ExperimentPause {
+	paused: boolean;
+	/** When it was last set or lifted. */
+	at?: string;
+}
+
+/** A round's dot on the timeline (experiments#D16). */
+export type RoundDotKind = "kept" | "dropped" | "open" | "baseline";
+
+/** A round's decision: its latest held agent verdict (experiments#D16); "agent and person" when it carries the person's words. */
+export interface RoundDecision {
+	kind: VerdictKind;
+	what: string;
+	by: "agent" | "agent and person";
+}
+
+/** One round of an experiment (experiments#D15, #D24). */
+export interface ExperimentRound {
+	lab: string;
+	variant: string;
+	round: number;
+	kind: TryKind;
+	/** When its first try was sent (ISO). */
+	at: string;
+	cost: number | null;
+	dot: RoundDotKind;
+	decision?: RoundDecision;
+	/** The peers' held verdicts on its variant. */
+	peers: ExperimentVerdict[];
+	/** Two held verdicts on it that differ, the agent's included (experiments#D35 (8)). */
+	disagreement: boolean;
+}
+
+/** The rounds that ran on one call, under one header `<graph> · <run> · <node> <call> ↗` (experiments#D24, #D35 (7)); a lab opened `--new` has no call. */
+export interface ExperimentCallRounds {
+	lab: string;
+	/** The call's address the lab was opened from. */
+	call?: string;
+	graphId?: string;
+	run?: string;
+	node?: string;
+	/** The call's number in its node, 1-based. */
+	n?: number;
+	/** The lab's latest match verdict ("differs by N tokens"). */
+	match?: MatchVerdict;
+	rounds: ExperimentRound[];
+}
+
+/** One row of `GET /api/experiments`, newest first (experiments#D34). */
+export interface ExperimentSummary {
+	/** `exp:<n>` (experiments#D35 (9)). */
+	id: string;
+	question: string;
+	state: ExperimentState;
+	/** The question's spend across its experiments, summed when read (experiments#D14). */
+	spent: number;
+	budget: number;
+	opened: string;
+	agreedAt?: string;
+	ended?: string;
+	roundCount: number;
+	keptCount: number;
+}
+
+/** `GET /api/experiments`; `labsOutside`, the labs none of whose rounds is under an experiment (experiments#D35 (6)). */
+export interface ExperimentList {
+	experiments: ExperimentSummary[];
+	labsOutside: string[];
+}
+
+/** `GET /api/experiments/:id` (experiments#D34). */
+export interface ExperimentDetail extends ExperimentSummary {
+	mandate: Mandate;
+	pause: ExperimentPause;
+	/** Rounds grouped by the call they ran on, oldest first. */
+	calls: ExperimentCallRounds[];
+	verdicts: ExperimentVerdict[];
+	events: ExperimentEvent[];
+	personWords: PersonWords[];
+}
+
+/** What an experiment's Activity row is (experiments#D21). */
+export type ExperimentActKind =
+	| "experiment"
+	| "verdict"
+	| "stop"
+	| "pause"
+	| "continue";
+
+/** An Activity row's experiment (experiments#D21): `withYou` marks the Experiments entry. */
+export interface ExperimentAct {
+	/** `exp:<n>`. */
+	id: string;
+	act: ExperimentActKind;
+	withYou: boolean;
+}

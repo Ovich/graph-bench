@@ -75,6 +75,73 @@ test("v2 records are upgraded in place: the calls keep their rows and gain raw_i
 		reopened
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(3);
+	).toBe(4);
+	reopened.close();
+});
+
+// A v3 database (sprint 5's) is upgraded in place to v4 (experiments#D13): its tries keep their rows, the experiments' tables exist, the spend sums per question.
+test("v3 records are upgraded in place: old tries kept, the question's spend summed across its experiments", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-records-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const path = join(
+		home,
+		".graph-bench",
+		"projects",
+		folderHash(folder),
+		"records.sqlite",
+	);
+	Records.open(folder, { home, clock: () => new Date() }).close();
+	const v3 = new Database(path);
+	for (const table of ["experiments", "experiment_events", "verdicts"])
+		v3.run(`DROP TABLE ${table}`);
+	v3.run("ALTER TABLE tries DROP COLUMN experiment");
+	v3.run("ALTER TABLE activity DROP COLUMN experiment");
+	v3.run("UPDATE schema_version SET version = 3");
+	v3.run(
+		"INSERT INTO tries (variant, round, n, kind, status, cost) VALUES ('base', 1, 1, 'try', 'answered', 0.01)",
+	);
+	v3.close();
+
+	const records = Records.open(folder, { home, clock: () => new Date() });
+	expect(records.tries.ofVariant("base")[0]?.experiment).toBeUndefined();
+	const mandate = {
+		question: "Shorter?",
+		good: "every fact",
+		read: [],
+		budget: 0.05,
+		involve: { mode: "together" as const },
+		peers: [],
+	};
+	const first = records.experiments.open({ question: "Shorter?", mandate });
+	const second = records.experiments.open({
+		question: " Shorter? ",
+		mandate,
+	});
+	records.experiments.open({ question: "Other", mandate });
+	for (const [variant, experiment, cost] of [
+		["a", first, 0.02],
+		["b", second, 0.03],
+	] as const)
+		records.tries.add({
+			variant,
+			round: 1,
+			n: 1,
+			kind: "try",
+			status: "answered",
+			cost,
+			experiment,
+		});
+	expect(records.experiments.questionSpendOf("Shorter?")).toBeCloseTo(0.05);
+	expect(records.experiments.spendOf(second)).toBeCloseTo(0.03);
+	expect(records.experiments.current()?.question).toBe("Other");
+	records.close();
+
+	const reopened = new Database(path);
+	expect(
+		reopened
+			.query<{ version: number }, []>("SELECT version FROM schema_version")
+			.get()?.version,
+	).toBe(4);
 	reopened.close();
 });

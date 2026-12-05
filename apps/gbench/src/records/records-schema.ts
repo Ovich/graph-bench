@@ -1,4 +1,4 @@
-// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34).
+// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21).
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
 	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 );
 CREATE TABLE IF NOT EXISTS activity (
 	seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, act INTEGER NOT NULL,
-	graph_id TEXT, run TEXT, lab TEXT, mark TEXT, command TEXT, text TEXT NOT NULL
+	graph_id TEXT, run TEXT, lab TEXT, mark TEXT, command TEXT, text TEXT NOT NULL, experiment TEXT
 );
 CREATE TABLE IF NOT EXISTS calls (
 	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, n INTEGER,
@@ -46,11 +46,23 @@ CREATE TABLE IF NOT EXISTS variants (
 CREATE TABLE IF NOT EXISTS tries (
 	variant TEXT NOT NULL, round INTEGER NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, question TEXT,
 	sent_ms INTEGER, first_content_ms INTEGER, ended_ms INTEGER, status TEXT NOT NULL,
-	response TEXT, usage TEXT, cost REAL, error TEXT, body_hash TEXT,
+	response TEXT, usage TEXT, cost REAL, error TEXT, body_hash TEXT, experiment INTEGER,
 	PRIMARY KEY (variant, round, n)
 );
 CREATE TABLE IF NOT EXISTS reads (
 	seq INTEGER PRIMARY KEY AUTOINCREMENT, variant TEXT NOT NULL, paths TEXT NOT NULL, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS experiments (
+	id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, mandate TEXT NOT NULL, state TEXT NOT NULL,
+	opened TEXT NOT NULL, agreed_words TEXT, agreed_at TEXT, ended TEXT, paused INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS experiment_events (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT,
+	by TEXT NOT NULL, round INTEGER, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS verdicts (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, variant TEXT NOT NULL, kind TEXT NOT NULL,
+	what TEXT NOT NULL, by TEXT NOT NULL, agreed_words TEXT, state TEXT NOT NULL, at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
