@@ -174,8 +174,8 @@ export const attachVerb: VerbHandler = async (
 	const discovery = discoveryOf(context);
 	const outcome =
 		second === undefined
-			? await discovery.attach(first)
-			: await discovery.repoint(first, second);
+			? await discovery.attach(first, "verb")
+			: await discovery.repoint(first, second, "verb");
 	const answer = attachAnswer(
 		context,
 		second ?? first,
@@ -248,7 +248,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	// v3-F16: a bare `gbench <url>` says what it attached, before the brief
 	let attachedText: string | undefined;
 	if (url !== undefined) {
-		const outcome = await discovery.attach(url);
+		const outcome = await discovery.attach(url, "verb");
 		const attached = attachAnswer(
 			context,
 			url,
@@ -258,7 +258,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		if (attached.exit !== 0) return attached;
 		attachedText = attached.text;
 	} else if (discovery.isEmpty()) {
-		const tried = await discovery.attach(DEFAULT_SERVER);
+		const tried = await discovery.attach(DEFAULT_SERVER, "verb");
 		if (tried.kind !== "attached")
 			return answerOf(
 				context,

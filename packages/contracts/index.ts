@@ -245,6 +245,8 @@ export interface ActivityRow {
 	command?: string;
 	/** The experiment an experiment's act names (experiments#D21). */
 	experiment?: ExperimentAct;
+	/** An event the verb row that follows already says (an attach's per-graph rows): Activity reads them as that verb's one line (experience-fixes#D16, v2-F2). */
+	saidByVerb?: true;
 	text: string;
 }
 

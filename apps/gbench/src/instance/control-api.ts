@@ -115,9 +115,15 @@ export function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 	const first = prose.find(
 		(line) => line && !/^(usage:|address:|hint:)/.test(line),
 	);
+	// v2-F2: an answer that printed only JSON (`show <g> --read schema`) reads as what it printed, in words
+	const printed = answer.kind.replaceAll("-", " ");
 	const summary =
 		prose.find((line) => line && !FRAGMENT_LINE.test(line)) ??
-		(first ? `${verb}: ${first}` : `${verb}: ${answer.kind}`);
+		(first
+			? `${verb}: ${first}`
+			: jsonStart >= 0
+				? `printed the ${printed}, as JSON`
+				: `${verb}: ${printed}`);
 	// v2-F1: the row carries its own time, the page shows it in the person's zone; no clock inside the text
 	return summary
 		.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")

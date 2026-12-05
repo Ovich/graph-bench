@@ -240,6 +240,7 @@ function readsOf(database: Database, folder: string, path: string) {
 					command: string | null;
 					text: string;
 					experiment: string | null;
+					said_by_verb: number | null;
 				},
 				[number, number]
 			>("SELECT * FROM activity WHERE seq > ? ORDER BY seq LIMIT ?")
@@ -264,6 +265,7 @@ function readsOf(database: Database, folder: string, path: string) {
 					row.experiment === null
 						? undefined
 						: (JSON.parse(row.experiment) as ExperimentAct),
+				...(row.said_by_verb === 1 ? { saidByVerb: true as const } : {}),
 				text: row.text,
 			}));
 	const newestSeq = (): number =>
@@ -460,6 +462,9 @@ function open(folder: string, options: RecordsOptions) {
 	// A v3 database: a try names its experiment, an Activity row its experiment act (experiments#D13, #D21); the old rows none.
 	if (!activityColumns.some((column) => column.name === "experiment"))
 		database.run("ALTER TABLE activity ADD COLUMN experiment TEXT");
+	// An event the verb that follows says (experience-fixes#D16): the column added in place; the old rows none.
+	if (!activityColumns.some((column) => column.name === "said_by_verb"))
+		database.run("ALTER TABLE activity ADD COLUMN said_by_verb INTEGER");
 	const tryColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(tries)")
 		.all();
@@ -606,7 +611,7 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, experiment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, experiment, said_by_verb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
@@ -618,6 +623,7 @@ function open(folder: string, options: RecordsOptions) {
 							entry.command ?? null,
 							entry.text,
 							entry.experiment ? JSON.stringify(entry.experiment) : null,
+							entry.saidByVerb ? 1 : null,
 						],
 					).lastInsertRowid,
 				),
