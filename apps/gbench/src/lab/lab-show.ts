@@ -111,7 +111,10 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 		`lab:${lab.name}`,
 		lines.join("\n"),
 		last
-			? [`gbench show v:${last.name}`, `gbench show lab:${lab.name} --diff`]
+			? [
+					gbenchLine("show", `v:${last.name}`),
+					gbenchLine("show", `lab:${lab.name}`, "--diff"),
+				]
 			: resendNextLines(context, lab.name).next,
 		{ lab, variants, match },
 	);
@@ -173,8 +176,14 @@ function variantShown(context: LabContext, variant: VariantRecord): VerbAnswer {
 		lines.join("\n"),
 		firstTry
 			? [
-					`gbench show ${tryAddress(variant.name, firstTry.n)}`,
-					`gbench show v:${variant.name} --read 'response.content[0].text' --varies`,
+					gbenchLine("show", tryAddress(variant.name, firstTry.n)),
+					gbenchLine(
+						"show",
+						`v:${variant.name}`,
+						"--read",
+						"response.content[0].text",
+						"--varies",
+					),
 				]
 			: resendNextLines(context, `v:${variant.name}`).next,
 		{ variant, tries },
@@ -220,7 +229,12 @@ function tryShown(
 		about,
 		lines.join("\n"),
 		[
-			`gbench resend ${tryAddress(address.variant, address.n)} --ask 'why did you answer this way?'`,
+			gbenchLine(
+				"resend",
+				tryAddress(address.variant, address.n),
+				"--ask",
+				"why did you answer this way?",
+			),
 		],
 		{ try: held },
 	);
@@ -367,7 +381,7 @@ function readShown(
 			`${variantAddress(variant.name)}  ${tries.length} answered tries`,
 			...lines,
 		].join("\n"),
-		[`gbench show v:${variant.name}`],
+		[gbenchLine("show", `v:${variant.name}`)],
 		{ paths: shownPaths, tries: tries.length },
 	);
 }

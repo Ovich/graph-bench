@@ -10,6 +10,7 @@ import {
 import { Cost } from "../cost";
 import { AUTH_ENV, DEFAULT_SERVER, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
+import { gbenchLine } from "../lib/command-lines";
 import { Records } from "../records";
 import { CALLS_NOT_SEEN_LINE, DOCTOR_CONNECT_TIMEOUT_MS } from "./consts";
 
@@ -131,7 +132,7 @@ function fixOf(server: DoctorServer): string[] | undefined {
 		case "needs-credentials":
 			return credentialsFix;
 		case "graphs-unreadable":
-			return [`gbench doctor --url ${finding.asked}`];
+			return [gbenchLine("doctor", "--url", finding.asked)];
 		case "unreachable":
 			// v1-F9, v2-F8: an unhealthy server is restarted, and the bench sees it come back
 			if (finding.why === "unhealthy")
@@ -141,7 +142,10 @@ function fixOf(server: DoctorServer): string[] | undefined {
 			// v1-F10: the URL on the scheme that answers
 			if (finding.why === "scheme-mismatch")
 				return [
-					`gbench attach ${otherSchemeOf(finding.tried[0] ?? finding.asked)}`,
+					gbenchLine(
+						"attach",
+						otherSchemeOf(finding.tried[0] ?? finding.asked),
+					),
 				];
 			// v1-F1, v3-F4: nothing or no Agent Server answered: the start hint alone, never a line that loops back here
 			return [
@@ -230,7 +234,7 @@ export async function doctor(
 	const fix =
 		servers.map(fixOf).find((lines) => lines !== undefined) ??
 		(toAttach?.finding.kind === "up"
-			? [`gbench attach ${toAttach.finding.info.url}`]
+			? [gbenchLine("attach", toAttach.finding.info.url)]
 			: undefined);
 	const authFix =
 		auth === "auth: set here, not in the running bench"

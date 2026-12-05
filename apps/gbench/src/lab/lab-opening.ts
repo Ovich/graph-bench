@@ -11,6 +11,7 @@ import {
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { Cost, callCostText } from "../cost";
+import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import {
@@ -203,7 +204,7 @@ function madeLab(
 			"lab",
 			lines.join("\n"),
 			// fixes#D8, D10: the resend line is the lab family's helper's, added by the verb (lab/index.ts)
-			[`gbench show lab:${name}`],
+			[gbenchLine("show", `lab:${name}`)],
 			EXIT.done,
 			{ lab: name, folder, files: Object.keys(written.files), source },
 		),
@@ -228,7 +229,9 @@ function fromCall(
 		);
 	const found = foundCall(context, address);
 	if (typeof found === "string")
-		return refused(context, "lab", found, [`gbench show ${address.graphId}`]);
+		return refused(context, "lab", found, [
+			gbenchLine("show", address.graphId),
+		]);
 	const rebuilt = rebuiltOf(found);
 	if (!rebuilt) return notInState(context, found, name);
 	return madeLab(
@@ -280,7 +283,7 @@ function notInState(
 			...usage,
 			`messages: ${MISSING_IN_STATE}`,
 		].join("\n"),
-		[`gbench lab --new ${name} --from ${found.address}`],
+		[gbenchLine("lab", "--new", name, "--from", found.address)],
 	);
 }
 
@@ -348,7 +351,7 @@ function created(
 			context,
 			"lab",
 			typeof found === "string" ? found : `${from} is not a call`,
-			[`gbench lab --new ${name}`],
+			[gbenchLine("lab", "--new", name)],
 		);
 	const call = typeof found === "object" ? found : undefined;
 	const params = call ? paramsOf(call.call) : undefined;
@@ -391,7 +394,7 @@ export function openedLab(
 	if (!name)
 		return refused(context, "lab", "a lab needs a name: --as <name>", [
 			typed
-				? `gbench lab ${typed} --as ${typed.replace(/\W+/g, "_")}_lab`
+				? gbenchLine("lab", typed, "--as", `${typed.replace(/\W+/g, "_")}_lab`)
 				: "gbench lab --help",
 		]);
 	const refusal = nameRefusal(context, name);
@@ -403,8 +406,8 @@ export function openedLab(
 		);
 		return refused(context, "lab", refusal, [
 			typeof flags.new === "string"
-				? `gbench lab --new ${accepted}`
-				: `gbench lab ${typed ?? ""} --as ${accepted}`,
+				? gbenchLine("lab", "--new", accepted)
+				: gbenchLine("lab", ...(typed ? [typed] : []), "--as", accepted),
 		]);
 	}
 	if (typeof flags.new === "string")

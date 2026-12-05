@@ -1,12 +1,14 @@
 # graph-bench
 
-The LangGraph development tool: simple to run, on any project with LangGraph in it, with no coupling to the project.
+A local development bench for LangGraph projects: simple to run, on any project with LangGraph in it, with no coupling to the project.
 
 It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. A coding agent drives it with the `gbench` CLI; a person watches the same work on a read-only page: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow.
 
 Status: being built, sprint by sprint. Not usable yet.
 
-License: MIT.
+License: MIT. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+graph-bench is an independent project, not affiliated with or endorsed by LangChain, Inc. or Anthropic. LangGraph, LangChain and LangGraph Studio are LangChain's names; Claude is Anthropic's.
 
 ## Prerequisites
 
@@ -19,6 +21,7 @@ bun install          # the workspace
 bun test             # every workspace's tests
 bun run typecheck    # tsc --noEmit in each workspace; bunx biome check . for lint and format
 bun run build        # the page, then the gbench binary: dist/gbench (dist/gbench.exe on Windows)
+GBENCH_BIN=dist/gbench bun test tests/compiled-binary   # the built binary takes nothing from a project's folder
 ```
 
 Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints a one-time link to the page; `gbench doctor --url http://localhost:2024` checks your Agent Server; `gbench --stop` stops the instance.

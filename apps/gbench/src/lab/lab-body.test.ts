@@ -5,7 +5,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Span } from "@graph-bench/langgraph";
-import { acceptedLabNameNear, nextVariantName } from "./lab-addresses";
+import {
+	acceptedLabNameNear,
+	labNameRefusal,
+	nextVariantName,
+} from "./lab-addresses";
 import {
 	bodyChangesOf,
 	fileChangesOf,
@@ -14,7 +18,13 @@ import {
 	snapshotOf,
 	type WrittenBody,
 } from "./lab-files";
-import { readBody, readFiles, readIndex, writeLab } from "./lab-folder";
+import {
+	readBody,
+	readFiles,
+	readIndex,
+	writeFiles,
+	writeLab,
+} from "./lab-folder";
 import { fileBlocksOf } from "./lab-reads";
 import { splicedBody } from "./request-body";
 
@@ -186,13 +196,25 @@ test("a variant's context draws a block for a changed tools.json, never for para
 
 test("a refused lab name's suggestion is one the same rules accept (v1-F4)", () => {
 	const near = (name: string) => acceptedLabNameNear(name, ["agent_js"], ["x"]);
-	expect(["7", "cap-9", "@x", "agent_js", "a b"].map(near)).toEqual([
+	expect(
+		["7", "cap-9", "@x", "agent_js", "a b", "..", "a\\b", "-x"].map(near),
+	).toEqual([
 		"lab_7",
 		"cap_9",
 		"x_lab",
 		"agent_js_lab",
 		"a_b",
+		"_",
+		"a_b",
+		"x_lab",
 	]);
+});
+
+test("a lab name is a folder's plain name: no `.`, `..`, `\\` or other character (SECURITY.md)", () => {
+	for (const name of [".", "..", "a\\b", ".hidden", "-x", "café", "a\nb"])
+		expect(labNameRefusal(name, [], []), name).toBeDefined();
+	for (const name of ["warm", "warm.v2", "a_b-c", "_x"])
+		expect(labNameRefusal(name, [], []), name).toBeUndefined();
 });
 
 test("a dropped key takes its blocks' spans with it, so what is stored is what is sent (D32, D38)", () => {
@@ -202,4 +224,33 @@ test("a dropped key takes its blocks' spans with it, so what is stored is what i
 	expect(sent.spans.map((span) => span.address)).toEqual([
 		"messages[0].content[0]",
 	]);
+});
+
+test("a block type the server sent never leaves the lab's folder: a plain word or `block` (SECURITY.md)", () => {
+	const block = JSON.stringify({ type: "/../../x", hooks: {} });
+	const head =
+		'{"model":"m","max_tokens":1,"messages":[{"role":"user","content":[';
+	const body = Buffer.from(`${head}${block}]}]}`, "utf8");
+	const start = Buffer.byteLength(head);
+	const spans: Span[] = [
+		{
+			address: "messages[0].content[0]",
+			role: "user",
+			type: "/../../x",
+			start,
+			end: start + Buffer.byteLength(block),
+			wasString: false,
+		},
+	];
+	const files = filesOfBody({ body, spans });
+	expect(Object.keys(files)).toContain("messages[0].content[0].block.json");
+	expect(Object.keys(files).some((file) => file.includes("/"))).toBe(false);
+	const folder = join(mkdtempSync(join(tmpdir(), "gbench-lab-type-")), "lab");
+	writeLab(folder, { body, spans, files }, { language: "python" });
+	expect(readFiles(folder, readIndex(folder)).ignored).toEqual([]);
+	// a name that would leave the folder is refused, written or read
+	expect(() => writeFiles(folder, { "../../x.json": "{}" })).toThrow();
+	expect(() =>
+		readFiles(folder, { ...readIndex(folder), files: ["../x.json"] }),
+	).toThrow();
 });

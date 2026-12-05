@@ -11,6 +11,7 @@ import {
 } from "@graph-bench/contracts";
 import { usageOfCall } from "../cost";
 import { Experiment, type GateAnswer } from "../experiment";
+import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
@@ -293,7 +294,7 @@ function emptyUserRefusal(
 ): VerbAnswer | undefined {
 	if (lab.source.from !== "new" || files[NEW_LAB_USER_FILE]?.trim()) return;
 	return refused(context, "resend", `write ${NEW_LAB_USER_FILE} first`, [
-		`gbench show lab:${lab.name}`,
+		gbenchLine("show", `lab:${lab.name}`),
 	]);
 }
 
@@ -405,7 +406,7 @@ function prepared(
 		const written = readBody(lab.folder, variantName);
 		if (!written)
 			return refused(context, "resend", `v:${variantName}'s body is missing`, [
-				`gbench show lab:${lab.name}`,
+				gbenchLine("show", `lab:${lab.name}`),
 			]);
 		const missing = requiredMissingIn(written.files);
 		if (missing)
@@ -413,7 +414,7 @@ function prepared(
 				context,
 				"resend",
 				`v:${variantName}'s ${missing} is missing: the API requires it`,
-				[`gbench resend ${lab.name}`],
+				[gbenchLine("resend", lab.name)],
 			);
 		return {
 			lab: held,
@@ -437,7 +438,7 @@ function prepared(
 	const parent = readBody(lab.folder, index.base);
 	if (!parent)
 		return refused(context, "resend", "the lab's recorded body is missing", [
-			`gbench show lab:${lab.name}`,
+			gbenchLine("show", `lab:${lab.name}`),
 		]);
 	const files = editedFiles(read.files, parent, options);
 	if (typeof files === "string")
@@ -454,7 +455,7 @@ function prepared(
 	} catch (error) {
 		if (!(error instanceof UnreadableLabFile)) throw error;
 		return refused(context, "resend", error.message, [
-			`gbench show lab:${lab.name} --diff`,
+			gbenchLine("show", `lab:${lab.name}`, "--diff"),
 		]);
 	}
 	if (plans === "thinking")
@@ -462,11 +463,11 @@ function prepared(
 			context,
 			"resend",
 			"an edit before a thinking block: its signature no longer holds",
-			[`gbench resend ${lab.name} --drop-thinking`],
+			[gbenchLine("resend", lab.name, "--drop-thinking")],
 		);
 	if (typeof plans === "string")
 		return refused(context, "resend", plans, [
-			`gbench show lab:${lab.name} --diff`,
+			gbenchLine("show", `lab:${lab.name}`, "--diff"),
 		]);
 	const missingRequired = requiredMissingIn(files);
 	if (missingRequired)
@@ -475,7 +476,12 @@ function prepared(
 			"resend",
 			`params.json's ${missingRequired} still missing: the API requires it`,
 			[
-				`gbench resend ${lab.name} --set 'params.json:${missingRequired}=${REQUIRED_FILLS[missingRequired]}'`,
+				gbenchLine(
+					"resend",
+					lab.name,
+					"--set",
+					`params.json:${missingRequired}=${REQUIRED_FILLS[missingRequired]}`,
+				),
 			],
 		);
 	const emptyUser = emptyUserRefusal(context, held, files);
@@ -580,7 +586,7 @@ export async function sentLab(
 			context,
 			"resend",
 			`--n takes 1 to ${TRIES_MOST}, not ${options.n}`,
-			[`gbench resend ${typed} --n ${TRIES_DEFAULT}`],
+			[gbenchLine("resend", typed, "--n", String(TRIES_DEFAULT))],
 		);
 	const send = prepared(context, typed, options);
 	if ("exit" in send) return send;
@@ -690,7 +696,7 @@ export async function sentLab(
 			context,
 			lab.name,
 			[...lines, "past 90 s: the tries go on in the background"].join("\n"),
-			[`gbench show v:${last}`],
+			[gbenchLine("show", `v:${last}`)],
 			EXIT.stillRunning,
 			{ variants: outcomes.map((each) => each.plan.name) },
 		);
@@ -703,7 +709,10 @@ export async function sentLab(
 		context,
 		lab.name,
 		lines.join("\n"),
-		[`gbench show v:${last}`, `gbench show lab:${lab.name} --diff`],
+		[
+			gbenchLine("show", `v:${last}`),
+			gbenchLine("show", `lab:${lab.name}`, "--diff"),
+		],
 		answered ? EXIT.done : EXIT.failed,
 		{ variants: outcomes.map((each) => each.plan.name) },
 	);
@@ -747,14 +756,14 @@ export async function askedTry(
 	const written = lab ? readBody(lab.folder, address.variant) : undefined;
 	if (!variant || !lab || !asked || !written)
 		return refused(context, "resend", `no try ${typed}`, [
-			`gbench show v:${address.variant}`,
+			gbenchLine("show", `v:${address.variant}`),
 		]);
 	if (asked.status !== "answered")
 		return refused(
 			context,
 			"resend",
 			`${typed} did not answer: nothing to ask`,
-			[`gbench show ${typed}`],
+			[gbenchLine("show", typed)],
 		);
 	const gated = Experiment.gate(context, {
 		lab: lab.name,
@@ -792,7 +801,7 @@ export async function askedTry(
 			context,
 			lab.name,
 			"past 90 s: the ask goes on in the background",
-			[`gbench show ${askAddress}`],
+			[gbenchLine("show", askAddress)],
 			EXIT.stillRunning,
 			{},
 		);
@@ -808,7 +817,7 @@ export async function askedTry(
 				? `answer (${outcome.cost === null ? "cost —" : moneyText(outcome.cost)}):\n${answerText(outcome.answer.message)}`
 				: `failed: ${outcome?.answer.status} ${outcome?.answer.error?.message ?? ""}`,
 		].join("\n"),
-		[`gbench show ${askAddress}`],
+		[gbenchLine("show", askAddress)],
 		ok ? EXIT.done : EXIT.failed,
 		{ ask: askAddress },
 	);

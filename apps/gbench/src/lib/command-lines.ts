@@ -6,26 +6,35 @@ import { resolve } from "node:path";
 const BARE_WORD = /^[\w./:=+-]+$/;
 /** What a double-quoted word would still expand or break on in one of the shells. */
 const DOUBLE_QUOTE_UNSAFE = /[$`"\\!]/;
+/**
+ * What no quoting carries safely (SECURITY.md): a control character, or any non-ASCII one, PowerShell ending a quote
+ * on the typographic quotes U+2018–U+201E as on `'` and `"`.
+ */
+const UNQUOTABLE = /[^\x20-\x7e]/;
 
 /**
  * A word as it runs in all three shells, or undefined when no quoting does: bare when plain, single-quoted
  * otherwise (an `@…` included, so PowerShell does not splat it), double-quoted when it holds a `'`.
  */
 export function quotedWord(value: string): string | undefined {
+	if (UNQUOTABLE.test(value)) return undefined;
 	if (value !== "" && BARE_WORD.test(value) && !value.startsWith("@"))
 		return value;
 	if (!value.includes("'")) return `'${value}'`;
 	return DOUBLE_QUOTE_UNSAFE.test(value) ? undefined : `"${value}"`;
 }
 
-/** A value quoted for a printed line; one no quoting runs as printed keeps single quotes (hint lines only). */
-export function shellValue(value: string): string {
-	return quotedWord(value) ?? `'${value}'`;
+/**
+ * A `gbench` line from its words, each quoted as it needs; inline JSON never reaches here (D15). One with a word no
+ * quoting runs as printed is a hint naming its verb, never a line that runs as something else (fixes#D1).
+ */
+export function gbenchLine(...words: string[]): string {
+	return runnableLine(words) ?? notRunnableLine(words[0]);
 }
 
-/** A `gbench` line from its words, each quoted as it needs; inline JSON never reaches here (D15). */
-export function gbenchLine(...words: string[]): string {
-	return ["gbench", ...words.map(shellValue)].join(" ");
+/** The hint in a `next:` line's place when a value cannot be printed to run (fixes#D1, w3-R9). */
+export function notRunnableLine(verb: string | undefined): string {
+	return `gbench ${verb ? `${verb} ` : ""}… (a value no shell quoting carries: not runnable as printed)`;
 }
 
 /** A `gbench` line that runs as printed in all three shells, or undefined when one of its words cannot (fixes#D8). */
@@ -68,4 +77,32 @@ export function typedCommandLine(
 			: word;
 	});
 	return runnableLine(words);
+}
+
+/** ANSI escape sequences (CSI, OSC and the two-character ones): a terminal acts on them. */
+const ANSI_ESCAPE =
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: the escapes are what is matched
+	/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-Z\\-_])/g;
+
+/**
+ * A server's or a model's string on one printed line (SECURITY.md): its escapes and control characters dropped, so it
+ * can neither start a line of its own (a forged `next:`) nor drive the terminal.
+ */
+export function oneLine(value: string): string {
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is dropped
+	return value.replace(ANSI_ESCAPE, "").replace(/[\x00-\x1f\x7f]/g, "");
+}
+
+/**
+ * An answer's text as printed (SECURITY.md): escapes and control characters but newlines and tabs dropped, and a
+ * line of it that would read as a `next:` line indented, so only the answer's own `next:` lines start one.
+ */
+export function printableText(text: string): string {
+	return (
+		text
+			.replace(ANSI_ESCAPE, "")
+			// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is dropped
+			.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "")
+			.replace(/^next:/gm, "  next:")
+	);
 }

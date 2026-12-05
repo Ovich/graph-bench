@@ -1,6 +1,7 @@
 // The folder's instance (grounding §3, #D19, #D26): started detached, joined when it runs, stopped by `--stop`.
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
 import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import { parse } from "node:path";
 import {
 	EXIT,
@@ -22,6 +23,7 @@ import {
 } from "./consts";
 import { freePortFrom, hashedPort } from "./folder-port";
 import {
+	benchHomeFolder,
 	canonicalFolder,
 	type InstanceRecord,
 	readInstanceRecord,
@@ -83,12 +85,15 @@ function selfCommand(): string[] {
 
 function spawnDetached(canonical: string): number {
 	const [command, ...args] = selfCommand();
+	mkdirSync(benchHomeFolder(), { recursive: true });
 	const child = spawn(command as string, [...args, SERVE_VERB, canonical], {
 		// Run from source, Bun bundles the embedded page with asset URLs relative from the page's folder to the working
 		// folder: a project folder elsewhere gives `/../../<folder>/chunk-*.js`, which no route serves, and the page stays
 		// blank (T9). From the drive's root the URL is only `..`s, which the browser folds to `/chunk-*.js`. The served
 		// folder is the argument, never the working folder; the compiled binary embeds its assets either way.
-		cwd: isCompiled() ? canonical : parse(Bun.main).root,
+		// Compiled, it runs in `~/.graph-bench`, never the project's folder: nothing a project holds (a `bunfig.toml`, a
+		// `.env`) is near the process that holds the key, even if a build left Bun's autoload on (SECURITY.md).
+		cwd: isCompiled() ? benchHomeFolder() : parse(Bun.main).root,
 		detached: true,
 		stdio: "ignore",
 		windowsHide: true,

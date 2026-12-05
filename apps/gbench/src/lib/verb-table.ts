@@ -1,7 +1,7 @@
 // The 11 verbs of the product design §3.10 (#1109, PD103: no `env`); those not built yet name their sprint (grounding#D21).
 // A verb is parsed by its row (see-graph#D39): the seat that builds a verb edits only that verb's row.
 import { EXIT, type ExitCode, type VerbName } from "@graph-bench/contracts";
-import { runnableLine, shellValue } from "./command-lines";
+import { gbenchLine, runnableLine } from "./command-lines";
 
 /** `switch` takes no value; `text` takes the next argument. */
 type FlagKind = "switch" | "text";
@@ -337,13 +337,12 @@ function flagOfAnotherVerb(
 				? target
 				: `${target}/@last`;
 	const value = owner.flags[name] === "text" ? after[0] : undefined;
-	const line = [
-		"gbench",
+	const line = gbenchLine(
 		owner.verb,
-		...(address ? [shellValue(address)] : []),
+		...(address ? [address] : []),
 		`--${name}`,
-		...(value ? [shellValue(value)] : []),
-	].join(" ");
+		...(value ? [value] : []),
+	);
 	return {
 		refused: `--${name} belongs to gbench ${owner.verb}: did you mean ${line}?`,
 		instead: line,
