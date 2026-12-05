@@ -36,7 +36,11 @@ export function GraphScreen(props: {
 		runReading ? (
 			<RunReading />
 		) : (
-			<NoRunYet graphId={graphId} tool={shownTool} />
+			<NoRunYet
+				graphId={graphId}
+				firstRun={shownGraph?.firstRun}
+				tool={shownTool}
+			/>
 		);
 	return (
 		<>
@@ -144,14 +148,20 @@ function RunReading() {
 	);
 }
 
-/** A tool of a graph with no run yet: the command that makes one (calls#D21). */
-function NoRunYet(props: { graphId: string; tool: PageTool }) {
+/** A tool of a graph with no run yet: the first-run line the CLI prints, never one built here (calls#D21, experience-fixes#D7). */
+function NoRunYet(props: {
+	graphId: string;
+	firstRun?: string;
+	tool: PageTool;
+}) {
 	return (
 		<div className="empty" data-testid={`${props.tool}-no-run`}>
-			No run of <span className="m mono">{props.graphId}</span> yet:{" "}
-			<span className="m mono">
-				gbench run {props.graphId} --input '@example'
-			</span>
+			No run of <span className="m mono">{props.graphId}</span> yet
+			{props.firstRun && (
+				<>
+					: <span className="m mono">{props.firstRun}</span>
+				</>
+			)}
 		</div>
 	);
 }

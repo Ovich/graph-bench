@@ -12,7 +12,8 @@ const callsOf = (run: RunSummary) =>
 	`${run.calls} call${run.calls === 1 ? "" : "s"}`;
 
 export function RunPicker(props: {
-	graphId: string;
+	/** The CLI's first-run line for the graph; absent, none is drawn (experience-fixes#D7). */
+	firstRun?: string;
 	runs: RunSummary[];
 	picked?: string;
 	onPick: (run: string) => void;
@@ -33,10 +34,12 @@ export function RunPicker(props: {
 	if (props.runs.length === 0)
 		return (
 			<span className="run-picker none" data-testid="run-picker">
-				no run yet:{" "}
-				<span className="mono">
-					gbench run {props.graphId} --input '@example'
-				</span>
+				no run yet
+				{props.firstRun && (
+					<>
+						: <span className="mono">{props.firstRun}</span>
+					</>
+				)}
 			</span>
 		);
 	const shown =
