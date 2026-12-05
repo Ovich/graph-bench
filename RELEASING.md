@@ -69,6 +69,14 @@ Trusted publishing is set on a package that exists, so the first version is publ
 
 A tag that is not `v` + the root version fails `pack`; a `prove` failing on any OS publishes nothing.
 
+## The skill
+
+The skill that drives the bench lives in its own repository, `Ovich/graph-bench-skills` (a Claude Code plugin marketplace: plugin `graph-bench`, skill `graph-bench`). It pins the bench exactly: `npx -y graph-bench@<version>` in `plugins/graph-bench/skills/graph-bench/SKILL.md`, and nowhere else.
+
+- **After a bench release**: in one pull request of the skills repository, set the pin in `SKILL.md` to the new version and `plugins/graph-bench/.claude-plugin/plugin.json`'s `version` to the same number.
+- **A skill-only change**: bump `plugin.json`'s `version` alone (the next patch); the pin stays. The two versions are kept loosely: equal when both release, the pin is what pairs them.
+- **Every change users should get bumps `plugin.json`'s `version`**: Claude Code keeps an installed plugin at its version, so commits pushed without a new one never reach anyone.
+
 ## A publish failing half-way
 
 `publish` sends the per-OS packages one by one, then `graph-bench`. If it stops part-way, some packages of the version are on npm and some are not. Re-running the job fails on the first one already published (npm refuses a version already published), so finish by hand:
