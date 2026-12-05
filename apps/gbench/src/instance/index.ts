@@ -324,6 +324,7 @@ export function serveInstance(canonical: string): void {
 		port: record.port,
 		secret: record.secret,
 		verbContext,
+		startAttached: watch.startAttached,
 		onStopAsked: () => {
 			watch.stop();
 			server.stop(true);

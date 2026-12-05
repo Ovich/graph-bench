@@ -38,6 +38,8 @@ export interface PageServerOptions {
 	secret: string;
 	/** What each verb's handler is given. */
 	verbContext: InstanceContext;
+	/** The start attach a verb waits on before it runs, bounded (experience-fixes#D16, w3-R18); absent, none. */
+	startAttached?: Promise<void>;
 	/** Called once the stop route has answered. */
 	onStopAsked: () => void;
 }
@@ -250,6 +252,7 @@ export function servePage(options: PageServerOptions) {
 					// `run` and `wait` are held up to their bound (see-graph#D11): the CLI's own timeout ends the request.
 					server.timeout(request, 0);
 					const verbRequest = (await request.json()) as VerbRequest;
+					await options.startAttached;
 					return Response.json(
 						await answerVerb(options.verbContext, verb, verbRequest),
 					);

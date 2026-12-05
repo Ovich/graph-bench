@@ -71,12 +71,12 @@ export type AttachOutcome =
 	| { kind: "graphs-unreadable"; server: ServerInfo; status: number }
 	| { kind: "unknown-graph"; graphId: string };
 
-/** Who attached: a verb, whose own row then says it, or the instance's watch at start (experience-fixes#D16). */
-export type AttachedBy = "verb" | "watch";
-
-/** A verb's attach rows are said by its row: Activity reads them as that verb's one line (v2-F2). */
-const saidBy = (by: AttachedBy) =>
-	by === "verb" ? { saidByVerb: true as const } : {};
+/**
+ * An attach is always a verb's act: `attach`, the bare `gbench`, or the instance's start attach, the instance being
+ * started by a verb. Its rows are said by that verb's row, Activity reading them as its one line (experience-fixes#D16,
+ * v2-F2); the 1 s watch's reconcile rows are the bench's own events, never flagged.
+ */
+const SAID_BY_VERB = { saidByVerb: true as const };
 
 export interface ServerView {
 	url: string;
@@ -194,10 +194,7 @@ export class AttachedServers {
 	}
 
 	/** Attach every graph a server serves; a `graph_id` attached from another URL is refused, per graph (D1). */
-	async attach(
-		address: string,
-		by: AttachedBy = "watch",
-	): Promise<AttachOutcome> {
+	async attach(address: string): Promise<AttachOutcome> {
 		const found = await AgentServer.connect(address, { headers: this.headers });
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
@@ -270,7 +267,7 @@ export class AttachedServers {
 				graphId: each.graphId,
 				text: `attached ${each.graphId} from ${server.url}`,
 				...(isNew ? { mark: "new" as const } : {}),
-				...saidBy(by),
+				...SAID_BY_VERB,
 			});
 		}
 		this.alsoServesByUrl.set(server.url, refused);
@@ -280,11 +277,7 @@ export class AttachedServers {
 	}
 
 	/** Re-point one graph to another server, its history kept (D1). */
-	async repoint(
-		graphId: string,
-		address: string,
-		by: AttachedBy = "watch",
-	): Promise<AttachOutcome> {
+	async repoint(graphId: string, address: string): Promise<AttachOutcome> {
 		const found = await AgentServer.connect(address, { headers: this.headers });
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
@@ -322,7 +315,7 @@ export class AttachedServers {
 			act: true,
 			graphId,
 			text: `attached ${graphId} from ${server.url}`,
-			...saidBy(by),
+			...SAID_BY_VERB,
 		});
 		return { kind: "attached", server, attached: [row], refused: [] };
 	}
