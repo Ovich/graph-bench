@@ -998,6 +998,8 @@ export interface ExperimentRound {
 	kind: TryKind;
 	/** When its first try was sent (ISO). */
 	at: string;
+	/** How many tries it sent. */
+	tryCount: number;
 	cost: number | null;
 	dot: RoundDotKind;
 	decision?: RoundDecision;

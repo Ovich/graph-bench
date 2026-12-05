@@ -1,5 +1,14 @@
 /* The Experiments screen's experiment parts, from prototype v17 (`ExperimentHead`, `PauseToggle`, `ExperimentState`, `BudgetLine`,
    `Mandate`, `RoundsTimeline` by verdict, `Decision`, `Peers`) (experiments#D24). The lab's own parts are `lab/labs-screen.css`. */
+.xdec {
+	margin: 2px 0 14px;
+	font-size: 13.5px;
+	line-height: 1.55;
+	color: var(--ink);
+}
+.xdec b {
+	font-weight: 600;
+}
 .xheadwrap {
 	flex: none;
 	padding: 14px 20px 12px;
@@ -181,9 +190,6 @@
 .xh2 code {
 	font-size: 11.5px;
 }
-.tlgroup + .tlgroup {
-	margin-top: 8px;
-}
 .tlr.s-kept .tld {
 	background: var(--read);
 	border-color: var(--read);
@@ -209,24 +215,8 @@
 .tlg .tlw.differs {
 	color: var(--written);
 }
-.xrpane {
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	overflow: auto;
-}
 .xround {
 	flex: none;
-	padding: 14px 20px 0;
-}
-.xdec {
-	margin: 2px 0 14px;
-	font-size: 13.5px;
-	line-height: 1.55;
-	color: var(--ink);
-}
-.xdec b {
-	font-weight: 600;
 }
 .xdby {
 	margin-left: 10px;
@@ -260,4 +250,11 @@
 }
 .peer .tg.err {
 	color: var(--err);
+}
+.xh2 .xchev {
+	color: var(--faint);
+	font-size: 10px;
+}
+.xh2[open] .xchev {
+	transform: rotate(90deg);
 }

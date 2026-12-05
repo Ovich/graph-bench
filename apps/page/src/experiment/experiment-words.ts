@@ -72,3 +72,7 @@ export function decisionWordsOf(decision: RoundDecision): {
 				: "decided by the agent and you",
 	};
 }
+
+/** "differs by N tokens", the head's and a call header's short form (experiments#D7, #D24); the whole verdict on hover. */
+export const differsWordsOf = (byTokens: number): string =>
+	`differs by ${byTokens} tokens`;

@@ -1,5 +1,6 @@
 import type {
 	AgentServerState,
+	ExperimentList,
 	GraphMark,
 	GraphServingState,
 	InstanceState,
@@ -136,7 +137,7 @@ export function AppShell() {
 					show(
 						labPlace
 							? { lab: labPlace.lab, experiment: labPlace.experiment }
-							: { lab: "" },
+							: firstPlaceOf(experiments),
 					)
 				}
 				marks={page.marks}
@@ -196,6 +197,14 @@ export function AppShell() {
 			<ActivityPanel rows={rows} newSeen={page.newSeen} />
 		</div>
 	);
+}
+
+/** The Experiments screen's first place: the open experiment first, else the newest, else the newest lab outside any (experiments#D35 (6)). */
+function firstPlaceOf(list: ExperimentList): LabPlace {
+	const experiment = list.experiments[0]?.id;
+	return experiment
+		? { lab: "", experiment }
+		: { lab: list.labsOutside[0] ?? "" };
 }
 
 /** The Experiments screen's place; the round the person opened is kept only while paused, following showing the newest (v2-F11). */

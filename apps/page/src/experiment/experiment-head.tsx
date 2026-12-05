@@ -9,7 +9,7 @@ import {
 import { useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
-import { stateLookOf, stateWordsOf } from "./experiment-words";
+import { differsWordsOf, stateLookOf, stateWordsOf } from "./experiment-words";
 
 /** What the picker opens: an experiment, or a lab outside any (experiments#D35 (6)). */
 export type ExperimentsPick = { experiment: string } | { lab: string };
@@ -163,8 +163,12 @@ export function ExperimentHead(props: {
 					onPick={props.onPick}
 				/>
 				{props.match?.verdict === "differs" && (
-					<span className="labmatch differs" data-testid="experiment-match">
-						{matchWordsOf(props.match)}
+					<span
+						className="labmatch differs"
+						title={matchWordsOf(props.match)}
+						data-testid="experiment-match"
+					>
+						{differsWordsOf(props.match.byTokens)}
 					</span>
 				)}
 				<span className="grow" />

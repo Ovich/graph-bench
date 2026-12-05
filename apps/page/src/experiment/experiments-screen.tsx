@@ -198,19 +198,17 @@ function ExperimentRoundPane(props: {
 		(each) =>
 			each.variant === props.round.variant && each.round === props.round.round,
 	);
-	return (
-		<div className="xrpane">
-			<RoundDecision experiment={props.experiment} round={props.round} />
-			{lab && labRound ? (
-				<RoundPanel
-					lab={lab}
-					round={labRound}
-					liveSeq={props.liveSeq}
-					onOpenCall={props.onOpenCall}
-				/>
-			) : (
-				<div className="f labs-reading">reading the round…</div>
-			)}
-		</div>
+	return lab && labRound ? (
+		<RoundPanel
+			lab={lab}
+			round={labRound}
+			liveSeq={props.liveSeq}
+			onOpenCall={props.onOpenCall}
+			decision={
+				<RoundDecision experiment={props.experiment} round={props.round} />
+			}
+		/>
+	) : (
+		<div className="f labs-reading">reading the round…</div>
 	);
 }

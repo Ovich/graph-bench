@@ -18,6 +18,7 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 				<span className="xg1">good: {mandate.good}</span>
 				<span className="xsep">·</span>
 				<span>involve: {involveWordsOf(mandate.involve)}</span>
+				<span className="xchev">▸</span>
 			</summary>
 			<dl>
 				<dt>question</dt>

@@ -8,7 +8,7 @@ import type {
 	LabRound,
 	LabTry,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type ContextBlock, ContextBlocks } from "../calls";
 import { dollarsOf } from "../lib/amount-words";
 import { type DiffLine, lineDiffOf } from "../lib/line-diff";
@@ -24,6 +24,8 @@ export function RoundPanel(props: {
 	round: LabRound;
 	liveSeq: number;
 	onOpenCall: (address: string) => void;
+	/** What an experiment draws above the round's context: its decision, the person's words, its Peers (experiments#D24). */
+	decision?: ReactNode;
 }) {
 	const { lab, round } = props;
 	const variant = lab.variants.find((each) => each.name === round.variant);
@@ -68,6 +70,7 @@ export function RoundPanel(props: {
 				)}
 			</div>
 			<div className="rpscroll">
+				{props.decision}
 				{round.kind === "ask" ? (
 					<AskExchange lab={lab} round={round} />
 				) : (

@@ -6,8 +6,9 @@ import {
 	type ExperimentRound,
 	matchWordsOf,
 } from "@graph-bench/contracts";
+import { Fragment } from "react";
 import { dollarsOf } from "../lib/amount-words";
-import { dotWordsOf } from "./experiment-words";
+import { differsWordsOf, dotWordsOf } from "./experiment-words";
 
 /** A round's key on the page, `<variant>#<round>`, as the labs' timeline keys it. */
 export const experimentRoundKeyOf = (
@@ -49,7 +50,9 @@ function CallHeader(props: {
 			)}{" "}
 			<span className="lcgo">↗</span>
 			{group.match?.verdict === "differs" && (
-				<span className="tlw differs">{matchWordsOf(group.match)}</span>
+				<span className="tlw differs" title={matchWordsOf(group.match)}>
+					{differsWordsOf(group.match.byTokens)}
+				</span>
 			)}
 		</button>
 	);
@@ -74,7 +77,7 @@ export function ExperimentRounds(props: {
 			</div>
 			<div className="tl2" data-testid="rounds-timeline">
 				{[...props.calls].reverse().map((group) => (
-					<div className="tlgroup" key={group.lab}>
+					<Fragment key={group.lab}>
 						<CallHeader group={group} onOpenCall={props.onOpenCall} />
 						{[...group.rounds].reverse().map((round) => {
 							const key = experimentRoundKeyOf(round);
@@ -97,12 +100,14 @@ export function ExperimentRounds(props: {
 										{round.variant}
 										{word && <span className="tlw">{word}</span>}
 									</span>
-									<span className="tlt" />
+									<span className="tlt">
+										{round.tryCount} {round.tryCount === 1 ? "try" : "tries"}
+									</span>
 									<span className="tlc">{dollarsOf(round.cost)}</span>
 								</button>
 							);
 						})}
-					</div>
+					</Fragment>
 				))}
 			</div>
 		</section>
