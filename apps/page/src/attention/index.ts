@@ -1,6 +1,7 @@
 export {
 	Attention,
 	type GraphPlace,
+	isExperimentsMarked,
 	isLabPlace,
 	type LabPlace,
 	type LabRoundRef,

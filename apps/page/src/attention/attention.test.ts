@@ -1,7 +1,7 @@
 // Attention's table (see-graph#D4, #D28): acts move a following page, events only mark, the strongest mark wins.
 import { expect, test } from "bun:test";
 import type { ActivityRow } from "@graph-bench/contracts";
-import { Attention, type PageState } from ".";
+import { Attention, isExperimentsMarked, type PageState } from ".";
 
 const row = (fields: Partial<ActivityRow>): ActivityRow => ({
 	seq: 1,
@@ -192,5 +192,26 @@ test("an experiment's act takes a following page to the experiment; a stop with 
 		act: false,
 		experiment: { id: "exp:1", act: "stop", withYou: true },
 	});
-	expect(Attention.read(following, stop).labsMarked).toBe(true);
+	expect(isExperimentsMarked(Attention.read(following, stop))).toBe(true);
+});
+
+test("an experiment with the person marks the Experiments entry while it is shown and after, until a later row lifts it (experiments#D21, v2-F2)", () => {
+	const experimentRow = (
+		act: "round" | "stop" | "continue",
+		withYou: boolean,
+	) =>
+		row({
+			act: act === "round",
+			kind: act === "round" ? "verb" : "event",
+			experiment: { id: "exp:1", act, withYou },
+		});
+	const due = [experimentRow("round", true)].reduce(Attention.read, following);
+	expect(due.shown).toEqual({ lab: "", experiment: "exp:1" });
+	expect(isExperimentsMarked(due)).toBe(true);
+	const away = Attention.apply(due, { goTo: { graphId: "agent_js" } });
+	expect(isExperimentsMarked(away)).toBe(true);
+	const budget = Attention.read(paused, experimentRow("stop", true));
+	expect(isExperimentsMarked(budget)).toBe(true);
+	const lifted = Attention.read(away, experimentRow("continue", false));
+	expect(isExperimentsMarked(lifted)).toBe(false);
 });
