@@ -316,6 +316,7 @@ function roundOf(
 		round: round.round,
 		kind: round.kind,
 		at: new Date(round.sentMs).toISOString(),
+		tryCount: round.tries,
 		cost: round.priced ? round.cost : null,
 		dot: dotOf(decision, !variant?.parent && round.variant === round.lab),
 		...(decision
