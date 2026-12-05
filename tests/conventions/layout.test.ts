@@ -227,6 +227,12 @@ const pageToolImportsAllowed: Record<string, string[]> = {
 		"apps/page/src/lib",
 		"apps/page/src/theme",
 	],
+	// experiments §3: the page's experiment/ also opens the page lab/' entry.
+	"apps/page/src/experiment": [
+		"packages/contracts",
+		"apps/page/src/lib",
+		"apps/page/src/theme",
+	],
 	// call-labs §3: the page's lab/ also opens the Calls tool's entry (its context component and call view).
 	"apps/page/src/lab": [
 		"packages/contracts",
@@ -237,15 +243,18 @@ const pageToolImportsAllowed: Record<string, string[]> = {
 const opensCallsEntry = (tool: string) =>
 	tool.endsWith("cache") || tool.endsWith("lab");
 const pageCallsEntry = ["apps/page/src/calls", "apps/page/src/calls/index"];
+const pageLabEntry = ["apps/page/src/lab", "apps/page/src/lab/index"];
+const opensLabEntry = (tool: string) => tool.endsWith("experiment");
 
 for (const [tool, allowed] of Object.entries(pageToolImportsAllowed)) {
-	test(`${tool}/ imports only ${allowed.join(", ")}${opensCallsEntry(tool) ? " and the page calls/' entry" : ""} (cost-cache §3, call-labs §3)`, () => {
+	test(`${tool}/ imports only ${allowed.join(", ")}${opensCallsEntry(tool) ? " and the page calls/' entry" : ""}${opensLabEntry(tool) ? " and the page lab/' entry" : ""} (cost-cache §3, call-labs §3, experiments §3)`, () => {
 		const offenders = workspaceImports.filter(
 			(edge) =>
 				edge.from.startsWith(`${tool}/`) &&
 				!lands(edge, tool) &&
 				!allowed.some((prefix) => lands(edge, prefix)) &&
-				!(opensCallsEntry(tool) && pageCallsEntry.includes(edge.to)),
+				!(opensCallsEntry(tool) && pageCallsEntry.includes(edge.to)) &&
+				!(opensLabEntry(tool) && pageLabEntry.includes(edge.to)),
 		);
 		expect(describeEdges(offenders)).toEqual([]);
 	});
@@ -272,6 +281,15 @@ forbiddenImports.push(
 		from: "apps/gbench/src/lab/",
 		to: `apps/gbench/src/${caller}`,
 		why: `${caller} composes lab, never the reverse`,
+	})),
+);
+
+// experiments §3: the lab asks the experiment's gate, never the reverse; the experiment reads rounds from the records.
+forbiddenImports.push(
+	...["lab", "runs", "discovery"].map((feature) => ({
+		from: "apps/gbench/src/experiment/",
+		to: `apps/gbench/src/${feature}`,
+		why: "lab asks experiment's gate; experiment reads the records, never the reverse",
 	})),
 );
 
