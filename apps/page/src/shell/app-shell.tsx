@@ -5,7 +5,7 @@ import type {
 	GraphServingState,
 	InstanceState,
 } from "@graph-bench/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	isExperimentsMarked,
 	isLabPlace,
@@ -25,6 +25,11 @@ import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { GraphScreen } from "./graph-screen";
+import {
+	type HistoryPlace,
+	historyKeyOf,
+	historyPlaceAtLoad,
+} from "./history-place";
 import { AddressField, GraphSwitcher } from "./keyboard-places";
 import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
 import { stateWords } from "./serving-state-words";
@@ -42,12 +47,17 @@ export function AppShell() {
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
 	const firstGraph = graphs.map((graph) => graph.graph_id).sort()[0];
-	const { page, rows, show, restore } = usePageAttention(liveSeq, firstGraph);
+	const [placeAtLoad] = useState(historyPlaceAtLoad);
+	const { page, rows, show, restore } = usePageAttention(
+		liveSeq,
+		firstGraph,
+		placeAtLoad?.address,
+	);
 	const experiments = useExperimentList(liveSeq);
 	const labPlace = labPlaceShown(page.shown, page.following);
 	const graphPlace =
 		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
-	const [tool, setTool] = usePageTool();
+	const [tool, setTool] = usePageTool(placeAtLoad?.tool);
 	const shown = useShownGraph({
 		place: graphPlace,
 		graphs,
@@ -76,7 +86,7 @@ export function AppShell() {
 	// Back and Forward move through the person's moves; following and the page's own moves replace the entry (D36).
 	useBrowserHistory<HistoryPlace>(
 		{ address: page.shown, tool },
-		JSON.stringify,
+		historyKeyOf,
 		!page.following,
 		(place) => {
 			if (place.address) restore(place.address);
@@ -221,12 +231,6 @@ function labPlaceShown(
 ): LabPlace | undefined {
 	if (!shown || !isLabPlace(shown)) return undefined;
 	return following ? { lab: shown.lab, experiment: shown.experiment } : shown;
-}
-
-/** What one history entry restores (D36). */
-interface HistoryPlace {
-	address?: PageAddress;
-	tool: PageTool;
 }
 
 /** The footer sums the servers: all up, or how many are not (v2-F14, prototype p-states 3). */

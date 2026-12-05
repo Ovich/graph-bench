@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type {
+	ActivityRow,
 	CallRow,
 	InstanceState,
 	RunDetail,
@@ -74,7 +75,7 @@ const jumped: RunDetail = {
 	address: `${JUMP_GRAPH}/r1`,
 };
 
-async function standInForTheReadApi(page: Page) {
+async function standInForTheReadApi(page: Page, activity: ActivityRow[] = []) {
 	// The live seq and Activity are stood in too: whatever this machine serves (an instance attaches localhost:2024
 	// at its start) never ticks the page or moves it while the held answer is awaited.
 	await page.route("**/api/live", (route) =>
@@ -83,7 +84,9 @@ async function standInForTheReadApi(page: Page) {
 			body: 'retry: 600000\ndata: {"seq":1}\n\n',
 		}),
 	);
-	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
+	await page.route("**/api/activity*", (route) =>
+		route.fulfill({ json: activity }),
+	);
 	await page.route("**/api/state", async (route) => {
 		const real = (await (await route.fetch()).json()) as InstanceState;
 		const state: InstanceState = {
@@ -201,6 +204,76 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await expect(page.getByTestId("run-picker")).toHaveText("…");
 		await expect(page.getByText("no run yet")).toHaveCount(0);
 		await expect(page.getByTestId("run-picker-button")).toContainText("r1");
+	} finally {
+		gbench("--stop");
+	}
+});
+
+// A reload lands where the hash says, its tool too, held as it was; never on the newest act (experience-fixes#D16, v2-F14).
+test("a reload keeps the place and tool the hash names", async ({ page }) => {
+	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-reload-"));
+	const environment = { ...process.env, HOME: scratch, USERPROFILE: scratch };
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: scratch,
+			windowsHide: true,
+			env: environment,
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	// The newest act is the jump graph's run: a page that follows lands there.
+	const newestAct: ActivityRow = {
+		seq: 1,
+		at: "2026-12-05T07:56:00.000Z",
+		kind: "verb",
+		act: true,
+		graphId: JUMP_GRAPH,
+		run: "r1",
+		command: `gbench run ${JUMP_GRAPH}`,
+		text: "r1 ended",
+	};
+	const hashPlace = () =>
+		page.evaluate(() => JSON.parse(decodeURIComponent(location.hash.slice(1))));
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { link: string };
+		};
+		await standInForTheReadApi(page, [newestAct]);
+		await page.goto(opened.data.link);
+		await expect(page.getByTestId("graph-name")).toHaveText(JUMP_GRAPH);
+		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
+		await page.getByTestId("tool-tab-cost").click();
+		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
+		await expect(page.getByTestId("follow-state")).toContainText("view held");
+		await expect
+			.poll(hashPlace)
+			.toEqual({ address: { graphId: GRAPH, run: "r2" }, tool: "cost" });
+
+		const activityRead = page.waitForResponse("**/api/activity*");
+		await page.reload();
+		await activityRead;
+		// The screen is the hash's place and tool, still held, and stays so once Activity is read.
+		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
+		await expect(page.getByTestId("tool-tab-cost")).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await expect(page.getByTestId("follow-state")).toContainText("view held");
+		await expect(page.getByTestId("graph-name")).toHaveText(GRAPH);
+		expect(await hashPlace()).toEqual({
+			address: { graphId: GRAPH, run: "r2" },
+			tool: "cost",
+		});
+
+		// A following page reloads following: on the newest act, the hash moved with it.
+		await page.keyboard.press("f");
+		await expect(page.getByTestId("graph-name")).toHaveText(JUMP_GRAPH);
+		await page.reload();
+		await expect(page.getByTestId("follow-state")).toHaveText("following");
+		await expect(page.getByTestId("graph-name")).toHaveText(JUMP_GRAPH);
+		await expect
+			.poll(hashPlace)
+			.toEqual({ address: { graphId: JUMP_GRAPH, run: "r1" }, tool: "cost" });
 	} finally {
 		gbench("--stop");
 	}

@@ -17,9 +17,12 @@ const CHOSEN_TOOL_KEY = "gbench.tool";
 const chosenToolOf = (kept: string | null): PageTool =>
 	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "graph";
 
-export function usePageTool(): [PageTool, (tool: PageTool) => void] {
-	const [tool, setTool] = useState<PageTool>(() =>
-		chosenToolOf(sessionStorage.getItem(CHOSEN_TOOL_KEY)),
+/** `toolAtLoad`: the tool the URL's hash names, ahead of the one kept, so the hash and the screen agree (v2-F14). */
+export function usePageTool(
+	toolAtLoad?: PageTool,
+): [PageTool, (tool: PageTool) => void] {
+	const [tool, setTool] = useState<PageTool>(
+		() => toolAtLoad ?? chosenToolOf(sessionStorage.getItem(CHOSEN_TOOL_KEY)),
 	);
 	useEffect(() => {
 		sessionStorage.setItem(CHOSEN_TOOL_KEY, tool);

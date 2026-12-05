@@ -18,6 +18,8 @@ const storedNewSeen = (): Record<string, true> => {
 		return {};
 	}
 };
+/** Whether this tab's page was following, kept so a reload follows or holds as it did (experience-fixes#D16, v2-F14). */
+const FOLLOWING_KEY = "gbench.following";
 /** The Activity rows the page keeps for its line. */
 const ROWS_KEPT = 200;
 
@@ -43,15 +45,28 @@ async function rowsAfter(since: number): Promise<ActivityRow[]> {
 	}
 }
 
+/**
+ * `addressAtLoad`: the place the URL's hash names as the page loads (a reload). The page opens there, held, unless this
+ * tab's page was following; never on the newest act over the hash (experience-fixes#D16, v2-F14).
+ */
 export function usePageAttention(
 	liveSeq: number,
 	firstGraph?: string,
+	addressAtLoad?: PageAddress,
 ): PageAttention {
-	const [page, setPage] = useState<PageState>(() => ({
-		following: true,
-		marks: {},
-		newSeen: storedNewSeen(),
-	}));
+	const [page, setPage] = useState<PageState>(() => {
+		const opened: PageState = {
+			following: true,
+			marks: {},
+			newSeen: storedNewSeen(),
+		};
+		if (!addressAtLoad) return opened;
+		const following = sessionStorage.getItem(FOLLOWING_KEY) === "true";
+		return Attention.apply({ ...opened, following }, { goTo: addressAtLoad });
+	});
+	useEffect(() => {
+		sessionStorage.setItem(FOLLOWING_KEY, String(page.following));
+	}, [page.following]);
 	const [rows, setRows] = useState<ActivityRow[]>([]);
 	const readUpTo = useRef<number | null>(null);
 

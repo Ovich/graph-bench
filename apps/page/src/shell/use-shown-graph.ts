@@ -6,7 +6,7 @@ import {
 	type InstanceState,
 	isFailedModelCall,
 } from "@graph-bench/contracts";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { GraphPlace, PageAddress } from "../attention";
 import { nodeCallsOf, useRunCalls } from "../calls";
 import { useGraphView } from "../graph";
@@ -49,8 +49,12 @@ export function useShownGraph(options: {
 	const openedCall = place?.call;
 	const calls = useRunCalls(graphId, runName, openedCall, liveSeq);
 	// An address naming a call opens it in the Calls tool (calls#D21); one opened from a Cache row opens there (cost-cache#D20).
+	// The call the page loaded on keeps the tool the hash names (experience-fixes#D16, v2-F14).
+	const callAtLoad = useRef(openedCall);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only a newly named call switches the tool.
 	useEffect(() => {
+		if (openedCall === callAtLoad.current) return;
+		callAtLoad.current = undefined;
 		if (openedCall && tool !== "cache") setTool("calls");
 	}, [openedCall]);
 	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
