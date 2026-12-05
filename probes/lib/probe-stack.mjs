@@ -11,7 +11,7 @@ const STEP_LIMIT_MS = 300_000;
 const DUMMY_KEY = "probe-dummy";
 
 const startChild = (script, args) => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [join(LIB, script), ...args], { stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [join(LIB, script), ...args], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
   const timer = setTimeout(() => { child.kill(); reject(new Error(`${script} not ready in ${READY_LIMIT_MS} ms`)); }, READY_LIMIT_MS);
   child.stdout.once("data", (line) => { clearTimeout(timer); console.log(String(line).trim()); resolve(child); });
   child.once("exit", (code) => { clearTimeout(timer); reject(new Error(`${script} exited ${code}`)); });
@@ -53,10 +53,10 @@ export const withStack = async ({ captures, stubPort = 4201, openaiPort = 4202, 
 export const startServer = async ({ command, args, cwd, env, logFile, readyUrl, limitMs = 180_000 }) => {
   const { openSync } = await import("node:fs");
   const log = openSync(logFile, "w");
-  const child = spawn(command, args, { cwd, env, stdio: ["ignore", log, log], shell: process.platform === "win32" });
+  const child = spawn(command, args, { cwd, env, stdio: ["ignore", log, log], shell: process.platform === "win32", windowsHide: true });
   console.log(`started ${command} ${args.join(" ")} (pid ${child.pid})`);
   const stop = () => {
-    if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
     else child.kill();
     console.log(`stopped pid ${child.pid}`);
   };
@@ -73,6 +73,6 @@ export const startServer = async ({ command, args, cwd, env, logFile, readyUrl, 
 /** Runs one step to its end within STEP_LIMIT_MS; throws on a non-zero exit. */
 export const runStep = (command, args, { cwd, env }) => {
   console.log(`> ${command} ${args.join(" ")}`);
-  const result = spawnSync(command, args, { cwd, env, stdio: "inherit", timeout: STEP_LIMIT_MS, shell: process.platform === "win32" });
+  const result = spawnSync(command, args, { cwd, env, stdio: "inherit", timeout: STEP_LIMIT_MS, shell: process.platform === "win32", windowsHide: true });
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} exited ${result.status ?? result.signal}`);
 };

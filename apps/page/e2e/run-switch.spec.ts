@@ -132,6 +132,7 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 	const gbench = (...args: string[]) =>
 		spawnSync("bun", [entry, ...args], {
 			cwd: scratch,
+			windowsHide: true,
 			env: environment,
 			encoding: "utf8",
 			timeout: 45_000,

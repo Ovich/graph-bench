@@ -20,6 +20,7 @@ test("research_js run twice: the first names its double write, the second's call
 	const gbench = (...args: string[]) => {
 		const ran = spawnSync("bun", [entry, ...args], {
 			cwd: scratch,
+			windowsHide: true,
 			env: environment,
 			encoding: "utf8",
 			timeout: 45_000,

@@ -34,6 +34,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 	const gbench = (...args: string[]) => {
 		const ran = spawnSync("bun", [entry, ...args], {
 			cwd: scratch,
+			windowsHide: true,
 			env: environment,
 			encoding: "utf8",
 			timeout: 90_000,
@@ -53,7 +54,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 				"-e",
 				`const { Records } = await import(${JSON.stringify(recordsEntry)}); const records = Records.open(process.cwd(), { home: process.cwd(), clock: () => new Date() }); records.servers.upsert({ url: ${JSON.stringify(url)}, language: "js", state: "up" }); records.close();`,
 			],
-			{ cwd: scratch, encoding: "utf8", timeout: 30_000 },
+			{ cwd: scratch, encoding: "utf8", timeout: 30_000, windowsHide: true },
 		);
 		expect(seeded.status, seeded.stderr).toBe(0);
 		const attached = gbench("attach", url as string);

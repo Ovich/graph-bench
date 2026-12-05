@@ -2,7 +2,9 @@
 import { expect, test } from "bun:test";
 
 function gbench(...typed: string[]) {
-	return Bun.spawnSync(["bun", `${import.meta.dir}/main.ts`, ...typed]);
+	return Bun.spawnSync(["bun", `${import.meta.dir}/main.ts`, ...typed], {
+		windowsHide: true,
+	});
 }
 
 test("stop typed as a verb points to --stop", () => {

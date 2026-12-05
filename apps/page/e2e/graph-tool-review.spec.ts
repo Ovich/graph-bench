@@ -25,6 +25,7 @@ for (const [graphId, url] of examples) {
 		const gbench = (...args: string[]) => {
 			const ran = spawnSync("bun", [entry, ...args], {
 				cwd: scratch,
+				windowsHide: true,
 				env: environment,
 				encoding: "utf8",
 				timeout: 100_000,

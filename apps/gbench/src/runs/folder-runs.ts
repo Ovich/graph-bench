@@ -64,6 +64,7 @@ const terminal: RunStatus[] = ["success", "error", "interrupted", "timeout"];
 function commitOf(folder: string): string {
 	const git = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
 		cwd: folder,
+		windowsHide: true,
 		stderr: "ignore",
 	});
 	return git.exitCode === 0

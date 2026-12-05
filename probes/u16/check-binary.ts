@@ -4,7 +4,7 @@ const binary = process.argv[2];
 if (!binary) throw new Error("usage: bun check-binary.ts <binary>");
 const port = 4816;
 const base = `http://127.0.0.1:${port}`;
-const child = Bun.spawn([binary], { env: { ...process.env, U16_PORT: String(port) }, stdout: "inherit", stderr: "inherit" });
+const child = Bun.spawn([binary], { env: { ...process.env, U16_PORT: String(port) }, stdout: "inherit", stderr: "inherit", windowsHide: true });
 const failures: string[] = [];
 const check = (name: string, ok: boolean, detail: unknown) => {
   console.log(`${ok ? "PASS" : "FAIL"} ${name} ${JSON.stringify(detail)}`);

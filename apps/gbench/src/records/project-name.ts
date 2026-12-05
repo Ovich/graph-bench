@@ -10,7 +10,7 @@ export function projectDisplayName(folder: string): string {
 			"--git-common-dir",
 			"--show-toplevel",
 		],
-		{ cwd: folder, stdout: "pipe", stderr: "ignore" },
+		{ cwd: folder, stdout: "pipe", stderr: "ignore", windowsHide: true },
 	);
 	const [commonDir, topLevel] = asked.stdout.toString().trim().split(/\r?\n/);
 	if (asked.exitCode !== 0 || !commonDir || !topLevel) return basename(folder);

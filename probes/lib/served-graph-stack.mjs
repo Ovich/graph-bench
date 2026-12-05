@@ -18,12 +18,12 @@ export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 export function startProcess(command, args, { cwd, env, log }) {
 	mkdirSync(resolve(log, ".."), { recursive: true });
 	const out = openSync(log, "w");
-	const child = Bun.spawn(["cmd", "/c", command, ...args], { cwd, env, stdout: out, stderr: out, stdin: "ignore" });
+	const child = Bun.spawn(["cmd", "/c", command, ...args], { cwd, env, stdout: out, stderr: out, stdin: "ignore", windowsHide: true });
 	const handle = {
 		pid: child.pid,
 		exited: child.exited,
 		stop: () => {
-			Bun.spawnSync(["taskkill", "/PID", String(child.pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore" });
+			Bun.spawnSync(["taskkill", "/PID", String(child.pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore", windowsHide: true });
 			const at = started.indexOf(handle);
 			if (at >= 0) started.splice(at, 1);
 		},

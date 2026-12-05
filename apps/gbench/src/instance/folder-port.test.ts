@@ -13,6 +13,7 @@ const environment = { ...process.env, HOME: scratch, USERPROFILE: scratch };
 function gbench(...args: string[]) {
 	const run = Bun.spawnSync(["bun", entry, ...args, "--json"], {
 		cwd: folder,
+		windowsHide: true,
 		env: environment,
 	});
 	return JSON.parse(run.stdout.toString()) as {
