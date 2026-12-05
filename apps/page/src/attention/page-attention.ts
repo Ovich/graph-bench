@@ -42,12 +42,30 @@ export interface PageState {
 	newSeen: Record<string, true>;
 	/** A lab acted on while the page was paused: the Experiments entry is marked until it is shown (call-labs D35 (5)). */
 	labsMarked?: true;
+	/** The experiments with the person (a stop due, waiting, budget reached): each marks the Experiments entry, shown or not, until a later row of it lifts it (experiments#D21). */
+	experimentsWithYou?: Record<string, true>;
 }
 
 interface AttentionOutcome {
 	goTo?: PageAddress;
 	mark?: { graphId: string; mark: GraphMark | null };
 	markLabs?: true;
+	withYou?: { experimentId: string; withYou: boolean };
+}
+
+/** Whether the sidebar's Experiments entry is marked: a lab acted on unseen, or an experiment with the person (experiments#D21). */
+export const isExperimentsMarked = (page: PageState): boolean =>
+	page.labsMarked === true ||
+	Object.keys(page.experimentsWithYou ?? {}).length > 0;
+
+/** The experiments with the person after one row of an experiment says whether it is. */
+function withYouAfter(
+	page: PageState,
+	change: NonNullable<AttentionOutcome["withYou"]>,
+): Record<string, true> {
+	const { [change.experimentId]: _lifted, ...others } =
+		page.experimentsWithYou ?? {};
+	return change.withYou ? { ...others, [change.experimentId]: true } : others;
 }
 
 /** The place an act names: its lab, or its graph and run. */
@@ -63,9 +81,13 @@ function actPlaceOf(row: ActivityRow): PageAddress | undefined {
 function on(event: ActivityRow, page: PageState): AttentionOutcome {
 	// An experiment's act moves a following page to it; a stop or "with you" marks the Experiments entry (experiments#D21).
 	if (event.experiment !== undefined) {
+		const withYou = {
+			experimentId: event.experiment.id,
+			withYou: event.experiment.withYou,
+		};
 		if (event.act && page.following)
-			return { goTo: experimentPlaceOf(event.experiment.id) };
-		return event.act || event.experiment.withYou ? { markLabs: true } : {};
+			return { goTo: experimentPlaceOf(event.experiment.id), withYou };
+		return event.act ? { markLabs: true, withYou } : { withYou };
 	}
 	// A lab's act (`lab`, `resend`) on a paused page marks the Experiments entry (call-labs D35 (5)).
 	if (event.lab !== undefined && event.act)
@@ -82,7 +104,10 @@ function on(event: ActivityRow, page: PageState): AttentionOutcome {
 }
 
 /** The page after an outcome; a graph shown loses its `new` mark (see-graph#D40 (6)). */
-function apply(page: PageState, outcome: AttentionOutcome): PageState {
+function apply(state: PageState, outcome: AttentionOutcome): PageState {
+	const page = outcome.withYou
+		? { ...state, experimentsWithYou: withYouAfter(state, outcome.withYou) }
+		: state;
 	const marks = { ...page.marks };
 	if (outcome.mark) {
 		if (outcome.mark.mark === null) delete marks[outcome.mark.graphId];

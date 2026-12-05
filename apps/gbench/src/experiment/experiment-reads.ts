@@ -412,7 +412,13 @@ function roundOf(
 		at: new Date(round.sentMs).toISOString(),
 		tryCount: round.tries,
 		cost: round.priced ? round.cost : null,
-		dot: dotOf(decision, !variant?.parent && round.variant === round.lab),
+		// call-labs#D14: a failed call's lab has no baseline: its first variant is compared with nothing
+		dot: dotOf(
+			decision,
+			!variant?.parent &&
+				round.variant === round.lab &&
+				!context.records.labs.get(round.lab)?.error,
+		),
 		...(decision
 			? {
 					decision: {

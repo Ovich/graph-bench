@@ -7,6 +7,7 @@ import type {
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import {
+	isExperimentsMarked,
 	isLabPlace,
 	type LabPlace,
 	type PageAddress,
@@ -132,7 +133,7 @@ export function AppShell() {
 				state={lastState}
 				experimentCount={experiments.experiments.length}
 				onLabs={labPlace !== undefined}
-				labsMarked={page.labsMarked === true}
+				labsMarked={isExperimentsMarked(page)}
 				onExperiments={() =>
 					show(
 						labPlace

@@ -1,11 +1,12 @@
 // A round's part of the experiment (experiments#D16, #D20, #D24; v17 `Decision`, `Peers`): the decision in one
 // sentence and who took it, the person's words that followed it, and the peers' verdicts, a disagreement said.
-import type {
-	ExperimentDetail,
-	ExperimentRound,
-	ExperimentVerdict,
-	PersonWords,
-	VerdictKind,
+import {
+	type ExperimentDetail,
+	type ExperimentRound,
+	type ExperimentVerdict,
+	matchWordsOf,
+	type PersonWords,
+	type VerdictKind,
 } from "@graph-bench/contracts";
 import { decisionWordsOf } from "./experiment-words";
 
@@ -53,6 +54,17 @@ function Decision(props: {
 			<p className="xdec" data-testid="round-decision">
 				<b>Baseline:</b> the recorded call, sent as it is.
 				<span className="xdby">the reference for every variant</span>
+			</p>
+		);
+	const match = props.experiment.calls.find(
+		(group) => group.lab === round.lab,
+	)?.match;
+	// call-labs#D14: a failed call's round compares with nothing, as the CLI's verdict says
+	if (match?.verdict === "nothing to compare")
+		return (
+			<p className="xdec" data-testid="round-decision">
+				{matchWordsOf(match)}
+				<span className="xdby">no decision yet</span>
 			</p>
 		);
 	return (
