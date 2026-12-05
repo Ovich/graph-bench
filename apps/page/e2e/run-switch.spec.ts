@@ -12,7 +12,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 // A run switch never shows the previous run's numbers (experience-fixes#D13, #D22): the page's read API answers are
 // stood in for, the picked run's held back, so the frame between the click and its answer is the one checked.
-// The instance runs under a scratch HOME with nothing attached; no graph server and no model are needed.
+// The instance runs under a scratch HOME; no graph server and no model are needed, and none served here is read.
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 const GRAPH = "switch_graph";
 const HELD_MS = 1_500;
@@ -68,6 +68,15 @@ const newer = runOf("r2", 0.25, 3);
 const older = runOf("r1", 0.75, 1);
 
 async function standInForTheReadApi(page: Page) {
+	// The live seq and Activity are stood in too: whatever this machine serves (an instance attaches localhost:2024
+	// at its start) never ticks the page or moves it while the held answer is awaited.
+	await page.route("**/api/live", (route) =>
+		route.fulfill({
+			contentType: "text/event-stream",
+			body: 'retry: 600000\ndata: {"seq":1}\n\n',
+		}),
+	);
+	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
 	await page.route("**/api/state", async (route) => {
 		const real = (await (await route.fetch()).json()) as InstanceState;
 		const state: InstanceState = {

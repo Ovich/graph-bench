@@ -157,9 +157,8 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await expect(page.getByTestId("round-decided-by")).toHaveText(
 			"decided by the agent and you",
 		);
-		await expect(page.getByTestId("round-peers")).toContainText(
-			"they disagree",
-		);
+		// A disagreement names its parties (experience-fixes#D16).
+		await expect(page.getByTestId("round-peers")).toContainText("editor drops");
 
 		// Pause: the next send waits on the person (exit 7) until Continue (D5, D25).
 		await page.getByTestId("pause-toggle").click();
