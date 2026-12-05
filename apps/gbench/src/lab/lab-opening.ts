@@ -207,6 +207,8 @@ function madeLab(
 			{ lab: name, folder, files: Object.keys(written.files), source },
 		),
 		address: `gbench://${context.records.project.name}/lab:${name}`,
+		// D35 (5): a lab written moves a following page to it
+		acted: true,
 	};
 }
 

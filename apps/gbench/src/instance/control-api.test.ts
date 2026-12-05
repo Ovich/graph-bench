@@ -52,14 +52,12 @@ test("a verb of a later sprint's form answers not yet, exit 2, and writes its Ac
 		text: "not yet: sprint 4",
 	});
 });
-const resend = (flags: Record<string, string | boolean>) =>
-	({ args: ["s"], flags }) as unknown as VerbRequest;
-const exited = (exit: number) => ({ exit }) as unknown as VerbAnswer;
+const answered = (exit: number, acted?: true) =>
+	({ exit, ...(acted ? { acted } : {}) }) as unknown as VerbAnswer;
 
-test("a resend that sent is an act whatever its tries answered; a refusal and a --dry are not", () => {
-	expect(
-		[0, 1, 3].map((exit) => isAct("resend", resend({}), exited(exit))),
-	).toEqual([true, true, true]);
-	expect(isAct("resend", resend({}), exited(2))).toBe(false);
-	expect(isAct("resend", resend({ dry: true }), exited(0))).toBe(false);
+test("a lab verb is an act when its answer says it acted, whatever its exit; never by its exit alone", () => {
+	expect(isAct("resend", answered(1, true))).toBe(true);
+	expect(isAct("resend", answered(0))).toBe(false);
+	expect(isAct("lab", answered(2))).toBe(false);
+	expect(isAct("run", answered(0))).toBe(true);
 });

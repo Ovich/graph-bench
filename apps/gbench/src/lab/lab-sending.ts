@@ -123,6 +123,12 @@ const labAnswer = (
 	address: `gbench://${context.records.project.name}/lab:${lab}`,
 });
 
+/** A resend's or an ask's answer once something was sent: an act (D35 (5)). */
+const sentAnswer = (...args: Parameters<typeof labAnswer>): VerbAnswer => ({
+	...labAnswer(...args),
+	acted: true,
+});
+
 /** The budget refusal (call-labs#D19, D35 (1)): what was spent and the line to give one. */
 function budgetRefusal(
 	context: LabContext,
@@ -627,13 +633,16 @@ export async function sentLab(
 			`spent ${moneyText(after.spent)}${after.budget === undefined ? " (no budget given)" : ` of ${moneyText(after.budget)}`}`,
 		);
 	const last = outcomes.at(-1)?.plan.name ?? lab.name;
+	// D35 (5): what was sent moves a following page, whatever its tries answered
+	const acted = outcomes.length ? ({ acted: true } as const) : {};
 	if (refusal)
 		return {
 			...refusal,
+			...acted,
 			text: [...lines, refusal.text].join("\n"),
 		};
 	if (!ended)
-		return labAnswer(
+		return sentAnswer(
 			context,
 			lab.name,
 			[...lines, "past 90 s: the tries go on in the background"].join("\n"),
@@ -646,7 +655,7 @@ export async function sentLab(
 			(each) => each.answer.status === 200 && !each.answer.error,
 		),
 	);
-	return labAnswer(
+	return sentAnswer(
 		context,
 		lab.name,
 		lines.join("\n"),
@@ -744,7 +753,7 @@ export async function askedTry(
 		.filter((each) => each.kind === "ask" && each.n === address.n).length;
 	const askAddress = `${typed}/ask:${k}`;
 	if (settled === "bound")
-		return labAnswer(
+		return sentAnswer(
 			context,
 			lab.name,
 			"past 90 s: the ask goes on in the background",
@@ -754,7 +763,7 @@ export async function askedTry(
 		);
 	const outcome = settled.tries[0];
 	const ok = outcome && outcome.answer.status === 200 && !outcome.answer.error;
-	return labAnswer(
+	return sentAnswer(
 		context,
 		lab.name,
 		[

@@ -61,6 +61,8 @@ export interface VerbAnswer {
 	/** The output lines, rendered by the instance; Activity stores the first. */
 	text: string;
 	exit: ExitCode;
+	/** Set by a verb whose answer changed something the page follows (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
+	acted?: true;
 }
 
 /** `GET /_instance/ping`. */
