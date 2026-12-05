@@ -6,15 +6,9 @@ dist/
 .DS_Store
 .langgraph_api/
 
-# probes: environments and captures of scratch servers
-probes/**/.venv/
-probes/**/.langgraph_api/
-probes/**/__pycache__/
-
 # Playwright
 /test-results/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
-probes/**/__pycache__/

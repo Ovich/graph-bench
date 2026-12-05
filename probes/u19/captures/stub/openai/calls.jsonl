@@ -1,2 +1,0 @@
-{"call":1,"path":"/v1/chat/completions","userAgent":"OpenAI/Python 3.63.0","model":"gpt-5-mini","stream":true,"stream_options":{"include_usage":true}}
-{"call":2,"path":"/v1/chat/completions","userAgent":"langchainjs-openai/1.0.0 ((node/v24.20.0; win32; x64))","model":"gpt-5-mini","stream":true,"stream_options":{"include_usage":true}}

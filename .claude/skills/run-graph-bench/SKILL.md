@@ -64,7 +64,7 @@ $K = 'set ANTHROPIC_API_KEY=&& set LANGSMITH_TRACING=false&& '
 # from sprint 3, in its place: the stand-in's address and the examples' placeholder (D24), on the servers' process only
 $P = 4401                                   # the stand-in's port (below); ANTHROPIC_API_URL is Python's
 $K = "set ANTHROPIC_BASE_URL=http://127.0.0.1:$P&& set ANTHROPIC_API_URL=http://127.0.0.1:$P&& set ANTHROPIC_API_KEY=stub-not-a-key&& set LANGSMITH_TRACING=false&& "
-# the placeholder is not a key (AGENTS.md rule 7); LANGSMITH_TRACING as the probes ran them: no trace leaves the machine
+# the placeholder is not a key (AGENTS.md rule 7); LANGSMITH_TRACING false: no trace leaves the machine
 # then, either way:
 $js = Start-Process cmd.exe -ArgumentList '/c',"${K}npx @langchain/langgraph-cli dev --no-browser --port 2024" -WorkingDirectory <examples>\js-graph -RedirectStandardOutput "$S\js.out" -RedirectStandardError "$S\js.err" -WindowStyle Hidden -PassThru; $js.Id | Set-Content "$S\js.pid"
 $py = Start-Process cmd.exe -ArgumentList '/c',"${K}uv run langgraph dev --no-browser --no-reload --port 2025" -WorkingDirectory <examples>\py-graph -RedirectStandardOutput "$S\py.out" -RedirectStandardError "$S\py.err" -WindowStyle Hidden -PassThru; $py.Id | Set-Content "$S\py.pid"
@@ -86,7 +86,7 @@ Then each lists its graphs: `curl -s -m 10 -X POST <base>/assistants/search -H '
 
 ### The stand-in for Anthropic (from sprint 3, D24; its cache from sprint 4, D9)
 
-`examples/anthropic-stub/` in the checkout: one file, no dependency, run with `node` (or `bun`). The probes' own copy (`probes/lib/anthropic-stub.mjs`) is history, never started. The bench never knows it: it is the examples' (PD85). **Its command line**, as its README and its header write it (sprint 4 D28, #1138 #29), run from the checkout's root:
+`examples/anthropic-stub/` in the checkout: one file, no dependency, run with `node` (or `bun`). The bench never knows it: it is the examples' (PD85). **Its command line**, as its README and its header write it (sprint 4 D28, #1138 #29), run from the checkout's root:
 
 ```
 node examples/anthropic-stub/anthropic-stub.mjs <port> [capture-dir]

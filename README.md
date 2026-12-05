@@ -33,7 +33,7 @@ npx gbench --version
 
 ## Prerequisites
 
-Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs or the probes, never exported in an agent's shell (Claude Code takes it in place of the person's subscription); neither for `bun test` or CI.
+Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the person's subscription); neither for `bun test` or CI.
 
 ## Commands
 
