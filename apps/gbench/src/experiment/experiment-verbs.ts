@@ -404,6 +404,6 @@ export function listed(context: ExperimentVerbContext): VerbAnswer {
 		return `${experimentAddress(experiment.id)}  ${stateWords(shown)}  ${moneyText(context.records.experiments.spendOf(experiment.id))}  ${roundsOf(context, experiment.id).length} rounds  ${kept} kept  ${experiment.question}`;
 	});
 	return experimentAnswer(context, undefined, lines.join("\n"), [
-		"gbench show '@exp'",
+		context.records.experiments.current() ? "gbench show '@exp'" : HELP_LINE,
 	]);
 }

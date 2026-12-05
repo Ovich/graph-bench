@@ -108,11 +108,11 @@ export function shownExperiment(
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 				spendWords(shown.spent, experiment.mandate.budget),
 				...mandateLines(experiment.mandate),
-				`rounds: ${rounds.length ? "" : "none yet"}`,
+				`rounds:${rounds.length ? "" : " none yet"}`,
 				...roundLines,
-				`verdicts: ${shownVerdicts.length ? "" : "none yet"}`,
+				`verdicts:${shownVerdicts.length ? "" : " none yet"}`,
 				...shownVerdicts,
-				`the person's words: ${words.length ? "" : "none yet"}`,
+				`the person's words:${words.length ? "" : " none yet"}`,
 				...words,
 			].join("\n"),
 			rounds.length
@@ -197,7 +197,7 @@ export function briefOf(
 	const lines = [
 		`v:${name}${variant.parent ? ` from v:${variant.parent}` : " (baseline)"}  lab:${variant.lab}${experiment ? `  ${experimentAddress(experiment.id)}` : ""}`,
 		...(experiment ? [`good: ${experiment.mandate.good}`] : []),
-		`what changed: ${variant.changes.length ? "" : "nothing (the baseline)"}`,
+		`what changed:${variant.changes.length ? "" : " nothing (the baseline)"}`,
 		...variant.changes.map((change) => `  ${change.file}  ${change.change}`),
 		`why: ${variant.why ?? "not given"}`,
 		"its replies:",
@@ -210,7 +210,7 @@ export function briefOf(
 			: []),
 		visible === "hidden"
 			? "verdicts: hidden until you file yours"
-			: `verdicts: ${visible.length ? "" : "none yet"}`,
+			: `verdicts:${visible.length ? "" : " none yet"}`,
 		...(visible === "hidden" ? [] : visible.map(verdictLine)),
 	];
 	return {

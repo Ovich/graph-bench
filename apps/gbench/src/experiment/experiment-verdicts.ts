@@ -83,15 +83,33 @@ export function filedVerdict(
 	const waits =
 		options.by === undefined && kind === "keep" && options.agreed === undefined;
 	const round = rounds.length;
-	context.records.verdicts.add({
-		experiment: experiment.id,
-		variant,
-		kind,
-		what: what.trim(),
-		by: options.by === undefined ? "agent" : { peer: options.by },
-		...(options.agreed === undefined ? {} : { agreedWords: options.agreed }),
-		state: waits ? "waiting" : "held",
-	});
+	// D16: the yes given to a keep that waits holds that keep, never a second one beside it
+	const waitingKeep =
+		options.by === undefined && kind === "keep" && options.agreed !== undefined
+			? context.records.verdicts
+					.ofVariant(variant)
+					.findLast(
+						(each) =>
+							each.by === "agent" &&
+							each.kind === "keep" &&
+							each.state === "waiting",
+					)
+			: undefined;
+	if (waitingKeep)
+		context.records.verdicts.update(waitingKeep.seq, {
+			state: "held",
+			agreedWords: options.agreed,
+		});
+	else
+		context.records.verdicts.add({
+			experiment: experiment.id,
+			variant,
+			kind,
+			what: what.trim(),
+			by: options.by === undefined ? "agent" : { peer: options.by },
+			...(options.agreed === undefined ? {} : { agreedWords: options.agreed }),
+			state: waits ? "waiting" : "held",
+		});
 	if (waits)
 		// D16: a keep without the yes is a stop until the yes or an answer
 		context.records.experimentEvents.add({
