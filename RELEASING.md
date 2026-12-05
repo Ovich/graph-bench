@@ -1,0 +1,80 @@
+# Releasing graph-bench to npm
+
+graph-bench ships as six npm packages (plan graph-bench-npm-package, D2, D6):
+
+- `graph-bench`, the command `gbench`: a Node launcher that runs this machine's binary;
+- `@graph-bench/win32-x64`, `@graph-bench/darwin-x64`, `@graph-bench/darwin-arm64`, `@graph-bench/linux-x64`, `@graph-bench/linux-arm64`: one binary each, `graph-bench`'s optional dependencies.
+
+The version has one source, the root `package.json`'s `version` (D8). `bun run pack:npm` builds the six tarballs into `dist/npm/*.tgz` (`graph-bench-<version>.tgz`, `graph-bench-<os>-<cpu>-<version>.tgz`); `bun run prove:npm` installs them into a scratch folder and runs `gbench` there, on the machine it runs on.
+
+The workflow `.github/workflows/release.yml` does the same on a `v*` tag: `pack` (fails unless the tag is `v` + the root version), `prove` on each of the five OSes, then `publish`, through npm trusted publishing (GitHub's OIDC, no npm token anywhere). Run by hand (`workflow_dispatch`), it packs and proves only.
+
+A publish cannot be taken back: npm lets a version be unpublished only within 72 hours, and never reused after. The bundled code becomes readable by anyone.
+
+## Before the first publish (once)
+
+Trusted publishing is set on a package that exists, so the first version is published by hand.
+
+1. On npmjs.com, create the free organization `graph-bench` (it owns the `@graph-bench/*` scope).
+2. Sign in from a shell, with two-factor authentication on the account:
+
+   ```sh
+   npm login
+   ```
+
+3. Build and prove the tarballs from the commit to release (root `version` already set):
+
+   ```sh
+   bun install --frozen-lockfile
+   bun run pack:npm
+   bun run prove:npm
+   ```
+
+4. Publish, the five per-OS packages first, so `graph-bench` never points at a missing package:
+
+   ```sh
+   npm publish dist/npm/graph-bench-win32-x64-<version>.tgz --access public
+   npm publish dist/npm/graph-bench-darwin-x64-<version>.tgz --access public
+   npm publish dist/npm/graph-bench-darwin-arm64-<version>.tgz --access public
+   npm publish dist/npm/graph-bench-linux-x64-<version>.tgz --access public
+   npm publish dist/npm/graph-bench-linux-arm64-<version>.tgz --access public
+   npm publish dist/npm/graph-bench-<version>.tgz --access public
+   ```
+
+   Then tag that commit `v<version>` and push the tag, so the history says what was published (with `NPM_PUBLISH` not yet `on`, the workflow packs and proves, and publishes nothing).
+
+5. On npmjs.com, for **each of the six packages**, Settings → Trusted publisher → GitHub Actions:
+   - organization or user `Ovich`, repository `graph-bench`;
+   - workflow filename `release.yml`;
+   - environment `npm`.
+
+6. On GitHub, in the repository's settings:
+   - Environments → new environment `npm`, required reviewer: yourself;
+   - Secrets and variables → Actions → Variables → new repository variable `NPM_PUBLISH` = `on`.
+
+**The two gates.** GitHub enforces an environment's required reviewers only on a public repository (or a paid plan). While graph-bench is private, the `NPM_PUBLISH` variable is the only gate: a pushed `v*` tag publishes as soon as `prove` passes. Once public, the publish also waits for your approval. npm attaches provenance only to a package published from a public repository, so provenance comes once it is public. To pause publishing, set `NPM_PUBLISH` to anything but `on`.
+
+## A release
+
+1. In a pull request, bump the root `package.json`'s `version` (e.g. `0.1.0` → `0.1.1`); merge it.
+2. Tag the merge commit and push the tag:
+
+   ```sh
+   git switch main && git pull
+   git tag v<x.y.z>
+   git push origin v<x.y.z>
+   ```
+
+3. The `release` workflow runs: `pack`, `prove` ×5, then `publish`, which waits in the `npm` environment. Approve it (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
+
+A tag that is not `v` + the root version fails `pack`; a `prove` failing on any OS publishes nothing.
+
+## A publish failing half-way
+
+`publish` sends the per-OS packages one by one, then `graph-bench`. If it stops part-way, some packages of the version are on npm and some are not. Re-running the job fails on the first one already published (npm refuses a version already published), so finish by hand:
+
+1. Download the run's `npm-tarballs` artifact into `dist/npm/` (or `bun run pack:npm` on the tagged commit).
+2. See which are published: `npm view @graph-bench/<os>-<cpu>@<version> version` and `npm view graph-bench@<version> version` (a 404 means not yet).
+3. `npm login`, then `npm publish <tarball> --access public` for each missing one, per-OS first, `graph-bench`'s last.
+
+A version published by mistake can be removed with `npm unpublish <package>@<version>` within 72 hours only, every package of the version alike; its number can never be published again: bump to the next version instead.
