@@ -1,0 +1,37 @@
+[
+	{
+		"pkg": "@graph-bench/win32-x64",
+		"os": "win32",
+		"cpu": "x64",
+		"bun": "bun-windows-x64",
+		"bin": "gbench.exe"
+	},
+	{
+		"pkg": "@graph-bench/darwin-x64",
+		"os": "darwin",
+		"cpu": "x64",
+		"bun": "bun-darwin-x64",
+		"bin": "gbench"
+	},
+	{
+		"pkg": "@graph-bench/darwin-arm64",
+		"os": "darwin",
+		"cpu": "arm64",
+		"bun": "bun-darwin-arm64",
+		"bin": "gbench"
+	},
+	{
+		"pkg": "@graph-bench/linux-x64",
+		"os": "linux",
+		"cpu": "x64",
+		"bun": "bun-linux-x64",
+		"bin": "gbench"
+	},
+	{
+		"pkg": "@graph-bench/linux-arm64",
+		"os": "linux",
+		"cpu": "arm64",
+		"bun": "bun-linux-arm64",
+		"bin": "gbench"
+	}
+]
