@@ -184,7 +184,7 @@ Around the walk (sprint 5's steps under D12, W113–W143), each in sh and in Pow
 - **The gate's order** (§4, D27), once, the Pause route below driving the page's part:
 
   ```sh
-  printf '%s\n' '{"good": "the gate in its order", "read": ["response.content[0].text"], "budget": 0.0001, "involve": "on [against-good]"}' > "$S/in/mandate-gate.json"
+  printf '%s\n' '{"good": "the gate in its order", "read": ["response.content[0].text"], "budget": 0.00001, "involve": "on [against-good]"}' > "$S/in/mandate-gate.json"   # at most $0.00001: a cached baseline costs about $0.00004, so a budget of 0.0001 is never reached (#1151 §2)
   gbench lab '<w>' --as gate                       # its folder written down as L
   gbench experiment "Does the gate stop in its order?" --mandate "$S/in/mandate-gate.json"   # proposed
   gbench resend gate --n 1; echo "exit=$?"         # 0: the free baseline before the agreement; the spend now past the budget

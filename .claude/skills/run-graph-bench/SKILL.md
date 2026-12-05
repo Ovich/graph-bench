@@ -23,7 +23,7 @@ Both take under 5 s; the binary is about 115 MB. A command the README lacks or t
 `S` is made once, `$TEMP/gbv-<stamp>`, and its Windows form (`C:/Users/…/Temp/gbv-…`) written down for the calls that follow. Set at the head of every shell call (a call starts fresh):
 
 - sh: `S=$(cygpath -u "<S>"); export HOME="$S/home" USERPROFILE="$S/home" NO_COLOR=1 COLUMNS=100 PATH="$S/bin:$PATH"`. **The POSIX form is required**: a `C:/…` entry in `PATH` splits on its colon and `gbench` is not found (exit 127).
-- PowerShell: `$S="<S>"; $env:HOME="$S\home"; $env:USERPROFILE="$S\home"; $env:NO_COLOR='1'; $env:COLUMNS='100'; $env:PATH="$S\bin;$env:PATH"`
+- PowerShell 5.1 (PowerShell 7 is not installed on this machine, so a `next:` line is run in 5.1 and sh only; a 7-only check is not reached, and said so): `$S="<S>"; $env:HOME="$S\home"; $env:USERPROFILE="$S\home"; $env:NO_COLOR='1'; $env:COLUMNS='100'; $env:PATH="$S\bin;$env:PATH"`
 
 **From sprint 5 the head also points the bench's own client at the stand-in, with the placeholder key** (sprint 5 plan, aiview #1147, D10): the instance reads `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY` from the shell that starts it, so every head sets both, and every instance a step starts, from W1 on, sends to the stand-in through the pass's tap (§3) and nowhere else:
 
@@ -284,8 +284,10 @@ From sprint 6 (D12) `tests/lab-flow/`' US2, US3 and US5 open an agreed experimen
 `tests/experiment-flow/` (US1, US2, US3, US5, the last through the Pause route) runs as the lab flows do, the same servers up, its variables as the README names them (expected the lab flows' four; another name or one more: as the README says, and this section fixed in the same run):
 
 ```sh
-GBENCH_STUB=http://127.0.0.1:<P> GBENCH_STUB_CAPTURE="$S/stub" GBENCH_EXAMPLE_JS=http://localhost:2024 GBENCH_EXAMPLE_PY=http://127.0.0.1:2025 timeout 115 bun test tests/experiment-flow
+GBENCH_STUB=http://127.0.0.1:<P> GBENCH_STUB_CAPTURE="$S/stub" GBENCH_EXAMPLE_JS=http://localhost:2024 GBENCH_EXAMPLE_PY=http://127.0.0.1:2025 timeout 400 bun test tests/experiment-flow
 ```
+
+At the walk's pace it takes about 270 s (#1151 §2): run it in the background (the tool's background run), bounded by its own `timeout 400`, and read it when it ends; a `timeout 115` kills it.
 
 A story skipped is not a pass. The page's experiments e2e on `research_js` runs as the README says; a command past 2 minutes runs in the background (the tool's background run), bounded by its own `timeout`, and is read when it ends.
 
