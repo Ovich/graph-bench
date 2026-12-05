@@ -5,6 +5,7 @@ import {
 	EXIT,
 	isModelCall,
 	resumeLineOf,
+	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
@@ -539,8 +540,32 @@ function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
 	];
 }
 
-/** `gbench show` with its `--max` checked first and applied to every form. */
+/**
+ * experiments#D18, #D26 (v3-F1): a read `--by` a peer keeps it blind in every `next:` line: a `show` line carries
+ * `--by <peer>`, any other line is dropped; how to file is a hint line, never a `next:` with a placeholder (D35).
+ */
+function blindForPeer(answer: VerbAnswer, peer: string): VerbAnswer {
+	const byPeer = `--by ${peer}`;
+	const next = answer.next.flatMap((line) =>
+		!line.startsWith("gbench show ")
+			? []
+			: line.includes(byPeer)
+				? [line]
+				: [`${line} ${byPeer}`],
+	);
+	const fileHint = `hint: once you have read it: gbench verdict v:<variant> keep|drop|next '<what holds>' ${byPeer}`;
+	return { ...answer, next, text: `${answer.text}\n${fileHint}` };
+}
+
+/** `gbench show`, blind for a peer read `--by` (experiments#D18). */
 export const showVerb: VerbHandler = async (context, request) => {
+	const answer = await cappedShow(context, request);
+	const peer = request.flags.by;
+	return typeof peer === "string" ? blindForPeer(answer, peer) : answer;
+};
+
+/** `gbench show` with its `--max` checked first and applied to every form. */
+const cappedShow: VerbHandler = async (context, request) => {
 	const typedMax = request.flags.max;
 	let maxTokens: number | undefined;
 	if (typedMax !== undefined) {
