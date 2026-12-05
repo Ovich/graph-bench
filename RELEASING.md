@@ -65,7 +65,7 @@ Trusted publishing is set on a package that exists, so the first version is publ
    git push origin v<x.y.z>
    ```
 
-3. The `release` workflow runs: `pack`, `prove` ×5, then `publish`, which waits in the `npm` environment. Approve it (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
+3. The `release` workflow runs: `pack`, `prove` ×5, then `publish` if `NPM_PUBLISH` is `on`. While the repository is private, `publish` starts as soon as `prove` passes: the variable is the only gate. Once public, it waits in the `npm` environment for your approval (Actions → the run → Review deployments). The tarballs stay on the run as the `npm-tarballs` artifact.
 
 A tag that is not `v` + the root version fails `pack`; a `prove` failing on any OS publishes nothing.
 
