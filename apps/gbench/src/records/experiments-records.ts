@@ -258,11 +258,12 @@ export function experimentWritesOf(database: Database, now: () => string) {
 						change.state,
 						seq,
 					]);
+				// experiments#D20 (v1-F3): the person's yes is stamped with its own time
 				if (change.agreedWords !== undefined)
-					database.run("UPDATE verdicts SET agreed_words = ? WHERE seq = ?", [
-						change.agreedWords,
-						seq,
-					]);
+					database.run(
+						"UPDATE verdicts SET agreed_words = ?, at = ? WHERE seq = ?",
+						[change.agreedWords, now(), seq],
+					);
 			},
 		},
 	};

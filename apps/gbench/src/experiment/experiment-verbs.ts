@@ -309,9 +309,13 @@ export function continued(
 export function personWordsLines(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
+	hiddenVariants: Set<string> = new Set(),
 ): string[] {
 	const events = context.records.experimentEvents.of(experiment.id);
-	const verdicts = context.records.verdicts.of(experiment.id);
+	// D18 (v1-F1): a yes on a verdict the reader may not see yet is hidden with it
+	const verdicts = context.records.verdicts
+		.of(experiment.id)
+		.filter((verdict) => !hiddenVariants.has(verdict.variant));
 	return [
 		...events.flatMap((event, index) => {
 			if (event.kind === "agreed")

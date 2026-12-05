@@ -11,6 +11,7 @@ import type {
 	RoundDotKind,
 	VerbAnswer,
 } from "@graph-bench/contracts";
+import { EXIT } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, TryRecord, VerdictRecord } from "../records";
@@ -80,9 +81,19 @@ export function shownExperiment(
 			ref === "@exp" ? "no open experiment" : `no experiment ${ref}`,
 			["gbench experiment --list"],
 		);
-	const shown = shownStateOf(context, experiment);
-	const rounds = roundsOf(context, experiment.id);
 	const verdicts = context.records.verdicts.of(experiment.id);
+	const hidden = hiddenVariantsOf(verdicts, reader);
+	const held = shownStateOf(context, experiment);
+	// D18 (v1-F1): a keep waiting on a hidden variant is not named to the reader
+	const shown = {
+		...held,
+		reasons: held.reasons.map((reason) =>
+			[...hidden].some((variant) => reason.includes(`v:${variant} `))
+				? "a keep waits for the person's yes"
+				: reason,
+		),
+	};
+	const rounds = roundsOf(context, experiment.id);
 	const roundLines = rounds.map((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
 		const visible = visibleVerdicts(onVariant, reader);
@@ -99,7 +110,8 @@ export function shownExperiment(
 			? [`  v:${variant}: hidden until you file yours`]
 			: visible.map((verdict) => `  v:${variant}${verdictLine(verdict)}`);
 	});
-	const words = personWordsLines(context, experiment);
+	const words = personWordsLines(context, experiment, hidden);
+	const detail = experimentDetail(context, experimentAddress(experiment.id));
 	return {
 		...experimentAnswer(
 			context,
@@ -118,8 +130,75 @@ export function shownExperiment(
 			rounds.length
 				? [`gbench show v:${rounds.at(-1)?.variant} --brief`]
 				: ["gbench resend --help"],
+			EXIT.done,
+			// D22 (v1-F2): --json carries the experiment, as blind as the text
+			detail ? blindDetail(detail, hidden) : {},
 		),
 		kind: "show",
+	};
+}
+
+/** The variants whose verdicts a reader `--by` a peer may not see yet (D18). */
+function hiddenVariantsOf(
+	verdicts: VerdictRecord[],
+	reader: string | undefined,
+): Set<string> {
+	const variants = new Set(verdicts.map((each) => each.variant));
+	return new Set(
+		[...variants].filter(
+			(variant) =>
+				visibleVerdicts(
+					verdicts.filter((each) => each.variant === variant),
+					reader,
+				) === "hidden",
+		),
+	);
+}
+
+/** The detail with every verdict on a hidden variant, and all that reveals one, left out (D18, D26). */
+function blindDetail(
+	detail: ExperimentDetail,
+	hidden: Set<string>,
+): ExperimentDetail {
+	if (hidden.size === 0) return detail;
+	return {
+		...detail,
+		keptCount: new Set(
+			detail.verdicts
+				.filter(
+					(each) =>
+						!hidden.has(each.variant) &&
+						each.by === "agent" &&
+						each.kind === "keep" &&
+						each.state === "held",
+				)
+				.map((each) => each.variant),
+		).size,
+		calls: detail.calls.map((call) => ({
+			...call,
+			rounds: call.rounds.map((round) => {
+				if (!hidden.has(round.variant)) return round;
+				const { decision: _decision, ...rest } = round;
+				return {
+					...rest,
+					dot: round.dot === "baseline" ? "baseline" : "open",
+					peers: [],
+					disagreement: false,
+				};
+			}),
+		})),
+		verdicts: detail.verdicts.filter((each) => !hidden.has(each.variant)),
+		events: detail.events.filter(
+			(event) =>
+				!(
+					event.kind === "stop" &&
+					[...hidden].some((variant) => event.text === `keep v:${variant}`)
+				),
+		),
+		personWords: detail.personWords.filter(
+			(words) =>
+				!(words.on === "verdict" && words.variant && hidden.has(words.variant)),
+		),
 	};
 }
 

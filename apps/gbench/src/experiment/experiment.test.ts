@@ -257,3 +257,44 @@ test("show v:<variant>'s verdicts are hidden --by a peer until it files, then sh
 	);
 	expect(section()).toContain("loses a fact");
 });
+
+test("show '@exp' --by a peer before it filed shows no verdict and no yes on one, in its text and its --json", async () => {
+	const project = projectWith("at-end");
+	await openAgreed(project);
+	sendRound(project, "w-2");
+	await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "keep", "thirty percent shorter"], {
+			agreed: "yes keep it",
+		}),
+	);
+	const blind = Experiment.show(project.context, "@exp", "editor");
+	const read = `${blind.text}\n${JSON.stringify(blind.data)}`;
+	expect(read).not.toContain("thirty percent shorter");
+	expect(read).not.toContain("yes keep it");
+	const whole = Experiment.show(project.context, "@exp", undefined);
+	expect(JSON.stringify(whole.data)).toContain("yes keep it");
+	expect((whole.data as { question?: string }).question).toBe(QUESTION);
+});
+
+test("the person's yes on a keep carries its own time, not the keep's first filing", async () => {
+	let now = new Date("2026-12-05T10:00:00Z");
+	const project = projectWith("at-end");
+	const records = Records.open(project.context.folder, {
+		home: join(project.context.folder, ".."),
+		clock: () => now,
+	});
+	const context = { ...project.context, records, clock: () => now };
+	await openAgreed({ ...project, context, records });
+	sendRound({ ...project, context, records }, "w-2");
+	await verdictVerb(context, request("verdict", ["v:w-2", "keep", "terse"]));
+	now = new Date("2026-12-05T10:05:00Z");
+	await verdictVerb(
+		context,
+		request("verdict", ["v:w-2", "keep", "terse"], { agreed: "yes" }),
+	);
+	const yes = Experiment.detail(context, "exp:1")?.personWords.find(
+		(words) => words.on === "verdict",
+	);
+	expect(yes?.at).toBe("2026-12-05T10:05:00.000Z");
+});
