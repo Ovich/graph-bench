@@ -5,7 +5,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Span } from "@graph-bench/langgraph";
-import { acceptedLabNameNear, nextVariantName } from "./lab-addresses";
+import {
+	acceptedLabNameNear,
+	labNameRefusal,
+	nextVariantName,
+} from "./lab-addresses";
 import {
 	bodyChangesOf,
 	fileChangesOf,
@@ -192,13 +196,25 @@ test("a variant's context draws a block for a changed tools.json, never for para
 
 test("a refused lab name's suggestion is one the same rules accept (v1-F4)", () => {
 	const near = (name: string) => acceptedLabNameNear(name, ["agent_js"], ["x"]);
-	expect(["7", "cap-9", "@x", "agent_js", "a b"].map(near)).toEqual([
+	expect(
+		["7", "cap-9", "@x", "agent_js", "a b", "..", "a\\b", "-x"].map(near),
+	).toEqual([
 		"lab_7",
 		"cap_9",
 		"x_lab",
 		"agent_js_lab",
 		"a_b",
+		"_",
+		"a_b",
+		"x_lab",
 	]);
+});
+
+test("a lab name is a folder's plain name: no `.`, `..`, `\\` or other character (SECURITY.md)", () => {
+	for (const name of [".", "..", "a\\b", ".hidden", "-x", "café", "a\nb"])
+		expect(labNameRefusal(name, [], []), name).toBeDefined();
+	for (const name of ["warm", "warm.v2", "a_b-c", "_x"])
+		expect(labNameRefusal(name, [], []), name).toBeUndefined();
 });
 
 test("a dropped key takes its blocks' spans with it, so what is stored is what is sent (D32, D38)", () => {

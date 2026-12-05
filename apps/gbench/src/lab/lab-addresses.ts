@@ -54,6 +54,9 @@ export function tryAddress(variant: string, n: number): string {
 	return `v:${variant}/t:${n}`;
 }
 
+/** What a lab's name may hold: it names a folder and goes bare into a command line. */
+const LAB_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+
 /** A lab's name is refused when it reads as something else (G2's run-label rules, call-labs#D12). */
 export function labNameRefusal(
 	name: string,
@@ -66,6 +69,9 @@ export function labNameRefusal(
 		return `lab name ${name} starts with @, kept for @last and @interrupted`;
 	if (/[/:\s'"]/.test(name))
 		return `lab name ${name} holds a / : quote or space, which an address reads`;
+	// SECURITY.md: a name is a folder under the project's labs, so never `.`, `..` or a `\`
+	if (!LAB_NAME.test(name))
+		return `lab name ${name} holds a character other than letters, digits, _ . - or starts with . or -`;
 	if (/-\d+$/.test(name))
 		return `lab name ${name} ends in -<n>, the form of its variants`;
 	if (graphIds.includes(name)) return `lab name ${name} is a graph_id`;
@@ -86,6 +92,7 @@ export function acceptedLabNameNear(
 	const cleaned = refused
 		.replace(/^@+/, "")
 		.replace(/[^\w-]+/g, "_")
+		.replace(/^-+/, "")
 		.replace(/-(\d+)$/, "_$1");
 	const base =
 		cleaned === "" || /^\d+$/.test(cleaned) ? `lab_${cleaned}` : cleaned;
