@@ -1,0 +1,398 @@
+// fixes#D8, D22: every `next:` line a verb family prints, taken from recorded states, parses by the verb table, its
+// addresses resolve, and the verb's own checks and `Experiment.check` would not refuse it. No network, no key.
+import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { Discovery, inputSkeletonOf } from "./discovery";
+import { Experiment, experimentVerb, verdictVerb } from "./experiment";
+import { Lab, labVerb, resendVerb } from "./lab";
+import { sendCheckOf } from "./lab/lab-sending";
+import { sendLineAfterDry } from "./lib/command-lines";
+import { parseCommand } from "./lib/verb-table";
+import { Records } from "./records";
+import { showVerb } from "./runs";
+
+const clock = () => new Date("2026-12-05T10:00:00Z");
+const GRAPH = "agent_py";
+const RUN = { graphId: GRAPH, name: "r1" };
+
+function project() {
+	const home = mkdtempSync(join(tmpdir(), "gbench-next-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const records = Records.open(folder, { home, clock });
+	return { folder, clock, authHeader: undefined, records };
+}
+
+type Project = ReturnType<typeof project>;
+
+const request = (
+	verb: VerbRequest["verb"],
+	args: string[],
+	flags: Record<string, string | boolean> = {},
+	inputText?: string,
+): VerbRequest => ({
+	verb,
+	args,
+	flags,
+	folder: ".",
+	...(inputText === undefined ? {} : { inputText }),
+});
+
+/** A printed line's words, as sh reads them: single- and double-quoted words kept whole. */
+function wordsOf(line: string): string[] {
+	return [...line.matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)].map(
+		(match) => match[1] ?? match[2] ?? match[3] ?? "",
+	);
+}
+
+/** Whether an address a line names is one the records hold. */
+function resolves(context: Project, address: string): boolean {
+	const { records } = context;
+	if (address === "@interrupted") return true;
+	if (address === "@exp") return records.experiments.current() !== undefined;
+	if (address.startsWith("lab:"))
+		return records.labs.get(address.slice(4)) !== undefined;
+	if (address.startsWith("v:"))
+		return (
+			records.variants.get(address.slice(2).split("/")[0] ?? "") !== undefined
+		);
+	if (/^exp:\d+$/.test(address))
+		return records.experiments.get(Number(address.slice(4))) !== undefined;
+	const [graphId, run] = address.split("/");
+	if (!records.graphs.list().some((graph) => graph.graphId === graphId))
+		return false;
+	return (
+		run === undefined ||
+		records.runs.get({ graphId: graphId ?? "", name: run }) !== undefined
+	);
+}
+
+/** What a line's verb would refuse in this state before it runs, its own checks and the gate's twin. */
+function refusalOf(
+	context: Project,
+	verb: string,
+	args: string[],
+	flags: Record<string, string | boolean>,
+): string | undefined {
+	const open = context.records.experiments.current();
+	// a dry send answers whatever the gate says: only a real send is checked
+	if (verb === "resend" && flags.ask === undefined && !flags.dry) {
+		const checked = sendCheckOf(context, args[0] ?? "");
+		return checked.sendable ? undefined : checked.why;
+	}
+	const needsOpen =
+		(verb === "experiment" &&
+			(flags.end || flags.continue || flags.agreed || flags.asked)) ||
+		(verb === "wait" && args[0] === "@exp") ||
+		verb === "verdict";
+	return needsOpen && !open ? "no open experiment" : undefined;
+}
+
+function expectRunnable(context: Project, answer: VerbAnswer): void {
+	for (const line of answer.next) {
+		const [gbench, ...words] = wordsOf(line);
+		expect(gbench, line).toBe("gbench");
+		const parsed = parseCommand(words);
+		if ("refused" in parsed) throw new Error(`${line}: ${parsed.refused}`);
+		const { entry, args, flags } = parsed;
+		if (flags.help) continue;
+		const address = args[0];
+		const addressed = ["show", "lab", "verdict", "resend", "wait", "resume"];
+		if (address !== undefined && addressed.includes(entry.verb))
+			expect(
+				resolves(
+					context,
+					entry.verb === "resend" && !address.startsWith("v:")
+						? `lab:${address}`
+						: (address.split(/\/t:|:messages|:response/)[0] ?? ""),
+				),
+				line,
+			).toBe(true);
+		expect(refusalOf(context, entry.verb, args, flags), line).toBeUndefined();
+	}
+}
+
+const MANDATE = JSON.stringify({
+	good: "every fact kept, shorter",
+	read: ["response.content[0].text"],
+	budget: 0.0015,
+	involve: "on [keep]",
+	peers: [{ name: "editor", looks_for: "a terse editor" }],
+});
+
+async function openAgreed(context: Project) {
+	const opened = await experimentVerb(
+		context,
+		request(
+			"experiment",
+			["Can the reply be shorter?"],
+			{ agreed: "yes, go" },
+			MANDATE,
+		),
+	);
+	expect(opened.exit).toBe(EXIT.done);
+	expectRunnable(context, opened);
+}
+
+/** A lab written new, its user message filled: no network. */
+async function newLab(context: Project): Promise<string> {
+	const opened = await labVerb(context, request("lab", [], { new: "warm" }));
+	expect(opened.exit).toBe(EXIT.done);
+	expectRunnable(context, opened);
+	const folder = (opened.data as { folder: string }).folder;
+	writeFileSync(join(folder, "messages[0].content[0].user.md"), "Say hi.");
+	return "warm";
+}
+
+/** One round as the lab records it, under the experiment the gate let go (its cost spent on the question). */
+function spentRound(context: Project, variant: string, cost: number) {
+	const gated = Experiment.gate(context, {
+		lab: "warm",
+		variant,
+		kind: "counted",
+	});
+	if (!gated.go) throw new Error(gated.why);
+	context.records.variants.add({
+		name: variant,
+		lab: "warm",
+		snapshot: "s",
+		changes: [],
+	});
+	context.records.tries.add({
+		variant,
+		round: 1,
+		n: 1,
+		kind: "try",
+		status: "answered",
+		cost,
+		sentMs: 1,
+		...(gated.experiment === undefined ? {} : { experiment: gated.experiment }),
+	});
+}
+
+test("lab and resend: no experiment, an open one, a dry send, budget reached, a typo", async () => {
+	const context = project();
+	const lab = await newLab(context);
+	// no experiment: a counted send is refused, so no line offers it
+	for (const answer of [
+		Lab.show(context, `lab:${lab}`, {}),
+		Lab.show(context, `lab:${lab}`, { diff: true }),
+		await resendVerb(context, request("resend", [lab], { dry: true })),
+		Lab.show(context, "lab:wram", {}),
+		await resendVerb(context, request("resend", ["wram"])),
+	])
+		expectRunnable(context, answer);
+	const refusedDry = await resendVerb(
+		context,
+		request("resend", [lab], { dry: true }),
+	);
+	expect((refusedDry.data as { sendable: boolean }).sendable).toBe(false);
+	// an agreed experiment: the dry send is sendable, and the CLI's line is the same minus --dry, its --set kept
+	await openAgreed(context);
+	const typed = ["resend", lab, "--set", "params.json:max_tokens=200", "--dry"];
+	const dry = await resendVerb(
+		context,
+		request("resend", [lab], { dry: true, set: "params.json:max_tokens=200" }),
+	);
+	expect((dry.data as { sendable: boolean }).sendable).toBe(true);
+	const line = sendLineAfterDry(typed);
+	expect(line).toBeDefined();
+	expectRunnable(context, { ...dry, next: [line ?? ""] });
+	expect(wordsOf(line ?? "")).toEqual(["gbench", ...typed.slice(0, -1)]);
+	expect(
+		sendLineAfterDry(["resend", lab, "--patch", "-", "--dry"]),
+	).toBeUndefined();
+	expectRunnable(context, Lab.show(context, `lab:${lab}`, { diff: true }));
+	// budget reached: every send line gives way to --end
+	spentRound(context, "warm-2", 0.002);
+	for (const answer of [
+		Lab.show(context, `lab:${lab}`, {}),
+		Lab.show(context, `lab:${lab}`, { diff: true }),
+		await resendVerb(context, request("resend", [lab], { dry: true })),
+		await resendVerb(context, request("resend", [lab])),
+	])
+		expectRunnable(context, answer);
+	context.records.close();
+});
+
+test("experiment, verdict and wait: proposed, agreed, a peer's verdict, none open", async () => {
+	const context = project();
+	await newLab(context);
+	expectRunnable(
+		context,
+		await experimentVerb(context, request("experiment", [], { list: true })),
+	);
+	expectRunnable(
+		context,
+		await showVerb(context, request("show", ["@exp"], { by: "editor" })),
+	);
+	const proposed = await experimentVerb(
+		context,
+		request("experiment", ["Shorter?"], {}, MANDATE),
+	);
+	expectRunnable(context, proposed);
+	expectRunnable(
+		context,
+		await experimentVerb(context, request("experiment", [], { agreed: "yes" })),
+	);
+	spentRound(context, "warm-2", 0.0001);
+	for (const answer of [
+		await verdictVerb(
+			context,
+			request("verdict", ["v:warm-2", "next", "shorter"], { by: "editor" }),
+		),
+		await verdictVerb(
+			context,
+			request("verdict", ["v:warm-2", "drop", "not shorter"]),
+		),
+		await showVerb(
+			context,
+			request("show", ["v:warm-2"], { brief: true, by: "editor" }),
+		),
+		await showVerb(context, request("show", ["@exp"])),
+		await Experiment.wait(context, "1"),
+	])
+		expectRunnable(context, answer);
+	expectRunnable(
+		context,
+		await experimentVerb(context, request("experiment", [], { end: true })),
+	);
+	context.records.close();
+});
+
+test("the CLI's own refusals: a verb, an option and a flag of another verb typed wrong", () => {
+	for (const typed of [
+		["shwo", "@exp"],
+		["show", `${GRAPH}/r1`, "--cahce"],
+		["run", GRAPH, "--for", "5"],
+		["--stpo"],
+		["resend", "warm", "--n"],
+	]) {
+		const parsed = parseCommand(typed);
+		if (!("refused" in parsed)) throw new Error(`${typed.join(" ")} parsed`);
+		const [gbench, ...words] = wordsOf(parsed.instead);
+		expect(gbench).toBe("gbench");
+		expect("refused" in parseCommand(words), parsed.instead).toBe(false);
+	}
+	const corrected = parseCommand(["show", `${GRAPH}/r1`, "--cahce"]);
+	expect("instead" in corrected && corrected.instead).toBe(
+		`gbench show ${GRAPH}/r1 --cache`,
+	);
+});
+
+/** Discovery's view of a graph with no server: its schemas cannot be read. */
+const NO_SERVER = {
+	connectionOf: () => undefined,
+	assistantOf: () => undefined,
+};
+
+test("attach and the brief: '@example' only for a buildable example, else the skeleton's verb", async () => {
+	const context = project();
+	const first = await Discovery.firstRunLine(NO_SERVER, context.records, GRAPH);
+	expect(first).toBe(`gbench show ${GRAPH} --input-example`);
+	context.records.runs.create({
+		...RUN,
+		threadId: "t",
+		runId: "run-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		input: { messages: [] },
+	});
+	const again = await Discovery.firstRunLine(NO_SERVER, context.records, GRAPH);
+	expect(again).toBe(`gbench run ${GRAPH} --input '@example'`);
+	for (const line of [first, again])
+		expect("refused" in parseCommand(wordsOf(line).slice(1))).toBe(false);
+	context.records.close();
+});
+
+test("run, show and the lenses on a recorded run: each next: parses and resolves", async () => {
+	const context = project();
+	context.records.graphs.upsert({
+		graphId: GRAPH,
+		url: "http://localhost:1",
+		language: "python",
+		state: "up",
+	});
+	context.records.runs.create({
+		...RUN,
+		threadId: "t",
+		runId: "run-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+	});
+	const lenses: Record<string, boolean>[] = [
+		{},
+		{ cost: true },
+		{ cache: true },
+		{ checkpoints: true },
+	];
+	for (const flags of lenses)
+		expectRunnable(
+			context,
+			await showVerb(context, request("show", [`${GRAPH}/r1`], flags)),
+		);
+	expectRunnable(
+		context,
+		await showVerb(context, request("show", [`${GRAPH}/r9`])),
+	);
+	expectRunnable(
+		context,
+		await showVerb(context, request("show", ["@interrupted"])),
+	);
+	context.records.close();
+});
+
+test("a messages state's skeleton: one user message, written once, the agent's edits kept (fixes#D7)", async () => {
+	const context = project();
+	context.records.graphs.upsert({
+		graphId: GRAPH,
+		url: "http://localhost:1",
+		language: "python",
+		state: "up",
+	});
+	const shown = await showVerb(
+		context,
+		request("show", [GRAPH], { "input-example": true }),
+	);
+	expectRunnable(context, shown);
+	const file = (shown.data as { file: string }).file;
+	writeFileSync(file, '{"messages":[{"role":"user","content":"edited"}]}');
+	await showVerb(context, request("show", [GRAPH], { "input-example": true }));
+	expect(readFileSync(file, "utf8")).toContain("edited");
+	context.records.close();
+});
+
+test("a messages state's skeleton is one user message to write, never the schema's $defs (fixes#D7)", () => {
+	const schema = {
+		$defs: {
+			HumanMessage: {
+				type: "object",
+				properties: { content: { type: "string" } },
+			},
+		},
+		type: "object",
+		properties: {
+			messages: {
+				type: "array",
+				items: { anyOf: [{ $ref: "#/$defs/HumanMessage" }] },
+			},
+			remaining_steps: { type: "integer" },
+		},
+		required: ["messages", "remaining_steps"],
+	};
+	expect(inputSkeletonOf(schema).skeleton).toEqual({
+		messages: [{ role: "user", content: "<write the message>" }],
+		remaining_steps: 0,
+	});
+});
