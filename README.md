@@ -12,7 +12,14 @@ graph-bench is an independent project, not affiliated with or endorsed by LangCh
 
 ## Install
 
-Once published to npm (not yet: see [RELEASING.md](RELEASING.md)), run it with Node ≥ 18, nothing else to install:
+For a coding agent, install the skill that drives the bench, from the marketplace `Ovich/graph-bench-skills` (in Claude Code):
+
+```
+/plugin marketplace add Ovich/graph-bench-skills
+/plugin install graph-bench@graph-bench
+```
+
+The skill runs the bench at the exact version it pairs with (`npx -y graph-bench@<version>`). By hand, with Node ≥ 18, nothing else to install:
 
 ```sh
 npx graph-bench            # or: npm install --global graph-bench, then gbench
