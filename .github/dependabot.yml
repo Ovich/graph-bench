@@ -1,0 +1,19 @@
+# Dependency updates, grouped and monthly so they stay reviewable. Security alerts arrive as soon as they are known,
+# whatever this schedule. The examples' and probes' own dependabot.yml files are not read: GitHub reads this one only.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      workspace:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
