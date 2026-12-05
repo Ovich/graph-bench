@@ -14,6 +14,8 @@ const callsOf = (run: RunSummary) =>
 export function RunPicker(props: {
 	/** The CLI's first-run line for the graph; absent, none is drawn (experience-fixes#D7). */
 	firstRun?: string;
+	/** The graph's runs are not read yet: the skeleton's "…", never "no run yet" for a graph that may have runs (experience-fixes#D13, v2-F11). */
+	reading: boolean;
 	runs: RunSummary[];
 	picked?: string;
 	onPick: (run: string) => void;
@@ -31,6 +33,12 @@ export function RunPicker(props: {
 		document.addEventListener("mousedown", closeOutside);
 		return () => document.removeEventListener("mousedown", closeOutside);
 	}, [open]);
+	if (props.runs.length === 0 && props.reading)
+		return (
+			<span className="run-picker none" data-testid="run-picker">
+				…
+			</span>
+		);
 	if (props.runs.length === 0)
 		return (
 			<span className="run-picker none" data-testid="run-picker">

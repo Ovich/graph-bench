@@ -101,6 +101,7 @@ export function AppShell() {
 					graphPlace && (
 						<RunPicker
 							firstRun={shown.shownGraph?.firstRun}
+							reading={!shown.view.runsRead}
 							runs={shown.pickableRuns}
 							picked={shown.runName}
 							onPick={(run) => show({ graphId: graphPlace.graphId, run })}

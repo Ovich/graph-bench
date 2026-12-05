@@ -16,6 +16,8 @@ import { expect, type Page, test } from "@playwright/test";
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 const GRAPH = "switch_graph";
 const HELD_MS = 1_500;
+// A second graph with a run, its runs held back: the jump's skeleton is the frame checked (v2-F11).
+const JUMP_GRAPH = "jump_graph";
 
 const runOf = (name: string, cost: number, calls: number): RunDetail => ({
 	graphId: GRAPH,
@@ -66,6 +68,11 @@ const rowsOf = (run: string, count: number, node: string): CallRow[] =>
 
 const newer = runOf("r2", 0.25, 3);
 const older = runOf("r1", 0.75, 1);
+const jumped: RunDetail = {
+	...runOf("r1", 0.1, 0),
+	graphId: JUMP_GRAPH,
+	address: `${JUMP_GRAPH}/r1`,
+};
 
 async function standInForTheReadApi(page: Page) {
 	// The live seq and Activity are stood in too: whatever this machine serves (an instance attaches localhost:2024
@@ -95,14 +102,31 @@ async function standInForTheReadApi(page: Page) {
 							state: "up",
 							runCount: 2,
 						},
+						{
+							graph_id: JUMP_GRAPH,
+							assistant_id: JUMP_GRAPH,
+							name: JUMP_GRAPH,
+							state: "up",
+							runCount: 1,
+							firstRun: `gbench run ${JUMP_GRAPH} --input '@example'`,
+						},
 					],
 				},
 			],
 		};
 		await route.fulfill({ json: state });
 	});
-	await page.route("**/api/runs?graph=*", (route) =>
+	await page.route(`**/api/runs?graph=${GRAPH}`, (route) =>
 		route.fulfill({ json: [newer, older] satisfies RunSummary[] }),
+	);
+	await page.route(`**/api/runs?graph=${JUMP_GRAPH}`, async (route) => {
+		await new Promise((done) => setTimeout(done, HELD_MS));
+		await route.fulfill({ json: [jumped] satisfies RunSummary[] });
+	});
+	await page.route(`**/api/runs/${JUMP_GRAPH}/r1*`, (route) =>
+		route.fulfill({
+			json: route.request().url().endsWith("/calls") ? [] : jumped,
+		}),
 	);
 	await page.route(`**/api/runs/${GRAPH}/r2`, (route) =>
 		route.fulfill({ json: newer }),
@@ -119,7 +143,7 @@ async function standInForTheReadApi(page: Page) {
 		await new Promise((done) => setTimeout(done, HELD_MS));
 		await route.fulfill({ json: rowsOf("r1", 1, "older_node") });
 	});
-	await page.route(`**/api/graphs/${GRAPH}/structure*`, (route) =>
+	await page.route("**/api/graphs/*/structure*", (route) =>
 		route.fulfill({ status: 404, body: "no structure here" }),
 	);
 }
@@ -171,6 +195,12 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await expect(page.getByTestId("run-cost")).toHaveText("$0.750");
 		await expect(page.getByTestId("call-row")).toHaveCount(1);
 		await expect(page.getByText("older_node")).toBeVisible();
+
+		// A jump to a graph whose runs are not read yet: the top bar's "…", never "no run yet" (v2-F11).
+		await page.getByTestId(`sidebar-graph-${JUMP_GRAPH}`).click();
+		await expect(page.getByTestId("run-picker")).toHaveText("…");
+		await expect(page.getByText("no run yet")).toHaveCount(0);
+		await expect(page.getByTestId("run-picker-button")).toContainText("r1");
 	} finally {
 		gbench("--stop");
 	}
