@@ -1,5 +1,6 @@
 // PD42's output rules: `next:` lines runnable as printed in sh and PowerShell; `--json` prints one envelope.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { sendLineAfterDry } from "./command-lines";
 
 export { EXIT } from "@graph-bench/contracts";
 
@@ -27,22 +28,51 @@ function nextLinesBeyond(answer: VerbAnswer, typedCommand: string): string[] {
 	return answer.next.filter((line) => line.trim() !== typedCommand.trim());
 }
 
-/** Prints the answer's text then its `next:` lines, or the envelope with `--json`, and exits with its code. */
-export function printAnswer(
+/**
+ * fixes#D8: a dry send the instance found sendable is followed by the same command minus `--dry`, its `--set` and
+ * `--patch <file>` kept; one that cannot run as printed gets a hint instead.
+ */
+function afterDry(answer: VerbAnswer, typed: string[]): VerbAnswer {
+	const data = answer.data as { dry?: unknown; sendable?: unknown } | null;
+	if (data?.dry !== true || data.sendable !== true) return answer;
+	const line = sendLineAfterDry(typed);
+	return line
+		? { ...answer, next: [line, ...answer.next] }
+		: { ...answer, text: `${answer.text}\nhint: send the same without --dry` };
+}
+
+/** Keys whose numbers are dollars (fixes#D11): rounded to 8 decimals, other fractions to 4. */
+const isMoneyKey = (key: string): boolean =>
+	["cost", "spent", "budget", "price"].includes(key) || key.endsWith("Cost");
+
+const roundedNumbers = (key: string, value: unknown): unknown =>
+	typeof value === "number" && !Number.isInteger(value)
+		? Number(value.toFixed(isMoneyKey(key) ? 8 : 4))
+		: value;
+
+/** The `--json` envelope (fixes#D11): compact unless stdout is a terminal or `--pretty` is given. */
+function envelopeText(
 	answer: VerbAnswer,
-	asJson: boolean,
-	typedCommand: string,
-): never {
-	const next = nextLinesBeyond(answer, typedCommand);
-	if (asJson) {
-		const envelope = {
-			kind: answer.kind,
-			address: answer.address,
-			data: answer.data,
-			truncated: answer.truncated,
-			next,
-		};
-		console.log(JSON.stringify(envelope, null, 2));
+	next: string[],
+	pretty: boolean,
+): string {
+	const envelope = {
+		kind: answer.kind,
+		address: answer.address,
+		data: answer.data,
+		truncated: answer.truncated,
+		next,
+	};
+	return JSON.stringify(envelope, roundedNumbers, pretty ? 2 : undefined);
+}
+
+/** Prints the answer's text then its `next:` lines, or the envelope with `--json`, and exits with its code. */
+export function printAnswer(given: VerbAnswer, typed: string[]): never {
+	const answer = afterDry(given, typed);
+	const next = nextLinesBeyond(answer, ["gbench", ...typed].join(" "));
+	if (typed.includes("--json")) {
+		const pretty = typed.includes("--pretty") || process.stdout.isTTY === true;
+		console.log(envelopeText(answer, next, pretty));
 	} else {
 		console.log(answer.text);
 		for (const line of next) console.log(`next: ${line}`);

@@ -13,7 +13,7 @@ import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment } from "../experiment";
 import { Lab } from "../lab";
-import { aboutAddress, answerOf } from "../lib/verb-answers";
+import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
@@ -33,7 +33,7 @@ import {
 	SPRINT_OF_FORM,
 } from "./consts";
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
-import { fileHint } from "./next-lines";
+import { firstRunLineOf, skeletonFileOf } from "./next-lines";
 import { runAddressOf } from "./run-names";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
@@ -61,6 +61,35 @@ function drawingText(drawing: GraphDrawing): string {
 	return ["nodes:", ...lines, "edges:", ...edges].join("\n");
 }
 
+/** `show <graph_id> --read schema` (fixes#D7): the whole input schema, `$defs` included; any other path is refused. */
+async function graphSchemaAnswer(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+	read: string,
+) {
+	if (read !== "schema")
+		return refused(
+			context,
+			"show",
+			`a graph reads --read schema, not ${read}\nusage: gbench show <graph_id> --read schema`,
+			[gbenchLine("show", graphId, "--read", "schema")],
+		);
+	const schemas = await Discovery.schemas(runs.discovery, graphId).catch(
+		() => undefined,
+	);
+	return answerOf(
+		context,
+		"graph-schema",
+		schemas
+			? JSON.stringify(schemas.input_schema, null, 2)
+			: `${graphId}'s schemas can't be read now`,
+		[await firstRunLineOf(runs, graphId)],
+		schemas ? EXIT.done : EXIT.serverUnreachable,
+		{ schema: schemas?.input_schema },
+	);
+}
+
 async function graphAnswer(
 	runs: FolderRuns,
 	context: InstanceContext,
@@ -86,7 +115,7 @@ async function graphAnswer(
 			context,
 			"graph",
 			text,
-			[gbenchLine("run", graphId, "--input", "@example")],
+			[await firstRunLineOf(runs, graphId)],
 			EXIT.done,
 			{
 				graph: row,
@@ -104,34 +133,59 @@ async function inputExampleAnswer(
 	graphId: string,
 ) {
 	const example = await inputExampleOf(runs, graphId);
-	if (example.found)
-		return answerOf(
-			context,
-			"input-example",
-			[
-				`an input for ${graphId}:`,
+	// fixes#D7 (v1-F3): the input, the required fields and the skeleton's file; the whole schema behind --read schema
+	const file = skeletonFileOf(context, graphId, example.schema);
+	const required = file.required.length ? file.required.join(", ") : "none";
+	const head = example.found
+		? [
+				`an input for ${graphId} (its newest, or built from its defaults):`,
 				JSON.stringify(example.value, null, 2),
-				...(example.schema === undefined
-					? []
-					: [
-							"the input schema, its defaults included:",
-							JSON.stringify(example.schema, null, 2),
-						]),
-			].join("\n"),
-			[gbenchLine("run", graphId, "--input", "@example")],
-			EXIT.done,
-			{
-				example: example.value,
-			},
-		);
+			]
+		: [
+				file.required.length
+					? `no example: required fields have no default (${required})`
+					: "no example: a messages state needs its first message",
+			];
 	return answerOf(
 		context,
 		"input-example",
-		`no example: required fields have no default. The input schema:\n${JSON.stringify(example.schema, null, 2)}`,
-		[fileHint(`run ${graphId}`, "--input-file")],
+		[
+			...head,
+			`required: ${required}`,
+			`skeleton: ${file.kept ? "kept" : "wrote"} ${file.path}`,
+			...(example.found
+				? []
+				: [file.text.trimEnd(), `hint: edit ${file.path}, then run the line`]),
+			`the whole input schema: ${gbenchLine("show", graphId, "--read", "schema")}`,
+		].join(String.fromCharCode(10)),
+		[
+			example.found
+				? gbenchLine("run", graphId, "--input", "@example")
+				: gbenchLine("run", graphId, "--input-file", file.path),
+		],
 		EXIT.done,
-		{ schema: example.schema },
+		{
+			...(example.found ? { example: example.value } : {}),
+			file: file.path,
+			required: file.required,
+			skeleton: file.skeleton,
+		},
 	);
+}
+
+/** `show <graph_id>` in its three forms (fixes#D7): the graph, `--input-example`, `--read schema`; none when not attached. */
+async function graphFormAnswer(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+	flags: Record<string, string | boolean>,
+) {
+	if (!runs.discovery.graphRow(graphId)) return undefined;
+	if (typeof flags.read === "string")
+		return graphSchemaAnswer(runs, context, graphId, flags.read);
+	return flags["input-example"]
+		? inputExampleAnswer(runs, context, graphId)
+		: graphAnswer(runs, context, graphId);
 }
 
 function interruptedAnswer(runs: FolderRuns, context: InstanceContext) {
@@ -376,7 +430,12 @@ function experimentFormAnswer(
 	if (typed === "@exp" || /^exp:\d+$/.test(typed))
 		return Experiment.show(context, typed, reader);
 	if (flags.brief && /^v:[^/]+$/.test(typed))
-		return Experiment.brief(context, typed, reader);
+		return Experiment.brief(
+			context,
+			typed,
+			reader,
+			Lab.diffLines(context, typed.slice("v:".length)),
+		);
 	return undefined;
 }
 
@@ -446,10 +505,12 @@ const showAnswer: VerbHandler = async (context, request) => {
 		);
 	}
 	if (address.kind === "graph") {
-		const answer = request.flags["input-example"]
-			? runs.discovery.graphRow(address.graphId) &&
-				(await inputExampleAnswer(runs, context, address.graphId))
-			: await graphAnswer(runs, context, address.graphId);
+		const answer = await graphFormAnswer(
+			runs,
+			context,
+			address.graphId,
+			request.flags,
+		);
 		if (answer) return answer;
 		const attached = knownGraph(runs, context, "show", address.graphId);
 		if ("exit" in attached) return attached;
@@ -535,6 +596,9 @@ function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
 	return [
 		...(flags.cost ? ["--cost"] : []),
 		...(flags.cache ? ["--cache"] : []),
+		...(typeof flags.read === "string" ? ["--read", flags.read] : []),
+		// fixes#D7 (v1-F3): a capped --input-example stays one
+		...(flags["input-example"] ? ["--input-example"] : []),
 		...(typeof flags.node === "string" ? ["--node", flags.node] : []),
 	];
 }
@@ -544,7 +608,10 @@ export const showVerb: VerbHandler = async (context, request) => {
 	const answer = await cappedShow(context, request);
 	const peer = request.flags.by;
 	return typeof peer === "string"
-		? Experiment.peerNextLines(answer, peer, { fileHint: true })
+		? Experiment.peerNextLines(context, answer, peer, {
+				fileHint: true,
+				about: request.args[0],
+			})
 		: answer;
 };
 
@@ -586,14 +653,17 @@ const cappedShow: VerbHandler = async (context, request) => {
 	const text = addressLine ? `${capped.text}\n${addressLine}` : capped.text;
 	if (!capped.truncated) return { ...answer, text };
 	const typed = request.args[0] ?? "@interrupted";
-	const widerLine = [
-		"gbench show",
-		/^@|[[:]/.test(typed) ? `'${typed}'` : typed,
-		// V3-1: the lens asked for stays in the wider line
-		...lensFlagsOf(request.flags),
-		"--max",
-		String(cap * 4),
-	].join(" ");
+	// fixes#D9 (v1-X10): a capped copy is JSON a paste would cut: its --out form, never a wider cap
+	const widerLine = request.flags["up-to"]
+		? Lab.copyOutLine(context, typed)
+		: [
+				"gbench show",
+				/^@|[[:]/.test(typed) ? `'${typed}'` : typed,
+				// V3-1: the lens asked for stays in the wider line
+				...lensFlagsOf(request.flags),
+				"--max",
+				String(cap * 4),
+			].join(" ");
 	return {
 		...answer,
 		text,

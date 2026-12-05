@@ -1,12 +1,14 @@
 // discovery (plan §3, D1, D12, D13): attach a server's graphs by URL, remember each graph's URL in the records,
 // and say, tick by tick, whether each server can be reached. Knows nothing of runs.
-import {
-	AgentServer,
-	type GraphDrawing,
-	type GraphSchemas,
-	type ServerConnection,
-} from "@graph-bench/langgraph";
+import { AgentServer, type GraphDrawing } from "@graph-bench/langgraph";
 import { type AttachedServers, openDiscovery } from "./attached-servers";
+import {
+	assistantFor,
+	firstRunLine,
+	inputExample,
+	knownFirstRunLine,
+	schemas,
+} from "./graph-input";
 
 export type {
 	AttachOutcome,
@@ -14,24 +16,10 @@ export type {
 	ServerView,
 } from "./attached-servers";
 export { AUTH_ENV, DEFAULT_SERVER, SERVER_WATCH_EVERY_MS } from "./consts";
+
 export { attachVerb, briefVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export { unreachableWords } from "./unreachable-words";
-
-async function assistantFor(
-	discovery: AttachedGraphs,
-	graphId: string,
-): Promise<{ connection: ServerConnection; assistantId: string } | undefined> {
-	const server = discovery.connectionOf(graphId);
-	if (!server) return undefined;
-	const remembered = discovery.assistantOf(graphId);
-	if (remembered) return { connection: server, assistantId: remembered };
-	const served = await AgentServer.graphs(server);
-	const graph = served.find((each) => each.graph_id === graphId);
-	return graph
-		? { connection: server, assistantId: graph.assistant_id }
-		: undefined;
-}
 
 /** `/assistants/{id}/graph`, live, never stored (PD52); subgraphs drawn inside unless `xray` is false (calls#D36). */
 async function structure(
@@ -42,17 +30,6 @@ async function structure(
 	const found = await assistantFor(discovery, graphId);
 	return found
 		? AgentServer.graph(found.connection, found.assistantId, { xray })
-		: undefined;
-}
-
-/** `/assistants/{id}/schemas`, live. */
-async function schemas(
-	discovery: AttachedGraphs,
-	graphId: string,
-): Promise<GraphSchemas | undefined> {
-	const found = await assistantFor(discovery, graphId);
-	return found
-		? AgentServer.schemas(found.connection, found.assistantId)
 		: undefined;
 }
 
@@ -81,4 +58,15 @@ function open(
 	return openDiscovery(records, opts);
 }
 
-export const Discovery = { open, structure, schemas };
+export type { InputExample, InputSkeleton } from "./graph-input";
+export { inputSkeletonOf } from "./graph-input";
+
+export const Discovery = {
+	/** The graph's first-run line without the network, for the read API (fixes#D7, v2-F4). */
+	knownFirstRunLine,
+	open,
+	structure,
+	schemas,
+	inputExample,
+	firstRunLine,
+};

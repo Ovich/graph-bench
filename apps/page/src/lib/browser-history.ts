@@ -10,6 +10,17 @@ interface HistoryEntry<Place> {
  * `place` is written to the history whenever its key changes: pushed when `personMoved`, else replaced. Changes made in
  * one tick are one entry. The URL keeps its path and query (a link's token lives there) and carries the key as its hash.
  */
+/** The key the URL's hash carried when the page loaded (a reload, a pasted address), `undefined` with none. */
+export function keyAtLoad(): string | undefined {
+	const hash = location.hash.slice(1);
+	if (!hash) return undefined;
+	try {
+		return decodeURIComponent(hash);
+	} catch {
+		return undefined;
+	}
+}
+
 export function useBrowserHistory<Place>(
 	place: Place,
 	keyOf: (place: Place) => string,

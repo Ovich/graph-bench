@@ -19,6 +19,7 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 	const gbench = (...args: string[]) => {
 		const ran = spawnSync("bun", [entry, ...args], {
 			cwd: scratch,
+			windowsHide: true,
 			env: environment,
 			encoding: "utf8",
 			timeout: 60_000,
@@ -39,6 +40,7 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 			[entry, "run", "research_js", "--input", "@example"],
 			{
 				cwd: scratch,
+				windowsHide: true,
 				env: environment,
 				stdio: "ignore",
 			},

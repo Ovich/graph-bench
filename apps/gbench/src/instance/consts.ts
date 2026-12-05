@@ -8,6 +8,8 @@ export const INSTANCE_START_LIMIT_MS = 10_000;
 export const INSTANCE_STOP_LIMIT_MS = 5_000;
 /** One request from the CLI to its instance. */
 export const INSTANCE_REQUEST_TIMEOUT_MS = 1_000;
+/** How long the first verbs wait on the instance's start attach, so its rows come before theirs (experience-fixes#D16, w3-R18). */
+export const START_ATTACH_BOUND_MS = 5_000;
 export const SESSION_COOKIE = "gbench_session";
 /** Every verb is bounded at 90 s by default (PD §D5); `wait --for` at most 600 (see-graph#D20). */
 export const VERB_BOUND_DEFAULT_S = 90;

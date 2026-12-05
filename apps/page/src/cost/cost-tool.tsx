@@ -6,7 +6,8 @@ import {
 	noCallWordsOf,
 	type RunCost,
 } from "@graph-bench/contracts";
-import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
+import { percentOf, tokensOf } from "../lib/amount-words";
+import { DenseDollars } from "../lib/dense-dollars";
 import { useReadJson } from "../lib/use-read-json";
 import "./cost-tool.css";
 import { runCostWordsOf } from "./run-cost-words";
@@ -126,7 +127,7 @@ function NodeCostRow(props: { node: NodeCost }) {
 				title={node.cost === null ? missingCostWordsOf(node.why) : undefined}
 				data-testid="cost-node-cost"
 			>
-				{dollarsOf(node.cost)}
+				<DenseDollars dollars={node.cost} />
 			</td>
 			<td className="r">{percentOf(node.share)}</td>
 			<td className="share-cell">

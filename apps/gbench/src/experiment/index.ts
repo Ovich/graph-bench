@@ -7,7 +7,7 @@ import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { HELP_LINE } from "./consts";
-import { gate } from "./experiment-gate";
+import { check, gate } from "./experiment-gate";
 import {
 	briefOf,
 	experimentDetail,
@@ -76,9 +76,17 @@ export const experimentVerb: VerbHandler<Records> = async (
 	// D11's US3: a mandate agreed at once
 	if (proposed.exit !== 0 || words === undefined) return proposed;
 	const agreement = agreed(context, words);
+	// fixes#D16: the act's first line says both, so its Activity row is not "proposed" once agreed
+	const id = context.records.experiments.current()?.id;
+	const [, ...mandate] =
+		proposed.text.split("\naddress: ")[0]?.split("\n") ?? [];
 	return {
 		...agreement,
-		text: `${proposed.text.split("\naddress: ")[0]}\n${agreement.text}`,
+		text: [
+			`exp:${id} proposed and agreed: ${question}`,
+			...mandate,
+			agreement.text,
+		].join("\n"),
 	};
 };
 
@@ -98,7 +106,9 @@ export const verdictVerb: VerbHandler<Records> = async (context, request) => {
 		},
 	);
 	// D18 (v3-F2): a peer's next: lines carry its --by, as its reads' do
-	return peer ? peerNextLines(answer, peer, { fileHint: false }) : answer;
+	return peer
+		? peerNextLines(context, answer, peer, { fileHint: false })
+		: answer;
 };
 
 /** `gbench wait '@exp' [--for <s>]`. */
@@ -130,6 +140,8 @@ function withYou(context: ExperimentContext): boolean {
 
 export const Experiment = {
 	gate,
+	/** The gate's read-only twin (fixes#D8): what `gate` would answer, no stop recorded. */
+	check,
 	/** The page's Pause: false when no experiment is open (D23). */
 	pause: (context: ExperimentContext): boolean => paused(context),
 	continue: continued,

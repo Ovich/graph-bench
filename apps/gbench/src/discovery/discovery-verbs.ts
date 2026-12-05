@@ -6,6 +6,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Experiment } from "../experiment";
+import { gbenchLine } from "../lib/command-lines";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -28,6 +29,7 @@ import {
 	DEFAULT_SERVER,
 	LAST_BRIEF_SEQ,
 } from "./consts";
+import { firstRunLine } from "./graph-input";
 import { unreachableWords } from "./unreachable-words";
 
 /** D13: the variable set in the shell that starts the bench, then the bench restarted (R9). */
@@ -47,6 +49,22 @@ function discoveryOf(context: InstanceContext): AttachedServers {
 	return openDiscovery(context.records, context);
 }
 
+/** What a brief with the person waited on points to (fixes#D9): the experiment, its due stop and how to lift it. */
+const EXPERIMENT_SHOW_LINE = "gbench show '@exp'";
+
+/** The first graph's first run (fixes#D7): `--input '@example'` only when buildable. */
+async function firstRunLineOf(
+	context: InstanceContext,
+	discovery: AttachedServers,
+	outcome: AttachOutcome,
+): Promise<string | undefined> {
+	if (outcome.kind !== "attached") return undefined;
+	const first = firstGraphId(outcome);
+	return first === undefined
+		? undefined
+		: firstRunLine(discovery, context.records, first);
+}
+
 /** The first graph of an attach, by `graph_id` in alphabetical order (D40 (6)). */
 function firstGraphId(
 	outcome: AttachOutcome & { kind: "attached" },
@@ -58,6 +76,7 @@ function attachAnswer(
 	context: InstanceContext,
 	address: string,
 	outcome: AttachOutcome,
+	firstRun: string | undefined,
 ): VerbAnswer {
 	switch (outcome.kind) {
 		case "unreachable":
@@ -122,7 +141,7 @@ function attachAnswer(
 					(graph) => `gbench attach ${graph.graphId} ${url}`,
 				),
 				...(first
-					? [`gbench run ${first} --input '@example'`, "gbench doctor"]
+					? [firstRun ?? gbenchLine("show", first), "gbench doctor"]
 					: []),
 			];
 			return answerOf(
@@ -157,7 +176,12 @@ export const attachVerb: VerbHandler = async (
 		second === undefined
 			? await discovery.attach(first)
 			: await discovery.repoint(first, second);
-	const answer = attachAnswer(context, second ?? first, outcome);
+	const answer = attachAnswer(
+		context,
+		second ?? first,
+		outcome,
+		await firstRunLineOf(context, discovery, outcome),
+	);
 	return second !== undefined && answer.exit === 0
 		? aboutAddress(context, answer, first)
 		: answer;
@@ -224,7 +248,13 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	// v3-F16: a bare `gbench <url>` says what it attached, before the brief
 	let attachedText: string | undefined;
 	if (url !== undefined) {
-		const attached = attachAnswer(context, url, await discovery.attach(url));
+		const outcome = await discovery.attach(url);
+		const attached = attachAnswer(
+			context,
+			url,
+			outcome,
+			await firstRunLineOf(context, discovery, outcome),
+		);
 		if (attached.exit !== 0) return attached;
 		attachedText = attached.text;
 	} else if (discovery.isEmpty()) {
@@ -249,18 +279,24 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	// D23: the first fix, a server's, then a thread still waiting on its resume, before a new run (v1-F2)
 	// v1-F19: a thread waiting from before the last brief still comes before a new run
 	const stillWaiting = waiting ?? newestWaitingThread(context);
-	const next = fixes
-		? fixes
-		: stillWaiting
-			? [
-					resumeLineOf(
-						`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
-						stillWaiting,
-					),
-				]
-			: firstGraph
-				? [`gbench run ${firstGraph} --input '@example'`]
-				: [];
+	// fixes#D9 (v1-X8): an experiment waiting on the person ranks first, before a server's fix
+	const dueStop = Experiment.withYou(context)
+		? [EXPERIMENT_SHOW_LINE]
+		: undefined;
+	const next = dueStop
+		? dueStop
+		: fixes
+			? fixes
+			: stillWaiting
+				? [
+						resumeLineOf(
+							`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
+							stillWaiting,
+						),
+					]
+				: firstGraph
+					? [await firstRunLine(discovery, context.records, firstGraph)]
+					: [];
 	// experiments#D34: the open experiment's line
 	const experimentLine = Experiment.briefLine(context);
 	const text = [

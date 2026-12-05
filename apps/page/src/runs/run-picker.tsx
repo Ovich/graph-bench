@@ -3,16 +3,19 @@
 import type { RunSummary } from "@graph-bench/contracts";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import { localTimeOf } from "../lib/local-time";
 
-const timeOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], { hour12: false });
+const timeOf = (iso: string) => localTimeOf(iso);
 const endOf = (run: RunSummary) =>
 	run.threadStatus === "interrupted" ? "interrupted" : run.status;
 const callsOf = (run: RunSummary) =>
 	`${run.calls} call${run.calls === 1 ? "" : "s"}`;
 
 export function RunPicker(props: {
-	graphId: string;
+	/** The CLI's first-run line for the graph; absent, none is drawn (experience-fixes#D7). */
+	firstRun?: string;
+	/** The graph's runs are not read yet: the skeleton's "…", never "no run yet" for a graph that may have runs (experience-fixes#D13, v2-F11). */
+	reading: boolean;
 	runs: RunSummary[];
 	picked?: string;
 	onPick: (run: string) => void;
@@ -30,13 +33,21 @@ export function RunPicker(props: {
 		document.addEventListener("mousedown", closeOutside);
 		return () => document.removeEventListener("mousedown", closeOutside);
 	}, [open]);
+	if (props.runs.length === 0 && props.reading)
+		return (
+			<span className="run-picker none" data-testid="run-picker">
+				…
+			</span>
+		);
 	if (props.runs.length === 0)
 		return (
 			<span className="run-picker none" data-testid="run-picker">
-				no run yet:{" "}
-				<span className="mono">
-					gbench run {props.graphId} --input '@example'
-				</span>
+				no run yet
+				{props.firstRun && (
+					<>
+						: <span className="mono">{props.firstRun}</span>
+					</>
+				)}
 			</span>
 		);
 	const shown =

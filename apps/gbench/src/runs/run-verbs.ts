@@ -9,7 +9,7 @@ import {
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
 import { Cost, costText } from "../cost";
-import { Discovery } from "../discovery";
+import { Discovery, type InputExample } from "../discovery";
 import { Experiment } from "../experiment";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -35,8 +35,13 @@ import {
 	RunStartFailed,
 	type StartedRun,
 } from "./folder-runs";
-import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
-import { fileHint } from "./next-lines";
+import { jsonOf, resumeValueOf } from "./given-values";
+import {
+	cacheEndOf,
+	fileHint,
+	firstRunLineOf,
+	NO_CACHE_END,
+} from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 import { interruptWords, nodesText } from "./run-words";
@@ -99,7 +104,7 @@ async function inputOf(
 		return {
 			ok: false,
 			why: "run needs --input",
-			next: [gbenchLine("run", graphId, "--input", "@example")],
+			next: [await firstRunLineOf(runs, graphId)],
 		};
 	if (typed === "@last") {
 		// the newest run that took a graph input; a resume's Command is none (R13)
@@ -111,7 +116,7 @@ async function inputOf(
 			: {
 					ok: false,
 					why: `${graphId} has no run yet`,
-					next: [gbenchLine("run", graphId, "--input", "@example")],
+					next: [await firstRunLineOf(runs, graphId)],
 				};
 	}
 	if (typed === "@example") {
@@ -120,8 +125,8 @@ async function inputOf(
 			? { ok: true, value: example.value }
 			: {
 					ok: false,
-					why: `no example input for ${graphId}: its schema has required fields with no default`,
-					next: [`gbench show ${graphId} --input-example`],
+					why: `no example input for ${graphId}: a required field has no default, or a messages state has no message yet`,
+					next: [gbenchLine("show", graphId, "--input-example")],
 				};
 	}
 	const parsed = jsonOf(typed);
@@ -135,30 +140,11 @@ async function inputOf(
 }
 
 /** The newest input a recorded run of the graph took, else one built from `/schemas` (D16). */
-export async function inputExampleOf(
+export const inputExampleOf = (
 	runs: FolderRuns,
 	graphId: string,
-): Promise<
-	| { found: true; value: unknown; schema?: unknown }
-	| { found: false; schema: unknown }
-> {
-	const recorded = runs.records.runs
-		.list({ graphId, limit: 50 })
-		.find((run) => run.input !== undefined && run.input !== null);
-	const schemas = await Discovery.schemas(runs.discovery, graphId).catch(
-		() => undefined,
-	);
-	if (recorded)
-		return {
-			found: true,
-			value: recorded.input,
-			schema: schemas?.input_schema,
-		};
-	const built = exampleFromSchema(schemas?.input_schema);
-	return built === undefined
-		? { found: false, schema: schemas?.input_schema }
-		: { found: true, value: built, schema: schemas?.input_schema };
-}
+): Promise<InputExample> =>
+	Discovery.inputExample(runs.discovery, runs.records, graphId);
 
 const listOf = (flag: string | boolean | undefined) =>
 	typeof flag === "string"
@@ -185,20 +171,22 @@ function waitAnswer(
 	// calls#D19, D34: a run that ended counts its calls, none included
 	const ended =
 		outcome === "success" || outcome === "error" || outcome === "interrupted";
+	// fixes#D12: the cache's share on the end line, and its lens after the run's
+	const cache = ended && row ? cacheEndOf(context, row) : NO_CACHE_END;
 	const ran = `${nodes.length ? `\n  nodes: ${nodesText(nodes)}` : ""}${
 		ended && row
-			? `\n  ${countsLine(Calls.summary(context, run))} · cost ${costText(Cost.ofRun(context, row).cost)}`
+			? `\n  ${countsLine(Calls.summary(context, run))} · cost ${costText(Cost.ofRun(context, row).cost)}${cache.words}`
 			: ""
 	}`;
 	const threadRef = `${run.graphId}/thread:${row?.threadId ?? ""}`;
 	const lines: Record<WaitOutcome, () => { text: string; next: string[] }> = {
 		success: () => ({
 			text: `${address}  success${ran}`,
-			next: [gbenchLine("show", address)],
+			next: [gbenchLine("show", address), ...cache.next],
 		}),
 		error: () => ({
 			text: `${address}  error: ${row?.error ?? "failed"}${ran}`,
-			next: [gbenchLine("show", address)],
+			next: [gbenchLine("show", address), ...cache.next],
 		}),
 		interrupted: () => {
 			const interrupt = row?.interrupt;
@@ -422,7 +410,8 @@ export function runOfAddress(
 		return last
 			? { graphId, name: last.name }
 			: refused(context, kind, `${graphId} has no run yet`, [
-					gbenchLine("run", graphId, "--input", "@example"),
+					// fixes#D7: the graph's view names its first run, buildable or not
+					gbenchLine("show", graphId),
 				]);
 	}
 	if (address.kind !== "run")

@@ -11,8 +11,22 @@ export const PAGE_TOOLS: readonly { tool: PageTool; label: string }[] = [
 	{ tool: "cache", label: "Cache" },
 ];
 
-export function usePageTool(): [PageTool, (tool: PageTool) => void] {
-	const [tool, setTool] = useState<PageTool>("graph");
+/** The tool chosen, kept for this tab so a reload restores it (experience-fixes#D16, v2-X10). */
+const CHOSEN_TOOL_KEY = "gbench.tool";
+
+const chosenToolOf = (kept: string | null): PageTool =>
+	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "graph";
+
+/** `toolAtLoad`: the tool the URL's hash names, ahead of the one kept, so the hash and the screen agree (v2-F14). */
+export function usePageTool(
+	toolAtLoad?: PageTool,
+): [PageTool, (tool: PageTool) => void] {
+	const [tool, setTool] = useState<PageTool>(
+		() => toolAtLoad ?? chosenToolOf(sessionStorage.getItem(CHOSEN_TOOL_KEY)),
+	);
+	useEffect(() => {
+		sessionStorage.setItem(CHOSEN_TOOL_KEY, tool);
+	}, [tool]);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (!isPageKey(event)) return;

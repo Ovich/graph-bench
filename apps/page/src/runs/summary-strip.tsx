@@ -2,6 +2,7 @@
 import type { RunDetail } from "@graph-bench/contracts";
 import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
+import { DenseDollars } from "../lib/dense-dollars";
 
 /** The run's duration, or how long so far while it runs. */
 export function runDurationOf(run: RunDetail): string {
@@ -14,13 +15,29 @@ export function runDurationOf(run: RunDetail): string {
 	return `${seconds.toFixed(1)} s`;
 }
 
+/** The strip's labels while the shown run is read: "…" in each value, never another run's numbers (experience-fixes#D13). */
+export function SummaryStripSkeleton() {
+	return (
+		<div className="sumstrip" data-testid="summary-strip-skeleton">
+			{["status", "duration", "started by", "calls", "cost", "cache"].map(
+				(label) => (
+					<span key={label}>
+						<i>{label}</i>
+						<b>…</b>
+					</span>
+				),
+			)}
+		</div>
+	);
+}
+
 /** `failedCalls`: the run's model calls that failed, from its rows; the strip's cost says "failed" when all did (V4-4). */
 export function SummaryStrip(props: { run: RunDetail; failedCalls?: number }) {
 	const { run } = props;
 	const status =
 		run.threadStatus === "interrupted" ? "interrupted" : run.status;
 	return (
-		<div className="sumstrip" data-testid="summary-strip">
+		<div className="sumstrip" data-testid="summary-strip" data-run={run.name}>
 			<span>
 				<i>status</i>
 				<b data-testid="run-status" className={`st-${status}`}>
@@ -44,9 +61,13 @@ export function SummaryStrip(props: { run: RunDetail; failedCalls?: number }) {
 			<span>
 				<i>cost</i>
 				<b data-testid="run-cost">
-					{run.cost === undefined
-						? "—"
-						: runCostWordsOf(run.cost, run.calls, props.failedCalls)}
+					{run.cost === undefined ? (
+						"—"
+					) : typeof run.cost === "number" && run.calls > 0 ? (
+						<DenseDollars dollars={run.cost} />
+					) : (
+						runCostWordsOf(run.cost, run.calls, props.failedCalls)
+					)}
 				</b>
 			</span>
 			<span>

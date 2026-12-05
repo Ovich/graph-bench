@@ -7,6 +7,6 @@ export function restrictToOwner(path: string, mode: number): void {
 	if (process.platform !== "win32") return;
 	Bun.spawnSync(
 		["icacls", path, "/inheritance:r", "/grant:r", `${userInfo().username}:F`],
-		{ stdout: "ignore", stderr: "ignore" },
+		{ stdout: "ignore", stderr: "ignore", windowsHide: true },
 	);
 }

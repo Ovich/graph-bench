@@ -29,6 +29,7 @@ async function freePort(): Promise<number> {
 beforeAll(async () => {
 	const port = await freePort();
 	stub = Bun.spawn(["node", stubScript, String(port), capture], {
+		windowsHide: true,
 		env: { ...process.env, STUB_FIRST_MS: "0", STUB_TOKEN_MS: "0" },
 		stdout: "pipe",
 		stderr: "pipe",

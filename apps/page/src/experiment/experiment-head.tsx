@@ -7,9 +7,20 @@ import {
 	matchWordsOf,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
-import { dollarsOf } from "../lib/amount-words";
+import { countOf, dollarsOf } from "../lib/amount-words";
+import { localTimeOf } from "../lib/local-time";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
 import { differsWordsOf, stateLookOf, stateWordsOf } from "./experiment-words";
+
+/** What tells two experiments apart in the picker: its time, rounds and kept, its state (experience-fixes#D16, v2-X7). */
+function pickerDetailsOf(experiment: ExperimentSummary): string {
+	return [
+		localTimeOf(experiment.opened, "minutes"),
+		countOf(experiment.roundCount, "round"),
+		`${experiment.keptCount} kept`,
+		stateWordsOf(experiment.state),
+	].join(" · ");
+}
 
 /** What the picker opens: an experiment, or a lab outside any (experiments#D35 (6)). */
 export type ExperimentsPick = { experiment: string } | { lab: string };
@@ -56,8 +67,8 @@ export function ExperimentPicker(props: {
 							}
 							onClick={() => pick({ experiment: each.id })}
 						>
-							{each.question}
-							<span className="xoptstate"> · {stateWordsOf(each.state)}</span>
+							<span className="xoptid">{each.id}</span> {each.question}
+							<span className="xoptstate"> · {pickerDetailsOf(each)}</span>
 						</button>
 					))}
 					{props.labsOutside.length > 0 && (
@@ -96,6 +107,7 @@ function PauseToggle(props: {
 					: "Pause: the agent's next send is refused (exit 7) until you continue"
 			}
 			data-testid="pause-toggle"
+			data-keeps-following
 			onClick={() => props.onPressed(move)}
 		>
 			{props.paused ? <PlayIcon /> : <PauseIcon />}

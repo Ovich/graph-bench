@@ -5,6 +5,7 @@ import { type Answer, AnthropicClient } from "@graph-bench/anthropic";
 import type { TryKind } from "@graph-bench/contracts";
 import { ChatUsage, type Usage } from "@graph-bench/langgraph";
 import { Cost } from "../cost";
+import { benchAnthropicEndpoint } from "./anthropic-endpoint";
 import type { LabContext } from "./lab-context";
 
 /** One round to send: its variant's body and how. */
@@ -101,6 +102,7 @@ function started(
 			: { experiment: request.experiment }),
 	});
 	return AnthropicClient.send(request.body, {
+		...benchAnthropicEndpoint(),
 		version: request.version,
 		...(request.betas.length ? { betas: request.betas } : {}),
 		...(onFirstContent ? { onFirstContent } : {}),

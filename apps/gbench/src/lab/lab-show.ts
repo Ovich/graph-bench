@@ -7,6 +7,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
+import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord, TryRecord, VariantRecord } from "../records";
@@ -21,9 +22,11 @@ import {
 import type { LabContext } from "./lab-context";
 import { fileChangesOf, type WrittenBody } from "./lab-files";
 import { readBody, readFiles, readIndex } from "./lab-folder";
+import { resendNextLines } from "./lab-next-lines";
 import { filesLines, fillHint } from "./lab-opening";
 import { latestMatchOf } from "./lab-reads";
 import { answerText, firstLineOf } from "./lab-sending";
+import { misnamedLines } from "./misnamed-labs";
 
 export interface LabShowOptions {
 	diff?: boolean;
@@ -109,7 +112,7 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 		lines.join("\n"),
 		last
 			? [`gbench show v:${last.name}`, `gbench show lab:${lab.name} --diff`]
-			: [`gbench resend ${lab.name}`],
+			: resendNextLines(context, lab.name).next,
 		{ lab, variants, match },
 	);
 }
@@ -173,7 +176,7 @@ function variantShown(context: LabContext, variant: VariantRecord): VerbAnswer {
 					`gbench show ${tryAddress(variant.name, firstTry.n)}`,
 					`gbench show v:${variant.name} --read 'response.content[0].text' --varies`,
 				]
-			: [`gbench resend v:${variant.name}`],
+			: resendNextLines(context, `v:${variant.name}`).next,
 		{ variant, tries },
 	);
 }
@@ -224,15 +227,12 @@ function tryShown(
 }
 
 /** `--diff`: a variant against its parent, or a lab's folder against the variant it started from. */
-function diffShown(
-	context: LabContext,
-	about: string,
+/** Each changed file's line and its unified diff. */
+function diffLinesOf(
 	before: WrittenBody["files"],
 	after: WrittenBody["files"],
-	ignored: string[],
-): VerbAnswer {
-	const changes = fileChangesOf(before, after);
-	const lines = changes.flatMap((change) => [
+): string[] {
+	return fileChangesOf(before, after).flatMap((change) => [
 		`${change.file}: ${change.change}`,
 		...(change.change === "line endings only"
 			? []
@@ -242,6 +242,17 @@ function diffShown(
 					after[change.file] ?? "",
 				)),
 	]);
+}
+
+function diffShown(
+	context: LabContext,
+	about: string,
+	before: WrittenBody["files"],
+	after: WrittenBody["files"],
+	ignored: string[],
+): VerbAnswer {
+	const changes = fileChangesOf(before, after);
+	const lines = diffLinesOf(before, after);
 	return shown(
 		context,
 		about,
@@ -249,7 +260,7 @@ function diffShown(
 			...(lines.length ? lines : ["no change against the parent"]),
 			...(ignored.length ? [`ignored: ${ignored.join(", ")}`] : []),
 		].join("\n"),
-		[`gbench resend ${about.replace(/^lab:/, "")}`],
+		resendNextLines(context, about.replace(/^lab:/, "")).next,
 		{ changes },
 	);
 }
@@ -268,6 +279,15 @@ function labDiff(context: LabContext, lab: LabRecord): VerbAnswer {
 }
 
 function variantDiff(context: LabContext, variant: VariantRecord): VerbAnswer {
+	const { before, after } = variantFilesOf(context, variant);
+	return diffShown(context, variantAddress(variant.name), before, after, []);
+}
+
+/** A variant's files and its parent's (the lab's recorded body for a baseline). */
+function variantFilesOf(
+	context: LabContext,
+	variant: VariantRecord,
+): { before: WrittenBody["files"]; after: WrittenBody["files"] } {
 	const lab = context.records.labs.get(variant.lab);
 	const own = lab ? readBody(lab.folder, variant.name) : undefined;
 	const parentVariant = variant.parent
@@ -279,13 +299,10 @@ function variantDiff(context: LabContext, variant: VariantRecord): VerbAnswer {
 	const parent = parentLab
 		? readBody(parentLab.folder, parentVariant ? parentVariant.name : null)
 		: undefined;
-	return diffShown(
-		context,
-		variantAddress(variant.name),
-		parent?.files ?? own?.files ?? {},
-		own?.files ?? {},
-		[],
-	);
+	return {
+		before: parent?.files ?? own?.files ?? {},
+		after: own?.files ?? {},
+	};
 }
 
 function valueAt(value: unknown, path: string): unknown {
@@ -370,24 +387,47 @@ export function labShownFor(
 	options: LabShowOptions,
 ): VerbAnswer {
 	const address = labAddressOf(typed);
-	const notFound = (what: string) =>
-		refused(context, "show", `no ${what}`, [
-			address && address.kind !== "lab"
-				? `gbench show 'v:${address.variant}'`
-				: "gbench show '@interrupted'",
-		]);
-	if (!address) return notFound(typed);
+	// fixes#D9 (v1-X4): a misnamed lab or variant points to the closest name, a missing try to its variant
+	const misnamed = (what: string, kind: "lab" | "variant", name: string) => {
+		const lines = misnamedLines(context, kind, name);
+		const why = lines.hint ? `no ${what}\n${lines.hint}` : `no ${what}`;
+		return refused(context, "show", why, lines.next);
+	};
+	if (!address)
+		return refused(context, "show", `no ${typed}`, ["gbench show --help"]);
 	if (address.kind === "lab") {
 		const lab = context.records.labs.get(address.lab);
-		if (!lab) return notFound(`lab ${address.lab}`);
+		if (!lab) return misnamed(`lab ${address.lab}`, "lab", address.lab);
 		return options.diff ? labDiff(context, lab) : labShown(context, lab);
 	}
 	const variant = context.records.variants.get(address.variant);
-	if (!variant) return notFound(`variant v:${address.variant}`);
+	if (!variant)
+		return misnamed(`variant v:${address.variant}`, "variant", address.variant);
 	if (address.kind !== "variant")
-		return tryShown(context, address) ?? notFound(typed);
+		return (
+			tryShown(context, address) ??
+			refused(context, "show", `no ${typed}`, [
+				gbenchLine("show", `v:${address.variant}`),
+			])
+		);
 	if (options.read || options.count)
 		return readShown(context, variant, options);
 	if (options.diff) return variantDiff(context, variant);
 	return variantShown(context, variant);
+}
+
+/** A variant's change against its parent as diff lines, cut to `most` (fixes#D9: the peer's brief shows its hunk). */
+export function variantDiffLines(
+	context: LabContext,
+	name: string,
+	most: number,
+): string[] {
+	const variant = context.records.variants.get(name);
+	if (!variant) return [];
+	const { before, after } = variantFilesOf(context, variant);
+	const lines = diffLinesOf(before, after);
+	const left = lines.length - most;
+	return left > 0
+		? [...lines.slice(0, most), `… ${left} more line${left === 1 ? "" : "s"}`]
+		: lines;
 }

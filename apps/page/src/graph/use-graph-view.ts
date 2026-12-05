@@ -12,6 +12,8 @@ interface GraphView {
 	servedXray?: GraphXray;
 	structureProblem?: string;
 	runs: RunSummary[];
+	/** The graph whose runs `runs` lists; another graph's list is never handed on (experience-fixes#D13). */
+	runsGraphId?: string;
 	run?: RunDetail;
 	resumedFrom?: RunDetail["interrupt"];
 }
@@ -34,7 +36,12 @@ export function useGraphView(
 	runName: string | undefined,
 	liveSeq: number,
 	structureKey: string,
-): GraphView & { xray: GraphXray; setXray: (xray: GraphXray) => void } {
+): GraphView & {
+	/** The shown graph's runs are read: until then a run of it may still come (experience-fixes#D13). */
+	runsRead: boolean;
+	xray: GraphXray;
+	setXray: (xray: GraphXray) => void;
+} {
 	const [view, setView] = useState<GraphView>({ served: null, runs: [] });
 	const [xray, setXray] = useState<GraphXray>(1);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `structureKey` asks for the structure again when the server comes back.
@@ -92,6 +99,7 @@ export function useGraphView(
 				setView((held) => ({
 					...held,
 					runs: list,
+					runsGraphId: graphId,
 					run: shown,
 					resumedFrom:
 						earlierDetail && !isProblem(earlierDetail)
@@ -105,5 +113,19 @@ export function useGraphView(
 	}, [graphId, runName, liveSeq]);
 	// Until the structure at the chosen xray arrives, none is handed on: the graph keeps its last drawing (V4-24).
 	const served = view.servedXray === xray ? view.served : null;
-	return { ...view, served, xray, setXray };
+	// A run read for another graph or another run name is never handed on, even for one frame (experience-fixes#D13).
+	const runIsAsked =
+		view.run?.graphId === graphId &&
+		(runName === undefined || view.run?.name === runName);
+	const runsAreAsked = view.runsGraphId === graphId;
+	return {
+		...view,
+		runs: runsAreAsked ? view.runs : [],
+		run: runIsAsked ? view.run : undefined,
+		resumedFrom: runIsAsked ? view.resumedFrom : undefined,
+		runsRead: runsAreAsked,
+		served,
+		xray,
+		setXray,
+	};
 }

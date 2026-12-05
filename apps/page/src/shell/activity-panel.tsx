@@ -1,29 +1,51 @@
 // Activity (see-graph#D27, prototype v17's console): a line when closed; open, its rows: time, who, the line, its effect.
 import type { ActivityRow } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
+import { ACTIVITY_KEY } from "../attention";
+import { countOf } from "../lib/amount-words";
+import { localTimeOf } from "../lib/local-time";
 import { isTextField } from "../lib/text-field";
 
-const ACTIVITY_KEY = "a";
+const timeOf = (iso: string) => localTimeOf(iso);
 
-const timeOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], { hour12: false });
+/**
+ * What an act left on its graph's mark, said once (see-graph#D28, experience-fixes#D16): the last mark its rows set;
+ * a mark set and cleared within the act is none. A `new` the person already saw is no mark, as the sidebar shows it (v4-F14).
+ */
+function markLeftBy(
+	rows: ActivityRow[],
+	newSeen: Record<string, true>,
+): string {
+	let left = "";
+	let setHere = false;
+	for (const row of rows) {
+		if (row.mark === undefined) continue;
+		if (row.mark === null) {
+			left = setHere ? "" : "mark cleared";
+			continue;
+		}
+		const seenNew =
+			row.mark === "new" &&
+			row.graphId !== undefined &&
+			newSeen[row.graphId] === true;
+		left = seenNew ? "" : `marked ${row.mark}`;
+		setHere = true;
+	}
+	return left;
+}
 
-/** What a row did to the page: an act moves a following page; a mark is set or cleared (see-graph#D28). */
-function effectOf(row: ActivityRow, newSeen: Record<string, true>): string {
-	const moved = row.act ? "the page goes here" : "";
-	// A `new` the person already saw is no mark, as the sidebar shows it (v4-F14).
-	const seenNew =
-		row.mark === "new" &&
-		row.graphId !== undefined &&
-		newSeen[row.graphId] === true;
-	const withYou = row.experiment?.withYou ? "Experiments marked" : "";
-	const marked =
-		row.mark === undefined || seenNew
-			? ""
-			: row.mark === null
-				? "mark cleared"
-				: `marked ${row.mark}`;
-	return [moved, marked, withYou].filter(Boolean).join(" · ");
+/** The line's outcome, once: its command's result, the mark the act left, the Experiments entry it marked (v2-F2). */
+function outcomeOf(line: ActivityLine, newSeen: Record<string, true>): string {
+	const withYou = line.alike.some((row) => row.experiment?.withYou)
+		? "Experiments marked"
+		: "";
+	return [
+		lookByKind[line.row.kind].result(line.row),
+		markLeftBy(line.alike, newSeen),
+		withYou,
+	]
+		.filter(Boolean)
+		.join(" · ");
 }
 
 /** How a row of each kind reads, decided once by its kind (c1-F23): who wrote it and how its line is shown. */
@@ -56,6 +78,50 @@ const byThePerson = (row: ActivityRow): boolean =>
 	row.kind === "event" &&
 	(row.experiment?.act === "pause" || row.experiment?.act === "continue");
 
+/** One line of Activity: its first row, and the rows it stands for (itself and the alike events folded into it). */
+interface ActivityLine {
+	row: ActivityRow;
+	alike: ActivityRow[];
+}
+
+/** One line per act: a run's rows read as one line, and the bench's same event in the same second (one per graph of a server) too (experience-fixes#D16). */
+function linesOf(rows: ActivityRow[]): ActivityLine[] {
+	const lines: ActivityLine[] = [];
+	for (const row of rows) {
+		const previous = lines.at(-1);
+		if (previous && isSameAct(previous, row)) {
+			previous.alike.push(row);
+			// The agent's own line speaks for the act; else the newest event (v2-F2).
+			if (row.kind === "verb" || previous.row.kind !== "verb")
+				previous.row = row;
+		} else lines.push({ row, alike: [row] });
+	}
+	return lines;
+}
+
+/**
+ * One act: an attach's per-graph rows and its verb, rows of one run (its start, its end, the agent's command), or the same event in the same second (v2-F2, v2-X4).
+ * A line holds one command: a later verb on the same run (`show <run>/0001`) is its own act, never the run's (v2-F10).
+ */
+function isSameAct(line: ActivityLine, row: ActivityRow): boolean {
+	const first = line.alike[0];
+	if (!first) return false;
+	const hasCommand = line.alike.some((each) => each.kind === "verb");
+	if (row.kind === "verb" && hasCommand) return false;
+	// An attach's per-graph rows are said by the verb row that follows them: one line, the verb's (v2-F2 (b)).
+	if (first.saidByVerb)
+		return !hasCommand && (row.kind === "verb" || row.saidByVerb === true);
+	if (row.run !== undefined)
+		return first.run === row.run && first.graphId === row.graphId;
+	return (
+		row.kind === "event" &&
+		first.kind === "event" &&
+		first.run === undefined &&
+		first.text === row.text &&
+		first.at.slice(0, 19) === row.at.slice(0, 19)
+	);
+}
+
 export function ActivityPanel(props: {
 	rows: ActivityRow[];
 	newSeen: Record<string, true>;
@@ -63,6 +129,7 @@ export function ActivityPanel(props: {
 	const [open, setOpen] = useState(false);
 	const list = useRef<HTMLDivElement>(null);
 	const last = props.rows[props.rows.length - 1];
+	const lines = linesOf(props.rows);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === ACTIVITY_KEY && !isTextField(event.target))
@@ -83,12 +150,13 @@ export function ActivityPanel(props: {
 					className="con-toggle"
 					aria-expanded={open}
 					data-testid="activity-toggle"
+					data-keeps-following
 					onClick={() => setOpen((was) => !was)}
 				>
 					<b>Activity</b> <span className="f">{open ? "▾" : "▸"}</span>
 				</button>
 				<span className="lastcmd" data-testid="activity-last">
-					{open ? `${props.rows.length} rows` : (last?.text ?? "")}
+					{open ? countOf(lines.length, "line") : (last?.text ?? "")}
 				</span>
 				<span className="keys" data-testid="key-hints">
 					<kbd>g</kbd> graphs · <kbd>/</kbd> address · <kbd>f</kbd> follow ·{" "}
@@ -97,24 +165,23 @@ export function ActivityPanel(props: {
 			</div>
 			{open && (
 				<div className="ls" ref={list} data-testid="activity-rows">
-					{props.rows.map((row) => {
+					{lines.map((line) => {
+						const { row, alike } = line;
 						const look = lookByKind[row.kind];
+						// The page's move is the line's accent, never words in its outcome (v2-F2).
+						const moves = alike.some((each) => each.act);
 						return (
 							<div
 								key={row.seq}
-								className={`cl ${row.kind}${row.act ? " act" : ""}${row === last ? " last" : ""}`}
-								data-act={row.act}
+								className={`cl ${row.kind}${moves ? " act" : ""}${last && alike.includes(last) ? " last" : ""}`}
+								data-act={moves}
 							>
 								<span className="p">{timeOf(row.at)}</span>
 								<span className={look.whoClass}>
 									{byThePerson(row) ? "you" : look.who}
 								</span>
 								<span className="line">{look.line(row)}</span>
-								<span className="eff">
-									{[look.result(row), effectOf(row, props.newSeen)]
-										.filter(Boolean)
-										.join(" · ")}
-								</span>
+								<span className="eff">{outcomeOf(line, props.newSeen)}</span>
 							</div>
 						);
 					})}

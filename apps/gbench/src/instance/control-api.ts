@@ -8,7 +8,7 @@ import {
 } from "@graph-bench/contracts";
 import { Experiment } from "../experiment";
 import { labLinkedBy } from "../lab";
-import { gbenchLine } from "../lib/command-lines";
+import { runnableLine } from "../lib/command-lines";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer moves the page (see-graph#D28) when it did not fail or refuse, read by its exit. */
@@ -62,11 +62,16 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 			? ["--mandate", "<file>"]
 			: []),
 	];
-	return gbenchLine(
+	const words = [
 		...(verb === "brief" ? [] : [verb]),
 		...request.args,
 		...flags,
 		...readValues,
+	];
+	// fixes#D1 (w3-R9): a word no quoting runs as printed in every shell gives a hint, never a broken line
+	return (
+		runnableLine(words) ??
+		`gbench ${verb === "brief" ? "" : `${verb} `}… (a value with ' and $, \`, " or \\: not runnable as printed)`
 	);
 }
 
@@ -95,6 +100,36 @@ function experimentActOf(
 		: undefined;
 }
 
+/** A line that says nothing alone: one word, a JSON start, a usage or address line. */
+const FRAGMENT_LINE = /^(\{|\[|usage:|address:|hint:)|^\S+$/;
+
+/**
+ * The Activity row's one summary line of an act (fixes#D16, v2-X4): the answer's first line that reads alone, before
+ * any JSON it prints; else the verb and its first line.
+ */
+export function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
+	const lines = answer.text.split("\n").map((line) => line.trim());
+	const jsonStart = lines.findIndex((line) => /^[{[]/.test(line));
+	const prose = jsonStart < 0 ? lines : lines.slice(0, jsonStart);
+	// v2-F2: a fallback names the act, never a fragment of what it printed (`show: {`)
+	const first = prose.find(
+		(line) => line && !/^(usage:|address:|hint:)/.test(line),
+	);
+	// v2-F2: an answer that printed only JSON (`show <g> --read schema`) reads as what it printed, in words
+	const printed = answer.kind.replaceAll("-", " ");
+	const summary =
+		prose.find((line) => line && !FRAGMENT_LINE.test(line)) ??
+		(first
+			? `${verb}: ${first}`
+			: jsonStart >= 0
+				? `printed the ${printed}, as JSON`
+				: `${verb}: ${printed}`);
+	// v2-F1: the row carries its own time, the page shows it in the person's zone; no clock inside the text
+	return summary
+		.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
+		.replace(/\s+\d\d:\d\d:\d\d\b/g, "");
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
@@ -106,8 +141,8 @@ export async function answerVerb(
 		kind: "verb",
 		act: isAct(verb, answer),
 		...addressedPlace(answer.address),
-		command: commandOf(verb, request),
-		text: answer.text.split("\n")[0] ?? "",
+		command: request.command ?? commandOf(verb, request),
+		text: activitySummaryOf(verb, answer),
 		...(experiment ? { experiment } : {}),
 	});
 	return answer;

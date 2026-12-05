@@ -6,7 +6,7 @@
 //                                [--frames <s>] [--scheme light|dark] [--width <px>] [--titles "<css>"] [--shot-sel "<css>"]
 //                                [--clip <file>]
 // The paired walk's page: opened once from the link and held open across the walk's steps, so following,
-// marks and "paused · f to follow" are judged on a page never reloaded (a reload is the skeptic's move).
+// marks and "view held · f to follow" are judged on a page never reloaded (a reload is the skeptic's move).
 // open  runs in the background and stays up: one Chromium of its own (persistent profile under <dir>, a CDP port,
 //       headed with HEADED=1; never 9222, the watched browser's port, which other sessions share: refused), the
 //       link opened once; writes <dir>/held.json {pid, cdp, url} and appends each console error, page error

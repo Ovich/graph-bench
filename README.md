@@ -10,7 +10,7 @@ License: MIT.
 
 ## Prerequisites
 
-Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. `ANTHROPIC_API_KEY` in the environment only to run the examples' graphs or the probes, never for `bun test` or CI.
+Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs or the probes, never exported in an agent's shell (Claude Code takes it in place of the person's subscription); neither for `bun test` or CI.
 
 ## Commands
 
@@ -22,3 +22,48 @@ bun run build        # the page, then the gbench binary: dist/gbench (dist/gbenc
 ```
 
 Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints a one-time link to the page; `gbench doctor --url http://localhost:2024` checks your Agent Server; `gbench --stop` stops the instance.
+
+## Working with gbench
+
+What an agent works with, in the words the CLI and the page use:
+
+- **run**: one execution of a graph on the Agent Server, addressed `<graph_id>/<run>`: `r<n>`, its label, or `@last` (`research_py/r2`).
+- **call**: one model call inside a run, addressed `<graph_id>/<run>/<call>[:<block>]` (`research_py/r4/0004`); `gbench show <call>` prints its request as one context, block by block, and its answer.
+- **lab**: a call taken out to experiment on, its request as plain files in a folder of its own (`gbench lab <call> --as <name>`), addressed `lab:<name>`.
+- **variant**: the lab's files as edited, sent with `gbench resend <lab>`, addressed `v:<variant>` (`v:warm-2`), a try `v:<variant>/t:<n>`, an ask `v:<variant>/t:<n>/ask:<k>`.
+- **round**: one send of a variant, its tries, its answers and its cost, read under its variant.
+- **experiment**: a question asked over one or more labs, its rounds counted against a budget, ended with a verdict (`gbench experiment "<question>" --mandate <file>`), addressed `'@exp'` (the open one) or `exp:<n>`. Quote what starts with `@` (`'@exp'`, `'@example'`): PowerShell reads a bare `@` as a splat.
+- **mandate**: what the person agreed the experiment may do and spend; nothing is sent before the person has agreed it.
+- **the person's words**: what the person said in chat, given verbatim (`--agreed`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
+- **Pause**: the person's stop, pressed on the page; while paused, no round is sent until they press Continue.
+
+The loop an agent runs: **run → show → lab → resend → experiment → verdict**. Run the graph, read its calls, take the call in question to a lab, edit and resend it, ask the question under an agreed experiment, and close it with a verdict. Every answer ends with a `next:` line, the command that comes next, runnable as printed.
+
+`gbench resend` sends from the instance with `GBENCH_ANTHROPIC_API_KEY` to `GBENCH_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`), read from the shell that started it; the bench never reads `ANTHROPIC_*`, which an agent's own harness takes.
+
+Exit codes, the same for every verb:
+
+| code | meaning               |
+| ---- | --------------------- |
+| 0    | done                  |
+| 1    | failed                |
+| 2    | refused               |
+| 3    | still running         |
+| 4    | no progress           |
+| 5    | unreachable           |
+| 6    | interrupted           |
+| 7    | waiting on the person |
+
+`gbench --help` gives the table and the address forms; each verb's `--help` ends on the codes it gives:
+
+| verb                 | exit codes      |
+| -------------------- | --------------- |
+| bare `gbench`        | 0 1 5           |
+| attach, doctor, show | 0 2 5           |
+| run, resume          | 0 1 2 3 5 6     |
+| wait                 | 0 1 2 3 4 5 6 7 |
+| lab                  | 0 2             |
+| resend               | 0 1 2 3 7       |
+| experiment, verdict  | 0 2 7           |
+
+Every verb takes `--json` (compact unless `--pretty` or a terminal) and `--help`.

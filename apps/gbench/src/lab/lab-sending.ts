@@ -1,7 +1,6 @@
 // `gbench resend` (call-labs#D14, #D16–#D21, D35 (1), (4)): the lab's files as a variant (the baseline first),
 // refused or sent in the method's order, its match checked, its tries said; `--ask` on one try.
 
-import { AnthropicClient } from "@graph-bench/anthropic";
 import {
 	EXIT,
 	type ExitCode,
@@ -15,6 +14,7 @@ import { Experiment, type GateAnswer } from "../experiment";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
+import { benchKeyMissing } from "./anthropic-endpoint";
 import {
 	ANTHROPIC_VERSION_OF,
 	ASKED_INSTEAD,
@@ -26,6 +26,7 @@ import {
 	REQUIRED_FILLS,
 	REQUIRED_KEYS,
 	RESEND_BOUND_MS,
+	RESTART_LINE,
 	TRIES_DEFAULT,
 	TRIES_MOST,
 } from "./consts";
@@ -60,6 +61,7 @@ import {
 } from "./lab-folder";
 import { foundCall } from "./lab-opening";
 import { type RoundOutcome, sentRound } from "./lab-tries";
+import { misnamedLines } from "./misnamed-labs";
 import { type BodyChange, splicedBody } from "./request-body";
 
 export interface SendOptions {
@@ -382,13 +384,21 @@ function prepared(
 	const labName =
 		variant?.lab ?? (address?.kind === "lab" ? address.lab : typed);
 	const lab = context.records.labs.get(labName);
-	if (!lab || (variantName && !variant))
+	if (!lab || (variantName && !variant)) {
+		// fixes#D9 (v1-X4): the closest name, else the project's labs
+		const lines = variantName
+			? misnamedLines(context, "variant", variantName)
+			: misnamedLines(context, "lab", labName);
+		const why = variantName
+			? `no variant v:${variantName}`
+			: `no lab ${labName}`;
 		return refused(
 			context,
 			"resend",
-			variantName ? `no variant v:${variantName}` : `no lab ${labName}`,
-			["gbench lab --help"],
+			lines.hint ? `${why}\n${lines.hint}` : why,
+			lines.next,
 		);
+	}
 	const held = lab;
 	const index = readIndex(lab.folder);
 	if (variantName && variant) {
@@ -481,6 +491,52 @@ function prepared(
 	};
 }
 
+/** What a resend would meet now (fixes#D8): the gate's read-only twin per round, nothing written. */
+type SendCheck =
+	| { sendable: true }
+	| { sendable: false; why: string; next: string[] };
+
+/** A send with no key in the instance's environment: why, and the fix as its `next:`, never back to `--dry` (D25). */
+const keyRefusal = (keyMissing: string) => ({
+	sendable: false as const,
+	why: `${keyMissing}\n${KEY_HINT}`,
+	next: [RESTART_LINE],
+});
+
+function checkedPlans(
+	context: LabContext,
+	send: PreparedSend,
+	n: number,
+): SendCheck {
+	// fixes#D8, experience-fixes#D25: the key is one of the verb's own rules, checked before the gate as a send does
+	const keyMissing = benchKeyMissing();
+	if (keyMissing) return keyRefusal(keyMissing);
+	for (const plan of send.plans) {
+		const checked = Experiment.check(context, {
+			lab: send.lab.name,
+			variant: plan.name,
+			kind: isFreeSend(plan, n, triesOfVariant(context, plan.name))
+				? "free"
+				: "counted",
+		});
+		if (!checked.go)
+			return { sendable: false, why: checked.why, next: checked.next };
+	}
+	return { sendable: true };
+}
+
+/** Whether `gbench resend <typed>` would go now (fixes#D8): the verb's own checks, then the gate's twin; nothing written. */
+export function sendCheckOf(
+	context: LabContext,
+	typed: string,
+	n: number = TRIES_DEFAULT,
+): SendCheck {
+	const send = prepared(context, typed, {});
+	if ("exit" in send)
+		return { sendable: false, why: send.text, next: send.next };
+	return checkedPlans(context, send, n);
+}
+
 function dryAnswer(
 	context: LabContext,
 	send: PreparedSend,
@@ -491,6 +547,8 @@ function dryAnswer(
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
 	]);
 	const missing = missingFiles(send.files);
+	const checked = checkedPlans(context, send, n);
+	// fixes#D8: sendable, the CLI prints the line as typed minus --dry; refused, the gate's own next:
 	return labAnswer(
 		context,
 		send.lab.name,
@@ -498,10 +556,15 @@ function dryAnswer(
 			...lines,
 			...(missing.length ? [`would send without: ${missing.join(", ")}`] : []),
 			"dry: nothing sent, the files left as they were, no cost",
+			...(checked.sendable ? [] : [`would be refused: ${checked.why}`]),
 		].join("\n"),
-		[`gbench resend ${send.lab.name}`],
+		checked.sendable ? [] : checked.next,
 		EXIT.done,
-		{ dry: true, variants: send.plans.map((plan) => plan.name) },
+		{
+			dry: true,
+			sendable: checked.sendable,
+			variants: send.plans.map((plan) => plan.name),
+		},
 	);
 }
 
@@ -522,11 +585,11 @@ export async function sentLab(
 	const send = prepared(context, typed, options);
 	if ("exit" in send) return send;
 	if (options.dry) return dryAnswer(context, send, n);
-	const keyMissing = AnthropicClient.keyMissing();
-	if (keyMissing)
-		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
-			`gbench resend ${typed} --dry`,
-		]);
+	const keyMissing = benchKeyMissing();
+	if (keyMissing) {
+		const { why, next } = keyRefusal(keyMissing);
+		return refused(context, "resend", why, next);
+	}
 	const lab = send.lab;
 	if (!send.direct) writeFiles(lab.folder, send.files);
 	const lines: string[] = [];
@@ -699,11 +762,11 @@ export async function askedTry(
 		kind: "ask",
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);
-	const keyMissing = AnthropicClient.keyMissing();
-	if (keyMissing)
-		return refused(context, "resend", `${keyMissing}\n${KEY_HINT}`, [
-			"gbench --stop",
-		]);
+	const keyMissing = benchKeyMissing();
+	if (keyMissing) {
+		const { why, next } = keyRefusal(keyMissing);
+		return refused(context, "resend", why, next);
+	}
 	const { body, dropped } = askBodyOf(written, asked.response, question);
 	const index = readIndex(lab.folder);
 	const round = sentRound(context, {

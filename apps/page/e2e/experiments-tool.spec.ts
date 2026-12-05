@@ -27,12 +27,13 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		...process.env,
 		HOME: scratch,
 		USERPROFILE: scratch,
-		ANTHROPIC_BASE_URL: stub,
-		ANTHROPIC_API_KEY: "stub-not-a-key",
+		GBENCH_ANTHROPIC_BASE_URL: stub,
+		GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
 	};
 	const gbench = (...args: string[]) => {
 		const ran = spawnSync("bun", [entry, ...args], {
 			cwd: scratch,
+			windowsHide: true,
 			env: environment,
 			encoding: "utf8",
 			timeout: 90_000,
@@ -51,7 +52,7 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 				"-e",
 				`const { Records } = await import(${JSON.stringify(recordsEntry)}); const records = Records.open(process.cwd(), { home: process.cwd(), clock: () => new Date() }); records.servers.upsert({ url: ${JSON.stringify(url)}, language: "js", state: "up" }); records.close();`,
 			],
-			{ cwd: scratch, encoding: "utf8", timeout: 30_000 },
+			{ cwd: scratch, encoding: "utf8", timeout: 30_000, windowsHide: true },
 		);
 		expect(seeded.status, seeded.stderr).toBe(0);
 		expect(gbench("attach", url as string).exit).toBe(0);
@@ -61,6 +62,7 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 				[entry, "run", "research_js", "--input", "@example", "--json"],
 				{
 					cwd: scratch,
+					windowsHide: true,
 					env: environment,
 					encoding: "utf8",
 					timeout: 90_000,
@@ -132,6 +134,7 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		const link = JSON.parse(
 			spawnSync("bun", [entry, "--json"], {
 				cwd: scratch,
+				windowsHide: true,
 				env: environment,
 				encoding: "utf8",
 				timeout: 30_000,
@@ -157,9 +160,8 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await expect(page.getByTestId("round-decided-by")).toHaveText(
 			"decided by the agent and you",
 		);
-		await expect(page.getByTestId("round-peers")).toContainText(
-			"they disagree",
-		);
+		// A disagreement names its parties (experience-fixes#D16).
+		await expect(page.getByTestId("round-peers")).toContainText("editor drops");
 
 		// Pause: the next send waits on the person (exit 7) until Continue (D5, D25).
 		await page.getByTestId("pause-toggle").click();

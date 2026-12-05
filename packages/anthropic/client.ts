@@ -5,6 +5,10 @@ const DEFAULT_BASE_URL = "https://api.anthropic.com";
 const STREAM_FIELD = '"stream":true,';
 
 export type SendOptions = {
+	/** The `x-api-key` header, from the caller at each send; never stored, printed or logged. */
+	apiKey?: string;
+	/** Where `/v1/messages` is sent; https://api.anthropic.com when not given. */
+	baseUrl?: string;
 	/** The `anthropic-version` header. */
 	version: string;
 	/** The `anthropic-beta` header's values, when any. */
@@ -36,8 +40,7 @@ function headersOf(options: SendOptions): Record<string, string> {
 		"content-type": "application/json",
 		"anthropic-version": options.version,
 	};
-	const key = process.env.ANTHROPIC_API_KEY;
-	if (key) headers["x-api-key"] = key;
+	if (options.apiKey) headers["x-api-key"] = options.apiKey;
 	if (options.betas?.length)
 		headers["anthropic-beta"] = options.betas.join(",");
 	return headers;
@@ -203,14 +206,7 @@ const thrownError = (error: unknown) => ({
 	message: error instanceof Error ? error.message : String(error),
 });
 
-/** Why a send cannot leave, in the client's words, when no key is in the environment (§6); undefined when one is. */
-function keyMissing(): string | undefined {
-	return process.env.ANTHROPIC_API_KEY
-		? undefined
-		: "no ANTHROPIC_API_KEY in the environment of the shell that started the bench";
-}
-
-/** `POST <base>/v1/messages`, streamed; the key and base URL from the environment (D10); every wait bounded. */
+/** `POST <base>/v1/messages`, streamed; the key and base URL from the caller (D10); every wait bounded. */
 async function send(body: string, options: SendOptions): Promise<Answer> {
 	const limitMs = options.idleLimitMs ?? STREAM_IDLE_LIMIT_MS;
 	const watch = idleWatch(limitMs);
@@ -235,10 +231,7 @@ async function sent(
 	watch: ReturnType<typeof idleWatch>,
 	limitMs: number,
 ): Promise<Answer> {
-	const base = (process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL).replace(
-		/\/+$/,
-		"",
-	);
+	const base = (options.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
 	const sent = Date.now();
 	let firstContent: number | null = null;
 	const timing = () => ({ sent, firstContent, ended: Date.now() });
@@ -305,4 +298,4 @@ async function sent(
 	};
 }
 
-export const AnthropicClient = { send, keyMissing };
+export const AnthropicClient = { send };

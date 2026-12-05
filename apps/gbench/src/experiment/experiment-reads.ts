@@ -12,6 +12,7 @@ import type {
 	VerbAnswer,
 } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, TryRecord, VerdictRecord } from "../records";
@@ -262,6 +263,7 @@ export function briefOf(
 	context: ExperimentVerbContext,
 	typedVariant: string,
 	reader: string | undefined,
+	diff: string[] = [],
 ): VerbAnswer {
 	const name = typedVariant.replace(/^v:/, "");
 	const variant = context.records.variants.get(name);
@@ -278,7 +280,9 @@ export function briefOf(
 		...(experiment ? [`good: ${experiment.mandate.good}`] : []),
 		`what changed:${variant.changes.length ? "" : " nothing (the baseline)"}`,
 		...variant.changes.map((change) => `  ${change.file}  ${change.change}`),
-		`why: ${variant.why ?? "not given"}`,
+		// fixes#D9 (v1-X9): the change itself, capped, read by lab/ and handed in
+		...diff.map((line) => `    ${line}`),
+		`why:${variant.why ?? "not given"}`,
 		"its replies:",
 		...replyLines(context, name, paths),
 		...(variant.parent
@@ -294,6 +298,9 @@ export function briefOf(
 	];
 	return {
 		...experimentAnswer(context, experiment?.id, lines.join("\n"), [
+			...(variant.changes.length
+				? [gbenchLine("show", `lab:${variant.lab}`, "--diff")]
+				: []),
 			"gbench show '@exp'",
 		]),
 		kind: "show",

@@ -5,7 +5,7 @@ import type {
 	GraphServingState,
 	InstanceState,
 } from "@graph-bench/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	isExperimentsMarked,
 	isLabPlace,
@@ -25,6 +25,11 @@ import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
 import { GraphScreen } from "./graph-screen";
+import {
+	type HistoryPlace,
+	historyKeyOf,
+	historyPlaceAtLoad,
+} from "./history-place";
 import { AddressField, GraphSwitcher } from "./keyboard-places";
 import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
 import { stateWords } from "./serving-state-words";
@@ -42,12 +47,17 @@ export function AppShell() {
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
 	const firstGraph = graphs.map((graph) => graph.graph_id).sort()[0];
-	const { page, rows, show, restore } = usePageAttention(liveSeq, firstGraph);
+	const [placeAtLoad] = useState(historyPlaceAtLoad);
+	const { page, rows, show, restore } = usePageAttention(
+		liveSeq,
+		firstGraph,
+		placeAtLoad?.address,
+	);
 	const experiments = useExperimentList(liveSeq);
 	const labPlace = labPlaceShown(page.shown, page.following);
 	const graphPlace =
 		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
-	const [tool, setTool] = usePageTool();
+	const [tool, setTool] = usePageTool(placeAtLoad?.tool);
 	const shown = useShownGraph({
 		place: graphPlace,
 		graphs,
@@ -76,7 +86,7 @@ export function AppShell() {
 	// Back and Forward move through the person's moves; following and the page's own moves replace the entry (D36).
 	useBrowserHistory<HistoryPlace>(
 		{ address: page.shown, tool },
-		JSON.stringify,
+		historyKeyOf,
 		!page.following,
 		(place) => {
 			if (place.address) restore(place.address);
@@ -92,6 +102,7 @@ export function AppShell() {
 		<div className="app" data-testid="app-shell">
 			<TopBar
 				state={lastState}
+				disconnected={disconnected}
 				address={[projectName, shownAddress].join("/")}
 				graphName={graphPlace?.graphId}
 				tool={tool}
@@ -99,7 +110,8 @@ export function AppShell() {
 				runPicker={
 					graphPlace && (
 						<RunPicker
-							graphId={graphPlace.graphId}
+							firstRun={shown.shownGraph?.firstRun}
+							reading={!shown.view.runsRead}
 							runs={shown.pickableRuns}
 							picked={shown.runName}
 							onPick={(run) => show({ graphId: graphPlace.graphId, run })}
@@ -133,7 +145,7 @@ export function AppShell() {
 				state={lastState}
 				experimentCount={experiments.experiments.length}
 				onLabs={labPlace !== undefined}
-				labsMarked={isExperimentsMarked(page)}
+				labsMarked={isExperimentsMarked(page) || isBudgetReached(experiments)}
 				onExperiments={() =>
 					show(
 						labPlace
@@ -200,6 +212,10 @@ export function AppShell() {
 	);
 }
 
+/** An experiment at its budget marks the Experiments entry as "with you" does, until `--end` (experience-fixes#D18). */
+const isBudgetReached = (list: ExperimentList): boolean =>
+	list.experiments.some((each) => each.state === "budget reached");
+
 /** The Experiments screen's first place: the open experiment first, else the newest, else the newest lab outside any (experiments#D35 (6)). */
 function firstPlaceOf(list: ExperimentList): LabPlace {
 	const experiment = list.experiments[0]?.id;
@@ -215,12 +231,6 @@ function labPlaceShown(
 ): LabPlace | undefined {
 	if (!shown || !isLabPlace(shown)) return undefined;
 	return following ? { lab: shown.lab, experiment: shown.experiment } : shown;
-}
-
-/** What one history entry restores (D36). */
-interface HistoryPlace {
-	address?: PageAddress;
-	tool: PageTool;
 }
 
 /** The footer sums the servers: all up, or how many are not (v2-F14, prototype p-states 3). */
@@ -263,6 +273,8 @@ const graphStateShort: Record<GraphServingState, string> = {
 
 function TopBar(props: {
 	state: InstanceState | null;
+	/** The bench no longer answers: a grey dot, "disconnected" in the follow slot (experience-fixes#D15). */
+	disconnected: boolean;
 	address: string;
 	following: boolean;
 	/** The `/` field, in place of the address while it is open. */
@@ -279,7 +291,10 @@ function TopBar(props: {
 	return (
 		<header className="tb">
 			<div className="inst" title={props.state?.project.folder}>
-				<span className="dot" />
+				<span
+					className={props.disconnected ? "dot off" : "dot"}
+					data-testid="bench-dot"
+				/>
 				<b data-testid="project-name">{projectName}</b>
 				{props.state && <span className="f">:{props.state.instance.port}</span>}
 			</div>
@@ -328,10 +343,12 @@ function TopBar(props: {
 				</div>
 			)}
 			<div
-				className={props.following ? "follow on" : "follow"}
+				className={
+					props.following && !props.disconnected ? "follow on" : "follow"
+				}
 				data-testid="follow-state"
 			>
-				{props.following ? "following" : "paused · f to follow"}
+				{followWordsOf(props.following, props.disconnected)}
 			</div>
 			<button
 				type="button"
@@ -343,6 +360,7 @@ function TopBar(props: {
 						: "switch to dark theme"
 				}
 				data-testid="theme-toggle"
+				data-keeps-following
 				onClick={(event) => {
 					props.onToggleTheme();
 					releaseFocusAfterPointer(event);
@@ -352,6 +370,12 @@ function TopBar(props: {
 			</button>
 		</header>
 	);
+}
+
+/** The follow slot: the view's own state, apart from the experiment's "paused by you" (experience-fixes#D14, #D15). */
+function followWordsOf(following: boolean, disconnected: boolean): string {
+	if (disconnected) return "disconnected";
+	return following ? "following" : "view held · f to follow";
 }
 
 function Sidebar(props: {
@@ -380,7 +404,7 @@ function Sidebar(props: {
 					<span
 						className="gmark new"
 						data-testid="experiments-mark"
-						title="an experiment waits for you, or a lab acted on while paused"
+						title="an experiment waits for you or reached its budget, or a lab acted on while the view was held"
 					/>
 				)}
 				<span className="c" data-testid="experiments-count">

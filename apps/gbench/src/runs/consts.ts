@@ -34,8 +34,6 @@ export const HISTORY_STATES_MAX = 200;
 export const RUN_START_LIMIT_MS = 15_000;
 /** The records' meta key, per server URL, of the last outside-runs poll (D19, R17). */
 export const OBSERVED_SINCE_KEY = "observed_since:";
-/** How deep an input schema is followed to build an example (R18). */
-export const SCHEMA_DEPTH_MOST = 8;
 /** The sprint that builds each later form of `show` (the roadmap: gb-cost-cache 4); none left after sprint 6 but the lens. */
 export const SPRINT_OF_FORM: Record<string, number> = {
 	lens: 4,
@@ -48,3 +46,5 @@ export const ACTIVITY_LOOKBACK = 2_000;
 export const SHOW_MAX_DEFAULT = 2_000;
 /** A join's replay arrives at once: a part this long after the one before is live again (calls#D3, T14). */
 export const REPLAY_GAP_MS = 250;
+/** The records folder's input skeletons, one per graph (fixes#D7). */
+export const EXAMPLES_DIR = "examples";

@@ -9,3 +9,7 @@ export const SERVER_WATCH_EVERY_MS = 1_000;
 /** The records' meta key of the last Activity seq the bare verb's brief covered (D23), and the most notices it lists. */
 export const LAST_BRIEF_SEQ = "last_brief_seq";
 export const BRIEF_NOTICES_MAX = 50;
+/** How deep an input schema is followed to build an example (R18). */
+export const SCHEMA_DEPTH_MOST = 8;
+/** How many of a graph's newest runs are read for an input to reuse (D16). */
+export const RECORDED_INPUTS_SCAN = 50;

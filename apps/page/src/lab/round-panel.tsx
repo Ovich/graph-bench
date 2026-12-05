@@ -10,7 +10,7 @@ import type {
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
 import { type ContextBlock, ContextBlocks } from "../calls";
-import { dollarsOf } from "../lib/amount-words";
+import { countOf, dollarsOf } from "../lib/amount-words";
 import { type DiffLine, lineDiffOf } from "../lib/line-diff";
 import { useReadJson } from "../lib/use-read-json";
 import { CallOfLab } from "./call-of-lab";
@@ -261,7 +261,7 @@ function ParametersCard(props: { context: LabContext }) {
 			<summary>
 				<b>Parameters</b>
 				<span className="f">
-					{entries.length} keys
+					{countOf(entries.length, "key")}
 					{props.context.missing.length > 0 &&
 						` · not sent: ${props.context.missing.join(", ")}`}
 				</span>
@@ -414,8 +414,8 @@ function Replies(props: {
 				/>
 				{find && (
 					<span className="findn" data-testid="replies-find-count">
-						{total} in {holding} of {shown.length}{" "}
-						{shown.length === 1 ? "try" : "tries"}
+						{countOf(total, "match", "matches")} in {holding} of{" "}
+						{countOf(shown.length, "try", "tries")}
 					</span>
 				)}
 				<button

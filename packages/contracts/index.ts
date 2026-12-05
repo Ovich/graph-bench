@@ -40,6 +40,8 @@ export interface VerbRequest {
 	inputText?: string;
 	/** `--value-file`, `--value -`: read by the CLI, unparsed. */
 	valueText?: string;
+	/** The command as the agent typed it, quoted to re-run, a file it named by its absolute path (fixes#D16); absent when it cannot run as printed. */
+	command?: string;
 }
 
 /** PD33's exit codes, one table for the CLI and every verb's handler (see-graph §9, c1-F10). */
@@ -124,6 +126,8 @@ export interface GraphState {
 	markSources?: number[];
 	/** How many runs the records hold for it, the sidebar's `3r` (calls#D22). */
 	runCount?: number;
+	/** Its first run as the CLI's `next:` says it, `--input '@example'` only when buildable (fixes#D7, v2-F4): the page shows it, never builds its own. */
+	firstRun?: string;
 }
 
 /** `GET /api/graphs/:graphId/structure`: `/assistants/{id}/graph?xray=1` as the server sends it, never stored (see-graph#D6). */
@@ -241,6 +245,8 @@ export interface ActivityRow {
 	command?: string;
 	/** The experiment an experiment's act names (experiments#D21). */
 	experiment?: ExperimentAct;
+	/** An event the verb row that follows already says (an attach's per-graph rows): Activity reads them as that verb's one line (experience-fixes#D16, v2-F2). */
+	saidByVerb?: true;
 	text: string;
 }
 

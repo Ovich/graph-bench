@@ -1,4 +1,13 @@
-// `next:` hints of the runs feature (D15); runnable lines are built by lib/command-lines.
+// `next:` lines of the runs feature (D15, fixes#D7, D10): built from the graph's state; runnable lines by lib/command-lines.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Cache } from "../cache";
+import { Discovery, inputSkeletonOf } from "../discovery";
+import { gbenchLine } from "../lib/command-lines";
+import type { VerbContext } from "../lib/verb-handler";
+import type { Records, RunRow } from "../records";
+import { EXAMPLES_DIR } from "./consts";
+import type { FolderRuns } from "./folder-runs";
 
 /** D15, v1-F3: JSON goes through a file; the line is a hint (it starts with words), its path the agent's to choose. */
 export function fileHint(
@@ -6,4 +15,64 @@ export function fileHint(
 	fileFlag: "--input-file" | "--value-file",
 ): string {
 	return `give JSON from a file: gbench ${verbAndTarget} ${fileFlag} <path>`;
+}
+
+/** A graph's first run (fixes#D7): `--input '@example'` only when its example is buildable, else the skeleton's verb. */
+export const firstRunLineOf = (
+	runs: FolderRuns,
+	graphId: string,
+): Promise<string> =>
+	Discovery.firstRunLine(runs.discovery, runs.records, graphId);
+
+/** The skeleton's file under the records folder (fixes#D7): written once, an existing one kept with the agent's edits. */
+export interface SkeletonFile {
+	path: string;
+	kept: boolean;
+	text: string;
+	skeleton: unknown;
+	required: string[];
+}
+
+export function skeletonFileOf(
+	context: VerbContext<Records>,
+	graphId: string,
+	schema: unknown,
+): SkeletonFile {
+	const { skeleton, required } = inputSkeletonOf(schema);
+	const folder = join(context.records.project.recordsFolder, EXAMPLES_DIR);
+	const path = join(folder, `${graphId}.json`);
+	if (existsSync(path)) {
+		const text = readFileSync(path, "utf8");
+		return { path, kept: true, text, skeleton, required };
+	}
+	const text = `${JSON.stringify(skeleton, null, 2)}\n`;
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(path, text);
+	return { path, kept: false, text, skeleton, required };
+}
+
+/** What an ended run's line says of its cache (fixes#D12): its share read when its calls carry markers; the lens when any call wrote or read. */
+export interface CacheEnd {
+	words: string;
+	next: string[];
+}
+
+export const NO_CACHE_END: CacheEnd = { words: "", next: [] };
+
+export function cacheEndOf(
+	context: VerbContext<Records>,
+	row: RunRow,
+): CacheEnd {
+	const cache = Cache.ofRun(context, row);
+	const marked = cache.calls.some((call) => call.markers.length > 0);
+	const touched = cache.read > 0 || cache.written > 0;
+	return {
+		words:
+			marked && cache.share !== null
+				? ` · cache ${Math.round(cache.share * 100)}% read`
+				: "",
+		next: touched
+			? [gbenchLine("show", `${row.graphId}/${row.name}`, "--cache")]
+			: [],
+	};
 }

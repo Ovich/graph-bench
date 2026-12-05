@@ -5,8 +5,14 @@ import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
 import { Instance, SERVE_VERB, serveInstance } from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
+import { typedCommandLine } from "./lib/command-lines";
 import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
-import { type ParsedCommand, parseCommand, usageText } from "./lib/verb-table";
+import {
+	type ParsedCommand,
+	parseCommand,
+	usageText,
+	verbHelpText,
+} from "./lib/verb-table";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
 const INPUT_ALIASES = ["@example", "@last"];
@@ -98,8 +104,8 @@ function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 		: entry.sprint !== undefined
 			? `${entry.usage}\nnot yet: sprint ${entry.sprint}`
 			: entry.verb === "experiment"
-				? `${entry.usage}\n${MANDATE_EXAMPLE}`
-				: entry.usage;
+				? `${verbHelpText(entry)}\n${MANDATE_EXAMPLE}`
+				: verbHelpText(entry);
 	return {
 		kind: "help",
 		address,
@@ -144,11 +150,13 @@ async function instanceAnswer(
 	command: ParsedCommand,
 	folder: string,
 	address: string,
+	typed: string[],
 ): Promise<VerbAnswer> {
 	const verb = command.entry.answeredBy;
 	if (!verb) throw new Error(`${command.entry.verb} is not the instance's`);
 	const flags = { ...command.flags };
 	delete flags.json;
+	delete flags.pretty;
 	try {
 		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--mandate` (experiments#D10)
 		const patch = flags.patch ?? flags.mandate;
@@ -165,6 +173,9 @@ async function instanceAnswer(
 					: await givenText(flags, "input", INPUT_ALIASES),
 			valueText: await givenText(flags, "value", []),
 		};
+		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
+		const typedLine = typedCommandLine(typed, folder);
+		if (typedLine) request.command = typedLine;
 		return await Instance.call(folder, verb, request);
 	} catch (error) {
 		if (!(error instanceof UnreadableGivenFile)) throw error;
@@ -190,7 +201,7 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 			`not yet: sprint ${entry.sprint}`,
 			["gbench doctor"],
 		);
-	if (entry.answeredBy) return instanceAnswer(command, folder, address);
+	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "doctor")
 		return doctorAnswer(
 			folder,
@@ -231,5 +242,5 @@ if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else {
 	const answer = await answerOf(typed, process.cwd()).catch(failedAnswer);
-	printAnswer(answer, typed.includes("--json"), ["gbench", ...typed].join(" "));
+	printAnswer(answer, typed);
 }

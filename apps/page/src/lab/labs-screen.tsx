@@ -1,6 +1,7 @@
 // The Experiments screen's labs (call-labs#D26, prototype v17 minus its experiment parts): the picker, the lab's head,
 // the rounds timeline and a round's panel. Read-only: the page never sends (PD12).
 import {
+	type ExperimentSummary,
 	type LabDetail,
 	type LabList,
 	type LabRound,
@@ -8,6 +9,7 @@ import {
 	matchWordsOf,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
+import { dollarsOf } from "../lib/amount-words";
 import { useReadJson } from "../lib/use-read-json";
 import { CallOfLab } from "./call-of-lab";
 import { RoundPanel } from "./round-panel";
@@ -28,6 +30,8 @@ export interface LabsScreenProps {
 	onOpenCall: (address: string) => void;
 	/** The Experiments screen's picker (experiments#D35 (6)), in place of the labs' own. */
 	picker?: ReactNode;
+	/** The project's open experiment, if any: the head's words and the empty panel follow it (experience-fixes#D16, v2-X8). */
+	openExperiment?: ExperimentSummary;
 }
 
 /** The project's labs, newest first, re-read at each live seq: the sidebar's count and the picker. */
@@ -87,6 +91,7 @@ export function LabsScreen(props: LabsScreenProps) {
 				onPickLab={props.onPickLab}
 				onOpenCall={props.onOpenCall}
 				picker={props.picker}
+				openExperiment={props.openExperiment}
 			/>
 			<div className="labcols">
 				<RoundsTimeline
@@ -105,7 +110,7 @@ export function LabsScreen(props: LabsScreenProps) {
 						onOpenCall={props.onOpenCall}
 					/>
 				) : (
-					<NoRoundYet lab={lab} />
+					<NoRoundYet lab={lab} openExperiment={props.openExperiment} />
 				)}
 			</div>
 		</div>
@@ -118,6 +123,7 @@ function LabHead(props: {
 	onPickLab: (name: string) => void;
 	onOpenCall: (address: string) => void;
 	picker?: ReactNode;
+	openExperiment?: ExperimentSummary;
 }) {
 	const { lab } = props;
 	return (
@@ -142,8 +148,9 @@ function LabHead(props: {
 			</span>
 			<span className="grow" />
 			{/* Sprint 5's lab budget is gone: an experiment's mandate holds the budget (experiments#D12). */}
-			<span className="labbud" data-testid="lab-no-experiment">
-				no experiment: the baseline's 3 free tries and asks
+			<span className="labbud" data-testid="lab-standing">
+				{labStandingWordsOf(lab, props.openExperiment)} · spent{" "}
+				<span data-testid="lab-spent">{dollarsOf(lab.spent)}</span>
 			</span>
 			{lab.error && (
 				<div className="labfailed" data-testid="lab-failed">
@@ -199,10 +206,34 @@ function LabPicker(props: {
 	);
 }
 
-function NoRoundYet(props: { lab: LabDetail }) {
+/** What the lab may send now, said per case: refused (no baseline), under the open experiment, its budget reached, or its free tries (v2-X8). */
+function labStandingWordsOf(
+	lab: LabDetail,
+	openExperiment: ExperimentSummary | undefined,
+): string {
+	if (openExperiment?.state === "budget reached")
+		return `${openExperiment.id}'s budget reached: the agent ends it (gbench experiment --end); a larger budget is a new experiment`;
+	if (openExperiment?.state === "proposed")
+		return `${openExperiment.id} proposed: sends wait for the person's yes`;
+	if (openExperiment)
+		return `${openExperiment.id} open: the lab's sends go under it`;
+	if (lab.error) return "refused: no baseline, sends wait for an experiment";
+	return "no experiment: the baseline's 3 free tries and asks";
+}
+
+function NoRoundYet(props: {
+	lab: LabDetail;
+	openExperiment?: ExperimentSummary;
+}) {
 	return (
 		<div className="empty" data-testid="lab-no-round">
-			{props.lab.source.from === "new" ? (
+			{props.openExperiment?.state === "budget reached" ? (
+				<>
+					No round yet. The open experiment's budget is reached: the agent ends
+					it, <span className="m mono">gbench experiment --end</span>, and a
+					larger budget is a new experiment.
+				</>
+			) : props.lab.source.from === "new" ? (
 				<>
 					No round yet. The agent writes{" "}
 					<span className="m mono">messages[0].content[0].user.md</span>, then

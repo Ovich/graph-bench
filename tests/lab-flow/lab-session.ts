@@ -1,5 +1,5 @@
 // What each lab flow test stands on (call-labs#D29, §6): sprint 4's gbench session beside the examples served
-// against their stand-in, the bench's own client pointed at the stand-in by ANTHROPIC_BASE_URL with the placeholder
+// against their stand-in, the bench's own client pointed at the stand-in by GBENCH_ANTHROPIC_BASE_URL with the placeholder
 // key. Skipped without GBENCH_STUB; refused, never run, when the base URL is not a loopback address, so no key in
 // the shell ever reaches the real API.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -40,8 +40,8 @@ export function stubBaseUrl(): string {
  */
 export function labSession() {
 	if (process.env.GBENCH_STUB) {
-		process.env.ANTHROPIC_BASE_URL = stubBaseUrl();
-		process.env.ANTHROPIC_API_KEY = "stub-not-a-key";
+		process.env.GBENCH_ANTHROPIC_BASE_URL = stubBaseUrl();
+		process.env.GBENCH_ANTHROPIC_API_KEY = "stub-not-a-key";
 	}
 	return gbenchSession();
 }

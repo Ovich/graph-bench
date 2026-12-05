@@ -12,6 +12,8 @@ export type OpenedCall =
 
 export interface RunCalls {
 	rows: CallRow[];
+	/** The shown run's rows are read; until then `rows` is empty, never another run's (experience-fixes#D13). */
+	rowsRead: boolean;
 	/** The opened call; absent when none is opened. */
 	opened?: OpenedCall;
 }
@@ -30,7 +32,8 @@ export function useRunCalls(
 	callNumber: string | undefined,
 	liveSeq: number,
 ): RunCalls {
-	const [rows, setRows] = useState<CallRow[]>([]);
+	const [read, setRead] = useState<{ key: string; rows: CallRow[] }>();
+	const rowsKey = graphId && runName ? `${graphId}/${runName}` : undefined;
 	const [opened, setOpened] = useState<
 		{ key: string; call: OpenedCall } | undefined
 	>(undefined);
@@ -42,13 +45,11 @@ export function useRunCalls(
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the list again (see-graph#D25).
 	useEffect(() => {
-		if (!graphId || !runName) {
-			setRows([]);
-			return;
-		}
+		if (!graphId || !runName || !rowsKey) return;
 		let current = true;
 		readJson<CallRow[]>(callsPathOf(graphId, runName)).then((reading) => {
-			if (current && "value" in reading) setRows(reading.value);
+			if (current && "value" in reading)
+				setRead({ key: rowsKey, rows: reading.value });
 		});
 		return () => {
 			current = false;
@@ -85,9 +86,12 @@ export function useRunCalls(
 		};
 	}, [openedKey, liveSeq, retry]);
 
-	if (!openedKey) return { rows };
+	const rowsRead = rowsKey !== undefined && read?.key === rowsKey;
+	const rows = rowsRead && read ? read.rows : [];
+	if (!openedKey) return { rows, rowsRead };
 	return {
 		rows,
+		rowsRead,
 		opened: opened?.key === openedKey ? opened.call : { reading: "pending" },
 	};
 }

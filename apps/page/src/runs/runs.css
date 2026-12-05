@@ -47,6 +47,9 @@
 	font: 12px var(--sans);
 	color: var(--mute);
 }
+.run-picker.none {
+	gap: 4px;
+}
 .run-button {
 	display: inline-flex;
 	align-items: baseline;

@@ -7,7 +7,8 @@ import {
 	matchWordsOf,
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
-import { dollarsOf } from "../lib/amount-words";
+import { DenseDollars } from "../lib/dense-dollars";
+import { localTimeOf } from "../lib/local-time";
 import { differsWordsOf, dotWordsOf } from "./experiment-words";
 
 /** A round's key on the page, `<variant>#<round>`, as the labs' timeline keys it. */
@@ -15,12 +16,7 @@ export const experimentRoundKeyOf = (
 	round: Pick<ExperimentRound, "variant" | "round">,
 ): string => `${round.variant}#${round.round}`;
 
-const timeOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], {
-		hour12: false,
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+const timeOf = (iso: string) => localTimeOf(iso, "minutes");
 
 function CallHeader(props: {
 	group: ExperimentCallRounds;
@@ -103,7 +99,9 @@ export function ExperimentRounds(props: {
 									<span className="tlt">
 										{round.tryCount} {round.tryCount === 1 ? "try" : "tries"}
 									</span>
-									<span className="tlc">{dollarsOf(round.cost)}</span>
+									<span className="tlc">
+										<DenseDollars dollars={round.cost} />
+									</span>
 								</button>
 							);
 						})}

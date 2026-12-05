@@ -55,6 +55,7 @@ export function gbenchSession() {
 		used = true;
 		const verb = Bun.spawn(["bun", mainScript, ...args], {
 			cwd: folder,
+			windowsHide: true,
 			env,
 			timeout: VERB_LIMIT_MS,
 			stdout: "pipe",

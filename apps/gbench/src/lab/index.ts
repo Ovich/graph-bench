@@ -6,12 +6,19 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { contextCopyOf, copiedUpTo, foundWords } from "./context-copy";
+import { BRIEF_DIFF_LINES } from "./consts";
+import {
+	contextCopyOf,
+	copiedUpTo,
+	copyOutLine,
+	foundWords,
+} from "./context-copy";
 import type { LabContext, LabReadContext } from "./lab-context";
+import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
 import { labDetail, labList, labsOfCall, variantContext } from "./lab-reads";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
-import { type LabShowOptions, labShownFor } from "./lab-show";
+import { type LabShowOptions, labShownFor, variantDiffLines } from "./lab-show";
 
 export { labLinkedBy } from "./lab-addresses";
 export type { LabContext, LabReadContext } from "./lab-context";
@@ -24,8 +31,17 @@ function numberOf(value: string | boolean | undefined): number | undefined {
 }
 
 /** `gbench lab <call|v:variant> --as <name>`, `gbench lab --new <name> [--from <call>]`. */
-export const labVerb: VerbHandler<Records> = async (context, request) =>
-	openedLab(context, request.args[0], request.flags);
+export const labVerb: VerbHandler<Records> = async (context, request) => {
+	const opened = openedLab(context, request.args[0], request.flags);
+	const lab = (opened.data as { lab?: unknown }).lab;
+	if (opened.exit !== 0 || typeof lab !== "string") return opened;
+	const resend = resendNextLines(context, lab);
+	return {
+		...opened,
+		text: resend.hint ? `${opened.text}\n${resend.hint}` : opened.text,
+		next: [...resend.next, ...opened.next],
+	};
+};
 
 /** `gbench resend <lab|v:variant> [--n 3] …`, `gbench resend v:<variant>/t:<n> --ask '…'`. */
 export const resendVerb: VerbHandler<Records> = async (context, request) => {
@@ -90,6 +106,11 @@ export const Lab = {
 	show,
 	/** `show '<call>:<block>' --up-to [--check] [--out f]` (PD35). */
 	copyUpTo: copiedUpTo,
+	/** A copy's `--out` line under the records folder (fixes#D9). */
+	copyOutLine,
+	/** A variant's change as a capped diff, for its brief (fixes#D9). */
+	diffLines: (context: LabContext, variant: string): string[] =>
+		variantDiffLines(context, variant, BRIEF_DIFF_LINES),
 	/** `show '<call>[:<block>]' --find 'words'`. */
 	find: foundWords,
 	/** The read API (call-labs#D25). */

@@ -23,3 +23,27 @@ export function percentOf(share: number | null | undefined): string {
 	if (share === null || share === undefined) return MISSING;
 	return `${Math.round(share * 100)}%`;
 }
+
+/** The smallest amount a dense place (a table row, the strip) writes as digits; below it "< $0.0001" (experience-fixes#D16). */
+const DENSE_FLOOR_DOLLARS = 0.0001;
+
+/** Dollars in a dense place: under $0.0001 "< $0.0001", the exact amount kept for its tooltip; heads and budget lines keep `dollarsOf` (G4-D18). */
+export function denseDollarsOf(dollars: number | null | undefined): {
+	shown: string;
+	exact?: string;
+} {
+	if (dollars === null || dollars === undefined || dollars === 0)
+		return { shown: dollarsOf(dollars) };
+	if (dollars < DENSE_FLOOR_DOLLARS)
+		return { shown: `< $${DENSE_FLOOR_DOLLARS}`, exact: dollarsOf(dollars) };
+	return { shown: dollarsOf(dollars), exact: dollarsOf(dollars) };
+}
+
+/** "1 call", "2 calls": a count and its noun, singular at one (experience-fixes#D16). */
+export function countOf(
+	count: number,
+	singular: string,
+	plural = `${singular}s`,
+): string {
+	return `${count} ${count === 1 ? singular : plural}`;
+}
