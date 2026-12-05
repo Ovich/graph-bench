@@ -396,3 +396,21 @@ test("a messages state's skeleton is one user message to write, never the schema
 		remaining_steps: 0,
 	});
 });
+
+test("PowerShell-special words are quoted; a word no quoting runs gives no line (w3-R3, R9)", () => {
+	expect(
+		sendLineAfterDry([
+			"resend",
+			"warm",
+			"--set",
+			"params.json:stop_sequences=a,b",
+			"--dry",
+		]),
+	).toBe("gbench resend warm --set 'params.json:stop_sequences=a,b'");
+	expect(sendLineAfterDry(["resend", "warm", "--why", "50%", "--dry"])).toBe(
+		"gbench resend warm --why '50%'",
+	);
+	expect(
+		sendLineAfterDry(["resend", "warm", "--why", "it's $5", "--dry"]),
+	).toBeUndefined();
+});

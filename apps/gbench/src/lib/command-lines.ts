@@ -1,7 +1,8 @@
 // `gbench` command lines that run as printed in sh, PowerShell 7 and Windows PowerShell 5.1 (D15, fixes#D1, D10).
 
 /** A word that needs no quote in any of the three shells. */
-const BARE_WORD = /^[\w./:,=+%-]+$/;
+// `,` makes an array and `%` is ForEach-Object in PowerShell: both quoted (w3-R3)
+const BARE_WORD = /^[\w./:=+-]+$/;
 /** What a double-quoted word would still expand or break on in one of the shells. */
 const DOUBLE_QUOTE_UNSAFE = /[$`"\\!]/;
 
