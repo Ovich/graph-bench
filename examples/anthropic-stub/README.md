@@ -39,9 +39,10 @@ LANGSMITH_TRACING=false
 ## What it answers, in this order
 
 1. A user text holding `refuse this call`: 400 `invalid_request_error`.
-2. More than four `cache_control` blocks: 400 `invalid_request_error`, "A maximum of 4 blocks with cache_control may be provided. Found 5."; a `ttl: "1h"` marker after a 5 min one: 400, "<path>.cache_control.ttl: a ttl='1h' cache_control block must not come after a ttl='5m' cache_control block. Note that blocks are processed in the following order: `tools`, `system`, `messages`." (the API's own words).
-3. A request carrying tools whose last message is a user's text: `tool_use` of the first tool, input `{"text": <that text>}`, `stop_reason` `tool_use`.
-4. Otherwise a six-token text, `stop_reason` `end_turn`.
+2. An empty text block (`{"type":"text","text":""}`) in `system` or in a message: 400 `invalid_request_error`, "system: text content blocks must be non-empty" or "messages: text content blocks must be non-empty" (the API's own words).
+3. More than four `cache_control` blocks: 400 `invalid_request_error`, "A maximum of 4 blocks with cache_control may be provided. Found 5."; a `ttl: "1h"` marker after a 5 min one: 400, "<path>.cache_control.ttl: a ttl='1h' cache_control block must not come after a ttl='5m' cache_control block. Note that blocks are processed in the following order: `tools`, `system`, `messages`." (the API's own words).
+4. A request carrying tools whose last message is a user's text: `tool_use` of the first tool, input `{"text": <that text>}`, `stop_reason` `tool_use`.
+5. Otherwise a six-token text, `stop_reason` `end_turn`.
 
 Streamed when the request asks.
 

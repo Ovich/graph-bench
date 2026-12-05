@@ -138,3 +138,41 @@ test("a send without the call's tools counts less by the tools' tokens, and the 
 	expect(lines.at(-2).tools).toEqual([tool]);
 	expect(lines.at(-1).tools).toBeNull();
 });
+
+test("an empty text block in system or in a message is refused in the API's words (D38)", async () => {
+	const refusalOf = async (request: object) => {
+		const answer = await fetch(`${base}/v1/messages`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				model: "claude-haiku-5-5",
+				max_tokens: 16,
+				...request,
+			}),
+			signal: AbortSignal.timeout(10_000),
+		});
+		return { status: answer.status, error: (await answer.json()).error };
+	};
+	const empty = { type: "text", text: "" };
+	expect(
+		await refusalOf({
+			system: [empty],
+			messages: [{ role: "user", content: "hi" }],
+		}),
+	).toEqual({
+		status: 400,
+		error: {
+			type: "invalid_request_error",
+			message: "system: text content blocks must be non-empty",
+		},
+	});
+	expect(
+		await refusalOf({ messages: [{ role: "user", content: [empty] }] }),
+	).toEqual({
+		status: 400,
+		error: {
+			type: "invalid_request_error",
+			message: "messages: text content blocks must be non-empty",
+		},
+	});
+});

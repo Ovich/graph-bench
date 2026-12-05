@@ -3,7 +3,8 @@
 // ANTHROPIC_API_KEY=stub-not-a-key, so they make model calls with no key. graph-bench never knows it exists: it is the
 // examples' own, and it reads nothing of the workspace.
 //
-// Answers, in this order: a user text holding "refuse this call" -> 400 invalid_request_error; more than four
+// Answers, in this order: a user text holding "refuse this call" -> 400 invalid_request_error; an empty text block
+// in system or messages -> 400 with the API's words (call-labs#D38); more than four
 // cache_control blocks, or a 1 h marker after a 5 min one -> 400 with the API's own words; a request carrying tools
 // whose last message is a user's text -> tool_use of the first tool, input {"text": <that text>}; otherwise a short text.
 //
@@ -97,10 +98,20 @@ const markerRefusalOf = (blocks) => {
   return `${lateHour.path}.cache_control.ttl: a ttl='1h' cache_control block must not come after a ttl='5m' cache_control block. Note that blocks are processed in the following order: \`tools\`, \`system\`, \`messages\`.`;
 };
 
+/** The API's refusal of an empty text block (D38), in its own words, or null. */
+const emptyTextRefusalOf = (request) => {
+  const isEmptyText = (block) => block?.type === "text" && block.text === "";
+  if (Array.isArray(request.system) && request.system.some(isEmptyText)) return "system: text content blocks must be non-empty";
+  const inMessages = (request.messages ?? []).some((message) => Array.isArray(message.content) && message.content.some(isEmptyText));
+  return inMessages ? "messages: text content blocks must be non-empty" : null;
+};
+
 const answerOf = (request, blocks) => {
   if (userTextsOf(request).some((text) => text.includes(REFUSAL_PHRASE))) {
     return { kind: "refusal", message: `The stand-in refuses a request holding "${REFUSAL_PHRASE}".` };
   }
+  const emptyText = emptyTextRefusalOf(request);
+  if (emptyText) return { kind: "refusal", message: emptyText };
   const markerRefusal = markerRefusalOf(blocks);
   if (markerRefusal) return { kind: "refusal", message: markerRefusal };
   const userText = lastUserTextOf(request);
