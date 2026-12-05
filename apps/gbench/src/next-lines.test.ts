@@ -11,7 +11,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { attachVerb, Discovery, inputSkeletonOf } from "./discovery";
-import { hasMessagesField } from "./discovery/graph-input";
+import { hasMessagesField, placeholderPathOf } from "./discovery/graph-input";
 import { Experiment, experimentVerb, verdictVerb } from "./experiment";
 import { Lab, labVerb, resendVerb } from "./lab";
 import { BENCH_KEY_VARIABLE } from "./lab/anthropic-endpoint";
@@ -24,7 +24,7 @@ import {
 } from "./lib/command-lines";
 import { parseCommand } from "./lib/verb-table";
 import { Records } from "./records";
-import { showVerb } from "./runs";
+import { runVerb, showVerb } from "./runs";
 import { startedByOf } from "./runs/run-starters";
 
 const clock = () => new Date("2026-12-05T10:00:00Z");
@@ -478,6 +478,44 @@ test("a messages state with no required field is not buildable: the skeleton, ne
 	expect(inputSkeletonOf(agentJs).skeleton).toEqual({
 		messages: [{ role: "user", content: "<write the message>" }],
 	});
+});
+
+test("a skeleton's placeholder is found where it sits; real text in angle brackets passes (first-release#D29)", () => {
+	expect(
+		placeholderPathOf({
+			messages: [{ role: "user", content: "<write the message>" }],
+		}),
+	).toBe("messages[0].content");
+	expect(placeholderPathOf({ topic: "<topic>", steps: 0 })).toBe("topic");
+	expect(
+		placeholderPathOf({
+			messages: [{ role: "user", content: "<html>" }],
+			topic: "<html>",
+		}),
+	).toBeUndefined();
+});
+
+test("run refuses an input still holding a skeleton's placeholder: exit 2, its path named (first-release#D29)", async () => {
+	const context = project();
+	context.records.graphs.upsert({
+		graphId: GRAPH,
+		url: "http://localhost:1",
+		language: "python",
+		state: "up",
+	});
+	const answer = await runVerb(
+		context,
+		request(
+			"run",
+			[GRAPH],
+			{},
+			'{"messages":[{"role":"user","content":"<write the message>"}]}',
+		),
+	);
+	expect(answer.exit).toBe(EXIT.refused);
+	expect(answer.text).toContain("messages[0].content");
+	expect(answer.next[0]).toContain(`gbench run ${GRAPH} --input-file <path>`);
+	context.records.close();
 });
 
 test("a peer that filed reads its brief with no filing hint (v1-F2)", async () => {

@@ -59,7 +59,7 @@ function open(
 }
 
 export type { InputExample, InputSkeleton } from "./graph-input";
-export { inputSkeletonOf } from "./graph-input";
+export { inputSkeletonOf, placeholderPathOf } from "./graph-input";
 
 export const Discovery = {
 	/** The graph's first-run line without the network, for the read API (fixes#D7, v2-F4). */

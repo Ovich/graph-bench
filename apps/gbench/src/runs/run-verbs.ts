@@ -9,7 +9,7 @@ import {
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
 import { Cost, costText } from "../cost";
-import { Discovery, type InputExample } from "../discovery";
+import { Discovery, type InputExample, placeholderPathOf } from "../discovery";
 import { Experiment } from "../experiment";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -41,6 +41,7 @@ import {
 	fileHint,
 	firstRunLineOf,
 	NO_CACHE_END,
+	writeFirstHint,
 } from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
@@ -91,7 +92,11 @@ function unreachableAnswer(
 	);
 }
 
-/** The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). */
+/**
+ * The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). What the agent wrote is
+ * refused while it still holds a skeleton's placeholder (first-release#D29); `@example` (the schema's defaults) and
+ * `@last` (an input already run) are not checked.
+ */
 async function inputOf(
 	runs: FolderRuns,
 	graphId: string,
@@ -130,12 +135,19 @@ async function inputOf(
 				};
 	}
 	const parsed = jsonOf(typed);
-	return parsed.ok
+	if (!parsed.ok)
+		return {
+			ok: false,
+			why: `the input is not JSON: ${parsed.why}`,
+			next: [fileHint(`run ${graphId}`, "--input-file")],
+		};
+	const placeholder = placeholderPathOf(parsed.value);
+	return placeholder === undefined
 		? parsed
 		: {
 				ok: false,
-				why: `the input is not JSON: ${parsed.why}`,
-				next: [fileHint(`run ${graphId}`, "--input-file")],
+				why: `the input still holds the skeleton's placeholder at ${placeholder}: write its value first`,
+				next: [writeFirstHint(graphId, placeholder)],
 			};
 }
 

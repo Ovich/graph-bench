@@ -105,6 +105,42 @@ export function exampleFromSchema(schema: unknown): unknown {
 /** What the agent writes into a messages state's first message (fixes#D7). */
 const MESSAGE_PLACEHOLDER = "<write the message>";
 
+/** What the agent writes into a required string field `name` (fixes#D7). */
+const fieldPlaceholder = (name: string): string => `<${name}>`;
+
+/**
+ * Where an input still holds a skeleton's placeholder (first-release#D29), as a path (`messages[0].content`), else
+ * undefined: a string equal to the message placeholder, or to `<k>` under its own key `k`; never a looser pattern.
+ */
+export function placeholderPathOf(
+	input: unknown,
+	path = "",
+	key?: string,
+): string | undefined {
+	if (typeof input === "string")
+		return input === MESSAGE_PLACEHOLDER ||
+			(key !== undefined && input === fieldPlaceholder(key))
+			? path || "the input"
+			: undefined;
+	if (Array.isArray(input)) {
+		for (const [at, each] of input.entries()) {
+			const found = placeholderPathOf(each, `${path}[${at}]`);
+			if (found !== undefined) return found;
+		}
+		return undefined;
+	}
+	if (input === null || typeof input !== "object") return undefined;
+	for (const [name, each] of Object.entries(input)) {
+		const found = placeholderPathOf(
+			each,
+			path ? `${path}.${name}` : name,
+			name,
+		);
+		if (found !== undefined) return found;
+	}
+	return undefined;
+}
+
 /** A typed placeholder for a required field the agent fills. */
 function placeholderOf(name: string, schema: JsonSchema): unknown {
 	const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
@@ -119,7 +155,7 @@ function placeholderOf(name: string, schema: JsonSchema): unknown {
 		case "object":
 			return {};
 		default:
-			return `<${name}>`;
+			return fieldPlaceholder(name);
 	}
 }
 
