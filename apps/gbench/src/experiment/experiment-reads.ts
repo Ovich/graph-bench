@@ -221,6 +221,21 @@ export function briefOf(
 	};
 }
 
+/** `show v:<variant>`'s verdicts section (D16, D18), blind `--by` a peer that has not filed. */
+export function verdictSectionOf(
+	context: ExperimentContext,
+	variant: string,
+	reader: string | undefined,
+): string[] {
+	const verdicts = context.records.verdicts.ofVariant(variant);
+	const visible = visibleVerdicts(verdicts, reader);
+	if (visible === "hidden") return ["verdicts: hidden until you file yours"];
+	return [
+		`verdicts:${visible.length ? "" : " none yet"}`,
+		...visible.map(verdictLine),
+	];
+}
+
 // ---------- the read API (D34) ----------
 
 const verdictOfRecord = (verdict: VerdictRecord): ExperimentVerdict => ({

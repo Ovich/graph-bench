@@ -236,3 +236,24 @@ test("a peer reads --by blind until it files, then sees every verdict", async ()
 		"loses a fact",
 	);
 });
+
+test("show v:<variant>'s verdicts are hidden --by a peer until it files, then shown", async () => {
+	const project = projectWith("at-end");
+	await openAgreed(project);
+	sendRound(project, "w-2");
+	await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "drop", "loses a fact"]),
+	);
+	const section = () =>
+		Experiment.verdicts(project.context, "w-2", "editor").join("\n");
+	expect(section()).not.toContain("loses a fact");
+	expect(
+		Experiment.verdicts(project.context, "w-2", undefined).join("\n"),
+	).toContain("loses a fact");
+	await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "keep", "terse enough"], { by: "editor" }),
+	);
+	expect(section()).toContain("loses a fact");
+});

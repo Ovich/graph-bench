@@ -13,6 +13,7 @@ import {
 	experimentDetail,
 	experimentList,
 	shownExperiment,
+	verdictSectionOf,
 } from "./experiment-reads";
 import type { ExperimentContext } from "./experiment-rounds";
 import { shownStateOf, spendWords, stateWords } from "./experiment-state";
@@ -124,6 +125,8 @@ export const Experiment = {
 	wait,
 	show: shownExperiment,
 	brief: briefOf,
+	/** `show v:<variant>`'s verdicts section. */
+	verdicts: verdictSectionOf,
 	briefLine,
 	withYou,
 	/** A send's spend line under the open experiment (D14), none without one. */
