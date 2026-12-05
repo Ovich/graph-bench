@@ -14,7 +14,13 @@ import {
 	snapshotOf,
 	type WrittenBody,
 } from "./lab-files";
-import { readBody, readFiles, readIndex, writeLab } from "./lab-folder";
+import {
+	readBody,
+	readFiles,
+	readIndex,
+	writeFiles,
+	writeLab,
+} from "./lab-folder";
 import { fileBlocksOf } from "./lab-reads";
 import { splicedBody } from "./request-body";
 
@@ -202,4 +208,33 @@ test("a dropped key takes its blocks' spans with it, so what is stored is what i
 	expect(sent.spans.map((span) => span.address)).toEqual([
 		"messages[0].content[0]",
 	]);
+});
+
+test("a block type the server sent never leaves the lab's folder: a plain word or `block` (SECURITY.md)", () => {
+	const block = JSON.stringify({ type: "/../../x", hooks: {} });
+	const head =
+		'{"model":"m","max_tokens":1,"messages":[{"role":"user","content":[';
+	const body = Buffer.from(`${head}${block}]}]}`, "utf8");
+	const start = Buffer.byteLength(head);
+	const spans: Span[] = [
+		{
+			address: "messages[0].content[0]",
+			role: "user",
+			type: "/../../x",
+			start,
+			end: start + Buffer.byteLength(block),
+			wasString: false,
+		},
+	];
+	const files = filesOfBody({ body, spans });
+	expect(Object.keys(files)).toContain("messages[0].content[0].block.json");
+	expect(Object.keys(files).some((file) => file.includes("/"))).toBe(false);
+	const folder = join(mkdtempSync(join(tmpdir(), "gbench-lab-type-")), "lab");
+	writeLab(folder, { body, spans, files }, { language: "python" });
+	expect(readFiles(folder, readIndex(folder)).ignored).toEqual([]);
+	// a name that would leave the folder is refused, written or read
+	expect(() => writeFiles(folder, { "../../x.json": "{}" })).toThrow();
+	expect(() =>
+		readFiles(folder, { ...readIndex(folder), files: ["../x.json"] }),
+	).toThrow();
 });

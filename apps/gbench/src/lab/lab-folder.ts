@@ -7,7 +7,7 @@ import {
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { LAB_DIR } from "./consts";
 import type { LabFiles, WrittenBody } from "./lab-files";
 import type { BlockSpan } from "./request-body";
@@ -99,10 +99,19 @@ export function writeLab(
 	});
 }
 
+/** A lab file's path, refused when it would leave the lab's folder (SECURITY.md: a name is the server's words). */
+function pathInLab(folder: string, file: string): string {
+	const path = join(folder, file);
+	const inside = relative(folder, path);
+	if (inside === "" || inside.startsWith("..") || isAbsolute(inside))
+		throw new Error(`${file}: not a file of the lab's folder`);
+	return path;
+}
+
 /** Files written as raw bytes, no newline translation (#1114). */
 export function writeFiles(folder: string, files: LabFiles): void {
 	for (const [file, text] of Object.entries(files))
-		writeFileSync(join(folder, file), Buffer.from(text, "utf8"));
+		writeFileSync(pathInLab(folder, file), Buffer.from(text, "utf8"));
 }
 
 /** The bench's files as they are now, and the others in the folder, named once ("ignored: notes.txt"). */
@@ -112,7 +121,7 @@ export function readFiles(
 ): { files: LabFiles; ignored: string[] } {
 	const files: LabFiles = {};
 	for (const file of index.files) {
-		const path = join(folder, file);
+		const path = pathInLab(folder, file);
 		if (existsSync(path)) files[file] = readFileSync(path, "utf8");
 	}
 	const ignored = readdirSync(folder).filter(

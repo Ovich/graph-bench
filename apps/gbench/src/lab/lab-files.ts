@@ -25,11 +25,14 @@ export interface WrittenBody extends SpannedBody {
 	files: LabFiles;
 }
 
-/** `messages[0].content[0].user.md`, `system[0].system.md`, `messages[1].content[0].tool_use.json`. */
+/** A block's type as the server sent it, in a file name only when it is a plain word (SECURITY.md). */
+const PLAIN_BLOCK_TYPE = /^[a-z_]{1,40}$/;
+
+/** `messages[0].content[0].user.md`, `system[0].system.md`, `messages[1].content[0].tool_use.json`; any other type `….block.json`. */
 export function fileOfSpan(span: BlockSpan): string {
-	return span.type === "text"
-		? `${span.address}.${span.role}.md`
-		: `${span.address}.${span.type}.json`;
+	if (span.type === "text") return `${span.address}.${span.role}.md`;
+	const type = PLAIN_BLOCK_TYPE.test(span.type) ? span.type : "block";
+	return `${span.address}.${type}.json`;
 }
 
 const isMissing = (value: unknown): boolean =>
