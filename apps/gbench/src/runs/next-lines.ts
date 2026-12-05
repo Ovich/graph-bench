@@ -17,6 +17,14 @@ export function fileHint(
 	return `give JSON from a file: gbench ${verbAndTarget} ${fileFlag} <path>`;
 }
 
+/** first-release#D29: a skeleton's placeholder still in the input; its value is the agent's to write before the run. */
+export function writeFirstHint(
+	graphId: string,
+	placeholderPath: string,
+): string {
+	return `write ${placeholderPath} first, then ${fileHint(`run ${graphId}`, "--input-file")}`;
+}
+
 /** A graph's first run (fixes#D7): `--input '@example'` only when its example is buildable, else the skeleton's verb. */
 export const firstRunLineOf = (
 	runs: FolderRuns,

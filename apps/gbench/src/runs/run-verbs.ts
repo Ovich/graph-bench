@@ -9,7 +9,7 @@ import {
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
 import { Cost, costText } from "../cost";
-import { Discovery, type InputExample } from "../discovery";
+import { Discovery, type InputExample, placeholderPathOf } from "../discovery";
 import { Experiment } from "../experiment";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -41,6 +41,7 @@ import {
 	fileHint,
 	firstRunLineOf,
 	NO_CACHE_END,
+	writeFirstHint,
 } from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
@@ -91,14 +92,33 @@ function unreachableAnswer(
 	);
 }
 
-/** The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). */
+type GivenInput =
+	| { ok: true; value: unknown }
+	| { ok: false; why: string; next: string[] };
+
+/** The input in any of its forms, refused while it still holds a skeleton's placeholder (first-release#D29). */
 async function inputOf(
 	runs: FolderRuns,
 	graphId: string,
 	request: VerbRequest,
-): Promise<
-	{ ok: true; value: unknown } | { ok: false; why: string; next: string[] }
-> {
+): Promise<GivenInput> {
+	const given = await givenInputOf(runs, graphId, request);
+	const placeholder = given.ok ? placeholderPathOf(given.value) : undefined;
+	return placeholder === undefined
+		? given
+		: {
+				ok: false,
+				why: `the input still holds the skeleton's placeholder at ${placeholder}: write its value first`,
+				next: [writeFirstHint(graphId, placeholder)],
+			};
+}
+
+/** The input: inline JSON, a file or stdin (read by the CLI), `@last`, `@example` (D16). */
+async function givenInputOf(
+	runs: FolderRuns,
+	graphId: string,
+	request: VerbRequest,
+): Promise<GivenInput> {
 	const typed = request.inputText ?? request.flags.input;
 	if (typed === undefined || typeof typed === "boolean")
 		return {
