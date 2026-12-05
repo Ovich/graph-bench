@@ -194,3 +194,12 @@ test("a refused lab name's suggestion is one the same rules accept (v1-F4)", () 
 		"a_b",
 	]);
 });
+
+test("a dropped key takes its blocks' spans with it, so what is stored is what is sent (D32, D38)", () => {
+	const recorded = recordedBody();
+	const sent = splicedBody(recorded, [{ kind: "drop-key", key: "system" }]);
+	expect(sent.body.toString("utf8")).not.toContain('"system"');
+	expect(sent.spans.map((span) => span.address)).toEqual([
+		"messages[0].content[0]",
+	]);
+});

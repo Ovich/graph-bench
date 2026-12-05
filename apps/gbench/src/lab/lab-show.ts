@@ -10,6 +10,7 @@ import { ChatUsage } from "@graph-bench/langgraph";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord, TryRecord, VariantRecord } from "../records";
+import { NEW_LAB_NO_FREE_TRIES } from "./consts";
 import { unifiedDiff } from "./file-diff";
 import {
 	type LabAddress,
@@ -71,7 +72,7 @@ function sourceText(lab: LabRecord): string {
 
 function budgetText(lab: LabRecord): string {
 	if (lab.budget === undefined)
-		return `budget: none given (3 free tries of the baseline) · spent ${moneyText(lab.spent)}`;
+		return `budget: none given (${lab.source.from === "new" ? NEW_LAB_NO_FREE_TRIES : "3 free tries of the baseline"}) · spent ${moneyText(lab.spent)}`;
 	return `spent ${moneyText(lab.spent)} of ${moneyText(lab.budget)}${lab.spent >= lab.budget ? " · budget reached" : ""}`;
 }
 

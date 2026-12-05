@@ -21,6 +21,7 @@ import {
 	FIRST_LINE_CHARS,
 	FREE_TRIES,
 	KEY_HINT,
+	NEW_LAB_SYSTEM_FILE,
 	NEW_LAB_USER_FILE,
 	REQUIRED_FILLS,
 	REQUIRED_KEYS,
@@ -148,7 +149,9 @@ function triesOfVariant(context: LabContext, variant: string): number {
 
 /** Why a planned send needs a budget it does not have, if it does (call-labs#D19). */
 export function budgetWhy(
-	lab: Pick<LabRecord, "budget" | "spent">,
+	lab: Pick<LabRecord, "budget" | "spent"> & {
+		source?: Pick<LabRecord["source"], "from">;
+	},
 	plan: Pick<PlannedVariant, "free" | "isNew">,
 	n: number,
 	triesSoFar: number,
@@ -157,9 +160,11 @@ export function budgetWhy(
 	if (lab.budget === undefined)
 		return plan.free
 			? `the baseline's ${FREE_TRIES} free tries are spent: a budget is needed`
-			: plan.isNew
-				? `a changed variant needs the lab's budget`
-				: `this send needs the lab's budget`;
+			: lab.source?.from === "new"
+				? `a lab written new has no baseline, so no free tries: its sends need the lab's budget`
+				: plan.isNew
+					? `a changed variant needs the lab's budget`
+					: `this send needs the lab's budget`;
 	if (lab.spent >= lab.budget) return "budget reached";
 	return undefined;
 }
@@ -201,8 +206,13 @@ function newVariant(
 	dropThinking: boolean,
 	name: string,
 ): PlannedVariant | "thinking" {
-	const changes = bodyChanges(parent, files, dropThinking);
-	if (changes === "thinking") return "thinking";
+	const edits = bodyChanges(parent, files, dropThinking);
+	if (edits === "thinking") return "thinking";
+	// D38: a lab written new sends no empty system, and stores what it sends (D32)
+	const changes: BodyChange[] =
+		lab.source.from === "new" && !files[NEW_LAB_SYSTEM_FILE]?.trim()
+			? [...edits, { kind: "drop-key", key: "system" }]
+			: edits;
 	const spliced = splicedBody(parent, changes);
 	const fileChanges = fileChangesOf(parent.files, files);
 	return {
@@ -299,15 +309,6 @@ function emptyUserRefusal(
 		`gbench show lab:${lab.name}`,
 	]);
 }
-
-/** A lab written new leaves an empty system block out of what it sends (D38). */
-export function sentBodyOf(lab: LabRecord, body: string): string {
-	if (lab.source.from !== "new") return body;
-	return body.replace(EMPTY_SYSTEM, "");
-}
-
-/** The system a lab written new holds while its system file is empty. */
-const EMPTY_SYSTEM = '"system":[{"type":"text","text":""}],';
 
 /** The variant's match verdict from its try 1 (call-labs#D16). */
 export function matchOf(
@@ -578,7 +579,7 @@ export async function sentLab(
 		const round = sentRound(context, {
 			lab: lab.name,
 			variant: plan.name,
-			body: sentBodyOf(lab, plan.written.body.toString("utf8")),
+			body: plan.written.body.toString("utf8"),
 			n,
 			version: ANTHROPIC_VERSION_OF[send.index.language],
 			betas: betasOf(plan.written.files),
@@ -728,7 +729,7 @@ export async function askedTry(
 	const round = sentRound(context, {
 		lab: lab.name,
 		variant: address.variant,
-		body: sentBodyOf(lab, body),
+		body,
 		n: 1,
 		version: ANTHROPIC_VERSION_OF[index.language],
 		betas: betasOf(written.files),

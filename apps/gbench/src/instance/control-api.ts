@@ -15,6 +15,21 @@ const actingVerbs = new Set<VerbName>([
 ]);
 const actingExits = new Set([0, 3, 6]);
 
+/**
+ * Whether an answer moves a following page (see-graph#D28). A `resend` that sent is one whatever its tries answered
+ * (exit 0, 1 or 3); a refusal and a `--dry` send nothing, so are none (call-labs D26, D35 (5)).
+ */
+export function isAct(
+	verb: VerbName,
+	request: VerbRequest,
+	answer: VerbAnswer,
+): boolean {
+	if (verb === "resend")
+		return !request.flags?.dry && resendSentExits.has(answer.exit);
+	return actingVerbs.has(verb) && actingExits.has(answer.exit);
+}
+const resendSentExits = new Set([0, 1, 3]);
+
 /** `gbench://<project>/lab:<name>` → its lab; `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as it goes. */
 function addressedPlace(address: string): {
 	graphId?: string;
@@ -66,7 +81,7 @@ export async function answerVerb(
 	const answer = await verbRoutes[verb](context, request);
 	context.records.activity.add({
 		kind: "verb",
-		act: actingVerbs.has(verb) && actingExits.has(answer.exit),
+		act: isAct(verb, request, answer),
 		...addressedPlace(answer.address),
 		command: commandOf(verb, request),
 		text: answer.text.split("\n")[0] ?? "",

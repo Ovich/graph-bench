@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import type { LabRecord } from "../records";
 import { REQUIRED_FILLS, REQUIRED_KEYS } from "./consts";
 import type { LabContext } from "./lab-context";
-import { budgetWhy, matchOf, sentBodyOf } from "./lab-sending";
+import { budgetWhy, matchOf } from "./lab-sending";
 import type { RoundOutcome } from "./lab-tries";
 
 const baseline = { free: true, isNew: false };
@@ -46,12 +46,21 @@ test("a hand-written lab whose first send failed still reads nothing to compare 
 	});
 });
 
-test("a lab written new sends no empty system block; a call's lab sends its body as recorded (D38, D3)", () => {
-	const body =
-		'{"model":"m","max_tokens":1024,"system":[{"type":"text","text":""}],"messages":[]}';
-	const lab = (from: string) => ({ source: { from } }) as unknown as LabRecord;
-	expect(sentBodyOf(lab("new"), body)).toBe(
-		'{"model":"m","max_tokens":1024,"messages":[]}',
-	);
-	expect(sentBodyOf(lab("call"), body)).toBe(body);
+test("a lab written new has no free tries, its first send says why (D19, D38)", () => {
+	expect(
+		budgetWhy(
+			{ spent: 0, source: { from: "new" } },
+			{ free: true, isNew: false },
+			1,
+			0,
+		),
+	).toBeUndefined();
+	expect(
+		budgetWhy(
+			{ spent: 0, source: { from: "new" } },
+			{ free: false, isNew: true },
+			1,
+			0,
+		),
+	).toContain("no free tries");
 });

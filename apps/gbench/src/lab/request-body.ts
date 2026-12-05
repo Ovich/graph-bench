@@ -205,8 +205,12 @@ export function splicedBody(
 	}
 	pieces.push(parent.body.subarray(read));
 	const edited = new Set(spans.map((span) => span.address));
+	// a block inside a dropped key goes with it
+	const cut = edits.filter((edit) => edit.bytes.length === 0 && !edit.span);
 	for (const span of parent.spans) {
 		if (edited.has(span.address) || dropped.has(span.address)) continue;
+		if (cut.some((edit) => edit.start <= span.start && span.end <= edit.end))
+			continue;
 		const before = edits
 			.filter((edit) => edit.end <= span.start)
 			.reduce(

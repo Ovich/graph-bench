@@ -8,6 +8,11 @@ export function budgetWordsOf(lab: LabSummary): string {
 		return lab.spent > 0
 			? `spent ${dollarsOf(lab.spent)} · budget: none given (needed: this call failed, no free tries)`
 			: "budget: none given (needed: this call failed, no free tries)";
+	// A lab written new never sends its empty baseline, so it has no free tries either (D19, D38).
+	if (lab.budget === undefined && lab.source.from === "new")
+		return lab.spent > 0
+			? `spent ${dollarsOf(lab.spent)} · budget: none given (needed: a lab written new has no baseline, no free tries)`
+			: "budget: none given (needed: a lab written new has no baseline, no free tries)";
 	if (lab.budget === undefined)
 		return lab.spent > 0
 			? `spent ${dollarsOf(lab.spent)} · budget: none given (3 free tries of the baseline)`

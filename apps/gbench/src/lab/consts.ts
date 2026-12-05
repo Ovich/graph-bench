@@ -25,6 +25,8 @@ export const newLabDefaultsLine = (defaulted: string[]): string =>
 	`defaults: ${defaulted.join(", ")}: change them in params.json`;
 /** The user file a lab written new sends, refused while empty (D38). */
 export const NEW_LAB_USER_FILE = "messages[0].content[0].user.md";
+/** Its system file: left out of the body while empty (D38). */
+export const NEW_LAB_SYSTEM_FILE = "system[0].system.md";
 /** What a required key still missing is set to by the refusal's next: (D37). */
 export const REQUIRED_FILLS: Record<string, string | number> = {
 	model: NEW_LAB_MODEL,
@@ -45,3 +47,6 @@ export const DECODED_LOSSES =
 	"rebuilt from the decoded messages: string forms, thinking signatures, is_error and caller not kept; run the graph again for an exact lab";
 /** What a resend refused for a missing key says to do (call-labs §6). */
 export const KEY_HINT = "hint: set it, then restart the bench: gbench --stop";
+/** What a lab written new says of its budget: its empty baseline is never sent, so it has no free tries (D19, D38). */
+export const NEW_LAB_NO_FREE_TRIES =
+	"needed: a lab written new has no baseline, no free tries";

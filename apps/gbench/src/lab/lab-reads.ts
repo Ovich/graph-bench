@@ -305,7 +305,9 @@ export function variantContext(
 	const parent =
 		parentLab && parentVariant
 			? readBody(parentLab.folder, parentVariant.name)
-			: lab.error && variantName === lab.name
+			: (lab.error && variantName === lab.name) ||
+					// D38: a lab whose baseline was never sent diffs its first variant against its recorded body, as --diff does
+					(variant.parent === lab.name && !parentVariant)
 				? readBody(lab.folder, null)
 				: undefined;
 	const {
