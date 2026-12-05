@@ -198,6 +198,15 @@ function linuxScript(tarballs: string[]): string {
 				'echo "ok    the port free after --stop"',
 			);
 	}
+	// installed -g by root, run by another user: the binary's mode must come from the tarball (v1-F1)
+	const globalCheck =
+		"root's npm install -g, then su node -c 'gbench --version'";
+	lines.push(
+		`npm install -g ${tarballs.map((tarball) => `/packed/${tarball}`).join(" ")} > /tmp/install-g.log 2>&1 || { echo "FAIL  npm install -g the tarballs"; cat /tmp/install-g.log; exit 1; }`,
+		`out=$(su node -c "gbench --version" 2>&1); code=$?`,
+		`[ "$code" = 0 ] && [ "$out" = "gbench ${version}" ] || { echo "FAIL  ${globalCheck}"; echo "exit $code"; echo "$out"; exit 1; }`,
+		`echo "ok    ${globalCheck}  (exit 0)"`,
+	);
 	return `${lines.join("\n")}\n`;
 }
 

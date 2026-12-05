@@ -42,3 +42,18 @@ test("a machine whose package npm skipped is told to reinstall with optional dep
 		"graph-bench: @graph-bench/linux-arm64 is not installed (npm skipped optional dependencies?). Reinstall without --no-optional / --omit=optional.",
 	);
 });
+
+test("a GBENCH_BINARY that cannot run is named in one line, exit 1, no stack", () => {
+	const missing = join(scratch, "no-such-gbench");
+	const run = Bun.spawnSync(
+		["node", join(import.meta.dir, "gbench.cjs"), "--version"],
+		{
+			env: { ...process.env, GBENCH_BINARY: missing },
+			windowsHide: true,
+		},
+	);
+	expect(run.exitCode).toBe(1);
+	expect(run.stderr.toString()).toBe(
+		`graph-bench: cannot run ${missing} (set by GBENCH_BINARY): ENOENT\n`,
+	);
+});

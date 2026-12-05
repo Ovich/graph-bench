@@ -3,6 +3,7 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import rootPackage from "../../package.json" with { type: "json" };
+import { markExecutableInTarball } from "./tarball-modes";
 import { TARGETS, type Target, targetName } from "./targets";
 
 const repoRoot = resolve(import.meta.dir, "../..");
@@ -136,4 +137,10 @@ for (const folder of packageFolders)
 		[npm, "pack", folder, "--pack-destination", packedFolder],
 		`npm pack failed for ${folder}`,
 	);
+for (const target of asked)
+	if (target.bin === "gbench")
+		markExecutableInTarball(
+			join(packedFolder, `graph-bench-${targetName(target)}-${version}.tgz`),
+			`package/bin/${target.bin}`,
+		);
 console.log(`pack:npm: ${packageFolders.length} tarballs in ${packedFolder}`);

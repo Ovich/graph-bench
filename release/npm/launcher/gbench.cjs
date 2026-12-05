@@ -41,9 +41,20 @@ const binary = binaryPath();
 let run = runBinary(binary);
 // A package packed on Windows carries no execute bit; give the binary its own once, as npm does for a bin.
 if (run.error && run.error.code === "EACCES") {
-	require("node:fs").chmodSync(binary, 0o755);
+	try {
+		require("node:fs").chmodSync(binary, 0o755);
+	} catch {
+		fail(
+			`graph-bench: ${binary} is not executable and cannot be fixed by this user; reinstall graph-bench, or chmod +x it`,
+		);
+	}
 	run = runBinary(binary);
 }
-if (run.error) fail(`graph-bench: ${run.error.message}`);
+if (run.error) {
+	const given = process.env.GBENCH_BINARY ? " (set by GBENCH_BINARY)" : "";
+	fail(
+		`graph-bench: cannot run ${binary}${given}: ${run.error.code ?? run.error.message}`,
+	);
+}
 if (run.signal) process.kill(process.pid, run.signal);
 process.exit(run.status ?? 1);
