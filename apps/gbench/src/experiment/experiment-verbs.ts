@@ -21,6 +21,7 @@ export type ExperimentVerbContext = ExperimentContext & {
 
 /** The mandate's example and the habit, printed by `gbench experiment --help` (D10, D20). */
 export const MANDATE_EXAMPLE = [
+	"example: gbench experiment 'Can the report be shorter, every fact kept?' --mandate mandate.json",
 	"a mandate, from a file or stdin (--mandate <file|->):",
 	'  { "good": "every fact kept, shorter", "read": ["response.content[0].text"], "budget": 0.05,',
 	'    "involve": "every 2 rounds", "peers": [{ "name": "editor", "looks_for": "a terse editor" }] }',
@@ -105,7 +106,7 @@ export function opened(
 			context,
 			id,
 			[
-				current ? "re-proposed: the mandate replaced" : "proposed",
+				`${experimentAddress(id)} ${current ? "re-proposed: the mandate replaced" : "proposed"}: ${asked}`,
 				...mandateLines(mandate),
 				...headLines(context, experiment),
 				"hint: show the person this mandate; once they agree: gbench experiment --agreed '<their words>'",

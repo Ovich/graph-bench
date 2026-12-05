@@ -6,7 +6,12 @@ import { MANDATE_EXAMPLE } from "./experiment";
 import { Instance, SERVE_VERB, serveInstance } from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
-import { type ParsedCommand, parseCommand, usageText } from "./lib/verb-table";
+import {
+	type ParsedCommand,
+	parseCommand,
+	usageText,
+	verbHelpText,
+} from "./lib/verb-table";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
 const INPUT_ALIASES = ["@example", "@last"];
@@ -98,8 +103,8 @@ function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 		: entry.sprint !== undefined
 			? `${entry.usage}\nnot yet: sprint ${entry.sprint}`
 			: entry.verb === "experiment"
-				? `${entry.usage}\n${MANDATE_EXAMPLE}`
-				: entry.usage;
+				? `${verbHelpText(entry)}\n${MANDATE_EXAMPLE}`
+				: verbHelpText(entry);
 	return {
 		kind: "help",
 		address,
@@ -149,6 +154,7 @@ async function instanceAnswer(
 	if (!verb) throw new Error(`${command.entry.verb} is not the instance's`);
 	const flags = { ...command.flags };
 	delete flags.json;
+	delete flags.pretty;
 	try {
 		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--mandate` (experiments#D10)
 		const patch = flags.patch ?? flags.mandate;
@@ -231,5 +237,5 @@ if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else {
 	const answer = await answerOf(typed, process.cwd()).catch(failedAnswer);
-	printAnswer(answer, typed.includes("--json"), ["gbench", ...typed].join(" "));
+	printAnswer(answer, typed);
 }

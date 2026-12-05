@@ -46,3 +46,5 @@ export const ACTIVITY_LOOKBACK = 2_000;
 export const SHOW_MAX_DEFAULT = 2_000;
 /** A join's replay arrives at once: a part this long after the one before is live again (calls#D3, T14). */
 export const REPLAY_GAP_MS = 250;
+/** The records folder's input skeletons, one per graph (fixes#D7). */
+export const EXAMPLES_DIR = "examples";

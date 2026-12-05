@@ -126,7 +126,7 @@ export function filedVerdict(
 					`v:${variant} ${kind}: ${what.trim()}  ${waits ? "recorded, waiting on the person: a keep holds only with their yes" : `held, decided by ${options.agreed === undefined ? "the agent" : "the agent and the person"}`}`,
 				]
 			: [
-					`v:${variant} ${kind} by ${options.by}: ${what.trim()}  held`,
+					`v:${variant} ${kind} by ${options.by}: ${what.trim()}  filed`,
 					"the verdicts on it, now that you filed:",
 					...onVariant.map(verdictLine),
 				];

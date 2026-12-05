@@ -32,10 +32,16 @@ const waiting = (why: string, hint: string): GateAnswer => ({
 const AGREE_HINT =
 	"hint: show the person the mandate (gbench show '@exp'); once they agree: gbench experiment --agreed '<their words>'";
 
+/** Whether a check may write: the gate records a stop (G6-D21), its read-only twin never does (D8). */
+interface GateMode {
+	records: boolean;
+}
+
 type GateCheck = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	send: GatedSend,
+	mode: GateMode,
 ) => GateAnswer | undefined;
 
 const paused: GateCheck = (_context, experiment) =>
@@ -53,7 +59,7 @@ const notAgreed: GateCheck = (_context, experiment, send) =>
 		? waiting("the mandate is not agreed", AGREE_HINT)
 		: undefined;
 
-const stopDue: GateCheck = (context, experiment) => {
+const stopDue: GateCheck = (context, experiment, _send, mode) => {
 	if (experiment.state !== "agreed") return undefined;
 	const reasons = dueStops(stopFactsOf(context, experiment));
 	if (reasons.length === 0) return undefined;
@@ -61,7 +67,7 @@ const stopDue: GateCheck = (context, experiment) => {
 	const events = context.records.experimentEvents.of(experiment.id);
 	const recorded = events.findLast((event) => event.kind === "stop");
 	// D21: a stop is recorded once, when a send first meets it
-	if (recorded?.text !== why)
+	if (mode.records && recorded?.text !== why)
 		context.records.experimentEvents.add({
 			experiment: experiment.id,
 			kind: "stop",
@@ -90,7 +96,11 @@ const budgetReached: GateCheck = (context, experiment) => {
 /** D27's order: paused, not agreed, a due stop, the budget. */
 const CHECKS: GateCheck[] = [paused, notAgreed, stopDue, budgetReached];
 
-export function gate(context: ExperimentContext, send: GatedSend): GateAnswer {
+function answerOf(
+	context: ExperimentContext,
+	send: GatedSend,
+	mode: GateMode,
+): GateAnswer {
 	const experiment = context.records.experiments.current();
 	if (!experiment)
 		return send.kind === "counted"
@@ -102,8 +112,18 @@ export function gate(context: ExperimentContext, send: GatedSend): GateAnswer {
 				}
 			: { go: true };
 	for (const check of CHECKS) {
-		const stopped = check(context, experiment, send);
+		const stopped = check(context, experiment, send, mode);
 		if (stopped) return stopped;
 	}
 	return { go: true, experiment: experiment.id };
+}
+
+/** The gate a send asks before it goes: the first check that stops it answers, a due stop recorded once (D21). */
+export function gate(context: ExperimentContext, send: GatedSend): GateAnswer {
+	return answerOf(context, send, { records: true });
+}
+
+/** The gate's read-only twin (fixes#D8): the same checks in the same order, nothing written; `next:` lines ask it. */
+export function check(context: ExperimentContext, send: GatedSend): GateAnswer {
+	return answerOf(context, send, { records: false });
 }

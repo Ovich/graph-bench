@@ -95,6 +95,24 @@ function experimentActOf(
 		: undefined;
 }
 
+/** A line that says nothing alone: one word, a JSON start, a usage or address line. */
+const FRAGMENT_LINE = /^(\{|\[|usage:|address:|hint:)|^\S+$/;
+
+/**
+ * The Activity row's one summary line of an act (fixes#D16, v2-X4): the answer's first line that reads alone, before
+ * any JSON it prints; else the verb and its first line.
+ */
+export function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
+	const lines = answer.text.split("\n").map((line) => line.trim());
+	const jsonStart = lines.findIndex((line) => /^[{[]/.test(line));
+	const prose = jsonStart < 0 ? lines : lines.slice(0, jsonStart);
+	const first = lines.find(Boolean) ?? answer.kind;
+	const summary =
+		prose.find((line) => line && !FRAGMENT_LINE.test(line)) ??
+		`${verb}: ${first}`;
+	return summary;
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
@@ -107,7 +125,7 @@ export async function answerVerb(
 		act: isAct(verb, answer),
 		...addressedPlace(answer.address),
 		command: commandOf(verb, request),
-		text: answer.text.split("\n")[0] ?? "",
+		text: activitySummaryOf(verb, answer),
 		...(experiment ? { experiment } : {}),
 	});
 	return answer;

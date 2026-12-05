@@ -48,3 +48,7 @@ export const KEY_HINT = "hint: set it, then restart the bench: gbench --stop";
 /** What a lab written new says of its budget: its empty baseline is never sent, so it has no free tries (D19, D38). */
 export const NEW_LAB_NO_FREE_TRIES =
 	"needed: a lab written new has no baseline, no free tries";
+/** The records folder's copies, where a capped `--up-to` points `--out` (fixes#D9, PD85). */
+export const COPIES_DIR = "copies";
+/** The diff lines a variant's brief shows inline (fixes#D9). */
+export const BRIEF_DIFF_LINES = 12;

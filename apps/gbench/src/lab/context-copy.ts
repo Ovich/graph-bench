@@ -1,14 +1,15 @@
 // Copy ↑ and `--find` on a call (call-labs#D6, #D23, D35 (3), (6), (7)): the context up to a block as `{headers,
 // body}` from the call's rebuild, checked sendable or said why not; the blocks holding some words, as `--patch` takes them.
-import { existsSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import {
 	type ContextCopy,
 	EXIT,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
-import { ANTHROPIC_VERSION_OF, ASKED_INSTEAD } from "./consts";
+import { ANTHROPIC_VERSION_OF, ASKED_INSTEAD, COPIES_DIR } from "./consts";
 import { callAddressOf } from "./lab-addresses";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { type FoundCall, foundCall, rebuiltOf } from "./lab-opening";
@@ -94,7 +95,7 @@ function notSendableWhy(body: Record<string, unknown>): string | undefined {
 		blocksOf(turn).some((block) => block.type === "tool_use"),
 	);
 	if (holdsToolUse && body.tools === undefined)
-		return "tools not in the stream: open a lab and fill tools.json";
+		return "tools not in the stream: a lab's tools.json holds them";
 	if (unansweredToolUse(messages)) return "a tool_use is not answered";
 	if (messages.at(-1)?.role !== "user") return "it ends on an assistant turn";
 	return undefined;
@@ -175,9 +176,7 @@ export function copiedUpTo(
 		const path = resolve(context.folder, options.out);
 		const failure = copyWriteFailureOf(path, whole);
 		if (failure)
-			return refused(context, "show", failure, [
-				`gbench show '${typed}' --up-to --out copy.json`,
-			]);
+			return refused(context, "show", failure, [copyOutLine(context, typed)]);
 		lines.push(`written ${path}`);
 	} else lines.push(whole);
 	return answerOf(
@@ -234,5 +233,22 @@ export function foundWords(
 		],
 		EXIT.done,
 		{ blocks: hits },
+	);
+}
+
+/**
+ * The `--out` form of a copy (fixes#D9, v1-X10): a file under the records folder's copies (never the project's,
+ * PD85), the folder made so the line runs as printed.
+ */
+export function copyOutLine(context: LabContext, typed: string): string {
+	const folder = join(context.records.project.recordsFolder, COPIES_DIR);
+	mkdirSync(folder, { recursive: true });
+	const call = typed.replace(/:[^/]*$/, "").replaceAll("/", "_");
+	return gbenchLine(
+		"show",
+		typed,
+		"--up-to",
+		"--out",
+		join(folder, `${call}.json`),
 	);
 }

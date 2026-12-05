@@ -60,6 +60,7 @@ import {
 } from "./lab-folder";
 import { foundCall } from "./lab-opening";
 import { type RoundOutcome, sentRound } from "./lab-tries";
+import { misnamedLines } from "./misnamed-labs";
 import { type BodyChange, splicedBody } from "./request-body";
 
 export interface SendOptions {
@@ -382,13 +383,21 @@ function prepared(
 	const labName =
 		variant?.lab ?? (address?.kind === "lab" ? address.lab : typed);
 	const lab = context.records.labs.get(labName);
-	if (!lab || (variantName && !variant))
+	if (!lab || (variantName && !variant)) {
+		// fixes#D9 (v1-X4): the closest name, else the project's labs
+		const lines = variantName
+			? misnamedLines(context, "variant", variantName)
+			: misnamedLines(context, "lab", labName);
+		const why = variantName
+			? `no variant v:${variantName}`
+			: `no lab ${labName}`;
 		return refused(
 			context,
 			"resend",
-			variantName ? `no variant v:${variantName}` : `no lab ${labName}`,
-			["gbench lab --help"],
+			lines.hint ? `${why}\n${lines.hint}` : why,
+			lines.next,
 		);
+	}
 	const held = lab;
 	const index = readIndex(lab.folder);
 	if (variantName && variant) {
@@ -481,6 +490,42 @@ function prepared(
 	};
 }
 
+/** What a resend would meet now (fixes#D8): the gate's read-only twin per round, nothing written. */
+type SendCheck =
+	| { sendable: true }
+	| { sendable: false; why: string; next: string[] };
+
+function checkedPlans(
+	context: LabContext,
+	send: PreparedSend,
+	n: number,
+): SendCheck {
+	for (const plan of send.plans) {
+		const checked = Experiment.check(context, {
+			lab: send.lab.name,
+			variant: plan.name,
+			kind: isFreeSend(plan, n, triesOfVariant(context, plan.name))
+				? "free"
+				: "counted",
+		});
+		if (!checked.go)
+			return { sendable: false, why: checked.why, next: checked.next };
+	}
+	return { sendable: true };
+}
+
+/** Whether `gbench resend <typed>` would go now (fixes#D8): the verb's own checks, then the gate's twin; nothing written. */
+export function sendCheckOf(
+	context: LabContext,
+	typed: string,
+	n: number = TRIES_DEFAULT,
+): SendCheck {
+	const send = prepared(context, typed, {});
+	if ("exit" in send)
+		return { sendable: false, why: send.text, next: send.next };
+	return checkedPlans(context, send, n);
+}
+
 function dryAnswer(
 	context: LabContext,
 	send: PreparedSend,
@@ -491,6 +536,8 @@ function dryAnswer(
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
 	]);
 	const missing = missingFiles(send.files);
+	const checked = checkedPlans(context, send, n);
+	// fixes#D8: sendable, the CLI prints the line as typed minus --dry; refused, the gate's own next:
 	return labAnswer(
 		context,
 		send.lab.name,
@@ -498,10 +545,15 @@ function dryAnswer(
 			...lines,
 			...(missing.length ? [`would send without: ${missing.join(", ")}`] : []),
 			"dry: nothing sent, the files left as they were, no cost",
+			...(checked.sendable ? [] : [`would be refused: ${checked.why}`]),
 		].join("\n"),
-		[`gbench resend ${send.lab.name}`],
+		checked.sendable ? [] : checked.next,
 		EXIT.done,
-		{ dry: true, variants: send.plans.map((plan) => plan.name) },
+		{
+			dry: true,
+			sendable: checked.sendable,
+			variants: send.plans.map((plan) => plan.name),
+		},
 	);
 }
 

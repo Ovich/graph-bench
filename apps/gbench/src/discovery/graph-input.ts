@@ -1,6 +1,17 @@
 // A graph's input schema read for a first input (D16, D40 (8), fixes#D7): its `$ref`s followed, an example built from its
 // defaults, or a skeleton of its required fields for the agent to fill.
-import { SCHEMA_DEPTH_MOST } from "./consts";
+import {
+	AgentServer,
+	type GraphSchemas,
+	type ServerConnection,
+} from "@graph-bench/langgraph";
+import { gbenchLine } from "../lib/command-lines";
+import type { Records } from "../records";
+import type { AttachedServers } from "./attached-servers";
+import { RECORDED_INPUTS_SCAN, SCHEMA_DEPTH_MOST } from "./consts";
+
+/** What reading a graph's schemas needs of discovery. */
+type GraphConnections = Pick<AttachedServers, "connectionOf" | "assistantOf">;
 
 type JsonSchema = {
 	type?: string | string[];
@@ -12,6 +23,7 @@ type JsonSchema = {
 	allOf?: JsonSchema[];
 	definitions?: Record<string, JsonSchema>;
 	$defs?: Record<string, JsonSchema>;
+	items?: JsonSchema;
 };
 
 /** A schema with its `$ref` followed (`#/$defs/…`, `#/definitions/…`) and its `allOf` merged (R18). */
@@ -88,4 +100,118 @@ export function exampleFromSchema(schema: unknown): unknown {
 	const { default: _default, examples: _examples, ...shape } = full;
 	const built = exampleValueOf(shape, root, 0);
 	return built.found ? built.value : undefined;
+}
+
+/** What the agent writes into a messages state's first message (fixes#D7). */
+const MESSAGE_PLACEHOLDER = "<write the message>";
+
+/** A typed placeholder for a required field the agent fills. */
+function placeholderOf(name: string, schema: JsonSchema): unknown {
+	const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+	switch (type) {
+		case "number":
+		case "integer":
+			return 0;
+		case "boolean":
+			return false;
+		case "array":
+			return [];
+		case "object":
+			return {};
+		default:
+			return `<${name}>`;
+	}
+}
+
+/** A messages state (fixes#D7): an input field `messages` that is an array of message objects. */
+function isMessagesField(name: string, schema: JsonSchema): boolean {
+	const type = Array.isArray(schema.type) ? schema.type : [schema.type];
+	return (
+		name === "messages" &&
+		(type.includes("array") || schema.items !== undefined)
+	);
+}
+
+/** A minimal input for the agent to fill (fixes#D7): a messages state's one user message, else each required field typed. */
+export interface InputSkeleton {
+	skeleton: Record<string, unknown>;
+	required: string[];
+}
+
+export function inputSkeletonOf(schema: unknown): InputSkeleton {
+	const root = (schema ?? {}) as JsonSchema;
+	const full = resolved(root, root, 0);
+	const properties = full.properties ?? {};
+	const required = full.required ?? [];
+	const skeleton: Record<string, unknown> = {};
+	for (const name of required) {
+		const property = resolved(properties[name] ?? {}, root, 1);
+		skeleton[name] = isMessagesField(name, property)
+			? [{ role: "user", content: MESSAGE_PLACEHOLDER }]
+			: placeholderOf(name, property);
+	}
+	return { skeleton, required };
+}
+
+export async function assistantFor(
+	discovery: GraphConnections,
+	graphId: string,
+): Promise<{ connection: ServerConnection; assistantId: string } | undefined> {
+	const server = discovery.connectionOf(graphId);
+	if (!server) return undefined;
+	const remembered = discovery.assistantOf(graphId);
+	if (remembered) return { connection: server, assistantId: remembered };
+	const served = await AgentServer.graphs(server);
+	const graph = served.find((each) => each.graph_id === graphId);
+	return graph
+		? { connection: server, assistantId: graph.assistant_id }
+		: undefined;
+}
+
+/** `/assistants/{id}/schemas`, live. */
+export async function schemas(
+	discovery: GraphConnections,
+	graphId: string,
+): Promise<GraphSchemas | undefined> {
+	const found = await assistantFor(discovery, graphId);
+	return found
+		? AgentServer.schemas(found.connection, found.assistantId)
+		: undefined;
+}
+
+/** A graph's first input (D16): the newest a recorded run took, else one built from `/schemas`; none when a required field has no default. */
+export type InputExample =
+	| { found: true; value: unknown; schema?: unknown }
+	| { found: false; schema: unknown };
+
+export async function inputExample(
+	discovery: GraphConnections,
+	records: Pick<Records, "runs">,
+	graphId: string,
+): Promise<InputExample> {
+	const recorded = records.runs
+		.list({ graphId, limit: RECORDED_INPUTS_SCAN })
+		.find((run) => run.input !== undefined && run.input !== null);
+	const read = await schemas(discovery, graphId).catch(() => undefined);
+	if (recorded)
+		return { found: true, value: recorded.input, schema: read?.input_schema };
+	const built = exampleFromSchema(read?.input_schema);
+	return built === undefined
+		? { found: false, schema: read?.input_schema }
+		: { found: true, value: built, schema: read?.input_schema };
+}
+
+/**
+ * A graph's first run as a `next:` line (fixes#D7, D10): `--input '@example'` only when the example is buildable,
+ * else the skeleton's verb.
+ */
+export async function firstRunLine(
+	discovery: GraphConnections,
+	records: Pick<Records, "runs">,
+	graphId: string,
+): Promise<string> {
+	const example = await inputExample(discovery, records, graphId);
+	return example.found
+		? gbenchLine("run", graphId, "--input", "@example")
+		: gbenchLine("show", graphId, "--input-example");
 }

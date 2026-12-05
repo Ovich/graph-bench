@@ -1,7 +1,7 @@
 // The 11 verbs of the product design §3.10 (#1109, PD103: no `env`); those not built yet name their sprint (grounding#D21).
 // A verb is parsed by its row (see-graph#D39): the seat that builds a verb edits only that verb's row.
-import type { VerbName } from "@graph-bench/contracts";
-import { shellValue } from "./command-lines";
+import { EXIT, type ExitCode, type VerbName } from "@graph-bench/contracts";
+import { runnableLine, shellValue } from "./command-lines";
 
 /** `switch` takes no value; `text` takes the next argument. */
 type FlagKind = "switch" | "text";
@@ -15,7 +15,35 @@ export interface VerbEntry {
 	flags: Record<string, FlagKind>;
 	/** The control API's verb it is answered by (see-graph#D11); none: the CLI answers it. */
 	answeredBy?: VerbName;
+	/** The exit codes it gives, named in its `--help` (fixes#D6). */
+	exits: ExitCode[];
 }
+
+/** What each exit code means (PD33, experiments#D19), the table `--help` prints (fixes#D6). */
+const EXIT_WORDS: Record<ExitCode, string> = {
+	[EXIT.done]: "done",
+	[EXIT.failed]: "failed",
+	[EXIT.refused]: "refused",
+	[EXIT.stillRunning]: "still running",
+	[EXIT.noProgress]: "no progress",
+	[EXIT.serverUnreachable]: "unreachable",
+	[EXIT.interrupted]: "interrupted",
+	[EXIT.waitingOnPerson]: "waiting on the person",
+};
+
+const exitWords = (codes: ExitCode[]): string =>
+	codes.map((code) => `${code} ${EXIT_WORDS[code]}`).join(" · ");
+
+/** The address forms every verb reads (D14, call-labs#D15, experiments#D34), in `gbench --help` (fixes#D6). */
+const ADDRESS_FORMS = [
+	"addresses:",
+	"  <graph_id>   a graph            <graph_id>/<run>   a run: r<n>, its label, or @last",
+	"  <graph_id>/thread:<id>   a thread            <graph_id>/<run>/<call>[:<block>]   a model call (0001…), one block",
+	"  '@interrupted'   threads waiting on a resume",
+	"  lab:<name>   a lab            v:<variant>[/t:<n>[/ask:<k>]]   a variant, a try, an ask",
+	"  '@exp' | exp:<n>   the open experiment, or one by number",
+	"  quote what starts with @ ('@exp', '@example'): PowerShell reads a bare @ as a splat",
+].join("\n");
 
 /** D15's rules, in run's and resume's --help (v1-F3). */
 const JSON_RULES = [
@@ -27,12 +55,14 @@ const JSON_RULES = [
 const verbTable: VerbEntry[] = [
 	{
 		verb: "",
+		exits: [EXIT.done, EXIT.failed, EXIT.serverUnreachable],
 		usage:
 			"gbench [<url>] [--stop]    start or join this folder's instance; print a fresh link to the page; attach <url>, brief",
 		flags: { stop: "switch" },
 	},
 	{
 		verb: "attach",
+		exits: [EXIT.done, EXIT.refused, EXIT.serverUnreachable],
 		usage:
 			"gbench attach <url> | <graph_id> <url>   attach an Agent Server's graphs, or re-point one graph",
 		flags: {},
@@ -40,12 +70,21 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "doctor",
+		exits: [EXIT.done, EXIT.refused, EXIT.serverUnreachable],
 		usage:
 			"gbench doctor [--url <url|port>]   an Agent Server's state, language and graphs; the instance",
 		flags: { url: "text" },
 	},
 	{
 		verb: "run",
+		exits: [
+			EXIT.done,
+			EXIT.failed,
+			EXIT.refused,
+			EXIT.stillRunning,
+			EXIT.serverUnreachable,
+			EXIT.interrupted,
+		],
 		usage:
 			[
 				"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run, wait up to 90 s",
@@ -67,6 +106,16 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "wait",
+		exits: [
+			EXIT.done,
+			EXIT.failed,
+			EXIT.refused,
+			EXIT.stillRunning,
+			EXIT.noProgress,
+			EXIT.serverUnreachable,
+			EXIT.interrupted,
+			EXIT.waitingOnPerson,
+		],
 		usage: [
 			"gbench wait <run> [--for 90]   wait on a run",
 			"gbench wait '@exp' [--for 90]   wait on the person: 0 once nothing waits on them, 7 still waiting",
@@ -76,6 +125,14 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "resume",
+		exits: [
+			EXIT.done,
+			EXIT.failed,
+			EXIT.refused,
+			EXIT.stillRunning,
+			EXIT.serverUnreachable,
+			EXIT.interrupted,
+		],
 		usage:
 			"gbench resume <thread> [--value <text|json> | --value-file <path> | --value -]   resume an interrupted thread\n" +
 			JSON_RULES,
@@ -84,9 +141,10 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "show",
+		exits: [EXIT.done, EXIT.refused, EXIT.serverUnreachable],
 		usage: [
 			"gbench show <address>      read a graph, a run or '@interrupted'",
-			"  <graph_id> [--input-example]   its server, nodes and edges, runs; or an input built from its schema",
+			"  <graph_id> [--input-example | --read schema]   its server, nodes and edges, runs; a first input, or a skeleton to fill; its whole input schema",
 			"  <graph_id>/<run> [--checkpoints] [--read <path,…>]   a run's nodes per namespace, its interrupt or error; its checkpoints; values at paths",
 			"  '@interrupted'   the threads waiting on a resume",
 			"  --max <tokens>   cap the output at a line boundary, saying what was left",
@@ -123,6 +181,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "lab",
+		exits: [EXIT.done, EXIT.refused],
 		usage: [
 			"gbench lab <graph_id>/<run>/<call> --as <name>   a call lab: the call's request written as files, one per block",
 			"  v:<variant> --as <name>   a lab from a variant's files",
@@ -133,6 +192,13 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "resend",
+		exits: [
+			EXIT.done,
+			EXIT.failed,
+			EXIT.refused,
+			EXIT.stillRunning,
+			EXIT.waitingOnPerson,
+		],
 		usage: [
 			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its baseline first), wait up to 90 s",
 			"  --n <1-5>   tries, default 3: try 1, then the rest once its answer began",
@@ -156,6 +222,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "experiment",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
 		usage: [
 			`gbench experiment "<question>" --mandate <file|-> [--agreed '<their words>']   propose an experiment (again, while proposed)`,
 			"  --agreed '<their words>'   the person agreed the mandate",
@@ -178,6 +245,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "verdict",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
 		usage: [
 			"gbench verdict v:<variant> keep|drop|next '<what holds>'   record a verdict on a round of the open experiment",
 			"  --agreed '<their words>'   the person's yes: a keep holds only with it",
@@ -197,6 +265,7 @@ const FLAG_TYPED_AS_VERB: Record<string, string> = {
 
 const FLAGS_OF_EVERY_VERB: Record<string, FlagKind> = {
 	json: "switch",
+	pretty: "switch",
 	help: "switch",
 };
 
@@ -228,13 +297,22 @@ function unknownVerb(verb: string): CommandRefusal {
 	};
 }
 
-function unknownFlag(entry: VerbEntry, typed: string): CommandRefusal {
+/** An option typo (fixes#D9): did-you-mean, and the command as typed with the option corrected as its `next:`. */
+function unknownFlag(
+	entry: VerbEntry,
+	typedWords: string[],
+	at: number,
+): CommandRefusal {
+	const typed = typedWords[at] ?? "";
 	const known = Object.keys({ ...entry.flags, ...FLAGS_OF_EVERY_VERB });
 	const guess = closestName(typed.replace(/^-+/, ""), known);
 	const verbPart = entry.verb ? `${entry.verb} ` : "";
+	const corrected = guess
+		? runnableLine(typedWords.with(at, `--${guess}`))
+		: undefined;
 	return {
 		refused: `unknown option ${typed}${guess ? `: did you mean --${guess}?` : ""}`,
-		instead: `gbench ${verbPart}--help`,
+		instead: corrected ?? `gbench ${verbPart}--help`,
 	};
 }
 
@@ -310,7 +388,7 @@ export function parseCommand(typed: string[]): ParsedCommand | CommandRefusal {
 				flagOfAnotherVerb(entry, name, rest.slice(at + 1), [
 					...args,
 					...rest.slice(at + 1).filter((later) => !later.startsWith("-")),
-				]) ?? unknownFlag(entry, word)
+				]) ?? unknownFlag(entry, typed, verb ? at + 1 : at)
 			);
 		if (kind === "switch") {
 			flags[name] = true;
@@ -335,8 +413,15 @@ export function usageText(): string {
 			(entry) =>
 				`  ${entry.usage}${entry.sprint ? `   (sprint ${entry.sprint})` : ""}`,
 		),
-		"  every verb takes --json and --help",
+		"  every verb takes --json [--pretty] and --help; --json is compact unless --pretty or a terminal",
+		ADDRESS_FORMS,
+		`exit codes: ${exitWords(Object.values(EXIT))}`,
 	].join("\n");
+}
+
+/** A verb's `--help`: its usage and the exit codes it gives (fixes#D6). */
+export function verbHelpText(entry: VerbEntry): string {
+	return `${entry.usage}\nexit codes: ${exitWords(entry.exits)}`;
 }
 
 function editDistance(left: string, right: string): number {

@@ -117,7 +117,11 @@ function outsideNote(
 			lines: ["calls: read from its state when it ends"],
 			next: [],
 		};
-	const again = `gbench run ${run.graphId} --input ${run.input === undefined ? "'@example'" : "'@last'"}`;
+	// fixes#D7: with no input to reuse, the graph view names a first run that works
+	const again =
+		run.input === undefined
+			? `gbench show ${run.graphId}`
+			: `gbench run ${run.graphId} --input '@last'`;
 	if (rows.length > 0)
 		return {
 			lines: [

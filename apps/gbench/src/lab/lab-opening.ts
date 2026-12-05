@@ -202,7 +202,8 @@ function madeLab(
 			context,
 			"lab",
 			lines.join("\n"),
-			[`gbench resend ${name}`, `gbench show lab:${name}`],
+			// fixes#D8, D10: the resend line is the lab family's helper's, added by the verb (lab/index.ts)
+			[`gbench show lab:${name}`],
 			EXIT.done,
 			{ lab: name, folder, files: Object.keys(written.files), source },
 		),
