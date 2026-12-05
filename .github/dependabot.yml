@@ -1,5 +1,5 @@
 # Dependency updates, grouped and monthly so they stay reviewable. Security alerts arrive as soon as they are known,
-# whatever this schedule. GitHub reads this file only, never the examples' or probes' own dependabot.yml.
+# whatever this schedule. GitHub reads this file only, never the examples' own dependabot.yml.
 version: 2
 updates:
   - package-ecosystem: bun
@@ -10,14 +10,14 @@ updates:
     groups:
       workspace:
         patterns: ["*"]
-  # The examples and the probes are outside the workspace, each with its own lockfile.
+  # The examples are outside the workspace, each with its own lockfile.
   - package-ecosystem: npm
-    directories: ["/examples/js-graph", "/probes/u8/js-server", "/probes/u9/js-server", "/probes/u17/js-server", "/probes/u19/js-server"]
+    directory: /examples/js-graph
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
     groups:
-      js-outside:
+      js-graph:
         patterns: ["*"]
   - package-ecosystem: uv
     directory: /examples/py-graph
@@ -25,13 +25,6 @@ updates:
       interval: monthly
     groups:
       py-graph:
-        patterns: ["*"]
-  - package-ecosystem: bun
-    directory: /probes
-    schedule:
-      interval: monthly
-    groups:
-      probes:
         patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /

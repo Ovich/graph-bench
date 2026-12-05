@@ -7,7 +7,7 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!examples", "!probes", "!.claude", "!**/dist"]
+		"includes": ["**", "!examples", "!.claude", "!**/dist"]
 	},
 	"formatter": {
 		"enabled": true,

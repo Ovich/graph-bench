@@ -143,10 +143,8 @@ test("apps/page imports no packages/langgraph", () => {
 	expect(describeEdges(offenders)).toEqual([]);
 });
 
-test("nothing in the workspace imports examples/ or probes/", () => {
-	const offenders = workspaceImports.filter(
-		(edge) => lands(edge, "examples") || lands(edge, "probes"),
-	);
+test("nothing in the workspace imports examples/", () => {
+	const offenders = workspaceImports.filter((edge) => lands(edge, "examples"));
 	expect(describeEdges(offenders)).toEqual([]);
 });
 
