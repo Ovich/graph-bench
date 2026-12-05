@@ -19,9 +19,12 @@ import {
 	callsResponse,
 	copyResponse,
 	costResponse,
+	experimentResponse,
+	experimentsResponse,
 	labResponse,
 	labsResponse,
 	liveResponse,
+	pauseResponse,
 	runDetailResponse,
 	runsResponse,
 	stateOf,
@@ -88,6 +91,15 @@ export function servePage(options: PageServerOptions) {
 			if (!hasSession(request))
 				return new Response("no session", { status: 401 });
 			return answer(request);
+		};
+
+	/** The page's one write (experiments#D23): our Host, our Origin, a page session; no CORS. */
+	const forPageWrite =
+		(answer: (request: Request) => Response) => (request: Request) => {
+			const from = request.headers.get("origin");
+			if (from !== origin && from !== `http://localhost:${port}`)
+				return new Response("refused: unknown Origin", { status: 403 });
+			return forPage(answer)(request);
 		};
 
 	return Bun.serve({
@@ -185,6 +197,20 @@ export function servePage(options: PageServerOptions) {
 					return Response.json(drawing);
 				},
 			),
+			"/api/experiments": forPage(() =>
+				experimentsResponse(options.verbContext),
+			),
+			"/api/experiments/:id": forPage((request: Bun.BunRequest<string>) =>
+				experimentResponse(options.verbContext, request.params.id ?? ""),
+			),
+			"/api/experiment/pause": {
+				POST: forPageWrite(() => pauseResponse(options.verbContext, "pause")),
+			},
+			"/api/experiment/continue": {
+				POST: forPageWrite(() =>
+					pauseResponse(options.verbContext, "continue"),
+				),
+			},
 			"/api/activity": forPage((request) =>
 				activityResponse(records, new URL(request.url)),
 			),

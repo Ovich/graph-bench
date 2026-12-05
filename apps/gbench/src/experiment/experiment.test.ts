@@ -1,0 +1,238 @@
+// The experiment's rules (experiments#D27): the gate's order, each involve mode's stop, the question's spend across
+// its experiments, the keep and the person's yes, the peers' blindness. Rounds are written to the records as the lab
+// writes them; nothing is sent.
+import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { EXIT, type VerbRequest } from "@graph-bench/contracts";
+import { Records } from "../records";
+import { Experiment, experimentVerb, verdictVerb } from ".";
+
+const clock = () => new Date("2026-12-05T10:00:00Z");
+const QUESTION = "Can write give a shorter report that keeps every fact?";
+
+function projectWith(involve: string, budget = 0.05) {
+	const home = mkdtempSync(join(tmpdir(), "gbench-exp-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const records = Records.open(folder, { home, clock });
+	const context = { folder, clock, authHeader: undefined, records };
+	records.labs.create({
+		name: "w",
+		source: { from: "new" },
+		folder: join(folder, "w"),
+	});
+	for (const name of ["w", "w-2", "w-3", "w-4"])
+		records.variants.add({ name, lab: "w", snapshot: "s", changes: [] });
+	const mandate = JSON.stringify({
+		good: "every fact kept, shorter",
+		read: ["response.content[0].text"],
+		budget,
+		involve,
+		peers: [{ name: "editor", looks_for: "a terse editor" }],
+	});
+	return { context, records, mandate };
+}
+
+const request = (
+	verb: VerbRequest["verb"],
+	args: string[],
+	flags: Record<string, string | boolean> = {},
+	inputText?: string,
+): VerbRequest => ({
+	verb,
+	args,
+	flags,
+	folder: ".",
+	...(inputText ? { inputText } : {}),
+});
+
+type Project = ReturnType<typeof projectWith>;
+
+async function openAgreed(project: Project, question = QUESTION) {
+	const opened = await experimentVerb(
+		project.context,
+		request("experiment", [question], { agreed: "yes, go" }, project.mandate),
+	);
+	expect(opened.exit).toBe(EXIT.done);
+}
+
+/** One round as the lab records it, under the experiment the gate let it go in. */
+function sendRound(project: Project, variant: string, cost = 0.001) {
+	const gated = Experiment.gate(project.context, {
+		lab: "w",
+		variant,
+		kind: "counted",
+	});
+	if (!gated.go) return gated;
+	const round = project.records.tries.lastRoundOf(variant) + 1;
+	project.records.tries.add({
+		variant,
+		round,
+		n: 1,
+		kind: "try",
+		status: "answered",
+		cost,
+		sentMs: 1,
+		...(gated.experiment === undefined ? {} : { experiment: gated.experiment }),
+	});
+	return gated;
+}
+
+const exitOf = (gated: ReturnType<typeof sendRound>) =>
+	gated.go ? EXIT.done : gated.exit;
+
+test("without an experiment the baseline's free tries and asks go; a counted send is refused, exit 2", () => {
+	const project = projectWith("together");
+	const free = Experiment.gate(project.context, {
+		lab: "w",
+		variant: "w",
+		kind: "free",
+	});
+	expect(free.go).toBe(true);
+	expect(exitOf(sendRound(project, "w-2"))).toBe(EXIT.refused);
+});
+
+test("the gate's order: paused, then not agreed, then a due stop, then the budget", async () => {
+	const project = projectWith("every 1 rounds", 0.0015);
+	await experimentVerb(
+		project.context,
+		request("experiment", [QUESTION], {}, project.mandate),
+	);
+	Experiment.pause(project.context);
+	const paused = sendRound(project, "w-2");
+	expect(!paused.go && paused.why).toContain("paused by the person");
+	await Experiment.continue(project.context, "page");
+	const proposed = sendRound(project, "w-2");
+	expect(!proposed.go && proposed.why).toContain("the mandate is not agreed");
+	expect(exitOf(proposed)).toBe(EXIT.waitingOnPerson);
+	await experimentVerb(
+		project.context,
+		request("experiment", [], { agreed: "go" }),
+	);
+	expect(exitOf(sendRound(project, "w-2", 0.001))).toBe(EXIT.done);
+	const stopped = sendRound(project, "w-3");
+	expect(exitOf(stopped)).toBe(EXIT.waitingOnPerson);
+	await experimentVerb(
+		project.context,
+		request("experiment", [], { asked: "go on?", answer: "yes" }),
+	);
+	expect(exitOf(sendRound(project, "w-3", 0.001))).toBe(EXIT.done);
+	await experimentVerb(
+		project.context,
+		request("experiment", [], { asked: "again?", answer: "yes" }),
+	);
+	// $0.002 spent of $0.0015: refused, exit 2, whatever the send
+	const reached = Experiment.gate(project.context, {
+		lab: "w",
+		variant: "w",
+		kind: "free",
+	});
+	expect(!reached.go && reached.exit).toBe(EXIT.refused);
+});
+
+test("each involve mode stops where it says", async () => {
+	const after = async (involve: string, rounds: number) => {
+		const project = projectWith(involve, 1);
+		await openAgreed(project);
+		for (let at = 0; at < rounds; at++)
+			expect(exitOf(sendRound(project, "w-2", 0.004))).toBe(EXIT.done);
+		return { project, next: exitOf(sendRound(project, "w-3", 0.004)) };
+	};
+	expect((await after("together", 1)).next).toBe(EXIT.waitingOnPerson);
+	expect((await after("at-end", 5)).next).toBe(EXIT.done);
+	expect((await after("every 2 rounds", 1)).next).toBe(EXIT.done);
+	expect((await after("every 2 rounds", 2)).next).toBe(EXIT.waitingOnPerson);
+	expect((await after("every $0.01", 2)).next).toBe(EXIT.done);
+	expect((await after("every $0.01", 3)).next).toBe(EXIT.waitingOnPerson);
+	expect((await after("on [budget 0.5]", 100)).next).toBe(EXIT.done);
+	const share = projectWith("on [budget 0.5]", 0.01);
+	await openAgreed(share);
+	sendRound(share, "w-2", 0.006);
+	expect(exitOf(sendRound(share, "w-3"))).toBe(EXIT.waitingOnPerson);
+	const flags = await after("on [against-good]", 1);
+	await experimentVerb(
+		flags.project.context,
+		request("experiment", [], { flag: "against-good", why: "drops a date" }),
+	);
+	expect(exitOf(sendRound(flags.project, "w-3"))).toBe(EXIT.waitingOnPerson);
+	const unnamed = await after("on [keep]", 1);
+	await experimentVerb(
+		unnamed.project.context,
+		request("experiment", [], { flag: "against-good", why: "drops a date" }),
+	);
+	expect(exitOf(sendRound(unnamed.project, "w-3"))).toBe(EXIT.done);
+});
+
+test("the budget is the question's, across its experiments", async () => {
+	const project = projectWith("at-end", 0.01);
+	await openAgreed(project);
+	sendRound(project, "w-2", 0.004);
+	await experimentVerb(
+		project.context,
+		request("experiment", [], { end: true }),
+	);
+	const second = {
+		...project,
+		mandate: project.mandate.replace("0.01", "0.003"),
+	};
+	await openAgreed(second);
+	const refused = sendRound(second, "w-3");
+	expect(exitOf(refused)).toBe(EXIT.refused);
+	expect(!refused.go && refused.why).toContain("$0.00400 of $0.00300");
+});
+
+test("a keep waits for the person's yes, stops sends meanwhile, and holds with it; an answer alone never holds it", async () => {
+	const project = projectWith("at-end");
+	await openAgreed(project);
+	sendRound(project, "w-2");
+	const waiting = await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "keep", "keeps every fact"]),
+	);
+	expect(waiting.exit).toBe(EXIT.waitingOnPerson);
+	expect(exitOf(sendRound(project, "w-3"))).toBe(EXIT.waitingOnPerson);
+	await experimentVerb(
+		project.context,
+		request("experiment", [], { asked: "keep it?", answer: "let me look" }),
+	);
+	const kept = () =>
+		project.records.verdicts
+			.ofVariant("w-2")
+			.some((each) => each.kind === "keep" && each.state === "held");
+	expect(kept()).toBe(false);
+	const held = await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "keep", "keeps every fact"], {
+			agreed: "yes, keep it",
+		}),
+	);
+	expect(held.exit).toBe(EXIT.done);
+	expect(kept()).toBe(true);
+});
+
+test("a peer reads --by blind until it files, then sees every verdict", async () => {
+	const project = projectWith("at-end");
+	await openAgreed(project);
+	sendRound(project, "w-2");
+	await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "drop", "loses a fact"]),
+	);
+	const before = Experiment.brief(project.context, "v:w-2", "editor");
+	expect(before.text).not.toContain("loses a fact");
+	const stranger = await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "drop", "too long"], { by: "nobody" }),
+	);
+	expect(stranger.exit).toBe(EXIT.refused);
+	const filed = await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "keep", "terse enough"], { by: "editor" }),
+	);
+	expect(filed.text).toContain("loses a fact");
+	expect(Experiment.brief(project.context, "v:w-2", "editor").text).toContain(
+		"loses a fact",
+	);
+});

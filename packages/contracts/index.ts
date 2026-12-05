@@ -11,7 +11,9 @@ export type VerbName =
 	| "resume"
 	| "show"
 	| "lab"
-	| "resend";
+	| "resend"
+	| "experiment"
+	| "verdict";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -22,6 +24,8 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"show",
 	"lab",
 	"resend",
+	"experiment",
+	"verdict",
 ];
 
 export interface VerbRequest {
@@ -697,8 +701,6 @@ export interface LabSummary {
 	address: string;
 	source: LabSource;
 	created: string;
-	/** Dollars the agent gave with `--budget`; absent when none was given (call-labs#D19). */
-	budget?: number;
 	/** Dollars spent by every send of the lab, its free tries included. */
 	spent: number;
 	/** The lab's latest match verdict, absent before its first send. */

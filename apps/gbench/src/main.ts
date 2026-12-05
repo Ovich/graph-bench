@@ -2,6 +2,7 @@
 import { basename, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
+import { MANDATE_EXAMPLE } from "./experiment";
 import { Instance, SERVE_VERB, serveInstance } from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
@@ -94,9 +95,11 @@ function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 	const { entry } = command;
 	const text = !entry.verb
 		? usageText()
-		: entry.sprint === undefined
-			? entry.usage
-			: `${entry.usage}\nnot yet: sprint ${entry.sprint}`;
+		: entry.sprint !== undefined
+			? `${entry.usage}\nnot yet: sprint ${entry.sprint}`
+			: entry.verb === "experiment"
+				? `${entry.usage}\n${MANDATE_EXAMPLE}`
+				: entry.usage;
 	return {
 		kind: "help",
 		address,
@@ -147,9 +150,10 @@ async function instanceAnswer(
 	const flags = { ...command.flags };
 	delete flags.json;
 	try {
-		// call-labs#D20: `--patch <file|->` read here, the instance handed its text
-		const patch = flags.patch;
+		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--mandate` (experiments#D10)
+		const patch = flags.patch ?? flags.mandate;
 		delete flags.patch;
+		delete flags.mandate;
 		const request: VerbRequest = {
 			verb,
 			args: command.args,

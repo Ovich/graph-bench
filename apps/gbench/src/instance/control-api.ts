@@ -1,5 +1,12 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
-import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type ExperimentAct,
+	type VerbAnswer,
+	type VerbName,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { Experiment } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
@@ -41,7 +48,8 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	const readValues = [
 		...(request.inputText !== undefined &&
 		request.flags.input === undefined &&
-		verb !== "resend"
+		verb !== "resend" &&
+		verb !== "experiment"
 			? ["--input-file", "<file>"]
 			: []),
 		...(request.valueText !== undefined && request.flags.value === undefined
@@ -49,6 +57,9 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 			: []),
 		...(request.inputText !== undefined && verb === "resend"
 			? ["--patch", "<file>"]
+			: []),
+		...(request.inputText !== undefined && verb === "experiment"
+			? ["--mandate", "<file>"]
 			: []),
 	];
 	return gbenchLine(
@@ -59,18 +70,45 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	);
 }
 
+/** The experiment act a verb's answer is, if any (experiments#D21): its Activity row names the open experiment. */
+function experimentActOf(
+	context: InstanceContext,
+	verb: VerbName,
+	answer: VerbAnswer,
+): ExperimentAct | undefined {
+	const id = Experiment.openId(context);
+	const act: ExperimentAct["act"] | undefined =
+		verb === "experiment" && answer.acted
+			? "experiment"
+			: verb === "verdict" && answer.acted
+				? "verdict"
+				: verb === "resend" && answer.exit === EXIT.waitingOnPerson
+					? "stop"
+					: verb === "resend" && answer.acted
+						? "round"
+						: undefined;
+	if (!act) return undefined;
+	// an act that ended the experiment names the one it ended
+	const named = id ?? /\/(exp:\d+)$/.exec(answer.address)?.[1];
+	return named
+		? { id: named, act, withYou: Experiment.withYou(context) }
+		: undefined;
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
 	const answer = await verbRoutes[verb](context, request);
+	const experiment = experimentActOf(context, verb, answer);
 	context.records.activity.add({
 		kind: "verb",
 		act: isAct(verb, answer),
 		...addressedPlace(answer.address),
 		command: commandOf(verb, request),
 		text: answer.text.split("\n")[0] ?? "",
+		...(experiment ? { experiment } : {}),
 	});
 	return answer;
 }

@@ -1,0 +1,54 @@
+// An experiment's state as shown (D35 (4)): read from its stored state, the pause flag, the due stops and the spend.
+import type { ExperimentState } from "@graph-bench/contracts";
+import { moneyText } from "../lib/money-text";
+import type { ExperimentRecord } from "../records";
+import { type ExperimentContext, stopFactsOf } from "./experiment-rounds";
+import { dueStops } from "./experiment-stops";
+
+export interface ShownState {
+	state: ExperimentState;
+	/** Why the person is waited on, when a stop is due. */
+	reasons: string[];
+	/** The question's spend across its experiments (D14). */
+	spent: number;
+}
+
+export function shownStateOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): ShownState {
+	const spent = context.records.experiments.questionSpendOf(
+		experiment.question,
+	);
+	if (experiment.state === "ended")
+		return { state: "ended", reasons: [], spent };
+	if (experiment.paused) return { state: "paused", reasons: [], spent };
+	if (experiment.state === "proposed")
+		return { state: "proposed", reasons: [], spent };
+	const reasons = dueStops(stopFactsOf(context, experiment));
+	if (reasons.length) return { state: "with you", reasons, spent };
+	if (spent >= experiment.mandate.budget)
+		return { state: "budget reached", reasons: [], spent };
+	return { state: "running", reasons: [], spent };
+}
+
+/** The state in the CLI's words, which speak of the person (D35 (4)). */
+export function stateWords(shown: ShownState): string {
+	switch (shown.state) {
+		case "proposed":
+			return "proposed, not agreed";
+		case "paused":
+			return "paused by the person";
+		case "with you":
+			return `with you: waiting on the person: ${shown.reasons.join("; ")}`;
+		case "running":
+		case "budget reached":
+		case "ended":
+			return shown.state;
+	}
+}
+
+export const spendWords = (spent: number, budget: number): string =>
+	`spent ${moneyText(spent)} of ${moneyText(budget)} on the question`;
+
+export const experimentAddress = (id: number): string => `exp:${id}`;

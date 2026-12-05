@@ -1,0 +1,148 @@
+// experiment (experiments §3): a lab's rounds worked under one question the person agreed to. Hides the mandate's
+// parse, the open experiment (`@exp`), the question's spend, the involve modes and their stops, the pause flag, the
+// verdicts and their blindness, the events and their order. Imports neither lab/, runs/ nor discovery/: it reads the
+// rounds the lab recorded.
+import type { VerbAnswer } from "@graph-bench/contracts";
+import { refused } from "../lib/verb-answers";
+import type { VerbHandler } from "../lib/verb-handler";
+import type { Records } from "../records";
+import { HELP_LINE } from "./consts";
+import { gate } from "./experiment-gate";
+import {
+	briefOf,
+	experimentDetail,
+	experimentList,
+	shownExperiment,
+} from "./experiment-reads";
+import type { ExperimentContext } from "./experiment-rounds";
+import { shownStateOf, spendWords, stateWords } from "./experiment-state";
+import {
+	agreed,
+	answered,
+	continued,
+	type ExperimentVerbContext,
+	ended,
+	flagged,
+	listed,
+	opened,
+	paused,
+} from "./experiment-verbs";
+import { filedVerdict } from "./experiment-verdicts";
+import { waitBoundMs, waitedOnPerson } from "./experiment-wait";
+
+export type { GateAnswer, GatedSend } from "./experiment-gate";
+export type { ExperimentContext } from "./experiment-rounds";
+export { MANDATE_EXAMPLE } from "./experiment-verbs";
+
+const text = (value: string | boolean | undefined): string | undefined =>
+	typeof value === "string" ? value : undefined;
+
+/** `gbench experiment …`: one form per call, read by its flags. */
+export const experimentVerb: VerbHandler<Records> = async (
+	context,
+	request,
+) => {
+	const { flags } = request;
+	if (flags.list) return listed(context);
+	if (flags.end) return ended(context);
+	if (flags.continue) return continued(context, "agent");
+	const flag = text(flags.flag);
+	if (flag !== undefined) return flagged(context, flag, text(flags.why));
+	const asked = text(flags.asked);
+	const answer = text(flags.answer);
+	if (asked !== undefined || answer !== undefined)
+		return asked && answer
+			? answered(context, asked, answer)
+			: refused(
+					context,
+					"experiment",
+					"--asked and --answer go together: your question and the person's words",
+					[HELP_LINE],
+				);
+	const question = request.args[0];
+	const words = text(flags.agreed);
+	if (question === undefined)
+		return words === undefined
+			? refused(
+					context,
+					"experiment",
+					"experiment needs a question, or one of its flags",
+					[HELP_LINE],
+				)
+			: agreed(context, words);
+	const proposed = opened(context, question, request.inputText);
+	// D11's US3: a mandate agreed at once
+	if (proposed.exit !== 0 || words === undefined) return proposed;
+	const agreement = agreed(context, words);
+	return {
+		...agreement,
+		text: `${proposed.text.split("\naddress: ")[0]}\n${agreement.text}`,
+	};
+};
+
+/** `gbench verdict v:<variant> keep|drop|next '<what holds>' [--by <peer>] [--agreed '<words>']`. */
+export const verdictVerb: VerbHandler<Records> = async (context, request) =>
+	filedVerdict(context, request.args[0], request.args[1], request.args[2], {
+		...(text(request.flags.by) ? { by: text(request.flags.by) } : {}),
+		...(text(request.flags.agreed) !== undefined
+			? { agreed: text(request.flags.agreed) }
+			: {}),
+	});
+
+/** `gbench wait '@exp' [--for <s>]`. */
+async function wait(
+	context: ExperimentVerbContext,
+	typedFor: string | boolean | undefined,
+): Promise<VerbAnswer> {
+	const bound = waitBoundMs(typedFor);
+	if (typeof bound === "string")
+		return refused(context, "wait", bound, ["gbench wait '@exp' --for 90"]);
+	return waitedOnPerson(context, bound);
+}
+
+/** The bare `gbench` brief's line (D34): the open experiment, its state and spend; none when none is open. */
+function briefLine(context: ExperimentContext): string | undefined {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return undefined;
+	const shown = shownStateOf(context, experiment);
+	return `experiment exp:${experiment.id}: ${experiment.question}  ${stateWords(shown)}  ${spendWords(shown.spent, experiment.mandate.budget)}`;
+}
+
+/** Whether the person is waited on now (D21's "with you" mark). */
+function withYou(context: ExperimentContext): boolean {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return false;
+	const shown = shownStateOf(context, experiment).state;
+	return shown === "with you" || shown === "paused";
+}
+
+export const Experiment = {
+	gate,
+	/** The page's Pause: false when no experiment is open (D23). */
+	pause: (context: ExperimentContext): boolean => paused(context),
+	continue: continued,
+	wait,
+	show: shownExperiment,
+	brief: briefOf,
+	briefLine,
+	withYou,
+	/** A send's spend line under the open experiment (D14), none without one. */
+	spendLine: (context: ExperimentContext): string[] | undefined => {
+		const experiment = context.records.experiments.current();
+		if (!experiment) return undefined;
+		const spent = context.records.experiments.questionSpendOf(
+			experiment.question,
+		);
+		return [
+			`exp:${experiment.id}: ${spendWords(spent, experiment.mandate.budget)}`,
+		];
+	},
+	/** The open experiment's `exp:<n>`, if any. */
+	openId: (context: ExperimentContext): string | undefined => {
+		const experiment = context.records.experiments.current();
+		return experiment ? `exp:${experiment.id}` : undefined;
+	},
+	/** The read API (D34). */
+	list: experimentList,
+	detail: experimentDetail,
+};

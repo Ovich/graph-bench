@@ -11,6 +11,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
+import { Experiment } from "../experiment";
 import { Lab } from "../lab";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
@@ -344,6 +345,20 @@ function labFormAnswer(
 	return undefined;
 }
 
+/** `'@exp'`, `exp:<n>`, `v:<variant> --brief`: experiment/'s forms (experiments#D18, #D22), read `--by` a peer. */
+function experimentFormAnswer(
+	context: InstanceContext,
+	typed: string,
+	flags: Record<string, string | boolean>,
+) {
+	const reader = typeof flags.by === "string" ? flags.by : undefined;
+	if (typed === "@exp" || /^exp:\d+$/.test(typed))
+		return Experiment.show(context, typed, reader);
+	if (flags.brief && /^v:[^/]+$/.test(typed))
+		return Experiment.brief(context, typed, reader);
+	return undefined;
+}
+
 /** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
 const showAnswer: VerbHandler = async (context, request) => {
 	const runs = folderRunsOf(context);
@@ -356,8 +371,14 @@ const showAnswer: VerbHandler = async (context, request) => {
 			["gbench show '@interrupted'"],
 			EXIT.refused,
 		);
+	const experimentAnswer = experimentFormAnswer(context, typed, request.flags);
+	if (experimentAnswer) return experimentAnswer;
+	// experiments#D22: `@exp/v:<variant>/t:<n>` is the open experiment's variant and try
+	const labTyped = typed.startsWith("@exp/")
+		? typed.slice("@exp/".length)
+		: typed;
 	// call-labs#D15, #D23: a lab's and a variant's forms, Copy ↑ and --find, answered by lab/
-	const labAnswer = labFormAnswer(context, typed, request.flags);
+	const labAnswer = labFormAnswer(context, labTyped, request.flags);
 	if (labAnswer) return labAnswer;
 	const later = laterSprintOf(typed);
 	if (later !== undefined)

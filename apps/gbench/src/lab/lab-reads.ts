@@ -56,7 +56,6 @@ function summaryOf(context: LabReadContext, lab: LabRecord): LabSummary {
 		address: `lab:${lab.name}`,
 		source: lab.source,
 		created: lab.created,
-		...(lab.budget === undefined ? {} : { budget: lab.budget }),
 		spent: lab.spent,
 		...(match ? { match } : {}),
 		...(lab.error ? { error: lab.error } : {}),

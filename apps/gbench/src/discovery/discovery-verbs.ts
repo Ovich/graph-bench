@@ -5,6 +5,7 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Experiment } from "../experiment";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -260,9 +261,12 @@ export const briefVerb: VerbHandler = async (context, request) => {
 			: firstGraph
 				? [`gbench run ${firstGraph} --input '@example'`]
 				: [];
+	// experiments#D34: the open experiment's line
+	const experimentLine = Experiment.briefLine(context);
 	const text = [
 		...(attachedText ? [attachedText] : []),
 		briefText(servers),
+		...(experimentLine ? [experimentLine] : []),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
 			: ["nothing new since the last brief"]),

@@ -67,7 +67,10 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "wait",
-		usage: "gbench wait <run> [--for 90]   wait on a run",
+		usage: [
+			"gbench wait <run> [--for 90]   wait on a run",
+			"gbench wait '@exp' [--for 90]   wait on the person: 0 once nothing waits on them, 7 still waiting",
+		].join("\n"),
 		flags: { for: "text" },
 		answeredBy: "wait",
 	},
@@ -92,9 +95,11 @@ const verbTable: VerbEntry[] = [
 			"  <graph_id>/<run> --cache [--node <path|name>]   each call's cache outcome and cause, the double writes, the rules broken",
 			"  '<graph_id>/<run>/<call>:<block>' --up-to [--check] [--out <file>]   the context up to a block, as {headers, body}",
 			"  '<graph_id>/<run>/<call>[:<block>]' --find '<words>'   the blocks holding the words, as --patch takes them",
-			"  lab:<name> [--diff]   a lab: its call, match, budget, files, variants; the files against their variant",
+			"  lab:<name> [--diff]   a lab: its call, match, spend, files, variants; the files against their variant",
 			"  v:<variant> [--diff] [--read <path,…> [--varies] [--count <regex>]]   a variant, its tries; a mask over its replies",
 			"  v:<variant>/t:<n>[/ask:<k>]   a try's reply, usage and timing; an ask",
+			"  v:<variant> --brief [--by <peer>]   what changed and why, its replies beside its parent's; a peer reads --by its name",
+			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, rounds, verdicts, the person's words",
 		].join("\n"),
 		flags: {
 			"input-example": "switch",
@@ -111,6 +116,8 @@ const verbTable: VerbEntry[] = [
 			diff: "switch",
 			varies: "switch",
 			count: "text",
+			brief: "switch",
+			by: "text",
 		},
 		answeredBy: "show",
 	},
@@ -129,11 +136,11 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its baseline first), wait up to 90 s",
 			"  --n <1-5>   tries, default 3: try 1, then the rest once its answer began",
-			"  --budget <$>   the lab's budget: a changed variant, a fourth try or an ask needs one",
 			"  --why '<words>'   why this variant",
 			"  --set '<file>.json:<path>=<value>'   --patch <file|->   edit the files first",
 			"  --dry   what would be sent, nothing written   --drop-thinking   drop thinking blocks after an edit",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
+			"  without an experiment: the baseline's 3 free tries and asks; every other send is a round of an agreed one",
 		].join("\n"),
 		flags: {
 			n: "text",
@@ -149,17 +156,35 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "experiment",
-		usage:
-			'gbench experiment "<question>" --mandate <file|->   open an experiment',
-		sprint: 6,
-		flags: {},
+		usage: [
+			`gbench experiment "<question>" --mandate <file|-> [--agreed '<their words>']   propose an experiment (again, while proposed)`,
+			"  --agreed '<their words>'   the person agreed the mandate",
+			"  --asked '<your question>' --answer '<their words>'   the person's answer: it lifts every due stop",
+			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
+			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary",
+		].join("\n"),
+		flags: {
+			mandate: "text",
+			agreed: "text",
+			asked: "text",
+			answer: "text",
+			flag: "text",
+			why: "text",
+			continue: "switch",
+			list: "switch",
+			end: "switch",
+		},
+		answeredBy: "experiment",
 	},
 	{
 		verb: "verdict",
-		usage:
-			"gbench verdict <variant> keep|drop|next '<what holds>'   record a verdict",
-		sprint: 6,
-		flags: {},
+		usage: [
+			"gbench verdict v:<variant> keep|drop|next '<what holds>'   record a verdict on a round of the open experiment",
+			"  --agreed '<their words>'   the person's yes: a keep holds only with it",
+			"  --by <peer>   a peer's verdict, its name in the mandate; it sees the others' once filed",
+		].join("\n"),
+		flags: { agreed: "text", by: "text" },
+		answeredBy: "verdict",
 	},
 ];
 
