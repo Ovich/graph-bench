@@ -13,6 +13,7 @@ import {
 	usageText,
 	verbHelpText,
 } from "./lib/verb-table";
+import { GBENCH_VERSION } from "./version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
 const INPUT_ALIASES = ["@example", "@last"];
@@ -121,6 +122,18 @@ function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 	};
 }
 
+function versionAnswer(address: string): VerbAnswer {
+	return {
+		kind: "version",
+		address,
+		text: `gbench ${GBENCH_VERSION}`,
+		data: { version: GBENCH_VERSION },
+		truncated: false,
+		next: [],
+		exit: EXIT.done,
+	};
+}
+
 /** `--input-file`, `--input -`, `--input '@<path>'` (and the same for `--value`) read into the request's text. */
 async function givenText(
 	flags: Record<string, string | boolean>,
@@ -194,6 +207,7 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 		]);
 	const { entry, flags } = command;
 	if (flags.help) return helpAnswer(command, address);
+	if (flags.version) return versionAnswer(address);
 	if (entry.sprint !== undefined)
 		return refusalAnswer(
 			entry.verb,

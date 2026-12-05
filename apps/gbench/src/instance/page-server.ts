@@ -8,8 +8,8 @@ import {
 } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
 import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
-import packageJson from "../../package.json";
 import { Discovery } from "../discovery";
+import { GBENCH_VERSION } from "../version";
 import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 import { answerVerb } from "./control-api";
 import {
@@ -84,7 +84,7 @@ export function servePage(options: PageServerOptions) {
 	const refusedHost = () =>
 		new Response("refused: unknown Host", { status: 403 });
 
-	const instance = { port, startedAt, version: packageJson.version };
+	const instance = { port, startedAt, version: GBENCH_VERSION };
 	/** A read API route: our Host and a page session, else refused. */
 	const forPage =
 		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>

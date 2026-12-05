@@ -57,8 +57,8 @@ const verbTable: VerbEntry[] = [
 		verb: "",
 		exits: [EXIT.done, EXIT.failed, EXIT.serverUnreachable],
 		usage:
-			"gbench [<url>] [--stop]    start or join this folder's instance; print a fresh link to the page; attach <url>, brief",
-		flags: { stop: "switch" },
+			"gbench [<url>] [--stop] [--version|-v]    start or join this folder's instance; print a fresh link to the page; attach <url>, brief; --version prints gbench's version",
+		flags: { stop: "switch", version: "switch" },
 	},
 	{
 		verb: "attach",
@@ -350,7 +350,12 @@ function flagOfAnotherVerb(
 }
 
 /** Reads a command by its verb's row: its positionals, and its flags as the row declares them. */
-export function parseCommand(typed: string[]): ParsedCommand | CommandRefusal {
+export function parseCommand(
+	typedWords: string[],
+): ParsedCommand | CommandRefusal {
+	// `-v` as the first word is the bare verb's `--version`; after a verb it stays that verb's unknown option.
+	const typed =
+		typedWords[0] === "-v" ? typedWords.with(0, "--version") : typedWords;
 	const first = typed[0] ?? "";
 	// The bare verb takes a server's address (see-graph#D23): `gbench http://localhost:2024`, `gbench 2024`.
 	const verb =
