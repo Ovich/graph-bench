@@ -20,6 +20,6 @@
 		"@biomejs/biome": "^2.6.10",
 		"@playwright/test": "^1.65.2",
 		"@types/bun": "latest",
-		"typescript": "^5"
+		"typescript": "^7"
 	}
 }
