@@ -27,12 +27,12 @@ Run it from your LangGraph project's folder: `gbench` starts (or joins) that fol
 
 What an agent works with, in the words the CLI and the page use:
 
-- **run**: one execution of a graph on the Agent Server, addressed `<graph>/r<n>` (`research_py/r2`).
-- **call**: one model call inside a run, addressed `<graph>/r<n>/<nnnn>` (`research_py/r4/0004`); `gbench show <call>` prints its request as one context, block by block, and its answer.
+- **run**: one execution of a graph on the Agent Server, addressed `<graph_id>/<run>`: `r<n>`, its label, or `@last` (`research_py/r2`).
+- **call**: one model call inside a run, addressed `<graph_id>/<run>/<call>[:<block>]` (`research_py/r4/0004`); `gbench show <call>` prints its request as one context, block by block, and its answer.
 - **lab**: a call taken out to experiment on, its request as plain files in a folder of its own (`gbench lab <call> --as <name>`), addressed `lab:<name>`.
-- **variant**: the lab's files as edited, sent with `gbench resend <lab>`.
-- **round**: one send of a variant, its tries, its answers and its cost, addressed `v:<lab>-<n>`.
-- **experiment**: a question asked over one or more labs, its rounds counted against a budget, ended with a verdict (`gbench experiment "<question>" --mandate <file>`), addressed `@exp` (single-quoted in a shell: `'@exp'`).
+- **variant**: the lab's files as edited, sent with `gbench resend <lab>`, addressed `v:<variant>` (`v:warm-2`), a try `v:<variant>/t:<n>`, an ask `v:<variant>/t:<n>/ask:<k>`.
+- **round**: one send of a variant, its tries, its answers and its cost, read under its variant.
+- **experiment**: a question asked over one or more labs, its rounds counted against a budget, ended with a verdict (`gbench experiment "<question>" --mandate <file>`), addressed `'@exp'` (the open one) or `exp:<n>`. Quote what starts with `@` (`'@exp'`, `'@example'`): PowerShell reads a bare `@` as a splat.
 - **mandate**: what the person agreed the experiment may do and spend; nothing is sent before the person has agreed it.
 - **the person's words**: what the person said in chat, given verbatim (`--agreed`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
 - **Pause**: the person's stop, pressed on the page; while paused, no round is sent until they press Continue.
@@ -52,4 +52,16 @@ Exit codes, the same for every verb:
 | 6    | interrupted           |
 | 7    | waiting on the person |
 
-`gbench --help` gives the table and the address forms; each verb's `--help` names the codes it gives.
+`gbench --help` gives the table and the address forms; each verb's `--help` ends on the codes it gives:
+
+| verb                 | exit codes      |
+| -------------------- | --------------- |
+| bare `gbench`        | 0 1 5           |
+| attach, doctor, show | 0 2 5           |
+| run, resume          | 0 1 2 3 5 6     |
+| wait                 | 0 1 2 3 4 5 6 7 |
+| lab                  | 0 2             |
+| resend               | 0 1 2 3 7       |
+| experiment, verdict  | 0 2 7           |
+
+Every verb takes `--json` (compact unless `--pretty` or a terminal) and `--help`.
