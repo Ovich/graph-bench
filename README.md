@@ -22,3 +22,34 @@ bun run build        # the page, then the gbench binary: dist/gbench (dist/gbenc
 ```
 
 Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints a one-time link to the page; `gbench doctor --url http://localhost:2024` checks your Agent Server; `gbench --stop` stops the instance.
+
+## Working with gbench
+
+What an agent works with, in the words the CLI and the page use:
+
+- **run**: one execution of a graph on the Agent Server, addressed `<graph>/r<n>` (`research_py/r2`).
+- **call**: one model call inside a run, addressed `<graph>/r<n>/<nnnn>` (`research_py/r4/0004`); `gbench show <call>` prints its request as one context, block by block, and its answer.
+- **lab**: a call taken out to experiment on, its request as plain files in a folder of its own (`gbench lab <call> --as <name>`), addressed `lab:<name>`.
+- **variant**: the lab's files as edited, sent with `gbench resend <lab>`.
+- **round**: one send of a variant, its tries, its answers and its cost, addressed `v:<lab>-<n>`.
+- **experiment**: a question asked over one or more labs, its rounds counted against a budget, ended with a verdict (`gbench experiment "<question>" --mandate <file>`), addressed `@exp` (single-quoted in a shell: `'@exp'`).
+- **mandate**: what the person agreed the experiment may do and spend; nothing is sent before the person has agreed it.
+- **the person's words**: what the person said in chat, given verbatim (`--agreed`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
+- **Pause**: the person's stop, pressed on the page; while paused, no round is sent until they press Continue.
+
+The loop an agent runs: **run → show → lab → resend → experiment → verdict**. Run the graph, read its calls, take the call in question to a lab, edit and resend it, ask the question under an agreed experiment, and close it with a verdict. Every answer ends with a `next:` line, the command that comes next, runnable as printed.
+
+Exit codes, the same for every verb:
+
+| code | meaning               |
+| ---- | --------------------- |
+| 0    | done                  |
+| 1    | failed                |
+| 2    | refused               |
+| 3    | still running         |
+| 4    | no progress           |
+| 5    | unreachable           |
+| 6    | interrupted           |
+| 7    | waiting on the person |
+
+`gbench --help` gives the table and the address forms; each verb's `--help` names the codes it gives.
