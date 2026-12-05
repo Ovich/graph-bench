@@ -17,11 +17,15 @@ import {
 	cacheResponse,
 	callDetailResponse,
 	callsResponse,
+	copyResponse,
 	costResponse,
+	labResponse,
+	labsResponse,
 	liveResponse,
 	runDetailResponse,
 	runsResponse,
 	stateOf,
+	variantContextResponse,
 } from "./read-api";
 import type { InstanceContext } from "./verb-routes";
 
@@ -143,6 +147,23 @@ export function servePage(options: PageServerOptions) {
 			"/api/runs/:graphId/:run/calls/:call": forPage(
 				(request: Bun.BunRequest<string>) =>
 					callDetailResponse(records, request.params),
+			),
+			"/api/runs/:graphId/:run/calls/:call/copy": forPage(
+				(request: Bun.BunRequest<string>) =>
+					copyResponse(records, request.params, new URL(request.url)),
+			),
+			"/api/labs": forPage(() => labsResponse(records)),
+			"/api/labs/:name": forPage((request: Bun.BunRequest<string>) =>
+				labResponse(records, request.params.name ?? ""),
+			),
+			"/api/labs/:name/variants/:variant/context": forPage(
+				(request: Bun.BunRequest<string>) =>
+					variantContextResponse(
+						records,
+						request.params.name ?? "",
+						request.params.variant ?? "",
+						new URL(request.url),
+					),
 			),
 			"/api/graphs/:graphId/structure": forPage(
 				async (request: Bun.BunRequest<string>) => {

@@ -11,6 +11,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
+import { Lab } from "../lab";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -28,7 +29,6 @@ import {
 	SHOW_MAX_DEFAULT,
 	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
-	SPRINT_OF_CALL_LABS,
 	SPRINT_OF_FORM,
 } from "./consts";
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
@@ -287,11 +287,7 @@ function runAnswer(
 }
 
 /** The sprint that builds a show form not built yet (D22, G1-D21, R20): labs 5, experiments 6. */
-function laterSprintOf(
-	typed: string,
-	flags: Record<string, string | boolean>,
-): number | undefined {
-	if (flags["up-to"] || flags.find) return SPRINT_OF_CALL_LABS;
+function laterSprintOf(typed: string): number | undefined {
 	const kind = /(?:^|\/)(call|block|lens|lab|variant|experiment):/.exec(
 		typed,
 	)?.[1];
@@ -323,6 +319,31 @@ function lensAnswer(
 	return Cache.show(context, row, node ? { node } : {});
 }
 
+/** `lab:`, `v:`, `--up-to`, `--find`: lab/'s forms (call-labs#D15, #D22, #D23). */
+function labFormAnswer(
+	context: InstanceContext,
+	typed: string,
+	flags: Record<string, string | boolean>,
+) {
+	const text = (name: string) =>
+		typeof flags[name] === "string" ? (flags[name] as string) : undefined;
+	if (/^(lab|v):/.test(typed))
+		return Lab.show(context, typed, {
+			diff: flags.diff === true,
+			...(text("read") ? { read: text("read") } : {}),
+			varies: flags.varies === true,
+			...(text("count") ? { count: text("count") } : {}),
+		});
+	if (flags["up-to"])
+		return Lab.copyUpTo(context, typed, {
+			check: flags.check === true,
+			...(text("out") ? { out: text("out") } : {}),
+		});
+	const words = text("find");
+	if (words !== undefined) return Lab.find(context, typed, words);
+	return undefined;
+}
+
 /** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
 const showAnswer: VerbHandler = async (context, request) => {
 	const runs = folderRunsOf(context);
@@ -335,7 +356,10 @@ const showAnswer: VerbHandler = async (context, request) => {
 			["gbench show '@interrupted'"],
 			EXIT.refused,
 		);
-	const later = laterSprintOf(typed, request.flags);
+	// call-labs#D15, #D23: a lab's and a variant's forms, Copy ↑ and --find, answered by lab/
+	const labAnswer = labFormAnswer(context, typed, request.flags);
+	if (labAnswer) return labAnswer;
+	const later = laterSprintOf(typed);
 	if (later !== undefined)
 		return answerOf(
 			context,

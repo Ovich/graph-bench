@@ -25,6 +25,8 @@ interface PageAttention {
 	page: PageState;
 	rows: ActivityRow[];
 	show: (address: PageAddress) => void;
+	/** Back or Forward: the address restored, following paused (call-labs D36). */
+	restore: (address: PageAddress) => void;
 }
 
 async function rowsAfter(since: number): Promise<ActivityRow[]> {
@@ -109,5 +111,10 @@ export function usePageAttention(
 
 	const show = (address: PageAddress) =>
 		setPage((state) => Attention.apply(state, { goTo: address }));
-	return { page, rows, show };
+	const restore = (address: PageAddress) =>
+		setPage((state) => ({
+			...Attention.apply(state, { goTo: address }),
+			following: false,
+		}));
+	return { page, rows, show, restore };
 }

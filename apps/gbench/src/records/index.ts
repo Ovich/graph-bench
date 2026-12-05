@@ -3,7 +3,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type {
 	ActivityRow,
 	GraphMark,
@@ -18,10 +18,17 @@ import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
 import { callReadsOf, callWritesOf } from "./calls-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
+import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { RECORDS_TABLES } from "./records-schema";
 
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
+export type {
+	LabRecord,
+	ReadRecord,
+	TryRecord,
+	VariantRecord,
+} from "./labs-records";
 
 /** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
 export class RecordsTooNew extends Error {
@@ -196,7 +203,7 @@ const runChangeColumns: Record<keyof RunChange, string> = {
 };
 const jsonChanges = new Set<keyof RunChange>(["interrupt", "values"]);
 
-function readsOf(database: Database, folder: string) {
+function readsOf(database: Database, folder: string, path: string) {
 	const graphRow = (row: {
 		graph_id: string;
 		url: string;
@@ -221,6 +228,7 @@ function readsOf(database: Database, folder: string) {
 					act: number;
 					graph_id: string | null;
 					run: string | null;
+					lab: string | null;
 					mark: string | null;
 					command: string | null;
 					text: string;
@@ -235,6 +243,7 @@ function readsOf(database: Database, folder: string) {
 				act: row.act === 1,
 				graphId: orUndefined(row.graph_id),
 				run: orUndefined(row.run),
+				lab: orUndefined(row.lab),
 				// NULL leaves the graph's mark, '' clears it (see-graph#D28).
 				mark:
 					row.mark === null
@@ -254,6 +263,8 @@ function readsOf(database: Database, folder: string) {
 			id: folderHash(folder),
 			name: projectDisplayName(folder),
 			folder,
+			/** The project's own folder under `~/.graph-bench/projects/`, where its labs live (call-labs#D12). */
+			recordsFolder: dirname(path),
 		},
 		servers: {
 			list: (): ServerRow[] =>
@@ -386,6 +397,7 @@ function readsOf(database: Database, folder: string) {
 			return `${own}:${other}`;
 		},
 		calls: callReadsOf(database),
+		...labReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -423,8 +435,17 @@ function open(folder: string, options: RecordsOptions) {
 		database.run("ALTER TABLE activity ADD COLUMN mark TEXT");
 	if (!activityColumns.some((column) => column.name === "command"))
 		database.run("ALTER TABLE activity ADD COLUMN command TEXT");
+	// A lab's act names its lab apart from any graph (call-labs#D15, c1-F3): the column added in place.
+	if (!activityColumns.some((column) => column.name === "lab"))
+		database.run("ALTER TABLE activity ADD COLUMN lab TEXT");
+	// A v2 database: the calls' raw input added in place (call-labs#D13, #D34); its rows have none.
+	const callColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(calls)")
+		.all();
+	if (!callColumns.some((column) => column.name === "raw_input"))
+		database.run("ALTER TABLE calls ADD COLUMN raw_input TEXT");
 	const now = () => options.clock().toISOString();
-	const reads = readsOf(database, folder);
+	const reads = readsOf(database, folder, path);
 	const upsertState = (
 		table: "servers" | "graphs",
 		key: string,
@@ -564,13 +585,14 @@ function open(folder: string, options: RecordsOptions) {
 			add: (entry: ActivityEntry): number =>
 				Number(
 					database.run(
-						"INSERT INTO activity (at, kind, act, graph_id, run, mark, command, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							now(),
 							entry.kind,
 							entry.act ? 1 : 0,
 							entry.graphId ?? null,
 							entry.run ?? null,
+							entry.lab ?? null,
 							entry.mark === undefined ? null : (entry.mark ?? ""),
 							entry.command ?? null,
 							entry.text,
@@ -579,6 +601,7 @@ function open(folder: string, options: RecordsOptions) {
 				),
 		},
 		calls: callWritesOf(database),
+		...labWritesOf(database, now),
 		meta: {
 			...reads.meta,
 			set: (key: string, value: string) => {
@@ -612,7 +635,7 @@ function read(
 		database.close();
 		throw error;
 	}
-	return readsOf(database, folder);
+	return readsOf(database, folder, path);
 }
 
 export const Records = { open, read };

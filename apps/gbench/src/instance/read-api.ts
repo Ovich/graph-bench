@@ -9,6 +9,7 @@ import type {
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
+import { Lab } from "../lab";
 import type { Records, RunRow } from "../records";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -173,7 +174,17 @@ export function callsResponse(records: Records, params: CallsParams): Response {
 	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
 	if (!records.runs.get(run))
 		return new Response(`no run ${run.graphId}/${run.name}`, { status: 404 });
-	return Response.json(Calls.rows({ records }, run, factsOf(records, run)));
+	const rows = Calls.rows({ records }, run, factsOf(records, run));
+	// call-labs D35 (8): a call with labs carries a `lab` tag, composed here
+	return Response.json(
+		rows.map((row) =>
+			row.n !== undefined &&
+			Lab.ofCall({ records }, { graphId: run.graphId, run: run.name, n: row.n })
+				.length
+				? { ...row, tags: [...row.tags, "lab"] }
+				: row,
+		),
+	);
 }
 
 /** `GET /api/runs/:graphId/:run/calls/:call`: model call `0001`… whole (calls#D23). */
@@ -190,7 +201,58 @@ export function callDetailResponse(
 		return new Response(`no call ${run.graphId}/${run.name}/${params.call}`, {
 			status: 404,
 		});
-	return Response.json(detail);
+	// call-labs#D25: the labs opened from the call, composed here
+	const labs = Lab.ofCall(
+		{ records },
+		{ graphId: run.graphId, run: run.name, n },
+	);
+	return Response.json(labs.length ? { ...detail, labs } : detail);
+}
+
+const found = (value: unknown, missing: string): Response =>
+	value === null || value === undefined
+		? new Response(missing, { status: 404 })
+		: Response.json(value);
+
+/** `GET /api/labs` (call-labs#D25). */
+export const labsResponse = (records: Records): Response =>
+	Response.json(Lab.list({ records }));
+
+/** `GET /api/labs/:name`. */
+export const labResponse = (records: Records, name: string): Response =>
+	found(Lab.detail({ records }, name), `no lab ${name}`);
+
+const roundOf = (url: URL): number | undefined => {
+	const round = Number(url.searchParams.get("round"));
+	return Number.isInteger(round) && round > 0 ? round : undefined;
+};
+
+/** `GET /api/labs/:name/variants/:variant/context[?round=<r>]`: an ask's round gets the ask's own body as sent. */
+export const variantContextResponse = (
+	records: Records,
+	name: string,
+	variant: string,
+	url: URL,
+): Response =>
+	found(
+		Lab.context({ records }, name, variant, roundOf(url)),
+		`no variant v:${variant} in lab ${name}`,
+	);
+
+/** `GET /api/runs/:graphId/:run/calls/:call/copy?block=` (call-labs#D23): `ContextCopy`. */
+export function copyResponse(
+	records: Records,
+	params: CallsParams,
+	url: URL,
+): Response {
+	const copy = Lab.copy(
+		{ records },
+		`${params.graphId ?? ""}/${params.run ?? ""}/${params.call ?? ""}`,
+		url.searchParams.get("block") ?? "",
+	);
+	return typeof copy === "string"
+		? new Response(copy, { status: 404 })
+		: Response.json(copy);
 }
 
 export function activityResponse(records: Records, url: URL): Response {

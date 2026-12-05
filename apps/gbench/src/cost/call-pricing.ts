@@ -68,8 +68,19 @@ export function callCostOf(table: PriceTable, call: CallRecord): CallCost {
 	if (call.state === "failed")
 		return { cost: null, tier: 1, geo: 1, splitNotReported: false };
 	const why = whyUnpriced(call, usage, table);
-	const row = table.rowOf(call.model);
-	if (why !== null || !row) return unpriced(why ?? "no price");
+	if (why !== null) return unpriced(why);
+	return usageCostOf(table, call.model, usage);
+}
+
+/** A usage priced by its model's row (call-labs#D16: a lab's try, read from the API's own usage). */
+export function usageCostOf(
+	table: PriceTable,
+	model: string | null | undefined,
+	usage: Usage,
+): CallCost {
+	if (usage.reported === "none") return unpriced("no usage");
+	const row = table.rowOf(model ?? undefined);
+	if (!row) return unpriced("no price");
 	const tier2 =
 		row.tier2 && (usage.input ?? 0) > row.tier2.over ? row.tier2 : null;
 	const geo = usage.inferenceGeo === US_GEO ? US_GEO_FACTOR : 1;

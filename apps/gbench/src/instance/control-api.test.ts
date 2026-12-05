@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Records } from "../records";
+import { isAct } from "./control-api";
 import { servePage } from "./page-server";
 
 const port = 4182;
@@ -50,4 +51,13 @@ test("a verb of a later sprint's form answers not yet, exit 2, and writes its Ac
 		act: false,
 		text: "not yet: sprint 4",
 	});
+});
+const answered = (exit: number, acted?: true) =>
+	({ exit, ...(acted ? { acted } : {}) }) as unknown as VerbAnswer;
+
+test("a lab verb is an act when its answer says it acted, whatever its exit; never by its exit alone", () => {
+	expect(isAct("resend", answered(1, true))).toBe(true);
+	expect(isAct("resend", answered(0))).toBe(false);
+	expect(isAct("lab", answered(2))).toBe(false);
+	expect(isAct("run", answered(0))).toBe(true);
 });

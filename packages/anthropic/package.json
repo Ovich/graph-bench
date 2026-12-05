@@ -1,0 +1,13 @@
+{
+	"name": "@graph-bench/anthropic",
+	"module": "index.ts",
+	"type": "module",
+	"private": true,
+	"devDependencies": {
+		"@types/bun": "latest",
+		"typescript": "^5"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	}
+}

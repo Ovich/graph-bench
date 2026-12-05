@@ -34,6 +34,8 @@ export interface CallRecord {
 	state: CallState;
 	error?: string;
 	source: CallSource;
+	/** The `on_chat_model_start` event's `data.input.messages` as received (call-labs#D34); absent before schema 3. */
+	rawInput?: unknown;
 }
 
 export type CallCreation = Omit<CallRecord, "seq">;
@@ -62,6 +64,7 @@ const columnOf: Record<keyof CallCreation, string> = {
 	state: "state",
 	error: "error",
 	source: "source",
+	rawInput: "raw_input",
 };
 const jsonFields = new Set<keyof CallCreation>([
 	"path",
@@ -70,6 +73,7 @@ const jsonFields = new Set<keyof CallCreation>([
 	"response",
 	"usage",
 	"responseUsage",
+	"rawInput",
 ]);
 const fieldOfColumn = new Map(
 	Object.entries(columnOf).map(([field, column]) => [column, field]),

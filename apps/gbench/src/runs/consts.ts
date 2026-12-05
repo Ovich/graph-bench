@@ -39,16 +39,12 @@ export const SCHEMA_DEPTH_MOST = 8;
 /** The sprint that builds each later form of `show` (the roadmap: gb-cost-cache 4, gb-call-labs 5, gb-experiments 6). */
 export const SPRINT_OF_FORM: Record<string, number> = {
 	lens: 4,
-	lab: 5,
-	variant: 5,
 	experiment: 6,
 };
 /** The `--max` a refused value's next: line offers (v1-F6). */
 export const SHOW_MAX_EXAMPLE = 500;
 /** How many Activity rows a mark looks back over (v4-F4). */
 export const ACTIVITY_LOOKBACK = 2_000;
-/** `--up-to` and `--find` on a call: call labs (calls#D19). */
-export const SPRINT_OF_CALL_LABS = 5;
 /** `show`'s cap when no `--max` is given: about 2k tokens, as every verb's output (D6, PD §3.10). */
 export const SHOW_MAX_DEFAULT = 2_000;
 /** A join's replay arrives at once: a part this long after the one before is live again (calls#D3, T14). */

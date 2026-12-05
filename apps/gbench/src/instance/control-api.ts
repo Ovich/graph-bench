@@ -1,17 +1,29 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
 import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
+import { labLinkedBy } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
-/** The verbs whose answer moves the page (see-graph#D28), when they did not fail or refuse. */
+/** The verbs whose answer moves the page (see-graph#D28) when it did not fail or refuse, read by its exit. */
 const actingVerbs = new Set<VerbName>(["attach", "run", "resume"]);
 const actingExits = new Set([0, 3, 6]);
 
-/** `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as the address goes. */
-function addressedGraphAndRun(address: string): {
+/** Whether an answer moves a following page: a verb that says it acted (a lab written, a send made, call-labs D35 (5)), or one of `actingVerbs` by its exit. */
+export function isAct(verb: VerbName, answer: VerbAnswer): boolean {
+	return (
+		answer.acted === true ||
+		(actingVerbs.has(verb) && actingExits.has(answer.exit))
+	);
+}
+
+/** `gbench://<project>/lab:<name>` → its lab; `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as it goes. */
+function addressedPlace(address: string): {
 	graphId?: string;
 	run?: string;
+	lab?: string;
 } {
+	const lab = labLinkedBy(address);
+	if (lab !== undefined) return { lab };
 	const [, graphId, run] = address.replace(/^gbench:\/\//, "").split("/");
 	return { graphId: graphId || undefined, run: run || undefined };
 }
@@ -27,11 +39,16 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 	);
 	// A value the CLI read from a file or stdin reaches the instance as text, its path not: named by its flag (v4-F16).
 	const readValues = [
-		...(request.inputText !== undefined && request.flags.input === undefined
+		...(request.inputText !== undefined &&
+		request.flags.input === undefined &&
+		verb !== "resend"
 			? ["--input-file", "<file>"]
 			: []),
 		...(request.valueText !== undefined && request.flags.value === undefined
 			? ["--value-file", "<file>"]
+			: []),
+		...(request.inputText !== undefined && verb === "resend"
+			? ["--patch", "<file>"]
 			: []),
 	];
 	return gbenchLine(
@@ -50,8 +67,8 @@ export async function answerVerb(
 	const answer = await verbRoutes[verb](context, request);
 	context.records.activity.add({
 		kind: "verb",
-		act: actingVerbs.has(verb) && actingExits.has(answer.exit),
-		...addressedGraphAndRun(answer.address),
+		act: isAct(verb, answer),
+		...addressedPlace(answer.address),
 		command: commandOf(verb, request),
 		text: answer.text.split("\n")[0] ?? "",
 	});

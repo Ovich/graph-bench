@@ -30,6 +30,8 @@ export type ChatEvent =
 			maxTokens: number | null;
 			temperature: number | null;
 			messages: Message[];
+			/** The start's `input.messages` (its first list) as received, undecoded (call-labs#D34): a lab rebuilds from it. */
+			rawMessages: unknown[];
 			/**
 			 * The ids the thread's state may give this call's AI message when LangChain names it from the run (Python:
 			 * `lc_run--<run id>` streamed, `lc_run--<run id>-0` not); none when the provider's id is kept (JS: `msg_…`,
@@ -286,9 +288,12 @@ function chunkBlocksOf(chunk: Fields): ChunkBlock[] {
 
 /** The first list of a start's `input.messages` batch (one prompt per call through a graph). */
 function startMessagesOf(input: Fields): Message[] {
+	return messagesOf(rawStartMessagesOf(input));
+}
+
+function rawStartMessagesOf(input: Fields): unknown[] {
 	const batch = Array.isArray(input.messages) ? input.messages : [];
-	const first = Array.isArray(batch[0]) ? batch[0] : batch;
-	return messagesOf(first);
+	return Array.isArray(batch[0]) ? batch[0] : batch;
 }
 
 function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
@@ -309,6 +314,7 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 				maxTokens: numberOrNull(metadata.ls_max_tokens),
 				temperature: numberOrNull(metadata.ls_temperature),
 				messages: startMessagesOf(fieldsOf(data.input)),
+				rawMessages: rawStartMessagesOf(fieldsOf(data.input)),
 				stateMessageIds:
 					"lc_versions" in metadata
 						? [`lc_run--${lcRunId}`, `lc_run--${lcRunId}-0`]
@@ -356,4 +362,11 @@ function toolOutputOf(output: unknown): unknown {
 
 export const ChatEvents = { of: eventOf };
 
+export {
+	type ChatLanguage,
+	type ChatParams,
+	ChatRequest,
+	type RebuiltRequest,
+	type Span,
+} from "./chat-request";
 export { ChatUsage, type Usage, type UsageSplit } from "./chat-usage";

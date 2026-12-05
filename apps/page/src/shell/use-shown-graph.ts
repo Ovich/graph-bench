@@ -1,0 +1,82 @@
+// The graph the page shows and what is read for it: its structure, its run, the run's calls (see-graph#D27, calls#D21).
+// Nothing is read while the page shows the Experiments screen: the graph's place is then absent.
+import {
+	type AgentServerState,
+	type GraphState,
+	type InstanceState,
+	isFailedModelCall,
+} from "@graph-bench/contracts";
+import { useEffect, useMemo } from "react";
+import type { GraphPlace, PageAddress } from "../attention";
+import { nodeCallsOf, useRunCalls } from "../calls";
+import { useGraphView } from "../graph";
+import type { PageTool } from "./page-tools";
+
+export const serverOf = (
+	state: InstanceState | null,
+	graphId: string,
+): AgentServerState | undefined =>
+	state?.servers.find((server) =>
+		server.graphs.some((graph) => graph.graph_id === graphId),
+	);
+
+export function useShownGraph(options: {
+	place: GraphPlace | undefined;
+	graphs: GraphState[];
+	lastState: InstanceState | null;
+	liveSeq: number;
+	following: boolean;
+	tool: PageTool;
+	setTool: (tool: PageTool) => void;
+	show: (address: PageAddress) => void;
+}) {
+	const { place, liveSeq, tool, setTool, show } = options;
+	const graphId = place?.graphId;
+	const shownGraph = options.graphs.find((graph) => graph.graph_id === graphId);
+	const serverUrl = graphId
+		? (serverOf(options.lastState, graphId)?.url ?? "")
+		: "";
+	const view = useGraphView(
+		graphId,
+		place?.run,
+		liveSeq,
+		// The structure is read again when the graph's server comes back, moves (a re-point) or changes state (v2-F6).
+		`${shownGraph?.state ?? ""}|${shownGraph?.since ?? ""}|${serverUrl}`,
+	);
+	// The run read for another graph is never shown over this one, even for a moment (v2-F20).
+	const shownRun = view.run?.graphId === graphId ? view.run : undefined;
+	const runName = place?.run ?? shownRun?.name;
+	const openedCall = place?.call;
+	const calls = useRunCalls(graphId, runName, openedCall, liveSeq);
+	// An address naming a call opens it in the Calls tool (calls#D21); one opened from a Cache row opens there (cost-cache#D20).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only a newly named call switches the tool.
+	useEffect(() => {
+		if (openedCall && tool !== "cache") setTool("calls");
+	}, [openedCall]);
+	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
+	const failedCalls = calls.rows.filter(isFailedModelCall).length;
+	// A paused page keeps the run it shows: a new run of its graph never takes its place until `f` (V4-1, sprint 2 D28).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only a pause, or a run first shown while paused, pins it.
+	useEffect(() => {
+		if (!options.following && place && !place.run && shownRun)
+			show({ graphId: shownRun.graphId, run: shownRun.name });
+	}, [options.following, place, shownRun?.name]);
+	const pickableRuns =
+		place && (shownRun || view.runs.every((run) => run.graphId === graphId))
+			? view.runs
+			: [];
+	return {
+		shownGraph,
+		serverUrl,
+		view,
+		shownRun,
+		runName,
+		openedCall,
+		calls,
+		nodeCalls,
+		failedCalls,
+		pickableRuns,
+	};
+}
+
+export type ShownGraph = ReturnType<typeof useShownGraph>;

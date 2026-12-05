@@ -15,6 +15,7 @@
       "name": "gbench",
       "version": "0.1.0",
       "dependencies": {
+        "@graph-bench/anthropic": "workspace:*",
         "@graph-bench/contracts": "workspace:*",
         "@graph-bench/langgraph": "workspace:*",
         "@graph-bench/page": "workspace:*",
@@ -37,6 +38,13 @@
         "@types/bun": "latest",
         "@types/react": "^19",
         "@types/react-dom": "^19",
+        "typescript": "^5",
+      },
+    },
+    "packages/anthropic": {
+      "name": "@graph-bench/anthropic",
+      "devDependencies": {
+        "@types/bun": "latest",
         "typescript": "^5",
       },
     },
@@ -77,6 +85,8 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.10", "", { "os": "win32", "cpu": "arm64" }, "sha512-Fmv2JxQbQRmx7qSMFZslzzcQVbQq4wo6wfXmql0w8AP6oa5EFPDDuh131kiGMjdmeXyxpc5l1JGhWT+tEOqgsQ=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.10", "", { "os": "win32", "cpu": "x64" }, "sha512-JxmB7xWbMJxYhuEh/3E3GuVyp0aU1Yzw2RZDF6IstobKAlpXvh3FjBx1F6g66sETvqPuBzE6l2CNGWdptIILPA=="],
+
+    "@graph-bench/anthropic": ["@graph-bench/anthropic@workspace:packages/anthropic"],
 
     "@graph-bench/contracts": ["@graph-bench/contracts@workspace:packages/contracts"],
 

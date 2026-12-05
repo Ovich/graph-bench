@@ -1,6 +1,6 @@
 ---
 name: run-graph-bench
-description: Use whenever graph-bench must run outside its own tests, to judge, walk or demonstrate it: a verifier's pass (verify-graph-bench-cli, verify-graph-bench-gui, their paired walk), a shakedown, the person's check. Builds the binary from a clean clone or a working tree into a scratch folder with its own home, serves the example Agent Servers (from sprint 2 also a scratch copy of one, a server stopped and restarted, another client's runs; from sprint 3 against the examples' own stand-in for Anthropic, slowed so calls are seen answering, with the refused call, an outside run on `agent_py` and the 152-call run; from sprint 4 with the stand-in's cache, each story on a topic of its own, its second run within a minute, the `five markers` and `mixed ttl` messages), starts the instance, and stops only what it started. Not for developing graph-bench (the README) nor for judging it (the verify skills).
+description: Use whenever graph-bench must run outside its own tests, to judge, walk or demonstrate it: a verifier's pass (verify-graph-bench-cli, verify-graph-bench-gui, their paired walk), a shakedown, the person's check. Builds the binary from a clean clone or a working tree into a scratch folder with its own home, serves the example Agent Servers (from sprint 2 also a scratch copy of one, a server stopped and restarted, another client's runs; from sprint 3 against the examples' own stand-in for Anthropic, slowed so calls are seen answering, with the refused call, an outside run on `agent_py` and the 152-call run; from sprint 4 with the stand-in's cache, each story on a topic of its own, its second run within a minute, the `five markers` and `mixed ttl` messages; from sprint 5 the bench's own client pointed at the stand-in with the placeholder key through a tap of the pass's own that keeps each send's bytes, a lab's folder under the walk's home, its files edited as raw bytes, and the stand-in's capture read for a request's tools), starts the instance, and stops only what it started. Not for developing graph-bench (the README) nor for judging it (the verify skills).
 ---
 
 # Run graph-bench
@@ -9,7 +9,7 @@ Everything happens in one scratch folder of the run's own, `S` (`$TEMP/gbv-<stam
 
 ## 1. Build
 
-The branch the scope names (sprint 1: `sprint-1-grounding`; sprint 2: `sprint-2-see-graph`; sprint 3: `sprint-3-calls`; sprint 4: `sprint-4-cost-cache`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
+The branch the scope names (sprint 1: `sprint-1-grounding`; sprint 2: `sprint-2-see-graph`; sprint 3: `sprint-3-calls`; sprint 4: `sprint-4-cost-cache`; sprint 5: `sprint-5-call-labs`): a shakedown its working tree (a detached worktree, `git -C <repo> worktree add --detach <path> <sha>`), a verify a clean clone, `gh repo clone Ovich/graph-bench "$S/repo" -- --branch <branch>`. Then the README's commands (US1: `bun install`, `bun test`, `bun run typecheck`, plus `bunx biome check .`). Then the README's build, the one CI runs (`bun run build`, the page then `dist/gbench.exe`), from the checkout's root:
 
 ```sh
 bun run build
@@ -24,6 +24,13 @@ Both take under 5 s; the binary is about 115 MB. A command the README lacks or t
 
 - sh: `S=$(cygpath -u "<S>"); export HOME="$S/home" USERPROFILE="$S/home" NO_COLOR=1 COLUMNS=100 PATH="$S/bin:$PATH"`. **The POSIX form is required**: a `C:/…` entry in `PATH` splits on its colon and `gbench` is not found (exit 127).
 - PowerShell: `$S="<S>"; $env:HOME="$S\home"; $env:USERPROFILE="$S\home"; $env:NO_COLOR='1'; $env:COLUMNS='100'; $env:PATH="$S\bin;$env:PATH"`
+
+**From sprint 5 the head also points the bench's own client at the stand-in, with the placeholder key** (sprint 5 plan, aiview #1147, D10): the instance reads `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY` from the shell that starts it, so every head sets both, and every instance a step starts, from W1 on, sends to the stand-in through the pass's tap (§3) and nowhere else:
+
+- sh: `export ANTHROPIC_BASE_URL="http://127.0.0.1:<T>" ANTHROPIC_API_KEY=stub-not-a-key`
+- PowerShell: `$env:ANTHROPIC_BASE_URL="http://127.0.0.1:<T>"; $env:ANTHROPIC_API_KEY='stub-not-a-key'`
+
+`<T>` is the tap's port, `<P>` the stand-in's, both chosen and checked free when `S` is made (e.g. 4402 and 4401), before W1: the variable only names an address, so an instance started before the tap listens is fine until it sends. A real key in the shell is replaced by the placeholder, never read or printed; the placeholder is no key (AGENTS.md rule 7). A pass that runs no tap (the person's check, D33) puts `<P>` there and says the byte and order checks unreached.
 
 `GBENCH_ATTACH_AUTHORIZATION` stays unset in these shells unless a check names it (D13's check sets a dummy value of the pass's own, never a real credential).
 
@@ -43,9 +50,11 @@ The repository's examples, `examples/js-graph` on port 2024 and `examples/py-gra
 
 **From sprint 4** (sprint 4 plan, aiview #1143, D9), the same graphs, grown: `research_*`'s `plan` (a 1 h marker; Python's unstreamed), `think` (one system prompt shared by both calls, 5 min) and `write` (5 min) each carry a long system prompt of their own (at least 10,000 characters), marked, holding the run's topic and the example's language; `agent_*` marks five blocks when the user's text holds `five markers`, and a 5 min block then a 1 h one when it holds `mixed ttl` (the stand-in refuses both, below). Against the stand-in's cache a `research_*` run on a cold topic writes on all four calls, its second `think` a parallel double write; the same topic again within the entries' lifetime reads on all four.
 
+**From sprint 5** (sprint 5 plan, aiview #1147, D10, D28), the same graphs and the same stand-in, grown: its capture also keeps each request's `tools` as sent (D28: the walk fills a lab's `tools.json` from it, US3, *Reading the capture* below), and its `input_tokens` keeps G4's count (each block's content, `cache_control` stripped, a string content as one text block, over `tools`, `system` and `messages`, characters ÷ 4), so a call and its lab's send count alike when their bodies match and differ by the missing tools when not; it answers an ask's appended turns like any request. **The bench becomes a client of the stand-in**: `gbench resend` sends a lab's body from the instance's own process to its `ANTHROPIC_BASE_URL` (D10), which §2's head sets to the pass's tap, forwarding to the stand-in (*The tap*, below).
+
 A sprint 1 or 2 pass serves its own branch's examples with no key, as below without the stand-in's lines.
 
-Neither port is held before the start (PowerShell: `foreach ($p in 2024,2025) { try { Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction Stop | Out-Null; "port $p held" } catch { "port $p free" } }`; from sprint 3 the stand-in's port too): a listener there is someone else's, never stopped; ask. Neither example holds a `.env` (`langgraph.json` names one; a clean clone has none; one in a working tree is never read or copied: serve from a clean clone instead). Install first, bounded: `npx -y yarn@1.22.22 install` in `js-graph` (about 7 s), `uv sync` in `py-graph` (about 3 s). From sprint 3 the stand-in starts next (*The stand-in for Anthropic*, below). Then each example served by its own `langgraph dev --no-browser --port <port>` as the example's README says, started detached so it outlives the shell call, its PID written to `S`, from one PowerShell call that first sets the environment the servers inherit (it does not persist to the next call):
+Neither port is held before the start (PowerShell: `foreach ($p in 2024,2025) { try { Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction Stop | Out-Null; "port $p held" } catch { "port $p free" } }`; from sprint 3 the stand-in's port too): a listener there is someone else's, never stopped; ask. Neither example holds a `.env` (`langgraph.json` names one; a clean clone has none; one in a working tree is never read or copied: serve from a clean clone instead). Install first, bounded: `npx -y yarn@1.22.22 install` in `js-graph` (about 7 s), `uv sync` in `py-graph` (about 3 s). From sprint 3 the stand-in starts next (*The stand-in for Anthropic*, below), from sprint 5 the tap after it (*The tap*; its port checked free as 2024 and 2025 are). Then each example served by its own `langgraph dev --no-browser --port <port>` as the example's README says, started detached so it outlives the shell call, its PID written to `S`, from one PowerShell call that first sets the environment the servers inherit (it does not persist to the next call):
 
 ```powershell
 # sprint 1-2: no key (the graphs list with no key, sprint 1 D25; a run of agent_* then fails, sprint 2 US6)
@@ -136,6 +145,43 @@ curl -s -m 15 -X POST "$M" -H 'content-type: application/json' --data-binary @- 
 
 Each `curl` is bounded by `-m 15`, so the `wait` on the two parallel ones is too. Not as written (no answer, a 200 to a refusal, usage 0, a second sequential call that writes again, two parallel calls of which one reads, other words than the API's): a finding against D24 (from sprint 4 D9), filed before the walk, which then judges no model call (from sprint 4 no cache outcome either).
 
+### The tap (from sprint 5, D10)
+
+`scripts/body-tap.mjs` (this skill's own, one file, no dependency; its header says it all): a pass-through on 127.0.0.1:`<T>` that forwards each request untouched to the stand-in on `<P>` and streams its answer back as it comes, keeping each request's body bytes as `$S/tap/<n>.body` and one line of `$S/tap/sends.jsonl`: `n`, `at` (arrived), `firstByteAt` (the answer's first bytes: the stand-in holds `message_start` `STUB_FIRST_MS`), `endedAt`, `path`, `status`, `version` (the `anthropic-version` header), `beta` (`anthropic-beta`, or null), `key` (`placeholder`, `absent` or `other`: never a value; `other` is filed at once, a blocker), `auth`, `bytes`, `sha256`, `file`. It is the pass's eyes on what the bench sends (the byte check, the send order, the version, the key), never the bench's, which knows only `ANTHROPIC_BASE_URL`; the examples keep calling the stand-in directly. Started right after the stand-in, detached, its PID in `S`, from `<checkout>`:
+
+```powershell
+$T = 4402; $P = 4401; New-Item -ItemType Directory -Force "$S\tap" | Out-Null
+$tap = Start-Process node -ArgumentList '.claude/skills/run-graph-bench/scripts/body-tap.mjs',$T,$P,"$S\tap" -WorkingDirectory <checkout> -RedirectStandardOutput "$S\tap.out" -RedirectStandardError "$S\tap.err" -WindowStyle Hidden -PassThru; $tap.Id | Set-Content "$S\tap.pid"
+$end = (Get-Date).AddSeconds(10)
+while (-not ((Test-Path "$S\tap.out") -and (Select-String -Quiet -SimpleMatch -Path "$S\tap.out" -Pattern "body tap on 127.0.0.1:$T"))) { if ((Get-Date) -gt $end) { throw "tap not ready on $T after 10 s: see $S\tap.err" }; Start-Sleep -Milliseconds 250 }
+"tap on $T"
+```
+
+Then one request of the pass's own through it (about 5 s at the walk's pace): the stand-in's answer, and a line with `status` 200 and `key` `absent` (curl sends none). Not so: a finding against this skill, fixed before the walk.
+
+```sh
+T=4402; curl -s -m 15 -X POST "http://127.0.0.1:$T/v1/messages" -H 'content-type: application/json' -d '{"model": "claude-haiku-5-5", "max_tokens": 16, "messages": [{"role": "user", "content": "ping"}]}'; echo " exit=$?"; tail -n 1 "$S/tap/sends.jsonl"
+```
+
+**What a send was** (D3, D10, D32): a `resend` of `n` tries adds `n` lines (an ask one); `tail -n <n> "$S/tap/sends.jsonl"` (PowerShell `Get-Content "$S\tap\sends.jsonl" -Tail <n>`). Each body against the body it should be, `TAP="<checkout>/.claude/skills/run-graph-bench/scripts/body-tap.mjs"`:
+
+```sh
+node "$TAP" diff "$S/tap/<n>.body" "$L/.lab/recorded.body"            # an unchanged lab: {"same":true,"streamAt1":true,…}
+node "$TAP" diff "$S/tap/<n>.body" "$L/.lab/variants/<parent>.body"   # a changed variant against its parent's body: one region per changed file
+```
+
+`streamAt1`: `"stream":true,` right after the opening `{` (D10), taken out before the compare. A changed variant's `baseRegion` (offsets in the parent's body) lies inside the changed file's span as `$L/.lab/index.json` gives it (its offsets read as the index writes them, said in the report), and the sent region is that file's text as the parent encodes it (a JSON string's escapes; a fill an insertion at its key; an ask's turns an insertion after the last message). The send order (D17): tries 2 to `n` `at` after try 1's `firstByteAt`, within a second of each other.
+
+### Reading the capture (from sprint 5, D28)
+
+`$S/stub/calls.jsonl` is one line per request in arrival order, the examples' and the tap's alike. A run's requests are the lines it added: count before it starts, `c0=$(wc -l < "$S/stub/calls.jsonl")`; its first call is line `c0+1`. That call's `tools`, as sent, into a file of the pass's own (compact, the capture's own values):
+
+```sh
+MSYS_NO_PATHCONV=1 node -e "const fs=require('fs');const [f,k,o]=process.argv.slice(1);const t=JSON.parse(fs.readFileSync(f,'utf8').split('\n')[Number(k)-1]).tools;if(!Array.isArray(t)){console.error('line '+k+' has no tools');process.exit(2)}fs.writeFileSync(o,JSON.stringify(t));console.log(t.length+' tools, '+JSON.stringify(t).length+' chars')" "$(cygpath -w "$S/stub/calls.jsonl")" $((c0+1)) "$(cygpath -w "$S/saved/tools-0001.json")"
+```
+
+The field is `tools`, as D28 names it; the stand-in's header names it otherwise: as it says, and this section fixed in the same run. Read in sh only: PowerShell 5.1's `ConvertTo-Json` unwraps a one-item array and escapes `<`, `>` and `'`.
+
 ### Stop and restart a server (US5)
 
 By its own PID only, never by name, pattern, or a port's owner this run did not start (AGENTS.md rule 6). The time of the stop is written down (`Get-Date -Format o`): US5's 5 s count from it.
@@ -219,6 +265,18 @@ grep -rnE "[\"']done[\"']" "$d"; grep -rn finish "$d" | head     # no done left;
 
 A name the substitution does not reach (built from a constant) is renamed by hand in the copy, and said in the report. Then install (`npx -y yarn@1.22.22 install` in the copy, about 7 s) and serve it as JS is served, on a free port `P` of the scratch range (e.g. 4424), from `$S\js-copy`, its output to `copy.out`/`copy.err`, its PID in `$S\copy.pid`, ready at `http://localhost:<P>/ok`. Its structure is checked before the walk uses it: `POST /assistants/search` with `{"graph_id": "review_js"}` gives the assistant, and `GET /assistants/<assistant_id>/graph?xray=1` names `finish` and no `done`. The copy serves `agent_js` too (from sprint 3 `research_js` as well): attached from 2024 already, it is never attached from the copy, and doctor names it on the copy's line, "also serves agent_js (attached from http://localhost:2024)" (D1; from sprint 3 both graphs named). The copy is stopped by its PID once `review_js` is re-pointed back to 2024.
 
+### The gated lab flows (from sprint 5, US6, D29)
+
+`tests/lab-flow/` runs only with the stand-in named; from the checkout's root, the servers of §3 up (the stand-in on `<P>`, its capture folder `$S/stub`):
+
+```sh
+GBENCH_STUB=http://127.0.0.1:<P> GBENCH_STUB_CAPTURE="$S/stub" GBENCH_EXAMPLE_JS=http://localhost:2024 GBENCH_EXAMPLE_PY=http://127.0.0.1:2025 timeout 115 bun test tests/lab-flow
+```
+
+- `GBENCH_STUB`: the stand-in's base URL, loopback only (any other host fails the file before an instance starts, §6); unset, every story skips.
+- `GBENCH_STUB_CAPTURE`: the stand-in's capture folder (`$S/stub`, the one holding `calls.jsonl`); US3 fills `tools.json` from it. Unset, US3 skips ("GBENCH_STUB_CAPTURE unset"): a skip is not a pass, so a pass that judges US6 sets it.
+- `GBENCH_EXAMPLE_JS`, `GBENCH_EXAMPLE_PY`: each language's example; unset, its stories skip.
+
 ## 4. The instance
 
 In an empty folder `$S/project`, outside any repository: `gbench`. It returns in under 0.5 s, the instance left running detached (sprint 1 D26), and prints:
@@ -232,6 +290,14 @@ next: gbench doctor
 `(joined)` ends the `page` line when an instance was already running. The port is one of 47100–47599, not necessarily the first; the record is `$S/home/.graph-bench/instances/<hash>.json` (`folder`, `port`, `secret`, `pid`, `startedAt`: `pid` is the instance's process). Each `gbench` prints a fresh link; a link opens one session, so a script that opens one (the GUI's `frame-shots.mjs`) spends it: run `gbench` again for the next.
 
 From sprint 2 (D11, D23): after the link the bare `gbench [<url>]` briefs (the graphs and their state, runs other clients started and threads interrupted since the last brief, what can't be reached; `next:` the first fix), and at the instance's start it tries each graph's known URL, none known: `localhost:2024`. **So a JS example up on 2024 is attached by the first bare `gbench`**: a step that must see nothing attached runs before the servers start. Every verb but `doctor` and `--stop` starts the instance when none runs and says so in one line (`bench started on 127.0.0.1:<port>; the page: gbench`). The records are `$S/home/.graph-bench/projects/<records-id>/records.sqlite` (folder 0700, file 0600, WAL; D10), one per folder: their modes are checked, their content read only through the verbs.
+
+**From sprint 5 the instance is also the bench's client** (D10): it sends from its own process with the `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY` of the shell that started it (§2), never stored or printed. One started from a shell without them (a check that unset them, a shell without the head) is stopped (`gbench --stop`) and started again from one with them before any `resend`. Every `resend` that prints tries adds as many lines at the tap, each `key` `placeholder`: none added means the client went elsewhere, and the walk stops there, filed (a blocker until known: the placeholder is no key, so nothing leaked, but no send can be judged).
+
+### A lab's folder (from sprint 5, D12)
+
+`gbench lab` writes a lab under the walk's HOME, `$S/home/.graph-bench/projects/<records-id>/labs/<name>/` (`<records-id>` the folder's, as the records'; a lab opened in `$S/project2` lives under its own), and prints it: a printed `~` is `$S/home` here. Written down once per lab as `L`: sh `L="$S/home/.graph-bench/projects/<records-id>/labs/warm"`; PowerShell `$L = "$S\home\.graph-bench\projects\<records-id>\labs\warm"`. **In PowerShell never type `~`**: it is the person's real home, fixed when the shell started, whatever `$env:HOME` says, and a lab path through it reaches the real `~/.graph-bench`.
+
+Its files: one per block named by its address (`system[0].system.md`, `messages[0].content[0].user.md`, `messages[1].content[0].tool_use.json`…), `params.json`, `tools.json`, `format.json`, and the bench's `.lab/` (`recorded.body`, `index.json`, `variants/<name>.body`). Listed: sh `ls -la "$L" "$L/.lab" "$L/.lab/variants"`; PowerShell `Get-ChildItem -Force -LiteralPath $L`. **A file name holds `[` and `]`**: in sh always quoted (`"$L/system[0].system.md"`; unquoted, Git Bash globs it); in PowerShell only through `-LiteralPath` or .NET (`[IO.File]`), never `-Path` nor a cmdlet's positional path, which read `[0]` as a wildcard and find nothing, or another file. The agent's files are edited with §5's raw helpers; `.lab/` is the bench's, read for the byte check (§3, *The tap*), never written.
 
 ## 5. Inputs as files (D15)
 
@@ -267,6 +333,31 @@ PowerShell: `foreach ($k in 'us1','us3','going','rejoin','expired','price','noca
 
 `topic-us1.json` is US1's (`research_py`, run twice), `topic-us3.json` US3's (`research_js`, run twice); `topic-going` and `topic-rejoin` take `'@example'`'s place in sprint 3's D19 and D17 checks (after W51 `'@example'` is the 152-call input, #1138 #29), on every sprint from 3; `topic-expired`, `topic-price`, `topic-nocache` are sprint 4's checks'. `five-markers.json` and `mixed-ttl.json` are US5's (the example then marks five blocks, or a 5 min block then a 1 h one); `agent-huge.json` the second tier's. A check that needs another cold start writes its own `topic-<name>.json` the same way, never reuses one.
 
+From sprint 5 (D12, D20): US1's topic, the records-upgrade check's, and the folders the lab steps use (`saved/` the pass's copies of a lab's files, `out/` the copies `--out` writes):
+
+```sh
+for k in lab old; do printf '{"topic": "gbv-%s %s", "fanout": 2}\n' "$st" "$k" > "$S/in/topic-$k.json"; done
+mkdir -p "$S/saved" "$S/out"
+```
+
+PowerShell: `foreach ($k in 'lab','old') { [IO.File]::WriteAllText("$S\in\topic-$k.json", ('{"topic": "gbv-' + $st + ' ' + $k + '", "fanout": 2}')) }; New-Item -ItemType Directory -Force "$S\saved","$S\out" | Out-Null`. A `--patch` file is written the same way, with no BOM, from the fragment `--find` printed.
+
+**A lab's files are edited as raw bytes** (D12, #1114): the bench splices a file's exact bytes into the body, so an edit changes the bytes it means and nothing else: no newline translated, no BOM added, no final newline added or dropped. Never a tool that rewrites a file: PowerShell 5.1's `Set-Content` (ANSI or a BOM, and a final newline), `Out-File` and `>` (UTF-16), `Get-Content` (drops the line endings); sh's `echo >` (a final newline). A copy is saved first (`cp "$L/<file>" "$S/saved/<lab>-<file>"`; PowerShell `Copy-Item -LiteralPath`), and a check that restores a file copies it back. The pass's helpers, defined at the head of the call that uses them:
+
+```sh
+rep() { MSYS_NO_PATHCONV=1 node -e "const fs=require('fs');const [f,o,n]=process.argv.slice(1);const b=fs.readFileSync(f),O=Buffer.from(o);let k=0;for(let j=b.indexOf(O);j>=0;j=b.indexOf(O,j+1))k++;if(k!==1){console.error('found '+k+' times in '+f);process.exit(2)}const i=b.indexOf(O);fs.writeFileSync(f,Buffer.concat([b.subarray(0,i),Buffer.from(n),b.subarray(i+O.length)]));console.log('replaced once in '+f)" "$(cygpath -w "$1")" "$2" "$3"; }   # one exact text, found once, replaced; every other byte kept
+crlf() { MSYS_NO_PATHCONV=1 node -e "const fs=require('fs');const f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,'latin1').replace(/\r?\n/g,'\r\n'),'latin1')" "$(cygpath -w "$1")"; }   # every line ending CRLF, nothing else
+bytesof() { MSYS_NO_PATHCONV=1 node -e "const b=require('fs').readFileSync(process.argv[1]),s=b.toString('latin1'),crlf=(s.match(/\r\n/g)||[]).length;console.log(JSON.stringify({bytes:b.length,sha256:require('crypto').createHash('sha256').update(b).digest('hex').slice(0,16),bom:b[0]===0xef&&b[1]===0xbb&&b[2]===0xbf,crlf,lf:s.split('\n').length-1-crlf,finalNewline:s.endsWith('\n')}))" "$(cygpath -w "$1")"; }
+```
+
+`rep "$L/system[0].system.md" '<old text>' '<new text>'`; the path goes through `cygpath`, the texts untouched (`MSYS_NO_PATHCONV=1`, so a text starting with `/` stays one). PowerShell, the same as bytes decoded and encoded back (a BOM survives as it was):
+
+```powershell
+function Edit-LabText([string]$f, [string]$old, [string]$new) { $u = New-Object Text.UTF8Encoding $false; $t = $u.GetString([IO.File]::ReadAllBytes($f)); $k = 0; for ($j = $t.IndexOf($old, [StringComparison]::Ordinal); $j -ge 0; $j = $t.IndexOf($old, $j + 1, [StringComparison]::Ordinal)) { $k++ }; if ($k -ne 1) { throw "found $k times in $f" }; $i = $t.IndexOf($old, [StringComparison]::Ordinal); [IO.File]::WriteAllBytes($f, $u.GetBytes($t.Substring(0, $i) + $new + $t.Substring($i + $old.Length))); "replaced once in $f" }
+```
+
+`Edit-LabText "$L\messages[0].content[0].user.md" '<old text>' '<new text>'` (.NET reads `[0]` literally). A whole file written by the pass (a fill, a `[]`): sh `printf '%s' '[]' > "$L/tools.json"` or `cp` of a file of its own; PowerShell `[IO.File]::WriteAllText("$L\tools.json", '[]')` (UTF-8, no BOM, no final newline). **The fill** (US3): the tools the original call sent, from the stand-in's capture (§3, *Reading the capture*), `cp "$S/saved/tools-0001.json" "$L/tools.json"`.
+
 ## 6. Stop
 
-Only what this run started: `gbench --stop` from `$S/project` (prints `stopped`, `next: gbench`; the record stays, keeping the folder's port); each `langgraph dev` and the scratch copy by its PID and child tree (`taskkill /PID <pid> /T /F`, as in §3), then its port confirmed free; the stand-in for Anthropic by its PID (`$S\stub.pid`), its port confirmed free (its cache goes with it); any scratch server by its PID. Never by name or pattern; never an instance or server this run did not start. **A shakedown's seat keeps all of it up until the run closes.**
+Only what this run started: `gbench --stop` from `$S/project` (prints `stopped`, `next: gbench`; the record stays, keeping the folder's port); each `langgraph dev` and the scratch copy by its PID and child tree (`taskkill /PID <pid> /T /F`, as in §3), then its port confirmed free; the stand-in for Anthropic by its PID (`$S\stub.pid`), its port confirmed free (its cache goes with it); from sprint 5 the tap by its PID (`$S\tap.pid`), its port confirmed free (`$S/tap/` stays, the pass's evidence); any scratch server by its PID. Never by name or pattern; never an instance or server this run did not start. **A shakedown's seat keeps all of it up until the run closes.**

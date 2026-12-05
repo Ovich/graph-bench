@@ -3,7 +3,15 @@
 // ---------- the control API (the CLI's, behind the instance's secret; see-graph#D11) ----------
 
 /** The verbs that reach the instance; `doctor` and `--stop` stay in the CLI (see-graph#D11). */
-export type VerbName = "brief" | "attach" | "run" | "wait" | "resume" | "show";
+export type VerbName =
+	| "brief"
+	| "attach"
+	| "run"
+	| "wait"
+	| "resume"
+	| "show"
+	| "lab"
+	| "resend";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -12,6 +20,8 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"wait",
 	"resume",
 	"show",
+	"lab",
+	"resend",
 ];
 
 export interface VerbRequest {
@@ -51,6 +61,8 @@ export interface VerbAnswer {
 	/** The output lines, rendered by the instance; Activity stores the first. */
 	text: string;
 	exit: ExitCode;
+	/** Set by a verb whose answer changed something the page follows (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
+	acted?: true;
 }
 
 /** `GET /_instance/ping`. */
@@ -215,6 +227,8 @@ export interface ActivityRow {
 	act: boolean;
 	graphId?: string;
 	run?: string;
+	/** The lab a `lab` or `resend` act names, its graph and run then absent (call-labs#D15, D35 (5)). */
+	lab?: string;
 	/** The mark the row sets on its graph (see-graph#D28); null clears it; absent leaves it. */
 	mark?: GraphMark | null;
 	/** A verb row's command as the agent ran it (`gbench run review_js --input '@example'`); `text` is then its result (v4-F16). */
@@ -342,6 +356,8 @@ export interface CallDetail {
 	costWhy?: CallCost["why"];
 	/** Where the output count came from (cost-cache#D10): "provider" when the stream's count was over. */
 	outputFrom?: Usage["outputFrom"];
+	/** The labs opened from this call, with their match verdict (call-labs#D25, #D27); composed by `instance/`. */
+	labs?: CallLab[];
 }
 
 // The calls' rules, decided once (calls plan §9): every reader of a row asks these, never its kind or state strings.
@@ -615,3 +631,196 @@ export function noCallWordsOf(callsFrom: CallsFrom): string {
 		}
 	}
 }
+
+// ---------- call labs (call-labs#D13–#D16, #D23, #D25) ----------
+
+/** How a lab's file changed against its parent (call-labs#D3): named apart so a whitespace edit is never read as a text one;
+ * `fill`, a part the stream did not carry written in (call-labs#D14), never a change of what was sent. */
+export type LabChangeKind =
+	| "text"
+	| "whitespace only"
+	| "line endings only"
+	| "fill";
+
+/** A round's send: a `resend`'s tries, or an `--ask` of one try (call-labs#D21). */
+export type TryKind = "try" | "ask";
+
+/** Where a try stands. */
+export type TryStatus = "sending" | "answered" | "failed";
+
+/** The match check (call-labs#D16): the lab's rebuilt input against the call's, as the API reported both. */
+export type MatchVerdict =
+	| { verdict: "matches" }
+	| { verdict: "differs"; byTokens: number }
+	| { verdict: "nothing to compare"; why: string };
+
+/** A match verdict as the CLI and the page say it (call-labs#D16). */
+export function matchWordsOf(match: MatchVerdict): string {
+	switch (match.verdict) {
+		case "matches":
+			return "matches";
+		case "differs":
+			return `differs by ${match.byTokens} tokens: something is missing (tools, system, thinking)`;
+		case "nothing to compare":
+			return `nothing to compare: ${match.why}`;
+	}
+}
+
+/** A lab as `CallDetail.labs` lists it (call-labs#D27). */
+export interface CallLab {
+	name: string;
+	/** Absent before its first send. */
+	match?: MatchVerdict;
+}
+
+/** What a lab was opened from (call-labs#D14, #D24): a call, a variant, or nothing (`--new`). */
+export type LabSource =
+	| { from: "call"; address: string; graphId: string; node: string; n: number }
+	| { from: "variant"; variant: string }
+	| { from: "new" };
+
+/** One file's change against the variant's parent (call-labs#D14). */
+export interface LabFileChange {
+	/** The file's name in the lab's folder, `messages[0].content[0].user.md`. */
+	file: string;
+	change: LabChangeKind;
+}
+
+/** One row of `GET /api/labs`, newest first. */
+export interface LabSummary {
+	name: string;
+	/** `lab:<name>` (call-labs#D15). */
+	address: string;
+	source: LabSource;
+	created: string;
+	/** Dollars the agent gave with `--budget`; absent when none was given (call-labs#D19). */
+	budget?: number;
+	/** Dollars spent by every send of the lab, its free tries included. */
+	spent: number;
+	/** The lab's latest match verdict, absent before its first send. */
+	match?: MatchVerdict;
+	/** A failed call's error, the lab opened with no baseline (call-labs §6). */
+	error?: string;
+	variantCount: number;
+	roundCount: number;
+}
+
+/** A lab's variant: one snapshot of its files (call-labs#D14). */
+export interface LabVariant {
+	name: string;
+	/** `v:<name>`. */
+	address: string;
+	/** The variant its files started from; absent for a baseline from a call. */
+	parent?: string;
+	why?: string;
+	changes: LabFileChange[];
+	match?: MatchVerdict;
+	created: string;
+}
+
+/** One try of a round (call-labs#D17, #D21). */
+export interface LabTry {
+	/** `v:<variant>/t:<n>`, or `v:<variant>/t:<n>/ask:<k>` for an ask. */
+	address: string;
+	n: number;
+	kind: TryKind;
+	/** An ask's question. */
+	question?: string;
+	status: TryStatus;
+	/** ISO times. */
+	sentAt?: string;
+	firstContentMs?: number;
+	tookMs?: number;
+	/** The answer's text, whole. */
+	reply?: string;
+	/** The API's response JSON, as received. */
+	response?: unknown;
+	usage?: Usage;
+	/** Dollars, null when not priced. */
+	cost: number | null;
+	error?: string;
+}
+
+/** One round: one `resend` of one variant, or one `--ask` (call-labs#D7). */
+export interface LabRound {
+	variant: string;
+	round: number;
+	kind: TryKind;
+	/** When its first try was sent (ISO). */
+	at: string;
+	tries: LabTry[];
+	/** Its tries' cost summed; null when none is priced. */
+	cost: number | null;
+}
+
+/** A `show v:<variant> --read <paths>` the agent made, the page's "as read" (call-labs#D22, #D26). */
+export interface LabRead {
+	variant: string;
+	paths: string[];
+	at: string;
+}
+
+/** `GET /api/labs/:name`. */
+export interface LabDetail extends LabSummary {
+	/** The call's model, for the round panel's header. */
+	model?: string;
+	variants: LabVariant[];
+	/** Oldest first. */
+	rounds: LabRound[];
+	reads: LabRead[];
+}
+
+/** `GET /api/labs`. */
+export interface LabList {
+	labs: LabSummary[];
+}
+
+/** A block of a variant's context with its change against the parent (call-labs#D26). */
+export interface LabBlock extends Block {
+	/** Absent when unchanged. */
+	change?: LabChangeKind;
+	/** The parent's text of a changed block, for the diff; absent for a fill. */
+	parentText?: string;
+	/** The lab's own file this block draws (`tools.json`, `format.json`), not a block of the request's context. */
+	file?: string;
+}
+
+/** One parameter's change against the parent variant. */
+export interface LabParameterChange {
+	key: string;
+	before?: unknown;
+	after?: unknown;
+}
+
+/** `GET /api/labs/:name/variants/:variant/context`. */
+export interface LabContext {
+	variant: string;
+	parent?: string;
+	/** `params.json` as sent: every top-level key but `system`, `messages`, `tools`. */
+	parameters: Record<string, unknown>;
+	/** Files still `"missing: not in the stream"`, left out of what is sent. */
+	missing: string[];
+	blocks: LabBlock[];
+	/** Each `params.json` key changed against the parent (call-labs#D26, v2-F12); absent `before`: added, absent `after`: removed. */
+	parameterChanges?: LabParameterChange[];
+	/** The request body as it was sent (`"stream":true` first, call-labs#D10), parsed: the round's raw mode (D26); an ask's round, the ask's own body. */
+	sent?: unknown;
+}
+
+/** The copy route's answer (call-labs#D6, #D23): a context up to a block, sendable or not; copied either way (D35). */
+export type ContextCopy =
+	| {
+			sendable: true;
+			headers: Record<string, string>;
+			body: unknown;
+			/** What the copy added to make it sendable: a first user turn, a placeholder `tool_result`. */
+			added: string[];
+	  }
+	| {
+			sendable: false;
+			/** Why: "tools not in the stream" (D35). */
+			why: string;
+			headers: Record<string, string>;
+			body: unknown;
+			added: string[];
+	  };

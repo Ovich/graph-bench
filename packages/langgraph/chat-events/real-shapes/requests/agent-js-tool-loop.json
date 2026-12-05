@@ -1,0 +1,148 @@
+{
+	"graph": "agent_js",
+	"node": "callModel",
+	"language": "js",
+	"params": {
+		"model": "claude-haiku-5-5",
+		"maxTokens": 512,
+		"temperature": null
+	},
+	"rawMessages": [
+		{
+			"content": "count the quick brown fox",
+			"id": "738bbf03-d77e-52c7-b5ae-fa92df8a7251",
+			"additional_kwargs": {},
+			"response_metadata": {},
+			"type": "human"
+		},
+		{
+			"id": "msg_stub_1",
+			"content": [
+				{
+					"index": 0,
+					"type": "tool_use",
+					"id": "toolu_stub_1",
+					"name": "word_count",
+					"input": "{\"text\":\"count the quick brown fox\"}"
+				}
+			],
+			"additional_kwargs": {
+				"id": "msg_stub_1",
+				"type": "message",
+				"role": "assistant",
+				"model": "claude-haiku-5-5",
+				"stop_reason": "tool_use",
+				"stop_sequence": null
+			},
+			"response_metadata": {
+				"model_provider": "anthropic",
+				"usage": {
+					"cache_creation_input_tokens": 0,
+					"cache_read_input_tokens": 0,
+					"cache_creation": {
+						"ephemeral_5m_input_tokens": 0,
+						"ephemeral_1h_input_tokens": 0
+					},
+					"service_tier": "standard",
+					"inference_geo": "global",
+					"speed": "standard",
+					"output_tokens_details": {
+						"thinking_tokens": 0
+					}
+				},
+				"finish_reason": "tool_use",
+				"normalized_finish_reason": "tool_call",
+				"finish_state": "complete"
+			},
+			"tool_calls": [
+				{
+					"name": "word_count",
+					"args": {
+						"text": "count the quick brown fox"
+					},
+					"id": "toolu_stub_1",
+					"type": "tool_call"
+				}
+			],
+			"invalid_tool_calls": [],
+			"usage_metadata": {
+				"input_tokens": 86,
+				"output_tokens": 12,
+				"total_tokens": 98,
+				"input_token_details": {
+					"cache_read": 0,
+					"cache_creation": 0
+				},
+				"output_token_details": {}
+			},
+			"type": "ai"
+		},
+		{
+			"status": "success",
+			"content": "5",
+			"tool_call_id": "toolu_stub_1",
+			"name": "word_count",
+			"metadata": {
+				"versions": {
+					"@langchain/core": "1.5.2"
+				}
+			},
+			"additional_kwargs": {},
+			"response_metadata": {},
+			"id": "fd536af4-6431-4870-9f31-7e568e24e065",
+			"type": "tool"
+		}
+	],
+	"sent": {
+		"model": "claude-haiku-5-5",
+		"stream": true,
+		"max_tokens": 512,
+		"tools": [
+			{
+				"name": "word_count",
+				"description": "Count the words of a text.",
+				"input_schema": {
+					"$schema": "https://json-schema.org/draft/2020-12/schema",
+					"type": "object",
+					"properties": {
+						"text": {
+							"type": "string",
+							"description": "The text to count"
+						}
+					},
+					"required": ["text"],
+					"additionalProperties": false
+				}
+			}
+		],
+		"messages": [
+			{
+				"role": "user",
+				"content": "count the quick brown fox"
+			},
+			{
+				"role": "assistant",
+				"content": [
+					{
+						"type": "tool_use",
+						"id": "toolu_stub_1",
+						"name": "word_count",
+						"input": {
+							"text": "count the quick brown fox"
+						}
+					}
+				]
+			},
+			{
+				"role": "user",
+				"content": [
+					{
+						"type": "tool_result",
+						"content": "5",
+						"tool_use_id": "toolu_stub_1"
+					}
+				]
+			}
+		]
+	}
+}

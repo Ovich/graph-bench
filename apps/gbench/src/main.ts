@@ -147,12 +147,18 @@ async function instanceAnswer(
 	const flags = { ...command.flags };
 	delete flags.json;
 	try {
+		// call-labs#D20: `--patch <file|->` read here, the instance handed its text
+		const patch = flags.patch;
+		delete flags.patch;
 		const request: VerbRequest = {
 			verb,
 			args: command.args,
 			flags,
 			folder,
-			inputText: await givenText(flags, "input", INPUT_ALIASES),
+			inputText:
+				typeof patch === "string"
+					? await readGivenText(patch)
+					: await givenText(flags, "input", INPUT_ALIASES),
 			valueText: await givenText(flags, "value", []),
 		};
 		return await Instance.call(folder, verb, request);

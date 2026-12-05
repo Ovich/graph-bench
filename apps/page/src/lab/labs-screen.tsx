@@ -1,0 +1,229 @@
+// The Experiments screen's labs (call-labs#D26, prototype v17 minus its experiment parts): the picker, the lab's head,
+// the rounds timeline and a round's panel. Read-only: the page never sends (PD12).
+import {
+	type LabDetail,
+	type LabList,
+	type LabRound,
+	type LabSummary,
+	matchWordsOf,
+} from "@graph-bench/contracts";
+import { useState } from "react";
+import { useReadJson } from "../lib/use-read-json";
+import { CallOfLab } from "./call-of-lab";
+import { budgetShareOf, budgetWordsOf } from "./lab-words";
+import { RoundPanel } from "./round-panel";
+import { RoundsTimeline } from "./rounds-timeline";
+import "./labs-screen.css";
+
+export interface LabsScreenProps {
+	/** The lab shown; none picked shows the newest. */
+	labName?: string;
+	liveSeq: number;
+	/** Following opens the newest round (PD §3.7). */
+	following: boolean;
+	/** The round opened; none: the newest. */
+	round?: Pick<LabRound, "variant" | "round">;
+	onRound: (round: Pick<LabRound, "variant" | "round">) => void;
+	onPickLab: (name: string) => void;
+	/** Opens the lab's call in its graph's Calls, `<graph>/<run>/<0001>`. */
+	onOpenCall: (address: string) => void;
+}
+
+/** The project's labs, newest first, re-read at each live seq: the sidebar's count and the picker. */
+export function useLabList(liveSeq: number): LabSummary[] {
+	const reading = useReadJson<LabList>("/api/labs", liveSeq);
+	return reading && "value" in reading ? reading.value.labs : [];
+}
+
+export function LabsScreen(props: LabsScreenProps) {
+	const labs = useLabList(props.liveSeq);
+	const name = props.labName || labs[0]?.name;
+	const reading = useReadJson<LabDetail>(
+		name ? `/api/labs/${encodeURIComponent(name)}` : undefined,
+		props.liveSeq,
+	);
+	if (labs.length === 0 && !props.labName)
+		return (
+			<div className="empty" data-testid="labs-empty">
+				No lab yet. The agent opens one:{" "}
+				<span className="m mono">
+					gbench lab &lt;call&gt; --as &lt;name&gt;
+				</span>
+			</div>
+		);
+	if (!reading)
+		return (
+			<div className="f labs-reading" data-testid="lab-reading">
+				reading the lab…
+			</div>
+		);
+	if ("problem" in reading)
+		return (
+			<div className="f labs-reading" data-testid="lab-read-failed">
+				the lab {name} could not be read ({reading.problem}); trying again
+			</div>
+		);
+	const lab = reading.value;
+	const newest = lab.rounds[lab.rounds.length - 1];
+	const opened =
+		(!props.following &&
+			lab.rounds.find(
+				(round) =>
+					round.variant === props.round?.variant &&
+					round.round === props.round.round,
+			)) ||
+		newest;
+	return (
+		<div className="labs" data-testid="labs-screen">
+			<LabHead
+				lab={lab}
+				labs={labs}
+				onPickLab={props.onPickLab}
+				onOpenCall={props.onOpenCall}
+			/>
+			<div className="labcols">
+				<RoundsTimeline
+					lab={lab}
+					opened={opened}
+					onOpen={(round) =>
+						props.onRound({ variant: round.variant, round: round.round })
+					}
+					onOpenCall={props.onOpenCall}
+				/>
+				{opened ? (
+					<RoundPanel
+						lab={lab}
+						round={opened}
+						liveSeq={props.liveSeq}
+						onOpenCall={props.onOpenCall}
+					/>
+				) : (
+					<NoRoundYet lab={lab} />
+				)}
+			</div>
+		</div>
+	);
+}
+
+function LabHead(props: {
+	lab: LabDetail;
+	labs: LabSummary[];
+	onPickLab: (name: string) => void;
+	onOpenCall: (address: string) => void;
+}) {
+	const { lab } = props;
+	const share = budgetShareOf(lab);
+	const reached = lab.budget !== undefined && lab.spent >= lab.budget;
+	return (
+		<div className="labhead" data-testid="lab-head">
+			<LabPicker
+				name={lab.name}
+				labs={props.labs}
+				onPickLab={props.onPickLab}
+			/>
+			<CallOfLab
+				source={lab.source}
+				onOpenCall={props.onOpenCall}
+				className="labcall"
+			/>
+			<span
+				className={`labmatch ${lab.match?.verdict === "differs" ? "differs" : ""}`}
+				data-testid="lab-match"
+			>
+				{lab.match ? matchWordsOf(lab.match) : "not sent yet"}
+			</span>
+			<span className="grow" />
+			<span
+				className={reached ? "labbud over" : "labbud"}
+				data-testid="lab-budget"
+			>
+				{budgetWordsOf(lab)}
+				{share !== undefined && (
+					<i>
+						<b style={{ width: `${Math.round(share * 100)}%` }} />
+					</i>
+				)}
+			</span>
+			{lab.error && (
+				<div className="labfailed" data-testid="lab-failed">
+					the call failed: {lab.error}; no baseline until a send succeeds
+				</div>
+			)}
+		</div>
+	);
+}
+
+/** v17 `ExperimentPicker`: the lab's name is the picker, one title with its ▾ (D26); the project's labs drop below it. */
+function LabPicker(props: {
+	name: string;
+	labs: LabSummary[];
+	onPickLab: (name: string) => void;
+}) {
+	const [open, setOpen] = useState(false);
+	return (
+		<span className="labpick">
+			<button
+				type="button"
+				className="labname"
+				aria-haspopup="true"
+				aria-expanded={open}
+				title={`the project's labs: ${props.labs.length}`}
+				data-testid="lab-name"
+				onClick={() => setOpen((was) => !was)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") setOpen(false);
+				}}
+			>
+				{props.name}
+			</button>
+			{open && (
+				<div className="labmenu" data-testid="lab-picker">
+					{props.labs.map((each) => (
+						<button
+							type="button"
+							key={each.name}
+							className={each.name === props.name ? "labopt on" : "labopt"}
+							aria-pressed={each.name === props.name}
+							onClick={() => {
+								setOpen(false);
+								props.onPickLab(each.name);
+							}}
+						>
+							{each.name}
+						</button>
+					))}
+				</div>
+			)}
+		</span>
+	);
+}
+
+function NoRoundYet(props: { lab: LabDetail }) {
+	return (
+		<div className="empty" data-testid="lab-no-round">
+			{props.lab.source.from === "new" ? (
+				<>
+					No round yet. The agent writes{" "}
+					<span className="m mono">messages[0].content[0].user.md</span>, then
+					sends it with a budget (a new lab has no free tries):{" "}
+					<span className="m mono">
+						gbench resend {props.lab.name} --budget 0.15
+					</span>
+				</>
+			) : props.lab.error ? (
+				<>
+					No round yet. This call failed, so the lab has no baseline and no free
+					tries: the agent changes its files, then sends them with a budget:{" "}
+					<span className="m mono">
+						gbench resend {props.lab.name} --budget 0.15
+					</span>
+				</>
+			) : (
+				<>
+					No round yet. The agent sends the lab:{" "}
+					<span className="m mono">gbench resend {props.lab.name}</span>
+				</>
+			)}
+		</div>
+	);
+}

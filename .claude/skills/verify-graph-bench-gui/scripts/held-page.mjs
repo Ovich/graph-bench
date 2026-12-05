@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]
-// held-page.mjs look <dir> <png> [--click "<text>" | --click-sel "<css>"] [--key f] [--type "<text>"] [--then <key>]
-//                                [--wheel <px>] [--settle light|dark] [--wait-text "<text>" --within <s>] [--frames <s>]
-//                                [--scheme light|dark] [--width <px>] [--titles "<css>"] [--shot-sel "<css>"]
+// held-page.mjs look <dir> <png> [--hover-sel "<css>"] [--click "<text>" | --click-sel "<css>"] [--key f] [--type "<text>"]
+//                                [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text "<text>" --within <s>]
+//                                [--frames <s>] [--scheme light|dark] [--width <px>] [--titles "<css>"] [--shot-sel "<css>"]
+//                                [--clip <file>]
 // The paired walk's page: opened once from the link and held open across the walk's steps, so following,
 // marks and "paused · f to follow" are judged on a page never reloaded (a reload is the skeptic's move).
 // open  runs in the background and stays up: one Chromium of its own (persistent profile under <dir>, a CDP port,
@@ -21,7 +22,13 @@
 //       look only (Chromium drops them when look disconnects); a scheme switch waits for the page to settle as
 //       frame-shots.mjs does. --titles prints the title attribute of each element the selector matches (at most 30:
 //       the tooltips a screenshot cannot show); --shot-sel shoots the first element it matches instead of the page
-//       (a Cache bar and its 1 px marker ticks). Never reloads, never navigates. Bounded: exits 4 after 30 s.
+//       (a Cache bar and its 1 px marker ticks). --hover-sel hovers an element before the click (a block header, so
+//       its Copy ↑ shows). --clip <file> keeps what the page hands the clipboard during the act: before it, the page's
+//       navigator.clipboard (writeText, write) is wrapped so the text is kept in the page and never reaches the system
+//       clipboard (the person's own stays untouched), and a copy event's text is caught too; after the act it waits
+//       for a copy (5 s), writes it to <file> and prints {file, chars, json, keys, keyMark}: keys the top-level keys
+//       when it parses as JSON, keyMark whether it holds x-api-key, authorization, stub-not-a-key or sk-ant- (any is a
+//       blocker); no copy seen reads "clip": null. Never reloads, never navigates. Bounded: exits 4 after 30 s.
 // Run from the repository root after `bun install` (Playwright is resolved from the current folder).
 import { createRequire } from "node:module";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -30,7 +37,7 @@ import { join, resolve } from "node:path";
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
 const [mode, a1, a2] = argv;
-const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>] [--titles \"<css>\"] [--shot-sel \"<css>\"]";
+const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--hover-sel \"<css>\"] [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>] [--titles \"<css>\"] [--shot-sel \"<css>\"] [--clip <file>]";
 if (!["open", "look"].includes(mode) || !a1 || !a2 || a1.startsWith("--") || a2.startsWith("--")) { console.error(usage); process.exit(2); }
 if (mode === "open" && Number(opt("cdp", "9333")) === 9222) { console.error("held-page: 9222 is the watched browser's CDP port, shared by other sessions; take another (--cdp 9333)"); process.exit(2); }
 
@@ -87,6 +94,8 @@ if (mode === "open") {
       did.settleMs = Date.now() - t0;
     }
     if (opt("width")) { await page.setViewportSize({ width: Number(opt("width")), height: page.viewportSize()?.height ?? 900 }); did.width = Number(opt("width")); }
+    if (opt("clip")) await page.evaluate(holdClipboard);
+    if (opt("hover-sel")) { await page.locator(opt("hover-sel")).first().hover({ timeout: 5_000 }); did.hover = opt("hover-sel"); }
     if (opt("click")) { await page.getByText(opt("click"), { exact: true }).first().click({ timeout: 5_000 }); did.click = opt("click"); }
     else if (opt("click-sel")) { await page.locator(opt("click-sel")).first().click({ timeout: 5_000 }); did.click = opt("click-sel"); }
     if (opt("key")) { await page.keyboard.press(opt("key")); did.key = opt("key"); }
@@ -109,6 +118,17 @@ if (mode === "open") {
       const t0 = Date.now();
       did.waited = { text: wait, seen: await page.getByText(wait).first().waitFor({ timeout: within }).then(() => true, () => false), ms: Date.now() - t0 };
     }
+    if (opt("clip")) {
+      const text = await page.waitForFunction(() => window.__gbvClip ?? null, null, { timeout: 5_000 }).then((h) => h.jsonValue(), () => null);
+      if (text === null) did.clip = null;
+      else {
+        const file = resolve(opt("clip"));
+        writeFileSync(file, text);
+        let keys = null;
+        try { const v = JSON.parse(text); keys = v && typeof v === "object" ? Object.keys(v) : null; } catch {}
+        did.clip = { file, chars: text.length, json: keys !== null, keys, keyMark: /x-api-key|authorization|stub-not-a-key|sk-ant-/i.test(text) };
+      }
+    }
     if (opt("frames")) did.frames = await page.evaluate(watchFrames, Math.min(Number(opt("frames")), 10) * 1000);
     if (opt("titles")) did.titles = await page.locator(opt("titles")).evaluateAll((els) => els.slice(0, 30).map((el) => el.getAttribute("title")));
     if (opt("shot-sel")) { await page.locator(opt("shot-sel")).first().screenshot({ path: png, timeout: 5_000 }); did.shot = opt("shot-sel"); }
@@ -130,6 +150,21 @@ function themeSettled(want) {
   const dark = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.5;
   const moving = document.getAnimations().some((a) => typeof CSSTransition !== "undefined" && a instanceof CSSTransition && a.playState === "running");
   return dark === (want === "dark") && !moving;
+}
+
+// In the page: what it hands the clipboard is kept in window.__gbvClip, never written to the system clipboard; wrapped
+// once per page load, emptied before each act.
+function holdClipboard() {
+  if (!window.__gbvClipHeld) {
+    window.__gbvClipHeld = true;
+    const c = navigator.clipboard;
+    if (c) {
+      c.writeText = (t) => { window.__gbvClip = String(t); return Promise.resolve(); };
+      c.write = async (items) => { for (const it of items) if (it.types.includes("text/plain")) window.__gbvClip = await (await it.getType("text/plain")).text(); };
+    }
+    document.addEventListener("copy", (e) => { const t = e.clipboardData?.getData("text/plain") || String(document.getSelection() ?? ""); if (t) window.__gbvClip = t; }, true);
+  }
+  window.__gbvClip = null;
 }
 
 // In the page: the longest gap between animation frames over `ms`, and how many frames came.

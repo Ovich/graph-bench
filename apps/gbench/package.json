@@ -12,6 +12,7 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
+		"@graph-bench/anthropic": "workspace:*",
 		"@graph-bench/contracts": "workspace:*",
 		"@graph-bench/langgraph": "workspace:*",
 		"@graph-bench/page": "workspace:*"

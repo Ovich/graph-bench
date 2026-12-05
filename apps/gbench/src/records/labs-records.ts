@@ -1,0 +1,346 @@
+// A project's call labs in the records (call-labs#D13, §3): labs, their variants, their tries, the agent's reads.
+// JSON kept as text, read back whole. What a lab does is `lab/`'s; this is only its rows.
+import type { Database } from "bun:sqlite";
+import type {
+	LabFileChange,
+	LabSource,
+	MatchVerdict,
+	TryKind,
+	TryStatus,
+} from "@graph-bench/contracts";
+
+export interface LabRecord {
+	name: string;
+	source: LabSource;
+	/** The lab's folder on disk. */
+	folder: string;
+	created: string;
+	budget?: number;
+	spent: number;
+	error?: string;
+}
+
+export interface VariantRecord {
+	name: string;
+	lab: string;
+	parent?: string;
+	/** The hash of the lab's files this variant was made from. */
+	snapshot: string;
+	why?: string;
+	changes: LabFileChange[];
+	match?: MatchVerdict;
+	/** The try whose usage gave the match verdict, `v:<variant>/t:<n>`. */
+	matchBy?: string;
+	created: string;
+}
+
+export interface TryRecord {
+	variant: string;
+	round: number;
+	n: number;
+	kind: TryKind;
+	question?: string;
+	/** Epoch ms. */
+	sentMs?: number;
+	firstContentMs?: number;
+	endedMs?: number;
+	status: TryStatus;
+	response?: unknown;
+	usage?: unknown;
+	/** Dollars, absent when not priced. */
+	cost?: number;
+	error?: string;
+	/** The hash of the body sent. */
+	bodyHash?: string;
+}
+
+export interface ReadRecord {
+	variant: string;
+	paths: string[];
+	at: string;
+}
+
+type LabChange = Partial<Pick<LabRecord, "budget" | "spent" | "error">>;
+type VariantChange = Partial<Pick<VariantRecord, "match" | "matchBy">>;
+type TryChange = Partial<
+	Pick<
+		TryRecord,
+		| "sentMs"
+		| "firstContentMs"
+		| "endedMs"
+		| "status"
+		| "response"
+		| "usage"
+		| "cost"
+		| "error"
+		| "bodyHash"
+	>
+>;
+type TryRef = Pick<TryRecord, "variant" | "round" | "n">;
+
+type Stored = string | number | null;
+type Row = Record<string, Stored>;
+
+const asJson = (value: unknown): string | null =>
+	value === undefined ? null : JSON.stringify(value);
+const fromJson = <T>(text: Stored | undefined): T | undefined =>
+	text === null || text === undefined
+		? undefined
+		: (JSON.parse(text as string) as T);
+const orUndefined = <T>(value: T | null): T | undefined =>
+	value === null ? undefined : value;
+
+const labOf = (row: Row): LabRecord => ({
+	name: row.name as string,
+	source: fromJson<LabSource>(row.source) as LabSource,
+	folder: row.folder as string,
+	created: row.created as string,
+	budget: orUndefined(row.budget as number | null),
+	spent: row.spent as number,
+	error: orUndefined(row.error as string | null),
+});
+
+const variantOf = (row: Row): VariantRecord => ({
+	name: row.name as string,
+	lab: row.lab as string,
+	parent: orUndefined(row.parent as string | null),
+	snapshot: row.snapshot as string,
+	why: orUndefined(row.why as string | null),
+	changes: fromJson<LabFileChange[]>(row.changes) ?? [],
+	match: fromJson<MatchVerdict>(row.match),
+	matchBy: orUndefined(row.match_by as string | null),
+	created: row.created as string,
+});
+
+const tryOf = (row: Row): TryRecord => ({
+	variant: row.variant as string,
+	round: row.round as number,
+	n: row.n as number,
+	kind: row.kind as TryKind,
+	question: orUndefined(row.question as string | null),
+	sentMs: orUndefined(row.sent_ms as number | null),
+	firstContentMs: orUndefined(row.first_content_ms as number | null),
+	endedMs: orUndefined(row.ended_ms as number | null),
+	status: row.status as TryStatus,
+	response: fromJson(row.response),
+	usage: fromJson(row.usage),
+	cost: orUndefined(row.cost as number | null),
+	error: orUndefined(row.error as string | null),
+	bodyHash: orUndefined(row.body_hash as string | null),
+});
+
+const tryColumns: Record<keyof TryChange, string> = {
+	sentMs: "sent_ms",
+	firstContentMs: "first_content_ms",
+	endedMs: "ended_ms",
+	status: "status",
+	response: "response",
+	usage: "usage",
+	cost: "cost",
+	error: "error",
+	bodyHash: "body_hash",
+};
+const tryJsonFields = new Set<keyof TryChange>(["response", "usage"]);
+
+/** `SET a = ?, b = ?` and its values, for the given fields only. */
+function changeOf<Change extends object>(
+	change: Change,
+	columns: Record<keyof Change, string>,
+	jsonFields: Set<keyof Change>,
+): { set: string; values: Stored[] } | null {
+	const fields = (Object.keys(change) as (keyof Change)[]).filter(
+		(field) => field in columns,
+	);
+	if (fields.length === 0) return null;
+	return {
+		set: fields.map((field) => `${columns[field]} = ?`).join(", "),
+		values: fields.map((field) =>
+			jsonFields.has(field)
+				? asJson(change[field])
+				: ((change[field] as Stored | undefined) ?? null),
+		),
+	};
+}
+
+export function labReadsOf(database: Database) {
+	return {
+		labs: {
+			get: (name: string): LabRecord | undefined => {
+				const row = database
+					.query<Row, [string]>("SELECT * FROM labs WHERE name = ?")
+					.get(name);
+				return row ? labOf(row) : undefined;
+			},
+			/** Newest first. */
+			list: (): LabRecord[] =>
+				database
+					.query<Row, []>(
+						"SELECT * FROM labs ORDER BY created DESC, rowid DESC",
+					)
+					.all()
+					.map(labOf),
+		},
+		variants: {
+			get: (name: string): VariantRecord | undefined => {
+				const row = database
+					.query<Row, [string]>("SELECT * FROM variants WHERE name = ?")
+					.get(name);
+				return row ? variantOf(row) : undefined;
+			},
+			/** Oldest first. */
+			ofLab: (lab: string): VariantRecord[] =>
+				database
+					.query<Row, [string]>(
+						"SELECT * FROM variants WHERE lab = ? ORDER BY created, rowid",
+					)
+					.all(lab)
+					.map(variantOf),
+		},
+		tries: {
+			/** Round by round, try by try. */
+			ofVariant: (variant: string): TryRecord[] =>
+				database
+					.query<Row, [string]>(
+						"SELECT * FROM tries WHERE variant = ? ORDER BY round, n",
+					)
+					.all(variant)
+					.map(tryOf),
+			/** The variant's last round, 0 when none. */
+			lastRoundOf: (variant: string): number =>
+				database
+					.query<{ round: number | null }, [string]>(
+						"SELECT MAX(round) AS round FROM tries WHERE variant = ?",
+					)
+					.get(variant)?.round ?? 0,
+			/** The variant's last try number across its rounds, 0 when none: a round's tries count on from it (call-labs#D15). */
+			lastTryNumberOf: (variant: string): number =>
+				database
+					.query<{ n: number | null }, [string]>(
+						"SELECT MAX(n) AS n FROM tries WHERE variant = ? AND kind = 'try'",
+					)
+					.get(variant)?.n ?? 0,
+		},
+		reads: {
+			/** Oldest first. */
+			ofVariant: (variant: string): ReadRecord[] =>
+				database
+					.query<Row, [string]>(
+						"SELECT * FROM reads WHERE variant = ? ORDER BY seq",
+					)
+					.all(variant)
+					.map((row) => ({
+						variant: row.variant as string,
+						paths: fromJson<string[]>(row.paths) ?? [],
+						at: row.at as string,
+					})),
+		},
+	};
+}
+
+export function labWritesOf(database: Database, now: () => string) {
+	const reads = labReadsOf(database);
+	return {
+		labs: {
+			...reads.labs,
+			create: (lab: Omit<LabRecord, "created" | "spent">) => {
+				database.run(
+					"INSERT INTO labs (name, source, folder, created, budget, spent, error) VALUES (?, ?, ?, ?, ?, 0, ?)",
+					[
+						lab.name,
+						asJson(lab.source),
+						lab.folder,
+						now(),
+						lab.budget ?? null,
+						lab.error ?? null,
+					],
+				);
+			},
+			update: (name: string, change: LabChange) => {
+				const update = changeOf(
+					change,
+					{ budget: "budget", spent: "spent", error: "error" },
+					new Set(),
+				);
+				if (update)
+					database.run(`UPDATE labs SET ${update.set} WHERE name = ?`, [
+						...update.values,
+						name,
+					]);
+			},
+		},
+		variants: {
+			...reads.variants,
+			add: (variant: Omit<VariantRecord, "created">) => {
+				database.run(
+					"INSERT INTO variants (name, lab, parent, snapshot, why, changes, match, match_by, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+					[
+						variant.name,
+						variant.lab,
+						variant.parent ?? null,
+						variant.snapshot,
+						variant.why ?? null,
+						asJson(variant.changes),
+						asJson(variant.match),
+						variant.matchBy ?? null,
+						now(),
+					],
+				);
+			},
+			update: (name: string, change: VariantChange) => {
+				const update = changeOf(
+					change,
+					{ match: "match", matchBy: "match_by" },
+					new Set(["match"]),
+				);
+				if (update)
+					database.run(`UPDATE variants SET ${update.set} WHERE name = ?`, [
+						...update.values,
+						name,
+					]);
+			},
+		},
+		tries: {
+			...reads.tries,
+			add: (row: TryRecord) => {
+				database.run(
+					`INSERT INTO tries (variant, round, n, kind, question, sent_ms, first_content_ms, ended_ms,
+						status, response, usage, cost, error, body_hash)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					[
+						row.variant,
+						row.round,
+						row.n,
+						row.kind,
+						row.question ?? null,
+						row.sentMs ?? null,
+						row.firstContentMs ?? null,
+						row.endedMs ?? null,
+						row.status,
+						asJson(row.response),
+						asJson(row.usage),
+						row.cost ?? null,
+						row.error ?? null,
+						row.bodyHash ?? null,
+					],
+				);
+			},
+			update: (ref: TryRef, change: TryChange) => {
+				const update = changeOf(change, tryColumns, tryJsonFields);
+				if (update)
+					database.run(
+						`UPDATE tries SET ${update.set} WHERE variant = ? AND round = ? AND n = ?`,
+						[...update.values, ref.variant, ref.round, ref.n],
+					);
+			},
+		},
+		reads: {
+			...reads.reads,
+			add: (variant: string, paths: string[]) => {
+				database.run(
+					"INSERT INTO reads (variant, paths, at) VALUES (?, ?, ?)",
+					[variant, asJson(paths), now()],
+				);
+			},
+		},
+	};
+}

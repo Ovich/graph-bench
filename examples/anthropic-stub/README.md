@@ -14,7 +14,7 @@ Ready when it prints:
 anthropic stand-in listening on 127.0.0.1:<port>
 ```
 
-With a `capture-dir`, one line per request goes to `<capture-dir>/calls.jsonl` (the key logged only as `present` or `absent`).
+With a `capture-dir`, one line per request goes to `<capture-dir>/calls.jsonl`: its model, `stream`, `max_tokens`, markers, the answer's kind and its `tools` as sent (`null` when none: a lab's `tools.json` is filled from it); the key logged only as `present` or `absent`.
 
 Its environment, read at its start:
 
@@ -39,9 +39,10 @@ LANGSMITH_TRACING=false
 ## What it answers, in this order
 
 1. A user text holding `refuse this call`: 400 `invalid_request_error`.
-2. More than four `cache_control` blocks: 400 `invalid_request_error`, "A maximum of 4 blocks with cache_control may be provided. Found 5."; a `ttl: "1h"` marker after a 5 min one: 400, "<path>.cache_control.ttl: a ttl='1h' cache_control block must not come after a ttl='5m' cache_control block. Note that blocks are processed in the following order: `tools`, `system`, `messages`." (the API's own words).
-3. A request carrying tools whose last message is a user's text: `tool_use` of the first tool, input `{"text": <that text>}`, `stop_reason` `tool_use`.
-4. Otherwise a six-token text, `stop_reason` `end_turn`.
+2. An empty text block (`{"type":"text","text":""}`) in `system` or in a message: 400 `invalid_request_error`, "system: text content blocks must be non-empty" or "messages: text content blocks must be non-empty" (the API's own words).
+3. More than four `cache_control` blocks: 400 `invalid_request_error`, "A maximum of 4 blocks with cache_control may be provided. Found 5."; a `ttl: "1h"` marker after a 5 min one: 400, "<path>.cache_control.ttl: a ttl='1h' cache_control block must not come after a ttl='5m' cache_control block. Note that blocks are processed in the following order: `tools`, `system`, `messages`." (the API's own words).
+4. A request carrying tools whose last message is a user's text: `tool_use` of the first tool, input `{"text": <that text>}`, `stop_reason` `tool_use`.
+5. Otherwise a six-token text, `stop_reason` `end_turn`.
 
 Streamed when the request asks.
 
@@ -52,6 +53,10 @@ Streamed when the request asks.
 - An entry lives 5 min, or 1 h for a `ttl: "1h"` marker, counted from each send that carried it.
 - A prefix below `STUB_CACHE_MIN` tokens is not cached.
 - The cache lives in the process: **a restart empties it**. `POST /_stub/reset` empties it too, for a person's hand (`curl -s -m 5 -X POST http://127.0.0.1:<port>/_stub/reset`); tests isolate by topic instead.
+
+## Its input count
+
+`input_tokens` (before the cache's split) counts each block's content, `cache_control` stripped and a string content as one text block, over `tools`, `system` and `messages`, characters ÷ 4. Two requests of the same blocks count alike, whatever their key order or string form; a lab sent without its call's tools counts less by the tools' tokens. `tests/lab-flow/stub-input-count.test.ts` holds it.
 
 ## Its usage, as the real API's wire
 

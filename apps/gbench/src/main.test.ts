@@ -6,9 +6,9 @@ function gbench(...typed: string[]) {
 }
 
 test("a verb of a later sprint says so and exits 2", () => {
-	const run = gbench("lab", "r1/call:1", "--as", "first");
+	const run = gbench("experiment", "why");
 	expect(run.exitCode).toBe(2);
-	expect(run.stdout.toString()).toContain("not yet: sprint 5");
+	expect(run.stdout.toString()).toContain("not yet: sprint 6");
 });
 
 test("stop typed as a verb points to --stop", () => {

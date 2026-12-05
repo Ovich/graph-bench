@@ -114,6 +114,8 @@ export class CallFold {
 								: {}),
 						},
 						context: event.messages,
+						// call-labs#D34: the start's messages as received, a lab's exact rebuild
+						rawInput: event.rawMessages,
 						...timeAt("sentMs", atMs),
 						state: "answering",
 						source: "live",

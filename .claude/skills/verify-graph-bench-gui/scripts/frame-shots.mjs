@@ -8,7 +8,9 @@
 // --theme-attr: also sets <html data-theme> (the prototype switches theme that way).
 // --story/--step: the prototype's stories layer, put at that step, its panel closed.
 // --key: one key pressed once the page is open (after the story, if any): `3` Cost, `4` Cache, on the prototype and the
-// page alike. --wait-text: then waits for that text, bounded (WAIT_MS); without it one render after the key (300 ms).
+// page alike. --click-sel (repeatable, in order, after the key): a click no story step makes, a v17 state of the labs
+// screen ('[data-lmode="raw"]', '[data-rpfold]', '.reqv > summary'), each bounded (5 s).
+// --wait-text: then waits for that text, bounded (WAIT_MS); without it one render after the key or clicks (300 ms).
 // After each colour-scheme switch it waits, bounded (SETTLE_MS), for the page to settle: the computed
 // --bg (else the body's background) reaching the requested theme (dark: luminance under 0.5) and no CSS
 // transition running; a line {theme, settled, settleMs, bg} says how it went. settled:false is evidence
@@ -30,7 +32,7 @@ const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
 const [url, outdirArg] = argv; // the two positionals come first
 if (!url || !outdirArg || url.startsWith("--") || outdirArg.startsWith("--")) {
-  console.error("usage: frame-shots.mjs <url> <outdir> [--label app] [--widths 1600,1280,900] [--height 900] [--themes light,dark] [--theme-attr] [--story \"<title>\" --step <n>] [--key <key>] [--wait-text \"<text>\"]");
+  console.error("usage: frame-shots.mjs <url> <outdir> [--label app] [--widths 1600,1280,900] [--height 900] [--themes light,dark] [--theme-attr] [--story \"<title>\" --step <n>] [--key <key>] [--click-sel \"<css>\"]… [--wait-text \"<text>\"]");
   process.exit(2);
 }
 const label = opt("label", "app");
@@ -41,6 +43,7 @@ const themeAttr = argv.includes("--theme-attr");
 const story = opt("story");
 const step = Number(opt("step", "1"));
 const key = opt("key");
+const clicks = argv.flatMap((a, i) => (a === "--click-sel" && argv[i + 1] ? [argv[i + 1]] : []));
 const waitText = opt("wait-text");
 const outdir = resolve(outdirArg);
 mkdirSync(outdir, { recursive: true });
@@ -98,11 +101,12 @@ try {
   }
 
   if (key) { await page.keyboard.press(key); out({ key }); }
+  for (const sel of clicks) { await page.locator(sel).first().click({ timeout: 5_000 }); out({ clicked: sel }); }
   if (waitText) {
     const t0 = Date.now();
     const seen = await page.getByText(waitText).first().waitFor({ timeout: WAIT_MS }).then(() => true, () => false);
     out({ waited: waitText, seen, ms: Date.now() - t0 });
-  } else if (key) await page.waitForTimeout(300); // one render after the key, not a wait on the app
+  } else if (key || clicks.length) await page.waitForTimeout(300); // one render after the key or clicks, not a wait on the app
 
   for (const theme of themes) {
     await page.emulateMedia({ colorScheme: theme });
