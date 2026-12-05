@@ -5,7 +5,6 @@ import {
 	EXIT,
 	isModelCall,
 	resumeLineOf,
-	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
