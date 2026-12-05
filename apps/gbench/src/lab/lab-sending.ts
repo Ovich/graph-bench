@@ -21,6 +21,7 @@ import {
 	FIRST_LINE_CHARS,
 	FREE_TRIES,
 	KEY_HINT,
+	NEW_LAB_USER_FILE,
 	REQUIRED_FILLS,
 	REQUIRED_KEYS,
 	RESEND_BOUND_MS,
@@ -266,6 +267,48 @@ function plannedVariants(
 	return base === null ? [baseline, next] : [next];
 }
 
+/** The first key the API requires that the files still hold as missing (call-labs#D18, D38). */
+function requiredMissingIn(files: LabFiles): string | undefined {
+	return missingParams(files).find((key) => REQUIRED_KEYS.includes(key));
+}
+
+/** The plans that may leave; when the baseline may not, the first that does says the lab's match (call-labs#D16). */
+function sendablePlans(
+	lab: LabRecord,
+	plans: PlannedVariant[],
+): PlannedVariant[] {
+	const kept = plans.filter((plan) => sendable(lab, plan.written.files));
+	const first = kept[0];
+	if (!first || kept.length === plans.length || lab.source.from === "call")
+		return kept;
+	return [{ ...first, checks: true }, ...kept.slice(1)];
+}
+
+const sendable = (lab: LabRecord, files: LabFiles): boolean =>
+	!requiredMissingIn(files) &&
+	(lab.source.from !== "new" || !!files[NEW_LAB_USER_FILE]?.trim());
+
+/** A lab written new is refused while its user message is empty (D38); a call's lab sends as recorded (D3). */
+function emptyUserRefusal(
+	context: LabContext,
+	lab: LabRecord,
+	files: LabFiles,
+): VerbAnswer | undefined {
+	if (lab.source.from !== "new" || files[NEW_LAB_USER_FILE]?.trim()) return;
+	return refused(context, "resend", `write ${NEW_LAB_USER_FILE} first`, [
+		`gbench show lab:${lab.name}`,
+	]);
+}
+
+/** A lab written new leaves an empty system block out of what it sends (D38). */
+export function sentBodyOf(lab: LabRecord, body: string): string {
+	if (lab.source.from !== "new") return body;
+	return body.replace(EMPTY_SYSTEM, "");
+}
+
+/** The system a lab written new holds while its system file is empty. */
+const EMPTY_SYSTEM = '"system":[{"type":"text","text":""}],';
+
 /** The variant's match verdict from its try 1 (call-labs#D16). */
 export function matchOf(
 	context: LabContext,
@@ -370,6 +413,14 @@ function prepared(
 			return refused(context, "resend", `v:${variantName}'s body is missing`, [
 				`gbench show lab:${lab.name}`,
 			]);
+		const missing = requiredMissingIn(written.files);
+		if (missing)
+			return refused(
+				context,
+				"resend",
+				`v:${variantName}'s ${missing} is missing: the API requires it`,
+				[`gbench resend ${lab.name}`],
+			);
 		return {
 			lab: held,
 			index,
@@ -423,24 +474,26 @@ function prepared(
 		return refused(context, "resend", plans, [
 			`gbench show lab:${lab.name} --diff`,
 		]);
-	const missingRequired = missingParams(files).filter((key) =>
-		REQUIRED_KEYS.includes(key),
-	);
-	if (missingRequired.length)
+	const missingRequired = requiredMissingIn(files);
+	if (missingRequired)
 		return refused(
 			context,
 			"resend",
-			`params.json's ${missingRequired.join(", ")} still missing: the API requires it`,
+			`params.json's ${missingRequired} still missing: the API requires it`,
 			[
-				`gbench resend ${lab.name} --set 'params.json:${missingRequired[0]}=${REQUIRED_FILLS[missingRequired[0] ?? ""]}'`,
+				// D38: the fill makes a changed variant, so the line carries a budget when the lab has none
+				`gbench resend ${lab.name} --set 'params.json:${missingRequired}=${REQUIRED_FILLS[missingRequired]}'${held.budget === undefined ? ` --budget ${BUDGET_SUGGESTED}` : ""}`,
 			],
 		);
+	const emptyUser = emptyUserRefusal(context, held, files);
+	if (emptyUser) return emptyUser;
 	return {
 		lab: held,
 		index,
 		files,
 		ignored: read.ignored,
-		plans,
+		// D38: a body missing a required key or, written new, its user text is never sent, the baseline included
+		plans: sendablePlans(held, plans),
 		direct: false,
 	};
 }
@@ -525,7 +578,7 @@ export async function sentLab(
 		const round = sentRound(context, {
 			lab: lab.name,
 			variant: plan.name,
-			body: plan.written.body.toString("utf8"),
+			body: sentBodyOf(lab, plan.written.body.toString("utf8")),
 			n,
 			version: ANTHROPIC_VERSION_OF[send.index.language],
 			betas: betasOf(plan.written.files),
@@ -675,7 +728,7 @@ export async function askedTry(
 	const round = sentRound(context, {
 		lab: lab.name,
 		variant: address.variant,
-		body,
+		body: sentBodyOf(lab, body),
 		n: 1,
 		version: ANTHROPIC_VERSION_OF[index.language],
 		betas: betasOf(written.files),

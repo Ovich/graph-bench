@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import type { LabRecord } from "../records";
 import { REQUIRED_FILLS, REQUIRED_KEYS } from "./consts";
 import type { LabContext } from "./lab-context";
-import { budgetWhy, matchOf } from "./lab-sending";
+import { budgetWhy, matchOf, sentBodyOf } from "./lab-sending";
 import type { RoundOutcome } from "./lab-tries";
 
 const baseline = { free: true, isNew: false };
@@ -44,4 +44,14 @@ test("a hand-written lab whose first send failed still reads nothing to compare 
 		verdict: "nothing to compare",
 		why: "a lab written by hand",
 	});
+});
+
+test("a lab written new sends no empty system block; a call's lab sends its body as recorded (D38, D3)", () => {
+	const body =
+		'{"model":"m","max_tokens":1024,"system":[{"type":"text","text":""}],"messages":[]}';
+	const lab = (from: string) => ({ source: { from } }) as unknown as LabRecord;
+	expect(sentBodyOf(lab("new"), body)).toBe(
+		'{"model":"m","max_tokens":1024,"messages":[]}',
+	);
+	expect(sentBodyOf(lab("call"), body)).toBe(body);
 });

@@ -17,9 +17,9 @@ import {
 	DECODED_LOSSES,
 	MISSING_IN_STATE,
 	MISSING_IN_STREAM,
-	NEW_LAB_DEFAULTS,
 	NEW_LAB_MAX_TOKENS,
 	NEW_LAB_MODEL,
+	newLabDefaultsLine,
 } from "./consts";
 import {
 	acceptedLabNameNear,
@@ -349,13 +349,14 @@ function created(
 		);
 	const call = typeof found === "object" ? found : undefined;
 	const params = call ? paramsOf(call.call) : undefined;
-	// D37: with no call, the defaults are written and said
-	const written = call
-		? newBody(
-				params?.model || "missing: give a model",
-				params?.maxTokens ?? "missing: give max_tokens",
-			)
-		: newBody(NEW_LAB_MODEL, NEW_LAB_MAX_TOKENS);
+	// D37, D38: what the call does not give is written as a default and said
+	const model = params?.model || NEW_LAB_MODEL;
+	const maxTokens = params?.maxTokens ?? NEW_LAB_MAX_TOKENS;
+	const defaulted = [
+		...(params?.model ? [] : [`model ${model}`]),
+		...(params?.maxTokens == null ? [`max_tokens ${maxTokens}`] : []),
+	];
+	const written = newBody(model, maxTokens);
 	return madeLab(
 		context,
 		name,
@@ -363,9 +364,12 @@ function created(
 		written,
 		// call-labs#D10: a lab with no call is sent as Python's
 		{ language: call?.language ?? "python" },
-		call
-			? `lab ${name}  new from ${call.address}'s model`
-			: `lab ${name}  new\n${NEW_LAB_DEFAULTS}`,
+		[
+			call
+				? `lab ${name}  new from ${call.address}'s model`
+				: `lab ${name}  new`,
+			...(defaulted.length ? [newLabDefaultsLine(defaulted)] : []),
+		].join("\n"),
 	);
 }
 

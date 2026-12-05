@@ -20,8 +20,11 @@ export const REQUIRED_KEYS = ["model", "max_tokens"];
 /** A lab written new without a call: the price table's newest Haiku and its answer's bound (call-labs#D24, D37). */
 export const NEW_LAB_MODEL = "claude-haiku-5-5";
 export const NEW_LAB_MAX_TOKENS = 1024;
-/** What `lab --new` says of those defaults (D37). */
-export const NEW_LAB_DEFAULTS = `defaults: model ${NEW_LAB_MODEL}, max_tokens ${NEW_LAB_MAX_TOKENS}: change them in params.json`;
+/** What `lab --new` says of the defaults it wrote, `model …, max_tokens …` (D37, D38). */
+export const newLabDefaultsLine = (defaulted: string[]): string =>
+	`defaults: ${defaulted.join(", ")}: change them in params.json`;
+/** The user file a lab written new sends, refused while empty (D38). */
+export const NEW_LAB_USER_FILE = "messages[0].content[0].user.md";
 /** What a required key still missing is set to by the refusal's next: (D37). */
 export const REQUIRED_FILLS: Record<string, string | number> = {
 	model: NEW_LAB_MODEL,
