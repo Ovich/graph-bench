@@ -92,6 +92,7 @@ export function AppShell() {
 		<div className="app" data-testid="app-shell">
 			<TopBar
 				state={lastState}
+				disconnected={disconnected}
 				address={[projectName, shownAddress].join("/")}
 				graphName={graphPlace?.graphId}
 				tool={tool}
@@ -133,7 +134,7 @@ export function AppShell() {
 				state={lastState}
 				experimentCount={experiments.experiments.length}
 				onLabs={labPlace !== undefined}
-				labsMarked={isExperimentsMarked(page)}
+				labsMarked={isExperimentsMarked(page) || isBudgetReached(experiments)}
 				onExperiments={() =>
 					show(
 						labPlace
@@ -200,6 +201,10 @@ export function AppShell() {
 	);
 }
 
+/** An experiment at its budget marks the Experiments entry as "with you" does, until `--end` (experience-fixes#D18). */
+const isBudgetReached = (list: ExperimentList): boolean =>
+	list.experiments.some((each) => each.state === "budget reached");
+
 /** The Experiments screen's first place: the open experiment first, else the newest, else the newest lab outside any (experiments#D35 (6)). */
 function firstPlaceOf(list: ExperimentList): LabPlace {
 	const experiment = list.experiments[0]?.id;
@@ -263,6 +268,8 @@ const graphStateShort: Record<GraphServingState, string> = {
 
 function TopBar(props: {
 	state: InstanceState | null;
+	/** The bench no longer answers: a grey dot, "disconnected" in the follow slot (experience-fixes#D15). */
+	disconnected: boolean;
 	address: string;
 	following: boolean;
 	/** The `/` field, in place of the address while it is open. */
@@ -279,7 +286,10 @@ function TopBar(props: {
 	return (
 		<header className="tb">
 			<div className="inst" title={props.state?.project.folder}>
-				<span className="dot" />
+				<span
+					className={props.disconnected ? "dot off" : "dot"}
+					data-testid="bench-dot"
+				/>
 				<b data-testid="project-name">{projectName}</b>
 				{props.state && <span className="f">:{props.state.instance.port}</span>}
 			</div>
@@ -328,10 +338,12 @@ function TopBar(props: {
 				</div>
 			)}
 			<div
-				className={props.following ? "follow on" : "follow"}
+				className={
+					props.following && !props.disconnected ? "follow on" : "follow"
+				}
 				data-testid="follow-state"
 			>
-				{props.following ? "following" : "paused · f to follow"}
+				{followWordsOf(props.following, props.disconnected)}
 			</div>
 			<button
 				type="button"
@@ -343,6 +355,7 @@ function TopBar(props: {
 						: "switch to dark theme"
 				}
 				data-testid="theme-toggle"
+				data-keeps-following
 				onClick={(event) => {
 					props.onToggleTheme();
 					releaseFocusAfterPointer(event);
@@ -352,6 +365,12 @@ function TopBar(props: {
 			</button>
 		</header>
 	);
+}
+
+/** The follow slot: the view's own state, apart from the experiment's "paused by you" (experience-fixes#D14, #D15). */
+function followWordsOf(following: boolean, disconnected: boolean): string {
+	if (disconnected) return "disconnected";
+	return following ? "following" : "view held · f to follow";
 }
 
 function Sidebar(props: {
@@ -380,7 +399,7 @@ function Sidebar(props: {
 					<span
 						className="gmark new"
 						data-testid="experiments-mark"
-						title="an experiment waits for you, or a lab acted on while paused"
+						title="an experiment waits for you or reached its budget, or a lab acted on while the view was held"
 					/>
 				)}
 				<span className="c" data-testid="experiments-count">

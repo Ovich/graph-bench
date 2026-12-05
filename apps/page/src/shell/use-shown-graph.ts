@@ -61,10 +61,13 @@ export function useShownGraph(options: {
 		if (!options.following && place && !place.run && shownRun)
 			show({ graphId: shownRun.graphId, run: shownRun.name });
 	}, [options.following, place, shownRun?.name]);
-	const pickableRuns =
-		place && (shownRun || view.runs.every((run) => run.graphId === graphId))
-			? view.runs
-			: [];
+	const pickableRuns = place ? view.runs : [];
+	// The place's run is still being read: a named run not yet answered, or the graph's runs not yet listed (experience-fixes#D13).
+	const runReading =
+		!shownRun &&
+		(!view.runsRead || view.runs.some((run) => run.name === place?.run));
+	// The run is shown but its rows are not read yet: the table's header, no rows (experience-fixes#D13).
+	const callsReading = shownRun !== undefined && !calls.rowsRead;
 	return {
 		shownGraph,
 		serverUrl,
@@ -76,6 +79,8 @@ export function useShownGraph(options: {
 		nodeCalls,
 		failedCalls,
 		pickableRuns,
+		runReading,
+		callsReading,
 	};
 }
 

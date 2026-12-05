@@ -2,7 +2,6 @@
 import {
 	type CallRow,
 	type CallState,
-	type CallsFrom,
 	isLiveRow,
 	isModelCall,
 	missingCostWordsOf,
@@ -10,18 +9,19 @@ import {
 	type RunDetail,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { dollarsOf } from "../lib/amount-words";
+import { countOf } from "../lib/amount-words";
+import { DenseDollars } from "../lib/dense-dollars";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { useRowKeys } from "../lib/row-keys";
 import { CallView } from "./call-view";
 import { OutcomeTag } from "./outcome-tag";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
+import { localTimeOf } from "../lib/local-time";
 
 type CallsOrder = "as-sent" | "by-node";
 
-const clockOf = (iso: string | undefined) =>
-	iso ? new Date(iso).toLocaleTimeString([], { hour12: false }) : "—";
+const clockOf = (iso: string | undefined) => (iso ? localTimeOf(iso) : "—");
 const pathOf = (row: CallRow) => row.path.join(" › ") || row.node;
 
 function matches(row: CallRow, filter: string): boolean {
@@ -35,6 +35,8 @@ function matches(row: CallRow, filter: string): boolean {
 export function CallsTool(props: {
 	run: RunDetail;
 	rows: CallRow[];
+	/** The rows are still being read: the table's header, no rows (experience-fixes#D13). */
+	rowsReading?: boolean;
 	opened?: OpenedCall;
 	/** The opened call's address part, `0002`. */
 	openedNumber?: string;
@@ -103,41 +105,30 @@ export function CallsTool(props: {
 					data-testid="calls-filter"
 					onChange={(event) => setFilter(event.target.value)}
 					onKeyDown={(event) => {
-						if (event.key === "Escape") event.currentTarget.blur();
+						// Escape clears the filter, then leaves the field (experience-fixes#D16, v2-X13).
+						if (event.key !== "Escape") return;
+						setFilter("");
+						event.currentTarget.blur();
 					}}
 				/>
 				<span className="f" data-testid="calls-count">
-					{callCount} calls · {toolCount} tools
+					{shownCountWordsOf(shownRows, props.rows, callCount, filter)} ·{" "}
+					{countOf(toolCount, "tool")}
 					{fromState ? " · from the run's state" : ""} · j/k to move · enter to
 					open
 				</span>
 			</div>
-			{props.rows.length === 0 ? (
+			{props.rowsReading ? (
+				<table className="tracet" data-testid="calls-table-reading">
+					<CallsTableHead />
+				</table>
+			) : props.rows.length === 0 ? (
 				<div className="empty" data-testid="calls-empty">
 					{noCallWordsOf(props.run.callsFrom)}
 				</div>
 			) : (
 				<table className="tracet" data-testid="calls-table">
-					<colgroup>
-						<col style={{ width: 88 }} />
-						<col style={{ width: 56 }} />
-						<col />
-						<col className="model-col" />
-						<col className="ms-col" />
-						<col className="cost-col" />
-						<col className="inout-col" />
-					</colgroup>
-					<thead>
-						<tr>
-							<th>sent</th>
-							<th>#</th>
-							<th>node</th>
-							<th>model</th>
-							<th className="r">ms</th>
-							<th className="r cost-col">cost</th>
-							<th className="r">in / out</th>
-						</tr>
-					</thead>
+					<CallsTableHead />
 					<tbody>
 						{groups.map((group) => (
 							<Fragment key={group.key}>
@@ -158,7 +149,7 @@ export function CallsTool(props: {
 										<Fragment key={row.seq}>
 											<CallsTableRow
 												row={row}
-												selected={selected === at}
+												selected={selected === null ? isOpen : selected === at}
 												open={isOpen}
 												rowRef={
 													at === ordered.length - 1 ? lastRowRef : undefined
@@ -189,6 +180,47 @@ export function CallsTool(props: {
 			<p className="f foot">calls made outside LangChain are not seen</p>
 		</div>
 	);
+}
+
+/** The table's columns and header, shown alone while the rows are read. */
+function CallsTableHead() {
+	return (
+		<>
+			<colgroup>
+				<col style={{ width: 88 }} />
+				<col style={{ width: 56 }} />
+				<col />
+				<col className="model-col" />
+				<col className="ms-col" />
+				<col className="cost-col" />
+				<col className="inout-col" />
+			</colgroup>
+			<thead>
+				<tr>
+					<th>sent</th>
+					<th>#</th>
+					<th>node</th>
+					<th>model</th>
+					<th className="r">ms</th>
+					<th className="r cost-col">cost</th>
+					<th className="r">in / out</th>
+				</tr>
+			</thead>
+		</>
+	);
+}
+
+/** "4 calls", or "2 of 4 calls" while a filter hides some rows (v2-X13). */
+function shownCountWordsOf(
+	shownRows: CallRow[],
+	rows: CallRow[],
+	callCount: number,
+	filter: string,
+): string {
+	if (!filter.trim()) return countOf(callCount, "call");
+	const shownCalls = shownRows.filter(isModelCall).length;
+	const calls = rows.filter(isModelCall).length;
+	return `${shownCalls} of ${countOf(calls, "call")}`;
 }
 
 /** An outside run: its calls as its state keeps them (calls#D18, US4, prototype `OutsideRunNote`): the note, then the command apart, to copy. */
@@ -224,7 +256,7 @@ function CallsTableRow(props: {
 	const fromState = row.source === "state";
 	const className = [
 		"row",
-		props.selected || props.open ? "on" : "",
+		props.selected ? "on" : "",
 		stateLookOf(row.state).rowClass,
 		isLiveRow(row) ? "live" : "",
 	]
@@ -263,7 +295,11 @@ function CallsTableRow(props: {
 						: undefined
 				}
 			>
-				{isModelCall(row) && !isLiveRow(row) ? dollarsOf(row.cost) : ""}
+				{isModelCall(row) && !isLiveRow(row) ? (
+					<DenseDollars dollars={row.cost} />
+				) : (
+					""
+				)}
 			</td>
 			<td className="r">
 				{isModelCall(row)
@@ -329,7 +365,7 @@ function groupsOf(rows: CallRow[], order: CallsOrder): CallsGroup[] {
 		return {
 			key: path,
 			heading: path,
-			counts: `${calls} calls${tools ? ` · ${tools} tools` : ""}`,
+			counts: `${countOf(calls, "call")}${tools ? ` · ${countOf(tools, "tool")}` : ""}`,
 			rows: grouped,
 		};
 	});
@@ -357,14 +393,14 @@ function stateLookOf(state: CallState): {
 	}
 }
 
-/** A row's state tag; an ended model call has none, an ended tool reads tool-finished. */
+/** A row's state tag; an ended model call has none, an ended tool reads finished. */
 function StateTag(props: { row: CallRow }) {
 	const look = stateLookOf(props.row.state);
 	const model = isModelCall(props.row);
 	const words =
 		look.words === "failed"
 			? `${model ? "failed" : "tool-error"}${props.row.error ? ` · ${props.row.error}` : ""}`
-			: (look.words ?? (model ? undefined : "tool-finished"));
+			: (look.words ?? (model ? undefined : "finished"));
 	return words ? <span className={`tg ${look.tone}`}>{words}</span> : null;
 }
 

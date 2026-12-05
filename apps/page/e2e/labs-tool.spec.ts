@@ -121,7 +121,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		await page.goBack();
 		await expect(page.getByTestId("call-view")).toBeVisible();
 		await expect(page.getByTestId("address-bar")).toContainText(`${run}/0004`);
-		await expect(page.getByTestId("follow-state")).toContainText("paused");
+		await expect(page.getByTestId("follow-state")).toContainText("view held");
 		await page.goForward();
 		await expect(page.getByTestId("experiment-picker")).toContainText("warm");
 	} finally {

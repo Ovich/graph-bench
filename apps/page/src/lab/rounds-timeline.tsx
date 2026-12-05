@@ -2,7 +2,8 @@
 // group header, then one row per round, newest first: time · a dot on the rail · variant · tries · cost, an ask tagged.
 import type { LabDetail, LabRound } from "@graph-bench/contracts";
 import { useEffect, useRef } from "react";
-import { dollarsOf } from "../lib/amount-words";
+import { DenseDollars } from "../lib/dense-dollars";
+import { localTimeOf } from "../lib/local-time";
 import { isPageKey } from "../lib/page-key";
 import { CallOfLab } from "./call-of-lab";
 
@@ -21,12 +22,7 @@ function lookOf(round: LabRound, lab: LabDetail): RoundLook {
 		: "sent";
 }
 
-const timeOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], {
-		hour12: false,
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+const timeOf = (iso: string) => localTimeOf(iso, "minutes");
 
 /** `j` opens the next round down the timeline, `k` the one above (v17's `j/k rows`, as the Calls tool's rows). */
 function useRoundKeys(
@@ -109,7 +105,9 @@ export function RoundsTimeline(props: {
 								{round.tries.length}{" "}
 								{round.tries.length === 1 ? "try" : "tries"}
 							</span>
-							<span className="tlc">{dollarsOf(round.cost)}</span>
+							<span className="tlc">
+								<DenseDollars dollars={round.cost} />
+							</span>
 						</button>
 					);
 				})}

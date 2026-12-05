@@ -3,9 +3,9 @@
 import type { RunSummary } from "@graph-bench/contracts";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import { localTimeOf } from "../lib/local-time";
 
-const timeOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], { hour12: false });
+const timeOf = (iso: string) => localTimeOf(iso);
 const endOf = (run: RunSummary) =>
 	run.threadStatus === "interrupted" ? "interrupted" : run.status;
 const callsOf = (run: RunSummary) =>

@@ -78,6 +78,7 @@ export function ExperimentsScreen(props: ExperimentsScreenProps) {
 				onRound={props.onRound}
 				onPickLab={(lab) => props.onPick({ lab })}
 				onOpenCall={props.onOpenCall}
+				openExperiment={list.experiments.find((each) => each.state !== "ended")}
 				picker={
 					<ExperimentPicker
 						title={labName}

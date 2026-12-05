@@ -13,6 +13,7 @@ import {
 import { Fragment, useEffect, useRef, useState } from "react";
 import { type OpenedCall, OpenedCallView, OutcomeTag } from "../calls";
 import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
+import { DenseDollars } from "../lib/dense-dollars";
 import { useRowKeys } from "../lib/row-keys";
 import { useReadJson } from "../lib/use-read-json";
 import { CallTimeline } from "./call-timeline";
@@ -357,7 +358,7 @@ function CallsTable(props: {
 											: undefined
 									}
 								>
-									{dollarsOf(call.cost.cost)}
+									<DenseDollars dollars={call.cost.cost} />
 								</td>
 							</tr>
 							{open && (

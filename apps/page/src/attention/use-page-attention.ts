@@ -86,10 +86,13 @@ export function usePageAttention(
 	}, [liveSeq]);
 
 	useEffect(() => {
-		const pause = () =>
+		const pause = (event: Event) => {
+			// Pause, Continue, the theme and the Activity toggles keep following (experience-fixes#D14, amends PD34).
+			if (keepsFollowing(event.target)) return;
 			setPage((state) =>
 				state.following ? { ...state, following: false } : state,
 			);
+		};
 		const onKey = (event: KeyboardEvent) => {
 			const place = isTextField(event.target) ? "field" : "page";
 			setPage((state) => Attention.key(state, event.key, place));
@@ -118,3 +121,8 @@ export function usePageAttention(
 		}));
 	return { page, rows, show, restore };
 }
+
+/** A control marked `data-keeps-following` is the page's chrome: pressing it is no move away from what is followed (experience-fixes#D14). */
+const keepsFollowing = (target: EventTarget | null): boolean =>
+	target instanceof Element &&
+	target.closest("[data-keeps-following]") !== null;

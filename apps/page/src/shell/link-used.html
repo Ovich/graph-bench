@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
-    <title>graph-bench · link already used</title>
+    <title>graph-bench · open through gbench's link</title>
     <link rel="stylesheet" href="../theme/tokens.css" />
     <style>
       body { box-sizing: border-box; padding: 18vh 16px 0; }
@@ -15,7 +15,7 @@
   </head>
   <body>
     <div class="link-used" data-testid="link-used">
-      <p><b>This link was already used, or it expired.</b></p>
+      <p><b data-reason="bare">Open the page through the link <span class="mono">gbench</span> prints.</b><b data-reason="used" hidden>This link was already used, or it expired.</b></p>
       <p>The page opens through a one-time link. Run <span class="mono">gbench</span> in your project: it prints a fresh one.</p>
     </div>
     <script type="module" src="./link-used.ts"></script>

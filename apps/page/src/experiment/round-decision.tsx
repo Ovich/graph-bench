@@ -8,10 +8,10 @@ import {
 	type PersonWords,
 	type VerdictKind,
 } from "@graph-bench/contracts";
+import { localTimeOf } from "../lib/local-time";
 import { decisionWordsOf } from "./experiment-words";
 
-const timeOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], { hour12: false });
+const timeOf = (iso: string) => localTimeOf(iso);
 
 /** The keep waiting for the person's yes on this round's variant, if any. */
 const waitingKeepOf = (
@@ -100,6 +100,31 @@ const PEER_TAG: Record<VerdictKind, string> = {
 	next: "",
 };
 
+/** What one side of a disagreement does, for one peer and for several. */
+const SIDE_VERBS: Record<VerdictKind, [string, string]> = {
+	keep: ["keeps", "keep"],
+	drop: ["drops", "drop"],
+	next: ["asks for a next round", "ask for a next round"],
+};
+
+/** The parties of a disagreement, named: "editor keeps, reviewer drops" (experience-fixes#D16, v2-X11). */
+function disagreementWordsOf(
+	filed: ExperimentVerdict[],
+	nameOf: (verdict: ExperimentVerdict) => string,
+): string {
+	const sides = (["keep", "drop", "next"] as const)
+		.map((kind) => {
+			const names = filed
+				.filter((verdict) => verdict.kind === kind)
+				.map(nameOf);
+			if (names.length === 0) return "";
+			const [one, many] = SIDE_VERBS[kind];
+			return `${names.join(" and ")} ${names.length === 1 ? one : many}`;
+		})
+		.filter(Boolean);
+	return sides.join(", ");
+}
+
 function Peers(props: {
 	experiment: ExperimentDetail;
 	round: ExperimentRound;
@@ -116,7 +141,7 @@ function Peers(props: {
 				<b>Peers</b>
 				<span className="mu">
 					{filed.length
-						? `${keeps} of ${named.length} keep${props.round.disagreement ? " · they disagree" : ""}`
+						? `${keeps} of ${named.length} keep${props.round.disagreement ? ` · ${disagreementWordsOf(filed, peerNameOf)}` : ""}`
 						: "not filed yet"}
 				</span>
 			</summary>

@@ -1,5 +1,6 @@
 // One task timeline per namespace (see-graph#D26): bars by arrival, `Send` tasks side by side.
 import type { RunDetail, RunTask } from "@graph-bench/contracts";
+import { localTimeOf } from "../lib/local-time";
 import { drawingIdOf } from "./graph-drawing";
 
 const msOf = (iso: string) => new Date(iso).getTime();
@@ -94,8 +95,7 @@ function TaskRow(props: {
 	);
 }
 
-const clockOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], { hour12: false });
+const clockOf = (iso: string) => localTimeOf(iso);
 
 /** The run's checkpoints as the records hold them, disclosed under Tasks (calls#D36; sprint 2's `--checkpoints` lens). */
 function RunCheckpoints(props: { run: RunDetail }) {

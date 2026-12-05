@@ -4,7 +4,12 @@ import { CacheTool } from "../cache";
 import { CallsTool } from "../calls";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
-import { RunFailedBanner, runDurationOf, SummaryStrip } from "../runs";
+import {
+	RunFailedBanner,
+	runDurationOf,
+	SummaryStrip,
+	SummaryStripSkeleton,
+} from "../runs";
 import type { PageTool } from "./page-tools";
 import { stateWords } from "./serving-state-words";
 import type { ShownGraph } from "./use-shown-graph";
@@ -18,11 +23,21 @@ export function GraphScreen(props: {
 	onOpenLab: (lab: string) => void;
 	onOpenCall: (call: string | undefined) => void;
 }) {
-	const { shownGraph, shownRun, calls, view, failedCalls } = props.shown;
+	const { shownGraph, shownRun, calls, view, failedCalls, runReading } =
+		props.shown;
 	const { graphId, tool, liveSeq } = props;
-	const strip = shownRun && (
+	// Until the place's run arrives, a skeleton: never the previous run's numbers under the new address (experience-fixes#D13).
+	const strip = shownRun ? (
 		<SummaryStrip run={shownRun} failedCalls={failedCalls} />
+	) : (
+		runReading && <SummaryStripSkeleton />
 	);
+	const noRunOf = (shownTool: PageTool) =>
+		runReading ? (
+			<RunReading />
+		) : (
+			<NoRunYet graphId={graphId} tool={shownTool} />
+		);
 	return (
 		<>
 			{shownGraph?.state !== undefined && shownGraph.state !== "up" && (
@@ -53,6 +68,7 @@ export function GraphScreen(props: {
 						<CallsTool
 							run={shownRun}
 							rows={calls.rows}
+							rowsReading={props.shown.callsReading}
 							opened={calls.opened}
 							openedNumber={props.shown.openedCall}
 							following={props.following}
@@ -60,7 +76,7 @@ export function GraphScreen(props: {
 							onOpen={props.onOpenCall}
 						/>
 					) : (
-						<NoRunYet graphId={graphId} tool="calls" />
+						noRunOf("calls")
 					)
 				}
 				cost={
@@ -72,7 +88,7 @@ export function GraphScreen(props: {
 							callsFrom={shownRun.callsFrom}
 						/>
 					) : (
-						<NoRunYet graphId={graphId} tool="cost" />
+						noRunOf("cost")
 					)
 				}
 				cache={
@@ -87,7 +103,7 @@ export function GraphScreen(props: {
 							onOpen={props.onOpenCall}
 						/>
 					) : (
-						<NoRunYet graphId={graphId} tool="cache" />
+						noRunOf("cache")
 					)
 				}
 			/>
@@ -117,6 +133,15 @@ function ShownTool(props: {
 			throw new Error(`an unknown tool: ${String(unknownTool)}`);
 		}
 	}
+}
+
+/** A tool while its run is read: the strip above says "…", the tool says it reads (experience-fixes#D13). */
+function RunReading() {
+	return (
+		<div className="empty" data-testid="run-reading">
+			reading the run…
+		</div>
+	);
 }
 
 /** A tool of a graph with no run yet: the command that makes one (calls#D21). */

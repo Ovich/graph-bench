@@ -13,9 +13,9 @@ import { useState } from "react";
 import { dollarsOf, MISSING, tokensOf } from "../lib/amount-words";
 import { readJson } from "../lib/read-json";
 import "./call-view.css";
+import { localTimeOf } from "../lib/local-time";
 
-const clockOf = (iso: string) =>
-	new Date(iso).toLocaleTimeString([], { hour12: false });
+const clockOf = (iso: string) => localTimeOf(iso);
 const msOf = (ms: number | undefined) =>
 	ms === undefined ? "—" : `${ms.toLocaleString()} ms`;
 const countOf = (value: number | undefined) =>
@@ -94,7 +94,11 @@ export function CallView(props: {
 									{blocksCountOf(call.context)} · in {countOf(row.inputTokens)}
 								</span>
 							</summary>
-							<ContextBlocks blocks={call.context} copyFrom={row.address} />
+							<ContextBlocks
+								blocks={call.context}
+								copyFrom={row.address}
+								labsOfCall={(call.labs ?? []).map((lab) => lab.name)}
+							/>
 						</details>
 					)}
 				</section>
@@ -192,11 +196,14 @@ export type ContextBlock = Block & {
 };
 
 /** What Copy ↑ said: copied, with its why when the context is not sendable, or why it could not copy (call-labs#D6, D35 (6)). */
-const copyWordsOf = (copy: ContextCopy): string => {
+const copyWordsOf = (copy: ContextCopy, labsOfCall: string[]): string => {
 	const added = copy.added.length ? ` · added: ${copy.added.join(", ")}` : "";
+	const labs = labsOfCall.length
+		? ` · this call's ${labsOfCall.length === 1 ? "lab" : "labs"}: ${labsOfCall.join(", ")}`
+		: "";
 	return copy.sendable
 		? `copied${added}`
-		: `copied · context, not sendable: ${copy.why}${added}`;
+		: `copied · context, not sendable: ${copy.why}${labs}${added}`;
 };
 
 /** `<graph>/<run>/<0001>` and a block's address: the copy route (call-labs#D23). */
@@ -213,6 +220,8 @@ export function ContextBlocks(props: {
 	blocks: ContextBlock[];
 	/** The call's address; absent, no Copy ↑. */
 	copyFrom?: string;
+	/** The call's labs: a copy that is not sendable points at them, where its tools can be filled (experience-fixes#D16, v2-X16). */
+	labsOfCall?: string[];
 	/** A changed block shows its diff against the parent. */
 	diff?: (block: ContextBlock) => React.ReactNode;
 	/** Blocks an ask added to the context (call-labs#D21): each tagged `added`. */
@@ -238,7 +247,11 @@ export function ContextBlocks(props: {
 					</span>
 				)}
 				{props.copyFrom && (
-					<CopyUpTo callAddress={props.copyFrom} block={block.address} />
+					<CopyUpTo
+						callAddress={props.copyFrom}
+						block={block.address}
+						labsOfCall={props.labsOfCall ?? []}
+					/>
 				)}
 			</summary>
 			{block.change &&
@@ -253,7 +266,11 @@ export function ContextBlocks(props: {
 }
 
 /** Copy ↑: the context up to this block as `{headers, body}`, copied even when not sendable, with its why (D35 (6)). */
-function CopyUpTo(props: { callAddress: string; block: string }) {
+function CopyUpTo(props: {
+	callAddress: string;
+	block: string;
+	labsOfCall: string[];
+}) {
 	const [said, setSaid] = useState<string>();
 	const copy = async (event: React.MouseEvent) => {
 		event.preventDefault();
@@ -273,9 +290,11 @@ function CopyUpTo(props: { callAddress: string; block: string }) {
 		);
 		try {
 			await navigator.clipboard.writeText(text);
-			setSaid(copyWordsOf(copied));
+			setSaid(copyWordsOf(copied, props.labsOfCall));
 		} catch {
-			setSaid(`the browser refused the clipboard · ${copyWordsOf(copied)}`);
+			setSaid(
+				`the browser refused the clipboard · ${copyWordsOf(copied, props.labsOfCall)}`,
+			);
 		}
 	};
 	return (
