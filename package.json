@@ -7,7 +7,7 @@
 		"packages/*"
 	],
 	"scripts": {
-		"build": "bun run --filter '@graph-bench/page' build && bun build --compile --minify --define process.env.NODE_ENV='\"production\"' apps/gbench/src/main.ts --outfile dist/gbench",
+		"build": "bun run --filter '@graph-bench/page' build && bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --minify --define process.env.NODE_ENV='\"production\"' apps/gbench/src/main.ts --outfile dist/gbench",
 		"test": "bun test",
 		"typecheck": "bun run --filter '*' typecheck",
 		"lint": "biome check ."

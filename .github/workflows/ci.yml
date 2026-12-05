@@ -79,6 +79,13 @@ jobs:
       - name: the binary runs
         timeout-minutes: 1
         run: '"./${{ matrix.bin }}" --help'
+      # SECURITY.md: built with Bun's autoload off, the binary takes no bunfig.toml or .env from the project's folder.
+      - name: the binary loads nothing from the project's folder (tests/compiled-binary)
+        timeout-minutes: 4
+        run: |
+          GBENCH_BIN="./${{ matrix.bin }}" bun test tests/compiled-binary 2>&1 | tee binary-test.out
+          [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+          grep -qE '^ *1 pass' binary-test.out || { echo "::error::the compiled-binary test did not run"; exit 1; }
       - uses: actions/upload-artifact@v6
         with:
           name: gbench-${{ runner.os }}

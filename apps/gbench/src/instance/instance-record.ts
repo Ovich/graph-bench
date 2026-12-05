@@ -28,13 +28,13 @@ export function canonicalFolder(folder: string): string {
 	return realpathSync.native(folder);
 }
 
+/** `~/.graph-bench`: the bench's own folder, never a project's. */
+export function benchHomeFolder(): string {
+	return join(homedir(), ".graph-bench");
+}
+
 function recordPath(canonical: string): string {
-	return join(
-		homedir(),
-		".graph-bench",
-		"instances",
-		`${folderHash(canonical)}.json`,
-	);
+	return join(benchHomeFolder(), "instances", `${folderHash(canonical)}.json`);
 }
 
 export function readInstanceRecord(canonical: string): InstanceRecord | null {

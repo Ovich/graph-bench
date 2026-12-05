@@ -21,6 +21,7 @@ bun install          # the workspace
 bun test             # every workspace's tests
 bun run typecheck    # tsc --noEmit in each workspace; bunx biome check . for lint and format
 bun run build        # the page, then the gbench binary: dist/gbench (dist/gbench.exe on Windows)
+GBENCH_BIN=dist/gbench bun test tests/compiled-binary   # the built binary takes nothing from a project's folder
 ```
 
 Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints a one-time link to the page; `gbench doctor --url http://localhost:2024` checks your Agent Server; `gbench --stop` stops the instance.
