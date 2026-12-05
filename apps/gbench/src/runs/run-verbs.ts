@@ -9,7 +9,7 @@ import {
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
 import { Cost, costText } from "../cost";
-import { Discovery } from "../discovery";
+import { Discovery, type InputExample } from "../discovery";
 import { Experiment } from "../experiment";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -35,7 +35,7 @@ import {
 	RunStartFailed,
 	type StartedRun,
 } from "./folder-runs";
-import { exampleFromSchema, jsonOf, resumeValueOf } from "./given-values";
+import { jsonOf, resumeValueOf } from "./given-values";
 import { fileHint } from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
@@ -135,30 +135,11 @@ async function inputOf(
 }
 
 /** The newest input a recorded run of the graph took, else one built from `/schemas` (D16). */
-export async function inputExampleOf(
+export const inputExampleOf = (
 	runs: FolderRuns,
 	graphId: string,
-): Promise<
-	| { found: true; value: unknown; schema?: unknown }
-	| { found: false; schema: unknown }
-> {
-	const recorded = runs.records.runs
-		.list({ graphId, limit: 50 })
-		.find((run) => run.input !== undefined && run.input !== null);
-	const schemas = await Discovery.schemas(runs.discovery, graphId).catch(
-		() => undefined,
-	);
-	if (recorded)
-		return {
-			found: true,
-			value: recorded.input,
-			schema: schemas?.input_schema,
-		};
-	const built = exampleFromSchema(schemas?.input_schema);
-	return built === undefined
-		? { found: false, schema: schemas?.input_schema }
-		: { found: true, value: built, schema: schemas?.input_schema };
-}
+): Promise<InputExample> =>
+	Discovery.inputExample(runs.discovery, runs.records, graphId);
 
 const listOf = (flag: string | boolean | undefined) =>
 	typeof flag === "string"

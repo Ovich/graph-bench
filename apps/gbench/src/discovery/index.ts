@@ -6,7 +6,9 @@ import {
 	type GraphSchemas,
 	type ServerConnection,
 } from "@graph-bench/langgraph";
+import type { Records } from "../records";
 import { type AttachedServers, openDiscovery } from "./attached-servers";
+import { exampleFromSchema } from "./graph-input";
 
 export type {
 	AttachOutcome,
@@ -14,6 +16,9 @@ export type {
 	ServerView,
 } from "./attached-servers";
 export { AUTH_ENV, DEFAULT_SERVER, SERVER_WATCH_EVERY_MS } from "./consts";
+
+import { RECORDED_INPUTS_SCAN } from "./consts";
+
 export { attachVerb, briefVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export { unreachableWords } from "./unreachable-words";
@@ -81,4 +86,26 @@ function open(
 	return openDiscovery(records, opts);
 }
 
-export const Discovery = { open, structure, schemas };
+/** A graph's first input (D16): the newest a recorded run took, else one built from `/schemas`; none when a required field has no default. */
+export type InputExample =
+	| { found: true; value: unknown; schema?: unknown }
+	| { found: false; schema: unknown };
+
+async function inputExample(
+	discovery: AttachedGraphs,
+	records: Pick<Records, "runs">,
+	graphId: string,
+): Promise<InputExample> {
+	const recorded = records.runs
+		.list({ graphId, limit: RECORDED_INPUTS_SCAN })
+		.find((run) => run.input !== undefined && run.input !== null);
+	const read = await schemas(discovery, graphId).catch(() => undefined);
+	if (recorded)
+		return { found: true, value: recorded.input, schema: read?.input_schema };
+	const built = exampleFromSchema(read?.input_schema);
+	return built === undefined
+		? { found: false, schema: read?.input_schema }
+		: { found: true, value: built, schema: read?.input_schema };
+}
+
+export const Discovery = { open, structure, schemas, inputExample };

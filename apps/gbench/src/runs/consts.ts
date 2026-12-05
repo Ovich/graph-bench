@@ -34,8 +34,6 @@ export const HISTORY_STATES_MAX = 200;
 export const RUN_START_LIMIT_MS = 15_000;
 /** The records' meta key, per server URL, of the last outside-runs poll (D19, R17). */
 export const OBSERVED_SINCE_KEY = "observed_since:";
-/** How deep an input schema is followed to build an example (R18). */
-export const SCHEMA_DEPTH_MOST = 8;
 /** The sprint that builds each later form of `show` (the roadmap: gb-cost-cache 4); none left after sprint 6 but the lens. */
 export const SPRINT_OF_FORM: Record<string, number> = {
 	lens: 4,
