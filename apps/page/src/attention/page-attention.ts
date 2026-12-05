@@ -12,14 +12,21 @@ export interface GraphPlace {
 	call?: string;
 }
 
-/** The Experiments screen: a lab, `""` with none picked, and the round the person opened (v2-F11). */
+/** The Experiments screen: a lab, `""` with none picked, or an experiment, `exp:<n>` (experiments#D24), and the round the person opened (v2-F11). */
 export interface LabPlace {
 	lab: string;
+	experiment?: string;
 	round?: LabRoundRef;
 }
 
 /** One round of a lab: its variant and the round's number in it. */
 export type LabRoundRef = Pick<LabRound, "variant" | "round">;
+
+/** The Experiments screen at an experiment. */
+const experimentPlaceOf = (id: string): LabPlace => ({
+	lab: "",
+	experiment: id,
+});
 
 export const isLabPlace = (address: PageAddress): address is LabPlace =>
 	"lab" in address;
@@ -45,6 +52,7 @@ interface AttentionOutcome {
 
 /** The place an act names: its lab, or its graph and run. */
 function actPlaceOf(row: ActivityRow): PageAddress | undefined {
+	if (row.experiment !== undefined) return experimentPlaceOf(row.experiment.id);
 	if (row.lab !== undefined) return { lab: row.lab };
 	return row.graphId === undefined
 		? undefined
@@ -53,6 +61,12 @@ function actPlaceOf(row: ActivityRow): PageAddress | undefined {
 
 /** An act moves a following page to its graph and run, or its lab; an event, or any row on a paused page, only marks. */
 function on(event: ActivityRow, page: PageState): AttentionOutcome {
+	// An experiment's act moves a following page to it; a stop or "with you" marks the Experiments entry (experiments#D21).
+	if (event.experiment !== undefined) {
+		if (event.act && page.following)
+			return { goTo: experimentPlaceOf(event.experiment.id) };
+		return event.act || event.experiment.withYou ? { markLabs: true } : {};
+	}
 	// A lab's act (`lab`, `resend`) on a paused page marks the Experiments entry (call-labs D35 (5)).
 	if (event.lab !== undefined && event.act)
 		return page.following ? { goTo: { lab: event.lab } } : { markLabs: true };

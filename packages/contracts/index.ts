@@ -964,9 +964,9 @@ export interface PersonWords {
 	words: string;
 	/** The agent's question, for an answer. */
 	asked?: string;
-	/** The variant a verdict's yes is on. */
+	/** The variant a verdict's yes is on, or of the round an answer followed. */
 	variant?: string;
-	/** The round it followed, when any. */
+	/** The round of that variant an answer followed (`ExperimentRound.round`), when any. */
 	round?: number;
 	at: string;
 }
@@ -1053,9 +1053,10 @@ export interface ExperimentDetail extends ExperimentSummary {
 	personWords: PersonWords[];
 }
 
-/** What an experiment's Activity row is (experiments#D21). */
+/** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so a following page stays on the experiment. */
 export type ExperimentActKind =
 	| "experiment"
+	| "round"
 	| "verdict"
 	| "stop"
 	| "pause"

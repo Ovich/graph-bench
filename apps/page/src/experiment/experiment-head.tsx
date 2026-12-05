@@ -1,0 +1,211 @@
+// The experiment's head (experiments#D7, #D24, #D25; v17 `ExperimentHead`): Pause / Continue at its left, the question
+// with its picker, "differs by N tokens", the question's spend of its budget and the state at its right.
+import {
+	type ExperimentDetail,
+	type ExperimentSummary,
+	type MatchVerdict,
+	matchWordsOf,
+} from "@graph-bench/contracts";
+import { useState } from "react";
+import { dollarsOf } from "../lib/amount-words";
+import { type PauseMove, postPauseMove } from "./experiment-pause";
+import { stateLookOf, stateWordsOf } from "./experiment-words";
+
+/** What the picker opens: an experiment, or a lab outside any (experiments#D35 (6)). */
+export type ExperimentsPick = { experiment: string } | { lab: string };
+
+export function ExperimentPicker(props: {
+	title: string;
+	experiments: ExperimentSummary[];
+	labsOutside: string[];
+	picked: ExperimentsPick;
+	onPick: (pick: ExperimentsPick) => void;
+}) {
+	const [open, setOpen] = useState(false);
+	const pick = (chosen: ExperimentsPick) => {
+		setOpen(false);
+		props.onPick(chosen);
+	};
+	const isPicked = (chosen: ExperimentsPick) =>
+		JSON.stringify(chosen) === JSON.stringify(props.picked);
+	return (
+		<span className="labpick xpick">
+			<button
+				type="button"
+				className="xq"
+				aria-haspopup="true"
+				aria-expanded={open}
+				title={`the project's experiments: ${props.experiments.length}`}
+				data-testid="experiment-picker"
+				onClick={() => setOpen((was) => !was)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") setOpen(false);
+				}}
+			>
+				{props.title}
+				<span className="xpk">▾</span>
+			</button>
+			{open && (
+				<div className="labmenu" data-testid="experiment-menu">
+					{props.experiments.map((each) => (
+						<button
+							type="button"
+							key={each.id}
+							className={
+								isPicked({ experiment: each.id }) ? "labopt on" : "labopt"
+							}
+							onClick={() => pick({ experiment: each.id })}
+						>
+							{each.question}
+							<span className="xoptstate"> · {stateWordsOf(each.state)}</span>
+						</button>
+					))}
+					{props.labsOutside.length > 0 && (
+						<div className="xmenuh">labs outside any experiment</div>
+					)}
+					{props.labsOutside.map((lab) => (
+						<button
+							type="button"
+							key={lab}
+							className={isPicked({ lab }) ? "labopt on" : "labopt"}
+							onClick={() => pick({ lab })}
+						>
+							{lab}
+						</button>
+					))}
+				</div>
+			)}
+		</span>
+	);
+}
+
+/** v17 `PauseToggle`: drawn only while the experiment is open (D25); pressed, it shows its new state at once. */
+function PauseToggle(props: {
+	paused: boolean;
+	onPressed: (move: PauseMove) => void;
+}) {
+	const move: PauseMove = props.paused ? "continue" : "pause";
+	return (
+		<button
+			type="button"
+			className={props.paused ? "pausebtn on" : "pausebtn"}
+			aria-pressed={props.paused}
+			title={
+				props.paused
+					? "Continue: the agent may send again"
+					: "Pause: the agent's next send is refused (exit 7) until you continue"
+			}
+			data-testid="pause-toggle"
+			onClick={() => props.onPressed(move)}
+		>
+			{props.paused ? <PlayIcon /> : <PauseIcon />}
+			<span className="pl">{props.paused ? "Continue" : "Pause"}</span>
+		</button>
+	);
+}
+
+function BudgetLine(props: { spent: number; budget: number }) {
+	const reached = props.spent >= props.budget;
+	const share = props.budget > 0 ? Math.min(1, props.spent / props.budget) : 1;
+	return (
+		<span
+			className={reached ? "bud over" : "bud"}
+			title="spent of the question's budget, across its experiments"
+			data-testid="experiment-budget"
+		>
+			{dollarsOf(props.spent)} of {dollarsOf(props.budget)}
+			<i>
+				<b style={{ width: `${Math.round(share * 100)}%` }} />
+			</i>
+		</span>
+	);
+}
+
+export function ExperimentHead(props: {
+	experiment: ExperimentDetail;
+	experiments: ExperimentSummary[];
+	labsOutside: string[];
+	/** The latest round's lab's match, for "differs by N tokens" (D7). */
+	match?: MatchVerdict;
+	onPick: (pick: ExperimentsPick) => void;
+}) {
+	const { experiment } = props;
+	// Pressed, the toggle and the state show the move at once (D25), until the records say otherwise.
+	const [pressed, setPressed] = useState<
+		{ paused: boolean; problem?: string } | undefined
+	>(undefined);
+	const recordedPaused = experiment.pause.paused;
+	const paused =
+		pressed && pressed.paused !== recordedPaused
+			? pressed.paused
+			: recordedPaused;
+	const state =
+		paused && experiment.state !== "ended" ? "paused" : experiment.state;
+	const shownState = !paused && state === "paused" ? "running" : state;
+	const onPressed = (move: PauseMove) => {
+		setPressed({ paused: move === "pause" });
+		postPauseMove(move).then((answer) => {
+			if ("problem" in answer)
+				setPressed({ paused: recordedPaused, problem: answer.problem });
+		});
+	};
+	return (
+		<div className="xhead" data-testid="experiment-head">
+			<div className="xh1">
+				{experiment.state !== "ended" && (
+					<PauseToggle paused={paused} onPressed={onPressed} />
+				)}
+				<ExperimentPicker
+					title={experiment.question}
+					experiments={props.experiments}
+					labsOutside={props.labsOutside}
+					picked={{ experiment: experiment.id }}
+					onPick={props.onPick}
+				/>
+				{props.match?.verdict === "differs" && (
+					<span className="labmatch differs" data-testid="experiment-match">
+						{matchWordsOf(props.match)}
+					</span>
+				)}
+				<span className="grow" />
+				<BudgetLine spent={experiment.spent} budget={experiment.budget} />
+				<span
+					className={`xstate ${stateLookOf(shownState)}`}
+					data-testid="experiment-state"
+					data-state={shownState}
+				>
+					{stateWordsOf(shownState)}
+				</span>
+			</div>
+			{pressed?.problem && (
+				<div className="labfailed" role="status" data-testid="pause-failed">
+					the bench refused it: {pressed.problem}
+				</div>
+			)}
+		</div>
+	);
+}
+
+function PauseIcon() {
+	return (
+		<svg className="pz" viewBox="0 0 14 14" aria-hidden="true">
+			<rect x="3" y="2.5" width="2.6" height="9" rx="0.8" fill="currentColor" />
+			<rect
+				x="8.4"
+				y="2.5"
+				width="2.6"
+				height="9"
+				rx="0.8"
+				fill="currentColor"
+			/>
+		</svg>
+	);
+}
+
+function PlayIcon() {
+	return (
+		<svg className="pz" viewBox="0 0 14 14" aria-hidden="true">
+			<path d="M4 2.5v9l7.5-4.5z" fill="currentColor" />
+		</svg>
+	);
+}

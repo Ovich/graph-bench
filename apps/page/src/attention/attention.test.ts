@@ -176,3 +176,21 @@ test("a lab's act goes to the lab when following, marks the Experiments entry wh
 		undefined,
 	);
 });
+
+test("an experiment's act takes a following page to the experiment; a stop with you marks the Experiments entry even unacted (experiments#D21)", () => {
+	const round = row({
+		act: true,
+		lab: "probe",
+		experiment: { id: "exp:1", act: "round", withYou: false },
+	});
+	expect(Attention.read(following, round).shown).toEqual({
+		lab: "",
+		experiment: "exp:1",
+	});
+	const stop = row({
+		kind: "event",
+		act: false,
+		experiment: { id: "exp:1", act: "stop", withYou: true },
+	});
+	expect(Attention.read(following, stop).labsMarked).toBe(true);
+});

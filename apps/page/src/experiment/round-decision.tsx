@@ -1,0 +1,146 @@
+// A round's part of the experiment (experiments#D16, #D20, #D24; v17 `Decision`, `Peers`): the decision in one
+// sentence and who took it, the person's words that followed it, and the peers' verdicts, a disagreement said.
+import type {
+	ExperimentDetail,
+	ExperimentRound,
+	ExperimentVerdict,
+	PersonWords,
+	VerdictKind,
+} from "@graph-bench/contracts";
+import { decisionWordsOf } from "./experiment-words";
+
+const timeOf = (iso: string) =>
+	new Date(iso).toLocaleTimeString([], { hour12: false });
+
+/** The keep waiting for the person's yes on this round's variant, if any. */
+const waitingKeepOf = (
+	experiment: ExperimentDetail,
+	round: ExperimentRound,
+): ExperimentVerdict | undefined =>
+	experiment.verdicts.find(
+		(verdict) =>
+			verdict.variant === round.variant &&
+			verdict.by === "agent" &&
+			verdict.state === "waiting",
+	);
+
+function Decision(props: {
+	experiment: ExperimentDetail;
+	round: ExperimentRound;
+}) {
+	const { round } = props;
+	const waiting = waitingKeepOf(props.experiment, round);
+	if (round.decision) {
+		const words = decisionWordsOf(round.decision);
+		return (
+			<p className="xdec" data-testid="round-decision">
+				<b>{words.lead}:</b> {round.decision.what}
+				<span className="xdby" data-testid="round-decided-by">
+					{words.by}
+				</span>
+			</p>
+		);
+	}
+	if (waiting)
+		return (
+			<p className="xdec" data-testid="round-decision">
+				<b>Waiting for you:</b> keep, {waiting.what}
+				<span className="xdby">the agent asks for your yes</span>
+			</p>
+		);
+	if (round.dot === "baseline")
+		return (
+			<p className="xdec" data-testid="round-decision">
+				<b>Baseline:</b> the recorded call, sent as it is.
+				<span className="xdby">the reference for every variant</span>
+			</p>
+		);
+	return (
+		<p className="xdec" data-testid="round-decision">
+			No decision yet.
+			<span className="xdby">the agent is reading the tries</span>
+		</p>
+	);
+}
+
+/** The person's words recorded after this round (an answer shows on the round it followed). */
+function RoundWords(props: { words: PersonWords[] }) {
+	if (props.words.length === 0) return null;
+	return (
+		<div className="xwords" data-testid="round-person-words">
+			{props.words.map((each) => (
+				<blockquote key={`${each.on}${each.at}`} className="xquote">
+					{each.asked && <div className="f">asked: {each.asked}</div>}“
+					{each.words}”
+					<span className="xdby">
+						you, {timeOf(each.at)}
+						{each.on === "verdict" ? " · your yes to the keep" : ""}
+					</span>
+				</blockquote>
+			))}
+		</div>
+	);
+}
+
+const PEER_TAG: Record<VerdictKind, string> = {
+	keep: "read",
+	drop: "err",
+	next: "",
+};
+
+function Peers(props: {
+	experiment: ExperimentDetail;
+	round: ExperimentRound;
+}) {
+	const named = props.experiment.mandate.peers;
+	if (named.length === 0) return null;
+	const filed = props.round.peers;
+	const keeps = filed.filter((verdict) => verdict.kind === "keep").length;
+	const peerNameOf = (verdict: ExperimentVerdict) =>
+		verdict.by === "agent" ? "agent" : verdict.by.peer;
+	return (
+		<details className="xpcard" data-testid="round-peers">
+			<summary>
+				<b>Peers</b>
+				<span className="mu">
+					{filed.length
+						? `${keeps} of ${named.length} keep${props.round.disagreement ? " · they disagree" : ""}`
+						: "not filed yet"}
+				</span>
+			</summary>
+			{filed.map((verdict) => (
+				<div className="peer" key={peerNameOf(verdict)}>
+					<b>{peerNameOf(verdict)}</b>
+					<span className={`tg ${PEER_TAG[verdict.kind]}`}>{verdict.kind}</span>
+					<span className="pw">{verdict.what}</span>
+				</div>
+			))}
+			{named
+				.filter((peer) => !filed.some((v) => peerNameOf(v) === peer.name))
+				.map((peer) => (
+					<div className="peer out" key={peer.name}>
+						<b>{peer.name}</b>
+						<span className="f">not filed yet</span>
+					</div>
+				))}
+		</details>
+	);
+}
+
+export function RoundDecision(props: {
+	experiment: ExperimentDetail;
+	round: ExperimentRound;
+}) {
+	const words = props.experiment.personWords.filter(
+		(each) =>
+			each.variant === props.round.variant &&
+			(each.on === "verdict" || each.round === props.round.round),
+	);
+	return (
+		<div className="xround" data-testid="experiment-round">
+			<Decision experiment={props.experiment} round={props.round} />
+			<RoundWords words={words} />
+			<Peers experiment={props.experiment} round={props.round} />
+		</div>
+	);
+}
