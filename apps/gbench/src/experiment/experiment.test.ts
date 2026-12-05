@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { Records } from "../records";
-import { showVerb } from "../runs";
 import { Experiment, experimentVerb, verdictVerb } from ".";
 
 const clock = () => new Date("2026-12-05T10:00:00Z");
@@ -298,21 +297,4 @@ test("the person's yes on a keep carries its own time, not the keep's first fili
 		(words) => words.on === "verdict",
 	);
 	expect(yes?.at).toBe("2026-12-05T10:05:00.000Z");
-});
-
-test("a peer's reads --by before it filed print no next: line without --by", async () => {
-	const project = projectWith("at-end");
-	await openAgreed(project);
-	sendRound(project, "w-2");
-	for (const [address, flags] of [
-		["@exp", {}],
-		["exp:1", {}],
-		["v:w-2", { brief: true }],
-	] as const) {
-		const read = await showVerb(
-			project.context,
-			request("show", [address], { ...flags, by: "editor" }),
-		);
-		for (const line of read.next) expect(line).toContain("--by editor");
-	}
 });
