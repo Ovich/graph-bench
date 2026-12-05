@@ -201,7 +201,16 @@ function LabPicker(props: {
 function NoRoundYet(props: { lab: LabDetail }) {
 	return (
 		<div className="empty" data-testid="lab-no-round">
-			{props.lab.error ? (
+			{props.lab.source.from === "new" ? (
+				<>
+					No round yet. The agent writes{" "}
+					<span className="m mono">messages[0].content[0].user.md</span>, then
+					sends it with a budget (a new lab has no free tries):{" "}
+					<span className="m mono">
+						gbench resend {props.lab.name} --budget 0.15
+					</span>
+				</>
+			) : props.lab.error ? (
 				<>
 					No round yet. This call failed, so the lab has no baseline and no free
 					tries: the agent changes its files, then sends them with a budget:{" "}

@@ -592,7 +592,14 @@ function AskContext(props: {
 					</pre>
 				) : (
 					<div className="xc">
-						{context && <ContextBlocks blocks={context.blocks} />}
+						{/* the parent variant's blocks unmarked: its own change belongs to its round, not the ask's (V4-9) */}
+						{context && (
+							<ContextBlocks
+								blocks={context.blocks.map(
+									({ change: _change, parentText: _parent, ...block }) => block,
+								)}
+							/>
+						)}
 						{/* the asked try's answer and the question: the two turns the ask added (D21) */}
 						<ContextBlocks blocks={props.turns} added />
 					</div>
