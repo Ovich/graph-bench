@@ -298,3 +298,15 @@ test("the person's yes on a keep carries its own time, not the keep's first fili
 	);
 	expect(yes?.at).toBe("2026-12-05T10:05:00.000Z");
 });
+
+test("a peer's verdict prints no next: line without its --by", async () => {
+	const project = projectWith("at-end");
+	await openAgreed(project);
+	sendRound(project, "w-2");
+	const filed = await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "drop", "too long"], { by: "editor" }),
+	);
+	expect(filed.next.length).toBeGreaterThan(0);
+	for (const line of filed.next) expect(line).toContain("--by editor");
+});

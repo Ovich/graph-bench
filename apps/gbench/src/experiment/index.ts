@@ -30,6 +30,7 @@ import {
 } from "./experiment-verbs";
 import { filedVerdict } from "./experiment-verdicts";
 import { waitBoundMs, waitedOnPerson } from "./experiment-wait";
+import { peerNextLines } from "./peer-next-lines";
 
 export type { GateAnswer, GatedSend } from "./experiment-gate";
 export type { ExperimentContext } from "./experiment-rounds";
@@ -82,13 +83,23 @@ export const experimentVerb: VerbHandler<Records> = async (
 };
 
 /** `gbench verdict v:<variant> keep|drop|next '<what holds>' [--by <peer>] [--agreed '<words>']`. */
-export const verdictVerb: VerbHandler<Records> = async (context, request) =>
-	filedVerdict(context, request.args[0], request.args[1], request.args[2], {
-		...(text(request.flags.by) ? { by: text(request.flags.by) } : {}),
-		...(text(request.flags.agreed) !== undefined
-			? { agreed: text(request.flags.agreed) }
-			: {}),
-	});
+export const verdictVerb: VerbHandler<Records> = async (context, request) => {
+	const peer = text(request.flags.by);
+	const answer = filedVerdict(
+		context,
+		request.args[0],
+		request.args[1],
+		request.args[2],
+		{
+			...(peer ? { by: peer } : {}),
+			...(text(request.flags.agreed) !== undefined
+				? { agreed: text(request.flags.agreed) }
+				: {}),
+		},
+	);
+	// D18 (v3-F2): a peer's next: lines carry its --by, as its reads' do
+	return peer ? peerNextLines(answer, peer, { fileHint: false }) : answer;
+};
 
 /** `gbench wait '@exp' [--for <s>]`. */
 async function wait(
@@ -125,6 +136,8 @@ export const Experiment = {
 	wait,
 	show: shownExperiment,
 	brief: briefOf,
+	/** A peer's `next:` lines kept blind (D18). */
+	peerNextLines,
 	/** `show v:<variant>`'s verdicts section. */
 	verdicts: verdictSectionOf,
 	briefLine,
