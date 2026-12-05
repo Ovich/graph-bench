@@ -1,6 +1,6 @@
 // PD42's output rules: `next:` lines runnable as printed in sh and PowerShell; `--json` prints one envelope.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { sendLineAfterDry } from "./command-lines";
+import { oneLine, printableText, sendLineAfterDry } from "./command-lines";
 
 export { EXIT } from "@graph-bench/contracts";
 
@@ -69,12 +69,15 @@ function envelopeText(
 /** Prints the answer's text then its `next:` lines, or the envelope with `--json`, and exits with its code. */
 export function printAnswer(given: VerbAnswer, typed: string[]): never {
 	const answer = afterDry(given, typed);
-	const next = nextLinesBeyond(answer, ["gbench", ...typed].join(" "));
+	// SECURITY.md: whatever a server or a model put in a line, only the answer's own `next:` lines start one
+	const next = nextLinesBeyond(answer, ["gbench", ...typed].join(" ")).map(
+		oneLine,
+	);
 	if (typed.includes("--json")) {
 		const pretty = typed.includes("--pretty") || process.stdout.isTTY === true;
 		console.log(envelopeText(answer, next, pretty));
 	} else {
-		console.log(answer.text);
+		console.log(printableText(answer.text));
 		for (const line of next) console.log(`next: ${line}`);
 	}
 	process.exit(answer.exit);

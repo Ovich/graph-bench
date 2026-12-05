@@ -1,12 +1,17 @@
 // Who started an outside run (D19): `metadata.started_by`, else its client's user-agent, else unknown.
 import type { Run } from "@graph-bench/langgraph";
+import { oneLine } from "../lib/command-lines";
 import { BENCH_STARTER } from "./consts";
 
 export function startedByOf(run: Run): string {
 	const metadata = run.metadata ?? {};
 	const said = metadata.started_by;
-	if (typeof said === "string" && said !== "")
-		return said === BENCH_STARTER ? "graph-bench (another folder)" : said;
+	// SECURITY.md: another client's words, printed on a line of their own: one line, no escapes, never a forged `next:`
+	const saidLine = typeof said === "string" ? oneLine(said).trim() : "";
+	if (saidLine !== "")
+		return saidLine === BENCH_STARTER
+			? "graph-bench (another folder)"
+			: saidLine;
 	const configurable = (
 		run.kwargs as
 			| { config?: { configurable?: Record<string, unknown> } }

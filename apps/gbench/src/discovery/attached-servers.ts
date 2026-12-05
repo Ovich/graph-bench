@@ -9,6 +9,7 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
+import { COMMAND_SAFE_GRAPH_ID } from "./consts";
 import {
 	nextReachability,
 	type ProbeOutcome,
@@ -65,11 +66,14 @@ export type AttachOutcome =
 			server: ServerInfo;
 			attached: AttachedGraph[];
 			refused: Array<{ graphId: string; attachedFrom: string }>;
+			/** Served graph_ids no command line carries (SECURITY.md): never attached, said refused. */
+			unsafe: string[];
 	  }
 	| { kind: "unreachable"; tried: string[]; why: Unreachable["why"] }
 	| { kind: "needs-credentials"; server: ServerInfo }
 	| { kind: "graphs-unreadable"; server: ServerInfo; status: number }
-	| { kind: "unknown-graph"; graphId: string };
+	| { kind: "unknown-graph"; graphId: string }
+	| { kind: "unsafe-graph"; graphId: string };
 
 /**
  * An attach is always a verb's act: `attach`, the bare `gbench`, or the instance's start attach, the instance being
@@ -103,6 +107,17 @@ async function readGraphs(connection: ServerConnection): Promise<GraphsRead> {
 			? { kind: "needs-credentials" }
 			: { kind: "failed", status: error.status };
 	}
+}
+
+/** A server's graphs split: those the bench attaches, and the graph_ids no command line carries (SECURITY.md). */
+function bySafeGraphId(graphs: Graph[]): { safe: Graph[]; unsafe: string[] } {
+	const safe = graphs.filter((graph) =>
+		COMMAND_SAFE_GRAPH_ID.test(graph.graph_id),
+	);
+	const unsafe = graphs
+		.filter((graph) => !COMMAND_SAFE_GRAPH_ID.test(graph.graph_id))
+		.map((graph) => graph.graph_id);
+	return { safe, unsafe };
 }
 
 function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
@@ -219,7 +234,8 @@ export class AttachedServers {
 				break;
 		}
 		const refused: Array<{ graphId: string; attachedFrom: string }> = [];
-		const attachable = read.graphs.filter((graph) => {
+		const { safe, unsafe } = bySafeGraphId(read.graphs);
+		const attachable = safe.filter((graph) => {
 			const known = this.graphRow(graph.graph_id);
 			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
 			if (known && known.url !== server.url) {
@@ -229,9 +245,9 @@ export class AttachedServers {
 			return true;
 		});
 		// D1 (v2-F3): an attach whose every graph is refused attaches nothing, so it records no server either
-		if (attachable.length === 0 && refused.length > 0) {
+		if (attachable.length === 0 && refused.length + unsafe.length > 0) {
 			this.reachabilityByUrl.delete(server.url);
-			return { kind: "attached", server, attached: [], refused };
+			return { kind: "attached", server, attached: [], refused, unsafe };
 		}
 		this.records.servers.upsert({
 			url: server.url,
@@ -273,11 +289,13 @@ export class AttachedServers {
 		this.alsoServesByUrl.set(server.url, refused);
 		// D40 (6) (v4-F1, v3-F11): listed by graph_id, the first listed is the one followed
 		attached.sort((left, right) => (left.graphId < right.graphId ? -1 : 1));
-		return { kind: "attached", server, attached, refused };
+		return { kind: "attached", server, attached, refused, unsafe };
 	}
 
 	/** Re-point one graph to another server, its history kept (D1). */
 	async repoint(graphId: string, address: string): Promise<AttachOutcome> {
+		if (!COMMAND_SAFE_GRAPH_ID.test(graphId))
+			return { kind: "unsafe-graph", graphId };
 		const found = await AgentServer.connect(address, { headers: this.headers });
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
@@ -317,7 +335,13 @@ export class AttachedServers {
 			text: `attached ${graphId} from ${server.url}`,
 			...SAID_BY_VERB,
 		});
-		return { kind: "attached", server, attached: [row], refused: [] };
+		return {
+			kind: "attached",
+			server,
+			attached: [row],
+			refused: [],
+			unsafe: [],
+		};
 	}
 
 	/** D1, D27 (v4-F2): a server no graph is attached from is no longer kept, the credentials server of D40 (2) excepted. */
@@ -392,7 +416,8 @@ export class AttachedServers {
 		// a server that was down announces each graph it serves again (c1-F9: the state passed, not a flag)
 		const cameBack = previous.kind !== "up";
 		const alsoServes: Array<{ graphId: string; attachedFrom: string }> = [];
-		for (const graph of served) {
+		// SECURITY.md: a graph_id no command line carries is never attached, by the watch either
+		for (const graph of bySafeGraphId(served).safe) {
 			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
 			const known = this.graphRow(graph.graph_id);
 			if (known && known.url !== url) {

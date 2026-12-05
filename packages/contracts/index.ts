@@ -196,6 +196,9 @@ export interface RunInterrupt {
 	payload?: unknown;
 }
 
+/** A thread's address as a printed line carries it bare: the attached graph_id, the server's thread id. */
+const BARE_THREAD_REF = /^[A-Za-z0-9_.-]+\/thread:[A-Za-z0-9_.-]+$/;
+
 /**
  * How a waiting thread is resumed (see-graph#D15, #D21): a dynamic interrupt's answer is the agent's to choose, so
  * its line is a hint; a static one resumes as printed. `threadRef` is `<graph_id>/thread:<id>`.
@@ -204,6 +207,9 @@ export function resumeLineOf(
 	threadRef: string,
 	interrupt: Pick<RunInterrupt, "kind">,
 ): string {
+	// SECURITY.md: the thread id is the server's; one a command line cannot carry bare is never printed into one
+	if (!BARE_THREAD_REF.test(threadRef))
+		return "gbench resume … (a thread id no shell quoting carries: not runnable as printed)";
 	switch (interrupt.kind) {
 		case "dynamic":
 			return `answer it: gbench resume ${threadRef} --value <your answer>`;

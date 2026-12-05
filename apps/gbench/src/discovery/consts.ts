@@ -13,3 +13,5 @@ export const BRIEF_NOTICES_MAX = 50;
 export const SCHEMA_DEPTH_MOST = 8;
 /** How many of a graph's newest runs are read for an input to reuse (D16). */
 export const RECORDED_INPUTS_SCAN = 50;
+/** A graph_id the bench attaches (SECURITY.md): it goes bare into addresses and printed command lines. */
+export const COMMAND_SAFE_GRAPH_ID = /^[A-Za-z0-9_.-]+$/;

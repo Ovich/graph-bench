@@ -10,6 +10,7 @@ import {
 	isModelCall,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import type { CallsContext } from "./call-fold";
@@ -36,10 +37,9 @@ export interface ShowOptions {
 	facts?: RunFacts;
 }
 
-/** A `gbench show` line; an address holding `[` or `:` single-quoted, as sh and both PowerShells take it (calls#D19). */
+/** A `gbench show` line, its address quoted as sh and both PowerShells take it (calls#D19), else a hint (SECURITY.md). */
 export function showLineOf(address: string, ...more: string[]): string {
-	const quoted = /[[:@]/.test(address) ? `'${address}'` : address;
-	return ["gbench show", quoted, ...more].join(" ");
+	return gbenchLine("show", address, ...more);
 }
 
 /** `<graph>/<run>/<call>[:<block>]`, the project prefix dropped. */
@@ -120,8 +120,8 @@ function outsideNote(
 	// fixes#D7: with no input to reuse, the graph view names a first run that works
 	const again =
 		run.input === undefined
-			? `gbench show ${run.graphId}`
-			: `gbench run ${run.graphId} --input '@last'`;
+			? gbenchLine("show", run.graphId)
+			: gbenchLine("run", run.graphId, "--input", "@last");
 	if (rows.length > 0)
 		return {
 			lines: [

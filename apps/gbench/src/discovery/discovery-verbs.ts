@@ -6,7 +6,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Experiment } from "../experiment";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, oneLine } from "../lib/command-lines";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -49,6 +49,12 @@ function discoveryOf(context: InstanceContext): AttachedServers {
 	return openDiscovery(context.records, context);
 }
 
+/** A served graph_id the bench does not attach (SECURITY.md): it would go bare into addresses and command lines. */
+const UNSAFE_GRAPH_WORDS =
+	"not attached, its graph_id holds a character a command line can't carry";
+const UNSAFE_GRAPH_HINT =
+	"hint: name the graph in its langgraph.json with letters, digits, _ . - only, then attach again";
+
 /** What a brief with the person waited on points to (fixes#D9): the experiment, its due stop and how to lift it. */
 const EXPERIMENT_SHOW_LINE = "gbench show '@exp'";
 
@@ -86,7 +92,7 @@ function attachAnswer(
 				`${outcome.tried[0] ?? address}  ${unreachableWords[outcome.why]}\n  tried ${outcome.tried.join(", ")}`,
 				// v3-F4: nothing or no Agent Server answered: the start hint alone, never doctor, which points back here
 				outcome.why === "unhealthy" || outcome.why === "scheme-mismatch"
-					? [`gbench doctor --url ${address}`]
+					? [gbenchLine("doctor", "--url", address)]
 					: [
 							"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
 						],
@@ -107,7 +113,7 @@ function attachAnswer(
 				context,
 				"attach",
 				`${outcome.server.url}  up, but /assistants/search answered ${outcome.status}`,
-				[`gbench doctor --url ${outcome.server.url}`],
+				[gbenchLine("doctor", "--url", outcome.server.url)],
 				EXIT.serverUnreachable,
 				outcome,
 			);
@@ -115,8 +121,17 @@ function attachAnswer(
 			return answerOf(
 				context,
 				"attach",
-				`${address} does not serve ${outcome.graphId}`,
-				[`gbench doctor --url ${address}`],
+				`${address} does not serve ${oneLine(outcome.graphId)}`,
+				[gbenchLine("doctor", "--url", address)],
+				EXIT.refused,
+				outcome,
+			);
+		case "unsafe-graph":
+			return answerOf(
+				context,
+				"attach",
+				`${oneLine(outcome.graphId)}: ${UNSAFE_GRAPH_WORDS}`,
+				[gbenchLine("doctor", "--url", address)],
 				EXIT.refused,
 				outcome,
 			);
@@ -134,11 +149,15 @@ function attachAnswer(
 					(graph) =>
 						`${graph.graphId}: not attached, already attached from ${graph.attachedFrom}`,
 				),
+				...[...outcome.unsafe]
+					.sort()
+					.map((graphId) => `${oneLine(graphId)}: ${UNSAFE_GRAPH_WORDS}`),
+				...(outcome.unsafe.length > 0 ? [UNSAFE_GRAPH_HINT] : []),
 			];
 			const first = firstGraphId(outcome);
 			const next = [
-				...inGraphIdOrder(outcome.refused).map(
-					(graph) => `gbench attach ${graph.graphId} ${url}`,
+				...inGraphIdOrder(outcome.refused).map((graph) =>
+					gbenchLine("attach", graph.graphId, url),
 				),
 				...(first
 					? [firstRun ?? gbenchLine("show", first), "gbench doctor"]
@@ -213,10 +232,10 @@ function fixesOf(server: ServerView): string[] {
 			// D12, D15: the re-attach as a runnable line, the moved server as a hint (R7)
 			return server.graphs[0]
 				? [
-						`gbench attach ${server.graphs[0].graphId} ${server.url}`,
+						gbenchLine("attach", server.graphs[0].graphId, server.url),
 						"if your server moved: the same with its new URL",
 					]
-				: [`gbench doctor --url ${server.url}`];
+				: [gbenchLine("doctor", "--url", server.url)];
 		case "unhealthy":
 			// a restart is the fix; the bench sees it come back by itself (R6)
 			return [

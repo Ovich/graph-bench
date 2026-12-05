@@ -183,7 +183,7 @@ export function copiedUpTo(
 		context,
 		"copy",
 		lines.join("\n"),
-		[`gbench lab ${call} --as ${address.graphId}_${address.n}`],
+		[gbenchLine("lab", call, "--as", `${address.graphId}_${address.n}`)],
 		EXIT.done,
 		copy,
 	);
@@ -229,7 +229,12 @@ export function foundWords(
 		"find",
 		lines.join("\n"),
 		[
-			`gbench lab ${found.address} --as ${address?.graphId ?? "call"}_${address?.n ?? 1}`,
+			gbenchLine(
+				"lab",
+				found.address,
+				"--as",
+				`${address?.graphId ?? "call"}_${address?.n ?? 1}`,
+			),
 		],
 		EXIT.done,
 		{ blocks: hits },

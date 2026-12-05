@@ -129,7 +129,7 @@ export function shownExperiment(
 				...words,
 			].join("\n"),
 			rounds.length
-				? [`gbench show v:${rounds.at(-1)?.variant} --brief`]
+				? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
 				: ["gbench resend --help"],
 			EXIT.done,
 			// D22 (v1-F2): --json carries the experiment, as blind as the text
