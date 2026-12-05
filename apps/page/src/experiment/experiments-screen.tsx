@@ -175,9 +175,16 @@ function ExperimentView(
 				) : (
 					<div className="empty" data-testid="experiment-no-round">
 						No round yet.{" "}
-						{experiment.state === "proposed"
-							? "The person agrees the mandate first; the baseline's free tries and asks may go before."
-							: "The agent sends a lab under it: gbench resend <lab>"}
+						{experiment.state === "proposed" ? (
+							"The person agrees the mandate first; the baseline's free tries and asks may go before."
+						) : (
+							<>
+								The agent sends a lab under it:{" "}
+								<span className="m mono xnowrap">
+									gbench resend &lt;lab&gt;
+								</span>
+							</>
+						)}
 					</div>
 				)}
 			</div>

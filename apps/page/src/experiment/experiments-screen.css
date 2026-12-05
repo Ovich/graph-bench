@@ -258,3 +258,6 @@
 .xh2[open] .xchev {
 	transform: rotate(90deg);
 }
+.xnowrap {
+	white-space: nowrap;
+}
