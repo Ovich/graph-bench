@@ -161,7 +161,7 @@ async function inputExampleAnswer(
 		[
 			`no example: required fields have no default (${file.required.join(", ")})`,
 			`${file.kept ? "kept" : "wrote"} ${file.path}:`,
-			file.text,
+			file.text.trimEnd(),
 			`hint: edit ${file.path}, then run the line`,
 			`the whole input schema: ${gbenchLine("show", graphId, "--read", "schema")}`,
 		].join("\n"),
