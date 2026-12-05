@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "../..");
-const scannedFolders = ["apps", "packages", "tests", "probes"];
+const scannedFolders = ["apps", "packages", "tests", "probes", "release"];
 const skippedFolders = new Set(["node_modules", "examples", "dist"]);
 const scannedFilePattern = /\.(ts|tsx|mjs|js)$/;
 const thisGuard = resolve(import.meta.path);

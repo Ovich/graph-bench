@@ -12,3 +12,18 @@ test("stop typed as a verb points to --stop", () => {
 	expect(run.exitCode).toBe(2);
 	expect(run.stdout.toString()).toContain("next: gbench --stop");
 });
+
+test("--version and -v print gbench's version, in text and --json", () => {
+	for (const flag of ["--version", "-v"]) {
+		const text = gbench(flag);
+		expect(text.exitCode).toBe(0);
+		expect(text.stdout.toString()).toContain("gbench 0.1.0");
+		const asJson = gbench(flag, "--json");
+		expect(asJson.exitCode).toBe(0);
+		expect(JSON.parse(asJson.stdout.toString())).toMatchObject({
+			kind: "version",
+			data: { version: "0.1.0" },
+			next: [],
+		});
+	}
+});

@@ -6,9 +6,30 @@ It attaches to your running Agent Server by URL, the way LangGraph Studio does, 
 
 Status: being built, sprint by sprint. Not usable yet.
 
-License: MIT. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability.
+License: MIT. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability; [RELEASING.md](RELEASING.md) says how a version is published to npm.
 
 graph-bench is an independent project, not affiliated with or endorsed by LangChain, Inc. or Anthropic. LangGraph, LangChain and LangGraph Studio are LangChain's names; Claude is Anthropic's.
+
+## Install
+
+Once published to npm (not yet: see [RELEASING.md](RELEASING.md)), run it with Node ≥ 18, nothing else to install:
+
+```sh
+npx graph-bench            # or: npm install --global graph-bench, then gbench
+```
+
+npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
+
+Until then, build the tarballs from this repository and install them:
+
+```sh
+bun install
+bun run pack:npm                     # dist/npm/*.tgz: graph-bench's and the five per-OS packages
+npm install dist/npm/graph-bench-<version>.tgz dist/npm/graph-bench-<os>-<cpu>-<version>.tgz
+npx gbench --version
+```
+
+`bun run prove:npm` installs them into a scratch folder and runs `gbench` there, as the release workflow does on each OS.
 
 ## Prerequisites
 

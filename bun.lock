@@ -13,7 +13,6 @@
     },
     "apps/gbench": {
       "name": "gbench",
-      "version": "0.1.0",
       "dependencies": {
         "@graph-bench/anthropic": "workspace:*",
         "@graph-bench/contracts": "workspace:*",
@@ -62,6 +61,13 @@
         "typescript": "^5",
       },
     },
+    "release/npm": {
+      "name": "@graph-bench/release-npm",
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5",
+      },
+    },
   },
   "packages": {
     "@biomejs/biome": ["@biomejs/biome@2.6.10", "", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.10", "@biomejs/cli-android-x64": "2.6.10", "@biomejs/cli-darwin-arm64": "2.6.10", "@biomejs/cli-darwin-x64": "2.6.10", "@biomejs/cli-linux-arm64": "2.6.10", "@biomejs/cli-linux-arm64-musl": "2.6.10", "@biomejs/cli-linux-x64": "2.6.10", "@biomejs/cli-linux-x64-musl": "2.6.10", "@biomejs/cli-win32-arm64": "2.6.10", "@biomejs/cli-win32-x64": "2.6.10" }, "bin": { "biome": "bin/biome" } }, "sha512-cpdkEmVimYKUOu9GtaDQs7HEPLknqyfBzlBONfkI05VGR7WkL0kTdQ9Fy/dl7S7Do8KDE3dxO7BJx4teWQRwoQ=="],
@@ -93,6 +99,8 @@
     "@graph-bench/langgraph": ["@graph-bench/langgraph@workspace:packages/langgraph"],
 
     "@graph-bench/page": ["@graph-bench/page@workspace:apps/page"],
+
+    "@graph-bench/release-npm": ["@graph-bench/release-npm@workspace:release/npm"],
 
     "@playwright/test": ["@playwright/test@1.65.2", "", { "dependencies": { "playwright": "1.65.2" }, "bin": { "playwright": "cli.js" } }, "sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg=="],
 
