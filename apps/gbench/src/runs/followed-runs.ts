@@ -21,6 +21,11 @@ import {
 	RUNS_SCAN_MAX,
 } from "./consts";
 import { interruptWords, THREAD_GONE_WORDS } from "./run-words";
+import {
+	captureThreadHistory,
+	checkpointIdOf,
+	StreamedState,
+} from "./state-capture";
 
 export interface FollowedRun {
 	graphId: string;
@@ -36,16 +41,18 @@ type Payload = Record<string, unknown>;
 const isPayload = (data: unknown): data is Payload =>
 	typeof data === "object" && data !== null && !Array.isArray(data);
 
-/** What a stream's `tasks` and `checkpoints` parts carry, per namespace. */
+/** What a stream's `tasks`, `checkpoints` and `custom` parts carry, per namespace. */
 class StreamReading {
 	error: string | undefined;
-	private readonly stepByNamespace = new Map<string, number>();
+	private readonly state: StreamedState;
 
 	constructor(
 		private readonly records: Records,
 		private readonly run: FollowedRun,
 		private readonly now: () => string,
-	) {}
+	) {
+		this.state = new StreamedState(records, run, now);
+	}
 
 	take(part: StreamPart) {
 		const namespace = part.namespace.join("|");
@@ -63,6 +70,9 @@ class StreamReading {
 			case "tasks":
 				if (isPayload(data)) this.takeTask(namespace, data);
 				return;
+			case "custom":
+				this.state.custom(namespace, data);
+				return;
 			case "error":
 				this.error = errorText(data);
 				return;
@@ -74,10 +84,11 @@ class StreamReading {
 	private takeCheckpoint(namespace: string, data: Payload) {
 		const metadata = isPayload(data.metadata) ? data.metadata : {};
 		const step = typeof metadata.step === "number" ? metadata.step : 0;
-		this.stepByNamespace.set(namespace, step);
+		const checkpointId = checkpointIdOf(data.config) ?? `${namespace}#${step}`;
+		this.state.checkpoint(namespace, data, checkpointId);
 		this.records.checkpoints.add(this.run, {
 			namespace,
-			checkpointId: checkpointIdOf(data.config) ?? `${namespace}#${step}`,
+			checkpointId,
 			...(checkpointIdOf(data.parent_config)
 				? { parentId: checkpointIdOf(data.parent_config) }
 				: {}),
@@ -90,6 +101,7 @@ class StreamReading {
 		const taskId = String(data.id ?? "");
 		if ("result" in data || "error" in data) {
 			const failed = data.error ? errorText(data.error) : undefined;
+			this.state.taskEnded(namespace, data, failed);
 			this.records.tasks.end(this.run, taskId, {
 				endedAt: this.now(),
 				...(failed ? { error: failed } : {}),
@@ -97,20 +109,15 @@ class StreamReading {
 			if (failed && this.error === undefined) this.error = failed;
 			return;
 		}
+		this.state.taskStarted(namespace, data);
 		this.records.tasks.add(this.run, {
 			namespace,
 			node: String(data.name ?? "?"),
 			taskId,
-			step: (this.stepByNamespace.get(namespace) ?? -1) + 1,
+			step: this.state.nextStepOf(namespace),
 			startedAt: this.now(),
 		});
 	}
-}
-
-function checkpointIdOf(config: unknown): string | undefined {
-	if (!isPayload(config) || !isPayload(config.configurable)) return undefined;
-	const id = config.configurable.checkpoint_id;
-	return typeof id === "string" ? id : undefined;
 }
 
 function errorText(data: unknown): string {
@@ -330,6 +337,10 @@ export class FollowedRuns {
 				? { error: streamError }
 				: {}),
 		});
+		// graph-bench-state#D1: the thread's history, read whole, fills what the stream did not give
+		await captureThreadHistory(this.records, server, run, () =>
+			this.now().toISOString(),
+		).catch(() => undefined);
 		// calls#D17: what still answers when the run ended fails, with the run's error when it failed
 		Calls.follow({ records: this.records }, run).end({
 			status: ending.status,

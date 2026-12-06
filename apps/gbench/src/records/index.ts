@@ -23,8 +23,15 @@ import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { RECORDS_TABLES } from "./records-schema";
+import { stateReadsOf, stateWritesOf } from "./state-records";
 
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
+export type {
+	CheckpointStateRecord,
+	CustomEventRecord,
+	GraphSchemasRecord,
+	TaskIoRecord,
+} from "./state-records";
 export type {
 	ExperimentEventRecord,
 	ExperimentRecord,
@@ -411,6 +418,7 @@ function readsOf(database: Database, folder: string, path: string) {
 			return `${own}:${other}`;
 		},
 		calls: callReadsOf(database),
+		state: stateReadsOf(database),
 		...labReadsOf(database),
 		...experimentReadsOf(database),
 		meta: {
@@ -629,6 +637,7 @@ function open(folder: string, options: RecordsOptions) {
 				),
 		},
 		calls: callWritesOf(database),
+		state: stateWritesOf(database, now),
 		...labWritesOf(database, now),
 		...experimentWritesOf(database, now),
 		meta: {

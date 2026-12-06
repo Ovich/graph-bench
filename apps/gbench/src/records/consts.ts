@@ -1,4 +1,4 @@
-/** The records' schema version; a database written by a newer one is refused (see-graph#D10); an older one is upgraded in place by the writer (calls#D10, call-labs#D13, experiments#D13). */
-export const RECORDS_SCHEMA_VERSION = 4;
+/** The records' schema version; a database written by a newer one is refused (see-graph#D10); an older one is upgraded in place by the writer (calls#D10, call-labs#D13, experiments#D13, graph-bench-state#D16). */
+export const RECORDS_SCHEMA_VERSION = 5;
 /** How long a read-only reader waits on the writer's lock. */
 export const RECORDS_BUSY_TIMEOUT_MS = 2_000;
