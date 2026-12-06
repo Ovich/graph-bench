@@ -4,6 +4,7 @@ import { connectionAfter, initialConnection } from "./bench-connection";
 
 const state: InstanceState = {
 	project: { folder: "/work/demo", name: "demo" },
+	langgraphConfig: null,
 	servers: [],
 	instance: { port: 4100, startedAt: "2026-12-03T00:00:00Z", version: "0.0.0" },
 	runs: [],

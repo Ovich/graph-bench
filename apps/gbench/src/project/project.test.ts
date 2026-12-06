@@ -1,0 +1,106 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Project } from ".";
+
+const scratchFolders: string[] = [];
+afterEach(() => {
+	for (const folder of scratchFolders.splice(0))
+		rmSync(folder, { recursive: true, force: true });
+});
+
+/** A scratch git repository holding `files`, by path relative to its root. */
+function scratchRepo(files: Record<string, string>): string {
+	const root = mkdtempSync(join(tmpdir(), "gbench-project-"));
+	scratchFolders.push(root);
+	mkdirSync(join(root, ".git"));
+	for (const [path, text] of Object.entries(files)) {
+		mkdirSync(join(root, path, ".."), { recursive: true });
+		writeFileSync(join(root, path), text);
+	}
+	return root;
+}
+
+const pyConfig = JSON.stringify({
+	dependencies: ["."],
+	graphs: { agent: "./src/graph.py:graph" },
+});
+
+test("find walks up to the config, and stops at the git root", () => {
+	const root = scratchRepo({
+		"app/langgraph.json": pyConfig,
+		"app/src/graph.py": "graph = 1",
+		"other/deep/x.txt": "",
+	});
+	const found = Project.find(join(root, "app", "src"));
+	expect(found?.configFile).toBe(join(root, "app", "langgraph.json"));
+	expect(found?.language).toBe("python");
+	expect(found?.graphs[0]).toMatchObject({ id: "agent", exportName: "graph" });
+	expect(Project.find(join(root, "other", "deep"))).toBeNull();
+});
+
+test("the start command per toolchain, with a cd when the config lives above", () => {
+	const js = scratchRepo({
+		"langgraph.json": JSON.stringify({
+			node_version: "20",
+			graphs: { a: "./g.ts:graph" },
+		}),
+	});
+	const jsConfig = Project.find(js);
+	if (!jsConfig) throw new Error("no config");
+	expect(Project.startCommand(jsConfig, js)).toBe(
+		"npx @langchain/langgraph-cli dev --no-browser --port 2024",
+	);
+	mkdirSync(join(js, "sub"));
+	expect(Project.startCommand(jsConfig, join(js, "sub"))).toStartWith("cd ");
+
+	const uv = scratchRepo({ "langgraph.json": pyConfig, "uv.lock": "" });
+	const uvConfig = Project.find(uv);
+	if (!uvConfig) throw new Error("no config");
+	expect(Project.startCommand(uvConfig, uv)).toStartWith(
+		'uv run --with "langgraph-cli[inmem]" langgraph dev',
+	);
+
+	const pip = scratchRepo({ "langgraph.json": pyConfig });
+	const pipConfig = Project.find(pip);
+	if (!pipConfig) throw new Error("no config");
+	expect(Project.startCommand(pipConfig, pip)).toBe(
+		"langgraph dev --no-browser --port 2024",
+	);
+	expect(Project.installLine(pipConfig)).toContain("pip install");
+});
+
+test("problems: each one names what to change; a clean config has none", () => {
+	const clean = scratchRepo({
+		"langgraph.json": pyConfig,
+		"src/graph.py": "graph = 1",
+	});
+	const cleanConfig = Project.find(clean);
+	if (!cleanConfig) throw new Error("no config");
+	expect(Project.problems(cleanConfig)).toEqual([]);
+
+	const broken = scratchRepo({
+		"langgraph.json": JSON.stringify({
+			graphs: {
+				"bad id": "./src/missing.py:graph",
+				noexport: "./src/graph.py:other",
+			},
+		}),
+		"src/graph.py": "graph = 1",
+	});
+	const brokenConfig = Project.find(broken);
+	if (!brokenConfig) throw new Error("no config");
+	const found = Project.problems(brokenConfig).join("\n");
+	expect(found).toContain('"bad id" holds a character');
+	expect(found).toContain("./src/missing.py not found");
+	expect(found).toContain("never names other");
+	expect(found).toContain('no "dependencies"');
+
+	const unparsable = scratchRepo({ "langgraph.json": "{ nope" });
+	const unparsableConfig = Project.find(unparsable);
+	if (!unparsableConfig) throw new Error("no config");
+	expect(Project.problems(unparsableConfig)[0]).toContain(
+		"does not parse as JSON",
+	);
+});

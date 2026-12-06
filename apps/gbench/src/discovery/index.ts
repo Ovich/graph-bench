@@ -15,7 +15,11 @@ export type {
 	DiscoveryRecords,
 	ServerView,
 } from "./attached-servers";
-export { AUTH_ENV, DEFAULT_SERVER, SERVER_WATCH_EVERY_MS } from "./consts";
+export {
+	AUTH_ENV,
+	DEFAULT_SERVERS,
+	SERVER_WATCH_EVERY_MS,
+} from "./consts";
 
 export { attachVerb, briefVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
@@ -40,6 +44,7 @@ async function structure(
 export type AttachedGraphs = Pick<
 	AttachedServers,
 	| "attach"
+	| "attachDefaultServers"
 	| "check"
 	| "isEmpty"
 	| "serverUrls"

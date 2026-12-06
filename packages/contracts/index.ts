@@ -79,6 +79,8 @@ export interface InstancePing {
 	pid: number;
 	/** Whether the instance was started with `GBENCH_ATTACH_AUTHORIZATION` (see-graph#D13, #D24); never its value. */
 	authHeader: boolean;
+	/** The instance's graph-bench version, compared at join (graph-bench-connect#D9, #D21); absent before 0.1.1. */
+	version?: string;
 }
 
 // ---------- the read API (the page's, behind the page session; see-graph#D25) ----------
@@ -87,6 +89,8 @@ export interface InstancePing {
 export interface InstanceState {
 	/** The project folder the instance was started in. */
 	project: { folder: string; name: string };
+	/** graph-bench-connect#D15, #D24: the project's `langgraph.json` and how to serve it; null when none was found. */
+	langgraphConfig: LanggraphConfigState | null;
 	/** The Agent Servers attached, each with its graphs. */
 	servers: AgentServerState[];
 	instance: { port: number; startedAt: string; version: string };
@@ -94,6 +98,13 @@ export interface InstanceState {
 	runs: RunSummary[];
 	/** The newest Activity rows, oldest first. */
 	activity: ActivityRow[];
+}
+
+export interface LanggraphConfigState {
+	configFile: string;
+	language: "js" | "python";
+	graphs: string[];
+	startCommand: string;
 }
 
 export type ReachabilityState =

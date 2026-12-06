@@ -9,7 +9,8 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
-import { COMMAND_SAFE_GRAPH_ID } from "./consts";
+import { COMMAND_SAFE_GRAPH_ID } from "../lib/command-lines";
+import { DEFAULT_SERVERS } from "./consts";
 import {
 	nextReachability,
 	type ProbeOutcome,
@@ -460,7 +461,20 @@ export class AttachedServers {
 		this.alsoServesByUrl.set(url, alsoServes);
 	}
 
-	/** At the instance's start, and by every bare `gbench` while nothing is attached: `localhost:2024` (D40 (4)). */
+	/**
+	 * Attach each default address that answers, each on its own (graph-bench-connect#D25): two servers when both do.
+	 * Whether any attached.
+	 */
+	async attachDefaultServers(): Promise<boolean> {
+		const outcomes = await Promise.all(
+			DEFAULT_SERVERS.map((address) =>
+				this.attach(address).catch(() => undefined),
+			),
+		);
+		return outcomes.some((outcome) => outcome?.kind === "attached");
+	}
+
+	/** At the instance's start, and by every bare `gbench` while nothing is attached: the default servers (D40 (4)). */
 	isEmpty(): boolean {
 		return this.serverUrls().length === 0;
 	}

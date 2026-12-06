@@ -1,5 +1,5 @@
 // The instance's one watch (plan D12, D39): every second, per attached server, `Discovery.check`, then, when it is up, `Runs.observe` (D19).
-import { DEFAULT_SERVER, Discovery, SERVER_WATCH_EVERY_MS } from "../discovery";
+import { Discovery, SERVER_WATCH_EVERY_MS } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { START_ATTACH_BOUND_MS } from "./consts";
@@ -17,30 +17,48 @@ interface ServerWatch {
 	startAttached: Promise<void>;
 }
 
-/** Starts the watch; at the start, while nothing is attached, tries `localhost:2024` once (D40 (4)). */
-export function startServerWatch(context: InstanceContext): ServerWatch {
+/**
+ * Starts the watch; every tick while nothing is attached, tries `127.0.0.1:2024` and `[::1]:2024`, each attached when it answers
+ * (graph-bench-connect#D2); each up check is told to `on.serverAnswered` (the instance's lifetime, #D20).
+ */
+export function startServerWatch(
+	context: InstanceContext,
+	on: { serverAnswered(): void } = { serverAnswered: () => undefined },
+): ServerWatch {
 	const discovery = Discovery.open(context.records, context);
 	const checking = new Set<string>();
-	const attaching = discovery.isEmpty()
-		? discovery.attach(DEFAULT_SERVER).then(
+	let defaultAttach: Promise<void> | undefined;
+	const attachDefaultWhenNothingAttached = () => {
+		if (defaultAttach || !discovery.isEmpty()) return defaultAttach;
+		defaultAttach = discovery
+			.attachDefaultServers()
+			.then(
 				() => undefined,
 				() => undefined,
 			)
-		: Promise.resolve();
+			.finally(() => {
+				defaultAttach = undefined;
+			});
+		return defaultAttach;
+	};
+	const attaching = attachDefaultWhenNothingAttached() ?? Promise.resolve();
 	const startAttached = Promise.race([
 		attaching,
 		new Promise<void>((done) => setTimeout(done, START_ATTACH_BOUND_MS)),
 	]);
 	Runs.rejoinRunning(context);
 	const tick = () => {
+		attachDefaultWhenNothingAttached();
 		for (const url of discovery.serverUrls()) {
 			if (checking.has(url)) continue;
 			checking.add(url);
 			discovery
 				.check(url)
-				.then((reachability) =>
-					reachability.kind === "up" ? Runs.observe(context, url) : undefined,
-				)
+				.then((reachability) => {
+					if (reachability.kind !== "up") return;
+					on.serverAnswered();
+					return Runs.observe(context, url);
+				})
 				.catch(() => undefined)
 				.finally(() => checking.delete(url));
 		}

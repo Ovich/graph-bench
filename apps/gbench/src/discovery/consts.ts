@@ -1,7 +1,12 @@
 /** Refused for less than this since the last answer reads reloading; this long or more, can't reach (plan D12, PD75). */
 export const CANT_REACH_AFTER_MS = 5_000;
-/** The tried-at-start address while nothing is attached (D23, D40 (4)). */
-export const DEFAULT_SERVER = "localhost:2024";
+/**
+ * The addresses tried while nothing is attached (D23, D40 (4)), each on its own (graph-bench-connect#D25): the JS CLI
+ * binds `[::1]` while another server may hold `127.0.0.1`, and `localhost` reaches either.
+ */
+export const DEFAULT_SERVERS = ["127.0.0.1:2024", "[::1]:2024"] as const;
+/** How a line names them, never `localhost` (graph-bench-connect#D25). */
+export const DEFAULT_SERVERS_WORDS = DEFAULT_SERVERS.join(" or ");
 /** The environment variable whose value is sent as `Authorization` to every attached server (D13). */
 export const AUTH_ENV = "GBENCH_ATTACH_AUTHORIZATION";
 /** The instance watch's period, per attached server (D12). */
@@ -13,5 +18,3 @@ export const BRIEF_NOTICES_MAX = 50;
 export const SCHEMA_DEPTH_MOST = 8;
 /** How many of a graph's newest runs are read for an input to reuse (D16). */
 export const RECORDED_INPUTS_SCAN = 50;
-/** A graph_id the bench attaches (SECURITY.md): it goes bare into addresses and printed command lines. */
-export const COMMAND_SAFE_GRAPH_ID = /^[A-Za-z0-9_.-]+$/;

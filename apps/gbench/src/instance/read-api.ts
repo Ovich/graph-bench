@@ -2,6 +2,7 @@
 import type {
 	AgentServerState,
 	InstanceState,
+	LanggraphConfigState,
 	LiveMessage,
 	RunDetail,
 	RunSummary,
@@ -12,6 +13,7 @@ import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
+import { Project } from "../project";
 import type { Records, RunRow } from "../records";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -128,10 +130,24 @@ function serversOf(records: Records): AgentServerState[] {
 	return [...servers.values()];
 }
 
+/** graph-bench-connect#D15: read each time, so an edited `langgraph.json` shows at once. */
+function langgraphConfigOf(folder: string): LanggraphConfigState | null {
+	const config = Project.find(folder);
+	return config
+		? {
+				configFile: config.configFile,
+				language: config.language,
+				graphs: config.graphs.map((graph) => graph.id),
+				startCommand: Project.startCommand(config, folder),
+			}
+		: null;
+}
+
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
+		langgraphConfig: langgraphConfigOf(records.project.folder),
 		servers: serversOf(records),
 		instance: options.instance,
 		runs: records.runs
@@ -301,9 +317,21 @@ export function activityResponse(records: Records, url: URL): Response {
 }
 
 /** `GET /api/live` (SSE): the newest seq, now and on every records change (see-graph#D25). */
-export function liveResponse(records: Records, request: Request): Response {
+export function liveResponse(
+	records: Records,
+	request: Request,
+	/** Called once when the page's feed closes: the page is gone (graph-bench-connect#D8). */
+	onClosed: () => void = () => undefined,
+): Response {
 	const encoder = new TextEncoder();
 	let timer: ReturnType<typeof setInterval> | undefined;
+	let closed = false;
+	const closeOnce = () => {
+		clearInterval(timer);
+		if (closed) return;
+		closed = true;
+		onClosed();
+	};
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
 			// calls#D23 (T6): the seq moves on every records write, a call row's included, which adds no Activity row; the
@@ -325,12 +353,12 @@ export function liveResponse(records: Records, request: Request): Response {
 				send();
 			}, LIVE_CHECK_INTERVAL_MS);
 			request.signal.addEventListener("abort", () => {
-				clearInterval(timer);
+				closeOnce();
 				controller.close();
 			});
 		},
 		cancel() {
-			clearInterval(timer);
+			closeOnce();
 		},
 	});
 	return new Response(stream, {

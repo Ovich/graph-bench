@@ -13,6 +13,7 @@ import {
 import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { Records, RecordsTooNew } from "../records";
+import { GBENCH_VERSION } from "../version";
 import {
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
@@ -31,6 +32,8 @@ import {
 	takeStartLock,
 	writeInstanceRecord,
 } from "./instance-record";
+import { compareVersions, InstanceTooNew } from "./instance-version";
+import { Lifetime } from "./lifetime";
 import { servePage } from "./page-server";
 import { startServerWatch } from "./server-watch";
 
@@ -108,6 +111,30 @@ interface RunningInstance {
 	started: boolean;
 	/** The folder's port, when another program held it and the instance started on the next free one (v3-F10). */
 	takenPort?: number;
+	/** The older version this CLI stopped before starting its own (graph-bench-connect#D9). */
+	replacedVersion?: string;
+}
+
+/** Before 0.1.1 the ping carried no version: such an instance is older than any CLI that reads it. */
+const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
+
+/**
+ * The folder's instance, of this CLI's version (graph-bench-connect#D9, #D21): equal joins; an older instance is
+ * stopped as `--stop` does and this CLI's started; a newer one throws `InstanceTooNew`.
+ */
+async function runningInstance(folder: string): Promise<RunningInstance> {
+	const canonical = canonicalFolder(folder);
+	const record = readInstanceRecord(canonical);
+	const ping =
+		record !== null && record.pid !== null ? await pingOf(record) : null;
+	if (ping === null) return runningOrStarted(folder);
+	const instanceVersion = ping.version ?? VERSION_BEFORE_PING_CARRIED_IT;
+	const order = compareVersions(GBENCH_VERSION, instanceVersion);
+	if (order < 0) throw new InstanceTooNew(instanceVersion, GBENCH_VERSION);
+	if (order === 0) return runningOrStarted(folder);
+	await stop(folder);
+	const started = await runningOrStarted(folder);
+	return { ...started, replacedVersion: instanceVersion };
 }
 
 /** A recorded instance that was stopped (pid null) is not pinged: a foreign program on its port may hold the ping to its timeout (v3-F10). */
@@ -119,7 +146,7 @@ async function recordedRunning(
 }
 
 /** The folder's instance, started when none answers (grounding#D26). */
-async function runningInstance(folder: string): Promise<RunningInstance> {
+async function runningOrStarted(folder: string): Promise<RunningInstance> {
 	const canonical = canonicalFolder(folder);
 	const running = await recordedRunning(readInstanceRecord(canonical));
 	if (running) return { record: running, started: false };
@@ -179,6 +206,8 @@ async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 
 /** The line that says a start, and a taken port when the instance moved (see-graph#D11, v3-F10). */
 function startedLine(running: RunningInstance): string {
+	if (running.replacedVersion !== undefined)
+		return `restarted this folder's instance (was ${running.replacedVersion}); the page: gbench`;
 	const moved =
 		running.takenPort === undefined
 			? ""
@@ -191,6 +220,8 @@ async function startOrJoin(folder: string): Promise<{
 	token: string;
 	link: string;
 	started: boolean;
+	/** Set when an older instance was replaced: the line that says so, said first (graph-bench-connect#D9). */
+	restarted?: string;
 	/** Set when the folder's port was taken and the instance moved: the line that says so (v3-F10). */
 	portMoved?: string;
 }> {
@@ -201,6 +232,10 @@ async function startOrJoin(folder: string): Promise<{
 		token: tokenOf(link),
 		link,
 		started: running.started,
+		restarted:
+			running.replacedVersion === undefined
+				? undefined
+				: `restarted this folder's instance (was ${running.replacedVersion})`,
 		portMoved:
 			running.takenPort === undefined
 				? undefined
@@ -311,6 +346,7 @@ async function read(
 }
 
 export const Instance = { startOrJoin, call, stop, read, recordsRefusal };
+export { InstanceTooNew } from "./instance-version";
 
 /** The detached child's body: serve the folder's page on its recorded port until stopped. */
 export function serveInstance(canonical: string): void {
@@ -323,17 +359,29 @@ export function serveInstance(canonical: string): void {
 		authHeader: process.env[AUTH_ENV] || undefined,
 		records: Records.open(canonical, { clock }),
 	};
-	const watch = startServerWatch(verbContext);
+	const stopServing = () => {
+		lifetime.stop();
+		watch.stop();
+		server.stop(true);
+		process.exit(0);
+	};
+	// graph-bench-connect#D3: unused, the instance stops itself, its pid cleared as `gbench --stop` does (§5)
+	const lifetime = Lifetime.start(verbContext, {
+		onIdle: () => {
+			const current = readInstanceRecord(canonical);
+			if (current?.secret === record.secret)
+				writeInstanceRecord({ ...current, pid: null, startedAt: null });
+			stopServing();
+		},
+	});
+	const watch = startServerWatch(verbContext, lifetime);
 	const server = servePage({
+		lifetime,
 		folder: canonical,
 		port: record.port,
 		secret: record.secret,
 		verbContext,
 		startAttached: watch.startAttached,
-		onStopAsked: () => {
-			watch.stop();
-			server.stop(true);
-			process.exit(0);
-		},
+		onStopAsked: stopServing,
 	});
 }

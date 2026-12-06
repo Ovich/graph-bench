@@ -1,0 +1,104 @@
+// When the instance ends by itself (graph-bench-connect#D3, #D8, #D20): no page open, no verb in progress, and its
+// servers silent for 2 min, or none attached and nothing came for 10 min. Hides the clocks and the counts.
+import { Discovery } from "../discovery";
+import type { InstanceContext } from "./verb-routes";
+
+/** The idle durations (graph-bench-connect#D3); a test passes shorter ones. */
+export const IDLE_AFTER_SERVERS_SILENT_MS = 2 * 60_000;
+export const IDLE_AFTER_NOTHING_ATTACHED_MS = 10 * 60_000;
+export const LIFETIME_CHECK_EVERY_MS = 1_000;
+
+export interface IdleDurations {
+	serversSilentMs: number;
+	nothingAttachedMs: number;
+}
+
+/** What the rule reads at one check (graph-bench-connect#D20). */
+export interface InstanceUse {
+	openPages: number;
+	verbsInProgress: number;
+	serversAttached: boolean;
+	/** The last up check of any attached server, or the attach of one that never answered. */
+	lastServerAnswerMs: number | undefined;
+	/** The instance's start, or the last verb or page, whichever is latest. */
+	lastUseMs: number;
+}
+
+export function isIdle(
+	use: InstanceUse,
+	nowMs: number,
+	durations: IdleDurations,
+): boolean {
+	if (use.openPages > 0 || use.verbsInProgress > 0) return false;
+	if (use.serversAttached)
+		return (
+			nowMs - (use.lastServerAnswerMs ?? nowMs) >= durations.serversSilentMs
+		);
+	return nowMs - use.lastUseMs >= durations.nothingAttachedMs;
+}
+
+export interface InstanceLifetime {
+	pageOpened(): void;
+	pageClosed(): void;
+	verbStarted(): void;
+	verbEnded(): void;
+	serverAnswered(): void;
+	stop(): void;
+}
+
+function start(
+	context: InstanceContext,
+	on: { onIdle(): void },
+	durations: IdleDurations = {
+		serversSilentMs: IDLE_AFTER_SERVERS_SILENT_MS,
+		nothingAttachedMs: IDLE_AFTER_NOTHING_ATTACHED_MS,
+	},
+): InstanceLifetime {
+	const discovery = Discovery.open(context.records, context);
+	const now = () => context.clock().getTime();
+	const use: InstanceUse = {
+		openPages: 0,
+		verbsInProgress: 0,
+		serversAttached: false,
+		lastServerAnswerMs: undefined,
+		lastUseMs: now(),
+	};
+	const used = () => {
+		use.lastUseMs = now();
+	};
+	const check = () => {
+		use.serversAttached = !discovery.isEmpty();
+		// D20: a server attached but never answering counts from its attach
+		if (use.serversAttached && use.lastServerAnswerMs === undefined)
+			use.lastServerAnswerMs = now();
+		if (!use.serversAttached) use.lastServerAnswerMs = undefined;
+		if (!isIdle(use, now(), durations)) return;
+		clearInterval(timer);
+		on.onIdle();
+	};
+	const timer = setInterval(check, LIFETIME_CHECK_EVERY_MS);
+	return {
+		pageOpened: () => {
+			use.openPages++;
+			used();
+		},
+		pageClosed: () => {
+			use.openPages = Math.max(0, use.openPages - 1);
+			used();
+		},
+		verbStarted: () => {
+			use.verbsInProgress++;
+			used();
+		},
+		verbEnded: () => {
+			use.verbsInProgress = Math.max(0, use.verbsInProgress - 1);
+			used();
+		},
+		serverAnswered: () => {
+			use.lastServerAnswerMs = now();
+		},
+		stop: () => clearInterval(timer),
+	};
+}
+
+export const Lifetime = { start };

@@ -1,6 +1,9 @@
 // `gbench` command lines that run as printed in sh, PowerShell 7 and Windows PowerShell 5.1 (D15, fixes#D1, D10).
 import { resolve } from "node:path";
 
+/** A graph_id the bench attaches (SECURITY.md): it goes bare into addresses and printed command lines. */
+export const COMMAND_SAFE_GRAPH_ID = /^[A-Za-z0-9_.-]+$/;
+
 /** A word that needs no quote in any of the three shells. */
 // `,` makes an array and `%` is ForEach-Object in PowerShell: both quoted (w3-R3)
 const BARE_WORD = /^[\w./:=+-]+$/;
