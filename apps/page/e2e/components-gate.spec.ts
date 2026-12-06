@@ -314,6 +314,20 @@ test.beforeAll(async () => {
 		if (process.env.GB_E2E_DEBUG)
 			console.log(graph, gbench("run", graph, ...args).said.slice(0, 400));
 		else gbench("run", graph, ...args);
+	gbench(
+		"run",
+		"agent_js",
+		"--thread",
+		"ok",
+		"--label",
+		"ok2",
+		"--input",
+		'{"messages":[{"role":"user","content":"and in bench"}]}',
+	);
+	expect(gbench("lab", "research_js/research/0001", "--as", "cold").exit).toBe(
+		0,
+	);
+	expect(gbench("resend", "cold", "--n", "1").exit).toBe(0);
 	// An experiment on research's write call, two rounds with verdicts, a peer (experiments US4, US5).
 	expect(gbench("lab", "research_js/research/0004", "--as", "warm").exit).toBe(
 		0,
@@ -376,13 +390,33 @@ test("the shell and the tools carry every named component", async ({
 			"true",
 		);
 		await page.waitForTimeout(800);
+		if (tool === "graph")
+			for (let zoomed = 0; zoomed < 6; zoomed++)
+				await page.getByTestId("zoom-in").click();
 		if (tool === "calls") {
 			await page.locator('[data-component="call-row"]').first().click();
 			await expect(page.locator('[data-component="call-view"]')).toBeVisible();
+			await page.getByTestId("call-parameters-button").click();
 		}
-		await seen(page, tool === "state" ? "shell" : tool);
+		await seen(page, "shell");
+		if (tool !== "state") await seen(page, tool);
 		if (tool === "state") await seen(page, "state");
 	}
+	// State on a thread of two turns: thread, then changes with a channel opened, then a channel's log.
+	await page.setViewportSize({ width: 1920, height: 1000 });
+	await goTo(page, "agent_js/ok2");
+	await page.getByTestId("tool-tab-state").click();
+	await page.waitForTimeout(800);
+	await seen(page, "state");
+	await page.getByRole("tab", { name: "changes" }).click();
+	await page.waitForTimeout(500);
+	await page
+		.locator('[data-component="channel-index"] [data-row]')
+		.first()
+		.click();
+	await page.waitForTimeout(500);
+	await seen(page, "state");
+	await page.setViewportSize({ width: 1400, height: 900 });
 	await goTo(page, "research_js/research");
 	await page.getByTestId("tool-tab-client").click();
 	await page.waitForTimeout(800);
@@ -414,6 +448,18 @@ test("the shell and the tools carry every named component", async ({
 	await seen(page, "emptyState");
 	await page.getByTestId("experiments-entry").click();
 	await page.waitForTimeout(1_500);
+	await seen(page, "experiments");
+	// A lab outside any experiment: its rounds, a round's context in its modes.
+	await page.getByTestId("experiment-picker").click();
+	await page.getByRole("button", { name: "cold", exact: true }).click();
+	await page.getByTestId("round-row").first().click();
+	await page
+		.getByTestId("round-context")
+		.first()
+		.locator("summary")
+		.first()
+		.click();
+	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 });
 
