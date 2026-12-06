@@ -10,6 +10,7 @@ import type {
 import { useState } from "react";
 import { copyText, JsonViewer } from "../lib/json-viewer";
 import { useReadJson } from "../lib/use-read-json";
+import { channelLogRows } from "./channel-log-rows";
 import { StateRow } from "./state-row";
 import { clock, matchesFilter, seconds, statePathOf, usd } from "./state-text";
 
@@ -189,7 +190,7 @@ function ChannelLog(props: {
 	onOpenRun: (run: string) => void;
 }) {
 	const { view, channel } = props;
-	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+	const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
 	const reading = useReadJson<ChannelWrite[]>(
 		`${statePathOf(view.graphId, view.run)}/channel/${encodeURIComponent(channel)}`,
 		props.liveSeq,
@@ -200,14 +201,7 @@ function ChannelLog(props: {
 			<div className="f">the log could not be read ({reading.problem})</div>
 		);
 	const logged = reading.value;
-	const writes = logged.filter((write) =>
-		matchesFilter(
-			props.filter,
-			write.address,
-			write.summary,
-			write.writer ?? "",
-		),
-	);
+	const rows = channelLogRows(logged, props.filter);
 	const laterRuns = new Set(
 		logged.filter((write) => write.turn > 1).map((write) => write.run),
 	);
@@ -222,17 +216,17 @@ function ChannelLog(props: {
 				<span />
 			</div>
 			<div className="st-dlist" data-testid="state-channel-log">
-				{writes.flatMap((write) => {
-					const open = opened.has(write.address);
+				{rows.flatMap(({ key, write }) => {
+					const open = opened.has(key);
 					const toggle = () => {
 						const next = new Set(opened);
-						if (open) next.delete(write.address);
-						else next.add(write.address);
+						if (open) next.delete(key);
+						else next.add(key);
 						setOpened(next);
 					};
 					return [
 						<StateRow
-							key={write.address}
+							key={key}
 							className={`st-drow lg${open ? " open" : ""}`}
 							address={`${write.address}:${channel}`}
 							value={write.value}
@@ -269,7 +263,7 @@ function ChannelLog(props: {
 							</span>
 						</StateRow>,
 						open && (
-							<div className="st-body" key={`${write.address} body`}>
+							<div className="st-body" key={`${key} body`}>
 								<JsonViewer value={write.value} path={channel} openDepth={1} />
 							</div>
 						),
