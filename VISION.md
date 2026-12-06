@@ -1,56 +1,61 @@
 # graph-bench: product vision
 
-*Chief architect, December 2026. This document sets direction. How each step is built is decided in its own plan, when real work calls for it.*
+*This document sets direction. How each step is built is decided in its own plan, when real work calls for it.*
 
 ## The problem
 
-Coding agents have become reliable on deterministic software, where a change either passes or fails. On LLM applications they are not, and the reason is structural. Behaviour is probabilistic, quality is a judgement, and a change that reads as an improvement can make the system worse in ways that only show across many runs. Seeing an execution is not the hard part: tracing tools and LangGraph Studio already do it well. What is missing is a way for an agent to **reason about an LLM application with evidence**, and for the person who owns it to stay in command of what "better" means.
+On deterministic code, a coding agent can check its own work: a test passes or fails. On an LLM application it cannot. Behaviour varies from run to run. Quality is a judgement. And a prompt change that looks better on one run can be worse across twenty. Seeing an execution is not the gap: LangSmith, LangGraph Studio and tracing tools show it well, and eval frameworks score outputs. The gap is an agent that can **change an LLM application and know, with evidence, whether it got better**, while the person who owns the application stays in command of what "better" means and what it may cost.
 
 ## What graph-bench is
 
-graph-bench is an **AI-native development bench for LangGraph applications: agent first, human involved**.
+graph-bench is a **local, agent-first bench for LangGraph applications, with the person in command**. It is driven by a coding agent through a CLI and a skill. The person watches and decides on a page in their browser. It needs no account and no hosted service, and nothing leaves the machine except the model calls the person has agreed to.
 
-It turns improvement of an LLM application into a disciplined loop:
-- **Observe:** the agent targets exactly the part of an execution it needs, such as a node, a call, a block or a measure, and leaves the rest. Visibility is precise and on demand, never a flood of context.
-- **Hypothesise:** the agent isolates the behaviour in question and forms a change.
-- **Experiment:** it tests the change against actual results, repeated until the difference is real or ruled out.
-- **Decide:** the person agrees to what is tried and what is kept.
-- **Learn:** what was proven becomes knowledge for the next loop.
+It turns improvement into a disciplined loop:
+- **Observe:** a summary of what ran (cost, failures, variance) first, then targeted drill-down to the node, call or block that matters. Every answer is bounded and every item is addressable, so the agent pays only for the context it needs.
+- **Hypothesise:** the agent isolates the behaviour in question, down to a single model call, and forms a change.
+- **Experiment:** the change is tried against a measure of "better" the person agreed to, repeated until the bench can say **better, worse or inconclusive**, at a stated sample size and cost. The bench judges significance; the agent does not eyeball it. A win at one call is confirmed on the whole graph before it counts.
+- **Decide:** the person keeps a result, or rejects it, from a decision record the bench assembles: the change, the measured effect, its confidence, the cost.
+- **Learn:** what was proven, and what failed, becomes knowledge for the next loop.
 
-## Two roles
+## How the work is shared
 
-**The agent does the work.** The bench exists to make it effective: every interaction is designed to move the agent's work forward with the least friction and the least context. The agent never has to guess, wade through noise, or work around the tool.
+**The agent does the work, within an envelope the person sets.** The person approves a mandate once: the goal, the measure of better, the budget, what may be changed. Inside it, the agent works freely; the bench enforces the budget and pauses at its limits. The person is asked only at the edges: leaving the envelope, keeping a result, changing their project.
 
-**The person steers.** They do not operate the bench; they direct and judge. The bench gives them:
-- **Intent:** a clear statement of the goal, the limits and the spend.
-- **Observability:** of the process and its quality, as it happens.
-- **Decisions:** at the moments that are theirs, each backed by evidence.
+**The person steers and observes.** They see the process and its quality as it happens, can pause or redirect at any time, and the bench tells the agent exactly what changed when they do. They can also explore the page directly.
 
 ## Principles
 
-1. **Agent effectiveness is the measure.** A feature that does not make the agent's work faster, surer or cheaper does not belong.
-2. **Precision over volume.** The bench answers the question asked, at the depth asked. Context is the agent's scarcest resource.
-3. **Evidence over impression.** Non-determinism is met with repetition and measurement, never with a single good-looking result.
-4. **Human authority where it matters.** Spending, keeping a result, and changing the person's project are always the person's call, made with the evidence in front of them.
-5. **Works with any LangGraph project, gets in the way of none.** The bench finds what it can on its own, proposes what it cannot do alone, and changes nothing without consent.
-6. **No weak links.** It depends only on stable interfaces: LangGraph's API, files it reads, its own process. What it cannot know reliably, it says plainly.
-7. **Leaves no trace.** It runs only while it is useful and keeps its knowledge on disk, not in a process.
-8. **Knowledge earned and confirmed.** What the bench learns is proven in the project's own work and accepted by the person before it is kept.
+1. **Effectiveness under command.** The measure of every feature is whether it makes the agent's work faster, surer or cheaper, inside the authority the person keeps.
+2. **Bounded, targeted context.** Overview first, detail on demand, every answer capped and every item addressable. Context is the agent's scarcest resource.
+3. **Evidence decides.** Results are measured, compared under the same conditions (model and parameters pinned, the environment recorded), and judged by the bench. "Inconclusive" is an honest answer.
+4. **The person's authority.** Spending beyond the mandate, keeping a result, and changing the project are always the person's call, made with the evidence in front of them.
+5. **A guest in the project.** gbench discovers what it can, proposes what it cannot do alone, and never writes into the project or starts its servers on its own. Its state lives outside the project and can be removed in one command, and it runs only while it is useful.
+6. **Honest about what it knows.** Every external interface sits behind an adapter. When one changes or a fact cannot be known reliably, the bench says so in a form the agent can act on, never in a guess.
+7. **Private by default.** Runs, prompts and results stay on the machine. Keys belong to the person, never to the agent's shell. The page is served to this machine only.
+8. **Knowledge with provenance.** Every piece of knowledge traces to the experiment or source it came from, with its evidence, model and date, and expires when they change.
+
+## Scope
+
+- **For now:** a single developer, on their own machine, working on LangGraph applications in JavaScript or Python, served by LangGraph's Agent Server.
+- **Experiments:** speak the model provider's own API. Anthropic comes first; other providers are added behind the same adapter.
+- **The CLI is the contract.** The Claude Code skill is its first adapter; other agents can drive the same CLI.
+- **Not yet:** teams, shared results and CI gates. They come once the single-developer loop is proven.
 
 ## Direction
 
 Each stage answers one question: what stands between the next team and value?
 
-1. **Foundation:** the bench, its loop and its distribution, so it is available to any agent through a skill and a single command. *(Done.)*
-2. **Effortless adoption:** connecting any LangGraph project with no setup knowledge, and operating cleanly on the person's machine.
-3. **Real applications:** the shapes production systems take, such as multi-turn conversations and their configuration, worked as naturally as a single run.
-4. **Frictionless delivery:** releases that are verifiable end to end, and a skill that always matches the bench it drives.
-5. **A bench that learns:** each project builds its own knowledge base from what was proven, from research-proven patterns, and from how the person works. The agent draws on it to propose the next experiment, and every entry is confirmed by the person before it is kept.
+1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. *(Released as 0.1.0.)*
+2. **Effortless adoption:** any LangGraph project connects with no setup knowledge, and the bench runs cleanly on the person's machine.
+3. **Real applications:** multi-turn conversations and run configuration, worked as naturally as a single run. This follows adoption immediately, because most production graphs are conversational.
+4. **Rigorous experiments:** the measure of better, significance and the decision record made first-class, across calls and whole graphs.
+5. **A bench that learns:** each project keeps a local knowledge base drawn from its own experiments, positive and negative, from research-proven techniques, and from how the person works. The agent draws on it to propose the next experiment. The person confirms what becomes established.
 
-Beyond these, the trajectory holds: more of the work moves to the agent, every step stays visible and accountable, and the bench remains a guest in the person's project.
+Throughout, releases stay verifiable end to end, and the skill always matches the bench it drives.
 
 ## What it will not be
 
-- **Not an observability platform.** Seeing is a means here; improving with evidence is the end.
+- **Not an observability platform.** Seeing is a means; improving with evidence is the end.
 - **Not an autonomous optimiser.** The person keeps authority over intent, spend and outcome.
 - **Not a framework.** It adapts to the application, never the other way round.
+- **Not a hosted service.** It runs where the code runs.
