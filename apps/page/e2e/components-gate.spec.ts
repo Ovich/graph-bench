@@ -164,7 +164,7 @@ async function untilAnswers(url: string, limitMs: number) {
 	throw new Error(`${url} did not answer within ${limitMs / 1000} s`);
 }
 
-/** The records the instance starts with: our server, a graph it no longer serves with a run whose change has no state write (mismatch) and a run stopped at an interrupt (D21). */
+/** The records the instance starts with: our server, a graph it no longer serves with a run whose change has a state write (linked), one whose change has none (mismatch) and a run stopped at an interrupt (D21). */
 function seedRecords(scratch: string) {
 	const seeded = spawnSync(
 		"bun",
@@ -178,6 +178,13 @@ const graph = ${JSON.stringify(FIXTURE_GRAPH)};
 const base = { graphId: graph, startedBy: "graph-bench", byBench: true, worktree: "", commit: "" };
 records.runs.create({ ...base, name: "mismatch", threadId: "t-mismatch", runId: "lg-mismatch", status: "success", input: { topic: "x" }, values: { report: "done" } });
 records.state.addCustomEvent({ graphId: graph, name: "mismatch" }, { namespace: "writer:1", step: 1, value: { kind: "change", channel: "notes", text: "no write follows" } });
+records.runs.create({ ...base, name: "linked", threadId: "t-linked", runId: "lg-linked", status: "success", input: { topic: "x" }, values: { report: "done" } });
+records.state.addCustomEvent({ graphId: graph, name: "linked" }, { namespace: "", step: 1, value: { kind: "change", channel: "report", text: "report written" } });
+const linked = { graphId: graph, name: "linked" };
+records.tasks.add(linked, { namespace: "", node: "writer", taskId: "task-1", step: 1, startedAt: "2026-12-06T12:00:00Z" });
+records.state.setTaskResult(linked, { taskId: "task-1", namespace: "", node: "writer", step: 1, result: { report: "done" } });
+records.state.addCheckpoint(linked, { namespace: "", checkpointId: "c0", step: 0, source: "input", next: ["writer"], values: {}, createdAt: "2026-12-06T12:00:00Z" });
+records.state.addCheckpoint(linked, { namespace: "", checkpointId: "c1", parentId: "c0", step: 1, source: "loop", next: [], values: { report: "done" }, createdAt: "2026-12-06T12:00:01Z" });
 records.runs.create({ ...base, name: "waiting", threadId: "t-waiting", runId: "lg-waiting", status: "running", threadStatus: "interrupted", interrupt: { kind: "dynamic", node: "approve", payload: "Publish this draft?" } });
 records.close();`,
 		],
@@ -222,10 +229,10 @@ async function seen(page: Page, place: Place) {
 }
 const namesOf = async (page: Page) => new Set(await namesOn(page));
 
-/** Opens an address with the page's `/` field, until the address bar says it (the page may still be reading when the key is pressed). */
+/** Opens an address with the address bar's field (a tool with a filter takes `/` for itself), until the address bar says it (the page may still be reading when the key is pressed). */
 async function goTo(page: Page, address: string) {
 	await expect(async () => {
-		await page.keyboard.press("/");
+		await page.getByTestId("address-bar").click({ timeout: 2_000 });
 		await page
 			.getByTestId("address-input")
 			.fill(`${basename(scratch)}/${address}`, { timeout: 2_000 });
@@ -369,17 +376,28 @@ test("the shell and the tools carry every named component", async ({
 			"true",
 		);
 		await page.waitForTimeout(800);
+		if (tool === "calls") {
+			await page.locator('[data-component="call-row"]').first().click();
+			await expect(page.locator('[data-component="call-view"]')).toBeVisible();
+		}
 		await seen(page, tool === "state" ? "shell" : tool);
 		if (tool === "state") await seen(page, "state");
 	}
 	await goTo(page, "research_js/research");
 	await page.getByTestId("tool-tab-client").click();
 	await page.waitForTimeout(800);
+	await page.locator('[data-component="client-row"]').first().click();
 	await seen(page, "client");
 	await goTo(page, `${FIXTURE_GRAPH}/mismatch`);
 	await page.getByTestId("tool-tab-client").click();
 	await page.waitForTimeout(800);
 	await seen(page, "mismatch");
+	await goTo(page, `${FIXTURE_GRAPH}/linked`);
+	await page.getByTestId("tool-tab-client").click();
+	await page.getByTestId("client-to-state").first().click();
+	await expect(page.locator('[data-component="from-client"]')).toBeVisible();
+	await seen(page, "fromClient");
+	await seen(page, "state");
 	await seen(page, "notServed");
 	await goTo(page, "agent_js/refused");
 	await expect(
@@ -420,7 +438,7 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 		});
 	});
 	await page.goto(linkOf());
-	await expect(page.locator('[data-component="no-graph-yet"]')).toBeVisible();
+	await expect(page.locator('[data-component="start-command"]')).toBeVisible();
 	await seen(page, "noGraph");
 	await page.unrouteAll({ behavior: "ignoreErrors" });
 });
