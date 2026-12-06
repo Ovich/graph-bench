@@ -181,11 +181,15 @@ export class FolderRuns {
 			label?: string;
 			interruptBefore?: string[];
 			interruptAfter?: string[];
+			/** graph-bench-state#D10: a new run on this thread, none created. */
+			threadId?: string;
 		},
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
-		const thread = await Threads.create(server);
+		const thread = opts.threadId
+			? { thread_id: opts.threadId }
+			: await Threads.create(server);
 		const name = opts.label ?? this.newRunName(graphId);
 		const stream = RunStream.start(server, thread.thread_id, {
 			assistantId: graphId,

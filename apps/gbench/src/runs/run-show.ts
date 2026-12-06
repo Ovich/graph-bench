@@ -500,6 +500,14 @@ const showAnswer: VerbHandler = async (context, request) => {
 				...(typeof request.flags.max === "string"
 					? { max: Number(request.flags.max) }
 					: {}),
+				...(request.flags["context-diff"]
+					? {
+							contextDiff:
+								request.flags.against === "run"
+									? ("run" as const)
+									: ("node" as const),
+						}
+					: {}),
 			},
 			Cache.facts(context, row),
 		);

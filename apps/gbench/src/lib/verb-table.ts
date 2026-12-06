@@ -90,6 +90,7 @@ const verbTable: VerbEntry[] = [
 				"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run, wait up to 90 s",
 				"  --label <name>   name the run (unique per graph; not a number, r<n>, a graph_id or @…)",
 				"  --interrupt-before <node,…> | --interrupt-after <node,…>   stop the run there (a static interrupt)",
+				"  --thread <thread|run|@last>   a new run on that thread (refused while it waits on a resume)",
 				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>",
 			].join("\n") +
 			"\n" +
@@ -101,6 +102,7 @@ const verbTable: VerbEntry[] = [
 			"interrupt-before": "text",
 			"interrupt-after": "text",
 			background: "switch",
+			thread: "text",
 		},
 		answeredBy: "run",
 	},
@@ -149,6 +151,7 @@ const verbTable: VerbEntry[] = [
 			"  '@interrupted'   the threads waiting on a resume",
 			"  --max <tokens>   cap the output at a line boundary, saying what was left",
 			"  <graph_id>/<run>/<call>[:<block>] [--read <path,…>]   a model call (0001…): header, parameters, context, response; one block of it",
+			"  <graph_id>/<run>/<call> --context-diff [--against run]   its messages against the previous call of its node (or run, else the thread's turn before)",
 			"  <graph_id>/<run> --cost   the run's cost, per node costliest first",
 			"  <graph_id>/<run> --cache [--node <path|name>]   each call's cache outcome and cause, the double writes, the rules broken",
 			"  '<graph_id>/<run>/<call>:<block>' --up-to [--check] [--out <file>]   the context up to a block, as {headers, body}",
@@ -176,6 +179,8 @@ const verbTable: VerbEntry[] = [
 			count: "text",
 			brief: "switch",
 			by: "text",
+			"context-diff": "switch",
+			against: "text",
 		},
 		answeredBy: "show",
 	},

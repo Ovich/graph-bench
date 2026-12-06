@@ -29,10 +29,13 @@ import {
 	PREVIEW_CHARS,
 	SHOW_CHARS_DEFAULT,
 } from "./consts";
+import { type ContextDiffAgainst, contextDiffAnswer } from "./context-diff";
 
 export interface ShowOptions {
 	read?: string;
 	max?: number;
+	/** graph-bench-state#D8: diff the call's context against the previous call of its node or run. */
+	contextDiff?: ContextDiffAgainst;
 	/** What cache/ and cost/ found, handed in by the caller (cost-cache §3 *Composition*). */
 	facts?: RunFacts;
 }
@@ -479,6 +482,8 @@ export function showCallForm(
 		return refused(context, "show", has, [showLineOf(runAddress)]);
 	}
 	const address = `${runAddress}/${callNumberOf(call.n ?? 0)}`;
+	if (options.contextDiff)
+		return contextDiffAnswer(context, run, call, address, options.contextDiff);
 	const shown = { context, run, call, address, options };
 	return parsed.block ? blockAnswer(shown, parsed.block) : callAnswer(shown);
 }
