@@ -1,4 +1,5 @@
 // A graph's screen (see-graph#D27, calls#D22): its state banner, its run's failure and summary, and the tool chosen.
+import { isModelCall } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { CacheTool } from "../cache";
 import { CallsTool } from "../calls";
@@ -57,6 +58,9 @@ export function GraphScreen(props: {
 				graph={
 					<GraphTool
 						nodeCalls={props.shown.nodeCalls}
+						callMs={calls.rows.flatMap((row) =>
+							isModelCall(row) && row.tookMs !== undefined ? [row.tookMs] : [],
+						)}
 						served={view.served}
 						structureProblem={view.structureProblem}
 						run={shownRun}

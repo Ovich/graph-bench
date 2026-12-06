@@ -29,7 +29,6 @@
 	color: var(--ink);
 	cursor: pointer;
 	min-width: 0;
-	max-width: 52vw;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -165,7 +164,6 @@
 }
 .xh2 .xg1 {
 	min-width: 0;
-	max-width: 38%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
