@@ -1,8 +1,14 @@
 // `bun run dev:field feed [<scenario>]` (dev tooling, never shipped): scripted runs against the example server through the
 // bench's own CLI, from source, so the page of a running `dev:field --examples` fills with fresh data. Every input comes
 // from the fixtures in examples/py-graph/src/dev/fixtures/; the same scenario gives the same data every time.
-import { readFileSync } from "node:fs";
+import {
+	appendFileSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { EXAMPLES_PORTS } from "./config";
 import { devHomeEnv } from "./examples-mode";
 
 const fixture = (repo: string, name: string) =>
@@ -23,9 +29,59 @@ const fixture = (repo: string, name: string) =>
 const message = (content: string) =>
 	JSON.stringify({ messages: [{ role: "user", content }] });
 
-/** One CLI call: its verb and arguments; the scenario's `fails` marks a run expected to end in an error. */
-type Step = { args: string[]; expect?: number };
-type Scenario = (repo: string) => Step[];
+/** What a scenario's steps pass on to each other (a lab's folder, say). */
+type Context = Record<string, string>;
+/** One CLI call; `expect` is its exit code when that is not 0; `after` reads its output. */
+type Step = {
+	args: string[] | ((context: Context) => string[]);
+	expect?: number;
+	before?: (context: Context) => void | Promise<void>;
+	after?: (out: string, context: Context) => void;
+};
+type Scenario = (repo: string, devHome: string) => Step[];
+
+/** The dev server on 2195 lists the graph, or stops listing it. */
+const shifty = async (what: "list" | "unlist") => {
+	await fetch(`http://127.0.0.1:${EXAMPLES_PORTS.empty}/_dev/${what}`, {
+		method: "POST",
+	});
+};
+
+const input = (value: unknown) => ["--input", JSON.stringify(value)];
+
+/** The experiment as a CLI session runs it: a lab from an exact call, a mandate, the person's words (the fixture's), a round, a verdict. */
+const experiment: Scenario = (repo, devHome) => {
+	const f = fixture(repo, "experiment");
+	const lab = `dev-exp-t${Date.now() % 100_000}`;
+	const mandateFile = join(devHome, "dev-exp.mandate.json");
+	const agent = fixture(repo, "agent");
+	return [
+		{ args: ["run", "dev_agent_py", "--input", message(agent.question)] },
+		{
+			args: ["lab", "dev_agent_py/@last/0001", "--as", lab],
+			after: (out, context) => {
+				context.folder = out.match(/^folder: (.+)$/m)?.[1]?.trim() ?? "";
+			},
+		},
+		{
+			args: ["experiment", f.question, "--mandate", mandateFile],
+			before: () => writeFileSync(mandateFile, JSON.stringify(f.mandate)),
+		},
+		{ args: ["experiment", "--agreed", f.agreed] },
+		{
+			args: ["resend", lab, "--n", "1", "--why", f.why],
+			before: (context) => {
+				const file = readdirSync(context.folder ?? "").find((name) =>
+					name.startsWith("system[0]"),
+				);
+				if (file)
+					appendFileSync(join(context.folder ?? "", file), `\n${f.edit}`);
+			},
+		},
+		{ args: ["verdict", `v:${lab}-2`, "keep", f.holds, "--agreed", f.agreed] },
+		{ args: ["experiment", "--end"] },
+	];
+};
 
 export const SCENARIOS: Record<string, Scenario> = {
 	agent: (repo) => {
@@ -47,33 +103,23 @@ export const SCENARIOS: Record<string, Scenario> = {
 			],
 		}));
 	},
+	// plan, a fan-out, a review subgraph, and a write call with thinking and an effort
 	steps: (repo) => [
 		{
 			args: [
 				"run",
 				"dev_steps_py",
-				"--input",
-				JSON.stringify({ goal: fixture(repo, "steps").goal }),
+				...input({ goal: fixture(repo, "steps").goal }),
 			],
 		},
 	],
-	// the example's own subgraph graph: its drawing opens with x-ray
-	nested: () => [{ args: ["run", "nested_py", "--input", "{}"] }],
-	// A lab from a call, sent to the stand-in as its baseline: the Labs screen, with the placeholder key.
-	lab: () => [
-		{ args: ["lab", "dev_agent_py/r1/0001", "--as", "dev-lab"] },
-		{ args: ["resend", "dev-lab", "--n", "1"] },
-	],
-	// A server that does not answer: an attached URL nothing listens on (the instance only probes it).
-	down: () => [{ args: ["attach", "http://127.0.0.1:2199"], expect: 5 }],
 	state: () => [{ args: ["run", "dev_state_py", "--input", "{}"] }],
 	client: (repo) => [
 		{
 			args: [
 				"run",
 				"dev_client_py",
-				"--input",
-				JSON.stringify({ ask: fixture(repo, "client").ask }),
+				...input({ ask: fixture(repo, "client").ask }),
 			],
 			expect: 6,
 		},
@@ -84,10 +130,42 @@ export const SCENARIOS: Record<string, Scenario> = {
 			args: [
 				"run",
 				"dev_steps_py",
-				"--input",
-				JSON.stringify({ goal: fixture(repo, "steps").goal, fail: true }),
+				...input({ goal: fixture(repo, "steps").goal, fail: true }),
 			],
 			expect: 1,
+		},
+	],
+	// the example's own subgraph graph: its drawing opens with x-ray
+	nested: () => [{ args: ["run", "nested_py", "--input", "{}"] }],
+	// a 27-node graph: its drawing overflows, so zoom and the minimap show
+	wide: () => [{ args: ["run", "dev_wide_py", "--input", "{}"] }],
+	// A lab from a call, sent to the stand-in as its baseline: the Labs screen, with the placeholder key.
+	lab: () => [
+		{ args: ["lab", "dev_agent_py/r1/0001", "--as", "dev-lab"] },
+		{ args: ["resend", "dev-lab", "--n", "1"] },
+	],
+	experiment,
+	// A server that does not answer: an attached URL nothing listens on (the instance only probes it).
+	down: () => [{ args: ["attach", "http://127.0.0.1:2199"], expect: 5 }],
+	// A graph its server no longer lists: dev_wide_py is pointed at the dev server on 2195 while it lists it, then it stops.
+	notserved: () => [
+		{
+			args: ["attach", "dev_wide_py", `http://127.0.0.1:${EXAMPLES_PORTS.py}`],
+		},
+		{
+			before: () => shifty("list"),
+			args: [
+				"attach",
+				"dev_wide_py",
+				`http://127.0.0.1:${EXAMPLES_PORTS.empty}`,
+			],
+		},
+		{
+			before: async () => {
+				await shifty("unlist");
+				await Bun.sleep(3_000);
+			},
+			args: ["show", "dev_wide_py"],
 		},
 	],
 };
@@ -99,8 +177,11 @@ const ALL = [
 	"client",
 	"fail",
 	"nested",
+	"wide",
 	"lab",
+	"experiment",
 	"down",
+	"notserved",
 ];
 
 export async function runFeed(
@@ -115,13 +196,17 @@ export async function runFeed(
 		return 2;
 	}
 	let failed = 0;
-	for (const name of names)
-		for (const step of (SCENARIOS[name] as Scenario)(repo)) {
+	for (const name of names) {
+		const context: Context = {};
+		for (const step of (SCENARIOS[name] as Scenario)(repo, devHome)) {
+			await step.before?.(context);
+			const args =
+				typeof step.args === "function" ? step.args(context) : step.args;
 			const run = Bun.spawn(
 				[
 					process.execPath,
 					join(repo, "apps", "gbench", "src", "main.ts"),
-					...step.args,
+					...args,
 				],
 				{
 					cwd: join(repo, "examples", "py-graph"),
@@ -131,14 +216,15 @@ export async function runFeed(
 					windowsHide: true,
 				},
 			);
-			const out =
-				(await new Response(run.stdout).text()).trim().split("\n")[0] ?? "";
+			const all = await new Response(run.stdout).text();
 			const code = await run.exited;
+			step.after?.(all, context);
 			const ok = code === (step.expect ?? 0);
 			if (!ok) failed++;
 			console.log(
-				`${ok ? "ok  " : "FAIL"} ${name}: gbench ${step.args[0]} ${step.args[1]} -> exit ${code} ${out}`,
+				`${ok ? "ok  " : "FAIL"} ${name}: gbench ${args[0]} ${args[1]} -> exit ${code} ${all.trim().split("\n")[0] ?? ""}`,
 			);
 		}
+	}
 	return failed === 0 ? 0 : 1;
 }

@@ -2,6 +2,7 @@
 // over the example Agent Server and the Anthropic stand-in. Nothing here touches ~/.graph-bench: the instance and the
 // CLI run with a home under `.dev-field/`. The placeholder key below goes only to the stand-in's child processes.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalFolder } from "../../apps/gbench/src/instance/instance-record";
 import { folderHash } from "../../apps/gbench/src/lib/folder-hash";
@@ -29,6 +30,30 @@ function pythonEnvironment(repo: string): string {
 	);
 }
 
+/** The dev home of an earlier run: its folders are cut to their owner without inheritance (Windows), so grant first. */
+function removeHome(home: string): void {
+	try {
+		rmSync(home, { recursive: true, force: true });
+	} catch {
+		Bun.spawnSync(
+			[
+				"icacls",
+				home,
+				"/grant",
+				`${userInfo().username}:(OI)(CI)F`,
+				"/T",
+				"/C",
+			],
+			{
+				stdout: "ignore",
+				stderr: "ignore",
+				windowsHide: true,
+			},
+		);
+		rmSync(home, { recursive: true, force: true });
+	}
+}
+
 /** The environment a dev instance and the CLI share: a home of the dev tooling's own. */
 export const devHomeEnv = (devHome: string) => ({
 	USERPROFILE: join(devHome, "home"),
@@ -39,14 +64,14 @@ export async function examplesServices(
 	repo: string,
 	devHome: string,
 	watched: string[],
-): Promise<Service[]> {
-	const { instance, py, stub } = EXAMPLES_PORTS;
+): Promise<{ services: Service[]; cleanup: () => void }> {
+	const { instance, py, stub, empty } = EXAMPLES_PORTS;
 	const project = canonicalFolder(join(repo, "examples", "py-graph"));
 	const home = devHomeEnv(devHome);
 	const secret = Buffer.from(
 		crypto.getRandomValues(new Uint8Array(32)),
 	).toString("base64url");
-	rmSync(join(devHome, "home"), { recursive: true, force: true });
+	removeHome(join(devHome, "home"));
 	mkdirSync(join(devHome, "home", ".graph-bench", "instances"), {
 		recursive: true,
 	});
@@ -68,13 +93,56 @@ export async function examplesServices(
 				startedAt: new Date().toISOString(),
 			}),
 		);
+	const captureFolder = join(
+		devHome,
+		"home",
+		".graph-bench",
+		"projects",
+		folderHash(project),
+		"capture",
+	);
 	const stubUrl = `http://127.0.0.1:${stub}`;
 	const venv = pythonEnvironment(repo);
+	const gbench = (...args: string[]) =>
+		Bun.spawnSync(
+			[
+				process.execPath,
+				join(repo, "apps", "gbench", "src", "main.ts"),
+				...args,
+			],
+			{
+				cwd: join(repo, "examples", "py-graph"),
+				env: { ...process.env, ...home },
+				windowsHide: true,
+			},
+		);
+	// Exact capture for the example project's own environment (its .venv and .env): its calls are `capture: exact`.
+	// `capture off` at the end takes out what `on` wrote, so the environment is left as it was found.
+	const captured = gbench("capture", "on", "--yes");
+	console.log(
+		captured.exitCode === 0
+			? "capture on for examples/py-graph (off again at Ctrl+C)"
+			: `capture on refused: ${captured.stdout.toString().trim().split("\n")[0]}`,
+	);
 
 	// Attach the example server once both answer; the instance then follows it.
 	void (async () => {
 		await waitForUrl(`http://127.0.0.1:${py}/ok`, 120_000);
 		await waitForUrl(`http://127.0.0.1:${instance}/`, 60_000);
+		// `capture on` made the capture folder before the instance cut its project folder to the owner (Windows, an ACL
+		// that is not inherited), which left the new folder with no access at all: give it back to the owner.
+		if (process.platform === "win32")
+			Bun.spawnSync(
+				[
+					"icacls",
+					captureFolder,
+					"/grant",
+					`${userInfo().username}:(OI)(CI)F`,
+					"/T",
+					"/C",
+				],
+				{ stdout: "ignore", stderr: "ignore", windowsHide: true },
+			);
 		Bun.spawn(
 			[
 				process.execPath,
@@ -91,7 +159,13 @@ export async function examplesServices(
 		);
 	})().catch((error) => console.error(`dev-field: attach failed: ${error}`));
 
-	return [
+	const services: Service[] = [
+		{
+			name: "empty server",
+			cmd: [process.execPath, "tools/dev-field/empty-server.ts", String(empty)],
+			cwd: repo,
+			keepAlive: true,
+		},
 		{
 			name: "stand-in",
 			cmd: ["node", "examples/anthropic-stub/anthropic-stub.mjs", String(stub)],
@@ -152,4 +226,5 @@ export async function examplesServices(
 			keepAlive: true,
 		},
 	];
+	return { services, cleanup: () => void gbench("capture", "off", "--yes") };
 }

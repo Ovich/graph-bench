@@ -9,7 +9,12 @@ export const defaultRecords = (home: string = homedir()) =>
 /** The one fixed URL: 127.0.0.1 only. */
 export const DEV_PORT = 2190;
 /** What `--examples` runs besides the page on 2190 (ports 2190+ only). */
-export const EXAMPLES_PORTS = { instance: 2192, py: 2193, stub: 2194 } as const;
+export const EXAMPLES_PORTS = {
+	instance: 2192,
+	py: 2193,
+	stub: 2194,
+	empty: 2195,
+} as const;
 
 export type DevCommand =
 	| { kind: "viewer"; records: string; open: boolean }

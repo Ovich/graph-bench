@@ -2,9 +2,9 @@
 
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type Subprocess, spawn } from "bun";
+import { type Subprocess, spawn, spawnSync } from "bun";
 
 export const FAKE_KEY = "sk-ant-FAKE-REDACTION-TEST-0123456789abcdef";
 const FIRST_TEST_PORT = 2170;
@@ -80,6 +80,47 @@ export type ClientRun = {
 
 export type Hook = "node" | "python";
 
+/** The longest a client run may take before it is called stalled: a base, and a generous time per call (about 70 ms in use). */
+const STALL_BASE_MS = 60_000;
+const STALL_PER_CALL_MS = 150;
+
+/** Stops a process and what it started, by PID (`uv run` starts the Python client as its child). */
+function killTree(pid: number): void {
+	if (platform() === "win32")
+		spawnSync(["taskkill", "/PID", String(pid), "/T", "/F"], {
+			stdout: "ignore",
+			stderr: "ignore",
+			windowsHide: true,
+		});
+	else spawnSync(["kill", "-9", String(pid)], { windowsHide: true });
+}
+
+/** Says where a stalled run stopped: the calls the hook saw begin and end, and whether the stand-in still answers. */
+async function stallReport(
+	hook: Hook,
+	baseUrl: string,
+	mode: string,
+	count: number,
+	captureDir: string,
+	limitMs: number,
+): Promise<string> {
+	const lines = capturedLines(captureDir);
+	const started = lines.filter((line) => line.type === "start").length;
+	const done = lines.filter((line) => line.type === "done").length;
+	const standInAnswers = await fetch(`${baseUrl}/v1/messages`, {
+		method: "POST",
+		body: "{}",
+		signal: AbortSignal.timeout(3_000),
+	}).then(
+		() => true,
+		() => false,
+	);
+	return (
+		`the ${hook} client (${mode}, ${count} calls) made no end within ${limitMs / 1000} s: the hook recorded ` +
+		`${started} calls started and ${done} done; the stand-in ${standInAnswers ? "still answers a probe, so the stall is in the client or its hook" : "does not answer a probe, so the stall is the stand-in or the OS"}`
+	);
+}
+
 /** Runs the hook's client against the stand-in with capture on; `extraEnv` adds to the environment (CI, say). */
 export async function runClient(
 	hook: Hook,
@@ -129,11 +170,27 @@ export async function runClient(
 		windowsHide: true,
 		stderr: "pipe",
 	});
+	// A stall must fail the test fast and say where it is, never hang it: the client's own per-call watchdog is a timer
+	// in the client, which a stall inside the hook (a blocked event loop, a lock) would freeze with the rest.
+	const limitMs = STALL_BASE_MS + count * STALL_PER_CALL_MS;
+	let stalled: string | undefined;
+	const watchdog = setTimeout(async () => {
+		stalled = await stallReport(
+			hook,
+			baseUrl,
+			mode,
+			count,
+			captureDir,
+			limitMs,
+		);
+		killTree(process.pid);
+	}, limitMs);
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(process.stdout).text(),
 		new Response(process.stderr).text(),
 		process.exited,
 	]);
+	clearTimeout(watchdog);
 	const lastLine = stdout.trim().split("\n").at(-1) ?? "";
 	let output: ClientRun["output"] = {};
 	try {
@@ -141,6 +198,7 @@ export async function runClient(
 	} catch {
 		output = { error: `${stdout}\n${stderr}`.slice(0, 2000) };
 	}
+	if (stalled) output = { ...output, error: stalled };
 	return { exitCode, output, captureDir };
 }
 

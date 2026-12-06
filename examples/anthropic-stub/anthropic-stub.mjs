@@ -48,9 +48,10 @@ const TTL_MS = { "5m": 5 * 60_000, "1h": 60 * 60_000 };
 const REFUSAL_PHRASE = "refuse this call";
 const ANSWER_TOKENS = ["The", " stand-in", " answers", " in", " six", " tokens."];
 const TOOL_USE_OUTPUT_TOKENS = 12;
-// What the real API sends beside the counts (real-shapes/): the stand-in asks no thinking, so it thinks 0 tokens.
+// What the real API sends beside the counts (real-shapes/): a request asking no thinking and no effort gets 0 thinking tokens.
 const SERVICE_FIELDS = { service_tier: "standard", inference_geo: INFERENCE_GEO, speed: "standard" };
-const OUTPUT_DETAILS = { output_tokens_details: { thinking_tokens: 0 } };
+const THINKING_TOKENS = 5;
+const outputDetailsOf = (request) => ({ output_tokens_details: { thinking_tokens: thinkingTokensOf(request) } });
 if (captureDir) mkdirSync(captureDir, { recursive: true });
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -178,7 +179,18 @@ const cacheUsageOf = (blocks, sentAt) => {
   };
 };
 
-const outputTokensOf = (answer) => (answer.kind === "tool_use" ? TOOL_USE_OUTPUT_TOKENS : ANSWER_TOKENS.length);
+// A request asking for thinking (`thinking.type` "enabled" or "adaptive") or an effort (`output_config.effort`) is
+// answered with a thinking block that echoes what was asked, and its tokens counted as the API counts them.
+const thinkingOf = (request) => {
+  const type = request.thinking?.type;
+  const effort = request.output_config?.effort;
+  if ((type !== "enabled" && type !== "adaptive") && !effort) return null;
+  const asked = [type && `thinking ${type}`, request.thinking?.budget_tokens && `budget ${request.thinking.budget_tokens}`, effort && `effort ${effort}`].filter(Boolean);
+  return `The stand-in thinks (${asked.join(", ")}).`;
+};
+const thinkingTokensOf = (request) => (thinkingOf(request) ? THINKING_TOKENS : 0);
+const outputTokensOf = (answer, request = {}) =>
+  (answer.kind === "tool_use" ? TOOL_USE_OUTPUT_TOKENS : ANSWER_TOKENS.length) + thinkingTokensOf(request);
 const stopReasonOf = (answer) => (answer.kind === "tool_use" ? "tool_use" : "end_turn");
 
 const sse = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`);
@@ -198,29 +210,41 @@ const streamAnswer = async (res, request, answer, id, inputUsage) => {
       usage: { ...inputUsage, output_tokens: 1, ...SERVICE_FIELDS },
     },
   });
+  const thinking = thinkingOf(request);
+  let index = 0;
+  if (thinking) {
+    sse(res, "content_block_start", { index, content_block: { type: "thinking", thinking: "", signature: "" } });
+    sse(res, "content_block_delta", { index, delta: { type: "thinking_delta", thinking } });
+    sse(res, "content_block_delta", { index, delta: { type: "signature_delta", signature: "stub-signature" } });
+    sse(res, "content_block_stop", { index });
+    index = 1;
+  }
   if (answer.kind === "tool_use") {
-    sse(res, "content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_stub_${id}`, name: answer.tool, input: {} } });
-    sse(res, "content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(answer.input) } });
+    sse(res, "content_block_start", { index, content_block: { type: "tool_use", id: `toolu_stub_${id}`, name: answer.tool, input: {} } });
+    sse(res, "content_block_delta", { index, delta: { type: "input_json_delta", partial_json: JSON.stringify(answer.input) } });
   } else {
-    sse(res, "content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+    sse(res, "content_block_start", { index, content_block: { type: "text", text: "" } });
     for (const token of ANSWER_TOKENS) {
-      sse(res, "content_block_delta", { index: 0, delta: { type: "text_delta", text: token } });
+      sse(res, "content_block_delta", { index, delta: { type: "text_delta", text: token } });
       await wait(TOKEN_MS);
     }
   }
-  sse(res, "content_block_stop", { index: 0 });
+  sse(res, "content_block_stop", { index });
   const { cache_creation: _split, ...inputCounts } = inputUsage;
-  sse(res, "message_delta", { delta: { stop_reason: stopReasonOf(answer), stop_sequence: null }, usage: { ...inputCounts, output_tokens: outputTokensOf(answer), ...OUTPUT_DETAILS } });
+  sse(res, "message_delta", { delta: { stop_reason: stopReasonOf(answer), stop_sequence: null }, usage: { ...inputCounts, output_tokens: outputTokensOf(answer, request), ...outputDetailsOf(request) } });
   sse(res, "message_stop", {});
   res.end();
 };
 
 const sendAnswer = async (res, request, answer, id, inputUsage) => {
   await wait(FIRST_MS + TOKEN_MS * ANSWER_TOKENS.length);
-  const content =
-    answer.kind === "tool_use"
+  const thinking = thinkingOf(request);
+  const content = [
+    ...(thinking ? [{ type: "thinking", thinking, signature: "stub-signature" }] : []),
+    ...(answer.kind === "tool_use"
       ? [{ type: "tool_use", id: `toolu_stub_${id}`, name: answer.tool, input: answer.input }]
-      : [{ type: "text", text: ANSWER_TOKENS.join("") }];
+      : [{ type: "text", text: ANSWER_TOKENS.join("") }]),
+  ];
   res.writeHead(200, { "content-type": "application/json", "request-id": `req_stub_${id}` });
   res.end(
     JSON.stringify({
@@ -231,7 +255,7 @@ const sendAnswer = async (res, request, answer, id, inputUsage) => {
       content,
       stop_reason: stopReasonOf(answer),
       stop_sequence: null,
-      usage: { ...inputUsage, output_tokens: outputTokensOf(answer), ...OUTPUT_DETAILS, server_tool_use: null, ...SERVICE_FIELDS },
+      usage: { ...inputUsage, output_tokens: outputTokensOf(answer, request), ...outputDetailsOf(request), server_tool_use: null, ...SERVICE_FIELDS },
     }),
   );
 };

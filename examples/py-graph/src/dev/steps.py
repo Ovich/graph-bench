@@ -60,8 +60,8 @@ async def review(state: Steps) -> Dict[str, Any]:
 
 
 async def write(state: Steps, config: RunnableConfig) -> Dict[str, Any]:
-    """One unstreamed model call with extended thinking: the summary."""
-    model = ChatAnthropic(model="claude-haiku-5-5", max_tokens=2048, thinking={"type": "enabled", "budget_tokens": 1024}, disable_streaming=True)
+    """One unstreamed model call with extended thinking and an effort: the summary."""
+    model = ChatAnthropic(model="claude-haiku-5-5", max_tokens=2048, thinking={"type": "enabled", "budget_tokens": 1024}, disable_streaming=True, model_kwargs={"output_config": {"effort": "low"}})
     answer = await model.ainvoke(f"{state['goal']}: " + "; ".join(state["findings"]), config)
     return {"summary": answer.text}
 

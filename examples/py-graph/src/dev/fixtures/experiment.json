@@ -1,0 +1,13 @@
+{
+  "question": "Does a shorter policy line change how the agent counts?",
+  "mandate": {
+    "good": "the agent still calls word_count and repeats its number",
+    "read": ["response.content[0].name"],
+    "budget": 0.05,
+    "involve": "every 2 rounds"
+  },
+  "agreed": "yes, try one shorter policy, up to five cents (dev fixture)",
+  "why": "one extra policy line",
+  "edit": "Count with the tool and say only the number.",
+  "holds": "the agent still counts with the tool"
+}

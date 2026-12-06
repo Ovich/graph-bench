@@ -19,6 +19,8 @@ if (command.kind === "feed") {
 }
 
 const supervisor = createSupervisor();
+/** What a mode undoes when it stops (the examples' capture). */
+let cleanup: () => void = () => undefined;
 const watched = [
 	join(repo, "apps", "gbench", "src"),
 	join(repo, "tools", "dev-field"),
@@ -41,10 +43,11 @@ if (command.kind === "viewer") {
 	});
 	console.log(`dev viewer · read-only · ${command.records}`);
 } else {
-	for (const service of await examplesServices(repo, devHome, [
+	const examples = await examplesServices(repo, devHome, [
 		watched[0] as string,
-	]))
-		supervisor.add(service);
+	]);
+	cleanup = examples.cleanup;
+	for (const service of examples.services) supervisor.add(service);
 	console.log("dev instance · read-write · example servers and stand-in");
 }
 
@@ -53,6 +56,7 @@ const stop = async () => {
 	if (stopped) return;
 	stopped = true;
 	await supervisor.stopAll();
+	cleanup();
 	process.exit(0);
 };
 process.on("SIGINT", () => void stop());
