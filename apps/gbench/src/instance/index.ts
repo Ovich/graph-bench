@@ -348,7 +348,7 @@ async function read(
 }
 
 export const Instance = { startOrJoin, call, stop, read, recordsRefusal };
-export { captureHookPaths } from "./capture-hook-files";
+export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
 export { InstanceTooNew } from "./instance-version";
 
 /** The detached child's body: serve the folder's page on its recorded port until stopped. */

@@ -216,3 +216,53 @@ export function assembleCalls(lines: CapturedLine[]): AssembledCall[] {
 	}
 	return [...byId.values()];
 }
+
+/** Runs a short script in a process that loads the hook with no GBENCH_CAPTURE_DIR set; the script's stdout is returned. */
+export async function runHookLoadedWithoutCaptureDir(
+	hook: Hook,
+	script: string,
+	workingFolder: string,
+): Promise<string> {
+	const env = {
+		...Bun.env,
+		CI: "",
+		PYTHONDONTWRITEBYTECODE: "1",
+		GBENCH_CAPTURE_DIR: "",
+	};
+	const command =
+		hook === "node"
+			? [
+					"node",
+					"--import",
+					pathToFileUrl(nodeHookFile),
+					"--input-type=module",
+					"-e",
+					script,
+				]
+			: [
+					"uv",
+					"run",
+					"--directory",
+					join(repoRoot, "examples/py-graph"),
+					"python",
+					"-c",
+					`import graph_bench_capture\n${script}`,
+				];
+	const process = spawn(command, {
+		cwd: workingFolder,
+		env: {
+			...env,
+			...(hook === "python" ? { PYTHONPATH: pythonHookFolder } : {}),
+		},
+		stdout: "pipe",
+		stderr: "pipe",
+		windowsHide: true,
+	});
+	const [stdout, , exitCode] = await Promise.all([
+		new Response(process.stdout).text(),
+		new Response(process.stderr).text(),
+		process.exited,
+	]);
+	if (exitCode !== 0) throw new Error(`${hook} script failed: ${stdout}`);
+	return stdout.trim();
+}
