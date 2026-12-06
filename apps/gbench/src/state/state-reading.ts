@@ -30,6 +30,11 @@ import {
 	observedChange,
 } from "./state-diff";
 import {
+	addedItemsOf,
+	allHeldBy,
+	SubgraphWrittenItems,
+} from "./state-handback";
+import {
 	itemKeyOf,
 	itemStepText,
 	joinPath,
@@ -80,6 +85,8 @@ export interface PathChange {
 	inputStep: boolean;
 	/** a subgraph's input checkpoint that only copies its parent's value of the channel */
 	copiesParent: boolean;
+	/** the subgraph node whose return handed this write's items back to the parent, items already listed in its namespace */
+	handedBackFrom: string | null;
 	/** a list's or object's changes item by item; undefined for a scalar (graph-bench-field-fixes-2#D2) */
 	items: ItemChange[] | undefined;
 }
@@ -370,6 +377,7 @@ function runChanges(
 			...(heldByNamespace.get(checkpoint.namespace) ?? []),
 			checkpoint.values ?? {},
 		]);
+	const subgraphWritten = new SubgraphWrittenItems();
 	return ordered.flatMap(({ checkpoint, stepRef, before, baseline }) => {
 		const parentHeld =
 			heldByNamespace.get(parentNamespaceOf(checkpoint.namespace)) ?? [];
@@ -377,6 +385,24 @@ function runChanges(
 		const now = valueAt(checkpoint.values ?? {}, path);
 		const observed = observedChange(old, now);
 		if (!observed) return [];
+		const added = addedItemsOf(old, now);
+		// a subgraph's start copying what its parent holds: the same value, or the same items appended (field-017#D15)
+		const copiesParent =
+			Boolean(checkpoint.namespace) &&
+			checkpoint.source === INPUT_WRITER &&
+			(parentHeld.some((values) =>
+				sameValue(now ?? null, valueAt(values, path) ?? null),
+			) ||
+				allHeldBy(
+					added,
+					parentHeld.map((values) => valueAt(values, path)),
+				));
+		const subgraphNode = namespaceNodes(checkpoint.namespace)[0];
+		if (subgraphNode && !copiesParent) subgraphWritten.add(added, subgraphNode);
+		const handedBackFrom =
+			checkpoint.namespace || checkpoint.source === INPUT_WRITER
+				? null
+				: subgraphWritten.handedBackFrom(added);
 		return [
 			{
 				run,
@@ -389,12 +415,8 @@ function runChanges(
 				new: now,
 				baseline,
 				inputStep: !checkpoint.namespace && checkpoint.source === INPUT_WRITER,
-				copiesParent:
-					Boolean(checkpoint.namespace) &&
-					checkpoint.source === INPUT_WRITER &&
-					parentHeld.some((values) =>
-						sameValue(now ?? null, valueAt(values, path) ?? null),
-					),
+				copiesParent,
+				handedBackFrom,
 				items: itemChanges(old, now),
 			},
 		];
@@ -814,7 +836,7 @@ function channelLog(
 	channel: string,
 ): ChannelWrite[] {
 	return changed(source, thread, channel)
-		.changes.filter((write) => !write.copiesParent)
+		.changes.filter((write) => !write.copiesParent && !write.handedBackFrom)
 		.map((write) => ({
 			address: `${runAddressOf(write.run)}/${write.stepRef}`,
 			run: write.run.name,

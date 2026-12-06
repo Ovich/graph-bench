@@ -397,17 +397,15 @@ describe("a channel's log counts real writes only (field-017#D14: JOBAPP's repea
 	const logText = () =>
 		StateAnswers.channelLog(context, seededEachRun, thread, "conversation", {});
 
-	test("a subgraph's seed, nested ones too, is no write: the rows are the real writes, in step order", () => {
+	test("a subgraph's seed, nested ones too, is no write: the rows are the real writes, in step order (the parent's hand-back of the subgraph's write, D15, is not one)", () => {
 		const writes = (logText().data as { items: ChannelWrite[] }).items;
 		expect(writes.map((each) => each.address)).toEqual([
 			"g/r1/state@-1",
 			"g/r1/state@-1/ns:sub@0",
-			"g/r1/state@1",
 			"g/r2/state@-1",
 			"g/r2/state@-1/ns:sub@0",
-			"g/r2/state@1",
 		]);
-		expect(writes.map((each) => each.turn)).toEqual([1, 1, 1, 2, 2, 2]);
+		expect(writes.map((each) => each.turn)).toEqual([1, 1, 2, 2]);
 	});
 
 	test("no row's label is empty, a list set empty included", () => {
@@ -415,5 +413,79 @@ describe("a channel's log counts real writes only (field-017#D14: JOBAPP's repea
 		for (const line of lines) expect(line).not.toMatch(/keyed by value: *$/);
 		const [seed] = (logText().data as { items: ChannelWrite[] }).items;
 		expect(seed?.summary).not.toBe("");
+	});
+});
+
+describe("a subgraph's hand-back is counted once, at its origin (field-017#D15: JOBAPP's thread of 25 writes)", () => {
+	const at = (
+		namespace: string,
+		step: number,
+		source: string,
+		conversation: string[],
+	): CheckpointState => ({
+		checkpointId: `${namespace}#${step}`,
+		parentId: null,
+		namespace,
+		step,
+		source,
+		next: [],
+		values: { conversation },
+	});
+	const onThread = (name: string) => ({
+		graphId: "g",
+		name,
+		threadId: "t",
+		status: "success",
+		startedAt: "2026-12-06T12:00:00Z",
+		calls: 1,
+		tokens: null,
+		costUsd: null,
+	});
+	// enter appends X, the subgraph offer_phase starts from a copy of it and writes Y, offer_phase's return hands Y back
+	const handBack: StateSource = {
+		...rankingSource,
+		runsOfThread: () => ["r1", "r2"].map(onThread),
+		checkpoints: (run) =>
+			run.name === "r1"
+				? [
+						at("", -1, "input", []),
+						at("", 1, "loop", ["X"]),
+						at("offer_phase:a1", -1, "input", ["X"]),
+						at("offer_phase:a1", 0, "loop", ["X", "Y"]),
+						at("", 3, "loop", ["X", "Y"]),
+					]
+				: [
+						at("", -1, "input", ["X", "Y"]),
+						at("", 1, "loop", ["X", "Y", "Z"]),
+						// the subgraph's own state lacks X: its start appends Z, an item the parent holds, to what it kept
+						at("offer_phase:a2", -1, "input", ["Y", "Z"]),
+						at("offer_phase:a2", 0, "loop", ["Y", "Z", "Q"]),
+						at("", 3, "loop", ["X", "Y", "Z", "Q"]),
+					],
+		tasks: () => [],
+	};
+	const answer = () =>
+		StateAnswers.channelLog(context, handBack, thread, "conversation", {});
+
+	test("each item is one row, at its origin, in step order: the subgraph's copy and the hand-back are not rows", () => {
+		const writes = (answer().data as { items: ChannelWrite[] }).items;
+		expect(writes.map((each) => [each.address, each.value])).toEqual([
+			["g/r1/state@-1", []],
+			["g/r1/state@1", ["X"]],
+			["g/r1/state@1/ns:offer_phase@0", ["X", "Y"]],
+			["g/r2/state@1", ["X", "Y", "Z"]],
+			["g/r2/state@1/ns:offer_phase@0", ["Y", "Z", "Q"]],
+		]);
+	});
+
+	test("--changed still lists the hand-back, marked", () => {
+		const shown = StateAnswers.changed(
+			context,
+			handBack,
+			thread,
+			"conversation",
+			{},
+		);
+		expect(shown.text).toContain("handed back from offer_phase");
 	});
 });

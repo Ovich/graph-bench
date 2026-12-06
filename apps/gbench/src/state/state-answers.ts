@@ -688,7 +688,7 @@ function changedAnswer(
 		const shaped = shapeText(shape, `${stepAt}:${path}`);
 		return {
 			text: [
-				`${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}  ${shaped.head}`,
+				`${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}${change.handedBackFrom ? `  handed back from ${change.handedBackFrom}` : ""}  ${shaped.head}`,
 				...shaped.rows,
 			].join("\n"),
 			item: {
