@@ -4,7 +4,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export type CaptureState =
-	| { kind: "active" }
+	/** `bypass`: a call the hook cannot capture was seen too (US7), said beside active. */
+	| { kind: "active"; bypass?: string }
 	| { kind: "loaded" }
 	| { kind: "bypass"; reason: string }
 	| { kind: "off" };
@@ -12,7 +13,9 @@ export type CaptureState =
 export function captureStateText(state: CaptureState): string {
 	switch (state.kind) {
 		case "active":
-			return "capture active";
+			return state.bypass
+				? `capture active; bypass: ${state.bypass}`
+				: "capture active";
 		case "loaded":
 			return "capture loaded, no model call yet";
 		case "bypass":
@@ -116,14 +119,15 @@ export function captureStateOf(
 				!hook.exited &&
 				sameFolder(hook.cwd, projectFolder),
 		);
+	const bypass = hooked.find(
+		(hook) => hook.bypassReason !== undefined,
+	)?.bypassReason;
 	if (
 		hooked.some((hook) =>
 			assistantIds.some((id) => hook.assistantsCalled.has(id)),
 		)
 	)
-		return { kind: "active" };
-	const bypassed = hooked.find((hook) => hook.bypassReason !== undefined);
-	if (bypassed?.bypassReason !== undefined)
-		return { kind: "bypass", reason: bypassed.bypassReason };
+		return { kind: "active", ...(bypass === undefined ? {} : { bypass }) };
+	if (bypass !== undefined) return { kind: "bypass", reason: bypass };
 	return hooked.length > 0 ? { kind: "loaded" } : { kind: "off" };
 }

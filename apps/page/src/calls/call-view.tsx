@@ -113,7 +113,10 @@ export function CallView(props: {
 										{countOf(row.inputTokens)}
 									</span>
 								</summary>
-								<ToolsLine tools={call.tools} />
+								<ToolsLine
+									tools={call.tools}
+									captured={call.captured !== undefined}
+								/>
 								<ContextBlocks
 									blocks={call.context}
 									prefixEnd={call.cachedPrefixEnd}
@@ -131,7 +134,7 @@ export function CallView(props: {
 							<ReplyFooter call={call} />
 						</div>
 					) : (
-						<p className="f">{isLiveRow(row) ? "answering…" : "no response"}</p>
+						<NoResponse call={call} />
 					)}
 				</section>
 			</div>
@@ -158,19 +161,43 @@ export function writtenWordsOf(
 }
 
 /** The tools the call could use (large-state#D7): the request's definitions, or the names `tool_use` asked for, said so. */
-function ToolsLine(props: { tools: CallTools }) {
+function ToolsLine(props: { tools: CallTools; captured: boolean }) {
 	const { tools } = props;
+	// a captured request is the whole request: no tool in it is none, never "definitions not captured" (US3)
+	const noneInRequest =
+		props.captured &&
+		(tools.from === "request"
+			? tools.definitions.length === 0
+			: tools.names.length === 0);
 	return (
 		<>
 			<p className="f toolsl" data-testid="call-tools">
-				{tools.from === "request"
-					? `tools: ${tools.definitions.length} defined in the request`
-					: `${TOOLS_FROM_TOOL_USE}: ${tools.names.length ? tools.names.join(", ") : "none"}`}
+				{noneInRequest
+					? "tools: none in the request"
+					: tools.from === "request"
+						? `tools: ${tools.definitions.length} defined in the request`
+						: `${TOOLS_FROM_TOOL_USE}: ${tools.names.length ? tools.names.join(", ") : "none"}`}
 			</p>
 			{tools.from === "request" && (
 				<ToolDefinitions definitions={tools.definitions} />
 			)}
 		</>
+	);
+}
+
+/** A call with no response blocks: still answering, or failed (its status and the error the API gave), or none. */
+function NoResponse(props: { call: CallDetail }) {
+	const { call } = props;
+	if (isLiveRow(call.row)) return <p className="f">answering…</p>;
+	const error = call.captured?.error ?? call.row.error;
+	if (call.row.state !== "failed" && !error)
+		return <p className="f">no response</p>;
+	const status = call.captured?.status;
+	return (
+		<p className="f callerr" data-testid="call-error">
+			failed{status === undefined ? "" : ` · status ${status}`}
+			{error ? ` · ${error}` : ""}
+		</p>
 	);
 }
 
@@ -239,7 +266,7 @@ function CallParameters(props: { call: CallDetail }) {
 		["provider", parameters.provider ?? "—"],
 		["max_tokens", parameters.maxTokens?.toString() ?? "—"],
 		["temperature", parameters.temperature?.toString() ?? "—"],
-		...requestParametersOf(parameters),
+		...(props.call.captured ? requestParametersOf(parameters) : []),
 		...(props.call.captured ? exchangeRowsOf(props.call.captured) : []),
 	];
 	return (

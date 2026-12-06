@@ -1,5 +1,6 @@
 // capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the person's
 // project, shows what it will write before it writes, and tells `doctor` what the hooks report.
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Project, type ProjectConfig } from "../project";
@@ -190,9 +191,11 @@ async function onAnswer(
 				"",
 				"nothing written: no yes. say yes on a terminal, or pass --yes once the person has agreed",
 			].join("\n"),
-			["gbench capture on --yes"],
+			["gbench capture on --dry-run"],
 		);
 	services.installHook();
+	// the bench makes the folder, with the user's inherited ACL, never the hook with a mode (D34c)
+	mkdirSync(sources.captureFolder, { recursive: true });
 	for (const change of plan.changes) change.apply();
 	return answerOf(
 		request,
@@ -291,18 +294,26 @@ export const Capture = {
 		);
 	},
 
-	/** doctor's capture state of one server (D12, D29): its project folder and its graphs' assistant ids. */
+	/**
+	 * doctor's capture state of one server (D12, D29): read only for a server that serves a graph of this folder's
+	 * `langgraph.json`; another project's server, wherever it listens, is not this folder's and reads `off`.
+	 */
 	stateOf(
 		folder: string,
-		projectFolder: string,
-		assistantIds: string[],
+		project: { folder: string; graphs: Array<{ id: string }> },
+		served: Array<{ graph_id: string; assistant_id: string }>,
 		home: string = homedir(),
 	): CaptureState {
-		return captureStateOf(
-			captureFolderOf(folder, home),
-			projectFolder,
-			assistantIds,
+		const own = served.filter((graph) =>
+			project.graphs.some((declared) => declared.id === graph.graph_id),
 		);
+		return own.length === 0
+			? { kind: "off" }
+			: captureStateOf(
+					captureFolderOf(folder, home),
+					project.folder,
+					own.map((graph) => graph.assistant_id),
+				);
 	},
 
 	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */

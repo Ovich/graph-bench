@@ -181,7 +181,11 @@ export function planOff(
 			lines: linesSetting(current, [NODE_OPTIONS_KEY, CAPTURE_DIR_KEY]).filter(
 				(line) => line.includes(CAPTURE_DIR_KEY) || hasNodeImport(line),
 			),
-			apply: () => writeFileSync(target.file, after),
+			// an env file the switch-on made and `off` has emptied goes with it
+			apply: () =>
+				after.trim() === ""
+					? unlinkSync(target.file)
+					: writeFileSync(target.file, after),
 		});
 	if (config.language === "python") {
 		const environment = sources.environmentOf(config.folder);

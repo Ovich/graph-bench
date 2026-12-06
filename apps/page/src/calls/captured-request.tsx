@@ -45,6 +45,9 @@ export function RequestNotCaptured() {
 	);
 }
 
+/** A captured request that carries no such parameter says so, never leaves the row out (US3). */
+const NOT_SET = "not set in the request";
+
 const compactOf = (value: unknown): string =>
 	typeof value === "string" ? value : JSON.stringify(value);
 
@@ -58,9 +61,14 @@ export function requestParametersOf(
 		["effort", parameters.effort],
 	];
 	return [
-		...own.filter(([, value]) => value !== undefined),
-		...Object.entries(parameters.otherParams ?? {}),
-	].map(([name, value]) => [name, compactOf(value)]);
+		...own.map(([name, value]): [string, string] => [
+			name,
+			value === undefined ? NOT_SET : compactOf(value),
+		]),
+		...Object.entries(parameters.otherParams ?? {}).map(
+			([name, value]): [string, string] => [name, compactOf(value)],
+		),
+	];
 }
 
 const headersOf = (headers: Record<string, string>) => (

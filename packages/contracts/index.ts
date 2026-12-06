@@ -815,6 +815,8 @@ export interface LabSummary {
 	match?: MatchVerdict;
 	/** A failed call's error, the lab opened with no baseline (call-labs §6). */
 	error?: string;
+	/** What the lab holds only approximately, when it does: `approximate: request not captured: …` (capture-hook#D9, US6). */
+	note?: string;
 	variantCount: number;
 	roundCount: number;
 }

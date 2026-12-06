@@ -107,6 +107,8 @@ test("on without a yes writes nothing and says how to answer", async () => {
 	expect(refused.exit).toBe(EXIT.refused);
 	expect(refused.text).toContain("NODE_OPTIONS=--import");
 	expect(refused.text).toContain("what capture does:");
+	// an agent passes --yes only on the person's word: it is never the next step offered
+	expect(refused.next.join(" ")).not.toContain("--yes");
 	expect(existsSync(join(project, ".env"))).toBe(false);
 	const yes = await ask(
 		["on"],
@@ -173,9 +175,8 @@ test("a Python server: the .pth in its environment and the folder line in the en
 	expect(on.text).toContain("found by .venv");
 	await ask(["off"], {}, services);
 	expect(existsSync(pth)).toBe(false);
-	expect(readFileSync(join(project, ".env"), "utf8")).not.toContain(
-		"GBENCH_CAPTURE_DIR",
-	);
+	// the env file `on` made, `off` emptied: it goes
+	expect(existsSync(join(project, ".env"))).toBe(false);
 });
 
 test("a Python server with no environment: nothing written, the .pth path and line printed", async () => {
@@ -238,4 +239,22 @@ test("no langgraph.json: refused, and a word other than on or off is refused", a
 	expect((await ask(["on"])).exit).toBe(EXIT.refused);
 	makeProject("js");
 	expect((await ask(["maybe"])).exit).toBe(EXIT.refused);
+});
+
+test("on makes the capture folder itself, and off removes an env file on left empty but keeps one that held other lines", async () => {
+	makeProject("js");
+	const on = await ask(["on"], { yes: true });
+	const folder = join(home, ".graph-bench", "projects");
+	expect(existsSync(folder)).toBe(true);
+	expect(existsSync(join(project, ".env"))).toBe(true);
+	expect(on.exit).toBe(EXIT.done);
+	await ask(["off"]);
+	expect(existsSync(join(project, ".env"))).toBe(false);
+	writeFileSync(join(project, ".env"), "KEEP=1\n");
+	await ask(["on"], { yes: true });
+	await ask(["off"]);
+	expect(readFileSync(join(project, ".env"), "utf8")).toBe("KEEP=1\n");
+	writeFileSync(join(project, ".env"), "");
+	await ask(["off"]);
+	expect(existsSync(join(project, ".env"))).toBe(true);
 });

@@ -19,7 +19,11 @@ import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { Project } from "../project";
 import { Records } from "../records";
-import { CALLS_NOT_SEEN_LINE, DOCTOR_CONNECT_TIMEOUT_MS } from "./consts";
+import {
+	CALLS_CAPTURED_LINE,
+	CALLS_NOT_SEEN_LINE,
+	DOCTOR_CONNECT_TIMEOUT_MS,
+} from "./consts";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
 
@@ -227,13 +231,7 @@ export async function doctor(
 				.map((row) => row.graphId),
 			...(differs ? { instanceSays: recorded.state } : {}),
 			...(finding.kind === "up" && projectConfig
-				? {
-						capture: Capture.stateOf(
-							folder,
-							projectConfig.folder,
-							finding.graphs.map((graph) => graph.assistant_id),
-						),
-					}
+				? { capture: Capture.stateOf(folder, projectConfig, finding.graphs) }
 				: {}),
 		};
 	});
@@ -413,7 +411,9 @@ export function doctorText(report: DoctorReport): string {
 	// calls#D20: always, after the servers
 	return [
 		...report.servers.map(serverLines),
-		CALLS_NOT_SEEN_LINE,
+		report.servers.some((server) => server.capture?.kind === "active")
+			? CALLS_CAPTURED_LINE
+			: CALLS_NOT_SEEN_LINE,
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,

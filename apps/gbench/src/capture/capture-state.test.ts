@@ -55,7 +55,7 @@ test("a load and no call yet is loaded; a call of another graph does not make it
 	expect(stateOf(other)).toEqual({ kind: "loaded" });
 });
 
-test("a bypass line says why; a call beats it", () => {
+test("a bypass line says why, and still shows beside a call that was captured (US7)", () => {
 	const bypass = line({
 		pid: 13,
 		type: "status",
@@ -76,7 +76,13 @@ test("a bypass line says why; a call beats it", () => {
 				],
 			}),
 		),
-	).toEqual({ kind: "active" });
+	).toEqual({ kind: "active", bypass: "model call through node:http" });
+	expect(
+		captureStateText({
+			kind: "active",
+			bypass: "model call through node:http",
+		}),
+	).toBe("capture active; bypass: model call through node:http");
 });
 
 test("no capture folder, a process of another folder, one that exited or died, or a load that installed nothing: off", () => {

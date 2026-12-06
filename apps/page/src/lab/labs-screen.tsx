@@ -152,6 +152,11 @@ function LabHead(props: {
 				{labStandingWordsOf(lab, props.openExperiment)} · spent{" "}
 				<span data-testid="lab-spent">{dollarsOf(lab.spent)}</span>
 			</span>
+			{lab.note && (
+				<div className="labnote" data-testid="lab-approximate">
+					{lab.note}
+				</div>
+			)}
 			{lab.error && (
 				<div className="labfailed" data-testid="lab-failed">
 					the call failed: {lab.error}; no baseline until a send succeeds

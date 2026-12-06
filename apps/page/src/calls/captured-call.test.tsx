@@ -7,6 +7,8 @@ import { CallView } from "./call-view";
 import { CaptureTag } from "./capture-tag";
 import {
 	capturedCall,
+	capturedCallWithoutTools,
+	failedCapturedCall,
 	hookOnlyCall,
 	notCapturedCall,
 } from "./captured-call.fixture";
@@ -49,7 +51,8 @@ test("the request's own parameters are rows of the parameters panel, absent ones
 		["top_p", "0.9"],
 		["stream", "true"],
 	]);
-	expect(requestParametersOf(notCapturedCall().parameters)).toEqual([]);
+	// the panel draws these rows for a captured call only
+	expect(htmlOf(notCapturedCall())).not.toContain("not set in the request");
 });
 
 test("a call the hook did not see says what its request lacks, and draws no definitions", () => {
@@ -75,4 +78,28 @@ test("on a Calls row the tag is quiet for not captured, the state of every call 
 	expect(onRow(undefined)).toBe("");
 	expect(onRow("captured")).toContain("captured");
 	expect(onRow("seen by the hook only")).toContain("seen by the hook only");
+});
+
+test("a captured request that set no tool_choice, thinking or effort says so, never leaves the rows out (US3)", () => {
+	const rows = requestParametersOf(capturedCallWithoutTools().parameters);
+	expect(rows).toEqual([
+		["tool_choice", "not set in the request"],
+		["thinking", "not set in the request"],
+		["effort", "not set in the request"],
+	]);
+});
+
+test("a captured call with no tools says none in the request, never the not-captured words (US3, US6)", () => {
+	const html = htmlOf(capturedCallWithoutTools());
+	expect(html).toContain("tools: none in the request");
+	expect(html).not.toContain("definitions not captured");
+	expect(htmlOf(notCapturedCall())).toContain("definitions not captured");
+});
+
+test("a failed captured call shows its status and the API's error where the response goes", () => {
+	const html = htmlOf(failedCapturedCall());
+	expect(html).toContain('data-testid="call-error"');
+	expect(html).toContain("status 400");
+	expect(html).toContain("max_tokens too large");
+	expect(html).not.toContain("no response");
 });

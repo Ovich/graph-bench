@@ -137,3 +137,46 @@ export function hookOnlyCall(): CallDetail {
 		capture: "seen by the hook only",
 	};
 }
+
+/** A captured call whose request set no tools, no tool_choice, no thinking, no effort. */
+export function capturedCallWithoutTools(): CallDetail {
+	const call = capturedCall();
+	const {
+		toolChoice: _choice,
+		thinking: _thinking,
+		effort: _effort,
+		otherParams: _other,
+		...parameters
+	} = call.parameters;
+	return {
+		...call,
+		parameters,
+		tools: { from: "tool_use", names: [] },
+	};
+}
+
+/** A captured call the API refused: status 400, its error, no response blocks. */
+export function failedCapturedCall(): CallDetail {
+	const call = capturedCall();
+	return {
+		...call,
+		row: {
+			...call.row,
+			state: "failed",
+			error: "invalid_request_error: max_tokens too large",
+		},
+		response: [],
+		captured: {
+			...call.captured!,
+			status: 400,
+			attempts: [
+				{
+					retry: 0,
+					status: 400,
+					sentAt: "2026-12-07T10:00:00.000Z",
+					tookMs: 90,
+				},
+			],
+		},
+	};
+}

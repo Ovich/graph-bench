@@ -247,3 +247,7 @@
 	margin: 0;
 	font-family: var(--mono);
 }
+.callerr {
+	color: var(--err);
+	overflow-wrap: anywhere;
+}
