@@ -4,8 +4,8 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { Records } from "../records";
+import { readClient } from "./client-reading";
 import type { ClientOut, ClientReading } from "./client-types";
-import { readClient } from "./index";
 
 type ClientContext = { records: Records };
 type RunRef = { graphId: string; name: string };
@@ -36,7 +36,7 @@ const oneLine = (value: unknown, most: number): string => {
 const clockOf = (iso: string | undefined): string =>
 	iso ? (iso.split("T")[1]?.slice(0, 8) ?? "—") : "—";
 
-function outLine(run: RunRef, row: ClientOut): string {
+function outLine(row: ClientOut): string {
 	const link = row.match
 		? `→ state write ${row.match.channel}@${row.match.step}`
 		: row.mismatch
@@ -79,7 +79,7 @@ function sectionsOf(
 			: ["  nothing recorded"]),
 		`OUT  ${shown.length === reading.out.length ? `${shown.length} events` : `${shown.length} of ${reading.out.length} events`}`,
 		...(shown.length
-			? shown.map((row) => outLine(run, row))
+			? shown.map((row) => outLine(row))
 			: ["  no custom stream events"]),
 		"output",
 		...(channels.length
@@ -272,7 +272,7 @@ export function showClientOut(
 	const body = JSON.stringify(row.payload, null, 2) ?? "null";
 	const cut = body.length > CLIENT_SHOW_CHARS;
 	const text = [
-		outLine(run, row).trim(),
+		outLine(row).trim(),
 		cut
 			? `${body.slice(0, CLIENT_SHOW_CHARS)}\n… cut: --json gives it whole`
 			: body,

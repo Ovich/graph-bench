@@ -42,7 +42,9 @@ for (const example of servedExamples) {
 			expect(calls[2]?.line).toContain("think");
 			expect(calls[3]?.line).toContain("write");
 			// one-design#D5: the trace lists calls and tools; its custom events are the Client's
-			expect(rows.filter((row) => row.line.includes("custom "))).toHaveLength(0);
+			expect(rows.filter((row) => row.line.includes("custom "))).toHaveLength(
+				0,
+			);
 			expect(shown.out).toContain("2 custom events → gbench show");
 
 			const usage = await session.gbench(

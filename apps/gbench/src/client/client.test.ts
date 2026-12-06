@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
-import { readClient } from ".";
+import { readClient } from "./client-reading";
 
 const RUN = { graphId: "agent", name: "r1" };
 
