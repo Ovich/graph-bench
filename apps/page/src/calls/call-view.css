@@ -192,3 +192,32 @@
 	color: var(--written);
 	font-size: 11.5px;
 }
+/* large-state#D12: tools line, the cached prefix's end, a repeated block, a fold, the reply's footer. */
+.toolsl {
+	margin: 6px 0;
+}
+.prefixend {
+	margin: 2px 0 8px;
+	font: 12px var(--sans);
+	color: var(--acc);
+	border-top: 2px solid var(--acc);
+	padding-top: 2px;
+}
+.same {
+	margin: 4px 0;
+}
+.showall {
+	font: 12px var(--sans);
+	color: var(--acc);
+	background: none;
+	border: none;
+	padding: 2px 0;
+	cursor: pointer;
+}
+.blockjson pre {
+	max-height: 520px;
+	overflow: auto;
+}
+.replyf {
+	margin: 8px 0 0;
+}

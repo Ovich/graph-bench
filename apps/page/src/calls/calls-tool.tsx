@@ -74,6 +74,13 @@ export function CallsTool(props: {
 		const row = ordered[at];
 		if (row) toggle(row);
 	});
+	// With a call open, j/k open the call they move to (US11, Calls QA #16).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a move of the selection is what opens.
+	useEffect(() => {
+		if (selected === null || props.openedNumber === undefined) return;
+		const number = ordered[selected]?.number;
+		if (number && number !== props.openedNumber) props.onOpen(number);
+	}, [selected]);
 
 	return (
 		<div className="calls-tool" data-testid="calls-tool">
@@ -336,7 +343,10 @@ function RowTags(props: { row: CallRow }) {
 			);
 		case "custom":
 			return (
-				<span className="tg">custom{row.name ? ` · ${row.name}` : ""}</span>
+				<span className="tg" data-testid="custom-kind">
+					custom · {row.customKind ?? row.name ?? "event"}
+					{row.events ? ` × ${row.events}` : ""}
+				</span>
 			);
 		default: {
 			const unknownKind: never = row.kind;

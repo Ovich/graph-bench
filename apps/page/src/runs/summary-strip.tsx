@@ -72,7 +72,10 @@ export function SummaryStrip(props: { run: RunDetail; failedCalls?: number }) {
 			</span>
 			<span>
 				<i>cache</i>
-				<b data-testid="run-cache-share">
+				<b
+					data-testid="run-cache-share"
+					title="cache read ÷ all input tokens (input_tokens, read and written included), over the run's model calls"
+				>
 					{run.readShare === null || run.readShare === undefined
 						? "—"
 						: `${percentOf(run.readShare)} read`}
