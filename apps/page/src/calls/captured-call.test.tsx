@@ -20,7 +20,7 @@ const htmlOf = (call: Parameters<typeof CallView>[0]["call"]) =>
 test("a captured call's header says captured, and its facts carry the answer's status and the SDK's retry", () => {
 	const html = htmlOf(capturedCall());
 	expect(html).toContain('data-testid="capture-tag"');
-	expect(html).toMatch(/tg cap captured[^>]*>captured</);
+	expect(html).toMatch(/tg cap captured[^>]*>exact</);
 	expect(html).toContain("status<b>200</b>");
 	expect(html).toContain("retries<b>1</b>");
 });
@@ -57,16 +57,16 @@ test("the request's own parameters are rows of the parameters panel, absent ones
 
 test("a call the hook did not see says what its request lacks, and draws no definitions", () => {
 	const html = htmlOf(notCapturedCall());
-	expect(html).toMatch(/tg cap uncaptured[^>]*>not captured</);
+	expect(html).toMatch(/tg cap uncaptured[^>]*>stream</);
 	expect(html).toContain(REQUEST_NOT_CAPTURED);
 	expect(html).not.toContain('data-testid="tool-definitions"');
 	expect(html).toContain("inferred from token counts");
 	expect(html).not.toContain("retries");
 });
 
-test("a call only the hook saw is tagged so, and is read like any captured call", () => {
+test("a call only the hook saw is exact, and is read like any captured call", () => {
 	const html = htmlOf(hookOnlyCall());
-	expect(html).toMatch(/tg cap hookonly[^>]*>seen by the hook only</);
+	expect(html).toMatch(/tg cap captured[^>]*>exact</);
 	expect(html).toContain('data-testid="tool-definitions"');
 	expect(html).not.toContain('data-testid="request-not-captured"');
 });
@@ -74,10 +74,9 @@ test("a call only the hook saw is tagged so, and is read like any captured call"
 test("on a Calls row the tag is quiet for not captured, the state of every call while capture is off", () => {
 	const onRow = (capture: Parameters<typeof CaptureTag>[0]["capture"]) =>
 		renderToStaticMarkup(<CaptureTag capture={capture} onRow />);
-	expect(onRow("not captured")).toBe("");
+	expect(onRow("stream")).toBe("");
 	expect(onRow(undefined)).toBe("");
-	expect(onRow("captured")).toContain("captured");
-	expect(onRow("seen by the hook only")).toContain("seen by the hook only");
+	expect(onRow("exact")).toContain("exact");
 });
 
 test("a captured request that set no tool_choice, thinking or effort says so, never leaves the rows out (US3)", () => {

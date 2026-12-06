@@ -27,11 +27,20 @@ const isFields = (value: unknown): value is Fields =>
 const numberOf = (value: unknown): number | undefined =>
 	typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
+/** Whether the hook saw a model call: the join of the stream's calls to the captured ones. */
+export type CaptureJoin = "captured" | "not captured" | "seen by the hook only";
+
+/** Where a read call comes from, as every answer says it (field-017#D7): a captured record, the stream, or the state. */
+export function captureOf(read: ReadCall): CallCapture {
+	if (read.joined !== "not captured") return "exact";
+	return read.record.source === "state" ? "state" : "stream";
+}
+
 /** One call of a run as read: the record the readers share, and what the hook added to it. */
 export interface ReadCall {
 	record: CallRecord;
-	/** A model call's capture; absent for a tool or a custom row. */
-	capture?: CallCapture;
+	/** How a model call joined the hook's records (capture-hook#D8); absent for a tool or a custom row. */
+	joined?: CaptureJoin;
 	captured?: CapturedCall;
 	request?: CapturedRequest;
 }
@@ -210,11 +219,11 @@ export function readCallsOf(
 		if (record.kind !== "model") return { record };
 		const captured =
 			record.n === undefined ? undefined : capturedByN.get(record.n);
-		if (!captured) return { record, capture: "not captured" };
+		if (!captured) return { record, joined: "not captured" };
 		const derived = derivedOf(captured.last);
 		return {
 			record: overlayOf(record, derived),
-			capture: "captured",
+			joined: "captured",
 			captured,
 			request: derived.request,
 		};
@@ -234,7 +243,7 @@ export function readCallsOf(
 					seq: lastSeq + index + 1,
 					run: held,
 				}),
-				capture: "seen by the hook only",
+				joined: "seen by the hook only",
 				captured,
 				request: derived.request,
 			};

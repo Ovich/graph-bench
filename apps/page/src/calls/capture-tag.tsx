@@ -3,18 +3,17 @@
 import type { CallCapture } from "@graph-bench/contracts";
 
 const TONE_OF: Record<CallCapture, string> = {
-	captured: "captured",
-	"not captured": "uncaptured",
-	"seen by the hook only": "hookonly",
+	exact: "captured",
+	stream: "uncaptured",
+	state: "uncaptured",
 };
 
 const TITLE_OF: Record<CallCapture, string> = {
-	captured:
+	exact:
 		"the request and the response are the bytes that went, as the hook saw them",
-	"not captured":
+	stream:
 		"only what the run's stream carries: the request's tools, tool_choice and thinking are not known",
-	"seen by the hook only":
-		"the hook saw this call; no call of the run's stream matches it",
+	state: "only what the run's state carries: no request",
 };
 
 /** `onRow`: a Calls row keeps quiet about `not captured`, the state of every call while capture is off. */
@@ -23,7 +22,7 @@ export function CaptureTag(props: {
 	onRow?: boolean;
 }) {
 	const { capture } = props;
-	if (!capture || (props.onRow && capture === "not captured")) return null;
+	if (!capture || (props.onRow && capture !== "exact")) return null;
 	return (
 		<span
 			className={`tg cap ${TONE_OF[capture]}`}

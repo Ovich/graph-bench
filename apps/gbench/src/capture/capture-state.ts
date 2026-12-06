@@ -2,6 +2,7 @@
 // the capture folder (FORMAT.md): no database, no mapping of the server's pid to the hook's.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import type { ServerCaptureState } from "@graph-bench/contracts";
 
 export type CaptureState =
 	/** `bypass`: a call the hook cannot capture was seen too (US7), said beside active. */
@@ -22,6 +23,22 @@ export function captureStateText(state: CaptureState): string {
 			return `capture bypass: ${state.reason}`;
 		case "off":
 			return "capture off";
+	}
+}
+
+/** A state as the page's server list carries it (field-017#D8): the kind, and the bypass reason when there is one. */
+export function captureFieldsOf(state: CaptureState): {
+	capture: ServerCaptureState;
+	captureReason: string | null;
+} {
+	switch (state.kind) {
+		case "active":
+			return { capture: "active", captureReason: state.bypass ?? null };
+		case "bypass":
+			return { capture: "bypass", captureReason: state.reason };
+		case "loaded":
+		case "off":
+			return { capture: state.kind, captureReason: null };
 	}
 }
 
