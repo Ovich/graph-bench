@@ -13,6 +13,7 @@ import {
 import { Calls } from "../calls";
 import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
+import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { Records, RecordsTooNew } from "../records";
 import { GBENCH_VERSION } from "../version";
 import { writeCaptureHookFiles } from "./capture-hook-files";
@@ -363,6 +364,8 @@ export function serveInstance(canonical: string): void {
 		authHeader: process.env[AUTH_ENV] || undefined,
 		records: Records.open(canonical, { clock }),
 	};
+	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
+	repairUnreadableFolder(verbContext.records.project.captureFolder);
 	const captureIntake = Calls.captured.startIntake(verbContext.records, {
 		folder: verbContext.records.project.captureFolder,
 		clock,

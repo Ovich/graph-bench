@@ -3,6 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { Project, type ProjectConfig } from "../project";
 import {
 	type CapturePlan,
@@ -196,6 +197,7 @@ async function onAnswer(
 	services.installHook();
 	// the bench makes the folder, with the user's inherited ACL, never the hook with a mode (D34c)
 	mkdirSync(sources.captureFolder, { recursive: true });
+	repairUnreadableFolder(sources.captureFolder);
 	for (const change of plan.changes) change.apply();
 	return answerOf(
 		request,

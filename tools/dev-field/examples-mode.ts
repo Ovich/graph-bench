@@ -93,14 +93,6 @@ export async function examplesServices(
 				startedAt: new Date().toISOString(),
 			}),
 		);
-	const captureFolder = join(
-		devHome,
-		"home",
-		".graph-bench",
-		"projects",
-		folderHash(project),
-		"capture",
-	);
 	const stubUrl = `http://127.0.0.1:${stub}`;
 	const venv = pythonEnvironment(repo);
 	const gbench = (...args: string[]) =>
@@ -129,20 +121,6 @@ export async function examplesServices(
 	void (async () => {
 		await waitForUrl(`http://127.0.0.1:${py}/ok`, 120_000);
 		await waitForUrl(`http://127.0.0.1:${instance}/`, 60_000);
-		// `capture on` made the capture folder before the instance cut its project folder to the owner (Windows, an ACL
-		// that is not inherited), which left the new folder with no access at all: give it back to the owner.
-		if (process.platform === "win32")
-			Bun.spawnSync(
-				[
-					"icacls",
-					captureFolder,
-					"/grant",
-					`${userInfo().username}:(OI)(CI)F`,
-					"/T",
-					"/C",
-				],
-				{ stdout: "ignore", stderr: "ignore", windowsHide: true },
-			);
 		Bun.spawn(
 			[
 				process.execPath,
