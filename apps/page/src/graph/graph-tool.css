@@ -413,3 +413,14 @@
 .graph-dev > .graph-tool {
 	flex: 1;
 }
+@media (min-width: 1280px) {
+	/* The title line and the bar take their height, the two panes the rest: the playback stays at the canvas's foot, in view. */
+	.dev-tool.graph-dev {
+		height: 100%;
+		min-height: 0;
+	}
+	.graph-dev > .graph-tool {
+		height: auto;
+		min-height: 0;
+	}
+}
