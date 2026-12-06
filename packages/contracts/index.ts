@@ -338,6 +338,50 @@ export interface CallRow {
 	/** A custom row's events folded into it, when more than one (large-state#D6). */
 	events?: number;
 	source: CallSource;
+	/** A model call's capture (capture-hook#D8): whether the hook saw it; absent for a tool or a custom row. */
+	capture?: CallCapture;
+}
+
+/**
+ * Whether the capture hook saw a model call (capture-hook#D8, US3, US4): `captured` its request and response are the
+ * bytes that went; `not captured` only what the stream carries; `seen by the hook only` no stream call matches it.
+ */
+export type CallCapture = "captured" | "not captured" | "seen by the hook only";
+
+/** What `show` and the page say of a call the hook did not see (US6). */
+export const REQUEST_NOT_CAPTURED =
+	"request not captured: tools, tool_choice, thinking unknown";
+
+/** One attempt of a captured call: the SDK's retry sends the request again, each attempt its own. */
+export interface CapturedAttempt {
+	/** 0 for the first send, the SDK's `x-stainless-retry-count`. */
+	retry: number;
+	status?: number;
+	error?: string;
+	sentAt: string;
+	tookMs?: number;
+}
+
+/** What the hook saw of a call beyond its request and response (capture-hook#D4, D24). */
+export interface CapturedCallFacts {
+	host: string;
+	path: string;
+	/** The last attempt's status, the one that answered. */
+	status?: number;
+	/** Every attempt, the first first; more than one means the SDK retried. */
+	attempts: CapturedAttempt[];
+	sentAt: string;
+	/** Sent → first byte of the last attempt. */
+	firstByteMs?: number;
+	/** Sent → done of the last attempt. */
+	tookMs?: number;
+	/** LangGraph's task id, for display only (capture-hook#D23). */
+	taskId?: string;
+	/** `incomplete` when the hook's `done` never came, or the attempt's error. */
+	error?: string;
+	/** Headers after the hook's allowlist: every other value is `[redacted]`. */
+	requestHeaders: Record<string, string>;
+	responseHeaders: Record<string, string>;
 }
 
 /**
@@ -379,8 +423,15 @@ export interface CallParameters {
 	maxTokens?: number;
 	/** Absent when not set: the page reads `—`. */
 	temperature?: number;
-	/** `tools`, `tool_choice`, `thinking or effort`. */
+	/** `tools`, `tool_choice`, `thinking or effort`; empty for a captured call, which carries them. */
 	notInStream: string[];
+	/** A captured call's request fields (capture-hook#D8): as sent, absent when the request did not set them. */
+	toolChoice?: unknown;
+	thinking?: unknown;
+	/** `output_config.effort`. */
+	effort?: string;
+	/** Every other top-level request key beside `model`, `max_tokens`, `temperature`, `system`, `messages`, `tools`, `tool_choice`, `thinking`, `output_config`: `top_p`, `stop_sequences`, `stream`, `metadata`… */
+	otherParams?: Record<string, unknown>;
 }
 
 /** The timing stored whole, ms from the run's start (calls#D16). */
@@ -419,6 +470,10 @@ export interface CallDetail {
 	outputFrom?: Usage["outputFrom"];
 	/** The labs opened from this call, with their match verdict (call-labs#D25, #D27); composed by `instance/`. */
 	labs?: CallLab[];
+	/** Whether the hook saw this call (capture-hook#D8). */
+	capture: CallCapture;
+	/** What the hook saw beyond request and response; present when `capture` is not `not captured`. */
+	captured?: CapturedCallFacts;
 }
 
 // The calls' rules, decided once (calls plan §9): every reader of a row asks these, never its kind or state strings.

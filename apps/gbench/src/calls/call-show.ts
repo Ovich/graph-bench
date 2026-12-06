@@ -9,6 +9,7 @@ import {
 	isFailedModelCall,
 	isLiveRow,
 	isModelCall,
+	REQUEST_NOT_CAPTURED,
 	TOOLS_FROM_TOOL_USE,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
@@ -32,6 +33,7 @@ import {
 	SHOW_CHARS_DEFAULT,
 } from "./consts";
 import { type ContextDiffAgainst, contextDiffAnswer } from "./context-diff";
+import { type ReadCall, readCallsOf } from "./read-calls";
 
 export interface ShowOptions {
 	read?: string;
@@ -78,6 +80,10 @@ function rowLine(row: CallRow): string {
 				msOf(row.tookMs),
 				`in ${tokensOf(row.inputTokens)} / out ${tokensOf(row.outputTokens)}`,
 				...row.tags,
+				...(row.capture === "captured" ||
+				row.capture === "seen by the hook only"
+					? [row.capture]
+					: []),
 				...(isLiveRow(row) ? ["answering…"] : []),
 				...(row.error ? [`failed: ${oneLine(row.error, PREVIEW_CHARS)}`] : []),
 			].join("  ");
@@ -186,7 +192,7 @@ export function runCallsPart(
 	run: RunRow,
 	facts?: RunFacts,
 ): RunCallsPart {
-	const rows = rowsOf(run, context.records.calls.of(run), facts);
+	const rows = rowsOf(run, readCallsOf(context.records, run), facts);
 	const note = outsideNote(run, rows);
 	if (rows.length === 0) return { ...note, rows };
 	const target = rows.find(isFailedModelCall) ?? rows.find(isModelCall);
@@ -231,7 +237,16 @@ function parametersLine(detail: CallDetail): string {
 		...(p.provider ? [`provider ${p.provider}`] : []),
 		`max_tokens ${p.maxTokens ?? "—"}`,
 		`temperature ${p.temperature ?? "—"}`,
-		`· not in the stream: ${NOT_IN_STREAM.join(", ")}`,
+		...(detail.capture === "not captured"
+			? [`· not in the stream: ${NOT_IN_STREAM.join(", ")}`]
+			: [
+					`tool_choice ${p.toolChoice === undefined ? "—" : JSON.stringify(p.toolChoice)}`,
+					`thinking ${p.thinking === undefined ? "—" : JSON.stringify(p.thinking)}`,
+					`effort ${p.effort ?? "—"}`,
+					...Object.entries(p.otherParams ?? {}).map(
+						([key, value]) => `${key} ${JSON.stringify(value)}`,
+					),
+				]),
 	].join("  ");
 }
 
@@ -253,8 +268,47 @@ function headerLine(
 		`stop ${detail.stopReason ?? "—"}`,
 		...cacheAndCostOf(detail, costText),
 		row.state,
+		detail.capture,
 		...(row.error ? [`error: ${row.error}`] : []),
 	].join("  ");
+}
+
+/** What the hook saw of the call besides its bytes: where it went, how it ended, whether the SDK retried. */
+function capturedLine(detail: CallDetail): string[] {
+	const seen = detail.captured;
+	if (!seen) return [];
+	const retries = seen.attempts.length - 1;
+	return [
+		[
+			`captured: POST ${seen.host}${seen.path}`,
+			`status ${seen.status ?? "—"}`,
+			`first byte ${msOf(seen.firstByteMs)}`,
+			`took ${msOf(seen.tookMs)}`,
+			`retries ${retries}${retries > 0 ? ` (${seen.attempts.map((attempt) => attempt.status ?? attempt.error ?? "—").join(", ")})` : ""}`,
+			...(seen.taskId ? [`task ${seen.taskId}`] : []),
+			...(seen.error ? [`hook: ${seen.error}`] : []),
+		].join("  "),
+	];
+}
+
+/** The request's tools as blocks to show, cut and read like any block (`tools[0]`); the API's order puts them first. */
+function toolBlocksOf(tools: CallTools): Block[] {
+	if (tools.from !== "request") return [];
+	return tools.definitions.map((definition, index) => {
+		const text = JSON.stringify(definition, null, 2);
+		const marked =
+			typeof definition === "object" &&
+			definition !== null &&
+			"cache_control" in definition;
+		return {
+			address: `tools[${index}]`,
+			role: "system" as const,
+			type: "json" as const,
+			chars: text.length,
+			cacheControl: marked,
+			text,
+		};
+	});
 }
 
 /** cost-cache#D18: `cache read <r>`, `cache written <w>` with its split, `cost $<x>` or its why; absent without facts. */
@@ -287,6 +341,9 @@ function cacheAndCostOf(
 function callJsonOf(detail: CallDetail): Record<string, unknown> {
 	return {
 		row: detail.row,
+		capture: detail.capture,
+		captured: detail.captured ?? null,
+		tools: detail.tools,
 		parameters: detail.parameters,
 		timing: detail.timing,
 		context: detail.context,
@@ -312,7 +369,7 @@ function readAt(value: unknown, path: string): unknown {
 interface ShownCall {
 	context: CallsContext;
 	run: RunRow;
-	call: CallRecord;
+	read: ReadCall;
 	address: string;
 	options: ShowOptions;
 }
@@ -320,11 +377,12 @@ interface ShownCall {
 function callAnswer({
 	context,
 	run,
-	call,
+	read,
 	address,
 	options,
 }: ShownCall): VerbAnswer {
-	const detail = detailOf(run, call, options.facts);
+	const call = read.record;
+	const detail = detailOf(run, read, options.facts);
 	const costText = options.facts?.get(callNumberOf(call.n ?? 0))?.costText;
 	const runAddress = `${run.graphId}/${run.name}`;
 	if (options.read) {
@@ -356,7 +414,8 @@ function callAnswer({
 	}
 	const budget =
 		(options.max ?? SHOW_CHARS_DEFAULT / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
-	const blocks = [...detail.context, ...detail.response];
+	const toolBlocks = toolBlocksOf(detail.tools);
+	const blocks = [...toolBlocks, ...detail.context, ...detail.response];
 	// T8: the frame (header, parameters, each block's header and cut line, the address) taken out first, so the
 	// default line cap never drops a block the call form has budgeted
 	const frame =
@@ -383,15 +442,18 @@ function callAnswer({
 		];
 	};
 	const contextLines =
-		call.source === "state"
-			? ["context: the request is not in the run's state"]
+		detail.capture === "not captured" && call.source === "state"
+			? ["context: the request is not in the run's state", REQUEST_NOT_CAPTURED]
 			: [
 					"context:",
+					...(detail.capture === "not captured" ? [REQUEST_NOT_CAPTURED] : []),
 					toolsLine(detail.tools),
+					...toolBlocks.flatMap(blockLines),
 					...detail.context.flatMap(blockLines),
 				];
 	const text = [
 		headerLine(address, detail, costText),
+		...capturedLine(detail),
 		parametersLine(detail),
 		...contextLines,
 		"response:",
@@ -399,11 +461,14 @@ function callAnswer({
 			? detail.response.flatMap(blockLines)
 			: [`  ${isLiveRow(call) ? "still answering" : "no answer"}`]),
 	].join("\n");
-	const nextCall = context.records.calls.get(run, (call.n ?? 0) + 1);
+	const nextCall = readCallsOf(context.records, run).find(
+		(each) =>
+			each.record.kind === "model" && each.record.n === (call.n ?? 0) + 1,
+	);
 	const next = [
 		...(cuts[0] ? [showLineOf(cuts[0])] : []),
-		nextCall?.n
-			? showLineOf(`${runAddress}/${callNumberOf(nextCall.n)}`)
+		nextCall?.record.n
+			? showLineOf(`${runAddress}/${callNumberOf(nextCall.record.n)}`)
 			: showLineOf(runAddress),
 	];
 	return aboutAddress(
@@ -417,9 +482,13 @@ function callAnswer({
 }
 
 function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
-	const { context, run, call, address, options } = shown;
-	const detail = detailOf(run, call, options.facts);
-	const blocks = [...detail.context, ...detail.response];
+	const { context, run, read, address, options } = shown;
+	const detail = detailOf(run, read, options.facts);
+	const blocks = [
+		...toolBlocksOf(detail.tools),
+		...detail.context,
+		...detail.response,
+	];
 	const block = blocks.find((each) => each.address === blockAddress);
 	if (!block)
 		return refused(
@@ -484,21 +553,30 @@ export function showCallForm(
 ): VerbAnswer {
 	const runAddress = `${run.graphId}/${run.name}`;
 	const parsed = callPartOf(part);
-	const calls = context.records.calls.of(run).filter(isModelCall);
-	const numbers = calls.flatMap((call) =>
-		call.n === undefined ? [] : [call.n],
+	const calls = readCallsOf(context.records, run).filter((each) =>
+		isModelCall(each.record),
+	);
+	const numbers = calls.flatMap((each) =>
+		each.record.n === undefined ? [] : [each.record.n],
 	);
 	const n = /^\d+$/.test(parsed.call) ? Number(parsed.call) : undefined;
-	const call = n === undefined ? undefined : calls.find((each) => each.n === n);
-	if (!call) {
+	const read =
+		n === undefined ? undefined : calls.find((each) => each.record.n === n);
+	if (!read) {
 		const has = numbers.length
 			? `${runAddress} has calls ${callNumberOf(Math.min(...numbers))}–${callNumberOf(Math.max(...numbers))}`
 			: `${runAddress} has no model call`;
 		return refused(context, "show", has, [showLineOf(runAddress)]);
 	}
-	const address = `${runAddress}/${callNumberOf(call.n ?? 0)}`;
+	const address = `${runAddress}/${callNumberOf(read.record.n ?? 0)}`;
 	if (options.contextDiff)
-		return contextDiffAnswer(context, run, call, address, options.contextDiff);
-	const shown = { context, run, call, address, options };
+		return contextDiffAnswer(
+			context,
+			run,
+			read.record,
+			address,
+			options.contextDiff,
+		);
+	const shown = { context, run, read, address, options };
 	return parsed.block ? blockAnswer(shown, parsed.block) : callAnswer(shown);
 }

@@ -1,0 +1,240 @@
+// A run's calls as the readers read them (capture-hook#D8): the stream's calls, each laid over by what the hook captured of
+// it (the request as sent, the response as received, the usage the API reported), then the calls only the hook saw. Every
+// reader (show, the read API, cost, cache, labs) reads a call through here, so a captured call is read first and a stream
+// call second, and nothing else knows how the two were joined.
+import type { CallCapture } from "@graph-bench/contracts";
+import type { Part } from "@graph-bench/langgraph";
+import type {
+	CallRecord,
+	CapturedCallRecord,
+	Records,
+	RunRow,
+} from "../records";
+import { pathOfNamespace } from "./call-fold";
+import { type CapturedCall, joinedCallsOf } from "./captured-join";
+import { capturedReplyOf } from "./captured-reply";
+import {
+	type CapturedRequest,
+	capturedRequestOf,
+	partOfBlock,
+} from "./captured-request";
+
+type Fields = Record<string, unknown>;
+
+const isFields = (value: unknown): value is Fields =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+const numberOf = (value: unknown): number | undefined =>
+	typeof value === "number" && Number.isFinite(value) ? value : undefined;
+
+/** One call of a run as read: the record the readers share, and what the hook added to it. */
+export interface ReadCall {
+	record: CallRecord;
+	/** A model call's capture; absent for a tool or a custom row. */
+	capture?: CallCapture;
+	captured?: CapturedCall;
+	request?: CapturedRequest;
+}
+
+/** What a captured call's bytes say, read once: its request, and its answer as a stored response and usage. */
+interface Derived {
+	request?: CapturedRequest;
+	response?: { role: "assistant"; parts: Part[]; stopReason?: string | null };
+	/** The API's own usage, as the answer carried it. */
+	apiUsage?: Fields;
+	error?: string;
+}
+
+const DERIVED_KEPT_MOST = 500;
+const derivedByCall = new Map<string, Derived>();
+
+function derivedOf(call: CapturedCallRecord): Derived {
+	const key = `${call.id}|${call.doneAt ?? ""}|${call.responseBody?.length ?? 0}|${call.requestBody?.length ?? 0}`;
+	const kept = derivedByCall.get(key);
+	if (kept) return kept;
+	const reply = capturedReplyOf(call);
+	const message = isFields(reply.message) ? reply.message : undefined;
+	const derived: Derived = {
+		request: capturedRequestOf(call),
+		...(message
+			? {
+					response: {
+						role: "assistant" as const,
+						parts: (Array.isArray(message.content) ? message.content : []).map(
+							partOfBlock,
+						),
+						stopReason:
+							typeof message.stop_reason === "string"
+								? message.stop_reason
+								: null,
+					},
+				}
+			: {}),
+		...(isFields(reply.usage) ? { apiUsage: reply.usage } : {}),
+		...(reply.error
+			? { error: `${reply.error.type}: ${reply.error.message}` }
+			: {}),
+	};
+	if (derivedByCall.size >= DERIVED_KEPT_MOST)
+		derivedByCall.delete(derivedByCall.keys().next().value as string);
+	derivedByCall.set(key, derived);
+	return derived;
+}
+
+/** The API's usage in the stream's own words (`usage_metadata`), so cost and cache read it as they read any call's. */
+function streamUsageOf(apiUsage: Fields): Fields {
+	const read = numberOf(apiUsage.cache_read_input_tokens) ?? 0;
+	const written = numberOf(apiUsage.cache_creation_input_tokens) ?? 0;
+	return {
+		input_tokens: (numberOf(apiUsage.input_tokens) ?? 0) + read + written,
+		output_tokens: numberOf(apiUsage.output_tokens) ?? 0,
+		input_token_details: { cache_read: read, cache_creation: written },
+	};
+}
+
+const msBetween = (from: string, to: string | undefined): number | undefined =>
+	to === undefined ? undefined : Date.parse(to) - Date.parse(from);
+
+/** What failed the call: the API's error in the reply, a status the API refused with, or the hook's own note. */
+function failureOf(
+	call: CapturedCallRecord,
+	derived: Derived,
+): string | undefined {
+	if (derived.error) return derived.error;
+	if (call.status !== undefined && call.status >= 400)
+		return `the API answered ${call.status}`;
+	return call.error;
+}
+
+function overlayOf(base: CallRecord, derived: Derived): CallRecord {
+	const { request } = derived;
+	const params = (isFields(base.params) ? base.params : {}) as Fields;
+	return {
+		...base,
+		...(request?.model ? { model: request.model } : {}),
+		params: {
+			...params,
+			...(request?.model ? { model: request.model } : {}),
+			...(request?.maxTokens === undefined
+				? {}
+				: { maxTokens: request.maxTokens }),
+			...(request?.temperature === undefined
+				? {}
+				: { temperature: request.temperature }),
+		},
+		...(request ? { context: request.messages } : {}),
+		...(derived.response ? { response: derived.response } : {}),
+		...(derived.apiUsage
+			? {
+					usage: streamUsageOf(derived.apiUsage),
+					responseUsage: derived.apiUsage,
+				}
+			: {}),
+	};
+}
+
+/** A call only the hook saw: a model call of the run, numbered after the stream's. */
+function hookOnlyRecordOf(
+	captured: CapturedCall,
+	derived: Derived,
+	where: { n: number; seq: number; run: RunRow | undefined },
+): CallRecord {
+	const call = captured.last;
+	const failure = failureOf(call, derived);
+	const runStart = where.run?.startedAt ?? call.startedAt;
+	const sentMs = msBetween(runStart, call.startedAt);
+	const request = derived.request;
+	return {
+		seq: where.seq,
+		kind: "model",
+		n: where.n,
+		node: call.node ?? "—",
+		path: pathOfNamespace([call.checkpointNs ?? ""]).length
+			? pathOfNamespace([call.checkpointNs ?? ""])
+			: [call.node ?? "—"],
+		step: call.step ?? 0,
+		...(request?.model ? { model: request.model } : {}),
+		params: {
+			...(request?.model ? { model: request.model } : {}),
+			...(request?.maxTokens === undefined
+				? {}
+				: { maxTokens: request.maxTokens }),
+			...(request?.temperature === undefined
+				? {}
+				: { temperature: request.temperature }),
+		},
+		context: request?.messages ?? [],
+		...(derived.response ? { response: derived.response } : {}),
+		...(derived.apiUsage
+			? {
+					usage: streamUsageOf(derived.apiUsage),
+					responseUsage: derived.apiUsage,
+				}
+			: {}),
+		...(sentMs === undefined ? {} : { sentMs }),
+		...(sentMs !== undefined && call.firstByteAt
+			? {
+					firstContentMs:
+						sentMs + (msBetween(call.startedAt, call.firstByteAt) ?? 0),
+				}
+			: {}),
+		...(sentMs !== undefined && call.doneAt
+			? { endedMs: sentMs + (msBetween(call.startedAt, call.doneAt) ?? 0) }
+			: {}),
+		state: failure ? "failed" : "ended",
+		...(failure ? { error: failure } : {}),
+		source: "live",
+	};
+}
+
+/** The run's records, in run order, each model call as read; the calls only the hook saw follow, numbered on from the stream's. */
+export function readCallsOf(
+	records: Records,
+	run: { graphId: string; name: string },
+): ReadCall[] {
+	const held = records.runs.get(run);
+	// capture off, the common case: no query for captured bodies, the stream's calls as they are
+	const joined =
+		records.captured.count() === 0 ? [] : joinedCallsOf(records, run);
+	const capturedByN = new Map(
+		joined.flatMap((call) =>
+			call.streamN !== undefined && call.captured
+				? [[call.streamN, call.captured] as const]
+				: [],
+		),
+	);
+	const streamCalls = records.calls.of(run);
+	const read = streamCalls.map((record): ReadCall => {
+		if (record.kind !== "model") return { record };
+		const captured =
+			record.n === undefined ? undefined : capturedByN.get(record.n);
+		if (!captured) return { record, capture: "not captured" };
+		const derived = derivedOf(captured.last);
+		return {
+			record: overlayOf(record, derived),
+			capture: "captured",
+			captured,
+			request: derived.request,
+		};
+	});
+	const lastSeq = Math.max(0, ...streamCalls.map((call) => call.seq));
+	const lastNumber = Math.max(0, ...streamCalls.map((call) => call.n ?? 0));
+	const hookOnly = joined.flatMap((call) =>
+		call.streamN === undefined && call.captured ? [call.captured] : [],
+	);
+	return [
+		...read,
+		...hookOnly.map((captured, index): ReadCall => {
+			const derived = derivedOf(captured.last);
+			return {
+				record: hookOnlyRecordOf(captured, derived, {
+					n: lastNumber + index + 1,
+					seq: lastSeq + index + 1,
+					run: held,
+				}),
+				capture: "seen by the hook only",
+				captured,
+				request: derived.request,
+			};
+		}),
+	];
+}

@@ -3,6 +3,7 @@
 import {
 	type Block,
 	type CachedPrefixEnd,
+	type CallCapture,
 	type CallCost,
 	type CallDetail,
 	type CallParameters,
@@ -23,7 +24,9 @@ import {
 } from "@graph-bench/langgraph";
 import type { CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
+import { capturedFactsOf } from "./captured-facts";
 import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
+import { type ReadCall, readCallsOf } from "./read-calls";
 
 type Fields = Record<string, unknown>;
 const fieldsOf = (value: unknown): Fields =>
@@ -196,6 +199,7 @@ export function rowOf(
 	run: CallsRun & { startedAt: string },
 	call: CallRecord,
 	facts?: RunFacts,
+	capture?: CallCapture,
 ): CallRow {
 	const found = factsFor(call, facts);
 	const usage = fieldsOf(call.usage);
@@ -238,6 +242,7 @@ export function rowOf(
 			? { customKind: customKindOf(call.response) }
 			: {}),
 		source: call.source,
+		...(capture ? { capture } : {}),
 		...(found
 			? {
 					read: found.read,
@@ -250,7 +255,8 @@ export function rowOf(
 	};
 }
 
-function parametersOf(call: CallRecord): CallParameters {
+function parametersOf(read: ReadCall): CallParameters {
+	const call = read.record;
 	const params = fieldsOf(call.params);
 	const text = (key: string) =>
 		typeof params[key] === "string" ? (params[key] as string) : undefined;
@@ -263,15 +269,17 @@ function parametersOf(call: CallRecord): CallParameters {
 		...(provider ? { provider } : {}),
 		...(maxTokens === undefined ? {} : { maxTokens }),
 		...(temperature === undefined ? {} : { temperature }),
-		notInStream: NOT_IN_STREAM,
+		notInStream: read.request ? [] : NOT_IN_STREAM,
+		...(read.request?.parameters ?? {}),
 	};
 }
 
 export function detailOf(
 	run: CallsRun & { startedAt: string },
-	call: CallRecord,
+	read: ReadCall,
 	facts?: RunFacts,
 ): CallDetail {
+	const call = read.record;
 	const found = factsFor(call, facts);
 	const response = replyOf(call);
 	const messages = Array.isArray(call.context)
@@ -280,11 +288,13 @@ export function detailOf(
 	const context = contextBlocksOf(messages);
 	const cachedPrefixEnd = cachedPrefixEndOf(call, context);
 	return {
-		row: rowOf(run, call, facts),
-		parameters: parametersOf(call),
+		row: rowOf(run, call, facts, read.capture),
+		parameters: parametersOf(read),
 		context,
 		response: responseBlocksOf(response),
-		tools: toolsOf(messages, response),
+		tools: read.request?.tools
+			? { from: "request", definitions: read.request.tools }
+			: toolsOf(messages, response),
 		...(cachedPrefixEnd ? { cachedPrefixEnd } : {}),
 		timing: {
 			...(call.sentMs === undefined ? {} : { sentMs: call.sentMs }),
@@ -308,6 +318,8 @@ export function detailOf(
 			? {}
 			: { responseUsage: call.responseUsage }),
 		outputFrom: ChatUsage.of(call.usage, call.responseUsage).outputFrom,
+		capture: read.capture ?? "not captured",
+		...(read.captured ? { captured: capturedFactsOf(read.captured) } : {}),
 		...(found
 			? {
 					split: found.split,
@@ -332,8 +344,12 @@ export function callCountsOf(
 	run: CallsRun,
 ): { calls: number; tools: number } {
 	const counts = context.records.calls.countsOf(run);
-	const toolUses = context.records.calls
-		.of(run)
+	const reads = readCallsOf(context.records, run);
+	const hookOnly = reads.filter(
+		(read) => read.capture === "seen by the hook only",
+	).length;
+	const toolUses = reads
+		.map((read) => read.record)
 		.filter(isModelCall)
 		.reduce(
 			(sum, call) =>
@@ -342,7 +358,10 @@ export function callCountsOf(
 					.length ?? 0),
 			0,
 		);
-	return { calls: counts.calls, tools: Math.max(counts.tools, toolUses) };
+	return {
+		calls: counts.calls + hookOnly,
+		tools: Math.max(counts.tools, toolUses),
+	};
 }
 
 /**
@@ -450,14 +469,17 @@ function customRowOf(
 /** A run's rows in run order, consecutive custom events folded (large-state#D6). */
 export function rowsOf(
 	run: CallsRun & { startedAt: string },
-	calls: CallRecord[],
+	reads: ReadCall[],
 	facts?: RunFacts,
 ): CallRow[] {
-	return customRunsOf(calls).map((events) => {
+	const captureOf = new Map(
+		reads.map((read) => [read.record.seq, read.capture]),
+	);
+	return customRunsOf(reads.map((read) => read.record)).map((events) => {
 		const [first] = events as [CallRecord, ...CallRecord[]];
 		return first.kind === "custom" && events.length > 1
 			? customRowOf(run, events)
-			: rowOf(run, first, facts);
+			: rowOf(run, first, facts, captureOf.get(first.seq));
 	});
 }
 

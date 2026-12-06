@@ -150,6 +150,25 @@ class StreamedMessage {
 	}
 }
 
+/** The `data:` payload of one server-sent event frame, as the event it carries; none when it is not JSON. */
+function eventOfFrame(frame: string): Fields | undefined {
+	const data = frame
+		.split(/\r?\n/)
+		.filter((line) => line.startsWith("data:"))
+		.map((line) => line.slice(5).trimStart())
+		.join("\n");
+	if (!data) return undefined;
+	try {
+		const event = JSON.parse(data);
+		return isFields(event) ? event : undefined;
+	} catch {
+		// a frame that is not JSON carries nothing of the message
+		return undefined;
+	}
+}
+
+const FRAME_END = /\r?\n\r?\n/;
+
 /** Each `data:` payload of a server-sent event stream, as its frames complete. */
 async function* eventsOf(
 	body: ReadableStream<Uint8Array>,
@@ -160,21 +179,11 @@ async function* eventsOf(
 	for await (const chunk of body) {
 		onBytes();
 		pending += decoder.decode(chunk, { stream: true });
-		const frames = pending.split(/\r?\n\r?\n/);
+		const frames = pending.split(FRAME_END);
 		pending = frames.pop() ?? "";
 		for (const frame of frames) {
-			const data = frame
-				.split(/\r?\n/)
-				.filter((line) => line.startsWith("data:"))
-				.map((line) => line.slice(5).trimStart())
-				.join("\n");
-			if (!data) continue;
-			try {
-				const event = JSON.parse(data);
-				if (isFields(event)) yield event;
-			} catch {
-				// a frame that is not JSON carries nothing of the message
-			}
+			const event = eventOfFrame(frame);
+			if (event) yield event;
 		}
 	}
 }
@@ -310,20 +319,13 @@ export type ReadMessage = {
 };
 
 /** Reads response bytes, already decompressed: a server-sent event stream as a send reads it, or a plain JSON message or error. */
-async function readMessage(
-	bytes: Uint8Array,
-	contentType: string,
-): Promise<ReadMessage> {
+function readMessage(bytes: Uint8Array, contentType: string): ReadMessage {
 	if (!contentType.includes("text/event-stream")) return plainMessage(bytes);
 	const streamed = new StreamedMessage();
-	const body = new ReadableStream<Uint8Array>({
-		start(controller) {
-			controller.enqueue(bytes);
-			controller.close();
-		},
-	});
-	for await (const event of eventsOf(body, () => undefined))
-		streamed.apply(event);
+	for (const frame of new TextDecoder().decode(bytes).split(FRAME_END)) {
+		const event = eventOfFrame(frame);
+		if (event) streamed.apply(event);
+	}
 	const error =
 		streamed.error ??
 		(streamed.stopped

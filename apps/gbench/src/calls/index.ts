@@ -24,6 +24,7 @@ import { CaptureIntake } from "./capture-intake";
 import { purgeCapturedAll, purgeCapturedOfGraph } from "./capture-purge";
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
+import { readCallsOf } from "./read-calls";
 import { callsFromState } from "./state-calls";
 
 export type { CallsPart, RunOutcome } from "./call-fold";
@@ -41,7 +42,7 @@ function rows(
 ): CallRow[] {
 	const held = context.records.runs.get(run);
 	if (!held) return [];
-	return rowsOf(held, context.records.calls.of(run), facts);
+	return rowsOf(held, readCallsOf(context.records, run), facts);
 }
 
 function detail(
@@ -51,8 +52,10 @@ function detail(
 	facts?: RunFacts,
 ): CallDetail | null {
 	const held = context.records.runs.get(run);
-	const call = held ? context.records.calls.get(run, n) : undefined;
-	return held && call ? detailOf(held, call, facts) : null;
+	const read = readCallsOf(context.records, run).find(
+		(each) => each.record.kind === "model" && each.record.n === n,
+	);
+	return held && read ? detailOf(held, read, facts) : null;
 }
 
 function summary(
@@ -83,6 +86,7 @@ function show(
 }
 
 export type { CapturedCall, JoinedCall } from "./captured-join";
+export type { ReadCall } from "./read-calls";
 
 export const Calls = {
 	/** The model calls the capture hook saw (capture-hook#D6, #D8, #D14); the readers of P2 use `of` and `replyOf`. */
@@ -98,6 +102,8 @@ export const Calls = {
 		purgeAll: purgeCapturedAll,
 		purgeOfGraph: purgeCapturedOfGraph,
 	},
+	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
+	read: readCallsOf,
 	follow,
 	fromState: (context: CallsContext, run: CallsRun, server: ServerConnection) =>
 		callsFromState(context, run, server),

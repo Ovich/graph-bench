@@ -24,7 +24,13 @@ export function callLines(
 	n: number,
 	at: number,
 	tags: Tags,
-	options: { retry?: number; done?: boolean; body?: Uint8Array } = {},
+	options: {
+		retry?: number;
+		done?: boolean;
+		body?: Uint8Array;
+		/** The request body as sent, `{"model":"m"}` when none. */
+		request?: string;
+	} = {},
 ): string[] {
 	const id = `${pid}-${n}`;
 	const lines: object[] = [
@@ -41,7 +47,13 @@ export function callLines(
 			retry: options.retry ?? 0,
 			...tags,
 		},
-		{ type: "request_body", t: at, pid, id, b64: b64('{"model":"m"}') },
+		{
+			type: "request_body",
+			t: at,
+			pid,
+			id,
+			b64: b64(options.request ?? '{"model":"m"}'),
+		},
 		{
 			type: "response",
 			t: at + 5,

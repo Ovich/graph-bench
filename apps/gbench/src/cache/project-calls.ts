@@ -72,8 +72,8 @@ export function projectCallsOf(
 	return records.runs
 		.list({ limit: PROJECT_RUNS_MAX })
 		.flatMap((run) =>
-			records.calls
-				.of(run)
+			Calls.read(records, run)
+				.map((read) => read.record)
 				.filter(isModelCall)
 				.map((call) => projectCallOf(run, call, usageOf)),
 		)
