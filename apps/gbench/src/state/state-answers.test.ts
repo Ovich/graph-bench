@@ -346,3 +346,74 @@ describe("the thread view lists every run (T8: V1-2)", () => {
 		expect(data.items[1]?.changes[0]).toHaveProperty("shapeKind");
 	});
 });
+
+describe("a channel's log counts real writes only (field-017#D14: JOBAPP's repeated conversation)", () => {
+	const at = (
+		namespace: string,
+		step: number,
+		source: string,
+		conversation: string[],
+	): CheckpointState => ({
+		checkpointId: `${namespace}#${step}`,
+		parentId: null,
+		namespace,
+		step,
+		source,
+		next: [],
+		values: { conversation },
+	});
+	const onThread = (name: string) => ({
+		graphId: "g",
+		name,
+		threadId: "t",
+		status: "success",
+		startedAt: "2026-12-06T12:00:00Z",
+		calls: 1,
+		tokens: null,
+		costUsd: null,
+	});
+	// each run seeds a subgraph, and a subgraph of that one, with the parent's unchanged conversation
+	const seededEachRun: StateSource = {
+		...rankingSource,
+		runsOfThread: () => ["r1", "r2"].map(onThread),
+		checkpoints: (run) =>
+			run.name === "r1"
+				? [
+						at("", -1, "input", []),
+						at("sub:a1", -1, "input", []),
+						at("sub:a1", 0, "loop", ["p1"]),
+						at("", 1, "loop", ["p1"]),
+					]
+				: [
+						// the seeds listed ahead of the root input that wrote what they copy
+						at("sub:a2", -1, "input", ["p1", "p2"]),
+						at("sub:a2|inner:b2", -1, "input", ["p1", "p2"]),
+						at("", -1, "input", ["p1", "p2"]),
+						at("sub:a2", 0, "loop", ["p1", "p2", "p3"]),
+						at("", 1, "loop", ["p1", "p2", "p3"]),
+					],
+		tasks: () => [],
+	};
+	const logText = () =>
+		StateAnswers.channelLog(context, seededEachRun, thread, "conversation", {});
+
+	test("a subgraph's seed, nested ones too, is no write: the rows are the real writes, in step order", () => {
+		const writes = (logText().data as { items: ChannelWrite[] }).items;
+		expect(writes.map((each) => each.address)).toEqual([
+			"g/r1/state@-1",
+			"g/r1/state@-1/ns:sub@0",
+			"g/r1/state@1",
+			"g/r2/state@-1",
+			"g/r2/state@-1/ns:sub@0",
+			"g/r2/state@1",
+		]);
+		expect(writes.map((each) => each.turn)).toEqual([1, 1, 1, 2, 2, 2]);
+	});
+
+	test("no row's label is empty, a list set empty included", () => {
+		const lines = logText().text.split("\n");
+		for (const line of lines) expect(line).not.toMatch(/keyed by value: *$/);
+		const [seed] = (logText().data as { items: ChannelWrite[] }).items;
+		expect(seed?.summary).not.toBe("");
+	});
+});

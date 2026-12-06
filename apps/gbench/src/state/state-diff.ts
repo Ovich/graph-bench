@@ -301,6 +301,8 @@ export function diffShapeOf(before: unknown, after: unknown): DiffShape {
 		const rows = keyedRowsOf(prior, after, keyedBy);
 		if (rows.length && rows.every((row) => row.how === "added"))
 			return { shape: "appended", items: rows.map((row) => row.new) };
+		// no item added, removed or changed (a list set empty, or only reordered): the values themselves are the change
+		if (rows.length === 0) return { shape: "scalar", old: before, new: after };
 		return { shape: "keyed", keyedBy, rows };
 	}
 	if (isLongText(before) || isLongText(after))

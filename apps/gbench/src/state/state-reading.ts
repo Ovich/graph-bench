@@ -114,6 +114,10 @@ export interface ThreadRuns {
 	})[];
 }
 
+/** The namespace a subgraph's namespace was started from: `a:1|b:2` was started by `a:1`, `a:1` by the root (""). */
+const parentNamespaceOf = (namespace: string) =>
+	namespace.includes("|") ? namespace.slice(0, namespace.lastIndexOf("|")) : "";
+
 /** A subgraph's namespace `<node>:<task id>|…` as its node names. */
 function namespaceNodes(namespace: string): string[] {
 	return namespace
@@ -356,10 +360,19 @@ function runChanges(
 	const channel = path.split(/[.[]/)[0] ?? path;
 	// a subgraph's steps too: its inner nodes are the writers (V1-1)
 	const ordered = orderedCheckpoints(source, run);
-	let parentValues = previousTurnEnd(source, run)?.values ?? {};
+	// every value each namespace held in this turn, so a seed is compared with its own parent's, however the checkpoints
+	// are ordered: the root's, or the subgraph's that started it (field-017#D14); the root held the turn before's end first
+	const heldByNamespace = new Map<string, Array<Record<string, unknown>>>([
+		["", [previousTurnEnd(source, run)?.values ?? {}]],
+	]);
+	for (const { checkpoint } of ordered)
+		heldByNamespace.set(checkpoint.namespace, [
+			...(heldByNamespace.get(checkpoint.namespace) ?? []),
+			checkpoint.values ?? {},
+		]);
 	return ordered.flatMap(({ checkpoint, stepRef, before, baseline }) => {
-		const parentBefore = parentValues;
-		if (!checkpoint.namespace) parentValues = checkpoint.values ?? {};
+		const parentHeld =
+			heldByNamespace.get(parentNamespaceOf(checkpoint.namespace)) ?? [];
 		const old = valueAt(before?.values ?? {}, path);
 		const now = valueAt(checkpoint.values ?? {}, path);
 		const observed = observedChange(old, now);
@@ -379,7 +392,9 @@ function runChanges(
 				copiesParent:
 					Boolean(checkpoint.namespace) &&
 					checkpoint.source === INPUT_WRITER &&
-					sameValue(now ?? null, valueAt(parentBefore, path) ?? null),
+					parentHeld.some((values) =>
+						sameValue(now ?? null, valueAt(values, path) ?? null),
+					),
 				items: itemChanges(old, now),
 			},
 		];
