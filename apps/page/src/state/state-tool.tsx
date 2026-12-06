@@ -82,6 +82,8 @@ function StateModes(props: {
 	const { view, mode } = props;
 	const [filter, setFilter] = useState("");
 	const [opened, setOpened] = useState<OpenedDrawer | null>(null);
+	/** the channel Changes asked Thread's log to open on */
+	const [logChannel, setLogChannel] = useState<string>();
 	const root = useRef<HTMLDivElement>(null);
 	const filterField = useRef<HTMLInputElement>(null);
 	// `/` is the State filter's while the tool is shown, wherever the focus is: before the page's address field (US1, US5)
@@ -210,6 +212,10 @@ function StateModes(props: {
 					run={run}
 					filter={filter}
 					onOpenDrawer={setOpened}
+					onOpenLog={(channel) => {
+						setLogChannel(channel);
+						props.onMode("thread");
+					}}
 				/>
 			)}
 			{mode === "snapshot" && (
@@ -228,6 +234,7 @@ function StateModes(props: {
 					filter={filter}
 					liveSeq={props.liveSeq}
 					onOpenRun={openRun}
+					logChannel={logChannel}
 				/>
 			)}
 			{opened && (

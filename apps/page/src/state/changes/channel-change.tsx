@@ -107,7 +107,9 @@ export function ChannelChange(props: {
 								type="button"
 								className="ch-details"
 								title="the step that wrote it: checkpoint, next, tasks"
-								onClick={() => props.writerStep && props.onOpenStep(props.writerStep)}
+								onClick={() =>
+									props.writerStep && props.onOpenStep(props.writerStep)
+								}
 							>
 								@{props.writerStep.step} ›
 							</button>

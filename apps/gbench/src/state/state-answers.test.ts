@@ -201,3 +201,126 @@ describe("the thread view and a channel's log (graph-bench-large-state#D3, #D4)"
 		);
 	});
 });
+
+describe("a channel's log reads clean (T8: field-3, field-4, V1-m2)", () => {
+	const inNamespace = (
+		namespace: string,
+		step: number,
+		source: string,
+		values: Record<string, unknown>,
+	): CheckpointState => ({
+		checkpointId: `${namespace}#${step}`,
+		parentId: null,
+		namespace,
+		step,
+		source,
+		next: [],
+		values,
+	});
+	const subgraphSource: StateSource = {
+		...rankingSource,
+		checkpoints: () => [
+			checkpointAt(-1, { question: "q" }),
+			// the subgraph's input only copies what its parent holds; `extra` is absent in the parent
+			inNamespace("sub:abcdef12", -1, "input", { question: "q", extra: null }),
+			inNamespace("sub:abcdef12", 0, "loop", {
+				question: "q",
+				extra: null,
+				notes: ["a"],
+			}),
+			checkpointAt(1, { question: "q", extra: "x", notes: ["a"] }),
+		],
+		tasks: () => [],
+	};
+	const logOf = (channel: string) =>
+		(
+			StateAnswers.channelLog(context, subgraphSource, thread, channel, {})
+				.data as { items: ChannelWrite[] }
+		).items;
+
+	test("a subgraph's copy-only input is folded out of the log", () => {
+		expect(logOf("question").map((each) => each.address)).toEqual([
+			"g/r1/state@-1",
+		]);
+		expect(logOf("extra").map((each) => each.address)).toEqual([
+			"g/r1/state@1",
+		]);
+	});
+
+	test("a subgraph's own write names the subgraph's node, never ?", () => {
+		const [write] = logOf("notes");
+		expect(write?.writer).toBe("sub");
+	});
+
+	test("only the thread's input step seeds: a first run's later writes are changes", () => {
+		expect(logOf("question")[0]?.seed).toBe(true);
+		expect(logOf("extra")[0]?.seed).toBe(false);
+	});
+
+	test("an unknown channel is refused with the closest name, exit 2, for the log and --changed", () => {
+		const log = StateAnswers.channelLog(
+			context,
+			subgraphSource,
+			thread,
+			"quesion",
+			{},
+		);
+		expect(log.exit).toBe(2);
+		expect(log.text).toContain("did you mean question?");
+		const changedPath = StateAnswers.changed(
+			context,
+			subgraphSource,
+			thread,
+			"nope",
+			{},
+		);
+		expect(changedPath.exit).toBe(2);
+		expect(changedPath.text).toContain("its channels: ");
+	});
+});
+
+describe("the thread view lists every run (T8: V1-2)", () => {
+	const names = ["r1", "r2", "r3", "r4", "r5"];
+	const heavy = (turn: number) => ({
+		question: "q",
+		big: `${"B".repeat(3_000)}${turn}`,
+		items: Array.from({ length: 40 }, (_, index) => ({
+			id: `${turn}-${index}`,
+			v: "x".repeat(60),
+		})),
+	});
+	const fiveRuns: StateSource = {
+		...rankingSource,
+		checkpoints: (run) => {
+			const turn = names.indexOf(run.name) + 1;
+			return [
+				checkpointAt(-1, turn === 1 ? {} : heavy(turn - 1)),
+				checkpointAt(1, heavy(turn)),
+			];
+		},
+		runsOfThread: () =>
+			names.map((name) => ({
+				graphId: "g",
+				name,
+				threadId: "t",
+				status: "success",
+				startedAt: "2026-12-06T12:00:00Z",
+				calls: 1,
+				tokens: null,
+				costUsd: null,
+			})),
+	};
+
+	test("5 runs with heavy changes all appear, the --json items slim", () => {
+		const shown = StateAnswers.thread(context, fiveRuns, thread, {});
+		const data = shown.data as {
+			items: ThreadRunItem[];
+			truncated: unknown;
+		};
+		expect(data.items).toHaveLength(5);
+		expect(data.truncated).toBeNull();
+		for (const name of names) expect(shown.text).toContain(`g/${name}  turn`);
+		expect(JSON.stringify(data.items).length).toBeLessThan(6_000);
+		expect(data.items[1]?.changes[0]).toHaveProperty("shapeKind");
+	});
+});

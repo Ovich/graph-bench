@@ -61,10 +61,16 @@ export function ThreadMode(props: {
 	filter: string;
 	liveSeq: number;
 	onOpenRun: (run: string) => void;
+	/** the channel whose log opens first, when Changes asked for it */
+	logChannel?: string;
 }) {
 	const { view } = props;
 	const [channel, setChannel] = useState(
-		() => channelFirstLogged(view) ?? view.channels[0]?.channel ?? "",
+		() =>
+			props.logChannel ??
+			channelFirstLogged(view) ??
+			view.channels[0]?.channel ??
+			"",
 	);
 	const logged = [
 		...new Set(

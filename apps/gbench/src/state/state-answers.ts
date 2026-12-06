@@ -12,8 +12,8 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import { closestName } from "../lib/verb-table";
 import { answerOf } from "../lib/verb-answers";
+import { closestName } from "../lib/verb-table";
 import {
 	countedChange,
 	diffShapeOf,
