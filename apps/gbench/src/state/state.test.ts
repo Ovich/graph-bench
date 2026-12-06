@@ -54,12 +54,10 @@ describe("state of nested_py", () => {
 		const broken = {
 			...nested,
 			checkpoints: () =>
-				nested
-					.checkpoints(r1)
-					.map((checkpoint) => ({
-						...checkpoint,
-						values: { ...checkpoint.values, stage: "lost" },
-					})),
+				nested.checkpoints(r1).map((checkpoint) => ({
+					...checkpoint,
+					values: { ...checkpoint.values, stage: "lost" },
+				})),
 		};
 		const shown = StateAnswers.check(context, broken, r1, {});
 		expect(shown.exit).toBe(EXIT.failed);

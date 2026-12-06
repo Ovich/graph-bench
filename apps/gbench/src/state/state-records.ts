@@ -9,49 +9,45 @@ import type {
 	TaskState,
 } from "./state-source";
 
-/** What a checkpoint and a task row hold of the state (graph-bench-state#D1); absent on runs recorded before it. */
-interface StateFields {
-	source?: string | null;
-	next?: string[];
-	values?: Record<string, unknown> | null;
-	input?: unknown;
-	result?: Record<string, unknown> | null;
-}
-
-interface SchemaRecords {
-	schemas?: { get(graphId: string): GraphSchemas | undefined };
-}
+const isChannels = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function stateSourceOf(context: { records: Records }): StateSource {
 	const { records } = context;
 	return {
 		checkpoints: (run) =>
-			records.checkpoints.list(run).map((row): CheckpointState => {
-				const state = row as typeof row & StateFields;
-				return {
+			records.state.checkpointsOf(run).map(
+				(row): CheckpointState => ({
 					checkpointId: row.checkpointId,
 					parentId: row.parentId ?? null,
 					namespace: row.namespace,
 					step: row.step,
-					source: state.source ?? null,
-					next: state.next ?? [],
-					values: state.values ?? null,
-				};
-			}),
+					source: row.source ?? null,
+					next: row.next,
+					values: isChannels(row.values) ? row.values : null,
+				}),
+			),
 		tasks: (run) =>
-			records.tasks.list(run).map((row): TaskState => {
-				const state = row as typeof row & StateFields;
-				return {
+			records.state.tasksOf(run).map(
+				(row): TaskState => ({
 					taskId: row.taskId,
 					namespace: row.namespace,
 					node: row.node,
 					step: row.step,
-					input: state.input ?? null,
-					result: state.result ?? null,
-				};
-			}),
-		schemas: (graphId) =>
-			(records as Records & SchemaRecords).schemas?.get(graphId),
+					input: row.input ?? null,
+					result: isChannels(row.result) ? row.result : null,
+				}),
+			),
+		schemas: (graphId): GraphSchemas | undefined => {
+			const held = records.state.schemasOf(graphId);
+			return held
+				? {
+						state_schema: held.stateSchema,
+						input_schema: held.inputSchema,
+						output_schema: held.outputSchema,
+					}
+				: undefined;
+		},
 		runsOfThread: (thread) =>
 			records.runs
 				.list({ graphId: thread.graphId, limit: RUNS_SCAN_MAX })
