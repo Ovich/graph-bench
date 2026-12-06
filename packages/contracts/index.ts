@@ -1130,6 +1130,23 @@ export interface StateAnswer<
 	items: I[];
 	truncated: StateTruncation | null;
 	next: string[];
+	/** `--state`: each channel the run changed, counted, first (graph-bench-field-fixes#D2, #D12) */
+	changed?: RunChannelChange[];
+	/** `--state`: the steps whose tasks wrote no channel, folded; `--steps` unfolds them (graph-bench-field-fixes#D2) */
+	folded?: { steps: number; nodes: string[] };
+}
+
+/** One channel a run changed: its observed diff counted, the nodes that wrote it (graph-bench-field-fixes#D2, #D12). */
+export interface RunChannelChange {
+	channel: string;
+	/** `3 items added`, `2 keys changed`, `value replaced`, `removed` */
+	summary: string;
+	writers: string[];
+}
+
+/** What a subgraph's first write was diffed against: the parent's channel at the end of turn N (graph-bench-field-fixes#D11). */
+export interface ChangeBaseline {
+	turn: number;
 }
 
 /** How a channel changed at a step, as observed (graph-bench-state#D2, #D4). */
@@ -1150,6 +1167,8 @@ export interface ChannelChange {
 	/** list diffs keyed by `id`/`key`/`uuid`/`seq`, or by index */
 	keyedBy?: string | null;
 	summary: string;
+	/** a subgraph's first write against the previous turn's value; null against absent (graph-bench-field-fixes#D11) */
+	baseline?: ChangeBaseline | null;
 }
 
 /** `state-steps` / `state-step`: one checkpoint's step (US1, US4). */
@@ -1176,6 +1195,7 @@ export interface PathChangeItem {
 	change: ChannelChangeKind;
 	old: unknown;
 	new: unknown;
+	baseline?: ChangeBaseline | null;
 }
 
 /** `found`: where a text first appeared (US3). */
@@ -1214,6 +1234,8 @@ export interface ThreadRunItem {
 	status: string;
 	input: string;
 	channelsChanged: string[];
+	/** the run's changes counted, as `--state` heads them (graph-bench-field-fixes#D2) */
+	changes: RunChannelChange[];
 	calls: number;
 	tokens: number | null;
 	costUsd: number | null;

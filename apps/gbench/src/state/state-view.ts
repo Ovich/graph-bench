@@ -1,6 +1,7 @@
 // The State tool's view (graph-bench-state#D11, US10): the run's thread, each run's steps, the declared channels and
 // the run's mismatches, built from the same readings `show` answers from (`StateReading`), never a second reading.
 import type {
+	RunChannelChange,
 	RunStateView,
 	StateViewChange,
 	StateViewRun,
@@ -50,7 +51,7 @@ function runChangesOf(steps: ReadStep[]): StateViewChange[] {
 
 function viewRunOf(
 	source: StateSource,
-	run: RunOnThread & { turn: number },
+	run: RunOnThread & { turn: number; changes: RunChannelChange[] },
 ): StateViewRun {
 	const steps = StateReading.steps(source, run);
 	return {
@@ -67,7 +68,13 @@ function viewRunOf(
 			? Math.max(0, Date.parse(run.endedAt) - Date.parse(run.startedAt))
 			: null,
 		steps: steps.map((step) => viewStepOf(run, step)),
-		changes: runChangesOf(steps),
+		// graph-bench-field-fixes#D6: the run block's change list carries the `--state` summary's counts
+		changes: runChangesOf(steps).map((change) => ({
+			...change,
+			summary:
+				run.changes.find((each) => each.channel === change.channel)?.summary ??
+				change.summary,
+		})),
 	};
 }
 

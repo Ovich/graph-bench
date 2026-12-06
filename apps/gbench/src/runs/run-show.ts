@@ -455,6 +455,7 @@ function flagText(
 function asksForState(flags: Record<string, string | boolean>): boolean {
 	return (
 		flags.state === true ||
+		flags.steps === true ||
 		flagText(flags, "changed") !== undefined ||
 		flagText(flags, "find") !== undefined ||
 		(flags.check === true && !flags["up-to"]) ||
@@ -655,6 +656,7 @@ function stateFormAnswer(
 	return State.show.steps(context, run, {
 		...bounds,
 		...(node ? { node } : {}),
+		steps: flags.steps === true,
 	});
 }
 
