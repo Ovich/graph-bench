@@ -8,11 +8,18 @@ graph-bench is a local development bench for LangGraph projects, **driven by a c
 
 It exists because an LLM application is made of model calls that nobody sees well. Tracing tools show them after the fact. LangGraph Studio shows a graph to a person. graph-bench gives an **agent** a precise, scriptable view of every call and a safe place to experiment, so that the work of improving an LLM application can be done by an agent under a person's eye.
 
-## Who it serves
+## Who it serves, and how
 
-- **The coding agent**, its main user. It reads compact text answers, follows `next:` lines and exit codes, and never has to guess a flag.
-- **The person**, who owns the project, the keys and the budget. They watch on the page, agree to experiments in their own words, and confirm every change to their project.
-- **Any LangGraph project**, in JavaScript or Python. No project is special. A customer's needs are taken for what they reveal about every project, never as a one-off.
+graph-bench serves two users with two different jobs, and it is designed for both.
+
+**The agent does the work.** graph-bench exists to make a coding agent effective at improving an LLM application: running graphs, reading calls, measuring cost and cache, and experimenting until a change is proven. Every part of the tool is judged by one question: does it help the agent get the work done, with no friction it does not need? Answers are compact and exact. The next step is always named. Failures say what to do. Nothing makes the agent guess, repeat itself or work around the tool.
+
+**The person steers.** The person does not operate the bench; they direct the work and judge it. graph-bench gives them three things:
+- **Vision:** a way to state what good means and what the agent may spend, in their own words, before work begins.
+- **Observability:** the process and its quality, live and after the fact, on a page that shows exactly what the agent did and what it cost.
+- **Decisions:** clear choices at the moments that are theirs, such as agreeing to an experiment, keeping a result, or approving a change to their project, each backed by its evidence.
+
+**Any LangGraph project, in JavaScript or Python.** No project is special. A customer's request is taken for what it reveals about every project, never as a one-off.
 
 ## Principles
 
