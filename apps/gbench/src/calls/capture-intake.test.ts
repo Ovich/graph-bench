@@ -160,6 +160,37 @@ test("a captured response is read as its message, plain, streamed or gzipped", a
 	expect(refused.error).toEqual({ type: "overloaded_error", message: "busy" });
 });
 
+test("a captured JSON body, no stream, is read as the same message and shown not streamed, with no first token", () => {
+	const { records, intake, file } = folderWith();
+	const run = runWithModelCalls(records, []);
+	const message = {
+		id: "m3",
+		role: "assistant",
+		content: [{ type: "text", text: "whole" }],
+		stop_reason: "end_turn",
+		usage: { input_tokens: 7, output_tokens: 3 },
+	};
+	writeFileSync(
+		file(21),
+		`${[
+			...callLines(21, 1, NOW - 900, tagsOf("think"), {
+				body: Buffer.from(JSON.stringify(message)),
+				contentType: "application/json",
+			}),
+			...callLines(21, 2, NOW - 500, tagsOf("think")),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	const [plain, streamed] = Calls.rows({ records }, run);
+	expect(plain).toMatchObject({ capture: "exact", streamed: false });
+	expect(plain?.firstTokenMs).toBeUndefined();
+	expect(streamed).toMatchObject({ capture: "exact", streamed: true });
+	expect(streamed?.firstTokenMs).toBe(5);
+	const detail = Calls.detail({ records }, run, 1);
+	expect(detail?.response.map((block) => block.text)).toEqual(["whole"]);
+	expect(detail?.stopReason).toBe("end_turn");
+});
+
 test("retention at the start deletes what is older than the folder's days, and what is read later is held to it", () => {
 	const { records, intake, file } = folderWith();
 	const old = NOW - 8 * 86_400_000;

@@ -1,0 +1,14 @@
+.kind-chips {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	min-width: 0;
+}
+.kind-chips .dt-chip.mismatch {
+	color: var(--wait);
+	border-color: var(--wait);
+}
+.kind-chips .dt-chip.mismatch[aria-pressed="true"] {
+	background: var(--wait);
+	color: var(--bg);
+}

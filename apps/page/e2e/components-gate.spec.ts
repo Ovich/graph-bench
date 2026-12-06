@@ -1,0 +1,513 @@
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+
+// The components gate (one-design#D17, #D21): every name of the prototype's legend that the product builds (91: the
+// legend's 93 less `prototype-bar` and `components-legend`) is found by `[data-component="…"]` on the page, in the tool or
+// the variant that shows it. The page is the instance's, on the examples: the stand-in (STUB_PORT) and `examples/js-graph`
+// (JS_PORT) served here, the bench's own client pointed at the stand-in with the placeholder key. `mismatch` and
+// `interrupted` come from records seeded before the instance starts (D21). The visual comparison is P3's.
+const root = resolve(import.meta.dirname, "../../..");
+const entry = join(root, "apps/gbench/src/main.ts");
+const recordsEntry = join(root, "apps/gbench/src/records");
+const examples = join(root, "examples");
+const STUB_PORT = Number(process.env.GB_E2E_STUB_PORT ?? 2175);
+const JS_PORT = Number(process.env.GB_E2E_JS_PORT ?? 2176);
+const stubUrl = `http://127.0.0.1:${STUB_PORT}`;
+const jsUrl = `http://localhost:${JS_PORT}`;
+const FIXTURE_GRAPH = "fixture_graph";
+
+/** The names each place of the page shows, as the legend groups them; the union is D13's 91. */
+const PLACES = {
+	shell: [
+		"top-bar",
+		"instance-switcher",
+		"graph-switcher",
+		"tool-tabs",
+		"run-picker",
+		"address-bar",
+		"sidebar-servers",
+		"experiments-nav",
+		"server-row",
+		"graph-row",
+		"sources-status",
+		"proxy-status",
+		"activity-bar",
+		"run-header",
+	],
+	client: [
+		"client-tool",
+		"client-header",
+		"client-bar",
+		"kind-chips",
+		"client-in",
+		"client-out",
+		"client-output",
+		"client-row",
+		"json-viewer",
+		"json-toolbar",
+	],
+	mismatch: ["mismatch-row"],
+	state: [
+		"state-bar",
+		"state-snapshot",
+		"state-changes",
+		"channel-index",
+		"channel-mini-index",
+		"channel-diff",
+		"run-steps",
+		"thread-timeline",
+		"channel-log",
+	],
+	fromClient: ["from-client"],
+	calls: [
+		"calls-trace",
+		"calls-header",
+		"calls-bar",
+		"call-row",
+		"call-view",
+		"call-request",
+		"call-reply",
+		"reply-footer",
+		"call-model",
+		"call-parameters",
+		"call-block",
+		"call-context",
+	],
+	graph: [
+		"graph-header",
+		"graph-bar",
+		"graph-tool",
+		"graph-canvas",
+		"zoom-controls",
+		"minimap",
+		"graph-timeline",
+		"graph-playback",
+	],
+	cost: ["cost-header", "cost-bar", "cost-stats"],
+	cache: [
+		"cache-header",
+		"cache-bar",
+		"cache-tool",
+		"cache-stats",
+		"cache-node-filter",
+		"cache-legend",
+		"cache-calls",
+		"cache-request-bar",
+		"cache-timeline",
+	],
+	experiments: [
+		"experiments-header",
+		"experiments-bar",
+		"experiments-tool",
+		"experiment-head",
+		"pause-toggle",
+		"experiment-picker",
+		"experiment-budget",
+		"experiment-state",
+		"experiment-mandate",
+		"experiment-steps",
+		"experiment-decision",
+		"experiment-peers",
+		"lab-mode",
+		"lab-rounds",
+		"lab-round-call",
+		"lab-round-parent",
+		"lab-round-context",
+	],
+	noGraph: ["no-graph-yet", "start-command"],
+	emptyState: ["empty-state"],
+	runFailed: ["run-failed-banner"],
+	interrupted: ["interrupt-pill"],
+	notServed: ["not-served-banner"],
+	serverDown: ["server-down-banner"],
+} as const;
+
+type Place = keyof typeof PLACES;
+const D13_COUNT = 91;
+
+const processes: ChildProcess[] = [];
+const environmentOf = (scratch: string) => ({
+	...process.env,
+	HOME: scratch,
+	USERPROFILE: scratch,
+	NO_COLOR: "1",
+	GBENCH_ANTHROPIC_BASE_URL: stubUrl,
+	GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
+});
+
+/** Stops what this spec started, by its PID and its tree. */
+function stopStarted() {
+	for (const started of processes.splice(0))
+		if (started.pid)
+			spawnSync("taskkill", ["/PID", String(started.pid), "/T", "/F"], {
+				windowsHide: true,
+			});
+}
+
+async function untilAnswers(url: string, limitMs: number) {
+	const end = Date.now() + limitMs;
+	while (Date.now() < end) {
+		try {
+			if ((await fetch(url, { signal: AbortSignal.timeout(2_000) })).ok) return;
+		} catch {}
+		await new Promise((done) => setTimeout(done, 1_000));
+	}
+	throw new Error(`${url} did not answer within ${limitMs / 1000} s`);
+}
+
+/** The records the instance starts with: our server, a graph it no longer serves with a run whose change has a state write (linked), one whose change has none (mismatch) and a run stopped at an interrupt (D21). */
+function seedRecords(scratch: string) {
+	const seeded = spawnSync(
+		"bun",
+		[
+			"-e",
+			`const { Records } = await import(${JSON.stringify(recordsEntry)});
+const records = Records.open(process.cwd(), { home: ${JSON.stringify(scratch)}, clock: () => new Date() });
+records.servers.upsert({ url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
+records.graphs.upsert({ graphId: ${JSON.stringify(FIXTURE_GRAPH)}, url: ${JSON.stringify(jsUrl)}, language: "js", state: "gone" });
+const graph = ${JSON.stringify(FIXTURE_GRAPH)};
+const base = { graphId: graph, startedBy: "graph-bench", byBench: true, worktree: "", commit: "" };
+records.runs.create({ ...base, name: "mismatch", threadId: "t-mismatch", runId: "lg-mismatch", status: "success", input: { topic: "x" }, values: { report: "done" } });
+records.state.addCustomEvent({ graphId: graph, name: "mismatch" }, { namespace: "writer:1", step: 1, value: { kind: "change", channel: "notes", text: "no write follows" } });
+records.runs.create({ ...base, name: "linked", threadId: "t-linked", runId: "lg-linked", status: "success", input: { topic: "x" }, values: { report: "done" } });
+records.state.addCustomEvent({ graphId: graph, name: "linked" }, { namespace: "", step: 1, value: { kind: "change", channel: "report", text: "report written" } });
+const linked = { graphId: graph, name: "linked" };
+records.tasks.add(linked, { namespace: "", node: "writer", taskId: "task-1", step: 1, startedAt: "2026-12-06T12:00:00Z" });
+records.state.setTaskResult(linked, { taskId: "task-1", namespace: "", node: "writer", step: 1, result: { report: "done" } });
+records.state.addCheckpoint(linked, { namespace: "", checkpointId: "c0", step: 0, source: "input", next: ["writer"], values: {}, createdAt: "2026-12-06T12:00:00Z" });
+records.state.addCheckpoint(linked, { namespace: "", checkpointId: "c1", parentId: "c0", step: 1, source: "loop", next: [], values: { report: "done" }, createdAt: "2026-12-06T12:00:01Z" });
+records.runs.create({ ...base, name: "waiting", threadId: "t-waiting", runId: "lg-waiting", status: "running", threadStatus: "interrupted", interrupt: { kind: "dynamic", node: "approve", payload: "Publish this draft?" } });
+records.close();`,
+		],
+		{ cwd: scratch, encoding: "utf8", timeout: 30_000, windowsHide: true },
+	);
+	expect(seeded.status, seeded.stderr).toBe(0);
+}
+
+test.describe.configure({ mode: "serial" });
+
+let scratch = "";
+let environment: NodeJS.ProcessEnv = {};
+const gbench = (...args: string[]) => {
+	const ran = spawnSync("bun", [entry, ...args], {
+		cwd: scratch,
+		windowsHide: true,
+		env: environment,
+		encoding: "utf8",
+		timeout: 120_000,
+	});
+	return { exit: ran.status, said: ran.stdout + ran.stderr, out: ran.stdout };
+};
+const linkOf = () =>
+	(JSON.parse(gbench("--json").out) as { data: { link: string } }).data.link;
+
+/** What this page shows now: every `data-component` it carries. */
+const namesOn = (page: Page) =>
+	page.evaluate(() =>
+		[...document.querySelectorAll("[data-component]")].map(
+			(each) => (each as HTMLElement).dataset.component as string,
+		),
+	);
+
+const found = new Map<Place, Set<string>>();
+async function seen(page: Page, place: Place) {
+	if (process.env.GB_E2E_DEBUG)
+		console.log(place, page.url(), [...(await namesOf(page))].join(" "));
+	found.set(
+		place,
+		new Set([...(found.get(place) ?? []), ...(await namesOf(page))]),
+	);
+}
+const namesOf = async (page: Page) => new Set(await namesOn(page));
+
+/** Opens an address with the address bar's field (a tool with a filter takes `/` for itself), until the address bar says it (the page may still be reading when the key is pressed). */
+async function goTo(page: Page, address: string) {
+	await expect(async () => {
+		await page.getByTestId("address-bar").click({ timeout: 2_000 });
+		await page
+			.getByTestId("address-input")
+			.fill(`${basename(scratch)}/${address}`, { timeout: 2_000 });
+		await page.keyboard.press("Enter");
+		await expect(page.getByTestId("address-bar")).toContainText(address, {
+			timeout: 2_000,
+		});
+	}).toPass({ timeout: 30_000 });
+}
+
+test.beforeAll(async () => {
+	test.setTimeout(300_000);
+	scratch = realpathSync(mkdtempSync(join(tmpdir(), "gbench-e2e-gate-")));
+	environment = environmentOf(scratch);
+	const logs = join(scratch, "logs");
+	mkdirSync(logs);
+	const start = (command: string, args: string[], cwd: string, env = {}) => {
+		const started = spawn(command, args, {
+			cwd,
+			env: { ...process.env, ...env },
+			windowsHide: true,
+			shell: process.platform === "win32",
+			stdio: "ignore",
+		});
+		processes.push(started);
+		return started;
+	};
+	start(
+		"node",
+		[join(examples, "anthropic-stub/anthropic-stub.mjs"), String(STUB_PORT)],
+		root,
+	);
+	if (!existsSync(join(examples, "js-graph/node_modules")))
+		spawnSync("npx", ["-y", "yarn@1.22.22", "install"], {
+			cwd: join(examples, "js-graph"),
+			shell: process.platform === "win32",
+			timeout: 180_000,
+			windowsHide: true,
+		});
+	start(
+		"npx",
+		[
+			"@langchain/langgraph-cli",
+			"dev",
+			"--no-browser",
+			"--port",
+			String(JS_PORT),
+		],
+		join(examples, "js-graph"),
+		{
+			ANTHROPIC_BASE_URL: stubUrl,
+			ANTHROPIC_API_KEY: "stub-not-a-key",
+			LANGSMITH_TRACING: "false",
+		},
+	);
+	await untilAnswers(`${jsUrl}/ok`, 90_000);
+	seedRecords(scratch);
+	const attached = gbench("attach", jsUrl);
+	expect(attached.exit, attached.said).toBe(0);
+	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.
+	for (const [graph, ...args] of [
+		[
+			"agent_js",
+			"--label",
+			"ok",
+			"--input",
+			'{"messages":[{"role":"user","content":"count the words in graph bench"}]}',
+		],
+		[
+			"agent_js",
+			"--label",
+			"refused",
+			"--input",
+			'{"messages":[{"role":"user","content":"refuse this call"}]}',
+		],
+		["research_js", "--label", "research", "--input", "@example"],
+		["review_js", "--label", "review", "--input", "@example"],
+	] as const)
+		if (process.env.GB_E2E_DEBUG)
+			console.log(graph, gbench("run", graph, ...args).said.slice(0, 400));
+		else gbench("run", graph, ...args);
+	gbench(
+		"run",
+		"agent_js",
+		"--thread",
+		"ok",
+		"--label",
+		"ok2",
+		"--input",
+		'{"messages":[{"role":"user","content":"and in bench"}]}',
+	);
+	expect(gbench("lab", "research_js/research/0001", "--as", "cold").exit).toBe(
+		0,
+	);
+	expect(gbench("resend", "cold", "--n", "1").exit).toBe(0);
+	// An experiment on research's write call, two rounds with verdicts, a peer (experiments US4, US5).
+	expect(gbench("lab", "research_js/research/0004", "--as", "warm").exit).toBe(
+		0,
+	);
+	const mandate = join(scratch, "mandate.json");
+	writeFileSync(
+		mandate,
+		JSON.stringify({
+			good: "every fact kept, the report shorter",
+			read: ["response.content[0].text"],
+			budget: 0.05,
+			involve: "on [keep]",
+			peers: [{ name: "editor", looks_for: "a terse editor" }],
+		}),
+	);
+	const step = (...args: string[]) => {
+		const ran = gbench(...args);
+		expect(ran.exit, ran.said).toBe(0);
+	};
+	step(
+		"experiment",
+		"Can write give a shorter report that keeps every fact?",
+		"--mandate",
+		mandate,
+		"--agreed",
+		"yes, go",
+	);
+	step("resend", "warm", "--n", "1");
+	step(
+		"resend",
+		"warm",
+		"--set",
+		"params.json:max_tokens=123",
+		"--why",
+		"a shorter report",
+		"--n",
+		"1",
+	);
+	step("verdict", "v:warm", "drop", "too long");
+	step("verdict", "v:warm-2", "drop", "drops the date", "--by", "editor");
+});
+
+test.afterAll(() => {
+	gbench("--stop");
+	stopStarted();
+});
+
+test("the shell and the tools carry every named component", async ({
+	page,
+}) => {
+	test.setTimeout(240_000);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.goto(linkOf());
+	await page.getByTestId("sidebar-graph-agent_js").click();
+	await goTo(page, "agent_js/ok");
+	for (const tool of ["state", "calls", "graph", "cost", "cache"] as const) {
+		await page.getByTestId(`tool-tab-${tool}`).click();
+		await expect(page.getByTestId(`tool-tab-${tool}`)).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await page.waitForTimeout(800);
+		if (tool === "graph")
+			for (let zoomed = 0; zoomed < 6; zoomed++)
+				await page.getByTestId("zoom-in").click();
+		if (tool === "calls") {
+			await page.locator('[data-component="call-row"]').first().click();
+			await expect(page.locator('[data-component="call-view"]')).toBeVisible();
+			await page.getByTestId("call-parameters-button").click();
+		}
+		await seen(page, "shell");
+		if (tool !== "state") await seen(page, tool);
+		if (tool === "state") await seen(page, "state");
+	}
+	// State on a thread of two turns: thread, then changes with a channel opened, then a channel's log.
+	await page.setViewportSize({ width: 1920, height: 1000 });
+	await goTo(page, "agent_js/ok2");
+	await page.getByTestId("tool-tab-state").click();
+	await page.waitForTimeout(800);
+	await seen(page, "state");
+	await page.getByRole("tab", { name: "changes" }).click();
+	await page.waitForTimeout(500);
+	await page
+		.locator('[data-component="channel-index"] [data-row]')
+		.first()
+		.click();
+	await page.waitForTimeout(500);
+	await seen(page, "state");
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await goTo(page, "research_js/research");
+	await page.getByTestId("tool-tab-client").click();
+	await page.waitForTimeout(800);
+	await page.locator('[data-component="client-row"]').first().click();
+	await seen(page, "client");
+	await goTo(page, `${FIXTURE_GRAPH}/mismatch`);
+	await page.getByTestId("tool-tab-client").click();
+	await page.waitForTimeout(800);
+	await seen(page, "mismatch");
+	await goTo(page, `${FIXTURE_GRAPH}/linked`);
+	await page.getByTestId("tool-tab-client").click();
+	await page.getByTestId("client-to-state").first().click();
+	await expect(page.locator('[data-component="from-client"]')).toBeVisible();
+	await seen(page, "fromClient");
+	await seen(page, "state");
+	await seen(page, "notServed");
+	await goTo(page, "agent_js/refused");
+	await expect(
+		page.locator('[data-component="run-failed-banner"]'),
+	).toBeVisible();
+	await seen(page, "runFailed");
+	await goTo(page, `${FIXTURE_GRAPH}/waiting`);
+	await expect(page.locator('[data-component="interrupt-pill"]')).toBeVisible();
+	await seen(page, "interrupted");
+	await page.getByTestId("sidebar-graph-nested_js").click();
+	await expect(page.getByTestId("address-bar")).toContainText("nested_js");
+	await page.getByTestId("tool-tab-state").click();
+	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
+	await seen(page, "emptyState");
+	await page.getByTestId("experiments-entry").click();
+	await page.waitForTimeout(1_500);
+	await seen(page, "experiments");
+	// A lab outside any experiment: its rounds, a round's context in its modes.
+	await page.getByTestId("experiment-picker").click();
+	await page.getByRole("button", { name: "cold", exact: true }).click();
+	await page.getByTestId("round-row").first().click();
+	await page
+		.getByTestId("round-context")
+		.first()
+		.locator("summary")
+		.first()
+		.click();
+	await page.waitForTimeout(800);
+	await seen(page, "experiments");
+});
+
+test("the no-graph-yet state shows the start command the bench read", async ({
+	page,
+}) => {
+	// Nothing attached and nothing done yet: the instance's own Activity says what it did, so it is stood in for as well.
+	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
+	await page.route("**/api/state", async (route) => {
+		const real = await (await route.fetch()).json();
+		await route.fulfill({
+			json: {
+				...real,
+				servers: [],
+				langgraphConfig: {
+					configFile: "langgraph.json",
+					language: "js",
+					graphs: ["agent_js"],
+					startCommand: "npx @langchain/langgraph-cli dev",
+				},
+			},
+		});
+	});
+	await page.goto(linkOf());
+	await expect(page.locator('[data-component="start-command"]')).toBeVisible();
+	await seen(page, "noGraph");
+	await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("a server that stops is said by its banner", async ({ page }) => {
+	await page.goto(linkOf());
+	await page.getByTestId("sidebar-graph-agent_js").click();
+	stopStarted();
+	await expect(
+		page.locator('[data-component="server-down-banner"]'),
+	).toBeVisible({
+		timeout: 30_000,
+	});
+	await seen(page, "serverDown");
+});
+
+test("every name of D13 was found in its place", () => {
+	const wanted = Object.values(PLACES).flat();
+	expect(new Set(wanted).size).toBe(D13_COUNT);
+	const missing = (Object.keys(PLACES) as Place[]).flatMap((place) =>
+		PLACES[place]
+			.filter((name) => !found.get(place)?.has(name))
+			.map((name) => `${place}: ${name}`),
+	);
+	expect(missing).toEqual([]);
+});

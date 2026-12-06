@@ -13,7 +13,11 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 	const { mandate, spent } = props.experiment;
 	const agreement = agreementOf(props.experiment.personWords);
 	return (
-		<details className="xh2" data-testid="experiment-mandate">
+		<details
+			className="xh2"
+			data-testid="experiment-mandate"
+			data-component="experiment-mandate"
+		>
 			<summary>
 				<span className="xg1">good: {mandate.good}</span>
 				<span className="xsep">·</span>

@@ -34,7 +34,11 @@ function Decision(props: {
 	if (round.decision) {
 		const words = decisionWordsOf(round.decision);
 		return (
-			<p className="xdec" data-testid="round-decision">
+			<p
+				className="xdec"
+				data-testid="round-decision"
+				data-component="experiment-decision"
+			>
 				<b>{words.lead}:</b> {round.decision.what}
 				<span className="xdby" data-testid="round-decided-by">
 					{words.by}
@@ -44,14 +48,22 @@ function Decision(props: {
 	}
 	if (waiting)
 		return (
-			<p className="xdec" data-testid="round-decision">
+			<p
+				className="xdec"
+				data-testid="round-decision"
+				data-component="experiment-decision"
+			>
 				<b>Waiting for you:</b> keep, {waiting.what}
 				<span className="xdby">the agent asks for your yes</span>
 			</p>
 		);
 	if (round.dot === "baseline")
 		return (
-			<p className="xdec" data-testid="round-decision">
+			<p
+				className="xdec"
+				data-testid="round-decision"
+				data-component="experiment-decision"
+			>
 				<b>Baseline:</b> the recorded call, sent as it is.
 				<span className="xdby">the reference for every variant</span>
 			</p>
@@ -62,13 +74,21 @@ function Decision(props: {
 	// call-labs#D14: a failed call's round compares with nothing, as the CLI's verdict says
 	if (match?.verdict === "nothing to compare")
 		return (
-			<p className="xdec" data-testid="round-decision">
+			<p
+				className="xdec"
+				data-testid="round-decision"
+				data-component="experiment-decision"
+			>
 				{matchWordsOf(match)}
 				<span className="xdby">no decision yet</span>
 			</p>
 		);
 	return (
-		<p className="xdec" data-testid="round-decision">
+		<p
+			className="xdec"
+			data-testid="round-decision"
+			data-component="experiment-decision"
+		>
 			No decision yet.
 			<span className="xdby">the agent is reading the tries</span>
 		</p>
@@ -136,7 +156,11 @@ function Peers(props: {
 	const peerNameOf = (verdict: ExperimentVerdict) =>
 		verdict.by === "agent" ? "agent" : verdict.by.peer;
 	return (
-		<details className="xpcard" data-testid="round-peers">
+		<details
+			className="xpcard"
+			data-testid="round-peers"
+			data-component="experiment-peers"
+		>
 			<summary>
 				<b>Peers</b>
 				<span className="mu">

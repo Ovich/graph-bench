@@ -10,6 +10,15 @@ export interface GraphPlace {
 	run?: string;
 	/** A model call's address part, `0002`. */
 	call?: string;
+	/** State opened from a Client `change` row: the state write it points at, and the row to go back to (one-design#D13). */
+	fromClient?: FromClient;
+}
+
+/** What a Client `change` row says to State: its channel, the step it was written at, and the row's number in Client's OUT. */
+export interface FromClient {
+	channel: string;
+	step: number;
+	row: number;
 }
 
 /** The Experiments screen: a lab, `""` with none picked, or an experiment, `exp:<n>` (experiments#D24), and the round the person opened (v2-F11). */

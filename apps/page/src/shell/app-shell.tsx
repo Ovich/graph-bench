@@ -24,6 +24,7 @@ import { releaseFocusAfterPointer } from "../lib/page-key";
 import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
+import { ClientMismatchMark } from "./client-mismatch-mark";
 import { GraphScreen } from "./graph-screen";
 import {
 	type HistoryPlace,
@@ -108,8 +109,15 @@ export function AppShell() {
 				disconnected={disconnected}
 				address={[projectName, shownAddress].join("/")}
 				graphName={graphPlace?.graphId}
+				runName={shown.runName}
+				liveSeq={liveSeq}
 				tool={tool}
-				onTool={setTool}
+				onTool={(next) => {
+					// leaving State and Client drops the Client row State was opened from
+					if (graphPlace?.fromClient && next !== "state" && next !== "client")
+						show({ graphId: graphPlace.graphId, run: shown.runName });
+					setTool(next);
+				}}
 				runPicker={
 					graphPlace && (
 						<RunPicker
@@ -199,6 +207,17 @@ export function AppShell() {
 						tool={tool}
 						onOpenLab={openLab}
 						onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
+						onOpenClient={() => setTool("client")}
+						fromClient={graphPlace.fromClient}
+						onOpenStateWrite={(link) => {
+							show({
+								graphId: graphPlace.graphId,
+								run: shown.runName,
+								fromClient: link,
+							});
+							setTool("state");
+						}}
+						onBackToClient={() => setTool("client")}
 						onOpenCall={(call) =>
 							shown.shownRun &&
 							show({
@@ -289,14 +308,20 @@ function TopBar(props: {
 	theme: string;
 	onToggleTheme: () => void;
 	graphName?: string;
+	runName?: string;
+	liveSeq: number;
 	tool: PageTool;
 	onTool: (tool: PageTool) => void;
 	runPicker?: ReactNode;
 }) {
 	const projectName = props.state?.project.name ?? "";
 	return (
-		<header className="tb">
-			<div className="inst" title={props.state?.project.folder}>
+		<header className="tb" data-component="top-bar">
+			<div
+				className="inst"
+				title={props.state?.project.folder}
+				data-component="instance-switcher"
+			>
 				<span
 					className={props.disconnected ? "dot off" : "dot"}
 					data-testid="bench-dot"
@@ -305,12 +330,17 @@ function TopBar(props: {
 				{props.state && <span className="f">:{props.state.instance.port}</span>}
 			</div>
 			{props.graphName && (
-				<div className="name" data-testid="graph-name" title="g: switch graph">
+				<div
+					className="name"
+					data-testid="graph-name"
+					data-component="graph-switcher"
+					title="g: switch graph"
+				>
 					{props.graphName}
 				</div>
 			)}
 			{props.graphName && (
-				<div className="tabs" role="tablist">
+				<div className="tabs" role="tablist" data-component="tool-tabs">
 					{PAGE_TOOLS.map((each, index) => (
 						<button
 							type="button"
@@ -325,6 +355,13 @@ function TopBar(props: {
 							}}
 						>
 							{each.label}
+							{each.tool === "client" && props.graphName && props.runName && (
+								<ClientMismatchMark
+									graphId={props.graphName}
+									runName={props.runName}
+									liveSeq={props.liveSeq}
+								/>
+							)}
 							<kbd>{index + 1}</kbd>
 						</button>
 					))}
@@ -337,6 +374,7 @@ function TopBar(props: {
 					className="addr"
 					title="the canonical address, to paste to the agent; / or Enter to go to another"
 					data-testid="address-bar"
+					data-component="address-bar"
 					role="button"
 					tabIndex={0}
 					onKeyDown={(event) => {
@@ -396,12 +434,13 @@ export function Sidebar(props: {
 }) {
 	const servers = props.state?.servers ?? [];
 	return (
-		<nav className="sb">
+		<nav className="sb" data-component="sidebar-servers">
 			<button
 				type="button"
 				className={props.onLabs ? "xnav on" : "xnav"}
 				title="the project's experiments"
 				data-testid="experiments-entry"
+				data-component="experiments-nav"
 				onClick={props.onExperiments}
 			>
 				<ExperimentsIcon />
@@ -426,13 +465,14 @@ export function Sidebar(props: {
 			)}
 			{servers.map((server) => (
 				<div key={server.url} data-testid="sidebar-server">
-					<div className="srv">
+					<div className="srv" data-component="server-row">
 						<span className={server.up ? "dot" : "dot off"} />
 						{server.url} · {server.language}
 						{serverCaptureWordsOf(server) && (
 							<span
 								className="sst"
 								data-testid="server-capture"
+								data-component="proxy-status"
 								title={serverCaptureWordsOf(server)}
 							>
 								{serverCaptureWordsOf(server)}
@@ -450,6 +490,7 @@ export function Sidebar(props: {
 							className={`g${graph.graph_id === props.shownGraph ? " on" : ""}${graph.state && graph.state !== "up" ? " dim" : ""}`}
 							key={graph.graph_id}
 							data-testid={`sidebar-graph-${graph.graph_id}`}
+							data-component="graph-row"
 							onClick={() => props.onShow(graph.graph_id)}
 						>
 							<span className="gname">{graph.name}</span>
@@ -472,7 +513,11 @@ export function Sidebar(props: {
 					))}
 				</div>
 			))}
-			<div className="sbstat" data-testid="sources-line">
+			<div
+				className="sbstat"
+				data-testid="sources-line"
+				data-component="sources-status"
+			>
 				<ServersSummary servers={servers} />
 			</div>
 		</nav>

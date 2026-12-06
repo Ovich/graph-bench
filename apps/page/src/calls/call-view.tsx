@@ -53,9 +53,9 @@ export function CallView(props: {
 	const fromState = row.source === "state";
 	const [parametersOpen, setParametersOpen] = useState(false);
 	return (
-		<div className="callv" data-testid="call-view">
+		<div className="callv" data-component="call-view" data-testid="call-view">
 			<div className="callh">
-				<div className="callt">
+				<div className="callt" data-component="call-model">
 					<b>{row.path.join(" › ") || row.node}</b>
 					<code className="callmodel">{modelOf(call)}</code>
 					<button
@@ -96,7 +96,11 @@ export function CallView(props: {
 				</div>
 			</div>
 			<div className="callb">
-				<section className="callreq" aria-label="request">
+				<section
+					className="callreq"
+					aria-label="request"
+					data-component="call-request"
+				>
 					{fromState ? (
 						<p className="f" data-testid="request-missing">
 							the request is not in the run's state; a run the bench starts
@@ -105,7 +109,11 @@ export function CallView(props: {
 					) : (
 						<>
 							{call.capture !== "exact" && <RequestNotCaptured />}
-							<details className="xc ctx" data-testid="call-context">
+							<details
+								className="xc ctx"
+								data-component="call-context"
+								data-testid="call-context"
+							>
 								<summary className="xch">
 									<span className="xcl">Context</span>
 									<span className="xcn">
@@ -127,7 +135,11 @@ export function CallView(props: {
 						</>
 					)}
 				</section>
-				<section className="callans" aria-label="response">
+				<section
+					className="callans"
+					aria-label="response"
+					data-component="call-reply"
+				>
 					{call.response.length > 0 ? (
 						<div className="xc">
 							<ContextBlocks blocks={call.response} />
@@ -201,32 +213,39 @@ function NoResponse(props: { call: CallDetail }) {
 	);
 }
 
-/** The usage's numbers a reply's footer shows, from `usage_metadata` as stored. */
-function usageWordsOf(usage: unknown): string {
-	const fields = (
-		typeof usage === "object" && usage !== null ? usage : {}
-	) as Record<string, unknown>;
-	const details = (fields.input_token_details ?? {}) as Record<string, unknown>;
-	const parts: [string, unknown][] = [
-		["input", fields.input_tokens],
-		["output", fields.output_tokens],
-		["cache read", details.cache_read],
-		["cache creation", details.cache_creation],
-	];
-	return parts
-		.filter(([, value]) => typeof value === "number")
-		.map(([name, value]) => `${name} ${(value as number).toLocaleString()}`)
-		.join(" · ");
+/** The reply ends as the API's does: its stop_reason and usage, the cache write with its 5m and 1h split (US7, US3). */
+function ReplyFooter(props: { call: CallDetail }) {
+	const { call } = props;
+	const { row } = call;
+	const split = call.split;
+	const withSplit = typeof split === "object" && split !== null;
+	return (
+		<p
+			className="f replyf"
+			data-component="reply-footer"
+			data-testid="reply-footer"
+		>
+			stop <code>{call.stopReason ?? "—"}</code> · usage{" "}
+			<FooterFact name="input" value={row.inputTokens} /> ·{" "}
+			<FooterFact name="output" value={row.outputTokens} /> ·{" "}
+			<FooterFact name="cache read" value={row.read ?? undefined} /> ·{" "}
+			<FooterFact name="cache written" value={row.written ?? undefined} />
+			{withSplit && (
+				<>
+					{" "}
+					(5m {split.fiveMin.toLocaleString()} · 1h{" "}
+					{split.oneHour.toLocaleString()})
+				</>
+			)}
+		</p>
+	);
 }
 
-/** The reply ends as the API's does: its stop_reason and usage (US7, Calls QA #5). */
-function ReplyFooter(props: { call: CallDetail }) {
-	const usage = usageWordsOf(props.call.usage);
+function FooterFact(props: { name: string; value: number | undefined }) {
 	return (
-		<p className="f replyf" data-testid="reply-footer">
-			stop_reason <b>{props.call.stopReason ?? "—"}</b>
-			{usage && <> · usage {usage}</>}
-		</p>
+		<>
+			{props.name} <code>{countOf(props.value)}</code>
+		</>
 	);
 }
 
@@ -270,7 +289,11 @@ function CallParameters(props: { call: CallDetail }) {
 		...(props.call.captured ? exchangeRowsOf(props.call.captured) : []),
 	];
 	return (
-		<div className="ppanel" data-testid="call-parameters">
+		<div
+			className="ppanel"
+			data-component="call-parameters"
+			data-testid="call-parameters"
+		>
 			<dl>
 				{shown.map(([name, value]) => (
 					<div key={name}>
@@ -357,6 +380,7 @@ export function ContextBlocks(props: {
 			<details
 				className={block.change || props.added ? "xb changed" : "xb"}
 				open
+				data-component="call-block"
 				data-testid="call-block"
 				data-change={block.change}
 			>

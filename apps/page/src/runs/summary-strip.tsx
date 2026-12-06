@@ -3,6 +3,7 @@ import type { RunDetail } from "@graph-bench/contracts";
 import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
+import { localTimeOf } from "../lib/local-time";
 
 /** The run's duration, or how long so far while it runs. */
 export function runDurationOf(run: RunDetail): string {
@@ -18,31 +19,72 @@ export function runDurationOf(run: RunDetail): string {
 /** The strip's labels while the shown run is read: "…" in each value, never another run's numbers (experience-fixes#D13). */
 export function SummaryStripSkeleton() {
 	return (
-		<div className="sumstrip" data-testid="summary-strip-skeleton">
-			{["status", "duration", "started by", "calls", "cost", "cache"].map(
-				(label) => (
-					<span key={label}>
-						<i>{label}</i>
-						<b>…</b>
-					</span>
-				),
-			)}
+		<div
+			className="sumstrip"
+			data-testid="summary-strip-skeleton"
+			data-component="run-header"
+		>
+			{[
+				"status",
+				"run",
+				"thread",
+				"started",
+				"duration",
+				"calls",
+				"cost",
+				"cache read",
+				"channels changed",
+			].map((label) => (
+				<span key={label}>
+					<i>{label}</i>
+					<b>…</b>
+				</span>
+			))}
 		</div>
 	);
 }
 
 /** `failedCalls`: the run's model calls that failed, from its rows; the strip's cost says "failed" when all did (V4-4). */
-export function SummaryStrip(props: { run: RunDetail; failedCalls?: number }) {
+export function SummaryStrip(props: {
+	run: RunDetail;
+	failedCalls?: number;
+	/** The channels the run changed, from its State reading; absent while it is read. */
+	channelsChanged?: string[];
+}) {
 	const { run } = props;
 	const status =
 		run.threadStatus === "interrupted" ? "interrupted" : run.status;
 	return (
-		<div className="sumstrip" data-testid="summary-strip" data-run={run.name}>
+		<div
+			className="sumstrip"
+			data-testid="summary-strip"
+			data-component="run-header"
+			data-run={run.name}
+		>
 			<span>
 				<i>status</i>
 				<b data-testid="run-status" className={`st-${status}`}>
 					{status}
 				</b>
+				{status === "interrupted" && (
+					<span className="pill thr" data-component="interrupt-pill">
+						thread interrupted
+					</span>
+				)}
+			</span>
+			<span>
+				<i>run</i>
+				<b data-testid="run-name">{run.name}</b>
+			</span>
+			<span>
+				<i>thread</i>
+				<b data-testid="run-thread" title={run.threadId}>
+					{run.threadId.slice(0, 8)}
+				</b>
+			</span>
+			<span>
+				<i>started</i>
+				<b data-testid="run-started">{localTimeOf(run.startedAt)}</b>
 			</span>
 			<span>
 				<i>duration</i>
@@ -71,7 +113,7 @@ export function SummaryStrip(props: { run: RunDetail; failedCalls?: number }) {
 				</b>
 			</span>
 			<span>
-				<i>cache</i>
+				<i>cache read</i>
 				<b
 					data-testid="run-cache-share"
 					title="cache read ÷ all input tokens (input_tokens, read and written included), over the run's model calls"
@@ -79,6 +121,19 @@ export function SummaryStrip(props: { run: RunDetail; failedCalls?: number }) {
 					{run.readShare === null || run.readShare === undefined
 						? "—"
 						: `${percentOf(run.readShare)} read`}
+				</b>
+			</span>
+			<span>
+				<i>channels changed</i>
+				<b data-testid="run-channels" title={props.channelsChanged?.join(", ")}>
+					{props.channelsChanged === undefined
+						? "…"
+						: props.channelsChanged.length === 0
+							? "—"
+							: props.channelsChanged.slice(0, 4).join(", ")}
+					{props.channelsChanged && props.channelsChanged.length > 4 && (
+						<span className="f"> +{props.channelsChanged.length - 4}</span>
+					)}
 				</b>
 			</span>
 			{run.error && (

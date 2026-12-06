@@ -26,6 +26,8 @@ export function RoundPanel(props: {
 	onOpenCall: (address: string) => void;
 	/** What an experiment draws above the round's context: its decision, the person's words, its Peers (experiments#D24). */
 	decision?: ReactNode;
+	/** The find over the replies, held by the host's one bar (one-design#D1): the panel draws no field of its own. */
+	find?: string;
 }) {
 	const { lab, round } = props;
 	const variant = lab.variants.find((each) => each.name === round.variant);
@@ -54,11 +56,19 @@ export function RoundPanel(props: {
 					/>
 				</span>
 				{(round.kind === "ask" ? round.variant : variant?.parent) && (
-					<span className="rpfrom" data-testid="round-parent">
+					<span
+						className="rpfrom"
+						data-testid="round-parent"
+						data-component="lab-round-parent"
+					>
 						from {round.kind === "ask" ? round.variant : variant?.parent}
 					</span>
 				)}
-				{lab.model && <code className="rpmodel">{lab.model}</code>}
+				{lab.model && (
+					<code className="rpmodel" data-component="call-model">
+						{lab.model}
+					</code>
+				)}
 				<span className="grow" />
 				{readPaths.length > 0 && (
 					<Segments
@@ -82,7 +92,12 @@ export function RoundPanel(props: {
 					/>
 				)}
 				{round.kind === "ask" ? null : (
-					<Replies tries={round.tries} mode={shownMode} readPaths={readPaths} />
+					<Replies
+						tries={round.tries}
+						mode={shownMode}
+						readPaths={readPaths}
+						find={props.find}
+					/>
 				)}
 			</div>
 		</section>
@@ -94,9 +109,14 @@ function Segments<Mode extends string>(props: {
 	mode: Mode;
 	onMode: (mode: Mode) => void;
 	testId: string;
+	component?: string;
 }) {
 	return (
-		<span className="seg" data-testid={props.testId}>
+		<span
+			className="seg"
+			data-testid={props.testId}
+			data-component={props.component}
+		>
 			{props.modes.map((mode) => (
 				<button
 					type="button"
@@ -168,6 +188,7 @@ function RoundContext(props: {
 		<details
 			className="xpcard"
 			data-testid="round-context"
+			data-component="lab-round-context"
 			onToggle={(event) => setOpen(event.currentTarget.open)}
 		>
 			<summary>
@@ -185,6 +206,7 @@ function RoundContext(props: {
 						mode={shownMode}
 						onMode={setMode}
 						testId="context-mode"
+						component="lab-mode"
 					/>
 				)}
 			</summary>
@@ -198,7 +220,7 @@ function RoundContext(props: {
 					) : shownMode === "changes" && changed.length === 0 ? (
 						<div className="f labnote">No change in context.</div>
 					) : (
-						<div className="xc">
+						<div className="xc" data-component="call-context">
 							<ContextBlocks
 								blocks={shownMode === "changes" ? changed : context.blocks}
 								diff={(block) => <TextDiff block={block} />}
@@ -256,6 +278,7 @@ function ParametersCard(props: { context: LabContext }) {
 		<details
 			className="xpcard params"
 			data-testid="round-parameters"
+			data-component="call-parameters"
 			open={changes.size > 0}
 		>
 			<summary>
@@ -389,8 +412,11 @@ function Replies(props: {
 	tries: LabTry[];
 	mode: ReplyMode;
 	readPaths: string[];
+	/** Held by the host's bar: no field here. */
+	find?: string;
 }) {
-	const [find, setFind] = useState("");
+	const [typedFind, setFind] = useState("");
+	const find = props.find ?? typedFind;
 	const [folded, setFolded] = useState(false);
 	const newestFirst = [...props.tries].sort((left, right) => right.n - left.n);
 	const shown = newestFirst.map((tryShown) => {
@@ -404,14 +430,16 @@ function Replies(props: {
 			<div className="rphead">
 				<h3>Replies, newest first</h3>
 				<span className="grow" />
-				<input
-					className="pane-find"
-					placeholder="Find in replies"
-					aria-label="find in replies"
-					data-testid="replies-find"
-					value={find}
-					onChange={(event) => setFind(event.target.value)}
-				/>
+				{props.find === undefined && (
+					<input
+						className="pane-find"
+						placeholder="Find in replies"
+						aria-label="find in replies"
+						data-testid="replies-find"
+						value={find}
+						onChange={(event) => setFind(event.target.value)}
+					/>
+				)}
 				{find && (
 					<span className="findn" data-testid="replies-find-count">
 						{countOf(total, "match", "matches")} in {holding} of{" "}

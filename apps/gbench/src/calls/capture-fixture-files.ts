@@ -30,6 +30,8 @@ export function callLines(
 		body?: Uint8Array;
 		/** The request body as sent, `{"model":"m"}` when none. */
 		request?: string;
+		/** The response's `content-type`, the API's stream when none. */
+		contentType?: string;
 	} = {},
 ): string[] {
 	const id = `${pid}-${n}`;
@@ -60,7 +62,9 @@ export function callLines(
 			pid,
 			id,
 			status: 200,
-			response_headers: { "content-type": "text/event-stream" },
+			response_headers: {
+				"content-type": options.contentType ?? "text/event-stream",
+			},
 		},
 		{ type: "chunk", t: at + 6, pid, id, b64: b64(options.body ?? SSE) },
 	];

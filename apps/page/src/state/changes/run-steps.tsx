@@ -46,7 +46,11 @@ export function RunSteps(props: {
 }) {
 	const rows = stepRowsOf(props.run.steps);
 	return (
-		<details className="ch-steps" data-testid="changes-steps">
+		<details
+			className="ch-steps"
+			data-testid="changes-steps"
+			data-component="run-steps"
+		>
 			<summary>
 				steps of {props.runLabel}{" "}
 				<span className="ch-faint">

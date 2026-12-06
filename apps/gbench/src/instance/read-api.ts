@@ -10,6 +10,7 @@ import type {
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture, captureFieldsOf } from "../capture";
+import { Client } from "../client";
 import { Cost } from "../cost";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
@@ -58,6 +59,20 @@ function costSummaryOf(
 ): Pick<RunSummary, "cost" | "readShare"> {
 	const cost = Cost.ofRun({ records }, run);
 	return { cost: cost.cost, readShare: cost.readShare };
+}
+
+/** `GET /api/runs/:graphId/:run/client`: `ClientReading`, each out row with its `match` (one-design#D3, #D14). */
+export function clientResponse(
+	records: Records,
+	params: CallsParams,
+): Response {
+	const reading = Client.read(
+		{ records },
+		{ graphId: params.graphId ?? "", name: params.run ?? "" },
+	);
+	return reading
+		? Response.json(reading)
+		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
 }
 
 /** `GET /api/runs/:graphId/:run/cost`: `RunCost` (cost-cache#D19). */

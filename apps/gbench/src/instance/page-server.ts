@@ -19,6 +19,7 @@ import {
 	callDetailResponse,
 	callsResponse,
 	channelLogResponse,
+	clientResponse,
 	copyResponse,
 	costResponse,
 	experimentResponse,
@@ -173,6 +174,10 @@ export function servePage(options: PageServerOptions) {
 			"/api/runs/:graphId/:run/calls": forPage(
 				(request: Bun.BunRequest<string>) =>
 					callsResponse(records, request.params),
+			),
+			"/api/runs/:graphId/:run/client": forPage(
+				(request: Bun.BunRequest<string>) =>
+					clientResponse(records, request.params),
 			),
 			"/api/runs/:graphId/:run/cost": forPage(
 				(request: Bun.BunRequest<string>) =>

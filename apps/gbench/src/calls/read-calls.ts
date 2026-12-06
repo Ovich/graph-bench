@@ -36,6 +36,13 @@ export function captureOf(read: ReadCall): CallCapture {
 	return read.record.source === "state" ? "state" : "stream";
 }
 
+/** Whether a model call was answered as a stream (US5): its answer says so; a call still answering is streamed once a chunk came; unknown otherwise (a state call, a record from before the flag). */
+export function streamedOf(call: CallRecord): boolean | undefined {
+	const stored = isFields(call.response) ? call.response.streamed : undefined;
+	if (typeof stored === "boolean") return stored;
+	return call.firstContentMs === undefined ? undefined : true;
+}
+
 /** One call of a run as read: the record the readers share, and what the hook added to it. */
 export interface ReadCall {
 	record: CallRecord;
@@ -48,7 +55,13 @@ export interface ReadCall {
 /** What a captured call's bytes say, read once: its request, and its answer as a stored response and usage. */
 interface Derived {
 	request?: CapturedRequest;
-	response?: { role: "assistant"; parts: Part[]; stopReason?: string | null };
+	response?: {
+		role: "assistant";
+		parts: Part[];
+		stopReason?: string | null;
+		/** Whether the API answered as a server-sent event stream: false for a call made without streaming (US5). */
+		streamed: boolean;
+	};
 	/** The API's own usage, as the answer carried it. */
 	apiUsage?: Fields;
 	error?: string;
@@ -76,6 +89,9 @@ function derivedOf(call: CapturedCallRecord): Derived {
 							typeof message.stop_reason === "string"
 								? message.stop_reason
 								: null,
+						streamed: (call.responseHeaders?.["content-type"] ?? "").includes(
+							"text/event-stream",
+						),
 					},
 				}
 			: {}),
@@ -181,7 +197,10 @@ function hookOnlyRecordOf(
 				}
 			: {}),
 		...(sentMs === undefined ? {} : { sentMs }),
-		...(sentMs !== undefined && call.firstByteAt
+		// a plain JSON answer has no first token: its first byte is the whole reply
+		...(sentMs !== undefined &&
+		call.firstByteAt &&
+		derived.response?.streamed === true
 			? {
 					firstContentMs:
 						sentMs + (msBetween(call.startedAt, call.firstByteAt) ?? 0),

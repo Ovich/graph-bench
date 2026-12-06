@@ -10,6 +10,7 @@ import {
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
+import { Client } from "../client";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment } from "../experiment";
@@ -526,6 +527,39 @@ function turnResolved(runs: FolderRuns, typed: string): string {
 	return run ? `${graphId}/${run.name}${turn[3] ?? ""}` : typed;
 }
 
+/** one-design#D5: `--client` on a run or a thread, and `<run>/client/out/<n>`, answered by client/ and bounded by it. */
+function clientFormAnswer(
+	runs: FolderRuns,
+	context: InstanceContext,
+	typed: string,
+	flags: Record<string, string | boolean>,
+): VerbAnswer | undefined {
+	const address = runAddressOf(typed);
+	const max = flagText(flags, "max");
+	const kind = flagText(flags, "kind");
+	const options = {
+		...(kind ? { kinds: kind.split(",").filter(Boolean) } : {}),
+		...(max ? { maxChars: Number(max) * CHARS_PER_TOKEN } : {}),
+	};
+	if (address.kind === "inside-run") {
+		const event = /^client\/out\/(.+)$/.exec(address.part)?.[1];
+		if (event === undefined) return undefined;
+		const run = runOfAddress(
+			runs,
+			context,
+			"show",
+			`${address.graphId}/${address.run}`,
+		);
+		return "exit" in run ? run : Client.showOut(context, run, event);
+	}
+	if (flags.client !== true) return undefined;
+	if (address.kind === "thread")
+		return Client.showThread(context, address, options);
+	if (address.kind !== "run" && address.kind !== "last") return undefined;
+	const run = runOfAddress(runs, context, "show", typed);
+	return "exit" in run ? run : Client.showRun(context, run, options);
+}
+
 /** graph-bench-state: `show`'s state forms, answered by state/ and bounded by it (#D20); undefined for any other form. */
 function stateFormAnswer(
 	runs: FolderRuns,
@@ -877,6 +911,10 @@ const cappedShow: VerbHandler = async (context, request) => {
 	}
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
+	const clientAnswer = typed
+		? clientFormAnswer(folderRunsOf(context), context, typed, request.flags)
+		: undefined;
+	if (clientAnswer) return clientAnswer;
 	const stateAnswer = typed
 		? stateFormAnswer(folderRunsOf(context), context, typed, request.flags)
 		: undefined;

@@ -47,13 +47,21 @@ export function RunPicker(props: {
 	}, [props.picked]);
 	if (props.runs.length === 0 && props.reading)
 		return (
-			<span className="run-picker none" data-testid="run-picker">
+			<span
+				className="run-picker none"
+				data-testid="run-picker"
+				data-component="run-picker"
+			>
 				…
 			</span>
 		);
 	if (props.runs.length === 0)
 		return (
-			<span className="run-picker none" data-testid="run-picker">
+			<span
+				className="run-picker none"
+				data-testid="run-picker"
+				data-component="run-picker"
+			>
 				no run yet
 				{props.firstRun && (
 					<>
@@ -75,7 +83,12 @@ export function RunPicker(props: {
 		buttonRef.current?.blur();
 	};
 	return (
-		<div className="run-picker" data-testid="run-picker" ref={pickerRef}>
+		<div
+			className="run-picker"
+			data-testid="run-picker"
+			data-component="run-picker"
+			ref={pickerRef}
+		>
 			<button
 				type="button"
 				ref={buttonRef}

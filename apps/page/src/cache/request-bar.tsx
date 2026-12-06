@@ -49,6 +49,7 @@ export function RequestBar(props: { call: CacheCall; widest: number }) {
 			className="req"
 			style={{ width: `${length}%` }}
 			data-testid="request-bar"
+			data-component="cache-request-bar"
 		>
 			{drawnBlocksOf(call).map((drawn) => (
 				<i

@@ -11,3 +11,9 @@ test("the legend says tools are not in the stream only when some call lacks them
 		renderToStaticMarkup(<CacheLegend toolsMissing={false} />),
 	).not.toContain("tools not in the stream");
 });
+
+test("the legend is the cache-legend component", () => {
+	expect(renderToStaticMarkup(<CacheLegend toolsMissing={false} />)).toContain(
+		'data-component="cache-legend"',
+	);
+});

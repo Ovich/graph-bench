@@ -4,102 +4,6 @@
 	flex-direction: column;
 	min-height: 0;
 }
-.calls-tool .ctl {
-	display: flex;
-	gap: 16px;
-	align-items: center;
-	padding: 12px 20px 6px;
-	color: var(--mute);
-	font: 12px var(--sans);
-}
-.calls-tool .seg {
-	display: inline-flex;
-	border: 1px solid var(--line);
-	border-radius: 7px;
-	overflow: hidden;
-	background: var(--card);
-}
-.calls-tool .seg button {
-	font: 12px var(--sans);
-	color: var(--mute);
-	background: none;
-	border: 0;
-	padding: 4px 12px;
-	cursor: pointer;
-}
-.calls-tool .seg button + button {
-	border-left: 1px solid var(--line);
-}
-.calls-tool .seg button.on {
-	background: var(--sel);
-	color: var(--ink);
-}
-.calls-tool .ctl input {
-	background: var(--card);
-	border: 1px solid var(--line);
-	border-radius: 7px;
-	color: var(--ink);
-	font: 12px var(--mono);
-	padding: 4px 10px;
-	width: 240px;
-}
-.tracet {
-	table-layout: fixed;
-	width: 100%;
-	border-collapse: collapse;
-	font: 13px var(--sans);
-}
-.tracet th {
-	text-align: left;
-	font: 500 11px var(--sans);
-	color: var(--faint);
-	padding: 6px 10px;
-	border-bottom: 1px solid var(--line);
-}
-.tracet td,
-.tracet th {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.tracet td {
-	padding: 6px 10px;
-	border-bottom: 1px solid var(--line);
-	color: var(--ink);
-}
-.tracet tr.exp td {
-	white-space: normal;
-	padding: 0;
-	background: var(--card);
-}
-.tracet td:nth-child(1),
-.tracet td:nth-child(2) {
-	font: 12px var(--mono);
-	color: var(--faint);
-}
-.tracet td:nth-child(3) {
-	font-weight: 500;
-}
-.tracet .r {
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-}
-.tracet tr.row {
-	cursor: pointer;
-}
-.tracet tr.row:hover {
-	background: var(--hov);
-}
-.tracet tr.row.on {
-	background: var(--sel);
-}
-.tracet tr.row.failed td:nth-child(3) {
-	color: var(--err);
-}
-.tracet tr.grp td {
-	background: var(--bg2);
-	font: 500 12px var(--sans);
-}
 .tg {
 	font: 500 11px / 1 var(--sans);
 	margin-left: 10px;
@@ -124,44 +28,10 @@
 .calls-tool .note {
 	margin: 10px 20px 0;
 }
-.calls-tool .ctl {
-	flex-wrap: wrap;
-}
-.calls-tool .ctl input {
-	max-width: 100%;
-}
-.tracet col.model-col {
-	width: 150px;
-}
-.tracet col.ms-col {
-	width: 90px;
-}
-.tracet col.inout-col {
-	width: 120px;
-}
-.tracet col.cost-col {
-	width: 110px;
-}
 .tg.written {
 	color: var(--written);
 }
 /* The cost column hides below 1,100 px (D34). */
-@media (max-width: 1099px) {
-	.tracet .cost-col {
-		display: none;
-	}
-}
-@media (max-width: 1100px) {
-	.tracet col.model-col {
-		width: 110px;
-	}
-	.tracet col.ms-col {
-		width: 70px;
-	}
-	.tracet col.inout-col {
-		width: 90px;
-	}
-}
 .calls-tool .note p {
 	margin: 0 0 6px;
 }
@@ -182,4 +52,96 @@
 }
 .tg.cap.hookonly {
 	color: var(--wait);
+}
+
+/* The trace's rows, on the dev-tool frame's grid (lib/dev-tool). */
+.calls-tool {
+	--dt-cols: 44px 80px 190px 68px minmax(0, 1fr) 104px 112px 84px 64px 104px
+		84px;
+}
+@media (max-width: 1099px) {
+	.calls-tool {
+		--dt-cols: 44px 80px 190px 68px minmax(0, 1fr) 104px 112px 84px 64px 104px;
+	}
+	.calls-cost {
+		display: none;
+	}
+}
+.calls-count-link {
+	padding: 6px 8px 0;
+	text-align: right;
+}
+.calls-to-client {
+	color: var(--acc);
+	background: none;
+	border: 0;
+	padding: 0;
+	font: 12px var(--mono);
+	cursor: pointer;
+}
+.calls-to-client:hover {
+	text-decoration: underline;
+}
+.calls-node {
+	color: var(--acc);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.calls-row.failed .calls-node {
+	color: var(--err);
+}
+.calls-call {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.calls-open {
+	border-bottom: 1px solid var(--line);
+	background: var(--card);
+}
+.calls-legend {
+	display: flex;
+	gap: 22px;
+	flex-wrap: wrap;
+	padding: 8px 20px;
+	font: 11.5px var(--mono);
+	color: var(--mute);
+	border-bottom: 1px solid var(--line);
+}
+.calls-legend b {
+	margin-right: 4px;
+}
+.calls-src {
+	font: 11px var(--mono);
+	white-space: nowrap;
+}
+.calls-src.exact {
+	color: var(--acc);
+}
+.calls-src.stream {
+	color: var(--mute);
+	border-bottom: 1px dashed var(--faint);
+}
+b.calls-src {
+	font-weight: 600;
+}
+.calls-not-streamed {
+	color: var(--wait);
+	font-weight: 600;
+}
+.calls-kind {
+	font: 11px var(--mono);
+	padding: 0 6px;
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	white-space: nowrap;
+	line-height: 16px;
+}
+.calls-kind.k-model {
+	color: var(--read);
+}
+.calls-kind.k-tool {
+	color: var(--written);
 }

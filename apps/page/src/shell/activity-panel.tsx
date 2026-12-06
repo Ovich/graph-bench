@@ -143,7 +143,11 @@ export function ActivityPanel(props: {
 		if (open) list.current?.scrollTo({ top: list.current.scrollHeight });
 	}, [open, props.rows.length]);
 	return (
-		<footer className={open ? "con open" : "con"} data-testid="activity">
+		<footer
+			className={open ? "con open" : "con"}
+			data-testid="activity"
+			data-component="activity-bar"
+		>
 			<div className="ch">
 				<button
 					type="button"

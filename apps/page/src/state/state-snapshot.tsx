@@ -7,10 +7,11 @@ import type {
 	StateViewRun,
 } from "@graph-bench/contracts";
 import { useState } from "react";
+import type { FromClient } from "../attention";
+import { DevRow } from "../lib/dev-tool";
 import { copyText, JsonViewer, jsonTypeOf } from "../lib/json-viewer";
 import { useReadJson } from "../lib/use-read-json";
 import type { OpenedDrawer } from "./state-drawers";
-import { StateRow } from "./state-row";
 import { matchesFilter, statePathOf } from "./state-text";
 
 const BRIEF_CHARS = 140;
@@ -44,10 +45,18 @@ export function SnapshotMode(props: {
 	filter: string;
 	liveSeq: number;
 	onOpenDrawer: (drawer: OpenedDrawer) => void;
+	/** Opened from a Client `change`: the checkpoint of the step its state write was made at, the channel opened. */
+	fromClient?: FromClient;
 }) {
 	const { view, run } = props;
-	const [checkpointId, setCheckpointId] = useState("");
-	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+	const [checkpointId, setCheckpointId] = useState(
+		() =>
+			run.steps.find((step) => step.step === props.fromClient?.step)
+				?.checkpointId ?? "",
+	);
+	const [opened, setOpened] = useState<ReadonlySet<string>>(
+		() => new Set(props.fromClient ? [props.fromClient.channel] : []),
+	);
 	const [raw, setRaw] = useState<ReadonlySet<string>>(new Set());
 	const reading = useReadJson<StateSnapshot>(
 		`${statePathOf(view.graphId, run.run)}/snapshot${checkpointId ? `?checkpoint=${encodeURIComponent(checkpointId)}` : ""}`,
@@ -73,7 +82,7 @@ export function SnapshotMode(props: {
 		const open = opened.has(row.channel);
 		const misfit = misfitOf(view, row.channel);
 		return [
-			<StateRow
+			<DevRow
 				key={row.channel}
 				className={`st-drow snap${row.changed ? " chg" : ""}${open ? " open" : ""}`}
 				address={row.address}
@@ -145,7 +154,7 @@ export function SnapshotMode(props: {
 						details ›
 					</button>
 				</span>
-			</StateRow>,
+			</DevRow>,
 			open && (
 				<div className="st-body" key={`${row.channel} body`}>
 					{raw.has(row.channel) ? (
@@ -160,7 +169,11 @@ export function SnapshotMode(props: {
 		];
 	};
 	return (
-		<div className="st-pane" data-testid="state-snapshot">
+		<div
+			className="st-pane"
+			data-testid="state-snapshot"
+			data-component="state-snapshot"
+		>
 			<div className="st-sub">
 				<label>
 					checkpoint{" "}

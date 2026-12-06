@@ -404,16 +404,25 @@ function keyRedactedLine(result: RedactionResult | undefined): string {
 	}
 }
 
+/**
+ * calls#D20, after the servers: what the bench can see of calls. Where the hook is active the calls are captured; where it
+ * is loaded and no call has come yet, the server's own capture line says it all and nothing is added (the old
+ * "outside LangChain" line would deny what the hook is about to read); otherwise the stream's limit is told.
+ */
+function callsLineOf(servers: DoctorServer[]): string[] {
+	const kinds = servers.map((server) => server.capture?.kind);
+	if (kinds.includes("active")) return [CALLS_CAPTURED_LINE];
+	if (kinds.includes("loaded")) return [];
+	return [CALLS_NOT_SEEN_LINE];
+}
+
 export function doctorText(report: DoctorReport): string {
 	const instanceLine = report.instance
 		? `instance  port ${report.instance.port}  ${report.instance.running ? "running" : "not running"}`
 		: "instance  none for this folder yet";
-	// calls#D20: always, after the servers
 	return [
 		...report.servers.map(serverLines),
-		report.servers.some((server) => server.capture?.kind === "active")
-			? CALLS_CAPTURED_LINE
-			: CALLS_NOT_SEEN_LINE,
+		...callsLineOf(report.servers),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,

@@ -10,7 +10,11 @@ export function NoGraphYet(props: {
 }) {
 	const config = props.langgraphConfig;
 	return (
-		<div className="empty" data-testid="empty-state">
+		<div
+			className="empty"
+			data-testid="empty-state"
+			data-component="no-graph-yet"
+		>
 			No graph attached yet. The bench never starts your server: run it your own
 			way; it attaches by itself once{" "}
 			<span className="mono">localhost:2024</span> answers.
@@ -23,7 +27,11 @@ export function NoGraphYet(props: {
 					{config.graphs.length > 0 ? `: ${config.graphs.join(", ")}` : ""}.
 					Serve it in its own terminal:
 					<br />
-					<span className="m mono" data-testid="start-command">
+					<span
+						className="m mono"
+						data-testid="start-command"
+						data-component="start-command"
+					>
 						{config.startCommand}
 					</span>
 				</>

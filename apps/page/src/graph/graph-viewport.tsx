@@ -221,6 +221,7 @@ export function GraphViewport(props: {
 				ref={canvas}
 				className="graph-canvas"
 				data-testid="graph-canvas"
+				data-component="graph-canvas"
 				onScroll={readPanel}
 				onPointerDown={onPointerDown}
 				onPointerMove={onPointerMove}
@@ -230,7 +231,11 @@ export function GraphViewport(props: {
 				{props.children(zoom)}
 			</div>
 			{layout && (
-				<div className="zoom" data-testid="graph-zoom">
+				<div
+					className="zoom"
+					data-testid="graph-zoom"
+					data-component="zoom-controls"
+				>
 					<button
 						type="button"
 						title="zoom out (-)"
@@ -320,6 +325,7 @@ function Minimap(props: {
 		<svg
 			className="minimap"
 			data-testid="graph-minimap"
+			data-component="minimap"
 			width={box.width * scale}
 			height={box.height * scale}
 			viewBox={`${-DRAWING_MARGIN} ${-DRAWING_MARGIN} ${box.width} ${box.height}`}

@@ -113,12 +113,11 @@ function servedNodesOf(served: ServedGraph, groups: Set<string>): DrawnNode[] {
 	return nodes;
 }
 
-/** The run's nodes today's structure lacks: inside a known box they are drawn from the run; elsewhere they are stale (PD75). */
+/** The run's nodes today's structure lacks: inside a known box they are drawn from the run, inside a node the structure keeps whole they are that node's own; elsewhere they are stale (PD75). */
 function runOnlyNodes(
 	served: ServedGraph,
 	groups: Set<string>,
 	run: RunDetail,
-	xray: GraphXray,
 ): { drawn: DrawnNode[]; stale: string[] } {
 	const servedIds = new Set(served.nodes.map((node) => node.id));
 	const drawn: DrawnNode[] = [];
@@ -126,8 +125,11 @@ function runOnlyNodes(
 	for (const id of new Set(run.tasks.map(drawingIdOf))) {
 		if (servedIds.has(id) || groups.has(id)) continue;
 		const parent = id.split(":").slice(0, -1).join(":");
-		// At xray 0 a subgraph is one node: what ran inside it is its own.
-		if (xray === 0 && parent && servedIds.has(id.split(":")[0] ?? "")) continue;
+		// What ran inside a subgraph's node the structure does not expand (xray 0, or a subgraph the server keeps whole at
+		// xray 1) is the subgraph's own, never a stale structure: there is nothing to restart for.
+		const insideServedNode =
+			parent !== "" && servedIds.has(id.split(":")[0] ?? "");
+		if (insideServedNode && !groups.has(parent)) continue;
 		if (parent && groups.has(parent))
 			drawn.push({
 				id,
@@ -150,7 +152,7 @@ export function pictureOf(
 ): GraphPicture {
 	const groups = xray === 1 ? subgraphIdsOf(served) : new Set<string>();
 	const fromRun = run
-		? runOnlyNodes(served, groups, run, xray)
+		? runOnlyNodes(served, groups, run)
 		: { drawn: [], stale: [] };
 	const nodes = [...servedNodesOf(served, groups), ...fromRun.drawn].map(
 		(node) => ({

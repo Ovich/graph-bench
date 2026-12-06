@@ -393,7 +393,7 @@ export function listed(context: ExperimentVerbContext): VerbAnswer {
 		return experimentAnswer(context, undefined, "no experiment yet", [
 			HELP_LINE,
 		]);
-	const lines = experiments.map((experiment) => {
+	const rows = experiments.map((experiment) => {
 		const shown = shownStateOf(context, experiment);
 		const kept = new Set(
 			context.records.verdicts
@@ -406,9 +406,25 @@ export function listed(context: ExperimentVerbContext): VerbAnswer {
 				)
 				.map((verdict) => verdict.variant),
 		).size;
-		return `${experimentAddress(experiment.id)}  ${stateWords(shown)}  ${moneyText(context.records.experiments.spendOf(experiment.id))}  ${roundsOf(context, experiment.id).length} rounds  ${kept} kept  ${experiment.question}`;
+		return {
+			address: experimentAddress(experiment.id),
+			state: stateWords(shown),
+			spent: context.records.experiments.spendOf(experiment.id),
+			rounds: roundsOf(context, experiment.id).length,
+			kept,
+			question: experiment.question,
+		};
 	});
-	return experimentAnswer(context, undefined, lines.join("\n"), [
-		context.records.experiments.current() ? "gbench show '@exp'" : HELP_LINE,
-	]);
+	const lines = rows.map(
+		(row) =>
+			`${row.address}  ${row.state}  ${moneyText(row.spent)}  ${row.rounds} rounds  ${row.kept} kept  ${row.question}`,
+	);
+	return experimentAnswer(
+		context,
+		undefined,
+		lines.join("\n"),
+		[context.records.experiments.current() ? "gbench show '@exp'" : HELP_LINE],
+		EXIT.done,
+		{ experiments: rows },
+	);
 }

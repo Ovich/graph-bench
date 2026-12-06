@@ -58,19 +58,21 @@ test("research_js run twice: the first names its double write, the second's call
 		await expect(page.getByTestId("double-write")).toHaveCount(0);
 		await expect(page.getByTestId("cache-share")).not.toHaveText("0%");
 
-		await page.locator('[data-testid="cache-call"][data-call="0001"]').click();
-		await expect(page.getByTestId("call-view")).toBeVisible();
-
-		// By the keyboard (T10, D20): a row takes the focus, j and k move it, Enter opens the row's call view.
+		// A row opens its data in the json-viewer; "call ›" opens the call itself under it.
 		const row = (number: string) =>
 			page.locator(`[data-testid="cache-call"][data-call="${number}"]`);
-		await expect(row("0001")).toHaveAttribute("tabindex", "0");
+		await row("0001").click();
+		await expect(row("0001")).toHaveAttribute("aria-expanded", "true");
+		await row("0001").getByRole("button", { name: "call ›" }).click();
+		await expect(page.getByTestId("call-view")).toBeVisible();
+
+		// By the keyboard (one-design#D1): the arrows move over the rows, Enter opens one, Escape closes it.
 		await row("0001").focus();
-		await page.keyboard.press("j");
+		await page.keyboard.press("ArrowDown");
 		await expect(row("0002")).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(row("0002")).toHaveAttribute("aria-expanded", "true");
-		await page.keyboard.press("k");
+		await page.keyboard.press("ArrowUp");
 		await expect(row("0001")).toBeFocused();
 	} finally {
 		gbench("--stop");

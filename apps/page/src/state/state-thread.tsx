@@ -8,10 +8,10 @@ import type {
 	StateViewRun,
 } from "@graph-bench/contracts";
 import { useState } from "react";
+import { DevRow } from "../lib/dev-tool";
 import { copyText, JsonViewer } from "../lib/json-viewer";
 import { useReadJson } from "../lib/use-read-json";
 import { channelLogRows } from "./channel-log-rows";
-import { StateRow } from "./state-row";
 import { clock, matchesFilter, seconds, statePathOf, usd } from "./state-text";
 
 const INPUT_CHARS = 90;
@@ -97,9 +97,13 @@ export function ThreadMode(props: {
 				<span>cost</span>
 				<span>cache</span>
 			</div>
-			<div className="st-dlist" data-testid="state-timeline">
+			<div
+				className="st-dlist"
+				data-testid="state-timeline"
+				data-component="thread-timeline"
+			>
 				{runs.map((run) => (
-					<StateRow
+					<DevRow
 						key={run.run}
 						className={`st-drow tl${run.run === props.shownRun ? " cur" : ""}`}
 						address={run.address}
@@ -118,7 +122,7 @@ export function ThreadMode(props: {
 								? "—"
 								: `${Math.round(run.readShare * 100)}%`}
 						</code>
-					</StateRow>
+					</DevRow>
 				))}
 			</div>
 			<div className="st-dh">
@@ -215,7 +219,11 @@ function ChannelLog(props: {
 				<span>change</span>
 				<span />
 			</div>
-			<div className="st-dlist" data-testid="state-channel-log">
+			<div
+				className="st-dlist"
+				data-testid="state-channel-log"
+				data-component="channel-log"
+			>
 				{rows.flatMap(({ key, write }) => {
 					const open = opened.has(key);
 					const toggle = () => {
@@ -225,7 +233,7 @@ function ChannelLog(props: {
 						setOpened(next);
 					};
 					return [
-						<StateRow
+						<DevRow
 							key={key}
 							className={`st-drow lg${open ? " open" : ""}`}
 							address={`${write.address}:${channel}`}
@@ -261,7 +269,7 @@ function ChannelLog(props: {
 									diff ›
 								</button>
 							</span>
-						</StateRow>,
+						</DevRow>,
 						open && (
 							<div className="st-body" key={`${key} body`}>
 								<JsonViewer value={write.value} path={channel} openDepth={1} />

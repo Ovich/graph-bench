@@ -1,7 +1,11 @@
-// "When each call ran" (cost-cache#D5, #D31): one lane per call, sent · prompt read · thinking · answering · ended, from
-// the times the stream gave (G3-D16); a call still answering is drawn to the latest time known and says "answering…".
+// "When each call ran" (cost-cache#D5, #D31, one-design#D1): one row per call, its lane sent · prompt read · thinking ·
+// answering · ended, from the times the stream gave (G3-D16); a call still answering is drawn to the latest time known and
+// says "answering…".
 import { type CacheCall, isLiveRow, type Timing } from "@graph-bench/contracts";
+import { DevHead, DevLine, type useOpenRows } from "../lib/dev-tool";
 import { TIMELINE_STEPS_MS } from "./consts";
+
+const TIMELINE_COLUMNS = "44px minmax(160px,1fr) minmax(300px,3fr) 64px 64px";
 
 interface Span {
 	phase: "prompt-read" | "thinking" | "answering";
@@ -31,7 +35,11 @@ function spansOf(timing: Timing, latestMs: number): Span[] {
 
 const secondsOf = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-export function CallTimeline(props: { calls: CacheCall[] }) {
+export function CallTimeline(props: {
+	calls: CacheCall[];
+	address: string;
+	open: ReturnType<typeof useOpenRows>;
+}) {
 	const timed = props.calls.flatMap((call) =>
 		call.timing ? [{ call, timing: call.timing }] : [],
 	);
@@ -57,12 +65,12 @@ export function CallTimeline(props: { calls: CacheCall[] }) {
 	for (let tick = 0; tick <= spanMs; tick += step) ticks.push(tick);
 	return (
 		<div data-testid="call-timeline">
-			<h3>
-				When each call ran
-				<span className="h3n">
-					sent · prompt read · thinking · answering · ended
+			<div className="dt-section">
+				when each call ran
+				<span className="f">
+					sent · prompt read · thinking · answering · ended, on the run's clock
 				</span>
-			</h3>
+			</div>
 			<div className="legend-line">
 				<span>
 					<span className="k s-prompt-read" />
@@ -77,31 +85,35 @@ export function CallTimeline(props: { calls: CacheCall[] }) {
 					answering
 				</span>
 			</div>
-			<div className="tl">
-				<div className="tl-axis">
-					<span />
-					<div className="ticks">
-						{ticks.map((tick) => (
-							<span key={tick} style={{ left: `${(tick / spanMs) * 100}%` }}>
-								{secondsOf(tick)}
-							</span>
-						))}
-					</div>
-				</div>
+			<DevHead
+				columns={TIMELINE_COLUMNS}
+				names={["#", "node", `0 s → ${secondsOf(spanMs)}`, "r:sent", "r:took"]}
+			/>
+			<div
+				className="dt-list"
+				data-testid="cache-timeline"
+				data-component="cache-timeline"
+			>
 				{timed.map(({ call, timing }) => (
-					<div
+					<DevLine
 						key={call.call}
-						className={`tl-row o-${call.outcome.replace(" ", "-")}`}
-						data-testid="timeline-lane"
+						id={`cache-t-${call.call}`}
+						columns={TIMELINE_COLUMNS}
+						address={`${props.address}/${call.call}:timing`}
+						value={{ call: call.call, node: call.path, timing }}
+						open={props.open.isOpen(`timing:${call.call}`)}
+						onToggle={() => props.open.toggle(`timing:${call.call}`)}
+						testId="timeline-lane"
 						title={`${call.call} ${call.path.join(" › ")}: sent ${secondsOf(timing.sentMs - fromMs)}${timing.endedMs === undefined ? (isLiveRow(call) ? ", answering…" : "") : `, ended ${secondsOf(timing.endedMs - fromMs)}`}`}
 					>
-						<span className="lab">
-							{call.call} {call.path.join(" › ")}
+						<code className="f">{call.call}</code>
+						<code className="dt-key">
+							{call.path.join(" › ")}
 							{isLiveRow(call) && (
 								<span className="tg waiting">answering…</span>
 							)}
-						</span>
-						<div className="lane">
+						</code>
+						<div className={`lane o-${call.outcome.replace(" ", "-")}`}>
 							{spansOf(timing, latestMs).map((span) => (
 								<span
 									key={span.phase}
@@ -113,7 +125,13 @@ export function CallTimeline(props: { calls: CacheCall[] }) {
 								/>
 							))}
 						</div>
-					</div>
+						<code className="r">{`+${((timing.sentMs - fromMs) / 1000).toFixed(2)} s`}</code>
+						<code className="r">
+							{timing.endedMs === undefined
+								? "—"
+								: secondsOf(timing.endedMs - timing.sentMs)}
+						</code>
+					</DevLine>
 				))}
 			</div>
 		</div>

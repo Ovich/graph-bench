@@ -46,9 +46,9 @@ export function JsonViewer(props: {
 		...(props.onToggle ? { onToggle: props.onToggle } : {}),
 	};
 	return (
-		<div className="jv" data-testid="json-viewer">
+		<div className="jv" data-testid="json-viewer" data-component="json-viewer">
 			{props.toolbar !== false && (
-				<div className="jv-bar">
+				<div className="jv-bar" data-component="json-toolbar">
 					<input
 						type="search"
 						placeholder="filter keys and values"

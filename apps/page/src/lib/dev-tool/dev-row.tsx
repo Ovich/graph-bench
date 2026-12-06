@@ -1,14 +1,20 @@
-// One row the State tool's keys move over (graph-bench-large-state US5): focusable, Enter opens it, its address and
-// value copied by `c` and `y` (state-tool.tsx), clicks on its own buttons left to them.
-import type { ReactNode } from "react";
+// One row a dev-tool's keys move over (graph-bench-large-state US5, one-design#D1): focusable, Enter opens it, its address and
+// value copied by `c` and `y` (dev-tool.tsx), clicks on its own buttons left to them.
+import type { CSSProperties, ReactNode } from "react";
 
-export function StateRow(props: {
+export function DevRow(props: {
 	className: string;
 	address?: string;
 	value?: unknown;
 	expanded?: boolean;
 	title?: string;
 	id?: string;
+	style?: CSSProperties;
+	/** The row's component name in the product (`client-row`, `call-row`). */
+	component?: string;
+	testId?: string;
+	/** More attributes on the row (`data-testid`, a `data-*` the page's tests read). */
+	attributes?: Record<string, string | undefined>;
 	onOpen: () => void;
 	children: ReactNode;
 }) {
@@ -20,6 +26,10 @@ export function StateRow(props: {
 			role="row"
 			tabIndex={-1}
 			title={props.title}
+			style={props.style}
+			data-component={props.component}
+			data-testid={props.testId}
+			{...props.attributes}
 			data-row
 			data-address={props.address}
 			data-value={
