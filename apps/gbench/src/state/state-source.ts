@@ -59,4 +59,6 @@ export interface StateSource {
 	/** the runs on a thread, oldest first: their order is their turn (graph-bench-state#D18) */
 	runsOfThread(thread: ThreadRef): RunOnThread[];
 	threadOf(run: RunRef): ThreadRef | undefined;
+	/** the node and step of each model call the run made: what ranks a channel read (graph-bench-large-state#D1) */
+	modelCallSteps(run: RunRef): { node: string; step: number }[];
 }

@@ -36,6 +36,15 @@ export const State = {
 	thread: (context: StateContext, thread: ThreadRef) =>
 		StateReading.thread(stateSourceOf(context), thread),
 	turnOfText,
+	/** A run's changes ranked and shaped, seeding on a thread's first run (graph-bench-large-state#D1–#D3). */
+	ranked: (context: StateContext, run: RunRef) =>
+		StateReading.ranked(stateSourceOf(context), run),
+	/** Every write of a channel over a thread (graph-bench-large-state US3). */
+	channelLog: (context: StateContext, thread: ThreadRef, channel: string) =>
+		StateReading.channelLog(stateSourceOf(context), thread, channel),
+	/** One checkpoint's channels, the run's last when none named (graph-bench-large-state US4). */
+	snapshot: (context: StateContext, run: RunRef, checkpointId?: string) =>
+		StateReading.snapshot(stateSourceOf(context), run, checkpointId),
 	/** The State tool's view of a run and its thread (graph-bench-state#D11); undefined for a run not recorded. */
 	view: (context: StateContext, run: RunRef) =>
 		StateView.of(stateSourceOf(context), run),

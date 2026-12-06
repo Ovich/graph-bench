@@ -100,6 +100,23 @@ export function capturedSource(runs: CapturedRun[]): StateSource {
 					(run) =>
 						run.threadId === thread.threadId && run.graphId === thread.graphId,
 				),
+		// a model call's chunks carry its node and step in their metadata
+		modelCallSteps: (run) => {
+			const seen = new Map<string, { node: string; step: number }>();
+			for (const part of runs[indexOf(run.name)]?.stream ?? []) {
+				if (!part.event.startsWith("messages")) continue;
+				const metadata = (part.data as unknown as unknown[])[1] as
+					| { langgraph_node?: string; langgraph_step?: number }
+					| undefined;
+				if (metadata?.langgraph_node === undefined) continue;
+				const step = metadata.langgraph_step ?? 0;
+				seen.set(`${metadata.langgraph_node}@${step}`, {
+					node: metadata.langgraph_node,
+					step,
+				});
+			}
+			return [...seen.values()];
+		},
 		threadOf: (run) => {
 			const captured = runs[indexOf(run.name)];
 			return captured

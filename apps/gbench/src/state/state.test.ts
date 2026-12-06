@@ -5,6 +5,7 @@ import agentTurn2 from "./fixtures/agent_py.turn2.json";
 import nestedJs from "./fixtures/nested_js.run.json";
 import nestedPy from "./fixtures/nested_py.run.json";
 import { StateAnswers } from "./state-answers";
+import { diffShapeOf } from "./state-diff";
 import {
 	type CapturedRun,
 	capturedSource,
@@ -400,6 +401,7 @@ function jobappThread(gathererValues: Record<string, unknown>): StateSource {
 		schemas: () => undefined,
 		runsOfThread: () => [run("r1", 0), run("r2", 1)],
 		threadOf: () => ({ graphId: "application", threadId: "t" }),
+		modelCallSteps: () => [],
 	};
 }
 
@@ -430,5 +432,157 @@ describe("a subgraph's input step on a thread's later turn (JOBAPP application/v
 		expect(line).toContain(`[id=${hex32(2)}]`);
 		expect(line).not.toContain("value replaced");
 		expect(line).not.toContain("requirement 1");
+	});
+});
+
+describe("ranked readings (graph-bench-large-state#D1–#D3)", () => {
+	const checkpoint = (
+		namespace: string,
+		step: number,
+		values: Record<string, unknown>,
+		source = "loop",
+	): CheckpointState => ({
+		checkpointId: `${namespace}#${step}`,
+		parentId: null,
+		namespace,
+		step,
+		source,
+		next: [],
+		values,
+	});
+	const ranking: StateSource = {
+		checkpoints: () => [
+			checkpoint("", -1, { question: "q" }, "input"),
+			checkpoint("sub:abcdef12", 0, { notes: ["a"], scratch: 1 }),
+			checkpoint("sub:abcdef12", 1, { notes: ["a", "b"], scratch: 2 }),
+			checkpoint("", 1, {
+				question: "q?",
+				answer: "yes",
+				draft: "a long draft text",
+				scratch: 99,
+				big: "x".repeat(50),
+			}),
+		],
+		tasks: () => [
+			{
+				taskId: "t1",
+				namespace: "",
+				node: "think",
+				step: 1,
+				input: { draft: "" },
+				result: { answer: "yes", draft: "a long draft text" },
+			},
+		],
+		schemas: () => ({
+			state_schema: { properties: {} },
+			input_schema: { properties: { question: {} } },
+			output_schema: { properties: { answer: {} } },
+		}),
+		runsOfThread: () => [
+			{
+				graphId: "g",
+				name: "r1",
+				threadId: "t",
+				status: "success",
+				startedAt: "2026-12-06T12:00:00Z",
+				calls: 1,
+				tokens: null,
+				costUsd: null,
+			},
+		],
+		threadOf: () => ({ graphId: "g", threadId: "t" }),
+		modelCallSteps: () => [{ node: "think", step: 1 }],
+	};
+
+	test("tiers: output or model-read first, then input, then the rest as other, by size within; subgraph lines ranked under their node", () => {
+		const read = StateReading.ranked(ranking, { graphId: "g", name: "r1" });
+		expect(read.changes.map((each) => [each.channel, each.tier])).toEqual([
+			["draft", "read"],
+			["answer", "read"],
+			["question", "input"],
+			["big", "other"],
+			["scratch", "other"],
+		]);
+		expect(read.subgraphs.map((each) => [each.subgraph, each.channel])).toEqual(
+			[
+				["sub", "notes"],
+				["sub", "scratch"],
+			],
+		);
+		expect(read.subgraphs[0]?.shape).toEqual({
+			shape: "appended",
+			items: ["b"],
+		});
+	});
+
+	test("a thread's first run is seeding, the next is not", () => {
+		const turn1 = StateReading.ranked(agent, {
+			graphId: "agent_py",
+			name: "r1",
+		});
+		expect(turn1.seeding?.channels).toBeGreaterThan(0);
+		expect(
+			StateReading.ranked(agent, { graphId: "agent_py", name: "r2" }).seeding,
+		).toBeNull();
+	});
+});
+
+describe("diff shapes (graph-bench-large-state#D2)", () => {
+	test("a list that only grew is appended", () => {
+		expect(diffShapeOf([{ id: 1 }], [{ id: 1 }, { id: 2 }])).toEqual({
+			shape: "appended",
+			items: [{ id: 2 }],
+		});
+	});
+
+	test("a keyed list is a keyed table; an item without id is matched by value", () => {
+		const shape = diffShapeOf(
+			[{ id: "a", v: 1 }, { id: "b" }, { id: "c" }, { note: "loose" }],
+			[{ id: "a", v: 2 }, { id: "c" }, { note: "loose" }, { note: "new" }],
+		);
+		expect(shape).toEqual({
+			shape: "keyed",
+			keyedBy: "id",
+			rows: [
+				{ key: "[id=b]", how: "removed", old: { id: "b" }, new: undefined },
+				{
+					key: "[id=a]",
+					how: "changed",
+					old: { id: "a", v: 1 },
+					new: { id: "a", v: 2 },
+				},
+				{ key: null, how: "added", old: undefined, new: { note: "new" } },
+			],
+		});
+	});
+
+	test("a long text diffs by sentence, kept sentences as same", () => {
+		const before = `${"Intro sentence. ".repeat(14)}Old ending.`;
+		const after = `${"Intro sentence. ".repeat(14)}New ending. Extra line.\n`;
+		const shape = diffShapeOf(before, after);
+		expect(shape.shape).toBe("text");
+		if (shape.shape !== "text") return;
+		expect(shape.segments.map((each) => each.how)).toEqual([
+			"same",
+			"added",
+			"removed",
+		]);
+		expect(shape.segments[0]?.text).toBe("Intro sentence. ".repeat(14));
+		expect(shape.segments[2]?.text).toBe("Old ending.");
+	});
+
+	test("an object's keys; a scalar old → new", () => {
+		expect(diffShapeOf({ a: 1, b: 2 }, { a: 1, b: 3, c: 4 })).toEqual({
+			shape: "keys",
+			keys: [
+				{ key: "b", how: "changed", old: 2, new: 3 },
+				{ key: "c", how: "added", old: undefined, new: 4 },
+			],
+		});
+		expect(diffShapeOf("short", "other")).toEqual({
+			shape: "scalar",
+			old: "short",
+			new: "other",
+		});
 	});
 });

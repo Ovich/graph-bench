@@ -54,6 +54,7 @@ function viewRunOf(
 	run: RunOnThread & { turn: number; changes: RunChannelChange[] },
 ): StateViewRun {
 	const steps = StateReading.steps(source, run);
+	const ranked = StateReading.ranked(source, run);
 	return {
 		address: runAddress(run),
 		run: run.name,
@@ -75,6 +76,9 @@ function viewRunOf(
 				run.changes.find((each) => each.channel === change.channel)?.summary ??
 				change.summary,
 		})),
+		ranked: ranked.changes,
+		rankedSubgraphs: ranked.subgraphs,
+		seeding: ranked.seeding,
 	};
 }
 

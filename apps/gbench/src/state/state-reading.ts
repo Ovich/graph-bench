@@ -2,10 +2,18 @@
 // the declared channels, a thread's runs. They read only the records, through `StateSource`.
 import type {
 	ChangeBaseline,
+	ChangeTier,
 	ChannelChange,
 	ChannelSchemaItem,
+	ChannelWrite,
+	DiffShape,
 	ItemChange,
+	RankedChange,
+	RankedSubgraphChange,
 	RunChannelChange,
+	Seeding,
+	SnapshotRow,
+	StateSnapshot,
 	SubgraphChannelChange,
 } from "@graph-bench/contracts";
 import {
@@ -14,7 +22,13 @@ import {
 	type Mismatch,
 	mismatchesOf,
 } from "./state-check";
-import { countedChange, itemChanges, observedChange } from "./state-diff";
+import {
+	changeSizeOf,
+	countedChange,
+	diffShapeOf,
+	itemChanges,
+	observedChange,
+} from "./state-diff";
 import {
 	itemKeyOf,
 	itemStepText,
@@ -355,6 +369,18 @@ function channelsChangedBy(
 	source: StateSource,
 	run: RunRef,
 ): RunChannelChange[] {
+	return runChangesWithValues(source, run).map(
+		({ before: _before, after: _after, ...change }) => change,
+	);
+}
+
+/** The value a change went from and to, kept beside it for its shape (graph-bench-large-state#D2). */
+type WithValues<Change> = Change & { before: unknown; after: unknown };
+
+function runChangesWithValues(
+	source: StateSource,
+	run: RunRef,
+): WithValues<RunChannelChange>[] {
 	const prior = previousTurnEnd(source, run)?.values ?? {};
 	const after =
 		source
@@ -373,7 +399,15 @@ function channelsChangedBy(
 		(channel) => {
 			const summary = countedChange(prior[channel], after[channel]);
 			return summary
-				? [{ channel, summary, writers: [...(writers.get(channel) ?? [])] }]
+				? [
+						{
+							channel,
+							summary,
+							writers: [...(writers.get(channel) ?? [])],
+							before: prior[channel],
+							after: after[channel],
+						},
+					]
 				: [];
 		},
 	);
@@ -387,6 +421,15 @@ function subgraphChannelsChangedBy(
 	source: StateSource,
 	run: RunRef,
 ): SubgraphChannelChange[] {
+	return subgraphChangesWithValues(source, run).map(
+		({ before: _before, after: _after, ...change }) => change,
+	);
+}
+
+function subgraphChangesWithValues(
+	source: StateSource,
+	run: RunRef,
+): WithValues<SubgraphChannelChange>[] {
 	const ordered = orderedCheckpoints(source, run).map(
 		({ checkpoint }) => checkpoint,
 	);
@@ -413,7 +456,7 @@ function subgraphChannelsChangedBy(
 		const instance = instanceOf.get(namespace);
 		const subgraph = `${namespaceNodes(namespace).join(" › ")}${instance ? `#${instance}` : ""}`;
 		return [...new Set([...Object.keys(first), ...Object.keys(last)])].flatMap(
-			(channel): SubgraphChannelChange[] => {
+			(channel): WithValues<SubgraphChannelChange>[] => {
 				const summary = countedChange(first[channel], last[channel]);
 				if (!summary) return [];
 				const runsOf = new Map<string, number>();
@@ -452,6 +495,8 @@ function subgraphChannelsChangedBy(
 						parent: parentSummary
 							? { summary: parentSummary, writers: parentWriters }
 							: null,
+						before: first[channel],
+						after: last[channel],
 					},
 				];
 			},
@@ -611,7 +656,162 @@ function thread(source: StateSource, at: ThreadRef): ThreadRuns {
 	};
 }
 
+const TIER_ORDER: Record<ChangeTier, number> = { read: 0, input: 1, other: 2 };
+
+/**
+ * The channels a run's model-calling tasks read (graph-bench-large-state#D1): the input of each task whose node and
+ * step match a model call of the run.
+ */
+function modelReadChannels(source: StateSource, run: RunRef): Set<string> {
+	const calledAt = new Set(
+		source.modelCallSteps(run).map(({ node, step }) => `${node}@${step}`),
+	);
+	const read = new Set<string>();
+	for (const task of source.tasks(run))
+		if (
+			calledAt.has(`${task.node}@${task.step}`) &&
+			task.input &&
+			typeof task.input === "object" &&
+			!Array.isArray(task.input)
+		)
+			for (const channel of Object.keys(task.input)) read.add(channel);
+	return read;
+}
+
+/** A change's tier, size and shape, ranked by tier then by size, larger first (graph-bench-large-state#D1, #D2). */
+function rankedOf<Change extends { channel: string }>(
+	changes: WithValues<Change>[],
+	tierOf: (channel: string) => ChangeTier,
+): (Change & { tier: ChangeTier; size: number; shape: DiffShape })[] {
+	return changes
+		.map(({ before, after, ...change }) => {
+			const shape = diffShapeOf(before, after);
+			return {
+				...(change as unknown as Change),
+				tier: tierOf(change.channel),
+				size: changeSizeOf(shape),
+				shape,
+			};
+		})
+		.sort(
+			(left, right) =>
+				TIER_ORDER[left.tier] - TIER_ORDER[right.tier] ||
+				right.size - left.size,
+		);
+}
+
+export interface RankedRun {
+	changes: RankedChange[];
+	/** each subgraph's changes ranked, the subgraphs in the order they ran */
+	subgraphs: RankedSubgraphChange[];
+	seeding: Seeding | null;
+}
+
+/** A run's changes ranked and shaped; a thread's first run is seeding (graph-bench-large-state#D1–#D3). */
+function ranked(source: StateSource, run: RunRef): RankedRun {
+	const declared = source.schemas(run.graphId);
+	const outputs = propertiesOf(declared?.output_schema);
+	const inputs = propertiesOf(declared?.input_schema);
+	const read = modelReadChannels(source, run);
+	const tierOf = (channel: string): ChangeTier =>
+		channel in outputs || read.has(channel)
+			? "read"
+			: channel in inputs
+				? "input"
+				: "other";
+	const subgraphs = subgraphChangesWithValues(source, run);
+	const order = [...new Set(subgraphs.map((change) => change.namespace))];
+	const seeding = turnOf(source, run) === 1;
+	const lastRoot = source
+		.checkpoints(run)
+		.filter((checkpoint) => !checkpoint.namespace)
+		.at(-1);
+	return {
+		changes: rankedOf(runChangesWithValues(source, run), tierOf),
+		subgraphs: order.flatMap((namespace) =>
+			rankedOf(
+				subgraphs.filter((change) => change.namespace === namespace),
+				tierOf,
+			),
+		),
+		seeding: seeding
+			? { channels: Object.keys(lastRoot?.values ?? {}).length }
+			: null,
+	};
+}
+
+const runAddressOf = (run: RunRef) => `${run.graphId}/${run.name}`;
+
+/** Every write of a channel over a thread's runs, subgraphs' included: the channel's log (graph-bench-large-state US3). */
+function channelLog(
+	source: StateSource,
+	thread: ThreadRef,
+	channel: string,
+): ChannelWrite[] {
+	return changed(source, thread, channel).changes.map((write) => ({
+		address: `${runAddressOf(write.run)}/${write.stepRef}`,
+		run: write.run.name,
+		turn: write.turn,
+		step: write.step,
+		writer: write.writer,
+		change: write.change,
+		summary: countedChange(write.old, write.new) ?? write.change,
+		shape: diffShapeOf(write.old, write.new),
+	}));
+}
+
+/**
+ * One checkpoint's channels (graph-bench-large-state US4): role and declared type, value, the last write at or
+ * before it in its run; the run's last root checkpoint when none is named. Undefined for a checkpoint not recorded.
+ */
+function snapshot(
+	source: StateSource,
+	run: RunRef,
+	checkpointId?: string,
+): StateSnapshot | undefined {
+	const all = steps(source, run);
+	const at = checkpointId
+		? all.findIndex((step) => step.checkpoint.checkpointId === checkpointId)
+		: all.findLastIndex((step) => !step.checkpoint.namespace);
+	const shown = all[at];
+	if (!shown) return undefined;
+	const declared = new Map(
+		(schema(source, run.graphId) ?? []).map((each) => [each.channel, each]),
+	);
+	const lastWrite = new Map<string, { writer: string | null; step: number }>();
+	for (const step of all.slice(0, at + 1))
+		if (step.checkpoint.namespace === shown.checkpoint.namespace)
+			for (const change of step.changes)
+				lastWrite.set(change.channel, {
+					writer: change.writer,
+					step: step.checkpoint.step,
+				});
+	const changedHere = new Set(shown.changes.map((change) => change.channel));
+	const address = `${runAddressOf(run)}/${shown.stepRef}`;
+	return {
+		address,
+		checkpointId: shown.checkpoint.checkpointId,
+		namespace: shown.checkpoint.namespace,
+		step: shown.checkpoint.step,
+		rows: Object.entries(shown.checkpoint.values ?? {}).map(
+			([channel, value]): SnapshotRow => ({
+				channel,
+				address: `${address}:${channel}`,
+				role: declared.get(channel)?.role ?? null,
+				type: declared.get(channel)?.type ?? null,
+				value,
+				writer: lastWrite.get(channel)?.writer ?? null,
+				step: lastWrite.get(channel)?.step ?? null,
+				changed: changedHere.has(channel),
+			}),
+		),
+	};
+}
+
 export const StateReading = {
+	ranked,
+	channelLog,
+	snapshot,
 	steps,
 	channelsChangedBy,
 	subgraphChannelsChangedBy,

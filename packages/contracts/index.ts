@@ -1356,6 +1356,12 @@ export interface StateViewRun {
 	steps: StateViewStep[];
 	/** each channel the run changed, its value before the run and after it, its last writer */
 	changes: StateViewChange[];
+	/** the run's changes ranked and shaped (graph-bench-large-state#D1, #D2); a seeding run's are its channels set, not counted as changes */
+	ranked: RankedChange[];
+	/** each subgraph's changes, ranked, in the order the subgraphs ran */
+	rankedSubgraphs: RankedSubgraphChange[];
+	/** set on a thread's first run (graph-bench-large-state#D3) */
+	seeding: Seeding | null;
 }
 
 export interface RunStateView {
@@ -1373,6 +1379,97 @@ export interface RunStateView {
 	mismatches: MismatchItem[];
 	/** whether the records hold checkpoint state for the run (runs recorded before it hold none) */
 	hasState: boolean;
+}
+
+// ── State readings: ranking, shapes, seeding (graph-bench-large-state#D1–#D3) ──
+
+/**
+ * A changed channel's tier (graph-bench-large-state#D1): `read` in the output schema or read by a node whose task in
+ * that run made a model call; `input` in the input schema; `other` the rest, folded.
+ */
+export type ChangeTier = "read" | "input" | "other";
+
+/** One row of a keyed table: an item matched by its key, or by value when it has none (`key` null). */
+export interface KeyedRow {
+	/** `[id=r1]`; null for an item matched by value */
+	key: string | null;
+	how: "added" | "removed" | "changed";
+	old: unknown;
+	new: unknown;
+}
+
+/** One run of a sentence-level text diff: kept, added or removed sentences joined. */
+export interface TextSegment {
+	how: "same" | "added" | "removed";
+	text: string;
+}
+
+/** A change's shape, from its values (graph-bench-large-state#D2). */
+export type DiffShape =
+	| { shape: "appended"; items: unknown[] }
+	| { shape: "keyed"; keyedBy: string | null; rows: KeyedRow[] }
+	| { shape: "text"; segments: TextSegment[] }
+	| {
+			shape: "keys";
+			keys: { key: string; how: KeyedRow["how"]; old: unknown; new: unknown }[];
+	  }
+	| { shape: "scalar"; old: unknown; new: unknown };
+
+/** A channel a run changed, ranked (graph-bench-large-state#D1) and shaped (#D2). */
+export interface RankedChange extends RunChannelChange {
+	tier: ChangeTier;
+	/** characters of JSON the change touched: the tier's order */
+	size: number;
+	shape: DiffShape;
+}
+
+/** A subgraph's changed channel, ranked the same way, kept under its parent node (graph-bench-large-state#D1). */
+export interface RankedSubgraphChange extends SubgraphChannelChange {
+	tier: ChangeTier;
+	size: number;
+	shape: DiffShape;
+}
+
+/** A thread's first run seeds it (graph-bench-large-state#D3): "started with N channels". */
+export interface Seeding {
+	channels: number;
+}
+
+/** One write of a channel on a thread: a channel's log (US3). */
+export interface ChannelWrite {
+	/** `<graph>/<run>/state@<n>[/ns:…]` */
+	address: string;
+	run: string;
+	turn: number;
+	step: number;
+	writer: string | null;
+	change: ChannelChangeKind;
+	/** counted, as `--state` counts it */
+	summary: string;
+	shape: DiffShape;
+}
+
+/** One channel of a checkpoint's snapshot (US4). */
+export interface SnapshotRow {
+	channel: string;
+	address: string;
+	role: ChannelSchemaItem["role"] | null;
+	/** the declared type; null when not declared */
+	type: string | null;
+	value: unknown;
+	/** the last write at or before the checkpoint in its run; null for a value held from before the run */
+	writer: string | null;
+	step: number | null;
+	/** changed at this checkpoint */
+	changed: boolean;
+}
+
+export interface StateSnapshot {
+	address: string;
+	checkpointId: string;
+	namespace: string;
+	step: number;
+	rows: SnapshotRow[];
 }
 
 /** Whether an answer's data is a state answer (graph-bench-state#D7): it is printed as its own flat envelope. */
