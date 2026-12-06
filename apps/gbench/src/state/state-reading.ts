@@ -184,8 +184,30 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 		lastOfNamespace.set(checkpoint.namespace, checkpoint);
 		if (followed || !checkpoint.namespace)
 			return { checkpoint, stepRef, before: followed, baseline: null };
-		return { checkpoint, stepRef, before: previous, baseline: previousTurn };
+		return {
+			checkpoint,
+			stepRef,
+			before: previous && seededPart(previous, checkpoint),
+			baseline: previousTurn,
+		};
 	});
+}
+
+/**
+ * The parent's state at the turn before, cut to the channels the subgraph holds: a parent channel the subgraph's
+ * state has not is none of its changes (JOBAPP: `ns:gatherer@input:requirements` was "value replaced" by absent).
+ */
+function seededPart(
+	previous: CheckpointState,
+	checkpoint: CheckpointState,
+): CheckpointState {
+	const held = checkpoint.values ?? {};
+	const values = Object.fromEntries(
+		Object.entries(previous.values ?? {}).filter(
+			([channel]) => channel in held,
+		),
+	);
+	return { ...previous, values };
 }
 
 /**

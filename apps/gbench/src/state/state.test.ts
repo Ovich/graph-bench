@@ -10,6 +10,7 @@ import {
 	capturedSource,
 } from "./state-fixtures.test-support";
 import { StateReading } from "./state-reading";
+import type { CheckpointState, RunOnThread, StateSource } from "./state-source";
 
 const context = { records: { project: { name: "demo" } } };
 const nested = capturedSource([nestedPy as unknown as CapturedRun]);
@@ -347,5 +348,87 @@ describe("field fixes 2: subgraph state (graph-bench-field-fixes-2)", () => {
 		expect(seeded).toContain("vs turn 1");
 		expect(seeded).toContain("3 items removed: -[id=r1] | -[id=r2] | -[id=r3]");
 		expect(seeded).not.toContain("Explain graph-bench");
+	});
+});
+
+const hex32 = (n: number) => n.toString(16).padStart(32, "0");
+
+/** A JOBAPP-shaped thread: a parent's list of `{id: <32 hex>, text, verdict}`, a subgraph entered on turn 2. */
+function jobappThread(gathererValues: Record<string, unknown>): StateSource {
+	const requirements = [1, 2, 3].map((n) => ({
+		id: hex32(n),
+		text: `requirement ${n}`,
+		verdict: "open",
+	}));
+	const root = (run: string, step: number): CheckpointState => ({
+		checkpointId: `${run}-${step}`,
+		parentId: null,
+		namespace: "",
+		step,
+		source: "loop",
+		next: [],
+		values: { requirements, written: step },
+	});
+	const checkpoints: Record<string, CheckpointState[]> = {
+		r1: [root("r1", 18)],
+		r2: [
+			root("r2", 19),
+			{
+				checkpointId: "g-input",
+				parentId: "g-turn1-end",
+				namespace: "gatherer:task-1",
+				step: 5,
+				source: "input",
+				next: [],
+				values: gathererValues,
+			},
+		],
+	};
+	const run = (name: string, index: number): RunOnThread => ({
+		graphId: "application",
+		name,
+		threadId: "t",
+		status: "success",
+		startedAt: `2026-12-06T12:00:0${index}Z`,
+		calls: 0,
+		tokens: null,
+		costUsd: null,
+	});
+	return {
+		checkpoints: (ref) => checkpoints[ref.name] ?? [],
+		tasks: () => [],
+		schemas: () => undefined,
+		runsOfThread: () => [run("r1", 0), run("r2", 1)],
+		threadOf: () => ({ graphId: "application", threadId: "t" }),
+	};
+}
+
+describe("a subgraph's input step on a thread's later turn (JOBAPP application/v2)", () => {
+	const v2 = { graphId: "application", name: "r2" };
+	const inputLine = (source: StateSource) =>
+		StateAnswers.changed(context, source, v2, "requirements", {})
+			.text.split("\n")
+			.find((line) => line.includes("ns:gatherer@input:requirements"));
+
+	test("a parent channel the subgraph does not hold is none of its changes, never value replaced", () => {
+		const source = jobappThread({ written: 1 });
+		expect(inputLine(source)).toBeUndefined();
+		const step = StateReading.steps(source, v2).find((each) =>
+			each.stepRef.includes("ns:gatherer@input"),
+		);
+		expect(step?.changes.map((change) => change.channel)).toEqual(["written"]);
+	});
+
+	test("a seeded list lists only its changed items, keyed by id, vs turn 1", () => {
+		const seeded = [1, 2, 3].map((n) => ({
+			id: hex32(n),
+			text: `requirement ${n}`,
+			verdict: n === 2 ? "met" : "open",
+		}));
+		const line = inputLine(jobappThread({ requirements: seeded }));
+		expect(line).toContain("vs turn 1");
+		expect(line).toContain(`[id=${hex32(2)}]`);
+		expect(line).not.toContain("value replaced");
+		expect(line).not.toContain("requirement 1");
 	});
 });
