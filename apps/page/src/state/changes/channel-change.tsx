@@ -33,7 +33,10 @@ export function ChannelChange(props: {
 			<button
 				type="button"
 				className="ch-head"
-				data-change-row=""
+				data-row=""
+				data-address={props.address}
+				data-value={JSON.stringify(props.values?.new) ?? ""}
+				tabIndex={-1}
 				aria-expanded={props.open}
 				title={props.address}
 				onClick={props.onToggle}

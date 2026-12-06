@@ -20,7 +20,9 @@ function StepLine(props: {
 		<button
 			type="button"
 			className={props.inner ? "ch-step in" : "ch-step"}
-			data-change-row=""
+			data-row=""
+			data-address={step.address}
+			tabIndex={-1}
 			title={props.title ?? "checkpoint: source, next, tasks, id"}
 			onClick={props.onOpen}
 		>

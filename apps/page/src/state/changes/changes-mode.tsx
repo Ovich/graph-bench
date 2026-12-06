@@ -1,38 +1,28 @@
 // The State tool's Changes mode (graph-bench-large-state#D1–#D3, D11; US2; prototype #1108 "proposed: state modes"
 // `apView` + `apSteps`): the run's changed channels ranked as the CLI ranks them, "other" folded behind one line, each
 // change shaped by its values, the subgraphs' changes under their node, then the run's steps folded.
-// Keys (US5): ↑/↓ move between rows, Enter opens one, Esc closes them all.
+// Keys (US5) are the shell's: every row `data-row`, its address and value for c and y.
 import type {
 	RankedChange,
 	RankedSubgraphChange,
 	RunStateView,
 	StateViewRun,
 } from "@graph-bench/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { OpenedDrawer } from "../state-drawers";
 import { badgeOf, OTHER_TIER_WORDS, rankedRowsOf } from "./changes-ranking";
 import { ChannelChange } from "./channel-change";
 import { RunSteps } from "./run-steps";
 import "./changes-mode.css";
 
-const matches = (change: RankedChange, filter: string) =>
+const matches = (
+	change: Pick<RankedChange, "channel" | "shape">,
+	filter: string,
+) =>
 	!filter ||
 	`${change.channel} ${badgeOf(change.shape)}`
 		.toLowerCase()
 		.includes(filter.toLowerCase());
-
-/** ↑/↓ between the rows shown, from the one focused (US5). */
-function moveFocus(event: KeyboardEvent, mode: HTMLElement) {
-	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-	const rows = [
-		...mode.querySelectorAll<HTMLElement>("[data-change-row]"),
-	].filter((row) => row.offsetParent !== null);
-	const at = rows.indexOf(document.activeElement as HTMLElement);
-	const next = rows[event.key === "ArrowDown" ? at + 1 : Math.max(0, at - 1)];
-	if (!next) return;
-	event.preventDefault();
-	next.focus();
-}
 
 export function ChangesMode(props: {
 	view: RunStateView;
@@ -58,27 +48,10 @@ export function ChangesMode(props: {
 			onOpenStep={(step) => props.onOpenDrawer({ kind: "step", step })}
 		/>
 	);
-	const mode = useRef<HTMLDivElement>(null);
-	const anyOpen = opened.size > 0;
-	// US5: the keys work on the mode's rows; Esc closes them before the shell's Esc
-	useEffect(() => {
-		const element = mode.current;
-		if (!element) return;
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && anyOpen) {
-				event.stopPropagation();
-				setOpened(new Set());
-				return;
-			}
-			moveFocus(event, element);
-		};
-		element.addEventListener("keydown", onKey);
-		return () => element.removeEventListener("keydown", onKey);
-	}, [anyOpen]);
 	// D3: a thread's first run seeds it; nothing to compare
 	if (run.seeding)
 		return (
-			<div className="ch-mode" data-testid="changes-mode" ref={mode}>
+			<div className="ch-mode" data-testid="changes-mode">
 				<div className="ch-seed" data-testid="changes-seeding">
 					{runLabel} started the thread with {run.seeding.channels} channels{" "}
 					<span className="ch-faint">
@@ -112,7 +85,7 @@ export function ChangesMode(props: {
 	const shownRows = shown.filter((change) => matches(change, filter));
 	const otherRows = other.filter((change) => matches(change, filter));
 	return (
-		<div className="ch-mode" data-testid="changes-mode" ref={mode}>
+		<div className="ch-mode" data-testid="changes-mode">
 			{seeded && (
 				<div className="ch-faint ch-seedline">
 					turn 1 · started with {seeded.channels} channels
@@ -180,7 +153,8 @@ function SubgraphChanges(props: {
 							<div
 								className="ch-subrow"
 								key={change.channel}
-								data-change-row=""
+								data-row=""
+								data-address={`${subgraph}:${change.channel}`}
 								tabIndex={-1}
 							>
 								<code className="ch-name">{change.channel}</code>
