@@ -1,0 +1,328 @@
+// capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the person's
+// project, shows what it will write before it writes, and tells `doctor` what the hooks report.
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { Project, type ProjectConfig } from "../project";
+import {
+	type CapturePlan,
+	isCaptureOn,
+	type PlanSources,
+	planOff,
+	planOn,
+} from "./capture-plan";
+import { readRetentionDays, writeRetentionDays } from "./capture-retention";
+import { type CaptureState, captureStateOf } from "./capture-state";
+import { planLines, whatCaptureDoes } from "./capture-text";
+import { askYesNo } from "./confirm";
+import { captureFolderOf, type PinnedHook } from "./hook-location";
+import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
+import {
+	findPythonEnvironment,
+	type PythonEnvironment,
+} from "./python-environment";
+import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
+
+export type { CaptureState } from "./capture-state";
+export { captureStateText } from "./capture-state";
+export type { RedactionResult } from "./redaction-self-test";
+
+export interface CaptureRequest {
+	folder: string;
+	address: string;
+	/** `on`, `off`, or nothing for the status. */
+	args: string[];
+	flags: Record<string, string | boolean>;
+}
+
+/** What the verb leans on that a test replaces: the terminal, the machine's variables, the hook's files, the self test. */
+export interface CaptureServices {
+	variables: NodeJS.ProcessEnv;
+	/** The user's home, under which the bench keeps its folders. */
+	home: string;
+	/** Where this version's hook files are, written or not. */
+	hookPaths: () => PinnedHook;
+	/** The project's Python environment (D31), for a Python server. */
+	environmentOf: (projectFolder: string) => PythonEnvironment | undefined;
+	saysYes: (question: string) => Promise<boolean>;
+	/** Writes this version's hook files (D19), unchanged, once. */
+	installHook: () => PinnedHook;
+	selfTest: (
+		config: ProjectConfig,
+		hook: PinnedHook,
+	) => Promise<RedactionResult>;
+}
+
+const answerOf = (
+	request: CaptureRequest,
+	exit: VerbAnswer["exit"],
+	text: string,
+	data: unknown,
+	next: string[],
+): VerbAnswer => ({
+	kind: "capture",
+	address: request.address,
+	text,
+	data,
+	truncated: false,
+	next,
+	exit,
+});
+
+const refusal = (
+	request: CaptureRequest,
+	why: string,
+	next: string[],
+): VerbAnswer => answerOf(request, EXIT.refused, why, { refused: why }, next);
+
+/** `--retention <days>` as a whole number of days from 1 up, or why it is not. */
+function retentionDaysGiven(
+	given: string | boolean | undefined,
+): number | undefined | "invalid" {
+	if (given === undefined) return undefined;
+	const days = typeof given === "string" ? Number(given) : Number.NaN;
+	return Number.isInteger(days) && days >= 1 && days <= 3650 ? days : "invalid";
+}
+
+/** The self test in the project's own language, the Python one in the environment found for it. */
+async function selfTestOf(
+	config: ProjectConfig,
+	hook: PinnedHook,
+): Promise<RedactionResult> {
+	return redactionSelfTest(
+		config.language,
+		hook,
+		config.language === "python"
+			? findPythonEnvironment(config.folder)
+			: undefined,
+	);
+}
+
+export function realCaptureServices(): CaptureServices {
+	return {
+		variables: process.env,
+		home: homedir(),
+		hookPaths: pinnedHookPaths,
+		environmentOf: findPythonEnvironment,
+		saysYes: askYesNo,
+		installHook: writePinnedHook,
+		selfTest: selfTestOf,
+	};
+}
+
+/** Sets the retention the person gave, and says so; a dry run sets nothing. */
+function retentionLines(
+	captureFolder: string,
+	days: number | undefined,
+	dryRun: boolean,
+): string[] {
+	if (days === undefined || dryRun) return [];
+	writeRetentionDays(captureFolder, days);
+	return [`retention: ${days} days, applied when the bench starts`];
+}
+
+function sourcesFor(folder: string, services: CaptureServices): PlanSources {
+	return {
+		hook: services.hookPaths(),
+		captureFolder: captureFolderOf(folder, services.home),
+		environmentOf: services.environmentOf,
+	};
+}
+
+async function onAnswer(
+	request: CaptureRequest,
+	services: CaptureServices,
+	config: ProjectConfig,
+	sources: PlanSources,
+	dryRun: boolean,
+): Promise<VerbAnswer> {
+	if (!dryRun && services.variables.CI !== undefined)
+		return refusal(
+			request,
+			"capture on is refused when CI is set: capture is for development servers",
+			["gbench doctor"],
+		);
+	const plan: CapturePlan = planOn(config, sources);
+	const told = [
+		...whatCaptureDoes(
+			sources.captureFolder,
+			readRetentionDays(sources.captureFolder),
+		),
+		"",
+		...planLines(plan, "writes"),
+	];
+	if (dryRun) {
+		const record = await services.selfTest(config, services.installHook());
+		const verdict = {
+			held: "key redacted: yes",
+			leaked: "key redacted: NO, the fake key is in the record",
+			"not-run": `key redacted: not tested (${record.kind === "not-run" ? record.why : ""})`,
+		}[record.kind];
+		return answerOf(
+			request,
+			EXIT.done,
+			[
+				...told,
+				"",
+				"dry run, nothing written in your project. one model call carrying a fake key, as the hook stores it:",
+				record.kind === "not-run" ? "" : record.record,
+				verdict,
+			].join("\n"),
+			{ dryRun: true, redaction: record.kind },
+			["gbench capture on"],
+		);
+	}
+	if (plan.byHand)
+		return answerOf(
+			request,
+			EXIT.done,
+			told.join("\n"),
+			{ written: [], byHand: plan.byHand },
+			["gbench doctor"],
+		);
+	const said =
+		request.flags.yes === true ||
+		(await services.saysYes(`write these ${plan.changes.length} file(s)?`));
+	if (!said)
+		return refusal(
+			request,
+			[
+				...told,
+				"",
+				"nothing written: no yes. say yes on a terminal, or pass --yes once the person has agreed",
+			].join("\n"),
+			["gbench capture on --dry-run"],
+		);
+	services.installHook();
+	// the bench makes the folder, with the user's inherited ACL, never the hook with a mode (D34c)
+	mkdirSync(sources.captureFolder, { recursive: true });
+	for (const change of plan.changes) change.apply();
+	return answerOf(
+		request,
+		EXIT.done,
+		[
+			"capture on:",
+			...planLines(plan, "writes"),
+			"restart your server for the hook to load, then: gbench doctor",
+		].join("\n"),
+		{ on: true, written: plan.changes.map((change) => change.path) },
+		["gbench doctor"],
+	);
+}
+
+function offAnswer(
+	request: CaptureRequest,
+	config: ProjectConfig,
+	sources: PlanSources,
+	dryRun: boolean,
+): VerbAnswer {
+	const plan = planOff(config, sources);
+	if (!dryRun) for (const change of plan.changes) change.apply();
+	const done = plan.changes.length > 0;
+	return answerOf(
+		request,
+		EXIT.done,
+		[
+			done || plan.byHand
+				? dryRun
+					? "capture off would:"
+					: "capture off:"
+				: "capture was not on here",
+			...planLines(plan, "removes"),
+			...(done && !dryRun
+				? ["restart your server: the hook is out of its next start"]
+				: []),
+		].join("\n"),
+		{ on: false, removed: plan.changes.map((change) => change.path) },
+		["gbench doctor"],
+	);
+}
+
+export const Capture = {
+	/** The `capture` verb: its status, `on`, `off`, `--dry-run`, `--retention`. */
+	async answer(
+		request: CaptureRequest,
+		services: CaptureServices,
+	): Promise<VerbAnswer> {
+		const [mode, ...extra] = request.args;
+		if (
+			(mode !== undefined && mode !== "on" && mode !== "off") ||
+			extra.length > 0
+		)
+			return refusal(
+				request,
+				`capture takes on or off, not ${request.args.join(" ")}`,
+				["gbench capture --help"],
+			);
+		const days = retentionDaysGiven(request.flags.retention);
+		if (days === "invalid")
+			return refusal(
+				request,
+				"--retention takes a whole number of days, 1 or more",
+				["gbench capture --retention 7"],
+			);
+		const config = Project.find(request.folder);
+		if (!config)
+			return refusal(
+				request,
+				"no langgraph.json in this folder or above it (up to the git root): run gbench capture in your LangGraph project",
+				["gbench doctor"],
+			);
+		const dryRun = request.flags["dry-run"] === true;
+		const sources = sourcesFor(request.folder, services);
+		const retention = retentionLines(sources.captureFolder, days, dryRun);
+		if (mode === "off")
+			return withLines(offAnswer(request, config, sources, dryRun), retention);
+		if (mode === undefined && !dryRun) {
+			const on = isCaptureOn(config, sources);
+			return answerOf(
+				request,
+				EXIT.done,
+				[
+					`capture: ${on ? "on" : "off"} (${config.language}, ${config.configFile})`,
+					`records: ${sources.captureFolder}`,
+					`retention: ${readRetentionDays(sources.captureFolder)} days`,
+					...retention,
+				].join("\n"),
+				{ on, captureFolder: sources.captureFolder },
+				[on ? "gbench doctor" : "gbench capture on"],
+			);
+		}
+		return withLines(
+			await onAnswer(request, services, config, sources, dryRun),
+			retention,
+		);
+	},
+
+	/**
+	 * doctor's capture state of one server (D12, D29): read only for a server that serves a graph of this folder's
+	 * `langgraph.json`; another project's server, wherever it listens, is not this folder's and reads `off`.
+	 */
+	stateOf(
+		folder: string,
+		project: { folder: string; graphs: Array<{ id: string }> },
+		served: Array<{ graph_id: string; assistant_id: string }>,
+		home: string = homedir(),
+	): CaptureState {
+		const own = served.filter((graph) =>
+			project.graphs.some((declared) => declared.id === graph.graph_id),
+		);
+		return own.length === 0
+			? { kind: "off" }
+			: captureStateOf(
+					captureFolderOf(folder, home),
+					project.folder,
+					own.map((graph) => graph.assistant_id),
+				);
+	},
+
+	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */
+	async redactionOf(config: ProjectConfig): Promise<RedactionResult> {
+		return selfTestOf(config, writePinnedHook());
+	},
+};
+
+const withLines = (answer: VerbAnswer, lines: string[]): VerbAnswer =>
+	lines.length === 0
+		? answer
+		: { ...answer, text: [answer.text, ...lines].join("\n") };

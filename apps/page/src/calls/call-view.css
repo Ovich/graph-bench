@@ -221,3 +221,33 @@
 .replyf {
 	margin: 8px 0 0;
 }
+/* capture-hook#D8: the tools' definitions and what the hook saw of the exchange. */
+.tooldefs {
+	margin: 4px 0 8px;
+}
+.tooldef .xbh .f {
+	margin-left: 10px;
+}
+.hdrs {
+	margin: 4px 0;
+}
+.hdrs dl {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 4px 16px;
+	margin: 4px 0;
+}
+.hdrs dl > div {
+	display: contents;
+}
+.hdrs dt {
+	color: var(--faint);
+}
+.hdrs dd {
+	margin: 0;
+	font-family: var(--mono);
+}
+.callerr {
+	color: var(--err);
+	overflow-wrap: anywhere;
+}

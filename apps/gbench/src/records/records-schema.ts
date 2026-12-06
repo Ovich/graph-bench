@@ -1,4 +1,4 @@
-// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).
+// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).; schema 6 the captured model calls, exact request and response bytes from the capture hook (capture-hook#D24).
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
 	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL
@@ -84,5 +84,12 @@ CREATE TABLE IF NOT EXISTS graph_schemas (
 	graph_id TEXT PRIMARY KEY, input_schema TEXT, output_schema TEXT, state_schema TEXT, config_schema TEXT,
 	context_schema TEXT, read_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS captured_calls (
+	id TEXT PRIMARY KEY, run_id TEXT, thread_id TEXT, assistant_id TEXT, node TEXT, checkpoint_ns TEXT, task_id TEXT, step INTEGER,
+	order_in_node INTEGER NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL, status INTEGER, request_headers_json TEXT NOT NULL,
+	request_body BLOB, response_headers_json TEXT, response_body BLOB, started_at TEXT NOT NULL, first_byte_at TEXT, done_at TEXT,
+	retry INTEGER NOT NULL DEFAULT 0, error TEXT, pid INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS captured_calls_by_run ON captured_calls (run_id, started_at);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;

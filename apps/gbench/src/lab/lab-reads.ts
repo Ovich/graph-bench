@@ -15,6 +15,7 @@ import { ChatUsage } from "@graph-bench/langgraph";
 import type { LabRecord, TryRecord } from "../records";
 import {
 	FORMAT_FILE,
+	MISSING_IN_REQUEST,
 	MISSING_IN_STATE,
 	MISSING_IN_STREAM,
 	PARAMS_FILE,
@@ -28,7 +29,7 @@ import {
 	missingFiles,
 	type WrittenBody,
 } from "./lab-files";
-import { readBody } from "./lab-folder";
+import { readBody, readIndex } from "./lab-folder";
 import { answerText, askBodyOf } from "./lab-sending";
 import { topLevelValues } from "./request-body";
 
@@ -39,6 +40,15 @@ export function latestMatchOf(context: LabReadContext, lab: string) {
 		.map((variant) => variant.match)
 		.filter((match) => match !== undefined)
 		.at(-1);
+}
+
+/** The lab's own note (a lab opened from a call the hook did not see says it is approximate), when its folder has one. */
+function noteOf(lab: LabRecord): string | undefined {
+	try {
+		return readIndex(lab.folder).note;
+	} catch {
+		return undefined;
+	}
 }
 
 function summaryOf(context: LabReadContext, lab: LabRecord): LabSummary {
@@ -59,6 +69,7 @@ function summaryOf(context: LabReadContext, lab: LabRecord): LabSummary {
 		spent: lab.spent,
 		...(match ? { match } : {}),
 		...(lab.error ? { error: lab.error } : {}),
+		...(noteOf(lab) ? { note: noteOf(lab) } : {}),
 		variantCount: variants.length,
 		roundCount: rounds.size,
 	};
@@ -235,7 +246,10 @@ function parameterValuesOf(
 	}
 	return Object.fromEntries(
 		Object.entries(values).filter(
-			([, value]) => value !== MISSING_IN_STREAM && value !== MISSING_IN_STATE,
+			([, value]) =>
+				value !== MISSING_IN_STREAM &&
+				value !== MISSING_IN_STATE &&
+				value !== MISSING_IN_REQUEST,
 		),
 	);
 }

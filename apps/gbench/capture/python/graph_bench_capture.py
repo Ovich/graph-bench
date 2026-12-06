@@ -1,0 +1,322 @@
+"""graph-bench capture hook for Python, loaded by a .pth file (`import graph_bench_capture`) in the project's virtual environment.
+
+It records each model call this process makes (request and response bytes, tags from LangGraph's run context) as JSON lines
+in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; the lines are described in FORMAT.md next to this file's folder. It makes no network
+call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on any error of its own
+lets the call through untouched (capture-hook#D1-D5, D25).
+
+It patches httpx's and httpx2's transports (the Anthropic SDK and langchain-anthropic use one of them) when they are
+imported, never importing them itself, so a process that never makes a model call pays nothing. The `.pth` loads it before
+a server's env file is applied, so it cannot decide at load whether capture is on: the wrappers ask at each call, and
+while GBENCH_CAPTURE_DIR is unset they do nothing (no file, no status line); the first call after it is set starts the
+capture (capture-hook#D33, D34a).
+"""
+
+import atexit
+import base64
+import importlib.abc
+import importlib.util
+import json
+import os
+import re
+import sys
+import threading
+import time
+
+KEPT_REQUEST_HEADER = re.compile(
+    r"^(content-type|content-length|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|x-stainless-.*)$", re.I
+)
+KEPT_RESPONSE_HEADER = re.compile(
+    r"^(content-type|content-length|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|x-stainless-.*|content-encoding|request-id)$",
+    re.I,
+)
+HTTP_LIBRARIES = ("httpx", "httpx2")
+
+_write_lock = threading.Lock()
+_counts = {"seen": 0, "captured": 0, "first_call_announced": False, "bypass_announced": False}
+# the capture's own state: unknown until GBENCH_CAPTURE_DIR is set, then on (a file to write) or off (CI, or a folder it cannot make)
+_capture = {"file": None, "started": False, "on": False}
+
+
+def _write_line(line):
+    try:
+        line = {"t": int(time.time() * 1000), "pid": os.getpid(), **line}
+        data = (json.dumps(line, default=str) + "\n").encode("utf-8")
+        with _write_lock:
+            fd = os.open(_capture["file"], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            try:
+                os.write(fd, data)
+            finally:
+                os.close(fd)
+    except Exception:
+        pass
+
+
+def _write_status(phase, **fields):
+    _write_line({"type": "status", "phase": phase, **fields})
+
+
+def _capture_is_on():
+    """Whether this call is captured: starts the capture at the first call made with GBENCH_CAPTURE_DIR set."""
+    if _capture["started"]:
+        return _capture["on"]
+    capture_dir = os.environ.get("GBENCH_CAPTURE_DIR")
+    if not capture_dir:
+        return False
+    _capture["started"] = True
+    try:
+        _capture["file"] = os.path.join(capture_dir, f"{os.getpid()}.jsonl")
+        _make_capture_folder(capture_dir)
+        if os.environ.get("CI"):
+            _write_status("load", inactive="CI", cwd=os.getcwd())
+            return False
+        atexit.register(lambda: _write_status("exit", calls=_counts["captured"]))
+        _write_status("load", runtime="python " + sys.version.split()[0], cwd=os.getcwd(), argv=sys.argv[:2])
+        _capture["on"] = True
+    except Exception as error:
+        _write_status("load", inactive=f"hook error: {error!r}", cwd=os.getcwd())
+    return _capture["on"]
+
+
+def _make_capture_folder(capture_dir):
+    """Windows gets no mode: Python 3.13 turns one into an ACL that locks the folder's own user out."""
+    if sys.platform == "win32":
+        os.makedirs(capture_dir, exist_ok=True)
+    else:
+        os.makedirs(capture_dir, mode=0o700, exist_ok=True)
+
+
+def _is_model_call(host, path):
+    """Host and path of a model API call: api.anthropic.com, or any host whose path ends in /v1/messages."""
+    return host == "api.anthropic.com" or path.endswith("/v1/messages")
+
+
+def _allowlisted(pairs, allowed):
+    return {name.lower(): (value if allowed.match(name) else "[redacted]") for name, value in pairs}
+
+
+def _langgraph_tags():
+    """The running node's RunnableConfig, read only when LangGraph is already loaded in this process."""
+    if "langgraph.config" not in sys.modules:
+        return {}
+    try:
+        from langgraph.config import get_config
+
+        config = get_config()
+        configurable, metadata = config.get("configurable") or {}, config.get("metadata") or {}
+        return {
+            "thread_id": configurable.get("thread_id") or metadata.get("thread_id"),
+            "run_id": metadata.get("run_id") or configurable.get("run_id"),
+            "assistant_id": metadata.get("assistant_id") or configurable.get("assistant_id"),
+            "node": metadata.get("langgraph_node"),
+            "checkpoint_ns": configurable.get("checkpoint_ns") or metadata.get("langgraph_checkpoint_ns"),
+            "task_id": configurable.get("__pregel_task_id"),
+            "step": metadata.get("langgraph_step"),
+        }
+    except Exception:
+        return {}
+
+
+def _b64(data):
+    return base64.b64encode(data).decode()
+
+
+class CallRecord:
+    """One model call's lines: start, request_body, response, chunk..., done. Each is written as soon as it is known."""
+
+    def __init__(self, layer, request):
+        _counts["seen"] += 1
+        self.id = f"{os.getpid()}-{_counts['seen']}"
+        self.finished = False
+        request_headers = _allowlisted(request.headers.items(), KEPT_REQUEST_HEADER)
+        if not _counts["first_call_announced"]:
+            _counts["first_call_announced"] = True
+            _write_status("first_call", layer=layer)
+        try:
+            retry = int(request_headers.get("x-stainless-retry-count", 0))
+        except ValueError:
+            retry = 0
+        _write_line(
+            {
+                "type": "start",
+                "id": self.id,
+                "layer": layer,
+                "method": request.method,
+                "host": request.url.netloc.decode() if isinstance(request.url.netloc, bytes) else str(request.url.netloc),
+                "path": request.url.path,
+                "request_headers": request_headers,
+                "retry": retry,
+                **_langgraph_tags(),
+            }
+        )
+        try:
+            _write_line({"type": "request_body", "id": self.id, "b64": _b64(request.content)})
+        except Exception:
+            pass  # a streamed request body that was not read: not recorded
+
+    def response(self, response):
+        headers = [(k, v) for k, v in response.headers.items() if k.lower() != "set-cookie"]
+        _write_line(
+            {
+                "type": "response",
+                "id": self.id,
+                "status": response.status_code,
+                "response_headers": _allowlisted(headers, KEPT_RESPONSE_HEADER),
+            }
+        )
+
+    def chunk(self, data):
+        try:
+            _write_line({"type": "chunk", "id": self.id, "b64": _b64(bytes(data))})
+        except Exception:
+            pass
+
+    def done(self, error=None):
+        if self.finished:
+            return
+        self.finished = True
+        _counts["captured"] += 1
+        _write_line({"type": "done", "id": self.id, **({"error": repr(error)[:500]} if error is not None else {})})
+
+
+def _tee_stream(httpx, record, stream, is_async):
+    """Chunks pass through unchanged; their raw (still content-encoded) bytes go to the record."""
+    if is_async:
+
+        class RecordingStream(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                try:
+                    async for piece in stream:
+                        record.chunk(piece)
+                        yield piece
+                    record.done()
+                except BaseException as error:
+                    record.done(error)
+                    raise
+
+            async def aclose(self):
+                try:
+                    await stream.aclose()
+                finally:
+                    record.done()
+
+    else:
+
+        class RecordingStream(httpx.SyncByteStream):
+            def __iter__(self):
+                try:
+                    for piece in stream:
+                        record.chunk(piece)
+                        yield piece
+                    record.done()
+                except BaseException as error:
+                    record.done(error)
+                    raise
+
+            def close(self):
+                try:
+                    stream.close()
+                finally:
+                    record.done()
+
+    return RecordingStream()
+
+
+def _patch_transports(httpx):
+    original_sync, original_async = httpx.HTTPTransport.handle_request, httpx.AsyncHTTPTransport.handle_async_request
+
+    def start_record(request):
+        try:
+            if _is_model_call(request.url.host, request.url.path) and _capture_is_on():
+                return CallRecord(httpx.__name__, request)
+        except Exception as error:
+            _write_status("hook_error", error=repr(error))
+        return None
+
+    def attach(record, response, is_async):
+        try:
+            record.response(response)
+            response.stream = _tee_stream(httpx, record, response.stream, is_async)
+        except Exception as error:
+            _write_status("hook_error", error=repr(error))
+
+    def handle_request(self, request):
+        record = start_record(request)
+        try:
+            response = original_sync(self, request)
+        except BaseException as error:
+            if record:
+                record.done(error)
+            raise
+        if record:
+            attach(record, response, False)
+        return response
+
+    async def handle_async_request(self, request):
+        record = start_record(request)
+        try:
+            response = await original_async(self, request)
+        except BaseException as error:
+            if record:
+                record.done(error)
+            raise
+        if record:
+            attach(record, response, True)
+        return response
+
+    httpx.HTTPTransport.handle_request = handle_request
+    httpx.AsyncHTTPTransport.handle_async_request = handle_async_request
+
+
+def _patch_when_imported(library_name):
+    """Patch the library right after its first import, or now when it is already imported."""
+    if library_name in sys.modules:
+        _patch_transports(sys.modules[library_name])
+        return
+
+    class PatchAfterImport(importlib.abc.MetaPathFinder):
+        def find_spec(self, name, path, target=None):
+            if name != library_name:
+                return None
+            sys.meta_path.remove(self)
+            spec = importlib.util.find_spec(name)
+            if spec is None or spec.loader is None:
+                return spec
+            real_exec = spec.loader.exec_module
+
+            def exec_then_patch(module):
+                real_exec(module)
+                try:
+                    _patch_transports(module)
+                except Exception as error:
+                    _write_status("hook_error", error=repr(error))
+
+            spec.loader.exec_module = exec_then_patch
+            return spec
+
+    sys.meta_path.insert(0, PatchAfterImport())
+
+
+def _audit(event, args):
+    """A model call through http.client (urllib, requests) never touches httpx: say so, once."""
+    try:
+        if (
+            event == "http.client.send"
+            and not _counts["bypass_announced"]
+            and re.match(rb"(POST|PUT) \S*/v1/messages[ ?]", args[1][:300])
+            and _capture_is_on()
+        ):
+            _counts["bypass_announced"] = True
+            _write_status("bypass", reason="model call through http.client, not captured")
+    except Exception:
+        pass
+
+
+def _install():
+    for library_name in HTTP_LIBRARIES:
+        _patch_when_imported(library_name)
+    sys.addaudithook(_audit)
+    _capture_is_on()  # the variable already set at load (a shell's export): the capture starts now, `load` line included
+
+
+_install()

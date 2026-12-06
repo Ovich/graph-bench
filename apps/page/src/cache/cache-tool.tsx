@@ -6,12 +6,18 @@ import {
 	type CacheRun,
 	type CallsFrom,
 	type DoubleWrite,
+	isModelCall,
 	missingCostWordsOf,
 	noCallWordsOf,
 	type RuleBroken,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { type OpenedCall, OpenedCallView, OutcomeTag } from "../calls";
+import {
+	type OpenedCall,
+	OpenedCallView,
+	OutcomeTag,
+	useRunCalls,
+} from "../calls";
 import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
 import { useRowKeys } from "../lib/row-keys";
@@ -46,6 +52,19 @@ export function CacheTool(props: {
 		props.liveSeq,
 	);
 	const reading = node ? filtered : whole;
+	const { rows } = useRunCalls(
+		props.graphId,
+		props.runName,
+		undefined,
+		props.liveSeq,
+	);
+	// the stream carries no tools: a call the hook did not see is the one that lacks them (v2-F8)
+	const toolsMissing = rows.some(
+		(row) =>
+			isModelCall(row) &&
+			row.capture !== "captured" &&
+			row.capture !== "seen by the hook only",
+	);
 	if (!reading || !whole)
 		return (
 			<div className="empty" data-testid="cache-reading">
@@ -86,7 +105,7 @@ export function CacheTool(props: {
 							</span>
 						</h3>
 						{cache.followedLive ? (
-							<CacheLegend />
+							<CacheLegend toolsMissing={toolsMissing} />
 						) : (
 							<p className="note" data-testid="cache-not-followed">
 								not followed live: no markers, no cause, no timeline
@@ -248,7 +267,7 @@ function NodeFilter(props: {
 	);
 }
 
-function CacheLegend() {
+export function CacheLegend(props: { toolsMissing: boolean }) {
 	return (
 		<div className="legend-line" data-testid="cache-legend">
 			<span>
@@ -267,7 +286,11 @@ function CacheLegend() {
 				<span className="k marker" />
 				cache marker: the cached prefix ends here
 			</span>
-			<span className="f">tools not in the stream</span>
+			{props.toolsMissing && (
+				<span className="f" data-testid="cache-tools-missing">
+					tools not in the stream
+				</span>
+			)}
 		</div>
 	);
 }

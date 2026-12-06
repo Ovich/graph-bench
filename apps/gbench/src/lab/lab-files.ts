@@ -46,7 +46,10 @@ function sliceOf(body: SpannedBody, span: BlockSpan): string {
 }
 
 /** The files a body is written as (call-labs#D12): its blocks, its parameters, its tools and format or "missing". */
-export function filesOfBody(body: SpannedBody): LabFiles {
+export function filesOfBody(
+	body: SpannedBody,
+	absent: string = MISSING_IN_STREAM,
+): LabFiles {
 	const files: LabFiles = {};
 	for (const span of body.spans) {
 		const value = JSON.parse(sliceOf(body, span));
@@ -61,16 +64,16 @@ export function filesOfBody(body: SpannedBody): LabFiles {
 	const params: Record<string, unknown> = Object.fromEntries(
 		Object.entries(rest).filter(([key]) => !BLOCK_KEYS.includes(key)),
 	);
-	params.tool_choice ??= MISSING_IN_STREAM;
+	params.tool_choice ??= absent;
 	// call-labs#D2: thinking and effort each marked when the stream did not carry it; effort in output_config (D12)
-	params.thinking ??= MISSING_IN_STREAM;
+	params.thinking ??= absent;
 	params.output_config = {
 		...outputRest,
-		effort: outputRest.effort ?? MISSING_IN_STREAM,
+		effort: outputRest.effort ?? absent,
 	};
 	files[PARAMS_FILE] = jsonText(params);
-	files[TOOLS_FILE] = jsonText(tools ?? MISSING_IN_STREAM);
-	files[FORMAT_FILE] = jsonText(format ?? MISSING_IN_STREAM);
+	files[TOOLS_FILE] = jsonText(tools ?? absent);
+	files[FORMAT_FILE] = jsonText(format ?? absent);
 	return files;
 }
 

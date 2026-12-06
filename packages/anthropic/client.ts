@@ -150,6 +150,25 @@ class StreamedMessage {
 	}
 }
 
+/** The `data:` payload of one server-sent event frame, as the event it carries; none when it is not JSON. */
+function eventOfFrame(frame: string): Fields | undefined {
+	const data = frame
+		.split(/\r?\n/)
+		.filter((line) => line.startsWith("data:"))
+		.map((line) => line.slice(5).trimStart())
+		.join("\n");
+	if (!data) return undefined;
+	try {
+		const event = JSON.parse(data);
+		return isFields(event) ? event : undefined;
+	} catch {
+		// a frame that is not JSON carries nothing of the message
+		return undefined;
+	}
+}
+
+const FRAME_END = /\r?\n\r?\n/;
+
 /** Each `data:` payload of a server-sent event stream, as its frames complete. */
 async function* eventsOf(
 	body: ReadableStream<Uint8Array>,
@@ -160,21 +179,11 @@ async function* eventsOf(
 	for await (const chunk of body) {
 		onBytes();
 		pending += decoder.decode(chunk, { stream: true });
-		const frames = pending.split(/\r?\n\r?\n/);
+		const frames = pending.split(FRAME_END);
 		pending = frames.pop() ?? "";
 		for (const frame of frames) {
-			const data = frame
-				.split(/\r?\n/)
-				.filter((line) => line.startsWith("data:"))
-				.map((line) => line.slice(5).trimStart())
-				.join("\n");
-			if (!data) continue;
-			try {
-				const event = JSON.parse(data);
-				if (isFields(event)) yield event;
-			} catch {
-				// a frame that is not JSON carries nothing of the message
-			}
+			const event = eventOfFrame(frame);
+			if (event) yield event;
 		}
 	}
 }
@@ -299,3 +308,52 @@ async function sent(
 }
 
 export const AnthropicClient = { send };
+
+/** A message the bench holds the bytes of (a captured call's response), assembled as a send assembles its own. */
+export type ReadMessage = {
+	/** The message (`content`, `stop_reason`, …), when the bytes held one. */
+	message?: unknown;
+	/** The message's usage: `message_start`'s, updated by `message_delta`'s. */
+	usage?: unknown;
+	error?: { type: string; message: string };
+};
+
+/** Reads response bytes, already decompressed: a server-sent event stream as a send reads it, or a plain JSON message or error. */
+function readMessage(bytes: Uint8Array, contentType: string): ReadMessage {
+	if (!contentType.includes("text/event-stream")) return plainMessage(bytes);
+	const streamed = new StreamedMessage();
+	for (const frame of new TextDecoder().decode(bytes).split(FRAME_END)) {
+		const event = eventOfFrame(frame);
+		if (event) streamed.apply(event);
+	}
+	const error =
+		streamed.error ??
+		(streamed.stopped
+			? undefined
+			: {
+					type: "connection_error",
+					message: "the stream ended before message_stop",
+				});
+	return {
+		...(streamed.message
+			? { message: streamed.message, usage: streamed.message.usage }
+			: {}),
+		...(error ? { error } : {}),
+	};
+}
+
+function plainMessage(bytes: Uint8Array): ReadMessage {
+	let parsed: unknown = null;
+	try {
+		parsed = JSON.parse(new TextDecoder().decode(bytes));
+	} catch {
+		return {
+			error: { type: "api_error", message: "the response is not JSON" },
+		};
+	}
+	if (isFields(parsed) && parsed.type === "error")
+		return { error: errorOf(parsed, "the API answered an error") };
+	return isFields(parsed) ? { message: parsed, usage: parsed.usage } : {};
+}
+
+export const AnthropicMessages = { read: readMessage };

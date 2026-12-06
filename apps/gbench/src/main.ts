@@ -1,6 +1,7 @@
 // gbench's entry (grounding §3, see-graph#D39): reads a verb by its row and hands it to the instance, or answers it here.
 import { basename, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
 import {
@@ -101,6 +102,7 @@ async function doctorAnswer(
 			servers: report.servers,
 			instance: report.instance,
 			langgraphConfig: report.langgraphConfig,
+			keyRedacted: report.keyRedacted?.kind ?? null,
 		},
 		truncated: false,
 		next: report.next,
@@ -226,6 +228,11 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 			["gbench doctor"],
 		);
 	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
+	if (entry.verb === "capture")
+		return Capture.answer(
+			{ folder, address, args: command.args, flags },
+			realCaptureServices(),
+		);
 	if (entry.verb === "doctor")
 		return doctorAnswer(
 			folder,

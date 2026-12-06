@@ -18,6 +18,10 @@ import type {
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
 import { callReadsOf, callWritesOf } from "./calls-records";
+import {
+	capturedCallReadsOf,
+	capturedCallWritesOf,
+} from "./captured-calls-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
@@ -26,6 +30,10 @@ import { RECORDS_TABLES } from "./records-schema";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
+export type {
+	CapturedCallCreation,
+	CapturedCallRecord,
+} from "./captured-calls-records";
 export type {
 	ExperimentEventRecord,
 	ExperimentRecord,
@@ -118,6 +126,27 @@ interface RecordsOptions {
 	/** Where `.graph-bench` lives; the user's home by default. */
 	home?: string;
 }
+
+const RECORDS_PURGED_TABLES = [
+	"runs",
+	"tasks",
+	"checkpoints",
+	"activity",
+	"calls",
+	"labs",
+	"variants",
+	"tries",
+	"reads",
+	"experiments",
+	"experiment_events",
+	"verdicts",
+	"state_blobs",
+	"checkpoint_states",
+	"task_io",
+	"custom_events",
+	"graph_schemas",
+	"captured_calls",
+];
 
 const asJson = (value: unknown) =>
 	value === undefined ? null : JSON.stringify(value);
@@ -286,6 +315,8 @@ function readsOf(database: Database, folder: string, path: string) {
 			folder,
 			/** The project's own folder under `~/.graph-bench/projects/`, where its labs live (call-labs#D12). */
 			recordsFolder: dirname(path),
+			/** Where the capture hook writes this folder's records (capture-hook#D5). */
+			captureFolder: captureFolderOf(path),
 		},
 		servers: {
 			list: (): ServerRow[] =>
@@ -418,6 +449,7 @@ function readsOf(database: Database, folder: string, path: string) {
 			return `${own}:${other}`;
 		},
 		calls: callReadsOf(database),
+		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
 		...labReadsOf(database),
 		...experimentReadsOf(database),
@@ -637,9 +669,15 @@ function open(folder: string, options: RecordsOptions) {
 				),
 		},
 		calls: callWritesOf(database),
+		captured: capturedCallWritesOf(database),
 		state: stateWritesOf(database, now),
 		...labWritesOf(database, now),
 		...experimentWritesOf(database, now),
+		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
+		purgeEverything: () => {
+			for (const table of RECORDS_PURGED_TABLES)
+				database.run(`DELETE FROM ${table}`);
+		},
 		meta: {
 			...reads.meta,
 			set: (key: string, value: string) => {
@@ -676,4 +714,16 @@ function read(
 	return readsOf(database, folder, path);
 }
 
-export const Records = { open, read };
+function captureFolderOf(recordsPath: string): string {
+	return join(dirname(recordsPath), "capture");
+}
+
+/** The folder the hook is told as `GBENCH_CAPTURE_DIR`, for a caller with no records open (capture-hook#D5). */
+function captureFolder(
+	folder: string,
+	options: { home?: string } = {},
+): string {
+	return captureFolderOf(recordsPath(folder, options.home ?? homedir()));
+}
+
+export const Records = { open, read, captureFolder };

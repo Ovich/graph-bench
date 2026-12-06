@@ -2,6 +2,7 @@
 // spans and top-level keys into its parent's body, never re-serializes it, so an unchanged byte stays the same byte.
 
 import type { Span } from "@graph-bench/langgraph";
+import { JsonBytes } from "./json-bytes";
 
 /** A block's place in a body, as the rebuild records it: UTF-8 byte offsets, [start, end). */
 export type BlockSpan = Span;
@@ -26,52 +27,29 @@ export type BodyChange =
 	| { kind: "drop-key"; key: string }
 	| { kind: "drop-block"; address: string };
 
-const QUOTE = 0x22;
-const BACKSLASH = 0x5c;
-
-/** The end of the JSON value starting at `at` (exclusive), its strings skipped. */
-function valueEnd(body: Buffer, at: number): number {
-	let depth = 0;
-	let inString = false;
-	for (let index = at; index < body.length; index++) {
-		const byte = body[index];
-		if (inString) {
-			if (byte === BACKSLASH) index++;
-			else if (byte === QUOTE) {
-				inString = false;
-				if (depth === 0) return index + 1;
-			}
-			continue;
-		}
-		if (byte === QUOTE) inString = true;
-		else if (byte === 0x7b || byte === 0x5b) depth++;
-		else if (byte === 0x7d || byte === 0x5d) {
-			depth--;
-			if (depth === 0) return index + 1;
-			if (depth < 0) return index;
-		} else if (depth === 0 && (byte === 0x2c || byte === 0x7d)) return index;
-	}
-	return body.length;
-}
-
-/** Each top-level key of a compact JSON object body and its value's bytes, in order. */
-export function topLevelKeys(
-	body: Buffer,
-): { key: string; start: number; end: number; keyStart: number }[] {
-	const keys: { key: string; start: number; end: number; keyStart: number }[] =
-		[];
-	let at = body.indexOf(0x7b) + 1;
-	while (at > 0 && at < body.length && body[at] !== 0x7d) {
-		if (body[at] === 0x2c) at++;
-		const keyStart = at;
-		const keyEnd = valueEnd(body, at);
-		const key = JSON.parse(body.subarray(keyStart, keyEnd).toString("utf8"));
-		const start = keyEnd + 1;
-		const end = valueEnd(body, start);
-		keys.push({ key, start, end, keyStart });
-		at = end;
-	}
-	return keys;
+/** Each top-level key of a JSON object body and its value's bytes, in order; the commas that bind each key beside it. */
+export function topLevelKeys(body: Buffer): {
+	key: string;
+	start: number;
+	end: number;
+	keyStart: number;
+	/** The comma before the key, absent for the first key. */
+	commaBefore?: number;
+	/** Just past the comma after the value, or the value's end when none follows. */
+	afterComma: number;
+}[] {
+	const json = new JsonBytes(body);
+	return json.members(json.root()).map((member) => {
+		const commaBefore = json.commaBefore(member.keyStart);
+		return {
+			key: member.key,
+			start: member.value.start,
+			end: member.value.end,
+			keyStart: member.keyStart,
+			...(commaBefore === undefined ? {} : { commaBefore }),
+			afterComma: json.afterCommaOf(member.value.end),
+		};
+	});
 }
 
 /** The top-level values of a body, parsed. */
@@ -155,15 +133,11 @@ function editsOf(parent: SpannedBody, changes: BodyChange[]): ByteEdit[] {
 				if (!held) return [];
 				// its comma goes with it: the one before, or the one after for the first key
 				return [
-					index > 0
-						? {
-								start: held.keyStart - 1,
-								end: held.end,
-								bytes: Buffer.alloc(0),
-							}
+					held.commaBefore !== undefined
+						? { start: held.commaBefore, end: held.end, bytes: Buffer.alloc(0) }
 						: {
 								start: held.keyStart,
-								end: Math.min(held.end + 1, closing),
+								end: Math.min(held.afterComma, closing),
 								bytes: Buffer.alloc(0),
 							},
 				];

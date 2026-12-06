@@ -11,6 +11,8 @@ The workflow `.github/workflows/release.yml` does the same on a `v*` tag: `pack`
 
 A publish cannot be taken back: npm lets a version be unpublished only within 72 hours, and never reused after. The bundled code becomes readable by anyone.
 
+`bun run pack:npm` also writes `dist/npm/SHA256SUMS`, the SHA-256 of each platform binary; the workflow's `release-notes` job, after `publish`, puts them in the GitHub release's notes (creating the release for the tag when there is none). The `graph-bench` package carries the capture hooks as readable copies of the sources the binary embeds (`capture/`), asserted equal by `release/npm/hook-copies.test.ts`.
+
 ## Before the first publish (once)
 
 Trusted publishing is set on a package that exists, so the first version is published by hand.

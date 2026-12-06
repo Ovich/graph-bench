@@ -2,6 +2,7 @@
 // variants through the bench's own client, its tries recorded and read back; Copy ↑ and `--find` on a call.
 // Hides the folder and `.lab/`, the snapshot, the splice, the change kinds, the thinking rule, the match check, the
 // send order and the anthropic-version per language. Imports neither runs/, discovery/ nor instance/.
+
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
@@ -14,6 +15,7 @@ import {
 	foundWords,
 } from "./context-copy";
 import type { LabContext, LabReadContext } from "./lab-context";
+import { labsFolderOf } from "./lab-folder";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
 import { labDetail, labList, labsOfCall, variantContext } from "./lab-reads";
@@ -99,6 +101,8 @@ function show(
 }
 
 export const Lab = {
+	/** The folder every lab of this project lives in, under its records folder (call-labs#D12); `gbench purge --all` removes it. */
+	folderOf: labsFolderOf,
 	open,
 	create,
 	send: sentLab,

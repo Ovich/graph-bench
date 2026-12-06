@@ -1,0 +1,166 @@
+// The hooks' capture tests (capture-hook#D1-D5, D13, D25), per language, against the examples' stand-in:
+// a request and its response recorded exactly, the fake key in no byte written, the tags, CI off, fail-safe, bypass.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { userInfo } from "node:os";
+import {
+	assembleCalls,
+	capturedBytes,
+	capturedLines,
+	captureFiles,
+	FAKE_KEY,
+	type Hook,
+	runClient,
+	type StandIn,
+	startStandIn,
+} from "./capture-harness.ts";
+
+const PER_RUN_TIMEOUT_MS = 120_000;
+let standIn: StandIn;
+beforeAll(async () => {
+	standIn = await startStandIn();
+});
+afterAll(() => standIn.stop());
+
+const hooks: Hook[] = ["node", "python"];
+
+describe.each(hooks)("the %s hook", (hook) => {
+	test(
+		"records a streamed and an unstreamed call exactly, with the key redacted",
+		async () => {
+			const run = await runClient(hook, standIn.url, "sequential", 2);
+			expect(run.exitCode).toBe(0);
+			const calls = assembleCalls(capturedLines(run.captureDir));
+			expect(calls).toHaveLength(2);
+			const [streamed, unstreamed] = [calls[0], calls[1]];
+			expect(
+				JSON.parse(streamed?.requestBody.toString("utf8") ?? ""),
+			).toMatchObject({ model: "claude-haiku-5-5", stream: true });
+			expect(
+				JSON.parse(unstreamed?.requestBody.toString("utf8") ?? ""),
+			).toMatchObject({ stream: false });
+			expect(streamed?.start).toMatchObject({
+				method: "POST",
+				path: "/v1/messages",
+				retry: 0,
+			});
+			expect(streamed?.response?.status).toBe(200);
+			expect(streamed?.done).toBeDefined();
+			// the bytes the client received are the bytes recorded, for the first (streamed) call
+			expect(streamed?.responseBody.toString("base64")).toBe(
+				run.output.firstBody ?? "",
+			);
+			expect(streamed?.responseBody.toString("utf8")).toContain(
+				"message_start",
+			);
+			expect(unstreamed?.responseBody.toString("utf8")).toContain(
+				'"type":"message"',
+			);
+			const headers = streamed?.start.request_headers as Record<string, string>;
+			expect(headers["x-api-key"]).toBe("[redacted]");
+			expect(headers.authorization).toBe("[redacted]");
+			expect(headers["content-type"]).toBe("application/json");
+			// D13: the fake key is in no byte written, in a header, in the query string, or anywhere
+			expect(capturedBytes(run.captureDir)).not.toContain(FAKE_KEY);
+			expect(capturedBytes(run.captureDir)).not.toContain(
+				FAKE_KEY.slice(0, 20),
+			);
+			const statuses = capturedLines(run.captureDir).filter(
+				(line) => line.type === "status",
+			);
+			expect(statuses.map((line) => line.phase)).toEqual([
+				"load",
+				"first_call",
+				"exit",
+			]);
+			expect(statuses.at(-1)?.calls).toBe(2);
+			expect(statuses[0]?.cwd).toBeString();
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"tags a call with LangGraph's run context",
+		async () => {
+			const run = await runClient(hook, standIn.url, "tagged", 1);
+			expect(run.exitCode).toBe(0);
+			expect(
+				assembleCalls(capturedLines(run.captureDir))[0]?.start,
+			).toMatchObject({
+				thread_id: "thread-1",
+				run_id: "run-1",
+				assistant_id: "assistant-1",
+				node: "agent",
+				checkpoint_ns: "agent:task-1",
+				task_id: "task-1",
+				step: 3,
+			});
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"does nothing under CI but say so",
+		async () => {
+			const run = await runClient(hook, standIn.url, "sequential", 1, {
+				CI: "true",
+			});
+			expect(run.exitCode).toBe(0);
+			expect(run.output.lengths?.[0]).toBeGreaterThan(0);
+			const lines = capturedLines(run.captureDir);
+			expect(lines).toHaveLength(1);
+			expect(lines[0]).toMatchObject({
+				type: "status",
+				phase: "load",
+				inactive: "CI",
+			});
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"lets the call through untouched when its own writing fails",
+		async () => {
+			const run = await runClient(hook, standIn.url, "dir-removed", 1);
+			expect(run.exitCode).toBe(0);
+			expect(run.output.lengths?.[0]).toBeGreaterThan(0);
+			expect(captureFiles(run.captureDir)).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"says bypass for a model call it cannot capture",
+		async () => {
+			const run = await runClient(
+				hook,
+				standIn.url,
+				hook === "node" ? "node-http" : "urllib",
+				1,
+			);
+			expect(run.exitCode).toBe(0);
+			const lines = capturedLines(run.captureDir);
+			expect(lines.find((line) => line.phase === "bypass")).toMatchObject({
+				type: "status",
+				phase: "bypass",
+			});
+			expect(lines.some((line) => line.type === "start")).toBe(false);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test.skipIf(process.platform !== "win32")(
+		"creates its folder with the ACL it inherits, so the folder's own user can list and write it (capture-hook#D34c)",
+		async () => {
+			const run = await runClient(hook, standIn.url, "sequential", 1);
+			expect(run.exitCode).toBe(0);
+			const listed = spawnSync("icacls", [run.captureDir], {
+				encoding: "utf8",
+				windowsHide: true,
+			}).stdout;
+			expect(listed).toContain("(I)");
+			expect(listed).toContain(userInfo().username);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+});

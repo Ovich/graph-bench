@@ -1,0 +1,80 @@
+"""A model-call client for the Python hook's tests: python python_client.py <url> <mode> <count>
+
+mode: sequential | parallel | tagged | urllib | dir-removed. Prints one JSON line: the response bytes' lengths, or the failing call.
+"""
+
+import asyncio
+import base64
+import json
+import os
+import shutil
+import sys
+import types
+import urllib.request
+
+import httpx
+
+base_url, mode, count = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1
+FAKE_KEY = os.environ["FAKE_KEY"]
+CALL_WATCHDOG_SECONDS = 10
+
+
+def request_body_of(n):
+    return json.dumps({"model": "claude-haiku-5-5", "max_tokens": 64, "stream": n % 2 == 0, "messages": [{"role": "user", "content": f"call {n}"}]}).encode()
+
+
+HEADERS = {"content-type": "application/json", "x-api-key": FAKE_KEY, "authorization": f"Bearer {FAKE_KEY}", "x-stainless-retry-count": "0"}
+URL = f"{base_url}/v1/messages?key={FAKE_KEY}"
+
+
+def fail(n, error):
+    print(json.dumps({"failedCall": n, "error": repr(error)}))
+    sys.exit(1)
+
+
+def sequential_calls():
+    received = []
+    with httpx.Client(timeout=CALL_WATCHDOG_SECONDS) as client:
+        for n in range(count):
+            try:
+                received.append(client.post(URL, headers=HEADERS, content=request_body_of(n)).content)
+            except Exception as error:
+                fail(n, error)
+    return received
+
+
+async def parallel_calls():
+    async with httpx.AsyncClient(timeout=CALL_WATCHDOG_SECONDS) as client:
+
+        async def one(n):
+            try:
+                return (await client.post(URL, headers=HEADERS, content=request_body_of(n))).content
+            except Exception as error:
+                fail(n, error)
+
+        return await asyncio.gather(*(one(n) for n in range(count)))
+
+
+received = []
+if mode == "parallel":
+    received = asyncio.run(parallel_calls())
+elif mode == "tagged":
+    config = {
+        "configurable": {"thread_id": "thread-1", "checkpoint_ns": "agent:task-1", "__pregel_task_id": "task-1"},
+        "metadata": {"run_id": "run-1", "langgraph_node": "agent", "langgraph_step": 3, "assistant_id": "assistant-1"},
+    }
+    fake_module = types.ModuleType("langgraph.config")
+    fake_module.get_config = lambda: config
+    sys.modules["langgraph.config"] = fake_module
+    received = sequential_calls()
+elif mode == "urllib":
+    urllib.request.urlopen(urllib.request.Request(f"{base_url}/v1/messages", data=request_body_of(1), headers={"content-type": "application/json"})).read()
+elif mode == "dir-removed":
+    count = 1
+    received = sequential_calls()  # the first call starts the capture
+    shutil.rmtree(os.environ["GBENCH_CAPTURE_DIR"], ignore_errors=True)
+    received += sequential_calls()
+else:
+    received = sequential_calls()
+
+print(json.dumps({"lengths": [len(b) for b in received], "firstBody": base64.b64encode(received[0]).decode() if received else None}))

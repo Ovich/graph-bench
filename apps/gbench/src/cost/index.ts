@@ -2,6 +2,7 @@
 // the records and the table (D19). Imports neither cache/ nor runs/, discovery/, instance/.
 import type { CallCost, RunCost, VerbAnswer } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
+import { Calls } from "../calls";
 import type { CallRecord, RunRow } from "../records";
 import {
 	callCostOf,
@@ -24,6 +25,11 @@ function table(context: {
 	return priceTableOf(context.records.project.folder);
 }
 
+/** The run's records as read: a captured call carries the API's own usage (capture-hook#D8). */
+function callsOf(context: CostContext, run: RunRow): CallRecord[] {
+	return Calls.read(context.records, run).map((read) => read.record);
+}
+
 function ofCall(context: CostContext, call: CallRecord): CallCost {
 	return callCostOf(table(context), call);
 }
@@ -38,12 +44,12 @@ function ofUsage(
 }
 
 function ofRun(context: CostContext, run: RunRow): RunCost {
-	return runCostOf(table(context), context.records.calls.of(run));
+	return runCostOf(table(context), callsOf(context, run));
 }
 
 /** `--cost`. */
 function show(context: CostContext, run: RunRow): VerbAnswer {
-	const calls = context.records.calls.of(run);
+	const calls = callsOf(context, run);
 	const read = table(context);
 	return costLensOf(context, run, runCostOf(read, calls), calls);
 }

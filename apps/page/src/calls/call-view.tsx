@@ -6,6 +6,7 @@ import {
 	type CallDetail,
 	type CallLab,
 	type CallTools,
+	type CapturedCallFacts,
 	type ContextCopy,
 	isLiveRow,
 	type LabChangeKind,
@@ -17,6 +18,14 @@ import { dollarsOf, MISSING, tokensOf } from "../lib/amount-words";
 import { JsonViewer } from "../lib/json-viewer";
 import { jsonInText, readJson } from "../lib/read-json";
 import { foldedText, foldsText, sameAsOf } from "./block-reading";
+import { CaptureTag } from "./capture-tag";
+import {
+	CapturedHeaders,
+	exchangeRowsOf,
+	RequestNotCaptured,
+	requestParametersOf,
+	ToolDefinitions,
+} from "./captured-request";
 import "./call-view.css";
 import { localTimeOf } from "../lib/local-time";
 
@@ -60,6 +69,7 @@ export function CallView(props: {
 						parameters <span aria-hidden="true">▾</span>
 					</button>
 					{row.address && <span className="mu mono">{row.address}</span>}
+					<CaptureTag capture={call.capture} />
 					{(call.labs ?? []).map((lab) => (
 						<CallLabLink key={lab.name} lab={lab} onOpen={props.onOpenLab} />
 					))}
@@ -75,6 +85,7 @@ export function CallView(props: {
 					<Fact name="out" value={countOf(row.outputTokens)} />
 					<Fact name="cost" value={costWordsOf(call)} />
 					<Fact name="stop" value={call.stopReason ?? "—"} />
+					{call.captured && <CapturedFacts captured={call.captured} />}
 					{row.error && <Fact name="failed" value={row.error} />}
 					{call.cause && <Fact name="cause" value={call.cause} />}
 					{call.outputFrom === "provider" && (
@@ -92,21 +103,28 @@ export function CallView(props: {
 							carries it
 						</p>
 					) : (
-						<details className="xc ctx" data-testid="call-context">
-							<summary className="xch">
-								<span className="xcl">Context</span>
-								<span className="xcn">
-									{blocksCountOf(call.context)} · in {countOf(row.inputTokens)}
-								</span>
-							</summary>
-							<ToolsLine tools={call.tools} />
-							<ContextBlocks
-								blocks={call.context}
-								prefixEnd={call.cachedPrefixEnd}
-								copyFrom={row.address}
-								labsOfCall={(call.labs ?? []).map((lab) => lab.name)}
-							/>
-						</details>
+						<>
+							{call.capture === "not captured" && <RequestNotCaptured />}
+							<details className="xc ctx" data-testid="call-context">
+								<summary className="xch">
+									<span className="xcl">Context</span>
+									<span className="xcn">
+										{blocksCountOf(call.context)} · in{" "}
+										{countOf(row.inputTokens)}
+									</span>
+								</summary>
+								<ToolsLine
+									tools={call.tools}
+									captured={call.captured !== undefined}
+								/>
+								<ContextBlocks
+									blocks={call.context}
+									prefixEnd={call.cachedPrefixEnd}
+									copyFrom={row.address}
+									labsOfCall={(call.labs ?? []).map((lab) => lab.name)}
+								/>
+							</details>
+						</>
 					)}
 				</section>
 				<section className="callans" aria-label="response">
@@ -116,7 +134,7 @@ export function CallView(props: {
 							<ReplyFooter call={call} />
 						</div>
 					) : (
-						<p className="f">{isLiveRow(row) ? "answering…" : "no response"}</p>
+						<NoResponse call={call} />
 					)}
 				</section>
 			</div>
@@ -143,13 +161,42 @@ export function writtenWordsOf(
 }
 
 /** The tools the call could use (large-state#D7): the request's definitions, or the names `tool_use` asked for, said so. */
-function ToolsLine(props: { tools: CallTools }) {
+function ToolsLine(props: { tools: CallTools; captured: boolean }) {
 	const { tools } = props;
+	// a captured request is the whole request: no tool in it is none, never "definitions not captured" (US3)
+	const noneInRequest =
+		props.captured &&
+		(tools.from === "request"
+			? tools.definitions.length === 0
+			: tools.names.length === 0);
 	return (
-		<p className="f toolsl" data-testid="call-tools">
-			{tools.from === "request"
-				? `tools: ${tools.definitions.length} defined in the request`
-				: `${TOOLS_FROM_TOOL_USE}: ${tools.names.length ? tools.names.join(", ") : "none"}`}
+		<>
+			<p className="f toolsl" data-testid="call-tools">
+				{noneInRequest
+					? "tools: none in the request"
+					: tools.from === "request"
+						? `tools: ${tools.definitions.length} defined in the request`
+						: `${TOOLS_FROM_TOOL_USE}: ${tools.names.length ? tools.names.join(", ") : "none"}`}
+			</p>
+			{tools.from === "request" && (
+				<ToolDefinitions definitions={tools.definitions} />
+			)}
+		</>
+	);
+}
+
+/** A call with no response blocks: still answering, or failed (its status and the error the API gave), or none. */
+function NoResponse(props: { call: CallDetail }) {
+	const { call } = props;
+	if (isLiveRow(call.row)) return <p className="f">answering…</p>;
+	const error = call.captured?.error ?? call.row.error;
+	if (call.row.state !== "failed" && !error)
+		return <p className="f">no response</p>;
+	const status = call.captured?.status;
+	return (
+		<p className="f callerr" data-testid="call-error">
+			failed{status === undefined ? "" : ` · status ${status}`}
+			{error ? ` · ${error}` : ""}
 		</p>
 	);
 }
@@ -189,6 +236,19 @@ const costWordsOf = (call: CallDetail): string =>
 		? (call.costWhy ?? MISSING)
 		: dollarsOf(call.row.cost);
 
+/** What the hook saw of the answer, in the header's facts: its status, and how many times the SDK sent the request again. */
+function CapturedFacts(props: { captured: CapturedCallFacts }) {
+	const { captured } = props;
+	const retries = captured.attempts.length - 1;
+	return (
+		<>
+			<Fact name="status" value={captured.status?.toString() ?? "—"} />
+			{retries > 0 && <Fact name="retries" value={retries.toString()} />}
+			{captured.error && <Fact name="hook saw" value={captured.error} />}
+		</>
+	);
+}
+
 function Fact(props: { name: string; value: string }) {
 	return (
 		<span>
@@ -206,6 +266,8 @@ function CallParameters(props: { call: CallDetail }) {
 		["provider", parameters.provider ?? "—"],
 		["max_tokens", parameters.maxTokens?.toString() ?? "—"],
 		["temperature", parameters.temperature?.toString() ?? "—"],
+		...(props.call.captured ? requestParametersOf(parameters) : []),
+		...(props.call.captured ? exchangeRowsOf(props.call.captured) : []),
 	];
 	return (
 		<div className="ppanel" data-testid="call-parameters">
@@ -217,6 +279,9 @@ function CallParameters(props: { call: CallDetail }) {
 					</div>
 				))}
 			</dl>
+			{props.call.captured && (
+				<CapturedHeaders captured={props.call.captured} />
+			)}
 			{parameters.notInStream.length > 0 && (
 				<p className="f">
 					not in the stream: {parameters.notInStream.join(", ")}

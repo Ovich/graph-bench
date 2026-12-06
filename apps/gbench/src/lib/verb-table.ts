@@ -1,4 +1,4 @@
-// The 11 verbs of the product design §3.10 (#1109, PD103: no `env`); those not built yet name their sprint (grounding#D21).
+// The verbs of the product design §3.10 (#1109, PD103: no `env`), and `purge` (capture-hook#D14); those not built yet name their sprint (grounding#D21).
 // A verb is parsed by its row (see-graph#D39): the seat that builds a verb edits only that verb's row.
 import { EXIT, type ExitCode, type VerbName } from "@graph-bench/contracts";
 import { gbenchLine, runnableLine } from "./command-lines";
@@ -74,6 +74,17 @@ const verbTable: VerbEntry[] = [
 		usage:
 			"gbench doctor [--url <url|port>]   an Agent Server's state, language and graphs; the instance",
 		flags: { url: "text" },
+	},
+	{
+		verb: "capture",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench capture [on|off] [--dry-run] [--yes] [--retention <days>]   exact capture of every model call: its status; on, shown and asked first; off, taking out what on wrote",
+			"  --dry-run   what on would write, and a fake-key call as the hook would store it; nothing written",
+			"  --yes   answer the question: only on the person's word",
+			"  --retention <days>   how long captured calls are kept (default 7)",
+		].join("\n"),
+		flags: { "dry-run": "switch", yes: "switch", retention: "text" },
 	},
 	{
 		verb: "run",
@@ -274,6 +285,17 @@ const verbTable: VerbEntry[] = [
 		].join("\n"),
 		flags: { agreed: "text", by: "text" },
 		answeredBy: "verdict",
+	},
+	{
+		verb: "purge",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench purge [<graph_id>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
+			"  <graph_id>   only that graph's captured calls",
+			"  --all   every record of this folder (runs, calls, labs, experiments, captured calls); the attached servers stay",
+		].join("\n"),
+		flags: { all: "switch" },
+		answeredBy: "purge",
 	},
 ];
 

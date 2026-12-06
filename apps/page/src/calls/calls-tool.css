@@ -168,3 +168,18 @@
 .call-reading {
 	padding: 14px 18px;
 }
+/* capture-hook#D8: whether the hook saw the call. */
+.tg.cap {
+	border: 1px solid currentColor;
+	border-radius: var(--r);
+	padding: 2px 6px;
+}
+.tg.cap.captured {
+	color: var(--acc);
+}
+.tg.cap.uncaptured {
+	color: var(--faint);
+}
+.tg.cap.hookonly {
+	color: var(--wait);
+}

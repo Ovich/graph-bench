@@ -10,10 +10,12 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { Records, RecordsTooNew } from "../records";
 import { GBENCH_VERSION } from "../version";
+import { writeCaptureHookFiles } from "./capture-hook-files";
 import {
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
@@ -346,12 +348,14 @@ async function read(
 }
 
 export const Instance = { startOrJoin, call, stop, read, recordsRefusal };
+export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
 export { InstanceTooNew } from "./instance-version";
 
 /** The detached child's body: serve the folder's page on its recorded port until stopped. */
 export function serveInstance(canonical: string): void {
 	const record = readInstanceRecord(canonical);
 	if (!record) throw new Error(`no instance record for ${canonical}`);
+	writeCaptureHookFiles();
 	const clock = () => new Date();
 	const verbContext = {
 		folder: canonical,
@@ -359,7 +363,12 @@ export function serveInstance(canonical: string): void {
 		authHeader: process.env[AUTH_ENV] || undefined,
 		records: Records.open(canonical, { clock }),
 	};
+	const captureIntake = Calls.captured.startIntake(verbContext.records, {
+		folder: verbContext.records.project.captureFolder,
+		clock,
+	});
 	const stopServing = () => {
+		captureIntake.stop();
 		lifetime.stop();
 		watch.stop();
 		server.stop(true);

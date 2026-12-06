@@ -9,13 +9,16 @@ import {
 	type Message,
 	type Span,
 } from "@graph-bench/langgraph";
-import { Calls } from "../calls";
+import { Calls, type CapturedCall } from "../calls";
 import { Cost, callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
+import { spansOfBody } from "./captured-body-spans";
 import {
+	APPROXIMATE_LAB,
 	DECODED_LOSSES,
+	MISSING_IN_REQUEST,
 	MISSING_IN_STATE,
 	MISSING_IN_STREAM,
 	NEW_LAB_MAX_TOKENS,
@@ -49,7 +52,10 @@ import {
 export interface FoundCall {
 	address: string;
 	run: RunRow;
+	/** The call as read: the stream's record, overlaid by its capture when the hook saw it. */
 	call: CallRecord;
+	/** What the hook captured of it; its request bytes are the lab's start. */
+	captured?: CapturedCall;
 	language: ChatLanguage;
 }
 
@@ -66,16 +72,23 @@ export function foundCall(
 					name: address.run,
 				});
 	if (!run) return `no run ${address.graphId}/${address.run}`;
-	const call = context.records.calls
-		.of(run)
-		.find((each) => each.kind === "model" && each.n === address.n);
+	const read = Calls.read(context.records, run).find(
+		(each) => each.record.kind === "model" && each.record.n === address.n,
+	);
+	const call = read?.record;
 	const callText = `${address.graphId}/${run.name}/${callNumber(address.n)}`;
 	if (!call) return `no model call ${callText}`;
 	const language =
 		context.records.graphs.get(address.graphId)?.language === "js"
 			? "js"
 			: "python";
-	return { address: callText, run, call, language };
+	return {
+		address: callText,
+		run,
+		call,
+		...(read?.captured ? { captured: read.captured } : {}),
+		language,
+	};
 }
 
 /** The call's params as the stream carried them (G3-D14). */
@@ -95,8 +108,18 @@ function paramsOf(call: CallRecord) {
 /** The call's request rebuilt (call-labs#D11, #D34): from its raw input, else from its decoded messages, said. */
 export function rebuiltOf(
 	found: FoundCall,
-): { written: WrittenBody; note?: string } | undefined {
+): { written: WrittenBody; note?: string; exact?: true } | undefined {
 	const { call, language } = found;
+	const sent = found.captured?.last.requestBody;
+	if (sent) {
+		// capture-hook#D9: the bytes as sent are the lab's recorded body, each block found in them where it is
+		const body = Buffer.from(sent);
+		const spanned = { body, spans: spansOfBody(body) };
+		return {
+			written: { ...spanned, files: filesOfBody(spanned, MISSING_IN_REQUEST) },
+			exact: true,
+		};
+	}
 	const raw = Array.isArray(call.rawInput) ? call.rawInput : undefined;
 	const decoded = Array.isArray(call.context)
 		? (call.context as Message[])
@@ -110,19 +133,28 @@ export function rebuiltOf(
 	const spanned = { body, spans: rebuilt.spans };
 	return {
 		written: { ...spanned, files: filesOfBody(spanned) },
-		...(raw ? {} : { note: DECODED_LOSSES }),
+		note: raw ? APPROXIMATE_LAB : `${APPROXIMATE_LAB}; ${DECODED_LOSSES}`,
 	};
 }
 
 const sizeText = (bytes: number): string =>
 	bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} kB`;
 
+/** The words a missing part's file holds: `missing: not in the stream`, or `…in the request` for a captured call's. */
+function markerOf(text: string | undefined): string {
+	try {
+		return String(JSON.parse(text ?? ""));
+	} catch {
+		return MISSING_IN_STREAM;
+	}
+}
+
 /** The folder's files, each with its size, "missing" marked (US1). */
 export function filesLines(folder: string, written: WrittenBody): string[] {
 	const { files } = readFiles(folder, readIndex(folder));
 	const missing = missingFiles(files);
 	return Object.keys(written.files).map((file) => {
-		if (missing.includes(file)) return `  ${file}  ${MISSING_IN_STREAM}`;
+		if (missing.includes(file)) return `  ${file}  ${markerOf(files[file])}`;
 		const path = join(folder, file);
 		return `  ${file}  ${existsSync(path) ? sizeText(statSync(path).size) : "deleted"}`;
 	});
@@ -130,6 +162,9 @@ export function filesLines(folder: string, written: WrittenBody): string[] {
 
 /** The hint naming what the agent fills from the project's code (call-labs#D2). */
 export function fillHint(files: WrittenBody["files"]): string | undefined {
+	// a captured request's absent parts were not sent: nothing for the project's code to fill
+	if (Object.values(files).some((text) => text.includes(MISSING_IN_REQUEST)))
+		return undefined;
 	const missing = missingFiles(files);
 	const params = missingParams(files);
 	const parts = [
@@ -169,7 +204,12 @@ function madeLab(
 	name: string,
 	source: LabSource,
 	written: WrittenBody,
-	options: { language: ChatLanguage; note?: string; error?: string },
+	options: {
+		language: ChatLanguage;
+		note?: string;
+		error?: string;
+		exact?: boolean;
+	},
 	head: string,
 ): VerbAnswer {
 	const folder = labFolderOf(context.records.project.recordsFolder, name);
@@ -183,7 +223,7 @@ function madeLab(
 		folder,
 		...(options.error ? { error: options.error } : {}),
 	});
-	const hint = fillHint(written.files);
+	const hint = options.exact ? undefined : fillHint(written.files);
 	const lines = [
 		head,
 		...(options.error
@@ -248,6 +288,7 @@ function fromCall(
 		{
 			language: found.language,
 			...(rebuilt.note ? { note: rebuilt.note } : {}),
+			...(rebuilt.exact ? { exact: true } : {}),
 			...(found.call.state === "failed"
 				? { error: found.call.error ?? "the call failed" }
 				: {}),

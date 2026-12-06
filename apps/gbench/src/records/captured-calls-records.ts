@@ -1,0 +1,201 @@
+// The model calls the capture hook saw, exactly as they went (capture-hook#D24): one row per call, its request and
+// response bytes kept raw, tagged by LangGraph's own run context. What a captured call means is `calls/`'s.
+import type { Database } from "bun:sqlite";
+
+/** A captured call as stored; `orderInNode` is its place among the calls of the same run, namespace and node, by start. */
+export interface CapturedCallRecord {
+	/** `<pid>-<sequence>@<sent at ms>`: stable when a capture file is read again. */
+	id: string;
+	runId?: string;
+	threadId?: string;
+	assistantId?: string;
+	node?: string;
+	checkpointNs?: string;
+	taskId?: string;
+	step?: number;
+	orderInNode: number;
+	host: string;
+	path: string;
+	status?: number;
+	requestHeaders: Record<string, string>;
+	requestBody?: Uint8Array;
+	responseHeaders?: Record<string, string>;
+	/** Raw, as the wire carried it (possibly compressed: `responseHeaders["content-encoding"]`). */
+	responseBody?: Uint8Array;
+	startedAt: string;
+	firstByteAt?: string;
+	doneAt?: string;
+	retry: number;
+	/** `incomplete` when the hook's `done` never came. */
+	error?: string;
+	pid: number;
+}
+
+export type CapturedCallCreation = Omit<CapturedCallRecord, "orderInNode">;
+
+interface CapturedRow {
+	id: string;
+	run_id: string | null;
+	thread_id: string | null;
+	assistant_id: string | null;
+	node: string | null;
+	checkpoint_ns: string | null;
+	task_id: string | null;
+	step: number | null;
+	order_in_node: number;
+	host: string;
+	path: string;
+	status: number | null;
+	request_headers_json: string;
+	request_body: Uint8Array | null;
+	response_headers_json: string | null;
+	response_body: Uint8Array | null;
+	started_at: string;
+	first_byte_at: string | null;
+	done_at: string | null;
+	retry: number;
+	error: string | null;
+	pid: number;
+}
+
+const orUndefined = <T>(value: T | null): T | undefined =>
+	value === null ? undefined : value;
+
+const capturedOf = (row: CapturedRow): CapturedCallRecord => ({
+	id: row.id,
+	runId: orUndefined(row.run_id),
+	threadId: orUndefined(row.thread_id),
+	assistantId: orUndefined(row.assistant_id),
+	node: orUndefined(row.node),
+	checkpointNs: orUndefined(row.checkpoint_ns),
+	taskId: orUndefined(row.task_id),
+	step: orUndefined(row.step),
+	orderInNode: row.order_in_node,
+	host: row.host,
+	path: row.path,
+	status: orUndefined(row.status),
+	requestHeaders: JSON.parse(row.request_headers_json),
+	requestBody: orUndefined(row.request_body),
+	responseHeaders:
+		row.response_headers_json === null
+			? undefined
+			: JSON.parse(row.response_headers_json),
+	responseBody: orUndefined(row.response_body),
+	startedAt: row.started_at,
+	firstByteAt: orUndefined(row.first_byte_at),
+	doneAt: orUndefined(row.done_at),
+	retry: row.retry,
+	error: orUndefined(row.error),
+	pid: row.pid,
+});
+
+/** Capture files are read up to this byte; kept per file so a restart never reads a record twice (and a purged one never returns). */
+const fileOffsetKey = (file: string) => `capture_offset:${file}`;
+
+export function capturedCallReadsOf(database: Database) {
+	const rowsWhere = (where: string, ...parameters: (string | number)[]) =>
+		database
+			.query<CapturedRow, (string | number)[]>(
+				`SELECT * FROM captured_calls ${where}`,
+			)
+			.all(...parameters)
+			.map(capturedOf);
+	return {
+		/** One LangGraph run's captured calls, in the order they were sent. */
+		ofRun: (runId: string): CapturedCallRecord[] =>
+			rowsWhere("WHERE run_id = ? ORDER BY started_at, id", runId),
+		get: (id: string): CapturedCallRecord | undefined =>
+			rowsWhere("WHERE id = ?", id)[0],
+		count: (): number =>
+			database
+				.query<{ count: number }, []>(
+					"SELECT COUNT(*) AS count FROM captured_calls",
+				)
+				.get()?.count ?? 0,
+		fileOffset: (file: string): number => {
+			const stored = database
+				.query<{ value: string }, [string]>(
+					"SELECT value FROM meta WHERE key = ?",
+				)
+				.get(fileOffsetKey(file))?.value;
+			return stored === undefined ? 0 : Number(stored);
+		},
+	};
+}
+
+export function capturedCallWritesOf(database: Database) {
+	const meta = (key: string, value: string) =>
+		database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+			key,
+			value,
+		]);
+	/** The run's calls in one namespace and node numbered by their start (D23): a late-finishing earlier call renumbers the later ones. */
+	const renumber = (call: CapturedCallCreation) =>
+		database.run(
+			`UPDATE captured_calls SET order_in_node = (
+				SELECT COUNT(*) FROM captured_calls earlier
+				WHERE earlier.run_id IS captured_calls.run_id AND earlier.checkpoint_ns IS captured_calls.checkpoint_ns
+					AND earlier.node IS captured_calls.node
+					AND (earlier.started_at, earlier.id) < (captured_calls.started_at, captured_calls.id))
+			WHERE run_id IS ? AND checkpoint_ns IS ? AND node IS ?`,
+			[call.runId ?? null, call.checkpointNs ?? null, call.node ?? null],
+		);
+	return {
+		...capturedCallReadsOf(database),
+		/** False when this call is already held (its file was read again). */
+		add: (call: CapturedCallCreation): boolean => {
+			const added =
+				database.run(
+					`INSERT OR IGNORE INTO captured_calls (id, run_id, thread_id, assistant_id, node, checkpoint_ns, task_id, step,
+						order_in_node, host, path, status, request_headers_json, request_body, response_headers_json, response_body,
+						started_at, first_byte_at, done_at, retry, error, pid)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					[
+						call.id,
+						call.runId ?? null,
+						call.threadId ?? null,
+						call.assistantId ?? null,
+						call.node ?? null,
+						call.checkpointNs ?? null,
+						call.taskId ?? null,
+						call.step ?? null,
+						call.host,
+						call.path,
+						call.status ?? null,
+						JSON.stringify(call.requestHeaders),
+						call.requestBody ?? null,
+						call.responseHeaders ? JSON.stringify(call.responseHeaders) : null,
+						call.responseBody ?? null,
+						call.startedAt,
+						call.firstByteAt ?? null,
+						call.doneAt ?? null,
+						call.retry,
+						call.error ?? null,
+						call.pid,
+					],
+				).changes > 0;
+			if (added) renumber(call);
+			return added;
+		},
+		/** A capture file was deleted: its offset goes with it, so a file of the same name (a reused pid) is read from its start. */
+		forgetFile: (file: string) => {
+			database.run("DELETE FROM meta WHERE key = ?", [fileOffsetKey(file)]);
+		},
+		setFileOffset: (file: string, offset: number) =>
+			meta(fileOffsetKey(file), String(offset)),
+		/** Deletes the calls started before `cutoff` (ISO); returns how many. */
+		removeStartedBefore: (cutoff: string): number =>
+			database.run("DELETE FROM captured_calls WHERE started_at < ?", [cutoff])
+				.changes,
+		/** Deletes the calls of these assistants or of these LangGraph runs; returns how many. */
+		removeOf: (of: { assistantIds: string[]; runIds: string[] }): number => {
+			const marks = (values: string[]) => values.map(() => "?").join(", ");
+			if (of.assistantIds.length + of.runIds.length === 0) return 0;
+			return database.run(
+				`DELETE FROM captured_calls WHERE assistant_id IN (${marks(of.assistantIds)}) OR run_id IN (${marks(of.runIds)})`,
+				[...of.assistantIds, ...of.runIds],
+			).changes;
+		},
+		removeAll: (): number => database.run("DELETE FROM captured_calls").changes,
+	};
+}
