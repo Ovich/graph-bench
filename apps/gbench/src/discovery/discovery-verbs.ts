@@ -27,7 +27,7 @@ import {
 import {
 	AUTH_ENV,
 	BRIEF_NOTICES_MAX,
-	DEFAULT_SERVER,
+	DEFAULT_SERVERS_WORDS,
 	LAST_BRIEF_SEQ,
 } from "./consts";
 import { firstRunLine } from "./graph-input";
@@ -261,7 +261,7 @@ function briefText(servers: ServerView[]): string {
 		.join("\n");
 }
 
-/** The bare `gbench [<url>]` (D23): attach the URL if given, else try the known servers, `localhost:2024` while none; then brief. */
+/** The bare `gbench [<url>]` (D23): attach the URL if given, else try the known servers, `127.0.0.1:2024` and `[::1]:2024` while none; then brief. */
 export const briefVerb: VerbHandler = async (context, request) => {
 	const discovery = discoveryOf(context);
 	const url = request.args[0];
@@ -278,8 +278,8 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		if (attached.exit !== 0) return attached;
 		attachedText = attached.text;
 	} else if (discovery.isEmpty()) {
-		const tried = await discovery.attach(DEFAULT_SERVER);
-		if (tried.kind !== "attached") return notServedAnswer(context);
+		if (!(await discovery.attachDefaultServers()))
+			return notServedAnswer(context);
 	}
 	// the states are the watch's own (R4): the brief checks nothing itself
 	const servers = discovery.view();
@@ -326,14 +326,14 @@ export const briefVerb: VerbHandler = async (context, request) => {
 const CONNECT_GUIDE_URL =
 	"https://github.com/Ovich/graph-bench#connect-your-project";
 
-/** graph-bench-connect §4: nothing attached and nothing at localhost:2024: the project found, and how to serve it. */
+/** graph-bench-connect §4: nothing attached and nothing at the default servers: the project found, and how to serve it. */
 function notServedAnswer(context: InstanceContext): VerbAnswer {
 	const config = Project.find(context.folder);
 	if (!config)
 		return answerOf(
 			context,
 			"brief",
-			`nothing attached; no Agent Server at ${DEFAULT_SERVER}\nno langgraph.json in this folder or above it (up to the git root)`,
+			`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}\nno langgraph.json in this folder or above it (up to the git root)`,
 			[CONNECT_GUIDE_URL],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },
@@ -341,7 +341,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 	const install = Project.installLine(config);
 	const problems = Project.problems(config);
 	const lines = [
-		`nothing attached; no Agent Server at ${DEFAULT_SERVER}`,
+		`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}`,
 		`project: ${config.configFile} (${config.language})`,
 		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: start it in its own terminal; the bench attaches by itself`,
 		...(install ? [`first, once: ${install}`] : []),

@@ -1,7 +1,11 @@
 // The instance's idle rule (graph-bench-connect#D3, #D20) on a fake clock, and the version compare (#D21).
 import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Records } from "../records";
 import { compareVersions } from "./instance-version";
-import { type InstanceUse, isIdle } from "./lifetime";
+import { type InstanceUse, isIdle, Lifetime } from "./lifetime";
 
 const durations = { serversSilentMs: 120_000, nothingAttachedMs: 600_000 };
 const unused: InstanceUse = {
@@ -36,4 +40,31 @@ test("versions compare by three numeric parts, pre-release ignored", () => {
 	expect(compareVersions("0.1.1", "0.1.0")).toBeGreaterThan(0);
 	expect(compareVersions("0.1.0", "0.10.0")).toBeLessThan(0);
 	expect(compareVersions("1.0.0-beta.1", "1.0.0")).toBe(0);
+});
+
+test("an attached server that never answers ends the instance once, after the silent span", async () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-lifetime-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date();
+	const records = Records.open(folder, { home, clock });
+	records.servers.upsert({
+		url: "http://127.0.0.1:1",
+		language: "js",
+		state: "up",
+	});
+	let idleCalls = 0;
+	const lifetime = Lifetime.start(
+		{ folder, clock, authHeader: undefined, records },
+		{ onIdle: () => idleCalls++ },
+		{ serversSilentMs: 10, nothingAttachedMs: 10 },
+	);
+	lifetime.pageOpened();
+	await Bun.sleep(1_200);
+	expect(idleCalls).toBe(0);
+	lifetime.pageClosed();
+	await Bun.sleep(2_200);
+	lifetime.stop();
+	records.close();
+	expect(idleCalls).toBe(1);
 });

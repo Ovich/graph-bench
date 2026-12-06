@@ -8,7 +8,7 @@ import {
 	type Unreachable,
 } from "@graph-bench/langgraph";
 import { Cost } from "../cost";
-import { AUTH_ENV, DEFAULT_SERVER, unreachableWords } from "../discovery";
+import { AUTH_ENV, DEFAULT_SERVERS, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
 import { Project } from "../project";
@@ -163,7 +163,7 @@ const credentialsFix = [
 	"gbench",
 ];
 
-/** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `localhost:2024`. */
+/** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
 	folder: string,
 	opts: { url?: string },
@@ -180,7 +180,7 @@ export async function doctor(
 			? [opts.url]
 			: recordedServers.length > 0
 				? recordedServers.map((server) => server.url)
-				: [DEFAULT_SERVER];
+				: [...DEFAULT_SERVERS];
 	const [findings, instance] = await Promise.all([
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),

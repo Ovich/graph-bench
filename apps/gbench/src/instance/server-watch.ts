@@ -1,5 +1,5 @@
 // The instance's one watch (plan D12, D39): every second, per attached server, `Discovery.check`, then, when it is up, `Runs.observe` (D19).
-import { DEFAULT_SERVER, Discovery, SERVER_WATCH_EVERY_MS } from "../discovery";
+import { Discovery, SERVER_WATCH_EVERY_MS } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { START_ATTACH_BOUND_MS } from "./consts";
@@ -18,7 +18,7 @@ interface ServerWatch {
 }
 
 /**
- * Starts the watch; every tick while nothing is attached, tries `localhost:2024` and attaches it when it answers
+ * Starts the watch; every tick while nothing is attached, tries `127.0.0.1:2024` and `[::1]:2024`, each attached when it answers
  * (graph-bench-connect#D2); each up check is told to `on.serverAnswered` (the instance's lifetime, #D20).
  */
 export function startServerWatch(
@@ -31,7 +31,7 @@ export function startServerWatch(
 	const attachDefaultWhenNothingAttached = () => {
 		if (defaultAttach || !discovery.isEmpty()) return defaultAttach;
 		defaultAttach = discovery
-			.attach(DEFAULT_SERVER)
+			.attachDefaultServers()
 			.then(
 				() => undefined,
 				() => undefined,
