@@ -31,6 +31,7 @@ import {
 	historyPlaceAtLoad,
 } from "./history-place";
 import { AddressField, GraphSwitcher } from "./keyboard-places";
+import { landingGraphOf } from "./landing-graph";
 import { NoGraphYet } from "./no-graph-yet";
 import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
 import { stateWords } from "./serving-state-words";
@@ -47,11 +48,11 @@ export function AppShell() {
 	const { lastState, disconnected } = useBenchConnection(liveSeq);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
-	const firstGraph = graphs.map((graph) => graph.graph_id).sort()[0];
+	const landingGraph = landingGraphOf(lastState?.servers ?? []);
 	const [placeAtLoad] = useState(historyPlaceAtLoad);
 	const { page, rows, show, restore } = usePageAttention(
 		liveSeq,
-		firstGraph,
+		landingGraph,
 		placeAtLoad?.address,
 	);
 	const experiments = useExperimentList(liveSeq);

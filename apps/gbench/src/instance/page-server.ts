@@ -121,6 +121,15 @@ export function servePage(options: PageServerOptions) {
 			"/": (request) => {
 				if (!hostIsOurs(request)) return refusedHost();
 				const token = new URL(request.url).searchParams.get("t");
+				// large-state#D13: only a browser page load spends the token; a HEAD or a GET without
+				// `Accept: text/html` (a link checker, a curl) is told so and leaves the link unspent.
+				if (token !== null && !isBrowserPageLoad(request))
+					return new Response(
+						request.method === "HEAD"
+							? null
+							: "a graph-bench page link: open it in a browser\n",
+						{ status: 200, headers: { "content-type": "text/plain" } },
+					);
 				if (token !== null) {
 					const expiry = unusedTokens.get(token);
 					unusedTokens.delete(token);
@@ -296,4 +305,12 @@ export function servePage(options: PageServerOptions) {
 				: refusedHost();
 		},
 	});
+}
+
+/** large-state#D13: a GET asking for HTML, as a browser's page load does. */
+function isBrowserPageLoad(request: Request): boolean {
+	return (
+		request.method === "GET" &&
+		(request.headers.get("accept") ?? "").includes("text/html")
+	);
 }
