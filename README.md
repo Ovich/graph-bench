@@ -4,6 +4,8 @@ A local development bench for LangGraph projects: simple to run, on any project 
 
 It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. A coding agent drives it with the `gbench` CLI; a person watches the same work on a read-only page: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow.
 
+It sees what passes through the Agent Server: a run your application starts in its own process (calling the compiled graph directly, not through the server's API) never reaches the bench. To watch your app's runs, start them through the server.
+
 Status: being built, sprint by sprint. Not usable yet.
 
 License: MIT. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability; [RELEASING.md](RELEASING.md) says how a version is published to npm.
@@ -41,6 +43,55 @@ npx gbench --version
 ## Prerequisites
 
 Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the person's subscription); neither for `bun test` or CI.
+
+## Connect your project
+
+Run `gbench` from your LangGraph project's folder. It finds your `langgraph.json` (in that folder, then its parents up to the git root) and attaches to the Agent Server at `localhost:2024` by itself, the moment it answers. gbench never starts your server and writes nothing into your project.
+
+**A server is already running** on `localhost:2024`: `gbench` attaches and lists its graphs. A server elsewhere: `gbench attach <graph_id> <url>`.
+
+**A `langgraph.json` is there, nothing served**: `gbench` prints the project, its graphs and language, and `next:` the command that serves it. Run it in its own terminal; the bench attaches by itself as soon as it answers, no `attach` to type. `gbench doctor` lists what is wrong in the config, each problem with what to change.
+
+| language                                  | start command                                                                       |
+| ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| JS                                        | `npx @langchain/langgraph-cli dev --no-browser --port 2024`                         |
+| Python with `uv.lock` or `pyproject.toml` | `uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --port 2024`       |
+| Python otherwise                          | `pip install "langgraph-cli[inmem]"`, then `langgraph dev --no-browser --port 2024` |
+
+When the `langgraph.json` lives in a parent folder, the command starts with `cd '<folder>'; `.
+
+**No `langgraph.json`**: add one beside the module that exports your compiled graph, then serve it as above.
+
+JS, `src/graph.ts` exporting `graph` (the compiled `StateGraph`):
+
+```json
+{
+	"node_version": "20",
+	"graphs": { "agent": "./src/graph.ts:graph" },
+	"env": ".env"
+}
+```
+
+Python, `src/graph.py` exporting `graph`:
+
+```json
+{
+	"dependencies": ["."],
+	"graphs": { "agent": "./src/graph.py:graph" },
+	"env": ".env"
+}
+```
+
+The model key goes in the server's `.env` (`ANTHROPIC_API_KEY=...`), never in your agent's shell.
+
+The bench's instance stops itself once unused: no page open, no verb in progress, and its server silent for 2 minutes (or nothing attached and nothing asked for 10 minutes). Records stay on disk; the next `gbench` starts afresh. A newer `gbench` restarts an older instance; an older one refuses a newer instance: `gbench --stop`, then again.
+
+### Serving pitfalls
+
+- **A factory export** (a function returning the graph) runs on every run and on every read (`threads.read`, `update`, `assistants.read`): keep it cheap and its topology the same each time. The server replaces its checkpointer and store.
+- **Non-JS imports** (a `.md` prompt read as text through a loader): set `NODE_OPTIONS=--import=<loader>` in the server's `.env`; the CLI hands that file to the server's process. Else an absolute `node_loader`, or bundle beforehand.
+- **Peers and a local CLI**: `langgraph-api` 1.9.0 wants `@langchain/langgraph` ^1.4.18, `@langchain/langgraph-checkpoint` ^1.2.0, `@langchain/langgraph-sdk` ^1.12.0; a mismatch only warns. Install `@langchain/langgraph-cli` in the project, so `npx` runs it and one LangGraph copy serves your graph. `@langchain/protocol` drift may change event shapes: check one `gbench show <graph_id>/r1/0001` early.
+- **Monorepos**: put `langgraph.json` in the package that owns the graphs; the CLI appends `.langgraph_api` to that folder's `.gitignore`. On a large workspace, schema extraction times out at 30 s (`LANGGRAPH_SCHEMA_RESOLVE_TIMEOUT_MS` raises it); only the schema views miss it.
 
 ## Commands
 
