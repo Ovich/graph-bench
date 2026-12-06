@@ -1,6 +1,6 @@
 # graph-bench: product vision
 
-*This document sets direction. How each step is built is decided in its own plan, when real work calls for it.*
+_This document sets direction. How each step is built is decided in its own plan, when real work calls for it._
 
 ## The problem
 
@@ -11,6 +11,7 @@ On deterministic code, a coding agent can check its own work: a test passes or f
 graph-bench is a **local, agent-first bench for LangGraph applications, with the person in command**. It is driven by a coding agent through a CLI and a skill. The person watches and decides on a page in their browser. It needs no account and no hosted service, and nothing leaves the machine except the model calls the person has agreed to.
 
 It turns improvement into a disciplined loop:
+
 - **Observe:** a summary of what ran (cost, failures, variance) first, then targeted drill-down to the node, call or block that matters. Every answer is bounded and every item is addressable, so the agent pays only for the context it needs.
 - **Hypothesise:** the agent isolates the behaviour in question, down to a single model call, and forms a change.
 - **Experiment:** the change is tried against a measure of "better" the person agreed to, repeated until the bench can say **better, worse or inconclusive**, at a stated sample size and cost. The bench judges significance; the agent does not eyeball it. A win at one call is confirmed on the whole graph before it counts.
@@ -45,10 +46,9 @@ It turns improvement into a disciplined loop:
 
 The product grows from use, not from anticipation: each stage starts when real work on the released version shows what it needs, and its design follows that evidence.
 
-
 Each stage answers one question: what stands between the next team and value?
 
-1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. *(Released as 0.1.0.)*
+1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. _(Released as 0.1.0.)_
 2. **Effortless adoption:** any LangGraph project connects with no setup knowledge, and the bench runs cleanly on the person's machine.
 3. **Real applications:** multi-turn conversations and run configuration, worked as naturally as a single run. This follows adoption immediately, because most production graphs are conversational.
 4. **Rigorous experiments:** the measure of better, significance and the decision record made first-class, across calls and whole graphs.
