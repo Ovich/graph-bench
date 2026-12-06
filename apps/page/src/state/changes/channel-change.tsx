@@ -36,7 +36,9 @@ export function ChannelChange(props: {
 	return (
 		<section
 			className={props.open ? "ch-row open" : "ch-row"}
+			id={`ch-${change.channel}`}
 			data-testid="changes-row"
+			data-component="channel-diff"
 			data-channel={change.channel}
 		>
 			<button

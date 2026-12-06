@@ -1,8 +1,8 @@
-// One row the State tool's keys move over (graph-bench-large-state US5): focusable, Enter opens it, its address and
-// value copied by `c` and `y` (state-tool.tsx), clicks on its own buttons left to them.
+// One row a dev-tool's keys move over (graph-bench-large-state US5, one-design#D1): focusable, Enter opens it, its address and
+// value copied by `c` and `y` (dev-tool.tsx), clicks on its own buttons left to them.
 import type { ReactNode } from "react";
 
-export function StateRow(props: {
+export function DevRow(props: {
 	className: string;
 	address?: string;
 	value?: unknown;

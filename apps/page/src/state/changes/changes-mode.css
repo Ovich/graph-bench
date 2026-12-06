@@ -8,6 +8,47 @@
 	font: 13px / 1.55 var(--sans);
 	color: var(--ink);
 }
+.ch-mode {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+}
+.ch-main {
+	min-width: 0;
+}
+.ch-mini {
+	display: none;
+}
+@media (min-width: 1600px) {
+	.ch-mode {
+		grid-template-columns: 200px minmax(0, 1fr);
+	}
+	.ch-mini {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		position: sticky;
+		top: 44px;
+		align-self: start;
+		font: 12px var(--mono);
+	}
+}
+.ch-minih {
+	font: 500 11px var(--sans);
+	color: var(--faint);
+	margin-bottom: 4px;
+}
+.ch-mini a {
+	color: var(--ink);
+	text-decoration: none;
+	padding: 3px 8px;
+	border-radius: 4px;
+	border-left: 2px solid var(--line);
+}
+.ch-mini a:hover {
+	background: var(--hov);
+	border-left-color: var(--acc);
+}
 .ch-faint {
 	color: var(--mute);
 	font-weight: 400;

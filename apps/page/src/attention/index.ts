@@ -1,6 +1,7 @@
 export {
 	ACTIVITY_KEY,
 	Attention,
+	type FromClient,
 	type GraphPlace,
 	isExperimentsMarked,
 	isLabPlace,

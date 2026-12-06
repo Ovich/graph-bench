@@ -53,7 +53,11 @@ export function ChangesMode(props: {
 	// D3: a thread's first run seeds it; nothing to compare
 	if (run.seeding)
 		return (
-			<div className="ch-mode" data-testid="changes-mode">
+			<div
+				className="ch-mode"
+				data-testid="changes-mode"
+				data-component="state-changes"
+			>
 				<div className="ch-seed" data-testid="changes-seeding">
 					{runLabel} started the thread with {run.seeding.channels} channels{" "}
 					<span className="ch-faint">
@@ -92,50 +96,86 @@ export function ChangesMode(props: {
 	const shownRows = shown.filter((change) => matches(change, filter));
 	const otherRows = other.filter((change) => matches(change, filter));
 	return (
-		<div className="ch-mode" data-testid="changes-mode">
-			{seeded && (
-				<div className="ch-faint ch-seedline">
-					turn 1 · started with {seeded.channels} channels
+		<div
+			className="ch-mode"
+			data-testid="changes-mode"
+			data-component="state-changes"
+		>
+			<ChannelMiniIndex
+				run={run}
+				total={view.channels.length}
+				rows={[...shownRows, ...otherRows]}
+			/>
+			<div className="ch-main" data-component="channel-index">
+				{seeded && (
+					<div className="ch-faint ch-seedline">
+						turn 1 · started with {seeded.channels} channels
+					</div>
+				)}
+				<div className="ch-index">
+					<b>
+						{run.ranked.length} of {view.channels.length || run.ranked.length}{" "}
+						channels changed
+					</b>{" "}
+					<span className="ch-faint">
+						output and model-read channels first, then input, then the rest
+					</span>
 				</div>
-			)}
-			<div className="ch-index">
-				<b>
-					{run.ranked.length} of {view.channels.length || run.ranked.length}{" "}
-					channels changed
-				</b>{" "}
-				<span className="ch-faint">
-					output and model-read channels first, then input, then the rest
-				</span>
+				{run.ranked.length === 0 && (
+					<div className="ch-faint ch-none">this run changed no channel</div>
+				)}
+				{filter && shownRows.length + otherRows.length === 0 && (
+					<div className="ch-faint ch-none">
+						no changed channel matches “{filter}”
+					</div>
+				)}
+				{shownRows.map(row)}
+				{otherRows.length > 0 && (
+					<details
+						className="ch-other"
+						open={otherOpen || filter !== ""}
+						onToggle={(event) => setOtherOpen(event.currentTarget.open)}
+						data-testid="changes-other"
+					>
+						<summary title={OTHER_TIER_WORDS}>
+							+{otherRows.length} other channel
+							{otherRows.length === 1 ? "" : "s"} changed{" "}
+							<span className="ch-faint">
+								{otherRows.map((change) => change.channel).join(", ")}
+							</span>
+						</summary>
+						{otherRows.map(row)}
+					</details>
+				)}
+				<SubgraphChanges changes={run.rankedSubgraphs} filter={filter} />
+				{steps}
 			</div>
-			{run.ranked.length === 0 && (
-				<div className="ch-faint ch-none">this run changed no channel</div>
-			)}
-			{filter && shownRows.length + otherRows.length === 0 && (
-				<div className="ch-faint ch-none">
-					no changed channel matches “{filter}”
-				</div>
-			)}
-			{shownRows.map(row)}
-			{otherRows.length > 0 && (
-				<details
-					className="ch-other"
-					open={otherOpen || filter !== ""}
-					onToggle={(event) => setOtherOpen(event.currentTarget.open)}
-					data-testid="changes-other"
-				>
-					<summary title={OTHER_TIER_WORDS}>
-						+{otherRows.length} other channel
-						{otherRows.length === 1 ? "" : "s"} changed{" "}
-						<span className="ch-faint">
-							{otherRows.map((change) => change.channel).join(", ")}
-						</span>
-					</summary>
-					{otherRows.map(row)}
-				</details>
-			)}
-			<SubgraphChanges changes={run.rankedSubgraphs} filter={filter} />
-			{steps}
 		</div>
+	);
+}
+
+/** The sticky list of the changed channels, beside the ranked rows from 1600 px (one-design#D1). */
+function ChannelMiniIndex(props: {
+	run: StateViewRun;
+	total: number;
+	rows: RankedChange[];
+}) {
+	return (
+		<nav
+			className="ch-mini"
+			data-component="channel-mini-index"
+			aria-label="changed channels"
+		>
+			<div className="ch-minih">
+				{props.run.ranked.length} of {props.total || props.run.ranked.length}{" "}
+				changed
+			</div>
+			{props.rows.map((change) => (
+				<a key={change.channel} href={`#ch-${change.channel}`}>
+					{change.channel}
+				</a>
+			))}
+		</nav>
 	);
 }
 

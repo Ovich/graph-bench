@@ -1,0 +1,228 @@
+/* The dev-tool frame (one-design#D1, prototype §10): title line, one bar, dense rows that open in the json-viewer. */
+.dev-tool {
+	min-width: 0;
+	font: 13px / 1.55 var(--sans);
+	color: var(--ink);
+}
+.dt-title {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: baseline;
+	padding: 10px 20px 6px;
+	font: 12px var(--mono);
+}
+.dt-title > b {
+	font: 600 14px var(--sans);
+}
+.dt-grow {
+	flex: 1;
+}
+.dt-cli {
+	color: var(--ink);
+	background: var(--bg2);
+	border: 1px solid var(--line);
+	border-radius: 3px;
+	padding: 1px 8px;
+}
+.dt-copy {
+	font: 11.5px var(--sans);
+	padding: 1px 8px;
+	border: 1px solid var(--line2);
+	border-radius: 4px;
+	background: var(--card);
+	color: var(--mute);
+	cursor: pointer;
+}
+.dt-copy:hover {
+	color: var(--ink);
+	background: var(--hov);
+}
+.dt-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg2);
+	font: 12px var(--mono);
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	min-width: 0;
+}
+.dt-ctx {
+	color: var(--ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+	flex: 1 1 auto;
+}
+.dt-q {
+	margin-left: auto;
+	flex: none;
+	width: 220px;
+	font: 12px var(--mono);
+	padding: 2px 8px;
+	border: 1px solid var(--line2);
+	border-radius: 4px;
+	background: var(--bg);
+	color: var(--ink);
+}
+.dt-keys {
+	color: var(--mute);
+	white-space: nowrap;
+	flex: none;
+	font: 11px var(--sans);
+}
+.dt-keys kbd {
+	font: 10.5px var(--mono);
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	padding: 0 4px;
+	margin: 0 2px;
+	color: var(--ink);
+}
+@media (max-width: 1500px) {
+	.dt-keys {
+		display: none;
+	}
+}
+/* the rows: a grid per tool (--dt-cols), a caret, the value opening under it */
+.dt-pane {
+	padding: 0 12px 40px;
+	font: 12px / 1.5 var(--mono);
+	color: var(--ink);
+}
+.dt-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	padding: 8px 8px 4px;
+	font: 12px var(--mono);
+	color: var(--mute);
+}
+.dt-stats b {
+	font: 600 15px var(--mono);
+	color: var(--ink);
+	margin-right: 4px;
+}
+.dt-section {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	margin: 14px 0 4px;
+	font: 600 12px var(--mono);
+	color: var(--ink);
+}
+.dt-section .f {
+	font-weight: 400;
+}
+.dt-head,
+.dt-row {
+	display: grid;
+	grid-template-columns: 14px var(--dt-cols);
+	gap: 12px;
+	align-items: baseline;
+	padding: 0 8px;
+}
+.dt-head {
+	font: 500 11px var(--mono);
+	color: var(--mute);
+	padding-top: 6px;
+	padding-bottom: 3px;
+	border-bottom: 1px solid var(--line);
+}
+.dt-head .r,
+.dt-row > .r {
+	text-align: right;
+	justify-self: end;
+}
+.dt-list {
+	display: flex;
+	flex-direction: column;
+}
+.dt-row {
+	min-height: 22px;
+	line-height: 20px;
+	align-items: center;
+	border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+	cursor: pointer;
+	outline: 0;
+}
+.dt-row:hover,
+.dt-row.open {
+	background: var(--hov);
+}
+.dt-row:focus {
+	background: color-mix(in srgb, var(--acc) 14%, transparent);
+	box-shadow: inset 2px 0 var(--acc);
+}
+.dt-caret {
+	color: var(--mute);
+	font: 11px / 20px var(--mono);
+}
+.dt-key {
+	font: 600 12px var(--mono);
+	color: var(--ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.dt-row code {
+	font: 12px var(--mono);
+	min-width: 0;
+}
+.dt-row .f,
+.dt-head .f {
+	color: var(--mute);
+}
+.dt-body {
+	padding: 4px 8px 8px 44px;
+	border-bottom: 1px solid var(--line);
+	max-height: 520px;
+	overflow: auto;
+	font: 12px / 1.6 var(--mono);
+}
+.dt-none,
+.dt-foot {
+	padding: 10px 8px;
+	font: 11.5px var(--mono);
+	color: var(--mute);
+}
+.dt-chips {
+	display: inline-flex;
+	gap: 5px;
+	flex-wrap: wrap;
+}
+.dt-chip {
+	font: 11.5px var(--mono);
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	background: none;
+	color: var(--ink);
+	cursor: pointer;
+	padding: 0 7px;
+	white-space: nowrap;
+}
+.dt-chip b {
+	font-weight: 400;
+	color: var(--mute);
+}
+.dt-chip:hover {
+	border-color: var(--acc);
+}
+.dt-chip[aria-pressed="true"] {
+	background: var(--ink);
+	color: var(--bg);
+	border-color: var(--ink);
+}
+.dt-chip[aria-pressed="true"] b {
+	color: var(--bg);
+}
+.dt-chip:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: 1px;
+}

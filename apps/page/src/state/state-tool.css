@@ -369,18 +369,29 @@ button.st-sn:hover {
 		flex-wrap: wrap;
 	}
 }
-.st-head {
+.st-from {
 	display: flex;
 	gap: 12px;
 	align-items: center;
-	padding: 6px 12px;
+	padding: 6px 20px;
 	border-bottom: 1px solid var(--line);
-	background: var(--bg2);
-	font: 12px var(--mono);
+	background: color-mix(in srgb, var(--acc) 8%, var(--bg));
 	position: sticky;
-	top: 0;
-	z-index: 3;
-	min-width: 0;
+	top: 35px;
+	z-index: 2;
+	font: 12px var(--mono);
+}
+.st-from-gap {
+	flex: 1;
+}
+.st-from button {
+	font: 11.5px var(--sans);
+	padding: 1px 8px;
+	border: 1px solid var(--line2);
+	border-radius: 4px;
+	background: var(--card);
+	color: var(--ink);
+	cursor: pointer;
 }
 .st-seg {
 	display: inline-flex;
@@ -409,44 +420,6 @@ button.st-sn:hover {
 .st-seg button:focus-visible {
 	outline: 2px solid var(--acc);
 	outline-offset: -2px;
-}
-.st-ctx {
-	color: var(--ink);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	min-width: 0;
-	flex: 1 1 auto;
-}
-.st-q {
-	margin-left: auto;
-	flex: none;
-	width: 220px;
-	font: 12px var(--mono);
-	padding: 2px 8px;
-	border: 1px solid var(--line2);
-	border-radius: 4px;
-	background: var(--bg);
-	color: var(--ink);
-}
-.st-keys {
-	color: var(--mute);
-	white-space: nowrap;
-	flex: none;
-	font: 11px var(--sans);
-}
-.st-keys kbd {
-	font: 10.5px var(--mono);
-	border: 1px solid var(--line2);
-	border-radius: 3px;
-	padding: 0 4px;
-	margin: 0 2px;
-	color: var(--ink);
-}
-@media (max-width: 1400px) {
-	.st-keys {
-		display: none;
-	}
 }
 .st-pane {
 	padding: 0 12px 40px;
