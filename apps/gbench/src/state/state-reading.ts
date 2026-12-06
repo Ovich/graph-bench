@@ -151,6 +151,30 @@ function subgraphInstances(
 	return instances;
 }
 
+/** A run's checkpoints, each once: a checkpoint the history repeats (same id and namespace) counts once, so a write shows once. */
+function checkpointsOnce(source: StateSource, run: RunRef): CheckpointState[] {
+	const seen = new Set<string>();
+	return source
+		.checkpoints(run)
+		.filter(
+			(checkpoint) =>
+				!seen.has(`${checkpoint.namespace}|${checkpoint.checkpointId}`) &&
+				seen.add(`${checkpoint.namespace}|${checkpoint.checkpointId}`),
+		);
+}
+
+/** A run's tasks, each once (same namespace and task id). */
+function tasksOnce(source: StateSource, run: RunRef): TaskState[] {
+	const seen = new Set<string>();
+	return source
+		.tasks(run)
+		.filter(
+			(task) =>
+				!seen.has(`${task.namespace}|${task.taskId}`) &&
+				seen.add(`${task.namespace}|${task.taskId}`),
+		);
+}
+
 /** The last root checkpoint of the turn before a run's on its thread: what its first checkpoint follows. */
 function previousTurnEnd(
 	source: StateSource,
@@ -162,8 +186,7 @@ function previousTurnEnd(
 	const at = turns.findIndex((each) => each.name === run.name);
 	const before = at > 0 ? turns[at - 1] : undefined;
 	return before
-		? source
-				.checkpoints(before)
+		? checkpointsOnce(source, before)
 				.filter((checkpoint) => !checkpoint.namespace)
 				.at(-1)
 		: undefined;
@@ -175,7 +198,7 @@ function previousTurnEnd(
  * turn before (graph-bench-field-fixes#D4, #D11): `baseline` names that turn; null when diffed against absent.
  */
 function orderedCheckpoints(source: StateSource, run: RunRef) {
-	const checkpoints = source.checkpoints(run);
+	const checkpoints = checkpointsOnce(source, run);
 	let rootStep = -1;
 	const byId = new Map(
 		checkpoints.map((checkpoint) => [checkpoint.checkpointId, checkpoint]),
@@ -267,7 +290,7 @@ function steps(
 	run: RunRef,
 	filter: StepFilter = {},
 ): StateStep[] {
-	const tasks = source.tasks(run);
+	const tasks = tasksOnce(source, run);
 	return orderedCheckpoints(source, run)
 		.filter(
 			({ checkpoint }) =>
@@ -329,7 +352,7 @@ function runChanges(
 	turn: number,
 	path: string,
 ): PathChange[] {
-	const tasks = source.tasks(run);
+	const tasks = tasksOnce(source, run);
 	const channel = path.split(/[.[]/)[0] ?? path;
 	// a subgraph's steps too: its inner nodes are the writers (V1-1)
 	const ordered = orderedCheckpoints(source, run);
@@ -394,8 +417,7 @@ function runChangesWithValues(
 ): WithValues<RunChannelChange>[] {
 	const prior = previousTurnEnd(source, run)?.values ?? {};
 	const after =
-		source
-			.checkpoints(run)
+		checkpointsOnce(source, run)
 			.filter((checkpoint) => !checkpoint.namespace)
 			.at(-1)?.values ?? {};
 	const writers = new Map<string, Set<string>>();
@@ -444,7 +466,7 @@ function subgraphChangesWithValues(
 	const ordered = orderedCheckpoints(source, run).map(
 		({ checkpoint }) => checkpoint,
 	);
-	const tasks = source.tasks(run);
+	const tasks = tasksOnce(source, run);
 	const instanceOf = subgraphInstances(ordered);
 	const namespaces = [
 		...new Set(ordered.map((checkpoint) => checkpoint.namespace)),
@@ -647,9 +669,9 @@ function thread(source: StateSource, at: ThreadRef): ThreadRuns {
 	return {
 		thread: at,
 		runs: turnsOf(source, at).map((run) => {
-			const root = source
-				.checkpoints(run)
-				.filter((checkpoint) => !checkpoint.namespace);
+			const root = checkpointsOnce(source, run).filter(
+				(checkpoint) => !checkpoint.namespace,
+			);
 			const first = root[0]?.values ?? {};
 			const last = root.at(-1)?.values ?? {};
 			const channels = [
@@ -678,7 +700,7 @@ function modelReadChannels(source: StateSource, run: RunRef): Set<string> {
 		source.modelCallSteps(run).map(({ node, step }) => `${node}@${step}`),
 	);
 	const read = new Set<string>();
-	for (const task of source.tasks(run))
+	for (const task of tasksOnce(source, run))
 		if (
 			calledAt.has(`${task.node}@${task.step}`) &&
 			task.input &&
@@ -733,8 +755,7 @@ function ranked(source: StateSource, run: RunRef): RankedRun {
 	const subgraphs = subgraphChangesWithValues(source, run);
 	const order = [...new Set(subgraphs.map((change) => change.namespace))];
 	const seeding = turnOf(source, run) === 1;
-	const lastRoot = source
-		.checkpoints(run)
+	const lastRoot = checkpointsOnce(source, run)
 		.filter((checkpoint) => !checkpoint.namespace)
 		.at(-1);
 	return {
@@ -755,9 +776,9 @@ function ranked(source: StateSource, run: RunRef): RankedRun {
 function channelsOf(source: StateSource, at: RunRef | ThreadRef): string[] {
 	const runs = "threadId" in at ? source.runsOfThread(at) : [at];
 	const held = runs.flatMap((run) =>
-		source
-			.checkpoints(run)
-			.flatMap((checkpoint) => Object.keys(checkpoint.values ?? {})),
+		checkpointsOnce(source, run).flatMap((checkpoint) =>
+			Object.keys(checkpoint.values ?? {}),
+		),
 	);
 	const declared = (schema(source, at.graphId) ?? []).map(
 		(each) => each.channel,

@@ -41,6 +41,8 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
 
 0. **MUST NOT build a feature before real work with the released version calls for it: fix and simplify what blocks real use; design new capability only from what real use and its data show.** A feature designed ahead of use is a guess, and a guess shipped becomes something to maintain. Real work on a real project (the first is JOBAPP) comes first; its experiments and their data decide what is redesigned next. A design made early (a prototype, a plan) is parked as a reference, not built. The person, 2026-12-06.
 
+1. **A release candidate MUST be field-verified on a real project's graph (JOBAPP first) before it ships; the field's findings rank the backlog.** The person, 2026-12-06.
+
 ## Making things
 
 4. **MUST scaffold every project, package and tool with its own CLI (`bun init`, `bun init --react`, `bunx @biomejs/biome init`, `bunx create-playwright`, `langgraph new`), reading its `--help` first, then adjust; never hand-write a scaffold.** A hand-made scaffold drifts from what the tool's makers maintain. Plan `grounding#D8`.

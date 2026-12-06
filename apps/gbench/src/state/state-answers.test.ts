@@ -200,6 +200,28 @@ describe("the thread view and a channel's log (graph-bench-large-state#D3, #D4)"
 			"address: gbench://demo/g/thread:t/state:draft",
 		);
 	});
+
+	test("--channel: a checkpoint the history repeats counts once, so each write shows once", () => {
+		const repeated: StateSource = {
+			...twoRuns,
+			checkpoints: (run) => {
+				const held = twoRuns.checkpoints(run);
+				return [...held, ...held];
+			},
+		};
+		const writes = (
+			StateAnswers.channelLog(context, repeated, thread, "draft", {}).data as {
+				items: ChannelWrite[];
+			}
+		).items;
+		expect(writes.map((each) => each.address)).toEqual(
+			(
+				StateAnswers.channelLog(context, twoRuns, thread, "draft", {}).data as {
+					items: ChannelWrite[];
+				}
+			).items.map((each) => each.address),
+		);
+	});
 });
 
 describe("a channel's log reads clean (T8: field-3, field-4, V1-m2)", () => {

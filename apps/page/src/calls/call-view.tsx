@@ -329,7 +329,7 @@ export function ContextBlocks(props: {
 			{props.prefixEnd?.address === block.address && (
 				<p className="prefixend" data-testid="cached-prefix-end">
 					◆ cached prefix ends here
-					{props.prefixEnd.inferred ? " · inferred from token counts" : ""}
+					{props.prefixEnd.inferred ? " (inferred from token counts)" : ""}
 				</p>
 			)}
 		</Fragment>

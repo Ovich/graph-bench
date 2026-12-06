@@ -11,14 +11,7 @@ import { useState } from "react";
 import { copyText, JsonViewer } from "../lib/json-viewer";
 import { useReadJson } from "../lib/use-read-json";
 import { StateRow } from "./state-row";
-import {
-	clock,
-	eachWriteOnce,
-	matchesFilter,
-	seconds,
-	statePathOf,
-	usd,
-} from "./state-text";
+import { clock, matchesFilter, seconds, statePathOf, usd } from "./state-text";
 
 const INPUT_CHARS = 90;
 const OTHER_TITLE = "not read by a model call, not an output";
@@ -206,7 +199,7 @@ function ChannelLog(props: {
 		return (
 			<div className="f">the log could not be read ({reading.problem})</div>
 		);
-	const logged = eachWriteOnce(reading.value);
+	const logged = reading.value;
 	const writes = logged.filter((write) =>
 		matchesFilter(
 			props.filter,
