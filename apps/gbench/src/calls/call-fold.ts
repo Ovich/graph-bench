@@ -1,7 +1,12 @@
-// A followed run's stream folded into its calls (calls#D1, #D11, #D12, #D16, #D17, #D25): `events` parts become
+// A followed run's stream folded into its calls (calls#D1, #D11, #D12, #D16, #D17, #D25; large-state#D16): `events` parts become
 // model calls and tools, `custom` parts custom rows placed by their namespace; a run's end fails what still answers.
 import { isLiveRow, type RunStatus } from "@graph-bench/contracts";
-import { type ChatEvent, ChatEvents } from "@graph-bench/langgraph";
+import {
+	type ChatEvent,
+	ChatEvents,
+	ChatReplies,
+	type Part,
+} from "@graph-bench/langgraph";
 import type { CallChange, CallRecord, Records } from "../records";
 import { END_NOT_SEEN } from "./consts";
 
@@ -51,6 +56,11 @@ export class CallFold {
 	private readonly seqByLcRun = new Map<string, number>();
 	private readonly timingBySeq = new Map<number, Timing>();
 	private readonly idSeen = new Set<number>();
+	/** Each answering call's streamed content blocks and tool_call_chunks, assembled at its end (large-state#D16). */
+	private readonly streamedByLcRun = new Map<
+		string,
+		{ content: unknown[]; toolCallChunks: unknown[] }
+	>();
 	private readonly startedAtMs: number;
 
 	constructor(
@@ -125,11 +135,13 @@ export class CallFold {
 			case "chat-model-chunk":
 				this.messageIdSeen(event.lcRunId, event.messageId);
 				this.chunk(event.lcRunId, event.blocks, atMs);
+				this.streamed(event.lcRunId, event.content, event.toolCallChunks);
 				return;
 			case "chat-model-end":
 				this.change(event.lcRunId, {
 					response: {
 						...event.output,
+						parts: this.replyParts(event.lcRunId, event.output.parts),
 						stopReason: event.stopReason,
 						messageId: event.messageId,
 					},
@@ -197,6 +209,29 @@ export class CallFold {
 		};
 		this.timingBySeq.set(seq, { ...timing, ...next });
 		this.context.records.calls.update(this.run, seq, next);
+	}
+
+	private streamed(
+		lcRunId: string,
+		content: unknown[],
+		toolCallChunks: unknown[],
+	): void {
+		if (content.length === 0 && toolCallChunks.length === 0) return;
+		const held = this.streamedByLcRun.get(lcRunId) ?? {
+			content: [],
+			toolCallChunks: [],
+		};
+		held.content.push(...content);
+		held.toolCallChunks.push(...toolCallChunks);
+		this.streamedByLcRun.set(lcRunId, held);
+	}
+
+	/** The reply as streamed, assembled per content-block index; the end's own when nothing was streamed (D5, D16). */
+	private replyParts(lcRunId: string, endParts: Part[]): Part[] {
+		const held = this.streamedByLcRun.get(lcRunId);
+		this.streamedByLcRun.delete(lcRunId);
+		if (!held || held.content.length === 0) return endParts;
+		return ChatReplies.fromStream(held.content, held.toolCallChunks);
 	}
 
 	/** The answer's message id, kept from its first chunk, so a state read finds a call whose end was not seen (D35). */

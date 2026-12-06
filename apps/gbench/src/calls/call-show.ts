@@ -3,11 +3,13 @@ import {
 	type Block,
 	type CallDetail,
 	type CallRow,
+	type CallTools,
 	callNumberOf,
 	EXIT,
 	isFailedModelCall,
 	isLiveRow,
 	isModelCall,
+	TOOLS_FROM_TOOL_USE,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
@@ -19,7 +21,7 @@ import {
 	callsFromOf,
 	detailOf,
 	type RunFacts,
-	rowOf,
+	rowsOf,
 } from "./call-views";
 import {
 	CHARS_PER_TOKEN,
@@ -95,7 +97,7 @@ function rowLine(row: CallRow): string {
 				"—   ",
 				clockOf(row.sentAt),
 				pathText(row),
-				"custom",
+				`custom ${row.customKind ?? ""}`.trimEnd(),
 				row.preview ?? "",
 			].join("  ");
 	}
@@ -184,9 +186,7 @@ export function runCallsPart(
 	run: RunRow,
 	facts?: RunFacts,
 ): RunCallsPart {
-	const rows = context.records.calls
-		.of(run)
-		.map((call) => rowOf(run, call, facts));
+	const rows = rowsOf(run, context.records.calls.of(run), facts);
 	const note = outsideNote(run, rows);
 	if (rows.length === 0) return { ...note, rows };
 	const target = rows.find(isFailedModelCall) ?? rows.find(isModelCall);
@@ -214,6 +214,13 @@ const indented = (text: string): string =>
 
 function blockHeader(block: Block): string {
 	return `  ${block.address}  ${block.role}  ${block.type}  ${block.chars} chars${block.cacheControl ? "  ▲ cache_control" : ""}`;
+}
+
+/** The tools a call could use (large-state#D7): their definitions' names, or the names `tool_use` asked for. */
+function toolsLine(tools: CallTools): string {
+	if (tools.from === "request")
+		return `  tools: ${tools.definitions.length} defined in the request`;
+	return `  ${TOOLS_FROM_TOOL_USE}: ${tools.names.length ? tools.names.join(", ") : "none"}`;
 }
 
 function parametersLine(detail: CallDetail): string {
@@ -362,11 +369,15 @@ function callAnswer({
 		Math.floor((budget - frame) / Math.max(1, blocks.length)),
 	);
 	const cuts: string[] = [];
+	const prefixEnd = detail.cachedPrefixEnd;
 	const blockLines = (block: Block) => {
 		const left = block.text.length - share;
 		if (left > 0) cuts.push(`${address}:${block.address}`);
 		return [
-			blockHeader(block),
+			blockHeader(block) +
+				(prefixEnd?.address === block.address
+					? `  ◆ cached prefix ends here${prefixEnd.inferred ? " (inferred from token counts)" : ""}`
+					: ""),
 			indented(left > 0 ? block.text.slice(0, share) : block.text),
 			...(left > 0 ? [`    cut: ${left} chars left`] : []),
 		];
@@ -374,7 +385,11 @@ function callAnswer({
 	const contextLines =
 		call.source === "state"
 			? ["context: the request is not in the run's state"]
-			: ["context:", ...detail.context.flatMap(blockLines)];
+			: [
+					"context:",
+					toolsLine(detail.tools),
+					...detail.context.flatMap(blockLines),
+				];
 	const text = [
 		headerLine(address, detail, costText),
 		parametersLine(detail),

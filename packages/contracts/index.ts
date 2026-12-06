@@ -329,9 +329,33 @@ export interface CallRow {
 	costWhy?: CostWhy;
 	/** A model call's cache outcome (cost-cache#D15), null for a tool or a custom row. */
 	outcome?: Outcome | null;
-	/** A tool's output or a custom event's data, cut, for the row. */
+	/** A tool's output or a custom event's data, cut, for the row; a folded custom row's joined text or `kind × N`. */
 	preview?: string;
+	/** A custom row's kind: its data's `kind` (`text`), else its JSON type (large-state#D6). */
+	customKind?: string;
+	/** A custom row's events folded into it, when more than one (large-state#D6). */
+	events?: number;
 	source: CallSource;
+}
+
+/**
+ * The tools a call could use (large-state#D7): the request's definitions when captured, else the names its context
+ * and reply asked for in `tool_use` (LangChain does not stream the definitions).
+ */
+export type CallTools =
+	| { from: "request"; definitions: unknown[] }
+	| { from: "tool_use"; names: string[] };
+
+/** How the context names its tools when they come from `tool_use` (large-state#D7). */
+export const TOOLS_FROM_TOOL_USE =
+	"tools (names from tool_use; definitions not captured)";
+
+/** Where the cached prefix ends (large-state#D8): a visible marker's block, or the block the token counts infer. */
+export interface CachedPrefixEnd {
+	/** The block's address, as `Block.address`. */
+	address: string;
+	/** True when inferred from `cache_read_input_tokens + cache_creation_input_tokens`, no marker visible. */
+	inferred: boolean;
 }
 
 /** One block of a call's context or response, addressed as PD90 (calls#D13). */
@@ -374,6 +398,10 @@ export interface CallDetail {
 	/** The request's blocks in the cache prefix's order; empty for a state call. */
 	context: Block[];
 	response: Block[];
+	/** The tools it could use (large-state#D7). */
+	tools: CallTools;
+	/** Where the cached prefix ends (large-state#D8); absent when the call neither read nor wrote. */
+	cachedPrefixEnd?: CachedPrefixEnd;
 	timing: CallTiming;
 	stopReason?: string;
 	/** `usage_metadata` and `response_metadata.usage`, as stored. */

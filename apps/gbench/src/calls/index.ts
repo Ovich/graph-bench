@@ -18,7 +18,7 @@ import {
 	detailOf,
 	type RunFacts,
 	requestOf,
-	rowOf,
+	rowsOf,
 } from "./call-views";
 import { callsFromState } from "./state-calls";
 
@@ -37,7 +37,7 @@ function rows(
 ): CallRow[] {
 	const held = context.records.runs.get(run);
 	if (!held) return [];
-	return context.records.calls.of(run).map((call) => rowOf(held, call, facts));
+	return rowsOf(held, context.records.calls.of(run), facts);
 }
 
 function detail(
