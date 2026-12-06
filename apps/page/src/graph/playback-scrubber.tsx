@@ -21,7 +21,11 @@ export function PlaybackScrubber(props: {
 					: "now: the run is running"
 				: `step ${props.position} of ${last - 1} · ${startedHere.join(", ")}`;
 	return (
-		<div className="scrubber" data-testid="playback-scrubber">
+		<div
+			className="scrubber"
+			data-testid="playback-scrubber"
+			data-component="graph-playback"
+		>
 			<span className="f">playback</span>
 			<input
 				type="range"

@@ -8,6 +8,8 @@ import type {
 	ExperimentSummary,
 } from "@graph-bench/contracts";
 import { LabsScreen, RoundPanel, useLabDetail } from "../lab";
+import { dollarsOf } from "../lib/amount-words";
+import { DevTool } from "../lib/dev-tool";
 import { useReadJson } from "../lib/use-read-json";
 import {
 	ExperimentHead,
@@ -145,51 +147,71 @@ function ExperimentView(
 	const latestGroup = experiment.calls.find(
 		(group) => group.lab === newest?.lab,
 	);
+	const variants = new Set(rounds.map((round) => round.variant));
+	const tries = rounds.reduce((sum, round) => sum + round.tryCount, 0);
 	return (
-		<div className="labs xpv" data-testid="experiments-screen">
-			<div className="xheadwrap">
-				<ExperimentHead
-					experiment={experiment}
-					experiments={props.experiments}
-					labsOutside={props.labsOutside}
-					match={latestGroup?.match}
-					onPick={props.onPick}
-				/>
-				<ExperimentMandate experiment={experiment} />
-			</div>
-			<div className="labcols">
-				<ExperimentRounds
-					calls={experiment.calls}
-					opened={opened}
-					onOpen={(round) =>
-						props.onRound({ variant: round.variant, round: round.round })
-					}
-					onOpenCall={props.onOpenCall}
-				/>
-				{opened ? (
-					<ExperimentRoundPane
-						experiment={experiment}
-						round={opened}
-						liveSeq={props.liveSeq}
-						onOpenCall={props.onOpenCall}
-					/>
-				) : (
-					<div className="empty" data-testid="experiment-no-round">
-						No round yet.{" "}
-						{experiment.state === "proposed" ? (
-							"The person agrees the mandate first; the baseline's free tries and asks may go before."
+		<DevTool
+			name="experiments"
+			header={{
+				title: "Experiments",
+				sub: "question · mandate · rounds · verdicts",
+				cli: `gbench show exp:${experiment.id}`,
+			}}
+			context={`exp:${experiment.id}${opened ? ` · v:${opened.variant}` : ""} · ${variants.size} variants · ${tries} tries · ${dollarsOf(experiment.spent)} of ${dollarsOf(experiment.budget)}`}
+			placeholder="filter replies"
+		>
+			{(filter) => (
+				<div
+					className="labs xpv"
+					data-testid="experiments-screen"
+					data-component="experiments-tool"
+				>
+					<div className="xheadwrap">
+						<ExperimentHead
+							experiment={experiment}
+							experiments={props.experiments}
+							labsOutside={props.labsOutside}
+							match={latestGroup?.match}
+							onPick={props.onPick}
+						/>
+						<ExperimentMandate experiment={experiment} />
+					</div>
+					<div className="labcols">
+						<ExperimentRounds
+							calls={experiment.calls}
+							opened={opened}
+							onOpen={(round) =>
+								props.onRound({ variant: round.variant, round: round.round })
+							}
+							onOpenCall={props.onOpenCall}
+						/>
+						{opened ? (
+							<ExperimentRoundPane
+								experiment={experiment}
+								round={opened}
+								liveSeq={props.liveSeq}
+								onOpenCall={props.onOpenCall}
+								find={filter}
+							/>
 						) : (
-							<>
-								The agent sends a lab under it:{" "}
-								<span className="m mono xnowrap">
-									gbench resend &lt;lab&gt;
-								</span>
-							</>
+							<div className="empty" data-testid="experiment-no-round">
+								No round yet.{" "}
+								{experiment.state === "proposed" ? (
+									"The person agrees the mandate first; the baseline's free tries and asks may go before."
+								) : (
+									<>
+										The agent sends a lab under it:{" "}
+										<span className="m mono xnowrap">
+											gbench resend &lt;lab&gt;
+										</span>
+									</>
+								)}
+							</div>
 						)}
 					</div>
-				)}
-			</div>
-		</div>
+				</div>
+			)}
+		</DevTool>
 	);
 }
 
@@ -199,6 +221,7 @@ function ExperimentRoundPane(props: {
 	round: ExperimentRound;
 	liveSeq: number;
 	onOpenCall: (address: string) => void;
+	find: string;
 }) {
 	const reading = useLabDetail(props.round.lab, props.liveSeq);
 	const lab = reading && "value" in reading ? reading.value : undefined;
@@ -212,6 +235,7 @@ function ExperimentRoundPane(props: {
 			round={labRound}
 			liveSeq={props.liveSeq}
 			onOpenCall={props.onOpenCall}
+			find={props.find}
 			decision={
 				<RoundDecision experiment={props.experiment} round={props.round} />
 			}

@@ -2,6 +2,7 @@
 // draws it with the run's nodes lit, ✓ on those that ran, calls#D22, the playback at its foot) beside the run's summary strip and Tasks.
 import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { DevTool } from "../lib/dev-tool";
 import {
 	type GraphPicture,
 	pictureOf,
@@ -86,91 +87,118 @@ export function GraphTool(props: {
 			current = false;
 		};
 	}, [props.served, props.run, props.xray]);
+	const address = runKey || props.graphId;
+	const nodesDrawn = laid
+		? laid.layout.nodes.filter((node) => !node.isTerminal).length
+		: 0;
+	const callsMade = [...nodeCalls.values()].reduce(
+		(sum, counts) => sum + counts.calls,
+		0,
+	);
 	return (
-		<div className="graph-tool" data-testid="graph-tool">
-			<div className="graph-pane">
-				<div className="pane-top">
-					<XraySwitch xray={props.xray} onXray={props.onXray} />
-					{props.runTime && (
-						<span className="run-time" data-testid="graph-run-time">
-							{props.runTime}
-						</span>
-					)}
-				</div>
-				{/* Where the run is read, above the fold (v4-F13). */}
-				{props.run && !props.run.byBench && (
-					<p className="note" data-testid="outside-run-note">
-						{props.run.endedAt
-							? "An outside run: drawn from its history, root only."
-							: "An outside run: its nodes come from the server's history, root only, once it ends."}
-					</p>
-				)}
-				{shownRun && <InterruptPanel run={shownRun} />}
-				{layoutProblem && (
-					<div className="banner" data-testid="layout-problem">
-						the graph could not be laid out: {layoutProblem}. The last drawing
-						stays.
-					</div>
-				)}
-				{laid && laid.picture.stale.length > 0 && (
-					<div className="banner" data-testid="stale-structure">
-						structure may be stale: restart your server. This run's{" "}
-						{laid.picture.stale.map((id) => (
-							<b key={id} className="mono">
-								{id}{" "}
-							</b>
-						))}
-						is missing from today's /graph.
-					</div>
-				)}
-				<GraphViewport
-					graphId={props.graphId}
-					openKey={`${props.graphId}/${runKey}`}
-					layout={props.structureProblem ? null : (laid?.layout ?? null)}
-					highlighted={highlighted}
+		<DevTool
+			name="graph"
+			className="graph-dev"
+			header={{
+				title: "Graph",
+				sub: "the drawing · the run over time · zoom + − 0",
+				cli: `gbench show ${address}`,
+			}}
+			context={`${address} · ${nodesDrawn} nodes · ${callsMade} calls${props.runTime ? ` · ${props.runTime}` : ""}`}
+			placeholder="filter nodes"
+		>
+			{(filter) => (
+				<div
+					className="graph-tool"
+					data-testid="graph-tool"
+					data-component="graph-tool"
 				>
-					{(zoom) =>
-						props.structureProblem ? (
-							// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
-							<div className="banner" data-testid="graph-unavailable">
-								the graph's structure can't be read now:{" "}
-								{props.structureProblem}. The run below is from the records.
+					<div className="graph-pane">
+						<div className="pane-top">
+							<XraySwitch xray={props.xray} onXray={props.onXray} />
+							{props.runTime && (
+								<span className="run-time" data-testid="graph-run-time">
+									{props.runTime}
+								</span>
+							)}
+						</div>
+						{/* Where the run is read, above the fold (v4-F13). */}
+						{props.run && !props.run.byBench && (
+							<p className="note" data-testid="outside-run-note">
+								{props.run.endedAt
+									? "An outside run: drawn from its history, root only."
+									: "An outside run: its nodes come from the server's history, root only, once it ends."}
+							</p>
+						)}
+						{shownRun && <InterruptPanel run={shownRun} />}
+						{layoutProblem && (
+							<div className="banner" data-testid="layout-problem">
+								the graph could not be laid out: {layoutProblem}. The last
+								drawing stays.
 							</div>
-						) : laid ? (
-							<GraphPictureSvg
-								layout={laid.layout}
-								states={states}
-								nodeCalls={nodeCalls}
-								zoom={zoom}
-								highlighted={highlighted}
+						)}
+						{laid && laid.picture.stale.length > 0 && (
+							<div className="banner" data-testid="stale-structure">
+								structure may be stale: restart your server. This run's{" "}
+								{laid.picture.stale.map((id) => (
+									<b key={id} className="mono">
+										{id}{" "}
+									</b>
+								))}
+								is missing from today's /graph.
+							</div>
+						)}
+						<GraphViewport
+							graphId={props.graphId}
+							openKey={`${props.graphId}/${runKey}`}
+							layout={props.structureProblem ? null : (laid?.layout ?? null)}
+							highlighted={highlighted}
+						>
+							{(zoom) =>
+								props.structureProblem ? (
+									// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
+									<div className="banner" data-testid="graph-unavailable">
+										the graph's structure can't be read now:{" "}
+										{props.structureProblem}. The run below is from the records.
+									</div>
+								) : laid ? (
+									<GraphPictureSvg
+										layout={laid.layout}
+										states={states}
+										nodeCalls={nodeCalls}
+										zoom={zoom}
+										highlighted={highlighted}
+										filter={filter}
+									/>
+								) : (
+									<div className="empty">drawing the graph…</div>
+								)
+							}
+						</GraphViewport>
+						{props.run && moments.length > 1 && (
+							<PlaybackScrubber
+								run={props.run}
+								moments={moments}
+								position={position ?? moments.length - 1}
+								onMove={setPosition}
 							/>
-						) : (
-							<div className="empty">drawing the graph…</div>
-						)
-					}
-				</GraphViewport>
-				{props.run && moments.length > 1 && (
-					<PlaybackScrubber
-						run={props.run}
-						moments={moments}
-						position={position ?? moments.length - 1}
-						onMove={setPosition}
-					/>
-				)}
-			</div>
-			{props.run && (
-				<div className="graph-side">
-					{props.summaryStrip}
-					{props.run.tasks.length > 0 && (
-						<TaskTimeline
-							run={props.run}
-							callMs={props.callMs}
-							onHighlight={setHighlighted}
-						/>
+						)}
+					</div>
+					{props.run && (
+						<div className="graph-side">
+							{props.summaryStrip}
+							{props.run.tasks.length > 0 && (
+								<TaskTimeline
+									run={props.run}
+									callMs={props.callMs}
+									onHighlight={setHighlighted}
+								/>
+							)}
+						</div>
 					)}
 				</div>
 			)}
-		</div>
+		</DevTool>
 	);
 }
 
@@ -242,8 +270,13 @@ function GraphPictureSvg(props: {
 	states?: Map<string, string | undefined>;
 	zoom: number;
 	highlighted: string | null;
+	/** The bar's filter: a node whose name does not hold it is dimmed. */
+	filter: string;
 }) {
 	const { layout, zoom } = props;
+	const dimmed = (id: string) =>
+		props.filter.trim() !== "" &&
+		!id.toLowerCase().includes(props.filter.trim().toLowerCase());
 	const margin = DRAWING_MARGIN;
 	const lit = (id: string) => (props.highlighted === id ? "highlighted" : "");
 	return (
@@ -276,6 +309,7 @@ function GraphPictureSvg(props: {
 						key={node.id}
 						className={`subgraph ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${lit(node.id)}`}
 						data-node={node.id}
+						opacity={dimmed(node.id) ? 0.25 : undefined}
 					>
 						<rect
 							x={node.x}
@@ -304,6 +338,7 @@ function GraphPictureSvg(props: {
 						key={node.id}
 						className={`node ${node.isTerminal ? "term" : ""} ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${node.fromRun ? "from-run" : ""} ${lit(node.id)}`}
 						data-node={node.id}
+						opacity={dimmed(node.id) ? 0.25 : undefined}
 						data-state={
 							(props.states ? props.states.get(node.id) : node.state) ?? "idle"
 						}

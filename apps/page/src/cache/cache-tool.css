@@ -1,4 +1,4 @@
-/* The Cache tool (prototype v17 `cache()`): the request bars, their markers, the node filter, the timeline. */
+/* The Cache tool's own parts (one-design#D1): the request bars and their markers, the timeline's lanes; the frame and rows are the dev-tool's. */
 .cache-tool .chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -15,34 +15,6 @@
 .cache-tool .note {
 	margin: 6px 0 0;
 }
-/* The node filter: one segmented row, as v17's. */
-.nodef {
-	display: inline-flex;
-	flex-wrap: wrap;
-	margin-top: 18px;
-	border: 1px solid var(--line2);
-	border-radius: 5px;
-	overflow: hidden;
-}
-.nodef button {
-	font: 12.5px var(--sans);
-	padding: 4px 11px;
-	border: 0;
-	border-right: 1px solid var(--line2);
-	background: none;
-	color: var(--ink);
-	cursor: pointer;
-}
-.nodef button:last-child {
-	border-right: 0;
-}
-.nodef button:hover {
-	background: var(--hov);
-}
-.nodef button.on {
-	background: var(--ink);
-	color: var(--card);
-}
 .cache-tool .legend-line .k.marker {
 	width: 1px;
 	height: 14px;
@@ -50,19 +22,14 @@
 	background: var(--ink);
 	border-radius: 0;
 }
-.cache-calls tr.row {
-	cursor: pointer;
+.cache-calls .rq {
+	min-width: 0;
 }
-.cache-calls tr.row:hover td,
-.cache-calls tr.row.on td {
-	background: var(--hov);
-}
-.cache-calls td.rq {
-	width: 46%;
-}
-.cache-calls th,
-.cache-calls td:not(.cause-cell) {
+.cache-calls .cause-cell {
+	min-width: 0;
+	overflow: hidden;
 	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 .cache-calls .tg {
 	margin-left: 0;
@@ -77,6 +44,24 @@
 }
 .cache-calls .cause.o-double-write {
 	color: var(--err);
+}
+.dt-go {
+	font: 11.5px var(--sans);
+	padding: 0 8px;
+	border: 1px solid var(--line2);
+	border-radius: 4px;
+	background: var(--card);
+	color: var(--mute);
+	cursor: pointer;
+}
+.dt-go:hover,
+.dt-go[aria-pressed="true"] {
+	color: var(--ink);
+	background: var(--hov);
+}
+.dt-call {
+	border-bottom: 1px solid var(--line);
+	padding: 8px 12px 12px 44px;
 }
 .req {
 	display: flex;
@@ -108,41 +93,6 @@
 .req i.mark::after {
 	bottom: -5px;
 }
-.tl {
-	font: 11.5px var(--mono);
-}
-.tl-axis,
-.tl-row {
-	display: grid;
-	grid-template-columns: 230px 1fr;
-	align-items: center;
-}
-.tl-axis .ticks {
-	position: relative;
-	height: 16px;
-	color: var(--faint);
-	font-size: 10.5px;
-}
-.tl-axis .ticks span {
-	position: absolute;
-	transform: translateX(-50%);
-}
-.tl-axis .ticks span:first-child {
-	transform: none;
-}
-.tl-row {
-	height: 22px;
-}
-.tl-row:hover {
-	background: var(--hov);
-}
-.tl-row .lab {
-	overflow: hidden;
-	padding-right: 8px;
-	color: var(--mute);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
 .lane {
 	position: relative;
 	height: 12px;
@@ -155,14 +105,14 @@
 	border-radius: 2px;
 	background: var(--plain);
 }
-.tl-row.o-read .lane span {
+.lane.o-read span {
 	background: var(--read);
 }
-.tl-row.o-written .lane span {
+.lane.o-written span {
 	background: var(--written);
 }
-.tl-row.o-double-write .lane span,
-.tl-row.o-failed .lane span {
+.lane.o-double-write span,
+.lane.o-failed span {
 	background: var(--err);
 }
 .lane .s-prompt-read {
@@ -181,9 +131,4 @@
 }
 .k.s-answering {
 	background: var(--mute);
-}
-/* A row reached by the keyboard shows where the focus is (T10, D20). */
-.cache-calls tr.row:focus-visible {
-	outline: 2px solid var(--ink);
-	outline-offset: -2px;
 }

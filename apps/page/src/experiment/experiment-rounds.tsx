@@ -66,7 +66,11 @@ export function ExperimentRounds(props: {
 	);
 	const openedKey = props.opened && experimentRoundKeyOf(props.opened);
 	return (
-		<section className="rounds" aria-label="rounds">
+		<section
+			className="rounds"
+			aria-label="rounds"
+			data-component="experiment-steps"
+		>
 			<div className="tlh">
 				<span>Rounds</span>
 				<span className="tlh-n">{count}</span>

@@ -62,7 +62,7 @@ export function RoundsTimeline(props: {
 	const newestFirst = [...props.lab.rounds].reverse();
 	useRoundKeys(newestFirst, props.opened, props.onOpen);
 	return (
-		<section className="rounds" aria-label="rounds">
+		<section className="rounds" aria-label="rounds" data-component="lab-rounds">
 			<div className="tlh">
 				<span>Rounds</span>
 				<span className="tlh-n">{props.lab.rounds.length}</span>

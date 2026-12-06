@@ -48,6 +48,7 @@ export function ExperimentPicker(props: {
 				aria-expanded={open}
 				title={`the project's experiments: ${props.experiments.length}`}
 				data-testid="experiment-picker"
+				data-component="experiment-picker"
 				onClick={() => setOpen((was) => !was)}
 				onKeyDown={(event) => {
 					if (event.key === "Escape") setOpen(false);
@@ -107,6 +108,7 @@ function PauseToggle(props: {
 					: "Pause: the agent's next send is refused (exit 7) until you continue"
 			}
 			data-testid="pause-toggle"
+			data-component="pause-toggle"
 			data-keeps-following
 			onClick={() => props.onPressed(move)}
 		>
@@ -124,6 +126,7 @@ function BudgetLine(props: { spent: number; budget: number }) {
 			className={reached ? "bud over" : "bud"}
 			title="spent of the question's budget, across its experiments"
 			data-testid="experiment-budget"
+			data-component="experiment-budget"
 		>
 			{dollarsOf(props.spent)} of {dollarsOf(props.budget)}
 			<i>
@@ -164,7 +167,11 @@ export function ExperimentHead(props: {
 		});
 	};
 	return (
-		<div className="xhead" data-testid="experiment-head">
+		<div
+			className="xhead"
+			data-testid="experiment-head"
+			data-component="experiment-head"
+		>
 			<div className="xh1">
 				{experiment.state !== "ended" && (
 					<PauseToggle paused={paused} onPressed={onPressed} />
@@ -190,6 +197,7 @@ export function ExperimentHead(props: {
 				<span
 					className={`xstate ${stateLookOf(shownState)}`}
 					data-testid="experiment-state"
+					data-component="experiment-state"
 					data-state={shownState}
 				>
 					{stateWordsOf(shownState)}

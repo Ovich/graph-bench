@@ -15,6 +15,7 @@ export function CallOfLab(props: {
 					className={props.className}
 					title="open this call in its graph's Calls"
 					data-testid="lab-call"
+					data-component="lab-round-call"
 					onClick={() => props.onOpenCall(source.address)}
 				>
 					<span className="lcp">
@@ -26,13 +27,21 @@ export function CallOfLab(props: {
 			);
 		case "variant":
 			return (
-				<span className={props.className} data-testid="lab-call">
+				<span
+					className={props.className}
+					data-testid="lab-call"
+					data-component="lab-round-call"
+				>
 					opened from v:{source.variant}
 				</span>
 			);
 		case "new":
 			return (
-				<span className={props.className} data-testid="lab-call">
+				<span
+					className={props.className}
+					data-testid="lab-call"
+					data-component="lab-round-call"
+				>
 					written by hand
 				</span>
 			);

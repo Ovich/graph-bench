@@ -97,7 +97,7 @@ export function ChangesMode(props: {
 	const otherRows = other.filter((change) => matches(change, filter));
 	return (
 		<div
-			className="ch-mode"
+			className="ch-mode ch-ranked"
 			data-testid="changes-mode"
 			data-component="state-changes"
 		>

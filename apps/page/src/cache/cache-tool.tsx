@@ -1,6 +1,7 @@
-// The Cache tool (cost-cache#D20, prototype v17 `cache()`): the meter, the double writes and the rules broken, each
-// call's request bar with its outcome, cause and cost, a row opening the call view, then "When each call ran".
-// Every number is the read API's; the node filter asks it again with `?node=`, so the meter and the table re-sum there.
+// The Cache tool (cost-cache#D20, one-design#D1, prototype `oneCache`): the dev-tool frame (title line with the CLI, one bar
+// with the node chips and the filter), the share read and the tokens, the double writes and the rules broken, each call's
+// request bar with its outcome, cause and cost, a row opening its data, then "When each call ran". Every number is the
+// read API's; the node chips ask it again with `?node=`, so the stats and the rows re-sum there.
 import {
 	type CacheCall,
 	type CacheRun,
@@ -11,7 +12,7 @@ import {
 	noCallWordsOf,
 	type RuleBroken,
 } from "@graph-bench/contracts";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
 	type OpenedCall,
 	OpenedCallView,
@@ -20,11 +21,20 @@ import {
 } from "../calls";
 import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
-import { useRowKeys } from "../lib/row-keys";
+import {
+	DevHead,
+	DevLine,
+	DevTool,
+	matchesFilter,
+	useOpenRows,
+} from "../lib/dev-tool";
 import { useReadJson } from "../lib/use-read-json";
 import { CallTimeline } from "./call-timeline";
 import { RequestBar } from "./request-bar";
 import "./cache-tool.css";
+
+const CALL_COLUMNS =
+	"44px minmax(160px,1fr) minmax(200px,2fr) 70px 70px 70px minmax(210px,1.4fr) 84px 64px";
 
 const cachePathOf = (graphId: string, runName: string, node?: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/cache${node ? `?node=${encodeURIComponent(node)}` : ""}`;
@@ -43,6 +53,7 @@ export function CacheTool(props: {
 	onOpen: (callNumber: string | undefined) => void;
 }) {
 	const [node, setNode] = useState<string | undefined>(undefined);
+	const open = useOpenRows();
 	const whole = useReadJson<CacheRun>(
 		cachePathOf(props.graphId, props.runName),
 		props.liveSeq,
@@ -76,81 +87,113 @@ export function CacheTool(props: {
 		);
 	const cache = reading.value;
 	const allCalls = "value" in whole ? whole.value.calls : cache.calls;
+	const address = `${props.graphId}/${props.runName}`;
 	return (
-		<div className="tool-pad cache-tool" data-testid="cache-tool">
-			<section className="tool-card">
-				<CacheMeter cache={cache} />
+		<DevTool
+			name="cache"
+			className="cache-tool"
+			testId="cache-tool"
+			header={{
+				title: "Cache",
+				sub: "what the cache read and wrote, per call · when each call ran",
+				cli: `gbench show ${address} --cache${node ? ` --node ${node}` : ""}`,
+			}}
+			context={`${address} · ${cache.calls.length} of ${allCalls.length} calls · ${percentOf(cache.share)} read`}
+			placeholder="filter calls"
+			extra={
 				<NodeFilter
 					calls={allCalls}
 					node={node}
 					onNode={(chosen) => setNode(chosen)}
 				/>
-			</section>
-			{allCalls.length === 0 ? (
-				<section className="tool-card">
-					<p className="f" data-testid="cache-no-call">
-						{noCallWordsOf(props.callsFrom)}
-					</p>
-				</section>
-			) : (
-				<>
-					<section className="tool-card">
-						<h3>
-							Cache markers, reads and writes
-							<span className="h3n">
-								per call · each bar is the request, its blocks in API order
-							</span>
-						</h3>
-						{cache.followedLive ? (
-							<CacheLegend toolsMissing={toolsMissing} />
-						) : (
-							<p className="note" data-testid="cache-not-followed">
-								not followed live: no markers, no cause, no timeline
-							</p>
-						)}
-						<CallsTable
-							cache={cache}
-							opened={props.opened}
-							openedNumber={props.openedNumber}
-							onOpen={props.onOpen}
-						/>
-					</section>
-					{cache.followedLive && (
-						<section className="tool-card">
-							<CallTimeline calls={cache.calls} />
-						</section>
+			}
+		>
+			{(filter) => (
+				<div className="dt-pane" data-component="cache-tool">
+					<CacheStats cache={cache} />
+					{allCalls.length === 0 ? (
+						<p className="f dt-note" data-testid="cache-no-call">
+							{noCallWordsOf(props.callsFrom)}
+						</p>
+					) : (
+						<>
+							{cache.followedLive ? (
+								<CacheLegend toolsMissing={toolsMissing} />
+							) : (
+								<p className="note dt-note" data-testid="cache-not-followed">
+									not followed live: no markers, no cause, no timeline
+								</p>
+							)}
+							<div className="dt-section">
+								calls <span className="f">each request against the cache</span>
+							</div>
+							<DevHead
+								columns={CALL_COLUMNS}
+								names={[
+									"#",
+									"node",
+									"request",
+									"r:read",
+									"r:written",
+									"r:plain",
+									"outcome",
+									"r:cost",
+									"",
+								]}
+							/>
+							<CallsList
+								cache={cache}
+								address={address}
+								filter={filter}
+								open={open}
+								opened={props.opened}
+								openedNumber={props.openedNumber}
+								onOpen={props.onOpen}
+							/>
+							{cache.followedLive && (
+								<CallTimeline
+									calls={cache.calls.filter((call) =>
+										matchesFilter(filter, call.call, nodeOf(call)),
+									)}
+									address={address}
+									open={open}
+								/>
+							)}
+						</>
 					)}
-				</>
+					<div className="dt-foot">
+						{cache.calls.length} calls · read {tokensOf(cache.read)} · written{" "}
+						{tokensOf(cache.written)} · not cached {tokensOf(cache.plain)}
+					</div>
+				</div>
 			)}
-		</div>
+		</DevTool>
 	);
 }
 
-function CacheMeter(props: { cache: CacheRun }) {
+function CacheStats(props: { cache: CacheRun }) {
 	const { cache } = props;
-	const input = cache.read + cache.written + cache.plain;
-	const widthOf = (tokens: number) =>
-		`${input > 0 ? (tokens / input) * 100 : 0}%`;
 	return (
 		<section data-testid="cache-meter">
-			<div className="stats">
-				<div>
-					<b data-testid="cache-share">{percentOf(cache.share)}</b>
-					<span>of input read from the cache</span>
-				</div>
-				<div>
-					<b>{tokensOf(cache.read)}</b>
-					<span>read</span>
-				</div>
-				<div>
-					<b>{tokensOf(cache.written)}</b>
-					<span>written</span>
-				</div>
-				<div>
-					<b>{tokensOf(cache.plain)}</b>
-					<span>plain</span>
-				</div>
-				<div>
+			<div
+				className="dt-stats"
+				data-testid="cache-stats"
+				data-component="cache-stats"
+			>
+				<span>
+					<b data-testid="cache-share">{percentOf(cache.share)}</b> of input
+					read from the cache
+				</span>
+				<span>
+					<b>{tokensOf(cache.read)}</b> read
+				</span>
+				<span>
+					<b>{tokensOf(cache.written)}</b> written
+				</span>
+				<span>
+					<b>{tokensOf(cache.plain)}</b> not cached
+				</span>
+				<span>
 					<b
 						title={
 							cache.cost === null &&
@@ -161,27 +204,8 @@ function CacheMeter(props: { cache: CacheRun }) {
 						}
 					>
 						{dollarsOf(cache.cost)}
-					</b>
-					<span>cost</span>
-				</div>
-			</div>
-			<div className="sbar">
-				<i className="fill-read" style={{ width: widthOf(cache.read) }} />
-				<i className="fill-written" style={{ width: widthOf(cache.written) }} />
-				<i className="fill-plain" style={{ width: widthOf(cache.plain) }} />
-			</div>
-			<div className="legend-line">
-				<span>
-					<span className="k read" />
-					read
-				</span>
-				<span>
-					<span className="k written" />
-					written
-				</span>
-				<span>
-					<span className="k plain" />
-					plain
+					</b>{" "}
+					cost
 				</span>
 			</div>
 			<div className="chips">
@@ -231,7 +255,7 @@ function RulesBroken(props: { rules: RuleBroken[] }) {
 	);
 }
 
-/** The node filter, `--node`'s twin: its chips come from the whole run, so a filtered view can go back. */
+/** The node chips in the bar, `--node`'s twin: they come from the whole run, so a filtered view can go back. */
 function NodeFilter(props: {
 	calls: CacheCall[];
 	node?: string;
@@ -241,32 +265,34 @@ function NodeFilter(props: {
 	for (const call of props.calls)
 		counts.set(nodeOf(call), (counts.get(nodeOf(call)) ?? 0) + 1);
 	return (
-		<div className="nodef" data-testid="cache-node-filter">
-			<button
-				type="button"
-				className={props.node ? "" : "on"}
-				onClick={() => props.onNode(undefined)}
-			>
-				all {props.calls.length}
-			</button>
+		<span
+			className="dt-chips"
+			data-testid="cache-node-filter"
+			data-component="cache-node-filter"
+		>
 			{[...counts].map(([node, count]) => (
 				<button
 					type="button"
 					key={node}
-					className={props.node === node ? "on" : ""}
+					className="dt-chip"
+					aria-pressed={props.node === node}
 					data-node={node}
-					onClick={() => props.onNode(node)}
+					onClick={() => props.onNode(props.node === node ? undefined : node)}
 				>
-					{node.replaceAll("/", " › ")} {count}
+					{node.replaceAll("/", " › ")} <b>{count}</b>
 				</button>
 			))}
-		</div>
+		</span>
 	);
 }
 
 export function CacheLegend(props: { toolsMissing: boolean }) {
 	return (
-		<div className="legend-line" data-testid="cache-legend">
+		<div
+			className="legend-line"
+			data-testid="cache-legend"
+			data-component="cache-legend"
+		>
 			<span>
 				<span className="k read" />
 				read from the cache
@@ -292,8 +318,11 @@ export function CacheLegend(props: { toolsMissing: boolean }) {
 	);
 }
 
-function CallsTable(props: {
+function CallsList(props: {
 	cache: CacheRun;
+	address: string;
+	filter: string;
+	open: ReturnType<typeof useOpenRows>;
 	opened?: OpenedCall;
 	openedNumber?: string;
 	onOpen: (callNumber: string | undefined) => void;
@@ -304,94 +333,87 @@ function CallsTable(props: {
 			(call) => (call.read ?? 0) + (call.written ?? 0) + (call.plain ?? 0),
 		),
 	);
-	const toggle = (number: string) =>
-		props.onOpen(props.openedNumber === number ? undefined : number);
-	const { selected, select } = useRowKeys(props.cache.calls.length, (at) => {
-		const call = props.cache.calls[at];
-		if (call) toggle(call.call);
-	});
-	const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
-	// A row reached by Tab keeps the focus as j and k move the selection, so the focus ring follows it.
-	useEffect(() => {
-		const focused = document.activeElement;
-		if (
-			selected === null ||
-			!rowRefs.current.includes(focused as HTMLTableRowElement)
-		)
-			return;
-		rowRefs.current[selected]?.focus();
-	}, [selected]);
+	const shown = props.cache.calls.filter((call) =>
+		matchesFilter(
+			props.filter,
+			call.call,
+			nodeOf(call),
+			call.outcome,
+			call.cause ?? "",
+		),
+	);
 	return (
-		<table className="cache-calls" data-testid="cache-calls">
-			<thead>
-				<tr>
-					<th>#</th>
-					<th>call</th>
-					<th>request</th>
-					<th className="r">cache read</th>
-					<th>outcome</th>
-					<th className="r">cost</th>
-				</tr>
-			</thead>
-			<tbody>
-				{props.cache.calls.map((call, at) => {
-					const open = props.openedNumber === call.call;
-					return (
-						<Fragment key={call.call}>
-							<tr
-								ref={(row) => {
-									rowRefs.current[at] = row;
-								}}
-								className={open || selected === at ? "row on" : "row"}
-								tabIndex={0}
-								aria-expanded={open}
-								data-testid="cache-call"
-								data-call={call.call}
-								data-outcome={call.outcome}
-								onFocus={() => select(at)}
-								onClick={() => toggle(call.call)}
+		<div
+			className="dt-list"
+			data-testid="cache-calls"
+			data-component="cache-calls"
+		>
+			{shown.map((call) => {
+				const callOpen = props.openedNumber === call.call;
+				return (
+					<div key={call.call} data-call-lines={call.call}>
+						<DevLine
+							id={`cache-c-${call.call}`}
+							columns={CALL_COLUMNS}
+							address={`${props.address}/${call.call}:cache`}
+							value={call}
+							open={props.open.isOpen(`call:${call.call}`)}
+							onToggle={() => props.open.toggle(`call:${call.call}`)}
+							testId="cache-call"
+							attributes={{
+								"data-call": call.call,
+								"data-outcome": call.outcome,
+							}}
+						>
+							<code className="f">{call.call}</code>
+							<code className="dt-key">{call.path.join(" › ")}</code>
+							<span className="rq">
+								{props.cache.followedLive && (
+									<RequestBar call={call} widest={widest} />
+								)}
+							</span>
+							<code className="r">{tokensOf(call.read)}</code>
+							<code className="r">{tokensOf(call.written)}</code>
+							<code className="r">{tokensOf(call.plain)}</code>
+							<span className="cause-cell">
+								<OutcomeTag call={call} />
+								{call.cause && (
+									<span
+										className={`cause o-${call.outcome.replace(" ", "-")}`}
+										data-testid="cache-cause"
+									>
+										· {call.cause}
+									</span>
+								)}
+							</span>
+							<code
+								className="r"
+								title={
+									call.cost.cost === null
+										? missingCostWordsOf(call.cost.why)
+										: undefined
+								}
 							>
-								<td>{call.call}</td>
-								<td>{call.path.join(" › ")}</td>
-								<td className="rq">
-									{props.cache.followedLive && (
-										<RequestBar call={call} widest={widest} />
-									)}
-								</td>
-								<td className="r">{tokensOf(call.read)}</td>
-								<td className="cause-cell">
-									<OutcomeTag call={call} />
-									{call.cause && (
-										<span
-											className={`cause o-${call.outcome.replace(" ", "-")}`}
-											data-testid="cache-cause"
-										>
-											· {call.cause}
-										</span>
-									)}
-								</td>
-								<td
-									className="r"
-									title={
-										call.cost.cost === null
-											? missingCostWordsOf(call.cost.why)
-											: undefined
-									}
-								>
-									<DenseDollars dollars={call.cost.cost} />
-								</td>
-							</tr>
-							{open && (
-								<tr className="exp">
-									<td colSpan={6}>
-										<OpenedCallView opened={props.opened} />
-									</td>
-								</tr>
-							)}
-						</Fragment>
-					);
-				})}
-			</tbody>
-		</table>
+								<DenseDollars dollars={call.cost.cost} />
+							</code>
+							<button
+								type="button"
+								className="dt-go"
+								aria-pressed={callOpen}
+								title="the call itself: its request and its reply"
+								onClick={() => props.onOpen(callOpen ? undefined : call.call)}
+							>
+								call ›
+							</button>
+						</DevLine>
+						{callOpen && (
+							<div className="dt-call">
+								<OpenedCallView opened={props.opened} />
+							</div>
+						)}
+					</div>
+				);
+			})}
+		</div>
 	);
 }

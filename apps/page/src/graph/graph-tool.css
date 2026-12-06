@@ -405,3 +405,11 @@
 .tl-checkpoints .r {
 	text-align: right;
 }
+.dev-tool.graph-dev {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+}
+.graph-dev > .graph-tool {
+	flex: 1;
+}

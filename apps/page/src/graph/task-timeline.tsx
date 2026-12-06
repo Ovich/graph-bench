@@ -49,6 +49,7 @@ export function TaskTimeline(props: {
 		<details
 			className="tl"
 			data-testid="task-timeline"
+			data-component="graph-timeline"
 			open={open}
 			onToggle={(event) => {
 				const nowOpen = event.currentTarget.open;

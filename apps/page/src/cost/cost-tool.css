@@ -1,14 +1,20 @@
-.cost-tool .share-cell {
-	width: 26%;
-}
-.cost-tool .share {
-	height: 6px;
-	border-radius: 3px;
-	background: var(--line);
-	overflow: hidden;
-}
-.cost-tool .share i {
+/* Cost's own parts; the frame, rows and stats are the dev-tool's (lib/dev-tool). */
+.cost-tool .dt-meter {
+	position: relative;
 	display: block;
-	height: 100%;
+	height: 9px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--line) 70%, transparent);
+}
+.cost-tool .dt-meter b {
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
 	background: var(--acc);
+	border-radius: 2px;
+}
+.cost-tool .dt-note {
+	padding: 6px 8px;
+	margin: 0;
 }

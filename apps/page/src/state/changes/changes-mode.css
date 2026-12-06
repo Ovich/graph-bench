@@ -8,7 +8,7 @@
 	font: 13px / 1.55 var(--sans);
 	color: var(--ink);
 }
-.ch-mode {
+.ch-ranked {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
@@ -20,7 +20,7 @@
 	display: none;
 }
 @media (min-width: 1600px) {
-	.ch-mode {
+	.ch-ranked {
 		grid-template-columns: 200px minmax(0, 1fr);
 	}
 	.ch-mini {
