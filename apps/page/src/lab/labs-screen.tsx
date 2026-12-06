@@ -12,6 +12,7 @@ import { type ReactNode, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
 import { useReadJson } from "../lib/use-read-json";
 import { CallOfLab } from "./call-of-lab";
+import { labFidelityOf } from "./lab-fidelity";
 import { RoundPanel } from "./round-panel";
 import { RoundsTimeline } from "./rounds-timeline";
 import "./labs-screen.css";
@@ -140,6 +141,9 @@ function LabHead(props: {
 				onOpenCall={props.onOpenCall}
 				className="labcall"
 			/>
+			<span className="labfid" data-testid="lab-fidelity">
+				{labFidelityOf(lab)}
+			</span>
 			<span
 				className={`labmatch ${lab.match?.verdict === "differs" ? "differs" : ""}`}
 				data-testid="lab-match"

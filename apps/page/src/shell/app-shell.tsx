@@ -34,6 +34,7 @@ import { AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingGraphOf } from "./landing-graph";
 import { NoGraphYet } from "./no-graph-yet";
 import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
+import { serverCaptureWordsOf } from "./server-capture-words";
 import { stateWords } from "./serving-state-words";
 import { useBenchConnection } from "./use-bench-connection";
 import { useLiveSeq } from "./use-live-seq";

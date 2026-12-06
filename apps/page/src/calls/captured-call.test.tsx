@@ -57,7 +57,9 @@ test("the request's own parameters are rows of the parameters panel, absent ones
 
 test("a call the hook did not see says what its request lacks, and draws no definitions", () => {
 	const html = htmlOf(notCapturedCall());
-	expect(html).toMatch(/tg cap uncaptured[^>]*>stream</);
+	expect(html).toMatch(
+		/tg cap uncaptured[^>]*>from stream \(tools, tool_choice, thinking unknown\)</,
+	);
 	expect(html).toContain(REQUEST_NOT_CAPTURED);
 	expect(html).not.toContain('data-testid="tool-definitions"');
 	expect(html).toContain("inferred from token counts");
@@ -71,12 +73,15 @@ test("a call only the hook saw is exact, and is read like any captured call", ()
 	expect(html).not.toContain('data-testid="request-not-captured"');
 });
 
-test("on a Calls row the tag is quiet for not captured, the state of every call while capture is off", () => {
-	const onRow = (capture: Parameters<typeof CaptureTag>[0]["capture"]) =>
-		renderToStaticMarkup(<CaptureTag capture={capture} onRow />);
-	expect(onRow("stream")).toBe("");
-	expect(onRow(undefined)).toBe("");
-	expect(onRow("exact")).toContain("exact");
+test("every source has its label, on a Calls row as in a call's header", () => {
+	const label = (capture: Parameters<typeof CaptureTag>[0]["capture"]) =>
+		renderToStaticMarkup(<CaptureTag capture={capture} />);
+	expect(label("exact")).toContain(">exact<");
+	expect(label("stream")).toContain(
+		">from stream (tools, tool_choice, thinking unknown)<",
+	);
+	expect(label("state")).toContain(">from state (no request)<");
+	expect(label(undefined)).toBe("");
 });
 
 test("a captured request that set no tool_choice, thinking or effort says so, never leaves the rows out (US3)", () => {

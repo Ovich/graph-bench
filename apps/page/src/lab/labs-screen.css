@@ -112,6 +112,10 @@
 	border: 1px solid var(--line2);
 	border-radius: 10px;
 }
+.labfid {
+	font-size: 12px;
+	color: var(--mute);
+}
 .labmatch.differs {
 	color: var(--written);
 	border-color: color-mix(in srgb, var(--written) 40%, var(--line2));
