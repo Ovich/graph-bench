@@ -1326,3 +1326,15 @@ export interface RunStateView {
 	/** whether the records hold checkpoint state for the run (runs recorded before it hold none) */
 	hasState: boolean;
 }
+
+/** Whether an answer's data is a state answer (graph-bench-state#D7): it is printed as its own flat envelope. */
+export function isStateAnswer(data: unknown): data is StateAnswer {
+	return (
+		!!data &&
+		typeof data === "object" &&
+		"summary" in data &&
+		"items" in data &&
+		Array.isArray((data as { items: unknown }).items) &&
+		"kind" in data
+	);
+}

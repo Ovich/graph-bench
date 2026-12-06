@@ -90,7 +90,7 @@ const verbTable: VerbEntry[] = [
 				"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run, wait up to 90 s",
 				"  --label <name>   name the run (unique per graph; not a number, r<n>, a graph_id or @…)",
 				"  --interrupt-before <node,…> | --interrupt-after <node,…>   stop the run there (a static interrupt)",
-				"  --thread <thread|run|@last>   a new run on that thread (refused while it waits on a resume)",
+				"  --thread <thread|run|'@last'>   a new run on that thread; quote '@last' in PowerShell (refused while it waits on a resume)",
 				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>",
 			].join("\n") +
 			"\n" +

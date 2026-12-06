@@ -125,8 +125,44 @@ describe("a thread of agent_py", () => {
 		const since = StateAnswers.changed(context, agent, thread, "messages", {
 			sinceTurn: 3,
 		});
-		expect(since.text).toContain(
-			"not touched since turn 3; last written at turn 2",
+		// V1-8: a turn the thread does not have is refused
+		expect(since.exit).toBe(EXIT.refused);
+		expect(since.text).toContain("no turn 3; it has 2 turns");
+	});
+});
+
+describe("fixes of verify 1", () => {
+	test("V1-1: --changed covers the subgraph's steps and their writers", () => {
+		const writers = StateReading.changed(nested, r1, "document").changes.map(
+			(change) => `${change.stepRef} ${change.writer}`,
 		);
+		expect(writers).toContain("state@1/ns:refine@1 outline");
+		expect(writers).toContain("state@1/ns:refine@2 polish");
+	});
+
+	test("V1-6: a channel's description from its $defs", () => {
+		const document = StateReading.schema(nested, "nested_py", "document")?.[0];
+		expect(document?.description).toBe(
+			"The document, rewritten whole by each writer.",
+		);
+	});
+
+	test("V1-2: a subgraph value address is read back", () => {
+		const shown = StateAnswers.value(
+			context,
+			nested,
+			r1,
+			"state@1/ns:refine@2",
+			"document.version",
+			{},
+		);
+		expect(shown.exit).toBe(EXIT.done);
+		expect(shown.text).toContain("2");
+	});
+
+	test("V1-7: an unknown node is refused with the nodes that ran", () => {
+		const shown = StateAnswers.steps(context, nested, r1, { node: "nosuch" });
+		expect(shown.exit).toBe(EXIT.refused);
+		expect(shown.text).toContain("intake");
 	});
 });

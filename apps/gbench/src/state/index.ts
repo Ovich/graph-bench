@@ -64,6 +64,18 @@ export const State = {
 			run: RunRef,
 			options: { allSteps?: boolean } & StateBounds,
 		) => StateAnswers.check(context, stateSourceOf(context), run, options),
+		/** `--check` on a thread: every run of it (V1-5). */
+		threadCheck: (
+			context: StateContext,
+			thread: ThreadRef,
+			options: { allSteps?: boolean } & StateBounds,
+		) =>
+			StateAnswers.threadCheck(
+				context,
+				stateSourceOf(context),
+				thread,
+				options,
+			),
 		schema: (
 			context: StateContext,
 			graphId: string,

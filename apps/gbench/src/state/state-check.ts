@@ -64,6 +64,22 @@ export function declaredTypeOf(raw: unknown, root: Schema): string {
 	return typeof schema.type === "string" ? schema.type : "not declared";
 }
 
+/** A channel's description: its own, else its `$ref`'s or its items' (`$defs`, V1-6); null when none is declared. */
+export function declaredDescriptionOf(
+	raw: unknown,
+	root: Schema,
+): string | null {
+	if (!raw || typeof raw !== "object") return null;
+	const own = (raw as Schema).description;
+	if (typeof own === "string") return own;
+	const schema = resolved(raw as Schema, root);
+	if (typeof schema.description === "string") return schema.description;
+	const options = (schema.anyOf ?? schema.oneOf) as Schema[] | undefined;
+	const inner =
+		schema.items ?? options?.find((option) => option.type !== "null");
+	return inner && inner !== raw ? declaredDescriptionOf(inner, root) : null;
+}
+
 function typeHolds(type: unknown, value: unknown): boolean {
 	const types = Array.isArray(type) ? type : [type];
 	return types.some(

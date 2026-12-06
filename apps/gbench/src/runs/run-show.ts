@@ -29,6 +29,7 @@ import { gbenchLine } from "../lib/command-lines";
 import type { RunRow } from "../records";
 import {
 	CHARS_PER_TOKEN,
+	RUNS_SCAN_MAX,
 	SHOW_MAX_DEFAULT,
 	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
@@ -479,6 +480,50 @@ function sinceTurnOf(
 	);
 }
 
+/** A state address's part after the run (graph-bench-state#D6, #D18), or undefined for any other form. */
+type StateAddressPart =
+	| { kind: "value"; stepRef: string; path?: string }
+	| { kind: "node"; node: string; path?: string }
+	| { kind: "changed"; path: string };
+
+/** `state@<n>[/ns:<node>@<m>[#<id>]]…[:<path>]`, `node:<n>[/state:<path>]`, `state:<path>`. */
+function stateAddressPartOf(part: string): StateAddressPart | undefined {
+	const value =
+		/^(state@-?\d+(?:\/ns:[^@/:]+(?:\/ns:[^@/:]+)*@-?\d+(?:#[\w-]+)?)?)(?::(.+))?$/.exec(
+			part,
+		);
+	if (value?.[1])
+		return {
+			kind: "value",
+			stepRef: value[1],
+			...(value[2] ? { path: value[2] } : {}),
+		};
+	const node = /^node:([^/:]+)(?:\/state:(.+))?$/.exec(part);
+	if (node?.[1])
+		return {
+			kind: "node",
+			node: node[1],
+			...(node[2] ? { path: node[2] } : {}),
+		};
+	const changed = /^state:(.+)$/.exec(part)?.[1];
+	return changed ? { kind: "changed", path: changed } : undefined;
+}
+
+/** `<graph>/turn:<n>/…` as the run of that turn on the graph's newest thread (graph-bench-state#D18, V1-2). */
+function turnResolved(runs: FolderRuns, typed: string): string {
+	const turn = /^([^/]+)\/turn:(\d+)(\/.*)?$/.exec(typed);
+	if (!turn?.[1] || !turn[2]) return typed;
+	const graphId = turn[1];
+	const last = runs.records.runs.list({ graphId, limit: 1 })[0];
+	if (!last) return typed;
+	const onThread = runs.records.runs
+		.list({ graphId, limit: RUNS_SCAN_MAX })
+		.filter((run) => run.threadId === last.threadId)
+		.sort((left, right) => left.startedAt.localeCompare(right.startedAt));
+	const run = onThread[Number(turn[2]) - 1];
+	return run ? `${graphId}/${run.name}${turn[3] ?? ""}` : typed;
+}
+
 /** graph-bench-state: `show`'s state forms, answered by state/ and bounded by it (#D20); undefined for any other form. */
 function stateFormAnswer(
 	runs: FolderRuns,
@@ -491,18 +536,56 @@ function stateFormAnswer(
 		...(max ? { maxTokens: Number(max) } : {}),
 		full: flags.full === true,
 	};
-	const address = runAddressOf(typed);
+	const address = runAddressOf(turnResolved(runs, typed));
 	const channel = flagText(flags, "channel");
 	if (address.kind === "graph" && flags["state-schema"])
 		return State.show.schema(context, address.graphId, {
 			...bounds,
 			...(channel ? { channel } : {}),
 		});
-	if (address.kind === "thread") {
-		const thread = { graphId: address.graphId, threadId: address.threadId };
-		const path = flagText(flags, "changed") ?? channel;
-		if (path === undefined) return State.show.thread(context, thread, bounds);
-		const since = sinceTurnOf(context, flags, typed, path);
+	// `<graph>/state:<channel>`: a channel as declared, as --state-schema prints it (V1-2)
+	if (address.kind === "run" && address.run.startsWith("state:"))
+		return State.show.schema(context, address.graphId, {
+			...bounds,
+			channel: address.run.slice("state:".length),
+		});
+	const threadPart =
+		address.kind === "inside-run" && address.run.startsWith("thread:")
+			? /^state:(.+)$/.exec(address.part)?.[1]
+			: undefined;
+	if (address.kind === "thread" || threadPart !== undefined) {
+		const thread = {
+			graphId:
+				address.kind === "thread"
+					? address.graphId
+					: (address as { graphId: string }).graphId,
+			threadId:
+				address.kind === "thread"
+					? address.threadId
+					: (address as { run: string }).run.slice("thread:".length),
+		};
+		const threadAt = `${thread.graphId}/thread:${thread.threadId}`;
+		const path = threadPart ?? flagText(flags, "changed") ?? channel;
+		if (path === undefined) {
+			if (flags.check === true)
+				return State.show.threadCheck(context, thread, {
+					...bounds,
+					allSteps: flags["all-steps"] === true,
+				});
+			// V1-5: a run's lens on a thread is refused, never ignored
+			if (asksForState(flags))
+				return refused(
+					context,
+					"show",
+					"--state, --find and --node read one run: give a run of the thread",
+					[
+						gbenchLine("show", `${thread.graphId}/@last`, "--state"),
+						gbenchLine("show", threadAt),
+					],
+				);
+			return State.show.thread(context, thread, bounds);
+		}
+		const since = sinceTurnOf(context, flags, threadAt, path);
 		if (typeof since === "object") return since;
 		return State.show.changed(context, thread, path, {
 			...bounds,
@@ -510,9 +593,8 @@ function stateFormAnswer(
 		});
 	}
 	if (address.kind === "inside-run") {
-		const node = /^node:([^/:]+)$/.exec(address.part)?.[1];
-		const value = /^(state@[^:]+)(?::(.*))?$/.exec(address.part);
-		if (node === undefined && !value) return undefined;
+		const part = stateAddressPartOf(address.part);
+		if (!part) return undefined;
 		const run = runOfAddress(
 			runs,
 			context,
@@ -520,15 +602,17 @@ function stateFormAnswer(
 			`${address.graphId}/${address.run}`,
 		);
 		if ("exit" in run) return run;
-		return node !== undefined
-			? State.show.steps(context, run, { ...bounds, node })
-			: State.show.value(
-					context,
-					run,
-					value?.[1] ?? "",
-					value?.[2] ?? "",
-					bounds,
-				);
+		if (part.kind === "changed")
+			return State.show.changed(context, run, part.path, bounds);
+		if (part.kind === "node" && part.path === undefined)
+			return State.show.steps(context, run, { ...bounds, node: part.node });
+		// `node:<n>/state:<path>`: the value where the node last wrote, at its step (V1-2)
+		const stepRef =
+			part.kind === "node"
+				? (State.steps(context, run, { node: part.node }).at(-1)?.stepRef ??
+					`node:${part.node}`)
+				: part.stepRef;
+		return State.show.value(context, run, stepRef, part.path ?? "", bounds);
 	}
 	if (
 		(address.kind !== "run" && address.kind !== "last") ||

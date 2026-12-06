@@ -1,7 +1,12 @@
 // The six readings of a state (graph-bench-state §3): steps, a path's history, a text's first place, the check,
 // the declared channels, a thread's runs. They read only the records, through `StateSource`.
 import type { ChannelChange, ChannelSchemaItem } from "@graph-bench/contracts";
-import { declaredTypeOf, type Mismatch, mismatchesOf } from "./state-check";
+import {
+	declaredDescriptionOf,
+	declaredTypeOf,
+	type Mismatch,
+	mismatchesOf,
+} from "./state-check";
 import { observedChange } from "./state-diff";
 import {
 	itemKeyOf,
@@ -83,6 +88,36 @@ function namespaceNodes(namespace: string): string[] {
 		: [];
 }
 
+/** A task id's prefix that tells parallel instances of one subgraph apart (graph-bench-state#D18, V1-3). */
+const INSTANCE_ID_CHARS = 8;
+
+/**
+ * Parallel instances of one subgraph (a `Send` fan-out) share their node path: each gets `#<task id prefix>`, or its
+ * index when the namespace carries no task id. A subgraph run once gets none.
+ */
+function subgraphInstances(
+	checkpoints: CheckpointState[],
+): Map<string, string> {
+	const byNodes = new Map<string, string[]>();
+	for (const { namespace } of checkpoints) {
+		if (!namespace) continue;
+		const nodes = namespaceNodes(namespace).join("/");
+		const seen = byNodes.get(nodes) ?? [];
+		if (!seen.includes(namespace)) byNodes.set(nodes, [...seen, namespace]);
+	}
+	const instances = new Map<string, string>();
+	for (const namespaces of byNodes.values())
+		if (namespaces.length > 1)
+			for (const [index, namespace] of namespaces.entries()) {
+				const taskId = namespace.split("|").at(-1)?.split(":")[1];
+				instances.set(
+					namespace,
+					taskId ? taskId.slice(0, INSTANCE_ID_CHARS) : String(index + 1),
+				);
+			}
+	return instances;
+}
+
 /** The last root checkpoint of the turn before a run's on its thread: what its first checkpoint follows. */
 function previousTurnEnd(
 	source: StateSource,
@@ -111,13 +146,15 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 	const lastOfNamespace = new Map<string, CheckpointState>();
 	const previous = previousTurnEnd(source, run);
 	if (previous) lastOfNamespace.set("", previous);
+	const instanceOf = subgraphInstances(checkpoints);
 	return checkpoints.map((checkpoint) => {
 		if (!checkpoint.namespace) rootStep = checkpoint.step;
 		const nested = namespaceNodes(checkpoint.namespace).map(
 			(node) => `/ns:${node}`,
 		);
+		const instance = instanceOf.get(checkpoint.namespace);
 		const stepRef = checkpoint.namespace
-			? `state@${rootStep}${nested.slice(0, -1).join("")}${nested.at(-1)}@${checkpoint.step}`
+			? `state@${rootStep}${nested.join("")}@${checkpoint.step}${instance ? `#${instance}` : ""}`
 			: `state@${checkpoint.step}`;
 		const before =
 			(checkpoint.parentId ? byId.get(checkpoint.parentId) : undefined) ??
@@ -217,9 +254,9 @@ function runChanges(
 ): PathChange[] {
 	const tasks = source.tasks(run);
 	const channel = path.split(/[.[]/)[0] ?? path;
-	return orderedCheckpoints(source, run)
-		.filter(({ checkpoint }) => !checkpoint.namespace)
-		.flatMap(({ checkpoint, stepRef, before }) => {
+	// a subgraph's steps too: its inner nodes are the writers (V1-1)
+	return orderedCheckpoints(source, run).flatMap(
+		({ checkpoint, stepRef, before }) => {
 			const old = valueAt(before?.values ?? {}, path);
 			const now = valueAt(checkpoint.values ?? {}, path);
 			const observed = observedChange(old, now);
@@ -236,7 +273,8 @@ function runChanges(
 					new: now,
 				},
 			];
-		});
+		},
+	);
 }
 
 /** Every step that changed `path`, over a run or every run of a thread; `sinceTurn` on a thread (graph-bench-state#D21). */
@@ -307,20 +345,26 @@ function check(
 ): StepMismatch[] | undefined {
 	const schema = source.schemas(run.graphId)?.state_schema;
 	if (!schema || typeof schema !== "object") return undefined;
-	const root = orderedCheckpoints(source, run).filter(
-		({ checkpoint }) => !checkpoint.namespace,
-	);
-	const checked = allSteps ? root : root.slice(-1);
+	const ordered = orderedCheckpoints(source, run);
+	// --all-steps covers the subgraphs' steps too, their channels by the graph's declared types; a subgraph's state
+	// is not the whole state, so nothing is required of it (V1-16)
+	const checked = allSteps
+		? ordered
+		: ordered.filter(({ checkpoint }) => !checkpoint.namespace).slice(-1);
 	return checked.flatMap(({ checkpoint, stepRef }) =>
 		mismatchesOf(
 			checkpoint.values ?? {},
 			schema,
 			schema as Record<string, unknown>,
-		).map((mismatch) => ({
-			...mismatch,
-			stepRef,
-			step: checkpoint.step,
-		})),
+		)
+			.filter(
+				(mismatch) => !checkpoint.namespace || mismatch.rule !== "required",
+			)
+			.map((mismatch) => ({
+				...mismatch,
+				stepRef,
+				step: checkpoint.step,
+			})),
 	);
 }
 
@@ -351,12 +395,11 @@ function schema(
 						: name in outputs
 							? "output"
 							: "internal";
-			const description = (declared as { description?: unknown }).description;
 			return {
 				channel: name,
 				type: declaredTypeOf(declared, root),
 				role,
-				description: typeof description === "string" ? description : null,
+				description: declaredDescriptionOf(declared, root),
 			};
 		});
 }
