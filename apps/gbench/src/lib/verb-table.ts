@@ -1,4 +1,4 @@
-// The 11 verbs of the product design §3.10 (#1109, PD103: no `env`); those not built yet name their sprint (grounding#D21).
+// The verbs of the product design §3.10 (#1109, PD103: no `env`), and `purge` (capture-hook#D14); those not built yet name their sprint (grounding#D21).
 // A verb is parsed by its row (see-graph#D39): the seat that builds a verb edits only that verb's row.
 import { EXIT, type ExitCode, type VerbName } from "@graph-bench/contracts";
 import { gbenchLine, runnableLine } from "./command-lines";
