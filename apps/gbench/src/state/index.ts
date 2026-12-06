@@ -53,7 +53,7 @@ export const State = {
 		steps: (
 			context: StateContext,
 			run: RunRef,
-			options: { node?: string; steps?: boolean } & StateBounds,
+			options: { node?: string; steps?: boolean; all?: boolean } & StateBounds,
 		) => StateAnswers.steps(context, stateSourceOf(context), run, options),
 		changed: (
 			context: StateContext,
@@ -92,6 +92,20 @@ export const State = {
 		) => StateAnswers.schema(context, stateSourceOf(context), graphId, options),
 		thread: (context: StateContext, thread: ThreadRef, bounds: StateBounds) =>
 			StateAnswers.thread(context, stateSourceOf(context), thread, bounds),
+		/** a channel's log over a thread (graph-bench-large-state#D4) */
+		channelLog: (
+			context: StateContext,
+			thread: ThreadRef,
+			channel: string,
+			bounds: StateBounds,
+		) =>
+			StateAnswers.channelLog(
+				context,
+				stateSourceOf(context),
+				thread,
+				channel,
+				bounds,
+			),
 		value: (
 			context: StateContext,
 			run: RunRef,

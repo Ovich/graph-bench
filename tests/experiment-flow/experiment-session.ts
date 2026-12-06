@@ -38,7 +38,10 @@ export async function pageSessionOf(session: ReturnType<typeof labSession>) {
 	const link = brief.out.match(/^page (\S+)/m)?.[1];
 	if (!link) throw new Error(`no page link in the brief: ${brief.out}`);
 	const origin = new URL(link).origin;
-	const opened = await fetch(link, { redirect: "manual" });
+	const opened = await fetch(link, {
+		redirect: "manual",
+		headers: { accept: "text/html" },
+	});
 	const cookie = opened.headers.get("set-cookie")?.split(";")[0];
 	if (!cookie)
 		throw new Error(`the page link gave no session (${opened.status})`);

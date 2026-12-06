@@ -344,11 +344,15 @@ describe("field fixes 2: subgraph state (graph-bench-field-fixes-2)", () => {
 			"requirements",
 			{},
 		);
+		// the change's head and its keyed rows, each line its address (graph-bench-large-state#D4)
 		const seeded = shown.text
 			.split("\n")
-			.find((line) => line.includes("ns:refine@input:requirements"));
+			.filter((line) => line.includes("ns:refine@input:requirements"))
+			.join("\n");
 		expect(seeded).toContain("vs turn 1");
-		expect(seeded).toContain("3 items removed: -[id=r1] | -[id=r2] | -[id=r3]");
+		expect(seeded).toContain("keyed by id: 3 removed");
+		for (const key of ["r1", "r2", "r3"])
+			expect(seeded).toContain(`-[id=${key}]`);
 		expect(seeded).not.toContain("Explain graph-bench");
 	});
 });
@@ -411,7 +415,8 @@ describe("a subgraph's input step on a thread's later turn (JOBAPP application/v
 	const inputLine = (source: StateSource) =>
 		StateAnswers.changed(context, source, v2, "requirements", {})
 			.text.split("\n")
-			.find((line) => line.includes("ns:gatherer@input:requirements"));
+			.filter((line) => line.includes("ns:gatherer@input:requirements"))
+			.join("\n") || undefined;
 
 	test("a parent channel the subgraph does not hold is none of its changes, never value replaced", () => {
 		const source = jobappThread({ written: 1 });

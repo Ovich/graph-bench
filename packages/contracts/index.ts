@@ -1137,6 +1137,7 @@ export type StateAnswerKind =
 	| "mismatches"
 	| "channel-schema"
 	| "thread-runs"
+	| "channel-log"
 	| "context-diff"
 	| "value";
 
@@ -1162,6 +1163,8 @@ export interface StateAnswer<
 	changed?: RunChannelChange[];
 	/** `--state`: each channel a subgraph changed, under its parent node (graph-bench-field-fixes-2#D4, #D5) */
 	subgraphChanged?: SubgraphChannelChange[];
+	/** `--state`: the channels of tier "other" folded, counted; `--all` lists them in `changed` (graph-bench-large-state#D1, #D4) */
+	otherChanged?: number;
 	/** `--state`: the steps whose tasks wrote no channel, folded; `--steps` unfolds them (graph-bench-field-fixes#D2) */
 	folded?: { steps: number; nodes: string[] };
 }
@@ -1250,6 +1253,8 @@ export interface PathChangeItem {
 	baseline?: ChangeBaseline | null;
 	/** a list's or an object's changes item by item; absent for a scalar (graph-bench-field-fixes-2#D2) */
 	items?: ItemChange[];
+	/** the change in the shape its values call for (graph-bench-large-state#D2, #D4) */
+	shape: DiffShape;
 }
 
 /** `found`: where a text first appeared (US3). */
@@ -1288,8 +1293,10 @@ export interface ThreadRunItem {
 	status: string;
 	input: string;
 	channelsChanged: string[];
-	/** the run's changes counted, as `--state` heads them (graph-bench-field-fixes#D2) */
-	changes: RunChannelChange[];
+	/** the run's changes ranked, as `--state` heads them (graph-bench-large-state#D1, #D4) */
+	changes: RankedChange[];
+	/** a thread's first run: the channels it started with; its changes are not counted (graph-bench-large-state#D3) */
+	seeding: Seeding | null;
 	calls: number;
 	tokens: number | null;
 	costUsd: number | null;
@@ -1331,9 +1338,11 @@ export type StateItemOf<K extends StateAnswerKind> = K extends
 					? ChannelSchemaItem
 					: K extends "thread-runs"
 						? ThreadRunItem
-						: K extends "context-diff"
-							? ContextDiffItem
-							: ValueItem;
+						: K extends "channel-log"
+							? ChannelWrite
+							: K extends "context-diff"
+								? ContextDiffItem
+								: ValueItem;
 
 // ── The State tool's view (graph-bench-state#D11, US10) ───────────────────
 // `GET /api/state/:graphId/:run`: the run's thread, each run's steps as `State.steps` reads them, the channels as
