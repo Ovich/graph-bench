@@ -1,6 +1,6 @@
 // How a channel changed between two checkpoints, as observed (graph-bench-state#D2, #D4): no reducer is shown.
-import type { ChannelChangeKind } from "@graph-bench/contracts";
-import { itemKeyOf, sameValue } from "./state-paths";
+import type { ChannelChangeKind, ItemChange } from "@graph-bench/contracts";
+import { ITEM_KEY_FIELDS, sameValue } from "./state-paths";
 
 export interface ObservedChange {
 	change: ChannelChangeKind;
@@ -10,26 +10,89 @@ export interface ObservedChange {
 	appended: unknown[];
 }
 
-function keysOf(list: unknown[], key: string | null): string[] {
-	return list.map((item, index) =>
-		key === null
-			? String(index)
-			: String((item as Record<string, unknown>)[key]),
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/** The key field every item of a list has, repeats allowed (graph-bench-field-fixes-2#D7); null: by index. */
+export function occurrenceKeyOf(list: unknown[]): string | null {
+	if (!list.length) return null;
+	return (
+		ITEM_KEY_FIELDS.find((field) =>
+			list.every((item) => {
+				const key = isRecord(item) ? item[field] : undefined;
+				return typeof key === "string" || typeof key === "number";
+			}),
+		) ?? null
 	);
 }
 
+/**
+ * Each item's path step: `[id=r1]`, a repeated id's later occurrences `[id=r1#2]` (graph-bench-field-fixes-2#D7),
+ * `[<n>]` when the list has no key.
+ */
+export function itemStepsOf(list: unknown[], key: string | null): string[] {
+	const seen = new Map<string, number>();
+	return list.map((item, index) => {
+		if (key === null) return `[${index}]`;
+		const value = String((item as Record<string, unknown>)[key]);
+		const occurrence = (seen.get(value) ?? 0) + 1;
+		seen.set(value, occurrence);
+		return `[${key}=${value}${occurrence > 1 ? `#${occurrence}` : ""}]`;
+	});
+}
+
+function keyedItems(list: unknown[], key: string | null) {
+	const steps = itemStepsOf(list, key);
+	return new Map(list.map((item, index) => [steps[index] ?? "", item]));
+}
+
+/**
+ * A list's or an object's changes item by item, keyed (graph-bench-field-fixes-2#D2, #D7): added, removed, changed;
+ * undefined for a scalar.
+ */
+export function itemChanges(
+	before: unknown,
+	after: unknown,
+): ItemChange[] | undefined {
+	if (Array.isArray(after) && (before == null || Array.isArray(before))) {
+		const prior = before ?? [];
+		const key = occurrenceKeyOf([...prior, ...after]);
+		return keyedDiff(keyedItems(prior, key), keyedItems(after, key));
+	}
+	if (isRecord(after) && (before == null || isRecord(before))) {
+		const asSteps = (record: Record<string, unknown>) =>
+			new Map(
+				Object.entries(record).map(([field, value]) => [`.${field}`, value]),
+			);
+		return keyedDiff(asSteps(before ?? {}), asSteps(after));
+	}
+	return undefined;
+}
+
+function keyedDiff(
+	prior: Map<string, unknown>,
+	now: Map<string, unknown>,
+): ItemChange[] {
+	return [
+		...[...prior]
+			.filter(([step]) => !now.has(step))
+			.map(([step, value]): ItemChange => ({ step, how: "removed", value })),
+		...[...now].flatMap(([step, value]): ItemChange[] =>
+			!prior.has(step)
+				? [{ step, how: "added", value }]
+				: sameValue(prior.get(step), value)
+					? []
+					: [{ step, how: "changed", value }],
+		),
+	];
+}
+
 function listChange(before: unknown[], after: unknown[]): ObservedChange {
-	const keyedBy = itemKeyOf(
-		[...before, ...after].length ? (after.length ? after : before) : [],
-	);
-	const beforeKeys = keysOf(before, keyedBy);
-	const afterKeys = keysOf(after, keyedBy);
+	const keyedBy = occurrenceKeyOf([...before, ...after]);
 	const prefixKept =
 		before.length <= after.length &&
-		before.every(
-			(item, index) =>
-				beforeKeys[index] === afterKeys[index] && sameValue(item, after[index]),
-		);
+		before.every((item, index) => sameValue(item, after[index]));
 	if (prefixKept)
 		return {
 			change: "items added",
@@ -39,7 +102,7 @@ function listChange(before: unknown[], after: unknown[]): ObservedChange {
 	return { change: "items changed", keyedBy, appended: [] };
 }
 
-/** The change from `before` to `after`; undefined when the value is the same. */
+/** The change from `before` to `after`; undefined when the value is the same. "value replaced" is a scalar's alone. */
 export function observedChange(
 	before: unknown,
 	after: unknown,
@@ -53,35 +116,30 @@ export function observedChange(
 		};
 	if (Array.isArray(before) && Array.isArray(after))
 		return listChange(before, after);
+	if (isRecord(before) && isRecord(after))
+		return { change: "keys changed", keyedBy: null, appended: [] };
 	return { change: "value replaced", keyedBy: null, appended: [] };
 }
 
 const plural = (count: number, word: string) =>
 	`${count} ${word}${count === 1 ? "" : "s"}`;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-/** A list's items added, removed and changed, matched by key or index. */
-function listCountText(before: unknown[], after: unknown[]): string {
-	const keyedBy = itemKeyOf(after.length ? after : before);
-	const byKey = (list: unknown[]) =>
-		new Map(keysOf(list, keyedBy).map((key, index) => [key, list[index]]));
-	const prior = byKey(before);
-	const now = byKey(after);
-	const added = [...now.keys()].filter((key) => !prior.has(key)).length;
-	const removed = [...prior.keys()].filter((key) => !now.has(key)).length;
-	const changed = [...now].filter(
-		([key, item]) => prior.has(key) && !sameValue(prior.get(key), item),
-	).length;
-	const counts = [
-		[added, "added"],
-		[removed, "removed"],
-		[changed, "changed"],
-	] as const;
+/**
+ * Item changes counted (graph-bench-field-fixes-2#D9): `2 items changed` when of one kind, else each kind given
+ * (`3 items added, 1 changed`); an object's as keys.
+ */
+export function itemCountText(
+	changes: ItemChange[],
+	unit: "item" | "key",
+): string {
+	const counts = (["added", "removed", "changed"] as const)
+		.map(
+			(how) =>
+				[changes.filter((each) => each.how === how).length, how] as const,
+		)
+		.filter(([count]) => count > 0);
+	if (unit === "key") return `${plural(changes.length, "key")} changed`;
 	return counts
-		.filter(([count]) => count > 0)
 		.map(([count, how], index) =>
 			index === 0 ? `${plural(count, "item")} ${how}` : `${count} ${how}`,
 		)
@@ -98,15 +156,9 @@ export function countedChange(
 ): string | undefined {
 	if (sameValue(before, after)) return undefined;
 	if (after === undefined) return "removed";
-	if (Array.isArray(after) && (before == null || Array.isArray(before)))
-		return listCountText(before ?? [], after) || "items changed";
-	if (isRecord(after) && (before == null || isRecord(before))) {
-		const prior = before ?? {};
-		const keys = new Set([...Object.keys(prior), ...Object.keys(after)]);
-		const changed = [...keys].filter(
-			(key) => !sameValue(prior[key], after[key]),
-		).length;
-		return `${plural(changed, "key")} changed`;
-	}
-	return "value replaced";
+	const changes = itemChanges(before, after);
+	if (!changes) return "value replaced";
+	if (Array.isArray(after))
+		return itemCountText(changes, "item") || "items changed";
+	return itemCountText(changes, "key");
 }

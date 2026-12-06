@@ -487,10 +487,10 @@ type StateAddressPart =
 	| { kind: "node"; node: string; path?: string }
 	| { kind: "changed"; path: string };
 
-/** `state@<n>[/ns:<node>@<m>[#<id>]]…[:<path>]`, `node:<n>[/state:<path>]`, `state:<path>`. */
+/** `state@<n>[/ns:<node>@<m|input>[#<id>]]…[:<path>]` (graph-bench-field-fixes-2#D10), `node:<n>[/state:<path>]`, `state:<path>`. */
 function stateAddressPartOf(part: string): StateAddressPart | undefined {
 	const value =
-		/^(state@-?\d+(?:\/ns:[^@/:]+(?:\/ns:[^@/:]+)*@-?\d+(?:#[\w-]+)?)?)(?::(.+))?$/.exec(
+		/^(state@-?\d+(?:\/ns:[^@/:]+(?:\/ns:[^@/:]+)*@(?:-?\d+|input)(?:#[\w-]+)?)?)(?::(.+))?$/.exec(
 			part,
 		);
 	if (value?.[1])

@@ -1132,6 +1132,8 @@ export interface StateAnswer<
 	next: string[];
 	/** `--state`: each channel the run changed, counted, first (graph-bench-field-fixes#D2, #D12) */
 	changed?: RunChannelChange[];
+	/** `--state`: each channel a subgraph changed, under its parent node (graph-bench-field-fixes-2#D4, #D5) */
+	subgraphChanged?: SubgraphChannelChange[];
 	/** `--state`: the steps whose tasks wrote no channel, folded; `--steps` unfolds them (graph-bench-field-fixes#D2) */
 	folded?: { steps: number; nodes: string[] };
 }
@@ -1154,7 +1156,29 @@ export type ChannelChangeKind =
 	| "items added"
 	| "value replaced"
 	| "items changed"
+	| "keys changed"
 	| "set";
+
+/** One item of a list (keyed `[id=r1]`, a repeat `[id=r1#2]`) or one key of an object (`.key`) that changed (graph-bench-field-fixes-2#D2, #D7). */
+export interface ItemChange {
+	step: string;
+	how: "added" | "removed" | "changed";
+	/** the item's value after; before, when removed */
+	value: unknown;
+}
+
+/** A channel a subgraph changed in one run, and whether its parent took it up (graph-bench-field-fixes-2#D4, #D9). */
+export interface SubgraphChannelChange {
+	/** the subgraph's node path, `offer_phase` or `outer › inner`, `#<id>` for a parallel instance */
+	subgraph: string;
+	namespace: string;
+	channel: string;
+	summary: string;
+	/** each node that wrote it in the subgraph, with how many of its runs did */
+	writers: { node: string; runs: number }[];
+	/** the parent's change to the channel after the subgraph ran; null: unchanged */
+	parent: { summary: string; writers: string[] } | null;
+}
 
 /** One channel changed at a step. */
 export interface ChannelChange {
@@ -1196,6 +1220,8 @@ export interface PathChangeItem {
 	old: unknown;
 	new: unknown;
 	baseline?: ChangeBaseline | null;
+	/** a list's or an object's changes item by item; absent for a scalar (graph-bench-field-fixes-2#D2) */
+	items?: ItemChange[];
 }
 
 /** `found`: where a text first appeared (US3). */

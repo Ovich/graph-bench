@@ -226,13 +226,13 @@ describe("field fixes", () => {
 		] as unknown as CapturedRun[]);
 		const r2 = { graphId: "nested_py", name: "r2" };
 		const first = StateReading.steps(twice, r2).find((step) =>
-			step.stepRef.includes("/ns:refine@-1"),
+			step.stepRef.includes("/ns:refine@input"),
 		);
 		expect(first?.changes.every((change) => change.baseline?.turn === 1)).toBe(
 			true,
 		);
 		const once = StateReading.steps(nested, r1).find((step) =>
-			step.stepRef.includes("/ns:refine@-1"),
+			step.stepRef.includes("/ns:refine@input"),
 		);
 		expect(once?.changes.every((change) => change.baseline === null)).toBe(
 			true,
@@ -243,5 +243,109 @@ describe("field fixes", () => {
 		const thread = { graphId: "agent_py", threadId: agentTurn1.threadId };
 		const shown = StateAnswers.thread(context, agent, thread, {});
 		expect(shown.text).toMatch(/messages: \d+ items? added/);
+	});
+});
+
+/** The nested capture reshaped by hand: `reshape` gets each stream part's event and data, a copy. */
+function reshapedNested(
+	reshape: (event: string, data: Record<string, unknown>) => void,
+): CapturedRun {
+	const copy = structuredClone(nestedPy) as unknown as CapturedRun;
+	for (const part of copy.stream) reshape(part.event, part.data);
+	return copy;
+}
+
+describe("field fixes 2: subgraph state (graph-bench-field-fixes-2)", () => {
+	test("D4/D9: the summary lists each channel a subgraph changed, its writers and the parent's take-up", () => {
+		const shown = StateAnswers.steps(context, nested, r1, {});
+		expect(shown.text).toContain(
+			"  refine › requirements: 3 items added by outline, polish → parent: 3 items added by refine",
+		);
+		const data = shown.data as { subgraphChanged?: { channel: string }[] };
+		expect(data.subgraphChanged?.map((each) => each.channel)).toContain(
+			"requirements",
+		);
+	});
+
+	test("D8: a subgraph's channel the parent does not take up reads → parent: unchanged", () => {
+		const held = reshapedNested((event, data) => {
+			const step = (data.metadata as { step?: number } | undefined)?.step;
+			const values = data.values as Record<string, unknown> | undefined;
+			if (event === "checkpoints" && values && (step ?? 0) >= 2)
+				values.requirements = [];
+			if (event === "tasks" && Array.isArray(data.result))
+				data.result = (data.result as [string, unknown][]).filter(
+					([channel]) => channel !== "requirements",
+				);
+		});
+		const shown = StateAnswers.steps(context, capturedSource([held]), r1, {});
+		expect(shown.text).toContain(
+			"  refine › requirements: 3 items added by outline, polish → parent: unchanged",
+		);
+	});
+
+	test("D5: a subgraph's channels past 20 are counted, next its node", () => {
+		const crowded = reshapedNested((event, data) => {
+			const values = data.values as Record<string, unknown> | undefined;
+			if (event === "checkpoints|refine" && values)
+				for (let index = 0; index < 25; index++)
+					values[`extra${index}`] =
+						(data.metadata as { step: number }).step >= 2 ? index : null;
+		});
+		const shown = StateAnswers.steps(
+			context,
+			capturedSource([crowded]),
+			r1,
+			{},
+		);
+		expect(shown.text).toMatch(/ {2}… \d+ more in refine/);
+		expect(shown.next.some((line) => line.endsWith("--node refine"))).toBe(
+			true,
+		);
+	});
+
+	test("D3/D10: a subgraph's input step reads @input; @-1 is still read back", () => {
+		const steps = StateReading.steps(nested, r1).map((step) => step.stepRef);
+		expect(steps).toContain("state@1/ns:refine@input");
+		expect(
+			steps.some((step) => step.includes("@-1/") || /ns:[^@]+@-1/.test(step)),
+		).toBe(false);
+		const value = StateAnswers.value(
+			context,
+			nested,
+			r1,
+			"state@1/ns:refine@-1",
+			"",
+			{},
+		);
+		expect(value.exit).toBe(EXIT.done);
+	});
+
+	test("D2/D7: --changed lists the items changed keyed by id plus occurrence, never the whole value", async () => {
+		const { itemChanges } = await import("./state-diff");
+		const { valueAt } = await import("./state-paths");
+		const before = [{ id: "r1", text: "a" }];
+		const after = [...before, { id: "r1", text: "b" }, { id: "r2", text: "c" }];
+		expect(
+			itemChanges(before, after)?.map((each) => `${each.how}${each.step}`),
+		).toEqual(["added[id=r1#2]", "added[id=r2]"]);
+		expect(valueAt({ list: after }, "list[id=r1#2].text")).toBe("b");
+		const twice = capturedSource([
+			nestedPy,
+			nestedPy,
+		] as unknown as CapturedRun[]);
+		const shown = StateAnswers.changed(
+			context,
+			twice,
+			{ graphId: "nested_py", name: "r2" },
+			"requirements",
+			{},
+		);
+		const seeded = shown.text
+			.split("\n")
+			.find((line) => line.includes("ns:refine@input:requirements"));
+		expect(seeded).toContain("vs turn 1");
+		expect(seeded).toContain("3 items removed: -[id=r1] | -[id=r2] | -[id=r3]");
+		expect(seeded).not.toContain("Explain graph-bench");
 	});
 });
