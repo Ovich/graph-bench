@@ -1,0 +1,5 @@
+{
+  "goal": "Compare three notes and write one summary",
+  "tasks": ["collect the notes", "compare their dates", "list what is open"],
+  "failing_task": "compare their dates"
+}

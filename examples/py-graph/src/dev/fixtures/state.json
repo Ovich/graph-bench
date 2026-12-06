@@ -1,0 +1,16 @@
+{
+  "tasks": [
+    { "id": "t1", "title": "Collect the notes", "status": "todo" },
+    { "id": "t2", "title": "Compare the dates", "status": "todo" },
+    { "id": "t3", "title": "Write the summary", "status": "todo" }
+  ],
+  "profile": { "name": "Ada", "team": "desk" },
+  "profile_edits": [{ "team": "editorial", "city": "Lisbon" }, { "city": "Porto", "role": "lead" }],
+  "draft": [
+    "The notes agree on the date of the meeting.",
+    "They leave the place of the meeting open.",
+    "The first note says Lisbon and the second says Porto.",
+    "The newer note is the second one, so Porto is the likelier place."
+  ],
+  "draft_edit": "The newer note is the second one, so Porto is the place."
+}

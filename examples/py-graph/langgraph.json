@@ -5,7 +5,12 @@
     "agent_py": "./src/agent/graph.py:graph",
     "research_py": "./src/research/graph.py:graph",
     "review_py": "./src/review/graph.py:graph",
-    "nested_py": "./src/nested/graph.py:graph"
+    "nested_py": "./src/nested/graph.py:graph",
+    "dev_agent_py": "src.dev.agent:graph",
+    "dev_thread_py": "src.dev.thread:graph",
+    "dev_steps_py": "src.dev.steps:graph",
+    "dev_state_py": "src.dev.state:graph",
+    "dev_client_py": "src.dev.client:graph"
   },
   "env": ".env",
   "image_distro": "wolfi"

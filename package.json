@@ -6,12 +6,14 @@
 	"workspaces": [
 		"apps/*",
 		"packages/*",
-		"release/*"
+		"release/*",
+		"tools/*"
 	],
 	"scripts": {
 		"build": "bun run --filter '@graph-bench/page' build && bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --minify --define process.env.NODE_ENV='\"production\"' apps/gbench/src/main.ts --outfile dist/gbench",
 		"test": "bun test",
 		"typecheck": "bun run --filter '*' typecheck",
+		"dev:field": "bun tools/dev-field/dev.ts",
 		"lint": "biome check .",
 		"pack:npm": "bun release/npm/pack.ts",
 		"prove:npm": "bun release/npm/prove.ts"
