@@ -49,8 +49,8 @@ export interface DoctorReport {
 	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
 	prices: string;
 	instance: { port: number; running: boolean } | null;
-	/** graph-bench-connect#D5, #D22: the project's `project:` lines; they never change the exit. */
-	project: string[];
+	/** graph-bench-connect#D5, #D22, V1-3: the project's `langgraph.json`, its checks and command; they never change the exit. */
+	langgraphConfig: DoctorProject | null;
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
 	next: string[];
@@ -127,7 +127,15 @@ function otherSchemeOf(url: string): string {
 		: `https:${url.slice("http:".length)}`;
 }
 
-function fixOf(server: DoctorServer): string[] | undefined {
+/** graph-bench-connect V1-4: the project's own start command when a readable `langgraph.json` is found, else the generic hint. */
+function startLineOf(project: DoctorProject | null): string {
+	return project?.startCommand ?? GENERIC_START_LINE;
+}
+
+const GENERIC_START_LINE =
+	"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)";
+
+function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 	const { finding } = server;
 	switch (finding.kind) {
 		case "up":
@@ -151,9 +159,7 @@ function fixOf(server: DoctorServer): string[] | undefined {
 					),
 				];
 			// v1-F1, v3-F4: nothing or no Agent Server answered: the start hint alone, never a line that loops back here
-			return [
-				"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
-			];
+			return [startLine];
 	}
 }
 
@@ -212,9 +218,11 @@ export async function doctor(
 		};
 	});
 	// D40 (1): the exit speaks of the recorded servers, or of the one --url names (R10)
+	// graph-bench-connect#D22, V1-1: with nothing recorded, exit 5 when none of the default addresses answered
 	const judged = opts.url !== undefined || recordedServers.length > 0;
-	const anyServerDown =
-		judged && servers.some((server) => server.finding.kind !== "up");
+	const down = (server: DoctorServer) => server.finding.kind !== "up";
+	const anyServerDown = judged ? servers.some(down) : servers.every(down);
+	const project = projectOf(folder);
 	const recordedNeeding = (Records.read(folder)?.servers.list() ?? [])
 		.filter((server) => server.state === "needs-credentials")
 		.map((server) => server.url);
@@ -235,7 +243,9 @@ export async function doctor(
 			!attachedUrls.has(server.finding.info.url),
 	);
 	const fix =
-		servers.map(fixOf).find((lines) => lines !== undefined) ??
+		servers
+			.map((server) => fixOf(server, startLineOf(project)))
+			.find((lines) => lines !== undefined) ??
 		(toAttach?.finding.kind === "up"
 			? [gbenchLine("attach", toAttach.finding.info.url)]
 			: undefined);
@@ -250,25 +260,48 @@ export async function doctor(
 		instance: instance
 			? { port: instance.port, running: instance.running }
 			: null,
-		project: projectLines(folder),
+		langgraphConfig: project,
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
 }
 
-function projectLines(folder: string): string[] {
+export interface DoctorProject {
+	configFile: string;
+	language: "js" | "python";
+	graphs: string[];
+	/** Absent when the file does not parse: no command is offered for a config that can't serve (V1-7). */
+	startCommand?: string;
+	problems: string[];
+}
+
+function projectOf(folder: string): DoctorProject | null {
 	const config = Project.find(folder);
-	if (!config)
+	if (!config) return null;
+	return {
+		configFile: config.configFile,
+		language: config.language,
+		graphs: config.graphs.map((graph) => graph.id),
+		...(config.unreadable
+			? {}
+			: { startCommand: Project.startCommand(config, folder) }),
+		problems: Project.problems(config),
+	};
+}
+
+function projectLines(project: DoctorProject | null): string[] {
+	if (!project)
 		return [
 			"project: no langgraph.json in this folder or above it (up to the git root)",
 		];
-	const problems = Project.problems(config);
 	return [
-		`project: ${config.configFile} (${config.language}), graphs ${config.graphs.map((graph) => graph.id).join(", ") || "none"}`,
-		...(problems.length === 0
+		`project: ${project.configFile} (${project.language}), graphs ${project.graphs.join(", ") || "none"}`,
+		...(project.problems.length === 0
 			? ["project: langgraph.json checks pass"]
-			: problems.map((problem) => `project: ${problem}`)),
-		`project: serve it with: ${Project.startCommand(config, folder)}`,
+			: project.problems.map((problem) => `project: ${problem}`)),
+		...(project.startCommand
+			? [`project: serve it with: ${project.startCommand}`]
+			: []),
 	];
 }
 
@@ -347,6 +380,6 @@ export function doctorText(report: DoctorReport): string {
 		report.auth,
 		report.prices,
 		instanceLine,
-		...report.project,
+		...projectLines(report.langgraphConfig),
 	].join("\n");
 }

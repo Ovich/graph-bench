@@ -338,6 +338,16 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },
 		);
+	// V1-7: a file that does not parse gets no start command, only doctor
+	if (config.unreadable)
+		return answerOf(
+			context,
+			"brief",
+			`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}\n${config.configFile} ${config.unreadable}`,
+			["gbench doctor"],
+			EXIT.done,
+			{ servers: [], langgraphConfig: config },
+		);
 	const install = Project.installLine(config);
 	const problems = Project.problems(config);
 	const lines = [

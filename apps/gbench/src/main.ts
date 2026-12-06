@@ -97,7 +97,11 @@ async function doctorAnswer(
 		kind: "doctor",
 		address,
 		text: doctorText(report),
-		data: { servers: report.servers, instance: report.instance },
+		data: {
+			servers: report.servers,
+			instance: report.instance,
+			langgraphConfig: report.langgraphConfig,
+		},
 		truncated: false,
 		next: report.next,
 		exit: report.anyServerDown ? EXIT.serverUnreachable : EXIT.done,

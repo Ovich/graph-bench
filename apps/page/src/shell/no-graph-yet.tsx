@@ -36,9 +36,8 @@ export function NoGraphYet(props: {
 				</>
 			)}
 			<br />
-			<br />
-			The agent gets the same on its terminal:{" "}
-			<span className="m mono">gbench attach http://localhost:2024</span>
+			<br />A server elsewhere is attached with{" "}
+			<span className="mono">gbench &lt;url&gt;</span>.
 		</div>
 	);
 }

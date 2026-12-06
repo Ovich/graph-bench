@@ -20,7 +20,7 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	await expect(page.getByTestId("app-shell")).toBeVisible();
 	await expect(html).toHaveAttribute("data-theme", "light");
 	await expect(page.getByTestId("empty-state")).toContainText(
-		"gbench attach http://localhost:2024",
+		"A server elsewhere is attached with gbench <url>",
 	);
 	await expect(page.getByTestId("sources-line")).toContainText(
 		"no server attached",
