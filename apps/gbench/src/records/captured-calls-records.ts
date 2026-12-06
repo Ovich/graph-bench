@@ -104,6 +104,17 @@ export function capturedCallReadsOf(database: Database) {
 		/** One LangGraph run's captured calls, in the order they were sent. */
 		ofRun: (runId: string): CapturedCallRecord[] =>
 			rowsWhere("WHERE run_id = ? ORDER BY started_at, id", runId),
+		/** The ids and capture-file pids of the calls of these LangGraph runs, to find their lines in the raw files. */
+		identifiersOfRuns: (
+			runIds: string[],
+		): Array<{ id: string; pid: number }> =>
+			runIds.length === 0
+				? []
+				: database
+						.query<{ id: string; pid: number }, string[]>(
+							`SELECT id, pid FROM captured_calls WHERE run_id IN (${runIds.map(() => "?").join(", ")})`,
+						)
+						.all(...runIds),
 		get: (id: string): CapturedCallRecord | undefined =>
 			rowsWhere("WHERE id = ?", id)[0],
 		count: (): number =>

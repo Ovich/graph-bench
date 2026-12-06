@@ -1,7 +1,7 @@
 // `gbench purge` (capture-hook#D14, #D24): every graph's captured calls, one graph's, everything; what a purge removed
 // does not come back from the files.
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -100,4 +100,90 @@ test("purge leaves a capture file a running process still writes, and says so", 
 		`left ${process.pid}.jsonl: process ${process.pid} still writes it`,
 	);
 	expect(existsSync(file(process.pid))).toBe(true);
+});
+
+/** Two runs of one thread (t1) and one of another (t2), a call of each captured in the process's own file. */
+function threadsWithCaptures() {
+	const folderOf = folderWith();
+	const { records, intake, file, folder } = folderOf;
+	const context = { folder, clock, authHeader: undefined, records };
+	const first = runWithModelCalls(records, ["think"]);
+	const later = { graphId: "agent", name: "r2" };
+	records.runs.create({
+		...later,
+		threadId: "t1",
+		runId: "lg-run-2",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		startedAt: clock().toISOString(),
+	});
+	records.runs.create({
+		graphId: "agent",
+		name: "r3",
+		threadId: "t2",
+		runId: "lg-run-3",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		startedAt: clock().toISOString(),
+	});
+	const pid = process.pid;
+	writeFileSync(
+		file(pid),
+		`${[
+			`{"t":1,"pid":${pid},"type":"status","phase":"load","cwd":"x"}`,
+			...callLines(pid, 1, NOW - 300, tagsOf("think")),
+			...callLines(pid, 2, NOW - 200, tagsOf("think", { run_id: "lg-run-2" })),
+			...callLines(pid, 3, NOW - 100, tagsOf("think", { run_id: "lg-run-3" })),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	return { ...folderOf, context, first, pid };
+}
+
+test("purge <graph>/<run> deletes that run's captured calls and its lines in the capture file, the process's file kept", async () => {
+	const { records, intake, file, context, pid } = threadsWithCaptures();
+	expect(records.captured.count()).toBe(3);
+	const purged = await purgeVerb(context, purgeRequest(["agent/r1"]));
+	expect(purged.exit).toBe(EXIT.done);
+	expect(purged.text).toContain("purged 1 captured call of agent/r1");
+	expect(records.captured.count()).toBe(2);
+	const kept = readFileSync(file(pid), "utf8");
+	expect(kept).not.toContain(`"id":"${pid}-1"`);
+	expect(kept).toContain(`"id":"${pid}-2"`);
+	expect(kept).toContain('"phase":"load"');
+	// read again, the purged call does not come back, and the others are not doubled
+	expect(Calls.captured.readNow(records, intake)).toBe(0);
+	expect(records.captured.count()).toBe(2);
+	const again = await purgeVerb(context, purgeRequest(["agent/r1"]));
+	expect(again.exit).toBe(EXIT.done);
+	expect(again.text).toBe("nothing captured for agent/r1");
+});
+
+test("purge <graph>/thread:<id> deletes the captured calls of every run of the thread; @last names the graph's newest run", async () => {
+	const { records, context } = threadsWithCaptures();
+	const thread = await purgeVerb(context, purgeRequest(["agent/thread:t1"]));
+	expect(thread.text).toContain("purged 2 captured calls of agent/thread:t1");
+	expect(records.captured.count()).toBe(1);
+	const last = await purgeVerb(context, purgeRequest(["agent/@last"]));
+	expect(last.text).toContain("purged 1 captured call of agent/");
+	expect(records.captured.count()).toBe(0);
+});
+
+test("purge refuses an unknown run or thread, and a target with --all, with exit 2", async () => {
+	const { context, records } = threadsWithCaptures();
+	for (const target of ["agent/r9", "agent/thread:nope", "nope/r1"]) {
+		const unknown = await purgeVerb(context, purgeRequest([target]));
+		expect(unknown.exit).toBe(EXIT.refused);
+	}
+	const both = await purgeVerb(
+		context,
+		purgeRequest(["agent/r1"], { all: true }),
+	);
+	expect(both.exit).toBe(EXIT.refused);
+	expect(both.text).toContain("--all takes no target");
+	expect(records.captured.count()).toBe(3);
 });

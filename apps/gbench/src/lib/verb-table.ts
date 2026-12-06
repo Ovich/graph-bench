@@ -290,9 +290,10 @@ const verbTable: VerbEntry[] = [
 		verb: "purge",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench purge [<graph_id>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
+			"gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
 			"  <graph_id>   only that graph's captured calls",
-			"  --all   every record of this folder (runs, calls, labs, experiments, captured calls); the attached servers stay",
+			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them",
+			"  --all   every record of this folder (runs, calls, labs, experiments, captured calls); the attached servers stay; takes no target",
 		].join("\n"),
 		flags: { all: "switch" },
 		answeredBy: "purge",

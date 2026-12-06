@@ -4,6 +4,7 @@ import type { Records } from "../records";
 
 type InstanceContext = VerbContext<Records>;
 
+import { addressedRunsOf } from "./addressed-runs";
 import { folderRunsOf } from "./folder-runs";
 
 export { showVerb } from "./run-show";
@@ -19,4 +20,9 @@ function rejoinRunning(context: InstanceContext): void {
 	folderRunsOf(context).rejoinRunning();
 }
 
-export const Runs = { observe, rejoinRunning };
+export const Runs = {
+	observe,
+	rejoinRunning,
+	/** The runs an address names, for a verb acting on their records: a run, or every run of a thread. */
+	addressed: addressedRunsOf,
+};
