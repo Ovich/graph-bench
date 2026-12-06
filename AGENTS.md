@@ -36,6 +36,10 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
 2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, stream) and `packages/anthropic` in Anthropic's (Messages API, message, usage), naming nothing of graph-bench's surfaces; `packages/anthropic` imports nothing of the workspace; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.
 3. **MUST NOT couple graph-bench to the project it attaches to: nothing in the workspace imports `examples/`, and the examples import nothing of the repository.** graph-bench attaches by URL and the Agent Server's API and streams, as LangGraph Studio does; an example that leans on our code proves nothing about a stranger's project.
 
+## Deciding what to build
+
+0. **MUST NOT build a feature before real work with the released version calls for it: fix and simplify what blocks real use; design new capability only from what real use and its data show.** A feature designed ahead of use is a guess, and a guess shipped becomes something to maintain. Real work on a real project (the first is JOBAPP) comes first; its experiments and their data decide what is redesigned next. A design made early (a prototype, a plan) is parked as a reference, not built. The person, 2026-12-06.
+
 ## Making things
 
 4. **MUST scaffold every project, package and tool with its own CLI (`bun init`, `bun init --react`, `bunx @biomejs/biome init`, `bunx create-playwright`, `langgraph new`), reading its `--help` first, then adjust; never hand-write a scaffold.** A hand-made scaffold drifts from what the tool's makers maintain. Plan `grounding#D8`.

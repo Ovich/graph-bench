@@ -43,6 +43,9 @@ It turns improvement into a disciplined loop:
 
 ## Direction
 
+The product grows from use, not from anticipation: each stage starts when real work on the released version shows what it needs, and its design follows that evidence.
+
+
 Each stage answers one question: what stands between the next team and value?
 
 1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. *(Released as 0.1.0.)*
