@@ -176,7 +176,7 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 		);
 		const instance = instanceOf.get(checkpoint.namespace);
 		const stepRef = checkpoint.namespace
-			? `state@${rootStep}${nested.join("")}@${subgraphStepText(checkpoint.step)}${instance ? `#${instance}` : ""}`
+			? `state@${rootStep}${nested.join("")}@${subgraphStepText(checkpoint)}${instance ? `#${instance}` : ""}`
 			: `state@${checkpoint.step}`;
 		const followed =
 			(checkpoint.parentId ? byId.get(checkpoint.parentId) : undefined) ??
@@ -188,10 +188,12 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 	});
 }
 
-/** LangGraph's step of a subgraph's input checkpoint, addressed `@input` (graph-bench-field-fixes-2#D3, #D10). */
-const SUBGRAPH_INPUT_STEP = -1;
-const subgraphStepText = (step: number) =>
-	step === SUBGRAPH_INPUT_STEP ? "input" : String(step);
+/**
+ * A subgraph's input checkpoint is addressed `@input` (graph-bench-field-fixes-2#D3, #D10): LangGraph's step −1 on
+ * the first run, a later step on a thread's next turns; its source says which it is.
+ */
+const subgraphStepText = (checkpoint: CheckpointState) =>
+	checkpoint.source === "input" ? "input" : String(checkpoint.step);
 
 /** A typed step address with `@-1` in a namespace read as `@input` (graph-bench-field-fixes-2#D10). */
 export function canonicalStepRef(stepRef: string): string {
@@ -375,8 +377,7 @@ function subgraphChannelsChangedBy(
 		const own = ordered.filter((each) => each.namespace === namespace);
 		// what the subgraph received: its first step past the input checkpoint, the parent's values applied
 		const first =
-			(own.find((each) => each.step > SUBGRAPH_INPUT_STEP) ?? own[0])?.values ??
-			{};
+			(own.find((each) => each.source !== "input") ?? own[0])?.values ?? {};
 		const last = own.at(-1)?.values ?? {};
 		const parentNamespace = namespace.split("|").slice(0, -1).join("|");
 		const startsAt = ordered.findIndex((each) => each.namespace === namespace);
