@@ -127,6 +127,7 @@ export function GraphScreen(props: {
 							opened={calls.opened}
 							openedNumber={props.shown.openedCall}
 							following={props.following}
+							capture={props.shown.serverCapture}
 							onOpenLab={props.onOpenLab}
 							onOpen={props.onOpenCall}
 							onOpenClient={props.onOpenClient}

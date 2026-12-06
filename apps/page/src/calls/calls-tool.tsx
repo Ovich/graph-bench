@@ -9,6 +9,7 @@ import {
 	missingCostWordsOf,
 	noCallWordsOf,
 	type RunDetail,
+	type ServerCaptureState,
 } from "@graph-bench/contracts";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { countOf } from "../lib/amount-words";
@@ -17,6 +18,7 @@ import { DevRow, DevTool, matchesFilter } from "../lib/dev-tool";
 import { KindChips } from "../lib/kind-chips";
 import { localTimeOf } from "../lib/local-time";
 import { CallView } from "./call-view";
+import { callsCaptureNoteOf } from "./calls-capture-note";
 import { OutcomeTag } from "./outcome-tag";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
@@ -55,6 +57,8 @@ export function CallsTool(props: {
 	/** The opened call's address part, `0002`. */
 	openedNumber?: string;
 	following: boolean;
+	/** The capture hook's state in the run's server: what the footer says of calls it cannot see. */
+	capture?: ServerCaptureState;
 	onOpen: (callNumber: string | undefined) => void;
 	/** Opens one of the call's labs on the Experiments screen (call-labs#D27). */
 	onOpenLab?: (name: string) => void;
@@ -208,7 +212,10 @@ export function CallsTool(props: {
 										</button>
 									</>
 								)}{" "}
-								· calls made outside LangChain are not seen
+								·{" "}
+								<span data-testid="calls-capture-note">
+									{callsCaptureNoteOf(props.capture)}
+								</span>
 							</div>
 						</div>
 					);

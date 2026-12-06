@@ -88,6 +88,9 @@ export function useShownGraph(options: {
 	return {
 		shownGraph,
 		serverUrl,
+		serverCapture: graphId
+			? serverOf(options.lastState, graphId)?.capture
+			: undefined,
 		view,
 		shownRun,
 		runName,
