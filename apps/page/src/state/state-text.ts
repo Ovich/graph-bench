@@ -1,3 +1,5 @@
+import type { ChannelWrite } from "@graph-bench/contracts";
+
 // The State tool's words and read paths, shared by its modes.
 
 export const statePathOf = (graphId: string, runName: string) =>
@@ -19,3 +21,11 @@ export const matchesFilter = (filter: string, ...texts: string[]) => {
 	const wanted = filter.trim().toLowerCase();
 	return !wanted || texts.some((text) => text.toLowerCase().includes(wanted));
 };
+
+/** A channel's log as the page lists it: each write (one address) once, in thread order then step order (US3, D4). */
+export function eachWriteOnce(writes: ChannelWrite[]): ChannelWrite[] {
+	const seen = new Set<string>();
+	return writes
+		.filter((write) => !seen.has(write.address) && seen.add(write.address))
+		.sort((left, right) => left.turn - right.turn || left.step - right.step);
+}

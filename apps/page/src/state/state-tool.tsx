@@ -2,8 +2,9 @@
 // (snapshot · changes · thread, the address, the `/` filter, the keys) over the mode's rows; every value from
 // `/api/state` (`State.view`, `State.snapshot`, `State.channelLog`).
 import type { RunStateView } from "@graph-bench/contracts";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { copyText } from "../lib/json-viewer";
+import { isTextField } from "../lib/text-field";
 import { useReadJson } from "../lib/use-read-json";
 import { ChangesMode } from "./changes";
 import { type OpenedDrawer, StateDrawer } from "./state-drawers";
@@ -13,11 +14,17 @@ import { statePathOf, usd } from "./state-text";
 import { ThreadMode } from "./state-thread";
 import "./state-tool.css";
 
+/** The mode the person chose on a thread: kept while another run of it is read, so opening a run keeps Changes. */
+type ChosenMode = { thread: string; mode: StateMode };
+
 export function StateTool(props: {
 	graphId: string;
 	runName: string;
 	liveSeq: number;
+	/** show a run of the graph in the page: the address and the run picker follow (US3, US5) */
+	onOpenRun: (run: string) => void;
 }) {
+	const [chosen, setChosen] = useState<ChosenMode>();
 	const reading = useReadJson<RunStateView>(
 		statePathOf(props.graphId, props.runName),
 		props.liveSeq,
@@ -46,9 +53,18 @@ export function StateTool(props: {
 			key={`${props.graphId}/${props.runName}`}
 			view={reading.value}
 			liveSeq={props.liveSeq}
+			mode={
+				chosen?.thread === threadKeyOf(reading.value)
+					? chosen.mode
+					: defaultModeOf(reading.value.runs.length)
+			}
+			onMode={(mode) => setChosen({ thread: threadKeyOf(reading.value), mode })}
+			onOpenRun={props.onOpenRun}
 		/>
 	);
 }
+
+const threadKeyOf = (view: RunStateView) => `${view.graphId}/${view.threadId}`;
 
 /** The rows the keys move over: every `[data-row]` shown. */
 const rowsIn = (root: HTMLElement) =>
@@ -56,20 +72,40 @@ const rowsIn = (root: HTMLElement) =>
 		(row) => row.offsetParent !== null,
 	);
 
-function StateModes(props: { view: RunStateView; liveSeq: number }) {
-	const { view } = props;
-	const [mode, setMode] = useState<StateMode>(defaultModeOf(view.runs.length));
-	const [shownRun, setShownRun] = useState(view.run);
+function StateModes(props: {
+	view: RunStateView;
+	liveSeq: number;
+	mode: StateMode;
+	onMode: (mode: StateMode) => void;
+	onOpenRun: (run: string) => void;
+}) {
+	const { view, mode } = props;
 	const [filter, setFilter] = useState("");
 	const [opened, setOpened] = useState<OpenedDrawer | null>(null);
 	const root = useRef<HTMLDivElement>(null);
 	const filterField = useRef<HTMLInputElement>(null);
+	// `/` is the State filter's while the tool is shown, wherever the focus is: before the page's address field (US1, US5)
+	useEffect(() => {
+		const onSlash = (event: KeyboardEvent) => {
+			if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey)
+				return;
+			if (
+				isTextField(event.target) ||
+				event.target instanceof HTMLSelectElement
+			)
+				return;
+			event.preventDefault();
+			filterField.current?.focus();
+		};
+		window.addEventListener("keydown", onSlash, true);
+		return () => window.removeEventListener("keydown", onSlash, true);
+	}, []);
 	const run =
-		view.runs.find((each) => each.run === shownRun) ?? view.runs.at(-1);
+		view.runs.find((each) => each.run === view.run) ?? view.runs.at(-1);
 	if (!run) return null;
 	const openRun = (name: string) => {
-		setShownRun(name);
-		setMode("changes");
+		props.onMode("changes");
+		props.onOpenRun(name);
 	};
 	const context =
 		mode === "thread"
@@ -144,7 +180,7 @@ function StateModes(props: { view: RunStateView; liveSeq: number }) {
 							role="tab"
 							aria-selected={mode === each}
 							className={mode === each ? "on" : ""}
-							onClick={() => setMode(each)}
+							onClick={() => props.onMode(each)}
 						>
 							{each}
 						</button>

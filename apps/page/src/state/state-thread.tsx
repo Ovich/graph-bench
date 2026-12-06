@@ -11,7 +11,14 @@ import { useState } from "react";
 import { copyText, JsonViewer } from "../lib/json-viewer";
 import { useReadJson } from "../lib/use-read-json";
 import { StateRow } from "./state-row";
-import { clock, matchesFilter, seconds, statePathOf, usd } from "./state-text";
+import {
+	clock,
+	eachWriteOnce,
+	matchesFilter,
+	seconds,
+	statePathOf,
+	usd,
+} from "./state-text";
 
 const INPUT_CHARS = 90;
 const OTHER_TITLE = "not read by a model call, not an output";
@@ -67,7 +74,7 @@ export function ThreadMode(props: {
 	const runs = view.runs.filter((run) =>
 		matchesFilter(
 			props.filter,
-			`r${run.turn}`,
+			run.run,
 			inputLineOf(run),
 			...run.ranked.map((change) => change.channel),
 		),
@@ -96,10 +103,10 @@ export function ThreadMode(props: {
 						key={run.run}
 						className={`st-drow tl${run.run === props.shownRun ? " cur" : ""}`}
 						address={run.address}
-						title={`open run ${run.turn} in changes`}
+						title={`open run ${run.run} in changes`}
 						onOpen={() => props.onOpenRun(run.run)}
 					>
-						<code className="st-k">r{run.turn}</code>
+						<code className="st-k">{run.run}</code>
 						<code className="f">{clock(run.startedAt)}</code>
 						<span className="st-v">{inputLineOf(run)}</span>
 						<ChangedBadges run={run} onChannel={(each) => setChannel(each)} />
@@ -193,7 +200,8 @@ function ChannelLog(props: {
 		return (
 			<div className="f">the log could not be read ({reading.problem})</div>
 		);
-	const writes = reading.value.filter((write) =>
+	const logged = eachWriteOnce(reading.value);
+	const writes = logged.filter((write) =>
 		matchesFilter(
 			props.filter,
 			write.address,
@@ -202,7 +210,7 @@ function ChannelLog(props: {
 		),
 	);
 	const laterRuns = new Set(
-		reading.value.filter((write) => write.turn > 1).map((write) => write.run),
+		logged.filter((write) => write.turn > 1).map((write) => write.run),
 	);
 	return (
 		<>
@@ -233,7 +241,7 @@ function ChannelLog(props: {
 							onOpen={toggle}
 						>
 							<span className="st-car">{open ? "▾" : "▸"}</span>
-							<code className="st-k">r{write.turn}</code>
+							<code className="st-k">{write.run}</code>
 							<span className="st-w">
 								{write.writer ?? "?"} @{write.step}
 							</span>
@@ -254,7 +262,7 @@ function ChannelLog(props: {
 								<button
 									type="button"
 									className="st-go"
-									title={`open run ${write.turn}'s diff of ${channel}`}
+									title={`open ${write.run}'s diff of ${channel}`}
 									onClick={() => props.onOpenRun(write.run)}
 								>
 									diff ›

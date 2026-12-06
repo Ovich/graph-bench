@@ -197,6 +197,7 @@ export function AppShell() {
 						following={page.following}
 						tool={tool}
 						onOpenLab={openLab}
+						onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
 						onOpenCall={(call) =>
 							shown.shownRun &&
 							show({
