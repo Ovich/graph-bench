@@ -15,8 +15,8 @@ graph-bench is an independent project, not affiliated with or endorsed by LangCh
 Pin the version you checked: run the bench at an exact release, never at "latest". With Node ≥ 18, nothing else to install:
 
 ```sh
-npx -y graph-bench@x.y.z --version     # x.y.z: a version from the GitHub releases
-npm install --global graph-bench@x.y.z # then: gbench
+npx -y graph-bench@0.1.6 --version
+npm install --global graph-bench@0.1.6   # then: gbench
 ```
 
 npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
@@ -41,14 +41,14 @@ To build the tarballs from a checkout instead, see [Building from source](#build
 By default the bench records nothing of your model calls: it reads what the Agent Server's API and streams give, which never carry a call's tools, `tool_choice`, thinking or effort. **Capture** is the opt-in that adds the exact calls. It is off until you run `gbench capture on` in your project's folder, which shows what it will write and asks yes or no first.
 
 - **What is captured**: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, node and task each belongs to.
-- **How**: a small hook (a Node `--import` file, or a Python `.pth` file in the project's virtual environment) loaded into the Agent Server's own process. It is inert unless the variable `GBENCH_CAPTURE_DIR` is set in that process, which `gbench capture on` writes into the server's env file: so it covers the server you start with that file and the child processes that inherit the variable, and nothing else on your machine.
+- **How**: a small hook (a Node `--import` file, or a Python `.pth` file in the project's virtual environment) loaded into the Agent Server's own process. It is inert unless the variable `GBENCH_CAPTURE_DIR` is set in that process (the Python `.pth` file is read by every process of that virtual environment, tests and a REPL included, but the hook then decides when the HTTP library is imported, and does nothing while the variable is unset), which `gbench capture on` writes into the server's env file: so it covers the server you start with that file and the child processes that inherit the variable, and nothing else on your machine.
 - **Where**: JSON lines under `~/.graph-bench/projects/<hash>/capture/`, then into the folder's records in `~/.graph-bench/projects/<hash>/records.sqlite`, on this machine.
 - **What is redacted**: every request and response header outside this list has its value replaced by `[redacted]` before anything is written, so an API key in a header never reaches a file: `content-type`, `content-length`, `accept`, `accept-encoding`, `anthropic-version`, `anthropic-beta`, `user-agent`, `x-stainless-*`, and on a response `content-encoding`, `request-id`. **Bodies are not redacted**: whatever your prompts contain, they are stored as sent.
 - **Which calls**: those to `api.anthropic.com`, or to any host at a path ending in `/v1/messages`. Calls made by a client the hook cannot see (for example Python's `requests`, `aiohttp` or `urllib`) are not captured; `gbench doctor` says `bypass` when it sees one.
-- **Retention**: 7 days by default (`gbench capture --retention <days>`); older calls are deleted when the bench's instance starts.
+- **Retention**: 7 days by default (`gbench capture --retention <days>`); older calls, and capture files wholly older, are deleted when the bench's instance starts.
 - **It never leaves this machine**: the hook makes no network call and sends no telemetry; the bench's instance listens on `127.0.0.1` only.
 - **Development servers only**: the hook does nothing when `CI` is set, and `gbench capture on` refuses then. Never turn it on for a deployed server.
-- **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls, `gbench purge <graph_id>` one graph's, `gbench purge --all` every record of the folder.
+- **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls and the raw capture files of servers that have ended, `gbench purge <graph_id>` one graph's (a file that also holds other graphs' calls, or one a running server still writes, is left and named), `gbench purge --all` every record of the folder and its lab folders. Each says what it removed.
 
 `gbench capture --dry-run` runs the hook's own redaction on a request carrying a made-up API key and prints the record as it would be stored; `gbench doctor` prints, per attached server, whether capture is `active`, `loaded, no model call yet`, `bypass: <reason>` or `off`, and `key redacted: yes` from the same self-test.
 
