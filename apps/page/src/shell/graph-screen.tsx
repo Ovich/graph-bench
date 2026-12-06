@@ -15,7 +15,8 @@ import {
 } from "../runs";
 import { StateTool } from "../state";
 import type { PageTool } from "./page-tools";
-import { stateWords } from "./serving-state-words";
+import { graphBannerOf } from "./serving-state-words";
+import { useRunChannelsChanged } from "./use-run-channels";
 import type { ShownGraph } from "./use-shown-graph";
 
 export function GraphScreen(props: {
@@ -38,16 +39,21 @@ export function GraphScreen(props: {
 	const { shownGraph, shownRun, calls, view, failedCalls, runReading } =
 		props.shown;
 	const { graphId, tool, liveSeq } = props;
+	const channelsChanged = useRunChannelsChanged(
+		graphId,
+		shownRun?.name,
+		liveSeq,
+	);
 	// Until the place's run arrives, a skeleton: never the previous run's numbers under the new address (experience-fixes#D13).
 	const strip = shownRun ? (
-		<SummaryStrip run={shownRun} failedCalls={failedCalls} />
+		<SummaryStrip
+			run={shownRun}
+			failedCalls={failedCalls}
+			channelsChanged={channelsChanged}
+		/>
 	) : (
 		runReading && <SummaryStripSkeleton />
 	);
-	const onThread = shownRun
-		? props.shown.view.runs.filter((run) => run.threadId === shownRun.threadId)
-				.length
-		: 0;
 	const noRunOf = (shownTool: PageTool) =>
 		runReading ? (
 			<RunReading />
@@ -58,21 +64,27 @@ export function GraphScreen(props: {
 				tool={shownTool}
 			/>
 		);
+	const banner = graphBannerOf({
+		graphId,
+		state: shownGraph?.state ?? "up",
+		url: props.shown.serverUrl,
+		since: shownGraph?.since,
+	});
 	return (
 		<>
 			{shownGraph?.state !== undefined && shownGraph.state !== "up" && (
 				<div
-					className="banner"
+					className={banner.isError ? "banner err" : "banner"}
 					data-testid="graph-state-banner"
 					data-component={bannerNameOf(shownGraph.state)}
 				>
-					{stateWords(shownGraph.state, props.shown.serverUrl)}
+					{banner.words}
 				</div>
 			)}
 			{shownRun && <RunFailedBanner run={shownRun} calls={calls.rows} />}
 			{/* The Graph tool holds the strip in its own right pane, above Tasks (prototype v17). */}
-			{/* A thread of several runs shows its totals in State, not the run's strip (V2-1, prototype p-threads 1). */}
-			{tool !== "graph" && !(tool === "state" && onThread > 1) && strip}
+			{/* The strip is on every other tool, State included (one-design v2-F2). */}
+			{tool !== "graph" && strip}
 			<ShownTool
 				tool={tool}
 				client={

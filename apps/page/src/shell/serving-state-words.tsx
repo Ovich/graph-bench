@@ -1,6 +1,7 @@
 // A server's or a graph's state in words (see-graph#D12), as the sidebar and the graph's banner say it.
 import type { GraphServingState } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
+import { localTimeOf } from "../lib/local-time";
 
 export function stateWords(state: GraphServingState, url: string): ReactNode {
 	switch (state) {
@@ -25,5 +26,41 @@ export function stateWords(state: GraphServingState, url: string): ReactNode {
 			);
 		case "gone":
 			return `not served by ${url} any more`;
+	}
+}
+
+/** The banner a graph's state puts over its screen, as the prototype words it (one-design v2-F4, F5): its text, and whether it is an error. */
+export function graphBannerOf(graph: {
+	graphId: string;
+	state: GraphServingState;
+	url: string;
+	since?: string;
+}): { words: ReactNode; isError: boolean } {
+	switch (graph.state) {
+		case "cant-reach":
+			return {
+				isError: true,
+				words: (
+					<>
+						{graph.url} can't be reached
+						{graph.since ? ` since ${localTimeOf(graph.since)}` : ""} · what you
+						see is the history the bench stored · when it is back on another
+						URL: <b>gbench attach &lt;url&gt;</b>
+					</>
+				),
+			};
+		case "gone":
+			return {
+				isError: false,
+				words: (
+					<>
+						<b>{graph.graphId}</b> is no longer served at its URL · its history
+						is kept ·{" "}
+						<code className="whole">gbench doctor --url {graph.url}</code>
+					</>
+				),
+			};
+		default:
+			return { isError: false, words: stateWords(graph.state, graph.url) };
 	}
 }

@@ -7,6 +7,7 @@ const runOf = (threadStatus?: string): RunDetail =>
 	({
 		graphId: "review_js",
 		name: "review",
+		threadId: "thread-0123456789",
 		status: "success",
 		threadStatus,
 		startedBy: "graph-bench",
@@ -21,6 +22,7 @@ test("a thread stopped at an interrupt shows the interrupt pill beside the run's
 		<SummaryStrip run={runOf("interrupted")} />,
 	);
 	expect(markup).toContain('data-component="interrupt-pill"');
+	expect(markup).toContain("thread interrupted");
 	expect(markup).toContain('data-component="run-header"');
 });
 
