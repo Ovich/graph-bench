@@ -14,6 +14,7 @@ import { DenseDollars } from "../lib/dense-dollars";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { useRowKeys } from "../lib/row-keys";
 import { CallView } from "./call-view";
+import { CaptureTag } from "./capture-tag";
 import { OutcomeTag } from "./outcome-tag";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
@@ -325,6 +326,7 @@ function RowTags(props: { row: CallRow }) {
 		case "model":
 			return (
 				<>
+					<CaptureTag capture={row.capture} onRow />
 					<OutcomeTag call={row} onRow />
 					{row.tags.map((tag) => (
 						<span key={tag} className="tg tool">
