@@ -1,4 +1,6 @@
 // The captured runs of graph-bench-state#D26 read as `StateSource`, as the records will hold them.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type {
 	CheckpointState,
 	RunOnThread,
@@ -124,4 +126,14 @@ export function capturedSource(runs: CapturedRun[]): StateSource {
 				: undefined;
 		},
 	};
+}
+
+/** The large-state fixture (graph-bench-large-state#D9): five runs on one `application` thread, ≈60 channels. */
+export function largeStateRuns(): CapturedRun[] {
+	return JSON.parse(
+		readFileSync(
+			join(import.meta.dir, "fixtures", "application.large.json"),
+			"utf8",
+		),
+	) as CapturedRun[];
 }
