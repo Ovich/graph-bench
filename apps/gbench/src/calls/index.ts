@@ -20,6 +20,10 @@ import {
 	requestOf,
 	rowsOf,
 } from "./call-views";
+import { CaptureIntake } from "./capture-intake";
+import { purgeCapturedAll, purgeCapturedOfGraph } from "./capture-purge";
+import { joinedCallsOf } from "./captured-join";
+import { capturedReplyOf } from "./captured-reply";
 import { callsFromState } from "./state-calls";
 
 export type { CallsPart, RunOutcome } from "./call-fold";
@@ -78,7 +82,22 @@ function show(
 	return showCallForm(context, run, part, { ...options, facts });
 }
 
+export type { CapturedCall, JoinedCall } from "./captured-join";
+
 export const Calls = {
+	/** The model calls the capture hook saw (capture-hook#D6, #D8, #D14); the readers of P2 use `of` and `replyOf`. */
+	captured: {
+		/** Starts reading the folder's capture files (retention applied first), every second until stopped. */
+		startIntake: CaptureIntake.start,
+		/** One read of the capture files now. */
+		readNow: CaptureIntake.readNow,
+		/** A run's model calls: the stream's each with its captured call, then the captured calls no stream call matches (`seen by the hook only`). */
+		of: joinedCallsOf,
+		/** A captured call's response as the message it carries. */
+		replyOf: capturedReplyOf,
+		purgeAll: purgeCapturedAll,
+		purgeOfGraph: purgeCapturedOfGraph,
+	},
 	follow,
 	fromState: (context: CallsContext, run: CallsRun, server: ServerConnection) =>
 		callsFromState(context, run, server),

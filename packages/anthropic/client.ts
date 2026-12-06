@@ -299,3 +299,59 @@ async function sent(
 }
 
 export const AnthropicClient = { send };
+
+/** A message the bench holds the bytes of (a captured call's response), assembled as a send assembles its own. */
+export type ReadMessage = {
+	/** The message (`content`, `stop_reason`, …), when the bytes held one. */
+	message?: unknown;
+	/** The message's usage: `message_start`'s, updated by `message_delta`'s. */
+	usage?: unknown;
+	error?: { type: string; message: string };
+};
+
+/** Reads response bytes, already decompressed: a server-sent event stream as a send reads it, or a plain JSON message or error. */
+async function readMessage(
+	bytes: Uint8Array,
+	contentType: string,
+): Promise<ReadMessage> {
+	if (!contentType.includes("text/event-stream")) return plainMessage(bytes);
+	const streamed = new StreamedMessage();
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(bytes);
+			controller.close();
+		},
+	});
+	for await (const event of eventsOf(body, () => undefined))
+		streamed.apply(event);
+	const error =
+		streamed.error ??
+		(streamed.stopped
+			? undefined
+			: {
+					type: "connection_error",
+					message: "the stream ended before message_stop",
+				});
+	return {
+		...(streamed.message
+			? { message: streamed.message, usage: streamed.message.usage }
+			: {}),
+		...(error ? { error } : {}),
+	};
+}
+
+function plainMessage(bytes: Uint8Array): ReadMessage {
+	let parsed: unknown = null;
+	try {
+		parsed = JSON.parse(new TextDecoder().decode(bytes));
+	} catch {
+		return {
+			error: { type: "api_error", message: "the response is not JSON" },
+		};
+	}
+	if (isFields(parsed) && parsed.type === "error")
+		return { error: errorOf(parsed, "the API answered an error") };
+	return isFields(parsed) ? { message: parsed, usage: parsed.usage } : {};
+}
+
+export const AnthropicMessages = { read: readMessage };

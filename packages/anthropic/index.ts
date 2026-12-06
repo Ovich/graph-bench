@@ -3,5 +3,11 @@
 // come from the caller with each send (experience-fixes#D25), never read from the environment here, never stored,
 // printed or logged. No SDK: the wire is small and read here.
 
-export { type Answer, AnthropicClient, type SendOptions } from "./client";
+export {
+	type Answer,
+	AnthropicClient,
+	AnthropicMessages,
+	type ReadMessage,
+	type SendOptions,
+} from "./client";
 export { STREAM_IDLE_LIMIT_MS } from "./consts";

@@ -1,0 +1,142 @@
+// The capture hook's files into the records (capture-hook#D6, #D14, #D24): the instance reads each `<pid>.jsonl` of its
+// folder's capture folder from where it stopped, keeps each complete call, drops what is older than the retention.
+import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+import { join } from "node:path";
+import type { Records } from "../records";
+import { CaptureCallsFold } from "./capture-calls-fold";
+import { retentionDaysOf } from "./capture-retention";
+import {
+	CAPTURE_INTAKE_EVERY_MS,
+	CAPTURE_RETENTION_DAYS_DEFAULT,
+} from "./consts";
+
+const NEWLINE = 0x0a;
+
+/** The process the file is named for is no longer running. */
+function pidIsGone(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return false;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "ESRCH";
+	}
+}
+
+export interface CaptureIntakeOptions {
+	/** The capture folder the hook was told (`GBENCH_CAPTURE_DIR`). */
+	folder: string;
+	clock: () => Date;
+	/** Whether a pid still runs; the process's own check by default, injected by a test. */
+	isGone?: (pid: number) => boolean;
+}
+
+/** One file's read since its recorded offset: the bytes, and where each complete line begins. */
+function newLinesOf(path: string, from: number) {
+	const size = statSync(path).size;
+	const start = size < from ? 0 : from;
+	const bytes = Buffer.alloc(size - start);
+	const descriptor = openSync(path, "r");
+	try {
+		readSync(descriptor, bytes, 0, bytes.length, start);
+	} finally {
+		closeSync(descriptor);
+	}
+	const lines: { text: string; at: number }[] = [];
+	let lineStart = 0;
+	for (let at = 0; at < bytes.length; at++) {
+		if (bytes[at] !== NEWLINE) continue;
+		lines.push({
+			text: bytes.subarray(lineStart, at).toString("utf8"),
+			at: start + lineStart,
+		});
+		lineStart = at + 1;
+	}
+	return { lines, start, endOfCompleteLines: start + lineStart };
+}
+
+/** Reads the folder's files once; returns how many calls were kept. */
+function readCaptureFiles(
+	records: Records,
+	options: CaptureIntakeOptions,
+): number {
+	let files: string[];
+	try {
+		files = readdirSync(options.folder).filter((name) =>
+			name.endsWith(".jsonl"),
+		);
+	} catch {
+		return 0;
+	}
+	const cutoff = new Date(
+		options.clock().getTime() -
+			retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT) *
+				86_400_000,
+	).toISOString();
+	let kept = 0;
+	for (const name of files) {
+		const path = join(options.folder, name);
+		const held = records.captured.fileOffset(name);
+		let read: ReturnType<typeof newLinesOf>;
+		try {
+			read = newLinesOf(path, held);
+		} catch {
+			continue;
+		}
+		// every read starts from the file's settled byte, so a call still open is folded again from its `start`
+		const fold = new CaptureCallsFold();
+		const keep = (call: Parameters<Records["captured"]["add"]>[0]) => {
+			if (call.startedAt >= cutoff && records.captured.add(call)) kept++;
+		};
+		for (const line of read.lines) {
+			let parsed: unknown;
+			try {
+				parsed = JSON.parse(line.text);
+			} catch {
+				continue;
+			}
+			const complete = fold.take(parsed, line.at);
+			if (complete) keep(complete);
+		}
+		const pid = Number.parseInt(name, 10);
+		const gone = Number.isInteger(pid) && (options.isGone ?? pidIsGone)(pid);
+		for (const incomplete of fold.endedCalls(gone)) keep(incomplete);
+		records.captured.setFileOffset(
+			name,
+			fold.settledBefore(read.endOfCompleteLines),
+		);
+	}
+	return kept;
+}
+
+/** Retention at the instance's start (capture-hook#D14): what is older than the folder's days is deleted. */
+function applyRetention(
+	records: Records,
+	options: CaptureIntakeOptions,
+): number {
+	const days = retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT);
+	const cutoff = new Date(options.clock().getTime() - days * 86_400_000);
+	return records.captured.removeStartedBefore(cutoff.toISOString());
+}
+
+/** Applies the retention, then reads the capture folder now and every second until stopped. */
+function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
+	applyRetention(records, options);
+	const tick = () => {
+		try {
+			readCaptureFiles(records, options);
+		} catch {
+			// a file the hook is writing, read half: the next tick reads it whole
+		}
+	};
+	tick();
+	const timer = setInterval(tick, CAPTURE_INTAKE_EVERY_MS);
+	return { stop: () => clearInterval(timer), tick };
+}
+
+export const CaptureIntake = {
+	start: startCaptureIntake,
+	/** One read, for the verbs that must see what the hook just wrote. */
+	readNow: (records: Records, options: CaptureIntakeOptions) =>
+		readCaptureFiles(records, options),
+	applyRetention,
+};

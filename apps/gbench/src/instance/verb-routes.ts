@@ -10,6 +10,7 @@ import type {
 } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { resumeVerb, runVerb, showVerb, waitVerb } from "../runs";
+import { purgeVerb } from "./purge-verb";
 
 /** The context and handler of this instance's verbs: lib/'s, fixed with the folder's records. */
 export type InstanceContext = VerbContext<Records>;
@@ -26,4 +27,5 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	resend: resendVerb,
 	experiment: experimentVerb,
 	verdict: verdictVerb,
+	purge: purgeVerb,
 };

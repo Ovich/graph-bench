@@ -10,6 +10,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { Records, RecordsTooNew } from "../records";
@@ -359,7 +360,12 @@ export function serveInstance(canonical: string): void {
 		authHeader: process.env[AUTH_ENV] || undefined,
 		records: Records.open(canonical, { clock }),
 	};
+	const captureIntake = Calls.captured.startIntake(verbContext.records, {
+		folder: verbContext.records.project.captureFolder,
+		clock,
+	});
 	const stopServing = () => {
+		captureIntake.stop();
 		lifetime.stop();
 		watch.stop();
 		server.stop(true);

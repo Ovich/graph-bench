@@ -275,6 +275,17 @@ const verbTable: VerbEntry[] = [
 		flags: { agreed: "text", by: "text" },
 		answeredBy: "verdict",
 	},
+	{
+		verb: "purge",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench purge [<graph_id>] [--all]   delete the model calls the capture hook recorded, and say what was removed",
+			"  <graph_id>   only that graph's captured calls",
+			"  --all   every record of this folder (runs, calls, labs, experiments, captured calls); the attached servers stay",
+		].join("\n"),
+		flags: { all: "switch" },
+		answeredBy: "purge",
+	},
 ];
 
 /** What people type for a flag of the bare verb, as a verb (v3-F8). */

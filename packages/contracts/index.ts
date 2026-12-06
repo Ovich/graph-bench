@@ -13,7 +13,8 @@ export type VerbName =
 	| "lab"
 	| "resend"
 	| "experiment"
-	| "verdict";
+	| "verdict"
+	| "purge";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -26,6 +27,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"resend",
 	"experiment",
 	"verdict",
+	"purge",
 ];
 
 export interface VerbRequest {

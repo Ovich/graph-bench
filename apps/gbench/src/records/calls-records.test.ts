@@ -107,6 +107,6 @@ test("a v1 database opened by the instance is upgraded in place to the current v
 		upgraded
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(5);
+	).toBe(6);
 	upgraded.close();
 });
