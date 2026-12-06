@@ -90,6 +90,7 @@ test("a change names its channel field, else its first key; time is seconds from
 	expect(changeTargetOf({ phase: "x" })).toBe("phase");
 	expect(offsetOf(4.09)).toBe("+4.09s");
 	expect(offsetOf(undefined)).toBe("—");
+	expect(offsetOf(24.09)).not.toBe(offsetOf(4.09));
 });
 
 test("a mismatch says what it looked for, or the old words when it names no channel", () => {

@@ -350,3 +350,27 @@ test("a change from another app matches its channel by normalised name, then by 
 	expect(named?.match).toEqual({ channel: "user_prefs", step: 4 });
 	expect(byNode?.match).toEqual({ channel: "other", step: 5 });
 });
+
+test("rows 20 seconds apart carry different offsets from the run start", () => {
+	const { records } = recordedRun({
+		events: [
+			{ step: 1, value: { kind: "notice", n: 1 } },
+			{ step: 2, value: { kind: "notice", n: 2 } },
+			{ step: 3, value: { kind: "notice", n: 3 } },
+		],
+	});
+	for (const sentMs of [4090, 24090, undefined])
+		records.calls.add(RUN, {
+			kind: "custom",
+			node: "writer",
+			path: ["writer"],
+			step: 0,
+			response: sentMs,
+			...(sentMs === undefined ? {} : { sentMs }),
+			state: "ended",
+			source: "live",
+		});
+	expect(readClient({ records }, RUN)?.out.map((row) => row.atSeconds)).toEqual(
+		[4.09, 24.09, undefined],
+	);
+});

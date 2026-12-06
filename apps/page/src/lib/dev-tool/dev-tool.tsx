@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { copyText } from "../json-viewer";
 import { isTextField } from "../text-field";
 import "./dev-tool.css";
+import { rowStepOf } from "./row-step";
 
 /** The rows the keys move over: every `[data-row]` shown. */
 const rowsIn = (root: HTMLElement) =>
@@ -49,6 +50,31 @@ export function DevTool(props: {
 		window.addEventListener("keydown", onSlash, true);
 		return () => window.removeEventListener("keydown", onSlash, true);
 	}, []);
+	// The first row is in the Tab order, so the rows are reachable with no click first (roving: focus moves by the keys).
+	useEffect(() => {
+		const rows = root.current ? rowsIn(root.current) : [];
+		for (const row of rows) row.tabIndex = row === rows[0] ? 0 : -1;
+	});
+	// With no focus anywhere (the page just opened), the move keys take the first row.
+	useEffect(() => {
+		const onMove = (event: KeyboardEvent) => {
+			if (
+				rowStepOf(event.key) === 0 ||
+				event.ctrlKey ||
+				event.metaKey ||
+				event.altKey ||
+				document.activeElement !== document.body
+			)
+				return;
+			const first = root.current ? rowsIn(root.current)[0] : undefined;
+			if (!first) return;
+			event.preventDefault();
+			first.focus();
+			first.scrollIntoView({ block: "nearest" });
+		};
+		window.addEventListener("keydown", onMove);
+		return () => window.removeEventListener("keydown", onMove);
+	}, []);
 	const onKeyDown = (event: React.KeyboardEvent) => {
 		if (event.ctrlKey || event.metaKey || event.altKey || !root.current) return;
 		const target = event.target as HTMLElement;
@@ -78,18 +104,11 @@ export function DevTool(props: {
 		}
 		const rows = rowsIn(root.current);
 		const at = rows.indexOf(document.activeElement as HTMLElement);
-		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+		const step = rowStepOf(event.key);
+		if (step !== 0) {
 			event.preventDefault();
 			const next =
-				rows[
-					Math.max(
-						0,
-						Math.min(
-							rows.length - 1,
-							at < 0 ? 0 : at + (event.key === "ArrowDown" ? 1 : -1),
-						),
-					)
-				];
+				rows[Math.max(0, Math.min(rows.length - 1, at < 0 ? 0 : at + step))];
 			next?.focus();
 			next?.scrollIntoView({ block: "nearest" });
 			return;
