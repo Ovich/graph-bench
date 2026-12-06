@@ -116,6 +116,7 @@ What an agent works with, in the words the CLI and the page use:
 
 - **run**: one execution of a graph on the Agent Server, addressed `<graph_id>/<run>`: `r<n>`, its label, or `@last` (`research_py/r2`).
 - **call**: one model call inside a run, addressed `<graph_id>/<run>/<call>[:<block>]` (`research_py/r4/0004`); `gbench show <call>` prints its request as one context, block by block, and its answer.
+- **state**: what a run's checkpoints hold, read with `gbench show`: `<graph_id>/<run> --state [--all]` lists the channels the run changed, ranked (`--all` lists every channel); `<graph_id>/<run> --changed <path>` lists every step that changed a path, its writer and the change; `<graph_id>/thread:<id> --channel <c>` lists every write of one channel over a thread's runs, each once.
 - **lab**: a call taken out to experiment on, its request as plain files in a folder of its own (`gbench lab <call> --as <name>`), addressed `lab:<name>`.
 - **variant**: the lab's files as edited, sent with `gbench resend <lab>`, addressed `v:<variant>` (`v:warm-2`), a try `v:<variant>/t:<n>`, an ask `v:<variant>/t:<n>/ask:<k>`.
 - **round**: one send of a variant, its tries, its answers and its cost, read under its variant.
