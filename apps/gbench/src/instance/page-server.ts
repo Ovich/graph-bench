@@ -12,6 +12,7 @@ import { Discovery } from "../discovery";
 import { GBENCH_VERSION } from "../version";
 import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 import { answerVerb } from "./control-api";
+import type { InstanceLifetime } from "./lifetime";
 import {
 	activityResponse,
 	cacheResponse,
@@ -40,6 +41,11 @@ export interface PageServerOptions {
 	verbContext: InstanceContext;
 	/** The start attach a verb waits on before it runs, bounded (experience-fixes#D16, w3-R18); absent, none. */
 	startAttached?: Promise<void>;
+	/** Told of every page's feed and every verb, so the instance ends once unused (graph-bench-connect#D3); absent, none. */
+	lifetime?: Pick<
+		InstanceLifetime,
+		"pageOpened" | "pageClosed" | "verbStarted" | "verbEnded"
+	>;
 	/** Called once the stop route has answered. */
 	onStopAsked: () => void;
 }
@@ -218,7 +224,13 @@ export function servePage(options: PageServerOptions) {
 			),
 			"/api/live": (request, server) => {
 				server.timeout(request, 0);
-				return forPage((live: Request) => liveResponse(records, live))(request);
+				return forPage((live: Request) => {
+					// graph-bench-connect#D8: every open feed is one page keeping the instance alive
+					options.lifetime?.pageOpened();
+					return liveResponse(records, live, () =>
+						options.lifetime?.pageClosed(),
+					);
+				})(request);
 			},
 			"/_instance/ping": (request) => {
 				if (!fromSecretHolder(request))
@@ -226,6 +238,7 @@ export function servePage(options: PageServerOptions) {
 				const ping: InstancePing = {
 					folder,
 					pid: process.pid,
+					version: GBENCH_VERSION,
 					authHeader: options.verbContext.authHeader !== undefined,
 				};
 				return Response.json(ping);
@@ -251,11 +264,17 @@ export function servePage(options: PageServerOptions) {
 						return new Response(`no verb ${verb}`, { status: 404 });
 					// `run` and `wait` are held up to their bound (see-graph#D11): the CLI's own timeout ends the request.
 					server.timeout(request, 0);
-					const verbRequest = (await request.json()) as VerbRequest;
-					await options.startAttached;
-					return Response.json(
-						await answerVerb(options.verbContext, verb, verbRequest),
-					);
+					// graph-bench-connect#D20: every verb, one-shot or held, is in progress until it answers
+					options.lifetime?.verbStarted();
+					try {
+						const verbRequest = (await request.json()) as VerbRequest;
+						await options.startAttached;
+						return Response.json(
+							await answerVerb(options.verbContext, verb, verbRequest),
+						);
+					} finally {
+						options.lifetime?.verbEnded();
+					}
 				},
 			},
 			"/_instance/stop": {

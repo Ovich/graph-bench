@@ -79,6 +79,8 @@ export interface InstancePing {
 	pid: number;
 	/** Whether the instance was started with `GBENCH_ATTACH_AUTHORIZATION` (see-graph#D13, #D24); never its value. */
 	authHeader: boolean;
+	/** The instance's graph-bench version, compared at join (graph-bench-connect#D9, #D21); absent before 0.1.1. */
+	version?: string;
 }
 
 // ---------- the read API (the page's, behind the page session; see-graph#D25) ----------

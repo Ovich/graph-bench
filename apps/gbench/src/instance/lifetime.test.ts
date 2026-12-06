@@ -1,0 +1,39 @@
+// The instance's idle rule (graph-bench-connect#D3, #D20) on a fake clock, and the version compare (#D21).
+import { expect, test } from "bun:test";
+import { compareVersions } from "./instance-version";
+import { type InstanceUse, isIdle } from "./lifetime";
+
+const durations = { serversSilentMs: 120_000, nothingAttachedMs: 600_000 };
+const unused: InstanceUse = {
+	openPages: 0,
+	verbsInProgress: 0,
+	serversAttached: true,
+	lastServerAnswerMs: 0,
+	lastUseMs: 0,
+};
+
+test("servers silent 2 min, no page, no verb: idle", () => {
+	expect(isIdle(unused, 119_999, durations)).toBe(false);
+	expect(isIdle(unused, 120_000, durations)).toBe(true);
+});
+
+test("an open page or a verb in progress keeps it alive", () => {
+	expect(isIdle({ ...unused, openPages: 1 }, 1e9, durations)).toBe(false);
+	expect(isIdle({ ...unused, verbsInProgress: 1 }, 1e9, durations)).toBe(false);
+});
+
+test("nothing attached: idle 10 min after the last use", () => {
+	const none = {
+		...unused,
+		serversAttached: false,
+		lastServerAnswerMs: undefined,
+	};
+	expect(isIdle({ ...none, lastUseMs: 100 }, 600_099, durations)).toBe(false);
+	expect(isIdle({ ...none, lastUseMs: 100 }, 600_100, durations)).toBe(true);
+});
+
+test("versions compare by three numeric parts, pre-release ignored", () => {
+	expect(compareVersions("0.1.1", "0.1.0")).toBeGreaterThan(0);
+	expect(compareVersions("0.1.0", "0.10.0")).toBeLessThan(0);
+	expect(compareVersions("1.0.0-beta.1", "1.0.0")).toBe(0);
+});

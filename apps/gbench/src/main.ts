@@ -3,7 +3,12 @@ import { basename, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
-import { Instance, SERVE_VERB, serveInstance } from "./instance";
+import {
+	Instance,
+	InstanceTooNew,
+	SERVE_VERB,
+	serveInstance,
+} from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { typedCommandLine } from "./lib/command-lines";
 import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
@@ -35,6 +40,7 @@ async function startOrJoinAnswer(
 		folder,
 	});
 	const lines = [
+		...(instance.restarted ? [instance.restarted] : []),
 		...(instance.portMoved ? [instance.portMoved] : []),
 		`page ${instance.link}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
@@ -230,6 +236,9 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 /** A held verb the instance did not answer within its bound is still running (PD33: 3), never a failure (R12). */
 function failedAnswer(error: unknown): VerbAnswer {
 	const address = `gbench://${basename(process.cwd())}`;
+	// graph-bench-connect#D9: an older CLI refuses a newer instance, naming its version
+	if (error instanceof InstanceTooNew)
+		return refusalAnswer("instance", address, error.message, ["gbench --stop"]);
 	if (error instanceof DOMException && error.name === "TimeoutError")
 		return {
 			kind: "still-running",
