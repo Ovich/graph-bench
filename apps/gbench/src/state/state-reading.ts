@@ -1,13 +1,18 @@
 // The six readings of a state (graph-bench-state §3): steps, a path's history, a text's first place, the check,
 // the declared channels, a thread's runs. They read only the records, through `StateSource`.
-import type { ChannelChange, ChannelSchemaItem } from "@graph-bench/contracts";
+import type {
+	ChangeBaseline,
+	ChannelChange,
+	ChannelSchemaItem,
+	RunChannelChange,
+} from "@graph-bench/contracts";
 import {
 	declaredDescriptionOf,
 	declaredTypeOf,
 	type Mismatch,
 	mismatchesOf,
 } from "./state-check";
-import { observedChange } from "./state-diff";
+import { countedChange, observedChange } from "./state-diff";
 import {
 	itemKeyOf,
 	itemStepText,
@@ -40,6 +45,7 @@ export interface StateStep {
 		appended: unknown[];
 		old: unknown;
 		new: unknown;
+		baseline: ChangeBaseline | null;
 	})[];
 	tasks: TaskState[];
 }
@@ -53,6 +59,7 @@ export interface PathChange {
 	change: ChannelChange["change"];
 	old: unknown;
 	new: unknown;
+	baseline: ChangeBaseline | null;
 }
 
 export interface PathHistory {
@@ -78,7 +85,11 @@ export type ChannelSchema = Omit<ChannelSchemaItem, "address">;
 
 export interface ThreadRuns {
 	thread: ThreadRef;
-	runs: (RunOnThread & { turn: number; channelsChanged: string[] })[];
+	runs: (RunOnThread & {
+		turn: number;
+		channelsChanged: string[];
+		changes: RunChannelChange[];
+	})[];
 }
 
 /** A subgraph's namespace `<node>:<task id>|…` as its node names. */
@@ -136,7 +147,11 @@ function previousTurnEnd(
 		: undefined;
 }
 
-/** Every checkpoint of a run with its step address and the checkpoint it follows, the turn before's included. */
+/**
+ * Every checkpoint of a run with its step address and the checkpoint it follows, the turn before's included. A
+ * subgraph re-seeded from its parent each run follows, at its first checkpoint, the parent's state at the end of the
+ * turn before (graph-bench-field-fixes#D4, #D11): `baseline` names that turn; null when diffed against absent.
+ */
 function orderedCheckpoints(source: StateSource, run: RunRef) {
 	const checkpoints = source.checkpoints(run);
 	let rootStep = -1;
@@ -146,6 +161,9 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 	const lastOfNamespace = new Map<string, CheckpointState>();
 	const previous = previousTurnEnd(source, run);
 	if (previous) lastOfNamespace.set("", previous);
+	const previousTurn: ChangeBaseline | null = previous
+		? { turn: turnOf(source, run) - 1 }
+		: null;
 	const instanceOf = subgraphInstances(checkpoints);
 	return checkpoints.map((checkpoint) => {
 		if (!checkpoint.namespace) rootStep = checkpoint.step;
@@ -156,11 +174,13 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 		const stepRef = checkpoint.namespace
 			? `state@${rootStep}${nested.join("")}@${checkpoint.step}${instance ? `#${instance}` : ""}`
 			: `state@${checkpoint.step}`;
-		const before =
+		const followed =
 			(checkpoint.parentId ? byId.get(checkpoint.parentId) : undefined) ??
 			lastOfNamespace.get(checkpoint.namespace);
 		lastOfNamespace.set(checkpoint.namespace, checkpoint);
-		return { checkpoint, stepRef, before };
+		if (followed || !checkpoint.namespace)
+			return { checkpoint, stepRef, before: followed, baseline: null };
+		return { checkpoint, stepRef, before: previous, baseline: previousTurn };
 	});
 }
 
@@ -198,7 +218,7 @@ function steps(
 				filter.namespace === undefined ||
 				checkpoint.namespace === filter.namespace,
 		)
-		.map(({ checkpoint, stepRef, before }) => {
+		.map(({ checkpoint, stepRef, before, baseline }) => {
 			const wrote = tasksAt(tasks, checkpoint);
 			const after = checkpoint.values ?? {};
 			const prior = before?.values ?? {};
@@ -218,6 +238,7 @@ function steps(
 						appended: observed.appended,
 						old: prior[channel],
 						new: after[channel],
+						baseline,
 					},
 				];
 			});
@@ -256,7 +277,7 @@ function runChanges(
 	const channel = path.split(/[.[]/)[0] ?? path;
 	// a subgraph's steps too: its inner nodes are the writers (V1-1)
 	return orderedCheckpoints(source, run).flatMap(
-		({ checkpoint, stepRef, before }) => {
+		({ checkpoint, stepRef, before, baseline }) => {
 			const old = valueAt(before?.values ?? {}, path);
 			const now = valueAt(checkpoint.values ?? {}, path);
 			const observed = observedChange(old, now);
@@ -271,8 +292,50 @@ function runChanges(
 					change: observed.change,
 					old,
 					new: now,
+					baseline,
 				},
 			];
+		},
+	);
+}
+
+/** Whether a step's tasks wrote no channel (a router): their results hold none (graph-bench-field-fixes#D12). */
+export function wroteNothing(step: StateStep): boolean {
+	if (step.checkpoint.source === INPUT_WRITER) return false;
+	// a step with no task recorded wrote nothing only when nothing changed at it
+	return step.tasks.length
+		? !step.tasks.some((task) => Object.keys(task.result ?? {}).length > 0)
+		: !step.changes.length;
+}
+
+/**
+ * Each channel a run changed, from the state before it (the turn before's end) to its last root checkpoint, counted
+ * by its observed diff, with every node that wrote it, a subgraph's included (graph-bench-field-fixes#D2, #D12).
+ */
+function channelsChangedBy(
+	source: StateSource,
+	run: RunRef,
+): RunChannelChange[] {
+	const prior = previousTurnEnd(source, run)?.values ?? {};
+	const after =
+		source
+			.checkpoints(run)
+			.filter((checkpoint) => !checkpoint.namespace)
+			.at(-1)?.values ?? {};
+	const writers = new Map<string, Set<string>>();
+	for (const step of steps(source, run))
+		for (const change of step.changes)
+			if (change.writer && change.writer !== INPUT_WRITER)
+				writers.set(
+					change.channel,
+					(writers.get(change.channel) ?? new Set()).add(change.writer),
+				);
+	return [...new Set([...Object.keys(prior), ...Object.keys(after)])].flatMap(
+		(channel) => {
+			const summary = countedChange(prior[channel], after[channel]);
+			return summary
+				? [{ channel, summary, writers: [...(writers.get(channel) ?? [])] }]
+				: [];
 		},
 	);
 }
@@ -423,9 +486,18 @@ function thread(source: StateSource, at: ThreadRef): ThreadRuns {
 				channelsChanged: channels.filter(
 					(channel) => !sameValue(first[channel], last[channel]),
 				),
+				changes: channelsChangedBy(source, run),
 			};
 		}),
 	};
 }
 
-export const StateReading = { steps, changed, find, check, schema, thread };
+export const StateReading = {
+	steps,
+	channelsChangedBy,
+	changed,
+	find,
+	check,
+	schema,
+	thread,
+};

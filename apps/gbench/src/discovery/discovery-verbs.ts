@@ -25,6 +25,12 @@ import {
 	type ServerView,
 } from "./attached-servers";
 import {
+	isServedNow,
+	notServedLine,
+	servedGraphIds,
+	withServedFlags,
+} from "./brief-serving";
+import {
 	AUTH_ENV,
 	BRIEF_NOTICES_MAX,
 	DEFAULT_SERVERS_WORDS,
@@ -230,10 +236,11 @@ function fixesOf(server: ServerView): string[] {
 		case "needs-credentials":
 			return credentialsNext;
 		case "cant-reach":
-			// D12, D15: the re-attach as a runnable line, the moved server as a hint (R7)
+			// D12, D15: the re-attach as a runnable line, the moved server as a hint (R7); by URL, its graphs being
+			// folded and never named by a `next:` (field-fixes#D1)
 			return server.graphs[0]
 				? [
-						gbenchLine("attach", server.graphs[0].graphId, server.url),
+						gbenchLine("attach", server.url),
 						"if your server moved: the same with its new URL",
 					]
 				: [gbenchLine("doctor", "--url", server.url)];
@@ -245,8 +252,10 @@ function fixesOf(server: ServerView): string[] {
 	}
 }
 
+/** field-fixes#D1: served servers first, as before; each server not served now folded into one line after. */
 function briefText(servers: ServerView[]): string {
-	return servers
+	const served = servers
+		.filter(isServedNow)
 		.flatMap((server) => [
 			`${server.url}  ${server.language}  ${stateWords(server)}`,
 			...server.graphs.map(
@@ -257,8 +266,17 @@ function briefText(servers: ServerView[]): string {
 				(graph) =>
 					`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
 			),
-		])
-		.join("\n");
+		]);
+	const folded = servers
+		.filter((server) => !isServedNow(server))
+		.flatMap((server) => {
+			const line = notServedLine(server);
+			return [
+				`${server.url}  ${server.language}  ${stateWords(server)}`,
+				...(line ? [`  ${line}`] : []),
+			];
+		});
+	return [...served, ...folded].join("\n");
 }
 
 /** The bare `gbench [<url>]` (D23): attach the URL if given, else try the known servers, `127.0.0.1:2024` and `[::1]:2024` while none; then brief. */
@@ -283,14 +301,20 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	}
 	// the states are the watch's own (R4): the brief checks nothing itself
 	const servers = discovery.view();
-	const fixes = servers.map(fixesOf).find((lines) => lines.length > 0);
-	const firstGraph = servers
-		.flatMap((server) => server.graphs.map((graph) => graph.graphId))
-		.sort()[0];
+	// field-fixes#D1: every `next:` names a served graph; a down server's fix leads only while nothing is served
+	const servedIds = servedGraphIds(servers);
+	const firstGraph = servedIds[0];
+	const fixes = firstGraph
+		? undefined
+		: servers.map(fixesOf).find((lines) => lines.length > 0);
 	const { notices, waiting } = noticesSinceLastBrief(context);
 	// D23: the first fix, a server's, then a thread still waiting on its resume, before a new run (v1-F2)
 	// v1-F19: a thread waiting from before the last brief still comes before a new run
-	const stillWaiting = waiting ?? newestWaitingThread(context);
+	const waitingNow = waiting ?? newestWaitingThread(context);
+	const stillWaiting =
+		waitingNow && servedIds.includes(waitingNow.graphId)
+			? waitingNow
+			: undefined;
 	// fixes#D9 (v1-X8): an experiment waiting on the person ranks first, before a server's fix
 	const dueStop = Experiment.withYou(context)
 		? [EXPERIMENT_SHOW_LINE]
@@ -319,7 +343,10 @@ export const briefVerb: VerbHandler = async (context, request) => {
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
 			: ["nothing new since the last brief"]),
 	].join("\n");
-	return answerOf(context, "brief", text, next, 0, { servers, notices });
+	return answerOf(context, "brief", text, next, 0, {
+		servers: withServedFlags(servers),
+		notices,
+	});
 };
 
 /** graph-bench-connect#D19: where the README says how to connect a project. */

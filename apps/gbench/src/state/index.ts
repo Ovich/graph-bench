@@ -44,7 +44,7 @@ export const State = {
 		steps: (
 			context: StateContext,
 			run: RunRef,
-			options: { node?: string } & StateBounds,
+			options: { node?: string; steps?: boolean } & StateBounds,
 		) => StateAnswers.steps(context, stateSourceOf(context), run, options),
 		changed: (
 			context: StateContext,
