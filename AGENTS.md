@@ -24,6 +24,7 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
    | the call lab                       | `lab/`             | `lab/`           |
    | the experiment                     | `experiment/`      | `experiment/`    |
    | doctor                             | `doctor/`          | —                |
+   | the person's LangGraph project     | `project/`         | —                |
    | the records                        | `records/`         | —                |
    | the instance                       | `instance/`        | —                |
    | the frame: sidebar, top bar, tools | —                  | `shell/`         |

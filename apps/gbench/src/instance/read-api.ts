@@ -2,6 +2,7 @@
 import type {
 	AgentServerState,
 	InstanceState,
+	LanggraphConfigState,
 	LiveMessage,
 	RunDetail,
 	RunSummary,
@@ -12,6 +13,7 @@ import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
+import { Project } from "../project";
 import type { Records, RunRow } from "../records";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -128,10 +130,24 @@ function serversOf(records: Records): AgentServerState[] {
 	return [...servers.values()];
 }
 
+/** graph-bench-connect#D15: read each time, so an edited `langgraph.json` shows at once. */
+function langgraphConfigOf(folder: string): LanggraphConfigState | null {
+	const config = Project.find(folder);
+	return config
+		? {
+				configFile: config.configFile,
+				language: config.language,
+				graphs: config.graphs.map((graph) => graph.id),
+				startCommand: Project.startCommand(config, folder),
+			}
+		: null;
+}
+
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
+		langgraphConfig: langgraphConfigOf(records.project.folder),
 		servers: serversOf(records),
 		instance: options.instance,
 		runs: records.runs

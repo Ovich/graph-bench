@@ -11,6 +11,7 @@ import { Cost } from "../cost";
 import { AUTH_ENV, DEFAULT_SERVER, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
+import { Project } from "../project";
 import { Records } from "../records";
 import { CALLS_NOT_SEEN_LINE, DOCTOR_CONNECT_TIMEOUT_MS } from "./consts";
 
@@ -48,6 +49,8 @@ export interface DoctorReport {
 	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
 	prices: string;
 	instance: { port: number; running: boolean } | null;
+	/** graph-bench-connect#D5, #D22: the project's `project:` lines; they never change the exit. */
+	project: string[];
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
 	next: string[];
@@ -247,9 +250,26 @@ export async function doctor(
 		instance: instance
 			? { port: instance.port, running: instance.running }
 			: null,
+		project: projectLines(folder),
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
+}
+
+function projectLines(folder: string): string[] {
+	const config = Project.find(folder);
+	if (!config)
+		return [
+			"project: no langgraph.json in this folder or above it (up to the git root)",
+		];
+	const problems = Project.problems(config);
+	return [
+		`project: ${config.configFile} (${config.language}), graphs ${config.graphs.map((graph) => graph.id).join(", ") || "none"}`,
+		...(problems.length === 0
+			? ["project: langgraph.json checks pass"]
+			: problems.map((problem) => `project: ${problem}`)),
+		`project: serve it with: ${Project.startCommand(config, folder)}`,
+	];
 }
 
 const startHint =
@@ -327,5 +347,6 @@ export function doctorText(report: DoctorReport): string {
 		report.auth,
 		report.prices,
 		instanceLine,
+		...report.project,
 	].join("\n");
 }
