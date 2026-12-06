@@ -38,7 +38,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-tarballs
-          path: dist/npm/*.tgz
+          path: |
+            dist/npm/*.tgz
+            dist/npm/SHA256SUMS
           if-no-files-found: error
 
   prove:
@@ -104,3 +106,35 @@ jobs:
           [ "${#per_os_tarballs[@]}" -eq 5 ] || { echo "::error::expected five per-OS tarballs"; exit 1; }
           for tarball in "${per_os_tarballs[@]}"; do npm publish "$tarball" --access public; done
           npm publish "${main_tarballs[0]}" --access public
+
+  # D15, D28: the release's notes carry each platform binary's SHA-256, as pack computed them from the binaries it packed
+  release-notes:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-tarballs
+          path: dist/npm
+      - name: the release, with the binaries' checksums in its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          {
+            echo "SHA-256 of each platform binary, as packed into this version's npm packages."
+            echo "Check the binary npm installed (node_modules/@graph-bench/<os>-<cpu>/bin/) with sha256sum (shasum -a 256 on macOS, Get-FileHash on Windows), and the packages' provenance with npm audit signatures."
+            echo
+            echo '```'
+            cat dist/npm/SHA256SUMS
+            echo '```'
+          } > release-notes.md
+          if gh release view "$RELEASE_TAG" --repo "$REPOSITORY" > /dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --repo "$REPOSITORY" --notes-file release-notes.md
+          else
+            gh release create "$RELEASE_TAG" --repo "$REPOSITORY" --title "$RELEASE_TAG" --notes-file release-notes.md
+          fi

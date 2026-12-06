@@ -3,6 +3,8 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import rootPackage from "../../package.json" with { type: "json" };
+import { type BinaryChecksum, checksumLines, sha256Of } from "./checksums";
+import { copyHookSources } from "./hook-copies";
 import { markExecutableInTarball } from "./tarball-modes";
 import { TARGETS, type Target, targetName } from "./targets";
 
@@ -61,6 +63,8 @@ function targetsAsked(): readonly Target[] {
 	return [target];
 }
 
+const binaryChecksums: BinaryChecksum[] = [];
+
 function compileTargetPackage(target: Target): string {
 	const folder = join(packedFolder, targetName(target));
 	mkdirSync(join(folder, "bin"), { recursive: true });
@@ -81,6 +85,12 @@ function compileTargetPackage(target: Target): string {
 		],
 		`the ${targetName(target)} binary did not compile`,
 	);
+	binaryChecksums.push({
+		platform: targetName(target),
+		pkg: target.pkg,
+		file: target.bin,
+		sha256: sha256Of(join(folder, "bin", target.bin)),
+	});
 	writeJson(join(folder, "package.json"), {
 		name: target.pkg,
 		version,
@@ -103,6 +113,7 @@ function stageMainPackage(): string {
 	for (const file of ["gbench.cjs", "targets.json"])
 		copyFileSync(join(launcher, file), join(folder, "bin", file));
 	copyFileSync(join(launcher, "README.md"), join(folder, "README.md"));
+	copyHookSources(folder);
 	copyFileSync(join(repoRoot, "LICENSE"), join(folder, "LICENSE"));
 	writeJson(join(folder, "package.json"), {
 		name: "graph-bench",
@@ -143,4 +154,5 @@ for (const target of asked)
 			join(packedFolder, `graph-bench-${targetName(target)}-${version}.tgz`),
 			`package/bin/${target.bin}`,
 		);
+writeFileSync(join(packedFolder, "SHA256SUMS"), checksumLines(binaryChecksums));
 console.log(`pack:npm: ${packageFolders.length} tarballs in ${packedFolder}`);

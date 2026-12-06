@@ -1,21 +1,29 @@
 # graph-bench
 
-A local development bench for LangGraph projects: watch runs, every model call, cost and cache, and experiment on calls.
+A local development bench for LangGraph projects: watch runs, every model call, cost and cache, and experiment on calls. It attaches to your running Agent Server by URL, the way LangGraph Studio does; a coding agent drives it with the `gbench` CLI and a person watches the same work on a read-only page. Source, issues and the full README: <https://github.com/Ovich/graph-bench>.
 
 ## Install
 
+Pin the version you checked, never "latest":
+
 ```sh
-npx graph-bench --version
+npx -y graph-bench@x.y.z --version
 ```
 
 or install it once and run `gbench`:
 
 ```sh
-npm install -g graph-bench
+npm install -g graph-bench@x.y.z
 gbench --help
 ```
 
 npm installs the main package and only the binary for your machine, from its optional dependencies; do not install with `--no-optional` or `--omit=optional`.
+
+### Verify what you installed
+
+- **Provenance**: the packages are published from this repository's release workflow with npm trusted publishing. `npm audit signatures` in a project that installed them checks the registry signatures and the provenance attestations.
+- **Checksums**: each release's notes on GitHub list the SHA-256 of every platform binary. Compare the binary npm installed (`node_modules/@graph-bench/<os>-<cpu>/bin/`) with `sha256sum` (`shasum -a 256` on macOS, `Get-FileHash` on Windows).
+- **Read the hook before you turn capture on**: the `graph-bench` package carries `capture/node/capture.mjs` and `capture/python/graph_bench_capture.py`, the two small files capture loads into your server, as readable copies of the exact bytes the binary embeds.
 
 ## Supported platforms
 
@@ -33,7 +41,34 @@ gbench doctor                  # check the servers and the bench
 gbench --help                  # every verb
 ```
 
-graph-bench is not affiliated with LangChain, LangGraph or Anthropic.
+## What capture records
+
+By default the bench records nothing of your model calls: it reads what the Agent Server's API and streams give, which never carry a call's tools, `tool_choice`, thinking or effort. **Capture** is the opt-in that adds the exact calls. It is off until you run `gbench capture on` in your project's folder, which shows what it will write and asks yes or no first.
+
+- **What is captured**: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, node and task each belongs to.
+- **How**: a small hook (a Node `--import` file, or a Python `.pth` file in the project's virtual environment) loaded into the Agent Server's own process. It is inert unless the variable `GBENCH_CAPTURE_DIR` is set in that process, which `gbench capture on` writes into the server's env file: so it covers the server you start with that file and the child processes that inherit the variable, and nothing else on your machine.
+- **Where**: JSON lines under `~/.graph-bench/projects/<hash>/capture/`, then into the folder's records in `~/.graph-bench/projects/<hash>/records.sqlite`, on this machine.
+- **What is redacted**: every request and response header outside this list has its value replaced by `[redacted]` before anything is written, so an API key in a header never reaches a file: `content-type`, `content-length`, `accept`, `accept-encoding`, `anthropic-version`, `anthropic-beta`, `user-agent`, `x-stainless-*`, and on a response `content-encoding`, `request-id`. **Bodies are not redacted**: whatever your prompts contain, they are stored as sent.
+- **Which calls**: those to `api.anthropic.com`, or to any host at a path ending in `/v1/messages`. Calls made by a client the hook cannot see (for example Python's `requests`, `aiohttp` or `urllib`) are not captured; `gbench doctor` says `bypass` when it sees one.
+- **Retention**: 7 days by default (`gbench capture --retention <days>`); older calls are deleted when the bench's instance starts.
+- **It never leaves this machine**: the hook makes no network call and sends no telemetry; the bench's instance listens on `127.0.0.1` only.
+- **Development servers only**: the hook does nothing when `CI` is set, and `gbench capture on` refuses then. Never turn it on for a deployed server.
+- **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls, `gbench purge <graph_id>` one graph's, `gbench purge --all` every record of the folder.
+
+`gbench capture --dry-run` runs the hook's own redaction on a request carrying a made-up API key and prints the record as it would be stored; `gbench doctor` prints, per attached server, whether capture is `active`, `loaded, no model call yet`, `bypass: <reason>` or `off`, and `key redacted: yes` from the same self-test.
+
+## Threat model
+
+What the bench can read and what could go wrong, plainly.
+
+- **The bench is a program you run as yourself.** `gbench` and its instance run with your user's permissions: a compromised build could read any file your user can. That is why the install is pinned, the binaries are checksummed and published with provenance, and the capture hook is readable before you install. The binary does not read a `.env` or `bunfig.toml` from your project, and its instance runs in `~/.graph-bench`, not in your project.
+- **Your API key.** The bench uses a model key only for `gbench resend`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that starts it; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
+- **What the hook can see.** Inside your server's process it sees every model call in full, request and response, and whatever your code puts in them: user messages, customer data, secrets pasted into a prompt. It writes the bodies as they are and the headers by allowlist. A hook is code running in your server: read it (it is two short files), keep it to development, and turn it off with `gbench capture off`.
+- **Captured prompts enter an agent's context.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
+- **Local files.** The records and captures are readable by your user only (mode `0700`/`0600` on POSIX; on Windows, your profile's own access rules). Anything else running as you can read them.
+- **The page and the instance.** They listen on `127.0.0.1` only; the page opens through a one-time link and a session cookie; see [SECURITY.md](SECURITY.md) for the known limits and how to report a vulnerability privately.
+
+graph-bench is an independent project, not affiliated with or endorsed by LangChain, Inc. or Anthropic.
 
 ## License
 

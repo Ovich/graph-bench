@@ -2,47 +2,70 @@
 
 A local development bench for LangGraph projects: simple to run, on any project with LangGraph in it, with no coupling to the project.
 
-It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. A coding agent drives it with the `gbench` CLI; a person watches the same work on a read-only page: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow.
+It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. A coding agent drives it with the `gbench` CLI; a person watches the same work on a read-only page: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow. With the opt-in capture described below, the calls it shows are the exact requests and responses, not a reconstruction.
 
 It sees what passes through the Agent Server: a run your application starts in its own process (calling the compiled graph directly, not through the server's API) never reaches the bench. To watch your app's runs, start them through the server.
 
-Status: being built, sprint by sprint. Not usable yet.
-
-License: MIT. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability; [RELEASING.md](RELEASING.md) says how a version is published to npm.
+License: MIT. Maintained by [Ovich](https://github.com/Ovich/graph-bench). See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [SECURITY.md](SECURITY.md) to report a vulnerability; [RELEASING.md](RELEASING.md) says how a version is published to npm.
 
 graph-bench is an independent project, not affiliated with or endorsed by LangChain, Inc. or Anthropic. LangGraph, LangChain and LangGraph Studio are LangChain's names; Claude is Anthropic's.
 
 ## Install
 
-For a coding agent, install the skill that drives the bench, from the marketplace `Ovich/graph-bench-skills` (in Claude Code):
+Pin the version you checked: run the bench at an exact release, never at "latest". With Node ≥ 18, nothing else to install:
+
+```sh
+npx -y graph-bench@x.y.z --version     # x.y.z: a version from the GitHub releases
+npm install --global graph-bench@x.y.z # then: gbench
+```
+
+npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
+
+For a coding agent, install the skill that drives the bench, from the marketplace `Ovich/graph-bench-skills` (in Claude Code); it runs the bench at the exact version it pairs with:
 
 ```
 /plugin marketplace add Ovich/graph-bench-skills
 /plugin install graph-bench@graph-bench
 ```
 
-The skill runs the bench at the exact version it pairs with (`npx -y graph-bench@<version>`). By hand, with Node ≥ 18, nothing else to install:
+### Verify what you installed
 
-```sh
-npx graph-bench            # or: npm install --global graph-bench, then gbench
-```
+- **Provenance**: the packages are published from this repository's release workflow with npm trusted publishing. `npm audit signatures` in a project that installed them checks the registry signatures and the provenance attestations.
+- **Checksums**: each release's notes on GitHub list the SHA-256 of every platform binary. Compare the binary npm installed (`node_modules/@graph-bench/<os>-<cpu>/bin/`) with `sha256sum` (`shasum -a 256` on macOS, `Get-FileHash` on Windows).
+- **Read the hook before you turn capture on**: the `graph-bench` package carries `capture/node/capture.mjs` and `capture/python/graph_bench_capture.py`, the two small files capture loads into your server, as readable copies of the exact bytes the binary embeds.
 
-npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
+To build the tarballs from a checkout instead, see [Building from source](#building-from-source).
 
-Until then, build the tarballs from this repository and install them:
+## What capture records
 
-```sh
-bun install
-bun run pack:npm                     # dist/npm/*.tgz: graph-bench's and the five per-OS packages
-npm install dist/npm/graph-bench-<version>.tgz dist/npm/graph-bench-<os>-<cpu>-<version>.tgz
-npx gbench --version
-```
+By default the bench records nothing of your model calls: it reads what the Agent Server's API and streams give, which never carry a call's tools, `tool_choice`, thinking or effort. **Capture** is the opt-in that adds the exact calls. It is off until you run `gbench capture on` in your project's folder, which shows what it will write and asks yes or no first.
 
-`bun run prove:npm` installs them into a scratch folder and runs `gbench` there, as the release workflow does on each OS.
+- **What is captured**: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, node and task each belongs to.
+- **How**: a small hook (a Node `--import` file, or a Python `.pth` file in the project's virtual environment) loaded into the Agent Server's own process. It is inert unless the variable `GBENCH_CAPTURE_DIR` is set in that process, which `gbench capture on` writes into the server's env file: so it covers the server you start with that file and the child processes that inherit the variable, and nothing else on your machine.
+- **Where**: JSON lines under `~/.graph-bench/projects/<hash>/capture/`, then into the folder's records in `~/.graph-bench/projects/<hash>/records.sqlite`, on this machine.
+- **What is redacted**: every request and response header outside this list has its value replaced by `[redacted]` before anything is written, so an API key in a header never reaches a file: `content-type`, `content-length`, `accept`, `accept-encoding`, `anthropic-version`, `anthropic-beta`, `user-agent`, `x-stainless-*`, and on a response `content-encoding`, `request-id`. **Bodies are not redacted**: whatever your prompts contain, they are stored as sent.
+- **Which calls**: those to `api.anthropic.com`, or to any host at a path ending in `/v1/messages`. Calls made by a client the hook cannot see (for example Python's `requests`, `aiohttp` or `urllib`) are not captured; `gbench doctor` says `bypass` when it sees one.
+- **Retention**: 7 days by default (`gbench capture --retention <days>`); older calls are deleted when the bench's instance starts.
+- **It never leaves this machine**: the hook makes no network call and sends no telemetry; the bench's instance listens on `127.0.0.1` only.
+- **Development servers only**: the hook does nothing when `CI` is set, and `gbench capture on` refuses then. Never turn it on for a deployed server.
+- **Turn it off, delete it**: `gbench capture off` removes exactly what `on` wrote (a line merged into an existing `NODE_OPTIONS` is taken out and the rest of its value restored); `gbench purge` deletes the captured calls, `gbench purge <graph_id>` one graph's, `gbench purge --all` every record of the folder.
 
-## Prerequisites
+`gbench capture --dry-run` runs the hook's own redaction on a request carrying a made-up API key and prints the record as it would be stored; `gbench doctor` prints, per attached server, whether capture is `active`, `loaded, no model call yet`, `bypass: <reason>` or `off`, and `key redacted: yes` from the same self-test.
 
-Bun ≥ 1.2, Node ≥ 20 (LangGraph's JS CLI), Python ≥ 3.11 with `uv`, git. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the person's subscription); neither for `bun test` or CI.
+## Threat model
+
+What the bench can read and what could go wrong, plainly.
+
+- **The bench is a program you run as yourself.** `gbench` and its instance run with your user's permissions: a compromised build could read any file your user can. That is why the install is pinned, the binaries are checksummed and published with provenance, and the capture hook is readable before you install. The binary does not read a `.env` or `bunfig.toml` from your project, and its instance runs in `~/.graph-bench`, not in your project.
+- **Your API key.** The bench uses a model key only for `gbench resend`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that starts it; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
+- **What the hook can see.** Inside your server's process it sees every model call in full, request and response, and whatever your code puts in them: user messages, customer data, secrets pasted into a prompt. It writes the bodies as they are and the headers by allowlist. A hook is code running in your server: read it (it is two short files), keep it to development, and turn it off with `gbench capture off`.
+- **Captured prompts enter an agent's context.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
+- **Local files.** The records and captures are readable by your user only (mode `0700`/`0600` on POSIX; on Windows, your profile's own access rules). Anything else running as you can read them.
+- **The page and the instance.** They listen on `127.0.0.1` only; the page opens through a one-time link and a session cookie; see [SECURITY.md](SECURITY.md) for the known limits and how to report a vulnerability privately.
+
+## Requirements
+
+Node ≥ 20 for a JS Agent Server (LangGraph's JS CLI), Python ≥ 3.11 with `uv` for a Python one; Bun ≥ 1.2 and git to build gbench from source. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the person's subscription); neither for `bun test` or CI.
 
 ## Connect your project
 
@@ -98,7 +121,7 @@ The bench's instance stops itself once unused: no page open, no verb in progress
 - **`.langgraph_api`**, the JS dev server's working folder: on first start the CLI adds it to the serving folder's `.gitignore`, and only there. Add `**/.langgraph_api` to your formatter's and linter's ignores (`.prettierignore`, biome, eslint).
 - **IPv6**: the JS CLI binds `[::1]`, so two servers can hold port 2024 at once, one on `127.0.0.1` and one on `[::1]`. Serve each project on its own port (`--port`).
 
-## Commands
+## Building from source
 
 ```sh
 bun install          # the workspace
@@ -108,7 +131,17 @@ bun run build        # the page, then the gbench binary: dist/gbench (dist/gbenc
 GBENCH_BIN=dist/gbench bun test tests/compiled-binary   # the built binary takes nothing from a project's folder
 ```
 
-Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints a one-time link to the page; `gbench doctor --url http://localhost:2024` checks your Agent Server; `gbench --stop` stops the instance.
+To install the tarballs this builds instead of the published packages:
+
+```sh
+bun run pack:npm                     # dist/npm/*.tgz: graph-bench's and the five per-OS packages, and SHA256SUMS
+npm install dist/npm/graph-bench-<version>.tgz dist/npm/graph-bench-<os>-<cpu>-<version>.tgz
+npx gbench --version
+```
+
+`bun run prove:npm` installs them into a scratch folder and runs `gbench` there, as the release workflow does on each OS.
+
+Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints a one-time link to the page; `gbench doctor --url http://localhost:2024` checks your Agent Server (and, per server, capture); `gbench --stop` stops the instance.
 
 ## Working with gbench
 
@@ -121,6 +154,7 @@ What an agent works with, in the words the CLI and the page use:
 - **variant**: the lab's files as edited, sent with `gbench resend <lab>`, addressed `v:<variant>` (`v:warm-2`), a try `v:<variant>/t:<n>`, an ask `v:<variant>/t:<n>/ask:<k>`.
 - **round**: one send of a variant, its tries, its answers and its cost, read under its variant.
 - **experiment**: a question asked over one or more labs, its rounds counted against a budget, ended with a verdict (`gbench experiment "<question>" --mandate <file>`), addressed `'@exp'` (the open one) or `exp:<n>`. Quote what starts with `@` (`'@exp'`, `'@example'`): PowerShell reads a bare `@` as a splat.
+- **capture**: the opt-in that records every model call exactly as sent and received (`gbench capture on`, see [What capture records](#what-capture-records)); a call shows `captured` when it was, `not captured` when only the stream's view of it exists, and a lab from a call that was not captured says which parts of its request are unknown. `gbench purge [<graph_id>] [--all]` deletes what it recorded.
 - **mandate**: what the person agreed the experiment may do and spend; nothing is sent before the person has agreed it.
 - **the person's words**: what the person said in chat, given verbatim (`--agreed`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
 - **Pause**: the person's stop, pressed on the page; while paused, no round is sent until they press Continue.
@@ -150,7 +184,7 @@ Exit codes, the same for every verb:
 | attach, doctor, show | 0 2 5           |
 | run, resume          | 0 1 2 3 5 6     |
 | wait                 | 0 1 2 3 4 5 6 7 |
-| lab                  | 0 2             |
+| capture, purge, lab  | 0 2             |
 | resend               | 0 1 2 3 7       |
 | experiment, verdict  | 0 2 7           |
 
