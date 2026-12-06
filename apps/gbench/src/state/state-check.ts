@@ -12,7 +12,10 @@ const JSON_TYPE_OF: [string, (value: unknown) => boolean][] = [
 	["number", (value) => typeof value === "number"],
 	["string", (value) => typeof value === "string"],
 	["array", (value) => Array.isArray(value)],
-	["object", (value) => !!value && typeof value === "object" && !Array.isArray(value)],
+	[
+		"object",
+		(value) => !!value && typeof value === "object" && !Array.isArray(value),
+	],
 ];
 
 function typeNameOf(value: unknown): string {
@@ -27,7 +30,9 @@ function resolved(schema: Schema, root: Schema): Schema {
 		.replace(/^#\//, "")
 		.split("/")
 		.reduce<unknown>((at, key) => (at as Schema | undefined)?.[key], root);
-	return target && typeof target === "object" ? resolved(target as Schema, root) : {};
+	return target && typeof target === "object"
+		? resolved(target as Schema, root)
+		: {};
 }
 
 /** The declared type in words, for a channel's row and a mismatch's `expected`. */
@@ -35,41 +40,84 @@ export function declaredTypeOf(raw: unknown, root: Schema): string {
 	if (!raw || typeof raw !== "object") return "not declared";
 	const schema = resolved(raw as Schema, root);
 	const options = (schema.anyOf ?? schema.oneOf) as Schema[] | undefined;
-	if (options) return options.map((option) => declaredTypeOf(option, root)).join(" | ");
-	if (Array.isArray(schema.enum)) return schema.enum.map((value) => JSON.stringify(value)).join(" | ");
+	if (options)
+		return options.map((option) => declaredTypeOf(option, root)).join(" | ");
+	if (Array.isArray(schema.enum))
+		return schema.enum.map((value) => JSON.stringify(value)).join(" | ");
 	if (schema.type === "array") return `${declaredTypeOf(schema.items, root)}[]`;
 	if (typeof (raw as Schema).$ref === "string")
-		return String((raw as Schema).$ref).split("/").at(-1) ?? "object";
+		return (
+			String((raw as Schema).$ref)
+				.split("/")
+				.at(-1) ?? "object"
+		);
 	if (Array.isArray(schema.type)) return schema.type.join(" | ");
 	return typeof schema.type === "string" ? schema.type : "not declared";
 }
 
 function typeHolds(type: unknown, value: unknown): boolean {
 	const types = Array.isArray(type) ? type : [type];
-	return types.some((each) => JSON_TYPE_OF.find(([name]) => name === each)?.[1](value) ?? true);
+	return types.some(
+		(each) => JSON_TYPE_OF.find(([name]) => name === each)?.[1](value) ?? true,
+	);
 }
 
 /** The mismatches of `value` against `raw` at `path`. */
-export function mismatchesOf(value: unknown, raw: unknown, root: Schema, path = ""): Mismatch[] {
+export function mismatchesOf(
+	value: unknown,
+	raw: unknown,
+	root: Schema,
+	path = "",
+): Mismatch[] {
 	if (!raw || typeof raw !== "object") return [];
 	const schema = resolved(raw as Schema, root);
 	const options = (schema.anyOf ?? schema.oneOf) as Schema[] | undefined;
 	if (options) {
-		const fits = options.some((option) => mismatchesOf(value, option, root, path).length === 0);
+		const fits = options.some(
+			(option) => mismatchesOf(value, option, root, path).length === 0,
+		);
 		return fits
 			? []
-			: [{ path, rule: "type", expected: declaredTypeOf(schema, root), actual: typeNameOf(value) }];
+			: [
+					{
+						path,
+						rule: "type",
+						expected: declaredTypeOf(schema, root),
+						actual: typeNameOf(value),
+					},
+				];
 	}
-	if (Array.isArray(schema.enum) && !schema.enum.some((each) => JSON.stringify(each) === JSON.stringify(value)))
-		return [{ path, rule: "enum", expected: declaredTypeOf(schema, root), actual: JSON.stringify(value) }];
+	if (
+		Array.isArray(schema.enum) &&
+		!schema.enum.some((each) => JSON.stringify(each) === JSON.stringify(value))
+	)
+		return [
+			{
+				path,
+				rule: "enum",
+				expected: declaredTypeOf(schema, root),
+				actual: JSON.stringify(value),
+			},
+		];
 	if (schema.type !== undefined && !typeHolds(schema.type, value))
-		return [{ path, rule: "type", expected: declaredTypeOf(schema, root), actual: typeNameOf(value) }];
+		return [
+			{
+				path,
+				rule: "type",
+				expected: declaredTypeOf(schema, root),
+				actual: typeNameOf(value),
+			},
+		];
 	if (Array.isArray(value) && schema.items)
-		return value.flatMap((item, index) => mismatchesOf(item, schema.items, root, `${path}[${index}]`));
+		return value.flatMap((item, index) =>
+			mismatchesOf(item, schema.items, root, `${path}[${index}]`),
+		);
 	if (!value || typeof value !== "object" || Array.isArray(value)) return [];
 	const fields = value as Record<string, unknown>;
 	const properties = (schema.properties ?? {}) as Record<string, unknown>;
-	const required = Array.isArray(schema.required) ? (schema.required as string[]) : [];
+	const required = Array.isArray(schema.required)
+		? (schema.required as string[])
+		: [];
 	return [
 		...required
 			.filter((field) => !(field in fields))
@@ -80,7 +128,9 @@ export function mismatchesOf(value: unknown, raw: unknown, root: Schema, path = 
 				actual: "missing",
 			})),
 		...Object.entries(properties).flatMap(([field, fieldSchema]) =>
-			field in fields ? mismatchesOf(fields[field], fieldSchema, root, joinPath(path, field)) : [],
+			field in fields
+				? mismatchesOf(fields[field], fieldSchema, root, joinPath(path, field))
+				: [],
 		),
 	];
 }

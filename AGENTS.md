@@ -21,6 +21,7 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
    | calls                              | `calls/`           | `calls/`         |
    | cost                               | `cost/`            | `cost/`          |
    | cache                              | `cache/`           | `cache/`         |
+   | a graph's state, as it changed     | `state/`           | —                |
    | the call lab                       | `lab/`             | `lab/`           |
    | the experiment                     | `experiment/`      | `experiment/`    |
    | doctor                             | `doctor/`          | —                |

@@ -5,6 +5,7 @@ import {
 	EXIT,
 	isModelCall,
 	resumeLineOf,
+	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
@@ -19,6 +20,7 @@ import type {
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { State } from "../state";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
@@ -439,6 +441,139 @@ function experimentFormAnswer(
 	return undefined;
 }
 
+/** The text a flag was given, undefined for a switch or when absent. */
+function flagText(
+	flags: Record<string, string | boolean>,
+	name: string,
+): string | undefined {
+	const value = flags[name];
+	return typeof value === "string" ? value : undefined;
+}
+
+/** Whether a run's show asks for its state (graph-bench-state US1–US4, US6), not another lens of it. */
+function asksForState(flags: Record<string, string | boolean>): boolean {
+	return (
+		flags.state === true ||
+		flagText(flags, "changed") !== undefined ||
+		flagText(flags, "find") !== undefined ||
+		(flags.check === true && !flags["up-to"]) ||
+		(flagText(flags, "node") !== undefined && !flags.cache)
+	);
+}
+
+/** `--since turn:<n>`: its turn, or the refusal of what was typed (graph-bench-state#D21). */
+function sinceTurnOf(
+	context: InstanceContext,
+	flags: Record<string, string | boolean>,
+	thread: string,
+	path: string,
+): number | VerbAnswer | undefined {
+	const since = flagText(flags, "since");
+	if (since === undefined) return undefined;
+	const turn = State.turnOfText(since);
+	return (
+		turn ??
+		refused(context, "show", `--since takes turn:<n>, not ${since}`, [
+			gbenchLine("show", thread, "--changed", path, "--since", "turn:1"),
+		])
+	);
+}
+
+/** graph-bench-state: `show`'s state forms, answered by state/ and bounded by it (#D20); undefined for any other form. */
+function stateFormAnswer(
+	runs: FolderRuns,
+	context: InstanceContext,
+	typed: string,
+	flags: Record<string, string | boolean>,
+): VerbAnswer | undefined {
+	const max = flagText(flags, "max");
+	const bounds = {
+		...(max ? { maxTokens: Number(max) } : {}),
+		full: flags.full === true,
+	};
+	const address = runAddressOf(typed);
+	const channel = flagText(flags, "channel");
+	if (address.kind === "graph" && flags["state-schema"])
+		return State.show.schema(context, address.graphId, {
+			...bounds,
+			...(channel ? { channel } : {}),
+		});
+	if (address.kind === "thread") {
+		const thread = { graphId: address.graphId, threadId: address.threadId };
+		const path = flagText(flags, "changed") ?? channel;
+		if (path === undefined) return State.show.thread(context, thread, bounds);
+		const since = sinceTurnOf(context, flags, typed, path);
+		if (typeof since === "object") return since;
+		return State.show.changed(context, thread, path, {
+			...bounds,
+			...(since ? { sinceTurn: since } : {}),
+		});
+	}
+	if (address.kind === "inside-run") {
+		const node = /^node:([^/:]+)$/.exec(address.part)?.[1];
+		const value = /^(state@[^:]+)(?::(.*))?$/.exec(address.part);
+		if (node === undefined && !value) return undefined;
+		const run = runOfAddress(
+			runs,
+			context,
+			"show",
+			`${address.graphId}/${address.run}`,
+		);
+		if ("exit" in run) return run;
+		return node !== undefined
+			? State.show.steps(context, run, { ...bounds, node })
+			: State.show.value(
+					context,
+					run,
+					value?.[1] ?? "",
+					value?.[2] ?? "",
+					bounds,
+				);
+	}
+	if (
+		(address.kind !== "run" && address.kind !== "last") ||
+		!asksForState(flags)
+	)
+		return undefined;
+	const run = runOfAddress(runs, context, "show", typed);
+	if ("exit" in run) return run;
+	const changed = flagText(flags, "changed");
+	if (changed !== undefined) {
+		if (flags.since !== undefined) {
+			const threadId = runs.records.runs.get(run)?.threadId ?? "<id>";
+			const threadForm = `${run.graphId}/thread:${threadId}`;
+			return refused(
+				context,
+				"show",
+				"--since turn:<n> reads a thread's turns: give the thread",
+				[
+					gbenchLine(
+						"show",
+						threadForm,
+						"--changed",
+						changed,
+						"--since",
+						String(flags.since),
+					),
+				],
+			);
+		}
+		return State.show.changed(context, run, changed, bounds);
+	}
+	const find = flagText(flags, "find");
+	if (find !== undefined) return State.show.find(context, run, find, bounds);
+	if (flags.check === true)
+		return State.show.check(context, run, {
+			...bounds,
+			allSteps: flags["all-steps"] === true,
+		});
+	const node = flagText(flags, "node");
+	return State.show.steps(context, run, {
+		...bounds,
+		...(node ? { node } : {}),
+	});
+}
+
 /** `gbench show <address>` (D22); a later sprint's form says so, exit 2 (G1-D21). */
 const showAnswer: VerbHandler = async (context, request) => {
 	const runs = folderRunsOf(context);
@@ -649,6 +784,12 @@ const cappedShow: VerbHandler = async (context, request) => {
 				EXIT.refused,
 			);
 	}
+	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
+	const typed = request.args[0];
+	const stateAnswer = typed
+		? stateFormAnswer(folderRunsOf(context), context, typed, request.flags)
+		: undefined;
+	if (stateAnswer) return stateAnswer;
 	const answer = await showAnswer(context, request);
 	// D14 (v1-F21): the address line is kept whatever the cap cuts
 	const lines = answer.text.split("\n");
@@ -660,13 +801,13 @@ const cappedShow: VerbHandler = async (context, request) => {
 	const capped = cappedText(lines.join("\n"), cap);
 	const text = addressLine ? `${capped.text}\n${addressLine}` : capped.text;
 	if (!capped.truncated) return { ...answer, text };
-	const typed = request.args[0] ?? "@interrupted";
+	const shownTyped = request.args[0] ?? "@interrupted";
 	// fixes#D9 (v1-X10): a capped copy is JSON a paste would cut: its --out form, never a wider cap
 	const widerLine = request.flags["up-to"]
-		? Lab.copyOutLine(context, typed)
+		? Lab.copyOutLine(context, shownTyped)
 		: [
 				"gbench show",
-				/^@|[[:]/.test(typed) ? `'${typed}'` : typed,
+				/^@|[[:]/.test(shownTyped) ? `'${shownTyped}'` : shownTyped,
 				// V3-1: the lens asked for stays in the wider line
 				...lensFlagsOf(request.flags),
 				"--max",

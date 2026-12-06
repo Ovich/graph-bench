@@ -1,5 +1,10 @@
 // The captured runs of graph-bench-state#D26 read as `StateSource`, as the records will hold them.
-import type { CheckpointState, RunOnThread, StateSource, TaskState } from "./state-source";
+import type {
+	CheckpointState,
+	RunOnThread,
+	StateSource,
+	TaskState,
+} from "./state-source";
 
 interface StreamPart {
 	event: string;
@@ -34,7 +39,9 @@ function capturedState(run: CapturedRun) {
 			};
 			stepOf.set(namespace, data.metadata.step);
 			checkpoints.push({
-				checkpointId: data.config?.configurable.checkpoint_id ?? `${namespace}#${data.metadata.step}`,
+				checkpointId:
+					data.config?.configurable.checkpoint_id ??
+					`${namespace}#${data.metadata.step}`,
 				parentId: data.parent_config?.configurable.checkpoint_id ?? null,
 				namespace,
 				step: data.metadata.step,
@@ -44,9 +51,16 @@ function capturedState(run: CapturedRun) {
 			});
 		}
 		if (part.event.startsWith("tasks")) {
-			const data = part.data as { id: string; name: string; input?: unknown; result?: [string, unknown][] | Record<string, unknown> };
+			const data = part.data as {
+				id: string;
+				name: string;
+				input?: unknown;
+				result?: [string, unknown][] | Record<string, unknown>;
+			};
 			const known = tasks.get(data.id);
-			const result = Array.isArray(data.result) ? Object.fromEntries(data.result) : data.result;
+			const result = Array.isArray(data.result)
+				? Object.fromEntries(data.result)
+				: data.result;
 			tasks.set(data.id, {
 				taskId: data.id,
 				namespace,
@@ -80,10 +94,17 @@ export function capturedSource(runs: CapturedRun[]): StateSource {
 		tasks: (run) => states[indexOf(run.name)]?.tasks ?? [],
 		schemas: (graphId) => runs.find((run) => run.graph === graphId)?.schemas,
 		runsOfThread: (thread) =>
-			runs.map(runOnThread).filter((run) => run.threadId === thread.threadId && run.graphId === thread.graphId),
+			runs
+				.map(runOnThread)
+				.filter(
+					(run) =>
+						run.threadId === thread.threadId && run.graphId === thread.graphId,
+				),
 		threadOf: (run) => {
 			const captured = runs[indexOf(run.name)];
-			return captured ? { graphId: captured.graph, threadId: captured.threadId } : undefined;
+			return captured
+				? { graphId: captured.graph, threadId: captured.threadId }
+				: undefined;
 		},
 	};
 }

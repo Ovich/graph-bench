@@ -1,0 +1,86 @@
+// state (graph-bench-state §3): a LangGraph state as it is and as it changed, read from the records for `show` and
+// the read API. Reads only the records; never touches calls/ (graph-bench-state#D17).
+import type { Records } from "../records";
+import { StateAnswers, type StateBounds } from "./state-answers";
+import { StateReading, type StepFilter } from "./state-reading";
+import { stateSourceOf } from "./state-records";
+import type { RunRef, ThreadRef } from "./state-source";
+
+export type { StateBounds } from "./state-answers";
+export type { RunRef, ThreadRef } from "./state-source";
+
+type StateContext = { records: Records };
+
+/** A turn on a thread (`--since turn:N`), or undefined when not that form. */
+function turnOfText(typed: string): number | undefined {
+	const turn = /^turn:(\d+)$/.exec(typed)?.[1];
+	return turn === undefined ? undefined : Number(turn);
+}
+
+export const State = {
+	steps: (context: StateContext, run: RunRef, filter?: StepFilter) =>
+		StateReading.steps(stateSourceOf(context), run, filter),
+	changed: (
+		context: StateContext,
+		at: RunRef | ThreadRef,
+		path: string,
+		sinceTurn?: number,
+	) => StateReading.changed(stateSourceOf(context), at, path, sinceTurn),
+	find: (context: StateContext, run: RunRef, text: string) =>
+		StateReading.find(stateSourceOf(context), run, text),
+	check: (context: StateContext, run: RunRef, allSteps?: boolean) =>
+		StateReading.check(stateSourceOf(context), run, allSteps),
+	schema: (context: StateContext, graphId: string, channel?: string) =>
+		StateReading.schema(stateSourceOf(context), graphId, channel),
+	thread: (context: StateContext, thread: ThreadRef) =>
+		StateReading.thread(stateSourceOf(context), thread),
+	turnOfText,
+	/** `show`'s state forms (graph-bench-state#D6, #D7): bounded, every line its address. */
+	show: {
+		steps: (
+			context: StateContext,
+			run: RunRef,
+			options: { node?: string } & StateBounds,
+		) => StateAnswers.steps(context, stateSourceOf(context), run, options),
+		changed: (
+			context: StateContext,
+			at: RunRef | ThreadRef,
+			path: string,
+			options: { sinceTurn?: number } & StateBounds,
+		) =>
+			StateAnswers.changed(context, stateSourceOf(context), at, path, options),
+		find: (
+			context: StateContext,
+			run: RunRef,
+			text: string,
+			bounds: StateBounds,
+		) => StateAnswers.find(context, stateSourceOf(context), run, text, bounds),
+		check: (
+			context: StateContext,
+			run: RunRef,
+			options: { allSteps?: boolean } & StateBounds,
+		) => StateAnswers.check(context, stateSourceOf(context), run, options),
+		schema: (
+			context: StateContext,
+			graphId: string,
+			options: { channel?: string } & StateBounds,
+		) => StateAnswers.schema(context, stateSourceOf(context), graphId, options),
+		thread: (context: StateContext, thread: ThreadRef, bounds: StateBounds) =>
+			StateAnswers.thread(context, stateSourceOf(context), thread, bounds),
+		value: (
+			context: StateContext,
+			run: RunRef,
+			stepRef: string,
+			path: string,
+			bounds: StateBounds,
+		) =>
+			StateAnswers.value(
+				context,
+				stateSourceOf(context),
+				run,
+				stepRef,
+				path,
+				bounds,
+			),
+	},
+};
