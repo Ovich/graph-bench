@@ -15,6 +15,7 @@ import { ChatUsage } from "@graph-bench/langgraph";
 import type { LabRecord, TryRecord } from "../records";
 import {
 	FORMAT_FILE,
+	MISSING_IN_REQUEST,
 	MISSING_IN_STATE,
 	MISSING_IN_STREAM,
 	PARAMS_FILE,
@@ -245,7 +246,10 @@ function parameterValuesOf(
 	}
 	return Object.fromEntries(
 		Object.entries(values).filter(
-			([, value]) => value !== MISSING_IN_STREAM && value !== MISSING_IN_STATE,
+			([, value]) =>
+				value !== MISSING_IN_STREAM &&
+				value !== MISSING_IN_STATE &&
+				value !== MISSING_IN_REQUEST,
 		),
 	);
 }

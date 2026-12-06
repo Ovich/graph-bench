@@ -162,6 +162,9 @@ export function filesLines(folder: string, written: WrittenBody): string[] {
 
 /** The hint naming what the agent fills from the project's code (call-labs#D2). */
 export function fillHint(files: WrittenBody["files"]): string | undefined {
+	// a captured request's absent parts were not sent: nothing for the project's code to fill
+	if (Object.values(files).some((text) => text.includes(MISSING_IN_REQUEST)))
+		return undefined;
 	const missing = missingFiles(files);
 	const params = missingParams(files);
 	const parts = [

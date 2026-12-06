@@ -339,7 +339,13 @@ function install() {
 
 if (CAPTURE_FILE) {
 	try {
-		mkdirSync(CAPTURE_DIR, { recursive: true, mode: 0o700 });
+		// Windows gets no mode: the folder keeps the ACL it inherits (a mode there can leave the folder's own user locked out)
+		mkdirSync(
+			CAPTURE_DIR,
+			process.platform === "win32"
+				? { recursive: true }
+				: { recursive: true, mode: 0o700 },
+		);
 		if (process.env.CI)
 			writeStatus("load", { inactive: "CI", cwd: process.cwd() });
 		else install();

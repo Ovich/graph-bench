@@ -1,6 +1,8 @@
 // The hooks' capture tests (capture-hook#D1-D5, D13, D25), per language, against the examples' stand-in:
 // a request and its response recorded exactly, the fake key in no byte written, the tags, CI off, fail-safe, bypass.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { userInfo } from "node:os";
 import {
 	assembleCalls,
 	capturedBytes,
@@ -143,6 +145,21 @@ describe.each(hooks)("the %s hook", (hook) => {
 				phase: "bypass",
 			});
 			expect(lines.some((line) => line.type === "start")).toBe(false);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test.skipIf(process.platform !== "win32")(
+		"creates its folder with the ACL it inherits, so the folder's own user can list and write it (capture-hook#D34c)",
+		async () => {
+			const run = await runClient(hook, standIn.url, "sequential", 1);
+			expect(run.exitCode).toBe(0);
+			const listed = spawnSync("icacls", [run.captureDir], {
+				encoding: "utf8",
+				windowsHide: true,
+			}).stdout;
+			expect(listed).toContain("(I)");
+			expect(listed).toContain(userInfo().username);
 		},
 		PER_RUN_TIMEOUT_MS,
 	);

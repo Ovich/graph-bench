@@ -2,11 +2,14 @@
 
 It records each model call this process makes (request and response bytes, tags from LangGraph's run context) as JSON lines
 in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; the lines are described in FORMAT.md next to this file's folder. It makes no network
-call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set or GBENCH_CAPTURE_DIR is not,
-and on any error of its own lets the call through untouched (capture-hook#D1-D5, D25).
+call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on any error of its own
+lets the call through untouched (capture-hook#D1-D5, D25).
 
 It patches httpx's and httpx2's transports (the Anthropic SDK and langchain-anthropic use one of them) when they are
-imported, never importing them itself, so a process that never makes a model call pays nothing.
+imported, never importing them itself, so a process that never makes a model call pays nothing. The `.pth` loads it before
+a server's env file is applied, so it cannot decide at load whether capture is on: the wrappers ask at each call, and
+while GBENCH_CAPTURE_DIR is unset they do nothing (no file, no status line); the first call after it is set starts the
+capture (capture-hook#D33, D34a).
 """
 
 import atexit
@@ -20,7 +23,6 @@ import sys
 import threading
 import time
 
-CAPTURE_DIR = os.environ.get("GBENCH_CAPTURE_DIR")
 KEPT_REQUEST_HEADER = re.compile(
     r"^(content-type|content-length|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|x-stainless-.*)$", re.I
 )
@@ -32,6 +34,8 @@ HTTP_LIBRARIES = ("httpx", "httpx2")
 
 _write_lock = threading.Lock()
 _counts = {"seen": 0, "captured": 0, "first_call_announced": False, "bypass_announced": False}
+# the capture's own state: unknown until GBENCH_CAPTURE_DIR is set, then on (a file to write) or off (CI, or a folder it cannot make)
+_capture = {"file": None, "started": False, "on": False}
 
 
 def _write_line(line):
@@ -39,7 +43,7 @@ def _write_line(line):
         line = {"t": int(time.time() * 1000), "pid": os.getpid(), **line}
         data = (json.dumps(line, default=str) + "\n").encode("utf-8")
         with _write_lock:
-            fd = os.open(_capture_file, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            fd = os.open(_capture["file"], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
             try:
                 os.write(fd, data)
             finally:
@@ -50,6 +54,36 @@ def _write_line(line):
 
 def _write_status(phase, **fields):
     _write_line({"type": "status", "phase": phase, **fields})
+
+
+def _capture_is_on():
+    """Whether this call is captured: starts the capture at the first call made with GBENCH_CAPTURE_DIR set."""
+    if _capture["started"]:
+        return _capture["on"]
+    capture_dir = os.environ.get("GBENCH_CAPTURE_DIR")
+    if not capture_dir:
+        return False
+    _capture["started"] = True
+    try:
+        _capture["file"] = os.path.join(capture_dir, f"{os.getpid()}.jsonl")
+        _make_capture_folder(capture_dir)
+        if os.environ.get("CI"):
+            _write_status("load", inactive="CI", cwd=os.getcwd())
+            return False
+        atexit.register(lambda: _write_status("exit", calls=_counts["captured"]))
+        _write_status("load", runtime="python " + sys.version.split()[0], cwd=os.getcwd(), argv=sys.argv[:2])
+        _capture["on"] = True
+    except Exception as error:
+        _write_status("load", inactive=f"hook error: {error!r}", cwd=os.getcwd())
+    return _capture["on"]
+
+
+def _make_capture_folder(capture_dir):
+    """Windows gets no mode: Python 3.13 turns one into an ACL that locks the folder's own user out."""
+    if sys.platform == "win32":
+        os.makedirs(capture_dir, exist_ok=True)
+    else:
+        os.makedirs(capture_dir, mode=0o700, exist_ok=True)
 
 
 def _is_model_call(host, path):
@@ -193,7 +227,7 @@ def _patch_transports(httpx):
 
     def start_record(request):
         try:
-            if _is_model_call(request.url.host, request.url.path):
+            if _is_model_call(request.url.host, request.url.path) and _capture_is_on():
                 return CallRecord(httpx.__name__, request)
         except Exception as error:
             _write_status("hook_error", error=repr(error))
@@ -270,6 +304,7 @@ def _audit(event, args):
             event == "http.client.send"
             and not _counts["bypass_announced"]
             and re.match(rb"(POST|PUT) \S*/v1/messages[ ?]", args[1][:300])
+            and _capture_is_on()
         ):
             _counts["bypass_announced"] = True
             _write_status("bypass", reason="model call through http.client, not captured")
@@ -281,17 +316,7 @@ def _install():
     for library_name in HTTP_LIBRARIES:
         _patch_when_imported(library_name)
     sys.addaudithook(_audit)
-    atexit.register(lambda: _write_status("exit", calls=_counts["captured"]))
-    _write_status("load", runtime="python " + sys.version.split()[0], cwd=os.getcwd(), argv=sys.argv[:2])
+    _capture_is_on()  # the variable already set at load (a shell's export): the capture starts now, `load` line included
 
 
-if CAPTURE_DIR:
-    _capture_file = os.path.join(CAPTURE_DIR, f"{os.getpid()}.jsonl")
-    try:
-        os.makedirs(CAPTURE_DIR, mode=0o700, exist_ok=True)
-        if os.environ.get("CI"):
-            _write_status("load", inactive="CI", cwd=os.getcwd())
-        else:
-            _install()
-    except Exception as error:
-        _write_status("load", inactive=f"hook error: {error!r}", cwd=os.getcwd())
+_install()

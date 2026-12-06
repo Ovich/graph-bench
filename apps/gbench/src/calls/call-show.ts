@@ -69,7 +69,7 @@ const oneLine = (text: string, most: number): string => {
 	return flat.length > most ? `${flat.slice(0, most - 1)}…` : flat;
 };
 
-function rowLine(row: CallRow): string {
+function rowLine(row: CallRow, labelsEveryCall: boolean): string {
 	switch (row.kind) {
 		case "model":
 			return [
@@ -80,8 +80,7 @@ function rowLine(row: CallRow): string {
 				msOf(row.tookMs),
 				`in ${tokensOf(row.inputTokens)} / out ${tokensOf(row.outputTokens)}`,
 				...row.tags,
-				...(row.capture === "captured" ||
-				row.capture === "seen by the hook only"
+				...(row.capture && (labelsEveryCall || row.capture !== "not captured")
 					? [row.capture]
 					: []),
 				...(isLiveRow(row) ? ["answering…"] : []),
@@ -202,7 +201,13 @@ export function runCallsPart(
 			countsLine(callCountsOf(context, run)),
 			...readWhileDownLine(context, run),
 			...note.lines,
-			...rows.map((row) => `  ${rowLine(row)}`),
+			...rows.map(
+				(row) =>
+					`  ${rowLine(
+						row,
+						rows.some((each) => each.capture === "captured"),
+					)}`,
+			),
 		],
 		next: [
 			...note.next,
@@ -219,13 +224,16 @@ const indented = (text: string): string =>
 		.join("\n");
 
 function blockHeader(block: Block): string {
-	return `  ${block.address}  ${block.role}  ${block.type}  ${block.chars} chars${block.cacheControl ? "  ▲ cache_control" : ""}`;
+	const label = block.address.startsWith("tools[") ? "tools" : block.role;
+	return `  ${block.address}  ${label}  ${block.type}  ${block.chars} chars${block.cacheControl ? "  ▲ cache_control" : ""}`;
 }
 
 /** The tools a call could use (large-state#D7): their definitions' names, or the names `tool_use` asked for. */
 function toolsLine(tools: CallTools): string {
 	if (tools.from === "request")
-		return `  tools: ${tools.definitions.length} defined in the request`;
+		return tools.definitions.length
+			? `  tools: ${tools.definitions.length} defined in the request`
+			: "  tools: none in the request";
 	return `  ${TOOLS_FROM_TOOL_USE}: ${tools.names.length ? tools.names.join(", ") : "none"}`;
 }
 

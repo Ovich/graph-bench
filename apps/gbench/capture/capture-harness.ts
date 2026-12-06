@@ -112,7 +112,7 @@ export async function runClient(
 			: [
 					"uv",
 					"run",
-					"--directory",
+					"--project",
 					join(repoRoot, "examples/py-graph"),
 					"python",
 					"-c",
@@ -242,7 +242,7 @@ export async function runHookLoadedWithoutCaptureDir(
 			: [
 					"uv",
 					"run",
-					"--directory",
+					"--project",
 					join(repoRoot, "examples/py-graph"),
 					"python",
 					"-c",

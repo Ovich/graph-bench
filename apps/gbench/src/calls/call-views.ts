@@ -292,8 +292,8 @@ export function detailOf(
 		parameters: parametersOf(read),
 		context,
 		response: responseBlocksOf(response),
-		tools: read.request?.tools
-			? { from: "request", definitions: read.request.tools }
+		tools: read.request
+			? { from: "request", definitions: read.request.tools ?? [] }
 			: toolsOf(messages, response),
 		...(cachedPrefixEnd ? { cachedPrefixEnd } : {}),
 		timing: {

@@ -70,8 +70,10 @@ elif mode == "tagged":
 elif mode == "urllib":
     urllib.request.urlopen(urllib.request.Request(f"{base_url}/v1/messages", data=request_body_of(1), headers={"content-type": "application/json"})).read()
 elif mode == "dir-removed":
+    count = 1
+    received = sequential_calls()  # the first call starts the capture
     shutil.rmtree(os.environ["GBENCH_CAPTURE_DIR"], ignore_errors=True)
-    received = sequential_calls()
+    received += sequential_calls()
 else:
     received = sequential_calls()
 

@@ -187,7 +187,8 @@ test("show prints a captured call labelled with its tools, markers, request para
 	const captured = Calls.show({ records } as never, held, "0001").text;
 	expect(captured).toContain("captured");
 	expect(captured).toContain("retries 1 (");
-	expect(captured).toContain("tools[0]");
+	expect(captured).toContain("tools[0]  tools  json");
+	expect(captured).not.toContain("tools[0]  system");
 	expect(captured).toContain('"description": "counts words"');
 	expect(captured).toContain("▲ cache_control");
 	expect(captured).toContain('tool_choice {"type":"auto"}');
@@ -217,4 +218,21 @@ test("a call whose request the hook caught no bytes of still reads as captured, 
 		"tool_choice",
 		"thinking or effort",
 	]);
+});
+
+test("a captured call whose request has no tools says so, never that definitions were not captured; every row of a captured run is labelled", () => {
+	const { records, run } = runSeenByHook();
+	const held = records.runs.get(run);
+	if (!held) throw new Error("no run");
+	const only = Calls.detail({ records }, run, 3);
+	expect(only?.tools).toEqual({ from: "request", definitions: [] });
+	const text = Calls.show({ records } as never, held, "0003").text;
+	expect(text).toContain("tools: none in the request");
+	expect(text).not.toContain("definitions not captured");
+	const list = Calls.runPart({ records }, held).lines;
+	const line = (number: string) =>
+		list.find((each) => each.includes(`  ${number}  `));
+	expect(line("0001")).toMatch(/ {2}captured$| {2}captured {2}/);
+	expect(line("0002")).toContain("not captured");
+	expect(line("0003")).toContain("seen by the hook only");
 });
