@@ -1,0 +1,69 @@
+// The capture hooks as files the user's server can load: the binary embeds their sources as text and writes them, unchanged
+// and read-only, to `<home>/capture/<version>/`, where `capture on` points the project's config (capture-hook#D1, D19).
+// The version is in the path, so a hook never changes behind a configuration that names it.
+import {
+	chmodSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import nodeHookSource from "../../capture/node/capture.mjs" with {
+	type: "text",
+};
+import pythonHookSource from "../../capture/python/graph_bench_capture.py" with {
+	type: "text",
+};
+import { GBENCH_VERSION } from "../version";
+import { benchHomeFolder } from "./instance-record";
+
+const NODE_HOOK_RELATIVE_PATH = join("node", "capture.mjs");
+const PYTHON_HOOK_FOLDER_RELATIVE_PATH = "python";
+const PYTHON_HOOK_RELATIVE_PATH = join(
+	PYTHON_HOOK_FOLDER_RELATIVE_PATH,
+	"graph_bench_capture.py",
+);
+const READ_ONLY_MODE = 0o444;
+
+export interface CaptureHookPaths {
+	/** The Node hook's file, the one `--import` names. */
+	nodeHook: string;
+	/** The folder holding the Python hook's module, the one a `.pth` file adds to `sys.path`. */
+	pythonHookFolder: string;
+}
+
+/** Where this version's hooks live, written or not. */
+export function captureHookPaths(): CaptureHookPaths {
+	const versionFolder = join(benchHomeFolder(), "capture", GBENCH_VERSION);
+	return {
+		nodeHook: join(versionFolder, NODE_HOOK_RELATIVE_PATH),
+		pythonHookFolder: join(versionFolder, PYTHON_HOOK_FOLDER_RELATIVE_PATH),
+	};
+}
+
+function writeReadOnlyUnlessSame(path: string, source: string): void {
+	try {
+		if (readFileSync(path, "utf8") === source) return;
+		rmSync(path, { force: true });
+	} catch {
+		// not written yet
+	}
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, source, { mode: READ_ONLY_MODE });
+	chmodSync(path, READ_ONLY_MODE);
+}
+
+/** Writes this version's two hook files once, as embedded; the instance calls it at its start. */
+export function writeCaptureHookFiles(): CaptureHookPaths {
+	const versionFolder = join(benchHomeFolder(), "capture", GBENCH_VERSION);
+	writeReadOnlyUnlessSame(
+		join(versionFolder, NODE_HOOK_RELATIVE_PATH),
+		nodeHookSource,
+	);
+	writeReadOnlyUnlessSame(
+		join(versionFolder, PYTHON_HOOK_RELATIVE_PATH),
+		pythonHookSource,
+	);
+	return captureHookPaths();
+}

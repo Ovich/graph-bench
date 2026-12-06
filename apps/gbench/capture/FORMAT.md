@@ -10,14 +10,14 @@ Every line carries `type`, `t` (epoch ms, number) and `pid`. Bytes are base64 (`
 
 ## Lines
 
-| `type` | when | fields beyond `t`, `pid` |
-|---|---|---|
-| `status` | the hook's own state | `phase` (below) and its fields |
-| `start` | a model call is sent | `id`, `layer`, `method`, `host` (`host[:port]`), `path` (no query), `request_headers`, `retry`, the tags |
-| `request_body` | the request's bytes are known (written right after `start`; for a streamed body, when the body has been sent) | `id`, `b64` |
-| `response` | the response's status line and headers arrived | `id`, `status`, `response_headers` |
-| `chunk` | each piece of the response body as received, raw (still content-encoded when `content-encoding` says so) | `id`, `b64` |
-| `done` | the response ended, or the call failed | `id`, `error` (string, only on a failure) |
+| `type`         | when                                                                                                          | fields beyond `t`, `pid`                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `status`       | the hook's own state                                                                                          | `phase` (below) and its fields                                                                           |
+| `start`        | a model call is sent                                                                                          | `id`, `layer`, `method`, `host` (`host[:port]`), `path` (no query), `request_headers`, `retry`, the tags |
+| `request_body` | the request's bytes are known (written right after `start`; for a streamed body, when the body has been sent) | `id`, `b64`                                                                                              |
+| `response`     | the response's status line and headers arrived                                                                | `id`, `status`, `response_headers`                                                                       |
+| `chunk`        | each piece of the response body as received, raw (still content-encoded when `content-encoding` says so)      | `id`, `b64`                                                                                              |
+| `done`         | the response ended, or the call failed                                                                        | `id`, `error` (string, only on a failure)                                                                |
 
 `id` is `<pid>-<n>`, unique per file; a call's lines share it and may interleave with other calls' lines. A call with a `start` and no `done` is incomplete (the process died or is still sending): the intake keeps it with `error: incomplete`. A call that failed before any response has `start`, maybe `request_body`, and `done` with `error`.
 
@@ -37,13 +37,13 @@ A call whose host is `api.anthropic.com`, or whose path ends in `/v1/messages` o
 
 ## Status lines
 
-| `phase` | fields | meaning |
-|---|---|---|
-| `load` | `runtime`, `cwd`, `dispatcher` (Node), `argv` (Python) | the hook is installed in this process; `cwd` is the process's working directory. With `inactive` (a string: `CI`, or `hook error: ...`) it installed nothing |
-| `first_call` | `layer` | the first model call this process captured, written once |
-| `bypass` | `reason`, `host`/`path` | a model call this hook cannot capture (through `node:http`, a non-global undici dispatcher, Python `http.client`); written once per process |
-| `hook_error` | `error` | the hook's own error; the call it concerned went through untouched |
-| `exit` | `calls` | the process ends; the number of calls completed |
+| `phase`      | fields                                                 | meaning                                                                                                                                                      |
+| ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `load`       | `runtime`, `cwd`, `dispatcher` (Node), `argv` (Python) | the hook is installed in this process; `cwd` is the process's working directory. With `inactive` (a string: `CI`, or `hook error: ...`) it installed nothing |
+| `first_call` | `layer`                                                | the first model call this process captured, written once                                                                                                     |
+| `bypass`     | `reason`, `host`/`path`                                | a model call this hook cannot capture (through `node:http`, a non-global undici dispatcher, Python `http.client`); written once per process                  |
+| `hook_error` | `error`                                                | the hook's own error; the call it concerned went through untouched                                                                                           |
+| `exit`       | `calls`                                                | the process ends; the number of calls completed                                                                                                              |
 
 ## Example
 
