@@ -8,7 +8,7 @@ import type {
 	RunStateView,
 	StateViewRun,
 } from "@graph-bench/contracts";
-import { type KeyboardEvent, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { OpenedDrawer } from "../state-drawers";
 import { badgeOf, OTHER_TIER_WORDS, rankedRowsOf } from "./changes-ranking";
 import { ChannelChange } from "./channel-change";
@@ -22,10 +22,10 @@ const matches = (change: RankedChange, filter: string) =>
 		.includes(filter.toLowerCase());
 
 /** ↑/↓ between the rows shown, from the one focused (US5). */
-function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+function moveFocus(event: KeyboardEvent, mode: HTMLElement) {
 	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
 	const rows = [
-		...event.currentTarget.querySelectorAll<HTMLElement>("[data-change-row]"),
+		...mode.querySelectorAll<HTMLElement>("[data-change-row]"),
 	].filter((row) => row.offsetParent !== null);
 	const at = rows.indexOf(document.activeElement as HTMLElement);
 	const next = rows[event.key === "ArrowDown" ? at + 1 : Math.max(0, at - 1)];
@@ -58,18 +58,27 @@ export function ChangesMode(props: {
 			onOpenStep={(step) => props.onOpenDrawer({ kind: "step", step })}
 		/>
 	);
-	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-		if (event.key === "Escape" && opened.size) {
-			event.stopPropagation();
-			setOpened(new Set());
-			return;
-		}
-		moveFocus(event);
-	};
+	const mode = useRef<HTMLDivElement>(null);
+	const anyOpen = opened.size > 0;
+	// US5: the keys work on the mode's rows; Esc closes them before the shell's Esc
+	useEffect(() => {
+		const element = mode.current;
+		if (!element) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape" && anyOpen) {
+				event.stopPropagation();
+				setOpened(new Set());
+				return;
+			}
+			moveFocus(event, element);
+		};
+		element.addEventListener("keydown", onKey);
+		return () => element.removeEventListener("keydown", onKey);
+	}, [anyOpen]);
 	// D3: a thread's first run seeds it; nothing to compare
 	if (run.seeding)
 		return (
-			<div className="ch-mode" data-testid="changes-mode" onKeyDown={onKeyDown}>
+			<div className="ch-mode" data-testid="changes-mode" ref={mode}>
 				<div className="ch-seed" data-testid="changes-seeding">
 					{runLabel} started the thread with {run.seeding.channels} channels{" "}
 					<span className="ch-faint">
@@ -103,7 +112,7 @@ export function ChangesMode(props: {
 	const shownRows = shown.filter((change) => matches(change, filter));
 	const otherRows = other.filter((change) => matches(change, filter));
 	return (
-		<div className="ch-mode" data-testid="changes-mode" onKeyDown={onKeyDown}>
+		<div className="ch-mode" data-testid="changes-mode" ref={mode}>
 			{seeded && (
 				<div className="ch-faint ch-seedline">
 					turn 1 · started with {seeded.channels} channels

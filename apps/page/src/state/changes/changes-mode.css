@@ -36,7 +36,7 @@
 }
 .ch-head,
 .ch-subrow,
-.ch-step {
+.ch-mode .ch-step {
 	display: flex;
 	align-items: baseline;
 	gap: 10px;
@@ -227,14 +227,14 @@
 .ch-subh {
 	padding: 4px 10px 0;
 }
-.ch-subrow {
+.ch-mode .ch-subrow {
 	cursor: default;
 }
 .ch-steps {
 	margin-top: 12px;
 	border-top: 1px solid var(--line);
 }
-.ch-step {
+.ch-mode .ch-step {
 	display: grid;
 	grid-template-columns: 9ch 6ch minmax(8ch, 1fr) minmax(12ch, 2fr) minmax(
 			0,
