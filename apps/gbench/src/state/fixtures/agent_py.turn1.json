@@ -1,0 +1,6510 @@
+{
+ "graph": "agent_py",
+ "threadId": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+ "input": {
+  "messages": [
+   {
+    "role": "user",
+    "content": "count the words in hello brave world"
+   }
+  ]
+ },
+ "stream": [
+  {
+   "event": "metadata",
+   "data": {
+    "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+    "attempt": 1
+   }
+  },
+  {
+   "event": "checkpoints",
+   "data": {
+    "config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-7e80-6434-bfff-c782ca0ec3b3"
+     }
+    },
+    "parent_config": null,
+    "values": {
+     "messages": []
+    },
+    "metadata": {
+     "source": "input",
+     "step": -1,
+     "parents": {}
+    },
+    "next": [
+     "__start__"
+    ],
+    "tasks": [
+     {
+      "id": "d655140b-8fd4-7cc6-eec4-8b5995671f91",
+      "name": "__start__",
+      "interrupts": [],
+      "state": null
+     }
+    ]
+   }
+  },
+  {
+   "event": "values",
+   "data": {
+    "messages": [
+     {
+      "content": "count the words in hello brave world",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+     }
+    ]
+   }
+  },
+  {
+   "event": "checkpoints",
+   "data": {
+    "config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-7e85-68e5-8000-9fc7fd503d3e"
+     }
+    },
+    "parent_config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-7e80-6434-bfff-c782ca0ec3b3"
+     }
+    },
+    "values": {
+     "messages": [
+      {
+       "content": "count the words in hello brave world",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "human",
+       "name": null,
+       "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+      }
+     ]
+    },
+    "metadata": {
+     "source": "loop",
+     "step": 0,
+     "parents": {}
+    },
+    "next": [
+     "call_model"
+    ],
+    "tasks": [
+     {
+      "id": "93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+      "name": "call_model",
+      "interrupts": [],
+      "state": null
+     }
+    ]
+   }
+  },
+  {
+   "event": "tasks",
+   "data": {
+    "id": "93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+    "name": "call_model",
+    "input": {
+     "messages": [
+      {
+       "content": "count the words in hello brave world",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "human",
+       "name": null,
+       "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+      }
+     ]
+    },
+    "triggers": [
+     "branch:to:call_model"
+    ],
+    "metadata": {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8"
+    }
+   }
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_name": "claude-haiku-5-5",
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 1,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "checkpoint_ns": "call_model:93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [
+      {
+       "id": "toolu_stub_1",
+       "input": {},
+       "name": "word_count",
+       "type": "tool_use",
+       "toolset_name": null,
+       "index": 0
+      }
+     ],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+     "tool_calls": [
+      {
+       "name": "word_count",
+       "args": {},
+       "id": "toolu_stub_1",
+       "type": "tool_call"
+      }
+     ],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [
+      {
+       "name": "word_count",
+       "args": "",
+       "id": "toolu_stub_1",
+       "index": 0,
+       "type": "tool_call_chunk"
+      }
+     ],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 1,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "checkpoint_ns": "call_model:93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [
+      {
+       "partial_json": "{\"text\":\"count the words in hello brave world\"}",
+       "type": "input_json_delta",
+       "index": 0
+      }
+     ],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+     "tool_calls": [
+      {
+       "name": "",
+       "args": {
+        "text": "count the words in hello brave world"
+       },
+       "id": null,
+       "type": "tool_call"
+      }
+     ],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [
+      {
+       "name": null,
+       "args": "{\"text\":\"count the words in hello brave world\"}",
+       "id": null,
+       "index": 0,
+       "type": "tool_call_chunk"
+      }
+     ],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 1,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "checkpoint_ns": "call_model:93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "finish_reason": "tool_use",
+      "normalized_finish_reason": "tool_call",
+      "finish_state": "complete",
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": {
+      "input_tokens": 59,
+      "output_tokens": 12,
+      "total_tokens": 71,
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0
+      },
+      "output_token_details": {
+       "reasoning": 0
+      }
+     },
+     "tool_call_chunks": [],
+     "chunk_position": "last"
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 1,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "checkpoint_ns": "call_model:93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "updates",
+   "data": {
+    "call_model": {
+     "messages": [
+      {
+       "content": [
+        {
+         "id": "toolu_stub_1",
+         "input": {},
+         "name": "word_count",
+         "type": "tool_use",
+         "toolset_name": null,
+         "index": 0,
+         "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "finish_reason": "tool_use",
+        "normalized_finish_reason": "tool_call",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+       "tool_calls": [
+        {
+         "name": "word_count",
+         "args": {
+          "text": "count the words in hello brave world"
+         },
+         "id": "toolu_stub_1",
+         "type": "tool_call"
+        }
+       ],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 59,
+        "output_tokens": 12,
+        "total_tokens": 71,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "event": "tasks",
+   "data": {
+    "id": "93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+    "name": "call_model",
+    "error": null,
+    "result": {
+     "messages": [
+      {
+       "content": [
+        {
+         "id": "toolu_stub_1",
+         "input": {},
+         "name": "word_count",
+         "type": "tool_use",
+         "toolset_name": null,
+         "index": 0,
+         "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "finish_reason": "tool_use",
+        "normalized_finish_reason": "tool_call",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+       "tool_calls": [
+        {
+         "name": "word_count",
+         "args": {
+          "text": "count the words in hello brave world"
+         },
+         "id": "toolu_stub_1",
+         "type": "tool_call"
+        }
+       ],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 59,
+        "output_tokens": 12,
+        "total_tokens": 71,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      }
+     ]
+    },
+    "interrupts": []
+   }
+  },
+  {
+   "event": "values",
+   "data": {
+    "messages": [
+     {
+      "content": "count the words in hello brave world",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+     },
+     {
+      "content": [
+       {
+        "id": "toolu_stub_1",
+        "input": {},
+        "name": "word_count",
+        "type": "tool_use",
+        "toolset_name": null,
+        "index": 0,
+        "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+       }
+      ],
+      "additional_kwargs": {},
+      "response_metadata": {
+       "model_name": "claude-haiku-5-5",
+       "model_provider": "anthropic",
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "finish_reason": "tool_use",
+       "normalized_finish_reason": "tool_call",
+       "finish_state": "complete"
+      },
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+      "tool_calls": [
+       {
+        "name": "word_count",
+        "args": {
+         "text": "count the words in hello brave world"
+        },
+        "id": "toolu_stub_1",
+        "type": "tool_call"
+       }
+      ],
+      "invalid_tool_calls": [],
+      "usage_metadata": {
+       "input_tokens": 59,
+       "output_tokens": 12,
+       "total_tokens": 71,
+       "input_token_details": {
+        "cache_creation": 0,
+        "cache_read": 0
+       },
+       "output_token_details": {
+        "reasoning": 0
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "event": "checkpoints",
+   "data": {
+    "config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-842b-6227-8001-783104b4f115"
+     }
+    },
+    "parent_config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-7e85-68e5-8000-9fc7fd503d3e"
+     }
+    },
+    "values": {
+     "messages": [
+      {
+       "content": "count the words in hello brave world",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "human",
+       "name": null,
+       "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+      },
+      {
+       "content": [
+        {
+         "id": "toolu_stub_1",
+         "input": {},
+         "name": "word_count",
+         "type": "tool_use",
+         "toolset_name": null,
+         "index": 0,
+         "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "finish_reason": "tool_use",
+        "normalized_finish_reason": "tool_call",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+       "tool_calls": [
+        {
+         "name": "word_count",
+         "args": {
+          "text": "count the words in hello brave world"
+         },
+         "id": "toolu_stub_1",
+         "type": "tool_call"
+        }
+       ],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 59,
+        "output_tokens": 12,
+        "total_tokens": 71,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      }
+     ]
+    },
+    "metadata": {
+     "source": "loop",
+     "step": 1,
+     "parents": {}
+    },
+    "next": [
+     "tools"
+    ],
+    "tasks": [
+     {
+      "id": "cf0b741b-4402-aaff-9414-4c3961cfc38f",
+      "name": "tools",
+      "interrupts": [],
+      "state": null
+     }
+    ]
+   }
+  },
+  {
+   "event": "tasks",
+   "data": {
+    "id": "cf0b741b-4402-aaff-9414-4c3961cfc38f",
+    "name": "tools",
+    "input": {
+     "messages": [
+      {
+       "content": "count the words in hello brave world",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "human",
+       "name": null,
+       "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+      },
+      {
+       "content": [
+        {
+         "id": "toolu_stub_1",
+         "input": {},
+         "name": "word_count",
+         "type": "tool_use",
+         "toolset_name": null,
+         "index": 0,
+         "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "finish_reason": "tool_use",
+        "normalized_finish_reason": "tool_call",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+       "tool_calls": [
+        {
+         "name": "word_count",
+         "args": {
+          "text": "count the words in hello brave world"
+         },
+         "id": "toolu_stub_1",
+         "type": "tool_call"
+        }
+       ],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 59,
+        "output_tokens": 12,
+        "total_tokens": 71,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      }
+     ]
+    },
+    "triggers": [
+     "branch:to:tools"
+    ],
+    "metadata": {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8"
+    }
+   }
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": "7",
+     "additional_kwargs": {},
+     "response_metadata": {},
+     "type": "tool",
+     "name": "word_count",
+     "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+     "tool_call_id": "toolu_stub_1",
+     "artifact": null,
+     "status": "success"
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langgraph",
+     "langgraph_step": 2,
+     "langgraph_node": "tools",
+     "langgraph_triggers": [
+      "branch:to:tools"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "tools"
+     ],
+     "langgraph_checkpoint_ns": "tools:cf0b741b-4402-aaff-9414-4c3961cfc38f"
+    }
+   ]
+  },
+  {
+   "event": "updates",
+   "data": {
+    "tools": {
+     "messages": [
+      {
+       "content": "7",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "tool",
+       "name": "word_count",
+       "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+       "tool_call_id": "toolu_stub_1",
+       "artifact": null,
+       "status": "success"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "event": "tasks",
+   "data": {
+    "id": "cf0b741b-4402-aaff-9414-4c3961cfc38f",
+    "name": "tools",
+    "error": null,
+    "result": {
+     "messages": [
+      {
+       "content": "7",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "tool",
+       "name": "word_count",
+       "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+       "tool_call_id": "toolu_stub_1",
+       "artifact": null,
+       "status": "success"
+      }
+     ]
+    },
+    "interrupts": []
+   }
+  },
+  {
+   "event": "values",
+   "data": {
+    "messages": [
+     {
+      "content": "count the words in hello brave world",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+     },
+     {
+      "content": [
+       {
+        "id": "toolu_stub_1",
+        "input": {},
+        "name": "word_count",
+        "type": "tool_use",
+        "toolset_name": null,
+        "index": 0,
+        "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+       }
+      ],
+      "additional_kwargs": {},
+      "response_metadata": {
+       "model_name": "claude-haiku-5-5",
+       "model_provider": "anthropic",
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "finish_reason": "tool_use",
+       "normalized_finish_reason": "tool_call",
+       "finish_state": "complete"
+      },
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+      "tool_calls": [
+       {
+        "name": "word_count",
+        "args": {
+         "text": "count the words in hello brave world"
+        },
+        "id": "toolu_stub_1",
+        "type": "tool_call"
+       }
+      ],
+      "invalid_tool_calls": [],
+      "usage_metadata": {
+       "input_tokens": 59,
+       "output_tokens": 12,
+       "total_tokens": 71,
+       "input_token_details": {
+        "cache_creation": 0,
+        "cache_read": 0
+       },
+       "output_token_details": {
+        "reasoning": 0
+       }
+      }
+     },
+     {
+      "content": "7",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "tool",
+      "name": "word_count",
+      "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+      "tool_call_id": "toolu_stub_1",
+      "artifact": null,
+      "status": "success"
+     }
+    ]
+   }
+  },
+  {
+   "event": "checkpoints",
+   "data": {
+    "config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-843e-6538-8002-425733890e9e"
+     }
+    },
+    "parent_config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-842b-6227-8001-783104b4f115"
+     }
+    },
+    "values": {
+     "messages": [
+      {
+       "content": "count the words in hello brave world",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "human",
+       "name": null,
+       "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+      },
+      {
+       "content": [
+        {
+         "id": "toolu_stub_1",
+         "input": {},
+         "name": "word_count",
+         "type": "tool_use",
+         "toolset_name": null,
+         "index": 0,
+         "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "finish_reason": "tool_use",
+        "normalized_finish_reason": "tool_call",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+       "tool_calls": [
+        {
+         "name": "word_count",
+         "args": {
+          "text": "count the words in hello brave world"
+         },
+         "id": "toolu_stub_1",
+         "type": "tool_call"
+        }
+       ],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 59,
+        "output_tokens": 12,
+        "total_tokens": 71,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      },
+      {
+       "content": "7",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "tool",
+       "name": "word_count",
+       "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+       "tool_call_id": "toolu_stub_1",
+       "artifact": null,
+       "status": "success"
+      }
+     ]
+    },
+    "metadata": {
+     "source": "loop",
+     "step": 2,
+     "parents": {}
+    },
+    "next": [
+     "call_model"
+    ],
+    "tasks": [
+     {
+      "id": "75b1cb08-b21e-6689-3d85-7c810bfa4699",
+      "name": "call_model",
+      "interrupts": [],
+      "state": null
+     }
+    ]
+   }
+  },
+  {
+   "event": "tasks",
+   "data": {
+    "id": "75b1cb08-b21e-6689-3d85-7c810bfa4699",
+    "name": "call_model",
+    "input": {
+     "messages": [
+      {
+       "content": "count the words in hello brave world",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "human",
+       "name": null,
+       "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+      },
+      {
+       "content": [
+        {
+         "id": "toolu_stub_1",
+         "input": {},
+         "name": "word_count",
+         "type": "tool_use",
+         "toolset_name": null,
+         "index": 0,
+         "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "finish_reason": "tool_use",
+        "normalized_finish_reason": "tool_call",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+       "tool_calls": [
+        {
+         "name": "word_count",
+         "args": {
+          "text": "count the words in hello brave world"
+         },
+         "id": "toolu_stub_1",
+         "type": "tool_call"
+        }
+       ],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 59,
+        "output_tokens": 12,
+        "total_tokens": 71,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      },
+      {
+       "content": "7",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "tool",
+       "name": "word_count",
+       "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+       "tool_call_id": "toolu_stub_1",
+       "artifact": null,
+       "status": "success"
+      }
+     ]
+    },
+    "triggers": [
+     "branch:to:call_model"
+    ],
+    "metadata": {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8"
+    }
+   }
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_name": "claude-haiku-5-5",
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 3,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [
+      {
+       "text": "The",
+       "type": "text",
+       "index": 0
+      }
+     ],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 3,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [
+      {
+       "text": " stand-in",
+       "type": "text",
+       "index": 0
+      }
+     ],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 3,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [
+      {
+       "text": " answers",
+       "type": "text",
+       "index": 0
+      }
+     ],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 3,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [
+      {
+       "text": " in",
+       "type": "text",
+       "index": 0
+      }
+     ],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 3,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [
+      {
+       "text": " six",
+       "type": "text",
+       "index": 0
+      }
+     ],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 3,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [
+      {
+       "text": " tokens.",
+       "type": "text",
+       "index": 0
+      }
+     ],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": null,
+     "tool_call_chunks": [],
+     "chunk_position": null
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 3,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "messages",
+   "data": [
+    {
+     "content": [],
+     "additional_kwargs": {},
+     "response_metadata": {
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "finish_reason": "end_turn",
+      "normalized_finish_reason": "stop",
+      "finish_state": "complete",
+      "model_provider": "anthropic"
+     },
+     "type": "AIMessageChunk",
+     "name": null,
+     "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+     "tool_calls": [],
+     "invalid_tool_calls": [],
+     "usage_metadata": {
+      "input_tokens": 117,
+      "output_tokens": 6,
+      "total_tokens": 123,
+      "input_token_details": {
+       "cache_creation": 0,
+       "cache_read": 0
+      },
+      "output_token_details": {
+       "reasoning": 0
+      }
+     },
+     "tool_call_chunks": [],
+     "chunk_position": "last"
+    },
+    {
+     "created_by": "system",
+     "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+     "run_attempt": 1,
+     "langgraph_version": "1.2.25",
+     "langgraph_api_version": "0.19.3",
+     "langgraph_plan": "enterprise",
+     "langgraph_host": "self-hosted",
+     "langgraph_api_url": "http://127.0.0.1:4432",
+     "langgraph_graph_load_ms": 0.06,
+     "graph_id": "agent_py",
+     "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+     "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+     "ls_integration": "langchain_chat_model",
+     "langgraph_step": 3,
+     "langgraph_node": "call_model",
+     "langgraph_triggers": [
+      "branch:to:call_model"
+     ],
+     "langgraph_path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "langgraph_checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "checkpoint_ns": "call_model:75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "ls_provider": "anthropic",
+     "ls_model_name": "claude-haiku-5-5",
+     "ls_model_type": "chat",
+     "ls_temperature": null,
+     "ls_max_tokens": 512,
+     "lc_versions": {
+      "langchain-core": "1.9.1",
+      "langchain-anthropic": "1.9.0"
+     }
+    }
+   ]
+  },
+  {
+   "event": "updates",
+   "data": {
+    "call_model": {
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "The stand-in answers in six tokens.",
+         "type": "text",
+         "index": 0
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "finish_reason": "end_turn",
+        "normalized_finish_reason": "stop",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+       "tool_calls": [],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 117,
+        "output_tokens": 6,
+        "total_tokens": 123,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "event": "tasks",
+   "data": {
+    "id": "75b1cb08-b21e-6689-3d85-7c810bfa4699",
+    "name": "call_model",
+    "error": null,
+    "result": {
+     "messages": [
+      {
+       "content": [
+        {
+         "text": "The stand-in answers in six tokens.",
+         "type": "text",
+         "index": 0
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "finish_reason": "end_turn",
+        "normalized_finish_reason": "stop",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+       "tool_calls": [],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 117,
+        "output_tokens": 6,
+        "total_tokens": 123,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      }
+     ]
+    },
+    "interrupts": []
+   }
+  },
+  {
+   "event": "values",
+   "data": {
+    "messages": [
+     {
+      "content": "count the words in hello brave world",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+     },
+     {
+      "content": [
+       {
+        "id": "toolu_stub_1",
+        "input": {},
+        "name": "word_count",
+        "type": "tool_use",
+        "toolset_name": null,
+        "index": 0,
+        "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+       }
+      ],
+      "additional_kwargs": {},
+      "response_metadata": {
+       "model_name": "claude-haiku-5-5",
+       "model_provider": "anthropic",
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "finish_reason": "tool_use",
+       "normalized_finish_reason": "tool_call",
+       "finish_state": "complete"
+      },
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+      "tool_calls": [
+       {
+        "name": "word_count",
+        "args": {
+         "text": "count the words in hello brave world"
+        },
+        "id": "toolu_stub_1",
+        "type": "tool_call"
+       }
+      ],
+      "invalid_tool_calls": [],
+      "usage_metadata": {
+       "input_tokens": 59,
+       "output_tokens": 12,
+       "total_tokens": 71,
+       "input_token_details": {
+        "cache_creation": 0,
+        "cache_read": 0
+       },
+       "output_token_details": {
+        "reasoning": 0
+       }
+      }
+     },
+     {
+      "content": "7",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "tool",
+      "name": "word_count",
+      "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+      "tool_call_id": "toolu_stub_1",
+      "artifact": null,
+      "status": "success"
+     },
+     {
+      "content": [
+       {
+        "text": "The stand-in answers in six tokens.",
+        "type": "text",
+        "index": 0
+       }
+      ],
+      "additional_kwargs": {},
+      "response_metadata": {
+       "model_name": "claude-haiku-5-5",
+       "model_provider": "anthropic",
+       "stop_reason": "end_turn",
+       "stop_sequence": null,
+       "finish_reason": "end_turn",
+       "normalized_finish_reason": "stop",
+       "finish_state": "complete"
+      },
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+      "tool_calls": [],
+      "invalid_tool_calls": [],
+      "usage_metadata": {
+       "input_tokens": 117,
+       "output_tokens": 6,
+       "total_tokens": 123,
+       "input_token_details": {
+        "cache_creation": 0,
+        "cache_read": 0
+       },
+       "output_token_details": {
+        "reasoning": 0
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "event": "checkpoints",
+   "data": {
+    "config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-8a12-6b0e-8003-b5d1a138be85"
+     }
+    },
+    "parent_config": {
+     "configurable": {
+      "checkpoint_ns": "",
+      "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+      "graph_id": "agent_py",
+      "__after_seconds__": 0,
+      "langgraph_auth_permissions": [],
+      "user_id": "",
+      "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+      "langgraph_auth_user_id": "",
+      "__request_start_time_ms__": 1796561070745,
+      "langgraph_auth_user": null,
+      "langgraph_request_id": "16713943-18d9-48af-8be4-b5db7f78288e",
+      "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+      "checkpoint_id": "1f1f172c-843e-6538-8002-425733890e9e"
+     }
+    },
+    "values": {
+     "messages": [
+      {
+       "content": "count the words in hello brave world",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "human",
+       "name": null,
+       "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+      },
+      {
+       "content": [
+        {
+         "id": "toolu_stub_1",
+         "input": {},
+         "name": "word_count",
+         "type": "tool_use",
+         "toolset_name": null,
+         "index": 0,
+         "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "tool_use",
+        "stop_sequence": null,
+        "finish_reason": "tool_use",
+        "normalized_finish_reason": "tool_call",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+       "tool_calls": [
+        {
+         "name": "word_count",
+         "args": {
+          "text": "count the words in hello brave world"
+         },
+         "id": "toolu_stub_1",
+         "type": "tool_call"
+        }
+       ],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 59,
+        "output_tokens": 12,
+        "total_tokens": 71,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      },
+      {
+       "content": "7",
+       "additional_kwargs": {},
+       "response_metadata": {},
+       "type": "tool",
+       "name": "word_count",
+       "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+       "tool_call_id": "toolu_stub_1",
+       "artifact": null,
+       "status": "success"
+      },
+      {
+       "content": [
+        {
+         "text": "The stand-in answers in six tokens.",
+         "type": "text",
+         "index": 0
+        }
+       ],
+       "additional_kwargs": {},
+       "response_metadata": {
+        "model_name": "claude-haiku-5-5",
+        "model_provider": "anthropic",
+        "stop_reason": "end_turn",
+        "stop_sequence": null,
+        "finish_reason": "end_turn",
+        "normalized_finish_reason": "stop",
+        "finish_state": "complete"
+       },
+       "type": "ai",
+       "name": null,
+       "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+       "tool_calls": [],
+       "invalid_tool_calls": [],
+       "usage_metadata": {
+        "input_tokens": 117,
+        "output_tokens": 6,
+        "total_tokens": 123,
+        "input_token_details": {
+         "cache_creation": 0,
+         "cache_read": 0
+        },
+        "output_token_details": {
+         "reasoning": 0
+        }
+       }
+      }
+     ]
+    },
+    "metadata": {
+     "source": "loop",
+     "step": 3,
+     "parents": {}
+    },
+    "next": [],
+    "tasks": []
+   }
+  },
+  {
+   "event": "end",
+   "data": {
+    "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8",
+    "status": "success"
+   }
+  }
+ ],
+ "history": [
+  {
+   "values": {
+    "messages": [
+     {
+      "content": "count the words in hello brave world",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+     },
+     {
+      "content": [
+       {
+        "id": "toolu_stub_1",
+        "input": {},
+        "name": "word_count",
+        "type": "tool_use",
+        "toolset_name": null,
+        "index": 0,
+        "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+       }
+      ],
+      "additional_kwargs": {},
+      "response_metadata": {
+       "model_name": "claude-haiku-5-5",
+       "model_provider": "anthropic",
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "finish_reason": "tool_use",
+       "normalized_finish_reason": "tool_call",
+       "finish_state": "complete"
+      },
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+      "tool_calls": [
+       {
+        "name": "word_count",
+        "args": {
+         "text": "count the words in hello brave world"
+        },
+        "id": "toolu_stub_1",
+        "type": "tool_call"
+       }
+      ],
+      "invalid_tool_calls": [],
+      "usage_metadata": {
+       "input_tokens": 59,
+       "output_tokens": 12,
+       "total_tokens": 71,
+       "input_token_details": {
+        "cache_creation": 0,
+        "cache_read": 0
+       },
+       "output_token_details": {
+        "reasoning": 0
+       }
+      }
+     },
+     {
+      "content": "7",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "tool",
+      "name": "word_count",
+      "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+      "tool_call_id": "toolu_stub_1",
+      "artifact": null,
+      "status": "success"
+     },
+     {
+      "content": [
+       {
+        "text": "The stand-in answers in six tokens.",
+        "type": "text",
+        "index": 0
+       }
+      ],
+      "additional_kwargs": {},
+      "response_metadata": {
+       "model_name": "claude-haiku-5-5",
+       "model_provider": "anthropic",
+       "stop_reason": "end_turn",
+       "stop_sequence": null,
+       "finish_reason": "end_turn",
+       "normalized_finish_reason": "stop",
+       "finish_state": "complete"
+      },
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+      "tool_calls": [],
+      "invalid_tool_calls": [],
+      "usage_metadata": {
+       "input_tokens": 117,
+       "output_tokens": 6,
+       "total_tokens": 123,
+       "input_token_details": {
+        "cache_creation": 0,
+        "cache_read": 0
+       },
+       "output_token_details": {
+        "reasoning": 0
+       }
+      }
+     }
+    ]
+   },
+   "next": [],
+   "tasks": [],
+   "metadata": {
+    "step": 3,
+    "parents": {},
+    "langgraph_version": "1.2.25",
+    "langgraph_api_url": "http://127.0.0.1:4432",
+    "langgraph_plan": "enterprise",
+    "user_id": "",
+    "run_attempt": 1,
+    "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "langgraph_api_version": "0.19.3",
+    "langgraph_graph_load_ms": 0.06,
+    "graph_id": "agent_py",
+    "created_by": "system",
+    "langgraph_host": "self-hosted",
+    "source": "loop",
+    "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8"
+   },
+   "created_at": "2026-12-06T12:44:31.976723+00:00",
+   "checkpoint": {
+    "checkpoint_id": "1f1f172c-8a12-6b0e-8003-b5d1a138be85",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "parent_checkpoint": {
+    "checkpoint_id": "1f1f172c-843e-6538-8002-425733890e9e",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "interrupts": [],
+   "checkpoint_id": "1f1f172c-8a12-6b0e-8003-b5d1a138be85",
+   "parent_checkpoint_id": "1f1f172c-843e-6538-8002-425733890e9e"
+  },
+  {
+   "values": {
+    "messages": [
+     {
+      "content": "count the words in hello brave world",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+     },
+     {
+      "content": [
+       {
+        "id": "toolu_stub_1",
+        "input": {},
+        "name": "word_count",
+        "type": "tool_use",
+        "toolset_name": null,
+        "index": 0,
+        "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+       }
+      ],
+      "additional_kwargs": {},
+      "response_metadata": {
+       "model_name": "claude-haiku-5-5",
+       "model_provider": "anthropic",
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "finish_reason": "tool_use",
+       "normalized_finish_reason": "tool_call",
+       "finish_state": "complete"
+      },
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+      "tool_calls": [
+       {
+        "name": "word_count",
+        "args": {
+         "text": "count the words in hello brave world"
+        },
+        "id": "toolu_stub_1",
+        "type": "tool_call"
+       }
+      ],
+      "invalid_tool_calls": [],
+      "usage_metadata": {
+       "input_tokens": 59,
+       "output_tokens": 12,
+       "total_tokens": 71,
+       "input_token_details": {
+        "cache_creation": 0,
+        "cache_read": 0
+       },
+       "output_token_details": {
+        "reasoning": 0
+       }
+      }
+     },
+     {
+      "content": "7",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "tool",
+      "name": "word_count",
+      "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+      "tool_call_id": "toolu_stub_1",
+      "artifact": null,
+      "status": "success"
+     }
+    ]
+   },
+   "next": [
+    "call_model"
+   ],
+   "tasks": [
+    {
+     "id": "75b1cb08-b21e-6689-3d85-7c810bfa4699",
+     "name": "call_model",
+     "path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "error": null,
+     "interrupts": [],
+     "checkpoint": null,
+     "state": null,
+     "result": {
+      "messages": [
+       {
+        "content": [
+         {
+          "text": "The stand-in answers in six tokens.",
+          "type": "text",
+          "index": 0
+         }
+        ],
+        "additional_kwargs": {},
+        "response_metadata": {
+         "model_name": "claude-haiku-5-5",
+         "model_provider": "anthropic",
+         "stop_reason": "end_turn",
+         "stop_sequence": null,
+         "finish_reason": "end_turn",
+         "normalized_finish_reason": "stop",
+         "finish_state": "complete"
+        },
+        "type": "ai",
+        "name": null,
+        "id": "lc_run--01a24b62-6d09-72cc-9674-8c50b002cd04",
+        "tool_calls": [],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+         "input_tokens": 117,
+         "output_tokens": 6,
+         "total_tokens": 123,
+         "input_token_details": {
+          "cache_creation": 0,
+          "cache_read": 0
+         },
+         "output_token_details": {
+          "reasoning": 0
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "metadata": {
+    "step": 2,
+    "parents": {},
+    "langgraph_version": "1.2.25",
+    "langgraph_host": "self-hosted",
+    "langgraph_plan": "enterprise",
+    "user_id": "",
+    "run_attempt": 1,
+    "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "langgraph_api_version": "0.19.3",
+    "langgraph_graph_load_ms": 0.06,
+    "graph_id": "agent_py",
+    "created_by": "system",
+    "langgraph_api_url": "http://127.0.0.1:4432",
+    "source": "loop",
+    "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8"
+   },
+   "created_at": "2026-12-06T12:44:31.365449+00:00",
+   "checkpoint": {
+    "checkpoint_id": "1f1f172c-843e-6538-8002-425733890e9e",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "parent_checkpoint": {
+    "checkpoint_id": "1f1f172c-842b-6227-8001-783104b4f115",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "interrupts": [],
+   "checkpoint_id": "1f1f172c-843e-6538-8002-425733890e9e",
+   "parent_checkpoint_id": "1f1f172c-842b-6227-8001-783104b4f115"
+  },
+  {
+   "values": {
+    "messages": [
+     {
+      "content": "count the words in hello brave world",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+     },
+     {
+      "content": [
+       {
+        "id": "toolu_stub_1",
+        "input": {},
+        "name": "word_count",
+        "type": "tool_use",
+        "toolset_name": null,
+        "index": 0,
+        "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+       }
+      ],
+      "additional_kwargs": {},
+      "response_metadata": {
+       "model_name": "claude-haiku-5-5",
+       "model_provider": "anthropic",
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "finish_reason": "tool_use",
+       "normalized_finish_reason": "tool_call",
+       "finish_state": "complete"
+      },
+      "type": "ai",
+      "name": null,
+      "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+      "tool_calls": [
+       {
+        "name": "word_count",
+        "args": {
+         "text": "count the words in hello brave world"
+        },
+        "id": "toolu_stub_1",
+        "type": "tool_call"
+       }
+      ],
+      "invalid_tool_calls": [],
+      "usage_metadata": {
+       "input_tokens": 59,
+       "output_tokens": 12,
+       "total_tokens": 71,
+       "input_token_details": {
+        "cache_creation": 0,
+        "cache_read": 0
+       },
+       "output_token_details": {
+        "reasoning": 0
+       }
+      }
+     }
+    ]
+   },
+   "next": [
+    "tools"
+   ],
+   "tasks": [
+    {
+     "id": "cf0b741b-4402-aaff-9414-4c3961cfc38f",
+     "name": "tools",
+     "path": [
+      "__pregel_pull",
+      "tools"
+     ],
+     "error": null,
+     "interrupts": [],
+     "checkpoint": null,
+     "state": null,
+     "result": {
+      "messages": [
+       {
+        "content": "7",
+        "additional_kwargs": {},
+        "response_metadata": {},
+        "type": "tool",
+        "name": "word_count",
+        "id": "lc_ec3f6be4-3f2c-4c18-84a1-5db04c480b5f",
+        "tool_call_id": "toolu_stub_1",
+        "artifact": null,
+        "status": "success"
+       }
+      ]
+     }
+    }
+   ],
+   "metadata": {
+    "step": 1,
+    "parents": {},
+    "langgraph_version": "1.2.25",
+    "langgraph_api_url": "http://127.0.0.1:4432",
+    "langgraph_plan": "enterprise",
+    "user_id": "",
+    "run_attempt": 1,
+    "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "langgraph_api_version": "0.19.3",
+    "langgraph_graph_load_ms": 0.06,
+    "graph_id": "agent_py",
+    "created_by": "system",
+    "langgraph_host": "self-hosted",
+    "source": "loop",
+    "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8"
+   },
+   "created_at": "2026-12-06T12:44:31.357587+00:00",
+   "checkpoint": {
+    "checkpoint_id": "1f1f172c-842b-6227-8001-783104b4f115",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "parent_checkpoint": {
+    "checkpoint_id": "1f1f172c-7e85-68e5-8000-9fc7fd503d3e",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "interrupts": [],
+   "checkpoint_id": "1f1f172c-842b-6227-8001-783104b4f115",
+   "parent_checkpoint_id": "1f1f172c-7e85-68e5-8000-9fc7fd503d3e"
+  },
+  {
+   "values": {
+    "messages": [
+     {
+      "content": "count the words in hello brave world",
+      "additional_kwargs": {},
+      "response_metadata": {},
+      "type": "human",
+      "name": null,
+      "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+     }
+    ]
+   },
+   "next": [
+    "call_model"
+   ],
+   "tasks": [
+    {
+     "id": "93e150f6-6769-a4b0-d7da-eb846e71bb5b",
+     "name": "call_model",
+     "path": [
+      "__pregel_pull",
+      "call_model"
+     ],
+     "error": null,
+     "interrupts": [],
+     "checkpoint": null,
+     "state": null,
+     "result": {
+      "messages": [
+       {
+        "content": [
+         {
+          "id": "toolu_stub_1",
+          "input": {},
+          "name": "word_count",
+          "type": "tool_use",
+          "toolset_name": null,
+          "index": 0,
+          "partial_json": "{\"text\":\"count the words in hello brave world\"}"
+         }
+        ],
+        "additional_kwargs": {},
+        "response_metadata": {
+         "model_name": "claude-haiku-5-5",
+         "model_provider": "anthropic",
+         "stop_reason": "tool_use",
+         "stop_sequence": null,
+         "finish_reason": "tool_use",
+         "normalized_finish_reason": "tool_call",
+         "finish_state": "complete"
+        },
+        "type": "ai",
+        "name": null,
+        "id": "lc_run--01a24b62-6ab2-74d0-b29c-68ca6a8fd942",
+        "tool_calls": [
+         {
+          "name": "word_count",
+          "args": {
+           "text": "count the words in hello brave world"
+          },
+          "id": "toolu_stub_1",
+          "type": "tool_call"
+         }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+         "input_tokens": 59,
+         "output_tokens": 12,
+         "total_tokens": 71,
+         "input_token_details": {
+          "cache_creation": 0,
+          "cache_read": 0
+         },
+         "output_token_details": {
+          "reasoning": 0
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "metadata": {
+    "step": 0,
+    "parents": {},
+    "langgraph_version": "1.2.25",
+    "langgraph_host": "self-hosted",
+    "langgraph_plan": "enterprise",
+    "user_id": "",
+    "run_attempt": 1,
+    "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "langgraph_api_version": "0.19.3",
+    "langgraph_graph_load_ms": 0.06,
+    "graph_id": "agent_py",
+    "created_by": "system",
+    "langgraph_api_url": "http://127.0.0.1:4432",
+    "source": "loop",
+    "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8"
+   },
+   "created_at": "2026-12-06T12:44:30.765481+00:00",
+   "checkpoint": {
+    "checkpoint_id": "1f1f172c-7e85-68e5-8000-9fc7fd503d3e",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "parent_checkpoint": {
+    "checkpoint_id": "1f1f172c-7e80-6434-bfff-c782ca0ec3b3",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "interrupts": [],
+   "checkpoint_id": "1f1f172c-7e85-68e5-8000-9fc7fd503d3e",
+   "parent_checkpoint_id": "1f1f172c-7e80-6434-bfff-c782ca0ec3b3"
+  },
+  {
+   "values": {
+    "messages": []
+   },
+   "next": [
+    "__start__"
+   ],
+   "tasks": [
+    {
+     "id": "d655140b-8fd4-7cc6-eec4-8b5995671f91",
+     "name": "__start__",
+     "path": [
+      "__pregel_pull",
+      "__start__"
+     ],
+     "error": null,
+     "interrupts": [],
+     "checkpoint": null,
+     "state": null,
+     "result": {
+      "messages": [
+       {
+        "role": "user",
+        "content": "count the words in hello brave world",
+        "id": "b6bf11dd-b0c5-4cf7-8b97-cf18057a5761"
+       }
+      ]
+     }
+    }
+   ],
+   "metadata": {
+    "step": -1,
+    "parents": {},
+    "langgraph_version": "1.2.25",
+    "langgraph_host": "self-hosted",
+    "langgraph_plan": "enterprise",
+    "user_id": "",
+    "run_attempt": 1,
+    "assistant_id": "10b048f8-2cf9-5537-893a-2b8d49c716c5",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "langgraph_api_version": "0.19.3",
+    "langgraph_graph_load_ms": 0.06,
+    "graph_id": "agent_py",
+    "created_by": "system",
+    "langgraph_api_url": "http://127.0.0.1:4432",
+    "source": "input",
+    "run_id": "01a24b62-6a99-715c-b846-3a6547706cc8"
+   },
+   "created_at": "2026-12-06T12:44:30.763316+00:00",
+   "checkpoint": {
+    "checkpoint_id": "1f1f172c-7e80-6434-bfff-c782ca0ec3b3",
+    "thread_id": "01a24b62-6a95-77a9-a497-cbdae1ea0d41",
+    "checkpoint_ns": ""
+   },
+   "parent_checkpoint": null,
+   "interrupts": [],
+   "checkpoint_id": "1f1f172c-7e80-6434-bfff-c782ca0ec3b3",
+   "parent_checkpoint_id": null
+  }
+ ],
+ "schemas": {
+  "graph_id": "agent_py",
+  "input_schema": {
+   "$defs": {
+    "AIMessage": {
+     "additionalProperties": true,
+     "description": "Message from an AI.\n\nAn `AIMessage` is returned from a chat model as a response to a prompt.\n\nThis message represents the output of the model and consists of both\nthe raw output as returned by the model and standardized fields\n(e.g., tool calls, usage metadata) added by the LangChain framework.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ai",
+       "default": "ai",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_calls": {
+       "items": {
+        "$ref": "#/$defs/ToolCall"
+       },
+       "title": "Tool Calls",
+       "type": "array"
+      },
+      "invalid_tool_calls": {
+       "items": {
+        "$ref": "#/$defs/InvalidToolCall"
+       },
+       "title": "Invalid Tool Calls",
+       "type": "array"
+      },
+      "usage_metadata": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/UsageMetadata"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "AIMessage",
+     "type": "object"
+    },
+    "AIMessageChunk": {
+     "additionalProperties": true,
+     "description": "Message chunk from an AI (yielded when streaming).",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "AIMessageChunk",
+       "default": "AIMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_calls": {
+       "items": {
+        "$ref": "#/$defs/ToolCall"
+       },
+       "title": "Tool Calls",
+       "type": "array"
+      },
+      "invalid_tool_calls": {
+       "items": {
+        "$ref": "#/$defs/InvalidToolCall"
+       },
+       "title": "Invalid Tool Calls",
+       "type": "array"
+      },
+      "usage_metadata": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/UsageMetadata"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      },
+      "tool_call_chunks": {
+       "items": {
+        "$ref": "#/$defs/ToolCallChunk"
+       },
+       "title": "Tool Call Chunks",
+       "type": "array"
+      },
+      "chunk_position": {
+       "anyOf": [
+        {
+         "const": "last",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Chunk Position"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "AIMessageChunk",
+     "type": "object"
+    },
+    "ChatMessage": {
+     "additionalProperties": true,
+     "description": "Message that can be assigned an arbitrary speaker (i.e. role).",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "chat",
+       "default": "chat",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "role": {
+       "title": "Role",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "role"
+     ],
+     "title": "ChatMessage",
+     "type": "object"
+    },
+    "ChatMessageChunk": {
+     "additionalProperties": true,
+     "description": "Chat Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ChatMessageChunk",
+       "default": "ChatMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "role": {
+       "title": "Role",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "role"
+     ],
+     "title": "ChatMessageChunk",
+     "type": "object"
+    },
+    "FunctionMessage": {
+     "additionalProperties": true,
+     "description": "Message for passing the result of executing a tool back to a model.\n\n`FunctionMessage` are an older version of the `ToolMessage` schema, and\ndo not contain the `tool_call_id` field.\n\nThe `tool_call_id` field is used to associate the tool call request with the\ntool call response. Useful in situations where a chat model is able\nto request multiple tool calls in parallel.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "function",
+       "default": "function",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content",
+      "name"
+     ],
+     "title": "FunctionMessage",
+     "type": "object"
+    },
+    "FunctionMessageChunk": {
+     "additionalProperties": true,
+     "description": "Function Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "FunctionMessageChunk",
+       "default": "FunctionMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content",
+      "name"
+     ],
+     "title": "FunctionMessageChunk",
+     "type": "object"
+    },
+    "HumanMessage": {
+     "additionalProperties": true,
+     "description": "Message from the user.\n\nA `HumanMessage` is a message that is passed in from a user to the model.\n\nExample:\n    ```python\n    from langchain_core.messages import HumanMessage, SystemMessage\n\n    messages = [\n        SystemMessage(content=\"You are a helpful assistant! Your name is Bob.\"),\n        HumanMessage(content=\"What is your name?\"),\n    ]\n\n    # Instantiate a chat model and invoke it with the messages\n    model = ...\n    print(model.invoke(messages))\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "human",
+       "default": "human",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "HumanMessage",
+     "type": "object"
+    },
+    "HumanMessageChunk": {
+     "additionalProperties": true,
+     "description": "Human Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "HumanMessageChunk",
+       "default": "HumanMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "HumanMessageChunk",
+     "type": "object"
+    },
+    "InputTokenDetails": {
+     "additionalProperties": true,
+     "description": "Breakdown of input token counts.\n\nDoes *not* need to sum to full input token count. Does *not* need to have all keys.\n\nExample:\n    ```python\n    {\n        \"audio\": 10,\n        \"cache_creation\": 200,\n        \"cache_read\": 100,\n    }\n    ```\n\nMay also hold extra provider-specific keys.\n\n!!! version-added \"Added in `langchain-core` 0.3.9\"",
+     "properties": {
+      "audio": {
+       "title": "Audio",
+       "type": "integer"
+      },
+      "cache_creation": {
+       "title": "Cache Creation",
+       "type": "integer"
+      },
+      "cache_read": {
+       "title": "Cache Read",
+       "type": "integer"
+      }
+     },
+     "title": "InputTokenDetails",
+     "type": "object"
+    },
+    "InvalidToolCall": {
+     "additionalProperties": true,
+     "description": "Allowance for errors made by LLM.\n\nHere we add an `error` key to surface errors made during generation\n(e.g., invalid JSON arguments.)",
+     "properties": {
+      "type": {
+       "const": "invalid_tool_call",
+       "title": "Type",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Name"
+      },
+      "args": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Args"
+      },
+      "error": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Error"
+      },
+      "index": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "title": "Index"
+      },
+      "extras": {
+       "additionalProperties": true,
+       "title": "Extras",
+       "type": "object"
+      }
+     },
+     "required": [
+      "type",
+      "id",
+      "name",
+      "args",
+      "error"
+     ],
+     "title": "InvalidToolCall",
+     "type": "object"
+    },
+    "OutputTokenDetails": {
+     "additionalProperties": true,
+     "description": "Breakdown of output token counts.\n\nDoes *not* need to sum to full output token count. Does *not* need to have all keys.\n\nExample:\n    ```python\n    {\n        \"audio\": 10,\n        \"reasoning\": 200,\n    }\n    ```\n\nMay also hold extra provider-specific keys.\n\n!!! version-added \"Added in `langchain-core` 0.3.9\"",
+     "properties": {
+      "audio": {
+       "title": "Audio",
+       "type": "integer"
+      },
+      "reasoning": {
+       "title": "Reasoning",
+       "type": "integer"
+      }
+     },
+     "title": "OutputTokenDetails",
+     "type": "object"
+    },
+    "SystemMessage": {
+     "additionalProperties": true,
+     "description": "Message for priming AI behavior.\n\nThe system message is usually passed in as the first of a sequence\nof input messages.\n\nExample:\n    ```python\n    from langchain_core.messages import HumanMessage, SystemMessage\n\n    messages = [\n        SystemMessage(content=\"You are a helpful assistant! Your name is Bob.\"),\n        HumanMessage(content=\"What is your name?\"),\n    ]\n\n    # Define a chat model and invoke it with the messages\n    print(model.invoke(messages))\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "system",
+       "default": "system",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "SystemMessage",
+     "type": "object"
+    },
+    "SystemMessageChunk": {
+     "additionalProperties": true,
+     "description": "System Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "SystemMessageChunk",
+       "default": "SystemMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "SystemMessageChunk",
+     "type": "object"
+    },
+    "ToolCall": {
+     "additionalProperties": true,
+     "description": "Represents an AI's request to call a tool.\n\nExample:\n    ```python\n    {\"name\": \"foo\", \"args\": {\"a\": 1}, \"id\": \"123\"}\n    ```\n\n    This represents a request to call the tool named `'foo'` with arguments\n    `{\"a\": 1}` and an identifier of `'123'`.\n\n!!! note \"Factory function\"\n\n    `tool_call` may also be used as a factory to create a `ToolCall`. Benefits\n    include:\n\n    * Required arguments strictly validated at creation time",
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "args": {
+       "additionalProperties": true,
+       "title": "Args",
+       "type": "object"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "type": {
+       "const": "tool_call",
+       "title": "Type",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "args",
+      "id"
+     ],
+     "title": "ToolCall",
+     "type": "object"
+    },
+    "ToolCallChunk": {
+     "additionalProperties": true,
+     "description": "A chunk of a tool call (yielded when streaming).\n\nWhen merging `ToolCallChunk` objects (e.g., via `AIMessageChunk.__add__`), all\nstring attributes are concatenated. Chunks are only merged if their values of\n`index` are equal and not `None`.\n\nExample:\n```python\nleft_chunks = [ToolCallChunk(name=\"foo\", args='{\"a\":', index=0)]\nright_chunks = [ToolCallChunk(name=None, args=\"1}\", index=0)]\n\n(\n    AIMessageChunk(content=\"\", tool_call_chunks=left_chunks)\n    + AIMessageChunk(content=\"\", tool_call_chunks=right_chunks)\n).tool_call_chunks == [ToolCallChunk(name=\"foo\", args='{\"a\":1}', index=0)]\n```",
+     "properties": {
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Name"
+      },
+      "args": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Args"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "index": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Index"
+      },
+      "type": {
+       "const": "tool_call_chunk",
+       "title": "Type",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "args",
+      "id",
+      "index"
+     ],
+     "title": "ToolCallChunk",
+     "type": "object"
+    },
+    "ToolMessage": {
+     "additionalProperties": true,
+     "description": "Message for passing the result of executing a tool back to a model.\n\n`ToolMessage` objects contain the result of a tool invocation. Typically, the result\nis encoded inside the `content` field.\n\n`tool_call_id` is used to associate the tool call request with the tool call\nresponse. Useful in situations where a chat model is able to request multiple tool\ncalls in parallel.\n\nExample:\n    A `ToolMessage` representing a result of `42` from a tool call with id\n\n    ```python\n    from langchain_core.messages import ToolMessage\n\n    ToolMessage(content=\"42\", tool_call_id=\"call_Jja7J89XsjrOLA5r!MEOW!SL\")\n    ```\n\nExample:\n    A `ToolMessage` where only part of the tool output is sent to the model\n    and the full output is passed in to artifact.\n\n    ```python\n    from langchain_core.messages import ToolMessage\n\n    tool_output = {\n        \"stdout\": \"From the graph we can see that the correlation between \"\n        \"x and y is ...\",\n        \"stderr\": None,\n        \"artifacts\": {\"type\": \"image\", \"base64_data\": \"/9j/4gIcSU...\"},\n    }\n\n    ToolMessage(\n        content=tool_output[\"stdout\"],\n        artifact=tool_output,\n        tool_call_id=\"call_Jja7J89XsjrOLA5r!MEOW!SL\",\n    )\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "tool",
+       "default": "tool",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_call_id": {
+       "title": "Tool Call Id",
+       "type": "string"
+      },
+      "artifact": {
+       "default": null,
+       "title": "Artifact"
+      },
+      "status": {
+       "default": "success",
+       "enum": [
+        "success",
+        "error"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "tool_call_id"
+     ],
+     "title": "ToolMessage",
+     "type": "object"
+    },
+    "ToolMessageChunk": {
+     "additionalProperties": true,
+     "description": "Tool Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ToolMessageChunk",
+       "default": "ToolMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_call_id": {
+       "title": "Tool Call Id",
+       "type": "string"
+      },
+      "artifact": {
+       "default": null,
+       "title": "Artifact"
+      },
+      "status": {
+       "default": "success",
+       "enum": [
+        "success",
+        "error"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "tool_call_id"
+     ],
+     "title": "ToolMessageChunk",
+     "type": "object"
+    },
+    "UsageMetadata": {
+     "additionalProperties": true,
+     "description": "Usage metadata for a message, such as token counts.\n\nThis is a standard representation of token usage that is consistent across models.\n\nExample:\n    ```python\n    {\n        \"input_tokens\": 350,\n        \"output_tokens\": 240,\n        \"total_tokens\": 590,\n        \"input_token_details\": {\n            \"audio\": 10,\n            \"cache_creation\": 200,\n            \"cache_read\": 100,\n        },\n        \"output_token_details\": {\n            \"audio\": 10,\n            \"reasoning\": 200,\n        },\n    }\n    ```\n\n!!! warning \"Behavior changed in `langchain-core` 0.3.9\"\n\n    Added `input_token_details` and `output_token_details`.\n\n!!! note \"LangSmith SDK\"\n\n    The LangSmith SDK also has a `UsageMetadata` class. While the two share fields,\n    LangSmith's `UsageMetadata` has additional fields to capture cost information\n    used by the LangSmith platform.",
+     "properties": {
+      "input_tokens": {
+       "title": "Input Tokens",
+       "type": "integer"
+      },
+      "output_tokens": {
+       "title": "Output Tokens",
+       "type": "integer"
+      },
+      "total_tokens": {
+       "title": "Total Tokens",
+       "type": "integer"
+      },
+      "input_token_details": {
+       "$ref": "#/$defs/InputTokenDetails"
+      },
+      "output_token_details": {
+       "$ref": "#/$defs/OutputTokenDetails"
+      }
+     },
+     "required": [
+      "input_tokens",
+      "output_tokens",
+      "total_tokens"
+     ],
+     "title": "UsageMetadata",
+     "type": "object"
+    }
+   },
+   "properties": {
+    "messages": {
+     "items": {
+      "oneOf": [
+       {
+        "$ref": "#/$defs/AIMessage"
+       },
+       {
+        "$ref": "#/$defs/HumanMessage"
+       },
+       {
+        "$ref": "#/$defs/ChatMessage"
+       },
+       {
+        "$ref": "#/$defs/SystemMessage"
+       },
+       {
+        "$ref": "#/$defs/FunctionMessage"
+       },
+       {
+        "$ref": "#/$defs/ToolMessage"
+       },
+       {
+        "$ref": "#/$defs/AIMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/HumanMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/ChatMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/SystemMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/FunctionMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/ToolMessageChunk"
+       }
+      ]
+     },
+     "title": "Messages",
+     "type": "array"
+    }
+   },
+   "required": [
+    "messages"
+   ],
+   "title": "MessagesState",
+   "type": "object"
+  },
+  "output_schema": {
+   "$defs": {
+    "AIMessage": {
+     "additionalProperties": true,
+     "description": "Message from an AI.\n\nAn `AIMessage` is returned from a chat model as a response to a prompt.\n\nThis message represents the output of the model and consists of both\nthe raw output as returned by the model and standardized fields\n(e.g., tool calls, usage metadata) added by the LangChain framework.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ai",
+       "default": "ai",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_calls": {
+       "items": {
+        "$ref": "#/$defs/ToolCall"
+       },
+       "title": "Tool Calls",
+       "type": "array"
+      },
+      "invalid_tool_calls": {
+       "items": {
+        "$ref": "#/$defs/InvalidToolCall"
+       },
+       "title": "Invalid Tool Calls",
+       "type": "array"
+      },
+      "usage_metadata": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/UsageMetadata"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "AIMessage",
+     "type": "object"
+    },
+    "AIMessageChunk": {
+     "additionalProperties": true,
+     "description": "Message chunk from an AI (yielded when streaming).",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "AIMessageChunk",
+       "default": "AIMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_calls": {
+       "items": {
+        "$ref": "#/$defs/ToolCall"
+       },
+       "title": "Tool Calls",
+       "type": "array"
+      },
+      "invalid_tool_calls": {
+       "items": {
+        "$ref": "#/$defs/InvalidToolCall"
+       },
+       "title": "Invalid Tool Calls",
+       "type": "array"
+      },
+      "usage_metadata": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/UsageMetadata"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      },
+      "tool_call_chunks": {
+       "items": {
+        "$ref": "#/$defs/ToolCallChunk"
+       },
+       "title": "Tool Call Chunks",
+       "type": "array"
+      },
+      "chunk_position": {
+       "anyOf": [
+        {
+         "const": "last",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Chunk Position"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "AIMessageChunk",
+     "type": "object"
+    },
+    "ChatMessage": {
+     "additionalProperties": true,
+     "description": "Message that can be assigned an arbitrary speaker (i.e. role).",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "chat",
+       "default": "chat",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "role": {
+       "title": "Role",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "role"
+     ],
+     "title": "ChatMessage",
+     "type": "object"
+    },
+    "ChatMessageChunk": {
+     "additionalProperties": true,
+     "description": "Chat Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ChatMessageChunk",
+       "default": "ChatMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "role": {
+       "title": "Role",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "role"
+     ],
+     "title": "ChatMessageChunk",
+     "type": "object"
+    },
+    "FunctionMessage": {
+     "additionalProperties": true,
+     "description": "Message for passing the result of executing a tool back to a model.\n\n`FunctionMessage` are an older version of the `ToolMessage` schema, and\ndo not contain the `tool_call_id` field.\n\nThe `tool_call_id` field is used to associate the tool call request with the\ntool call response. Useful in situations where a chat model is able\nto request multiple tool calls in parallel.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "function",
+       "default": "function",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content",
+      "name"
+     ],
+     "title": "FunctionMessage",
+     "type": "object"
+    },
+    "FunctionMessageChunk": {
+     "additionalProperties": true,
+     "description": "Function Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "FunctionMessageChunk",
+       "default": "FunctionMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content",
+      "name"
+     ],
+     "title": "FunctionMessageChunk",
+     "type": "object"
+    },
+    "HumanMessage": {
+     "additionalProperties": true,
+     "description": "Message from the user.\n\nA `HumanMessage` is a message that is passed in from a user to the model.\n\nExample:\n    ```python\n    from langchain_core.messages import HumanMessage, SystemMessage\n\n    messages = [\n        SystemMessage(content=\"You are a helpful assistant! Your name is Bob.\"),\n        HumanMessage(content=\"What is your name?\"),\n    ]\n\n    # Instantiate a chat model and invoke it with the messages\n    model = ...\n    print(model.invoke(messages))\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "human",
+       "default": "human",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "HumanMessage",
+     "type": "object"
+    },
+    "HumanMessageChunk": {
+     "additionalProperties": true,
+     "description": "Human Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "HumanMessageChunk",
+       "default": "HumanMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "HumanMessageChunk",
+     "type": "object"
+    },
+    "InputTokenDetails": {
+     "additionalProperties": true,
+     "description": "Breakdown of input token counts.\n\nDoes *not* need to sum to full input token count. Does *not* need to have all keys.\n\nExample:\n    ```python\n    {\n        \"audio\": 10,\n        \"cache_creation\": 200,\n        \"cache_read\": 100,\n    }\n    ```\n\nMay also hold extra provider-specific keys.\n\n!!! version-added \"Added in `langchain-core` 0.3.9\"",
+     "properties": {
+      "audio": {
+       "title": "Audio",
+       "type": "integer"
+      },
+      "cache_creation": {
+       "title": "Cache Creation",
+       "type": "integer"
+      },
+      "cache_read": {
+       "title": "Cache Read",
+       "type": "integer"
+      }
+     },
+     "title": "InputTokenDetails",
+     "type": "object"
+    },
+    "InvalidToolCall": {
+     "additionalProperties": true,
+     "description": "Allowance for errors made by LLM.\n\nHere we add an `error` key to surface errors made during generation\n(e.g., invalid JSON arguments.)",
+     "properties": {
+      "type": {
+       "const": "invalid_tool_call",
+       "title": "Type",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Name"
+      },
+      "args": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Args"
+      },
+      "error": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Error"
+      },
+      "index": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "title": "Index"
+      },
+      "extras": {
+       "additionalProperties": true,
+       "title": "Extras",
+       "type": "object"
+      }
+     },
+     "required": [
+      "type",
+      "id",
+      "name",
+      "args",
+      "error"
+     ],
+     "title": "InvalidToolCall",
+     "type": "object"
+    },
+    "OutputTokenDetails": {
+     "additionalProperties": true,
+     "description": "Breakdown of output token counts.\n\nDoes *not* need to sum to full output token count. Does *not* need to have all keys.\n\nExample:\n    ```python\n    {\n        \"audio\": 10,\n        \"reasoning\": 200,\n    }\n    ```\n\nMay also hold extra provider-specific keys.\n\n!!! version-added \"Added in `langchain-core` 0.3.9\"",
+     "properties": {
+      "audio": {
+       "title": "Audio",
+       "type": "integer"
+      },
+      "reasoning": {
+       "title": "Reasoning",
+       "type": "integer"
+      }
+     },
+     "title": "OutputTokenDetails",
+     "type": "object"
+    },
+    "SystemMessage": {
+     "additionalProperties": true,
+     "description": "Message for priming AI behavior.\n\nThe system message is usually passed in as the first of a sequence\nof input messages.\n\nExample:\n    ```python\n    from langchain_core.messages import HumanMessage, SystemMessage\n\n    messages = [\n        SystemMessage(content=\"You are a helpful assistant! Your name is Bob.\"),\n        HumanMessage(content=\"What is your name?\"),\n    ]\n\n    # Define a chat model and invoke it with the messages\n    print(model.invoke(messages))\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "system",
+       "default": "system",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "SystemMessage",
+     "type": "object"
+    },
+    "SystemMessageChunk": {
+     "additionalProperties": true,
+     "description": "System Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "SystemMessageChunk",
+       "default": "SystemMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "SystemMessageChunk",
+     "type": "object"
+    },
+    "ToolCall": {
+     "additionalProperties": true,
+     "description": "Represents an AI's request to call a tool.\n\nExample:\n    ```python\n    {\"name\": \"foo\", \"args\": {\"a\": 1}, \"id\": \"123\"}\n    ```\n\n    This represents a request to call the tool named `'foo'` with arguments\n    `{\"a\": 1}` and an identifier of `'123'`.\n\n!!! note \"Factory function\"\n\n    `tool_call` may also be used as a factory to create a `ToolCall`. Benefits\n    include:\n\n    * Required arguments strictly validated at creation time",
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "args": {
+       "additionalProperties": true,
+       "title": "Args",
+       "type": "object"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "type": {
+       "const": "tool_call",
+       "title": "Type",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "args",
+      "id"
+     ],
+     "title": "ToolCall",
+     "type": "object"
+    },
+    "ToolCallChunk": {
+     "additionalProperties": true,
+     "description": "A chunk of a tool call (yielded when streaming).\n\nWhen merging `ToolCallChunk` objects (e.g., via `AIMessageChunk.__add__`), all\nstring attributes are concatenated. Chunks are only merged if their values of\n`index` are equal and not `None`.\n\nExample:\n```python\nleft_chunks = [ToolCallChunk(name=\"foo\", args='{\"a\":', index=0)]\nright_chunks = [ToolCallChunk(name=None, args=\"1}\", index=0)]\n\n(\n    AIMessageChunk(content=\"\", tool_call_chunks=left_chunks)\n    + AIMessageChunk(content=\"\", tool_call_chunks=right_chunks)\n).tool_call_chunks == [ToolCallChunk(name=\"foo\", args='{\"a\":1}', index=0)]\n```",
+     "properties": {
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Name"
+      },
+      "args": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Args"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "index": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Index"
+      },
+      "type": {
+       "const": "tool_call_chunk",
+       "title": "Type",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "args",
+      "id",
+      "index"
+     ],
+     "title": "ToolCallChunk",
+     "type": "object"
+    },
+    "ToolMessage": {
+     "additionalProperties": true,
+     "description": "Message for passing the result of executing a tool back to a model.\n\n`ToolMessage` objects contain the result of a tool invocation. Typically, the result\nis encoded inside the `content` field.\n\n`tool_call_id` is used to associate the tool call request with the tool call\nresponse. Useful in situations where a chat model is able to request multiple tool\ncalls in parallel.\n\nExample:\n    A `ToolMessage` representing a result of `42` from a tool call with id\n\n    ```python\n    from langchain_core.messages import ToolMessage\n\n    ToolMessage(content=\"42\", tool_call_id=\"call_Jja7J89XsjrOLA5r!MEOW!SL\")\n    ```\n\nExample:\n    A `ToolMessage` where only part of the tool output is sent to the model\n    and the full output is passed in to artifact.\n\n    ```python\n    from langchain_core.messages import ToolMessage\n\n    tool_output = {\n        \"stdout\": \"From the graph we can see that the correlation between \"\n        \"x and y is ...\",\n        \"stderr\": None,\n        \"artifacts\": {\"type\": \"image\", \"base64_data\": \"/9j/4gIcSU...\"},\n    }\n\n    ToolMessage(\n        content=tool_output[\"stdout\"],\n        artifact=tool_output,\n        tool_call_id=\"call_Jja7J89XsjrOLA5r!MEOW!SL\",\n    )\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "tool",
+       "default": "tool",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_call_id": {
+       "title": "Tool Call Id",
+       "type": "string"
+      },
+      "artifact": {
+       "default": null,
+       "title": "Artifact"
+      },
+      "status": {
+       "default": "success",
+       "enum": [
+        "success",
+        "error"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "tool_call_id"
+     ],
+     "title": "ToolMessage",
+     "type": "object"
+    },
+    "ToolMessageChunk": {
+     "additionalProperties": true,
+     "description": "Tool Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ToolMessageChunk",
+       "default": "ToolMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_call_id": {
+       "title": "Tool Call Id",
+       "type": "string"
+      },
+      "artifact": {
+       "default": null,
+       "title": "Artifact"
+      },
+      "status": {
+       "default": "success",
+       "enum": [
+        "success",
+        "error"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "tool_call_id"
+     ],
+     "title": "ToolMessageChunk",
+     "type": "object"
+    },
+    "UsageMetadata": {
+     "additionalProperties": true,
+     "description": "Usage metadata for a message, such as token counts.\n\nThis is a standard representation of token usage that is consistent across models.\n\nExample:\n    ```python\n    {\n        \"input_tokens\": 350,\n        \"output_tokens\": 240,\n        \"total_tokens\": 590,\n        \"input_token_details\": {\n            \"audio\": 10,\n            \"cache_creation\": 200,\n            \"cache_read\": 100,\n        },\n        \"output_token_details\": {\n            \"audio\": 10,\n            \"reasoning\": 200,\n        },\n    }\n    ```\n\n!!! warning \"Behavior changed in `langchain-core` 0.3.9\"\n\n    Added `input_token_details` and `output_token_details`.\n\n!!! note \"LangSmith SDK\"\n\n    The LangSmith SDK also has a `UsageMetadata` class. While the two share fields,\n    LangSmith's `UsageMetadata` has additional fields to capture cost information\n    used by the LangSmith platform.",
+     "properties": {
+      "input_tokens": {
+       "title": "Input Tokens",
+       "type": "integer"
+      },
+      "output_tokens": {
+       "title": "Output Tokens",
+       "type": "integer"
+      },
+      "total_tokens": {
+       "title": "Total Tokens",
+       "type": "integer"
+      },
+      "input_token_details": {
+       "$ref": "#/$defs/InputTokenDetails"
+      },
+      "output_token_details": {
+       "$ref": "#/$defs/OutputTokenDetails"
+      }
+     },
+     "required": [
+      "input_tokens",
+      "output_tokens",
+      "total_tokens"
+     ],
+     "title": "UsageMetadata",
+     "type": "object"
+    }
+   },
+   "properties": {
+    "messages": {
+     "items": {
+      "oneOf": [
+       {
+        "$ref": "#/$defs/AIMessage"
+       },
+       {
+        "$ref": "#/$defs/HumanMessage"
+       },
+       {
+        "$ref": "#/$defs/ChatMessage"
+       },
+       {
+        "$ref": "#/$defs/SystemMessage"
+       },
+       {
+        "$ref": "#/$defs/FunctionMessage"
+       },
+       {
+        "$ref": "#/$defs/ToolMessage"
+       },
+       {
+        "$ref": "#/$defs/AIMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/HumanMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/ChatMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/SystemMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/FunctionMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/ToolMessageChunk"
+       }
+      ]
+     },
+     "title": "Messages",
+     "type": "array"
+    }
+   },
+   "required": [
+    "messages"
+   ],
+   "title": "MessagesState",
+   "type": "object"
+  },
+  "state_schema": {
+   "$defs": {
+    "AIMessage": {
+     "additionalProperties": true,
+     "description": "Message from an AI.\n\nAn `AIMessage` is returned from a chat model as a response to a prompt.\n\nThis message represents the output of the model and consists of both\nthe raw output as returned by the model and standardized fields\n(e.g., tool calls, usage metadata) added by the LangChain framework.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ai",
+       "default": "ai",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_calls": {
+       "items": {
+        "$ref": "#/$defs/ToolCall"
+       },
+       "title": "Tool Calls",
+       "type": "array"
+      },
+      "invalid_tool_calls": {
+       "items": {
+        "$ref": "#/$defs/InvalidToolCall"
+       },
+       "title": "Invalid Tool Calls",
+       "type": "array"
+      },
+      "usage_metadata": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/UsageMetadata"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "AIMessage",
+     "type": "object"
+    },
+    "AIMessageChunk": {
+     "additionalProperties": true,
+     "description": "Message chunk from an AI (yielded when streaming).",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "AIMessageChunk",
+       "default": "AIMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_calls": {
+       "items": {
+        "$ref": "#/$defs/ToolCall"
+       },
+       "title": "Tool Calls",
+       "type": "array"
+      },
+      "invalid_tool_calls": {
+       "items": {
+        "$ref": "#/$defs/InvalidToolCall"
+       },
+       "title": "Invalid Tool Calls",
+       "type": "array"
+      },
+      "usage_metadata": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/UsageMetadata"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      },
+      "tool_call_chunks": {
+       "items": {
+        "$ref": "#/$defs/ToolCallChunk"
+       },
+       "title": "Tool Call Chunks",
+       "type": "array"
+      },
+      "chunk_position": {
+       "anyOf": [
+        {
+         "const": "last",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Chunk Position"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "AIMessageChunk",
+     "type": "object"
+    },
+    "ChatMessage": {
+     "additionalProperties": true,
+     "description": "Message that can be assigned an arbitrary speaker (i.e. role).",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "chat",
+       "default": "chat",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "role": {
+       "title": "Role",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "role"
+     ],
+     "title": "ChatMessage",
+     "type": "object"
+    },
+    "ChatMessageChunk": {
+     "additionalProperties": true,
+     "description": "Chat Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ChatMessageChunk",
+       "default": "ChatMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "role": {
+       "title": "Role",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "role"
+     ],
+     "title": "ChatMessageChunk",
+     "type": "object"
+    },
+    "FunctionMessage": {
+     "additionalProperties": true,
+     "description": "Message for passing the result of executing a tool back to a model.\n\n`FunctionMessage` are an older version of the `ToolMessage` schema, and\ndo not contain the `tool_call_id` field.\n\nThe `tool_call_id` field is used to associate the tool call request with the\ntool call response. Useful in situations where a chat model is able\nto request multiple tool calls in parallel.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "function",
+       "default": "function",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content",
+      "name"
+     ],
+     "title": "FunctionMessage",
+     "type": "object"
+    },
+    "FunctionMessageChunk": {
+     "additionalProperties": true,
+     "description": "Function Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "FunctionMessageChunk",
+       "default": "FunctionMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content",
+      "name"
+     ],
+     "title": "FunctionMessageChunk",
+     "type": "object"
+    },
+    "HumanMessage": {
+     "additionalProperties": true,
+     "description": "Message from the user.\n\nA `HumanMessage` is a message that is passed in from a user to the model.\n\nExample:\n    ```python\n    from langchain_core.messages import HumanMessage, SystemMessage\n\n    messages = [\n        SystemMessage(content=\"You are a helpful assistant! Your name is Bob.\"),\n        HumanMessage(content=\"What is your name?\"),\n    ]\n\n    # Instantiate a chat model and invoke it with the messages\n    model = ...\n    print(model.invoke(messages))\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "human",
+       "default": "human",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "HumanMessage",
+     "type": "object"
+    },
+    "HumanMessageChunk": {
+     "additionalProperties": true,
+     "description": "Human Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "HumanMessageChunk",
+       "default": "HumanMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "HumanMessageChunk",
+     "type": "object"
+    },
+    "InputTokenDetails": {
+     "additionalProperties": true,
+     "description": "Breakdown of input token counts.\n\nDoes *not* need to sum to full input token count. Does *not* need to have all keys.\n\nExample:\n    ```python\n    {\n        \"audio\": 10,\n        \"cache_creation\": 200,\n        \"cache_read\": 100,\n    }\n    ```\n\nMay also hold extra provider-specific keys.\n\n!!! version-added \"Added in `langchain-core` 0.3.9\"",
+     "properties": {
+      "audio": {
+       "title": "Audio",
+       "type": "integer"
+      },
+      "cache_creation": {
+       "title": "Cache Creation",
+       "type": "integer"
+      },
+      "cache_read": {
+       "title": "Cache Read",
+       "type": "integer"
+      }
+     },
+     "title": "InputTokenDetails",
+     "type": "object"
+    },
+    "InvalidToolCall": {
+     "additionalProperties": true,
+     "description": "Allowance for errors made by LLM.\n\nHere we add an `error` key to surface errors made during generation\n(e.g., invalid JSON arguments.)",
+     "properties": {
+      "type": {
+       "const": "invalid_tool_call",
+       "title": "Type",
+       "type": "string"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Name"
+      },
+      "args": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Args"
+      },
+      "error": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Error"
+      },
+      "index": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "title": "Index"
+      },
+      "extras": {
+       "additionalProperties": true,
+       "title": "Extras",
+       "type": "object"
+      }
+     },
+     "required": [
+      "type",
+      "id",
+      "name",
+      "args",
+      "error"
+     ],
+     "title": "InvalidToolCall",
+     "type": "object"
+    },
+    "OutputTokenDetails": {
+     "additionalProperties": true,
+     "description": "Breakdown of output token counts.\n\nDoes *not* need to sum to full output token count. Does *not* need to have all keys.\n\nExample:\n    ```python\n    {\n        \"audio\": 10,\n        \"reasoning\": 200,\n    }\n    ```\n\nMay also hold extra provider-specific keys.\n\n!!! version-added \"Added in `langchain-core` 0.3.9\"",
+     "properties": {
+      "audio": {
+       "title": "Audio",
+       "type": "integer"
+      },
+      "reasoning": {
+       "title": "Reasoning",
+       "type": "integer"
+      }
+     },
+     "title": "OutputTokenDetails",
+     "type": "object"
+    },
+    "SystemMessage": {
+     "additionalProperties": true,
+     "description": "Message for priming AI behavior.\n\nThe system message is usually passed in as the first of a sequence\nof input messages.\n\nExample:\n    ```python\n    from langchain_core.messages import HumanMessage, SystemMessage\n\n    messages = [\n        SystemMessage(content=\"You are a helpful assistant! Your name is Bob.\"),\n        HumanMessage(content=\"What is your name?\"),\n    ]\n\n    # Define a chat model and invoke it with the messages\n    print(model.invoke(messages))\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "system",
+       "default": "system",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "SystemMessage",
+     "type": "object"
+    },
+    "SystemMessageChunk": {
+     "additionalProperties": true,
+     "description": "System Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "SystemMessageChunk",
+       "default": "SystemMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      }
+     },
+     "required": [
+      "content"
+     ],
+     "title": "SystemMessageChunk",
+     "type": "object"
+    },
+    "ToolCall": {
+     "additionalProperties": true,
+     "description": "Represents an AI's request to call a tool.\n\nExample:\n    ```python\n    {\"name\": \"foo\", \"args\": {\"a\": 1}, \"id\": \"123\"}\n    ```\n\n    This represents a request to call the tool named `'foo'` with arguments\n    `{\"a\": 1}` and an identifier of `'123'`.\n\n!!! note \"Factory function\"\n\n    `tool_call` may also be used as a factory to create a `ToolCall`. Benefits\n    include:\n\n    * Required arguments strictly validated at creation time",
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "args": {
+       "additionalProperties": true,
+       "title": "Args",
+       "type": "object"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "type": {
+       "const": "tool_call",
+       "title": "Type",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "args",
+      "id"
+     ],
+     "title": "ToolCall",
+     "type": "object"
+    },
+    "ToolCallChunk": {
+     "additionalProperties": true,
+     "description": "A chunk of a tool call (yielded when streaming).\n\nWhen merging `ToolCallChunk` objects (e.g., via `AIMessageChunk.__add__`), all\nstring attributes are concatenated. Chunks are only merged if their values of\n`index` are equal and not `None`.\n\nExample:\n```python\nleft_chunks = [ToolCallChunk(name=\"foo\", args='{\"a\":', index=0)]\nright_chunks = [ToolCallChunk(name=None, args=\"1}\", index=0)]\n\n(\n    AIMessageChunk(content=\"\", tool_call_chunks=left_chunks)\n    + AIMessageChunk(content=\"\", tool_call_chunks=right_chunks)\n).tool_call_chunks == [ToolCallChunk(name=\"foo\", args='{\"a\":1}', index=0)]\n```",
+     "properties": {
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Name"
+      },
+      "args": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Args"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "index": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Index"
+      },
+      "type": {
+       "const": "tool_call_chunk",
+       "title": "Type",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "args",
+      "id",
+      "index"
+     ],
+     "title": "ToolCallChunk",
+     "type": "object"
+    },
+    "ToolMessage": {
+     "additionalProperties": true,
+     "description": "Message for passing the result of executing a tool back to a model.\n\n`ToolMessage` objects contain the result of a tool invocation. Typically, the result\nis encoded inside the `content` field.\n\n`tool_call_id` is used to associate the tool call request with the tool call\nresponse. Useful in situations where a chat model is able to request multiple tool\ncalls in parallel.\n\nExample:\n    A `ToolMessage` representing a result of `42` from a tool call with id\n\n    ```python\n    from langchain_core.messages import ToolMessage\n\n    ToolMessage(content=\"42\", tool_call_id=\"call_Jja7J89XsjrOLA5r!MEOW!SL\")\n    ```\n\nExample:\n    A `ToolMessage` where only part of the tool output is sent to the model\n    and the full output is passed in to artifact.\n\n    ```python\n    from langchain_core.messages import ToolMessage\n\n    tool_output = {\n        \"stdout\": \"From the graph we can see that the correlation between \"\n        \"x and y is ...\",\n        \"stderr\": None,\n        \"artifacts\": {\"type\": \"image\", \"base64_data\": \"/9j/4gIcSU...\"},\n    }\n\n    ToolMessage(\n        content=tool_output[\"stdout\"],\n        artifact=tool_output,\n        tool_call_id=\"call_Jja7J89XsjrOLA5r!MEOW!SL\",\n    )\n    ```",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "tool",
+       "default": "tool",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_call_id": {
+       "title": "Tool Call Id",
+       "type": "string"
+      },
+      "artifact": {
+       "default": null,
+       "title": "Artifact"
+      },
+      "status": {
+       "default": "success",
+       "enum": [
+        "success",
+        "error"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "tool_call_id"
+     ],
+     "title": "ToolMessage",
+     "type": "object"
+    },
+    "ToolMessageChunk": {
+     "additionalProperties": true,
+     "description": "Tool Message chunk.",
+     "properties": {
+      "content": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "items": {
+          "anyOf": [
+           {
+            "type": "string"
+           },
+           {
+            "additionalProperties": true,
+            "type": "object"
+           }
+          ]
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Content"
+      },
+      "additional_kwargs": {
+       "additionalProperties": true,
+       "title": "Additional Kwargs",
+       "type": "object"
+      },
+      "response_metadata": {
+       "additionalProperties": true,
+       "title": "Response Metadata",
+       "type": "object"
+      },
+      "type": {
+       "const": "ToolMessageChunk",
+       "default": "ToolMessageChunk",
+       "title": "Type",
+       "type": "string"
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Name"
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Id"
+      },
+      "tool_call_id": {
+       "title": "Tool Call Id",
+       "type": "string"
+      },
+      "artifact": {
+       "default": null,
+       "title": "Artifact"
+      },
+      "status": {
+       "default": "success",
+       "enum": [
+        "success",
+        "error"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     "required": [
+      "content",
+      "tool_call_id"
+     ],
+     "title": "ToolMessageChunk",
+     "type": "object"
+    },
+    "UsageMetadata": {
+     "additionalProperties": true,
+     "description": "Usage metadata for a message, such as token counts.\n\nThis is a standard representation of token usage that is consistent across models.\n\nExample:\n    ```python\n    {\n        \"input_tokens\": 350,\n        \"output_tokens\": 240,\n        \"total_tokens\": 590,\n        \"input_token_details\": {\n            \"audio\": 10,\n            \"cache_creation\": 200,\n            \"cache_read\": 100,\n        },\n        \"output_token_details\": {\n            \"audio\": 10,\n            \"reasoning\": 200,\n        },\n    }\n    ```\n\n!!! warning \"Behavior changed in `langchain-core` 0.3.9\"\n\n    Added `input_token_details` and `output_token_details`.\n\n!!! note \"LangSmith SDK\"\n\n    The LangSmith SDK also has a `UsageMetadata` class. While the two share fields,\n    LangSmith's `UsageMetadata` has additional fields to capture cost information\n    used by the LangSmith platform.",
+     "properties": {
+      "input_tokens": {
+       "title": "Input Tokens",
+       "type": "integer"
+      },
+      "output_tokens": {
+       "title": "Output Tokens",
+       "type": "integer"
+      },
+      "total_tokens": {
+       "title": "Total Tokens",
+       "type": "integer"
+      },
+      "input_token_details": {
+       "$ref": "#/$defs/InputTokenDetails"
+      },
+      "output_token_details": {
+       "$ref": "#/$defs/OutputTokenDetails"
+      }
+     },
+     "required": [
+      "input_tokens",
+      "output_tokens",
+      "total_tokens"
+     ],
+     "title": "UsageMetadata",
+     "type": "object"
+    }
+   },
+   "properties": {
+    "messages": {
+     "default": null,
+     "items": {
+      "oneOf": [
+       {
+        "$ref": "#/$defs/AIMessage"
+       },
+       {
+        "$ref": "#/$defs/HumanMessage"
+       },
+       {
+        "$ref": "#/$defs/ChatMessage"
+       },
+       {
+        "$ref": "#/$defs/SystemMessage"
+       },
+       {
+        "$ref": "#/$defs/FunctionMessage"
+       },
+       {
+        "$ref": "#/$defs/ToolMessage"
+       },
+       {
+        "$ref": "#/$defs/AIMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/HumanMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/ChatMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/SystemMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/FunctionMessageChunk"
+       },
+       {
+        "$ref": "#/$defs/ToolMessageChunk"
+       }
+      ]
+     },
+     "title": "Messages",
+     "type": "array"
+    }
+   },
+   "title": "py-graph_state",
+   "type": "object"
+  },
+  "config_schema": {},
+  "context_schema": null
+ }
+}
