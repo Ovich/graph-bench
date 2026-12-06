@@ -9,7 +9,11 @@ export function RunFailedBanner(props: { run: RunDetail; calls: CallRow[] }) {
 	if (props.run.status !== "error") return null;
 	const failedCall = props.calls.find(isFailedModelCall);
 	return (
-		<div className="banner err" data-testid="run-failed-banner">
+		<div
+			className="banner err"
+			data-testid="run-failed-banner"
+			data-component="run-failed-banner"
+		>
 			{failedCall?.number ? (
 				<>
 					run failed at call <b>{failedCall.number}</b> · {failedCall.node}:{" "}

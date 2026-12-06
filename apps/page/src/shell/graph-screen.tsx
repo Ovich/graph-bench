@@ -1,5 +1,5 @@
 // A graph's screen (see-graph#D27, calls#D22): its state banner, its run's failure and summary, and the tool chosen.
-import { isModelCall } from "@graph-bench/contracts";
+import { type GraphServingState, isModelCall } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { CacheTool } from "../cache";
 import { CallsTool } from "../calls";
@@ -52,7 +52,11 @@ export function GraphScreen(props: {
 	return (
 		<>
 			{shownGraph?.state !== undefined && shownGraph.state !== "up" && (
-				<div className="banner" data-testid="graph-state-banner">
+				<div
+					className="banner"
+					data-testid="graph-state-banner"
+					data-component={bannerNameOf(shownGraph.state)}
+				>
 					{stateWords(shownGraph.state, props.shown.serverUrl)}
 				</div>
 			)}
@@ -62,6 +66,7 @@ export function GraphScreen(props: {
 			{tool !== "graph" && !(tool === "state" && onThread > 1) && strip}
 			<ShownTool
 				tool={tool}
+				client={noRunOf("client")}
 				state={
 					shownRun ? (
 						<StateTool
@@ -139,9 +144,25 @@ export function GraphScreen(props: {
 	);
 }
 
+/** A graph state's banner by its prototype name: the server the graph is on is down, or the server no longer serves the graph. */
+function bannerNameOf(state: GraphServingState): string | undefined {
+	switch (state) {
+		case "gone":
+			return "not-served-banner";
+		case "cant-reach":
+		case "unhealthy":
+		case "needs-credentials":
+			return "server-down-banner";
+		case "up":
+		case "reloading":
+			return undefined;
+	}
+}
+
 /** The tool chosen (calls#D22). */
 function ShownTool(props: {
 	tool: PageTool;
+	client: ReactNode;
 	state: ReactNode;
 	graph: ReactNode;
 	calls: ReactNode;
@@ -149,6 +170,8 @@ function ShownTool(props: {
 	cache: ReactNode;
 }) {
 	switch (props.tool) {
+		case "client":
+			return props.client;
 		case "state":
 			return props.state;
 		case "graph":
@@ -169,7 +192,11 @@ function ShownTool(props: {
 /** A tool while its run is read: the strip above says "…", the tool says it reads (experience-fixes#D13). */
 function RunReading() {
 	return (
-		<div className="empty" data-testid="run-reading">
+		<div
+			className="empty"
+			data-testid="run-reading"
+			data-component="empty-state"
+		>
 			reading the run…
 		</div>
 	);
@@ -182,7 +209,11 @@ function NoRunYet(props: {
 	tool: PageTool;
 }) {
 	return (
-		<div className="empty" data-testid={`${props.tool}-no-run`}>
+		<div
+			className="empty"
+			data-testid={`${props.tool}-no-run`}
+			data-component="empty-state"
+		>
 			No run of <span className="m mono">{props.graphId}</span> yet
 			{props.firstRun && (
 				<>

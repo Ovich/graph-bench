@@ -18,7 +18,11 @@ export function runDurationOf(run: RunDetail): string {
 /** The strip's labels while the shown run is read: "…" in each value, never another run's numbers (experience-fixes#D13). */
 export function SummaryStripSkeleton() {
 	return (
-		<div className="sumstrip" data-testid="summary-strip-skeleton">
+		<div
+			className="sumstrip"
+			data-testid="summary-strip-skeleton"
+			data-component="run-header"
+		>
 			{["status", "duration", "started by", "calls", "cost", "cache"].map(
 				(label) => (
 					<span key={label}>
@@ -37,12 +41,22 @@ export function SummaryStrip(props: { run: RunDetail; failedCalls?: number }) {
 	const status =
 		run.threadStatus === "interrupted" ? "interrupted" : run.status;
 	return (
-		<div className="sumstrip" data-testid="summary-strip" data-run={run.name}>
+		<div
+			className="sumstrip"
+			data-testid="summary-strip"
+			data-component="run-header"
+			data-run={run.name}
+		>
 			<span>
 				<i>status</i>
 				<b data-testid="run-status" className={`st-${status}`}>
 					{status}
 				</b>
+				{status === "interrupted" && (
+					<span className="pill thr" data-component="interrupt-pill">
+						waiting on a resume
+					</span>
+				)}
 			</span>
 			<span>
 				<i>duration</i>

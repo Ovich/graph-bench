@@ -138,3 +138,12 @@
 	color: var(--acc);
 	border-color: var(--acc);
 }
+/* The thread stopped at an interrupt, next to the run's status (prototype one-design `interrupt-pill`). */
+.sumstrip .pill.thr {
+	align-self: flex-start;
+	padding: 0 7px;
+	border-radius: 9px;
+	background: var(--written-bg);
+	color: var(--written);
+	font: 500 11px var(--sans);
+}
