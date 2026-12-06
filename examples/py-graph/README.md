@@ -8,7 +8,7 @@ A synthetic LangGraph (Python) agent for graph-bench to attach to: one Haiku cal
 uv run langgraph dev --no-browser --port 2025
 ```
 
-The server lists two graphs with no key: `agent_py` (the model is built inside its node; running it needs `ANTHROPIC_API_KEY`) and `review_py` (`src/review/graph.py`: `draft` → `approve`, an `interrupt()` asking "Publish this draft?" → a `publish` subgraph fanning out with `Send` → `done`; no model call, its input defaulted).
+The server lists its graphs with no key, among them `agent_py` (the model is built inside its node; running it needs `ANTHROPIC_API_KEY`) and `review_py` (`src/review/graph.py`: `draft` → `approve`, an `interrupt()` asking "Publish this draft?" → a `publish` subgraph fanning out with `Send` → `done`; no model call, its input defaulted).
 
 ---
 
@@ -73,3 +73,4 @@ For more advanced features and examples, refer to the [LangGraph documentation](
 
 LangGraph Studio also integrates with [LangSmith](https://smith.langchain.com/) for more in-depth tracing and collaboration with teammates, allowing you to analyze and optimize your chatbot's performance.
 
+`nested_py` (`src/nested/graph.py`) is a fixture for the state views: intake → a `refine` subgraph compiled with its own checkpointer (outline → polish) → finish, a list of objects with `id`, a rewritten object, a string and an enum; no model call.
