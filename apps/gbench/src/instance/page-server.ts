@@ -18,6 +18,7 @@ import {
 	cacheResponse,
 	callDetailResponse,
 	callsResponse,
+	channelLogResponse,
 	copyResponse,
 	costResponse,
 	experimentResponse,
@@ -29,6 +30,7 @@ import {
 	runDetailResponse,
 	runsResponse,
 	stateOf,
+	stateSnapshotResponse,
 	stateViewResponse,
 	variantContextResponse,
 } from "./read-api";
@@ -172,6 +174,14 @@ export function servePage(options: PageServerOptions) {
 			),
 			"/api/state/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
 				stateViewResponse(records, request.params),
+			),
+			"/api/state/:graphId/:run/snapshot": forPage(
+				(request: Bun.BunRequest<string>) =>
+					stateSnapshotResponse(records, request.params, new URL(request.url)),
+			),
+			"/api/state/:graphId/:run/channel/:channel": forPage(
+				(request: Bun.BunRequest<string>) =>
+					channelLogResponse(records, request.params),
 			),
 			"/api/runs/:graphId/:run/cache": forPage(
 				(request: Bun.BunRequest<string>) =>

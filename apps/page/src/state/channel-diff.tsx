@@ -5,7 +5,7 @@ import type {
 	StateViewChange,
 } from "@graph-bench/contracts";
 import { useState } from "react";
-import { briefOf, ValueDiff } from "./value-inspector";
+import { briefOf, ValueDiff } from "../lib/json-viewer";
 
 /** What the row says of the change, as observed (D2): never the reducer. */
 export function observedWordsOf(change: StateViewChange): string {
@@ -69,7 +69,7 @@ export function ChannelDiff(props: {
 				</button>
 			</div>
 			{raw ? (
-				<pre className="st-json">{JSON.stringify(change.new, null, 2)}</pre>
+				<pre className="jv-json">{JSON.stringify(change.new, null, 2)}</pre>
 			) : (
 				<ValueDiff old={change.old} now={change.new} path={change.channel} />
 			)}

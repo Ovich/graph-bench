@@ -1,13 +1,23 @@
-// The generic value inspector (graph-bench-state#D11, prototype #1108 `pxNode`, `pxDiffRows`): a value drawn by its JSON
-// type only, containers collapsible and open to depth 2, copy value and copy path; a diff by JSON path with the
-// unchanged paths folded. It shows data and never interprets it.
-import type { ReactNode } from "react";
+// The page's one JSON tree (graph-bench-large-state#D10, prototype #1108 `pxNode`, `pxDiffRows`): a value drawn by its
+// JSON type only, type tags, list items labelled by their id, empty members folded, JSON in strings opened, copy value
+// and copy path; a diff by JSON path with the unchanged paths folded. It shows data and never interprets it.
+import { createContext, type ReactNode, useContext } from "react";
+import { jsonInText } from "../read-json";
 
 type JsonType = "null" | "array" | "object" | "string" | "number" | "boolean";
 
 const LONG_STRING = 160;
 const BRIEF_STRING = 34;
-const OPEN_DEPTH = 2;
+const ID_LABEL_CHARS = 8;
+
+/** How containers open: to a depth, or as the caller holds them (two trees folded in step). */
+export interface Folds {
+	openDepth: number;
+	openPaths?: ReadonlySet<string>;
+	onToggle?: (path: string, open: boolean) => void;
+}
+
+export const FoldsContext = createContext<Folds>({ openDepth: 2 });
 
 export const jsonTypeOf = (value: unknown): JsonType =>
 	value === null || value === undefined
@@ -26,7 +36,7 @@ const sameJson = (left: unknown, right: unknown) =>
 export function briefOf(value: unknown, depth = 0): string {
 	const type = jsonTypeOf(value);
 	if (type === "string") {
-		const text = value as string;
+		const text = (value as string).replace(/\s+/g, " ");
 		return `"${text.length > BRIEF_STRING ? `${text.slice(0, BRIEF_STRING)}…` : text}"`;
 	}
 	if (type !== "array" && type !== "object") return String(value ?? null);
@@ -54,19 +64,27 @@ function sizeOf(value: unknown): string {
 	return "";
 }
 
-function copy(text: string) {
+const isEmpty = (value: unknown) =>
+	value === "" ||
+	(Array.isArray(value) && value.length === 0) ||
+	(jsonTypeOf(value) === "object" && Object.keys(value as object).length === 0);
+
+const emptyText = (value: unknown) =>
+	Array.isArray(value) ? "[]" : value === "" ? '""' : "{}";
+
+export function copyText(text: string) {
 	navigator.clipboard?.writeText(text).catch(() => undefined);
 }
 
 function CopyActions(props: { value: unknown; path: string }) {
 	return (
-		<span className="st-acts">
+		<span className="jv-acts">
 			<button
 				type="button"
 				title="copy value"
 				onClick={(event) => {
 					event.preventDefault();
-					copy(JSON.stringify(props.value ?? null, null, 2));
+					copyText(JSON.stringify(props.value ?? null, null, 2));
 				}}
 			>
 				copy
@@ -76,7 +94,7 @@ function CopyActions(props: { value: unknown; path: string }) {
 				title="copy path"
 				onClick={(event) => {
 					event.preventDefault();
-					copy(props.path);
+					copyText(props.path);
 				}}
 			>
 				path
@@ -85,16 +103,28 @@ function CopyActions(props: { value: unknown; path: string }) {
 	);
 }
 
-function KeyLabel(props: { name: string | number | null }) {
+/** A list item's label: its index, and its id when it has one (`[3 id=r14]`). */
+function labelOf(name: string | number, value: unknown): string {
+	if (typeof name !== "number") return name;
+	const id =
+		jsonTypeOf(value) === "object"
+			? (value as Record<string, unknown>).id
+			: undefined;
+	return id === undefined || id === null
+		? String(name)
+		: `[${name} id=${String(id).slice(0, ID_LABEL_CHARS)}]`;
+}
+
+function KeyLabel(props: { name: string | number | null; value: unknown }) {
 	if (props.name === null) return null;
 	return (
 		<>
 			<span
-				className={typeof props.name === "number" ? "st-key idx" : "st-key"}
+				className={typeof props.name === "number" ? "jv-key idx" : "jv-key"}
 			>
-				{props.name}
+				{labelOf(props.name, props.value)}
 			</span>
-			<span className="st-colon">:</span>{" "}
+			<span className="jv-colon">:</span>{" "}
 		</>
 	);
 }
@@ -107,25 +137,41 @@ export function ValueNode(props: {
 	depth: number;
 }): ReactNode {
 	const { name, value, path, depth } = props;
+	const folds = useContext(FoldsContext);
 	const type = jsonTypeOf(value);
-	if (type === "array" || type === "object") {
+	if ((type === "array" || type === "object") && !isEmpty(value)) {
 		const entries: [string | number, unknown][] =
 			type === "array"
 				? (value as unknown[]).map((item, index) => [index, item])
 				: Object.entries(value as Record<string, unknown>);
+		const empty =
+			type === "object" ? entries.filter(([, v]) => isEmpty(v)) : [];
+		const full =
+			type === "object" ? entries.filter(([, v]) => !isEmpty(v)) : entries;
+		const open = folds.openPaths
+			? folds.openPaths.has(path)
+			: depth < folds.openDepth;
 		return (
-			<details className="st-node" open={depth < OPEN_DEPTH} data-path={path}>
-				<summary className="st-row">
-					<KeyLabel name={name} />
-					<span className="st-type">
+			<details
+				className="jv-node"
+				open={open}
+				data-path={path}
+				onToggle={(event) => {
+					const now = event.currentTarget.open;
+					if (now !== open) folds.onToggle?.(path, now);
+				}}
+			>
+				<summary className="jv-row">
+					<KeyLabel name={name} value={value} />
+					<span className="jv-type">
 						{type}
 						{sizeOf(value)}
 					</span>{" "}
-					<span className="st-brief">{briefOf(value)}</span>
+					<span className="jv-brief">{briefOf(value)}</span>
 					<CopyActions value={value} path={path} />
 				</summary>
-				<div className="st-kids">
-					{entries.map(([key, item]) => (
+				<div className="jv-kids">
+					{full.map(([key, item]) => (
 						<ValueNode
 							key={key}
 							name={key}
@@ -134,37 +180,60 @@ export function ValueNode(props: {
 							depth={depth + 1}
 						/>
 					))}
+					{empty.length > 0 && (
+						<div className="jv-empty">
+							{empty.length} empty:{" "}
+							{empty.map(([key, v]) => `${key} ${emptyText(v)}`).join(", ")}
+						</div>
+					)}
 				</div>
 			</details>
 		);
 	}
 	return (
-		<div className="st-row st-leaf" data-path={path}>
-			<KeyLabel name={name} />
-			<span className="st-type">
+		<div className="jv-row jv-leaf" data-path={path}>
+			<KeyLabel name={name} value={value} />
+			<span className="jv-type">
 				{type}
 				{type === "string" ? sizeOf(value) : ""}
 			</span>{" "}
 			{type === "string" ? (
-				<StringValue text={value as string} />
+				<StringValue text={value as string} path={path} depth={depth} />
 			) : (
-				<span className={`st-prim ${type}`}>{String(value ?? null)}</span>
+				<span className={`jv-prim ${type}`}>
+					{isEmpty(value) ? emptyText(value) : String(value ?? null)}
+				</span>
 			)}
 			<CopyActions value={value} path={path} />
 		</div>
 	);
 }
 
-function StringValue(props: { text: string }) {
+/** A string: JSON in it opened in the tree (graph-bench-large-state#D17), a long one folded behind "show all". */
+function StringValue(props: { text: string; path: string; depth: number }) {
+	const found = jsonInText(props.text);
+	if (found)
+		return (
+			<span className="jv-found">
+				{found.prefix && <span className="jv-str">"{found.prefix}"</span>}
+				<span className="jv-tag">json in text</span>
+				<ValueNode
+					name={null}
+					value={found.value}
+					path={props.path}
+					depth={props.depth + 1}
+				/>
+			</span>
+		);
 	if (props.text.length <= LONG_STRING)
-		return <span className="st-str">"{props.text}"</span>;
+		return <span className="jv-str">"{props.text}"</span>;
 	return (
-		<details className="st-long">
+		<details className="jv-long">
 			<summary>
-				<span className="st-str">"{props.text.slice(0, LONG_STRING)}…"</span>{" "}
-				<span className="st-more">show all</span>
+				<span className="jv-str">"{props.text.slice(0, LONG_STRING)}…"</span>{" "}
+				<span className="jv-more">show all</span>
 			</summary>
-			<span className="st-str">"{props.text}"</span>
+			<span className="jv-str">"{props.text}"</span>
 		</details>
 	);
 }
@@ -234,17 +303,17 @@ export function diffByPath(
 	return out;
 }
 
-/** A channel's change drawn as its diff, the unchanged paths folded. */
+/** A value's change drawn as its diff by JSON path, diff marks `+ − ~`, the unchanged paths folded. */
 export function ValueDiff(props: { old: unknown; now: unknown; path: string }) {
 	const { rows, same } = diffByPath(props.old, props.now, props.path);
 	return (
-		<div className="st-tree">
+		<div className="jv-tree">
 			{rows.map((row) =>
 				row.kind === "changed" ? (
-					<div className="st-d chg" key={`~${row.path}`}>
-						<span className="st-m">~</span>
-						<span className="st-path">{row.path}</span>
-						<div className="st-old">
+					<div className="jv-d chg" key={`~${row.path}`}>
+						<span className="jv-m">~</span>
+						<span className="jv-path">{row.path}</span>
+						<div className="jv-old">
 							<ValueNode
 								name={null}
 								value={row.old}
@@ -252,8 +321,8 @@ export function ValueDiff(props: { old: unknown; now: unknown; path: string }) {
 								depth={2}
 							/>
 						</div>
-						<span className="st-arrow">→</span>
-						<div className="st-new">
+						<span className="jv-arrow">→</span>
+						<div className="jv-new">
 							<ValueNode
 								name={null}
 								value={row.now}
@@ -264,10 +333,10 @@ export function ValueDiff(props: { old: unknown; now: unknown; path: string }) {
 					</div>
 				) : (
 					<div
-						className={row.kind === "added" ? "st-d add" : "st-d del"}
+						className={row.kind === "added" ? "jv-d add" : "jv-d del"}
 						key={`${row.kind}${row.path}`}
 					>
-						<span className="st-m">{row.kind === "added" ? "+" : "−"}</span>
+						<span className="jv-m">{row.kind === "added" ? "+" : "−"}</span>
 						<ValueNode
 							name={row.name}
 							value={row.value}
@@ -278,7 +347,7 @@ export function ValueDiff(props: { old: unknown; now: unknown; path: string }) {
 				),
 			)}
 			{same.length > 0 && (
-				<details className="st-same">
+				<details className="jv-same">
 					<summary>{same.length} unchanged</summary>
 					{same.map((each) => (
 						<ValueNode

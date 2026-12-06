@@ -757,6 +757,7 @@ function channelLog(
 		change: write.change,
 		summary: countedChange(write.old, write.new) ?? write.change,
 		shape: diffShapeOf(write.old, write.new),
+		value: write.new,
 	}));
 }
 

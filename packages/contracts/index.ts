@@ -1484,6 +1484,8 @@ export interface ChannelWrite {
 	/** counted, as `--state` counts it */
 	summary: string;
 	shape: DiffShape;
+	/** the channel's value as this write left it */
+	value: unknown;
 }
 
 /** One channel of a checkpoint's snapshot (US4). */

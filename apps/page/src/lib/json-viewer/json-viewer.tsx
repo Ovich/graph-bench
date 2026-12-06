@@ -1,0 +1,97 @@
+// The page's one JSON viewer (graph-bench-large-state#D10): the tree under its folding toolbar, one per instance:
+// filter, expand all, collapse all, raw JSON, copy. Every interpreted JSON on the page is drawn by it.
+import { useRef, useState } from "react";
+import { copyText, type Folds, FoldsContext, ValueNode } from "./json-tree";
+import "./json-viewer.css";
+
+/** Marks the rows of a tree that match `typed`, opening their containers; the rest dimmed. */
+export function filterTree(root: HTMLElement | null, typed: string) {
+	if (!root) return;
+	const wanted = typed.trim().toLowerCase();
+	for (const row of root.querySelectorAll<HTMLElement>(".jv-row")) {
+		row.classList.remove("jv-hit", "jv-dim");
+		if (!wanted) continue;
+		const path = row.dataset.path ?? row.parentElement?.dataset.path ?? "";
+		const hit =
+			row.textContent?.toLowerCase().includes(wanted) ||
+			path.toLowerCase().includes(wanted);
+		row.classList.add(hit ? "jv-hit" : "jv-dim");
+		if (hit)
+			for (let up = row.parentElement; up && up !== root; up = up.parentElement)
+				if (up instanceof HTMLDetailsElement) up.open = true;
+	}
+}
+
+/** Opens or closes every container under `root`. */
+export function foldTree(root: HTMLElement | null, open: boolean) {
+	root?.querySelectorAll("details").forEach((details) => {
+		details.open = open;
+	});
+}
+
+export function JsonViewer(props: {
+	value: unknown;
+	path: string;
+	openDepth?: number;
+	openPaths?: ReadonlySet<string>;
+	onToggle?: (path: string, open: boolean) => void;
+	/** false: the tree alone, under a toolbar its host draws */
+	toolbar?: boolean;
+}) {
+	const tree = useRef<HTMLDivElement>(null);
+	const [raw, setRaw] = useState(false);
+	const folds: Folds = {
+		openDepth: props.openDepth ?? 2,
+		...(props.openPaths ? { openPaths: props.openPaths } : {}),
+		...(props.onToggle ? { onToggle: props.onToggle } : {}),
+	};
+	return (
+		<div className="jv" data-testid="json-viewer">
+			{props.toolbar !== false && (
+				<div className="jv-bar">
+					<input
+						type="search"
+						placeholder="filter keys and values"
+						aria-label="filter keys and values"
+						onInput={(event) =>
+							filterTree(tree.current, event.currentTarget.value)
+						}
+					/>
+					<button type="button" onClick={() => foldTree(tree.current, true)}>
+						expand all
+					</button>
+					<button type="button" onClick={() => foldTree(tree.current, false)}>
+						collapse all
+					</button>
+					<button type="button" aria-pressed={raw} onClick={() => setRaw(!raw)}>
+						raw
+					</button>
+					<button
+						type="button"
+						onClick={() =>
+							copyText(JSON.stringify(props.value ?? null, null, 2))
+						}
+					>
+						copy
+					</button>
+				</div>
+			)}
+			<div className="jv-tree" ref={tree}>
+				{raw ? (
+					<pre className="jv-json">
+						{JSON.stringify(props.value ?? null, null, 2)}
+					</pre>
+				) : (
+					<FoldsContext.Provider value={folds}>
+						<ValueNode
+							name={null}
+							value={props.value}
+							path={props.path}
+							depth={0}
+						/>
+					</FoldsContext.Provider>
+				)}
+			</div>
+		</div>
+	);
+}
