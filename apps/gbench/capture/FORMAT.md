@@ -1,0 +1,58 @@
+# Capture record format
+
+What the two hooks (`node/capture.mjs`, `python/graph_bench_capture.py`) write, and what the instance's intake and `doctor` read. Contract of capture-hook#D4, D5, D24, D25.
+
+## Where
+
+One file per process: `<GBENCH_CAPTURE_DIR>/<pid>.jsonl`, appended, one JSON object per line, UTF-8, the directory created `0700` by the hook. The env var `GBENCH_CAPTURE_DIR` holds an absolute path; with it unset the hook does nothing. Under `CI` (any value) the hook writes one `load` line with `inactive: "CI"` and nothing else.
+
+Every line carries `type`, `t` (epoch ms, number) and `pid`. Bytes are base64 (`b64`). A file may end in a partial line when the process died: skip a last line that does not parse.
+
+## Lines
+
+| `type` | when | fields beyond `t`, `pid` |
+|---|---|---|
+| `status` | the hook's own state | `phase` (below) and its fields |
+| `start` | a model call is sent | `id`, `layer`, `method`, `host` (`host[:port]`), `path` (no query), `request_headers`, `retry`, the tags |
+| `request_body` | the request's bytes are known (written right after `start`; for a streamed body, when the body has been sent) | `id`, `b64` |
+| `response` | the response's status line and headers arrived | `id`, `status`, `response_headers` |
+| `chunk` | each piece of the response body as received, raw (still content-encoded when `content-encoding` says so) | `id`, `b64` |
+| `done` | the response ended, or the call failed | `id`, `error` (string, only on a failure) |
+
+`id` is `<pid>-<n>`, unique per file; a call's lines share it and may interleave with other calls' lines. A call with a `start` and no `done` is incomplete (the process died or is still sending): the intake keeps it with `error: incomplete`. A call that failed before any response has `start`, maybe `request_body`, and `done` with `error`.
+
+`layer` is `dispatcher` or `fetch` (Node), `httpx` or `httpx2` (Python). `retry` is the SDK's `x-stainless-retry-count` (0 when absent); each retry is its own call.
+
+### The tags
+
+On `start`, from LangGraph's own run context, each present only when the call ran inside a node: `thread_id`, `run_id`, `assistant_id`, `node`, `checkpoint_ns`, `task_id`, `step` (number). A call outside LangGraph has none of them.
+
+### Headers
+
+`request_headers` and `response_headers` are objects of lower-cased name to value. Only the allowlist keeps its value: `content-type`, `content-length`, `accept`, `accept-encoding`, `anthropic-version`, `anthropic-beta`, `user-agent`, `x-stainless-*`, and on a response also `content-encoding`, `request-id`. Every other header keeps its name and has the value `[redacted]` (so `x-api-key` and `authorization` never carry a secret). A response's `set-cookie` is dropped.
+
+### Which calls
+
+A call whose host is `api.anthropic.com`, or whose path ends in `/v1/messages` on any host.
+
+## Status lines
+
+| `phase` | fields | meaning |
+|---|---|---|
+| `load` | `runtime`, `cwd`, `dispatcher` (Node), `argv` (Python) | the hook is installed in this process; `cwd` is the process's working directory. With `inactive` (a string: `CI`, or `hook error: ...`) it installed nothing |
+| `first_call` | `layer` | the first model call this process captured, written once |
+| `bypass` | `reason`, `host`/`path` | a model call this hook cannot capture (through `node:http`, a non-global undici dispatcher, Python `http.client`); written once per process |
+| `hook_error` | `error` | the hook's own error; the call it concerned went through untouched |
+| `exit` | `calls` | the process ends; the number of calls completed |
+
+## Example
+
+```jsonl
+{"t":1790000000000,"pid":4242,"type":"status","phase":"load","runtime":"node v26.0.0","cwd":"C:\proj","dispatcher":true}
+{"t":1790000001000,"pid":4242,"type":"status","phase":"first_call","layer":"dispatcher"}
+{"t":1790000001000,"pid":4242,"type":"start","id":"4242-1","layer":"dispatcher","method":"POST","host":"127.0.0.1:2170","path":"/v1/messages","request_headers":{"content-type":"application/json","x-api-key":"[redacted]"},"retry":0,"thread_id":"t1","run_id":"r1","node":"agent","checkpoint_ns":"agent:abc","task_id":"abc","step":1}
+{"t":1790000001001,"pid":4242,"type":"request_body","id":"4242-1","b64":"eyJtb2RlbCI6..."}
+{"t":1790000001300,"pid":4242,"type":"response","id":"4242-1","status":200,"response_headers":{"content-type":"text/event-stream"}}
+{"t":1790000001301,"pid":4242,"type":"chunk","id":"4242-1","b64":"ZXZlbnQ6..."}
+{"t":1790000001900,"pid":4242,"type":"done","id":"4242-1"}
+```

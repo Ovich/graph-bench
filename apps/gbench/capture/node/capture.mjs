@@ -1,0 +1,273 @@
+// graph-bench capture hook for Node, loaded with NODE_OPTIONS=--import "file:///<path>/capture.mjs".
+// It records each model call this process makes (request and response bytes, tags from LangGraph's run context) as
+// JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; the lines are described in FORMAT.md next to this file's folder.
+// It makes no network call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on
+// any error of its own lets the call through untouched (capture-hook#D1-D5, D25).
+import { AsyncLocalStorage } from "node:async_hooks";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import diagnosticsChannel from "node:diagnostics_channel";
+
+const CAPTURE_DIR = process.env.GBENCH_CAPTURE_DIR;
+const CAPTURE_FILE = CAPTURE_DIR ? join(CAPTURE_DIR, `${process.pid}.jsonl`) : undefined;
+const KEPT_REQUEST_HEADER = /^(content-type|content-length|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|x-stainless-.*)$/i;
+const KEPT_RESPONSE_HEADER = /^(content-type|content-length|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|x-stainless-.*|content-encoding|request-id)$/i;
+
+let callsSeen = 0;
+let callsCaptured = 0;
+let firstCallAnnounced = false;
+let bypassAnnounced = false;
+let insideOwnDispatch = false;
+
+function writeLine(line) {
+	try {
+		appendFileSync(CAPTURE_FILE, `${JSON.stringify({ t: Date.now(), pid: process.pid, ...line })}\n`);
+	} catch {}
+}
+const writeStatus = (phase, fields = {}) => writeLine({ type: "status", phase, ...fields });
+
+/** Host and path of a model API call: api.anthropic.com, or any host whose path ends in /v1/messages. */
+function isModelCall(host, path) {
+	return host === "api.anthropic.com" || path.endsWith("/v1/messages");
+}
+
+const headerPairsOf = (headers) =>
+	!headers
+		? []
+		: Array.isArray(headers)
+			? Array.from({ length: headers.length >> 1 }, (_, i) => [headers[2 * i], headers[2 * i + 1]])
+			: typeof headers.entries === "function"
+				? [...headers.entries()]
+				: Object.entries(headers);
+
+function allowlisted(pairs, allowed) {
+	return Object.fromEntries(
+		pairs.map(([name, value]) => [String(name).toLowerCase(), allowed.test(name) ? String(value) : "[redacted]"]),
+	);
+}
+
+const bytesOf = (body) =>
+	typeof body === "string"
+		? Buffer.from(body)
+		: body instanceof Uint8Array
+			? Buffer.from(body.buffer, body.byteOffset, body.byteLength)
+			: body instanceof ArrayBuffer
+				? Buffer.from(body)
+				: null;
+
+/** LangGraph JS keeps the running node's RunnableConfig in langchain-core's one AsyncLocalStorage. */
+function langGraphTags() {
+	try {
+		const store = globalThis[Symbol.for("ls:tracing_async_local_storage")]?.getStore();
+		const config = store?.extra?.[Symbol.for("lc:child_config")];
+		if (!config) return {};
+		const configurable = config.configurable ?? {};
+		const metadata = config.metadata ?? {};
+		return {
+			thread_id: configurable.thread_id ?? metadata.thread_id,
+			run_id: metadata.run_id ?? configurable.run_id,
+			assistant_id: metadata.assistant_id ?? configurable.assistant_id,
+			node: metadata.langgraph_node,
+			checkpoint_ns: configurable.checkpoint_ns ?? metadata.langgraph_checkpoint_ns,
+			task_id: configurable.__pregel_task_id,
+			step: metadata.langgraph_step,
+		};
+	} catch {
+		return {};
+	}
+}
+
+/** One model call's lines: start, request_body, response, chunk..., done. Each is written as soon as it is known. */
+class CallRecord {
+	constructor(layer, method, origin, path, headerPairs) {
+		this.id = `${process.pid}-${++callsSeen}`;
+		this.bodyParts = undefined;
+		this.finished = false;
+		const requestHeaders = allowlisted(headerPairs, KEPT_REQUEST_HEADER);
+		if (!firstCallAnnounced) {
+			firstCallAnnounced = true;
+			writeStatus("first_call", { layer });
+		}
+		writeLine({
+			type: "start",
+			id: this.id,
+			layer,
+			method,
+			host: origin,
+			path,
+			request_headers: requestHeaders,
+			retry: Number(requestHeaders["x-stainless-retry-count"]) || 0,
+			...langGraphTags(),
+		});
+	}
+	requestBody(bytes) {
+		this.bodyParts = undefined;
+		writeLine({ type: "request_body", id: this.id, b64: bytes.toString("base64") });
+	}
+	response(status, headerPairs) {
+		writeLine({ type: "response", id: this.id, status, response_headers: allowlisted(headerPairs, KEPT_RESPONSE_HEADER) });
+	}
+	chunk(bytes) {
+		writeLine({ type: "chunk", id: this.id, b64: Buffer.from(bytes).toString("base64") });
+	}
+	done(error) {
+		if (this.finished) return;
+		this.finished = true;
+		if (this.bodyParts) this.requestBody(Buffer.concat(this.bodyParts));
+		callsCaptured++;
+		writeLine({ type: "done", id: this.id, ...(error ? { error: String(error?.message ?? error).slice(0, 500) } : {}) });
+	}
+}
+
+// Layer 1: the undici global dispatcher sees the wire bytes of global fetch and of any fetch on the default dispatcher.
+// The handler is wrapped by a Proxy that speaks both of undici's handler APIs; the original handler always runs first-class.
+const fetchSeenByDispatcher = new AsyncLocalStorage();
+
+function wrapHandler(handler, record) {
+	const first = (status, headers) => record.response(status, headerPairsOf(headers).filter(([name]) => String(name).toLowerCase() !== "set-cookie"));
+	const tap = {
+		onHeaders: (args) => first(args[0], args[1]),
+		onResponseStart: (args) => first(args[1], args[2]),
+		onData: (args) => record.chunk(args[0]),
+		onResponseData: (args) => record.chunk(args[1]),
+		onComplete: () => record.done(),
+		onResponseEnd: () => record.done(),
+		onError: (args) => record.done(args[0]),
+		onResponseError: (args) => record.done(args[1]),
+	};
+	return new Proxy(handler, {
+		get(target, key) {
+			const value = Reflect.get(target, key, target);
+			if (typeof value !== "function") return value;
+			return (...args) => {
+				try {
+					tap[key]?.(args);
+				} catch {}
+				return value.apply(target, args);
+			};
+		},
+	});
+}
+
+function patchDispatch(dispatcher) {
+	const originalDispatch = dispatcher.dispatch.bind(dispatcher);
+	dispatcher.dispatch = (options, handler) => {
+		try {
+			const path = String(options.path).split("?")[0];
+			const host = String(options.origin ? new URL(String(options.origin)).host : "");
+			if (!isModelCall(host.split(":")[0], path)) return originalDispatch(options, handler);
+			const store = fetchSeenByDispatcher.getStore();
+			if (store) store.seen = true;
+			const record = new CallRecord("dispatcher", options.method, host, path, headerPairsOf(options.headers));
+			const sentBytes = bytesOf(options.body);
+			let forwarded = options;
+			if (sentBytes) record.requestBody(sentBytes);
+			else if (options.body && typeof options.body[Symbol.asyncIterator] === "function") {
+				// undici's fetch hands over an async iterable: tee it, the bytes go on unchanged
+				const source = options.body;
+				record.bodyParts = [];
+				forwarded = {
+					...options,
+					body: (async function* () {
+						for await (const piece of source) {
+							try {
+								record.bodyParts?.push(Buffer.from(piece));
+							} catch {}
+							yield piece;
+						}
+						try {
+							if (record.bodyParts) record.requestBody(Buffer.concat(record.bodyParts));
+						} catch {}
+					})(),
+				};
+			}
+			insideOwnDispatch = true;
+			try {
+				return originalDispatch(forwarded, wrapHandler(handler, record));
+			} finally {
+				insideOwnDispatch = false;
+			}
+		} catch (error) {
+			writeStatus("hook_error", { error: String(error) });
+			return originalDispatch(options, handler);
+		}
+	};
+}
+
+// Layer 2: globalThis.fetch, for fetches that never reach the dispatcher (mocks, shims); records only what layer 1 did not see.
+function wrapFetch(originalFetch) {
+	return function fetch(input, init) {
+		const store = { seen: false };
+		const pending = fetchSeenByDispatcher.run(store, () => originalFetch.call(this, input, init));
+		return pending.then(async (response) => {
+			try {
+				const url = new URL(String(input?.url ?? input), "http://unknown");
+				if (store.seen || !isModelCall(url.hostname, url.pathname)) return response;
+				const record = new CallRecord(
+					"fetch",
+					init?.method ?? input?.method ?? "GET",
+					url.host,
+					url.pathname,
+					headerPairsOf(init?.headers ?? input?.headers),
+				);
+				const sentBytes = bytesOf(init?.body) ?? (input instanceof Request ? Buffer.from(await input.clone().arrayBuffer()) : null);
+				if (sentBytes) record.requestBody(sentBytes);
+				record.response(response.status, [...response.headers]);
+				const copy = response.clone();
+				(async () => {
+					try {
+						for await (const piece of copy.body ?? []) record.chunk(piece);
+						record.done();
+					} catch (error) {
+						record.done(error);
+					}
+				})();
+			} catch (error) {
+				writeStatus("hook_error", { error: String(error) });
+			}
+			return response;
+		});
+	};
+}
+
+function install() {
+	void globalThis.Headers; // touching this lazy global makes Node load its bundled undici, which creates the default dispatcher
+	const dispatcher = globalThis[Symbol.for("undici.globalDispatcher.1")];
+	let dispatcherPatched = false;
+	if (dispatcher && typeof dispatcher.dispatch === "function") {
+		patchDispatch(dispatcher);
+		dispatcherPatched = true;
+	}
+	if (typeof globalThis.fetch === "function") globalThis.fetch = wrapFetch(globalThis.fetch);
+	// bypass: a model call that no layer above sees
+	const announceBypass = (reason, fields) => {
+		if (bypassAnnounced) return;
+		bypassAnnounced = true;
+		writeStatus("bypass", { reason, ...fields });
+	};
+	diagnosticsChannel.subscribe("http.client.request.start", ({ request }) => {
+		try {
+			if (isModelCall(String(request.host), String(request.path).split("?")[0]))
+				announceBypass("model call through node:http, not captured", { host: request.host, path: String(request.path).split("?")[0] });
+		} catch {}
+	});
+	diagnosticsChannel.subscribe("undici:request:create", ({ request }) => {
+		try {
+			const path = String(request.path).split("?")[0];
+			if (!insideOwnDispatch && isModelCall(new URL(String(request.origin)).hostname, path))
+				announceBypass("model call on an undici dispatcher other than the global one, not captured", { path });
+		} catch {}
+	});
+	process.on("exit", () => writeStatus("exit", { calls: callsCaptured }));
+	writeStatus("load", { runtime: `node ${process.version}`, cwd: process.cwd(), dispatcher: dispatcherPatched });
+}
+
+if (CAPTURE_FILE) {
+	try {
+		mkdirSync(CAPTURE_DIR, { recursive: true, mode: 0o700 });
+		if (process.env.CI) writeStatus("load", { inactive: "CI", cwd: process.cwd() });
+		else install();
+	} catch (error) {
+		writeStatus("load", { inactive: `hook error: ${error}`, cwd: process.cwd() });
+	}
+}
