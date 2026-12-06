@@ -1,194 +1,194 @@
-// The Changes mode's mount (graph-bench-large-state#D18): one component the State tool's shell mounts for `changes`.
-// Placeholder until T5: the shown run's input, its changes and its steps as the page drew them before.
+// The State tool's Changes mode (graph-bench-large-state#D1–#D3, D11; US2; prototype #1108 "proposed: state modes"
+// `apView` + `apSteps`): the run's changed channels ranked as the CLI ranks them, "other" folded behind one line, each
+// change shaped by its values, the subgraphs' changes under their node, then the run's steps folded.
+// Keys (US5): ↑/↓ move between rows, Enter opens one, Esc closes them all.
 import type {
+	RankedChange,
+	RankedSubgraphChange,
 	RunStateView,
-	StateViewChange,
 	StateViewRun,
-	StateViewStep,
 } from "@graph-bench/contracts";
-import { ValueNode } from "../../lib/json-viewer";
-import { ChannelDiff } from "../channel-diff";
+import { type KeyboardEvent, useState } from "react";
 import type { OpenedDrawer } from "../state-drawers";
+import { badgeOf, OTHER_TIER_WORDS, rankedRowsOf } from "./changes-ranking";
+import { ChannelChange } from "./channel-change";
+import { RunSteps } from "./run-steps";
+import "./changes-mode.css";
 
-type Openers = {
-	view: RunStateView;
-	onOpen: (drawer: OpenedDrawer) => void;
-};
+const matches = (change: RankedChange, filter: string) =>
+	!filter ||
+	`${change.channel} ${badgeOf(change.shape)}`
+		.toLowerCase()
+		.includes(filter.toLowerCase());
+
+/** ↑/↓ between the rows shown, from the one focused (US5). */
+function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
+	if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+	const rows = [
+		...event.currentTarget.querySelectorAll<HTMLElement>("[data-change-row]"),
+	].filter((row) => row.offsetParent !== null);
+	const at = rows.indexOf(document.activeElement as HTMLElement);
+	const next = rows[event.key === "ArrowDown" ? at + 1 : Math.max(0, at - 1)];
+	if (!next) return;
+	event.preventDefault();
+	next.focus();
+}
 
 export function ChangesMode(props: {
 	view: RunStateView;
 	run: StateViewRun;
-	/** the header's `/` text */
 	filter: string;
 	onOpenDrawer: (drawer: OpenedDrawer) => void;
 }) {
-	const openers: Openers = { view: props.view, onOpen: props.onOpenDrawer };
-	const input = inputShownOf(props.run);
-	return (
-		<div className="st-list" data-testid="state-changes">
-			<section className="st-turn cur" data-run={props.run.run}>
-				{input.length > 0 && (
-					<div className="st-in">
-						<i>input</i>
-						<div>
-							{input.map(([key, value]) => (
-								<ValueNode
-									key={key}
-									name={key}
-									value={value}
-									path={`input.${key}`}
-									depth={1}
-								/>
-							))}
-						</div>
-					</div>
-				)}
-				<div className="st-st">
-					<i>state</i>
-					<div>
-						<Changes changes={props.run.changes} openers={openers} />
-					</div>
-				</div>
-				<RunSteps steps={props.run.steps} openers={openers} />
-			</section>
-		</div>
+	const { view, run, filter } = props;
+	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+	const [otherOpen, setOtherOpen] = useState(false);
+	const runLabel = `r${run.turn}`;
+	const toggle = (key: string) =>
+		setOpened((current) => {
+			const next = new Set(current);
+			if (next.has(key)) next.delete(key);
+			else next.add(key);
+			return next;
+		});
+	const steps = (
+		<RunSteps
+			run={run}
+			runLabel={runLabel}
+			onOpenStep={(step) => props.onOpenDrawer({ kind: "step", step })}
+		/>
 	);
-}
-
-/** The run's input, dropped when it is only the message the run appended first (prototype p-threads 1). */
-function inputShownOf(run: StateViewRun): [string, unknown][] {
-	if (!run.input || typeof run.input !== "object") return [];
-	const entries = Object.entries(run.input as Record<string, unknown>);
-	const given = (run.input as { messages?: unknown }).messages;
-	const messages = run.changes.find((change) => change.channel === "messages");
-	if (entries.length !== 1 || !Array.isArray(given) || given.length !== 1)
-		return entries;
-	const before = Array.isArray(messages?.old) ? messages.old.length : 0;
-	const appended = Array.isArray(messages?.new)
-		? (messages.new[before] as { content?: unknown } | undefined)
-		: undefined;
-	const sent = given[0] as { content?: unknown } | undefined;
-	return appended &&
-		sent &&
-		JSON.stringify(appended.content) === JSON.stringify(sent.content)
-		? []
-		: entries;
-}
-
-function Changes(props: { changes: StateViewChange[]; openers: Openers }) {
-	const { view, onOpen } = props.openers;
-	if (props.changes.length === 0)
-		return <div className="f">no channel changed</div>;
-	return (
-		<>
-			{props.changes.map((change) => (
-				<ChannelDiff
-					key={change.channel}
-					change={change}
-					declared={view.channels.find((c) => c.channel === change.channel)}
-					misfit={
-						view.mismatches.find(
-							(m) =>
-								m.path === change.channel ||
-								m.path.startsWith(`${change.channel}.`) ||
-								m.path.startsWith(`${change.channel}[`),
-						)?.expected
-					}
-					onOpenChannel={(channel) => onOpen({ kind: "channel", channel })}
-				/>
-			))}
-		</>
-	);
-}
-
-type NestedStep = { step: StateViewStep; inner: StateViewStep[] };
-
-/** Root steps in order, each with the subgraph steps that ran inside it (they come before the checkpoint it writes). */
-function nestedStepsOf(steps: StateViewStep[]): NestedStep[] {
-	const nested: NestedStep[] = [];
-	let pending: StateViewStep[] = [];
-	for (const step of steps)
-		if (step.namespace) pending.push(step);
-		else {
-			nested.push({ step, inner: pending });
-			pending = [];
+	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		if (event.key === "Escape" && opened.size) {
+			event.stopPropagation();
+			setOpened(new Set());
+			return;
 		}
-	const last = nested.at(-1);
-	if (pending.length && last) last.inner.push(...pending);
-	return nested;
-}
-
-function RunSteps(props: { steps: StateViewStep[]; openers: Openers }) {
+		moveFocus(event);
+	};
+	// D3: a thread's first run seeds it; nothing to compare
+	if (run.seeding)
+		return (
+			<div className="ch-mode" data-testid="changes-mode" onKeyDown={onKeyDown}>
+				<div className="ch-seed" data-testid="changes-seeding">
+					{runLabel} started the thread with {run.seeding.channels} channels{" "}
+					<span className="ch-faint">
+						· nothing to compare: a later run of the thread shows its changes
+					</span>
+				</div>
+				{steps}
+			</div>
+		);
+	const { shown, other } = rankedRowsOf(run);
+	const seeded = view.runs[0]?.seeding;
+	const row = (change: RankedChange) => {
+		const step = run.steps.findLast((each) =>
+			each.changes.some((written) => written.channel === change.channel),
+		);
+		return (
+			<ChannelChange
+				key={change.channel}
+				change={change}
+				values={run.changes.find((each) => each.channel === change.channel)}
+				address={`${step?.address ?? run.address}:${change.channel}`}
+				turn={run.turn}
+				open={opened.has(change.channel)}
+				onToggle={() => toggle(change.channel)}
+				onOpenChannel={() =>
+					props.onOpenDrawer({ kind: "channel", channel: change.channel })
+				}
+			/>
+		);
+	};
+	const shownRows = shown.filter((change) => matches(change, filter));
+	const otherRows = other.filter((change) => matches(change, filter));
 	return (
-		<div className="st-steps" data-testid="state-steps">
-			{nestedStepsOf(props.steps).map(({ step, inner }) => (
-				<StepRow
-					key={step.address}
-					step={step}
-					inner={inner}
-					openers={props.openers}
-				/>
-			))}
+		<div className="ch-mode" data-testid="changes-mode" onKeyDown={onKeyDown}>
+			{seeded && (
+				<div className="ch-faint ch-seedline">
+					turn 1 · started with {seeded.channels} channels
+				</div>
+			)}
+			<div className="ch-index">
+				<b>
+					{run.ranked.length} of {view.channels.length || run.ranked.length}{" "}
+					channels changed
+				</b>{" "}
+				<span className="ch-faint">
+					output and model-read channels first, then input, then the rest
+				</span>
+			</div>
+			{run.ranked.length === 0 && (
+				<div className="ch-faint ch-none">this run changed no channel</div>
+			)}
+			{filter && shownRows.length + otherRows.length === 0 && (
+				<div className="ch-faint ch-none">
+					no changed channel matches “{filter}”
+				</div>
+			)}
+			{shownRows.map(row)}
+			{otherRows.length > 0 && (
+				<details
+					className="ch-other"
+					open={otherOpen || filter !== ""}
+					onToggle={(event) => setOtherOpen(event.currentTarget.open)}
+					data-testid="changes-other"
+				>
+					<summary title={OTHER_TIER_WORDS}>
+						+{otherRows.length} other channel
+						{otherRows.length === 1 ? "" : "s"} changed{" "}
+						<span className="ch-faint">
+							{otherRows.map((change) => change.channel).join(", ")}
+						</span>
+					</summary>
+					{otherRows.map(row)}
+				</details>
+			)}
+			<SubgraphChanges changes={run.rankedSubgraphs} filter={filter} />
+			{steps}
 		</div>
 	);
 }
 
-function StepRow(props: {
-	step: StateViewStep;
-	inner: StateViewStep[];
-	openers: Openers;
-	nestedIn?: boolean;
+/** Each subgraph's ranked changes under its node, and what the parent took up (D1). */
+function SubgraphChanges(props: {
+	changes: RankedSubgraphChange[];
+	filter: string;
 }) {
-	const { step, inner } = props;
-	const namespaces = [...new Set(inner.map((each) => each.namespace))];
+	const shown = props.changes.filter((change) => matches(change, props.filter));
+	if (!shown.length) return null;
+	const subgraphs = [...new Set(shown.map((change) => change.subgraph))];
 	return (
-		<div
-			className={props.nestedIn ? "st-step in" : "st-step"}
-			data-testid="state-step"
-		>
-			<button
-				type="button"
-				className="st-sn"
-				title="checkpoint: source, next, tasks, id"
-				onClick={() => props.openers.onOpen({ kind: "step", step })}
-			>
-				step {step.step}
-				<span className="f">{step.source ?? ""}</span>
-			</button>
-			<div className="st-sb">
-				<div className="st-nodes">
-					{step.nodes.map((node) => (
-						<code key={node}>{node}</code>
-					))}
-					<span className="f st-addr">{step.address}</span>
+		<div className="ch-subs" data-testid="changes-subgraphs">
+			{subgraphs.map((subgraph) => (
+				<div key={subgraph} className="ch-sub">
+					<div className="ch-subh">
+						<code>{subgraph}</code> <span className="ch-faint">subgraph</span>
+					</div>
+					{shown
+						.filter((change) => change.subgraph === subgraph)
+						.map((change) => (
+							<div
+								className="ch-subrow"
+								key={change.channel}
+								data-change-row=""
+								tabIndex={-1}
+							>
+								<code className="ch-name">{change.channel}</code>
+								<span className="ch-badge">{badgeOf(change.shape)}</span>
+								<span className="ch-writer">
+									{change.writers.map((writer) => writer.node).join(", ")}
+								</span>
+								<span className="ch-faint">
+									→ parent:{" "}
+									{change.parent ? change.parent.summary : "unchanged"}
+								</span>
+								<span className="ch-space" />
+								<span className={`ch-tier ${change.tier}`}>{change.tier}</span>
+							</div>
+						))}
 				</div>
-				<Changes changes={step.changes} openers={props.openers} />
-				{namespaces.map((namespace) => {
-					const own = inner.filter((each) => each.namespace === namespace);
-					return (
-						<details
-							className="st-ns"
-							open
-							key={namespace}
-							data-testid="state-subgraph"
-						>
-							<summary>
-								<code>{namespace}</code>
-								<span className="f">namespace · {own.length} steps</span>
-							</summary>
-							{own.map((each) => (
-								<StepRow
-									key={each.address}
-									step={each}
-									inner={[]}
-									openers={props.openers}
-									nestedIn
-								/>
-							))}
-						</details>
-					);
-				})}
-			</div>
+			))}
 		</div>
 	);
 }

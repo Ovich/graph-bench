@@ -1,0 +1,261 @@
+/* The State tool's Changes mode (large-state US2, US5; prototype #1108 `apView`, `apSteps`): monospace data, aligned
+   rows, bounded bodies with their own scroll; text stays --ink on tinted marks for 4.5:1 in both themes. */
+.ch-mode {
+	--ch-add: var(--read);
+	--ch-del: var(--err);
+	--ch-chg: var(--wait);
+	padding: 8px 12px 24px;
+	font: 13px / 1.55 var(--sans);
+	color: var(--ink);
+}
+.ch-faint {
+	color: var(--mute);
+	font-weight: 400;
+}
+.ch-index {
+	margin: 4px 0 8px;
+}
+.ch-seed,
+.ch-seedline,
+.ch-none {
+	margin: 4px 0 8px;
+}
+.ch-seed {
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	background: var(--card);
+}
+.ch-row,
+.ch-other,
+.ch-sub {
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	background: var(--card);
+	margin-bottom: 6px;
+}
+.ch-head,
+.ch-subrow,
+.ch-step {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	width: 100%;
+	padding: 5px 10px;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	min-width: 0;
+}
+.ch-head:hover,
+.ch-step:hover,
+.ch-head:focus-visible,
+.ch-step:focus-visible,
+.ch-subrow:focus-visible {
+	background: var(--hov);
+	outline: 2px solid var(--acc);
+	outline-offset: -2px;
+}
+.ch-chev {
+	width: 10px;
+	color: var(--mute);
+}
+.ch-name,
+.ch-key,
+.ch-at,
+.ch-src,
+.ch-addr,
+.ch-scalar {
+	font: 12.5px var(--mono);
+}
+.ch-badge {
+	font: 12px var(--mono);
+	color: var(--ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 40ch;
+}
+.ch-writer,
+.ch-words {
+	color: var(--mute);
+	font-size: 12px;
+}
+.ch-space {
+	flex: 1;
+}
+.ch-tier {
+	font: 11px var(--mono);
+	padding: 0 6px;
+	border: 1px solid var(--line2);
+	border-radius: 9px;
+	color: var(--mute);
+}
+.ch-tier.read {
+	color: var(--ink);
+	border-color: var(--acc);
+}
+.ch-body {
+	border-top: 1px solid var(--line);
+	padding: 8px 10px;
+}
+.ch-tools {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 6px;
+	flex-wrap: wrap;
+}
+.ch-addr {
+	color: var(--mute);
+	font-size: 11.5px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+.ch-seg button,
+.ch-details,
+.ch-page {
+	font: 11.5px var(--sans);
+	padding: 1px 8px;
+	border: 1px solid var(--line2);
+	background: var(--card);
+	color: var(--mute);
+	cursor: pointer;
+}
+.ch-seg button[aria-selected="true"] {
+	color: var(--ink);
+	border-color: var(--acc);
+}
+.ch-details {
+	margin-left: auto;
+	border-radius: var(--r);
+}
+.ch-diff,
+.ch-bac {
+	max-height: 520px;
+	overflow: auto;
+}
+.ch-add,
+.ch-kv {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 1px 0;
+}
+.ch-mark {
+	font: 12px var(--mono);
+	width: 1ch;
+	display: inline-block;
+}
+.ch-mark.add,
+.ch-kv.added .ch-key,
+.ch-how.added {
+	color: var(--ch-add);
+}
+.ch-kv.removed .ch-key,
+.ch-how.removed {
+	color: var(--ch-del);
+}
+.ch-arrow {
+	color: var(--mute);
+}
+.ch-table {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: 12.5px;
+}
+.ch-table th {
+	text-align: left;
+	font-weight: 500;
+	color: var(--mute);
+	border-bottom: 1px solid var(--line);
+	padding: 2px 8px 2px 0;
+}
+.ch-table td {
+	vertical-align: top;
+	padding: 3px 8px 3px 0;
+	border-bottom: 1px solid var(--line);
+}
+.ch-was {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+.ch-text {
+	white-space: pre-wrap;
+	font: 12.5px / 1.6 var(--mono);
+}
+.ch-same {
+	color: var(--mute);
+}
+.ch-seg.added,
+.ch-seg.removed {
+	color: var(--ink);
+	border-radius: 2px;
+	padding: 0 2px;
+}
+.ch-seg.added {
+	background: color-mix(in srgb, var(--ch-add) 18%, transparent);
+}
+.ch-seg.removed {
+	background: color-mix(in srgb, var(--ch-del) 16%, transparent);
+}
+.ch-ba {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 10px;
+}
+.ch-bah {
+	font-size: 11.5px;
+	color: var(--mute);
+	margin-bottom: 4px;
+}
+.ch-other > summary,
+.ch-steps > summary,
+.ch-ns > summary {
+	padding: 5px 10px;
+	cursor: pointer;
+}
+.ch-other > .ch-row {
+	margin: 0 6px 6px;
+}
+.ch-subh {
+	padding: 4px 10px 0;
+}
+.ch-subrow {
+	cursor: default;
+}
+.ch-steps {
+	margin-top: 12px;
+	border-top: 1px solid var(--line);
+}
+.ch-step {
+	display: grid;
+	grid-template-columns: 9ch 6ch minmax(8ch, 1fr) minmax(12ch, 2fr) minmax(
+			0,
+			2fr
+		);
+}
+.ch-step.in {
+	padding-left: 28px;
+	grid-template-columns: 22ch 6ch minmax(8ch, 1fr) minmax(12ch, 2fr) minmax(
+			0,
+			2fr
+		);
+}
+.ch-at,
+.ch-src,
+.ch-nodes,
+.ch-wrote {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ch-ns {
+	margin-left: 18px;
+}
