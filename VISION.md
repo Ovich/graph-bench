@@ -6,7 +6,9 @@
 
 graph-bench is a local development bench for LangGraph projects, **driven by a coding agent and watched by a person**. The agent runs the graph, reads every model call, its cost and its prompt cache, and works on one call's prompt as plain text in a lab. The person watches the same work on a read-only page and keeps the decisions that cost money or change their project.
 
-It exists because an LLM application is made of model calls that nobody sees well. Tracing tools show them after the fact. LangGraph Studio shows a graph to a person. graph-bench gives an **agent** a precise, scriptable view of every call and a safe place to experiment, so that the work of improving an LLM application can be done by an agent under a person's eye.
+Seeing a graph's execution is not new: tracing tools and LangGraph Studio show it well. What graph-bench adds is that it is **AI-native: agent first, with the human involved**.
+
+Coding agents are already autonomous on deterministic code, where a test passes or fails. On LLM applications their autonomy is sharply limited, because outcomes are not deterministic and "better" is not certain. A change to a prompt can look right and still be worse, and only results measured over several tries show the difference. graph-bench exists to give the agent that ground to stand on: an experimentation loop driven by actual results, guided by human feedback, and confirmed by human decisions. Over time, the loop improves itself from what was proven.
 
 ## Who it serves, and how
 
