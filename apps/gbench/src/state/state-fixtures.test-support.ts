@@ -1,0 +1,89 @@
+// The captured runs of graph-bench-state#D26 read as `StateSource`, as the records will hold them.
+import type { CheckpointState, RunOnThread, StateSource, TaskState } from "./state-source";
+
+interface StreamPart {
+	event: string;
+	data: Record<string, unknown>;
+}
+
+export interface CapturedRun {
+	graph: string;
+	threadId: string;
+	input: unknown;
+	stream: StreamPart[];
+	schemas: Record<string, unknown>;
+}
+
+function namespaceOf(event: string): string {
+	return event.split("|").slice(1).join("|");
+}
+
+function capturedState(run: CapturedRun) {
+	const checkpoints: CheckpointState[] = [];
+	const tasks = new Map<string, TaskState>();
+	const stepOf = new Map<string, number>();
+	for (const part of run.stream) {
+		const namespace = namespaceOf(part.event);
+		if (part.event.startsWith("checkpoints")) {
+			const data = part.data as {
+				config?: { configurable: { checkpoint_id: string } };
+				parent_config?: { configurable: { checkpoint_id: string } } | null;
+				values: Record<string, unknown>;
+				metadata: { source: string; step: number };
+				next: string[];
+			};
+			stepOf.set(namespace, data.metadata.step);
+			checkpoints.push({
+				checkpointId: data.config?.configurable.checkpoint_id ?? `${namespace}#${data.metadata.step}`,
+				parentId: data.parent_config?.configurable.checkpoint_id ?? null,
+				namespace,
+				step: data.metadata.step,
+				source: data.metadata.source,
+				next: data.next,
+				values: data.values,
+			});
+		}
+		if (part.event.startsWith("tasks")) {
+			const data = part.data as { id: string; name: string; input?: unknown; result?: [string, unknown][] | Record<string, unknown> };
+			const known = tasks.get(data.id);
+			const result = Array.isArray(data.result) ? Object.fromEntries(data.result) : data.result;
+			tasks.set(data.id, {
+				taskId: data.id,
+				namespace,
+				node: data.name,
+				step: known?.step ?? (stepOf.get(namespace) ?? -1) + 1,
+				input: known?.input ?? data.input ?? null,
+				result: result ?? known?.result ?? null,
+			});
+		}
+	}
+	return { checkpoints, tasks: [...tasks.values()] };
+}
+
+/** One or more captured runs (a thread's turns, in order) as a source; run names r1, r2, … */
+export function capturedSource(runs: CapturedRun[]): StateSource {
+	const states = runs.map(capturedState);
+	const indexOf = (name: string) => Number(name.slice(1)) - 1;
+	const runOnThread = (run: CapturedRun, index: number): RunOnThread => ({
+		graphId: run.graph,
+		name: `r${index + 1}`,
+		threadId: run.threadId,
+		status: "success",
+		startedAt: `2026-12-06T12:00:0${index}Z`,
+		input: run.input,
+		calls: 0,
+		tokens: null,
+		costUsd: null,
+	});
+	return {
+		checkpoints: (run) => states[indexOf(run.name)]?.checkpoints ?? [],
+		tasks: (run) => states[indexOf(run.name)]?.tasks ?? [],
+		schemas: (graphId) => runs.find((run) => run.graph === graphId)?.schemas,
+		runsOfThread: (thread) =>
+			runs.map(runOnThread).filter((run) => run.threadId === thread.threadId && run.graphId === thread.graphId),
+		threadOf: (run) => {
+			const captured = runs[indexOf(run.name)];
+			return captured ? { graphId: captured.graph, threadId: captured.threadId } : undefined;
+		},
+	};
+}

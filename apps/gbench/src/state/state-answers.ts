@@ -1,0 +1,417 @@
+// The state's `show` answers (graph-bench-state#D5–#D7, #D19–#D22): every line its address, bounded by default,
+// the `--json` shape `StateAnswer` with `next` ranked.
+import {
+	EXIT,
+	type ExitCode,
+	type StateAnswer,
+	type StateAnswerKind,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf } from "../lib/verb-answers";
+import { StateReading, type StateStep, turnOf } from "./state-reading";
+import { valueAt } from "./state-paths";
+import type { RunRef, StateSource, ThreadRef } from "./state-source";
+
+interface AnswerContext {
+	records: { project: { name: string } };
+}
+
+/** How long an answer may be (graph-bench-state#D20): characters / 4, `--max <tokens>`, `--full`. */
+export interface StateBounds {
+	maxTokens?: number;
+	full?: boolean;
+}
+
+/** graph-bench-state#D20: about 4k tokens. */
+export const STATE_ANSWER_CHARS = 16_000;
+const CHARS_PER_TOKEN = 4;
+/** graph-bench-state#D5: a string cut here, its full value at its address. */
+export const VALUE_CHARS = 200;
+const APPENDED_SHOWN = 3;
+const FIRST_LINE_CHARS = 100;
+
+export const runAddress = (run: RunRef) => `${run.graphId}/${run.name}`;
+export const threadAddress = (thread: ThreadRef) => `${thread.graphId}/thread:${thread.threadId}`;
+const showLine = (address: string, ...flags: string[]) => gbenchLine("show", address, ...flags);
+
+/** A value as one line: JSON cut at 200 characters, then where the whole value is. */
+function valueText(value: unknown, fullAddress: string): string {
+	if (value === undefined) return "(absent)";
+	const json = JSON.stringify(value);
+	return json.length <= VALUE_CHARS ? json : `${json.slice(0, VALUE_CHARS)}… (${json.length} chars: ${showLine(fullAddress, "--full")})`;
+}
+
+function firstLineOf(value: unknown): string {
+	const text = typeof value === "string" ? value : JSON.stringify(value);
+	const line = (text ?? "").split("\n")[0] ?? "";
+	return line.length > FIRST_LINE_CHARS ? `${line.slice(0, FIRST_LINE_CHARS)}…` : line;
+}
+
+/** The lines of a bounded answer and what was left (graph-bench-state#D20). */
+function within<I>(lines: { text: string; item: I }[], bounds: StateBounds) {
+	const budget = bounds.full ? Number.POSITIVE_INFINITY : (bounds.maxTokens ?? STATE_ANSWER_CHARS / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
+	let used = 0;
+	const kept: typeof lines = [];
+	for (const line of lines) {
+		if (kept.length > 0 && used + line.text.length + 1 > budget) break;
+		used += line.text.length + 1;
+		kept.push(line);
+	}
+	return { kept, total: lines.length };
+}
+
+interface Built<K extends StateAnswerKind> {
+	kind: K;
+	address: string;
+	summary: string;
+	lines: { text: string; item: StateAnswer<K>["items"][number] }[];
+	next: string[];
+	/** the narrower command a cut answer names first */
+	narrower?: string;
+	exit?: ExitCode;
+}
+
+function answer<K extends StateAnswerKind>(context: AnswerContext, built: Built<K>, bounds: StateBounds): VerbAnswer {
+	const { kept, total } = within(built.lines, bounds);
+	const cut = kept.length < total;
+	const next = cut
+		? [...(built.narrower ? [built.narrower] : []), showLine(built.address, "--full"), ...built.next]
+		: built.next;
+	const state: StateAnswer<K> = {
+		address: built.address,
+		kind: built.kind,
+		summary: built.summary,
+		items: kept.map((line) => line.item),
+		truncated: cut ? { path: "items", total, shown: kept.length } : null,
+		next,
+	};
+	const text = [
+		built.summary,
+		...kept.map((line) => line.text),
+		...(cut ? [`… ${total - kept.length} of ${total} left: ${next[0]}`] : []),
+		`address: gbench://${context.records.project.name}/${built.address}`,
+	].join("\n");
+	const verbAnswer = answerOf(context, built.kind, text, next, built.exit ?? EXIT.done, state);
+	return { ...verbAnswer, address: `gbench://${context.records.project.name}/${built.address}`, truncated: cut };
+}
+
+function changeWords(step: StateStep, change: StateStep["changes"][number], address: string): string[] {
+	const by = change.writer ? ` by ${change.writer}` : "";
+	const keyed = change.keyedBy === null && change.change !== "value replaced" && change.change !== "set" ? ", by index" : "";
+	if (change.change === "items added" && change.appended.length) {
+		const before = (step.checkpoint.values?.[change.channel] as unknown[] | undefined)?.length ?? 0;
+		return [
+			`${change.channel}: appended ${change.appended.length} (${before - change.appended.length} → ${before})${by}${keyed}`,
+			...change.appended.slice(-APPENDED_SHOWN).map((item) => `    + ${firstLineOf(item)}`),
+		];
+	}
+	return [`${change.channel}: ${change.change} (${change.size} chars)${by}${keyed}  ${address}:${change.channel}`];
+}
+
+/** `show <run> --state [--node <name>]` (US1, US4). */
+function stepsAnswer(
+	context: AnswerContext,
+	source: StateSource,
+	run: RunRef,
+	options: { node?: string } & StateBounds,
+): VerbAnswer {
+	const at = runAddress(run);
+	const steps = StateReading.steps(source, run, options.node ? { node: options.node } : {});
+	const address = options.node ? `${at}/node:${options.node}` : at;
+	if (!source.checkpoints(run).length)
+		return answer(
+			context,
+			{
+				kind: "state-steps",
+				address,
+				summary: `${at}: no checkpoint state recorded (a run from before 0.1.2, or a server without the checkpoints stream)`,
+				lines: [],
+				next: [showLine(at)],
+			},
+			options,
+		);
+	const lines = steps.map((step) => {
+		const stepAt = `${at}/${step.stepRef}`;
+		const changes = step.changes.flatMap((change) => changeWords(step, change, stepAt));
+		const head = `${stepAt}  ${step.checkpoint.source ?? "?"}  ${step.nodes.join(", ") || "-"}${changes.length ? "" : "  no change"}${step.checkpoint.next.length ? `  next: ${step.checkpoint.next.join(", ")}` : ""}`;
+		const nodeIo = options.node
+			? step.tasks
+					.filter((task) => task.node === options.node)
+					.flatMap((task) => [
+						`  read: ${valueText(task.input, `${stepAt}/node:${task.node}:input`)}`,
+						`  wrote: ${valueText(task.result, `${stepAt}/node:${task.node}:result`)}`,
+					])
+			: [];
+		const task = step.tasks.find((each) => each.node === options.node);
+		return {
+			text: [head, ...changes.map((line) => `  ${line}`), ...nodeIo].join("\n"),
+			item: {
+				address: stepAt,
+				step: step.checkpoint.step,
+				namespace: step.checkpoint.namespace,
+				source: step.checkpoint.source,
+				nodes: step.nodes,
+				changes: step.changes.map(({ appended, ...change }) => ({
+					...change,
+					summary: changeWords(step, { ...change, appended }, stepAt)[0] ?? "",
+				})),
+				next: step.checkpoint.next,
+				...(task ? { input: task.input, result: task.result } : {}),
+			},
+		};
+	});
+	const firstChanged = steps.flatMap((step) => step.changes)[0]?.channel;
+	return answer(
+		context,
+		{
+			kind: "state-steps",
+			address,
+			summary: `${address}: ${steps.length} step${steps.length === 1 ? "" : "s"}${options.node ? ` of ${options.node}` : ""}`,
+			lines,
+			next: [
+				...(firstChanged ? [showLine(at, "--changed", firstChanged)] : []),
+				showLine(at, "--check"),
+				showLine(run.graphId, "--state-schema"),
+			],
+			narrower: showLine(at, "--state", "--node", steps[0]?.nodes[0] ?? "<node>"),
+		},
+		options,
+	);
+}
+
+/** `--changed <path> [--since turn:N]` on a run or a thread (US2, graph-bench-state#D21). */
+function changedAnswer(
+	context: AnswerContext,
+	source: StateSource,
+	at: RunRef | ThreadRef,
+	path: string,
+	options: { sinceTurn?: number } & StateBounds,
+): VerbAnswer {
+	const address = "threadId" in at ? threadAddress(at) : runAddress(at);
+	const history = StateReading.changed(source, at, path, options.sinceTurn);
+	const lines = history.changes.map((change) => {
+		const stepAt = `${runAddress(change.run)}/${change.stepRef}`;
+		return {
+			text: `${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}  ${valueText(change.old, `${stepAt}:${path}`)} → ${valueText(change.new, `${stepAt}:${path}`)}`,
+			item: {
+				address: `${stepAt}:${path}`,
+				run: runAddress(change.run),
+				turn: change.turn,
+				step: change.step,
+				writer: change.writer,
+				change: change.change,
+				old: change.old,
+				new: change.new,
+			},
+		};
+	});
+	const last = history.lastBefore;
+	const since = options.sinceTurn;
+	const summary =
+		since !== undefined && history.changes.length === 0
+			? `${address}: ${path} not touched since turn ${since}${last ? `; last written at turn ${last.turn} by ${last.writer ?? "an unknown task"} (${runAddress(last.run)}/${last.stepRef})` : "; never written before it"}`
+			: `${address}: ${path} changed at ${history.changes.length} step${history.changes.length === 1 ? "" : "s"}${since !== undefined ? ` since turn ${since}` : ""}`;
+	return answer(
+		context,
+		{
+			kind: "path-history",
+			address: `${address}/state:${path}`,
+			summary,
+			lines,
+			next: [showLine(address, "--state"), ...(history.changes[0] ? [showLine(`${lines[0]?.item.address}`, "--full")] : [])],
+		},
+		options,
+	);
+}
+
+/** `--find <text>` (US3). */
+function findAnswer(context: AnswerContext, source: StateSource, run: RunRef, text: string, bounds: StateBounds): VerbAnswer {
+	const at = runAddress(run);
+	const found = StateReading.find(source, run, text);
+	const address = found ? `${at}/${found.stepRef}:${found.path}` : at;
+	return answer(
+		context,
+		{
+			kind: "found",
+			address,
+			summary: found ? `${at}: "${text}" first at step ${found.step}, ${found.path}` : `${at}: "${text}" is in no recorded state`,
+			lines: found
+				? [{ text: `${address}  ${found.excerpt}`, item: { address, step: found.step, path: found.path, excerpt: found.excerpt } }]
+				: [],
+			next: found ? [showLine(at, "--changed", found.path), showLine(address, "--full")] : [showLine(at, "--state")],
+		},
+		bounds,
+	);
+}
+
+/** `--check [--all-steps]` (US6): exit 0 none, 1 mismatches, 2 no schema (graph-bench-state#D22). */
+function checkAnswer(
+	context: AnswerContext,
+	source: StateSource,
+	run: RunRef,
+	options: { allSteps?: boolean } & StateBounds,
+): VerbAnswer {
+	const at = runAddress(run);
+	const mismatches = StateReading.check(source, run, options.allSteps);
+	if (!mismatches)
+		return answer(
+			context,
+			{
+				kind: "mismatches",
+				address: at,
+				summary: `${at}: no state schema known for ${run.graphId}; nothing checked`,
+				lines: [],
+				next: [showLine(run.graphId, "--state-schema")],
+				exit: EXIT.refused,
+			},
+			options,
+		);
+	const lines = mismatches.map((mismatch) => {
+		const address = `${at}/${mismatch.stepRef}:${mismatch.path}`;
+		return {
+			text: `${address}  ${mismatch.rule}: expected ${mismatch.expected}, got ${mismatch.actual}`,
+			item: { address, step: mismatch.step, path: mismatch.path, rule: mismatch.rule, expected: mismatch.expected, actual: mismatch.actual },
+		};
+	});
+	const scope = options.allSteps ? "every step" : "the last step";
+	return answer(
+		context,
+		{
+			kind: "mismatches",
+			address: at,
+			summary: mismatches.length
+				? `${at}: ${mismatches.length} mismatch${mismatches.length === 1 ? "" : "es"} with ${run.graphId}'s state schema at ${scope}`
+				: `${at}: the state matches ${run.graphId}'s state schema at ${scope}`,
+			lines,
+			next: mismatches[0]
+				? [showLine(at, "--changed", mismatches[0].path), showLine(run.graphId, "--state-schema")]
+				: options.allSteps
+					? [showLine(at, "--state")]
+					: [showLine(at, "--check", "--all-steps")],
+			exit: mismatches.length ? EXIT.failed : EXIT.done,
+		},
+		options,
+	);
+}
+
+/** `show <graph> --state-schema [--channel <c>]` (US7). */
+function schemaAnswer(
+	context: AnswerContext,
+	source: StateSource,
+	graphId: string,
+	options: { channel?: string } & StateBounds,
+): VerbAnswer {
+	const channels = StateReading.schema(source, graphId, options.channel);
+	const lines = (channels ?? []).map((channel) => {
+		const address = `${graphId}/state:${channel.channel}`;
+		return {
+			text: `${address}  ${channel.type}  ${channel.role}${channel.description ? `  ${channel.description}` : ""}`,
+			item: { address, ...channel },
+		};
+	});
+	return answer(
+		context,
+		{
+			kind: "channel-schema",
+			address: options.channel ? `${graphId}/state:${options.channel}` : graphId,
+			summary: !channels
+				? `${graphId}: its state schema is not known (attach or reload, then again)`
+				: options.channel && !channels.length
+					? `${graphId}: no channel ${options.channel} declared`
+					: `${graphId}: ${channels.length} channel${channels.length === 1 ? "" : "s"} declared`,
+			lines,
+			next: [showLine(`${graphId}/@last`, "--state"), ...(options.channel ? [showLine(`${graphId}/@last`, "--changed", options.channel)] : [])],
+			exit: channels ? EXIT.done : EXIT.refused,
+		},
+		options,
+	);
+}
+
+/** `show <graph>/thread:<id>` (US9): one block per run, then totals. */
+function threadAnswer(context: AnswerContext, source: StateSource, thread: ThreadRef, bounds: StateBounds): VerbAnswer {
+	const address = threadAddress(thread);
+	const { runs } = StateReading.thread(source, thread);
+	const lines = runs.map((run) => {
+		const at = runAddress(run);
+		const ms = run.endedAt ? Date.parse(run.endedAt) - Date.parse(run.startedAt) : null;
+		const input = run.input === undefined ? "-" : firstLineOf(run.input);
+		return {
+			text: [
+				`${at}  turn ${run.turn}  ${run.status}  ${run.calls} call${run.calls === 1 ? "" : "s"}${run.tokens === null ? "" : `  ${run.tokens} tokens`}${run.costUsd === null ? "" : `  $${run.costUsd.toFixed(4)}`}${ms === null ? "" : `  ${(ms / 1000).toFixed(1)} s`}`,
+				`  input: ${input}`,
+				`  changed: ${run.channelsChanged.join(", ") || "nothing"}`,
+			].join("\n"),
+			item: {
+				address: at,
+				run: at,
+				turn: run.turn,
+				status: run.status,
+				input,
+				channelsChanged: run.channelsChanged,
+				calls: run.calls,
+				tokens: run.tokens,
+				costUsd: run.costUsd,
+				ms,
+			},
+		};
+	});
+	const calls = runs.reduce((sum, run) => sum + run.calls, 0);
+	const tokens = runs.every((run) => run.tokens === null) ? null : runs.reduce((sum, run) => sum + (run.tokens ?? 0), 0);
+	const cost = runs.every((run) => run.costUsd === null) ? null : runs.reduce((sum, run) => sum + (run.costUsd ?? 0), 0);
+	const last = runs.at(-1);
+	return answer(
+		context,
+		{
+			kind: "thread-runs",
+			address,
+			summary: `${address}: ${runs.length} run${runs.length === 1 ? "" : "s"}, ${calls} call${calls === 1 ? "" : "s"}${tokens === null ? "" : `, ${tokens} tokens`}${cost === null ? "" : `, $${cost.toFixed(4)}`}`,
+			lines,
+			next: last
+				? [showLine(runAddress(last), "--state"), gbenchLine("run", thread.graphId, "--thread", address, "--input", "-")]
+				: [showLine(thread.graphId)],
+		},
+		bounds,
+	);
+}
+
+/** `<run>/state@<n>[/ns:<node>@<m>]:<path>` (graph-bench-state#D6, #D18): one value. */
+function valueAnswer(
+	context: AnswerContext,
+	source: StateSource,
+	run: RunRef,
+	stepRef: string,
+	path: string,
+	bounds: StateBounds,
+): VerbAnswer {
+	const at = runAddress(run);
+	const step = StateReading.steps(source, run).find((each) => each.stepRef === stepRef);
+	const address = `${at}/${stepRef}${path ? `:${path}` : ""}`;
+	const value = step ? (path ? valueAt(step.checkpoint.values ?? {}, path) : step.checkpoint.values) : undefined;
+	const json = JSON.stringify(value, null, 2) ?? "undefined";
+	const limit = bounds.full ? Number.POSITIVE_INFINITY : (bounds.maxTokens ?? STATE_ANSWER_CHARS / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
+	const shown = json.length > limit ? `${json.slice(0, limit)}…` : json;
+	return answer(
+		context,
+		{
+			kind: "value",
+			address,
+			summary: !step ? `${at}: no ${stepRef}` : value === undefined ? `${address}: not in the state at that step` : `${address}:`,
+			lines: step && value !== undefined ? [{ text: shown, item: { address, path, value } }] : [],
+			next: [...(path ? [showLine(at, "--changed", path)] : []), showLine(at, "--state")],
+			exit: step && value !== undefined ? EXIT.done : EXIT.refused,
+		},
+		{ full: true },
+	);
+}
+
+export const StateAnswers = {
+	steps: stepsAnswer,
+	changed: changedAnswer,
+	find: findAnswer,
+	check: checkAnswer,
+	schema: schemaAnswer,
+	thread: threadAnswer,
+	value: valueAnswer,
+	turnOf,
+};
