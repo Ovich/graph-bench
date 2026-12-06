@@ -5,7 +5,6 @@ import {
 	type ChatEvent,
 	ChatEvents,
 	ChatReplies,
-	type Part,
 } from "@graph-bench/langgraph";
 import type { CallChange, CallRecord, Records } from "../records";
 import { END_NOT_SEEN } from "./consts";
@@ -137,13 +136,21 @@ export class CallFold {
 				this.chunk(event.lcRunId, event.blocks, atMs);
 				this.streamed(event.lcRunId, event.content, event.toolCallChunks);
 				return;
-			case "chat-model-end":
+			case "chat-model-end": {
+				const streamedReply = this.takeStreamed(event.lcRunId);
 				this.change(event.lcRunId, {
 					response: {
 						...event.output,
-						parts: this.replyParts(event.lcRunId, event.output.parts),
+						parts: streamedReply?.content.length
+							? ChatReplies.fromStream(
+									streamedReply.content,
+									streamedReply.toolCallChunks,
+								)
+							: event.output.parts,
 						stopReason: event.stopReason,
 						messageId: event.messageId,
+						// an end with no chunk before it is a call made without streaming (US5, one-design#D7)
+						streamed: streamedReply !== undefined,
 					},
 					usage: event.usage,
 					responseUsage: event.responseUsage,
@@ -151,6 +158,7 @@ export class CallFold {
 					state: "ended",
 				});
 				return;
+			}
 			case "tool-start":
 				this.seqByLcRun.set(
 					event.lcRunId,
@@ -226,12 +234,11 @@ export class CallFold {
 		this.streamedByLcRun.set(lcRunId, held);
 	}
 
-	/** The reply as streamed, assembled per content-block index; the end's own when nothing was streamed (D5, D16). */
-	private replyParts(lcRunId: string, endParts: Part[]): Part[] {
+	/** What the call's chunks streamed, taken at its end; undefined when no chunk came (a call made without streaming, D5, D16). */
+	private takeStreamed(lcRunId: string) {
 		const held = this.streamedByLcRun.get(lcRunId);
 		this.streamedByLcRun.delete(lcRunId);
-		if (!held || held.content.length === 0) return endParts;
-		return ChatReplies.fromStream(held.content, held.toolCallChunks);
+		return held;
 	}
 
 	/** The answer's message id, kept from its first chunk, so a state read finds a call whose end was not seen (D35). */

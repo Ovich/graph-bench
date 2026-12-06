@@ -319,7 +319,9 @@ export interface CallRow {
 	sentAt?: string;
 	/** Ended − sent (calls#D16). */
 	tookMs?: number;
-	/** First content − sent; absent when no chunk came. */
+	/** Whether the API answered as a stream (US5, one-design#D7): false for a call made without streaming, shown as one reply `not streamed`; absent for a tool, a custom row, or a call whose way of answering is not known (a state call). */
+	streamed?: boolean;
+	/** First content − sent; absent when no chunk came, and for a call that is not streamed. */
 	firstTokenMs?: number;
 	/** `usage_metadata.input_tokens` (calls#D15). */
 	inputTokens?: number;

@@ -26,7 +26,12 @@ import type { CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { capturedFactsOf } from "./captured-facts";
 import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
-import { captureOf, type ReadCall, readCallsOf } from "./read-calls";
+import {
+	captureOf,
+	type ReadCall,
+	readCallsOf,
+	streamedOf,
+} from "./read-calls";
 
 type Fields = Record<string, unknown>;
 const fieldsOf = (value: unknown): Fields =>
@@ -205,6 +210,7 @@ export function rowOf(
 	const usage = fieldsOf(call.usage);
 	const startedAtMs = Date.parse(run.startedAt);
 	const response = replyOf(call);
+	const streamed = call.kind === "model" ? streamedOf(call) : undefined;
 	const inputTokens = numberAt(usage, "input_tokens");
 	const outputTokens = numberAt(usage, "output_tokens");
 	return {
@@ -228,7 +234,10 @@ export function rowOf(
 		...(call.sentMs !== undefined && call.endedMs !== undefined
 			? { tookMs: call.endedMs - call.sentMs }
 			: {}),
-		...(call.sentMs !== undefined && call.firstContentMs !== undefined
+		...(streamed === undefined ? {} : { streamed }),
+		...(streamed !== false &&
+		call.sentMs !== undefined &&
+		call.firstContentMs !== undefined
 			? { firstTokenMs: call.firstContentMs - call.sentMs }
 			: {}),
 		...(inputTokens === undefined ? {} : { inputTokens }),

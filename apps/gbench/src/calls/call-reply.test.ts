@@ -89,6 +89,7 @@ test("a stream of text deltas and input_json deltas, no thinking, is one text bl
 	expect(detail?.response[0]?.text).toBe("Requirements read.");
 	expect(detail?.response[1]?.text).toBe('save {"ids":["R1","R2"]}');
 	expect(detail?.stopReason).toBe("tool_use");
+	expect(detail?.row.streamed).toBe(true);
 	expect(detail?.tools).toEqual({ from: "tool_use", names: ["save"] });
 });
 
@@ -171,4 +172,34 @@ test("without markers the cached prefix's end is inferred from the token counts,
 	});
 	expect(detail?.tools).toEqual({ from: "tool_use", names: [] });
 	expect(TOOLS_FROM_TOOL_USE).toContain("definitions not captured");
+});
+
+test("a call with an end and no chunks is taken whole and is not streamed; one with chunks is streamed", () => {
+	const { context, run } = recordsWith();
+	const fold = Calls.follow(context, run);
+	const at = clock().getTime();
+	fold.part(
+		eventPart("on_chat_model_start", {
+			input: { messages: [[{ role: "user", content: "go" }]] },
+		}),
+		at,
+	);
+	fold.part(
+		eventPart("on_chat_model_end", {
+			output: {
+				type: "ai",
+				id: "msg_1",
+				content: [{ type: "text", text: "invoked whole" }],
+				response_metadata: { stop_reason: "end_turn" },
+				usage_metadata: { input_tokens: 4, output_tokens: 2 },
+			},
+		}),
+		at + 100,
+	);
+	const detail = Calls.detail(context, run, 1);
+	expect(detail?.response.map((block) => block.text)).toEqual([
+		"invoked whole",
+	]);
+	expect(detail?.row.streamed).toBe(false);
+	expect(detail?.row.firstTokenMs).toBeUndefined();
 });
