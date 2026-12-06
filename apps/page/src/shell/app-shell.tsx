@@ -384,7 +384,7 @@ function followWordsOf(following: boolean, disconnected: boolean): string {
 	return following ? "following" : "view held · f to follow";
 }
 
-function Sidebar(props: {
+export function Sidebar(props: {
 	state: InstanceState | null;
 	experimentCount: number;
 	onLabs: boolean;
@@ -429,6 +429,15 @@ function Sidebar(props: {
 					<div className="srv">
 						<span className={server.up ? "dot" : "dot off"} />
 						{server.url} · {server.language}
+						{serverCaptureWordsOf(server) && (
+							<span
+								className="sst"
+								data-testid="server-capture"
+								title={serverCaptureWordsOf(server)}
+							>
+								{serverCaptureWordsOf(server)}
+							</span>
+						)}
 						{server.state && server.state !== "up" && (
 							<span className="sst" data-testid="server-state">
 								{stateWords(server.state, server.url)}
