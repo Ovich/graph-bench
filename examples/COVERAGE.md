@@ -49,7 +49,7 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | not-served-banner | `notserved` (a graph re-pointed to a server that does not list it) |
 | run-failed-banner | `fail` |
 | interrupt-pill | `client` (the run waits on a resume, then `resume` clears it) |
-| proxy-status | not mapped: the name does not say what it reads; check the prototype's story and add its scenario here |
+| proxy-status | `--examples` (it runs `capture on`): the shell's capture-state indicator, the server row's `capture on` / `loaded` / `bypass` / `off` from `doctor`'s state |
 
 ## Verbs
 
