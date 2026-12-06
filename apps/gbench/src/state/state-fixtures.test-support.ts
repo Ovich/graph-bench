@@ -1,6 +1,7 @@
 // The captured runs of graph-bench-state#D26 read as `StateSource`, as the records will hold them.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { CallCreation } from "../records";
 import type {
 	CheckpointState,
 	RunOnThread,
@@ -19,6 +20,8 @@ export interface CapturedRun {
 	input: unknown;
 	stream: StreamPart[];
 	schemas: Record<string, unknown>;
+	/** The model calls the run recorded, as the records' `calls.add` takes them (the large-state fixture only). */
+	calls?: CallCreation[];
 }
 
 function namespaceOf(event: string): string {
@@ -104,6 +107,8 @@ export function capturedSource(runs: CapturedRun[]): StateSource {
 				),
 		// a model call's chunks carry its node and step in their metadata
 		modelCallSteps: (run) => {
+			const recorded = runs[indexOf(run.name)]?.calls;
+			if (recorded) return recorded.map(({ node, step }) => ({ node, step }));
 			const seen = new Map<string, { node: string; step: number }>();
 			for (const part of runs[indexOf(run.name)]?.stream ?? []) {
 				if (!part.event.startsWith("messages")) continue;
@@ -128,13 +133,10 @@ export function capturedSource(runs: CapturedRun[]): StateSource {
 	};
 }
 
-/** The large-state fixture (graph-bench-large-state#D9): five runs on one `application` thread, ≈60 channels. */
+/** The large-state fixture (graph-bench-large-state#D9): five runs on one `large_state` thread, ≈60 channels, each with its model calls. */
 export function largeStateRuns(): CapturedRun[] {
 	return JSON.parse(
-		readFileSync(
-			join(import.meta.dir, "fixtures", "application.large.json"),
-			"utf8",
-		),
+		readFileSync(join(import.meta.dir, "fixtures", "large-state.json"), "utf8"),
 	) as CapturedRun[];
 }
 

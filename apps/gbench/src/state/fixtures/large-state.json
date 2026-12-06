@@ -1,6 +1,6 @@
 [
 	{
-		"graph": "application",
+		"graph": "large_state",
 		"threadId": "01a2c0de-0000-7000-8000-00000000a11c",
 		"input": {
 			"messages": [
@@ -959,164 +959,9 @@
 								"met": false
 							}
 						],
-						"document": "# Cover letter draft\n\nThe candidate leads a platform team of six engineers. Their work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by a third.\n\nLatency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews.\n\nThey have not led hiring before, but sat on forty interviews. Their notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.\n\nTheir work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review.\n\nThey mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews. Their notice period is two months.\n\nTheir notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.",
-						"eventLog": [
-							{
-								"at": "2026-12-06T12:00:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:01:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:02:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:03:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:04:00Z",
-								"event": "intake"
-							}
-						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": null
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": null
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": null
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": null
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": null
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": null
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": null
-							}
-						],
 						"company": "Example Corp",
 						"role": "Staff Engineer",
-						"stage": "intake",
-						"run": 1,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-1",
-						"lastError": null,
-						"featureFlags": {
-							"compact": false,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"stage": "intake"
 					},
 					"triggers": []
 				}
@@ -1720,141 +1565,7 @@
 								"event": "gather"
 							}
 						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": null
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": null
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": null
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": null
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": null
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": null
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": null
-							}
-						],
-						"company": "Example Corp",
-						"role": "Staff Engineer",
-						"stage": "gathered",
-						"run": 1,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-1",
-						"lastError": null,
-						"featureFlags": {
-							"compact": false,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"company": "Example Corp"
 					},
 					"triggers": []
 				}
@@ -2288,73 +1999,385 @@
 		"schemas": {
 			"state_schema": {
 				"type": "object",
+				"$defs": {
+					"Requirement": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"text": {
+								"type": "string"
+							},
+							"met": {
+								"type": "boolean"
+							},
+							"weight": {
+								"type": "integer"
+							}
+						},
+						"required": ["text"]
+					}
+				},
 				"properties": {
-					"messages": {},
-					"requirements": {},
-					"document": {},
-					"eventLog": {},
-					"questionBank": {},
-					"company": {},
-					"role": {},
-					"stage": {},
-					"run": {},
-					"locale": {},
-					"timezone": {},
-					"currency": {},
-					"templateVersion": {},
-					"retryCount": {},
-					"lastError": {},
-					"featureFlags": {},
-					"attachments": {},
-					"contactEmail": {},
-					"notes": {},
-					"field01": {},
-					"field02": {},
-					"field03": {},
-					"field04": {},
-					"field05": {},
-					"field06": {},
-					"field07": {},
-					"field08": {},
-					"field09": {},
-					"field10": {},
-					"field11": {},
-					"field12": {},
-					"field13": {},
-					"field14": {},
-					"field15": {},
-					"field16": {},
-					"field17": {},
-					"field18": {},
-					"field19": {},
-					"field20": {},
-					"field21": {},
-					"field22": {},
-					"field23": {},
-					"field24": {},
-					"field25": {},
-					"field26": {},
-					"field27": {},
-					"field28": {},
-					"field29": {},
-					"field30": {},
-					"field31": {},
-					"field32": {},
-					"field33": {},
-					"field34": {},
-					"field35": {},
-					"field36": {},
-					"field37": {},
-					"field38": {},
-					"field39": {},
-					"field40": {},
-					"field41": {}
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					},
+					"document": {
+						"type": "string"
+					},
+					"eventLog": {
+						"type": "array"
+					},
+					"questionBank": {
+						"type": "array"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"run": {
+						"type": "integer"
+					},
+					"locale": {
+						"type": "string"
+					},
+					"timezone": {
+						"type": "string"
+					},
+					"currency": {
+						"type": "string"
+					},
+					"templateVersion": {
+						"type": "string"
+					},
+					"retryCount": {
+						"type": "integer",
+						"description": "Retries so far"
+					},
+					"lastError": {
+						"type": ["string", "null"]
+					},
+					"featureFlags": {
+						"type": "object"
+					},
+					"attachments": {
+						"type": "array"
+					},
+					"contactEmail": {
+						"type": "string"
+					},
+					"notes": {
+						"type": "string"
+					},
+					"field01": {
+						"type": "integer"
+					},
+					"field02": {
+						"type": "string"
+					},
+					"field03": {
+						"type": "boolean"
+					},
+					"field04": {
+						"type": "object"
+					},
+					"field05": {
+						"type": "integer"
+					},
+					"field06": {
+						"type": "string"
+					},
+					"field07": {
+						"type": "boolean"
+					},
+					"field08": {
+						"type": "object"
+					},
+					"field09": {
+						"type": "integer"
+					},
+					"field10": {
+						"type": "string"
+					},
+					"field11": {
+						"type": "boolean"
+					},
+					"field12": {
+						"type": "object"
+					},
+					"field13": {
+						"type": "integer"
+					},
+					"field14": {
+						"type": "string"
+					},
+					"field15": {
+						"type": "boolean"
+					},
+					"field16": {
+						"type": "object"
+					},
+					"field17": {
+						"type": "integer"
+					},
+					"field18": {
+						"type": "string"
+					},
+					"field19": {
+						"type": "boolean"
+					},
+					"field20": {
+						"type": "object"
+					},
+					"field21": {
+						"type": "integer"
+					},
+					"field22": {
+						"type": "string"
+					},
+					"field23": {
+						"type": "boolean"
+					},
+					"field24": {
+						"type": "object"
+					},
+					"field25": {
+						"type": "integer"
+					},
+					"field26": {
+						"type": "string"
+					},
+					"field27": {
+						"type": "boolean"
+					},
+					"field28": {
+						"type": "object"
+					},
+					"field29": {
+						"type": "integer"
+					},
+					"field30": {
+						"type": "string"
+					},
+					"field31": {
+						"type": "boolean"
+					},
+					"field32": {
+						"type": "object"
+					},
+					"field33": {
+						"type": "integer"
+					},
+					"field34": {
+						"type": "string"
+					},
+					"field35": {
+						"type": "boolean"
+					},
+					"field36": {
+						"type": "object"
+					},
+					"field37": {
+						"type": "integer"
+					},
+					"field38": {
+						"type": "string"
+					},
+					"field39": {
+						"type": "boolean"
+					},
+					"field40": {
+						"type": "object"
+					},
+					"field41": {
+						"type": "integer"
+					}
+				}
+			},
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"locale": {
+						"type": "string"
+					}
+				}
+			},
+			"output_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"document": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					}
 				}
 			}
-		}
+		},
+		"calls": [
+			{
+				"kind": "model",
+				"n": 1,
+				"lcRunId": "fixture-r1-call-1",
+				"node": "gatherer",
+				"path": ["gatherer"],
+				"step": 1,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":false,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Requirements gathered."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1100,
+					"output_tokens": 180,
+					"total_tokens": 1280,
+					"input_token_details": {
+						"cache_read": 0,
+						"cache_creation": 780
+					}
+				},
+				"sentMs": 40,
+				"firstContentMs": 440,
+				"lastChunkMs": 1540,
+				"endedMs": 1640,
+				"state": "ended",
+				"source": "live"
+			},
+			{
+				"kind": "model",
+				"n": 2,
+				"lcRunId": "fixture-r1-call-2",
+				"node": "writer",
+				"path": ["writer"],
+				"step": 2,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":false,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Draft written."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1300,
+					"output_tokens": 180,
+					"total_tokens": 1480,
+					"input_token_details": {
+						"cache_read": 780,
+						"cache_creation": 0
+					}
+				},
+				"sentMs": 80,
+				"firstContentMs": 480,
+				"lastChunkMs": 1580,
+				"endedMs": 1680,
+				"state": "ended",
+				"source": "live"
+			}
+		]
 	},
 	{
-		"graph": "application",
+		"graph": "large_state",
 		"threadId": "01a2c0de-0000-7000-8000-00000000a11c",
 		"input": {
 			"messages": [
@@ -3951,185 +3974,9 @@
 								"met": true
 							}
 						],
-						"document": "# Cover letter draft\n\nThe candidate leads a platform team of six engineers. Their work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by a third.\n\nLatency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews.\n\nThey have not led hiring before, but sat on forty interviews. Their notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.\n\nTheir work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review.\n\nThey mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews. Their notice period is two months.\n\nTheir notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.",
-						"eventLog": [
-							{
-								"at": "2026-12-06T12:00:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:01:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:02:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:03:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:04:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:05:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:06:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:07:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:08:00Z",
-								"event": "intake"
-							}
-						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": "answer 3"
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": "answer 4"
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": null
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": null
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": null
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": null
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": null
-							},
-							{
-								"id": "Q10",
-								"question": "question 10?",
-								"answer": null
-							}
-						],
 						"company": "Example Corp",
 						"role": "Staff Engineer",
-						"stage": "intake",
-						"run": 2,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-2",
-						"lastError": null,
-						"featureFlags": {
-							"compact": false,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"stage": "intake"
 					},
 					"triggers": []
 				}
@@ -4806,146 +4653,7 @@
 								"event": "gather"
 							}
 						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": "answer 3"
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": "answer 4"
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": null
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": null
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": null
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": null
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": null
-							},
-							{
-								"id": "Q10",
-								"question": "question 10?",
-								"answer": null
-							}
-						],
-						"company": "Example Corp",
-						"role": "Staff Engineer",
-						"stage": "gathered",
-						"run": 2,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-2",
-						"lastError": null,
-						"featureFlags": {
-							"compact": false,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"company": "Example Corp"
 					},
 					"triggers": []
 				}
@@ -5440,73 +5148,391 @@
 		"schemas": {
 			"state_schema": {
 				"type": "object",
+				"$defs": {
+					"Requirement": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"text": {
+								"type": "string"
+							},
+							"met": {
+								"type": "boolean"
+							},
+							"weight": {
+								"type": "integer"
+							}
+						},
+						"required": ["text"]
+					}
+				},
 				"properties": {
-					"messages": {},
-					"requirements": {},
-					"document": {},
-					"eventLog": {},
-					"questionBank": {},
-					"company": {},
-					"role": {},
-					"stage": {},
-					"run": {},
-					"locale": {},
-					"timezone": {},
-					"currency": {},
-					"templateVersion": {},
-					"retryCount": {},
-					"lastError": {},
-					"featureFlags": {},
-					"attachments": {},
-					"contactEmail": {},
-					"notes": {},
-					"field01": {},
-					"field02": {},
-					"field03": {},
-					"field04": {},
-					"field05": {},
-					"field06": {},
-					"field07": {},
-					"field08": {},
-					"field09": {},
-					"field10": {},
-					"field11": {},
-					"field12": {},
-					"field13": {},
-					"field14": {},
-					"field15": {},
-					"field16": {},
-					"field17": {},
-					"field18": {},
-					"field19": {},
-					"field20": {},
-					"field21": {},
-					"field22": {},
-					"field23": {},
-					"field24": {},
-					"field25": {},
-					"field26": {},
-					"field27": {},
-					"field28": {},
-					"field29": {},
-					"field30": {},
-					"field31": {},
-					"field32": {},
-					"field33": {},
-					"field34": {},
-					"field35": {},
-					"field36": {},
-					"field37": {},
-					"field38": {},
-					"field39": {},
-					"field40": {},
-					"field41": {}
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					},
+					"document": {
+						"type": "string"
+					},
+					"eventLog": {
+						"type": "array"
+					},
+					"questionBank": {
+						"type": "array"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"run": {
+						"type": "integer"
+					},
+					"locale": {
+						"type": "string"
+					},
+					"timezone": {
+						"type": "string"
+					},
+					"currency": {
+						"type": "string"
+					},
+					"templateVersion": {
+						"type": "string"
+					},
+					"retryCount": {
+						"type": "integer",
+						"description": "Retries so far"
+					},
+					"lastError": {
+						"type": ["string", "null"]
+					},
+					"featureFlags": {
+						"type": "object"
+					},
+					"attachments": {
+						"type": "array"
+					},
+					"contactEmail": {
+						"type": "string"
+					},
+					"notes": {
+						"type": "string"
+					},
+					"field01": {
+						"type": "integer"
+					},
+					"field02": {
+						"type": "string"
+					},
+					"field03": {
+						"type": "boolean"
+					},
+					"field04": {
+						"type": "object"
+					},
+					"field05": {
+						"type": "integer"
+					},
+					"field06": {
+						"type": "string"
+					},
+					"field07": {
+						"type": "boolean"
+					},
+					"field08": {
+						"type": "object"
+					},
+					"field09": {
+						"type": "integer"
+					},
+					"field10": {
+						"type": "string"
+					},
+					"field11": {
+						"type": "boolean"
+					},
+					"field12": {
+						"type": "object"
+					},
+					"field13": {
+						"type": "integer"
+					},
+					"field14": {
+						"type": "string"
+					},
+					"field15": {
+						"type": "boolean"
+					},
+					"field16": {
+						"type": "object"
+					},
+					"field17": {
+						"type": "integer"
+					},
+					"field18": {
+						"type": "string"
+					},
+					"field19": {
+						"type": "boolean"
+					},
+					"field20": {
+						"type": "object"
+					},
+					"field21": {
+						"type": "integer"
+					},
+					"field22": {
+						"type": "string"
+					},
+					"field23": {
+						"type": "boolean"
+					},
+					"field24": {
+						"type": "object"
+					},
+					"field25": {
+						"type": "integer"
+					},
+					"field26": {
+						"type": "string"
+					},
+					"field27": {
+						"type": "boolean"
+					},
+					"field28": {
+						"type": "object"
+					},
+					"field29": {
+						"type": "integer"
+					},
+					"field30": {
+						"type": "string"
+					},
+					"field31": {
+						"type": "boolean"
+					},
+					"field32": {
+						"type": "object"
+					},
+					"field33": {
+						"type": "integer"
+					},
+					"field34": {
+						"type": "string"
+					},
+					"field35": {
+						"type": "boolean"
+					},
+					"field36": {
+						"type": "object"
+					},
+					"field37": {
+						"type": "integer"
+					},
+					"field38": {
+						"type": "string"
+					},
+					"field39": {
+						"type": "boolean"
+					},
+					"field40": {
+						"type": "object"
+					},
+					"field41": {
+						"type": "integer"
+					}
+				}
+			},
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"locale": {
+						"type": "string"
+					}
+				}
+			},
+			"output_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"document": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					}
 				}
 			}
-		}
+		},
+		"calls": [
+			{
+				"kind": "model",
+				"n": 1,
+				"lcRunId": "fixture-r2-call-1",
+				"node": "gatherer",
+				"path": ["gatherer"],
+				"step": 1,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":false,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Requirements gathered."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1100,
+					"output_tokens": 180,
+					"total_tokens": 1280,
+					"input_token_details": {
+						"cache_read": 0,
+						"cache_creation": 780
+					}
+				},
+				"sentMs": 40,
+				"firstContentMs": 440,
+				"lastChunkMs": 1540,
+				"endedMs": 1640,
+				"state": "ended",
+				"source": "live"
+			},
+			{
+				"kind": "model",
+				"n": 2,
+				"lcRunId": "fixture-r2-call-2",
+				"node": "writer",
+				"path": ["writer"],
+				"step": 2,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work."
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":false,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Draft notes: sentence 1 about the candidate's work. Draft notes: sentence 2 about the candidate's work. Draft notes: sentence 3 about the candidate's work. Draft notes: sentence 4 about the candidate's work. Draft notes: sentence 5 about the candidate's work. Draft notes: sentence 6 about the candidate's work. Draft notes: sentence 7 about the candidate's work. Draft notes: sentence 8 about the candidate's work. Draft notes: sentence 9 about the candidate's work. Draft notes: sentence 10 about the candidate's work."
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Draft updated."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1500,
+					"output_tokens": 180,
+					"total_tokens": 1680,
+					"input_token_details": {
+						"cache_read": 760,
+						"cache_creation": 0
+					}
+				},
+				"sentMs": 80,
+				"firstContentMs": 480,
+				"lastChunkMs": 1580,
+				"endedMs": 1680,
+				"state": "ended",
+				"source": "live"
+			}
+		]
 	},
 	{
-		"graph": "application",
+		"graph": "large_state",
 		"threadId": "01a2c0de-0000-7000-8000-00000000a11c",
 		"input": {
 			"messages": [
@@ -7053,7 +7079,7 @@
 			{
 				"event": "tasks",
 				"data": {
-					"id": "cb7eeea3-cb7e-7b7e-8ea3-cb7eeea3cb7e",
+					"id": "0001ab0c-0001-7001-8b0c-0001ab0c0001",
 					"name": "gatherer",
 					"input": {
 						"messages": [
@@ -7245,206 +7271,1221 @@
 								"met": true
 							}
 						],
-						"document": "# Cover letter draft\n\nThe candidate leads a platform team of six engineers. Their work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by forty percent, measured at p95.\n\nLatency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews.\n\nThey have not led hiring before, but sat on forty interviews. Their notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.\n\nTheir work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review.\n\nThey mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews. Their notice period is two months.\n\nTheir notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.",
-						"eventLog": [
+						"company": "Example Corp",
+						"role": "Staff Engineer",
+						"stage": "intake"
+					},
+					"triggers": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab0d-0001-7001-8b0d-0001ab0d0001",
+					"name": "gatherer",
+					"input": {
+						"messages": [
 							{
-								"at": "2026-12-06T12:00:00Z",
-								"event": "intake"
+								"type": "human",
+								"id": "h1",
+								"content": "turn 1: continue the application"
 							},
 							{
-								"at": "2026-12-06T12:01:00Z",
-								"event": "gather"
+								"type": "ai",
+								"id": "a1",
+								"content": "turn 1 done: requirements reviewed"
 							},
 							{
-								"at": "2026-12-06T12:02:00Z",
-								"event": "draft"
+								"type": "human",
+								"id": "h2",
+								"content": "turn 2: continue the application"
 							},
 							{
-								"at": "2026-12-06T12:03:00Z",
-								"event": "review"
+								"type": "ai",
+								"id": "a2",
+								"content": "turn 2 done: document edited"
 							},
 							{
-								"at": "2026-12-06T12:04:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:05:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:06:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:07:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:08:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:09:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:10:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:11:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:12:00Z",
-								"event": "intake"
+								"type": "human",
+								"id": "h3",
+								"content": "turn 3: continue the application"
 							}
 						],
-						"questionBank": [
+						"requirements": [
 							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
+								"id": "R01",
+								"text": "requirement 1: 5+ years backend",
+								"met": false,
+								"weight": 1
 							},
 							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
+								"id": "R02",
+								"text": "requirement 2: Kubernetes",
+								"met": true,
+								"weight": 2
 							},
 							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": "answer 3"
+								"id": "R03",
+								"text": "requirement 3: event sourcing",
+								"met": true,
+								"weight": 3
 							},
 							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": "answer 4"
+								"id": "R04",
+								"text": "requirement 4: mentoring",
+								"met": true,
+								"weight": 4
 							},
 							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": "answer 5"
+								"id": "R05",
+								"text": "requirement 5: on-call",
+								"met": true,
+								"weight": 5
 							},
 							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": "answer 6"
+								"id": "R06",
+								"text": "requirement 6: SQL",
+								"met": true,
+								"weight": 1
 							},
 							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": null
+								"id": "R07",
+								"text": "requirement 7: TypeScript",
+								"met": false,
+								"weight": 2
 							},
 							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": null
+								"id": "R08",
+								"text": "requirement 8: Go",
+								"met": true,
+								"weight": 3
 							},
 							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": null
+								"id": "R09",
+								"text": "requirement 9: observability",
+								"met": true,
+								"weight": 4
 							},
 							{
-								"id": "Q10",
-								"question": "question 10?",
-								"answer": null
+								"id": "R10",
+								"text": "requirement 10: hiring",
+								"met": false,
+								"weight": 5
 							},
 							{
-								"id": "Q11",
-								"question": "question 11?",
-								"answer": null
+								"id": "R11",
+								"text": "requirement 11: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R12",
+								"text": "requirement 12: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R13",
+								"text": "requirement 13: event sourcing",
+								"met": false,
+								"weight": 3
+							},
+							{
+								"id": "R14",
+								"text": "requirement 14: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R15",
+								"text": "requirement 15: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R16",
+								"text": "requirement 16: SQL",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R17",
+								"text": "requirement 17: TypeScript",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R18",
+								"text": "requirement 18: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R19",
+								"text": "requirement 19: observability",
+								"met": false,
+								"weight": 4
+							},
+							{
+								"id": "R20",
+								"text": "requirement 20: hiring",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R21",
+								"text": "requirement 21: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R22",
+								"text": "requirement 22: Kubernetes",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R23",
+								"text": "requirement 23: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R24",
+								"text": "requirement 24: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R25",
+								"text": "requirement 25: on-call",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R26",
+								"text": "requirement 26: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"text": "a requirement with no id: remote-friendly",
+								"met": true
 							}
 						],
 						"company": "Example Corp",
 						"role": "Staff Engineer",
-						"stage": "intake",
-						"run": 3,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-3",
-						"lastError": "timeout once",
-						"featureFlags": {
-							"compact": true,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"stage": "intake"
+					},
+					"triggers": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab0e-0001-7001-8b0e-0001ab0e0001",
+					"name": "gatherer",
+					"input": {
+						"messages": [
+							{
+								"type": "human",
+								"id": "h1",
+								"content": "turn 1: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a1",
+								"content": "turn 1 done: requirements reviewed"
+							},
+							{
+								"type": "human",
+								"id": "h2",
+								"content": "turn 2: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a2",
+								"content": "turn 2 done: document edited"
+							},
+							{
+								"type": "human",
+								"id": "h3",
+								"content": "turn 3: continue the application"
+							}
+						],
+						"requirements": [
+							{
+								"id": "R01",
+								"text": "requirement 1: 5+ years backend",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R02",
+								"text": "requirement 2: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R03",
+								"text": "requirement 3: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R04",
+								"text": "requirement 4: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R05",
+								"text": "requirement 5: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R06",
+								"text": "requirement 6: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R07",
+								"text": "requirement 7: TypeScript",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R08",
+								"text": "requirement 8: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R09",
+								"text": "requirement 9: observability",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R10",
+								"text": "requirement 10: hiring",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R11",
+								"text": "requirement 11: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R12",
+								"text": "requirement 12: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R13",
+								"text": "requirement 13: event sourcing",
+								"met": false,
+								"weight": 3
+							},
+							{
+								"id": "R14",
+								"text": "requirement 14: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R15",
+								"text": "requirement 15: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R16",
+								"text": "requirement 16: SQL",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R17",
+								"text": "requirement 17: TypeScript",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R18",
+								"text": "requirement 18: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R19",
+								"text": "requirement 19: observability",
+								"met": false,
+								"weight": 4
+							},
+							{
+								"id": "R20",
+								"text": "requirement 20: hiring",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R21",
+								"text": "requirement 21: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R22",
+								"text": "requirement 22: Kubernetes",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R23",
+								"text": "requirement 23: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R24",
+								"text": "requirement 24: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R25",
+								"text": "requirement 25: on-call",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R26",
+								"text": "requirement 26: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"text": "a requirement with no id: remote-friendly",
+								"met": true
+							}
+						],
+						"company": "Example Corp",
+						"role": "Staff Engineer",
+						"stage": "intake"
+					},
+					"triggers": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab0f-0001-7001-8b0f-0001ab0f0001",
+					"name": "gatherer",
+					"input": {
+						"messages": [
+							{
+								"type": "human",
+								"id": "h1",
+								"content": "turn 1: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a1",
+								"content": "turn 1 done: requirements reviewed"
+							},
+							{
+								"type": "human",
+								"id": "h2",
+								"content": "turn 2: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a2",
+								"content": "turn 2 done: document edited"
+							},
+							{
+								"type": "human",
+								"id": "h3",
+								"content": "turn 3: continue the application"
+							}
+						],
+						"requirements": [
+							{
+								"id": "R01",
+								"text": "requirement 1: 5+ years backend",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R02",
+								"text": "requirement 2: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R03",
+								"text": "requirement 3: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R04",
+								"text": "requirement 4: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R05",
+								"text": "requirement 5: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R06",
+								"text": "requirement 6: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R07",
+								"text": "requirement 7: TypeScript",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R08",
+								"text": "requirement 8: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R09",
+								"text": "requirement 9: observability",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R10",
+								"text": "requirement 10: hiring",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R11",
+								"text": "requirement 11: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R12",
+								"text": "requirement 12: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R13",
+								"text": "requirement 13: event sourcing",
+								"met": false,
+								"weight": 3
+							},
+							{
+								"id": "R14",
+								"text": "requirement 14: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R15",
+								"text": "requirement 15: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R16",
+								"text": "requirement 16: SQL",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R17",
+								"text": "requirement 17: TypeScript",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R18",
+								"text": "requirement 18: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R19",
+								"text": "requirement 19: observability",
+								"met": false,
+								"weight": 4
+							},
+							{
+								"id": "R20",
+								"text": "requirement 20: hiring",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R21",
+								"text": "requirement 21: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R22",
+								"text": "requirement 22: Kubernetes",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R23",
+								"text": "requirement 23: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R24",
+								"text": "requirement 24: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R25",
+								"text": "requirement 25: on-call",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R26",
+								"text": "requirement 26: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"text": "a requirement with no id: remote-friendly",
+								"met": true
+							}
+						],
+						"company": "Example Corp",
+						"role": "Staff Engineer",
+						"stage": "intake"
+					},
+					"triggers": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab10-0001-7001-8b10-0001ab100001",
+					"name": "gatherer",
+					"input": {
+						"messages": [
+							{
+								"type": "human",
+								"id": "h1",
+								"content": "turn 1: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a1",
+								"content": "turn 1 done: requirements reviewed"
+							},
+							{
+								"type": "human",
+								"id": "h2",
+								"content": "turn 2: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a2",
+								"content": "turn 2 done: document edited"
+							},
+							{
+								"type": "human",
+								"id": "h3",
+								"content": "turn 3: continue the application"
+							}
+						],
+						"requirements": [
+							{
+								"id": "R01",
+								"text": "requirement 1: 5+ years backend",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R02",
+								"text": "requirement 2: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R03",
+								"text": "requirement 3: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R04",
+								"text": "requirement 4: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R05",
+								"text": "requirement 5: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R06",
+								"text": "requirement 6: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R07",
+								"text": "requirement 7: TypeScript",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R08",
+								"text": "requirement 8: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R09",
+								"text": "requirement 9: observability",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R10",
+								"text": "requirement 10: hiring",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R11",
+								"text": "requirement 11: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R12",
+								"text": "requirement 12: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R13",
+								"text": "requirement 13: event sourcing",
+								"met": false,
+								"weight": 3
+							},
+							{
+								"id": "R14",
+								"text": "requirement 14: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R15",
+								"text": "requirement 15: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R16",
+								"text": "requirement 16: SQL",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R17",
+								"text": "requirement 17: TypeScript",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R18",
+								"text": "requirement 18: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R19",
+								"text": "requirement 19: observability",
+								"met": false,
+								"weight": 4
+							},
+							{
+								"id": "R20",
+								"text": "requirement 20: hiring",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R21",
+								"text": "requirement 21: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R22",
+								"text": "requirement 22: Kubernetes",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R23",
+								"text": "requirement 23: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R24",
+								"text": "requirement 24: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R25",
+								"text": "requirement 25: on-call",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R26",
+								"text": "requirement 26: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"text": "a requirement with no id: remote-friendly",
+								"met": true
+							}
+						],
+						"company": "Example Corp",
+						"role": "Staff Engineer",
+						"stage": "intake"
+					},
+					"triggers": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab11-0001-7001-8b11-0001ab110001",
+					"name": "gatherer",
+					"input": {
+						"messages": [
+							{
+								"type": "human",
+								"id": "h1",
+								"content": "turn 1: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a1",
+								"content": "turn 1 done: requirements reviewed"
+							},
+							{
+								"type": "human",
+								"id": "h2",
+								"content": "turn 2: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a2",
+								"content": "turn 2 done: document edited"
+							},
+							{
+								"type": "human",
+								"id": "h3",
+								"content": "turn 3: continue the application"
+							}
+						],
+						"requirements": [
+							{
+								"id": "R01",
+								"text": "requirement 1: 5+ years backend",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R02",
+								"text": "requirement 2: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R03",
+								"text": "requirement 3: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R04",
+								"text": "requirement 4: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R05",
+								"text": "requirement 5: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R06",
+								"text": "requirement 6: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R07",
+								"text": "requirement 7: TypeScript",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R08",
+								"text": "requirement 8: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R09",
+								"text": "requirement 9: observability",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R10",
+								"text": "requirement 10: hiring",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R11",
+								"text": "requirement 11: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R12",
+								"text": "requirement 12: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R13",
+								"text": "requirement 13: event sourcing",
+								"met": false,
+								"weight": 3
+							},
+							{
+								"id": "R14",
+								"text": "requirement 14: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R15",
+								"text": "requirement 15: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R16",
+								"text": "requirement 16: SQL",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R17",
+								"text": "requirement 17: TypeScript",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R18",
+								"text": "requirement 18: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R19",
+								"text": "requirement 19: observability",
+								"met": false,
+								"weight": 4
+							},
+							{
+								"id": "R20",
+								"text": "requirement 20: hiring",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R21",
+								"text": "requirement 21: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R22",
+								"text": "requirement 22: Kubernetes",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R23",
+								"text": "requirement 23: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R24",
+								"text": "requirement 24: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R25",
+								"text": "requirement 25: on-call",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R26",
+								"text": "requirement 26: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"text": "a requirement with no id: remote-friendly",
+								"met": true
+							}
+						],
+						"company": "Example Corp",
+						"role": "Staff Engineer",
+						"stage": "intake"
+					},
+					"triggers": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab12-0001-7001-8b12-0001ab120001",
+					"name": "gatherer",
+					"input": {
+						"messages": [
+							{
+								"type": "human",
+								"id": "h1",
+								"content": "turn 1: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a1",
+								"content": "turn 1 done: requirements reviewed"
+							},
+							{
+								"type": "human",
+								"id": "h2",
+								"content": "turn 2: continue the application"
+							},
+							{
+								"type": "ai",
+								"id": "a2",
+								"content": "turn 2 done: document edited"
+							},
+							{
+								"type": "human",
+								"id": "h3",
+								"content": "turn 3: continue the application"
+							}
+						],
+						"requirements": [
+							{
+								"id": "R01",
+								"text": "requirement 1: 5+ years backend",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R02",
+								"text": "requirement 2: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R03",
+								"text": "requirement 3: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R04",
+								"text": "requirement 4: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R05",
+								"text": "requirement 5: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R06",
+								"text": "requirement 6: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R07",
+								"text": "requirement 7: TypeScript",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R08",
+								"text": "requirement 8: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R09",
+								"text": "requirement 9: observability",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R10",
+								"text": "requirement 10: hiring",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R11",
+								"text": "requirement 11: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R12",
+								"text": "requirement 12: Kubernetes",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R13",
+								"text": "requirement 13: event sourcing",
+								"met": false,
+								"weight": 3
+							},
+							{
+								"id": "R14",
+								"text": "requirement 14: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R15",
+								"text": "requirement 15: on-call",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R16",
+								"text": "requirement 16: SQL",
+								"met": false,
+								"weight": 1
+							},
+							{
+								"id": "R17",
+								"text": "requirement 17: TypeScript",
+								"met": true,
+								"weight": 2
+							},
+							{
+								"id": "R18",
+								"text": "requirement 18: Go",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R19",
+								"text": "requirement 19: observability",
+								"met": false,
+								"weight": 4
+							},
+							{
+								"id": "R20",
+								"text": "requirement 20: hiring",
+								"met": true,
+								"weight": 5
+							},
+							{
+								"id": "R21",
+								"text": "requirement 21: 5+ years backend",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"id": "R22",
+								"text": "requirement 22: Kubernetes",
+								"met": false,
+								"weight": 2
+							},
+							{
+								"id": "R23",
+								"text": "requirement 23: event sourcing",
+								"met": true,
+								"weight": 3
+							},
+							{
+								"id": "R24",
+								"text": "requirement 24: mentoring",
+								"met": true,
+								"weight": 4
+							},
+							{
+								"id": "R25",
+								"text": "requirement 25: on-call",
+								"met": false,
+								"weight": 5
+							},
+							{
+								"id": "R26",
+								"text": "requirement 26: SQL",
+								"met": true,
+								"weight": 1
+							},
+							{
+								"text": "a requirement with no id: remote-friendly",
+								"met": true
+							}
+						],
+						"company": "Example Corp",
+						"role": "Staff Engineer",
+						"stage": "intake"
 					},
 					"triggers": []
 				}
@@ -7795,7 +8836,7 @@
 			{
 				"event": "tasks",
 				"data": {
-					"id": "cb7eeea3-cb7e-7b7e-8ea3-cb7eeea3cb7e",
+					"id": "0001ab0c-0001-7001-8b0c-0001ab0c0001",
 					"name": "gatherer",
 					"result": [
 						[
@@ -7860,6 +8901,432 @@
 							]
 						],
 						["stage", "gathered"]
+					],
+					"interrupts": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab0d-0001-7001-8b0d-0001ab0d0001",
+					"name": "gatherer",
+					"result": [
+						[
+							"eventLog",
+							[
+								{
+									"at": "2026-12-06T12:00:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:01:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:02:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:03:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:04:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:05:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:06:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:07:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:08:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:09:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:10:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:11:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:12:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:13:00Z",
+									"event": "gather"
+								}
+							]
+						]
+					],
+					"interrupts": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab0e-0001-7001-8b0e-0001ab0e0001",
+					"name": "gatherer",
+					"result": [
+						[
+							"eventLog",
+							[
+								{
+									"at": "2026-12-06T12:00:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:01:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:02:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:03:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:04:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:05:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:06:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:07:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:08:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:09:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:10:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:11:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:12:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:13:00Z",
+									"event": "gather"
+								}
+							]
+						]
+					],
+					"interrupts": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab0f-0001-7001-8b0f-0001ab0f0001",
+					"name": "gatherer",
+					"result": [
+						[
+							"eventLog",
+							[
+								{
+									"at": "2026-12-06T12:00:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:01:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:02:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:03:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:04:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:05:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:06:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:07:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:08:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:09:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:10:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:11:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:12:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:13:00Z",
+									"event": "gather"
+								}
+							]
+						]
+					],
+					"interrupts": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab10-0001-7001-8b10-0001ab100001",
+					"name": "gatherer",
+					"result": [
+						[
+							"eventLog",
+							[
+								{
+									"at": "2026-12-06T12:00:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:01:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:02:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:03:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:04:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:05:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:06:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:07:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:08:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:09:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:10:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:11:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:12:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:13:00Z",
+									"event": "gather"
+								}
+							]
+						]
+					],
+					"interrupts": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab11-0001-7001-8b11-0001ab110001",
+					"name": "gatherer",
+					"result": [
+						[
+							"eventLog",
+							[
+								{
+									"at": "2026-12-06T12:00:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:01:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:02:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:03:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:04:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:05:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:06:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:07:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:08:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:09:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:10:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:11:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:12:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:13:00Z",
+									"event": "gather"
+								}
+							]
+						]
+					],
+					"interrupts": []
+				}
+			},
+			{
+				"event": "tasks",
+				"data": {
+					"id": "0001ab12-0001-7001-8b12-0001ab120001",
+					"name": "gatherer",
+					"result": [
+						[
+							"eventLog",
+							[
+								{
+									"at": "2026-12-06T12:00:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:01:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:02:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:03:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:04:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:05:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:06:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:07:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:08:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:09:00Z",
+									"event": "gather"
+								},
+								{
+									"at": "2026-12-06T12:10:00Z",
+									"event": "draft"
+								},
+								{
+									"at": "2026-12-06T12:11:00Z",
+									"event": "review"
+								},
+								{
+									"at": "2026-12-06T12:12:00Z",
+									"event": "intake"
+								},
+								{
+									"at": "2026-12-06T12:13:00Z",
+									"event": "gather"
+								}
+							]
+						]
 					],
 					"interrupts": []
 				}
@@ -8537,151 +10004,7 @@
 								"event": "gather"
 							}
 						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": "answer 3"
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": "answer 4"
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": "answer 5"
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": "answer 6"
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": null
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": null
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": null
-							},
-							{
-								"id": "Q10",
-								"question": "question 10?",
-								"answer": null
-							},
-							{
-								"id": "Q11",
-								"question": "question 11?",
-								"answer": null
-							}
-						],
-						"company": "Example Corp",
-						"role": "Staff Engineer",
-						"stage": "gathered",
-						"run": 3,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-3",
-						"lastError": "timeout once",
-						"featureFlags": {
-							"compact": true,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"company": "Example Corp"
 					},
 					"triggers": []
 				}
@@ -9229,73 +10552,385 @@
 		"schemas": {
 			"state_schema": {
 				"type": "object",
+				"$defs": {
+					"Requirement": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"text": {
+								"type": "string"
+							},
+							"met": {
+								"type": "boolean"
+							},
+							"weight": {
+								"type": "integer"
+							}
+						},
+						"required": ["text"]
+					}
+				},
 				"properties": {
-					"messages": {},
-					"requirements": {},
-					"document": {},
-					"eventLog": {},
-					"questionBank": {},
-					"company": {},
-					"role": {},
-					"stage": {},
-					"run": {},
-					"locale": {},
-					"timezone": {},
-					"currency": {},
-					"templateVersion": {},
-					"retryCount": {},
-					"lastError": {},
-					"featureFlags": {},
-					"attachments": {},
-					"contactEmail": {},
-					"notes": {},
-					"field01": {},
-					"field02": {},
-					"field03": {},
-					"field04": {},
-					"field05": {},
-					"field06": {},
-					"field07": {},
-					"field08": {},
-					"field09": {},
-					"field10": {},
-					"field11": {},
-					"field12": {},
-					"field13": {},
-					"field14": {},
-					"field15": {},
-					"field16": {},
-					"field17": {},
-					"field18": {},
-					"field19": {},
-					"field20": {},
-					"field21": {},
-					"field22": {},
-					"field23": {},
-					"field24": {},
-					"field25": {},
-					"field26": {},
-					"field27": {},
-					"field28": {},
-					"field29": {},
-					"field30": {},
-					"field31": {},
-					"field32": {},
-					"field33": {},
-					"field34": {},
-					"field35": {},
-					"field36": {},
-					"field37": {},
-					"field38": {},
-					"field39": {},
-					"field40": {},
-					"field41": {}
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					},
+					"document": {
+						"type": "string"
+					},
+					"eventLog": {
+						"type": "array"
+					},
+					"questionBank": {
+						"type": "array"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"run": {
+						"type": "integer"
+					},
+					"locale": {
+						"type": "string"
+					},
+					"timezone": {
+						"type": "string"
+					},
+					"currency": {
+						"type": "string"
+					},
+					"templateVersion": {
+						"type": "string"
+					},
+					"retryCount": {
+						"type": "integer",
+						"description": "Retries so far"
+					},
+					"lastError": {
+						"type": ["string", "null"]
+					},
+					"featureFlags": {
+						"type": "object"
+					},
+					"attachments": {
+						"type": "array"
+					},
+					"contactEmail": {
+						"type": "string"
+					},
+					"notes": {
+						"type": "string"
+					},
+					"field01": {
+						"type": "integer"
+					},
+					"field02": {
+						"type": "string"
+					},
+					"field03": {
+						"type": "boolean"
+					},
+					"field04": {
+						"type": "object"
+					},
+					"field05": {
+						"type": "integer"
+					},
+					"field06": {
+						"type": "string"
+					},
+					"field07": {
+						"type": "boolean"
+					},
+					"field08": {
+						"type": "object"
+					},
+					"field09": {
+						"type": "integer"
+					},
+					"field10": {
+						"type": "string"
+					},
+					"field11": {
+						"type": "boolean"
+					},
+					"field12": {
+						"type": "object"
+					},
+					"field13": {
+						"type": "integer"
+					},
+					"field14": {
+						"type": "string"
+					},
+					"field15": {
+						"type": "boolean"
+					},
+					"field16": {
+						"type": "object"
+					},
+					"field17": {
+						"type": "integer"
+					},
+					"field18": {
+						"type": "string"
+					},
+					"field19": {
+						"type": "boolean"
+					},
+					"field20": {
+						"type": "object"
+					},
+					"field21": {
+						"type": "integer"
+					},
+					"field22": {
+						"type": "string"
+					},
+					"field23": {
+						"type": "boolean"
+					},
+					"field24": {
+						"type": "object"
+					},
+					"field25": {
+						"type": "integer"
+					},
+					"field26": {
+						"type": "string"
+					},
+					"field27": {
+						"type": "boolean"
+					},
+					"field28": {
+						"type": "object"
+					},
+					"field29": {
+						"type": "integer"
+					},
+					"field30": {
+						"type": "string"
+					},
+					"field31": {
+						"type": "boolean"
+					},
+					"field32": {
+						"type": "object"
+					},
+					"field33": {
+						"type": "integer"
+					},
+					"field34": {
+						"type": "string"
+					},
+					"field35": {
+						"type": "boolean"
+					},
+					"field36": {
+						"type": "object"
+					},
+					"field37": {
+						"type": "integer"
+					},
+					"field38": {
+						"type": "string"
+					},
+					"field39": {
+						"type": "boolean"
+					},
+					"field40": {
+						"type": "object"
+					},
+					"field41": {
+						"type": "integer"
+					}
+				}
+			},
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"locale": {
+						"type": "string"
+					}
+				}
+			},
+			"output_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"document": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					}
 				}
 			}
-		}
+		},
+		"calls": [
+			{
+				"kind": "model",
+				"n": 1,
+				"lcRunId": "fixture-r3-call-1",
+				"node": "gatherer",
+				"path": ["gatherer"],
+				"step": 1,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":true,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Requirements gathered."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1100,
+					"output_tokens": 180,
+					"total_tokens": 1280,
+					"input_token_details": {
+						"cache_read": 0,
+						"cache_creation": 780
+					}
+				},
+				"sentMs": 40,
+				"firstContentMs": 440,
+				"lastChunkMs": 1540,
+				"endedMs": 1640,
+				"state": "ended",
+				"source": "live"
+			},
+			{
+				"kind": "model",
+				"n": 2,
+				"lcRunId": "fixture-r3-call-2",
+				"node": "writer",
+				"path": ["writer"],
+				"step": 2,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":true,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Draft written."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1300,
+					"output_tokens": 180,
+					"total_tokens": 1480,
+					"input_token_details": {
+						"cache_read": 780,
+						"cache_creation": 0
+					}
+				},
+				"sentMs": 80,
+				"firstContentMs": 480,
+				"lastChunkMs": 1580,
+				"endedMs": 1680,
+				"state": "ended",
+				"source": "live"
+			}
+		]
 	},
 	{
-		"graph": "application",
+		"graph": "large_state",
 		"threadId": "01a2c0de-0000-7000-8000-00000000a11c",
 		"input": {
 			"messages": [
@@ -10996,227 +12631,9 @@
 								"met": true
 							}
 						],
-						"document": "# Cover letter draft\n\nThe candidate leads a platform team of six engineers. Their work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by forty percent, measured at p95.\n\nLatency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews.\n\nThey have not led hiring before, but sat on forty interviews. Their notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.\n\nTheir work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review.\n\nThey mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews. Their notice period is two months.\n\nTheir notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.",
-						"eventLog": [
-							{
-								"at": "2026-12-06T12:00:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:01:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:02:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:03:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:04:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:05:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:06:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:07:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:08:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:09:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:10:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:11:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:12:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:13:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:14:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:15:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:16:00Z",
-								"event": "intake"
-							}
-						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": "answer 3"
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": "answer 4"
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": "answer 5"
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": "answer 6"
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": "answer 7"
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": "answer 8"
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": null
-							},
-							{
-								"id": "Q10",
-								"question": "question 10?",
-								"answer": null
-							},
-							{
-								"id": "Q11",
-								"question": "question 11?",
-								"answer": null
-							},
-							{
-								"id": "Q12",
-								"question": "question 12?",
-								"answer": null
-							}
-						],
 						"company": "Example Corp",
 						"role": "Staff Engineer",
-						"stage": "intake",
-						"run": 4,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-4",
-						"lastError": null,
-						"featureFlags": {
-							"compact": true,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"stage": "intake"
 					},
 					"triggers": []
 				}
@@ -12039,156 +13456,7 @@
 								"event": "gather"
 							}
 						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": "answer 3"
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": "answer 4"
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": "answer 5"
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": "answer 6"
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": "answer 7"
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": "answer 8"
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": null
-							},
-							{
-								"id": "Q10",
-								"question": "question 10?",
-								"answer": null
-							},
-							{
-								"id": "Q11",
-								"question": "question 11?",
-								"answer": null
-							},
-							{
-								"id": "Q12",
-								"question": "question 12?",
-								"answer": null
-							}
-						],
-						"company": "Example Corp",
-						"role": "Staff Engineer",
-						"stage": "gathered",
-						"run": 4,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-4",
-						"lastError": null,
-						"featureFlags": {
-							"compact": true,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"company": "Example Corp"
 					},
 					"triggers": []
 				}
@@ -12797,73 +14065,403 @@
 		"schemas": {
 			"state_schema": {
 				"type": "object",
+				"$defs": {
+					"Requirement": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"text": {
+								"type": "string"
+							},
+							"met": {
+								"type": "boolean"
+							},
+							"weight": {
+								"type": "integer"
+							}
+						},
+						"required": ["text"]
+					}
+				},
 				"properties": {
-					"messages": {},
-					"requirements": {},
-					"document": {},
-					"eventLog": {},
-					"questionBank": {},
-					"company": {},
-					"role": {},
-					"stage": {},
-					"run": {},
-					"locale": {},
-					"timezone": {},
-					"currency": {},
-					"templateVersion": {},
-					"retryCount": {},
-					"lastError": {},
-					"featureFlags": {},
-					"attachments": {},
-					"contactEmail": {},
-					"notes": {},
-					"field01": {},
-					"field02": {},
-					"field03": {},
-					"field04": {},
-					"field05": {},
-					"field06": {},
-					"field07": {},
-					"field08": {},
-					"field09": {},
-					"field10": {},
-					"field11": {},
-					"field12": {},
-					"field13": {},
-					"field14": {},
-					"field15": {},
-					"field16": {},
-					"field17": {},
-					"field18": {},
-					"field19": {},
-					"field20": {},
-					"field21": {},
-					"field22": {},
-					"field23": {},
-					"field24": {},
-					"field25": {},
-					"field26": {},
-					"field27": {},
-					"field28": {},
-					"field29": {},
-					"field30": {},
-					"field31": {},
-					"field32": {},
-					"field33": {},
-					"field34": {},
-					"field35": {},
-					"field36": {},
-					"field37": {},
-					"field38": {},
-					"field39": {},
-					"field40": {},
-					"field41": {}
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					},
+					"document": {
+						"type": "string"
+					},
+					"eventLog": {
+						"type": "array"
+					},
+					"questionBank": {
+						"type": "array"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"run": {
+						"type": "integer"
+					},
+					"locale": {
+						"type": "string"
+					},
+					"timezone": {
+						"type": "string"
+					},
+					"currency": {
+						"type": "string"
+					},
+					"templateVersion": {
+						"type": "string"
+					},
+					"retryCount": {
+						"type": "integer",
+						"description": "Retries so far"
+					},
+					"lastError": {
+						"type": ["string", "null"]
+					},
+					"featureFlags": {
+						"type": "object"
+					},
+					"attachments": {
+						"type": "array"
+					},
+					"contactEmail": {
+						"type": "string"
+					},
+					"notes": {
+						"type": "string"
+					},
+					"field01": {
+						"type": "integer"
+					},
+					"field02": {
+						"type": "string"
+					},
+					"field03": {
+						"type": "boolean"
+					},
+					"field04": {
+						"type": "object"
+					},
+					"field05": {
+						"type": "integer"
+					},
+					"field06": {
+						"type": "string"
+					},
+					"field07": {
+						"type": "boolean"
+					},
+					"field08": {
+						"type": "object"
+					},
+					"field09": {
+						"type": "integer"
+					},
+					"field10": {
+						"type": "string"
+					},
+					"field11": {
+						"type": "boolean"
+					},
+					"field12": {
+						"type": "object"
+					},
+					"field13": {
+						"type": "integer"
+					},
+					"field14": {
+						"type": "string"
+					},
+					"field15": {
+						"type": "boolean"
+					},
+					"field16": {
+						"type": "object"
+					},
+					"field17": {
+						"type": "integer"
+					},
+					"field18": {
+						"type": "string"
+					},
+					"field19": {
+						"type": "boolean"
+					},
+					"field20": {
+						"type": "object"
+					},
+					"field21": {
+						"type": "integer"
+					},
+					"field22": {
+						"type": "string"
+					},
+					"field23": {
+						"type": "boolean"
+					},
+					"field24": {
+						"type": "object"
+					},
+					"field25": {
+						"type": "integer"
+					},
+					"field26": {
+						"type": "string"
+					},
+					"field27": {
+						"type": "boolean"
+					},
+					"field28": {
+						"type": "object"
+					},
+					"field29": {
+						"type": "integer"
+					},
+					"field30": {
+						"type": "string"
+					},
+					"field31": {
+						"type": "boolean"
+					},
+					"field32": {
+						"type": "object"
+					},
+					"field33": {
+						"type": "integer"
+					},
+					"field34": {
+						"type": "string"
+					},
+					"field35": {
+						"type": "boolean"
+					},
+					"field36": {
+						"type": "object"
+					},
+					"field37": {
+						"type": "integer"
+					},
+					"field38": {
+						"type": "string"
+					},
+					"field39": {
+						"type": "boolean"
+					},
+					"field40": {
+						"type": "object"
+					},
+					"field41": {
+						"type": "integer"
+					}
+				}
+			},
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"locale": {
+						"type": "string"
+					}
+				}
+			},
+			"output_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"document": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					}
 				}
 			}
-		}
+		},
+		"calls": [
+			{
+				"kind": "model",
+				"n": 1,
+				"lcRunId": "fixture-r4-call-1",
+				"node": "gatherer",
+				"path": ["gatherer"],
+				"step": 1,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":true,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Requirements gathered."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1100,
+					"output_tokens": 180,
+					"total_tokens": 1280,
+					"input_token_details": {
+						"cache_read": 0,
+						"cache_creation": 780
+					}
+				},
+				"sentMs": 40,
+				"firstContentMs": 440,
+				"lastChunkMs": 1540,
+				"endedMs": 1640,
+				"state": "ended",
+				"source": "live"
+			},
+			{
+				"kind": "model",
+				"n": 2,
+				"lcRunId": "fixture-r4-call-2",
+				"node": "writer",
+				"path": ["writer"],
+				"step": 2,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Shared brief: sentence 1 about the candidate's work. Shared brief: sentence 2 about the candidate's work. Shared brief: sentence 3 about the candidate's work. Shared brief: sentence 4 about the candidate's work. Shared brief: sentence 5 about the candidate's work. Shared brief: sentence 6 about the candidate's work. Shared brief: sentence 7 about the candidate's work. Shared brief: sentence 8 about the candidate's work."
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Shared brief: sentence 1 about the candidate's work. Shared brief: sentence 2 about the candidate's work. Shared brief: sentence 3 about the candidate's work. Shared brief: sentence 4 about the candidate's work. Shared brief: sentence 5 about the candidate's work. Shared brief: sentence 6 about the candidate's work. Shared brief: sentence 7 about the candidate's work. Shared brief: sentence 8 about the candidate's work."
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":true,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Draft revised."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1700,
+					"output_tokens": 180,
+					"total_tokens": 1880,
+					"input_token_details": {
+						"cache_read": 790,
+						"cache_creation": 0
+					}
+				},
+				"sentMs": 80,
+				"firstContentMs": 480,
+				"lastChunkMs": 1580,
+				"endedMs": 1680,
+				"state": "ended",
+				"source": "live"
+			}
+		]
 	},
 	{
-		"graph": "application",
+		"graph": "large_state",
 		"threadId": "01a2c0de-0000-7000-8000-00000000a11c",
 		"input": {
 			"messages": [
@@ -14697,248 +16295,9 @@
 								"met": true
 							}
 						],
-						"document": "# Cover letter draft\n\nThe candidate leads a platform team of six engineers. Their work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by forty percent, measured at p95.\n\nLatency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews.\n\nThey have not led hiring before, but sat on forty interviews. Their notice period is one month, negotiable. They prefer a hybrid week, three days in the office. References are from their last two managers.\n\nTheir work moved billing to an event-sourced ledger. They wrote the migration plan and ran it over two quarters. Latency on the checkout path dropped by a third. They mentor two juniors and run the weekly design review.\n\nThey mentor two juniors and run the weekly design review. The role asks for Kubernetes, which they used daily at their last job. They have not led hiring before, but sat on forty interviews. Their notice period is two months.\n\nTheir notice period is two months. They prefer a hybrid week, three days in the office. References are from their last two managers.",
-						"eventLog": [
-							{
-								"at": "2026-12-06T12:00:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:01:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:02:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:03:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:04:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:05:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:06:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:07:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:08:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:09:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:10:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:11:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:12:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:13:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:14:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:15:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:16:00Z",
-								"event": "intake"
-							},
-							{
-								"at": "2026-12-06T12:17:00Z",
-								"event": "gather"
-							},
-							{
-								"at": "2026-12-06T12:18:00Z",
-								"event": "draft"
-							},
-							{
-								"at": "2026-12-06T12:19:00Z",
-								"event": "review"
-							},
-							{
-								"at": "2026-12-06T12:20:00Z",
-								"event": "intake"
-							}
-						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": "answer 3"
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": "answer 4"
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": "answer 5"
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": "answer 6"
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": "answer 7"
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": "answer 8"
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": "answer 9"
-							},
-							{
-								"id": "Q10",
-								"question": "question 10?",
-								"answer": "answer 10"
-							},
-							{
-								"id": "Q11",
-								"question": "question 11?",
-								"answer": null
-							},
-							{
-								"id": "Q12",
-								"question": "question 12?",
-								"answer": null
-							},
-							{
-								"id": "Q13",
-								"question": "question 13?",
-								"answer": null
-							}
-						],
 						"company": "Example Corp",
 						"role": "Staff Engineer",
-						"stage": "intake",
-						"run": 5,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-5",
-						"lastError": null,
-						"featureFlags": {
-							"compact": true,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"stage": "intake"
 					},
 					"triggers": []
 				}
@@ -15834,161 +17193,7 @@
 								"event": "gather"
 							}
 						],
-						"questionBank": [
-							{
-								"id": "Q1",
-								"question": "question 1?",
-								"answer": "answer 1"
-							},
-							{
-								"id": "Q2",
-								"question": "question 2?",
-								"answer": "answer 2"
-							},
-							{
-								"id": "Q3",
-								"question": "question 3?",
-								"answer": "answer 3"
-							},
-							{
-								"id": "Q4",
-								"question": "question 4?",
-								"answer": "answer 4"
-							},
-							{
-								"id": "Q5",
-								"question": "question 5?",
-								"answer": "answer 5"
-							},
-							{
-								"id": "Q6",
-								"question": "question 6?",
-								"answer": "answer 6"
-							},
-							{
-								"id": "Q7",
-								"question": "question 7?",
-								"answer": "answer 7"
-							},
-							{
-								"id": "Q8",
-								"question": "question 8?",
-								"answer": "answer 8"
-							},
-							{
-								"id": "Q9",
-								"question": "question 9?",
-								"answer": "answer 9"
-							},
-							{
-								"id": "Q10",
-								"question": "question 10?",
-								"answer": "answer 10"
-							},
-							{
-								"id": "Q11",
-								"question": "question 11?",
-								"answer": null
-							},
-							{
-								"id": "Q12",
-								"question": "question 12?",
-								"answer": null
-							},
-							{
-								"id": "Q13",
-								"question": "question 13?",
-								"answer": null
-							}
-						],
-						"company": "Example Corp",
-						"role": "Staff Engineer",
-						"stage": "gathered",
-						"run": 5,
-						"locale": "locale-0",
-						"timezone": "timezone-0",
-						"currency": "currency-0",
-						"templateVersion": "templateVersion-0",
-						"retryCount": "retryCount-5",
-						"lastError": null,
-						"featureFlags": {
-							"compact": true,
-							"beta": false
-						},
-						"attachments": [],
-						"contactEmail": "contactEmail-0",
-						"notes": "notes-0",
-						"field01": 0,
-						"field02": "value 1",
-						"field03": true,
-						"field04": {
-							"n": 3,
-							"tag": "t3"
-						},
-						"field05": 28,
-						"field06": "value 5",
-						"field07": false,
-						"field08": {
-							"n": 7,
-							"tag": "t7"
-						},
-						"field09": 56,
-						"field10": "value 9",
-						"field11": true,
-						"field12": {
-							"n": 11,
-							"tag": "t11"
-						},
-						"field13": 84,
-						"field14": "value 13",
-						"field15": false,
-						"field16": {
-							"n": 15,
-							"tag": "t15"
-						},
-						"field17": 112,
-						"field18": "value 17",
-						"field19": true,
-						"field20": {
-							"n": 19,
-							"tag": "t19"
-						},
-						"field21": 140,
-						"field22": "value 21",
-						"field23": false,
-						"field24": {
-							"n": 23,
-							"tag": "t23"
-						},
-						"field25": 168,
-						"field26": "value 25",
-						"field27": true,
-						"field28": {
-							"n": 27,
-							"tag": "t27"
-						},
-						"field29": 196,
-						"field30": "value 29",
-						"field31": false,
-						"field32": {
-							"n": 31,
-							"tag": "t31"
-						},
-						"field33": 224,
-						"field34": "value 33",
-						"field35": true,
-						"field36": {
-							"n": 35,
-							"tag": "t35"
-						},
-						"field37": 252,
-						"field38": "value 37",
-						"field39": false,
-						"field40": {
-							"n": 39,
-							"tag": "t39"
-						},
-						"field41": 280
+						"company": "Example Corp"
 					},
 					"triggers": []
 				}
@@ -16650,69 +17855,381 @@
 		"schemas": {
 			"state_schema": {
 				"type": "object",
+				"$defs": {
+					"Requirement": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"text": {
+								"type": "string"
+							},
+							"met": {
+								"type": "boolean"
+							},
+							"weight": {
+								"type": "integer"
+							}
+						},
+						"required": ["text"]
+					}
+				},
 				"properties": {
-					"messages": {},
-					"requirements": {},
-					"document": {},
-					"eventLog": {},
-					"questionBank": {},
-					"company": {},
-					"role": {},
-					"stage": {},
-					"run": {},
-					"locale": {},
-					"timezone": {},
-					"currency": {},
-					"templateVersion": {},
-					"retryCount": {},
-					"lastError": {},
-					"featureFlags": {},
-					"attachments": {},
-					"contactEmail": {},
-					"notes": {},
-					"field01": {},
-					"field02": {},
-					"field03": {},
-					"field04": {},
-					"field05": {},
-					"field06": {},
-					"field07": {},
-					"field08": {},
-					"field09": {},
-					"field10": {},
-					"field11": {},
-					"field12": {},
-					"field13": {},
-					"field14": {},
-					"field15": {},
-					"field16": {},
-					"field17": {},
-					"field18": {},
-					"field19": {},
-					"field20": {},
-					"field21": {},
-					"field22": {},
-					"field23": {},
-					"field24": {},
-					"field25": {},
-					"field26": {},
-					"field27": {},
-					"field28": {},
-					"field29": {},
-					"field30": {},
-					"field31": {},
-					"field32": {},
-					"field33": {},
-					"field34": {},
-					"field35": {},
-					"field36": {},
-					"field37": {},
-					"field38": {},
-					"field39": {},
-					"field40": {},
-					"field41": {}
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					},
+					"document": {
+						"type": "string"
+					},
+					"eventLog": {
+						"type": "array"
+					},
+					"questionBank": {
+						"type": "array"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"run": {
+						"type": "integer"
+					},
+					"locale": {
+						"type": "string"
+					},
+					"timezone": {
+						"type": "string"
+					},
+					"currency": {
+						"type": "string"
+					},
+					"templateVersion": {
+						"type": "string"
+					},
+					"retryCount": {
+						"type": "integer",
+						"description": "Retries so far"
+					},
+					"lastError": {
+						"type": ["string", "null"]
+					},
+					"featureFlags": {
+						"type": "object"
+					},
+					"attachments": {
+						"type": "array"
+					},
+					"contactEmail": {
+						"type": "string"
+					},
+					"notes": {
+						"type": "string"
+					},
+					"field01": {
+						"type": "integer"
+					},
+					"field02": {
+						"type": "string"
+					},
+					"field03": {
+						"type": "boolean"
+					},
+					"field04": {
+						"type": "object"
+					},
+					"field05": {
+						"type": "integer"
+					},
+					"field06": {
+						"type": "string"
+					},
+					"field07": {
+						"type": "boolean"
+					},
+					"field08": {
+						"type": "object"
+					},
+					"field09": {
+						"type": "integer"
+					},
+					"field10": {
+						"type": "string"
+					},
+					"field11": {
+						"type": "boolean"
+					},
+					"field12": {
+						"type": "object"
+					},
+					"field13": {
+						"type": "integer"
+					},
+					"field14": {
+						"type": "string"
+					},
+					"field15": {
+						"type": "boolean"
+					},
+					"field16": {
+						"type": "object"
+					},
+					"field17": {
+						"type": "integer"
+					},
+					"field18": {
+						"type": "string"
+					},
+					"field19": {
+						"type": "boolean"
+					},
+					"field20": {
+						"type": "object"
+					},
+					"field21": {
+						"type": "integer"
+					},
+					"field22": {
+						"type": "string"
+					},
+					"field23": {
+						"type": "boolean"
+					},
+					"field24": {
+						"type": "object"
+					},
+					"field25": {
+						"type": "integer"
+					},
+					"field26": {
+						"type": "string"
+					},
+					"field27": {
+						"type": "boolean"
+					},
+					"field28": {
+						"type": "object"
+					},
+					"field29": {
+						"type": "integer"
+					},
+					"field30": {
+						"type": "string"
+					},
+					"field31": {
+						"type": "boolean"
+					},
+					"field32": {
+						"type": "object"
+					},
+					"field33": {
+						"type": "integer"
+					},
+					"field34": {
+						"type": "string"
+					},
+					"field35": {
+						"type": "boolean"
+					},
+					"field36": {
+						"type": "object"
+					},
+					"field37": {
+						"type": "integer"
+					},
+					"field38": {
+						"type": "string"
+					},
+					"field39": {
+						"type": "boolean"
+					},
+					"field40": {
+						"type": "object"
+					},
+					"field41": {
+						"type": "integer"
+					}
+				}
+			},
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"company": {
+						"type": "string"
+					},
+					"role": {
+						"type": "string"
+					},
+					"locale": {
+						"type": "string"
+					}
+				}
+			},
+			"output_schema": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"title": "Messages"
+					},
+					"document": {
+						"type": "string"
+					},
+					"stage": {
+						"type": "string"
+					},
+					"requirements": {
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/Requirement"
+						},
+						"title": "Requirements"
+					}
 				}
 			}
-		}
+		},
+		"calls": [
+			{
+				"kind": "model",
+				"n": 1,
+				"lcRunId": "fixture-r5-call-1",
+				"node": "gatherer",
+				"path": ["gatherer"],
+				"step": 1,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":true,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Requirements gathered."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1100,
+					"output_tokens": 180,
+					"total_tokens": 1280,
+					"input_token_details": {
+						"cache_read": 0,
+						"cache_creation": 780
+					}
+				},
+				"sentMs": 40,
+				"firstContentMs": 440,
+				"lastChunkMs": 1540,
+				"endedMs": 1640,
+				"state": "ended",
+				"source": "live"
+			},
+			{
+				"kind": "model",
+				"n": 2,
+				"lcRunId": "fixture-r5-call-2",
+				"node": "writer",
+				"path": ["writer"],
+				"step": 2,
+				"model": "claude-sonnet-4-5",
+				"provider": "anthropic",
+				"params": {
+					"model": "claude-sonnet-4-5",
+					"max_tokens": 2048
+				},
+				"context": [
+					{
+						"role": "system",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Rules: sentence 1 about the candidate's work. Rules: sentence 2 about the candidate's work. Rules: sentence 3 about the candidate's work. Rules: sentence 4 about the candidate's work. Rules: sentence 5 about the candidate's work. Rules: sentence 6 about the candidate's work. Rules: sentence 7 about the candidate's work. Rules: sentence 8 about the candidate's work. Rules: sentence 9 about the candidate's work. Rules: sentence 10 about the candidate's work. Rules: sentence 11 about the candidate's work. Rules: sentence 12 about the candidate's work. Rules: sentence 13 about the candidate's work. Rules: sentence 14 about the candidate's work. Rules: sentence 15 about the candidate's work. Rules: sentence 16 about the candidate's work. Rules: sentence 17 about the candidate's work. Rules: sentence 18 about the candidate's work. Rules: sentence 19 about the candidate's work. Rules: sentence 20 about the candidate's work. Rules: sentence 21 about the candidate's work. Rules: sentence 22 about the candidate's work. Rules: sentence 23 about the candidate's work. Rules: sentence 24 about the candidate's work. Rules: sentence 25 about the candidate's work. Rules: sentence 26 about the candidate's work. Rules: sentence 27 about the candidate's work. Rules: sentence 28 about the candidate's work. Rules: sentence 29 about the candidate's work. Rules: sentence 30 about the candidate's work. Rules: sentence 31 about the candidate's work. Rules: sentence 32 about the candidate's work. Rules: sentence 33 about the candidate's work. Rules: sentence 34 about the candidate's work. Rules: sentence 35 about the candidate's work. Rules: sentence 36 about the candidate's work. Rules: sentence 37 about the candidate's work. Rules: sentence 38 about the candidate's work. Rules: sentence 39 about the candidate's work. Rules: sentence 40 about the candidate's work. Rules: sentence 41 about the candidate's work. Rules: sentence 42 about the candidate's work. Rules: sentence 43 about the candidate's work. Rules: sentence 44 about the candidate's work. Rules: sentence 45 about the candidate's work. Rules: sentence 46 about the candidate's work. Rules: sentence 47 about the candidate's work. Rules: sentence 48 about the candidate's work. Rules: sentence 49 about the candidate's work. Rules: sentence 50 about the candidate's work. Rules: sentence 51 about the candidate's work. Rules: sentence 52 about the candidate's work. Rules: sentence 53 about the candidate's work. Rules: sentence 54 about the candidate's work. Rules: sentence 55 about the candidate's work. Rules: sentence 56 about the candidate's work. Rules: sentence 57 about the candidate's work. Rules: sentence 58 about the candidate's work. Rules: sentence 59 about the candidate's work. Rules: sentence 60 about the candidate's work.",
+								"cacheControl": {
+									"type": "ephemeral"
+								}
+							}
+						]
+					},
+					{
+						"role": "user",
+						"parts": [
+							{
+								"type": "text",
+								"text": "Requirements so far: [{\"id\":\"R01\",\"text\":\"requirement 1: 5+ years backend\",\"met\":false,\"weight\":1},{\"id\":\"R02\",\"text\":\"requirement 2: Kubernetes\",\"met\":true,\"weight\":2},{\"id\":\"R03\",\"text\":\"requirement 3: event sourcing\",\"met\":true,\"weight\":3},{\"id\":\"R04\",\"text\":\"requirement 4: mentoring\",\"met\":true,\"weight\":4},{\"id\":\"R05\",\"text\":\"requirement 5: on-call\",\"met\":true,\"weight\":5},{\"id\":\"R06\",\"text\":\"requirement 6: SQL\",\"met\":true,\"weight\":1}]"
+							}
+						]
+					}
+				],
+				"response": {
+					"role": "assistant",
+					"parts": [
+						{
+							"type": "text",
+							"text": "Draft written."
+						}
+					],
+					"stopReason": "end_turn"
+				},
+				"usage": {
+					"input_tokens": 1300,
+					"output_tokens": 180,
+					"total_tokens": 1480,
+					"input_token_details": {
+						"cache_read": 780,
+						"cache_creation": 0
+					}
+				},
+				"sentMs": 80,
+				"firstContentMs": 480,
+				"lastChunkMs": 1580,
+				"endedMs": 1680,
+				"state": "ended",
+				"source": "live"
+			}
+		]
 	}
 ]

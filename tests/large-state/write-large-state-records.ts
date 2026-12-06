@@ -1,15 +1,22 @@
 // Writes the large-state fixture (graph-bench-large-state#D9) into a scratch instance's records, for the verifiers:
-// five runs `application/r1`…`r5` on one thread, their checkpoints, tasks and the graph's schemas. No key, no server.
-// bun tests/large-state/write-application-records.ts --folder <project folder> --home <scratch home>
+// five runs `large_state/r1`…`r5` on one thread, their checkpoints, tasks, model calls and the graph's schemas. No key;
+// the graph's server is a dead local port, never one a real server may hold.
+// bun tests/large-state/write-large-state-records.ts --folder <project folder> --home <scratch home> [--server <url, default http://127.0.0.1:4499>]
 import { parseArgs } from "node:util";
 import { Records } from "../../apps/gbench/src/records";
 import { largeStateRuns } from "../../apps/gbench/src/state/state-fixtures.test-support";
 
 const { values } = parseArgs({
-	options: { folder: { type: "string" }, home: { type: "string" } },
+	options: {
+		folder: { type: "string" },
+		home: { type: "string" },
+		server: { type: "string", default: "http://127.0.0.1:4499" },
+	},
 });
 if (!values.folder || !values.home) {
-	console.error("usage: --folder <project folder> --home <scratch home>");
+	console.error(
+		"usage: --folder <project folder> --home <scratch home> [--server <url>]",
+	);
 	process.exit(2);
 }
 const records = Records.open(values.folder, {
@@ -73,16 +80,26 @@ largeStateRuns().forEach((captured, index) => {
 				});
 		}
 	}
+	for (const call of captured.calls ?? []) records.calls.add(run, call);
 	records.runs.update(run, {
 		endedAt: startedAt.replace(":00.000Z", ":30.000Z"),
 	});
 });
 const first = largeStateRuns()[0];
+if (first)
+	records.graphs.upsert({
+		graphId: first.graph,
+		url: values.server as string,
+		language: "python",
+		state: "cant-reach",
+	});
 if (first?.schemas)
 	records.state.setSchemas(first.graph, {
 		stateSchema: first.schemas.state_schema,
+		inputSchema: first.schemas.input_schema,
+		outputSchema: first.schemas.output_schema,
 	});
 records.close();
 console.log(
-	`wrote application/r1…r5 into ${values.folder}'s records under ${values.home}`,
+	`wrote large_state/r1…r5 into ${values.folder}'s records under ${values.home}`,
 );
