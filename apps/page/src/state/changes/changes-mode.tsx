@@ -29,6 +29,8 @@ export function ChangesMode(props: {
 	run: StateViewRun;
 	filter: string;
 	onOpenDrawer: (drawer: OpenedDrawer) => void;
+	/** opens Thread mode on a channel's log */
+	onOpenLog: (channel: string) => void;
 }) {
 	const { view, run, filter } = props;
 	const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -78,6 +80,11 @@ export function ChangesMode(props: {
 				onToggle={() => toggle(change.channel)}
 				onOpenChannel={() =>
 					props.onOpenDrawer({ kind: "channel", channel: change.channel })
+				}
+				onOpenLog={() => props.onOpenLog(change.channel)}
+				writerStep={step}
+				onOpenStep={(opened) =>
+					props.onOpenDrawer({ kind: "step", step: opened })
 				}
 			/>
 		);

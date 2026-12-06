@@ -76,6 +76,10 @@ export interface PathChange {
 	old: unknown;
 	new: unknown;
 	baseline: ChangeBaseline | null;
+	/** the thread's input step: the root checkpoint the run's input wrote (D3: only it seeds a thread) */
+	inputStep: boolean;
+	/** a subgraph's input checkpoint that only copies its parent's value of the channel */
+	copiesParent: boolean;
 	/** a list's or object's changes item by item; undefined for a scalar (graph-bench-field-fixes-2#D2) */
 	items: ItemChange[] | undefined;
 }
@@ -328,28 +332,35 @@ function runChanges(
 	const tasks = source.tasks(run);
 	const channel = path.split(/[.[]/)[0] ?? path;
 	// a subgraph's steps too: its inner nodes are the writers (V1-1)
-	return orderedCheckpoints(source, run).flatMap(
-		({ checkpoint, stepRef, before, baseline }) => {
-			const old = valueAt(before?.values ?? {}, path);
-			const now = valueAt(checkpoint.values ?? {}, path);
-			const observed = observedChange(old, now);
-			if (!observed) return [];
-			return [
-				{
-					run,
-					turn,
-					stepRef,
-					step: checkpoint.step,
-					writer: writerOf(tasksAt(tasks, checkpoint), channel, checkpoint),
-					change: observed.change,
-					old,
-					new: now,
-					baseline,
-					items: itemChanges(old, now),
-				},
-			];
-		},
-	);
+	const ordered = orderedCheckpoints(source, run);
+	let parentValues = previousTurnEnd(source, run)?.values ?? {};
+	return ordered.flatMap(({ checkpoint, stepRef, before, baseline }) => {
+		const parentBefore = parentValues;
+		if (!checkpoint.namespace) parentValues = checkpoint.values ?? {};
+		const old = valueAt(before?.values ?? {}, path);
+		const now = valueAt(checkpoint.values ?? {}, path);
+		const observed = observedChange(old, now);
+		if (!observed) return [];
+		return [
+			{
+				run,
+				turn,
+				stepRef,
+				step: checkpoint.step,
+				writer: writerOf(tasksAt(tasks, checkpoint), channel, checkpoint),
+				change: observed.change,
+				old,
+				new: now,
+				baseline,
+				inputStep: !checkpoint.namespace && checkpoint.source === INPUT_WRITER,
+				copiesParent:
+					Boolean(checkpoint.namespace) &&
+					checkpoint.source === INPUT_WRITER &&
+					sameValue(now ?? null, valueAt(parentBefore, path) ?? null),
+				items: itemChanges(old, now),
+			},
+		];
+	});
 }
 
 /** Whether a step's tasks wrote no channel (a router): their results hold none (graph-bench-field-fixes#D12). */
@@ -740,7 +751,25 @@ function ranked(source: StateSource, run: RunRef): RankedRun {
 	};
 }
 
+/** Every channel a run or a thread's checkpoints hold, declared ones included: what `--changed` and `--channel` may name. */
+function channelsOf(source: StateSource, at: RunRef | ThreadRef): string[] {
+	const runs = "threadId" in at ? source.runsOfThread(at) : [at];
+	const held = runs.flatMap((run) =>
+		source
+			.checkpoints(run)
+			.flatMap((checkpoint) => Object.keys(checkpoint.values ?? {})),
+	);
+	const declared = (schema(source, at.graphId) ?? []).map(
+		(each) => each.channel,
+	);
+	return [...new Set([...held, ...declared])];
+}
+
 const runAddressOf = (run: RunRef) => `${run.graphId}/${run.name}`;
+
+/** The subgraph node a step address is inside (`state@2/ns:gatherer@input` is `gatherer`); null at the root. */
+const subgraphNodeAt = (stepRef: string) =>
+	[...stepRef.matchAll(/\/ns:([^@/:#]+)/g)].at(-1)?.[1] ?? null;
 
 /** Every write of a channel over a thread's runs, subgraphs' included: the channel's log (graph-bench-large-state US3). */
 function channelLog(
@@ -748,17 +777,20 @@ function channelLog(
 	thread: ThreadRef,
 	channel: string,
 ): ChannelWrite[] {
-	return changed(source, thread, channel).changes.map((write) => ({
-		address: `${runAddressOf(write.run)}/${write.stepRef}`,
-		run: write.run.name,
-		turn: write.turn,
-		step: write.step,
-		writer: write.writer,
-		change: write.change,
-		summary: countedChange(write.old, write.new) ?? write.change,
-		shape: diffShapeOf(write.old, write.new),
-		value: write.new,
-	}));
+	return changed(source, thread, channel)
+		.changes.filter((write) => !write.copiesParent)
+		.map((write) => ({
+			address: `${runAddressOf(write.run)}/${write.stepRef}`,
+			run: write.run.name,
+			turn: write.turn,
+			step: write.step,
+			writer: write.writer ?? subgraphNodeAt(write.stepRef),
+			seed: write.inputStep,
+			change: write.change,
+			summary: countedChange(write.old, write.new) ?? write.change,
+			shape: diffShapeOf(write.old, write.new),
+			value: write.new,
+		}));
 }
 
 /**
@@ -811,6 +843,7 @@ function snapshot(
 
 export const StateReading = {
 	ranked,
+	channelsOf,
 	channelLog,
 	snapshot,
 	steps,

@@ -12,6 +12,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import { closestName } from "../lib/verb-table";
 import { answerOf } from "../lib/verb-answers";
 import {
 	countedChange,
@@ -576,7 +577,7 @@ function stepsAnswer(
 		{
 			kind: "state-steps",
 			address,
-			summary: `${address}: ${steps.length} step${steps.length === 1 ? "" : "s"}${options.node ? ` of ${options.node}` : ""}${changedCount !== undefined ? `, ${changedCount} channel${changedCount === 1 ? "" : "s"} changed` : ""}`,
+			summary: `${address}: ${steps.length} step${steps.length === 1 ? "" : "s"}${options.node ? ` of ${options.node}` : ""}${changedCount !== undefined ? `, ${options.all ? "all " : ""}${changedCount} channel${changedCount === 1 ? "" : "s"} changed` : ""}`,
 			lines,
 			...(changed ? { changed } : {}),
 			...(subgraphChanged?.length ? { subgraphChanged } : {}),
@@ -614,6 +615,33 @@ function stepsAnswer(
 	);
 }
 
+/** An unknown channel refused with the closest name and the channels held (V1-m2, as `--state-schema --channel`). */
+function unknownChannelAnswer(
+	context: AnswerContext,
+	source: StateSource,
+	at: RunRef | ThreadRef,
+	channel: string,
+	retry: (named: string) => string,
+	bounds: StateBounds,
+): VerbAnswer | null {
+	const known = StateReading.channelsOf(source, at);
+	if (known.includes(channel) || known.length === 0) return null;
+	const guess = closestName(channel, known);
+	const address = "threadId" in at ? threadAddress(at) : runAddress(at);
+	return answer(
+		context,
+		{
+			kind: "path-history",
+			address: `${address}/state:${channel}`,
+			summary: `${address}: no channel ${channel}${guess ? `; did you mean ${guess}?` : ""} its channels: ${known.join(", ")}`,
+			lines: [],
+			next: [retry(guess ?? known[0] ?? channel)],
+			exit: EXIT.refused,
+		},
+		bounds,
+	);
+}
+
 /** `--changed <path> [--since turn:N]` on a run or a thread (US2, graph-bench-state#D21). */
 function changedAnswer(
 	context: AnswerContext,
@@ -623,6 +651,15 @@ function changedAnswer(
 	options: { sinceTurn?: number } & StateBounds,
 ): VerbAnswer {
 	const address = "threadId" in at ? threadAddress(at) : runAddress(at);
+	const unknown = unknownChannelAnswer(
+		context,
+		source,
+		at,
+		path.split(/[.[]/)[0] ?? path,
+		(named) => showLine(address, "--changed", named),
+		options,
+	);
+	if (unknown) return unknown;
 	const turns = "threadId" in at ? source.runsOfThread(at).length : 1;
 	// V1-8: a turn the thread does not have is refused, never "not touched since"
 	if (
@@ -934,7 +971,15 @@ function threadAnswer(
 				status: run.status,
 				input,
 				channelsChanged: run.channelsChanged,
-				changes: ranked.changes,
+				changes: ranked.changes.map(
+					({ channel, tier, size, summary, shape }) => ({
+						channel,
+						tier,
+						size,
+						summary,
+						shapeKind: shape.shape,
+					}),
+				),
 				seeding: ranked.seeding,
 				calls: run.calls,
 				tokens: run.tokens,
@@ -987,6 +1032,15 @@ function channelLogAnswer(
 	channel: string,
 	bounds: StateBounds,
 ): VerbAnswer {
+	const unknown = unknownChannelAnswer(
+		context,
+		source,
+		thread,
+		channel,
+		(named) => showLine(threadAddress(thread), "--channel", named),
+		bounds,
+	);
+	if (unknown) return unknown;
 	const address = `${threadAddress(thread)}/state:${channel}`;
 	const writes = StateReading.channelLog(source, thread, channel);
 	const lines = writes.map((write) => {

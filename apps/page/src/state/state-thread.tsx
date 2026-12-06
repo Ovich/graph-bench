@@ -249,7 +249,7 @@ function ChannelLog(props: {
 								{write.address}
 							</code>
 							<span className="st-v">
-								{write.turn === 1 ? `seeded · ${write.summary}` : write.summary}
+								{write.seed ? `seeded · ${write.summary}` : write.summary}
 							</span>
 							<span className="st-acts2">
 								<button

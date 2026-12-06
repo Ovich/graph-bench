@@ -1285,6 +1285,12 @@ export interface ChannelSchemaItem {
 	description: string | null;
 }
 
+/** A ranked change without its values, for a thread's runs. */
+export type SlimRankedChange = Pick<
+	RankedChange,
+	"channel" | "tier" | "size" | "summary"
+> & { shapeKind: DiffShape["shape"] };
+
 /** `thread-runs`: one run on a thread (US9). */
 export interface ThreadRunItem {
 	address: string;
@@ -1293,8 +1299,8 @@ export interface ThreadRunItem {
 	status: string;
 	input: string;
 	channelsChanged: string[];
-	/** the run's changes ranked, as `--state` heads them (graph-bench-large-state#D1, #D4) */
-	changes: RankedChange[];
+	/** the run's changes ranked, slim: no values (`--changed` reads them), so a thread's runs all fit the cap */
+	changes: SlimRankedChange[];
 	/** a thread's first run: the channels it started with; its changes are not counted (graph-bench-large-state#D3) */
 	seeding: Seeding | null;
 	calls: number;
@@ -1480,6 +1486,8 @@ export interface ChannelWrite {
 	turn: number;
 	step: number;
 	writer: string | null;
+	/** the thread's input step: the only write that seeds the thread (graph-bench-large-state#D3) */
+	seed: boolean;
 	change: ChannelChangeKind;
 	/** counted, as `--state` counts it */
 	summary: string;

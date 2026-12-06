@@ -1,6 +1,10 @@
 // One changed channel (large-state US2; prototype #1108 `apRow`): a head with its badge, writer and tier; opened, the
 // change in its shape or the value before and after, synced.
-import type { RankedChange, StateViewChange } from "@graph-bench/contracts";
+import type {
+	RankedChange,
+	StateViewChange,
+	StateViewStep,
+} from "@graph-bench/contracts";
 import { useState } from "react";
 import { BeforeAfter } from "./before-after";
 import { badgeOf, OTHER_TIER_WORDS, shapeWordsOf } from "./changes-ranking";
@@ -21,6 +25,11 @@ export function ChannelChange(props: {
 	open: boolean;
 	onToggle: () => void;
 	onOpenChannel: () => void;
+	/** Thread mode's log of this channel */
+	onOpenLog: () => void;
+	/** the step that last wrote the channel, when one is recorded */
+	writerStep: StateViewStep | undefined;
+	onOpenStep: (step: StateViewStep) => void;
 }) {
 	const { change } = props;
 	const [beforeAfter, setBeforeAfter] = useState(false);
@@ -85,6 +94,24 @@ export function ChannelChange(props: {
 						>
 							details ›
 						</button>
+						<button
+							type="button"
+							className="ch-details"
+							title={`every write of ${change.channel} on this thread`}
+							onClick={props.onOpenLog}
+						>
+							log ›
+						</button>
+						{props.writerStep && (
+							<button
+								type="button"
+								className="ch-details"
+								title="the step that wrote it: checkpoint, next, tasks"
+								onClick={() => props.writerStep && props.onOpenStep(props.writerStep)}
+							>
+								@{props.writerStep.step} ›
+							</button>
+						)}
 					</div>
 					{beforeAfter ? (
 						<BeforeAfter
