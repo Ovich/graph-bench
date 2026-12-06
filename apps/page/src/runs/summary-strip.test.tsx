@@ -1,0 +1,31 @@
+import { expect, test } from "bun:test";
+import type { RunDetail } from "@graph-bench/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SummaryStrip } from "./summary-strip";
+
+const runOf = (threadStatus?: string): RunDetail =>
+	({
+		graphId: "review_js",
+		name: "review",
+		status: "success",
+		threadStatus,
+		startedBy: "graph-bench",
+		byBench: true,
+		startedAt: "2026-12-06T10:00:00.000Z",
+		endedAt: "2026-12-06T10:00:02.000Z",
+		calls: 0,
+	}) as RunDetail;
+
+test("a thread stopped at an interrupt shows the interrupt pill beside the run's status", () => {
+	const markup = renderToStaticMarkup(
+		<SummaryStrip run={runOf("interrupted")} />,
+	);
+	expect(markup).toContain('data-component="interrupt-pill"');
+	expect(markup).toContain('data-component="run-header"');
+});
+
+test("a run that is not interrupted shows no interrupt pill", () => {
+	expect(
+		renderToStaticMarkup(<SummaryStrip run={runOf("idle")} />),
+	).not.toContain("interrupt-pill");
+});
