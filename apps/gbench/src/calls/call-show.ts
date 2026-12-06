@@ -69,6 +69,7 @@ const oneLine = (text: string, most: number): string => {
 	return flat.length > most ? `${flat.slice(0, most - 1)}…` : flat;
 };
 
+/** One line of the trace: a model call or a tool; custom events are the Client's (client/), not the trace's. */
 function rowLine(row: CallRow): string {
 	switch (row.kind) {
 		case "model":
@@ -84,7 +85,7 @@ function rowLine(row: CallRow): string {
 				...(isLiveRow(row) ? ["answering…"] : []),
 				...(row.error ? [`failed: ${oneLine(row.error, PREVIEW_CHARS)}`] : []),
 			].join("  ");
-		case "tool":
+		default:
 			return [
 				"—   ",
 				clockOf(row.sentAt),
@@ -94,14 +95,6 @@ function rowLine(row: CallRow): string {
 				row.error
 					? `failed: ${oneLine(row.error, PREVIEW_CHARS)}`
 					: `→ ${row.preview ?? (isLiveRow(row) ? "running…" : "")}`,
-			].join("  ");
-		case "custom":
-			return [
-				"—   ",
-				clockOf(row.sentAt),
-				pathText(row),
-				`custom ${row.customKind ?? ""}`.trimEnd(),
-				row.preview ?? "",
 			].join("  ");
 	}
 }
@@ -189,14 +182,25 @@ export function runCallsPart(
 	run: RunRow,
 	facts?: RunFacts,
 ): RunCallsPart {
-	const rows = rowsOf(run, readCallsOf(context.records, run), facts);
+	const all = rowsOf(run, readCallsOf(context.records, run), facts);
+	const rows = all.filter((row) => row.kind !== "custom");
+	const customEvents = all
+		.filter((row) => row.kind === "custom")
+		.reduce((sum, row) => sum + (row.events ?? 1), 0);
 	const note = outsideNote(run, rows);
-	if (rows.length === 0) return { ...note, rows };
+	const clientLine = customEvents
+		? [
+				`${plural(customEvents, "custom event")} → ${gbenchLine("show", `${run.graphId}/${run.name}`, "--client")}`,
+			]
+		: [];
+	if (rows.length === 0)
+		return { ...note, lines: [...note.lines, ...clientLine], rows };
 	const target = rows.find(isFailedModelCall) ?? rows.find(isModelCall);
 	return {
 		rows,
 		lines: [
 			countsLine(callCountsOf(context, run)),
+			...clientLine,
 			...readWhileDownLine(context, run),
 			...note.lines,
 			...rows.map((row) => `  ${rowLine(row)}`),
