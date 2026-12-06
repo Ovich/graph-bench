@@ -27,12 +27,6 @@ import { stateReadsOf, stateWritesOf } from "./state-records";
 
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
 export type {
-	CheckpointStateRecord,
-	CustomEventRecord,
-	GraphSchemasRecord,
-	TaskIoRecord,
-} from "./state-records";
-export type {
 	ExperimentEventRecord,
 	ExperimentRecord,
 	VerdictRecord,
@@ -43,6 +37,12 @@ export type {
 	TryRecord,
 	VariantRecord,
 } from "./labs-records";
+export type {
+	CheckpointStateRecord,
+	CustomEventRecord,
+	GraphSchemasRecord,
+	TaskIoRecord,
+} from "./state-records";
 
 /** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
 export class RecordsTooNew extends Error {

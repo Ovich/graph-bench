@@ -9,7 +9,7 @@ import {
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
-import { valueAt } from "./state-paths";
+import { itemStepText, valueAt } from "./state-paths";
 import { StateReading, type StateStep, turnOf } from "./state-reading";
 import type { RunRef, StateSource, ThreadRef } from "./state-source";
 
@@ -52,6 +52,19 @@ function firstLineOf(value: unknown): string {
 	return line.length > FIRST_LINE_CHARS
 		? `${line.slice(0, FIRST_LINE_CHARS)}…`
 		: line;
+}
+
+/** A path's old → new; an appended list as its count and the first line of its last items (graph-bench-state#D5). */
+function changeValuesText(old: unknown, now: unknown, address: string): string {
+	if (Array.isArray(old) && Array.isArray(now) && now.length > old.length) {
+		const appended = now.slice(old.length);
+		const last = appended
+			.slice(-APPENDED_SHOWN)
+			.map((item) => firstLineOf(item))
+			.join(" | ");
+		return `appended ${appended.length} (${old.length} → ${now.length}): ${last}`;
+	}
+	return `${valueText(old, address)} → ${valueText(now, address)}`;
 }
 
 /** The lines of a bounded answer and what was left (graph-bench-state#D20). */
@@ -129,6 +142,7 @@ function changeWords(
 	change: StateStep["changes"][number],
 	address: string,
 ): string[] {
+	const at = `${address}:${change.channel}`;
 	const by = change.writer ? ` by ${change.writer}` : "";
 	const keyed =
 		change.keyedBy === null &&
@@ -137,19 +151,22 @@ function changeWords(
 			? ", by index"
 			: "";
 	if (change.change === "items added" && change.appended.length) {
-		const before =
+		const total =
 			(step.checkpoint.values?.[change.channel] as unknown[] | undefined)
 				?.length ?? 0;
+		const first = total - change.appended.length;
+		const shownFrom = Math.max(0, change.appended.length - APPENDED_SHOWN);
 		return [
-			`${change.channel}: appended ${change.appended.length} (${before - change.appended.length} → ${before})${by}${keyed}`,
+			`${at}  appended ${change.appended.length} (${first} → ${total})${by}${keyed}`,
 			...change.appended
-				.slice(-APPENDED_SHOWN)
-				.map((item) => `    + ${firstLineOf(item)}`),
+				.slice(shownFrom)
+				.map(
+					(item, index) =>
+						`  ${at}${itemStepText(item, first + shownFrom + index, change.keyedBy ?? null)}  + ${firstLineOf(item)}`,
+				),
 		];
 	}
-	return [
-		`${change.channel}: ${change.change} (${change.size} chars)${by}${keyed}  ${address}:${change.channel}`,
-	];
+	return [`${at}  ${change.change} (${change.size} chars)${by}${keyed}`];
 }
 
 /** `show <run> --state [--node <name>]` (US1, US4). */
@@ -188,8 +205,8 @@ function stepsAnswer(
 			? step.tasks
 					.filter((task) => task.node === options.node)
 					.flatMap((task) => [
-						`  read: ${valueText(task.input, `${stepAt}/node:${task.node}:input`)}`,
-						`  wrote: ${valueText(task.result, `${stepAt}/node:${task.node}:result`)}`,
+						`  read: ${valueText(task.input, `${at}/node:${task.node}`)}`,
+						`  wrote: ${valueText(task.result, `${at}/node:${task.node}`)}`,
 					])
 			: [];
 		const task = step.tasks.find((each) => each.node === options.node);
@@ -223,12 +240,17 @@ function stepsAnswer(
 				showLine(at, "--check"),
 				showLine(run.graphId, "--state-schema"),
 			],
-			narrower: showLine(
-				at,
-				"--state",
-				"--node",
-				steps[0]?.nodes[0] ?? "<node>",
-			),
+			// a node's own answer is already the narrowest: its cut names --full alone
+			...(options.node
+				? {}
+				: {
+						narrower: showLine(
+							at,
+							"--state",
+							"--node",
+							steps.find((step) => step.nodes.length)?.nodes[0] ?? "<node>",
+						),
+					}),
 		},
 		options,
 	);
@@ -247,7 +269,7 @@ function changedAnswer(
 	const lines = history.changes.map((change) => {
 		const stepAt = `${runAddress(change.run)}/${change.stepRef}`;
 		return {
-			text: `${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}  ${valueText(change.old, `${stepAt}:${path}`)} → ${valueText(change.new, `${stepAt}:${path}`)}`,
+			text: `${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}  ${changeValuesText(change.old, change.new, `${stepAt}:${path}`)}`,
 			item: {
 				address: `${stepAt}:${path}`,
 				run: runAddress(change.run),
@@ -274,10 +296,10 @@ function changedAnswer(
 			summary,
 			lines,
 			next: [
-				showLine(address, "--state"),
-				...(history.changes[0]
-					? [showLine(`${lines[0]?.item.address}`, "--full")]
+				...(lines.length
+					? [showLine(`${lines.at(-1)?.item.address}`, "--full")]
 					: []),
+				showLine(address, "--state"),
 			],
 		},
 		options,

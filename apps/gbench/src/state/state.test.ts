@@ -33,7 +33,7 @@ describe("state of nested_py", () => {
 		).toBe(true);
 		expect(shown.text).toContain("by intake");
 		expect(shown.text).toMatch(/state@\d+\/ns:refine@\d+/);
-		expect(shown.text).toMatch(/requirements: appended \d+/);
+		expect(shown.text).toMatch(/requirements {2}appended \d+/);
 	});
 
 	test("--changed: every step that touched the list, keyed by id", () => {

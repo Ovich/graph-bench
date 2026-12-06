@@ -78,13 +78,34 @@ function namespaceNodes(namespace: string): string[] {
 		: [];
 }
 
-/** Every checkpoint with its step address and the checkpoint it follows. */
-function orderedCheckpoints(checkpoints: CheckpointState[]) {
+/** The last root checkpoint of the turn before a run's on its thread: what its first checkpoint follows. */
+function previousTurnEnd(
+	source: StateSource,
+	run: RunRef,
+): CheckpointState | undefined {
+	const thread = source.threadOf(run);
+	if (!thread) return undefined;
+	const turns = source.runsOfThread(thread);
+	const at = turns.findIndex((each) => each.name === run.name);
+	const before = at > 0 ? turns[at - 1] : undefined;
+	return before
+		? source
+				.checkpoints(before)
+				.filter((checkpoint) => !checkpoint.namespace)
+				.at(-1)
+		: undefined;
+}
+
+/** Every checkpoint of a run with its step address and the checkpoint it follows, the turn before's included. */
+function orderedCheckpoints(source: StateSource, run: RunRef) {
+	const checkpoints = source.checkpoints(run);
 	let rootStep = -1;
 	const byId = new Map(
 		checkpoints.map((checkpoint) => [checkpoint.checkpointId, checkpoint]),
 	);
 	const lastOfNamespace = new Map<string, CheckpointState>();
+	const previous = previousTurnEnd(source, run);
+	if (previous) lastOfNamespace.set("", previous);
 	return checkpoints.map((checkpoint) => {
 		if (!checkpoint.namespace) rootStep = checkpoint.step;
 		const nested = namespaceNodes(checkpoint.namespace).map(
@@ -129,7 +150,7 @@ function steps(
 	filter: StepFilter = {},
 ): StateStep[] {
 	const tasks = source.tasks(run);
-	return orderedCheckpoints(source.checkpoints(run))
+	return orderedCheckpoints(source, run)
 		.filter(
 			({ checkpoint }) =>
 				filter.namespace === undefined ||
@@ -189,7 +210,7 @@ function runChanges(
 ): PathChange[] {
 	const tasks = source.tasks(run);
 	const channel = path.split(/[.[]/)[0] ?? path;
-	return orderedCheckpoints(source.checkpoints(run))
+	return orderedCheckpoints(source, run)
 		.filter(({ checkpoint }) => !checkpoint.namespace)
 		.flatMap(({ checkpoint, stepRef, before }) => {
 			const old = valueAt(before?.values ?? {}, path);
@@ -255,9 +276,7 @@ const EXCERPT_AROUND = 60;
 /** The first step and path holding `text`. */
 function find(source: StateSource, run: RunRef, text: string): FoundAt | null {
 	const needle = text.toLowerCase();
-	for (const { checkpoint, stepRef } of orderedCheckpoints(
-		source.checkpoints(run),
-	))
+	for (const { checkpoint, stepRef } of orderedCheckpoints(source, run))
 		for (const [path, held] of stringsOf(checkpoint.values ?? {}, "")) {
 			const at = held.toLowerCase().indexOf(needle);
 			if (at < 0) continue;
@@ -281,7 +300,7 @@ function check(
 ): StepMismatch[] | undefined {
 	const schema = source.schemas(run.graphId)?.state_schema;
 	if (!schema || typeof schema !== "object") return undefined;
-	const root = orderedCheckpoints(source.checkpoints(run)).filter(
+	const root = orderedCheckpoints(source, run).filter(
 		({ checkpoint }) => !checkpoint.namespace,
 	);
 	const checked = allSteps ? root : root.slice(-1);
