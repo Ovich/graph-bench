@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { isPageKey } from "../lib/page-key";
 
-/** Which keyboard place is open: `g` the graph switcher, `/` the address field (see-graph#D27); the key itself pauses following (D4). */
+/** Which keyboard place is open: `g` the graph switcher, `/` the address field (see-graph#D27). */
 export function useOpenedPlace(): {
 	place: "graphs" | "address" | null;
 	close: () => void;

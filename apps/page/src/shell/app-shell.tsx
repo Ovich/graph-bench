@@ -58,7 +58,7 @@ export function AppShell() {
 		placeAtLoad?.address,
 	);
 	const experiments = useExperimentList(liveSeq);
-	const labPlace = labPlaceShown(page.shown, page.following);
+	const labPlace = labPlaceShown(page.shown);
 	const graphPlace =
 		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
 	const [tool, setTool] = usePageTool(placeAtLoad?.tool);
@@ -67,7 +67,6 @@ export function AppShell() {
 		graphs,
 		lastState,
 		liveSeq,
-		following: page.following,
 		tool,
 		setTool,
 		show,
@@ -87,11 +86,11 @@ export function AppShell() {
 	};
 	const projectName = lastState?.project.name ?? "";
 	const opened = useOpenedPlace();
-	// Back and Forward move through the person's moves; following and the page's own moves replace the entry (D36).
+	// Back and Forward move through the person's moves (D36).
 	useBrowserHistory<HistoryPlace>(
 		{ address: page.shown, tool },
 		historyKeyOf,
-		!page.following,
+		true,
 		(place) => {
 			if (place.address) restore(place.address);
 			setTool(place.tool);
@@ -129,7 +128,6 @@ export function AppShell() {
 						/>
 					)
 				}
-				following={page.following}
 				onOpenAddress={opened.openAddress}
 				addressField={
 					opened.place === "address" ? (
@@ -185,7 +183,6 @@ export function AppShell() {
 						experimentId={labPlace.experiment}
 						labName={labPlace.lab || undefined}
 						liveSeq={liveSeq}
-						following={page.following}
 						round={labPlace.round}
 						onRound={(round) =>
 							show({
@@ -203,7 +200,6 @@ export function AppShell() {
 						graphId={graphPlace.graphId}
 						shown={shown}
 						liveSeq={liveSeq}
-						following={page.following}
 						tool={tool}
 						onOpenLab={openLab}
 						onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
@@ -249,13 +245,9 @@ function firstPlaceOf(list: ExperimentList): LabPlace {
 		: { lab: list.labsOutside[0] ?? "" };
 }
 
-/** The Experiments screen's place; the round the person opened is kept only while paused, following showing the newest (v2-F11). */
-function labPlaceShown(
-	shown: PageAddress | undefined,
-	following: boolean,
-): LabPlace | undefined {
-	if (!shown || !isLabPlace(shown)) return undefined;
-	return following ? { lab: shown.lab, experiment: shown.experiment } : shown;
+/** The Experiments screen's place; the round the person opened shows until the next act moves the page (v2-F11). */
+function labPlaceShown(shown: PageAddress | undefined): LabPlace | undefined {
+	return shown && isLabPlace(shown) ? shown : undefined;
 }
 
 /** The footer sums the servers: all up, or how many are not (v2-F14, prototype p-states 3). */
@@ -301,7 +293,6 @@ function TopBar(props: {
 	/** The bench no longer answers: a grey dot, "disconnected" in the follow slot (experience-fixes#D15). */
 	disconnected: boolean;
 	address: string;
-	following: boolean;
 	/** The `/` field, in place of the address while it is open. */
 	addressField?: ReactNode;
 	onOpenAddress: () => void;
@@ -387,12 +378,10 @@ function TopBar(props: {
 				</div>
 			)}
 			<div
-				className={
-					props.following && !props.disconnected ? "follow on" : "follow"
-				}
+				className={props.disconnected ? "follow" : "follow on"}
 				data-testid="follow-state"
 			>
-				{followWordsOf(props.following, props.disconnected)}
+				{props.disconnected ? "disconnected" : "following"}
 			</div>
 			<button
 				type="button"
@@ -404,7 +393,6 @@ function TopBar(props: {
 						: "switch to dark theme"
 				}
 				data-testid="theme-toggle"
-				data-keeps-following
 				onClick={(event) => {
 					props.onToggleTheme();
 					releaseFocusAfterPointer(event);
@@ -414,12 +402,6 @@ function TopBar(props: {
 			</button>
 		</header>
 	);
-}
-
-/** The follow slot: the view's own state, apart from the experiment's "paused by you" (experience-fixes#D14, #D15). */
-function followWordsOf(following: boolean, disconnected: boolean): string {
-	if (disconnected) return "disconnected";
-	return following ? "following" : "view held · f to follow";
 }
 
 export function Sidebar(props: {

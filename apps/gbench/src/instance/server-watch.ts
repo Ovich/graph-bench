@@ -55,7 +55,8 @@ export function startServerWatch(
 			discovery
 				.check(url)
 				.then((reachability) => {
-					if (reachability.kind !== "up") return;
+					// a miss still counted up (hysteresis) is no answer
+					if (reachability.kind !== "up" || reachability.misses) return;
 					on.serverAnswered();
 					return Runs.observe(context, url);
 				})

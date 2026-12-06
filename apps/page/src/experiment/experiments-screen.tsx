@@ -30,8 +30,6 @@ export interface ExperimentsScreenProps {
 	/** A lab outside any experiment picked. */
 	labName?: string;
 	liveSeq: number;
-	/** Following opens the newest round (PD §3.7). */
-	following: boolean;
 	round?: ExperimentRoundRef;
 	onRound: (round: ExperimentRoundRef) => void;
 	onPick: (pick: ExperimentsPick) => void;
@@ -75,7 +73,6 @@ export function ExperimentsScreen(props: ExperimentsScreenProps) {
 			<LabsScreen
 				labName={labName}
 				liveSeq={props.liveSeq}
-				following={props.following}
 				round={props.round}
 				onRound={props.onRound}
 				onPickLab={(lab) => props.onPick({ lab })}
@@ -136,8 +133,7 @@ function ExperimentView(
 	const rounds = roundsOf(experiment);
 	const newest = [...rounds].sort((a, b) => (a.at < b.at ? -1 : 1)).at(-1);
 	const opened =
-		(!props.following &&
-			props.round &&
+		(props.round &&
 			rounds.find(
 				(round) =>
 					experimentRoundKeyOf(round) ===

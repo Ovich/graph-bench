@@ -25,7 +25,6 @@ export function useShownGraph(options: {
 	graphs: GraphState[];
 	lastState: InstanceState | null;
 	liveSeq: number;
-	following: boolean;
 	tool: PageTool;
 	setTool: (tool: PageTool) => void;
 	show: (address: PageAddress) => void;
@@ -72,12 +71,6 @@ export function useShownGraph(options: {
 	}, [graphId, shownRun?.name]);
 	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
 	const failedCalls = calls.rows.filter(isFailedModelCall).length;
-	// A paused page keeps the run it shows: a new run of its graph never takes its place until `f` (V4-1, sprint 2 D28).
-	// biome-ignore lint/correctness/useExhaustiveDependencies: only a pause, or a run first shown while paused, pins it.
-	useEffect(() => {
-		if (!options.following && place && !place.run && shownRun)
-			show({ graphId: shownRun.graphId, run: shownRun.name });
-	}, [options.following, place, shownRun?.name]);
 	const pickableRuns = place ? view.runs : [];
 	// The place's run is still being read: a named run not yet answered, or the graph's runs not yet listed (experience-fixes#D13).
 	const runReading =

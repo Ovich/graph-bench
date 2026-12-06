@@ -22,7 +22,6 @@ export interface LabsScreenProps {
 	labName?: string;
 	liveSeq: number;
 	/** Following opens the newest round (PD §3.7). */
-	following: boolean;
 	/** The round opened; none: the newest. */
 	round?: Pick<LabRound, "variant" | "round">;
 	onRound: (round: Pick<LabRound, "variant" | "round">) => void;
@@ -77,13 +76,11 @@ export function LabsScreen(props: LabsScreenProps) {
 	const lab = reading.value;
 	const newest = lab.rounds[lab.rounds.length - 1];
 	const opened =
-		(!props.following &&
-			lab.rounds.find(
-				(round) =>
-					round.variant === props.round?.variant &&
-					round.round === props.round.round,
-			)) ||
-		newest;
+		lab.rounds.find(
+			(round) =>
+				round.variant === props.round?.variant &&
+				round.round === props.round.round,
+		) || newest;
 	return (
 		<div className="labs" data-testid="labs-screen">
 			<LabHead

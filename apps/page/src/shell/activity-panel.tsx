@@ -154,7 +154,6 @@ export function ActivityPanel(props: {
 					className="con-toggle"
 					aria-expanded={open}
 					data-testid="activity-toggle"
-					data-keeps-following
 					onClick={() => setOpen((was) => !was)}
 				>
 					<b>Activity</b> <span className="f">{open ? "▾" : "▸"}</span>
@@ -163,8 +162,7 @@ export function ActivityPanel(props: {
 					{open ? countOf(lines.length, "line") : (last?.text ?? "")}
 				</span>
 				<span className="keys" data-testid="key-hints">
-					<kbd>g</kbd> graphs · <kbd>/</kbd> address · <kbd>f</kbd> follow ·{" "}
-					<kbd>a</kbd> activity
+					<kbd>g</kbd> graphs · <kbd>/</kbd> address · <kbd>a</kbd> activity
 				</span>
 			</div>
 			{open && (
