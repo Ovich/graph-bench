@@ -162,16 +162,33 @@ function subgraphInstances(
 	return instances;
 }
 
-/** A run's checkpoints, each once: a checkpoint the history repeats (same id and namespace) counts once, so a write shows once. */
+/**
+ * A run's checkpoints, each once and in step order (field-017#D15). A checkpoint the history repeats (same id and
+ * namespace) counts once; so does a root checkpoint the history gives again under another id, a run's root steps being
+ * its own. The records hold them as received, the stream's then the history's: the root checkpoints are put in step
+ * order, each with the subgraph checkpoints that followed it.
+ */
 function checkpointsOnce(source: StateSource, run: RunRef): CheckpointState[] {
 	const seen = new Set<string>();
-	return source
-		.checkpoints(run)
-		.filter(
-			(checkpoint) =>
-				!seen.has(`${checkpoint.namespace}|${checkpoint.checkpointId}`) &&
-				seen.add(`${checkpoint.namespace}|${checkpoint.checkpointId}`),
-		);
+	const rootSteps = new Set<number>();
+	const groups: CheckpointState[][] = [];
+	for (const checkpoint of source.checkpoints(run)) {
+		const key = `${checkpoint.namespace}|${checkpoint.checkpointId}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		if (!checkpoint.namespace) {
+			if (rootSteps.has(checkpoint.step)) continue;
+			rootSteps.add(checkpoint.step);
+			groups.push([checkpoint]);
+		} else if (groups.length === 0) groups.push([checkpoint]);
+		else groups.at(-1)?.push(checkpoint);
+	}
+	const stepOf = (group: CheckpointState[]) =>
+		group[0]?.namespace ? Number.NEGATIVE_INFINITY : (group[0]?.step ?? 0);
+	return groups
+		.map((group, index) => ({ group, index }))
+		.sort((a, b) => stepOf(a.group) - stepOf(b.group) || a.index - b.index)
+		.flatMap(({ group }) => group);
 }
 
 /** A run's tasks, each once (same namespace and task id). */
@@ -835,8 +852,19 @@ function channelLog(
 	thread: ThreadRef,
 	channel: string,
 ): ChannelWrite[] {
+	const written = new Set<string>();
 	return changed(source, thread, channel)
 		.changes.filter((write) => !write.copiesParent && !write.handedBackFrom)
+		.filter((write) => {
+			// the log never lists one write twice (field-017#D15): same run, address, writer and change
+			const key = [
+				write.run.name,
+				write.stepRef,
+				write.writer,
+				write.change,
+			].join("|");
+			return !written.has(key) && written.add(key);
+		})
 		.map((write) => ({
 			address: `${runAddressOf(write.run)}/${write.stepRef}`,
 			run: write.run.name,

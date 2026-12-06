@@ -489,3 +489,79 @@ describe("a subgraph's hand-back is counted once, at its origin (field-017#D15: 
 		expect(shown.text).toContain("handed back from offer_phase");
 	});
 });
+
+describe("JOBAPP's real thread: every write once, in step order (field-017#D15, T7)", () => {
+	const checkpoint = (
+		id: string,
+		namespace: string,
+		step: number,
+		source: string,
+		conversation: string[],
+	): CheckpointState => ({
+		checkpointId: id,
+		parentId: null,
+		namespace,
+		step,
+		source,
+		next: [],
+		values: { conversation },
+	});
+	const onThread = (name: string) => ({
+		graphId: "g",
+		name,
+		threadId: "t",
+		status: "success",
+		startedAt: "2026-12-06T12:00:00Z",
+		calls: 1,
+		tokens: null,
+		costUsd: null,
+	});
+	const realThread: StateSource = {
+		...rankingSource,
+		runsOfThread: () => ["q1", "q2"].map(onThread),
+		checkpoints: (run) =>
+			run.name === "q1"
+				? [
+						// the stream: the seed, enter, the subgraph's copy and its own write, its hand-back
+						checkpoint("s-1", "", -1, "input", []),
+						checkpoint("s1", "", 1, "loop", ["X"]),
+						checkpoint("n0", "offer_phase:a1", -1, "input", ["X"]),
+						checkpoint("n2", "offer_phase:a1", 2, "loop", ["X", "Y"]),
+						checkpoint("s3", "", 3, "loop", ["X", "Y"]),
+						// the thread's history, root checkpoints again under other ids, its seed opening the second copy
+						checkpoint("h-1", "", -1, "input", []),
+						checkpoint("h1", "", 1, "loop", ["X"]),
+						checkpoint("h3", "", 3, "loop", ["X", "Y"]),
+					]
+				: [
+						// the stream joined late: the inbox step and a later one first, the earlier history after them
+						checkpoint("s1", "", 1, "loop", ["X", "Y", "I"]),
+						checkpoint("s3", "", 3, "loop", ["X", "Y", "I", "J"]),
+						checkpoint("h-1", "", -1, "input", ["X", "Y"]),
+						checkpoint("h1", "", 1, "loop", ["X", "Y", "I"]),
+					],
+		tasks: () => [],
+	};
+	const logOf = () =>
+		(
+			StateAnswers.channelLog(context, realThread, thread, "conversation", {})
+				.data as { items: ChannelWrite[] }
+		).items;
+
+	test("each write is one row: no copy, no hand-back, no second block; the order is the steps'", () => {
+		expect(logOf().map((each) => [each.run, each.address, each.value])).toEqual(
+			[
+				["q1", "g/q1/state@-1", []],
+				["q1", "g/q1/state@1", ["X"]],
+				["q1", "g/q1/state@1/ns:offer_phase@2", ["X", "Y"]],
+				["q2", "g/q2/state@1", ["X", "Y", "I"]],
+				["q2", "g/q2/state@3", ["X", "Y", "I", "J"]],
+			],
+		);
+	});
+
+	test("no address is listed twice", () => {
+		const addresses = logOf().map((each) => each.address);
+		expect(new Set(addresses).size).toBe(addresses.length);
+	});
+});
