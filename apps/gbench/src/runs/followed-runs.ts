@@ -145,6 +145,7 @@ function endingMark(
 		case "pending":
 			return "running";
 		case "success":
+		case "unknown":
 			return whatRemains();
 	}
 }
@@ -312,6 +313,27 @@ export class FollowedRuns {
 		return Number.isNaN(at) || !startedAt || at < Date.parse(startedAt)
 			? this.now().toISOString()
 			: new Date(at).toISOString();
+	}
+
+	/**
+	 * A run recorded running whose end the instance cannot read (it stopped while the run ran; the server is gone or
+	 * does not know the run): settled once as `unknown`, so it never reads running and stopped by turns.
+	 */
+	leaveUnknown(run: FollowedRun): void {
+		this.records.runs.update(run, {
+			status: "unknown",
+			threadStatus: "unknown",
+			endedAt: this.now().toISOString(),
+		});
+		Calls.follow({ records: this.records }, run).end({ status: "unknown" });
+		this.records.activity.add({
+			kind: "event",
+			act: false,
+			graphId: run.graphId,
+			run: run.name,
+			text: `run ${run.graphId}/${run.name} unknown (instance stopped while running)`,
+			mark: endingMark("unknown", () => graphMarkNow(this.records, run)),
+		});
 	}
 
 	/** Writes the run's end when its thread says it ended (R14); false while the thread is busy or can't be read. */

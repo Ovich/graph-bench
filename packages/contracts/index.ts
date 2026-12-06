@@ -159,7 +159,9 @@ export type RunStatus =
 	| "success"
 	| "error"
 	| "interrupted"
-	| "timeout";
+	| "timeout"
+	/** The instance stopped while the run ran, and its server cannot say how it ended: settled once, never toggled. */
+	| "unknown";
 
 export interface RunSummary {
 	graphId: string;
