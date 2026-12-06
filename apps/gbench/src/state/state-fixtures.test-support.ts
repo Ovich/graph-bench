@@ -137,3 +137,62 @@ export function largeStateRuns(): CapturedRun[] {
 		),
 	) as CapturedRun[];
 }
+
+/** A run whose changes span every tier, a subgraph's too (graph-bench-large-state#D1). */
+const checkpointAt = (
+	namespace: string,
+	step: number,
+	values: Record<string, unknown>,
+	source = "loop",
+): CheckpointState => ({
+	checkpointId: `${namespace}#${step}`,
+	parentId: null,
+	namespace,
+	step,
+	source,
+	next: [],
+	values,
+});
+export const rankingSource: StateSource = {
+	checkpoints: () => [
+		checkpointAt("", -1, { question: "q" }, "input"),
+		checkpointAt("sub:abcdef12", 0, { notes: ["a"], scratch: 1 }),
+		checkpointAt("sub:abcdef12", 1, { notes: ["a", "b"], scratch: 2 }),
+		checkpointAt("", 1, {
+			question: "q?",
+			answer: "yes",
+			draft: "a long draft text",
+			scratch: 99,
+			big: "x".repeat(50),
+		}),
+	],
+	tasks: () => [
+		{
+			taskId: "t1",
+			namespace: "",
+			node: "think",
+			step: 1,
+			input: { draft: "" },
+			result: { answer: "yes", draft: "a long draft text" },
+		},
+	],
+	schemas: () => ({
+		state_schema: { properties: {} },
+		input_schema: { properties: { question: {} } },
+		output_schema: { properties: { answer: {} } },
+	}),
+	runsOfThread: () => [
+		{
+			graphId: "g",
+			name: "r1",
+			threadId: "t",
+			status: "success",
+			startedAt: "2026-12-06T12:00:00Z",
+			calls: 1,
+			tokens: null,
+			costUsd: null,
+		},
+	],
+	threadOf: () => ({ graphId: "g", threadId: "t" }),
+	modelCallSteps: () => [{ node: "think", step: 1 }],
+};

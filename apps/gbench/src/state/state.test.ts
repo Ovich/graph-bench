@@ -9,6 +9,7 @@ import { diffShapeOf } from "./state-diff";
 import {
 	type CapturedRun,
 	capturedSource,
+	rankingSource,
 } from "./state-fixtures.test-support";
 import { StateReading } from "./state-reading";
 import type { CheckpointState, RunOnThread, StateSource } from "./state-source";
@@ -436,66 +437,11 @@ describe("a subgraph's input step on a thread's later turn (JOBAPP application/v
 });
 
 describe("ranked readings (graph-bench-large-state#D1–#D3)", () => {
-	const checkpoint = (
-		namespace: string,
-		step: number,
-		values: Record<string, unknown>,
-		source = "loop",
-	): CheckpointState => ({
-		checkpointId: `${namespace}#${step}`,
-		parentId: null,
-		namespace,
-		step,
-		source,
-		next: [],
-		values,
-	});
-	const ranking: StateSource = {
-		checkpoints: () => [
-			checkpoint("", -1, { question: "q" }, "input"),
-			checkpoint("sub:abcdef12", 0, { notes: ["a"], scratch: 1 }),
-			checkpoint("sub:abcdef12", 1, { notes: ["a", "b"], scratch: 2 }),
-			checkpoint("", 1, {
-				question: "q?",
-				answer: "yes",
-				draft: "a long draft text",
-				scratch: 99,
-				big: "x".repeat(50),
-			}),
-		],
-		tasks: () => [
-			{
-				taskId: "t1",
-				namespace: "",
-				node: "think",
-				step: 1,
-				input: { draft: "" },
-				result: { answer: "yes", draft: "a long draft text" },
-			},
-		],
-		schemas: () => ({
-			state_schema: { properties: {} },
-			input_schema: { properties: { question: {} } },
-			output_schema: { properties: { answer: {} } },
-		}),
-		runsOfThread: () => [
-			{
-				graphId: "g",
-				name: "r1",
-				threadId: "t",
-				status: "success",
-				startedAt: "2026-12-06T12:00:00Z",
-				calls: 1,
-				tokens: null,
-				costUsd: null,
-			},
-		],
-		threadOf: () => ({ graphId: "g", threadId: "t" }),
-		modelCallSteps: () => [{ node: "think", step: 1 }],
-	};
-
 	test("tiers: output or model-read first, then input, then the rest as other, by size within; subgraph lines ranked under their node", () => {
-		const read = StateReading.ranked(ranking, { graphId: "g", name: "r1" });
+		const read = StateReading.ranked(rankingSource, {
+			graphId: "g",
+			name: "r1",
+		});
 		expect(read.changes.map((each) => [each.channel, each.tier])).toEqual([
 			["draft", "read"],
 			["answer", "read"],
