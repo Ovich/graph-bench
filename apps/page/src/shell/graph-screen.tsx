@@ -11,6 +11,7 @@ import {
 	SummaryStrip,
 	SummaryStripSkeleton,
 } from "../runs";
+import { StateTool } from "../state";
 import type { PageTool } from "./page-tools";
 import { stateWords } from "./serving-state-words";
 import type { ShownGraph } from "./use-shown-graph";
@@ -55,6 +56,17 @@ export function GraphScreen(props: {
 			{tool !== "graph" && strip}
 			<ShownTool
 				tool={tool}
+				state={
+					shownRun ? (
+						<StateTool
+							graphId={shownRun.graphId}
+							runName={shownRun.name}
+							liveSeq={liveSeq}
+						/>
+					) : (
+						noRunOf("state")
+					)
+				}
 				graph={
 					<GraphTool
 						nodeCalls={props.shown.nodeCalls}
@@ -122,12 +134,15 @@ export function GraphScreen(props: {
 /** The tool chosen (calls#D22). */
 function ShownTool(props: {
 	tool: PageTool;
+	state: ReactNode;
 	graph: ReactNode;
 	calls: ReactNode;
 	cost: ReactNode;
 	cache: ReactNode;
 }) {
 	switch (props.tool) {
+		case "state":
+			return props.state;
 		case "graph":
 			return props.graph;
 		case "calls":

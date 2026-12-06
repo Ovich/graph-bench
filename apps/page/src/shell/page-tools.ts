@@ -1,10 +1,11 @@
-// The page's four tools (calls#D22): their tabs in the top bar, `1`–`4` switch them; following never changes the one chosen.
+// The page's five tools (calls#D22; State first, graph-bench-state#D11): their tabs in the top bar, `1`–`4` switch them; following never changes the one chosen.
 import { useEffect, useState } from "react";
 import { isPageKey } from "../lib/page-key";
 
-export type PageTool = "graph" | "calls" | "cost" | "cache";
+export type PageTool = "state" | "graph" | "calls" | "cost" | "cache";
 
 export const PAGE_TOOLS: readonly { tool: PageTool; label: string }[] = [
+	{ tool: "state", label: "State" },
 	{ tool: "graph", label: "Graph" },
 	{ tool: "calls", label: "Calls" },
 	{ tool: "cost", label: "Cost" },

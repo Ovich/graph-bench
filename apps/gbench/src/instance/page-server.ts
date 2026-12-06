@@ -29,6 +29,7 @@ import {
 	runDetailResponse,
 	runsResponse,
 	stateOf,
+	stateViewResponse,
 	variantContextResponse,
 } from "./read-api";
 import type { InstanceContext } from "./verb-routes";
@@ -159,6 +160,9 @@ export function servePage(options: PageServerOptions) {
 			"/api/runs/:graphId/:run/cost": forPage(
 				(request: Bun.BunRequest<string>) =>
 					costResponse(records, request.params),
+			),
+			"/api/state/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
+				stateViewResponse(records, request.params),
 			),
 			"/api/runs/:graphId/:run/cache": forPage(
 				(request: Bun.BunRequest<string>) =>

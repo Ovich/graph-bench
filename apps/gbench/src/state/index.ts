@@ -5,6 +5,7 @@ import { StateAnswers, type StateBounds } from "./state-answers";
 import { StateReading, type StepFilter } from "./state-reading";
 import { stateSourceOf } from "./state-records";
 import type { RunRef, ThreadRef } from "./state-source";
+import { StateView } from "./state-view";
 
 export type { StateBounds } from "./state-answers";
 export type { RunRef, ThreadRef } from "./state-source";
@@ -35,6 +36,9 @@ export const State = {
 	thread: (context: StateContext, thread: ThreadRef) =>
 		StateReading.thread(stateSourceOf(context), thread),
 	turnOfText,
+	/** The State tool's view of a run and its thread (graph-bench-state#D11); undefined for a run not recorded. */
+	view: (context: StateContext, run: RunRef) =>
+		StateView.of(stateSourceOf(context), run),
 	/** `show`'s state forms (graph-bench-state#D6, #D7): bounded, every line its address. */
 	show: {
 		steps: (

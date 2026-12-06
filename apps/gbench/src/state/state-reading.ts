@@ -30,7 +30,12 @@ export interface StateStep {
 	stepRef: string;
 	checkpoint: CheckpointState;
 	nodes: string[];
-	changes: (ChannelChange & { appended: unknown[] })[];
+	/** each change with the channel's value before the step and after it */
+	changes: (ChannelChange & {
+		appended: unknown[];
+		old: unknown;
+		new: unknown;
+	})[];
 	tasks: TaskState[];
 }
 
@@ -174,6 +179,8 @@ function steps(
 						keyedBy: observed.keyedBy,
 						summary: "",
 						appended: observed.appended,
+						old: prior[channel],
+						new: after[channel],
 					},
 				];
 			});

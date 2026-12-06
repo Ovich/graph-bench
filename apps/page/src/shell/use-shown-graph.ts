@@ -57,6 +57,19 @@ export function useShownGraph(options: {
 		callAtLoad.current = undefined;
 		if (openedCall && tool !== "cache") setTool("calls");
 	}, [openedCall]);
+	// A graph newly shown opens on State when its run's thread has more than one run, on Graph otherwise
+	// (graph-bench-state#D11); the graph the page loaded on keeps the tool the hash names.
+	const toolChosenFor = useRef(graphId);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: decided once per graph, when its run is known.
+	useEffect(() => {
+		if (!graphId || !shownRun || toolChosenFor.current === graphId) return;
+		toolChosenFor.current = graphId;
+		if (openedCall) return;
+		const onThread = view.runs.filter(
+			(run) => run.threadId === shownRun.threadId,
+		).length;
+		setTool(onThread > 1 ? "state" : "graph");
+	}, [graphId, shownRun?.name]);
 	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
 	const failedCalls = calls.rows.filter(isFailedModelCall).length;
 	// A paused page keeps the run it shows: a new run of its graph never takes its place until `f` (V4-1, sprint 2 D28).

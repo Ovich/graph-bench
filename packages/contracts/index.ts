@@ -1258,3 +1258,67 @@ export type StateItemOf<K extends StateAnswerKind> = K extends
 						: K extends "context-diff"
 							? ContextDiffItem
 							: ValueItem;
+
+// ── The State tool's view (graph-bench-state#D11, US10) ───────────────────
+// `GET /api/state/:graphId/:run`: the run's thread, each run's steps as `State.steps` reads them, the channels as
+// `State.schema` declares them and the run's mismatches as `State.check` finds them; the page only draws it.
+
+/** One channel changed at a step, with the value before and after (the page diffs them by JSON path, D4). */
+export interface StateViewChange extends ChannelChange {
+	old: unknown;
+	new: unknown;
+}
+
+/** One finished task at a step: its node and the channels its result wrote (graph-bench-state#D2). */
+export interface StateViewTask {
+	taskId: string;
+	node: string;
+	wrote: string[];
+}
+
+/** One checkpoint's step (graph-bench-state#D18 for its address). */
+export interface StateViewStep {
+	address: string;
+	step: number;
+	/** "" the root; a subgraph's namespace otherwise */
+	namespace: string;
+	source: string | null;
+	nodes: string[];
+	next: string[];
+	checkpointId: string;
+	tasks: StateViewTask[];
+	changes: StateViewChange[];
+}
+
+/** One run of the thread, in turn order. */
+export interface StateViewRun {
+	address: string;
+	run: string;
+	turn: number;
+	status: string;
+	startedAt: string;
+	input: unknown;
+	calls: number;
+	costUsd: number | null;
+	ms: number | null;
+	steps: StateViewStep[];
+	/** each channel the run changed, its value before the run and after it, its last writer */
+	changes: StateViewChange[];
+}
+
+export interface RunStateView {
+	address: string;
+	graphId: string;
+	threadId: string;
+	/** the run asked for */
+	run: string;
+	/** the thread's runs, oldest first; one when the run is alone on its thread */
+	runs: StateViewRun[];
+	channels: ChannelSchemaItem[];
+	/** the declared state schema's raw JSON per channel, for the channel drawer; null when none was read */
+	declared: Record<string, unknown> | null;
+	/** the asked run's last-step mismatches against the declared schema */
+	mismatches: MismatchItem[];
+	/** whether the records hold checkpoint state for the run (runs recorded before it hold none) */
+	hasState: boolean;
+}
