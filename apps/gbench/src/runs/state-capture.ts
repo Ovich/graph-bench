@@ -79,7 +79,7 @@ export class StreamedState {
 			taskId: String(data.id ?? ""),
 			namespace,
 			node: String(data.name ?? "?"),
-			step: this.nextStepOf(namespace) - 1,
+			step: this.nextStepOf(namespace),
 			result: data.result,
 			...(error ? { error } : {}),
 		});
