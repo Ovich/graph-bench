@@ -1096,3 +1096,165 @@ export interface ExperimentAct {
 	act: ExperimentActKind;
 	withYou: boolean;
 }
+
+// ── State answers (graph-bench-state#D7, #D19) ───────────────────────────
+// Every state answer in `--json` has this shape; `items` are the lines the text form prints.
+
+/** The kind of a state answer (graph-bench-state#D19). */
+export type StateAnswerKind =
+	| "state-steps"
+	| "state-step"
+	| "path-history"
+	| "found"
+	| "mismatches"
+	| "channel-schema"
+	| "thread-runs"
+	| "context-diff"
+	| "value";
+
+/** What a bounded answer left out (graph-bench-state#D5, #D20). */
+export interface StateTruncation {
+	path: string;
+	total: number;
+	shown: number;
+}
+
+/** One state answer; `address` per graph-bench-state#D6/#D18, `next` ranked, most likely first. */
+export interface StateAnswer<
+	K extends StateAnswerKind = StateAnswerKind,
+	I = StateItemOf<K>,
+> {
+	address: string;
+	kind: K;
+	summary: string;
+	items: I[];
+	truncated: StateTruncation | null;
+	next: string[];
+}
+
+/** How a channel changed at a step, as observed (graph-bench-state#D2, #D4). */
+export type ChannelChangeKind =
+	| "items added"
+	| "value replaced"
+	| "items changed"
+	| "set";
+
+/** One channel changed at a step. */
+export interface ChannelChange {
+	channel: string;
+	change: ChannelChangeKind;
+	/** characters of the new value's JSON */
+	size: number;
+	/** the task (node) whose result wrote it; null when the server gave none */
+	writer: string | null;
+	/** list diffs keyed by `id`/`key`/`uuid`/`seq`, or by index */
+	keyedBy?: string | null;
+	summary: string;
+}
+
+/** `state-steps` / `state-step`: one checkpoint's step (US1, US4). */
+export interface StateStepItem {
+	address: string;
+	step: number;
+	namespace: string;
+	source: string | null;
+	nodes: string[];
+	changes: ChannelChange[];
+	next: string[];
+	/** `--node`: the task's input and result */
+	input?: unknown;
+	result?: unknown;
+}
+
+/** `path-history`: one step that touched a path (US2). */
+export interface PathChangeItem {
+	address: string;
+	run: string;
+	turn: number;
+	step: number;
+	writer: string | null;
+	change: ChannelChangeKind;
+	old: unknown;
+	new: unknown;
+}
+
+/** `found`: where a text first appeared (US3). */
+export interface FoundItem {
+	address: string;
+	step: number;
+	path: string;
+	excerpt: string;
+}
+
+/** `mismatches`: a value against the declared state schema (US6). */
+export interface MismatchItem {
+	address: string;
+	step: number;
+	path: string;
+	rule: "type" | "enum" | "required";
+	expected: string;
+	actual: string;
+}
+
+/** `channel-schema`: a channel as declared (US7). */
+export interface ChannelSchemaItem {
+	address: string;
+	channel: string;
+	/** the declared type, or "not declared" */
+	type: string;
+	role: "input" | "output" | "input/output" | "internal";
+	description: string | null;
+}
+
+/** `thread-runs`: one run on a thread (US9). */
+export interface ThreadRunItem {
+	address: string;
+	run: string;
+	turn: number;
+	status: string;
+	input: string;
+	channelsChanged: string[];
+	calls: number;
+	tokens: number | null;
+	costUsd: number | null;
+	ms: number | null;
+}
+
+/** `context-diff`: one message added, removed or changed (US5, graph-bench-state#D23). */
+export interface ContextDiffItem {
+	address: string;
+	change: "added" | "removed" | "changed" | "same";
+	index: number;
+	role: string;
+	messageId: string | null;
+	blocks: {
+		change: "added" | "removed" | "changed";
+		type: string;
+		text: string;
+	}[];
+}
+
+/** `value`: one value at an address. */
+export interface ValueItem {
+	address: string;
+	path: string;
+	value: unknown;
+}
+
+export type StateItemOf<K extends StateAnswerKind> = K extends
+	| "state-steps"
+	| "state-step"
+	? StateStepItem
+	: K extends "path-history"
+		? PathChangeItem
+		: K extends "found"
+			? FoundItem
+			: K extends "mismatches"
+				? MismatchItem
+				: K extends "channel-schema"
+					? ChannelSchemaItem
+					: K extends "thread-runs"
+						? ThreadRunItem
+						: K extends "context-diff"
+							? ContextDiffItem
+							: ValueItem;
