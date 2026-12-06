@@ -244,36 +244,25 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
 		await page.getByTestId("tool-tab-cost").click();
 		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
-		await expect(page.getByTestId("follow-state")).toContainText("view held");
 		await expect
 			.poll(hashPlace)
-			.toEqual({ address: { graphId: GRAPH, run: "r2" }, tool: "cost" });
+			.toEqual({ address: { graphId: GRAPH }, tool: "cost" });
 
 		const activityRead = page.waitForResponse("**/api/activity*");
 		await page.reload();
 		await activityRead;
-		// The screen is the hash's place and tool, still held, and stays so once Activity is read.
+		// The screen is the hash's place and tool, and stays so once Activity is read: the old act moves nothing.
 		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
 		await expect(page.getByTestId("tool-tab-cost")).toHaveAttribute(
 			"aria-selected",
 			"true",
 		);
-		await expect(page.getByTestId("follow-state")).toContainText("view held");
+		await expect(page.getByTestId("follow-state")).toHaveText("following");
 		await expect(page.getByTestId("graph-name")).toHaveText(GRAPH);
 		expect(await hashPlace()).toEqual({
-			address: { graphId: GRAPH, run: "r2" },
+			address: { graphId: GRAPH },
 			tool: "cost",
 		});
-
-		// A following page reloads following: on the newest act, the hash moved with it.
-		await page.keyboard.press("f");
-		await expect(page.getByTestId("graph-name")).toHaveText(JUMP_GRAPH);
-		await page.reload();
-		await expect(page.getByTestId("follow-state")).toHaveText("following");
-		await expect(page.getByTestId("graph-name")).toHaveText(JUMP_GRAPH);
-		await expect
-			.poll(hashPlace)
-			.toEqual({ address: { graphId: JUMP_GRAPH, run: "r1" }, tool: "cost" });
 	} finally {
 		gbench("--stop");
 	}

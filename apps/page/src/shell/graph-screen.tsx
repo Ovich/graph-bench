@@ -23,7 +23,6 @@ export function GraphScreen(props: {
 	graphId: string;
 	shown: ShownGraph;
 	liveSeq: number;
-	following: boolean;
 	tool: PageTool;
 	onOpenLab: (lab: string) => void;
 	onOpenCall: (call: string | undefined) => void;
@@ -138,7 +137,6 @@ export function GraphScreen(props: {
 							rowsReading={props.shown.callsReading}
 							opened={calls.opened}
 							openedNumber={props.shown.openedCall}
-							following={props.following}
 							capture={props.shown.serverCapture}
 							onOpenLab={props.onOpenLab}
 							onOpen={props.onOpenCall}

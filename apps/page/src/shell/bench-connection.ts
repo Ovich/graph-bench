@@ -4,6 +4,8 @@ import type { InstanceState } from "@graph-bench/contracts";
 export interface BenchConnection {
 	lastState: InstanceState | null;
 	disconnected: boolean;
+	/** Consecutive polls that got no answer; the page reads disconnected only from `POLLS_MISSED_BEFORE_DISCONNECTED`. */
+	missed: number;
 }
 
 export type StatePollOutcome =
@@ -12,11 +14,14 @@ export type StatePollOutcome =
 	| { kind: "session-ended" };
 
 export const POLL_INTERVAL_MS = 2_000;
-export const POLL_TIMEOUT_MS = 1_500;
+export const POLL_TIMEOUT_MS = 4_000;
+/** One slow or aborted poll is no disconnect: the dot greys only after this many in a row. */
+export const POLLS_MISSED_BEFORE_DISCONNECTED = 3;
 
 export const initialConnection: BenchConnection = {
 	lastState: null,
 	disconnected: false,
+	missed: 0,
 };
 
 /** An unreachable bench keeps what was shown; a fresh answer replaces it. */
@@ -26,9 +31,15 @@ export function connectionAfter(
 ): BenchConnection {
 	switch (outcome.kind) {
 		case "answered":
-			return { lastState: outcome.state, disconnected: false };
-		case "unreachable":
-			return { lastState: previous.lastState, disconnected: true };
+			return { lastState: outcome.state, disconnected: false, missed: 0 };
+		case "unreachable": {
+			const missed = previous.missed + 1;
+			return {
+				lastState: previous.lastState,
+				disconnected: missed >= POLLS_MISSED_BEFORE_DISCONNECTED,
+				missed,
+			};
+		}
 		case "session-ended":
 			return previous;
 	}

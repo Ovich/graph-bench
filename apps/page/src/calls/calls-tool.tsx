@@ -56,7 +56,6 @@ export function CallsTool(props: {
 	opened?: OpenedCall;
 	/** The opened call's address part, `0002`. */
 	openedNumber?: string;
-	following: boolean;
 	/** The capture hook's state in the run's server: what the footer says of calls it cannot see. */
 	capture?: ServerCaptureState;
 	onOpen: (callNumber: string | undefined) => void;
@@ -74,14 +73,13 @@ export function CallsTool(props: {
 	const address = `${props.run.graphId}/${props.run.name}`;
 	const lastSeq = traceRows.at(-1)?.seq;
 
-	// While following, the newest row is kept in view (G2-D4).
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new row is what moves the view.
+	// The page follows: the newest row is kept in view (G2-D4).
 	useEffect(() => {
-		if (props.following && lastSeq !== undefined)
+		if (lastSeq !== undefined)
 			document
 				.getElementById(`call-seq-${lastSeq}`)
 				?.scrollIntoView({ block: "nearest" });
-	}, [props.following, lastSeq]);
+	}, [lastSeq]);
 
 	const toggle = (row: CallRow) => {
 		const number = row.number;

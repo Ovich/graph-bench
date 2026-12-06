@@ -109,7 +109,6 @@ function PauseToggle(props: {
 			}
 			data-testid="pause-toggle"
 			data-component="pause-toggle"
-			data-keeps-following
 			onClick={() => props.onPressed(move)}
 		>
 			{props.paused ? <PlayIcon /> : <PauseIcon />}

@@ -13,9 +13,25 @@ const state: InstanceState = {
 
 test("a bench that stops answering keeps what the page showed, and says it is disconnected", () => {
 	const shown = connectionAfter(initialConnection, { kind: "answered", state });
-	const stopped = connectionAfter(shown, { kind: "unreachable" });
-	expect(stopped).toEqual({ lastState: state, disconnected: true });
+	const once = connectionAfter(shown, { kind: "unreachable" });
+	expect(once.disconnected).toBe(false);
+	const twice = connectionAfter(once, { kind: "unreachable" });
+	const stopped = connectionAfter(twice, { kind: "unreachable" });
+	expect(stopped).toEqual({ lastState: state, disconnected: true, missed: 3 });
 	expect(
 		connectionAfter(stopped, { kind: "answered", state }).disconnected,
 	).toBe(false);
+});
+
+test("aborted polls between answers never toggle the page: a miss, an answer, a miss, an answer stay connected", () => {
+	let connection = connectionAfter(initialConnection, {
+		kind: "answered",
+		state,
+	});
+	for (let i = 0; i < 10; i++) {
+		connection = connectionAfter(connection, { kind: "unreachable" });
+		expect(connection.disconnected).toBe(false);
+		connection = connectionAfter(connection, { kind: "answered", state });
+		expect(connection.disconnected).toBe(false);
+	}
 });

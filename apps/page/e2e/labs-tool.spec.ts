@@ -118,11 +118,10 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		await page.getByTestId("call-lab-link").click();
 		await expect(page.getByTestId("experiment-picker")).toContainText("warm");
 
-		// Back returns to the call, paused; Forward goes to the lab again (D36).
+		// Back returns to the call; Forward goes to the lab again (D36).
 		await page.goBack();
 		await expect(page.getByTestId("call-view")).toBeVisible();
 		await expect(page.getByTestId("address-bar")).toContainText(`${run}/0004`);
-		await expect(page.getByTestId("follow-state")).toContainText("view held");
 		await page.goForward();
 		await expect(page.getByTestId("experiment-picker")).toContainText("warm");
 	} finally {

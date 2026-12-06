@@ -37,8 +37,6 @@ test("research_js run twice: the first names its double write, the second's call
 		await page.goto(opened.data.link);
 		await page.getByTestId("sidebar-graph-research_js").click();
 		await page.getByTestId("tool-tab-cache").click();
-		// The clicks paused the page, which stays on the run it shows (V4-1); `f` follows the bench's runs.
-		await page.keyboard.press("f");
 
 		expect(gbench("run", "research_js", "--input", input).exit).toBe(0);
 		await expect(page.getByTestId("cache-call")).toHaveCount(4, {

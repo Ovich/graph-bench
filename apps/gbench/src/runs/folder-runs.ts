@@ -283,10 +283,31 @@ export class FolderRuns {
 	rejoinRunning(): void {
 		for (const run of this.records.runs.list({ limit: RUNS_SCAN_MAX })) {
 			if (terminal.includes(run.status)) continue;
-			const server = this.connectionOf(run.graphId);
-			if (!server) continue;
-			void this.rejoinOne(server, { ...run, byBench: run.byBench });
+			void this.settleLeftRunning({ ...run, byBench: run.byBench });
 		}
+	}
+
+	/**
+	 * A run recorded running that this instance does not follow (it stopped while the run ran): the server is asked for
+	 * the run once. A final answer is written as the run's end, a run still running is joined, and a server gone or
+	 * not knowing the run leaves it `unknown`, recorded once.
+	 */
+	async settleLeftRunning(
+		run: FollowedRun & { lastEventId?: string },
+	): Promise<void> {
+		const server = this.connectionOf(run.graphId);
+		const held = server
+			? await ServerRuns.get(server, run.threadId, run.runId).catch(
+					() => undefined,
+				)
+			: undefined;
+		if (!server || !held) {
+			// a thread waiting for a person stays as recorded: its server being away does not say how it ends
+			if ("threadStatus" in run && run.threadStatus === "interrupted") return;
+			this.followed.leaveUnknown(run);
+			return;
+		}
+		await this.rejoinOne(server, run);
 	}
 
 	/** A run that ended while the instance was down is closed from its thread; one still running is joined (R23). */

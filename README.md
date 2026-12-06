@@ -83,6 +83,8 @@ Run `gbench` from your LangGraph project's folder. It finds your `langgraph.json
 
 When the `langgraph.json` lives in a parent folder, the command starts with `cd '<folder>'; `.
 
+A `langgraph dev` server is a process tree (a file watcher and the server): stop the whole tree, not one PID, and know that a server under a file watcher may restart on its own state writes (`.langgraph_api/`); the page then reads _reloading_ for those seconds and settles by itself.
+
 **No `langgraph.json`**: add one beside the module that exports your compiled graph, then serve it as above.
 
 JS, `src/graph.ts` exporting `graph` (the compiled `StateGraph`):

@@ -41,16 +41,12 @@ export const isLabPlace = (address: PageAddress): address is LabPlace =>
 	"lab" in address;
 
 export interface PageState {
-	/** Following the bench's own acts, or paused by the person (a click, a key, a scroll). */
-	following: boolean;
 	shown?: PageAddress;
 	marks: Record<string, GraphMark>;
-	/** The newest act read, where `f` goes. */
-	lastAct?: PageAddress;
+	/** The newest Activity row read: a row at or before it is stale (a re-read, a late answer) and does nothing. */
+	lastSeq?: number;
 	/** The graphs whose `new` mark the person has seen: a later `new` for them is no mark (D40 (6), v4-F4). */
 	newSeen: Record<string, true>;
-	/** A lab acted on while the page was paused: the Experiments entry is marked until it is shown (call-labs D35 (5)). */
-	labsMarked?: true;
 	/** The experiments with the person (a stop due, waiting, budget reached): each marks the Experiments entry, shown or not, until a later row of it lifts it (experiments#D21). */
 	experimentsWithYou?: Record<string, true>;
 }
@@ -58,13 +54,11 @@ export interface PageState {
 interface AttentionOutcome {
 	goTo?: PageAddress;
 	mark?: { graphId: string; mark: GraphMark | null };
-	markLabs?: true;
 	withYou?: { experimentId: string; withYou: boolean };
 }
 
-/** Whether the sidebar's Experiments entry is marked: a lab acted on unseen, or an experiment with the person (experiments#D21). */
+/** Whether the sidebar's Experiments entry is marked: an experiment with the person (experiments#D21). */
 export const isExperimentsMarked = (page: PageState): boolean =>
-	page.labsMarked === true ||
 	Object.keys(page.experimentsWithYou ?? {}).length > 0;
 
 /** The experiments with the person after one row of an experiment says whether it is. */
@@ -86,25 +80,22 @@ function actPlaceOf(row: ActivityRow): PageAddress | undefined {
 		: { graphId: row.graphId, run: row.run };
 }
 
-/** An act moves a following page to its graph and run, or its lab; an event, or any row on a paused page, only marks. */
+/** An act moves the page to its graph and run, or its lab; an event only marks. */
 function on(event: ActivityRow, page: PageState): AttentionOutcome {
-	// An experiment's act moves a following page to it; a stop or "with you" marks the Experiments entry (experiments#D21).
+	// An experiment's act moves the page to it; a stop or "with you" marks the Experiments entry (experiments#D21).
 	if (event.experiment !== undefined) {
 		const withYou = {
 			experimentId: event.experiment.id,
 			withYou: event.experiment.withYou,
 		};
-		if (event.act && page.following)
-			return { goTo: experimentPlaceOf(event.experiment.id), withYou };
-		return event.act ? { markLabs: true, withYou } : { withYou };
+		return event.act
+			? { goTo: experimentPlaceOf(event.experiment.id), withYou }
+			: { withYou };
 	}
-	// A lab's act (`lab`, `resend`) on a paused page marks the Experiments entry (call-labs D35 (5)).
-	if (event.lab !== undefined && event.act)
-		return page.following ? { goTo: { lab: event.lab } } : { markLabs: true };
+	if (event.lab !== undefined && event.act) return { goTo: { lab: event.lab } };
 	if (event.graphId === undefined) return {};
 	const graphId = event.graphId;
-	const goTo =
-		event.act && page.following ? { graphId, run: event.run } : undefined;
+	const goTo = event.act ? { graphId, run: event.run } : undefined;
 	if (event.mark === undefined) return goTo ? { goTo } : {};
 	// A row's mark is the graph's whole mark now, its writer having kept the strongest (D4): shown as it comes (v4-F14).
 	const mark =
@@ -123,58 +114,43 @@ function apply(state: PageState, outcome: AttentionOutcome): PageState {
 		else marks[outcome.mark.graphId] = outcome.mark.mark;
 	}
 	const shown = outcome.goTo ?? page.shown;
-	if (shown && isLabPlace(shown)) {
-		const { labsMarked: _seen, ...unmarked } = page;
-		return { ...unmarked, shown, marks };
-	}
-	const labsMarked = outcome.markLabs ?? page.labsMarked;
-	const marked = labsMarked ? { ...page, labsMarked } : page;
+	if (shown && isLabPlace(shown)) return { ...page, shown, marks };
 	if (!shown || marks[shown.graphId] !== "new")
-		return { ...marked, shown, marks };
+		return { ...page, shown, marks };
 	delete marks[shown.graphId];
 	return {
-		...marked,
+		...page,
 		shown,
 		marks,
 		newSeen: { ...page.newSeen, [shown.graphId]: true },
 	};
 }
 
-/** One row read live: its outcome applied, and the newest act kept for `f`. */
+/** One row read live: its outcome applied. A row no newer than the last read is stale and changes nothing. */
 function read(page: PageState, row: ActivityRow): PageState {
-	const read = Attention.apply(page, on(row, page));
-	const lastAct = row.act ? actPlaceOf(row) : undefined;
-	return lastAct ? { ...read, lastAct } : read;
+	if (page.lastSeq !== undefined && row.seq <= page.lastSeq) return page;
+	return { ...Attention.apply(page, on(row, page)), lastSeq: row.seq };
 }
 
-/** The rows from before the page opened: they mark, never move it, one by one; then a following page lands on the newest act (v2-F16). */
+/**
+ * The rows from before the page opened: they mark, never move it, one by one; then a page with no place yet lands on
+ * the newest act (v2-F16). A page that opened at an address (a reload) stays there until a new act moves it.
+ */
 function catchUp(page: PageState, rows: ActivityRow[]): PageState {
 	let state = page;
+	let newest: PageAddress | undefined;
 	for (const row of rows) {
-		const marked = read({ ...state, following: false }, row);
-		state = { ...marked, following: page.following };
+		const place = row.act ? actPlaceOf(row) : undefined;
+		if (place) newest = place;
+		const { goTo: _held, ...marking } = on(row, state);
+		state = {
+			...Attention.apply(state, marking),
+			lastSeq: row.seq,
+		};
 	}
-	return state.following && state.lastAct
-		? apply(state, { goTo: state.lastAct })
-		: state;
+	return !page.shown && newest ? apply(state, { goTo: newest }) : state;
 }
 
-/** A key the person presses: `f` follows again, to the newest act; `a` (Activity) keeps it; any other key pauses, in a field or not (D4, v2-F21). */
-/** Where a key was pressed: on the page, or typed into a field (an input, the run picker) (c1-F16). */
-type KeyPlace = "page" | "field";
-
-function key(page: PageState, pressed: string, place: KeyPlace): PageState {
-	if (pressed === FOLLOW_KEY && place === "page")
-		return apply(
-			{ ...page, following: true },
-			page.lastAct ? { goTo: page.lastAct } : {},
-		);
-	if (pressed === ACTIVITY_KEY && place === "page") return page;
-	return page.following ? { ...page, following: false } : page;
-}
-
-const FOLLOW_KEY = "f";
-/** Activity's key keeps following, as its toggle's click does (experience-fixes#D14, v2-F3). */
+export const Attention = { on, apply, read, catchUp };
+/** Activity's key opens the line (experience-fixes#D14, v2-F3). */
 export const ACTIVITY_KEY = "a";
-
-export const Attention = { on, apply, read, catchUp, key };

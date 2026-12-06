@@ -1,5 +1,7 @@
 /** Refused for less than this since the last answer reads reloading; this long or more, can't reach (plan D12, PD75). */
 export const CANT_REACH_AFTER_MS = 5_000;
+/** Consecutive failed checks (a slow `/ok`, one refused connection) before an up server reads reloading or unhealthy. */
+export const MISSES_BEFORE_DOWN = 3;
 /**
  * The addresses tried while nothing is attached (D23, D40 (4)), each on its own (graph-bench-connect#D25): the JS CLI
  * binds `[::1]` while another server may hold `127.0.0.1`, and `localhost` reaches either.

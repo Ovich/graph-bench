@@ -1,8 +1,9 @@
 // A server's reachability over time (plan D12): one pure step per watch tick, the clock injected.
-import { CANT_REACH_AFTER_MS } from "./consts";
+import { CANT_REACH_AFTER_MS, MISSES_BEFORE_DOWN } from "./consts";
 
 export type Reachability =
-	| { kind: "up"; answeredAt: number }
+	/** `misses`: consecutive failed checks while still counted up (hysteresis, below `MISSES_BEFORE_DOWN`). */
+	| { kind: "up"; answeredAt: number; misses?: number }
 	| { kind: "reloading"; lastAnswerAt: number }
 	| { kind: "cant-reach"; lastAnswerAt: number }
 	| { kind: "unhealthy" }
@@ -34,6 +35,15 @@ export function nextReachability(
 	outcome: ProbeOutcome,
 	now: number,
 ): Reachability {
+	// One slow or refused check is no change: an up server leaves up only after MISSES_BEFORE_DOWN in a row.
+	if (
+		previous.kind === "up" &&
+		(outcome === "silent" || outcome === "unhealthy")
+	) {
+		const misses = (previous.misses ?? 0) + 1;
+		if (misses < MISSES_BEFORE_DOWN)
+			return { kind: "up", answeredAt: previous.answeredAt, misses };
+	}
 	switch (outcome) {
 		case "answered":
 			return { kind: "up", answeredAt: now };
