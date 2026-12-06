@@ -320,6 +320,8 @@ export const runVerb: VerbHandler = async (context, request) => {
 		]);
 	const input = await inputOf(runs, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);
+	const thread = await threadToContinue(runs, context, graphId, request);
+	if (typeof thread !== "string" && thread !== undefined) return thread;
 	const interruptBefore = listOf(request.flags["interrupt-before"]);
 	const interruptAfter = listOf(request.flags["interrupt-after"]);
 	const started = await startAnswered(context, "run", graphId, () =>
@@ -327,6 +329,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 			...(label ? { label } : {}),
 			...(interruptBefore ? { interruptBefore } : {}),
 			...(interruptAfter ? { interruptAfter } : {}),
+			...(thread ? { threadId: thread } : {}),
 		}),
 	);
 	if ("exit" in started) return started;
@@ -352,6 +355,77 @@ export const runVerb: VerbHandler = async (context, request) => {
 		await runs.wait(started, RUN_WAIT_S * 1000),
 	);
 };
+
+/**
+ * `run --thread <thread|run|@last>` (graph-bench-state#D10, #D24): the thread id to run on, undefined without the flag,
+ * or the refusal: an unknown thread, or one waiting on a resume (`next: gbench resume …`).
+ */
+async function threadToContinue(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+	request: VerbRequest,
+): Promise<string | VerbAnswer | undefined> {
+	const typed = request.flags.thread;
+	if (typed === undefined) return undefined;
+	if (typeof typed !== "string" || typed === "")
+		return refused(context, "run", "--thread needs a thread, a run or @last", [
+			gbenchLine("show", graphId),
+		]);
+	const threadId = threadIdOf(runs, context, graphId, typed);
+	if (typeof threadId !== "string") return threadId;
+	const threadRef = `${graphId}/thread:${threadId}`;
+	let interrupt: Awaited<ReturnType<FolderRuns["pendingInterrupt"]>>;
+	try {
+		interrupt = await runs.pendingInterrupt(graphId, threadId);
+	} catch (error) {
+		if (!(error instanceof ServerRefused)) throw error;
+		return refused(
+			context,
+			"run",
+			`no thread ${threadId} on ${graphId}'s server (${error.message})`,
+			[gbenchLine("show", graphId)],
+		);
+	}
+	if (interrupt)
+		return refused(
+			context,
+			"run",
+			`${threadRef} is ${interruptWords(interrupt)}: resume it instead`,
+			[resumeLineOf(threadRef, interrupt)],
+		);
+	return threadId;
+}
+
+/** A thread typed as `@last`, `thread:<id>`, `<graph_id>/thread:<id>`, a run (`r3`, a label, `<graph_id>/r3`) or a bare id. */
+function threadIdOf(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+	typed: string,
+): string | VerbAnswer {
+	if (typed.startsWith("thread:")) return typed.slice("thread:".length);
+	const address = runAddressOf(
+		typed.includes("/") ? typed : `${graphId}/${typed}`,
+	);
+	if (address.kind === "thread") return address.threadId;
+	const knownRun =
+		address.kind === "last" ||
+		(address.kind === "run" &&
+			runs.records.runs.get({ graphId: address.graphId, name: address.run }));
+	// D24: an id the records don't hold is a thread of the graph's server, outside runs' included
+	if (!knownRun) return typed;
+	const run = runOfAddress(
+		runs,
+		context,
+		"run",
+		address.kind === "last"
+			? `${address.graphId ?? graphId}/@last`
+			: `${address.graphId}/${address.run}`,
+	);
+	if ("exit" in run) return run;
+	return runs.records.runs.get(run)?.threadId ?? typed;
+}
 
 /** A start the server refused or never confirmed answers with its exit, never a thrown error (R21, PD33). */
 async function startAnswered(

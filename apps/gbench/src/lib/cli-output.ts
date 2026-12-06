@@ -1,5 +1,5 @@
 // PD42's output rules: `next:` lines runnable as printed in sh and PowerShell; `--json` prints one envelope.
-import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { EXIT, isStateAnswer, type VerbAnswer } from "@graph-bench/contracts";
 import { oneLine, printableText, sendLineAfterDry } from "./command-lines";
 
 export { EXIT } from "@graph-bench/contracts";
@@ -56,6 +56,13 @@ function envelopeText(
 	next: string[],
 	pretty: boolean,
 ): string {
+	// graph-bench-state#D7 (V1-4): a state answer is its own envelope, flat, never nested in `data`
+	if (isStateAnswer(answer.data))
+		return JSON.stringify(
+			{ ...answer.data, next },
+			roundedNumbers,
+			pretty ? 2 : undefined,
+		);
 	const envelope = {
 		kind: answer.kind,
 		address: answer.address,

@@ -1,4 +1,4 @@
-// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21).
+// The records' tables (see-graph#D10, #D18): graphs, servers, runs, tasks, checkpoints, activity, meta; schema 2 adds calls (calls#D10); schema 3 the labs, variants, tries, reads and calls.raw_input (call-labs#D13, #D34); schema 4 the experiments, their events and verdicts, tries.experiment and activity.experiment (experiments#D13, #D21); schema 5 the state: blobs, checkpoint states, task input and result, custom events, graph schemas (graph-bench-state#D1, #D3, #D16).
 export const RECORDS_TABLES = `
 CREATE TABLE IF NOT EXISTS servers (
 	url TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL
@@ -64,6 +64,25 @@ CREATE TABLE IF NOT EXISTS experiment_events (
 CREATE TABLE IF NOT EXISTS verdicts (
 	seq INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, variant TEXT NOT NULL, kind TEXT NOT NULL,
 	what TEXT NOT NULL, by TEXT NOT NULL, agreed_words TEXT, state TEXT NOT NULL, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS state_blobs (hash TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS checkpoint_states (
+	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL, checkpoint_id TEXT NOT NULL,
+	parent_id TEXT, step INTEGER NOT NULL, source TEXT, next TEXT NOT NULL, channels TEXT NOT NULL, created_at TEXT NOT NULL,
+	PRIMARY KEY (graph_id, run_name, checkpoint_id)
+);
+CREATE TABLE IF NOT EXISTS task_io (
+	graph_id TEXT NOT NULL, run_name TEXT NOT NULL, task_id TEXT NOT NULL, namespace TEXT NOT NULL, node TEXT NOT NULL,
+	step INTEGER NOT NULL, input TEXT, result TEXT, error TEXT,
+	PRIMARY KEY (graph_id, run_name, task_id)
+);
+CREATE TABLE IF NOT EXISTS custom_events (
+	seq INTEGER PRIMARY KEY AUTOINCREMENT, graph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL,
+	step INTEGER NOT NULL, value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS graph_schemas (
+	graph_id TEXT PRIMARY KEY, input_schema TEXT, output_schema TEXT, state_schema TEXT, config_schema TEXT,
+	context_schema TEXT, read_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;

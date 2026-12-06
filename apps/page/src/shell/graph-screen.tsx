@@ -1,4 +1,5 @@
 // A graph's screen (see-graph#D27, calls#D22): its state banner, its run's failure and summary, and the tool chosen.
+import { isModelCall } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { CacheTool } from "../cache";
 import { CallsTool } from "../calls";
@@ -10,6 +11,7 @@ import {
 	SummaryStrip,
 	SummaryStripSkeleton,
 } from "../runs";
+import { StateTool } from "../state";
 import type { PageTool } from "./page-tools";
 import { stateWords } from "./serving-state-words";
 import type { ShownGraph } from "./use-shown-graph";
@@ -32,6 +34,10 @@ export function GraphScreen(props: {
 	) : (
 		runReading && <SummaryStripSkeleton />
 	);
+	const onThread = shownRun
+		? props.shown.view.runs.filter((run) => run.threadId === shownRun.threadId)
+				.length
+		: 0;
 	const noRunOf = (shownTool: PageTool) =>
 		runReading ? (
 			<RunReading />
@@ -51,12 +57,27 @@ export function GraphScreen(props: {
 			)}
 			{shownRun && <RunFailedBanner run={shownRun} calls={calls.rows} />}
 			{/* The Graph tool holds the strip in its own right pane, above Tasks (prototype v17). */}
-			{tool !== "graph" && strip}
+			{/* A thread of several runs shows its totals in State, not the run's strip (V2-1, prototype p-threads 1). */}
+			{tool !== "graph" && !(tool === "state" && onThread > 1) && strip}
 			<ShownTool
 				tool={tool}
+				state={
+					shownRun ? (
+						<StateTool
+							graphId={shownRun.graphId}
+							runName={shownRun.name}
+							liveSeq={liveSeq}
+						/>
+					) : (
+						noRunOf("state")
+					)
+				}
 				graph={
 					<GraphTool
 						nodeCalls={props.shown.nodeCalls}
+						callMs={calls.rows.flatMap((row) =>
+							isModelCall(row) && row.tookMs !== undefined ? [row.tookMs] : [],
+						)}
 						served={view.served}
 						structureProblem={view.structureProblem}
 						run={shownRun}
@@ -118,12 +139,15 @@ export function GraphScreen(props: {
 /** The tool chosen (calls#D22). */
 function ShownTool(props: {
 	tool: PageTool;
+	state: ReactNode;
 	graph: ReactNode;
 	calls: ReactNode;
 	cost: ReactNode;
 	cache: ReactNode;
 }) {
 	switch (props.tool) {
+		case "state":
+			return props.state;
 		case "graph":
 			return props.graph;
 		case "calls":

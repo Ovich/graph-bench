@@ -29,6 +29,8 @@ export interface ThreadTask {
 	error?: unknown;
 	interrupts: Array<{ id?: string; value?: unknown }>;
 	path?: unknown[];
+	/** `{channel: value}` as the task wrote it, when the server gives it. */
+	result?: unknown;
 }
 
 /** `/threads/{id}/state` and each entry of its history: a checkpoint's values and what runs next. */
@@ -41,7 +43,7 @@ export interface ThreadState {
 		checkpoint_ns: string;
 		checkpoint_id: string;
 	};
-	parent_checkpoint?: unknown;
+	parent_checkpoint?: { checkpoint_id?: string } | null;
 	metadata: Record<string, unknown>;
 	created_at: string | null;
 }
@@ -168,11 +170,17 @@ async function state(
 async function history(
 	server: ServerConnection,
 	threadId: string,
-	opts: { limit?: number } = {},
+	/** `before`: a checkpoint id; the page of states older than it, newest first. */
+	opts: { limit?: number; before?: string } = {},
 ): Promise<ThreadState[]> {
 	return (await requestJson(server, `${threadPath(threadId)}/history`, {
 		method: "POST",
-		body: opts.limit ? { limit: opts.limit } : {},
+		body: {
+			...(opts.limit ? { limit: opts.limit } : {}),
+			...(opts.before
+				? { before: { configurable: { checkpoint_id: opts.before } } }
+				: {}),
+		},
 	})) as ThreadState[];
 }
 

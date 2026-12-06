@@ -417,7 +417,7 @@ function Sidebar(props: {
 			{servers.length === 0 && (
 				<div className="empty2" data-testid="sidebar-no-graph">
 					no graph attached yet
-					<span className="cmd">gbench attach &lt;url&gt;</span>
+					<span className="cmd">gbench &lt;url&gt;</span>
 					with your graph server's URL
 				</div>
 			)}

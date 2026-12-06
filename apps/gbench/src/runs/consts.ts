@@ -48,3 +48,6 @@ export const SHOW_MAX_DEFAULT = 2_000;
 export const REPLAY_GAP_MS = 250;
 /** The records folder's input skeletons, one per graph (fixes#D7). */
 export const EXAMPLES_DIR = "examples";
+/** A thread's history read whole at a run's end, a page at a time (graph-bench-state#D1). */
+export const HISTORY_PAGE_STATES = 100;
+export const HISTORY_PAGES_MOST = 50;

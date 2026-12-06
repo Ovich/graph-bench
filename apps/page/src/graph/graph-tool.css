@@ -98,6 +98,8 @@
 	font: 11.5px var(--mono);
 }
 .tlh {
+	cursor: pointer;
+	list-style: none;
 	display: flex;
 	align-items: baseline;
 	gap: 8px;
@@ -118,6 +120,34 @@
 	grid-template-columns: 210px 1fr;
 	align-items: center;
 	height: 20px;
+}
+.tlh::-webkit-details-marker {
+	display: none;
+}
+.tlh::before {
+	content: "▸";
+	color: var(--faint);
+}
+.tl[open] > .tlh::before {
+	content: "▾";
+}
+.tasks-axis {
+	height: 16px;
+}
+.tasks-axis .lane {
+	border-bottom: 0;
+}
+.tasks-axis .tick {
+	position: absolute;
+	top: 0;
+	height: auto;
+	background: none;
+	border-radius: 0;
+	padding-left: 3px;
+	border-left: 1px solid var(--line);
+	font: 10px var(--mono);
+	color: var(--faint);
+	white-space: nowrap;
 }
 .tl-row:hover {
 	background: var(--hov);
@@ -155,7 +185,6 @@
 }
 .scrubber input {
 	flex: 1;
-	max-width: 420px;
 	accent-color: var(--acc);
 }
 .scrubber .where {

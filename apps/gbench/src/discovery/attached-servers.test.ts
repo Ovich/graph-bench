@@ -51,6 +51,7 @@ function recordsInMemory(): DiscoveryRecords {
 				servers.delete(url);
 			},
 		},
+		state: { setSchemas: () => undefined },
 		activity: { add: () => 0 },
 	};
 }

@@ -39,6 +39,18 @@ export interface DiscoveryRecords {
 		upsert(row: { url: string; language: string; state: string }): void;
 		remove(url: string): void;
 	};
+	state: {
+		setSchemas(
+			graphId: string,
+			schemas: {
+				inputSchema?: unknown;
+				outputSchema?: unknown;
+				stateSchema?: unknown;
+				configSchema?: unknown;
+				contextSchema?: unknown;
+			},
+		): void;
+	};
 	activity: {
 		add(row: {
 			kind: "verb" | "event";
@@ -288,9 +300,37 @@ export class AttachedServers {
 			});
 		}
 		this.alsoServesByUrl.set(server.url, refused);
+		await this.recordSchemas(
+			found.connection,
+			attachable.map((graph) => graph.graph_id),
+		);
 		// D40 (6) (v4-F1, v3-F11): listed by graph_id, the first listed is the one followed
 		attached.sort((left, right) => (left.graphId < right.graphId ? -1 : 1));
 		return { kind: "attached", server, attached, refused, unsafe };
+	}
+
+	/** Each graph's schemas as its server gives them, into the records (graph-bench-state#D1); one unread is left as it was. */
+	private async recordSchemas(
+		connection: ServerConnection,
+		graphIds: string[],
+	) {
+		await Promise.all(
+			graphIds.map(async (graphId) => {
+				const assistantId = this.assistantByGraph.get(graphId);
+				if (!assistantId) return;
+				const read = await AgentServer.schemas(connection, assistantId).catch(
+					() => undefined,
+				);
+				if (read)
+					this.records.state.setSchemas(graphId, {
+						inputSchema: read.input_schema,
+						outputSchema: read.output_schema,
+						stateSchema: read.state_schema,
+						configSchema: read.config_schema,
+						contextSchema: read.context_schema,
+					});
+			}),
+		);
 	}
 
 	/** Re-point one graph to another server, its history kept (D1). */
@@ -326,6 +366,7 @@ export class AttachedServers {
 			state: "up",
 		};
 		this.records.graphs.upsert(row);
+		await this.recordSchemas(found.connection, [graphId]);
 		if (leftUrl !== undefined && leftUrl !== server.url)
 			this.dropIfEmpty(leftUrl);
 		// D28, D1: a re-point is an attach, its graph an act a following page goes to (v2-F5)

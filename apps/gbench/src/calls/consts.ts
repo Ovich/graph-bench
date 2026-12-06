@@ -13,3 +13,5 @@ export const END_NOT_SEEN = "its end was not seen by the bench";
 export const FRAME_MARGIN_CHARS = 400;
 /** The least of a block's text shown, however many blocks share the cap. */
 export const MIN_BLOCK_CHARS = 80;
+/** The most runs of a graph scanned for a thread's earlier turn (graph-bench-state#D8). */
+export const RUNS_ON_THREAD_MAX = 10_000;

@@ -30,6 +30,8 @@ export function GraphTool(props: {
 	onXray: (xray: GraphXray) => void;
 	/** Each node's calls and tokens, keyed by its drawn id (calls#D36), as calls/ counts them. */
 	nodeCalls: Map<string, NodeCalls>;
+	/** How long each of the run's model calls took, for the timeline's slow-call rule (graph-bench-state#D13). */
+	callMs: number[];
 }) {
 	const { nodeCalls } = props;
 	const moments = useMemo(
@@ -145,7 +147,9 @@ export function GraphTool(props: {
 			{props.run && (
 				<div className="graph-side">
 					{props.summaryStrip}
-					{props.run.tasks.length > 0 && <TaskTimeline run={props.run} />}
+					{props.run.tasks.length > 0 && (
+						<TaskTimeline run={props.run} callMs={props.callMs} />
+					)}
 				</div>
 			)}
 		</div>

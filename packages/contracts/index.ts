@@ -1096,3 +1096,245 @@ export interface ExperimentAct {
 	act: ExperimentActKind;
 	withYou: boolean;
 }
+
+// ── State answers (graph-bench-state#D7, #D19) ───────────────────────────
+// Every state answer in `--json` has this shape; `items` are the lines the text form prints.
+
+/** The kind of a state answer (graph-bench-state#D19). */
+export type StateAnswerKind =
+	| "state-steps"
+	| "state-step"
+	| "path-history"
+	| "found"
+	| "mismatches"
+	| "channel-schema"
+	| "thread-runs"
+	| "context-diff"
+	| "value";
+
+/** What a bounded answer left out (graph-bench-state#D5, #D20). */
+export interface StateTruncation {
+	path: string;
+	total: number;
+	shown: number;
+}
+
+/** One state answer; `address` per graph-bench-state#D6/#D18, `next` ranked, most likely first. */
+export interface StateAnswer<
+	K extends StateAnswerKind = StateAnswerKind,
+	I = StateItemOf<K>,
+> {
+	address: string;
+	kind: K;
+	summary: string;
+	items: I[];
+	truncated: StateTruncation | null;
+	next: string[];
+}
+
+/** How a channel changed at a step, as observed (graph-bench-state#D2, #D4). */
+export type ChannelChangeKind =
+	| "items added"
+	| "value replaced"
+	| "items changed"
+	| "set";
+
+/** One channel changed at a step. */
+export interface ChannelChange {
+	channel: string;
+	change: ChannelChangeKind;
+	/** characters of the new value's JSON */
+	size: number;
+	/** the task (node) whose result wrote it; null when the server gave none */
+	writer: string | null;
+	/** list diffs keyed by `id`/`key`/`uuid`/`seq`, or by index */
+	keyedBy?: string | null;
+	summary: string;
+}
+
+/** `state-steps` / `state-step`: one checkpoint's step (US1, US4). */
+export interface StateStepItem {
+	address: string;
+	step: number;
+	namespace: string;
+	source: string | null;
+	nodes: string[];
+	changes: ChannelChange[];
+	next: string[];
+	/** `--node`: the task's input and result */
+	input?: unknown;
+	result?: unknown;
+}
+
+/** `path-history`: one step that touched a path (US2). */
+export interface PathChangeItem {
+	address: string;
+	run: string;
+	turn: number;
+	step: number;
+	writer: string | null;
+	change: ChannelChangeKind;
+	old: unknown;
+	new: unknown;
+}
+
+/** `found`: where a text first appeared (US3). */
+export interface FoundItem {
+	address: string;
+	step: number;
+	path: string;
+	excerpt: string;
+}
+
+/** `mismatches`: a value against the declared state schema (US6). */
+export interface MismatchItem {
+	address: string;
+	step: number;
+	path: string;
+	rule: "type" | "enum" | "required";
+	expected: string;
+	actual: string;
+}
+
+/** `channel-schema`: a channel as declared (US7). */
+export interface ChannelSchemaItem {
+	address: string;
+	channel: string;
+	/** the declared type, or "not declared" */
+	type: string;
+	role: "input" | "output" | "input/output" | "internal";
+	description: string | null;
+}
+
+/** `thread-runs`: one run on a thread (US9). */
+export interface ThreadRunItem {
+	address: string;
+	run: string;
+	turn: number;
+	status: string;
+	input: string;
+	channelsChanged: string[];
+	calls: number;
+	tokens: number | null;
+	costUsd: number | null;
+	ms: number | null;
+}
+
+/** `context-diff`: one message added, removed or changed (US5, graph-bench-state#D23). */
+export interface ContextDiffItem {
+	address: string;
+	change: "added" | "removed" | "changed" | "same";
+	index: number;
+	role: string;
+	messageId: string | null;
+	blocks: {
+		change: "added" | "removed" | "changed";
+		type: string;
+		text: string;
+	}[];
+}
+
+/** `value`: one value at an address. */
+export interface ValueItem {
+	address: string;
+	path: string;
+	value: unknown;
+}
+
+export type StateItemOf<K extends StateAnswerKind> = K extends
+	| "state-steps"
+	| "state-step"
+	? StateStepItem
+	: K extends "path-history"
+		? PathChangeItem
+		: K extends "found"
+			? FoundItem
+			: K extends "mismatches"
+				? MismatchItem
+				: K extends "channel-schema"
+					? ChannelSchemaItem
+					: K extends "thread-runs"
+						? ThreadRunItem
+						: K extends "context-diff"
+							? ContextDiffItem
+							: ValueItem;
+
+// ── The State tool's view (graph-bench-state#D11, US10) ───────────────────
+// `GET /api/state/:graphId/:run`: the run's thread, each run's steps as `State.steps` reads them, the channels as
+// `State.schema` declares them and the run's mismatches as `State.check` finds them; the page only draws it.
+
+/** One channel changed at a step, with the value before and after (the page diffs them by JSON path, D4). */
+export interface StateViewChange extends ChannelChange {
+	old: unknown;
+	new: unknown;
+	/** the step that wrote it (the root step, for a run's change) */
+	step: number;
+}
+
+/** One finished task at a step: its node and the channels its result wrote (graph-bench-state#D2). */
+export interface StateViewTask {
+	taskId: string;
+	node: string;
+	wrote: string[];
+}
+
+/** One checkpoint's step (graph-bench-state#D18 for its address). */
+export interface StateViewStep {
+	address: string;
+	step: number;
+	/** "" the root; a subgraph's namespace otherwise */
+	namespace: string;
+	source: string | null;
+	nodes: string[];
+	next: string[];
+	checkpointId: string;
+	tasks: StateViewTask[];
+	changes: StateViewChange[];
+}
+
+/** One run of the thread, in turn order. */
+export interface StateViewRun {
+	address: string;
+	run: string;
+	turn: number;
+	status: string;
+	startedAt: string;
+	input: unknown;
+	calls: number;
+	costUsd: number | null;
+	/** the share of its input read from the prompt cache, 0–1; null with no model call */
+	readShare: number | null;
+	ms: number | null;
+	steps: StateViewStep[];
+	/** each channel the run changed, its value before the run and after it, its last writer */
+	changes: StateViewChange[];
+}
+
+export interface RunStateView {
+	address: string;
+	graphId: string;
+	threadId: string;
+	/** the run asked for */
+	run: string;
+	/** the thread's runs, oldest first; one when the run is alone on its thread */
+	runs: StateViewRun[];
+	channels: ChannelSchemaItem[];
+	/** the declared state schema's raw JSON per channel, for the channel drawer; null when none was read */
+	declared: Record<string, unknown> | null;
+	/** the asked run's last-step mismatches against the declared schema */
+	mismatches: MismatchItem[];
+	/** whether the records hold checkpoint state for the run (runs recorded before it hold none) */
+	hasState: boolean;
+}
+
+/** Whether an answer's data is a state answer (graph-bench-state#D7): it is printed as its own flat envelope. */
+export function isStateAnswer(data: unknown): data is StateAnswer {
+	return (
+		!!data &&
+		typeof data === "object" &&
+		"summary" in data &&
+		"items" in data &&
+		Array.isArray((data as { items: unknown }).items) &&
+		"kind" in data
+	);
+}

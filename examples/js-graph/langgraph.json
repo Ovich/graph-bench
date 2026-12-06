@@ -3,7 +3,8 @@
   "graphs": {
     "agent_js": "./src/agent/graph.ts:graph",
     "research_js": "./src/research/graph.ts:graph",
-    "review_js": "./src/review/graph.ts:graph"
+    "review_js": "./src/review/graph.ts:graph",
+    "nested_js": "./src/nested/graph.ts:graph"
   },
   "env": ".env",
   "dependencies": ["."],

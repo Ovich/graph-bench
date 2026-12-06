@@ -15,6 +15,7 @@ import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
 import { Project } from "../project";
 import type { Records, RunRow } from "../records";
+import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,
 	ACTIVITY_TAIL_SIZE,
@@ -67,6 +68,20 @@ export function costResponse(records: Records, params: CallsParams): Response {
 			status: 404,
 		});
 	return Response.json(Cost.ofRun({ records }, run));
+}
+
+/** `GET /api/state/:graphId/:run`: `RunStateView`, the State tool's (graph-bench-state#D11, US10). */
+export function stateViewResponse(
+	records: Records,
+	params: CallsParams,
+): Response {
+	const view = State.view(
+		{ records },
+		{ graphId: params.graphId ?? "", name: params.run ?? "" },
+	);
+	return view
+		? Response.json(view)
+		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
 }
 
 /** `GET /api/runs/:graphId/:run/cache?node=`: `CacheRun` (cost-cache#D19). */
