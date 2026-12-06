@@ -7,6 +7,12 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
+import {
+	Capture,
+	type CaptureState,
+	captureStateText,
+	type RedactionResult,
+} from "../capture";
 import { Cost } from "../cost";
 import { AUTH_ENV, DEFAULT_SERVERS, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
@@ -41,6 +47,8 @@ interface DoctorServer {
 	alsoServes: Array<{ graphId: string; attachedFrom: string }>;
 	/** Graphs attached from this server that it no longer serves, kept with their history (D12). */
 	gone: string[];
+	/** capture-hook#D12, D29: what the capture hooks report for this server, when it is up. */
+	capture?: CaptureState;
 }
 
 export interface DoctorReport {
@@ -51,6 +59,8 @@ export interface DoctorReport {
 	instance: { port: number; running: boolean } | null;
 	/** graph-bench-connect#D5, #D22, V1-3: the project's `langgraph.json`, its checks and command; they never change the exit. */
 	langgraphConfig: DoctorProject | null;
+	/** capture-hook#D12: the hook's own redaction run on a fake key; undefined without a project to run it in. */
+	keyRedacted?: RedactionResult;
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
 	next: string[];
@@ -193,6 +203,7 @@ export async function doctor(
 	]);
 	// The instance's states read after doctor's own checks, so both speak of the same moment.
 	const instanceStates = records?.servers.list() ?? [];
+	const projectConfig = Project.find(folder);
 	const servers = findings.map((finding): DoctorServer => {
 		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
@@ -215,6 +226,15 @@ export async function doctor(
 				.filter((row) => row.url === finding.asked && row.state === "gone")
 				.map((row) => row.graphId),
 			...(differs ? { instanceSays: recorded.state } : {}),
+			...(finding.kind === "up" && projectConfig
+				? {
+						capture: Capture.stateOf(
+							folder,
+							projectConfig.folder,
+							finding.graphs.map((graph) => graph.assistant_id),
+						),
+					}
+				: {}),
 		};
 	});
 	// D40 (1): the exit speaks of the recorded servers, or of the one --url names (R10)
@@ -261,6 +281,9 @@ export async function doctor(
 			? { port: instance.port, running: instance.running }
 			: null,
 		langgraphConfig: project,
+		keyRedacted: projectConfig
+			? await Capture.redactionOf(projectConfig)
+			: undefined,
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
@@ -366,7 +389,21 @@ function serverLines(server: DoctorServer): string {
 			(graph) =>
 				`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
 		),
+		...(server.capture ? [`  ${captureStateText(server.capture)}`] : []),
 	].join("\n");
+}
+
+/** US7: whether the hook's redaction held on the fake key, said plainly. */
+function keyRedactedLine(result: RedactionResult | undefined): string {
+	if (!result) return "key redacted: not tested (no langgraph.json here)";
+	switch (result.kind) {
+		case "held":
+			return "key redacted: yes";
+		case "leaked":
+			return "key redacted: NO, the hook wrote the fake key: turn capture off (gbench capture off)";
+		case "not-run":
+			return `key redacted: not tested (${result.why})`;
+	}
 }
 
 export function doctorText(report: DoctorReport): string {
@@ -378,6 +415,7 @@ export function doctorText(report: DoctorReport): string {
 		...report.servers.map(serverLines),
 		CALLS_NOT_SEEN_LINE,
 		report.auth,
+		keyRedactedLine(report.keyRedacted),
 		report.prices,
 		instanceLine,
 		...projectLines(report.langgraphConfig),

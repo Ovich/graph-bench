@@ -23,6 +23,8 @@ export interface ProjectConfig {
 	unreadable?: string;
 	/** Python's `dependencies`, as the file has it. */
 	dependencies?: unknown;
+	/** `env` as the file has it: a path to an env file, or the variables themselves. */
+	env?: unknown;
 }
 
 const CONFIG_FILE = "langgraph.json";
@@ -106,6 +108,7 @@ function read(configFile: string): ProjectConfig {
 		language,
 		graphs,
 		dependencies: fields.dependencies,
+		env: fields.env,
 	};
 }
 

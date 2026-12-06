@@ -76,6 +76,17 @@ const verbTable: VerbEntry[] = [
 		flags: { url: "text" },
 	},
 	{
+		verb: "capture",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench capture [on|off] [--dry-run] [--yes] [--retention <days>]   exact capture of every model call: its status; on, shown and asked first; off, taking out what on wrote",
+			"  --dry-run   what on would write, and a fake-key call as the hook would store it; nothing written",
+			"  --yes   answer the question: only on the person's word",
+			"  --retention <days>   how long captured calls are kept (default 7)",
+		].join("\n"),
+		flags: { "dry-run": "switch", yes: "switch", retention: "text" },
+	},
+	{
 		verb: "run",
 		exits: [
 			EXIT.done,

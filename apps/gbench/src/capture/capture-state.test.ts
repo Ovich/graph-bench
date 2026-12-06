@@ -1,0 +1,144 @@
+// capture-hook#D12, D29: doctor's capture state from fixture status lines in a capture folder.
+import { expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { captureStateOf, captureStateText } from "./capture-state";
+
+const PROJECT = join(tmpdir(), "a project");
+const ASSISTANT = "assistant-1";
+
+const line = (fields: Record<string, unknown>) =>
+	JSON.stringify({ t: 1, ...fields });
+
+function captureFolderWith(files: Record<number, string[]>): string {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-state-"));
+	for (const [pid, lines] of Object.entries(files))
+		writeFileSync(join(folder, `${pid}.jsonl`), `${lines.join("\n")}\n`);
+	return folder;
+}
+
+const loaded = (pid: number, cwd = PROJECT) =>
+	line({ pid, type: "status", phase: "load", cwd });
+const everyoneAlive = () => true;
+const stateOf = (
+	folder: string,
+	isAlive: (pid: number) => boolean = everyoneAlive,
+) => captureStateOf(folder, PROJECT, [ASSISTANT], isAlive);
+
+test("a call record carrying one of the server's assistant ids is active", () => {
+	const folder = captureFolderWith({
+		10: [
+			loaded(10),
+			line({ pid: 10, type: "start", id: "10-1", assistant_id: ASSISTANT }),
+			line({ pid: 10, type: "request_body", id: "10-1", b64: "e30=" }),
+		],
+	});
+	expect(stateOf(folder)).toEqual({ kind: "active" });
+	expect(captureStateText({ kind: "active" })).toBe("capture active");
+});
+
+test("a load and no call yet is loaded; a call of another graph does not make it active", () => {
+	const only = captureFolderWith({ 11: [loaded(11)] });
+	expect(stateOf(only)).toEqual({ kind: "loaded" });
+	const other = captureFolderWith({
+		12: [
+			loaded(12),
+			line({
+				pid: 12,
+				type: "start",
+				id: "12-1",
+				assistant_id: "someone-else",
+			}),
+		],
+	});
+	expect(stateOf(other)).toEqual({ kind: "loaded" });
+});
+
+test("a bypass line says why; a call beats it", () => {
+	const bypass = line({
+		pid: 13,
+		type: "status",
+		phase: "bypass",
+		reason: "model call through node:http",
+	});
+	expect(stateOf(captureFolderWith({ 13: [loaded(13), bypass] }))).toEqual({
+		kind: "bypass",
+		reason: "model call through node:http",
+	});
+	expect(
+		stateOf(
+			captureFolderWith({
+				14: [
+					loaded(14),
+					bypass,
+					line({ pid: 14, type: "start", id: "14-1", assistant_id: ASSISTANT }),
+				],
+			}),
+		),
+	).toEqual({ kind: "active" });
+});
+
+test("no capture folder, a process of another folder, one that exited or died, or a load that installed nothing: off", () => {
+	expect(stateOf(join(tmpdir(), "gbench-no-such-folder"))).toEqual({
+		kind: "off",
+	});
+	expect(
+		stateOf(
+			captureFolderWith({ 15: [loaded(15, join(tmpdir(), "elsewhere"))] }),
+		),
+	).toEqual({ kind: "off" });
+	const exited = captureFolderWith({
+		16: [
+			loaded(16),
+			line({ pid: 16, type: "status", phase: "exit", calls: 0 }),
+		],
+	});
+	expect(stateOf(exited)).toEqual({ kind: "off" });
+	const died = captureFolderWith({ 17: [loaded(17)] });
+	expect(stateOf(died, () => false)).toEqual({ kind: "off" });
+	const inactive = captureFolderWith({
+		18: [
+			line({
+				pid: 18,
+				type: "status",
+				phase: "load",
+				cwd: PROJECT,
+				inactive: "CI",
+			}),
+		],
+	});
+	expect(stateOf(inactive)).toEqual({ kind: "off" });
+});
+
+test("the Python hook spaces its JSON after colons and commas: its lines are read the same", () => {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-state-"));
+	writeFileSync(
+		join(folder, "22.jsonl"),
+		[
+			`{"t": 1, "pid": 22, "type": "status", "phase": "load", "cwd": ${JSON.stringify(PROJECT)}}`,
+			`{"t": 2, "pid": 22, "type": "start", "id": "22-1", "assistant_id": "${ASSISTANT}"}`,
+		].join("\n"),
+	);
+	expect(stateOf(folder)).toEqual({ kind: "active" });
+});
+
+test("a last line cut short by a dead process does not break the read", () => {
+	const folder = captureFolderWith({ 19: [loaded(19)] });
+	writeFileSync(
+		join(folder, "19.jsonl"),
+		`${loaded(19)}\n{"t":1,"type":"status","pha`,
+	);
+	expect(stateOf(folder)).toEqual({ kind: "loaded" });
+});
+
+test("another process's call in a file of this folder counts with its own pid", () => {
+	const folder = captureFolderWith({
+		20: [loaded(20)],
+		21: [
+			loaded(21),
+			line({ pid: 21, type: "start", id: "21-1", assistant_id: ASSISTANT }),
+		],
+	});
+	expect(stateOf(folder)).toEqual({ kind: "active" });
+});
