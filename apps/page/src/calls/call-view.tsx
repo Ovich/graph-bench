@@ -14,8 +14,9 @@ import {
 } from "@graph-bench/contracts";
 import { Fragment, useState } from "react";
 import { dollarsOf, MISSING, tokensOf } from "../lib/amount-words";
-import { readJson } from "../lib/read-json";
-import { foldedText, foldsText, jsonOf, sameAsOf } from "./block-reading";
+import { JsonViewer } from "../lib/json-viewer";
+import { jsonInText, readJson } from "../lib/read-json";
+import { foldedText, foldsText, sameAsOf } from "./block-reading";
 import "./call-view.css";
 import { localTimeOf } from "../lib/local-time";
 
@@ -318,7 +319,11 @@ export function ContextBlocks(props: {
 				props.diff ? (
 					props.diff(block)
 				) : (
-					<BlockBody text={block.text} sameAs={sameAs.get(block.address)} />
+					<BlockBody
+						address={block.address}
+						text={block.text}
+						sameAs={sameAs.get(block.address)}
+					/>
 				)}
 			</details>
 			{props.prefixEnd?.address === block.address && (
@@ -335,7 +340,7 @@ export function ContextBlocks(props: {
  * A block's text as it reads (US9): "same as <path>" for a repeat until shown, JSON in the page's viewer, a long text
  * folded with "show all".
  */
-function BlockBody(props: { text: string; sameAs?: string }) {
+function BlockBody(props: { address: string; text: string; sameAs?: string }) {
 	const [shown, setShown] = useState(false);
 	if (props.sameAs && !shown)
 		return (
@@ -350,12 +355,12 @@ function BlockBody(props: { text: string; sameAs?: string }) {
 				</button>
 			</p>
 		);
-	const json = jsonOf(props.text);
+	const json = jsonInText(props.text);
 	if (json)
 		return (
 			<div className="blockjson">
-				{json.prefix && <pre>{json.prefix.trimEnd()}</pre>}
-				<JsonShown value={json.value} />
+				{json.prefix && <pre>{json.prefix}</pre>}
+				<JsonViewer value={json.value} path={props.address} />
 			</div>
 		);
 	const folds = foldsText(props.text) && !shown;
@@ -374,11 +379,6 @@ function BlockBody(props: { text: string; sameAs?: string }) {
 			)}
 		</>
 	);
-}
-
-/** JSON in a block, until the page's one JSON viewer lands (large-state#D10): replaced by it. */
-function JsonShown(props: { value: unknown }) {
-	return <pre>{JSON.stringify(props.value, null, 2)}</pre>;
 }
 
 /** Copy ↑: the context up to this block as `{headers, body}`, copied even when not sendable, with its why (D35 (6)). */

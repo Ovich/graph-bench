@@ -214,7 +214,7 @@
 	padding: 2px 0;
 	cursor: pointer;
 }
-.blockjson pre {
+.blockjson {
 	max-height: 520px;
 	overflow: auto;
 }
