@@ -4,15 +4,24 @@ import {
 	type ChangeBaseline,
 	EXIT,
 	type ExitCode,
+	type ItemChange,
 	type RunChannelChange,
 	type StateAnswer,
 	type StateAnswerKind,
+	type SubgraphChannelChange,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
-import { itemStepText, valueAt } from "./state-paths";
 import {
+	countedChange,
+	itemCountText,
+	itemStepsOf,
+	occurrenceKeyOf,
+} from "./state-diff";
+import { valueAt } from "./state-paths";
+import {
+	canonicalStepRef,
 	StateReading,
 	type StateStep,
 	turnOf,
@@ -82,6 +91,30 @@ function changeValuesText(old: unknown, now: unknown, address: string): string {
 	return `${valueText(old, address)} → ${valueText(now, address)}`;
 }
 
+const ITEMS_SHOWN = 3;
+const ITEM_MARK: Record<ItemChange["how"], string> = {
+	added: "+",
+	removed: "-",
+	changed: "~",
+};
+
+/**
+ * A list's or object's changes counted, then the first items, keyed, never the whole value
+ * (graph-bench-field-fixes-2#D2): `2 added, 1 removed: +[id=r1#2] … | -[id=r3] …`.
+ */
+function itemChangesText(items: ItemChange[], isList: boolean): string {
+	const shown = items
+		.slice(0, ITEMS_SHOWN)
+		.map(
+			(item) =>
+				`${ITEM_MARK[item.how]}${item.step}${item.how === "removed" ? "" : ` ${firstLineOf(item.value)}`}`,
+		)
+		.join(" | ");
+	const more =
+		items.length > ITEMS_SHOWN ? ` | … ${items.length - ITEMS_SHOWN} more` : "";
+	return `${itemCountText(items, isList ? "item" : "key")}: ${shown}${more}`;
+}
+
 /** A subgraph's first write against the turn before: ` vs turn N` (graph-bench-field-fixes#D11). */
 const baselineText = (baseline: ChangeBaseline | null) =>
 	baseline ? ` vs turn ${baseline.turn}` : "";
@@ -103,6 +136,46 @@ function channelChangeLines(changed: RunChannelChange[]): string[] {
 			: []),
 	];
 }
+
+/** graph-bench-field-fixes-2#D5: a subgraph's channel lines past this are counted, not listed. */
+const SUBGRAPH_CHANNELS = 20;
+
+const writerRunsText = (writers: SubgraphChannelChange["writers"]) =>
+	writers
+		.map(({ node, runs }) => (runs > 1 ? `${node} ×${runs}` : node))
+		.join(", ");
+
+/**
+ * Per subgraph, a line per channel it changed, indented under the parent node, and whether the parent took it up
+ * (graph-bench-field-fixes-2#D4, #D5): `  offer_phase › requirements: 2 items changed by judge_requirements ×2 →
+ * parent: unchanged`.
+ */
+function subgraphChangeLines(changed: SubgraphChannelChange[]): string[] {
+	const bySubgraph = new Map<string, SubgraphChannelChange[]>();
+	for (const each of changed)
+		bySubgraph.set(each.subgraph, [
+			...(bySubgraph.get(each.subgraph) ?? []),
+			each,
+		]);
+	return [...bySubgraph].flatMap(([subgraph, channels]) => [
+		...channels.slice(0, SUBGRAPH_CHANNELS).map((each) => {
+			const by = each.writers.length
+				? ` by ${writerRunsText(each.writers)}`
+				: "";
+			const parent = each.parent
+				? `${each.parent.summary}${each.parent.writers.length ? ` by ${each.parent.writers.join(", ")}` : ""}`
+				: "unchanged";
+			return `  ${subgraph} › ${each.channel}: ${each.summary}${by} → parent: ${parent}`;
+		}),
+		...(channels.length > SUBGRAPH_CHANNELS
+			? [`  … ${channels.length - SUBGRAPH_CHANNELS} more in ${subgraph}`]
+			: []),
+	]);
+}
+
+/** The node a subgraph runs as in its parent: the last of its node path. */
+const subgraphNodeOf = (subgraph: string) =>
+	(subgraph.split(" › ").at(-1) ?? subgraph).split("#")[0] ?? subgraph;
 
 /** What an answer prints beside its lines (summary, address, next): kept out of the lines' budget (V1-4). */
 const ANSWER_FRAME_CHARS = 1_000;
@@ -145,6 +218,8 @@ interface Built<K extends StateAnswerKind> {
 	exit?: ExitCode;
 	/** `--state`'s head: the run's changes, counted (graph-bench-field-fixes#D2) */
 	changed?: RunChannelChange[];
+	/** `--state`'s head: each channel a subgraph changed (graph-bench-field-fixes-2#D4) */
+	subgraphChanged?: SubgraphChannelChange[];
 	/** `--state`'s steps folded; printed after the steps */
 	folded?: { steps: number; nodes: string[]; line: string };
 }
@@ -154,11 +229,18 @@ function answer<K extends StateAnswerKind>(
 	built: Built<K>,
 	bounds: StateBounds,
 ): VerbAnswer {
-	const head = built.changed ? channelChangeLines(built.changed) : [];
+	const head = [
+		...(built.changed ? channelChangeLines(built.changed) : []),
+		...(built.subgraphChanged
+			? subgraphChangeLines(built.subgraphChanged)
+			: []),
+	];
 	const { kept, total } = within(
 		built.lines,
 		bounds,
-		head.join("\n").length + JSON.stringify(built.changed ?? []).length,
+		head.join("\n").length +
+			JSON.stringify(built.changed ?? []).length +
+			JSON.stringify(built.subgraphChanged ?? []).length,
 	);
 	const cut = kept.length < total;
 	const next = cut
@@ -178,6 +260,9 @@ function answer<K extends StateAnswerKind>(
 		truncated: cut ? { path: "items", total, shown: kept.length } : null,
 		next: nextOnce,
 		...(built.changed ? { changed: built.changed } : {}),
+		...(built.subgraphChanged
+			? { subgraphChanged: built.subgraphChanged }
+			: {}),
 		...(built.folded
 			? {
 					folded: {
@@ -221,27 +306,34 @@ function changeWords(
 	const by = `${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}`;
 	const keyed =
 		change.keyedBy === null &&
-		change.change !== "value replaced" &&
-		change.change !== "set"
+		(change.change === "items added" || change.change === "items changed")
 			? ", by index"
 			: "";
 	if (change.change === "items added" && change.appended.length) {
-		const total =
-			(step.checkpoint.values?.[change.channel] as unknown[] | undefined)
-				?.length ?? 0;
+		const list =
+			(step.checkpoint.values?.[change.channel] as unknown[] | undefined) ?? [];
+		const total = list.length;
 		const first = total - change.appended.length;
 		const shownFrom = Math.max(0, change.appended.length - APPENDED_SHOWN);
+		const itemSteps = itemStepsOf(list, occurrenceKeyOf(list));
 		return [
 			`${at}  appended ${change.appended.length} (${first} → ${total})${by}${keyed}`,
 			...change.appended
 				.slice(shownFrom)
 				.map(
 					(item, index) =>
-						`  ${at}${itemStepText(item, first + shownFrom + index, change.keyedBy ?? null)}  + ${firstLineOf(item)}`,
+						`  ${at}${itemSteps[first + shownFrom + index] ?? ""}  + ${firstLineOf(item)}`,
 				),
 		];
 	}
-	return [`${at}  ${change.change} (${change.size} chars)${by}${keyed}`];
+	// graph-bench-field-fixes-2#D2: a list's or object's change counted, never "value replaced"
+	const how =
+		change.change === "keys changed"
+			? countedChange(change.old, change.new)
+			: change.change === "items changed"
+				? `items changed: ${countedChange(change.old, change.new)}`
+				: change.change;
+	return [`${at}  ${how} (${change.size} chars)${by}${keyed}`];
 }
 
 /** LangGraph's own entry and exit tasks, never a narrower command's node. */
@@ -374,6 +466,16 @@ function stepsAnswer(
 	const changed = options.node
 		? undefined
 		: StateReading.channelsChangedBy(source, run);
+	const subgraphChanged = options.node
+		? undefined
+		: StateReading.subgraphChannelsChangedBy(source, run);
+	const crowded = subgraphChanged
+		? [...new Set(subgraphChanged.map((each) => each.subgraph))].filter(
+				(subgraph) =>
+					subgraphChanged.filter((each) => each.subgraph === subgraph).length >
+					SUBGRAPH_CHANNELS,
+			)
+		: [];
 	return answer(
 		context,
 		{
@@ -382,12 +484,17 @@ function stepsAnswer(
 			summary: `${address}: ${steps.length} step${steps.length === 1 ? "" : "s"}${options.node ? ` of ${options.node}` : ""}${changed ? `, ${changed.length} channel${changed.length === 1 ? "" : "s"} changed` : ""}`,
 			lines,
 			...(changed ? { changed } : {}),
+			...(subgraphChanged?.length ? { subgraphChanged } : {}),
 			...(folded.length
 				? {
 						folded: foldedOf(folded, showLine(at, "--state", "--steps")),
 					}
 				: {}),
 			next: [
+				// graph-bench-field-fixes-2#D5: a subgraph whose lines were counted is read by its node
+				...crowded.map((subgraph) =>
+					showLine(at, "--state", "--node", subgraphNodeOf(subgraph)),
+				),
 				...(topNode && !options.node
 					? [showLine(at, "--state", "--node", topNode)]
 					: []),
@@ -444,7 +551,7 @@ function changedAnswer(
 	const lines = history.changes.map((change) => {
 		const stepAt = `${runAddress(change.run)}/${change.stepRef}`;
 		return {
-			text: `${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}  ${changeValuesText(change.old, change.new, `${stepAt}:${path}`)}`,
+			text: `${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}  ${change.items?.length ? itemChangesText(change.items, Array.isArray(change.new) || Array.isArray(change.old)) : changeValuesText(change.old, change.new, `${stepAt}:${path}`)}`,
 			item: {
 				address: `${stepAt}:${path}`,
 				run: runAddress(change.run),
@@ -455,6 +562,7 @@ function changedAnswer(
 				old: change.old,
 				new: change.new,
 				baseline: change.baseline,
+				...(change.items ? { items: change.items } : {}),
 			},
 		};
 	});
@@ -763,11 +871,12 @@ function valueAnswer(
 	context: AnswerContext,
 	source: StateSource,
 	run: RunRef,
-	stepRef: string,
+	typedStepRef: string,
 	path: string,
 	bounds: StateBounds,
 ): VerbAnswer {
 	const at = runAddress(run);
+	const stepRef = canonicalStepRef(typedStepRef);
 	const step = StateReading.steps(source, run).find(
 		(each) => each.stepRef === stepRef,
 	);

@@ -29,13 +29,15 @@ function stepInto(value: unknown, step: PathStep): unknown {
 			: undefined;
 	if (!Array.isArray(value)) return undefined;
 	if ("index" in step) return value[step.index];
-	return value.find(
+	// a repeated key's later occurrence: `[id=r1#2]` (graph-bench-field-fixes-2#D7)
+	const [, keyValue = step.keyValue, occurrence = "1"] =
+		/^(.*)#(\d+)$/.exec(step.keyValue) ?? [];
+	return value.filter(
 		(item) =>
 			item &&
 			typeof item === "object" &&
-			String((item as Record<string, unknown>)[step.keyField]) ===
-				step.keyValue,
-	);
+			String((item as Record<string, unknown>)[step.keyField]) === keyValue,
+	)[Number(occurrence) - 1];
 }
 
 /** The value at a path, undefined when the state does not hold it. */

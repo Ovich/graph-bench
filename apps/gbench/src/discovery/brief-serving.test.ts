@@ -48,3 +48,24 @@ test("--json keeps folded graphs, served: false", () => {
 		["agent_js", false],
 	]);
 });
+
+// field-fixes-2#D1: a still-answering server that no longer lists a graph
+const relisted = {
+	...live,
+	graphs: [
+		...live.graphs,
+		{ ...live.graphs[0], graphId: "review_js", state: "gone" },
+		{ ...live.graphs[0], graphId: "research_js", state: "gone" },
+	],
+} as ServerView;
+
+test("graphs an up server no longer lists fold into not served now, never next, served: false", () => {
+	expect(notServedLine(relisted)).toBe(
+		"not served now: research_js, review_js (http://127.0.0.1:2030)",
+	);
+	expect(notServedLine(live)).toBeUndefined();
+	expect(servedGraphIds([relisted])).toEqual(["application"]);
+	expect(
+		withServedFlags([relisted])[0]?.graphs.map((graph) => graph.served),
+	).toEqual([true, false, false]);
+});

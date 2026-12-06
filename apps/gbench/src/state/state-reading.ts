@@ -4,7 +4,9 @@ import type {
 	ChangeBaseline,
 	ChannelChange,
 	ChannelSchemaItem,
+	ItemChange,
 	RunChannelChange,
+	SubgraphChannelChange,
 } from "@graph-bench/contracts";
 import {
 	declaredDescriptionOf,
@@ -12,7 +14,7 @@ import {
 	type Mismatch,
 	mismatchesOf,
 } from "./state-check";
-import { countedChange, observedChange } from "./state-diff";
+import { countedChange, itemChanges, observedChange } from "./state-diff";
 import {
 	itemKeyOf,
 	itemStepText,
@@ -60,6 +62,8 @@ export interface PathChange {
 	old: unknown;
 	new: unknown;
 	baseline: ChangeBaseline | null;
+	/** a list's or object's changes item by item; undefined for a scalar (graph-bench-field-fixes-2#D2) */
+	items: ItemChange[] | undefined;
 }
 
 export interface PathHistory {
@@ -172,7 +176,7 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 		);
 		const instance = instanceOf.get(checkpoint.namespace);
 		const stepRef = checkpoint.namespace
-			? `state@${rootStep}${nested.join("")}@${checkpoint.step}${instance ? `#${instance}` : ""}`
+			? `state@${rootStep}${nested.join("")}@${subgraphStepText(checkpoint)}${instance ? `#${instance}` : ""}`
 			: `state@${checkpoint.step}`;
 		const followed =
 			(checkpoint.parentId ? byId.get(checkpoint.parentId) : undefined) ??
@@ -182,6 +186,18 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 			return { checkpoint, stepRef, before: followed, baseline: null };
 		return { checkpoint, stepRef, before: previous, baseline: previousTurn };
 	});
+}
+
+/**
+ * A subgraph's input checkpoint is addressed `@input` (graph-bench-field-fixes-2#D3, #D10): LangGraph's step −1 on
+ * the first run, a later step on a thread's next turns; its source says which it is.
+ */
+const subgraphStepText = (checkpoint: CheckpointState) =>
+	checkpoint.source === "input" ? "input" : String(checkpoint.step);
+
+/** A typed step address with `@-1` in a namespace read as `@input` (graph-bench-field-fixes-2#D10). */
+export function canonicalStepRef(stepRef: string): string {
+	return stepRef.replace(/(\/ns:[^@/:]+@)-1(?=#|\/|$)/g, "$1input");
 }
 
 /** The run's input, the writer of an input checkpoint. */
@@ -293,6 +309,7 @@ function runChanges(
 					old,
 					new: now,
 					baseline,
+					items: itemChanges(old, now),
 				},
 			];
 		},
@@ -338,6 +355,86 @@ function channelsChangedBy(
 				: [];
 		},
 	);
+}
+
+/**
+ * Each channel a subgraph changed in a run, from its input checkpoint to its last, with the nodes that wrote it and
+ * whether its parent took it up after it ran (graph-bench-field-fixes-2#D4, #D9).
+ */
+function subgraphChannelsChangedBy(
+	source: StateSource,
+	run: RunRef,
+): SubgraphChannelChange[] {
+	const ordered = orderedCheckpoints(source, run).map(
+		({ checkpoint }) => checkpoint,
+	);
+	const tasks = source.tasks(run);
+	const instanceOf = subgraphInstances(ordered);
+	const namespaces = [
+		...new Set(ordered.map((checkpoint) => checkpoint.namespace)),
+	].filter(Boolean);
+	return namespaces.flatMap((namespace) => {
+		const own = ordered.filter((each) => each.namespace === namespace);
+		// what the subgraph received: its first step past the input checkpoint, the parent's values applied
+		const first =
+			(own.find((each) => each.source !== "input") ?? own[0])?.values ?? {};
+		const last = own.at(-1)?.values ?? {};
+		const parentNamespace = namespace.split("|").slice(0, -1).join("|");
+		const startsAt = ordered.findIndex((each) => each.namespace === namespace);
+		const parentBefore = ordered
+			.slice(0, startsAt)
+			.filter((each) => each.namespace === parentNamespace)
+			.at(-1);
+		const parentAfter = ordered
+			.filter((each) => each.namespace === parentNamespace)
+			.at(-1);
+		const instance = instanceOf.get(namespace);
+		const subgraph = `${namespaceNodes(namespace).join(" › ")}${instance ? `#${instance}` : ""}`;
+		return [...new Set([...Object.keys(first), ...Object.keys(last)])].flatMap(
+			(channel): SubgraphChannelChange[] => {
+				const summary = countedChange(first[channel], last[channel]);
+				if (!summary) return [];
+				const runsOf = new Map<string, number>();
+				for (const task of tasks)
+					if (
+						task.namespace === namespace &&
+						task.result &&
+						channel in task.result
+					)
+						runsOf.set(task.node, (runsOf.get(task.node) ?? 0) + 1);
+				const parentSummary = countedChange(
+					parentBefore?.values?.[channel],
+					parentAfter?.values?.[channel],
+				);
+				const parentWriters = [
+					...new Set(
+						tasks
+							.filter(
+								(task) =>
+									task.namespace === parentNamespace &&
+									task.step >
+										(parentBefore?.step ?? Number.NEGATIVE_INFINITY) &&
+									task.result &&
+									channel in task.result,
+							)
+							.map((task) => task.node),
+					),
+				];
+				return [
+					{
+						subgraph,
+						namespace,
+						channel,
+						summary,
+						writers: [...runsOf].map(([node, runs]) => ({ node, runs })),
+						parent: parentSummary
+							? { summary: parentSummary, writers: parentWriters }
+							: null,
+					},
+				];
+			},
+		);
+	});
 }
 
 /** Every step that changed `path`, over a run or every run of a thread; `sinceTurn` on a thread (graph-bench-state#D21). */
@@ -495,6 +592,7 @@ function thread(source: StateSource, at: ThreadRef): ThreadRuns {
 export const StateReading = {
 	steps,
 	channelsChangedBy,
+	subgraphChannelsChangedBy,
 	changed,
 	find,
 	check,
