@@ -10,7 +10,8 @@
     "dev_thread_py": "src.dev.thread:graph",
     "dev_steps_py": "src.dev.steps:graph",
     "dev_state_py": "src.dev.state:graph",
-    "dev_client_py": "src.dev.client:graph"
+    "dev_client_py": "src.dev.client:graph",
+    "dev_wide_py": "src.dev.wide:graph"
   },
   "env": ".env",
   "image_distro": "wolfi"

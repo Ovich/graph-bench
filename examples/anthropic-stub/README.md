@@ -58,6 +58,8 @@ Streamed when the request asks.
 
 `input_tokens` (before the cache's split) counts each block's content, `cache_control` stripped and a string content as one text block, over `tools`, `system` and `messages`, characters ÷ 4. Two requests of the same blocks count alike, whatever their key order or string form; a lab sent without its call's tools counts less by the tools' tokens. `tests/lab-flow/stub-input-count.test.ts` holds it.
 
+A request with `thinking` (`enabled` or `adaptive`) or `output_config.effort` gets a thinking block first, echoing what was asked (`The stand-in thinks (thinking enabled, budget 1024, effort low).`), streamed or not, and 5 thinking tokens in `output_tokens_details`.
+
 ## Its usage, as the real API's wire
 
 `input_tokens` is the input neither read nor written; `cache_creation_input_tokens` with its split (`cache_creation.ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`) and `cache_read_input_tokens` beside it. Streamed, `message_start` carries all of it, `message_delta` the counts again with the output and no split (so Python's streamed LangChain reports no split, as with the real API); unstreamed, the message carries all of it. `real-shapes/` holds the usage the real API gave through each example's paths, as LangChain read it (`usage_metadata` and the provider usage; no text, no key), the shapes the stand-in matches.

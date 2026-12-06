@@ -27,6 +27,7 @@ describe.each<Hook>(["node", "python"])("the %s hook under load", (hook) => {
 		"%s: %d calls, none stalled, each recorded whole",
 		async (mode, count) => {
 			const run = await runClient(hook, standIn.url, mode, count);
+			expect(run.output.error).toBeUndefined();
 			expect(run.output.failedCall).toBeUndefined();
 			expect(run.exitCode).toBe(0);
 			expect(run.output.lengths).toHaveLength(count);

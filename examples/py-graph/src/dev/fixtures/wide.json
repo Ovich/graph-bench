@@ -1,0 +1,6 @@
+{
+  "stages": [
+    "intake", "clean", "split", "tag", "sort", "merge", "rank", "trim", "enrich", "link",
+    "check", "settle", "draft", "polish", "review", "approve", "format", "index", "sign", "pack", "ship"
+  ]
+}
