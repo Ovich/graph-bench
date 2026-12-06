@@ -25,7 +25,7 @@ These hold across every version. A change that breaks one of them needs a decisi
 5. **The person keeps the money and the keys.** Only an explicit resend spends, inside an experiment the person agreed to, with their words recorded verbatim. The bench's key is its own variable. An agent's shell never holds a model key.
 6. **A contract an agent can trust.** Every verb answers in text or `--json`, with a `next:` line runnable as printed and a stable exit code. The CLI's `--help` is the source of truth. The skill points at it, never copies it.
 7. **Light and targeted tests.** Tests prove behaviour that matters and stay fast. Product quality is judged by verifiers walking the real product: the CLI against real Agent Servers, the page in a browser.
-8. **Knowledge from evidence only.** What the bench remembers across experiments comes from results proven in the project's own experiments and confirmed by the person. It is never assumed, copied from elsewhere, or written unseen.
+8. **Knowledge confirmed by the person.** Nothing enters a project's knowledge unseen. Each entry is proposed and confirmed, and kept for its evidence.
 9. **Slow, plain versions.** Versions move only at a release the person chooses, one patch step at a time unless they say otherwise. The skill pins the exact bench version it was written for.
 
 ## The shape of the system
@@ -53,7 +53,12 @@ Each stage is one plan, run and verified before the next is written. The order f
 4. **Releases without friction.** Publishing from CI with provenance, the skill's pin and the plugin moving together at each release, and the plugin in Anthropic's directory.
 5. **Deeper work on calls.** Comparing runs and turns, experiments that span several calls, and the cache read across a whole conversation. All of it stays text-first for the agent and visible to the person.
 
-6. **A bench that learns from proven work.** An experiment that ends with a verdict the person agreed to (a variant kept, with the evidence of its rounds) becomes a **recipe**: the problem it addressed, the change, the measured effect, and the conditions it held under. Each project keeps its own recipes, in its records, as a knowledge base. The next experiment starts from them: the agent proposes recipes that fit the call in front of it as ideas to try, never as answers, and each new trial adds to their evidence or retires them. A recipe is written only after the agent proposes it to the person and the person confirms it. The bench improves with the work done on it, and nothing enters the knowledge base unseen.
+6. **A bench that learns.** Each project builds a knowledge base the agent draws on when it proposes the next experiment:
+   - **proven recipes**: results its own experiments proved and the person agreed to;
+   - **research-proven patterns**: known techniques worth trying;
+   - **the person's mindset and way of working**.
+
+   Each entry is proposed to the person before it is written. The shape is decided when real work calls for it, not before.
 
 Beyond these, the direction holds: more of what the person would otherwise do by hand moves to the agent, every step stays visible and confirmable, and the bench stays a guest in the person's project.
 
