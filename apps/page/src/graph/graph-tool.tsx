@@ -11,12 +11,15 @@ import {
 	type ServedGraph,
 } from "./graph-drawing";
 import { type GraphLayout, layoutOf } from "./graph-layout";
+import { DRAWING_MARGIN, GraphViewport } from "./graph-viewport";
 import { PlaybackScrubber } from "./playback-scrubber";
 import { TaskTimeline } from "./task-timeline";
 import type { GraphXray } from "./use-graph-view";
 import "./graph-tool.css";
 
 export function GraphTool(props: {
+	/** The graph shown: its zoom is kept per graph id for the page session. */
+	graphId: string;
 	served: ServedGraph | null;
 	structureProblem?: string;
 	run?: RunDetail;
@@ -57,6 +60,8 @@ export function GraphTool(props: {
 		picture: GraphPicture;
 	} | null>(null);
 	/** A layout that failed: the last drawing stays, said so (V4-24). */
+	/** The node a hovered or focused task row lights. */
+	const [highlighted, setHighlighted] = useState<string | null>(null);
 	const [layoutProblem, setLayoutProblem] = useState<string | null>(null);
 	useEffect(() => {
 		if (!props.served) return;
@@ -118,23 +123,32 @@ export function GraphTool(props: {
 						is missing from today's /graph.
 					</div>
 				)}
-				<div className="graph-canvas">
-					{props.structureProblem ? (
-						// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
-						<div className="banner" data-testid="graph-unavailable">
-							the graph's structure can't be read now: {props.structureProblem}.
-							The run below is from the records.
-						</div>
-					) : laid ? (
-						<GraphPictureSvg
-							layout={laid.layout}
-							states={states}
-							nodeCalls={nodeCalls}
-						/>
-					) : (
-						<div className="empty">drawing the graph…</div>
-					)}
-				</div>
+				<GraphViewport
+					graphId={props.graphId}
+					openKey={`${props.graphId}/${runKey}`}
+					layout={props.structureProblem ? null : (laid?.layout ?? null)}
+					highlighted={highlighted}
+				>
+					{(zoom) =>
+						props.structureProblem ? (
+							// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
+							<div className="banner" data-testid="graph-unavailable">
+								the graph's structure can't be read now:{" "}
+								{props.structureProblem}. The run below is from the records.
+							</div>
+						) : laid ? (
+							<GraphPictureSvg
+								layout={laid.layout}
+								states={states}
+								nodeCalls={nodeCalls}
+								zoom={zoom}
+								highlighted={highlighted}
+							/>
+						) : (
+							<div className="empty">drawing the graph…</div>
+						)
+					}
+				</GraphViewport>
 				{props.run && moments.length > 1 && (
 					<PlaybackScrubber
 						run={props.run}
@@ -148,7 +162,11 @@ export function GraphTool(props: {
 				<div className="graph-side">
 					{props.summaryStrip}
 					{props.run.tasks.length > 0 && (
-						<TaskTimeline run={props.run} callMs={props.callMs} />
+						<TaskTimeline
+							run={props.run}
+							callMs={props.callMs}
+							onHighlight={setHighlighted}
+						/>
 					)}
 				</div>
 			)}
@@ -222,15 +240,18 @@ function GraphPictureSvg(props: {
 	nodeCalls: Map<string, NodeCalls>;
 	layout: GraphLayout;
 	states?: Map<string, string | undefined>;
+	zoom: number;
+	highlighted: string | null;
 }) {
-	const { layout } = props;
-	const margin = 12;
+	const { layout, zoom } = props;
+	const margin = DRAWING_MARGIN;
+	const lit = (id: string) => (props.highlighted === id ? "highlighted" : "");
 	return (
 		<svg
 			className="graph-picture"
 			data-testid="graph-picture"
-			width={layout.width + margin * 2}
-			height={layout.height + margin * 2}
+			width={(layout.width + margin * 2) * zoom}
+			height={(layout.height + margin * 2) * zoom}
 			viewBox={`${-margin} ${-margin} ${layout.width + margin * 2} ${layout.height + margin * 2}`}
 			role="img"
 			aria-label="the graph"
@@ -253,7 +274,7 @@ function GraphPictureSvg(props: {
 				.map((node) => (
 					<g
 						key={node.id}
-						className={`subgraph ${(props.states ? props.states.get(node.id) : node.state) ?? ""}`}
+						className={`subgraph ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${lit(node.id)}`}
 						data-node={node.id}
 					>
 						<rect
@@ -281,7 +302,7 @@ function GraphPictureSvg(props: {
 				.map((node) => (
 					<g
 						key={node.id}
-						className={`node ${node.isTerminal ? "term" : ""} ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${node.fromRun ? "from-run" : ""}`}
+						className={`node ${node.isTerminal ? "term" : ""} ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${node.fromRun ? "from-run" : ""} ${lit(node.id)}`}
 						data-node={node.id}
 						data-state={
 							(props.states ? props.states.get(node.id) : node.state) ?? "idle"

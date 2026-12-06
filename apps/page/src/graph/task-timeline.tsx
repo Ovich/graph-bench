@@ -2,7 +2,7 @@
 import type { RunDetail, RunTask } from "@graph-bench/contracts";
 import { useState } from "react";
 import { localTimeOf } from "../lib/local-time";
-import { drawingIdOf } from "./graph-drawing";
+import { drawingIdOf, highlightedNodeOf } from "./graph-drawing";
 import { timelineOpeningOf } from "./timeline-opening";
 
 const msOf = (iso: string) => new Date(iso).getTime();
@@ -15,7 +15,12 @@ const secondsText = (ms: number) =>
 	`${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
 
 /** The timeline (graph-bench-state#D13, #D28): collapsed to one line unless the run's view opens it by itself. */
-export function TaskTimeline(props: { run: RunDetail; callMs: number[] }) {
+export function TaskTimeline(props: {
+	run: RunDetail;
+	callMs: number[];
+	/** A task hovered or focused: the graph node it lit, or none when left. */
+	onHighlight?: (nodeId: string | null) => void;
+}) {
 	const { tasks } = props.run;
 	const runKey = `${props.run.graphId}/${props.run.name}`;
 	const opening = timelineOpeningOf(tasks, props.callMs);
@@ -76,6 +81,7 @@ export function TaskTimeline(props: { run: RunDetail; callMs: number[] }) {
 								span={span}
 								nested={namespace !== ""}
 								runEnded={props.run.endedAt !== undefined}
+								onHighlight={props.onHighlight}
 							/>
 						))}
 				</div>
@@ -117,6 +123,7 @@ function TaskRow(props: {
 	span: number;
 	nested: boolean;
 	runEnded: boolean;
+	onHighlight?: (nodeId: string | null) => void;
 }) {
 	const { task } = props;
 	const startMs = msOf(task.startedAt) - props.start;
@@ -137,8 +144,17 @@ function TaskRow(props: {
 		? `took ${secondsText(msOf(task.endedAt) - msOf(task.startedAt))}`
 		: "no end recorded";
 	return (
+		// A row takes the focus so the keyboard lights its node as the pointer does; it acts on nothing, so it is no button.
+		// biome-ignore lint/a11y/noStaticElementInteractions: hover and focus only light the graph's node.
 		<div
-			className="tl-row"
+			className="tl-row task"
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: see above.
+			tabIndex={0}
+			data-testid={`task-row-${task.taskId}`}
+			onMouseEnter={() => props.onHighlight?.(highlightedNodeOf(task))}
+			onMouseLeave={() => props.onHighlight?.(null)}
+			onFocus={() => props.onHighlight?.(highlightedNodeOf(task))}
+			onBlur={() => props.onHighlight?.(null)}
 			title={`${task.node} · step ${task.step} · starts at ${secondsText(startMs)} · ${took}${task.error ? ` · ${task.error}` : ""}`}
 		>
 			<span className="lab" style={{ paddingLeft: props.nested ? 14 : 0 }}>
