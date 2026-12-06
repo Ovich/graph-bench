@@ -9,7 +9,7 @@ import {
 	type ServerInfo,
 	type Unreachable,
 } from "@graph-bench/langgraph";
-import { COMMAND_SAFE_GRAPH_ID } from "./consts";
+import { COMMAND_SAFE_GRAPH_ID } from "../lib/command-lines";
 import {
 	nextReachability,
 	type ProbeOutcome,
