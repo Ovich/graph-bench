@@ -31,6 +31,7 @@ import {
 	historyPlaceAtLoad,
 } from "./history-place";
 import { AddressField, GraphSwitcher } from "./keyboard-places";
+import { NoGraphYet } from "./no-graph-yet";
 import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
 import { stateWords } from "./serving-state-words";
 import { useBenchConnection } from "./use-bench-connection";
@@ -205,7 +206,9 @@ export function AppShell() {
 						}
 					/>
 				)}
-				{!page.shown && <NoGraphYet />}
+				{!page.shown && (
+					<NoGraphYet langgraphConfig={lastState?.langgraphConfig} />
+				)}
 			</main>
 			<ActivityPanel rows={rows} newSeen={page.newSeen} />
 		</div>
@@ -461,19 +464,6 @@ function Sidebar(props: {
 				<ServersSummary servers={servers} />
 			</div>
 		</nav>
-	);
-}
-
-function NoGraphYet() {
-	return (
-		<div className="empty" data-testid="empty-state">
-			No graph attached yet. The bench never starts your server: run it your own
-			way, then attach its URL.
-			<br />
-			<br />
-			The agent gets the same on its terminal:{" "}
-			<span className="m mono">gbench attach http://localhost:2024</span>
-		</div>
 	);
 }
 
