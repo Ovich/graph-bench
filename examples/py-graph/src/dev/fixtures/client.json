@@ -1,0 +1,16 @@
+{
+  "ask": "Write the reply to the reader, then publish it.",
+  "reply": ["Thank you for writing. ", "The notes agree on the date, ", "and leave the place open."],
+  "steps": [
+    { "label": "read the notes", "item": "n1" },
+    { "label": "read the notes", "item": "n2" },
+    { "label": "read the notes", "item": "n3" }
+  ],
+  "notes": [
+    { "id": "n1", "title": "Meeting date", "text": "Tuesday, 2026-12-08." },
+    { "id": "n2", "title": "Meeting place", "text": "Porto, the second floor." }
+  ],
+  "unwritten_change": { "kind": "change", "change": { "kind": "toast.shown", "level": "info" } },
+  "desk": [{ "kind": "desk", "status": "busy", "who": "Ada" }, { "kind": "desk", "status": "free", "who": "Ada" }],
+  "question": "Publish this reply?"
+}
