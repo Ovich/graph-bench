@@ -10,14 +10,16 @@ export interface ClientListRow {
 	list: ListName;
 	/** Position in its list, 1-based. */
 	number: number;
-	/** ISO time of the row's first event, when it was received live. */
-	at?: string;
+	/** Seconds from the run's start to the row's first event, when it was received live. */
+	atSeconds?: number;
 	node: string;
 	step: number | null;
 	kind: string;
 	summary: string;
 	/** A joined text row: how many events it holds. */
 	fragments?: number;
+	/** A step row that folds identical consecutive events: how many. */
+	repeats?: number;
 	payload: unknown;
 	/** `<graph>/<run>/client/out/<n>`: the address `show` takes. */
 	address: string;
@@ -65,12 +67,13 @@ export function listsOf(
 			id: `out-${event.n}`,
 			list: "out",
 			number: event.n,
-			...(event.at === undefined ? {} : { at: event.at }),
+			...(event.atSeconds === undefined ? {} : { atSeconds: event.atSeconds }),
 			node: event.node,
 			step: event.step,
 			kind: event.kind,
 			summary: event.summary,
 			...(event.fragments === undefined ? {} : { fragments: event.fragments }),
+			...(event.repeats === undefined ? {} : { repeats: event.repeats }),
 			payload: event.payload,
 			address: `${base}/out/${event.n}`,
 			match: event.match,
@@ -146,9 +149,6 @@ export function changeTargetOf(payload: unknown): string {
 export const eventCountOf = (out: ClientListRow[]): number =>
 	out.reduce((sum, row) => sum + (row.fragments ?? 1), 0);
 
-/** `+1.250` seconds from the run's start; "—" for an event that was replayed, with no arrival time. */
-export function offsetOf(at: string | undefined, startedAt: string): string {
-	if (at === undefined) return "—";
-	const seconds = (Date.parse(at) - Date.parse(startedAt)) / 1000;
-	return `+${Math.max(0, seconds).toFixed(3)}`;
-}
+/** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
+export const offsetOf = (atSeconds: number | undefined): string =>
+	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;

@@ -33,8 +33,8 @@ const oneLine = (value: unknown, most: number): string => {
 	return flat.length > most ? `${flat.slice(0, most - 1)}…` : flat;
 };
 
-const clockOf = (iso: string | undefined): string =>
-	iso ? (iso.split("T")[1]?.slice(0, 8) ?? "—") : "—";
+const clockOf = (seconds: number | undefined): string =>
+	seconds === undefined ? "—" : `+${seconds.toFixed(2)}s`;
 
 function outLine(row: ClientOut): string {
 	const link = row.match
@@ -46,9 +46,11 @@ function outLine(row: ClientOut): string {
 			: "";
 	return [
 		`  ${row.n}`,
-		clockOf(row.at),
+		clockOf(row.atSeconds),
 		`${row.node}@${row.step}`,
-		row.kind + (row.fragments ? ` ×${row.fragments}` : ""),
+		row.kind +
+			(row.fragments ? ` ×${row.fragments}` : "") +
+			(row.repeats ? ` ×${row.repeats}` : ""),
 		row.summary,
 		link,
 	]

@@ -41,6 +41,19 @@ function arrivalsOf(
 		: new Array<undefined>(count).fill(undefined);
 }
 
+/** The one root-graph task that ran at `step`: the parent graph's node a custom event came from. */
+function rootNodeAt(
+	tasks: { namespace: string; node: string; step: number }[],
+	step: number,
+): string | undefined {
+	const nodes = new Set(
+		tasks
+			.filter((task) => task.namespace === "" && task.step === step)
+			.map((task) => task.node),
+	);
+	return nodes.size === 1 ? [...nodes][0] : undefined;
+}
+
 /** The run's Client reading; undefined when the run is not in the records. */
 export function readClient(
 	context: { records: Records },
@@ -50,12 +63,18 @@ export function readClient(
 	const row = records.runs.get(run);
 	if (!row) return undefined;
 	const events = records.state.customEventsOf(run);
-	const rows = outRowsOf(events, arrivalsOf(records, run, events.length));
-	const writes: StateWrite[] = records.state.tasksOf(run).flatMap((task) =>
+	const tasks = records.state.tasksOf(run);
+	const rows = outRowsOf(
+		events,
+		arrivalsOf(records, run, events.length),
+		(step) => rootNodeAt(tasks, step),
+	);
+	const writes: StateWrite[] = tasks.flatMap((task) =>
 		isChannels(task.result)
 			? Object.keys(task.result).map((channel) => ({
 					channel,
 					step: task.step,
+					node: task.node,
 				}))
 			: [],
 	);

@@ -1,7 +1,7 @@
 // One row of the Client's lists (prototype `client-row`, `mismatch-row`) and its opened payload in the json-viewer.
 import { useRef } from "react";
 import { DevRow } from "../lib/dev-tool";
-import { briefOf, copyText, foldTree, JsonViewer } from "../lib/json-viewer";
+import { copyText, foldTree, JsonViewer } from "../lib/json-viewer";
 import {
 	type ClientListRow,
 	changeTargetOf,
@@ -22,15 +22,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function Summary(props: { row: ClientListRow }) {
 	const { row } = props;
-	if (row.kind === "change" && isRecord(row.payload)) {
-		const target = changeTargetOf(row.payload);
-		return (
-			<>
-				<code className="client-key">{target}</code>{" "}
-				{briefOf(row.payload[target])}
-			</>
-		);
-	}
 	if (row.kind === "output" && isRecord(row.payload))
 		return (
 			<>
@@ -85,7 +76,6 @@ function StateLink(props: {
 
 export function ClientRow(props: {
 	row: ClientListRow;
-	startedAt: string;
 	open: boolean;
 	onToggle: () => void;
 	onOpenState: (link: StateWriteLink) => void;
@@ -112,7 +102,7 @@ export function ClientRow(props: {
 			<span className="dt-caret">{props.open ? "▾" : "▸"}</span>
 			<code className="f">{String(row.number).padStart(2, "0")}</code>
 			<code className="client-time">
-				{row.list === "out" ? offsetOf(row.at, props.startedAt) : ""}
+				{row.list === "out" ? offsetOf(row.atSeconds) : ""}
 			</code>
 			<code className="client-node">
 				{row.step === null ? row.node : `${row.node}@${row.step}`}
@@ -121,6 +111,9 @@ export function ClientRow(props: {
 			<span className={`client-summary${row.kind === "text" ? " wrap" : ""}`}>
 				<Summary row={row} />
 				{joined && <span className="f"> ×{row.fragments} fragments</span>}
+				{row.repeats !== undefined && (
+					<span className="f"> ×{row.repeats}</span>
+				)}
 			</span>
 			<span className="client-link">
 				<StateLink row={row} onOpen={props.onOpenState} />

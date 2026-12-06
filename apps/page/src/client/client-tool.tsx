@@ -109,7 +109,6 @@ export function ClientTool(props: {
 		<Fragment key={row.id}>
 			<ClientRow
 				row={row}
-				startedAt={run.startedAt}
 				open={opened.has(row.id)}
 				onToggle={() => toggle(row)}
 				onOpenState={props.onOpenStateWrite}

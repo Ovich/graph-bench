@@ -20,7 +20,7 @@ const READING: ClientReading = {
 			node: "chat",
 			step: 2,
 			namespace: "chat:1",
-			at: "2026-01-01T00:00:01.250Z",
+			atSeconds: 1.25,
 			kind: "text",
 			summary: "Hello",
 			fragments: 3,
@@ -88,10 +88,8 @@ test("kinds, mismatches and the query (text and payload) narrow the rows", () =>
 test("a change names its channel field, else its first key; time is seconds from the run's start", () => {
 	expect(changeTargetOf({ channel: "draft", other: 1 })).toBe("draft");
 	expect(changeTargetOf({ phase: "x" })).toBe("phase");
-	expect(offsetOf("2026-01-01T00:00:01.250Z", "2026-01-01T00:00:00.000Z")).toBe(
-		"+1.250",
-	);
-	expect(offsetOf(undefined, "2026-01-01T00:00:00.000Z")).toBe("—");
+	expect(offsetOf(4.09)).toBe("+4.09s");
+	expect(offsetOf(undefined)).toBe("—");
 });
 
 test("a mismatch says what it looked for, or the old words when it names no channel", () => {

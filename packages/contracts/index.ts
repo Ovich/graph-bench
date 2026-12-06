@@ -1619,19 +1619,21 @@ export interface ClientOut {
 	node: string;
 	step: number;
 	namespace: string;
-	/** ISO time of the row's first event; absent when it was replayed, not received live. */
-	at?: string;
+	/** Seconds from the run's start to the row's first event; absent when it was replayed, not received live. */
+	atSeconds?: number;
 	/** `payload.kind` when the payload names one, else `custom`. */
 	kind: string;
 	summary: string;
 	/** Only a joined `text` row: how many events it holds. */
 	fragments?: number;
+	/** Only a `step` row: how many identical consecutive events it folds (not set for one). */
+	repeats?: number;
 	/** The whole payload; a joined `text` row's is `{kind: "text", text}`. */
 	payload: unknown;
 	/** Only a `change` row: its matched state write; null when none (then `mismatch` is set). */
 	match: ClientMatch | null;
 	mismatch?: "no state write";
-	/** Only a mismatch: the channel the matcher looked for (the payload's `channel`, else its first key); absent when the payload names none. */
+	/** Only a mismatch: the first name the matcher looked for (the payload's `channel`, else the change's inner `kind`, else its first key); absent when the payload names none. */
 	looked?: string;
 }
 

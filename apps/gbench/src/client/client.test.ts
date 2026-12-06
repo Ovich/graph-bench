@@ -10,7 +10,12 @@ const RUN = { graphId: "agent", name: "r1" };
 
 function recordedRun(options: {
 	events: { namespace?: string; step: number; value: unknown }[];
-	writes?: { step: number; result: Record<string, unknown> }[];
+	writes?: {
+		step: number;
+		result: Record<string, unknown>;
+		namespace?: string;
+		node?: string;
+	}[];
 	input?: unknown;
 	values?: unknown;
 	outputChannels?: string[];
@@ -39,8 +44,8 @@ function recordedRun(options: {
 	for (const [index, write] of (options.writes ?? []).entries())
 		records.state.setTaskResult(RUN, {
 			taskId: `task-${index}`,
-			namespace: "writer:1",
-			node: "writer",
+			namespace: write.namespace ?? "writer:1",
+			node: write.node ?? "writer",
 			step: write.step,
 			result: write.result,
 		});
@@ -132,10 +137,9 @@ test("a row carries the time its first event arrived live, none when replayed", 
 			state: "ended",
 			source: "live",
 		});
-	expect(readClient({ records }, RUN)?.out.map((row) => row.at)).toEqual([
-		"1970-01-01T00:00:01.000Z",
-		undefined,
-	]);
+	expect(readClient({ records }, RUN)?.out.map((row) => row.atSeconds)).toEqual(
+		[1, undefined],
+	);
 });
 
 test("a change names its channel by `channel` over its first key", () => {
@@ -162,7 +166,7 @@ test("a change with no state write is a mismatch", () => {
 		events: [{ step: 1, value: { kind: "change", channel: "ghost" } }],
 		writes: [
 			{ step: 2, result: { ghost: 1 } },
-			{ step: 1, result: { other: 1 } },
+			{ step: 1, node: "other", result: { other: 1 } },
 		],
 	});
 	expect(row?.match).toBeNull();
@@ -182,4 +186,167 @@ test("in is the run's input; output is its values on the output schema's channel
 	);
 	expect(reading?.in).toEqual([{ kind: "input", value: { topic: "x" } }]);
 	expect(reading?.output).toEqual({ answer: "a" });
+});
+
+test("desk and change rows say what happened, not their keys", () => {
+	const rows = rowsOf({
+		events: [
+			{
+				step: 1,
+				value: { kind: "desk", event: { kind: "phase.entered", phase: "cv" } },
+			},
+			{
+				step: 1,
+				value: {
+					kind: "change",
+					change: { kind: "profile", edits: [1, 2, 3, 4, 5] },
+				},
+			},
+			{ step: 1, value: { kind: "change", change: { kind: "verdicts" } } },
+			{
+				step: 1,
+				value: { kind: "change", change: { kind: "cv", edits: [1] } },
+			},
+		],
+	});
+	expect(rows.map((row) => [row.kind, row.summary])).toEqual([
+		["desk", "phase.entered"],
+		["change", "profile (5 edits)"],
+		["change", "verdicts"],
+		["change", "cv (1 edit)"],
+	]);
+});
+
+test("a parent-graph event names the root node that ran at its step; a subgraph event keeps its path", () => {
+	const rows = rowsOf({
+		events: [
+			{ namespace: "", step: 16, value: { kind: "text", text: "a" } },
+			{ namespace: "", step: 99, value: { kind: "text", text: "b" } },
+			{ namespace: "gatherer:7|inner:8", step: 16, value: { kind: "notice" } },
+		],
+		writes: [
+			{ namespace: "", node: "inbox", step: 16, result: { x: 1 } },
+			{ namespace: "", node: "other", step: 17, result: { y: 1 } },
+		],
+	});
+	expect(rows.map((row) => `${row.node}@${row.step}`)).toEqual([
+		"inbox@16",
+		"—@99",
+		"inner@16",
+	]);
+});
+
+test("step progress reads at/of · item, and identical consecutive progress rows fold with a count", () => {
+	const progress = {
+		kind: "step",
+		label: "scan",
+		progress: { at: 0, of: 37, item: "offer.pdf" },
+	};
+	const rows = rowsOf({
+		events: [
+			{ step: 2, value: progress },
+			{ step: 2, value: progress },
+			{ step: 2, value: progress },
+			{ step: 2, value: { ...progress, progress: { at: 1, of: 37 } } },
+		],
+	});
+	expect(rows.map((row) => [row.summary, row.repeats])).toEqual([
+		["scan · 0/37 · offer.pdf", 3],
+		["scan · 1/37", undefined],
+	]);
+});
+
+test("a change names its inner kind: `question.bank` is the channel `questionBank`", () => {
+	const [row] = rowsOf({
+		events: [
+			{
+				namespace: "",
+				step: 18,
+				value: {
+					kind: "change",
+					change: { kind: "question.bank", questions: [{ id: "q" }] },
+				},
+			},
+		],
+		writes: [
+			{
+				namespace: "",
+				node: "gatherer",
+				step: 18,
+				result: { questionBank: {} },
+			},
+		],
+	});
+	expect(row?.match).toEqual({ channel: "questionBank", step: 18 });
+	expect(row?.summary).toBe("question.bank (1 question)");
+});
+
+test("failing every name, a change matches a channel its node wrote at its step; a write of another node is a mismatch naming what was looked for", () => {
+	const events = [
+		{
+			namespace: "",
+			step: 20,
+			value: { kind: "change", change: { kind: "brief" } },
+		},
+	];
+	const [byNode] = rowsOf({
+		events,
+		writes: [{ namespace: "", node: "agent", step: 20, result: { notes: 1 } }],
+	});
+	expect(byNode?.match).toEqual({ channel: "notes", step: 20 });
+	const [elsewhere] = rowsOf({
+		events: [
+			{
+				namespace: "",
+				step: 21,
+				value: { kind: "change", change: { kind: "brief" } },
+			},
+		],
+		writes: [{ namespace: "", node: "agent", step: 20, result: { notes: 1 } }],
+	});
+	expect(elsewhere?.match).toBeNull();
+	expect(elsewhere?.looked).toBe("brief");
+});
+
+test("a payload from another app is summarised by the same rule: no kind, a status, a list", () => {
+	const rows = rowsOf({
+		events: [
+			{ step: 1, value: { type: "progress", pct: 40 } },
+			{ step: 1, value: { status: "queued" } },
+			{
+				step: 1,
+				value: { event: { kind: "job.done", id: 1 }, tags: ["a", "b"] },
+			},
+			{ step: 1, value: { kind: "batch", rows: [1, 2, 3] } },
+		],
+	});
+	expect(rows.map((row) => [row.kind, row.summary])).toEqual([
+		["custom", "type, pct"],
+		["custom", "status"],
+		["custom", "job.done (2 tags)"],
+		["batch", "batch (3 rows)"],
+	]);
+});
+
+test("a change from another app matches its channel by normalised name, then by the node that wrote at its step", () => {
+	const [named, byNode] = rowsOf({
+		events: [
+			{
+				namespace: "",
+				step: 4,
+				value: { kind: "change", channel: "user-prefs" },
+			},
+			{
+				namespace: "",
+				step: 5,
+				value: { kind: "change", detail: { kind: "x.y" } },
+			},
+		],
+		writes: [
+			{ namespace: "", node: "a", step: 4, result: { user_prefs: 1 } },
+			{ namespace: "", node: "b", step: 5, result: { other: 1 } },
+		],
+	});
+	expect(named?.match).toEqual({ channel: "user_prefs", step: 4 });
+	expect(byNode?.match).toEqual({ channel: "other", step: 5 });
 });
