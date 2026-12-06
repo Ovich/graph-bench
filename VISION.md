@@ -1,69 +1,56 @@
 # graph-bench: product vision
 
-*Written by the chief architect, December 2026. It sets direction, not features: each step is still planned on its own.*
+*Chief architect, December 2026. This document sets direction. How each step is built is decided in its own plan, when real work calls for it.*
+
+## The problem
+
+Coding agents have become reliable on deterministic software, where a change either passes or fails. On LLM applications they are not, and the reason is structural. Behaviour is probabilistic, quality is a judgement, and a change that reads as an improvement can make the system worse in ways that only show across many runs. Seeing an execution is not the hard part: tracing tools and LangGraph Studio already do it well. What is missing is a way for an agent to **reason about an LLM application with evidence**, and for the person who owns it to stay in command of what "better" means.
 
 ## What graph-bench is
 
-graph-bench is a local development bench for LangGraph projects, **driven by a coding agent and watched by a person**. The agent runs the graph, reads every model call, its cost and its prompt cache, and works on one call's prompt as plain text in a lab. The person watches the same work on a read-only page and keeps the decisions that cost money or change their project.
+graph-bench is an **AI-native development bench for LangGraph applications: agent first, human involved**.
 
-It exists because an LLM application is made of model calls that nobody sees well. Tracing tools show them after the fact. LangGraph Studio shows a graph to a person. graph-bench gives an **agent** a precise, scriptable view of every call and a safe place to experiment, so that the work of improving an LLM application can be done by an agent under a person's eye.
+It turns improvement of an LLM application into a disciplined loop:
+- **Observe:** the agent targets exactly the part of an execution it needs, such as a node, a call, a block or a measure, and leaves the rest. Visibility is precise and on demand, never a flood of context.
+- **Hypothesise:** the agent isolates the behaviour in question and forms a change.
+- **Experiment:** it tests the change against actual results, repeated until the difference is real or ruled out.
+- **Decide:** the person agrees to what is tried and what is kept.
+- **Learn:** what was proven becomes knowledge for the next loop.
 
-## Who it serves
+## Two roles
 
-- **The coding agent**, its main user. It reads compact text answers, follows `next:` lines and exit codes, and never has to guess a flag.
-- **The person**, who owns the project, the keys and the budget. They watch on the page, agree to experiments in their own words, and confirm every change to their project.
-- **Any LangGraph project**, in JavaScript or Python. No project is special. A customer's needs are taken for what they reveal about every project, never as a one-off.
+**The agent does the work.** The bench exists to make it effective: every interaction is designed to move the agent's work forward with the least friction and the least context. The agent never has to guess, wade through noise, or work around the tool.
+
+**The person steers.** They do not operate the bench; they direct and judge. The bench gives them:
+- **Intent:** a clear statement of the goal, the limits and the spend.
+- **Observability:** of the process and its quality, as it happens.
+- **Decisions:** at the moments that are theirs, each backed by evidence.
 
 ## Principles
 
-These hold across every version. A change that breaks one of them needs a decision recorded in its plan.
+1. **Agent effectiveness is the measure.** A feature that does not make the agent's work faster, surer or cheaper does not belong.
+2. **Precision over volume.** The bench answers the question asked, at the depth asked. Context is the agent's scarcest resource.
+3. **Evidence over impression.** Non-determinism is met with repetition and measurement, never with a single good-looking result.
+4. **Human authority where it matters.** Spending, keeping a result, and changing the person's project are always the person's call, made with the evidence in front of them.
+5. **Works with any LangGraph project, gets in the way of none.** The bench finds what it can on its own, proposes what it cannot do alone, and changes nothing without consent.
+6. **No weak links.** It depends only on stable interfaces: LangGraph's API, files it reads, its own process. What it cannot know reliably, it says plainly.
+7. **Leaves no trace.** It runs only while it is useful and keeps its knowledge on disk, not in a process.
+8. **Knowledge earned and confirmed.** What the bench learns is proven in the project's own work and accepted by the person before it is kept.
 
-1. **Non-intrusive, and it just works.** gbench finds what it can on its own: the project's `langgraph.json`, the server on its default port, the graphs. It never writes into a person's project and never starts their server. When a change is needed, the agent proposes it and the person confirms.
-2. **No weak links.** gbench relies only on the LangGraph Agent Server's API and streams, files it reads, and its own process. It never scrapes a console, a log or a UI. What it cannot know reliably, it says plainly instead of guessing.
-3. **Attach by URL, couple to nothing.** graph-bench attaches to a project the way LangGraph Studio does. Nothing in the bench imports a project, and the examples import nothing of the bench.
-4. **Clean on the machine.** One background instance per project folder. It stops itself when unused, so nothing is left behind. Records live on disk, so stopping loses nothing.
-5. **The person keeps the money and the keys.** Only an explicit resend spends, inside an experiment the person agreed to, with their words recorded verbatim. The bench's key is its own variable. An agent's shell never holds a model key.
-6. **A contract an agent can trust.** Every verb answers in text or `--json`, with a `next:` line runnable as printed and a stable exit code. The CLI's `--help` is the source of truth. The skill points at it, never copies it.
-7. **Light and targeted tests.** Tests prove behaviour that matters and stay fast. Product quality is judged by verifiers walking the real product: the CLI against real Agent Servers, the page in a browser.
-8. **Knowledge confirmed by the person.** Nothing enters a project's knowledge unseen. Each entry is proposed and confirmed, and kept for its evidence.
-9. **Slow, plain versions.** Versions move only at a release the person chooses, one patch step at a time unless they say otherwise. The skill pins the exact bench version it was written for.
+## Direction
 
-## The shape of the system
+Each stage answers one question: what stands between the next team and value?
 
-```
-the person ── page (read-only, plus Pause) ──┐
-                                             ├── instance (one per folder) ── Agent Server API ── the project's graphs
-the agent ── skill ── gbench CLI ────────────┘          │
-                                                        └── records (SQLite, per folder, on disk)
-```
+1. **Foundation:** the bench, its loop and its distribution, so it is available to any agent through a skill and a single command. *(Done.)*
+2. **Effortless adoption:** connecting any LangGraph project with no setup knowledge, and operating cleanly on the person's machine.
+3. **Real applications:** the shapes production systems take, such as multi-turn conversations and their configuration, worked as naturally as a single run.
+4. **Frictionless delivery:** releases that are verifiable end to end, and a skill that always matches the bench it drives.
+5. **A bench that learns:** each project builds its own knowledge base from what was proven, from research-proven patterns, and from how the person works. The agent draws on it to propose the next experiment, and every entry is confirmed by the person before it is kept.
 
-- **The CLI** is short-lived: one verb, one answer.
-- **The instance** watches attached servers, records runs and calls, serves the page and answers the CLI.
-- **The page** is a React view of the instance's read API.
-- **`packages/langgraph`** speaks LangGraph's API in LangGraph's words; **`packages/anthropic`** is the bench's own client for resends.
-- **Distribution.** One compiled binary per OS, on npm (`npx graph-bench`), released from CI with provenance. The skill ships separately as a Claude Code plugin marketplace (`Ovich/graph-bench-skills`), in the open Agent Skills format, and is the product's entry point for agents.
-
-## How it evolves
-
-Each stage is one plan, run and verified before the next is written. The order follows one question: what stops the next newcomer from getting value?
-
-1. **The bench (0.1).** Runs, calls, cost, cache, labs and experiments, through the CLI and the page. Published on npm and installable as a skill. Done.
-2. **Connect and operate.** A newcomer runs `gbench` in any LangGraph project and is told exactly how to serve it. The bench attaches as soon as the server answers, checks the project's config, and stops itself when unused. A CLI of another version never talks to a stale instance. The README covers the serving pitfalls of real projects.
-3. **Conversations.** Most LangGraph applications are chat graphs that never pause. A new run on an existing thread and run config (the recursion limit, configurable values) let an agent drive a real multi-turn conversation and read each turn's calls and cost.
-4. **Releases without friction.** Publishing from CI with provenance, the skill's pin and the plugin moving together at each release, and the plugin in Anthropic's directory.
-5. **Deeper work on calls.** Comparing runs and turns, experiments that span several calls, and the cache read across a whole conversation. All of it stays text-first for the agent and visible to the person.
-
-6. **A bench that learns.** Each project builds a knowledge base the agent draws on when it proposes the next experiment:
-   - **proven recipes**: results its own experiments proved and the person agreed to;
-   - **research-proven patterns**: known techniques worth trying;
-   - **the person's mindset and way of working**.
-
-   Each entry is proposed to the person before it is written. The shape is decided when real work calls for it, not before.
-
-Beyond these, the direction holds: more of what the person would otherwise do by hand moves to the agent, every step stays visible and confirmable, and the bench stays a guest in the person's project.
+Beyond these, the trajectory holds: more of the work moves to the agent, every step stays visible and accountable, and the bench remains a guest in the person's project.
 
 ## What it will not be
 
-- **Not a tracing or hosting platform.** It does not deploy graphs and does not replace LangSmith or LangGraph Studio.
-- **Not a process manager.** It does not start, supervise or read the output of the person's servers.
-- **Not tied to one customer's architecture.** A customer's request is taken for its general need, or declined with the reason.
+- **Not an observability platform.** Seeing is a means here; improving with evidence is the end.
+- **Not an autonomous optimiser.** The person keeps authority over intent, spend and outcome.
+- **Not a framework.** It adapts to the application, never the other way round.
