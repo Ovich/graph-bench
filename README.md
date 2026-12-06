@@ -89,9 +89,14 @@ The bench's instance stops itself once unused: no page open, no verb in progress
 ### Serving pitfalls
 
 - **A factory export** (a function returning the graph) runs on every run and on every read (`threads.read`, `update`, `assistants.read`): keep it cheap and its topology the same each time. The server replaces its checkpointer and store.
-- **Non-JS imports** (a `.md` prompt read as text through a loader): set `NODE_OPTIONS=--import=<loader>` in the server's `.env`; the CLI hands that file to the server's process. Else an absolute `node_loader`, or bundle beforehand.
+- **Non-JS imports** (`.md`, `.typ`, `.ttf` read as text through a loader): set `NODE_OPTIONS=--import=<loader>` in the server's `.env`; the CLI hands that file to the server's process. Else an absolute `node_loader`, or bundle beforehand.
 - **Peers and a local CLI**: `langgraph-api` 1.9.0 wants `@langchain/langgraph` ^1.4.18, `@langchain/langgraph-checkpoint` ^1.2.0, `@langchain/langgraph-sdk` ^1.12.0; a mismatch only warns. Install `@langchain/langgraph-cli` in the project, so `npx` runs it and one LangGraph copy serves your graph. `@langchain/protocol` drift may change event shapes: check one `gbench show <graph_id>/r1/0001` early.
 - **Monorepos**: put `langgraph.json` in the package that owns the graphs; the CLI appends `.langgraph_api` to that folder's `.gitignore`. On a large workspace, schema extraction times out at 30 s (`LANGGRAPH_SCHEMA_RESOLVE_TIMEOUT_MS` raises it); only the schema views miss it.
+- **The JS CLI's binary is `langgraphjs`**: a `package.json` script calls `langgraphjs dev`; `npx` resolves either name.
+- **The peer check reads the serving package's own dependencies**: make `@langchain/langgraph-checkpoint` a direct dependency of the package that serves the graphs.
+- **One LangGraph copy**: with pnpm, pin `@langchain/langgraph`, `-checkpoint` and `-sdk` through `overrides` if needed; `pnpm why @langchain/langgraph` must show one version.
+- **`.langgraph_api`**, the JS dev server's working folder: on first start the CLI adds it to the serving folder's `.gitignore`, and only there. Add `**/.langgraph_api` to your formatter's and linter's ignores (`.prettierignore`, biome, eslint).
+- **IPv6**: the JS CLI binds `[::1]`, so two servers can hold port 2024 at once, one on `127.0.0.1` and one on `[::1]`. Serve each project on its own port (`--port`).
 
 ## Commands
 
