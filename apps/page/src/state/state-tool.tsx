@@ -98,8 +98,35 @@ export function StateTool(props: {
 	);
 }
 
+/** Dollars as the page says them (D16): under $0.0001 as `< $0.0001`. */
 const usd = (amount: number | null) =>
-	amount === null ? "—" : `$${amount.toFixed(amount < 0.01 ? 4 : 2)}`;
+	amount === null
+		? "—"
+		: amount > 0 && amount < 0.0001
+			? "< $0.0001"
+			: `$${amount.toFixed(amount < 0.01 ? 4 : 2)}`;
+const share = (readShare: number | null) =>
+	readShare === null ? "" : ` · ${Math.round(readShare * 100)}% cache read`;
+
+/** The run's input, dropped when it is only the message the run appended first (prototype p-threads 1). */
+function inputShownOf(run: StateViewRun): [string, unknown][] {
+	if (!run.input || typeof run.input !== "object") return [];
+	const entries = Object.entries(run.input as Record<string, unknown>);
+	const given = (run.input as { messages?: unknown }).messages;
+	const messages = run.changes.find((change) => change.channel === "messages");
+	if (entries.length !== 1 || !Array.isArray(given) || given.length !== 1)
+		return entries;
+	const before = Array.isArray(messages?.old) ? messages.old.length : 0;
+	const appended = Array.isArray(messages?.new)
+		? (messages.new[before] as { content?: unknown } | undefined)
+		: undefined;
+	const sent = given[0] as { content?: unknown } | undefined;
+	return appended &&
+		sent &&
+		JSON.stringify(appended.content) === JSON.stringify(sent.content)
+		? []
+		: entries;
+}
 const seconds = (ms: number | null) =>
 	ms === null ? "—" : `${(ms / 1000).toFixed(1)} s`;
 const clock = (at: string) => new Date(at).toLocaleTimeString();
@@ -224,10 +251,7 @@ function RunBlock(props: {
 	openers: Openers;
 }) {
 	const { run } = props;
-	const input =
-		run.input && typeof run.input === "object"
-			? Object.entries(run.input as Record<string, unknown>)
-			: [];
+	const input = inputShownOf(run);
 	return (
 		<section
 			className={props.current ? "st-turn cur" : "st-turn"}
@@ -265,8 +289,9 @@ function RunBlock(props: {
 				<span className="st-chev">{props.open ? "▾" : "▸"}</span>
 				<b>run {run.turn}</b>
 				<span className="f">
-					{run.run} · {clock(run.startedAt)} · {run.calls} call
+					{clock(run.startedAt)} · {run.calls} call
 					{run.calls === 1 ? "" : "s"} · {seconds(run.ms)} · {usd(run.costUsd)}
+					{share(run.readShare)}
 				</span>
 				<span className="f st-hint">
 					{props.open ? "" : `${run.steps.length} steps`}

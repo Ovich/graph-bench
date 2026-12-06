@@ -66,6 +66,7 @@ export function stateSourceOf(context: { records: Records }): StateSource {
 						calls: cost.calls,
 						tokens: cost.calls ? cost.input + cost.output : null,
 						costUsd: cost.cost,
+						readShare: cost.calls ? cost.readShare : null,
 					};
 				}),
 		threadOf: (run) => {

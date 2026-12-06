@@ -35,16 +35,25 @@ function resolved(schema: Schema, root: Schema): Schema {
 		: {};
 }
 
+/** A union as the schema publishes it, language-neutral: `A | B`, `…` past the third. */
+const UNION_SHOWN = 3;
+function unionOf(options: string[]): string {
+	return options.length > UNION_SHOWN
+		? `${options.slice(0, UNION_SHOWN).join(" | ")} | …`
+		: options.join(" | ");
+}
+
 /** The declared type in words, for a channel's row and a mismatch's `expected`. */
 export function declaredTypeOf(raw: unknown, root: Schema): string {
 	if (!raw || typeof raw !== "object") return "not declared";
 	const schema = resolved(raw as Schema, root);
 	const options = (schema.anyOf ?? schema.oneOf) as Schema[] | undefined;
 	if (options)
-		return options.map((option) => declaredTypeOf(option, root)).join(" | ");
+		return unionOf(options.map((option) => declaredTypeOf(option, root)));
 	if (Array.isArray(schema.enum))
-		return schema.enum.map((value) => JSON.stringify(value)).join(" | ");
-	if (schema.type === "array") return `${declaredTypeOf(schema.items, root)}[]`;
+		return unionOf(schema.enum.map((value) => JSON.stringify(value)));
+	if (schema.type === "array")
+		return `array<${declaredTypeOf(schema.items, root)}>`;
 	if (typeof (raw as Schema).$ref === "string")
 		return (
 			String((raw as Schema).$ref)

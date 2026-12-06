@@ -1267,6 +1267,8 @@ export type StateItemOf<K extends StateAnswerKind> = K extends
 export interface StateViewChange extends ChannelChange {
 	old: unknown;
 	new: unknown;
+	/** the step that wrote it (the root step, for a run's change) */
+	step: number;
 }
 
 /** One finished task at a step: its node and the channels its result wrote (graph-bench-state#D2). */
@@ -1300,6 +1302,8 @@ export interface StateViewRun {
 	input: unknown;
 	calls: number;
 	costUsd: number | null;
+	/** the share of its input read from the prompt cache, 0–1; null with no model call */
+	readShare: number | null;
 	ms: number | null;
 	steps: StateViewStep[];
 	/** each channel the run changed, its value before the run and after it, its last writer */

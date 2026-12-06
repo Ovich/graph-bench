@@ -49,6 +49,7 @@ export interface RunOnThread extends RunRef {
 	calls: number;
 	tokens: number | null;
 	costUsd: number | null;
+	readShare?: number | null;
 }
 
 export interface StateSource {

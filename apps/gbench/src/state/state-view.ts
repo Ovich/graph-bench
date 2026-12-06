@@ -26,7 +26,10 @@ function viewStepOf(run: RunRef, step: ReadStep): StateViewStep {
 			node: task.node,
 			wrote: Object.keys(task.result ?? {}),
 		})),
-		changes: step.changes.map(({ appended: _appended, ...change }) => change),
+		changes: step.changes.map(({ appended: _appended, ...change }) => ({
+			...change,
+			step: step.checkpoint.step,
+		})),
 	};
 }
 
@@ -36,9 +39,10 @@ function runChangesOf(steps: ReadStep[]): StateViewChange[] {
 	for (const step of steps.filter((each) => !each.checkpoint.namespace))
 		for (const { appended: _appended, ...change } of step.changes) {
 			const held = byChannel.get(change.channel);
+			const written = { ...change, step: step.checkpoint.step };
 			byChannel.set(
 				change.channel,
-				held ? { ...change, old: held.old } : { ...change },
+				held ? { ...written, old: held.old } : written,
 			);
 		}
 	return [...byChannel.values()];
@@ -58,6 +62,7 @@ function viewRunOf(
 		input: run.input ?? null,
 		calls: run.calls,
 		costUsd: run.costUsd,
+		readShare: run.readShare ?? null,
 		ms: run.endedAt
 			? Math.max(0, Date.parse(run.endedAt) - Date.parse(run.startedAt))
 			: null,

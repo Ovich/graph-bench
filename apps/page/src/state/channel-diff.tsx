@@ -57,7 +57,7 @@ export function ChannelDiff(props: {
 				)}
 				<span className="st-obs">
 					{observedWordsOf(change)}
-					{change.writer ? ` · ${change.writer}` : ""}
+					{change.writer ? ` · ${change.writer} · step ${change.step}` : ""}
 				</span>
 				<button
 					type="button"

@@ -72,7 +72,7 @@ describe("state of nested_py", () => {
 		);
 		expect(
 			channels.find((channel) => channel.channel === "requirements")?.type,
-		).toBe("Requirement[]");
+		).toBe("array<Requirement>");
 		expect(channels.find((channel) => channel.channel === "topic")?.role).toBe(
 			"input/output",
 		);
