@@ -25,6 +25,7 @@ import {
 	type ServerView,
 } from "./attached-servers";
 import {
+	isGraphServedNow,
 	isServedNow,
 	notServedLine,
 	servedGraphIds,
@@ -252,31 +253,30 @@ function fixesOf(server: ServerView): string[] {
 	}
 }
 
-/** field-fixes#D1: served servers first, as before; each server not served now folded into one line after. */
+/** field-fixes#D1: served servers first, as before; what each server does not serve now folded into one line after its graphs (field-fixes-2#D1). */
 function briefText(servers: ServerView[]): string {
-	const served = servers
-		.filter(isServedNow)
-		.flatMap((server) => [
-			`${server.url}  ${server.language}  ${stateWords(server)}`,
-			...server.graphs.map(
-				(graph) =>
-					`  ${graph.graphId}${graph.state === "gone" ? `  not served by ${server.url} any more` : ""}`,
-			),
-			...server.alsoServes.map(
-				(graph) =>
-					`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
-			),
-		]);
-	const folded = servers
-		.filter((server) => !isServedNow(server))
+	const servedFirst = [
+		...servers.filter(isServedNow),
+		...servers.filter((server) => !isServedNow(server)),
+	];
+	return servedFirst
 		.flatMap((server) => {
-			const line = notServedLine(server);
+			const folded = notServedLine(server);
 			return [
 				`${server.url}  ${server.language}  ${stateWords(server)}`,
-				...(line ? [`  ${line}`] : []),
+				...server.graphs
+					.filter((graph) => isGraphServedNow(server, graph))
+					.map((graph) => `  ${graph.graphId}`),
+				...(isServedNow(server)
+					? server.alsoServes.map(
+							(graph) =>
+								`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
+						)
+					: []),
+				...(folded ? [`  ${folded}`] : []),
 			];
-		});
-	return [...served, ...folded].join("\n");
+		})
+		.join("\n");
 }
 
 /** The bare `gbench [<url>]` (D23): attach the URL if given, else try the known servers, `127.0.0.1:2024` and `[::1]:2024` while none; then brief. */
