@@ -65,6 +65,23 @@ describe("state of nested_py", () => {
 		expect(shown.text).toContain(":stage  enum");
 	});
 
+	test("--check with no state schema known exits 2 with the reason, next: gbench doctor (field-fixes#D5, #D10)", () => {
+		const schemaless = { ...nested, schemas: () => undefined };
+		const shown = StateAnswers.check(context, schemaless, r1, {});
+		expect(shown.exit).toBe(EXIT.refused);
+		expect(shown.text).toContain(
+			"no state schema: the server's schema extraction returned none for nested_py",
+		);
+		expect(shown.next).toEqual(["gbench doctor"]);
+		const thread = StateAnswers.threadCheck(
+			context,
+			{ ...agent, schemas: () => undefined },
+			{ graphId: "agent_py", threadId: agentTurn1.threadId },
+			{},
+		);
+		expect(thread.exit).toBe(EXIT.refused);
+	});
+
 	test("--state-schema: declared types and roles", () => {
 		const channels = StateReading.schema(nested, "nested_py") ?? [];
 		expect(channels.find((channel) => channel.channel === "stage")?.type).toBe(

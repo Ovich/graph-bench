@@ -452,9 +452,10 @@ function checkAnswer(
 			{
 				kind: "mismatches",
 				address: at,
-				summary: `${at}: no state schema known for ${run.graphId}; nothing checked`,
+				// graph-bench-field-fixes#D5: a check that checked nothing is refused, never passed
+				summary: `${at}: no state schema: the server's schema extraction returned none for ${run.graphId}`,
 				lines: [],
-				next: [showLine(run.graphId, "--state-schema")],
+				next: ["gbench doctor"],
 				exit: EXIT.refused,
 			},
 			options,
