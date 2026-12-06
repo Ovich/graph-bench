@@ -177,6 +177,10 @@ export function capturedCallWritesOf(database: Database) {
 			if (added) renumber(call);
 			return added;
 		},
+		/** A capture file was deleted: its offset goes with it, so a file of the same name (a reused pid) is read from its start. */
+		forgetFile: (file: string) => {
+			database.run("DELETE FROM meta WHERE key = ?", [fileOffsetKey(file)]);
+		},
 		setFileOffset: (file: string, offset: number) =>
 			meta(fileOffsetKey(file), String(offset)),
 		/** Deletes the calls started before `cutoff` (ISO); returns how many. */

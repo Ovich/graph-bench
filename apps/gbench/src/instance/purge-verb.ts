@@ -1,9 +1,12 @@
 // `gbench purge [<graph_id>] [--all]` (capture-hook#D14, #D24): the captured calls deleted, all, one graph's, or every
 // record of the folder; the answer says what was removed. It reads the capture files first, so nothing the hook just
 // wrote comes back after.
+
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { EXIT } from "@graph-bench/contracts";
-import { Calls } from "../calls";
+import { Calls, type CapturedPurge } from "../calls";
 import { Discovery } from "../discovery";
+import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "./verb-routes";
@@ -30,28 +33,19 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		folder: records.project.captureFolder,
 		clock: context.clock,
 	});
-	if (all) {
-		const captured = records.captured.count();
-		const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
-		records.purgeEverything();
-		return answerOf(
-			context,
-			"purge",
-			`purged every record of this folder: ${plural(runs, "run")}, ${plural(captured, "captured call")} and the rest of what the bench kept; the attached servers stay`,
-			["gbench"],
-			EXIT.done,
-			{ runs, captured },
-		);
-	}
+	if (all) return purgedEverything(context);
 	if (graphId === undefined) {
-		const removed = Calls.captured.purgeAll(records);
+		const purge = Calls.captured.purgeAll(records);
 		return answerOf(
 			context,
 			"purge",
-			`purged ${plural(removed, "captured call")} (every graph's)`,
+			purgedLines(
+				`purged ${plural(purge.calls, "captured call")} (every graph's)`,
+				purge,
+			),
 			["gbench"],
 			EXIT.done,
-			{ removed },
+			{ removed: purge.calls, files: purge.files },
 		);
 	}
 	const known =
@@ -61,19 +55,58 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return refused(context, "purge", `no graph ${graphId} here`, [
 			gbenchLine("brief"),
 		]);
-	const removed = Calls.captured.purgeOfGraph(records, {
+	const purge = Calls.captured.purgeOfGraph(records, {
 		graphId,
 		assistantIds: assistantIdsOf(context, graphId),
 	});
 	return answerOf(
 		context,
 		"purge",
-		`purged ${plural(removed, "captured call")} of ${graphId}`,
+		purgedLines(
+			`purged ${plural(purge.calls, "captured call")} of ${graphId}`,
+			purge,
+		),
 		["gbench"],
 		EXIT.done,
-		{ removed, graphId },
+		{ removed: purge.calls, graphId, files: purge.files },
 	);
 };
+
+/** What a purge removed, each kind on a line: the rows, the raw capture files, and the files it had to leave (D34d). */
+function purgedLines(rows: string, purge: CapturedPurge): string {
+	const { removed, kept } = purge.files;
+	return [
+		rows,
+		`removed ${plural(removed.length, "capture file")} from the capture folder`,
+		...kept.map(
+			(file) =>
+				`left ${file.name}: ${file.why}; its calls are deleted from the records only`,
+		),
+	].join("\n");
+}
+
+/** `purge --all`: every record of the folder, its capture files, its lab folders; the attached servers stay. */
+function purgedEverything(context: Parameters<VerbHandler>[0]) {
+	const { records } = context;
+	const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
+	const purge = Calls.captured.purgeAll(records);
+	records.purgeEverything();
+	const labsFolder = Lab.folderOf(records.project.recordsFolder);
+	const labs = existsSync(labsFolder) ? readdirSync(labsFolder).length : 0;
+	rmSync(labsFolder, { recursive: true, force: true });
+	return answerOf(
+		context,
+		"purge",
+		[
+			`purged every record of this folder: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")} and the rest of what the bench kept; the attached servers stay`,
+			`removed ${plural(purge.files.removed.length, "capture file")} and ${plural(labs, "lab folder")} (${labsFolder})`,
+			...purge.files.kept.map((file) => `left ${file.name}: ${file.why}`),
+		].join("\n"),
+		["gbench"],
+		EXIT.done,
+		{ runs, captured: purge.calls, labs, files: purge.files },
+	);
+}
 
 function assistantIdsOf(
 	context: Parameters<VerbHandler>[0],

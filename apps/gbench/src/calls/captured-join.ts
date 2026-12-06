@@ -1,8 +1,10 @@
-// A run's captured calls laid against the stream's model calls (capture-hook#D7, #D23): a captured call attaches to the
-// stream call of the same run, namespace and node, in order of start within that triple. A captured call no stream call
-// matches stands alone under its run; the task id is for display only. What a caller reads is `Calls.captured`.
-import type { CapturedCallRecord, Records } from "../records";
+// A run's captured calls laid against the stream's model calls (capture-hook#D7, #D23, D34b): a captured call attaches to
+// the stream call that carries the same message id, else to the one of the same run, namespace and node, in order of
+// start within that triple. A captured call no stream call matches (a node's own ping, say) stands alone under its run;
+// the task id is for display only. What a caller reads is `Calls.captured`.
+import type { CallRecord, CapturedCallRecord, Records } from "../records";
 import { type CallsRun, pathOfNamespace } from "./call-fold";
+import { capturedMessageIdOf } from "./captured-reply";
 
 /** A captured call and the attempts the SDK made for it: each retry is its own captured call, the last one is what answered. */
 export interface CapturedCall {
@@ -40,6 +42,16 @@ function callsOfAttempts(captured: CapturedCallRecord[]): CapturedCall[] {
 	return calls;
 }
 
+/** The message id the stream saw for a call (its end's, else its first chunk's); undefined when it saw none. */
+function streamMessageIdOf(call: CallRecord): string | undefined {
+	const fromEnd = (call.response as { messageId?: unknown } | undefined)
+		?.messageId;
+	const fromChunk = (call.params as { messageId?: unknown } | undefined)
+		?.messageId;
+	const id = typeof fromEnd === "string" ? fromEnd : fromChunk;
+	return typeof id === "string" ? id : undefined;
+}
+
 /** The run's model calls, joined: the stream's in their order, each with its captured call when there is one, then the captured calls alone. */
 export function joinedCallsOf(records: Records, run: CallsRun): JoinedCall[] {
 	const held = records.runs.get(run);
@@ -49,20 +61,55 @@ export function joinedCallsOf(records: Records, run: CallsRun): JoinedCall[] {
 	const captured = held
 		? callsOfAttempts(records.captured.ofRun(held.runId))
 		: [];
-	const queues = new Map<string, CapturedCall[]>();
-	for (const call of captured) {
-		const triple = tripleOf(call.last.node, call.last.checkpointNs);
-		queues.set(triple, [...(queues.get(triple) ?? []), call]);
+	const joinedTo = new Map<number, CapturedCall>();
+	const taken = new Set<CapturedCall>();
+	// the message id first: it says which call a captured one is, whatever else the node called around it
+	const idsOfCaptured = new Map(
+		captured.map((call) => [
+			call,
+			new Set(
+				call.attempts.map(capturedMessageIdOf).filter((id) => id !== undefined),
+			),
+		]),
+	);
+	for (const call of streamCalls) {
+		const id = streamMessageIdOf(call);
+		const match =
+			id === undefined
+				? undefined
+				: captured.find(
+						(held) => !taken.has(held) && idsOfCaptured.get(held)?.has(id),
+					);
+		if (match && call.n !== undefined) {
+			joinedTo.set(call.n, match);
+			taken.add(match);
+		}
 	}
-	const joined: JoinedCall[] = streamCalls.map((call) => ({
-		streamN: call.n,
-		captured: queues.get(JSON.stringify([call.node, call.path]))?.shift(),
-	}));
-	const alone = [...queues.values()]
-		.flat()
+	// then, for the calls without one, order within the namespace and node
+	for (const call of streamCalls) {
+		if (call.n === undefined || joinedTo.has(call.n)) continue;
+		const triple = JSON.stringify([call.node, call.path]);
+		const match = captured.find(
+			(held) =>
+				!taken.has(held) &&
+				tripleOf(held.last.node, held.last.checkpointNs) === triple,
+		);
+		if (match) {
+			joinedTo.set(call.n, match);
+			taken.add(match);
+		}
+	}
+	const alone = captured
+		.filter((call) => !taken.has(call))
 		.sort((left, right) =>
 			left.last.startedAt.localeCompare(right.last.startedAt),
 		)
 		.map((call) => ({ captured: call }));
-	return [...joined, ...alone];
+	return [
+		...streamCalls.map((call) => ({
+			streamN: call.n,
+			captured: call.n === undefined ? undefined : joinedTo.get(call.n),
+		})),
+		...alone,
+	];
 }

@@ -1,9 +1,17 @@
 // The capture hook's files into the records (capture-hook#D6, #D14, #D24): the instance reads each `<pid>.jsonl` of its
 // folder's capture folder from where it stopped, keeps each complete call, drops what is older than the retention.
-import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+import {
+	closeSync,
+	mkdirSync,
+	openSync,
+	readdirSync,
+	readSync,
+	statSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { Records } from "../records";
 import { CaptureCallsFold } from "./capture-calls-fold";
+import { pidIsGone, removeCaptureFiles } from "./capture-files";
 import { retentionDaysOf } from "./capture-retention";
 import {
 	CAPTURE_INTAKE_EVERY_MS,
@@ -12,20 +20,11 @@ import {
 
 const NEWLINE = 0x0a;
 
-/** The process the file is named for is no longer running. */
-function pidIsGone(pid: number): boolean {
-	try {
-		process.kill(pid, 0);
-		return false;
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === "ESRCH";
-	}
-}
-
 export interface CaptureIntakeOptions {
 	/** The capture folder the hook was told (`GBENCH_CAPTURE_DIR`). */
 	folder: string;
-	clock: () => Date;
+	/** The time retention is counted from; now when not given. */
+	clock?: () => Date;
 	/** Whether a pid still runs; the process's own check by default, injected by a test. */
 	isGone?: (pid: number) => boolean;
 }
@@ -68,7 +67,7 @@ function readCaptureFiles(
 		return 0;
 	}
 	const cutoff = new Date(
-		options.clock().getTime() -
+		(options.clock ?? (() => new Date()))().getTime() -
 			retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT) *
 				86_400_000,
 	).toISOString();
@@ -100,26 +99,37 @@ function readCaptureFiles(
 		const pid = Number.parseInt(name, 10);
 		const gone = Number.isInteger(pid) && (options.isGone ?? pidIsGone)(pid);
 		for (const incomplete of fold.endedCalls(gone)) keep(incomplete);
-		records.captured.setFileOffset(
-			name,
-			fold.settledBefore(read.endOfCompleteLines),
-		);
+		const settled = fold.settledBefore(read.endOfCompleteLines);
+		if (settled !== held) records.captured.setFileOffset(name, settled);
 	}
 	return kept;
 }
 
-/** Retention at the instance's start (capture-hook#D14): what is older than the folder's days is deleted. */
+/** Retention at the instance's start (capture-hook#D14, D34d): the calls and the files wholly older than the folder's days are deleted. */
 function applyRetention(
 	records: Records,
 	options: CaptureIntakeOptions,
 ): number {
 	const days = retentionDaysOf(options.folder, CAPTURE_RETENTION_DAYS_DEFAULT);
-	const cutoff = new Date(options.clock().getTime() - days * 86_400_000);
+	const cutoff = new Date(
+		(options.clock ?? (() => new Date()))().getTime() - days * 86_400_000,
+	);
+	const files = removeCaptureFiles(
+		options.folder,
+		{ kind: "written-before", epochMs: cutoff.getTime() },
+		options.isGone ?? pidIsGone,
+	);
+	for (const name of files.removed) records.captured.forgetFile(name);
 	return records.captured.removeStartedBefore(cutoff.toISOString());
 }
 
 /** Applies the retention, then reads the capture folder now and every second until stopped. */
 function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
+	// created by the instance, with the folder's inherited access on Windows and 0700 elsewhere, so the hook only ever writes into it (D34c)
+	mkdirSync(options.folder, {
+		recursive: true,
+		...(process.platform === "win32" ? {} : { mode: 0o700 }),
+	});
 	applyRetention(records, options);
 	const tick = () => {
 		try {

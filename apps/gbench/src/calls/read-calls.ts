@@ -11,6 +11,7 @@ import type {
 	RunRow,
 } from "../records";
 import { pathOfNamespace } from "./call-fold";
+import { CaptureIntake } from "./capture-intake";
 import { type CapturedCall, joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
 import {
@@ -192,6 +193,8 @@ export function readCallsOf(
 	run: { graphId: string; name: string },
 ): ReadCall[] {
 	const held = records.runs.get(run);
+	// what the hook wrote since the last tick is read first, so a `show` right after a run sees its last call
+	CaptureIntake.readNow(records, { folder: records.project.captureFolder });
 	// capture off, the common case: no query for captured bodies, the stream's calls as they are
 	const joined =
 		records.captured.count() === 0 ? [] : joinedCallsOf(records, run);

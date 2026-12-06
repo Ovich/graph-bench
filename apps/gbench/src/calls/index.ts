@@ -85,6 +85,7 @@ function show(
 	return showCallForm(context, run, part, { ...options, facts });
 }
 
+export type { CapturedPurge } from "./capture-purge";
 export type { CapturedCall, JoinedCall } from "./captured-join";
 export type { ReadCall } from "./read-calls";
 

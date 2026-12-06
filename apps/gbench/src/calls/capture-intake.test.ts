@@ -1,7 +1,7 @@
 // The capture hook's files into the records, joined to the stream's calls, kept for the retention
 // (capture-hook#D6, #D7, #D14, #D23, #D24): from fixture files in the hook's format (`capture/FORMAT.md`).
 import { expect, test } from "bun:test";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { Calls } from ".";
@@ -192,4 +192,54 @@ test("retention at the start deletes what is older than the folder's days, and w
 	writeFileSync(join(intake.folder, "retention-days"), "0\n");
 	Calls.captured.startIntake(records, intake).stop();
 	expect(records.captured.count()).toBe(0);
+});
+
+test("the join pairs by message id first: a node's extra captured call before its model call stays hook-only", () => {
+	const { records, intake, file } = folderWith();
+	const run = runWithModelCalls(records, ["think"]);
+	const streamCall = records.calls.of(run)[0];
+	if (!streamCall) throw new Error("no stream call");
+	records.calls.update(run, streamCall.seq, {
+		response: { messageId: "msg_real" },
+	});
+	const withId = (id: string) =>
+		Buffer.from(SSE.replace('"id":"m1"', `"id":"${id}"`));
+	writeFileSync(
+		file(6),
+		`${[
+			...callLines(6, 1, NOW - 900, tagsOf("think"), {
+				body: withId("msg_ping"),
+			}),
+			...callLines(6, 2, NOW - 800, tagsOf("think"), {
+				body: withId("msg_real"),
+			}),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	expect(
+		Calls.captured
+			.of(records, run)
+			.map((call) => [call.streamN, call.captured?.last.id.split("@")[0]]),
+	).toEqual([
+		[1, "6-2"],
+		[undefined, "6-1"],
+	]);
+});
+
+test("retention at the start also deletes the capture files wholly past it, those of a process gone; a purge names the rest", () => {
+	const { records, intake, file } = folderWith();
+	const old = new Date(NOW - 9 * 86_400_000);
+	writeFileSync(
+		file(31),
+		`${callLines(31, 1, old.getTime(), tagsOf("think")).join("\n")}\n`,
+	);
+	utimesSync(file(31), old, old);
+	writeFileSync(
+		file(32),
+		`${callLines(32, 1, NOW - 500, tagsOf("think")).join("\n")}\n`,
+	);
+	Calls.captured.startIntake(records, { ...intake, isGone: () => true }).stop();
+	expect(existsSync(file(31))).toBe(false);
+	expect(existsSync(file(32))).toBe(true);
+	expect(records.captured.count()).toBe(1);
 });
