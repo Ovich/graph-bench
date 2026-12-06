@@ -41,6 +41,7 @@ import {
 	fileHint,
 	firstRunLineOf,
 	NO_CACHE_END,
+	noLongerServedOf,
 	writeFirstHint,
 } from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
@@ -79,7 +80,16 @@ function unreachableAnswer(
 	kind: string,
 	graphId: string,
 ): VerbAnswer {
-	const url = runs.discovery.graphRow(graphId)?.url ?? "";
+	const row = runs.discovery.graphRow(graphId);
+	const url = row?.url ?? "";
+	// The server answers and only the graph is gone from its list: refused, said as it is.
+	if (
+		row?.state === "gone" &&
+		runs.discovery.reachabilityOf(url).kind === "up"
+	) {
+		const { why, next } = noLongerServedOf(graphId, url);
+		return refused(context, kind, why, next);
+	}
 	return answerOf(
 		context,
 		kind,

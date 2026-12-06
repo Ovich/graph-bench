@@ -74,6 +74,7 @@ export function GraphScreen(props: {
 				}
 				graph={
 					<GraphTool
+						graphId={graphId}
 						nodeCalls={props.shown.nodeCalls}
 						callMs={calls.rows.flatMap((row) =>
 							isModelCall(row) && row.tookMs !== undefined ? [row.tookMs] : [],

@@ -52,6 +52,13 @@ export function drawingIdOf(task: Pick<RunTask, "namespace" | "node">): string {
 	return [...path, task.node].join(":");
 }
 
+/** The node a task lights when its row is hovered: its own, or for a task inside a subgraph the node holding the subgraph. */
+export function highlightedNodeOf(
+	task: Pick<RunTask, "namespace" | "node">,
+): string {
+	return drawingIdOf(task).split(":")[0] ?? task.node;
+}
+
 function stateOf(
 	tasks: RunTask[],
 	run: RunDetail,

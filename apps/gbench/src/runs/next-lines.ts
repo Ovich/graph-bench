@@ -84,3 +84,20 @@ export function cacheEndOf(
 			: [],
 	};
 }
+
+/**
+ * A graph its server answers for but no longer lists: never "can't reach", and no `attach` line the instance would
+ * refuse; `doctor --url` lists what the server serves, `attach` only as a template for the server that serves it now.
+ */
+export function noLongerServedOf(
+	graphId: string,
+	url: string,
+): { why: string; next: string[] } {
+	return {
+		why: `${url} answers but no longer serves ${graphId}`,
+		next: [
+			`${gbenchLine("doctor", "--url", url)}  (lists what it serves)`,
+			`if another server serves it: gbench attach ${graphId} <url>`,
+		],
+	};
+}

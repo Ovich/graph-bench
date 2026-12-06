@@ -50,6 +50,7 @@ export type AttachedGraphs = Pick<
 	| "serverUrls"
 	| "view"
 	| "graphRow"
+	| "reachabilityOf"
 	| "connectionOf"
 	| "connectionTo"
 	| "assistantOf"

@@ -6,9 +6,7 @@
 }
 .graph-picture {
 	display: block;
-	margin: 8px auto 16px;
-	max-width: 100%;
-	height: auto;
+	margin: 0 auto;
 }
 .graph-picture .subgraph rect {
 	fill: color-mix(in srgb, var(--line) 30%, transparent);
@@ -206,11 +204,106 @@
 	min-width: 0;
 	padding: 10px 14px 0;
 }
+/* The drawing's view: zoomed and panned in the canvas, the zoom in its top-right corner, the minimap at its foot's right. */
+.graph-view {
+	position: relative;
+	flex: 1;
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+}
 .graph-canvas {
 	flex: 1;
 	min-width: 0;
 	min-height: 0;
+	height: 70vh;
 	overflow: auto;
+	cursor: grab;
+}
+.graph-canvas.panning {
+	cursor: grabbing;
+	user-select: none;
+}
+.graph-canvas .node {
+	cursor: default;
+}
+.zoom {
+	position: absolute;
+	top: 4px;
+	right: 4px;
+	display: inline-flex;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	overflow: hidden;
+	background: var(--card);
+}
+.zoom button {
+	font: 12px var(--sans);
+	color: var(--mute);
+	background: var(--card);
+	border: 0;
+	padding: 2px 9px;
+	cursor: pointer;
+}
+.zoom button + button {
+	border-left: 1px solid var(--line2);
+}
+.zoom button:hover:not(:disabled) {
+	color: var(--ink);
+	background: var(--sel);
+}
+.zoom button:disabled {
+	color: var(--faint);
+	cursor: default;
+}
+.zoom .zoom-level {
+	min-width: 48px;
+	font: 12px var(--mono);
+}
+.minimap {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: color-mix(in srgb, var(--card) 92%, transparent);
+	cursor: pointer;
+	touch-action: none;
+}
+.minimap .mini-group {
+	fill: color-mix(in srgb, var(--line) 40%, transparent);
+}
+.minimap .mini-node {
+	fill: var(--line2);
+}
+.minimap .mini-view {
+	fill: color-mix(in srgb, var(--acc) 10%, transparent);
+	stroke: var(--acc);
+	stroke-width: 2;
+	vector-effect: non-scaling-stroke;
+}
+.minimap .mini-mark {
+	fill: var(--acc);
+	stroke: var(--acc);
+	stroke-width: 3;
+	vector-effect: non-scaling-stroke;
+}
+/* A hovered or focused task's node: an accent outline and a slight raise, the others as they were. */
+.graph-picture .node.highlighted rect,
+.graph-picture .subgraph.highlighted rect {
+	stroke: var(--acc);
+	stroke-width: 2.5;
+	stroke-dasharray: none;
+	filter: drop-shadow(
+		0 2px 3px color-mix(in srgb, var(--acc) 35%, transparent)
+	);
+}
+.graph-picture .node.highlighted {
+	transform: translateY(-2px);
+}
+.tl-row.task:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: -2px;
 }
 .pane-top {
 	display: flex;
@@ -267,6 +360,9 @@
 	.graph-side {
 		min-height: 0;
 		overflow: auto;
+	}
+	.graph-canvas {
+		height: auto;
 	}
 	.graph-pane {
 		min-height: 0;
