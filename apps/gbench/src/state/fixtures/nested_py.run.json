@@ -1,1575 +1,1511 @@
 {
- "graph": "nested_py",
- "threadId": "01a24b62-69a0-7218-8974-5c4014eb9454",
- "input": {
-  "topic": "graph-bench"
- },
- "stream": [
-  {
-   "event": "metadata",
-   "data": {
-    "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-    "attempt": 1
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74"
-     }
-    },
-    "parent_config": null,
-    "values": {
-     "requirements": []
-    },
-    "metadata": {
-     "source": "input",
-     "step": -1,
-     "parents": {}
-    },
-    "next": [
-     "__start__"
-    ],
-    "tasks": [
-     {
-      "id": "465e3aea-bc18-ae13-28ee-8f8298a7e95c",
-      "name": "__start__",
-      "interrupts": [],
-      "state": null
-     }
-    ]
-   }
-  },
-  {
-   "event": "values",
-   "data": {
-    "topic": "graph-bench",
-    "requirements": []
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2"
-     }
-    },
-    "parent_config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74"
-     }
-    },
-    "values": {
-     "topic": "graph-bench",
-     "requirements": []
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 0,
-     "parents": {}
-    },
-    "next": [
-     "intake"
-    ],
-    "tasks": [
-     {
-      "id": "31e715d6-ebca-a651-6452-433809913df6",
-      "name": "intake",
-      "interrupts": [],
-      "state": null
-     }
-    ]
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "31e715d6-ebca-a651-6452-433809913df6",
-    "name": "intake",
-    "input": {
-     "topic": "graph-bench",
-     "requirements": []
-    },
-    "triggers": [
-     "branch:to:intake"
-    ],
-    "metadata": {
-     "created_by": "system",
-     "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-     "run_attempt": 1,
-     "langgraph_version": "1.2.25",
-     "langgraph_api_version": "0.19.3",
-     "langgraph_plan": "enterprise",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://127.0.0.1:4432",
-     "langgraph_graph_load_ms": 0.07,
-     "graph_id": "nested_py",
-     "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-    }
-   }
-  },
-  {
-   "event": "updates",
-   "data": {
-    "intake": {
-     "topic": "graph-bench",
-     "stage": "refining"
-    }
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "31e715d6-ebca-a651-6452-433809913df6",
-    "name": "intake",
-    "error": null,
-    "result": {
-     "topic": "graph-bench",
-     "stage": "refining"
-    },
-    "interrupts": []
-   }
-  },
-  {
-   "event": "values",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": []
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80"
-     }
-    },
-    "parent_config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2"
-     }
-    },
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": []
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 1,
-     "parents": {}
-    },
-    "next": [
-     "refine"
-    ],
-    "tasks": [
-     {
-      "id": "5355fe15-4251-e3a2-43b7-5dee9978be1a",
-      "name": "refine",
-      "interrupts": [],
-      "state": {
-       "configurable": {
-        "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-        "checkpoint_ns": "refine:5355fe15-4251-e3a2-43b7-5dee9978be1a"
-       }
-      }
-     }
-    ]
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "5355fe15-4251-e3a2-43b7-5dee9978be1a",
-    "name": "refine",
-    "input": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": []
-    },
-    "triggers": [
-     "branch:to:refine"
-    ],
-    "metadata": {
-     "created_by": "system",
-     "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-     "run_attempt": 1,
-     "langgraph_version": "1.2.25",
-     "langgraph_api_version": "0.19.3",
-     "langgraph_plan": "enterprise",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://127.0.0.1:4432",
-     "langgraph_graph_load_ms": 0.07,
-     "graph_id": "nested_py",
-     "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-    }
-   }
-  },
-  {
-   "event": "checkpoints|refine",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "refine",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_map": {
-       "": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-       "refine": "1f1f172c-7c85-6c74-bfff-7e15aaee71a4"
-      },
-      "checkpoint_id": "1f1f172c-7c85-6c74-bfff-7e15aaee71a4"
-     }
-    },
-    "parent_config": null,
-    "values": {
-     "requirements": []
-    },
-    "metadata": {
-     "source": "input",
-     "step": -1,
-     "parents": {
-      "": "1f1f172c-7c79-62a0-8001-c123dd940a80"
-     }
-    },
-    "next": [
-     "__start__"
-    ],
-    "tasks": [
-     {
-      "id": "ce272da1-9c8b-7b67-b1a3-e5d09d18addf",
-      "name": "__start__",
-      "interrupts": [],
-      "state": null
-     }
-    ]
-   }
-  },
-  {
-   "event": "values|refine",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": []
-   }
-  },
-  {
-   "event": "checkpoints|refine",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "refine",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_map": {
-       "": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-       "refine": "1f1f172c-7c87-6c01-8000-d460a3101f01"
-      },
-      "checkpoint_id": "1f1f172c-7c87-6c01-8000-d460a3101f01"
-     }
-    },
-    "parent_config": {
-     "configurable": {
-      "checkpoint_ns": "refine",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_map": {
-       "": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-       "refine": "1f1f172c-7c85-6c74-bfff-7e15aaee71a4"
-      },
-      "checkpoint_id": "1f1f172c-7c85-6c74-bfff-7e15aaee71a4"
-     }
-    },
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": []
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 0,
-     "parents": {
-      "": "1f1f172c-7c79-62a0-8001-c123dd940a80"
-     }
-    },
-    "next": [
-     "outline"
-    ],
-    "tasks": [
-     {
-      "id": "0e521680-90c8-e9e8-77b8-602c71cd990c",
-      "name": "outline",
-      "interrupts": [],
-      "state": null
-     }
-    ]
-   }
-  },
-  {
-   "event": "tasks|refine",
-   "data": {
-    "id": "0e521680-90c8-e9e8-77b8-602c71cd990c",
-    "name": "outline",
-    "input": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": []
-    },
-    "triggers": [
-     "branch:to:outline"
-    ],
-    "metadata": {
-     "created_by": "system",
-     "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-     "run_attempt": 1,
-     "langgraph_version": "1.2.25",
-     "langgraph_api_version": "0.19.3",
-     "langgraph_plan": "enterprise",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://127.0.0.1:4432",
-     "langgraph_graph_load_ms": 0.07,
-     "graph_id": "nested_py",
-     "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-    }
-   }
-  },
-  {
-   "event": "updates|refine",
-   "data": {
-    "outline": {
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench",
-      "version": 1
-     }
-    }
-   }
-  },
-  {
-   "event": "tasks|refine",
-   "data": {
-    "id": "0e521680-90c8-e9e8-77b8-602c71cd990c",
-    "name": "outline",
-    "error": null,
-    "result": {
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench",
-      "version": 1
-     }
-    },
-    "interrupts": []
-   }
-  },
-  {
-   "event": "values|refine",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench",
-     "version": 1
-    }
-   }
-  },
-  {
-   "event": "checkpoints|refine",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "refine",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_map": {
-       "": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-       "refine": "1f1f172c-7c8a-6102-8001-a1918c112e89"
-      },
-      "checkpoint_id": "1f1f172c-7c8a-6102-8001-a1918c112e89"
-     }
-    },
-    "parent_config": {
-     "configurable": {
-      "checkpoint_ns": "refine",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_map": {
-       "": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-       "refine": "1f1f172c-7c87-6c01-8000-d460a3101f01"
-      },
-      "checkpoint_id": "1f1f172c-7c87-6c01-8000-d460a3101f01"
-     }
-    },
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench",
-      "version": 1
-     }
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 1,
-     "parents": {
-      "": "1f1f172c-7c79-62a0-8001-c123dd940a80"
-     }
-    },
-    "next": [
-     "polish"
-    ],
-    "tasks": [
-     {
-      "id": "983b5eb4-a254-d593-4ada-fd143b6218b5",
-      "name": "polish",
-      "interrupts": [],
-      "state": null
-     }
-    ]
-   }
-  },
-  {
-   "event": "tasks|refine",
-   "data": {
-    "id": "983b5eb4-a254-d593-4ada-fd143b6218b5",
-    "name": "polish",
-    "input": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench",
-      "version": 1
-     }
-    },
-    "triggers": [
-     "branch:to:polish"
-    ],
-    "metadata": {
-     "created_by": "system",
-     "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-     "run_attempt": 1,
-     "langgraph_version": "1.2.25",
-     "langgraph_api_version": "0.19.3",
-     "langgraph_plan": "enterprise",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://127.0.0.1:4432",
-     "langgraph_graph_load_ms": 0.07,
-     "graph_id": "nested_py",
-     "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-    }
-   }
-  },
-  {
-   "event": "updates|refine",
-   "data": {
-    "polish": {
-     "requirements": [
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    }
-   }
-  },
-  {
-   "event": "tasks|refine",
-   "data": {
-    "id": "983b5eb4-a254-d593-4ada-fd143b6218b5",
-    "name": "polish",
-    "error": null,
-    "result": {
-     "requirements": [
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "interrupts": []
-   }
-  },
-  {
-   "event": "values|refine",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   }
-  },
-  {
-   "event": "checkpoints|refine",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "refine",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_map": {
-       "": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-       "refine": "1f1f172c-7c8c-6cb8-8002-8810bae465d2"
-      },
-      "checkpoint_id": "1f1f172c-7c8c-6cb8-8002-8810bae465d2"
-     }
-    },
-    "parent_config": {
-     "configurable": {
-      "checkpoint_ns": "refine",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_map": {
-       "": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-       "refine": "1f1f172c-7c8a-6102-8001-a1918c112e89"
-      },
-      "checkpoint_id": "1f1f172c-7c8a-6102-8001-a1918c112e89"
-     }
-    },
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 2,
-     "parents": {
-      "": "1f1f172c-7c79-62a0-8001-c123dd940a80"
-     }
-    },
-    "next": [],
-    "tasks": []
-   }
-  },
-  {
-   "event": "updates",
-   "data": {
-    "refine": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    }
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "5355fe15-4251-e3a2-43b7-5dee9978be1a",
-    "name": "refine",
-    "error": null,
-    "result": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "interrupts": []
-   }
-  },
-  {
-   "event": "values",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53"
-     }
-    },
-    "parent_config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80"
-     }
-    },
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 2,
-     "parents": {}
-    },
-    "next": [
-     "finish"
-    ],
-    "tasks": [
-     {
-      "id": "e35aadeb-0bcb-d709-a2a5-0f879d1e0e8e",
-      "name": "finish",
-      "interrupts": [],
-      "state": null
-     }
-    ]
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "e35aadeb-0bcb-d709-a2a5-0f879d1e0e8e",
-    "name": "finish",
-    "input": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "triggers": [
-     "branch:to:finish"
-    ],
-    "metadata": {
-     "created_by": "system",
-     "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-     "run_attempt": 1,
-     "langgraph_version": "1.2.25",
-     "langgraph_api_version": "0.19.3",
-     "langgraph_plan": "enterprise",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://127.0.0.1:4432",
-     "langgraph_graph_load_ms": 0.07,
-     "graph_id": "nested_py",
-     "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-    }
-   }
-  },
-  {
-   "event": "updates",
-   "data": {
-    "finish": {
-     "stage": "done"
-    }
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "e35aadeb-0bcb-d709-a2a5-0f879d1e0e8e",
-    "name": "finish",
-    "error": null,
-    "result": {
-     "stage": "done"
-    },
-    "interrupts": []
-   }
-  },
-  {
-   "event": "values",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "done",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7cc1-6527-8003-5bdd6d5282ca"
-     }
-    },
-    "parent_config": {
-     "configurable": {
-      "checkpoint_ns": "",
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "graph_id": "nested_py",
-      "__after_seconds__": 0,
-      "langgraph_auth_permissions": [],
-      "user_id": "",
-      "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-      "langgraph_auth_user_id": "",
-      "langgraph_auth_user": null,
-      "__request_start_time_ms__": 1796561070501,
-      "langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
-      "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-      "checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53"
-     }
-    },
-    "values": {
-     "topic": "graph-bench",
-     "stage": "done",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 3,
-     "parents": {}
-    },
-    "next": [],
-    "tasks": []
-   }
-  },
-  {
-   "event": "end",
-   "data": {
-    "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
-    "status": "success"
-   }
-  }
- ],
- "history": [
-  {
-   "values": {
-    "topic": "graph-bench",
-    "stage": "done",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   },
-   "next": [],
-   "tasks": [],
-   "metadata": {
-    "step": 3,
-    "parents": {},
-    "langgraph_version": "1.2.25",
-    "langgraph_host": "self-hosted",
-    "langgraph_plan": "enterprise",
-    "user_id": "",
-    "run_attempt": 1,
-    "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "langgraph_api_version": "0.19.3",
-    "langgraph_graph_load_ms": 0.07,
-    "graph_id": "nested_py",
-    "created_by": "system",
-    "langgraph_api_url": "http://127.0.0.1:4432",
-    "source": "loop",
-    "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-   },
-   "created_at": "2026-12-06T12:44:30.580245+00:00",
-   "checkpoint": {
-    "checkpoint_id": "1f1f172c-7cc1-6527-8003-5bdd6d5282ca",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "parent_checkpoint": {
-    "checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "interrupts": [],
-   "checkpoint_id": "1f1f172c-7cc1-6527-8003-5bdd6d5282ca",
-   "parent_checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53"
-  },
-  {
-   "values": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   },
-   "next": [
-    "finish"
-   ],
-   "tasks": [
-    {
-     "id": "e35aadeb-0bcb-d709-a2a5-0f879d1e0e8e",
-     "name": "finish",
-     "path": [
-      "__pregel_pull",
-      "finish"
-     ],
-     "error": null,
-     "interrupts": [],
-     "checkpoint": null,
-     "state": null,
-     "result": {
-      "stage": "done"
-     }
-    }
-   ],
-   "metadata": {
-    "step": 2,
-    "parents": {},
-    "langgraph_version": "1.2.25",
-    "langgraph_host": "self-hosted",
-    "langgraph_plan": "enterprise",
-    "user_id": "",
-    "run_attempt": 1,
-    "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "langgraph_api_version": "0.19.3",
-    "langgraph_graph_load_ms": 0.07,
-    "graph_id": "nested_py",
-    "created_by": "system",
-    "langgraph_api_url": "http://127.0.0.1:4432",
-    "source": "loop",
-    "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-   },
-   "created_at": "2026-12-06T12:44:30.575256+00:00",
-   "checkpoint": {
-    "checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "parent_checkpoint": {
-    "checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "interrupts": [],
-   "checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53",
-   "parent_checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80"
-  },
-  {
-   "values": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": []
-   },
-   "next": [
-    "refine"
-   ],
-   "tasks": [
-    {
-     "id": "5355fe15-4251-e3a2-43b7-5dee9978be1a",
-     "name": "refine",
-     "path": [
-      "__pregel_pull",
-      "refine"
-     ],
-     "error": null,
-     "interrupts": [],
-     "checkpoint": {
-      "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-      "checkpoint_ns": "refine:5355fe15-4251-e3a2-43b7-5dee9978be1a"
-     },
-     "state": null,
-     "result": {
-      "topic": "graph-bench",
-      "stage": "refining",
-      "requirements": [
-       {
-        "id": "r1",
-        "text": "Explain graph-bench"
-       },
-       {
-        "id": "r2",
-        "text": "Keep it short"
-       },
-       {
-        "id": "r3",
-        "text": "Cite the source"
-       }
-      ],
-      "document": {
-       "title": "About graph-bench, polished",
-       "version": 2
-      }
-     }
-    }
-   ],
-   "metadata": {
-    "step": 1,
-    "parents": {},
-    "langgraph_version": "1.2.25",
-    "langgraph_api_url": "http://127.0.0.1:4432",
-    "langgraph_plan": "enterprise",
-    "user_id": "",
-    "run_attempt": 1,
-    "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "langgraph_api_version": "0.19.3",
-    "langgraph_graph_load_ms": 0.07,
-    "graph_id": "nested_py",
-    "created_by": "system",
-    "langgraph_host": "self-hosted",
-    "source": "loop",
-    "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-   },
-   "created_at": "2026-12-06T12:44:30.550688+00:00",
-   "checkpoint": {
-    "checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "parent_checkpoint": {
-    "checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "interrupts": [],
-   "checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80",
-   "parent_checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2"
-  },
-  {
-   "values": {
-    "topic": "graph-bench",
-    "requirements": []
-   },
-   "next": [
-    "intake"
-   ],
-   "tasks": [
-    {
-     "id": "31e715d6-ebca-a651-6452-433809913df6",
-     "name": "intake",
-     "path": [
-      "__pregel_pull",
-      "intake"
-     ],
-     "error": null,
-     "interrupts": [],
-     "checkpoint": null,
-     "state": null,
-     "result": {
-      "topic": "graph-bench",
-      "stage": "refining"
-     }
-    }
-   ],
-   "metadata": {
-    "step": 0,
-    "parents": {},
-    "langgraph_version": "1.2.25",
-    "langgraph_host": "self-hosted",
-    "langgraph_plan": "enterprise",
-    "user_id": "",
-    "run_attempt": 1,
-    "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "langgraph_api_version": "0.19.3",
-    "langgraph_graph_load_ms": 0.07,
-    "graph_id": "nested_py",
-    "created_by": "system",
-    "langgraph_api_url": "http://127.0.0.1:4432",
-    "source": "loop",
-    "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-   },
-   "created_at": "2026-12-06T12:44:30.544760+00:00",
-   "checkpoint": {
-    "checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "parent_checkpoint": {
-    "checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "interrupts": [],
-   "checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2",
-   "parent_checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74"
-  },
-  {
-   "values": {
-    "requirements": []
-   },
-   "next": [
-    "__start__"
-   ],
-   "tasks": [
-    {
-     "id": "465e3aea-bc18-ae13-28ee-8f8298a7e95c",
-     "name": "__start__",
-     "path": [
-      "__pregel_pull",
-      "__start__"
-     ],
-     "error": null,
-     "interrupts": [],
-     "checkpoint": null,
-     "state": null,
-     "result": {
-      "topic": "graph-bench"
-     }
-    }
-   ],
-   "metadata": {
-    "step": -1,
-    "parents": {},
-    "langgraph_version": "1.2.25",
-    "langgraph_host": "self-hosted",
-    "langgraph_plan": "enterprise",
-    "user_id": "",
-    "run_attempt": 1,
-    "assistant_id": "beafe412-7150-5153-abec-13336892e97c",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "langgraph_api_version": "0.19.3",
-    "langgraph_graph_load_ms": 0.07,
-    "graph_id": "nested_py",
-    "created_by": "system",
-    "langgraph_api_url": "http://127.0.0.1:4432",
-    "source": "input",
-    "run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
-   },
-   "created_at": "2026-12-06T12:44:30.542162+00:00",
-   "checkpoint": {
-    "checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74",
-    "thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
-    "checkpoint_ns": ""
-   },
-   "parent_checkpoint": null,
-   "interrupts": [],
-   "checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74",
-   "parent_checkpoint_id": null
-  }
- ],
- "schemas": {
-  "graph_id": "nested_py",
-  "input_schema": {
-   "description": "What a nested run starts from.",
-   "properties": {
-    "topic": {
-     "default": "graph-bench",
-     "description": "What the document is about",
-     "title": "Topic",
-     "type": "string"
-    }
-   },
-   "title": "NestedInput",
-   "type": "object"
-  },
-  "output_schema": {
-   "$defs": {
-    "Document": {
-     "description": "The document, rewritten whole by each writer.",
-     "properties": {
-      "title": {
-       "title": "Title",
-       "type": "string"
-      },
-      "version": {
-       "title": "Version",
-       "type": "integer"
-      }
-     },
-     "required": [
-      "title",
-      "version"
-     ],
-     "title": "Document",
-     "type": "object"
-    },
-    "Requirement": {
-     "description": "One requirement, keyed by its id.",
-     "properties": {
-      "id": {
-       "title": "Id",
-       "type": "string"
-      },
-      "text": {
-       "title": "Text",
-       "type": "string"
-      }
-     },
-     "required": [
-      "id",
-      "text"
-     ],
-     "title": "Requirement",
-     "type": "object"
-    }
-   },
-   "description": "The run's state.",
-   "properties": {
-    "topic": {
-     "title": "Topic",
-     "type": "string"
-    },
-    "stage": {
-     "enum": [
-      "new",
-      "refining",
-      "done"
-     ],
-     "title": "Stage",
-     "type": "string"
-    },
-    "requirements": {
-     "items": {
-      "$ref": "#/$defs/Requirement"
-     },
-     "title": "Requirements",
-     "type": "array"
-    },
-    "document": {
-     "$ref": "#/$defs/Document"
-    }
-   },
-   "title": "NestedState",
-   "type": "object"
-  },
-  "state_schema": {
-   "$defs": {
-    "Document": {
-     "description": "The document, rewritten whole by each writer.",
-     "properties": {
-      "title": {
-       "title": "Title",
-       "type": "string"
-      },
-      "version": {
-       "title": "Version",
-       "type": "integer"
-      }
-     },
-     "required": [
-      "title",
-      "version"
-     ],
-     "title": "Document",
-     "type": "object"
-    },
-    "Requirement": {
-     "description": "One requirement, keyed by its id.",
-     "properties": {
-      "id": {
-       "title": "Id",
-       "type": "string"
-      },
-      "text": {
-       "title": "Text",
-       "type": "string"
-      }
-     },
-     "required": [
-      "id",
-      "text"
-     ],
-     "title": "Requirement",
-     "type": "object"
-    }
-   },
-   "properties": {
-    "topic": {
-     "default": null,
-     "title": "Topic",
-     "type": "string"
-    },
-    "stage": {
-     "default": null,
-     "enum": [
-      "new",
-      "refining",
-      "done"
-     ],
-     "title": "Stage",
-     "type": "string"
-    },
-    "requirements": {
-     "default": null,
-     "items": {
-      "$ref": "#/$defs/Requirement"
-     },
-     "title": "Requirements",
-     "type": "array"
-    },
-    "document": {
-     "$ref": "#/$defs/Document",
-     "default": null
-    }
-   },
-   "title": "nested_py_state",
-   "type": "object"
-  },
-  "config_schema": {},
-  "context_schema": null
- }
+	"graph": "nested_py",
+	"threadId": "01a24b62-69a0-7218-8974-5c4014eb9454",
+	"input": {
+		"topic": "graph-bench"
+	},
+	"stream": [
+		{
+			"event": "metadata",
+			"data": {
+				"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+				"attempt": 1
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74"
+					}
+				},
+				"parent_config": null,
+				"values": {
+					"requirements": []
+				},
+				"metadata": {
+					"source": "input",
+					"step": -1,
+					"parents": {}
+				},
+				"next": ["__start__"],
+				"tasks": [
+					{
+						"id": "465e3aea-bc18-ae13-28ee-8f8298a7e95c",
+						"name": "__start__",
+						"interrupts": [],
+						"state": null
+					}
+				]
+			}
+		},
+		{
+			"event": "values",
+			"data": {
+				"topic": "graph-bench",
+				"requirements": []
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2"
+					}
+				},
+				"parent_config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74"
+					}
+				},
+				"values": {
+					"topic": "graph-bench",
+					"requirements": []
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 0,
+					"parents": {}
+				},
+				"next": ["intake"],
+				"tasks": [
+					{
+						"id": "31e715d6-ebca-a651-6452-433809913df6",
+						"name": "intake",
+						"interrupts": [],
+						"state": null
+					}
+				]
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "31e715d6-ebca-a651-6452-433809913df6",
+				"name": "intake",
+				"input": {
+					"topic": "graph-bench",
+					"requirements": []
+				},
+				"triggers": ["branch:to:intake"],
+				"metadata": {
+					"created_by": "system",
+					"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+					"run_attempt": 1,
+					"langgraph_version": "1.2.25",
+					"langgraph_api_version": "0.19.3",
+					"langgraph_plan": "enterprise",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://127.0.0.1:4432",
+					"langgraph_graph_load_ms": 0.07,
+					"graph_id": "nested_py",
+					"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+				}
+			}
+		},
+		{
+			"event": "updates",
+			"data": {
+				"intake": {
+					"topic": "graph-bench",
+					"stage": "refining"
+				}
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "31e715d6-ebca-a651-6452-433809913df6",
+				"name": "intake",
+				"error": null,
+				"result": {
+					"topic": "graph-bench",
+					"stage": "refining"
+				},
+				"interrupts": []
+			}
+		},
+		{
+			"event": "values",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": []
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80"
+					}
+				},
+				"parent_config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2"
+					}
+				},
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": []
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 1,
+					"parents": {}
+				},
+				"next": ["refine"],
+				"tasks": [
+					{
+						"id": "5355fe15-4251-e3a2-43b7-5dee9978be1a",
+						"name": "refine",
+						"interrupts": [],
+						"state": {
+							"configurable": {
+								"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+								"checkpoint_ns": "refine:5355fe15-4251-e3a2-43b7-5dee9978be1a"
+							}
+						}
+					}
+				]
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "5355fe15-4251-e3a2-43b7-5dee9978be1a",
+				"name": "refine",
+				"input": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": []
+				},
+				"triggers": ["branch:to:refine"],
+				"metadata": {
+					"created_by": "system",
+					"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+					"run_attempt": 1,
+					"langgraph_version": "1.2.25",
+					"langgraph_api_version": "0.19.3",
+					"langgraph_plan": "enterprise",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://127.0.0.1:4432",
+					"langgraph_graph_load_ms": 0.07,
+					"graph_id": "nested_py",
+					"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+				}
+			}
+		},
+		{
+			"event": "checkpoints|refine",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "refine",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_map": {
+							"": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+							"refine": "1f1f172c-7c85-6c74-bfff-7e15aaee71a4"
+						},
+						"checkpoint_id": "1f1f172c-7c85-6c74-bfff-7e15aaee71a4"
+					}
+				},
+				"parent_config": null,
+				"values": {
+					"requirements": []
+				},
+				"metadata": {
+					"source": "input",
+					"step": -1,
+					"parents": {
+						"": "1f1f172c-7c79-62a0-8001-c123dd940a80"
+					}
+				},
+				"next": ["__start__"],
+				"tasks": [
+					{
+						"id": "ce272da1-9c8b-7b67-b1a3-e5d09d18addf",
+						"name": "__start__",
+						"interrupts": [],
+						"state": null
+					}
+				]
+			}
+		},
+		{
+			"event": "values|refine",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": []
+			}
+		},
+		{
+			"event": "checkpoints|refine",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "refine",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_map": {
+							"": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+							"refine": "1f1f172c-7c87-6c01-8000-d460a3101f01"
+						},
+						"checkpoint_id": "1f1f172c-7c87-6c01-8000-d460a3101f01"
+					}
+				},
+				"parent_config": {
+					"configurable": {
+						"checkpoint_ns": "refine",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_map": {
+							"": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+							"refine": "1f1f172c-7c85-6c74-bfff-7e15aaee71a4"
+						},
+						"checkpoint_id": "1f1f172c-7c85-6c74-bfff-7e15aaee71a4"
+					}
+				},
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": []
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 0,
+					"parents": {
+						"": "1f1f172c-7c79-62a0-8001-c123dd940a80"
+					}
+				},
+				"next": ["outline"],
+				"tasks": [
+					{
+						"id": "0e521680-90c8-e9e8-77b8-602c71cd990c",
+						"name": "outline",
+						"interrupts": [],
+						"state": null
+					}
+				]
+			}
+		},
+		{
+			"event": "tasks|refine",
+			"data": {
+				"id": "0e521680-90c8-e9e8-77b8-602c71cd990c",
+				"name": "outline",
+				"input": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": []
+				},
+				"triggers": ["branch:to:outline"],
+				"metadata": {
+					"created_by": "system",
+					"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+					"run_attempt": 1,
+					"langgraph_version": "1.2.25",
+					"langgraph_api_version": "0.19.3",
+					"langgraph_plan": "enterprise",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://127.0.0.1:4432",
+					"langgraph_graph_load_ms": 0.07,
+					"graph_id": "nested_py",
+					"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+				}
+			}
+		},
+		{
+			"event": "updates|refine",
+			"data": {
+				"outline": {
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						}
+					],
+					"document": {
+						"title": "About graph-bench",
+						"version": 1
+					}
+				}
+			}
+		},
+		{
+			"event": "tasks|refine",
+			"data": {
+				"id": "0e521680-90c8-e9e8-77b8-602c71cd990c",
+				"name": "outline",
+				"error": null,
+				"result": {
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						}
+					],
+					"document": {
+						"title": "About graph-bench",
+						"version": 1
+					}
+				},
+				"interrupts": []
+			}
+		},
+		{
+			"event": "values|refine",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					}
+				],
+				"document": {
+					"title": "About graph-bench",
+					"version": 1
+				}
+			}
+		},
+		{
+			"event": "checkpoints|refine",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "refine",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_map": {
+							"": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+							"refine": "1f1f172c-7c8a-6102-8001-a1918c112e89"
+						},
+						"checkpoint_id": "1f1f172c-7c8a-6102-8001-a1918c112e89"
+					}
+				},
+				"parent_config": {
+					"configurable": {
+						"checkpoint_ns": "refine",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_map": {
+							"": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+							"refine": "1f1f172c-7c87-6c01-8000-d460a3101f01"
+						},
+						"checkpoint_id": "1f1f172c-7c87-6c01-8000-d460a3101f01"
+					}
+				},
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						}
+					],
+					"document": {
+						"title": "About graph-bench",
+						"version": 1
+					}
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 1,
+					"parents": {
+						"": "1f1f172c-7c79-62a0-8001-c123dd940a80"
+					}
+				},
+				"next": ["polish"],
+				"tasks": [
+					{
+						"id": "983b5eb4-a254-d593-4ada-fd143b6218b5",
+						"name": "polish",
+						"interrupts": [],
+						"state": null
+					}
+				]
+			}
+		},
+		{
+			"event": "tasks|refine",
+			"data": {
+				"id": "983b5eb4-a254-d593-4ada-fd143b6218b5",
+				"name": "polish",
+				"input": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						}
+					],
+					"document": {
+						"title": "About graph-bench",
+						"version": 1
+					}
+				},
+				"triggers": ["branch:to:polish"],
+				"metadata": {
+					"created_by": "system",
+					"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+					"run_attempt": 1,
+					"langgraph_version": "1.2.25",
+					"langgraph_api_version": "0.19.3",
+					"langgraph_plan": "enterprise",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://127.0.0.1:4432",
+					"langgraph_graph_load_ms": 0.07,
+					"graph_id": "nested_py",
+					"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+				}
+			}
+		},
+		{
+			"event": "updates|refine",
+			"data": {
+				"polish": {
+					"requirements": [
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				}
+			}
+		},
+		{
+			"event": "tasks|refine",
+			"data": {
+				"id": "983b5eb4-a254-d593-4ada-fd143b6218b5",
+				"name": "polish",
+				"error": null,
+				"result": {
+					"requirements": [
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"interrupts": []
+			}
+		},
+		{
+			"event": "values|refine",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			}
+		},
+		{
+			"event": "checkpoints|refine",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "refine",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_map": {
+							"": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+							"refine": "1f1f172c-7c8c-6cb8-8002-8810bae465d2"
+						},
+						"checkpoint_id": "1f1f172c-7c8c-6cb8-8002-8810bae465d2"
+					}
+				},
+				"parent_config": {
+					"configurable": {
+						"checkpoint_ns": "refine",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_map": {
+							"": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+							"refine": "1f1f172c-7c8a-6102-8001-a1918c112e89"
+						},
+						"checkpoint_id": "1f1f172c-7c8a-6102-8001-a1918c112e89"
+					}
+				},
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 2,
+					"parents": {
+						"": "1f1f172c-7c79-62a0-8001-c123dd940a80"
+					}
+				},
+				"next": [],
+				"tasks": []
+			}
+		},
+		{
+			"event": "updates",
+			"data": {
+				"refine": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				}
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "5355fe15-4251-e3a2-43b7-5dee9978be1a",
+				"name": "refine",
+				"error": null,
+				"result": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"interrupts": []
+			}
+		},
+		{
+			"event": "values",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53"
+					}
+				},
+				"parent_config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80"
+					}
+				},
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 2,
+					"parents": {}
+				},
+				"next": ["finish"],
+				"tasks": [
+					{
+						"id": "e35aadeb-0bcb-d709-a2a5-0f879d1e0e8e",
+						"name": "finish",
+						"interrupts": [],
+						"state": null
+					}
+				]
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "e35aadeb-0bcb-d709-a2a5-0f879d1e0e8e",
+				"name": "finish",
+				"input": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"triggers": ["branch:to:finish"],
+				"metadata": {
+					"created_by": "system",
+					"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+					"run_attempt": 1,
+					"langgraph_version": "1.2.25",
+					"langgraph_api_version": "0.19.3",
+					"langgraph_plan": "enterprise",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://127.0.0.1:4432",
+					"langgraph_graph_load_ms": 0.07,
+					"graph_id": "nested_py",
+					"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+				}
+			}
+		},
+		{
+			"event": "updates",
+			"data": {
+				"finish": {
+					"stage": "done"
+				}
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "e35aadeb-0bcb-d709-a2a5-0f879d1e0e8e",
+				"name": "finish",
+				"error": null,
+				"result": {
+					"stage": "done"
+				},
+				"interrupts": []
+			}
+		},
+		{
+			"event": "values",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "done",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7cc1-6527-8003-5bdd6d5282ca"
+					}
+				},
+				"parent_config": {
+					"configurable": {
+						"checkpoint_ns": "",
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"graph_id": "nested_py",
+						"__after_seconds__": 0,
+						"langgraph_auth_permissions": [],
+						"user_id": "",
+						"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+						"langgraph_auth_user_id": "",
+						"langgraph_auth_user": null,
+						"__request_start_time_ms__": 1796561070501,
+						"langgraph_request_id": "0600a110-585e-4329-97d8-3d89b9689179",
+						"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+						"checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53"
+					}
+				},
+				"values": {
+					"topic": "graph-bench",
+					"stage": "done",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 3,
+					"parents": {}
+				},
+				"next": [],
+				"tasks": []
+			}
+		},
+		{
+			"event": "end",
+			"data": {
+				"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4",
+				"status": "success"
+			}
+		}
+	],
+	"history": [
+		{
+			"values": {
+				"topic": "graph-bench",
+				"stage": "done",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			},
+			"next": [],
+			"tasks": [],
+			"metadata": {
+				"step": 3,
+				"parents": {},
+				"langgraph_version": "1.2.25",
+				"langgraph_host": "self-hosted",
+				"langgraph_plan": "enterprise",
+				"user_id": "",
+				"run_attempt": 1,
+				"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"langgraph_api_version": "0.19.3",
+				"langgraph_graph_load_ms": 0.07,
+				"graph_id": "nested_py",
+				"created_by": "system",
+				"langgraph_api_url": "http://127.0.0.1:4432",
+				"source": "loop",
+				"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+			},
+			"created_at": "2026-12-06T12:44:30.580245+00:00",
+			"checkpoint": {
+				"checkpoint_id": "1f1f172c-7cc1-6527-8003-5bdd6d5282ca",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"parent_checkpoint": {
+				"checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"interrupts": [],
+			"checkpoint_id": "1f1f172c-7cc1-6527-8003-5bdd6d5282ca",
+			"parent_checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53"
+		},
+		{
+			"values": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			},
+			"next": ["finish"],
+			"tasks": [
+				{
+					"id": "e35aadeb-0bcb-d709-a2a5-0f879d1e0e8e",
+					"name": "finish",
+					"path": ["__pregel_pull", "finish"],
+					"error": null,
+					"interrupts": [],
+					"checkpoint": null,
+					"state": null,
+					"result": {
+						"stage": "done"
+					}
+				}
+			],
+			"metadata": {
+				"step": 2,
+				"parents": {},
+				"langgraph_version": "1.2.25",
+				"langgraph_host": "self-hosted",
+				"langgraph_plan": "enterprise",
+				"user_id": "",
+				"run_attempt": 1,
+				"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"langgraph_api_version": "0.19.3",
+				"langgraph_graph_load_ms": 0.07,
+				"graph_id": "nested_py",
+				"created_by": "system",
+				"langgraph_api_url": "http://127.0.0.1:4432",
+				"source": "loop",
+				"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+			},
+			"created_at": "2026-12-06T12:44:30.575256+00:00",
+			"checkpoint": {
+				"checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"parent_checkpoint": {
+				"checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"interrupts": [],
+			"checkpoint_id": "1f1f172c-7cb5-6249-8002-202fb1600c53",
+			"parent_checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80"
+		},
+		{
+			"values": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": []
+			},
+			"next": ["refine"],
+			"tasks": [
+				{
+					"id": "5355fe15-4251-e3a2-43b7-5dee9978be1a",
+					"name": "refine",
+					"path": ["__pregel_pull", "refine"],
+					"error": null,
+					"interrupts": [],
+					"checkpoint": {
+						"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+						"checkpoint_ns": "refine:5355fe15-4251-e3a2-43b7-5dee9978be1a"
+					},
+					"state": null,
+					"result": {
+						"topic": "graph-bench",
+						"stage": "refining",
+						"requirements": [
+							{
+								"id": "r1",
+								"text": "Explain graph-bench"
+							},
+							{
+								"id": "r2",
+								"text": "Keep it short"
+							},
+							{
+								"id": "r3",
+								"text": "Cite the source"
+							}
+						],
+						"document": {
+							"title": "About graph-bench, polished",
+							"version": 2
+						}
+					}
+				}
+			],
+			"metadata": {
+				"step": 1,
+				"parents": {},
+				"langgraph_version": "1.2.25",
+				"langgraph_api_url": "http://127.0.0.1:4432",
+				"langgraph_plan": "enterprise",
+				"user_id": "",
+				"run_attempt": 1,
+				"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"langgraph_api_version": "0.19.3",
+				"langgraph_graph_load_ms": 0.07,
+				"graph_id": "nested_py",
+				"created_by": "system",
+				"langgraph_host": "self-hosted",
+				"source": "loop",
+				"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+			},
+			"created_at": "2026-12-06T12:44:30.550688+00:00",
+			"checkpoint": {
+				"checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"parent_checkpoint": {
+				"checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"interrupts": [],
+			"checkpoint_id": "1f1f172c-7c79-62a0-8001-c123dd940a80",
+			"parent_checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2"
+		},
+		{
+			"values": {
+				"topic": "graph-bench",
+				"requirements": []
+			},
+			"next": ["intake"],
+			"tasks": [
+				{
+					"id": "31e715d6-ebca-a651-6452-433809913df6",
+					"name": "intake",
+					"path": ["__pregel_pull", "intake"],
+					"error": null,
+					"interrupts": [],
+					"checkpoint": null,
+					"state": null,
+					"result": {
+						"topic": "graph-bench",
+						"stage": "refining"
+					}
+				}
+			],
+			"metadata": {
+				"step": 0,
+				"parents": {},
+				"langgraph_version": "1.2.25",
+				"langgraph_host": "self-hosted",
+				"langgraph_plan": "enterprise",
+				"user_id": "",
+				"run_attempt": 1,
+				"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"langgraph_api_version": "0.19.3",
+				"langgraph_graph_load_ms": 0.07,
+				"graph_id": "nested_py",
+				"created_by": "system",
+				"langgraph_api_url": "http://127.0.0.1:4432",
+				"source": "loop",
+				"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+			},
+			"created_at": "2026-12-06T12:44:30.544760+00:00",
+			"checkpoint": {
+				"checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"parent_checkpoint": {
+				"checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"interrupts": [],
+			"checkpoint_id": "1f1f172c-7c6a-6b15-8000-221e8c8436c2",
+			"parent_checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74"
+		},
+		{
+			"values": {
+				"requirements": []
+			},
+			"next": ["__start__"],
+			"tasks": [
+				{
+					"id": "465e3aea-bc18-ae13-28ee-8f8298a7e95c",
+					"name": "__start__",
+					"path": ["__pregel_pull", "__start__"],
+					"error": null,
+					"interrupts": [],
+					"checkpoint": null,
+					"state": null,
+					"result": {
+						"topic": "graph-bench"
+					}
+				}
+			],
+			"metadata": {
+				"step": -1,
+				"parents": {},
+				"langgraph_version": "1.2.25",
+				"langgraph_host": "self-hosted",
+				"langgraph_plan": "enterprise",
+				"user_id": "",
+				"run_attempt": 1,
+				"assistant_id": "beafe412-7150-5153-abec-13336892e97c",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"langgraph_api_version": "0.19.3",
+				"langgraph_graph_load_ms": 0.07,
+				"graph_id": "nested_py",
+				"created_by": "system",
+				"langgraph_api_url": "http://127.0.0.1:4432",
+				"source": "input",
+				"run_id": "01a24b62-69a5-70e3-a454-c2a5d7b95dc4"
+			},
+			"created_at": "2026-12-06T12:44:30.542162+00:00",
+			"checkpoint": {
+				"checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74",
+				"thread_id": "01a24b62-69a0-7218-8974-5c4014eb9454",
+				"checkpoint_ns": ""
+			},
+			"parent_checkpoint": null,
+			"interrupts": [],
+			"checkpoint_id": "1f1f172c-7c64-656c-bfff-92041d2a2a74",
+			"parent_checkpoint_id": null
+		}
+	],
+	"schemas": {
+		"graph_id": "nested_py",
+		"input_schema": {
+			"description": "What a nested run starts from.",
+			"properties": {
+				"topic": {
+					"default": "graph-bench",
+					"description": "What the document is about",
+					"title": "Topic",
+					"type": "string"
+				}
+			},
+			"title": "NestedInput",
+			"type": "object"
+		},
+		"output_schema": {
+			"$defs": {
+				"Document": {
+					"description": "The document, rewritten whole by each writer.",
+					"properties": {
+						"title": {
+							"title": "Title",
+							"type": "string"
+						},
+						"version": {
+							"title": "Version",
+							"type": "integer"
+						}
+					},
+					"required": ["title", "version"],
+					"title": "Document",
+					"type": "object"
+				},
+				"Requirement": {
+					"description": "One requirement, keyed by its id.",
+					"properties": {
+						"id": {
+							"title": "Id",
+							"type": "string"
+						},
+						"text": {
+							"title": "Text",
+							"type": "string"
+						}
+					},
+					"required": ["id", "text"],
+					"title": "Requirement",
+					"type": "object"
+				}
+			},
+			"description": "The run's state.",
+			"properties": {
+				"topic": {
+					"title": "Topic",
+					"type": "string"
+				},
+				"stage": {
+					"enum": ["new", "refining", "done"],
+					"title": "Stage",
+					"type": "string"
+				},
+				"requirements": {
+					"items": {
+						"$ref": "#/$defs/Requirement"
+					},
+					"title": "Requirements",
+					"type": "array"
+				},
+				"document": {
+					"$ref": "#/$defs/Document"
+				}
+			},
+			"title": "NestedState",
+			"type": "object"
+		},
+		"state_schema": {
+			"$defs": {
+				"Document": {
+					"description": "The document, rewritten whole by each writer.",
+					"properties": {
+						"title": {
+							"title": "Title",
+							"type": "string"
+						},
+						"version": {
+							"title": "Version",
+							"type": "integer"
+						}
+					},
+					"required": ["title", "version"],
+					"title": "Document",
+					"type": "object"
+				},
+				"Requirement": {
+					"description": "One requirement, keyed by its id.",
+					"properties": {
+						"id": {
+							"title": "Id",
+							"type": "string"
+						},
+						"text": {
+							"title": "Text",
+							"type": "string"
+						}
+					},
+					"required": ["id", "text"],
+					"title": "Requirement",
+					"type": "object"
+				}
+			},
+			"properties": {
+				"topic": {
+					"default": null,
+					"title": "Topic",
+					"type": "string"
+				},
+				"stage": {
+					"default": null,
+					"enum": ["new", "refining", "done"],
+					"title": "Stage",
+					"type": "string"
+				},
+				"requirements": {
+					"default": null,
+					"items": {
+						"$ref": "#/$defs/Requirement"
+					},
+					"title": "Requirements",
+					"type": "array"
+				},
+				"document": {
+					"$ref": "#/$defs/Document",
+					"default": null
+				}
+			},
+			"title": "nested_py_state",
+			"type": "object"
+		},
+		"config_schema": {},
+		"context_schema": null
+	}
 }

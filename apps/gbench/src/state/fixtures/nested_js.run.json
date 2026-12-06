@@ -1,1171 +1,1104 @@
 {
- "graph": "nested_js",
- "threadId": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
- "input": {
-  "topic": "graph-bench"
- },
- "stream": [
-  {
-   "event": "metadata",
-   "data": {
-    "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
-    "attempt": 1
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "values": {
-     "requirements": []
-    },
-    "metadata": {
-     "source": "input",
-     "step": -1,
-     "parents": {}
-    },
-    "next": [
-     "__start__"
-    ]
-   }
-  },
-  {
-   "event": "values",
-   "data": {
-    "topic": "graph-bench",
-    "requirements": []
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "values": {
-     "topic": "graph-bench",
-     "requirements": []
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 0,
-     "parents": {}
-    },
-    "next": [
-     "intake"
-    ]
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "1f72d5fd-f40f-5fb8-8394-c96c667113fd",
-    "name": "intake",
-    "input": {
-     "topic": "graph-bench",
-     "requirements": []
-    },
-    "triggers": [
-     "branch:to:intake"
-    ],
-    "interrupts": [],
-    "metadata": {
-     "ls_integration": "langgraph",
-     "created_by": "system",
-     "graph_id": "nested_js",
-     "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-     "run_attempt": 1,
-     "langgraph_version": "1.7.7",
-     "langgraph_plan": "developer",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://localhost:4433",
-     "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
-    }
-   }
-  },
-  {
-   "event": "updates",
-   "data": {
-    "intake": {
-     "topic": "graph-bench",
-     "stage": "refining"
-    }
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "1f72d5fd-f40f-5fb8-8394-c96c667113fd",
-    "name": "intake",
-    "result": {
-     "topic": "graph-bench",
-     "stage": "refining"
-    },
-    "interrupts": [],
-    "error": null
-   }
-  },
-  {
-   "event": "values",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": []
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": []
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 1,
-     "parents": {}
-    },
-    "next": [
-     "refine"
-    ]
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "c0d8fe34-9a51-529e-8b67-6f4e8b2b26f2",
-    "name": "refine",
-    "input": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": []
-    },
-    "triggers": [
-     "branch:to:refine"
-    ],
-    "interrupts": [],
-    "metadata": {
-     "ls_integration": "langgraph",
-     "created_by": "system",
-     "graph_id": "nested_js",
-     "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-     "run_attempt": 1,
-     "langgraph_version": "1.7.7",
-     "langgraph_plan": "developer",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://localhost:4433",
-     "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
-    }
-   }
-  },
-  {
-   "event": "checkpoints|refine",
-   "data": {
-    "values": {
-     "requirements": []
-    },
-    "metadata": {
-     "source": "input",
-     "step": -1,
-     "parents": {
-      "": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f"
-     }
-    },
-    "next": [
-     "__start__"
-    ]
-   }
-  },
-  {
-   "event": "values|refine",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": []
-   }
-  },
-  {
-   "event": "checkpoints|refine",
-   "data": {
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": []
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 0,
-     "parents": {
-      "": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f"
-     }
-    },
-    "next": [
-     "outline"
-    ]
-   }
-  },
-  {
-   "event": "tasks|refine",
-   "data": {
-    "id": "d39a04d3-10ad-5e20-b7fa-87b9a0d462ba",
-    "name": "outline",
-    "input": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": []
-    },
-    "triggers": [
-     "branch:to:outline"
-    ],
-    "interrupts": [],
-    "metadata": {
-     "ls_integration": "langgraph",
-     "created_by": "system",
-     "graph_id": "nested_js",
-     "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-     "run_attempt": 1,
-     "langgraph_version": "1.7.7",
-     "langgraph_plan": "developer",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://localhost:4433",
-     "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
-    }
-   }
-  },
-  {
-   "event": "updates|refine",
-   "data": {
-    "outline": {
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench",
-      "version": 1
-     }
-    }
-   }
-  },
-  {
-   "event": "tasks|refine",
-   "data": {
-    "id": "d39a04d3-10ad-5e20-b7fa-87b9a0d462ba",
-    "name": "outline",
-    "result": {
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench",
-      "version": 1
-     }
-    },
-    "interrupts": [],
-    "error": null
-   }
-  },
-  {
-   "event": "values|refine",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench",
-     "version": 1
-    }
-   }
-  },
-  {
-   "event": "checkpoints|refine",
-   "data": {
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench",
-      "version": 1
-     }
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 1,
-     "parents": {
-      "": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f"
-     }
-    },
-    "next": [
-     "polish"
-    ]
-   }
-  },
-  {
-   "event": "tasks|refine",
-   "data": {
-    "id": "1700ca70-3030-5621-9990-5893c86cf92d",
-    "name": "polish",
-    "input": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench",
-      "version": 1
-     }
-    },
-    "triggers": [
-     "branch:to:polish"
-    ],
-    "interrupts": [],
-    "metadata": {
-     "ls_integration": "langgraph",
-     "created_by": "system",
-     "graph_id": "nested_js",
-     "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-     "run_attempt": 1,
-     "langgraph_version": "1.7.7",
-     "langgraph_plan": "developer",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://localhost:4433",
-     "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
-    }
-   }
-  },
-  {
-   "event": "updates|refine",
-   "data": {
-    "polish": {
-     "requirements": [
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    }
-   }
-  },
-  {
-   "event": "tasks|refine",
-   "data": {
-    "id": "1700ca70-3030-5621-9990-5893c86cf92d",
-    "name": "polish",
-    "result": {
-     "requirements": [
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "interrupts": [],
-    "error": null
-   }
-  },
-  {
-   "event": "values|refine",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   }
-  },
-  {
-   "event": "checkpoints|refine",
-   "data": {
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 2,
-     "parents": {
-      "": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f"
-     }
-    },
-    "next": []
-   }
-  },
-  {
-   "event": "updates",
-   "data": {
-    "refine": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    }
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "c0d8fe34-9a51-529e-8b67-6f4e8b2b26f2",
-    "name": "refine",
-    "result": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "interrupts": [],
-    "error": null
-   }
-  },
-  {
-   "event": "values",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "values": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 2,
-     "parents": {}
-    },
-    "next": [
-     "finish"
-    ]
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "6337462d-1d22-58f7-9c63-17e08c31c8ab",
-    "name": "finish",
-    "input": {
-     "topic": "graph-bench",
-     "stage": "refining",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "triggers": [
-     "branch:to:finish"
-    ],
-    "interrupts": [],
-    "metadata": {
-     "ls_integration": "langgraph",
-     "created_by": "system",
-     "graph_id": "nested_js",
-     "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-     "run_attempt": 1,
-     "langgraph_version": "1.7.7",
-     "langgraph_plan": "developer",
-     "langgraph_host": "self-hosted",
-     "langgraph_api_url": "http://localhost:4433",
-     "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
-    }
-   }
-  },
-  {
-   "event": "updates",
-   "data": {
-    "finish": {
-     "stage": "done"
-    }
-   }
-  },
-  {
-   "event": "tasks",
-   "data": {
-    "id": "6337462d-1d22-58f7-9c63-17e08c31c8ab",
-    "name": "finish",
-    "result": {
-     "stage": "done"
-    },
-    "interrupts": [],
-    "error": null
-   }
-  },
-  {
-   "event": "values",
-   "data": {
-    "topic": "graph-bench",
-    "stage": "done",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   }
-  },
-  {
-   "event": "checkpoints",
-   "data": {
-    "values": {
-     "topic": "graph-bench",
-     "stage": "done",
-     "requirements": [
-      {
-       "id": "r1",
-       "text": "Explain graph-bench"
-      },
-      {
-       "id": "r2",
-       "text": "Keep it short"
-      },
-      {
-       "id": "r3",
-       "text": "Cite the source"
-      }
-     ],
-     "document": {
-      "title": "About graph-bench, polished",
-      "version": 2
-     }
-    },
-    "metadata": {
-     "source": "loop",
-     "step": 3,
-     "parents": {}
-    },
-    "next": []
-   }
-  },
-  {
-   "event": "end",
-   "data": {
-    "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
-    "status": "success"
-   }
-  }
- ],
- "history": [
-  {
-   "values": {
-    "topic": "graph-bench",
-    "stage": "done",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   },
-   "next": [],
-   "tasks": [],
-   "metadata": {
-    "user-agent": "Bun/1.4.5",
-    "graph_id": "nested_js",
-    "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-    "ls_integration": "langgraph",
-    "created_by": "system",
-    "run_attempt": 1,
-    "langgraph_version": "1.7.7",
-    "langgraph_plan": "developer",
-    "langgraph_host": "self-hosted",
-    "langgraph_api_url": "http://localhost:4433",
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
-    "source": "loop",
-    "step": 3,
-    "parents": {}
-   },
-   "created_at": "2026-12-06T12:45:40.903Z",
-   "checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b67-6b70-8003-35880154f12f",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   },
-   "parent_checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b65-6460-8002-cdd0ec84da1d",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   }
-  },
-  {
-   "values": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": [
-     {
-      "id": "r1",
-      "text": "Explain graph-bench"
-     },
-     {
-      "id": "r2",
-      "text": "Keep it short"
-     },
-     {
-      "id": "r3",
-      "text": "Cite the source"
-     }
-    ],
-    "document": {
-     "title": "About graph-bench, polished",
-     "version": 2
-    }
-   },
-   "next": [
-    "finish"
-   ],
-   "tasks": [
-    {
-     "id": "6337462d-1d22-58f7-9c63-17e08c31c8ab",
-     "name": "finish",
-     "error": null,
-     "interrupts": [],
-     "path": [
-      "__pregel_pull",
-      "finish"
-     ],
-     "checkpoint": null,
-     "state": null,
-     "result": {
-      "stage": "done"
-     }
-    }
-   ],
-   "metadata": {
-    "user-agent": "Bun/1.4.5",
-    "graph_id": "nested_js",
-    "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-    "ls_integration": "langgraph",
-    "created_by": "system",
-    "run_attempt": 1,
-    "langgraph_version": "1.7.7",
-    "langgraph_plan": "developer",
-    "langgraph_host": "self-hosted",
-    "langgraph_api_url": "http://localhost:4433",
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
-    "source": "loop",
-    "step": 2,
-    "parents": {}
-   },
-   "created_at": "2026-12-06T12:45:40.902Z",
-   "checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b65-6460-8002-cdd0ec84da1d",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   },
-   "parent_checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   }
-  },
-  {
-   "values": {
-    "topic": "graph-bench",
-    "stage": "refining",
-    "requirements": []
-   },
-   "next": [
-    "refine"
-   ],
-   "tasks": [
-    {
-     "id": "c0d8fe34-9a51-529e-8b67-6f4e8b2b26f2",
-     "name": "refine",
-     "error": null,
-     "interrupts": [],
-     "path": [
-      "__pregel_pull",
-      "refine"
-     ],
-     "checkpoint": {
-      "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-      "checkpoint_ns": "refine:c0d8fe34-9a51-529e-8b67-6f4e8b2b26f2"
-     },
-     "state": null,
-     "result": {
-      "topic": "graph-bench",
-      "stage": "refining",
-      "requirements": [
-       {
-        "id": "r1",
-        "text": "Explain graph-bench"
-       },
-       {
-        "id": "r2",
-        "text": "Keep it short"
-       },
-       {
-        "id": "r3",
-        "text": "Cite the source"
-       }
-      ],
-      "document": {
-       "title": "About graph-bench, polished",
-       "version": 2
-      }
-     }
-    }
-   ],
-   "metadata": {
-    "user-agent": "Bun/1.4.5",
-    "graph_id": "nested_js",
-    "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-    "ls_integration": "langgraph",
-    "created_by": "system",
-    "run_attempt": 1,
-    "langgraph_version": "1.7.7",
-    "langgraph_plan": "developer",
-    "langgraph_host": "self-hosted",
-    "langgraph_api_url": "http://localhost:4433",
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
-    "source": "loop",
-    "step": 1,
-    "parents": {}
-   },
-   "created_at": "2026-12-06T12:45:40.890Z",
-   "checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   },
-   "parent_checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b3b-6c50-8000-82c456af705c",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   }
-  },
-  {
-   "values": {
-    "topic": "graph-bench",
-    "requirements": []
-   },
-   "next": [
-    "intake"
-   ],
-   "tasks": [
-    {
-     "id": "1f72d5fd-f40f-5fb8-8394-c96c667113fd",
-     "name": "intake",
-     "error": null,
-     "interrupts": [],
-     "path": [
-      "__pregel_pull",
-      "intake"
-     ],
-     "checkpoint": null,
-     "state": null,
-     "result": {
-      "topic": "graph-bench",
-      "stage": "refining"
-     }
-    }
-   ],
-   "metadata": {
-    "user-agent": "Bun/1.4.5",
-    "graph_id": "nested_js",
-    "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-    "ls_integration": "langgraph",
-    "created_by": "system",
-    "run_attempt": 1,
-    "langgraph_version": "1.7.7",
-    "langgraph_plan": "developer",
-    "langgraph_host": "self-hosted",
-    "langgraph_api_url": "http://localhost:4433",
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
-    "source": "loop",
-    "step": 0,
-    "parents": {}
-   },
-   "created_at": "2026-12-06T12:45:40.885Z",
-   "checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b3b-6c50-8000-82c456af705c",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   },
-   "parent_checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b20-6ea0-ffff-8a283e90f7d3",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   }
-  },
-  {
-   "values": {
-    "requirements": []
-   },
-   "next": [
-    "__start__"
-   ],
-   "tasks": [
-    {
-     "id": "01c4eb92-cb42-53b3-b54b-5acbd873e3d1",
-     "name": "__start__",
-     "error": null,
-     "interrupts": [],
-     "path": [
-      "__pregel_pull",
-      "__start__"
-     ],
-     "checkpoint": null,
-     "state": null,
-     "result": {
-      "topic": "graph-bench"
-     }
-    }
-   ],
-   "metadata": {
-    "user-agent": "Bun/1.4.5",
-    "graph_id": "nested_js",
-    "assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
-    "ls_integration": "langgraph",
-    "created_by": "system",
-    "run_attempt": 1,
-    "langgraph_version": "1.7.7",
-    "langgraph_plan": "developer",
-    "langgraph_host": "self-hosted",
-    "langgraph_api_url": "http://localhost:4433",
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
-    "source": "input",
-    "step": -1,
-    "parents": {}
-   },
-   "created_at": "2026-12-06T12:45:40.874Z",
-   "checkpoint": {
-    "thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
-    "checkpoint_id": "1f1f172f-1b20-6ea0-ffff-8a283e90f7d3",
-    "checkpoint_ns": "",
-    "checkpoint_map": null
-   },
-   "parent_checkpoint": null
-  }
- ],
- "schemas": {
-  "graph_id": "nested_js",
-  "input_schema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "type": "object",
-   "properties": {
-    "topic": {
-     "default": "graph-bench",
-     "description": "What the document is about",
-     "type": "string"
-    }
-   },
-   "additionalProperties": false
-  },
-  "output_schema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "type": "object",
-   "properties": {
-    "topic": {
-     "default": "graph-bench",
-     "description": "What the document is about",
-     "type": "string"
-    },
-    "stage": {
-     "type": "string",
-     "enum": [
-      "new",
-      "refining",
-      "done"
-     ]
-    },
-    "requirements": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string"
-       },
-       "text": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "text"
-      ],
-      "additionalProperties": false
-     }
-    },
-    "document": {
-     "type": "object",
-     "properties": {
-      "title": {
-       "type": "string"
-      },
-      "version": {
-       "type": "integer",
-       "minimum": -9007199254740991,
-       "maximum": 9007199254740991
-      }
-     },
-     "required": [
-      "title",
-      "version"
-     ],
-     "additionalProperties": false
-    }
-   },
-   "required": [
-    "topic",
-    "requirements"
-   ],
-   "additionalProperties": false
-  },
-  "state_schema": {
-   "$schema": "https://json-schema.org/draft/2020-12/schema",
-   "type": "object",
-   "properties": {
-    "topic": {
-     "default": "graph-bench",
-     "description": "What the document is about",
-     "type": "string"
-    },
-    "stage": {
-     "type": "string",
-     "enum": [
-      "new",
-      "refining",
-      "done"
-     ]
-    },
-    "requirements": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string"
-       },
-       "text": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "text"
-      ],
-      "additionalProperties": false
-     }
-    },
-    "document": {
-     "type": "object",
-     "properties": {
-      "title": {
-       "type": "string"
-      },
-      "version": {
-       "type": "integer",
-       "minimum": -9007199254740991,
-       "maximum": 9007199254740991
-      }
-     },
-     "required": [
-      "title",
-      "version"
-     ],
-     "additionalProperties": false
-    }
-   },
-   "additionalProperties": false
-  }
- }
+	"graph": "nested_js",
+	"threadId": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+	"input": {
+		"topic": "graph-bench"
+	},
+	"stream": [
+		{
+			"event": "metadata",
+			"data": {
+				"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
+				"attempt": 1
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"values": {
+					"requirements": []
+				},
+				"metadata": {
+					"source": "input",
+					"step": -1,
+					"parents": {}
+				},
+				"next": ["__start__"]
+			}
+		},
+		{
+			"event": "values",
+			"data": {
+				"topic": "graph-bench",
+				"requirements": []
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"values": {
+					"topic": "graph-bench",
+					"requirements": []
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 0,
+					"parents": {}
+				},
+				"next": ["intake"]
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "1f72d5fd-f40f-5fb8-8394-c96c667113fd",
+				"name": "intake",
+				"input": {
+					"topic": "graph-bench",
+					"requirements": []
+				},
+				"triggers": ["branch:to:intake"],
+				"interrupts": [],
+				"metadata": {
+					"ls_integration": "langgraph",
+					"created_by": "system",
+					"graph_id": "nested_js",
+					"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+					"run_attempt": 1,
+					"langgraph_version": "1.7.7",
+					"langgraph_plan": "developer",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://localhost:4433",
+					"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
+				}
+			}
+		},
+		{
+			"event": "updates",
+			"data": {
+				"intake": {
+					"topic": "graph-bench",
+					"stage": "refining"
+				}
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "1f72d5fd-f40f-5fb8-8394-c96c667113fd",
+				"name": "intake",
+				"result": {
+					"topic": "graph-bench",
+					"stage": "refining"
+				},
+				"interrupts": [],
+				"error": null
+			}
+		},
+		{
+			"event": "values",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": []
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": []
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 1,
+					"parents": {}
+				},
+				"next": ["refine"]
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "c0d8fe34-9a51-529e-8b67-6f4e8b2b26f2",
+				"name": "refine",
+				"input": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": []
+				},
+				"triggers": ["branch:to:refine"],
+				"interrupts": [],
+				"metadata": {
+					"ls_integration": "langgraph",
+					"created_by": "system",
+					"graph_id": "nested_js",
+					"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+					"run_attempt": 1,
+					"langgraph_version": "1.7.7",
+					"langgraph_plan": "developer",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://localhost:4433",
+					"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
+				}
+			}
+		},
+		{
+			"event": "checkpoints|refine",
+			"data": {
+				"values": {
+					"requirements": []
+				},
+				"metadata": {
+					"source": "input",
+					"step": -1,
+					"parents": {
+						"": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f"
+					}
+				},
+				"next": ["__start__"]
+			}
+		},
+		{
+			"event": "values|refine",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": []
+			}
+		},
+		{
+			"event": "checkpoints|refine",
+			"data": {
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": []
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 0,
+					"parents": {
+						"": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f"
+					}
+				},
+				"next": ["outline"]
+			}
+		},
+		{
+			"event": "tasks|refine",
+			"data": {
+				"id": "d39a04d3-10ad-5e20-b7fa-87b9a0d462ba",
+				"name": "outline",
+				"input": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": []
+				},
+				"triggers": ["branch:to:outline"],
+				"interrupts": [],
+				"metadata": {
+					"ls_integration": "langgraph",
+					"created_by": "system",
+					"graph_id": "nested_js",
+					"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+					"run_attempt": 1,
+					"langgraph_version": "1.7.7",
+					"langgraph_plan": "developer",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://localhost:4433",
+					"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
+				}
+			}
+		},
+		{
+			"event": "updates|refine",
+			"data": {
+				"outline": {
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						}
+					],
+					"document": {
+						"title": "About graph-bench",
+						"version": 1
+					}
+				}
+			}
+		},
+		{
+			"event": "tasks|refine",
+			"data": {
+				"id": "d39a04d3-10ad-5e20-b7fa-87b9a0d462ba",
+				"name": "outline",
+				"result": {
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						}
+					],
+					"document": {
+						"title": "About graph-bench",
+						"version": 1
+					}
+				},
+				"interrupts": [],
+				"error": null
+			}
+		},
+		{
+			"event": "values|refine",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					}
+				],
+				"document": {
+					"title": "About graph-bench",
+					"version": 1
+				}
+			}
+		},
+		{
+			"event": "checkpoints|refine",
+			"data": {
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						}
+					],
+					"document": {
+						"title": "About graph-bench",
+						"version": 1
+					}
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 1,
+					"parents": {
+						"": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f"
+					}
+				},
+				"next": ["polish"]
+			}
+		},
+		{
+			"event": "tasks|refine",
+			"data": {
+				"id": "1700ca70-3030-5621-9990-5893c86cf92d",
+				"name": "polish",
+				"input": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						}
+					],
+					"document": {
+						"title": "About graph-bench",
+						"version": 1
+					}
+				},
+				"triggers": ["branch:to:polish"],
+				"interrupts": [],
+				"metadata": {
+					"ls_integration": "langgraph",
+					"created_by": "system",
+					"graph_id": "nested_js",
+					"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+					"run_attempt": 1,
+					"langgraph_version": "1.7.7",
+					"langgraph_plan": "developer",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://localhost:4433",
+					"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
+				}
+			}
+		},
+		{
+			"event": "updates|refine",
+			"data": {
+				"polish": {
+					"requirements": [
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				}
+			}
+		},
+		{
+			"event": "tasks|refine",
+			"data": {
+				"id": "1700ca70-3030-5621-9990-5893c86cf92d",
+				"name": "polish",
+				"result": {
+					"requirements": [
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"interrupts": [],
+				"error": null
+			}
+		},
+		{
+			"event": "values|refine",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			}
+		},
+		{
+			"event": "checkpoints|refine",
+			"data": {
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 2,
+					"parents": {
+						"": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f"
+					}
+				},
+				"next": []
+			}
+		},
+		{
+			"event": "updates",
+			"data": {
+				"refine": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				}
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "c0d8fe34-9a51-529e-8b67-6f4e8b2b26f2",
+				"name": "refine",
+				"result": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"interrupts": [],
+				"error": null
+			}
+		},
+		{
+			"event": "values",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"values": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 2,
+					"parents": {}
+				},
+				"next": ["finish"]
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "6337462d-1d22-58f7-9c63-17e08c31c8ab",
+				"name": "finish",
+				"input": {
+					"topic": "graph-bench",
+					"stage": "refining",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"triggers": ["branch:to:finish"],
+				"interrupts": [],
+				"metadata": {
+					"ls_integration": "langgraph",
+					"created_by": "system",
+					"graph_id": "nested_js",
+					"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+					"run_attempt": 1,
+					"langgraph_version": "1.7.7",
+					"langgraph_plan": "developer",
+					"langgraph_host": "self-hosted",
+					"langgraph_api_url": "http://localhost:4433",
+					"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8"
+				}
+			}
+		},
+		{
+			"event": "updates",
+			"data": {
+				"finish": {
+					"stage": "done"
+				}
+			}
+		},
+		{
+			"event": "tasks",
+			"data": {
+				"id": "6337462d-1d22-58f7-9c63-17e08c31c8ab",
+				"name": "finish",
+				"result": {
+					"stage": "done"
+				},
+				"interrupts": [],
+				"error": null
+			}
+		},
+		{
+			"event": "values",
+			"data": {
+				"topic": "graph-bench",
+				"stage": "done",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			}
+		},
+		{
+			"event": "checkpoints",
+			"data": {
+				"values": {
+					"topic": "graph-bench",
+					"stage": "done",
+					"requirements": [
+						{
+							"id": "r1",
+							"text": "Explain graph-bench"
+						},
+						{
+							"id": "r2",
+							"text": "Keep it short"
+						},
+						{
+							"id": "r3",
+							"text": "Cite the source"
+						}
+					],
+					"document": {
+						"title": "About graph-bench, polished",
+						"version": 2
+					}
+				},
+				"metadata": {
+					"source": "loop",
+					"step": 3,
+					"parents": {}
+				},
+				"next": []
+			}
+		},
+		{
+			"event": "end",
+			"data": {
+				"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
+				"status": "success"
+			}
+		}
+	],
+	"history": [
+		{
+			"values": {
+				"topic": "graph-bench",
+				"stage": "done",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			},
+			"next": [],
+			"tasks": [],
+			"metadata": {
+				"user-agent": "Bun/1.4.5",
+				"graph_id": "nested_js",
+				"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+				"ls_integration": "langgraph",
+				"created_by": "system",
+				"run_attempt": 1,
+				"langgraph_version": "1.7.7",
+				"langgraph_plan": "developer",
+				"langgraph_host": "self-hosted",
+				"langgraph_api_url": "http://localhost:4433",
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
+				"source": "loop",
+				"step": 3,
+				"parents": {}
+			},
+			"created_at": "2026-12-06T12:45:40.903Z",
+			"checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b67-6b70-8003-35880154f12f",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			},
+			"parent_checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b65-6460-8002-cdd0ec84da1d",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			}
+		},
+		{
+			"values": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": [
+					{
+						"id": "r1",
+						"text": "Explain graph-bench"
+					},
+					{
+						"id": "r2",
+						"text": "Keep it short"
+					},
+					{
+						"id": "r3",
+						"text": "Cite the source"
+					}
+				],
+				"document": {
+					"title": "About graph-bench, polished",
+					"version": 2
+				}
+			},
+			"next": ["finish"],
+			"tasks": [
+				{
+					"id": "6337462d-1d22-58f7-9c63-17e08c31c8ab",
+					"name": "finish",
+					"error": null,
+					"interrupts": [],
+					"path": ["__pregel_pull", "finish"],
+					"checkpoint": null,
+					"state": null,
+					"result": {
+						"stage": "done"
+					}
+				}
+			],
+			"metadata": {
+				"user-agent": "Bun/1.4.5",
+				"graph_id": "nested_js",
+				"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+				"ls_integration": "langgraph",
+				"created_by": "system",
+				"run_attempt": 1,
+				"langgraph_version": "1.7.7",
+				"langgraph_plan": "developer",
+				"langgraph_host": "self-hosted",
+				"langgraph_api_url": "http://localhost:4433",
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
+				"source": "loop",
+				"step": 2,
+				"parents": {}
+			},
+			"created_at": "2026-12-06T12:45:40.902Z",
+			"checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b65-6460-8002-cdd0ec84da1d",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			},
+			"parent_checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			}
+		},
+		{
+			"values": {
+				"topic": "graph-bench",
+				"stage": "refining",
+				"requirements": []
+			},
+			"next": ["refine"],
+			"tasks": [
+				{
+					"id": "c0d8fe34-9a51-529e-8b67-6f4e8b2b26f2",
+					"name": "refine",
+					"error": null,
+					"interrupts": [],
+					"path": ["__pregel_pull", "refine"],
+					"checkpoint": {
+						"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+						"checkpoint_ns": "refine:c0d8fe34-9a51-529e-8b67-6f4e8b2b26f2"
+					},
+					"state": null,
+					"result": {
+						"topic": "graph-bench",
+						"stage": "refining",
+						"requirements": [
+							{
+								"id": "r1",
+								"text": "Explain graph-bench"
+							},
+							{
+								"id": "r2",
+								"text": "Keep it short"
+							},
+							{
+								"id": "r3",
+								"text": "Cite the source"
+							}
+						],
+						"document": {
+							"title": "About graph-bench, polished",
+							"version": 2
+						}
+					}
+				}
+			],
+			"metadata": {
+				"user-agent": "Bun/1.4.5",
+				"graph_id": "nested_js",
+				"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+				"ls_integration": "langgraph",
+				"created_by": "system",
+				"run_attempt": 1,
+				"langgraph_version": "1.7.7",
+				"langgraph_plan": "developer",
+				"langgraph_host": "self-hosted",
+				"langgraph_api_url": "http://localhost:4433",
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
+				"source": "loop",
+				"step": 1,
+				"parents": {}
+			},
+			"created_at": "2026-12-06T12:45:40.890Z",
+			"checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b47-6fa0-8001-03c08d48eb1f",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			},
+			"parent_checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b3b-6c50-8000-82c456af705c",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			}
+		},
+		{
+			"values": {
+				"topic": "graph-bench",
+				"requirements": []
+			},
+			"next": ["intake"],
+			"tasks": [
+				{
+					"id": "1f72d5fd-f40f-5fb8-8394-c96c667113fd",
+					"name": "intake",
+					"error": null,
+					"interrupts": [],
+					"path": ["__pregel_pull", "intake"],
+					"checkpoint": null,
+					"state": null,
+					"result": {
+						"topic": "graph-bench",
+						"stage": "refining"
+					}
+				}
+			],
+			"metadata": {
+				"user-agent": "Bun/1.4.5",
+				"graph_id": "nested_js",
+				"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+				"ls_integration": "langgraph",
+				"created_by": "system",
+				"run_attempt": 1,
+				"langgraph_version": "1.7.7",
+				"langgraph_plan": "developer",
+				"langgraph_host": "self-hosted",
+				"langgraph_api_url": "http://localhost:4433",
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
+				"source": "loop",
+				"step": 0,
+				"parents": {}
+			},
+			"created_at": "2026-12-06T12:45:40.885Z",
+			"checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b3b-6c50-8000-82c456af705c",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			},
+			"parent_checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b20-6ea0-ffff-8a283e90f7d3",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			}
+		},
+		{
+			"values": {
+				"requirements": []
+			},
+			"next": ["__start__"],
+			"tasks": [
+				{
+					"id": "01c4eb92-cb42-53b3-b54b-5acbd873e3d1",
+					"name": "__start__",
+					"error": null,
+					"interrupts": [],
+					"path": ["__pregel_pull", "__start__"],
+					"checkpoint": null,
+					"state": null,
+					"result": {
+						"topic": "graph-bench"
+					}
+				}
+			],
+			"metadata": {
+				"user-agent": "Bun/1.4.5",
+				"graph_id": "nested_js",
+				"assistant_id": "36279263-64a3-55d3-bd35-77eeb6d19e15",
+				"ls_integration": "langgraph",
+				"created_by": "system",
+				"run_attempt": 1,
+				"langgraph_version": "1.7.7",
+				"langgraph_plan": "developer",
+				"langgraph_host": "self-hosted",
+				"langgraph_api_url": "http://localhost:4433",
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"run_id": "01a24b63-7b71-71a8-a23f-08bb0e0e4fd8",
+				"source": "input",
+				"step": -1,
+				"parents": {}
+			},
+			"created_at": "2026-12-06T12:45:40.874Z",
+			"checkpoint": {
+				"thread_id": "01a24b63-7b6d-770f-b9f8-1cc15dd1fe7f",
+				"checkpoint_id": "1f1f172f-1b20-6ea0-ffff-8a283e90f7d3",
+				"checkpoint_ns": "",
+				"checkpoint_map": null
+			},
+			"parent_checkpoint": null
+		}
+	],
+	"schemas": {
+		"graph_id": "nested_js",
+		"input_schema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"topic": {
+					"default": "graph-bench",
+					"description": "What the document is about",
+					"type": "string"
+				}
+			},
+			"additionalProperties": false
+		},
+		"output_schema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"topic": {
+					"default": "graph-bench",
+					"description": "What the document is about",
+					"type": "string"
+				},
+				"stage": {
+					"type": "string",
+					"enum": ["new", "refining", "done"]
+				},
+				"requirements": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"text": {
+								"type": "string"
+							}
+						},
+						"required": ["id", "text"],
+						"additionalProperties": false
+					}
+				},
+				"document": {
+					"type": "object",
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"version": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					"required": ["title", "version"],
+					"additionalProperties": false
+				}
+			},
+			"required": ["topic", "requirements"],
+			"additionalProperties": false
+		},
+		"state_schema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type": "object",
+			"properties": {
+				"topic": {
+					"default": "graph-bench",
+					"description": "What the document is about",
+					"type": "string"
+				},
+				"stage": {
+					"type": "string",
+					"enum": ["new", "refining", "done"]
+				},
+				"requirements": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"text": {
+								"type": "string"
+							}
+						},
+						"required": ["id", "text"],
+						"additionalProperties": false
+					}
+				},
+				"document": {
+					"type": "object",
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"version": {
+							"type": "integer",
+							"minimum": -9007199254740991,
+							"maximum": 9007199254740991
+						}
+					},
+					"required": ["title", "version"],
+					"additionalProperties": false
+				}
+			},
+			"additionalProperties": false
+		}
+	}
 }
