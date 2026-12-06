@@ -24,6 +24,7 @@ import { releaseFocusAfterPointer } from "../lib/page-key";
 import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
+import { ClientMismatchMark } from "./client-mismatch-mark";
 import { GraphScreen } from "./graph-screen";
 import {
 	type HistoryPlace,
@@ -108,6 +109,8 @@ export function AppShell() {
 				disconnected={disconnected}
 				address={[projectName, shownAddress].join("/")}
 				graphName={graphPlace?.graphId}
+				runName={shown.runName}
+				liveSeq={liveSeq}
 				tool={tool}
 				onTool={(next) => {
 					// leaving State and Client drops the Client row State was opened from
@@ -305,6 +308,8 @@ function TopBar(props: {
 	theme: string;
 	onToggleTheme: () => void;
 	graphName?: string;
+	runName?: string;
+	liveSeq: number;
 	tool: PageTool;
 	onTool: (tool: PageTool) => void;
 	runPicker?: ReactNode;
@@ -350,6 +355,13 @@ function TopBar(props: {
 							}}
 						>
 							{each.label}
+							{each.tool === "client" && props.graphName && props.runName && (
+								<ClientMismatchMark
+									graphId={props.graphName}
+									runName={props.runName}
+									liveSeq={props.liveSeq}
+								/>
+							)}
 							<kbd>{index + 1}</kbd>
 						</button>
 					))}

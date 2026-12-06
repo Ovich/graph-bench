@@ -559,3 +559,7 @@ code.whole {
 .empty a:hover {
 	border-bottom-color: var(--acc);
 }
+.tab .tab-warn {
+	margin-left: 4px;
+	color: var(--written);
+}
