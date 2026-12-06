@@ -24,7 +24,16 @@ export interface ClientListRow {
 	/** A `change` row's state write; null when it has none. */
 	match: ClientMatch | null;
 	mismatch?: string;
+	/** The channel a mismatch looked for: "no write of <channel> in this run". */
+	looked?: string;
 }
+
+/** What a mismatch says it looked for. */
+export const mismatchWordsOf = (row: {
+	mismatch?: string;
+	looked?: string;
+}): string =>
+	row.looked ? `no write of ${row.looked} in this run` : (row.mismatch ?? "");
 
 export interface ClientLists {
 	in: ClientListRow[];
@@ -66,6 +75,7 @@ export function listsOf(
 			address: `${base}/out/${event.n}`,
 			match: event.match,
 			...(event.mismatch === undefined ? {} : { mismatch: event.mismatch }),
+			...(event.looked === undefined ? {} : { looked: event.looked }),
 		})),
 		output:
 			reading.output === null

@@ -40,7 +40,9 @@ function outLine(row: ClientOut): string {
 	const link = row.match
 		? `→ state write ${row.match.channel}@${row.match.step}`
 		: row.mismatch
-			? "⚠ no state write"
+			? row.looked
+				? `⚠ no write of ${row.looked} in this run`
+				: "⚠ no state write"
 			: "";
 	return [
 		`  ${row.n}`,

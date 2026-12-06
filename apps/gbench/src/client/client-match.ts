@@ -60,6 +60,9 @@ export function matchChanges(rows: ClientOut[], writes: StateWrite[]): void {
 		const found =
 			target === undefined ? undefined : matchOf(writes, target, row.step);
 		if (found) row.match = { channel: found.channel, step: found.step };
-		else row.mismatch = "no state write";
+		else {
+			row.mismatch = "no state write";
+			if (target !== undefined) row.looked = target;
+		}
 	}
 }

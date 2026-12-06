@@ -7,6 +7,7 @@ import {
 	isShown,
 	kindCountsOf,
 	listsOf,
+	mismatchWordsOf,
 	offsetOf,
 } from "./client-list-model";
 
@@ -46,6 +47,7 @@ const READING: ClientReading = {
 			payload: { phase: "done" },
 			match: null,
 			mismatch: "no state write",
+			looked: "phase",
 		},
 	],
 	output: { answer: "x" },
@@ -90,4 +92,13 @@ test("a change names its channel field, else its first key; time is seconds from
 		"+1.250",
 	);
 	expect(offsetOf(undefined, "2026-01-01T00:00:00.000Z")).toBe("—");
+});
+
+test("a mismatch says what it looked for, or the old words when it names no channel", () => {
+	expect(mismatchWordsOf({ mismatch: "no state write", looked: "phase" })).toBe(
+		"no write of phase in this run",
+	);
+	expect(mismatchWordsOf({ mismatch: "no state write" })).toBe(
+		"no state write",
+	);
 });

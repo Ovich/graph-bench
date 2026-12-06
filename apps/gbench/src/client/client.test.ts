@@ -167,6 +167,7 @@ test("a change with no state write is a mismatch", () => {
 	});
 	expect(row?.match).toBeNull();
 	expect(row?.mismatch).toBe("no state write");
+	expect(row?.looked).toBe("ghost");
 });
 
 test("in is the run's input; output is its values on the output schema's channels", () => {

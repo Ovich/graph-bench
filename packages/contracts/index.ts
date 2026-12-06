@@ -1631,6 +1631,8 @@ export interface ClientOut {
 	/** Only a `change` row: its matched state write; null when none (then `mismatch` is set). */
 	match: ClientMatch | null;
 	mismatch?: "no state write";
+	/** Only a mismatch: the channel the matcher looked for (the payload's `channel`, else its first key); absent when the payload names none. */
+	looked?: string;
 }
 
 export interface ClientReading {

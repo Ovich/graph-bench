@@ -58,7 +58,7 @@ test("show --client prints IN, OUT and the output, a change with no state write 
 	expect(answer.exit).toBe(0);
 	expect(answer.text).toContain("OUT  2 events");
 	expect(answer.text).toContain("text ×2  Hello");
-	expect(answer.text).toContain("⚠ no state write");
+	expect(answer.text).toContain("⚠ no write of notes in this run");
 	expect(answer.next).toContain("gbench show agent/r1/client/out/1");
 	expect((answer.data as { out: unknown[] }).out).toHaveLength(2);
 });

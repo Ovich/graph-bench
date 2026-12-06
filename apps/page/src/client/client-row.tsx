@@ -5,6 +5,7 @@ import { briefOf, copyText, foldTree, JsonViewer } from "../lib/json-viewer";
 import {
 	type ClientListRow,
 	changeTargetOf,
+	mismatchWordsOf,
 	offsetOf,
 } from "./client-list-model";
 
@@ -54,10 +55,10 @@ function StateLink(props: {
 		return (
 			<span
 				className="client-mismatch"
-				title={row.mismatch}
+				title={mismatchWordsOf(row)}
 				data-testid="no-state-write"
 			>
-				⚠ no state write
+				⚠ {mismatchWordsOf(row) || "no state write"}
 			</span>
 		);
 	const { channel, step } = row.match;
@@ -158,7 +159,9 @@ export function ClientRowBody(props: {
 			ref={tree}
 		>
 			{row.mismatch && (
-				<div className="client-mis-note">⚠ mismatch: {row.mismatch}</div>
+				<div className="client-mis-note">
+					⚠ mismatch: {mismatchWordsOf(row)}
+				</div>
 			)}
 			<div className="client-body-head">
 				<code className="f">{row.address}</code>
