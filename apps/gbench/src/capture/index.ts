@@ -24,7 +24,7 @@ import {
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 
 export type { CaptureState } from "./capture-state";
-export { captureStateText } from "./capture-state";
+export { captureFieldsOf, captureStateText } from "./capture-state";
 export type { RedactionResult } from "./redaction-self-test";
 
 export interface CaptureRequest {
@@ -238,6 +238,24 @@ function offAnswer(
 	);
 }
 
+/** The state of a server in the capture folder it is read from, only for graphs the project declares (D29). */
+function serverCaptureState(
+	captureFolder: string,
+	project: { folder: string; graphs: Array<{ id: string }> },
+	served: Array<{ graph_id: string; assistant_id: string }>,
+): CaptureState {
+	const own = served.filter((graph) =>
+		project.graphs.some((declared) => declared.id === graph.graph_id),
+	);
+	return own.length === 0
+		? { kind: "off" }
+		: captureStateOf(
+				captureFolder,
+				project.folder,
+				own.map((graph) => graph.assistant_id),
+			);
+}
+
 export const Capture = {
 	/** The `capture` verb: its status, `on`, `off`, `--dry-run`, `--retention`. */
 	async answer(
@@ -304,17 +322,11 @@ export const Capture = {
 		served: Array<{ graph_id: string; assistant_id: string }>,
 		home: string = homedir(),
 	): CaptureState {
-		const own = served.filter((graph) =>
-			project.graphs.some((declared) => declared.id === graph.graph_id),
-		);
-		return own.length === 0
-			? { kind: "off" }
-			: captureStateOf(
-					captureFolderOf(folder, home),
-					project.folder,
-					own.map((graph) => graph.assistant_id),
-				);
+		return serverCaptureState(captureFolderOf(folder, home), project, served);
 	},
+
+	/** The same state, read from the capture folder an instance's records name (the page's server list). */
+	stateIn: serverCaptureState,
 
 	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */
 	async redactionOf(config: ProjectConfig): Promise<RedactionResult> {

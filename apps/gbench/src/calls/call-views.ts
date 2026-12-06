@@ -26,7 +26,7 @@ import type { CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { capturedFactsOf } from "./captured-facts";
 import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
-import { type ReadCall, readCallsOf } from "./read-calls";
+import { captureOf, type ReadCall, readCallsOf } from "./read-calls";
 
 type Fields = Record<string, unknown>;
 const fieldsOf = (value: unknown): Fields =>
@@ -288,7 +288,12 @@ export function detailOf(
 	const context = contextBlocksOf(messages);
 	const cachedPrefixEnd = cachedPrefixEndOf(call, context);
 	return {
-		row: rowOf(run, call, facts, read.capture),
+		row: rowOf(
+			run,
+			call,
+			facts,
+			call.kind === "model" ? captureOf(read) : undefined,
+		),
 		parameters: parametersOf(read),
 		context,
 		response: responseBlocksOf(response),
@@ -318,7 +323,7 @@ export function detailOf(
 			? {}
 			: { responseUsage: call.responseUsage }),
 		outputFrom: ChatUsage.of(call.usage, call.responseUsage).outputFrom,
-		capture: read.capture ?? "not captured",
+		capture: captureOf(read),
 		...(read.captured ? { captured: capturedFactsOf(read.captured) } : {}),
 		...(found
 			? {
@@ -346,7 +351,7 @@ export function callCountsOf(
 	const counts = context.records.calls.countsOf(run);
 	const reads = readCallsOf(context.records, run);
 	const hookOnly = reads.filter(
-		(read) => read.capture === "seen by the hook only",
+		(read) => read.joined === "seen by the hook only",
 	).length;
 	const toolUses = reads
 		.map((read) => read.record)
@@ -472,14 +477,17 @@ export function rowsOf(
 	reads: ReadCall[],
 	facts?: RunFacts,
 ): CallRow[] {
-	const captureOf = new Map(
-		reads.map((read) => [read.record.seq, read.capture]),
+	const captureBySeq = new Map(
+		reads.map((read) => [
+			read.record.seq,
+			read.record.kind === "model" ? captureOf(read) : undefined,
+		]),
 	);
 	return customRunsOf(reads.map((read) => read.record)).map((events) => {
 		const [first] = events as [CallRecord, ...CallRecord[]];
 		return first.kind === "custom" && events.length > 1
 			? customRowOf(run, events)
-			: rowOf(run, first, facts, captureOf.get(first.seq));
+			: rowOf(run, first, facts, captureBySeq.get(first.seq));
 	});
 }
 

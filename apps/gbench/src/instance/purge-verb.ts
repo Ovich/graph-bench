@@ -1,4 +1,4 @@
-// `gbench purge [<graph_id>] [--all]` (capture-hook#D14, #D24): the captured calls deleted, all, one graph's, or every
+// `gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>] [--all]` (capture-hook#D14, #D24): the captured calls deleted, all, one graph's, or every
 // record of the folder; the answer says what was removed. It reads the capture files first, so nothing the hook just
 // wrote comes back after.
 
@@ -9,6 +9,7 @@ import { Discovery } from "../discovery";
 import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
+import { Runs } from "../runs";
 import type { VerbHandler } from "./verb-routes";
 
 const plural = (count: number, word: string) =>
@@ -22,11 +23,11 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return refused(
 			context,
 			"purge",
-			"--all purges every record of this folder: give it without a graph_id",
+			"--all takes no target: it purges every record of this folder",
 			[gbenchLine("purge", "--all"), gbenchLine("purge", graphId)],
 		);
 	if (request.args.length > 1)
-		return refused(context, "purge", "purge takes one graph_id at most", [
+		return refused(context, "purge", "purge takes one target at most", [
 			gbenchLine("purge", "<graph_id>"),
 		]);
 	Calls.captured.readNow(records, {
@@ -34,6 +35,8 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		clock: context.clock,
 	});
 	if (all) return purgedEverything(context);
+	if (graphId !== undefined && isRunOrThreadAddress(graphId))
+		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
 		const purge = Calls.captured.purgeAll(records);
 		return answerOf(
@@ -71,6 +74,31 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		{ removed: purge.calls, graphId, files: purge.files },
 	);
 };
+
+/** `<graph_id>/<run>`, `<graph_id>/thread:<id>`, `<graph_id>/@last` or a bare `@last`, as against a graph_id alone. */
+const isRunOrThreadAddress = (typed: string) =>
+	typed.includes("/") || typed.startsWith("@");
+
+/** `purge <graph_id>/<run>` and `<graph_id>/thread:<id>`: the captured calls of that run, or of every run of that thread. */
+function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
+	const addressed = Runs.addressed(context, "purge", typed);
+	if ("exit" in addressed) return addressed;
+	const { address, runIds } = addressed;
+	const purge = Calls.captured.purgeOfRuns(context.records, runIds);
+	return answerOf(
+		context,
+		"purge",
+		purge.calls === 0
+			? `nothing captured for ${address}`
+			: [
+					`purged ${plural(purge.calls, "captured call")} of ${address}`,
+					`rewrote ${plural(purge.rewritten.length, "capture file")} without their lines`,
+				].join("\n"),
+		["gbench"],
+		EXIT.done,
+		{ removed: purge.calls, address, files: { rewritten: purge.rewritten } },
+	);
+}
 
 /** What a purge removed, each kind on a line: the rows, the raw capture files, and the files it had to leave (D34d). */
 function purgedLines(rows: string, purge: CapturedPurge): string {

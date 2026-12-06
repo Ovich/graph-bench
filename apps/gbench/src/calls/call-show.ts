@@ -69,7 +69,7 @@ const oneLine = (text: string, most: number): string => {
 	return flat.length > most ? `${flat.slice(0, most - 1)}…` : flat;
 };
 
-function rowLine(row: CallRow, labelsEveryCall: boolean): string {
+function rowLine(row: CallRow): string {
 	switch (row.kind) {
 		case "model":
 			return [
@@ -80,9 +80,7 @@ function rowLine(row: CallRow, labelsEveryCall: boolean): string {
 				msOf(row.tookMs),
 				`in ${tokensOf(row.inputTokens)} / out ${tokensOf(row.outputTokens)}`,
 				...row.tags,
-				...(row.capture && (labelsEveryCall || row.capture !== "not captured")
-					? [row.capture]
-					: []),
+				...(row.capture ? [`capture ${row.capture}`] : []),
 				...(isLiveRow(row) ? ["answering…"] : []),
 				...(row.error ? [`failed: ${oneLine(row.error, PREVIEW_CHARS)}`] : []),
 			].join("  ");
@@ -201,13 +199,7 @@ export function runCallsPart(
 			countsLine(callCountsOf(context, run)),
 			...readWhileDownLine(context, run),
 			...note.lines,
-			...rows.map(
-				(row) =>
-					`  ${rowLine(
-						row,
-						rows.some((each) => each.capture === "captured"),
-					)}`,
-			),
+			...rows.map((row) => `  ${rowLine(row)}`),
 		],
 		next: [
 			...note.next,
@@ -245,7 +237,7 @@ function parametersLine(detail: CallDetail): string {
 		...(p.provider ? [`provider ${p.provider}`] : []),
 		`max_tokens ${p.maxTokens ?? "—"}`,
 		`temperature ${p.temperature ?? "—"}`,
-		...(detail.capture === "not captured"
+		...(detail.capture !== "exact"
 			? [`· not in the stream: ${NOT_IN_STREAM.join(", ")}`]
 			: [
 					`tool_choice ${p.toolChoice === undefined ? "—" : JSON.stringify(p.toolChoice)}`,
@@ -276,7 +268,7 @@ function headerLine(
 		`stop ${detail.stopReason ?? "—"}`,
 		...cacheAndCostOf(detail, costText),
 		row.state,
-		detail.capture,
+		`capture ${detail.capture}`,
 		...(row.error ? [`error: ${row.error}`] : []),
 	].join("  ");
 }
@@ -450,11 +442,11 @@ function callAnswer({
 		];
 	};
 	const contextLines =
-		detail.capture === "not captured" && call.source === "state"
+		detail.capture === "state"
 			? ["context: the request is not in the run's state", REQUEST_NOT_CAPTURED]
 			: [
 					"context:",
-					...(detail.capture === "not captured" ? [REQUEST_NOT_CAPTURED] : []),
+					...(detail.capture !== "exact" ? [REQUEST_NOT_CAPTURED] : []),
 					toolsLine(detail.tools),
 					...toolBlocks.flatMap(blockLines),
 					...detail.context.flatMap(blockLines),

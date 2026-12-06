@@ -9,8 +9,9 @@ import type {
 } from "@graph-bench/contracts";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
+import { Capture, captureFieldsOf } from "../capture";
 import { Cost } from "../cost";
-import { Discovery } from "../discovery";
+import { type AttachedGraphs, Discovery } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
 import { Project } from "../project";
@@ -25,6 +26,8 @@ import {
 
 interface ReadApiOptions {
 	records: Records;
+	/** The instance's attached servers: the assistants each graph is served by. */
+	discovery: Pick<AttachedGraphs, "assistantOf">;
 	instance: InstanceState["instance"];
 }
 
@@ -148,7 +151,30 @@ function factsOf(records: Records, run: { graphId: string; name: string }) {
 	return held ? Cache.facts({ records }, held) : undefined;
 }
 
-function serversOf(records: Records): AgentServerState[] {
+/** The hook's state in one server, as `doctor` reads it (capture-hook#D29): off when the folder has no langgraph.json. */
+function captureFieldsOfServer(
+	records: Records,
+	discovery: Pick<AttachedGraphs, "assistantOf">,
+	graphIds: string[],
+) {
+	const config = Project.find(records.project.folder);
+	const served = graphIds.flatMap((graphId) => {
+		const assistantId = discovery.assistantOf(graphId);
+		return assistantId
+			? [{ graph_id: graphId, assistant_id: assistantId }]
+			: [];
+	});
+	return captureFieldsOf(
+		config
+			? Capture.stateIn(records.project.captureFolder, config, served)
+			: { kind: "off" },
+	);
+}
+
+function serversOf(
+	records: Records,
+	discovery: Pick<AttachedGraphs, "assistantOf">,
+): AgentServerState[] {
 	const graphs = records.graphs.list();
 	const servers = new Map<string, AgentServerState>(
 		records.servers.list().map((server) => [
@@ -182,7 +208,14 @@ function serversOf(records: Records): AgentServerState[] {
 		});
 		servers.set(graph.url, server);
 	}
-	return [...servers.values()];
+	return [...servers.values()].map((server) => ({
+		...server,
+		...captureFieldsOfServer(
+			records,
+			discovery,
+			server.graphs.map((graph) => graph.graph_id),
+		),
+	}));
 }
 
 /** graph-bench-connect#D15: read each time, so an edited `langgraph.json` shows at once. */
@@ -203,7 +236,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
 		langgraphConfig: langgraphConfigOf(records.project.folder),
-		servers: serversOf(records),
+		servers: serversOf(records, options.discovery),
 		instance: options.instance,
 		runs: records.runs
 			.list({ limit: NEWEST_RUNS_SIZE })

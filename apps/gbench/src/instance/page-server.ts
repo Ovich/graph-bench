@@ -152,7 +152,13 @@ export function servePage(options: PageServerOptions) {
 					: bundled(linkUsedPath, 401);
 			},
 			"/api/state": forPage(() =>
-				Response.json(stateOf({ records, instance })),
+				Response.json(
+					stateOf({
+						records,
+						instance,
+						discovery: Discovery.open(records, options.verbContext),
+					}),
+				),
 			),
 			"/api/runs": forPage((request) =>
 				runsResponse(records, new URL(request.url)),

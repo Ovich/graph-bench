@@ -104,7 +104,7 @@ export function CallView(props: {
 						</p>
 					) : (
 						<>
-							{call.capture === "not captured" && <RequestNotCaptured />}
+							{call.capture !== "exact" && <RequestNotCaptured />}
 							<details className="xc ctx" data-testid="call-context">
 								<summary className="xch">
 									<span className="xcl">Context</span>

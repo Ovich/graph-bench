@@ -30,6 +30,11 @@ import {
 	observedChange,
 } from "./state-diff";
 import {
+	addedItemsOf,
+	allHeldBy,
+	SubgraphWrittenItems,
+} from "./state-handback";
+import {
 	itemKeyOf,
 	itemStepText,
 	joinPath,
@@ -80,6 +85,8 @@ export interface PathChange {
 	inputStep: boolean;
 	/** a subgraph's input checkpoint that only copies its parent's value of the channel */
 	copiesParent: boolean;
+	/** the subgraph node whose return handed this write's items back to the parent, items already listed in its namespace */
+	handedBackFrom: string | null;
 	/** a list's or object's changes item by item; undefined for a scalar (graph-bench-field-fixes-2#D2) */
 	items: ItemChange[] | undefined;
 }
@@ -113,6 +120,10 @@ export interface ThreadRuns {
 		changes: RunChannelChange[];
 	})[];
 }
+
+/** The namespace a subgraph's namespace was started from: `a:1|b:2` was started by `a:1`, `a:1` by the root (""). */
+const parentNamespaceOf = (namespace: string) =>
+	namespace.includes("|") ? namespace.slice(0, namespace.lastIndexOf("|")) : "";
 
 /** A subgraph's namespace `<node>:<task id>|…` as its node names. */
 function namespaceNodes(namespace: string): string[] {
@@ -151,16 +162,33 @@ function subgraphInstances(
 	return instances;
 }
 
-/** A run's checkpoints, each once: a checkpoint the history repeats (same id and namespace) counts once, so a write shows once. */
+/**
+ * A run's checkpoints, each once and in step order (field-017#D15). A checkpoint the history repeats (same id and
+ * namespace) counts once; so does a root checkpoint the history gives again under another id, a run's root steps being
+ * its own. The records hold them as received, the stream's then the history's: the root checkpoints are put in step
+ * order, each with the subgraph checkpoints that followed it.
+ */
 function checkpointsOnce(source: StateSource, run: RunRef): CheckpointState[] {
 	const seen = new Set<string>();
-	return source
-		.checkpoints(run)
-		.filter(
-			(checkpoint) =>
-				!seen.has(`${checkpoint.namespace}|${checkpoint.checkpointId}`) &&
-				seen.add(`${checkpoint.namespace}|${checkpoint.checkpointId}`),
-		);
+	const rootSteps = new Set<number>();
+	const groups: CheckpointState[][] = [];
+	for (const checkpoint of source.checkpoints(run)) {
+		const key = `${checkpoint.namespace}|${checkpoint.checkpointId}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		if (!checkpoint.namespace) {
+			if (rootSteps.has(checkpoint.step)) continue;
+			rootSteps.add(checkpoint.step);
+			groups.push([checkpoint]);
+		} else if (groups.length === 0) groups.push([checkpoint]);
+		else groups.at(-1)?.push(checkpoint);
+	}
+	const stepOf = (group: CheckpointState[]) =>
+		group[0]?.namespace ? Number.NEGATIVE_INFINITY : (group[0]?.step ?? 0);
+	return groups
+		.map((group, index) => ({ group, index }))
+		.sort((a, b) => stepOf(a.group) - stepOf(b.group) || a.index - b.index)
+		.flatMap(({ group }) => group);
 }
 
 /** A run's tasks, each once (same namespace and task id). */
@@ -356,14 +384,42 @@ function runChanges(
 	const channel = path.split(/[.[]/)[0] ?? path;
 	// a subgraph's steps too: its inner nodes are the writers (V1-1)
 	const ordered = orderedCheckpoints(source, run);
-	let parentValues = previousTurnEnd(source, run)?.values ?? {};
+	// every value each namespace held in this turn, so a seed is compared with its own parent's, however the checkpoints
+	// are ordered: the root's, or the subgraph's that started it (field-017#D14); the root held the turn before's end first
+	const heldByNamespace = new Map<string, Array<Record<string, unknown>>>([
+		["", [previousTurnEnd(source, run)?.values ?? {}]],
+	]);
+	for (const { checkpoint } of ordered)
+		heldByNamespace.set(checkpoint.namespace, [
+			...(heldByNamespace.get(checkpoint.namespace) ?? []),
+			checkpoint.values ?? {},
+		]);
+	const subgraphWritten = new SubgraphWrittenItems();
 	return ordered.flatMap(({ checkpoint, stepRef, before, baseline }) => {
-		const parentBefore = parentValues;
-		if (!checkpoint.namespace) parentValues = checkpoint.values ?? {};
+		const parentHeld =
+			heldByNamespace.get(parentNamespaceOf(checkpoint.namespace)) ?? [];
 		const old = valueAt(before?.values ?? {}, path);
 		const now = valueAt(checkpoint.values ?? {}, path);
 		const observed = observedChange(old, now);
 		if (!observed) return [];
+		const added = addedItemsOf(old, now);
+		// a subgraph's start copying what its parent holds: the same value, or the same items appended (field-017#D15)
+		const copiesParent =
+			Boolean(checkpoint.namespace) &&
+			checkpoint.source === INPUT_WRITER &&
+			(parentHeld.some((values) =>
+				sameValue(now ?? null, valueAt(values, path) ?? null),
+			) ||
+				allHeldBy(
+					added,
+					parentHeld.map((values) => valueAt(values, path)),
+				));
+		const subgraphNode = namespaceNodes(checkpoint.namespace)[0];
+		if (subgraphNode && !copiesParent) subgraphWritten.add(added, subgraphNode);
+		const handedBackFrom =
+			checkpoint.namespace || checkpoint.source === INPUT_WRITER
+				? null
+				: subgraphWritten.handedBackFrom(added);
 		return [
 			{
 				run,
@@ -376,10 +432,8 @@ function runChanges(
 				new: now,
 				baseline,
 				inputStep: !checkpoint.namespace && checkpoint.source === INPUT_WRITER,
-				copiesParent:
-					Boolean(checkpoint.namespace) &&
-					checkpoint.source === INPUT_WRITER &&
-					sameValue(now ?? null, valueAt(parentBefore, path) ?? null),
+				copiesParent,
+				handedBackFrom,
 				items: itemChanges(old, now),
 			},
 		];
@@ -798,8 +852,19 @@ function channelLog(
 	thread: ThreadRef,
 	channel: string,
 ): ChannelWrite[] {
+	const written = new Set<string>();
 	return changed(source, thread, channel)
-		.changes.filter((write) => !write.copiesParent)
+		.changes.filter((write) => !write.copiesParent && !write.handedBackFrom)
+		.filter((write) => {
+			// the log never lists one write twice (field-017#D15): same run, address, writer and change
+			const key = [
+				write.run.name,
+				write.stepRef,
+				write.writer,
+				write.change,
+			].join("|");
+			return !written.has(key) && written.add(key);
+		})
 		.map((write) => ({
 			address: `${runAddressOf(write.run)}/${write.stepRef}`,
 			run: write.run.name,

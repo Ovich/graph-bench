@@ -1,5 +1,8 @@
 // `gbench purge` on the captured calls (capture-hook#D14, #D24, D34d): the rows and the raw capture files they came from.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { Records } from "../records";
+import { dropCallsFromCaptureFile } from "./capture-file-lines";
 import {
 	type CaptureFilesRemoval,
 	type CaptureFilesScope,
@@ -46,6 +49,47 @@ export function purgeCapturedOfGraph(
 		{ kind: "graph", ...of },
 		isGone,
 	);
+}
+
+export interface CapturedRunsPurge {
+	/** Captured calls deleted from the records. */
+	calls: number;
+	/** The capture files rewritten without those calls' lines. */
+	rewritten: string[];
+}
+
+/**
+ * The captured calls of some runs (field-017#D3, #D10): their rows, and their lines in the raw capture files, each
+ * file rewritten in place without them and never deleted, so a file a process still writes stays valid. Synchronous
+ * from the read of the rows to the rewrite: the instance's intake cannot run between.
+ */
+export function purgeCapturedOfRuns(
+	records: Records,
+	runIds: string[],
+): CapturedRunsPurge {
+	const held = records.captured.identifiersOfRuns(runIds);
+	const calls = records.captured.removeOf({ assistantIds: [], runIds });
+	const lineIdsByFile = new Map<string, Set<string>>();
+	for (const { id, pid } of held) {
+		const file = `${pid}.jsonl`;
+		const lineIds = lineIdsByFile.get(file) ?? new Set<string>();
+		// a record's id is `<line id>@<sent at ms>`, the hook's own id on each of its lines
+		lineIds.add(id.slice(0, id.lastIndexOf("@")));
+		lineIdsByFile.set(file, lineIds);
+	}
+	const rewritten: string[] = [];
+	for (const [file, lineIds] of lineIdsByFile) {
+		const path = join(records.project.captureFolder, file);
+		if (!existsSync(path)) continue;
+		const settled = dropCallsFromCaptureFile(
+			path,
+			lineIds,
+			records.captured.fileOffset(file),
+		);
+		records.captured.setFileOffset(file, settled);
+		rewritten.push(file);
+	}
+	return { calls, rewritten };
 }
 
 /** Every captured call of the folder. */

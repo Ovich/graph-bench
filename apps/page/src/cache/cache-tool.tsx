@@ -60,10 +60,7 @@ export function CacheTool(props: {
 	);
 	// the stream carries no tools: a call the hook did not see is the one that lacks them (v2-F8)
 	const toolsMissing = rows.some(
-		(row) =>
-			isModelCall(row) &&
-			row.capture !== "captured" &&
-			row.capture !== "seen by the hook only",
+		(row) => isModelCall(row) && row.capture !== "exact",
 	);
 	if (!reading || !whole)
 		return (

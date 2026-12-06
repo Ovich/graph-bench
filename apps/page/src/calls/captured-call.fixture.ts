@@ -30,7 +30,7 @@ const rowOf = (over: Partial<CallRow> = {}): CallRow => ({
 	outputTokens: 40,
 	tags: [],
 	source: "live",
-	capture: "captured",
+	capture: "exact",
 	...over,
 });
 
@@ -79,7 +79,7 @@ export function capturedCall(): CallDetail {
 		cachedPrefixEnd: { address: "system[0]", inferred: false },
 		timing: {},
 		stopReason: "end_turn",
-		capture: "captured",
+		capture: "exact",
 		captured: {
 			host: "api.anthropic.com",
 			path: "/v1/messages",
@@ -116,7 +116,7 @@ export function notCapturedCall(): CallDetail {
 	const { captured: _captured, ...call } = capturedCall();
 	return {
 		...call,
-		row: rowOf({ capture: "not captured" }),
+		row: rowOf({ capture: "stream" }),
 		parameters: {
 			model: "claude-sonnet-4-5",
 			maxTokens: 1024,
@@ -124,7 +124,7 @@ export function notCapturedCall(): CallDetail {
 		},
 		tools: { from: "tool_use", names: ["get_weather"] },
 		cachedPrefixEnd: { address: "system[0]", inferred: true },
-		capture: "not captured",
+		capture: "stream",
 	};
 }
 
@@ -133,8 +133,8 @@ export function hookOnlyCall(): CallDetail {
 	const call = capturedCall();
 	return {
 		...call,
-		row: rowOf({ capture: "seen by the hook only", number: "0004", n: 4 }),
-		capture: "seen by the hook only",
+		row: rowOf({ capture: "exact", number: "0004", n: 4 }),
+		capture: "exact",
 	};
 }
 

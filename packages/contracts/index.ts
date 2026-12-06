@@ -119,11 +119,18 @@ export type ReachabilityState =
 /** A graph's state: its server's reachability, or `gone` when its server no longer serves it, kept with its history (see-graph#D12). */
 export type GraphServingState = ReachabilityState | "gone";
 
+/** The capture hook's state in one server (capture-hook#D29), the words `doctor` prints: `active`, `loaded` (no model call yet), `bypass`, `off`. */
+export type ServerCaptureState = "active" | "loaded" | "bypass" | "off";
+
 export interface AgentServerState {
 	url: string;
 	language: "js" | "python";
 	up: boolean;
 	state?: ReachabilityState;
+	/** The hook's state in this server (field-017#D8); always sent by the instance. */
+	capture?: ServerCaptureState;
+	/** The bypass the hook reported, with `capture` `bypass` or `active` beside a bypass; null otherwise. */
+	captureReason?: string | null;
 	graphs: GraphState[];
 }
 
@@ -343,10 +350,10 @@ export interface CallRow {
 }
 
 /**
- * Whether the capture hook saw a model call (capture-hook#D8, US3, US4): `captured` its request and response are the
- * bytes that went; `not captured` only what the stream carries; `seen by the hook only` no stream call matches it.
+ * Where a model call's request and response come from (field-017#D7): `exact` a captured record (the bytes that went),
+ * `stream` the stream's events (tools, tool_choice, thinking unknown), `state` an outside run's state (no request).
  */
-export type CallCapture = "captured" | "not captured" | "seen by the hook only";
+export type CallCapture = "exact" | "stream" | "state";
 
 /** What `show` and the page say of a call the hook did not see (US6). */
 export const REQUEST_NOT_CAPTURED =

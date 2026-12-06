@@ -107,9 +107,9 @@ function runSeenByHook() {
 test("a captured call carries its request as sent, its response and usage, its retries", () => {
 	const { records, run } = runSeenByHook();
 	const detail = Calls.detail({ records }, run, 1);
-	expect(detail?.capture).toBe("captured");
+	expect(detail?.capture).toBe("exact");
 	expect(detail?.row).toMatchObject({
-		capture: "captured",
+		capture: "exact",
 		inputTokens: 120,
 		outputTokens: 4,
 	});
@@ -155,7 +155,7 @@ test("a captured call carries its request as sent, its response and usage, its r
 test("a stream call the hook did not see says so, and keeps what the stream carries", () => {
 	const { records, run } = runSeenByHook();
 	const detail = Calls.detail({ records }, run, 2);
-	expect(detail?.capture).toBe("not captured");
+	expect(detail?.capture).toBe("stream");
 	expect(detail?.captured).toBeUndefined();
 	expect(detail?.parameters.notInStream).toEqual([
 		"tools",
@@ -169,14 +169,14 @@ test("a call only the hook saw is listed under its run, numbered after the strea
 	const { records, run } = runSeenByHook();
 	const rows = Calls.rows({ records }, run);
 	expect(rows.map((row) => [row.number, row.capture, row.node])).toEqual([
-		["0001", "captured", "think"],
-		["0002", "not captured", "act"],
-		["0003", "seen by the hook only", "elsewhere"],
+		["0001", "exact", "think"],
+		["0002", "stream", "act"],
+		["0003", "exact", "elsewhere"],
 	]);
 	expect(rows[2]?.address).toBe("agent/r1/0003");
 	expect(Calls.summary({ records }, run)).toEqual({ calls: 3, tools: 0 });
 	const only = Calls.detail({ records }, run, 3);
-	expect(only?.capture).toBe("seen by the hook only");
+	expect(only?.capture).toBe("exact");
 	expect(only?.context.map((block) => block.text)).toEqual(["side call"]);
 });
 
@@ -197,9 +197,9 @@ test("show prints a captured call labelled with its tools, markers, request para
 	expect(captured).not.toContain("not in the stream");
 	const plain = Calls.show({ records } as never, held, "0002").text;
 	expect(plain).toContain(REQUEST_NOT_CAPTURED);
-	expect(plain).toContain("not captured");
+	expect(plain).toContain("capture stream");
 	const hookOnly = Calls.show({ records } as never, held, "0003").text;
-	expect(hookOnly).toContain("seen by the hook only");
+	expect(hookOnly).toContain("capture exact");
 });
 
 test("a call whose request the hook caught no bytes of still reads as captured, without a request", () => {
@@ -212,7 +212,7 @@ test("a call whose request the hook caught no bytes of still reads as captured, 
 	);
 	Calls.captured.readNow(folder.records, folder.intake);
 	const detail = Calls.detail({ records: folder.records }, run, 1);
-	expect(detail?.capture).toBe("captured");
+	expect(detail?.capture).toBe("exact");
 	expect(detail?.parameters.notInStream).toEqual([
 		"tools",
 		"tool_choice",
@@ -232,7 +232,26 @@ test("a captured call whose request has no tools says so, never that definitions
 	const list = Calls.runPart({ records }, held).lines;
 	const line = (number: string) =>
 		list.find((each) => each.includes(`  ${number}  `));
-	expect(line("0001")).toMatch(/ {2}captured$| {2}captured {2}/);
-	expect(line("0002")).toContain("not captured");
-	expect(line("0003")).toContain("seen by the hook only");
+	expect(line("0001")).toContain("capture exact");
+	expect(line("0002")).toContain("capture stream");
+	expect(line("0003")).toContain("capture exact");
+});
+
+test("a call of an outside run, read from the state, says `state`; a stream call with no capture at all says `stream`", () => {
+	const { records } = folderWith();
+	const run = runWithModelCalls(records, ["think"]);
+	records.calls.add(run, {
+		kind: "model",
+		n: 2,
+		node: "act",
+		path: ["act"],
+		step: 2,
+		state: "ended",
+		source: "state",
+	});
+	expect(Calls.rows({ records }, run).map((row) => row.capture)).toEqual([
+		"stream",
+		"state",
+	]);
+	expect(Calls.detail({ records }, run, 2)?.capture).toBe("state");
 });

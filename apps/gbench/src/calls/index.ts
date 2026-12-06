@@ -21,7 +21,11 @@ import {
 	rowsOf,
 } from "./call-views";
 import { CaptureIntake } from "./capture-intake";
-import { purgeCapturedAll, purgeCapturedOfGraph } from "./capture-purge";
+import {
+	purgeCapturedAll,
+	purgeCapturedOfGraph,
+	purgeCapturedOfRuns,
+} from "./capture-purge";
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
 import { readCallsOf } from "./read-calls";
@@ -85,7 +89,7 @@ function show(
 	return showCallForm(context, run, part, { ...options, facts });
 }
 
-export type { CapturedPurge } from "./capture-purge";
+export type { CapturedPurge, CapturedRunsPurge } from "./capture-purge";
 export type { CapturedCall, JoinedCall } from "./captured-join";
 export type { ReadCall } from "./read-calls";
 
@@ -102,6 +106,7 @@ export const Calls = {
 		replyOf: capturedReplyOf,
 		purgeAll: purgeCapturedAll,
 		purgeOfGraph: purgeCapturedOfGraph,
+		purgeOfRuns: purgeCapturedOfRuns,
 	},
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,

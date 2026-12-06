@@ -346,3 +346,222 @@ describe("the thread view lists every run (T8: V1-2)", () => {
 		expect(data.items[1]?.changes[0]).toHaveProperty("shapeKind");
 	});
 });
+
+describe("a channel's log counts real writes only (field-017#D14: JOBAPP's repeated conversation)", () => {
+	const at = (
+		namespace: string,
+		step: number,
+		source: string,
+		conversation: string[],
+	): CheckpointState => ({
+		checkpointId: `${namespace}#${step}`,
+		parentId: null,
+		namespace,
+		step,
+		source,
+		next: [],
+		values: { conversation },
+	});
+	const onThread = (name: string) => ({
+		graphId: "g",
+		name,
+		threadId: "t",
+		status: "success",
+		startedAt: "2026-12-06T12:00:00Z",
+		calls: 1,
+		tokens: null,
+		costUsd: null,
+	});
+	// each run seeds a subgraph, and a subgraph of that one, with the parent's unchanged conversation
+	const seededEachRun: StateSource = {
+		...rankingSource,
+		runsOfThread: () => ["r1", "r2"].map(onThread),
+		checkpoints: (run) =>
+			run.name === "r1"
+				? [
+						at("", -1, "input", []),
+						at("sub:a1", -1, "input", []),
+						at("sub:a1", 0, "loop", ["p1"]),
+						at("", 1, "loop", ["p1"]),
+					]
+				: [
+						// the seeds listed ahead of the root input that wrote what they copy
+						at("sub:a2", -1, "input", ["p1", "p2"]),
+						at("sub:a2|inner:b2", -1, "input", ["p1", "p2"]),
+						at("", -1, "input", ["p1", "p2"]),
+						at("sub:a2", 0, "loop", ["p1", "p2", "p3"]),
+						at("", 1, "loop", ["p1", "p2", "p3"]),
+					],
+		tasks: () => [],
+	};
+	const logText = () =>
+		StateAnswers.channelLog(context, seededEachRun, thread, "conversation", {});
+
+	test("a subgraph's seed, nested ones too, is no write: the rows are the real writes, in step order (the parent's hand-back of the subgraph's write, D15, is not one)", () => {
+		const writes = (logText().data as { items: ChannelWrite[] }).items;
+		expect(writes.map((each) => each.address)).toEqual([
+			"g/r1/state@-1",
+			"g/r1/state@-1/ns:sub@0",
+			"g/r2/state@-1",
+			"g/r2/state@-1/ns:sub@0",
+		]);
+		expect(writes.map((each) => each.turn)).toEqual([1, 1, 2, 2]);
+	});
+
+	test("no row's label is empty, a list set empty included", () => {
+		const lines = logText().text.split("\n");
+		for (const line of lines) expect(line).not.toMatch(/keyed by value: *$/);
+		const [seed] = (logText().data as { items: ChannelWrite[] }).items;
+		expect(seed?.summary).not.toBe("");
+	});
+});
+
+describe("a subgraph's hand-back is counted once, at its origin (field-017#D15: JOBAPP's thread of 25 writes)", () => {
+	const at = (
+		namespace: string,
+		step: number,
+		source: string,
+		conversation: string[],
+	): CheckpointState => ({
+		checkpointId: `${namespace}#${step}`,
+		parentId: null,
+		namespace,
+		step,
+		source,
+		next: [],
+		values: { conversation },
+	});
+	const onThread = (name: string) => ({
+		graphId: "g",
+		name,
+		threadId: "t",
+		status: "success",
+		startedAt: "2026-12-06T12:00:00Z",
+		calls: 1,
+		tokens: null,
+		costUsd: null,
+	});
+	// enter appends X, the subgraph offer_phase starts from a copy of it and writes Y, offer_phase's return hands Y back
+	const handBack: StateSource = {
+		...rankingSource,
+		runsOfThread: () => ["r1", "r2"].map(onThread),
+		checkpoints: (run) =>
+			run.name === "r1"
+				? [
+						at("", -1, "input", []),
+						at("", 1, "loop", ["X"]),
+						at("offer_phase:a1", -1, "input", ["X"]),
+						at("offer_phase:a1", 0, "loop", ["X", "Y"]),
+						at("", 3, "loop", ["X", "Y"]),
+					]
+				: [
+						at("", -1, "input", ["X", "Y"]),
+						at("", 1, "loop", ["X", "Y", "Z"]),
+						// the subgraph's own state lacks X: its start appends Z, an item the parent holds, to what it kept
+						at("offer_phase:a2", -1, "input", ["Y", "Z"]),
+						at("offer_phase:a2", 0, "loop", ["Y", "Z", "Q"]),
+						at("", 3, "loop", ["X", "Y", "Z", "Q"]),
+					],
+		tasks: () => [],
+	};
+	const answer = () =>
+		StateAnswers.channelLog(context, handBack, thread, "conversation", {});
+
+	test("each item is one row, at its origin, in step order: the subgraph's copy and the hand-back are not rows", () => {
+		const writes = (answer().data as { items: ChannelWrite[] }).items;
+		expect(writes.map((each) => [each.address, each.value])).toEqual([
+			["g/r1/state@-1", []],
+			["g/r1/state@1", ["X"]],
+			["g/r1/state@1/ns:offer_phase@0", ["X", "Y"]],
+			["g/r2/state@1", ["X", "Y", "Z"]],
+			["g/r2/state@1/ns:offer_phase@0", ["Y", "Z", "Q"]],
+		]);
+	});
+
+	test("--changed still lists the hand-back, marked", () => {
+		const shown = StateAnswers.changed(
+			context,
+			handBack,
+			thread,
+			"conversation",
+			{},
+		);
+		expect(shown.text).toContain("handed back from offer_phase");
+	});
+});
+
+describe("JOBAPP's real thread: every write once, in step order (field-017#D15, T7)", () => {
+	const checkpoint = (
+		id: string,
+		namespace: string,
+		step: number,
+		source: string,
+		conversation: string[],
+	): CheckpointState => ({
+		checkpointId: id,
+		parentId: null,
+		namespace,
+		step,
+		source,
+		next: [],
+		values: { conversation },
+	});
+	const onThread = (name: string) => ({
+		graphId: "g",
+		name,
+		threadId: "t",
+		status: "success",
+		startedAt: "2026-12-06T12:00:00Z",
+		calls: 1,
+		tokens: null,
+		costUsd: null,
+	});
+	const realThread: StateSource = {
+		...rankingSource,
+		runsOfThread: () => ["q1", "q2"].map(onThread),
+		checkpoints: (run) =>
+			run.name === "q1"
+				? [
+						// the stream: the seed, enter, the subgraph's copy and its own write, its hand-back
+						checkpoint("s-1", "", -1, "input", []),
+						checkpoint("s1", "", 1, "loop", ["X"]),
+						checkpoint("n0", "offer_phase:a1", -1, "input", ["X"]),
+						checkpoint("n2", "offer_phase:a1", 2, "loop", ["X", "Y"]),
+						checkpoint("s3", "", 3, "loop", ["X", "Y"]),
+						// the thread's history, root checkpoints again under other ids, its seed opening the second copy
+						checkpoint("h-1", "", -1, "input", []),
+						checkpoint("h1", "", 1, "loop", ["X"]),
+						checkpoint("h3", "", 3, "loop", ["X", "Y"]),
+					]
+				: [
+						// the stream joined late: the inbox step and a later one first, the earlier history after them
+						checkpoint("s1", "", 1, "loop", ["X", "Y", "I"]),
+						checkpoint("s3", "", 3, "loop", ["X", "Y", "I", "J"]),
+						checkpoint("h-1", "", -1, "input", ["X", "Y"]),
+						checkpoint("h1", "", 1, "loop", ["X", "Y", "I"]),
+					],
+		tasks: () => [],
+	};
+	const logOf = () =>
+		(
+			StateAnswers.channelLog(context, realThread, thread, "conversation", {})
+				.data as { items: ChannelWrite[] }
+		).items;
+
+	test("each write is one row: no copy, no hand-back, no second block; the order is the steps'", () => {
+		expect(logOf().map((each) => [each.run, each.address, each.value])).toEqual(
+			[
+				["q1", "g/q1/state@-1", []],
+				["q1", "g/q1/state@1", ["X"]],
+				["q1", "g/q1/state@1/ns:offer_phase@2", ["X", "Y"]],
+				["q2", "g/q2/state@1", ["X", "Y", "I"]],
+				["q2", "g/q2/state@3", ["X", "Y", "I", "J"]],
+			],
+		);
+	});
+
+	test("no address is listed twice", () => {
+		const addresses = logOf().map((each) => each.address);
+		expect(new Set(addresses).size).toBe(addresses.length);
+	});
+});

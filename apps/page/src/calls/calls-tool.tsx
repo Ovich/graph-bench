@@ -326,7 +326,7 @@ function RowTags(props: { row: CallRow }) {
 		case "model":
 			return (
 				<>
-					<CaptureTag capture={row.capture} onRow />
+					<CaptureTag capture={row.capture} />
 					<OutcomeTag call={row} onRow />
 					{row.tags.map((tag) => (
 						<span key={tag} className="tg tool">
