@@ -1,0 +1,144 @@
+// The Client's three lists as rows (one-design#D3, #D14): IN, OUT and the output, each row addressed as `show` addresses
+// it, and the one filter over their kinds, mismatches, text and payloads.
+import type { ClientMatch, ClientReading } from "@graph-bench/contracts";
+
+export type ListName = "in" | "out" | "output";
+
+export interface ClientListRow {
+	/** Unique in the page: `in-1`, `out-3`, `output`. */
+	id: string;
+	list: ListName;
+	/** Position in its list, 1-based. */
+	number: number;
+	/** ISO time of the row's first event, when it was received live. */
+	at?: string;
+	node: string;
+	step: number | null;
+	kind: string;
+	summary: string;
+	/** A joined text row: how many events it holds. */
+	fragments?: number;
+	payload: unknown;
+	/** `<graph>/<run>/client/out/<n>`: the address `show` takes. */
+	address: string;
+	/** A `change` row's state write; null when it has none. */
+	match: ClientMatch | null;
+	mismatch?: string;
+}
+
+export interface ClientLists {
+	in: ClientListRow[];
+	out: ClientListRow[];
+	output: ClientListRow | null;
+}
+
+const OUTPUT_ROW_ID = "output";
+
+export function listsOf(
+	reading: ClientReading,
+	run: { graphId: string; name: string },
+): ClientLists {
+	const base = `${run.graphId}/${run.name}/client`;
+	return {
+		in: reading.in.map((given, index) => ({
+			id: `in-${index + 1}`,
+			list: "in",
+			number: index + 1,
+			node: "__start__",
+			step: null,
+			kind: given.kind,
+			summary: oneLineOf(given.value),
+			payload: given.value,
+			address: `${base}/in/${index + 1}`,
+			match: null,
+		})),
+		out: reading.out.map((event) => ({
+			id: `out-${event.n}`,
+			list: "out",
+			number: event.n,
+			...(event.at === undefined ? {} : { at: event.at }),
+			node: event.node,
+			step: event.step,
+			kind: event.kind,
+			summary: event.summary,
+			...(event.fragments === undefined ? {} : { fragments: event.fragments }),
+			payload: event.payload,
+			address: `${base}/out/${event.n}`,
+			match: event.match,
+			...(event.mismatch === undefined ? {} : { mismatch: event.mismatch }),
+		})),
+		output:
+			reading.output === null
+				? null
+				: {
+						id: OUTPUT_ROW_ID,
+						list: "output",
+						number: 1,
+						node: "—",
+						step: null,
+						kind: "output",
+						summary: `${Object.keys(reading.output).length} output channels`,
+						payload: reading.output,
+						address: `${base}/output`,
+						match: null,
+					},
+	};
+}
+
+/** A value on one line, cut. */
+export function oneLineOf(value: unknown): string {
+	const text = typeof value === "string" ? value : JSON.stringify(value);
+	const flat = (text ?? "").replace(/\s+/g, " ");
+	return flat.length > 120 ? `${flat.slice(0, 119)}…` : flat;
+}
+
+export interface ClientFilter {
+	kinds: ReadonlySet<string>;
+	mismatchOnly: boolean;
+	query: string;
+}
+
+/** The kinds the OUT rows have, in the order each first appears, with how many rows. */
+export function kindCountsOf(
+	out: ClientListRow[],
+): { kind: string; count: number }[] {
+	const counts = new Map<string, number>();
+	for (const row of out) counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1);
+	return [...counts].map(([kind, count]) => ({ kind, count }));
+}
+
+const payloadTextOf = (row: ClientListRow): string =>
+	JSON.stringify(row.payload ?? null).toLowerCase();
+
+export function isShown(row: ClientListRow, filter: ClientFilter): boolean {
+	if (filter.kinds.size > 0 && !filter.kinds.has(row.kind)) return false;
+	if (filter.mismatchOnly && row.mismatch === undefined) return false;
+	const typed = filter.query.trim().toLowerCase();
+	if (!typed) return true;
+	const own = [row.node, row.kind, row.summary, row.address]
+		.join(" ")
+		.toLowerCase();
+	return own.includes(typed) || payloadTextOf(row).includes(typed);
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** What a `change` names: its `channel` field, else the payload's first key (one-design#D4). */
+export function changeTargetOf(payload: unknown): string {
+	if (!isRecord(payload)) return "—";
+	return typeof payload.channel === "string"
+		? payload.channel
+		: (Object.keys(payload)[0] ?? "—");
+}
+
+/** How many custom events the rows hold: a joined text row holds its fragments. */
+export const eventCountOf = (out: ClientListRow[]): number =>
+	out.reduce((sum, row) => sum + (row.fragments ?? 1), 0);
+
+/** `+1.250` seconds from the run's start; "—" for an event that was replayed, with no arrival time. */
+export function offsetOf(at: string | undefined, startedAt: string): string {
+	if (at === undefined) return "—";
+	const seconds = (Date.parse(at) - Date.parse(startedAt)) / 1000;
+	return `+${Math.max(0, seconds).toFixed(3)}`;
+}

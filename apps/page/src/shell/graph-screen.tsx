@@ -1,8 +1,10 @@
 // A graph's screen (see-graph#D27, calls#D22): its state banner, its run's failure and summary, and the tool chosen.
 import { type GraphServingState, isModelCall } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
+import type { FromClient } from "../attention";
 import { CacheTool } from "../cache";
 import { CallsTool } from "../calls";
+import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
 import {
@@ -25,6 +27,13 @@ export function GraphScreen(props: {
 	onOpenLab: (lab: string) => void;
 	onOpenCall: (call: string | undefined) => void;
 	onOpenRun: (run: string) => void;
+	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
+	onOpenStateWrite: (link: StateWriteLink) => void;
+	/** Calls' count of custom events to the Client tool. */
+	onOpenClient: () => void;
+	/** State was opened from a Client `change` row (one-design#D13): the state write, and the row to go back to. */
+	fromClient?: FromClient;
+	onBackToClient: () => void;
 }) {
 	const { shownGraph, shownRun, calls, view, failedCalls, runReading } =
 		props.shown;
@@ -66,7 +75,18 @@ export function GraphScreen(props: {
 			{tool !== "graph" && !(tool === "state" && onThread > 1) && strip}
 			<ShownTool
 				tool={tool}
-				client={noRunOf("client")}
+				client={
+					shownRun ? (
+						<ClientTool
+							run={shownRun}
+							liveSeq={liveSeq}
+							onOpenStateWrite={props.onOpenStateWrite}
+							focusRow={props.fromClient?.row}
+						/>
+					) : (
+						noRunOf("client")
+					)
+				}
 				state={
 					shownRun ? (
 						<StateTool
@@ -74,6 +94,8 @@ export function GraphScreen(props: {
 							runName={shownRun.name}
 							liveSeq={liveSeq}
 							onOpenRun={props.onOpenRun}
+							fromClient={props.fromClient}
+							onBackToClient={props.onBackToClient}
 						/>
 					) : (
 						noRunOf("state")
@@ -107,6 +129,7 @@ export function GraphScreen(props: {
 							following={props.following}
 							onOpenLab={props.onOpenLab}
 							onOpen={props.onOpenCall}
+							onOpenClient={props.onOpenClient}
 						/>
 					) : (
 						noRunOf("calls")

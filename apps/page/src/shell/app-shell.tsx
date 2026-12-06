@@ -109,7 +109,12 @@ export function AppShell() {
 				address={[projectName, shownAddress].join("/")}
 				graphName={graphPlace?.graphId}
 				tool={tool}
-				onTool={setTool}
+				onTool={(next) => {
+					// leaving State and Client drops the Client row State was opened from
+					if (graphPlace?.fromClient && next !== "state" && next !== "client")
+						show({ graphId: graphPlace.graphId, run: shown.runName });
+					setTool(next);
+				}}
 				runPicker={
 					graphPlace && (
 						<RunPicker
@@ -199,6 +204,17 @@ export function AppShell() {
 						tool={tool}
 						onOpenLab={openLab}
 						onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
+						onOpenClient={() => setTool("client")}
+						fromClient={graphPlace.fromClient}
+						onOpenStateWrite={(link) => {
+							show({
+								graphId: graphPlace.graphId,
+								run: shown.runName,
+								fromClient: link,
+							});
+							setTool("state");
+						}}
+						onBackToClient={() => setTool("client")}
 						onOpenCall={(call) =>
 							shown.shownRun &&
 							show({

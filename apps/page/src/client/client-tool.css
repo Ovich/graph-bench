@@ -1,0 +1,121 @@
+/* The Client tool's rows, on the dev-tool frame's grid (lib/dev-tool). */
+.client-lists {
+	--dt-cols: 26px 64px 156px 58px minmax(0, 1fr) 214px 96px;
+}
+.client-row.text {
+	align-items: start;
+	padding-top: 3px;
+	padding-bottom: 3px;
+	line-height: 1.5;
+}
+.client-row.mis {
+	box-shadow: inset 3px 0 var(--wait);
+	background: color-mix(in srgb, var(--wait) 9%, transparent);
+}
+.client-time {
+	color: var(--mute);
+	white-space: nowrap;
+}
+.client-node {
+	color: var(--acc);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.client-summary {
+	color: var(--ink);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+.client-summary.wrap {
+	white-space: normal;
+	overflow: visible;
+	text-overflow: clip;
+}
+.client-key {
+	font: 600 12px var(--mono);
+}
+.client-kind {
+	font: 11px var(--mono);
+	padding: 0 6px;
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	text-align: center;
+	color: var(--mute);
+	white-space: nowrap;
+	line-height: 16px;
+}
+.client-kind.k-step,
+.client-kind.k-input,
+.client-kind.k-update,
+.client-kind.k-resume,
+.client-kind.k-output {
+	color: var(--acc);
+}
+.client-kind.k-change {
+	color: var(--written);
+}
+.client-kind.k-text {
+	color: var(--ink);
+}
+.client-kind.k-message {
+	color: var(--read);
+}
+.client-kind.k-notice {
+	color: var(--wait);
+}
+.client-link {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.client-to {
+	color: var(--acc);
+	background: none;
+	border: 0;
+	padding: 0;
+	font: inherit;
+	cursor: pointer;
+}
+.client-to:hover {
+	text-decoration: underline;
+}
+.client-mismatch {
+	color: var(--wait);
+	font-weight: 700;
+	white-space: nowrap;
+}
+.client-copy {
+	display: inline-flex;
+	gap: 4px;
+	justify-content: flex-end;
+	visibility: hidden;
+}
+.client-row:hover .client-copy,
+.client-row:focus .client-copy {
+	visibility: visible;
+}
+.client-body-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	padding: 2px 0 6px;
+}
+.client-fold {
+	display: inline-flex;
+	gap: 6px;
+}
+.client-copy button,
+.client-fold button {
+	font: 11px var(--mono);
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	background: var(--bg);
+	color: var(--ink);
+	cursor: pointer;
+	padding: 0 5px;
+	line-height: 16px;
+}

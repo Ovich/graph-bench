@@ -9,6 +9,10 @@ export function DevRow(props: {
 	expanded?: boolean;
 	title?: string;
 	id?: string;
+	/** The row's component name in the product (`client-row`). */
+	component?: string;
+	/** More attributes on the row (`data-testid`, a `data-*` the page's tests read). */
+	attributes?: Record<string, string | undefined>;
 	onOpen: () => void;
 	children: ReactNode;
 }) {
@@ -17,6 +21,8 @@ export function DevRow(props: {
 		<div
 			className={props.className}
 			id={props.id}
+			data-component={props.component}
+			{...props.attributes}
 			role="row"
 			tabIndex={-1}
 			title={props.title}
