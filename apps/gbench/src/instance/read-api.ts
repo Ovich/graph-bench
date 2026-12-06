@@ -84,6 +84,46 @@ export function stateViewResponse(
 		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
 }
 
+/** `GET /api/state/:graphId/:run/snapshot?checkpoint=`: `StateSnapshot`, the run's last root checkpoint by default (graph-bench-large-state US4). */
+export function stateSnapshotResponse(
+	records: Records,
+	params: CallsParams,
+	url: URL,
+): Response {
+	const snapshot = State.snapshot(
+		{ records },
+		{ graphId: params.graphId ?? "", name: params.run ?? "" },
+		url.searchParams.get("checkpoint") ?? undefined,
+	);
+	return snapshot
+		? Response.json(snapshot)
+		: new Response(`no checkpoint of ${params.graphId}/${params.run}`, {
+				status: 404,
+			});
+}
+
+/** `GET /api/state/:graphId/:run/channel/:channel`: `ChannelWrite[]` over the run's thread (graph-bench-large-state US3). */
+export function channelLogResponse(
+	records: Records,
+	params: CallsParams & { channel?: string },
+): Response {
+	const run = records.runs.get({
+		graphId: params.graphId ?? "",
+		name: params.run ?? "",
+	});
+	if (!run)
+		return new Response(`no run ${params.graphId}/${params.run}`, {
+			status: 404,
+		});
+	return Response.json(
+		State.channelLog(
+			{ records },
+			{ graphId: run.graphId, threadId: run.threadId },
+			params.channel ?? "",
+		),
+	);
+}
+
 /** `GET /api/runs/:graphId/:run/cache?node=`: `CacheRun` (cost-cache#D19). */
 export function cacheResponse(
 	records: Records,

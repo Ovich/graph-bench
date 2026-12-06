@@ -36,6 +36,15 @@ export const State = {
 	thread: (context: StateContext, thread: ThreadRef) =>
 		StateReading.thread(stateSourceOf(context), thread),
 	turnOfText,
+	/** A run's changes ranked and shaped, seeding on a thread's first run (graph-bench-large-state#D1–#D3). */
+	ranked: (context: StateContext, run: RunRef) =>
+		StateReading.ranked(stateSourceOf(context), run),
+	/** Every write of a channel over a thread (graph-bench-large-state US3). */
+	channelLog: (context: StateContext, thread: ThreadRef, channel: string) =>
+		StateReading.channelLog(stateSourceOf(context), thread, channel),
+	/** One checkpoint's channels, the run's last when none named (graph-bench-large-state US4). */
+	snapshot: (context: StateContext, run: RunRef, checkpointId?: string) =>
+		StateReading.snapshot(stateSourceOf(context), run, checkpointId),
 	/** The State tool's view of a run and its thread (graph-bench-state#D11); undefined for a run not recorded. */
 	view: (context: StateContext, run: RunRef) =>
 		StateView.of(stateSourceOf(context), run),
@@ -44,7 +53,7 @@ export const State = {
 		steps: (
 			context: StateContext,
 			run: RunRef,
-			options: { node?: string; steps?: boolean } & StateBounds,
+			options: { node?: string; steps?: boolean; all?: boolean } & StateBounds,
 		) => StateAnswers.steps(context, stateSourceOf(context), run, options),
 		changed: (
 			context: StateContext,
@@ -83,6 +92,20 @@ export const State = {
 		) => StateAnswers.schema(context, stateSourceOf(context), graphId, options),
 		thread: (context: StateContext, thread: ThreadRef, bounds: StateBounds) =>
 			StateAnswers.thread(context, stateSourceOf(context), thread, bounds),
+		/** a channel's log over a thread (graph-bench-large-state#D4) */
+		channelLog: (
+			context: StateContext,
+			thread: ThreadRef,
+			channel: string,
+			bounds: StateBounds,
+		) =>
+			StateAnswers.channelLog(
+				context,
+				stateSourceOf(context),
+				thread,
+				channel,
+				bounds,
+			),
 		value: (
 			context: StateContext,
 			run: RunRef,

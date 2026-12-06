@@ -456,6 +456,7 @@ function asksForState(flags: Record<string, string | boolean>): boolean {
 	return (
 		flags.state === true ||
 		flags.steps === true ||
+		flags.all === true ||
 		flagText(flags, "changed") !== undefined ||
 		flagText(flags, "find") !== undefined ||
 		(flags.check === true && !flags["up-to"]) ||
@@ -566,7 +567,10 @@ function stateFormAnswer(
 					: (address as { run: string }).run.slice("thread:".length),
 		};
 		const threadAt = `${thread.graphId}/thread:${thread.threadId}`;
-		const path = threadPart ?? flagText(flags, "changed") ?? channel;
+		const path = threadPart ?? flagText(flags, "changed");
+		// graph-bench-large-state#D4: `--channel <c>` on a thread is the channel's log
+		if (path === undefined && channel !== undefined)
+			return State.show.channelLog(context, thread, channel, bounds);
 		if (path === undefined) {
 			if (flags.check === true)
 				return State.show.threadCheck(context, thread, {
@@ -657,6 +661,7 @@ function stateFormAnswer(
 		...bounds,
 		...(node ? { node } : {}),
 		steps: flags.steps === true,
+		all: flags.all === true,
 	});
 }
 

@@ -1,45 +1,34 @@
-// The State tool (graph-bench-state#D11, US10, prototype #1108 story "proposed: threads and state"): a run's state
-// across the runs of its thread (each run's input, what it changed, its metrics) and across the steps of one run (the
-// nodes that ran, the channels they changed, a subgraph's steps nested). Every value from `/api/state` (`State.view`).
-import type {
-	RunStateView,
-	StateViewChange,
-	StateViewRun,
-	StateViewStep,
-} from "@graph-bench/contracts";
+// The State tool (graph-bench-large-state#D11, #D18, prototype #1108 story "proposed: state modes"): one header bar
+// (snapshot · changes · thread, the address, the `/` filter, the keys) over the mode's rows; every value from
+// `/api/state` (`State.view`, `State.snapshot`, `State.channelLog`).
+import type { RunStateView } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
+import { copyText } from "../lib/json-viewer";
+import { isTextField } from "../lib/text-field";
 import { useReadJson } from "../lib/use-read-json";
-import { ChannelDiff } from "./channel-diff";
+import { ChangesMode } from "./changes";
 import { type OpenedDrawer, StateDrawer } from "./state-drawers";
+import { defaultModeOf, modesOf, type StateMode } from "./state-modes";
+import { SnapshotMode } from "./state-snapshot";
+import { statePathOf, usd } from "./state-text";
+import { ThreadMode } from "./state-thread";
 import "./state-tool.css";
-import { ValueNode } from "./value-inspector";
 
-export const statePathOf = (graphId: string, runName: string) =>
-	`/api/state/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}`;
-
-type Openers = {
-	view: RunStateView;
-	onOpen: (drawer: OpenedDrawer) => void;
-};
+/** The mode the person chose on a thread: kept while another run of it is read, so opening a run keeps Changes. */
+type ChosenMode = { thread: string; mode: StateMode };
 
 export function StateTool(props: {
 	graphId: string;
 	runName: string;
 	liveSeq: number;
+	/** show a run of the graph in the page: the address and the run picker follow (US3, US5) */
+	onOpenRun: (run: string) => void;
 }) {
+	const [chosen, setChosen] = useState<ChosenMode>();
 	const reading = useReadJson<RunStateView>(
 		statePathOf(props.graphId, props.runName),
 		props.liveSeq,
 	);
-	const [opened, setOpened] = useState<OpenedDrawer | null>(null);
-	const [openRun, setOpenRun] = useState<string | null>(null);
-	const list = useRef<HTMLDivElement>(null);
-	// a run chosen in the run menu scrolls to its block
-	useEffect(() => {
-		list.current
-			?.querySelector(`[data-run="${CSS.escape(props.runName)}"]`)
-			?.scrollIntoView({ block: "start" });
-	}, [props.runName]);
 	if (!reading)
 		return (
 			<div className="empty" data-testid="state-reading">
@@ -52,41 +41,202 @@ export function StateTool(props: {
 				the run's state could not be read ({reading.problem})
 			</div>
 		);
-	const view = reading.value;
-	if (!view.hasState)
+	if (!reading.value.hasState)
 		return (
 			<div className="empty" data-testid="state-none">
 				no checkpoint state recorded for this run (recorded before gbench kept
 				it, or the server sent none)
 			</div>
 		);
-	const openers: Openers = { view, onOpen: setOpened };
-	const thread = view.runs.length > 1;
 	return (
+		<StateModes
+			key={`${props.graphId}/${props.runName}`}
+			view={reading.value}
+			liveSeq={props.liveSeq}
+			mode={
+				chosen?.thread === threadKeyOf(reading.value)
+					? chosen.mode
+					: defaultModeOf(reading.value.runs.length)
+			}
+			onMode={(mode) => setChosen({ thread: threadKeyOf(reading.value), mode })}
+			onOpenRun={props.onOpenRun}
+		/>
+	);
+}
+
+const threadKeyOf = (view: RunStateView) => `${view.graphId}/${view.threadId}`;
+
+/** The rows the keys move over: every `[data-row]` shown. */
+const rowsIn = (root: HTMLElement) =>
+	[...root.querySelectorAll<HTMLElement>("[data-row]")].filter(
+		(row) => row.offsetParent !== null,
+	);
+
+function StateModes(props: {
+	view: RunStateView;
+	liveSeq: number;
+	mode: StateMode;
+	onMode: (mode: StateMode) => void;
+	onOpenRun: (run: string) => void;
+}) {
+	const { view, mode } = props;
+	const [filter, setFilter] = useState("");
+	const [opened, setOpened] = useState<OpenedDrawer | null>(null);
+	/** the channel Changes asked Thread's log to open on */
+	const [logChannel, setLogChannel] = useState<string>();
+	const root = useRef<HTMLDivElement>(null);
+	const filterField = useRef<HTMLInputElement>(null);
+	// `/` is the State filter's while the tool is shown, wherever the focus is: before the page's address field (US1, US5)
+	useEffect(() => {
+		const onSlash = (event: KeyboardEvent) => {
+			if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey)
+				return;
+			if (
+				isTextField(event.target) ||
+				event.target instanceof HTMLSelectElement
+			)
+				return;
+			event.preventDefault();
+			filterField.current?.focus();
+		};
+		window.addEventListener("keydown", onSlash, true);
+		return () => window.removeEventListener("keydown", onSlash, true);
+	}, []);
+	const run =
+		view.runs.find((each) => each.run === view.run) ?? view.runs.at(-1);
+	if (!run) return null;
+	const openRun = (name: string) => {
+		props.onMode("changes");
+		props.onOpenRun(name);
+	};
+	const context =
+		mode === "thread"
+			? `${view.address} · ${view.runs.length} runs`
+			: `${run.address} · run ${run.turn}/${view.runs.length} · ${run.calls} calls · ${usd(run.costUsd)}${run.readShare === null ? "" : ` · ${Math.round(run.readShare * 100)}% cache read`}`;
+	const onKeyDown = (event: React.KeyboardEvent) => {
+		if (event.ctrlKey || event.metaKey || event.altKey || !root.current) return;
+		const target = event.target as HTMLElement;
+		const inField = target.matches("input, select, textarea");
+		if (event.key === "Escape") {
+			if (opened) setOpened(null);
+			else if (inField && target === filterField.current) {
+				setFilter("");
+				target.blur();
+			} else {
+				const row = target.closest<HTMLElement>("[data-row]");
+				if (row?.getAttribute("aria-expanded") === "true") row.click();
+			}
+			return;
+		}
+		if (event.key === "/" && !inField) {
+			event.preventDefault();
+			filterField.current?.focus();
+			return;
+		}
+		if (inField) {
+			if (event.key === "ArrowDown" && target === filterField.current) {
+				event.preventDefault();
+				rowsIn(root.current)[0]?.focus();
+			}
+			return;
+		}
+		const rows = rowsIn(root.current);
+		const at = rows.indexOf(document.activeElement as HTMLElement);
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			event.preventDefault();
+			const next =
+				rows[
+					Math.max(
+						0,
+						Math.min(
+							rows.length - 1,
+							at < 0 ? 0 : at + (event.key === "ArrowDown" ? 1 : -1),
+						),
+					)
+				];
+			next?.focus();
+			next?.scrollIntoView({ block: "nearest" });
+			return;
+		}
+		const row = rows[at];
+		if (!row) return;
+		// Enter is the row's own (StateRow)
+		if (event.key === "c" && row.dataset.address) copyText(row.dataset.address);
+		if (event.key === "y" && row.dataset.value !== undefined)
+			copyText(row.dataset.value);
+	};
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: the tool's keys act on the focused row (US5)
 		<div
 			className={opened ? "state-tool split" : "state-tool"}
 			data-testid="state-tool"
+			ref={root}
+			onKeyDown={onKeyDown}
 		>
-			{thread && <ThreadSummary view={view} />}
-			<InspectorBar list={list} />
-			<div className="st-list" ref={list} data-testid="state-list">
-				{thread ? (
-					view.runs.map((run) => (
-						<RunBlock
-							key={run.run}
-							run={run}
-							current={run.run === props.runName}
-							open={openRun === run.run}
-							onToggle={() => setOpenRun(openRun === run.run ? null : run.run)}
-							openers={openers}
-						/>
-					))
-				) : (
-					<section className="st-turn cur" data-run={view.runs[0]?.run}>
-						<RunSteps steps={view.runs[0]?.steps ?? []} openers={openers} />
-					</section>
-				)}
+			<div className="st-head" data-testid="state-head">
+				<span className="st-seg" role="tablist">
+					{modesOf(view.runs.length).map((each) => (
+						<button
+							key={each}
+							type="button"
+							role="tab"
+							aria-selected={mode === each}
+							className={mode === each ? "on" : ""}
+							onClick={() => props.onMode(each)}
+						>
+							{each}
+						</button>
+					))}
+				</span>
+				<code className="st-ctx" title={context}>
+					{context}
+				</code>
+				<input
+					ref={filterField}
+					className="st-q"
+					type="search"
+					placeholder="/ filter path or value"
+					aria-label="filter path or value"
+					value={filter}
+					onChange={(event) => setFilter(event.currentTarget.value)}
+				/>
+				<span className="st-keys">
+					<kbd>↑</kbd>
+					<kbd>↓</kbd> move <kbd>↵</kbd> open <kbd>esc</kbd> close <kbd>/</kbd>{" "}
+					filter <kbd>c</kbd> path <kbd>y</kbd> value
+				</span>
 			</div>
+			{mode === "changes" && (
+				<ChangesMode
+					view={view}
+					run={run}
+					filter={filter}
+					onOpenDrawer={setOpened}
+					onOpenLog={(channel) => {
+						setLogChannel(channel);
+						props.onMode("thread");
+					}}
+				/>
+			)}
+			{mode === "snapshot" && (
+				<SnapshotMode
+					view={view}
+					run={run}
+					filter={filter}
+					liveSeq={props.liveSeq}
+					onOpenDrawer={setOpened}
+				/>
+			)}
+			{mode === "thread" && (
+				<ThreadMode
+					view={view}
+					shownRun={run.run}
+					filter={filter}
+					liveSeq={props.liveSeq}
+					onOpenRun={openRun}
+					logChannel={logChannel}
+				/>
+			)}
 			{opened && (
 				<StateDrawer
 					view={view}
@@ -94,306 +244,6 @@ export function StateTool(props: {
 					onClose={() => setOpened(null)}
 				/>
 			)}
-		</div>
-	);
-}
-
-/** Dollars as the page says them (D16): under $0.0001 as `< $0.0001`. */
-const usd = (amount: number | null) =>
-	amount === null
-		? "—"
-		: amount > 0 && amount < 0.0001
-			? "< $0.0001"
-			: `$${amount.toFixed(amount < 0.01 ? 4 : 2)}`;
-const share = (readShare: number | null) =>
-	readShare === null ? "" : ` · ${Math.round(readShare * 100)}% cache read`;
-
-/** The run's input, dropped when it is only the message the run appended first (prototype p-threads 1). */
-function inputShownOf(run: StateViewRun): [string, unknown][] {
-	if (!run.input || typeof run.input !== "object") return [];
-	const entries = Object.entries(run.input as Record<string, unknown>);
-	const given = (run.input as { messages?: unknown }).messages;
-	const messages = run.changes.find((change) => change.channel === "messages");
-	if (entries.length !== 1 || !Array.isArray(given) || given.length !== 1)
-		return entries;
-	const before = Array.isArray(messages?.old) ? messages.old.length : 0;
-	const appended = Array.isArray(messages?.new)
-		? (messages.new[before] as { content?: unknown } | undefined)
-		: undefined;
-	const sent = given[0] as { content?: unknown } | undefined;
-	return appended &&
-		sent &&
-		JSON.stringify(appended.content) === JSON.stringify(sent.content)
-		? []
-		: entries;
-}
-const seconds = (ms: number | null) =>
-	ms === null ? "—" : `${(ms / 1000).toFixed(1)} s`;
-const clock = (at: string) => new Date(at).toLocaleTimeString();
-
-function ThreadSummary(props: { view: RunStateView }) {
-	const { view } = props;
-	const cost = view.runs.reduce(
-		(sum, run) => (run.costUsd === null ? sum : (sum ?? 0) + run.costUsd),
-		null as number | null,
-	);
-	const changed = [
-		...new Set(view.runs.flatMap((run) => run.changes.map((c) => c.channel))),
-	];
-	return (
-		<div className="st-sum" data-testid="state-thread-summary">
-			<span>
-				<i>thread</i>
-				<b>{view.threadId.slice(0, 8)}</b>
-			</span>
-			<span>
-				<i>runs</i>
-				{view.runs.length}
-			</span>
-			<span>
-				<i>started</i>
-				{clock(view.runs[0]?.startedAt ?? "")}
-			</span>
-			<span>
-				<i>cost</i>
-				{usd(cost)}
-			</span>
-			<span>
-				<i>channels changed</i>
-				{changed.map((channel) => (
-					<code key={channel}>{channel} </code>
-				))}
-			</span>
-			<span className="st-addr">
-				<i>address</i>
-				<code>{view.address}</code>
-			</span>
-		</div>
-	);
-}
-
-/** The filter, expand all and collapse all, over the list's values. */
-function InspectorBar(props: { list: React.RefObject<HTMLDivElement | null> }) {
-	const setAll = (open: boolean) =>
-		props.list.current?.querySelectorAll("details").forEach((details) => {
-			details.open = open;
-		});
-	const filter = (typed: string) => {
-		const root = props.list.current;
-		if (!root) return;
-		const wanted = typed.trim().toLowerCase();
-		for (const row of root.querySelectorAll<HTMLElement>(".st-row")) {
-			row.classList.remove("st-hit", "st-dim");
-			if (!wanted) continue;
-			const path = row.dataset.path ?? row.parentElement?.dataset.path ?? "";
-			const hit =
-				row.textContent?.toLowerCase().includes(wanted) ||
-				path.toLowerCase().includes(wanted);
-			row.classList.add(hit ? "st-hit" : "st-dim");
-			if (hit)
-				for (
-					let up = row.parentElement;
-					up && up !== root;
-					up = up.parentElement
-				)
-					if (up instanceof HTMLDetailsElement) up.open = true;
-		}
-	};
-	return (
-		<div className="st-bar" data-testid="state-bar">
-			<input
-				type="search"
-				placeholder="filter keys and values"
-				aria-label="filter keys and values"
-				onInput={(event) => filter(event.currentTarget.value)}
-			/>
-			<button type="button" onClick={() => setAll(true)}>
-				expand all
-			</button>
-			<button type="button" onClick={() => setAll(false)}>
-				collapse all
-			</button>
-		</div>
-	);
-}
-
-function Changes(props: { changes: StateViewChange[]; openers: Openers }) {
-	const { view, onOpen } = props.openers;
-	if (props.changes.length === 0)
-		return <div className="f">no channel changed</div>;
-	return (
-		<>
-			{props.changes.map((change) => (
-				<ChannelDiff
-					key={change.channel}
-					change={change}
-					declared={view.channels.find((c) => c.channel === change.channel)}
-					misfit={
-						view.mismatches.find(
-							(m) =>
-								m.path === change.channel ||
-								m.path.startsWith(`${change.channel}.`) ||
-								m.path.startsWith(`${change.channel}[`),
-						)?.expected
-					}
-					onOpenChannel={(channel) => onOpen({ kind: "channel", channel })}
-				/>
-			))}
-		</>
-	);
-}
-
-function RunBlock(props: {
-	run: StateViewRun;
-	current: boolean;
-	open: boolean;
-	onToggle: () => void;
-	openers: Openers;
-}) {
-	const { run } = props;
-	const input = inputShownOf(run);
-	return (
-		<section
-			className={props.current ? "st-turn cur" : "st-turn"}
-			data-run={run.run}
-			data-testid="state-run"
-		>
-			{input.length > 0 && (
-				<div className="st-in">
-					<i>input</i>
-					<div>
-						{input.map(([key, value]) => (
-							<ValueNode
-								key={key}
-								name={key}
-								value={value}
-								path={`input.${key}`}
-								depth={1}
-							/>
-						))}
-					</div>
-				</div>
-			)}
-			<div className="st-st">
-				<i>state</i>
-				<div>
-					<Changes changes={run.changes} openers={props.openers} />
-				</div>
-			</div>
-			<button
-				type="button"
-				className="st-line"
-				aria-expanded={props.open}
-				onClick={props.onToggle}
-			>
-				<span className="st-chev">{props.open ? "▾" : "▸"}</span>
-				<b>run {run.turn}</b>
-				<span className="f">
-					{clock(run.startedAt)} · {run.calls} call
-					{run.calls === 1 ? "" : "s"} · {seconds(run.ms)} · {usd(run.costUsd)}
-					{share(run.readShare)}
-				</span>
-				<span className="f st-hint">
-					{props.open ? "" : `${run.steps.length} steps`}
-				</span>
-			</button>
-			{props.open && (
-				<div className="st-x">
-					<RunSteps steps={run.steps} openers={props.openers} />
-				</div>
-			)}
-		</section>
-	);
-}
-
-type NestedStep = { step: StateViewStep; inner: StateViewStep[] };
-
-/** Root steps in order, each with the subgraph steps that ran inside it (they come before the checkpoint it writes). */
-function nestedStepsOf(steps: StateViewStep[]): NestedStep[] {
-	const nested: NestedStep[] = [];
-	let pending: StateViewStep[] = [];
-	for (const step of steps)
-		if (step.namespace) pending.push(step);
-		else {
-			nested.push({ step, inner: pending });
-			pending = [];
-		}
-	const last = nested.at(-1);
-	if (pending.length && last) last.inner.push(...pending);
-	return nested;
-}
-
-function RunSteps(props: { steps: StateViewStep[]; openers: Openers }) {
-	return (
-		<div className="st-steps" data-testid="state-steps">
-			{nestedStepsOf(props.steps).map(({ step, inner }) => (
-				<StepRow
-					key={step.address}
-					step={step}
-					inner={inner}
-					openers={props.openers}
-				/>
-			))}
-		</div>
-	);
-}
-
-function StepRow(props: {
-	step: StateViewStep;
-	inner: StateViewStep[];
-	openers: Openers;
-	nestedIn?: boolean;
-}) {
-	const { step, inner } = props;
-	const namespaces = [...new Set(inner.map((each) => each.namespace))];
-	return (
-		<div
-			className={props.nestedIn ? "st-step in" : "st-step"}
-			data-testid="state-step"
-		>
-			<button
-				type="button"
-				className="st-sn"
-				title="checkpoint: source, next, tasks, id"
-				onClick={() => props.openers.onOpen({ kind: "step", step })}
-			>
-				step {step.step}
-				<span className="f">{step.source ?? ""}</span>
-			</button>
-			<div className="st-sb">
-				<div className="st-nodes">
-					{step.nodes.map((node) => (
-						<code key={node}>{node}</code>
-					))}
-					<span className="f st-addr">{step.address}</span>
-				</div>
-				<Changes changes={step.changes} openers={props.openers} />
-				{namespaces.map((namespace) => {
-					const own = inner.filter((each) => each.namespace === namespace);
-					return (
-						<details
-							className="st-ns"
-							open
-							key={namespace}
-							data-testid="state-subgraph"
-						>
-							<summary>
-								<code>{namespace}</code>
-								<span className="f">namespace · {own.length} steps</span>
-							</summary>
-							{own.map((each) => (
-								<StepRow
-									key={each.address}
-									step={each}
-									inner={[]}
-									openers={props.openers}
-									nestedIn
-								/>
-							))}
-						</details>
-					);
-				})}
-			</div>
 		</div>
 	);
 }

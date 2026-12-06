@@ -1,4 +1,7 @@
 // The captured runs of graph-bench-state#D26 read as `StateSource`, as the records will hold them.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { CallCreation } from "../records";
 import type {
 	CheckpointState,
 	RunOnThread,
@@ -17,6 +20,8 @@ export interface CapturedRun {
 	input: unknown;
 	stream: StreamPart[];
 	schemas: Record<string, unknown>;
+	/** The model calls the run recorded, as the records' `calls.add` takes them (the large-state fixture only). */
+	calls?: CallCreation[];
 }
 
 function namespaceOf(event: string): string {
@@ -100,6 +105,25 @@ export function capturedSource(runs: CapturedRun[]): StateSource {
 					(run) =>
 						run.threadId === thread.threadId && run.graphId === thread.graphId,
 				),
+		// a model call's chunks carry its node and step in their metadata
+		modelCallSteps: (run) => {
+			const recorded = runs[indexOf(run.name)]?.calls;
+			if (recorded) return recorded.map(({ node, step }) => ({ node, step }));
+			const seen = new Map<string, { node: string; step: number }>();
+			for (const part of runs[indexOf(run.name)]?.stream ?? []) {
+				if (!part.event.startsWith("messages")) continue;
+				const metadata = (part.data as unknown as unknown[])[1] as
+					| { langgraph_node?: string; langgraph_step?: number }
+					| undefined;
+				if (metadata?.langgraph_node === undefined) continue;
+				const step = metadata.langgraph_step ?? 0;
+				seen.set(`${metadata.langgraph_node}@${step}`, {
+					node: metadata.langgraph_node,
+					step,
+				});
+			}
+			return [...seen.values()];
+		},
 		threadOf: (run) => {
 			const captured = runs[indexOf(run.name)];
 			return captured
@@ -108,3 +132,69 @@ export function capturedSource(runs: CapturedRun[]): StateSource {
 		},
 	};
 }
+
+/** The large-state fixture (graph-bench-large-state#D9): five runs on one `large_state` thread, ≈60 channels, each with its model calls. */
+export function largeStateRuns(): CapturedRun[] {
+	return JSON.parse(
+		readFileSync(join(import.meta.dir, "fixtures", "large-state.json"), "utf8"),
+	) as CapturedRun[];
+}
+
+/** A run whose changes span every tier, a subgraph's too (graph-bench-large-state#D1). */
+const checkpointAt = (
+	namespace: string,
+	step: number,
+	values: Record<string, unknown>,
+	source = "loop",
+): CheckpointState => ({
+	checkpointId: `${namespace}#${step}`,
+	parentId: null,
+	namespace,
+	step,
+	source,
+	next: [],
+	values,
+});
+export const rankingSource: StateSource = {
+	checkpoints: () => [
+		checkpointAt("", -1, { question: "q" }, "input"),
+		checkpointAt("sub:abcdef12", 0, { notes: ["a"], scratch: 1 }),
+		checkpointAt("sub:abcdef12", 1, { notes: ["a", "b"], scratch: 2 }),
+		checkpointAt("", 1, {
+			question: "q?",
+			answer: "yes",
+			draft: "a long draft text",
+			scratch: 99,
+			big: "x".repeat(50),
+		}),
+	],
+	tasks: () => [
+		{
+			taskId: "t1",
+			namespace: "",
+			node: "think",
+			step: 1,
+			input: { draft: "" },
+			result: { answer: "yes", draft: "a long draft text" },
+		},
+	],
+	schemas: () => ({
+		state_schema: { properties: {} },
+		input_schema: { properties: { question: {} } },
+		output_schema: { properties: { answer: {} } },
+	}),
+	runsOfThread: () => [
+		{
+			graphId: "g",
+			name: "r1",
+			threadId: "t",
+			status: "success",
+			startedAt: "2026-12-06T12:00:00Z",
+			calls: 1,
+			tokens: null,
+			costUsd: null,
+		},
+	],
+	threadOf: () => ({ graphId: "g", threadId: "t" }),
+	modelCallSteps: () => [{ node: "think", step: 1 }],
+};

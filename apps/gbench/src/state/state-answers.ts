@@ -2,20 +2,21 @@
 // the `--json` shape `StateAnswer` with `next` ranked.
 import {
 	type ChangeBaseline,
+	type DiffShape,
 	EXIT,
 	type ExitCode,
-	type ItemChange,
-	type RunChannelChange,
+	type RankedChange,
+	type RankedSubgraphChange,
 	type StateAnswer,
 	type StateAnswerKind,
-	type SubgraphChannelChange,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
+import { closestName } from "../lib/verb-table";
 import {
 	countedChange,
-	itemCountText,
+	diffShapeOf,
 	itemStepsOf,
 	occurrenceKeyOf,
 } from "./state-diff";
@@ -91,30 +92,6 @@ function changeValuesText(old: unknown, now: unknown, address: string): string {
 	return `${valueText(old, address)} → ${valueText(now, address)}`;
 }
 
-const ITEMS_SHOWN = 3;
-const ITEM_MARK: Record<ItemChange["how"], string> = {
-	added: "+",
-	removed: "-",
-	changed: "~",
-};
-
-/**
- * A list's or object's changes counted, then the first items, keyed, never the whole value
- * (graph-bench-field-fixes-2#D2): `2 added, 1 removed: +[id=r1#2] … | -[id=r3] …`.
- */
-function itemChangesText(items: ItemChange[], isList: boolean): string {
-	const shown = items
-		.slice(0, ITEMS_SHOWN)
-		.map(
-			(item) =>
-				`${ITEM_MARK[item.how]}${item.step}${item.how === "removed" ? "" : ` ${firstLineOf(item.value)}`}`,
-		)
-		.join(" | ");
-	const more =
-		items.length > ITEMS_SHOWN ? ` | … ${items.length - ITEMS_SHOWN} more` : "";
-	return `${itemCountText(items, isList ? "item" : "key")}: ${shown}${more}`;
-}
-
 /** A subgraph's first write against the turn before: ` vs turn N` (graph-bench-field-fixes#D11). */
 const baselineText = (baseline: ChangeBaseline | null) =>
 	baseline ? ` vs turn ${baseline.turn}` : "";
@@ -122,36 +99,56 @@ const baselineText = (baseline: ChangeBaseline | null) =>
 /** graph-bench-field-fixes#D12: the summary's channels past this are counted, not listed. */
 const SUMMARY_CHANNELS = 40;
 
-/** One line per channel the run changed, its count and writers (graph-bench-field-fixes#D2). */
-function channelChangeLines(changed: RunChannelChange[]): string[] {
+/** graph-bench-large-state#D1: the "other" tier, folded unless `--all`. */
+const OTHER_FOLD_WORDS = "not read by a model call, not an output";
+
+/** The ranked changes shown and the "other" ones folded (graph-bench-large-state#D1, #D4). */
+function shownRanked<C extends { tier: RankedChange["tier"] }>(
+	ranked: C[],
+	all: boolean,
+): { shown: C[]; folded: number } {
+	const shown = all ? ranked : ranked.filter((each) => each.tier !== "other");
+	return { shown, folded: ranked.length - shown.length };
+}
+
+const foldedOtherLine = (folded: number, unfoldLine: string) =>
+	`+${folded} other channel${folded === 1 ? "" : "s"} changed (${OTHER_FOLD_WORDS}): ${unfoldLine}`;
+
+/** One line per channel the run changed, ranked, its count and writers (graph-bench-field-fixes#D2, large-state#D1). */
+function channelChangeLines(
+	changed: RankedChange[],
+	folded: number,
+	unfoldLine: string,
+): string[] {
 	return [
 		...changed
 			.slice(0, SUMMARY_CHANNELS)
 			.map(
 				(each) =>
-					`${each.channel}: ${each.summary}${each.writers.length ? ` by ${each.writers.join(", ")}` : ""}`,
+					`${each.channel}: ${each.summary}${each.writers.length ? ` by ${each.writers.join(", ")}` : ""}${each.tier === "other" ? "  (other)" : ""}`,
 			),
 		...(changed.length > SUMMARY_CHANNELS
 			? [`… ${changed.length - SUMMARY_CHANNELS} more channels changed`]
 			: []),
+		...(folded ? [foldedOtherLine(folded, unfoldLine)] : []),
 	];
 }
 
 /** graph-bench-field-fixes-2#D5: a subgraph's channel lines past this are counted, not listed. */
 const SUBGRAPH_CHANNELS = 20;
 
-const writerRunsText = (writers: SubgraphChannelChange["writers"]) =>
+const writerRunsText = (writers: RankedSubgraphChange["writers"]) =>
 	writers
 		.map(({ node, runs }) => (runs > 1 ? `${node} ×${runs}` : node))
 		.join(", ");
 
 /**
- * Per subgraph, a line per channel it changed, indented under the parent node, and whether the parent took it up
- * (graph-bench-field-fixes-2#D4, #D5): `  offer_phase › requirements: 2 items changed by judge_requirements ×2 →
- * parent: unchanged`.
+ * Per subgraph, a line per channel it changed, ranked, indented under the parent node, and whether the parent took it
+ * up (graph-bench-field-fixes-2#D4, #D5; large-state#D1): `  offer_phase › requirements: 2 items changed by
+ * judge_requirements ×2 → parent: unchanged`.
  */
-function subgraphChangeLines(changed: SubgraphChannelChange[]): string[] {
-	const bySubgraph = new Map<string, SubgraphChannelChange[]>();
+function subgraphChangeLines(changed: RankedSubgraphChange[]): string[] {
+	const bySubgraph = new Map<string, RankedSubgraphChange[]>();
 	for (const each of changed)
 		bySubgraph.set(each.subgraph, [
 			...(bySubgraph.get(each.subgraph) ?? []),
@@ -171,6 +168,89 @@ function subgraphChangeLines(changed: SubgraphChannelChange[]): string[] {
 			? [`  … ${channels.length - SUBGRAPH_CHANNELS} more in ${subgraph}`]
 			: []),
 	]);
+}
+
+/** graph-bench-large-state#D4: a shape's rows past this are counted, not listed. */
+const SHAPE_ROWS = 5;
+const SHAPE_MARK = { added: "+", removed: "-", changed: "~", same: "=" };
+
+/**
+ * A change in its D2 shape (graph-bench-large-state#D2, #D4): a head, then at most a few rows, each its address:
+ * appended items, a keyed table's rows, a text's changed sentences, an object's keys, or `old → new`.
+ */
+function shapeText(
+	shape: DiffShape,
+	address: string,
+): { head: string; rows: string[] } {
+	const rowsOf = (rows: string[], noun: string) => [
+		...rows.slice(0, SHAPE_ROWS).map((row) => `  ${address}  ${row}`),
+		...(rows.length > SHAPE_ROWS
+			? [`  ${address}  … ${rows.length - SHAPE_ROWS} more ${noun}`]
+			: []),
+	];
+	switch (shape.shape) {
+		case "appended":
+			return {
+				head: `appended ${shape.items.length}`,
+				rows: rowsOf(
+					shape.items.map((item) => `+ ${firstLineOf(item)}`),
+					"items",
+				),
+			};
+		case "keyed":
+			return {
+				head: `keyed by ${shape.keyedBy ?? "value"}: ${(
+					["added", "removed", "changed"] as const
+				)
+					.map(
+						(how) =>
+							[
+								how,
+								shape.rows.filter((row) => row.how === how).length,
+							] as const,
+					)
+					.filter(([, count]) => count)
+					.map(([how, count]) => `${count} ${how}`)
+					.join(", ")}`,
+				rows: rowsOf(
+					shape.rows.map((row) =>
+						// a removed item by its key alone (graph-bench-field-fixes-2#D2); one matched by value shows it
+						row.how === "removed" && row.key
+							? `-${row.key}`
+							: `${SHAPE_MARK[row.how]}${row.key ?? "(by value)"} ${firstLineOf(row.how === "removed" ? row.old : row.new)}`,
+					),
+					"rows",
+				),
+			};
+		case "text": {
+			const changed = shape.segments.filter((each) => each.how !== "same");
+			return {
+				head: `text: ${changed.length} passage${changed.length === 1 ? "" : "s"} changed`,
+				rows: rowsOf(
+					changed.map(
+						(each) => `${SHAPE_MARK[each.how]} ${firstLineOf(each.text)}`,
+					),
+					"passages",
+				),
+			};
+		}
+		case "keys":
+			return {
+				head: `keys: ${shape.keys.map((each) => `${SHAPE_MARK[each.how]}${each.key}`).join(" ")}`,
+				rows: rowsOf(
+					shape.keys.map(
+						(each) =>
+							`${SHAPE_MARK[each.how]}${each.key} ${changeValuesText(each.old, each.new, address)}`,
+					),
+					"keys",
+				),
+			};
+		case "scalar":
+			return {
+				head: changeValuesText(shape.old, shape.new, address),
+				rows: [],
+			};
+	}
 }
 
 /** The node a subgraph runs as in its parent: the last of its node path. */
@@ -216,10 +296,10 @@ interface Built<K extends StateAnswerKind> {
 	/** the same answer uncut; default `show <address> --full` */
 	fullLine?: string;
 	exit?: ExitCode;
-	/** `--state`'s head: the run's changes, counted (graph-bench-field-fixes#D2) */
-	changed?: RunChannelChange[];
+	/** `--state`'s head: the run's changes, ranked, "other" folded unless `--all` (graph-bench-large-state#D1, #D4) */
+	changed?: { shown: RankedChange[]; folded: number; unfoldLine: string };
 	/** `--state`'s head: each channel a subgraph changed (graph-bench-field-fixes-2#D4) */
-	subgraphChanged?: SubgraphChannelChange[];
+	subgraphChanged?: RankedSubgraphChange[];
 	/** `--state`'s steps folded; printed after the steps */
 	folded?: { steps: number; nodes: string[]; line: string };
 }
@@ -230,7 +310,13 @@ function answer<K extends StateAnswerKind>(
 	bounds: StateBounds,
 ): VerbAnswer {
 	const head = [
-		...(built.changed ? channelChangeLines(built.changed) : []),
+		...(built.changed
+			? channelChangeLines(
+					built.changed.shown,
+					built.changed.folded,
+					built.changed.unfoldLine,
+				)
+			: []),
 		...(built.subgraphChanged
 			? subgraphChangeLines(built.subgraphChanged)
 			: []),
@@ -239,7 +325,7 @@ function answer<K extends StateAnswerKind>(
 		built.lines,
 		bounds,
 		head.join("\n").length +
-			JSON.stringify(built.changed ?? []).length +
+			JSON.stringify(built.changed?.shown ?? []).length +
 			JSON.stringify(built.subgraphChanged ?? []).length,
 	);
 	const cut = kept.length < total;
@@ -259,7 +345,14 @@ function answer<K extends StateAnswerKind>(
 		items: kept.map((line) => line.item),
 		truncated: cut ? { path: "items", total, shown: kept.length } : null,
 		next: nextOnce,
-		...(built.changed ? { changed: built.changed } : {}),
+		...(built.changed
+			? {
+					changed: built.changed.shown,
+					...(built.changed.folded
+						? { otherChanged: built.changed.folded }
+						: {}),
+				}
+			: {}),
 		...(built.subgraphChanged
 			? { subgraphChanged: built.subgraphChanged }
 			: {}),
@@ -385,7 +478,7 @@ function stepsAnswer(
 	context: AnswerContext,
 	source: StateSource,
 	run: RunRef,
-	options: { node?: string; steps?: boolean } & StateBounds,
+	options: { node?: string; steps?: boolean; all?: boolean } & StateBounds,
 ): VerbAnswer {
 	const at = runAddress(run);
 	const steps = StateReading.steps(
@@ -463,12 +556,15 @@ function stepsAnswer(
 	});
 	const firstChanged = steps.flatMap((step) => step.changes)[0]?.channel;
 	const topNode = nodesByChanges(steps)[0];
-	const changed = options.node
-		? undefined
-		: StateReading.channelsChangedBy(source, run);
-	const subgraphChanged = options.node
-		? undefined
-		: StateReading.subgraphChannelsChangedBy(source, run);
+	// graph-bench-large-state#D1, #D4: ranked by facts, "other" folded unless --all
+	const ranked = options.node ? undefined : StateReading.ranked(source, run);
+	const changed = ranked && {
+		...shownRanked(ranked.changes, options.all === true),
+		unfoldLine: showLine(at, "--state", "--all"),
+	};
+	// subgraph lines keep every tier, ranked, under their node; past 20 they are counted (field-fixes-2#D5)
+	const subgraphChanged = ranked?.subgraphs;
+	const changedCount = ranked?.changes.length;
 	const crowded = subgraphChanged
 		? [...new Set(subgraphChanged.map((each) => each.subgraph))].filter(
 				(subgraph) =>
@@ -481,7 +577,7 @@ function stepsAnswer(
 		{
 			kind: "state-steps",
 			address,
-			summary: `${address}: ${steps.length} step${steps.length === 1 ? "" : "s"}${options.node ? ` of ${options.node}` : ""}${changed ? `, ${changed.length} channel${changed.length === 1 ? "" : "s"} changed` : ""}`,
+			summary: `${address}: ${steps.length} step${steps.length === 1 ? "" : "s"}${options.node ? ` of ${options.node}` : ""}${changedCount !== undefined ? `, ${options.all ? "all " : ""}${changedCount} channel${changedCount === 1 ? "" : "s"} changed` : ""}`,
 			lines,
 			...(changed ? { changed } : {}),
 			...(subgraphChanged?.length ? { subgraphChanged } : {}),
@@ -507,6 +603,7 @@ function stepsAnswer(
 				"--state",
 				...(options.node ? ["--node", options.node] : []),
 				...(options.steps ? ["--steps"] : []),
+				...(options.all ? ["--all"] : []),
 				"--full",
 			),
 			// a node's own answer is already the narrowest: its cut names --full alone
@@ -515,6 +612,33 @@ function stepsAnswer(
 				: { narrower: showLine(at, "--state", "--node", topNode) }),
 		},
 		options,
+	);
+}
+
+/** An unknown channel refused with the closest name and the channels held (V1-m2, as `--state-schema --channel`). */
+function unknownChannelAnswer(
+	context: AnswerContext,
+	source: StateSource,
+	at: RunRef | ThreadRef,
+	channel: string,
+	retry: (named: string) => string,
+	bounds: StateBounds,
+): VerbAnswer | null {
+	const known = StateReading.channelsOf(source, at);
+	if (known.includes(channel) || known.length === 0) return null;
+	const guess = closestName(channel, known);
+	const address = "threadId" in at ? threadAddress(at) : runAddress(at);
+	return answer(
+		context,
+		{
+			kind: "path-history",
+			address: `${address}/state:${channel}`,
+			summary: `${address}: no channel ${channel}${guess ? `; did you mean ${guess}?` : ""} its channels: ${known.join(", ")}`,
+			lines: [],
+			next: [retry(guess ?? known[0] ?? channel)],
+			exit: EXIT.refused,
+		},
+		bounds,
 	);
 }
 
@@ -527,6 +651,15 @@ function changedAnswer(
 	options: { sinceTurn?: number } & StateBounds,
 ): VerbAnswer {
 	const address = "threadId" in at ? threadAddress(at) : runAddress(at);
+	const unknown = unknownChannelAnswer(
+		context,
+		source,
+		at,
+		path.split(/[.[]/)[0] ?? path,
+		(named) => showLine(address, "--changed", named),
+		options,
+	);
+	if (unknown) return unknown;
 	const turns = "threadId" in at ? source.runsOfThread(at).length : 1;
 	// V1-8: a turn the thread does not have is refused, never "not touched since"
 	if (
@@ -550,9 +683,16 @@ function changedAnswer(
 	const history = StateReading.changed(source, at, path, options.sinceTurn);
 	const lines = history.changes.map((change) => {
 		const stepAt = `${runAddress(change.run)}/${change.stepRef}`;
+		// graph-bench-large-state#D2, #D4: the change in the shape its values call for
+		const shape = diffShapeOf(change.old, change.new);
+		const shaped = shapeText(shape, `${stepAt}:${path}`);
 		return {
-			text: `${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}  ${change.items?.length ? itemChangesText(change.items, Array.isArray(change.new) || Array.isArray(change.old)) : changeValuesText(change.old, change.new, `${stepAt}:${path}`)}`,
+			text: [
+				`${stepAt}:${path}  turn ${change.turn}  ${change.change}${change.writer ? ` by ${change.writer}` : ""}${baselineText(change.baseline)}  ${shaped.head}`,
+				...shaped.rows,
+			].join("\n"),
 			item: {
+				shape,
 				address: `${stepAt}:${path}`,
 				run: runAddress(change.run),
 				turn: change.turn,
@@ -810,13 +950,19 @@ function threadAnswer(
 			? Date.parse(run.endedAt) - Date.parse(run.startedAt)
 			: null;
 		const input = run.input === undefined ? "-" : firstLineOf(run.input);
+		// graph-bench-large-state#D1, #D3: each run's changes ranked; the thread's first run seeds it
+		const ranked = StateReading.ranked(source, run);
+		const { shown, folded } = shownRanked(ranked.changes, false);
+		const changeLines = ranked.seeding
+			? [`started with ${ranked.seeding.channels} channels`]
+			: ranked.changes.length
+				? channelChangeLines(shown, folded, showLine(at, "--state", "--all"))
+				: ["changed: nothing"];
 		return {
 			text: [
 				`${at}  turn ${run.turn}  ${run.status}  ${run.calls} call${run.calls === 1 ? "" : "s"}${run.tokens === null ? "" : `  ${run.tokens} tokens`}${run.costUsd === null ? "" : `  ${dollarsText(run.costUsd)}`}${ms === null ? "" : `  ${(ms / 1000).toFixed(1)} s`}`,
 				`  input: ${input}`,
-				...(run.changes.length
-					? channelChangeLines(run.changes).map((line) => `  ${line}`)
-					: ["  changed: nothing"]),
+				...changeLines.map((line) => `  ${line}`),
 			].join("\n"),
 			item: {
 				address: at,
@@ -825,7 +971,16 @@ function threadAnswer(
 				status: run.status,
 				input,
 				channelsChanged: run.channelsChanged,
-				changes: run.changes,
+				changes: ranked.changes.map(
+					({ channel, tier, size, summary, shape }) => ({
+						channel,
+						tier,
+						size,
+						summary,
+						shapeKind: shape.shape,
+					}),
+				),
+				seeding: ranked.seeding,
 				calls: run.calls,
 				tokens: run.tokens,
 				costUsd: run.costUsd,
@@ -861,6 +1016,59 @@ function threadAnswer(
 						),
 					]
 				: [showLine(thread.graphId)],
+		},
+		bounds,
+	);
+}
+
+/**
+ * `<graph>/thread:<id> --channel <c>` (graph-bench-large-state#D4, US3): the channel's log, every write over the
+ * thread's runs: run, writer@step, address, change in its D2 shape.
+ */
+function channelLogAnswer(
+	context: AnswerContext,
+	source: StateSource,
+	thread: ThreadRef,
+	channel: string,
+	bounds: StateBounds,
+): VerbAnswer {
+	const unknown = unknownChannelAnswer(
+		context,
+		source,
+		thread,
+		channel,
+		(named) => showLine(threadAddress(thread), "--channel", named),
+		bounds,
+	);
+	if (unknown) return unknown;
+	const address = `${threadAddress(thread)}/state:${channel}`;
+	const writes = StateReading.channelLog(source, thread, channel);
+	const lines = writes.map((write) => {
+		const at = `${write.address}:${channel}`;
+		const shaped = shapeText(write.shape, at);
+		return {
+			text: [
+				`${at}  ${write.run}  ${write.writer ?? "?"}@${write.step}  ${write.change}  ${shaped.head}`,
+				...shaped.rows,
+			].join("\n"),
+			item: write,
+		};
+	});
+	const last = writes.at(-1);
+	return answer(
+		context,
+		{
+			kind: "channel-log",
+			address,
+			summary: `${address}: ${writes.length} write${writes.length === 1 ? "" : "s"} over ${source.runsOfThread(thread).length} run${source.runsOfThread(thread).length === 1 ? "" : "s"}`,
+			lines,
+			next: last
+				? [
+						showLine(`${last.address}:${channel}`, "--full"),
+						showLine(`${thread.graphId}/${last.run}`, "--changed", channel),
+					]
+				: [showLine(threadAddress(thread))],
+			fullLine: showLine(threadAddress(thread), "--channel", channel, "--full"),
 		},
 		bounds,
 	);
@@ -924,6 +1132,7 @@ export const StateAnswers = {
 	threadCheck: threadCheckAnswer,
 	schema: schemaAnswer,
 	thread: threadAnswer,
+	channelLog: channelLogAnswer,
 	value: valueAnswer,
 	turnOf,
 };

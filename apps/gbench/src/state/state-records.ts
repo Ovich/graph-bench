@@ -69,6 +69,11 @@ export function stateSourceOf(context: { records: Records }): StateSource {
 						readShare: cost.calls ? cost.readShare : null,
 					};
 				}),
+		modelCallSteps: (run) =>
+			records.calls
+				.of(run)
+				.filter((call) => call.kind === "model")
+				.map((call) => ({ node: call.node, step: call.step })),
 		threadOf: (run) => {
 			const row = records.runs.get(run);
 			return row ? { graphId: row.graphId, threadId: row.threadId } : undefined;

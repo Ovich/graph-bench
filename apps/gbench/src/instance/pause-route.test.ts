@@ -34,7 +34,10 @@ async function session(): Promise<string> {
 		headers: { authorization: `Bearer ${secret}` },
 	});
 	const { link } = (await minted.json()) as { link: string };
-	const opened = await fetch(link, { redirect: "manual" });
+	const opened = await fetch(link, {
+		redirect: "manual",
+		headers: { accept: "text/html" },
+	});
 	return opened.headers.get("set-cookie")?.split(";")[0] ?? "";
 }
 

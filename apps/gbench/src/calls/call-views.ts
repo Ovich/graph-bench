@@ -2,21 +2,28 @@
 // whole with its blocks addressed as Anthropic's request lays them out.
 import {
 	type Block,
+	type CachedPrefixEnd,
 	type CallCost,
 	type CallDetail,
 	type CallParameters,
 	type CallRow,
 	type CallsFrom,
+	type CallTools,
 	type Cause,
 	callNumberOf,
 	isModelCall,
 	type Outcome,
 	type Usage,
 } from "@graph-bench/contracts";
-import { ChatUsage, type Message, type Part } from "@graph-bench/langgraph";
+import {
+	ChatReplies,
+	ChatUsage,
+	type Message,
+	type Part,
+} from "@graph-bench/langgraph";
 import type { CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
-import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
+import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
 
 type Fields = Record<string, unknown>;
 const fieldsOf = (value: unknown): Fields =>
@@ -29,6 +36,15 @@ type StoredResponse = Message & { stopReason?: string | null };
 
 const isMessage = (value: unknown): value is StoredResponse =>
 	Array.isArray(fieldsOf(value).parts);
+
+/** A call's reply, re-assembled per content block when read: a record stored before large-state#D5 needs no migration. */
+function replyOf(call: CallRecord): StoredResponse | undefined {
+	if (!isMessage(call.response)) return undefined;
+	return {
+		...call.response,
+		parts: ChatReplies.reassembled(call.response.parts),
+	};
+}
 
 export function partText(part: Part): string {
 	switch (part.type) {
@@ -113,8 +129,10 @@ export function requestOf(call: CallRecord): {
 const ttlOf = (cacheControl: unknown): "5m" | "1h" =>
 	fieldsOf(cacheControl).ttl === "1h" ? "1h" : "5m";
 
-export function responseBlocksOf(response: unknown): Block[] {
-	if (!isMessage(response)) return [];
+export function responseBlocksOf(
+	response: StoredResponse | undefined,
+): Block[] {
+	if (!response) return [];
 	return response.parts.map((part, j) =>
 		blockOf(`response.content[${j}]`, "assistant", part),
 	);
@@ -182,7 +200,7 @@ export function rowOf(
 	const found = factsFor(call, facts);
 	const usage = fieldsOf(call.usage);
 	const startedAtMs = Date.parse(run.startedAt);
-	const response = isMessage(call.response) ? call.response : undefined;
+	const response = replyOf(call);
 	const inputTokens = numberAt(usage, "input_tokens");
 	const outputTokens = numberAt(usage, "output_tokens");
 	return {
@@ -216,6 +234,9 @@ export function rowOf(
 		),
 		...(call.error ? { error: call.error } : {}),
 		...previewFieldOf(call),
+		...(call.kind === "custom"
+			? { customKind: customKindOf(call.response) }
+			: {}),
 		source: call.source,
 		...(found
 			? {
@@ -252,15 +273,19 @@ export function detailOf(
 	facts?: RunFacts,
 ): CallDetail {
 	const found = factsFor(call, facts);
-	const response = isMessage(call.response) ? call.response : undefined;
-	const context = Array.isArray(call.context)
-		? contextBlocksOf(call.context as Message[])
+	const response = replyOf(call);
+	const messages = Array.isArray(call.context)
+		? (call.context as Message[])
 		: [];
+	const context = contextBlocksOf(messages);
+	const cachedPrefixEnd = cachedPrefixEndOf(call, context);
 	return {
 		row: rowOf(run, call, facts),
 		parameters: parametersOf(call),
 		context,
-		response: responseBlocksOf(call.response),
+		response: responseBlocksOf(response),
+		tools: toolsOf(messages, response),
+		...(cachedPrefixEnd ? { cachedPrefixEnd } : {}),
 		timing: {
 			...(call.sentMs === undefined ? {} : { sentMs: call.sentMs }),
 			...(call.firstContentMs === undefined
@@ -297,12 +322,143 @@ export function runOf(context: CallsContext, run: CallsRun) {
 	return context.records.runs.get(run);
 }
 
-/** The run's model calls and tools, counted once by the records (calls#D23). */
+/**
+ * The run's model calls and tools (calls#D23, large-state#D6): the calls counted by the records; the tools as many as
+ * the calls asked for (`tool_use` in their replies) or the tool rows, whichever is more (a graph may run its tools
+ * outside LangChain's tool events).
+ */
 export function callCountsOf(
 	context: CallsContext,
 	run: CallsRun,
 ): { calls: number; tools: number } {
-	return context.records.calls.countsOf(run);
+	const counts = context.records.calls.countsOf(run);
+	const toolUses = context.records.calls
+		.of(run)
+		.filter(isModelCall)
+		.reduce(
+			(sum, call) =>
+				sum +
+				(replyOf(call)?.parts.filter((part) => part.type === "tool_use")
+					.length ?? 0),
+			0,
+		);
+	return { calls: counts.calls, tools: Math.max(counts.tools, toolUses) };
+}
+
+/**
+ * The tools a call could use (large-state#D7): LangChain's stream never carries the request's definitions, so they
+ * are the names its context and reply asked for in `tool_use`, said so.
+ */
+function toolsOf(
+	messages: Message[],
+	response: StoredResponse | undefined,
+): CallTools {
+	const parts = [
+		...messages.flatMap((message) => message.parts),
+		...(response?.parts ?? []),
+	];
+	const names = [
+		...new Set(
+			parts.flatMap((part) => (part.type === "tool_use" ? [part.name] : [])),
+		),
+	];
+	return { from: "tool_use", names };
+}
+
+/**
+ * Where the cached prefix ends (large-state#D8): on the last `cache_control` marker when the context shows one;
+ * else inferred, the block where the cumulative token estimate reaches `cache_read_input_tokens +
+ * cache_creation_input_tokens`. None when the call neither read nor wrote.
+ */
+function cachedPrefixEndOf(
+	call: CallRecord,
+	context: Block[],
+): CachedPrefixEnd | null {
+	const marked = context.filter((block) => block.cacheControl).at(-1);
+	if (marked) return { address: marked.address, inferred: false };
+	const usage = ChatUsage.of(call.usage, call.responseUsage);
+	const cachedTokens = usage.read + usage.written;
+	if (cachedTokens <= 0 || context.length === 0) return null;
+	let estimate = 0;
+	for (const block of context) {
+		estimate += Math.ceil(block.chars / CHARS_PER_TOKEN);
+		if (estimate >= cachedTokens)
+			return { address: block.address, inferred: true };
+	}
+	return { address: context.at(-1)?.address ?? "", inferred: true };
+}
+
+/** A custom event's kind: its data's `kind` when it names one (`{kind: "text"}`), else its JSON type. */
+function customKindOf(data: unknown): string {
+	const kind = fieldsOf(data).kind;
+	if (typeof kind === "string") return kind;
+	return Array.isArray(data) ? "array" : data === null ? "null" : typeof data;
+}
+
+const customTextOf = (data: unknown): string => {
+	const text = fieldsOf(data).text;
+	return typeof text === "string" ? text : "";
+};
+
+/** Consecutive custom records of one node and one kind: one row (large-state#D6). */
+function customRunsOf(calls: CallRecord[]): CallRecord[][] {
+	const runs: CallRecord[][] = [];
+	for (const call of calls) {
+		const last = runs.at(-1);
+		const head = last?.[0];
+		const joins =
+			head !== undefined &&
+			call.kind === "custom" &&
+			head.kind === "custom" &&
+			head.node === call.node &&
+			head.step === call.step &&
+			head.path.join("/") === call.path.join("/") &&
+			customKindOf(head.response) === customKindOf(call.response);
+		if (last && joins) last.push(call);
+		else runs.push([call]);
+	}
+	return runs;
+}
+
+/** A folded custom row: the first event's row, its text joined (`{kind: "text"}`) or its kind × count. */
+function customRowOf(
+	run: CallsRun & { startedAt: string },
+	events: CallRecord[],
+): CallRow {
+	const [first] = events as [CallRecord, ...CallRecord[]];
+	const row = rowOf(run, first);
+	const kind = customKindOf(first.response);
+	const lastEvent = events.at(-1);
+	const preview =
+		kind === "text"
+			? cut(
+					events.map((event) => customTextOf(event.response)).join(""),
+					PREVIEW_CHARS,
+				)
+			: `${kind} × ${events.length}`;
+	return {
+		...row,
+		customKind: kind,
+		events: events.length,
+		preview,
+		...(first.sentMs !== undefined && lastEvent?.endedMs !== undefined
+			? { tookMs: lastEvent.endedMs - first.sentMs }
+			: {}),
+	};
+}
+
+/** A run's rows in run order, consecutive custom events folded (large-state#D6). */
+export function rowsOf(
+	run: CallsRun & { startedAt: string },
+	calls: CallRecord[],
+	facts?: RunFacts,
+): CallRow[] {
+	return customRunsOf(calls).map((events) => {
+		const [first] = events as [CallRecord, ...CallRecord[]];
+		return first.kind === "custom" && events.length > 1
+			? customRowOf(run, events)
+			: rowOf(run, first, facts);
+	});
 }
 
 /** Where a run's calls come from (calls#D18), decided here only: the CLI's words and the page's read it. */

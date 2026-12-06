@@ -19,6 +19,7 @@ export {
 	type ChatLanguage,
 	ChatMessages,
 	type ChatParams,
+	ChatReplies,
 	ChatRequest,
 	ChatUsage,
 	type ChunkBlock,

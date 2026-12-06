@@ -7,7 +7,7 @@ import type {
 	StateViewStep,
 } from "@graph-bench/contracts";
 import { useEffect, useRef } from "react";
-import { ValueNode } from "./value-inspector";
+import { ValueNode } from "../lib/json-viewer";
 
 export type OpenedDrawer =
 	| { kind: "channel"; channel: string }
@@ -148,7 +148,7 @@ function ChannelPanel(props: {
 			{raw !== undefined && (
 				<details className="st-schema">
 					<summary>Declared schema</summary>
-					<pre className="st-json">
+					<pre className="jv-json">
 						{JSON.stringify({ [channel]: raw }, null, 2)}
 					</pre>
 				</details>

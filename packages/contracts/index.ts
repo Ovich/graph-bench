@@ -329,9 +329,33 @@ export interface CallRow {
 	costWhy?: CostWhy;
 	/** A model call's cache outcome (cost-cache#D15), null for a tool or a custom row. */
 	outcome?: Outcome | null;
-	/** A tool's output or a custom event's data, cut, for the row. */
+	/** A tool's output or a custom event's data, cut, for the row; a folded custom row's joined text or `kind × N`. */
 	preview?: string;
+	/** A custom row's kind: its data's `kind` (`text`), else its JSON type (large-state#D6). */
+	customKind?: string;
+	/** A custom row's events folded into it, when more than one (large-state#D6). */
+	events?: number;
 	source: CallSource;
+}
+
+/**
+ * The tools a call could use (large-state#D7): the request's definitions when captured, else the names its context
+ * and reply asked for in `tool_use` (LangChain does not stream the definitions).
+ */
+export type CallTools =
+	| { from: "request"; definitions: unknown[] }
+	| { from: "tool_use"; names: string[] };
+
+/** How the context names its tools when they come from `tool_use` (large-state#D7). */
+export const TOOLS_FROM_TOOL_USE =
+	"tools (names from tool_use; definitions not captured)";
+
+/** Where the cached prefix ends (large-state#D8): a visible marker's block, or the block the token counts infer. */
+export interface CachedPrefixEnd {
+	/** The block's address, as `Block.address`. */
+	address: string;
+	/** True when inferred from `cache_read_input_tokens + cache_creation_input_tokens`, no marker visible. */
+	inferred: boolean;
 }
 
 /** One block of a call's context or response, addressed as PD90 (calls#D13). */
@@ -374,6 +398,10 @@ export interface CallDetail {
 	/** The request's blocks in the cache prefix's order; empty for a state call. */
 	context: Block[];
 	response: Block[];
+	/** The tools it could use (large-state#D7). */
+	tools: CallTools;
+	/** Where the cached prefix ends (large-state#D8); absent when the call neither read nor wrote. */
+	cachedPrefixEnd?: CachedPrefixEnd;
 	timing: CallTiming;
 	stopReason?: string;
 	/** `usage_metadata` and `response_metadata.usage`, as stored. */
@@ -1109,6 +1137,7 @@ export type StateAnswerKind =
 	| "mismatches"
 	| "channel-schema"
 	| "thread-runs"
+	| "channel-log"
 	| "context-diff"
 	| "value";
 
@@ -1134,6 +1163,8 @@ export interface StateAnswer<
 	changed?: RunChannelChange[];
 	/** `--state`: each channel a subgraph changed, under its parent node (graph-bench-field-fixes-2#D4, #D5) */
 	subgraphChanged?: SubgraphChannelChange[];
+	/** `--state`: the channels of tier "other" folded, counted; `--all` lists them in `changed` (graph-bench-large-state#D1, #D4) */
+	otherChanged?: number;
 	/** `--state`: the steps whose tasks wrote no channel, folded; `--steps` unfolds them (graph-bench-field-fixes#D2) */
 	folded?: { steps: number; nodes: string[] };
 }
@@ -1222,6 +1253,8 @@ export interface PathChangeItem {
 	baseline?: ChangeBaseline | null;
 	/** a list's or an object's changes item by item; absent for a scalar (graph-bench-field-fixes-2#D2) */
 	items?: ItemChange[];
+	/** the change in the shape its values call for (graph-bench-large-state#D2, #D4) */
+	shape: DiffShape;
 }
 
 /** `found`: where a text first appeared (US3). */
@@ -1252,6 +1285,12 @@ export interface ChannelSchemaItem {
 	description: string | null;
 }
 
+/** A ranked change without its values, for a thread's runs. */
+export type SlimRankedChange = Pick<
+	RankedChange,
+	"channel" | "tier" | "size" | "summary"
+> & { shapeKind: DiffShape["shape"] };
+
 /** `thread-runs`: one run on a thread (US9). */
 export interface ThreadRunItem {
 	address: string;
@@ -1260,8 +1299,10 @@ export interface ThreadRunItem {
 	status: string;
 	input: string;
 	channelsChanged: string[];
-	/** the run's changes counted, as `--state` heads them (graph-bench-field-fixes#D2) */
-	changes: RunChannelChange[];
+	/** the run's changes ranked, slim: no values (`--changed` reads them), so a thread's runs all fit the cap */
+	changes: SlimRankedChange[];
+	/** a thread's first run: the channels it started with; its changes are not counted (graph-bench-large-state#D3) */
+	seeding: Seeding | null;
 	calls: number;
 	tokens: number | null;
 	costUsd: number | null;
@@ -1303,9 +1344,11 @@ export type StateItemOf<K extends StateAnswerKind> = K extends
 					? ChannelSchemaItem
 					: K extends "thread-runs"
 						? ThreadRunItem
-						: K extends "context-diff"
-							? ContextDiffItem
-							: ValueItem;
+						: K extends "channel-log"
+							? ChannelWrite
+							: K extends "context-diff"
+								? ContextDiffItem
+								: ValueItem;
 
 // ── The State tool's view (graph-bench-state#D11, US10) ───────────────────
 // `GET /api/state/:graphId/:run`: the run's thread, each run's steps as `State.steps` reads them, the channels as
@@ -1356,6 +1399,12 @@ export interface StateViewRun {
 	steps: StateViewStep[];
 	/** each channel the run changed, its value before the run and after it, its last writer */
 	changes: StateViewChange[];
+	/** the run's changes ranked and shaped (graph-bench-large-state#D1, #D2); a seeding run's are its channels set, not counted as changes */
+	ranked: RankedChange[];
+	/** each subgraph's changes, ranked, in the order the subgraphs ran */
+	rankedSubgraphs: RankedSubgraphChange[];
+	/** set on a thread's first run (graph-bench-large-state#D3) */
+	seeding: Seeding | null;
 }
 
 export interface RunStateView {
@@ -1373,6 +1422,101 @@ export interface RunStateView {
 	mismatches: MismatchItem[];
 	/** whether the records hold checkpoint state for the run (runs recorded before it hold none) */
 	hasState: boolean;
+}
+
+// ── State readings: ranking, shapes, seeding (graph-bench-large-state#D1–#D3) ──
+
+/**
+ * A changed channel's tier (graph-bench-large-state#D1): `read` in the output schema or read by a node whose task in
+ * that run made a model call; `input` in the input schema; `other` the rest, folded.
+ */
+export type ChangeTier = "read" | "input" | "other";
+
+/** One row of a keyed table: an item matched by its key, or by value when it has none (`key` null). */
+export interface KeyedRow {
+	/** `[id=r1]`; null for an item matched by value */
+	key: string | null;
+	how: "added" | "removed" | "changed";
+	old: unknown;
+	new: unknown;
+}
+
+/** One run of a sentence-level text diff: kept, added or removed sentences joined. */
+export interface TextSegment {
+	how: "same" | "added" | "removed";
+	text: string;
+}
+
+/** A change's shape, from its values (graph-bench-large-state#D2). */
+export type DiffShape =
+	| { shape: "appended"; items: unknown[] }
+	| { shape: "keyed"; keyedBy: string | null; rows: KeyedRow[] }
+	| { shape: "text"; segments: TextSegment[] }
+	| {
+			shape: "keys";
+			keys: { key: string; how: KeyedRow["how"]; old: unknown; new: unknown }[];
+	  }
+	| { shape: "scalar"; old: unknown; new: unknown };
+
+/** A channel a run changed, ranked (graph-bench-large-state#D1) and shaped (#D2). */
+export interface RankedChange extends RunChannelChange {
+	tier: ChangeTier;
+	/** characters of JSON the change touched: the tier's order */
+	size: number;
+	shape: DiffShape;
+}
+
+/** A subgraph's changed channel, ranked the same way, kept under its parent node (graph-bench-large-state#D1). */
+export interface RankedSubgraphChange extends SubgraphChannelChange {
+	tier: ChangeTier;
+	size: number;
+	shape: DiffShape;
+}
+
+/** A thread's first run seeds it (graph-bench-large-state#D3): "started with N channels". */
+export interface Seeding {
+	channels: number;
+}
+
+/** One write of a channel on a thread: a channel's log (US3). */
+export interface ChannelWrite {
+	/** `<graph>/<run>/state@<n>[/ns:…]` */
+	address: string;
+	run: string;
+	turn: number;
+	step: number;
+	writer: string | null;
+	/** the thread's input step: the only write that seeds the thread (graph-bench-large-state#D3) */
+	seed: boolean;
+	change: ChannelChangeKind;
+	/** counted, as `--state` counts it */
+	summary: string;
+	shape: DiffShape;
+	/** the channel's value as this write left it */
+	value: unknown;
+}
+
+/** One channel of a checkpoint's snapshot (US4). */
+export interface SnapshotRow {
+	channel: string;
+	address: string;
+	role: ChannelSchemaItem["role"] | null;
+	/** the declared type; null when not declared */
+	type: string | null;
+	value: unknown;
+	/** the last write at or before the checkpoint in its run; null for a value held from before the run */
+	writer: string | null;
+	step: number | null;
+	/** changed at this checkpoint */
+	changed: boolean;
+}
+
+export interface StateSnapshot {
+	address: string;
+	checkpointId: string;
+	namespace: string;
+	step: number;
+	rows: SnapshotRow[];
 }
 
 /** Whether an answer's data is a state answer (graph-bench-state#D7): it is printed as its own flat envelope. */

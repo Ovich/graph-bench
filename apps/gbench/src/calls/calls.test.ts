@@ -68,7 +68,7 @@ for (const language of ["js", "py"] as const) {
 		expect(Calls.summary(context, run)).toEqual({ calls: 2, tools: 1 });
 	});
 
-	test(`${language}: the research capture places four calls, two under research › think, and two custom rows at research`, () => {
+	test(`${language}: the research capture places four calls, two under research › think, and its two custom events at research, folded when consecutive (large-state#D6)`, () => {
 		const { rows } = folded(language, "research");
 		const models = rows.filter((row) => row.kind === "model");
 		expect(models.map((row) => row.path.join(" › "))).toEqual([
@@ -78,10 +78,8 @@ for (const language of ["js", "py"] as const) {
 			"write",
 		]);
 		const customs = rows.filter((row) => row.kind === "custom");
-		expect(customs.map((row) => row.path)).toEqual([
-			["research"],
-			["research"],
-		]);
+		expect(customs.every((row) => row.path.join() === "research")).toBe(true);
+		expect(customs.reduce((sum, row) => sum + (row.events ?? 1), 0)).toBe(2);
 	});
 }
 

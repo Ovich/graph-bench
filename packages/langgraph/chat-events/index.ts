@@ -4,6 +4,8 @@
 // Read against @langchain/core 1.5.2 (@langchain/anthropic 1.6.7) on the JS server and langchain-core 1.9.0
 // (langchain-anthropic 1.8.0) on the Python server, as their start events report them.
 
+import { ChatReply } from "./chat-reply";
+
 export type Placement = { node: string; checkpointNs: string; step: number };
 
 export type Part = (
@@ -45,6 +47,10 @@ export type ChatEvent =
 			/** The answer's message id when the chunk carries it (JS's first chunk: `msg_…`). */
 			messageId: string | null;
 			blocks: ChunkBlock[];
+			/** The chunk's content blocks as streamed (each with its content-block `index`), for the reply's assembly. */
+			content: unknown[];
+			/** The chunk's `tool_call_chunks`, a tool input's other source (Python). */
+			toolCallChunks: unknown[];
 	  }
 	| {
 			kind: "chat-model-end";
@@ -228,15 +234,24 @@ function messagesOf(serialized: unknown[]): Message[] {
 	return serialized.map(messageOf);
 }
 
+/** An AI message with its content assembled as the API gave it (large-state#D5). */
+function assembledAiOf(fields: Fields): Fields {
+	return {
+		...fields,
+		content: ChatReply.assemble(fields.content, fields.tool_call_chunks),
+	};
+}
+
 function aiOf(stateMessages: unknown[]): AiMessage[] {
 	return stateMessages.flatMap((serialized) => {
-		const { kind, fields } = plainOf(serialized);
-		if (ROLE_BY_KIND[kind] !== "assistant") return [];
+		const plain = plainOf(serialized);
+		if (ROLE_BY_KIND[plain.kind] !== "assistant") return [];
+		const fields = assembledAiOf(plain.fields);
 		const response = fieldsOf(fields.response_metadata);
 		return [
 			{
 				id: textOrNull(fields.id),
-				message: messageOf(serialized),
+				message: messageOf({ ...fields, type: "ai" }),
 				model: textOrNull(response.model_name) ?? textOrNull(response.model),
 				stopReason: stopReasonOf(fields),
 				usage: fields.usage_metadata ?? null,
@@ -326,6 +341,8 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 				lcRunId,
 				messageId: textOrNull(fieldsOf(data.chunk).id),
 				blocks: chunkBlocksOf(fieldsOf(data.chunk)),
+				content: contentListOf(fieldsOf(data.chunk).content),
+				toolCallChunks: listOf(fieldsOf(data.chunk).tool_call_chunks),
 			};
 		case "on_chat_model_end": {
 			const output = fieldsOf(data.output);
@@ -333,7 +350,7 @@ function eventOf(part: { event: string; data: unknown }): ChatEvent | null {
 				kind: "chat-model-end",
 				lcRunId,
 				messageId: textOrNull(output.id),
-				output: messageOf({ ...output, type: "ai" }),
+				output: messageOf({ ...assembledAiOf(output), type: "ai" }),
 				stopReason: stopReasonOf(output),
 				usage: output.usage_metadata ?? null,
 				responseUsage: fieldsOf(output.response_metadata).usage ?? null,
@@ -361,6 +378,22 @@ function toolOutputOf(output: unknown): unknown {
 }
 
 export const ChatEvents = { of: eventOf };
+
+const listOf = (value: unknown): unknown[] =>
+	Array.isArray(value) ? value : [];
+const contentListOf = (content: unknown): unknown[] =>
+	Array.isArray(content) ? content : content ? [content] : [];
+
+/**
+ * A reply's parts (large-state#D5, #D16): `fromStream` the chunks' content and tool_call_chunks assembled per index,
+ * `reassembled` a reply stored before D5 assembled again when read.
+ */
+export const ChatReplies = {
+	fromStream: (content: unknown[], toolCallChunks: unknown[]): Part[] =>
+		ChatReply.assemble(content, toolCallChunks).map(partOf),
+	reassembled: (parts: Part[]): Part[] =>
+		ChatReply.reassembledBlocks(parts).map(partOf),
+};
 
 export {
 	type ChatLanguage,

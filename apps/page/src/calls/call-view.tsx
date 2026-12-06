@@ -2,16 +2,21 @@
 // its facts, then the context collapsed beside the response.
 import {
 	type Block,
+	type CachedPrefixEnd,
 	type CallDetail,
 	type CallLab,
+	type CallTools,
 	type ContextCopy,
 	isLiveRow,
 	type LabChangeKind,
 	matchWordsOf,
+	TOOLS_FROM_TOOL_USE,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { dollarsOf, MISSING, tokensOf } from "../lib/amount-words";
-import { readJson } from "../lib/read-json";
+import { JsonViewer } from "../lib/json-viewer";
+import { jsonInText, readJson } from "../lib/read-json";
+import { foldedText, foldsText, sameAsOf } from "./block-reading";
 import "./call-view.css";
 import { localTimeOf } from "../lib/local-time";
 
@@ -94,8 +99,10 @@ export function CallView(props: {
 									{blocksCountOf(call.context)} · in {countOf(row.inputTokens)}
 								</span>
 							</summary>
+							<ToolsLine tools={call.tools} />
 							<ContextBlocks
 								blocks={call.context}
+								prefixEnd={call.cachedPrefixEnd}
 								copyFrom={row.address}
 								labsOfCall={(call.labs ?? []).map((lab) => lab.name)}
 							/>
@@ -106,6 +113,7 @@ export function CallView(props: {
 					{call.response.length > 0 ? (
 						<div className="xc">
 							<ContextBlocks blocks={call.response} />
+							<ReplyFooter call={call} />
 						</div>
 					) : (
 						<p className="f">{isLiveRow(row) ? "answering…" : "no response"}</p>
@@ -116,14 +124,63 @@ export function CallView(props: {
 	);
 }
 
-/** Cache written with its split, or "split not reported" (cost-cache#D21). */
-function writtenWordsOf(call: CallDetail): string {
+/**
+ * Cache written with its split (cost-cache#D21, large-state US10): `N (5m)`, the 1h part only when not 0, or "split
+ * not reported".
+ */
+export function writtenWordsOf(
+	call: Pick<CallDetail, "row" | "split">,
+): string {
 	const written = call.row.written;
 	if (written === null || written === undefined) return MISSING;
 	if (written === 0 || !call.split) return tokensOf(written);
 	if (call.split === "not reported")
 		return `${tokensOf(written)} · split not reported`;
-	return `${tokensOf(written)} · 5m ${tokensOf(call.split.fiveMin)} · 1h ${tokensOf(call.split.oneHour)}`;
+	const { fiveMin, oneHour } = call.split;
+	if (oneHour === 0) return `${tokensOf(written)} (5m)`;
+	if (fiveMin === 0) return `${tokensOf(written)} (1h)`;
+	return `${tokensOf(written)} (5m ${tokensOf(fiveMin)} · 1h ${tokensOf(oneHour)})`;
+}
+
+/** The tools the call could use (large-state#D7): the request's definitions, or the names `tool_use` asked for, said so. */
+function ToolsLine(props: { tools: CallTools }) {
+	const { tools } = props;
+	return (
+		<p className="f toolsl" data-testid="call-tools">
+			{tools.from === "request"
+				? `tools: ${tools.definitions.length} defined in the request`
+				: `${TOOLS_FROM_TOOL_USE}: ${tools.names.length ? tools.names.join(", ") : "none"}`}
+		</p>
+	);
+}
+
+/** The usage's numbers a reply's footer shows, from `usage_metadata` as stored. */
+function usageWordsOf(usage: unknown): string {
+	const fields = (
+		typeof usage === "object" && usage !== null ? usage : {}
+	) as Record<string, unknown>;
+	const details = (fields.input_token_details ?? {}) as Record<string, unknown>;
+	const parts: [string, unknown][] = [
+		["input", fields.input_tokens],
+		["output", fields.output_tokens],
+		["cache read", details.cache_read],
+		["cache creation", details.cache_creation],
+	];
+	return parts
+		.filter(([, value]) => typeof value === "number")
+		.map(([name, value]) => `${name} ${(value as number).toLocaleString()}`)
+		.join(" · ");
+}
+
+/** The reply ends as the API's does: its stop_reason and usage (US7, Calls QA #5). */
+function ReplyFooter(props: { call: CallDetail }) {
+	const usage = usageWordsOf(props.call.usage);
+	return (
+		<p className="f replyf" data-testid="reply-footer">
+			stop_reason <b>{props.call.stopReason ?? "—"}</b>
+			{usage && <> · usage {usage}</>}
+		</p>
+	);
 }
 
 /** The cost, or its why when it has none (cost-cache §6). */
@@ -226,43 +283,102 @@ export function ContextBlocks(props: {
 	diff?: (block: ContextBlock) => React.ReactNode;
 	/** Blocks an ask added to the context (call-labs#D21): each tagged `added`. */
 	added?: boolean;
+	/** Where the cached prefix ends (large-state#D8), marked after its block. */
+	prefixEnd?: CachedPrefixEnd;
 }) {
+	const sameAs = sameAsOf(props.blocks);
 	return props.blocks.map((block) => (
-		<details
-			className={block.change || props.added ? "xb changed" : "xb"}
-			key={block.address}
-			open
-			data-testid="call-block"
-			data-change={block.change}
-		>
-			<summary className="xbh">
-				<b>{block.file ? block.file.replace(/\.json$/, "") : block.role}</b>
-				<span className="mono">{block.address}</span>
-				<span>{block.type}</span>
-				<span>{block.chars.toLocaleString()} ch</span>
-				{block.cacheControl && <span className="bp">▲ cache_control</span>}
-				{(block.change || props.added) && (
-					<span className="chg" data-testid="block-change">
-						{props.added ? "added" : block.change}
-					</span>
-				)}
-				{props.copyFrom && (
-					<CopyUpTo
-						callAddress={props.copyFrom}
-						block={block.address}
-						labsOfCall={props.labsOfCall ?? []}
+		<Fragment key={block.address}>
+			<details
+				className={block.change || props.added ? "xb changed" : "xb"}
+				open
+				data-testid="call-block"
+				data-change={block.change}
+			>
+				<summary className="xbh">
+					<b>{block.file ? block.file.replace(/\.json$/, "") : block.role}</b>
+					<span className="mono">{block.address}</span>
+					<span>{block.type}</span>
+					<span>{block.chars.toLocaleString()} ch</span>
+					{block.cacheControl && <span className="bp">▲ cache_control</span>}
+					{(block.change || props.added) && (
+						<span className="chg" data-testid="block-change">
+							{props.added ? "added" : block.change}
+						</span>
+					)}
+					{props.copyFrom && (
+						<CopyUpTo
+							callAddress={props.copyFrom}
+							block={block.address}
+							labsOfCall={props.labsOfCall ?? []}
+						/>
+					)}
+				</summary>
+				{block.change &&
+				(block.parentText !== undefined || block.change === "fill") &&
+				props.diff ? (
+					props.diff(block)
+				) : (
+					<BlockBody
+						address={block.address}
+						text={block.text}
+						sameAs={sameAs.get(block.address)}
 					/>
 				)}
-			</summary>
-			{block.change &&
-			(block.parentText !== undefined || block.change === "fill") &&
-			props.diff ? (
-				props.diff(block)
-			) : (
-				<pre>{block.text}</pre>
+			</details>
+			{props.prefixEnd?.address === block.address && (
+				<p className="prefixend" data-testid="cached-prefix-end">
+					◆ cached prefix ends here
+					{props.prefixEnd.inferred ? " · inferred from token counts" : ""}
+				</p>
 			)}
-		</details>
+		</Fragment>
 	));
+}
+
+/**
+ * A block's text as it reads (US9): "same as <path>" for a repeat until shown, JSON in the page's viewer, a long text
+ * folded with "show all".
+ */
+function BlockBody(props: { address: string; text: string; sameAs?: string }) {
+	const [shown, setShown] = useState(false);
+	if (props.sameAs && !shown)
+		return (
+			<p className="f same" data-testid="block-same-as">
+				same as <code>{props.sameAs}</code>{" "}
+				<button
+					type="button"
+					className="showall"
+					onClick={() => setShown(true)}
+				>
+					show
+				</button>
+			</p>
+		);
+	const json = jsonInText(props.text);
+	if (json)
+		return (
+			<div className="blockjson">
+				{json.prefix && <pre>{json.prefix}</pre>}
+				<JsonViewer value={json.value} path={props.address} />
+			</div>
+		);
+	const folds = foldsText(props.text) && !shown;
+	return (
+		<>
+			<pre>{folds ? foldedText(props.text) : props.text}</pre>
+			{folds && (
+				<button
+					type="button"
+					className="showall"
+					data-testid="block-show-all"
+					onClick={() => setShown(true)}
+				>
+					show all · {props.text.length.toLocaleString()} ch
+				</button>
+			)}
+		</>
+	);
 }
 
 /** Copy ↑: the context up to this block as `{headers, body}`, copied even when not sendable, with its why (D35 (6)). */

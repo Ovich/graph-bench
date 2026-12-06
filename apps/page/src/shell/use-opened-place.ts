@@ -10,7 +10,8 @@ export function useOpenedPlace(): {
 	const [place, setPlace] = useState<"graphs" | "address" | null>(null);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (!isPageKey(event)) return;
+			// a tool that took the key (State's `/` filter) keeps it
+			if (event.defaultPrevented || !isPageKey(event)) return;
 			if (event.key === "g") {
 				event.preventDefault();
 				setPlace("graphs");

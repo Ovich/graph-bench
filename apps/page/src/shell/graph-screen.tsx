@@ -24,6 +24,7 @@ export function GraphScreen(props: {
 	tool: PageTool;
 	onOpenLab: (lab: string) => void;
 	onOpenCall: (call: string | undefined) => void;
+	onOpenRun: (run: string) => void;
 }) {
 	const { shownGraph, shownRun, calls, view, failedCalls, runReading } =
 		props.shown;
@@ -67,6 +68,7 @@ export function GraphScreen(props: {
 							graphId={shownRun.graphId}
 							runName={shownRun.name}
 							liveSeq={liveSeq}
+							onOpenRun={props.onOpenRun}
 						/>
 					) : (
 						noRunOf("state")
