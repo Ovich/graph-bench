@@ -431,6 +431,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 			Lab.sendsOf(),
 		),
 		Recording.briefLine(context.records),
+		...clearedOnceLine(context.records),
 		...(experimentLine ? [experimentLine] : []),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
@@ -450,6 +451,15 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		},
 	);
 };
+
+/** The blocks upgrade's clear (recording-storage#1241), said by the first brief after it and never again. */
+const CLEARED_SAID = "blocks_cleared_said";
+function clearedOnceLine(records: InstanceContext["records"]): string[] {
+	if (!records.meta.get("blocks_cleared_at") || records.meta.get(CLEARED_SAID))
+		return [];
+	records.meta.set(CLEARED_SAID, "1");
+	return ["records cleared by the blocks upgrade (schema 8)"];
+}
 
 /** graph-bench-connect#D19: where the README says how to connect a project. */
 const CONNECT_GUIDE_URL =

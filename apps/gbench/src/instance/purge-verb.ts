@@ -2,14 +2,13 @@
 // record of the folder; the answer says what was removed. It reads the capture files first, so nothing the hook just
 // wrote comes back after.
 
-import { existsSync, readdirSync, rmSync } from "node:fs";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Discovery } from "../discovery";
-import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import { Runs } from "../runs";
+import { removeRecordedFiles } from "./recorded-files";
 import type { VerbHandler } from "./verb-routes";
 
 const plural = (count: number, word: string) =>
@@ -39,6 +38,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
 		const purge = Calls.captured.purgeAll(records);
+		records.reclaimSpace();
 		return answerOf(
 			context,
 			"purge",
@@ -62,6 +62,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		graphId,
 		assistantIds: assistantIdsOf(context, graphId),
 	});
+	records.reclaimSpace();
 	return answerOf(
 		context,
 		"purge",
@@ -85,6 +86,7 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	if ("exit" in addressed) return addressed;
 	const { address, runIds } = addressed;
 	const purge = Calls.captured.purgeOfRuns(context.records, runIds);
+	context.records.reclaimSpace();
 	return answerOf(
 		context,
 		"purge",
@@ -117,11 +119,8 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
 function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { records } = context;
 	const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
-	const purge = Calls.captured.purgeAll(records);
+	const { captured: purge, labs, labsFolder } = removeRecordedFiles(records);
 	records.purgeEverything();
-	const labsFolder = Lab.folderOf(records.project.recordsFolder);
-	const labs = existsSync(labsFolder) ? readdirSync(labsFolder).length : 0;
-	rmSync(labsFolder, { recursive: true, force: true });
 	return answerOf(
 		context,
 		"purge",
