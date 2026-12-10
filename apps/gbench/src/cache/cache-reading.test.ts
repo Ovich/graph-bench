@@ -113,3 +113,30 @@ test("the same calls again six minutes later: their 5 min prefixes expired", () 
 	expect(causes.get("0002")).toBe("the prefix expired");
 	expect(causes.get("0004")).toBe("the prefix expired");
 });
+
+test("the project's calls are read again once a run is added: the kept reading never goes stale", () => {
+	const { records, context } = recordsOf([
+		{ from: "r1", as: "r1", shiftMs: 0 },
+	]);
+	expect(Cache.ofRun(context, heldRun(records, "r1")).calls).toHaveLength(4);
+	const held = capture.runs.find((run) => run.name === "r2") as StoredRow;
+	const r2 = { graphId: "research_py", name: "r2" };
+	records.runs.create({
+		...r2,
+		threadId: `${held.thread_id}-r2`,
+		runId: "r2",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+		startedAt: held.started_at as string,
+	});
+	for (const row of capture.calls.filter((call) => call.run_name === "r2"))
+		records.calls.add(r2, creationOf(row));
+	expect(
+		Cache.ofRun(context, heldRun(records, "r2")).calls.map(
+			(call) => call.outcome,
+		),
+	).toEqual(["read", "read", "read", "read"]);
+});

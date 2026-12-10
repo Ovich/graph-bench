@@ -9,6 +9,7 @@ import {
 	InstanceBusy,
 	InstanceTooNew,
 	SERVE_VERB,
+	type StopOutcome,
 	serveInstance,
 } from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
@@ -69,17 +70,33 @@ async function stopAnswer(
 	folder: string,
 	address: string,
 ): Promise<VerbAnswer> {
-	const running = (await Instance.read(folder))?.running === true;
-	if (running) await Instance.stop(folder);
+	const outcome = await Instance.stop(folder);
+	const notEnded = outcome.kind === "not-ended";
 	return {
 		kind: "instance",
 		address,
-		text: running ? "stopped" : "no instance running",
-		data: { stopped: running },
+		text: stopText(outcome),
+		data: {
+			stopped: outcome.kind === "stopped" || outcome.kind === "ended",
+			...(outcome.kind === "ended" || notEnded ? { pid: outcome.pid } : {}),
+		},
 		truncated: false,
-		next: ["gbench"],
-		exit: EXIT.done,
+		next: notEnded ? [] : ["gbench"],
+		exit: notEnded ? EXIT.failed : EXIT.done,
 	};
+}
+
+function stopText(outcome: StopOutcome): string {
+	switch (outcome.kind) {
+		case "none":
+			return "no instance running";
+		case "stopped":
+			return "stopped";
+		case "ended":
+			return `stopped pid ${outcome.pid} (not answering)`;
+		case "not-ended":
+			return `could not stop pid ${outcome.pid}: ${outcome.reason}; end that process yourself`;
+	}
 }
 
 async function doctorAnswer(

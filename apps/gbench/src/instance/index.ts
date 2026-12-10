@@ -15,9 +15,15 @@ import { Calls } from "../calls";
 import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
+import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { Records, RecordsTooNew } from "../records";
 import { GBENCH_VERSION } from "../version";
-import { joinedWhenAnswers, liveInstancePid } from "./busy-instance";
+import {
+	endUnansweringInstance,
+	joinedWhenAnswers,
+	liveInstancePid,
+	type UnansweringStop,
+} from "./busy-instance";
 import { writeCaptureHookFiles } from "./capture-hook-files";
 import {
 	INSTANCE_BUSY_WAIT_MS,
@@ -331,10 +337,16 @@ function tokenOf(link: string): string {
 	return new URL(link).searchParams.get("t") ?? "";
 }
 
-async function stop(folder: string): Promise<void> {
+/** What `gbench --stop` did: asked the instance to stop, ended its process when it no longer answered, or neither. */
+export type StopOutcome =
+	| { kind: "none" }
+	| { kind: "stopped" }
+	| UnansweringStop;
+
+async function stop(folder: string): Promise<StopOutcome> {
 	const canonical = canonicalFolder(folder);
 	const record = readInstanceRecord(canonical);
-	if (!record) return;
+	if (!record) return { kind: "none" };
 	if (await instanceAnswers(record)) {
 		await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
 			method: "POST",
@@ -346,8 +358,22 @@ async function stop(folder: string): Promise<void> {
 			INSTANCE_STOP_LIMIT_MS,
 			"the instance to stop",
 		);
+		writeInstanceRecord({ ...record, pid: null, startedAt: null });
+		return { kind: "stopped" };
 	}
-	writeInstanceRecord({ ...record, pid: null, startedAt: null });
+	// Alive on its port but silent (a busy instance, field-019#D18): the bench ends its own recorded process.
+	const livePid = liveInstancePid(record);
+	if (livePid === null) {
+		writeInstanceRecord({ ...record, pid: null, startedAt: null });
+		return { kind: "none" };
+	}
+	const outcome = await endUnansweringInstance(livePid, canonical, SERVE_VERB, {
+		commandLineOf,
+		endProcessTree,
+	});
+	if (outcome.kind === "ended")
+		writeInstanceRecord({ ...record, pid: null, startedAt: null });
+	return outcome;
 }
 
 /** Never starts one: what doctor reports. */

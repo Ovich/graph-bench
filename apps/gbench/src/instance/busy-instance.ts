@@ -42,3 +42,42 @@ export async function joinedWhenAnswers(
 }
 
 const BUSY_RETRY_PAUSE_MS = 100;
+
+/** What `gbench --stop` did with an instance that holds its port and does not answer. */
+export type UnansweringStop =
+	| { kind: "ended"; pid: number }
+	| { kind: "not-ended"; pid: number; reason: string };
+
+/** How the stop reads a pid's command line and ends its tree: the OS's, a test's fake. */
+export interface ProcessControl {
+	commandLineOf(pid: number): string | null;
+	endProcessTree(pid: number): Promise<boolean>;
+}
+
+/**
+ * Ends the recorded instance that lives on its port but no longer answers, after checking the pid is still this
+ * folder's bench (its command line runs `serveVerb` on `folder`): a pid the OS gave to another program is never ended.
+ */
+export async function endUnansweringInstance(
+	pid: number,
+	folder: string,
+	serveVerb: string,
+	control: ProcessControl,
+): Promise<UnansweringStop> {
+	const commandLine = control.commandLineOf(pid);
+	if (commandLine === null)
+		return {
+			kind: "not-ended",
+			pid,
+			reason: "its command line cannot be read",
+		};
+	if (!commandLine.includes(serveVerb) || !commandLine.includes(folder))
+		return {
+			kind: "not-ended",
+			pid,
+			reason: "it is not this folder's bench any more",
+		};
+	return (await control.endProcessTree(pid))
+		? { kind: "ended", pid }
+		: { kind: "not-ended", pid, reason: "it still runs after being ended" };
+}
