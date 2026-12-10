@@ -37,14 +37,16 @@ if (!existsSync(join(sourceFolder, "records.sqlite")))
 	throw new Error(`no records.sqlite in ${sourceFolder}`);
 const port = Number(portText);
 
-const follower = follow({ source: sourceFolder, scratch, name: "viewer" });
+const follower = await follow({
+	source: sourceFolder,
+	scratch,
+	name: "viewer",
+});
 const { records } = follower;
 setInterval(() => {
-	try {
-		follower.poll();
-	} catch (error) {
+	follower.poll().catch((error) => {
 		console.error(`dev-field: snapshot failed, keeping the last: ${error}`);
-	}
+	});
 }, FOLLOW_INTERVAL_MS);
 
 const startedAt = new Date().toISOString();

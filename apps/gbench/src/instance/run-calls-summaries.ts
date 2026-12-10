@@ -1,6 +1,6 @@
-// What a run's calls add up to on the page's poll (field-019#D19, US13): counts, read-from-state, cost and share read,
-// stop and capture counts. Each takes a read of every call of the run, so a settled run's is kept until what it was
-// read from changes, and the poll reads only the runs that moved.
+// What a run's calls add up to on the page's poll (field-019#D19, US13): counts, read-from-state, stop and capture
+// counts; and, apart, cost and share read. Each takes a read of every call of the run, so a settled run's is kept until
+// what it was read from changes, and the poll reads only the runs that moved, the price of none still running.
 import type { RunSummary } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { Cost } from "../cost";
@@ -11,22 +11,26 @@ export type RunCallsSummary = Pick<
 	| "calls"
 	| "tools"
 	| "readFromState"
-	| "cost"
-	| "readShare"
 	| "stops"
 	| "stopsAbnormal"
 	| "captureCounts"
 >;
 
+/** What a run's price adds up to: priced and read from every call, so the poll leaves it to the run's own answer. */
+export type RunCostSummary = Pick<RunSummary, "cost" | "readShare">;
+
 /** More runs than a page ever polls (the newest 20, a run's own page): the oldest kept goes first. */
 const SUMMARIES_KEPT_MOST = 200;
 
-const keptByRecords = new WeakMap<
-	Records,
-	Map<string, { key: string; summary: RunCallsSummary }>
->();
+interface Kept {
+	key: string;
+	calls?: RunCallsSummary;
+	cost?: RunCostSummary;
+}
 
-/** Everything the summary is read from: the run's row, its calls and captured calls, and the price file. */
+const keptByRecords = new WeakMap<Records, Map<string, Kept>>();
+
+/** Everything the summaries are read from: the run's row, its calls and captured calls, and the price file. */
 function keyOf(records: Records, run: RunRow): string {
 	return [
 		run.status,
@@ -39,15 +43,23 @@ function keyOf(records: Records, run: RunRow): string {
 	].join("|");
 }
 
-function summaryOf(records: Records, run: RunRow): RunCallsSummary {
-	const cost = Cost.ofRun({ records }, run);
-	return {
-		...Calls.summary({ records }, run),
-		readFromState: Calls.readFromState({ records }, run),
-		cost: cost.cost,
-		readShare: cost.readShare,
-		...Calls.stats({ records }, run),
-	};
+/** The run's kept reading, new when its key moved; the oldest kept goes first past the limit. */
+function keptOf(records: Records, run: RunRow): Kept {
+	let all = keptByRecords.get(records);
+	if (!all) {
+		all = new Map();
+		keptByRecords.set(records, all);
+	}
+	const name = `${run.graphId}/${run.name}`;
+	const key = keyOf(records, run);
+	const held = all.get(name);
+	if (held?.key === key) return held;
+	const fresh: Kept = { key };
+	all.delete(name);
+	all.set(name, fresh);
+	if (all.size > SUMMARIES_KEPT_MOST)
+		all.delete(all.keys().next().value as string);
+	return fresh;
 }
 
 /** The run's calls summary, read again only when its key moved. */
@@ -55,19 +67,24 @@ export function runCallsSummaryOf(
 	records: Records,
 	run: RunRow,
 ): RunCallsSummary {
-	let kept = keptByRecords.get(records);
-	if (!kept) {
-		kept = new Map();
-		keptByRecords.set(records, kept);
+	const kept = keptOf(records, run);
+	kept.calls ??= {
+		...Calls.summary({ records }, run),
+		readFromState: Calls.readFromState({ records }, run),
+		...Calls.stats({ records }, run),
+	};
+	return kept.calls;
+}
+
+/** The run's cost and read share, read again only when its key moved. */
+export function runCostSummaryOf(
+	records: Records,
+	run: RunRow,
+): RunCostSummary {
+	const kept = keptOf(records, run);
+	if (!kept.cost) {
+		const { cost, readShare } = Cost.ofRun({ records }, run);
+		kept.cost = { cost, readShare };
 	}
-	const name = `${run.graphId}/${run.name}`;
-	const key = keyOf(records, run);
-	const held = kept.get(name);
-	if (held?.key === key) return held.summary;
-	const summary = summaryOf(records, run);
-	kept.delete(name);
-	kept.set(name, { key, summary });
-	if (kept.size > SUMMARIES_KEPT_MOST)
-		kept.delete(kept.keys().next().value as string);
-	return summary;
+	return kept.cost;
 }

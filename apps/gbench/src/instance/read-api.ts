@@ -24,7 +24,7 @@ import {
 	LIVE_CHECK_INTERVAL_MS,
 	NEWEST_RUNS_SIZE,
 } from "./consts";
-import { runCallsSummaryOf } from "./run-calls-summaries";
+import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
 
 interface ReadApiOptions {
 	records: Records;
@@ -33,6 +33,10 @@ interface ReadApiOptions {
 	instance: InstanceState["instance"];
 }
 
+const isSettled = (run: RunRow): boolean =>
+	run.status !== "pending" && run.status !== "running";
+
+/** The run's summary without its price: what the poll reads, a still-running run's price being left to its own answer. */
 function runSummaryOf(records: Records, run: RunRow): RunSummary {
 	return {
 		graphId: run.graphId,
@@ -48,6 +52,8 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		endedAt: run.endedAt,
 		callsFrom: Calls.from(run),
 		...runCallsSummaryOf(records, run),
+		// field-019#D19 (b): a settled run's price is kept; a running run's is read on its own answer only
+		...(isSettled(run) ? runCostSummaryOf(records, run) : {}),
 	};
 }
 
@@ -241,7 +247,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		servers: serversOf(records, options.discovery),
 		instance: options.instance,
 		runs: records.runs
-			.list({ limit: NEWEST_RUNS_SIZE })
+			.listWithoutValues({ limit: NEWEST_RUNS_SIZE })
 			.map((run) => runSummaryOf(records, run)),
 		activity: records.activity.tail(ACTIVITY_TAIL_SIZE),
 	};
@@ -251,7 +257,7 @@ export function runsResponse(records: Records, url: URL): Response {
 	const graphId = url.searchParams.get("graph") ?? undefined;
 	return Response.json(
 		records.runs
-			.list({ graphId, limit: NEWEST_RUNS_SIZE })
+			.listWithoutValues({ graphId, limit: NEWEST_RUNS_SIZE })
 			.map((run) => runSummaryOf(records, run)),
 	);
 }
@@ -265,6 +271,7 @@ export function runDetailResponse(
 	if (!run) return new Response(`no run ${graphId}/${name}`, { status: 404 });
 	const detail: RunDetail = {
 		...runSummaryOf(records, run),
+		...runCostSummaryOf(records, run),
 		tasks: records.tasks.list(run),
 		checkpoints: records.checkpoints.list(run),
 		interrupt: run.interrupt,

@@ -392,6 +392,27 @@ function readsOf(database: Database, folder: string, path: string) {
 					)
 					.all(options.graphId ?? null, options.graphId ?? null, options.limit)
 					.map(runOf),
+			/** Whether one of a graph's newest `scan` runs took an input: answered in the database, no run's state read. */
+			hasRecordedInput: (graphId: string, scan: number): boolean =>
+				database
+					.query<{ found: number }, [string, number]>(
+						`SELECT 1 AS found FROM (SELECT input FROM runs WHERE graph_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?)
+						WHERE input IS NOT NULL AND input != 'null' LIMIT 1`,
+					)
+					.get(graphId, scan) !== null,
+			/** As `list`, but `input` and `values` left unread (a run's final state is tens of kB, the page's poll serves none of it). */
+			listWithoutValues: (options: {
+				graphId?: string;
+				limit: number;
+			}): RunRow[] =>
+				database
+					.query<RunRecord, [string | null, string | null, number]>(
+						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
+							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id
+						FROM runs WHERE (? IS NULL OR graph_id = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
+					)
+					.all(options.graphId ?? null, options.graphId ?? null, options.limit)
+					.map(runOf),
 		},
 		tasks: {
 			list: (run: RunRef): RunTask[] =>

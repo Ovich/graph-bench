@@ -1,23 +1,26 @@
-// A records store the size of JOBAPP's (field-019#D19): about 133 MB, 6k calls, 6.6k checkpoint states, 300 runs, built
-// in a temp folder through the records' own writer. Never shipped: the slow read-api test and a hand measure read it.
+// A records store the size and shape of JOBAPP's (field-019#D19), as dev:field's snapshot measured it on 2026-12-10:
+// about 133 MB, 191 runs, 6.3k calls, 6.6k checkpoint states, each run row carrying its final state (50 to 110 kB of
+// JSON) and its input; built in a temp folder through the records' own writer. Never shipped: the slow read-api test and
+// a hand measure read it.
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../../apps/gbench/src/records";
 
-export const JOBAPP_SIZED_RUNS = 300;
+export const JOBAPP_SIZED_RUNS = 191;
 /**
- * The page polls the newest 20 runs; JOBAPP's newest are its long agent runs (152 calls, the field's own), the older
- * 280 short ones: 20 x 152 + 280 x 10.6 = about 6k calls, half of them in what the poll reads.
+ * JOBAPP's newest 20 runs (the ones the page polls) have 4 to 64 calls; its older 171 run longer, 34 on average,
+ * about 6.3k calls in all.
  */
-const NEWEST_LONG_RUNS = 20;
-const LONG_RUN_CALLS = 152;
-const OLDER_RUN_CALLS = 10;
+const NEWEST_RUNS_POLLED = 20;
 const callsOfRun = (index: number): number =>
-	index >= JOBAPP_SIZED_RUNS - NEWEST_LONG_RUNS
-		? LONG_RUN_CALLS
-		: OLDER_RUN_CALLS + (index % 3 === 0 ? 1 : 0);
-const CHECKPOINTS_PER_RUN = 22;
+	index >= JOBAPP_SIZED_RUNS - NEWEST_RUNS_POLLED
+		? 4 + ((index * 13) % 61)
+		: 20 + ((index * 7) % 29);
+/** A run row's final state, as JOBAPP's agent runs left it: 46 to 113 kB of JSON. */
+const RUN_VALUES_SIZE_LEAST = 46_000;
+const RUN_VALUES_SIZE_SPREAD = 67_000;
+const CHECKPOINTS_PER_RUN = 34;
 /** One call's request context as the stream recorded it, and as the capture hook kept the request it sent. */
 const CONTEXT_MESSAGES = 8;
 const CONTEXT_TEXT_SIZE = 600;
@@ -69,6 +72,13 @@ export function buildJobappSizedStore(): JobappSizedStore {
 			startedAt,
 			endedAt,
 			lastEventId: `${index}-9999`,
+			input: { messages: [{ role: "user", content: `question ${index}` }] },
+			values: {
+				messages: textOf(
+					index,
+					RUN_VALUES_SIZE_LEAST + ((index * 7_919) % RUN_VALUES_SIZE_SPREAD),
+				),
+			},
 		});
 		fillRun(records, run, index, startedAt);
 	}

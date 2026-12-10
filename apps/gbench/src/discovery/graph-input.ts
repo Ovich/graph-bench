@@ -288,9 +288,7 @@ export function knownFirstRunLine(
 	records: Pick<Records, "runs">,
 	graphId: string,
 ): string {
-	const recorded = records.runs
-		.list({ graphId, limit: RECORDED_INPUTS_SCAN })
-		.some((run) => run.input !== undefined && run.input !== null);
+	const recorded = records.runs.hasRecordedInput(graphId, RECORDED_INPUTS_SCAN);
 	return recorded
 		? gbenchLine("run", graphId, "--input", "@example")
 		: (firstRunLinesSeen.get(graphId) ??
