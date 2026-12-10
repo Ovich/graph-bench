@@ -111,7 +111,6 @@ async function standInForTheReadApi(page: Page, activity: ActivityRow[] = []) {
 							name: JUMP_GRAPH,
 							state: "up",
 							runCount: 1,
-							firstRun: `gbench run ${JUMP_GRAPH} --input '@example'`,
 						},
 					],
 				},

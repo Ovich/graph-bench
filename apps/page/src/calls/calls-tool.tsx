@@ -99,7 +99,6 @@ export function CallsTool(props: {
 				header={{
 					title: "Calls",
 					sub: "model calls · tool calls · graph ↔ model / tools",
-					cli: `gbench show ${address}`,
 				}}
 				context={`${address}/calls · ${traceRows.length} calls · ${modelCount} model · ${toolCount} tool${fromState ? " · from the run's state" : ""}`}
 				placeholder="filter calls: node, model, tool"
@@ -255,11 +254,8 @@ function OutsideRunNote(props: { graphId: string }) {
 			<p>
 				started by the developer's app · its calls as its state keeps them:
 				model, usage and answer · their requests and timing come with a run the
-				bench starts
+				bench starts: ask your agent to run {props.graphId} again
 			</p>
-			<code className="whole" data-testid="calls-outside-command">
-				gbench run {props.graphId} --input '@last'
-			</code>
 		</div>
 	);
 }
@@ -364,7 +360,7 @@ function CallStops(props: { run: RunDetail }) {
 			className="calls-stops"
 			data-component="call-stops"
 			data-testid="call-stops"
-			title="stop reasons over this run, per node; the same counts in gbench show"
+			title="stop reasons over this run, per node; your agent reads the same counts"
 		>
 			stop: {words}
 		</span>

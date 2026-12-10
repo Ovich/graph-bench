@@ -52,7 +52,7 @@ export function RecordBar(props: {
 				data-component="record-toggle"
 				data-testid="record-toggle"
 				aria-pressed={on}
-				title={`${on ? "stop recording" : "start recording"} · the same switch as gbench record on|off`}
+				title={on ? "stop recording" : "start recording"}
 				disabled={props.disconnected || asked !== undefined}
 				onClick={press}
 			>

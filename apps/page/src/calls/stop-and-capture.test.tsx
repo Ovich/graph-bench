@@ -100,7 +100,9 @@ test("the capture notice counts from the run's calls, and names the way to captu
 	expect(captureOffWordsOf(counts, "active")).toBe(
 		"capture: exact 1/4 · 2 from stream: format, tools, params not recorded · 1 rebuilt from state: no request.",
 	);
-	expect(captureOffWordsOf(counts, "off")).toContain("gbench capture on");
+	expect(captureOffWordsOf(counts, "off")).toContain(
+		"ask your agent to turn it on",
+	);
 	expect(
 		captureOffWordsOf({ exact: 3, stream: 0, state: 0 }, "off"),
 	).toBeUndefined();

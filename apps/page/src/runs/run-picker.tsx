@@ -89,8 +89,6 @@ function useRecordings(
 }
 
 export function RunPicker(props: {
-	/** The CLI's first-run line for the graph; absent, none is drawn (experience-fixes#D7). */
-	firstRun?: string;
 	/** The graph's runs are not read yet: the skeleton's "…", never "no run yet" for a graph that may have runs (experience-fixes#D13, v2-F11). */
 	reading: boolean;
 	runs: RunSummary[];
@@ -152,11 +150,6 @@ export function RunPicker(props: {
 				data-component="run-picker"
 			>
 				no run yet
-				{props.firstRun && (
-					<>
-						: <span className="mono">{props.firstRun}</span>
-					</>
-				)}
 			</span>
 		);
 	const close = () => {

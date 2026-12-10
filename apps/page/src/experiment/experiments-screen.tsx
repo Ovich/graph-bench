@@ -94,10 +94,7 @@ export function ExperimentsScreen(props: ExperimentsScreenProps) {
 			<b>No experiment yet.</b>
 			<br />
 			<br />
-			The agent opens one with its mandate:{" "}
-			<span className="m mono">
-				gbench experiment "&lt;question&gt;" --mandate &lt;file&gt;
-			</span>
+			Your agent proposes one with its mandate; it opens on your yes.
 		</div>
 	);
 }
@@ -151,7 +148,6 @@ function ExperimentView(
 			header={{
 				title: "Experiments",
 				sub: "question · mandate · rounds · verdicts",
-				cli: `gbench show exp:${experiment.id}`,
 			}}
 			context={`exp:${experiment.id}${opened ? ` · v:${opened.variant}` : ""} · ${variants.size} variants · ${tries} tries · ${dollarsOf(experiment.spent)} of ${dollarsOf(experiment.budget)}`}
 			placeholder="filter replies"
@@ -195,12 +191,7 @@ function ExperimentView(
 								{experiment.state === "proposed" ? (
 									"The person agrees the mandate first; the baseline's free tries and asks may go before."
 								) : (
-									<>
-										The agent sends a lab under it:{" "}
-										<span className="m mono xnowrap">
-											gbench resend &lt;lab&gt;
-										</span>
-									</>
+									<>Your agent sends a lab under it.</>
 								)}
 							</div>
 						)}

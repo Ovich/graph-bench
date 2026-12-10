@@ -96,7 +96,6 @@ export function CacheTool(props: {
 			header={{
 				title: "Cache",
 				sub: "what the cache read and wrote, per call · when each call ran",
-				cli: `gbench show ${address} --cache${node ? ` --node ${node}` : ""}`,
 			}}
 			context={`${address} · ${cache.calls.length} of ${allCalls.length} calls · ${percentOf(cache.share)} read`}
 			placeholder="filter calls"

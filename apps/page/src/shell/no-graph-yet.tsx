@@ -44,8 +44,7 @@ export function NoGraphYet(props: {
 				</>
 			)}
 			<br />
-			<br />A server elsewhere is attached with{" "}
-			<span className="mono">gbench &lt;url&gt;</span>.
+			<br />A server elsewhere is attached by your agent, with its URL.
 		</div>
 	);
 }

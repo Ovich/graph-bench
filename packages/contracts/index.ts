@@ -278,8 +278,6 @@ export interface GraphState {
 	markSources?: number[];
 	/** How many runs the records hold for it, the sidebar's `3r` (calls#D22). */
 	runCount?: number;
-	/** Its first run as the CLI's `next:` says it, `--input '@example'` only when buildable (fixes#D7, v2-F4): the page shows it, never builds its own. */
-	firstRun?: string;
 }
 
 /** `GET /api/graphs/:graphId/structure`: `/assistants/{id}/graph?xray=1` as the server sends it, never stored (see-graph#D6). */

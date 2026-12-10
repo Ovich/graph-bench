@@ -56,10 +56,7 @@ export function LabsScreen(props: LabsScreenProps) {
 	if (labs.length === 0 && !props.labName)
 		return (
 			<div className="empty" data-testid="labs-empty">
-				No lab yet. The agent opens one:{" "}
-				<span className="m mono">
-					gbench lab &lt;call&gt; --as &lt;name&gt;
-				</span>
+				No lab yet. Your agent opens one from a call it wants to work on.
 			</div>
 		);
 	if (!reading)
@@ -215,7 +212,7 @@ function labStandingWordsOf(
 	openExperiment: ExperimentSummary | undefined,
 ): string {
 	if (openExperiment?.state === "budget reached")
-		return `${openExperiment.id}'s budget reached: the agent ends it (gbench experiment --end); a larger budget is a new experiment`;
+		return `${openExperiment.id}'s budget reached: your agent ends it; a larger budget is a new experiment`;
 	if (openExperiment?.state === "proposed")
 		return `${openExperiment.id} proposed: sends wait for the person's yes`;
 	if (openExperiment)
@@ -232,28 +229,23 @@ function NoRoundYet(props: {
 		<div className="empty" data-testid="lab-no-round">
 			{props.openExperiment?.state === "budget reached" ? (
 				<>
-					No round yet. The open experiment's budget is reached: the agent ends
-					it, <span className="m mono">gbench experiment --end</span>, and a
-					larger budget is a new experiment.
+					No round yet. The open experiment's budget is reached: your agent ends
+					it, and a larger budget is a new experiment.
 				</>
 			) : props.lab.source.from === "new" ? (
 				<>
 					No round yet. The agent writes{" "}
 					<span className="m mono">messages[0].content[0].user.md</span>, then
-					an experiment the person agreed sends it (a new lab has no free
-					tries): <span className="m mono">gbench experiment --help</span>
+					an experiment you agreed sends it (a new lab has no free tries).
 				</>
 			) : props.lab.error ? (
 				<>
 					No round yet. This call failed, so the lab has no baseline and no free
-					tries: the agent changes its files, then sends them under an
-					experiment: <span className="m mono">gbench experiment --help</span>
+					tries: your agent changes its files, then sends them under an
+					experiment you agree.
 				</>
 			) : (
-				<>
-					No round yet. The agent sends the lab:{" "}
-					<span className="m mono">gbench resend {props.lab.name}</span>
-				</>
+				<>No round yet. Your agent sends the lab when it is ready.</>
 			)}
 		</div>
 	);
