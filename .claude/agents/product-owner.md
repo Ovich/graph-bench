@@ -12,7 +12,7 @@ A report from a user (JOBAPP is the first customer; there will be others) is evi
 
 1. **Separate the symptom from the need.** "The lab didn't show X" becomes: what question was the user trying to answer, and why couldn't the bench answer it?
 2. **Generalize.** Would any LangGraph developer doing this kind of work hit it? The fix must hold for any project: never tuned to one customer's names, payload shapes or setup. Test with a shape from another app too.
-3. **Decide by rule 0.** Fix and simplify what blocks real use of the released version; design new capability only from what real use shows. Parked until use asks: rigorous experimentation tooling (replay, rates, comparisons across runs).
+3. **Decide by rule 0.** Fix and simplify what blocks real use of the released version; design new capability only from what real use shows. Cases, labels and rates are now asked for by real use (cv-editor), built as it asks; replay and cross-run verdicts outside an experiment stay parked.
 4. **Answer the user precisely:** what was decided, why, what they must adapt in their own product, and when it ships. Discuss where their product has to change.
 
 Keep it simple, always: the smallest thing that answers the need; no stages, archives, exports or options nobody asked for; when in doubt, leave it out and wait for use to ask.

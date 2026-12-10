@@ -24,6 +24,25 @@ It turns improvement into a disciplined loop:
 
 **The person steers and observes.** They see the process and its quality as it happens, can pause or redirect at any time, and the bench tells the agent exactly what changed when they do. They can also explore the page directly.
 
+## Building a graph from scratch
+
+A core workload, for any project: an agent builds a new LangGraph graph, and the person shapes it with it. The loop is the one above, run from the first line of code:
+
+**see one run → give it cases → run each case many times → look at what the calls did → change a prompt or the code → run again → compare rates per case, across versions of the graph.**
+
+Each item below is built when real use asks (rule 0), first for JOBAPP's cv-editor:
+
+- **Cases:** a case is a named input, reused all along, and nothing more: no schema, no import or export, no versions. It can simply be the input file a run used, its name the case label, so there is no case store. N runs of a case is one command.
+- **Labels:** runs carry labels: the case, and the graph's version (the commit, or a content hash or "dirty" marker for uncommitted edits). Counts and rates are shown per label.
+- **Grades:** the bench never grades. It stores the grade the agent attaches to a call, a run or a try (pass or fail, or a score, with a one-line reason) and shows rates per node or label, since one run can route right and write wrong ("planner routing 9/10, headline writer 6/9"). A node reached only sometimes is rated over the runs that reached it ("6/9 reached"). Who grades is the agent's and the person's choice; the person owns the rubric, and with it what "better" means.
+- **Reloads:** a run that crossed a graph reload is marked and left out of rates.
+
+Outside an experiment the bench shows counts and rates per label side by side, two versions at a time (before and after one change), never many, with no verdict and no significance; a verdict stays inside an experiment, which also confirms a call-level win on the whole graph (see *Experiment* above). Downstream nodes are judged on a fixed upstream output, so a change upstream marks the downstream rates stale. Experiments start from a recorded call today, so a new graph's first run must be recorded.
+
+The section's participants follow each other live (principle 9).
+
+What it does not become: a test suite, CI, a dataset manager, a general eval framework, a grader of the person's domain, or a project scaffolder. It stays a bench (cases, runs, rates), decided by the person, and kept as simple as the work allows.
+
 ## Principles
 
 1. **Effectiveness under command.** The measure of every feature is whether it makes the agent's work faster, surer or cheaper, inside the authority the person keeps.
@@ -32,8 +51,9 @@ It turns improvement into a disciplined loop:
 4. **The person's authority.** Spending beyond the mandate, keeping a result, and changing the project are always the person's call, made with the evidence in front of them.
 5. **A guest in the project.** gbench discovers what it can, proposes what it cannot do alone, and never writes into the project or starts its servers on its own. Its state lives outside the project and can be removed in one command, and it runs only while it is useful.
 6. **Honest about what it knows.** Every external interface sits behind an adapter. When one changes or a fact cannot be known reliably, the bench says so in a form the agent can act on, never in a guess.
-7. **Private by default.** Runs, prompts and results stay on the machine. Keys belong to the person, never to the agent's shell. The page is served to this machine only.
+7. **Private by default.** Runs, prompts and results stay on the machine. Keys belong to the person, never to the agent's shell. The page is served on this machine by default; that is a default, not a guard (a local tool, AGENTS.md rule 0d).
 8. **Knowledge with provenance.** Every piece of knowledge traces to the experiment or source it came from, with its evidence, model and date, and expires when they change.
+9. **Collaborative by default.** Any participant on this machine, person or agent, follows any other agent's runs, labs and results live, as they happen; nothing one agent does is hidden from the rest.
 
 ## Scope
 
@@ -51,7 +71,7 @@ Each stage answers one question: what stands between the next team and value?
 1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. _(Released as 0.1.0.)_
 2. **Effortless adoption:** any LangGraph project connects with no setup knowledge, and the bench runs cleanly on the person's machine.
 3. **Real applications:** multi-turn conversations and run configuration, worked as naturally as a single run. This follows adoption immediately, because most production graphs are conversational.
-4. **Rigorous experiments:** the measure of better, significance and the decision record made first-class, across calls and whole graphs.
+4. **Rigorous experiments:** the measure of better, significance and the decision record made first-class, across calls and whole graphs, including a graph built from scratch (cases, labels, rates), first from JOBAPP's cv-editor; the stage order bends to use.
 5. **A bench that learns:** each project keeps a local knowledge base drawn from its own experiments, positive and negative, from research-proven techniques, and from how the person works. The agent draws on it to propose the next experiment. The person confirms what becomes established.
 
 Throughout, releases stay verifiable end to end, and the skill always matches the bench it drives.
