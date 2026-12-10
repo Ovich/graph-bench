@@ -1,0 +1,12 @@
+{
+	"name": "@graph-bench/dev-loop",
+	"type": "module",
+	"private": true,
+	"devDependencies": {
+		"@types/bun": "^1.4.5",
+		"typescript": "^7.0.2"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	}
+}
