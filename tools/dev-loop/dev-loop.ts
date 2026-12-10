@@ -64,7 +64,7 @@ function loop(repo: string, home: string, refArg: string | undefined): void {
 	const shim = join(bin, process.platform === "win32" ? "gbench-dev.cmd" : "gbench-dev");
 	console.log(`${sha.slice(0, 7)} ${subject}  (${ref})`);
 	console.log(shim);
-	console.log(`Use ${shim} instead of npx -y graph-bench@x; run \`${shim} --stop\` once after each update.`);
+	console.log(`Use ${shim} instead of npx -y graph-bench@x; run \`${shim} --stop\` once now and after each update (a dev build and the npm release report the same version, so a running instance of the other one would be joined).`);
 }
 
 if (import.meta.main) {
