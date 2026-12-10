@@ -249,10 +249,16 @@ function plannedVariants(
 		// call-labs#D14: its first send is matched against nothing, the call failed
 		return first === "thinking" ? "thinking" : [{ ...first, checks: true }];
 	}
+	// a lab opened from v:X has v:X itself as its baseline, already sent: its first send is the change alone, named as given
+	if (base === null && sourceParent) {
+		if (!changed)
+			return `nothing changed from v:${sourceParent}: change the lab's files, then resend`;
+		const first = make(lab.name, sourceParent);
+		return first === "thinking" ? "thinking" : [first];
+	}
 	const baseline: PlannedVariant = {
 		name: base ?? lab.name,
 		isNew: base === null,
-		...(base === null && sourceParent ? { parent: sourceParent } : {}),
 		written: parent,
 		changes: [],
 		// a lab with no call to compare to says so on its first send (call-labs#D16)

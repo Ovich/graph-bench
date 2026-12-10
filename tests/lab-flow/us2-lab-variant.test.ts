@@ -29,6 +29,7 @@ for (const example of servedExamples) {
 			: `US2 ${graph}: an edited system file makes a variant`,
 		async () => {
 			expect((await session.gbench("attach", example.url ?? "")).code).toBe(0);
+			expect((await session.gbench("record", "on")).code).toBe(0);
 			const input = await session.inputFile(
 				`us2-${example.lang}.json`,
 				coldTopicInput(`lab us2 ${example.lang}`),
@@ -102,6 +103,35 @@ for (const example of servedExamples) {
 			expect(readFileSync(join(folder, "params.json")).equals(params)).toBe(
 				true,
 			);
+
+			// a lab opened from v:X: v:X is its baseline, so an unchanged resend refuses, and the first send is the change alone
+			const fromVariant = `${name}fv`;
+			const fvFolder = labFolderOf(
+				(await session.gbench("lab", `v:${name}-2`, "--as", fromVariant)).out,
+			);
+			const unchanged = await session.gbench("resend", fromVariant, "--n", "1");
+			expect(unchanged.code).toBe(2);
+			expect(unchanged.out).toContain(`nothing changed from v:${name}-2`);
+			const fvSystem = join(fvFolder, "system[0].system.md");
+			writeFileSync(
+				fvSystem,
+				readFileSync(fvSystem, "utf8").replace(
+					"keep to the topic",
+					"keep strictly to the topic",
+				),
+			);
+			const fvSent = await session.gbench(
+				"resend",
+				fromVariant,
+				"--n",
+				"1",
+				"--why",
+				"stricter rule",
+			);
+			expect(fvSent.code).toBe(0);
+			expect(fvSent.out).toContain(`v:${fromVariant}  from ${name}-2`);
+			expect(fvSent.out).toContain("why: stricter rule");
+			expect(fvSent.out).not.toContain(`v:${fromVariant}-2`);
 			expect((await session.gbench("experiment", "--end")).code).toBe(0);
 		},
 		FLOW_TEST_LIMIT_MS,
