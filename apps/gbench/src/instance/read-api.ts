@@ -24,6 +24,7 @@ import {
 	LIVE_CHECK_INTERVAL_MS,
 	NEWEST_RUNS_SIZE,
 } from "./consts";
+import { runCallsSummaryOf } from "./run-calls-summaries";
 
 interface ReadApiOptions {
 	records: Records;
@@ -45,21 +46,9 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		byBench: run.byBench,
 		startedAt: run.startedAt,
 		endedAt: run.endedAt,
-		...Calls.summary({ records }, run),
 		callsFrom: Calls.from(run),
-		readFromState: Calls.readFromState({ records }, run),
-		...costSummaryOf(records, run),
-		...Calls.stats({ records }, run),
+		...runCallsSummaryOf(records, run),
 	};
-}
-
-/** cost-cache#D19: the run's cost and share read, computed when read. */
-function costSummaryOf(
-	records: Records,
-	run: RunRow,
-): Pick<RunSummary, "cost" | "readShare"> {
-	const cost = Cost.ofRun({ records }, run);
-	return { cost: cost.cost, readShare: cost.readShare };
 }
 
 /** `GET /api/runs/:graphId/:run/client`: `ClientReading`, each out row with its `match` (one-design#D3, #D14). */

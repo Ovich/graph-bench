@@ -1,6 +1,6 @@
 // The price table (cost-cache#D11, #D12): the one shipped in the binary, dated, with the project's own rows from
 // `.graph-bench/prices.json` over it; a model's row found by its id, else by its id without a trailing date.
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DATED_MODEL_ID, PROJECT_PRICES_FILE } from "./consts";
 import shipped from "./price-table.json";
@@ -104,4 +104,14 @@ export function priceTableOf(
 			return models[model] ?? models[model.replace(DATED_MODEL_ID, "")] ?? null;
 		},
 	};
+}
+
+/** The project's price file as it stands, in one string (its mtime and size; empty when there is none): what a priced answer kept from before is checked against. */
+export function projectPricesStampOf(folder: string): string {
+	try {
+		const { mtimeMs, size } = statSync(join(folder, PROJECT_PRICES_FILE));
+		return `${mtimeMs}:${size}`;
+	} catch {
+		return "";
+	}
 }

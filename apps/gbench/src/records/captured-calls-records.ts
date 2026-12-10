@@ -123,6 +123,13 @@ export function capturedCallReadsOf(database: Database) {
 					"SELECT COUNT(*) AS count FROM captured_calls",
 				)
 				.get()?.count ?? 0,
+		/** How many captured calls one LangGraph run has, from the run id's index alone. */
+		countOfRun: (runId: string): number =>
+			database
+				.query<{ count: number }, [string]>(
+					"SELECT COUNT(*) AS count FROM captured_calls WHERE run_id = ?",
+				)
+				.get(runId)?.count ?? 0,
 		fileOffset: (file: string): number => {
 			const stored = database
 				.query<{ value: string }, [string]>(

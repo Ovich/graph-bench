@@ -118,6 +118,21 @@ export function callReadsOf(database: Database) {
 				.get(run.graphId, run.name, n);
 			return row ? recordOf(row) : undefined;
 		},
+		/**
+		 * What changed in the run's calls, as one string, read from the index and the state column alone: the highest
+		 * rowid and the count (a call added or removed), and how many ended (a call completed in place).
+		 */
+		changeStampOf: (run: RunRef): string => {
+			const stamp = database
+				.query<
+					{ last: number | null; held: number; ended: number | null },
+					[string, string]
+				>(
+					"SELECT MAX(rowid) AS last, COUNT(*) AS held, SUM(state = 'ended') AS ended FROM calls WHERE graph_id = ? AND run_name = ?",
+				)
+				.get(run.graphId, run.name);
+			return `${stamp?.last ?? 0}:${stamp?.held ?? 0}:${stamp?.ended ?? 0}`;
+		},
 		/** The run's model calls and tools, counted (calls#D23). */
 		countsOf: (run: RunRef): { calls: number; tools: number } => {
 			const counts = database
