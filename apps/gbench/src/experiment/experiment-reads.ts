@@ -14,6 +14,7 @@ import type {
 import { EXIT } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, TryRecord, VerdictRecord } from "../records";
 import { BRIEF_REPLY_CHARS } from "./consts";
@@ -203,20 +204,6 @@ function blindDetail(
 	};
 }
 
-function valueAt(value: unknown, path: string): unknown {
-	return path
-		.replace(/\[(\d+)\]/g, ".$1")
-		.split(".")
-		.filter(Boolean)
-		.reduce<unknown>(
-			(held, key) =>
-				held && typeof held === "object"
-					? (held as Record<string, unknown>)[key]
-					: undefined,
-			value,
-		);
-}
-
 const cut = (text: string): string =>
 	text.length > BRIEF_REPLY_CHARS
 		? `${text.slice(0, BRIEF_REPLY_CHARS)}… (cut at ${BRIEF_REPLY_CHARS} characters)`
@@ -236,13 +223,12 @@ function replyLines(
 	if (newest.length === 0) return ["  no reply yet"];
 	return newest.flatMap((each: TryRecord) =>
 		paths.map((path) => {
-			const value = valueAt(
-				{ response: each.response, usage: each.usage },
-				path,
-			);
+			const reply = { response: each.response, usage: each.usage };
+			const value = replyValueAt(reply, path);
 			const text =
 				typeof value === "string" ? value : JSON.stringify(value ?? null);
-			return `  v:${variant}/t:${each.n}  ${path}: ${cut(text)}`;
+			const note = value == null ? replyMissNote(reply, path) : undefined;
+			return `  v:${variant}/t:${each.n}  ${path}: ${cut(text)}${note ? ` (${note})` : ""}`;
 		}),
 	);
 }
