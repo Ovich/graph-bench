@@ -116,7 +116,13 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 					gbenchLine("show", `lab:${lab.name}`, "--diff"),
 				]
 			: resendNextLines(context, lab.name).next,
-		{ lab, variants, match },
+		{
+			lab,
+			variants,
+			match,
+			...(index.note ? { note: index.note } : {}),
+			...(index.capture ? { capture: index.capture } : {}),
+		},
 	);
 }
 

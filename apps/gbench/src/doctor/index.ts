@@ -60,6 +60,9 @@ interface DoctorServer {
 	capture?: CaptureState;
 	/** The recorded URL is silent and another loopback host answers it (field-019#D15, US9). */
 	moved?: { recorded: string; answering: string };
+	/** How and when the bench first attached this server, as its record says (field-019#D7); absent before 0.1.9. */
+	attachedAt?: string;
+	attachedBy?: "argument" | "probe" | "attach";
 }
 
 export interface DoctorReport {
@@ -270,6 +273,8 @@ export async function doctor(
 				.map((row) => row.graphId),
 			...(differs ? { instanceSays: recorded.state } : {}),
 			...(movedFindings[index] ? { moved: movedFindings[index] } : {}),
+			...(recorded?.attachedAt ? { attachedAt: recorded.attachedAt } : {}),
+			...(recorded?.attachedBy ? { attachedBy: recorded.attachedBy } : {}),
 			...(finding.kind === "up" && projectConfig
 				? { capture: Capture.stateOf(folder, projectConfig, finding.graphs) }
 				: {}),

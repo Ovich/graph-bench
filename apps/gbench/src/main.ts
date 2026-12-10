@@ -102,6 +102,7 @@ async function doctorAnswer(
 		data: {
 			servers: report.servers,
 			instance: report.instance,
+			newerVersion: report.newerVersion ?? null,
 			langgraphConfig: report.langgraphConfig,
 			keyRedacted: report.keyRedacted?.kind ?? null,
 		},

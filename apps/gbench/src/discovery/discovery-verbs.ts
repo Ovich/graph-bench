@@ -431,6 +431,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	return answerOf(context, "brief", text, next, 0, {
 		servers: withServedFlags(servers),
 		notices,
+		sends: Lab.sendsOf(),
 	});
 };
 
