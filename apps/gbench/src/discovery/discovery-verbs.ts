@@ -168,9 +168,11 @@ function attachAnswer(
 			];
 			const first = firstGraphId(outcome);
 			const next = [
-				...inGraphIdOrder(outcome.refused).map((graph) =>
+				// detach first: attaching again from here would meet the same refusal while its holder answers (field-019#D20)
+				...inGraphIdOrder(outcome.refused).flatMap((graph) => [
+					gbenchLine("detach", graph.graphId),
 					gbenchLine("attach", graph.graphId, url),
-				),
+				]),
 				...(first
 					? [firstRun ?? gbenchLine("show", first), "gbench doctor"]
 					: []),

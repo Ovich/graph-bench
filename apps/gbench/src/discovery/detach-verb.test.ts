@@ -3,8 +3,9 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EXIT } from "@graph-bench/contracts";
 import { Records } from "../records";
-import { detachVerb } from "./discovery-verbs";
+import { attachVerb, detachVerb } from "./discovery-verbs";
 
 function attachedFolder() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-detach-"));
@@ -34,7 +35,7 @@ function attachedFolder() {
 	const context = { folder, clock, authHeader: undefined, records };
 	const detach = (...args: string[]) =>
 		detachVerb(context, { verb: "detach", args, flags: {}, folder });
-	return { records, detach, url };
+	return { records, detach, url, context };
 }
 
 test("detach <graph> removes the graph, then <url> the server, and the run stays readable", async () => {
@@ -56,3 +57,57 @@ test("an unknown target exits 2 with the attached servers as next", async () => 
 	expect(answer.exit).toBe(2);
 	expect(answer.next[0]).toContain("detach");
 });
+
+test("the attach refusal's next: lines, followed in order, end with the graph attached at the new URL (field-019#D20)", async () => {
+	const holder = serveGraphs(4211, ["moved_js"]);
+	const target = serveGraphs(4212, ["moved_js"]);
+	const { records, detach, context } = attachedFolder();
+	try {
+		const attach = (...args: string[]) =>
+			attachVerb(context, {
+				verb: "attach",
+				args,
+				flags: {},
+				folder: context.folder,
+			});
+		const from = `http://127.0.0.1:${holder.port}`;
+		const to = `http://127.0.0.1:${target.port}`;
+		await attach(from);
+		const refused = await attach("moved_js", to);
+		expect(refused.exit).toBe(EXIT.refused);
+		expect(refused.text).toContain(
+			`moved_js: not attached, already attached from ${from}`,
+		);
+		expect(refused.next.slice(0, 2)).toEqual([
+			"gbench detach moved_js",
+			`gbench attach moved_js ${to}`,
+		]);
+		expect((await detach("moved_js")).exit).toBe(0);
+		expect((await attach("moved_js", to)).exit).toBe(0);
+		expect(
+			records.graphs.list().find((row) => row.graphId === "moved_js")?.url,
+		).toBe(to);
+		expect(records.servers.list().map((row) => row.url)).not.toContain(from);
+	} finally {
+		holder.stop(true);
+		target.stop(true);
+	}
+});
+
+function serveGraphs(port: number, graphIds: string[]) {
+	return Bun.serve({
+		hostname: "127.0.0.1",
+		port,
+		fetch(request) {
+			const path = new URL(request.url).pathname;
+			if (path === "/ok") return Response.json({ ok: true });
+			if (path === "/info")
+				return Response.json({ langgraph_js_version: "0.0.0" });
+			if (path === "/assistants/search")
+				return Response.json(
+					graphIds.map((id) => ({ graph_id: id, assistant_id: `a-${id}` })),
+				);
+			return new Response("no", { status: 404 });
+		},
+	});
+}
