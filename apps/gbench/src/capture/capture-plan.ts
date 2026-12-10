@@ -44,6 +44,12 @@ export interface PlanSources {
 
 type ServerEnv = { file: string } | { inline: true };
 
+/** The server's env file, when it is a file (the restart lines read its `NODE_OPTIONS`); undefined for `env` as an object. */
+export function serverEnvFileOf(config: ProjectConfig): string | undefined {
+	const target = serverEnvOf(config);
+	return "file" in target ? target.file : undefined;
+}
+
 /** The server's env file: `langgraph.json`'s `env`, or `.env` beside it; `env` as an object holds the variables itself. */
 function serverEnvOf(config: ProjectConfig): ServerEnv {
 	if (typeof config.env === "string")

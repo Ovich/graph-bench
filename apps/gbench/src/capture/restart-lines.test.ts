@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ProjectConfig } from "../project";
 import { restartLines } from "./restart-lines";
 
@@ -47,5 +50,32 @@ describe("capture on: the restart, one line per shell", () => {
 		expect(lines).not.toContain("NODE_OPTIONS");
 		expect(lines).toContain("GBENCH_CAPTURE_DIR");
 		expect(lines).toContain("langgraph dev --no-browser --port 2024");
+	});
+
+	test("NODE_OPTIONS keeps the project's own flags, from its env file and from the shell, in every shell's line", () => {
+		const folder = mkdtempSync(join(tmpdir(), "gbench-restart-"));
+		writeFileSync(
+			join(folder, ".env"),
+			'NODE_OPTIONS="--import=../../apps/api/dev/text-import.mjs --import file:///C:/home/.graph-bench/capture/0.1.9/node/capture.mjs"\n',
+		);
+		const [, powershell, cmd, bash] = restartLines(
+			configOf("js", folder),
+			sources,
+			{ nodeOptionsNow: "--max-old-space-size=4096" },
+		);
+		for (const line of [powershell, cmd, bash]) {
+			expect(line).toContain("--import=../../apps/api/dev/text-import.mjs");
+			expect(line).toContain("--max-old-space-size=4096");
+			expect(line).toContain('--import "file:///C:/home/.graph-bench/capture/0.1.9/node/capture.mjs"');
+			// our flag once, never twice
+			expect(line?.split("capture.mjs").length).toBe(2);
+		}
+	});
+
+	test("a port still held by an earlier server is named first, by pid and command, and nothing is stopped", () => {
+		const lines = restartLines(configOf("js", "C:/app"), sources, {
+			holders: [{ port: 2024, pid: 15376, command: "langgraphjs dev …" }],
+		});
+		expect(lines[0]).toBe("  stop pid 15376 (langgraphjs dev …) first; it holds :2024");
 	});
 });
