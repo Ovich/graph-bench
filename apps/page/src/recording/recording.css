@@ -54,20 +54,26 @@
 		animation: none;
 	}
 }
-.recbtn {
+.rectog {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
 	border: 1px solid var(--line2);
 	background: var(--bg);
-	color: var(--ink);
-	border-radius: 5px;
-	padding: 1px 8px;
+	color: inherit;
+	border-radius: 12px;
+	padding: 1px 9px 1px 7px;
 	font: inherit;
 	cursor: pointer;
 }
-.recbtn:not(.stop) {
+.rectog:enabled:hover {
+	border-color: #e5484d;
+}
+.rectog.on {
 	color: #e5484d;
 	border-color: #e5484d;
 }
-.recbtn:disabled {
+.rectog:disabled {
 	opacity: 0.6;
 	cursor: default;
 }
