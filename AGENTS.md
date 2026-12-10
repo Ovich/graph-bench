@@ -36,6 +36,7 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
    | the theme                                                   | —                  | `theme/`         |
    | names no product concept                                    | `lib/`             | `lib/`           |
    | the dev loop (`tools/dev-field/`, top level, never shipped) | —                  | —                |
+   | the dev loop on a git ref (`tools/dev-loop/`, never shipped) | —                  | —                |
 
 2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, stream) and `packages/anthropic` in Anthropic's (Messages API, message, usage), naming nothing of graph-bench's surfaces; `packages/anthropic` imports nothing of the workspace; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.
 3. **MUST NOT couple graph-bench to the project it attaches to: nothing in the workspace imports `examples/`, and the examples import nothing of the repository.** graph-bench attaches by URL and the Agent Server's API and streams, as LangGraph Studio does; an example that leans on our code proves nothing about a stranger's project.

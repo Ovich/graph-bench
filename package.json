@@ -14,6 +14,7 @@
 		"test": "bun test",
 		"typecheck": "bun run --filter '*' typecheck",
 		"dev:field": "bun tools/dev-field/dev.ts",
+		"dev:loop": "bun tools/dev-loop/dev-loop.ts",
 		"lint": "biome check .",
 		"pack:npm": "bun release/npm/pack.ts",
 		"prove:npm": "bun release/npm/prove.ts"
