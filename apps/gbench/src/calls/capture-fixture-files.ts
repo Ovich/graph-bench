@@ -32,6 +32,8 @@ export function callLines(
 		request?: string;
 		/** The response's `content-type`, the API's stream when none. */
 		contentType?: string;
+		/** The response's status, 200 when none. */
+		status?: number;
 	} = {},
 ): string[] {
 	const id = `${pid}-${n}`;
@@ -61,7 +63,7 @@ export function callLines(
 			t: at + 5,
 			pid,
 			id,
-			status: 200,
+			status: options.status ?? 200,
 			response_headers: {
 				"content-type": options.contentType ?? "text/event-stream",
 			},

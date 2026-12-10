@@ -125,17 +125,26 @@ function failureOf(
 	call: CapturedCallRecord,
 	derived: Derived,
 ): string | undefined {
-	if (derived.error) return derived.error;
+	if (derived.error)
+		return call.status !== undefined && call.status >= 400
+			? `${call.status} ${derived.error}`
+			: derived.error;
 	if (call.status !== undefined && call.status >= 400)
 		return `the API answered ${call.status}`;
 	return call.error;
 }
 
-function overlayOf(base: CallRecord, derived: Derived): CallRecord {
+function overlayOf(
+	base: CallRecord,
+	derived: Derived,
+	failure: string | undefined,
+): CallRecord {
 	const { request } = derived;
 	const params = (isFields(base.params) ? base.params : {}) as Fields;
 	return {
 		...base,
+		// the API's own words win over the stream's "the run failed": the capture holds the error body
+		...(failure ? { state: "failed" as const, error: failure } : {}),
 		...(request?.model ? { model: request.model } : {}),
 		params: {
 			...params,
@@ -241,7 +250,7 @@ export function readCallsOf(
 		if (!captured) return { record, joined: "not captured" };
 		const derived = derivedOf(captured.last);
 		return {
-			record: overlayOf(record, derived),
+			record: overlayOf(record, derived, failureOf(captured.last, derived)),
 			joined: "captured",
 			captured,
 			request: derived.request,
@@ -268,4 +277,17 @@ export function readCallsOf(
 			};
 		}),
 	];
+}
+
+/** The API's own error for the run's first failed call that the capture explains (`400 invalid_request_error: …`), else undefined. */
+export function apiErrorOf(
+	records: Records,
+	run: { graphId: string; name: string },
+): string | undefined {
+	for (const call of readCallsOf(records, run)) {
+		if (!call.captured || call.record.state !== "failed") continue;
+		const derived = derivedOf(call.captured.last);
+		if (derived.error) return failureOf(call.captured.last, derived);
+	}
+	return undefined;
 }
