@@ -315,7 +315,10 @@ export function runDetailResponse(
 		tasks: records.tasks.list(run),
 		checkpoints: records.checkpoints.list(run),
 		interrupt: run.interrupt,
-		error: run.error,
+		error:
+			run.status === "error"
+				? (Calls.apiError(records, run) ?? run.error)
+				: run.error,
 		values: run.values,
 		worktree: run.worktree,
 		commit: run.commit,

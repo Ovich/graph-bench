@@ -28,7 +28,7 @@ import {
 } from "./capture-purge";
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
-import { readCallsOf } from "./read-calls";
+import { apiErrorOf, readCallsOf } from "./read-calls";
 import { type RunStats, runStatsOf } from "./run-stats";
 import { callsFromState } from "./state-calls";
 
@@ -117,6 +117,8 @@ export const Calls = {
 	},
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,
+	/** The API's error that explains a failed run, from its first failed captured call (`400 type: message`). */
+	apiError: apiErrorOf,
 	follow,
 	fromState: (context: CallsContext, run: CallsRun, server: ServerConnection) =>
 		callsFromState(context, run, server),

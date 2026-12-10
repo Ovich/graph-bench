@@ -208,7 +208,7 @@ function waitAnswer(
 			next: [gbenchLine("show", address), ...cache.next],
 		}),
 		error: () => ({
-			text: `${address}  error: ${row?.error ?? "failed"}${ran}`,
+			text: `${address}  error: ${Calls.apiError(context.records, run) ?? row?.error ?? "failed"}${ran}`,
 			next: [gbenchLine("show", address), ...cache.next],
 		}),
 		interrupted: () => {

@@ -332,6 +332,16 @@ function wholeValueNext(
 			);
 }
 
+/** The run's error line: the API's own error when a failed call's capture explains it, else what the server said. */
+function runErrorOf(
+	records: Records,
+	run: { graphId: string; name: string },
+	row: RunRow,
+): string | undefined {
+	if (row.status !== "error" && !row.error) return undefined;
+	return Calls.apiError(records, run) ?? row.error;
+}
+
 function runAnswer(
 	runs: FolderRuns,
 	context: InstanceContext,
@@ -365,7 +375,9 @@ function runAnswer(
 					`${interruptWords(row.interrupt)}${row.interrupt.payload === undefined ? "" : `: ${JSON.stringify(row.interrupt.payload)}`}`,
 				]
 			: []),
-		...(row.error ? [`error: ${row.error}`] : []),
+		...(runErrorOf(runs.records, run, row)
+			? [`error: ${runErrorOf(runs.records, run, row)}`]
+			: []),
 	];
 	if (flags.checkpoints)
 		lines.push(
