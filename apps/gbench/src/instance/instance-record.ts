@@ -17,7 +17,7 @@ import { restrictToOwner } from "../lib/owner-only-access";
 export interface InstanceRecord {
 	folder: string;
 	port: number;
-	/** The secret the CLI shows its instance to mint a link or stop it; never a page's token. */
+	/** The secret the CLI shows its instance to post a verb or stop it (functional, not a page's guard: rule 0d). */
 	secret: string;
 	/** Null once stopped: the port stays recorded, so it is the same at the next start. */
 	pid: number | null;

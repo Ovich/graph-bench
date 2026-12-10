@@ -41,9 +41,9 @@ for (const [graphId, url] of examples) {
 			);
 			expect(ran.exit).toBe(6);
 			const opened = JSON.parse(gbench("--json").out) as {
-				data: { link: string };
+				data: { url: string };
 			};
-			await page.goto(opened.data.link);
+			await page.goto(opened.data.url);
 			await page.getByTestId(`sidebar-graph-${graphId}`).click();
 			await expect(page.getByTestId("graph-picture")).toBeVisible();
 			await expect(page.locator('[data-node="draft"]')).toBeVisible();

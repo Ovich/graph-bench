@@ -5,7 +5,7 @@ description: Use whenever graph-bench must run outside its own tests, to judge, 
 
 # Run graph-bench
 
-Everything happens in one scratch folder of the run's own, `S` (`$TEMP/gbv-<stamp>`), never in the person's folders. A second run, even the same day, takes a new `S`: nothing is reused, so the instance, its port and its token start clean. In a paired walk the two verifiers share one `S`, made by the CLI verifier, which runs every step below; the GUI verifier only opens the link.
+Everything happens in one scratch folder of the run's own, `S` (`$TEMP/gbv-<stamp>`), never in the person's folders. A second run, even the same day, takes a new `S`: nothing is reused, so the instance and its port start clean. In a paired walk the two verifiers share one `S`, made by the CLI verifier, which runs every step below; the GUI verifier only opens the page.
 
 ## 1. Build
 
@@ -297,14 +297,14 @@ A story skipped is not a pass. The page's experiments e2e on `research_js` runs 
 In an empty folder `$S/project`, outside any repository: `gbench`. It returns in under 0.5 s, the instance left running detached (sprint 1 D26), and prints:
 
 ```
-page http://127.0.0.1:<port>/?t=<token>
+page http://localhost:<port>/
 instance port <port>
 next: gbench doctor
 ```
 
-`(joined)` ends the `page` line when an instance was already running. The port is one of 47100–47599, not necessarily the first; the record is `$S/home/.graph-bench/instances/<hash>.json` (`folder`, `port`, `secret`, `pid`, `startedAt`: `pid` is the instance's process). Each `gbench` prints a fresh link; a link opens one session, so a script that opens one (the GUI's `frame-shots.mjs`) spends it: run `gbench` again for the next.
+`(joined)` ends the `page` line when an instance was already running. The port is one of 47100–47599, not necessarily the first; the record is `$S/home/.graph-bench/instances/<hash>.json` (`folder`, `port`, `secret`, `pid`, `startedAt`: `pid` is the instance's process). Each `gbench` prints the same plain address (index#1242 A): open it as often as needed.
 
-From sprint 2 (D11, D23): after the link the bare `gbench [<url>]` briefs (the graphs and their state, runs other clients started and threads interrupted since the last brief, what can't be reached; `next:` the first fix), and at the instance's start it tries each graph's known URL, none known: `localhost:2024`. **So a JS example up on 2024 is attached by the first bare `gbench`**: a step that must see nothing attached runs before the servers start. **Every verifier and builder instance runs with a home whose attach is pinned to its own example URL (`gbench attach <url>`) before its first bare `gbench`**: a fresh instance otherwise auto-attaches whatever answers on `localhost:2024` (the intended connect behaviour, a hazard on this machine only). Every verb but `doctor` and `--stop` starts the instance when none runs and says so in one line (`bench started on 127.0.0.1:<port>; the page: gbench`). The records are `$S/home/.graph-bench/projects/<records-id>/records.sqlite` (folder 0700, file 0600, WAL; D10), one per folder: their modes are checked, their content read only through the verbs.
+From sprint 2 (D11, D23): after the page address the bare `gbench [<url>]` briefs (the graphs and their state, runs other clients started and threads interrupted since the last brief, what can't be reached; `next:` the first fix), and at the instance's start it tries each graph's known URL, none known: `localhost:2024`. **So a JS example up on 2024 is attached by the first bare `gbench`**: a step that must see nothing attached runs before the servers start. **Every verifier and builder instance runs with a home whose attach is pinned to its own example URL (`gbench attach <url>`) before its first bare `gbench`**: a fresh instance otherwise auto-attaches whatever answers on `localhost:2024` (the intended connect behaviour, a hazard on this machine only). Every verb but `doctor` and `--stop` starts the instance when none runs and says so in one line (`bench started on 127.0.0.1:<port>; the page: http://localhost:<port>/`). The records are `$S/home/.graph-bench/projects/<records-id>/records.sqlite` (folder 0700, file 0600, WAL; D10), one per folder: their modes are checked, their content read only through the verbs.
 
 **From sprint 5 the instance is also the bench's client** (D10): it sends from its own process with the `GBENCH_ANTHROPIC_BASE_URL` and `GBENCH_ANTHROPIC_API_KEY` of the shell that started it (§2), never stored or printed. One started from a shell without them (a check that unset them, a shell without the head) is stopped (`gbench --stop`) and started again from one with them before any `resend`. Every `resend` that prints tries adds as many lines at the tap, each `key` `placeholder`: none added means the client went elsewhere, and the walk stops there, filed (a blocker until known: the placeholder is no key, so nothing leaked, but no send can be judged).
 

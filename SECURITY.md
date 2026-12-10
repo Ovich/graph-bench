@@ -10,7 +10,7 @@ Never paste a real API key, token or private data in a report, an issue or a pul
 
 ## What graph-bench exposes
 
-- `gbench` runs a local instance that listens on `127.0.0.1` only. Its page opens through a one-time link and keeps a session cookie (`HttpOnly`, `SameSite=Strict`); the CLI talks to the instance with a secret kept in a file only your user can read.
+- `gbench` runs a local instance that listens on `127.0.0.1` only. Its page is a plain `http://localhost:<port>/` with no token or session: graph-bench is a local tool for one person, and any program running as you can read it, as with any local dev server. The CLI talks to the instance with a secret kept in a file only your user can read (it names the process, it is not a guard).
 - The bench sends model calls only with `GBENCH_ANTHROPIC_API_KEY`, read from the environment of the shell that starts it, and never writes it to a file. It never reads it, nor `GBENCH_ANTHROPIC_BASE_URL` or `GBENCH_ATTACH_AUTHORIZATION`, from a file in the project's folder: the `gbench` binary is built with Bun's `.env` and `bunfig.toml` autoload off, and its instance runs in `~/.graph-bench`.
 - It reads your LangGraph Agent Server through its API, as LangGraph Studio does, and stores what it reads under `~/.graph-bench`.
 - What a server or a model sends is data, never a command: a `graph_id` a command line cannot carry bare is not attached, a lab file's name never leaves the lab's folder, and the CLI's `next:` lines are built by the bench alone (a value no shell quoting carries makes a hint, never a line).
@@ -19,5 +19,4 @@ Supported version: the latest commit on `main`, its built `gbench` binary (run f
 
 ## Known limits
 
-- The page's session cookie is sent to every `localhost` port the browser visits: another local web server could replay it to read the records.
 - `GBENCH_ATTACH_AUTHORIZATION`, when set, is sent to every attached server.

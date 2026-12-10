@@ -10,8 +10,7 @@ export interface BenchConnection {
 
 export type StatePollOutcome =
 	| { kind: "answered"; state: InstanceState }
-	| { kind: "unreachable" }
-	| { kind: "session-ended" };
+	| { kind: "unreachable" };
 
 export const POLL_INTERVAL_MS = 2_000;
 export const POLL_TIMEOUT_MS = 4_000;
@@ -40,8 +39,6 @@ export function connectionAfter(
 				missed,
 			};
 		}
-		case "session-ended":
-			return previous;
 	}
 }
 
@@ -50,7 +47,6 @@ export async function pollInstanceState(): Promise<StatePollOutcome> {
 		const response = await fetch("/api/state", {
 			signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
 		});
-		if (response.status === 401) return { kind: "session-ended" };
 		if (!response.ok) return { kind: "unreachable" };
 		return {
 			kind: "answered",

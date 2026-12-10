@@ -166,10 +166,10 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		});
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
-			data: { link: string };
+			data: { url: string };
 		};
 		await standInForTheReadApi(page);
-		await page.goto(opened.data.link);
+		await page.goto(opened.data.url);
 		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
 		await page.getByTestId("tool-tab-calls").click();
 		await expect(page.getByTestId("run-calls")).toHaveText("3");
@@ -236,10 +236,10 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 		page.evaluate(() => JSON.parse(decodeURIComponent(location.hash.slice(1))));
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
-			data: { link: string };
+			data: { url: string };
 		};
 		await standInForTheReadApi(page, [newestAct]);
-		await page.goto(opened.data.link);
+		await page.goto(opened.data.url);
 		await expect(page.getByTestId("graph-name")).toHaveText(JUMP_GRAPH);
 		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
 		await page.getByTestId("tool-tab-cost").click();

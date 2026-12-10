@@ -139,8 +139,8 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 				encoding: "utf8",
 				timeout: 30_000,
 			}).stdout,
-		) as { data: { link: string } };
-		await page.goto(link.data.link);
+		) as { data: { url: string } };
+		await page.goto(link.data.url);
 		await expect(page.getByTestId("experiments-count")).toHaveText("1");
 		await page.getByTestId("experiments-entry").click();
 		await expect(page.getByTestId("experiment-picker")).toContainText(question);

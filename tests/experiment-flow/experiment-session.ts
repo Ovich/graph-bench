@@ -30,27 +30,17 @@ export async function writeCallLab(
 }
 
 /**
- * The page's own session on the folder's instance (grounding#D20): the one-time link the bare `gbench` prints,
- * opened once for its cookie; `press` posts the page's Pause or Continue with the page's Host and Origin (D23).
+ * The page's Pause and Continue on the folder's instance (experiments#D23): the plain page address the bare `gbench`
+ * prints, and a plain POST, as the page itself sends it (index#1242 A).
  */
 export async function pageSessionOf(session: ReturnType<typeof labSession>) {
 	const brief = await session.gbench();
-	const link = brief.out.match(/^page (\S+)/m)?.[1];
-	if (!link) throw new Error(`no page link in the brief: ${brief.out}`);
-	const origin = new URL(link).origin;
-	const opened = await fetch(link, {
-		redirect: "manual",
-		headers: { accept: "text/html" },
-	});
-	const cookie = opened.headers.get("set-cookie")?.split(";")[0];
-	if (!cookie)
-		throw new Error(`the page link gave no session (${opened.status})`);
+	const url = brief.out.match(/^page (\S+)/m)?.[1];
+	if (!url) throw new Error(`no page address in the brief: ${brief.out}`);
+	const origin = new URL(url).origin;
 	return {
 		press: (control: "pause" | "continue") =>
-			fetch(`${origin}/api/experiment/${control}`, {
-				method: "POST",
-				headers: { cookie, origin },
-			}),
+			fetch(`${origin}/api/experiment/${control}`, { method: "POST" }),
 	};
 }
 

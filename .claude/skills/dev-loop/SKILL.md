@@ -9,7 +9,7 @@ The bench from live source on a git ref (`tools/dev-loop/`, `docs/dev-loop.md`).
 
 1. Run `bun run dev:loop [<ref>]` and read its three lines: the sha and subject, the shim path, the line for the client.
 2. Send the client agent the printed line by cross-session message: the shim path instead of `npx -y graph-bench@x`, and `<shim> --stop` once now (dev and npm report the same version, so the other one's running instance would be joined) and after each update. Find the client with ListAgents. Never touch the client's folder.
-3. Tell the person, in one message: the sha being run, that the client is switching, and the page. Ask the client for the page link its `gbench-dev` prints and pass it on; the person (or a watched-browser agent) opens it in a browser only, never with curl. From 0.1.10 the page is a plain `http://localhost:<port>/`, given directly.
+3. Tell the person, in one message: the sha being run, that the client is switching, and the page: the plain `http://localhost:<port>/` the client's `gbench-dev` prints, the same on every start; it can be bookmarked.
 4. After each merge to main, run `bun run dev:loop` again, tell the client to `--stop` once, and tell the person what changed (the printed log).
 
 Doing the work in dev mode:
@@ -17,7 +17,7 @@ Doing the work in dev mode:
 - The work is done by **forks** of this session (Agent tool, `subagent_type: fork`), one per slice or fix, each in its own worktree on its own branch, with a PR to `main`. The session does not build itself; it stays light to decide, merge and talk.
 - Before a slice's build is sent, a fork writes its spec as an aiview `module` document: modules, an architecture diagram, sequence diagrams, interfaces as signatures, tests, and a stop rule if it cannot stay small. The person reads it; the build fork is sent only after that.
 - A slice with a screen follows its prototype (AGENTS.md rule 0c); a fork updates the prototype first if the design changes.
-- When a fork reports: merge its PR, rerun `bun run dev:loop`, tell the client to `--stop` once, and tell the person what changed with the page link.
+- When a fork reports: merge its PR, rerun `bun run dev:loop`, tell the client to `--stop` once, and tell the person what changed; the page address stays the same.
 - Feedback from the person or the client goes to the next fork, or back to the same one, as a fix in the same loop. An npm release happens only when the person says a set is good.
 
 Boundaries:

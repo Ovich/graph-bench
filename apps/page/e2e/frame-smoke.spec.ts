@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// One navigation only: GB_BASE_URL may be the instance's one-time link, which a second visit spends.
+// GB_BASE_URL is the bench's plain page address (index#1242 A).
 const baseUrl = process.env.GB_BASE_URL;
 
 test("the frame renders in both themes, shows the empty state, and says when the bench stops", async ({

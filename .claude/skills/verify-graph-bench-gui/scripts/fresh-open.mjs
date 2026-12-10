@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // fresh-open.mjs <url> <png> [--width 1600] [--scheme light|dark]
 // Opens <url> once in a fresh Chromium context (no cookie, no storage): the skeptic's
-// "same link in a fresh context" and "the bare address with no session". Prints one JSON
+// "same address in a fresh context". Prints one JSON
 // line: the status, the final URL, the page's text, the console errors; saves a screenshot.
 // Its own Chromium, headed with HEADED=1; never the watched browser (CDP 9222) nor an MCP browser.
 // Run from the repository root after `bun install` (Playwright resolved from there).

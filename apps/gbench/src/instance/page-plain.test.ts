@@ -1,0 +1,54 @@
+// The bench's page is plain (index#1242 A, rule 0d): `/`, a deep path and the read API answer with no token, cookie or
+// session; no route is left that refuses for want of one.
+import { afterAll, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Records } from "../records";
+import { pageUrlOf } from ".";
+import { servePage } from "./page-server";
+
+const scratchHome = mkdtempSync(join(tmpdir(), "gbench-plain-"));
+const port = 4423;
+const origin = `http://localhost:${port}`;
+const records = Records.open(import.meta.dir, {
+	home: scratchHome,
+	clock: () => new Date(),
+});
+const server = servePage({
+	folder: import.meta.dir,
+	port,
+	secret: "test-secret",
+	verbContext: {
+		folder: import.meta.dir,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+	},
+	onStopAsked: () => {},
+});
+afterAll(() => server.stop(true));
+
+test("the page's address is a plain localhost URL on the bench's port", () => {
+	expect(pageUrlOf({ port })).toBe(`${origin}/`);
+});
+
+test("`/` and a deep path serve the page, with no token, cookie or session", async () => {
+	for (const path of ["/", "/calls/application/turn%205/0001"]) {
+		const response = await fetch(`${origin}${path}`);
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type") ?? "").toContain("text/html");
+		expect(response.headers.get("set-cookie")).toBeNull();
+	}
+});
+
+test("the read API answers with no cookie, from any Host", async () => {
+	expect((await fetch(`${origin}/api/state`)).status).toBe(200);
+	expect((await fetch(`http://127.0.0.1:${port}/api/state`)).status).toBe(200);
+	expect((await fetch(`${origin}/api/nothing-here`)).status).toBe(404);
+});
+
+test("no link route is left", async () => {
+	const minted = await fetch(`${origin}/_instance/link`, { method: "POST" });
+	expect(minted.status).toBe(404);
+});

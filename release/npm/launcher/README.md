@@ -66,7 +66,7 @@ What the bench can read and what could go wrong, plainly.
 - **What the hook can see.** Inside your server's process it sees every model call in full, request and response, and whatever your code puts in them: user messages, customer data, secrets pasted into a prompt. It writes the bodies as they are and the headers by allowlist. A hook is code running in your server: read it (it is two short files), keep it to development, and turn it off with `gbench capture off`.
 - **Captured prompts enter an agent's context.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
 - **Local files.** The records and captures are readable by your user only (mode `0700`/`0600` on POSIX; on Windows, your profile's own access rules). Anything else running as you can read them.
-- **The page and the instance.** They listen on `127.0.0.1` only; the page opens through a one-time link and a session cookie; see [SECURITY.md](SECURITY.md) for the known limits and how to report a vulnerability privately.
+- **The page and the instance.** They listen on `127.0.0.1` only; the page is a plain `http://localhost:<port>/`, with no token or session (a local tool); see [SECURITY.md](SECURITY.md) for the known limits and how to report a vulnerability privately.
 
 graph-bench is an independent project, not affiliated with or endorsed by LangChain, Inc. or Anthropic.
 

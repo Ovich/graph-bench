@@ -45,14 +45,14 @@ jobs:
           bun run build
           cp dist/gbench "$RUNNER_TEMP/gbench"
       - run: bunx playwright install --with-deps chromium
-      - name: start gbench in a scratch folder and read its one-time link
+      - name: start gbench in a scratch folder and read its page address
         run: |
           mkdir -p "$RUNNER_TEMP/scratch" && cd "$RUNNER_TEMP/scratch"
           timeout 30 "$RUNNER_TEMP/gbench" > gbench.out 2>&1 || { cat gbench.out; echo "::error::gbench did not start within 30 s"; exit 1; }
           cat gbench.out
-          link=$(grep -oE 'https?://[^ ]+' gbench.out | head -1)
-          [ -n "$link" ] || { echo "::error::gbench printed no page link"; exit 1; }
-          echo "GB_BASE_URL=$link" >> "$GITHUB_ENV"
+          url=$(grep -oE 'https?://[^ ]+' gbench.out | head -1)
+          [ -n "$url" ] || { echo "::error::gbench printed no page address"; exit 1; }
+          echo "GB_BASE_URL=$url" >> "$GITHUB_ENV"
       - name: Playwright smoke
         run: timeout 300 bunx playwright test --reporter=list
       - name: stop gbench
