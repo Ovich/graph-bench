@@ -37,7 +37,7 @@ test("a server recorded at 127.0.0.1 that answers on [::1] only is moved, with t
 		info: connected.info,
 		graphs: await connected.graphs(),
 	};
-	const moved = await movedOf(finding, {});
+	const moved = await movedOf(finding, {}, ["agent_js"]);
 	// `localhost` is tried before the literal hosts and resolves to [::1] here: the host that answered is named as it answered
 	expect(moved?.recorded).toBe(recorded);
 	expect(moved?.answering).toMatch(/^http:\/\/(localhost|\[::1\]):4210$/);

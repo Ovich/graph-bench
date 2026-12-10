@@ -12,26 +12,26 @@ function scratchAgentServer(
 	graphIds: string[],
 	hostname = "127.0.0.1",
 ) {
-	scratchServers.push(
-		Bun.serve({
-			hostname,
-			port,
-			fetch(request) {
-				const path = new URL(request.url).pathname;
-				if (path === "/ok") return Response.json({ ok: true });
-				if (path === "/info")
-					return Response.json({ langgraph_js_version: "0.0.0" });
-				if (path === "/assistants/search")
-					return Response.json(
-						graphIds.map((graphId) => ({
-							graph_id: graphId,
-							assistant_id: `assistant-${graphId}`,
-						})),
-					);
-				return new Response("not found", { status: 404 });
-			},
-		}),
-	);
+	const server = Bun.serve({
+		hostname,
+		port,
+		fetch(request) {
+			const path = new URL(request.url).pathname;
+			if (path === "/ok") return Response.json({ ok: true });
+			if (path === "/info")
+				return Response.json({ langgraph_js_version: "0.0.0" });
+			if (path === "/assistants/search")
+				return Response.json(
+					graphIds.map((graphId) => ({
+						graph_id: graphId,
+						assistant_id: `assistant-${graphId}`,
+					})),
+				);
+			return new Response("not found", { status: 404 });
+		},
+	});
+	scratchServers.push(server);
+	return server;
 }
 
 function recordsInMemory(): DiscoveryRecords {
@@ -127,11 +127,12 @@ test("an attach whose every graph is refused records no server (v2-F3)", async (
 });
 
 test("a server a re-point leaves with no attached graph is no longer kept (v4-F2)", async () => {
-	scratchAgentServer(4197, ["moving_js"]);
+	const left = scratchAgentServer(4197, ["moving_js"]);
 	scratchAgentServer(4198, ["moving_js"]);
 	const records = recordsInMemory();
 	const discovery = new AttachedServers(records, {}, () => 0);
 	await discovery.attach("http://127.0.0.1:4197", "attach");
+	left.stop(true);
 	await discovery.repoint("moving_js", "http://127.0.0.1:4198");
 	expect(records.servers.list().map((server) => server.url)).toEqual([
 		"http://127.0.0.1:4198",
@@ -140,11 +141,12 @@ test("a server a re-point leaves with no attached graph is no longer kept (v4-F2
 });
 
 test("a server whose remaining graphs are all gone is dropped when a re-point leaves it (field-019#D16)", async () => {
-	scratchAgentServer(4200, ["kept_js", "gone_js"]);
+	const left = scratchAgentServer(4200, ["kept_js", "gone_js"]);
 	scratchAgentServer(4201, ["kept_js"]);
 	const records = recordsInMemory();
 	const discovery = new AttachedServers(records, {}, () => 0);
 	await discovery.attach("http://127.0.0.1:4200", "attach");
+	left.stop(true);
 	const gone = records.graphs.list().find((row) => row.graphId === "gone_js");
 	if (gone) records.graphs.upsert({ ...gone, state: "gone" });
 	await discovery.repoint("kept_js", "http://127.0.0.1:4201");
@@ -201,4 +203,101 @@ test("the watch re-points a literal 127.0.0.1 attachment to [::1] when it serves
 	expect(urlOf("differs_js")).toBe("http://127.0.0.1:4204");
 	expect(urlOf("typed_js")).toBe("http://localhost:4203");
 	expect(texts).toContain("moved_js: moved to http://[::1]:4203");
+});
+
+test("attach <graph> <url> is refused with D7's words while the graph's own URL answers and serves it, and moves when it is silent (field-019#D20 (3))", async () => {
+	const left = scratchAgentServer(4205, ["stay_js"]);
+	scratchAgentServer(4206, ["stay_js"]);
+	const records = recordsInMemory();
+	const discovery = new AttachedServers(records, {}, () => 0);
+	await discovery.attach("http://127.0.0.1:4205", "attach");
+	const refused = await discovery.repoint("stay_js", "http://127.0.0.1:4206");
+	expect(refused).toMatchObject({
+		kind: "attached",
+		attached: [],
+		refused: [{ graphId: "stay_js", attachedFrom: "http://127.0.0.1:4205" }],
+	});
+	expect(records.graphs.list().map((row) => row.url)).toEqual([
+		"http://127.0.0.1:4205",
+	]);
+	expect(records.servers.list().map((row) => row.url)).toEqual([
+		"http://127.0.0.1:4205",
+	]);
+	left.stop(true);
+	const moved = await discovery.repoint("stay_js", "http://127.0.0.1:4206");
+	expect(moved).toMatchObject({ kind: "attached" });
+	expect(records.graphs.list().map((row) => row.url)).toEqual([
+		"http://127.0.0.1:4206",
+	]);
+});
+
+test("a server whose graphs are all gone is dropped with them wherever servers are read (field-019#D20 (1))", () => {
+	const records = recordsInMemory();
+	const gone = "http://[::1]:4207";
+	records.servers.upsert({ url: gone, language: "js", state: "cant-reach" });
+	for (const graphId of ["a_js", "b_js"])
+		records.graphs.upsert({
+			graphId,
+			url: gone,
+			language: "js",
+			state: "gone",
+		});
+	const kept = "http://127.0.0.1:4207";
+	records.servers.upsert({ url: kept, language: "js", state: "up" });
+	records.graphs.upsert({
+		graphId: "c_js",
+		url: kept,
+		language: "js",
+		state: "up",
+	});
+	const discovery = new AttachedServers(records, {}, () => 0);
+	expect(discovery.serverUrls()).toEqual([kept]);
+	expect(records.servers.list().map((row) => row.url)).toEqual([kept]);
+	expect(records.graphs.list().map((row) => row.graphId)).toEqual(["c_js"]);
+});
+
+test("the watch never re-points a server onto a row that is not its own, nor one with no graph (field-019#D20 (3))", async () => {
+	scratchAgentServer(4208, ["own_js", "other_js"], "::1");
+	const records = recordsInMemory();
+	const v4 = "http://127.0.0.1:4208";
+	const v6 = "http://[::1]:4208";
+	records.servers.upsert({ url: v4, language: "js", state: "up" });
+	records.graphs.upsert({
+		graphId: "own_js",
+		url: v4,
+		language: "js",
+		state: "up",
+	});
+	records.servers.upsert({ url: v6, language: "js", state: "up" });
+	records.graphs.upsert({
+		graphId: "other_js",
+		url: v6,
+		language: "js",
+		state: "up",
+	});
+	const discovery = new AttachedServers(records, {}, () => 0);
+	for (let tick = 0; tick < 4; tick++) await discovery.check(v4);
+	expect(
+		records.servers
+			.list()
+			.map((row) => row.url)
+			.sort(),
+	).toEqual([v4, v6].sort());
+	expect(
+		records.graphs.list().find((row) => row.graphId === "own_js")?.url,
+	).toBe(v4);
+});
+
+test("detach <url> takes the server and every graph row, gone ones too; detach <graph> leaves none behind (field-019#D20 (4))", async () => {
+	scratchAgentServer(4209, ["one_js", "two_js", "three_js"]);
+	const records = recordsInMemory();
+	const discovery = new AttachedServers(records, {}, () => 0);
+	await discovery.attach("http://127.0.0.1:4209", "attach");
+	for (const id of ["two_js", "three_js"]) {
+		const row = records.graphs.list().find((each) => each.graphId === id);
+		if (row) records.graphs.upsert({ ...row, state: "gone" });
+	}
+	expect(discovery.detach("one_js")).toMatchObject({ kind: "detached" });
+	expect(records.graphs.list()).toEqual([]);
+	expect(records.servers.list()).toEqual([]);
 });

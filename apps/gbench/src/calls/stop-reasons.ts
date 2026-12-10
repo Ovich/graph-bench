@@ -20,13 +20,23 @@ export const isAbnormalStop = (reason: string | null | undefined): boolean =>
 export const stopWordOf = (reason: string | null | undefined): string =>
 	reason ? (isAbnormalStop(reason) ? `⚠ ${reason}` : reason) : NO_STOP_REASON;
 
+/** Model calls by send time, then call number: a node's place in `stop:` is its first call's, never its row's (field-019#D2). */
+function inCallOrder(rows: CallRow[]): CallRow[] {
+	return rows
+		.filter((row) => row.kind === "model")
+		.sort(
+			(left, right) =>
+				(left.sentAt ?? "").localeCompare(right.sentAt ?? "") ||
+				(left.n ?? 0) - (right.n ?? 0),
+		);
+}
+
 /** The model calls' stop reasons counted per node (in order of its first call), reasons in order of first appearance. */
 export function stopsOf(
 	rows: CallRow[],
 ): Record<string, Record<string, number>> {
 	const stops: Record<string, Record<string, number>> = {};
-	for (const row of rows) {
-		if (row.kind !== "model") continue;
+	for (const row of inCallOrder(rows)) {
 		const reason = row.stopReason || NO_STOP_REASON;
 		const node = stops[row.node] ?? {};
 		node[reason] = (node[reason] ?? 0) + 1;

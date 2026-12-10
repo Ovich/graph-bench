@@ -228,10 +228,39 @@ export class AttachedServers {
 
 	/** The servers the records know: each graph's URL and every server recorded with none (D40 (2)). */
 	serverUrls(): string[] {
+		this.dropGoneOnlyServers();
+		return this.recordedServerUrls();
+	}
+
+	private recordedServerUrls(): string[] {
 		const urls = new Set(this.records.servers.list().map((row) => row.url));
 		for (const row of this.graphRows())
 			if (row.state !== "gone") urls.add(row.url);
 		return [...urls];
+	}
+
+	/** A server is dropped with all its graph rows, the credentials server of D40 (2) having none. */
+	private removeServer(url: string) {
+		for (const row of this.graphRows())
+			if (row.url === url) {
+				this.records.graphs.remove(row.graphId);
+				this.assistantByGraph.delete(row.graphId);
+			}
+		this.records.servers.remove(url);
+		this.reachabilityByUrl.delete(url);
+		this.alsoServesByUrl.delete(url);
+	}
+
+	/** field-019#D16, #D20 (1): a server whose graph rows are all gone is dropped, wherever servers are read or written. */
+	private dropGoneOnlyServers() {
+		const rows = this.graphRows();
+		for (const url of new Set(rows.map((row) => row.url)))
+			if (
+				rows
+					.filter((row) => row.url === url)
+					.every((row) => row.state === "gone")
+			)
+				this.removeServer(url);
 	}
 
 	view(): ServerView[] {
@@ -277,6 +306,7 @@ export class AttachedServers {
 		address: string,
 		attachedBy: AttachSource,
 	): Promise<AttachOutcome> {
+		this.dropGoneOnlyServers();
 		const found = await AgentServer.connect(address, { headers: this.headers });
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
@@ -408,8 +438,27 @@ export class AttachedServers {
 			return { kind: "graphs-unreadable", server, status: read.status };
 		const graph = read.graphs.find((served) => served.graph_id === graphId);
 		if (!graph) return { kind: "unknown-graph", graphId };
-		this.assistantByGraph.set(graphId, graph.assistant_id);
 		const leftUrl = this.graphRow(graphId)?.url;
+		// D7, #D20 (3): a graph whose current URL still answers and serves it stays there; a silent one moves
+		if (
+			leftUrl !== undefined &&
+			leftUrl !== server.url &&
+			(await this.stillServes(leftUrl, graphId))
+		)
+			return {
+				kind: "attached",
+				server,
+				attached: [],
+				refused: [
+					{
+						graphId,
+						attachedFrom: leftUrl,
+						...this.attachSourceOf(leftUrl),
+					},
+				],
+				unsafe: [],
+			};
+		this.assistantByGraph.set(graphId, graph.assistant_id);
 		this.reachabilityByUrl.set(server.url, {
 			kind: "up",
 			answeredAt: this.now(),
@@ -447,7 +496,18 @@ export class AttachedServers {
 		};
 	}
 
-	/** D1, D27 (v4-F2): a server no graph is attached from is no longer kept, the credentials server of D40 (2) excepted. */
+	/** Whether the server at `url` answers and lists the graph (the check before a graph leaves it). */
+	private async stillServes(url: string, graphId: string): Promise<boolean> {
+		const probed = await AgentServer.probe(this.connectionTo(url));
+		if (!probed.ok) return false;
+		const read = await readGraphs(probed.connection);
+		return (
+			read.kind === "read" &&
+			read.graphs.some((served) => served.graph_id === graphId)
+		);
+	}
+
+	/** D1, D27 (v4-F2), D16: a server no graph is attached from is no longer kept, nor its gone graphs; the credentials server of D40 (2) excepted. */
 	private dropIfEmpty(url: string) {
 		if (this.graphRows().some((row) => row.url === url && row.state !== "gone"))
 			return;
@@ -455,9 +515,7 @@ export class AttachedServers {
 			.list()
 			.find((row) => row.url === url)?.state;
 		if (state === "needs-credentials") return;
-		this.records.servers.remove(url);
-		this.reachabilityByUrl.delete(url);
-		this.alsoServesByUrl.delete(url);
+		this.removeServer(url);
 	}
 
 	/**
@@ -476,19 +534,15 @@ export class AttachedServers {
 				graphIds: [graph.graphId],
 			};
 		}
-		const url = this.serverUrls().find((known) => sameServerUrl(known, target));
+		const url = this.recordedServerUrls().find((known) =>
+			sameServerUrl(known, target),
+		);
 		if (url === undefined)
-			return { kind: "unknown-target", attached: this.serverUrls() };
+			return { kind: "unknown-target", attached: this.recordedServerUrls() };
 		const graphIds = this.graphRows()
 			.filter((row) => row.url === url)
 			.map((row) => row.graphId);
-		for (const graphId of graphIds) {
-			this.records.graphs.remove(graphId);
-			this.assistantByGraph.delete(graphId);
-		}
-		this.records.servers.remove(url);
-		this.reachabilityByUrl.delete(url);
-		this.alsoServesByUrl.delete(url);
+		this.removeServer(url);
 		return { kind: "detached", what: url, graphIds };
 	}
 
@@ -524,7 +578,17 @@ export class AttachedServers {
 		const attachedIds = this.graphRows()
 			.filter((row) => row.url === url && row.state !== "gone")
 			.map((row) => row.graphId);
+		// a server with no graph of its own has nothing to follow; a sibling already recorded is another server's row (#D20 (3))
+		if (attachedIds.length === 0) return undefined;
+		const recordedUrls = new Set(
+			this.records.servers.list().map((row) => row.url),
+		);
 		for (const sibling of AgentServer.loopbackSiblings(url)) {
+			if (
+				recordedUrls.has(sibling) ||
+				new URL(sibling).hostname === "localhost"
+			)
+				continue;
 			const probed = await AgentServer.probe(this.connectionTo(sibling));
 			if (!probed.ok) continue;
 			const read = await readGraphs(probed.connection);
@@ -655,7 +719,7 @@ export class AttachedServers {
 
 	/** At the instance's start, and by every bare `gbench` while nothing is attached: the default servers (D40 (4)). */
 	isEmpty(): boolean {
-		return this.serverUrls().length === 0;
+		return this.recordedServerUrls().length === 0;
 	}
 }
 

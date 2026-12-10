@@ -59,7 +59,9 @@ interface DoctorServer {
 	/** capture-hook#D12, D29: what the capture hooks report for this server, when it is up. */
 	capture?: CaptureState;
 	/** The recorded URL is silent and another loopback host answers it (field-019#D15, US9). */
-	moved?: { recorded: string; answering: string };
+	moved?: { recorded: string; answering: string; graphIds: string[] };
+	/** Every graph the records attach from this server is gone: nothing to move or attach, only to detach (field-019#D20). */
+	goneOnly?: boolean;
 	/** How and when the bench first attached this server, as its record says (field-019#D7); absent before 0.1.9. */
 	attachedAt?: string;
 	attachedBy?: "argument" | "probe" | "attach";
@@ -82,6 +84,24 @@ export interface DoctorReport {
 	next: string[];
 }
 
+/**
+ * `connect` may answer through `localhost`; the host that answered is the literal one that does (field-019#D15, #D20):
+ * `127.0.0.1` first, then `[::1]`, `localhost` kept only when neither does.
+ */
+async function literalHostOf(
+	info: ServerInfo,
+	headers: Record<string, string>,
+): Promise<ServerInfo> {
+	if (new URL(info.url).hostname !== "localhost") return info;
+	for (const host of ["127.0.0.1", "[::1]"]) {
+		const literal = new URL(info.url);
+		literal.hostname = host;
+		const url = literal.toString().replace(/\/+$/, "");
+		if ((await AgentServer.probe({ url, headers })).ok) return { ...info, url };
+	}
+	return info;
+}
+
 async function findingFor(
 	asked: string,
 	headers: Record<string, string>,
@@ -92,23 +112,24 @@ async function findingFor(
 	});
 	if (!server.ok)
 		return { kind: "unreachable", asked, tried: server.tried, why: server.why };
+	const info = await literalHostOf(server.info, headers);
 	try {
 		return {
 			kind: "up",
 			asked,
-			info: server.info,
+			info,
 			graphs: await server.graphs(),
 		};
 	} catch (error) {
 		if (!(error instanceof AssistantsRefused)) throw error;
 		switch (error.why) {
 			case "needs-credentials":
-				return { kind: "needs-credentials", asked, info: server.info };
+				return { kind: "needs-credentials", asked, info };
 			case "failed":
 				return {
 					kind: "graphs-unreadable",
 					asked,
-					info: server.info,
+					info,
 					status: error.status,
 				};
 		}
@@ -131,13 +152,15 @@ function stateOf(finding: ServerFinding): string {
 
 /**
  * A recorded server that answers on another loopback host (field-019#D15): `connect` tries the recorded URL first, so
- * an answer elsewhere means the recorded one is silent. The instance's watch follows only the host it recorded.
+ * an answer elsewhere means the recorded one is silent. Said only for a server with graphs of its own, not gone and not
+ * already attached on the answering URL (`ownGraphIds`, #D20 (2)).
  */
 export async function movedOf(
 	finding: ServerFinding,
 	headers: Record<string, string>,
+	ownGraphIds: string[],
 ): Promise<DoctorServer["moved"]> {
-	if (finding.kind !== "up") return undefined;
+	if (finding.kind !== "up" || ownGraphIds.length === 0) return undefined;
 	const recorded = finding.asked.replace(/\/+$/, "");
 	const answering = finding.info.url.replace(/\/+$/, "");
 	if (
@@ -146,7 +169,7 @@ export async function movedOf(
 	)
 		return undefined;
 	const silent = !(await AgentServer.probe({ url: recorded, headers })).ok;
-	return silent ? { recorded, answering } : undefined;
+	return silent ? { recorded, answering, graphIds: ownGraphIds } : undefined;
 }
 
 function authLine(
@@ -183,11 +206,13 @@ const GENERIC_START_LINE =
 
 function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 	const { finding } = server;
+	// a gone-only attachment has nothing to move or attach: it is detached (field-019#D20)
+	if (server.goneOnly) return [gbenchLine("detach", finding.asked)];
 	switch (finding.kind) {
 		case "up": {
-			const firstGraph = finding.graphs[0];
-			return server.moved && firstGraph
-				? [gbenchLine("attach", firstGraph.graph_id, server.moved.answering)]
+			const firstOwn = server.moved?.graphIds[0];
+			return server.moved && firstOwn
+				? [gbenchLine("attach", firstOwn, server.moved.answering)]
 				: undefined;
 		}
 		case "needs-credentials":
@@ -222,13 +247,14 @@ const credentialsFix = [
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
 	folder: string,
-	opts: { url?: string },
+	opts: { url?: string; home?: string },
 ): Promise<DoctorReport> {
 	const authorization = process.env[AUTH_ENV];
 	const headers: Record<string, string> = authorization
 		? { authorization }
 		: {};
-	const records = opts.url === undefined ? Records.read(folder) : null;
+	const records =
+		opts.url === undefined ? Records.read(folder, { home: opts.home }) : null;
 	const recordedServers = records?.servers.list() ?? [];
 	const recordedGraphs = records?.graphs.list() ?? [];
 	const asked =
@@ -242,9 +268,16 @@ export async function doctor(
 		Instance.read(folder),
 		newerVersionOf({ benchHome: Instance.home(), current: GBENCH_VERSION }),
 	]);
+	const ownGraphIdsOf = (url: string) =>
+		recordedGraphs
+			.filter((row) => row.url === url && row.state !== "gone")
+			.map((row) => row.graphId)
+			.sort();
 	const movedFindings = await Promise.all(
 		findings.map((finding) =>
-			opts.url === undefined ? movedOf(finding, headers) : undefined,
+			opts.url === undefined
+				? movedOf(finding, headers, ownGraphIdsOf(finding.asked))
+				: undefined,
 		),
 	);
 	// The instance's states read after doctor's own checks, so both speak of the same moment.
@@ -265,9 +298,13 @@ export async function doctor(
 				? [{ graphId: graph.graph_id, attachedFrom: attached.url }]
 				: [];
 		});
+		const rows = recordedGraphs.filter((row) => row.url === finding.asked);
 		return {
 			finding,
 			alsoServes,
+			...(rows.length > 0 && rows.every((row) => row.state === "gone")
+				? { goneOnly: true }
+				: {}),
 			gone: recordedGraphs
 				.filter((row) => row.url === finding.asked && row.state === "gone")
 				.map((row) => row.graphId),
@@ -284,10 +321,14 @@ export async function doctor(
 	// graph-bench-connect#D22, V1-1: with nothing recorded, exit 5 when none of the default addresses answered
 	const judged = opts.url !== undefined || recordedServers.length > 0;
 	const down = (server: DoctorServer) =>
-		server.finding.kind !== "up" || server.moved !== undefined;
+		server.finding.kind !== "up" ||
+		server.moved !== undefined ||
+		server.goneOnly === true;
 	const anyServerDown = judged ? servers.some(down) : servers.every(down);
 	const project = projectOf(folder);
-	const recordedNeeding = (Records.read(folder)?.servers.list() ?? [])
+	const recordedNeeding = (
+		Records.read(folder, { home: opts.home })?.servers.list() ?? []
+	)
 		.filter((server) => server.state === "needs-credentials")
 		.map((server) => server.url);
 	const auth = authLine(
@@ -298,7 +339,9 @@ export async function doctor(
 	);
 	// D24 (v1-F8): a server `--url` checked that answers and is not attached yet: attach it
 	const attachedUrls = new Set(
-		(Records.read(folder)?.graphs.list() ?? []).map((graph) => graph.url),
+		(Records.read(folder, { home: opts.home })?.graphs.list() ?? []).map(
+			(graph) => graph.url,
+		),
 	);
 	const toAttach = servers.find(
 		(server) =>
@@ -425,14 +468,21 @@ function findingLines(
 	}
 }
 
+/** The graphs a moved server serves that are its own, the answering URL's others being another server's. */
+function ownGraphsOf(moved: { graphIds: string[] }, served: Graph[]): Graph[] {
+	return served.filter((graph) => moved.graphIds.includes(graph.graph_id));
+}
+
 function serverLines(server: DoctorServer): string {
 	return [
-		server.moved && server.finding.kind === "up"
-			? `${movedWords(server.moved)}\n${graphsLine(server.finding.graphs)}`
-			: findingLines(
-					server.finding,
-					new Set(server.alsoServes.map((graph) => graph.graphId)),
-				),
+		server.goneOnly
+			? `${server.finding.asked}  nothing attached from it is served any more`
+			: server.moved && server.finding.kind === "up"
+				? `${movedWords(server.moved)}\n${graphsLine(ownGraphsOf(server.moved, server.finding.graphs))}`
+				: findingLines(
+						server.finding,
+						new Set(server.alsoServes.map((graph) => graph.graphId)),
+					),
 		...(server.instanceSays
 			? [`  the running bench says: ${server.instanceSays}`]
 			: []),

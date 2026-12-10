@@ -71,3 +71,16 @@ test("capture words for all-exact, stream, state and mixed runs (D3)", () => {
 	);
 	expect(line([])).toBeUndefined();
 });
+
+test("nodes come in order of their first call's send time, not their rows' order (field-019#D2)", () => {
+	const at = (node: string, n: number, sentAt: string): CallRow =>
+		({ kind: "model", node, n, sentAt, stopReason: "end_turn" }) as CallRow;
+	const rows = [
+		at("later", 2, "2026-12-10T10:00:02Z"),
+		at("grow", 1, "2026-12-10T10:00:01Z"),
+		at("later", 3, "2026-12-10T10:00:03Z"),
+	];
+	expect(stopsLine(stopsOf(rows))).toBe(
+		"stop: grow 1 end_turn · later 2 end_turn",
+	);
+});
