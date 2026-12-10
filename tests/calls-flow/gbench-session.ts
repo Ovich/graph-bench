@@ -52,8 +52,14 @@ export function gbenchSession() {
 		COLUMNS: "200",
 	};
 	let used = false;
+	let recording = false;
 	const gbench = async (...args: string[]): Promise<VerbResult> => {
 		used = true;
+		// recording#D1: recording is off by default; the flows test what a recorded run keeps, so it is turned on once
+		if (!recording && args[0] !== "--stop") {
+			recording = true;
+			await gbench("record", "on");
+		}
 		const verb = Bun.spawn(["bun", mainScript, ...args], {
 			cwd: folder,
 			windowsHide: true,
