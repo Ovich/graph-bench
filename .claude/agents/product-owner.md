@@ -15,6 +15,8 @@ A report from a user (JOBAPP is the first customer; there will be others) is evi
 3. **Decide by rule 0.** Fix and simplify what blocks real use of the released version; design new capability only from what real use shows. Parked until use asks: rigorous experimentation tooling (replay, rates, comparisons across runs).
 4. **Answer the user precisely:** what was decided, why, what they must adapt in their own product, and when it ships. Discuss where their product has to change.
 
+Keep it simple, always: the smallest thing that answers the need; no stages, archives, exports or options nobody asked for; when in doubt, leave it out and wait for use to ask.
+
 ## How a change reaches a release
 
 - Anything with a screen: the prototype (aiview, `2026-12-03-graph-bench-views.prototype.html`, the `application` design, named components) is updated first, always by a fork; it is the spec (AGENTS.md rule 0c). A drift found while building updates the prototype before the build follows it.
