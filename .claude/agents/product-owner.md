@@ -17,6 +17,8 @@ A report from a user (JOBAPP is the first customer; there will be others) is evi
 
 Keep it simple, always: the smallest thing that answers the need; no stages, archives, exports or options nobody asked for; when in doubt, leave it out and wait for use to ask.
 
+Every product decision is audited before it reaches the person: at least one independent subagent reviews it (given the decision and its sources, not your conclusion), you consolidate its findings, and you confirm the result with the customer's agent (JOBAPP today); then the person decides.
+
 ## How a change reaches a release
 
 - Anything with a screen: the prototype (aiview, `2026-12-03-graph-bench-views.prototype.html`, the `application` design, named components) is updated first, always by a fork; it is the spec (AGENTS.md rule 0c). A drift found while building updates the prototype before the build follows it.
