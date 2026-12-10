@@ -100,20 +100,26 @@ describe.each(hooks)("the %s hook", (hook) => {
 	);
 
 	test(
-		"does nothing under CI but say so",
+		"does nothing under CI: no file is written",
 		async () => {
 			const run = await runClient(hook, standIn.url, "sequential", 1, {
 				CI: "true",
 			});
 			expect(run.exitCode).toBe(0);
 			expect(run.output.lengths?.[0]).toBeGreaterThan(0);
-			const lines = capturedLines(run.captureDir);
-			expect(lines).toHaveLength(1);
-			expect(lines[0]).toMatchObject({
-				type: "status",
-				phase: "load",
-				inactive: "CI",
-			});
+			expect(captureFiles(run.captureDir)).toEqual([]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"keeps no call made outside a LangGraph run, and a process that makes none writes no file",
+		async () => {
+			const run = await runClient(hook, standIn.url, "no-graph", 2);
+			expect(run.exitCode).toBe(0);
+			expect(run.output.lengths).toHaveLength(2);
+			expect(run.output.lengths?.[0]).toBeGreaterThan(0);
+			expect(captureFiles(run.captureDir)).toEqual([]);
 		},
 		PER_RUN_TIMEOUT_MS,
 	);

@@ -38,8 +38,17 @@ const REQUEST_BODY = {
 	messages: [{ role: "user", content: "hello" }],
 };
 
+/** The run context a graph's node calls from (the hook keeps only such a call): one test thread, one node. */
+const SELF_TEST_CONFIG = {
+	configurable: { thread_id: "self-test" },
+	metadata: { langgraph_node: "self-test" },
+};
+
 const nodeDriver = `
 import http from "node:http";
+import { AsyncLocalStorage } from "node:async_hooks";
+const graphContext = new AsyncLocalStorage();
+globalThis[Symbol.for("ls:tracing_async_local_storage")] = graphContext;
 const server = http.createServer((request, response) => {
 	request.resume();
 	request.on("end", () => {
@@ -48,17 +57,20 @@ const server = http.createServer((request, response) => {
 	});
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
-const reply = await fetch("http://127.0.0.1:" + server.address().port + "/v1/messages", {
+const reply = await graphContext.run({ extra: { [Symbol.for("lc:child_config")]: ${JSON.stringify(SELF_TEST_CONFIG)} } }, () => fetch("http://127.0.0.1:" + server.address().port + "/v1/messages", {
 	method: "POST",
 	headers: { "content-type": "application/json", "x-api-key": ${JSON.stringify(FAKE_KEY)}, authorization: "Bearer " + ${JSON.stringify(FAKE_KEY)}, "anthropic-version": "2023-06-01" },
 	body: ${JSON.stringify(JSON.stringify(REQUEST_BODY))},
-});
+}));
 await reply.text();
 server.close();
 `;
 
 const pythonDriver = `
-import graph_bench_capture, http.server, threading, httpx
+import graph_bench_capture, http.server, threading, httpx, sys, types
+graph_config = types.ModuleType("langgraph.config")
+graph_config.get_config = lambda: ${JSON.stringify(SELF_TEST_CONFIG)}
+sys.modules["langgraph.config"] = graph_config
 class Stub(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers.get("content-length", 0)))

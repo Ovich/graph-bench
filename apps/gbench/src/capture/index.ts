@@ -7,6 +7,7 @@ import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { Project, type ProjectConfig } from "../project";
 import {
 	type CapturePlan,
+	isCaptureNamed,
 	isCaptureOn,
 	type PlanSources,
 	planOff,
@@ -255,19 +256,22 @@ function offAnswer(
 /** The state of a server in the capture folder it is read from, only for graphs the project declares (D29). */
 function serverCaptureState(
 	captureFolder: string,
-	project: { folder: string; graphs: Array<{ id: string }> },
+	project: ProjectConfig,
 	served: Array<{ graph_id: string; assistant_id: string }>,
 ): CaptureState {
 	const own = served.filter((graph) =>
 		project.graphs.some((declared) => declared.id === graph.graph_id),
 	);
-	return own.length === 0
-		? { kind: "off" }
-		: captureStateOf(
-				captureFolder,
-				project.folder,
-				own.map((graph) => graph.assistant_id),
-			);
+	if (own.length === 0) return { kind: "off" };
+	const state = captureStateOf(
+		captureFolder,
+		project.folder,
+		own.map((graph) => graph.assistant_id),
+	);
+	// the hook writes its file at a server's first graph call: before it, the env file says whether capture is on
+	return state.kind === "off" && isCaptureNamed(project)
+		? { kind: "loaded" }
+		: state;
 }
 
 export const Capture = {
@@ -332,7 +336,7 @@ export const Capture = {
 	 */
 	stateOf(
 		folder: string,
-		project: { folder: string; graphs: Array<{ id: string }> },
+		project: ProjectConfig,
 		served: Array<{ graph_id: string; assistant_id: string }>,
 		home: string = homedir(),
 	): CaptureState {

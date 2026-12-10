@@ -9,7 +9,7 @@ export function serverCaptureWordsOf(
 		case "active":
 			return "capture on";
 		case "loaded":
-			return "capture loaded, no model call yet";
+			return "capture on · no graph call yet";
 		case "bypass":
 			return `capture bypass: ${server.captureReason ?? "reason unknown"}`;
 		case "off":

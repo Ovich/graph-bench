@@ -1,6 +1,8 @@
 """A model-call client for the Python hook's tests: python python_client.py <url> <mode> <count>
 
-mode: sequential | parallel | tagged | urllib | dir-removed. Prints one JSON line: the response bytes' lengths, or the failing call.
+mode: sequential | parallel | tagged | urllib | dir-removed | no-graph. Every mode but no-graph calls inside a LangGraph
+run's context, as a graph's node does (langgraph.config answers its config); no-graph calls outside any. Prints one JSON
+line: the response bytes' lengths, or the failing call.
 """
 
 import asyncio
@@ -55,10 +57,7 @@ async def parallel_calls():
         return await asyncio.gather(*(one(n) for n in range(count)))
 
 
-received = []
-if mode == "parallel":
-    received = asyncio.run(parallel_calls())
-elif mode == "tagged":
+if mode != "no-graph":
     config = {
         "configurable": {"thread_id": "thread-1", "checkpoint_ns": "agent:task-1", "__pregel_task_id": "task-1"},
         "metadata": {"run_id": "run-1", "langgraph_node": "agent", "langgraph_step": 3, "assistant_id": "assistant-1"},
@@ -66,7 +65,10 @@ elif mode == "tagged":
     fake_module = types.ModuleType("langgraph.config")
     fake_module.get_config = lambda: config
     sys.modules["langgraph.config"] = fake_module
-    received = sequential_calls()
+
+received = []
+if mode == "parallel":
+    received = asyncio.run(parallel_calls())
 elif mode == "urllib":
     urllib.request.urlopen(urllib.request.Request(f"{base_url}/v1/messages", data=request_body_of(1), headers={"content-type": "application/json"})).read()
 elif mode == "dir-removed":

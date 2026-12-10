@@ -1,8 +1,9 @@
 // Which process writes each capture file, and whether it is the attached Agent Server (dev-mode fix: a purge left three
-// files "still written" and nobody could tell the live server from ones left by earlier starts). A capture file is named
-// by the pid of the hooked process; a server started through a CLI or a watcher hooks the whole tree (the CLI, the
-// watcher, the server), so a writer belongs to an attached server when it is the process listening on the server's port,
-// or one of its ancestors or descendants. Nothing here stops a process: the person or the agent decides.
+// files "still written" and nobody could tell what wrote them). A capture file is named by the pid of the hooked
+// process; a server started through a CLI or a watcher hooks the whole tree (the CLI, the watcher, the server), so a
+// writer belongs to an attached server when it is the process listening on the server's port, or one of its ancestors or
+// descendants. Any other writer is named by its command line, never guessed at: it may be another program of the
+// project the hook reached (a dev server, a watcher). Nothing here stops a process: the person or the agent decides.
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { processIsAlive } from "../lib/process-alive";
@@ -11,12 +12,16 @@ import { processIsAlive } from "../lib/process-alive";
 export interface CaptureWriter {
 	pid: number;
 	server: string | null;
+	/** A writer that is not the attached server: its command line, shortened; null when the system did not say. */
+	command?: string | null;
 }
 
 /** What the system says: the pid listening on a local port, and each process's parent. */
 export interface ProcessProbe {
 	listeningPid(port: number): number | null;
 	parents(): Map<number, number>;
+	/** The command lines of these pids, as the system gives them. */
+	commandLines(pids: number[]): Map<number, string>;
 }
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -69,19 +74,76 @@ export function writersOf(
 		return pid === null ? [] : [{ url, pid }];
 	});
 	const parents = listeners.length > 0 ? probe.parents() : new Map();
-	return pids.map((pid) => ({
+	const writers = pids.map((pid) => ({
 		pid,
 		server:
 			listeners.find((listener) => sameTree(pid, listener.pid, parents))?.url ??
 			null,
 	}));
+	const others = writers.filter((writer) => writer.server === null);
+	const commands =
+		others.length > 0
+			? probe.commandLines(others.map((writer) => writer.pid))
+			: new Map<number, string>();
+	return writers.map((writer) =>
+		writer.server === null
+			? {
+					...writer,
+					command: shortCommand(commands.get(writer.pid) ?? "") || null,
+				}
+			: writer,
+	);
 }
 
-/** What a writer is: the attached server, or probably left from an earlier start. */
+const MAX_WORDS = 3;
+
+/** The words of a command line, quotes respected. */
+function wordsOf(line: string): string[] {
+	return [...line.matchAll(/"([^"]*)"|(\S+)/g)].map(
+		(match) => match[1] ?? match[2] ?? "",
+	);
+}
+
+/** One word as a person reads it: a package's name for a file inside node_modules, else the file's own name. */
+function readableWord(word: string): string {
+	const unix = word.replaceAll("\\", "/");
+	const inPackage = unix.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//);
+	if (inPackage?.[1]) return inPackage[1];
+	if (!unix.includes("/")) return word;
+	return unix.slice(unix.lastIndexOf("/") + 1);
+}
+
+/** A command line shortened to its first words, the interpreter and options left out: `tsx watch …`, `langgraphjs dev …`. */
+export function shortCommand(line: string): string {
+	const raw = wordsOf(line.trim());
+	const kept: string[] = [];
+	for (let i = 0; i < raw.length; i++) {
+		const word = raw[i] ?? "";
+		if (!word.startsWith("-")) {
+			kept.push(word);
+			continue;
+		}
+		// an option's value given as the next word (`--import file:///…/capture.mjs`) goes with it
+		const next = raw[i + 1] ?? "";
+		if (!word.includes("=") && /[\\/:]|^\d+$/.test(next)) i++;
+	}
+	let words = kept.map(readableWord);
+	// an interpreter running a script file is named by the script (`node …/tsx/dist/cli.mjs` reads `tsx`)
+	if (
+		/^(node|python\d*(\.\d+)?|bun|deno)(\.exe)?$/i.test(words[0] ?? "") &&
+		/[\\/]|\.[cm]?[jt]s$|\.py$/.test(kept[1] ?? "")
+	)
+		words = words.slice(1);
+	const shown = words.slice(0, MAX_WORDS).join(" ");
+	return words.length > MAX_WORDS ? `${shown} …` : shown;
+}
+
+/** What a writer is: the attached server, or another program, named by its command, never guessed at. */
 export function writerRole(writer: CaptureWriter): string {
-	return writer.server === null
-		? "not the attached server: probably left from an earlier start"
-		: `the attached server at ${writer.server}`;
+	if (writer.server !== null) return `the attached server at ${writer.server}`;
+	return writer.command
+		? `${writer.command} (not the attached server)`
+		: "not the attached server";
 }
 
 /** The words for one writer, in doctor. */
@@ -132,5 +194,20 @@ export const systemProbe: ProcessProbe = {
 				parents.set(pid as number, ppid as number);
 		}
 		return parents;
+	},
+	commandLines(pids) {
+		const lines = new Map<number, string>();
+		if (pids.length === 0) return lines;
+		const out =
+			process.platform === "win32"
+				? powershell(
+						`Get-CimInstance Win32_Process -Filter "${pids.map((pid) => `ProcessId=${pid}`).join(" OR ")}" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`,
+					)
+				: run("ps", ["-o", "pid=,args=", "-p", pids.join(",")]);
+		for (const line of out.split(/\r?\n/)) {
+			const match = line.trim().match(/^(\d+)\s+(.*)$/);
+			if (match?.[1] && match[2]) lines.set(Number(match[1]), match[2]);
+		}
+		return lines;
 	},
 };

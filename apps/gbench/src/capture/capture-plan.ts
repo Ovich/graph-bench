@@ -200,6 +200,18 @@ export function planOff(
 	return { changes, notes };
 }
 
+/**
+ * Whether the server's env file names the capture (its folder line and, for Node, the hook's import): a file read, no
+ * process started, so a server's state can say capture is on before its first graph call writes a file.
+ */
+export function isCaptureNamed(config: ProjectConfig): boolean {
+	const target = serverEnvOf(config);
+	if ("inline" in target) return false;
+	const text = textOf(target.file);
+	const named = variableValue(text, CAPTURE_DIR_KEY) !== undefined;
+	return config.language === "js" ? named && hasNodeImport(text) : named;
+}
+
 /** Whether capture is switched on here: the lines in the env file and, for Python, the `.pth` in its environment. */
 export function isCaptureOn(
 	config: ProjectConfig,

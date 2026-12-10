@@ -1,5 +1,6 @@
 // A model-call client for the Node hook's tests: node --import capture.mjs node-client.mjs <url> <mode> <count>
-// mode: sequential | parallel | tagged | node-http | dir-removed. Prints one JSON line: the response bytes' lengths, or the failing call.
+// mode: sequential | parallel | tagged | node-http | dir-removed | no-graph. Every mode but no-graph calls inside a LangGraph
+// run's context, as a graph's node does; no-graph calls outside any. Prints one JSON line: the response bytes' lengths, or the failing call.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
 import http from "node:http";
@@ -41,34 +42,36 @@ async function guarded(n) {
 	}
 }
 
+const storage = new AsyncLocalStorage();
+globalThis[Symbol.for("ls:tracing_async_local_storage")] = storage;
+const config = {
+	configurable: {
+		thread_id: "thread-1",
+		checkpoint_ns: "agent:task-1",
+		__pregel_task_id: "task-1",
+	},
+	metadata: {
+		run_id: "run-1",
+		langgraph_node: "agent",
+		langgraph_step: 3,
+		assistant_id: "assistant-1",
+	},
+};
+
+/** Runs `work` the way a graph's node does: inside its run's config (no-graph: outside any). */
+const inGraph = (work) =>
+	mode === "no-graph"
+		? work()
+		: storage.run({ extra: { [Symbol.for("lc:child_config")]: config } }, work);
+
 const received = [];
+await inGraph(async () => {
 if (mode === "parallel")
 	received.push(
 		...(await Promise.all(Array.from({ length: count }, (_, n) => guarded(n)))),
 	);
-else if (mode === "tagged") {
-	const storage = new AsyncLocalStorage();
-	globalThis[Symbol.for("ls:tracing_async_local_storage")] = storage;
-	const config = {
-		configurable: {
-			thread_id: "thread-1",
-			checkpoint_ns: "agent:task-1",
-			__pregel_task_id: "task-1",
-		},
-		metadata: {
-			run_id: "run-1",
-			langgraph_node: "agent",
-			langgraph_step: 3,
-			assistant_id: "assistant-1",
-		},
-	};
-	received.push(
-		await storage.run(
-			{ extra: { [Symbol.for("lc:child_config")]: config } },
-			() => guarded(0),
-		),
-	);
-} else if (mode === "node-http") {
+else if (mode === "tagged") received.push(await guarded(0));
+else if (mode === "node-http") {
 	await new Promise((done) => {
 		const url = new URL(`${baseUrl}/v1/messages`);
 		const request = http.request(
@@ -82,9 +85,11 @@ else if (mode === "tagged") {
 		request.end(requestBodyOf(1));
 	});
 } else if (mode === "dir-removed") {
+	received.push(await guarded(0)); // the first call starts the file
 	rmSync(process.env.GBENCH_CAPTURE_DIR, { recursive: true, force: true });
-	received.push(await guarded(0));
+	received.push(await guarded(1));
 } else for (let n = 0; n < count; n++) received.push(await guarded(n));
+});
 
 console.log(
 	JSON.stringify({

@@ -65,8 +65,14 @@ test(
 			`import json, os${callToNothing}
 call()
 os.environ["GBENCH_CAPTURE_DIR"] = ${JSON.stringify(captureFolder)}
+os.makedirs(${JSON.stringify(captureFolder)}, exist_ok=True)
+open(os.path.join(${JSON.stringify(captureFolder)}, "recording"), "w").write("on")
+import sys, types
+graph_config = types.ModuleType("langgraph.config")
+graph_config.get_config = lambda: {"configurable": {"thread_id": "thread-1"}, "metadata": {"langgraph_node": "agent"}}
+sys.modules["langgraph.config"] = graph_config
 call()
-lines = [json.loads(line) for name in os.listdir(${JSON.stringify(captureFolder)}) for line in open(os.path.join(${JSON.stringify(captureFolder)}, name))]
+lines = [json.loads(line) for name in os.listdir(${JSON.stringify(captureFolder)}) if name.endswith(".jsonl") for line in open(os.path.join(${JSON.stringify(captureFolder)}, name))]
 print(json.dumps([[line["type"], line.get("phase")] for line in lines]))`,
 			workingFolder,
 		);

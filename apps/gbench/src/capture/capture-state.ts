@@ -8,6 +8,7 @@ import { processIsAlive } from "../lib/process-alive";
 export type CaptureState =
 	/** `bypass`: a call the hook cannot capture was seen too (US7), said beside active. */
 	| { kind: "active"; bypass?: string }
+	/** The hook is on for this server and no graph call of its graphs is recorded yet (a file starts at the first). */
 	| { kind: "loaded" }
 	| { kind: "bypass"; reason: string }
 	| { kind: "off" };
@@ -19,7 +20,7 @@ export function captureStateText(state: CaptureState): string {
 				? `capture active; bypass: ${state.bypass}`
 				: "capture active";
 		case "loaded":
-			return "capture loaded, no model call yet";
+			return "capture on · no graph call yet";
 		case "bypass":
 			return `capture bypass: ${state.reason}`;
 		case "off":

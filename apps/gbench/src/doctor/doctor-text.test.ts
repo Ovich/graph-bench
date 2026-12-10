@@ -28,7 +28,7 @@ const reportWith = (capture: CaptureState | undefined): DoctorReport => ({
 
 test("in the pre-call state (hook loaded, no call yet) doctor prints the capture line and never the outside-LangChain line", () => {
 	const text = doctorText(reportWith({ kind: "loaded" }));
-	expect(text).toContain("capture loaded, no model call yet");
+	expect(text).toContain("capture on · no graph call yet");
 	expect(text).not.toContain("outside LangChain");
 	expect(text).not.toContain(CALLS_NOT_SEEN_LINE);
 	expect(text).not.toContain(CALLS_CAPTURED_LINE);

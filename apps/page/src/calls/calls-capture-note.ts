@@ -12,7 +12,7 @@ export function callsCaptureNoteOf(
 		case "active":
 			return "capture on: model calls are read where they leave the process";
 		case "loaded":
-			return "capture loaded, no model call yet";
+			return "capture on · no graph call yet";
 		case "bypass":
 		case "off":
 		case undefined:
