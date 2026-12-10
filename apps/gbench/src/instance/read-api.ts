@@ -54,6 +54,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		endedAt: run.endedAt,
 		callsFrom: Calls.from(run),
 		...(run.recording === undefined ? {} : { recording: run.recording }),
+		...(run.startedAtNode ? { startedAtNode: run.startedAtNode } : {}),
 		...runCallsSummaryOf(records, run),
 		// field-019#D19 (b): a settled run's price is kept; a running run's is read on its own answer only
 		...(isSettled(run) ? runCostSummaryOf(records, run) : {}),
@@ -254,6 +255,7 @@ const listingOf = (row: RunListingRow): RunListing => ({
 	byBench: row.byBench,
 	startedBy: row.startedBy,
 	calls: row.calls,
+	...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
 });
 
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */

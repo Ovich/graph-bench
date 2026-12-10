@@ -46,6 +46,8 @@ export interface VerbRequest {
 	inputText?: string;
 	/** `--value-file`, `--value -`: read by the CLI, unparsed. */
 	valueText?: string;
+	/** run-node#1247: `--state-file`, read by the CLI, unparsed. */
+	stateText?: string;
 	/** The command as the agent typed it, quoted to re-run, a file it named by its absolute path (fixes#D16); absent when it cannot run as printed. */
 	command?: string;
 }
@@ -228,6 +230,8 @@ export interface RunListing {
 	startedBy: string;
 	/** Its model calls, counted in the records. */
 	calls: number;
+	/** run-node#1247: the node a `run --node` started at. */
+	startedAtNode?: string;
 }
 
 export interface LanggraphConfigState {
@@ -296,6 +300,8 @@ export type RunStatus =
 	| "cut";
 
 export interface RunSummary {
+	/** run-node#1247: the node a `run --node` started at. */
+	startedAtNode?: string;
 	graphId: string;
 	/** `r<n>` or its label (see-graph#D14). */
 	name: string;

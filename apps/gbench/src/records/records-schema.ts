@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS runs (
 	started_by TEXT NOT NULL, by_bench INTEGER NOT NULL, label TEXT, input TEXT,
 	worktree TEXT NOT NULL, commit_sha TEXT NOT NULL, status TEXT NOT NULL, thread_status TEXT,
 	started_at TEXT NOT NULL, ended_at TEXT, interrupt TEXT, error TEXT, run_values TEXT, last_event_id TEXT,
-	recording INTEGER, experiment INTEGER,
+	recording INTEGER, experiment INTEGER, started_at_node TEXT,
 	PRIMARY KEY (graph_id, name)
 );
 CREATE TABLE IF NOT EXISTS recordings (

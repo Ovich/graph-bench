@@ -112,6 +112,9 @@ const verbTable: VerbEntry[] = [
 				"  --thread <thread|run|'@last'>   a new run on that thread; quote '@last' in PowerShell (refused while it waits on a resume)",
 				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>",
 				"  --no-exp   while an experiment is open, leave this run out of its spend (a bench run counts there by default)",
+				"  --node <node> --input-file <node input>   run that one node alone on the input you give it, stop after it",
+				"    [--state-file <values>]   the thread's values first, written as a node after which nothing runs",
+				"    [--continue]   run on from the node to the graph's end",
 			].join("\n") +
 			"\n" +
 			JSON_RULES,
@@ -124,6 +127,9 @@ const verbTable: VerbEntry[] = [
 			background: "switch",
 			thread: "text",
 			"no-exp": "switch",
+			node: "text",
+			"state-file": "text",
+			continue: "switch",
 		},
 		answeredBy: "run",
 	},

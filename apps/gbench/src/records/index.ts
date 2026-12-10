@@ -145,6 +145,8 @@ export interface RunRow extends RunRef {
 	recording?: number;
 	/** The experiment open when the bench started it, unless `--no-exp` (exp-spend): its cost reported under that experiment. */
 	experiment?: number;
+	/** run-node#1247: the node a `run --node` started at; absent for a run started at the graph's start. */
+	startedAtNode?: string;
 }
 
 type RunCreation = Omit<RunRow, "status" | "startedAt" | "recording"> &
@@ -288,6 +290,7 @@ interface RunRecord {
 	last_event_id: string | null;
 	recording: number | null;
 	experiment: number | null;
+	started_at_node: string | null;
 }
 
 /** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
@@ -318,6 +321,7 @@ const runOf =
 		...(row.experiment === null || row.experiment === undefined
 			? {}
 			: { experiment: row.experiment }),
+		...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
 	});
 
 /** A run as the selector lists it (recording#D7): stored fields, its model calls counted. */
@@ -333,6 +337,7 @@ export interface RunListingRow {
 	byBench: boolean;
 	startedBy: string;
 	calls: number;
+	startedAtNode?: string;
 }
 
 interface StoredListing {
@@ -347,6 +352,7 @@ interface StoredListing {
 	by_bench: number;
 	started_by: string;
 	model_calls: number;
+	started_at_node: string | null;
 }
 
 const listingOf = (row: StoredListing): RunListingRow => ({
@@ -361,6 +367,7 @@ const listingOf = (row: StoredListing): RunListingRow => ({
 	byBench: row.by_bench === 1,
 	startedBy: row.started_by,
 	calls: row.model_calls,
+	...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
 });
 
 const runChangeColumns: Record<keyof RunChange, string> = {
@@ -539,7 +546,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT r.graph_id, r.name, r.thread_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
-							r.by_bench, r.started_by,
+							r.by_bench, r.started_by, r.started_at_node,
 							(SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') AS model_calls
 						FROM runs r WHERE (? IS NULL OR r.graph_id = ?) AND (? IS NULL OR r.recording = ?)
 						ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
@@ -564,7 +571,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
-							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, experiment
+							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, experiment, started_at_node
 						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
@@ -739,6 +746,9 @@ function open(folder: string, options: RecordsOptions) {
 	// exp-spend: the experiment a bench run was started under, its cost reported there
 	if (!runColumns.some((column) => column.name === "experiment"))
 		database.run("ALTER TABLE runs ADD COLUMN experiment INTEGER");
+	// run-node#1247: the node a `run --node` started at; the old rows none.
+	if (!runColumns.some((column) => column.name === "started_at_node"))
+		database.run("ALTER TABLE runs ADD COLUMN started_at_node TEXT");
 	database.run(
 		"CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at)",
 	);
@@ -834,8 +844,8 @@ function open(folder: string, options: RecordsOptions) {
 			create: (run: RunCreation) => {
 				database.run(
 					`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
-						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, experiment)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, experiment, started_at_node)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						run.graphId,
 						run.name,
@@ -857,6 +867,7 @@ function open(folder: string, options: RecordsOptions) {
 						run.lastEventId ?? null,
 						currentRecordingId(database) ?? null,
 						run.experiment ?? null,
+						run.startedAtNode ?? null,
 					],
 				);
 			},

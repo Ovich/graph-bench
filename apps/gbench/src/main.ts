@@ -266,6 +266,11 @@ async function instanceAnswer(
 					: await givenText(flags, "input", INPUT_ALIASES),
 			valueText: await givenText(flags, "value", []),
 		};
+		// run-node#1247: `--state-file <path>` read here, the instance handed its text
+		const stateFile = flags["state-file"];
+		delete flags["state-file"];
+		if (typeof stateFile === "string")
+			request.stateText = await readGivenText(stateFile);
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;

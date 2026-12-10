@@ -241,7 +241,12 @@ async function refreshThreadStatus(
 	const server = runs.connectionOf(run.graphId);
 	if (!row || !server || threadGone(row)) return;
 	const thread = await Threads.get(server, row.threadId).catch(() => undefined);
-	if (thread && thread.status !== row.threadStatus)
+	// run-node#1247: our own stop after a node stays idle in the records, whatever the server says (Python: interrupted)
+	const ourStop =
+		row.startedAtNode !== undefined &&
+		row.threadStatus === "idle" &&
+		thread?.status === "interrupted";
+	if (thread && thread.status !== row.threadStatus && !ourStop)
 		runs.records.runs.update(run, { threadStatus: thread.status });
 	// v1-F1: another client's run whose thread is no longer busy, its calls not read yet (the watcher reads them a
 	// moment after the run ends): read them now, so show never prices an ended run as one that made no call
@@ -372,6 +377,10 @@ function runAnswer(
 				]
 			: []),
 		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
+		// run-node#1247: a run started at one node, its thread seeded before it (that checkpoint is not the run's)
+		...(row.startedAtNode
+			? [`started at ${row.startedAtNode} (the thread seeded before the run)`]
+			: []),
 		`duration ${duration}`,
 		...[...byNamespace].map(
 			([namespace, nodes]) =>

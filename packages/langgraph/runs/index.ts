@@ -86,7 +86,10 @@ export type StreamMode =
 	| "checkpoints"
 	| "custom";
 
-/** A run's start: its input, or a `Command` (a resume); `input: null` resumes a static interrupt (#1128). */
+/**
+ * A run's start: its input, or a `Command`: a resume (`input: null` resumes a static interrupt, #1128), or a `goto` that
+ * sends one node its input (run-node#1247), as `Send(node, input)`.
+ */
 export type RunStart = {
 	assistantId: string;
 	streamMode: StreamMode[];
@@ -97,7 +100,14 @@ export type RunStart = {
 	interruptAfter?: string[];
 	/** Ends the stream's read; the run itself goes on (`on_disconnect: continue`). */
 	signal?: AbortSignal;
-} & ({ input: unknown } | { command: { resume: unknown } });
+} & (
+	| { input: unknown }
+	| {
+			command:
+				| { resume: unknown }
+				| { goto: { node: string; input: unknown } };
+	  }
+);
 
 async function requestJson(
 	server: ServerConnection,
@@ -122,10 +132,14 @@ async function requestJson(
 const threadPath = (threadId: string) =>
 	`/threads/${encodeURIComponent(threadId)}`;
 
-async function create(server: ServerConnection): Promise<Thread> {
+/** `metadata.graph_id` lets the thread's state be written before any run on it (run-node#1247). */
+async function create(
+	server: ServerConnection,
+	metadata?: Record<string, unknown>,
+): Promise<Thread> {
 	return (await requestJson(server, "/threads", {
 		method: "POST",
-		body: {},
+		body: metadata ? { metadata } : {},
 	})) as Thread;
 }
 
@@ -184,7 +198,19 @@ async function history(
 	})) as ThreadState[];
 }
 
-export const Threads = { create, search, get, state, history };
+/** `POST /threads/{id}/state`: writes `values` as if the node `asNode` had just run (run-node#1247). */
+async function writeState(
+	server: ServerConnection,
+	threadId: string,
+	written: { values: unknown; asNode: string },
+): Promise<void> {
+	await requestJson(server, `${threadPath(threadId)}/state`, {
+		method: "POST",
+		body: { values: written.values, as_node: written.asNode },
+	});
+}
+
+export const Threads = { create, search, get, state, history, writeState };
 
 /** `updates|outer:<id>|inner:<id>` → `updates` and its namespace. */
 function streamPartOf(event: {

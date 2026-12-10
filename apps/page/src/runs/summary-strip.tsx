@@ -78,6 +78,15 @@ export function SummaryStrip(props: {
 			<span>
 				<i>run</i>
 				<b data-testid="run-name">{run.name}</b>
+				{run.startedAtNode && (
+					<span
+						className="pill atnode"
+						data-component="run-started-at"
+						data-testid="run-started-at"
+					>
+						started at {run.startedAtNode}
+					</span>
+				)}
 			</span>
 			<span>
 				<i>thread</i>
