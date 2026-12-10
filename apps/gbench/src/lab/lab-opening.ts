@@ -2,7 +2,12 @@
 // files; a lab from a variant's files; a lab written new, or from a call's model and max_tokens.
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { EXIT, type LabSource, type VerbAnswer } from "@graph-bench/contracts";
+import {
+	type CallCapture,
+	EXIT,
+	type LabSource,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
 import {
 	type ChatLanguage,
 	ChatRequest,
@@ -10,14 +15,18 @@ import {
 	type Span,
 } from "@graph-bench/langgraph";
 import { Calls, type CapturedCall } from "../calls";
+import { Capture } from "../capture";
 import { Cost, callCostText } from "../cost";
+import { Discovery } from "../discovery";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import { spansOfBody } from "./captured-body-spans";
 import {
-	APPROXIMATE_LAB,
+	CAPTURE_FOR_EXACT_LAB,
 	DECODED_LOSSES,
+	LAB_FROM_STATE,
+	LAB_FROM_STREAM,
 	MISSING_IN_REQUEST,
 	MISSING_IN_STATE,
 	MISSING_IN_STREAM,
@@ -108,7 +117,9 @@ function paramsOf(call: CallRecord) {
 /** The call's request rebuilt (call-labs#D11, #D34): from its raw input, else from its decoded messages, said. */
 export function rebuiltOf(
 	found: FoundCall,
-): { written: WrittenBody; note?: string; exact?: true } | undefined {
+):
+	| { written: WrittenBody; note?: string; capture?: CallCapture; exact?: true }
+	| undefined {
 	const { call, language } = found;
 	const sent = found.captured?.last.requestBody;
 	if (sent) {
@@ -118,6 +129,7 @@ export function rebuiltOf(
 		return {
 			written: { ...spanned, files: filesOfBody(spanned, MISSING_IN_REQUEST) },
 			exact: true,
+			capture: "exact",
 		};
 	}
 	const raw = Array.isArray(call.rawInput) ? call.rawInput : undefined;
@@ -126,6 +138,8 @@ export function rebuiltOf(
 		: [];
 	if (!raw && (call.source === "state" || decoded.length === 0))
 		return undefined;
+	const capture = call.source === "state" ? "state" : "stream";
+	const lacksWords = capture === "state" ? LAB_FROM_STATE : LAB_FROM_STREAM;
 	const rebuilt = raw
 		? ChatRequest.anthropicBodyOf(raw, paramsOf(call), language)
 		: ChatRequest.anthropicBodyOfDecoded(decoded, paramsOf(call), language);
@@ -133,7 +147,8 @@ export function rebuiltOf(
 	const spanned = { body, spans: rebuilt.spans };
 	return {
 		written: { ...spanned, files: filesOfBody(spanned) },
-		note: raw ? APPROXIMATE_LAB : `${APPROXIMATE_LAB}; ${DECODED_LOSSES}`,
+		note: raw ? lacksWords : `${lacksWords}; ${DECODED_LOSSES}`,
+		capture,
 	};
 }
 
@@ -191,6 +206,16 @@ function takenNames(context: LabContext): string[] {
 	];
 }
 
+/** Whether the capture hook is off now in the server serving the graph: the only case `capture on` is offered (field-019#D3). */
+function captureOffNow(context: LabContext, graphId: string): boolean {
+	const discovery = Discovery.open(context.records, context);
+	return (
+		Capture.stateOfGraphs(context.records, (id) => discovery.assistantOf(id), [
+			graphId,
+		]).kind === "off"
+	);
+}
+
 function nameRefusal(context: LabContext, name: string): string | undefined {
 	return labNameRefusal(name, graphIdsOf(context), takenNames(context));
 }
@@ -207,6 +232,9 @@ function madeLab(
 	options: {
 		language: ChatLanguage;
 		note?: string;
+		capture?: CallCapture;
+		/** Said after the note, when the call's server has capture off now (field-019#D4). */
+		captureHint?: string;
 		error?: string;
 		exact?: boolean;
 	},
@@ -216,6 +244,7 @@ function madeLab(
 	writeLab(folder, written, {
 		language: options.language,
 		...(options.note ? { note: options.note } : {}),
+		...(options.capture ? { capture: options.capture } : {}),
 	});
 	context.records.labs.create({
 		name,
@@ -233,6 +262,7 @@ function madeLab(
 				]
 			: []),
 		...(options.note ? [options.note] : []),
+		...(options.captureHint ? [options.captureHint] : []),
 		`folder: ${folder}`,
 		"files:",
 		...filesLines(folder, written),
@@ -288,6 +318,10 @@ function fromCall(
 		{
 			language: found.language,
 			...(rebuilt.note ? { note: rebuilt.note } : {}),
+			...(rebuilt.capture ? { capture: rebuilt.capture } : {}),
+			...(rebuilt.note && captureOffNow(context, address.graphId)
+				? { captureHint: CAPTURE_FOR_EXACT_LAB }
+				: {}),
 			...(rebuilt.exact ? { exact: true } : {}),
 			...(found.call.state === "failed"
 				? { error: found.call.error ?? "the call failed" }

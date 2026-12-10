@@ -32,6 +32,7 @@ import {
 	readCallsOf,
 	streamedOf,
 } from "./read-calls";
+import { isAbnormalStop } from "./stop-reasons";
 
 type Fields = Record<string, unknown>;
 const fieldsOf = (value: unknown): Fields =>
@@ -205,6 +206,7 @@ export function rowOf(
 	call: CallRecord,
 	facts?: RunFacts,
 	capture?: CallCapture,
+	effort?: string,
 ): CallRow {
 	const found = factsFor(call, facts);
 	const usage = fieldsOf(call.usage);
@@ -252,6 +254,8 @@ export function rowOf(
 			: {}),
 		source: call.source,
 		...(capture ? { capture } : {}),
+		...(effort ? { effort } : {}),
+		...stopFieldsOf(call, response),
 		...(found
 			? {
 					read: found.read,
@@ -263,6 +267,23 @@ export function rowOf(
 			: {}),
 	};
 }
+
+/** A model call's stop reason and whether it is abnormal (field-019#D1, #D13); a tool or a custom row has none. */
+function stopFieldsOf(
+	call: CallRecord,
+	response: StoredResponse | undefined,
+): Pick<CallRow, "stopReason" | "stopAbnormal"> {
+	if (call.kind !== "model") return {};
+	const stopReason = response?.stopReason ?? null;
+	return {
+		stopReason,
+		...(isAbnormalStop(stopReason) ? { stopAbnormal: true } : {}),
+	};
+}
+
+/** An exact call's effort, from its captured request; a call from the stream or state has none (field-019#D9). */
+const effortOf = (read: ReadCall): string | undefined =>
+	read.request?.parameters?.effort;
 
 function parametersOf(read: ReadCall): CallParameters {
 	const call = read.record;
@@ -302,6 +323,7 @@ export function detailOf(
 			call,
 			facts,
 			call.kind === "model" ? captureOf(read) : undefined,
+			effortOf(read),
 		),
 		parameters: parametersOf(read),
 		context,
@@ -492,11 +514,20 @@ export function rowsOf(
 			read.record.kind === "model" ? captureOf(read) : undefined,
 		]),
 	);
+	const effortBySeq = new Map(
+		reads.map((read) => [read.record.seq, effortOf(read)]),
+	);
 	return customRunsOf(reads.map((read) => read.record)).map((events) => {
 		const [first] = events as [CallRecord, ...CallRecord[]];
 		return first.kind === "custom" && events.length > 1
 			? customRowOf(run, events)
-			: rowOf(run, first, facts, captureBySeq.get(first.seq));
+			: rowOf(
+					run,
+					first,
+					facts,
+					captureBySeq.get(first.seq),
+					effortBySeq.get(first.seq),
+				);
 	});
 }
 

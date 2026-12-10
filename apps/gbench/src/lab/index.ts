@@ -7,6 +7,7 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { sendsOf } from "./anthropic-endpoint";
 import { BRIEF_DIFF_LINES } from "./consts";
 import {
 	contextCopyOf,
@@ -101,6 +102,8 @@ function show(
 }
 
 export const Lab = {
+	/** Whether the lab can send from this process, and why not (field-019#D5). */
+	sendsOf,
 	/** The folder every lab of this project lives in, under its records folder (call-labs#D12); `gbench purge --all` removes it. */
 	folderOf: labsFolderOf,
 	open,

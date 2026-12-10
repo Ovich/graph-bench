@@ -1,11 +1,14 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
 import {
 	EXIT,
+	type LabSends,
 	resumeLineOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Capture, captureStateText } from "../capture";
 import { Experiment } from "../experiment";
+import { Lab } from "../lab";
 import { gbenchLine, oneLine } from "../lib/command-lines";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
@@ -21,6 +24,7 @@ type VerbHandler = VerbHandlerOf<Records>;
 import {
 	type AttachedServers,
 	type AttachOutcome,
+	type AttachRefusal,
 	openDiscovery,
 	type ServerView,
 } from "./attached-servers";
@@ -155,7 +159,7 @@ function attachAnswer(
 				...outcome.attached.map((graph) => `  ${graph.graphId}  ${graph.url}`),
 				...inGraphIdOrder(outcome.refused).map(
 					(graph) =>
-						`${graph.graphId}: not attached, already attached from ${graph.attachedFrom}`,
+						`${graph.graphId}: not attached, already attached from ${graph.attachedFrom}${attachedWords(graph)}`,
 				),
 				...[...outcome.unsafe]
 					.sort()
@@ -183,6 +187,22 @@ function attachAnswer(
 	}
 }
 
+const ATTACHED_BY_WORDS = {
+	argument: "the URL given to gbench",
+	probe: "the start probe",
+	attach: "gbench attach",
+} as const;
+
+/** ` (attached 14:05 by the start probe)`: who attached the server a graph stays with, as its row says (field-019#D7); a row from before 0.1.9 has none. */
+function attachedWords(
+	graph: Pick<AttachRefusal, "attachedAt" | "attachedBy">,
+): string {
+	if (!graph.attachedAt || !graph.attachedBy) return " (attached before 0.1.9)";
+	const time = new Date(graph.attachedAt);
+	const clock = `${String(time.getHours()).padStart(2, "0")}:${String(time.getMinutes()).padStart(2, "0")}`;
+	return ` (attached ${clock} by ${ATTACHED_BY_WORDS[graph.attachedBy]})`;
+}
+
 /** `gbench attach <url>` or `gbench attach <graph_id> <url>` (D1). */
 export const attachVerb: VerbHandler = async (
 	context,
@@ -201,7 +221,7 @@ export const attachVerb: VerbHandler = async (
 	const discovery = discoveryOf(context);
 	const outcome =
 		second === undefined
-			? await discovery.attach(first)
+			? await discovery.attach(first, "attach")
 			: await discovery.repoint(first, second);
 	const answer = attachAnswer(
 		context,
@@ -254,29 +274,49 @@ function fixesOf(server: ServerView): string[] {
 }
 
 /** field-fixes#D1: served servers first, as before; what each server does not serve now folded into one line after its graphs (field-fixes-2#D1). */
-function briefText(servers: ServerView[]): string {
+function briefText(
+	servers: ServerView[],
+	captureWordsOf: (server: ServerView) => string,
+	sends: LabSends,
+): string {
 	const servedFirst = [
 		...servers.filter(isServedNow),
 		...servers.filter((server) => !isServedNow(server)),
 	];
-	return servedFirst
-		.flatMap((server) => {
-			const folded = notServedLine(server);
-			return [
-				`${server.url}  ${server.language}  ${stateWords(server)}`,
-				...server.graphs
-					.filter((graph) => isGraphServedNow(server, graph))
-					.map((graph) => `  ${graph.graphId}`),
-				...(isServedNow(server)
-					? server.alsoServes.map(
-							(graph) =>
-								`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
-						)
-					: []),
-				...(folded ? [`  ${folded}`] : []),
-			];
-		})
-		.join("\n");
+	const serverLines = servedFirst.flatMap((server) => {
+		const folded = notServedLine(server);
+		return [
+			`${server.url}  ${server.language}  ${stateWords(server)}`,
+			...server.graphs
+				.filter((graph) => isGraphServedNow(server, graph))
+				.map((graph) => `  ${graph.graphId}`),
+			...(isServedNow(server) ? [`  ${captureWordsOf(server)}`] : []),
+			...(isServedNow(server)
+				? server.alsoServes.map(
+						(graph) =>
+							`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
+					)
+				: []),
+			...(folded ? [`  ${folded}`] : []),
+		];
+	});
+	return [...serverLines, sendsWords(sends)].join("\n");
+}
+
+/** `lab sends: on`, or `lab sends: off · <why>` (field-019#D5, US5). */
+export const sendsWords = (sends: LabSends): string =>
+	sends.available ? "lab sends: on" : `lab sends: off · ${sends.reason}`;
+
+/** The hook's state in a server, in `doctor`'s words (field-019#D5): read from the capture folder, graphs the project declares. */
+function captureWordsOf(context: InstanceContext, server: ServerView): string {
+	const discovery = discoveryOf(context);
+	return captureStateText(
+		Capture.stateOfGraphs(
+			context.records,
+			(graphId) => discovery.assistantOf(graphId),
+			server.graphs.map((graph) => graph.graphId),
+		),
+	);
 }
 
 /** The bare `gbench [<url>]` (D23): attach the URL if given, else try the known servers, `127.0.0.1:2024` and `[::1]:2024` while none; then brief. */
@@ -286,7 +326,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	// v3-F16: a bare `gbench <url>` says what it attached, before the brief
 	let attachedText: string | undefined;
 	if (url !== undefined) {
-		const outcome = await discovery.attach(url);
+		const outcome = await discovery.attach(url, "argument");
 		const attached = attachAnswer(
 			context,
 			url,
@@ -337,7 +377,11 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const experimentLine = Experiment.briefLine(context);
 	const text = [
 		...(attachedText ? [attachedText] : []),
-		briefText(servers),
+		briefText(
+			servers,
+			(server) => captureWordsOf(context, server),
+			Lab.sendsOf(),
+		),
 		...(experimentLine ? [experimentLine] : []),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]

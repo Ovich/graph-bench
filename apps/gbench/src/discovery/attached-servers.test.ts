@@ -60,8 +60,8 @@ test("a second server serving an attached graph_id attaches its other graphs and
 	scratchAgentServer(4191, ["agent_js", "review_js"]);
 	scratchAgentServer(4192, ["review_js", "other_js"]);
 	const discovery = new AttachedServers(recordsInMemory(), {}, () => 0);
-	await discovery.attach("http://127.0.0.1:4191");
-	const second = await discovery.attach("http://127.0.0.1:4192");
+	await discovery.attach("http://127.0.0.1:4191", "attach");
+	const second = await discovery.attach("http://127.0.0.1:4192", "attach");
 	expect(second).toMatchObject({
 		kind: "attached",
 		attached: [{ graphId: "other_js" }],
@@ -102,8 +102,8 @@ test("an attach whose every graph is refused records no server (v2-F3)", async (
 	scratchAgentServer(4196, ["only_js"]);
 	const records = recordsInMemory();
 	const discovery = new AttachedServers(records, {}, () => 0);
-	await discovery.attach("http://127.0.0.1:4195");
-	const refused = await discovery.attach("http://127.0.0.1:4196");
+	await discovery.attach("http://127.0.0.1:4195", "attach");
+	const refused = await discovery.attach("http://127.0.0.1:4196", "attach");
 	expect(refused).toMatchObject({ kind: "attached", attached: [] });
 	expect(records.servers.list().map((server) => server.url)).toEqual([
 		"http://127.0.0.1:4195",
@@ -115,7 +115,7 @@ test("a server a re-point leaves with no attached graph is no longer kept (v4-F2
 	scratchAgentServer(4198, ["moving_js"]);
 	const records = recordsInMemory();
 	const discovery = new AttachedServers(records, {}, () => 0);
-	await discovery.attach("http://127.0.0.1:4197");
+	await discovery.attach("http://127.0.0.1:4197", "attach");
 	await discovery.repoint("moving_js", "http://127.0.0.1:4198");
 	expect(records.servers.list().map((server) => server.url)).toEqual([
 		"http://127.0.0.1:4198",

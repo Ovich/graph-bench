@@ -10,6 +10,7 @@ import {
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
+import { Capture } from "../capture";
 import { Client } from "../client";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
@@ -21,7 +22,7 @@ import type {
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { State } from "../state";
+import { State, VALUE_CHARS } from "../state";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
@@ -262,15 +263,83 @@ export function outsideCallsUnread(
 	);
 }
 
-/** `--read <path>`: its value, or that the run's values do not hold it and what they hold (v3-F6). */
-function readLine(values: unknown, path: string): string {
+/** One `--read` path: its line, and the `next:` that gives the value whole when the line cut it (field-019#D6). */
+interface ReadPathPart {
+	line: string;
+	next?: string;
+}
+
+/**
+ * `--read <path>`: its value, cut at the answer's bound with its length, or that the run's values do not hold it and
+ * what they hold (v3-F6). `fullNext` is the command that gives a cut value whole.
+ */
+function readLine(
+	values: unknown,
+	path: string,
+	boundChars: number,
+	fullNext: (valueChars: number) => string,
+): ReadPathPart {
 	const value = readPath(values, path);
-	if (value !== undefined) return `${path}: ${JSON.stringify(value)}`;
+	if (value !== undefined) {
+		const json = JSON.stringify(value);
+		return json.length <= boundChars
+			? { line: `${path}: ${json}` }
+			: {
+					line: `${path}: ${json.slice(0, boundChars)}… (${json.length} chars)`,
+					next: fullNext(json.length),
+				};
+	}
 	const held =
 		values && typeof values === "object"
 			? Object.keys(values).join(", ")
 			: "nothing";
-	return `${path}: not in the run's values (they hold: ${held || "nothing"})`;
+	return {
+		line: `${path}: not in the run's values (they hold: ${held || "nothing"})`,
+	};
+}
+
+/** The next line giving a cut `--read` value whole: its state at the run's last root step, else the run's `--max` (field-019#D6). */
+function wholeValueNext(
+	runs: FolderRuns,
+	run: { graphId: string; name: string },
+	path: string,
+	valueChars: number,
+): string {
+	const lastStep = runs.records.checkpoints
+		.list(run)
+		.filter((checkpoint) => checkpoint.namespace === "")
+		.reduce<number | undefined>(
+			(highest, checkpoint) =>
+				highest === undefined || checkpoint.step > highest
+					? checkpoint.step
+					: highest,
+			undefined,
+		);
+	return lastStep === undefined
+		? gbenchLine(
+				"show",
+				`${run.graphId}/${run.name}`,
+				"--read",
+				path,
+				"--max",
+				String(Math.ceil(valueChars / CHARS_PER_TOKEN)),
+			)
+		: gbenchLine(
+				"show",
+				`${run.graphId}/${run.name}/state@${lastStep}:${path}`,
+				"--full",
+				"--json",
+			);
+}
+
+/** Whether the capture hook is off now in the server serving the graph (field-019#D3): the only case `capture on` is offered. */
+function captureIsOffFor(context: InstanceContext, graphId: string): boolean {
+	const discovery = Discovery.open(context.records, context);
+	return (
+		Capture.stateOfGraphs(context.records, (id) => discovery.assistantOf(id), [
+			graphId,
+		]).kind === "off"
+	);
 }
 
 function runAnswer(
@@ -318,11 +387,25 @@ function runAnswer(
 						`  ${checkpoint.namespace || "(root)"}  step ${checkpoint.step}  ${checkpoint.checkpointId}`,
 				),
 		);
-	if (typeof flags.read === "string")
-		for (const path of flags.read.split(","))
-			lines.push(readLine(row.values, path));
+	const wholeValueNexts: string[] = [];
+	if (typeof flags.read === "string") {
+		const max = typeof flags.max === "string" ? Number(flags.max) : 0;
+		const boundChars = max > 0 ? max * CHARS_PER_TOKEN : VALUE_CHARS;
+		for (const path of flags.read.split(",")) {
+			const part = readLine(row.values, path, boundChars, (valueChars) =>
+				wholeValueNext(runs, run, path, valueChars),
+			);
+			lines.push(part.line);
+			if (part.next) wholeValueNexts.push(part.next);
+		}
+	}
 	// calls#D19: the run's calls after sprint 2's lines, their `next:` after its wait or resume
-	const calls = Calls.runPart(context, row, Cache.facts(context, row));
+	const calls = Calls.runPart(
+		context,
+		row,
+		Cache.facts(context, row),
+		captureIsOffFor(context, row.graphId),
+	);
 	lines.push(...calls.lines);
 	const text = lines.join("\n");
 	const threadRef = `${run.graphId}/thread:${row.threadId}`;
@@ -332,13 +415,14 @@ function runAnswer(
 			: row.status === "running"
 				? [gbenchLine("wait", address)]
 				: [];
-	const next = [...runNext, ...calls.next];
+	const next = [...wholeValueNexts, ...runNext, ...calls.next];
 	if (next.length === 0) next.push(gbenchLine("show", run.graphId));
 	return aboutAddress(
 		context,
 		answerOf(context, "run", text, next, 0, {
 			run: row,
 			calls: calls.rows,
+			...calls.stats,
 			tasks,
 		}),
 		`${run.graphId}/${run.name}`,

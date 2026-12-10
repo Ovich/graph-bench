@@ -1,10 +1,10 @@
 // The page's lab list carries the lab's own note (capture-hook#D9, US6): a lab from a call the hook did not see reads
-// `approximate`, one with no note carries none.
+// its words, one with no note carries none.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { APPROXIMATE_LAB } from "./consts";
+import { LAB_FROM_STREAM } from "./consts";
 import type { LabReadContext } from "./lab-context";
 import { labList } from "./lab-reads";
 
@@ -33,12 +33,12 @@ const contextOf = (folders: string[]) =>
 		},
 	}) as unknown as LabReadContext;
 
-test("a lab opened from a call the hook did not see lists its approximate note; another lab lists none", () => {
-	const approximate = labFolderWith({ note: APPROXIMATE_LAB });
+test("a lab opened from a call the hook did not see lists its note; another lab lists none", () => {
+	const approximate = labFolderWith({ note: LAB_FROM_STREAM });
 	const exact = labFolderWith({});
 	const gone = join(tmpdir(), "gbench-lab-note-missing");
 	const { labs } = labList(contextOf([approximate, exact, gone]));
-	expect(labs[0]?.note).toBe(APPROXIMATE_LAB);
+	expect(labs[0]?.note).toBe(LAB_FROM_STREAM);
 	expect(labs[1]?.note).toBeUndefined();
 	expect(labs[2]?.note).toBeUndefined();
 });

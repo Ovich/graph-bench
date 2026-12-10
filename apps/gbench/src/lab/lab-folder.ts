@@ -8,6 +8,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
+import type { CallCapture } from "@graph-bench/contracts";
 import { LAB_DIR } from "./consts";
 import type { LabFiles, WrittenBody } from "./lab-files";
 import type { BlockSpan } from "./request-body";
@@ -22,6 +23,8 @@ export interface LabIndex {
 	language: "js" | "python";
 	/** What the rebuild could not keep (call-labs#D34), said by `lab` and `show`. */
 	note?: string;
+	/** The source call's capture kind (field-019#D4); absent for a lab opened before 0.1.9 or from a variant. */
+	capture?: CallCapture;
 }
 
 interface StoredBody {

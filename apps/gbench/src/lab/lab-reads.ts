@@ -1,6 +1,7 @@
 // The read API's labs (call-labs#D25, #D26): the project's labs, one lab whole (its variants, rounds, tries and
 // the agent's reads), a variant's blocks with their change against its parent, and the labs opened from a call.
 import type {
+	CallCapture,
 	CallLab,
 	LabBlock,
 	LabContext as LabContextAnswer,
@@ -42,6 +43,15 @@ export function latestMatchOf(context: LabReadContext, lab: string) {
 		.at(-1);
 }
 
+/** The lab's source call's capture kind, when its folder says one (field-019#D4). */
+function captureOf(lab: LabRecord): CallCapture | undefined {
+	try {
+		return readIndex(lab.folder).capture;
+	} catch {
+		return undefined;
+	}
+}
+
 /** The lab's own note (a lab opened from a call the hook did not see says it is approximate), when its folder has one. */
 function noteOf(lab: LabRecord): string | undefined {
 	try {
@@ -70,6 +80,7 @@ function summaryOf(context: LabReadContext, lab: LabRecord): LabSummary {
 		...(match ? { match } : {}),
 		...(lab.error ? { error: lab.error } : {}),
 		...(noteOf(lab) ? { note: noteOf(lab) } : {}),
+		...(captureOf(lab) ? { capture: captureOf(lab) } : {}),
 		variantCount: variants.length,
 		roundCount: rounds.size,
 	};

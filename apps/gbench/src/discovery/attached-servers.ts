@@ -10,6 +10,7 @@ import {
 	type Unreachable,
 } from "@graph-bench/langgraph";
 import { COMMAND_SAFE_GRAPH_ID } from "../lib/command-lines";
+import type { AttachSource } from "../records";
 import { DEFAULT_SERVERS } from "./consts";
 import {
 	nextReachability,
@@ -35,8 +36,19 @@ export interface DiscoveryRecords {
 		}): void;
 	};
 	servers: {
-		list(): Array<{ url: string; language: string; state: string }>;
-		upsert(row: { url: string; language: string; state: string }): void;
+		list(): Array<{
+			url: string;
+			language: string;
+			state: string;
+			attachedAt?: string;
+			attachedBy?: AttachSource;
+		}>;
+		upsert(row: {
+			url: string;
+			language: string;
+			state: string;
+			attachedBy?: AttachSource;
+		}): void;
 		remove(url: string): void;
 	};
 	state: {
@@ -73,12 +85,20 @@ interface AttachedGraph {
 	state: GraphReachability;
 }
 
+/** A graph this attach left with the server it was already attached from, and who attached that server, when (field-019#D7). */
+export interface AttachRefusal {
+	graphId: string;
+	attachedFrom: string;
+	attachedAt?: string;
+	attachedBy?: AttachSource;
+}
+
 export type AttachOutcome =
 	| {
 			kind: "attached";
 			server: ServerInfo;
 			attached: AttachedGraph[];
-			refused: Array<{ graphId: string; attachedFrom: string }>;
+			refused: AttachRefusal[];
 			/** Served graph_ids no command line carries (SECURITY.md): never attached, said refused. */
 			unsafe: string[];
 	  }
@@ -210,6 +230,17 @@ export class AttachedServers {
 		});
 	}
 
+	/** Who attached a server and when, as its row says; nothing for a row from before 0.1.9. */
+	private attachSourceOf(
+		url: string,
+	): Pick<AttachRefusal, "attachedAt" | "attachedBy"> {
+		const row = this.records.servers.list().find((each) => each.url === url);
+		return {
+			...(row?.attachedAt ? { attachedAt: row.attachedAt } : {}),
+			...(row?.attachedBy ? { attachedBy: row.attachedBy } : {}),
+		};
+	}
+
 	/** The attached graph an assistant belongs to, as its server last listed it. */
 	graphOfAssistant(assistantId: string): string | undefined {
 		for (const [graphId, assistant] of this.assistantByGraph)
@@ -222,7 +253,10 @@ export class AttachedServers {
 	}
 
 	/** Attach every graph a server serves; a `graph_id` attached from another URL is refused, per graph (D1). */
-	async attach(address: string): Promise<AttachOutcome> {
+	async attach(
+		address: string,
+		attachedBy: AttachSource,
+	): Promise<AttachOutcome> {
 		const found = await AgentServer.connect(address, { headers: this.headers });
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
@@ -239,6 +273,7 @@ export class AttachedServers {
 					url: server.url,
 					language: server.language,
 					state: "needs-credentials",
+					attachedBy,
 				});
 				return { kind: "needs-credentials", server };
 			case "failed":
@@ -246,13 +281,17 @@ export class AttachedServers {
 			case "read":
 				break;
 		}
-		const refused: Array<{ graphId: string; attachedFrom: string }> = [];
+		const refused: AttachRefusal[] = [];
 		const { safe, unsafe } = bySafeGraphId(read.graphs);
 		const attachable = safe.filter((graph) => {
 			const known = this.graphRow(graph.graph_id);
 			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
 			if (known && known.url !== server.url) {
-				refused.push({ graphId: graph.graph_id, attachedFrom: known.url });
+				refused.push({
+					graphId: graph.graph_id,
+					attachedFrom: known.url,
+					...this.attachSourceOf(known.url),
+				});
 				return false;
 			}
 			return true;
@@ -266,6 +305,7 @@ export class AttachedServers {
 			url: server.url,
 			language: server.language,
 			state: "up",
+			attachedBy,
 		});
 		const attached: AttachedGraph[] = [];
 		const newlyAttached = new Set<string>();
@@ -294,7 +334,7 @@ export class AttachedServers {
 				kind: "event",
 				act: each.graphId === firstGraphId,
 				graphId: each.graphId,
-				text: `attached ${each.graphId} from ${server.url}`,
+				text: `attached ${each.graphId} from ${server.url}${attachedBy === "probe" ? " (found by the start probe)" : ""}`,
 				...(isNew ? { mark: "new" as const } : {}),
 				...SAID_BY_VERB,
 			});
@@ -358,6 +398,7 @@ export class AttachedServers {
 			url: server.url,
 			language: server.language,
 			state: "up",
+			attachedBy: "attach",
 		});
 		const row: AttachedGraph = {
 			graphId,
@@ -509,7 +550,7 @@ export class AttachedServers {
 	async attachDefaultServers(): Promise<boolean> {
 		const outcomes = await Promise.all(
 			DEFAULT_SERVERS.map((address) =>
-				this.attach(address).catch(() => undefined),
+				this.attach(address, "probe").catch(() => undefined),
 			),
 		);
 		return outcomes.some((outcome) => outcome?.kind === "attached");

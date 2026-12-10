@@ -29,6 +29,7 @@ import {
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
 import { readCallsOf } from "./read-calls";
+import { type RunStats, runStatsOf } from "./run-stats";
 import { callsFromState } from "./state-calls";
 
 export type { CallsPart, RunOutcome } from "./call-fold";
@@ -74,8 +75,14 @@ function runPart(
 	context: CallsContext,
 	run: RunRow,
 	facts?: RunFacts,
+	captureOffNow?: boolean,
 ): RunCallsPart {
-	return runCallsPart(context, run, facts);
+	return runCallsPart(context, run, facts, captureOffNow);
+}
+
+/** A run's stop counts and capture counts, for the runs the read API serves (field-019#D14). */
+function stats(context: CallsContext, run: CallsRun): RunStats {
+	return runStatsOf(rows(context, run));
 }
 
 /** `show <graph>/<run>/<call>[:<block>]` on a run the caller resolved, `part` what follows the run (calls#D19). */
@@ -118,6 +125,7 @@ export const Calls = {
 	readFromState: readFromStateOf,
 	show,
 	summary,
+	stats,
 	rows,
 	detail,
 	/** A call's request blocks and its `cache_control` markers, in API order (cost-cache#D14). */

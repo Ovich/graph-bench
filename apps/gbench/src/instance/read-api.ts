@@ -49,6 +49,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		callsFrom: Calls.from(run),
 		readFromState: Calls.readFromState({ records }, run),
 		...costSummaryOf(records, run),
+		...Calls.stats({ records }, run),
 	};
 }
 
@@ -172,17 +173,12 @@ function captureFieldsOfServer(
 	discovery: Pick<AttachedGraphs, "assistantOf">,
 	graphIds: string[],
 ) {
-	const config = Project.find(records.project.folder);
-	const served = graphIds.flatMap((graphId) => {
-		const assistantId = discovery.assistantOf(graphId);
-		return assistantId
-			? [{ graph_id: graphId, assistant_id: assistantId }]
-			: [];
-	});
 	return captureFieldsOf(
-		config
-			? Capture.stateIn(records.project.captureFolder, config, served)
-			: { kind: "off" },
+		Capture.stateOfGraphs(
+			records,
+			(graphId) => discovery.assistantOf(graphId),
+			graphIds,
+		),
 	);
 }
 
@@ -199,6 +195,8 @@ function serversOf(
 				language: server.language,
 				up: server.state === "up",
 				state: server.state,
+				...(server.attachedAt ? { attachedAt: server.attachedAt } : {}),
+				...(server.attachedBy ? { attachedBy: server.attachedBy } : {}),
 				graphs: [],
 			},
 		]),
