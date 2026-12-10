@@ -341,6 +341,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 			...(interruptBefore ? { interruptBefore } : {}),
 			...(interruptAfter ? { interruptAfter } : {}),
 			...(thread ? { threadId: thread } : {}),
+			...(request.flags["no-exp"] ? { noExp: true } : {}),
 		}),
 	);
 	if ("exit" in started) return started;
@@ -647,7 +648,9 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 	}
 	const resumed = thread;
 	const started = await startAnswered(context, "resume", thread.graphId, () =>
-		runs.resume(resumed.graphId, resumed.threadId, interrupt, value),
+		runs.resume(resumed.graphId, resumed.threadId, interrupt, value, {
+			...(request.flags["no-exp"] ? { noExp: true } : {}),
+		}),
 	);
 	if ("exit" in started) return started;
 	if (!started.recorded)

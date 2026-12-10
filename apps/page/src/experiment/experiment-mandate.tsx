@@ -35,7 +35,7 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 				</dd>
 				<dt>budget</dt>
 				<dd>
-					{dollarsOf(mandate.budget)} · {dollarsOf(spent)} spent
+					{dollarsOf(mandate.budget)} · labs {dollarsOf(spent)} spent
 				</dd>
 				<dt>involve</dt>
 				<dd>{involveWordsOf(mandate.involve)}</dd>

@@ -1309,6 +1309,15 @@ export interface ExperimentSummary {
 	keptCount: number;
 }
 
+/** exp-spend: the question's whole-graph runs, started by the bench while one of its experiments was open (`--no-exp` left out). Reported, not held to the budget. */
+export interface RunSpend {
+	/** Dollars over the priced calls. */
+	spent: number;
+	runs: number;
+	/** Runs with a call no price covers, so `spent` may be short of the truth. */
+	unpriced: number;
+}
+
 /** `GET /api/experiments`; `labsOutside`, the labs none of whose rounds is under an experiment (experiments#D35 (6)). */
 export interface ExperimentList {
 	experiments: ExperimentSummary[];
@@ -1317,6 +1326,8 @@ export interface ExperimentList {
 
 /** `GET /api/experiments/:id` (experiments#D34). */
 export interface ExperimentDetail extends ExperimentSummary {
+	/** exp-spend: the question's runs, reported beside the lab spend (`spent`), not held to the budget. */
+	runSpend: RunSpend;
 	mandate: Mandate;
 	pause: ExperimentPause;
 	/** Rounds grouped by the call they ran on, oldest first. */

@@ -126,7 +126,7 @@ export class FolderRuns {
 		server: ServerConnection,
 		run: Omit<FollowedRun, "runId" | "byBench">,
 		stream: AsyncIterable<StreamPart>,
-		recorded: { input: unknown; label?: string },
+		recorded: { input: unknown; label?: string; noExp?: boolean },
 	): Promise<boolean> {
 		const iterator = stream[Symbol.asyncIterator]();
 		const first = await Promise.race([
@@ -161,6 +161,7 @@ export class FolderRuns {
 			worktree: this.context.folder,
 			commit: commitOf(this.context.folder),
 			status: "running",
+			...this.experimentTagOf(recorded.noExp),
 		});
 		this.records.activity.add({
 			kind: "event",
@@ -175,6 +176,13 @@ export class FolderRuns {
 		};
 		void this.followed.follow(server, { ...run, runId, byBench: true }, rest);
 		return true;
+	}
+
+	/** exp-spend: a bench run carries the experiment open now, its cost reported there; `--no-exp` leaves it out. */
+	private experimentTagOf(noExp: boolean | undefined): { experiment?: number } {
+		if (noExp) return {};
+		const open = this.records.experiments.current();
+		return open ? { experiment: open.id } : {};
 	}
 
 	private metadataOf(name: string): Record<string, unknown> {
@@ -194,6 +202,8 @@ export class FolderRuns {
 			interruptAfter?: string[];
 			/** graph-bench-state#D10: a new run on this thread, none created. */
 			threadId?: string;
+			/** exp-spend: not counted under the open experiment. */
+			noExp?: boolean;
 		},
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
@@ -221,6 +231,7 @@ export class FolderRuns {
 			{
 				input,
 				...(opts.label ? { label: opts.label } : {}),
+				...(opts.noExp ? { noExp: true } : {}),
 			},
 		);
 		return { graphId, name, threadId: thread.thread_id, recorded };
@@ -245,6 +256,7 @@ export class FolderRuns {
 		threadId: string,
 		interrupt: PendingInterrupt,
 		value: unknown,
+		opts: { noExp?: boolean } = {},
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
@@ -265,6 +277,7 @@ export class FolderRuns {
 			{
 				// a resume's Command is no graph input: @last and @example skip it (R13)
 				input: undefined,
+				...(opts.noExp ? { noExp: true } : {}),
 			},
 		);
 		// the earlier runs on this thread are no longer waiting (the interrupted mark clears, D21)

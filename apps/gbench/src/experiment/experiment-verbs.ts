@@ -374,7 +374,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 			[
 				`ended ${experimentAddress(experiment.id)}: ${experiment.question}`,
 				`rounds: ${rounds.length}`,
-				`spent ${moneyText(context.records.experiments.spendOf(experiment.id))} here; ${spendWords(context.records.experiments.questionSpendOf(experiment.question), experiment.mandate.budget)}`,
+				`labs ${moneyText(context.records.experiments.spendOf(experiment.id))} here; ${spendWords(context.records.experiments.questionSpendOf(experiment.question), experiment.mandate.budget)}`,
 				`kept: ${kept.length ? kept.join(", ") : "none"}`,
 				words.length ? "the person's words:" : "the person's words: none",
 				...words,

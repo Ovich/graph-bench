@@ -362,15 +362,8 @@ function runAnswer(
 	const duration = row.endedAt
 		? `${((Date.parse(row.endedAt) - Date.parse(row.startedAt)) / 1000).toFixed(1)} s`
 		: "still running";
-	const recording = row.status === "running" || row.status === "pending";
 	const lines = [
 		`${address}  ${statusWords}  thread ${row.threadId}${row.threadStatus && !threadGone(row) ? ` (${row.threadStatus})` : ""}`,
-		// #fix-run-complete: a run still being recorded is never shown as if whole
-		...(recording
-			? [
-					`still recording, ${tasks.length} step${tasks.length === 1 ? "" : "s"} so far`,
-				]
-			: []),
 		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
 		`duration ${duration}`,
 		...[...byNamespace].map(
