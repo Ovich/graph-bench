@@ -54,7 +54,7 @@ export interface StartedRun {
 }
 
 /** run-node#1247: `run --node`: the node, the seed written before it, and whether the graph runs on after it. */
-export interface NodeStart {
+interface NodeStart {
 	name: string;
 	seed?: unknown;
 	continue?: boolean;
