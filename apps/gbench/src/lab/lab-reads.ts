@@ -13,8 +13,10 @@ import type {
 	LabTry,
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
+import { Capture } from "../capture";
 import type { LabRecord, TryRecord } from "../records";
 import {
+	CAPTURE_FOR_EXACT_LAB,
 	FORMAT_FILE,
 	MISSING_IN_REQUEST,
 	MISSING_IN_STATE,
@@ -52,10 +54,20 @@ function captureOf(lab: LabRecord): CallCapture | undefined {
 	}
 }
 
-/** The lab's own note (a lab opened from a call the hook did not see says it is approximate), when its folder has one. */
-function noteOf(lab: LabRecord): string | undefined {
+/**
+ * The lab's own note (a lab opened from a call the hook did not see says it is approximate), when its folder has one;
+ * a rebuilt lab whose server has capture off now ends it with the way to an exact one (field-019#D3, D4, US4).
+ */
+function noteOf(context: LabReadContext, lab: LabRecord): string | undefined {
 	try {
-		return readIndex(lab.folder).note;
+		const { note, capture } = readIndex(lab.folder);
+		const rebuilt = capture === "stream" || capture === "state";
+		return note &&
+			rebuilt &&
+			lab.source.from === "call" &&
+			Capture.isOffFor(context.records, lab.source.graphId)
+			? `${note} · ${CAPTURE_FOR_EXACT_LAB}`
+			: note;
 	} catch {
 		return undefined;
 	}
@@ -71,6 +83,7 @@ function summaryOf(context: LabReadContext, lab: LabRecord): LabSummary {
 		),
 	);
 	const match = latestMatchOf(context, lab.name);
+	const note = noteOf(context, lab);
 	return {
 		name: lab.name,
 		address: `lab:${lab.name}`,
@@ -79,7 +92,7 @@ function summaryOf(context: LabReadContext, lab: LabRecord): LabSummary {
 		spent: lab.spent,
 		...(match ? { match } : {}),
 		...(lab.error ? { error: lab.error } : {}),
-		...(noteOf(lab) ? { note: noteOf(lab) } : {}),
+		...(note ? { note } : {}),
 		...(captureOf(lab) ? { capture: captureOf(lab) } : {}),
 		variantCount: variants.length,
 		roundCount: rounds.size,

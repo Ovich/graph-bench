@@ -20,7 +20,6 @@ import { localTimeOf } from "../lib/local-time";
 import { CallView } from "./call-view";
 import { callsCaptureNoteOf } from "./calls-capture-note";
 import { captureOffWordsOf } from "./capture-off-words";
-import { OutcomeTag } from "./outcome-tag";
 import { stopCellWordsOf, stopCountsWordsOf } from "./stop-words";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
@@ -236,13 +235,13 @@ function CallsHead() {
 			<span />
 			<span>#</span>
 			<span>node@step</span>
-			<span>model · effort</span>
+			<span className="calls-model">model · effort</span>
 			<span>capture</span>
 			<span>streamed</span>
 			<span title="the API's stop_reason: why the reply ended">stop</span>
 			<span className="r">first token</span>
 			<span className="r">time</span>
-			<span className="r">in / out</span>
+			<span className="r calls-io">in / out</span>
 			<span className="r">cache read / written</span>
 			<span className="r calls-cost">cost</span>
 		</div>
@@ -428,11 +427,11 @@ function CallsRow(props: {
 			>
 				{pathOf(row)}@{row.step}
 			</code>
-			<span className="calls-call">
+			<span className="calls-call calls-model">
 				{model ? (
 					<>
 						<b>{modelWordsOf(row)}</b> ·{" "}
-						{row.effort ?? <span className="f">—</span>}
+						{row.effort ? `effort ${row.effort}` : <span className="f">—</span>}
 					</>
 				) : (
 					<>
@@ -457,7 +456,7 @@ function CallsRow(props: {
 						: "—"
 					: secondsOf(row.tookMs, model ? 1 : 3)}
 			</span>
-			<span className="r">
+			<span className="r calls-io">
 				{model
 					? `${row.inputTokens?.toLocaleString() ?? "—"} / ${row.outputTokens?.toLocaleString() ?? "—"}`
 					: "—"}
@@ -489,7 +488,6 @@ function RowTags(props: { row: CallRow }) {
 		case "model":
 			return (
 				<>
-					<OutcomeTag call={row} onRow />
 					{row.tags.map((tag) => (
 						<span key={tag} className="tg tool">
 							{tag}

@@ -526,6 +526,19 @@ code.whole {
 	.tb .run-button {
 		max-width: 160px;
 	}
+	/* The names give way before the run picker and the follow slot are cut (prototype `top-bar`). */
+	.tb .inst,
+	.tb .name,
+	.tb .run-picker {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
+	}
+	.tb .inst b,
+	.tb .name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 	.tab kbd,
 	.tb .inst .f {
 		display: none;

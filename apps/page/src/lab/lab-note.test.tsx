@@ -27,3 +27,12 @@ test("a lab from an exact call, or a variant, carries no rebuilt notice", () => 
 		"",
 	);
 });
+
+test("a rebuilt lab's note shows the served tail that points to an exact lab, whole (field-019#D4, US4)", () => {
+	const tail = "gbench capture on and run again for an exact lab";
+	const html = renderToStaticMarkup(
+		<LabNote lab={{ note: `${NOTE} · ${tail}`, capture: "stream" }} />,
+	);
+	expect(html).toContain('data-testid="lab-rebuilt"');
+	expect(html).toContain(tail);
+});

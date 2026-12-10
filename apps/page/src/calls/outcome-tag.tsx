@@ -1,5 +1,5 @@
 // A model call's cache outcome as a tag (cost-cache#D15, #D21, prototype v17 `trace()`): `read <n>`, `written <n>`,
-// `double write`; a closed union, each outcome its tone and words. The Calls rows and the Cache tool show the same tag.
+// `double write`; a closed union, each outcome its tone and words. The Cache tool shows it.
 import {
 	type CallState,
 	isLiveRow,
@@ -17,8 +17,6 @@ export interface OutcomeOfCall {
 interface OutcomeLook {
 	tone: string;
 	words: string;
-	/** Said elsewhere on a Calls row (its state tag), or nothing to say there. */
-	quietOnRow: boolean;
 }
 
 function lookOf(call: OutcomeOfCall, outcome: Outcome): OutcomeLook {
@@ -27,21 +25,19 @@ function lookOf(call: OutcomeOfCall, outcome: Outcome): OutcomeLook {
 			return {
 				tone: "read",
 				words: `read ${tokensOf(call.read)}`,
-				quietOnRow: false,
 			};
 		case "written":
 			return {
 				tone: "written",
 				words: `written ${tokensOf(call.written)}`,
-				quietOnRow: false,
 			};
 		case "double write":
-			return { tone: "err", words: outcome, quietOnRow: false };
+			return { tone: "err", words: outcome };
 		case "failed":
-			return { tone: "err", words: outcome, quietOnRow: true };
+			return { tone: "err", words: outcome };
 		case "plain":
 		case "no usage":
-			return { tone: "", words: outcome, quietOnRow: true };
+			return { tone: "", words: outcome };
 		default: {
 			const unknownOutcome: never = outcome;
 			throw new Error(`an unknown outcome: ${String(unknownOutcome)}`);
@@ -49,14 +45,12 @@ function lookOf(call: OutcomeOfCall, outcome: Outcome): OutcomeLook {
 	}
 }
 
-/** `onRow`: on a Calls row, which says answering and failed with its own state tag. */
-export function OutcomeTag(props: { call: OutcomeOfCall; onRow?: boolean }) {
+/** The Cache tool's tag; a Calls row carries none (prototype `call-row`), its cache cell says read and written. */
+export function OutcomeTag(props: { call: OutcomeOfCall }) {
 	const { call } = props;
-	if (isLiveRow(call))
-		return props.onRow ? null : <span className="tg waiting">answering…</span>;
+	if (isLiveRow(call)) return <span className="tg waiting">answering…</span>;
 	if (!call.outcome) return null;
 	const look = lookOf(call, call.outcome);
-	if (props.onRow && look.quietOnRow) return null;
 	return (
 		<span className={`tg ${look.tone}`} data-testid="cache-outcome">
 			{look.words}

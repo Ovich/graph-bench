@@ -55,17 +55,39 @@
 }
 
 /* The trace's rows, on the dev-tool frame's grid (lib/dev-tool): widths are fixed, node@step takes the rest, a cut cell
-   shows whole on hover or focus (lib/cell-overflow). */
+   shows whole on hover or focus (lib/cell-overflow). The columns follow the pane's own width, the sidebar's included
+   (prototype `call-row`): cost goes first, then model and in / out, and node@step never; nothing scrolls sideways. */
 .calls-tool {
+	container-type: inline-size;
+}
+.calls-tool .dt-head,
+.calls-tool .dt-row {
 	--dt-cols: 44px minmax(0, 1fr) 210px 84px 84px 150px 72px 64px 104px 128px
 		84px;
 }
-@media (max-width: 1299px) {
-	.calls-tool {
+@container (max-width: 1359px) {
+	.calls-tool .dt-head,
+	.calls-tool .dt-row {
 		--dt-cols: 44px minmax(0, 1fr) 210px 84px 84px 150px 72px 64px 104px 128px;
 	}
 	.calls-cost {
 		display: none;
+	}
+}
+@container (max-width: 1259px) {
+	.calls-tool .dt-head,
+	.calls-tool .dt-row {
+		--dt-cols: 44px minmax(0, 1fr) 84px 84px 150px 72px 64px 128px;
+	}
+	.calls-model,
+	.calls-io {
+		display: none;
+	}
+}
+@container (max-width: 819px) {
+	.calls-tool .dt-head,
+	.calls-tool .dt-row {
+		--dt-cols: 44px minmax(0, 1fr) 76px 76px 110px 64px 56px 112px;
 	}
 }
 .calls-tool .dt-head > *,
