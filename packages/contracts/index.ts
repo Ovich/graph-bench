@@ -208,9 +208,9 @@ export interface RunSummary {
 	 * Null when none was. The CLI's line: "calls after <after> read from its state: the bench was down while it ran".
 	 */
 	readFromState: { after: string | null } | null;
-	/** The run's cost in dollars, null when no call is priced (cost-cache#D19); absent until composed. */
+	/** The run's cost in dollars, null when no call is priced (cost-cache#D19); absent on the runs list for a run still running (field-019#D19), served by the run's own answer. */
 	cost?: number | null;
-	/** The share of the run's input read from the cache, 0 to 1, null with no input reported (cost-cache#D19). */
+	/** The share of the run's input read from the cache, 0 to 1, null with no input reported (cost-cache#D19); absent as `cost` is. */
 	readShare?: number | null;
 	/** The run's model calls counted by stop reason, per node in order of first call, the API's own words (field-019#D2). */
 	stops?: Record<string, Record<string, number>>;
