@@ -21,6 +21,7 @@ const reportWith = (capture: CaptureState | undefined): DoctorReport => ({
 	prices: "prices: table",
 	instance: null,
 	langgraphConfig: null,
+	captureWriters: [],
 	anyServerDown: false,
 	next: [],
 });

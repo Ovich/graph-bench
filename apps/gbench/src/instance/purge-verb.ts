@@ -4,6 +4,7 @@
 
 import { EXIT } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
+import { Capture, type ProcessProbe } from "../capture";
 import { Discovery } from "../discovery";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -37,7 +38,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 	if (graphId !== undefined && isRunOrThreadAddress(graphId))
 		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
-		const purge = Calls.captured.purgeAll(records);
+		const purge = withWriters(records, Calls.captured.purgeAll(records));
 		records.reclaimSpace();
 		return answerOf(
 			context,
@@ -58,10 +59,13 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return refused(context, "purge", `no graph ${graphId} here`, [
 			gbenchLine("brief"),
 		]);
-	const purge = Calls.captured.purgeOfGraph(records, {
-		graphId,
-		assistantIds: assistantIdsOf(context, graphId),
-	});
+	const purge = withWriters(
+		records,
+		Calls.captured.purgeOfGraph(records, {
+			graphId,
+			assistantIds: assistantIdsOf(context, graphId),
+		}),
+	);
 	records.reclaimSpace();
 	return answerOf(
 		context,
@@ -119,7 +123,9 @@ function purgedLines(rows: string, purge: CapturedPurge): string {
 function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { records } = context;
 	const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
-	const { captured: purge, labs, labsFolder } = removeRecordedFiles(records);
+	const removal = removeRecordedFiles(records);
+	const { labs, labsFolder } = removal;
+	const purge = withWriters(records, removal.captured);
 	records.purgeEverything();
 	return answerOf(
 		context,
@@ -143,4 +149,37 @@ function assistantIdsOf(
 		graphId,
 	);
 	return assistant === undefined ? [] : [assistant];
+}
+
+/**
+ * A capture file left because a process still writes it names what that process is (dev-mode fix): the attached
+ * server, or one left from an earlier start. Nothing is stopped: the person or the agent decides.
+ */
+export function withWriters(
+	records: Parameters<VerbHandler>[0]["records"],
+	purge: CapturedPurge,
+	probe?: ProcessProbe,
+): CapturedPurge {
+	const { kept } = purge.files;
+	if (kept.length === 0) return purge;
+	const writers = Capture.writersIn(
+		records.project.captureFolder,
+		records.servers.list().map((server) => server.url),
+		probe,
+	);
+	const roles = new Map(
+		writers.map((writer) => [writer.pid, Capture.writerRole(writer)]),
+	);
+	return {
+		...purge,
+		files: {
+			...purge.files,
+			kept: kept.map((file) => {
+				const role = roles.get(Number.parseInt(file.name, 10));
+				return role === undefined
+					? file
+					: { ...file, why: `${file.why}: ${role}` };
+			}),
+		},
+	};
 }
