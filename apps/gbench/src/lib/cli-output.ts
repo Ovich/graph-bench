@@ -73,6 +73,30 @@ function envelopeText(
 	return JSON.stringify(envelope, roundedNumbers, pretty ? 2 : undefined);
 }
 
+/** The few non-ASCII marks the answers use, and what stands for each where the output is not a terminal. */
+const ASCII_OF_MARK: ReadonlyArray<readonly [string, string]> = [
+	["\u00b7", "|"],
+	["\u2026", "..."],
+	["\u2192", "->"],
+	["\u2190", "<-"],
+	["\u2014", "-"],
+	["\u2013", "-"],
+	["\u26a0", "!"],
+	["\u2248", "~"],
+	["\u00d7", "x"],
+];
+
+/**
+ * Redirected or piped text is read back in a codepage on Windows (`Â·` for `·`): there the marks become ASCII.
+ * The person's own words in an answer are left as they are; `--json` stays UTF-8 for a parser.
+ */
+export function plainMarks(text: string): string {
+	let plain = text;
+	for (const [mark, ascii] of ASCII_OF_MARK)
+		plain = plain.replaceAll(mark, ascii);
+	return plain;
+}
+
 /** Prints the answer's text then its `next:` lines, or the envelope with `--json`, and exits with its code. */
 export function printAnswer(given: VerbAnswer, typed: string[]): never {
 	const answer = afterDry(given, typed);
@@ -84,8 +108,10 @@ export function printAnswer(given: VerbAnswer, typed: string[]): never {
 		const pretty = typed.includes("--pretty") || process.stdout.isTTY === true;
 		console.log(envelopeText(answer, next, pretty));
 	} else {
-		console.log(printableText(answer.text));
-		for (const line of next) console.log(`next: ${line}`);
+		const shown =
+			process.stdout.isTTY === true ? (text: string) => text : plainMarks;
+		console.log(shown(printableText(answer.text)));
+		for (const line of next) console.log(shown(`next: ${line}`));
 	}
 	process.exit(answer.exit);
 }

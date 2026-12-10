@@ -23,6 +23,7 @@ import {
 	type PythonEnvironment,
 } from "./python-environment";
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
+import { restartLines } from "./restart-lines";
 
 export type { CaptureState } from "./capture-state";
 export { captureFieldsOf, captureStateText } from "./capture-state";
@@ -205,7 +206,8 @@ async function onAnswer(
 		[
 			"capture on:",
 			...planLines(plan, "writes"),
-			"restart your server for the hook to load, then: gbench doctor",
+			...restartLines(config, sources),
+			"then: gbench doctor",
 		].join("\n"),
 		{ on: true, written: plan.changes.map((change) => change.path) },
 		["gbench doctor"],
