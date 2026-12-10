@@ -1,6 +1,12 @@
 // What the hooks' tests share: the examples' stand-in on a free port, a client run under a hook, and the records read back.
 
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -133,12 +139,18 @@ export async function runClient(
 		mkdtempSync(join(tmpdir(), "gbench-capture-")),
 		"capture",
 	);
+	// recording#D5: the hook keeps a call only while the bench records; `GBENCH_TEST_RECORDING: "off"` leaves the flag out
+	const { GBENCH_TEST_RECORDING, ...addedEnv } = extraEnv;
+	if (GBENCH_TEST_RECORDING !== "off") {
+		mkdirSync(captureDir, { recursive: true });
+		writeFileSync(join(captureDir, "recording"), "on\n");
+	}
 	const env = {
 		...Bun.env,
 		FAKE_KEY,
 		GBENCH_CAPTURE_DIR: captureDir,
 		CI: "",
-		...extraEnv,
+		...addedEnv,
 	};
 	const args = [baseUrl, mode, String(count)];
 	const command =

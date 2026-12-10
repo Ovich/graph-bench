@@ -146,6 +146,7 @@ function endingMark(
 			return "running";
 		case "success":
 		case "unknown":
+		case "cut":
 			return whatRemains();
 	}
 }
@@ -243,6 +244,10 @@ class ReplayWindow {
 /** The runs the instance follows, with the parts each has sent: a wait's 3 against 4 (D20). */
 export class FollowedRuns {
 	private readonly partsByRun = new Map<string, number>();
+	/** The runs read now, by `graph/name`: what a recording's stop cuts (recording#D4). */
+	private readonly reading = new Map<string, FollowedRun>();
+	/** The runs a recording's stop cut: their streams are left, their end never written. */
+	private readonly cutRuns = new Set<string>();
 
 	constructor(
 		private readonly records: Records,
@@ -270,27 +275,65 @@ export class FollowedRuns {
 			? Calls.follow({ records: this.records }, run)
 			: undefined;
 		let stream: AsyncIterable<StreamPart> = firstStream;
-		for (let rejoins = 0; ; rejoins++) {
-			const replay = new ReplayWindow(firstIsRejoin || rejoins > 0, () =>
-				this.now().getTime(),
-			);
-			try {
-				for await (const part of stream) {
-					this.partsByRun.set(key, (this.partsByRun.get(key) ?? 0) + 1);
-					reading.take(part);
-					calls?.part(part, replay.arrivedAtMs());
+		this.reading.set(key, run);
+		try {
+			for (let rejoins = 0; ; rejoins++) {
+				const replay = new ReplayWindow(firstIsRejoin || rejoins > 0, () =>
+					this.now().getTime(),
+				);
+				try {
+					for await (const part of stream) {
+						// recording#D4: a stop cuts the run; nothing after it is kept, the stream is left (the run goes on)
+						if (this.cutRuns.has(key)) break;
+						this.partsByRun.set(key, (this.partsByRun.get(key) ?? 0) + 1);
+						reading.take(part);
+						calls?.part(part, replay.arrivedAtMs());
+					}
+				} catch {
+					// the stream dropped: its end is read from the thread below, else it is joined again
 				}
-			} catch {
-				// the stream dropped: its end is read from the thread below, else it is joined again
+				if (this.cutRuns.has(key)) return;
+				if (await this.end(server, run, reading.error)) return;
+				if (rejoins >= REJOINS_MOST) return; // still running as far as the records know; rejoined at the next start
+				await Bun.sleep(REJOIN_PAUSE_MS);
+				if (this.cutRuns.has(key)) return;
+				const lastEventId = this.records.runs.get(run)?.lastEventId;
+				stream = RunStream.join(server, run.threadId, run.runId, {
+					...(lastEventId ? { lastEventId } : {}),
+				});
 			}
-			if (await this.end(server, run, reading.error)) return;
-			if (rejoins >= REJOINS_MOST) return; // still running as far as the records know; rejoined at the next start
-			await Bun.sleep(REJOIN_PAUSE_MS);
-			const lastEventId = this.records.runs.get(run)?.lastEventId;
-			stream = RunStream.join(server, run.threadId, run.runId, {
-				...(lastEventId ? { lastEventId } : {}),
-			});
+		} finally {
+			this.reading.delete(key);
 		}
+	}
+
+	/**
+	 * A recording's stop (recording#D4): every run of it still recorded running is cut, its status `cut`, its stream
+	 * left; the run itself goes on on its server, nothing after the stop is kept. Returns how many were cut.
+	 */
+	cutRecording(recording: number): number {
+		let cut = 0;
+		for (const run of this.records.runs.list({ recording, limit: 10_000 })) {
+			if (run.status !== "running" && run.status !== "pending") continue;
+			const key = `${run.graphId}/${run.name}`;
+			this.cutRuns.add(key);
+			const followed = this.reading.get(key) ?? { ...run };
+			this.records.runs.update(run, {
+				status: "cut",
+				endedAt: this.now().toISOString(),
+			});
+			Calls.follow({ records: this.records }, followed).end({ status: "cut" });
+			this.records.activity.add({
+				kind: "event",
+				act: true,
+				graphId: run.graphId,
+				run: run.name,
+				text: `run ${run.graphId}/${run.name} cut by stop (the run goes on, it is not kept)`,
+				mark: graphMarkNow(this.records, run),
+			});
+			cut++;
+		}
+		return cut;
 	}
 
 	/**

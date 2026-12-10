@@ -20,20 +20,30 @@ export function shims(src: string): Record<string, string> {
 export type State = { ref: string; sha: string };
 
 export function writeState(home: string, state: State): void {
-	writeFileSync(join(devHome(home), "state.json"), `${JSON.stringify(state, null, 2)}\n`);
+	writeFileSync(
+		join(devHome(home), "state.json"),
+		`${JSON.stringify(state, null, 2)}\n`,
+	);
 }
 
 export function readState(home: string): State | undefined {
 	try {
-		return JSON.parse(readFileSync(join(devHome(home), "state.json"), "utf8")) as State;
+		return JSON.parse(
+			readFileSync(join(devHome(home), "state.json"), "utf8"),
+		) as State;
 	} catch {
 		return undefined;
 	}
 }
 
 function run(cmd: string[], cwd: string): string {
-	const r = spawnSync(cmd[0] as string, cmd.slice(1), { cwd, encoding: "utf8", windowsHide: true });
-	if (r.status !== 0) throw new Error(`${cmd.join(" ")} failed: ${r.stderr || r.error}`);
+	const r = spawnSync(cmd[0] as string, cmd.slice(1), {
+		cwd,
+		encoding: "utf8",
+		windowsHide: true,
+	});
+	if (r.status !== 0)
+		throw new Error(`${cmd.join(" ")} failed: ${r.stderr || r.error}`);
 	return r.stdout.trim();
 }
 
@@ -59,12 +69,18 @@ function loop(repo: string, home: string, refArg: string | undefined): void {
 	if (install) run(["bun", "install"], src);
 	const sha = run(["git", "rev-parse", "HEAD"], src);
 	const subject = run(["git", "log", "-1", "--format=%s"], src);
-	for (const [name, text] of Object.entries(shims(src))) writeFileSync(join(bin, name), text, { mode: 0o755 });
+	for (const [name, text] of Object.entries(shims(src)))
+		writeFileSync(join(bin, name), text, { mode: 0o755 });
 	writeState(home, { ref, sha });
-	const shim = join(bin, process.platform === "win32" ? "gbench-dev.cmd" : "gbench-dev");
+	const shim = join(
+		bin,
+		process.platform === "win32" ? "gbench-dev.cmd" : "gbench-dev",
+	);
 	console.log(`${sha.slice(0, 7)} ${subject}  (${ref})`);
 	console.log(shim);
-	console.log(`Use ${shim} instead of npx -y graph-bench@x; run \`${shim} --stop\` once now and after each update (a dev build and the npm release report the same version, so a running instance of the other one would be joined).`);
+	console.log(
+		`Use ${shim} instead of npx -y graph-bench@x; run \`${shim} --stop\` once now and after each update (a dev build and the npm release report the same version, so a running instance of the other one would be joined).`,
+	);
 }
 
 if (import.meta.main) {

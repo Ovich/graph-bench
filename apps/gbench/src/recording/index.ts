@@ -1,0 +1,264 @@
+// Recording (recording#D1-D7): one project-wide switch, off by default. While it is on, the bench keeps the runs started
+// in the open recording, their calls, states and the capture hook's exact calls; while off, nothing new is kept. The page's
+// Record button and `gbench record on|off` drive it. The capture hook reads the switch per call from a flag file in its
+// capture folder (recording#D5), so turning it on or off needs no server restart.
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	EXIT,
+	type RecordingSummary,
+	type RecordingSwitch,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext, VerbHandler } from "../lib/verb-handler";
+import type { RecordingRecord, Records } from "../records";
+import { folderRunsOf } from "../runs/folder-runs";
+
+type InstanceContext = VerbContext<Records>;
+
+/** `14:05`, the machine's local time, as the CLI prints an attach's. */
+function localTimeOf(iso: string): string {
+	const time = new Date(iso);
+	return `${String(time.getHours()).padStart(2, "0")}:${String(time.getMinutes()).padStart(2, "0")}`;
+}
+
+/** The flag file the capture hook checks before keeping a call (recording#D5); its presence is the switch. */
+export const RECORDING_FLAG_FILE = "recording";
+
+export const RECORD_ON_LINE = gbenchLine("record", "on");
+
+/** Reused: the bytes of a closed recording never change; an open one's are read again after this long. */
+const OPEN_BYTES_KEPT_MS = 30_000;
+const bytesKept = new WeakMap<
+	Records,
+	Map<number, { bytes: number; at: number; closed: boolean }>
+>();
+
+function switchOf(records: Records): RecordingSwitch {
+	const open = records.recordings.current();
+	return open
+		? { on: true, id: open.id, since: open.startedAt }
+		: { on: false };
+}
+
+/** The flag file follows the records' switch: written while on, removed while off (recording#D5). */
+function syncFlag(records: Records): void {
+	const flag = join(records.project.captureFolder, RECORDING_FLAG_FILE);
+	try {
+		if (records.recordings.current()) {
+			mkdirSync(records.project.captureFolder, { recursive: true });
+			if (!existsSync(flag)) writeFileSync(flag, "on\n");
+		} else rmSync(flag, { force: true });
+	} catch {
+		// the capture folder unwritable: the hook keeps what it kept before; the records' switch still holds
+	}
+}
+
+const nameOf = (recording: RecordingRecord) =>
+	recording.before ? "before recordings" : `rec ${recording.id}`;
+
+function bytesOf(records: Records, recording: RecordingRecord): number {
+	let all = bytesKept.get(records);
+	if (!all) {
+		all = new Map();
+		bytesKept.set(records, all);
+	}
+	const held = all.get(recording.id);
+	const closed = recording.endedAt !== undefined;
+	if (
+		held &&
+		held.closed === closed &&
+		(closed || Date.now() - held.at < OPEN_BYTES_KEPT_MS)
+	)
+		return held.bytes;
+	const bytes = records.recordings.bytesOf(recording.id);
+	all.set(recording.id, { bytes, at: Date.now(), closed });
+	return bytes;
+}
+
+/** `GET /api/recordings`: every recording, newest first (recording#D2); read when the selector opens, never on the poll. */
+function summaries(records: Records): RecordingSummary[] {
+	return records.recordings.list().map((recording) => ({
+		id: recording.id,
+		name: nameOf(recording),
+		startedAt: recording.startedAt,
+		...(recording.endedAt ? { endedAt: recording.endedAt } : {}),
+		live: recording.endedAt === undefined && !recording.before,
+		runCount: recording.runCount,
+		graphs: recording.graphs,
+		bytes: bytesOf(records, recording),
+		cut: recording.cut,
+	}));
+}
+
+/** Turns recording on: a new recording opens, unless one is open. */
+function start(context: InstanceContext): RecordingRecord {
+	const { records } = context;
+	const already = records.recordings.current();
+	const opened = already ?? records.recordings.start();
+	syncFlag(records);
+	if (!already)
+		records.activity.add({
+			kind: "event",
+			act: true,
+			text: `recording ${nameOf(opened)} started: runs of this project are kept`,
+		});
+	return opened;
+}
+
+/** Turns recording off: the open recording closes, a run of it still running is cut (recording#D4). */
+function stop(
+	context: InstanceContext,
+): { recording: RecordingRecord; cut: number } | undefined {
+	const { records } = context;
+	const open = records.recordings.current();
+	if (!open) {
+		syncFlag(records);
+		return undefined;
+	}
+	const cut = folderRunsOf(context).followed.cutRecording(open.id);
+	const closed = records.recordings.stop() ?? open;
+	syncFlag(records);
+	records.activity.add({
+		kind: "event",
+		act: true,
+		text: `recording ${nameOf(closed)} stopped: ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
+	});
+	return { recording: closed, cut };
+}
+
+/** The brief's line (recording#D1): on since when, or off with what to do. */
+function briefLine(records: Records): string {
+	const open = records.recordings.current();
+	return open
+		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})`
+		: "recording: off · nothing new is kept · ask the person to press Record on the page, or: gbench record on";
+}
+
+/** The answer of a `run` or `resume` while the bench does not record (recording#D3): the run went on, nothing kept. */
+function notRecordedAnswer(
+	context: InstanceContext,
+	verb: "run" | "resume",
+	started: { graphId: string; threadId: string },
+): VerbAnswer {
+	return answerOf(
+		context,
+		verb,
+		`${started.graphId}/thread:${started.threadId}  started on its server, not kept: recording: off\nask the person to press Record on the page, or: ${RECORD_ON_LINE}`,
+		[RECORD_ON_LINE],
+		EXIT.done,
+		{ recorded: false, graph: started.graphId, thread: started.threadId },
+	);
+}
+
+const sizeWords = (bytes: number): string =>
+	bytes === 0
+		? "0 kB"
+		: bytes < 1_000_000
+			? `${Math.max(1, Math.round(bytes / 1000))} kB`
+			: `${(bytes / 1_000_000).toFixed(1)} MB`;
+
+/** One recording's line, as the selector shows it. */
+function recordingLine(recording: RecordingSummary): string {
+	return `${recording.live ? "● " : "  "}${recording.name}  ${localTimeOf(recording.startedAt)}${recording.endedAt ? `-${localTimeOf(recording.endedAt)}` : " (recording)"} · ${recording.runCount} run${recording.runCount === 1 ? "" : "s"} · ${recording.graphs.join(", ") || "no graph yet"} · ${sizeWords(recording.bytes)}${recording.cut ? ` · ${recording.cut} cut by stop` : ""}`;
+}
+
+/** `gbench record <id>`: one recording's runs, by graph then thread, as the selector lists them (recording#D7). */
+function recordingRunsAnswer(context: InstanceContext, id: number): VerbAnswer {
+	const recording = summaries(context.records).find((each) => each.id === id);
+	if (!recording)
+		return refused(context, "record", `no recording ${id}`, [
+			gbenchLine("record"),
+		]);
+	const runs = context.records.runs.listings({ recording: id, limit: 500 });
+	const lines = [recordingLine(recording)];
+	for (const graphId of [...new Set(runs.map((run) => run.graphId))].sort()) {
+		lines.push(`  ${graphId}`);
+		const ofGraph = runs.filter((run) => run.graphId === graphId).reverse();
+		for (const threadId of [...new Set(ofGraph.map((run) => run.threadId))])
+			lines.push(
+				`    thread ${threadId.slice(0, 8)}: ${ofGraph
+					.filter((run) => run.threadId === threadId)
+					.map((run) => `${run.name} ${run.status} ${run.calls} calls`)
+					.join(" · ")}`,
+			);
+	}
+	return answerOf(
+		context,
+		"record",
+		lines.join("\n"),
+		runs[0] ? [gbenchLine("show", `${runs[0].graphId}/${runs[0].name}`)] : [],
+		EXIT.done,
+		{ recording, runs },
+	);
+}
+
+/** `gbench record [on|off|<id>]` (recording#D1): the same switch as the page's Record button; a recording's runs. */
+export const recordVerb: VerbHandler<Records> = async (context, request) => {
+	const which = request.args[0];
+	if (which !== undefined && /^\d+$/.test(which) && request.args.length === 1)
+		return recordingRunsAnswer(context, Number(which));
+	if (request.args.length > 1 || (which && which !== "on" && which !== "off"))
+		return refused(
+			context,
+			"record",
+			"record takes on, off, or a recording's number",
+			[RECORD_ON_LINE, gbenchLine("record", "off")],
+		);
+	if (which === "on") {
+		const opened = start(context);
+		return answerOf(
+			context,
+			"record",
+			`recording: on (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run of this project is kept until: gbench record off`,
+			[gbenchLine("record", "off")],
+			EXIT.done,
+			{ recording: switchOf(context.records) },
+		);
+	}
+	if (which === "off") {
+		const stopped = stop(context);
+		return answerOf(
+			context,
+			"record",
+			stopped
+				? `recording: off · ${nameOf(stopped.recording)} kept ${stopped.recording.runCount} run${stopped.recording.runCount === 1 ? "" : "s"}${stopped.cut ? `, ${stopped.cut} cut by stop` : ""}`
+				: "recording: off (it was not on)",
+			[RECORD_ON_LINE],
+			EXIT.done,
+			{ recording: switchOf(context.records) },
+		);
+	}
+	const recordings = summaries(context.records);
+	return answerOf(
+		context,
+		"record",
+		[
+			briefLine(context.records),
+			...(recordings.length ? ["recordings, newest first:"] : []),
+			...recordings.map(recordingLine),
+		].join("\n"),
+		[
+			context.records.recordings.current()
+				? gbenchLine("record", "off")
+				: RECORD_ON_LINE,
+			...(recordings[0]
+				? [gbenchLine("record", String(recordings[0].id))]
+				: []),
+		],
+		EXIT.done,
+		{ recording: switchOf(context.records), recordings },
+	);
+};
+
+export const Recording = {
+	switchOf,
+	summaries,
+	start,
+	stop,
+	syncFlag,
+	briefLine,
+	notRecordedAnswer,
+};

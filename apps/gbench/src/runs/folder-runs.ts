@@ -44,6 +44,8 @@ export interface StartedRun {
 	graphId: string;
 	name: string;
 	threadId: string;
+	/** False when the bench does not record (recording#D3): the run went to its server, nothing of it is kept. */
+	recorded: boolean;
 }
 
 /** A run that could not start: its words, and the exit (1 failed, 2 refused, 5 server unreachable, PD33). */
@@ -115,13 +117,17 @@ export class FolderRuns {
 			.map((run) => run.name);
 	}
 
-	/** Reads the stream up to its `metadata` part (the run's id), records the run, follows the rest in the background. */
+	/**
+	 * Reads the stream up to its `metadata` part (the run's id), records the run, follows the rest in the background.
+	 * While the bench does not record (recording#D3), the stream is left there (the run goes on, `on_disconnect:
+	 * continue`) and nothing is kept: false.
+	 */
 	private async startFollowing(
 		server: ServerConnection,
 		run: Omit<FollowedRun, "runId" | "byBench">,
 		stream: AsyncIterable<StreamPart>,
 		recorded: { input: unknown; label?: string },
-	): Promise<void> {
+	): Promise<boolean> {
 		const iterator = stream[Symbol.asyncIterator]();
 		const first = await Promise.race([
 			iterator.next(),
@@ -139,6 +145,10 @@ export class FolderRuns {
 		if (!runId)
 			throw new RunStartFailed("the server's stream named no run", EXIT.failed);
 		this.knownRunIds.add(runId);
+		if (this.records.recordings.current() === undefined) {
+			await iterator.return?.();
+			return false;
+		}
 		this.records.runs.create({
 			graphId: run.graphId,
 			name: run.name,
@@ -164,6 +174,7 @@ export class FolderRuns {
 			[Symbol.asyncIterator]: () => iterator,
 		};
 		void this.followed.follow(server, { ...run, runId, byBench: true }, rest);
+		return true;
 	}
 
 	private metadataOf(name: string): Record<string, unknown> {
@@ -203,7 +214,7 @@ export class FolderRuns {
 				: {}),
 			...(opts.interruptAfter ? { interruptAfter: opts.interruptAfter } : {}),
 		});
-		await this.startFollowing(
+		const recorded = await this.startFollowing(
 			server,
 			{ graphId, name, threadId: thread.thread_id },
 			stream,
@@ -212,7 +223,7 @@ export class FolderRuns {
 				...(opts.label ? { label: opts.label } : {}),
 			},
 		);
-		return { graphId, name, threadId: thread.thread_id };
+		return { graphId, name, threadId: thread.thread_id, recorded };
 	}
 
 	async pendingInterrupt(
@@ -247,10 +258,15 @@ export class FolderRuns {
 			streamResumable: true,
 			metadata: this.metadataOf(name),
 		});
-		await this.startFollowing(server, { graphId, name, threadId }, stream, {
-			// a resume's Command is no graph input: @last and @example skip it (R13)
-			input: undefined,
-		});
+		const recorded = await this.startFollowing(
+			server,
+			{ graphId, name, threadId },
+			stream,
+			{
+				// a resume's Command is no graph input: @last and @example skip it (R13)
+				input: undefined,
+			},
+		);
 		// the earlier runs on this thread are no longer waiting (the interrupted mark clears, D21)
 		for (const earlier of this.records.runs.list({
 			graphId,
@@ -262,7 +278,7 @@ export class FolderRuns {
 				earlier.name !== name
 			)
 				this.records.runs.update(earlier, { threadStatus: "resumed" });
-		return { graphId, name, threadId };
+		return { graphId, name, threadId, recorded };
 	}
 
 	wait(
@@ -385,6 +401,8 @@ export class FolderRuns {
 	) {
 		if (this.knownRunIds.has(run.run_id)) return;
 		if (Date.parse(run.created_at) < Date.parse(since)) return;
+		// recording#D3: while the bench does not record, an outside run is not kept either
+		if (this.records.recordings.current() === undefined) return;
 		const metadata = run.metadata ?? {};
 		if (metadata.gbench_folder === this.records.project.id) return;
 		const graphId =

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderWith } from "../calls/capture-fixture-files";
-import { runDetailResponse, stateOf } from "./read-api";
+import { runDetailResponse, runsResponse, stateOf } from "./read-api";
 
 const line = (fields: Record<string, unknown>) =>
 	JSON.stringify({ t: 1, pid: process.pid, ...fields });
@@ -90,7 +90,7 @@ test("a server's attach source and the instance's sends are served as the page r
 	expect(state.instance.sends).toEqual({ available: false, reason: "no key" });
 });
 
-test("the poll prices a settled run and leaves a running run's price to its own answer (field-019#D19)", async () => {
+test("a graph's runs list prices a settled run and leaves a running run's price to its own answer (field-019#D19); the poll prices none (recording#D7)", async () => {
 	const { records } = folderWith();
 	const create = (name: string, status: "running" | "success") =>
 		records.runs.create({
@@ -111,7 +111,12 @@ test("the poll prices a settled run and leaves a running run's price to its own 
 		discovery: { assistantOf: () => undefined },
 		instance: { port: 0, startedAt: "", version: "" },
 	}).runs;
-	const byName = (name: string) => polled.find((run) => run.name === name);
+	expect(polled.every((run) => !("cost" in run))).toBe(true);
+	const listed = (await runsResponse(
+		records,
+		new URL("http://bench/api/runs?graph=agent"),
+	).json()) as { name: string }[];
+	const byName = (name: string) => listed.find((run) => run.name === name);
 	expect(byName("r1")).toHaveProperty("readShare");
 	expect(byName("r2")).not.toHaveProperty("cost");
 	expect(byName("r2")).not.toHaveProperty("readShare");

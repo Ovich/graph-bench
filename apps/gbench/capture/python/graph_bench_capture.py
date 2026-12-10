@@ -78,6 +78,14 @@ def _capture_is_on():
     return _capture["on"]
 
 
+def _recording():
+    """recording#D5: the bench's Record switch, a flag file in the capture folder, read before each model call."""
+    try:
+        return os.path.exists(os.path.join(os.environ.get("GBENCH_CAPTURE_DIR", ""), "recording"))
+    except Exception:
+        return False
+
+
 def _make_capture_folder(capture_dir):
     """Windows gets no mode: Python 3.13 turns one into an ACL that locks the folder's own user out."""
     if sys.platform == "win32":
@@ -227,7 +235,7 @@ def _patch_transports(httpx):
 
     def start_record(request):
         try:
-            if _is_model_call(request.url.host, request.url.path) and _capture_is_on():
+            if _is_model_call(request.url.host, request.url.path) and _capture_is_on() and _recording():
                 return CallRecord(httpx.__name__, request)
         except Exception as error:
             _write_status("hook_error", error=repr(error))

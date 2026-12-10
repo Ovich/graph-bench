@@ -6,6 +6,7 @@ import { START_ATTACH_BOUND_MS } from "./consts";
 
 type InstanceContext = VerbContext<Records>;
 
+import { Recording } from "../recording";
 import { Runs } from "../runs";
 
 interface ServerWatch {
@@ -47,6 +48,8 @@ export function startServerWatch(
 		new Promise<void>((done) => setTimeout(done, START_ATTACH_BOUND_MS)),
 	]);
 	Runs.rejoinRunning(context);
+	// recording#D5: the capture hook's flag follows the records' switch from the instance's start
+	Recording.syncFlag(context.records);
 	const tick = () => {
 		attachDefaultWhenNothingAttached();
 		for (const url of discovery.serverUrls()) {

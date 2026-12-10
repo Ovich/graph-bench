@@ -5,6 +5,7 @@ import type {
 	LanggraphConfigState,
 	LiveMessage,
 	RunDetail,
+	RunListing,
 	RunSummary,
 } from "@graph-bench/contracts";
 import { Cache } from "../cache";
@@ -16,7 +17,8 @@ import { type AttachedGraphs, Discovery } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
 import { Project } from "../project";
-import type { Records, RunRow } from "../records";
+import { Recording } from "../recording";
+import type { Records, RunListingRow, RunRow } from "../records";
 import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -51,6 +53,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		startedAt: run.startedAt,
 		endedAt: run.endedAt,
 		callsFrom: Calls.from(run),
+		...(run.recording === undefined ? {} : { recording: run.recording }),
 		...runCallsSummaryOf(records, run),
 		// field-019#D19 (b): a settled run's price is kept; a running run's is read on its own answer only
 		...(isSettled(run) ? runCostSummaryOf(records, run) : {}),
@@ -239,6 +242,22 @@ function langgraphConfigOf(folder: string): LanggraphConfigState | null {
 		: null;
 }
 
+/** The selector's row (recording#D7): stored fields only. */
+const listingOf = (row: RunListingRow): RunListing => ({
+	graphId: row.graphId,
+	name: row.name,
+	threadId: row.threadId,
+	status: row.status,
+	...(row.threadStatus ? { threadStatus: row.threadStatus } : {}),
+	startedAt: row.startedAt,
+	...(row.endedAt ? { endedAt: row.endedAt } : {}),
+	...(row.recording === undefined ? {} : { recording: row.recording }),
+	byBench: row.byBench,
+	startedBy: row.startedBy,
+	calls: row.calls,
+});
+
+/** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
 	return {
@@ -246,20 +265,42 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		langgraphConfig: langgraphConfigOf(records.project.folder),
 		servers: serversOf(records, options.discovery),
 		instance: options.instance,
-		runs: records.runs
-			.listWithoutValues({ limit: NEWEST_RUNS_SIZE })
-			.map((run) => runSummaryOf(records, run)),
+		runs: records.runs.listings({ limit: NEWEST_RUNS_SIZE }).map(listingOf),
 		activity: records.activity.tail(ACTIVITY_TAIL_SIZE),
+		recording: Recording.switchOf(records),
 	};
 }
 
+/** Most runs one recording lists in the selector. */
+const RECORDING_RUNS_MOST = 500;
+
+/**
+ * `GET /api/runs?graph=<id>`: a graph's newest runs, each summed (the run's own tools read them);
+ * `GET /api/runs?recording=<id>`: one recording's runs as the selector lists them, stored fields only (recording#D7).
+ */
 export function runsResponse(records: Records, url: URL): Response {
 	const graphId = url.searchParams.get("graph") ?? undefined;
+	const recording = url.searchParams.get("recording");
+	if (recording !== null)
+		return Response.json(
+			records.runs
+				.listings({
+					recording: Number(recording),
+					...(graphId ? { graphId } : {}),
+					limit: RECORDING_RUNS_MOST,
+				})
+				.map(listingOf),
+		);
 	return Response.json(
 		records.runs
 			.listWithoutValues({ graphId, limit: NEWEST_RUNS_SIZE })
 			.map((run) => runSummaryOf(records, run)),
 	);
+}
+
+/** `GET /api/recordings` (recording#D2): every recording, newest first; read when the selector opens. */
+export function recordingsResponse(records: Records): Response {
+	return Response.json(Recording.summaries(records));
 }
 
 export function runDetailResponse(

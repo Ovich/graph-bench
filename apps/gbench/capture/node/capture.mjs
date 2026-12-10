@@ -5,13 +5,22 @@
 // any error of its own lets the call through untouched (capture-hook#D1-D5, D25).
 import { AsyncLocalStorage } from "node:async_hooks";
 import diagnosticsChannel from "node:diagnostics_channel";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 const CAPTURE_DIR = process.env.GBENCH_CAPTURE_DIR;
 const CAPTURE_FILE = CAPTURE_DIR
 	? join(CAPTURE_DIR, `${process.pid}.jsonl`)
 	: undefined;
+// recording#D5: the bench's Record switch, a flag file in the capture folder, read before each model call
+const RECORDING_FLAG = CAPTURE_DIR ? join(CAPTURE_DIR, "recording") : undefined;
+function recording() {
+	try {
+		return RECORDING_FLAG !== undefined && existsSync(RECORDING_FLAG);
+	} catch {
+		return false;
+	}
+}
 const KEPT_REQUEST_HEADER =
 	/^(content-type|content-length|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|x-stainless-.*)$/i;
 const KEPT_RESPONSE_HEADER =
@@ -198,7 +207,7 @@ function patchDispatch(dispatcher) {
 			const host = String(
 				options.origin ? new URL(String(options.origin)).host : "",
 			);
-			if (!isModelCall(host.split(":")[0], path))
+			if (!isModelCall(host.split(":")[0], path) || !recording())
 				return originalDispatch(options, handler);
 			const store = fetchSeenByDispatcher.getStore();
 			if (store) store.seen = true;
@@ -258,7 +267,11 @@ function wrapFetch(originalFetch) {
 		return pending.then(async (response) => {
 			try {
 				const url = new URL(String(input?.url ?? input), "http://unknown");
-				if (store.seen || !isModelCall(url.hostname, url.pathname))
+				if (
+					store.seen ||
+					!isModelCall(url.hostname, url.pathname) ||
+					!recording()
+				)
 					return response;
 				const record = new CallRecord(
 					"fetch",
