@@ -54,7 +54,6 @@ export function ClientTool(props: {
 		() =>
 			new Set(props.focusRow === undefined ? [] : [`out-${props.focusRow}`]),
 	);
-	const cli = `gbench show ${run.graphId}/${run.name} --client`;
 	const lists = useMemo(
 		() =>
 			read.reading === "done"
@@ -78,7 +77,6 @@ export function ClientTool(props: {
 	const header = {
 		title: "Client",
 		sub: "input · custom stream events · output",
-		cli,
 	};
 	if (!lists)
 		return (

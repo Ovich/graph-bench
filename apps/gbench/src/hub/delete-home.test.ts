@@ -40,7 +40,9 @@ test("refuses a live folder and a bench that answers; removes a record with no h
 		await deleteHome(home.benchHome, answering.key, {
 			answers: async () => true,
 		}),
-	).toMatchObject({ error: expect.stringContaining("a bench still answers") });
+	).toMatchObject({
+		error: expect.stringContaining("its bench is still running"),
+	});
 	home.recordOnly("1111111111111111", join(home.userHome, "nowhere"));
 	expect(
 		await deleteHome(home.benchHome, "1111111111111111", {

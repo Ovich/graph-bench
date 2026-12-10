@@ -32,7 +32,7 @@ export function captureOffWordsOf(
 	].filter(Boolean);
 	const way =
 		serverCapture === "off"
-			? " Capture is off on this server: gbench capture on, restart the server with the line it prints, and run again for exact calls."
+			? " Capture is off on this server: ask your agent to turn it on and restart the server, then run again for exact calls."
 			: "";
 	return `capture: ${exactOf} · ${lacks.join(" · ")}.${way}`;
 }

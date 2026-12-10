@@ -127,7 +127,6 @@ export function AppShell() {
 				runPicker={
 					graphPlace && (
 						<RunPicker
-							firstRun={shown.shownGraph?.firstRun}
 							reading={!shown.view.runsRead}
 							runs={shown.pickableRuns}
 							picked={shown.runName}
@@ -465,9 +464,7 @@ export function Sidebar(props: {
 			</button>
 			{servers.length === 0 && (
 				<div className="empty2" data-testid="sidebar-no-graph">
-					no graph attached yet
-					<span className="cmd">gbench &lt;url&gt;</span>
-					with your graph server's URL
+					no graph attached yet · ask your agent to attach your graph server
 				</div>
 			)}
 			{servers.map((server) => (

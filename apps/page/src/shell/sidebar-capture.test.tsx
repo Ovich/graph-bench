@@ -37,7 +37,7 @@ test("the sidebar's server row says its capture state in doctor's words", () => 
 		">capture bypass: raw fetch<",
 	);
 	expect(sidebarOf(serverOf("off"))).toContain(
-		">capture off · gbench capture on<",
+		">capture off · ask your agent to turn it on<",
 	);
 });
 

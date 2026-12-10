@@ -15,13 +15,12 @@ export function stateWords(state: GraphServingState, url: string): ReactNode {
 			// As the CLI says it (v2-F8).
 			return "unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)";
 		case "needs-credentials":
-			// Names and commands whole, in mono (v2-F17).
+			// The variable's name whole, in mono (v2-F17); the restart is the agent's.
 			return (
 				<>
 					needs credentials: set{" "}
-					<code className="whole">GBENCH_ATTACH_AUTHORIZATION</code>, then{" "}
-					<code className="whole">gbench --stop</code> and{" "}
-					<code className="whole">gbench</code>
+					<code className="whole">GBENCH_ATTACH_AUTHORIZATION</code>, then ask
+					your agent to restart the bench
 				</>
 			);
 		case "gone":
@@ -45,7 +44,7 @@ export function graphBannerOf(graph: {
 						{graph.url} can't be reached
 						{graph.since ? ` since ${localTimeOf(graph.since)}` : ""} · what you
 						see is the history the bench stored · when it is back on another
-						URL: <b>gbench attach &lt;url&gt;</b>
+						URL, ask your agent to attach it there
 					</>
 				),
 			};
@@ -55,8 +54,7 @@ export function graphBannerOf(graph: {
 				words: (
 					<>
 						<b>{graph.graphId}</b> is no longer served at its URL · its history
-						is kept ·{" "}
-						<code className="whole">gbench doctor --url {graph.url}</code>
+						is kept · your agent's doctor check says what the server serves now
 					</>
 				),
 			};

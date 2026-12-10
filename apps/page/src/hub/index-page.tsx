@@ -186,15 +186,14 @@ export function IndexPage() {
 			</table>
 			{listing && listing.projects.length === 0 && (
 				<p className="f">
-					no project yet: <code>gbench &lt;url&gt;</code> in a project folder
-					starts one
+					no project yet: a project appears here once an agent starts the bench
+					in its folder
 				</p>
 			)}
 			<footer className="hubf f" data-component="hub-footer">
 				this machine only · nothing to sign in · rows in a fixed order, by name
-				· <span className="m">gbench projects</span> lists the same ·{" "}
-				<span className="m">gbench purge --older-than 1d</span> purges one
-				project · <span className="m">GBENCH_PORT</span> moves the port
+				· your agents read the same list ·{" "}
+				<span className="m">GBENCH_PORT</span> moves the port
 			</footer>
 			{asked && <PurgeConfirm asked={asked} onClose={closeAsked} />}
 		</div>

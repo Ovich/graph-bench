@@ -102,7 +102,6 @@ export function GraphTool(props: {
 			header={{
 				title: "Graph",
 				sub: "the drawing · the run over time · zoom + − 0",
-				cli: `gbench show ${address}`,
 			}}
 			context={`${address} · ${nodesDrawn} nodes · ${callsMade} calls${props.runTime ? ` · ${props.runTime}` : ""}`}
 			placeholder="filter nodes"

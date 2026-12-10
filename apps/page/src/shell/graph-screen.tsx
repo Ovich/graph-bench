@@ -57,11 +57,7 @@ export function GraphScreen(props: {
 		runReading ? (
 			<RunReading />
 		) : (
-			<NoRunYet
-				graphId={graphId}
-				firstRun={shownGraph?.firstRun}
-				tool={shownTool}
-			/>
+			<NoRunYet graphId={graphId} tool={shownTool} />
 		);
 	const banner = graphBannerOf({
 		graphId,
@@ -236,24 +232,16 @@ function RunReading() {
 	);
 }
 
-/** A tool of a graph with no run yet: the first-run line the CLI prints, never one built here (calls#D21, experience-fixes#D7). */
-function NoRunYet(props: {
-	graphId: string;
-	firstRun?: string;
-	tool: PageTool;
-}) {
+/** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the person). */
+function NoRunYet(props: { graphId: string; tool: PageTool }) {
 	return (
 		<div
 			className="empty"
 			data-testid={`${props.tool}-no-run`}
 			data-component="empty-state"
 		>
-			No run of <span className="m mono">{props.graphId}</span> yet
-			{props.firstRun && (
-				<>
-					: <span className="m mono">{props.firstRun}</span>
-				</>
-			)}
+			No run of <span className="m mono">{props.graphId}</span> yet. Ask your
+			agent to run it.
 		</div>
 	);
 }

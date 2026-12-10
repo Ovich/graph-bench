@@ -122,7 +122,8 @@ export async function deleteHome(
 		(await deps.answers(record).catch(() => false))
 	)
 		return {
-			error: "a bench still answers for it: stop it first (gbench --stop)",
+			error:
+				"its bench is still running: ask the agent working there to stop it first",
 		};
 	const home = join(projectsFolder(benchHome), key);
 	let bytesFreed = 0;

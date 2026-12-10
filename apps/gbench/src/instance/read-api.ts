@@ -13,7 +13,7 @@ import { Calls } from "../calls";
 import { Capture, captureFieldsOf } from "../capture";
 import { Client } from "../client";
 import { Cost } from "../cost";
-import { type AttachedGraphs, Discovery } from "../discovery";
+import type { AttachedGraphs } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
 import { Lab } from "../lab";
 import { Project } from "../project";
@@ -215,7 +215,6 @@ function serversOf(
 			since: graph.since,
 			markSources: records.activity.markSeqsOf(graph.graphId),
 			runCount: records.runs.countOf(graph.graphId),
-			firstRun: Discovery.knownFirstRunLine(records, graph.graphId),
 		});
 		servers.set(graph.url, server);
 	}

@@ -17,7 +17,7 @@ export function DevTool(props: {
 	/** The tool's name in the product: `graph`, `cost`: `<name>-header` and `<name>-bar` are its components. */
 	name: string;
 	/** The title line; none for a tool whose bar is its head (State). */
-	header?: { title: string; sub: string; cli: string };
+	header?: { title: string; sub: string };
 	/** Before the address in the bar: State's mode switch. */
 	lead?: ReactNode;
 	/** The address and counts of what is shown. */
@@ -133,15 +133,6 @@ export function DevTool(props: {
 					<b>{props.header.title}</b>
 					<span className="f">{props.header.sub}</span>
 					<span className="dt-grow" />
-					<code className="dt-cli">$ {props.header.cli}</code>
-					<button
-						type="button"
-						className="dt-copy"
-						title="copy the CLI equivalent"
-						onClick={() => copyText(props.header?.cli ?? "")}
-					>
-						copy
-					</button>
 				</div>
 			)}
 			<div

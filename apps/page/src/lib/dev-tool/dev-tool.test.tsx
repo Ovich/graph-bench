@@ -3,14 +3,13 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DevTool, matchesFilter } from ".";
 
-test("a tool's title line and bar carry <name>-header and <name>-bar, the CLI line copyable", () => {
+test("a tool's title line and bar carry <name>-header and <name>-bar, and no CLI command", () => {
 	const html = renderToStaticMarkup(
 		<DevTool
 			name="cost"
 			header={{
 				title: "Cost",
 				sub: "per node",
-				cli: "gbench show a/r1 --cost",
 			}}
 			context="a/r1 · 3 calls"
 			placeholder="filter nodes and calls"
@@ -20,7 +19,7 @@ test("a tool's title line and bar carry <name>-header and <name>-bar, the CLI li
 	);
 	expect(html).toContain('data-component="cost-header"');
 	expect(html).toContain('data-component="cost-bar"');
-	expect(html).toContain("$ gbench show a/r1 --cost");
+	expect(html).not.toContain("gbench");
 	expect(html).toContain("filter:");
 });
 

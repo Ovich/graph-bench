@@ -8,9 +8,9 @@ const ATTACHED_BY_WORDS: Record<
 	NonNullable<AgentServerState["attachedBy"]>,
 	string
 > = {
-	argument: "the URL given to gbench",
+	argument: "the URL the bench was started with",
 	probe: "the start probe",
-	attach: "gbench attach",
+	attach: "your agent",
 };
 
 /** `attached 09:58 by the start probe`; a row from before 0.1.9 kept neither. */
@@ -27,7 +27,7 @@ export function captureStatusWordsOf(
 ): string | undefined {
 	const words = serverCaptureWordsOf(server);
 	return words && server.capture === "off"
-		? `${words} · gbench capture on`
+		? `${words} · ask your agent to turn it on`
 		: words;
 }
 

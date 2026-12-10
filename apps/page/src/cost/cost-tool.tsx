@@ -72,7 +72,6 @@ export function CostTool(props: {
 			header={{
 				title: "Cost",
 				sub: "per node and per call · tokens and dollars",
-				cli: `gbench show ${address} --cost`,
 			}}
 			context={`${address} · ${cost.calls} calls · ${cost.perNode.length} nodes · ${dollarsOf(cost.cost)}`}
 			placeholder="filter nodes and calls"
