@@ -20,6 +20,8 @@ import {
 	type CaptureWriter,
 	livePidsIn,
 	type ProcessProbe,
+	shortCommand,
+	systemProbe,
 	writerRole,
 	writersOf,
 	writerWords,
@@ -32,7 +34,8 @@ import {
 	type PythonEnvironment,
 } from "./python-environment";
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
-import { restartLines } from "./restart-lines";
+import { type PortHolder, restartLines } from "./restart-lines";
+import { Records } from "../records";
 
 export type { CaptureState } from "./capture-state";
 export { captureFieldsOf, captureStateText } from "./capture-state";
@@ -64,6 +67,8 @@ export interface CaptureServices {
 		config: ProjectConfig,
 		hook: PinnedHook,
 	) => Promise<RedactionResult>;
+	/** Who holds the attached local servers' ports now (named in the restart lines, never stopped); none when absent. */
+	portHolders?: (folder: string) => PortHolder[];
 }
 
 const answerOf = (
@@ -120,7 +125,29 @@ export function realCaptureServices(): CaptureServices {
 		saysYes: askYesNo,
 		installHook: writePinnedHook,
 		selfTest: selfTestOf,
+		portHolders: (folder) => portHoldersOf(folder, homedir()),
 	};
+}
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+/** The processes listening on the attached local servers' ports, each named by its command. */
+export function portHoldersOf(
+	folder: string,
+	home: string,
+	probe: ProcessProbe = systemProbe,
+): PortHolder[] {
+	const urls = Records.read(folder, { home })?.servers.list().map((server) => server.url) ?? [];
+	const held = urls.flatMap((url) => {
+		const parsed = new URL(url);
+		if (!LOOPBACK_HOSTS.has(parsed.hostname)) return [];
+		const port = Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80));
+		const pid = probe.listeningPid(port);
+		return pid === null ? [] : [{ port, pid }];
+	});
+	const unique = held.filter((holder, index) => held.findIndex((other) => other.pid === holder.pid) === index);
+	const commands = unique.length > 0 ? probe.commandLines(unique.map((holder) => holder.pid)) : new Map<number, string>();
+	return unique.map((holder) => ({ ...holder, command: shortCommand(commands.get(holder.pid) ?? "") || null }));
 }
 
 /** Sets the retention the person gave, and says so; a dry run sets nothing. */
@@ -217,7 +244,10 @@ async function onAnswer(
 		[
 			"capture on:",
 			...planLines(plan, "writes"),
-			...restartLines(config, sources),
+			...restartLines(config, sources, {
+				nodeOptionsNow: services.variables.NODE_OPTIONS ?? "",
+				holders: services.portHolders?.(request.folder) ?? [],
+			}),
 			"then: gbench doctor",
 		].join("\n"),
 		{ on: true, written: plan.changes.map((change) => change.path) },
