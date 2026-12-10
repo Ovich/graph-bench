@@ -77,6 +77,28 @@
 	color: #e5484d;
 	border-color: #e5484d;
 }
+/* off: a soft pulse on the border draws the eye to the switch, without a size jump or a flash */
+.rectog:not(.on):enabled {
+	animation: recattn 2.8s ease-in-out infinite;
+}
+@keyframes recattn {
+	0%,
+	100% {
+		border-color: var(--line2);
+		box-shadow: 0 0 0 0 rgba(229, 72, 77, 0);
+	}
+	50% {
+		border-color: rgba(229, 72, 77, 0.55);
+		box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.12);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.rectog:not(.on):enabled {
+		animation: none;
+		border-color: rgba(229, 72, 77, 0.55);
+		box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.12);
+	}
+}
 .run-menu.recmenu {
 	left: auto;
 	min-width: 560px;
