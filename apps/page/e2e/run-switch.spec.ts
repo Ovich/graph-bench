@@ -155,7 +155,12 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 	page,
 }) => {
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-switch-"));
-	const environment = { ...process.env, HOME: scratch, USERPROFILE: scratch };
+	const environment = {
+		...process.env,
+		HOME: scratch,
+		USERPROFILE: scratch,
+		GBENCH_NO_HUB: "1",
+	};
 	const gbench = (...args: string[]) =>
 		spawnSync("bun", [entry, ...args], {
 			cwd: scratch,
@@ -212,7 +217,12 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 // A reload lands where the hash says, its tool too, held as it was; never on the newest act (experience-fixes#D16, v2-F14).
 test("a reload keeps the place and tool the hash names", async ({ page }) => {
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-reload-"));
-	const environment = { ...process.env, HOME: scratch, USERPROFILE: scratch };
+	const environment = {
+		...process.env,
+		HOME: scratch,
+		USERPROFILE: scratch,
+		GBENCH_NO_HUB: "1",
+	};
 	const gbench = (...args: string[]) =>
 		spawnSync("bun", [entry, ...args], {
 			cwd: scratch,

@@ -26,7 +26,13 @@ function cleanEnv(home: string): Record<string, string> {
 	for (const [key, value] of Object.entries(process.env))
 		if (value !== undefined && !/^(GBENCH_|ANTHROPIC_)/.test(key))
 			env[key] = value;
-	return { ...env, HOME: home, USERPROFILE: home, NO_COLOR: "1" };
+	return {
+		...env,
+		HOME: home,
+		USERPROFILE: home,
+		NO_COLOR: "1",
+		GBENCH_NO_HUB: "1",
+	};
 }
 
 test.skipIf(binary === undefined)(

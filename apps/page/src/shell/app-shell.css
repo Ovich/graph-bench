@@ -43,6 +43,14 @@
 	font: 600 13px var(--sans);
 	letter-spacing: -0.01em;
 }
+.tb .inst .all-projects {
+	font: 11px var(--sans);
+	text-decoration: none;
+	margin-left: 4px;
+}
+.tb .inst .all-projects:hover {
+	color: var(--acc);
+}
 .tb .addr {
 	flex: 1;
 	gap: 4px;

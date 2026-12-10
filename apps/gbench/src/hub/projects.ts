@@ -1,0 +1,135 @@
+// Every project home on this machine (index slice #1242 §4.1): the union of the instance records and the home dirs, each
+// summed up read-only. Never spawns git, never opens a home for writing, never computes a display name.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import type { ProjectEntry, ProjectsAnswer } from "@graph-bench/contracts";
+import { folderSize } from "../lib/folder-size";
+import { Records } from "../records";
+
+/** What a listing needs of an instance record. */
+export interface ListedRecord {
+	folder: string;
+	port: number;
+	secret: string;
+	pid: number | null;
+	startedAt: string | null;
+}
+
+export interface ListingDeps {
+	/** Whether the recorded bench answers as this folder's (the instance's own ping, with its secret). */
+	answers: (record: ListedRecord) => Promise<boolean>;
+	/** A home's size on disk; the listing caches it (§4.1: at most 30 s old). */
+	sizeOf?: (dir: string) => number;
+	clock?: () => number;
+}
+
+const SIZE_CACHE_MS = 30_000;
+const sizes = new Map<string, { bytes: number; at: number }>();
+
+function cachedSize(dir: string, deps: ListingDeps): number {
+	const now = (deps.clock ?? Date.now)();
+	const kept = sizes.get(dir);
+	if (kept && now - kept.at < SIZE_CACHE_MS) return kept.bytes;
+	const bytes = (deps.sizeOf ?? folderSize)(dir);
+	sizes.set(dir, { bytes, at: now });
+	return bytes;
+}
+
+/** Forgets the cached sizes: after a purge or a delete the next listing reads the disk again. */
+export function forgetSizes(): void {
+	sizes.clear();
+}
+
+export const instancesFolder = (benchHome: string) =>
+	join(benchHome, "instances");
+export const projectsFolder = (benchHome: string) =>
+	join(benchHome, "projects");
+
+function names(dir: string): string[] {
+	try {
+		return readdirSync(dir);
+	} catch {
+		return [];
+	}
+}
+
+export function readListedRecord(
+	benchHome: string,
+	key: string,
+): ListedRecord | null {
+	try {
+		return JSON.parse(
+			readFileSync(join(instancesFolder(benchHome), `${key}.json`), "utf8"),
+		) as ListedRecord;
+	} catch {
+		return null;
+	}
+}
+
+/** Every key the machine knows: an instance record's file name or a home dir's name. */
+export function projectKeys(benchHome: string): string[] {
+	const fromRecords = names(instancesFolder(benchHome))
+		.filter((name) => name.endsWith(".json"))
+		.map((name) => name.slice(0, -".json".length));
+	const fromHomes = names(projectsFolder(benchHome)).filter(
+		(name) => !name.endsWith(".deleting"),
+	);
+	return [...new Set([...fromRecords, ...fromHomes])].sort();
+}
+
+export async function projectEntry(
+	benchHome: string,
+	key: string,
+	deps: ListingDeps,
+): Promise<ProjectEntry> {
+	const record = readListedRecord(benchHome, key);
+	const home = join(projectsFolder(benchHome), key);
+	const hasHome = existsSync(home);
+	const folder = record?.folder ?? null;
+	const folderGone = folder === null || !existsSync(folder);
+	const summary = hasHome
+		? Records.summaryAt(home)
+		: { runs: 0, graphRunning: false };
+	const newer = "newer" in summary;
+	const answered =
+		!folderGone && record !== null && record.pid !== null
+			? await deps.answers(record).catch(() => false)
+			: false;
+	const port = record?.port ?? null;
+	return {
+		key,
+		name: folder === null ? key : basename(folder),
+		folder,
+		folderGone,
+		newer,
+		state: folderGone ? "gone" : answered ? "running" : "stopped",
+		graphRunning: !newer && answered && summary.graphRunning,
+		port,
+		url: port === null ? null : `http://localhost:${port}/`,
+		lastRun: newer ? null : (summary.lastRun ?? null),
+		runs: newer ? 0 : summary.runs,
+		bytes: hasHome ? cachedSize(home, deps) : 0,
+	};
+}
+
+const STATE_ORDER = { running: 0, stopped: 1, gone: 2 } as const;
+
+/** The index's rows, running first, then by name; the bench home's whole size beside them. */
+export async function listProjects(
+	benchHome: string,
+	deps: ListingDeps,
+): Promise<ProjectsAnswer> {
+	const projects = await Promise.all(
+		projectKeys(benchHome).map((key) => projectEntry(benchHome, key, deps)),
+	);
+	projects.sort(
+		(a, b) =>
+			STATE_ORDER[a.state] - STATE_ORDER[b.state] ||
+			a.name.localeCompare(b.name),
+	);
+	return {
+		home: benchHome,
+		totalBytes: cachedSize(benchHome, deps),
+		projects,
+	};
+}

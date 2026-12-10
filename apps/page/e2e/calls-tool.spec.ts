@@ -15,7 +15,12 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 	test.skip(!url, "research_js is not served: set GBENCH_EXAMPLE_JS");
 	test.setTimeout(90_000);
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
-	const environment = { ...process.env, HOME: scratch, USERPROFILE: scratch };
+	const environment = {
+		...process.env,
+		HOME: scratch,
+		USERPROFILE: scratch,
+		GBENCH_NO_HUB: "1",
+	};
 	const gbench = (...args: string[]) => {
 		const ran = spawnSync("bun", [entry, ...args], {
 			cwd: scratch,

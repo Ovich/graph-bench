@@ -143,7 +143,7 @@ npx gbench --version
 
 `bun run prove:npm` installs them into a scratch folder and runs `gbench` there, as the release workflow does on each OS.
 
-Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints the page's plain address, `http://localhost:<port>/`, the same on every start; `gbench doctor --url http://localhost:2024` checks your Agent Server (and, per server, capture); `gbench --stop` stops the instance.
+Run it from your LangGraph project's folder: `gbench` starts (or joins) that folder's instance and prints the page's plain address, `http://localhost:<port>/`, the same on every start; `gbench doctor --url http://localhost:2024` checks your Agent Server (and, per server, capture); `gbench --stop` stops the instance. Every project on the machine is listed at one bookmarkable index, `http://localhost:4174` (`GBENCH_PORT` moves it), with the app data's path and size and a "purge older than" for each project; any verb starts it, `gbench hub stop` stops it, `gbench projects` prints the same list.
 
 ## Dev loop
 

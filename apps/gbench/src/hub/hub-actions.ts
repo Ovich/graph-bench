@@ -1,0 +1,145 @@
+// What the index does besides listing (index slice #1242 §4.2, §4.3, §4.5): open a project (start its bench when
+// stopped), relay a purge to each project's own bench, delete a dead home. Only benches write records; the hub only
+// removes a home no bench can ever run in.
+import { existsSync, renameSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import type {
+	PurgeOlderAnswer,
+	PurgeOlderData,
+	PurgeOlderResult,
+	VerbAnswer,
+} from "@graph-bench/contracts";
+import { folderSize } from "../lib/folder-size";
+import { parseOlderThan } from "../lib/older-than";
+import {
+	forgetSizes,
+	instancesFolder,
+	type ListedRecord,
+	type ListingDeps,
+	listProjects,
+	projectEntry,
+	projectKeys,
+	projectsFolder,
+	readListedRecord,
+} from "./projects";
+
+export interface ActionDeps extends ListingDeps {
+	/** Starts (or joins) the folder's bench; its page's URL. Throws InstanceBusy, InstanceTooNew, RecordsTooNew. */
+	start: (folder: string) => Promise<string>;
+	/** The folder's `gbench purge --older-than <dur>`, through its own bench (started when needed). */
+	purge: (folder: string, olderThan: string) => Promise<VerbAnswer>;
+}
+
+export type OpenOutcome =
+	| { redirect: string }
+	| { notFound: string }
+	| { failed: string };
+
+export async function openProject(
+	benchHome: string,
+	key: string,
+	deps: ActionDeps,
+): Promise<OpenOutcome> {
+	if (!projectKeys(benchHome).includes(key))
+		return { notFound: `no project ${key}` };
+	const entry = await projectEntry(benchHome, key, deps);
+	if (entry.folderGone || entry.folder === null)
+		return { redirect: `/?note=folder-gone:${encodeURIComponent(key)}` };
+	if (entry.state === "running" && entry.url) return { redirect: entry.url };
+	try {
+		return { redirect: await deps.start(entry.folder) };
+	} catch (error) {
+		return { failed: error instanceof Error ? error.message : String(error) };
+	}
+}
+
+const firstLine = (text: string) => text.split("\n")[0] ?? text;
+
+/** One purge per project with a live folder (or only `key`); a newer one is skipped, a failure is its row, the rest go on. */
+export async function purgeOlder(
+	benchHome: string,
+	olderThan: string,
+	key: string | undefined,
+	deps: ActionDeps,
+): Promise<PurgeOlderAnswer | { refused: string }> {
+	if (parseOlderThan(olderThan) === null)
+		return { refused: "refused: --older-than takes <n>m|h|d|w" };
+	const { projects } = await listProjects(benchHome, deps);
+	const chosen =
+		key === undefined
+			? projects.filter((entry) => !entry.folderGone)
+			: projects.filter((entry) => entry.key === key);
+	if (key !== undefined && chosen.length === 0)
+		return { refused: `no project ${key}` };
+	const results: PurgeOlderResult[] = [];
+	for (const entry of chosen) {
+		if (entry.newer) results.push({ key: entry.key, skipped: "newer" });
+		else if (entry.folderGone || entry.folder === null)
+			results.push({
+				key: entry.key,
+				error: "folder gone: no bench can run there; delete the home instead",
+			});
+		else
+			try {
+				const answer = await deps.purge(entry.folder, olderThan);
+				results.push(
+					answer.exit === 0
+						? { key: entry.key, ...(answer.data as PurgeOlderData) }
+						: { key: entry.key, error: firstLine(answer.text) },
+				);
+			} catch (error) {
+				results.push({
+					key: entry.key,
+					error: error instanceof Error ? error.message : String(error),
+				});
+			}
+	}
+	forgetSizes();
+	return { olderThan, results };
+}
+
+export type DeleteOutcome =
+	| { key: string; bytesFreed: number }
+	| { error: string };
+
+/** Removes a home no bench can run in (no record, or its folder gone), its instance record and lock with it. */
+export async function deleteHome(
+	benchHome: string,
+	key: string,
+	deps: Pick<ListingDeps, "answers">,
+): Promise<DeleteOutcome> {
+	if (!projectKeys(benchHome).includes(key))
+		return { error: `no project ${key}` };
+	const record: ListedRecord | null = readListedRecord(benchHome, key);
+	if (record !== null && existsSync(record.folder))
+		return {
+			error:
+				"its folder exists: purge it instead; only a home whose folder is gone is deleted",
+		};
+	if (
+		record !== null &&
+		record.pid !== null &&
+		(await deps.answers(record).catch(() => false))
+	)
+		return {
+			error: "a bench still answers for it: stop it first (gbench --stop)",
+		};
+	const home = join(projectsFolder(benchHome), key);
+	let bytesFreed = 0;
+	if (existsSync(home)) {
+		bytesFreed = folderSize(home);
+		const deleting = `${home}.deleting`;
+		try {
+			renameSync(home, deleting);
+		} catch (error) {
+			return {
+				error: `held: ${error instanceof Error ? error.message : String(error)}`,
+			};
+		}
+		rmSync(deleting, { recursive: true, force: true });
+	}
+	rmSync(join(instancesFolder(benchHome), `${key}.json`), { force: true });
+	rmSync(join(instancesFolder(benchHome), `${key}.lock`), { force: true });
+	forgetSizes();
+	return { key, bytesFreed };
+}

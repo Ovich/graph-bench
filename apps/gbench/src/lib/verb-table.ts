@@ -324,6 +324,20 @@ const verbTable: VerbEntry[] = [
 		flags: {},
 		answeredBy: "record",
 	},
+	{
+		verb: "projects",
+		exits: [EXIT.done],
+		usage:
+			"gbench projects   every project home on this machine, as the index at http://localhost:4174 lists it: name, bench state, runs, size, last run, page or folder; the app data's path and size; needs no bench",
+		flags: {},
+	},
+	{
+		verb: "hub",
+		exits: [EXIT.done, EXIT.refused],
+		usage:
+			"gbench hub stop   stop the index at http://localhost:4174 (GBENCH_PORT moves it); any verb starts it again",
+		flags: {},
+	},
 ];
 
 /** What people type for a flag of the bare verb, as a verb (v3-F8). */

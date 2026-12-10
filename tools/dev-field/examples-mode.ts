@@ -58,6 +58,7 @@ function removeHome(home: string): void {
 export const devHomeEnv = (devHome: string) => ({
 	USERPROFILE: join(devHome, "home"),
 	HOME: join(devHome, "home"),
+	GBENCH_NO_HUB: "1",
 });
 
 export async function examplesServices(

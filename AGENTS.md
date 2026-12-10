@@ -31,6 +31,7 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
    | the person's LangGraph project                               | `project/`         | —                |
    | the records                                                  | `records/`         | —                |
    | the instance                                                 | `instance/`        | —                |
+   | the index at localhost:4174: every project home, purge       | `hub/`             | `hub/`           |
    | the frame: sidebar, top bar, tools                           | —                  | `shell/`         |
    | the graph                                                    | —                  | `graph/`         |
    | what needs the person's attention                            | —                  | `attention/`     |

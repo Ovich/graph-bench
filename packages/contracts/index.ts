@@ -78,6 +78,59 @@ export interface PurgeOlderData {
 	notRemoved: { name: string; why: string }[];
 }
 
+/** One project home on this machine, as the index lists it (index slice #1242 §6): `gbench projects --json`. */
+export interface ProjectEntry {
+	/** The instance record's file name (`instances/<key>.json`) or the home dir's name; never re-hashed. */
+	key: string;
+	/** The folder's base name from its instance record, else the key (no git, no display name). */
+	name: string;
+	/** From the instance record; null when there is none. */
+	folder: string | null;
+	/** No instance record, or its folder no longer exists: no bench can run there. */
+	folderGone: boolean;
+	/** Records from a newer gbench: listed, never purged. */
+	newer: boolean;
+	/** A recorded pid that does not answer is `stopped`. */
+	state: "running" | "stopped" | "gone";
+	/** A run with status `running`, and the bench answered: a dead bench's stale row shows false. */
+	graphRunning: boolean;
+	port: number | null;
+	/** `http://localhost:<port>/` when the port is known. */
+	url: string | null;
+	lastRun: { graph: string; run: string; startedAt: string } | null;
+	runs: number;
+	/** The home directory's size on disk. */
+	bytes: number;
+}
+
+/** `GET /api/projects` and `gbench projects --json`: the bench home, its whole size on disk, every project home. */
+export interface ProjectsAnswer {
+	home: string;
+	totalBytes: number;
+	projects: ProjectEntry[];
+}
+
+/** One project's purge, as the index relays it. */
+export type PurgeOlderResult = { key: string } & (
+	| PurgeOlderData
+	| { skipped: "newer" }
+	| { error: string }
+);
+
+/** `POST /api/purge`: one result per project, a failure reported and the others done. */
+export interface PurgeOlderAnswer {
+	olderThan: string;
+	results: PurgeOlderResult[];
+}
+
+/** `GET /_hub/ping`. */
+export interface HubPing {
+	version: string;
+	pid: number;
+	/** The bench home it lists: a CLI of another home (a test's) neither joins nor replaces it. */
+	home: string;
+}
+
 export interface VerbAnswer {
 	kind: string;
 	address: string;

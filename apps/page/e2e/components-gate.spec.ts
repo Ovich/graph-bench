@@ -139,6 +139,7 @@ const environmentOf = (scratch: string) => ({
 	...process.env,
 	HOME: scratch,
 	USERPROFILE: scratch,
+	GBENCH_NO_HUB: "1",
 	NO_COLOR: "1",
 	GBENCH_ANTHROPIC_BASE_URL: stubUrl,
 	GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
