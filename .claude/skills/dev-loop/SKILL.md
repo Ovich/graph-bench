@@ -12,6 +12,13 @@ The bench from live source on a git ref (`tools/dev-loop/`, `docs/dev-loop.md`).
 3. Tell the person, in one message: the sha being run, that the client is switching, and the page. Ask the client for the page link its `gbench-dev` prints and pass it on; the person (or a watched-browser agent) opens it in a browser only, never with curl. From 0.1.10 the page is a plain `http://localhost:<port>/`, given directly.
 4. After each merge to main, run `bun run dev:loop` again, tell the client to `--stop` once, and tell the person what changed (the printed log).
 
+Doing the work in dev mode:
+
+- The work is done by **forks** of this session (Agent tool, `subagent_type: fork`), one per slice or fix, each in its own worktree on its own branch, with a PR to `main`. The session does not build itself; it stays light to decide, merge and talk.
+- A slice with a screen follows its prototype (AGENTS.md rule 0c); a fork updates the prototype first if the design changes.
+- When a fork reports: merge its PR, rerun `bun run dev:loop`, tell the client to `--stop` once, and tell the person what changed with the page link.
+- Feedback from the person or the client goes to the next fork, or back to the same one, as a fix in the same loop. An npm release happens only when the person says a set is good.
+
 Boundaries:
 
 - Stop only what you started; the tool never stops an instance.
