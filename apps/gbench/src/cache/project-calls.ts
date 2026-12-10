@@ -19,7 +19,10 @@ export interface ProjectCall {
 	run: RunRow;
 	call: CallRecord;
 	usage: Usage;
+	/** The request's blocks, their shape only: the texts are dropped once hashed, so the kept project stays small. */
 	blocks: Block[];
+	/** Each block's running hash, in API order (what two requests share). */
+	hashes: string[];
 	markers: RequestMarker[];
 	/** In API order; the last the longest. */
 	prefixes: Prefix[];
@@ -47,11 +50,19 @@ function projectCallOf(
 	const startedAt = Date.parse(run.startedAt);
 	const at = (ms: number | undefined) =>
 		run.byBench && ms !== undefined ? startedAt + ms : null;
+	const {
+		context: _context,
+		response: _response,
+		rawInput: _rawInput,
+		params: _params,
+		...kept
+	} = call;
 	return {
 		run,
-		call,
+		call: kept,
 		usage: usageOf(call),
-		blocks,
+		blocks: blocks.map((block) => ({ ...block, text: "" })),
+		hashes,
 		markers,
 		prefixes: markers.map((marker) => ({
 			hash: hashes[marker.block] ?? "",
@@ -64,12 +75,22 @@ function projectCallOf(
 	};
 }
 
+/** The project's calls as last read, kept until the project's calls or runs change (one parse per change, not per answer). */
+const keptByRecords = new WeakMap<
+	Records,
+	{ stamp: string; usageOf: (call: CallRecord) => Usage; calls: ProjectCall[] }
+>();
+
 /** Every model call of the project, from any run of any graph, ordered by send (unsent last). */
 export function projectCallsOf(
 	records: Records,
 	usageOf: (call: CallRecord) => Usage,
 ): ProjectCall[] {
-	return records.runs
+	const stamp = records.calls.changeStampOfProject();
+	const kept = keptByRecords.get(records);
+	if (kept && kept.stamp === stamp && kept.usageOf === usageOf)
+		return kept.calls;
+	const calls = records.runs
 		.list({ limit: PROJECT_RUNS_MAX })
 		.flatMap((run) =>
 			Calls.read(records, run)
@@ -82,12 +103,14 @@ export function projectCallsOf(
 				(a.sentAt ?? Number.POSITIVE_INFINITY) -
 				(b.sentAt ?? Number.POSITIVE_INFINITY),
 		);
+	keptByRecords.set(records, { stamp, usageOf, calls });
+	return calls;
 }
 
 /** How many leading blocks two requests share. */
 export function sharedBlocks(a: ProjectCall, b: ProjectCall): number {
-	const first = blockHashes(a.blocks);
-	const second = blockHashes(b.blocks);
+	const first = a.hashes;
+	const second = b.hashes;
 	let shared = 0;
 	while (shared < first.length && first[shared] === second[shared]) shared++;
 	return shared;

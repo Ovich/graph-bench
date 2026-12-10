@@ -133,6 +133,23 @@ export function callReadsOf(database: Database) {
 				.get(run.graphId, run.name);
 			return `${stamp?.last ?? 0}:${stamp?.held ?? 0}:${stamp?.ended ?? 0}`;
 		},
+		/**
+		 * What changed in the project's calls and runs, as one string, from the indexes alone: a call or run added or
+		 * removed, a call ended in place. The project's calls are read again only when it moves (the cache's facts).
+		 */
+		changeStampOfProject: (): string => {
+			const calls = database
+				.query<{ last: number | null; held: number; ended: number | null }, []>(
+					"SELECT MAX(rowid) AS last, COUNT(*) AS held, SUM(state = 'ended') AS ended FROM calls",
+				)
+				.get();
+			const runs = database
+				.query<{ last: number | null; held: number }, []>(
+					"SELECT MAX(rowid) AS last, COUNT(*) AS held FROM runs",
+				)
+				.get();
+			return `${calls?.last ?? 0}:${calls?.held ?? 0}:${calls?.ended ?? 0}|${runs?.last ?? 0}:${runs?.held ?? 0}`;
+		},
 		/** The run's model calls and tools, counted (calls#D23). */
 		countsOf: (run: RunRef): { calls: number; tools: number } => {
 			const counts = database
