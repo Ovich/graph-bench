@@ -16,3 +16,6 @@ dist/
 .dev-field.json
 
 __pycache__/
+
+# local copy of JOBAPP's workbench-codebase skill (not published for now)
+.claude/skills/workbench-codebase/
