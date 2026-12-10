@@ -154,3 +154,45 @@
 .hubf {
 	margin-top: 20px;
 }
+
+/* the top purge, the one purge control, and the confirm dialog (prototype #1108 purge-control, purge-confirm) */
+.huball {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.hubt td.r .hubpurge {
+	justify-content: flex-end;
+}
+.hubdlgbg {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.35);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 50;
+}
+.hubdlg {
+	background: var(--bg);
+	color: var(--ink);
+	border: 1px solid var(--line2);
+	border-radius: 8px;
+	padding: 16px 18px;
+	max-width: 440px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+.hubdlgb {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 6px;
+}
+.hubidx .btn.danger {
+	background: var(--err);
+	color: #fff;
+	border-color: var(--err);
+}

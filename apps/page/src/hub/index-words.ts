@@ -32,6 +32,15 @@ export function cutoffOf(
 		: choice;
 }
 
+/** A cutoff in words for the confirm dialog: `1d` → "1 day", `1w` → "1 week", `36h` → "36 hours". */
+export function cutoffWords(cutoff: string): string {
+	if (cutoff === "1d") return "1 day";
+	if (cutoff === "1w") return "1 week";
+	const n = Number.parseInt(cutoff, 10);
+	const unit = cutoff.endsWith("h") ? "hour" : "day";
+	return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
 function freed(result: PurgeOlderResult): number {
 	return "bytesBefore" in result
 		? Math.max(0, result.bytesBefore - result.bytesAfter)
