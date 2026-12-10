@@ -87,7 +87,7 @@ const budgetReached: GateCheck = (context, experiment) => {
 		? {
 				go: false,
 				exit: EXIT.refused,
-				why: `budget reached: the question spent ${moneyText(spent)} of ${moneyText(budget)}`,
+				why: `budget reached: labs spent ${moneyText(spent)} of ${moneyText(budget)}`,
 				next: ["gbench experiment --end"],
 			}
 		: undefined;

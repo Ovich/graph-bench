@@ -102,10 +102,66 @@ export async function captureThreadHistory(
 	now: () => string,
 ): Promise<void> {
 	const states = await wholeHistory(server, run.threadId);
+	const ofRun = states.filter((state) => state.metadata?.run_id === run.runId);
+	const known = new Map(
+		records.tasks.list(run).map((task) => [task.taskId, task]),
+	);
 	// oldest first, so the records keep the run's order
-	for (const state of states.slice().reverse()) {
-		if (state.metadata?.run_id !== run.runId) continue;
+	for (const state of ofRun.slice().reverse()) {
 		takeHistoryState(records, run, state, now);
+		takeHistoryTasks(records, run, state, known, now);
+	}
+	// the run's last root state holds its final values: what the stream's last `values` part may not have given (#fix-run-complete)
+	const last = ofRun.find(
+		(state) => (state.checkpoint.checkpoint_ns ?? "") === "",
+	);
+	if (last) records.runs.update(run, { values: last.values });
+}
+
+/**
+ * A root checkpoint's tasks (the nodes that ran from it, in the next step) where the stream did not give them, or not
+ * their end (#fix-run-complete): a stream that closed before its last parts leaves the run's last nodes out.
+ */
+function takeHistoryTasks(
+	records: Records,
+	run: RunRef,
+	state: ThreadState,
+	known: Map<string, { endedAt?: string }>,
+	now: () => string,
+) {
+	if ((state.checkpoint.checkpoint_ns ?? "") !== "") return;
+	const step =
+		typeof state.metadata?.step === "number" ? state.metadata.step : 0;
+	const at = state.created_at ?? now();
+	for (const task of state.tasks ?? []) {
+		// the input checkpoint's `__start__` task is the graph's entry, never a node the run ran (#fix-nodes-start)
+		if (task.name.startsWith("__")) continue;
+		const ended =
+			(task.result !== undefined && task.result !== null) ||
+			(task.error !== undefined && task.error !== null);
+		if (!known.has(task.id)) {
+			records.tasks.add(run, {
+				namespace: "",
+				node: task.name,
+				taskId: task.id,
+				step: step + 1,
+				startedAt: at,
+			});
+			known.set(task.id, {});
+		}
+		if (ended && !known.get(task.id)?.endedAt) {
+			const error =
+				task.error === undefined || task.error === null
+					? undefined
+					: typeof task.error === "string"
+						? task.error
+						: JSON.stringify(task.error);
+			records.tasks.end(run, task.id, {
+				endedAt: at,
+				...(error ? { error } : {}),
+			});
+			known.set(task.id, { endedAt: at });
+		}
 	}
 }
 

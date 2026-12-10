@@ -19,6 +19,8 @@ Keep it simple, always: the smallest thing that answers the need; no stages, arc
 
 Every product decision is audited before it reaches the person: at least one independent subagent reviews it (given the decision and its sources, not your conclusion), you consolidate its findings, and you confirm the result with the customer's agent (JOBAPP today); then the person decides.
 
+A product change (new or changed behaviour) is built only after its spec's cold read says ready; a fix that restores intended behaviour may go straight to a fork.
+
 ## How a change reaches a release
 
 - Anything with a screen: the prototype (aiview, `2026-12-03-graph-bench-views.prototype.html`, the `application` design, named components) is updated first, always by a fork; it is the spec (AGENTS.md rule 0c). A drift found while building updates the prototype before the build follows it.
