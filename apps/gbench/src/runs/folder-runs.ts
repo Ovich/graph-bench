@@ -560,8 +560,9 @@ export function folderRunsOf(context: InstanceContext): FolderRuns {
 }
 
 /**
- * run-node#1247: a thread where only the node will run: the node checked against the drawing, then the seed written
- * "as" each candidate (sinks, then nodes that can end the graph) until one leaves nothing to run next.
+ * run-node#1247: a thread where only the node will run: the node checked against the drawing, then, per candidate
+ * (sinks, then nodes that can end the graph), `{}` written "as" `__start__` and the seed "as" the candidate, until one
+ * leaves nothing to run next.
  */
 async function seededThreadOf(
 	server: ServerConnection,
@@ -586,6 +587,11 @@ async function seededThreadOf(
 	for (const asNode of candidates) {
 		const thread = await Threads.create(server, { graph_id: graphId });
 		try {
+			// the double seed: START consumed first (else the Python server runs it with the goto), the seed written once
+			await Threads.writeState(server, thread.thread_id, {
+				values: {},
+				asNode: "__start__",
+			});
 			await Threads.writeState(server, thread.thread_id, {
 				values: node.seed ?? {},
 				asNode,

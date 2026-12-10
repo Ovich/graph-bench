@@ -187,10 +187,20 @@ function waitAnswer(
 ): VerbAnswer {
 	const address = `${run.graphId}/${run.name}`;
 	const row = runs.records.runs.get(run);
-	const nodes = runs.records.tasks
+	const rootTasks = runs.records.tasks
 		.list(run)
-		.filter((task) => task.namespace === "")
-		.map((task) => task.node);
+		.filter((task) => task.namespace === "");
+	// run-node#1247: a node run lists the nodes that ran, never the pending next; another one ran means it went on
+	const startedAtNode = row?.startedAtNode;
+	const ranTasks = startedAtNode
+		? rootTasks.filter(
+				(task) => task.endedAt !== undefined || task.error !== undefined,
+			)
+		: rootTasks;
+	const nodes = ranTasks.map((task) => task.node);
+	const stoppedAfterNode =
+		startedAtNode !== undefined &&
+		!ranTasks.some((task) => task.node !== startedAtNode);
 	// calls#D19, D34: a run that ended counts its calls, none included
 	const ended =
 		outcome === "success" || outcome === "error" || outcome === "interrupted";
@@ -204,7 +214,7 @@ function waitAnswer(
 	const threadRef = `${run.graphId}/thread:${row?.threadId ?? ""}`;
 	const lines: Record<WaitOutcome, () => { text: string; next: string[] }> = {
 		success: () =>
-			row?.startedAtNode
+			row && stoppedAfterNode
 				? nodeRunEnd(context, row, address, ran)
 				: {
 						text: `${address}  success${ran}`,
