@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { Records, RecordsTooNew } from ".";
+import { RECORDS_SCHEMA_VERSION } from "./consts";
 
 test("records from a newer schema are refused, by the writer and the reader", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-records-"));
@@ -34,8 +35,9 @@ test("records from a newer schema are refused, by the writer and the reader", ()
 	);
 });
 
-// A v2 database (sprint 4's) is upgraded in place to v3 when the instance opens it (call-labs#D13, as G3-D10).
-test("v2 records are upgraded in place: the calls keep their rows and gain raw_input, the labs' tables exist", () => {
+// A v2 database (sprint 4's) is upgraded in place when the instance opens it (call-labs#D13, as G3-D10); since schema 8 its
+// recorded rows are cleared (one format, recording-storage#1241).
+test("v2 records are upgraded in place: the calls cleared, raw_input and the labs' tables there", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-records-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -59,7 +61,16 @@ test("v2 records are upgraded in place: the calls keep their rows and gain raw_i
 
 	const records = Records.open(folder, { home, clock: () => new Date() });
 	const run = { graphId: "agent", name: "r1" };
-	expect(records.calls.get(run, 1)?.node).toBe("think");
+	expect(records.calls.get(run, 1)).toBeUndefined();
+	records.calls.add(run, {
+		kind: "model",
+		n: 1,
+		node: "think",
+		path: ["think"],
+		step: 1,
+		state: "ended",
+		source: "live",
+	});
 	records.calls.update(run, 1, { rawInput: [[{ role: "user" }]] });
 	expect(records.calls.get(run, 1)?.rawInput).toEqual([[{ role: "user" }]]);
 	records.labs.create({
@@ -75,12 +86,12 @@ test("v2 records are upgraded in place: the calls keep their rows and gain raw_i
 		reopened
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(7);
+	).toBe(RECORDS_SCHEMA_VERSION);
 	reopened.close();
 });
 
-// A v3 database (sprint 5's) is upgraded in place to v4 (experiments#D13): its tries keep their rows, the experiments' tables exist, the spend sums per question.
-test("v3 records are upgraded in place: old tries kept, the question's spend summed across its experiments", () => {
+// A v3 database (sprint 5's) is upgraded in place (experiments#D13): its tries cleared since schema 8 (recording-storage#1241), the experiments' tables exist, the spend sums per question.
+test("v3 records are upgraded in place: old tries cleared, the question's spend summed across its experiments", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-records-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -104,7 +115,7 @@ test("v3 records are upgraded in place: old tries kept, the question's spend sum
 	v3.close();
 
 	const records = Records.open(folder, { home, clock: () => new Date() });
-	expect(records.tries.ofVariant("base")[0]?.experiment).toBeUndefined();
+	expect(records.tries.ofVariant("base")).toEqual([]);
 	const mandate = {
 		question: "Shorter?",
 		good: "every fact",
@@ -142,6 +153,6 @@ test("v3 records are upgraded in place: old tries kept, the question's spend sum
 		reopened
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(7);
+	).toBe(RECORDS_SCHEMA_VERSION);
 	reopened.close();
 });

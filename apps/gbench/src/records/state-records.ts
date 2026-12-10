@@ -1,8 +1,10 @@
 // A run's state in the records (graph-bench-state#D1, #D3): per checkpoint and namespace its channels, `source`,
 // `step`, `next` and parent; per task its input and result; custom stream parts with their step; a graph's schemas.
-// Channel values are stored content-addressed, once per distinct value, so a growing channel does not multiply.
+// Channel values are stored content-addressed, once per distinct value, so a growing channel does not multiply; a value
+// is kept as a frame over blocks (recording-storage#1241), so a list channel's items are stored once across its versions.
 // What the state means (diffs, writers, bounds) is `state/`'s.
 import type { Database } from "bun:sqlite";
+import { blocksOf } from "./blocks";
 
 interface RunRef {
 	graphId: string;
@@ -70,24 +72,25 @@ const isChannels = (value: unknown): value is ChannelValues =>
 const hashOf = (text: string): string =>
 	new Bun.CryptoHasher("sha256").update(text).digest("hex");
 
-const jsonOrUndefined = (text: string | null): unknown =>
-	text === null ? undefined : (JSON.parse(text) as unknown);
-
 /** Each channel's value stored once (D3); returns `{channel: hash}`. */
 function storeBlobs(
 	database: Database,
 	value: unknown,
 ): Record<string, string> {
 	const channels = isChannels(value) ? value : { [WHOLE_VALUE]: value };
+	const blocks = blocksOf(database);
+	const held = database.query<{ held: number }, [string]>(
+		"SELECT 1 AS held FROM state_blobs WHERE hash = ?",
+	);
 	const hashes: Record<string, string> = {};
 	for (const [channel, channelValue] of Object.entries(channels)) {
 		if (channelValue === undefined) continue;
-		const text = JSON.stringify(channelValue);
-		const hash = hashOf(text);
-		database.run(
-			"INSERT OR IGNORE INTO state_blobs (hash, value) VALUES (?, ?)",
-			[hash, text],
-		);
+		const hash = hashOf(JSON.stringify(channelValue));
+		if (!held.get(hash))
+			database.run("INSERT INTO state_blobs (hash, value) VALUES (?, ?)", [
+				hash,
+				blocks.store(channelValue) ?? "null",
+			]);
 		hashes[channel] = hash;
 	}
 	return hashes;
@@ -99,8 +102,9 @@ function blobsOf(database: Database, hashesText: string | null): unknown {
 	const read = database.query<{ value: string }, [string]>(
 		"SELECT value FROM state_blobs WHERE hash = ?",
 	);
+	const blocks = blocksOf(database);
 	const blobValue = (hash: string) =>
-		jsonOrUndefined(read.get(hash)?.value ?? null);
+		blocks.load(read.get(hash)?.value ?? null);
 	if (WHOLE_VALUE in hashes) return blobValue(hashes[WHOLE_VALUE] as string);
 	return Object.fromEntries(
 		Object.entries(hashes).map(([channel, hash]) => [channel, blobValue(hash)]),

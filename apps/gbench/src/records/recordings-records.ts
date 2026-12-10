@@ -125,23 +125,3 @@ export function recordingWritesOf(database: Database, now: () => string) {
 		},
 	};
 }
-
-/**
- * The upgrade to schema 7 (recording#D6): the runs kept before recordings existed go into one closed recording,
- * `before recordings`, from the first run's start to the last run's end; nothing is lost.
- */
-export function keepRunsFromBeforeRecordings(database: Database): void {
-	const span = database
-		.query<{ first: string | null; last: string | null; count: number }, []>(
-			"SELECT MIN(started_at) AS first, MAX(COALESCE(ended_at, started_at)) AS last, COUNT(*) AS count FROM runs WHERE recording IS NULL",
-		)
-		.get();
-	if (!span || span.count === 0 || !span.first) return;
-	const id = Number(
-		database.run(
-			"INSERT INTO recordings (started_at, ended_at, before) VALUES (?, ?, 1)",
-			[span.first, span.last ?? span.first],
-		).lastInsertRowid,
-	);
-	database.run("UPDATE runs SET recording = ? WHERE recording IS NULL", [id]);
-}

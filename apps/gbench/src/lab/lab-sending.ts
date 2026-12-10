@@ -624,6 +624,7 @@ export async function sentLab(
 				snapshot: snapshotOf(plan.written.files),
 				...(options.why ? { why: options.why } : {}),
 				changes: plan.changes,
+				request: JSON.parse(plan.written.body.toString("utf8")) as unknown,
 			});
 		}
 		if (!send.direct)

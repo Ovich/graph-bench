@@ -8,6 +8,7 @@ import type {
 	TryKind,
 	TryStatus,
 } from "@graph-bench/contracts";
+import { blocksOf } from "./blocks";
 
 export interface LabRecord {
 	name: string;
@@ -250,6 +251,7 @@ export function labReadsOf(database: Database) {
 
 export function labWritesOf(database: Database, now: () => string) {
 	const reads = labReadsOf(database);
+	const blocks = blocksOf(database);
 	return {
 		labs: {
 			...reads.labs,
@@ -281,9 +283,12 @@ export function labWritesOf(database: Database, now: () => string) {
 		},
 		variants: {
 			...reads.variants,
-			add: (variant: Omit<VariantRecord, "created">) => {
+			/** `request`, the body it sends, is kept as a frame over the blocks its recorded call shares (recording-storage#1241). */
+			add: (
+				variant: Omit<VariantRecord, "created"> & { request?: unknown },
+			) => {
 				database.run(
-					"INSERT INTO variants (name, lab, parent, snapshot, why, changes, match, match_by, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+					"INSERT INTO variants (name, lab, parent, snapshot, why, changes, match, match_by, created, request) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 					[
 						variant.name,
 						variant.lab,
@@ -294,6 +299,7 @@ export function labWritesOf(database: Database, now: () => string) {
 						asJson(variant.match),
 						variant.matchBy ?? null,
 						now(),
+						blocks.store(variant.request),
 					],
 				);
 			},
