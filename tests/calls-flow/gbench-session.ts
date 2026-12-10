@@ -47,6 +47,7 @@ export function gbenchSession() {
 		...process.env,
 		HOME: home,
 		USERPROFILE: home,
+		GBENCH_NO_HUB: "1",
 		NO_COLOR: "1",
 		COLUMNS: "200",
 	};

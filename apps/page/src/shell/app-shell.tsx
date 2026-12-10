@@ -330,6 +330,14 @@ function TopBar(props: {
 				/>
 				<b data-testid="project-name">{projectName}</b>
 				{props.state && <span className="f">:{props.state.instance.port}</span>}
+				<a
+					className="f all-projects"
+					href="http://localhost:4174/"
+					title="every project on this machine: the index"
+					data-component="all-projects-link"
+				>
+					all projects
+				</a>
 			</div>
 			<RecordBar
 				recording={props.state?.recording}

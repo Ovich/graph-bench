@@ -57,8 +57,10 @@ async function instanceAnswers(record: InstanceRecord): Promise<boolean> {
 	return (await pingOf(record)) !== null;
 }
 
-/** The instance's ping when it answers as this folder's, else null. */
-async function pingOf(record: InstanceRecord): Promise<InstancePing | null> {
+/** The instance's ping when it answers as this folder's, else null; the hub lists projects with it (index#1242 B2). */
+export async function pingOf(
+	record: InstanceRecord,
+): Promise<InstancePing | null> {
 	try {
 		const response = await fetch(
 			`http://127.0.0.1:${record.port}/_instance/ping`,
@@ -89,9 +91,14 @@ function selfCommand(): string[] {
 }
 
 function spawnDetached(canonical: string): number {
+	return spawnSelf([SERVE_VERB, canonical]);
+}
+
+/** This program again, detached and hidden, with `verbArgs` (the instance's serve verb, or the hub's, index#1242 B2). */
+export function spawnSelf(verbArgs: string[]): number {
 	const [command, ...args] = selfCommand();
 	mkdirSync(benchHomeFolder(), { recursive: true });
-	const child = spawn(command as string, [...args, SERVE_VERB, canonical], {
+	const child = spawn(command as string, [...args, ...verbArgs], {
 		// Run from source, Bun bundles the embedded page with asset URLs relative from the page's folder to the working
 		// folder: a project folder elsewhere gives `/../../<folder>/chunk-*.js`, which no route serves, and the page stays
 		// blank (T9). From the drive's root the URL is only `..`s, which the browser folds to `/chunk-*.js`. The served

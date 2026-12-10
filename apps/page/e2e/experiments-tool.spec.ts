@@ -27,6 +27,7 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		...process.env,
 		HOME: scratch,
 		USERPROFILE: scratch,
+		GBENCH_NO_HUB: "1",
 		GBENCH_ANTHROPIC_BASE_URL: stub,
 		GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
 	};

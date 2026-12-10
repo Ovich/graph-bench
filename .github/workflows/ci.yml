@@ -55,9 +55,18 @@ jobs:
           echo "GB_BASE_URL=$url" >> "$GITHUB_ENV"
       - name: Playwright smoke
         run: timeout 300 bunx playwright test --reporter=list
+      - name: the index at localhost:4174 (CI starts no hub by itself, so this step asks for one)
+        run: |
+          cd "$RUNNER_TEMP/scratch"
+          env -u CI timeout 30 "$RUNNER_TEMP/gbench" > hub.out 2>&1 || { cat hub.out; exit 1; }
+          grep -q "index http://localhost:4174/" hub.out || { cat hub.out; echo "::error::no index line"; exit 1; }
+          curl -sf http://localhost:4174/ | grep -q 'id="root"' || { echo "::error::the index page did not load"; exit 1; }
+          curl -sf http://localhost:4174/api/projects | grep -q '"projects"' || { echo "::error::no project listing"; exit 1; }
       - name: stop gbench
         if: always()
-        run: cd "$RUNNER_TEMP/scratch" 2>/dev/null && timeout 30 "$RUNNER_TEMP/gbench" --stop || true
+        run: |
+          cd "$RUNNER_TEMP/scratch" 2>/dev/null && timeout 30 "$RUNNER_TEMP/gbench" --stop || true
+          timeout 30 "$RUNNER_TEMP/gbench" hub stop || true
 
   # The binary on each OS, downloadable (grounding#D2, #D5; no release).
   compile:

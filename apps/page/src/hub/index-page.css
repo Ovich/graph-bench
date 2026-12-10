@@ -1,0 +1,156 @@
+/* The index's rules, from the prototype #1108 `index` (index slice #1242); tokens from theme/. */
+.hubidx {
+	min-height: 100vh;
+	background: var(--bg);
+	color: var(--ink);
+	padding: 18px 28px 28px;
+	font: 13px / 1.45 var(--sans);
+}
+.hubidx .f {
+	color: var(--faint);
+}
+.hubidx .m,
+.hubidx code {
+	font: 12px var(--mono);
+}
+.hubidx .dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ok);
+	display: inline-block;
+}
+.hubidx .dot.off {
+	background: var(--line2);
+}
+.hubh {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+	padding-bottom: 12px;
+	border-bottom: 1px solid var(--line);
+	margin-bottom: 10px;
+}
+.hubh b {
+	font-size: 15px;
+}
+.hubsp {
+	flex: 1;
+}
+.hubh .theme {
+	background: none;
+	border: 0;
+	color: var(--ink);
+	cursor: pointer;
+	font-size: 14px;
+}
+.hubnote {
+	margin: 0 0 10px;
+	padding: 6px 10px;
+	border: 1px solid var(--line2);
+	border-radius: 6px;
+	font-size: 12px;
+}
+.hubtop {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin: 0 0 10px;
+}
+.hubdata {
+	font-size: 12px;
+}
+.hubpurge {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+}
+.hubpurge select,
+.hubpurge .hubn {
+	font: 12px var(--sans);
+	padding: 1px 4px;
+	background: var(--bg2);
+	color: var(--ink);
+	border: 1px solid var(--line2);
+	border-radius: 4px;
+}
+.hubpurge .hubn {
+	width: 56px;
+}
+.hubidx .btn {
+	font: 12px var(--sans);
+	padding: 2px 10px;
+	border: 1px solid var(--line2);
+	border-radius: 5px;
+	background: var(--bg2);
+	color: var(--ink);
+	cursor: pointer;
+}
+.hubres {
+	margin-left: 6px;
+}
+.hubt {
+	width: 100%;
+	border-collapse: collapse;
+}
+.hubt th {
+	text-align: left;
+	font-weight: 500;
+	color: var(--faint);
+	font-size: 12px;
+	padding: 4px 8px;
+	border-bottom: 1px solid var(--line);
+}
+.hubt td {
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--line);
+	vertical-align: top;
+}
+.hubt .r {
+	text-align: right;
+}
+.hubt tr.hubrow {
+	cursor: pointer;
+}
+.hubt tr.hubrow:hover {
+	background: var(--hov);
+}
+.hubt tr.hubgone {
+	cursor: default;
+}
+.hubt tr.hubgone td {
+	opacity: 0.75;
+}
+.hubt td .hubres {
+	display: block;
+	margin: 2px 0 0;
+	white-space: nowrap;
+}
+.hubt td.hubfolder {
+	word-break: break-all;
+	max-width: 320px;
+}
+.hubidx .lnk {
+	color: var(--acc);
+	text-decoration: none;
+	cursor: pointer;
+}
+.hubidx button.lnk {
+	background: none;
+	border: 0;
+	padding: 0;
+	font: inherit;
+}
+.hubact {
+	font-size: 12px;
+}
+.hubidx .btn:disabled,
+.hubidx .hubact:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.hubf {
+	margin-top: 20px;
+}

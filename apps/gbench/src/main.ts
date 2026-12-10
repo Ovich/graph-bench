@@ -4,6 +4,8 @@ import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
+import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
+import { projectsText } from "./hub/projects-text";
 import {
 	Instance,
 	InstanceBusy,
@@ -26,6 +28,44 @@ import { GBENCH_VERSION } from "./version";
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
 const INPUT_ALIASES = ["@example", "@last"];
 
+type HubOutcome = { url: string } | { unavailable: string } | null;
+
+/** The index started or joined beside the verb (index#1242 §4.4); null for the verbs exempt from it, and in CI. */
+let hubOnce: Promise<HubOutcome> = Promise.resolve(null);
+
+const hubLine = (hub: NonNullable<HubOutcome>) =>
+	"url" in hub ? `index ${hub.url}` : `index: not running (${hub.unavailable})`;
+
+async function projectsAnswer(address: string): Promise<VerbAnswer> {
+	const listing = await Hub.list();
+	return {
+		kind: "projects",
+		address,
+		text: projectsText(listing),
+		data: listing,
+		truncated: false,
+		next: ["gbench"],
+		exit: EXIT.done,
+	};
+}
+
+async function hubAnswer(address: string, args: string[]): Promise<VerbAnswer> {
+	if (args[0] !== "stop" || args.length > 1)
+		return refusalAnswer("hub", address, "hub takes one word: stop", [
+			"gbench hub stop",
+		]);
+	const outcome = await Hub.stop();
+	return {
+		kind: "hub",
+		address,
+		text: `hub ${outcome}`,
+		data: { stopped: outcome === "stopped" },
+		truncated: false,
+		next: ["gbench"],
+		exit: EXIT.done,
+	};
+}
+
 /** The bare verb (see-graph#D23): start or join, print the page's address, then the instance's brief, attaching `serverUrl` if given. */
 async function startOrJoinAnswer(
 	folder: string,
@@ -36,6 +76,7 @@ async function startOrJoinAnswer(
 	const refusal = Instance.recordsRefusal(folder);
 	if (refusal) return refusal;
 	const instance = await Instance.startOrJoin(folder);
+	const hub = await hubOnce;
 	const brief = await Instance.call(folder, "brief", {
 		verb: "brief",
 		args: serverUrl === undefined ? [] : [serverUrl],
@@ -47,6 +88,7 @@ async function startOrJoinAnswer(
 		...(instance.portMoved ? [instance.portMoved] : []),
 		`page ${instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
+		...(hub ? [hubLine(hub)] : []),
 		brief.text,
 	];
 	return {
@@ -57,6 +99,7 @@ async function startOrJoinAnswer(
 			port: instance.port,
 			url: instance.url,
 			started: instance.started,
+			index: hub && "url" in hub ? hub.url : null,
 			brief: brief.data,
 		},
 		truncated: false,
@@ -112,11 +155,17 @@ async function doctorAnswer(
 		return refusalAnswer("doctor", address, report.message, [
 			"gbench doctor --url http://localhost:2024",
 		]);
+	const hub = await Hub.state();
 	return {
 		kind: "doctor",
 		address,
-		text: doctorText(report),
+		text: `${doctorText(report)}\n${
+			hub.running
+				? `index ${hub.url} (running, ${hub.version})`
+				: `index ${hub.url}: not running${hub.heldBy === null ? "; any verb starts it" : ` (port held by pid ${hub.heldBy})`}`
+		}`,
 		data: {
+			hub,
 			servers: report.servers,
 			instance: report.instance,
 			newerVersion: report.newerVersion ?? null,
@@ -246,6 +295,9 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 			`not yet: sprint ${entry.sprint}`,
 			["gbench doctor"],
 		);
+	if (entry.verb === "projects") return projectsAnswer(address);
+	if (entry.verb === "hub") return hubAnswer(address, command.args);
+	if (startsHub(entry.verb)) hubOnce = Hub.ensure();
 	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "capture")
 		return Capture.answer(
@@ -303,7 +355,11 @@ function failedAnswer(error: unknown): VerbAnswer {
 const typed = process.argv.slice(2);
 if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
+} else if (typed[0] === HUB_SERVE_VERB) {
+	serveHub(Number(typed[1]));
 } else {
 	const answer = await answerOf(typed, process.cwd()).catch(failedAnswer);
+	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
+	await hubOnce.catch(() => null);
 	printAnswer(answer, typed);
 }

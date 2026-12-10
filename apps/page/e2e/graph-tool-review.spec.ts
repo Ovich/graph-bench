@@ -21,7 +21,12 @@ for (const [graphId, url] of examples) {
 			`${graphId}'s example is not served: set GBENCH_EXAMPLE_${graphId.endsWith("js") ? "JS" : "PY"}`,
 		);
 		const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
-		const environment = { ...process.env, HOME: scratch, USERPROFILE: scratch };
+		const environment = {
+			...process.env,
+			HOME: scratch,
+			USERPROFILE: scratch,
+			GBENCH_NO_HUB: "1",
+		};
 		const gbench = (...args: string[]) => {
 			const ran = spawnSync("bun", [entry, ...args], {
 				cwd: scratch,
