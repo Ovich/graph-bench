@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { Records } from ".";
+import { RECORDS_SCHEMA_VERSION } from "./consts";
 
 const clock = () => new Date("2026-12-04T10:00:00Z");
 const run = { graphId: "research_js", name: "r1" };
@@ -107,6 +108,6 @@ test("a v1 database opened by the instance is upgraded in place to the current v
 		upgraded
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(7);
+	).toBe(RECORDS_SCHEMA_VERSION);
 	upgraded.close();
 });

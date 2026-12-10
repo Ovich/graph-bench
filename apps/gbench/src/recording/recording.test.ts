@@ -150,7 +150,7 @@ test("a stop cuts a run in flight: its status is cut, nothing after the stop is 
 	expect(records.recordings.list()[0]?.cut).toBe(1);
 });
 
-test("the v6 records' runs go into one closed recording, `before recordings`", () => {
+test("the v6 records' runs are cleared by the upgrade (one format, recording-storage#1241), and recording is off", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-recording-v6-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -183,14 +183,8 @@ test("the v6 records' runs go into one closed recording, `before recordings`", (
 	old.run("UPDATE schema_version SET version = 6");
 	old.close();
 	const records = Records.open(folder, { home, clock });
-	const [before] = records.recordings.list();
-	expect(before).toMatchObject({
-		before: true,
-		runCount: 1,
-		startedAt: "2026-12-06T10:00:00Z",
-		endedAt: "2026-12-06T10:01:00Z",
-	});
-	expect(Recording.summaries(records)[0]?.name).toBe("before recordings");
+	expect(records.recordings.list()).toEqual([]);
+	expect(records.runs.list({ limit: 10 })).toEqual([]);
 	expect(Recording.switchOf(records).on).toBe(false);
 });
 

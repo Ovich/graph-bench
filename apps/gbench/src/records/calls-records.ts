@@ -2,6 +2,7 @@
 // LangChain run id; JSON kept as text, read back whole. What a call is to the bench is `calls/`'s.
 import type { Database } from "bun:sqlite";
 import type { CallKind, CallSource, CallState } from "@graph-bench/contracts";
+import { type Blocks, blocksOf } from "./blocks";
 
 interface RunRef {
 	graphId: string;
@@ -75,31 +76,44 @@ const jsonFields = new Set<keyof CallCreation>([
 	"responseUsage",
 	"rawInput",
 ]);
+/** Kept as frames over blocks (recording-storage#1241): one block per message, shared across calls. */
+const framedFields = new Set<keyof CallCreation>(["context", "rawInput"]);
 const fieldOfColumn = new Map(
 	Object.entries(columnOf).map(([field, column]) => [column, field]),
 );
 
 type StoredValue = string | number | null;
 
-const storedOf = (field: keyof CallCreation, value: unknown): StoredValue => {
+const storedOf = (
+	blocks: Blocks,
+	field: keyof CallCreation,
+	value: unknown,
+): StoredValue => {
 	if (value === undefined || value === null) return null;
+	if (framedFields.has(field)) return blocks.store(value);
 	if (jsonFields.has(field)) return JSON.stringify(value);
 	return value as StoredValue;
 };
 
-function recordOf(row: Record<string, StoredValue>): CallRecord {
+function recordOf(
+	blocks: Blocks,
+	row: Record<string, StoredValue>,
+): CallRecord {
 	const record: Record<string, unknown> = { seq: row.seq };
 	for (const [column, value] of Object.entries(row)) {
 		const field = fieldOfColumn.get(column) as keyof CallCreation | undefined;
 		if (!field || value === null) continue;
-		record[field] = jsonFields.has(field)
-			? (JSON.parse(value as string) as unknown)
-			: value;
+		record[field] = framedFields.has(field)
+			? blocks.load(value as string)
+			: jsonFields.has(field)
+				? (JSON.parse(value as string) as unknown)
+				: value;
 	}
 	return record as unknown as CallRecord;
 }
 
 export function callReadsOf(database: Database) {
+	const blocks = blocksOf(database);
 	return {
 		/** In run order. */
 		of: (run: RunRef): CallRecord[] =>
@@ -108,7 +122,7 @@ export function callReadsOf(database: Database) {
 					"SELECT * FROM calls WHERE graph_id = ? AND run_name = ? ORDER BY seq",
 				)
 				.all(run.graphId, run.name)
-				.map(recordOf),
+				.map((row) => recordOf(blocks, row)),
 		/** Model call `n`. */
 		get: (run: RunRef, n: number): CallRecord | undefined => {
 			const row = database
@@ -116,7 +130,7 @@ export function callReadsOf(database: Database) {
 					"SELECT * FROM calls WHERE graph_id = ? AND run_name = ? AND kind = 'model' AND n = ?",
 				)
 				.get(run.graphId, run.name, n);
-			return row ? recordOf(row) : undefined;
+			return row ? recordOf(blocks, row) : undefined;
 		},
 		/**
 		 * What changed in the run's calls, as one string, read from the index and the state column alone: the highest
@@ -166,6 +180,7 @@ export function callReadsOf(database: Database) {
 }
 
 export function callWritesOf(database: Database) {
+	const blocks = blocksOf(database);
 	return {
 		...callReadsOf(database),
 		/** A row at its start; the same LangChain run id again returns the row it already has (calls#D12). Returns its seq. */
@@ -194,7 +209,7 @@ export function callWritesOf(database: Database) {
 					run.graphId,
 					run.name,
 					seq,
-					...fields.map((field) => storedOf(field, call[field])),
+					...fields.map((field) => storedOf(blocks, field, call[field])),
 				],
 			);
 			return seq;
@@ -208,7 +223,7 @@ export function callWritesOf(database: Database) {
 			database.run(
 				`UPDATE calls SET ${fields.map((field) => `${columnOf[field]} = ?`).join(", ")} WHERE graph_id = ? AND run_name = ? AND seq = ?`,
 				[
-					...fields.map((field) => storedOf(field, change[field])),
+					...fields.map((field) => storedOf(blocks, field, change[field])),
 					run.graphId,
 					run.name,
 					seq,

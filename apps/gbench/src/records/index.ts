@@ -18,6 +18,7 @@ import type {
 } from "@graph-bench/contracts";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
+import { type Blocks, blocksOf, forgetRecentBlocks } from "./blocks";
 import { callReadsOf, callWritesOf } from "./calls-records";
 import {
 	capturedCallReadsOf,
@@ -29,7 +30,6 @@ import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import {
 	currentRecordingId,
-	keepRunsFromBeforeRecordings,
 	recordingReadsOf,
 	recordingWritesOf,
 } from "./recordings-records";
@@ -184,6 +184,25 @@ const RECORDS_PURGED_TABLES = [
 	"recordings",
 ];
 
+/** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
+export const CLEARED_BEFORE_BLOCKS =
+	"recordings made before blocks were cleared by this upgrade (records schema 8); recording is off until Record is pressed or `gbench record on` is run";
+
+function clearBeforeBlocks(database: Database, at: string) {
+	for (const table of RECORDS_PURGED_TABLES)
+		database.run(`DELETE FROM ${table}`);
+	database.run("DELETE FROM blocks");
+	forgetRecentBlocks(database);
+	database.run(
+		"INSERT INTO activity (at, kind, act, text) VALUES (?, 'event', 0, ?)",
+		[at, CLEARED_BEFORE_BLOCKS],
+	);
+	database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+		"blocks_cleared_at",
+		at,
+	]);
+}
+
 const asJson = (value: unknown) =>
 	value === undefined ? null : JSON.stringify(value);
 const fromJson = (text: string | null) =>
@@ -252,29 +271,32 @@ interface RunRecord {
 	recording: number | null;
 }
 
-const runOf = (row: RunRecord): RunRow => ({
-	graphId: row.graph_id,
-	name: row.name,
-	threadId: row.thread_id,
-	runId: row.run_id,
-	startedBy: row.started_by,
-	byBench: row.by_bench === 1,
-	label: orUndefined(row.label),
-	input: fromJson(row.input),
-	worktree: row.worktree,
-	commit: row.commit_sha,
-	status: row.status,
-	threadStatus: orUndefined(row.thread_status),
-	startedAt: row.started_at,
-	endedAt: orUndefined(row.ended_at),
-	interrupt: fromJson(row.interrupt) as RunInterrupt | undefined,
-	error: orUndefined(row.error),
-	values: fromJson(row.run_values),
-	lastEventId: orUndefined(row.last_event_id),
-	...(row.recording === null || row.recording === undefined
-		? {}
-		: { recording: row.recording }),
-});
+/** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
+const runOf =
+	(blocks: Blocks) =>
+	(row: RunRecord): RunRow => ({
+		graphId: row.graph_id,
+		name: row.name,
+		threadId: row.thread_id,
+		runId: row.run_id,
+		startedBy: row.started_by,
+		byBench: row.by_bench === 1,
+		label: orUndefined(row.label),
+		input: blocks.load(row.input),
+		worktree: row.worktree,
+		commit: row.commit_sha,
+		status: row.status,
+		threadStatus: orUndefined(row.thread_status),
+		startedAt: row.started_at,
+		endedAt: orUndefined(row.ended_at),
+		interrupt: fromJson(row.interrupt) as RunInterrupt | undefined,
+		error: orUndefined(row.error),
+		values: blocks.load(row.run_values),
+		lastEventId: orUndefined(row.last_event_id),
+		...(row.recording === null || row.recording === undefined
+			? {}
+			: { recording: row.recording }),
+	});
 
 /** A run as the selector lists it (recording#D7): stored fields, its model calls counted. */
 export interface RunListingRow {
@@ -331,6 +353,7 @@ const runChangeColumns: Record<keyof RunChange, string> = {
 const jsonChanges = new Set<keyof RunChange>(["interrupt", "values"]);
 
 function readsOf(database: Database, folder: string, path: string) {
+	const blocks = blocksOf(database);
 	const graphRow = (row: {
 		graph_id: string;
 		url: string;
@@ -433,7 +456,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						"SELECT * FROM runs WHERE graph_id = ? AND name = ?",
 					)
 					.get(run.graphId, run.name);
-				return row ? runOf(row) : undefined;
+				return row ? runOf(blocks)(row) : undefined;
 			},
 			/** How many runs one graph has. */
 			countOf: (graphId: string): number =>
@@ -462,7 +485,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						options.recording ?? null,
 						options.limit,
 					)
-					.map(runOf),
+					.map(runOf(blocks)),
 			/** Whether one of a graph's newest `scan` runs took an input: answered in the database, no run's state read. */
 			hasRecordedInput: (graphId: string, scan: number): boolean =>
 				database
@@ -518,7 +541,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						options.recording ?? null,
 						options.limit,
 					)
-					.map(runOf),
+					.map(runOf(blocks)),
 		},
 		tasks: {
 			list: (run: RunRef): RunTask[] =>
@@ -674,7 +697,7 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!tryColumns.some((column) => column.name === "experiment"))
 		database.run("ALTER TABLE tries ADD COLUMN experiment INTEGER");
-	// A v6 database: each run names its recording (recording#D2, #D6); the runs kept before go into `before recordings`.
+	// A v6 database: each run names its recording (recording#D2, #D6); its runs are cleared below with the rest (recording-storage#1241).
 	const runColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(runs)")
 		.all();
@@ -683,9 +706,17 @@ function open(folder: string, options: RecordsOptions) {
 	database.run(
 		"CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at)",
 	);
-	if (foundVersion !== undefined && foundVersion < 7)
-		database.transaction(() => keepRunsFromBeforeRecordings(database))();
+	// A variant's sent request, kept as a frame over blocks (recording-storage#1241): the column added in place.
+	const variantColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(variants)")
+		.all();
+	if (!variantColumns.some((column) => column.name === "request"))
+		database.run("ALTER TABLE variants ADD COLUMN request TEXT");
 	const now = () => options.clock().toISOString();
+	// One format only (recording-storage#1241): what was recorded before blocks is cleared, and said once in Activity.
+	if (foundVersion !== undefined && foundVersion < 8)
+		database.transaction(() => clearBeforeBlocks(database, now()))();
+	const blocks = blocksOf(database);
 	const reads = readsOf(database, folder, path);
 	const upsertState = (
 		table: "servers" | "graphs",
@@ -768,7 +799,7 @@ function open(folder: string, options: RecordsOptions) {
 						run.startedBy,
 						run.byBench ? 1 : 0,
 						run.label ?? null,
-						asJson(run.input),
+						blocks.store(run.input),
 						run.worktree,
 						run.commit,
 						run.status ?? "pending",
@@ -777,7 +808,7 @@ function open(folder: string, options: RecordsOptions) {
 						run.endedAt ?? null,
 						asJson(run.interrupt),
 						run.error ?? null,
-						asJson(run.values),
+						blocks.store(run.values),
 						run.lastEventId ?? null,
 						currentRecordingId(database) ?? null,
 					],
@@ -792,9 +823,11 @@ function open(folder: string, options: RecordsOptions) {
 					`UPDATE runs SET ${keys.map((key) => `${runChangeColumns[key]} = ?`).join(", ")} WHERE graph_id = ? AND name = ?`,
 					[
 						...keys.map((key) =>
-							jsonChanges.has(key)
-								? asJson(change[key])
-								: ((change[key] as string | undefined) ?? null),
+							key === "values"
+								? blocks.store(change[key])
+								: jsonChanges.has(key)
+									? asJson(change[key])
+									: ((change[key] as string | undefined) ?? null),
 						),
 						run.graphId,
 						run.name,
@@ -879,7 +912,10 @@ function open(folder: string, options: RecordsOptions) {
 		purgeEverything: () => {
 			for (const table of RECORDS_PURGED_TABLES)
 				database.run(`DELETE FROM ${table}`);
+			blocks.sweep();
 		},
+		/** The blocks no frame references deleted (a purge's sweep, recording-storage#1241); returns how many went. */
+		sweepBlocks: () => blocks.sweep(),
 		meta: {
 			...reads.meta,
 			set: (key: string, value: string) => {
