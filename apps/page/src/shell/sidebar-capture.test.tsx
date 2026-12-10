@@ -31,7 +31,7 @@ const sidebarOf = (server: AgentServerState) =>
 test("the sidebar's server row says its capture state in doctor's words", () => {
 	expect(sidebarOf(serverOf("active"))).toContain(">capture on<");
 	expect(sidebarOf(serverOf("loaded"))).toContain(
-		">capture loaded, no model call yet<",
+		">capture on · no graph call yet<",
 	);
 	expect(sidebarOf(serverOf("bypass", "raw fetch"))).toContain(
 		">capture bypass: raw fetch<",

@@ -4,7 +4,7 @@ import { callsCaptureNoteOf } from "./calls-capture-note";
 test("with the hook active or loaded the footer says the capture, never that calls outside LangChain are not seen", () => {
 	expect(callsCaptureNoteOf("active")).toContain("capture on");
 	expect(callsCaptureNoteOf("loaded")).toBe(
-		"capture loaded, no model call yet",
+		"capture on · no graph call yet",
 	);
 });
 

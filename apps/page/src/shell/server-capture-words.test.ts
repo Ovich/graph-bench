@@ -4,7 +4,7 @@ import { serverCaptureWordsOf } from "./server-capture-words";
 test("each capture state has the word doctor prints", () => {
 	expect(serverCaptureWordsOf({ capture: "active" })).toBe("capture on");
 	expect(serverCaptureWordsOf({ capture: "loaded" })).toBe(
-		"capture loaded, no model call yet",
+		"capture on · no graph call yet",
 	);
 	expect(
 		serverCaptureWordsOf({ capture: "bypass", captureReason: "raw fetch" }),
