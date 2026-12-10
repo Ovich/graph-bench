@@ -1,6 +1,7 @@
 // A try's reply read at a path (call-labs#D22, experiment D18): `response.content[0].text`, `usage.output_tokens`.
 // The path is read as written; `response.text` is the one alias, the reply's text blocks joined, whatever their order.
-// A `response.content[<n>]…` path that finds nothing says what that block is and where the text is instead.
+// A path that finds nothing says why: a `response.content[<n>]…` path what that block is and where the text is, another
+// `response.…` path what the response holds, a path outside `response.` and `usage.` that a try has no such field.
 
 interface Reply {
 	response: unknown;
@@ -37,10 +38,17 @@ export function replyValueAt(reply: Reply, path: string): unknown {
 		);
 }
 
-/** Why `response.content[<n>]…` found nothing: `content[0] is thinking; text is at content[1]`, else undefined. */
+/** Why `path` found nothing in a try's reply, or undefined for a `usage.…` path (a usage field the reply has not). */
 export function replyMissNote(reply: Reply, path: string): string | undefined {
+	const field = path.split(/[.[]/)[0];
+	if (field !== "response" && field !== "usage")
+		return `${field}: not in a try (a try holds response.* and usage.* only)`;
+	if (field === "usage") return undefined;
 	const index = /^response\.content\[(\d+)\]/.exec(path)?.[1];
-	if (index === undefined) return undefined;
+	if (index === undefined) {
+		const keys = Object.keys((reply.response as object | null) ?? {});
+		return `the response holds ${keys.length ? keys.join(", ") : "nothing"}`;
+	}
 	const blocks = blocksOf(reply.response);
 	const at = blocks[Number(index)];
 	const texts = blocks

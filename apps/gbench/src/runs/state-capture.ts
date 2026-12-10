@@ -134,6 +134,8 @@ function takeHistoryTasks(
 		typeof state.metadata?.step === "number" ? state.metadata.step : 0;
 	const at = state.created_at ?? now();
 	for (const task of state.tasks ?? []) {
+		// the input checkpoint's `__start__` task is the graph's entry, never a node the run ran (#fix-nodes-start)
+		if (task.name.startsWith("__")) continue;
 		const ended =
 			(task.result !== undefined && task.result !== null) ||
 			(task.error !== undefined && task.error !== null);

@@ -97,6 +97,22 @@ const history = [
 		metadata: { run_id: "run-1", step: 0, source: "loop" },
 		created_at: "2026-12-11T10:00:00Z",
 	},
+	// the input checkpoint: its `__start__` task is the graph's entry, never one of the run's nodes (#fix-nodes-start)
+	{
+		values: {},
+		next: ["__start__"],
+		tasks: [
+			{ id: "t-start", name: "__start__", interrupts: [], result: { cv: {} } },
+		],
+		checkpoint: {
+			thread_id: "thread-1",
+			checkpoint_ns: "",
+			checkpoint_id: "c-1",
+		},
+		parent_checkpoint: null,
+		metadata: { run_id: "run-1", step: -1, source: "input" },
+		created_at: "2026-12-11T10:00:00Z",
+	},
 ];
 
 test("a run whose stream closed early reads ended only once its last node and final values are recorded", async () => {
