@@ -83,6 +83,15 @@ export interface InstancePing {
 	authHeader: boolean;
 	/** The instance's graph-bench version, compared at join (graph-bench-connect#D9, #D21); absent before 0.1.1. */
 	version?: string;
+	/** Whether lab sends are available from the instance's own environment (field-019#D5); absent before 0.1.9. */
+	sends?: LabSends;
+}
+
+/** Whether the lab can send to the Anthropic API, and why not when it cannot (field-019#D5). */
+export interface LabSends {
+	available: boolean;
+	/** The words saying what is missing; null when `available`. */
+	reason: string | null;
 }
 
 // ---------- the read API (the page's, behind the page session; see-graph#D25) ----------
@@ -95,7 +104,7 @@ export interface InstanceState {
 	langgraphConfig: LanggraphConfigState | null;
 	/** The Agent Servers attached, each with its graphs. */
 	servers: AgentServerState[];
-	instance: { port: number; startedAt: string; version: string };
+	instance: { port: number; startedAt: string; version: string; sends?: LabSends };
 	/** The newest runs, newest first. */
 	runs: RunSummary[];
 	/** The newest Activity rows, oldest first. */
@@ -131,6 +140,10 @@ export interface AgentServerState {
 	capture?: ServerCaptureState;
 	/** The bypass the hook reported, with `capture` `bypass` or `active` beside a bypass; null otherwise. */
 	captureReason?: string | null;
+	/** When this server was first attached (ISO); absent for rows from before 0.1.9 (field-019#D7). */
+	attachedAt?: string;
+	/** How it was attached: the URL given to gbench, the start probe, or `gbench attach` (field-019#D7). */
+	attachedBy?: "argument" | "probe" | "attach";
 	graphs: GraphState[];
 }
 
@@ -192,6 +205,10 @@ export interface RunSummary {
 	cost?: number | null;
 	/** The share of the run's input read from the cache, 0 to 1, null with no input reported (cost-cache#D19). */
 	readShare?: number | null;
+	/** The run's model calls counted by stop reason, per node in order of first call, the API's own words (field-019#D2). */
+	stops?: Record<string, Record<string, number>>;
+	/** The run's model calls counted by capture kind (field-019#D3). */
+	captureCounts?: { exact: number; stream: number; state: number };
 }
 
 export interface RunTask {
@@ -351,6 +368,10 @@ export interface CallRow {
 	source: CallSource;
 	/** A model call's capture (capture-hook#D8): whether the hook saw it; absent for a tool or a custom row. */
 	capture?: CallCapture;
+	/** A model call's stop reason, the API's own word; null when it has no reply; absent for a tool or a custom row (field-019#D1). */
+	stopReason?: string | null;
+	/** Whether `stopReason` is an abnormal end, as the bench's list says (field-019#D13); the page keeps no list. */
+	stopAbnormal?: boolean;
 }
 
 /**
@@ -828,6 +849,8 @@ export interface LabSummary {
 	error?: string;
 	/** What the lab holds only approximately, when it does: `approximate: request not captured: …` (capture-hook#D9, US6). */
 	note?: string;
+	/** The source call's capture kind (field-019#D4); absent for a variant or new source, which inherit their parent's. */
+	capture?: CallCapture;
 	variantCount: number;
 	roundCount: number;
 }
