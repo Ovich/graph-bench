@@ -212,6 +212,8 @@ export interface RunSummary {
 	readShare?: number | null;
 	/** The run's model calls counted by stop reason, per node in order of first call, the API's own words (field-019#D2). */
 	stops?: Record<string, Record<string, number>>;
+	/** The reasons present in `stops` that the bench's list calls abnormal, in order of first appearance (field-019#D13). */
+	stopsAbnormal?: string[];
 	/** The run's model calls counted by capture kind (field-019#D3). */
 	captureCounts?: { exact: number; stream: number; state: number };
 }
@@ -377,6 +379,8 @@ export interface CallRow {
 	stopReason?: string | null;
 	/** Whether `stopReason` is an abnormal end, as the bench's list says (field-019#D13); the page keeps no list. */
 	stopAbnormal?: boolean;
+	/** An exact call's `output_config.effort`; absent otherwise (field-019#D9). */
+	effort?: string;
 }
 
 /**
