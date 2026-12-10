@@ -14,7 +14,12 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import { replyMissNote, replyValueAt } from "../lib/reply-paths";
+import {
+	replyMissNote,
+	replyOfBlocks,
+	replyValueAt,
+	structuredOf,
+} from "../lib/reply-paths";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import type { CallsContext } from "./call-fold";
@@ -384,16 +389,6 @@ function callJsonOf(detail: CallDetail): Record<string, unknown> {
 	};
 }
 
-/** A text that parses as a JSON object or list (a structured answer) is read as that value, else kept as text. */
-function structuredOf(value: unknown): unknown {
-	if (typeof value !== "string" || !/^\s*[[{]/.test(value)) return value;
-	try {
-		return JSON.parse(value);
-	} catch {
-		return value;
-	}
-}
-
 function readAt(value: unknown, path: string): unknown {
 	const keys = path.match(/[^.[\]]+/g) ?? [];
 	return keys.reduce<unknown>((at, key) => {
@@ -426,15 +421,7 @@ function callAnswer({
 	if (options.read) {
 		const json = callJsonOf(detail);
 		// a call's `response.*` paths read as a try's do (lib/reply-paths): `response.text` the answer's text blocks
-		const reply = {
-			response: {
-				content: detail.response.map((block) => ({
-					type: block.type === "json" ? "text" : block.type,
-					text: block.text,
-				})),
-			},
-			usage: json.usage,
-		};
+		const reply = replyOfBlocks(detail.response, json.usage);
 		const lines: string[] = [];
 		const read: Record<string, unknown> = {};
 		for (const path of options.read.split(",").map((part) => part.trim())) {
