@@ -6,6 +6,7 @@
 export type VerbName =
 	| "brief"
 	| "attach"
+	| "detach"
 	| "run"
 	| "wait"
 	| "resume"
@@ -19,6 +20,7 @@ export type VerbName =
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
 	"attach",
+	"detach",
 	"run",
 	"wait",
 	"resume",

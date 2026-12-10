@@ -17,7 +17,6 @@ import {
 import { Calls, type CapturedCall } from "../calls";
 import { Capture } from "../capture";
 import { Cost, callCostText } from "../cost";
-import { Discovery } from "../discovery";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
@@ -206,16 +205,6 @@ function takenNames(context: LabContext): string[] {
 	];
 }
 
-/** Whether the capture hook is off now in the server serving the graph: the only case `capture on` is offered (field-019#D3). */
-function captureOffNow(context: LabContext, graphId: string): boolean {
-	const discovery = Discovery.open(context.records, context);
-	return (
-		Capture.stateOfGraphs(context.records, (id) => discovery.assistantOf(id), [
-			graphId,
-		]).kind === "off"
-	);
-}
-
 function nameRefusal(context: LabContext, name: string): string | undefined {
 	return labNameRefusal(name, graphIdsOf(context), takenNames(context));
 }
@@ -319,7 +308,7 @@ function fromCall(
 			language: found.language,
 			...(rebuilt.note ? { note: rebuilt.note } : {}),
 			...(rebuilt.capture ? { capture: rebuilt.capture } : {}),
-			...(rebuilt.note && captureOffNow(context, address.graphId)
+			...(rebuilt.note && Capture.isOffFor(context.records, address.graphId)
 				? { captureHint: CAPTURE_FOR_EXACT_LAB }
 				: {}),
 			...(rebuilt.exact ? { exact: true } : {}),

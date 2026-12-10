@@ -12,7 +12,9 @@ const NORMAL_STOP_REASONS = ["end_turn", "tool_use", "stop_sequence"];
 const NO_STOP_REASON = "—";
 
 export const isAbnormalStop = (reason: string | null | undefined): boolean =>
-	typeof reason === "string" && !NORMAL_STOP_REASONS.includes(reason);
+	typeof reason === "string" &&
+	reason !== NO_STOP_REASON &&
+	!NORMAL_STOP_REASONS.includes(reason);
 
 /** A stop reason as one word of a row: `⚠ refusal` when abnormal, the reason as is otherwise, `—` for none. */
 export const stopWordOf = (reason: string | null | undefined): string =>

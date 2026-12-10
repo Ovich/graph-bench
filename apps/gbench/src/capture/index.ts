@@ -330,6 +330,17 @@ export const Capture = {
 	/** The same state, read from the capture folder an instance's records name (the page's server list). */
 	stateIn: serverCaptureState,
 
+	/**
+	 * Whether the hook is off now for a graph (field-019#D3): only `off` is asked, which does not depend on which
+	 * assistant a call came from, so the graph id stands for it.
+	 */
+	isOffFor(
+		records: { project: { folder: string; captureFolder: string } },
+		graphId: string,
+	): boolean {
+		return Capture.stateOfGraphs(records, (id) => id, [graphId]).kind === "off";
+	},
+
 	/** The state of the server serving `graphIds`, in the folder an instance's records name: off without a `langgraph.json`. */
 	stateOfGraphs(
 		records: { project: { folder: string; captureFolder: string } },

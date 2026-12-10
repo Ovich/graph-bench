@@ -23,6 +23,10 @@ export function sendsOf(): LabSends {
 	return { available: reason === undefined, reason: reason ?? null };
 }
 
+/** `lab sends: on`, or `lab sends: off · <why>` (field-019#D5, US5). */
+export const sendsWords = (sends: LabSends): string =>
+	sends.available ? "lab sends: on" : `lab sends: off · ${sends.reason}`;
+
 /** Why a send cannot leave, in the bench's words, when no key is in the instance's environment (§6); undefined when one is. */
 export function benchKeyMissing(): string | undefined {
 	return process.env[BENCH_KEY_VARIABLE]

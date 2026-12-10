@@ -203,6 +203,51 @@ function attachedWords(
 	return ` (attached ${clock} by ${ATTACHED_BY_WORDS[graph.attachedBy]})`;
 }
 
+/** `gbench detach <url>|<graph_id>` (field-019#D16): the attachment goes, its runs, labs and captures stay. */
+export const detachVerb: VerbHandler = (context, request: VerbRequest) => {
+	const [target] = request.args;
+	const discovery = discoveryOf(context);
+	if (target === undefined || request.args.length > 1)
+		return Promise.resolve(
+			answerOf(
+				context,
+				"detach",
+				"detach needs one server URL or one graph_id",
+				["gbench detach <url>|<graph_id>"],
+				EXIT.refused,
+				{ refused: "no target" },
+			),
+		);
+	const outcome = discovery.detach(target);
+	if (outcome.kind === "unknown-target")
+		return Promise.resolve(
+			answerOf(
+				context,
+				"detach",
+				`${oneLine(target)}: not attached`,
+				outcome.attached.length > 0
+					? outcome.attached.map((url) => gbenchLine("detach", url))
+					: ["gbench"],
+				EXIT.refused,
+				outcome,
+			),
+		);
+	const runs = outcome.graphIds.reduce(
+		(sum, graphId) => sum + context.records.runs.countOf(graphId),
+		0,
+	);
+	return Promise.resolve(
+		answerOf(
+			context,
+			"detach",
+			`detached ${outcome.what} · its ${runs} runs stay readable`,
+			["gbench"],
+			EXIT.done,
+			{ ...outcome, runs },
+		),
+	);
+};
+
 /** `gbench attach <url>` or `gbench attach <graph_id> <url>` (D1). */
 export const attachVerb: VerbHandler = async (
 	context,
@@ -300,12 +345,8 @@ function briefText(
 			...(folded ? [`  ${folded}`] : []),
 		];
 	});
-	return [...serverLines, sendsWords(sends)].join("\n");
+	return [...serverLines, Lab.sendsWords(sends)].join("\n");
 }
-
-/** `lab sends: on`, or `lab sends: off · <why>` (field-019#D5, US5). */
-export const sendsWords = (sends: LabSends): string =>
-	sends.available ? "lab sends: on" : `lab sends: off · ${sends.reason}`;
 
 /** The hook's state in a server, in `doctor`'s words (field-019#D5): read from the capture folder, graphs the project declares. */
 function captureWordsOf(context: InstanceContext, server: ServerView): string {

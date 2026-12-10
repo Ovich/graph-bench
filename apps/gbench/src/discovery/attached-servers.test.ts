@@ -7,10 +7,14 @@ afterAll(() => {
 	for (const server of scratchServers) server.stop(true);
 });
 
-function scratchAgentServer(port: number, graphIds: string[]) {
+function scratchAgentServer(
+	port: number,
+	graphIds: string[],
+	hostname = "127.0.0.1",
+) {
 	scratchServers.push(
 		Bun.serve({
-			hostname: "127.0.0.1",
+			hostname,
 			port,
 			fetch(request) {
 				const path = new URL(request.url).pathname;
@@ -43,12 +47,24 @@ function recordsInMemory(): DiscoveryRecords {
 		graphs: {
 			list: () => [...graphs.values()],
 			upsert: (row) => graphs.set(row.graphId, row),
+			remove: (graphId) => {
+				graphs.delete(graphId);
+			},
 		},
 		servers: {
 			list: () => [...servers.values()],
 			upsert: (row) => servers.set(row.url, row),
 			remove: (url) => {
 				servers.delete(url);
+			},
+			moveTo: (from, to) => {
+				const server = servers.get(from);
+				if (server) {
+					servers.delete(from);
+					servers.set(to, { ...server, url: to });
+				}
+				for (const [id, graph] of graphs)
+					if (graph.url === from) graphs.set(id, { ...graph, url: to });
 			},
 		},
 		state: { setSchemas: () => undefined },
@@ -121,4 +137,68 @@ test("a server a re-point leaves with no attached graph is no longer kept (v4-F2
 		"http://127.0.0.1:4198",
 	]);
 	expect(discovery.serverUrls()).toEqual(["http://127.0.0.1:4198"]);
+});
+
+test("a server whose remaining graphs are all gone is dropped when a re-point leaves it (field-019#D16)", async () => {
+	scratchAgentServer(4200, ["kept_js", "gone_js"]);
+	scratchAgentServer(4201, ["kept_js"]);
+	const records = recordsInMemory();
+	const discovery = new AttachedServers(records, {}, () => 0);
+	await discovery.attach("http://127.0.0.1:4200", "attach");
+	const gone = records.graphs.list().find((row) => row.graphId === "gone_js");
+	if (gone) records.graphs.upsert({ ...gone, state: "gone" });
+	await discovery.repoint("kept_js", "http://127.0.0.1:4201");
+	expect(records.servers.list().map((server) => server.url)).toEqual([
+		"http://127.0.0.1:4201",
+	]);
+	expect(discovery.serverUrls()).toEqual(["http://127.0.0.1:4201"]);
+});
+
+test("detach removes a graph, then its server when none is left; an unknown target names what is attached (field-019#D16)", async () => {
+	scratchAgentServer(4202, ["one_js", "two_js"]);
+	const records = recordsInMemory();
+	const discovery = new AttachedServers(records, {}, () => 0);
+	await discovery.attach("http://127.0.0.1:4202", "attach");
+	expect(discovery.detach("one_js")).toMatchObject({ kind: "detached" });
+	expect(discovery.serverUrls()).toEqual(["http://127.0.0.1:4202"]);
+	expect(discovery.detach("nothing_js")).toEqual({
+		kind: "unknown-target",
+		attached: ["http://127.0.0.1:4202"],
+	});
+	expect(discovery.detach("http://127.0.0.1:4202")).toMatchObject({
+		kind: "detached",
+		graphIds: ["two_js"],
+	});
+	expect(records.servers.list()).toEqual([]);
+	expect(records.graphs.list()).toEqual([]);
+});
+
+test("the watch re-points a literal 127.0.0.1 attachment to [::1] when it serves the same graphs, never localhost (field-019#D17)", async () => {
+	scratchAgentServer(4203, ["moved_js"], "::1");
+	scratchAgentServer(4204, ["other_js"], "::1");
+	const texts: string[] = [];
+	const records = recordsInMemory();
+	records.activity.add = (row) => {
+		texts.push(row.text);
+		return 0;
+	};
+	const moving = (url: string, graphId: string) => {
+		records.servers.upsert({ url, language: "js", state: "up" });
+		records.graphs.upsert({ graphId, url, language: "js", state: "up" });
+	};
+	moving("http://127.0.0.1:4203", "moved_js");
+	moving("http://127.0.0.1:4204", "differs_js");
+	moving("http://localhost:4203", "typed_js");
+	const discovery = new AttachedServers(records, {}, () => 0);
+	for (let tick = 0; tick < 4; tick++) {
+		await discovery.check("http://127.0.0.1:4203");
+		await discovery.check("http://127.0.0.1:4204");
+		await discovery.check("http://localhost:4203");
+	}
+	const urlOf = (graphId: string) =>
+		records.graphs.list().find((row) => row.graphId === graphId)?.url;
+	expect(urlOf("moved_js")).toBe("http://[::1]:4203");
+	expect(urlOf("differs_js")).toBe("http://127.0.0.1:4204");
+	expect(urlOf("typed_js")).toBe("http://localhost:4203");
+	expect(texts).toContain("moved_js: moved to http://[::1]:4203");
 });

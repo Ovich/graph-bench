@@ -6,6 +6,7 @@ import { parse } from "node:path";
 import {
 	EXIT,
 	type InstancePing,
+	type LabSends,
 	type VerbAnswer,
 	type VerbName,
 	type VerbRequest,
@@ -16,8 +17,10 @@ import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { Records, RecordsTooNew } from "../records";
 import { GBENCH_VERSION } from "../version";
+import { joinedWhenAnswers, liveInstancePid } from "./busy-instance";
 import { writeCaptureHookFiles } from "./capture-hook-files";
 import {
+	INSTANCE_BUSY_WAIT_MS,
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
 	INSTANCE_STOP_LIMIT_MS,
@@ -179,6 +182,17 @@ async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 	const recorded = readInstanceRecord(canonical);
 	const running = await recordedRunning(recorded);
 	if (running) return { record: running, started: false };
+	const livePid = liveInstancePid(recorded);
+	if (recorded && livePid !== null)
+		return {
+			record: await joinedWhenAnswers(
+				recorded,
+				livePid,
+				instanceAnswers,
+				INSTANCE_BUSY_WAIT_MS,
+			),
+			started: false,
+		};
 	// None runs (never started, stopped, or a stale pid): start on the recorded port, else the folder's, else the next free.
 	const preferredPort = recorded?.port ?? hashedPort(canonical);
 	const port = freePortFrom(preferredPort);
@@ -337,18 +351,35 @@ async function stop(folder: string): Promise<void> {
 }
 
 /** Never starts one: what doctor reports. */
-async function read(
-	folder: string,
-): Promise<{ port: number; running: boolean; authHeader?: boolean } | null> {
+async function read(folder: string): Promise<{
+	port: number;
+	running: boolean;
+	authHeader?: boolean;
+	sends?: LabSends;
+} | null> {
 	const record = readInstanceRecord(canonicalFolder(folder));
 	if (!record) return null;
 	const ping = await pingOf(record);
 	return ping
-		? { port: record.port, running: true, authHeader: ping.authHeader }
+		? {
+				port: record.port,
+				running: true,
+				authHeader: ping.authHeader,
+				...(ping.sends ? { sends: ping.sends } : {}),
+			}
 		: { port: record.port, running: false };
 }
 
-export const Instance = { startOrJoin, call, stop, read, recordsRefusal };
+export const Instance = {
+	startOrJoin,
+	call,
+	stop,
+	read,
+	recordsRefusal,
+	/** The folder that holds the bench's `projects/`, its instance records and its notes (`~/.graph-bench`). */
+	home: benchHomeFolder,
+};
+export { InstanceBusy } from "./busy-instance";
 export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
 export { InstanceTooNew } from "./instance-version";
 

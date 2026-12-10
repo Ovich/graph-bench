@@ -1,5 +1,6 @@
 // `gbench doctor` (plan D24, D40, D32): one line per server the records know, checked live by doctor itself, the
 // instance's own state beside it when they differ, the auth line, and the instance. Starts nothing, mints no link.
+import type { LabSends } from "@graph-bench/contracts";
 import {
 	AgentServer,
 	AssistantsRefused,
@@ -16,14 +17,18 @@ import {
 import { Cost } from "../cost";
 import { AUTH_ENV, DEFAULT_SERVERS, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
+import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { Project } from "../project";
 import { Records } from "../records";
+import { GBENCH_VERSION } from "../version";
 import {
 	CALLS_CAPTURED_LINE,
 	CALLS_NOT_SEEN_LINE,
 	DOCTOR_CONNECT_TIMEOUT_MS,
 } from "./consts";
+
+import { newerVersionLine, newerVersionOf } from "./newer-version";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
 
@@ -53,6 +58,8 @@ interface DoctorServer {
 	gone: string[];
 	/** capture-hook#D12, D29: what the capture hooks report for this server, when it is up. */
 	capture?: CaptureState;
+	/** The recorded URL is silent and another loopback host answers it (field-019#D15, US9). */
+	moved?: { recorded: string; answering: string };
 }
 
 export interface DoctorReport {
@@ -60,7 +67,9 @@ export interface DoctorReport {
 	auth: string;
 	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
 	prices: string;
-	instance: { port: number; running: boolean } | null;
+	instance: { port: number; running: boolean; sends?: LabSends } | null;
+	/** The newer graph-bench npm holds, when it holds one (field-019#D8). */
+	newerVersion?: string;
 	/** graph-bench-connect#D5, #D22, V1-3: the project's `langgraph.json`, its checks and command; they never change the exit. */
 	langgraphConfig: DoctorProject | null;
 	/** capture-hook#D12: the hook's own redaction run on a fake key; undefined without a project to run it in. */
@@ -117,6 +126,26 @@ function stateOf(finding: ServerFinding): string {
 	}
 }
 
+/**
+ * A recorded server that answers on another loopback host (field-019#D15): `connect` tries the recorded URL first, so
+ * an answer elsewhere means the recorded one is silent. The instance's watch follows only the host it recorded.
+ */
+export async function movedOf(
+	finding: ServerFinding,
+	headers: Record<string, string>,
+): Promise<DoctorServer["moved"]> {
+	if (finding.kind !== "up") return undefined;
+	const recorded = finding.asked.replace(/\/+$/, "");
+	const answering = finding.info.url.replace(/\/+$/, "");
+	if (
+		!URL.canParse(recorded) ||
+		new URL(recorded).host === new URL(answering).host
+	)
+		return undefined;
+	const silent = !(await AgentServer.probe({ url: recorded, headers })).ok;
+	return silent ? { recorded, answering } : undefined;
+}
+
 function authLine(
 	headerHere: boolean,
 	instanceHasHeader: boolean | undefined,
@@ -152,8 +181,12 @@ const GENERIC_START_LINE =
 function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 	const { finding } = server;
 	switch (finding.kind) {
-		case "up":
-			return undefined;
+		case "up": {
+			const firstGraph = finding.graphs[0];
+			return server.moved && firstGraph
+				? [gbenchLine("attach", firstGraph.graph_id, server.moved.answering)]
+				: undefined;
+		}
 		case "needs-credentials":
 			return credentialsFix;
 		case "graphs-unreadable":
@@ -201,14 +234,20 @@ export async function doctor(
 			: recordedServers.length > 0
 				? recordedServers.map((server) => server.url)
 				: [...DEFAULT_SERVERS];
-	const [findings, instance] = await Promise.all([
+	const [findings, instance, newerVersion] = await Promise.all([
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
+		newerVersionOf({ benchHome: Instance.home(), current: GBENCH_VERSION }),
 	]);
+	const movedFindings = await Promise.all(
+		findings.map((finding) =>
+			opts.url === undefined ? movedOf(finding, headers) : undefined,
+		),
+	);
 	// The instance's states read after doctor's own checks, so both speak of the same moment.
 	const instanceStates = records?.servers.list() ?? [];
 	const projectConfig = Project.find(folder);
-	const servers = findings.map((finding): DoctorServer => {
+	const servers = findings.map((finding, index): DoctorServer => {
 		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
 		);
@@ -230,6 +269,7 @@ export async function doctor(
 				.filter((row) => row.url === finding.asked && row.state === "gone")
 				.map((row) => row.graphId),
 			...(differs ? { instanceSays: recorded.state } : {}),
+			...(movedFindings[index] ? { moved: movedFindings[index] } : {}),
 			...(finding.kind === "up" && projectConfig
 				? { capture: Capture.stateOf(folder, projectConfig, finding.graphs) }
 				: {}),
@@ -238,7 +278,8 @@ export async function doctor(
 	// D40 (1): the exit speaks of the recorded servers, or of the one --url names (R10)
 	// graph-bench-connect#D22, V1-1: with nothing recorded, exit 5 when none of the default addresses answered
 	const judged = opts.url !== undefined || recordedServers.length > 0;
-	const down = (server: DoctorServer) => server.finding.kind !== "up";
+	const down = (server: DoctorServer) =>
+		server.finding.kind !== "up" || server.moved !== undefined;
 	const anyServerDown = judged ? servers.some(down) : servers.every(down);
 	const project = projectOf(folder);
 	const recordedNeeding = (Records.read(folder)?.servers.list() ?? [])
@@ -276,8 +317,13 @@ export async function doctor(
 		auth,
 		prices: Cost.pricesLine(folder),
 		instance: instance
-			? { port: instance.port, running: instance.running }
+			? {
+					port: instance.port,
+					running: instance.running,
+					...(instance.sends ? { sends: instance.sends } : {}),
+				}
 			: null,
+		...(newerVersion ? { newerVersion } : {}),
 		langgraphConfig: project,
 		keyRedacted: projectConfig
 			? await Capture.redactionOf(projectConfig)
@@ -351,6 +397,10 @@ function answeredAt(finding: ServerFinding & { info: ServerInfo }): string {
 		: `${finding.info.url} (asked ${asked}, answered at ${new URL(finding.info.url).hostname})`;
 }
 
+/** The server answers at a host the bench does not watch (field-019#D15). */
+const movedWords = (moved: { recorded: string; answering: string }): string =>
+	`${moved.recorded}  the server moved: ${moved.recorded} silent, ${moved.answering} answers`;
+
 /** v3-F5: a server lists the graphs attached from it; one attached from another server is "also serves" alone. */
 function findingLines(
 	finding: ServerFinding,
@@ -359,7 +409,7 @@ function findingLines(
 	switch (finding.kind) {
 		case "up": {
 			const { info } = finding;
-			return `${answeredAt(finding)}  ${info.language} ${info.version}  up (${info.liveness} answered)\n${graphsLine(finding.graphs.filter((graph) => !attachedElsewhere.has(graph.graph_id)))}`;
+			return `${answeredAt(finding)}  ${info.language} ${info.version}  up on ${new URL(info.url).hostname} (${info.liveness} answered)\n${graphsLine(finding.graphs.filter((graph) => !attachedElsewhere.has(graph.graph_id)))}`;
 		}
 		case "needs-credentials":
 			return `${answeredAt(finding)}  ${finding.info.language} ${finding.info.version}  needs credentials: /assistants/search refused; set ${AUTH_ENV}, then gbench --stop and gbench`;
@@ -372,10 +422,12 @@ function findingLines(
 
 function serverLines(server: DoctorServer): string {
 	return [
-		findingLines(
-			server.finding,
-			new Set(server.alsoServes.map((graph) => graph.graphId)),
-		),
+		server.moved && server.finding.kind === "up"
+			? `${movedWords(server.moved)}\n${graphsLine(server.finding.graphs)}`
+			: findingLines(
+					server.finding,
+					new Set(server.alsoServes.map((graph) => graph.graphId)),
+				),
 		...(server.instanceSays
 			? [`  the running bench says: ${server.instanceSays}`]
 			: []),
@@ -416,6 +468,13 @@ function callsLineOf(servers: DoctorServer[]): string[] {
 	return [CALLS_NOT_SEEN_LINE];
 }
 
+/** `lab sends: on|off · why`, asked of the running instance (its environment holds the key), else unknown (field-019#D5). */
+function sendsLine(instance: DoctorReport["instance"]): string {
+	return instance?.running && instance.sends
+		? Lab.sendsWords(instance.sends)
+		: "lab sends: unknown (no running bench)";
+}
+
 export function doctorText(report: DoctorReport): string {
 	const instanceLine = report.instance
 		? `instance  port ${report.instance.port}  ${report.instance.running ? "running" : "not running"}`
@@ -427,6 +486,10 @@ export function doctorText(report: DoctorReport): string {
 		keyRedactedLine(report.keyRedacted),
 		report.prices,
 		instanceLine,
+		sendsLine(report.instance),
+		...(report.newerVersion
+			? [newerVersionLine(report.newerVersion, GBENCH_VERSION)]
+			: []),
 		...projectLines(report.langgraphConfig),
 	].join("\n");
 }

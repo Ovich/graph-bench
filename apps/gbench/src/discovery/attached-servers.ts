@@ -34,6 +34,7 @@ export interface DiscoveryRecords {
 			language: string;
 			state: string;
 		}): void;
+		remove(graphId: string): void;
 	};
 	servers: {
 		list(): Array<{
@@ -50,6 +51,7 @@ export interface DiscoveryRecords {
 			attachedBy?: AttachSource;
 		}): void;
 		remove(url: string): void;
+		moveTo(from: string, to: string): void;
 	};
 	state: {
 		setSchemas(
@@ -91,6 +93,23 @@ export interface AttachRefusal {
 	attachedFrom: string;
 	attachedAt?: string;
 	attachedBy?: AttachSource;
+}
+
+/** What `detach` took away, and what it could not find. */
+export type DetachOutcome =
+	| { kind: "detached"; what: string; graphIds: string[] }
+	| { kind: "unknown-target"; attached: string[] };
+
+/** A typed server address against a recorded URL: either as written, or the same host and port under any scheme-less form. */
+function sameServerUrl(recorded: string, typed: string): boolean {
+	const bare = (url: string) =>
+		url
+			.trim()
+			.replace(/^https?:\/\//, "")
+			.replace(/\/+$/, "");
+	return (
+		bare(recorded) === bare(typed) || recorded.endsWith(`:${typed.trim()}`)
+	);
 }
 
 export type AttachOutcome =
@@ -210,7 +229,8 @@ export class AttachedServers {
 	/** The servers the records know: each graph's URL and every server recorded with none (D40 (2)). */
 	serverUrls(): string[] {
 		const urls = new Set(this.records.servers.list().map((row) => row.url));
-		for (const row of this.graphRows()) urls.add(row.url);
+		for (const row of this.graphRows())
+			if (row.state !== "gone") urls.add(row.url);
 		return [...urls];
 	}
 
@@ -429,7 +449,8 @@ export class AttachedServers {
 
 	/** D1, D27 (v4-F2): a server no graph is attached from is no longer kept, the credentials server of D40 (2) excepted. */
 	private dropIfEmpty(url: string) {
-		if (this.graphRows().some((row) => row.url === url)) return;
+		if (this.graphRows().some((row) => row.url === url && row.state !== "gone"))
+			return;
 		const state = this.records.servers
 			.list()
 			.find((row) => row.url === url)?.state;
@@ -437,6 +458,38 @@ export class AttachedServers {
 		this.records.servers.remove(url);
 		this.reachabilityByUrl.delete(url);
 		this.alsoServesByUrl.delete(url);
+	}
+
+	/**
+	 * `gbench detach <url>|<graph>` (field-019#D16): the attachment goes, the history stays. A server takes its graphs
+	 * with it; a graph leaves its server, which goes too when no served graph is left.
+	 */
+	detach(target: string): DetachOutcome {
+		const graph = this.graphRow(target);
+		if (graph) {
+			this.records.graphs.remove(graph.graphId);
+			this.assistantByGraph.delete(graph.graphId);
+			this.dropIfEmpty(graph.url);
+			return {
+				kind: "detached",
+				what: graph.graphId,
+				graphIds: [graph.graphId],
+			};
+		}
+		const url = this.serverUrls().find((known) => sameServerUrl(known, target));
+		if (url === undefined)
+			return { kind: "unknown-target", attached: this.serverUrls() };
+		const graphIds = this.graphRows()
+			.filter((row) => row.url === url)
+			.map((row) => row.graphId);
+		for (const graphId of graphIds) {
+			this.records.graphs.remove(graphId);
+			this.assistantByGraph.delete(graphId);
+		}
+		this.records.servers.remove(url);
+		this.reachabilityByUrl.delete(url);
+		this.alsoServesByUrl.delete(url);
+		return { kind: "detached", what: url, graphIds };
 	}
 
 	/** One tick of the instance's watch for one server (D12); returns its reachability. */
@@ -452,11 +505,55 @@ export class AttachedServers {
 			if (read.kind === "needs-credentials") outcome = "needs-credentials";
 		}
 		const next = nextReachability(previous, outcome, this.now());
+		if (!probed.ok && outcome === "silent" && next.kind !== "up") {
+			const movedTo = await this.followMovedServer(url);
+			if (movedTo) return this.reachabilityOf(movedTo);
+		}
 		this.reachabilityByUrl.set(url, next);
 		if (next.kind !== previous.kind) this.recordChange(url, previous, next);
 		if (read?.kind === "read" && probed.ok)
 			this.reconcile(url, probed.info.language, read.graphs, previous);
 		return next;
+	}
+
+	/**
+	 * A server recorded at a literal loopback host that answers at another one (field-019#D17): re-pointed when the
+	 * graphs it serves include every one attached from it, never to a host that is not loopback. Returns where it went.
+	 */
+	private async followMovedServer(url: string): Promise<string | undefined> {
+		const attachedIds = this.graphRows()
+			.filter((row) => row.url === url && row.state !== "gone")
+			.map((row) => row.graphId);
+		for (const sibling of AgentServer.loopbackSiblings(url)) {
+			const probed = await AgentServer.probe(this.connectionTo(sibling));
+			if (!probed.ok) continue;
+			const read = await readGraphs(probed.connection);
+			if (read.kind !== "read") continue;
+			const servedIds = new Set(read.graphs.map((graph) => graph.graph_id));
+			if (!attachedIds.every((graphId) => servedIds.has(graphId))) continue;
+			this.records.servers.moveTo(url, sibling);
+			this.reachabilityByUrl.delete(url);
+			this.alsoServesByUrl.delete(url);
+			this.reachabilityByUrl.set(sibling, {
+				kind: "up",
+				answeredAt: this.now(),
+			});
+			for (const graph of read.graphs)
+				this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
+			for (const row of this.graphRows())
+				if (row.url === sibling && row.state !== "gone")
+					this.records.graphs.upsert({ ...row, state: "up" });
+			for (const graphId of attachedIds)
+				this.records.activity.add({
+					kind: "event",
+					act: false,
+					graphId,
+					text: `${graphId}: moved to ${sibling}`,
+					mark: null,
+				});
+			return sibling;
+		}
+		return undefined;
 	}
 
 	private recordChange(

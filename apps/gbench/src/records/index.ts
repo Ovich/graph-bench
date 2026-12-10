@@ -595,12 +595,22 @@ function open(folder: string, options: RecordsOptions) {
 			remove: (url: string) => {
 				database.run("DELETE FROM servers WHERE url = ?", [url]);
 			},
+			/** A server that answers at another URL (field-019#D17): its row and its graphs' rows re-pointed together, its attach source kept. */
+			moveTo: (from: string, to: string) =>
+				database.transaction(() => {
+					database.run("UPDATE servers SET url = ? WHERE url = ?", [to, from]);
+					database.run("UPDATE graphs SET url = ? WHERE url = ?", [to, from]);
+				})(),
 		},
 		graphs: {
 			...reads.graphs,
 			/** `since` moves only when the state changes. */
 			upsert: (graph: Omit<GraphRow, "since">) =>
 				upsertState("graphs", graph.graphId, graph),
+			/** `gbench detach` (field-019#D16): the attachment only; the graph's runs, calls, labs and captures stay. */
+			remove: (graphId: string) => {
+				database.run("DELETE FROM graphs WHERE graph_id = ?", [graphId]);
+			},
 		},
 		runs: {
 			...reads.runs,

@@ -116,6 +116,7 @@ const answerOf = (request, blocks) => {
   const markerRefusal = markerRefusalOf(blocks);
   if (markerRefusal) return { kind: "refusal", message: markerRefusal };
   const userText = lastUserTextOf(request);
+  if (userText?.includes(REFUSE_TRIGGER)) return { kind: "refused-midway" };
   if (request.tools?.length && userText !== null) return { kind: "tool_use", tool: request.tools[0].name, input: { text: userText } };
   return { kind: "text" };
 };
@@ -190,8 +191,13 @@ const thinkingOf = (request) => {
 };
 const thinkingTokensOf = (request) => (thinkingOf(request) ? THINKING_TOKENS : 0);
 const outputTokensOf = (answer, request = {}) =>
-  (answer.kind === "tool_use" ? TOOL_USE_OUTPUT_TOKENS : ANSWER_TOKENS.length) + thinkingTokensOf(request);
-const stopReasonOf = (answer) => (answer.kind === "tool_use" ? "tool_use" : "end_turn");
+  (answer.kind === "tool_use" ? TOOL_USE_OUTPUT_TOKENS : textTokensOf(answer).length) + thinkingTokensOf(request);
+const stopReasonOf = (answer) => (answer.kind === "tool_use" ? "tool_use" : answer.kind === "refused-midway" ? "refusal" : "end_turn");
+
+/** A request whose last user text holds this is answered with part of a JSON text, then `stop_reason: refusal`. */
+const REFUSE_TRIGGER = "[refuse]";
+const REFUSED_TEXT_TOKENS = ['{"strategy": {"title": "', "Quarterly plan", '", "steps": ["draft'];
+const textTokensOf = (answer) => (answer.kind === "refused-midway" ? REFUSED_TEXT_TOKENS : ANSWER_TOKENS);
 
 const sse = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`);
 
@@ -224,7 +230,7 @@ const streamAnswer = async (res, request, answer, id, inputUsage) => {
     sse(res, "content_block_delta", { index, delta: { type: "input_json_delta", partial_json: JSON.stringify(answer.input) } });
   } else {
     sse(res, "content_block_start", { index, content_block: { type: "text", text: "" } });
-    for (const token of ANSWER_TOKENS) {
+    for (const token of textTokensOf(answer)) {
       sse(res, "content_block_delta", { index, delta: { type: "text_delta", text: token } });
       await wait(TOKEN_MS);
     }
@@ -243,7 +249,7 @@ const sendAnswer = async (res, request, answer, id, inputUsage) => {
     ...(thinking ? [{ type: "thinking", thinking, signature: "stub-signature" }] : []),
     ...(answer.kind === "tool_use"
       ? [{ type: "tool_use", id: `toolu_stub_${id}`, name: answer.tool, input: answer.input }]
-      : [{ type: "text", text: ANSWER_TOKENS.join("") }]),
+      : [{ type: "text", text: textTokensOf(answer).join("") }]),
   ];
   res.writeHead(200, { "content-type": "application/json", "request-id": `req_stub_${id}` });
   res.end(

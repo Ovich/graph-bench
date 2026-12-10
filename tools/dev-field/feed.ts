@@ -145,6 +145,32 @@ export const SCENARIOS: Record<string, Scenario> = {
 		{ args: ["resend", "dev-lab", "--n", "1"] },
 	],
 	experiment,
+	// A call that ends `stop_reason: refusal` part-way through its JSON: the stop column, the stop line, the run header.
+	refusal: (repo) => [
+		{
+			args: [
+				"run",
+				"dev_refusal_py",
+				...input({
+					messages: [{ role: "user", content: fixture(repo, "refusal").ask }],
+				}),
+			],
+		},
+	],
+	// A call the capture hook does not see, so its calls come from the stream: `capture: exact 0/1`, the capture-off notice.
+	"capture-off": (repo) => [
+		{
+			args: [
+				"run",
+				"dev_capture_off_py",
+				...input({
+					messages: [
+						{ role: "user", content: fixture(repo, "capture_off").ask },
+					],
+				}),
+			],
+		},
+	],
 	// A server that does not answer: an attached URL nothing listens on (the instance only probes it).
 	down: () => [{ args: ["attach", "http://127.0.0.1:2199"], expect: 5 }],
 	// A graph its server no longer lists: dev_wide_py is pointed at the dev server on 2195 while it lists it, then it stops.
@@ -180,6 +206,8 @@ const ALL = [
 	"wide",
 	"lab",
 	"experiment",
+	"refusal",
+	"capture-off",
 	"down",
 	"notserved",
 ];

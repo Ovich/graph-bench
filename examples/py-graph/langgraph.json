@@ -11,7 +11,9 @@
     "dev_steps_py": "src.dev.steps:graph",
     "dev_state_py": "src.dev.state:graph",
     "dev_client_py": "src.dev.client:graph",
-    "dev_wide_py": "src.dev.wide:graph"
+    "dev_wide_py": "src.dev.wide:graph",
+    "dev_refusal_py": "src.dev.refusal:graph",
+    "dev_capture_off_py": "src.dev.capture_off:graph"
   },
   "env": ".env",
   "image_distro": "wolfi"

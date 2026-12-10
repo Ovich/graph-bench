@@ -10,7 +10,7 @@ export function hashedPort(canonical: string): number {
 	return INSTANCE_PORT_FIRST + offset;
 }
 
-function portIsFree(port: number): boolean {
+export function portIsFree(port: number): boolean {
 	try {
 		const probe = Bun.listen({
 			hostname: "127.0.0.1",

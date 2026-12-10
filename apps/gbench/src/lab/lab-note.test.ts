@@ -42,3 +42,14 @@ test("a lab opened from a call the hook did not see lists its note; another lab 
 	expect(labs[1]?.note).toBeUndefined();
 	expect(labs[2]?.note).toBeUndefined();
 });
+
+test("a lab lists the capture kind of its source call, none when its folder says none (field-019#D4)", () => {
+	const fromStream = labFolderWith({
+		note: LAB_FROM_STREAM,
+		capture: "stream",
+	});
+	const plain = labFolderWith({});
+	const { labs } = labList(contextOf([fromStream, plain]));
+	expect(labs[0]?.capture).toBe("stream");
+	expect(labs[1]?.capture).toBeUndefined();
+});

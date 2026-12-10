@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ServerCaptureState } from "@graph-bench/contracts";
+import { processIsAlive } from "../lib/process-alive";
 
 export type CaptureState =
 	/** `bypass`: a call the hook cannot capture was seen too (US7), said beside active. */
@@ -101,16 +102,6 @@ function hookProcessOf(pid: number, file: string): HookProcess | undefined {
 		}
 	}
 	return cwd === undefined ? undefined : { ...hook, cwd };
-}
-
-/** Whether a process of this pid still runs: a hook that died without its `exit` line is not a server's. */
-export function processIsAlive(pid: number): boolean {
-	try {
-		process.kill(pid, 0);
-		return true;
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === "EPERM";
-	}
 }
 
 /**

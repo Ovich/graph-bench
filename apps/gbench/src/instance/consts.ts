@@ -6,6 +6,8 @@ export const LINK_LIFETIME_MS = 15 * 60_000;
 /** How long `gbench` waits for a started instance to answer, and `--stop` for one to end. */
 export const INSTANCE_START_LIMIT_MS = 10_000;
 export const INSTANCE_STOP_LIMIT_MS = 5_000;
+/** How long `gbench` waits for a live instance holding its port to answer before it says it is busy (field-019#D18). */
+export const INSTANCE_BUSY_WAIT_MS = 10_000;
 /** One request from the CLI to its instance. */
 export const INSTANCE_REQUEST_TIMEOUT_MS = 1_000;
 /** How long the first verbs wait on the instance's start attach, so its rows come before theirs (experience-fixes#D16, w3-R18). */

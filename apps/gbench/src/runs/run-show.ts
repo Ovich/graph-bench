@@ -332,16 +332,6 @@ function wholeValueNext(
 			);
 }
 
-/** Whether the capture hook is off now in the server serving the graph (field-019#D3): the only case `capture on` is offered. */
-function captureIsOffFor(context: InstanceContext, graphId: string): boolean {
-	const discovery = Discovery.open(context.records, context);
-	return (
-		Capture.stateOfGraphs(context.records, (id) => discovery.assistantOf(id), [
-			graphId,
-		]).kind === "off"
-	);
-}
-
 function runAnswer(
 	runs: FolderRuns,
 	context: InstanceContext,
@@ -404,7 +394,7 @@ function runAnswer(
 		context,
 		row,
 		Cache.facts(context, row),
-		captureIsOffFor(context, row.graphId),
+		Capture.isOffFor(context.records, row.graphId),
 	);
 	lines.push(...calls.lines);
 	const text = lines.join("\n");

@@ -21,7 +21,7 @@ export {
 	SERVER_WATCH_EVERY_MS,
 } from "./consts";
 
-export { attachVerb, briefVerb } from "./discovery-verbs";
+export { attachVerb, briefVerb, detachVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
 export { unreachableWords } from "./unreachable-words";
 
@@ -45,6 +45,7 @@ export type AttachedGraphs = Pick<
 	AttachedServers,
 	| "attach"
 	| "attachDefaultServers"
+	| "detach"
 	| "check"
 	| "isEmpty"
 	| "serverUrls"
