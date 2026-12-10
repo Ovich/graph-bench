@@ -14,28 +14,29 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
 
    **The product map**: each product area and its folder on each side (— where a side has none).
 
-   | Product area                                                | `apps/gbench/src/` | `apps/page/src/` |
-   | ----------------------------------------------------------- | ------------------ | ---------------- |
-   | attach and reachability                                     | `discovery/`       | —                |
-   | runs                                                        | `runs/`            | `runs/`          |
-   | calls                                                       | `calls/`           | `calls/`         |
-   | the client: input, custom events                            | `client/`          | `client/`        |
-   | cost                                                        | `cost/`            | `cost/`          |
-   | cache                                                       | `cache/`           | `cache/`         |
-   | a graph's state, as it changed                              | `state/`           | `state/`         |
-   | the call lab                                                | `lab/`             | `lab/`           |
-   | the experiment                                              | `experiment/`      | `experiment/`    |
-   | doctor                                                      | `doctor/`          | —                |
-   | exact capture                                               | `capture/`         | —                |
-   | the person's LangGraph project                              | `project/`         | —                |
-   | the records                                                 | `records/`         | —                |
-   | the instance                                                | `instance/`        | —                |
-   | the frame: sidebar, top bar, tools                          | —                  | `shell/`         |
-   | the graph                                                   | —                  | `graph/`         |
-   | what needs the person's attention                           | —                  | `attention/`     |
-   | the theme                                                   | —                  | `theme/`         |
-   | names no product concept                                    | `lib/`             | `lib/`           |
-   | the dev loop (`tools/dev-field/`, top level, never shipped) | —                  | —                |
+   | Product area                                                 | `apps/gbench/src/` | `apps/page/src/` |
+   | ------------------------------------------------------------ | ------------------ | ---------------- |
+   | attach and reachability                                      | `discovery/`       | —                |
+   | runs                                                         | `runs/`            | `runs/`          |
+   | recording: the Record switch, recordings                     | `recording/`       | `recording/`     |
+   | calls                                                        | `calls/`           | `calls/`         |
+   | the client: input, custom events                             | `client/`          | `client/`        |
+   | cost                                                         | `cost/`            | `cost/`          |
+   | cache                                                        | `cache/`           | `cache/`         |
+   | a graph's state, as it changed                               | `state/`           | `state/`         |
+   | the call lab                                                 | `lab/`             | `lab/`           |
+   | the experiment                                               | `experiment/`      | `experiment/`    |
+   | doctor                                                       | `doctor/`          | —                |
+   | exact capture                                                | `capture/`         | —                |
+   | the person's LangGraph project                               | `project/`         | —                |
+   | the records                                                  | `records/`         | —                |
+   | the instance                                                 | `instance/`        | —                |
+   | the frame: sidebar, top bar, tools                           | —                  | `shell/`         |
+   | the graph                                                    | —                  | `graph/`         |
+   | what needs the person's attention                            | —                  | `attention/`     |
+   | the theme                                                    | —                  | `theme/`         |
+   | names no product concept                                     | `lib/`             | `lib/`           |
+   | the dev loop (`tools/dev-field/`, top level, never shipped)  | —                  | —                |
    | the dev loop on a git ref (`tools/dev-loop/`, never shipped) | —                  | —                |
 
 2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, stream) and `packages/anthropic` in Anthropic's (Messages API, message, usage), naming nothing of graph-bench's surfaces; `packages/anthropic` imports nothing of the workspace; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.

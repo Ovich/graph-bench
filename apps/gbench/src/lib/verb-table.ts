@@ -310,6 +310,19 @@ const verbTable: VerbEntry[] = [
 		flags: { all: "switch" },
 		answeredBy: "purge",
 	},
+	{
+		verb: "record",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench record [on|off|<n>]   the project's recording switch, the page's Record button: on keeps every run started from now, off keeps nothing new",
+			"  on    opens a recording: the runs of every graph of this project, their calls, states and exact calls (with the capture hook) are kept",
+			"  off   closes it; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
+			"  <n>   one recording's runs, by graph then thread (`gbench record 3`)",
+			"  no argument: says whether the bench records, and lists the recordings, newest first",
+		].join("\n"),
+		flags: {},
+		answeredBy: "record",
+	},
 ];
 
 /** What people type for a flag of the bare verb, as a verb (v3-F8). */

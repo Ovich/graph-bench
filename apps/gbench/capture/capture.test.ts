@@ -119,6 +119,19 @@ describe.each(hooks)("the %s hook", (hook) => {
 	);
 
 	test(
+		"keeps no call while the bench does not record (recording#D5)",
+		async () => {
+			const run = await runClient(hook, standIn.url, "sequential", 1, {
+				GBENCH_TEST_RECORDING: "off",
+			});
+			expect(run.exitCode).toBe(0);
+			expect(run.output.lengths?.[0]).toBeGreaterThan(0);
+			expect(assembleCalls(capturedLines(run.captureDir))).toHaveLength(0);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"lets the call through untouched when its own writing fails",
 		async () => {
 			const run = await runClient(hook, standIn.url, "dir-removed", 1);

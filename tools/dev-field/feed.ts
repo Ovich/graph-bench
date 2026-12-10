@@ -224,6 +224,23 @@ export async function runFeed(
 		return 2;
 	}
 	let failed = 0;
+	// recording#D1: the bench keeps nothing while it does not record; the feed records, as an agent told to would
+	const record = Bun.spawnSync(
+		[
+			process.execPath,
+			join(repo, "apps", "gbench", "src", "main.ts"),
+			"record",
+			"on",
+		],
+		{
+			cwd: join(repo, "examples", "py-graph"),
+			env: { ...process.env, ...devHomeEnv(devHome) },
+			windowsHide: true,
+		},
+	);
+	console.log(
+		`${record.exitCode === 0 ? "ok  " : "FAIL"} record on -> exit ${record.exitCode}`,
+	);
 	for (const name of names) {
 		const context: Context = {};
 		for (const step of (SCENARIOS[name] as Scenario)(repo, devHome)) {

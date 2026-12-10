@@ -1,15 +1,92 @@
-// The run picker (see-graph#D27, calls#D22, prototype v17's RunPicker): in the top bar, `run <name> · <time> · <n> calls ▾`,
-// opening a menu of the graph's runs, newest first, each with its calls, its end and who started it.
-import type { RunSummary } from "@graph-bench/contracts";
+// The run picker (see-graph#D27, calls#D22; recording#D2, #D7): in the top bar, `run <name> · <time> · <n> calls ▾`,
+// opening the two-level selector: the recordings, newest first, then the picked recording's runs as a vertical list by
+// graph, then thread (prototype `recording-selector`, `recording-runs`). Only the run picked is read whole.
+import type {
+	RecordingSummary,
+	RunListing,
+	RunSummary,
+} from "@graph-bench/contracts";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { localTimeOf } from "../lib/local-time";
 
 const timeOf = (iso: string) => localTimeOf(iso);
-const endOf = (run: RunSummary) =>
-	run.threadStatus === "interrupted" ? "interrupted" : run.status;
-const callsOf = (run: RunSummary) =>
+const endOf = (run: Pick<RunSummary, "status" | "threadStatus">) =>
+	run.status === "cut"
+		? "cut by stop"
+		: run.threadStatus === "interrupted"
+			? "interrupted"
+			: run.status;
+const callsOf = (run: { calls: number }) =>
 	`${run.calls} call${run.calls === 1 ? "" : "s"}`;
+
+const sizeOf = (bytes: number) =>
+	bytes === 0
+		? "0 kB"
+		: bytes < 1_000_000
+			? `${Math.max(1, Math.round(bytes / 1000))} kB`
+			: `${(bytes / 1_000_000).toFixed(1)} MB`;
+
+/** `22 min`, `1 h 5 min`: from its start to its end, or to now while it records. */
+function durationOf(recording: RecordingSummary): string {
+	const ms =
+		(recording.endedAt ? Date.parse(recording.endedAt) : Date.now()) -
+		Date.parse(recording.startedAt);
+	const minutes = Math.max(0, Math.round(ms / 60_000));
+	return minutes < 60
+		? `${minutes} min`
+		: `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+async function readJson<T>(path: string): Promise<T | undefined> {
+	try {
+		const response = await fetch(path);
+		return response.ok ? ((await response.json()) as T) : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * The recordings and the picked one's runs, read while the menu is open, again at each live seq; with no recording
+ * asked, the newest is picked.
+ */
+function useRecordings(
+	open: boolean,
+	liveSeq: number,
+	asked: number | undefined,
+) {
+	const [recordings, setRecordings] = useState<RecordingSummary[]>();
+	const [runs, setRuns] = useState<{ id: number; runs: RunListing[] }>();
+	const picked = asked ?? recordings?.[0]?.id;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads them again while the menu is open.
+	useEffect(() => {
+		if (!open) return;
+		let current = true;
+		readJson<RecordingSummary[]>("/api/recordings").then((read) => {
+			if (current && read) setRecordings(read);
+		});
+		return () => {
+			current = false;
+		};
+	}, [open, liveSeq]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the picked recording's runs again.
+	useEffect(() => {
+		if (!open || picked === undefined) return;
+		let current = true;
+		readJson<RunListing[]>(`/api/runs?recording=${picked}`).then((read) => {
+			if (current && read) setRuns({ id: picked, runs: read });
+		});
+		return () => {
+			current = false;
+		};
+	}, [open, liveSeq, picked]);
+	return {
+		recordings,
+		picked,
+		runs: runs !== undefined && runs.id === picked ? runs.runs : undefined,
+	};
+}
 
 export function RunPicker(props: {
 	/** The CLI's first-run line for the graph; absent, none is drawn (experience-fixes#D7). */
@@ -18,13 +95,24 @@ export function RunPicker(props: {
 	reading: boolean;
 	runs: RunSummary[];
 	picked?: string;
-	onPick: (run: string) => void;
+	liveSeq: number;
+	/** A run picked in the selector, of this graph or another. */
+	onPick: (graphId: string, run: string) => void;
 }) {
 	const [open, setOpen] = useState(false);
 	// The top bar clips what overflows it: the menu is placed on the page, under its button.
-	const [menuAt, setMenuAt] = useState({ top: 0, left: 0 });
+	const [menuAt, setMenuAt] = useState({ top: 0, right: 0 });
 	const pickerRef = useRef<HTMLDivElement>(null);
 	const buttonRef = useRef<HTMLButtonElement>(null);
+	const shown =
+		props.runs.find((run) => run.name === props.picked) ?? props.runs[0];
+	const [chosenRecording, setChosenRecording] = useState<number>();
+	const listed = useRecordings(
+		open,
+		props.liveSeq,
+		chosenRecording ?? shown?.recording,
+	);
+	const pickedRecording = listed.picked;
 	useEffect(() => {
 		if (!open) return;
 		const closeOutside = (event: MouseEvent) => {
@@ -44,6 +132,7 @@ export function RunPicker(props: {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a run picked from anywhere (an address, a chip) closes the menu.
 	useEffect(() => {
 		setOpen(false);
+		setChosenRecording(undefined);
 	}, [props.picked]);
 	if (props.runs.length === 0 && props.reading)
 		return (
@@ -70,18 +159,18 @@ export function RunPicker(props: {
 				)}
 			</span>
 		);
-	const shown =
-		props.runs.find((run) => run.name === props.picked) ?? props.runs[0];
 	const close = () => {
 		setOpen(false);
 		buttonRef.current?.focus();
 	};
-	const pick = (name: string) => {
-		props.onPick(name);
+	const pick = (graphId: string, name: string) => {
+		props.onPick(graphId, name);
 		setOpen(false);
 		// Focus goes back to the page, so g and f work at once (v4-F10).
 		buttonRef.current?.blur();
 	};
+	const recordings = listed.recordings;
+	const recording = recordings?.find((each) => each.id === pickedRecording);
 	return (
 		<div
 			className="run-picker"
@@ -98,7 +187,10 @@ export function RunPicker(props: {
 				data-testid="run-picker-button"
 				onClick={(event) => {
 					const below = event.currentTarget.getBoundingClientRect();
-					setMenuAt({ top: below.bottom + 4, left: below.left });
+					setMenuAt({
+						top: below.bottom + 4,
+						right: Math.max(8, window.innerWidth - below.right),
+					});
 					setOpen((isOpen) => !isOpen);
 				}}
 				onKeyDown={(event) => {
@@ -118,112 +210,130 @@ export function RunPicker(props: {
 			</button>
 			{open && (
 				<div
-					className="run-menu"
+					className="run-menu recmenu"
 					role="menu"
 					data-testid="run-menu"
 					style={menuAt}
 					onKeyDown={(event) => moveInMenu(event, close)}
 				>
-					{threadsOf(props.runs).map((thread) =>
-						thread.length === 1 ? (
-							<RunRow
-								key={thread[0]?.name}
-								run={thread[0] as RunSummary}
-								picked={thread[0]?.name === shown?.name}
-								onPick={pick}
-							/>
+					<div
+						className="recsel"
+						data-component="recording-selector"
+						data-testid="recording-selector"
+					>
+						<div className="recst">
+							recordings{" "}
+							<span className="f">
+								newest first · Stop then Record starts a new one
+							</span>
+						</div>
+						{recordings === undefined && <div className="f rrempty">…</div>}
+						{recordings?.map((each) => (
+							<button
+								type="button"
+								role="menuitem"
+								key={each.id}
+								className={each.id === pickedRecording ? "recrow on" : "recrow"}
+								data-testid="recording-row"
+								onClick={() => setChosenRecording(each.id)}
+							>
+								<span className={each.live ? "sonar on sm" : "sonar sm"}>
+									<i />
+								</span>
+								<b>{each.name}</b>{" "}
+								<span className="f">
+									{timeOf(each.startedAt)} · {durationOf(each)} ·{" "}
+									{each.runCount} run{each.runCount === 1 ? "" : "s"} ·{" "}
+									{each.graphs.join(", ") || "no graph yet"} ·{" "}
+									{sizeOf(each.bytes)}
+									{each.cut ? ` · ${each.cut} cut by stop` : ""}
+								</span>
+							</button>
+						))}
+					</div>
+					<div
+						className="recruns"
+						data-component="recording-runs"
+						data-testid="recording-runs"
+					>
+						<div className="recst">
+							runs in {recording?.name ?? "…"}{" "}
+							<span className="f">
+								by graph, then thread · only the picked run is read
+							</span>
+						</div>
+						{listed.runs === undefined ? (
+							<div className="f rrempty">…</div>
+						) : listed.runs.length === 0 ? (
+							<div className="f rrempty">no run in this recording</div>
 						) : (
-							<ThreadEntry
-								key={thread[0]?.threadId}
-								runs={thread}
-								picked={shown?.name}
-								onPick={pick}
-							/>
-						),
-					)}
+							graphsOf(listed.runs).map(([graphId, threads]) => (
+								<div className="rrg" key={graphId}>
+									<div className="rrgh">{graphId}</div>
+									{threads.map((thread) => (
+										<div
+											className="rrt"
+											key={thread[0]?.threadId}
+											data-testid="run-thread"
+										>
+											<div className="rrth f">
+												thread {thread[0]?.threadId.slice(0, 8)} ·{" "}
+												{thread.length} run{thread.length === 1 ? "" : "s"}
+											</div>
+											{thread.map((run, turn) => (
+												<button
+													type="button"
+													role="menuitem"
+													key={run.name}
+													className={
+														run.graphId === shown?.graphId &&
+														run.name === shown?.name
+															? "rrr on"
+															: "rrr"
+													}
+													// biome-ignore lint/a11y/noAutofocus: the menu opens on its picked run, as a menu does
+													autoFocus={
+														run.graphId === shown?.graphId &&
+														run.name === shown?.name
+													}
+													onClick={() => pick(run.graphId, run.name)}
+												>
+													{timeOf(run.startedAt)} <b>{run.name}</b>{" "}
+													<span className="f">
+														{turn === 0 ? "input" : "resume"} · {callsOf(run)} ·{" "}
+														{endOf(run)}
+														{run.byBench
+															? ""
+															: ` · started by ${run.startedBy}`}
+													</span>
+												</button>
+											))}
+										</div>
+									))}
+								</div>
+							))
+						)}
+					</div>
 				</div>
 			)}
 		</div>
 	);
 }
 
-/** The runs grouped by thread, newest thread first; each thread's runs oldest first (its turns). */
-function threadsOf(runs: RunSummary[]): RunSummary[][] {
-	const byThread = new Map<string, RunSummary[]>();
-	for (const run of runs)
-		byThread.set(run.threadId, [...(byThread.get(run.threadId) ?? []), run]);
-	return [...byThread.values()].map((thread) => thread.slice().reverse());
-}
-
-function RunRow(props: {
-	run: RunSummary;
-	picked: boolean;
-	onPick: (run: string) => void;
-}) {
-	const { run } = props;
-	return (
-		<button
-			type="button"
-			role="menuitem"
-			className={props.picked ? "on" : ""}
-			// biome-ignore lint/a11y/noAutofocus: the menu opens on its picked run, as a menu does
-			autoFocus={props.picked}
-			onClick={() => props.onPick(run.name)}
-		>
-			{timeOf(run.startedAt)} <b>{run.name}</b>{" "}
-			<span className="f">
-				{callsOf(run)} · {endOf(run)}
-				{run.byBench ? "" : ` · started by ${run.startedBy}`}
-			</span>
-		</button>
-	);
-}
-
-/** A thread of several runs: one entry, a chip per run in turn order (graph-bench-state#D11, V2-3). */
-function ThreadEntry(props: {
-	runs: RunSummary[];
-	picked?: string;
-	onPick: (run: string) => void;
-}) {
-	const first = props.runs[0] as RunSummary;
-	const calls = props.runs.reduce((sum, run) => sum + run.calls, 0);
-	const cost = props.runs.reduce((sum, run) => sum + (run.cost ?? 0), 0);
-	return (
-		<div
-			className={
-				props.runs.some((run) => run.name === props.picked)
-					? "run-thread on"
-					: "run-thread"
-			}
-			data-testid="run-thread"
-		>
-			<div className="run-thread-head">
-				{timeOf(first.startedAt)} thread <b>{first.threadId.slice(0, 8)}</b>{" "}
-				<span className="f">
-					· {props.runs.length} runs · {calls} call{calls === 1 ? "" : "s"}
-					{cost > 0
-						? ` · ${cost < 0.0001 ? "< $0.0001" : `$${cost.toFixed(4)}`}`
-						: ""}
-				</span>
-			</div>
-			<div className="run-chips">
-				{props.runs.map((run, turn) => (
-					<button
-						type="button"
-						role="menuitem"
-						key={run.name}
-						className={run.name === props.picked ? "on" : ""}
-						title={`${run.name} · ${callsOf(run)} · ${endOf(run)}`}
-						// biome-ignore lint/a11y/noAutofocus: the menu opens on its picked run, as a menu does
-						autoFocus={run.name === props.picked}
-						onClick={() => props.onPick(run.name)}
-					>
-						run {turn + 1}
-					</button>
-				))}
-			</div>
-		</div>
-	);
+/** The runs by graph (named order), then by thread (newest thread first), each thread's runs oldest first (its turns). */
+function graphsOf(runs: RunListing[]): [string, RunListing[][]][] {
+	const byGraph = new Map<string, Map<string, RunListing[]>>();
+	for (const run of runs) {
+		const threads = byGraph.get(run.graphId) ?? new Map<string, RunListing[]>();
+		threads.set(run.threadId, [...(threads.get(run.threadId) ?? []), run]);
+		byGraph.set(run.graphId, threads);
+	}
+	return [...byGraph.entries()]
+		.sort(([left], [right]) => left.localeCompare(right))
+		.map(([graphId, threads]) => [
+			graphId,
+			[...threads.values()].map((thread) => thread.slice().reverse()),
+		]);
 }
 
 /** Arrows move between the menu's runs, Escape closes it back onto its button. */

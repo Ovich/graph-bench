@@ -15,7 +15,8 @@ export type VerbName =
 	| "resend"
 	| "experiment"
 	| "verdict"
-	| "purge";
+	| "purge"
+	| "record";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -30,6 +31,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"experiment",
 	"verdict",
 	"purge",
+	"record",
 ];
 
 export interface VerbRequest {
@@ -112,10 +114,55 @@ export interface InstanceState {
 		version: string;
 		sends?: LabSends;
 	};
-	/** The newest runs, newest first. */
-	runs: RunSummary[];
+	/** The newest runs, newest first: the selector's fields only, read from stored rows, nothing computed per run (recording#D7). */
+	runs: RunListing[];
 	/** The newest Activity rows, oldest first. */
 	activity: ActivityRow[];
+	/** The project's recording switch (recording#D1): on with the recording open, or off. */
+	recording: RecordingSwitch;
+}
+
+/** Whether the bench records (recording#D1): one project-wide switch, off by default; also what the capture hook keeps. */
+export interface RecordingSwitch {
+	on: boolean;
+	/** The open recording's id and start; absent when off. */
+	id?: number;
+	since?: string;
+}
+
+/** A recording (recording#D2): one start-to-stop session of the project, across its graphs, holding the runs started in it. */
+export interface RecordingSummary {
+	id: number;
+	/** `rec <id>`, or `before recordings` for what was kept before recordings existed. */
+	name: string;
+	startedAt: string;
+	/** Absent while it records. */
+	endedAt?: string;
+	live: boolean;
+	runCount: number;
+	graphs: string[];
+	/** The bytes its runs keep in the records (calls, states, captures), approximate. */
+	bytes: number;
+	/** Its runs cut by its stop. */
+	cut: number;
+}
+
+/** A run as the poll and the selector list it (recording#D7): stored fields only. */
+export interface RunListing {
+	graphId: string;
+	name: string;
+	threadId: string;
+	status: RunStatus;
+	threadStatus?: string;
+	startedAt: string;
+	endedAt?: string;
+	/** The recording it belongs to; absent for none. */
+	recording?: number;
+	/** Started by the bench, or by another client (its `startedBy`). */
+	byBench: boolean;
+	startedBy: string;
+	/** Its model calls, counted in the records. */
+	calls: number;
 }
 
 export interface LanggraphConfigState {
@@ -181,7 +228,9 @@ export type RunStatus =
 	| "interrupted"
 	| "timeout"
 	/** The instance stopped while the run ran, and its server cannot say how it ended: settled once, never toggled. */
-	| "unknown";
+	| "unknown"
+	/** Its recording stopped while it ran (recording#D4): what came after is not kept; the run itself went on. */
+	| "cut";
 
 export interface RunSummary {
 	graphId: string;
@@ -218,6 +267,8 @@ export interface RunSummary {
 	stopsAbnormal?: string[];
 	/** The run's model calls counted by capture kind (field-019#D3). */
 	captureCounts?: { exact: number; stream: number; state: number };
+	/** The recording it belongs to (recording#D2); absent for none. */
+	recording?: number;
 }
 
 export interface RunTask {

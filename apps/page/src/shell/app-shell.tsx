@@ -22,6 +22,7 @@ import { labScreenAddressOf } from "../lab";
 import { useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
 import { releaseFocusAfterPointer } from "../lib/page-key";
+import { NotRecordingBanner, RecordBar } from "../recording";
 import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
@@ -130,7 +131,8 @@ export function AppShell() {
 							reading={!shown.view.runsRead}
 							runs={shown.pickableRuns}
 							picked={shown.runName}
-							onPick={(run) => show({ graphId: graphPlace.graphId, run })}
+							liveSeq={liveSeq}
+							onPick={(graphId, run) => show({ graphId, run })}
 						/>
 					)
 				}
@@ -173,6 +175,9 @@ export function AppShell() {
 				onShow={(graphId) => show({ graphId })}
 			/>
 			<main className="main">
+				{lastState && !lastState.recording.on && (
+					<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
+				)}
 				{disconnected && (
 					<div
 						className="banner err"
@@ -326,6 +331,10 @@ function TopBar(props: {
 				<b data-testid="project-name">{projectName}</b>
 				{props.state && <span className="f">:{props.state.instance.port}</span>}
 			</div>
+			<RecordBar
+				recording={props.state?.recording}
+				disconnected={props.disconnected}
+			/>
 			{props.graphName && (
 				<div
 					className="name"

@@ -56,6 +56,8 @@ const folder = join(home, "project");
 mkdirSync(folder);
 const clock = () => new Date("2026-12-04T10:00:10Z");
 const records = Records.open(folder, { home, clock });
+// recording#D3: an outside run is kept only while the bench records
+records.recordings.start();
 afterAll(() => {
 	fakeServer.stop(true);
 	records.close();

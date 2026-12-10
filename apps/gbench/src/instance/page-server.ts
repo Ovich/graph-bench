@@ -10,6 +10,7 @@ import pageHtml from "@graph-bench/page/src/index.html";
 import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
 import { Discovery } from "../discovery";
 import { Lab } from "../lab";
+import { Recording } from "../recording";
 import { GBENCH_VERSION } from "../version";
 import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 import { answerVerb } from "./control-api";
@@ -29,6 +30,7 @@ import {
 	labsResponse,
 	liveResponse,
 	pauseResponse,
+	recordingsResponse,
 	runDetailResponse,
 	runsResponse,
 	stateOf,
@@ -251,6 +253,20 @@ export function servePage(options: PageServerOptions) {
 			"/api/experiments/:id": forPage((request: Bun.BunRequest<string>) =>
 				experimentResponse(options.verbContext, request.params.id ?? ""),
 			),
+			"/api/recordings": forPage(() => recordingsResponse(records)),
+			// recording#D1: the page's Record button, the same switch as `gbench record on|off`
+			"/api/record/on": {
+				POST: forPageWrite(() => {
+					Recording.start(options.verbContext);
+					return Response.json(Recording.switchOf(records));
+				}),
+			},
+			"/api/record/off": {
+				POST: forPageWrite(() => {
+					Recording.stop(options.verbContext);
+					return Response.json(Recording.switchOf(records));
+				}),
+			},
 			"/api/experiment/pause": {
 				POST: forPageWrite(() => pauseResponse(options.verbContext, "pause")),
 			},

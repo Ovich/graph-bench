@@ -27,6 +27,12 @@ import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
+import {
+	currentRecordingId,
+	keepRunsFromBeforeRecordings,
+	recordingReadsOf,
+	recordingWritesOf,
+} from "./recordings-records";
 import { RECORDS_TABLES } from "./records-schema";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 
@@ -46,6 +52,7 @@ export type {
 	TryRecord,
 	VariantRecord,
 } from "./labs-records";
+export type { RecordingRecord } from "./recordings-records";
 export type {
 	CheckpointStateRecord,
 	CustomEventRecord,
@@ -126,9 +133,11 @@ export interface RunRow extends RunRef {
 	error?: string;
 	values?: unknown;
 	lastEventId?: string;
+	/** The recording it started in (recording#D2); absent for none. */
+	recording?: number;
 }
 
-type RunCreation = Omit<RunRow, "status" | "startedAt"> &
+type RunCreation = Omit<RunRow, "status" | "startedAt" | "recording"> &
 	Partial<Pick<RunRow, "status" | "startedAt">>;
 
 type RunChange = Partial<
@@ -172,6 +181,7 @@ const RECORDS_PURGED_TABLES = [
 	"custom_events",
 	"graph_schemas",
 	"captured_calls",
+	"recordings",
 ];
 
 const asJson = (value: unknown) =>
@@ -200,8 +210,8 @@ function refuseNewer(database: Database, path: string) {
 		throw new RecordsTooNew(path);
 }
 
-/** The writer's side (c1-F9): the version table made and stamped once, refused if newer, an older one upgraded in place (calls#D10): its tables are created after, all `IF NOT EXISTS`. */
-function createVersion(database: Database, path: string) {
+/** The writer's side (c1-F9): the version table made and stamped once, refused if newer, an older one upgraded in place (calls#D10): its tables are created after, all `IF NOT EXISTS`. Returns the version found, undefined for a new database. */
+function createVersion(database: Database, path: string): number | undefined {
 	database.run(
 		"CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
 	);
@@ -217,6 +227,7 @@ function createVersion(database: Database, path: string) {
 		database.run("UPDATE schema_version SET version = ?", [
 			RECORDS_SCHEMA_VERSION,
 		]);
+	return stored?.version;
 }
 
 interface RunRecord {
@@ -238,6 +249,7 @@ interface RunRecord {
 	error: string | null;
 	run_values: string | null;
 	last_event_id: string | null;
+	recording: number | null;
 }
 
 const runOf = (row: RunRecord): RunRow => ({
@@ -259,6 +271,52 @@ const runOf = (row: RunRecord): RunRow => ({
 	error: orUndefined(row.error),
 	values: fromJson(row.run_values),
 	lastEventId: orUndefined(row.last_event_id),
+	...(row.recording === null || row.recording === undefined
+		? {}
+		: { recording: row.recording }),
+});
+
+/** A run as the selector lists it (recording#D7): stored fields, its model calls counted. */
+export interface RunListingRow {
+	graphId: string;
+	name: string;
+	threadId: string;
+	status: RunStatus;
+	threadStatus?: string;
+	startedAt: string;
+	endedAt?: string;
+	recording?: number;
+	byBench: boolean;
+	startedBy: string;
+	calls: number;
+}
+
+interface StoredListing {
+	graph_id: string;
+	name: string;
+	thread_id: string;
+	status: RunStatus;
+	thread_status: string | null;
+	started_at: string;
+	ended_at: string | null;
+	recording: number | null;
+	by_bench: number;
+	started_by: string;
+	model_calls: number;
+}
+
+const listingOf = (row: StoredListing): RunListingRow => ({
+	graphId: row.graph_id,
+	name: row.name,
+	threadId: row.thread_id,
+	status: row.status,
+	...(row.thread_status === null ? {} : { threadStatus: row.thread_status }),
+	startedAt: row.started_at,
+	...(row.ended_at === null ? {} : { endedAt: row.ended_at }),
+	...(row.recording === null ? {} : { recording: row.recording }),
+	byBench: row.by_bench === 1,
+	startedBy: row.started_by,
+	calls: row.model_calls,
 });
 
 const runChangeColumns: Record<keyof RunChange, string> = {
@@ -384,13 +442,26 @@ function readsOf(database: Database, folder: string, path: string) {
 						"SELECT COUNT(*) AS count FROM runs WHERE graph_id = ?",
 					)
 					.get(graphId)?.count ?? 0,
-			/** Newest first; one graph's when given. */
-			list: (options: { graphId?: string; limit: number }): RunRow[] =>
+			/** Newest first; one graph's, one recording's, when given. */
+			list: (options: {
+				graphId?: string;
+				recording?: number;
+				limit: number;
+			}): RunRow[] =>
 				database
-					.query<RunRecord, [string | null, string | null, number]>(
-						"SELECT * FROM runs WHERE (? IS NULL OR graph_id = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?",
+					.query<
+						RunRecord,
+						[string | null, string | null, number | null, number | null, number]
+					>(
+						"SELECT * FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?",
 					)
-					.all(options.graphId ?? null, options.graphId ?? null, options.limit)
+					.all(
+						options.graphId ?? null,
+						options.graphId ?? null,
+						options.recording ?? null,
+						options.recording ?? null,
+						options.limit,
+					)
 					.map(runOf),
 			/** Whether one of a graph's newest `scan` runs took an input: answered in the database, no run's state read. */
 			hasRecordedInput: (graphId: string, scan: number): boolean =>
@@ -400,18 +471,53 @@ function readsOf(database: Database, folder: string, path: string) {
 						WHERE input IS NOT NULL AND input != 'null' LIMIT 1`,
 					)
 					.get(graphId, scan) !== null,
+			/** The selector's rows (recording#D7): stored fields and the model calls counted in the database, nothing parsed. */
+			listings: (options: {
+				graphId?: string;
+				recording?: number;
+				limit: number;
+			}): RunListingRow[] =>
+				database
+					.query<
+						StoredListing,
+						[string | null, string | null, number | null, number | null, number]
+					>(
+						`SELECT r.graph_id, r.name, r.thread_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
+							r.by_bench, r.started_by,
+							(SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') AS model_calls
+						FROM runs r WHERE (? IS NULL OR r.graph_id = ?) AND (? IS NULL OR r.recording = ?)
+						ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
+					)
+					.all(
+						options.graphId ?? null,
+						options.graphId ?? null,
+						options.recording ?? null,
+						options.recording ?? null,
+						options.limit,
+					)
+					.map(listingOf),
 			/** As `list`, but `input` and `values` left unread (a run's final state is tens of kB, the page's poll serves none of it). */
 			listWithoutValues: (options: {
 				graphId?: string;
+				recording?: number;
 				limit: number;
 			}): RunRow[] =>
 				database
-					.query<RunRecord, [string | null, string | null, number]>(
+					.query<
+						RunRecord,
+						[string | null, string | null, number | null, number | null, number]
+					>(
 						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
-							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id
-						FROM runs WHERE (? IS NULL OR graph_id = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
+							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording
+						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
-					.all(options.graphId ?? null, options.graphId ?? null, options.limit)
+					.all(
+						options.graphId ?? null,
+						options.graphId ?? null,
+						options.recording ?? null,
+						options.recording ?? null,
+						options.limit,
+					)
 					.map(runOf),
 		},
 		tasks: {
@@ -499,6 +605,7 @@ function readsOf(database: Database, folder: string, path: string) {
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
+		...recordingReadsOf(database),
 		...labReadsOf(database),
 		...experimentReadsOf(database),
 		meta: {
@@ -522,9 +629,10 @@ function open(folder: string, options: RecordsOptions) {
 	restrictToOwner(projectFolder, 0o700);
 	const database = new Database(path, { create: true, strict: true });
 	restrictToOwner(path, 0o600);
+	let foundVersion: number | undefined;
 	try {
 		database.run("PRAGMA journal_mode = WAL");
-		createVersion(database, path);
+		foundVersion = createVersion(database, path);
 	} catch (error) {
 		database.close();
 		throw error;
@@ -566,6 +674,17 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!tryColumns.some((column) => column.name === "experiment"))
 		database.run("ALTER TABLE tries ADD COLUMN experiment INTEGER");
+	// A v6 database: each run names its recording (recording#D2, #D6); the runs kept before go into `before recordings`.
+	const runColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(runs)")
+		.all();
+	if (!runColumns.some((column) => column.name === "recording"))
+		database.run("ALTER TABLE runs ADD COLUMN recording INTEGER");
+	database.run(
+		"CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at)",
+	);
+	if (foundVersion !== undefined && foundVersion < 7)
+		database.transaction(() => keepRunsFromBeforeRecordings(database))();
 	const now = () => options.clock().toISOString();
 	const reads = readsOf(database, folder, path);
 	const upsertState = (
@@ -635,11 +754,12 @@ function open(folder: string, options: RecordsOptions) {
 		},
 		runs: {
 			...reads.runs,
+			/** The run belongs to the recording open now (recording#D2). */
 			create: (run: RunCreation) => {
 				database.run(
 					`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
-						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						run.graphId,
 						run.name,
@@ -659,6 +779,7 @@ function open(folder: string, options: RecordsOptions) {
 						run.error ?? null,
 						asJson(run.values),
 						run.lastEventId ?? null,
+						currentRecordingId(database) ?? null,
 					],
 				);
 			},
@@ -751,6 +872,7 @@ function open(folder: string, options: RecordsOptions) {
 		calls: callWritesOf(database),
 		captured: capturedCallWritesOf(database),
 		state: stateWritesOf(database, now),
+		...recordingWritesOf(database, now),
 		...labWritesOf(database, now),
 		...experimentWritesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */

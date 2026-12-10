@@ -75,7 +75,7 @@ test("v2 records are upgraded in place: the calls keep their rows and gain raw_i
 		reopened
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(6);
+	).toBe(7);
 	reopened.close();
 });
 
@@ -142,6 +142,6 @@ test("v3 records are upgraded in place: old tries kept, the question's spend sum
 		reopened
 			.query<{ version: number }, []>("SELECT version FROM schema_version")
 			.get()?.version,
-	).toBe(6);
+	).toBe(7);
 	reopened.close();
 });

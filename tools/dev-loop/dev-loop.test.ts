@@ -6,12 +6,14 @@ import { devHome, readState, shims, writeState } from "./dev-loop";
 
 test("shims run the gbench entry with all arguments; state round-trips", () => {
 	const s = shims(join("x", "src"));
-	expect(s["gbench-dev.cmd"]).toContain("main.ts\" %*");
-	expect(s["gbench-dev"]).toContain("main.ts\" \"$@\"");
+	expect(s["gbench-dev.cmd"]).toContain('main.ts" %*');
+	expect(s["gbench-dev"]).toContain('main.ts" "$@"');
 	const home = mkdtempSync(join(tmpdir(), "dev-loop-"));
 	mkdirSync(devHome(home), { recursive: true });
 	expect(readState(home)).toBeUndefined();
 	writeState(home, { ref: "origin/main", sha: "abc" });
 	expect(readState(home)).toEqual({ ref: "origin/main", sha: "abc" });
-	expect(readFileSync(join(devHome(home), "state.json"), "utf8")).toContain("abc");
+	expect(readFileSync(join(devHome(home), "state.json"), "utf8")).toContain(
+		"abc",
+	);
 });

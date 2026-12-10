@@ -1,0 +1,117 @@
+/* The Record switch and the recording selector, from the prototype (2026-12-10, recording#D1, #D2). */
+.recbar {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 8px;
+	border-left: 1px solid var(--line);
+	border-right: 1px solid var(--line);
+	font-size: 12px;
+	white-space: nowrap;
+}
+.sonar {
+	position: relative;
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	flex: none;
+}
+.sonar > i {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	background: var(--faint);
+}
+.sonar.on > i {
+	background: #e5484d;
+}
+.sonar.on::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	border: 2px solid #e5484d;
+	animation: sonar 1.6s ease-out infinite;
+}
+.sonar.sm {
+	width: 8px;
+	height: 8px;
+	vertical-align: middle;
+	margin-right: 4px;
+}
+@keyframes sonar {
+	0% {
+		transform: scale(1);
+		opacity: 0.9;
+	}
+	100% {
+		transform: scale(3);
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.sonar.on::after {
+		animation: none;
+	}
+}
+.recbtn {
+	border: 1px solid var(--line2);
+	background: var(--bg);
+	color: var(--ink);
+	border-radius: 5px;
+	padding: 1px 8px;
+	font: inherit;
+	cursor: pointer;
+}
+.recbtn:not(.stop) {
+	color: #e5484d;
+	border-color: #e5484d;
+}
+.recbtn:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.run-menu.recmenu {
+	left: auto;
+	min-width: 560px;
+	max-width: min(720px, calc(100vw - 24px));
+	max-height: 75vh;
+}
+.recst {
+	font: 600 12px var(--sans);
+	padding: 6px 8px 2px;
+}
+.run-menu .recrow,
+.run-menu .rrr {
+	white-space: normal;
+}
+.run-menu .recrow.on,
+.run-menu .rrr.on {
+	background: var(--sel, var(--hov));
+}
+.recruns {
+	border-top: 1px solid var(--line);
+	margin-top: 4px;
+}
+.rrg {
+	padding: 2px 8px;
+}
+.rrgh {
+	font: 600 12px var(--sans);
+	margin-top: 4px;
+}
+.rrt {
+	margin-left: 10px;
+}
+.rrth {
+	margin: 2px 0;
+	font-size: 11.5px;
+}
+.run-menu .rrr {
+	margin-left: 10px;
+	width: calc(100% - 10px);
+	padding: 2px 6px;
+}
+.rrempty {
+	padding: 6px 8px;
+}

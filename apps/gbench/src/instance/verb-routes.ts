@@ -8,6 +8,7 @@ import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
+import { recordVerb } from "../recording";
 import type { Records } from "../records";
 import { resumeVerb, runVerb, showVerb, waitVerb } from "../runs";
 import { purgeVerb } from "./purge-verb";
@@ -29,4 +30,5 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	experiment: experimentVerb,
 	verdict: verdictVerb,
 	purge: purgeVerb,
+	record: recordVerb,
 };

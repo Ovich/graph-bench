@@ -23,6 +23,7 @@ type VerbHandler = VerbHandlerOf<Records>;
 
 import { gbenchLine } from "../lib/command-lines";
 import { closestName } from "../lib/verb-table";
+import { Recording } from "../recording";
 import {
 	RUN_WAIT_S,
 	RUNS_SCAN_MAX,
@@ -343,6 +344,8 @@ export const runVerb: VerbHandler = async (context, request) => {
 		}),
 	);
 	if ("exit" in started) return started;
+	if (!started.recorded)
+		return Recording.notRecordedAnswer(context, "run", started);
 	const address = `${graphId}/${started.name}`;
 	if (request.flags.background)
 		return aboutAddress(
@@ -647,6 +650,8 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		runs.resume(resumed.graphId, resumed.threadId, interrupt, value),
 	);
 	if ("exit" in started) return started;
+	if (!started.recorded)
+		return Recording.notRecordedAnswer(context, "resume", started);
 	return waitAnswer(
 		runs,
 		context,

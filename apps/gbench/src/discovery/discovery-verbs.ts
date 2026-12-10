@@ -16,6 +16,7 @@ import type {
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import { Project } from "../project";
+import { RECORD_ON_LINE, Recording } from "../recording";
 import type { Records } from "../records";
 
 type InstanceContext = VerbContext<Records>;
@@ -402,6 +403,10 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const dueStop = Experiment.withYou(context)
 		? [EXPERIMENT_SHOW_LINE]
 		: undefined;
+	// recording#D1: while the bench does not record, turning it on comes first after the person's own waits
+	const recordFirst = context.records.recordings.current()
+		? []
+		: [RECORD_ON_LINE];
 	const next = dueStop
 		? dueStop
 		: fixes
@@ -425,16 +430,25 @@ export const briefVerb: VerbHandler = async (context, request) => {
 			(server) => captureWordsOf(context, server),
 			Lab.sendsOf(),
 		),
+		Recording.briefLine(context.records),
 		...(experimentLine ? [experimentLine] : []),
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
 			: ["nothing new since the last brief"]),
 	].join("\n");
-	return answerOf(context, "brief", text, next, 0, {
-		servers: withServedFlags(servers),
-		notices,
-		sends: Lab.sendsOf(),
-	});
+	return answerOf(
+		context,
+		"brief",
+		text,
+		dueStop ? next : [...recordFirst, ...next],
+		0,
+		{
+			servers: withServedFlags(servers),
+			notices,
+			sends: Lab.sendsOf(),
+			recording: Recording.switchOf(context.records),
+		},
+	);
 };
 
 /** graph-bench-connect#D19: where the README says how to connect a project. */

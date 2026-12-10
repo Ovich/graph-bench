@@ -1,0 +1,230 @@
+// Recording (recording#D1-D7): off by default; on/off/on makes two recordings; a run started while off is not kept; a
+// stop cuts a run in flight; the v6 records' runs go into `before recordings`; the poll parses no run.
+import { Database } from "bun:sqlite";
+import { afterAll, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { VerbRequest } from "@graph-bench/contracts";
+import { stateOf } from "../instance/read-api";
+import { folderHash } from "../lib/folder-hash";
+import { Records } from "../records";
+import { FolderRuns } from "../runs/folder-runs";
+import { RECORDING_FLAG_FILE, Recording, recordVerb } from ".";
+
+const clock = () => new Date("2026-12-10T10:00:00Z");
+
+function freshProject() {
+	const home = mkdtempSync(join(tmpdir(), "gbench-recording-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const records = Records.open(folder, { home, clock });
+	const context = { folder, clock, authHeader: undefined, records };
+	return { home, folder, records, context };
+}
+
+const request = (args: string[]): VerbRequest => ({
+	verb: "record",
+	args,
+	flags: {},
+	folder: "",
+});
+
+test("off by default; on, off, on makes two recordings, the capture flag following the switch", async () => {
+	const { records, context } = freshProject();
+	const flag = join(records.project.captureFolder, RECORDING_FLAG_FILE);
+	expect(Recording.switchOf(records)).toEqual({ on: false });
+	expect((await recordVerb(context, request([]))).text).toContain(
+		"recording: off",
+	);
+	await recordVerb(context, request(["on"]));
+	expect(Recording.switchOf(records).on).toBe(true);
+	expect(existsSync(flag)).toBe(true);
+	await recordVerb(context, request(["off"]));
+	expect(Recording.switchOf(records)).toEqual({ on: false });
+	expect(existsSync(flag)).toBe(false);
+	await recordVerb(context, request(["on"]));
+	const all = records.recordings.list();
+	expect(all).toHaveLength(2);
+	expect(all[0]?.endedAt).toBeUndefined();
+	expect(all[1]?.endedAt).toBeDefined();
+	// on while on opens no second recording
+	await recordVerb(context, request(["on"]));
+	expect(records.recordings.list()).toHaveLength(2);
+	expect((await recordVerb(context, request(["sideways"]))).exit).toBe(2);
+});
+
+// A server that answers one run: its stream sends the run's metadata, then waits; the run goes on until it is told.
+const port = 4197;
+let release: (() => void) | undefined;
+const fakeServer = Bun.serve({
+	hostname: "127.0.0.1",
+	port,
+	idleTimeout: 0,
+	fetch(request) {
+		const path = new URL(request.url).pathname;
+		if (path === "/threads" && request.method === "POST")
+			return Response.json({ thread_id: "thread-1" });
+		if (path.endsWith("/runs/stream")) {
+			const body = new ReadableStream({
+				start(controller) {
+					controller.enqueue(
+						new TextEncoder().encode(
+							'event: metadata\ndata: {"run_id":"run-1"}\n\n',
+						),
+					);
+					release = () => {
+						try {
+							controller.close();
+						} catch {}
+					};
+				},
+			});
+			return new Response(body, {
+				headers: { "content-type": "text/event-stream" },
+			});
+		}
+		if (path === "/threads/thread-1")
+			return Response.json({
+				thread_id: "thread-1",
+				status: "busy",
+				created_at: "2026-12-10T10:00:00Z",
+				updated_at: "2026-12-10T10:00:00Z",
+				metadata: {},
+			});
+		return new Response("not found", { status: 404 });
+	},
+});
+afterAll(() => {
+	release?.();
+	fakeServer.stop(true);
+});
+
+function attachedRuns() {
+	const project = freshProject();
+	project.records.servers.upsert({
+		url: `http://127.0.0.1:${port}`,
+		language: "js",
+		state: "up",
+	});
+	project.records.graphs.upsert({
+		graphId: "review_js",
+		url: `http://127.0.0.1:${port}`,
+		language: "js",
+		state: "up",
+	});
+	const runs = new FolderRuns(project.records, project.context);
+	return { ...project, runs };
+}
+
+test("a run started while the bench does not record goes to its server and is not kept", async () => {
+	const { records, runs } = attachedRuns();
+	expect(runs.connectionOf("review_js")).toBeDefined();
+	const started = await runs.start("review_js", {}, {});
+	expect(started.recorded).toBe(false);
+	expect(records.runs.list({ limit: 10 })).toHaveLength(0);
+});
+
+test("a stop cuts a run in flight: its status is cut, nothing after the stop is kept", () => {
+	const { records, context } = attachedRuns();
+	Recording.start(context);
+	records.runs.create({
+		graphId: "review_js",
+		name: "r1",
+		threadId: "thread-1",
+		runId: "run-1",
+		startedBy: "gbench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "running",
+	});
+	expect(
+		records.runs.get({ graphId: "review_js", name: "r1" })?.recording,
+	).toBe(records.recordings.current()?.id);
+	const stopped = Recording.stop(context);
+	expect(stopped?.cut).toBe(1);
+	expect(records.runs.get({ graphId: "review_js", name: "r1" })?.status).toBe(
+		"cut",
+	);
+	expect(records.recordings.list()[0]?.cut).toBe(1);
+});
+
+test("the v6 records' runs go into one closed recording, `before recordings`", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-recording-v6-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const first = Records.open(folder, { home, clock });
+	first.runs.create({
+		graphId: "review_js",
+		name: "r1",
+		threadId: "t1",
+		runId: "run-1",
+		startedBy: "gbench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+		startedAt: "2026-12-06T10:00:00Z",
+		endedAt: "2026-12-06T10:01:00Z",
+	});
+	first.close();
+	// as a v6 database had it: no recordings, the runs naming none
+	const path = join(
+		home,
+		".graph-bench",
+		"projects",
+		folderHash(folder),
+		"records.sqlite",
+	);
+	const old = new Database(path);
+	old.run("UPDATE runs SET recording = NULL");
+	old.run("DELETE FROM recordings");
+	old.run("UPDATE schema_version SET version = 6");
+	old.close();
+	const records = Records.open(folder, { home, clock });
+	const [before] = records.recordings.list();
+	expect(before).toMatchObject({
+		before: true,
+		runCount: 1,
+		startedAt: "2026-12-06T10:00:00Z",
+		endedAt: "2026-12-06T10:01:00Z",
+	});
+	expect(Recording.summaries(records)[0]?.name).toBe("before recordings");
+	expect(Recording.switchOf(records).on).toBe(false);
+});
+
+test("the poll lists runs from stored rows only: no run summed, the switch beside them", () => {
+	const { records, context } = freshProject();
+	Recording.start(context);
+	records.runs.create({
+		graphId: "review_js",
+		name: "r1",
+		threadId: "t1",
+		runId: "run-1",
+		startedBy: "gbench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+	});
+	const state = stateOf({
+		records,
+		discovery: { assistantOf: () => undefined },
+		instance: { port: 1, startedAt: "", version: "" },
+	});
+	expect(state.recording.on).toBe(true);
+	expect(state.runs[0]).toEqual({
+		graphId: "review_js",
+		name: "r1",
+		threadId: "t1",
+		status: "success",
+		startedAt: "2026-12-10T10:00:00.000Z",
+		recording: records.recordings.current()?.id,
+		byBench: true,
+		startedBy: "gbench",
+		calls: 0,
+	});
+	expect(state.runs[0]).not.toHaveProperty("cost");
+	expect(state.runs[0]).not.toHaveProperty("readFromState");
+});

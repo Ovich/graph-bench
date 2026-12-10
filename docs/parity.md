@@ -1,6 +1,6 @@
 # Parity: what the page shows, what the CLI gives
 
-The page and the CLI read the same records, so an agent reads everything a person sees (one-design#D6, #D16). One row per component of the views prototype (97 names; the prototype's own `prototype-bar` and `components-legend` are not built). **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
+The page and the CLI read the same records, so an agent reads everything a person sees (one-design#D6, #D16). One row per component of the views prototype (102 names; the prototype's own `prototype-bar` and `components-legend` are not built). **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
 
 Reading a row: the command prints the data as text; with `--json` it prints one envelope `{kind, address, data, truncated, next, text, exit}`, and the last column is the path into it. `gbench show --help` lists every form.
 
@@ -28,6 +28,11 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | `attach-source`       | how and when a server was attached                                       | `gbench doctor`                                      | `data.servers[].attachedAt`, `.attachedBy`                           |
 | `sends-status`        | whether lab sends are available, and why not                             | `gbench doctor`                                      | `data.instance.sends`                                                |
 | `cell-overflow`       | no data (chrome)                                                         | —                                                    | —                                                                    |
+| `sonar-dot`           | whether the bench records, since when                                    | `gbench record`                                      | `data.recording`                                                     |
+| `record-button`       | the recording switch (the page's second control, beside Pause)           | `gbench record`                                      | `data.recording.on`                                                  |
+| `not-recording`       | recording off: nothing new is kept                                       | `gbench record`                                      | `data.recording.on`                                                  |
+| `recording-selector`  | every recording: start, end, runs, graphs, size, cut                     | `gbench record`                                      | `data.recordings`                                                    |
+| `recording-runs`      | one recording's runs, by graph then thread                               | `gbench record <n>`                                  | `data.runs`                                                          |
 | `graph-row`           | one graph: server, language, state                                       | `gbench show <graph_id>`                             | `data.graph`                                                         |
 | `sources-status`      | where the run's calls come from (stream, state, hook)                    | `gbench show <graph_id>/<run>`                       | `data.run`, `data.calls[].capture`                                   |
 | `activity-bar`        | no data (chrome)                                                         | —                                                    | —                                                                    |
