@@ -6,12 +6,12 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Mandate, RunSpend } from "@graph-bench/contracts";
+import { experimentDetail } from "../experiment/experiment-reads";
+import { runSpendOf, spendLine } from "../experiment/experiment-run-spend";
+import { shownStateOf } from "../experiment/experiment-state";
 import { parseCommand, verbHelpText } from "../lib/verb-table";
 import { type Records, Records as RecordsOf } from "../records";
-import { FolderRuns } from "../runs/folder-runs";
-import { experimentDetail } from "./experiment-reads";
-import { runSpendOf, spendLine } from "./experiment-run-spend";
-import { shownStateOf } from "./experiment-state";
+import { FolderRuns } from "./folder-runs";
 
 const clock = () => new Date("2026-12-11T10:00:00Z");
 const PRICED = "claude-sonnet-5-5";
@@ -92,7 +92,9 @@ test.each(["run", "resume"])(
 			mandate: mandate("q"),
 		});
 		await benchRun(runs, `${verb}-1`);
-		expect(records.runs.get({ graphId: "g", name: `${verb}-1` })?.experiment).toBe(id);
+		expect(
+			records.runs.get({ graphId: "g", name: `${verb}-1` })?.experiment,
+		).toBe(id);
 	},
 );
 
@@ -100,15 +102,23 @@ test("untagged: none open, before it opened, after it ended", async () => {
 	const { records, runs } = setup();
 	await benchRun(runs, "before");
 	const id = records.experiments.open({ question: "q", mandate: mandate("q") });
-	records.experiments.update(id, { state: "ended", ended: clock().toISOString() });
+	records.experiments.update(id, {
+		state: "ended",
+		ended: clock().toISOString(),
+	});
 	await benchRun(runs, "after");
 	for (const name of ["before", "after"])
-		expect(records.runs.get({ graphId: "g", name })?.experiment).toBeUndefined();
+		expect(
+			records.runs.get({ graphId: "g", name })?.experiment,
+		).toBeUndefined();
 	expect(records.runs.ofQuestion("q")).toEqual([]);
 });
 
 test("--no-exp: a switch of run and resume, in their help; the run is left out", async () => {
-	for (const words of [["run", "g", "--input", "{}", "--no-exp"], ["resume", "t1", "--no-exp"]]) {
+	for (const words of [
+		["run", "g", "--input", "{}", "--no-exp"],
+		["resume", "t1", "--no-exp"],
+	]) {
 		const parsed = parseCommand(words);
 		if (!("entry" in parsed)) throw new Error(`${words[0]} refused --no-exp`);
 		expect(parsed.flags["no-exp"]).toBe(true);
@@ -117,7 +127,9 @@ test("--no-exp: a switch of run and resume, in their help; the run is left out",
 	const { records, runs } = setup();
 	records.experiments.open({ question: "q", mandate: mandate("q") });
 	await benchRun(runs, "out", true);
-	expect(records.runs.get({ graphId: "g", name: "out" })?.experiment).toBeUndefined();
+	expect(
+		records.runs.get({ graphId: "g", name: "out" })?.experiment,
+	).toBeUndefined();
 });
 
 test("an outside run is never tagged, an experiment open", () => {
@@ -133,16 +145,24 @@ test("an outside run is never tagged, an experiment open", () => {
 		worktree: "",
 		commit: "",
 	});
-	expect(records.runs.get({ graphId: "g", name: "o1" })?.experiment).toBeUndefined();
+	expect(
+		records.runs.get({ graphId: "g", name: "o1" })?.experiment,
+	).toBeUndefined();
 });
 
 test("the question's runs: an ended experiment's count; priced summed, unpriced named, a zero-call run $0", async () => {
 	const { records, runs, context } = setup();
-	const first = records.experiments.open({ question: " q ", mandate: mandate("q") });
+	const first = records.experiments.open({
+		question: " q ",
+		mandate: mandate("q"),
+	});
 	await benchRun(runs, "a");
 	addCall(records, "a", 1, PRICED);
 	addCall(records, "a", 2, "model-nobody-prices");
-	records.experiments.update(first, { state: "ended", ended: clock().toISOString() });
+	records.experiments.update(first, {
+		state: "ended",
+		ended: clock().toISOString(),
+	});
 	records.experiments.open({ question: "q", mandate: mandate("q") });
 	await benchRun(runs, "b");
 	addCall(records, "b", 1, PRICED);
@@ -153,20 +173,42 @@ test("the question's runs: an ended experiment's count; priced summed, unpriced 
 	expect(spend.spent).toBeGreaterThan(0);
 	const priced = runSpendOf(context, "q").spent;
 	addCall(records, "b", 2, "model-nobody-prices");
-	expect(runSpendOf(context, "q")).toEqual({ spent: priced, runs: 3, unpriced: 2 });
+	expect(runSpendOf(context, "q")).toEqual({
+		spent: priced,
+		runs: 3,
+		unpriced: 2,
+	});
 });
 
 test.each<[string, number, RunSpend, string]>([
-	["no runs", 0.5, { spent: 0, runs: 0, unpriced: 0 }, "labs $0.500 · runs $0.00 (0 runs) · total $0.500 of $5.00"],
-	["no labs", 0, { spent: 0.25, runs: 1, unpriced: 0 }, "labs $0.00 · runs $0.250 (1 run) · total $0.250 of $5.00"],
-	["unpriced", 0.5, { spent: 0.25, runs: 3, unpriced: 2 }, "labs $0.500 · runs $0.250 (3 runs, 2 unpriced) · total $0.750 of $5.00"],
+	[
+		"no runs",
+		0.5,
+		{ spent: 0, runs: 0, unpriced: 0 },
+		"labs $0.500 · runs $0.00 (0 runs) · total $0.500 of $5.00",
+	],
+	[
+		"no labs",
+		0,
+		{ spent: 0.25, runs: 1, unpriced: 0 },
+		"labs $0.00 · runs $0.250 (1 run) · total $0.250 of $5.00",
+	],
+	[
+		"unpriced",
+		0.5,
+		{ spent: 0.25, runs: 3, unpriced: 2 },
+		"labs $0.500 · runs $0.250 (3 runs, 2 unpriced) · total $0.750 of $5.00",
+	],
 ])("spendLine: %s", (_case, labs, runs, line) => {
 	expect(spendLine(labs, runs, 5)).toBe(line);
 });
 
 test("show '@exp' carries the line; --json carries runSpend; the gate still counts the labs alone", async () => {
 	const { records, runs, context } = setup();
-	const id = records.experiments.open({ question: "q", mandate: mandate("q", 0.5) });
+	const id = records.experiments.open({
+		question: "q",
+		mandate: mandate("q", 0.5),
+	});
 	records.experiments.update(id, { state: "agreed" });
 	await benchRun(runs, "big");
 	addCall(records, "big", 1, PRICED, 400_000);

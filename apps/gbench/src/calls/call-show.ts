@@ -14,6 +14,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
 import type { CallsContext } from "./call-fold";
@@ -383,6 +384,16 @@ function callJsonOf(detail: CallDetail): Record<string, unknown> {
 	};
 }
 
+/** A text that parses as a JSON object or list (a structured answer) is read as that value, else kept as text. */
+function structuredOf(value: unknown): unknown {
+	if (typeof value !== "string" || !/^\s*[[{]/.test(value)) return value;
+	try {
+		return JSON.parse(value);
+	} catch {
+		return value;
+	}
+}
+
 function readAt(value: unknown, path: string): unknown {
 	const keys = path.match(/[^.[\]]+/g) ?? [];
 	return keys.reduce<unknown>((at, key) => {
@@ -414,17 +425,34 @@ function callAnswer({
 	const runAddress = `${run.graphId}/${run.name}`;
 	if (options.read) {
 		const json = callJsonOf(detail);
+		// a call's `response.*` paths read as a try's do (lib/reply-paths): `response.text` the answer's text blocks
+		const reply = {
+			response: {
+				content: detail.response.map((block) => ({
+					type: block.type === "json" ? "text" : block.type,
+					text: block.text,
+				})),
+			},
+			usage: json.usage,
+		};
 		const lines: string[] = [];
-		for (const path of options.read.split(",")) {
-			const value = readAt(json, path.trim());
+		const read: Record<string, unknown> = {};
+		for (const path of options.read.split(",").map((part) => part.trim())) {
+			const isReply = path.startsWith("response.");
+			const value = isReply ? replyValueAt(reply, path) : readAt(json, path);
 			if (value === undefined)
 				return refused(
 					context,
 					"show",
-					`${address} has no ${path.trim()}; its keys: ${Object.keys(json).join(", ")}`,
+					isReply
+						? `${address} has no ${path}: ${replyMissNote(reply, path)}`
+						: `${address} has no ${path}; its keys: ${Object.keys(json).join(", ")}`,
 					[showLineOf(address)],
 				);
-			lines.push(`${path.trim()}: ${JSON.stringify(value, null, 2)}`);
+			read[path] = structuredOf(value);
+			lines.push(
+				`${path}: ${typeof read[path] === "string" ? read[path] : JSON.stringify(read[path], null, 2)}`,
+			);
 		}
 		return aboutAddress(
 			context,
@@ -434,7 +462,7 @@ function callAnswer({
 				lines.join("\n"),
 				[showLineOf(address)],
 				EXIT.done,
-				detail,
+				{ ...detail, read },
 			),
 			address,
 		);

@@ -232,3 +232,45 @@ test("show says a run is still being recorded, never presenting it as whole", as
 	expect(ended.text).not.toContain("still recording");
 	records.close();
 });
+
+test("show lists a node run's nodes that ran and names the pending one as its next (run-node#1247)", async () => {
+	const { folder, records } = recordsAt("gbench-node-run-show-");
+	const nodeRun = {
+		...run,
+		name: "sw-accept",
+		startedAtNode: "section_written",
+	};
+	records.runs.create({
+		...nodeRun,
+		startedBy: "graph-bench",
+		worktree: "",
+		commit: "",
+	});
+	records.runs.update(nodeRun, { status: "success" } as never);
+	records.tasks.add(nodeRun, {
+		namespace: "",
+		node: "section_written",
+		taskId: "t-write",
+		step: 1,
+		startedAt: "t",
+	});
+	records.tasks.end(nodeRun, "t-write", { endedAt: "t" });
+	// the task interrupt_after left pending: scheduled, never run
+	records.tasks.add(nodeRun, {
+		namespace: "",
+		node: "edits_joined",
+		taskId: "t-join",
+		step: 2,
+		startedAt: "t",
+	});
+	const answer = await showVerb(
+		{ folder, clock: () => new Date(), authHeader: undefined, records },
+		{ verb: "show", args: [`${run.graphId}/sw-accept`], flags: {}, folder },
+	);
+	expect(answer.text).toContain("nodes: section_written");
+	expect(answer.text).not.toContain("section_written -> edits_joined");
+	expect(answer.text).toContain(
+		"stopped after section_written; next: edits_joined",
+	);
+	records.close();
+});
