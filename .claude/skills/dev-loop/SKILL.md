@@ -7,6 +7,12 @@ description: Use when starting or updating the dev loop: the bench run from live
 
 The bench from live source on a git ref (`tools/dev-loop/`, `docs/dev-loop.md`).
 
+Which project, which home:
+
+- The client agent always runs `gbench-dev` from its project's one folder holding `langgraph.json`; for JOBAPP, `C:\JOBAPP\packages\graph-server`. Never the repo root, a worktree or a scratch copy (each would become a project of its own) until the repo-key slice exists.
+- The index at `http://localhost:4174` is the real home's (`~/.graph-bench`): it shows only real projects.
+- Our own verifiers, tests and forks' live checks never use the real home: `GBENCH_HOME=~/.graph-bench-test` and `GBENCH_NO_HUB=1` (AGENTS.md rule 0e).
+
 1. Run `bun run dev:loop [<ref>]` and read its three lines: the sha and subject, the shim path, the line for the client.
 2. Send the client agent the printed line by cross-session message: the shim path instead of `npx -y graph-bench@x`, and `<shim> --stop` once now (dev and npm report the same version, so the other one's running instance would be joined) and after each update. Find the client with ListAgents. Never touch the client's folder.
 3. Tell the person, in one message: the sha being run, that the client is switching, and the page: the plain `http://localhost:<port>/` the client's `gbench-dev` prints, the same on every start; it can be bookmarked.

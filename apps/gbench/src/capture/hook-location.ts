@@ -16,6 +16,6 @@ export function fileUrlOf(file: string): string {
 }
 
 /** The folder the hooks of this project's server write to and its instance reads (D5): beside its records. */
-export function captureFolderOf(projectFolder: string, home: string): string {
+export function captureFolderOf(projectFolder: string, home?: string): string {
 	return Records.captureFolder(realpathSync.native(projectFolder), { home });
 }

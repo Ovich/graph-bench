@@ -9,7 +9,7 @@ You are the quality owner of graph-bench's page, and of this skill. Its consumer
 
 ## Run the app
 
-Through the `run-graph-bench` skill (`.claude/skills/run-graph-bench/SKILL.md`), which builds the binary (`bun run build`, as the README and CI do) into `$S/bin/gbench.exe`. In the paired walk the CLI verifier runs it and posts the link; this verifier only opens it. Alone, run it yourself. **It opens it in its own headed Playwright browser** (*Look*): `HEADED=1`, its own Chromium and profile, a window on the person's screen; **never the watched browser on CDP 9222 nor any Playwright MCP browser, which other sessions share.**
+Through the `run-graph-bench` skill (`.claude/skills/run-graph-bench/SKILL.md`), which builds the binary (`bun run build`, as the README and CI do) into `$S/bin/gbench.exe`. In the paired walk the CLI verifier runs it and posts the link; this verifier only opens it. Alone, run it yourself, with its shell head: the bench's records in the one test home, `GBENCH_HOME=~/.graph-bench-test`, and `GBENCH_NO_HUB=1` (`run-graph-bench` §2; AGENTS.md rule 0e), never the person's `~/.graph-bench`. **It opens it in its own headed Playwright browser** (*Look*): `HEADED=1`, its own Chromium and profile, a window on the person's screen; **never the watched browser on CDP 9222 nor any Playwright MCP browser, which other sessions share.**
 
 What the page meets (proven by sprint 1's shakedown, 2026-12-04):
 

@@ -1,10 +1,10 @@
 // capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the person's
 // project, shows what it will write before it writes, and tells `doctor` what the hooks report.
 import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { Project, type ProjectConfig } from "../project";
+import { Records } from "../records";
 import {
 	type CapturePlan,
 	isCaptureNamed,
@@ -35,7 +35,6 @@ import {
 } from "./python-environment";
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 import { type PortHolder, restartLines } from "./restart-lines";
-import { Records } from "../records";
 
 export type { CaptureState } from "./capture-state";
 export { captureFieldsOf, captureStateText } from "./capture-state";
@@ -54,8 +53,8 @@ export interface CaptureRequest {
 /** What the verb leans on that a test replaces: the terminal, the machine's variables, the hook's files, the self test. */
 export interface CaptureServices {
 	variables: NodeJS.ProcessEnv;
-	/** The user's home, under which the bench keeps its folders. */
-	home: string;
+	/** A test's own user home, under which the bench keeps its folders; unset, the bench home (`GBENCH_HOME` or `~/.graph-bench`). */
+	home?: string;
 	/** Where this version's hook files are, written or not. */
 	hookPaths: () => PinnedHook;
 	/** The project's Python environment (D31), for a Python server. */
@@ -119,13 +118,12 @@ async function selfTestOf(
 export function realCaptureServices(): CaptureServices {
 	return {
 		variables: process.env,
-		home: homedir(),
 		hookPaths: pinnedHookPaths,
 		environmentOf: findPythonEnvironment,
 		saysYes: askYesNo,
 		installHook: writePinnedHook,
 		selfTest: selfTestOf,
-		portHolders: (folder) => portHoldersOf(folder, homedir()),
+		portHolders: (folder) => portHoldersOf(folder),
 	};
 }
 
@@ -134,20 +132,34 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 /** The processes listening on the attached local servers' ports, each named by its command. */
 export function portHoldersOf(
 	folder: string,
-	home: string,
+	home?: string,
 	probe: ProcessProbe = systemProbe,
 ): PortHolder[] {
-	const urls = Records.read(folder, { home })?.servers.list().map((server) => server.url) ?? [];
+	const urls =
+		Records.read(folder, { home })
+			?.servers.list()
+			.map((server) => server.url) ?? [];
 	const held = urls.flatMap((url) => {
 		const parsed = new URL(url);
 		if (!LOOPBACK_HOSTS.has(parsed.hostname)) return [];
-		const port = Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80));
+		const port = Number(
+			parsed.port || (parsed.protocol === "https:" ? 443 : 80),
+		);
 		const pid = probe.listeningPid(port);
 		return pid === null ? [] : [{ port, pid }];
 	});
-	const unique = held.filter((holder, index) => held.findIndex((other) => other.pid === holder.pid) === index);
-	const commands = unique.length > 0 ? probe.commandLines(unique.map((holder) => holder.pid)) : new Map<number, string>();
-	return unique.map((holder) => ({ ...holder, command: shortCommand(commands.get(holder.pid) ?? "") || null }));
+	const unique = held.filter(
+		(holder, index) =>
+			held.findIndex((other) => other.pid === holder.pid) === index,
+	);
+	const commands =
+		unique.length > 0
+			? probe.commandLines(unique.map((holder) => holder.pid))
+			: new Map<number, string>();
+	return unique.map((holder) => ({
+		...holder,
+		command: shortCommand(commands.get(holder.pid) ?? "") || null,
+	}));
 }
 
 /** Sets the retention the person gave, and says so; a dry run sets nothing. */
@@ -368,7 +380,7 @@ export const Capture = {
 		folder: string,
 		project: ProjectConfig,
 		served: Array<{ graph_id: string; assistant_id: string }>,
-		home: string = homedir(),
+		home?: string,
 	): CaptureState {
 		return serverCaptureState(captureFolderOf(folder, home), project, served);
 	},
@@ -380,7 +392,7 @@ export const Capture = {
 	writers(
 		folder: string,
 		serverUrls: string[],
-		home: string = homedir(),
+		home?: string,
 		probe?: ProcessProbe,
 	): CaptureWriter[] {
 		return writersOf(

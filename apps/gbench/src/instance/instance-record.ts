@@ -9,8 +9,8 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
 
@@ -28,9 +28,9 @@ export function canonicalFolder(folder: string): string {
 	return realpathSync.native(folder);
 }
 
-/** `~/.graph-bench`: the bench's own folder, never a project's. */
+/** `~/.graph-bench` (or `GBENCH_HOME`): the bench's own folder, never a project's. */
 export function benchHomeFolder(): string {
-	return join(homedir(), ".graph-bench");
+	return benchHomeOf();
 }
 
 function recordPath(canonical: string): string {
