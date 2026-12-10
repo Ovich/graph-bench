@@ -2,7 +2,6 @@
 // Hides SQLite, the schema and its version, the records' id and path, and the project's display name.
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
 	ActivityRow,
@@ -16,6 +15,7 @@ import type {
 	RunStatus,
 	RunTask,
 } from "@graph-bench/contracts";
+import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
 import { type Blocks, blocksOf, forgetRecentBlocks } from "./blocks";
@@ -230,10 +230,9 @@ const fromJson = (text: string | null) =>
 const orUndefined = <T>(value: T | null) =>
 	value === null ? undefined : value;
 
-function recordsPath(folder: string, home: string): string {
+function recordsPath(folder: string, home?: string): string {
 	return join(
-		home,
-		".graph-bench",
+		benchHomeOf(home),
 		"projects",
 		folderHash(folder),
 		"records.sqlite",
@@ -663,7 +662,7 @@ function readsOf(database: Database, folder: string, path: string) {
 type RecordsReader = ReturnType<typeof readsOf>;
 
 function open(folder: string, options: RecordsOptions) {
-	const path = recordsPath(folder, options.home ?? homedir());
+	const path = recordsPath(folder, options.home);
 	const projectFolder = join(path, "..");
 	mkdirSync(projectFolder, { recursive: true, mode: 0o700 });
 	restrictToOwner(projectFolder, 0o700);
@@ -978,7 +977,7 @@ function read(
 	folder: string,
 	options: { home?: string } = {},
 ): RecordsReader | null {
-	const path = recordsPath(folder, options.home ?? homedir());
+	const path = recordsPath(folder, options.home);
 	let database: Database;
 	try {
 		database = new Database(path, { readonly: true, strict: true });
@@ -1004,7 +1003,7 @@ function captureFolder(
 	folder: string,
 	options: { home?: string } = {},
 ): string {
-	return captureFolderOf(recordsPath(folder, options.home ?? homedir()));
+	return captureFolderOf(recordsPath(folder, options.home));
 }
 
 export const Records = { open, read, captureFolder, summaryAt };
