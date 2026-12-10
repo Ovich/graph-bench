@@ -3,12 +3,15 @@
 
 import { EXIT, type RunStatus } from "@graph-bench/contracts";
 import {
+	AgentServer,
 	type PendingInterrupt,
 	pendingInterruptOf,
 	type Run,
 	RunStream,
 	resumeStartOf,
 	type ServerConnection,
+	ServerRefused,
+	seedCandidatesOf,
 	Runs as ServerRuns,
 	type StreamPart,
 	Threads,
@@ -46,6 +49,15 @@ export interface StartedRun {
 	threadId: string;
 	/** False when the bench does not record (recording#D3): the run went to its server, nothing of it is kept. */
 	recorded: boolean;
+	/** run-node#1247: the node the thread was written "as" before a `run --node`. */
+	seededAs?: string;
+}
+
+/** run-node#1247: `run --node`: the node, the seed written before it, and whether the graph runs on after it. */
+export interface NodeStart {
+	name: string;
+	seed?: unknown;
+	continue?: boolean;
 }
 
 /** A run that could not start: its words, and the exit (1 failed, 2 refused, 5 server unreachable, PD33). */
@@ -126,7 +138,10 @@ export class FolderRuns {
 		server: ServerConnection,
 		run: Omit<FollowedRun, "runId" | "byBench">,
 		stream: AsyncIterable<StreamPart>,
-		recorded: { input: unknown; label?: string; noExp?: boolean },
+		recorded: {
+			input: unknown; label?: string; noExp?: boolean;
+			startedAtNode?: string;
+		},
 	): Promise<boolean> {
 		const iterator = stream[Symbol.asyncIterator]();
 		const first = await Promise.race([
@@ -158,6 +173,9 @@ export class FolderRuns {
 			byBench: true,
 			...(recorded.label ? { label: recorded.label } : {}),
 			input: recorded.input,
+			...(recorded.startedAtNode
+				? { startedAtNode: recorded.startedAtNode }
+				: {}),
 			worktree: this.context.folder,
 			commit: commitOf(this.context.folder),
 			status: "running",
@@ -174,7 +192,18 @@ export class FolderRuns {
 		const rest: AsyncIterable<StreamPart> = {
 			[Symbol.asyncIterator]: () => iterator,
 		};
-		void this.followed.follow(server, { ...run, runId, byBench: true }, rest);
+		void this.followed.follow(
+			server,
+			{
+				...run,
+				runId,
+				byBench: true,
+				...(recorded.startedAtNode
+					? { startedAtNode: recorded.startedAtNode }
+					: {}),
+			},
+			rest,
+		);
 		return true;
 	}
 
@@ -204,17 +233,28 @@ export class FolderRuns {
 			threadId?: string;
 			/** exp-spend: not counted under the open experiment. */
 			noExp?: boolean;
+			/** run-node#1247: `input` is the node's own input, sent as `Send(node, input)`; not recorded. */
+			node?: NodeStart;
 		},
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
-		const thread = opts.threadId
-			? { thread_id: opts.threadId }
-			: await Threads.create(server);
+		const seeded = opts.node
+			? await seededThreadOf(server, graphId, opts.node)
+			: undefined;
+		const thread = seeded
+			? { thread_id: seeded.threadId }
+			: opts.threadId
+				? { thread_id: opts.threadId }
+				: await Threads.create(server);
 		const name = opts.label ?? this.newRunName(graphId);
+		const node = opts.node;
 		const stream = RunStream.start(server, thread.thread_id, {
 			assistantId: graphId,
-			input,
+			...(node
+				? { command: { goto: { node: node.name, input: input ?? {} } } }
+				: { input }),
+			...(node && !node.continue ? { interruptAfter: [node.name] } : {}),
 			streamMode: [...BENCH_STREAM_MODES],
 			streamSubgraphs: true,
 			streamResumable: true,
@@ -229,12 +269,20 @@ export class FolderRuns {
 			{ graphId, name, threadId: thread.thread_id },
 			stream,
 			{
-				input,
+				// run-node#1247: a node's input is no graph input; @last and @example skip it, as a resume's
+				input: node ? undefined : input,
 				...(opts.label ? { label: opts.label } : {}),
 				...(opts.noExp ? { noExp: true } : {}),
+				...(node ? { startedAtNode: node.name } : {}),
 			},
 		);
-		return { graphId, name, threadId: thread.thread_id, recorded };
+		return {
+			graphId,
+			name,
+			threadId: thread.thread_id,
+			recorded,
+			...(seeded ? { seededAs: seeded.asNode } : {}),
+		};
 	}
 
 	async pendingInterrupt(
@@ -509,4 +557,48 @@ export function folderRunsOf(context: InstanceContext): FolderRuns {
 	const opened = new FolderRuns(context.records, context);
 	folderRunsByRecords.set(context.records, opened);
 	return opened;
+}
+
+/**
+ * run-node#1247: a thread where only the node will run: the node checked against the drawing, then the seed written
+ * "as" each candidate (sinks, then nodes that can end the graph) until one leaves nothing to run next.
+ */
+async function seededThreadOf(
+	server: ServerConnection,
+	graphId: string,
+	node: NodeStart,
+): Promise<{ threadId: string; asNode: string }> {
+	const { nodes, candidates } = seedCandidatesOf(
+		await AgentServer.graph(server, graphId),
+	);
+	if (!nodes.includes(node.name)) {
+		const inner = (await AgentServer.graph(server, graphId, { xray: true }))
+			.nodes.map((each) => each.id)
+			.find((id) => id === node.name || id.endsWith(`:${node.name}`));
+		const parent = inner?.split(":")[0];
+		throw new RunStartFailed(
+			parent && inner?.includes(":")
+				? `${node.name} is inside the subgraph ${parent}; --node takes a top-level node: ${nodes.join(", ")}`
+				: `no node ${node.name} in ${graphId}; its nodes: ${nodes.join(", ")}`,
+			EXIT.refused,
+		);
+	}
+	for (const asNode of candidates) {
+		const thread = await Threads.create(server, { graph_id: graphId });
+		try {
+			await Threads.writeState(server, thread.thread_id, {
+				values: node.seed ?? {},
+				asNode,
+			});
+			if ((await Threads.state(server, thread.thread_id)).next.length === 0)
+				return { threadId: thread.thread_id, asNode };
+		} catch (error) {
+			// a router that cannot read this seed: the next candidate
+			if (!(error instanceof ServerRefused)) throw error;
+		}
+	}
+	throw new RunStartFailed(
+		`--node needs the seed to end the graph: the thread is written "as" a node after which nothing runs (a node leading only to the end, or a router that ends on this state); none of ${candidates.join(", ") || "its nodes"} did. Give a --state-file that ends the graph.`,
+		EXIT.refused,
+	);
 }

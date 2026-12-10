@@ -365,6 +365,36 @@ export interface GraphDrawing {
 	}>;
 }
 
+const GRAPH_ENDS = new Set(["__start__", "__end__"]);
+
+/**
+ * run-node#1247: a drawing's top-level nodes, and the nodes a thread can be written "as" so that nothing runs after
+ * them: sinks first (every edge to `__end__`, or none), then nodes with a conditional edge that can reach `__end__`;
+ * each group in ASCII order. Read it at `xray=0`.
+ */
+export function seedCandidatesOf(drawing: GraphDrawing): {
+	nodes: string[];
+	candidates: string[];
+} {
+	const nodes = drawing.nodes
+		.map((node) => node.id)
+		.filter((id) => !GRAPH_ENDS.has(id))
+		.sort();
+	const edgesFrom = (id: string) =>
+		drawing.edges.filter((edge) => edge.source === id);
+	const sinks = nodes.filter((id) =>
+		edgesFrom(id).every((edge) => edge.target === "__end__"),
+	);
+	const ending = nodes.filter(
+		(id) =>
+			!sinks.includes(id) &&
+			edgesFrom(id).some(
+				(edge) => edge.conditional && edge.target === "__end__",
+			),
+	);
+	return { nodes, candidates: [...sinks, ...ending] };
+}
+
 /** `/assistants/{id}/graph`, read live, never kept. */
 async function graph(
 	connection: ServerConnection,

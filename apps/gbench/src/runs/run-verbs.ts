@@ -203,10 +203,13 @@ function waitAnswer(
 	}`;
 	const threadRef = `${run.graphId}/thread:${row?.threadId ?? ""}`;
 	const lines: Record<WaitOutcome, () => { text: string; next: string[] }> = {
-		success: () => ({
-			text: `${address}  success${ran}`,
-			next: [gbenchLine("show", address), ...cache.next],
-		}),
+		success: () =>
+			row?.startedAtNode
+				? nodeRunEnd(context, row, address, ran)
+				: {
+						text: `${address}  success${ran}`,
+						next: [gbenchLine("show", address), ...cache.next],
+					},
 		error: () => ({
 			text: `${address}  error: ${Calls.apiError(context.records, run) ?? row?.error ?? "failed"}${ran}`,
 			next: [gbenchLine("show", address), ...cache.next],
@@ -270,9 +273,63 @@ function waitAnswer(
 			thread: row?.threadId,
 			interrupt: row?.interrupt,
 			values: row?.values,
+			...(row?.startedAtNode
+				? {
+						startedAtNode: row.startedAtNode,
+						nodeUpdate: nodeUpdateOf(context, row),
+					}
+				: {}),
 		}),
 		address,
 	);
+}
+
+/** run-node#1247: what the started node wrote, per task of that node at the top level: one object, or one per task. */
+function nodeUpdateOf(
+	context: InstanceContext,
+	row: { graphId: string; name: string; startedAtNode?: string },
+): unknown {
+	const written = context.records.state
+		.tasksOf(row)
+		.filter((task) => task.namespace === "" && task.node === row.startedAtNode)
+		.map((task) => task.result ?? {});
+	return written.length === 1 ? written[0] : written;
+}
+
+/** run-node#1247: a node run's end: stopped after the node, what it wrote, and its first call to lab. */
+function nodeRunEnd(
+	context: InstanceContext,
+	row: { graphId: string; name: string; startedAtNode?: string },
+	address: string,
+	ran: string,
+): { text: string; next: string[] } {
+	const node = row.startedAtNode ?? "";
+	const update = nodeUpdateOf(context, row);
+	const wrote = (Array.isArray(update) ? update : [update])
+		.map(
+			(each) =>
+				`\n  ${node} wrote: ${Object.entries(each as Record<string, unknown>)
+					.map(([channel, value]) => `${channel}: ${shortOf(value)}`)
+					.join(" · ")}`,
+		)
+		.join("");
+	const called = Calls.summary(context, row).calls > 0;
+	return {
+		text: `${address}  stopped after ${node}${wrote}${ran}`,
+		next: [
+			gbenchLine("show", address),
+			...(called ? [gbenchLine("lab", `${address}/0001`, "--as", node)] : []),
+		],
+	};
+}
+
+const SHORT_VALUE_CHARS = 80;
+
+function shortOf(value: unknown): string {
+	const text = typeof value === "string" ? value : JSON.stringify(value);
+	return text.length > SHORT_VALUE_CHARS
+		? `${text.slice(0, SHORT_VALUE_CHARS)}…`
+		: text;
 }
 
 /** D15 (v1-F13): the command as typed, only its label changed; an input read from a file is the agent's to give again. */
@@ -289,12 +346,15 @@ export function sameRunRelabelled(
 		if (value === true) words.push(`--${name}`);
 		else if (typeof value === "string") words.push(`--${name}`, value);
 	}
+	// run-node#1247: the seed was read from a file the CLI keeps; the agent gives it again
+	if (request.stateText !== undefined) words.push("--state-file", "<path>");
 	const inlineJson =
 		typeof request.flags.input === "string" &&
 		/^\s*[[{]/.test(request.flags.input);
 	if (
 		(request.inputText !== undefined && request.flags.input === undefined) ||
-		inlineJson
+		inlineJson ||
+		request.stateText !== undefined
 	)
 		return `give the same input again: gbench run ${words.join(" ")} --input-file <path> --label ${label}`;
 	return gbenchLine("run", ...words, "--label", label);
@@ -329,6 +389,8 @@ export const runVerb: VerbHandler = async (context, request) => {
 				validLabelLike(label ?? "", graphIds, runs.namesOf(graphId)),
 			),
 		]);
+	if (typeof request.flags.node === "string")
+		return nodeRun(runs, context, graphId, request.flags.node, label, request);
 	const input = await inputOf(runs, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);
 	const thread = await threadToContinue(runs, context, graphId, request);
@@ -370,6 +432,81 @@ export const runVerb: VerbHandler = async (context, request) => {
 	);
 };
 
+/** run-node#1247: `run <graph> --node <node> --input-file <node input> [--state-file] [--continue]`. */
+async function nodeRun(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+	node: string,
+	label: string | undefined,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const refuse = (why: string) =>
+		refused(context, "run", why, [gbenchLine("run", "--help")]);
+	if (request.flags.thread !== undefined)
+		return refuse("--node starts its own thread: drop --thread");
+	if (
+		request.flags["interrupt-before"] !== undefined ||
+		request.flags["interrupt-after"] !== undefined
+	)
+		return refuse("--node stops after the node; --continue runs on");
+	const typed = request.inputText ?? request.flags.input;
+	if (typeof typed === "string" && typed.startsWith("@"))
+		return refuse(
+			"--node takes the node's own input: --input-file <path> or --input '<json>'",
+		);
+	if (typeof typed !== "string")
+		return refuse("--node needs the node's input: --input-file <path>");
+	const input = jsonOf(typed);
+	const isObject = (value: unknown) =>
+		typeof value === "object" && value !== null && !Array.isArray(value);
+	if (!input.ok || !isObject(input.value))
+		return refuse("--node needs a JSON object as the node's input");
+	const seed =
+		request.stateText === undefined ? undefined : jsonOf(request.stateText);
+	if (seed && (!seed.ok || !isObject(seed.value)))
+		return refuse("--state-file needs a JSON object: the thread's values");
+	const started = await startAnswered(context, "run", graphId, () =>
+		runs.start(graphId, input.value, {
+			...(label ? { label } : {}),
+			node: {
+				name: node,
+				...(seed?.ok ? { seed: seed.value } : {}),
+				...(request.flags.continue ? { continue: true } : {}),
+			},
+		}),
+	);
+	if ("exit" in started) return started;
+	if (!started.recorded)
+		return Recording.notRecordedAnswer(context, "run", started);
+	const address = `${graphId}/${started.name}`;
+	if (request.flags.background)
+		return aboutAddress(
+			context,
+			answerOf(
+				context,
+				"run",
+				`${address}  started at ${node}, seeded as ${started.seededAs} (thread ${started.threadId}), in the background`,
+				[gbenchLine("wait", address)],
+				EXIT.stillRunning,
+				{ run: address, thread: started.threadId, seededAs: started.seededAs },
+			),
+			address,
+		);
+	const answer = waitAnswer(
+		runs,
+		context,
+		"run",
+		started,
+		await runs.wait(started, RUN_WAIT_S * 1000),
+	);
+	return {
+		...answer,
+		text: `${answer.text}\n  seeded as ${started.seededAs}`,
+		data: { ...(answer.data as object), seededAs: started.seededAs },
+	};
+}
+
 /**
  * `run --thread <thread|run|@last>` (graph-bench-state#D10, #D24): the thread id to run on, undefined without the flag,
  * or the refusal: an unknown thread, or one waiting on a resume (`next: gbench resume …`).
@@ -401,7 +538,11 @@ async function threadToContinue(
 			[gbenchLine("show", graphId)],
 		);
 	}
-	if (interrupt)
+	// run-node#1247: a node run's thread holds our own stop after the node, no wait: a new run on it is allowed
+	const nodeRunThread = runs.records.runs
+		.list({ graphId, limit: RUNS_SCAN_MAX })
+		.some((run) => run.threadId === threadId && run.startedAtNode);
+	if (interrupt && !nodeRunThread)
 		return refused(
 			context,
 			"run",

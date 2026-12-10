@@ -34,6 +34,8 @@ export interface FollowedRun {
 	runId: string;
 	/** The bench's own run: its Activity rows are acts the page follows (D28). */
 	byBench: boolean;
+	/** run-node#1247: the node a `run --node` started at. */
+	startedAtNode?: string;
 }
 
 type Payload = Record<string, unknown>;
@@ -184,6 +186,13 @@ export async function runEndingOf(
 			status: "error",
 			threadStatus: thread.status,
 			text: `run ${address} failed: ${streamError ?? "the thread is in error"}`,
+		};
+	// run-node#1247: our own stop after the node is the run's end, not a wait: success, the thread idle in the records
+	if (pending?.kind === "static" && run.startedAtNode)
+		return {
+			status: "success",
+			threadStatus: "idle",
+			text: `run ${address} stopped after ${run.startedAtNode}`,
 		};
 	if (pending)
 		return {

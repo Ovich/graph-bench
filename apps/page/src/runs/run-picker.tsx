@@ -293,12 +293,25 @@ export function RunPicker(props: {
 												>
 													{timeOf(run.startedAt)} <b>{run.name}</b>{" "}
 													<span className="f">
-														{turn === 0 ? "input" : "resume"} · {callsOf(run)} ·{" "}
+														{run.startedAtNode
+															? "node run"
+															: turn === 0
+																? "input"
+																: "resume"}{" "}
+														· {callsOf(run)} ·{" "}
 														{endOf(run)}
 														{run.byBench
 															? ""
 															: ` · started by ${run.startedBy}`}
 													</span>
+													{run.startedAtNode && (
+														<span
+															className="pill atnode"
+															data-component="run-started-at"
+														>
+															started at {run.startedAtNode}
+														</span>
+													)}
 												</button>
 											))}
 										</div>

@@ -372,6 +372,10 @@ function runAnswer(
 				]
 			: []),
 		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
+		// run-node#1247: a run started at one node, its thread seeded before it (that checkpoint is not the run's)
+		...(row.startedAtNode
+			? [`started at ${row.startedAtNode} (the thread seeded before the run)`]
+			: []),
 		`duration ${duration}`,
 		...[...byNamespace].map(
 			([namespace, nodes]) =>

@@ -66,7 +66,13 @@ export function sendLineAfterDry(typed: string[]): string | undefined {
 }
 
 /** The flags whose value is a file the CLI reads: echoed by its absolute path (fixes#D16, v2-F2). */
-const FILE_FLAGS = ["--input-file", "--value-file", "--patch", "--mandate"];
+const FILE_FLAGS = [
+	"--input-file",
+	"--value-file",
+	"--state-file",
+	"--patch",
+	"--mandate",
+];
 
 /** The command as typed, its file values made absolute, quoted to re-run; undefined when it cannot run as printed. */
 export function typedCommandLine(

@@ -181,7 +181,10 @@ function recordingRunsAnswer(context: InstanceContext, id: number): VerbAnswer {
 			lines.push(
 				`    thread ${threadId.slice(0, 8)}: ${ofGraph
 					.filter((run) => run.threadId === threadId)
-					.map((run) => `${run.name} ${run.status} ${run.calls} calls`)
+					.map(
+						(run) =>
+							`${run.name}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""} ${run.status} ${run.calls} calls`,
+					)
 					.join(" · ")}`,
 			);
 	}
