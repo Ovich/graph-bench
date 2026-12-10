@@ -11,6 +11,7 @@ import {
 import {
 	Capture,
 	type CaptureState,
+	type CaptureWriter,
 	captureStateText,
 	type RedactionResult,
 } from "../capture";
@@ -79,6 +80,8 @@ export interface DoctorReport {
 	langgraphConfig: DoctorProject | null;
 	/** capture-hook#D12: the hook's own redaction run on a fake key; undefined without a project to run it in. */
 	keyRedacted?: RedactionResult;
+	/** Each live process writing a capture file, and the attached server it belongs to (null: left from an earlier start). */
+	captureWriters: CaptureWriter[];
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
 	next: string[];
@@ -376,6 +379,18 @@ export async function doctor(
 		keyRedacted: projectConfig
 			? await Capture.redactionOf(projectConfig)
 			: undefined,
+		captureWriters: Capture.writers(
+			folder,
+			[
+				...new Set([
+					...(
+						Records.read(folder, { home: opts.home })?.servers.list() ?? []
+					).map((server) => server.url),
+					...servers.map((server) => server.finding.asked),
+				]),
+			],
+			opts.home,
+		),
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
@@ -537,6 +552,9 @@ export function doctorText(report: DoctorReport): string {
 	return [
 		...report.servers.map(serverLines),
 		...callsLineOf(report.servers),
+		...report.captureWriters.map(
+			(writer) => `capture writer ${Capture.writerWords(writer)}`,
+		),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,

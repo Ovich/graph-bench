@@ -47,6 +47,7 @@ test("a server recorded at 127.0.0.1 that answers on [::1] only is moved, with t
 		prices: "prices",
 		instance: null,
 		langgraphConfig: null,
+		captureWriters: [],
 		anyServerDown: true,
 		next: [],
 	};
@@ -80,6 +81,7 @@ test("a server answering on the host recorded says up on that host", () => {
 		prices: "p",
 		instance: null,
 		langgraphConfig: null,
+		captureWriters: [],
 		anyServerDown: false,
 		next: [],
 	} as unknown as DoctorReport;

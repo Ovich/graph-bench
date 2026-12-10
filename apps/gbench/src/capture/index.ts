@@ -15,6 +15,14 @@ import {
 import { readRetentionDays, writeRetentionDays } from "./capture-retention";
 import { type CaptureState, captureStateOf } from "./capture-state";
 import { planLines, whatCaptureDoes } from "./capture-text";
+import {
+	type CaptureWriter,
+	livePidsIn,
+	type ProcessProbe,
+	writerRole,
+	writersOf,
+	writerWords,
+} from "./capture-writers";
 import { askYesNo } from "./confirm";
 import { captureFolderOf, type PinnedHook } from "./hook-location";
 import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
@@ -27,6 +35,8 @@ import { restartLines } from "./restart-lines";
 
 export type { CaptureState } from "./capture-state";
 export { captureFieldsOf, captureStateText } from "./capture-state";
+export type { CaptureWriter, ProcessProbe } from "./capture-writers";
+export { writerWords } from "./capture-writers";
 export type { RedactionResult } from "./redaction-self-test";
 
 export interface CaptureRequest {
@@ -331,6 +341,33 @@ export const Capture = {
 
 	/** The same state, read from the capture folder an instance's records name (the page's server list). */
 	stateIn: serverCaptureState,
+
+	/** doctor's capture writers: each live process writing a capture file, and the attached server it belongs to. */
+	writers(
+		folder: string,
+		serverUrls: string[],
+		home: string = homedir(),
+		probe?: ProcessProbe,
+	): CaptureWriter[] {
+		return writersOf(
+			livePidsIn(captureFolderOf(folder, home)),
+			serverUrls,
+			probe,
+		);
+	},
+
+	/** The same, read from a capture folder an instance's records name (purge's "left" lines). */
+	writersIn(
+		captureFolder: string,
+		serverUrls: string[],
+		probe?: ProcessProbe,
+	): CaptureWriter[] {
+		return writersOf(livePidsIn(captureFolder), serverUrls, probe);
+	},
+
+	writerWords,
+
+	writerRole,
 
 	/**
 	 * Whether the hook is off now for a graph (field-019#D3): only `off` is asked, which does not depend on which

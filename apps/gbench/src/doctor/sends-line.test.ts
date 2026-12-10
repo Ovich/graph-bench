@@ -8,6 +8,7 @@ const reportWith = (instance: DoctorReport["instance"]): DoctorReport => ({
 	prices: "p",
 	instance,
 	langgraphConfig: null,
+	captureWriters: [],
 	anyServerDown: false,
 	next: [],
 });

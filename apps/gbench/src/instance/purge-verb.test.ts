@@ -97,7 +97,7 @@ test("purge leaves a capture file a running process still writes, and says so", 
 	const purged = await purgeVerb(context, purgeRequest([]));
 	expect(records.captured.count()).toBe(0);
 	expect(purged.text).toContain(
-		`left ${process.pid}.jsonl: process ${process.pid} still writes it`,
+		`left ${process.pid}.jsonl: process ${process.pid} still writes it: not the attached server: probably left from an earlier start`,
 	);
 	expect(existsSync(file(process.pid))).toBe(true);
 });
