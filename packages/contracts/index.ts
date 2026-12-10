@@ -66,6 +66,18 @@ export const EXIT = {
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
 /** PD42's envelope, plus the text the CLI prints and its exit code. */
+/** `gbench purge --older-than <dur>`'s data (index slice #1242 §5): what went, the home's size before and after, and the files left, with why. */
+export interface PurgeOlderData {
+	olderThan: string;
+	recordings: number;
+	runs: number;
+	labs: number;
+	experiments: number;
+	bytesBefore: number;
+	bytesAfter: number;
+	notRemoved: { name: string; why: string }[];
+}
+
 export interface VerbAnswer {
 	kind: string;
 	address: string;

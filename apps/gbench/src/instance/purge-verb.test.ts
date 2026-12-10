@@ -1,5 +1,6 @@
 // `gbench purge` (capture-hook#D14, #D24): every graph's captured calls, one graph's, everything; what a purge removed
 // does not come back from the files.
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -189,4 +190,125 @@ test("purge refuses an unknown run or thread, and a target with --all, with exit
 	expect(both.exit).toBe(EXIT.refused);
 	expect(both.text).toContain("--all takes no target");
 	expect(records.captured.count()).toBe(3);
+});
+
+/** An old ended recording holding r1 (captured in this process's file, a lab from its call) and a newer open one. */
+function olderAndNewer() {
+	const { records, intake, file, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	const raw = new Database(
+		join(records.project.recordsFolder, "records.sqlite"),
+		{ strict: true },
+	);
+	const day = 86_400_000;
+	raw.run(
+		"INSERT INTO recordings (id, started_at, ended_at, before) VALUES (1, ?, ?, 0), (2, ?, NULL, 0)",
+		[
+			new Date(NOW - 3 * day).toISOString(),
+			new Date(NOW - 2 * day).toISOString(),
+			new Date(NOW - 1000).toISOString(),
+		],
+	);
+	const old = runWithModelCalls(records, ["think"]);
+	raw.run("UPDATE runs SET recording = 1");
+	const pid = process.pid;
+	writeFileSync(
+		file(pid),
+		`${callLines(pid, 1, NOW - 300, tagsOf("think")).join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	const labFolder = join(records.project.recordsFolder, "labs", "from-r1");
+	mkdirSync(labFolder, { recursive: true });
+	writeFileSync(join(labFolder, "system.md"), "x");
+	records.labs.create({
+		name: "from-r1",
+		source: {
+			from: "call",
+			address: "agent/r1/0001",
+			graphId: "agent",
+			node: "think",
+			n: 1,
+		},
+		folder: labFolder,
+	});
+	return { records, context, raw, file, pid, old, labFolder };
+}
+
+test("purge --older-than 1d: the files first (captured calls, lab folders), then the rows; answers PurgeOlderData", async () => {
+	const { records, context, raw, file, pid, labFolder } = olderAndNewer();
+	expect(records.captured.count()).toBe(1);
+	const purged = await purgeVerb(
+		context,
+		purgeRequest([], { "older-than": "1d" }),
+	);
+	expect(purged.exit).toBe(EXIT.done);
+	expect(purged.data).toMatchObject({
+		olderThan: "1d",
+		recordings: 1,
+		runs: 1,
+		labs: 1,
+		experiments: 0,
+		notRemoved: [],
+	});
+	const data = purged.data as { bytesBefore: number; bytesAfter: number };
+	expect(data.bytesBefore).toBeGreaterThan(0);
+	expect(purged.text).toContain(
+		"removed 1 recording (1 run, 1 lab, 0 experiments) older than 1d",
+	);
+	expect(purged.text).toContain(
+		"the files go first, best-effort, then the rows",
+	);
+	expect(records.captured.count()).toBe(0);
+	expect(readFileSync(file(pid), "utf8")).not.toContain('"type":"request"');
+	expect(existsSync(labFolder)).toBe(false);
+	const left = raw.query("SELECT COUNT(*) AS n FROM runs").get() as {
+		n: number;
+	};
+	expect(left.n).toBe(0);
+	const recordings = raw.query("SELECT id FROM recordings").all();
+	expect(recordings).toEqual([{ id: 2 }]);
+});
+
+test("purge --older-than: a lab folder that cannot go lands in notRemoved as {name, why}; the rows still go", async () => {
+	const { records, context, raw } = olderAndNewer();
+	raw.run("UPDATE labs SET folder = ?", [`bad${"\u0000"}folder`]);
+	const purged = await purgeVerb(
+		context,
+		purgeRequest([], { "older-than": "1d" }),
+	);
+	const data = purged.data as { notRemoved: { name: string; why: string }[] };
+	expect(data.notRemoved).toHaveLength(1);
+	expect(data.notRemoved[0]?.why.length).toBeGreaterThan(0);
+	expect(purged.text).toContain("left bad");
+	expect(records.labs.list().length).toBe(0);
+});
+
+test("purge --older-than refuses a bad age, a target and --all, with exit 2; nothing older deletes nothing", async () => {
+	const { context, raw } = olderAndNewer();
+	for (const age of ["x", "0d", "1y"]) {
+		const refused = await purgeVerb(
+			context,
+			purgeRequest([], { "older-than": age }),
+		);
+		expect(refused.exit).toBe(EXIT.refused);
+		expect(refused.text).toContain("--older-than takes <n>m|h|d|w");
+	}
+	for (const [args, flags] of [
+		[["agent"], { "older-than": "1d" }],
+		[[], { "older-than": "1d", all: true }],
+	] as const) {
+		const refused = await purgeVerb(
+			context,
+			purgeRequest([...args], { ...flags }),
+		);
+		expect(refused.exit).toBe(EXIT.refused);
+	}
+	const nothing = await purgeVerb(
+		context,
+		purgeRequest([], { "older-than": "1w" }),
+	);
+	expect(nothing.text).toContain("nothing older than 1w");
+	expect(
+		(raw.query("SELECT COUNT(*) AS n FROM runs").get() as { n: number }).n,
+	).toBe(1);
 });
