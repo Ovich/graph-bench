@@ -357,8 +357,14 @@ function runAnswer(
 	if (!row) return undefined;
 	const address = `${run.graphId}/${run.name}`;
 	const tasks = runs.records.tasks.list(run);
+	// run-node#1247: a node run lists the nodes that ran; the root task its stop left pending is its next, not a node
+	const ran = (task: (typeof tasks)[number]) =>
+		task.endedAt !== undefined || task.error !== undefined;
+	const pending = row.startedAtNode
+		? tasks.filter((task) => task.namespace === "" && !ran(task))
+		: [];
 	const byNamespace = new Map<string, string[]>();
-	for (const task of tasks)
+	for (const task of tasks.filter((task) => !pending.includes(task)))
 		byNamespace.set(task.namespace, [
 			...(byNamespace.get(task.namespace) ?? []),
 			`${task.node}${task.error ? " (failed)" : ""}`,
@@ -386,6 +392,11 @@ function runAnswer(
 			([namespace, nodes]) =>
 				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench ? "" : "  (root only, from the server's history)"}`,
 		),
+		...(pending.length
+			? [
+					`stopped after ${row.startedAtNode}; next: ${pending.map((task) => task.node).join(", ")}`,
+				]
+			: []),
 		...(row.interrupt
 			? [
 					`${interruptWords(row.interrupt)}${row.interrupt.payload === undefined ? "" : `: ${JSON.stringify(row.interrupt.payload)}`}`,

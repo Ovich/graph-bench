@@ -203,3 +203,43 @@ test("a call with an end and no chunks is taken whole and is not streamed; one w
 	expect(detail?.row.streamed).toBe(false);
 	expect(detail?.row.firstTokenMs).toBeUndefined();
 });
+
+test("a call's --read response.text reads as a try's: the text blocks joined, a structured answer pretty and parsed", () => {
+	const { context, run } = recordsWith();
+	const fold = Calls.follow(context, run);
+	const at = clock().getTime();
+	fold.part(
+		eventPart("on_chat_model_start", {
+			input: { messages: [[{ role: "user", content: "go" }]] },
+		}),
+		at,
+	);
+	fold.part(
+		eventPart("on_chat_model_end", {
+			output: {
+				type: "ai",
+				id: "msg_1",
+				content: [
+					{ type: "thinking", thinking: "plan the jobs" },
+					{ type: "text", text: '{"jobs":[{"target":"headline"}]}' },
+				],
+				response_metadata: { stop_reason: "end_turn" },
+				usage_metadata: { input_tokens: 10, output_tokens: 5 },
+			},
+		}),
+		at + 1,
+	);
+	const row = context.records.runs.get(run);
+	if (!row) throw new Error("no run");
+	const answer = Calls.show(context as never, row, "0001", {
+		read: "response.text",
+	});
+	expect(answer.text).toContain('"target": "headline"');
+	expect((answer.data as { read: unknown }).read).toEqual({
+		"response.text": { jobs: [{ target: "headline" }] },
+	});
+	const miss = Calls.show(context as never, row, "0001", {
+		read: "response.content[5].text",
+	});
+	expect(miss.text).toContain("no content[5]; text is at content[1]");
+});

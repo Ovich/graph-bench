@@ -62,3 +62,29 @@ export function replyMissNote(reply: Reply, path: string): string | undefined {
 		: "no text block";
 	return `${here}; ${there}`;
 }
+
+/** A call's shown reply blocks as a try's reply, so one reader serves both; a `json` block is the answer's text. */
+export function replyOfBlocks(
+	blocks: { type: string; text: string }[],
+	usage: unknown,
+): Reply {
+	return {
+		response: {
+			content: blocks.map((block) => ({
+				type: block.type === "json" ? "text" : block.type,
+				text: block.text,
+			})),
+		},
+		usage,
+	};
+}
+
+/** A text that parses as a JSON object or list (a structured answer) is read as that value, else kept as text. */
+export function structuredOf(value: unknown): unknown {
+	if (typeof value !== "string" || !/^\s*[[{]/.test(value)) return value;
+	try {
+		return JSON.parse(value);
+	} catch {
+		return value;
+	}
+}
