@@ -9,6 +9,7 @@ import {
 import { ChatUsage } from "@graph-bench/langgraph";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord, TryRecord, VariantRecord } from "../records";
 import { NEW_LAB_NO_FREE_TRIES } from "./consts";
@@ -325,20 +326,6 @@ function variantFilesOf(
 	};
 }
 
-function valueAt(value: unknown, path: string): unknown {
-	return path
-		.replace(/\[(\d+)\]/g, ".$1")
-		.split(".")
-		.filter(Boolean)
-		.reduce<unknown>(
-			(held, key) =>
-				held && typeof held === "object"
-					? (held as Record<string, unknown>)[key]
-					: undefined,
-			value,
-		);
-}
-
 /** `--read <path,…>` over a variant's tries (call-labs#D22): `response.content[0].text`, `usage.output_tokens`. */
 function readShown(
 	context: LabContext,
@@ -353,7 +340,7 @@ function readShown(
 	context.records.reads.add(variant.name, paths);
 	const valuesOf = (path: string) =>
 		tries.map((each) =>
-			valueAt({ response: each.response, usage: each.usage }, path),
+			replyValueAt({ response: each.response, usage: each.usage }, path),
 		);
 	const shownPaths = options.varies
 		? paths.filter((path) => {
@@ -368,16 +355,15 @@ function readShown(
 			: tries.flatMap((each) => [
 					`${tryAddress(each.variant, each.n)}:`,
 					...shownPaths.map((path) => {
-						const value = valueAt(
-							{ response: each.response, usage: each.usage },
-							path,
-						);
+						const reply = { response: each.response, usage: each.usage };
+						const value = replyValueAt(reply, path);
 						const text =
 							typeof value === "string" ? value : JSON.stringify(value);
 						const count = counter
 							? `  (${(text ?? "").match(counter)?.length ?? 0} matches of /${options.count}/)`
 							: "";
-						return `  ${path}${count}: ${text ?? "not in the reply"}`;
+						const note = value == null ? replyMissNote(reply, path) : undefined;
+						return `  ${path}${count}: ${text ?? "not in the reply"}${note ? ` (${note})` : ""}`;
 					}),
 				]);
 	return shown(
