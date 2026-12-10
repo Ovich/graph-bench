@@ -1,5 +1,6 @@
-// The Record switch in the top bar (recording#D1, prototype `sonar-dot`, `record-button`): a red sonar dot with its ring
-// while the bench records, grey with "not recording" when off; the button is the same switch as `gbench record on|off`.
+// The Record switch in the top bar (recording#D1, prototype `record-toggle`): one button, the sonar dot itself. Red,
+// pulsing, "recording" while the bench records (click: stop); grey, "record" when off (click: start). It is the same
+// switch as `gbench record on|off`.
 import type { RecordingSwitch } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 
@@ -45,38 +46,31 @@ export function RecordBar(props: {
 	};
 	return (
 		<div className="recbar" data-testid="record-bar">
-			<span
-				className={on ? "sonar on" : "sonar"}
-				data-component="sonar-dot"
-				data-testid="sonar-dot"
-				title={
-					on
-						? "recording: every run of this project is kept"
-						: "not recording: runs are not kept"
-				}
-			>
-				<i />
-			</span>
-			<span className="rect" data-testid="recording-state">
-				{on ? (
-					<>
-						recording{" "}
-						<span className="f">{sinceWords(props.recording?.since, now)}</span>
-					</>
-				) : (
-					<span className="f">not recording</span>
-				)}
-			</span>
 			<button
 				type="button"
-				className={on ? "recbtn stop" : "recbtn"}
-				data-component="record-button"
-				data-testid="record-button"
-				title="the same switch as gbench record on|off"
+				className={on ? "rectog on" : "rectog"}
+				data-component="record-toggle"
+				data-testid="record-toggle"
+				aria-pressed={on}
+				title={`${on ? "stop recording" : "start recording"} · the same switch as gbench record on|off`}
 				disabled={props.disconnected || asked !== undefined}
 				onClick={press}
 			>
-				{on ? "■ Stop" : "● Record"}
+				<span className={on ? "sonar on" : "sonar"}>
+					<i />
+				</span>
+				<span className="rect" data-testid="recording-state">
+					{on ? (
+						<>
+							recording{" "}
+							<span className="f">
+								{sinceWords(props.recording?.since, now)}
+							</span>
+						</>
+					) : (
+						"record"
+					)}
+				</span>
 			</button>
 		</div>
 	);
@@ -94,7 +88,7 @@ export function NotRecordingBanner(props: { keptBefore: boolean }) {
 			<span className="sonar sm">
 				<i />
 			</span>{" "}
-			not recording · press <b>● Record</b> or ask the agent
+			not recording · click <b>record</b> or ask the agent
 			{props.keptBefore ? " · what you see is the recordings already kept" : ""}
 		</div>
 	);
