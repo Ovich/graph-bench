@@ -1,0 +1,17 @@
+.cell-overflow {
+	position: fixed;
+	z-index: 9000;
+	max-width: min(60ch, calc(100vw - 16px));
+	padding: 2px 8px;
+	background: var(--card);
+	color: var(--ink);
+	border: 1px solid var(--line2);
+	border-radius: 3px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+	white-space: pre-wrap;
+	word-break: break-word;
+	pointer-events: none;
+}
+.cell-overflow[hidden] {
+	display: none;
+}

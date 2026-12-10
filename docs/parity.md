@@ -1,6 +1,6 @@
 # Parity: what the page shows, what the CLI gives
 
-The page and the CLI read the same records, so an agent reads everything a person sees (one-design#D6, #D16). One row per component of the views prototype (91 names; the prototype's own `prototype-bar` and `components-legend` are not built). **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
+The page and the CLI read the same records, so an agent reads everything a person sees (one-design#D6, #D16). One row per component of the views prototype (97 names; the prototype's own `prototype-bar` and `components-legend` are not built). **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
 
 Reading a row: the command prints the data as text; with `--json` it prints one envelope `{kind, address, data, truncated, next, text, exit}`, and the last column is the path into it. `gbench show --help` lists every form.
 
@@ -25,6 +25,9 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | `sidebar-servers`     | the attached servers, their graphs and capture                           | `gbench doctor`                                      | `data.servers`                                                       |
 | `experiments-nav`     | every experiment: state, spend, rounds, kept                             | `gbench experiment --list`                           | `data.experiments`                                                   |
 | `server-row`          | one server: url, language, state, capture                                | `gbench doctor`                                      | `data.servers[]`                                                     |
+| `attach-source`       | how and when a server was attached                                       | `gbench doctor`                                      | `data.servers[]`                                                     |
+| `sends-status`        | whether lab sends are available, and why not                             | `gbench doctor`                                      | `data.sends`                                                         |
+| `cell-overflow`       | no data (chrome)                                                         | —                                                    | —                                                                    |
 | `graph-row`           | one graph: server, language, state                                       | `gbench show <graph_id>`                             | `data.graph`                                                         |
 | `sources-status`      | where the run's calls come from (stream, state, hook)                    | `gbench show <graph_id>/<run>`                       | `data.run`, `data.calls[].capture`                                   |
 | `activity-bar`        | no data (chrome)                                                         | —                                                    | —                                                                    |
@@ -53,6 +56,8 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | `calls-header`        | no data (chrome)                                                         | —                                                    | —                                                                    |
 | `calls-bar`           | no data (chrome)                                                         | —                                                    | —                                                                    |
 | `call-row`            | one model call or tool: time, path, model, tokens, tags                  | `gbench show <graph_id>/<run>`                       | `data.calls[]`                                                       |
+| `call-stops`          | the run's stop reasons counted per node                                  | `gbench show <graph_id>/<run>`                       | `data.run.stops`, `data.run.stopsAbnormal`                           |
+| `capture-off`         | how many of the run's model calls are exact                              | `gbench show <graph_id>/<run>`                       | `data.run.captureCounts`                                             |
 | `call-view`           | one model call whole                                                     | `gbench show <graph_id>/<run>/<call>`                | `data`                                                               |
 | `call-request`        | the request's blocks, in the cache prefix's order                        | `gbench show <graph_id>/<run>/<call>`                | `data.context`                                                       |
 | `call-reply`          | the reply's blocks                                                       | `gbench show <graph_id>/<run>/<call>`                | `data.response`                                                      |
@@ -82,6 +87,7 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | `experiment-decision` | the verdicts                                                             | `gbench show '@exp'`                                 | `data.verdicts`                                                      |
 | `experiment-peers`    | the peers' verdicts, blind by `--by`                                     | `gbench show '@exp' --by <peer>`                     | `data.verdicts`                                                      |
 | `lab-mode`            | a lab: its call, match, spend, files                                     | `gbench show lab:<name>`                             | `data`                                                               |
+| `lab-rebuilt`         | a lab opened from a call the hook did not see                            | `gbench show lab:<name>`                             | `data.note`, `data.capture`                                          |
 | `lab-rounds`          | a variant and its tries                                                  | `gbench show v:<variant>`                            | `data`                                                               |
 | `lab-round-call`      | a try's reply, usage and timing                                          | `gbench show v:<variant>/t:<n>`                      | `data`                                                               |
 | `lab-round-parent`    | what changed and why, its replies beside its parent's                    | `gbench show v:<variant> --brief`                    | `data`                                                               |
@@ -93,7 +99,7 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | `empty-state`         | no data (chrome)                                                         | —                                                    | —                                                                    |
 | `no-graph-yet`        | no graph attached: the project's graphs and the command that serves them | `gbench`                                             | `data`                                                               |
 | `start-command`       | the command that starts the project's server                             | `gbench`                                             | `next`                                                               |
-| `proxy-status`        | the capture state of each server                                         | `gbench doctor`                                      | `data.servers`                                                       |
+| `capture-status`      | the capture state of each server, and how to turn it on                  | `gbench doctor`                                      | `data.servers`                                                       |
 | `server-down-banner`  | no data (chrome)                                                         | —                                                    | —                                                                    |
 | `not-served-banner`   | no data (chrome)                                                         | —                                                    | —                                                                    |
 | `run-failed-banner`   | no data (chrome)                                                         | —                                                    | —                                                                    |

@@ -54,18 +54,26 @@
 	color: var(--wait);
 }
 
-/* The trace's rows, on the dev-tool frame's grid (lib/dev-tool). */
+/* The trace's rows, on the dev-tool frame's grid (lib/dev-tool): widths are fixed, node@step takes the rest, a cut cell
+   shows whole on hover or focus (lib/cell-overflow). */
 .calls-tool {
-	--dt-cols: 44px 80px 190px 68px minmax(0, 1fr) 104px 112px 84px 64px 104px
+	--dt-cols: 44px minmax(0, 1fr) 210px 84px 84px 150px 72px 64px 104px 128px
 		84px;
 }
-@media (max-width: 1099px) {
+@media (max-width: 1299px) {
 	.calls-tool {
-		--dt-cols: 44px 80px 190px 68px minmax(0, 1fr) 104px 112px 84px 64px 104px;
+		--dt-cols: 44px minmax(0, 1fr) 210px 84px 84px 150px 72px 64px 104px 128px;
 	}
 	.calls-cost {
 		display: none;
 	}
+}
+.calls-tool .dt-head > *,
+.calls-tool .calls-row > * {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .calls-count-link {
 	padding: 6px 8px 0;
@@ -144,4 +152,26 @@ b.calls-src {
 }
 .calls-kind.k-tool {
 	color: var(--written);
+}
+
+/* The stop column and the Calls bar's counts (field-019#D1, D2, D13). */
+.calls-stop.abnormal {
+	color: var(--err);
+	font-weight: 600;
+}
+.calls-stops {
+	font: 11.5px var(--mono);
+	color: var(--mute);
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.calls-capture-off {
+	margin: 8px 0 0;
+	padding: 6px 12px;
+	font: 12px var(--mono);
+	color: var(--wait);
+	border: 1px solid color-mix(in srgb, var(--wait) 45%, transparent);
+	border-radius: var(--r);
 }

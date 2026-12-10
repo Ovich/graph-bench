@@ -20,6 +20,7 @@ import {
 } from "../experiment";
 import { labScreenAddressOf } from "../lab";
 import { useBrowserHistory } from "../lib/browser-history";
+import { CellOverflow } from "../lib/cell-overflow";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
@@ -35,7 +36,11 @@ import { AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingGraphOf } from "./landing-graph";
 import { NoGraphYet } from "./no-graph-yet";
 import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
-import { serverCaptureWordsOf } from "./server-capture-words";
+import {
+	attachSourceWordsOf,
+	captureStatusWordsOf,
+	sendsStatusWordsOf,
+} from "./server-status-words";
 import { stateWords } from "./serving-state-words";
 import { useBenchConnection } from "./use-bench-connection";
 import { useLiveSeq } from "./use-live-seq";
@@ -103,6 +108,7 @@ export function AppShell() {
 				.join("/");
 	return (
 		<div className="app" data-testid="app-shell">
+			<CellOverflow />
 			<TopBar
 				state={lastState}
 				disconnected={disconnected}
@@ -415,6 +421,8 @@ export function Sidebar(props: {
 	onShow: (graphId: string) => void;
 }) {
 	const servers = props.state?.servers ?? [];
+	const sends = props.state?.instance.sends;
+	const sendsWords = sendsStatusWordsOf(sends);
 	return (
 		<nav className="sb" data-component="sidebar-servers">
 			<button
@@ -450,16 +458,23 @@ export function Sidebar(props: {
 					<div className="srv" data-component="server-row">
 						<span className={server.up ? "dot" : "dot off"} />
 						{server.url} · {server.language}
-						{serverCaptureWordsOf(server) && (
+						{captureStatusWordsOf(server) && (
 							<span
 								className="sst"
 								data-testid="server-capture"
-								data-component="proxy-status"
-								title={serverCaptureWordsOf(server)}
+								data-component="capture-status"
+								title={captureStatusWordsOf(server)}
 							>
-								{serverCaptureWordsOf(server)}
+								{captureStatusWordsOf(server)}
 							</span>
 						)}
+						<span
+							className="sst attach-source"
+							data-testid="server-attach-source"
+							data-component="attach-source"
+						>
+							{attachSourceWordsOf(server)}
+						</span>
 						{server.state && server.state !== "up" && (
 							<span className="sst" data-testid="server-state">
 								{stateWords(server.state, server.url)}
@@ -495,6 +510,17 @@ export function Sidebar(props: {
 					))}
 				</div>
 			))}
+			{sendsWords && (
+				<div
+					className="sbsends"
+					data-testid="sends-status"
+					data-component="sends-status"
+					title="lab sends use the bench's own key, read from the environment of the shell that started the bench"
+				>
+					<i className={sends?.available ? "dot" : "dot off"} />
+					{sendsWords}
+				</div>
+			)}
 			<div
 				className="sbstat"
 				data-testid="sources-line"

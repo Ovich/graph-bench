@@ -19,7 +19,9 @@ import { KindChips } from "../lib/kind-chips";
 import { localTimeOf } from "../lib/local-time";
 import { CallView } from "./call-view";
 import { callsCaptureNoteOf } from "./calls-capture-note";
+import { captureOffWordsOf } from "./capture-off-words";
 import { OutcomeTag } from "./outcome-tag";
+import { stopCellWordsOf, stopCountsWordsOf } from "./stop-words";
 import type { OpenedCall } from "./use-run-calls";
 import "./calls-tool.css";
 
@@ -103,20 +105,23 @@ export function CallsTool(props: {
 				context={`${address}/calls · ${traceRows.length} calls · ${modelCount} model · ${toolCount} tool${fromState ? " · from the run's state" : ""}`}
 				placeholder="filter calls: node, model, tool"
 				extra={
-					<KindChips
-						kinds={(["model", "tool"] as CallKindName[]).map((kind) => ({
-							kind,
-							count: kind === "model" ? modelCount : toolCount,
-						}))}
-						pressed={kinds}
-						onToggle={(kind) =>
-							setKinds((held) => {
-								const next = new Set(held);
-								if (!next.delete(kind)) next.add(kind);
-								return next;
-							})
-						}
-					/>
+					<>
+						<KindChips
+							kinds={(["model", "tool"] as CallKindName[]).map((kind) => ({
+								kind,
+								count: kind === "model" ? modelCount : toolCount,
+							}))}
+							pressed={kinds}
+							onToggle={(kind) =>
+								setKinds((held) => {
+									const next = new Set(held);
+									if (!next.delete(kind)) next.add(kind);
+									return next;
+								})
+							}
+						/>
+						<CallStops run={props.run} />
+					</>
 				}
 			>
 				{(filter) => {
@@ -140,6 +145,7 @@ export function CallsTool(props: {
 									</button>
 								</div>
 							)}
+							<CaptureOffNotice run={props.run} serverCapture={props.capture} />
 							{fromState && <OutsideRunNote graphId={props.run.graphId} />}
 							{props.run.readFromState && (
 								<ReadFromStateNote after={props.run.readFromState.after} />
@@ -223,21 +229,21 @@ export function CallsTool(props: {
 	);
 }
 
-/** The columns of the trace: caret, #, sent, node@step, kind, call, source, delivery, first token, time, in / out, cost. */
+/** The columns of the trace (prototype `call-row`): caret, #, node@step, model · effort, capture, streamed, stop, first token, time, in / out, cache read / written, cost. */
 function CallsHead() {
 	return (
 		<div className="dt-head" data-testid="calls-head">
 			<span />
 			<span>#</span>
-			<span>sent</span>
 			<span>node@step</span>
-			<span>kind</span>
-			<span>call</span>
-			<span>source</span>
-			<span>delivery</span>
+			<span>model · effort</span>
+			<span>capture</span>
+			<span>streamed</span>
+			<span title="the API's stop_reason: why the reply ended">stop</span>
 			<span className="r">first token</span>
 			<span className="r">time</span>
 			<span className="r">in / out</span>
+			<span className="r">cache read / written</span>
 			<span className="r calls-cost">cost</span>
 		</div>
 	);
@@ -321,6 +327,69 @@ function DeliveryCell(props: { row: CallRow }) {
 	);
 }
 
+const tokensOf = (tokens: number | null | undefined) =>
+	tokens == null ? "—" : tokens.toLocaleString();
+
+/** A model call's stop reason, flagged `⚠` when the answer says it ended abnormally (field-019#D13); `—` with no reply or for a tool. */
+function StopCell(props: { row: CallRow }) {
+	const { row } = props;
+	if (!isModelCall(row)) return <span className="f">—</span>;
+	const words = stopCellWordsOf(row);
+	if (words === "—")
+		return (
+			<span className="f" data-testid="call-stop">
+				—
+			</span>
+		);
+	return (
+		<span
+			className={row.stopAbnormal ? "calls-stop abnormal" : "calls-stop f"}
+			title={
+				row.stopAbnormal
+					? `the reply did not finish: ${row.stopReason}`
+					: "the reply finished"
+			}
+			data-testid="call-stop"
+		>
+			{words}
+		</span>
+	);
+}
+
+/** The run's stop reasons counted per node, in the Calls bar (prototype `call-stops`): served counts, none made here. */
+function CallStops(props: { run: RunDetail }) {
+	const words = stopCountsWordsOf(props.run);
+	if (!words) return null;
+	return (
+		<span
+			className="calls-stops"
+			data-component="call-stops"
+			data-testid="call-stops"
+			title="stop reasons over this run, per node; the same counts in gbench show"
+		>
+			stop: {words}
+		</span>
+	);
+}
+
+/** The notice above the trace when not every model call is exact (prototype `capture-off`, field-019#D3). */
+function CaptureOffNotice(props: {
+	run: RunDetail;
+	serverCapture: ServerCaptureState | undefined;
+}) {
+	const words = captureOffWordsOf(props.run.captureCounts, props.serverCapture);
+	if (!words) return null;
+	return (
+		<div
+			className="calls-capture-off"
+			data-component="capture-off"
+			data-testid="capture-off"
+		>
+			{words}
+		</div>
+	);
+}
+
 function CallsRow(props: {
 	row: CallRow;
 	open: boolean;
@@ -353,19 +422,29 @@ function CallsRow(props: {
 		>
 			<span className="dt-caret">{props.open ? "▾" : "▸"}</span>
 			<span className="f">{row.number ?? "—"}</span>
-			<span className="f">{fromState ? "—" : clockOf(row.sentAt)}</span>
-			<code className="calls-node">
+			<code
+				className="calls-node"
+				title={fromState ? undefined : `sent ${clockOf(row.sentAt)}`}
+			>
 				{pathOf(row)}@{row.step}
 			</code>
-			<span>
-				<span className={`calls-kind k-${row.kind}`}>{row.kind}</span>
-			</span>
 			<span className="calls-call">
-				<b>{model ? modelWordsOf(row) : (row.name ?? row.model ?? "—")}</b>
+				{model ? (
+					<>
+						<b>{modelWordsOf(row)}</b> ·{" "}
+						{row.effort ?? <span className="f">—</span>}
+					</>
+				) : (
+					<>
+						<span className="calls-kind k-tool">tool</span>{" "}
+						<b>{row.name ?? row.model ?? "—"}</b>
+					</>
+				)}
 				<RowTags row={row} />
 			</span>
 			<SourceCell row={row} />
 			<DeliveryCell row={row} />
+			<StopCell row={row} />
 			<span className="r" data-testid="call-first-token">
 				{model && row.streamed && row.firstTokenMs !== undefined
 					? `+${secondsOf(row.firstTokenMs, 2)}`
@@ -381,6 +460,11 @@ function CallsRow(props: {
 			<span className="r">
 				{model
 					? `${row.inputTokens?.toLocaleString() ?? "—"} / ${row.outputTokens?.toLocaleString() ?? "—"}`
+					: "—"}
+			</span>
+			<span className="r" title="cache read / cache written">
+				{model && !isLiveRow(row)
+					? `${tokensOf(row.read)} / ${tokensOf(row.written)}`
 					: "—"}
 			</span>
 			<span

@@ -13,6 +13,7 @@ import { dollarsOf } from "../lib/amount-words";
 import { useReadJson } from "../lib/use-read-json";
 import { CallOfLab } from "./call-of-lab";
 import { labFidelityOf } from "./lab-fidelity";
+import { LabNote } from "./lab-note";
 import { RoundPanel } from "./round-panel";
 import { RoundsTimeline } from "./rounds-timeline";
 import "./labs-screen.css";
@@ -153,11 +154,7 @@ function LabHead(props: {
 				{labStandingWordsOf(lab, props.openExperiment)} · spent{" "}
 				<span data-testid="lab-spent">{dollarsOf(lab.spent)}</span>
 			</span>
-			{lab.note && (
-				<div className="labnote" data-testid="lab-approximate">
-					{lab.note}
-				</div>
-			)}
+			<LabNote lab={lab} />
 			{lab.error && (
 				<div className="labfailed" data-testid="lab-failed">
 					the call failed: {lab.error}; no baseline until a send succeeds

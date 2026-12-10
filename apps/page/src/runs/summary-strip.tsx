@@ -1,5 +1,6 @@
 // The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
 import type { RunDetail } from "@graph-bench/contracts";
+import { notAllExactWordsOf, stopFlagWordsOf } from "../calls";
 import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
@@ -52,6 +53,8 @@ export function SummaryStrip(props: {
 	channelsChanged?: string[];
 }) {
 	const { run } = props;
+	const stopFlag = stopFlagWordsOf(run);
+	const notAllExact = notAllExactWordsOf(run.captureCounts);
 	const status =
 		run.threadStatus === "interrupted" ? "interrupted" : run.status;
 	return (
@@ -100,6 +103,30 @@ export function SummaryStrip(props: {
 				<i>calls</i>
 				<b data-testid="run-calls">{run.calls}</b>
 			</span>
+			{stopFlag && (
+				<span>
+					<i>stop</i>
+					<b
+						className="run-stop-flag"
+						data-testid="run-stop-flag"
+						title="calls whose reply did not end normally"
+					>
+						{stopFlag}
+					</b>
+				</span>
+			)}
+			{notAllExact && (
+				<span>
+					<i>calls</i>
+					<b
+						className="run-calls-exact"
+						data-testid="run-calls-exact"
+						title="calls recorded exact, of the run's model calls"
+					>
+						{notAllExact}
+					</b>
+				</span>
+			)}
 			<span>
 				<i>cost</i>
 				<b data-testid="run-cost">
