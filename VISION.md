@@ -32,12 +32,12 @@ A core workload, for any project: an agent builds a new LangGraph graph, and the
 
 Each item below is built when real use asks (rule 0), first for JOBAPP's cv-editor:
 
-- **Cases:** a case is a named input, reused all along, and nothing more: no schema, no import or export, no versions. N runs of a case is one command.
+- **Cases:** a case is a named input, reused all along, and nothing more: no schema, no import or export, no versions. It can simply be the input file a run used, its name the case label, so there is no case store. N runs of a case is one command.
 - **Labels:** runs carry labels: the case, and the graph's version (the commit, or a content hash or "dirty" marker for uncommitted edits). Counts and rates are shown per label.
-- **Grades:** the bench never grades. It stores the grade the agent attaches to a run or a try (pass or fail, or a score, with a one-line reason) and shows rates. Who grades is the agent's and the person's choice; the person owns the rubric, and with it what "better" means.
+- **Grades:** the bench never grades. It stores the grade the agent attaches to a call, a run or a try (pass or fail, or a score, with a one-line reason) and shows rates per node or label, since one run can route right and write wrong ("planner routing 9/10, headline writer 6/9"). A node reached only sometimes is rated over the runs that reached it ("6/9 reached"). Who grades is the agent's and the person's choice; the person owns the rubric, and with it what "better" means.
 - **Reloads:** a run that crossed a graph reload is marked and left out of rates.
 
-Outside an experiment the bench shows counts and rates per label side by side, with no verdict and no significance; a verdict stays inside an experiment, which also confirms a call-level win on the whole graph (see *Experiment* above). Downstream nodes are judged on a fixed upstream output, so a change upstream marks the downstream rates stale. Experiments start from a recorded call today, so a new graph's first run must be recorded.
+Outside an experiment the bench shows counts and rates per label side by side, two versions at a time (before and after one change), never many, with no verdict and no significance; a verdict stays inside an experiment, which also confirms a call-level win on the whole graph (see *Experiment* above). Downstream nodes are judged on a fixed upstream output, so a change upstream marks the downstream rates stale. Experiments start from a recorded call today, so a new graph's first run must be recorded.
 
 The section's participants follow each other live (principle 9).
 
