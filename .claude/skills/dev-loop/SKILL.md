@@ -15,6 +15,7 @@ The bench from live source on a git ref (`tools/dev-loop/`, `docs/dev-loop.md`).
 Doing the work in dev mode:
 
 - The work is done by **forks** of this session (Agent tool, `subagent_type: fork`), one per slice or fix, each in its own worktree on its own branch, with a PR to `main`. The session does not build itself; it stays light to decide, merge and talk.
+- Before a slice's build is sent, a fork writes its spec as an aiview `module` document: modules, an architecture diagram, sequence diagrams, interfaces as signatures, tests, and a stop rule if it cannot stay small. The person reads it; the build fork is sent only after that.
 - A slice with a screen follows its prototype (AGENTS.md rule 0c); a fork updates the prototype first if the design changes.
 - When a fork reports: merge its PR, rerun `bun run dev:loop`, tell the client to `--stop` once, and tell the person what changed with the page link.
 - Feedback from the person or the client goes to the next fork, or back to the same one, as a fix in the same loop. An npm release happens only when the person says a set is good.
