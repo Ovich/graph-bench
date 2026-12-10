@@ -1,7 +1,8 @@
 """graph-bench capture hook for Python, loaded by a .pth file (`import graph_bench_capture`) in the project's virtual environment.
 
-It records each model call this process makes (request and response bytes, tags from LangGraph's run context) as JSON lines
-in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; the lines are described in FORMAT.md next to this file's folder. It makes no network
+It records each model call this process makes inside a LangGraph run (request and response bytes, tags from the run
+context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; a call outside any graph run is let through untouched, and the
+file is made at the first graph call, so a process of the environment that never makes one writes nothing; the lines are described in FORMAT.md next to this file's folder. It makes no network
 call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on any error of its own
 lets the call through untouched (capture-hook#D1-D5, D25).
 
@@ -35,10 +36,30 @@ HTTP_LIBRARIES = ("httpx", "httpx2")
 _write_lock = threading.Lock()
 _counts = {"seen": 0, "captured": 0, "first_call_announced": False, "bypass_announced": False}
 # the capture's own state: unknown until GBENCH_CAPTURE_DIR is set, then on (a file to write) or off (CI, or a folder it cannot make)
-_capture = {"file": None, "started": False, "on": False}
+_capture = {"file": None, "started": False, "on": False, "file_started": False}
+# status lines from before the file starts wait here, then go first
+_waiting_status = []
 
 
 def _write_line(line):
+    _start_file()
+    _append(line)
+
+
+def _start_file():
+    if _capture["file_started"] or not _capture["file"]:
+        return
+    _capture["file_started"] = True
+    try:
+        _make_capture_folder(os.path.dirname(_capture["file"]))
+    except Exception:
+        pass
+    for line in _waiting_status:
+        _append(line)
+    del _waiting_status[:]
+
+
+def _append(line):
     try:
         line = {"t": int(time.time() * 1000), "pid": os.getpid(), **line}
         data = (json.dumps(line, default=str) + "\n").encode("utf-8")
@@ -53,7 +74,11 @@ def _write_line(line):
 
 
 def _write_status(phase, **fields):
-    _write_line({"type": "status", "phase": phase, **fields})
+    line = {"type": "status", "phase": phase, **fields}
+    if _capture["file_started"]:
+        _append(line)
+    elif len(_waiting_status) < 20:
+        _waiting_status.append({"t": int(time.time() * 1000), "pid": os.getpid(), **line})
 
 
 def _capture_is_on():
@@ -66,11 +91,10 @@ def _capture_is_on():
     _capture["started"] = True
     try:
         _capture["file"] = os.path.join(capture_dir, f"{os.getpid()}.jsonl")
-        _make_capture_folder(capture_dir)
         if os.environ.get("CI"):
             _write_status("load", inactive="CI", cwd=os.getcwd())
             return False
-        atexit.register(lambda: _write_status("exit", calls=_counts["captured"]))
+        atexit.register(lambda: _capture["file_started"] and _write_status("exit", calls=_counts["captured"]))
         _write_status("load", runtime="python " + sys.version.split()[0], cwd=os.getcwd(), argv=sys.argv[:2])
         _capture["on"] = True
     except Exception as error:
@@ -129,10 +153,15 @@ def _b64(data):
     return base64.b64encode(data).decode()
 
 
+def _inside_graph_run(tags):
+    """A call inside a LangGraph run: its config names the node or the task (a call outside any run carries none)."""
+    return bool(tags.get("node") or tags.get("task_id") or tags.get("thread_id") or tags.get("run_id"))
+
+
 class CallRecord:
     """One model call's lines: start, request_body, response, chunk..., done. Each is written as soon as it is known."""
 
-    def __init__(self, layer, request):
+    def __init__(self, layer, request, tags):
         _counts["seen"] += 1
         self.id = f"{os.getpid()}-{_counts['seen']}"
         self.finished = False
@@ -154,7 +183,7 @@ class CallRecord:
                 "path": request.url.path,
                 "request_headers": request_headers,
                 "retry": retry,
-                **_langgraph_tags(),
+                **tags,
             }
         )
         try:
@@ -236,7 +265,9 @@ def _patch_transports(httpx):
     def start_record(request):
         try:
             if _is_model_call(request.url.host, request.url.path) and _capture_is_on() and _recording():
-                return CallRecord(httpx.__name__, request)
+                tags = _langgraph_tags()
+                if _inside_graph_run(tags):
+                    return CallRecord(httpx.__name__, request, tags)
         except Exception as error:
             _write_status("hook_error", error=repr(error))
         return None
@@ -313,9 +344,11 @@ def _audit(event, args):
             and not _counts["bypass_announced"]
             and re.match(rb"(POST|PUT) \S*/v1/messages[ ?]", args[1][:300])
             and _capture_is_on()
+            and _inside_graph_run(_langgraph_tags())
         ):
             _counts["bypass_announced"] = True
-            _write_status("bypass", reason="model call through http.client, not captured")
+            # a graph's call: the file starts for it
+            _write_line({"type": "status", "phase": "bypass", "reason": "model call through http.client, not captured"})
     except Exception:
         pass
 

@@ -1,6 +1,8 @@
 // graph-bench capture hook for Node, loaded with NODE_OPTIONS=--import "file:///<path>/capture.mjs".
-// It records each model call this process makes (request and response bytes, tags from LangGraph's run context) as
-// JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; the lines are described in FORMAT.md next to this file's folder.
+// It records each model call this process makes inside a LangGraph run (request and response bytes, tags from the run
+// context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; the lines are described in FORMAT.md next to this file's
+// folder. NODE_OPTIONS reaches every Node process of the shell, so a call outside any graph run is let through untouched
+// and the file is made at the first graph call: a process that never makes one (a dev server, a watcher) writes nothing.
 // It makes no network call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on
 // any error of its own lets the call through untouched (capture-hook#D1-D5, D25).
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -31,8 +33,11 @@ let callsCaptured = 0;
 let firstCallAnnounced = false;
 let bypassAnnounced = false;
 let insideOwnDispatch = false;
+// the file starts at the first kept call; status lines from before it wait here, then go first
+let fileStarted = false;
+const waitingStatus = [];
 
-function writeLine(line) {
+function append(line) {
 	try {
 		appendFileSync(
 			CAPTURE_FILE,
@@ -40,8 +45,29 @@ function writeLine(line) {
 		);
 	} catch {}
 }
-const writeStatus = (phase, fields = {}) =>
-	writeLine({ type: "status", phase, ...fields });
+function startFile() {
+	if (fileStarted) return;
+	fileStarted = true;
+	try {
+		// Windows gets no mode: the folder keeps the ACL it inherits (a mode there can leave the folder's own user locked out)
+		mkdirSync(
+			CAPTURE_DIR,
+			process.platform === "win32"
+				? { recursive: true }
+				: { recursive: true, mode: 0o700 },
+		);
+	} catch {}
+	for (const line of waitingStatus.splice(0)) append(line);
+}
+function writeLine(line) {
+	startFile();
+	append(line);
+}
+function writeStatus(phase, fields = {}) {
+	const line = { type: "status", phase, ...fields };
+	if (fileStarted) append(line);
+	else if (waitingStatus.length < 20) waitingStatus.push(line);
+}
 
 /** Host and path of a model API call: api.anthropic.com, or any host whose path ends in /v1/messages. */
 function isModelCall(host, path) {
@@ -102,9 +128,13 @@ function langGraphTags() {
 	}
 }
 
+/** A call inside a LangGraph run: its config names the node or the task (a call outside any run carries none). */
+const insideGraphRun = (tags) =>
+	Boolean(tags.node || tags.task_id || tags.thread_id || tags.run_id);
+
 /** One model call's lines: start, request_body, response, chunk..., done. Each is written as soon as it is known. */
 class CallRecord {
-	constructor(layer, method, origin, path, headerPairs) {
+	constructor(layer, method, origin, path, headerPairs, tags) {
 		this.id = `${process.pid}-${++callsSeen}`;
 		this.bodyParts = undefined;
 		this.finished = false;
@@ -122,7 +152,7 @@ class CallRecord {
 			path,
 			request_headers: requestHeaders,
 			retry: Number(requestHeaders["x-stainless-retry-count"]) || 0,
-			...langGraphTags(),
+			...tags,
 		});
 	}
 	requestBody(bytes) {
@@ -209,6 +239,8 @@ function patchDispatch(dispatcher) {
 			);
 			if (!isModelCall(host.split(":")[0], path) || !recording())
 				return originalDispatch(options, handler);
+			const tags = langGraphTags();
+			if (!insideGraphRun(tags)) return originalDispatch(options, handler);
 			const store = fetchSeenByDispatcher.getStore();
 			if (store) store.seen = true;
 			const record = new CallRecord(
@@ -217,6 +249,7 @@ function patchDispatch(dispatcher) {
 				host,
 				path,
 				headerPairsOf(options.headers),
+				tags,
 			);
 			const sentBytes = bytesOf(options.body);
 			let forwarded = options;
@@ -261,6 +294,7 @@ function patchDispatch(dispatcher) {
 function wrapFetch(originalFetch) {
 	return function fetch(input, init) {
 		const store = { seen: false };
+		const tags = langGraphTags(); // read in the caller's context, before the call goes on
 		const pending = fetchSeenByDispatcher.run(store, () =>
 			originalFetch.call(this, input, init),
 		);
@@ -270,6 +304,7 @@ function wrapFetch(originalFetch) {
 				if (
 					store.seen ||
 					!isModelCall(url.hostname, url.pathname) ||
+					!insideGraphRun(tags) ||
 					!recording()
 				)
 					return response;
@@ -279,6 +314,7 @@ function wrapFetch(originalFetch) {
 					url.host,
 					url.pathname,
 					headerPairsOf(init?.headers ?? input?.headers),
+					tags,
 				);
 				const sentBytes =
 					bytesOf(init?.body) ??
@@ -316,9 +352,9 @@ function install() {
 		globalThis.fetch = wrapFetch(globalThis.fetch);
 	// bypass: a model call that no layer above sees
 	const announceBypass = (reason, fields) => {
-		if (bypassAnnounced) return;
+		if (bypassAnnounced || !insideGraphRun(langGraphTags())) return;
 		bypassAnnounced = true;
-		writeStatus("bypass", { reason, ...fields });
+		writeLine({ type: "status", phase: "bypass", reason, ...fields }); // a graph's call: the file starts for it
 	};
 	diagnosticsChannel.subscribe("http.client.request.start", ({ request }) => {
 		try {
@@ -342,7 +378,9 @@ function install() {
 				);
 		} catch {}
 	});
-	process.on("exit", () => writeStatus("exit", { calls: callsCaptured }));
+	process.on("exit", () => {
+		if (fileStarted) writeStatus("exit", { calls: callsCaptured });
+	});
 	writeStatus("load", {
 		runtime: `node ${process.version}`,
 		cwd: process.cwd(),
@@ -352,13 +390,6 @@ function install() {
 
 if (CAPTURE_FILE) {
 	try {
-		// Windows gets no mode: the folder keeps the ACL it inherits (a mode there can leave the folder's own user locked out)
-		mkdirSync(
-			CAPTURE_DIR,
-			process.platform === "win32"
-				? { recursive: true }
-				: { recursive: true, mode: 0o700 },
-		);
 		if (process.env.CI)
 			writeStatus("load", { inactive: "CI", cwd: process.cwd() });
 		else install();

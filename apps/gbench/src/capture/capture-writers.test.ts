@@ -1,5 +1,5 @@
 // A capture writer is named the attached server when it is the process listening on the server's port, or in its tree;
-// any other is "probably left from an earlier start". The system probe is replaced by a fake process table.
+// any other is named by its command line, never guessed at. The system probe is replaced by a fake process table.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,12 +7,18 @@ import { join } from "node:path";
 import {
 	livePidsIn,
 	type ProcessProbe,
+	shortCommand,
 	writersOf,
 	writerWords,
 } from "./capture-writers";
 
-// A CLI (100) starts a watcher (200), which starts the server (300) listening on 2024; 900 is an old server's leftover.
+// A CLI (100) starts a watcher (200), which starts the server (300) listening on 2024; 900 is another program of the
+// project the hook reached through NODE_OPTIONS (JOBAPP's case: a `tsx watch` API dev server).
+const TSX_WATCH =
+	'"C:\\Program Files\\nodejs\\node.exe" C:\\app\\node_modules\\tsx\\dist\\cli.mjs watch --import file:///C:/app/capture.mjs src/server.ts';
 const probe: ProcessProbe = {
+	commandLines: (pids) =>
+		new Map(pids.filter((pid) => pid === 900).map((pid) => [pid, TSX_WATCH])),
 	listeningPid: (port) => (port === 2024 ? 300 : null),
 	parents: () =>
 		new Map([
@@ -23,7 +29,7 @@ const probe: ProcessProbe = {
 		]),
 };
 
-test("the listening server and its whole tree are the attached server; another writer is left from an earlier start", () => {
+test("the listening server and its whole tree are the attached server; another writer is named by its command", () => {
 	const writers = writersOf(
 		[100, 200, 300, 900],
 		["http://127.0.0.1:2024"],
@@ -33,20 +39,22 @@ test("the listening server and its whole tree are the attached server; another w
 		"pid 100: the attached server at http://127.0.0.1:2024",
 		"pid 200: the attached server at http://127.0.0.1:2024",
 		"pid 300: the attached server at http://127.0.0.1:2024",
-		"pid 900: not the attached server: probably left from an earlier start",
+		"pid 900: tsx watch server.ts (not the attached server)",
 	]);
 });
 
 test("a server off this machine is never matched, and no process table is read without a local listener", () => {
 	let tableRead = false;
 	const writers = writersOf([300], ["https://agents.example.com"], {
+		commandLines: () => new Map(),
 		listeningPid: () => 300,
 		parents: () => {
 			tableRead = true;
 			return new Map();
 		},
 	});
-	expect(writers).toEqual([{ pid: 300, server: null }]);
+	expect(writers).toEqual([{ pid: 300, server: null, command: null }]);
+	expect(writers.map(writerWords)).toEqual(["pid 300: not the attached server"]);
 	expect(tableRead).toBe(false);
 });
 
@@ -57,4 +65,18 @@ test("only live pids with a capture file are writers", () => {
 		writeFileSync(join(folder, name), "");
 	expect(livePidsIn(folder, (pid) => pid === 22)).toEqual([22]);
 	expect(livePidsIn(join(folder, "missing"))).toEqual([]);
+});
+
+test("a command line reads as its program and first words: interpreter, options and their values left out", () => {
+	expect(shortCommand(TSX_WATCH)).toBe("tsx watch server.ts");
+	expect(
+		shortCommand(
+			"node /home/a/proj/node_modules/@langchain/langgraph-cli/dist/cli.js dev --port 2024 --no-browser extra",
+		),
+	).toBe("@langchain/langgraph-cli dev extra");
+	expect(shortCommand("python -m uvicorn app:main --reload")).toBe(
+		"python uvicorn app:main",
+	);
+	expect(shortCommand("bun test src/x.test.ts")).toBe("bun test x.test.ts");
+	expect(shortCommand("")).toBe("");
 });
