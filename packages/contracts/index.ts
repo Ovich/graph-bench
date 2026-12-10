@@ -104,7 +104,12 @@ export interface InstanceState {
 	langgraphConfig: LanggraphConfigState | null;
 	/** The Agent Servers attached, each with its graphs. */
 	servers: AgentServerState[];
-	instance: { port: number; startedAt: string; version: string; sends?: LabSends };
+	instance: {
+		port: number;
+		startedAt: string;
+		version: string;
+		sends?: LabSends;
+	};
 	/** The newest runs, newest first. */
 	runs: RunSummary[];
 	/** The newest Activity rows, oldest first. */
