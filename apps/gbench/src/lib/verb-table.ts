@@ -57,7 +57,7 @@ const verbTable: VerbEntry[] = [
 		verb: "",
 		exits: [EXIT.done, EXIT.failed, EXIT.serverUnreachable],
 		usage:
-			"gbench [<url>] [--stop] [--version|-v]    start or join this folder's instance; print a fresh link to the page; attach <url>, brief; --version prints gbench's version",
+			"gbench [<url>] [--stop] [--version|-v]    start or join this folder's instance; print the page's address (http://localhost:<port>/); attach <url>, brief; --version prints gbench's version",
 		flags: { stop: "switch", version: "switch" },
 	},
 	{

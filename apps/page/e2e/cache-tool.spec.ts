@@ -32,9 +32,9 @@ test("research_js run twice: the first names its double write, the second's call
 	try {
 		expect(gbench("attach", url as string).exit).toBe(0);
 		const opened = JSON.parse(gbench("--json").out) as {
-			data: { link: string };
+			data: { url: string };
 		};
-		await page.goto(opened.data.link);
+		await page.goto(opened.data.url);
 		await page.getByTestId("sidebar-graph-research_js").click();
 		await page.getByTestId("tool-tab-cache").click();
 

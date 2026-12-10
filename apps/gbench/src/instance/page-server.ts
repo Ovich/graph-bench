@@ -1,5 +1,6 @@
-// The instance's server (grounding#D9, #D12, #D20): the embedded page behind a one-time link and its session,
-// the read API and its live feed (see-graph#D25), and the CLI's own routes behind the instance's secret. 127.0.0.1 only.
+// The instance's server (grounding#D9, #D12): the embedded page at a plain `http://localhost:<port>/` and every deep path,
+// the read API and its live feed (see-graph#D25), and the CLI's own routes behind the instance's secret. 127.0.0.1 only;
+// no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool).
 import {
 	type InstancePing,
 	VERB_NAMES,
@@ -7,12 +8,10 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
-import linkUsedHtml from "@graph-bench/page/src/shell/link-used.html";
 import { Discovery } from "../discovery";
 import { Lab } from "../lab";
 import { Recording } from "../recording";
 import { GBENCH_VERSION } from "../version";
-import { LINK_LIFETIME_MS, SESSION_COOKIE } from "./consts";
 import { answerVerb } from "./control-api";
 import type { InstanceLifetime } from "./lifetime";
 import {
@@ -57,109 +56,36 @@ export interface PageServerOptions {
 	onStopAsked: () => void;
 }
 
-const randomToken = () =>
-	Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url");
-
 export function servePage(options: PageServerOptions) {
 	const { folder, port, secret } = options;
 	const { records } = options.verbContext;
 	const startedAt = new Date().toISOString();
-	/** One-time tokens, each to its expiry; a session lives as long as this process (a restart resumes none). */
-	const unusedTokens = new Map<string, number>();
-	const sessions = new Set<string>();
-	// The bundles are routed under paths no one can guess, and proxied to `/` only with a session.
-	const pagePath = `/__page-${randomToken()}`;
-	const linkUsedPath = `/__link-used-${randomToken()}`;
-	const origin = `http://127.0.0.1:${port}`;
-
-	const hostIsOurs = (request: Request) => {
-		const host = request.headers.get("host");
-		return host === `127.0.0.1:${port}` || host === `localhost:${port}`;
-	};
-	const hasSession = (request: Request) => {
-		// The browser sends every cookie set on 127.0.0.1, other ports' included: ours may come after any of them.
-		const session = (request.headers.get("cookie") ?? "")
-			.split(";")
-			.map((pair) => pair.trim())
-			.find((pair) => pair.startsWith(`${SESSION_COOKIE}=`))
-			?.slice(SESSION_COOKIE.length + 1);
-		return session !== undefined && sessions.has(session);
-	};
 	const fromSecretHolder = (request: Request) =>
 		request.headers.get("authorization") === `Bearer ${secret}`;
-	const bundled = async (path: string, status: number) => {
-		const response = await fetch(`${origin}${path}`);
-		return new Response(response.body, {
-			status,
-			headers: { "content-type": "text/html;charset=utf-8" },
-		});
-	};
-	const refusedHost = () =>
-		new Response("refused: unknown Host", { status: 403 });
-
 	const instance = {
 		port,
 		startedAt,
 		version: GBENCH_VERSION,
 		sends: Lab.sendsOf(),
 	};
-	/** A read API route: our Host and a page session, else refused. */
+	/** A read API route: open to the page, nothing to check (rule 0d). */
 	const forPage =
 		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
-		(request: R) => {
-			if (!hostIsOurs(request)) return refusedHost();
-			if (!hasSession(request))
-				return new Response("no session", { status: 401 });
-			return answer(request);
-		};
-
-	/** The page's one write (experiments#D23): our Host, our Origin, a page session; no CORS. */
-	const forPageWrite =
-		(answer: (request: Request) => Response) => (request: Request) => {
-			const from = request.headers.get("origin");
-			if (from !== origin && from !== `http://localhost:${port}`)
-				return new Response("refused: unknown Origin", { status: 403 });
-			return forPage(answer)(request);
-		};
+		(request: R) =>
+			answer(request);
+	/** The page's writes (experiments#D23, recording#D1): plain POSTs, no CORS. */
+	const forPageWrite = forPage;
 
 	return Bun.serve({
 		hostname: "127.0.0.1",
 		port,
 		development: false,
 		routes: {
-			[pagePath]: pageHtml,
-			[linkUsedPath]: linkUsedHtml,
-			"/": (request) => {
-				if (!hostIsOurs(request)) return refusedHost();
-				const token = new URL(request.url).searchParams.get("t");
-				// large-state#D13: only a browser page load spends the token; a HEAD or a GET without
-				// `Accept: text/html` (a link checker, a curl) is told so and leaves the link unspent.
-				if (token !== null && !isBrowserPageLoad(request))
-					return new Response(
-						request.method === "HEAD"
-							? null
-							: "a graph-bench page link: open it in a browser\n",
-						{ status: 200, headers: { "content-type": "text/plain" } },
-					);
-				if (token !== null) {
-					const expiry = unusedTokens.get(token);
-					unusedTokens.delete(token);
-					if (expiry === undefined || expiry < Date.now())
-						return bundled(linkUsedPath, 401);
-					const session = randomToken();
-					sessions.add(session);
-					return new Response(null, {
-						status: 302,
-						headers: {
-							location: "/",
-							"set-cookie": `${SESSION_COOKIE}=${session}; HttpOnly; SameSite=Strict; Path=/`,
-						},
-					});
-				}
-				return hasSession(request)
-					? bundled(pagePath, 200)
-					: bundled(linkUsedPath, 401);
-			},
+			// The page at `/` and at every deep path; unknown API and instance routes stay 404 below.
+			"/": pageHtml,
+			"/*": pageHtml,
+			"/api/*": () => new Response("not found", { status: 404 }),
+			"/_instance/*": () => new Response("not found", { status: 404 }),
 			"/api/state": forPage(() =>
 				Response.json(
 					stateOf({
@@ -300,15 +226,6 @@ export function servePage(options: PageServerOptions) {
 				};
 				return Response.json(ping);
 			},
-			"/_instance/link": {
-				POST: (request) => {
-					if (!fromSecretHolder(request))
-						return new Response(null, { status: 401 });
-					const token = randomToken();
-					unusedTokens.set(token, Date.now() + LINK_LIFETIME_MS);
-					return Response.json({ link: `${origin}/?t=${token}` });
-				},
-			},
 			"/_instance/verb/:verb": {
 				POST: async (
 					request: Bun.BunRequest<string>,
@@ -343,18 +260,8 @@ export function servePage(options: PageServerOptions) {
 				},
 			},
 		},
-		fetch(request) {
-			return hostIsOurs(request)
-				? new Response("not found", { status: 404 })
-				: refusedHost();
+		fetch() {
+			return new Response("not found", { status: 404 });
 		},
 	});
-}
-
-/** large-state#D13: a GET asking for HTML, as a browser's page load does. */
-function isBrowserPageLoad(request: Request): boolean {
-	return (
-		request.method === "GET" &&
-		(request.headers.get("accept") ?? "").includes("text/html")
-	);
 }

@@ -5,11 +5,11 @@
 //                                [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text "<text>" --within <s>]
 //                                [--frames <s>] [--scheme light|dark] [--width <px>] [--titles "<css>"] [--shot-sel "<css>"]
 //                                [--clip <file>]
-// The paired walk's page: opened once from the link and held open across the walk's steps, so following,
+// The paired walk's page: opened once from the page address and held open across the walk's steps, so following,
 // marks and "view held · f to follow" are judged on a page never reloaded (a reload is the skeptic's move).
 // open  runs in the background and stays up: one Chromium of its own (persistent profile under <dir>, a CDP port,
 //       headed with HEADED=1; never 9222, the watched browser's port, which other sessions share: refused), the
-//       link opened once; writes <dir>/held.json {pid, cdp, url} and appends each console error, page error
+//       address opened once; writes <dir>/held.json {pid, cdp, url} and appends each console error, page error
 //       and failed request to <dir>/held-console.jsonl, and each write the page makes (any request but GET and HEAD:
 //       sprint 6's Pause and Continue are the page's only ones) to <dir>/held-writes.jsonl {at, method, url, status}.
 //       Exits by itself after --hold-min minutes (default 90)

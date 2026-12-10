@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // frame-shots.mjs <url> <outdir> [--label app] [--widths 1600,1280,900] [--height 900]
 //                 [--themes light,dark] [--theme-attr] [--story "<title>" --step <n>] [--key <key>] [--wait-text "<text>"]
-// Opens <url> once (a one-time link is spent here), then for each theme and width:
+// Opens <url> (the bench's plain page address) once, then for each theme and width:
 // a screenshot <label>-<theme>-<width>.png, horizontal overflow, and per theme the
 // resolved design tokens, the body type and the fonts loaded. Ends with the console
 // errors, page errors and failed requests seen. One JSON line per result on stdout.

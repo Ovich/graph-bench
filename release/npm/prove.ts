@@ -25,7 +25,7 @@ interface GbenchCheck {
 	args: string[];
 	exits: number[];
 	prints: string;
-	/** After it, the page link it printed answers 200 (`page`), or nothing answers on that port (`gone`). */
+	/** After it, the page address it printed answers 200 (`page`), or nothing answers on that port (`gone`). */
 	thenPage?: "page" | "gone";
 }
 
@@ -39,7 +39,7 @@ const gbenchChecks: GbenchCheck[] = [
 	{
 		args: [],
 		exits: [0],
-		prints: "^page http://127\\.0\\.0\\.1:[0-9]+/",
+		prints: "^page http://localhost:[0-9]+/",
 		thenPage: "page",
 	},
 	// 5: no Agent Server answers beside the scratch project, doctor's documented exit for it
@@ -51,7 +51,7 @@ const gbenchChecks: GbenchCheck[] = [
 	{ args: ["--stop"], exits: [0], prints: "^stopped", thenPage: "gone" },
 ];
 
-const pageLinkPattern = /http:\/\/127\.0\.0\.1:[0-9]+\/\S*/;
+const pageLinkPattern = /http:\/\/(localhost|127\.0\.0\.1):[0-9]+\/\S*/;
 
 function tarballsFor(target: Target): string[] {
 	const tarballs = [
@@ -80,16 +80,11 @@ function lineOf(check: GbenchCheck): string {
 }
 
 /**
- * Node source printing what the page link answers once its token is exchanged for a session (the 302's cookie, then
- * `/`), or `none` when nothing listens; run by `node -e` here and in the container alike.
+ * Node source printing what the page's plain address answers (index#1242 A: no token, no session), or `none` when
+ * nothing listens; run by `node -e` here and in the container alike.
  */
-const pageStatusScript = `const link = new URL(process.argv[1]);
-const timeout = () => AbortSignal.timeout(5000);
-fetch(link, { redirect: "manual", signal: timeout() })
-	.then((exchange) => exchange.status !== 302 ? exchange.status
-		: fetch(new URL("/", link), { headers: { cookie: (exchange.headers.get("set-cookie") ?? "").split(";")[0] }, signal: timeout() })
-			.then((page) => page.status))
-	.then((status) => console.log(status), () => console.log("none"));`;
+const pageStatusScript = `fetch(new URL(process.argv[1]), { signal: AbortSignal.timeout(5000) })
+	.then((page) => console.log(page.status), () => console.log("none"));`;
 
 function pageStatus(link: string): string {
 	return Bun.spawnSync(["node", "-e", pageStatusScript, link], {

@@ -208,7 +208,7 @@ const gbench = (...args: string[]) => {
 	return { exit: ran.status, said: ran.stdout + ran.stderr, out: ran.stdout };
 };
 const linkOf = () =>
-	(JSON.parse(gbench("--json").out) as { data: { link: string } }).data.link;
+	(JSON.parse(gbench("--json").out) as { data: { url: string } }).data.url;
 
 /** What this page shows now: every `data-component` it carries. */
 const namesOn = (page: Page) =>

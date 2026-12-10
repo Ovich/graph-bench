@@ -1,4 +1,4 @@
-// The page's one write (experiments#D23): Pause and Continue behind the page session, our Host and our Origin.
+// The page's Pause and Continue (experiments#D23): plain POSTs, no session, Host or Origin check (index#1242 A, rule 0d).
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,23 +28,10 @@ const server = servePage({
 });
 afterAll(() => server.stop(true));
 
-async function session(): Promise<string> {
-	const minted = await fetch(`${origin}/_instance/link`, {
-		method: "POST",
-		headers: { authorization: `Bearer ${secret}` },
-	});
-	const { link } = (await minted.json()) as { link: string };
-	const opened = await fetch(link, {
-		redirect: "manual",
-		headers: { accept: "text/html" },
-	});
-	return opened.headers.get("set-cookie")?.split(";")[0] ?? "";
-}
-
 const press = (path: string, headers: Record<string, string>) =>
 	fetch(`${origin}/api/experiment/${path}`, { method: "POST", headers });
 
-test("Pause sets the flag only with a session from our own origin; Continue lifts it", async () => {
+test("Pause sets the flag with a plain POST; Continue lifts it", async () => {
 	const id = records.experiments.open({
 		question: "q",
 		mandate: {
@@ -56,15 +43,9 @@ test("Pause sets the flag only with a session from our own origin; Continue lift
 			peers: [],
 		},
 	});
-	const cookie = await session();
-	expect((await press("pause", { cookie })).status).toBe(403);
-	expect(
-		(await press("pause", { cookie, origin: "http://evil.example" })).status,
-	).toBe(403);
-	expect((await press("pause", { origin })).status).toBe(401);
 	expect(records.experiments.get(id)?.paused).toBe(false);
-	expect((await press("pause", { cookie, origin })).status).toBe(200);
+	expect((await press("pause", {})).status).toBe(200);
 	expect(records.experiments.get(id)?.paused).toBe(true);
-	expect((await press("continue", { cookie, origin })).status).toBe(200);
+	expect((await press("continue", {})).status).toBe(200);
 	expect(records.experiments.get(id)?.paused).toBe(false);
 });

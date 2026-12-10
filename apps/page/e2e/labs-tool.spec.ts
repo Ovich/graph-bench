@@ -70,9 +70,9 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		expect(sent.exit, sent.out + sent.err).toBe(0);
 
 		const link = JSON.parse(gbench("--json").out) as {
-			data: { link: string };
+			data: { url: string };
 		};
-		await page.goto(link.data.link);
+		await page.goto(link.data.url);
 		await expect(page.getByTestId("experiments-count")).toHaveText("0");
 		await page.getByTestId("experiments-entry").click();
 		await expect(page.getByTestId("experiment-picker")).toContainText("warm");

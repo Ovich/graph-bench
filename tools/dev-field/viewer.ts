@@ -51,16 +51,11 @@ const startedAt = new Date().toISOString();
 const clock = () => new Date();
 // What the experiment readers are given: our snapshot's records, and no key (nothing is sent from here).
 const context = { folder: sourceFolder, clock, authHeader: undefined, records };
-const hostIsOurs = (request: Request) =>
-	[`127.0.0.1:${port}`, `localhost:${port}`].includes(
-		request.headers.get("host") ?? "",
-	);
+// No Host check (rule 0d: a local tool).
 const get =
 	<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
 	(request: R) =>
-		hostIsOurs(request)
-			? answer(request)
-			: new Response("refused: unknown Host", { status: 403 });
+		answer(request);
 type Req = Bun.BunRequest<string>;
 
 const server = Bun.serve({

@@ -26,7 +26,7 @@ import { GBENCH_VERSION } from "./version";
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
 const INPUT_ALIASES = ["@example", "@last"];
 
-/** The bare verb (see-graph#D23): start or join, print the link, then the instance's brief, attaching `serverUrl` if given. */
+/** The bare verb (see-graph#D23): start or join, print the page's address, then the instance's brief, attaching `serverUrl` if given. */
 async function startOrJoinAnswer(
 	folder: string,
 	address: string,
@@ -45,7 +45,7 @@ async function startOrJoinAnswer(
 	const lines = [
 		...(instance.restarted ? [instance.restarted] : []),
 		...(instance.portMoved ? [instance.portMoved] : []),
-		`page ${instance.link}${instance.started ? "" : " (joined)"}`,
+		`page ${instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
 		brief.text,
 	];
@@ -55,7 +55,7 @@ async function startOrJoinAnswer(
 		text: lines.join("\n"),
 		data: {
 			port: instance.port,
-			link: instance.link,
+			url: instance.url,
 			started: instance.started,
 			brief: brief.data,
 		},

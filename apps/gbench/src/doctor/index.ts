@@ -1,5 +1,5 @@
 // `gbench doctor` (plan D24, D40, D32): one line per server the records know, checked live by doctor itself, the
-// instance's own state beside it when they differ, the auth line, and the instance. Starts nothing, mints no link.
+// instance's own state beside it when they differ, the auth line, and the instance. Starts nothing.
 import type { LabSends } from "@graph-bench/contracts";
 import {
 	AgentServer,

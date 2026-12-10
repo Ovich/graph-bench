@@ -29,9 +29,9 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 	try {
 		expect(gbench("attach", url as string).exit).toBe(0);
 		const opened = JSON.parse(gbench("--json").out) as {
-			data: { link: string };
+			data: { url: string };
 		};
-		await page.goto(opened.data.link);
+		await page.goto(opened.data.url);
 		await page.getByTestId("sidebar-graph-research_js").click();
 		await page.getByTestId("tool-tab-calls").click();
 

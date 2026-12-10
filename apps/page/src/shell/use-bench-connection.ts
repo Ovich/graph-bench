@@ -7,7 +7,7 @@ import {
 	pollInstanceState,
 } from "./bench-connection";
 
-/** Polls `GET /api/state` every 2 s and at each live seq; a 401 (a restarted instance) reloads, and the instance serves the link-used page. */
+/** Polls `GET /api/state` every 2 s and at each live seq; the page is plain, so a restarted instance simply answers again. */
 export function useBenchConnection(liveSeq: number): BenchConnection {
 	const [connection, setConnection] = useState(initialConnection);
 	const poll = useRef<() => void>(() => undefined);
@@ -21,10 +21,6 @@ export function useBenchConnection(liveSeq: number): BenchConnection {
 			const outcome = await pollInstanceState();
 			inFlight = false;
 			if (stopped) return;
-			if (outcome.kind === "session-ended") {
-				location.reload();
-				return;
-			}
 			setConnection((previous) => connectionAfter(previous, outcome));
 		};
 		poll.current = pollOnce;

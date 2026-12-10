@@ -18,7 +18,6 @@ import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { Records, RecordsTooNew } from "../records";
 import { GBENCH_VERSION } from "../version";
-import { removeRecordedFiles } from "./recorded-files";
 import {
 	endUnansweringInstance,
 	joinedWhenAnswers,
@@ -48,6 +47,7 @@ import {
 import { compareVersions, InstanceTooNew } from "./instance-version";
 import { Lifetime } from "./lifetime";
 import { servePage } from "./page-server";
+import { removeRecordedFiles } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
 
 /** The hidden verb the detached child runs. */
@@ -75,20 +75,9 @@ async function pingOf(record: InstanceRecord): Promise<InstancePing | null> {
 	}
 }
 
-async function mintLink(record: InstanceRecord): Promise<string> {
-	const response = await fetch(
-		`http://127.0.0.1:${record.port}/_instance/link`,
-		{
-			method: "POST",
-			headers: { authorization: `Bearer ${record.secret}` },
-			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
-		},
-	);
-	if (!response.ok)
-		throw new Error(
-			`the instance on port ${record.port} refused a new link (${response.status}): run gbench --stop, then gbench`,
-		);
-	return ((await response.json()) as { link: string }).link;
+/** The bench's page: a plain, stable address, the same on every start unless its port was held (index#1242 A). */
+export function pageUrlOf(record: Pick<InstanceRecord, "port">): string {
+	return `http://localhost:${record.port}/`;
 }
 
 /** The command that runs this program again: the binary itself once compiled, else bun and the entry. */
@@ -236,13 +225,13 @@ function startedLine(running: RunningInstance): string {
 		running.takenPort === undefined
 			? ""
 			: ` (port ${running.takenPort} was taken by another program)`;
-	return `bench started on 127.0.0.1:${running.record.port}${moved}; the page: gbench`;
+	return `bench started on 127.0.0.1:${running.record.port}${moved}; the page: ${pageUrlOf(running.record)}`;
 }
 
 async function startOrJoin(folder: string): Promise<{
 	port: number;
-	token: string;
-	link: string;
+	/** The page's plain address (index#1242 A). */
+	url: string;
 	started: boolean;
 	/** Set when an older instance was replaced: the line that says so, said first (graph-bench-connect#D9). */
 	restarted?: string;
@@ -250,11 +239,9 @@ async function startOrJoin(folder: string): Promise<{
 	portMoved?: string;
 }> {
 	const running = await runningInstance(folder);
-	const link = await mintLink(running.record);
 	return {
 		port: running.record.port,
-		token: tokenOf(link),
-		link,
+		url: pageUrlOf(running.record),
 		started: running.started,
 		restarted:
 			running.replacedVersion === undefined
@@ -332,10 +319,6 @@ async function call(
 		text: `${startedLine(running)}
 ${answer.text}`,
 	};
-}
-
-function tokenOf(link: string): string {
-	return new URL(link).searchParams.get("t") ?? "";
 }
 
 /** What `gbench --stop` did: asked the instance to stop, ended its process when it no longer answered, or neither. */
