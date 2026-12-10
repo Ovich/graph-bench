@@ -66,16 +66,16 @@
 	font: inherit;
 	cursor: pointer;
 }
+.rectog:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
 .rectog:enabled:hover {
 	border-color: #e5484d;
 }
 .rectog.on {
 	color: #e5484d;
 	border-color: #e5484d;
-}
-.rectog:disabled {
-	opacity: 0.6;
-	cursor: default;
 }
 .run-menu.recmenu {
 	left: auto;
