@@ -203,6 +203,18 @@ function clearBeforeBlocks(database: Database, at: string) {
 	]);
 }
 
+/** The space freed rows leave in the file, given back to the disk (a clear's or a purge's end): the WAL folded in, then one VACUUM. Best effort: a reader holding the file makes it wait for the next purge. */
+function reclaimSpace(database: Database): boolean {
+	try {
+		database.run("PRAGMA wal_checkpoint(TRUNCATE)");
+		database.run("VACUUM");
+		database.run("PRAGMA wal_checkpoint(TRUNCATE)");
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 const asJson = (value: unknown) =>
 	value === undefined ? null : JSON.stringify(value);
 const fromJson = (text: string | null) =>
@@ -242,10 +254,7 @@ function createVersion(database: Database, path: string): number | undefined {
 		database.run("INSERT INTO schema_version (version) VALUES (?)", [
 			RECORDS_SCHEMA_VERSION,
 		]);
-	else if (stored.version < RECORDS_SCHEMA_VERSION)
-		database.run("UPDATE schema_version SET version = ?", [
-			RECORDS_SCHEMA_VERSION,
-		]);
+	// an older version is stamped last, once its upgrade has committed (`open`): a crash leaves it to run again
 	return stored?.version;
 }
 
@@ -713,9 +722,18 @@ function open(folder: string, options: RecordsOptions) {
 	if (!variantColumns.some((column) => column.name === "request"))
 		database.run("ALTER TABLE variants ADD COLUMN request TEXT");
 	const now = () => options.clock().toISOString();
-	// One format only (recording-storage#1241): what was recorded before blocks is cleared, and said once in Activity.
-	if (foundVersion !== undefined && foundVersion < 8)
-		database.transaction(() => clearBeforeBlocks(database, now()))();
+	// One format only (recording-storage#1241): the clear and the version's stamp commit together, the stamp last, so a
+	// crash before it leaves an older version whose clear runs again at the next open; the tables and columns above are
+	// made `IF NOT EXISTS`, so they run again too.
+	const clearedBeforeBlocks = foundVersion !== undefined && foundVersion < 8;
+	if (foundVersion !== undefined && foundVersion < RECORDS_SCHEMA_VERSION)
+		database.transaction(() => {
+			if (clearedBeforeBlocks) clearBeforeBlocks(database, now());
+			database.run("UPDATE schema_version SET version = ?", [
+				RECORDS_SCHEMA_VERSION,
+			]);
+		})();
+	if (clearedBeforeBlocks) reclaimSpace(database);
 	const blocks = blocksOf(database);
 	const reads = readsOf(database, folder, path);
 	const upsertState = (
@@ -910,10 +928,19 @@ function open(folder: string, options: RecordsOptions) {
 		...experimentWritesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
 		purgeEverything: () => {
-			for (const table of RECORDS_PURGED_TABLES)
-				database.run(`DELETE FROM ${table}`);
-			blocks.sweep();
+			database
+				.transaction(() => {
+					for (const table of RECORDS_PURGED_TABLES)
+						database.run(`DELETE FROM ${table}`);
+					blocks.sweep();
+				})
+				.immediate();
+			reclaimSpace(database);
 		},
+		/** True when this open cleared what was recorded before blocks (the upgrade to schema 8): its files go too (the instance's start). */
+		clearedBeforeBlocks,
+		/** The freed space given back to the disk after a purge; false when a reader held the file. */
+		reclaimSpace: () => reclaimSpace(database),
 		/** The blocks no frame references deleted (a purge's sweep, recording-storage#1241); returns how many went. */
 		sweepBlocks: () => blocks.sweep(),
 		meta: {

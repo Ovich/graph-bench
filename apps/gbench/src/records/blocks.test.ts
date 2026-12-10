@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { CLEARED_BEFORE_BLOCKS, Records } from ".";
+import { blocksOf, forgetRecentBlocks } from "./blocks";
 
 function freshRecords() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-blocks-"));
@@ -243,4 +244,61 @@ test("the upgrade to schema 8 clears what was recorded before blocks and says so
 		again.activity.tail(10).filter((row) => row.text === CLEARED_BEFORE_BLOCKS),
 	).toHaveLength(1);
 	again.close();
+});
+
+/** A bare blocks table, as records makes it, for the module's own checks. */
+function bareBlocks() {
+	const database = new Database(":memory:");
+	database.run(
+		"CREATE TABLE blocks (id TEXT PRIMARY KEY, bytes TEXT NOT NULL) WITHOUT ROWID",
+	);
+	return { database, blocks: blocksOf(database) };
+}
+
+test("a frame whose block is gone throws, naming the block", () => {
+	const { database, blocks } = bareBlocks();
+	const frame = blocks.store([{ role: "user", content: "kept once" }]);
+	const [id] = blocks.idsOf(frame);
+	database.run("DELETE FROM blocks");
+	forgetRecentBlocks(database);
+	expect(() => blocksOf(database).load(frame)).toThrow(
+		`records: block ${id} is missing`,
+	);
+});
+
+test("a literal that looks like a reference is never read as one", () => {
+	const { database, blocks } = bareBlocks();
+	const lookalike = "a".repeat(64);
+	database.run("INSERT INTO blocks (id, bytes) VALUES (?, '\"stray\"')", [
+		lookalike,
+	]);
+	const value = { marker: { $b: lookalike }, list: ["real"] };
+	const frame = blocks.store(value);
+	expect(frame).toContain(`{"$o":{"$b":"${lookalike}"}}`);
+	expect(blocks.idsOf(frame)).not.toContain(lookalike);
+	expect(blocks.load(frame)).toEqual(value);
+});
+
+test("an upgrade cut before its version's stamp runs its clear again", () => {
+	const { open, path } = freshRecords();
+	open().close();
+	// the state a crash between the tables' creation and the stamp leaves: the schema-8 tables there, the version still 7
+	const cut = new Database(path);
+	cut.run("UPDATE schema_version SET version = 7");
+	cut.run(
+		`INSERT INTO calls (graph_id, run_name, seq, kind, n, node, path, step, state, source, context) VALUES ('g', 'r1', 1, 'model', 1, 'a', '["a"]', 1, 'ended', 'live', '[{"role":"user","content":"old"}]')`,
+	);
+	cut.close();
+	const upgraded = open();
+	expect(upgraded.clearedBeforeBlocks).toBe(true);
+	upgraded.close();
+	const after = new Database(path, { readonly: true });
+	expect(
+		after.query<{ v: number }, []>("SELECT version AS v FROM schema_version").get()
+			?.v,
+	).toBe(8);
+	expect(
+		after.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM calls").get()?.n,
+	).toBe(0);
+	after.close();
 });

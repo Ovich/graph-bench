@@ -18,6 +18,7 @@ import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { Records, RecordsTooNew } from "../records";
 import { GBENCH_VERSION } from "../version";
+import { removeRecordedFiles } from "./recorded-files";
 import {
 	endUnansweringInstance,
 	joinedWhenAnswers,
@@ -423,6 +424,9 @@ export function serveInstance(canonical: string): void {
 	};
 	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
 	repairUnreadableFolder(verbContext.records.project.captureFolder);
+	// the blocks upgrade cleared the rows (recording-storage#1241): their capture files and lab folders go with them
+	if (verbContext.records.clearedBeforeBlocks)
+		removeRecordedFiles(verbContext.records);
 	const captureIntake = Calls.captured.startIntake(verbContext.records, {
 		folder: verbContext.records.project.captureFolder,
 		clock,

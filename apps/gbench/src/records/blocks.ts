@@ -10,7 +10,6 @@ export type BlockId = string;
 
 const REF = "$b";
 const LITERAL = "$o";
-const BLOCK_REF = /\{"\$b":"([0-9a-f]{64})"\}/g;
 /** The most bytes of recent blocks one reader or writer keeps (memory stays bounded, field-019's lesson). */
 const RECENT_BYTES_MOST = 8_000_000;
 /** Ids per `IN (…)` query, under SQLite's variable limit. */
@@ -27,6 +26,22 @@ const looksLikeMarker = (value: Record<string, unknown>) => {
 	const keys = Object.keys(value);
 	return keys.length === 1 && (keys[0] === REF || keys[0] === LITERAL);
 };
+
+/** The block ids a frame's skeleton references, in order: the same walk `load` makes, so a literal kept as `{"$o": …}` is never read as a reference, whatever it holds. */
+function refsIn(skeleton: unknown, into: BlockId[] = []): BlockId[] {
+	if (Array.isArray(skeleton)) {
+		for (const item of skeleton) refsIn(item, into);
+		return into;
+	}
+	if (!isObject(skeleton)) return into;
+	if (looksLikeMarker(skeleton)) {
+		if (REF in skeleton && typeof skeleton[REF] === "string")
+			into.push(skeleton[REF]);
+		return into;
+	}
+	for (const field of Object.values(skeleton)) refsIn(field, into);
+	return into;
+}
 
 const recentByDatabase = new WeakMap<
 	Database,
@@ -145,34 +160,39 @@ export function blocksOf(database: Database) {
 		/** The value a frame stands for, whole; undefined for none. */
 		load: (frame: string | null): unknown => {
 			if (frame === null) return undefined;
-			const found = bytesOf(
-				Array.from(frame.matchAll(BLOCK_REF), (match) => match[1] as string),
-			);
-			return wholeOf(JSON.parse(frame), found);
+			const skeleton = JSON.parse(frame) as unknown;
+			return wholeOf(skeleton, bytesOf(refsIn(skeleton)));
 		},
 		/** The block ids a frame references, in order. */
 		idsOf: (frame: string | null): BlockId[] =>
-			frame === null
-				? []
-				: Array.from(frame.matchAll(BLOCK_REF), (match) => match[1] as string),
-		/** Deletes the blocks no frame references (a purge's sweep); returns how many went. */
+			frame === null ? [] : refsIn(JSON.parse(frame)),
+		/**
+		 * Deletes the blocks no frame references (a purge's sweep); returns how many went. One write transaction from the
+		 * scan of the frames to the delete, taken at once (`BEGIN IMMEDIATE`), so no frame written between them loses its
+		 * blocks; inside a caller's transaction it is that transaction's part.
+		 */
 		sweep: (): number => {
-			database.run(
-				"CREATE TEMP TABLE IF NOT EXISTS held_blocks (id TEXT PRIMARY KEY)",
-			);
-			database.run("DELETE FROM held_blocks");
-			const hold = database.query<unknown, [string]>(
-				"INSERT OR IGNORE INTO held_blocks (id) VALUES (?)",
-			);
-			for (const { frame } of database
-				.query<{ frame: string }, []>(FRAMES_QUERY)
-				.iterate())
-				for (const match of frame.matchAll(BLOCK_REF))
-					hold.run(match[1] as string);
-			const removed = database.run(
-				"DELETE FROM blocks WHERE id NOT IN (SELECT id FROM held_blocks)",
-			).changes;
-			database.run("DELETE FROM held_blocks");
+			const swept = () => {
+				database.run(
+					"CREATE TEMP TABLE IF NOT EXISTS held_blocks (id TEXT PRIMARY KEY)",
+				);
+				database.run("DELETE FROM held_blocks");
+				const hold = database.query<unknown, [string]>(
+					"INSERT OR IGNORE INTO held_blocks (id) VALUES (?)",
+				);
+				for (const { frame } of database
+					.query<{ frame: string }, []>(FRAMES_QUERY)
+					.iterate())
+					for (const id of refsIn(JSON.parse(frame))) hold.run(id);
+				const removed = database.run(
+					"DELETE FROM blocks WHERE id NOT IN (SELECT id FROM held_blocks)",
+				).changes;
+				database.run("DELETE FROM held_blocks");
+				return removed;
+			};
+			const removed = database.inTransaction
+				? swept()
+				: database.transaction(swept).immediate();
 			memory.blocks.clear();
 			memory.bytes = 0;
 			return removed;
