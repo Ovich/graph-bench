@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
 	ActivityRow,
+	AgentServerState,
 	ExperimentAct,
 	GraphMark,
 	GraphServingState,
@@ -63,12 +64,37 @@ export class RecordsTooNew extends Error {
 
 type ServerLanguage = "js" | "python";
 
+/** How a server was first attached (field-019#D7): the URL given to gbench, the start probe, or `gbench attach`. */
+export type AttachSource = NonNullable<AgentServerState["attachedBy"]>;
+
 interface ServerRow {
 	url: string;
 	language: ServerLanguage;
 	state: ReachabilityState;
 	since: string;
+	/** When it was first attached; absent for a row from before 0.1.9. */
+	attachedAt?: string;
+	attachedBy?: AttachSource;
 }
+
+/** The `servers` table's row as SQLite returns it. */
+interface StoredServerRow {
+	url: string;
+	language: ServerLanguage;
+	state: ReachabilityState;
+	since: string;
+	attached_at: string | null;
+	attached_by: AttachSource | null;
+}
+
+const serverRow = (row: StoredServerRow): ServerRow => ({
+	url: row.url,
+	language: row.language,
+	state: row.state,
+	since: row.since,
+	...(row.attached_at ? { attachedAt: row.attached_at } : {}),
+	...(row.attached_by ? { attachedBy: row.attached_by } : {}),
+});
 
 interface GraphRow {
 	graphId: string;
@@ -321,8 +347,9 @@ function readsOf(database: Database, folder: string, path: string) {
 		servers: {
 			list: (): ServerRow[] =>
 				database
-					.query<ServerRow, []>("SELECT * FROM servers ORDER BY url")
-					.all(),
+					.query<StoredServerRow, []>("SELECT * FROM servers ORDER BY url")
+					.all()
+					.map(serverRow),
 		},
 		graphs: {
 			list: (): GraphRow[] =>
@@ -362,6 +389,27 @@ function readsOf(database: Database, folder: string, path: string) {
 				database
 					.query<RunRecord, [string | null, string | null, number]>(
 						"SELECT * FROM runs WHERE (? IS NULL OR graph_id = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?",
+					)
+					.all(options.graphId ?? null, options.graphId ?? null, options.limit)
+					.map(runOf),
+			/** Whether one of a graph's newest `scan` runs took an input: answered in the database, no run's state read. */
+			hasRecordedInput: (graphId: string, scan: number): boolean =>
+				database
+					.query<{ found: number }, [string, number]>(
+						`SELECT 1 AS found FROM (SELECT input FROM runs WHERE graph_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?)
+						WHERE input IS NOT NULL AND input != 'null' LIMIT 1`,
+					)
+					.get(graphId, scan) !== null,
+			/** As `list`, but `input` and `values` left unread (a run's final state is tens of kB, the page's poll serves none of it). */
+			listWithoutValues: (options: {
+				graphId?: string;
+				limit: number;
+			}): RunRow[] =>
+				database
+					.query<RunRecord, [string | null, string | null, number]>(
+						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
+							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id
+						FROM runs WHERE (? IS NULL OR graph_id = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(options.graphId ?? null, options.graphId ?? null, options.limit)
 					.map(runOf),
@@ -502,6 +550,14 @@ function open(folder: string, options: RecordsOptions) {
 	// A v3 database: a try names its experiment, an Activity row its experiment act (experiments#D13, #D21); the old rows none.
 	if (!activityColumns.some((column) => column.name === "experiment"))
 		database.run("ALTER TABLE activity ADD COLUMN experiment TEXT");
+	// A server's attach source (field-019#D7): the columns added in place; the old rows have none.
+	const serverColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(servers)")
+		.all();
+	if (!serverColumns.some((column) => column.name === "attached_at"))
+		database.run("ALTER TABLE servers ADD COLUMN attached_at TEXT");
+	if (!serverColumns.some((column) => column.name === "attached_by"))
+		database.run("ALTER TABLE servers ADD COLUMN attached_by TEXT");
 	// An event the verb that follows says (experience-fixes#D16): the column added in place; the old rows none.
 	if (!activityColumns.some((column) => column.name === "said_by_verb"))
 		database.run("ALTER TABLE activity ADD COLUMN said_by_verb INTEGER");
@@ -515,7 +571,12 @@ function open(folder: string, options: RecordsOptions) {
 	const upsertState = (
 		table: "servers" | "graphs",
 		key: string,
-		row: { url: string; language: ServerLanguage; state: GraphServingState },
+		row: {
+			url: string;
+			language: ServerLanguage;
+			state: GraphServingState;
+			attachedBy?: AttachSource;
+		},
 	) => {
 		const keyColumn = table === "servers" ? "url" : "graph_id";
 		const current = database
@@ -525,12 +586,21 @@ function open(folder: string, options: RecordsOptions) {
 			.get(key);
 		const since =
 			current && current.state === row.state ? current.since : now();
-		if (table === "servers")
+		if (table === "servers") {
+			// the first attach's source and time are kept by every later write of the row
+			const first = database
+				.query<Pick<StoredServerRow, "attached_at" | "attached_by">, [string]>(
+					"SELECT attached_at, attached_by FROM servers WHERE url = ?",
+				)
+				.get(key);
+			const attachedBy = first?.attached_by ?? row.attachedBy ?? null;
+			const attachedAt =
+				first?.attached_at ?? (attachedBy === null ? null : now());
 			database.run(
-				"INSERT OR REPLACE INTO servers (url, language, state, since) VALUES (?, ?, ?, ?)",
-				[row.url, row.language, row.state, since],
+				"INSERT OR REPLACE INTO servers (url, language, state, since, attached_at, attached_by) VALUES (?, ?, ?, ?, ?, ?)",
+				[row.url, row.language, row.state, since, attachedAt, attachedBy],
 			);
-		else
+		} else
 			database.run(
 				"INSERT OR REPLACE INTO graphs (graph_id, url, language, state, since) VALUES (?, ?, ?, ?, ?)",
 				[key, row.url, row.language, row.state, since],
@@ -540,18 +610,28 @@ function open(folder: string, options: RecordsOptions) {
 		...reads,
 		servers: {
 			...reads.servers,
-			upsert: (server: Omit<ServerRow, "since">) =>
+			upsert: (server: Omit<ServerRow, "since" | "attachedAt">) =>
 				upsertState("servers", server.url, server),
 			/** A server no graph is attached from any more is not kept (see-graph#D1, v4-F2). */
 			remove: (url: string) => {
 				database.run("DELETE FROM servers WHERE url = ?", [url]);
 			},
+			/** A server that answers at another URL (field-019#D17): its row and its graphs' rows re-pointed together, its attach source kept. */
+			moveTo: (from: string, to: string) =>
+				database.transaction(() => {
+					database.run("UPDATE servers SET url = ? WHERE url = ?", [to, from]);
+					database.run("UPDATE graphs SET url = ? WHERE url = ?", [to, from]);
+				})(),
 		},
 		graphs: {
 			...reads.graphs,
 			/** `since` moves only when the state changes. */
 			upsert: (graph: Omit<GraphRow, "since">) =>
 				upsertState("graphs", graph.graphId, graph),
+			/** `gbench detach` (field-019#D16): the attachment only; the graph's runs, calls, labs and captures stay. */
+			remove: (graphId: string) => {
+				database.run("DELETE FROM graphs WHERE graph_id = ?", [graphId]);
+			},
 		},
 		runs: {
 			...reads.runs,

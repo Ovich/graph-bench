@@ -24,6 +24,7 @@ import {
 	type RunFacts,
 	rowsOf,
 } from "./call-views";
+import { captureLine } from "./capture-counts";
 import {
 	CHARS_PER_TOKEN,
 	FRAME_MARGIN_CHARS,
@@ -34,6 +35,8 @@ import {
 } from "./consts";
 import { type ContextDiffAgainst, contextDiffAnswer } from "./context-diff";
 import { type ReadCall, readCallsOf } from "./read-calls";
+import { type RunStats, runStatsOf } from "./run-stats";
+import { stopsLine, stopWordOf } from "./stop-reasons";
 
 export interface ShowOptions {
 	read?: string;
@@ -82,6 +85,9 @@ function rowLine(row: CallRow): string {
 				`in ${tokensOf(row.inputTokens)} / out ${tokensOf(row.outputTokens)}`,
 				...row.tags,
 				...(row.capture ? [`capture ${row.capture}`] : []),
+				row.stopAbnormal
+					? stopWordOf(row.stopReason)
+					: `stop ${row.stopReason ?? "—"}`,
 				...(isLiveRow(row) ? ["answering…"] : []),
 				...(row.error ? [`failed: ${oneLine(row.error, PREVIEW_CHARS)}`] : []),
 			].join("  ");
@@ -174,13 +180,19 @@ export interface RunCallsPart {
 	lines: string[];
 	next: string[];
 	rows: CallRow[];
+	/** The run's stop counts and capture counts, served in its `--json` beside the rows (field-019#D2, #D3). */
+	stats: RunStats;
 }
+
+const allExact = ({ captureCounts }: RunStats): boolean =>
+	captureCounts.stream + captureCounts.state === 0;
 
 /** The run's calls, after sprint 2's lines: the list and its `next:` (calls#D19). */
 export function runCallsPart(
 	context: CallsContext,
 	run: RunRow,
 	facts?: RunFacts,
+	captureOffNow = false,
 ): RunCallsPart {
 	const all = rowsOf(run, readCallsOf(context.records, run), facts);
 	const rows = all.filter((row) => row.kind !== "custom");
@@ -188,18 +200,24 @@ export function runCallsPart(
 		.filter((row) => row.kind === "custom")
 		.reduce((sum, row) => sum + (row.events ?? 1), 0);
 	const note = outsideNote(run, rows);
+	const stats = runStatsOf(rows);
 	const clientLine = customEvents
 		? [
 				`${plural(customEvents, "custom event")} → ${gbenchLine("show", `${run.graphId}/${run.name}`, "--client")}`,
 			]
 		: [];
 	if (rows.length === 0)
-		return { ...note, lines: [...note.lines, ...clientLine], rows };
+		return { ...note, lines: [...note.lines, ...clientLine], rows, stats };
 	const target = rows.find(isFailedModelCall) ?? rows.find(isModelCall);
+	const exactnessLine = captureLine(stats.captureCounts);
+	const stopLine = stopsLine(stats.stops);
 	return {
 		rows,
+		stats,
 		lines: [
 			countsLine(callCountsOf(context, run)),
+			...(stopLine ? [stopLine] : []),
+			...(exactnessLine ? [exactnessLine] : []),
 			...clientLine,
 			...readWhileDownLine(context, run),
 			...note.lines,
@@ -208,6 +226,9 @@ export function runCallsPart(
 		next: [
 			...note.next,
 			...(target?.address ? [showLineOf(target.address)] : []),
+			...(captureOffNow && !allExact(stats)
+				? [gbenchLine("capture", "on")]
+				: []),
 		],
 	};
 }
@@ -269,7 +290,9 @@ function headerLine(
 		`first token ${msOf(row.firstTokenMs)}`,
 		`in ${tokensOf(row.inputTokens)}`,
 		`out ${tokensOf(row.outputTokens)}`,
-		`stop ${detail.stopReason ?? "—"}`,
+		row.stopAbnormal
+			? stopWordOf(row.stopReason)
+			: `stop ${detail.stopReason ?? "—"}`,
 		...cacheAndCostOf(detail, costText),
 		row.state,
 		`capture ${detail.capture}`,

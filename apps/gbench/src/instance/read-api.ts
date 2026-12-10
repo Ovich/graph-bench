@@ -24,6 +24,7 @@ import {
 	LIVE_CHECK_INTERVAL_MS,
 	NEWEST_RUNS_SIZE,
 } from "./consts";
+import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
 
 interface ReadApiOptions {
 	records: Records;
@@ -32,6 +33,10 @@ interface ReadApiOptions {
 	instance: InstanceState["instance"];
 }
 
+const isSettled = (run: RunRow): boolean =>
+	run.status !== "pending" && run.status !== "running";
+
+/** The run's summary without its price: what the poll reads, a still-running run's price being left to its own answer. */
 function runSummaryOf(records: Records, run: RunRow): RunSummary {
 	return {
 		graphId: run.graphId,
@@ -45,20 +50,11 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		byBench: run.byBench,
 		startedAt: run.startedAt,
 		endedAt: run.endedAt,
-		...Calls.summary({ records }, run),
 		callsFrom: Calls.from(run),
-		readFromState: Calls.readFromState({ records }, run),
-		...costSummaryOf(records, run),
+		...runCallsSummaryOf(records, run),
+		// field-019#D19 (b): a settled run's price is kept; a running run's is read on its own answer only
+		...(isSettled(run) ? runCostSummaryOf(records, run) : {}),
 	};
-}
-
-/** cost-cache#D19: the run's cost and share read, computed when read. */
-function costSummaryOf(
-	records: Records,
-	run: RunRow,
-): Pick<RunSummary, "cost" | "readShare"> {
-	const cost = Cost.ofRun({ records }, run);
-	return { cost: cost.cost, readShare: cost.readShare };
 }
 
 /** `GET /api/runs/:graphId/:run/client`: `ClientReading`, each out row with its `match` (one-design#D3, #D14). */
@@ -172,17 +168,12 @@ function captureFieldsOfServer(
 	discovery: Pick<AttachedGraphs, "assistantOf">,
 	graphIds: string[],
 ) {
-	const config = Project.find(records.project.folder);
-	const served = graphIds.flatMap((graphId) => {
-		const assistantId = discovery.assistantOf(graphId);
-		return assistantId
-			? [{ graph_id: graphId, assistant_id: assistantId }]
-			: [];
-	});
 	return captureFieldsOf(
-		config
-			? Capture.stateIn(records.project.captureFolder, config, served)
-			: { kind: "off" },
+		Capture.stateOfGraphs(
+			records,
+			(graphId) => discovery.assistantOf(graphId),
+			graphIds,
+		),
 	);
 }
 
@@ -199,6 +190,8 @@ function serversOf(
 				language: server.language,
 				up: server.state === "up",
 				state: server.state,
+				...(server.attachedAt ? { attachedAt: server.attachedAt } : {}),
+				...(server.attachedBy ? { attachedBy: server.attachedBy } : {}),
 				graphs: [],
 			},
 		]),
@@ -254,7 +247,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		servers: serversOf(records, options.discovery),
 		instance: options.instance,
 		runs: records.runs
-			.list({ limit: NEWEST_RUNS_SIZE })
+			.listWithoutValues({ limit: NEWEST_RUNS_SIZE })
 			.map((run) => runSummaryOf(records, run)),
 		activity: records.activity.tail(ACTIVITY_TAIL_SIZE),
 	};
@@ -264,7 +257,7 @@ export function runsResponse(records: Records, url: URL): Response {
 	const graphId = url.searchParams.get("graph") ?? undefined;
 	return Response.json(
 		records.runs
-			.list({ graphId, limit: NEWEST_RUNS_SIZE })
+			.listWithoutValues({ graphId, limit: NEWEST_RUNS_SIZE })
 			.map((run) => runSummaryOf(records, run)),
 	);
 }
@@ -278,6 +271,7 @@ export function runDetailResponse(
 	if (!run) return new Response(`no run ${graphId}/${name}`, { status: 404 });
 	const detail: RunDetail = {
 		...runSummaryOf(records, run),
+		...runCostSummaryOf(records, run),
 		tasks: records.tasks.list(run),
 		checkpoints: records.checkpoints.list(run),
 		interrupt: run.interrupt,

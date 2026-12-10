@@ -69,6 +69,14 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "attach",
 	},
 	{
+		verb: "detach",
+		exits: [EXIT.done, EXIT.refused],
+		usage:
+			"gbench detach <url> | <graph_id>   remove an attachment, a server's or one graph's; its runs, labs and captures stay readable",
+		flags: {},
+		answeredBy: "detach",
+	},
+	{
 		verb: "doctor",
 		exits: [EXIT.done, EXIT.refused, EXIT.serverUnreachable],
 		usage:

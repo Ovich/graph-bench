@@ -10,7 +10,7 @@ import {
 	runWithModelCalls,
 	tagsOf,
 } from "../calls/capture-fixture-files";
-import { APPROXIMATE_LAB, MISSING_IN_REQUEST } from "./consts";
+import { LAB_FROM_STREAM, MISSING_IN_REQUEST } from "./consts";
 import { bodyChangesOf } from "./lab-files";
 import { foundCall, rebuiltOf } from "./lab-opening";
 import { splicedBody } from "./request-body";
@@ -94,14 +94,15 @@ test("an edit changes only its block's bytes; every other byte of the request st
 	expect(sent).toBe(SENT.replace("You count words.", "You count syllables."));
 });
 
-test("a lab from a call the hook did not see is marked approximate", () => {
+test("a lab from a call the hook did not see says what it lacks, by the call's kind", () => {
 	const { records } = runWithCapturedThinkAndPlainAct();
 	const found = foundCall({ records }, addressOf(2));
 	if (typeof found === "string") throw new Error(found);
 	const rebuilt = rebuiltOf(found);
 	expect(rebuilt?.exact).toBeUndefined();
-	expect(rebuilt?.note).toContain(APPROXIMATE_LAB);
-	expect(APPROXIMATE_LAB).toBe(
-		"approximate: request not captured: tools, tool_choice, thinking unknown",
+	expect(rebuilt?.note).toContain(LAB_FROM_STREAM);
+	expect(rebuilt?.capture).toBe("stream");
+	expect(LAB_FROM_STREAM).toBe(
+		"assembled from the stream: format, tools, params not recorded (marked missing in their files)",
 	);
 });

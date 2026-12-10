@@ -330,6 +330,34 @@ export const Capture = {
 	/** The same state, read from the capture folder an instance's records name (the page's server list). */
 	stateIn: serverCaptureState,
 
+	/**
+	 * Whether the hook is off now for a graph (field-019#D3): only `off` is asked, which does not depend on which
+	 * assistant a call came from, so the graph id stands for it.
+	 */
+	isOffFor(
+		records: { project: { folder: string; captureFolder: string } },
+		graphId: string,
+	): boolean {
+		return Capture.stateOfGraphs(records, (id) => id, [graphId]).kind === "off";
+	},
+
+	/** The state of the server serving `graphIds`, in the folder an instance's records name: off without a `langgraph.json`. */
+	stateOfGraphs(
+		records: { project: { folder: string; captureFolder: string } },
+		assistantOf: (graphId: string) => string | undefined,
+		graphIds: string[],
+	): CaptureState {
+		const config = Project.find(records.project.folder);
+		if (!config) return { kind: "off" };
+		const served = graphIds.flatMap((graphId) => {
+			const assistantId = assistantOf(graphId);
+			return assistantId
+				? [{ graph_id: graphId, assistant_id: assistantId }]
+				: [];
+		});
+		return serverCaptureState(records.project.captureFolder, config, served);
+	},
+
 	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */
 	async redactionOf(config: ProjectConfig): Promise<RedactionResult> {
 		return selfTestOf(config, writePinnedHook());

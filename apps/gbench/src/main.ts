@@ -6,6 +6,7 @@ import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
 import {
 	Instance,
+	InstanceBusy,
 	InstanceTooNew,
 	SERVE_VERB,
 	serveInstance,
@@ -101,6 +102,7 @@ async function doctorAnswer(
 		data: {
 			servers: report.servers,
 			instance: report.instance,
+			newerVersion: report.newerVersion ?? null,
 			langgraphConfig: report.langgraphConfig,
 			keyRedacted: report.keyRedacted?.kind ?? null,
 		},
@@ -248,6 +250,16 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 function failedAnswer(error: unknown): VerbAnswer {
 	const address = `gbench://${basename(process.cwd())}`;
 	// graph-bench-connect#D9: an older CLI refuses a newer instance, naming its version
+	if (error instanceof InstanceBusy)
+		return {
+			kind: "failed",
+			address,
+			text: error.message,
+			data: { failed: error.message, pid: error.pid, port: error.port },
+			truncated: false,
+			next: ["gbench --stop"],
+			exit: EXIT.failed,
+		};
 	if (error instanceof InstanceTooNew)
 		return refusalAnswer("instance", address, error.message, ["gbench --stop"]);
 	if (error instanceof DOMException && error.name === "TimeoutError")

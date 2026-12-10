@@ -1,0 +1,97 @@
+// field-019#D20: JOBAPP's sequence, as the field met it: a gone-only [::1] row beside `application` attached on
+// 127.0.0.1; doctor, its `next:` line, doctor again. Nothing is rewritten into a URL it does not own.
+import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { detachVerb } from "../discovery/discovery-verbs";
+import { Records } from "../records";
+import { doctor, doctorText } from ".";
+
+const PORT = 4221;
+const GONE_ONLY = `http://[::1]:${PORT}`;
+const ATTACHED = `http://127.0.0.1:${PORT}`;
+
+const stub = Bun.serve({
+	hostname: "127.0.0.1",
+	port: PORT,
+	fetch(request) {
+		const path = new URL(request.url).pathname;
+		if (path === "/ok") return Response.json({ ok: true });
+		if (path === "/info")
+			return Response.json({ langgraph_js_version: "0.0.0" });
+		if (path === "/assistants/search")
+			return Response.json([
+				{ graph_id: "application", assistant_id: "a-application" },
+			]);
+		return new Response("no", { status: 404 });
+	},
+});
+afterAll(() => stub.stop(true));
+
+function jobappRecords() {
+	const home = mkdtempSync(join(tmpdir(), "gbench-jobapp-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date("2026-12-10T10:00:00Z");
+	const records = Records.open(folder, { home, clock });
+	records.servers.upsert({
+		url: GONE_ONLY,
+		language: "js",
+		state: "cant-reach",
+	});
+	for (const graphId of ["agent_js", "research_js", "review_js"])
+		records.graphs.upsert({
+			graphId,
+			url: GONE_ONLY,
+			language: "js",
+			state: "gone",
+		});
+	records.servers.upsert({
+		url: ATTACHED,
+		language: "js",
+		state: "up",
+		attachedBy: "attach",
+	});
+	records.graphs.upsert({
+		graphId: "application",
+		url: ATTACHED,
+		language: "js",
+		state: "up",
+	});
+	return { home, folder, clock, records };
+}
+
+test("doctor names the host that answered, offers detach for the gone-only server, and following it leaves application as it was", async () => {
+	const { home, folder, clock, records } = jobappRecords();
+	const before = records.servers.list().find((row) => row.url === ATTACHED);
+
+	const report = await doctor(folder, { home });
+	const text = doctorText(report);
+	expect(text).toContain(`up on 127.0.0.1`);
+	expect(text).not.toContain("localhost");
+	expect(text).not.toContain("moved");
+	expect(report.next).toEqual([`gbench detach '${GONE_ONLY}'`]);
+
+	const context = { folder, clock, authHeader: undefined, records };
+	const detached = await detachVerb(context, {
+		verb: "detach",
+		args: [GONE_ONLY],
+		flags: {},
+		folder,
+	});
+	expect(detached.exit).toBe(0);
+	expect(records.servers.list().map((row) => row.url)).toEqual([ATTACHED]);
+	expect(records.graphs.list().map((row) => row.graphId)).toEqual([
+		"application",
+	]);
+	expect(records.servers.list()[0]).toEqual(
+		before as NonNullable<typeof before>,
+	);
+
+	const again = await doctor(folder, { home });
+	expect(again.servers.map((server) => server.finding.asked)).toEqual([
+		ATTACHED,
+	]);
+	expect(doctorText(again)).not.toContain("not served any more");
+});

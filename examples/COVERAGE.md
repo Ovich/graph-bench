@@ -4,7 +4,7 @@
 
 How to read it: a scenario named here puts the data that screen reads into the records; the rows were mapped from the page's behaviour and the CLI's output, not checked by eye in a browser. "any" means every scenario does. A row marked *prototype only* names the prototype's own chrome, which the product does not have.
 
-Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `client` (an interrupt, then a resume), `fail`, `nested`, `wide`, `lab`, `experiment`, `down`, `notserved`. Calls are `exact` because `--examples` turns capture on for the example project.
+Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `client` (an interrupt, then a resume), `fail`, `nested`, `wide`, `lab`, `experiment`, `refusal`, `capture-off`, `down`, `notserved`. Calls are `exact` because `--examples` turns capture on for the example project.
 
 ## The legend, name by name
 
@@ -48,6 +48,9 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | server-down-banner | `down` |
 | not-served-banner | `notserved` (a graph re-pointed to a server that does not list it) |
 | run-failed-banner | `fail` |
+| call-stops, run-header (`stop ⚠`) | `refusal` (a call cut by `stop_reason: refusal` part-way through its JSON; the stand-in's `[refuse]` trigger, workflow `dev_refusal_py`) |
+| capture-off, lab-rebuilt, capture-status | `capture-off` (workflow `dev_capture_off_py`: a call the hook does not see, so `capture: exact 0/1`, from the stream; a lab from it is `assembled from the stream`) |
+| sends-status, attach-source | any (the instance has the stand-in's placeholder key; the server was attached by `gbench attach`) |
 | interrupt-pill | `client` (the run waits on a resume, then `resume` clears it) |
 | proxy-status | `--examples` (it runs `capture on`): the shell's capture-state indicator, the server row's `capture on` / `loaded` / `bypass` / `off` from `doctor`'s state |
 

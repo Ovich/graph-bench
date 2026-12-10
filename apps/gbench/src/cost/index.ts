@@ -12,7 +12,11 @@ import {
 } from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
 import { type CostContext, costLensOf } from "./cost-lens";
-import { type PriceTable, priceTableOf } from "./price-table";
+import {
+	type PriceTable,
+	priceTableOf,
+	projectPricesStampOf,
+} from "./price-table";
 
 export { usageOfCall } from "./call-pricing";
 export { type CostContext, callCostText, costText } from "./cost-lens";
@@ -85,4 +89,6 @@ export const Cost = {
 	show,
 	pricer,
 	pricesLine,
+	/** Changes when the project's price file does, so a kept cost can be told stale. */
+	pricesStamp: projectPricesStampOf,
 };

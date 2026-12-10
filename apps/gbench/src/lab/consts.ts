@@ -1,10 +1,14 @@
-import { REQUEST_NOT_CAPTURED } from "@graph-bench/contracts";
 /** What the stream does not carry, written in its file or key until the agent fills it (call-labs#D2, #D12). */
 export const MISSING_IN_STREAM = "missing: not in the stream";
 /** What a captured request that did not set a part says in its file (capture-hook#D9): the part was not sent. */
 export const MISSING_IN_REQUEST = "missing: not in the request";
-/** What a lab from a call the hook did not see says of itself (capture-hook#D9, US6). */
-export const APPROXIMATE_LAB = `approximate: ${REQUEST_NOT_CAPTURED}`;
+/** What a lab from a call the hook did not see says of itself, by the call's kind (field-019#D4, US4). */
+export const LAB_FROM_STREAM =
+	"assembled from the stream: format, tools, params not recorded (marked missing in their files)";
+export const LAB_FROM_STATE = "rebuilt from state: no request recorded";
+/** What follows either, only when the server's capture is off now (field-019#D3). */
+export const CAPTURE_FOR_EXACT_LAB =
+	"gbench capture on and run again for an exact lab";
 /** What an outside run's state does not carry (call-labs#D24). */
 export const MISSING_IN_STATE = "missing: not in state";
 /** The baseline's free tries, unchanged, with no budget (call-labs#D19). */

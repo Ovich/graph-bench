@@ -1,7 +1,7 @@
 // `bun run dev:field`: the dev loop, from the repo root (dev tooling, never shipped).
 //   bun run dev:field [--records <folder>] [--no-open]   a read-only viewer of one records folder, page hot reload
 //   bun run dev:field --examples                         a dev instance over the example servers and the stand-in
-//   bun run dev:field feed [agent|thread|steps|state|client|fail|all]   scripted runs against the examples
+//   bun run dev:field feed [agent|thread|steps|state|client|fail|refusal|capture-off|all]   scripted runs against the examples
 // The one URL is http://127.0.0.1:2190, no token: it is bound to 127.0.0.1 only. Ctrl+C stops what this started.
 import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";

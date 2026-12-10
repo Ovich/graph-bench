@@ -8,6 +8,7 @@ import type { RunRef, ThreadRef } from "./state-source";
 import { StateView } from "./state-view";
 
 export type { StateBounds } from "./state-answers";
+export { VALUE_CHARS } from "./state-answers";
 export type { RunRef, ThreadRef } from "./state-source";
 
 type StateContext = { records: Records };

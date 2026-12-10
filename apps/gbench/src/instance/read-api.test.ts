@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderWith } from "../calls/capture-fixture-files";
-import { stateOf } from "./read-api";
+import { runDetailResponse, stateOf } from "./read-api";
 
 const line = (fields: Record<string, unknown>) =>
 	JSON.stringify({ t: 1, pid: process.pid, ...fields });
@@ -59,4 +59,66 @@ test("a server's capture is off with no hook, loaded before a call, active after
 		line({ type: "status", phase: "bypass", reason: "proxy" }),
 	);
 	expect(captureOf()).toEqual(["active", "proxy"]);
+});
+
+test("a server's attach source and the instance's sends are served as the page reads them (field-019#D5, #D7)", () => {
+	const { records } = folderWith();
+	records.servers.upsert({
+		url: "http://127.0.0.1:2170",
+		language: "python",
+		state: "up",
+		attachedBy: "probe",
+	});
+	records.graphs.upsert({
+		graphId: "agent",
+		url: "http://127.0.0.1:2170",
+		language: "python",
+		state: "up",
+	});
+	const state = stateOf({
+		records,
+		discovery: { assistantOf: () => undefined },
+		instance: {
+			port: 0,
+			startedAt: "",
+			version: "",
+			sends: { available: false, reason: "no key" },
+		},
+	});
+	expect(state.servers[0]).toMatchObject({ attachedBy: "probe" });
+	expect(state.servers[0]?.attachedAt).toBeTypeOf("string");
+	expect(state.instance.sends).toEqual({ available: false, reason: "no key" });
+});
+
+test("the poll prices a settled run and leaves a running run's price to its own answer (field-019#D19)", async () => {
+	const { records } = folderWith();
+	const create = (name: string, status: "running" | "success") =>
+		records.runs.create({
+			graphId: "agent",
+			name,
+			threadId: `t-${name}`,
+			runId: `run-${name}`,
+			startedBy: "bench",
+			byBench: true,
+			worktree: "",
+			commit: "",
+			status,
+		});
+	create("r1", "success");
+	create("r2", "running");
+	const polled = stateOf({
+		records,
+		discovery: { assistantOf: () => undefined },
+		instance: { port: 0, startedAt: "", version: "" },
+	}).runs;
+	const byName = (name: string) => polled.find((run) => run.name === name);
+	expect(byName("r1")).toHaveProperty("readShare");
+	expect(byName("r2")).not.toHaveProperty("cost");
+	expect(byName("r2")).not.toHaveProperty("readShare");
+	const own = (await runDetailResponse(records, "agent", "r2").json()) as {
+		cost: unknown;
+		readShare: unknown;
+	};
+	expect(own).toHaveProperty("cost");
+	expect(own).toHaveProperty("readShare");
 });

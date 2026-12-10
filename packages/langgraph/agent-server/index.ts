@@ -398,4 +398,28 @@ async function schemas(
 	)) as GraphSchemas;
 }
 
-export const AgentServer = { connect, probe, graphs, graph, schemas };
+/**
+ * The other loopback hosts on a literal `127.0.0.1` or `[::1]` URL's port (field-019#D17): where a server that moved
+ * between them would answer. `localhost` resolves to either, so it has none; a host that is not loopback has none.
+ */
+function loopbackSiblings(urlText: string): string[] {
+	const url = new URL(urlText);
+	if (url.hostname !== "127.0.0.1" && url.hostname !== "[::1]") return [];
+	// the literal hosts first: `localhost` answers for either, so it only says where the server is not
+	return [...loopbackHosts.slice(1), loopbackHosts[0] as string]
+		.filter((host) => host !== url.hostname)
+		.map((host) => {
+			const sibling = new URL(urlText);
+			sibling.hostname = host;
+			return sibling.toString().replace(/\/+$/, "");
+		});
+}
+
+export const AgentServer = {
+	connect,
+	probe,
+	graphs,
+	graph,
+	schemas,
+	loopbackSiblings,
+};
