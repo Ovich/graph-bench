@@ -53,3 +53,12 @@ test("no note for a path outside response.content", () => {
 		replyMissNote(thinkingFirst, "usage.cache_read_input_tokens"),
 	).toBeUndefined();
 });
+
+test("a path a try cannot have says so; a missing response field names what the response holds", () => {
+	expect(replyMissNote(thinkingFirst, "outcome")).toBe(
+		"outcome: not in a try (a try holds response.* and usage.* only)",
+	);
+	expect(replyMissNote(thinkingFirst, "response.stop_reason")).toBe(
+		"the response holds content",
+	);
+});
