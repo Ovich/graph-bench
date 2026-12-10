@@ -156,3 +156,32 @@ test("v3 records are upgraded in place: old tries cleared, the question's spend 
 	).toBe(RECORDS_SCHEMA_VERSION);
 	reopened.close();
 });
+
+// exp-spend (#1248): a v8 store from before `runs.experiment` gains the column in place; its runs read untagged.
+test("a store without runs.experiment gains it in place; old runs read untagged", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-records-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date();
+	const records = Records.open(folder, { home, clock });
+	records.runs.create({
+		graphId: "g",
+		name: "r1",
+		threadId: "t1",
+		runId: "lg-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+	});
+	records.close();
+	const path = join(home, ".graph-bench", "projects", folderHash(folder), "records.sqlite");
+	const older = new Database(path);
+	older.run("ALTER TABLE runs DROP COLUMN experiment");
+	older.close();
+
+	const reopened = Records.open(folder, { home, clock });
+	expect(reopened.runs.get({ graphId: "g", name: "r1" })?.experiment).toBeUndefined();
+	expect(reopened.runs.ofQuestion("q")).toEqual([]);
+	reopened.close();
+});

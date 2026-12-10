@@ -49,6 +49,6 @@ export function stateWords(shown: ShownState): string {
 }
 
 export const spendWords = (spent: number, budget: number): string =>
-	`spent ${moneyText(spent)} of ${moneyText(budget)} on the question`;
+	`labs ${moneyText(spent)} of ${moneyText(budget)} on the question`;
 
 export const experimentAddress = (id: number): string => `exp:${id}`;

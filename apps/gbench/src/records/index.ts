@@ -143,6 +143,8 @@ export interface RunRow extends RunRef {
 	lastEventId?: string;
 	/** The recording it started in (recording#D2); absent for none. */
 	recording?: number;
+	/** The experiment open when the bench started it, unless `--no-exp` (exp-spend): its cost reported under that experiment. */
+	experiment?: number;
 }
 
 type RunCreation = Omit<RunRow, "status" | "startedAt" | "recording"> &
@@ -285,6 +287,7 @@ interface RunRecord {
 	run_values: string | null;
 	last_event_id: string | null;
 	recording: number | null;
+	experiment: number | null;
 }
 
 /** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
@@ -312,6 +315,9 @@ const runOf =
 		...(row.recording === null || row.recording === undefined
 			? {}
 			: { recording: row.recording }),
+		...(row.experiment === null || row.experiment === undefined
+			? {}
+			: { experiment: row.experiment }),
 	});
 
 /** A run as the selector lists it (recording#D7): stored fields, its model calls counted. */
@@ -510,6 +516,17 @@ function readsOf(database: Database, folder: string, path: string) {
 						WHERE input IS NOT NULL AND input != 'null' LIMIT 1`,
 					)
 					.get(graphId, scan) !== null,
+			/** The bench runs started under any experiment asking this question, trimmed (exp-spend), oldest first; input and values left unread. */
+			ofQuestion: (question: string): RunRow[] =>
+				database
+					.query<RunRecord, [string]>(
+						`SELECT r.graph_id, r.name, r.thread_id, r.run_id, r.started_by, r.by_bench, r.label, NULL AS input, r.worktree, r.commit_sha,
+							r.status, r.thread_status, r.started_at, r.ended_at, r.interrupt, r.error, NULL AS run_values, r.last_event_id, r.recording, r.experiment
+						FROM runs r JOIN experiments e ON r.experiment = e.id
+						WHERE TRIM(e.question) = ? ORDER BY r.started_at, r.rowid`,
+					)
+					.all(question.trim())
+					.map(runOf(blocks)),
 			/** The selector's rows (recording#D7): stored fields and the model calls counted in the database, nothing parsed. */
 			listings: (options: {
 				graphId?: string;
@@ -547,7 +564,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
-							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording
+							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, experiment
 						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
@@ -719,6 +736,9 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!runColumns.some((column) => column.name === "recording"))
 		database.run("ALTER TABLE runs ADD COLUMN recording INTEGER");
+	// exp-spend: the experiment a bench run was started under, its cost reported there
+	if (!runColumns.some((column) => column.name === "experiment"))
+		database.run("ALTER TABLE runs ADD COLUMN experiment INTEGER");
 	database.run(
 		"CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at)",
 	);
@@ -814,8 +834,8 @@ function open(folder: string, options: RecordsOptions) {
 			create: (run: RunCreation) => {
 				database.run(
 					`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
-						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, experiment)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						run.graphId,
 						run.name,
@@ -836,6 +856,7 @@ function open(folder: string, options: RecordsOptions) {
 						blocks.store(run.values),
 						run.lastEventId ?? null,
 						currentRecordingId(database) ?? null,
+						run.experiment ?? null,
 					],
 				);
 			},

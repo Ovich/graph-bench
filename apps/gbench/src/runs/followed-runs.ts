@@ -393,12 +393,6 @@ export class FollowedRuns {
 					: undefined,
 		);
 		if (!ending || ending.status === "running") return false;
-		// graph-bench-state#D1: the thread's history, read whole, fills what the stream did not give (its last nodes,
-		// its final values), BEFORE the run reads ended: a wait returns on the status, so a run that answers "success"
-		// is already whole in the records (#fix-run-complete)
-		await captureThreadHistory(this.records, server, run, () =>
-			this.now().toISOString(),
-		).catch(() => undefined);
 		this.records.runs.update(run, {
 			status: ending.status,
 			threadStatus: ending.threadStatus,
@@ -408,6 +402,10 @@ export class FollowedRuns {
 				? { error: streamError }
 				: {}),
 		});
+		// graph-bench-state#D1: the thread's history, read whole, fills what the stream did not give
+		await captureThreadHistory(this.records, server, run, () =>
+			this.now().toISOString(),
+		).catch(() => undefined);
 		// calls#D17: what still answers when the run ended fails, with the run's error when it failed
 		Calls.follow({ records: this.records }, run).end({
 			status: ending.status,

@@ -5,6 +5,7 @@ import {
 	type ExperimentSummary,
 	type MatchVerdict,
 	matchWordsOf,
+	type RunSpend,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
@@ -117,17 +118,24 @@ function PauseToggle(props: {
 	);
 }
 
-function BudgetLine(props: { spent: number; budget: number }) {
+/** exp-spend: labs, runs and their total; the bar and `over` hold the lab spend alone (what the budget enforces). */
+export function BudgetLine(props: {
+	spent: number;
+	budget: number;
+	runSpend?: RunSpend;
+}) {
+	const runs = props.runSpend ?? { spent: 0, runs: 0, unpriced: 0 };
 	const reached = props.spent >= props.budget;
 	const share = props.budget > 0 ? Math.min(1, props.spent / props.budget) : 1;
+	const counted = `${runs.runs} ${runs.runs === 1 ? "run" : "runs"}${runs.unpriced ? `, ${runs.unpriced} unpriced` : ""}`;
 	return (
 		<span
 			className={reached ? "bud over" : "bud"}
-			title="spent of the question's budget, across its experiments"
+			title="the bar and the budget hold the lab sends; runs are reported, not enforced"
 			data-testid="experiment-budget"
 			data-component="experiment-budget"
 		>
-			{dollarsOf(props.spent)} of {dollarsOf(props.budget)}
+			{`labs ${dollarsOf(props.spent)} · runs ${dollarsOf(runs.spent)} (${counted}) · total ${dollarsOf(props.spent + runs.spent)} of ${dollarsOf(props.budget)}`}
 			<i>
 				<b style={{ width: `${Math.round(share * 100)}%` }} />
 			</i>
@@ -192,7 +200,11 @@ export function ExperimentHead(props: {
 					</span>
 				)}
 				<span className="grow" />
-				<BudgetLine spent={experiment.spent} budget={experiment.budget} />
+				<BudgetLine
+					spent={experiment.spent}
+					budget={experiment.budget}
+					runSpend={experiment.runSpend}
+				/>
 				<span
 					className={`xstate ${stateLookOf(shownState)}`}
 					data-testid="experiment-state"

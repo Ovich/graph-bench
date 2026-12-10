@@ -111,6 +111,7 @@ const verbTable: VerbEntry[] = [
 				"  --interrupt-before <node,…> | --interrupt-after <node,…>   stop the run there (a static interrupt)",
 				"  --thread <thread|run|'@last'>   a new run on that thread; quote '@last' in PowerShell (refused while it waits on a resume)",
 				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>",
+				"  --no-exp   while an experiment is open, leave this run out of its spend (a bench run counts there by default)",
 			].join("\n") +
 			"\n" +
 			JSON_RULES,
@@ -122,6 +123,7 @@ const verbTable: VerbEntry[] = [
 			"interrupt-after": "text",
 			background: "switch",
 			thread: "text",
+			"no-exp": "switch",
 		},
 		answeredBy: "run",
 	},
@@ -156,8 +158,9 @@ const verbTable: VerbEntry[] = [
 		],
 		usage:
 			"gbench resume <thread> [--value <text|json> | --value-file <path> | --value -]   resume an interrupted thread\n" +
+			"  --no-exp   while an experiment is open, leave this run out of its spend (a bench run counts there by default)\n" +
 			JSON_RULES,
-		flags: { value: "text", "value-file": "text" },
+		flags: { value: "text", "value-file": "text", "no-exp": "switch" },
 		answeredBy: "resume",
 	},
 	{
