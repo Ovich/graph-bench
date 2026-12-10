@@ -24,6 +24,25 @@ It turns improvement into a disciplined loop:
 
 **The person steers and observes.** They see the process and its quality as it happens, can pause or redirect at any time, and the bench tells the agent exactly what changed when they do. They can also explore the page directly.
 
+## Building a graph from scratch
+
+A core workload, for any project: an agent builds a new LangGraph graph, and the person shapes it with it. The loop is the same one as above, run from the first line of code:
+
+**write the graph → give it cases → run each case many times → look at what the calls did → change a prompt or the code → run again → compare by rate, per case, across commits.**
+
+What the bench owns in that loop:
+
+- **Cases:** named, realistic inputs per graph, reused all along. A run says which case it ran.
+- **Many runs per case:** one command runs a case N times, so a rate stands on more than one try.
+- **Runs tagged by case and commit**, so "did my change help?" is a comparison the bench can make.
+- **Rates per case per commit**, graded against the person's rubric by advisors (the agent's own subagents, no extra API calls). The person owns the rubric, and with it what "better" means; spend stays inside their mandate.
+- **A server that reloads on every save** is followed as normal, not taken for a failure, and a run that crossed a change of the graph is marked as such.
+- **A win at one call is confirmed on the whole graph:** after a lab, the cases are run again end to end.
+
+The person follows every agent's runs, labs and rates live, as everywhere in the bench.
+
+What it does not become: a test suite, CI, a dataset manager or a general eval framework. It stays a bench (cases, runs, rates), decided by the person, and kept as simple as the work allows.
+
 ## Principles
 
 1. **Effectiveness under command.** The measure of every feature is whether it makes the agent's work faster, surer or cheaper, inside the authority the person keeps.
@@ -51,7 +70,7 @@ Each stage answers one question: what stands between the next team and value?
 1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. _(Released as 0.1.0.)_
 2. **Effortless adoption:** any LangGraph project connects with no setup knowledge, and the bench runs cleanly on the person's machine.
 3. **Real applications:** multi-turn conversations and run configuration, worked as naturally as a single run. This follows adoption immediately, because most production graphs are conversational.
-4. **Rigorous experiments:** the measure of better, significance and the decision record made first-class, across calls and whole graphs.
+4. **Rigorous experiments:** the measure of better, significance and the decision record made first-class, across calls and whole graphs, including a graph built from scratch: cases, runs per case, rates per commit.
 5. **A bench that learns:** each project keeps a local knowledge base drawn from its own experiments, positive and negative, from research-proven techniques, and from how the person works. The agent draws on it to propose the next experiment. The person confirms what becomes established.
 
 Throughout, releases stay verifiable end to end, and the skill always matches the bench it drives.
