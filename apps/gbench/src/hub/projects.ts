@@ -112,9 +112,17 @@ export async function projectEntry(
 	};
 }
 
-const STATE_ORDER = { running: 0, stopped: 1, gone: 2 } as const;
+/**
+ * The index's rows in a fixed order (index slice #1242): by project name, case-insensitive, then by key. Never by
+ * state, size or last run, so a purge, a delete or a refresh never moves a row (the person: "when I purge, the order
+ * changes").
+ */
+export function byProjectName(a: ProjectEntry, b: ProjectEntry): number {
+	const byName = a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+	return byName !== 0 ? byName : a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
 
-/** The index's rows, running first, then by name; the bench home's whole size beside them. */
+/** The index's rows, in the fixed order of `byProjectName`; the bench home's whole size beside them. */
 export async function listProjects(
 	benchHome: string,
 	deps: ListingDeps,
@@ -122,11 +130,7 @@ export async function listProjects(
 	const projects = await Promise.all(
 		projectKeys(benchHome).map((key) => projectEntry(benchHome, key, deps)),
 	);
-	projects.sort(
-		(a, b) =>
-			STATE_ORDER[a.state] - STATE_ORDER[b.state] ||
-			a.name.localeCompare(b.name),
-	);
+	projects.sort(byProjectName);
 	return {
 		home: benchHome,
 		totalBytes: cachedSize(benchHome, deps),

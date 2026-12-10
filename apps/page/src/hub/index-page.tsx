@@ -7,7 +7,9 @@ import type {
 } from "@graph-bench/contracts";
 import { useCallback, useEffect, useState } from "react";
 import { useThemeToggle } from "../theme";
-import { agoWords, cutoffOf, purgeWords, sizeWords } from "./index-words";
+import { agoWords, purgeWords, sizeWords } from "./index-words";
+import { type Confirming, PurgeConfirm } from "./purge-confirm";
+import { PurgeControl } from "./purge-control";
 import "./index-page.css";
 
 const REFRESH_MS = 15_000;
@@ -33,12 +35,10 @@ export function IndexPage() {
 	const { theme, toggleTheme } = useThemeToggle();
 	const [listing, setListing] = useState<ProjectsAnswer | null>(null);
 	const [failed, setFailed] = useState<string | null>(null);
-	const [choice, setChoice] = useState<"1d" | "1w" | "custom">("1d");
-	const [count, setCount] = useState(36);
-	const [unit, setUnit] = useState<"h" | "d">("h");
 	const [results, setResults] = useState<Record<string, string>>({});
 	const [busy, setBusy] = useState(false);
-	const cutoff = cutoffOf(choice, count, unit);
+	const [asked, setAsked] = useState<Confirming | null>(null);
+	const closeAsked = useCallback(() => setAsked(null), []);
 
 	const load = useCallback(async () => {
 		try {
@@ -56,7 +56,7 @@ export function IndexPage() {
 		return () => clearInterval(timer);
 	}, [load]);
 
-	const purge = async (key?: string) => {
+	const purge = async (cutoff: string, key?: string) => {
 		setBusy(true);
 		try {
 			const answer = (await postJson("/api/purge", {
@@ -96,6 +96,25 @@ export function IndexPage() {
 		}
 	};
 
+	const askPurge = (cutoff: string, words: string, entry?: ProjectEntry) => {
+		const purgeable =
+			listing?.projects.filter((p) => !p.folderGone && !p.newer).length ?? 0;
+		setAsked({
+			title: `Purge recordings older than ${words} in ${entry ? entry.name : `all ${purgeable} projects`}?`,
+			body: "Their runs, calls, states, labs and experiments go; the open recording stays. This cannot be undone.",
+			ok: "Purge",
+			run: () => void purge(cutoff, entry?.key),
+		});
+	};
+
+	const askDelete = (entry: ProjectEntry) =>
+		setAsked({
+			title: `Delete everything of ${entry.name}?`,
+			body: "Its whole home folder goes: no bench can run there, its folder is gone. This cannot be undone.",
+			ok: "Delete",
+			run: () => void remove(entry.key),
+		});
+
 	const note = goneNote();
 	return (
 		<div className="hubidx" data-component="hub-index">
@@ -127,47 +146,12 @@ export function IndexPage() {
 						· sizes read when this page loads, at most 30 s old
 					</span>
 				</div>
-				<div className="hubpurge" data-component="purge-panel">
-					<span className="f">older than</span>
-					<select
-						aria-label="older than"
-						value={choice}
-						onChange={(event) =>
-							setChoice(event.target.value as "1d" | "1w" | "custom")
-						}
-					>
-						<option value="1d">1 day</option>
-						<option value="1w">1 week</option>
-						<option value="custom">custom</option>
-					</select>
-					{choice === "custom" && (
-						<>
-							<input
-								className="hubn"
-								type="number"
-								min={1}
-								aria-label="how many"
-								value={count}
-								onChange={(event) => setCount(Number(event.target.value))}
-							/>
-							<select
-								aria-label="unit"
-								value={unit}
-								onChange={(event) => setUnit(event.target.value as "h" | "d")}
-							>
-								<option value="h">h</option>
-								<option value="d">d</option>
-							</select>
-						</>
-					)}
-					<button
-						type="button"
-						className="btn"
-						disabled={busy}
-						onClick={() => void purge()}
-					>
-						Purge all
-					</button>
+				<div className="huball">
+					<PurgeControl
+						label="Purge all"
+						busy={busy}
+						onPurge={(cutoff, words) => askPurge(cutoff, words)}
+					/>
 					{results["*"] && (
 						<span className="hubres f" data-component="purge-result">
 							{results["*"]}
@@ -192,11 +176,10 @@ export function IndexPage() {
 						<ProjectRow
 							key={entry.key}
 							entry={entry}
-							cutoff={cutoff}
 							busy={busy}
 							result={results[entry.key]}
-							onPurge={() => void purge(entry.key)}
-							onDelete={() => void remove(entry.key)}
+							onPurge={(cutoff, words) => askPurge(cutoff, words, entry)}
+							onDelete={() => askDelete(entry)}
 						/>
 					))}
 				</tbody>
@@ -208,21 +191,21 @@ export function IndexPage() {
 				</p>
 			)}
 			<footer className="hubf f" data-component="hub-footer">
-				this machine only · nothing to sign in ·{" "}
-				<span className="m">gbench projects</span> lists the same ·{" "}
+				this machine only · nothing to sign in · rows in a fixed order, by name
+				· <span className="m">gbench projects</span> lists the same ·{" "}
 				<span className="m">gbench purge --older-than 1d</span> purges one
 				project · <span className="m">GBENCH_PORT</span> moves the port
 			</footer>
+			{asked && <PurgeConfirm asked={asked} onClose={closeAsked} />}
 		</div>
 	);
 }
 
 function ProjectRow(props: {
 	entry: ProjectEntry;
-	cutoff: string;
 	busy: boolean;
 	result?: string;
-	onPurge: () => void;
+	onPurge: (cutoff: string, words: string) => void;
 	onDelete: () => void;
 }) {
 	const { entry } = props;
@@ -304,7 +287,7 @@ function ProjectRow(props: {
 				) : entry.folderGone ? (
 					<button
 						type="button"
-						className="lnk hubact"
+						className="btn"
 						data-component="home-delete"
 						title="removes the whole home folder: no bench can run there"
 						disabled={props.busy}
@@ -313,22 +296,14 @@ function ProjectRow(props: {
 							props.onDelete();
 						}}
 					>
-						delete
+						Delete
 					</button>
 				) : (
-					<button
-						type="button"
-						className="lnk hubact"
-						data-component="project-purge"
-						title={`purge this project's recordings older than ${props.cutoff}`}
-						disabled={props.busy}
-						onClick={(event) => {
-							event.stopPropagation();
-							props.onPurge();
-						}}
-					>
-						purge
-					</button>
+					<PurgeControl
+						label="Purge"
+						busy={props.busy}
+						onPurge={props.onPurge}
+					/>
 				)}
 				{props.result && (
 					<span className="hubres f" data-component="purge-result">
