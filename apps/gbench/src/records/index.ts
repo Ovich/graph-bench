@@ -28,6 +28,7 @@ import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
+import { deleteRecordings, recordingsBefore } from "./purge-before";
 import {
 	currentRecordingId,
 	recordingReadsOf,
@@ -35,6 +36,7 @@ import {
 } from "./recordings-records";
 import { RECORDS_TABLES } from "./records-schema";
 import { stateReadsOf, stateWritesOf } from "./state-records";
+import { summaryAt } from "./summary-at";
 
 export type { CallChange, CallCreation, CallRecord } from "./calls-records";
 export type {
@@ -52,6 +54,11 @@ export type {
 	TryRecord,
 	VariantRecord,
 } from "./labs-records";
+export type {
+	DeletedRecordings,
+	RecordingsBefore,
+	RunKey,
+} from "./purge-before";
 export type { RecordingRecord } from "./recordings-records";
 export type {
 	CheckpointStateRecord,
@@ -59,6 +66,7 @@ export type {
 	GraphSchemasRecord,
 	TaskIoRecord,
 } from "./state-records";
+export type { HomeSummary } from "./summary-at";
 
 /** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
 export class RecordsTooNew extends Error {
@@ -937,6 +945,14 @@ function open(folder: string, options: RecordsOptions) {
 				.immediate();
 			reclaimSpace(database);
 		},
+		/** Purge older than, its select (index slice #1242 §5.2): the recordings before the cutoff, their runs and labs; nothing deleted. */
+		recordingsBefore: (cutoff: Date) => recordingsBefore(database, cutoff),
+		/** Purge older than, its delete (§5.3): every row of those recordings in one transaction, the sweeps inside it, then the space reclaimed. */
+		deleteRecordings: (recordingIds: number[]) => {
+			const deleted = deleteRecordings(database, blocks, recordingIds);
+			reclaimSpace(database);
+			return deleted;
+		},
 		/** True when this open cleared what was recorded before blocks (the upgrade to schema 8): its files go too (the instance's start). */
 		clearedBeforeBlocks,
 		/** The freed space given back to the disk after a purge; false when a reader held the file. */
@@ -991,4 +1007,4 @@ function captureFolder(
 	return captureFolderOf(recordsPath(folder, options.home ?? homedir()));
 }
 
-export const Records = { open, read, captureFolder };
+export const Records = { open, read, captureFolder, summaryAt };

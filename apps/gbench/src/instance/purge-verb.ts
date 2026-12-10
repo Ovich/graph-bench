@@ -2,11 +2,14 @@
 // record of the folder; the answer says what was removed. It reads the capture files first, so nothing the hook just
 // wrote comes back after.
 
-import { EXIT } from "@graph-bench/contracts";
+import { rmSync } from "node:fs";
+import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
 import { Discovery } from "../discovery";
 import { gbenchLine } from "../lib/command-lines";
+import { folderSize } from "../lib/folder-size";
+import { parseOlderThan } from "../lib/older-than";
 import { answerOf, refused } from "../lib/verb-answers";
 import { Runs } from "../runs";
 import { removeRecordedFiles } from "./recorded-files";
@@ -19,6 +22,9 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 	const { records } = context;
 	const graphId = request.args[0];
 	const all = request.flags.all === true;
+	const olderThan = request.flags["older-than"];
+	if (olderThan !== undefined)
+		return purgedOlderThan(context, request.args, all, olderThan);
 	if (graphId !== undefined && all)
 		return refused(
 			context,
@@ -79,6 +85,90 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		{ removed: purge.calls, graphId, files: purge.files },
 	);
 };
+
+/**
+ * `purge --older-than <dur>` (index slice #1242 §5.2): the recordings ended before the cutoff, in three steps. Select;
+ * then the files, best-effort (the captured calls of their runs and the lab folders, a file that cannot go named with
+ * why); then the rows in one transaction, swept and reclaimed. The files go first, so a captured call can be gone while
+ * its run's rows stay if the delete fails.
+ */
+function purgedOlderThan(
+	context: Parameters<VerbHandler>[0],
+	args: string[],
+	all: boolean,
+	olderThan: string | boolean,
+) {
+	const { records } = context;
+	if (all || args.length > 0)
+		return refused(
+			context,
+			"purge",
+			"--older-than takes no target and no --all: it purges this project's recordings older than the age",
+			[gbenchLine("purge", "--older-than", "1d")],
+		);
+	const ms = typeof olderThan === "string" ? parseOlderThan(olderThan) : null;
+	if (ms === null || typeof olderThan !== "string")
+		return refused(context, "purge", "--older-than takes <n>m|h|d|w", [
+			gbenchLine("purge", "--older-than", "1d"),
+		]);
+	Calls.captured.readNow(records, {
+		folder: records.project.captureFolder,
+		clock: context.clock,
+	});
+	const home = records.project.recordsFolder;
+	const bytesBefore = folderSize(home);
+	const selected = records.recordingsBefore(
+		new Date(context.clock().getTime() - ms),
+	);
+	const notRemoved: PurgeOlderData["notRemoved"] = [];
+	if (selected.runs.length > 0)
+		try {
+			Calls.captured.purgeOfRuns(
+				records,
+				selected.runs.map((run) => run.runId),
+			);
+		} catch (error) {
+			notRemoved.push({
+				name: records.project.captureFolder,
+				why: error instanceof Error ? error.message : String(error),
+			});
+		}
+	for (const lab of selected.labs)
+		try {
+			rmSync(lab.folder, { recursive: true, force: true });
+		} catch (error) {
+			notRemoved.push({
+				name: lab.folder,
+				why: error instanceof Error ? error.message : String(error),
+			});
+		}
+	const deleted = records.deleteRecordings(selected.recordingIds);
+	const bytesAfter = folderSize(home);
+	const data: PurgeOlderData = {
+		olderThan,
+		...deleted,
+		bytesBefore,
+		bytesAfter,
+		notRemoved,
+	};
+	const freed = Math.max(0, bytesBefore - bytesAfter);
+	return answerOf(
+		context,
+		"purge",
+		[
+			deleted.recordings === 0
+				? `nothing older than ${olderThan}: no recording ended before it`
+				: `removed ${plural(deleted.recordings, "recording")} (${plural(deleted.runs, "run")}, ${plural(deleted.labs, "lab")}, ${plural(deleted.experiments, "experiment")}) older than ${olderThan} · freed ${megabytes(freed)}`,
+			"the files go first, best-effort, then the rows: a file that could not go is named below",
+			...notRemoved.map((file) => `left ${file.name}: ${file.why}`),
+		].join("\n"),
+		["gbench"],
+		EXIT.done,
+		data,
+	);
+}
+
+const megabytes = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
 
 /** `<graph_id>/<run>`, `<graph_id>/thread:<id>`, `<graph_id>/@last` or a bare `@last`, as against a graph_id alone. */
 const isRunOrThreadAddress = (typed: string) =>

@@ -1,0 +1,68 @@
+// A home's records summed up for the index (index slice #1242): read-only, three small queries, no project, no folder
+// and no git, so a home whose folder is gone is summed up as well.
+import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { RECORDS_SCHEMA_VERSION } from "./consts";
+
+export type HomeSummary =
+	| {
+			runs: number;
+			lastRun?: { graph: string; run: string; startedAt: string };
+			/** Any run whose status is `running`; the caller ANDs it with a live bench. */
+			graphRunning: boolean;
+	  }
+	| { newer: true };
+
+const EMPTY: HomeSummary = { runs: 0, graphRunning: false };
+
+export function summaryAt(homeDir: string): HomeSummary {
+	const path = join(homeDir, "records.sqlite");
+	if (!existsSync(path)) return EMPTY;
+	let database: Database;
+	try {
+		database = new Database(path, { readonly: true, strict: true });
+	} catch {
+		return EMPTY;
+	}
+	try {
+		const version = database
+			.query<{ version: number }, []>("SELECT version FROM schema_version")
+			.get()?.version;
+		if (version !== undefined && version > RECORDS_SCHEMA_VERSION)
+			return { newer: true };
+		const runs =
+			database
+				.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM runs")
+				.get()?.count ?? 0;
+		const last = database
+			.query<{ graph_id: string; name: string; started_at: string }, []>(
+				"SELECT graph_id, name, started_at FROM runs ORDER BY started_at DESC LIMIT 1",
+			)
+			.get();
+		const running =
+			database
+				.query<{ running: number }, []>(
+					"SELECT EXISTS (SELECT 1 FROM runs WHERE status = 'running') AS running",
+				)
+				.get()?.running === 1;
+		return {
+			runs,
+			...(last
+				? {
+						lastRun: {
+							graph: last.graph_id,
+							run: last.name,
+							startedAt: last.started_at,
+						},
+					}
+				: {}),
+			graphRunning: running,
+		};
+	} catch {
+		// a home with no tables yet
+		return EMPTY;
+	} finally {
+		database.close();
+	}
+}

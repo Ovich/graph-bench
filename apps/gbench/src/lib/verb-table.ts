@@ -306,8 +306,9 @@ const verbTable: VerbEntry[] = [
 			"  <graph_id>   only that graph's captured calls",
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them",
 			"  --all   every record of this folder (runs, calls, labs, experiments, captured calls); the attached servers stay; takes no target",
+			"gbench purge --older-than <n>m|h|d|w   the recordings older than that (`1d`, `36h`, `1w`): their runs, calls, states, captured calls, the labs made from them and their experiments, whole; the open recording stays; the files go first, best-effort, then the rows; takes no target and no --all",
 		].join("\n"),
-		flags: { all: "switch" },
+		flags: { all: "switch", "older-than": "text" },
 		answeredBy: "purge",
 	},
 	{
