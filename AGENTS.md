@@ -48,6 +48,7 @@ A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --com
 0b. **A release candidate MUST be field-verified on a real project's graph (JOBAPP first) before it ships; the field's findings rank the backlog.** The person, 2026-12-06.
 
 0c. **Every screen a plan builds or changes has a prototype story as its spec; the GUI verifier compares each screen and its named components against it; a drift is allowed only where the design is not feasible or another way is better, and the prototype is updated first.** Plan `one-design#D1`.
+0d. **graph-bench is a local tool: no security layers and no guard rails against the person or the agents using it** (no page token, no Host/Origin checks, no read-only snapshots, no permission hardening). The page is display-only by design. What stays is invisible: captures leave out the auth header, and the bench sends with its own key variable. The person's decision, 2026-12-10.
 
 ## Making things
 

@@ -27,6 +27,7 @@ A report from a user (JOBAPP is the first customer; there will be others) is evi
 - Never touch another project's folder; ask its session. Reading a bench instance's own records under `~/.graph-bench` read-only is allowed with the customer's consent.
 - Never use or stop a port or process you did not start; stop only by recorded PID or process tree. Never port 2024 (a customer's server).
 - Never set `ANTHROPIC_*` in an agent shell; no key in any file; only the person sets `GBENCH_ANTHROPIC_API_KEY`.
+- graph-bench is a local tool (AGENTS.md rule 0d): never propose security layers or guard rails against the person; judge a protection by whether it gets in the way, and remove it when it does.
 - Never delete branches. Merges and releases happen under the mandate the person gave; a decision that is the person's (scope, a contract change with real options, spend) goes to them.
 - Show data, never interpret it: the bench is an observation and diagnosis tool, not a dashboard of the customer's domain.
 
