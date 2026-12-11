@@ -119,3 +119,31 @@ export const unrenderedOf = (
 						: [];
 				}),
 	);
+
+/** A call's block notes (exp-reading#1249): its empty blocks and unrendered values, their lines, the header count. */
+export function blockNotesOf(
+	blocks: { address: string; type: string; text: string }[],
+) {
+	const emptyBlocks = emptyBlocksOf(blocks);
+	const unrendered = unrenderedOf(blocks);
+	const count = new Set([
+		...emptyBlocks,
+		...unrendered.map((each) => each.address),
+	]).size;
+	return {
+		emptyBlocks,
+		unrendered,
+		header: count
+			? [
+					`${count} block${count === 1 ? "" : "s"} with an empty or unrendered value`,
+				]
+			: [],
+		lines: [
+			...emptyBlocks.map((block) => `block ${block} is empty`),
+			...unrendered.map(
+				(each) =>
+					`block ${each.address}: unrendered value \`${each.value}\` (line ${each.line})`,
+			),
+		],
+	};
+}

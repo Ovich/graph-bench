@@ -15,12 +15,11 @@ import {
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import {
-	emptyBlocksOf,
+	blockNotesOf,
 	replyMissNote,
 	replyOfBlocks,
 	replyValueAt,
 	structuredOf,
-	unrenderedOf,
 } from "../lib/reply-paths";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
@@ -472,12 +471,7 @@ function callAnswer({
 		Math.floor((budget - frame) / Math.max(1, blocks.length)),
 	);
 	const cuts: string[] = [];
-	const emptyBlocks = emptyBlocksOf(detail.context);
-	const unrendered = unrenderedOf(detail.context);
-	const flagged = new Set([
-		...emptyBlocks,
-		...unrendered.map((each) => each.address),
-	]).size;
+	const notes = blockNotesOf(detail.context);
 	const prefixEnd = detail.cachedPrefixEnd;
 	const blockLines = (block: Block) => {
 		const left = block.text.length - share;
@@ -500,19 +494,11 @@ function callAnswer({
 					toolsLine(detail.tools),
 					...toolBlocks.flatMap(blockLines),
 					...detail.context.flatMap(blockLines),
-					...emptyBlocks.map((block) => `block ${block} is empty`),
-					...unrendered.map(
-						(each) =>
-							`block ${each.address}: unrendered value \`${each.value}\` (line ${each.line})`,
-					),
+					...notes.lines,
 				];
 	const text = [
 		headerLine(address, detail, costText),
-		...(flagged
-			? [
-					`${flagged} block${flagged === 1 ? "" : "s"} with an empty or unrendered value`,
-				]
-			: []),
+		...notes.header,
 		...capturedLine(detail),
 		parametersLine(detail),
 		...contextLines,
@@ -536,8 +522,8 @@ function callAnswer({
 		{
 			...answerOf(context, "call", text, next, EXIT.done, {
 				...detail,
-				emptyBlocks,
-				unrendered,
+				emptyBlocks: notes.emptyBlocks,
+				unrendered: notes.unrendered,
 			}),
 			truncated: cuts.length > 0,
 		},
