@@ -14,10 +14,8 @@ import type {
 import { EXIT } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
-import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { refused } from "../lib/verb-answers";
-import type { ExperimentRecord, TryRecord, VerdictRecord } from "../records";
-import { BRIEF_REPLY_CHARS, BRIEF_TRIES } from "./consts";
+import type { ExperimentRecord, VerdictRecord } from "../records";
 import { mandateLines } from "./experiment-mandate";
 import {
 	briefPeersLine,
@@ -25,6 +23,7 @@ import {
 	peersFiledText,
 	splitOf,
 } from "./experiment-peers";
+import { repliesBeside } from "./experiment-replies";
 import {
 	type ExperimentContext,
 	type HeldRound,
@@ -265,63 +264,6 @@ function blindDetail(
 	};
 }
 
-const cut = (text: string): string =>
-	text.length > BRIEF_REPLY_CHARS
-		? `${text.slice(0, BRIEF_REPLY_CHARS)}… (cut at ${BRIEF_REPLY_CHARS} characters)`
-		: text;
-
-/** A variant's tries at the mandate's `read` paths, every round's: failed and differing first, at most `BRIEF_TRIES`,
- * and the count said whenever fewer are shown (D18). */
-function replyLines(
-	context: ExperimentContext,
-	variant: string,
-	paths: string[],
-): { lines: string[]; total: number } {
-	const tries = context.records.tries
-		.ofVariant(variant)
-		.filter((each) => each.kind === "try");
-	if (tries.length === 0) return { lines: ["  no reply yet"], total: 0 };
-	const first = paths[0] ?? "response.text";
-	const keyOf = (each: TryRecord) =>
-		each.status === "answered"
-			? JSON.stringify(
-					replyValueAt({ response: each.response, usage: each.usage }, first) ??
-						null,
-				)
-			: `failed ${each.n}`;
-	const counts = new Map<string, number>();
-	for (const each of tries)
-		counts.set(keyOf(each), (counts.get(keyOf(each)) ?? 0) + 1);
-	const common = Math.max(...counts.values());
-	const rank = (each: TryRecord) =>
-		each.status !== "answered" ? 0 : counts.get(keyOf(each)) === common ? 2 : 1;
-	const shown = [...tries]
-		.sort((a, b) => rank(a) - rank(b) || a.n - b.n)
-		.slice(0, BRIEF_TRIES);
-	const lines = shown.flatMap((each: TryRecord) =>
-		each.status !== "answered"
-			? [`  v:${variant}/t:${each.n}  failed: ${each.error ?? each.status}`]
-			: paths.map((path) => {
-					const reply = { response: each.response, usage: each.usage };
-					const value = replyValueAt(reply, path);
-					const text =
-						typeof value === "string" ? value : JSON.stringify(value ?? null);
-					const note = value == null ? replyMissNote(reply, path) : undefined;
-					return `  v:${variant}/t:${each.n}  ${path}: ${cut(text)}${note ? ` (${note})` : ""}`;
-				}),
-	);
-	return {
-		lines:
-			shown.length < tries.length
-				? [
-						`  showing ${shown.length} of ${tries.length} tries (failed and differing first; all: gbench show v:${variant} --answers)`,
-						...lines,
-					]
-				: lines,
-		total: tries.length,
-	};
-}
-
 /** The experiment a variant's rounds ran under, the newest. */
 function experimentOfVariant(
 	context: ExperimentContext,
@@ -331,25 +273,6 @@ function experimentOfVariant(
 		.ofVariant(variant)
 		.findLast((each) => each.experiment !== undefined)?.experiment;
 	return id === undefined ? undefined : context.records.experiments.get(id);
-}
-
-/** The brief's replies, its parent's beside, both tries counts on one line so unequal sizes are seen (D18). */
-function repliesBeside(
-	context: ExperimentContext,
-	variant: string,
-	parent: string | undefined,
-	paths: string[],
-): string[] {
-	const own = replyLines(context, variant, paths);
-	if (!parent) return ["its replies:", ...own.lines];
-	const theirs = replyLines(context, parent, paths);
-	return [
-		`tries: v:${variant} ${own.total} · parent v:${parent} ${theirs.total}`,
-		"its replies:",
-		...own.lines,
-		`its parent's, v:${parent}:`,
-		...theirs.lines,
-	];
 }
 
 /** `gbench show v:<variant> --brief [--by <peer>]` (D18): what changed and why, its replies beside its parent's. */
