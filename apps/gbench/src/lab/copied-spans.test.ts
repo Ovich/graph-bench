@@ -1,12 +1,19 @@
 // Copied from input (exp-reading-2#1250): verbatim spans of at least 8 words, named by the first block holding them;
 // text blocks decoded from their JSON literal, other blocks ignored; shown under --answers with a try's asks.
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
+import { spansOfBody } from "./captured-body-spans";
 import { LAB_DIR } from "./consts";
-import { answerTextsOf, copiedSpansOf, inputWindowsOf } from "./copied-spans";
+import {
+	answerTextsOf,
+	copiedSpansOf,
+	inputTextsOf,
+	inputWindowsOf,
+	linesKeptOf,
+} from "./copied-spans";
 import { labShownFor } from "./lab-show";
 import type { SpannedBody } from "./request-body";
 
@@ -245,4 +252,84 @@ test("a structured answer's words are its string values only, no keys", () => {
 		}),
 	).toBe(6);
 	expect(answerWordsOf("one two")).toBe(2);
+});
+
+// from-request#1255: lines kept, under "mostly kept", counted by membership; the first two missing shown, cut at 60
+describe("lines kept", () => {
+	const block = Array.from(
+		{ length: 40 },
+		(_, i) => `- line number ${i + 1} of the CV`,
+	).join("\n");
+	const answerOf = (drop: number[]) =>
+		block
+			.split("\n")
+			.filter((_, i) => !drop.includes(i))
+			.join("\n");
+	const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
+	const linesFor = (
+		answer: string,
+		texts = new Map([["messages[1].content[0]", block]]),
+	) =>
+		copiedLines(
+			[{ words: words(answer), block: "messages[1].content[0]", text: answer }],
+			words(answer),
+			texts,
+			[answer],
+		);
+
+	test("2 missing: kept 38 of 40, both shown", () => {
+		const lines = linesFor(answerOf([3, 7]));
+		expect(lines[1]).toBe(
+			'    kept 38 of 40 lines of messages[1].content[0] found in the answer; missing: "- line number 4 of the CV", "- line number 8 of the CV"',
+		);
+	});
+
+	test("0 missing: no lines-kept line", () => {
+		expect(linesFor(answerOf([]))).toHaveLength(1);
+	});
+
+	test("5 missing: two shown, (+3 more)", () => {
+		expect(linesFor(answerOf([0, 1, 2, 3, 4]))[1]).toEndWith("(+3 more)");
+	});
+
+	test("a moved line counts as kept; a repeated line counts once by membership", () => {
+		const moved = answerOf([0]).concat("\n- line number 1 of the CV");
+		expect(linesFor(moved)).toHaveLength(1);
+		const repeated = linesKeptOf("}\n}\nend", ["}\nend"]);
+		expect(repeated).toEqual({ kept: 3, of: 3, missing: [] });
+	});
+
+	test("a line of 60 chars shows whole; a longer one is cut to 59 and …", () => {
+		const sixty = "x".repeat(60);
+		const long = "y".repeat(80);
+		const result = linesKeptOf(`${sixty}\n${long}\nkept`, ["kept"]);
+		expect(result.missing).toEqual([sixty, long]);
+		const texts = new Map([
+			["system[0]", `${sixty}\n${long}\n${"kept ".repeat(30)}`],
+		]);
+		const answer = "kept ".repeat(30);
+		const shown = copiedLines(
+			[{ words: 30, block: "system[0]", text: answer }],
+			30,
+			texts,
+			[answer],
+		)[1];
+		expect(shown).toContain(`"${sixty}"`);
+		expect(shown).toContain(`"${"y".repeat(59)}…"`);
+	});
+
+	test("a structured answer's string values are its lines; a dropped block has no text", () => {
+		expect(linesKeptOf("a\nb", answerTextsOf({ lines: ["a", "b"] })).kept).toBe(
+			2,
+		);
+		const body = Buffer.from(
+			JSON.stringify({
+				system: [{ type: "text", text: "kept\nlines" }],
+				messages: [],
+			}),
+		);
+		const texts = inputTextsOf({ body, spans: spansOfBody(body) });
+		expect(texts.get("system[0]")).toBe("kept\nlines");
+		expect(texts.has("messages[0].content[0]")).toBe(false);
+	});
 });

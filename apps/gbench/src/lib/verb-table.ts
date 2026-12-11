@@ -255,8 +255,9 @@ const verbTable: VerbEntry[] = [
 			"gbench lab <graph_id>/<run>/<call> --as <name>   a call lab: the call's request written as files, one per block",
 			"  v:<variant> --as <name>   a lab from a variant's files",
 			"  --new <name> [--from <graph_id>/<run>/<call>]   a lab written by hand, the call's model and max_tokens",
+			"  --from-request <file|-> --as <name>   a lab from a Messages request body captured elsewhere (e.g. your app's own call)",
 		].join("\n"),
-		flags: { as: "text", new: "text", from: "text" },
+		flags: { as: "text", new: "text", from: "text", "from-request": "text" },
 		answeredBy: "lab",
 	},
 	{

@@ -54,3 +54,27 @@ test("run-config#1254: stdin is read once; two - sources in one command are refu
 	expect(run.exitCode).toBe(2);
 	expect(run.stdout.toString()).toContain("stdin (-) can be read once");
 });
+
+test("from-request#1255: --from-request - counts as a stdin reader", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-stdin-"));
+	const run = Bun.spawnSync(
+		[
+			"bun",
+			`${import.meta.dir}/main.ts`,
+			"lab",
+			"-",
+			"--from-request",
+			"-",
+			"--as",
+			"app",
+		],
+		{
+			windowsHide: true,
+			env: { ...process.env, GBENCH_HOME: home, GBENCH_NO_HUB: "1" },
+		},
+	);
+	expect(run.exitCode).toBe(2);
+	expect(run.stdout.toString()).toContain(
+		"stdin (-) can be read once; given to --from-request",
+	);
+});

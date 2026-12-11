@@ -45,5 +45,15 @@ export function CallOfLab(props: {
 					written by hand
 				</span>
 			);
+		case "request":
+			return (
+				<span
+					className={props.className}
+					data-testid="lab-call"
+					data-component="lab-round-call"
+				>
+					imported request {source.file}
+				</span>
+			);
 	}
 }

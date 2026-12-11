@@ -477,7 +477,9 @@ export function matchOf(
 			why:
 				lab.source.from === "variant"
 					? `opened from v:${lab.source.variant}`
-					: "a lab written by hand",
+					: lab.source.from === "request"
+						? "an imported request"
+						: "a lab written by hand",
 		};
 	const first = outcome.tries[0];
 	if (first?.answer.status !== 200) return undefined;

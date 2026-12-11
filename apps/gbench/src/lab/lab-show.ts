@@ -84,6 +84,8 @@ function sourceText(lab: LabRecord): string {
 			return `v:${lab.source.variant}`;
 		case "new":
 			return "written new";
+		case "request":
+			return `imported request ${lab.source.file}`;
 	}
 }
 

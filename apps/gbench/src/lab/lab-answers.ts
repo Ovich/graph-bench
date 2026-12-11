@@ -2,6 +2,7 @@
 // identical ones grouped, each try's asks, copied spans and grades beside it.
 import { replyValueAt, structuredOf } from "../lib/reply-paths";
 import { gradeLine, gradesOfTarget } from "../records";
+import { answerTextsOf } from "./copied-spans";
 import type { LabContext } from "./lab-context";
 import {
 	answerWordsOf,
@@ -9,7 +10,7 @@ import {
 	copiedJson,
 	copiedLines,
 	copiedOfTry,
-	windowsOfVariant,
+	inputOfVariant,
 } from "./lab-navigation";
 
 /** One variant's tries as their answers: the text joined, a JSON answer pretty, identical ones grouped. */
@@ -37,7 +38,10 @@ export function answersOf(
 	const wholes: string[] = [];
 	const held = context.records.tries.ofVariant(variant);
 	const record = context.records.variants.get(variant);
-	const windows = record ? windowsOfVariant(context, record) : new Map();
+	const input = record
+		? inputOfVariant(context, record)
+		: { windows: new Map<string, string>(), texts: new Map<string, string>() };
+	const windows = input.windows;
 	const notes: Record<number, { asked: string[]; copied: string[] }> = {};
 	// grades#1252: each try's grades, one line per grader, and in --json
 	const grades = context.records.grades.list({ variant });
@@ -59,7 +63,12 @@ export function answersOf(
 					...askedLines(held, each.n),
 					...graded.map((grade) => `  ${gradeLine(grade)}`),
 				],
-				copied: copiedLines(spans, words),
+				copied: copiedLines(
+					spans,
+					words,
+					input.texts,
+					failed ? [] : answerTextsOf(value),
+				),
 			};
 			const whole =
 				each.status !== "answered"
