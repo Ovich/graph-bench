@@ -1,0 +1,198 @@
+// Copied from input (exp-reading-2#1250): verbatim spans of at least 8 words, named by the first block holding them;
+// text blocks decoded from their JSON literal, other blocks ignored; shown under --answers with a try's asks.
+import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Records } from "../records";
+import { LAB_DIR } from "./consts";
+import { answerTextsOf, copiedSpansOf, inputWindowsOf } from "./copied-spans";
+import { labShownFor } from "./lab-show";
+import type { SpannedBody } from "./request-body";
+
+const CV =
+	'Built the "platform" team\nfrom zero to twelve engineers across three countries';
+const SECTION = "one two three four five six seven eight nine ten";
+
+/** A body holding a system text block, a user text block and a tool_use block, with their spans. */
+function bodyOf(): SpannedBody {
+	const system = JSON.stringify(SECTION);
+	const user = JSON.stringify(CV);
+	const tool = JSON.stringify({
+		type: "tool_use",
+		id: "t",
+		name: "x",
+		input: { note: SECTION.replace("one", "uno") },
+	});
+	const text = `{"system":[{"type":"text","text":${system}}],"messages":[{"role":"user","content":[{"type":"text","text":${user}},${tool}]}]}`;
+	const at = (literal: string) =>
+		Buffer.byteLength(text.slice(0, text.indexOf(literal)));
+	const span = (
+		address: string,
+		role: "system" | "user",
+		type: string,
+		literal: string,
+	) => ({
+		address,
+		role,
+		type,
+		start: at(literal),
+		end: at(literal) + Buffer.byteLength(literal),
+		wasString: false,
+	});
+	return {
+		body: Buffer.from(text),
+		spans: [
+			span("system[0]", "system", "text", system),
+			span("messages[0].content[0]", "user", "text", user),
+			span("messages[0].content[1]", "user", "tool_use", tool),
+		],
+	};
+}
+
+test("an 8-word span is found in its decoded block, 7 words are not, overlapping windows merge", () => {
+	const windows = inputWindowsOf(bodyOf());
+	const found = copiedSpansOf(
+		[
+			'I built the "platform" team\nfrom zero to twelve engineers across three countries.',
+		],
+		windows,
+	);
+	// exact words: "built" and "countries." differ from the block's "Built" and "countries", so the span is 10
+	expect(found[0]).toMatchObject({
+		words: 10,
+		block: "messages[0].content[0]",
+	});
+	expect(copiedSpansOf(["one two three four five six seven"], windows)).toEqual(
+		[],
+	);
+	expect(copiedSpansOf([SECTION], windows)[0]).toMatchObject({
+		words: 10,
+		block: "system[0]",
+	});
+});
+
+test("a tool_use block contributes nothing, and a JSON answer is matched on its string values", () => {
+	const windows = inputWindowsOf(bodyOf());
+	expect(
+		copiedSpansOf(["uno two three four five six seven eight"], windows),
+	).toEqual([]);
+	const texts = answerTextsOf({ headline: "x", lines: [{ text: SECTION }] });
+	expect(texts).toEqual(["x", SECTION]);
+	expect(copiedSpansOf(texts, windows)[0]?.block).toBe("system[0]");
+});
+
+test("--answers shows the asks under their try and the copied spans once per identical group, both sides in --json", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-copied-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date("2026-12-11T10:00:00Z");
+	const records = Records.open(folder, { home, clock });
+	const context = { folder, clock, authHeader: undefined, records };
+	const labFolder = join(folder, "w");
+	records.labs.create({
+		name: "w",
+		source: { from: "new" },
+		folder: labFolder,
+	});
+	for (const name of ["w", "w-2"]) {
+		records.variants.add({
+			name,
+			lab: "w",
+			snapshot: "s",
+			changes: [],
+			...(name === "w-2" ? { parent: "w" } : {}),
+		});
+		const stored = bodyOf();
+		const base = join(labFolder, LAB_DIR, "variants", name);
+		mkdirSync(join(base, ".."), { recursive: true });
+		writeFileSync(`${base}.body`, stored.body);
+		writeFileSync(
+			`${base}.json`,
+			JSON.stringify({ spans: stored.spans, files: {} }),
+		);
+	}
+	const add = (
+		variant: string,
+		round: number,
+		n: number,
+		kind: "try" | "ask",
+		text: string,
+		failed = false,
+	) =>
+		records.tries.add({
+			variant,
+			round,
+			n,
+			kind,
+			status: failed ? "failed" : "answered",
+			cost: 0,
+			sentMs: n,
+			...(failed
+				? { error: "500" }
+				: { response: { content: [{ type: "text", text }] } }),
+		});
+	add("w", 1, 1, "try", SECTION);
+	add("w", 1, 2, "try", SECTION);
+	add("w", 1, 3, "try", "", true);
+	add("w", 2, 1, "ask", "because the section says so\nmore");
+	add("w-2", 1, 1, "try", "short");
+	const shown = labShownFor(context, "v:w", { answers: true, with: "v:w-2" });
+	expect(shown.text).toContain("asked why: because the section says so");
+	expect(
+		shown.text.match(/copied from input: 10 words from system\[0\]/g)?.length,
+	).toBe(1);
+	const sides = (
+		shown.data as { sides: { tries: { n: number; copied: unknown[] }[] }[] }
+	).sides;
+	expect(sides[0]?.tries.find((each) => each.n === 1)?.copied).toEqual([
+		{ words: 10, block: "system[0]" },
+	]);
+	expect(sides[0]?.tries.find((each) => each.n === 3)?.copied).toEqual([]);
+	expect(sides[1]?.tries[0]?.copied).toEqual([]);
+});
+
+test("show v:X lists an ask with its answer's first line, and its children across labs", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-nav-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date("2026-12-11T10:00:00Z");
+	const records = Records.open(folder, { home, clock });
+	const context = { folder, clock, authHeader: undefined, records };
+	records.labs.create({
+		name: "w",
+		source: { from: "new" },
+		folder: join(folder, "w"),
+	});
+	records.variants.add({ name: "w", lab: "w", snapshot: "s", changes: [] });
+	records.labs.create({
+		name: "o",
+		source: { from: "variant", variant: "w" },
+		folder: join(folder, "o"),
+	});
+	records.variants.add({
+		name: "c",
+		lab: "o",
+		snapshot: "s",
+		parent: "w",
+		changes: [],
+	});
+	const answer = (round: number, kind: "try" | "ask", text: string) =>
+		records.tries.add({
+			variant: "w",
+			round,
+			n: 1,
+			kind,
+			status: "answered",
+			cost: 0,
+			sentMs: round,
+			question: "why?",
+			response: { content: [{ type: "text", text }] },
+		});
+	answer(1, "try", "the answer");
+	answer(2, "ask", "a sound reason\nmore");
+	const shown = labShownFor(context, "v:w", {});
+	expect(shown.text).toContain("asked: why?  → a sound reason");
+	expect(shown.text).toContain("child: v:c");
+	expect(shown.next).toContain("gbench show v:c --brief");
+});
