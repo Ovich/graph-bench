@@ -44,13 +44,17 @@ function targetOf(
 		if (lab.kind !== "try") return { why: NOT_GRADABLE };
 		const held = context.records.tries
 			.ofVariant(lab.variant)
-			.some((each) => each.kind === "try" && each.n === lab.n);
-		return held
-			? {
-					target: { kind: "try", variant: lab.variant, n: lab.n },
-					address: typed,
-				}
-			: { why: `no try ${typed}` };
+			.find((each) => each.kind === "try" && each.n === lab.n);
+		if (!held) return { why: `no try ${typed}` };
+		// a try that failed to send has no answer to grade
+		if (held.status === "failed")
+			return {
+				why: `${typed} failed (${held.error ?? "no answer"}): no answer to grade`,
+			};
+		return {
+			target: { kind: "try", variant: lab.variant, n: lab.n },
+			address: typed,
+		};
 	}
 	const call = callAddressOf(typed);
 	if (call?.block) return { why: NOT_GRADABLE };

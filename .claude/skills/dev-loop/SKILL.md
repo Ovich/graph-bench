@@ -14,9 +14,9 @@ Which project, which home:
 - Our own verifiers, tests and forks' live checks never use the real home: `GBENCH_HOME=~/.graph-bench-test` and `GBENCH_NO_HUB=1` (AGENTS.md rule 0e).
 
 1. Run `bun run dev:loop [<ref>]` and read its three lines: the sha and subject, the shim path, the line for the client.
-2. Send the client agent the printed line by cross-session message: the shim path instead of `npx -y graph-bench@x`, and `<shim> --stop` once now (dev and npm report the same version, so the other one's running instance would be joined) and after each update. Find the client with ListAgents. Never touch the client's folder.
+2. Send the client agent the printed line by cross-session message: the shim path instead of `npx -y graph-bench@x`; no `--stop` is needed, since the shim's build replaces a running instance or hub of another build. Find the client with ListAgents. Never touch the client's folder.
 3. Tell the person, in one message: the sha being run, that the client is switching, and the page: the plain `http://localhost:<port>/` the client's `gbench-dev` prints, the same on every start; it can be bookmarked.
-4. After each merge to main, run `bun run dev:loop` again, tell the client to `--stop` once (and `hub stop` too when the index changed, since an equal-version hub is joined, not replaced), and tell the person what changed (the printed log).
+4. After each merge to main, run `bun run dev:loop` again, tell the client, and tell the person what changed (the printed log).
 
 Doing the work in dev mode:
 
@@ -28,7 +28,7 @@ Doing the work in dev mode:
 - Before merging, read `gh pr diff <n> --name-only`: every file must belong to the slice. A PR touching files outside its scope (above all, older versions of files other PRs changed) is sent back, never merged. Forks rebase on `origin/main` right before opening the PR, never squash onto an older base, and never use `git stash` (the stash stack is shared).
 - CI is manual (Actions billing): before its PR, a fork runs the flow suite of the area it touched (`tests/{calls,lab,experiment,cost-cache}-flow`, against the examples stack with `GBENCH_HOME` set to a temp home and `GBENCH_NO_HUB=1`) and states the result in the PR; the session runs CI by hand before a release.
 - A slice with a screen follows its prototype (AGENTS.md rule 0c); a fork updates the prototype first if the design changes.
-- When a fork reports: merge its PR, rerun `bun run dev:loop`, tell the client to `--stop` once, and tell the person what changed; the page address stays the same.
+- When a fork reports: merge its PR, rerun `bun run dev:loop`, tell the client, and tell the person what changed; the page address stays the same.
 - Feedback from the person or the client goes to the next fork, or back to the same one, as a fix in the same loop. An npm release happens only when the person says a set is good.
 
 Boundaries:

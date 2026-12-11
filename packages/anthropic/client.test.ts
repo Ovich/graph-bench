@@ -8,6 +8,7 @@ const received: string[] = [];
 const sse = (type: string, data: object) =>
 	`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 let server: ReturnType<typeof Bun.serve>;
+let busyLeft = 0;
 /** What the bench passes at each send (experience-fixes#D25): the stand-in's URL and the placeholder, never a key. */
 const toServer = () => ({
 	apiKey: "stub-not-a-key",
@@ -21,6 +22,14 @@ beforeAll(() => {
 		async fetch(request) {
 			const body = await request.text();
 			received.push(body);
+			if (body.includes("busy") && busyLeft-- > 0)
+				return Response.json(
+					{
+						type: "error",
+						error: { type: "rate_limit_error", message: "too many" },
+					},
+					{ status: 429, headers: { "retry-after": "0" } },
+				);
 			if (body.includes("refuse"))
 				return Response.json(
 					{
@@ -149,4 +158,20 @@ ${event}
 	});
 	cut.close();
 	expect(answer.error?.type).toBe("connection_error");
+});
+
+test("a rate-limited send goes again after its retry-after, at most 3 times", async () => {
+	busyLeft = 2;
+	const body = '{"model":"busy","max_tokens":5,"messages":[]}';
+	const options = { ...toServer(), version: "2023-06-01" };
+	const sentBefore = received.length;
+	const answer = await AnthropicClient.send(body, options);
+	expect(received.length - sentBefore).toBe(3);
+	expect(answer.status).toBe(200);
+	expect(answer.error).toBeUndefined();
+	busyLeft = 9;
+	const refused = await AnthropicClient.send(body, options);
+	expect(refused.status).toBe(429);
+	expect(refused.error?.type).toBe("rate_limit_error");
+	expect(received.length - sentBefore).toBe(3 + 4);
 });

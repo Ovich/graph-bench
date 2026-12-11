@@ -27,6 +27,8 @@ export type Answer = {
 	/** The message's usage: `message_start`'s, updated by `message_delta`'s. */
 	usage?: unknown;
 	error?: { type: string; message: string };
+	/** A refusal's `retry-after`, in milliseconds, when it gave one. */
+	retryAfterMs?: number;
 	/** Epoch milliseconds: sent, first content (null when none came), ended. */
 	timing: { sent: number; firstContent: number | null; ended: number };
 };
@@ -215,8 +217,27 @@ const thrownError = (error: unknown) => ({
 	message: error instanceof Error ? error.message : String(error),
 });
 
-/** `POST <base>/v1/messages`, streamed; the key and base URL from the caller (D10); every wait bounded. */
+/** A 429 (rate limit) or 529 (overloaded) is sent again, at most this many times; a refused send costs nothing. */
+const RETRIES = 3;
+const RETRY_WAIT_MOST_MS = 60_000;
+const retried = (answer: Answer) =>
+	answer.status === 429 || answer.status === 529;
+
+/** `POST <base>/v1/messages`, streamed; a rate-limited send waits its `retry-after` (else 2, 4, 8 s) and goes again. */
 async function send(body: string, options: SendOptions): Promise<Answer> {
+	for (let attempt = 0; ; attempt++) {
+		const answer = await sentOnce(body, options);
+		if (!retried(answer) || attempt === RETRIES) return answer;
+		const waitMs = Math.min(
+			answer.retryAfterMs ?? 2_000 * 2 ** attempt,
+			RETRY_WAIT_MOST_MS,
+		);
+		await new Promise((resolve) => setTimeout(resolve, waitMs));
+	}
+}
+
+/** One `POST`; the key and base URL from the caller (D10); every wait bounded. */
+async function sentOnce(body: string, options: SendOptions): Promise<Answer> {
 	const limitMs = options.idleLimitMs ?? STREAM_IDLE_LIMIT_MS;
 	const watch = idleWatch(limitMs);
 	const began = Date.now();
@@ -271,9 +292,13 @@ async function sent(
 		try {
 			parsed = JSON.parse(text);
 		} catch {}
+		const retryAfter = Number(response.headers.get("retry-after") ?? NaN);
 		return {
 			status: response.status,
 			error: errorOf(parsed, text || response.statusText),
+			...(Number.isFinite(retryAfter) && retryAfter >= 0
+				? { retryAfterMs: retryAfter * 1_000 }
+				: {}),
 			timing: timing(),
 		};
 	}

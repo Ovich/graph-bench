@@ -10,7 +10,12 @@ export function roundGradesOf(
 	const tryNs = new Set(
 		context.records.tries
 			.ofVariant(round.variant)
-			.filter((each) => each.kind === "try" && each.round === round.round)
+			.filter(
+				(each) =>
+					each.kind === "try" &&
+					each.round === round.round &&
+					each.status !== "failed",
+			)
 			.map((each) => each.n),
 	);
 	return roundGradeCounts(

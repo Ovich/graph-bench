@@ -13,6 +13,8 @@ interface RateRow {
 	pass: number;
 	graded: number;
 	tries: number;
+	/** Tries that failed: no answer, never graded. */
+	failed: number;
 	sending: number;
 	/** Under the bar, not graded or not sent: counts against it. */
 	below: boolean;
@@ -43,28 +45,45 @@ export function taggedRates(
 			.ofVariant(variant)
 			.filter((each) => each.kind === "try");
 		const sending = tries.filter((each) => each.status === "sending").length;
+		// a failed try has no answer: held apart, its grades not counted, and it counts against a bar
+		const failedNs = new Set(
+			tries.filter((each) => each.status === "failed").map((each) => each.n),
+		);
+		const failed = failedNs.size;
 		const head = `${lab.name}  v:${variant}`;
+		const failedText = failed ? `, ${failed} failed` : "";
 		const tail = sending ? `  ${sending} sending` : "";
-		const base = { lab: lab.name, variant, tries: tries.length, sending };
+		const base = {
+			lab: lab.name,
+			variant,
+			tries: tries.length,
+			failed,
+			sending,
+		};
 		const grades = context.records.grades
 			.list({ variant, ...(by ? { by } : {}) })
-			.filter((grade) => grade.target.kind === "try");
+			.filter(
+				(grade) =>
+					grade.target.kind === "try" &&
+					"n" in grade.target &&
+					!failedNs.has(grade.target.n),
+			);
 		const graders = [...new Set(grades.map((grade) => grade.by))];
 		if (!tries.length || !graders.length) {
 			rows.push({ ...base, pass: 0, graded: 0, below: flagged });
 			lines.push(
 				tries.length
-					? `${head}  0 graded / ${tries.length} tries${tail}${flagged ? "  not graded" : ""}`
+					? `${head}  0 graded / ${tries.length} tries${failedText}${tail}${flagged ? "  not graded" : ""}`
 					: `${head}  not sent`,
 			);
 		}
 		for (const grader of graders) {
 			const held = grades.filter((grade) => grade.by === grader);
 			const pass = held.filter((grade) => grade.ok).length;
-			const below = flagged && pass / held.length < bar;
+			const below = flagged && pass / (held.length + failed) < bar;
 			rows.push({ ...base, by: grader, pass, graded: held.length, below });
 			lines.push(
-				`${head}  ${pass} pass / ${held.length} graded / ${tries.length} tries (by ${grader})${tail}${below ? "  below bar" : ""}`,
+				`${head}  ${pass} pass / ${held.length} graded / ${tries.length} tries${failedText} (by ${grader})${tail}${below ? "  below bar" : ""}`,
 			);
 		}
 	}
