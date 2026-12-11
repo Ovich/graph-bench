@@ -15,6 +15,7 @@ import {
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import {
+	emptyBlocksOf,
 	replyMissNote,
 	replyOfBlocks,
 	replyValueAt,
@@ -527,16 +528,6 @@ function callAnswer({
 		address,
 	);
 }
-
-/** The blocks sent empty: a text with no text, a JSON value `null` or `{}` (exp-reading#1249). */
-const emptyBlocksOf = (blocks: Block[]): string[] =>
-	blocks
-		.filter((block) =>
-			block.type === "json"
-				? ["null", "{}"].includes(block.text.trim())
-				: block.type === "text" && block.text === "",
-		)
-		.map((block) => block.address);
 
 function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 	const { context, run, read, address, options } = shown;

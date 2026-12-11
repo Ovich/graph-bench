@@ -20,6 +20,12 @@ import type { ExperimentRecord, TryRecord, VerdictRecord } from "../records";
 import { BRIEF_REPLY_CHARS } from "./consts";
 import { mandateLines } from "./experiment-mandate";
 import {
+	briefPeersLine,
+	peersFiledOf,
+	peersFiledText,
+	splitOf,
+} from "./experiment-peers";
+import {
 	type ExperimentContext,
 	type HeldRound,
 	roundsOf,
@@ -344,23 +350,6 @@ export function briefOf(
 	};
 }
 
-/** The brief's peer line: every peer to the agent, its own status to a peer (exp-reading#1249). */
-function briefPeersLine(
-	experiment: ExperimentRecord | undefined,
-	verdicts: VerdictRecord[],
-	reader: string | undefined,
-): string[] {
-	const names = experiment?.mandate.peers.map((peer) => peer.name) ?? [];
-	if (names.length === 0) return [];
-	const filed = peersFiledOf(names, verdicts);
-	if (reader === undefined)
-		return [
-			`peers: ${peersFiledText(filed)}${splitOf(verdicts) ? " · split" : ""}`,
-		];
-	const own = filed.find((peer) => peer.name === reader);
-	return own ? [`you: ${own.filed ? "filed" : "not filed"}`] : [];
-}
-
 /** `show v:<variant>`'s verdicts section (D16, D18), blind `--by` a peer that has not filed. */
 export function verdictSectionOf(
 	context: ExperimentContext,
@@ -443,28 +432,6 @@ export function experimentList(context: ExperimentContext): ExperimentList {
 			.filter((lab) => !underOne.has(lab)),
 	};
 }
-
-/** Each mandate peer, filed or not: a verdict `--by` it on the variant, held or waiting on the person (exp-reading#1249). */
-function peersFiledOf(
-	peerNames: string[],
-	onVariant: VerdictRecord[],
-): { name: string; filed: boolean }[] {
-	return peerNames.map((name) => ({
-		name,
-		filed: onVariant.some(
-			(each) => typeof each.by === "object" && each.by.peer === name,
-		),
-	}));
-}
-
-/** Two filed verdicts on a variant that differ (keep vs next): shown as "split" where they are visible. */
-const splitOf = (onVariant: VerdictRecord[]) =>
-	new Set(onVariant.map((each) => each.kind)).size > 1;
-
-const peersFiledText = (filed: { name: string; filed: boolean }[]) =>
-	filed
-		.map((peer) => `${peer.name} ${peer.filed ? "filed" : "not filed"}`)
-		.join(" · ");
 
 function dotOf(
 	decision: VerdictRecord | undefined,
