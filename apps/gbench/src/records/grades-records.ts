@@ -139,3 +139,31 @@ export function gradeCountLines(grades: Graded[]): string[] {
 		return `grades: ${pass} pass · ${held.length - pass} fail (by ${grader})`;
 	});
 }
+
+export interface RoundGrades {
+	by: string;
+	pass: number;
+	graded: number;
+}
+
+/** A round's try grades per grader, newest per target, over that round's try `n`s only (exp-reading-3#1253). */
+export function roundGradeCounts(
+	grades: Graded[],
+	tryNs: Set<number>,
+): RoundGrades[] {
+	const held = grades.filter(
+		(grade) =>
+			grade.target.kind === "try" &&
+			"n" in grade.target &&
+			tryNs.has(grade.target.n),
+	);
+	return [...Map.groupBy(held, (grade) => grade.by)].map(([by, each]) => ({
+		by,
+		pass: each.filter((grade) => grade.ok).length,
+		graded: each.length,
+	}));
+}
+
+/** One grader's count on a round: `grades: 4 pass / 5 graded (by grade-ids)`. */
+export const roundGradeLine = (c: RoundGrades): string =>
+	`grades: ${c.pass} pass / ${c.graded} graded (by ${c.by})`;

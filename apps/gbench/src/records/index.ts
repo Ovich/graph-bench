@@ -49,11 +49,13 @@ export type {
 	ExperimentRecord,
 	VerdictRecord,
 } from "./experiments-records";
-export type { GradeTarget } from "./grades-records";
+export type { GradeTarget, RoundGrades } from "./grades-records";
 export {
 	gradeCountLines,
 	gradeLine,
 	gradesOfTarget,
+	roundGradeCounts,
+	roundGradeLine,
 } from "./grades-records";
 export type {
 	LabRecord,

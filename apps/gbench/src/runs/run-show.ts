@@ -511,6 +511,7 @@ function labFormAnswer(
 			...(text("count") ? { count: text("count") } : {}),
 			...(flags.answers === true ? { answers: true } : {}),
 			...(text("with") ? { with: text("with") } : {}),
+			...(text("group") ? { group: text("group") } : {}),
 			...(text("max") ? { maxTokens: Number(text("max")) } : {}),
 		});
 		if (shown.exit !== EXIT.done) return shown;
@@ -533,6 +534,7 @@ function labFormAnswer(
 			...(text("count") ? { count: text("count") } : {}),
 			...(flags.answers === true ? { answers: true } : {}),
 			...(text("with") ? { with: text("with") } : {}),
+			...(text("group") ? { group: text("group") } : {}),
 			...(text("max") ? { maxTokens: Number(text("max")) } : {}),
 		});
 	if (flags["up-to"])
@@ -552,6 +554,11 @@ function experimentFormAnswer(
 	flags: Record<string, string | boolean>,
 ) {
 	const reader = typeof flags.by === "string" ? flags.by : undefined;
+	// exp-reading-3#1253: --group reads the answers
+	if (flags.group !== undefined && flags.answers !== true)
+		return refused(context, "show", "--group groups --answers: add --answers", [
+			gbenchLine("show", typed, "--answers", "--group", String(flags.group)),
+		]);
 	// exp-reading#1249: --answers is its own read
 	if (flags.answers === true && (flags.brief || flags.diff || flags.read))
 		return refused(

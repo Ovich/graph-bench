@@ -67,3 +67,27 @@ test("--brief keeps an asked try in its cut", () => {
 	const brief = Experiment.brief(context, "v:w", undefined, []);
 	expect(brief.text).toContain("v:w/t:13 asked why: the cause");
 });
+
+// exp-reading-3#1253: show v:X/t:n's next follows the newest ask; untouched try still suggests --ask
+test("show v:X/t:n: next points to the newest ask when the try has asks", () => {
+	const context = labWithAsk(3, 2);
+	context.records.tries.add({
+		variant: "w",
+		round: 3,
+		n: 2,
+		kind: "ask",
+		question: "and now?",
+		status: "answered",
+		cost: 0,
+		sentMs: 200,
+		response: { content: [{ type: "text", text: "second answer" }] },
+	});
+	expect(labShownFor(context, "v:w/t:2", {}).next).toEqual([
+		"gbench show v:w/t:2/ask:2",
+	]);
+	expect(labShownFor(context, "v:w/t:1", {}).next?.[0]).toContain("--ask");
+	// an ask view keeps its own next
+	expect(labShownFor(context, "v:w/t:2/ask:1", {}).next?.[0]).toContain(
+		"--ask",
+	);
+});

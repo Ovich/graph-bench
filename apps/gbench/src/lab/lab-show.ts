@@ -45,6 +45,8 @@ export interface LabShowOptions {
 	answers?: boolean;
 	with?: string;
 	maxTokens?: number;
+	/** `--answers --group '<regex>'`: tries grouped by the regex's first capture (exp-reading-3#1253). */
+	group?: string;
 }
 
 const labLink = (context: LabContext, about: string) =>
@@ -248,17 +250,26 @@ function tryShown(
 		answerText(held.response) || "—",
 		...(address.kind === "try" ? askedLines(tries, address.n) : []),
 	];
+	const asks = tries.filter(
+		(each) => each.kind === "ask" && each.n === address.n,
+	).length;
 	return shown(
 		context,
 		about,
 		lines.join("\n"),
+		// exp-reading-3#1253: a try already asked points to its newest ask; an ask view keeps its own next
 		[
-			gbenchLine(
-				"resend",
-				tryAddress(address.variant, address.n),
-				"--ask",
-				"why did you answer this way?",
-			),
+			address.kind === "try" && asks > 0
+				? gbenchLine(
+						"show",
+						`${tryAddress(address.variant, address.n)}/ask:${asks}`,
+					)
+				: gbenchLine(
+						"resend",
+						tryAddress(address.variant, address.n),
+						"--ask",
+						"why did you answer this way?",
+					),
 		],
 		{ try: held },
 	);
@@ -406,6 +417,19 @@ function answersShown(
 		return refused(context, "show", `no variant v:${other}`, [
 			gbenchLine("show", `v:${variant.name}`, "--answers"),
 		]);
+	let group: RegExp | undefined;
+	if (options.group !== undefined) {
+		try {
+			group = new RegExp(options.group);
+		} catch (error) {
+			return refused(
+				context,
+				"show",
+				`bad --group regex: ${(error as Error).message}`,
+				[gbenchLine("show", `v:${variant.name}`, "--answers")],
+			);
+		}
+	}
 	// fix-brief-counts: a try is cut only under an explicit --max; graders read it whole
 	const maxChars =
 		options.maxTokens === undefined
@@ -413,7 +437,7 @@ function answersShown(
 			: options.maxTokens * 4;
 	const sides = [variant.name, ...(other ? [other] : [])].map((name) => {
 		context.records.reads.add(name, ["response.text"]);
-		return answersOf(context, name, maxChars);
+		return answersOf(context, name, maxChars, group);
 	});
 	const variationOf = (side: (typeof sides)[number]) =>
 		side.variation === "identical"
@@ -445,7 +469,15 @@ function answersShown(
 		const first = side.groups.some((group) => group.tries[0] === n);
 		return [...(note?.asked ?? []), ...(first ? (note?.copied ?? []) : [])];
 	};
-	if (sides.length === 1 && sides[0]?.variation === "identical") {
+	if (group)
+		for (const side of sides) {
+			lines.push(`  v:${side.variant} group '${options.group}'`);
+			for (const each of side.grouped ?? [])
+				lines.push(
+					`    ${each.value} ×${each.count}  ${each.tries.map((n) => `t:${n}`).join(" ")}`,
+				);
+		}
+	else if (sides.length === 1 && sides[0]?.variation === "identical") {
 		const only = sides[0];
 		lines.push(indent(only.tries[0]?.text ?? ""));
 		for (const at of only.tries) lines.push(...notesOf(only, at.n));
