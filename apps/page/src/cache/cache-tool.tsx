@@ -1,6 +1,6 @@
 // The Cache tool (cost-cache#D20, one-design#D1, prototype `oneCache`): the dev-tool frame (title, one bar with the
 // node chips and the filter), four figures, then `cache-chart`: one row per call in call order, its bar on the run's
-// clock (`cache-phase-bar`), its cost; a row opens its data, its number opens the call. Every number is the read API's;
+// clock (`cache-phase-bar`) or, in the `calls` view (the default), its input by tokens (`cache-prompt-bar`), its cost; a row opens its data, its number opens the call. Every number is the read API's;
 // the node chips ask it again with `?node=`, so the figures and the rows re-sum there.
 import {
 	type CacheCall,
@@ -9,9 +9,9 @@ import {
 	missingCostWordsOf,
 	noCallWordsOf,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type OpenedCall, OpenedCallView } from "../calls";
-import { dollarsOf, percentOf } from "../lib/amount-words";
+import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
 import {
 	columnsOf,
@@ -21,11 +21,22 @@ import {
 	useOpenRows,
 } from "../lib/dev-tool";
 import { useReadJson } from "../lib/use-read-json";
-import { clockOf, PhaseBar, type RunClock } from "./phase-bar";
+import {
+	clockOf,
+	PhaseBar,
+	PromptBar,
+	type RunClock,
+	widestInputOf,
+} from "./phase-bar";
 import "./cache-tool.css";
 
-const CHART_COLUMNS = "44px minmax(130px,1fr) minmax(480px,6fr) 64px";
-const AXIS_TICKS = [0, 0.25, 0.5, 0.75, 1];
+const CHART_COLUMNS =
+	"44px minmax(130px,1fr) minmax(240px,3fr) minmax(240px,3fr) 64px";
+
+/** The lanes: `calls`, each input from the same left edge by tokens; `timeline`, each call on the run's clock. Both show
+ * side by side; a narrow page shows the one the toggle picks. */
+type CacheView = "calls" | "timeline";
+const CACHE_VIEWS: CacheView[] = ["calls", "timeline"];
 
 const cachePathOf = (graphId: string, runName: string, node?: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/cache${node ? `?node=${encodeURIComponent(node)}` : ""}`;
@@ -44,6 +55,7 @@ export function CacheTool(props: {
 	onOpen: (callNumber: string | undefined) => void;
 }) {
 	const [node, setNode] = useState<string | undefined>(undefined);
+	const [view, setView] = useState<CacheView>("calls");
 	const open = useOpenRows();
 	const whole = useReadJson<CacheRun>(
 		cachePathOf(props.graphId, props.runName),
@@ -86,8 +98,13 @@ export function CacheTool(props: {
 			}
 		>
 			{(filter) => (
-				<div className="dt-pane" data-component="cache-tool">
-					<CacheStats cache={cache} />
+				<div
+					className={`dt-pane cache-view-${view}`}
+					data-component="cache-tool"
+				>
+					<CacheStats cache={cache}>
+						<ViewToggle view={view} onView={setView} />
+					</CacheStats>
 					{allCalls.length === 0 ? (
 						<p className="f dt-note" data-testid="cache-no-call">
 							{noCallWordsOf(props.callsFrom)}
@@ -96,6 +113,7 @@ export function CacheTool(props: {
 						<CacheChart
 							cache={cache}
 							clock={clockOf(allCalls)}
+							widest={widestInputOf(allCalls)}
 							address={address}
 							filter={filter}
 							open={open}
@@ -111,7 +129,7 @@ export function CacheTool(props: {
 }
 
 /** The four figures (prototype `cache-stats`): read share, what reads saved, the write premium, the calls that missed. */
-function CacheStats(props: { cache: CacheRun }) {
+function CacheStats(props: { cache: CacheRun; children: ReactNode }) {
 	const { cache } = props;
 	const missed = cache.calls.filter((call) => call.outcome === "plain").length;
 	const figures: [string, string, string][] = [
@@ -140,7 +158,31 @@ function CacheStats(props: { cache: CacheRun }) {
 					{label}
 				</span>
 			))}
+			<span className="dt-grow" />
+			{props.children}
 		</div>
+	);
+}
+
+/** `cache-view-toggle`: calls | timeline. */
+function ViewToggle(props: {
+	view: CacheView;
+	onView: (view: CacheView) => void;
+}) {
+	return (
+		<span className="cache-view-toggle" data-component="cache-view-toggle">
+			{CACHE_VIEWS.map((each) => (
+				<button
+					type="button"
+					key={each}
+					aria-pressed={props.view === each}
+					data-testid={`cache-view-${each}`}
+					onClick={() => props.onView(each)}
+				>
+					{each}
+				</button>
+			))}
+		</span>
 	);
 }
 
@@ -190,20 +232,24 @@ function notesOf(cache: CacheRun, call: CacheCall): string[] {
 	];
 }
 
-function AxisHead(props: { clock?: RunClock }) {
+function LanesHead(props: { clock?: RunClock; widest: number }) {
 	const span = props.clock?.spanMs ?? 0;
 	return (
-		<div className="dt-head cache-axis-head" style={columnsOf(CHART_COLUMNS)}>
+		<div className="dt-head cache-chart-head" style={columnsOf(CHART_COLUMNS)}>
 			<span />
 			<span>#</span>
 			<span>node</span>
-			<span className="cache-axis">
-				{props.clock &&
-					AXIS_TICKS.map((tick) => (
-						<span key={tick} style={{ left: `${tick * 100}%` }}>
-							{((span * tick) / 1000).toFixed(span > 60_000 ? 0 : 1)} s
-						</span>
-					))}
+			<span
+				className="lane-calls"
+				title={`each call's input from the same left edge, to scale by tokens (0 → ${tokensOf(props.widest)})`}
+			>
+				calls
+			</span>
+			<span
+				className="lane-timeline"
+				title={`each call on the run's clock (0 → ${(span / 1000).toFixed(1)} s)`}
+			>
+				timeline
 			</span>
 			<span className="r">cost</span>
 		</div>
@@ -214,6 +260,7 @@ function AxisHead(props: { clock?: RunClock }) {
 function CacheChart(props: {
 	cache: CacheRun;
 	clock?: RunClock;
+	widest: number;
 	address: string;
 	filter: string;
 	open: ReturnType<typeof useOpenRows>;
@@ -232,7 +279,7 @@ function CacheChart(props: {
 	);
 	return (
 		<>
-			<AxisHead clock={props.clock} />
+			<LanesHead clock={props.clock} widest={props.widest} />
 			<div
 				className="dt-list cache-chart"
 				data-testid="cache-chart"
@@ -268,7 +315,14 @@ function CacheChart(props: {
 									{call.call}
 								</button>
 								<code className="dt-key">{call.path.join(" › ")}</code>
-								<span className="cache-lane">
+								<span className="cache-lane lane-calls">
+									<PromptBar
+										call={call}
+										widest={props.widest}
+										notes={notesOf(props.cache, call)}
+									/>
+								</span>
+								<span className="cache-lane lane-timeline">
 									{props.clock && (
 										<PhaseBar
 											call={call}

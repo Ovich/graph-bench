@@ -9,7 +9,7 @@ import {
 } from "../../apps/gbench/src/lib/verb-table";
 
 const repoRoot = resolve(import.meta.dir, "../..");
-const COMPONENTS_OF_THE_PAGE = 113;
+const COMPONENTS_OF_THE_PAGE = 115;
 const NOT_BUILT = ["prototype-bar", "components-legend"];
 
 interface ParityRow {

@@ -49,7 +49,7 @@ test("research_js run twice: the first names its double write, the second's call
 			timeout: 15_000,
 		});
 		await expect(
-			page.locator('[data-outcome="double write"] [data-testid="phase-bar"]'),
+			page.locator('[data-outcome="double write"] [data-testid="prompt-bar"]'),
 		).toHaveAttribute("title", /double write with/);
 		await expect(
 			page.locator('[data-testid="cache-call"][data-outcome="double write"]'),

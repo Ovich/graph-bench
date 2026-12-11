@@ -100,7 +100,9 @@ const PLACES = {
 		"cache-stats",
 		"cache-node-filter",
 		"cache-chart",
+		"cache-prompt-bar",
 		"cache-phase-bar",
+		"cache-view-toggle",
 	],
 	experiments: [
 		"experiments-header",
