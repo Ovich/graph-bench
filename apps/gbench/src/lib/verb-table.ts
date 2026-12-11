@@ -271,7 +271,7 @@ const verbTable: VerbEntry[] = [
 		],
 		usage: [
 			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its baseline first), wait up to 90 s",
-			"  --n <1-5>   tries, default 3: try 1, then the rest once its answer began",
+			"  --n <1-20>   tries, default 3: try 1, then the rest once its answer began",
 			"  --why '<words>'   why this variant   --why-file <file|->   the same, read from a file or stdin",
 			"  --set '<file>.json:<path>=<value>'   --patch <file|->   edit the files first",
 			"  --dry   what would be sent, nothing written   --drop-thinking   drop thinking blocks after an edit",

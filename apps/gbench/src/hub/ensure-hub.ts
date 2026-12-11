@@ -1,7 +1,7 @@
 // Starting, joining and stopping the hub (index slice #1242 §4.4): a verb pings the index's port; equal or newer joins,
 // older is stopped and started again, absent is started detached. A hub that cannot come up never fails the verb.
 import type { HubPing } from "@graph-bench/contracts";
-import { compareVersions } from "../instance/instance-version";
+import { compareVersions, sameBuild } from "../instance/instance-version";
 import { GBENCH_VERSION } from "../version";
 import { hubUrlOf, removeHubRecord } from "./hub-record";
 
@@ -18,6 +18,8 @@ export interface HubDeps {
 	/** The pid listening on a port, if any (to say who holds it). */
 	listeningPid: (port: number) => number | null;
 	version?: string;
+	/** The CLI's dev build (`GBENCH_BUILD`), if any; a hub of another build at the same version is replaced. */
+	build?: string;
 }
 
 export type HubState =
@@ -106,7 +108,10 @@ export async function ensureHub(
 			return {
 				unavailable: `port ${deps.port} serves the index of ${ping.home}`,
 			};
-		if (ping && compareVersions(ping.version, version) >= 0) return { url };
+		const order = ping ? compareVersions(ping.version, version) : -1;
+		const build = deps.build ?? process.env.GBENCH_BUILD;
+		if (order > 0 || (order === 0 && sameBuild(build, ping?.build)))
+			return { url };
 		if (ping) await stopAt(deps.port);
 		const holder = deps.listeningPid(deps.port);
 		if (holder !== null)

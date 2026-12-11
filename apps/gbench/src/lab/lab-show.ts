@@ -475,10 +475,15 @@ function answersShown(
 	if (group)
 		for (const side of sides) {
 			lines.push(`  v:${side.variant} group '${options.group}'`);
-			for (const each of side.grouped ?? [])
+			const grouped = side.grouped ?? [];
+			for (const each of grouped)
 				lines.push(
 					`    ${each.value} ×${each.count}  ${each.tries.map((n) => `t:${n}`).join(" ")}`,
 				);
+			const none = grouped.find((each) => each.value === "(none)")?.count ?? 0;
+			const total = grouped.reduce((sum, each) => sum + each.count, 0);
+			if (none * 2 > total)
+				lines.push("    most tries didn't match: try a looser regex");
 		}
 	else if (sides.length === 1 && sides[0]?.variation === "identical") {
 		const only = sides[0];
@@ -530,6 +535,19 @@ export function labShownFor(
 	if (address.kind === "lab") {
 		const lab = context.records.labs.get(address.lab);
 		if (!lab) return misnamed(`lab ${address.lab}`, "lab", address.lab);
+		if (options.answers) {
+			const [first] = context.records.variants.ofLab(lab.name);
+			return refused(
+				context,
+				"show",
+				"--answers reads a variant's tries: gbench show v:<variant> --answers",
+				[
+					first
+						? gbenchLine("show", `v:${first.name}`, "--answers")
+						: gbenchLine("resend", lab.name),
+				],
+			);
+		}
 		return options.diff ? labDiff(context, lab) : labShown(context, lab);
 	}
 	const variant = context.records.variants.get(address.variant);

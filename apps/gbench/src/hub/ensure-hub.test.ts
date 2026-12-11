@@ -21,12 +21,12 @@ function freePort(): number {
 }
 
 /** A stand-in hub answering the ping with a version and a home; its stop route stops it. */
-function fakeHub(port: number, version: string, home: string) {
+function fakeHub(port: number, version: string, home: string, build?: string) {
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
 		port,
 		routes: {
-			"/_hub/ping": () => Response.json({ version, pid: 1, home }),
+			"/_hub/ping": () => Response.json({ version, pid: 1, home, build }),
 			"/_hub/stop": {
 				POST: () => {
 					setTimeout(() => server.stop(true), 10);
@@ -90,6 +90,33 @@ test("equal and newer are joined; older is stopped and started again", async () 
 	});
 	expect(outcome).toEqual({ url: `http://localhost:${port}/` });
 	expect(replaced).toBe(1);
+});
+
+test("a dev CLI replaces an equal-version hub of another build; a release CLI or the same build joins", async () => {
+	const home = benchHome();
+	const run = async (
+		hubBuild: string | undefined,
+		cliBuild: string | undefined,
+	) => {
+		const port = freePort();
+		fakeHub(port, GBENCH_VERSION, home, hubBuild);
+		let spawned = 0;
+		await ensureHub({
+			benchHome: home,
+			port,
+			build: cliBuild ?? "",
+			listeningPid: () => null,
+			spawn: (p) => {
+				spawned++;
+				fakeHub(p, GBENCH_VERSION, home, cliBuild);
+				return 7;
+			},
+		});
+		return spawned;
+	};
+	expect(await run("old", "new")).toBe(1);
+	expect(await run("same", "same")).toBe(0);
+	expect(await run("old", undefined)).toBe(0);
 });
 
 test("a held port, or another home's index, never fails the verb", async () => {
