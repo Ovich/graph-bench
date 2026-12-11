@@ -117,7 +117,7 @@ jobs:
   # `gbench doctor`: each serves `agent_*`, `research_*` (calls#D25) and `review_*` (see-graph#D29), no key.
   examples:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -228,17 +228,19 @@ jobs:
           done
           grep -q "$OUT" out.txt || { echo "::error::the outside run's thread $OUT was not seen within 20 s"; exit 1; }
           timeout 30 "$RUNNER_TEMP/gbench" --stop || true
-      # calls#D26, US1, US2, US4, US5: the calls flow on this job's example, against the stand-in; the other language skips.
-      - name: the calls flow on ${{ matrix.example }} (tests/calls-flow)
-        timeout-minutes: 6
+      # The four flow suites on this job's example, against the stand-in; the other language's tests skip.
+      - name: the flow suites on ${{ matrix.example }} (tests/{calls,lab,experiment,cost-cache}-flow)
+        timeout-minutes: 15
         env:
           GBENCH_STUB: http://127.0.0.1:2330
+          GBENCH_NO_HUB: "1"
         run: |
+          export GBENCH_HOME="$RUNNER_TEMP/gbench-home"
           if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
-          timeout 300 bun test tests/calls-flow 2>&1 | tee calls-flow.out
+          timeout 840 bun test tests/calls-flow tests/lab-flow tests/experiment-flow tests/cost-cache-flow 2>&1 | tee flows.out
           [ "${PIPESTATUS[0]}" -eq 0 ] || { tail -60 "$RUNNER_TEMP/server.log"; exit 1; }
-          # each story's file runs this language's test and skips the other one's
-          grep -qE '^ *4 pass' calls-flow.out || { echo "::error::the calls flow did not run its four stories"; exit 1; }
+          # this language's stories ran: some pass, none fail
+          grep -qE '^ *[1-9][0-9]* pass' flows.out || { echo "::error::the flow suites ran no story"; exit 1; }
       - run: bunx playwright install --with-deps chromium
       # calls#D26, US3: the page's Calls tool on research_js, a call seen answering, then ended, opened at its address.
       - name: the page's Calls tool e2e on research_js

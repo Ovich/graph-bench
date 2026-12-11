@@ -30,7 +30,7 @@ for (const example of servedExamples) {
 			const shown = await session.gbench("show", `${run}`);
 			expect(shown.code).toBe(0);
 			const rows = callRowsOf(shown.out);
-			const calls = rows.filter((row) => row.number !== "—");
+			const calls = rows.filter((row) => row.number !== "-");
 			expect(calls.map((row) => row.number)).toEqual([
 				"0001",
 				"0002",
@@ -45,7 +45,7 @@ for (const example of servedExamples) {
 			expect(rows.filter((row) => row.line.includes("custom "))).toHaveLength(
 				0,
 			);
-			expect(shown.out).toContain("2 custom events → gbench show");
+			expect(shown.out).toContain("2 custom events -> gbench show");
 
 			const usage = await session.gbench(
 				"show",

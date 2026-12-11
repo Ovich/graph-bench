@@ -38,7 +38,7 @@ for (const example of servedExamples) {
 			expect(shown.code).toBe(0);
 			expect(callRowsOf(shown.out).map((row) => row.number)).toEqual([
 				"0001",
-				"—",
+				"-",
 				"0002",
 			]);
 			expect(callRowsOf(shown.out)[0]?.line).toContain("tool_use word_count");
