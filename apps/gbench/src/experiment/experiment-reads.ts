@@ -14,10 +14,8 @@ import type {
 import { EXIT } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
-import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { refused } from "../lib/verb-answers";
-import type { ExperimentRecord, TryRecord, VerdictRecord } from "../records";
-import { BRIEF_REPLY_CHARS } from "./consts";
+import type { ExperimentRecord, VerdictRecord } from "../records";
 import { mandateLines } from "./experiment-mandate";
 import {
 	briefPeersLine,
@@ -25,6 +23,7 @@ import {
 	peersFiledText,
 	splitOf,
 } from "./experiment-peers";
+import { repliesBeside } from "./experiment-replies";
 import {
 	type ExperimentContext,
 	type HeldRound,
@@ -41,7 +40,12 @@ import {
 	experimentAnswer,
 	personWordsLines,
 } from "./experiment-verbs";
-import { verdictLine, visibleVerdicts } from "./experiment-verdicts";
+import {
+	currentVerdicts,
+	verdictLine,
+	verdictLines,
+	visibleVerdicts,
+} from "./experiment-verdicts";
 
 /** `@exp` (the open one) or `exp:<n>`. */
 function addressed(
@@ -89,7 +93,7 @@ export function shownExperiment(
 			ref === "@exp" ? "no open experiment" : `no experiment ${ref}`,
 			["gbench experiment --list"],
 		);
-	const verdicts = context.records.verdicts.of(experiment.id);
+	const verdicts = currentVerdicts(context.records.verdicts.of(experiment.id));
 	const hidden = hiddenVariantsOf(verdicts, reader);
 	const held = shownStateOf(context, experiment);
 	// D18 (v1-F1): a keep waiting on a hidden variant is not named to the reader
@@ -260,35 +264,6 @@ function blindDetail(
 	};
 }
 
-const cut = (text: string): string =>
-	text.length > BRIEF_REPLY_CHARS
-		? `${text.slice(0, BRIEF_REPLY_CHARS)}… (cut at ${BRIEF_REPLY_CHARS} characters)`
-		: text;
-
-/** A variant's newest round's answered replies, at the mandate's `read` paths first (D18). */
-function replyLines(
-	context: ExperimentContext,
-	variant: string,
-	paths: string[],
-): string[] {
-	const tries = context.records.tries
-		.ofVariant(variant)
-		.filter((each) => each.kind === "try" && each.status === "answered");
-	const lastRound = tries.at(-1)?.round;
-	const newest = tries.filter((each) => each.round === lastRound);
-	if (newest.length === 0) return ["  no reply yet"];
-	return newest.flatMap((each: TryRecord) =>
-		paths.map((path) => {
-			const reply = { response: each.response, usage: each.usage };
-			const value = replyValueAt(reply, path);
-			const text =
-				typeof value === "string" ? value : JSON.stringify(value ?? null);
-			const note = value == null ? replyMissNote(reply, path) : undefined;
-			return `  v:${variant}/t:${each.n}  ${path}: ${cut(text)}${note ? ` (${note})` : ""}`;
-		}),
-	);
-}
-
 /** The experiment a variant's rounds ran under, the newest. */
 function experimentOfVariant(
 	context: ExperimentContext,
@@ -315,7 +290,7 @@ export function briefOf(
 		]);
 	const experiment = experimentOfVariant(context, name);
 	const paths = experiment?.mandate.read ?? ["response.content[0].text"];
-	const verdicts = context.records.verdicts.ofVariant(name);
+	const verdicts = currentVerdicts(context.records.verdicts.ofVariant(name));
 	const visible = visibleVerdicts(verdicts, reader);
 	const lines = [
 		`v:${name}${variant.parent ? ` from v:${variant.parent}` : " (baseline)"}  lab:${variant.lab}${experiment ? `  ${experimentAddress(experiment.id)}` : ""}`,
@@ -325,18 +300,11 @@ export function briefOf(
 		// fixes#D9 (v1-X9): the change itself, capped, read by lab/ and handed in
 		...diff.map((line) => `    ${line}`),
 		`why:${variant.why ?? "not given"}`,
-		"its replies:",
-		...replyLines(context, name, paths),
-		...(variant.parent
-			? [
-					`its parent's, v:${variant.parent}:`,
-					...replyLines(context, variant.parent, paths),
-				]
-			: []),
+		...repliesBeside(context, name, variant.parent, paths),
 		visible === "hidden"
 			? "verdicts: hidden until you file yours"
 			: `verdicts:${visible.length ? "" : " none yet"}`,
-		...(visible === "hidden" ? [] : visible.map(verdictLine)),
+		...(visible === "hidden" ? [] : verdictLines(visible)),
 		...briefPeersLine(experiment, verdicts, reader),
 	];
 	return {
@@ -356,12 +324,12 @@ export function verdictSectionOf(
 	variant: string,
 	reader: string | undefined,
 ): string[] {
-	const verdicts = context.records.verdicts.ofVariant(variant);
+	const verdicts = currentVerdicts(context.records.verdicts.ofVariant(variant));
 	const visible = visibleVerdicts(verdicts, reader);
 	if (visible === "hidden") return ["verdicts: hidden until you file yours"];
 	return [
 		`verdicts:${visible.length ? "" : " none yet"}`,
-		...visible.map(verdictLine),
+		...verdictLines(visible),
 	];
 }
 
@@ -581,7 +549,7 @@ export function experimentDetail(
 		id.startsWith("exp:") ? id : `exp:${id}`,
 	);
 	if (!experiment) return undefined;
-	const verdicts = context.records.verdicts.of(experiment.id);
+	const verdicts = currentVerdicts(context.records.verdicts.of(experiment.id));
 	const events = context.records.experimentEvents.of(experiment.id);
 	const pauses = events.filter(
 		(event) => event.kind === "paused" || event.kind === "continued",

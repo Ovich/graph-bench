@@ -986,6 +986,34 @@ function dataWithin(data: unknown, chars: number): unknown {
 	return cut.length ? { ...kept, cut } : kept;
 }
 
+/** `--answers` data under an explicit cap: whole tries dropped from each side's end, each side keeping at least one,
+ * what went named in `cut` ("v:X t:12-15 cut: --max <n>"); never an empty side. */
+function answersWithin(data: unknown, chars: number): unknown {
+	const sides = (
+		data as { sides?: { variant: string; tries: { n: number }[] }[] }
+	)?.sides;
+	if (!Array.isArray(sides)) return dataWithin(data, chars);
+	const share = Math.floor(chars / Math.max(1, sides.length));
+	const cut: string[] = [];
+	const kept = sides.map((side) => {
+		const tries: typeof side.tries = [];
+		let used = 0;
+		for (const each of side.tries) {
+			const size = JSON.stringify(each).length + 1;
+			if (tries.length > 0 && used + size > share) break;
+			tries.push(each);
+			used += size;
+		}
+		const gone = side.tries.slice(tries.length);
+		if (gone.length)
+			cut.push(
+				`v:${side.variant} t:${gone[0]?.n}-${gone.at(-1)?.n} cut: a higher --max`,
+			);
+		return { ...side, tries };
+	});
+	return { ...(data as object), sides: kept, ...(cut.length ? { cut } : {}) };
+}
+
 /** The lens flags of a show, as typed: `--cost`, `--cache`, `--node <path>`. */
 function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
 	return [
@@ -1072,7 +1100,12 @@ const cappedShow: VerbHandler = async (context, request) => {
 	return {
 		...answer,
 		text,
-		data: dataWithin(answer.data, cap * CHARS_PER_TOKEN),
+		// fix-brief-counts: `--answers` data is read by graders: uncut unless `--max` is given, and then cut by whole tries
+		data: request.flags.answers
+			? maxTokens === undefined
+				? answer.data
+				: answersWithin(answer.data, cap * CHARS_PER_TOKEN)
+			: dataWithin(answer.data, cap * CHARS_PER_TOKEN),
 		next: [...answer.next, widerLine],
 		truncated: true,
 	};

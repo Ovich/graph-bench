@@ -70,6 +70,7 @@ const FILE_FLAGS = [
 	"--input-file",
 	"--value-file",
 	"--state-file",
+	"--why-file",
 	"--patch",
 	"--mandate",
 ];

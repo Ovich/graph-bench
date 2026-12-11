@@ -391,7 +391,9 @@ function answersOf(
 	variant: string;
 	variation: "identical" | { distinct: number };
 	tries: { id: string; n: number; text: string; parsed: unknown }[];
+	groups: { tries: number[]; departs?: { line: number; text: string } }[];
 } {
+	const wholes: string[] = [];
 	const tries = context.records.tries
 		.ofVariant(variant)
 		.filter((each) => each.kind === "try")
@@ -408,6 +410,7 @@ function answersOf(
 					: typeof value === "string"
 						? value
 						: JSON.stringify(value ?? null, null, 2);
+			wholes.push(whole);
 			const cut = whole.lastIndexOf("\n", maxChars);
 			const text =
 				whole.length <= maxChars
@@ -420,12 +423,42 @@ function answersOf(
 					: null;
 			return { id: `v:${variant}/t:${each.n}`, n: each.n, text, parsed };
 		});
-	const distinct = new Set(tries.map((each) => each.text)).size;
+	const distinct = new Set(wholes).size;
 	return {
 		variant,
 		variation: tries.length > 1 && distinct === 1 ? "identical" : { distinct },
 		tries,
+		groups: groupsOf(
+			wholes,
+			tries.map((each) => each.n),
+		),
 	};
+}
+
+/** Identical answers grouped, the most common first; each other group with the first line where it departs from it. */
+function groupsOf(
+	wholes: string[],
+	ns: number[],
+): { tries: number[]; departs?: { line: number; text: string } }[] {
+	const byText = new Map<string, number[]>();
+	wholes.forEach((whole, i) => {
+		byText.set(whole, [...(byText.get(whole) ?? []), ns[i] ?? i + 1]);
+	});
+	const ordered = [...byText].sort((a, b) => b[1].length - a[1].length);
+	const common = (ordered[0]?.[0] ?? "").split("\n");
+	return ordered.map(([whole, tries], i) => {
+		if (i === 0) return { tries };
+		const lines = whole.split("\n");
+		const at = lines.findIndex((line, k) => line !== common[k]);
+		const line = at === -1 ? lines.length : at;
+		return {
+			tries,
+			departs: {
+				line: line + 1,
+				text: (lines[line] ?? "").trim().slice(0, 120),
+			},
+		};
+	});
 }
 
 /** `show v:<variant> --answers [--with v:<other>]` (exp-reading#1249): recorded as a `response.text` read. */
@@ -439,7 +472,11 @@ function answersShown(
 		return refused(context, "show", `no variant v:${other}`, [
 			gbenchLine("show", `v:${variant.name}`, "--answers"),
 		]);
-	const maxChars = (options.maxTokens ?? 2000) * 4;
+	// fix-brief-counts: a try is cut only under an explicit --max; graders read it whole
+	const maxChars =
+		options.maxTokens === undefined
+			? Number.POSITIVE_INFINITY
+			: options.maxTokens * 4;
 	const sides = [variant.name, ...(other ? [other] : [])].map((name) => {
 		context.records.reads.add(name, ["response.text"]);
 		return answersOf(context, name, maxChars);
@@ -447,11 +484,21 @@ function answersShown(
 	const variationOf = (side: (typeof sides)[number]) =>
 		side.variation === "identical"
 			? `${side.tries.length}/${side.tries.length} identical`
-			: `${side.variation.distinct} distinct`;
+			: `${side.variation.distinct} distinct of ${side.tries.length} tries`;
+	const groupLines = (side: (typeof sides)[number]) =>
+		side.groups.length > 1
+			? side.groups.map((group) => {
+					const ids = group.tries.map((n) => `t:${n}`).join(",");
+					return group.departs
+						? `  v:${side.variant} ${ids}: departs at line ${group.departs.line}: ${group.departs.text}`
+						: `  v:${side.variant} ${ids}: the most common`;
+				})
+			: [];
 	const indent = (text: string) => text.replace(/^/gm, "    ");
 	const most = Math.max(...sides.map((side) => side.tries.length));
 	const lines = [
 		sides.map((side) => `v:${side.variant} ${variationOf(side)}`).join(" · "),
+		...sides.flatMap(groupLines),
 	];
 	if (sides.length === 1 && sides[0]?.variation === "identical")
 		lines.push(indent(sides[0].tries[0]?.text ?? ""));

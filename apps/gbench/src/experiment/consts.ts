@@ -9,6 +9,8 @@ export const WAIT_POLL_MS = 250;
 export const BUDGET_SUGGESTED = 0.15;
 /** A reply in `--brief`, cut to this many characters (D18). */
 export const BRIEF_REPLY_CHARS = 600;
+/** The tries a brief shows per variant: the failed and differing first, so a cut never hides the odd one out. */
+export const BRIEF_TRIES = 5;
 /** The line every stop's answer adds, the agent's way to lift it (D15). */
 export const ASK_HINT =
 	"hint: ask the person, then: gbench experiment --asked '<your question>' --answer '<their words>'";
