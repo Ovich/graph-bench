@@ -37,7 +37,7 @@ Each item below is built when real use asks (rule 0), first for JOBAPP's cv-edit
 - **Grades:** the bench never grades. It stores the grade the agent attaches to a call, a run or a try (pass or fail, or a score, with a one-line reason) and shows rates per node or label, since one run can route right and write wrong ("planner routing 9/10, headline writer 6/9"). A node reached only sometimes is rated over the runs that reached it ("6/9 reached"). Who grades is the agent's and the person's choice; the person owns the rubric, and with it what "better" means.
 - **Reloads:** a run that crossed a graph reload is marked and left out of rates.
 
-Outside an experiment the bench shows counts and rates per label side by side, two versions at a time (before and after one change), never many, with no verdict and no significance; a verdict stays inside an experiment, which also confirms a call-level win on the whole graph (see *Experiment* above). Downstream nodes are judged on a fixed upstream output, so a change upstream marks the downstream rates stale. Experiments start from a recorded call today, so a new graph's first run must be recorded.
+Outside an experiment the bench shows counts and rates per label side by side, two versions at a time (before and after one change), never many, with no verdict and no significance; a verdict stays inside an experiment, which also confirms a call-level win on the whole graph (see _Experiment_ above). Downstream nodes are judged on a fixed upstream output, so a change upstream marks the downstream rates stale. Experiments start from a recorded call today, so a new graph's first run must be recorded.
 
 The section's participants follow each other live (principle 9).
 

@@ -126,6 +126,18 @@ test("an attach whose every graph is refused records no server (v2-F3)", async (
 	]);
 });
 
+test("localhost:<port> is the loopback server already attached on that port, not a second one", async () => {
+	scratchAgentServer(4199, ["alias_js"]);
+	const records = recordsInMemory();
+	const discovery = new AttachedServers(records, {}, () => 0);
+	await discovery.attach("http://127.0.0.1:4199", "probe");
+	const again = await discovery.attach("http://localhost:4199", "attach");
+	expect(again).toMatchObject({ kind: "attached", refused: [] });
+	expect(records.servers.list().map((server) => server.url)).toEqual([
+		"http://127.0.0.1:4199",
+	]);
+});
+
 test("a server a re-point leaves with no attached graph is no longer kept (v4-F2)", async () => {
 	const left = scratchAgentServer(4197, ["moving_js"]);
 	scratchAgentServer(4198, ["moving_js"]);

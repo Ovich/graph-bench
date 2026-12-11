@@ -37,13 +37,13 @@ A call whose host is `api.anthropic.com`, or whose path ends in `/v1/messages` o
 
 ## Status lines
 
-| `phase`      | fields                                                 | meaning                                                                                                                                                      |
-| ------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `phase`      | fields                                                 | meaning                                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `load`       | `runtime`, `cwd`, `dispatcher` (Node), `argv` (Python) | the hook is installed in this process (written with the file, at its first kept call); `cwd` is the process's working directory. With `inactive` (a string: `hook error: ...`) it installed nothing |
-| `first_call` | `layer`                                                | the first model call this process captured, written once                                                                                                     |
-| `bypass`     | `reason`, `host`/`path`                                | a model call this hook cannot capture (through `node:http`, a non-global undici dispatcher, Python `http.client`); written once per process                  |
-| `hook_error` | `error`                                                | the hook's own error; the call it concerned went through untouched                                                                                           |
-| `exit`       | `calls`                                                | the process ends; the number of calls completed                                                                                                              |
+| `first_call` | `layer`                                                | the first model call this process captured, written once                                                                                                                                            |
+| `bypass`     | `reason`, `host`/`path`                                | a model call this hook cannot capture (through `node:http`, a non-global undici dispatcher, Python `http.client`); written once per process                                                         |
+| `hook_error` | `error`                                                | the hook's own error; the call it concerned went through untouched                                                                                                                                  |
+| `exit`       | `calls`                                                | the process ends; the number of calls completed                                                                                                                                                     |
 
 ## Example
 

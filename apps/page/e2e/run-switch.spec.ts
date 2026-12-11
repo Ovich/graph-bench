@@ -6,7 +6,9 @@ import type {
 	ActivityRow,
 	CallRow,
 	InstanceState,
+	RecordingSummary,
 	RunDetail,
+	RunListing,
 	RunSummary,
 } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
@@ -118,6 +120,34 @@ async function standInForTheReadApi(page: Page, activity: ActivityRow[] = []) {
 		};
 		await route.fulfill({ json: state });
 	});
+	// The run picker's two levels (recording#D7): one recording holding both runs.
+	const recording: RecordingSummary = {
+		id: 1,
+		name: "rec 1",
+		startedAt: older.startedAt,
+		live: true,
+		runCount: 2,
+		graphs: [GRAPH],
+		bytes: 0,
+		cut: 0,
+	};
+	const listed = (run: RunDetail): RunListing => ({
+		graphId: run.graphId,
+		name: run.name,
+		threadId: run.threadId,
+		status: run.status,
+		startedAt: run.startedAt,
+		recording: 1,
+		byBench: true,
+		startedBy: run.startedBy,
+		calls: run.calls,
+	});
+	await page.route("**/api/recordings", (route) =>
+		route.fulfill({ json: [recording] }),
+	);
+	await page.route("**/api/runs?recording=1", (route) =>
+		route.fulfill({ json: [listed(newer), listed(older)] }),
+	);
 	await page.route(`**/api/runs?graph=${GRAPH}`, (route) =>
 		route.fulfill({ json: [newer, older] satisfies RunSummary[] }),
 	);

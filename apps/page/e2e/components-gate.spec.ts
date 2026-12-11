@@ -293,6 +293,8 @@ test.beforeAll(async () => {
 	seedRecords(scratch);
 	const attached = gbench("attach", jsUrl);
 	expect(attached.exit, attached.said).toBe(0);
+	// Recording is off by default (recording#D1): the gate's runs are kept only once it is on.
+	expect(gbench("record", "on").exit).toBe(0);
 	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.
 	for (const [graph, ...args] of [
 		[

@@ -66,7 +66,9 @@ describe("capture on: the restart, one line per shell", () => {
 		for (const line of [powershell, cmd, bash]) {
 			expect(line).toContain("--import=../../apps/api/dev/text-import.mjs");
 			expect(line).toContain("--max-old-space-size=4096");
-			expect(line).toContain('--import "file:///C:/home/.graph-bench/capture/0.1.9/node/capture.mjs"');
+			expect(line).toContain(
+				'--import "file:///C:/home/.graph-bench/capture/0.1.9/node/capture.mjs"',
+			);
 			// our flag once, never twice
 			expect(line?.split("capture.mjs").length).toBe(2);
 		}
@@ -76,6 +78,8 @@ describe("capture on: the restart, one line per shell", () => {
 		const lines = restartLines(configOf("js", "C:/app"), sources, {
 			holders: [{ port: 2024, pid: 15376, command: "langgraphjs dev …" }],
 		});
-		expect(lines[0]).toBe("  stop pid 15376 (langgraphjs dev …) first; it holds :2024");
+		expect(lines[0]).toBe(
+			"  stop pid 15376 (langgraphjs dev …) first; it holds :2024",
+		);
 	});
 });

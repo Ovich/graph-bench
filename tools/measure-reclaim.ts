@@ -10,10 +10,19 @@ import { folderHash } from "../apps/gbench/src/lib/folder-hash";
 import { Records } from "../apps/gbench/src/records";
 
 const [copy, scratch] = process.argv.slice(2);
-if (!copy) throw new Error("usage: bun tools/measure-reclaim.ts <copy of records.sqlite> [<scratch folder>]");
+if (!copy)
+	throw new Error(
+		"usage: bun tools/measure-reclaim.ts <copy of records.sqlite> [<scratch folder>]",
+	);
 const home = scratch ?? mkdtempSync(join(tmpdir(), "gbench-reclaim-"));
 const folder = join(home, "project");
-const path = join(home, ".graph-bench", "projects", folderHash(folder), "records.sqlite");
+const path = join(
+	home,
+	".graph-bench",
+	"projects",
+	folderHash(folder),
+	"records.sqlite",
+);
 mkdirSync(folder, { recursive: true });
 mkdirSync(join(path, ".."), { recursive: true });
 copyFileSync(copy, path);
@@ -25,4 +34,11 @@ if (!upgraded) records.purgeEverything();
 const ms = Math.round(performance.now() - started);
 records.close();
 const after = statSync(path).size;
-console.log(JSON.stringify({ by: upgraded ? "upgrade clear" : "purge --all", before, after, ms }));
+console.log(
+	JSON.stringify({
+		by: upgraded ? "upgrade clear" : "purge --all",
+		before,
+		after,
+		ms,
+	}),
+);

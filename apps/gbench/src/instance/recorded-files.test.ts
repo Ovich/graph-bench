@@ -2,7 +2,13 @@
 // folders of what was removed go with it.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
@@ -13,13 +19,20 @@ function freshProject() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-reclaim-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
-	const path = join(home, ".graph-bench", "projects", folderHash(folder), "records.sqlite");
+	const path = join(
+		home,
+		".graph-bench",
+		"projects",
+		folderHash(folder),
+		"records.sqlite",
+	);
 	const open = () => Records.open(folder, { home, clock: () => new Date() });
 	return { open, path };
 }
 
 const fileSize = (path: string) =>
-	statSync(path).size + (existsSync(`${path}-wal`) ? statSync(`${path}-wal`).size : 0);
+	statSync(path).size +
+	(existsSync(`${path}-wal`) ? statSync(`${path}-wal`).size : 0);
 
 /** A v7 store holding a few MB of old rows, as the blocks upgrade finds one. */
 function oldStore(path: string) {
@@ -55,7 +68,9 @@ test("the blocks upgrade's clear gives the freed space back and its files go at 
 	removeRecordedFiles(upgraded);
 	expect(fileSize(path)).toBeLessThan(before / 4);
 	expect(existsSync(labs)).toBe(false);
-	expect(existsSync(join(upgraded.project.captureFolder, "999999999.jsonl"))).toBe(false);
+	expect(
+		existsSync(join(upgraded.project.captureFolder, "999999999.jsonl")),
+	).toBe(false);
 	upgraded.close();
 
 	const again = open();
@@ -70,7 +85,10 @@ test("purge --all gives the freed space back", () => {
 	const raw = new Database(path);
 	const big = "y".repeat(50_000);
 	for (let n = 1; n <= 100; n++)
-		raw.run("INSERT INTO activity (at, kind, act, text) VALUES ('2026-12-10T00:00:00Z', 'event', 0, ?)", [`${n}${big}`]);
+		raw.run(
+			"INSERT INTO activity (at, kind, act, text) VALUES ('2026-12-10T00:00:00Z', 'event', 0, ?)",
+			[`${n}${big}`],
+		);
 	raw.close();
 	const before = fileSize(path);
 	const reopened = open();

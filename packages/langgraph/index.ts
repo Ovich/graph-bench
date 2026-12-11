@@ -7,10 +7,10 @@ export {
 	type GraphDrawing,
 	type GraphSchemas,
 	MalformedServerAddress,
-	seedCandidatesOf,
 	type ServerConnection,
 	type ServerInfo,
 	ServerRefused,
+	seedCandidatesOf,
 	type Unreachable,
 } from "./agent-server";
 export {

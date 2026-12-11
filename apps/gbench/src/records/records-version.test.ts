@@ -175,13 +175,21 @@ test("a store without runs.experiment gains it in place; old runs read untagged"
 		commit: "",
 	});
 	records.close();
-	const path = join(home, ".graph-bench", "projects", folderHash(folder), "records.sqlite");
+	const path = join(
+		home,
+		".graph-bench",
+		"projects",
+		folderHash(folder),
+		"records.sqlite",
+	);
 	const older = new Database(path);
 	older.run("ALTER TABLE runs DROP COLUMN experiment");
 	older.close();
 
 	const reopened = Records.open(folder, { home, clock });
-	expect(reopened.runs.get({ graphId: "g", name: "r1" })?.experiment).toBeUndefined();
+	expect(
+		reopened.runs.get({ graphId: "g", name: "r1" })?.experiment,
+	).toBeUndefined();
 	expect(reopened.runs.ofQuestion("q")).toEqual([]);
 	reopened.close();
 });

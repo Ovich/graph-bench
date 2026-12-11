@@ -21,7 +21,11 @@ test("labs, runs and the total as text; the bar fills by the labs", () => {
 
 test("over only once the labs reach the budget", () => {
 	const html = renderToStaticMarkup(
-		<BudgetLine spent={0.5} budget={0.5} runSpend={{ spent: 0, runs: 0, unpriced: 0 }} />,
+		<BudgetLine
+			spent={0.5}
+			budget={0.5}
+			runSpend={{ spent: 0, runs: 0, unpriced: 0 }}
+		/>,
 	);
 	expect(html).toContain("bud over");
 	expect(html).toContain("(0 runs)");

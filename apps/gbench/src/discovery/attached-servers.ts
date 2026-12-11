@@ -112,6 +112,26 @@ function sameServerUrl(recorded: string, typed: string): boolean {
 	);
 }
 
+/** `localhost` names whichever loopback answers, so a typed `localhost:<port>` is the server already recorded at 127.0.0.1 or [::1] on that port. */
+function localhostAlias(a: string, b: string): boolean {
+	const parts = (url: string) => {
+		try {
+			const { hostname, port } = new URL(url);
+			return { host: hostname, port };
+		} catch {
+			return undefined;
+		}
+	};
+	const x = parts(a);
+	const y = parts(b);
+	if (!x || !y || x.port !== y.port || x.host === y.host) return false;
+	const loopback = ["127.0.0.1", "[::1]"];
+	return (
+		(x.host === "localhost" && loopback.includes(y.host)) ||
+		(y.host === "localhost" && loopback.includes(x.host))
+	);
+}
+
 export type AttachOutcome =
 	| {
 			kind: "attached";
@@ -310,7 +330,10 @@ export class AttachedServers {
 		const found = await AgentServer.connect(address, { headers: this.headers });
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
-		const server = found.info;
+		const alias = this.recordedServerUrls().find((url) =>
+			localhostAlias(url, found.info.url),
+		);
+		const server = alias ? { ...found.info, url: alias } : found.info;
 		const read = await readGraphs(found.connection);
 		this.reachabilityByUrl.set(server.url, {
 			kind: "up",

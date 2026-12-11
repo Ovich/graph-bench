@@ -54,7 +54,9 @@ test("a server off this machine is never matched, and no process table is read w
 		},
 	});
 	expect(writers).toEqual([{ pid: 300, server: null, command: null }]);
-	expect(writers.map(writerWords)).toEqual(["pid 300: not the attached server"]);
+	expect(writers.map(writerWords)).toEqual([
+		"pid 300: not the attached server",
+	]);
 	expect(tableRead).toBe(false);
 });
 

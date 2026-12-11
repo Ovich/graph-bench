@@ -33,9 +33,9 @@ test.skipIf(skipped !== undefined)(
 			(await session.gbench("run", graph, "--input-file", input)).out,
 		);
 		const name = `key${example.lang}`;
-		expect((await session.gbench("lab", `${run}/0004`, "--as", name)).code).toBe(
-			0,
-		);
+		expect(
+			(await session.gbench("lab", `${run}/0004`, "--as", name)).code,
+		).toBe(0);
 
 		const keyless = await session.bare("resend", name, "--n", "1");
 		expect(keyless.code, keyless.out).toBe(2);
