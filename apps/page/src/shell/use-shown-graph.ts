@@ -58,12 +58,18 @@ export function useShownGraph(options: {
 	}, [openedCall]);
 	// A graph newly shown opens on State when its run's thread has more than one run, on Graph otherwise
 	// (graph-bench-state#D11); the graph the page loaded on keeps the tool the hash names.
+	// A tool the person picked while the graph waited for its first run is kept: following never changes it.
 	const toolChosenFor = useRef(graphId);
+	const toolWhenShown = useRef(tool);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the tool as the graph was shown, once per graph.
+	useEffect(() => {
+		toolWhenShown.current = tool;
+	}, [graphId]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: decided once per graph, when its run is known.
 	useEffect(() => {
 		if (!graphId || !shownRun || toolChosenFor.current === graphId) return;
 		toolChosenFor.current = graphId;
-		if (openedCall) return;
+		if (openedCall || tool !== toolWhenShown.current) return;
 		const onThread = view.runs.filter(
 			(run) => run.threadId === shownRun.threadId,
 		).length;

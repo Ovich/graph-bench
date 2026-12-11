@@ -20,7 +20,7 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	await expect(page.getByTestId("app-shell")).toBeVisible();
 	await expect(html).toHaveAttribute("data-theme", "light");
 	await expect(page.getByTestId("empty-state")).toContainText(
-		"A server elsewhere is attached with gbench <url>",
+		"A server elsewhere is attached by your agent, with its URL.",
 	);
 	await expect(page.getByTestId("sources-line")).toContainText(
 		"no server attached",
@@ -32,8 +32,9 @@ test("the frame renders in both themes, shows the empty state, and says when the
 
 	benchStopped = true;
 	await page.route("**/api/state", (route) => route.abort("connectionrefused"));
+	// three missed polls, 2 s apart, each waiting up to 4 s (bench-connection.ts)
 	await expect(page.getByTestId("disconnected-banner")).toBeVisible({
-		timeout: 6_000,
+		timeout: 15_000,
 	});
 	await expect(page.getByTestId("empty-state")).toBeVisible();
 

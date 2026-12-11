@@ -4,11 +4,11 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { labVerb, resendVerb } from "../lab";
+import { readBody, readIndex } from "../lab/lab-folder";
 import { Records } from "../records";
-import { gradeVerb } from "../runs/grade-verb";
-import { ratesVerb } from "../runs/rates-verb";
-import { labVerb, resendVerb } from ".";
-import { readBody, readIndex } from "./lab-folder";
+import { gradeVerb } from "./grade-verb";
+import { ratesVerb } from "./rates-verb";
 
 function bench() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-lab-tags-"));

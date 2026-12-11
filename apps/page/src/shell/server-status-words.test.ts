@@ -28,4 +28,3 @@ test("capture off carries the way to turn it on, the other states do not", () =>
 	expect(captureStatusWordsOf({ capture: "active" })).toBe("capture on");
 	expect(captureStatusWordsOf({})).toBeUndefined();
 });
-

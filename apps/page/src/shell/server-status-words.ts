@@ -30,4 +30,3 @@ export function captureStatusWordsOf(
 		? `${words} · ask your agent to turn it on`
 		: words;
 }
-

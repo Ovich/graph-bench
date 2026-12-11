@@ -17,6 +17,9 @@ import {
 import { Lab } from "../lab";
 import { purgeVerb } from "./purge-verb";
 
+/** A pid no live process has (a low one such as 21 is a kernel thread on Linux, so its file is "still written"). */
+const DEAD_PID = 999_999_990;
+
 function purgeRequest(
 	args: string[],
 	flags: Record<string, string | boolean> = {},
@@ -35,11 +38,11 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 		state: "up",
 	});
 	writeFileSync(
-		file(21),
+		file(DEAD_PID),
 		`${[
-			...callLines(21, 1, NOW - 300, tagsOf("think")),
+			...callLines(DEAD_PID, 1, NOW - 300, tagsOf("think")),
 			...callLines(
-				21,
+				DEAD_PID,
 				2,
 				NOW - 200,
 				tagsOf("think", { run_id: "other-run", assistant_id: "asst-other" }),
@@ -54,9 +57,9 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(one.text).toContain("purged 1 captured call of agent");
 	expect(records.captured.count()).toBe(1);
 	expect(one.text).toContain(
-		"left 21.jsonl: it also holds calls of other graphs",
+		`left ${DEAD_PID}.jsonl: it also holds calls of other graphs`,
 	);
-	expect(existsSync(file(21))).toBe(true);
+	expect(existsSync(file(DEAD_PID))).toBe(true);
 	const unknown = await purgeVerb(context, purgeRequest(["nope"]));
 	expect(unknown.exit).toBe(EXIT.refused);
 	const both = await purgeVerb(context, purgeRequest(["agent"], { all: true }));
@@ -66,12 +69,12 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(everyGraph.text).toContain("purged 1 captured call (every graph's)");
 	expect(records.captured.count()).toBe(0);
 	expect(everyGraph.text).toContain("removed 1 capture file");
-	expect(existsSync(file(21))).toBe(false);
+	expect(existsSync(file(DEAD_PID))).toBe(false);
 	expect(Calls.captured.readNow(records, intake)).toBe(0);
 
 	writeFileSync(
-		file(22),
-		`${callLines(22, 1, NOW - 100, tagsOf("think")).join("\n")}\n`,
+		file(DEAD_PID + 1),
+		`${callLines(DEAD_PID + 1, 1, NOW - 100, tagsOf("think")).join("\n")}\n`,
 	);
 	Calls.captured.readNow(records, intake);
 	mkdirSync(join(Lab.folderOf(records.project.recordsFolder), "a-lab"), {
@@ -81,7 +84,7 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(all.text).toContain("1 run, 1 captured call");
 	expect(all.text).toContain("1 capture file and 1 lab folder");
 	expect(existsSync(Lab.folderOf(records.project.recordsFolder))).toBe(false);
-	expect(existsSync(file(22))).toBe(false);
+	expect(existsSync(file(DEAD_PID + 1))).toBe(false);
 	expect(records.runs.countOf("agent")).toBe(0);
 	expect(records.captured.count()).toBe(0);
 	expect(records.graphs.get("agent")).toBeDefined();

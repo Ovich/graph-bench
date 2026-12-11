@@ -22,7 +22,12 @@ test("a foreign server reads off whatever the folder's hooks wrote; the folder's
 		folder: project,
 		language: "js" as const,
 		graphs: [
-			{ id: "agent", file: "agent.ts", exportName: "graph", language: "js" as const },
+			{
+				id: "agent",
+				file: "agent.ts",
+				exportName: "graph",
+				language: "js" as const,
+			},
 		],
 	};
 	const own = [{ graph_id: "agent", assistant_id: "a-1" }];
@@ -46,12 +51,19 @@ test("before a server's first graph call: on when its env file names the capture
 		folder: project,
 		language: "js" as const,
 		graphs: [
-			{ id: "agent", file: "agent.ts", exportName: "graph", language: "js" as const },
+			{
+				id: "agent",
+				file: "agent.ts",
+				exportName: "graph",
+				language: "js" as const,
+			},
 		],
 	};
 	const own = [{ graph_id: "agent", assistant_id: "a-1" }];
 	// no capture file yet: the hook makes it at the first graph call
-	expect(Capture.stateOf(project, declared, own, home)).toEqual({ kind: "off" });
+	expect(Capture.stateOf(project, declared, own, home)).toEqual({
+		kind: "off",
+	});
 	writeFileSync(
 		join(project, ".env"),
 		`NODE_OPTIONS=--import "file:///home/capture/0.1.8/node/capture.mjs"\nGBENCH_CAPTURE_DIR=${captureFolderOf(project, home)}\n`,
@@ -59,7 +71,7 @@ test("before a server's first graph call: on when its env file names the capture
 	expect(Capture.stateOf(project, declared, own, home)).toEqual({
 		kind: "loaded",
 	});
-	expect(
-		captureStateText(Capture.stateOf(project, declared, own, home)),
-	).toBe("capture on · no graph call yet");
+	expect(captureStateText(Capture.stateOf(project, declared, own, home))).toBe(
+		"capture on · no graph call yet",
+	);
 });

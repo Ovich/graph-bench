@@ -6,19 +6,16 @@ import { join } from "node:path";
 import { GBENCH_VERSION } from "../version";
 
 const sourcesFolder = join(import.meta.dir, "../../capture");
-const originalEnvironment = {
-	HOME: process.env.HOME,
-	USERPROFILE: process.env.USERPROFILE,
-};
+// GBENCH_HOME, not HOME: Bun on Linux keeps the home it started with, whatever HOME says later.
+const originalHome = process.env.GBENCH_HOME;
 const scratchHome = mkdtempSync(join(tmpdir(), "gbench-hook-files-"));
 
 beforeAll(() => {
-	process.env.HOME = scratchHome;
-	process.env.USERPROFILE = scratchHome;
+	process.env.GBENCH_HOME = join(scratchHome, ".graph-bench");
 });
 afterAll(() => {
-	process.env.HOME = originalEnvironment.HOME;
-	process.env.USERPROFILE = originalEnvironment.USERPROFILE;
+	if (originalHome === undefined) delete process.env.GBENCH_HOME;
+	else process.env.GBENCH_HOME = originalHome;
 	rmSync(scratchHome, { recursive: true, force: true });
 });
 

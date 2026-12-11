@@ -15,11 +15,14 @@ afterAll(async () => {
 	await session.stop();
 });
 beforeAll(async () => {
-	for (const example of servedExamples)
-		if (skipReasonOf(example) === undefined)
-			await session.gbench("attach", example.url ?? "");
+	const served = servedExamples.filter(
+		(example) => skipReasonOf(example) === undefined,
+	);
+	if (served.length === 0) return;
+	for (const example of served)
+		await session.gbench("attach", example.url ?? "");
 	await session.gbench("record", "on");
-});
+}, FLOW_TEST_LIMIT_MS);
 
 /** What a Send-reached, a plain and a sink node take, per language (the research graph's own field names). */
 const inputs = {

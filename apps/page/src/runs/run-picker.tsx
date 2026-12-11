@@ -298,8 +298,7 @@ export function RunPicker(props: {
 															: turn === 0
 																? "input"
 																: "resume"}{" "}
-														· {callsOf(run)} ·{" "}
-														{endOf(run)}
+														· {callsOf(run)} · {endOf(run)}
 														{run.byBench
 															? ""
 															: ` · started by ${run.startedBy}`}

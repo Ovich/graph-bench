@@ -66,29 +66,31 @@ const inGraph = (work) =>
 
 const received = [];
 await inGraph(async () => {
-if (mode === "parallel")
-	received.push(
-		...(await Promise.all(Array.from({ length: count }, (_, n) => guarded(n)))),
-	);
-else if (mode === "tagged") received.push(await guarded(0));
-else if (mode === "node-http") {
-	await new Promise((done) => {
-		const url = new URL(`${baseUrl}/v1/messages`);
-		const request = http.request(
-			url,
-			{ method: "POST", headers: { "content-type": "application/json" } },
-			(response) => {
-				response.resume();
-				response.on("end", done);
-			},
+	if (mode === "parallel")
+		received.push(
+			...(await Promise.all(
+				Array.from({ length: count }, (_, n) => guarded(n)),
+			)),
 		);
-		request.end(requestBodyOf(1));
-	});
-} else if (mode === "dir-removed") {
-	received.push(await guarded(0)); // the first call starts the file
-	rmSync(process.env.GBENCH_CAPTURE_DIR, { recursive: true, force: true });
-	received.push(await guarded(1));
-} else for (let n = 0; n < count; n++) received.push(await guarded(n));
+	else if (mode === "tagged") received.push(await guarded(0));
+	else if (mode === "node-http") {
+		await new Promise((done) => {
+			const url = new URL(`${baseUrl}/v1/messages`);
+			const request = http.request(
+				url,
+				{ method: "POST", headers: { "content-type": "application/json" } },
+				(response) => {
+					response.resume();
+					response.on("end", done);
+				},
+			);
+			request.end(requestBodyOf(1));
+		});
+	} else if (mode === "dir-removed") {
+		received.push(await guarded(0)); // the first call starts the file
+		rmSync(process.env.GBENCH_CAPTURE_DIR, { recursive: true, force: true });
+		received.push(await guarded(1));
+	} else for (let n = 0; n < count; n++) received.push(await guarded(n));
 });
 
 console.log(

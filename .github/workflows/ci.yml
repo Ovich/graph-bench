@@ -21,6 +21,9 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      # the Python hook's tests run the py-graph example's own interpreter through uv
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen --project examples/py-graph
       - name: lint (biome)
         run: bunx biome ci .
       - name: types (tsc --noEmit, each workspace)
@@ -206,6 +209,7 @@ jobs:
           thread_of() { grep -oE "$G/thread:[A-Za-z0-9-]+" out.txt | head -1; }
 
           gb attach "$B"; expect 0 "attach"
+          gb record on; expect 0 "recording on (off by default)"
           gb run "$G" --input '@example'; expect 6 "a run stops at the dynamic interrupt"
           grep -q "Publish this draft?" out.txt || { echo "::error::the interrupt's payload is not printed"; exit 1; }
           T=$(thread_of); [ -n "$T" ] || { echo "::error::no thread address printed"; exit 1; }

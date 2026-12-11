@@ -294,8 +294,9 @@ test("an upgrade cut before its version's stamp runs its clear again", () => {
 	upgraded.close();
 	const after = new Database(path, { readonly: true });
 	expect(
-		after.query<{ v: number }, []>("SELECT version AS v FROM schema_version").get()
-			?.v,
+		after
+			.query<{ v: number }, []>("SELECT version AS v FROM schema_version")
+			.get()?.v,
 	).toBe(8);
 	expect(
 		after.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM calls").get()?.n,

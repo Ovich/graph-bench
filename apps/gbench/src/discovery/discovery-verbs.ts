@@ -422,10 +422,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const experimentLine = Experiment.briefLine(context);
 	const text = [
 		...(attachedText ? [attachedText] : []),
-		briefText(
-			servers,
-			(server) => captureWordsOf(context, server),
-		),
+		briefText(servers, (server) => captureWordsOf(context, server)),
 		Recording.briefLine(context.records),
 		...clearedOnceLine(context.records),
 		...(experimentLine ? [experimentLine] : []),

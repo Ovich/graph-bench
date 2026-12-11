@@ -39,7 +39,7 @@ const PLACES = {
 		"server-row",
 		"graph-row",
 		"sources-status",
-		"proxy-status",
+		"capture-status",
 		"activity-bar",
 		"run-header",
 	],
@@ -147,11 +147,18 @@ const environmentOf = (scratch: string) => ({
 
 /** Stops what this spec started, by its PID and its tree. */
 function stopStarted() {
-	for (const started of processes.splice(0))
-		if (started.pid)
+	for (const started of processes.splice(0)) {
+		if (!started.pid) continue;
+		if (process.platform === "win32")
 			spawnSync("taskkill", ["/PID", String(started.pid), "/T", "/F"], {
 				windowsHide: true,
 			});
+		else
+			try {
+				// its own process group (detached at the start): the server npx started goes with it
+				process.kill(-started.pid, "SIGKILL");
+			} catch {}
+	}
 }
 
 async function untilAnswers(url: string, limitMs: number) {
@@ -174,7 +181,7 @@ function seedRecords(scratch: string) {
 			`const { Records } = await import(${JSON.stringify(recordsEntry)});
 const records = Records.open(process.cwd(), { home: ${JSON.stringify(scratch)}, clock: () => new Date() });
 records.servers.upsert({ url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
-records.graphs.upsert({ graphId: ${JSON.stringify(FIXTURE_GRAPH)}, url: ${JSON.stringify(jsUrl)}, language: "js", state: "gone" });
+records.graphs.upsert({ graphId: ${JSON.stringify(FIXTURE_GRAPH)}, url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
 const graph = ${JSON.stringify(FIXTURE_GRAPH)};
 const base = { graphId: graph, startedBy: "graph-bench", byBench: true, worktree: "", commit: "" };
 records.runs.create({ ...base, name: "mismatch", threadId: "t-mismatch", runId: "lg-mismatch", status: "success", input: { topic: "x" }, values: { report: "done" } });
@@ -256,6 +263,7 @@ test.beforeAll(async () => {
 			env: { ...process.env, ...env },
 			windowsHide: true,
 			shell: process.platform === "win32",
+			detached: process.platform !== "win32",
 			stdio: "ignore",
 		});
 		processes.push(started);
@@ -293,6 +301,8 @@ test.beforeAll(async () => {
 	seedRecords(scratch);
 	const attached = gbench("attach", jsUrl);
 	expect(attached.exit, attached.said).toBe(0);
+	// Recording is off by default (recording#D1): the gate's runs are kept only once it is on.
+	expect(gbench("record", "on").exit).toBe(0);
 	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.
 	for (const [graph, ...args] of [
 		[
