@@ -29,7 +29,7 @@ import { answersOf } from "./lab-answers";
 import type { LabContext } from "./lab-context";
 import { fileChangesOf, type WrittenBody } from "./lab-files";
 import { readBody, readFiles, readIndex } from "./lab-folder";
-import { childLines, childrenOf } from "./lab-navigation";
+import { askedLines, childLines, childrenOf } from "./lab-navigation";
 import { resendNextLines } from "./lab-next-lines";
 import { filesLines, fillHint } from "./lab-opening";
 import { latestMatchOf } from "./lab-reads";
@@ -246,6 +246,7 @@ function tryShown(
 		...(held.error ? [`error: ${held.error}`] : []),
 		"reply:",
 		answerText(held.response) || "—",
+		...(address.kind === "try" ? askedLines(tries, address.n) : []),
 	];
 	return shown(
 		context,

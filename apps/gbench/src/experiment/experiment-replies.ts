@@ -52,8 +52,16 @@ function replyLines(
 	for (const each of tries)
 		counts.set(keyOf(each), (counts.get(keyOf(each)) ?? 0) + 1);
 	const common = Math.max(...counts.values());
+	// fix-asks-in-groups: an asked try ranks with the differing ones, so the cut never hides its ask
+	const asked = new Set(
+		held.filter((each) => each.kind === "ask").map((each) => each.n),
+	);
 	const rank = (each: TryRecord) =>
-		each.status !== "answered" ? 0 : counts.get(keyOf(each)) === common ? 2 : 1;
+		each.status !== "answered"
+			? 0
+			: counts.get(keyOf(each)) === common && !asked.has(each.n)
+				? 2
+				: 1;
 	const shown = [...tries]
 		.sort((a, b) => rank(a) - rank(b) || a.n - b.n)
 		.slice(0, BRIEF_TRIES);
