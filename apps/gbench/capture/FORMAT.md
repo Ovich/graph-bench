@@ -27,7 +27,7 @@ Every line carries `type`, `t` (epoch ms, number) and `pid`. Bytes are base64 (`
 
 On `start`, from LangGraph's own run context, each present only when the call ran inside a node: `thread_id`, `run_id`, `assistant_id`, `node`, `checkpoint_ns`, `task_id`, `step` (number). A call outside LangGraph has none of them.
 
-Two more for an app's in-process graphs (app-project#1261), where no Agent Server sets `run_id` or `assistant_id`: `root_run_id`, one uuid per invoke, from the object LangGraph shares across an invoke's tasks (JS `configurable.__pregel_abort_signals.externalAbortSignal`, Python `configurable.__pregel_runtime.control`; internals, so absent when LangGraph moves them); `graph_id`, the app's `metadata.graph_id` when it passes one.
+Two more for an app's in-process graphs (app-project#1261), where no Agent Server sets `run_id` or `assistant_id`: `root_run_id`, one uuid per invoke, from the object LangGraph shares across an invoke's tasks (JS `configurable.__pregel_abort_signals.externalAbortSignal`, Python `configurable.__pregel_runtime.control`; internals, so absent when LangGraph moves them); `graph_id`, the app's `metadata.graph_id` when it passes one; `root_graph_id` (JS), the outermost invoke's graph_id from `config.serverInfo`, so a graph invoked inside another's node keeps its calls in the outer run, its nodes shown `<graph_id> › <node>`.
 
 ### Headers
 

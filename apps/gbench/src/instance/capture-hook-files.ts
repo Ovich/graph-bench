@@ -33,9 +33,19 @@ export interface CaptureHookPaths {
 	pythonHookFolder: string;
 }
 
-/** Where this version's hooks live, written or not. */
+/** This build's hook folder: the version, and a dev build's sha (`GBENCH_BUILD`), so dev and npm never share one hook. */
+const hookFolder = (): string =>
+	join(
+		benchHomeFolder(),
+		"capture",
+		process.env.GBENCH_BUILD
+			? `${GBENCH_VERSION}-dev-${process.env.GBENCH_BUILD}`
+			: GBENCH_VERSION,
+	);
+
+/** Where this build's hooks live, written or not. */
 export function captureHookPaths(): CaptureHookPaths {
-	const versionFolder = join(benchHomeFolder(), "capture", GBENCH_VERSION);
+	const versionFolder = hookFolder();
 	return {
 		nodeHook: join(versionFolder, NODE_HOOK_RELATIVE_PATH),
 		pythonHookFolder: join(versionFolder, PYTHON_HOOK_FOLDER_RELATIVE_PATH),
@@ -56,7 +66,7 @@ function writeReadOnlyUnlessSame(path: string, source: string): void {
 
 /** Writes this version's two hook files once, as embedded; the instance calls it at its start. */
 export function writeCaptureHookFiles(): CaptureHookPaths {
-	const versionFolder = join(benchHomeFolder(), "capture", GBENCH_VERSION);
+	const versionFolder = hookFolder();
 	writeReadOnlyUnlessSame(
 		join(versionFolder, NODE_HOOK_RELATIVE_PATH),
 		nodeHookSource,

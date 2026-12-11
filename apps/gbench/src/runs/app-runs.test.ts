@@ -49,3 +49,36 @@ test("an app project's calls become runs: one per invoke, named by graph_id, els
 test("a server project makes no run from its calls", () => {
 	expect(appFolder(false).runs.list({ limit: 10 })).toEqual([]);
 });
+
+test("a graph invoked inside another's node stays in the outer run, its nodes prefixed; listings count the run's calls", () => {
+	const setup = folderWith();
+	const { records, file } = setup;
+	const outer = { root_run_id: "inv-9", root_graph_id: "application" };
+	writeFileSync(
+		file(6),
+		`${[
+			...callLines(6, 1, NOW - 900, {
+				...outer,
+				node: "rate",
+				graph_id: "soft-skills",
+			}),
+			...callLines(6, 2, NOW - 800, {
+				...outer,
+				node: "ask",
+				graph_id: "application",
+			}),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, {
+		...setup.intake,
+		app: {
+			kept: (call) => keepAppRun(records, records.project.folder, call),
+		},
+	});
+	const [run] = records.runs.listings({ limit: 10 });
+	expect([run?.graphId, run?.calls, run?.firstNode]).toEqual([
+		"application",
+		2,
+		"soft-skills › rate",
+	]);
+});

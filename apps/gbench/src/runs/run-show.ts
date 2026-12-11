@@ -376,7 +376,7 @@ function runAnswer(
 		: "still running";
 	const recording = row.status === "running" || row.status === "pending";
 	const lines = [
-		`${address}  ${statusWords}  thread ${row.threadId}${row.threadStatus && !threadGone(row) ? ` (${row.threadStatus})` : ""}`,
+		`${address}  ${statusWords}  ${row.threadId ? `thread ${row.threadId}` : "no thread"}${row.threadStatus && !threadGone(row) ? ` (${row.threadStatus})` : ""}`,
 		// #fix-run-complete: a run still being recorded is never shown as if whole
 		...(recording
 			? [

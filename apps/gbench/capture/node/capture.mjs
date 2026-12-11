@@ -134,6 +134,8 @@ function langGraphTags() {
 			step: metadata.langgraph_step,
 			root_run_id: rootRunIdOf(configurable),
 			graph_id: metadata.graph_id,
+			// a graph invoked inside another's node has its own graph_id; serverInfo keeps the outermost invoke's
+			root_graph_id: config.serverInfo?.graphId || undefined,
 		};
 	} catch {
 		return {};
