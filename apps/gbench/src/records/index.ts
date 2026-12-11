@@ -361,8 +361,8 @@ export interface RunListingRow {
 	startedBy: string;
 	calls: number;
 	startedAtNode?: string;
-	/** An app run's first node, a reading aid where its graph is only "app". */
-	firstNode?: string;
+	/** An app run's nodes, distinct, in the order they first ran: a reading aid telling its runs apart. */
+	nodes?: string[];
 }
 
 interface StoredListing {
@@ -377,7 +377,7 @@ interface StoredListing {
 	by_bench: number;
 	started_by: string;
 	model_calls: number;
-	first_node: string | null;
+	nodes: string | null;
 	started_at_node: string | null;
 	case_name?: string | null;
 }
@@ -395,7 +395,7 @@ const listingOf = (row: StoredListing): RunListingRow => ({
 	startedBy: row.started_by,
 	calls: row.model_calls,
 	...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
-	...(row.first_node ? { firstNode: row.first_node } : {}),
+	...(row.nodes ? { nodes: [...new Set(row.nodes.split("\u001f"))] } : {}),
 });
 
 const runChangeColumns: Record<keyof RunChange, string> = {
@@ -584,7 +584,7 @@ function readsOf(database: Database, folder: string, path: string) {
 							r.by_bench, r.started_by, r.started_at_node,
 							CASE WHEN r.started_by = 'app' THEN (SELECT COUNT(*) FROM captured_calls cc WHERE cc.run_id = r.run_id)
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
-							CASE WHEN r.started_by = 'app' THEN (SELECT cc.node FROM captured_calls cc WHERE cc.run_id = r.run_id ORDER BY cc.started_at LIMIT 1) END AS first_node
+							CASE WHEN r.started_by = 'app' THEN (SELECT group_concat(node, char(31)) FROM (SELECT cc.node FROM captured_calls cc WHERE cc.run_id = r.run_id AND cc.node IS NOT NULL ORDER BY cc.started_at, cc.id)) END AS nodes
 						FROM runs r WHERE (? IS NULL OR r.graph_id = ?) AND (? IS NULL OR r.recording = ?)
 						ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
 					)

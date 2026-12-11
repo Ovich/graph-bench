@@ -54,6 +54,18 @@ test("off by default; on, off, on makes two recordings, the capture flag followi
 	expect((await recordVerb(context, request(["sideways"]))).exit).toBe(2);
 });
 
+test("record <n> --from/--to reads a local time window; a time it cannot read is refused", async () => {
+	const { context } = freshProject();
+	await recordVerb(context, request(["on"]));
+	const id = String(context.records.recordings.list()[0]?.id);
+	const windowed = (flags: Record<string, string>) =>
+		recordVerb(context, { ...request([id]), flags });
+	expect((await windowed({ from: "17:07", to: "17:10" })).text).toContain(
+		"no run in that window",
+	);
+	expect((await windowed({ from: "5pm" })).exit).toBe(2);
+});
+
 // A server that answers one run: its stream sends the run's metadata, then waits; the run goes on until it is told.
 const port = 4197;
 let release: (() => void) | undefined;
