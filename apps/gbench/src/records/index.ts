@@ -508,6 +508,13 @@ function readsOf(database: Database, folder: string, path: string) {
 					.get(run.graphId, run.name);
 				return row ? runOf(blocks)(row) : undefined;
 			},
+			/** The run the server, or an app's invoke (app-project#1261), gave this id. */
+			ofRunId: (runId: string): RunRow | undefined => {
+				const row = database
+					.query<RunRecord, [string]>("SELECT * FROM runs WHERE run_id = ?")
+					.get(runId);
+				return row ? runOf(blocks)(row) : undefined;
+			},
 			/** How many runs one graph has. */
 			countOf: (graphId: string): number =>
 				database

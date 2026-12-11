@@ -31,7 +31,10 @@ export interface CapturedCallRecord {
 	pid: number;
 }
 
-export type CapturedCallCreation = Omit<CapturedCallRecord, "orderInNode">;
+export type CapturedCallCreation = Omit<CapturedCallRecord, "orderInNode"> & {
+	/** app-project#1261: keyed by process and thread, LangGraph's run marker not found; never stored. */
+	groupedByProcess?: boolean;
+};
 
 interface CapturedRow {
 	id: string;
@@ -202,9 +205,17 @@ export function capturedCallWritesOf(database: Database) {
 		setFileOffset: (file: string, offset: number) =>
 			meta(fileOffsetKey(file), String(offset)),
 		/** Deletes the calls started before `cutoff` (ISO); returns how many. */
-		removeStartedBefore: (cutoff: string): number =>
-			database.run("DELETE FROM captured_calls WHERE started_at < ?", [cutoff])
-				.changes,
+		removeStartedBefore: (cutoff: string): number => {
+			const removed = database.run(
+				"DELETE FROM captured_calls WHERE started_at < ?",
+				[cutoff],
+			).changes;
+			// app-project#1261: an app's run is its captured calls; with none left, it goes too
+			database.run(
+				"DELETE FROM runs WHERE started_by = 'app' AND NOT EXISTS (SELECT 1 FROM captured_calls c WHERE c.run_id = runs.run_id)",
+			);
+			return removed;
+		},
 		/** Deletes the calls of these assistants or of these LangGraph runs; returns how many. */
 		removeOf: (of: { assistantIds: string[]; runIds: string[] }): number => {
 			const marks = (values: string[]) => values.map(() => "?").join(", ");

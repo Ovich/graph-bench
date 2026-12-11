@@ -23,6 +23,8 @@ import re
 import sys
 import threading
 import time
+import uuid
+import weakref
 
 KEPT_REQUEST_HEADER = re.compile(
     r"^(content-type|content-length|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|x-stainless-.*)$", re.I
@@ -127,6 +129,21 @@ def _allowlisted(pairs, allowed):
     return {name.lower(): (value if allowed.match(name) else "[redacted]") for name, value in pairs}
 
 
+_invoke_ids_weak = weakref.WeakKeyDictionary()
+_invoke_ids = {}  # id() of a per-invoke object -> uuid, for objects that take no weak reference
+
+
+def _root_run_id(configurable):
+    """One id per in-process invoke: LangGraph shares one runtime control object across every task of an invoke (an internal, so a missing one leaves the tag out)."""
+    marker = getattr(configurable.get("__pregel_runtime"), "control", None)
+    if marker is None:
+        return None
+    try:
+        return _invoke_ids_weak.setdefault(marker, str(uuid.uuid4()))
+    except TypeError:
+        return _invoke_ids.setdefault(id(marker), str(uuid.uuid4()))
+
+
 def _langgraph_tags():
     """The running node's RunnableConfig, read only when LangGraph is already loaded in this process."""
     if "langgraph.config" not in sys.modules:
@@ -144,6 +161,8 @@ def _langgraph_tags():
             "checkpoint_ns": configurable.get("checkpoint_ns") or metadata.get("langgraph_checkpoint_ns"),
             "task_id": configurable.get("__pregel_task_id"),
             "step": metadata.get("langgraph_step"),
+            "root_run_id": _root_run_id(configurable),
+            "graph_id": metadata.get("graph_id"),
         }
     except Exception:
         return {}

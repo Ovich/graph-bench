@@ -15,7 +15,9 @@ import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
+import { Project } from "../project";
 import { Records, RecordsTooNew } from "../records";
+import { Runs } from "../runs";
 import { GBENCH_VERSION } from "../version";
 import {
 	endUnansweringInstance,
@@ -420,9 +422,16 @@ export function serveInstance(canonical: string): void {
 	// the blocks upgrade cleared the rows (recording-storage#1241): their capture files and lab folders go with them
 	if (verbContext.records.clearedBeforeBlocks)
 		removeRecordedFiles(verbContext.records);
+	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
+	const app = Project.find(canonical) === null;
 	const captureIntake = Calls.captured.startIntake(verbContext.records, {
 		folder: verbContext.records.project.captureFolder,
 		clock,
+		...(app && {
+			app: {
+				kept: (call) => Runs.keepAppRun(verbContext.records, canonical, call),
+			},
+		}),
 	});
 	const stopServing = () => {
 		captureIntake.stop();
@@ -440,7 +449,7 @@ export function serveInstance(canonical: string): void {
 			stopServing();
 		},
 	});
-	const watch = startServerWatch(verbContext, lifetime);
+	const watch = startServerWatch(verbContext, lifetime, { attach: !app });
 	const server = servePage({
 		lifetime,
 		folder: canonical,

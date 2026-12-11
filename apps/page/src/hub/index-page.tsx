@@ -231,7 +231,9 @@ function ProjectRow(props: {
 							<b>{entry.name}</b>
 						</a>
 						{entry.port !== null && (
-							<div className="f">localhost:{entry.port}/</div>
+							<div className="f">
+								localhost:{entry.port}/{entry.kind ? ` · ${entry.kind}` : ""}
+							</div>
 						)}
 					</>
 				)}

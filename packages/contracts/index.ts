@@ -113,6 +113,8 @@ export interface ProjectEntry {
 	runs: number;
 	/** The home directory's size on disk. */
 	bytes: number;
+	/** app-project#1261: `server` with a langgraph.json in the folder or above it, `app` without; null when the folder is gone. */
+	kind: "server" | "app" | null;
 }
 
 /** `GET /api/projects` and `gbench projects --json`: the bench home, its whole size on disk, every project home. */

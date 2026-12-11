@@ -1,5 +1,5 @@
 // A model-call client for the Node hook's tests: node --import capture.mjs node-client.mjs <url> <mode> <count>
-// mode: sequential | parallel | tagged | node-http | dir-removed | no-graph. Every mode but no-graph calls inside a LangGraph
+// mode: sequential | parallel | tagged | node-http | dir-removed | no-graph | invokes (two in-process invokes, no server). Every mode but no-graph calls inside a LangGraph
 // run's context, as a graph's node does; no-graph calls outside any. Prints one JSON line: the response bytes' lengths, or the failing call.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
@@ -65,33 +65,51 @@ const inGraph = (work) =>
 		: storage.run({ extra: { [Symbol.for("lc:child_config")]: config } }, work);
 
 const received = [];
-await inGraph(async () => {
-	if (mode === "parallel")
-		received.push(
-			...(await Promise.all(
-				Array.from({ length: count }, (_, n) => guarded(n)),
-			)),
-		);
-	else if (mode === "tagged") received.push(await guarded(0));
-	else if (mode === "node-http") {
-		await new Promise((done) => {
-			const url = new URL(`${baseUrl}/v1/messages`);
-			const request = http.request(
-				url,
-				{ method: "POST", headers: { "content-type": "application/json" } },
-				(response) => {
-					response.resume();
-					response.on("end", done);
-				},
+// an app's in-process invokes (app-project#1261): no run_id; one abort signal shared by an invoke's tasks, as @langchain/langgraph 1.4.21 and 1.7.7 have
+if (mode === "invokes")
+	await Promise.all(
+		["g1", undefined].map(async (graph_id) => {
+			const signals = { externalAbortSignal: new AbortController().signal };
+			for (const node of ["a", "b"]) {
+				const nodeConfig = {
+					configurable: { __pregel_abort_signals: signals },
+					metadata: { langgraph_node: node, graph_id },
+				};
+				await storage.run(
+					{ extra: { [Symbol.for("lc:child_config")]: nodeConfig } },
+					async () => received.push(await guarded(0)),
+				);
+			}
+		}),
+	);
+else
+	await inGraph(async () => {
+		if (mode === "parallel")
+			received.push(
+				...(await Promise.all(
+					Array.from({ length: count }, (_, n) => guarded(n)),
+				)),
 			);
-			request.end(requestBodyOf(1));
-		});
-	} else if (mode === "dir-removed") {
-		received.push(await guarded(0)); // the first call starts the file
-		rmSync(process.env.GBENCH_CAPTURE_DIR, { recursive: true, force: true });
-		received.push(await guarded(1));
-	} else for (let n = 0; n < count; n++) received.push(await guarded(n));
-});
+		else if (mode === "tagged") received.push(await guarded(0));
+		else if (mode === "node-http") {
+			await new Promise((done) => {
+				const url = new URL(`${baseUrl}/v1/messages`);
+				const request = http.request(
+					url,
+					{ method: "POST", headers: { "content-type": "application/json" } },
+					(response) => {
+						response.resume();
+						response.on("end", done);
+					},
+				);
+				request.end(requestBodyOf(1));
+			});
+		} else if (mode === "dir-removed") {
+			received.push(await guarded(0)); // the first call starts the file
+			rmSync(process.env.GBENCH_CAPTURE_DIR, { recursive: true, force: true });
+			received.push(await guarded(1));
+		} else for (let n = 0; n < count; n++) received.push(await guarded(n));
+	});
 
 console.log(
 	JSON.stringify({

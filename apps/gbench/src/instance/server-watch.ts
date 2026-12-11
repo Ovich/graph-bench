@@ -25,12 +25,15 @@ interface ServerWatch {
 export function startServerWatch(
 	context: InstanceContext,
 	on: { serverAnswered(): void } = { serverAnswered: () => undefined },
+	options: { attach: boolean } = { attach: true },
 ): ServerWatch {
 	const discovery = Discovery.open(context.records, context);
 	const checking = new Set<string>();
 	let defaultAttach: Promise<void> | undefined;
 	const attachDefaultWhenNothingAttached = () => {
-		if (defaultAttach || !discovery.isEmpty()) return defaultAttach;
+		// app-project#1261: an app project attaches nothing by itself, so a server's runs never mix with the app's
+		if (!options.attach || defaultAttach || !discovery.isEmpty())
+			return defaultAttach;
 		defaultAttach = discovery
 			.attachDefaultServers()
 			.then(

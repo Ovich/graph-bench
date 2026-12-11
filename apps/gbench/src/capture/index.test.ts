@@ -233,10 +233,15 @@ test("--retention sets the days beside the capture files, on its own or with off
 	expect((await ask([], { retention: "soon" })).exit).toBe(EXIT.refused);
 });
 
-test("no langgraph.json: refused, and a word other than on or off is refused", async () => {
+test("no langgraph.json: an app folder gets the hook's start line, any other folder is refused; a word other than on or off is refused", async () => {
 	project = mkdtempSync(join(tmpdir(), "gbench capture empty "));
 	writeFileSync(join(project, ".git"), "");
 	expect((await ask(["on"])).exit).toBe(EXIT.refused);
+	writeFileSync(join(project, "package.json"), "{}");
+	const app = await ask(["on"]);
+	expect(app.exit).toBe(EXIT.done);
+	expect(app.text).toContain("project: app");
+	expect(app.text).toMatch(/NODE_OPTIONS=.*--import .*capture\.mjs/);
 	makeProject("js");
 	expect((await ask(["maybe"])).exit).toBe(EXIT.refused);
 });

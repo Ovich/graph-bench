@@ -9,7 +9,7 @@ import {
 	statSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { Records } from "../records";
+import type { CapturedCallCreation, Records } from "../records";
 import { CaptureCallsFold } from "./capture-calls-fold";
 import { pidIsGone, removeCaptureFiles } from "./capture-files";
 import { retentionDaysOf } from "./capture-retention";
@@ -27,7 +27,12 @@ export interface CaptureIntakeOptions {
 	clock?: () => Date;
 	/** Whether a pid still runs; the process's own check by default, injected by a test. */
 	isGone?: (pid: number) => boolean;
+	/** app-project#1261: the folder is an app project; each call kept is told, so its run is made. */
+	app?: { kept(call: CapturedCallCreation): void };
 }
+
+/** The options the instance's intake started with, per capture folder: a verb's one read keys and tells calls the same way. */
+const started = new Map<string, CaptureIntakeOptions>();
 
 /** One file's read since its recorded offset: the bytes, and where each complete line begins. */
 function newLinesOf(path: string, from: number) {
@@ -56,8 +61,9 @@ function newLinesOf(path: string, from: number) {
 /** Reads the folder's files once; returns how many calls were kept. */
 function readCaptureFiles(
 	records: Records,
-	options: CaptureIntakeOptions,
+	given: CaptureIntakeOptions,
 ): number {
+	const options = { ...started.get(given.folder), ...given };
 	let files: string[];
 	try {
 		files = readdirSync(options.folder).filter((name) =>
@@ -82,9 +88,11 @@ function readCaptureFiles(
 			continue;
 		}
 		// every read starts from the file's settled byte, so a call still open is folded again from its `start`
-		const fold = new CaptureCallsFold();
-		const keep = (call: Parameters<Records["captured"]["add"]>[0]) => {
-			if (call.startedAt >= cutoff && records.captured.add(call)) kept++;
+		const fold = new CaptureCallsFold(Boolean(options.app));
+		const keep = (call: CapturedCallCreation) => {
+			if (call.startedAt < cutoff || !records.captured.add(call)) return;
+			kept++;
+			options.app?.kept(call);
 		};
 		for (const line of read.lines) {
 			let parsed: unknown;
@@ -130,6 +138,7 @@ function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
 		recursive: true,
 		...(process.platform === "win32" ? {} : { mode: 0o700 }),
 	});
+	started.set(options.folder, options);
 	applyRetention(records, options);
 	const tick = () => {
 		try {

@@ -6,6 +6,7 @@
 // It makes no network call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on
 // any error of its own lets the call through untouched (capture-hook#D1-D5, D25).
 import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
 import diagnosticsChannel from "node:diagnostics_channel";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -104,6 +105,15 @@ const bytesOf = (body) =>
 				? Buffer.from(body)
 				: null;
 
+/** One id per in-process invoke: LangGraph shares one abort signal across every task of an invoke (an internal, so a missing one leaves the tag out). */
+const invokeIds = new WeakMap();
+function rootRunIdOf(configurable) {
+	const marker = configurable.__pregel_abort_signals?.externalAbortSignal;
+	if (!marker || typeof marker !== "object") return undefined;
+	if (!invokeIds.has(marker)) invokeIds.set(marker, randomUUID());
+	return invokeIds.get(marker);
+}
+
 /** LangGraph JS keeps the running node's RunnableConfig in langchain-core's one AsyncLocalStorage. */
 function langGraphTags() {
 	try {
@@ -122,6 +132,8 @@ function langGraphTags() {
 				configurable.checkpoint_ns ?? metadata.langgraph_checkpoint_ns,
 			task_id: configurable.__pregel_task_id,
 			step: metadata.langgraph_step,
+			root_run_id: rootRunIdOf(configurable),
+			graph_id: metadata.graph_id,
 		};
 	} catch {
 		return {};

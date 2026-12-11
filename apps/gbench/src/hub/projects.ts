@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { ProjectEntry, ProjectsAnswer } from "@graph-bench/contracts";
 import { folderSize } from "../lib/folder-size";
+import { Project } from "../project";
 import { Records } from "../records";
 
 /** What a listing needs of an instance record. */
@@ -109,6 +110,7 @@ export async function projectEntry(
 		lastRun: newer ? null : (summary.lastRun ?? null),
 		runs: newer ? 0 : summary.runs,
 		bytes: hasHome ? cachedSize(home, deps) : 0,
+		kind: folderGone ? null : Project.find(folder) ? "server" : "app",
 	};
 }
 
