@@ -26,6 +26,7 @@ import {
 } from "./captured-calls-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
+import { gradesOf } from "./grades-records";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
@@ -48,6 +49,7 @@ export type {
 	ExperimentRecord,
 	VerdictRecord,
 } from "./experiments-records";
+export type { GradeTarget } from "./grades-records";
 export type {
 	LabRecord,
 	ReadRecord,
@@ -147,6 +149,8 @@ export interface RunRow extends RunRef {
 	experiment?: number;
 	/** run-node#1247: the node a `run --node` started at; absent for a run started at the graph's start. */
 	startedAtNode?: string;
+	/** grades#1252: the case the run ran (`--case`, or its `--input-file`'s base name); absent for none. */
+	caseName?: string;
 }
 
 type RunCreation = Omit<RunRow, "status" | "startedAt" | "recording"> &
@@ -194,6 +198,7 @@ const RECORDS_PURGED_TABLES = [
 	"graph_schemas",
 	"captured_calls",
 	"recordings",
+	"grades",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -291,6 +296,7 @@ interface RunRecord {
 	recording: number | null;
 	experiment: number | null;
 	started_at_node: string | null;
+	case_name?: string | null;
 }
 
 /** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
@@ -322,6 +328,7 @@ const runOf =
 			? {}
 			: { experiment: row.experiment }),
 		...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
+		...(row.case_name ? { caseName: row.case_name } : {}),
 	});
 
 /** A run as the selector lists it (recording#D7): stored fields, its model calls counted. */
@@ -353,6 +360,7 @@ interface StoredListing {
 	started_by: string;
 	model_calls: number;
 	started_at_node: string | null;
+	case_name?: string | null;
 }
 
 const listingOf = (row: StoredListing): RunListingRow => ({
@@ -571,7 +579,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT graph_id, name, thread_id, run_id, started_by, by_bench, label, NULL AS input, worktree, commit_sha,
-							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, experiment, started_at_node
+							status, thread_status, started_at, ended_at, interrupt, error, NULL AS run_values, last_event_id, recording, experiment, started_at_node, case_name
 						FROM runs WHERE (? IS NULL OR graph_id = ?) AND (? IS NULL OR recording = ?) ORDER BY started_at DESC, rowid DESC LIMIT ?`,
 					)
 					.all(
@@ -749,6 +757,9 @@ function open(folder: string, options: RecordsOptions) {
 	// run-node#1247: the node a `run --node` started at; the old rows none.
 	if (!runColumns.some((column) => column.name === "started_at_node"))
 		database.run("ALTER TABLE runs ADD COLUMN started_at_node TEXT");
+	// grades#1252: the case a run ran; the old rows none.
+	if (!runColumns.some((column) => column.name === "case_name"))
+		database.run("ALTER TABLE runs ADD COLUMN case_name TEXT");
 	database.run(
 		"CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at)",
 	);
@@ -844,8 +855,8 @@ function open(folder: string, options: RecordsOptions) {
 			create: (run: RunCreation) => {
 				database.run(
 					`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
-						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, experiment, started_at_node)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, experiment, started_at_node, case_name)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						run.graphId,
 						run.name,
@@ -868,6 +879,7 @@ function open(folder: string, options: RecordsOptions) {
 						currentRecordingId(database) ?? null,
 						run.experiment ?? null,
 						run.startedAtNode ?? null,
+						run.caseName ?? null,
 					],
 				);
 			},
@@ -965,6 +977,8 @@ function open(folder: string, options: RecordsOptions) {
 		...recordingWritesOf(database, now),
 		...labWritesOf(database, now),
 		...experimentWritesOf(database, now),
+		/** grades#1252: the grades graders attach; the newest per grader and target. */
+		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
 		purgeEverything: () => {
 			database

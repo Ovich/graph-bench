@@ -16,7 +16,8 @@ export type VerbName =
 	| "experiment"
 	| "verdict"
 	| "purge"
-	| "record";
+	| "record"
+	| "grade";
 
 export const VERB_NAMES: readonly VerbName[] = [
 	"brief",
@@ -32,6 +33,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"verdict",
 	"purge",
 	"record",
+	"grade",
 ];
 
 export interface VerbRequest {
@@ -48,6 +50,8 @@ export interface VerbRequest {
 	valueText?: string;
 	/** run-node#1247: `--state-file`, read by the CLI, unparsed. */
 	stateText?: string;
+	/** grades#1252: the `--input-file` path as typed, for a run's default case. */
+	inputFile?: string;
 	/** The command as the agent typed it, quoted to re-run, a file it named by its absolute path (fixes#D16); absent when it cannot run as printed. */
 	command?: string;
 }
@@ -302,6 +306,8 @@ export type RunStatus =
 export interface RunSummary {
 	/** run-node#1247: the node a `run --node` started at. */
 	startedAtNode?: string;
+	/** grades#1252: the case the run ran. */
+	case?: string;
 	graphId: string;
 	/** `r<n>` or its label (see-graph#D14). */
 	name: string;

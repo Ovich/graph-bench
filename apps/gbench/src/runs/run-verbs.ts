@@ -399,6 +399,9 @@ export const runVerb: VerbHandler = async (context, request) => {
 				validLabelLike(label ?? "", graphIds, runs.namesOf(graphId)),
 			),
 		]);
+	const named = caseOf(request);
+	if ("refused" in named)
+		return refused(context, "run", named.refused, ["gbench run --help"]);
 	if (typeof request.flags.node === "string")
 		return nodeRun(runs, context, graphId, request.flags.node, label, request);
 	const input = await inputOf(runs, graphId, request);
@@ -414,6 +417,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 			...(interruptAfter ? { interruptAfter } : {}),
 			...(thread ? { threadId: thread } : {}),
 			...(request.flags["no-exp"] ? { noExp: true } : {}),
+			...named,
 		}),
 	);
 	if ("exit" in started) return started;
@@ -484,6 +488,7 @@ async function nodeRun(
 				...(seed?.ok ? { seed: seed.value } : {}),
 				...(request.flags.continue ? { continue: true } : {}),
 			},
+			...caseOfChecked(request),
 		}),
 	);
 	if ("exit" in started) return started;
@@ -646,6 +651,30 @@ async function startAnswered(
 		);
 	}
 }
+
+const CASE_NAME = /^[\w.-]+$/;
+
+/** grades#1252: the case a run runs: `--case`, else its `--input-file`'s base name less its last extension; none else. */
+export function caseOf(
+	request: VerbRequest,
+): { caseName?: string } | { refused: string } {
+	const typed = request.flags.case;
+	if (typeof typed === "string")
+		return CASE_NAME.test(typed)
+			? { caseName: typed }
+			: {
+					refused: `--case ${typed}: a case's name is letters, digits, _, . and -`,
+				};
+	if (!request.inputFile) return {};
+	const base = request.inputFile.split(/[\\/]/).pop() ?? "";
+	const name = base.includes(".") ? base.slice(0, base.lastIndexOf(".")) : base;
+	return CASE_NAME.test(name) ? { caseName: name } : {};
+}
+
+const caseOfChecked = (request: VerbRequest): { caseName?: string } => {
+	const named = caseOf(request);
+	return "refused" in named ? {} : named;
+};
 
 /** A run's address resolved against the records: `<graph_id>/<run>`, `<graph_id>/@last`, `@last` (one graph attached). */
 export function runOfAddress(

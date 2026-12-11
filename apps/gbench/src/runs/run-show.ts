@@ -383,6 +383,8 @@ function runAnswer(
 				]
 			: []),
 		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
+		// grades#1252: the case it ran (its version is the commit above, `+<hash>` when the tree was dirty)
+		...(row.caseName ? [`case: ${row.caseName}`] : []),
 		// run-node#1247: a run started at one node, its thread seeded before it (that checkpoint is not the run's)
 		...(row.startedAtNode
 			? [`started at ${row.startedAtNode} (the thread seeded before the run)`]

@@ -11,15 +11,16 @@ import {
 	resumeStartOf,
 	type ServerConnection,
 	ServerRefused,
-	seedCandidatesOf,
 	Runs as ServerRuns,
 	type StreamPart,
+	seedCandidatesOf,
 	Threads,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { caseOfThread, commitOf } from "./run-labels";
 
 type InstanceContext = VerbContext<Records>;
 
@@ -75,17 +76,6 @@ export class RunStartFailed extends Error {
 
 const terminal: RunStatus[] = ["success", "error", "interrupted", "timeout"];
 
-function commitOf(folder: string): string {
-	const git = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
-		cwd: folder,
-		windowsHide: true,
-		stderr: "ignore",
-	});
-	return git.exitCode === 0
-		? git.stdout.toString().trim()
-		: NOT_A_GIT_REPOSITORY;
-}
-
 /** The runs of one folder's records: the bench's own, followed, and the others' observed (plan §3 runs). */
 export class FolderRuns {
 	readonly followed: FollowedRuns;
@@ -139,8 +129,12 @@ export class FolderRuns {
 		run: Omit<FollowedRun, "runId" | "byBench">,
 		stream: AsyncIterable<StreamPart>,
 		recorded: {
-			input: unknown; label?: string; noExp?: boolean;
+			input: unknown;
+			label?: string;
+			noExp?: boolean;
 			startedAtNode?: string;
+			/** grades#1252: the case the run ran. */
+			caseName?: string;
 		},
 	): Promise<boolean> {
 		const iterator = stream[Symbol.asyncIterator]();
@@ -180,6 +174,7 @@ export class FolderRuns {
 			commit: commitOf(this.context.folder),
 			status: "running",
 			...this.experimentTagOf(recorded.noExp),
+			...(recorded.caseName ? { caseName: recorded.caseName } : {}),
 		});
 		this.records.activity.add({
 			kind: "event",
@@ -235,6 +230,8 @@ export class FolderRuns {
 			noExp?: boolean;
 			/** run-node#1247: `input` is the node's own input, sent as `Send(node, input)`; not recorded. */
 			node?: NodeStart;
+			/** grades#1252: the case the run runs. */
+			caseName?: string;
 		},
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
@@ -274,6 +271,7 @@ export class FolderRuns {
 				...(opts.label ? { label: opts.label } : {}),
 				...(opts.noExp ? { noExp: true } : {}),
 				...(node ? { startedAtNode: node.name } : {}),
+				...(opts.caseName ? { caseName: opts.caseName } : {}),
 			},
 		);
 		return {
@@ -326,6 +324,8 @@ export class FolderRuns {
 				// a resume's Command is no graph input: @last and @example skip it (R13)
 				input: undefined,
 				...(opts.noExp ? { noExp: true } : {}),
+				// grades#1252: a resume runs the case of the newest run on its thread
+				...caseOfThread(this.records, graphId, threadId),
 			},
 		);
 		// the earlier runs on this thread are no longer waiting (the interrupted mark clears, D21)
@@ -573,8 +573,10 @@ async function seededThreadOf(
 		await AgentServer.graph(server, graphId),
 	);
 	if (!nodes.includes(node.name)) {
-		const inner = (await AgentServer.graph(server, graphId, { xray: true }))
-			.nodes.map((each) => each.id)
+		const inner = (
+			await AgentServer.graph(server, graphId, { xray: true })
+		).nodes
+			.map((each) => each.id)
 			.find((id) => id === node.name || id.endsWith(`:${node.name}`));
 		const parent = inner?.split(":")[0];
 		throw new RunStartFailed(

@@ -261,6 +261,18 @@ async function instanceAnswer(
 		const why =
 			typeof whyFile === "string" ? await readGivenText(whyFile) : undefined;
 		if (why !== undefined && verb !== "verdict") flags.why = why;
+		// grades#1252: a run's default case is its --input-file's name, kept before givenText reads the file
+		const inputFile =
+			typeof flags["input-file"] === "string" ? flags["input-file"] : undefined;
+		// grades#1252: `gbench grade -` / `'@file'`: the JSON lines read here, the instance handed their text
+		const gradeLines =
+			verb === "grade" &&
+			command.args.length === 1 &&
+			(command.args[0] === "-" || command.args[0]?.startsWith("@"))
+				? await readGivenText(
+						command.args[0] === "-" ? "-" : command.args[0].slice(1),
+					)
+				: undefined;
 		const request: VerbRequest = {
 			verb,
 			args:
@@ -270,11 +282,13 @@ async function instanceAnswer(
 			flags,
 			folder,
 			inputText:
-				typeof patch === "string"
+				gradeLines ??
+				(typeof patch === "string"
 					? await readGivenText(patch)
-					: await givenText(flags, "input", INPUT_ALIASES),
+					: await givenText(flags, "input", INPUT_ALIASES)),
 			valueText: await givenText(flags, "value", []),
 		};
+		if (inputFile) request.inputFile = inputFile;
 		// run-node#1247: `--state-file <path>` read here, the instance handed its text
 		const stateFile = flags["state-file"];
 		delete flags["state-file"];
