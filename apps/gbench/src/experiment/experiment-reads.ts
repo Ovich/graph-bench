@@ -20,6 +20,12 @@ import type { ExperimentRecord, TryRecord, VerdictRecord } from "../records";
 import { BRIEF_REPLY_CHARS } from "./consts";
 import { mandateLines } from "./experiment-mandate";
 import {
+	briefPeersLine,
+	peersFiledOf,
+	peersFiledText,
+	splitOf,
+} from "./experiment-peers";
+import {
 	type ExperimentContext,
 	type HeldRound,
 	roundsOf,
@@ -96,10 +102,35 @@ export function shownExperiment(
 		),
 	};
 	const rounds = roundsOf(context, experiment.id);
-	const roundLines = rounds.map((round) => {
+	const peerNames = experiment.mandate.peers.map((peer) => peer.name);
+	const missing: string[] = [];
+	const roundLines = rounds.flatMap((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
 		const visible = visibleVerdicts(onVariant, reader);
-		return `  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(onVariant, visible === "hidden")}`;
+		// exp-reading#1249: the peers filed or not; a peer reading sees only its own
+		const filed = peersFiledOf(peerNames, onVariant).filter(
+			(peer) => reader === undefined || peer.name === reader,
+		);
+		if (reader === undefined)
+			for (const peer of filed)
+				if (!peer.filed)
+					missing.push(
+						gbenchLine(
+							"show",
+							`v:${round.variant}`,
+							"--brief",
+							"--by",
+							peer.name,
+						),
+					);
+		return [
+			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(onVariant, visible === "hidden")}`,
+			...(filed.length
+				? [
+						`    peers: ${peersFiledText(filed)}${visible !== "hidden" && splitOf(onVariant) ? " · split" : ""}`,
+					]
+				: []),
+		];
 	});
 	const shownVerdicts = [
 		...new Set(verdicts.map((each) => each.variant)),
@@ -130,12 +161,15 @@ export function shownExperiment(
 				`the person's words:${words.length ? "" : " none yet"}`,
 				...words,
 			].join("\n"),
-			rounds.length
-				? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
-				: ["gbench resend --help"],
+			[
+				...missing,
+				...(rounds.length
+					? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
+					: ["gbench resend --help"]),
+			],
 			EXIT.done,
 			// D22 (v1-F2): --json carries the experiment, as blind as the text
-			detail ? blindDetail(detail, hidden) : {},
+			detail ? blindDetail(detail, hidden, reader) : {},
 		),
 		kind: "show",
 	};
@@ -160,9 +194,30 @@ function hiddenVariantsOf(
 
 /** The detail with every verdict on a hidden variant, and all that reveals one, left out (D18, D26). */
 function blindDetail(
-	detail: ExperimentDetail,
+	full: ExperimentDetail,
 	hidden: Set<string>,
+	reader?: string,
 ): ExperimentDetail {
+	// exp-reading#1249: a peer reading sees only its own entry of peersFiled
+	const detail =
+		reader === undefined
+			? full
+			: {
+					...full,
+					calls: full.calls.map((call) => ({
+						...call,
+						rounds: call.rounds.map((round) =>
+							round.peersFiled
+								? {
+										...round,
+										peersFiled: round.peersFiled.filter(
+											(peer) => peer.name === reader,
+										),
+									}
+								: round,
+						),
+					})),
+				};
 	if (hidden.size === 0) return detail;
 	return {
 		...detail,
@@ -282,6 +337,7 @@ export function briefOf(
 			? "verdicts: hidden until you file yours"
 			: `verdicts:${visible.length ? "" : " none yet"}`,
 		...(visible === "hidden" ? [] : visible.map(verdictLine)),
+		...briefPeersLine(experiment, verdicts, reader),
 	];
 	return {
 		...experimentAnswer(context, experiment?.id, lines.join("\n"), [
@@ -390,6 +446,7 @@ function roundOf(
 	context: ExperimentContext,
 	round: HeldRound,
 	verdicts: VerdictRecord[],
+	peerNames: string[],
 ): ExperimentRound {
 	const onVariant = verdicts.filter((each) => each.variant === round.variant);
 	const decision = decisionOf(onVariant);
@@ -423,6 +480,9 @@ function roundOf(
 				}
 			: {}),
 		peers: peers.map(verdictOfRecord),
+		...(peerNames.length
+			? { peersFiled: peersFiledOf(peerNames, onVariant) }
+			: {}),
 		disagreement: new Set(held.map((each) => each.kind)).size > 1,
 	};
 }
@@ -431,6 +491,7 @@ function callsOf(
 	context: ExperimentContext,
 	rounds: HeldRound[],
 	verdicts: VerdictRecord[],
+	peerNames: string[],
 ): ExperimentCallRounds[] {
 	const byLab = new Map<string, ExperimentCallRounds>();
 	for (const round of rounds) {
@@ -460,7 +521,7 @@ function callsOf(
 			};
 			byLab.set(round.lab, group);
 		}
-		group.rounds.push(roundOf(context, round, verdicts));
+		group.rounds.push(roundOf(context, round, verdicts, peerNames));
 	}
 	return [...byLab.values()];
 }
@@ -533,7 +594,12 @@ export function experimentDetail(
 			paused: experiment.paused,
 			...(pauses.at(-1) ? { at: pauses.at(-1)?.at } : {}),
 		},
-		calls: callsOf(context, roundsOf(context, experiment.id), verdicts),
+		calls: callsOf(
+			context,
+			roundsOf(context, experiment.id),
+			verdicts,
+			experiment.mandate.peers.map((peer) => peer.name),
+		),
 		verdicts: verdicts.map(verdictOfRecord),
 		events: events.map((event) => ({
 			kind: event.kind,

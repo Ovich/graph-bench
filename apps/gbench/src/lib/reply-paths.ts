@@ -88,3 +88,15 @@ export function structuredOf(value: unknown): unknown {
 		return value;
 	}
 }
+
+/** The blocks sent empty: a text with no text, a JSON value `null` or `{}` (exp-reading#1249). */
+export const emptyBlocksOf = (
+	blocks: { address: string; type: string; text: string }[],
+): string[] =>
+	blocks
+		.filter((block) =>
+			block.type === "json"
+				? ["null", "{}"].includes(block.text.trim())
+				: block.type === "text" && block.text === "",
+		)
+		.map((block) => block.address);

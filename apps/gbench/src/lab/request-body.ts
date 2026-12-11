@@ -25,7 +25,11 @@ export type BodyChange =
 	| { kind: "block"; address: string; literal: string }
 	| { kind: "key"; key: string; value: unknown }
 	| { kind: "drop-key"; key: string }
-	| { kind: "drop-block"; address: string };
+	| {
+			kind: "drop-block";
+			address: string;
+			whole?: { start: number; end: number };
+	  };
 
 /** Each top-level key of a JSON object body and its value's bytes, in order; the commas that bind each key beside it. */
 export function topLevelKeys(body: Buffer): {
@@ -100,9 +104,10 @@ function editsOf(parent: SpannedBody, changes: BodyChange[]): ByteEdit[] {
 				];
 			}
 			case "drop-block": {
-				const span = parent.spans.find(
-					(each) => each.address === change.address,
-				);
+				// a text block's span is its text alone: `whole` is its object, so the drop leaves valid JSON
+				const span =
+					change.whole ??
+					parent.spans.find((each) => each.address === change.address);
 				if (!span) return [];
 				const before = parent.body[span.start - 1] === 0x2c;
 				const after = parent.body[span.end] === 0x2c;

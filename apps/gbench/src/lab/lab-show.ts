@@ -9,7 +9,7 @@ import {
 import { ChatUsage } from "@graph-bench/langgraph";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
-import { replyMissNote, replyValueAt } from "../lib/reply-paths";
+import { replyMissNote, replyValueAt, structuredOf } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord, TryRecord, VariantRecord } from "../records";
 import { NEW_LAB_NO_FREE_TRIES } from "./consts";
@@ -34,6 +34,10 @@ export interface LabShowOptions {
 	read?: string;
 	varies?: boolean;
 	count?: string;
+	/** `--answers [--with v:<other>] [--max <tokens>]`: each try's answer, whole (exp-reading#1249). */
+	answers?: boolean;
+	with?: string;
+	maxTokens?: number;
 }
 
 const labLink = (context: LabContext, about: string) =>
@@ -378,6 +382,93 @@ function readShown(
 	);
 }
 
+/** One variant's tries as their answers: the text joined, a JSON answer pretty, identical ones grouped. */
+function answersOf(
+	context: LabContext,
+	variant: string,
+	maxChars: number,
+): {
+	variant: string;
+	variation: "identical" | { distinct: number };
+	tries: { n: number; text: string }[];
+} {
+	const tries = context.records.tries
+		.ofVariant(variant)
+		.filter((each) => each.kind === "try")
+		.map((each) => {
+			const value = structuredOf(
+				replyValueAt(
+					{ response: each.response, usage: each.usage },
+					"response.text",
+				),
+			);
+			const whole =
+				each.status !== "answered"
+					? `failed: ${each.error ?? each.status}`
+					: typeof value === "string"
+						? value
+						: JSON.stringify(value ?? null, null, 2);
+			const cut = whole.lastIndexOf("\n", maxChars);
+			const text =
+				whole.length <= maxChars
+					? whole
+					: `${whole.slice(0, cut > 0 ? cut : maxChars)}\n… ${whole.length - (cut > 0 ? cut : maxChars)} more chars: a higher --max`;
+			return { n: each.n, text };
+		});
+	const distinct = new Set(tries.map((each) => each.text)).size;
+	return {
+		variant,
+		variation: tries.length > 1 && distinct === 1 ? "identical" : { distinct },
+		tries,
+	};
+}
+
+/** `show v:<variant> --answers [--with v:<other>]` (exp-reading#1249): recorded as a `response.text` read. */
+function answersShown(
+	context: LabContext,
+	variant: VariantRecord,
+	options: LabShowOptions,
+): VerbAnswer {
+	const other = options.with?.replace(/^v:/, "");
+	if (other !== undefined && !context.records.variants.get(other))
+		return refused(context, "show", `no variant v:${other}`, [
+			gbenchLine("show", `v:${variant.name}`, "--answers"),
+		]);
+	const maxChars = (options.maxTokens ?? 2000) * 4;
+	const sides = [variant.name, ...(other ? [other] : [])].map((name) => {
+		context.records.reads.add(name, ["response.text"]);
+		return answersOf(context, name, maxChars);
+	});
+	const variationOf = (side: (typeof sides)[number]) =>
+		side.variation === "identical"
+			? `${side.tries.length}/${side.tries.length} identical`
+			: `${side.variation.distinct} distinct`;
+	const indent = (text: string) => text.replace(/^/gm, "    ");
+	const most = Math.max(...sides.map((side) => side.tries.length));
+	const lines = [
+		sides.map((side) => `v:${side.variant} ${variationOf(side)}`).join(" · "),
+	];
+	if (sides.length === 1 && sides[0]?.variation === "identical")
+		lines.push(indent(sides[0].tries[0]?.text ?? ""));
+	else
+		for (let i = 0; i < most; i++)
+			for (const side of sides) {
+				const at = side.tries[i];
+				lines.push(
+					at
+						? `  ${tryAddress(side.variant, at.n)}:\n${indent(at.text)}`
+						: `  v:${side.variant}: (no t:${i + 1})`,
+				);
+			}
+	return shown(
+		context,
+		variantAddress(variant.name),
+		lines.join("\n"),
+		[gbenchLine("show", `v:${variant.name}`, "--brief")],
+		{ sides },
+	);
+}
+
 function safeRegex(typed: string): RegExp | undefined {
 	try {
 		return new RegExp(typed, "g");
@@ -416,6 +507,7 @@ export function labShownFor(
 				gbenchLine("show", `v:${address.variant}`),
 			])
 		);
+	if (options.answers) return answersShown(context, variant, options);
 	if (options.read || options.count)
 		return readShown(context, variant, options);
 	if (options.diff) return variantDiff(context, variant);

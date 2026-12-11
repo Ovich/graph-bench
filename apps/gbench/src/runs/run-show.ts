@@ -507,6 +507,9 @@ function labFormAnswer(
 			...(text("read") ? { read: text("read") } : {}),
 			varies: flags.varies === true,
 			...(text("count") ? { count: text("count") } : {}),
+			...(flags.answers === true ? { answers: true } : {}),
+			...(text("with") ? { with: text("with") } : {}),
+			...(text("max") ? { maxTokens: Number(text("max")) } : {}),
 		});
 		if (shown.exit !== EXIT.done) return shown;
 		const [body, address] = shown.text.split("\naddress: ");
@@ -526,6 +529,9 @@ function labFormAnswer(
 			...(text("read") ? { read: text("read") } : {}),
 			varies: flags.varies === true,
 			...(text("count") ? { count: text("count") } : {}),
+			...(flags.answers === true ? { answers: true } : {}),
+			...(text("with") ? { with: text("with") } : {}),
+			...(text("max") ? { maxTokens: Number(text("max")) } : {}),
 		});
 	if (flags["up-to"])
 		return Lab.copyUpTo(context, typed, {
@@ -544,6 +550,14 @@ function experimentFormAnswer(
 	flags: Record<string, string | boolean>,
 ) {
 	const reader = typeof flags.by === "string" ? flags.by : undefined;
+	// exp-reading#1249: --answers is its own read
+	if (flags.answers === true && (flags.brief || flags.diff || flags.read))
+		return refused(
+			context,
+			"show",
+			"--answers is its own read: drop --brief, --diff and --read",
+			[gbenchLine("show", typed, "--answers")],
+		);
 	if (typed === "@exp" || /^exp:\d+$/.test(typed))
 		return Experiment.show(context, typed, reader);
 	if (flags.brief && /^v:[^/]+$/.test(typed))

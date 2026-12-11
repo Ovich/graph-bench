@@ -32,6 +32,7 @@ import {
 	TRIES_MOST,
 } from "./consts";
 import { editedFiles } from "./file-edits";
+import { JsonBytes } from "./json-bytes";
 import {
 	callAddressOf,
 	labAddressOf,
@@ -43,6 +44,7 @@ import {
 	betasOf,
 	bodyChangesOf,
 	fileChangesOf,
+	fileOfSpan,
 	type LabFiles,
 	missingFiles,
 	missingParams,
@@ -63,7 +65,7 @@ import {
 import { foundCall } from "./lab-opening";
 import { type RoundOutcome, sentRound } from "./lab-tries";
 import { misnamedLines } from "./misnamed-labs";
-import { type BodyChange, splicedBody } from "./request-body";
+import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
 
 export interface SendOptions {
 	n?: number;
@@ -72,6 +74,8 @@ export interface SendOptions {
 	why?: string;
 	dry?: boolean;
 	dropThinking?: boolean;
+	/** Blocks left out of the sent body, the lab's files untouched (exp-reading#1249). */
+	without?: string[];
 }
 
 /** One variant a resend sends: the baseline, more tries of one, or a new one. */
@@ -190,18 +194,50 @@ function newVariant(
 	lab: LabRecord,
 	parentName: string | undefined,
 	parent: WrittenBody,
-	files: LabFiles,
+	labFiles: LabFiles,
 	dropThinking: boolean,
 	name: string,
+	drops: BodyChange[],
 ): PlannedVariant | "thinking" {
-	const edits = bodyChanges(parent, files, dropThinking);
+	const edits = bodyChanges(parent, labFiles, dropThinking);
 	if (edits === "thinking") return "thinking";
 	// D38: a lab written new sends no empty system, and stores what it sends (D32)
-	const changes: BodyChange[] =
-		lab.source.from === "new" && !files[NEW_LAB_SYSTEM_FILE]?.trim()
-			? [...edits, { kind: "drop-key", key: "system" }]
-			: edits;
+	const emptyNew =
+		lab.source.from === "new" && !labFiles[NEW_LAB_SYSTEM_FILE]?.trim();
+	// exp-reading#1249: a --without block once, even when the thinking rule or D38 drops it too
+	const dropped = new Set(
+		edits.flatMap((each) => (each.kind === "drop-block" ? [each.address] : [])),
+	);
+	const keyDropped = (key: string) =>
+		(key === "system" && emptyNew) ||
+		edits.some((each) => each.kind === "drop-key" && each.key === key);
+	const extra = drops.filter((each) =>
+		each.kind === "drop-block"
+			? !dropped.has(each.address)
+			: each.kind !== "drop-key" || !keyDropped(each.key),
+	);
+	const changes: BodyChange[] = [
+		...edits,
+		...extra,
+		...(emptyNew ? [{ kind: "drop-key", key: "system" } as const] : []),
+	];
 	const spliced = splicedBody(parent, changes);
+	// the variant's files are what it sent: the dropped blocks' files left out, the lab's own untouched
+	const gone = new Set(
+		parent.spans
+			.filter((span) =>
+				drops.some(
+					(each) =>
+						(each.kind === "drop-block" && each.address === span.address) ||
+						(each.kind === "drop-key" &&
+							span.address.startsWith(`${each.key}[`)),
+				),
+			)
+			.map(fileOfSpan),
+	);
+	const files = Object.fromEntries(
+		Object.entries(labFiles).filter(([file]) => !gone.has(file)),
+	);
 	const fileChanges = fileChangesOf(parent.files, files);
 	return {
 		name,
@@ -226,6 +262,70 @@ function variantNames(context: LabContext): string[] {
 		]);
 }
 
+/** The body changes `--without` makes, or why it is refused (exp-reading#1249). */
+export function dropsOf(
+	parent: WrittenBody,
+	files: LabFiles,
+	without: string[],
+): BodyChange[] | string {
+	if (without.length === 0) return [];
+	const addresses = parent.spans.map((span) => span.address);
+	const owner = (address: string) => address.replace(/\[\d+\]$/, "");
+	for (const address of without) {
+		const span = parent.spans.find((each) => each.address === address);
+		if (!span)
+			return `--without ${address}: no such block; the lab's: ${addresses.join(", ")}`;
+		if (span.type === "tool_use" || span.type === "tool_result")
+			return `--without ${address}: a ${span.type} block breaks its pair; edit the turn in the files instead`;
+		if (files[fileOfSpan(span)] !== parent.files[fileOfSpan(span)])
+			return `--without ${address}: its file is edited too; drop or edit it, not both`;
+	}
+	const top = topLevelValues(parent.body);
+	const changes: BodyChange[] = [];
+	const groups = new Set(without.map(owner));
+	for (const group of groups) {
+		const all = parent.spans.filter((span) => owner(span.address) === group);
+		const every = all.every((span) => without.includes(span.address));
+		if (group === "system" && (typeof top.system === "string" || every)) {
+			// a string system is one block: its bytes alone would leave `"system":`; an emptied one is never `system: []`
+			changes.push({ kind: "drop-key", key: "system" });
+			continue;
+		}
+		if (every)
+			return `--without ${group}: it would leave ${group.replace(/\.content$/, "")} empty; drop the whole turn in the files instead`;
+		for (const span of all)
+			if (without.includes(span.address))
+				changes.push({
+					kind: "drop-block",
+					address: span.address,
+					whole: blockRangeOf(parent.body, span),
+				});
+	}
+	return changes;
+}
+
+/** A block's whole object in the body: a text block's span is its text alone (captured-body-spans). */
+function blockRangeOf(
+	body: Buffer,
+	span: { start: number; end: number },
+): { start: number; end: number } {
+	const json = new JsonBytes(body);
+	const top = json.members(json.root());
+	const messages = top.find((member) => member.key === "messages")?.value;
+	const holders = [
+		top.find((member) => member.key === "system")?.value,
+		...(messages ? json.elements(messages) : []).map(
+			(message) =>
+				json.members(message).find((field) => field.key === "content")?.value,
+		),
+	];
+	for (const holder of holders)
+		if (holder && !json.isString(holder))
+			for (const block of json.elements(holder))
+				if (block.start <= span.start && span.end <= block.end) return block;
+	return span;
+}
+
 /** What a resend of the lab's files sends (call-labs#D14). */
 function plannedVariants(
 	context: LabContext,
@@ -233,18 +333,23 @@ function plannedVariants(
 	index: LabIndex,
 	files: LabFiles,
 	dropThinking: boolean,
+	without: string[] = [],
 ): PlannedVariant[] | string {
 	const base = index.base;
 	const parent = readBody(lab.folder, base);
 	if (!parent) return "the lab's recorded body is missing from .lab/";
-	const changed = fileChangesOf(parent.files, files).length > 0;
+	const drops = dropsOf(parent, files, without);
+	if (typeof drops === "string") return drops;
+	const changed =
+		fileChangesOf(parent.files, files).length > 0 || drops.length > 0;
 	const taken = variantNames(context);
 	const sourceParent =
 		lab.source.from === "variant" ? lab.source.variant : undefined;
 	const make = (name: string, parentName: string | undefined) =>
-		newVariant(lab, parentName, parent, files, dropThinking, name);
+		newVariant(lab, parentName, parent, files, dropThinking, name, drops);
 	if (base === null && lab.error) {
-		if (!changed) return "this call failed: change its files, then resend";
+		if (!changed)
+			return "this call failed: change its files or name blocks with --without, then resend";
 		const first = make(lab.name, undefined);
 		// call-labs#D14: its first send is matched against nothing, the call failed
 		return first === "thinking" ? "thinking" : [{ ...first, checks: true }];
@@ -252,7 +357,7 @@ function plannedVariants(
 	// a lab opened from v:X has v:X itself as its baseline, already sent: its first send is the change alone, named as given
 	if (base === null && sourceParent) {
 		if (!changed)
-			return `nothing changed from v:${sourceParent}: change the lab's files, then resend`;
+			return `nothing changed from v:${sourceParent}: change the lab's files or name blocks with --without, then resend`;
 		const first = make(lab.name, sourceParent);
 		return first === "thinking" ? "thinking" : [first];
 	}
@@ -366,6 +471,8 @@ interface PreparedSend {
 	index: LabIndex;
 	files: LabFiles;
 	ignored: string[];
+	/** The blocks `--without` leaves out (exp-reading#1249). */
+	without: string[];
 	plans: PlannedVariant[];
 	/** A variant addressed directly (`resend v:<variant>`): its own body, its tries. */
 	direct: boolean;
@@ -408,6 +515,13 @@ function prepared(
 	}
 	const held = lab;
 	const index = readIndex(lab.folder);
+	if (variantName && options.without?.length)
+		return refused(
+			context,
+			"resend",
+			"--without takes a lab's blocks: resend the lab, not v:<variant>",
+			[gbenchLine("resend", lab.name, "--without", options.without.join(","))],
+		);
 	if (variantName && variant) {
 		const written = readBody(lab.folder, variantName);
 		if (!written)
@@ -427,6 +541,7 @@ function prepared(
 			index,
 			files: written.files,
 			ignored: [],
+			without: [],
 			direct: true,
 			plans: [
 				{
@@ -457,6 +572,7 @@ function prepared(
 			index,
 			files,
 			!!options.dropThinking,
+			options.without,
 		);
 	} catch (error) {
 		if (!(error instanceof UnreadableLabFile)) throw error;
@@ -497,6 +613,7 @@ function prepared(
 		index,
 		files,
 		ignored: read.ignored,
+		without: options.without ?? [],
 		// D38: a body missing a required key or, written new, its user text is never sent, the baseline included
 		plans: sendablePlans(held, plans),
 		direct: false,
@@ -567,6 +684,9 @@ function dryAnswer(
 		[
 			...lines,
 			...(missing.length ? [`would send without: ${missing.join(", ")}`] : []),
+			...(send.without.length
+				? [`would drop: ${send.without.join(", ")}`]
+				: []),
 			"dry: nothing sent, the files left as they were, no cost",
 			...(checked.sendable ? [] : [`would be refused: ${checked.why}`]),
 		].join("\n"),
@@ -685,6 +805,7 @@ export async function sentLab(
 	if (outcomes.length)
 		lines.push(
 			...(missing.length ? [`sent without: ${missing.join(", ")}`] : []),
+			...(send.without.length ? [`dropped: ${send.without.join(", ")}`] : []),
 			...(send.ignored.length ? [`ignored: ${send.ignored.join(", ")}`] : []),
 			`spent ${moneyText(after.spent)} on the lab`,
 			...(Experiment.spendLine(context) ?? []),

@@ -349,3 +349,27 @@ test("a failed call's changed round is no baseline and compares with nothing (ca
 	expect(group?.rounds[0]?.dot).toBe("open");
 	expect(group?.match?.verdict).toBe("nothing to compare");
 });
+
+test("each round says its peers filed or not; a peer reads only its own, and no next line (exp-reading#1249)", async () => {
+	const project = projectWith("at-end");
+	await openAgreed(project);
+	sendRound(project, "w-2");
+	const agent = Experiment.show(project.context, "@exp", undefined);
+	expect(agent.text).toContain("peers: editor not filed");
+	expect(agent.next.join("\n")).toContain("--by editor");
+	expect(Experiment.brief(project.context, "v:w-2", undefined).text).toContain(
+		"peers: editor not filed",
+	);
+	expect(Experiment.brief(project.context, "v:w-2", "editor").text).toContain(
+		"you: not filed",
+	);
+	const blind = Experiment.show(project.context, "@exp", "editor");
+	expect(blind.next.join("\n")).not.toContain("--by editor");
+	await verdictVerb(
+		project.context,
+		request("verdict", ["v:w-2", "keep", "terse enough"], { by: "editor" }),
+	);
+	expect(Experiment.show(project.context, "@exp", undefined).text).toContain(
+		"peers: editor filed",
+	);
+});
