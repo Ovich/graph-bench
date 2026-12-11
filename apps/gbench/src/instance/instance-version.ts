@@ -15,6 +15,14 @@ export function compareVersions(left: string, right: string): number {
 	return 0;
 }
 
+/** fix-group-config-show: a dev CLI (with `GBENCH_BUILD`) joins only an instance of its own build; a release CLI ignores builds. */
+export function sameBuild(
+	cliBuild: string | undefined,
+	instanceBuild: string | undefined,
+): boolean {
+	return !cliBuild || instanceBuild === cliBuild;
+}
+
 /** An older CLI met a newer instance: refused, exit 2, `next: gbench --stop` (graph-bench-connect#D9). */
 export class InstanceTooNew extends Error {
 	constructor(

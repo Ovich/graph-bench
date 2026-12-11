@@ -164,6 +164,8 @@ export interface InstancePing {
 	authHeader: boolean;
 	/** The instance's graph-bench version, compared at join (graph-bench-connect#D9, #D21); absent before 0.1.1. */
 	version?: string;
+	/** The source build a dev instance runs (`GBENCH_BUILD`, set by the dev-loop shim); absent for a release. */
+	build?: string;
 }
 
 /** key-per-send#1251: the key and base URL a `resend` carries from the calling shell, for that act only; never stored. */

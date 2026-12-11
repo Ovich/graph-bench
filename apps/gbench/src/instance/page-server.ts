@@ -219,6 +219,9 @@ export function servePage(options: PageServerOptions) {
 					folder,
 					pid: process.pid,
 					version: GBENCH_VERSION,
+					...(process.env.GBENCH_BUILD
+						? { build: process.env.GBENCH_BUILD }
+						: {}),
 					authHeader: options.verbContext.authHeader !== undefined,
 				};
 				return Response.json(ping);

@@ -456,7 +456,8 @@ function answersShown(
 	const most = Math.max(...sides.map((side) => side.tries.length));
 	const lines = [
 		sides.map((side) => `v:${side.variant} ${variationOf(side)}`).join(" · "),
-		...sides.flatMap(groupLines),
+		// fix-group-config-show: with --group the grouped block stands in for the identical groups' departs lines
+		...(group ? [] : sides.flatMap(groupLines)),
 		...sides.flatMap((side) =>
 			gradeCountLines(
 				context.records.grades.list({ variant: side.variant }),

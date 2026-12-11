@@ -9,11 +9,12 @@ import { join, resolve } from "node:path";
 export const devHome = (home: string) => join(home, ".graph-bench-dev");
 
 /** The two shims' file names and contents: each runs the gbench entry from source with all arguments. */
-export function shims(src: string): Record<string, string> {
+export function shims(src: string, build = ""): Record<string, string> {
 	const main = join(src, "apps", "gbench", "src", "main.ts");
+	// fix-group-config-show: the build the shim runs, so a CLI never joins an instance started from older source
 	return {
-		"gbench-dev.cmd": `@echo off\r\nbun "${main}" %*\r\n`,
-		"gbench-dev": `#!/bin/sh\nexec bun "${main}" "$@"\n`,
+		"gbench-dev.cmd": `@echo off\r\nset GBENCH_BUILD=${build}\r\nbun "${main}" %*\r\n`,
+		"gbench-dev": `#!/bin/sh\nGBENCH_BUILD=${build} exec bun "${main}" "$@"\n`,
 	};
 }
 
@@ -69,7 +70,7 @@ function loop(repo: string, home: string, refArg: string | undefined): void {
 	if (install) run(["bun", "install"], src);
 	const sha = run(["git", "rev-parse", "HEAD"], src);
 	const subject = run(["git", "log", "-1", "--format=%s"], src);
-	for (const [name, text] of Object.entries(shims(src)))
+	for (const [name, text] of Object.entries(shims(src, sha.slice(0, 12))))
 		writeFileSync(join(bin, name), text, { mode: 0o755 });
 	writeState(home, { ref, sha });
 	const shim = join(

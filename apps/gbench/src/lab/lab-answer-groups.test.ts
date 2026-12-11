@@ -163,3 +163,37 @@ test("--group: a bad regex is refused with exit 2", () => {
 	expect(bad.exit).toBe(2);
 	expect(bad.text).toContain("bad --group regex");
 });
+
+test("--group with a numeric-looking regex and no capture groups by the whole match, in place of the departs lines (fix-group-config-show)", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-group6-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date("2026-12-11T10:00:00Z");
+	const records = Records.open(folder, { home, clock });
+	const context = { folder, clock, authHeader: undefined, records };
+	records.labs.create({
+		name: "g",
+		source: { from: "new" },
+		folder: join(folder, "g"),
+	});
+	records.variants.add({ name: "g", lab: "g", snapshot: "s", changes: [] });
+	["about 6 years", "about 9 years", "about 6 years", "no figure"].forEach(
+		(text, i) => {
+			records.tries.add({
+				variant: "g",
+				round: 1,
+				n: i + 1,
+				kind: "try",
+				status: "answered",
+				cost: 0,
+				sentMs: i,
+				response: { content: [{ type: "text", text }] },
+			});
+		},
+	);
+	const shown = labShownFor(context, "v:g", { answers: true, group: "6" }).text;
+	expect(shown).toContain("group '6'");
+	expect(shown).toContain("6 ×2  t:1 t:3");
+	expect(shown).toContain("(none) ×2  t:2 t:4");
+	expect(shown).not.toContain("departs at line");
+});
