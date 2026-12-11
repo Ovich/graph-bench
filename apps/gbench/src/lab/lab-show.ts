@@ -523,7 +523,9 @@ export function labShownFor(
 	typed: string,
 	options: LabShowOptions,
 ): VerbAnswer {
-	const address = labAddressOf(typed);
+	// the call addresses' `:response` / `:system` block aliases, on a try or an ask (trace#1264)
+	const alias = /^(v:.+\/t:\d+(?:\/ask:\d+)?):(response|system)$/.exec(typed);
+	const address = labAddressOf(alias?.[1] ?? typed);
 	// fixes#D9 (v1-X4): a misnamed lab or variant points to the closest name, a missing try to its variant
 	const misnamed = (what: string, kind: "lab" | "variant", name: string) => {
 		const lines = misnamedLines(context, kind, name);
@@ -553,13 +555,31 @@ export function labShownFor(
 	const variant = context.records.variants.get(address.variant);
 	if (!variant)
 		return misnamed(`variant v:${address.variant}`, "variant", address.variant);
-	if (address.kind !== "variant")
+	if (address.kind !== "variant") {
+		const held = tryShown(context, address);
+		if (held && alias?.[2] === "system")
+			return refused(
+				context,
+				"show",
+				`${alias[1]} has no system prompt of its own: a try sends its variant's request files`,
+				[gbenchLine("show", `v:${address.variant}`, "--diff")],
+			);
+		const reply = (held?.data as { try: TryRecord } | undefined)?.try;
+		if (reply && alias)
+			return shown(
+				context,
+				typed,
+				answerText(reply.response) || "—",
+				[gbenchLine("show", alias[1] as string)],
+				{ try: reply },
+			);
 		return (
-			tryShown(context, address) ??
+			held ??
 			refused(context, "show", `no ${typed}`, [
 				gbenchLine("show", `v:${address.variant}`),
 			])
 		);
+	}
 	if (options.answers) return answersShown(context, variant, options);
 	if (options.read || options.count)
 		return readShown(context, variant, options);

@@ -8,12 +8,14 @@ import { join, resolve } from "node:path";
 
 export const devHome = (home: string) => join(home, ".graph-bench-dev");
 
-/** The two shims' file names and contents: each runs the gbench entry from source with all arguments. */
+/** The shims' file names and contents: each runs the gbench entry from source with all arguments. */
 export function shims(src: string, build = ""): Record<string, string> {
 	const main = join(src, "apps", "gbench", "src", "main.ts");
 	// fix-group-config-show: the build the shim runs, so a CLI never joins an instance started from older source
 	return {
 		"gbench-dev.cmd": `@echo off\r\nset GBENCH_BUILD=${build}\r\nbun "${main}" %*\r\n`,
+		// .cmd splits an argument at an `&` (cmd.exe parses %*); PowerShell prefers .ps1 and Git Bash the sh shim, so they never reach it
+		"gbench-dev.ps1": `$env:GBENCH_BUILD = "${build}"\r\n& bun "${main}" @($args | ForEach-Object { $_ -replace '"', '\\"' })\r\nexit $LASTEXITCODE\r\n`,
 		"gbench-dev": `#!/bin/sh\nGBENCH_BUILD=${build} exec bun "${main}" "$@"\n`,
 	};
 }

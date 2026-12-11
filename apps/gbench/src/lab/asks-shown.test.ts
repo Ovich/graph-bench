@@ -91,3 +91,13 @@ test("show v:X/t:n: next points to the newest ask when the try has asks", () => 
 		"--ask",
 	);
 });
+
+test("show v:X/t:n:response prints the try's answer; :system says a try has none", () => {
+	const context = labWithAsk(2, 1);
+	const answer = labShownFor(context, "v:w/t:2:response", {});
+	expect(answer.text).toContain("same answer");
+	expect(answer.text).not.toContain("answered");
+	expect(labShownFor(context, "v:w/t:2:system", {}).text).toContain(
+		"no system prompt of its own",
+	);
+});
