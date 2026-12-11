@@ -102,9 +102,25 @@ const emptyBlocksOf = (
 		.map((block) => block.address);
 
 /** A value a template printed in place of its content: `null`, `undefined`, `None`, `NaN` or `[object Object]`,
- * alone on its line or set off by punctuation on both sides (`>>> null <<<`, `key: null`), never inside prose. */
+ * alone on its line or set off by non-word characters on both sides (`>>> null <<<`), never inside prose. A JSON
+ * value is never flagged: a token after `:`, `[` or `,`, or before `,`, `}` or `]`, is data (`"text": null`,
+ * `key: null`); only `[object Object]`, never valid data, is flagged there too. */
 const UNRENDERED =
-	/(?:^|[^\w\s])\s*(null|undefined|None|NaN|\[object Object\])\s*(?=[^\w\s]|$)/;
+	/(?:^|[^\w\s])(\s*)(null|undefined|None|NaN|\[object Object\])\s*(?=[^\w\s]|$)/g;
+const JSON_BEFORE = /[:[,]\s*$/;
+const JSON_AFTER = /^\s*[,}\]]/;
+
+const unrenderedIn = (text: string): string | undefined => {
+	for (const match of text.matchAll(UNRENDERED)) {
+		const value = match[2] as string;
+		const start = (match.index ?? 0) + match[0].indexOf(value);
+		const isData =
+			JSON_BEFORE.test(text.slice(0, start)) ||
+			JSON_AFTER.test(text.slice(start + value.length));
+		if (!isData || value === "[object Object]") return value;
+	}
+	return undefined;
+};
 
 export const unrenderedOf = (
 	blocks: { address: string; type: string; text: string }[],
@@ -113,7 +129,7 @@ export const unrenderedOf = (
 		block.type !== "text"
 			? []
 			: block.text.split("\n").flatMap((text, index) => {
-					const found = UNRENDERED.exec(text)?.[1];
+					const found = unrenderedIn(text);
 					return found
 						? [{ address: block.address, value: found, line: index + 1 }]
 						: [];
