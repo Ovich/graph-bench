@@ -41,7 +41,8 @@ export function useShownGraph(options: {
 		liveSeq,
 		// The structure is read again when the graph's server comes back, moves (a re-point) or changes state (v2-F6).
 		`${shownGraph?.state ?? ""}|${shownGraph?.since ?? ""}|${serverUrl}`,
-		!(server && isAppServer(server)),
+		// Read only once the graph's server is known: an app graph has no structure, and a deep link loads before the state.
+		server !== undefined && !isAppServer(server),
 	);
 	// The run read for another graph is never shown over this one, even for a moment (v2-F20).
 	const shownRun = view.run?.graphId === graphId ? view.run : undefined;

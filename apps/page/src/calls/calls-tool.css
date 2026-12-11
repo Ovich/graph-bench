@@ -149,6 +149,7 @@ b.calls-src {
 .calls-not-streamed {
 	color: var(--wait);
 	font-weight: 600;
+	white-space: nowrap;
 }
 .calls-kind {
 	font: 11px var(--mono);

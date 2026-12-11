@@ -460,16 +460,22 @@ const CONNECT_GUIDE_URL =
 /** graph-bench-connect §4: nothing attached and nothing at the default servers: the project found, and how to serve it. */
 function notServedAnswer(context: InstanceContext): VerbAnswer {
 	const config = Project.find(context.folder);
-	if (!config)
+	if (!config) {
+		// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
+		const latest = context.records.runs.list({ limit: 1 })[0];
 		return answerOf(
 			context,
 			"brief",
-			// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
-			"app project: no run yet",
-			["gbench capture on", CONNECT_GUIDE_URL],
+			latest
+				? `app project: latest run ${latest.graphId}/${latest.name}`
+				: "app project: no run yet",
+			latest
+				? [`gbench show ${latest.graphId}/${latest.name}`]
+				: ["gbench capture on", CONNECT_GUIDE_URL],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },
 		);
+	}
 	// V1-7: a file that does not parse gets no start command, only doctor
 	if (config.unreadable)
 		return answerOf(

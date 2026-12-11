@@ -537,10 +537,12 @@ code.whole {
 	.tb .addr {
 		min-width: 140px;
 	}
-	/* The names give way before the run picker and the follow slot are cut (prototype `top-bar`). */
-	.tb .inst,
-	.tb .name,
+	/* The names give way so the run picker and the follow slot are never cut (prototype `top-bar`). */
 	.tb .run-picker {
+		flex: 0 0 auto;
+	}
+	.tb .inst,
+	.tb .name {
 		flex: 0 1 auto;
 		min-width: 0;
 		overflow: hidden;
