@@ -3,25 +3,25 @@
 
 import { EXIT, type RunStatus } from "@graph-bench/contracts";
 import {
-	AgentServer,
 	type PendingInterrupt,
 	pendingInterruptOf,
 	type Run,
 	RunStream,
 	resumeStartOf,
 	type ServerConnection,
-	ServerRefused,
 	Runs as ServerRuns,
 	type StreamPart,
-	seedCandidatesOf,
 	Threads,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { subgraphHint } from "./node-hint";
+import { type NodeStart, seededThreadOf } from "./node-seed";
 import { commitOf, labelsOfThread } from "./run-labels";
+import { RunStartFailed } from "./run-start-failed";
+
+export { RunStartFailed };
 
 type InstanceContext = VerbContext<Records>;
 
@@ -43,7 +43,6 @@ import {
 import { nextRunName } from "./run-names";
 import { startedByOf } from "./run-starters";
 import { type WaitOutcome, waitForRun } from "./run-waiting";
-import { NOT_A_GIT_REPOSITORY } from "./run-words";
 
 export interface StartedRun {
 	graphId: string;
@@ -53,26 +52,6 @@ export interface StartedRun {
 	recorded: boolean;
 	/** run-node#1247: the node the thread was written "as" before a `run --node`. */
 	seededAs?: string;
-}
-
-/** run-node#1247: `run --node`: the node, the seed written before it, and whether the graph runs on after it. */
-interface NodeStart {
-	name: string;
-	seed?: unknown;
-	continue?: boolean;
-}
-
-/** A run that could not start: its words, and the exit (1 failed, 2 refused, 5 server unreachable, PD33). */
-export class RunStartFailed extends Error {
-	constructor(
-		message: string,
-		readonly exit:
-			| typeof EXIT.failed
-			| typeof EXIT.refused
-			| typeof EXIT.serverUnreachable,
-	) {
-		super(message);
-	}
 }
 
 const terminal: RunStatus[] = ["success", "error", "interrupted", "timeout"];
@@ -569,56 +548,4 @@ export function folderRunsOf(context: InstanceContext): FolderRuns {
 	const opened = new FolderRuns(context.records, context);
 	folderRunsByRecords.set(context.records, opened);
 	return opened;
-}
-
-/**
- * run-node#1247: a thread where only the node will run: the node checked against the drawing, then, per candidate
- * (sinks, then nodes that can end the graph), `{}` written "as" `__start__` and the seed "as" the candidate, until one
- * leaves nothing to run next.
- */
-async function seededThreadOf(
-	server: ServerConnection,
-	graphId: string,
-	node: NodeStart,
-): Promise<{ threadId: string; asNode: string }> {
-	const { nodes, candidates } = seedCandidatesOf(
-		await AgentServer.graph(server, graphId),
-	);
-	if (!nodes.includes(node.name)) {
-		const inner = (
-			await AgentServer.graph(server, graphId, { xray: true })
-		).nodes
-			.map((each) => each.id)
-			.find((id) => id === node.name || id.endsWith(`:${node.name}`));
-		const parent = inner?.split(":")[0];
-		throw new RunStartFailed(
-			parent && inner?.includes(":")
-				? `${node.name} is inside the subgraph ${parent}; --node takes a top-level node: ${nodes.join(", ")}\n${subgraphHint(inner)}`
-				: `no node ${node.name} in ${graphId}; its nodes: ${nodes.join(", ")}`,
-			EXIT.refused,
-		);
-	}
-	for (const asNode of candidates) {
-		const thread = await Threads.create(server, { graph_id: graphId });
-		try {
-			// the double seed: START consumed first (else the Python server runs it with the goto), the seed written once
-			await Threads.writeState(server, thread.thread_id, {
-				values: {},
-				asNode: "__start__",
-			});
-			await Threads.writeState(server, thread.thread_id, {
-				values: node.seed ?? {},
-				asNode,
-			});
-			if ((await Threads.state(server, thread.thread_id)).next.length === 0)
-				return { threadId: thread.thread_id, asNode };
-		} catch (error) {
-			// a router that cannot read this seed: the next candidate
-			if (!(error instanceof ServerRefused)) throw error;
-		}
-	}
-	throw new RunStartFailed(
-		`--node needs the seed to end the graph: the thread is written "as" a node after which nothing runs (a node leading only to the end, or a router that ends on this state); none of ${candidates.join(", ") || "its nodes"} did. Give a --state-file that ends the graph.`,
-		EXIT.refused,
-	);
 }
