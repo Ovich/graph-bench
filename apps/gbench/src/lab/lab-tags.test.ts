@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
+import { gradeVerb } from "../runs/grade-verb";
 import { ratesVerb } from "../runs/rates-verb";
 import { labVerb, resendVerb } from ".";
 import { readBody, readIndex } from "./lab-folder";
@@ -171,4 +172,52 @@ test("rates --tag: pass / graded / tries per lab; a bar marks rows under it, not
 	expect(barred.text).toContain("(by check)  below bar");
 	expect(barred.text).toContain("1 tries  not graded");
 	expect(barred.next).toEqual(["gbench show v:a-2 --answers"]);
+});
+
+test("a failed try: its grade refused, an old grade on it not counted, held apart in rates and against the bar", async () => {
+	const context = bench();
+	await lab(context, "a", body("a"), "cv");
+	for (const [n, status] of [
+		[1, "answered"],
+		[2, "failed"],
+	] as const)
+		context.records.tries.add({
+			variant: "a",
+			round: 1,
+			n,
+			kind: "try",
+			status,
+		});
+	context.records.grades.add({
+		target: { kind: "try", variant: "a", n: 2 },
+		ok: false,
+		why: "graded the error",
+		by: "check",
+	});
+	const graded = await gradeVerb(
+		context as never,
+		request(
+			{},
+			[1, 2]
+				.map((n) =>
+					JSON.stringify({
+						target: `v:a/t:${n}`,
+						grade: "pass",
+						why: "w",
+						by: "check",
+					}),
+				)
+				.join("\n"),
+		),
+	);
+	expect(graded.text).toContain("graded 1: 1 pass");
+	expect(graded.text).toContain("line 2: v:a/t:2 failed");
+	const rates = await ratesVerb(
+		context as never,
+		request({ tag: "cv", bar: "0.8" }),
+	);
+	expect(rates.text).toContain(
+		"a  v:a  1 pass / 1 graded / 2 tries, 1 failed (by check)  below bar",
+	);
+	expect(rates.exit).toBe(1);
 });

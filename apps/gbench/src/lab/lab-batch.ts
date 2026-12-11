@@ -163,7 +163,7 @@ function sentRow(
 }
 
 function rowLine(row: Row, n: number): string {
-	if (!row.variant) return `${row.lab}  not sent: ${row.why}`;
+	if (!row.variant) return `${row.lab}  ${row.why}`;
 	const parts = [
 		row.answered ? `${row.answered} answered` : "",
 		row.failed ? `${row.failed} failed` : "",
@@ -235,27 +235,35 @@ export async function sentTagged(
 	const head = experiment
 		? `tag ${tag}: ${labs.length} labs, ${n} tries each, under exp:${experiment.id}; about ${moneyText(known)} by estimate, ${moneyText(left)} left of ${moneyText(experiment.mandate.budget)}`
 		: `tag ${tag}: ${labs.length} labs, ${n} tries each, free baseline tries (no experiment)`;
+	// one lab after another, each lab's tries as one resend sends them: all at once meets the API's concurrency limit
 	const launched = new Map<string, { round: number; done: Promise<unknown> }>();
-	for (const each of sends)
-		launched.set(
-			each.send.lab.name,
-			launchedPlan(
+	let queued = true;
+	const all = (async () => {
+		for (const each of sends) {
+			const sent = launchedPlan(
 				context,
 				each.send,
 				each.plan,
 				n,
 				gated.experiment,
 				each.plan.isNew ? why : undefined,
-			),
-		);
-	await Promise.race([
-		Promise.all([...launched.values()].map((each) => each.done)),
-		boundOf(context),
-	]);
+			);
+			launched.set(each.send.lab.name, sent);
+			await sent.done;
+		}
+		queued = false;
+	})();
+	await Promise.race([all, boundOf(context)]);
 	const rows = planned.map(({ lab, plan }): Row => {
 		const sent = launched.get(lab.name);
-		if (typeof plan === "string" || !sent)
-			return { lab: lab.name, why: String(plan), ...NONE };
+		if (typeof plan === "string")
+			return { lab: lab.name, why: `not sent: ${plan}`, ...NONE };
+		if (!sent)
+			return {
+				lab: lab.name,
+				why: "queued: sent after the labs before it",
+				...NONE,
+			};
 		return sentRow(context, lab.name, plan.plan.name, sent.round, n);
 	});
 	const spent = rows.reduce((sum, row) => sum + (row.cost ?? 0), 0);
@@ -265,7 +273,7 @@ export async function sentTagged(
 		...(launched.size ? [`spent ${moneyText(spent)} on this batch`] : []),
 		...(Experiment.spendLine(context) ?? []),
 	];
-	const stillSending = rows.some((row) => row.sending > 0);
+	const stillSending = queued || rows.some((row) => row.sending > 0);
 	const short = rows.some((row) => !row.variant || row.answered === 0);
 	const firstSent = rows.find((row) => row.variant);
 	const answer = launched.size ? sentAnswer : labAnswer;

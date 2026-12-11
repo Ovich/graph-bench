@@ -1,6 +1,6 @@
 // `bun run dev:loop [<ref>]`: the bench from live source on a git ref, for a client agent (dev tooling, never shipped).
 // Sets up or updates a detached worktree at ~/.graph-bench-dev/src, writes the shims, prints what a client uses.
-// It never stops an instance: a running one keeps the old code until its client runs `<shim> --stop`.
+// It never stops an instance: the shim sets GBENCH_BUILD, and the dev CLI replaces an instance or hub of another build.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -80,7 +80,7 @@ function loop(repo: string, home: string, refArg: string | undefined): void {
 	console.log(`${sha.slice(0, 7)} ${subject}  (${ref})`);
 	console.log(shim);
 	console.log(
-		`Use ${shim} instead of npx -y graph-bench@x; run \`${shim} --stop\` once now and after each update (a dev build and the npm release report the same version, so a running instance of the other one would be joined).`,
+		`Use ${shim} instead of npx -y graph-bench@x; no --stop needed: it replaces a running instance or hub of another build by itself.`,
 	);
 }
 
