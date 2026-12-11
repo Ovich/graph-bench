@@ -1096,12 +1096,8 @@ const cappedShow: VerbHandler = async (context, request) => {
 	const addressLine = lines.at(-1)?.startsWith("address: ")
 		? lines.pop()
 		: undefined;
-	// trace#1264: a call or a block budgets itself; with no `--max` it is not capped again
-	if (
-		maxTokens === undefined &&
-		(answer.kind === "call" || answer.kind === "block")
-	)
-		return answer;
+	// trace#1264: a call or a block budgets itself (`--max` its request blocks, its answer whole): not capped again
+	if (answer.kind === "call" || answer.kind === "block") return answer;
 	// D6, T7: with no `--max`, the cap is about 2k tokens, as every verb's output
 	const cap = maxTokens ?? SHOW_MAX_DEFAULT;
 	const capped = cappedText(lines.join("\n"), cap);

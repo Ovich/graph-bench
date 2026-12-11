@@ -414,20 +414,13 @@ function callAnswer({
 		parametersLine(detail).length +
 		blocks.reduce((sum, block) => sum + blockHeader(block).length + 40, 0) +
 		FRAME_MARGIN_CHARS;
-	// trace#1264: the answer is printed whole; the request's blocks share what is left
-	// with `--max`, every block shares it, the answer's too
-	const answerWhole = options.max === undefined;
-	const requestBlocks = answerWhole
-		? blocks.length - detail.response.length
-		: blocks.length;
-	const answerChars = answerWhole
-		? detail.response.reduce((sum, block) => sum + block.text.length, 0)
-		: 0;
+	// trace#1264: the answer is printed whole; the request's blocks share the budget (`--max`, else the default)
+	const requestBlocks = blocks.length - detail.response.length;
 	const share = options.full
 		? Number.POSITIVE_INFINITY
 		: Math.max(
 				MIN_BLOCK_CHARS,
-				Math.floor((budget - frame - answerChars) / Math.max(1, requestBlocks)),
+				Math.floor((budget - frame) / Math.max(1, requestBlocks)),
 			);
 	const cuts: string[] = [];
 	const notes = blockNotesOf(detail.context);
@@ -463,7 +456,7 @@ function callAnswer({
 		...contextLines,
 		"response:",
 		...(detail.response.length
-			? detail.response.flatMap((block) => blockLines(block, answerWhole))
+			? detail.response.flatMap((block) => blockLines(block, true))
 			: [`  ${isLiveRow(call) ? "still answering" : "no answer"}`]),
 	].join("\n");
 	const nextCall = readCallsOf(context.records, run).find(
@@ -515,7 +508,11 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 			[showLineOf(address)],
 		);
 	const budget =
-		alias && options.max === undefined
+		// trace#1264: the answer whole, any of its blocks; `--full` any block
+		options.full ||
+		blockAddress === "response" ||
+		blockAddress.startsWith("response.") ||
+		(alias && options.max === undefined)
 			? Number.POSITIVE_INFINITY
 			: (options.max ?? SHOW_CHARS_DEFAULT / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
 	// T8: the block's text up to the cap, its header, cut line and address left room under it

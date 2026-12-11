@@ -1,10 +1,16 @@
 // calls (calls plan §3): a run's model calls, tools and custom events, folded from the bench's own runs' streams,
 // read from an outside run's state at its end, and read back by show and the read API. Imports neither runs/,
 // discovery/ nor instance/: it is handed what it folds.
-import type { CallDetail, CallRow, VerbAnswer } from "@graph-bench/contracts";
+import type {
+	Block,
+	CallDetail,
+	CallRow,
+	VerbAnswer,
+} from "@graph-bench/contracts";
 import type { ServerConnection } from "@graph-bench/langgraph";
 import type { RunRow } from "../records";
 import { CallFold, type CallsContext, type CallsRun } from "./call-fold";
+import { toolBlocksOf } from "./call-parts";
 import {
 	type RunCallsPart,
 	readFromStateOf,
@@ -63,13 +69,22 @@ function detail(
 	return held && read ? detailOf(held, read, facts) : null;
 }
 
-/** Every model call of a run, read once (trace#1264). */
-function details(context: CallsContext, run: CallsRun): CallDetail[] {
+/** Every model call of a run, read once, with its request's blocks: tools, system, messages (trace#1264). */
+function details(
+	context: CallsContext,
+	run: CallsRun,
+): { detail: CallDetail; request: Block[] }[] {
 	const held = context.records.runs.get(run);
 	if (!held) return [];
 	return readCallsOf(context.records, run)
 		.filter((each) => each.record.kind === "model")
-		.map((each) => detailOf(held, each));
+		.map((each) => {
+			const detail = detailOf(held, each);
+			return {
+				detail,
+				request: [...toolBlocksOf(detail.tools), ...detail.context],
+			};
+		});
 }
 
 function summary(

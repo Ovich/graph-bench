@@ -14,6 +14,15 @@ const LONG = "x".repeat(9_000);
 function appRun() {
 	const setup = folderWith();
 	const { records, file } = setup;
+	// as the instance of an app project starts it: its intake carries the app hook a verb's own read reuses
+	Calls.captured
+		.startIntake(records, {
+			...setup.intake,
+			app: {
+				kept: (each) => keepAppRun(records, records.project.folder, each),
+			},
+		})
+		.stop();
 	const call = (n: number, user: string, answer: string) =>
 		callLines(
 			7,
@@ -48,10 +57,7 @@ function appRun() {
 			),
 		].join("\n")}\n`,
 	);
-	Calls.captured.readNow(records, {
-		...setup.intake,
-		app: { kept: (each) => keepAppRun(records, records.project.folder, each) },
-	});
+	Calls.captured.readNow(records, { folder: records.project.captureFolder });
 	const context = {
 		folder: setup.folder,
 		clock: () => new Date(NOW),
@@ -75,12 +81,15 @@ test("find lists the calls whose answer holds the text before any request hit, w
 	expect(answer.text).toContain("application/r1/0002");
 	expect(answer.text).toContain("in answer");
 	expect(answer.text).not.toContain("0001");
-	expect(answer.next[0]).toContain("show application/r1/0002");
+	expect(answer.next[0]).toContain("show application/r1/0002:response");
+	expect(answer.data).toMatchObject({ scope: { run: "application/r1" } });
 	const request2 = await findVerb(
 		context,
 		request("find", ["Brief: 20 years of"], { in: "application/r1" }),
 	);
 	expect(request2.text).toContain("in request · messages[0].content[0]");
+	expect(request2.next[0]).toContain("messages[0].content[0]");
+	expect(request2.next[0]).toContain("--full");
 	expect(
 		(
 			await findVerb(
