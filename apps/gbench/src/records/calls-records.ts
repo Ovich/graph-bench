@@ -176,6 +176,26 @@ export function callReadsOf(database: Database) {
 				.get(run.graphId, run.name);
 			return { calls: counts?.calls ?? 0, tools: counts?.tools ?? 0 };
 		},
+		/** grades#1252: a graph's model calls, their run, number and top-level node (the path's first segment), no context read. */
+		modelNodesOf: (
+			graphId: string,
+		): { run: string; n: number; node: string }[] =>
+			database
+				.query<
+					{ run_name: string; n: number; path: string; node: string },
+					[string]
+				>(
+					"SELECT run_name, n, path, node FROM calls WHERE graph_id = ? AND kind = 'model' AND n IS NOT NULL",
+				)
+				.all(graphId)
+				.map((row) => {
+					const first = (JSON.parse(row.path) as string[])[0] ?? row.node;
+					return {
+						run: row.run_name,
+						n: row.n,
+						node: first.split(":")[0] ?? first,
+					};
+				}),
 	};
 }
 

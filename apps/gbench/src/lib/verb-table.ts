@@ -355,6 +355,16 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "grade",
 	},
 	{
+		verb: "rates",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			"gbench rates <graph_id> [--by <grader>] [--case <c>] [--version <A>[,<B>]]   counts only, per node: n pass / m graded / k calls reached (in r runs)",
+			"  call grades count per call; run grades per run; --version takes a commit prefix, two at most",
+		].join("\n"),
+		flags: { by: "text", case: "text", version: "text" },
+		answeredBy: "rates",
+	},
+	{
 		verb: "projects",
 		exits: [EXIT.done],
 		usage:

@@ -8,6 +8,7 @@ import { addressedRunsOf } from "./addressed-runs";
 import { folderRunsOf } from "./folder-runs";
 
 export { gradeVerb } from "./grade-verb";
+export { ratesVerb } from "./rates-verb";
 export { showVerb } from "./run-show";
 export { resumeVerb, runVerb, waitVerb } from "./run-verbs";
 

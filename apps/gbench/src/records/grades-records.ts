@@ -112,3 +112,30 @@ export function gradesOf(database: Database, now: () => string) {
 		},
 	};
 }
+
+type Graded = Pick<GradeRecord, "ok" | "why" | "by" | "target">;
+
+/** One grade as a line (grades#1252 §4.1): `grade: pass "<why>" (by <grader>)`. */
+export const gradeLine = (grade: Graded): string =>
+	`grade: ${grade.ok ? "pass" : "fail"} "${grade.why}" (by ${grade.by})`;
+
+/** The grades of one call (`n`) or one try (`n`, with `variant`) of a list. */
+export const gradesOfTarget = (
+	grades: Graded[],
+	kind: "run" | "call" | "try",
+	n?: number,
+): Graded[] =>
+	grades.filter(
+		(grade) =>
+			grade.target.kind === kind &&
+			(n === undefined || ("n" in grade.target && grade.target.n === n)),
+	);
+
+/** Per grader, its passes and fails: `grades: 3 pass · 1 fail (by ids)`. */
+export function gradeCountLines(grades: Graded[]): string[] {
+	const by = Map.groupBy(grades, (grade) => grade.by);
+	return [...by].map(([grader, held]) => {
+		const pass = held.filter((grade) => grade.ok).length;
+		return `grades: ${pass} pass · ${held.length - pass} fail (by ${grader})`;
+	});
+}
