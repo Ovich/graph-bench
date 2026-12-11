@@ -390,7 +390,7 @@ function answersOf(
 ): {
 	variant: string;
 	variation: "identical" | { distinct: number };
-	tries: { n: number; text: string }[];
+	tries: { id: string; n: number; text: string; parsed: unknown }[];
 } {
 	const tries = context.records.tries
 		.ofVariant(variant)
@@ -413,7 +413,12 @@ function answersOf(
 				whole.length <= maxChars
 					? whole
 					: `${whole.slice(0, cut > 0 ? cut : maxChars)}\n… ${whole.length - (cut > 0 ? cut : maxChars)} more chars: a higher --max`;
-			return { n: each.n, text };
+			// a structured answer parsed for graders; prose or a failure, null
+			const parsed =
+				each.status === "answered" && typeof value !== "string"
+					? (value ?? null)
+					: null;
+			return { id: `v:${variant}/t:${each.n}`, n: each.n, text, parsed };
 		});
 	const distinct = new Set(tries.map((each) => each.text)).size;
 	return {

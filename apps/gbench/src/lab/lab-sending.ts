@@ -216,8 +216,18 @@ function newVariant(
 			? !dropped.has(each.address)
 			: each.kind !== "drop-key" || !keyDropped(each.key),
 	);
+	// a whole turn dropped takes its blocks' own drops (the thinking rule's) with it
+	const turns = extra.flatMap((each) =>
+		each.kind === "drop-block" && !each.address.includes(".")
+			? [each.address]
+			: [],
+	);
 	const changes: BodyChange[] = [
-		...edits,
+		...edits.filter(
+			(each) =>
+				each.kind !== "drop-block" ||
+				!turns.some((turn) => each.address.startsWith(`${turn}.`)),
+		),
 		...extra,
 		...(emptyNew ? [{ kind: "drop-key", key: "system" } as const] : []),
 	];
@@ -228,7 +238,9 @@ function newVariant(
 			.filter((span) =>
 				drops.some(
 					(each) =>
-						(each.kind === "drop-block" && each.address === span.address) ||
+						(each.kind === "drop-block" &&
+							(each.address === span.address ||
+								span.address.startsWith(`${each.address}.`))) ||
 						(each.kind === "drop-key" &&
 							span.address.startsWith(`${each.key}[`)),
 				),
@@ -271,30 +283,57 @@ export function dropsOf(
 	if (without.length === 0) return [];
 	const addresses = parent.spans.map((span) => span.address);
 	const owner = (address: string) => address.replace(/\[\d+\]$/, "");
+	// a turn's own address (`messages[N]`) names all its blocks: a turn left empty goes whole
+	const turnOf = (address: string) => /^messages\[\d+\]$/.exec(address)?.[0];
+	const named = without.flatMap((address) =>
+		turnOf(address)
+			? parent.spans
+					.filter((span) => span.address.startsWith(`${address}.`))
+					.map((span) => span.address)
+			: [address],
+	);
 	for (const address of without) {
-		const span = parent.spans.find((each) => each.address === address);
-		if (!span)
+		const spans = turnOf(address)
+			? parent.spans.filter((span) => span.address.startsWith(`${address}.`))
+			: parent.spans.filter((each) => each.address === address);
+		if (spans.length === 0)
 			return `--without ${address}: no such block; the lab's: ${addresses.join(", ")}`;
-		if (span.type === "tool_use" || span.type === "tool_result")
-			return `--without ${address}: a ${span.type} block breaks its pair; edit the turn in the files instead`;
-		if (files[fileOfSpan(span)] !== parent.files[fileOfSpan(span)])
-			return `--without ${address}: its file is edited too; drop or edit it, not both`;
+		for (const span of spans) {
+			if (span.type === "tool_use" || span.type === "tool_result")
+				return `--without ${address}: a ${span.type} block breaks its pair; edit the turn in the files instead`;
+			if (files[fileOfSpan(span)] !== parent.files[fileOfSpan(span)])
+				return `--without ${address}: its file is edited too; drop or edit it, not both`;
+		}
 	}
 	const top = topLevelValues(parent.body);
 	const changes: BodyChange[] = [];
-	const groups = new Set(without.map(owner));
+	const groups = new Set(named.map(owner));
 	for (const group of groups) {
 		const all = parent.spans.filter((span) => owner(span.address) === group);
-		const every = all.every((span) => without.includes(span.address));
+		const every = all.every((span) => named.includes(span.address));
 		if (group === "system" && (typeof top.system === "string" || every)) {
 			// a string system is one block: its bytes alone would leave `"system":`; an emptied one is never `system: []`
 			changes.push({ kind: "drop-key", key: "system" });
 			continue;
 		}
-		if (every)
-			return `--without ${group}: it would leave ${group.replace(/\.content$/, "")} empty; drop the whole turn in the files instead`;
+		const turn = turnOf(group.replace(/\.content$/, ""));
+		if (every && turn) {
+			// a turn left empty goes whole; the API joins the same-role turns either side
+			if (
+				all.some(
+					(span) => span.type === "tool_use" || span.type === "tool_result",
+				)
+			)
+				return `--without ${turn}: a tool turn breaks its pair; edit the turn in the files instead`;
+			changes.push({
+				kind: "drop-block",
+				address: turn,
+				whole: turnRangeOf(parent.body, Number(/\d+/.exec(turn)?.[0])),
+			});
+			continue;
+		}
 		for (const span of all)
-			if (without.includes(span.address))
+			if (named.includes(span.address))
 				changes.push({
 					kind: "drop-block",
 					address: span.address,
@@ -302,6 +341,20 @@ export function dropsOf(
 				});
 	}
 	return changes;
+}
+
+/** A turn's whole object in the body's `messages`. */
+function turnRangeOf(
+	body: Buffer,
+	index: number,
+): { start: number; end: number } {
+	const json = new JsonBytes(body);
+	const messages = json
+		.members(json.root())
+		.find((member) => member.key === "messages")?.value;
+	const turn = messages ? json.elements(messages)[index] : undefined;
+	if (!turn) throw new Error(`no turn ${index} in the body`);
+	return turn;
 }
 
 /** A block's whole object in the body: a text block's span is its text alone (captured-body-spans). */
@@ -666,6 +719,15 @@ export function sendCheckOf(
 	return checkedPlans(context, send, n);
 }
 
+/** The roles of a body's turns, in order: what a `--without` leaves to send. */
+function rolesOf(body: Buffer | undefined): string {
+	if (!body) return "none";
+	const messages =
+		(JSON.parse(body.toString("utf8")) as { messages?: { role: string }[] })
+			.messages ?? [];
+	return messages.map((message) => message.role).join(", ") || "none";
+}
+
 function dryAnswer(
 	context: LabContext,
 	send: PreparedSend,
@@ -685,7 +747,10 @@ function dryAnswer(
 			...lines,
 			...(missing.length ? [`would send without: ${missing.join(", ")}`] : []),
 			...(send.without.length
-				? [`would drop: ${send.without.join(", ")}`]
+				? [
+						`would drop: ${send.without.join(", ")}`,
+						`messages: ${rolesOf(send.plans.at(-1)?.written.body)}`,
+					]
 				: []),
 			"dry: nothing sent, the files left as they were, no cost",
 			...(checked.sendable ? [] : [`would be refused: ${checked.why}`]),
