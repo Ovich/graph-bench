@@ -3,12 +3,11 @@ import { expect, test } from "bun:test";
 import {
 	BENCH_BASE_URL_VARIABLE,
 	BENCH_KEY_VARIABLE,
-	benchAnthropicEndpoint,
-	benchKeyMissing,
 	labSendsOf,
 	sendKeyOf,
 	sendsLineOf,
-} from "./anthropic-endpoint";
+} from "../lib/send-key";
+import { benchAnthropicEndpoint, benchKeyMissing } from "./anthropic-endpoint";
 
 test("a shell carries only the key and base URL it has", () => {
 	expect(

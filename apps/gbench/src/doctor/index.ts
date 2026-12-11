@@ -18,8 +18,8 @@ import {
 import { Cost } from "../cost";
 import { AUTH_ENV, DEFAULT_SERVERS, unreachableWords } from "../discovery";
 import { Instance } from "../instance";
-import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
+import { labSendsOf, sendsLineOf } from "../lib/send-key";
 import { Project } from "../project";
 import { Records } from "../records";
 import { GBENCH_VERSION } from "../version";
@@ -375,7 +375,7 @@ export async function doctor(
 					running: instance.running,
 				}
 			: null,
-		labSends: Lab.labSendsOf(process.env),
+		labSends: labSendsOf(process.env),
 		...(newerVersion ? { newerVersion } : {}),
 		langgraphConfig: project,
 		keyRedacted: projectConfig
@@ -559,6 +559,6 @@ export function doctorText(report: DoctorReport): string {
 			: []),
 		...projectLines(report.langgraphConfig),
 		// key-per-send#1251: last, from this shell's own environment (doctor runs in the CLI)
-		Lab.sendsLineOf(report.labSends ?? "not set"),
+		sendsLineOf(report.labSends ?? "not set"),
 	].join("\n");
 }

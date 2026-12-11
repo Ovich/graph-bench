@@ -7,7 +7,6 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { labSendsOf, sendKeyOf, sendsLineOf } from "./anthropic-endpoint";
 import { BRIEF_DIFF_LINES } from "./consts";
 import {
 	contextCopyOf,
@@ -118,10 +117,6 @@ function show(
 }
 
 export const Lab = {
-	/** key-per-send#1251: the calling shell's key and base URL for its `resend`, and the brief's and doctor's words on it. */
-	sendKeyOf,
-	sendsLineOf,
-	labSendsOf,
 	/** The folder every lab of this project lives in, under its records folder (call-labs#D12); `gbench purge --all` removes it. */
 	folderOf: labsFolderOf,
 	open,
