@@ -82,3 +82,25 @@ test("a graph invoked inside another's node stays in the outer run, its nodes pr
 		"soft-skills › rate",
 	]);
 });
+
+test("an app graph a watch once marked unreachable is up again with its next call", () => {
+	const setup = folderWith();
+	const { records, file } = setup;
+	records.graphs.upsert({
+		graphId: "application",
+		url: "app:",
+		language: "js",
+		state: "cant-reach",
+	});
+	writeFileSync(
+		file(7),
+		`${callLines(7, 1, NOW - 900, { node: "a", root_run_id: "inv-7", graph_id: "application" }).join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, {
+		...setup.intake,
+		app: {
+			kept: (call) => keepAppRun(records, records.project.folder, call),
+		},
+	});
+	expect(records.graphs.get("application")?.state).toBe("up");
+});

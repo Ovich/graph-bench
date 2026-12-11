@@ -4,6 +4,7 @@ import {
 	type AgentServerState,
 	type GraphState,
 	type InstanceState,
+	isAppServer,
 	isFailedModelCall,
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef } from "react";
@@ -70,6 +71,8 @@ export function useShownGraph(options: {
 		if (!graphId || !shownRun || toolChosenFor.current === graphId) return;
 		toolChosenFor.current = graphId;
 		if (openedCall || tool !== toolWhenShown.current) return;
+		// app-project#1261: an app run has its calls and nothing a server feeds
+		if (isAppServer({ url: serverUrl })) return setTool("calls");
 		const onThread = view.runs.filter(
 			(run) => run.threadId === shownRun.threadId,
 		).length;

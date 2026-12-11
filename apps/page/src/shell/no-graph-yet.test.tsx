@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NoGraphYet } from "./no-graph-yet";
 
-test("the empty state shows the project's start command, or the connect guide when none was found", () => {
+test("the empty state shows the project's start command, or, with none found, the app project's wait (app-project#1261)", () => {
 	const found = renderToStaticMarkup(
 		<NoGraphYet
 			langgraphConfig={{
@@ -17,6 +17,6 @@ test("the empty state shows the project's start command, or the connect guide wh
 	expect(found).toContain("agent_py");
 
 	const none = renderToStaticMarkup(<NoGraphYet langgraphConfig={null} />);
-	expect(none).toContain("No langgraph.json found");
-	expect(none).toContain("graph-bench#connect-your-project");
+	expect(none).toContain("App project: no run yet.");
+	expect(none).not.toContain("localhost:2024");
 });

@@ -143,23 +143,9 @@ export function CallsTool(props: {
 								</div>
 							)}
 							<CaptureOffNotice run={props.run} serverCapture={props.capture} />
-							{fromState && <OutsideRunNote graphId={props.run.graphId} />}
 							{props.run.readFromState && (
 								<ReadFromStateNote after={props.run.readFromState.after} />
 							)}
-							<div className="calls-legend">
-								<span>
-									<b className="calls-src exact">exact</b> recorded by the
-									capture hook, as sent
-								</span>
-								<span>
-									<b className="calls-src stream">from stream</b> rebuilt from
-									the run stream, no wire bytes
-								</span>
-								<span>
-									<b>first token</b> only when streamed
-								</span>
-							</div>
 							<CallsHead />
 							{props.rowsReading ? null : traceRows.length === 0 ? (
 								<div className="dt-none" data-testid="calls-empty">
@@ -226,12 +212,13 @@ export function CallsTool(props: {
 	);
 }
 
-/** The columns of the trace (prototype `call-row`): caret, #, node@step, model · effort, capture, streamed, stop, first token, time, in / out, cache read / written, cost. */
+/** The columns of the trace (prototype `call-row`): caret, #, at (sent, local time), node@step, model · effort, capture, streamed, stop, first token, time, in / out, cache read / written, cost. */
 function CallsHead() {
 	return (
 		<div className="dt-head" data-testid="calls-head">
 			<span />
 			<span>#</span>
+			<span title="when the call was sent, local time">at</span>
 			<span>node@step</span>
 			<span className="calls-model">model · effort</span>
 			<span>capture</span>
@@ -242,19 +229,6 @@ function CallsHead() {
 			<span className="r calls-io">in / out</span>
 			<span className="r">cache read / written</span>
 			<span className="r calls-cost">cost</span>
-		</div>
-	);
-}
-
-/** An outside run: its calls as its state keeps them (calls#D18, US4, prototype `OutsideRunNote`): the note, then the command apart, to copy. */
-function OutsideRunNote(props: { graphId: string }) {
-	return (
-		<div className="note" data-testid="calls-outside-note">
-			<p>
-				started by the developer's app · its calls as its state keeps them:
-				model, usage and answer · their requests and timing come with a run the
-				bench starts: ask your agent to run {props.graphId} again
-			</p>
 		</div>
 	);
 }
@@ -416,10 +390,10 @@ function CallsRow(props: {
 		>
 			<span className="dt-caret">{props.open ? "▾" : "▸"}</span>
 			<span className="f">{row.number ?? "—"}</span>
-			<code
-				className="calls-node"
-				title={fromState ? undefined : `sent ${clockOf(row.sentAt)}`}
-			>
+			<span className="f" data-testid="call-sent-at">
+				{fromState ? "—" : clockOf(row.sentAt)}
+			</span>
+			<code className="calls-node">
 				{pathOf(row)}@{row.step}
 			</code>
 			<span className="calls-call calls-model">

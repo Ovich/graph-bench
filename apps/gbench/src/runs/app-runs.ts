@@ -1,7 +1,9 @@
 // An app project's runs (app-project#1261 §5): no Agent Server lists them, so each is made from its first captured call
 // and ended at its last; created as ended, so the server watch never observes or rejoins one.
+
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { APP_RUNS_URL } from "@graph-bench/contracts";
 import {
 	APP_STARTED_BY,
 	type CapturedCallCreation,
@@ -35,10 +37,11 @@ export function keepAppRun(
 		return;
 	}
 	const graphId = call.assistantId ?? APP_GRAPH;
-	if (!records.graphs.get(graphId))
+	// an app graph is always "up": a watch before app-project#1261 could have marked it unreachable
+	if (records.graphs.get(graphId)?.state !== "up")
 		records.graphs.upsert({
 			graphId,
-			url: "app:",
+			url: APP_RUNS_URL,
 			language: appLanguageOf(folder),
 			state: "up",
 		});

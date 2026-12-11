@@ -1,6 +1,6 @@
 // Discovery's own memory over the records (plan §3 discovery): the servers, their graphs and their reachability.
 
-import type { GraphMark } from "@graph-bench/contracts";
+import { APP_RUNS_URL, type GraphMark } from "@graph-bench/contracts";
 import {
 	AgentServer,
 	AssistantsRefused,
@@ -256,6 +256,8 @@ export class AttachedServers {
 		const urls = new Set(this.records.servers.list().map((row) => row.url));
 		for (const row of this.graphRows())
 			if (row.state !== "gone") urls.add(row.url);
+		// app-project#1261: an app's graphs have no server to reach, so the watch never checks (and never marks) them
+		urls.delete(APP_RUNS_URL);
 		return [...urls];
 	}
 

@@ -5,6 +5,7 @@ import type {
 	GraphServingState,
 	InstanceState,
 } from "@graph-bench/contracts";
+import { isAppServer } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
 import {
 	isExperimentsMarked,
@@ -273,6 +274,14 @@ function ServersSummary(props: { servers: AgentServerState[] }) {
 				: notUp.length === total
 					? "dot down"
 					: "dot some-down";
+	// app-project#1261: an app project has no Agent Server, only its captured calls
+	if (props.servers.every(isAppServer) && total > 0)
+		return (
+			<span title="an app project: runs built from the app's captured calls">
+				<i className="dot" />
+				app · calls captured
+			</span>
+		);
 	const words =
 		total === 0
 			? "no server attached"
@@ -461,15 +470,17 @@ export function Sidebar(props: {
 			</button>
 			{servers.length === 0 && (
 				<div className="empty2" data-testid="sidebar-no-graph">
-					no graph attached yet · ask your agent to attach your graph server
+					{props.state?.langgraphConfig === null
+						? "no run yet"
+						: "no graph attached yet · ask your agent to attach your graph server"}
 				</div>
 			)}
 			{servers.map((server) => (
 				<div key={server.url} data-testid="sidebar-server">
 					<div className="srv" data-component="server-row">
 						<span className={server.up ? "dot" : "dot off"} />
-						{server.url} · {server.language}
-						{captureStatusWordsOf(server) && (
+						{isAppServer(server) ? "the app" : server.url} · {server.language}
+						{!isAppServer(server) && captureStatusWordsOf(server) && (
 							<span
 								className="sst"
 								data-testid="server-capture"
@@ -484,7 +495,7 @@ export function Sidebar(props: {
 							data-testid="server-attach-source"
 							data-component="attach-source"
 						>
-							{attachSourceWordsOf(server)}
+							{isAppServer(server) ? "" : attachSourceWordsOf(server)}
 						</span>
 						{server.state && server.state !== "up" && (
 							<span className="sst" data-testid="server-state">
