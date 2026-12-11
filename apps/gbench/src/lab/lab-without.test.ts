@@ -49,7 +49,40 @@ test("--without drops a block's bytes only; a string or emptied system drops the
 	).toBeUndefined();
 });
 
-test("--without refuses an unknown block, a tool block, a message left empty, and a block also edited", () => {
+test("--without drops a whole turn: by its address, or when its last block goes; a tool turn is refused", () => {
+	const body = written({
+		model: "m",
+		messages: [user("ROLE"), user("OFFER"), user("CV")],
+	});
+	const roles = (changes: ReturnType<typeof dropsOf>) => {
+		if (typeof changes === "string") throw new Error(changes);
+		const sent = JSON.parse(splicedBody(body, changes).body.toString("utf8"));
+		return sent.messages.map(
+			(m: { content: { text: string }[] }) => m.content[0]?.text,
+		);
+	};
+	expect(roles(dropsOf(body, body.files, ["messages[1]"]))).toEqual([
+		"ROLE",
+		"CV",
+	]);
+	expect(roles(dropsOf(body, body.files, ["messages[0].content[0]"]))).toEqual([
+		"OFFER",
+		"CV",
+	]);
+	const tool = written({
+		model: "m",
+		messages: [
+			user("hi"),
+			{
+				role: "assistant",
+				content: [{ type: "tool_use", id: "t", name: "f", input: {} }],
+			},
+		],
+	});
+	expect(dropsOf(tool, tool.files, ["messages[1]"])).toContain("tool_use");
+});
+
+test("--without refuses an unknown block, a tool block, and a block also edited", () => {
 	const body = written({
 		model: "m",
 		messages: [
@@ -63,9 +96,6 @@ test("--without refuses an unknown block, a tool block, a message left empty, an
 	expect(dropsOf(body, body.files, ["system[9]"])).toContain("no such block");
 	expect(dropsOf(body, body.files, ["messages[1].content[0]"])).toContain(
 		"tool_use",
-	);
-	expect(dropsOf(body, body.files, ["messages[0].content[0]"])).toContain(
-		"empty",
 	);
 	const edited = { ...body.files, "messages[0].content[0].user.md": "changed" };
 	expect(dropsOf(body, edited, ["messages[0].content[0]"])).toContain("edited");
@@ -108,6 +138,16 @@ test("--answers groups identical tries, interleaves two variants, and records th
 	}).text;
 	expect(both).toContain("v:w 3/3 identical · v:w-2 2 distinct");
 	expect(both.indexOf("v:w-2/t:1")).toBeLessThan(both.indexOf("v:w/t:2"));
+	const data = labShownFor(context, "v:w", { answers: true }).data as {
+		sides: {
+			tries: { id: string; n: number; text: string; parsed: unknown }[];
+		}[];
+	};
+	expect(data.sides[0]?.tries[0]).toMatchObject({
+		id: "v:w/t:1",
+		n: 1,
+		parsed: { groups: ["a"] },
+	});
 	expect(both).toContain("v:w-2: (no t:3)");
 	expect(records.reads.ofVariant("w-2").length).toBeGreaterThan(0);
 });
