@@ -27,11 +27,11 @@ export const childLines = (children: string[]): string[] =>
 		? [`child: ${children.map((name) => `v:${name}`).join(", ")}`]
 		: [];
 
-/** One line per ask of try `n`, its answer's first line. */
+/** One line per ask of try `n`, named by the try so an ask under a collapsed group still says whose it is. */
 export const askedLines = (tries: TryRecord[], n: number): string[] =>
 	tries
 		.filter((each) => each.kind === "ask" && each.n === n)
-		.map((ask) => `    asked why: ${firstLineOf(ask.response)}`);
+		.map((ask) => `    t:${n} asked why: ${firstLineOf(ask.response)}`);
 
 /** The request's windows for a variant, from its own stored body (a dropped block is not in it). */
 export function windowsOfVariant(
