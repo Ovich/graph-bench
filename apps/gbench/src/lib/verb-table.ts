@@ -200,6 +200,7 @@ const verbTable: VerbEntry[] = [
 			"  v:<variant>/t:<n>[/ask:<k>]   a try's reply, usage and timing; an ask",
 			"  v:<variant> --brief [--by <peer>]   what changed and why, its replies beside its parent's; a peer reads --by its name",
 			"  v:<variant> --answers [--with v:<other>] [--max <tokens>]   each try's answer whole, identical ones grouped; two variants try by try",
+			"  --group '<regex>'   with --answers: group tries by the regex's first capture (19 ×7  t:1 t:2 …)",
 			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, rounds, verdicts, the person's words",
 		].join("\n"),
 		flags: {
@@ -220,6 +221,7 @@ const verbTable: VerbEntry[] = [
 			brief: "switch",
 			answers: "switch",
 			with: "text",
+			group: "text",
 			by: "text",
 			"context-diff": "switch",
 			state: "switch",

@@ -4,6 +4,7 @@ import { replyValueAt, structuredOf } from "../lib/reply-paths";
 import { gradeLine, gradesOfTarget } from "../records";
 import type { LabContext } from "./lab-context";
 import {
+	answerWordsOf,
 	askedLines,
 	copiedJson,
 	copiedLines,
@@ -16,6 +17,7 @@ export function answersOf(
 	context: LabContext,
 	variant: string,
 	maxChars: number,
+	group?: RegExp,
 ): {
 	variant: string;
 	variation: "identical" | { distinct: number };
@@ -24,11 +26,13 @@ export function answersOf(
 		n: number;
 		text: string;
 		parsed: unknown;
+		failed: boolean;
 		copied: { words: number; block: string }[];
 		grades: { by: string; ok: boolean; why: string }[];
 	}[];
 	groups: { tries: number[]; departs?: { line: number; text: string } }[];
 	notes: Record<number, { asked: string[]; copied: string[] }>;
+	grouped?: { value: string; count: number; tries: number[] }[];
 } {
 	const wholes: string[] = [];
 	const held = context.records.tries.ofVariant(variant);
@@ -42,19 +46,21 @@ export function answersOf(
 		.map((each) => {
 			const spans = copiedOfTry(each, windows);
 			const graded = gradesOfTarget(grades, "try", each.n);
-			notes[each.n] = {
-				asked: [
-					...askedLines(held, each.n),
-					...graded.map((grade) => `  ${gradeLine(grade)}`),
-				],
-				copied: copiedLines(spans),
-			};
 			const value = structuredOf(
 				replyValueAt(
 					{ response: each.response, usage: each.usage },
 					"response.text",
 				),
 			);
+			const failed = each.status !== "answered";
+			const words = failed ? 0 : answerWordsOf(value);
+			notes[each.n] = {
+				asked: [
+					...askedLines(held, each.n),
+					...graded.map((grade) => `  ${gradeLine(grade)}`),
+				],
+				copied: copiedLines(spans, words),
+			};
 			const whole =
 				each.status !== "answered"
 					? `failed: ${each.error ?? each.status}`
@@ -77,6 +83,7 @@ export function answersOf(
 				n: each.n,
 				text,
 				parsed,
+				failed,
 				copied: copiedJson(spans),
 				grades: graded.map(({ by, ok, why }) => ({ by, ok, why })),
 			};
@@ -91,7 +98,49 @@ export function answersOf(
 			tries.map((each) => each.n),
 		),
 		notes,
+		...(group
+			? {
+					grouped: groupedBy(
+						tries.map((each, i) => ({
+							n: each.n,
+							whole: wholes[i] ?? "",
+							failed: each.failed,
+						})),
+						group,
+					),
+				}
+			: {}),
 	};
+}
+
+/** Tries grouped by the regex's first capture over the whole answer (exp-reading-3#1253): most first, then by value;
+ * no match or a group that did not take part is `(none)`, a failed try `(failed)`, both last and only when present. */
+function groupedBy(
+	tries: { n: number; whole: string; failed: boolean }[],
+	pattern: RegExp,
+): { value: string; count: number; tries: number[] }[] {
+	const byValue = new Map<string, number[]>();
+	for (const each of tries) {
+		const match = each.failed ? null : pattern.exec(each.whole);
+		const value = each.failed
+			? "(failed)"
+			: !match
+				? "(none)"
+				: match.length > 1
+					? (match[1] ?? "(none)")
+					: match[0];
+		byValue.set(value, [...(byValue.get(value) ?? []), each.n]);
+	}
+	const last = (value: string) =>
+		value === "(none)" ? 1 : value === "(failed)" ? 2 : 0;
+	return [...byValue]
+		.map(([value, ns]) => ({ value, count: ns.length, tries: ns }))
+		.sort(
+			(a, b) =>
+				last(a.value) - last(b.value) ||
+				b.count - a.count ||
+				a.value.localeCompare(b.value),
+		);
 }
 
 /** Identical answers grouped, the most common first; each other group with the first line where it departs from it. */

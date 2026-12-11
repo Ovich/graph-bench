@@ -15,7 +15,11 @@ import { EXIT } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { refused } from "../lib/verb-answers";
-import type { ExperimentRecord, VerdictRecord } from "../records";
+import {
+	type ExperimentRecord,
+	roundGradeLine,
+	type VerdictRecord,
+} from "../records";
 import { experimentOfVariant, lateMark } from "./experiment-late";
 import { mandateLines } from "./experiment-mandate";
 import {
@@ -53,6 +57,7 @@ import {
 	verdictLines,
 	visibleVerdicts,
 } from "./experiment-verdicts";
+import { roundGradesOf } from "./round-grades";
 
 /** `@exp` (the open one) or `exp:<n>`. */
 function addressed(
@@ -141,6 +146,12 @@ export function shownExperiment(
 						`    peers: ${peersFiledText(filed)}${visible !== "hidden" && splitOf(onVariant) ? " · split" : ""}`,
 					]
 				: []),
+			// exp-reading-3#1253: the round's try grades; a --by reader sees none
+			...(reader === undefined
+				? roundGradesOf(context, round).map(
+						(count) => `    ${roundGradeLine(count)}`,
+					)
+				: []),
 		];
 	});
 	const shownVerdicts = [
@@ -220,7 +231,7 @@ function blindDetail(
 					...full,
 					calls: full.calls.map((call) => ({
 						...call,
-						rounds: call.rounds.map((round) =>
+						rounds: call.rounds.map(({ grades: _grades, ...round }) =>
 							round.peersFiled
 								? {
 										...round,
@@ -430,6 +441,7 @@ function roundOf(
 		(each) => each.by !== "agent" && each.state === "held",
 	);
 	const held = [...(decision ? [decision] : []), ...peers];
+	const grades = roundGradesOf(context, round);
 	const variant = context.records.variants.get(round.variant);
 	return {
 		lab: round.lab,
@@ -460,6 +472,7 @@ function roundOf(
 			? { peersFiled: peersFiledOf(peerNames, onVariant) }
 			: {}),
 		disagreement: new Set(held.map((each) => each.kind)).size > 1,
+		...(grades.length ? { grades } : {}),
 	};
 }
 

@@ -284,3 +284,5 @@ Around the walk (sprint 5's steps under D12, W113–W143), each in sh and in Pow
 - **`every $<x>` holds a `$`**: only ever inside a mandate file, written single-quoted in both shells; never on a command line, where sh and PowerShell expand it.
 - **The person's words hold no apostrophe**: `'yes, it's fine'` breaks in sh and PowerShell alike. The walk's words avoid it; a check's own do too.
 - **A second pass the same day** reuses nothing of the first: a new `S`, a new home, so the instance, its port and its token start clean.
+
+- **`run --node` on a node inside a subgraph** (exp-reading-3#1253): refused, exit 2, with a separate `hint:` line "serve the subgraph <parent> as its own graph in langgraph.json, then run <parent> --node <inner>" (nested `a:b:c` → `run a --node b:c`).

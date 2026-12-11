@@ -20,6 +20,7 @@ import { Calls } from "../calls";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { subgraphHint } from "./node-hint";
 import { caseOfThread, commitOf } from "./run-labels";
 
 type InstanceContext = VerbContext<Records>;
@@ -581,7 +582,7 @@ async function seededThreadOf(
 		const parent = inner?.split(":")[0];
 		throw new RunStartFailed(
 			parent && inner?.includes(":")
-				? `${node.name} is inside the subgraph ${parent}; --node takes a top-level node: ${nodes.join(", ")}`
+				? `${node.name} is inside the subgraph ${parent}; --node takes a top-level node: ${nodes.join(", ")}\n${subgraphHint(inner)}`
 				: `no node ${node.name} in ${graphId}; its nodes: ${nodes.join(", ")}`,
 			EXIT.refused,
 		);

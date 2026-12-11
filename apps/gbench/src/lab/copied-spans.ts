@@ -3,6 +3,8 @@
 import type { SpannedBody } from "./request-body";
 
 const COPY_MIN_WORDS = 8;
+/** A span covering at least this share of the answer's words reads "mostly kept" (exp-reading-3#1253). */
+export const MOSTLY_KEPT_SHARE = 0.6;
 
 export interface CopiedSpan {
 	words: number;
@@ -68,11 +70,39 @@ export function copiedSpansOf(
 	return spans.sort((a, b) => b.words - a.words);
 }
 
-/** The line under a try: at most three spans, longest first, each with its first six words. */
-export const copiedLines = (spans: (CopiedSpan & { text: string })[]) =>
-	spans
-		.slice(0, 3)
-		.map(
-			(span) =>
-				`    copied from input: ${span.words} words from ${span.block}: "${wordsOf(span.text).slice(0, 6).join(" ")}…"`,
-		);
+/** An answer's word count over its string values (no JSON keys), the share's denominator. */
+export const answerWordsOf = (value: unknown): number =>
+	answerTextsOf(value).reduce((sum, text) => sum + wordsOf(text).length, 0);
+
+/** The span that covers most of the answer, if any (exp-reading-3#1253). */
+const mostlyKeptOf = <S extends CopiedSpan>(
+	spans: S[],
+	answerWords: number,
+): S | undefined =>
+	answerWords > 0 &&
+	spans[0] &&
+	spans[0].words >= MOSTLY_KEPT_SHARE * answerWords
+		? spans[0]
+		: undefined;
+
+/** The lines under a try: a "mostly kept" span once, first; then at most three other spans, longest first. */
+export function copiedLines(
+	spans: (CopiedSpan & { text: string })[],
+	answerWords: number,
+): string[] {
+	const mostly = mostlyKeptOf(spans, answerWords);
+	return [
+		...(mostly
+			? [
+					`    mostly kept from ${mostly.block} (${mostly.words} of ${answerWords} words)`,
+				]
+			: []),
+		...spans
+			.filter((span) => span !== mostly)
+			.slice(0, 3)
+			.map(
+				(span) =>
+					`    copied from input: ${span.words} words from ${span.block}: "${wordsOf(span.text).slice(0, 6).join(" ")}…"`,
+			),
+	];
+}

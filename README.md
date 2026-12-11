@@ -121,6 +121,7 @@ The bench's instance stops itself once unused: no page open, no verb in progress
 - **The peer check reads the serving package's own dependencies**: make `@langchain/langgraph-checkpoint` a direct dependency of the package that serves the graphs.
 - **One LangGraph copy**: with pnpm, pin `@langchain/langgraph`, `-checkpoint` and `-sdk` through `overrides` if needed; `pnpm why @langchain/langgraph` must show one version.
 - **`.langgraph_api`**, the JS dev server's working folder: on first start the CLI adds it to the serving folder's `.gitignore`, and only there. Add `**/.langgraph_api` to your formatter's and linter's ignores (`.prettierignore`, biome, eslint).
+- **A node inside a subgraph** (`run --node` takes top-level nodes only): register the subgraph as its own graph in `langgraph.json` (e.g. `"draft_phase": "<module>:draft_phase_graph"`), attach it, then `gbench run draft_phase --node write_summary --input-file <state>.json`. The refusal prints this as its `hint:`.
 - **IPv6**: the JS CLI binds `[::1]`, so two servers can hold port 2024 at once, one on `127.0.0.1` and one on `[::1]`. Serve each project on its own port (`--port`).
 
 ## Building from source

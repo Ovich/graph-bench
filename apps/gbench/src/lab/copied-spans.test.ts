@@ -139,8 +139,10 @@ test("--answers shows the asks under their try and the copied spans once per ide
 	add("w-2", 1, 1, "try", "short");
 	const shown = labShownFor(context, "v:w", { answers: true, with: "v:w-2" });
 	expect(shown.text).toContain("asked why: because the section says so");
+	// the whole answer is the section, so it reads "mostly kept" (exp-reading-3#1253), once per identical group
 	expect(
-		shown.text.match(/copied from input: 10 words from system\[0\]/g)?.length,
+		shown.text.match(/mostly kept from system\[0\] \(10 of 10 words\)/g)
+			?.length,
 	).toBe(1);
 	const sides = (
 		shown.data as { sides: { tries: { n: number; copied: unknown[] }[] }[] }
@@ -195,4 +197,52 @@ test("show v:X lists an ask with its answer's first line, and its children acros
 	expect(shown.text).toContain("asked: why?  → a sound reason");
 	expect(shown.text).toContain("child: v:c");
 	expect(shown.next).toContain("gbench show v:c --brief");
+});
+
+// exp-reading-3#1253: a span covering at least MOSTLY_KEPT_SHARE of the answer reads "mostly kept", once, first
+import { answerWordsOf, copiedLines } from "./copied-spans";
+
+const spanOf = (words: number, block: string) => ({
+	words,
+	block,
+	text: Array.from({ length: words }, (_, i) => `w${i}`).join(" "),
+});
+
+test("a span over 60% of the answer is 'mostly kept', first, and leaves the 3-span list", () => {
+	const spans = [
+		spanOf(40, "messages[4].content[0]"),
+		spanOf(9, "messages[2].content[0]"),
+		spanOf(8, "messages[1].content[0]"),
+		spanOf(8, "system[0]"),
+		spanOf(8, "messages[3].content[0]"),
+	];
+	const lines = copiedLines(spans, 60);
+	expect(lines[0]).toBe(
+		"    mostly kept from messages[4].content[0] (40 of 60 words)",
+	);
+	expect(lines.slice(1)).toHaveLength(3);
+	expect(
+		lines.slice(1).every((line) => line.includes("copied from input")),
+	).toBe(true);
+	expect(lines[1]).toContain("messages[2].content[0]");
+});
+
+test("exactly 60% counts; below it, no 'mostly kept'", () => {
+	expect(copiedLines([spanOf(36, "a")], 60)[0]).toContain(
+		"mostly kept from a (36 of 60 words)",
+	);
+	expect(copiedLines([spanOf(35, "a")], 60)[0]).toContain(
+		"copied from input: 35 words from a",
+	);
+});
+
+test("a structured answer's words are its string values only, no keys", () => {
+	expect(
+		answerWordsOf({
+			summary: "one two three",
+			items: ["four five", { why: "six" }],
+			n: 7,
+		}),
+	).toBe(6);
+	expect(answerWordsOf("one two")).toBe(2);
 });

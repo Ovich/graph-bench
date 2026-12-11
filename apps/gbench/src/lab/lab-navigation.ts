@@ -4,6 +4,7 @@ import { replyValueAt, structuredOf } from "../lib/reply-paths";
 import type { TryRecord, VariantRecord } from "../records";
 import {
 	answerTextsOf,
+	answerWordsOf,
 	type CopiedSpan,
 	copiedLines,
 	copiedSpansOf,
@@ -61,4 +62,4 @@ export function copiedOfTry(
 export const copiedJson = (spans: CopiedSpan[]): CopiedSpan[] =>
 	spans.map(({ words, block }) => ({ words, block }));
 
-export { copiedLines };
+export { answerWordsOf, copiedLines };
