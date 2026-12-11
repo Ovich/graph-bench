@@ -10,6 +10,7 @@ import {
 	type RecordingSwitch,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext, VerbHandler } from "../lib/verb-handler";
@@ -165,29 +166,78 @@ function recordingLine(recording: RecordingSummary): string {
 	return `${recording.live ? "● " : "  "}${recording.name}  ${localTimeOf(recording.startedAt)}${recording.endedAt ? `-${localTimeOf(recording.endedAt)}` : " (recording)"} · ${recording.runCount} run${recording.runCount === 1 ? "" : "s"} · ${recording.graphs.join(", ") || "no graph yet"} · ${sizeWords(recording.bytes)}${recording.cut ? ` · ${recording.cut} cut by stop` : ""}`;
 }
 
-/** `gbench record <id>`: one recording's runs, by graph then thread, as the selector lists them (recording#D7). */
-function recordingRunsAnswer(context: InstanceContext, id: number): VerbAnswer {
+/** `17:08:12`, local, for a run's line. */
+function localSecondsOf(iso: string): string {
+	return new Date(iso).toTimeString().slice(0, 8);
+}
+
+/** An app run's nodes, first three, `…`, last: the hint that tells its runs apart; a nested graph's node in parentheses. */
+function nodePathOf(nodes: readonly string[]): string {
+	const shown = nodes.map((node) =>
+		node.includes(" › ") ? `(${node})` : node,
+	);
+	return (
+		shown.length > 4 ? [...shown.slice(0, 3), "…", shown.at(-1)] : shown
+	).join(" › ");
+}
+
+/** `HH:MM[:SS]` today, local, as a time of day in seconds; undefined when it does not read so. */
+function secondsOfDay(text: string): number | undefined {
+	const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text);
+	if (!match) return undefined;
+	const [hours, minutes, seconds] = [match[1], match[2], match[3] ?? "0"].map(
+		Number,
+	) as [number, number, number];
+	return hours < 24 && minutes < 60 && seconds < 60
+		? hours * 3600 + minutes * 60 + seconds
+		: undefined;
+}
+
+const localSecondsOfDay = (iso: string): number => {
+	const time = new Date(iso);
+	return time.getHours() * 3600 + time.getMinutes() * 60 + time.getSeconds();
+};
+
+/** `gbench record <id> [--from HH:MM[:SS]] [--to HH:MM[:SS]]`: one recording's runs, one per line, by graph then thread, oldest first (recording#D7). */
+function recordingRunsAnswer(
+	context: InstanceContext,
+	id: number,
+	window: { from?: number; to?: number },
+): VerbAnswer {
+	// what the hook wrote since the last tick is read first, so the counts agree with a `show` right after
+	Calls.captured.readNow(context.records, {
+		folder: context.records.project.captureFolder,
+	});
 	const recording = summaries(context.records).find((each) => each.id === id);
 	if (!recording)
 		return refused(context, "record", `no recording ${id}`, [
 			gbenchLine("record"),
 		]);
-	const runs = context.records.runs.listings({ recording: id, limit: 500 });
+	const runs = context.records.runs
+		.listings({ recording: id, limit: 500 })
+		.filter(
+			(run) =>
+				(window.to === undefined ||
+					localSecondsOfDay(run.startedAt) <= window.to) &&
+				(window.from === undefined ||
+					localSecondsOfDay(run.endedAt ?? new Date().toISOString()) >=
+						window.from),
+		);
 	const lines = [recordingLine(recording)];
 	for (const graphId of [...new Set(runs.map((run) => run.graphId))].sort()) {
 		lines.push(`  ${graphId}`);
 		const ofGraph = runs.filter((run) => run.graphId === graphId).reverse();
-		for (const threadId of [...new Set(ofGraph.map((run) => run.threadId))])
+		for (const threadId of [...new Set(ofGraph.map((run) => run.threadId))]) {
 			lines.push(
-				`    ${threadId ? `thread ${threadId.slice(0, 8)}` : "no thread"}: ${ofGraph
-					.filter((run) => run.threadId === threadId)
-					.map(
-						(run) =>
-							`${run.name}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${run.firstNode ? ` [${run.firstNode}]` : ""} ${run.status} ${run.calls} calls`,
-					)
-					.join(" · ")}`,
+				`    ${threadId ? `thread ${threadId.slice(0, 8)}` : "no thread"}`,
 			);
+			for (const run of ofGraph.filter((each) => each.threadId === threadId))
+				lines.push(
+					`      ${run.name} ${localSecondsOf(run.startedAt)} ${run.status} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
+				);
+		}
 	}
+	if (!runs.length) lines.push("  no run in that window");
 	return answerOf(
 		context,
 		"record",
@@ -201,8 +251,24 @@ function recordingRunsAnswer(context: InstanceContext, id: number): VerbAnswer {
 /** `gbench record [on|off|<id>]` (recording#D1): the same switch as the page's Record button; a recording's runs. */
 export const recordVerb: VerbHandler<Records> = async (context, request) => {
 	const which = request.args[0];
-	if (which !== undefined && /^\d+$/.test(which) && request.args.length === 1)
-		return recordingRunsAnswer(context, Number(which));
+	if (which !== undefined && /^\d+$/.test(which) && request.args.length === 1) {
+		const window: { from?: number; to?: number } = {};
+		for (const edge of ["from", "to"] as const) {
+			const given = request.flags[edge];
+			if (given === undefined) continue;
+			const seconds =
+				typeof given === "string" ? secondsOfDay(given) : undefined;
+			if (seconds === undefined)
+				return refused(
+					context,
+					"record",
+					`--${edge} takes a local time, HH:MM or HH:MM:SS`,
+					[gbenchLine("record", `${which} --from 17:07 --to 17:10`)],
+				);
+			window[edge] = seconds;
+		}
+		return recordingRunsAnswer(context, Number(which), window);
+	}
 	if (request.args.length > 1 || (which && which !== "on" && which !== "off"))
 		return refused(
 			context,

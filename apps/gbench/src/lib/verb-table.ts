@@ -357,10 +357,11 @@ const verbTable: VerbEntry[] = [
 			"gbench record [on|off|<n>]   the project's recording switch, the page's Record button: on keeps every run started from now, off keeps nothing new",
 			"  on    opens a recording: the runs of every graph of this project, their calls, states and exact calls (with the capture hook) are kept",
 			"  off   closes it; a run still running is cut by the stop (the run goes on, the rest of it is not kept)",
-			"  <n>   one recording's runs, by graph then thread (`gbench record 3`)",
+			"  <n>   one recording's runs, one per line, by graph then thread (`gbench record 3`)",
+			"    --from HH:MM[:SS] --to HH:MM[:SS]   only the runs active in that window, local time (`gbench record 3 --from 17:07 --to 17:10`)",
 			"  no argument: says whether the bench records, and lists the recordings, newest first",
 		].join("\n"),
-		flags: {},
+		flags: { from: "text", to: "text" },
 		answeredBy: "record",
 	},
 	{

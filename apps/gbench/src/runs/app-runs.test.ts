@@ -76,9 +76,9 @@ test("a graph invoked inside another's node stays in the outer run, its nodes pr
 		},
 	});
 	const [run] = records.runs.listings({ limit: 10 });
-	expect([run?.graphId, run?.calls, run?.firstNode]).toEqual([
+	expect([run?.graphId, run?.calls, run?.nodes]).toEqual([
 		"application",
 		2,
-		"soft-skills › rate",
+		["soft-skills › rate", "ask"],
 	]);
 });
