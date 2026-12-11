@@ -90,7 +90,7 @@ export function structuredOf(value: unknown): unknown {
 }
 
 /** The blocks sent empty: a text with no text, a JSON value `null` or `{}` (exp-reading#1249). */
-export const emptyBlocksOf = (
+const emptyBlocksOf = (
 	blocks: { address: string; type: string; text: string }[],
 ): string[] =>
 	blocks
