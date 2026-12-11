@@ -52,6 +52,8 @@ export interface VerbRequest {
 	valueText?: string;
 	/** run-node#1247: `--state-file`, read by the CLI, unparsed. */
 	stateText?: string;
+	/** run-config#1254: `--config-file`, read by the CLI, unparsed: the run's `configurable`. */
+	configText?: string;
 	/** grades#1252: the `--input-file` path as typed, for a run's default case. */
 	inputFile?: string;
 	/** key-per-send#1251: `resend`'s key and base URL from the calling shell, used for that act only. */

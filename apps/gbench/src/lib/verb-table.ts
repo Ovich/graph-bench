@@ -113,6 +113,7 @@ const verbTable: VerbEntry[] = [
 				"  --thread <thread|run|'@last'>   a new run on that thread; quote '@last' in PowerShell (refused while it waits on a resume)",
 				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>",
 				"  --no-exp   while an experiment is open, leave this run out of its spend (a bench run counts there by default)",
+				"  --config-file <path|->   the run's configurable (a JSON object), sent as its config and recorded; '@last' reuses the last run's",
 				"  --node <node> --input-file <node input>   run that one node alone on the input you give it, stop after it",
 				"    [--state-file <values>]   the thread's values first, written as a node after which nothing runs",
 				"    [--continue]   run on from the node to the graph's end",
@@ -132,6 +133,7 @@ const verbTable: VerbEntry[] = [
 			"state-file": "text",
 			continue: "switch",
 			case: "text",
+			"config-file": "text",
 		},
 		answeredBy: "run",
 	},
@@ -167,8 +169,14 @@ const verbTable: VerbEntry[] = [
 		usage:
 			"gbench resume <thread> [--value <text|json> | --value-file <path> | --value -]   resume an interrupted thread\n" +
 			"  --no-exp   while an experiment is open, leave this run out of its spend (a bench run counts there by default)\n" +
+			"  --config-file <path|->   the run's configurable (a JSON object); without it, the thread's newest run's\n" +
 			JSON_RULES,
-		flags: { value: "text", "value-file": "text", "no-exp": "switch" },
+		flags: {
+			value: "text",
+			"value-file": "text",
+			"no-exp": "switch",
+			"config-file": "text",
+		},
 		answeredBy: "resume",
 	},
 	{

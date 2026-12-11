@@ -158,6 +158,8 @@ export interface RunRow extends RunRef {
 	startedAtNode?: string;
 	/** grades#1252: the case the run ran (`--case`, or its `--input-file`'s base name); absent for none. */
 	caseName?: string;
+	/** run-config#1254: the run's `configurable`, as `--config-file` gave it; absent for none. */
+	config?: Record<string, unknown>;
 }
 
 type RunCreation = Omit<RunRow, "status" | "startedAt" | "recording"> &
@@ -304,6 +306,7 @@ interface RunRecord {
 	experiment: number | null;
 	started_at_node: string | null;
 	case_name?: string | null;
+	config?: string | null;
 }
 
 /** A run as stored: its input and values are frames over blocks (recording-storage#1241). */
@@ -336,6 +339,9 @@ const runOf =
 			: { experiment: row.experiment }),
 		...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
 		...(row.case_name ? { caseName: row.case_name } : {}),
+		...(row.config
+			? { config: fromJson(row.config) as Record<string, unknown> }
+			: {}),
 	});
 
 /** A run as the selector lists it (recording#D7): stored fields, its model calls counted. */
@@ -767,6 +773,8 @@ function open(folder: string, options: RecordsOptions) {
 	// grades#1252: the case a run ran; the old rows none.
 	if (!runColumns.some((column) => column.name === "case_name"))
 		database.run("ALTER TABLE runs ADD COLUMN case_name TEXT");
+	if (!runColumns.some((column) => column.name === "config"))
+		database.run("ALTER TABLE runs ADD COLUMN config TEXT");
 	database.run(
 		"CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at)",
 	);
@@ -862,8 +870,8 @@ function open(folder: string, options: RecordsOptions) {
 			create: (run: RunCreation) => {
 				database.run(
 					`INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,
-						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, experiment, started_at_node, case_name)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						worktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, experiment, started_at_node, case_name, config)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						run.graphId,
 						run.name,
@@ -887,6 +895,7 @@ function open(folder: string, options: RecordsOptions) {
 						run.experiment ?? null,
 						run.startedAtNode ?? null,
 						run.caseName ?? null,
+						asJson(run.config),
 					],
 				);
 			},

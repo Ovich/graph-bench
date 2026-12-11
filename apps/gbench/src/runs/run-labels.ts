@@ -29,14 +29,38 @@ export function commitOf(folder: string): string {
 	return `${sha}+${hash.slice(0, 8)}`;
 }
 
-/** The case of the newest run on a thread (grades#1252), for a resume to carry on. */
-export function caseOfThread(
+/** The case and config of the newest run on a thread (grades#1252, run-config#1254), for a resume to carry on. */
+export function labelsOfThread(
 	records: Records,
 	graphId: string,
 	threadId: string,
-): { caseName?: string } {
+): { caseName?: string; config?: Record<string, unknown> } {
 	const newest = records.runs
 		.list({ graphId, limit: RUNS_SCAN_MAX })
 		.find((run) => run.threadId === threadId);
-	return newest?.caseName ? { caseName: newest.caseName } : {};
+	return {
+		...(newest?.caseName ? { caseName: newest.caseName } : {}),
+		...(newest?.config ? { config: newest.config } : {}),
+	};
+}
+
+/** A config's short hash (run-config#1254 D4): its canonical JSON, keys sorted at every level, so order is moot. */
+export function configHashOf(config: Record<string, unknown>): string {
+	const canonical = (value: unknown): unknown =>
+		Array.isArray(value)
+			? value.map(canonical)
+			: value && typeof value === "object"
+				? Object.fromEntries(
+						Object.keys(value)
+							.sort()
+							.map((key) => [
+								key,
+								canonical((value as Record<string, unknown>)[key]),
+							]),
+					)
+				: value;
+	return new Bun.CryptoHasher("sha256")
+		.update(JSON.stringify(canonical(config)))
+		.digest("hex")
+		.slice(0, 8);
 }
