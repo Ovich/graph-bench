@@ -17,6 +17,6 @@ test("the empty state shows the project's start command, or, with none found, th
 	expect(found).toContain("agent_py");
 
 	const none = renderToStaticMarkup(<NoGraphYet langgraphConfig={null} />);
-	expect(none).toContain("App project: runs appear here");
+	expect(none).toContain("App project: no run yet.");
 	expect(none).not.toContain("localhost:2024");
 });

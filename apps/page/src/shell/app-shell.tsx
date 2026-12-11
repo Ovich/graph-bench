@@ -471,7 +471,7 @@ export function Sidebar(props: {
 			{servers.length === 0 && (
 				<div className="empty2" data-testid="sidebar-no-graph">
 					{props.state?.langgraphConfig === null
-						? "no run yet · runs appear as the app makes model calls while recording is on"
+						? "no run yet"
 						: "no graph attached yet · ask your agent to attach your graph server"}
 				</div>
 			)}
@@ -495,9 +495,7 @@ export function Sidebar(props: {
 							data-testid="server-attach-source"
 							data-component="attach-source"
 						>
-							{isAppServer(server)
-								? "runs built from the app's captured calls"
-								: attachSourceWordsOf(server)}
+							{isAppServer(server) ? "" : attachSourceWordsOf(server)}
 						</span>
 						{server.state && server.state !== "up" && (
 							<span className="sst" data-testid="server-state">

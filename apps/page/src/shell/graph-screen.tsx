@@ -266,9 +266,7 @@ function NoRunYet(props: { graphId: string; tool: PageTool }) {
 function AppRunNote() {
 	return (
 		<div className="empty" data-component="app-run-note">
-			An app project's run: its calls, cost and cache, captured exactly. The
-			graph drawing and the state come from an Agent Server, so an app run has
-			none: open Calls.
+			No graph drawing or state for an app run.
 		</div>
 	);
 }

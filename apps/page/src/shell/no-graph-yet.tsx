@@ -14,8 +14,7 @@ export function NoGraphYet(props: {
 				data-testid="empty-state"
 				data-component="no-graph-yet"
 			>
-				App project: runs appear here as the app makes model calls while
-				recording is on.
+				App project: no run yet.
 			</div>
 		);
 	return (
