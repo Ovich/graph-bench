@@ -1,0 +1,119 @@
+// A Messages body brought into a lab (from-request#1255, lab-tags#1256): checked once for both a new lab and a lab
+// that exists; into an existing lab it becomes the lab's next variant, unsent, the recorded body never rewritten.
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf } from "../lib/verb-answers";
+import type { LabRecord } from "../records";
+import { spansOfBody } from "./captured-body-spans";
+import { MISSING_IN_REQUEST } from "./consts";
+import { nextVariantName } from "./lab-addresses";
+import type { LabContext } from "./lab-context";
+import {
+	fileChangesOf,
+	filesOfBody,
+	snapshotOf,
+	type WrittenBody,
+} from "./lab-files";
+import {
+	readBody,
+	readFiles,
+	readIndex,
+	storeVariant,
+	writeFiles,
+	writeIndex,
+} from "./lab-folder";
+
+/** The file's text as a Messages body, its `stream` dropped so the sender's holds; else the refusal's words. */
+export function requestBodyOf(
+	text: string | undefined,
+	file: string,
+): { object: Record<string, unknown>; body: Buffer } | string {
+	let value: unknown;
+	try {
+		value = JSON.parse(text ?? "");
+	} catch {}
+	const object =
+		value && typeof value === "object" && !Array.isArray(value)
+			? (value as Record<string, unknown>)
+			: undefined;
+	if (!object || !Array.isArray(object.messages) || !object.messages.length)
+		return `${file}: not a Messages request body (a JSON object with a non-empty messages array)`;
+	const { stream, ...rest } = object;
+	const body = Buffer.from(
+		stream === undefined ? (text as string) : JSON.stringify(rest),
+		"utf8",
+	);
+	return { object, body };
+}
+
+/** The body as a lab's files, each block found where it is (capture-hook#D9). */
+export function writtenOfRequest(body: Buffer): WrittenBody {
+	const spanned = { body, spans: spansOfBody(body) };
+	return { ...spanned, files: filesOfBody(spanned, MISSING_IN_REQUEST) };
+}
+
+/** `lab --from-request <file> --as <an existing lab>`: the request as the lab's next variant, or "unchanged". */
+export function reimported(
+	context: LabContext,
+	lab: LabRecord,
+	body: Buffer,
+	file: string,
+	taken: string[],
+): VerbAnswer {
+	const index = readIndex(lab.folder);
+	const compared = readBody(lab.folder, index.base);
+	const written = writtenOfRequest(body);
+	const from = index.base ? `v:${index.base}` : "the lab's recorded request";
+	const data = { lab: lab.name, folder: lab.folder };
+	if (compared && snapshotOf(compared.files) === snapshotOf(written.files))
+		return answerOf(
+			context,
+			"lab",
+			`lab ${lab.name}  unchanged: ${file} is ${index.base ? `v:${index.base}'s request` : "the lab's recorded request"}`,
+			[gbenchLine("show", `lab:${lab.name}`)],
+			EXIT.done,
+			data,
+		);
+	const name = nextVariantName(lab.name, taken);
+	const held = readFiles(lab.folder, index).files;
+	const unsent =
+		compared !== undefined && snapshotOf(held) !== snapshotOf(compared.files);
+	const changes = fileChangesOf(compared?.files ?? {}, written.files);
+	storeVariant(lab.folder, name, written);
+	context.records.variants.add({
+		name,
+		lab: lab.name,
+		...(index.base ? { parent: index.base } : {}),
+		snapshot: snapshotOf(written.files),
+		why: `imported ${file}`,
+		changes,
+		request: JSON.parse(body.toString("utf8")) as unknown,
+	});
+	// the lab's files become the import's: a file it no longer has is removed, never left as `ignored:`
+	for (const old of index.files)
+		if (!(old in written.files)) rmSync(join(lab.folder, old), { force: true });
+	writeFiles(lab.folder, written.files);
+	writeIndex(lab.folder, {
+		...index,
+		files: Object.keys(written.files),
+		base: name,
+	});
+	return {
+		...answerOf(
+			context,
+			"lab",
+			[
+				`lab ${lab.name}  v:${name} from ${from}  imported ${file}`,
+				...changes.map((each) => `  changed ${each.file}  ${each.change}`),
+				...(unsent ? ["the lab's unsent edits were replaced"] : []),
+			].join("\n"),
+			[gbenchLine("show", `v:${name}`)],
+			EXIT.done,
+			data,
+		),
+		address: `gbench://${context.records.project.name}/lab:${lab.name}`,
+		acted: true,
+	};
+}

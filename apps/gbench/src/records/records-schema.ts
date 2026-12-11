@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS calls (
 );
 CREATE TABLE IF NOT EXISTS labs (
 	name TEXT PRIMARY KEY, source TEXT NOT NULL, folder TEXT NOT NULL, created TEXT NOT NULL,
-	budget REAL, spent REAL NOT NULL DEFAULT 0, error TEXT
+	budget REAL, spent REAL NOT NULL DEFAULT 0, error TEXT, tags TEXT
 );
 CREATE TABLE IF NOT EXISTS variants (
 	name TEXT PRIMARY KEY, lab TEXT NOT NULL, parent TEXT, snapshot TEXT NOT NULL, why TEXT,

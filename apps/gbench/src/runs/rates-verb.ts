@@ -1,6 +1,7 @@
 // `gbench rates <graph_id>` (grades#1252 §4.2): counts only, per top-level node over the runs that reached it; call
 // grades count per call (a Send fan-out reaches a node several times in one run). Reads the records, no server.
 import { EXIT } from "@graph-bench/contracts";
+import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
@@ -60,14 +61,20 @@ function blockOf(
 
 export const ratesVerb: VerbHandler<Records> = async (context, request) => {
 	const graphId = request.args[0];
-	if (!graphId)
-		return refused(context, "rates", "rates needs a graph_id", [
-			gbenchLine("rates", "--help"),
-		]);
 	const text = (flag: string) =>
 		typeof request.flags[flag] === "string"
 			? (request.flags[flag] as string)
 			: undefined;
+	// lab-tags#1256: a tag's labs, before the graph's refusal
+	const tag = text("tag");
+	const refusedWith = (why: string) =>
+		refused(context, "rates", why, [gbenchLine("rates", "--help")]);
+	if (tag && graphId) return refusedWith("a graph_id or --tag, not both");
+	if (tag && (text("case") || text("version")))
+		return refusedWith("--case and --version count graph runs, not labs");
+	if (tag) return Lab.rates(context, tag, text("by"), text("bar"));
+	if (text("bar")) return refusedWith("--bar counts a tag's labs: give --tag");
+	if (!graphId) return refusedWith("rates needs a graph_id");
 	const runs = context.records.runs
 		.list({ graphId, limit: RUNS_SCAN_MAX })
 		.filter((run) => !text("case") || run.caseName === text("case"));

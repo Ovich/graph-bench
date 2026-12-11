@@ -116,7 +116,7 @@ export const firstLineOf = (response: unknown): string => {
 
 export { answerText };
 
-const labAnswer = (
+export const labAnswer = (
 	context: LabContext,
 	lab: string,
 	text: string,
@@ -129,13 +129,15 @@ const labAnswer = (
 });
 
 /** A resend's or an ask's answer once something was sent: an act (D35 (5)). */
-const sentAnswer = (...args: Parameters<typeof labAnswer>): VerbAnswer => ({
+export const sentAnswer = (
+	...args: Parameters<typeof labAnswer>
+): VerbAnswer => ({
 	...labAnswer(...args),
 	acted: true,
 });
 
 /** A send the experiment's gate stopped (experiments#D12, #D19): its words and exit, nothing sent. */
-function gateRefusal(
+export function gateRefusal(
 	context: LabContext,
 	lab: string,
 	stopped: Extract<GateAnswer, { go: false }>,
@@ -145,7 +147,7 @@ function gateRefusal(
 	});
 }
 
-function triesOfVariant(context: LabContext, variant: string): number {
+export function triesOfVariant(context: LabContext, variant: string): number {
 	return context.records.tries
 		.ofVariant(variant)
 		.filter((each) => each.kind === "try").length;
@@ -429,7 +431,7 @@ function plannedVariants(
 }
 
 /** The first key the API requires that the files still hold as missing (call-labs#D18, D38). */
-function requiredMissingIn(files: LabFiles): string | undefined {
+export function requiredMissingIn(files: LabFiles): string | undefined {
 	return missingParams(files).find((key) => REQUIRED_KEYS.includes(key));
 }
 
@@ -445,7 +447,7 @@ function sendablePlans(
 	return [{ ...first, checks: true }, ...kept.slice(1)];
 }
 
-const sendable = (lab: LabRecord, files: LabFiles): boolean =>
+export const sendable = (lab: LabRecord, files: LabFiles): boolean =>
 	!requiredMissingIn(files) &&
 	(lab.source.from !== "new" || !!files[NEW_LAB_USER_FILE]?.trim());
 
@@ -520,7 +522,7 @@ function roundLines(
 }
 
 /** Resolved before anything is sent: the lab, its files with the edits, what goes. */
-interface PreparedSend {
+export interface PreparedSend {
 	lab: LabRecord;
 	index: LabIndex;
 	files: LabFiles;
@@ -532,7 +534,7 @@ interface PreparedSend {
 	direct: boolean;
 }
 
-function prepared(
+export function prepared(
 	context: LabContext,
 	typed: string,
 	options: SendOptions,
@@ -680,7 +682,7 @@ type SendCheck =
 	| { sendable: false; why: string; next: string[] };
 
 /** A send with no key from the shell running it: why, and the same command as its `next:` (key-per-send#1251). */
-const keyRefusal = (keyMissing: string, context: LabContext) => ({
+export const keyRefusal = (keyMissing: string, context: LabContext) => ({
 	sendable: false as const,
 	why: `${keyMissing}\n${KEY_HINT}`,
 	next: [context.command ?? "gbench resend --help"],
@@ -767,6 +769,67 @@ function dryAnswer(
 	);
 }
 
+/** `--n` outside 1–20: refused, its `next:` the default. */
+export function nRefusal(
+	context: LabContext,
+	typed: string,
+	n: number | undefined,
+): VerbAnswer | undefined {
+	if (n === undefined || (Number.isInteger(n) && n >= 1 && n <= TRIES_MOST))
+		return undefined;
+	return refused(context, "resend", `--n takes 1 to ${TRIES_MOST}, not ${n}`, [
+		gbenchLine("resend", typed, "--n", String(TRIES_DEFAULT)),
+	]);
+}
+
+/** One planned variant sent as a round: stored when new, made the lab's base, its match checked on its answer. */
+export function launchedPlan(
+	context: LabContext,
+	send: PreparedSend,
+	plan: PlannedVariant,
+	n: number,
+	experiment: number | undefined,
+	why: string | undefined,
+): { round: number; done: Promise<RoundOutcome> } {
+	const lab = send.lab;
+	if (plan.isNew) {
+		storeVariant(lab.folder, plan.name, plan.written);
+		context.records.variants.add({
+			name: plan.name,
+			lab: lab.name,
+			...(plan.parent ? { parent: plan.parent } : {}),
+			snapshot: snapshotOf(plan.written.files),
+			...(why ? { why } : {}),
+			changes: plan.changes,
+			request: JSON.parse(plan.written.body.toString("utf8")) as unknown,
+		});
+	}
+	if (!send.direct) writeIndex(lab.folder, { ...send.index, base: plan.name });
+	const round = sentRound(context, {
+		lab: lab.name,
+		variant: plan.name,
+		body: plan.written.body.toString("utf8"),
+		n,
+		version: ANTHROPIC_VERSION_OF[send.index.language],
+		betas: betasOf(plan.written.files),
+		model: modelOf(plan.written),
+		kind: "try",
+		...(experiment === undefined ? {} : { experiment }),
+	});
+	const done = round.done.then((outcome) => {
+		if (plan.checks) {
+			const match = matchOf(context, lab, outcome);
+			if (match)
+				context.records.variants.update(plan.name, {
+					match,
+					matchBy: tryAddress(plan.name, outcome.tries[0]?.n ?? 1),
+				});
+		}
+		return outcome;
+	});
+	return { round: round.round, done };
+}
+
 /** `gbench resend <lab|v:variant>`. */
 export async function sentLab(
 	context: LabContext,
@@ -774,13 +837,8 @@ export async function sentLab(
 	options: SendOptions,
 ): Promise<VerbAnswer> {
 	const n = options.n ?? TRIES_DEFAULT;
-	if (!Number.isInteger(n) || n < 1 || n > TRIES_MOST)
-		return refused(
-			context,
-			"resend",
-			`--n takes 1 to ${TRIES_MOST}, not ${options.n}`,
-			[gbenchLine("resend", typed, "--n", String(TRIES_DEFAULT))],
-		);
+	const nRefused = nRefusal(context, typed, options.n);
+	if (nRefused) return nRefused;
 	const send = prepared(context, typed, options);
 	if ("exit" in send) return send;
 	if (options.dry) return dryAnswer(context, send, n);
@@ -808,44 +866,14 @@ export async function sentLab(
 			refusal = gateRefusal(context, lab.name, gated);
 			break;
 		}
-		if (plan.isNew) {
-			storeVariant(lab.folder, plan.name, plan.written);
-			context.records.variants.add({
-				name: plan.name,
-				lab: lab.name,
-				...(plan.parent ? { parent: plan.parent } : {}),
-				snapshot: snapshotOf(plan.written.files),
-				...(options.why ? { why: options.why } : {}),
-				changes: plan.changes,
-				request: JSON.parse(plan.written.body.toString("utf8")) as unknown,
-			});
-		}
-		if (!send.direct)
-			writeIndex(lab.folder, { ...send.index, base: plan.name });
-		const round = sentRound(context, {
-			lab: lab.name,
-			variant: plan.name,
-			body: plan.written.body.toString("utf8"),
+		const { done } = launchedPlan(
+			context,
+			send,
+			plan,
 			n,
-			version: ANTHROPIC_VERSION_OF[send.index.language],
-			betas: betasOf(plan.written.files),
-			model: modelOf(plan.written),
-			kind: "try",
-			...(gated.experiment === undefined
-				? {}
-				: { experiment: gated.experiment }),
-		});
-		const done = round.done.then((outcome) => {
-			if (plan.checks) {
-				const match = matchOf(context, lab, outcome);
-				if (match)
-					context.records.variants.update(plan.name, {
-						match,
-						matchBy: tryAddress(plan.name, outcome.tries[0]?.n ?? 1),
-					});
-			}
-			return outcome;
-		});
+			gated.experiment,
+			options.why,
+		);
 		outcomes.push({ plan, done });
 		// a baseline's answer comes before its changed variant is sent
 		await Promise.race([done, bound]);
@@ -914,7 +942,7 @@ export async function sentLab(
 }
 
 /** The resend's one bound (call-labs#D17): every wait of it ends by then. */
-function boundOf(context: LabContext): Promise<"bound"> {
+export function boundOf(context: LabContext): Promise<"bound"> {
 	void context;
 	return new Promise((resolve) => {
 		const timer = setTimeout(() => resolve("bound"), RESEND_BOUND_MS);
@@ -922,7 +950,7 @@ function boundOf(context: LabContext): Promise<"bound"> {
 	});
 }
 
-function modelOf(written: WrittenBody): string | null {
+export function modelOf(written: WrittenBody): string | null {
 	const match = /"model":("(?:[^"\\]|\\.)*")/.exec(
 		written.body.toString("utf8"),
 	);
