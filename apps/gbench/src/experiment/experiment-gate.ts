@@ -107,7 +107,7 @@ function answerOf(
 			? {
 					go: false,
 					exit: EXIT.refused,
-					why: "no experiment: without one, only the baseline's 3 free tries and asks go; a changed send needs an agreed experiment",
+					why: "no experiment: without one, only the baseline's 3 free tries and asks go; a changed send (an edit, or --without) needs an agreed experiment",
 					next: [HELP_LINE],
 				}
 			: { go: true };

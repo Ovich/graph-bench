@@ -470,6 +470,7 @@ function callAnswer({
 		Math.floor((budget - frame) / Math.max(1, blocks.length)),
 	);
 	const cuts: string[] = [];
+	const emptyBlocks = emptyBlocksOf(detail.context);
 	const prefixEnd = detail.cachedPrefixEnd;
 	const blockLines = (block: Block) => {
 		const left = block.text.length - share;
@@ -492,6 +493,7 @@ function callAnswer({
 					toolsLine(detail.tools),
 					...toolBlocks.flatMap(blockLines),
 					...detail.context.flatMap(blockLines),
+					...emptyBlocks.map((block) => `block ${block} is empty`),
 				];
 	const text = [
 		headerLine(address, detail, costText),
@@ -516,12 +518,25 @@ function callAnswer({
 	return aboutAddress(
 		context,
 		{
-			...answerOf(context, "call", text, next, EXIT.done, detail),
+			...answerOf(context, "call", text, next, EXIT.done, {
+				...detail,
+				emptyBlocks,
+			}),
 			truncated: cuts.length > 0,
 		},
 		address,
 	);
 }
+
+/** The blocks sent empty: a text with no text, a JSON value `null` or `{}` (exp-reading#1249). */
+const emptyBlocksOf = (blocks: Block[]): string[] =>
+	blocks
+		.filter((block) =>
+			block.type === "json"
+				? ["null", "{}"].includes(block.text.trim())
+				: block.type === "text" && block.text === "",
+		)
+		.map((block) => block.address);
 
 function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 	const { context, run, read, address, options } = shown;

@@ -96,10 +96,35 @@ export function shownExperiment(
 		),
 	};
 	const rounds = roundsOf(context, experiment.id);
-	const roundLines = rounds.map((round) => {
+	const peerNames = experiment.mandate.peers.map((peer) => peer.name);
+	const missing: string[] = [];
+	const roundLines = rounds.flatMap((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
 		const visible = visibleVerdicts(onVariant, reader);
-		return `  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(onVariant, visible === "hidden")}`;
+		// exp-reading#1249: the peers filed or not; a peer reading sees only its own
+		const filed = peersFiledOf(peerNames, onVariant).filter(
+			(peer) => reader === undefined || peer.name === reader,
+		);
+		if (reader === undefined)
+			for (const peer of filed)
+				if (!peer.filed)
+					missing.push(
+						gbenchLine(
+							"show",
+							`v:${round.variant}`,
+							"--brief",
+							"--by",
+							peer.name,
+						),
+					);
+		return [
+			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(onVariant, visible === "hidden")}`,
+			...(filed.length
+				? [
+						`    peers: ${peersFiledText(filed)}${visible !== "hidden" && splitOf(onVariant) ? " · split" : ""}`,
+					]
+				: []),
+		];
 	});
 	const shownVerdicts = [
 		...new Set(verdicts.map((each) => each.variant)),
@@ -130,12 +155,15 @@ export function shownExperiment(
 				`the person's words:${words.length ? "" : " none yet"}`,
 				...words,
 			].join("\n"),
-			rounds.length
-				? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
-				: ["gbench resend --help"],
+			[
+				...missing,
+				...(rounds.length
+					? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
+					: ["gbench resend --help"]),
+			],
 			EXIT.done,
 			// D22 (v1-F2): --json carries the experiment, as blind as the text
-			detail ? blindDetail(detail, hidden) : {},
+			detail ? blindDetail(detail, hidden, reader) : {},
 		),
 		kind: "show",
 	};
@@ -160,9 +188,30 @@ function hiddenVariantsOf(
 
 /** The detail with every verdict on a hidden variant, and all that reveals one, left out (D18, D26). */
 function blindDetail(
-	detail: ExperimentDetail,
+	full: ExperimentDetail,
 	hidden: Set<string>,
+	reader?: string,
 ): ExperimentDetail {
+	// exp-reading#1249: a peer reading sees only its own entry of peersFiled
+	const detail =
+		reader === undefined
+			? full
+			: {
+					...full,
+					calls: full.calls.map((call) => ({
+						...call,
+						rounds: call.rounds.map((round) =>
+							round.peersFiled
+								? {
+										...round,
+										peersFiled: round.peersFiled.filter(
+											(peer) => peer.name === reader,
+										),
+									}
+								: round,
+						),
+					})),
+				};
 	if (hidden.size === 0) return detail;
 	return {
 		...detail,
@@ -282,6 +331,7 @@ export function briefOf(
 			? "verdicts: hidden until you file yours"
 			: `verdicts:${visible.length ? "" : " none yet"}`,
 		...(visible === "hidden" ? [] : visible.map(verdictLine)),
+		...briefPeersLine(experiment, verdicts, reader),
 	];
 	return {
 		...experimentAnswer(context, experiment?.id, lines.join("\n"), [
@@ -292,6 +342,23 @@ export function briefOf(
 		]),
 		kind: "show",
 	};
+}
+
+/** The brief's peer line: every peer to the agent, its own status to a peer (exp-reading#1249). */
+function briefPeersLine(
+	experiment: ExperimentRecord | undefined,
+	verdicts: VerdictRecord[],
+	reader: string | undefined,
+): string[] {
+	const names = experiment?.mandate.peers.map((peer) => peer.name) ?? [];
+	if (names.length === 0) return [];
+	const filed = peersFiledOf(names, verdicts);
+	if (reader === undefined)
+		return [
+			`peers: ${peersFiledText(filed)}${splitOf(verdicts) ? " · split" : ""}`,
+		];
+	const own = filed.find((peer) => peer.name === reader);
+	return own ? [`you: ${own.filed ? "filed" : "not filed"}`] : [];
 }
 
 /** `show v:<variant>`'s verdicts section (D16, D18), blind `--by` a peer that has not filed. */
@@ -377,6 +444,28 @@ export function experimentList(context: ExperimentContext): ExperimentList {
 	};
 }
 
+/** Each mandate peer, filed or not: a verdict `--by` it on the variant, held or waiting on the person (exp-reading#1249). */
+function peersFiledOf(
+	peerNames: string[],
+	onVariant: VerdictRecord[],
+): { name: string; filed: boolean }[] {
+	return peerNames.map((name) => ({
+		name,
+		filed: onVariant.some(
+			(each) => typeof each.by === "object" && each.by.peer === name,
+		),
+	}));
+}
+
+/** Two filed verdicts on a variant that differ (keep vs next): shown as "split" where they are visible. */
+const splitOf = (onVariant: VerdictRecord[]) =>
+	new Set(onVariant.map((each) => each.kind)).size > 1;
+
+const peersFiledText = (filed: { name: string; filed: boolean }[]) =>
+	filed
+		.map((peer) => `${peer.name} ${peer.filed ? "filed" : "not filed"}`)
+		.join(" · ");
+
 function dotOf(
 	decision: VerdictRecord | undefined,
 	baseline: boolean,
@@ -390,6 +479,7 @@ function roundOf(
 	context: ExperimentContext,
 	round: HeldRound,
 	verdicts: VerdictRecord[],
+	peerNames: string[],
 ): ExperimentRound {
 	const onVariant = verdicts.filter((each) => each.variant === round.variant);
 	const decision = decisionOf(onVariant);
@@ -423,6 +513,9 @@ function roundOf(
 				}
 			: {}),
 		peers: peers.map(verdictOfRecord),
+		...(peerNames.length
+			? { peersFiled: peersFiledOf(peerNames, onVariant) }
+			: {}),
 		disagreement: new Set(held.map((each) => each.kind)).size > 1,
 	};
 }
@@ -431,6 +524,7 @@ function callsOf(
 	context: ExperimentContext,
 	rounds: HeldRound[],
 	verdicts: VerdictRecord[],
+	peerNames: string[],
 ): ExperimentCallRounds[] {
 	const byLab = new Map<string, ExperimentCallRounds>();
 	for (const round of rounds) {
@@ -460,7 +554,7 @@ function callsOf(
 			};
 			byLab.set(round.lab, group);
 		}
-		group.rounds.push(roundOf(context, round, verdicts));
+		group.rounds.push(roundOf(context, round, verdicts, peerNames));
 	}
 	return [...byLab.values()];
 }
@@ -533,7 +627,12 @@ export function experimentDetail(
 			paused: experiment.paused,
 			...(pauses.at(-1) ? { at: pauses.at(-1)?.at } : {}),
 		},
-		calls: callsOf(context, roundsOf(context, experiment.id), verdicts),
+		calls: callsOf(
+			context,
+			roundsOf(context, experiment.id),
+			verdicts,
+			experiment.mandate.peers.map((peer) => peer.name),
+		),
 		verdicts: verdicts.map(verdictOfRecord),
 		events: events.map((event) => ({
 			kind: event.kind,

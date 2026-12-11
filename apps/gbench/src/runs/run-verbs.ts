@@ -490,13 +490,25 @@ async function nodeRun(
 	if (!started.recorded)
 		return Recording.notRecordedAnswer(context, "run", started);
 	const address = `${graphId}/${started.name}`;
+	// exp-reading#1249: what went in, a null marked, so an empty channel shows before its call is read
+	const keysOf = (value: unknown) =>
+		Object.entries(value as Record<string, unknown>)
+			.map(([key, each]) => (each === null ? `${key}=null` : key))
+			.join(", ");
+	const seeded = [
+		`input: ${keysOf(input.value)}`,
+		...(seed?.ok ? [`seed: ${keysOf(seed.value)}`] : []),
+	];
 	if (request.flags.background)
 		return aboutAddress(
 			context,
 			answerOf(
 				context,
 				"run",
-				`${address}  started at ${node}, seeded as ${started.seededAs} (thread ${started.threadId}), in the background`,
+				[
+					`${address}  started at ${node}, seeded as ${started.seededAs} (thread ${started.threadId}), in the background`,
+					...seeded.map((line) => `  ${line}`),
+				].join("\n"),
 				[gbenchLine("wait", address)],
 				EXIT.stillRunning,
 				{ run: address, thread: started.threadId, seededAs: started.seededAs },
@@ -512,7 +524,11 @@ async function nodeRun(
 	);
 	return {
 		...answer,
-		text: `${answer.text}\n  seeded as ${started.seededAs}`,
+		text: [
+			answer.text,
+			`  seeded as ${started.seededAs}`,
+			...seeded.map((line) => `  ${line}`),
+		].join("\n"),
 		data: { ...(answer.data as object), seededAs: started.seededAs },
 	};
 }

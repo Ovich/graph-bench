@@ -71,10 +71,19 @@ export const resendVerb: VerbHandler<Records> = async (context, request) => {
 		...(text(request.flags.set) ? { set: text(request.flags.set) } : {}),
 		// `--patch <file|->`: the CLI read it into inputText
 		...(request.inputText !== undefined ? { patch: request.inputText } : {}),
-		...(text(request.flags.why) ? { why: text(request.flags.why) } : {}),
 		dry: request.flags.dry === true,
 		dropThinking: request.flags["drop-thinking"] === true,
 	};
+	// exp-reading#1249: one flag, a comma list of block addresses; --why says it unless given
+	const without = (text(request.flags.without) ?? "")
+		.split(",")
+		.map((each) => each.trim())
+		.filter(Boolean);
+	if (without.length) options.without = without;
+	const why =
+		text(request.flags.why) ??
+		(without.length ? `without ${without.join(", ")}` : undefined);
+	if (why) options.why = why;
 	return sentLab(context, typed, options);
 };
 

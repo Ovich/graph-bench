@@ -1280,6 +1280,8 @@ export interface ExperimentRound {
 	decision?: RoundDecision;
 	/** The peers' held verdicts on its variant. */
 	peers: ExperimentVerdict[];
+	/** Each mandate peer, filed (a held verdict on its variant) or not; absent with no peers (exp-reading#1249). */
+	peersFiled?: { name: string; filed: boolean }[];
 	/** Two held verdicts on it that differ, the agent's included (experiments#D35 (8)). */
 	disagreement: boolean;
 }
