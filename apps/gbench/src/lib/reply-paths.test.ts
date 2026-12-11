@@ -87,3 +87,15 @@ test("prose naming null is not flagged", () => {
 	).toEqual([]);
 	expect(unrenderedOf(textBlock("nullable fields stay"))).toEqual([]);
 });
+
+test("JSON values are data, never flagged: a document as text, key: null", () => {
+	expect(
+		unrenderedOf(
+			textBlock(
+				'<<<THE CV>>>{"items":[{"text": null, "span": null},null],"note":"none"}',
+			),
+		),
+	).toEqual([]);
+	expect(unrenderedOf(textBlock("key: null"))).toEqual([]);
+	expect(unrenderedOf(textBlock('[null, "a"]'))).toEqual([]);
+});
