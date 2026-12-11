@@ -1,14 +1,23 @@
 // The page's empty state while nothing is attached (graph-bench-connect#D15, #D24): the project's start command
-// from the read API's `langgraphConfig`, or where to read how to connect one (#D19).
+// from the read API's `langgraphConfig`; none found is an app project, whose runs come from its captured calls (app-project#1261).
 import type { LanggraphConfigState } from "@graph-bench/contracts";
-
-const CONNECT_GUIDE_URL =
-	"https://github.com/Ovich/graph-bench#connect-your-project";
 
 export function NoGraphYet(props: {
 	langgraphConfig: LanggraphConfigState | null | undefined;
 }) {
 	const config = props.langgraphConfig;
+	// app-project#1261: no langgraph.json in the folder or above it is an app project: nothing to attach
+	if (config === null)
+		return (
+			<div
+				className="empty"
+				data-testid="empty-state"
+				data-component="no-graph-yet"
+			>
+				App project: runs appear here as the app makes model calls while
+				recording is on.
+			</div>
+		);
 	return (
 		<div
 			className="empty"
@@ -21,7 +30,7 @@ export function NoGraphYet(props: {
 			<br />
 			<br />
 			{/* undefined: the state not read yet, so neither the command nor "none found" */}
-			{config === undefined ? null : config ? (
+			{config && (
 				<>
 					<span className="mono">{config.configFile}</span> ({config.language})
 					{config.graphs.length > 0 ? `: ${config.graphs.join(", ")}` : ""}.
@@ -34,13 +43,6 @@ export function NoGraphYet(props: {
 					>
 						{config.startCommand}
 					</span>
-				</>
-			) : (
-				<>
-					No langgraph.json found in this folder or above it.{" "}
-					<a href={CONNECT_GUIDE_URL} target="_blank" rel="noreferrer">
-						Connect your project
-					</a>
 				</>
 			)}
 			<br />
