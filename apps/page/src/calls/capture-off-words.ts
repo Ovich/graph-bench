@@ -30,9 +30,6 @@ export function captureOffWordsOf(
 			: "",
 		counts.state > 0 ? `${counts.state} rebuilt from state: no request` : "",
 	].filter(Boolean);
-	const way =
-		serverCapture === "off"
-			? " Capture is off on this server: ask your agent to turn it on and restart the server, then run again for exact calls."
-			: "";
-	return `capture: ${exactOf} · ${lacks.join(" · ")}.${way}`;
+	const way = serverCapture === "off" ? " · capture off" : "";
+	return `capture: ${exactOf} · ${lacks.join(" · ")}${way}`;
 }

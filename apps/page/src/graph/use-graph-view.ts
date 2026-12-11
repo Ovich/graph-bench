@@ -36,6 +36,8 @@ export function useGraphView(
 	runName: string | undefined,
 	liveSeq: number,
 	structureKey: string,
+	/** False for an app graph: it has no structure to read. */
+	hasStructure = true,
 ): GraphView & {
 	/** The shown graph's runs are read: until then a run of it may still come (experience-fixes#D13). */
 	runsRead: boolean;
@@ -46,7 +48,7 @@ export function useGraphView(
 	const [xray, setXray] = useState<GraphXray>(1);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `structureKey` asks for the structure again when the server comes back.
 	useEffect(() => {
-		if (!graphId) return;
+		if (!graphId || !hasStructure) return;
 		let current = true;
 		// The structure is read again; the run and its runs stay shown meanwhile (V4-24: a cleared run emptied the pane).
 		setView((held) => (held.served ? { ...held, served: null } : held));
@@ -67,7 +69,7 @@ export function useGraphView(
 		return () => {
 			current = false;
 		};
-	}, [graphId, structureKey, xray]);
+	}, [graphId, structureKey, xray, hasStructure]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the runs again (see-graph#D25).
 	useEffect(() => {
 		if (!graphId) return;

@@ -130,3 +130,7 @@
 		--dt-cols: 44px minmax(120px, 1fr) minmax(260px, 5fr) 64px !important;
 	}
 }
+
+.cache-cost {
+	white-space: nowrap;
+}

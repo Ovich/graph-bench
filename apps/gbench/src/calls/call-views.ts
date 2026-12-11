@@ -22,7 +22,7 @@ import {
 	type Message,
 	type Part,
 } from "@graph-bench/langgraph";
-import type { CallRecord } from "../records";
+import { APP_STARTED_BY, type CallRecord } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { capturedFactsOf } from "./captured-facts";
 import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
@@ -534,10 +534,12 @@ export function rowsOf(
 /** Where a run's calls come from (calls#D18), decided here only: the CLI's words and the page's read it. */
 export function callsFromOf(run: {
 	byBench: boolean;
+	startedBy?: string;
 	status: string;
 	threadStatus?: string;
 }): CallsFrom {
-	if (run.byBench) return "stream";
+	// an app run is captured as it goes, like a run the bench follows: never "from the run's state"
+	if (run.byBench || run.startedBy === APP_STARTED_BY) return "stream";
 	if (run.status === "running" || run.status === "pending") return "pending";
 	return run.threadStatus === "gone" ? "no-state" : "state";
 }

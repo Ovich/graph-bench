@@ -95,14 +95,12 @@ test("the run header flags a stop only when a call ended abnormally, naming the 
 	).not.toContain("run-stop-flag");
 });
 
-test("the capture notice counts from the run's calls, and names the way to capture only when the server's capture is off", () => {
+test("the capture notice counts from the run's calls, and says capture off only when the server's capture is off", () => {
 	const counts = { exact: 1, stream: 2, state: 1 };
 	expect(captureOffWordsOf(counts, "active")).toBe(
-		"capture: exact 1/4 · 2 from stream: format, tools, params not recorded · 1 rebuilt from state: no request.",
+		"capture: exact 1/4 · 2 from stream: format, tools, params not recorded · 1 rebuilt from state: no request",
 	);
-	expect(captureOffWordsOf(counts, "off")).toContain(
-		"ask your agent to turn it on",
-	);
+	expect(captureOffWordsOf(counts, "off")).toContain("· capture off");
 	expect(
 		captureOffWordsOf({ exact: 3, stream: 0, state: 0 }, "off"),
 	).toBeUndefined();
@@ -117,7 +115,7 @@ test("the notice shows above the trace and the run header says calls: exact K/M,
 		"off",
 	);
 	expect(html).toContain('data-component="capture-off"');
-	expect(html).toContain("Capture is off on this server");
+	expect(html).toContain("capture off");
 	expect(renderToStaticMarkup(<SummaryStrip run={mixed} />)).toContain(
 		"exact 1/2",
 	);

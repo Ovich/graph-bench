@@ -12,9 +12,13 @@ import {
 	type RuleBroken,
 	type Timing,
 } from "@graph-bench/contracts";
-import { APP_STARTED_BY, type CallRecord, type RunRow } from "../records";
+import type { CallRecord, RunRow } from "../records";
 import { DOUBLE_WRITE_FIX, LOOKBACK_BLOCKS, MARKERS_MAX } from "./consts";
-import { type ProjectCall, sharedBlocks } from "./project-calls";
+import {
+	followedLiveOf,
+	type ProjectCall,
+	sharedBlocks,
+} from "./project-calls";
 
 export interface CachePricer {
 	ofCall(call: CallRecord): CacheCall["cost"];
@@ -176,7 +180,7 @@ function rulesOf(entry: ProjectCall): RuleBroken[] {
 
 function timingOf(entry: ProjectCall): Timing | null {
 	const call = entry.call;
-	if (!entry.run.byBench || call.sentMs === undefined) return null;
+	if (!followedLiveOf(entry.run) || call.sentMs === undefined) return null;
 	return {
 		sentMs: call.sentMs,
 		...(call.firstContentMs === undefined
@@ -208,7 +212,7 @@ export function cacheRunOf(
 	node: string | undefined,
 ): CacheRun {
 	// an app run is captured exactly by the hook, its requests whole like a run the bench starts
-	const followedLive = run.byBench || run.startedBy === APP_STARTED_BY;
+	const followedLive = followedLiveOf(run);
 	const groups = doubleWriteGroupsOf(project);
 	const laterWriters = groups.flatMap((group) => group.slice(1));
 	const own = project.filter(

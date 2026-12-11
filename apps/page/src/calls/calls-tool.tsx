@@ -198,11 +198,16 @@ export function CallsTool(props: {
 											Client →
 										</button>
 									</>
-								)}{" "}
-								·{" "}
-								<span data-testid="calls-capture-note">
-									{callsCaptureNoteOf(props.capture)}
-								</span>
+								)}
+								{callsCaptureNoteOf(props.capture) && (
+									<>
+										{" "}
+										·{" "}
+										<span data-testid="calls-capture-note">
+											{callsCaptureNoteOf(props.capture)}
+										</span>
+									</>
+								)}
 							</div>
 						</div>
 					);

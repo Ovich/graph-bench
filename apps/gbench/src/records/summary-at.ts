@@ -11,6 +11,8 @@ export type HomeSummary =
 			lastRun?: { graph: string; run: string; startedAt: string };
 			/** Any run whose status is `running`; the caller ANDs it with a live bench. */
 			graphRunning: boolean;
+			/** A graph an Agent Server serves (by langgraph.json or a URL attached), not an app's captured one. */
+			served?: boolean;
 	  }
 	| { newer: true };
 
@@ -46,8 +48,15 @@ export function summaryAt(homeDir: string): HomeSummary {
 					"SELECT EXISTS (SELECT 1 FROM runs WHERE status = 'running') AS running",
 				)
 				.get()?.running === 1;
+		const served =
+			database
+				.query<{ served: number }, []>(
+					"SELECT EXISTS (SELECT 1 FROM graphs WHERE url <> 'app:') AS served",
+				)
+				.get()?.served === 1;
 		return {
 			runs,
+			served,
 			...(last
 				? {
 						lastRun: {

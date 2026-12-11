@@ -33,15 +33,15 @@ export function useShownGraph(options: {
 	const { place, liveSeq, tool, setTool, show } = options;
 	const graphId = place?.graphId;
 	const shownGraph = options.graphs.find((graph) => graph.graph_id === graphId);
-	const serverUrl = graphId
-		? (serverOf(options.lastState, graphId)?.url ?? "")
-		: "";
+	const server = graphId ? serverOf(options.lastState, graphId) : undefined;
+	const serverUrl = server?.url ?? "";
 	const view = useGraphView(
 		graphId,
 		place?.run,
 		liveSeq,
 		// The structure is read again when the graph's server comes back, moves (a re-point) or changes state (v2-F6).
 		`${shownGraph?.state ?? ""}|${shownGraph?.since ?? ""}|${serverUrl}`,
+		!(server && isAppServer(server)),
 	);
 	// The run read for another graph is never shown over this one, even for a moment (v2-F20).
 	const shownRun = view.run?.graphId === graphId ? view.run : undefined;

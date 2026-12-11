@@ -21,12 +21,9 @@ export function attachSourceWordsOf(
 	return `attached ${localTimeOf(server.attachedAt, "minutes")} by ${ATTACHED_BY_WORDS[server.attachedBy]}`;
 }
 
-/** The capture state's words, with the way to turn capture on when it is off; undefined when the instance sent no state. */
+/** The capture state's words; undefined when the instance sent no state. */
 export function captureStatusWordsOf(
 	server: Pick<AgentServerState, "capture" | "captureReason">,
 ): string | undefined {
-	const words = serverCaptureWordsOf(server);
-	return words && server.capture === "off"
-		? `${words} · ask your agent to turn it on`
-		: words;
+	return serverCaptureWordsOf(server);
 }

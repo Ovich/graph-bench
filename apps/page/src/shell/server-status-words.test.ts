@@ -21,10 +21,8 @@ test("a server attached before 0.1.9 says so", () => {
 	expect(attachSourceWordsOf({})).toBe("attached before 0.1.9");
 });
 
-test("capture off carries the way to turn it on, the other states do not", () => {
-	expect(captureStatusWordsOf({ capture: "off" })).toBe(
-		"capture off · ask your agent to turn it on",
-	);
+test("capture states read in doctor's words", () => {
+	expect(captureStatusWordsOf({ capture: "off" })).toBe("capture off");
 	expect(captureStatusWordsOf({ capture: "active" })).toBe("capture on");
 	expect(captureStatusWordsOf({})).toBeUndefined();
 });
