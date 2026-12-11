@@ -196,4 +196,11 @@ test("--group with a numeric-looking regex and no capture groups by the whole ma
 	expect(shown).toContain("6 ×2  t:1 t:3");
 	expect(shown).toContain("(none) ×2  t:2 t:4");
 	expect(shown).not.toContain("departs at line");
+	expect(shown).not.toContain("most tries didn't match");
+	const loose = labShownFor(context, "v:g", { answers: true, group: "9" }).text;
+	expect(loose).toContain("most tries didn't match: try a looser regex");
+	const onLab = labShownFor(context, "lab:g", { answers: true });
+	expect(onLab.exit).toBe(2);
+	expect(onLab.text).toContain("--answers reads a variant's tries");
+	expect(onLab.next).toEqual(["gbench show v:g --answers"]);
 });

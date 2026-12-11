@@ -141,6 +141,8 @@ export interface HubPing {
 	pid: number;
 	/** The bench home it lists: a CLI of another home (a test's) neither joins nor replaces it. */
 	home: string;
+	/** A dev build's sha (`GBENCH_BUILD`), so a dev CLI replaces a hub of another build at the same version. */
+	build?: string;
 }
 
 export interface VerbAnswer {

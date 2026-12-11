@@ -85,6 +85,9 @@ export function serveHubPage(options: HubServerOptions) {
 					version: GBENCH_VERSION,
 					pid: process.pid,
 					home: benchHome,
+					...(process.env.GBENCH_BUILD
+						? { build: process.env.GBENCH_BUILD }
+						: {}),
 				};
 				return Response.json(ping);
 			},
