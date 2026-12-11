@@ -258,7 +258,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its baseline first), wait up to 90 s",
 			"  --n <1-5>   tries, default 3: try 1, then the rest once its answer began",
-			"  --why '<words>'   why this variant",
+			"  --why '<words>'   why this variant   --why-file <file|->   the same, read from a file or stdin",
 			"  --set '<file>.json:<path>=<value>'   --patch <file|->   edit the files first",
 			"  --dry   what would be sent, nothing written   --drop-thinking   drop thinking blocks after an edit",
 			"  --without '<block>[,<block>]'   send the lab without those blocks (system[1], messages[0].content[2]), its files untouched",
@@ -269,6 +269,7 @@ const verbTable: VerbEntry[] = [
 			n: "text",
 			budget: "text",
 			why: "text",
+			"why-file": "text",
 			set: "text",
 			patch: "text",
 			dry: "switch",
@@ -308,8 +309,9 @@ const verbTable: VerbEntry[] = [
 			"gbench verdict v:<variant> keep|drop|next '<what holds>'   record a verdict on a round of the open experiment",
 			"  --agreed '<their words>'   the person's yes: a keep holds only with it",
 			"  --by <peer>   a peer's verdict, its name in the mandate; it sees the others' once filed",
+			"  --why-file <file|->   read '<what holds>' from a file or stdin, out of the shell's quoting",
 		].join("\n"),
-		flags: { agreed: "text", by: "text" },
+		flags: { agreed: "text", by: "text", "why-file": "text" },
 		answeredBy: "verdict",
 	},
 	{

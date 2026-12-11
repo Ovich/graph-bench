@@ -255,9 +255,18 @@ async function instanceAnswer(
 		const patch = flags.patch ?? flags.mandate;
 		delete flags.patch;
 		delete flags.mandate;
+		// `--why-file <file|->`: a long reason read here, out of the shell's quoting; a verdict's is its '<what holds>'
+		const whyFile = flags["why-file"];
+		delete flags["why-file"];
+		const why =
+			typeof whyFile === "string" ? await readGivenText(whyFile) : undefined;
+		if (why !== undefined && verb !== "verdict") flags.why = why;
 		const request: VerbRequest = {
 			verb,
-			args: command.args,
+			args:
+				why !== undefined && verb === "verdict"
+					? [...command.args.slice(0, 2), why]
+					: command.args,
 			flags,
 			folder,
 			inputText:

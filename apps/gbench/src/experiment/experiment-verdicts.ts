@@ -19,6 +19,16 @@ const KINDS: readonly VerdictKind[] = ["keep", "drop", "next"];
 export const verdictBy = (verdict: Pick<VerdictRecord, "by">): string =>
 	verdict.by === "agent" ? "the agent" : verdict.by.peer;
 
+/** A list of one variant's verdicts names each one's experiment when they span several (two questions, one variant). */
+export const verdictLines = (verdicts: VerdictRecord[]): string[] => {
+	const several = new Set(verdicts.map((each) => each.experiment)).size > 1;
+	return verdicts.map((each) =>
+		several
+			? `${verdictLine(each)}  exp:${each.experiment}`
+			: verdictLine(each),
+	);
+};
+
 export function verdictLine(verdict: VerdictRecord): string {
 	const who =
 		verdict.by === "agent" && verdict.agreedWords
@@ -26,6 +36,24 @@ export function verdictLine(verdict: VerdictRecord): string {
 			: verdictBy(verdict);
 	const state = verdict.state === "waiting" ? "  waiting on the person" : "";
 	return `  ${verdict.kind}: ${verdict.what}  by ${who}${state}${verdict.agreedWords ? `  the person: "${verdict.agreedWords}"` : ""}`;
+}
+
+/** A peer's refiled verdict on a variant, under the same experiment, supersedes its earlier one in every view; the
+ * earlier stays in the records, and a verdict under another experiment stands beside it. */
+export function currentVerdicts(verdicts: VerdictRecord[]): VerdictRecord[] {
+	return verdicts.filter(
+		(each, i) =>
+			each.by === "agent" ||
+			!verdicts
+				.slice(i + 1)
+				.some(
+					(later) =>
+						later.by !== "agent" &&
+						later.by.peer === (each.by as { peer: string }).peer &&
+						later.variant === each.variant &&
+						later.experiment === each.experiment,
+				),
+	);
 }
 
 /** D18: read `--by <peer>`, every verdict on the variant is hidden until that peer filed its own; without, all shown. */
@@ -119,7 +147,9 @@ export function filedVerdict(
 			by: "agent",
 			round,
 		});
-	const onVariant = context.records.verdicts.ofVariant(variant);
+	const onVariant = currentVerdicts(
+		context.records.verdicts.ofVariant(variant),
+	);
 	const lines =
 		options.by === undefined
 			? [
@@ -128,7 +158,7 @@ export function filedVerdict(
 			: [
 					`v:${variant} ${kind} by ${options.by}: ${what.trim()}  filed`,
 					"the verdicts on it, now that you filed:",
-					...onVariant.map(verdictLine),
+					...verdictLines(onVariant),
 				];
 	const answer = experimentAnswer(
 		context,

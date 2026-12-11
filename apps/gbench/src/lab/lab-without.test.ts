@@ -136,7 +136,7 @@ test("--answers groups identical tries, interleaves two variants, and records th
 		answers: true,
 		with: "v:w-2",
 	}).text;
-	expect(both).toContain("v:w 3/3 identical · v:w-2 2 distinct");
+	expect(both).toContain("v:w 3/3 identical · v:w-2 2 distinct of 2 tries");
 	expect(both.indexOf("v:w-2/t:1")).toBeLessThan(both.indexOf("v:w/t:2"));
 	const data = labShownFor(context, "v:w", { answers: true }).data as {
 		sides: {
