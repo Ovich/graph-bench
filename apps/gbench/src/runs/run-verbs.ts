@@ -113,7 +113,8 @@ async function inputOf(
 	graphId: string,
 	request: VerbRequest,
 ): Promise<
-	{ ok: true; value: unknown } | { ok: false; why: string; next: string[] }
+	| { ok: true; value: unknown; config?: Record<string, unknown> }
+	| { ok: false; why: string; next: string[] }
 > {
 	const typed = request.inputText ?? request.flags.input;
 	if (typed === undefined || typeof typed === "boolean")
@@ -127,8 +128,13 @@ async function inputOf(
 		const last = runs.records.runs
 			.list({ graphId, limit: RUNS_SCAN_MAX })
 			.find((run) => run.input !== undefined && run.input !== null);
+		// run-config#1254: with that run's config, if it had one
 		return last
-			? { ok: true, value: last.input }
+			? {
+					ok: true,
+					value: last.input,
+					...(last.config ? { config: last.config } : {}),
+				}
 			: {
 					ok: false,
 					why: `${graphId} has no run yet`,
@@ -358,13 +364,16 @@ export function sameRunRelabelled(
 	}
 	// run-node#1247: the seed was read from a file the CLI keeps; the agent gives it again
 	if (request.stateText !== undefined) words.push("--state-file", "<path>");
+	// run-config#1254: the config the same
+	if (request.configText !== undefined) words.push("--config-file", "<path>");
 	const inlineJson =
 		typeof request.flags.input === "string" &&
 		/^\s*[[{]/.test(request.flags.input);
 	if (
 		(request.inputText !== undefined && request.flags.input === undefined) ||
 		inlineJson ||
-		request.stateText !== undefined
+		request.stateText !== undefined ||
+		request.configText !== undefined
 	)
 		return `give the same input again: gbench run ${words.join(" ")} --input-file <path> --label ${label}`;
 	return gbenchLine("run", ...words, "--label", label);
@@ -402,10 +411,15 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const named = caseOf(request);
 	if ("refused" in named)
 		return refused(context, "run", named.refused, ["gbench run --help"]);
+	const configured = configOf(request);
+	if ("refused" in configured)
+		return refused(context, "run", configured.refused, ["gbench run --help"]);
 	if (typeof request.flags.node === "string")
 		return nodeRun(runs, context, graphId, request.flags.node, label, request);
 	const input = await inputOf(runs, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);
+	// run-config#1254: --config-file, else @last's config; --thread copies none
+	const config = configured.config ?? input.config;
 	const thread = await threadToContinue(runs, context, graphId, request);
 	if (typeof thread !== "string" && thread !== undefined) return thread;
 	const interruptBefore = listOf(request.flags["interrupt-before"]);
@@ -418,6 +432,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 			...(thread ? { threadId: thread } : {}),
 			...(request.flags["no-exp"] ? { noExp: true } : {}),
 			...named,
+			...(config ? { config } : {}),
 		}),
 	);
 	if ("exit" in started) return started;
@@ -489,6 +504,7 @@ async function nodeRun(
 				...(request.flags.continue ? { continue: true } : {}),
 			},
 			...caseOfChecked(request),
+			...configOfChecked(request),
 		}),
 	);
 	if ("exit" in started) return started;
@@ -671,6 +687,30 @@ export function caseOf(
 	return CASE_NAME.test(name) ? { caseName: name } : {};
 }
 
+/** run-config#1254: `--config-file`'s JSON object, the run's `configurable`; none without the flag. */
+export function configOf(
+	request: VerbRequest,
+): { config?: Record<string, unknown> } | { refused: string } {
+	if (request.configText === undefined) return {};
+	const parsed = jsonOf(request.configText);
+	return parsed.ok &&
+		typeof parsed.value === "object" &&
+		parsed.value !== null &&
+		!Array.isArray(parsed.value)
+		? { config: parsed.value as Record<string, unknown> }
+		: {
+				refused:
+					"--config-file must hold a JSON object: the run's configurable",
+			};
+}
+
+const configOfChecked = (
+	request: VerbRequest,
+): { config?: Record<string, unknown> } => {
+	const configured = configOf(request);
+	return "refused" in configured ? {} : configured;
+};
+
 const caseOfChecked = (request: VerbRequest): { caseName?: string } => {
 	const named = caseOf(request);
 	return "refused" in named ? {} : named;
@@ -843,9 +883,15 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		value = parsed.value;
 	}
 	const resumed = thread;
+	const configured = configOf(request);
+	if ("refused" in configured)
+		return refused(context, "resume", configured.refused, [
+			"gbench resume --help",
+		]);
 	const started = await startAnswered(context, "resume", thread.graphId, () =>
 		runs.resume(resumed.graphId, resumed.threadId, interrupt, value, {
 			...(request.flags["no-exp"] ? { noExp: true } : {}),
+			...configured,
 		}),
 	);
 	if ("exit" in started) return started;

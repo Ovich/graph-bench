@@ -21,7 +21,7 @@ import { type AttachedGraphs, Discovery } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { subgraphHint } from "./node-hint";
-import { caseOfThread, commitOf } from "./run-labels";
+import { commitOf, labelsOfThread } from "./run-labels";
 
 type InstanceContext = VerbContext<Records>;
 
@@ -136,6 +136,8 @@ export class FolderRuns {
 			startedAtNode?: string;
 			/** grades#1252: the case the run ran. */
 			caseName?: string;
+			/** run-config#1254: the run's `configurable`. */
+			config?: Record<string, unknown>;
 		},
 	): Promise<boolean> {
 		const iterator = stream[Symbol.asyncIterator]();
@@ -176,6 +178,7 @@ export class FolderRuns {
 			status: "running",
 			...this.experimentTagOf(recorded.noExp),
 			...(recorded.caseName ? { caseName: recorded.caseName } : {}),
+			...(recorded.config ? { config: recorded.config } : {}),
 		});
 		this.records.activity.add({
 			kind: "event",
@@ -233,6 +236,8 @@ export class FolderRuns {
 			node?: NodeStart;
 			/** grades#1252: the case the run runs. */
 			caseName?: string;
+			/** run-config#1254: the run's `configurable`, sent as its config and recorded. */
+			config?: Record<string, unknown>;
 		},
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
@@ -261,6 +266,7 @@ export class FolderRuns {
 				? { interruptBefore: opts.interruptBefore }
 				: {}),
 			...(opts.interruptAfter ? { interruptAfter: opts.interruptAfter } : {}),
+			...(opts.config ? { config: { configurable: opts.config } } : {}),
 		});
 		const recorded = await this.startFollowing(
 			server,
@@ -273,6 +279,7 @@ export class FolderRuns {
 				...(opts.noExp ? { noExp: true } : {}),
 				...(node ? { startedAtNode: node.name } : {}),
 				...(opts.caseName ? { caseName: opts.caseName } : {}),
+				...(opts.config ? { config: opts.config } : {}),
 			},
 		);
 		return {
@@ -303,12 +310,15 @@ export class FolderRuns {
 		threadId: string,
 		interrupt: PendingInterrupt,
 		value: unknown,
-		opts: { noExp?: boolean } = {},
+		opts: { noExp?: boolean; config?: Record<string, unknown> } = {},
 	): Promise<StartedRun> {
 		const server = this.connectionOf(graphId);
 		if (!server) throw new Error(`${graphId} is not attached`);
 		const name = this.newRunName(graphId);
 		const resumeStart = resumeStartOf(interrupt, value);
+		// grades#1252, run-config#1254: a resume runs the case and config of the newest run on its thread
+		const labels = labelsOfThread(this.records, graphId, threadId);
+		const config = opts.config ?? labels.config;
 		const stream = RunStream.start(server, threadId, {
 			assistantId: graphId,
 			...resumeStart,
@@ -316,6 +326,7 @@ export class FolderRuns {
 			streamSubgraphs: true,
 			streamResumable: true,
 			metadata: this.metadataOf(name),
+			...(config ? { config: { configurable: config } } : {}),
 		});
 		const recorded = await this.startFollowing(
 			server,
@@ -325,8 +336,8 @@ export class FolderRuns {
 				// a resume's Command is no graph input: @last and @example skip it (R13)
 				input: undefined,
 				...(opts.noExp ? { noExp: true } : {}),
-				// grades#1252: a resume runs the case of the newest run on its thread
-				...caseOfThread(this.records, graphId, threadId),
+				...(labels.caseName ? { caseName: labels.caseName } : {}),
+				...(config ? { config } : {}),
 			},
 		);
 		// the earlier runs on this thread are no longer waiting (the interrupted mark clears, D21)

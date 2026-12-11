@@ -39,6 +39,7 @@ import {
 } from "./consts";
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
+import { configHashOf } from "./run-labels";
 import { runAddressOf } from "./run-names";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
@@ -385,6 +386,8 @@ function runAnswer(
 		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
 		// grades#1252: the case it ran (its version is the commit above, `+<hash>` when the tree was dirty)
 		...(row.caseName ? [`case: ${row.caseName}`] : []),
+		// run-config#1254: the config it ran with, by its short hash; the whole in --json
+		...(row.config ? [`config: ${configHashOf(row.config)}`] : []),
 		// run-node#1247: a run started at one node, its thread seeded before it (that checkpoint is not the run's)
 		...(row.startedAtNode
 			? [`started at ${row.startedAtNode} (the thread seeded before the run)`]
@@ -452,6 +455,9 @@ function runAnswer(
 		context,
 		answerOf(context, "run", text, next, 0, {
 			run: row,
+			...(row.config
+				? { config: row.config, configHash: configHashOf(row.config) }
+				: {}),
 			calls: calls.rows,
 			...calls.stats,
 			tasks,

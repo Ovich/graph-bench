@@ -98,14 +98,14 @@ export type RunStart = {
 	metadata: Record<string, unknown>;
 	interruptBefore?: string[];
 	interruptAfter?: string[];
+	/** run-config#1254: the run's config, its `configurable` as the case gives it. */
+	config?: { configurable: Record<string, unknown> };
 	/** Ends the stream's read; the run itself goes on (`on_disconnect: continue`). */
 	signal?: AbortSignal;
 } & (
 	| { input: unknown }
 	| {
-			command:
-				| { resume: unknown }
-				| { goto: { node: string; input: unknown } };
+			command: { resume: unknown } | { goto: { node: string; input: unknown } };
 	  }
 );
 
@@ -287,6 +287,7 @@ function start(
 		metadata: run.metadata,
 		...(run.interruptBefore ? { interrupt_before: run.interruptBefore } : {}),
 		...(run.interruptAfter ? { interrupt_after: run.interruptAfter } : {}),
+		...(run.config ? { config: run.config } : {}),
 	};
 	return streamOf(server, `${threadPath(threadId)}/runs/stream`, {
 		method: "POST",

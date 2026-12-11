@@ -16,8 +16,8 @@ import {
 } from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { typedCommandLine } from "./lib/command-lines";
-import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
+import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
 	type ParsedCommand,
 	parseCommand,
@@ -28,6 +28,18 @@ import { GBENCH_VERSION } from "./version";
 
 /** `--input` values the instance resolves itself (see-graph#D16); any other `@<path>` is a file. */
 const INPUT_ALIASES = ["@example", "@last"];
+/** The flags that may read stdin (`-`); one command reads it once (run-config#1254). */
+const STDIN_FLAGS = [
+	"input",
+	"input-file",
+	"value",
+	"value-file",
+	"state-file",
+	"config-file",
+	"patch",
+	"mandate",
+	"why-file",
+];
 
 type HubOutcome = { url: string } | { unavailable: string } | null;
 
@@ -266,6 +278,15 @@ async function instanceAnswer(
 		const why =
 			typeof whyFile === "string" ? await readGivenText(whyFile) : undefined;
 		if (why !== undefined && verb !== "verdict") flags.why = why;
+		// run-config#1254: stdin can be read once; two `-` sources in one command are refused
+		const stdinFlags = STDIN_FLAGS.filter((name) => flags[name] === "-");
+		if (stdinFlags.length + (command.args[0] === "-" ? 1 : 0) > 1)
+			return refusalAnswer(
+				verb,
+				address,
+				`stdin (-) can be read once; given to ${stdinFlags.map((name) => `--${name}`).join(", ")}`,
+				[`gbench ${verb} --help`],
+			);
 		// grades#1252: a run's default case is its --input-file's name, kept before givenText reads the file
 		const inputFile =
 			typeof flags["input-file"] === "string" ? flags["input-file"] : undefined;
@@ -299,6 +320,11 @@ async function instanceAnswer(
 		delete flags["state-file"];
 		if (typeof stateFile === "string")
 			request.stateText = await readGivenText(stateFile);
+		// run-config#1254: `--config-file <path|->` read here, the instance handed its text
+		const configFile = flags["config-file"];
+		delete flags["config-file"];
+		if (typeof configFile === "string")
+			request.configText = await readGivenText(configFile);
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;
