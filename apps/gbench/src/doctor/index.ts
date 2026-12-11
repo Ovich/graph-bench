@@ -1,6 +1,6 @@
 // `gbench doctor` (plan D24, D40, D32): one line per server the records know, checked live by doctor itself, the
 // instance's own state beside it when they differ, the auth line, and the instance. Starts nothing.
-import type { LabSends } from "@graph-bench/contracts";
+import type { LabSendsWord } from "@graph-bench/contracts";
 import {
 	AgentServer,
 	AssistantsRefused,
@@ -73,7 +73,9 @@ export interface DoctorReport {
 	auth: string;
 	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
 	prices: string;
-	instance: { port: number; running: boolean; sends?: LabSends } | null;
+	instance: { port: number; running: boolean } | null;
+	/** key-per-send#1251: whether the shell running doctor has the key. */
+	labSends?: LabSendsWord;
 	/** The newer graph-bench npm holds, when it holds one (field-019#D8). */
 	newerVersion?: string;
 	/** graph-bench-connect#D5, #D22, V1-3: the project's `langgraph.json`, its checks and command; they never change the exit. */
@@ -371,9 +373,9 @@ export async function doctor(
 			? {
 					port: instance.port,
 					running: instance.running,
-					...(instance.sends ? { sends: instance.sends } : {}),
 				}
 			: null,
+		labSends: Lab.labSendsOf(process.env),
 		...(newerVersion ? { newerVersion } : {}),
 		langgraphConfig: project,
 		keyRedacted: projectConfig
@@ -538,13 +540,6 @@ function callsLineOf(servers: DoctorServer[]): string[] {
 	return [CALLS_NOT_SEEN_LINE];
 }
 
-/** `lab sends: on|off · why`, asked of the running instance (its environment holds the key), else unknown (field-019#D5). */
-function sendsLine(instance: DoctorReport["instance"]): string {
-	return instance?.running && instance.sends
-		? Lab.sendsWords(instance.sends)
-		: "lab sends: unknown (no running bench)";
-}
-
 export function doctorText(report: DoctorReport): string {
 	const instanceLine = report.instance
 		? `instance  port ${report.instance.port}  ${report.instance.running ? "running" : "not running"}`
@@ -559,10 +554,11 @@ export function doctorText(report: DoctorReport): string {
 		keyRedactedLine(report.keyRedacted),
 		report.prices,
 		instanceLine,
-		sendsLine(report.instance),
 		...(report.newerVersion
 			? [newerVersionLine(report.newerVersion, GBENCH_VERSION)]
 			: []),
 		...projectLines(report.langgraphConfig),
+		// key-per-send#1251: last, from this shell's own environment (doctor runs in the CLI)
+		Lab.sendsLineOf(report.labSends ?? "not set"),
 	].join("\n");
 }

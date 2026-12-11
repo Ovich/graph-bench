@@ -27,7 +27,6 @@ import {
 	REQUIRED_FILLS,
 	REQUIRED_KEYS,
 	RESEND_BOUND_MS,
-	RESTART_LINE,
 	TRIES_DEFAULT,
 	TRIES_MOST,
 } from "./consts";
@@ -678,11 +677,11 @@ type SendCheck =
 	| { sendable: true }
 	| { sendable: false; why: string; next: string[] };
 
-/** A send with no key in the instance's environment: why, and the fix as its `next:`, never back to `--dry` (D25). */
-const keyRefusal = (keyMissing: string) => ({
+/** A send with no key from the shell running it: why, and the same command as its `next:` (key-per-send#1251). */
+const keyRefusal = (keyMissing: string, context: LabContext) => ({
 	sendable: false as const,
 	why: `${keyMissing}\n${KEY_HINT}`,
-	next: [RESTART_LINE],
+	next: [context.command ?? "gbench resend --help"],
 });
 
 function checkedPlans(
@@ -691,8 +690,9 @@ function checkedPlans(
 	n: number,
 ): SendCheck {
 	// fixes#D8, experience-fixes#D25: the key is one of the verb's own rules, checked before the gate as a send does
-	const keyMissing = benchKeyMissing();
-	if (keyMissing) return keyRefusal(keyMissing);
+	// key-per-send#1251: only a resend carries a send; a lab's `next:` (no act) cannot know the shell's key
+	const keyMissing = context.send ? benchKeyMissing(context.send) : undefined;
+	if (keyMissing) return keyRefusal(keyMissing, context);
 	for (const plan of send.plans) {
 		const checked = Experiment.check(context, {
 			lab: send.lab.name,
@@ -782,9 +782,9 @@ export async function sentLab(
 	const send = prepared(context, typed, options);
 	if ("exit" in send) return send;
 	if (options.dry) return dryAnswer(context, send, n);
-	const keyMissing = benchKeyMissing();
+	const keyMissing = benchKeyMissing(context.send);
 	if (keyMissing) {
-		const { why, next } = keyRefusal(keyMissing);
+		const { why, next } = keyRefusal(keyMissing, context);
 		return refused(context, "resend", why, next);
 	}
 	const lab = send.lab;
@@ -964,9 +964,9 @@ export async function askedTry(
 		kind: "ask",
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);
-	const keyMissing = benchKeyMissing();
+	const keyMissing = benchKeyMissing(context.send);
 	if (keyMissing) {
-		const { why, next } = keyRefusal(keyMissing);
+		const { why, next } = keyRefusal(keyMissing, context);
 		return refused(context, "resend", why, next);
 	}
 	const { body, dropped } = askBodyOf(written, asked.response, question);

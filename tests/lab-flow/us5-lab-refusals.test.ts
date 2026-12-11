@@ -53,7 +53,7 @@ for (const example of servedExamples) {
 			const early = await session.gbench("resend", failedLab);
 			expect(early.code).toBe(2);
 			expect(early.out).toContain(
-				"this call failed: change its files, then resend",
+				"this call failed: change its files or name blocks with --without, then resend",
 			);
 
 			const input = await session.inputFile(

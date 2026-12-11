@@ -4,6 +4,7 @@ import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
+import { Lab } from "./lab";
 import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
 import { projectsText } from "./hub/projects-text";
 import {
@@ -77,6 +78,7 @@ async function startOrJoinAnswer(
 	if (refusal) return refusal;
 	const instance = await Instance.startOrJoin(folder);
 	const hub = await hubOnce;
+	const labSends = Lab.labSendsOf(process.env);
 	const brief = await Instance.call(folder, "brief", {
 		verb: "brief",
 		args: serverUrl === undefined ? [] : [serverUrl],
@@ -90,6 +92,8 @@ async function startOrJoinAnswer(
 		`instance port ${instance.port}`,
 		...(hub ? [hubLine(hub)] : []),
 		brief.text,
+		// key-per-send#1251: last, from this shell's own environment
+		Lab.sendsLineOf(labSends),
 	];
 	return {
 		kind: "instance",
@@ -100,7 +104,7 @@ async function startOrJoinAnswer(
 			url: instance.url,
 			started: instance.started,
 			index: hub && "url" in hub ? hub.url : null,
-			brief: brief.data,
+			brief: { ...(brief.data as object), labSends },
 		},
 		truncated: false,
 		next: brief.next.length > 0 ? brief.next : ["gbench doctor"],
@@ -171,6 +175,7 @@ async function doctorAnswer(
 			newerVersion: report.newerVersion ?? null,
 			langgraphConfig: report.langgraphConfig,
 			keyRedacted: report.keyRedacted?.kind ?? null,
+			labSends: report.labSends,
 		},
 		truncated: false,
 		next: report.next,
@@ -297,6 +302,8 @@ async function instanceAnswer(
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;
+		// key-per-send#1251: a send carries this shell's key, for that act only
+		if (verb === "resend") request.send = Lab.sendKeyOf(process.env);
 		return await Instance.call(folder, verb, request);
 	} catch (error) {
 		if (!(error instanceof UnreadableGivenFile)) throw error;

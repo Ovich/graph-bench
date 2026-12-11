@@ -50,7 +50,7 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | run-failed-banner | `fail` |
 | call-stops, run-header (`stop ⚠`) | `refusal` (a call cut by `stop_reason: refusal` part-way through its JSON; the stand-in's `[refuse]` trigger, workflow `dev_refusal_py`) |
 | capture-off, lab-rebuilt, capture-status | `capture-off` (workflow `dev_capture_off_py`: a call the hook does not see, so `capture: exact 0/1`, from the stream; a lab from it is `assembled from the stream`) |
-| sends-status, attach-source | any (the instance has the stand-in's placeholder key; the server was attached by `gbench attach`) |
+| attach-source | any (the server was attached by `gbench attach`; a `resend` carries the stand-in's placeholder key from the feed's shell, key-per-send#1251) |
 | interrupt-pill | `client` (the run waits on a resume, then `resume` clears it) |
 | proxy-status | `--examples` (it runs `capture on`): the shell's capture-state indicator, the server row's `capture on` / `loaded` / `bypass` / `off` from `doctor`'s state |
 

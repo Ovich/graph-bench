@@ -36,15 +36,21 @@ export interface VerbResult {
 	out: string;
 }
 
-/** One scratch folder and home; its instance stopped by `stop()`. */
-export function gbenchSession() {
+/**
+ * One scratch folder and home; its instance stopped by `stop()`. key-per-send#1251: `send` is what a CLI `resend`
+ * carries (the key and base URL); it rides on every call but the first, which starts the instance, so the instance
+ * never holds them. `bare` runs one verb without them.
+ */
+export function gbenchSession(send: Record<string, string> = {}) {
 	const scratch = mkdtempSync(join(tmpdir(), "gb-calls-flow-"));
 	const home = join(scratch, "home");
 	const folder = join(scratch, "folder");
 	mkdirSync(home, { recursive: true });
 	mkdirSync(folder, { recursive: true });
+	const { GBENCH_ANTHROPIC_API_KEY, GBENCH_ANTHROPIC_BASE_URL, ...inherited } =
+		process.env;
 	const env = {
-		...process.env,
+		...inherited,
 		HOME: home,
 		USERPROFILE: home,
 		GBENCH_HOME: join(home, ".graph-bench"),
@@ -54,17 +60,21 @@ export function gbenchSession() {
 	};
 	let used = false;
 	let recording = false;
-	const gbench = async (...args: string[]): Promise<VerbResult> => {
+	const verbOf = async (
+		args: string[],
+		withSend: boolean,
+	): Promise<VerbResult> => {
 		used = true;
-		// recording#D1: recording is off by default; the flows test what a recorded run keeps, so it is turned on once
+		// recording#D1: recording is off by default; the flows test what a recorded run keeps, so it is turned on once,
+		// by the call that starts the instance, without the send variables (key-per-send#1251)
 		if (!recording && args[0] !== "--stop") {
 			recording = true;
-			await gbench("record", "on");
+			await verbOf(["record", "on"], false);
 		}
 		const verb = Bun.spawn(["bun", mainScript, ...args], {
 			cwd: folder,
 			windowsHide: true,
-			env,
+			env: withSend ? { ...env, ...send } : env,
 			timeout: VERB_LIMIT_MS,
 			stdout: "pipe",
 			stderr: "pipe",
@@ -76,9 +86,12 @@ export function gbenchSession() {
 		]);
 		return { code, out: `${out}${err}` };
 	};
+	const gbench = (...args: string[]) => verbOf(args, true);
 	return {
 		folder,
 		gbench,
+		/** One verb without the send variables, as from a shell with no key (key-per-send#1251). */
+		bare: (...args: string[]) => verbOf(args, false),
 		/** Writes `input` to a file of the folder and returns its path. */
 		inputFile: async (name: string, input: unknown) => {
 			const path = join(folder, name);

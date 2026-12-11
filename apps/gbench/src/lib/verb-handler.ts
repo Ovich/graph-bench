@@ -1,6 +1,6 @@
 // What the instance hands every verb's handler, and a handler's shape (see-graph#D39, c1-F1, F18): features fix `R`
 // with their records, so lib/ names no feature and the route table stays the only crossing.
-import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import type { SendKey, VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 
 export interface VerbContext<R> {
 	/** The folder the instance serves (its real path). */
@@ -11,6 +11,9 @@ export interface VerbContext<R> {
 	authHeader: string | undefined;
 	/** The folder's records; the instance is their only writer (see-graph#D10). */
 	records: R;
+	/** key-per-send#1251: a `resend`'s key from the calling shell and its command as typed, for that act only; never stored. */
+	send?: SendKey;
+	command?: string;
 }
 
 export type VerbHandler<R> = (

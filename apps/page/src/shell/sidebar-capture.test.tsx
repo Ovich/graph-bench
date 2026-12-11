@@ -45,7 +45,7 @@ test("a server whose state carries no capture says nothing of it", () => {
 	expect(sidebarOf(serverOf(undefined))).not.toContain("server-capture");
 });
 
-test("the sidebar says each server's attach source and the instance's lab sends", () => {
+test("the sidebar says each server's attach source, and no lab sends line (key-per-send#1251)", () => {
 	const html = renderToStaticMarkup(
 		<Sidebar
 			state={
@@ -57,12 +57,7 @@ test("the sidebar says each server's attach source and the instance's lab sends"
 							attachedBy: "probe",
 						},
 					],
-					instance: {
-						sends: {
-							available: false,
-							reason: "GBENCH_ANTHROPIC_API_KEY not set",
-						},
-					},
+					instance: {},
 				} as never
 			}
 			experimentCount={0}
@@ -75,6 +70,5 @@ test("the sidebar says each server's attach source and the instance's lab sends"
 	);
 	expect(html).toContain('data-component="attach-source"');
 	expect(html).toContain("attached 09:58 by the start probe");
-	expect(html).toContain('data-component="sends-status"');
-	expect(html).toContain("lab sends off · GBENCH_ANTHROPIC_API_KEY not set");
+	expect(html).not.toContain("lab sends");
 });

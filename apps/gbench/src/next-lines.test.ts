@@ -14,7 +14,6 @@ import { attachVerb, Discovery, inputSkeletonOf } from "./discovery";
 import { hasMessagesField, placeholderPathOf } from "./discovery/graph-input";
 import { Experiment, experimentVerb, verdictVerb } from "./experiment";
 import { Lab, labVerb, resendVerb } from "./lab";
-import { BENCH_KEY_VARIABLE } from "./lab/anthropic-endpoint";
 import { sendCheckOf } from "./lab/lab-sending";
 import {
 	gbenchLine,
@@ -41,6 +40,9 @@ function project() {
 
 type Project = ReturnType<typeof project>;
 
+/** key-per-send#1251: the key a `resend` carries from its shell, set by `withSendKey`; none means a keyless shell. */
+let sendKey: string | undefined;
+
 const request = (
 	verb: VerbRequest["verb"],
 	args: string[],
@@ -52,6 +54,12 @@ const request = (
 	flags,
 	folder: ".",
 	...(inputText === undefined ? {} : { inputText }),
+	...(verb === "resend"
+		? {
+				send: sendKey ? { apiKey: sendKey } : {},
+				command: ["gbench", verb, ...args].join(" "),
+			}
+		: {}),
 });
 
 /** A printed line's words, as sh reads them: single- and double-quoted words kept whole. */
@@ -186,26 +194,23 @@ function spentRound(context: Project, variant: string, cost: number) {
 	});
 }
 
-/** The family run with a placeholder in the key's place (never a key, never sent: no network), or with none. */
-async function withBenchKey(
+/** The family run with a placeholder key carried by each resend (never a key, never sent: no network), or with none. */
+async function withSendKey(
 	key: string | undefined,
 	family: () => Promise<void>,
 ) {
-	const before = process.env[BENCH_KEY_VARIABLE];
-	if (key === undefined) delete process.env[BENCH_KEY_VARIABLE];
-	else process.env[BENCH_KEY_VARIABLE] = key;
+	sendKey = key;
 	try {
 		await family();
 	} finally {
-		if (before === undefined) delete process.env[BENCH_KEY_VARIABLE];
-		else process.env[BENCH_KEY_VARIABLE] = before;
+		sendKey = undefined;
 	}
 }
 
 const PLACEHOLDER_KEY = "placeholder-not-a-key";
 
 test("lab and resend: no experiment, an open one, a dry send, budget reached, a typo", () =>
-	withBenchKey(PLACEHOLDER_KEY, labAndResendFamily));
+	withSendKey(PLACEHOLDER_KEY, labAndResendFamily));
 
 async function labAndResendFamily() {
 	const context = project();
@@ -252,8 +257,8 @@ async function labAndResendFamily() {
 	context.records.close();
 }
 
-test("lab and resend with no key in the bench's environment: no line offers the send, the refusal's line restarts (v1-F14)", () =>
-	withBenchKey(undefined, async () => {
+test("lab and resend from a shell with no key: no line offers the send, the refusal's line is the same command (v1-F14, key-per-send#1251)", () =>
+	withSendKey(undefined, async () => {
 		const context = project();
 		const lab = await newLab(context);
 		await openAgreed(context);
@@ -262,10 +267,10 @@ test("lab and resend with no key in the bench's environment: no line offers the 
 			request("resend", [lab], { dry: true }),
 		);
 		expect((dry.data as { sendable: boolean }).sendable).toBe(false);
-		expect(dry.next).toEqual(["gbench --stop"]);
+		expect(dry.next).toEqual([`gbench resend ${lab}`]);
 		const sent = await resendVerb(context, request("resend", [lab]));
 		expect(sent.exit).toBe(EXIT.refused);
-		expect(sent.next).toEqual(["gbench --stop"]);
+		expect(sent.next).toEqual([`gbench resend ${lab}`]);
 		for (const answer of [
 			dry,
 			sent,
