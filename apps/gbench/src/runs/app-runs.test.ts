@@ -119,7 +119,10 @@ test("a call captured into an existing app run moves the project's change stamp,
 	writeFileSync(file(7), `${first.join("\n")}\n`);
 	Calls.captured.readNow(records, intake);
 	const before = records.calls.changeStampOfProject();
-	const second = callLines(7, 2, NOW - 800, { node: "b", root_run_id: "inv-1" });
+	const second = callLines(7, 2, NOW - 800, {
+		node: "b",
+		root_run_id: "inv-1",
+	});
 	writeFileSync(file(7), `${[...first, ...second].join("\n")}\n`);
 	Calls.captured.readNow(records, intake);
 	expect(records.runs.list({ limit: 10 })).toHaveLength(1);
