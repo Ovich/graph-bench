@@ -13,7 +13,7 @@ Which project, which home:
 - The index at `http://localhost:4174` is the real home's (`~/.graph-bench`): it shows only real projects.
 - Our own verifiers, tests and forks' live checks never use the real home: `GBENCH_HOME=~/.graph-bench-test` and `GBENCH_NO_HUB=1` (AGENTS.md rule 0e).
 
-1. Run `bun run dev:loop [<ref>]` from `C:\GBENCH\gb-main` (a detached worktree of origin/main; every graph-bench folder lives under `C:\GBENCH`, never at the drive root) and read its three lines: the sha and subject, the shim path, the line for the client.
+1. Run `bun run dev:loop [<ref>]` from the repo checkout `C:\GBENCH\graph-bench`, kept detached on origin/main (`git fetch; git checkout --detach origin/main` first; every graph-bench folder lives under `C:\GBENCH`, never at the drive root) and read its three lines: the sha and subject, the shim path, the line for the client.
 2. Send the client agent the printed line by cross-session message: the shim path instead of `npx -y graph-bench@x`; no `--stop` is needed, since the shim's build replaces a running instance or hub of another build. Find the client with ListAgents. Never touch the client's folder.
 3. Tell the person, in one message: the sha being run, that the client is switching, and the page: the plain `http://localhost:<port>/` the client's `gbench-dev` prints, the same on every start; it can be bookmarked.
 4. After each merge to main, run `bun run dev:loop` again, tell the client, and tell the person what changed (the printed log).
