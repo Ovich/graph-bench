@@ -104,8 +104,18 @@ jobs:
           per_os_tarballs=(dist/npm/graph-bench-*-*-[0-9]*.tgz)
           [ "${#main_tarballs[@]}" -eq 1 ] || { echo "::error::expected one graph-bench tarball"; exit 1; }
           [ "${#per_os_tarballs[@]}" -eq 5 ] || { echo "::error::expected five per-OS tarballs"; exit 1; }
-          for tarball in "${per_os_tarballs[@]}"; do npm publish "$tarball" --access public; done
-          npm publish "${main_tarballs[0]}" --access public
+          # retries a transient registry or transparency-log error; a version already published or staged is skipped, so a rerun finishes a half-done release
+          publish() {
+            for attempt in 1 2 3; do
+              if out=$(npm publish "$1" --access public 2>&1); then echo "$out"; return 0; fi
+              echo "$out"
+              if echo "$out" | grep -qE "E409|previously (published|staged)|cannot publish over"; then echo "::warning::$1 is already on npm, skipped"; return 0; fi
+              sleep 30
+            done
+            return 1
+          }
+          for tarball in "${per_os_tarballs[@]}"; do publish "$tarball"; done
+          publish "${main_tarballs[0]}"
 
   # D15, D28: the release's notes carry each platform binary's SHA-256, as pack computed them from the binaries it packed
   release-notes:
