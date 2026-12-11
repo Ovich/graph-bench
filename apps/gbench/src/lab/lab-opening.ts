@@ -20,7 +20,6 @@ import { Cost, callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
-import { spansOfBody } from "./captured-body-spans";
 import {
 	CAPTURE_FOR_EXACT_LAB,
 	DECODED_LOSSES,
@@ -55,6 +54,7 @@ import {
 	readIndex,
 	writeLab,
 } from "./lab-folder";
+import { reimported, requestBodyOf, writtenOfRequest } from "./lab-reimport";
 
 /** A call the records hold, its run and graph language. */
 export interface FoundCall {
@@ -123,10 +123,8 @@ export function rebuiltOf(
 	const sent = found.captured?.last.requestBody;
 	if (sent) {
 		// capture-hook#D9: the bytes as sent are the lab's recorded body, each block found in them where it is
-		const body = Buffer.from(sent);
-		const spanned = { body, spans: spansOfBody(body) };
 		return {
-			written: { ...spanned, files: filesOfBody(spanned, MISSING_IN_REQUEST) },
+			written: writtenOfRequest(Buffer.from(sent)),
 			exact: true,
 			capture: "exact",
 		};
@@ -476,6 +474,24 @@ export function openedLab(
 				? gbenchLine("lab", typed, "--as", `${typed.replace(/\W+/g, "_")}_lab`)
 				: "gbench lab --help",
 		]);
+	const file =
+		fromRequestPath === "-" ? "stdin" : basename(String(fromRequestPath));
+	const request =
+		fromRequestPath === undefined
+			? undefined
+			: requestBodyOf(requestText, file);
+	if (typeof request === "string")
+		return refused(context, "lab", request, ["gbench lab --help"]);
+	// lab-tags#1256: a request into a lab that exists is its next variant
+	const existing = context.records.labs.get(name);
+	if (request && existing)
+		return reimported(
+			context,
+			existing,
+			request.body,
+			file,
+			takenNames(context),
+		);
 	const refusal = nameRefusal(context, name);
 	if (refusal) {
 		const accepted = acceptedLabNameNear(
@@ -489,8 +505,8 @@ export function openedLab(
 				: gbenchLine("lab", ...(typed ? [typed] : []), "--as", accepted),
 		]);
 	}
-	if (typeof fromRequestPath === "string")
-		return fromRequest(context, requestText, fromRequestPath, name);
+	if (request)
+		return fromRequest(context, request.body, request.object, file, name);
 	if (typeof flags.new === "string")
 		return created(
 			context,
@@ -510,38 +526,16 @@ export function openedLab(
 /** A Messages body captured elsewhere, as a lab (from-request#1255): the file's text, its `stream` set by the bench. */
 function fromRequest(
 	context: LabContext,
-	text: string | undefined,
-	path: string,
+	body: Buffer,
+	object: Record<string, unknown>,
+	file: string,
 	name: string,
 ): VerbAnswer {
-	const file = path === "-" ? "stdin" : basename(path);
-	let value: unknown;
-	try {
-		value = JSON.parse(text ?? "");
-	} catch {}
-	const object =
-		value && typeof value === "object" && !Array.isArray(value)
-			? (value as Record<string, unknown>)
-			: undefined;
-	if (!object || !Array.isArray(object.messages) || !object.messages.length)
-		return refused(
-			context,
-			"lab",
-			`${file}: not a Messages request body (a JSON object with a non-empty messages array)`,
-			["gbench lab --help"],
-		);
-	// the sender streams: a body's own `stream` is dropped so it cannot override (the one change to the file's text)
-	const { stream, ...rest } = object;
-	const body = Buffer.from(
-		stream === undefined ? (text as string) : JSON.stringify(rest),
-		"utf8",
-	);
-	const spanned = { body, spans: spansOfBody(body) };
 	return madeLab(
 		context,
 		name,
 		{ from: "request", file },
-		{ ...spanned, files: filesOfBody(spanned, MISSING_IN_REQUEST) },
+		writtenOfRequest(body),
 		// "python" selects the documented stable API version (2023-06-01): a version selector, not the source language
 		{ language: "python", capture: "exact", exact: true },
 		[

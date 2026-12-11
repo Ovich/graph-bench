@@ -14,10 +14,12 @@ import {
 	copyOutLine,
 	foundWords,
 } from "./context-copy";
+import { sentTagged } from "./lab-batch";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { labsFolderOf } from "./lab-folder";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
+import { taggedRates } from "./lab-rates";
 import { labDetail, labList, labsOfCall, variantContext } from "./lab-reads";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor, variantDiffLines } from "./lab-show";
@@ -34,6 +36,19 @@ function numberOf(value: string | boolean | undefined): number | undefined {
 
 /** `gbench lab <call|v:variant> --as <name>`, `gbench lab --new <name> [--from <call>]`. */
 export const labVerb: VerbHandler<Records> = async (context, request) => {
+	// lab-tags#1256: checked before anything is written, added once the lab answers
+	const tags = (text(request.flags.tag) ?? "")
+		.split(",")
+		.map((each) => each.trim())
+		.filter(Boolean);
+	const bad = tags.find((each) => !/^[A-Za-z0-9_.-]{1,40}$/.test(each));
+	if (bad !== undefined || request.flags.tag === true)
+		return refused(
+			context,
+			"lab",
+			`--tag takes letters, digits, _ . - (up to 40), comma separated: not ${bad ?? "empty"}`,
+			["gbench lab --help"],
+		);
 	const opened = openedLab(
 		context,
 		request.args[0],
@@ -42,10 +57,14 @@ export const labVerb: VerbHandler<Records> = async (context, request) => {
 	);
 	const lab = (opened.data as { lab?: unknown }).lab;
 	if (opened.exit !== 0 || typeof lab !== "string") return opened;
+	if (tags.length) context.records.labs.addTags(lab, tags);
+	const held = context.records.labs.get(lab)?.tags.join(", ");
 	const resend = resendNextLines(context, lab);
 	return {
 		...opened,
-		text: resend.hint ? `${opened.text}\n${resend.hint}` : opened.text,
+		text: [opened.text, tags.length ? `tags: ${held}` : "", resend.hint]
+			.filter(Boolean)
+			.join("\n"),
 		next: [...resend.next, ...opened.next],
 	};
 };
@@ -60,6 +79,25 @@ export const resendVerb: VerbHandler<Records> = async (given, request) => {
 		...(request.command ? { command: request.command } : {}),
 	};
 	const typed = request.args[0];
+	const tag = text(request.flags.tag);
+	if (tag !== undefined) {
+		const solo = ["ask", "set", "without", "drop-thinking", "dry"].find(
+			(flag) => request.flags[flag] !== undefined,
+		);
+		if (typed || solo || request.inputText !== undefined)
+			return refused(
+				context,
+				"resend",
+				"--tag resends each lab's current variant as it is",
+				["gbench resend --help"],
+			);
+		return sentTagged(
+			context,
+			tag,
+			numberOf(request.flags.n),
+			text(request.flags.why),
+		);
+	}
 	if (!typed)
 		return refused(
 			context,
@@ -144,4 +182,6 @@ export const Lab = {
 	context: variantContext,
 	copy: contextCopyOf,
 	ofCall: labsOfCall,
+	/** `rates --tag` (lab-tags#1256). */
+	rates: taggedRates,
 };

@@ -112,14 +112,14 @@ test("a non-object, no messages, empty messages or invalid JSON is refused with 
 	}
 });
 
-test("--from-request with a call address, --new or --from is refused; a taken name is refused", () => {
+test("--from-request with a call address, --new or --from is refused; a lab's own name brings it in again (lab-tags#1256)", () => {
 	const context = bench();
 	const text = JSON.stringify(body);
 	expect(open(context, text, {}, "g/r1/0001").exit).toBe(2);
 	expect(open(context, text, { new: "x" }).exit).toBe(2);
 	expect(open(context, text, { from: "g/r1/0001" }).exit).toBe(2);
 	expect(open(context, text).exit).toBe(0);
-	expect(open(context, text).exit).toBe(2);
+	expect(open(context, text).text).toContain("unchanged");
 });
 
 test("stdin is named stdin", () => {

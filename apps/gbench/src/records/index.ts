@@ -784,6 +784,12 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!variantColumns.some((column) => column.name === "request"))
 		database.run("ALTER TABLE variants ADD COLUMN request TEXT");
+	// lab-tags#1256: a lab's tags, added in place; the old rows none.
+	const labColumns = database
+		.query<{ name: string }, []>("PRAGMA table_info(labs)")
+		.all();
+	if (!labColumns.some((column) => column.name === "tags"))
+		database.run("ALTER TABLE labs ADD COLUMN tags TEXT");
 	const now = () => options.clock().toISOString();
 	// One format only (recording-storage#1241): the clear and the version's stamp commit together, the stamp last, so a
 	// crash before it leaves an older version whose clear runs again at the next open; the tables and columns above are

@@ -19,6 +19,8 @@ export interface LabRecord {
 	budget?: number;
 	spent: number;
 	error?: string;
+	/** Its tags (lab-tags#1256), first added first; empty when none. */
+	tags: string[];
 }
 
 export interface VariantRecord {
@@ -101,6 +103,7 @@ const labOf = (row: Row): LabRecord => ({
 	budget: orUndefined(row.budget as number | null),
 	spent: row.spent as number,
 	error: orUndefined(row.error as string | null),
+	tags: fromJson<string[]>(row.tags) ?? [],
 });
 
 const variantOf = (row: Row): VariantRecord => ({
@@ -183,6 +186,13 @@ export function labReadsOf(database: Database) {
 					)
 					.all()
 					.map(labOf),
+			/** The labs holding a tag, oldest first (lab-tags#1256). */
+			tagged: (tag: string): LabRecord[] =>
+				database
+					.query<Row, []>("SELECT * FROM labs ORDER BY created, rowid")
+					.all()
+					.map(labOf)
+					.filter((lab) => lab.tags.includes(tag)),
 		},
 		variants: {
 			get: (name: string): VariantRecord | undefined => {
@@ -255,7 +265,7 @@ export function labWritesOf(database: Database, now: () => string) {
 	return {
 		labs: {
 			...reads.labs,
-			create: (lab: Omit<LabRecord, "created" | "spent">) => {
+			create: (lab: Omit<LabRecord, "created" | "spent" | "tags">) => {
 				database.run(
 					"INSERT INTO labs (name, source, folder, created, budget, spent, error) VALUES (?, ?, ?, ?, ?, 0, ?)",
 					[
@@ -277,6 +287,16 @@ export function labWritesOf(database: Database, now: () => string) {
 				if (update)
 					database.run(`UPDATE labs SET ${update.set} WHERE name = ?`, [
 						...update.values,
+						name,
+					]);
+			},
+			/** Adds tags to a lab, keeping those it holds in their order. */
+			addTags: (name: string, tags: string[]) => {
+				const held = reads.labs.get(name)?.tags ?? [];
+				const union = [...new Set([...held, ...tags])];
+				if (union.length !== held.length)
+					database.run("UPDATE labs SET tags = ? WHERE name = ?", [
+						asJson(union),
 						name,
 					]);
 			},
