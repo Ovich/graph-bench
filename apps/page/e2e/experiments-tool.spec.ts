@@ -57,6 +57,7 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		);
 		expect(seeded.status, seeded.stderr).toBe(0);
 		expect(gbench("attach", url as string).exit).toBe(0);
+		expect(gbench("record", "on").exit).toBe(0);
 		const ran = JSON.parse(
 			spawnSync(
 				"bun",

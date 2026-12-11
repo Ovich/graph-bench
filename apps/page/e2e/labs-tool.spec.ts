@@ -60,6 +60,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		expect(seeded.status, seeded.stderr).toBe(0);
 		const attached = gbench("attach", url as string);
 		expect(attached.exit, attached.out + attached.err).toBe(0);
+		expect(gbench("record", "on").exit).toBe(0);
 		const ran = JSON.parse(
 			gbench("run", "research_js", "--input", "@example", "--json").out,
 		) as { address: string };

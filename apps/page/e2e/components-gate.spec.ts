@@ -39,7 +39,7 @@ const PLACES = {
 		"server-row",
 		"graph-row",
 		"sources-status",
-		"proxy-status",
+		"capture-status",
 		"activity-bar",
 		"run-header",
 	],
@@ -174,7 +174,7 @@ function seedRecords(scratch: string) {
 			`const { Records } = await import(${JSON.stringify(recordsEntry)});
 const records = Records.open(process.cwd(), { home: ${JSON.stringify(scratch)}, clock: () => new Date() });
 records.servers.upsert({ url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
-records.graphs.upsert({ graphId: ${JSON.stringify(FIXTURE_GRAPH)}, url: ${JSON.stringify(jsUrl)}, language: "js", state: "gone" });
+records.graphs.upsert({ graphId: ${JSON.stringify(FIXTURE_GRAPH)}, url: ${JSON.stringify(jsUrl)}, language: "js", state: "up" });
 const graph = ${JSON.stringify(FIXTURE_GRAPH)};
 const base = { graphId: graph, startedBy: "graph-bench", byBench: true, worktree: "", commit: "" };
 records.runs.create({ ...base, name: "mismatch", threadId: "t-mismatch", runId: "lg-mismatch", status: "success", input: { topic: "x" }, values: { report: "done" } });
