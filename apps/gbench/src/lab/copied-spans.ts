@@ -2,7 +2,7 @@
 // request it was sent with, each named by the first block holding it. A fact about text: counts and places, no judgement.
 import type { SpannedBody } from "./request-body";
 
-export const COPY_MIN_WORDS = 8;
+const COPY_MIN_WORDS = 8;
 
 export interface CopiedSpan {
 	words: number;

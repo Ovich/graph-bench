@@ -17,7 +17,7 @@ export function experimentOfVariant(
 }
 
 /** `ended` of the experiment a verdict was filed under. */
-export const endedOf = (
+const endedOf = (
 	context: ExperimentContext,
 	verdict: VerdictRecord,
 ): string | undefined =>
