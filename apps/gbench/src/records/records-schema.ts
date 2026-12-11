@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS runs (
 	started_by TEXT NOT NULL, by_bench INTEGER NOT NULL, label TEXT, input TEXT,
 	worktree TEXT NOT NULL, commit_sha TEXT NOT NULL, status TEXT NOT NULL, thread_status TEXT,
 	started_at TEXT NOT NULL, ended_at TEXT, interrupt TEXT, error TEXT, run_values TEXT, last_event_id TEXT,
-	recording INTEGER, experiment INTEGER, started_at_node TEXT,
+	recording INTEGER, experiment INTEGER, started_at_node TEXT, case_name TEXT,
 	PRIMARY KEY (graph_id, name)
 );
 CREATE TABLE IF NOT EXISTS recordings (
@@ -98,4 +98,10 @@ CREATE TABLE IF NOT EXISTS captured_calls (
 CREATE INDEX IF NOT EXISTS captured_calls_by_run ON captured_calls (run_id, started_at);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, bytes TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS grades (
+	id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL,
+	graph_id TEXT, run_name TEXT, call_n INTEGER, variant TEXT, n INTEGER,
+	ok INTEGER NOT NULL, why TEXT NOT NULL, by TEXT NOT NULL, source TEXT, at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS grades_run ON grades (graph_id, run_name);
 `;

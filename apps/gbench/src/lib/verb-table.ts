@@ -108,6 +108,7 @@ const verbTable: VerbEntry[] = [
 			[
 				"gbench run <graph_id> --input <json|'@example'|'@last'> | --input-file <path> | --input -   start a run, wait up to 90 s",
 				"  --label <name>   name the run (unique per graph; not a number, r<n>, a graph_id or @…)",
+				"  --case <name>   the case it runs, for rates (default: --input-file's base name less its extension)",
 				"  --interrupt-before <node,…> | --interrupt-after <node,…>   stop the run there (a static interrupt)",
 				"  --thread <thread|run|'@last'>   a new run on that thread; quote '@last' in PowerShell (refused while it waits on a resume)",
 				"  --background   start it and return at once (exit 3); then gbench wait <graph_id>/<run>",
@@ -130,6 +131,7 @@ const verbTable: VerbEntry[] = [
 			node: "text",
 			"state-file": "text",
 			continue: "switch",
+			case: "text",
 		},
 		answeredBy: "run",
 	},
@@ -339,6 +341,18 @@ const verbTable: VerbEntry[] = [
 		].join("\n"),
 		flags: {},
 		answeredBy: "record",
+	},
+	{
+		verb: "grade",
+		exits: [EXIT.done, EXIT.failed, EXIT.refused],
+		usage: [
+			"gbench grade <graph_id>/<run> | <graph_id>/<run>/<call> | v:<variant>/t:<n>  pass|fail --why '<one line>' --by <grader>   attach a grade; the bench stores it, never grades",
+			"  --source <file@commit>   the grader that gave it",
+			'gbench grade - | \'@<file>\'   many, one JSON line each: {"target","grade","why","by","source"?}; a bad line is named, the others kept (exit 1)',
+			"  a regrade by the same grader on the same target is the one shown; the earlier stays in history",
+		].join("\n"),
+		flags: { why: "text", by: "text", source: "text" },
+		answeredBy: "grade",
 	},
 	{
 		verb: "projects",

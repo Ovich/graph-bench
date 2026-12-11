@@ -231,6 +231,14 @@ export function deleteRecordings(
 			database.run(
 				`DELETE FROM ${table} WHERE (graph_id, run_name) IN (SELECT graph_id, name FROM temp.purge_runs)`,
 			);
+		// grades#1252: a purged run's and its calls' grades; a deleted try's, captured before the tries go
+		database.run(
+			"DELETE FROM grades WHERE kind != 'try' AND (graph_id, run_name) IN (SELECT graph_id, name FROM temp.purge_runs)",
+		);
+		database.run(
+			`DELETE FROM grades WHERE kind = 'try' AND (variant, n) IN (SELECT variant, n FROM tries WHERE kind = 'try'
+				AND (variant IN (SELECT name FROM temp.purge_variants) OR experiment IN (SELECT id FROM temp.purge_experiments)))`,
+		);
 		const runsDeleted = database.run(
 			"DELETE FROM runs WHERE (graph_id, name) IN (SELECT graph_id, name FROM temp.purge_runs)",
 		).changes;

@@ -55,6 +55,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		callsFrom: Calls.from(run),
 		...(run.recording === undefined ? {} : { recording: run.recording }),
 		...(run.startedAtNode ? { startedAtNode: run.startedAtNode } : {}),
+		...(run.caseName ? { case: run.caseName } : {}),
 		...runCallsSummaryOf(records, run),
 		// field-019#D19 (b): a settled run's price is kept; a running run's is read on its own answer only
 		...(isSettled(run) ? runCostSummaryOf(records, run) : {}),

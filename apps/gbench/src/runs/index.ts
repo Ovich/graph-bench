@@ -7,6 +7,7 @@ type InstanceContext = VerbContext<Records>;
 import { addressedRunsOf } from "./addressed-runs";
 import { folderRunsOf } from "./folder-runs";
 
+export { gradeVerb } from "./grade-verb";
 export { showVerb } from "./run-show";
 export { resumeVerb, runVerb, waitVerb } from "./run-verbs";
 

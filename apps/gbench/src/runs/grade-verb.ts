@@ -1,0 +1,170 @@
+// `gbench grade` (grades#1252): a grader attaches pass or fail to a run, a call or a try, with a one-line why and its
+// name. The bench stores it and counts; it never grades. One grade from the flags, or many as JSON lines (`-`, '@file').
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
+import { callAddressOf, labAddressOf } from "../lab/lab-addresses";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbHandler } from "../lib/verb-handler";
+import type { GradeTarget, Records } from "../records";
+import { folderRunsOf } from "./folder-runs";
+import { runOfAddress } from "./run-verbs";
+
+type Context = Parameters<VerbHandler<Records>>[0];
+
+interface Given {
+	target: unknown;
+	grade: unknown;
+	why: unknown;
+	by: unknown;
+	source?: unknown;
+}
+
+interface Graded {
+	address: string;
+	grade: "pass" | "fail";
+	by: string;
+}
+
+const GRADER = /^[A-Za-z0-9_.-]+$/;
+const WHY_MAX = 300;
+const NOT_GRADABLE =
+	"grade a run (<graph_id>/<run>), a call (<graph_id>/<run>/<call>) or a try (v:<variant>/t:<n>)";
+
+/** The address resolved to what it grades, or why not. */
+function targetOf(
+	context: Context,
+	typed: string,
+): { target: GradeTarget; address: string } | { why: string } {
+	const lab = labAddressOf(typed);
+	if (lab) {
+		if (lab.kind !== "try") return { why: NOT_GRADABLE };
+		const held = context.records.tries
+			.ofVariant(lab.variant)
+			.some((each) => each.kind === "try" && each.n === lab.n);
+		return held
+			? {
+					target: { kind: "try", variant: lab.variant, n: lab.n },
+					address: typed,
+				}
+			: { why: `no try ${typed}` };
+	}
+	const call = callAddressOf(typed);
+	if (call?.block) return { why: NOT_GRADABLE };
+	const runTyped = call ? `${call.graphId}/${call.run}` : typed;
+	const run = runOfAddress(folderRunsOf(context), context, "grade", runTyped);
+	if ("exit" in run) return { why: run.text };
+	if (!call)
+		return {
+			target: { kind: "run", graphId: run.graphId, run: run.name },
+			address: `${run.graphId}/${run.name}`,
+		};
+	const address = `${run.graphId}/${run.name}/${String(call.n).padStart(4, "0")}`;
+	return context.records.calls.get(run, call.n)
+		? {
+				target: {
+					kind: "call",
+					graphId: run.graphId,
+					run: run.name,
+					n: call.n,
+				},
+				address,
+			}
+		: { why: `no model call ${address}` };
+}
+
+/** One grade checked and kept, or why not. */
+function gradeOne(context: Context, given: Given): Graded | { why: string } {
+	if (typeof given.target !== "string") return { why: "target: an address" };
+	if (given.grade !== "pass" && given.grade !== "fail")
+		return { why: "grade: pass or fail" };
+	if (typeof given.why !== "string" || !given.why.trim())
+		return { why: "why: one line" };
+	if (/[\r\n]/.test(given.why)) return { why: "why: one line, no newline" };
+	if (typeof given.by !== "string" || !GRADER.test(given.by))
+		return { why: "by: the grader's name (letters, digits, _ . -)" };
+	if (given.source !== undefined && typeof given.source !== "string")
+		return { why: "source: <file@commit>" };
+	const resolved = targetOf(context, given.target);
+	if ("why" in resolved) return resolved;
+	context.records.grades.add({
+		target: resolved.target,
+		ok: given.grade === "pass",
+		why: given.why.trim().slice(0, WHY_MAX),
+		by: given.by,
+		...(given.source ? { source: given.source } : {}),
+	});
+	return { address: resolved.address, grade: given.grade, by: given.by };
+}
+
+const nextOf = (graded: Graded[]): string[] => {
+	const first = graded[0]?.address;
+	if (!first) return [];
+	const shown = first.startsWith("v:")
+		? first.replace(/\/t:\d+$/, "")
+		: first.split("/").slice(0, 2).join("/");
+	return [gbenchLine("show", shown)];
+};
+
+function batchAnswer(context: Context, text: string): VerbAnswer {
+	const graded: Graded[] = [];
+	const refusedLines: { line: number; why: string }[] = [];
+	text.split("\n").forEach((raw, index) => {
+		const line = raw.trim();
+		if (!line) return;
+		let given: Given;
+		try {
+			given = JSON.parse(line) as Given;
+		} catch {
+			refusedLines.push({ line: index + 1, why: "not a JSON line" });
+			return;
+		}
+		const done = gradeOne(context, given ?? ({} as Given));
+		if ("why" in done) refusedLines.push({ line: index + 1, why: done.why });
+		else graded.push(done);
+	});
+	const pass = graded.filter((each) => each.grade === "pass").length;
+	const graders = [...new Set(graded.map((each) => each.by))].join(", ");
+	return answerOf(
+		context,
+		"grade",
+		[
+			`graded ${graded.length}: ${pass} pass, ${graded.length - pass} fail${graders ? ` (by ${graders})` : ""}; refused ${refusedLines.length}`,
+			...refusedLines.map((each) => `line ${each.line}: ${each.why}`),
+		].join("\n"),
+		nextOf(graded),
+		refusedLines.length ? EXIT.failed : EXIT.done,
+		{ graded, refused: refusedLines },
+	);
+}
+
+export const gradeVerb: VerbHandler<Records> = async (
+	context,
+	request: VerbRequest,
+) => {
+	if (request.inputText !== undefined)
+		return batchAnswer(context, request.inputText);
+	const [target, grade] = request.args;
+	const done = gradeOne(context, {
+		target,
+		grade,
+		why: request.flags.why,
+		by: request.flags.by,
+		...(request.flags.source !== undefined
+			? { source: request.flags.source }
+			: {}),
+	});
+	if ("why" in done)
+		return refused(context, "grade", done.why, [gbenchLine("grade", "--help")]);
+	return answerOf(
+		context,
+		"grade",
+		`graded ${done.address}: ${done.grade} (by ${done.by}) "${String(request.flags.why).trim()}"`,
+		nextOf([done]),
+		EXIT.done,
+		{ graded: [done], refused: [] },
+	);
+};
