@@ -22,7 +22,12 @@ import {
 	structuredOf,
 } from "../lib/reply-paths";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
-import type { CallRecord, RunRow } from "../records";
+import {
+	type CallRecord,
+	gradeLine,
+	gradesOfTarget,
+	type RunRow,
+} from "../records";
 import type { CallsContext } from "./call-fold";
 import {
 	callCountsOf,
@@ -218,6 +223,13 @@ export function runCallsPart(
 	const target = rows.find(isFailedModelCall) ?? rows.find(isModelCall);
 	const exactnessLine = captureLine(stats.captureCounts);
 	const stopLine = stopsLine(stats.stops);
+	// grades#1252: the run's own grades, then each call's under it, one line per grader
+	const grades = context.records.grades.list({
+		graphId: run.graphId,
+		run: run.name,
+	});
+	const gradeLines = (kind: "run" | "call", n?: number) =>
+		gradesOfTarget(grades, kind, n).map((grade) => `    ${gradeLine(grade)}`);
 	return {
 		rows,
 		stats,
@@ -228,7 +240,11 @@ export function runCallsPart(
 			...clientLine,
 			...readWhileDownLine(context, run),
 			...note.lines,
-			...rows.map((row) => `  ${rowLine(row)}`),
+			...gradeLines("run"),
+			...rows.flatMap((row) => [
+				`  ${rowLine(row)}`,
+				...(row.number ? gradeLines("call", Number(row.number)) : []),
+			]),
 		],
 		next: [
 			...note.next,

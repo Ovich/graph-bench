@@ -50,6 +50,11 @@ export type {
 	VerdictRecord,
 } from "./experiments-records";
 export type { GradeTarget } from "./grades-records";
+export {
+	gradeCountLines,
+	gradeLine,
+	gradesOfTarget,
+} from "./grades-records";
 export type {
 	LabRecord,
 	ReadRecord,

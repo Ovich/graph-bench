@@ -11,7 +11,14 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { replyMissNote, replyValueAt, structuredOf } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
-import type { LabRecord, TryRecord, VariantRecord } from "../records";
+import {
+	gradeCountLines,
+	gradeLine,
+	gradesOfTarget,
+	type LabRecord,
+	type TryRecord,
+	type VariantRecord,
+} from "../records";
 import { NEW_LAB_NO_FREE_TRIES } from "./consts";
 import { unifiedDiff } from "./file-diff";
 import {
@@ -410,6 +417,7 @@ function answersOf(
 		text: string;
 		parsed: unknown;
 		copied: { words: number; block: string }[];
+		grades: { by: string; ok: boolean; why: string }[];
 	}[];
 	groups: { tries: number[]; departs?: { line: number; text: string } }[];
 	notes: Record<number, { asked: string[]; copied: string[] }>;
@@ -419,12 +427,18 @@ function answersOf(
 	const record = context.records.variants.get(variant);
 	const windows = record ? windowsOfVariant(context, record) : new Map();
 	const notes: Record<number, { asked: string[]; copied: string[] }> = {};
+	// grades#1252: each try's grades, one line per grader, and in --json
+	const grades = context.records.grades.list({ variant });
 	const tries = held
 		.filter((each) => each.kind === "try")
 		.map((each) => {
 			const spans = copiedOfTry(each, windows);
+			const graded = gradesOfTarget(grades, "try", each.n);
 			notes[each.n] = {
-				asked: askedLines(held, each.n),
+				asked: [
+					...askedLines(held, each.n),
+					...graded.map((grade) => `  ${gradeLine(grade)}`),
+				],
 				copied: copiedLines(spans),
 			};
 			const value = structuredOf(
@@ -456,6 +470,7 @@ function answersOf(
 				text,
 				parsed,
 				copied: copiedJson(spans),
+				grades: graded.map(({ by, ok, why }) => ({ by, ok, why })),
 			};
 		});
 	const distinct = new Set(wholes).size;
@@ -535,6 +550,11 @@ function answersShown(
 	const lines = [
 		sides.map((side) => `v:${side.variant} ${variationOf(side)}`).join(" · "),
 		...sides.flatMap(groupLines),
+		...sides.flatMap((side) =>
+			gradeCountLines(
+				context.records.grades.list({ variant: side.variant }),
+			).map((line) => `  v:${side.variant} ${line}`),
+		),
 	];
 	// exp-reading-2#1250: asks under their try; copied spans once per identical group, on its first try
 	const notesOf = (side: (typeof sides)[number], n: number) => {

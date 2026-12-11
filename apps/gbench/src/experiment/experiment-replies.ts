@@ -1,7 +1,12 @@
 // A brief's replies, every round's tries at the mandate's read paths: the failed and differing first, at most
 // BRIEF_TRIES, the count said whenever fewer are shown, and a variant's tries count beside its parent's (D18).
 import { replyMissNote, replyValueAt } from "../lib/reply-paths";
-import type { TryRecord } from "../records";
+import {
+	gradeCountLines,
+	gradeLine,
+	gradesOfTarget,
+	type TryRecord,
+} from "../records";
 import { BRIEF_REPLY_CHARS, BRIEF_TRIES } from "./consts";
 import type { ExperimentContext } from "./experiment-rounds";
 
@@ -33,6 +38,8 @@ function replyLines(
 				return `  v:${variant}/t:${n} asked why: ${cut(first)}`;
 			});
 	if (tries.length === 0) return { lines: ["  no reply yet"], total: 0 };
+	// grades#1252: each try's grades under it, one count line per grader under the replies
+	const grades = context.records.grades.list({ variant });
 	const first = paths[0] ?? "response.text";
 	const keyOf = (each: TryRecord) =>
 		each.status === "answered"
@@ -62,15 +69,20 @@ function replyLines(
 					return `  v:${variant}/t:${each.n}  ${path}: ${cut(text)}${note ? ` (${note})` : ""}`;
 				})),
 		...askedOf(each.n),
+		...gradesOfTarget(grades, "try", each.n).map(
+			(grade) => `  v:${variant}/t:${each.n} ${gradeLine(grade)}`,
+		),
 	]);
+	const counted = gradeCountLines(grades).map((line) => `  ${line}`);
 	return {
 		lines:
 			shown.length < tries.length
 				? [
 						`  showing ${shown.length} of ${tries.length} tries (failed and differing first; all: gbench show v:${variant} --answers)`,
 						...lines,
+						...counted,
 					]
-				: lines,
+				: [...lines, ...counted],
 		total: tries.length,
 	};
 }

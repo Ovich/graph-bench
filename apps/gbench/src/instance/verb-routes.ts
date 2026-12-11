@@ -10,7 +10,14 @@ import type {
 } from "../lib/verb-handler";
 import { recordVerb } from "../recording";
 import type { Records } from "../records";
-import { gradeVerb, resumeVerb, runVerb, showVerb, waitVerb } from "../runs";
+import {
+	gradeVerb,
+	ratesVerb,
+	resumeVerb,
+	runVerb,
+	showVerb,
+	waitVerb,
+} from "../runs";
 import { purgeVerb } from "./purge-verb";
 
 /** The context and handler of this instance's verbs: lib/'s, fixed with the folder's records. */
@@ -32,4 +39,5 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	purge: purgeVerb,
 	record: recordVerb,
 	grade: gradeVerb,
+	rates: ratesVerb,
 };
