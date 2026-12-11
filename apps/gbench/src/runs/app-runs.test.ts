@@ -104,3 +104,24 @@ test("an app graph a watch once marked unreachable is up again with its next cal
 	});
 	expect(records.graphs.get("application")?.state).toBe("up");
 });
+
+test("a call captured into an existing app run moves the project's change stamp, so the Cache view reads it (verify F1)", () => {
+	const setup = folderWith();
+	const { records, file } = setup;
+	const intake = {
+		...setup.intake,
+		app: {
+			kept: (call: Parameters<typeof keepAppRun>[2]) =>
+				keepAppRun(records, records.project.folder, call),
+		},
+	};
+	const first = callLines(7, 1, NOW - 900, { node: "a", root_run_id: "inv-1" });
+	writeFileSync(file(7), `${first.join("\n")}\n`);
+	Calls.captured.readNow(records, intake);
+	const before = records.calls.changeStampOfProject();
+	const second = callLines(7, 2, NOW - 800, { node: "b", root_run_id: "inv-1" });
+	writeFileSync(file(7), `${[...first, ...second].join("\n")}\n`);
+	Calls.captured.readNow(records, intake);
+	expect(records.runs.list({ limit: 10 })).toHaveLength(1);
+	expect(records.calls.changeStampOfProject()).not.toBe(before);
+});

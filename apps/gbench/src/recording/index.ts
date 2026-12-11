@@ -238,11 +238,14 @@ function recordingRunsAnswer(
 		}
 	}
 	if (!runs.length) lines.push("  no run in that window");
+	// runs come newest first: a window is read in time order, so its next: is its first run; else the latest
+	const windowed = window.from !== undefined || window.to !== undefined;
+	const pointed = windowed ? runs.at(-1) : runs[0];
 	return answerOf(
 		context,
 		"record",
 		lines.join("\n"),
-		runs[0] ? [gbenchLine("show", `${runs[0].graphId}/${runs[0].name}`)] : [],
+		pointed ? [gbenchLine("show", `${pointed.graphId}/${pointed.name}`)] : [],
 		EXIT.done,
 		{ recording, runs },
 	);
