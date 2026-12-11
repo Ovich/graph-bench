@@ -32,7 +32,11 @@ const run = (graphId: string, name: string, startedAt: string) => ({
 
 test("summaryAt: runs, the newest run across graphs, and whether one is running", () => {
 	const { records, dir } = home();
-	expect(Records.summaryAt(dir)).toEqual({ runs: 0, graphRunning: false });
+	expect(Records.summaryAt(dir)).toEqual({
+		runs: 0,
+		served: false,
+		graphRunning: false,
+	});
 	records.runs.create(run("agent", "r1", "2026-12-01T00:01:00.000Z"));
 	records.runs.create(run("review", "r1", "2026-12-01T00:05:00.000Z"));
 	records.runs.create(run("agent", "r2", "2026-12-01T00:03:00.000Z"));
@@ -40,6 +44,7 @@ test("summaryAt: runs, the newest run across graphs, and whether one is running"
 	raw.run("UPDATE runs SET status = 'done'");
 	expect(Records.summaryAt(dir)).toEqual({
 		runs: 3,
+		served: false,
 		lastRun: {
 			graph: "review",
 			run: "r1",
