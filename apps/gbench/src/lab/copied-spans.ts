@@ -17,16 +17,47 @@ const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Boolean);
  * string literal; any other block holds no text to match). Built once per variant. */
 export function inputWindowsOf(stored: SpannedBody): Map<string, string> {
 	const windows = new Map<string, string>();
-	for (const span of stored.spans) {
-		if (span.type !== "text") continue;
-		const raw = stored.body.subarray(span.start, span.end).toString("utf8");
-		const words = wordsOf(String(JSON.parse(raw)));
+	for (const [address, text] of inputTextsOf(stored)) {
+		const words = wordsOf(text);
 		for (let i = 0; i + COPY_MIN_WORDS <= words.length; i++) {
 			const key = words.slice(i, i + COPY_MIN_WORDS).join(" ");
-			if (!windows.has(key)) windows.set(key, span.address);
+			if (!windows.has(key)) windows.set(key, address);
 		}
 	}
 	return windows;
+}
+
+/** The request's text blocks, decoded from their JSON literal, by address (a text span only). */
+export function inputTextsOf(stored: SpannedBody): Map<string, string> {
+	const texts = new Map<string, string>();
+	for (const { type, address, start, end } of stored.spans)
+		if (type === "text")
+			texts.set(
+				address,
+				String(JSON.parse(`${stored.body.subarray(start, end)}`)),
+			);
+	return texts;
+}
+
+const linesOf = (text: string): string[] =>
+	text
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean);
+
+const LINE_CHARS = 60;
+const lineShown = (line: string): string =>
+	line.length <= LINE_CHARS ? line : `${line.slice(0, LINE_CHARS - 1)}…`;
+
+/** A block's lines found among the answer's lines (membership, not place) and the first two missing. */
+export function linesKeptOf(
+	blockText: string,
+	answerTexts: string[],
+): { kept: number; of: number; missing: string[] } {
+	const found = new Set(answerTexts.flatMap(linesOf));
+	const lines = linesOf(blockText);
+	const missing = lines.filter((line) => !found.has(line));
+	return { kept: lines.length - missing.length, of: lines.length, missing };
 }
 
 /** A structured answer's string values, depth first; prose stays one text. */
@@ -89,12 +120,27 @@ const mostlyKeptOf = <S extends CopiedSpan>(
 export function copiedLines(
 	spans: (CopiedSpan & { text: string })[],
 	answerWords: number,
+	blockTexts?: Map<string, string>,
+	answerTexts?: string[],
 ): string[] {
 	const mostly = mostlyKeptOf(spans, answerWords);
+	const block = mostly && blockTexts?.get(mostly.block);
+	const lines =
+		block && answerTexts ? linesKeptOf(block, answerTexts) : undefined;
 	return [
 		...(mostly
 			? [
 					`    mostly kept from ${mostly.block} (${mostly.words} of ${answerWords} words)`,
+				]
+			: []),
+		...(lines && lines.kept < lines.of
+			? [
+					`    kept ${lines.kept} of ${lines.of} lines of ${mostly?.block} found in the answer; missing: ${lines.missing
+						.slice(0, 2)
+						.map((line) => `"${lineShown(line)}"`)
+						.join(
+							", ",
+						)}${lines.missing.length > 2 ? ` (+${lines.missing.length - 2} more)` : ""}`,
 				]
 			: []),
 		...spans

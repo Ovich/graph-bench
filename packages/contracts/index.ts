@@ -969,7 +969,9 @@ export interface CallLab {
 export type LabSource =
 	| { from: "call"; address: string; graphId: string; node: string; n: number }
 	| { from: "variant"; variant: string }
-	| { from: "new" };
+	| { from: "new" }
+	// from-request#1255: a Messages body captured elsewhere, its file's basename
+	| { from: "request"; file: string };
 
 /** One file's change against the variant's parent (call-labs#D14). */
 export interface LabFileChange {

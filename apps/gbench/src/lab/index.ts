@@ -34,7 +34,12 @@ function numberOf(value: string | boolean | undefined): number | undefined {
 
 /** `gbench lab <call|v:variant> --as <name>`, `gbench lab --new <name> [--from <call>]`. */
 export const labVerb: VerbHandler<Records> = async (context, request) => {
-	const opened = openedLab(context, request.args[0], request.flags);
+	const opened = openedLab(
+		context,
+		request.args[0],
+		request.flags,
+		request.inputText,
+	);
 	const lab = (opened.data as { lab?: unknown }).lab;
 	if (opened.exit !== 0 || typeof lab !== "string") return opened;
 	const resend = resendNextLines(context, lab);

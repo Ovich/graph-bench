@@ -8,6 +8,7 @@ import {
 	type CopiedSpan,
 	copiedLines,
 	copiedSpansOf,
+	inputTextsOf,
 	inputWindowsOf,
 } from "./copied-spans";
 import type { LabContext } from "./lab-context";
@@ -34,14 +35,16 @@ export const askedLines = (tries: TryRecord[], n: number): string[] =>
 		.filter((each) => each.kind === "ask" && each.n === n)
 		.map((ask) => `    t:${n} asked why: ${firstLineOf(ask.response)}`);
 
-/** The request's windows for a variant, from its own stored body (a dropped block is not in it). */
-export function windowsOfVariant(
+/** The request's windows and text blocks for a variant, from its own stored body (a dropped block is not in it). */
+export function inputOfVariant(
 	context: LabContext,
 	variant: VariantRecord,
-): Map<string, string> {
+): { windows: Map<string, string>; texts: Map<string, string> } {
 	const lab = context.records.labs.get(variant.lab);
 	const stored = lab ? readBody(lab.folder, variant.name) : undefined;
-	return stored ? inputWindowsOf(stored) : new Map();
+	return stored
+		? { windows: inputWindowsOf(stored), texts: inputTextsOf(stored) }
+		: { windows: new Map(), texts: new Map() };
 }
 
 /** An answered try's copied spans; nothing for a failed or sending one. */

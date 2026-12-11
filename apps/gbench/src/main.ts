@@ -36,6 +36,7 @@ const STDIN_FLAGS = [
 	"value-file",
 	"state-file",
 	"config-file",
+	"from-request",
 	"patch",
 	"mandate",
 	"why-file",
@@ -325,6 +326,12 @@ async function instanceAnswer(
 		delete flags["config-file"];
 		if (typeof configFile === "string")
 			request.configText = await readGivenText(configFile);
+		// from-request#1255: `lab --from-request <path|->` read here, the instance handed its text; the flag stays
+		const fromRequest = flags["from-request"];
+		if (verb === "lab" && typeof fromRequest === "string") {
+			request.inputText = await readGivenText(fromRequest);
+			request.inputFile = fromRequest;
+		}
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;

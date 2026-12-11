@@ -1,7 +1,7 @@
 // `gbench lab` (call-labs#D2, #D12, #D14, #D24, #D34): a call rebuilt from its stream and written as a lab's
 // files; a lab from a variant's files; a lab written new, or from a call's model and max_tokens.
 import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
 	type CallCapture,
 	EXIT,
@@ -448,7 +448,22 @@ export function openedLab(
 	context: LabContext,
 	typed: string | undefined,
 	flags: Record<string, string | boolean>,
+	requestText?: string,
 ): VerbAnswer {
+	const fromRequestPath = flags["from-request"];
+	if (
+		fromRequestPath !== undefined &&
+		(typeof fromRequestPath !== "string" ||
+			typed !== undefined ||
+			flags.new !== undefined ||
+			flags.from !== undefined)
+	)
+		return refused(
+			context,
+			"lab",
+			"--from-request takes a file (or -) and no call address",
+			["gbench lab --help"],
+		);
 	const name =
 		typeof flags.new === "string"
 			? flags.new
@@ -474,6 +489,8 @@ export function openedLab(
 				: gbenchLine("lab", ...(typed ? [typed] : []), "--as", accepted),
 		]);
 	}
+	if (typeof fromRequestPath === "string")
+		return fromRequest(context, requestText, fromRequestPath, name);
 	if (typeof flags.new === "string")
 		return created(
 			context,
@@ -488,4 +505,49 @@ export function openedLab(
 	if (variant?.kind === "variant")
 		return fromVariant(context, variant.variant, name);
 	return fromCall(context, typed, name);
+}
+
+/** A Messages body captured elsewhere, as a lab (from-request#1255): the file's text, its `stream` set by the bench. */
+function fromRequest(
+	context: LabContext,
+	text: string | undefined,
+	path: string,
+	name: string,
+): VerbAnswer {
+	const file = path === "-" ? "stdin" : basename(path);
+	let value: unknown;
+	try {
+		value = JSON.parse(text ?? "");
+	} catch {}
+	const object =
+		value && typeof value === "object" && !Array.isArray(value)
+			? (value as Record<string, unknown>)
+			: undefined;
+	if (!object || !Array.isArray(object.messages) || !object.messages.length)
+		return refused(
+			context,
+			"lab",
+			`${file}: not a Messages request body (a JSON object with a non-empty messages array)`,
+			["gbench lab --help"],
+		);
+	// the sender streams: a body's own `stream` is dropped so it cannot override (the one change to the file's text)
+	const { stream, ...rest } = object;
+	const body = Buffer.from(
+		stream === undefined ? (text as string) : JSON.stringify(rest),
+		"utf8",
+	);
+	const spanned = { body, spans: spansOfBody(body) };
+	return madeLab(
+		context,
+		name,
+		{ from: "request", file },
+		{ ...spanned, files: filesOfBody(spanned, MISSING_IN_REQUEST) },
+		// "python" selects the documented stable API version (2023-06-01): a version selector, not the source language
+		{ language: "python", capture: "exact", exact: true },
+		[
+			`lab ${name}  from imported request ${file}  ${typeof object.model === "string" ? object.model : ""}`.trimEnd(),
+			"the file's text is copied into the lab; stream set by the bench",
+			"headers such as anthropic-beta are not carried; model and max_tokens are not checked, so a send may answer 400",
+		].join("\n"),
+	);
 }

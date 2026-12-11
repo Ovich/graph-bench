@@ -71,6 +71,7 @@ const FILE_FLAGS = [
 	"--value-file",
 	"--state-file",
 	"--config-file",
+	"--from-request",
 	"--why-file",
 	"--patch",
 	"--mandate",

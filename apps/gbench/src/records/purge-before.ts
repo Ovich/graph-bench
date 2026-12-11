@@ -134,7 +134,7 @@ function labsOf(
 }
 
 interface LabSourceRow {
-	from: "call" | "variant" | "new";
+	from: "call" | "variant" | "new" | "request";
 	address?: string;
 	graphId?: string;
 	variant?: string;
