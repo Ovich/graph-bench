@@ -18,7 +18,7 @@ import { Lab } from "../lab";
 import { purgeVerb } from "./purge-verb";
 
 /** A pid no live process has (a low one such as 21 is a kernel thread on Linux, so its file is "still written"). */
-const DEAD_PID = 999_999_999;
+const DEAD_PID = 999_999_990;
 
 function purgeRequest(
 	args: string[],
@@ -73,8 +73,8 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(Calls.captured.readNow(records, intake)).toBe(0);
 
 	writeFileSync(
-		file(22),
-		`${callLines(22, 1, NOW - 100, tagsOf("think")).join("\n")}\n`,
+		file(DEAD_PID + 1),
+		`${callLines(DEAD_PID + 1, 1, NOW - 100, tagsOf("think")).join("\n")}\n`,
 	);
 	Calls.captured.readNow(records, intake);
 	mkdirSync(join(Lab.folderOf(records.project.recordsFolder), "a-lab"), {
@@ -84,7 +84,7 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(all.text).toContain("1 run, 1 captured call");
 	expect(all.text).toContain("1 capture file and 1 lab folder");
 	expect(existsSync(Lab.folderOf(records.project.recordsFolder))).toBe(false);
-	expect(existsSync(file(22))).toBe(false);
+	expect(existsSync(file(DEAD_PID + 1))).toBe(false);
 	expect(records.runs.countOf("agent")).toBe(0);
 	expect(records.captured.count()).toBe(0);
 	expect(records.graphs.get("agent")).toBeDefined();

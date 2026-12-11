@@ -147,11 +147,18 @@ const environmentOf = (scratch: string) => ({
 
 /** Stops what this spec started, by its PID and its tree. */
 function stopStarted() {
-	for (const started of processes.splice(0))
-		if (started.pid)
+	for (const started of processes.splice(0)) {
+		if (!started.pid) continue;
+		if (process.platform === "win32")
 			spawnSync("taskkill", ["/PID", String(started.pid), "/T", "/F"], {
 				windowsHide: true,
 			});
+		else
+			try {
+				// its own process group (detached at the start): the server npx started goes with it
+				process.kill(-started.pid, "SIGKILL");
+			} catch {}
+	}
 }
 
 async function untilAnswers(url: string, limitMs: number) {
@@ -256,6 +263,7 @@ test.beforeAll(async () => {
 			env: { ...process.env, ...env },
 			windowsHide: true,
 			shell: process.platform === "win32",
+			detached: process.platform !== "win32",
 			stdio: "ignore",
 		});
 		processes.push(started);
