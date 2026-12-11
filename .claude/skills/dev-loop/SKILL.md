@@ -20,7 +20,7 @@ Which project, which home:
 
 Doing the work in dev mode:
 
-- The work is done by **forks** of this session (Agent tool, `subagent_type: fork`), one per slice or fix, each in its own worktree on its own branch, with a PR to `main`. The session does not build itself; it stays light to decide, merge and talk.
+- The work is done by **forks** of this session (Agent tool, `subagent_type: fork`), one per slice or fix, each in its own worktree under `C:\gb-wt\<slice>` (one parent, never a new folder at the drive root) on its own branch, with a PR to `main`. After the merge the session removes that worktree (`git worktree remove --force`) and its folder; the branch stays. The session does not build itself; it stays light to decide, merge and talk.
 - Every product change (new or changed behaviour; a fix restoring intended behaviour excepted) has its spec cold-read by a fresh subagent (the `cold-read` skill) until it says ready, before any build starts.
 - The cold reader gives its own size estimate (production lines, without tests); the spec's stop line is set from the higher of the two estimates, plus a stated cut order.
 - Before a slice's build is sent, a fork writes its spec as an aiview `module` document: modules, an architecture diagram, sequence diagrams, interfaces as signatures, tests, and a stop rule if it cannot stay small. The person reads it; the build fork is sent only after that.
