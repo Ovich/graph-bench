@@ -5,6 +5,7 @@ import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { ASK_HINT, BUDGET_SUGGESTED, HELP_LINE, WAIT_LINE } from "./consts";
+import { endRosterLines } from "./experiment-late";
 import { mandateLines, mandateOf } from "./experiment-mandate";
 import { type ExperimentContext, roundsOf } from "./experiment-rounds";
 import {
@@ -366,6 +367,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 		),
 	];
 	const words = personWordsLines(context, experiment);
+	const roster = endRosterLines(context, experiment);
 	const atEnd = experiment.mandate.involve.mode === "at-end";
 	return {
 		...experimentAnswer(
@@ -376,11 +378,12 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 				`rounds: ${rounds.length}`,
 				`labs ${moneyText(context.records.experiments.spendOf(experiment.id))} here; ${spendWords(context.records.experiments.questionSpendOf(experiment.question), experiment.mandate.budget)}`,
 				`kept: ${kept.length ? kept.join(", ") : "none"}`,
+				...roster.lines,
 				words.length ? "the person's words:" : "the person's words: none",
 				...words,
 				...(atEnd ? [ASK_HINT] : []),
 			].join("\n"),
-			["gbench experiment --list"],
+			[...roster.next, "gbench experiment --list"],
 		),
 		acted: true,
 	};

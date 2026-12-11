@@ -23,6 +23,15 @@ import {
 import type { LabContext } from "./lab-context";
 import { fileChangesOf, type WrittenBody } from "./lab-files";
 import { readBody, readFiles, readIndex } from "./lab-folder";
+import {
+	askedLines,
+	childLines,
+	childrenOf,
+	copiedJson,
+	copiedLines,
+	copiedOfTry,
+	windowsOfVariant,
+} from "./lab-navigation";
 import { resendNextLines } from "./lab-next-lines";
 import { filesLines, fillHint } from "./lab-opening";
 import { latestMatchOf } from "./lab-reads";
@@ -143,7 +152,7 @@ function tryLine(each: TryRecord, k: number): string {
 		each.endedMs && each.sentMs
 			? `  ${((each.endedMs - each.sentMs) / 1000).toFixed(1)} s`
 			: "";
-	return `  ${address}  answered  ${each.cost === undefined ? "cost —" : moneyText(each.cost)}${took}  ${each.kind === "ask" ? `asked: ${each.question ?? ""}` : firstLineOf(each.response)}`;
+	return `  ${address}  answered  ${each.cost === undefined ? "cost —" : moneyText(each.cost)}${took}  ${each.kind === "ask" ? `asked: ${each.question ?? ""}  → ${firstLineOf(each.response)}` : firstLineOf(each.response)}`;
 }
 
 /** Where a variant comes from: its parent, the failed call it was opened from (call-labs#D14), or the baseline. */
@@ -180,6 +189,8 @@ function variantShown(context: LabContext, variant: VariantRecord): VerbAnswer {
 				),
 		]),
 	];
+	const children = childrenOf(context, variant.name);
+	lines.push(...childLines(children));
 	const firstTry = tries.find((each) => each.kind === "try");
 	return shown(
 		context,
@@ -187,6 +198,9 @@ function variantShown(context: LabContext, variant: VariantRecord): VerbAnswer {
 		lines.join("\n"),
 		firstTry
 			? [
+					...(children.length === 1
+						? [gbenchLine("show", `v:${children[0]}`, "--brief")]
+						: []),
 					gbenchLine("show", tryAddress(variant.name, firstTry.n)),
 					gbenchLine(
 						"show",
@@ -390,14 +404,29 @@ function answersOf(
 ): {
 	variant: string;
 	variation: "identical" | { distinct: number };
-	tries: { id: string; n: number; text: string; parsed: unknown }[];
+	tries: {
+		id: string;
+		n: number;
+		text: string;
+		parsed: unknown;
+		copied: { words: number; block: string }[];
+	}[];
 	groups: { tries: number[]; departs?: { line: number; text: string } }[];
+	notes: Record<number, { asked: string[]; copied: string[] }>;
 } {
 	const wholes: string[] = [];
-	const tries = context.records.tries
-		.ofVariant(variant)
+	const held = context.records.tries.ofVariant(variant);
+	const record = context.records.variants.get(variant);
+	const windows = record ? windowsOfVariant(context, record) : new Map();
+	const notes: Record<number, { asked: string[]; copied: string[] }> = {};
+	const tries = held
 		.filter((each) => each.kind === "try")
 		.map((each) => {
+			const spans = copiedOfTry(each, windows);
+			notes[each.n] = {
+				asked: askedLines(held, each.n),
+				copied: copiedLines(spans),
+			};
 			const value = structuredOf(
 				replyValueAt(
 					{ response: each.response, usage: each.usage },
@@ -421,7 +450,13 @@ function answersOf(
 				each.status === "answered" && typeof value !== "string"
 					? (value ?? null)
 					: null;
-			return { id: `v:${variant}/t:${each.n}`, n: each.n, text, parsed };
+			return {
+				id: `v:${variant}/t:${each.n}`,
+				n: each.n,
+				text,
+				parsed,
+				copied: copiedJson(spans),
+			};
 		});
 	const distinct = new Set(wholes).size;
 	return {
@@ -432,6 +467,7 @@ function answersOf(
 			wholes,
 			tries.map((each) => each.n),
 		),
+		notes,
 	};
 }
 
@@ -500,9 +536,17 @@ function answersShown(
 		sides.map((side) => `v:${side.variant} ${variationOf(side)}`).join(" · "),
 		...sides.flatMap(groupLines),
 	];
-	if (sides.length === 1 && sides[0]?.variation === "identical")
-		lines.push(indent(sides[0].tries[0]?.text ?? ""));
-	else
+	// exp-reading-2#1250: asks under their try; copied spans once per identical group, on its first try
+	const notesOf = (side: (typeof sides)[number], n: number) => {
+		const note = side.notes[n];
+		const first = side.groups.some((group) => group.tries[0] === n);
+		return [...(note?.asked ?? []), ...(first ? (note?.copied ?? []) : [])];
+	};
+	if (sides.length === 1 && sides[0]?.variation === "identical") {
+		const only = sides[0];
+		lines.push(indent(only.tries[0]?.text ?? ""));
+		for (const at of only.tries) lines.push(...notesOf(only, at.n));
+	} else
 		for (let i = 0; i < most; i++)
 			for (const side of sides) {
 				const at = side.tries[i];
@@ -510,6 +554,7 @@ function answersShown(
 					at
 						? `  ${tryAddress(side.variant, at.n)}:\n${indent(at.text)}`
 						: `  v:${side.variant}: (no t:${i + 1})`,
+					...(at ? notesOf(side, at.n) : []),
 				);
 			}
 	return shown(
@@ -517,7 +562,7 @@ function answersShown(
 		variantAddress(variant.name),
 		lines.join("\n"),
 		[gbenchLine("show", `v:${variant.name}`, "--brief")],
-		{ sides },
+		{ sides: sides.map(({ notes, ...side }) => side) },
 	);
 }
 

@@ -8,7 +8,8 @@ import {
 import { refused } from "../lib/verb-answers";
 import type { VerdictRecord } from "../records";
 import { WAIT_LINE } from "./consts";
-import { roundsOf } from "./experiment-rounds";
+import { experimentOfVariant, lateMark } from "./experiment-late";
+import { type ExperimentContext, roundsOf } from "./experiment-rounds";
 import {
 	type ExperimentVerbContext,
 	experimentAnswer,
@@ -20,12 +21,14 @@ export const verdictBy = (verdict: Pick<VerdictRecord, "by">): string =>
 	verdict.by === "agent" ? "the agent" : verdict.by.peer;
 
 /** A list of one variant's verdicts names each one's experiment when they span several (two questions, one variant). */
-export const verdictLines = (verdicts: VerdictRecord[]): string[] => {
+export const verdictLines = (
+	context: ExperimentContext,
+	verdicts: VerdictRecord[],
+): string[] => {
 	const several = new Set(verdicts.map((each) => each.experiment)).size > 1;
-	return verdicts.map((each) =>
-		several
-			? `${verdictLine(each)}  exp:${each.experiment}`
-			: verdictLine(each),
+	return verdicts.map(
+		(each) =>
+			`${verdictLine(each)}${several ? `  exp:${each.experiment}` : ""}${lateMark(context, each)}`,
 	);
 };
 
@@ -91,7 +94,11 @@ export function filedVerdict(
 			"verdict needs v:<variant>, keep, drop or next, and what holds",
 			[usage],
 		);
-	const experiment = context.records.experiments.current();
+	// exp-reading-2#1250: a peer files on the variant's own experiment, ended or not; the agent only on the open one
+	const experiment =
+		options.by === undefined
+			? context.records.experiments.current()
+			: experimentOfVariant(context, variant);
 	const rounds = experiment ? roundsOf(context, experiment.id) : [];
 	if (!experiment || !rounds.some((round) => round.variant === variant))
 		return refused(
@@ -156,9 +163,9 @@ export function filedVerdict(
 					`v:${variant} ${kind}: ${what.trim()}  ${waits ? "recorded, waiting on the person: a keep holds only with their yes" : `held, decided by ${options.agreed === undefined ? "the agent" : "the agent and the person"}`}`,
 				]
 			: [
-					`v:${variant} ${kind} by ${options.by}: ${what.trim()}  filed`,
+					`v:${variant} ${kind} by ${options.by}: ${what.trim()}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
 					"the verdicts on it, now that you filed:",
-					...verdictLines(onVariant),
+					...verdictLines(context, onVariant),
 				];
 	const answer = experimentAnswer(
 		context,
@@ -171,7 +178,13 @@ export function filedVerdict(
 					]
 				: []),
 		].join("\n"),
-		waits ? [WAIT_LINE] : ["gbench show '@exp'"],
+		waits
+			? [WAIT_LINE]
+			: [
+					experiment.ended
+						? `gbench show exp:${experiment.id}`
+						: "gbench show '@exp'",
+				],
 		waits ? EXIT.waitingOnPerson : EXIT.done,
 	);
 	return { ...answer, kind: "verdict", acted: true };

@@ -16,6 +16,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, VerdictRecord } from "../records";
+import { experimentOfVariant, lateMark } from "./experiment-late";
 import { mandateLines } from "./experiment-mandate";
 import {
 	briefPeersLine,
@@ -23,6 +24,12 @@ import {
 	peersFiledText,
 	splitOf,
 } from "./experiment-peers";
+
+const childLines = (children: string[]): string[] =>
+	children.length
+		? [`child: ${children.map((name) => `v:${name}`).join(", ")}`]
+		: [];
+
 import { repliesBeside } from "./experiment-replies";
 import {
 	type ExperimentContext,
@@ -145,7 +152,10 @@ export function shownExperiment(
 		);
 		return visible === "hidden"
 			? [`  v:${variant}: hidden until you file yours`]
-			: visible.map((verdict) => `  v:${variant}${verdictLine(verdict)}`);
+			: visible.map(
+					(verdict) =>
+						`  v:${variant}${verdictLine(verdict)}${lateMark(context, verdict)}`,
+				);
 	});
 	const words = personWordsLines(context, experiment, hidden);
 	const detail = experimentDetail(context, experimentAddress(experiment.id));
@@ -264,17 +274,6 @@ function blindDetail(
 	};
 }
 
-/** The experiment a variant's rounds ran under, the newest. */
-function experimentOfVariant(
-	context: ExperimentContext,
-	variant: string,
-): ExperimentRecord | undefined {
-	const id = context.records.tries
-		.ofVariant(variant)
-		.findLast((each) => each.experiment !== undefined)?.experiment;
-	return id === undefined ? undefined : context.records.experiments.get(id);
-}
-
 /** `gbench show v:<variant> --brief [--by <peer>]` (D18): what changed and why, its replies beside its parent's. */
 export function briefOf(
 	context: ExperimentVerbContext,
@@ -289,6 +288,11 @@ export function briefOf(
 			"gbench show '@exp'",
 		]);
 	const experiment = experimentOfVariant(context, name);
+	const children = context.records.labs
+		.list()
+		.flatMap((lab) => context.records.variants.ofLab(lab.name))
+		.filter((each) => each.parent === name)
+		.map((each) => each.name);
 	const paths = experiment?.mandate.read ?? ["response.content[0].text"];
 	const verdicts = currentVerdicts(context.records.verdicts.ofVariant(name));
 	const visible = visibleVerdicts(verdicts, reader);
@@ -301,16 +305,20 @@ export function briefOf(
 		...diff.map((line) => `    ${line}`),
 		`why:${variant.why ?? "not given"}`,
 		...repliesBeside(context, name, variant.parent, paths),
+		...childLines(children),
 		visible === "hidden"
 			? "verdicts: hidden until you file yours"
 			: `verdicts:${visible.length ? "" : " none yet"}`,
-		...(visible === "hidden" ? [] : verdictLines(visible)),
+		...(visible === "hidden" ? [] : verdictLines(context, visible)),
 		...briefPeersLine(experiment, verdicts, reader),
 	];
 	return {
 		...experimentAnswer(context, experiment?.id, lines.join("\n"), [
 			...(variant.changes.length
 				? [gbenchLine("show", `lab:${variant.lab}`, "--diff")]
+				: []),
+			...(children.length === 1
+				? [gbenchLine("show", `v:${children[0]}`, "--brief")]
 				: []),
 			"gbench show '@exp'",
 		]),
@@ -329,7 +337,7 @@ export function verdictSectionOf(
 	if (visible === "hidden") return ["verdicts: hidden until you file yours"];
 	return [
 		`verdicts:${visible.length ? "" : " none yet"}`,
-		...verdictLines(visible),
+		...verdictLines(context, visible),
 	];
 }
 

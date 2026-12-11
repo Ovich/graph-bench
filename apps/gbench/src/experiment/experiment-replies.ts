@@ -17,9 +17,21 @@ function replyLines(
 	variant: string,
 	paths: string[],
 ): { lines: string[]; total: number } {
-	const tries = context.records.tries
-		.ofVariant(variant)
-		.filter((each) => each.kind === "try");
+	const held = context.records.tries.ofVariant(variant);
+	const tries = held.filter((each) => each.kind === "try");
+	// exp-reading-2#1250: a try's asks, each answer's first line, under its reply
+	const askedOf = (n: number) =>
+		held
+			.filter((each) => each.kind === "ask" && each.n === n)
+			.map((ask) => {
+				const text = replyValueAt(
+					{ response: ask.response, usage: ask.usage },
+					"response.text",
+				);
+				const first =
+					typeof text === "string" ? (text.split("\n")[0] ?? "") : "";
+				return `  v:${variant}/t:${n} asked why: ${cut(first)}`;
+			});
 	if (tries.length === 0) return { lines: ["  no reply yet"], total: 0 };
 	const first = paths[0] ?? "response.text";
 	const keyOf = (each: TryRecord) =>
@@ -38,8 +50,8 @@ function replyLines(
 	const shown = [...tries]
 		.sort((a, b) => rank(a) - rank(b) || a.n - b.n)
 		.slice(0, BRIEF_TRIES);
-	const lines = shown.flatMap((each: TryRecord) =>
-		each.status !== "answered"
+	const lines = shown.flatMap((each: TryRecord) => [
+		...(each.status !== "answered"
 			? [`  v:${variant}/t:${each.n}  failed: ${each.error ?? each.status}`]
 			: paths.map((path) => {
 					const reply = { response: each.response, usage: each.usage };
@@ -48,8 +60,9 @@ function replyLines(
 						typeof value === "string" ? value : JSON.stringify(value ?? null);
 					const note = value == null ? replyMissNote(reply, path) : undefined;
 					return `  v:${variant}/t:${each.n}  ${path}: ${cut(text)}${note ? ` (${note})` : ""}`;
-				}),
-	);
+				})),
+		...askedOf(each.n),
+	]);
 	return {
 		lines:
 			shown.length < tries.length
