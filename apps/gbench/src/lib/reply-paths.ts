@@ -100,3 +100,22 @@ export const emptyBlocksOf = (
 				: block.type === "text" && block.text === "",
 		)
 		.map((block) => block.address);
+
+/** A value a template printed in place of its content: `null`, `undefined`, `None`, `NaN` or `[object Object]`,
+ * alone on its line or set off by punctuation on both sides (`>>> null <<<`, `key: null`), never inside prose. */
+const UNRENDERED =
+	/(?:^|[^\w\s])\s*(null|undefined|None|NaN|\[object Object\])\s*(?=[^\w\s]|$)/;
+
+export const unrenderedOf = (
+	blocks: { address: string; type: string; text: string }[],
+): { address: string; value: string; line: number }[] =>
+	blocks.flatMap((block) =>
+		block.type !== "text"
+			? []
+			: block.text.split("\n").flatMap((text, index) => {
+					const found = UNRENDERED.exec(text)?.[1];
+					return found
+						? [{ address: block.address, value: found, line: index + 1 }]
+						: [];
+				}),
+	);

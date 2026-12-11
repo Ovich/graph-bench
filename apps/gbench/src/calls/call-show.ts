@@ -20,6 +20,7 @@ import {
 	replyOfBlocks,
 	replyValueAt,
 	structuredOf,
+	unrenderedOf,
 } from "../lib/reply-paths";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type { CallRecord, RunRow } from "../records";
@@ -472,6 +473,11 @@ function callAnswer({
 	);
 	const cuts: string[] = [];
 	const emptyBlocks = emptyBlocksOf(detail.context);
+	const unrendered = unrenderedOf(detail.context);
+	const flagged = new Set([
+		...emptyBlocks,
+		...unrendered.map((each) => each.address),
+	]).size;
 	const prefixEnd = detail.cachedPrefixEnd;
 	const blockLines = (block: Block) => {
 		const left = block.text.length - share;
@@ -495,9 +501,18 @@ function callAnswer({
 					...toolBlocks.flatMap(blockLines),
 					...detail.context.flatMap(blockLines),
 					...emptyBlocks.map((block) => `block ${block} is empty`),
+					...unrendered.map(
+						(each) =>
+							`block ${each.address}: unrendered value \`${each.value}\` (line ${each.line})`,
+					),
 				];
 	const text = [
 		headerLine(address, detail, costText),
+		...(flagged
+			? [
+					`${flagged} block${flagged === 1 ? "" : "s"} with an empty or unrendered value`,
+				]
+			: []),
 		...capturedLine(detail),
 		parametersLine(detail),
 		...contextLines,
@@ -522,6 +537,7 @@ function callAnswer({
 			...answerOf(context, "call", text, next, EXIT.done, {
 				...detail,
 				emptyBlocks,
+				unrendered,
 			}),
 			truncated: cuts.length > 0,
 		},
