@@ -62,6 +62,30 @@ export function writeCostOf(
 	return dollarsOf(writesOnly, prices) * priced.geo;
 }
 
+/** What the cache changed in a call's price (the Cache tool's figures): reads saved against the input price, the write premium over it; null when not priced. */
+export function cacheEffectOf(
+	table: PriceTable,
+	call: CallRecord,
+): { saved: number; onWrites: number } | null {
+	const usage = usageOfCall(call);
+	const priced = callCostOf(table, call);
+	const row = table.rowOf(call.model);
+	if (priced.cost === null || !row) return null;
+	const prices = priced.tier === 2 && row.tier2 ? row.tier2 : row;
+	const split =
+		usage.split === "not reported"
+			? { fiveMin: usage.written, oneHour: 0 }
+			: usage.split;
+	const per = priced.geo / TOKENS_PER_PRICE;
+	return {
+		saved: usage.read * (prices.input - prices.cache_read) * per,
+		onWrites:
+			(split.fiveMin * (prices.write_5m - prices.input) +
+				split.oneHour * (prices.write_1h - prices.input)) *
+			per,
+	};
+}
+
 export function callCostOf(table: PriceTable, call: CallRecord): CallCost {
 	const usage = usageOfCall(call);
 	// D15, §6: a call the provider refused has no cost and no why: its failure says it

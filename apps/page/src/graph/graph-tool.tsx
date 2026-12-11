@@ -101,7 +101,6 @@ export function GraphTool(props: {
 			className="graph-dev"
 			header={{
 				title: "Graph",
-				sub: "the drawing · the run over time · zoom + − 0",
 			}}
 			context={`${address} · ${nodesDrawn} nodes · ${callsMade} calls${props.runTime ? ` · ${props.runTime}` : ""}`}
 			placeholder="filter nodes"

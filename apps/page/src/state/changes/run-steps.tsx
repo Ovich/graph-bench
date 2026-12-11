@@ -53,9 +53,7 @@ export function RunSteps(props: {
 		>
 			<summary>
 				steps of {props.runLabel}{" "}
-				<span className="ch-faint">
-					{rows.length} checkpoints · Enter on a step opens its checkpoint
-				</span>
+				<span className="ch-faint">{rows.length} checkpoints</span>
 			</summary>
 			{rows.map(({ step, namespaces }) => (
 				<div key={step.checkpointId}>

@@ -133,6 +133,9 @@ interface RunRef {
 	name: string;
 }
 
+/** `RunRow.startedBy` of a run built from an app project's captured calls (app-project#1261). */
+export const APP_STARTED_BY = "app";
+
 export interface RunRow extends RunRef {
 	threadId: string;
 	runId: string;

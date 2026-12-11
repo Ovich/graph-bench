@@ -76,7 +76,6 @@ export function ClientTool(props: {
 		});
 	const header = {
 		title: "Client",
-		sub: "input · custom stream events · output",
 	};
 	if (!lists)
 		return (
@@ -157,12 +156,7 @@ export function ClientTool(props: {
 						shownIn.length + shownOut.length + shownOutput.length === 0;
 					return (
 						<div className="dt-pane client-lists">
-							<div className="dt-section">
-								IN{" "}
-								<span className="f">
-									user/UI → graph · the run's input, as the records hold it
-								</span>
-							</div>
+							<div className="dt-section">IN</div>
 							{lists.in.length === 0 ? (
 								<div className="dt-none" data-testid="client-no-input">
 									the records hold no input for this run
@@ -180,9 +174,7 @@ export function ClientTool(props: {
 							<div className="dt-section">
 								OUT{" "}
 								<span className="f" data-testid="client-count">
-									graph → user/UI · custom stream events, in order · text
-									fragments of one node and step joined · {shownOut.length} of{" "}
-									{lists.out.length}
+									{shownOut.length} of {lists.out.length}
 								</span>
 							</div>
 							{lists.out.length === 0 ? (
@@ -217,12 +209,7 @@ export function ClientTool(props: {
 							</div>
 							{shownOutput.length > 0 && (
 								<>
-									<div className="dt-section">
-										OUT{" "}
-										<span className="f">
-											the run's final output · the graph's output schema
-										</span>
-									</div>
+									<div className="dt-section">OUT</div>
 									<ListHead />
 									<div className="dt-list" data-component="client-output">
 										{shownOutput.map(rowOf)}

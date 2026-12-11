@@ -71,7 +71,6 @@ export function CostTool(props: {
 			testId="cost-tool"
 			header={{
 				title: "Cost",
-				sub: "per node and per call · tokens and dollars",
 			}}
 			context={`${address} · ${cost.calls} calls · ${cost.perNode.length} nodes · ${dollarsOf(cost.cost)}`}
 			placeholder="filter nodes and calls"
@@ -107,9 +106,7 @@ export function CostTool(props: {
 						</p>
 					) : (
 						<>
-							<div className="dt-section">
-								per node <span className="f">costliest first</span>
-							</div>
+							<div className="dt-section">per node</div>
 							<DevHead
 								columns={NODE_COLUMNS}
 								names={[
@@ -147,9 +144,7 @@ export function CostTool(props: {
 									{cost.notPriced} calls not priced
 								</p>
 							)}
-							<div className="dt-section">
-								per call <span className="f">in run order</span>
-							</div>
+							<div className="dt-section">per call</div>
 							<DevHead
 								columns={CALL_COLUMNS}
 								names={[
@@ -188,8 +183,7 @@ export function CostTool(props: {
 					)}
 					<div className="dt-foot">
 						{cost.calls} calls · {dollarsOf(cost.cost)} · {tokensOf(cost.input)}{" "}
-						in · {tokensOf(cost.output)} out · prices: the model's table, $/M
-						tokens
+						in · {tokensOf(cost.output)} out
 					</div>
 				</div>
 			)}

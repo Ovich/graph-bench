@@ -147,7 +147,6 @@ function ExperimentView(
 			name="experiments"
 			header={{
 				title: "Experiments",
-				sub: "question · mandate · rounds · verdicts",
 			}}
 			context={`exp:${experiment.id}${opened ? ` · v:${opened.variant}` : ""} · ${variants.size} variants · ${tries} tries · labs ${dollarsOf(experiment.spent)} of ${dollarsOf(experiment.budget)}`}
 			placeholder="filter replies"

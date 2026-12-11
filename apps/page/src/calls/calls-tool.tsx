@@ -98,7 +98,6 @@ export function CallsTool(props: {
 				testId="calls-frame"
 				header={{
 					title: "Calls",
-					sub: "model calls · tool calls · graph ↔ model / tools",
 				}}
 				context={`${address}/calls · ${traceRows.length} calls · ${modelCount} model · ${toolCount} tool${fromState ? " · from the run's state" : ""}`}
 				placeholder="filter calls: node, model, tool"

@@ -65,7 +65,6 @@ function Decision(props: {
 				data-component="experiment-decision"
 			>
 				<b>Baseline:</b> the recorded call, sent as it is.
-				<span className="xdby">the reference for every variant</span>
 			</p>
 		);
 	const match = props.experiment.calls.find(
