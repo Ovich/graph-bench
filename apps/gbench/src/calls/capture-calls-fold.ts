@@ -33,17 +33,32 @@ interface OpenCall {
 	chunks: Buffer[];
 }
 
+/** app-project#1261 §4: in an app project, a call without the server's run id is keyed by its invoke, else by its process and thread. */
+function runKeyOf(start: Fields, app: boolean) {
+	const runId = textOf(start.run_id);
+	if (runId || !app) return { runId };
+	const rootRunId = textOf(start.root_run_id);
+	if (rootRunId) return { runId: rootRunId };
+	const thread = textOf(start.thread_id) ?? "no-thread";
+	return {
+		runId: `${numberOf(start.pid) ?? 0}:${thread}`,
+		groupedByProcess: true,
+	};
+}
+
 function callOf(
 	open: OpenCall,
 	done: { at?: number; error?: string },
+	app: boolean,
 ): CapturedCallCreation {
 	const { start } = open;
 	const sentAt = numberOf(start.t) ?? 0;
 	return {
 		id: `${textOf(start.id)}@${sentAt}`,
-		runId: textOf(start.run_id),
+		...runKeyOf(start, app),
 		threadId: textOf(start.thread_id),
-		assistantId: textOf(start.assistant_id),
+		assistantId:
+			textOf(start.assistant_id) ?? (app ? textOf(start.graph_id) : undefined),
 		node: textOf(start.node),
 		checkpointNs: textOf(start.checkpoint_ns),
 		taskId: textOf(start.task_id),
@@ -68,6 +83,9 @@ function callOf(
 export class CaptureCallsFold {
 	private readonly open = new Map<string, OpenCall>();
 	private exited = false;
+
+	/** `app`: the file belongs to an app project (app-project#1261), its calls keyed without the server's run id. */
+	constructor(private readonly app = false) {}
 
 	/** A line of the file, parsed, at the byte its line begins; the call it completes, when it does. */
 	take(line: unknown, lineOffset: number): CapturedCallCreation | undefined {
@@ -105,10 +123,11 @@ export class CaptureCallsFold {
 				const call = id === undefined ? undefined : this.open.get(id);
 				if (id === undefined || !call) return undefined;
 				this.open.delete(id);
-				return callOf(call, {
-					at: numberOf(line.t),
-					error: textOf(line.error),
-				});
+				return callOf(
+					call,
+					{ at: numberOf(line.t), error: textOf(line.error) },
+					this.app,
+				);
 			}
 			case "status":
 				if (line.phase === "exit") this.exited = true;
@@ -128,7 +147,7 @@ export class CaptureCallsFold {
 	endedCalls(processIsGone: boolean): CapturedCallCreation[] {
 		if (!this.exited && !processIsGone) return [];
 		const incomplete = [...this.open.values()].map((call) =>
-			callOf(call, { error: CAPTURE_INCOMPLETE }),
+			callOf(call, { error: CAPTURE_INCOMPLETE }, this.app),
 		);
 		this.open.clear();
 		return incomplete;

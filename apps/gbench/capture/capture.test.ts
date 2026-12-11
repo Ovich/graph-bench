@@ -100,6 +100,28 @@ describe.each(hooks)("the %s hook", (hook) => {
 	);
 
 	test(
+		"keys an app's in-process invokes apart and passes graph_id (app-project#1261; the marker is a LangGraph internal: a failure after an upgrade means it moved)",
+		async () => {
+			const run = await runClient(hook, standIn.url, "invokes", 1);
+			expect(run.exitCode).toBe(0);
+			const starts = assembleCalls(capturedLines(run.captureDir)).map(
+				(call) => call.start as Record<string, unknown>,
+			);
+			const keyOf = (graph: string | undefined) =>
+				new Set(
+					starts
+						.filter((s) => (s.graph_id ?? undefined) === graph)
+						.map((s) => s.root_run_id),
+				);
+			expect(starts).toHaveLength(4);
+			expect(keyOf("g1").size).toBe(1);
+			expect(keyOf(undefined).size).toBe(1);
+			expect([...keyOf("g1")][0]).not.toEqual([...keyOf(undefined)][0]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
 		"does nothing under CI: no file is written",
 		async () => {
 			const run = await runClient(hook, standIn.url, "sequential", 1, {

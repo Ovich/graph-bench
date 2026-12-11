@@ -27,6 +27,8 @@ Every line carries `type`, `t` (epoch ms, number) and `pid`. Bytes are base64 (`
 
 On `start`, from LangGraph's own run context, each present only when the call ran inside a node: `thread_id`, `run_id`, `assistant_id`, `node`, `checkpoint_ns`, `task_id`, `step` (number). A call outside LangGraph has none of them.
 
+Two more for an app's in-process graphs (app-project#1261), where no Agent Server sets `run_id` or `assistant_id`: `root_run_id`, one uuid per invoke, from the object LangGraph shares across an invoke's tasks (JS `configurable.__pregel_abort_signals.externalAbortSignal`, Python `configurable.__pregel_runtime.control`; internals, so absent when LangGraph moves them); `graph_id`, the app's `metadata.graph_id` when it passes one.
+
 ### Headers
 
 `request_headers` and `response_headers` are objects of lower-cased name to value. Only the allowlist keeps its value: `content-type`, `content-length`, `accept`, `accept-encoding`, `anthropic-version`, `anthropic-beta`, `user-agent`, `x-stainless-*`, and on a response also `content-encoding`, `request-id`. Every other header keeps its name and has the value `[redacted]` (so `x-api-key` and `authorization` never carry a secret). A response's `set-cookie` is dropped.

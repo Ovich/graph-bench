@@ -424,7 +424,7 @@ function projectOf(folder: string): DoctorProject | null {
 function projectLines(project: DoctorProject | null): string[] {
 	if (!project)
 		return [
-			"project: no langgraph.json in this folder or above it (up to the git root)",
+			"project: app (no langgraph.json): its own process's graph calls are captured, see gbench capture",
 		];
 	return [
 		`project: ${project.configFile} (${project.language}), graphs ${project.graphs.join(", ") || "none"}`,

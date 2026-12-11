@@ -1,6 +1,6 @@
 """A model-call client for the Python hook's tests: python python_client.py <url> <mode> <count>
 
-mode: sequential | parallel | tagged | urllib | dir-removed | no-graph. Every mode but no-graph calls inside a LangGraph
+mode: sequential | parallel | tagged | urllib | dir-removed | no-graph | invokes (two in-process invokes, no server). Every mode but no-graph calls inside a LangGraph
 run's context, as a graph's node does (langgraph.config answers its config); no-graph calls outside any. Prints one JSON
 line: the response bytes' lengths, or the failing call.
 """
@@ -67,7 +67,17 @@ if mode != "no-graph":
     sys.modules["langgraph.config"] = fake_module
 
 received = []
-if mode == "parallel":
+if mode == "invokes":
+    # an app's in-process invokes (app-project#1261): no run_id; one runtime control object per invoke, as langgraph 1.2.25 has
+    class Control:
+        pass
+
+    for graph_id in ("g1", None):
+        runtime = types.SimpleNamespace(control=Control())
+        for node in ("a", "b"):
+            config = {"configurable": {"__pregel_runtime": runtime}, "metadata": {"langgraph_node": node, "graph_id": graph_id}}
+            received += sequential_calls()
+elif mode == "parallel":
     received = asyncio.run(parallel_calls())
 elif mode == "urllib":
     urllib.request.urlopen(urllib.request.Request(f"{base_url}/v1/messages", data=request_body_of(1), headers={"content-type": "application/json"})).read()

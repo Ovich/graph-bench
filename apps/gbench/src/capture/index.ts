@@ -5,6 +5,7 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { Project, type ProjectConfig } from "../project";
 import { Records } from "../records";
+import { appCaptureAnswer } from "./app-capture";
 import {
 	type CapturePlan,
 	isCaptureNamed,
@@ -340,12 +341,8 @@ export const Capture = {
 				["gbench capture --retention 7"],
 			);
 		const config = Project.find(request.folder);
-		if (!config)
-			return refusal(
-				request,
-				"no langgraph.json in this folder or above it (up to the git root): run gbench capture in your LangGraph project",
-				["gbench doctor"],
-			);
+		// app-project#1261: no langgraph.json, the app's own process is captured
+		if (!config) return appCaptureAnswer({ ...request, mode }, services);
 		const dryRun = request.flags["dry-run"] === true;
 		const sources = sourcesFor(request.folder, services);
 		const retention = retentionLines(sources.captureFolder, days, dryRun);
