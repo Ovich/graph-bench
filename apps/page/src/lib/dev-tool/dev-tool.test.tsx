@@ -9,7 +9,6 @@ test("a tool's title line and bar carry <name>-header and <name>-bar, and no CLI
 			name="cost"
 			header={{
 				title: "Cost",
-				sub: "per node",
 			}}
 			context="a/r1 · 3 calls"
 			placeholder="filter nodes and calls"

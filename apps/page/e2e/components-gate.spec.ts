@@ -99,10 +99,8 @@ const PLACES = {
 		"cache-tool",
 		"cache-stats",
 		"cache-node-filter",
-		"cache-legend",
-		"cache-calls",
-		"cache-request-bar",
-		"cache-timeline",
+		"cache-chart",
+		"cache-phase-bar",
 	],
 	experiments: [
 		"experiments-header",

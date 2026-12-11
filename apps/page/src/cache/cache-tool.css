@@ -1,134 +1,109 @@
-/* The Cache tool's own parts (one-design#D1): the request bars and their markers, the timeline's lanes; the frame and rows are the dev-tool's. */
-.cache-tool .chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin-top: 10px;
+/* The Cache tool's own parts (prototype `cache-chart`): the four figures, the run's time axis, each call's phase bar and its markers; the frame and rows are the dev-tool's. */
+.cache-stats {
+	gap: 4px 20px;
+	font-size: 11.5px;
 }
-.cache-tool .chips .tg {
-	margin-left: 0;
-	line-height: 1.4;
+.cache-stats span {
+	cursor: help;
 }
-.cache-tool .rules {
-	margin: 8px 0 0;
+.cache-stats b {
+	font: 500 12.5px var(--mono);
 }
-.cache-tool .note {
-	margin: 6px 0 0;
-}
-.cache-tool .legend-line .k.marker {
-	width: 1px;
+.cache-axis {
+	position: relative;
+	display: block;
 	height: 14px;
-	vertical-align: -3px;
-	background: var(--ink);
-	border-radius: 0;
+	border-left: 1px solid var(--line);
 }
-.cache-calls .rq {
-	min-width: 0;
-}
-.cache-calls .cause-cell {
-	min-width: 0;
-	overflow: hidden;
+.cache-axis span {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+	font: 10px var(--mono);
+	color: var(--mute);
 	white-space: nowrap;
-	text-overflow: ellipsis;
 }
-.cache-calls .tg {
-	margin-left: 0;
+.cache-axis span:first-child {
+	transform: none;
 }
-.cache-calls .cause {
-	margin-left: 4px;
-	font: 500 11px / 1 var(--sans);
+.cache-axis span:last-child {
+	transform: translateX(-100%);
+}
+.cache-lane {
+	position: relative;
+	display: block;
+	min-width: 0;
+	padding: 4px 0;
+}
+.cache-open {
+	font: inherit;
+	padding: 0;
+	border: 0;
+	background: none;
 	color: var(--mute);
-}
-.cache-calls .cause.o-written {
-	color: var(--written);
-}
-.cache-calls .cause.o-double-write {
-	color: var(--err);
-}
-.dt-go {
-	font: 11.5px var(--sans);
-	padding: 0 8px;
-	border: 1px solid var(--line2);
-	border-radius: 4px;
-	background: var(--card);
-	color: var(--mute);
+	text-align: left;
 	cursor: pointer;
 }
-.dt-go:hover,
-.dt-go[aria-pressed="true"] {
+.cache-open:hover,
+.cache-open[aria-pressed="true"] {
 	color: var(--ink);
-	background: var(--hov);
+	text-decoration: underline;
 }
 .dt-call {
 	border-bottom: 1px solid var(--line);
 	padding: 8px 12px 12px 44px;
 }
-.req {
-	display: flex;
-	height: 14px;
-	max-width: 100%;
-	margin: 4px 0;
-}
-.req i {
+/* The bar on the run's clock: prompt read (read · written · not cached), answering; the call's markers on top. */
+.phase-bar {
 	position: relative;
-	flex-basis: 0;
-	border-right: 2px solid var(--bg);
-}
-.req i:last-child {
-	border-right: 0;
-}
-/* A marker: a 1 px tick above and below the bar where the cached prefix ends (cost-cache#D5). */
-.req i.mark::before,
-.req i.mark::after {
-	content: "";
-	position: absolute;
-	right: -2px;
-	width: 1px;
-	height: 4px;
-	background: var(--ink);
-}
-.req i.mark::before {
-	top: -5px;
-}
-.req i.mark::after {
-	bottom: -5px;
-}
-.lane {
-	position: relative;
+	display: block;
 	height: 12px;
-	border-bottom: 1px solid var(--line);
+	background: repeating-linear-gradient(
+		90deg,
+		transparent 0 calc(25% - 1px),
+		color-mix(in srgb, var(--line) 80%, transparent) calc(25% - 1px) 25%
+	);
 }
-.lane span {
+.phase-bar > span {
 	position: absolute;
 	top: 0;
-	height: 12px;
+	bottom: 0;
+	display: flex;
+	min-width: 3px;
 	border-radius: 2px;
-	background: var(--plain);
+	overflow: hidden;
 }
-.lane.o-read span {
+.phase-bar b {
+	display: block;
+	height: 100%;
+	flex-basis: 0;
+}
+.phase-bar .pr {
+	display: flex;
+}
+.phase-bar .rd {
 	background: var(--read);
 }
-.lane.o-written span {
+.phase-bar .wr {
 	background: var(--written);
 }
-.lane.o-double-write span,
-.lane.o-failed span {
+.phase-bar .pl {
+	background: color-mix(in srgb, var(--mute) 45%, transparent);
+}
+.phase-bar .an {
+	background: color-mix(in srgb, var(--acc) 55%, transparent);
+}
+.phase-bar.o-failed .pr,
+.phase-bar.o-double-write .wr {
 	background: var(--err);
 }
-.lane .s-prompt-read {
-	opacity: 0.35;
-}
-.lane .s-thinking {
-	opacity: 0.65;
-}
-.k.s-prompt-read {
-	background: var(--mute);
-	opacity: 0.35;
-}
-.k.s-thinking {
-	background: var(--mute);
-	opacity: 0.65;
-}
-.k.s-answering {
-	background: var(--mute);
+.phase-bar .mk {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	height: auto;
+	background: var(--ink);
+	z-index: 1;
+	cursor: help;
 }

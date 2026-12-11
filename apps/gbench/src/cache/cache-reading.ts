@@ -12,13 +12,14 @@ import {
 	type RuleBroken,
 	type Timing,
 } from "@graph-bench/contracts";
-import type { CallRecord, RunRow } from "../records";
+import { APP_STARTED_BY, type CallRecord, type RunRow } from "../records";
 import { DOUBLE_WRITE_FIX, LOOKBACK_BLOCKS, MARKERS_MAX } from "./consts";
 import { type ProjectCall, sharedBlocks } from "./project-calls";
 
 export interface CachePricer {
 	ofCall(call: CallRecord): CacheCall["cost"];
 	ofWrite(call: CallRecord): number | null;
+	effectOf(call: CallRecord): { saved: number; onWrites: number } | null;
 	minimumOf(call: CallRecord): number | null;
 }
 
@@ -206,7 +207,8 @@ export function cacheRunOf(
 	pricer: CachePricer,
 	node: string | undefined,
 ): CacheRun {
-	const followedLive = run.byBench;
+	// an app run is captured exactly by the hook, its requests whole like a run the bench starts
+	const followedLive = run.byBench || run.startedBy === APP_STARTED_BY;
 	const groups = doubleWriteGroupsOf(project);
 	const laterWriters = groups.flatMap((group) => group.slice(1));
 	const own = project.filter(
@@ -286,12 +288,18 @@ export function cacheRunOf(
 	const costs = calls.flatMap((call) =>
 		call.cost.cost === null ? [] : [call.cost.cost],
 	);
+	const effects = own.flatMap((entry) => {
+		const effect = pricer.effectOf(entry.call);
+		return effect ? [effect] : [];
+	});
 	return {
 		share: input > 0 ? read / input : null,
 		read,
 		written: sumOf(calls.map((call) => call.written ?? 0)),
 		plain: sumOf(calls.map((call) => call.plain ?? 0)),
 		cost: calls.length === 0 ? 0 : costs.length ? sumOf(costs) : null,
+		saved: effects.length ? sumOf(effects.map((e) => e.saved)) : null,
+		onWrites: effects.length ? sumOf(effects.map((e) => e.onWrites)) : null,
 		followedLive,
 		calls,
 		doubleWrites,

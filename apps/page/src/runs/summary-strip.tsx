@@ -51,6 +51,8 @@ export function SummaryStrip(props: {
 	failedCalls?: number;
 	/** The channels the run changed, from its State reading; absent while it is read. */
 	channelsChanged?: string[];
+	/** Cache shows the read share in its own figures (prototype `cache-stats`): the strip leaves it out there. */
+	withoutCacheShare?: boolean;
 }) {
 	const { run } = props;
 	const stopFlag = stopFlagWordsOf(run);
@@ -148,17 +150,19 @@ export function SummaryStrip(props: {
 					)}
 				</b>
 			</span>
-			<span>
-				<i>cache read</i>
-				<b
-					data-testid="run-cache-share"
-					title="cache read ÷ all input tokens (input_tokens, read and written included), over the run's model calls"
-				>
-					{run.readShare === null || run.readShare === undefined
-						? "—"
-						: `${percentOf(run.readShare)} read`}
-				</b>
-			</span>
+			{!props.withoutCacheShare && (
+				<span>
+					<i>cache read</i>
+					<b
+						data-testid="run-cache-share"
+						title="cache read ÷ all input tokens (input_tokens, read and written included), over the run's model calls"
+					>
+						{run.readShare === null || run.readShare === undefined
+							? "—"
+							: `${percentOf(run.readShare)} read`}
+					</b>
+				</span>
+			)}
 			<span>
 				<i>channels changed</i>
 				<b data-testid="run-channels" title={props.channelsChanged?.join(", ")}>

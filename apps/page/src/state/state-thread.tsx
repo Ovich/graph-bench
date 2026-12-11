@@ -82,10 +82,7 @@ export function ThreadMode(props: {
 	return (
 		<div className="st-pane" data-testid="state-thread">
 			<div className="st-dh">
-				runs{" "}
-				<span className="f">
-					thread {view.threadId} · Enter opens a run in changes
-				</span>
+				runs <span className="f">thread {view.threadId}</span>
 			</div>
 			<div className="st-dhd tl">
 				<span>run</span>
@@ -136,7 +133,6 @@ export function ThreadMode(props: {
 						<option key={each}>{each}</option>
 					))}
 				</select>
-				<span className="f">every write of the channel on this thread</span>
 			</div>
 			{channel && (
 				<ChannelLog

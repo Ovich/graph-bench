@@ -8,6 +8,7 @@ import {
 	callCostOf,
 	runCostOf,
 	usageCostOf,
+	cacheEffectOf,
 	writeCostOf,
 } from "./call-pricing";
 import { PROJECT_PRICES_FILE } from "./consts";
@@ -65,6 +66,8 @@ function pricer(context: CostContext) {
 		ofCall: (call: CallRecord): CallCost => callCostOf(read, call),
 		/** Its cache write alone, priced as written. */
 		ofWrite: (call: CallRecord): number | null => writeCostOf(read, call),
+		/** What the cache saved and the write premium paid, priced as the call. */
+		effectOf: (call: CallRecord) => cacheEffectOf(read, call),
 		/** The model's least cacheable prompt, when the table states it. */
 		minimumOf: (call: CallRecord): number | null =>
 			read.rowOf(call.model)?.cache_min_tokens ?? null,

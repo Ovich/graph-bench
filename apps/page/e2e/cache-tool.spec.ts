@@ -48,9 +48,9 @@ test("research_js run twice: the first names its double write, the second's call
 		await expect(page.getByTestId("cache-call")).toHaveCount(4, {
 			timeout: 15_000,
 		});
-		await expect(page.getByTestId("double-write")).toContainText(
-			"tokens written twice",
-		);
+		await expect(
+			page.locator('[data-outcome="double write"] [data-testid="phase-bar"]'),
+		).toHaveAttribute("title", /double write with/);
 		await expect(
 			page.locator('[data-testid="cache-call"][data-outcome="double write"]'),
 		).toHaveCount(1);
@@ -59,15 +59,14 @@ test("research_js run twice: the first names its double write, the second's call
 		await expect(
 			page.locator('[data-testid="cache-call"][data-outcome="read"]'),
 		).toHaveCount(4, { timeout: 15_000 });
-		await expect(page.getByTestId("double-write")).toHaveCount(0);
-		await expect(page.getByTestId("cache-share")).not.toHaveText("0%");
+		await expect(page.getByTestId("cache-read")).not.toHaveText("0%");
 
-		// A row opens its data in the json-viewer; "call ›" opens the call itself under it.
+		// A row opens its data in the json-viewer; its number opens the call itself under it.
 		const row = (number: string) =>
 			page.locator(`[data-testid="cache-call"][data-call="${number}"]`);
 		await row("0001").click();
 		await expect(row("0001")).toHaveAttribute("aria-expanded", "true");
-		await row("0001").getByRole("button", { name: "call ›" }).click();
+		await row("0001").getByRole("button", { name: "0001" }).click();
 		await expect(page.getByTestId("call-view")).toBeVisible();
 
 		// By the keyboard (one-design#D1): the arrows move over the rows, Enter opens one, Escape closes it.

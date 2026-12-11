@@ -49,6 +49,7 @@ export function GraphScreen(props: {
 			run={shownRun}
 			failedCalls={failedCalls}
 			channelsChanged={channelsChanged}
+			withoutCacheShare={tool === "cache"}
 		/>
 	) : (
 		runReading && <SummaryStripSkeleton />

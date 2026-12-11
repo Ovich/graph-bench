@@ -116,10 +116,7 @@ export function ChangesMode(props: {
 					<b>
 						{run.ranked.length} of {view.channels.length || run.ranked.length}{" "}
 						channels changed
-					</b>{" "}
-					<span className="ch-faint">
-						output and model-read channels first, then input, then the rest
-					</span>
+					</b>
 				</div>
 				{run.ranked.length === 0 && (
 					<div className="ch-faint ch-none">this run changed no channel</div>

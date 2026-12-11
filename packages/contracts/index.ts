@@ -903,6 +903,10 @@ export interface CacheRun {
 	plain: number;
 	/** The calls shown's cost in dollars, the meter's (D34); null when none is priced. */
 	cost: number | null;
+	/** What cache reads saved against the full input price, in dollars; null when none is priced. */
+	saved: number | null;
+	/** The write premium paid over the input price, in dollars; null when none is priced. */
+	onWrites: number | null;
 	/** False for an outside run: "not followed live: no markers, no cause, no timeline". */
 	followedLive: boolean;
 	calls: CacheCall[];

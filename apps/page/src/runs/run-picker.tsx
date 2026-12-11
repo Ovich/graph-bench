@@ -214,12 +214,7 @@ export function RunPicker(props: {
 						data-component="recording-selector"
 						data-testid="recording-selector"
 					>
-						<div className="recst">
-							recordings{" "}
-							<span className="f">
-								newest first · Stop then Record starts a new one
-							</span>
-						</div>
+						<div className="recst">recordings</div>
 						{recordings === undefined && <div className="f rrempty">…</div>}
 						{recordings?.map((each) => (
 							<button
@@ -249,12 +244,7 @@ export function RunPicker(props: {
 						data-component="recording-runs"
 						data-testid="recording-runs"
 					>
-						<div className="recst">
-							runs in {recording?.name ?? "…"}{" "}
-							<span className="f">
-								by graph, then thread · only the picked run is read
-							</span>
-						</div>
+						<div className="recst">runs in {recording?.name ?? "…"}</div>
 						{listed.runs === undefined ? (
 							<div className="f rrempty">…</div>
 						) : listed.runs.length === 0 ? (

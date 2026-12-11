@@ -17,7 +17,7 @@ export function DevTool(props: {
 	/** The tool's name in the product: `graph`, `cost`: `<name>-header` and `<name>-bar` are its components. */
 	name: string;
 	/** The title line; none for a tool whose bar is its head (State). */
-	header?: { title: string; sub: string };
+	header?: { title: string };
 	/** Before the address in the bar: State's mode switch. */
 	lead?: ReactNode;
 	/** The address and counts of what is shown. */
@@ -131,7 +131,6 @@ export function DevTool(props: {
 			{props.header && (
 				<div className="dt-title" data-component={`${props.name}-header`}>
 					<b>{props.header.title}</b>
-					<span className="f">{props.header.sub}</span>
 					<span className="dt-grow" />
 				</div>
 			)}

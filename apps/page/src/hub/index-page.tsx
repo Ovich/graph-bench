@@ -120,9 +120,7 @@ export function IndexPage() {
 		<div className="hubidx" data-component="hub-index">
 			<header className="hubh" data-component="hub-header">
 				<b>graph-bench</b>
-				<span className="f">
-					{location.host} · every project on this machine
-				</span>
+				<span className="f">{location.host}</span>
 				<span className="hubsp" />
 				<button
 					type="button"

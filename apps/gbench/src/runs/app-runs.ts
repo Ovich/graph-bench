@@ -2,7 +2,11 @@
 // and ended at its last; created as ended, so the server watch never observes or rejoins one.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { CapturedCallCreation, Records } from "../records";
+import {
+	APP_STARTED_BY,
+	type CapturedCallCreation,
+	type Records,
+} from "../records";
 import { RUNS_SCAN_MAX } from "./consts";
 import { commitOf } from "./run-labels";
 import { nextRunName } from "./run-names";
@@ -46,7 +50,7 @@ export function keepAppRun(
 		name: nextRunName(names),
 		threadId: call.threadId ?? "",
 		runId: call.runId,
-		startedBy: "app",
+		startedBy: APP_STARTED_BY,
 		byBench: false,
 		worktree: folder,
 		commit: commitOf(folder),

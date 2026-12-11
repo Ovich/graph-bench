@@ -200,10 +200,7 @@ function StepPanel(props: { step: StateViewStep }) {
 					</tr>
 				</tbody>
 			</table>
-			<h4>
-				task results{" "}
-				<span className="f">each task that wrote this checkpoint</span>
-			</h4>
+			<h4>task results</h4>
 			{step.tasks.length ? (
 				step.tasks.map((task) => (
 					<div className="st-tr" key={task.taskId}>
