@@ -188,7 +188,8 @@ const verbTable: VerbEntry[] = [
 			"  <graph_id>/<run> [--checkpoints] [--read <path,…>]   a run's nodes per namespace, its interrupt or error; its checkpoints; values at paths",
 			"  '@interrupted'   the threads waiting on a resume",
 			"  --max <tokens>   cap the output at a line boundary, saying what was left",
-			"  <graph_id>/<run>/<call>[:<block>] [--read <path,…>]   a model call (0001…): header, parameters, context, response; one block of it",
+			"  <graph_id>/<run>/<call>[:<block>] [--read <path,…>] [--full]   a model call (0001…): header, parameters, context, response (whole; the request cut, --full keeps it whole); one block of it",
+			"  <graph_id>/<run>/<call>:response | :system   the answer's text, the system prompt, whole",
 			"  <graph_id>/<run>/<call> --context-diff [--against run]   its messages against the previous call of its node (or run, else the thread's turn before)",
 			"  <graph_id>/<run> --state [--all] [--node <name>] [--steps]   the channels the run changed, ranked: output or read by a model call, then input, the rest folded as other (--all lists them); then one line per step, those that wrote nothing folded (--steps unfolds); a node's input and result",
 			"  <graph_id>/<run|thread:<id>> --changed <path> [--since turn:<n>]   every step that changed a path, its writer, the change shaped by its values: appended, keyed table, text by sentence, keys, old → new",
@@ -394,6 +395,15 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "rates",
 	},
 	{
+		verb: "find",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			'gbench find "<text>" [--in <recording> | <graph_id>/<run>]   the calls whose answer holds the text, else whose request does; the newest recording by default',
+		].join("\n"),
+		flags: { in: "text" },
+		answeredBy: "find",
+	},
+	{
 		verb: "projects",
 		exits: [EXIT.done],
 		usage:
@@ -563,22 +573,22 @@ export function parseCommand(
 	return { entry, args, flags };
 }
 
+/** One line per verb (trace#1264): its usage's first line; `<verb> --help` has the rest. */
 export function usageText(): string {
 	return [
-		"usage:",
+		"usage: gbench <verb> …   (gbench <verb> --help for its forms and flags; gbench show --help for addresses)",
 		...verbTable.map(
 			(entry) =>
-				`  ${entry.usage}${entry.sprint ? `   (sprint ${entry.sprint})` : ""}`,
+				`  ${entry.usage.split("\n")[0]}${entry.sprint ? `   (sprint ${entry.sprint})` : ""}`,
 		),
 		"  every verb takes --json [--pretty] and --help; --json is compact unless --pretty or a terminal",
-		ADDRESS_FORMS,
 		`exit codes: ${exitWords(Object.values(EXIT))}`,
 	].join("\n");
 }
 
-/** A verb's `--help`: its usage and the exit codes it gives (fixes#D6). */
+/** A verb's `--help`: its usage and the exit codes it gives (fixes#D6); show's also the address forms. */
 export function verbHelpText(entry: VerbEntry): string {
-	return `${entry.usage}\nexit codes: ${exitWords(entry.exits)}`;
+	return `${entry.usage}${entry.verb === "show" ? `\n${ADDRESS_FORMS}` : ""}\nexit codes: ${exitWords(entry.exits)}`;
 }
 
 function editDistance(left: string, right: string): number {

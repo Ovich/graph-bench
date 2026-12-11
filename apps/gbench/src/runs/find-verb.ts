@@ -1,0 +1,139 @@
+// `gbench find "<text>"` (trace#1264): the calls whose answer holds a sentence, else whose request does.
+import { EXIT } from "@graph-bench/contracts";
+import { Calls } from "../calls";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf, refused } from "../lib/verb-answers";
+import type { VerbContext, VerbHandler } from "../lib/verb-handler";
+import type { Records, RunRow } from "../records";
+import { folderRunsOf } from "./folder-runs";
+import { runOfAddress } from "./run-verbs";
+
+const HITS_SHOWN = 20;
+const EXCERPT_SIDE = 60;
+const RUNS_SEARCHED = 500;
+
+interface FindHit {
+	address: string;
+	at?: string;
+	node: string;
+	where: "answer" | "request";
+	block: string;
+	excerpt: string;
+}
+
+const flat = (text: string): string => text.replace(/\s+/g, " ");
+
+/** The match with its surroundings, on one line. */
+function excerptOf(text: string, at: number, length: number): string {
+	const from = Math.max(0, at - EXCERPT_SIDE);
+	const to = Math.min(text.length, at + length + EXCERPT_SIDE);
+	return `${from > 0 ? "…" : ""}${text.slice(from, to)}${to < text.length ? "…" : ""}`;
+}
+
+function hitsOf(
+	runs: RunRow[],
+	context: VerbContext<Records>,
+	wanted: string,
+): FindHit[] {
+	const hits: FindHit[] = [];
+	for (const run of runs)
+		for (const detail of Calls.details(context, run)) {
+			const where = (
+				blocks: typeof detail.response,
+				kind: FindHit["where"],
+			) => {
+				for (const block of [...blocks].reverse()) {
+					const text = flat(block.text);
+					const at = text.toLowerCase().indexOf(wanted);
+					if (at >= 0)
+						return {
+							address: detail.row.address ?? `${run.graphId}/${run.name}`,
+							...(detail.row.sentAt ? { at: detail.row.sentAt } : {}),
+							node: detail.row.node,
+							where: kind,
+							block: block.address,
+							excerpt: excerptOf(text, at, wanted.length),
+						};
+				}
+				return undefined;
+			};
+			const hit =
+				where(detail.response, "answer") ??
+				where([...detail.context], "request");
+			if (hit) hits.push(hit);
+		}
+	const answers = hits.filter((hit) => hit.where === "answer");
+	return answers.length ? answers : hits;
+}
+
+export const findVerb: VerbHandler<Records> = async (context, request) => {
+	const typed = request.args.join(" ").trim();
+	if (!typed)
+		return refused(
+			context,
+			"find",
+			'find needs the text to look for: gbench find "<text>"',
+			[gbenchLine("find", '"<text>"')],
+		);
+	Calls.captured.readNow(context.records, {
+		folder: context.records.project.captureFolder,
+	});
+	const scope =
+		typeof request.flags.in === "string" ? request.flags.in : undefined;
+	let runs: RunRow[];
+	let scopeName: string;
+	if (scope?.includes("/")) {
+		const folder = folderRunsOf(context);
+		const run = runOfAddress(folder, context, "find", scope);
+		if ("exit" in run) return run;
+		const row = folder.records.runs.get(run);
+		runs = row ? [row] : [];
+		scopeName = `${run.graphId}/${run.name}`;
+	} else {
+		const recording =
+			scope === undefined
+				? Math.max(
+						0,
+						...context.records.recordings.list().map((each) => each.id),
+					)
+				: Number(scope);
+		if (!Number.isInteger(recording) || recording <= 0)
+			return refused(
+				context,
+				"find",
+				scope === undefined
+					? "no recording yet"
+					: `--in takes a recording number or <graph_id>/<run>, not ${scope}`,
+				[gbenchLine("record")],
+			);
+		runs = context.records.runs
+			.listWithoutValues({ recording, limit: RUNS_SEARCHED })
+			.reverse();
+		scopeName = `rec ${recording}`;
+	}
+	const wanted = flat(typed).toLowerCase();
+	const hits = hitsOf(runs, context, wanted);
+	const where = hits[0]?.where ?? null;
+	const lines = hits.length
+		? [
+				`${hits.length} call${hits.length === 1 ? "" : "s"} in ${scopeName} hold${hits.length === 1 ? "s" : ""} "${typed}" in ${where === "answer" ? "the answer" : "the request"}`,
+				...hits
+					.slice(0, HITS_SHOWN)
+					.map(
+						(hit) =>
+							`  ${hit.address}  ${hit.at ? new Date(hit.at).toTimeString().slice(0, 8) : "--:--:--"}  ${hit.node}  ${hit.where === "answer" ? "in answer" : `in request · ${hit.block}`}  ${hit.excerpt}`,
+					),
+				...(hits.length > HITS_SHOWN
+					? [`  … and ${hits.length - HITS_SHOWN} more`]
+					: []),
+			]
+		: [`no call in ${scopeName} holds "${typed}"`];
+	return answerOf(
+		context,
+		"find",
+		lines.join("\n"),
+		hits[0] ? [gbenchLine("show", hits[0].address)] : [gbenchLine("record")],
+		EXIT.done,
+		{ text: typed, scope: scopeName, where, hits },
+	);
+};

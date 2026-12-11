@@ -11,6 +11,7 @@ import type {
 import { recordVerb } from "../recording";
 import type { Records } from "../records";
 import {
+	findVerb,
 	gradeVerb,
 	ratesVerb,
 	resumeVerb,
@@ -40,4 +41,5 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	record: recordVerb,
 	grade: gradeVerb,
 	rates: ratesVerb,
+	find: findVerb,
 };

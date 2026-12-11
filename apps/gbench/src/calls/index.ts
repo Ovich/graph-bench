@@ -63,6 +63,15 @@ function detail(
 	return held && read ? detailOf(held, read, facts) : null;
 }
 
+/** Every model call of a run, read once (trace#1264). */
+function details(context: CallsContext, run: CallsRun): CallDetail[] {
+	const held = context.records.runs.get(run);
+	if (!held) return [];
+	return readCallsOf(context.records, run)
+		.filter((each) => each.record.kind === "model")
+		.map((each) => detailOf(held, each));
+}
+
 function summary(
 	context: CallsContext,
 	run: CallsRun,
@@ -130,6 +139,7 @@ export const Calls = {
 	stats,
 	rows,
 	detail,
+	details,
 	/** A call's request blocks and its `cache_control` markers, in API order (cost-cache#D14). */
 	request: requestOf,
 };

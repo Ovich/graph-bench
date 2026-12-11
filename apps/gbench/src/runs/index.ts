@@ -8,6 +8,7 @@ import { addressedRunsOf } from "./addressed-runs";
 import { keepAppRun } from "./app-runs";
 import { folderRunsOf } from "./folder-runs";
 
+export { findVerb } from "./find-verb";
 export { gradeVerb } from "./grade-verb";
 export { ratesVerb } from "./rates-verb";
 export { showVerb } from "./run-show";
