@@ -63,6 +63,8 @@ export interface ShowOptions {
 	contextDiff?: ContextDiffAgainst;
 	/** What cache/ and cost/ found, handed in by the caller (cost-cache §3 *Composition*). */
 	facts?: RunFacts;
+	/** trace#1264: no block cut, the request's included. */
+	full?: boolean;
 }
 
 /** A `gbench show` line, its address quoted as sh and both PowerShells take it (calls#D19), else a hint (SECURITY.md). */
@@ -412,15 +414,19 @@ function callAnswer({
 		parametersLine(detail).length +
 		blocks.reduce((sum, block) => sum + blockHeader(block).length + 40, 0) +
 		FRAME_MARGIN_CHARS;
-	const share = Math.max(
-		MIN_BLOCK_CHARS,
-		Math.floor((budget - frame) / Math.max(1, blocks.length)),
-	);
+	// trace#1264: the answer is printed whole; the request's blocks share the budget (`--max`, else the default)
+	const requestBlocks = blocks.length - detail.response.length;
+	const share = options.full
+		? Number.POSITIVE_INFINITY
+		: Math.max(
+				MIN_BLOCK_CHARS,
+				Math.floor((budget - frame) / Math.max(1, requestBlocks)),
+			);
 	const cuts: string[] = [];
 	const notes = blockNotesOf(detail.context);
 	const prefixEnd = detail.cachedPrefixEnd;
-	const blockLines = (block: Block) => {
-		const left = block.text.length - share;
+	const blockLines = (block: Block, whole = false) => {
+		const left = whole ? 0 : block.text.length - share;
 		if (left > 0) cuts.push(`${address}:${block.address}`);
 		return [
 			blockHeader(block) +
@@ -438,8 +444,8 @@ function callAnswer({
 					"context:",
 					...(detail.capture !== "exact" ? [REQUEST_NOT_CAPTURED] : []),
 					toolsLine(detail.tools),
-					...toolBlocks.flatMap(blockLines),
-					...detail.context.flatMap(blockLines),
+					...toolBlocks.flatMap((block) => blockLines(block)),
+					...detail.context.flatMap((block) => blockLines(block)),
 					...notes.lines,
 				];
 	const text = [
@@ -450,7 +456,7 @@ function callAnswer({
 		...contextLines,
 		"response:",
 		...(detail.response.length
-			? detail.response.flatMap(blockLines)
+			? detail.response.flatMap((block) => blockLines(block, true))
 			: [`  ${isLiveRow(call) ? "still answering" : "no answer"}`]),
 	].join("\n");
 	const nextCall = readCallsOf(context.records, run).find(
@@ -485,7 +491,15 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 		...detail.context,
 		...detail.response,
 	];
-	const block = blocks.find((each) => each.address === blockAddress);
+	const alias = aliasBlockOf(blockAddress, blocks);
+	const block = alias ?? blocks.find((each) => each.address === blockAddress);
+	if (!block && (blockAddress === "response" || blockAddress === "system"))
+		return refused(
+			context,
+			"show",
+			`${address} has no ${blockAddress === "response" ? "text answer" : "system prompt"}; its blocks: ${blocks.map((each) => each.address).join(", ") || "none"}`,
+			[showLineOf(address)],
+		);
 	if (!block)
 		return refused(
 			context,
@@ -494,7 +508,13 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 			[showLineOf(address)],
 		);
 	const budget =
-		(options.max ?? SHOW_CHARS_DEFAULT / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
+		// trace#1264: the answer whole, any of its blocks; `--full` any block
+		options.full ||
+		blockAddress === "response" ||
+		blockAddress.startsWith("response.") ||
+		(alias && options.max === undefined)
+			? Number.POSITIVE_INFINITY
+			: (options.max ?? SHOW_CHARS_DEFAULT / CHARS_PER_TOKEN) * CHARS_PER_TOKEN;
 	// T8: the block's text up to the cap, its header, cut line and address left room under it
 	const room = Math.max(
 		MIN_BLOCK_CHARS,
@@ -538,6 +558,23 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 		},
 		`${address}:${blockAddress}`,
 	);
+}
+
+/** `:response` the answer's text blocks, `:system` the system prompt's, joined as one block (trace#1264). */
+function aliasBlockOf(name: string, blocks: Block[]): Block | undefined {
+	const parts =
+		name === "response"
+			? blocks.filter(
+					(each) =>
+						each.address.startsWith("response.") && each.type === "text",
+				)
+			: name === "system"
+				? blocks.filter((each) => each.address.startsWith("system"))
+				: [];
+	const first = parts[0];
+	if (!first) return undefined;
+	const text = parts.map((each) => each.text).join("\n\n");
+	return { ...first, address: name, chars: text.length, text };
 }
 
 /** `show <graph>/<run>/<call>[:<block>]` on a run the records hold, given what follows the run. */
