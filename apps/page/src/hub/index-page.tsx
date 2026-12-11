@@ -232,7 +232,10 @@ function ProjectRow(props: {
 						</a>
 						{entry.port !== null && (
 							<div className="f">
-								localhost:{entry.port}/{entry.kind ? ` · ${entry.kind}` : ""}
+								localhost:{entry.port}/
+								{entry.kind && (
+									<span data-component="project-kind">{` · ${entry.kind}`}</span>
+								)}
 							</div>
 						)}
 					</>

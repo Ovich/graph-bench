@@ -46,6 +46,14 @@ function runKeyOf(start: Fields, app: boolean) {
 	};
 }
 
+/** A node of a graph invoked inside another's node reads `soft-skills › rate`: its calls stay in the outer run. */
+function nestedNodeOf(start: Fields): string | undefined {
+	const node = textOf(start.node);
+	const graph = textOf(start.graph_id);
+	const root = textOf(start.root_graph_id);
+	return node && graph && root && graph !== root ? `${graph} › ${node}` : node;
+}
+
 function callOf(
 	open: OpenCall,
 	done: { at?: number; error?: string },
@@ -58,8 +66,11 @@ function callOf(
 		...runKeyOf(start, app),
 		threadId: textOf(start.thread_id),
 		assistantId:
-			textOf(start.assistant_id) ?? (app ? textOf(start.graph_id) : undefined),
-		node: textOf(start.node),
+			textOf(start.assistant_id) ??
+			(app
+				? (textOf(start.root_graph_id) ?? textOf(start.graph_id))
+				: undefined),
+		node: app ? nestedNodeOf(start) : textOf(start.node),
 		checkpointNs: textOf(start.checkpoint_ns),
 		taskId: textOf(start.task_id),
 		step: numberOf(start.step),

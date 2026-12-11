@@ -179,11 +179,11 @@ function recordingRunsAnswer(context: InstanceContext, id: number): VerbAnswer {
 		const ofGraph = runs.filter((run) => run.graphId === graphId).reverse();
 		for (const threadId of [...new Set(ofGraph.map((run) => run.threadId))])
 			lines.push(
-				`    thread ${threadId.slice(0, 8)}: ${ofGraph
+				`    ${threadId ? `thread ${threadId.slice(0, 8)}` : "no thread"}: ${ofGraph
 					.filter((run) => run.threadId === threadId)
 					.map(
 						(run) =>
-							`${run.name}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""} ${run.status} ${run.calls} calls`,
+							`${run.name}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${run.firstNode ? ` [${run.firstNode}]` : ""} ${run.status} ${run.calls} calls`,
 					)
 					.join(" · ")}`,
 			);

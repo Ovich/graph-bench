@@ -78,8 +78,14 @@ function callPartOf(part: string): { call: string; block?: string } {
 	return { call: part.slice(0, colon), block: part.slice(colon + 1) };
 }
 
-const clockOf = (iso: string | undefined): string =>
-	iso ? (iso.split("T")[1]?.slice(0, 8) ?? "—") : "—";
+/** A call's local time of day, as `record` and the page show times. */
+const clockOf = (iso: string | undefined): string => {
+	const time = iso ? new Date(iso) : undefined;
+	if (!time || Number.isNaN(time.getTime())) return "—";
+	return [time.getHours(), time.getMinutes(), time.getSeconds()]
+		.map((part) => String(part).padStart(2, "0"))
+		.join(":");
+};
 const msOf = (ms: number | undefined): string =>
 	ms === undefined ? "—" : `${ms} ms`;
 const tokensOf = (n: number | undefined): string =>
@@ -135,6 +141,14 @@ function outsideNote(
 	run: RunRow,
 	rows: CallRow[],
 ): { lines: string[]; next: string[] } {
+	// app-project#1261: an app run's calls are captured whole, and no server can run it again
+	if (run.startedBy === "app")
+		return {
+			lines: [
+				"started by the app · calls captured exactly: requests, answers and timing",
+			],
+			next: [],
+		};
 	const from = callsFromOf(run);
 	if (from === "stream") return { lines: [], next: [] };
 	if (from === "pending")
