@@ -30,14 +30,14 @@ for (const example of servedExamples) {
 				coldTopicInput(`us2 ${example.lang}`),
 			);
 			const ran = await session.gbench("run", graph, "--input-file", input);
-			expect(ran.out).toMatch(/calls: .*· cost \$/);
+			expect(ran.out).toMatch(/calls: .*\| cost \$/);
 			const run = runAddressOf(ran.out);
 
 			const cost = await session.gbench("show", `${run}`, "--cost");
 			expect(cost.code).toBe(0);
 			const [headline, ...rest] = cost.out.split(/\r?\n/);
 			expect(headline).toMatch(
-				/^cost \$\S+ · 4 calls · in \S+ · out \S+ · \d+% of input read from the cache/,
+				/^cost \$\S+ \| 4 calls \| in \S+ \| out \S+ \| \d+% of input read from the cache/,
 			);
 			const nodeCosts = rest
 				.filter((line) => /^\s*\S+\s+\d+\s+\$/.test(line))

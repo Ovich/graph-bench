@@ -47,6 +47,7 @@ export function gbenchSession() {
 		...process.env,
 		HOME: home,
 		USERPROFILE: home,
+		GBENCH_HOME: join(home, ".graph-bench"),
 		GBENCH_NO_HUB: "1",
 		NO_COLOR: "1",
 		COLUMNS: "200",
@@ -95,9 +96,9 @@ export function gbenchSession() {
 export const runAddressOf = (out: string): string | undefined =>
 	out.match(/^(\w+\/[\w-]+)\s{2}/m)?.[1];
 
-/** The calls part of `show <run>`: each row's number (`0001`) or `—` for a tool or a custom row, and its line. */
+/** The calls part of `show <run>`: each row's number (`0001`) or `-` for a tool or a custom row (piped output uses ASCII marks, PR #48), and its line. */
 export const callRowsOf = (out: string) =>
-	[...out.matchAll(/^ {2}(\d{4}|—)\s+(.*)$/gm)].map(([, number, line]) => ({
+	[...out.matchAll(/^ {2}(\d{4}|-)\s+(.*)$/gm)].map(([, number, line]) => ({
 		number,
 		line: line ?? "",
 	}));
