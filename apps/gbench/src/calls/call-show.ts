@@ -3,14 +3,12 @@ import {
 	type Block,
 	type CallDetail,
 	type CallRow,
-	type CallTools,
 	callNumberOf,
 	EXIT,
 	isFailedModelCall,
 	isLiveRow,
 	isModelCall,
 	REQUEST_NOT_CAPTURED,
-	TOOLS_FROM_TOOL_USE,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
@@ -30,6 +28,15 @@ import {
 } from "../records";
 import type { CallsContext } from "./call-fold";
 import {
+	blockHeader,
+	callJsonOf,
+	indented,
+	parametersLine,
+	readAt,
+	toolBlocksOf,
+	toolsLine,
+} from "./call-parts";
+import {
 	callCountsOf,
 	callsFromOf,
 	detailOf,
@@ -41,7 +48,6 @@ import {
 	CHARS_PER_TOKEN,
 	FRAME_MARGIN_CHARS,
 	MIN_BLOCK_CHARS,
-	NOT_IN_STREAM,
 	PREVIEW_CHARS,
 	SHOW_CHARS_DEFAULT,
 } from "./consts";
@@ -257,47 +263,6 @@ export function runCallsPart(
 }
 
 /** A block's text under its header, every line indented. */
-const indented = (text: string): string =>
-	text
-		.split("\n")
-		.map((line) => `    ${line}`)
-		.join("\n");
-
-function blockHeader(block: Block): string {
-	const label = block.address.startsWith("tools[") ? "tools" : block.role;
-	return `  ${block.address}  ${label}  ${block.type}  ${block.chars} chars${block.cacheControl ? "  ▲ cache_control" : ""}`;
-}
-
-/** The tools a call could use (large-state#D7): their definitions' names, or the names `tool_use` asked for. */
-function toolsLine(tools: CallTools): string {
-	if (tools.from === "request")
-		return tools.definitions.length
-			? `  tools: ${tools.definitions.length} defined in the request`
-			: "  tools: none in the request";
-	return `  ${TOOLS_FROM_TOOL_USE}: ${tools.names.length ? tools.names.join(", ") : "none"}`;
-}
-
-function parametersLine(detail: CallDetail): string {
-	const p = detail.parameters;
-	return [
-		"parameters:",
-		`model ${p.model ?? "not in state"}`,
-		...(p.provider ? [`provider ${p.provider}`] : []),
-		`max_tokens ${p.maxTokens ?? "—"}`,
-		`temperature ${p.temperature ?? "—"}`,
-		...(detail.capture !== "exact"
-			? [`· not in the stream: ${NOT_IN_STREAM.join(", ")}`]
-			: [
-					`tool_choice ${p.toolChoice === undefined ? "—" : JSON.stringify(p.toolChoice)}`,
-					`thinking ${p.thinking === undefined ? "—" : JSON.stringify(p.thinking)}`,
-					`effort ${p.effort ?? "—"}`,
-					...Object.entries(p.otherParams ?? {}).map(
-						([key, value]) => `${key} ${JSON.stringify(value)}`,
-					),
-				]),
-	].join("  ");
-}
-
 function headerLine(
 	address: string,
 	detail: CallDetail,
@@ -341,26 +306,6 @@ function capturedLine(detail: CallDetail): string[] {
 	];
 }
 
-/** The request's tools as blocks to show, cut and read like any block (`tools[0]`); the API's order puts them first. */
-function toolBlocksOf(tools: CallTools): Block[] {
-	if (tools.from !== "request") return [];
-	return tools.definitions.map((definition, index) => {
-		const text = JSON.stringify(definition, null, 2);
-		const marked =
-			typeof definition === "object" &&
-			definition !== null &&
-			"cache_control" in definition;
-		return {
-			address: `tools[${index}]`,
-			role: "system" as const,
-			type: "json" as const,
-			chars: text.length,
-			cacheControl: marked,
-			text,
-		};
-	});
-}
-
 /** cost-cache#D18: `cache read <r>`, `cache written <w>` with its split, `cost $<x>` or its why; absent without facts. */
 function cacheAndCostOf(
 	detail: CallDetail,
@@ -385,35 +330,6 @@ function cacheAndCostOf(
 			? ["output from the provider's usage"]
 			: []),
 	];
-}
-
-/** The call's JSON that `--read` masks (calls#D19). */
-function callJsonOf(detail: CallDetail): Record<string, unknown> {
-	return {
-		row: detail.row,
-		capture: detail.capture,
-		captured: detail.captured ?? null,
-		tools: detail.tools,
-		parameters: detail.parameters,
-		timing: detail.timing,
-		context: detail.context,
-		response: detail.response,
-		stopReason: detail.stopReason ?? null,
-		usage: {
-			usage_metadata: detail.usage ?? null,
-			"response_metadata.usage": detail.responseUsage ?? null,
-		},
-	};
-}
-
-function readAt(value: unknown, path: string): unknown {
-	const keys = path.match(/[^.[\]]+/g) ?? [];
-	return keys.reduce<unknown>((at, key) => {
-		if (Array.isArray(at)) return at[Number(key)];
-		if (at && typeof at === "object")
-			return (at as Record<string, unknown>)[key];
-		return undefined;
-	}, value);
 }
 
 interface ShownCall {
