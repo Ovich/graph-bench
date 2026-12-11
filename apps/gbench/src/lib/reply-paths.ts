@@ -90,7 +90,7 @@ export function structuredOf(value: unknown): unknown {
 }
 
 /** The blocks sent empty: a text with no text, a JSON value `null` or `{}` (exp-reading#1249). */
-export const emptyBlocksOf = (
+const emptyBlocksOf = (
 	blocks: { address: string; type: string; text: string }[],
 ): string[] =>
 	blocks
@@ -100,3 +100,50 @@ export const emptyBlocksOf = (
 				: block.type === "text" && block.text === "",
 		)
 		.map((block) => block.address);
+
+/** A value a template printed in place of its content: `null`, `undefined`, `None`, `NaN` or `[object Object]`,
+ * alone on its line or set off by punctuation on both sides (`>>> null <<<`, `key: null`), never inside prose. */
+const UNRENDERED =
+	/(?:^|[^\w\s])\s*(null|undefined|None|NaN|\[object Object\])\s*(?=[^\w\s]|$)/;
+
+export const unrenderedOf = (
+	blocks: { address: string; type: string; text: string }[],
+): { address: string; value: string; line: number }[] =>
+	blocks.flatMap((block) =>
+		block.type !== "text"
+			? []
+			: block.text.split("\n").flatMap((text, index) => {
+					const found = UNRENDERED.exec(text)?.[1];
+					return found
+						? [{ address: block.address, value: found, line: index + 1 }]
+						: [];
+				}),
+	);
+
+/** A call's block notes (exp-reading#1249): its empty blocks and unrendered values, their lines, the header count. */
+export function blockNotesOf(
+	blocks: { address: string; type: string; text: string }[],
+) {
+	const emptyBlocks = emptyBlocksOf(blocks);
+	const unrendered = unrenderedOf(blocks);
+	const count = new Set([
+		...emptyBlocks,
+		...unrendered.map((each) => each.address),
+	]).size;
+	return {
+		emptyBlocks,
+		unrendered,
+		header: count
+			? [
+					`${count} block${count === 1 ? "" : "s"} with an empty or unrendered value`,
+				]
+			: [],
+		lines: [
+			...emptyBlocks.map((block) => `block ${block} is empty`),
+			...unrendered.map(
+				(each) =>
+					`block ${each.address}: unrendered value \`${each.value}\` (line ${each.line})`,
+			),
+		],
+	};
+}

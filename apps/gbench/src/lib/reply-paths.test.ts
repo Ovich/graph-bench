@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { replyMissNote, replyValueAt } from "./reply-paths";
+import { replyMissNote, replyValueAt, unrenderedOf } from "./reply-paths";
 
 const thinkingFirst = {
 	response: {
@@ -61,4 +61,29 @@ test("a path a try cannot have says so; a missing response field names what the 
 	expect(replyMissNote(thinkingFirst, "response.stop_reason")).toBe(
 		"the response holds content",
 	);
+});
+
+const textBlock = (text: string) => [
+	{ address: "messages[0].content[4]", type: "text", text },
+];
+
+test("an unrendered value between delimiters is flagged, with its line", () => {
+	expect(
+		unrenderedOf(
+			textBlock("intro\n<<<THE SECTION NOW>>> null <<<END THE SECTION NOW>>>"),
+		),
+	).toEqual([{ address: "messages[0].content[4]", value: "null", line: 2 }]);
+	expect(unrenderedOf(textBlock("None"))[0]?.value).toBe("None");
+	expect(unrenderedOf(textBlock("job: [object Object]"))[0]?.value).toBe(
+		"[object Object]",
+	);
+});
+
+test("prose naming null is not flagged", () => {
+	expect(
+		unrenderedOf(
+			textBlock("It returns null when the list is empty, or None in Python."),
+		),
+	).toEqual([]);
+	expect(unrenderedOf(textBlock("nullable fields stay"))).toEqual([]);
 });

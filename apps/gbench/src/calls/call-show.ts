@@ -15,7 +15,7 @@ import {
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import {
-	emptyBlocksOf,
+	blockNotesOf,
 	replyMissNote,
 	replyOfBlocks,
 	replyValueAt,
@@ -471,7 +471,7 @@ function callAnswer({
 		Math.floor((budget - frame) / Math.max(1, blocks.length)),
 	);
 	const cuts: string[] = [];
-	const emptyBlocks = emptyBlocksOf(detail.context);
+	const notes = blockNotesOf(detail.context);
 	const prefixEnd = detail.cachedPrefixEnd;
 	const blockLines = (block: Block) => {
 		const left = block.text.length - share;
@@ -494,10 +494,11 @@ function callAnswer({
 					toolsLine(detail.tools),
 					...toolBlocks.flatMap(blockLines),
 					...detail.context.flatMap(blockLines),
-					...emptyBlocks.map((block) => `block ${block} is empty`),
+					...notes.lines,
 				];
 	const text = [
 		headerLine(address, detail, costText),
+		...notes.header,
 		...capturedLine(detail),
 		parametersLine(detail),
 		...contextLines,
@@ -521,7 +522,8 @@ function callAnswer({
 		{
 			...answerOf(context, "call", text, next, EXIT.done, {
 				...detail,
-				emptyBlocks,
+				emptyBlocks: notes.emptyBlocks,
+				unrendered: notes.unrendered,
 			}),
 			truncated: cuts.length > 0,
 		},
