@@ -43,7 +43,7 @@ import {
 	takeStartLock,
 	writeInstanceRecord,
 } from "./instance-record";
-import { compareVersions, InstanceTooNew } from "./instance-version";
+import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 import { Lifetime } from "./lifetime";
 import { servePage } from "./page-server";
 import { removeRecordedFiles } from "./recorded-files";
@@ -139,10 +139,16 @@ async function runningInstance(folder: string): Promise<RunningInstance> {
 	const instanceVersion = ping.version ?? VERSION_BEFORE_PING_CARRIED_IT;
 	const order = compareVersions(GBENCH_VERSION, instanceVersion);
 	if (order < 0) throw new InstanceTooNew(instanceVersion, GBENCH_VERSION);
-	if (order === 0) return runningOrStarted(folder);
+	// fix-group-config-show: a dev CLI never joins an instance started from another source build
+	if (order === 0 && sameBuild(process.env.GBENCH_BUILD, ping.build))
+		return runningOrStarted(folder);
 	await stop(folder);
 	const started = await runningOrStarted(folder);
-	return { ...started, replacedVersion: instanceVersion };
+	return {
+		...started,
+		replacedVersion:
+			order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion,
+	};
 }
 
 /** A recorded instance that was stopped (pid null) is not pinged: a foreign program on its port may hold the ping to its timeout (v3-F10). */
