@@ -35,15 +35,19 @@ export function stubBaseUrl(): string {
 }
 
 /**
- * A gbench session whose instance sends to the stand-in with the placeholder key (D10, §6). With GBENCH_STUB unset
- * the stories skip; set to anything but a loopback address, the file fails here before any instance starts.
+ * A gbench session whose `resend`s carry the placeholder key and the stand-in's URL (D10, §6, key-per-send#1251): on
+ * the CLI side only, never on the instance. With GBENCH_STUB unset the stories skip; set to anything but a loopback
+ * address, the file fails here before any instance starts.
  */
 export function labSession() {
-	if (process.env.GBENCH_STUB) {
-		process.env.GBENCH_ANTHROPIC_BASE_URL = stubBaseUrl();
-		process.env.GBENCH_ANTHROPIC_API_KEY = "stub-not-a-key";
-	}
-	return gbenchSession();
+	return gbenchSession(
+		process.env.GBENCH_STUB
+			? {
+					GBENCH_ANTHROPIC_BASE_URL: stubBaseUrl(),
+					GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
+				}
+			: {},
+	);
 }
 
 /** A lab's folder, as `gbench lab` prints it. */

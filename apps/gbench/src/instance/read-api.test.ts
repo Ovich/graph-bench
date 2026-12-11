@@ -61,7 +61,7 @@ test("a server's capture is off with no hook, loaded before a call, active after
 	expect(captureOf()).toEqual(["active", "proxy"]);
 });
 
-test("a server's attach source and the instance's sends are served as the page reads them (field-019#D5, #D7)", () => {
+test("a server's attach source is served as the page reads it (field-019#D7); the instance serves no sends (key-per-send#1251)", () => {
 	const { records } = folderWith();
 	records.servers.upsert({
 		url: "http://127.0.0.1:2170",
@@ -82,12 +82,11 @@ test("a server's attach source and the instance's sends are served as the page r
 			port: 0,
 			startedAt: "",
 			version: "",
-			sends: { available: false, reason: "no key" },
 		},
 	});
 	expect(state.servers[0]).toMatchObject({ attachedBy: "probe" });
 	expect(state.servers[0]?.attachedAt).toBeTypeOf("string");
-	expect(state.instance.sends).toEqual({ available: false, reason: "no key" });
+	expect(state.instance).not.toHaveProperty("sends");
 });
 
 test("a graph's runs list prices a settled run and leaves a running run's price to its own answer (field-019#D19); the poll prices none (recording#D7)", async () => {

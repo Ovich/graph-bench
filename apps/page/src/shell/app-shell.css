@@ -585,22 +585,7 @@ code.whole {
 	color: var(--written);
 }
 
-/* Under the servers: whether lab sends are available (field-019#D5), and each server's attach source (D7). */
-.sbsends {
-	margin-top: auto;
-	display: flex;
-	align-items: center;
-	padding: 8px 16px 0;
-	font: 11px var(--sans);
-	color: var(--faint);
-}
-.sbsends i.dot {
-	margin-right: 6px;
-}
-.sbsends + .sbstat {
-	margin-top: 0;
-	border-top: 0;
-}
+/* Under each server: its attach source (field-019#D7). */
 .srv .sst.attach-source {
 	color: var(--faint);
 }

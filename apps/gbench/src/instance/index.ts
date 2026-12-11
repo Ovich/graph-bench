@@ -6,7 +6,6 @@ import { parse } from "node:path";
 import {
 	EXIT,
 	type InstancePing,
-	type LabSends,
 	type VerbAnswer,
 	type VerbName,
 	type VerbRequest,
@@ -372,7 +371,6 @@ async function read(folder: string): Promise<{
 	port: number;
 	running: boolean;
 	authHeader?: boolean;
-	sends?: LabSends;
 } | null> {
 	const record = readInstanceRecord(canonicalFolder(folder));
 	if (!record) return null;
@@ -382,7 +380,6 @@ async function read(folder: string): Promise<{
 				port: record.port,
 				running: true,
 				authHeader: ping.authHeader,
-				...(ping.sends ? { sends: ping.sends } : {}),
 			}
 		: { port: record.port, running: false };
 }

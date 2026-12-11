@@ -61,6 +61,12 @@ export const devHomeEnv = (devHome: string) => ({
 	GBENCH_NO_HUB: "1",
 });
 
+/** key-per-send#1251: what a CLI `resend` carries to the stand-in, a placeholder key; the instance holds none. */
+export const sendEnv = () => ({
+	GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
+	GBENCH_ANTHROPIC_BASE_URL: `http://127.0.0.1:${EXAMPLES_PORTS.stub}`,
+});
+
 export async function examplesServices(
 	repo: string,
 	devHome: string,
@@ -111,6 +117,9 @@ export async function examplesServices(
 		);
 	// Exact capture for the example project's own environment (its .venv and .env): its calls are `capture: exact`.
 	// `capture off` at the end takes out what `on` wrote, so the environment is left as it was found.
+	console.log(
+		`resends carry GBENCH_ANTHROPIC_API_KEY=stub-not-a-key and GBENCH_ANTHROPIC_BASE_URL=${stubUrl} (the feed sets them on its CLI calls)`,
+	);
 	const captured = gbench("capture", "on", "--yes");
 	console.log(
 		captured.exitCode === 0
@@ -181,12 +190,8 @@ export async function examplesServices(
 				project,
 			],
 			cwd: repo,
-			// The bench's own client sends a lab's calls to the stand-in, with a placeholder key.
-			env: {
-				...home,
-				GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
-				GBENCH_ANTHROPIC_BASE_URL: stubUrl,
-			},
+			// key-per-send#1251: the instance holds no key; each CLI `resend` carries `sendEnv()`
+			env: home,
 			restartOn: watched,
 			keepAlive: true,
 			onStart: writeRecord,

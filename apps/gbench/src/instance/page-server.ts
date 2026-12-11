@@ -9,7 +9,6 @@ import {
 } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery } from "../discovery";
-import { Lab } from "../lab";
 import { Recording } from "../recording";
 import { GBENCH_VERSION } from "../version";
 import { answerVerb } from "./control-api";
@@ -66,7 +65,6 @@ export function servePage(options: PageServerOptions) {
 		port,
 		startedAt,
 		version: GBENCH_VERSION,
-		sends: Lab.sendsOf(),
 	};
 	/** A read API route: open to the page, nothing to check (rule 0d). */
 	const forPage =
@@ -221,7 +219,6 @@ export function servePage(options: PageServerOptions) {
 					folder,
 					pid: process.pid,
 					version: GBENCH_VERSION,
-					sends: Lab.sendsOf(),
 					authHeader: options.verbContext.authHeader !== undefined,
 				};
 				return Response.json(ping);

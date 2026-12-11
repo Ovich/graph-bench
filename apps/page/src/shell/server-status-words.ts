@@ -1,6 +1,6 @@
-// What the sidebar says under each server and under the servers (field-019#D5, D7, prototype `capture-status`,
-// `sends-status`, `attach-source`): served values in words; nothing is decided here.
-import type { AgentServerState, LabSends } from "@graph-bench/contracts";
+// What the sidebar says under each server (field-019#D5, D7, prototype `capture-status`, `attach-source`): served
+// values in words; nothing is decided here.
+import type { AgentServerState } from "@graph-bench/contracts";
 import { localTimeOf } from "../lib/local-time";
 import { serverCaptureWordsOf } from "./server-capture-words";
 
@@ -31,12 +31,3 @@ export function captureStatusWordsOf(
 		: words;
 }
 
-/** `lab sends on`, or `lab sends off · <reason>`; undefined when the instance sent none. */
-export function sendsStatusWordsOf(
-	sends: LabSends | undefined,
-): string | undefined {
-	if (!sends) return undefined;
-	return sends.available
-		? "lab sends on"
-		: `lab sends off · ${sends.reason ?? "no reason given"}`;
-}

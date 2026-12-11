@@ -57,7 +57,7 @@ By default the bench records nothing of your model calls: it reads what the Agen
 What the bench can read and what could go wrong, plainly.
 
 - **The bench is a program you run as yourself.** `gbench` and its instance run with your user's permissions: a compromised build could read any file your user can. That is why the install is pinned, the binaries are checksummed and published with provenance, and the capture hook is readable before you install. The binary does not read a `.env` or `bunfig.toml` from your project, and its instance runs in `~/.graph-bench`, not in your project.
-- **Your API key.** The bench uses a model key only for `gbench resend`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that starts it; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
+- **Your API key.** The bench uses a model key only for `gbench resend`, from `GBENCH_ANTHROPIC_API_KEY` in the environment of the shell that runs the send, carried with that send only; it never writes it to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
 - **What the hook can see.** Inside your server's process it sees every model call in full, request and response, and whatever your code puts in them: user messages, customer data, secrets pasted into a prompt. It writes the bodies as they are and the headers by allowlist. A hook is code running in your server: read it (it is two short files), keep it to development, and turn it off with `gbench capture off`.
 - **Captured prompts enter an agent's context.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
 - **Local files.** The records and captures are readable by your user only (mode `0700`/`0600` on POSIX; on Windows, your profile's own access rules). Anything else running as you can read them.
@@ -180,7 +180,7 @@ What an agent works with, in the words the CLI and the page use:
 
 The loop an agent runs: **run → show → lab → resend → experiment → verdict**. Run the graph, read its calls, take the call in question to a lab, edit and resend it, ask the question under an agreed experiment, and close it with a verdict. Every answer ends with a `next:` line, the command that comes next, runnable as printed.
 
-`gbench resend` sends from the instance with `GBENCH_ANTHROPIC_API_KEY` to `GBENCH_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`), read from the shell that started it; the bench never reads `ANTHROPIC_*`, which an agent's own harness takes.
+`gbench resend` sends from the instance with `GBENCH_ANTHROPIC_API_KEY` to `GBENCH_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`), read from the shell that runs the send and carried with it (the bench itself holds no key); the bench never reads `ANTHROPIC_*`, which an agent's own harness takes.
 
 Exit codes, the same for every verb:
 

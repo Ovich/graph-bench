@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { EXAMPLES_PORTS } from "./config";
-import { devHomeEnv } from "./examples-mode";
+import { devHomeEnv, sendEnv } from "./examples-mode";
 
 const fixture = (repo: string, name: string) =>
 	JSON.parse(
@@ -255,7 +255,7 @@ export async function runFeed(
 				],
 				{
 					cwd: join(repo, "examples", "py-graph"),
-					env: { ...process.env, ...devHomeEnv(devHome) },
+					env: { ...process.env, ...devHomeEnv(devHome), ...sendEnv() },
 					stdout: "pipe",
 					stderr: "pipe",
 					windowsHide: true,

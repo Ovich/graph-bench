@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import {
 	attachSourceWordsOf,
 	captureStatusWordsOf,
-	sendsStatusWordsOf,
 } from "./server-status-words";
 
 test("a server says how and when it was attached, in the person's words", () => {
@@ -30,15 +29,3 @@ test("capture off carries the way to turn it on, the other states do not", () =>
 	expect(captureStatusWordsOf({})).toBeUndefined();
 });
 
-test("lab sends say on, or off with the served reason, or nothing when none was served", () => {
-	expect(sendsStatusWordsOf({ available: true, reason: null })).toBe(
-		"lab sends on",
-	);
-	expect(
-		sendsStatusWordsOf({
-			available: false,
-			reason: "GBENCH_ANTHROPIC_API_KEY not set",
-		}),
-	).toBe("lab sends off · GBENCH_ANTHROPIC_API_KEY not set");
-	expect(sendsStatusWordsOf(undefined)).toBeUndefined();
-});

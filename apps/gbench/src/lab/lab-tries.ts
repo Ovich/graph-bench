@@ -102,7 +102,7 @@ function started(
 			: { experiment: request.experiment }),
 	});
 	return AnthropicClient.send(request.body, {
-		...benchAnthropicEndpoint(),
+		...benchAnthropicEndpoint(context.send),
 		version: request.version,
 		...(request.betas.length ? { betas: request.betas } : {}),
 		...(onFirstContent ? { onFirstContent } : {}),

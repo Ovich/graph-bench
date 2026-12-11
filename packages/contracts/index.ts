@@ -52,6 +52,8 @@ export interface VerbRequest {
 	stateText?: string;
 	/** grades#1252: the `--input-file` path as typed, for a run's default case. */
 	inputFile?: string;
+	/** key-per-send#1251: `resend`'s key and base URL from the calling shell, used for that act only. */
+	send?: SendKey;
 	/** The command as the agent typed it, quoted to re-run, a file it named by its absolute path (fixes#D16); absent when it cannot run as printed. */
 	command?: string;
 }
@@ -158,16 +160,16 @@ export interface InstancePing {
 	authHeader: boolean;
 	/** The instance's graph-bench version, compared at join (graph-bench-connect#D9, #D21); absent before 0.1.1. */
 	version?: string;
-	/** Whether lab sends are available from the instance's own environment (field-019#D5); absent before 0.1.9. */
-	sends?: LabSends;
 }
 
-/** Whether the lab can send to the Anthropic API, and why not when it cannot (field-019#D5). */
-export interface LabSends {
-	available: boolean;
-	/** The words saying what is missing; null when `available`. */
-	reason: string | null;
+/** key-per-send#1251: the key and base URL a `resend` carries from the calling shell, for that act only; never stored. */
+export interface SendKey {
+	apiKey?: string;
+	baseUrl?: string;
 }
+
+/** key-per-send#1251: whether the shell running a verb has `GBENCH_ANTHROPIC_API_KEY` (the brief's and doctor's `--json`). */
+export type LabSendsWord = "set" | "not set";
 
 // ---------- the read API (the page's, behind the page session; see-graph#D25) ----------
 
@@ -183,7 +185,6 @@ export interface InstanceState {
 		port: number;
 		startedAt: string;
 		version: string;
-		sends?: LabSends;
 	};
 	/** The newest runs, newest first: the selector's fields only, read from stored rows, nothing computed per run (recording#D7). */
 	runs: RunListing[];

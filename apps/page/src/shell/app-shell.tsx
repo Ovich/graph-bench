@@ -40,7 +40,6 @@ import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
 import {
 	attachSourceWordsOf,
 	captureStatusWordsOf,
-	sendsStatusWordsOf,
 } from "./server-status-words";
 import { stateWords } from "./serving-state-words";
 import { useBenchConnection } from "./use-bench-connection";
@@ -437,8 +436,6 @@ export function Sidebar(props: {
 	onShow: (graphId: string) => void;
 }) {
 	const servers = props.state?.servers ?? [];
-	const sends = props.state?.instance.sends;
-	const sendsWords = sendsStatusWordsOf(sends);
 	return (
 		<nav className="sb" data-component="sidebar-servers">
 			<button
@@ -524,17 +521,6 @@ export function Sidebar(props: {
 					))}
 				</div>
 			))}
-			{sendsWords && (
-				<div
-					className="sbsends"
-					data-testid="sends-status"
-					data-component="sends-status"
-					title="lab sends use the bench's own key, read from the environment of the shell that started the bench"
-				>
-					<i className={sends?.available ? "dot" : "dot off"} />
-					{sendsWords}
-				</div>
-			)}
 			<div
 				className="sbstat"
 				data-testid="sources-line"

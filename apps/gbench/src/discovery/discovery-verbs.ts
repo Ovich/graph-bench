@@ -1,14 +1,12 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
 import {
 	EXIT,
-	type LabSends,
 	resumeLineOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Capture, captureStateText } from "../capture";
 import { Experiment } from "../experiment";
-import { Lab } from "../lab";
 import { gbenchLine, oneLine } from "../lib/command-lines";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
@@ -325,7 +323,6 @@ function fixesOf(server: ServerView): string[] {
 function briefText(
 	servers: ServerView[],
 	captureWordsOf: (server: ServerView) => string,
-	sends: LabSends,
 ): string {
 	const servedFirst = [
 		...servers.filter(isServedNow),
@@ -348,7 +345,7 @@ function briefText(
 			...(folded ? [`  ${folded}`] : []),
 		];
 	});
-	return [...serverLines, Lab.sendsWords(sends)].join("\n");
+	return serverLines.join("\n");
 }
 
 /** The hook's state in a server, in `doctor`'s words (field-019#D5): read from the capture folder, graphs the project declares. */
@@ -428,7 +425,6 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		briefText(
 			servers,
 			(server) => captureWordsOf(context, server),
-			Lab.sendsOf(),
 		),
 		Recording.briefLine(context.records),
 		...clearedOnceLine(context.records),
@@ -446,7 +442,6 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		{
 			servers: withServedFlags(servers),
 			notices,
-			sends: Lab.sendsOf(),
 			recording: Recording.switchOf(context.records),
 		},
 	);

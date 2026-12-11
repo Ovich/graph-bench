@@ -7,7 +7,6 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { sendsOf, sendsWords } from "./anthropic-endpoint";
 import { BRIEF_DIFF_LINES } from "./consts";
 import {
 	contextCopyOf,
@@ -47,7 +46,14 @@ export const labVerb: VerbHandler<Records> = async (context, request) => {
 };
 
 /** `gbench resend <lab|v:variant> [--n 3] …`, `gbench resend v:<variant>/t:<n> --ask '…'`. */
-export const resendVerb: VerbHandler<Records> = async (context, request) => {
+export const resendVerb: VerbHandler<Records> = async (given, request) => {
+	// key-per-send#1251: the key travels with this act only, from the shell that runs it
+	const context = {
+		...given,
+		// a resend is always a send act: no key from the shell is an empty send, refused in its words
+		send: request.send ?? {},
+		...(request.command ? { command: request.command } : {}),
+	};
 	const typed = request.args[0];
 	if (!typed)
 		return refused(
@@ -111,9 +117,6 @@ function show(
 }
 
 export const Lab = {
-	/** Whether the lab can send from this process, and why not (field-019#D5). */
-	sendsOf,
-	sendsWords,
 	/** The folder every lab of this project lives in, under its records folder (call-labs#D12); `gbench purge --all` removes it. */
 	folderOf: labsFolderOf,
 	open,
