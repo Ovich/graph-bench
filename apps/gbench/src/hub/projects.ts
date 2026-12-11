@@ -110,7 +110,12 @@ export async function projectEntry(
 		lastRun: newer ? null : (summary.lastRun ?? null),
 		runs: newer ? 0 : summary.runs,
 		bytes: hasHome ? cachedSize(home, deps) : 0,
-		kind: folderGone ? null : Project.find(folder) ? "server" : "app",
+		// a server is attached by langgraph.json or by URL; app only when neither (the verify's m6)
+		kind: folderGone
+			? null
+			: Project.find(folder) || (!newer && summary.served)
+				? "server"
+				: "app",
 	};
 }
 

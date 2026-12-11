@@ -261,7 +261,11 @@ function labPlaceShown(shown: PageAddress | undefined): LabPlace | undefined {
 }
 
 /** The footer sums the servers: all up, or how many are not (v2-F14, prototype p-states 3). */
-function ServersSummary(props: { servers: AgentServerState[] }) {
+function ServersSummary(props: {
+	servers: AgentServerState[];
+	/** An app project: no Agent Server to attach. */
+	app?: boolean;
+}) {
 	const total = props.servers.length;
 	const notUp = props.servers.filter(
 		(server) => (server.state ?? (server.up ? "up" : "cant-reach")) !== "up",
@@ -275,7 +279,7 @@ function ServersSummary(props: { servers: AgentServerState[] }) {
 					? "dot down"
 					: "dot some-down";
 	// app-project#1261: an app project has no Agent Server, only its captured calls
-	if (props.servers.every(isAppServer) && total > 0)
+	if (props.servers.every(isAppServer) && (total > 0 || props.app))
 		return (
 			<span title="an app project: runs built from the app's captured calls">
 				<i className="dot" />
@@ -468,11 +472,9 @@ export function Sidebar(props: {
 					{props.experimentCount}
 				</span>
 			</button>
-			{servers.length === 0 && (
+			{servers.length === 0 && props.state?.langgraphConfig !== null && (
 				<div className="empty2" data-testid="sidebar-no-graph">
-					{props.state?.langgraphConfig === null
-						? "no run yet"
-						: "no graph attached yet · ask your agent to attach your graph server"}
+					no graph attached yet
 				</div>
 			)}
 			{servers.map((server) => (
@@ -537,7 +539,10 @@ export function Sidebar(props: {
 				data-testid="sources-line"
 				data-component="sources-status"
 			>
-				<ServersSummary servers={servers} />
+				<ServersSummary
+					servers={servers}
+					app={props.state?.langgraphConfig === null}
+				/>
 			</div>
 		</nav>
 	);

@@ -5,7 +5,12 @@ import { createHash } from "node:crypto";
 import { type Block, isModelCall } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
 import { Calls, type RequestMarker } from "../calls";
-import type { CallRecord, Records, RunRow } from "../records";
+import {
+	APP_STARTED_BY,
+	type CallRecord,
+	type Records,
+	type RunRow,
+} from "../records";
 import { PREFIX_LIFETIME_MS, PROJECT_RUNS_MAX } from "./consts";
 
 export interface Prefix {
@@ -32,6 +37,10 @@ export interface ProjectCall {
 	firstContentAt: number | null;
 }
 
+/** A run whose calls carry their own times: one the bench started, or one an app's hook captured. */
+export const followedLiveOf = (run: RunRow) =>
+	run.byBench || run.startedBy === APP_STARTED_BY;
+
 function blockHashes(blocks: Block[]): string[] {
 	const running = createHash("sha256");
 	return blocks.map((block) => {
@@ -49,7 +58,7 @@ function projectCallOf(
 	const hashes = blockHashes(blocks);
 	const startedAt = Date.parse(run.startedAt);
 	const at = (ms: number | undefined) =>
-		run.byBench && ms !== undefined ? startedAt + ms : null;
+		followedLiveOf(run) && ms !== undefined ? startedAt + ms : null;
 	const {
 		context: _context,
 		response: _response,

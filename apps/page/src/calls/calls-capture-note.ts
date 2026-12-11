@@ -3,19 +3,17 @@
 // process, so the old limit is not told; only with the hook off or in bypass (or unreported) it is.
 import type { ServerCaptureState } from "@graph-bench/contracts";
 
-export const CALLS_NOT_SEEN_NOTE = "calls made outside LangChain are not seen";
-
 export function callsCaptureNoteOf(
 	capture: ServerCaptureState | undefined,
 ): string {
 	switch (capture) {
 		case "active":
-			return "capture on: model calls are read where they leave the process";
+			return "capture on";
 		case "loaded":
 			return "capture on · no graph call yet";
 		case "bypass":
 		case "off":
 		case undefined:
-			return CALLS_NOT_SEEN_NOTE;
+			return "";
 	}
 }

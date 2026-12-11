@@ -188,10 +188,11 @@ export function PhaseBar(props: {
 		call.path.join(" › "),
 		OUTCOME_WORDS[call.outcome],
 		`sent +${((timing.sentMs - clock.fromMs) / 1000).toFixed(2)} s`,
-		`prompt read ${secondsOf(promptEnd - timing.sentMs)}: read ${tokensOf(call.read)} · written ${tokensOf(call.written)} · not cached ${tokensOf(call.plain)}`,
 		firstChunk === undefined
-			? "no first token timed"
-			: `answering ${secondsOf(end - firstChunk)}`,
+			? `not streamed · took ${secondsOf(end - timing.sentMs)}`
+			: `prompt read ${secondsOf(promptEnd - timing.sentMs)}`,
+		`read ${tokensOf(call.read)} · written ${tokensOf(call.written)} · not cached ${tokensOf(call.plain)}`,
+		firstChunk === undefined ? "" : `answering ${secondsOf(end - firstChunk)}`,
 		marks.length
 			? `${marks.length} cache marker${marks.length > 1 ? "s" : ""}`
 			: "",

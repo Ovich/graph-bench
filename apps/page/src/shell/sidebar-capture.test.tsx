@@ -36,9 +36,7 @@ test("the sidebar's server row says its capture state in doctor's words", () => 
 	expect(sidebarOf(serverOf("bypass", "raw fetch"))).toContain(
 		">capture bypass: raw fetch<",
 	);
-	expect(sidebarOf(serverOf("off"))).toContain(
-		">capture off · ask your agent to turn it on<",
-	);
+	expect(sidebarOf(serverOf("off"))).toContain(">capture off<");
 });
 
 test("a server whose state carries no capture says nothing of it", () => {

@@ -464,8 +464,9 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 		return answerOf(
 			context,
 			"brief",
-			`nothing attached; no Agent Server at ${DEFAULT_SERVERS_WORDS}\nno langgraph.json in this folder or above it (up to the git root)`,
-			[CONNECT_GUIDE_URL],
+			// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
+			"app project: no run yet",
+			["gbench capture on", CONNECT_GUIDE_URL],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },
 		);

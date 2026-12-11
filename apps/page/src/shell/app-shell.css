@@ -530,9 +530,12 @@ code.whole {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
-@media (max-width: 1000px) {
+@media (max-width: 1240px) {
 	.tb .run-button {
 		max-width: 160px;
+	}
+	.tb .addr {
+		min-width: 140px;
 	}
 	/* The names give way before the run picker and the follow slot are cut (prototype `top-bar`). */
 	.tb .inst,

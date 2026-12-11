@@ -332,7 +332,7 @@ function CacheChart(props: {
 									)}
 								</span>
 								<code
-									className="r"
+									className="r cache-cost"
 									title={
 										call.cost.cost === null
 											? missingCostWordsOf(call.cost.why)

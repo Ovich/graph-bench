@@ -162,7 +162,13 @@ export function callReadsOf(database: Database) {
 					"SELECT MAX(rowid) AS last, COUNT(*) AS held FROM runs",
 				)
 				.get();
-			return `${calls?.last ?? 0}:${calls?.held ?? 0}:${calls?.ended ?? 0}|${runs?.last ?? 0}:${runs?.held ?? 0}`;
+			// an app run's calls live in captured_calls alone: they move the stamp too
+			const captured = database
+				.query<{ last: number | null; held: number }, []>(
+					"SELECT MAX(rowid) AS last, COUNT(*) AS held FROM captured_calls",
+				)
+				.get();
+			return `${calls?.last ?? 0}:${calls?.held ?? 0}:${calls?.ended ?? 0}|${runs?.last ?? 0}:${runs?.held ?? 0}|${captured?.last ?? 0}:${captured?.held ?? 0}`;
 		},
 		/** The run's model calls and tools, counted (calls#D23). */
 		countsOf: (run: RunRef): { calls: number; tools: number } => {
