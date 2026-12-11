@@ -19,8 +19,9 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	const html = page.locator("html");
 	await expect(page.getByTestId("app-shell")).toBeVisible();
 	await expect(html).toHaveAttribute("data-theme", "light");
+	// the smoke's folder has no langgraph.json: an app project (app-project#1261), so no server advice
 	await expect(page.getByTestId("empty-state")).toContainText(
-		"A server elsewhere is attached by your agent, with its URL.",
+		"App project: no run yet.",
 	);
 	await expect(page.getByTestId("sources-line")).toContainText(
 		"no server attached",

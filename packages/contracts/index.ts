@@ -269,6 +269,11 @@ export type GraphServingState = ReachabilityState | "gone";
 /** The capture hook's state in one server (capture-hook#D29), the words `doctor` prints: `active`, `loaded` (no model call yet), `bypass`, `off`. */
 export type ServerCaptureState = "active" | "loaded" | "bypass" | "off";
 
+/** app-project#1261: the one "server" an app project's graphs hang on: no Agent Server, its runs built from captured calls. */
+export const APP_RUNS_URL = "app:";
+export const isAppServer = (server: { url: string }): boolean =>
+	server.url === APP_RUNS_URL;
+
 export interface AgentServerState {
 	url: string;
 	language: "js" | "python";

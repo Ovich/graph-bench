@@ -8,6 +8,7 @@ import type {
 	RunListing,
 	RunSummary,
 } from "@graph-bench/contracts";
+import { APP_RUNS_URL } from "@graph-bench/contracts";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture, captureFieldsOf } from "../capture";
@@ -188,18 +189,22 @@ function serversOf(
 ): AgentServerState[] {
 	const graphs = records.graphs.list();
 	const servers = new Map<string, AgentServerState>(
-		records.servers.list().map((server) => [
-			server.url,
-			{
-				url: server.url,
-				language: server.language,
-				up: server.state === "up",
-				state: server.state,
-				...(server.attachedAt ? { attachedAt: server.attachedAt } : {}),
-				...(server.attachedBy ? { attachedBy: server.attachedBy } : {}),
-				graphs: [],
-			},
-		]),
+		records.servers
+			.list()
+			// app-project#1261: the app's graphs carry their own entry; a server row a watch once wrote for it is stale
+			.filter((server) => server.url !== APP_RUNS_URL)
+			.map((server) => [
+				server.url,
+				{
+					url: server.url,
+					language: server.language,
+					up: server.state === "up",
+					state: server.state,
+					...(server.attachedAt ? { attachedAt: server.attachedAt } : {}),
+					...(server.attachedBy ? { attachedBy: server.attachedBy } : {}),
+					graphs: [],
+				},
+			]),
 	);
 	for (const graph of graphs) {
 		const server: AgentServerState = servers.get(graph.url) ?? {

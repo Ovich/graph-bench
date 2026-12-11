@@ -1,5 +1,9 @@
 // A graph's screen (see-graph#D27, calls#D22): its state banner, its run's failure and summary, and the tool chosen.
-import { type GraphServingState, isModelCall } from "@graph-bench/contracts";
+import {
+	type GraphServingState,
+	isAppServer,
+	isModelCall,
+} from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import type { FromClient } from "../attention";
 import { CacheTool } from "../cache";
@@ -59,6 +63,8 @@ export function GraphScreen(props: {
 		) : (
 			<NoRunYet graphId={graphId} tool={shownTool} />
 		);
+	// app-project#1261: an app run has no Agent Server behind it: no state, no client stream, no structure to draw
+	const appRun = isAppServer({ url: props.shown.serverUrl });
 	const banner = graphBannerOf({
 		graphId,
 		state: shownGraph?.state ?? "up",
@@ -83,7 +89,9 @@ export function GraphScreen(props: {
 			<ShownTool
 				tool={tool}
 				client={
-					shownRun ? (
+					appRun ? (
+						<AppRunNote />
+					) : shownRun ? (
 						<ClientTool
 							run={shownRun}
 							liveSeq={liveSeq}
@@ -95,7 +103,9 @@ export function GraphScreen(props: {
 					)
 				}
 				state={
-					shownRun ? (
+					appRun ? (
+						<AppRunNote />
+					) : shownRun ? (
 						<StateTool
 							graphId={shownRun.graphId}
 							runName={shownRun.name}
@@ -109,21 +119,27 @@ export function GraphScreen(props: {
 					)
 				}
 				graph={
-					<GraphTool
-						graphId={graphId}
-						nodeCalls={props.shown.nodeCalls}
-						callMs={calls.rows.flatMap((row) =>
-							isModelCall(row) && row.tookMs !== undefined ? [row.tookMs] : [],
-						)}
-						served={view.served}
-						structureProblem={view.structureProblem}
-						run={shownRun}
-						resumedFrom={view.resumedFrom}
-						xray={view.xray}
-						onXray={view.setXray}
-						summaryStrip={strip}
-						runTime={shownRun && runDurationOf(shownRun)}
-					/>
+					appRun ? (
+						<AppRunNote />
+					) : (
+						<GraphTool
+							graphId={graphId}
+							nodeCalls={props.shown.nodeCalls}
+							callMs={calls.rows.flatMap((row) =>
+								isModelCall(row) && row.tookMs !== undefined
+									? [row.tookMs]
+									: [],
+							)}
+							served={view.served}
+							structureProblem={view.structureProblem}
+							run={shownRun}
+							resumedFrom={view.resumedFrom}
+							xray={view.xray}
+							onXray={view.setXray}
+							summaryStrip={strip}
+							runTime={shownRun && runDurationOf(shownRun)}
+						/>
+					)
 				}
 				calls={
 					shownRun ? (
@@ -242,6 +258,15 @@ function NoRunYet(props: { graphId: string; tool: PageTool }) {
 		>
 			No run of <span className="m mono">{props.graphId}</span> yet. Ask your
 			agent to run it.
+		</div>
+	);
+}
+
+/** An app run on a tool its Agent Server would feed: said plainly, never an error (app-project#1261). */
+function AppRunNote() {
+	return (
+		<div className="empty" data-component="app-run-note">
+			No graph drawing or state for an app run.
 		</div>
 	);
 }

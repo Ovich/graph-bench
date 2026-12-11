@@ -62,13 +62,14 @@
 }
 .calls-tool .dt-head,
 .calls-tool .dt-row {
-	--dt-cols: 44px minmax(0, 1fr) 210px 84px 84px 150px 72px 64px 104px 128px
-		84px;
+	--dt-cols: 44px 64px minmax(0, 1fr) 210px 84px 84px 150px 72px 64px 104px
+		128px 84px;
 }
 @container (max-width: 1359px) {
 	.calls-tool .dt-head,
 	.calls-tool .dt-row {
-		--dt-cols: 44px minmax(0, 1fr) 210px 84px 84px 150px 72px 64px 104px 128px;
+		--dt-cols: 44px 64px minmax(0, 1fr) 210px 84px 84px 150px 72px 64px 104px
+			128px;
 	}
 	.calls-cost {
 		display: none;
@@ -77,7 +78,7 @@
 @container (max-width: 1259px) {
 	.calls-tool .dt-head,
 	.calls-tool .dt-row {
-		--dt-cols: 44px minmax(0, 1fr) 84px 84px 150px 72px 64px 128px;
+		--dt-cols: 44px 64px minmax(0, 1fr) 84px 84px 150px 72px 64px 128px;
 	}
 	.calls-model,
 	.calls-io {
@@ -87,7 +88,7 @@
 @container (max-width: 819px) {
 	.calls-tool .dt-head,
 	.calls-tool .dt-row {
-		--dt-cols: 44px minmax(0, 1fr) 76px 76px 110px 64px 56px 112px;
+		--dt-cols: 44px 64px minmax(0, 1fr) 76px 76px 110px 64px 56px 112px;
 	}
 }
 .calls-tool .dt-head > *,
@@ -130,18 +131,6 @@
 .calls-open {
 	border-bottom: 1px solid var(--line);
 	background: var(--card);
-}
-.calls-legend {
-	display: flex;
-	gap: 22px;
-	flex-wrap: wrap;
-	padding: 8px 20px;
-	font: 11.5px var(--mono);
-	color: var(--mute);
-	border-bottom: 1px solid var(--line);
-}
-.calls-legend b {
-	margin-right: 4px;
 }
 .calls-src {
 	font: 11px var(--mono);
