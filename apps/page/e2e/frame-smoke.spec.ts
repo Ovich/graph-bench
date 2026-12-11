@@ -24,8 +24,9 @@ test("the frame renders in both themes, shows the empty state, and says when the
 		"App project: no run yet.",
 	);
 	await expect(page.getByTestId("sources-line")).toContainText(
-		"no server attached",
+		"app · calls captured",
 	);
+	await expect(page.getByTestId("sidebar-no-graph")).toHaveCount(0);
 
 	await page.getByTestId("theme-toggle").click();
 	await expect(html).toHaveAttribute("data-theme", "dark");
