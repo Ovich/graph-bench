@@ -4,6 +4,7 @@ import type {
 	InvolveMode,
 	InvolveTrigger,
 	Mandate,
+	MandateCheck,
 } from "@graph-bench/contracts";
 import { involveWordsOf } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
@@ -70,6 +71,33 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 	return peers;
 }
 
+const CHECKS_FORM =
+	"good: a sentence, or 2 to 5 checks { name, passes_when, by? }, each name one word and its own, by judge or script";
+
+/** `good` as a rubric (ideas-and-judge#1265). */
+function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
+	const checks = value.flatMap((check): MandateCheck[] =>
+		isRecord(check) &&
+		typeof check.name === "string" &&
+		/^[\w-]+$/.test(check.name) &&
+		typeof check.passes_when === "string" &&
+		check.passes_when.trim() &&
+		(check.by === undefined || check.by === "judge" || check.by === "script")
+			? [
+					{
+						name: check.name,
+						passesWhen: check.passes_when.trim(),
+						by: check.by ?? "judge",
+					},
+				]
+			: [],
+	);
+	const names = new Set(checks.map((check) => check.name));
+	return value.length >= 2 && value.length <= 5 && names.size === value.length
+		? checks
+		: refusal(CHECKS_FORM);
+}
+
 /** The mandate's file read for the question the command line gives (D10): refused naming the field at fault. */
 export function mandateOf(
 	question: string,
@@ -87,7 +115,12 @@ export function mandateOf(
 		String(parsed.question).trim() !== question
 	)
 		return refusal("question: the file's differs from the command line's");
-	if (typeof parsed.good !== "string" || !parsed.good.trim())
+	const checks = Array.isArray(parsed.good) ? checksOf(parsed.good) : undefined;
+	if (checks && "refused" in checks) return checks;
+	const good = checks
+		? checks.map((check) => `${check.name}: ${check.passesWhen}`).join("; ")
+		: parsed.good;
+	if (typeof good !== "string" || !good.trim())
 		return refusal("good: missing, what a good reply holds");
 	const read = parsed.read;
 	if (
@@ -110,7 +143,8 @@ export function mandateOf(
 	if ("refused" in peers) return peers;
 	return {
 		question,
-		good: parsed.good.trim(),
+		good: good.trim(),
+		...(checks ? { checks } : {}),
 		read: read as string[],
 		budget: parsed.budget,
 		involve,
@@ -122,7 +156,15 @@ export function mandateOf(
 export function mandateLines(mandate: Mandate): string[] {
 	return [
 		`question: ${mandate.question}`,
-		`good: ${mandate.good}`,
+		...(mandate.checks
+			? [
+					"good:",
+					...mandate.checks.map(
+						(check) =>
+							`  ${check.name}: ${check.passesWhen} (${check.by === "script" ? "a script" : "the judge"})`,
+					),
+				]
+			: [`good: ${mandate.good}`]),
 		`read: ${mandate.read.join(", ")}`,
 		`budget: ${moneyText(mandate.budget)} for the question`,
 		`involve: ${involveWordsOf(mandate.involve)}`,

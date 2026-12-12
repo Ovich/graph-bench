@@ -13,8 +13,8 @@ import type { LabContext } from "./lab-context";
 import { readBody, readIndex } from "./lab-folder";
 import {
 	boundOf,
+	gatedSendOf,
 	gateRefusal,
-	isFreeSend,
 	keyRefusal,
 	labAnswer,
 	launchedPlan,
@@ -25,7 +25,6 @@ import {
 	prepared,
 	requiredMissingIn,
 	sentAnswer,
-	triesOfVariant,
 } from "./lab-sending";
 
 /** A lab's current variant: its index's base, else its recorded baseline (named as the lab, never sent). */
@@ -175,7 +174,7 @@ function rowLine(row: Row, n: number): string {
 	return `${row.lab}  v:${row.variant}  round ${row.round}  ${n} tries: ${parts.join(", ")}`;
 }
 
-/** `gbench resend --tag <t> [--n N] [--why '…']`; the why is recorded on a variant the batch makes. */
+/** `gbench resend --tag <t> [--n N] [--why '…']`; the why is recorded on a variant never sent before. */
 export async function sentTagged(
 	context: LabContext,
 	tag: string,
@@ -199,17 +198,10 @@ export async function sentTagged(
 	const estimates = sends.map((each) => estimateOf(context, each.plan, n));
 	const known = estimates.reduce<number>((sum, each) => sum + (each ?? 0), 0);
 	const unpriced = estimates.filter((each) => each === null).length;
-	const free = sends.every((each) =>
-		isFreeSend(each.plan, n, triesOfVariant(context, each.plan.name)),
+	const gated: GateAnswer = Experiment.gateAll(
+		context,
+		sends.map((each) => gatedSendOf(context, each.send.lab, each.plan, n, why)),
 	);
-	const first = sends[0];
-	const gated: GateAnswer = first
-		? Experiment.gate(context, {
-				lab: `tag:${tag}`,
-				variant: first.plan.name,
-				kind: free ? "free" : "counted",
-			})
-		: { go: true };
 	if (!gated.go) return gateRefusal(context, `tag:${tag}`, gated);
 	const experiment =
 		gated.experiment === undefined
@@ -246,7 +238,7 @@ export async function sentTagged(
 				each.plan,
 				n,
 				gated.experiment,
-				each.plan.isNew ? why : undefined,
+				why,
 			);
 			launched.set(each.send.lab.name, sent);
 			await sent.done;

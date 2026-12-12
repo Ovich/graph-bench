@@ -29,7 +29,7 @@ export function answersOf(
 		parsed: unknown;
 		failed: boolean;
 		copied: { words: number; block: string }[];
-		grades: { by: string; ok: boolean; why: string }[];
+		grades: { by: string; ok: boolean; why: string; check?: string }[];
 	}[];
 	groups: { tries: number[]; departs?: { line: number; text: string } }[];
 	notes: Record<number, { asked: string[]; copied: string[] }>;
@@ -94,7 +94,12 @@ export function answersOf(
 				parsed,
 				failed,
 				copied: copiedJson(spans),
-				grades: graded.map(({ by, ok, why }) => ({ by, ok, why })),
+				grades: graded.map(({ by, ok, why, check }) => ({
+					by,
+					ok,
+					why,
+					...(check ? { check } : {}),
+				})),
 			};
 		});
 	const distinct = new Set(wholes).size;

@@ -1,13 +1,26 @@
 // `gbench experiment` (D10, D11, D15, D20): open (or re-propose), agree, ask and answer, flag, continue, end, list;
 // the page's Pause and Continue. The person's words are recorded only as the agent writes them.
-import { EXIT, type ExitCode, type VerbAnswer } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type ExitCode,
+	type VerbAnswer,
+	waitingOf,
+} from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
-import type { ExperimentRecord } from "../records";
+import type {
+	ExperimentEventRecord,
+	ExperimentRecord,
+	VerdictRecord,
+} from "../records";
 import { ASK_HINT, BUDGET_SUGGESTED, HELP_LINE, WAIT_LINE } from "./consts";
 import { endRosterLines } from "./experiment-late";
 import { mandateLines, mandateOf } from "./experiment-mandate";
-import { type ExperimentContext, roundsOf } from "./experiment-rounds";
+import {
+	type ExperimentContext,
+	heldIdeasOf,
+	roundsOf,
+} from "./experiment-rounds";
 import {
 	experimentAddress,
 	shownStateOf,
@@ -26,6 +39,8 @@ export const MANDATE_EXAMPLE = [
 	"a mandate, from a file or stdin (--mandate <file|->):",
 	'  { "good": "every fact kept, shorter", "read": ["response.content[0].text"], "budget": 0.05,',
 	'    "involve": "every 2 rounds", "peers": [{ "name": "editor", "looks_for": "a terse editor" }] }',
+	"  good: a sentence, or the rubric, 2 to 5 checks, each pass or fail on one reply:",
+	'    "good": [{ "name": "facts", "passes_when": "every fact kept" }, { "name": "length", "passes_when": "under 120 words", "by": "script" }]',
 	"  required: good, read, budget; involve (default on [keep, out-of-mandate, against-good]) and peers optional",
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
 	`  the AI bench's habit, a suggestion: 3 tries a wording, 5 wordings, $${BUDGET_SUGGESTED}`,
@@ -209,6 +224,60 @@ export function answered(
 	};
 }
 
+/** `--answer '…'` alone (ideas-and-judge#1265): the person's words nobody asked for, or their answer to a waiting `ask`.
+ * They lift that `ask` and nothing else. */
+export function said(
+	context: ExperimentVerbContext,
+	words: string,
+): VerbAnswer {
+	const experiment =
+		context.records.experiments.current() ??
+		context.records.experiments.lastEnded();
+	if (!experiment) return noneOpen(context);
+	const { groups, facts } = heldIdeasOf(context, experiment);
+	const ask = groups
+		.map((group) => waitingOf(group, facts)?.verdict)
+		.find((verdict) => verdict?.kind === "ask");
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "answered",
+		text: words,
+		by: "agent",
+		round: roundsOf(context, experiment.id).length,
+	});
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				...(ask ? [`asked on v:${ask.variant}: ${ask.what}`] : []),
+				`the person: "${words}"`,
+				...headLines(context, experiment),
+			].join("\n"),
+			["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/** The question an answer was given to: the one recorded with it, else the `ask` that waited then; none when unasked. */
+export function questionOf(
+	events: ExperimentEventRecord[],
+	index: number,
+	verdicts: VerdictRecord[],
+): string | undefined {
+	const asked = events[index - 1];
+	if (asked?.kind === "asked") return asked.text;
+	const at = events[index]?.at ?? "";
+	const ask = verdicts.findLast(
+		(verdict) => verdict.kind === "ask" && verdict.at <= at,
+	);
+	const answered = events
+		.slice(0, index)
+		.some((event) => event.kind === "answered" && ask && event.at >= ask.at);
+	return answered ? undefined : ask?.what;
+}
+
 /** `--flag out-of-mandate|against-good --why '…'` (D15): recorded in every mode, a stop where its trigger is named. */
 export function flagged(
 	context: ExperimentVerbContext,
@@ -323,9 +392,14 @@ export function personWordsLines(
 			if (event.kind === "agreed")
 				return [`  agreed (${event.at}): "${event.text ?? ""}"`];
 			if (event.kind !== "answered") return [];
-			const asked = events[index - 1];
+			// D18: an ask on a variant the reader may not see yet stays out with its verdict
+			const all = context.records.verdicts.of(experiment.id);
+			const asked = questionOf(events, index, all);
+			const hidden = all.some(
+				(each) => each.what === asked && hiddenVariants.has(each.variant),
+			);
 			return [
-				`  answered (${event.at})${asked?.kind === "asked" ? ` to "${asked.text ?? ""}"` : ""}: "${event.text ?? ""}"`,
+				`  ${asked === undefined ? "said" : "answered"} (${event.at})${asked && !hidden ? ` to "${asked}"` : ""}: "${event.text ?? ""}"`,
 			];
 		}),
 		...verdicts.flatMap((verdict) =>
@@ -343,6 +417,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 	const experiment = context.records.experiments.current();
 	if (!experiment) return noneOpen(context);
 	const rounds = roundsOf(context, experiment.id);
+	const before = heldIdeasOf(context, experiment);
 	context.records.experiments.update(experiment.id, {
 		state: "ended",
 		ended: context.clock().toISOString(),
@@ -368,6 +443,12 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 	];
 	const words = personWordsLines(context, experiment);
 	const roster = endRosterLines(context, experiment);
+	// ideas-and-judge#1265: a keep is confirmed before the end, never after
+	const unconfirmed = before.groups.flatMap((group) =>
+		group.verdict?.state === "waiting" && group.verdict.kind === "keep"
+			? [`v:${group.verdict.variant}`]
+			: [],
+	);
 	const atEnd = experiment.mandate.involve.mode === "at-end";
 	return {
 		...experimentAnswer(
@@ -378,6 +459,9 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 				`rounds: ${rounds.length}`,
 				`labs ${moneyText(context.records.experiments.spendOf(experiment.id))} here; ${spendWords(context.records.experiments.questionSpendOf(experiment.question), experiment.mandate.budget)}`,
 				`kept: ${kept.length ? kept.join(", ") : "none"}`,
+				...(unconfirmed.length
+					? [`keeps the person did not confirm: ${unconfirmed.join(", ")}`]
+					: []),
 				...roster.lines,
 				words.length ? "the person's words:" : "the person's words: none",
 				...words,

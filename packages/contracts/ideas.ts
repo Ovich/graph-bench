@@ -1,0 +1,296 @@
+// An experiment's ideas (ideas-and-judge#1265): the rounds sent with one `why`, tried on one or several cases, with the
+// one verdict that covers them, and when that verdict waits for the person. Pure, so the gate, the CLI and the page
+// read the same rule; `ideasOf` reads the detail its reader may already see, so a peer read `--by` stays blind.
+import type {
+	ExperimentDetail,
+	ExperimentEvent,
+	ExperimentRound,
+	ExperimentVerdict,
+	InvolveMode,
+	Mandate,
+	MatchVerdict,
+	TryKind,
+	VerdictKind,
+} from ".";
+
+/** What grouping reads of a round. */
+export interface IdeaRound {
+	variant: string;
+	/** Absent for none, and for the `why` a re-import writes by itself. */
+	why?: string;
+	/** A lab's recorded call, sent unchanged: it never opens or joins an idea, whatever its `why`. */
+	baseline?: boolean;
+	kind: TryKind;
+	at: string;
+}
+
+/** The rounds of one idea, oldest first, and the main agent's newest verdict on any of its cases. */
+export interface IdeaGroup<Round extends IdeaRound = IdeaRound> {
+	key: string;
+	why?: string;
+	baseline: boolean;
+	rounds: Round[];
+	verdict?: ExperimentVerdict;
+}
+
+/** Two sends are one idea when their keys are equal: the same `why`, trimmed; with none, the variant alone. */
+export function ideaKeyOf(
+	send: Pick<IdeaRound, "variant" | "why" | "baseline">,
+): string {
+	if (send.baseline) return `baseline:${send.variant}`;
+	const why = send.why?.trim();
+	return why ? `why:${why}` : `v:${send.variant}`;
+}
+
+/** In the order their first round was sent. */
+export function ideaGroupsOf<Round extends IdeaRound>(
+	rounds: Round[],
+	verdicts: ExperimentVerdict[],
+): IdeaGroup<Round>[] {
+	const groups = new Map<string, IdeaGroup<Round>>();
+	const keyOfVariant = new Map<string, string>();
+	for (const round of rounds) {
+		const key = ideaKeyOf(round);
+		keyOfVariant.set(round.variant, key);
+		const group = groups.get(key);
+		if (group) group.rounds.push(round);
+		else
+			groups.set(key, {
+				key,
+				...(key.startsWith("why:") ? { why: round.why?.trim() } : {}),
+				baseline: round.baseline === true,
+				rounds: [round],
+			});
+	}
+	for (const verdict of verdicts) {
+		const group = groups.get(keyOfVariant.get(verdict.variant) ?? "");
+		if (group && verdict.by === "agent") group.verdict = verdict;
+	}
+	return [...groups.values()];
+}
+
+const lastTryAt = (group: IdeaGroup): string =>
+	group.rounds.reduce(
+		(at, round) => (round.kind === "try" && round.at > at ? round.at : at),
+		"",
+	);
+
+/** The idea of the newest changed try round: the one `together` decides on. */
+export const newestIdeaOf = <Round extends IdeaRound>(
+	groups: IdeaGroup<Round>[],
+): IdeaGroup<Round> | undefined =>
+	groups
+		.filter((group) => !group.baseline && lastTryAt(group))
+		.reduce<IdeaGroup<Round> | undefined>(
+			(newest, group) =>
+				newest && lastTryAt(newest) > lastTryAt(group) ? newest : group,
+			undefined,
+		);
+
+/** Whether the idea's decision holds: a case sent after it opens the idea again. */
+export const isDecided = (group: IdeaGroup): boolean =>
+	group.verdict?.state === "held" && group.verdict.at >= lastTryAt(group);
+
+export interface WaitFacts {
+	mode: InvolveMode;
+	/** The person's recorded words; `asked`, when they answer a question the agent recorded with them. */
+	answers: { at: string; asked: boolean }[];
+	/** The newest changed try round of the experiment. */
+	changedAt: string;
+	ended?: string;
+}
+
+export function waitFactsOf(
+	mode: InvolveMode,
+	events: Pick<ExperimentEvent, "kind" | "at">[],
+	groups: IdeaGroup[],
+	ended: string | undefined,
+): WaitFacts {
+	const newest = newestIdeaOf(groups);
+	return {
+		mode,
+		answers: events.flatMap((event, index) =>
+			event.kind === "answered"
+				? [{ at: event.at, asked: events[index - 1]?.kind === "asked" }]
+				: [],
+		),
+		changedAt: newest ? lastTryAt(newest) : "",
+		...(ended ? { ended } : {}),
+	};
+}
+
+/** Whether a verdict filed without the person's words waits for them, by its kind and the mandate's involvement. */
+export const waitsForPerson = (kind: VerdictKind, mode: InvolveMode): boolean =>
+	kind === "ask" || kind === "keep" || mode.mode === "together";
+
+/**
+ * The idea's verdict while it waits on the person; undefined once settled (decided, overruled, answered, ended) or with
+ * none. `stops`: no send goes until then, unless a changed round was sent after it; a keep under `at-end` never stops.
+ */
+export function waitingOf(
+	group: IdeaGroup,
+	facts: WaitFacts,
+): { verdict: ExperimentVerdict; stops: boolean } | undefined {
+	const { verdict } = group;
+	if (verdict?.state !== "waiting" || facts.ended) return undefined;
+	const together = facts.mode.mode === "together";
+	const answered = facts.answers.some(
+		(answer) =>
+			answer.at >= verdict.at &&
+			(verdict.kind === "ask" ||
+				(verdict.kind === "keep" && !together && answer.asked)),
+	);
+	if (answered) return undefined;
+	return {
+		verdict,
+		stops:
+			(verdict.kind !== "keep" || facts.mode.mode !== "at-end") &&
+			facts.changedAt <= verdict.at,
+	};
+}
+
+export type IdeaStanding =
+	| "baseline"
+	| "next"
+	| "dropped"
+	| "kept"
+	| "to confirm"
+	| "your call";
+
+/** One variant of an idea, its rounds newest first. */
+export interface IdeaCase {
+	variant: string;
+	lab: string;
+	match?: MatchVerdict;
+	rounds: ExperimentRound[];
+}
+
+/** One idea as the Overview reads it. */
+export interface ExperimentIdea {
+	why?: string;
+	/** When its newest round was sent. */
+	at: string;
+	/** Absent with no verdict that stands: `status` says where it is. */
+	standing?: IdeaStanding;
+	/** The main agent's reason, or the question of an `ask`. */
+	found?: string;
+	/** The next move it proposed. */
+	nextMove?: string;
+	/** The person's words on it. */
+	words?: { words: string; at: string };
+	/** What the agent had proposed, only when the person decided otherwise. */
+	proposed?: VerdictKind;
+	/** No independent grade backs the agent's verdict; absent when one does, and to a peer read `--by`. */
+	judged?: "self-judged" | "not judged blind";
+	status?: string;
+	/** Newest first. */
+	cases: IdeaCase[];
+}
+
+/** No independent grade on the checks a judge marks (every check, with a plain `good`): which of the two it is. */
+function judgedOf(
+	mandate: Mandate,
+	rounds: ExperimentRound[],
+): ExperimentIdea["judged"] {
+	const grades = rounds.flatMap((round) => round.grades ?? []);
+	const independent = grades.filter((grade) => grade.independent);
+	const byJudge = mandate.checks?.filter((check) => check.by === "judge");
+	const needed = byJudge?.length ? byJudge : (mandate.checks ?? []);
+	const backed = needed.length
+		? needed.every((check) =>
+				independent.some((grade) => grade.check === check.name),
+			)
+		: independent.length > 0;
+	if (backed) return undefined;
+	return !independent.length && grades.some((grade) => grade.by !== "agent")
+		? "not judged blind"
+		: "self-judged";
+}
+
+function statusOf(detail: ExperimentDetail, group: IdeaGroup<ExperimentRound>) {
+	if (group.rounds.some((round) => round.sending)) return "sending";
+	if (detail.ended)
+		return group.verdict?.state === "waiting"
+			? "ended before you decided"
+			: "no verdict";
+	const filed = detail.mandate.peers.filter((peer) =>
+		group.rounds.some((round) =>
+			round.peersFiled?.some((each) => each.name === peer.name && each.filed),
+		),
+	).length;
+	const named = detail.mandate.peers.length;
+	if (!named || detail.reader) return "no verdict yet";
+	return filed < named ? `peers ${filed} of ${named}` : "agent reading";
+}
+
+const HELD = { keep: "kept", drop: "dropped", next: "next" } as const;
+
+function ideaOf(
+	detail: ExperimentDetail,
+	group: IdeaGroup<ExperimentRound>,
+	facts: WaitFacts,
+): ExperimentIdea {
+	const { verdict } = group;
+	const waits = waitingOf(group, facts);
+	const standing: IdeaStanding | undefined = !verdict
+		? group.baseline
+			? "baseline"
+			: undefined
+		: verdict.state === "held"
+			? verdict.kind === "ask"
+				? undefined
+				: HELD[verdict.kind]
+			: waits?.stops
+				? "your call"
+				: verdict.kind === "keep" && !detail.ended
+					? "to confirm"
+					: undefined;
+	// an answered or passed question leaves the idea as it was before it: no verdict yet
+	const shown = verdict?.kind === "ask" && !standing ? undefined : verdict;
+	const newestFirst = [...group.rounds].sort((a, b) =>
+		a.at < b.at ? 1 : a.at > b.at ? -1 : 0,
+	);
+	const matchOf = new Map(detail.calls.map((call) => [call.lab, call.match]));
+	const judged =
+		shown && shown.kind !== "ask" && !group.baseline && !detail.reader
+			? judgedOf(detail.mandate, group.rounds)
+			: undefined;
+	return {
+		...(group.why ? { why: group.why } : {}),
+		at: newestFirst[0]?.at ?? "",
+		...(standing ? { standing } : { status: statusOf(detail, group) }),
+		...(shown ? { found: shown.what } : {}),
+		...(shown?.nextMove ? { nextMove: shown.nextMove } : {}),
+		...(shown?.agreedWords
+			? { words: { words: shown.agreedWords, at: shown.at } }
+			: {}),
+		...(shown?.proposed ? { proposed: shown.proposed } : {}),
+		...(judged ? { judged } : {}),
+		cases: [...new Set(newestFirst.map((round) => round.variant))].map(
+			(variant) => {
+				const rounds = newestFirst.filter((each) => each.variant === variant);
+				const lab = rounds[0]?.lab ?? variant;
+				const match = matchOf.get(lab);
+				return { variant, lab, ...(match ? { match } : {}), rounds };
+			},
+		),
+	};
+}
+
+/** An experiment's ideas, newest first, its baselines as rows of their own. */
+export function ideasOf(detail: ExperimentDetail): ExperimentIdea[] {
+	const rounds = detail.calls
+		.flatMap((call) => call.rounds)
+		.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+	const groups = ideaGroupsOf(rounds, detail.verdicts);
+	const facts = waitFactsOf(
+		detail.mandate.involve,
+		detail.events,
+		groups,
+		detail.ended,
+	);
+	return groups
+		.map((group) => ideaOf(detail, group, facts))
+		.reverse()
+		.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}

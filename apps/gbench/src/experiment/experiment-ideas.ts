@@ -1,0 +1,74 @@
+import type { ExperimentDetail, ExperimentIdea } from "@graph-bench/contracts";
+import { roundGradeLine } from "../records";
+
+/** The Overview in text (ideas-and-judge#1265): each idea, what was found, who judged it and its cases' counts. */
+export function ideaLines(
+	detail: ExperimentDetail,
+	ideas: ExperimentIdea[],
+): string[] {
+	const timeOf = (at: string) => new Date(at).toTimeString().slice(0, 5);
+	const entries = ideas.map((idea) => {
+		const peers = detail.reader ? [] : detail.mandate.peers;
+		const missing = peers.filter(
+			(peer) =>
+				!idea.cases.some((each) =>
+					each.rounds.some((round) =>
+						round.peersFiled?.some(
+							(filed) => filed.name === peer.name && filed.filed,
+						),
+					),
+				),
+		);
+		const notes = [
+			...(idea.judged ? [idea.judged] : []),
+			...(idea.standing && idea.standing !== "baseline" && missing.length
+				? [`not filed: ${missing.map((peer) => peer.name).join(", ")}`]
+				: []),
+		];
+		const cases = idea.cases.map((each) => {
+			const counts = each.rounds.flatMap((round) =>
+				(round.grades ?? []).map((count) =>
+					roundGradeLine(count).replace("grades: ", ""),
+				),
+			);
+			return `v:${each.variant}${counts.length ? ` (${counts.join("; ")})` : ""}`;
+		});
+		return {
+			at: idea.at,
+			lines: [
+				`  ${timeOf(idea.at)}  ${idea.standing ?? idea.status}  ${idea.why ?? `v:${idea.cases[0]?.variant}`}`,
+				...(idea.found
+					? [
+							`      ${idea.found}${notes.length ? `  (${notes.join("; ")})` : ""}`,
+						]
+					: []),
+				...(idea.nextMove ? [`      then: ${idea.nextMove}`] : []),
+				...(idea.words
+					? [
+							`      the person: "${idea.words.words}"${idea.proposed ? `, the agent proposed ${idea.proposed}` : ""}`,
+						]
+					: []),
+				`      cases: ${cases.join(", ")}`,
+			],
+		};
+	});
+	const steering = detail.personWords
+		.filter((each) => each.on === "answer" && each.asked === undefined)
+		.map((each) => ({
+			at: each.at,
+			lines: [`  ${timeOf(each.at)}  the person: "${each.words}"`],
+		}));
+	const newestFirst = [...entries, ...steering].sort((a, b) =>
+		a.at < b.at ? 1 : a.at > b.at ? -1 : 0,
+	);
+	// what waits on the person comes first, whatever its time
+	const isWaiting = (entry: { lines: string[] }) =>
+		entry.lines[0]?.includes("  your call  ") === true;
+	return [
+		`ideas: ${ideas.length}`,
+		...newestFirst.filter(isWaiting).flatMap((entry) => entry.lines),
+		...newestFirst
+			.filter((entry) => !isWaiting(entry))
+			.flatMap((entry) => entry.lines),
+	];
+}

@@ -65,6 +65,8 @@ export function taggedRates(
 			.filter(
 				(grade) =>
 					grade.target.kind === "try" &&
+					// counts per check are `show '@exp'`'s: an overall grade only, so no try counts twice
+					grade.check === undefined &&
 					"n" in grade.target &&
 					!failedNs.has(grade.target.n),
 			);

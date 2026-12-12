@@ -40,6 +40,10 @@ export interface VerdictRecord {
 	variant: string;
 	kind: VerdictKind;
 	what: string;
+	/** The next move it proposes (`verdict --then`). */
+	nextMove?: string;
+	/** What the agent had proposed, when the person decided otherwise. */
+	proposed?: VerdictKind;
 	/** "agent", or a peer's name. */
 	by: "agent" | { peer: string };
 	agreedWords?: string;
@@ -93,6 +97,8 @@ const verdictOf = (row: Row): VerdictRecord => ({
 	variant: row.variant as string,
 	kind: row.kind as VerdictKind,
 	what: row.what as string,
+	nextMove: orUndefined(row.next_move as string | null),
+	proposed: orUndefined(row.proposed as VerdictKind | null),
 	by: actorOf(row.by as string) as VerdictRecord["by"],
 	agreedWords: orUndefined(row.agreed_words as string | null),
 	state: row.state as VerdictState,
@@ -239,12 +245,14 @@ export function experimentWritesOf(database: Database, now: () => string) {
 			add: (verdict: Omit<VerdictRecord, "seq" | "at">): number =>
 				Number(
 					database.run(
-						"INSERT INTO verdicts (experiment, variant, kind, what, by, agreed_words, state, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO verdicts (experiment, variant, kind, what, next_move, proposed, by, agreed_words, state, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							verdict.experiment,
 							verdict.variant,
 							verdict.kind,
 							verdict.what,
+							verdict.nextMove ?? null,
+							verdict.proposed ?? null,
 							storedActor(verdict.by),
 							verdict.agreedWords ?? null,
 							verdict.state,

@@ -13,7 +13,7 @@ import { decisionWordsOf } from "./experiment-words";
 
 const timeOf = (iso: string) => localTimeOf(iso);
 
-/** The keep waiting for the person's yes on this round's variant, if any. */
+/** The verdict waiting for the person on this round's variant, if any. */
 const waitingKeepOf = (
 	experiment: ExperimentDetail,
 	round: ExperimentRound,
@@ -53,8 +53,14 @@ function Decision(props: {
 				data-testid="round-decision"
 				data-component="experiment-decision"
 			>
-				<b>Waiting for you:</b> keep, {waiting.what}
-				<span className="xdby">the agent asks for your yes</span>
+				<b>Waiting for you:</b>{" "}
+				{waiting.kind === "ask" ? "" : `${waiting.kind}, `}
+				{waiting.what}
+				<span className="xdby">
+					{waiting.kind === "keep"
+						? "the agent asks for your yes"
+						: "the agent waits for your answer"}
+				</span>
 			</p>
 		);
 	if (round.dot === "baseline")
@@ -117,6 +123,7 @@ const PEER_TAG: Record<VerdictKind, string> = {
 	keep: "read",
 	drop: "err",
 	next: "",
+	ask: "",
 };
 
 /** What one side of a disagreement does, for one peer and for several. */
@@ -124,6 +131,7 @@ const SIDE_VERBS: Record<VerdictKind, [string, string]> = {
 	keep: ["keeps", "keep"],
 	drop: ["drops", "drop"],
 	next: ["asks for a next round", "ask for a next round"],
+	ask: ["asks", "ask"],
 };
 
 /** The parties of a disagreement, named: "editor keeps, reviewer drops" (experience-fixes#D16, v2-X11). */

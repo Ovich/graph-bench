@@ -1,19 +1,26 @@
 // The grades a grader attaches (grades#1252): to a run, a call or a try, pass or fail with a one-line why, by a named
 // grader. The bench never grades; it stores them and counts. A regrade is a new row; reads take the newest per grader and target.
 import type { Database } from "bun:sqlite";
+import type { RoundGrades } from "@graph-bench/contracts";
 
 export type GradeTarget =
 	| { kind: "run"; graphId: string; run: string }
 	| { kind: "call"; graphId: string; run: string; n: number }
 	| { kind: "try"; variant: string; n: number };
 
-interface GradeRecord {
+export interface GradeRecord {
 	id: number;
 	target: GradeTarget;
+	/** The rubric's check it marks; absent for an overall grade. */
+	check?: string;
 	ok: boolean;
 	why: string;
 	by: string;
 	source?: string;
+	/** Filed on a neutral id, the version unknown to the grader. */
+	blind?: true;
+	/** It replaced the same grader's earlier one. */
+	regraded?: true;
 	at: string;
 }
 
@@ -24,6 +31,9 @@ interface GradeFilter {
 	/** A variant's tries'. */
 	variant?: string;
 	by?: string;
+	/** Only what was filed from `since` to `until`, the newest within it. */
+	since?: string;
+	until?: string;
 }
 
 interface StoredGrade {
@@ -38,6 +48,9 @@ interface StoredGrade {
 	why: string;
 	by: string;
 	source: string | null;
+	check_name: string | null;
+	blind: number | null;
+	regraded: number;
 	at: string;
 }
 
@@ -56,29 +69,36 @@ const targetOf = (row: StoredGrade): GradeTarget =>
 const gradeOf = (row: StoredGrade): GradeRecord => ({
 	id: row.id,
 	target: targetOf(row),
+	...(row.check_name ? { check: row.check_name } : {}),
 	ok: row.ok === 1,
 	why: row.why,
 	by: row.by,
 	...(row.source ? { source: row.source } : {}),
+	...(row.blind ? { blind: true } : {}),
+	...(row.regraded ? { regraded: true } : {}),
 	at: row.at,
 });
 
-/** The newest row per (grader, target), as the filter selects. */
-const NEWEST = `SELECT * FROM grades g WHERE g.id = (SELECT MAX(h.id) FROM grades h WHERE h.by = g.by AND h.kind = g.kind
-	AND h.graph_id IS g.graph_id AND h.run_name IS g.run_name AND h.call_n IS g.call_n AND h.variant IS g.variant AND h.n IS g.n)
+/** The same grader's rows on the same target and check, filed within the filter's time. */
+const SAME = `FROM grades h WHERE h.by = g.by AND h.kind = g.kind AND h.check_name IS g.check_name
+	AND h.graph_id IS g.graph_id AND h.run_name IS g.run_name AND h.call_n IS g.call_n AND h.variant IS g.variant AND h.n IS g.n
+	AND (?5 IS NULL OR h.at >= ?5) AND (?6 IS NULL OR h.at <= ?6)`;
+
+/** The newest row per (grader, target, check), as the filter selects. */
+const NEWEST = `SELECT g.*, (SELECT COUNT(*) ${SAME}) > 1 AS regraded FROM grades g WHERE g.id = (SELECT MAX(h.id) ${SAME})
 	AND (?1 IS NULL OR g.graph_id = ?1) AND (?2 IS NULL OR g.run_name = ?2) AND (?3 IS NULL OR g.variant = ?3)
 	AND (?4 IS NULL OR g.by = ?4) ORDER BY g.id`;
 
 export function gradesOf(database: Database, now: () => string) {
 	return {
-		add(grade: Omit<GradeRecord, "id" | "at">): GradeRecord {
+		add(grade: Omit<GradeRecord, "id" | "at" | "regraded">): GradeRecord {
 			const t = grade.target;
 			const at = now();
 			const id = Number(
 				database
 					.query(
-						`INSERT INTO grades (kind, graph_id, run_name, call_n, variant, n, ok, why, by, source, at)
-						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO grades (kind, graph_id, run_name, call_n, variant, n, ok, why, by, source, check_name, blind, at)
+						VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					)
 					.run(
 						t.kind,
@@ -91,6 +111,8 @@ export function gradesOf(database: Database, now: () => string) {
 						grade.why,
 						grade.by,
 						grade.source ?? null,
+						grade.check ?? null,
+						grade.blind ? 1 : null,
 						at,
 					).lastInsertRowid,
 			);
@@ -98,26 +120,25 @@ export function gradesOf(database: Database, now: () => string) {
 		},
 		list(filter: GradeFilter): GradeRecord[] {
 			return database
-				.query<
-					StoredGrade,
-					[string | null, string | null, string | null, string | null]
-				>(NEWEST)
+				.query<StoredGrade, (string | null)[]>(NEWEST)
 				.all(
 					filter.graphId ?? null,
 					filter.run ?? null,
 					filter.variant ?? null,
 					filter.by ?? null,
+					filter.since ?? null,
+					filter.until ?? null,
 				)
 				.map(gradeOf);
 		},
 	};
 }
 
-type Graded = Pick<GradeRecord, "ok" | "why" | "by" | "target">;
+type Graded = Pick<GradeRecord, "ok" | "why" | "by" | "target" | "check">;
 
-/** One grade as a line (grades#1252 §4.1): `grade: pass "<why>" (by <grader>)`. */
+/** One grade as a line (grades#1252 §4.1): `grade: [<check> ]pass "<why>" (by <grader>)`. */
 export const gradeLine = (grade: Graded): string =>
-	`grade: ${grade.ok ? "pass" : "fail"} "${grade.why}" (by ${grade.by})`;
+	`grade: ${grade.check ? `${grade.check} ` : ""}${grade.ok ? "pass" : "fail"} "${grade.why}" (by ${grade.by})`;
 
 /** The grades of one call (`n`) or one try (`n`, with `variant`) of a list. */
 export const gradesOfTarget = (
@@ -131,25 +152,23 @@ export const gradesOfTarget = (
 			(n === undefined || ("n" in grade.target && grade.target.n === n)),
 	);
 
-/** Per grader, its passes and fails: `grades: 3 pass · 1 fail (by ids)`. */
+const graderAndCheck = (grade: Graded) =>
+	`${grade.by}\u0000${grade.check ?? ""}`;
+
+/** Per grader and check, its passes and fails: `grades: 3 pass · 1 fail (by ids)`. */
 export function gradeCountLines(grades: Graded[]): string[] {
-	const by = Map.groupBy(grades, (grade) => grade.by);
-	return [...by].map(([grader, held]) => {
+	return [...Map.groupBy(grades, graderAndCheck).values()].map((held) => {
+		const [first] = held;
 		const pass = held.filter((grade) => grade.ok).length;
-		return `grades: ${pass} pass · ${held.length - pass} fail (by ${grader})`;
+		return `grades: ${first?.check ? `${first.check} ` : ""}${pass} pass · ${held.length - pass} fail (by ${first?.by})`;
 	});
 }
 
-export interface RoundGrades {
-	by: string;
-	pass: number;
-	graded: number;
-}
-
-/** A round's try grades per grader, newest per target, over that round's try `n`s only (exp-reading-3#1253). */
+/** A round's try grades per grader and check, newest per target, over that round's try `n`s only (exp-reading-3#1253). */
 export function roundGradeCounts(
-	grades: Graded[],
+	grades: GradeRecord[],
 	tryNs: Set<number>,
+	isIndependent: (grade: GradeRecord) => boolean,
 ): RoundGrades[] {
 	const held = grades.filter(
 		(grade) =>
@@ -157,13 +176,19 @@ export function roundGradeCounts(
 			"n" in grade.target &&
 			tryNs.has(grade.target.n),
 	);
-	return [...Map.groupBy(held, (grade) => grade.by)].map(([by, each]) => ({
-		by,
-		pass: each.filter((grade) => grade.ok).length,
-		graded: each.length,
-	}));
+	return [...Map.groupBy(held, graderAndCheck).values()].map((each) => {
+		const regraded = each.filter((grade) => grade.regraded).length;
+		return {
+			by: each[0]?.by ?? "",
+			...(each[0]?.check ? { check: each[0].check } : {}),
+			pass: each.filter((grade) => grade.ok).length,
+			graded: each.length,
+			...(each.some(isIndependent) ? { independent: true } : {}),
+			...(regraded ? { regraded } : {}),
+		};
+	});
 }
 
 /** One grader's count on a round: `grades: 4 pass / 5 graded (by grade-ids)`. */
 export const roundGradeLine = (c: RoundGrades): string =>
-	`grades: ${c.pass} pass / ${c.graded} graded (by ${c.by})`;
+	`grades: ${c.check ? `${c.check} ` : ""}${c.pass} pass / ${c.graded} graded (by ${c.by}${c.regraded ? `, ${c.regraded} judged again` : ""})`;

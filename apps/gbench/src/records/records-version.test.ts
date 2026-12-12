@@ -193,3 +193,49 @@ test("a store without runs.experiment gains it in place; old runs read untagged"
 	expect(reopened.runs.ofQuestion("q")).toEqual([]);
 	reopened.close();
 });
+
+// ideas-and-judge#1265: the columns a released bench (0.1.10) does not write are added in place, its rows kept and empty there.
+test("0.1.10's records gain the new columns in place: the same version, every verdict and grade kept", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-records-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const path = join(
+		home,
+		".graph-bench",
+		"projects",
+		folderHash(folder),
+		"records.sqlite",
+	);
+	const open = () => Records.open(folder, { home, clock: () => new Date() });
+	open().close();
+	const before = new Database(path);
+	for (const [table, column] of [
+		["verdicts", "next_move"],
+		["verdicts", "proposed"],
+		["grades", "check_name"],
+		["grades", "blind"],
+	])
+		before.run(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+	before.run(
+		"INSERT INTO verdicts (experiment, variant, kind, what, by, state, at) VALUES (1, 'a-2', 'next', 'w', 'agent', 'held', '2026-12-11T10:00:00Z')",
+	);
+	before.run(
+		"INSERT INTO grades (kind, variant, n, ok, why, by, at) VALUES ('try', 'a-2', 1, 1, 'w', 'ids', '2026-12-11T10:00:00Z')",
+	);
+	before.close();
+	const records = open();
+	expect(records.verdicts.of(1)).toEqual([
+		expect.objectContaining({ kind: "next", nextMove: undefined }),
+	]);
+	const [grade] = records.grades.list({ variant: "a-2" });
+	expect(grade).toMatchObject({ by: "ids", ok: true });
+	expect(grade?.check).toBeUndefined();
+	records.close();
+	const after = new Database(path);
+	expect(
+		after
+			.query<{ version: number }, []>("SELECT version FROM schema_version")
+			.get()?.version,
+	).toBe(8);
+	after.close();
+});

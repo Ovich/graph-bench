@@ -140,7 +140,8 @@ test("each involve mode stops where it says", async () => {
 			expect(exitOf(sendRound(project, "w-2", 0.004))).toBe(EXIT.done);
 		return { project, next: exitOf(sendRound(project, "w-3", 0.004)) };
 	};
-	expect((await after("together", 1)).next).toBe(EXIT.waitingOnPerson);
+	// ideas-and-judge#1265: another idea waits for the agent's verdict first, then for the person
+	expect((await after("together", 1)).next).toBe(EXIT.refused);
 	expect((await after("at-end", 5)).next).toBe(EXIT.done);
 	expect((await after("every 2 rounds", 1)).next).toBe(EXIT.done);
 	expect((await after("every 2 rounds", 2)).next).toBe(EXIT.waitingOnPerson);
@@ -184,7 +185,7 @@ test("the budget is the question's, across its experiments", async () => {
 });
 
 test("a keep waits for the person's yes, stops sends meanwhile, and holds with it; an answer alone never holds it", async () => {
-	const project = projectWith("at-end");
+	const project = projectWith("on [keep]");
 	await openAgreed(project);
 	sendRound(project, "w-2");
 	const waiting = await verdictVerb(

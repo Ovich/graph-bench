@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
-import type { LabRecord } from "../records";
+import { importedWhy, type LabRecord } from "../records";
 import { spansOfBody } from "./captured-body-spans";
 import { MISSING_IN_REQUEST } from "./consts";
 import { nextVariantName } from "./lab-addresses";
@@ -87,7 +87,7 @@ export function reimported(
 		lab: lab.name,
 		...(index.base ? { parent: index.base } : {}),
 		snapshot: snapshotOf(written.files),
-		why: `imported ${file}`,
+		why: importedWhy(file),
 		changes,
 		request: JSON.parse(body.toString("utf8")) as unknown,
 	});
