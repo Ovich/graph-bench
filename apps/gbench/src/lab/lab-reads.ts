@@ -11,6 +11,7 @@ import type {
 	LabRound,
 	LabSummary,
 	LabTry,
+	MatchVerdict,
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
@@ -33,16 +34,22 @@ import {
 	type WrittenBody,
 } from "./lab-files";
 import { readBody, readIndex } from "./lab-folder";
-import { answerText, askBodyOf } from "./lab-sending";
+import { answerText, askBodyOf, nothingToCompare } from "./lab-sending";
 import { topLevelValues } from "./request-body";
 
-/** A lab's latest match verdict (call-labs#D16): its newest variant that has one. */
-export function latestMatchOf(context: LabReadContext, lab: string) {
-	return context.records.variants
-		.ofLab(lab)
-		.map((variant) => variant.match)
-		.filter((match) => match !== undefined)
-		.at(-1);
+/** A lab's latest match verdict (call-labs#D16): its newest variant that has one; opened from a variant, it never has. */
+export function latestMatchOf(
+	context: LabReadContext,
+	lab: LabRecord,
+): MatchVerdict | undefined {
+	return (
+		context.records.variants
+			.ofLab(lab.name)
+			.map((variant) => variant.match)
+			.filter((match) => match !== undefined)
+			.at(-1) ??
+		(lab.source.from === "variant" ? nothingToCompare(lab) : undefined)
+	);
 }
 
 /** The lab's source call's capture kind, when its folder says one (field-019#D4). */
@@ -82,7 +89,7 @@ function summaryOf(context: LabReadContext, lab: LabRecord): LabSummary {
 				.map((each) => `${variant.name}:${each.round}`),
 		),
 	);
-	const match = latestMatchOf(context, lab.name);
+	const match = latestMatchOf(context, lab);
 	const note = noteOf(context, lab);
 	return {
 		name: lab.name,
@@ -379,7 +386,7 @@ export function labsOfCall(
 			(lab) => lab.source.from === "call" && lab.source.address === address,
 		)
 		.map((lab) => {
-			const match = latestMatchOf(context, lab.name);
+			const match = latestMatchOf(context, lab);
 			return { name: lab.name, ...(match ? { match } : {}) };
 		});
 }

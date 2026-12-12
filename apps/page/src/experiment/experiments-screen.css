@@ -382,7 +382,8 @@
 	display: inline-block;
 	margin-right: 9px;
 }
-.xunder {
+.xunder,
+.xdec .xline {
 	display: block;
 	margin-top: 4px;
 	color: var(--mute);
@@ -439,6 +440,9 @@
 	.xpick {
 		order: -1;
 		flex-basis: 100%;
+	}
+	.xh1 .bud {
+		white-space: normal;
 	}
 }
 @media (max-width: 640px) {

@@ -31,7 +31,7 @@ export function tryOfNeutralId(
 }
 
 /** The answer alone, its text pretty when it is JSON: never the response, which carries the model and the usage. */
-function replyTextOf(held: TryRecord): string {
+export function replyTextOf(held: TryRecord): string {
 	const text = structuredOf(
 		replyValueAt(
 			{ response: held.response, usage: held.usage },
@@ -111,9 +111,9 @@ export function blindShown(
 					reply.id,
 					reply.text.replace(/^/gm, "    "),
 				]),
-				`address: ${address}`,
 			].join("\n"),
-			[gbenchLine("grade", "--help")],
+			// the file is the judge's: nothing in it is for the agent
+			[],
 			EXIT.done,
 			{ ...(judged?.length ? { checks: judged } : { good }), left, replies },
 		),

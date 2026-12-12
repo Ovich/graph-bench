@@ -8,10 +8,12 @@ import type {
 import { localTimeOf } from "../lib/local-time";
 import { PROPOSAL_WORDS } from "./experiment-words";
 import {
+	AnsweredAsks,
 	IdeaMark,
 	ideaTitleOf,
 	isBaselineIdea,
 	JudgedMark,
+	sentenceOf,
 } from "./idea-parts";
 
 type Entry =
@@ -102,7 +104,7 @@ function IdeaEntry(props: {
 				{idea.standing === "your call" && idea.proposed && (
 					<span className="xline">
 						The agent proposes <b>{PROPOSAL_WORDS[idea.proposed]}</b>.
-						{idea.nextMove && ` Then: ${idea.nextMove}.`}
+						{idea.nextMove && ` Then: ${sentenceOf(idea.nextMove)}`}
 					</span>
 				)}
 				{idea.words && idea.proposed && (
@@ -111,6 +113,7 @@ function IdeaEntry(props: {
 						<em>agent proposed {PROPOSAL_WORDS[idea.proposed]}</em>
 					</span>
 				)}
+				<AnsweredAsks idea={idea} />
 				{idea.status && <span className="mu">{idea.status}</span>}
 			</span>
 			<time>{localTimeOf(idea.at, "minutes")}</time>

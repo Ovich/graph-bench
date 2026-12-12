@@ -149,7 +149,7 @@ function changeSummaryOf(
 	if (changed.length === 0 && parameters.length) return parameters.join(", ");
 	if (changed.length === 0)
 		return isBaseline
-			? `the call's context · ${context.blocks.length} blocks`
+			? `the call's context · ${countOf(context.blocks.length, "block")}`
 			: `unchanged from ${context.parent ?? "its parent"}`;
 	return [...changed.map(changeWordsOf), ...parameters].join(", ");
 }
@@ -405,7 +405,11 @@ function replyTextOf(
 	if (mode === "whole") return tryShown.reply ?? "";
 	return readPaths
 		.map((path) => {
-			const value = valueAtPath(tryShown.response, path);
+			// the CLI's one alias: the whole answer, whatever its blocks
+			const value =
+				path === "response.text"
+					? tryShown.reply
+					: valueAtPath(tryShown.response, path);
 			return `${path}: ${typeof value === "string" ? value : JSON.stringify(value)}`;
 		})
 		.join("\n");

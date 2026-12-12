@@ -125,6 +125,7 @@ function isSameAct(line: ActivityLine, row: ActivityRow): boolean {
 export function ActivityPanel(props: {
 	rows: ActivityRow[];
 	newSeen: Record<string, true>;
+	onOpenExperiment: (id: string) => void;
 }) {
 	const [open, setOpen] = useState(false);
 	const list = useRef<HTMLDivElement>(null);
@@ -172,9 +173,15 @@ export function ActivityPanel(props: {
 						const look = lookByKind[row.kind];
 						// The page's move is the line's accent, never words in its outcome (v2-F2).
 						const moves = alike.some((each) => each.act);
+						const experiment = row.experiment?.id;
+						const Line = experiment ? "button" : "div";
 						return (
-							<div
+							<Line
 								key={row.seq}
+								{...(experiment && {
+									type: "button",
+									onClick: () => props.onOpenExperiment(experiment),
+								})}
 								className={`cl ${row.kind}${moves ? " act" : ""}${last && alike.includes(last) ? " last" : ""}`}
 								data-act={moves}
 							>
@@ -184,7 +191,7 @@ export function ActivityPanel(props: {
 								</span>
 								<span className="line">{look.line(row)}</span>
 								<span className="eff">{outcomeOf(line, props.newSeen)}</span>
-							</div>
+							</Line>
 						);
 					})}
 				</div>

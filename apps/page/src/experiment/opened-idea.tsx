@@ -13,10 +13,12 @@ import { countOf, dollarsOf } from "../lib/amount-words";
 import { localTimeOf } from "../lib/local-time";
 import { differsWordsOf, PROPOSAL_WORDS } from "./experiment-words";
 import {
+	AnsweredAsks,
 	IdeaMark,
 	ideaTitleOf,
 	isBaselineIdea,
 	JudgedMark,
+	sentenceOf,
 } from "./idea-parts";
 
 export function OpenedIdea(props: {
@@ -98,7 +100,7 @@ function Decision(props: {
 			<span className="xdby">you, {localTimeOf(idea.words.at, "minutes")}</span>
 		</>
 	);
-	const then = idea.nextMove && ` Then: ${idea.nextMove}.`;
+	const said = idea.found ?? (isBaselineIdea(idea) ? "Sent as it is." : "");
 	const proposed =
 		idea.proposed && `${waits ? "The agent proposes" : "The agent proposed"} `;
 	const found = (
@@ -109,8 +111,9 @@ function Decision(props: {
 					<b>{PROPOSAL_WORDS[idea.proposed ?? "next"]}</b>:{" "}
 				</>
 			)}
-			{idea.found ?? (isBaselineIdea(idea) ? "Sent as it is." : idea.status)}
-			{then}
+			{idea.nextMove
+				? `${sentenceOf(said)} Then: ${sentenceOf(idea.nextMove)}`
+				: said || idea.status}
 		</>
 	);
 	const aside = waits
@@ -134,6 +137,7 @@ function Decision(props: {
 					{decidedTogether && <JudgedMark idea={idea} />}
 				</span>
 			)}
+			<AnsweredAsks idea={idea} />
 		</p>
 	);
 }

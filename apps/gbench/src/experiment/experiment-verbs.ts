@@ -496,7 +496,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 				...roster.lines,
 				words.length ? "the person's words:" : "the person's words: none",
 				...words,
-				...(atEnd ? [ASK_HINT] : []),
+				...(atEnd && !unconfirmed.length ? [ASK_HINT] : []),
 			].join("\n"),
 			[...roster.next, "gbench experiment --list"],
 		),

@@ -348,7 +348,7 @@ test("a failed call's changed round is no baseline and compares with nothing (ca
 	const detail = Experiment.detail(project.context, "1");
 	const group = detail?.calls.find((each) => each.lab === "f");
 	expect(group?.rounds[0]?.dot).toBe("open");
-	expect(group?.match?.verdict).toBe("nothing to compare");
+	expect(group?.rounds[0]?.match?.verdict).toBe("nothing to compare");
 });
 
 test("each round says its peers filed or not; a peer reads only its own, and no next line (exp-reading#1249)", async () => {

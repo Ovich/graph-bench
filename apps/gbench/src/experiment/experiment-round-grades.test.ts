@@ -64,7 +64,7 @@ type Rounds = {
 	calls: { rounds: { round: number; kind: string; grades?: unknown[] }[] }[];
 };
 
-test("each try round shows its grades per grader after the peers line; ask rounds and ungraded rounds none", async () => {
+test("each try round shows its grades per grader; ask rounds and ungraded rounds none", async () => {
 	const { context, tried, grade } = await graded();
 	tried(1, 1);
 	tried(1, 2);
@@ -78,13 +78,10 @@ test("each try round shows its grades per grader after the peers line; ask round
 	const shown = await Experiment.show(context, "@exp", undefined);
 	const lines = shown.text.split("\n");
 	const round2 = lines.findIndex((line) => line.includes("round 2"));
-	const peers = lines.findIndex(
-		(line, i) => i > round2 && line.includes("peers:"),
-	);
-	expect(lines[peers + 1]).toBe(
+	expect(lines[round2 + 1]).toBe(
 		"    grades: 2 pass / 2 graded (by ids, 1 judged again)",
 	);
-	expect(lines[peers + 2]).toBe("    grades: 1 pass / 1 graded (by scope)");
+	expect(lines[round2 + 2]).toBe("    grades: 1 pass / 1 graded (by scope)");
 	const round1 = lines.findIndex((line) => line.includes("round 1"));
 	expect(
 		lines.slice(round1, round2).some((line) => line.includes("grades:")),

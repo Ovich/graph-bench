@@ -39,6 +39,7 @@ import { repliesBeside } from "./experiment-replies";
 import {
 	type ExperimentContext,
 	type HeldRound,
+	heldIdeasOf,
 	roundsOf,
 } from "./experiment-rounds";
 import { runSpendOf, spendLine } from "./experiment-run-spend";
@@ -128,26 +129,36 @@ export function shownExperiment(
 	};
 	const rounds = roundsOf(context, experiment.id);
 	const peerNames = experiment.mandate.peers.map((peer) => peer.name);
-	const missing: string[] = [];
+	// a peer reads an idea once, on any of its cases; a baseline asks for none
+	const missing = heldIdeasOf(context, experiment).groups.flatMap((group) => {
+		const variant = group.rounds.at(-1)?.variant ?? "";
+		return group.baseline || reader !== undefined
+			? []
+			: peersFiledOf(peerNames, verdictsOnIdea(context, variant)).flatMap(
+					(peer) =>
+						peer.filed
+							? []
+							: [
+									gbenchLine(
+										"show",
+										`v:${variant}`,
+										"--brief",
+										"--by",
+										peer.name,
+									),
+								],
+				);
+	});
 	const roundLines = rounds.flatMap((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
 		const blind = hidden.has(round.variant);
 		// exp-reading#1249: the peers filed or not; a peer reading sees only its own
-		const filed = peersFiledOf(peerNames, onVariant).filter(
-			(peer) => reader === undefined || peer.name === reader,
+		const onIdea = verdictsOnIdea(context, round.variant);
+		const filed = peersFiledOf(peerNames, onIdea).filter(
+			(peer) =>
+				(reader === undefined || peer.name === reader) &&
+				(peer.filed || !round.baseline),
 		);
-		if (reader === undefined)
-			for (const peer of filed)
-				if (!peer.filed)
-					missing.push(
-						gbenchLine(
-							"show",
-							`v:${round.variant}`,
-							"--brief",
-							"--by",
-							peer.name,
-						),
-					);
 		return [
 			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
 			...(filed.length
@@ -458,11 +469,13 @@ function roundOf(
 	);
 	const held = [...(decision ? [decision] : []), ...peers];
 	const grades = roundGradesOf(context, experiment, round);
+	const match = context.records.variants.get(round.variant)?.match;
 	return {
 		lab: round.lab,
 		variant: round.variant,
 		...(round.why ? { why: round.why } : {}),
 		...(round.baseline ? { baseline: true } : {}),
+		...(match ? { match } : {}),
 		round: round.round,
 		kind: round.kind,
 		at: round.at,
@@ -501,11 +514,6 @@ function callsOf(
 		if (!group) {
 			const lab = context.records.labs.get(round.lab);
 			const source = lab?.source;
-			const match = context.records.variants
-				.ofLab(round.lab)
-				.map((variant) => variant.match)
-				.filter((each) => each !== undefined)
-				.at(-1);
 			const [, run] = source?.from === "call" ? source.address.split("/") : [];
 			group = {
 				lab: round.lab,
@@ -518,7 +526,6 @@ function callsOf(
 							n: source.n,
 						}
 					: {}),
-				...(match ? { match } : {}),
 				rounds: [],
 			};
 			byLab.set(round.lab, group);

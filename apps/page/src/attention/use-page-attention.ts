@@ -58,13 +58,15 @@ export function usePageAttention(
 	});
 	const [rows, setRows] = useState<ActivityRow[]>([]);
 	const readUpTo = useRef<number | null>(null);
+	// a graph is where the page lands only once Activity, read first, names no newer place
+	const [caughtUp, setCaughtUp] = useState(false);
 
 	useEffect(() => {
-		if (page.shown === undefined && landingGraph)
+		if (caughtUp && page.shown === undefined && landingGraph)
 			setPage((current) =>
 				Attention.apply(current, { goTo: { graphId: landingGraph } }),
 			);
-	}, [landingGraph, page.shown]);
+	}, [caughtUp, landingGraph, page.shown]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the rows after the last one read (see-graph#D25).
 	useEffect(() => {
@@ -83,7 +85,10 @@ export function usePageAttention(
 						: fresh.reduce(Attention.read, start),
 				);
 			})
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(() => {
+				if (current) setCaughtUp(true);
+			});
 		return () => {
 			current = false;
 		};

@@ -142,8 +142,8 @@ test("a blind read: as many of each version, mixed, the lowest ids kept, and not
 	const ofOld = replies.filter((each) => each.text.includes('"3'));
 	expect(ofOld).toHaveLength(3);
 	expect((await blind(b)).text).toBe(read.text);
-	// a long read is never cut, nor given a next: that names the variant
-	expect(read.next).toEqual(["gbench grade --help"]);
+	// a long read is never cut, nor given a next: the file is the judge's
+	expect(read.next).toEqual([]);
 });
 
 test("a blind read is refused with one version, an unanswered one, none in an experiment, or another lens", async () => {

@@ -5,6 +5,7 @@ import type { ExperimentDetail, ExperimentIdea } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExperimentNav } from "./experiment-nav";
 import { ExperimentOverview } from "./experiment-overview";
+import { ideaTitleOf, sentenceOf } from "./idea-parts";
 
 const at = (minute: number) =>
 	`2026-12-12T10:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -38,6 +39,7 @@ const ideas = [
 		standing: "next",
 		found: "8 of 10",
 		judged: "self-judged",
+		asked: [{ question: "Names too?", words: "yes, all", at: at(12) }],
 	}),
 ];
 
@@ -66,6 +68,7 @@ test("the Overview: the person's call first, then newest first, steering where i
 	expect(order.every((each) => each >= 0)).toBe(true);
 	expect(order).toEqual([...order].sort((a, b) => a - b));
 	expect(html).not.toContain("go on?");
+	expect(html).toContain("asked: Names too? you: “yes, all”");
 	expect(html).toContain(
 		"The agent proposes <b>keep</b>. Then: the long thread.",
 	);
@@ -90,4 +93,12 @@ test("the navigation: one line per idea, no sentence, a dot for an idea with no 
 	expect(html).toContain('class="xdot live" role="img" aria-label="sending"');
 	expect(html.match(/aria-current="true"/g)).toHaveLength(1);
 	expect(html).toContain(">call-2<");
+});
+
+test("a baseline is named by its lab; a stop is added only where the agent's words have none", () => {
+	const baseline = idea("kickoff", 5, { standing: "baseline", why: undefined });
+	baseline.cases[0]?.rounds.push({ baseline: true } as never);
+	expect(ideaTitleOf(baseline)).toBe("The recorded call · kickoff");
+	expect(sentenceOf("8 of 10")).toBe("8 of 10.");
+	expect(sentenceOf("8 of 10.")).toBe("8 of 10.");
 });
