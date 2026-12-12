@@ -81,7 +81,9 @@ test("each try round shows its grades per grader after the peers line; ask round
 	const peers = lines.findIndex(
 		(line, i) => i > round2 && line.includes("peers:"),
 	);
-	expect(lines[peers + 1]).toBe("    grades: 2 pass / 2 graded (by ids)");
+	expect(lines[peers + 1]).toBe(
+		"    grades: 2 pass / 2 graded (by ids, 1 judged again)",
+	);
 	expect(lines[peers + 2]).toBe("    grades: 1 pass / 1 graded (by scope)");
 	const round1 = lines.findIndex((line) => line.includes("round 1"));
 	expect(
@@ -89,14 +91,14 @@ test("each try round shows its grades per grader after the peers line; ask round
 	).toBe(false);
 	const rounds = (shown.data as Rounds).calls[0]?.rounds ?? [];
 	expect(rounds.find((each) => each.round === 2)?.grades).toEqual([
-		{ by: "ids", pass: 2, graded: 2 },
+		{ by: "ids", pass: 2, graded: 2, regraded: 1 },
 		{ by: "scope", pass: 1, graded: 1 },
 	]);
 	expect(rounds.find((each) => each.round === 1)?.grades).toBeUndefined();
 	expect(rounds.find((each) => each.kind === "ask")?.grades).toBeUndefined();
 	// exp:<n> shares the code
 	expect((await Experiment.show(context, "exp:1", undefined)).text).toContain(
-		"grades: 2 pass / 2 graded (by ids)",
+		"grades: 2 pass / 2 graded (by ids, 1 judged again)",
 	);
 });
 

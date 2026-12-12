@@ -7,6 +7,7 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { blindShown } from "./blind-answers";
 import { BRIEF_DIFF_LINES } from "./consts";
 import {
 	contextCopyOf,
@@ -184,4 +185,6 @@ export const Lab = {
 	ofCall: labsOfCall,
 	/** `rates --tag` (lab-tags#1256). */
 	rates: taggedRates,
+	/** `show v:<variant> --blind` (ideas-and-judge#1265). */
+	blind: blindShown,
 };

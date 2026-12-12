@@ -1054,6 +1054,24 @@ export const showVerb: VerbHandler = async (context, request) => {
 		: answer;
 };
 
+function blindAnswer(
+	context: InstanceContext,
+	typed: string | undefined,
+	flags: Record<string, string | boolean>,
+): VerbAnswer {
+	const alone = Object.keys(flags).every((flag) =>
+		["blind", "with", "json", "pretty"].includes(flag),
+	);
+	return typed && /^v:[^/]+$/.test(typed) && alone
+		? Lab.blind(context, typed, flagText(flags, "with"))
+		: refused(
+				context,
+				"show",
+				"--blind is its own read: gbench show v:<variant> --blind [--with v:<other>]",
+				["gbench show --help"],
+			);
+}
+
 /** `gbench show` with its `--max` checked first and applied to every form. */
 const cappedShow: VerbHandler = async (context, request) => {
 	const typedMax = request.flags.max;
@@ -1090,6 +1108,8 @@ const cappedShow: VerbHandler = async (context, request) => {
 		? stateFormAnswer(folderRunsOf(context), context, typed, request.flags)
 		: undefined;
 	if (stateAnswer) return stateAnswer;
+	// ideas-and-judge#1265: whole, and with no line that names a version
+	if (request.flags.blind) return blindAnswer(context, typed, request.flags);
 	const answer = await showAnswer(context, request);
 	// D14 (v1-F21): the address line is kept whatever the cap cuts
 	const lines = answer.text.split("\n");

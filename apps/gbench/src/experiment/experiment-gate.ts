@@ -1,11 +1,17 @@
 // The gate every send asks before it goes (D5, D12, D14, D15, D35 (5)): one ordered list of checks, the first that
 // stops the send answers. Without an open experiment, only the baseline's free tries and asks go.
-import { EXIT } from "@graph-bench/contracts";
+import {
+	EXIT,
+	ideaKeyOf,
+	isDecided,
+	newestIdeaOf,
+} from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import type { ExperimentRecord } from "../records";
 import { ASK_HINT, HELP_LINE, WAIT_LINE } from "./consts";
 import {
 	type ExperimentContext,
+	heldIdeasOf,
 	roundsOf,
 	stopFactsOf,
 } from "./experiment-rounds";
@@ -16,6 +22,10 @@ export interface GatedSend {
 	lab: string;
 	variant: string;
 	kind: "free" | "counted" | "ask";
+	/** The `why` it is sent with; absent for none and for a re-import's own. */
+	why?: string;
+	/** The lab's recorded call, unchanged: more than its free tries are counted, so `free` does not say it. */
+	baseline?: boolean;
 }
 
 export type GateAnswer =
@@ -78,6 +88,26 @@ const stopDue: GateCheck = (context, experiment, _send, mode) => {
 	return waiting(why, ASK_HINT);
 };
 
+/** `together`: while an idea has no decision, only its own cases and baselines go (ideas-and-judge#1265). */
+const ideaOpen: GateCheck = (context, experiment, send) => {
+	if (
+		experiment.state !== "agreed" ||
+		experiment.mandate.involve.mode !== "together" ||
+		send.baseline
+	)
+		return undefined;
+	const newest = newestIdeaOf(heldIdeasOf(context, experiment).groups);
+	if (!newest || isDecided(newest) || ideaKeyOf(send) === newest.key)
+		return undefined;
+	const variant = newest.rounds.at(-1)?.variant;
+	return {
+		go: false,
+		exit: EXIT.refused,
+		why: `no verdict yet on ${newest.why ? `"${newest.why}"` : `v:${variant}`}: file it, then the person decides; the same --why adds a case to it`,
+		next: [`gbench show v:${variant} --brief`],
+	};
+};
+
 const budgetReached: GateCheck = (context, experiment) => {
 	const spent = context.records.experiments.questionSpendOf(
 		experiment.question,
@@ -93,8 +123,14 @@ const budgetReached: GateCheck = (context, experiment) => {
 		: undefined;
 };
 
-/** D27's order: paused, not agreed, a due stop, the budget. */
-const CHECKS: GateCheck[] = [paused, notAgreed, stopDue, budgetReached];
+/** D27's order: paused, not agreed, a due stop, another idea still open, the budget. */
+const CHECKS: GateCheck[] = [
+	paused,
+	notAgreed,
+	stopDue,
+	ideaOpen,
+	budgetReached,
+];
 
 function answerOf(
 	context: ExperimentContext,
@@ -121,6 +157,30 @@ function answerOf(
 /** The gate a send asks before it goes: the first check that stops it answers, a due stop recorded once (D21). */
 export function gate(context: ExperimentContext, send: GatedSend): GateAnswer {
 	return answerOf(context, send, { records: true });
+}
+
+/** A batch asks for every send before the first one leaves: under `together`, its changed sends are one idea. */
+export function gateAll(
+	context: ExperimentContext,
+	sends: GatedSend[],
+): GateAnswer {
+	let answer: GateAnswer = { go: true };
+	for (const send of sends) {
+		answer = gate(context, send);
+		if (!answer.go) return answer;
+	}
+	const ideas = new Set(
+		sends.filter((send) => !send.baseline).map((send) => ideaKeyOf(send)),
+	);
+	const mandate = context.records.experiments.current()?.mandate;
+	return ideas.size > 1 && mandate?.involve.mode === "together"
+		? {
+				go: false,
+				exit: EXIT.refused,
+				why: `${ideas.size} ideas in one batch: the person decides one at a time; give the batch one --why, or send each idea alone`,
+				next: ["gbench resend --help"],
+			}
+		: answer;
 }
 
 /** The gate's read-only twin (fixes#D8): the same checks in the same order, nothing written; `next:` lines ask it. */

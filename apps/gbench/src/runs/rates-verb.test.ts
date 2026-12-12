@@ -203,7 +203,7 @@ test("grade lines: --answers and the brief carry each try's grades and one count
 	expect(json.sides[0]?.tries[0]?.grades).toEqual([
 		{ by: "ids", ok: true, why: "ok" },
 	]);
-	const brief = repliesBeside(context as never, "w", undefined, [
+	const brief = repliesBeside(context as never, undefined, "w", undefined, [
 		"response.text",
 	]).join("\n");
 	expect(brief).toContain('v:w/t:1 grade: pass "ok" (by ids)');

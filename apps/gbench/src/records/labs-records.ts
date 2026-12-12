@@ -65,8 +65,13 @@ export interface ReadRecord {
 	at: string;
 }
 
+/** The `why` a re-import writes by itself: where the variant came from, never an idea (ideas-and-judge#1265). */
+export const importedWhy = (file: string): string => `imported ${file}`;
+export const isImportedWhy = (why: string): boolean =>
+	/^imported (stdin|.+\.[a-z]\w*)$/i.test(why);
+
 type LabChange = Partial<Pick<LabRecord, "budget" | "spent" | "error">>;
-type VariantChange = Partial<Pick<VariantRecord, "match" | "matchBy">>;
+type VariantChange = Partial<Pick<VariantRecord, "match" | "matchBy" | "why">>;
 type TryChange = Partial<
 	Pick<
 		TryRecord,
@@ -326,7 +331,7 @@ export function labWritesOf(database: Database, now: () => string) {
 			update: (name: string, change: VariantChange) => {
 				const update = changeOf(
 					change,
-					{ match: "match", matchBy: "match_by" },
+					{ match: "match", matchBy: "match_by", why: "why" },
 					new Set(["match"]),
 				);
 				if (update)

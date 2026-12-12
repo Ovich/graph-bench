@@ -10,7 +10,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { usageOfCall } from "../cost";
-import { Experiment, type GateAnswer } from "../experiment";
+import { Experiment, type GateAnswer, type GatedSend } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -147,7 +147,7 @@ export function gateRefusal(
 	});
 }
 
-export function triesOfVariant(context: LabContext, variant: string): number {
+function triesOfVariant(context: LabContext, variant: string): number {
 	return context.records.tries
 		.ofVariant(variant)
 		.filter((each) => each.kind === "try").length;
@@ -160,6 +160,30 @@ export function isFreeSend(
 	triesSoFar: number,
 ): boolean {
 	return plan.free && triesSoFar + n <= FREE_TRIES;
+}
+
+/** What the gate is asked of a planned send (ideas-and-judge#1265): whether it is free, a baseline, and its `why`. */
+export function gatedSendOf(
+	context: LabContext,
+	lab: LabRecord,
+	plan: PlannedVariant,
+	n: number,
+	why: string | undefined,
+): GatedSend {
+	const tries = triesOfVariant(context, plan.name);
+	const stored = Experiment.ideaFacts(context, plan.name);
+	const baseline = plan.isNew
+		? !plan.parent && plan.name === lab.name && !lab.error
+		: stored.baseline === true;
+	// a variant never sent takes this send's why
+	const sentWith = (tries === 0 ? why?.trim() : undefined) || stored.why;
+	return {
+		lab: lab.name,
+		variant: plan.name,
+		kind: isFreeSend(plan, n, tries) ? "free" : "counted",
+		...(sentWith ? { why: sentWith } : {}),
+		...(baseline ? { baseline } : {}),
+	};
 }
 
 /** The changes a send makes to its parent's body; the thinking rule applied (call-labs#D3, PD64). */
@@ -692,19 +716,17 @@ function checkedPlans(
 	context: LabContext,
 	send: PreparedSend,
 	n: number,
+	why?: string,
 ): SendCheck {
 	// fixes#D8, experience-fixes#D25: the key is one of the verb's own rules, checked before the gate as a send does
 	// key-per-send#1251: only a resend carries a send; a lab's `next:` (no act) cannot know the shell's key
 	const keyMissing = context.send ? benchKeyMissing(context.send) : undefined;
 	if (keyMissing) return keyRefusal(keyMissing, context);
 	for (const plan of send.plans) {
-		const checked = Experiment.check(context, {
-			lab: send.lab.name,
-			variant: plan.name,
-			kind: isFreeSend(plan, n, triesOfVariant(context, plan.name))
-				? "free"
-				: "counted",
-		});
+		const checked = Experiment.check(
+			context,
+			gatedSendOf(context, send.lab, plan, n, why),
+		);
 		if (!checked.go)
 			return { sendable: false, why: checked.why, next: checked.next };
 	}
@@ -736,13 +758,14 @@ function dryAnswer(
 	context: LabContext,
 	send: PreparedSend,
 	n: number,
+	why: string | undefined,
 ): VerbAnswer {
 	const lines = send.plans.flatMap((plan) => [
 		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} tries  body ${plan.written.body.length} bytes`,
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
 	]);
 	const missing = missingFiles(send.files);
-	const checked = checkedPlans(context, send, n);
+	const checked = checkedPlans(context, send, n, why);
 	// fixes#D8: sendable, the CLI prints the line as typed minus --dry; refused, the gate's own next:
 	return labAnswer(
 		context,
@@ -792,6 +815,9 @@ export function launchedPlan(
 	why: string | undefined,
 ): { round: number; done: Promise<RoundOutcome> } {
 	const lab = send.lab;
+	// ideas-and-judge#1265: a re-imported variant takes the why of its first send, the gate passed
+	if (!plan.isNew && why && triesOfVariant(context, plan.name) === 0)
+		context.records.variants.update(plan.name, { why });
 	if (plan.isNew) {
 		storeVariant(lab.folder, plan.name, plan.written);
 		context.records.variants.add({
@@ -841,7 +867,7 @@ export async function sentLab(
 	if (nRefused) return nRefused;
 	const send = prepared(context, typed, options);
 	if ("exit" in send) return send;
-	if (options.dry) return dryAnswer(context, send, n);
+	if (options.dry) return dryAnswer(context, send, n, options.why);
 	const keyMissing = benchKeyMissing(context.send);
 	if (keyMissing) {
 		const { why, next } = keyRefusal(keyMissing, context);
@@ -855,13 +881,10 @@ export async function sentLab(
 	let refusal: VerbAnswer | undefined;
 	for (const plan of send.plans) {
 		// experiments#D12, #D15: every round asks the gate; a refused one writes no variant
-		const gated = Experiment.gate(context, {
-			lab: lab.name,
-			variant: plan.name,
-			kind: isFreeSend(plan, n, triesOfVariant(context, plan.name))
-				? "free"
-				: "counted",
-		});
+		const gated = Experiment.gate(
+			context,
+			gatedSendOf(context, lab, plan, n, options.why),
+		);
 		if (!gated.go) {
 			refusal = gateRefusal(context, lab.name, gated);
 			break;
@@ -989,8 +1012,7 @@ export async function askedTry(
 			[gbenchLine("show", typed)],
 		);
 	const gated = Experiment.gate(context, {
-		lab: lab.name,
-		variant: address.variant,
+		...Experiment.ideaFacts(context, address.variant),
 		kind: "ask",
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);

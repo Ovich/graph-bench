@@ -11,7 +11,7 @@ import type {
 	RoundDotKind,
 	VerbAnswer,
 } from "@graph-bench/contracts";
-import { EXIT } from "@graph-bench/contracts";
+import { EXIT, ideasOf } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { refused } from "../lib/verb-answers";
@@ -20,6 +20,7 @@ import {
 	roundGradeLine,
 	type VerdictRecord,
 } from "../records";
+import { ideaLines } from "./experiment-ideas";
 import { experimentOfVariant, lateMark } from "./experiment-late";
 import { mandateLines } from "./experiment-mandate";
 import {
@@ -38,6 +39,7 @@ import { repliesBeside } from "./experiment-replies";
 import {
 	type ExperimentContext,
 	type HeldRound,
+	heldIdeasOf,
 	roundsOf,
 } from "./experiment-rounds";
 import { runSpendOf, spendLine } from "./experiment-run-spend";
@@ -50,12 +52,16 @@ import {
 	type ExperimentVerbContext,
 	experimentAnswer,
 	personWordsLines,
+	questionOf,
 } from "./experiment-verbs";
 import {
 	currentVerdicts,
 	verdictLine,
 	verdictLines,
+	verdictsCovering,
+	verdictsOnIdea,
 	visibleVerdicts,
+	waitingWords,
 } from "./experiment-verdicts";
 import { roundGradesOf } from "./round-grades";
 
@@ -78,17 +84,20 @@ function decisionOf(verdicts: VerdictRecord[]): VerdictRecord | undefined {
 	);
 }
 
-function verdictsLine(verdicts: VerdictRecord[], hidden: boolean): string {
+function verdictsLine(
+	context: ExperimentContext,
+	verdicts: VerdictRecord[],
+	hidden: boolean,
+): string {
 	if (hidden) return "hidden until you file yours";
 	const decision = decisionOf(verdicts);
-	const waiting = verdicts.some(
-		(verdict) => verdict.state === "waiting" && verdict !== decision,
-	);
-	return decision
-		? `${decision.kind}${waiting ? " (a keep waiting)" : ""}`
-		: waiting
-			? "keep waiting on the person"
-			: "no verdict";
+	const proposal = verdicts.findLast((verdict) => verdict.state === "waiting");
+	const words = proposal && waitingWords(context, proposal).trim();
+	const proposed = proposal ? `${proposal.kind} ${words}` : "no verdict";
+	if (!decision) return proposed;
+	return words && words !== "proposed"
+		? `${decision.kind} (${proposed})`
+		: decision.kind;
 }
 
 /** `gbench show '@exp'`, `gbench show exp:<n>` (D22). */
@@ -106,14 +115,14 @@ export function shownExperiment(
 			["gbench experiment --list"],
 		);
 	const verdicts = currentVerdicts(context.records.verdicts.of(experiment.id));
-	const hidden = hiddenVariantsOf(verdicts, reader);
+	const hidden = hiddenVariantsOf(context, experiment, reader);
 	const held = shownStateOf(context, experiment);
 	// D18 (v1-F1): a keep waiting on a hidden variant is not named to the reader
 	const shown = {
 		...held,
 		reasons: held.reasons.map((reason) =>
 			[...hidden].some((variant) => reason.includes(`v:${variant} `))
-				? "a keep waits for the person's yes"
+				? "a verdict waits for the person"
 				: reason,
 		),
 	};
@@ -122,7 +131,7 @@ export function shownExperiment(
 	const missing: string[] = [];
 	const roundLines = rounds.flatMap((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
-		const visible = visibleVerdicts(onVariant, reader);
+		const blind = hidden.has(round.variant);
 		// exp-reading#1249: the peers filed or not; a peer reading sees only its own
 		const filed = peersFiledOf(peerNames, onVariant).filter(
 			(peer) => reader === undefined || peer.name === reader,
@@ -140,15 +149,15 @@ export function shownExperiment(
 						),
 					);
 		return [
-			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(onVariant, visible === "hidden")}`,
+			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
 			...(filed.length
 				? [
-						`    peers: ${peersFiledText(filed)}${visible !== "hidden" && splitOf(onVariant) ? " · split" : ""}`,
+						`    peers: ${peersFiledText(filed)}${!blind && splitOf(onVariant) ? " · split" : ""}`,
 					]
 				: []),
 			// exp-reading-3#1253: the round's try grades; a --by reader sees none
 			...(reader === undefined
-				? roundGradesOf(context, round).map(
+				? roundGradesOf(context, experiment, round).map(
 						(count) => `    ${roundGradeLine(count)}`,
 					)
 				: []),
@@ -157,28 +166,28 @@ export function shownExperiment(
 	const shownVerdicts = [
 		...new Set(verdicts.map((each) => each.variant)),
 	].flatMap((variant) => {
-		const visible = visibleVerdicts(
-			verdicts.filter((each) => each.variant === variant),
-			reader,
-		);
-		return visible === "hidden"
+		return hidden.has(variant)
 			? [`  v:${variant}: hidden until you file yours`]
-			: visible.map(
-					(verdict) =>
-						`  v:${variant}${verdictLine(verdict)}${lateMark(context, verdict)}`,
-				);
+			: verdicts
+					.filter((each) => each.variant === variant)
+					.map(
+						(verdict) =>
+							`  v:${variant}${verdictLine(context, verdict)}${lateMark(context, verdict)}`,
+					);
 	});
 	const words = personWordsLines(context, experiment, hidden);
-	const detail = experimentDetail(context, experimentAddress(experiment.id));
-	const runSpend = detail?.runSpend ?? runSpendOf(context, experiment.question);
+	// D22 (v1-F2): --json carries the experiment, as blind as the text
+	const detail = blindDetail(detailOf(context, experiment), hidden, reader);
+	const ideas = ideasOf(detail);
 	return {
 		...experimentAnswer(
 			context,
 			experiment.id,
 			[
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
-				spendLine(shown.spent, runSpend, experiment.mandate.budget),
+				spendLine(shown.spent, detail.runSpend, experiment.mandate.budget),
 				...mandateLines(experiment.mandate),
+				...(ideas.length ? ideaLines(detail, ideas) : []),
 				`rounds:${rounds.length ? "" : " none yet"}`,
 				...roundLines,
 				`verdicts:${shownVerdicts.length ? "" : " none yet"}`,
@@ -193,26 +202,26 @@ export function shownExperiment(
 					: ["gbench resend --help"]),
 			],
 			EXIT.done,
-			// D22 (v1-F2): --json carries the experiment, as blind as the text
-			detail ? blindDetail(detail, hidden, reader) : {},
+			{ ...detail, ideas },
 		),
 		kind: "show",
 	};
 }
 
-/** The variants whose verdicts a reader `--by` a peer may not see yet (D18). */
+/** The variants whose verdicts a reader `--by` a peer may not see yet (D18): every case of an idea it has not filed on. */
 function hiddenVariantsOf(
-	verdicts: VerdictRecord[],
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
 	reader: string | undefined,
 ): Set<string> {
-	const variants = new Set(verdicts.map((each) => each.variant));
+	if (reader === undefined) return new Set();
+	const variants = heldIdeasOf(context, experiment).groups.flatMap((group) =>
+		group.rounds.map((round) => round.variant),
+	);
 	return new Set(
-		[...variants].filter(
+		[...new Set(variants)].filter(
 			(variant) =>
-				visibleVerdicts(
-					verdicts.filter((each) => each.variant === variant),
-					reader,
-				) === "hidden",
+				visibleVerdicts(verdictsOnIdea(context, variant), reader) === "hidden",
 		),
 	);
 }
@@ -229,6 +238,7 @@ function blindDetail(
 			? full
 			: {
 					...full,
+					reader,
 					calls: full.calls.map((call) => ({
 						...call,
 						rounds: call.rounds.map(({ grades: _grades, ...round }) =>
@@ -275,13 +285,26 @@ function blindDetail(
 			(event) =>
 				!(
 					event.kind === "stop" &&
-					[...hidden].some((variant) => event.text === `keep v:${variant}`)
+					[...hidden].some((variant) => event.text?.includes(`v:${variant}`))
 				),
 		),
-		personWords: detail.personWords.filter(
-			(words) =>
-				!(words.on === "verdict" && words.variant && hidden.has(words.variant)),
-		),
+		personWords: detail.personWords
+			.filter(
+				(words) =>
+					!(
+						words.on === "verdict" &&
+						words.variant &&
+						hidden.has(words.variant)
+					),
+			)
+			// an ask on a hidden variant is a verdict: its question stays out of the answer given to it
+			.map(({ asked, ...words }) =>
+				detail.verdicts.some(
+					(each) => each.what === asked && hidden.has(each.variant),
+				) || asked === undefined
+					? words
+					: { ...words, asked },
+			),
 	};
 }
 
@@ -305,8 +328,12 @@ export function briefOf(
 		.filter((each) => each.parent === name)
 		.map((each) => each.name);
 	const paths = experiment?.mandate.read ?? ["response.content[0].text"];
-	const verdicts = currentVerdicts(context.records.verdicts.ofVariant(name));
-	const visible = visibleVerdicts(verdicts, reader);
+	const verdicts = currentVerdicts(verdictsCovering(context, name));
+	const visible = visibleVerdicts(
+		verdicts,
+		reader,
+		verdictsOnIdea(context, name),
+	);
 	const lines = [
 		`v:${name}${variant.parent ? ` from v:${variant.parent}` : " (baseline)"}  lab:${variant.lab}${experiment ? `  ${experimentAddress(experiment.id)}` : ""}`,
 		...(experiment ? [`good: ${experiment.mandate.good}`] : []),
@@ -315,12 +342,12 @@ export function briefOf(
 		// fixes#D9 (v1-X9): the change itself, capped, read by lab/ and handed in
 		...diff.map((line) => `    ${line}`),
 		`why:${variant.why ?? "not given"}`,
-		...repliesBeside(context, name, variant.parent, paths),
+		...repliesBeside(context, experiment, name, variant.parent, paths),
 		...childLines(children),
 		visible === "hidden"
 			? "verdicts: hidden until you file yours"
 			: `verdicts:${visible.length ? "" : " none yet"}`,
-		...(visible === "hidden" ? [] : verdictLines(context, visible)),
+		...(visible === "hidden" ? [] : verdictLines(context, visible, name)),
 		...briefPeersLine(experiment, verdicts, reader),
 	];
 	return {
@@ -343,12 +370,16 @@ export function verdictSectionOf(
 	variant: string,
 	reader: string | undefined,
 ): string[] {
-	const verdicts = currentVerdicts(context.records.verdicts.ofVariant(variant));
-	const visible = visibleVerdicts(verdicts, reader);
+	const verdicts = currentVerdicts(verdictsCovering(context, variant));
+	const visible = visibleVerdicts(
+		verdicts,
+		reader,
+		verdictsOnIdea(context, variant),
+	);
 	if (visible === "hidden") return ["verdicts: hidden until you file yours"];
 	return [
 		`verdicts:${visible.length ? "" : " none yet"}`,
-		...verdictLines(context, visible),
+		...verdictLines(context, visible, variant),
 	];
 }
 
@@ -358,6 +389,8 @@ const verdictOfRecord = (verdict: VerdictRecord): ExperimentVerdict => ({
 	variant: verdict.variant,
 	kind: verdict.kind,
 	what: verdict.what,
+	...(verdict.nextMove ? { nextMove: verdict.nextMove } : {}),
+	...(verdict.proposed ? { proposed: verdict.proposed } : {}),
 	by: verdict.by,
 	...(verdict.agreedWords ? { agreedWords: verdict.agreedWords } : {}),
 	state: verdict.state,
@@ -431,6 +464,7 @@ function dotOf(
 
 function roundOf(
 	context: ExperimentContext,
+	experiment: ExperimentRecord,
 	round: HeldRound,
 	verdicts: VerdictRecord[],
 	peerNames: string[],
@@ -441,24 +475,20 @@ function roundOf(
 		(each) => each.by !== "agent" && each.state === "held",
 	);
 	const held = [...(decision ? [decision] : []), ...peers];
-	const grades = roundGradesOf(context, round);
-	const variant = context.records.variants.get(round.variant);
+	const grades = roundGradesOf(context, experiment, round);
 	return {
 		lab: round.lab,
 		variant: round.variant,
+		...(round.why ? { why: round.why } : {}),
+		...(round.baseline ? { baseline: true } : {}),
 		round: round.round,
 		kind: round.kind,
-		at: new Date(round.sentMs).toISOString(),
+		at: round.at,
+		...(round.sending ? { sending: round.sending } : {}),
 		tryCount: round.tries,
 		cost: round.priced ? round.cost : null,
-		// call-labs#D14: a failed call's lab has no baseline: its first variant is compared with nothing
-		dot: dotOf(
-			decision,
-			!variant?.parent &&
-				round.variant === round.lab &&
-				!context.records.labs.get(round.lab)?.error,
-		),
-		...(decision
+		dot: dotOf(decision, round.baseline === true),
+		...(decision && decision.kind !== "ask"
 			? {
 					decision: {
 						kind: decision.kind,
@@ -478,6 +508,7 @@ function roundOf(
 
 function callsOf(
 	context: ExperimentContext,
+	experiment: ExperimentRecord,
 	rounds: HeldRound[],
 	verdicts: VerdictRecord[],
 	peerNames: string[],
@@ -510,7 +541,7 @@ function callsOf(
 			};
 			byLab.set(round.lab, group);
 		}
-		group.rounds.push(roundOf(context, round, verdicts, peerNames));
+		group.rounds.push(roundOf(context, experiment, round, verdicts, peerNames));
 	}
 	return [...byLab.values()];
 }
@@ -520,21 +551,20 @@ function personWordsOf(
 	experiment: ExperimentRecord,
 ): PersonWords[] {
 	const events = context.records.experimentEvents.of(experiment.id);
+	const verdicts = context.records.verdicts.of(experiment.id);
 	const rounds = roundsOf(context, experiment.id);
 	return [
 		...events.flatMap((event, index): PersonWords[] => {
 			if (event.kind === "agreed")
 				return [{ on: "agreement", words: event.text ?? "", at: event.at }];
 			if (event.kind !== "answered") return [];
-			const asked = events[index - 1];
+			const asked = questionOf(events, index, verdicts);
 			const followed = event.round ? rounds[event.round - 1] : undefined;
 			return [
 				{
 					on: "answer",
 					words: event.text ?? "",
-					...(asked?.kind === "asked" && asked.text
-						? { asked: asked.text }
-						: {}),
+					...(asked ? { asked } : {}),
 					// the round it followed: its variant and that variant's round
 					...(followed
 						? { variant: followed.variant, round: followed.round }
@@ -543,20 +573,18 @@ function personWordsOf(
 				},
 			];
 		}),
-		...context.records.verdicts
-			.of(experiment.id)
-			.flatMap((verdict): PersonWords[] =>
-				verdict.agreedWords
-					? [
-							{
-								on: "verdict",
-								words: verdict.agreedWords,
-								variant: verdict.variant,
-								at: verdict.at,
-							},
-						]
-					: [],
-			),
+		...verdicts.flatMap((verdict): PersonWords[] =>
+			verdict.agreedWords
+				? [
+						{
+							on: "verdict",
+							words: verdict.agreedWords,
+							variant: verdict.variant,
+							at: verdict.at,
+						},
+					]
+				: [],
+		),
 	];
 }
 
@@ -569,7 +597,13 @@ export function experimentDetail(
 		context,
 		id.startsWith("exp:") ? id : `exp:${id}`,
 	);
-	if (!experiment) return undefined;
+	return experiment && detailOf(context, experiment);
+}
+
+function detailOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): ExperimentDetail {
 	const verdicts = currentVerdicts(context.records.verdicts.of(experiment.id));
 	const events = context.records.experimentEvents.of(experiment.id);
 	const pauses = events.filter(
@@ -585,6 +619,7 @@ export function experimentDetail(
 		},
 		calls: callsOf(
 			context,
+			experiment,
 			roundsOf(context, experiment.id),
 			verdicts,
 			experiment.mandate.peers.map((peer) => peer.name),

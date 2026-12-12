@@ -1,0 +1,333 @@
+// The blind view and the grades filed on its neutral ids (ideas-and-judge#1265): nothing names a version, as many
+// replies of each, every grade on its own try; and a re-imported variant takes the `why` of its first send, the gate
+// passed. The sends go to a closed loopback port: no model call.
+import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { EXIT } from "@graph-bench/contracts";
+import { Experiment, experimentVerb } from "../experiment";
+import { labVerb, resendVerb } from "../lab";
+import { Records } from "../records";
+import { gradeVerb } from "./grade-verb";
+import { ratesVerb } from "./rates-verb";
+import { showVerb } from "./run-show";
+
+const SECRETS = ["cand", "old", "shorter", "claude-", "usage", "0.07", "v:"];
+
+function bench() {
+	const home = mkdtempSync(join(tmpdir(), "gbench-blind-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	let now = Date.parse("2026-12-12T10:00:00Z");
+	const clock = () => {
+		now += 1000;
+		return new Date(now);
+	};
+	const records = Records.open(folder, { home, clock });
+	const context = { folder, clock, authHeader: undefined, records } as never;
+	const run = (
+		verb: (context: never, request: never) => unknown,
+		args: string[],
+		flags: Record<string, string | boolean> = {},
+		inputText?: string,
+	) =>
+		verb(context, {
+			args,
+			flags,
+			folder,
+			inputText,
+			send: { apiKey: "stub-not-a-key", baseUrl: "http://127.0.0.1:9" },
+		} as never) as Promise<{
+			text: string;
+			exit: number;
+			next: string[];
+			address: string;
+			data: unknown;
+		}>;
+	const open = (involve: string, good: unknown = "keeps every fact") =>
+		run(
+			experimentVerb as never,
+			["q"],
+			{ agreed: "go" },
+			JSON.stringify({ good, read: ["response.text"], budget: 5, involve }),
+		);
+	return { context, records, folder, run, open };
+}
+
+type Bench = ReturnType<typeof bench>;
+
+/** Lab `old` with its baseline, answered before any experiment, and `cand`, a change of it, sent under one. */
+async function twoVersions(b: Bench, good?: unknown) {
+	b.records.labs.create({
+		name: "old",
+		source: { from: "new" },
+		folder: join(b.folder, "old"),
+	});
+	const add = (
+		variant: string,
+		tries: number,
+		experiment?: number,
+		status: "answered" | "sending" | "failed" = "answered",
+	) => {
+		const before = b.records.tries.lastTryNumberOf(variant);
+		for (let n = 1; n <= tries; n++)
+			b.records.tries.add({
+				variant,
+				round: b.records.tries.lastRoundOf(variant) + (n === 1 ? 1 : 0),
+				n: before + n,
+				kind: "try",
+				status,
+				cost: 0.07,
+				sentMs: 1,
+				usage: { input_tokens: 9 },
+				response: {
+					model: "claude-haiku-5-5",
+					usage: { input_tokens: 9 },
+					content: [
+						{ type: "thinking", thinking: "cand thoughts" },
+						{
+							type: "text",
+							text: `{"answer":"${variant.length}${before + n}"}`,
+						},
+					],
+				},
+				...(experiment === undefined ? {} : { experiment }),
+			});
+	};
+	b.records.variants.add({
+		name: "old",
+		lab: "old",
+		snapshot: "s",
+		changes: [],
+	});
+	b.records.variants.add({
+		name: "cand",
+		lab: "old",
+		parent: "old",
+		snapshot: "t",
+		changes: [],
+		why: "shorter",
+	});
+	add("old", 3);
+	await b.open("at-end", good);
+	add("cand", 5, 1);
+	add("cand", 1, 1, "sending");
+	add("cand", 1, 1, "failed");
+	return add;
+}
+
+const blind = (b: Bench, flags = {}) =>
+	b.run(showVerb as never, ["v:cand"], {
+		blind: true,
+		with: "v:old",
+		...flags,
+	});
+
+test("a blind read: as many of each version, mixed, the lowest ids kept, and nothing that tells them apart", async () => {
+	const b = bench();
+	await twoVersions(b);
+	const read = await blind(b);
+	expect(read.exit).toBe(EXIT.done);
+	const whole = JSON.stringify(read);
+	for (const secret of SECRETS) expect(whole).not.toContain(secret);
+	expect(read.text).toContain("good: keeps every fact");
+	expect(read.text).toContain("6 replies, mixed; 2 more left out");
+	const { replies } = read.data as { replies: { id: string; text: string }[] };
+	expect(replies).toHaveLength(6);
+	expect(replies.map((each) => each.id)).toEqual(
+		[...replies].map((each) => each.id).sort(),
+	);
+	// 3 of each, the thinking and the JSON's shape apart
+	const ofOld = replies.filter((each) => each.text.includes('"3'));
+	expect(ofOld).toHaveLength(3);
+	expect((await blind(b)).text).toBe(read.text);
+	// a long read is never cut, nor given a next: that names the variant
+	expect(read.next).toEqual(["gbench grade --help"]);
+});
+
+test("a blind read is refused with one version, an unanswered one, none in an experiment, or another lens", async () => {
+	const b = bench();
+	const add = await twoVersions(b);
+	expect((await blind(b, { with: "v:cand" })).exit).toBe(EXIT.refused);
+	expect((await blind(b, { with: "v:nope" })).exit).toBe(EXIT.refused);
+	expect((await blind(b, { answers: true })).exit).toBe(EXIT.refused);
+	b.records.variants.add({
+		name: "empty",
+		lab: "old",
+		snapshot: "u",
+		changes: [],
+	});
+	add("empty", 1, 1, "sending");
+	expect((await blind(b, { with: "v:empty" })).text).toContain(
+		"no answered try",
+	);
+	// alone, a baseline is marked to try the rubric out
+	const alone = await b.run(showVerb as never, ["v:old"], { blind: true });
+	expect((alone.data as { replies: unknown[] }).replies).toHaveLength(3);
+	const none = bench();
+	none.records.labs.create({
+		name: "x",
+		source: { from: "new" },
+		folder: "x",
+	});
+	none.records.variants.add({
+		name: "x",
+		lab: "x",
+		snapshot: "s",
+		changes: [],
+	});
+	expect(
+		(await none.run(showVerb as never, ["v:x"], { blind: true })).text,
+	).toContain("is in no experiment");
+});
+
+test("a judge's marks filed as returned land on their tries, blind, and the answer names no version", async () => {
+	const b = bench();
+	await twoVersions(b, [
+		{ name: "facts", passes_when: "kept" },
+		{ name: "tone", passes_when: "plain" },
+		{ name: "length", passes_when: "short", by: "script" },
+	]);
+	const read = await blind(b);
+	expect(read.text).toContain("facts: kept\ntone: plain\n");
+	expect(read.text).not.toContain("length");
+	const { replies } = read.data as { replies: { id: string; text: string }[] };
+	const marks = replies.map((each, at) =>
+		JSON.stringify({
+			target: each.id,
+			check: "facts",
+			grade: at % 2 ? "fail" : "pass",
+			why: `${each.text.length}`,
+		}),
+	);
+	const filed = await b.run(
+		gradeVerb as never,
+		[],
+		{ by: "judge", source: "graph-bench:judge@0.1.12" },
+		[...marks, '{"target":"r-00000000","grade":"pass","why":"x"}'].join("\n"),
+	);
+	expect(filed.text).toContain("graded 6: 3 pass, 3 fail (by judge)");
+	expect(filed.text).toContain("no reply r-00000000");
+	expect(filed.next).toEqual(["gbench show exp:1"]);
+	for (const secret of ["cand", "old", "v:"])
+		expect(JSON.stringify(filed)).not.toContain(secret);
+	const stored = ["old", "cand"].flatMap((variant) =>
+		b.records.grades.list({ variant }),
+	);
+	expect(stored).toHaveLength(6);
+	for (const grade of stored) {
+		expect(grade).toMatchObject({
+			by: "judge",
+			check: "facts",
+			blind: true,
+			source: "graph-bench:judge@0.1.12",
+		});
+		const at = replies.findIndex((each, i) => {
+			const { variant, n } = grade.target as { variant: string; n: number };
+			return each.text.includes(`"${variant.length}${n}"`) && i >= 0;
+		});
+		expect(grade.ok).toBe(at % 2 === 0);
+	}
+	const detail = Experiment.detail(b.context, "exp:1");
+	expect(detail?.calls[0]?.rounds[0]?.grades).toEqual([
+		{
+			by: "judge",
+			check: "facts",
+			pass: expect.any(Number),
+			graded: 3,
+			independent: true,
+		},
+	]);
+});
+
+test("rates --tag counts overall grades only: a check's marks never count a try twice", async () => {
+	const b = bench();
+	await imported(b, "one", "first");
+	b.records.variants.add({
+		name: "one",
+		lab: "one",
+		snapshot: "s",
+		changes: [],
+	});
+	await b.open("at-end", [
+		{ name: "facts", passes_when: "kept" },
+		{ name: "tone", passes_when: "plain" },
+	]);
+	b.records.tries.add({
+		variant: "one",
+		round: 1,
+		n: 1,
+		kind: "try",
+		status: "answered",
+		sentMs: 1,
+		experiment: 1,
+	});
+	const grade = (verdict: string, check?: string) =>
+		b.run(gradeVerb as never, ["v:one/t:1", verdict], {
+			why: "w",
+			by: "ids",
+			...(check ? { check } : {}),
+		});
+	await grade("fail", "facts");
+	await grade("fail", "tone");
+	await grade("pass");
+	const rates = await b.run(ratesVerb as never, [], { tag: "t" });
+	expect(rates.text).toContain("1 pass / 1 graded");
+});
+
+const body = (user: string) =>
+	JSON.stringify({
+		model: "claude-haiku-5-5",
+		max_tokens: 40,
+		messages: [{ role: "user", content: [{ type: "text", text: user }] }],
+	});
+
+const imported = (b: Bench, lab: string, text: string) =>
+	b.run(
+		labVerb as never,
+		[],
+		{ "from-request": `${lab}.json`, as: lab, tag: "t" },
+		body(text),
+	);
+
+test("a re-import takes the why of its first send, once the gate let it go; a why given with a send is never replaced", async () => {
+	const b = bench();
+	for (const lab of ["one", "two"]) {
+		await imported(b, lab, "first");
+		await imported(b, lab, "second");
+	}
+	const whyOf = (name: string) => b.records.variants.get(name)?.why;
+	expect(whyOf("one-2")).toBe("imported one.json");
+	const resend = (args: string[], flags = {}) =>
+		b.run(resendVerb as never, args, { n: "1", why: "shorter", ...flags });
+	// no experiment: refused, and nothing written
+	expect((await resend(["one"])).exit).toBe(EXIT.refused);
+	expect(whyOf("one-2")).toBe("imported one.json");
+	await b.open("together");
+	await resend([], { tag: "t" });
+	expect([whyOf("one-2"), whyOf("two-2")]).toEqual(["shorter", "shorter"]);
+	await resend(["one"], { why: "other words" });
+	expect(whyOf("one-2")).toBe("shorter");
+	// one idea, its two cases, none of them a baseline
+	const ideas = (
+		Experiment.show(b.context, "@exp", undefined).data as {
+			ideas: { why?: string; cases: { variant: string }[] }[];
+		}
+	).ideas;
+	expect(ideas).toHaveLength(1);
+	expect(ideas[0]?.cases).toHaveLength(2);
+});
+
+test("a tagged batch with no why is an idea per lab: refused whole under together, nothing sent", async () => {
+	const b = bench();
+	for (const lab of ["one", "two"]) {
+		await imported(b, lab, "first");
+		await imported(b, lab, "second");
+	}
+	await b.open("together");
+	const sent = await b.run(resendVerb as never, [], { n: "1", tag: "t" });
+	expect(sent.exit).toBe(EXIT.refused);
+	expect(sent.text).toContain("2 ideas in one batch");
+	expect(b.records.tries.ofExperiment(1)).toEqual([]);
+});

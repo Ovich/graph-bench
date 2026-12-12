@@ -1196,11 +1196,21 @@ export interface MandatePeer {
 	looksFor: string;
 }
 
+/** One named check of what good means, pass or fail on one reply (ideas-and-judge#1265). */
+export interface MandateCheck {
+	name: string;
+	/** The file's `passes_when`. */
+	passesWhen: string;
+	by: "judge" | "script";
+}
+
 /** The six-field mandate (experiments#D2, #D10), parsed. */
 export interface Mandate {
 	question: string;
-	/** What good means. */
+	/** What good means; with a rubric, its checks on one line. */
 	good: string;
+	/** The rubric, 2 to 5 checks; absent when `good` is a plain sentence. */
+	checks?: MandateCheck[];
 	/** The reply's paths read first, `response.content[0].text`. */
 	read: string[];
 	/** Dollars, across the question's experiments (experiments#D3, #D14). */
@@ -1245,10 +1255,10 @@ export interface ExperimentEvent {
 	at: string;
 }
 
-/** A verdict's kind (experiments#D16). */
-export type VerdictKind = "keep" | "drop" | "next";
+/** A verdict's kind (experiments#D16); `ask`, the main agent's only: it cannot go on without the person. */
+export type VerdictKind = "keep" | "drop" | "next" | "ask";
 
-/** A keep waits for the person's yes; everything else holds at once (experiments#D16). */
+/** Filed without the person's words: a keep and an `ask` wait for them, every verdict under `together`; the rest holds at once (experiments#D16). */
 export type VerdictState = "held" | "waiting";
 
 export interface ExperimentVerdict {
@@ -1257,6 +1267,10 @@ export interface ExperimentVerdict {
 	kind: VerdictKind;
 	/** What holds, as filed. */
 	what: string;
+	/** The next move it proposes (`--then`). */
+	nextMove?: string;
+	/** What the agent had proposed, when the person decided otherwise. */
+	proposed?: VerdictKind;
 	by: "agent" | { peer: string };
 	/** The person's words given with `--agreed`. */
 	agreedWords?: string;
@@ -1269,7 +1283,7 @@ export interface PersonWords {
 	/** What they answered: the mandate's agreement, a question, a verdict's yes. */
 	on: "agreement" | "answer" | "verdict";
 	words: string;
-	/** The agent's question, for an answer. */
+	/** The agent's question, for an answer; absent when the person spoke unasked. */
 	asked?: string;
 	/** The variant a verdict's yes is on, or of the round an answer followed. */
 	variant?: string;
@@ -1295,14 +1309,33 @@ export interface RoundDecision {
 	by: "agent" | "agent and person";
 }
 
+/** One grader's count on a round, per check (ideas-and-judge#1265). */
+export interface RoundGrades {
+	by: string;
+	/** The rubric's check; absent for an overall grade. */
+	check?: string;
+	pass: number;
+	graded: number;
+	/** Filed blind, by a peer of the mandate, or by the script a check names. */
+	independent?: true;
+	/** How many replaced the same grader's earlier one. */
+	regraded?: number;
+}
+
 /** One round of an experiment (experiments#D15, #D24). */
 export interface ExperimentRound {
 	lab: string;
 	variant: string;
+	/** The variant's `why`; absent for none, and for a re-import's own. */
+	why?: string;
+	/** A lab's recorded call, sent unchanged. */
+	baseline?: true;
 	round: number;
 	kind: TryKind;
 	/** When its first try was sent (ISO). */
 	at: string;
+	/** Its tries not answered yet, when any. */
+	sending?: number;
 	/** How many tries it sent. */
 	tryCount: number;
 	cost: number | null;
@@ -1312,8 +1345,8 @@ export interface ExperimentRound {
 	peers: ExperimentVerdict[];
 	/** Each mandate peer, filed (a held verdict on its variant) or not; absent with no peers (exp-reading#1249). */
 	peersFiled?: { name: string; filed: boolean }[];
-	/** exp-reading-3#1253: the round's try grades per grader, newest per target; absent on ask rounds and under --by. */
-	grades?: { by: string; pass: number; graded: number }[];
+	/** exp-reading-3#1253: the round's try grades since the agreement, per grader and check, newest per target; absent on ask rounds and under --by. */
+	grades?: RoundGrades[];
 	/** Two held verdicts on it that differ, the agent's included (experiments#D35 (8)). */
 	disagreement: boolean;
 }
@@ -1368,6 +1401,8 @@ export interface ExperimentList {
 export interface ExperimentDetail extends ExperimentSummary {
 	/** exp-spend: the question's runs, reported beside the lab spend (`spent`), not held to the budget. */
 	runSpend: RunSpend;
+	/** The peer it was read `--by`, what it may not see left out. */
+	reader?: string;
 	mandate: Mandate;
 	pause: ExperimentPause;
 	/** Rounds grouped by the call they ran on, oldest first. */
@@ -1844,3 +1879,5 @@ export interface ClientReading {
 	/** The run's final values on the output schema's channels (all of them when the schema is unknown). */
 	output: Record<string, unknown> | null;
 }
+
+export * from "./ideas";

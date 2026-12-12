@@ -2,6 +2,7 @@
 // BRIEF_TRIES, the count said whenever fewer are shown, and a variant's tries count beside its parent's (D18).
 import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import {
+	type ExperimentRecord,
 	gradeCountLines,
 	gradeLine,
 	gradesOfTarget,
@@ -9,6 +10,7 @@ import {
 } from "../records";
 import { BRIEF_REPLY_CHARS, BRIEF_TRIES } from "./consts";
 import type { ExperimentContext } from "./experiment-rounds";
+import { countedGradesOf } from "./round-grades";
 
 const cut = (text: string): string =>
 	text.length > BRIEF_REPLY_CHARS
@@ -19,6 +21,7 @@ const cut = (text: string): string =>
  * and the count said whenever fewer are shown (D18). */
 function replyLines(
 	context: ExperimentContext,
+	experiment: ExperimentRecord | undefined,
 	variant: string,
 	paths: string[],
 ): { lines: string[]; total: number } {
@@ -39,7 +42,7 @@ function replyLines(
 			});
 	if (tries.length === 0) return { lines: ["  no reply yet"], total: 0 };
 	// grades#1252: each try's grades under it, one count line per grader under the replies
-	const grades = context.records.grades.list({ variant });
+	const grades = countedGradesOf(context, experiment, variant);
 	const first = paths[0] ?? "response.text";
 	const keyOf = (each: TryRecord) =>
 		each.status === "answered"
@@ -98,13 +101,14 @@ function replyLines(
 export /** The brief's replies, its parent's beside, both tries counts on one line so unequal sizes are seen (D18). */
 function repliesBeside(
 	context: ExperimentContext,
+	experiment: ExperimentRecord | undefined,
 	variant: string,
 	parent: string | undefined,
 	paths: string[],
 ): string[] {
-	const own = replyLines(context, variant, paths);
+	const own = replyLines(context, experiment, variant, paths);
 	if (!parent) return ["its replies:", ...own.lines];
-	const theirs = replyLines(context, parent, paths);
+	const theirs = replyLines(context, experiment, parent, paths);
 	return [
 		`tries: v:${variant} ${own.total} · parent v:${parent} ${theirs.total}`,
 		"its replies:",

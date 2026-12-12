@@ -49,7 +49,7 @@ export type {
 	ExperimentRecord,
 	VerdictRecord,
 } from "./experiments-records";
-export type { GradeTarget, RoundGrades } from "./grades-records";
+export type { GradeRecord, GradeTarget } from "./grades-records";
 export {
 	gradeCountLines,
 	gradeLine,
@@ -63,6 +63,7 @@ export type {
 	TryRecord,
 	VariantRecord,
 } from "./labs-records";
+export { importedWhy, isImportedWhy } from "./labs-records";
 export type {
 	DeletedRecordings,
 	RecordingsBefore,
@@ -806,6 +807,20 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!labColumns.some((column) => column.name === "tags"))
 		database.run("ALTER TABLE labs ADD COLUMN tags TEXT");
+	// ideas-and-judge#1265: a verdict's next move and what the person overruled; a grade's check and whether it was filed on a neutral id. Old rows none.
+	for (const [table, column, type] of [
+		["verdicts", "next_move", "TEXT"],
+		["verdicts", "proposed", "TEXT"],
+		["grades", "check_name", "TEXT"],
+		["grades", "blind", "INTEGER"],
+	] as const)
+		if (
+			!database
+				.query<{ name: string }, []>(`PRAGMA table_info(${table})`)
+				.all()
+				.some((held) => held.name === column)
+		)
+			database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 	const now = () => options.clock().toISOString();
 	// One format only (recording-storage#1241): the clear and the version's stamp commit together, the stamp last, so a
 	// crash before it leaves an older version whose clear runs again at the next open; the tables and columns above are

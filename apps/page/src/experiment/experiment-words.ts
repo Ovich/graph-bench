@@ -57,6 +57,7 @@ const DECISION_WORDS: Record<VerdictKind, string> = {
 	keep: "Kept",
 	drop: "Dropped",
 	next: "Next",
+	ask: "Asked",
 };
 
 /** The decision sentence's lead and who took it (experiments#D16, v17 `Decision`). */

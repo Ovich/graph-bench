@@ -1,6 +1,11 @@
 // The stops `involve` makes due (D4, D15): read from the experiment's rounds and events, never stored. Rounds count
-// from the agreement or the last answer; an answer lifts every due stop; a keep waits for the person's yes.
-import type { InvolveTrigger, Mandate } from "@graph-bench/contracts";
+// from the agreement or the last answer to a question, which lifts every due stop. A verdict that waits on the person
+// stops too, by `waitingOf`, the one rule the gate, `show` and the page read (ideas-and-judge#1265).
+import type {
+	ExperimentVerdict,
+	InvolveTrigger,
+	Mandate,
+} from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 
 /** One round of the experiment, in the order sent: a variant's tries of one `resend`, or one ask. */
@@ -24,11 +29,9 @@ export interface StopFacts {
 	events: EventFact[];
 	/** What the question's other experiments spent (D14). */
 	spentBefore: number;
-	/** The variants whose keep holds with the person's yes. */
-	keptVariants: Set<string>;
+	/** The verdicts that stop sends until the person answers. */
+	waiting: Pick<ExperimentVerdict, "variant" | "kind" | "what">[];
 }
-
-const LIFTS = new Set(["agreed", "answered"]);
 
 const spendOf = (rounds: RoundFact[]): number =>
 	rounds.reduce((sum, round) => sum + round.cost, 0);
@@ -71,30 +74,36 @@ function triggerStops(
 	}
 }
 
+/** A waiting verdict's reason, as the person is told it. */
+function waitingReason(
+	verdict: StopFacts["waiting"][number],
+	together: boolean,
+): string {
+	if (verdict.kind === "ask")
+		return `v:${verdict.variant} asks: ${verdict.what}`;
+	return together
+		? `the proposal to ${verdict.kind === "next" ? "go on from" : verdict.kind} v:${verdict.variant} waits for the person's decision`
+		: `a keep of v:${verdict.variant} waits for the person's yes`;
+}
+
 /** Why the person is waited on now, each reason once; none when the agent may go on. */
 export function dueStops(facts: StopFacts): string[] {
-	const liftAt = facts.events.findLastIndex((event) => LIFTS.has(event.kind));
+	// words the person gave unasked lift nothing here: an `answered` with no `asked` before it
+	const liftAt = facts.events.findLastIndex(
+		(event, index) =>
+			event.kind === "agreed" ||
+			(event.kind === "answered" && facts.events[index - 1]?.kind === "asked"),
+	);
 	if (liftAt < 0) return [];
 	const liftRound = facts.events[liftAt]?.round ?? 0;
 	const since = facts.events.slice(liftAt + 1);
 	const roundsSince = facts.rounds.length - liftRound;
-	// D16: a keep filed without the yes waits until it holds or an answer is recorded
-	const keeps = since
-		.filter(
-			(event) =>
-				event.kind === "stop" &&
-				event.text.startsWith("keep v:") &&
-				!facts.keptVariants.has(event.text.slice("keep v:".length)),
-		)
-		.map(
-			(event) =>
-				`a keep of v:${event.text.slice("keep v:".length)} waits for the person's yes`,
-		);
 	const mode = facts.mandate.involve;
 	const byMode = (): string[] => {
 		switch (mode.mode) {
 			case "together":
-				return roundsSince >= 1 ? ["together: after each round"] : [];
+				// the person is waited on once the agent has proposed, not at the send
+				return [];
 			case "at-end":
 				return [];
 			case "every rounds":
@@ -116,5 +125,9 @@ export function dueStops(facts: StopFacts): string[] {
 			}
 		}
 	};
-	return [...byMode(), ...keeps];
+	const together = mode.mode === "together";
+	return [
+		...byMode(),
+		...facts.waiting.map((verdict) => waitingReason(verdict, together)),
+	];
 }

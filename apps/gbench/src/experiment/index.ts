@@ -7,7 +7,8 @@ import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { HELP_LINE } from "./consts";
-import { check, gate } from "./experiment-gate";
+import { check, gate, gateAll } from "./experiment-gate";
+import { experimentOfVariant } from "./experiment-late";
 import {
 	briefOf,
 	experimentDetail,
@@ -15,7 +16,7 @@ import {
 	shownExperiment,
 	verdictSectionOf,
 } from "./experiment-reads";
-import type { ExperimentContext } from "./experiment-rounds";
+import { type ExperimentContext, ideaFactsOf } from "./experiment-rounds";
 import { shownStateOf, spendWords, stateWords } from "./experiment-state";
 import {
 	agreed,
@@ -27,6 +28,7 @@ import {
 	listed,
 	opened,
 	paused,
+	said,
 } from "./experiment-verbs";
 import { filedVerdict } from "./experiment-verdicts";
 import { waitBoundMs, waitedOnPerson } from "./experiment-wait";
@@ -52,13 +54,15 @@ export const experimentVerb: VerbHandler<Records> = async (
 	if (flag !== undefined) return flagged(context, flag, text(flags.why));
 	const asked = text(flags.asked);
 	const answer = text(flags.answer);
+	if (asked === undefined && answer?.trim())
+		return said(context, answer.trim());
 	if (asked !== undefined || answer !== undefined)
 		return asked && answer
 			? answered(context, asked, answer)
 			: refused(
 					context,
 					"experiment",
-					"--asked and --answer go together: your question and the person's words",
+					"--asked needs --answer: your question, then the person's words",
 					[HELP_LINE],
 				);
 	const question = request.args[0];
@@ -90,9 +94,10 @@ export const experimentVerb: VerbHandler<Records> = async (
 	};
 };
 
-/** `gbench verdict v:<variant> keep|drop|next '<what holds>' [--by <peer>] [--agreed '<words>']`. */
+/** `gbench verdict v:<variant> keep|drop|next|ask '<what holds>' [--then '<next>'] [--by <peer>] [--agreed '<words>']`. */
 export const verdictVerb: VerbHandler<Records> = async (context, request) => {
 	const peer = text(request.flags.by);
+	const nextMove = text(request.flags.then)?.trim();
 	const answer = filedVerdict(
 		context,
 		request.args[0],
@@ -100,6 +105,7 @@ export const verdictVerb: VerbHandler<Records> = async (context, request) => {
 		request.args[2],
 		{
 			...(peer ? { by: peer } : {}),
+			...(nextMove ? { nextMove } : {}),
 			...(text(request.flags.agreed) !== undefined
 				? { agreed: text(request.flags.agreed) }
 				: {}),
@@ -140,6 +146,14 @@ function withYou(context: ExperimentContext): boolean {
 
 export const Experiment = {
 	gate,
+	/** A batch's sends, before the first one leaves. */
+	gateAll,
+	/** What a variant is for the gate: a baseline, or a case of the idea its `why` names. */
+	ideaFacts: ideaFactsOf,
+	/** The experiment a grade or a blind view is read under: the open one, else the one the variant was sent in. */
+	judging: (context: ExperimentContext, variant: string) =>
+		context.records.experiments.current() ??
+		experimentOfVariant(context, variant),
 	/** The gate's read-only twin (fixes#D8): what `gate` would answer, no stop recorded. */
 	check,
 	/** The page's Pause: false when no experiment is open (D23). */

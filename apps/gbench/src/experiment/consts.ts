@@ -14,6 +14,9 @@ export const BRIEF_TRIES = 5;
 /** The line every stop's answer adds, the agent's way to lift it (D15). */
 export const ASK_HINT =
 	"hint: ask the person, then: gbench experiment --asked '<your question>' --answer '<their words>'";
+/** An `ask`'s answer: the question is already recorded with it (ideas-and-judge#1265). */
+export const ANSWER_HINT =
+	"hint: once the person answered: gbench experiment --answer '<their words>'";
 /** The waiting line every exit 7 prints (D19, D35 (1)). */
 export const WAIT_LINE = "gbench wait '@exp'";
 /** The hint a send with no experiment, or a malformed mandate, points to (D12, §6). */
