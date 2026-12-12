@@ -17,6 +17,9 @@ export const ASK_HINT =
 /** An `ask`'s answer: the question is already recorded with it (ideas-and-judge#1265). */
 export const ANSWER_HINT =
 	"hint: once the person answered: gbench experiment --answer '<their words>'";
+/** A waiting proposal's or keep's: only the person's decision on it settles it (ideas-and-judge#1265). */
+export const decideHint = (variant: string): string =>
+	`hint: ask the person, then: gbench verdict v:${variant} keep|drop|next --agreed '<their words>'`;
 /** The waiting line every exit 7 prints (D19, D35 (1)). */
 export const WAIT_LINE = "gbench wait '@exp'";
 /** The hint a send with no experiment, or a malformed mandate, points to (D12, §6). */

@@ -8,14 +8,14 @@ import {
 } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import type { ExperimentRecord } from "../records";
-import { ASK_HINT, HELP_LINE, WAIT_LINE } from "./consts";
+import { HELP_LINE, WAIT_LINE } from "./consts";
 import {
 	type ExperimentContext,
 	heldIdeasOf,
 	roundsOf,
 	stopFactsOf,
 } from "./experiment-rounds";
-import { dueStops } from "./experiment-stops";
+import { dueStops, settleHints } from "./experiment-stops";
 
 /** What a send is, as lab/ decides it (§3): the unchanged baseline within its 3 tries is free. */
 export interface GatedSend {
@@ -71,7 +71,8 @@ const notAgreed: GateCheck = (_context, experiment, send) =>
 
 const stopDue: GateCheck = (context, experiment, _send, mode) => {
 	if (experiment.state !== "agreed") return undefined;
-	const reasons = dueStops(stopFactsOf(context, experiment));
+	const facts = stopFactsOf(context, experiment);
+	const reasons = dueStops(facts);
 	if (reasons.length === 0) return undefined;
 	const why = reasons.join("; ");
 	const events = context.records.experimentEvents.of(experiment.id);
@@ -85,7 +86,7 @@ const stopDue: GateCheck = (context, experiment, _send, mode) => {
 			by: "agent",
 			round: roundsOf(context, experiment.id).length,
 		});
-	return waiting(why, ASK_HINT);
+	return waiting(why, settleHints(facts).join("\n"));
 };
 
 /** `together`: while an idea has no decision, only its own cases and baselines go (ideas-and-judge#1265). */

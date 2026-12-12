@@ -16,6 +16,12 @@ export function misnamedLines(
 	typed: string,
 ): MisnamedLines {
 	const labs = context.records.labs.list().map((lab) => lab.name);
+	// a lab's first variant exists once it is sent: the send makes it
+	if (kind === "variant" && labs.includes(typed))
+		return {
+			next: [gbenchLine("resend", typed)],
+			hint: `lab:${typed} is not sent yet`,
+		};
 	const known =
 		kind === "lab"
 			? labs

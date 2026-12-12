@@ -1,12 +1,12 @@
 // One idea opened (ideas-and-judge#1265): its words, the verdict that covers it in full, the peers folded under it, its
 // cases to switch between, and the picked case's context and replies in the lab's own round panel.
-import type {
-	ExperimentDetail,
-	ExperimentIdea,
-	IdeaCase,
-	LabDetail,
-	LabRound,
-	RoundGrades,
+import {
+	caseCountsOf,
+	type ExperimentDetail,
+	type ExperimentIdea,
+	type IdeaCase,
+	type LabDetail,
+	type LabRound,
 } from "@graph-bench/contracts";
 import { RoundPanel, useLabDetail } from "../lab";
 import { countOf, dollarsOf } from "../lib/amount-words";
@@ -181,22 +181,18 @@ function Peers(props: { experiment: ExperimentDetail; idea: ExperimentIdea }) {
 }
 
 /** A case's grades by grader, its checks side by side: `dates 9/10 · length 2/10`. */
-function countsOf(opened: IdeaCase): { by: string; counts: string }[] {
-	const grades = opened.rounds.flatMap((round) => round.grades ?? []);
-	const sum = (held: RoundGrades[], of: "pass" | "graded" | "regraded") =>
-		held.reduce((total, each) => total + (each[of] ?? 0), 0);
-	return [...Map.groupBy(grades, (grade) => grade.by)].map(
-		([by, ofGrader]) => ({
+const countsOf = (opened: IdeaCase): { by: string; counts: string }[] =>
+	[...Map.groupBy(caseCountsOf(opened), (count) => count.by)].map(
+		([by, held]) => ({
 			by,
-			counts: [...Map.groupBy(ofGrader, (grade) => grade.check ?? "")]
-				.map(([check, held]) => {
-					const again = sum(held, "regraded");
-					return `${check ? `${check} ` : ""}${sum(held, "pass")}/${sum(held, "graded")}${again ? ` (${again} judged again)` : ""}`;
-				})
+			counts: held
+				.map(
+					(count) =>
+						`${count.check ? `${count.check} ` : ""}${count.pass}/${count.graded}${count.regraded ? ` (${count.regraded} judged again)` : ""}`,
+				)
 				.join(" · "),
 		}),
 	);
-}
 
 function Cases(props: {
 	experiment: ExperimentDetail;

@@ -11,7 +11,7 @@ import {
 } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, VerdictRecord } from "../records";
-import { ANSWER_HINT, WAIT_LINE } from "./consts";
+import { ANSWER_HINT, decideHint, WAIT_LINE } from "./consts";
 import { experimentOfVariant, lateMark } from "./experiment-late";
 import {
 	type ExperimentContext,
@@ -107,6 +107,22 @@ export function verdictsOnIdea(
 				.of(experiment.id)
 				.filter((verdict) => cases.has(verdict.variant))
 		: [];
+}
+
+/** Whether the idea a variant is a case of was dropped; a baseline is the recorded call, never a dropped idea. */
+export function isDropped(
+	context: ExperimentContext,
+	variant: string,
+): boolean {
+	const experiment = experimentOfVariant(context, variant);
+	const group =
+		experiment &&
+		ideaOfVariant(heldIdeasOf(context, experiment).groups, variant);
+	return (
+		group?.baseline === false &&
+		group.verdict?.kind === "drop" &&
+		group.verdict.state === "held"
+	);
 }
 
 /** Every verdict that covers a variant: those on its idea, and its own under another experiment. */
@@ -282,10 +298,7 @@ function filedAnswer(
 						currentVerdicts(verdictsOnIdea(context, variant)),
 					),
 				];
-	const hint =
-		kind === "ask"
-			? ANSWER_HINT
-			: `hint: ask the person, then: gbench verdict v:${variant} keep|drop|next --agreed '<their words>'`;
+	const hint = kind === "ask" ? ANSWER_HINT : decideHint(variant);
 	return experimentAnswer(
 		context,
 		experiment.id,
