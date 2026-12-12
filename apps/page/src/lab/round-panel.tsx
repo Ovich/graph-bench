@@ -222,8 +222,11 @@ function RoundContext(props: {
 					) : (
 						<div className="xc" data-component="call-context">
 							<ContextBlocks
+								whole={shownMode === "whole"}
 								blocks={shownMode === "changes" ? changed : context.blocks}
-								diff={(block) => <TextDiff block={block} />}
+								diff={(block) => (
+									<TextDiff block={block} whole={shownMode === "whole"} />
+								)}
 							/>
 						</div>
 					)}
@@ -339,8 +342,8 @@ function hunksOf(lines: DiffLine[]): DiffShown[] {
 	return shown;
 }
 
-/** A changed block's text against its parent's, as hunks. */
-function TextDiff(props: { block: ContextBlock }) {
+/** A changed block's text against its parent's, as hunks; `whole`, every unchanged line with them. */
+export function TextDiff(props: { block: ContextBlock; whole?: boolean }) {
 	// a fill is all added: the request never held the placeholder it replaces (D32)
 	const lines =
 		props.block.change === "fill"
@@ -348,7 +351,7 @@ function TextDiff(props: { block: ContextBlock }) {
 					.split("\n")
 					.map((text): DiffLine => ({ sign: "+", text }))
 			: lineDiffOf(props.block.parentText ?? "", props.block.text);
-	const shown = hunksOf(lines);
+	const shown: DiffShown[] = props.whole ? lines : hunksOf(lines);
 	return (
 		<pre className="tdiff" data-testid="block-diff">
 			{shown.map((line, index) =>
@@ -626,13 +629,14 @@ function AskContext(props: {
 						{/* the parent variant's blocks unmarked: its own change belongs to its round, not the ask's (V4-9) */}
 						{context && (
 							<ContextBlocks
+								whole
 								blocks={context.blocks.map(
 									({ change: _change, parentText: _parent, ...block }) => block,
 								)}
 							/>
 						)}
 						{/* the asked try's answer and the question: the two turns the ask added (D21) */}
-						<ContextBlocks blocks={props.turns} added />
+						<ContextBlocks blocks={props.turns} added whole />
 					</div>
 				)}
 			</div>

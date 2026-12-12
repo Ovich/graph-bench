@@ -29,3 +29,15 @@ test("the context marks the block where the cached prefix ends, as the CLI words
 		html.indexOf("messages[0].content[0]"),
 	);
 });
+
+test("a long block folds with show all; whole, its text is all there with no button", () => {
+	const text = `${"x".repeat(1_000)} the end`;
+	const htmlOf = (whole?: boolean) =>
+		renderToStaticMarkup(
+			<ContextBlocks blocks={[block("system[0]", text)]} whole={whole} />,
+		);
+	expect(htmlOf()).toContain("block-show-all");
+	expect(htmlOf()).not.toContain("the end");
+	expect(htmlOf(true)).not.toContain("block-show-all");
+	expect(htmlOf(true)).toContain("the end");
+});
