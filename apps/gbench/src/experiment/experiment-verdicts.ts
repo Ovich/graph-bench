@@ -53,7 +53,8 @@ export function waitingWords(
 	const group = held && ideaOfVariant(held.groups, verdict.variant);
 	// settled by a later verdict, an answer or the end: no one is waited on
 	const current = group?.verdict as VerdictRecord | undefined;
-	if (!group || current?.seq !== verdict.seq) return "  proposed";
+	if (!group || current?.seq !== verdict.seq)
+		return verdict.kind === "ask" ? "  answered" : "  proposed";
 	const waits = waitingOf(group, held.facts);
 	if (waits?.stops) return "  waiting on the person";
 	return verdict.kind === "keep" && !held.facts.ended

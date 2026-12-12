@@ -310,6 +310,34 @@ test("ask stops every mode until any answer; at-end a keep never stops and is le
 	expect(b.idea("x").standing).toBeUndefined();
 });
 
+test("an answered ask brings back the verdict before it; a decided idea stays decided under together", async () => {
+	for (const involve of ["at-end", "together", "on [keep]"]) {
+		const b = await bench(involve);
+		await b.open();
+		b.send("a-2", "x");
+		await b.verdict(["v:a-2", "next", "8 of 10"], { agreed: "go on" });
+		expect(b.idea("x").standing).toBe("next");
+		await b.verdict(["v:a-2", "ask", "which reader?"]);
+		expect(b.idea("x").standing).toBe("your call");
+		expect(exitOf(b.gate("a-3", "y"))).toBe(EXIT.waitingOnPerson);
+		await b.experiment({ answer: "the auditor" });
+		expect(b.idea("x")).toMatchObject({ standing: "next", found: "8 of 10" });
+		expect(b.show()).toContain("v:a-2  next: 8 of 10");
+		expect(b.show()).toContain("ask: which reader?  by the agent  answered");
+		expect(exitOf(b.gate("a-3", "y"))).toBe(EXIT.done);
+	}
+	// a proposal the ask came after waits again once it is answered
+	const b = await bench("together");
+	await b.open();
+	b.send("a-2", "x");
+	await b.verdict(["v:a-2", "keep", "good"]);
+	await b.verdict(["v:a-2", "ask", "which reader?"]);
+	await b.experiment({ answer: "the auditor" });
+	expect(b.idea("x")).toMatchObject({ standing: "your call", found: "good" });
+	await b.verdict(["v:a-2", "drop"], { agreed: "no" });
+	expect(b.idea("x")).toMatchObject({ standing: "dropped", proposed: "keep" });
+});
+
 test("a waiting verdict a changed round was sent after no longer stops; peers cannot ask, an ask takes no --agreed", async () => {
 	const b = await bench("on [keep]", { peers: ["editor"] });
 	await b.open();
@@ -356,7 +384,7 @@ test("ideas: one why is one idea, an import's own why and none are the variant's
 	b.send("b-2", "x");
 	b.send("b-2", "x", { kind: "ask", tries: 1 });
 	b.send("c-2", "imported req.json");
-	b.send("d-2", "imported req.json");
+	b.send("d-2", "imported my request v2.json");
 	b.send("e-2", undefined, { tries: 4, sending: 3 });
 	const ideas = b.ideas();
 	expect(ideas.map((each) => each.why ?? each.cases[0]?.variant)).toEqual([

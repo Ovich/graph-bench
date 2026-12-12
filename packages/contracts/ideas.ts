@@ -42,10 +42,27 @@ export function ideaKeyOf(
 	return why ? `why:${why}` : `v:${send.variant}`;
 }
 
-/** In the order their first round was sent. */
+export interface PersonAnswer {
+	at: string;
+	/** They answer a question the agent recorded with them. */
+	asked: boolean;
+}
+
+/** The person's recorded words, oldest first. */
+export const answersOf = (
+	events: Pick<ExperimentEvent, "kind" | "at">[],
+): PersonAnswer[] =>
+	events.flatMap((event, index) =>
+		event.kind === "answered"
+			? [{ at: event.at, asked: events[index - 1]?.kind === "asked" }]
+			: [],
+	);
+
+/** In the order their first round was sent. An answered `ask` is over: the idea's verdict is again the one before it. */
 export function ideaGroupsOf<Round extends IdeaRound>(
 	rounds: Round[],
 	verdicts: ExperimentVerdict[],
+	answers: PersonAnswer[],
 ): IdeaGroup<Round>[] {
 	const groups = new Map<string, IdeaGroup<Round>>();
 	const keyOfVariant = new Map<string, string>();
@@ -64,7 +81,10 @@ export function ideaGroupsOf<Round extends IdeaRound>(
 	}
 	for (const verdict of verdicts) {
 		const group = groups.get(keyOfVariant.get(verdict.variant) ?? "");
-		if (group && verdict.by === "agent") group.verdict = verdict;
+		const over =
+			verdict.kind === "ask" &&
+			answers.some((answer) => answer.at >= verdict.at);
+		if (group && verdict.by === "agent" && !over) group.verdict = verdict;
 	}
 	return [...groups.values()];
 }
@@ -93,8 +113,7 @@ export const isDecided = (group: IdeaGroup): boolean =>
 
 export interface WaitFacts {
 	mode: InvolveMode;
-	/** The person's recorded words; `asked`, when they answer a question the agent recorded with them. */
-	answers: { at: string; asked: boolean }[];
+	answers: PersonAnswer[];
 	/** The newest changed try round of the experiment. */
 	changedAt: string;
 	ended?: string;
@@ -102,18 +121,14 @@ export interface WaitFacts {
 
 export function waitFactsOf(
 	mode: InvolveMode,
-	events: Pick<ExperimentEvent, "kind" | "at">[],
+	answers: PersonAnswer[],
 	groups: IdeaGroup[],
 	ended: string | undefined,
 ): WaitFacts {
 	const newest = newestIdeaOf(groups);
 	return {
 		mode,
-		answers: events.flatMap((event, index) =>
-			event.kind === "answered"
-				? [{ at: event.at, asked: events[index - 1]?.kind === "asked" }]
-				: [],
-		),
+		answers,
 		changedAt: newest ? lastTryAt(newest) : "",
 		...(ended ? { ended } : {}),
 	};
@@ -134,12 +149,10 @@ export function waitingOf(
 	const { verdict } = group;
 	if (verdict?.state !== "waiting" || facts.ended) return undefined;
 	const together = facts.mode.mode === "together";
-	const answered = facts.answers.some(
-		(answer) =>
-			answer.at >= verdict.at &&
-			(verdict.kind === "ask" ||
-				(verdict.kind === "keep" && !together && answer.asked)),
-	);
+	const answered =
+		verdict.kind === "keep" &&
+		!together &&
+		facts.answers.some((answer) => answer.asked && answer.at >= verdict.at);
 	if (answered) return undefined;
 	return {
 		verdict,
@@ -282,10 +295,11 @@ export function ideasOf(detail: ExperimentDetail): ExperimentIdea[] {
 	const rounds = detail.calls
 		.flatMap((call) => call.rounds)
 		.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-	const groups = ideaGroupsOf(rounds, detail.verdicts);
+	const answers = answersOf(detail.events);
+	const groups = ideaGroupsOf(rounds, detail.verdicts, answers);
 	const facts = waitFactsOf(
 		detail.mandate.involve,
-		detail.events,
+		answers,
 		groups,
 		detail.ended,
 	);

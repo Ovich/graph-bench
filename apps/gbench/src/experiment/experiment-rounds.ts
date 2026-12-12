@@ -1,6 +1,7 @@
 // An experiment's rounds read from the records (D13, D15): its tries grouped by variant and round, in the order sent,
 // and the facts its stops are read from. Never from lab/ (§3): the experiment reads what the lab recorded.
 import {
+	answersOf,
 	type IdeaGroup,
 	type IdeaRound,
 	ideaGroupsOf,
@@ -106,16 +107,17 @@ export function heldIdeasOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): { groups: IdeaGroup<HeldRound>[]; facts: WaitFacts } {
+	const answers = answersOf(context.records.experimentEvents.of(experiment.id));
 	const groups = ideaGroupsOf(
 		roundsOf(context, experiment.id),
 		context.records.verdicts.of(experiment.id),
+		answers,
 	);
-	const events = context.records.experimentEvents.of(experiment.id);
 	return {
 		groups,
 		facts: waitFactsOf(
 			experiment.mandate.involve,
-			events,
+			answers,
 			groups,
 			experiment.ended,
 		),
