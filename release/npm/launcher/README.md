@@ -7,13 +7,13 @@ A local development bench for LangGraph projects: watch runs, every model call, 
 Pin the version you checked, never "latest":
 
 ```sh
-npx -y graph-bench@0.1.11 --version
+npx -y graph-bench@0.1.12 --version
 ```
 
 or install it once and run `gbench`:
 
 ```sh
-npm install -g graph-bench@0.1.11
+npm install -g graph-bench@0.1.12
 gbench --help
 ```
 
