@@ -7,13 +7,13 @@ A local development bench for LangGraph projects: watch runs, every model call, 
 Pin the version you checked, never "latest":
 
 ```sh
-npx -y graph-bench@0.1.6 --version
+npx -y graph-bench@0.1.11 --version
 ```
 
 or install it once and run `gbench`:
 
 ```sh
-npm install -g graph-bench@0.1.6
+npm install -g graph-bench@0.1.11
 gbench --help
 ```
 
@@ -38,8 +38,11 @@ npm installs the main package and only the binary for your machine, from its opt
 ```sh
 gbench http://localhost:2024   # start this folder's bench, attach your LangGraph Agent Server, print the page's link
 gbench doctor                  # check the servers and the bench
+gbench find "<text>"           # the recorded calls whose answer (else request) holds a text
 gbench --help                  # every verb
 ```
+
+**App projects** (no `langgraph.json`): an app that invokes its graphs in its own Node or Python process. `gbench capture on`, in the app's folder, prints how to start the app with the hook loaded (Node) or writes the `.pth` into its virtual environment (Python); then `gbench record on`, and each invoke appears as a run. Pass `{ metadata: { graph_id: "<name>" } }` when you invoke a graph to name it; unnamed runs show under `app`. Bun processes are not supported yet.
 
 ## What capture records
 
