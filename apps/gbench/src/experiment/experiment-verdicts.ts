@@ -138,6 +138,24 @@ export function visibleVerdicts(
 		: "hidden";
 }
 
+/** The variants whose verdicts a reader `--by` a peer may not see yet (D18): every case of an idea it has not filed on. */
+export function hiddenVariantsOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	reader: string | undefined,
+): Set<string> {
+	if (reader === undefined) return new Set();
+	const variants = heldIdeasOf(context, experiment).groups.flatMap((group) =>
+		group.rounds.map((round) => round.variant),
+	);
+	return new Set(
+		[...new Set(variants)].filter(
+			(variant) =>
+				visibleVerdicts(verdictsOnIdea(context, variant), reader) === "hidden",
+		),
+	);
+}
+
 export interface VerdictOptions {
 	by?: string;
 	agreed?: string;

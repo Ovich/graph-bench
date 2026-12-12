@@ -1,5 +1,5 @@
-/* The Experiments screen's experiment parts, from prototype v17 (`ExperimentHead`, `PauseToggle`, `ExperimentState`, `BudgetLine`,
-   `Mandate`, `RoundsTimeline` by verdict, `Decision`, `Peers`) (experiments#D24). The lab's own parts are `lab/labs-screen.css`. */
+/* The Experiments screen's experiment parts: the head and mandate (experiments#D24), the navigation, the Overview and an
+   opened idea (ideas-and-judge#1265). The lab's own parts are `lab/labs-screen.css`. */
 .xdec {
 	margin: 2px 0 14px;
 	font-size: 13.5px;
@@ -28,7 +28,7 @@
 	font: 600 15px var(--sans);
 	color: var(--ink);
 	cursor: pointer;
-	min-width: 0;
+	max-width: 100%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -188,66 +188,10 @@
 .xh2 code {
 	font-size: 11.5px;
 }
-.tlr.s-kept .tld {
-	background: var(--read);
-	border-color: var(--read);
-}
-.tlr.s-dropped .tld {
-	background: var(--card);
-	border-color: var(--err);
-}
-.tlr.s-baseline .tld {
-	background: var(--faint);
-	border-color: var(--faint);
-}
-.tlr.s-open .tld {
-	background: var(--card);
-	border-color: var(--faint);
-}
-.tlr.s-kept .tlw {
-	color: var(--read);
-}
-.tlr.s-dropped .tlw {
-	color: var(--err);
-}
-.tlg .tlw.differs {
-	color: var(--written);
-}
-.xround {
-	flex: none;
-}
 .xdby {
 	margin-left: 10px;
 	color: var(--faint);
 	font-size: 12px;
-}
-.xquote {
-	margin: 0 0 12px;
-	padding: 6px 12px;
-	border-left: 2px solid var(--written);
-	font-size: 13px;
-	color: var(--ink);
-}
-.peer {
-	display: grid;
-	grid-template-columns: 200px auto minmax(0, 1fr);
-	gap: 10px;
-	align-items: baseline;
-	padding: 6px 12px;
-	border-top: 1px solid var(--line);
-	border-radius: 8px;
-}
-.peer.out {
-	grid-template-columns: 200px auto;
-}
-.peer .pw {
-	color: var(--mute);
-}
-.peer .tg.read {
-	color: var(--read);
-}
-.peer .tg.err {
-	color: var(--err);
 }
 .xh2 .xchev {
 	color: var(--faint);
@@ -256,6 +200,261 @@
 .xh2[open] .xchev {
 	transform: rotate(90deg);
 }
-.xnowrap {
+/* The screen fills its place, so each panel scrolls on its own. */
+.dev-tool.xtool {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+.xtool > .labs {
+	flex: 1;
+	min-height: 0;
+	height: auto;
+}
+.xcols {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: 280px minmax(0, 1fr);
+}
+.xnav,
+.xover {
+	min-height: 0;
+	overflow: auto;
+	background: var(--card);
+}
+.xnav {
+	padding: 8px 6px 12px;
+	border-right: 1px solid var(--line);
+}
+.xrow {
+	display: grid;
+	grid-template-columns: 68px minmax(0, 1fr) auto;
+	gap: 8px;
+	align-items: center;
+	width: 100%;
+	height: 30px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--ink);
+	font: 12px / 18px var(--mono);
+	text-align: left;
+	cursor: pointer;
+}
+.xrow.xall {
+	grid-template-columns: minmax(0, 1fr) auto;
+	margin-bottom: 8px;
+	font: 500 13px / 18px var(--sans);
+}
+.xrow:hover,
+.xentry.open:hover {
+	background: var(--hov);
+}
+.xrow.on {
+	background: var(--sel);
+}
+.xrow:focus-visible,
+.xentry:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: -2px;
+}
+.xname {
+	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+.xrow time,
+.xentry time {
+	color: var(--mute);
+	font: 11.5px / 18px var(--mono);
+	text-align: right;
+}
+.xmark {
+	display: flex;
+	align-items: center;
+	min-height: 21px;
+}
+.xchip {
+	flex: none;
+	padding: 0 7px;
+	border-radius: 4px;
+	background: var(--hov);
+	color: var(--mute);
+	font: 500 11px / 18px var(--sans);
+	white-space: nowrap;
+}
+.xchip.next {
+	background: color-mix(in srgb, var(--acc) 12%, transparent);
+	color: var(--acc);
+}
+.xchip.drop {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.xchip.kept {
+	background: var(--read-bg);
+	color: var(--read);
+}
+.xchip.confirm {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--read);
+	color: var(--read);
+}
+.xchip.call {
+	background: var(--wait);
+	color: var(--bg);
+}
+.xdot {
+	width: 7px;
+	height: 7px;
+	margin-left: 7px;
+	border-radius: 50%;
+	background: var(--faint);
+}
+.xdot.live {
+	background: var(--acc);
+	animation: xlive 1.4s ease-in-out infinite;
+}
+@keyframes xlive {
+	50% {
+		opacity: 0.25;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.xdot.live {
+		animation: none;
+	}
+}
+.xover {
+	padding: 14px 12px 40px;
+}
+.xentry {
+	display: grid;
+	grid-template-columns: 76px minmax(0, 70ch) 44px;
+	gap: 0 14px;
+	align-items: baseline;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 11px 12px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--ink);
+	font: 13.5px / 21px var(--sans);
+	text-align: left;
+}
+.xentry.open {
+	cursor: pointer;
+	user-select: text;
+}
+.xtext > * {
+	display: block;
+	overflow-wrap: anywhere;
+}
+.xtext b {
+	font-weight: 600;
+}
+.xtext em {
+	color: var(--ink);
+	font-style: normal;
+	font-weight: 500;
+	white-space: nowrap;
+}
+.xtext .xline {
+	margin-top: 4px;
+}
+.xover .mu {
+	color: var(--mute);
+}
+.xself {
+	margin-left: 10px;
+	color: var(--mute);
+	font-size: 12px;
+	white-space: nowrap;
+}
+.xidea {
+	margin: 0 0 8px;
+	font: 600 15px / 21px var(--sans);
+}
+.xdec .xchip {
+	display: inline-block;
+	margin-right: 9px;
+}
+.xunder {
+	display: block;
+	margin-top: 4px;
+	color: var(--mute);
+	font-size: 12.5px;
+}
+.peer {
+	display: grid;
+	grid-template-columns: minmax(80px, max-content) minmax(0, 1fr);
+	gap: 12px;
+	padding: 6px 14px;
+	border-top: 1px solid var(--line);
+	font-size: 13px;
+}
+.peer .pw {
+	color: var(--mute);
+}
+.xcases {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	align-items: center;
+	margin: 0 0 14px;
+}
+.xcases .seg {
+	flex-wrap: wrap;
+}
+.xcases .seg button {
+	font-family: var(--mono);
+}
+.xfacts {
+	color: var(--mute);
+	font: 12px / 18px var(--mono);
+}
+.xask {
+	padding: 8px 14px;
+	border-top: 1px solid var(--line);
+	font-size: 13px;
+	line-height: 1.5;
+}
+.xask div {
+	color: var(--mute);
+	white-space: pre-wrap;
+}
+.xcols > .rpane {
+	overflow: auto;
+}
+@media (max-width: 1000px) {
+	.xcols {
+		grid-template-columns: 260px minmax(0, 1fr);
+	}
+	.xh1 {
+		flex-wrap: wrap;
+	}
+	.xpick {
+		order: -1;
+		flex-basis: 100%;
+	}
+}
+@media (max-width: 640px) {
+	.xcols {
+		display: block;
+		overflow: auto;
+	}
+	.xnav {
+		max-height: 220px;
+		border-right: 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.xentry {
+		grid-template-columns: minmax(0, 1fr) 44px;
+	}
+	.xentry > :first-child {
+		grid-column: 1 / -1;
+	}
 }

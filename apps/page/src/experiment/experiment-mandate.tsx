@@ -19,7 +19,11 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 			data-component="experiment-mandate"
 		>
 			<summary>
-				<span className="xg1">good: {mandate.good}</span>
+				<span className="xg1">
+					good:{" "}
+					{mandate.checks?.map((check) => check.name).join(" · ") ??
+						mandate.good}
+				</span>
 				<span className="xsep">·</span>
 				<span>involve: {involveWordsOf(mandate.involve)}</span>
 				<span className="xchev">▸</span>
@@ -28,7 +32,16 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 				<dt>question</dt>
 				<dd>{mandate.question}</dd>
 				<dt>good</dt>
-				<dd>{mandate.good}</dd>
+				<dd>
+					{mandate.checks?.map((check) => (
+						<div key={check.name} data-component="experiment-rubric">
+							<b>{check.name}</b> {check.passesWhen}{" "}
+							<span className="f">
+								· {check.by === "script" ? "a script" : "the judge"}
+							</span>
+						</div>
+					)) ?? mandate.good}
+				</dd>
 				<dt>read</dt>
 				<dd>
 					<code>{mandate.read.join(", ")}</code>

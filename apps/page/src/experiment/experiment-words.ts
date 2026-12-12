@@ -1,10 +1,5 @@
 // What the Experiments screen says of an experiment (experiments#D16, #D35 (4)): the page speaks to the person.
-import type {
-	ExperimentState,
-	RoundDecision,
-	RoundDotKind,
-	VerdictKind,
-} from "@graph-bench/contracts";
+import type { ExperimentState, VerdictKind } from "@graph-bench/contracts";
 
 /** The head's state, as v17's `ExperimentState` says it to the person. */
 export function stateWordsOf(state: ExperimentState): string {
@@ -41,39 +36,14 @@ export function stateLookOf(state: ExperimentState): string {
 	}
 }
 
-/** A round's dot word on the timeline: only a kept or dropped round says it. */
-export function dotWordsOf(dot: RoundDotKind): string {
-	switch (dot) {
-		case "kept":
-		case "dropped":
-			return dot;
-		case "open":
-		case "baseline":
-			return "";
-	}
-}
-
-const DECISION_WORDS: Record<VerdictKind, string> = {
-	keep: "Kept",
-	drop: "Dropped",
-	next: "Next",
-	ask: "Asked",
+/** What the agent proposes, after "The agent proposes". */
+export const PROPOSAL_WORDS: Record<VerdictKind, string> = {
+	keep: "keep",
+	drop: "drop",
+	next: "a next round",
+	ask: "",
 };
 
-/** The decision sentence's lead and who took it (experiments#D16, v17 `Decision`). */
-export function decisionWordsOf(decision: RoundDecision): {
-	lead: string;
-	by: string;
-} {
-	return {
-		lead: DECISION_WORDS[decision.kind],
-		by:
-			decision.by === "agent"
-				? "decided by the agent"
-				: "decided by the agent and you",
-	};
-}
-
-/** "differs by N tokens", the head's and a call header's short form (experiments#D7, #D24); the whole verdict on hover. */
+/** "differs by N tokens", a case's match with its call. */
 export const differsWordsOf = (byTokens: number): string =>
 	`differs by ${byTokens} tokens`;

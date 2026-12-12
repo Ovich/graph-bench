@@ -39,7 +39,6 @@ import { repliesBeside } from "./experiment-replies";
 import {
 	type ExperimentContext,
 	type HeldRound,
-	heldIdeasOf,
 	roundsOf,
 } from "./experiment-rounds";
 import { runSpendOf, spendLine } from "./experiment-run-spend";
@@ -56,6 +55,7 @@ import {
 } from "./experiment-verbs";
 import {
 	currentVerdicts,
+	hiddenVariantsOf,
 	verdictLine,
 	verdictLines,
 	verdictsCovering,
@@ -206,24 +206,6 @@ export function shownExperiment(
 		),
 		kind: "show",
 	};
-}
-
-/** The variants whose verdicts a reader `--by` a peer may not see yet (D18): every case of an idea it has not filed on. */
-function hiddenVariantsOf(
-	context: ExperimentContext,
-	experiment: ExperimentRecord,
-	reader: string | undefined,
-): Set<string> {
-	if (reader === undefined) return new Set();
-	const variants = heldIdeasOf(context, experiment).groups.flatMap((group) =>
-		group.rounds.map((round) => round.variant),
-	);
-	return new Set(
-		[...new Set(variants)].filter(
-			(variant) =>
-				visibleVerdicts(verdictsOnIdea(context, variant), reader) === "hidden",
-		),
-	);
 }
 
 /** The detail with every verdict on a hidden variant, and all that reveals one, left out (D18, D26). */

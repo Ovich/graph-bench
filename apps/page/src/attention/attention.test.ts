@@ -203,6 +203,23 @@ test("an experiment's act takes the page to the experiment; a stop with you mark
 		lab: "",
 		experiment: "exp:1",
 	});
+	// already on it, the page stays on the idea the person opened; another experiment's act still moves it
+	const reading = Attention.apply(following, {
+		goTo: {
+			lab: "",
+			experiment: "exp:1",
+			round: { variant: "probe-2", round: 1 },
+		},
+	});
+	expect(Attention.read(reading, round).shown).toEqual(reading.shown);
+	const other = row({
+		act: true,
+		experiment: { id: "exp:2", act: "round", withYou: false },
+	});
+	expect(Attention.read(reading, other).shown).toEqual({
+		lab: "",
+		experiment: "exp:2",
+	});
 	const stop = row({
 		kind: "event",
 		act: false,
