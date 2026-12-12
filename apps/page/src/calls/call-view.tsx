@@ -371,6 +371,8 @@ export function ContextBlocks(props: {
 	diff?: (block: ContextBlock) => React.ReactNode;
 	/** Blocks an ask added to the context (call-labs#D21): each tagged `added`. */
 	added?: boolean;
+	/** Long texts read whole, never folded: a lab round's context. */
+	whole?: boolean;
 	/** Where the cached prefix ends (large-state#D8), marked after its block. */
 	prefixEnd?: CachedPrefixEnd;
 }) {
@@ -411,6 +413,7 @@ export function ContextBlocks(props: {
 					<BlockBody
 						address={block.address}
 						text={block.text}
+						whole={props.whole}
 						sameAs={sameAs.get(block.address)}
 					/>
 				)}
@@ -427,9 +430,14 @@ export function ContextBlocks(props: {
 
 /**
  * A block's text as it reads (US9): "same as <path>" for a repeat until shown, JSON in the page's viewer, a long text
- * folded with "show all".
+ * folded with "show all" unless `whole`.
  */
-function BlockBody(props: { address: string; text: string; sameAs?: string }) {
+function BlockBody(props: {
+	address: string;
+	text: string;
+	whole?: boolean;
+	sameAs?: string;
+}) {
 	const [shown, setShown] = useState(false);
 	if (props.sameAs && !shown)
 		return (
@@ -452,7 +460,7 @@ function BlockBody(props: { address: string; text: string; sameAs?: string }) {
 				<JsonViewer value={json.value} path={props.address} />
 			</div>
 		);
-	const folds = foldsText(props.text) && !shown;
+	const folds = !props.whole && foldsText(props.text) && !shown;
 	return (
 		<>
 			<pre>{folds ? foldedText(props.text) : props.text}</pre>
