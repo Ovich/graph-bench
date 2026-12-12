@@ -42,6 +42,9 @@ export function ideaLines(
 							`      ${idea.found}${notes.length ? `  (${notes.join("; ")})` : ""}`,
 						]
 					: []),
+				...(idea.proposed && !idea.words
+					? [`      the agent proposes ${idea.proposed}`]
+					: []),
 				...(idea.nextMove ? [`      then: ${idea.nextMove}`] : []),
 				...(idea.words
 					? [

@@ -150,20 +150,35 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await expect(page.getByTestId("experiment-mandate")).toContainText(
 			"involve: on [keep]",
 		);
-		await expect(
-			page.locator('[data-testid="round-row"][data-round="warm-2#1"]'),
-		).toHaveAttribute("data-dot", "kept");
-		await expect(
-			page.locator('[data-testid="round-row"][data-round="warm#1"]'),
-		).toHaveAttribute("data-dot", "dropped");
-		await page
-			.locator('[data-testid="round-row"][data-round="warm-2#1"]')
-			.click();
-		await expect(page.getByTestId("round-decided-by")).toHaveText(
-			"decided by the agent and you",
+		// The Overview opens first: the idea in full, its chip, then the baseline the agent dropped.
+		const entries = page.getByTestId("overview-entry");
+		await expect(entries).toHaveCount(2);
+		await expect(entries.first()).toContainText("a shorter report");
+		await expect(entries.first()).toContainText("keeps every fact");
+		await expect(entries.first().getByTestId("idea-standing")).toHaveText(
+			"kept",
 		);
-		// A disagreement names its parties (experience-fixes#D16).
-		await expect(page.getByTestId("round-peers")).toContainText("editor drops");
+		await expect(entries.last().getByTestId("idea-standing")).toHaveText(
+			"dropped",
+		);
+		await entries.first().click();
+		const idea = page.getByTestId("opened-idea");
+		await expect(idea.getByTestId("idea-decision")).toContainText(
+			"yes, keep it",
+		);
+		await expect(idea.getByTestId("idea-peers")).toContainText(
+			"drops the date",
+		);
+		await expect(idea.getByTestId("idea-cases")).toContainText("1 try");
+		await expect(page.getByTestId("reply")).toHaveCount(1);
+		// A later act of the same experiment leaves the person on the idea they opened.
+		const more = gbench("experiment", "--answer", "look at the long reports");
+		expect(more.exit, more.said).toBe(0);
+		await expect(idea).toBeVisible();
+		await page.getByTestId("overview-link").click();
+		await expect(page.getByTestId("person-steering")).toContainText(
+			"look at the long reports",
+		);
 
 		// Pause: the next send waits on the person (exit 7) until Continue (D5, D25).
 		await page.getByTestId("pause-toggle").click();

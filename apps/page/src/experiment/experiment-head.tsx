@@ -1,17 +1,15 @@
 // The experiment's head (experiments#D7, #D24, #D25; v17 `ExperimentHead`): Pause / Continue at its left, the question
-// with its picker, "differs by N tokens", the question's spend of its budget and the state at its right.
-import {
-	type ExperimentDetail,
-	type ExperimentSummary,
-	type MatchVerdict,
-	matchWordsOf,
-	type RunSpend,
+// with its picker, the question's spend of its budget and the state at its right.
+import type {
+	ExperimentDetail,
+	ExperimentSummary,
+	RunSpend,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { localTimeOf } from "../lib/local-time";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
-import { differsWordsOf, stateLookOf, stateWordsOf } from "./experiment-words";
+import { stateLookOf, stateWordsOf } from "./experiment-words";
 
 /** What tells two experiments apart in the picker: its time, rounds and kept, its state (experience-fixes#D16, v2-X7). */
 function pickerDetailsOf(experiment: ExperimentSummary): string {
@@ -147,8 +145,6 @@ export function ExperimentHead(props: {
 	experiment: ExperimentDetail;
 	experiments: ExperimentSummary[];
 	labsOutside: string[];
-	/** The latest round's lab's match, for "differs by N tokens" (D7). */
-	match?: MatchVerdict;
 	onPick: (pick: ExperimentsPick) => void;
 }) {
 	const { experiment } = props;
@@ -190,15 +186,6 @@ export function ExperimentHead(props: {
 					picked={{ experiment: experiment.id }}
 					onPick={props.onPick}
 				/>
-				{props.match?.verdict === "differs" && (
-					<span
-						className="labmatch differs"
-						title={matchWordsOf(props.match)}
-						data-testid="experiment-match"
-					>
-						{differsWordsOf(props.match.byTokens)}
-					</span>
-				)}
 				<span className="grow" />
 				<BudgetLine
 					spent={experiment.spent}

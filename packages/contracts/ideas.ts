@@ -191,7 +191,7 @@ export interface ExperimentIdea {
 	nextMove?: string;
 	/** The person's words on it. */
 	words?: { words: string; at: string };
-	/** What the agent had proposed, only when the person decided otherwise. */
+	/** What the agent proposes while it is the person's call, or had proposed when they decided otherwise. */
 	proposed?: VerdictKind;
 	/** No independent grade backs the agent's verdict; absent when one does, and to a peer read `--by`. */
 	judged?: "self-judged" | "not judged blind";
@@ -277,7 +277,11 @@ function ideaOf(
 		...(shown?.agreedWords
 			? { words: { words: shown.agreedWords, at: shown.at } }
 			: {}),
-		...(shown?.proposed ? { proposed: shown.proposed } : {}),
+		...(standing === "your call" && shown && shown.kind !== "ask"
+			? { proposed: shown.kind }
+			: shown?.proposed
+				? { proposed: shown.proposed }
+				: {}),
 		...(judged ? { judged } : {}),
 		cases: [...new Set(newestFirst.map((round) => round.variant))].map(
 			(variant) => {

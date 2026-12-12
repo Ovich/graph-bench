@@ -88,7 +88,12 @@ function on(event: ActivityRow, page: PageState): AttentionOutcome {
 			experimentId: event.experiment.id,
 			withYou: event.experiment.withYou,
 		};
-		return event.act
+		// already there, the person keeps the idea they opened
+		const there =
+			page.shown &&
+			isLabPlace(page.shown) &&
+			page.shown.experiment === event.experiment.id;
+		return event.act && !there
 			? { goTo: experimentPlaceOf(event.experiment.id), withYou }
 			: { withYou };
 	}

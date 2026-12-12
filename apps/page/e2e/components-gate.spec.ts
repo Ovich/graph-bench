@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
-// The components gate (one-design#D17, #D21): every name of the prototype's legend that the product builds (91: the
-// legend's 93 less `prototype-bar` and `components-legend`) is found by `[data-component="…"]` on the page, in the tool or
+// The components gate (one-design#D17, #D21): every name of the prototype's legend that the product builds (103: the
+// legend's 105 less `prototype-bar` and `components-legend`) is found by `[data-component="…"]` on the page, in the tool or
 // the variant that shows it. The page is the instance's, on the examples: the stand-in (STUB_PORT) and `examples/js-graph`
 // (JS_PORT) served here, the bench's own client pointed at the stand-in with the placeholder key. `mismatch` and
 // `interrupted` come from records seeded before the instance starts (D21). The visual comparison is P3's.
@@ -25,7 +25,7 @@ const stubUrl = `http://127.0.0.1:${STUB_PORT}`;
 const jsUrl = `http://localhost:${JS_PORT}`;
 const FIXTURE_GRAPH = "fixture_graph";
 
-/** The names each place of the page shows, as the legend groups them; the union is D13's 91. */
+/** The names each place of the page shows, as the legend groups them; the union is D13's 103. */
 const PLACES = {
 	shell: [
 		"top-bar",
@@ -115,6 +115,18 @@ const PLACES = {
 		"experiment-state",
 		"experiment-mandate",
 		"experiment-steps",
+		"experiment-overview-link",
+		"experiment-idea-row",
+		"experiment-verdict-chip",
+		"experiment-overview",
+		"experiment-overview-entry",
+		"experiment-steering",
+		"experiment-idea",
+		"experiment-self-judged",
+		"experiment-rubric",
+		"experiment-cases",
+		"experiment-check-counts",
+		"experiment-asked",
 		"experiment-decision",
 		"experiment-peers",
 		"lab-mode",
@@ -132,7 +144,7 @@ const PLACES = {
 } as const;
 
 type Place = keyof typeof PLACES;
-const D13_COUNT = 91;
+const D13_COUNT = 103;
 
 const processes: ChildProcess[] = [];
 const environmentOf = (scratch: string) => ({
@@ -347,7 +359,10 @@ test.beforeAll(async () => {
 	writeFileSync(
 		mandate,
 		JSON.stringify({
-			good: "every fact kept, the report shorter",
+			good: [
+				{ name: "facts", passes_when: "every fact kept" },
+				{ name: "length", passes_when: "under 80 words", by: "script" },
+			],
 			read: ["response.content[0].text"],
 			budget: 0.05,
 			involve: "on [keep]",
@@ -377,7 +392,20 @@ test.beforeAll(async () => {
 		"--n",
 		"1",
 	);
-	step("verdict", "v:warm", "drop", "too long");
+	step("resend", "v:warm-2/t:1", "--ask", "why so short?");
+	step("verdict", "v:warm-2", "next", "shorter, one date lost");
+	step(
+		"grade",
+		"v:warm-2/t:1",
+		"pass",
+		"--check",
+		"length",
+		"--why",
+		"62 words",
+		"--by",
+		"words",
+	);
+	step("experiment", "--answer", "look at the long reports");
 	step("verdict", "v:warm-2", "drop", "drops the date", "--by", "editor");
 });
 
@@ -458,7 +486,10 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
 	await page.getByTestId("experiments-entry").click();
-	await page.waitForTimeout(1_500);
+	await expect(page.getByTestId("experiment-overview")).toBeVisible();
+	await seen(page, "experiments");
+	await page.getByTestId("overview-entry").first().click();
+	await expect(page.getByTestId("opened-idea")).toBeVisible();
 	await seen(page, "experiments");
 	// A lab outside any experiment: its rounds, a round's context in its modes.
 	await page.getByTestId("experiment-picker").click();
