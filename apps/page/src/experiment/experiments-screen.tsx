@@ -10,7 +10,7 @@ import {
 	ideasOf,
 } from "@graph-bench/contracts";
 import { LabsScreen } from "../lab";
-import { dollarsOf } from "../lib/amount-words";
+import { countOf, dollarsOf } from "../lib/amount-words";
 import { DevTool } from "../lib/dev-tool";
 import { useReadJson } from "../lib/use-read-json";
 import {
@@ -149,7 +149,7 @@ function ExperimentView(
 			header={{
 				title: "Experiments",
 			}}
-			context={`${experiment.id}${opened ? ` · v:${opened.variant}` : ""} · ${cases.length} variants · ${tries} tries · labs ${dollarsOf(experiment.spent)} of ${dollarsOf(experiment.budget)}`}
+			context={`${experiment.id}${opened ? ` · v:${opened.variant}` : ""} · ${countOf(cases.length, "variant")} · ${countOf(tries, "try", "tries")} · labs ${dollarsOf(experiment.spent)} of ${dollarsOf(experiment.budget)}`}
 			placeholder="filter replies"
 		>
 			{(filter) => (

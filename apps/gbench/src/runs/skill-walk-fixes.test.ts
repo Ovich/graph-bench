@@ -1,10 +1,10 @@
-// What the skill's first walk found (2026-12-12): answers that named a command that does not settle a stop, a refused
+// What the walks of the skill and of the release found (2026-12-12): answers that named a command that does not settle a stop, a refused
 // send that left its edit in the lab's files, counts split by round. The sends go to a closed loopback port.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXIT } from "@graph-bench/contracts";
+import { EXIT, type ExperimentIdea } from "@graph-bench/contracts";
 import { Experiment, experimentVerb, verdictVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
@@ -289,4 +289,175 @@ test("a variant that starts from a dropped one says so; from a kept or undecided
 	const next = await b.resend("a", { ...tokens(70), why: "z" });
 	expect(next.text).toContain("starts from v:a-3, dropped");
 	expect(b.records.variants.get("a-4")?.parent).toBe("a-3");
+});
+
+/** An answered try round as a resend records it: `a` is lab a's baseline, `a-2` a change of it. */
+function sent(b: Bench, variant: string, why?: string, response?: unknown) {
+	const lab = variant.replace(/-\d+$/, "");
+	b.records.variants.add({
+		name: variant,
+		lab,
+		...(variant === lab ? {} : { parent: lab }),
+		...(why ? { why } : {}),
+		snapshot: "s",
+		changes: [],
+	});
+	const experiment = b.records.experiments.current()?.id;
+	b.records.tries.add({
+		variant,
+		round: 1,
+		n: 1,
+		kind: "try",
+		status: "answered",
+		sentMs: Date.parse("2026-12-12T11:00:00Z") + sentRounds++ * 1000,
+		response: response ?? { content: [{ type: "text", text: "hello" }] },
+		...(experiment === undefined ? {} : { experiment }),
+	});
+}
+let sentRounds = 0;
+const ideasIn = (b: Bench) =>
+	(
+		Experiment.show(b.context, "@exp", undefined).data as {
+			ideas: ExperimentIdea[];
+		}
+	).ideas;
+const grade = (b: Bench, target: string, flags: Record<string, string>) =>
+	b.run(gradeVerb as never, [target, "pass"], { why: "w", ...flags });
+
+test("each version carries its own match, never the lab's latest", async () => {
+	const b = bench();
+	await b.lab("a");
+	await b.open("at-end");
+	sent(b, "a");
+	sent(b, "a-2", "x");
+	b.records.variants.update("a", { match: { verdict: "matches" } });
+	b.records.variants.update("a-2", {
+		match: { verdict: "differs", byTokens: 18 },
+	});
+	const matches = ideasIn(b).flatMap((idea) =>
+		idea.cases.map((each) => [each.variant, each.match?.verdict]),
+	);
+	expect(matches).toEqual([
+		["a-2", "differs"],
+		["a", "matches"],
+	]);
+});
+
+test("an answered ask is with its idea: the question, the person's words", async () => {
+	const b = bench();
+	await b.lab("a");
+	await b.open("at-end");
+	sent(b, "a-2", "x");
+	sent(b, "a-3", "y");
+	await b.verdict(["v:a-2", "ask", "Are names needed?"]);
+	expect(ideasIn(b).every((idea) => !idea.asked)).toBe(true);
+	await b.experiment({ answer: "yes, all of them" });
+	await b.experiment({ answer: "and be quick" });
+	const asked = new Map(ideasIn(b).map((idea) => [idea.why, idea.asked]));
+	expect(asked.get("x")).toMatchObject([
+		{ question: "Are names needed?", words: "yes, all of them" },
+	]);
+	expect(asked.get("y")).toBeUndefined();
+});
+
+test("a baseline sent before its lab was filled says what it went without, and how the filled one goes", async () => {
+	const b = bench();
+	await b.lab("a");
+	writeFileSync(b.file("a", "tools.json"), '[{"name":"t","input_schema":{}}]');
+	const baseline = await b.resend("a");
+	expect(baseline.text).toContain("sent without: tools.json, format.json");
+	expect(baseline.text).toContain("gbench resend a --why");
+	const dry = await b.resend("a", { dry: true });
+	expect(dry.text).toContain("would send without: format.json");
+	await b.open("at-end");
+	const filled = await b.resend("a", { why: "its tools" });
+	expect(filled.text).toContain("sent without: format.json");
+	expect(filled.text).not.toContain("sent without: tools.json");
+});
+
+test("--answers gives a reply that is only a tool call as the blind read does, never null", async () => {
+	const b = bench();
+	await b.lab("a");
+	await b.open("at-end");
+	const call = { type: "tool_use", id: "t1", name: "book", input: { day: 3 } };
+	sent(b, "a", undefined, { content: [call] });
+	const shown = (await b.run(showVerb as never, ["v:a"], {
+		answers: true,
+	})) as unknown as { text: string; data: { sides: { tries: unknown[] }[] } };
+	expect(shown.data.sides[0]?.tries).toMatchObject([
+		{ text: `[tool_use ${JSON.stringify(call)}]`, parsed: null },
+	]);
+	expect(shown.text).toContain('"name":"book"');
+	expect(shown.text).not.toMatch(/^\s*null$/m);
+});
+
+test("an idea of two cases is judged once both are", async () => {
+	const b = bench();
+	await b.lab("a");
+	await b.lab("o");
+	await b.open("at-end", {
+		good: RUBRIC,
+		peers: [{ name: "p", looks_for: "x" }],
+	});
+	sent(b, "a-2", "x");
+	sent(b, "o-2", "x");
+	await b.verdict(["v:a-2", "next", "good"]);
+	const judge = async (variant: string) => {
+		for (const { name: check } of RUBRIC)
+			await grade(b, `v:${variant}/t:1`, { by: "p", check });
+	};
+	await judge("a-2");
+	expect(ideasIn(b)[0]?.judged).toBe("self-judged");
+	await judge("o-2");
+	expect(ideasIn(b)[0]?.judged).toBeUndefined();
+});
+
+test("after the end: a verdict says the experiment ended, and a keep left unconfirmed gets no hint to confirm it", async () => {
+	const b = bench();
+	await b.lab("a");
+	await b.open("at-end");
+	sent(b, "a-2", "x");
+	await b.verdict(["v:a-2", "keep", "good"]);
+	const ended = await b.experiment({ end: true });
+	expect(ended.text).toContain("keeps the person did not confirm: v:a-2");
+	expect(ended.text).not.toContain("--asked");
+	const late = await b.verdict(["v:a-2", "keep"], { agreed: "yes" });
+	expect(late.exit).toBe(EXIT.refused);
+	expect(late.text).toContain("exp:1 ended");
+	expect(late.next).toEqual(["gbench show exp:1"]);
+});
+
+test("a peer is asked once per idea it has not read, never for a baseline nor another case", async () => {
+	const b = bench();
+	for (const name of ["a", "o"]) await b.lab(name);
+	await b.open("at-end", { peers: [{ name: "p", looks_for: "x" }] });
+	for (const variant of ["a", "o"]) sent(b, variant);
+	for (const variant of ["a-2", "o-2"]) sent(b, variant, "x");
+	const shown = () => Experiment.show(b.context, "@exp", undefined);
+	const peerLines = () =>
+		shown().next.filter((line) => line.includes("--by p"));
+	expect(peerLines()).toEqual(["gbench show v:o-2 --brief --by p"]);
+	await b.verdict(["v:a-2", "next", "fine"], { by: "p" });
+	expect(peerLines()).toEqual([]);
+	expect(shown().text).not.toContain("not filed");
+});
+
+test("a lab opened from a version has nothing to compare, sent or not", async () => {
+	const b = bench();
+	await b.lab("a");
+	await b.resend("a");
+	await b.run(labVerb as never, ["v:a"], { as: "n" });
+	const { text } = await b.run(showVerb as never, ["lab:n"]);
+	expect(text).toContain("match: nothing to compare");
+	expect(text).toContain("opened from v:a");
+});
+
+test("a blind file ends with its last reply", async () => {
+	const b = bench();
+	await b.lab("a");
+	await b.open("at-end");
+	sent(b, "a");
+	const blind = await b.run(showVerb as never, ["v:a"], { blind: true });
+	expect(blind.text).toEndWith("    hello");
+	expect(blind.next).toEqual([]);
 });

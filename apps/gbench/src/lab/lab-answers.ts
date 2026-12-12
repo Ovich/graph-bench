@@ -2,6 +2,7 @@
 // identical ones grouped, each try's asks, copied spans and grades beside it.
 import { replyValueAt, structuredOf } from "../lib/reply-paths";
 import { gradeLine, gradesOfTarget } from "../records";
+import { replyTextOf } from "./blind-answers";
 import { answerTextsOf } from "./copied-spans";
 import type { LabContext } from "./lab-context";
 import {
@@ -73,9 +74,7 @@ export function answersOf(
 			const whole =
 				each.status !== "answered"
 					? `failed: ${each.error ?? each.status}`
-					: typeof value === "string"
-						? value
-						: JSON.stringify(value ?? null, null, 2);
+					: replyTextOf(each);
 			wholes.push(whole);
 			const cut = whole.lastIndexOf("\n", maxChars);
 			const text =

@@ -102,7 +102,7 @@ const changesText = (changes: LabFileChange[]): string =>
 function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 	const index = readIndex(lab.folder);
 	const recorded = readBody(lab.folder, null) as WrittenBody;
-	const match = latestMatchOf(context, lab.name);
+	const match = latestMatchOf(context, lab);
 	const variants = context.records.variants.ofLab(lab.name);
 	const hint = fillHint(readFiles(lab.folder, index).files);
 	const lines = [

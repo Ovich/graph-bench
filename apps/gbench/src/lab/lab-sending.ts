@@ -487,12 +487,8 @@ function emptyUserRefusal(
 	]);
 }
 
-/** The variant's match verdict from its try 1 (call-labs#D16). */
-export function matchOf(
-	context: LabContext,
-	lab: LabRecord,
-	outcome: RoundOutcome,
-): MatchVerdict | undefined {
+/** Why a lab's sends are compared with nothing, whatever they answer (call-labs#D14, #D16); undefined for a call's lab. */
+export function nothingToCompare(lab: LabRecord): MatchVerdict | undefined {
 	// call-labs#D14: a failed call's lab compares with nothing, whatever its first send answered
 	if (lab.error)
 		return { verdict: "nothing to compare", why: "the call failed" };
@@ -507,6 +503,17 @@ export function matchOf(
 						? "an imported request"
 						: "a lab written by hand",
 		};
+	return undefined;
+}
+
+/** The variant's match verdict from its try 1 (call-labs#D16). */
+export function matchOf(
+	context: LabContext,
+	lab: LabRecord,
+	outcome: RoundOutcome,
+): MatchVerdict | undefined {
+	const none = nothingToCompare(lab);
+	if (none || lab.source.from !== "call") return none;
 	const first = outcome.tries[0];
 	if (first?.answer.status !== 200) return undefined;
 	const address = callAddressOf(lab.source.address);
@@ -769,6 +776,28 @@ const droppedStartLines = (
 		? [`  starts from v:${parent}, dropped`]
 		: [];
 
+/** The files the plan's own body goes without: a lab's baseline is the recorded call, whatever was filled since. */
+const withoutLines = (plan: PlannedVariant, said: string): string[] => {
+	const missing = missingFiles(plan.written.files);
+	return missing.length ? [`${said}: ${missing.join(", ")}`] : [];
+};
+
+/** What was filled in the folder of a lab whose baseline alone went: it is a version of its own (call-labs#D14). */
+function filledHint(send: PreparedSend, sent: number): string[] {
+	const left = send.plans[sent];
+	const baseline = send.plans[sent - 1];
+	if (!left || !baseline) return [];
+	const filled = missingFiles(baseline.written.files).filter(
+		(file) =>
+			!(file in send.edits) && !missingFiles(left.written.files).includes(file),
+	);
+	return filled.length
+		? [
+				`hint: the baseline is the recorded call, so your ${filled.join(", ")} did not go: it is v:${left.name}, sent under an agreed experiment with: ${gbenchLine("resend", send.lab.name, "--why", "filled from the code")}`,
+			]
+		: [];
+}
+
 function dryAnswer(
 	context: LabContext,
 	send: PreparedSend,
@@ -779,8 +808,8 @@ function dryAnswer(
 		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} tries  body ${plan.written.body.length} bytes`,
 		...droppedStartLines(context, plan),
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
+		...withoutLines(plan, "would send without"),
 	]);
-	const missing = missingFiles(send.files);
 	const checked = checkedPlans(context, send, n, why);
 	// fixes#D8: sendable, the CLI prints the line as typed minus --dry; refused, the gate's own next:
 	return labAnswer(
@@ -788,7 +817,6 @@ function dryAnswer(
 		send.lab.name,
 		[
 			...lines,
-			...(missing.length ? [`would send without: ${missing.join(", ")}`] : []),
 			...(send.without.length
 				? [
 						`would drop: ${send.without.join(", ")}`,
@@ -934,13 +962,12 @@ export async function sentLab(
 			),
 			...roundLines(plan.name, outcome, n),
 			...(variant?.match ? [`match: ${matchWordsOf(variant.match)}`] : []),
+			...withoutLines(plan, "sent without"),
 		);
 	}
-	const missing = missingFiles(send.files);
 	const after = context.records.labs.get(lab.name) ?? lab;
 	if (outcomes.length)
 		lines.push(
-			...(missing.length ? [`sent without: ${missing.join(", ")}`] : []),
 			...(send.without.length ? [`dropped: ${send.without.join(", ")}`] : []),
 			...(send.ignored.length ? [`ignored: ${send.ignored.join(", ")}`] : []),
 			`spent ${moneyText(after.spent)} on the lab`,
@@ -953,7 +980,9 @@ export async function sentLab(
 		return {
 			...refusal,
 			...acted,
-			text: [...lines, refusal.text].join("\n"),
+			text: [...lines, ...filledHint(send, outcomes.length), refusal.text].join(
+				"\n",
+			),
 		};
 	if (!ended)
 		return sentAnswer(

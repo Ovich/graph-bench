@@ -464,6 +464,17 @@ code.whole {
 	padding: 2px 14px;
 	font: 12px / 20px var(--mono);
 }
+button.cl {
+	width: 100%;
+	border: 0;
+	background: none;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+button.cl:hover {
+	background: var(--hov);
+}
 .cl > span {
 	overflow: hidden;
 	text-overflow: ellipsis;

@@ -9,6 +9,7 @@ import {
 	waitingOf,
 	waitsForPerson,
 } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, VerdictRecord } from "../records";
 import { ANSWER_HINT, decideHint, WAIT_LINE } from "./consts";
@@ -195,6 +196,12 @@ export function filedVerdict(
 		options.by === undefined || !variant
 			? context.records.experiments.current()
 			: experimentOfVariant(context, variant);
+	const past = variant ? experimentOfVariant(context, variant) : undefined;
+	if (!experiment && past)
+		return refusedWith(
+			`exp:${past.id} ended: its verdicts stay as they are, a keep is confirmed before --end`,
+			gbenchLine("show", `exp:${past.id}`),
+		);
 	const held = experiment && heldIdeasOf(context, experiment);
 	const idea =
 		held && variant ? ideaOfVariant(held.groups, variant) : undefined;

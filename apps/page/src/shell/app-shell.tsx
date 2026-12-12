@@ -238,7 +238,11 @@ export function AppShell() {
 					<NoGraphYet langgraphConfig={lastState?.langgraphConfig} />
 				)}
 			</main>
-			<ActivityPanel rows={rows} newSeen={page.newSeen} />
+			<ActivityPanel
+				rows={rows}
+				newSeen={page.newSeen}
+				onOpenExperiment={(experiment) => openPick({ experiment })}
+			/>
 		</div>
 	);
 }

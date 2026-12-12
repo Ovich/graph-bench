@@ -211,6 +211,8 @@ export interface ExperimentIdea {
 	nextMove?: string;
 	/** The person's words on it. */
 	words?: { words: string; at: string };
+	/** The agent's questions on it that the person answered, oldest first. */
+	asked?: { question: string; words: string; at: string }[];
 	/** What the agent proposes while it is the person's call, or had proposed when they decided otherwise. */
 	proposed?: VerdictKind;
 	/** No independent grade backs the agent's verdict; absent when one does, and to a peer read `--by`. */
@@ -220,8 +222,18 @@ export interface ExperimentIdea {
 	cases: IdeaCase[];
 }
 
-/** No independent grade on the checks a judge marks (every check, with a plain `good`): which of the two it is. */
+/** No independent grade on the checks a judge marks (every check, with a plain `good`) of every case: which of the two it is. */
 function judgedOf(
+	mandate: Mandate,
+	cases: IdeaCase[],
+): ExperimentIdea["judged"] {
+	const marks = cases
+		.filter((each) => each.rounds.some((round) => round.kind === "try"))
+		.map((each) => caseJudgedOf(mandate, each.rounds));
+	return marks.find((mark) => mark === "self-judged") ?? marks.find(Boolean);
+}
+
+function caseJudgedOf(
 	mandate: Mandate,
 	rounds: ExperimentRound[],
 ): ExperimentIdea["judged"] {
@@ -256,6 +268,22 @@ function statusOf(detail: ExperimentDetail, group: IdeaGroup<ExperimentRound>) {
 	return filed < named ? `peers ${filed} of ${named}` : "agent reading";
 }
 
+/** Each `ask` on the idea with the first words the person gave after it: any answer answers it. */
+const askedOf = (detail: ExperimentDetail, cases: IdeaCase[]) =>
+	detail.verdicts.flatMap((verdict) => {
+		if (
+			verdict.kind !== "ask" ||
+			!cases.some((each) => each.variant === verdict.variant)
+		)
+			return [];
+		const answer = detail.personWords.find(
+			(each) => each.on === "answer" && each.at >= verdict.at,
+		);
+		return answer
+			? [{ question: verdict.what, words: answer.words, at: answer.at }]
+			: [];
+	});
+
 const HELD = { keep: "kept", drop: "dropped", next: "next" } as const;
 
 function ideaOf(
@@ -283,10 +311,17 @@ function ideaOf(
 	const newestFirst = [...group.rounds].sort((a, b) =>
 		a.at < b.at ? 1 : a.at > b.at ? -1 : 0,
 	);
-	const matchOf = new Map(detail.calls.map((call) => [call.lab, call.match]));
+	const cases = [...new Set(newestFirst.map((round) => round.variant))].map(
+		(variant): IdeaCase => {
+			const rounds = newestFirst.filter((each) => each.variant === variant);
+			const { lab = variant, match } = rounds[0] ?? {};
+			return { variant, lab, ...(match ? { match } : {}), rounds };
+		},
+	);
+	const asked = askedOf(detail, cases);
 	const judged =
 		shown && shown.kind !== "ask" && !group.baseline && !detail.reader
-			? judgedOf(detail.mandate, group.rounds)
+			? judgedOf(detail.mandate, cases)
 			: undefined;
 	return {
 		...(group.why ? { why: group.why } : {}),
@@ -297,20 +332,14 @@ function ideaOf(
 		...(shown?.agreedWords
 			? { words: { words: shown.agreedWords, at: shown.at } }
 			: {}),
+		...(asked.length ? { asked } : {}),
 		...(standing === "your call" && shown && shown.kind !== "ask"
 			? { proposed: shown.kind }
 			: shown?.proposed
 				? { proposed: shown.proposed }
 				: {}),
 		...(judged ? { judged } : {}),
-		cases: [...new Set(newestFirst.map((round) => round.variant))].map(
-			(variant) => {
-				const rounds = newestFirst.filter((each) => each.variant === variant);
-				const lab = rounds[0]?.lab ?? variant;
-				const match = matchOf.get(lab);
-				return { variant, lab, ...(match ? { match } : {}), rounds };
-			},
-		),
+		cases,
 	};
 }
 

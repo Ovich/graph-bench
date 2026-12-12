@@ -1330,6 +1330,8 @@ export interface ExperimentRound {
 	why?: string;
 	/** A lab's recorded call, sent unchanged. */
 	baseline?: true;
+	/** The variant's own match verdict ("differs by N tokens"). */
+	match?: MatchVerdict;
 	round: number;
 	kind: TryKind;
 	/** When its first try was sent (ISO). */
@@ -1361,8 +1363,6 @@ export interface ExperimentCallRounds {
 	node?: string;
 	/** The call's number in its node, 1-based. */
 	n?: number;
-	/** The lab's latest match verdict ("differs by N tokens"). */
-	match?: MatchVerdict;
 	rounds: ExperimentRound[];
 }
 

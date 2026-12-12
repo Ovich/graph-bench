@@ -306,3 +306,62 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 		gbench("--stop");
 	}
 });
+
+/** The newest act is an experiment's, as after a `resend` under one. */
+const experimentAct: ActivityRow = {
+	seq: 2,
+	at: "2026-12-05T07:57:00.000Z",
+	kind: "verb",
+	command: "gbench resend a",
+	text: "sent",
+	act: true,
+	experiment: { id: "exp:1", act: "round", withYou: false },
+} as ActivityRow;
+
+test("a fresh page lands on the newest act, an experiment, however late Activity answers; its line opens it again", async ({
+	page,
+}) => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-landing-"));
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: home,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: home,
+				USERPROFILE: home,
+				GBENCH_NO_HUB: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await standInForTheReadApi(page, [experimentAct]);
+		await page.route("**/api/activity*", async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, HELD_MS));
+			await route.fallback();
+		});
+		await page.setViewportSize({ width: 820, height: 844 });
+		await page.goto(opened.data.url);
+		const shown = () =>
+			page.evaluate(() =>
+				location.hash
+					? JSON.parse(decodeURIComponent(location.hash.slice(1))).address
+					: undefined,
+			);
+		const there = { lab: "", experiment: "exp:1" };
+		await expect.poll(shown).toEqual(there);
+
+		await page.keyboard.press("g");
+		await page.keyboard.press("Enter");
+		await expect.poll(shown).not.toEqual(there);
+		await page.getByTestId("activity-toggle").click();
+		await page.getByTestId("activity-rows").getByRole("button").click();
+		await expect.poll(shown).toEqual(there);
+	} finally {
+		gbench("--stop");
+	}
+});

@@ -34,10 +34,25 @@ export function IdeaMark(props: { idea: ExperimentIdea }) {
 	);
 }
 
-/** The idea in the agent's words; a baseline's is its call, and one sent with no why goes by its variant. */
+/** The idea in the agent's words; a baseline's is its call, by its lab, and one sent with no why goes by its variant. */
 export const ideaTitleOf = (idea: ExperimentIdea): string =>
 	idea.why ??
-	(isBaselineIdea(idea) ? "The recorded call" : (idea.cases[0]?.variant ?? ""));
+	(isBaselineIdea(idea)
+		? `The recorded call · ${idea.cases[0]?.lab}`
+		: (idea.cases[0]?.variant ?? ""));
+
+/** The agent's words as a sentence another can follow: a stop unless they end with one. */
+export const sentenceOf = (words: string): string =>
+	/[.!?…:]$/.test(words.trim()) ? words.trim() : `${words.trim()}.`;
+
+/** What the agent asked the person on the idea, and their answer. */
+export function AnsweredAsks(props: { idea: ExperimentIdea }) {
+	return props.idea.asked?.map((each) => (
+		<span className="xline mu" key={each.question} data-testid="idea-answer">
+			asked: {each.question} you: “{each.words}”
+		</span>
+	));
+}
 
 export const isBaselineIdea = (idea: ExperimentIdea): boolean =>
 	idea.cases[0]?.rounds[0]?.baseline === true;
@@ -50,7 +65,7 @@ export function JudgedMark(props: { idea: ExperimentIdea }) {
 			className="xself"
 			title={
 				judged === "self-judged"
-					? "no grade on its replies by anyone but the main agent"
+					? "a check on one of its versions has no grade by anyone but the main agent"
 					: "its replies were graded by someone who may have known which version each was"
 			}
 			data-testid="idea-judged"
