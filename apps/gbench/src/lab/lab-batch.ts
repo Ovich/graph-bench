@@ -86,6 +86,7 @@ function plannedOf(context: LabContext, lab: LabRecord): Planned | string {
 		lab,
 		index,
 		files: recorded.files,
+		edits: {},
 		ignored: [],
 		without: [],
 		direct: false,

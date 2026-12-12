@@ -1,4 +1,8 @@
-import type { ExperimentDetail, ExperimentIdea } from "@graph-bench/contracts";
+import {
+	caseCountsOf,
+	type ExperimentDetail,
+	type ExperimentIdea,
+} from "@graph-bench/contracts";
 import { roundGradeLine } from "../records";
 
 /** The Overview in text (ideas-and-judge#1265): each idea, what was found, who judged it and its cases' counts. */
@@ -26,10 +30,8 @@ export function ideaLines(
 				: []),
 		];
 		const cases = idea.cases.map((each) => {
-			const counts = each.rounds.flatMap((round) =>
-				(round.grades ?? []).map((count) =>
-					roundGradeLine(count).replace("grades: ", ""),
-				),
+			const counts = caseCountsOf(each).map((count) =>
+				roundGradeLine(count).replace("grades: ", ""),
 			);
 			return `v:${each.variant}${counts.length ? ` (${counts.join("; ")})` : ""}`;
 		});

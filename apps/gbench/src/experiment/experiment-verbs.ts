@@ -6,6 +6,7 @@ import {
 	type VerbAnswer,
 	waitingOf,
 } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -20,6 +21,7 @@ import {
 	type ExperimentContext,
 	heldIdeasOf,
 	roundsOf,
+	stopFactsOf,
 } from "./experiment-rounds";
 import {
 	experimentAddress,
@@ -27,6 +29,7 @@ import {
 	spendWords,
 	stateWords,
 } from "./experiment-state";
+import { settleHints } from "./experiment-stops";
 
 /** What a verb of the experiment is handed: the records and the project's name. */
 export type ExperimentVerbContext = ExperimentContext & {
@@ -72,6 +75,32 @@ function headLines(
 	return [
 		`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 		spendWords(shown.spent, experiment.mandate.budget),
+	];
+}
+
+/** How to settle what still waits on the person after their words; the head line above says what it is. */
+const stillDueHints = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): string[] =>
+	shownStateOf(context, experiment).state === "with you"
+		? settleHints(stopFactsOf(context, experiment))
+		: [];
+
+/** A rubric is tried on recorded answers before the person agrees it: the newest lab's baseline, sent or marked. */
+function trialLines(
+	context: ExperimentContext,
+	{ checks }: ExperimentRecord["mandate"],
+): string[] {
+	const lab = context.records.labs.list().find((each) => !each.error);
+	if (!checks || !lab) return [];
+	const answered = context.records.tries
+		.ofVariant(lab.name)
+		.some((each) => each.status === "answered");
+	return [
+		answered
+			? gbenchLine("show", `v:${lab.name}`, "--blind")
+			: gbenchLine("resend", lab.name),
 	];
 }
 
@@ -127,7 +156,7 @@ export function opened(
 				...headLines(context, experiment),
 				"hint: show the person this mandate; once they agree: gbench experiment --agreed '<their words>'",
 			].join("\n"),
-			[WAIT_LINE],
+			[...trialLines(context, mandate), WAIT_LINE],
 		),
 		acted: true,
 	};
@@ -213,10 +242,11 @@ export function answered(
 				`the person: "${answer}"`,
 				...(experiment.state === "ended"
 					? ["recorded on the ended experiment: nothing to lift"]
-					: lifted.length
+					: lifted.length && shownStateOf(context, now).reasons.length === 0
 						? [`lifted: ${lifted.join("; ")}`]
 						: []),
 				...headLines(context, now),
+				...stillDueHints(context, now),
 			].join("\n"),
 			["gbench show '@exp'"],
 		),
@@ -253,6 +283,7 @@ export function said(
 				...(ask ? [`asked on v:${ask.variant}: ${ask.what}`] : []),
 				`the person: "${words}"`,
 				...headLines(context, experiment),
+				...stillDueHints(context, experiment),
 			].join("\n"),
 			["gbench show '@exp'"],
 		),

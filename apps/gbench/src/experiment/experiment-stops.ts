@@ -7,6 +7,7 @@ import type {
 	Mandate,
 } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
+import { ANSWER_HINT, ASK_HINT, decideHint } from "./consts";
 
 /** One round of the experiment, in the order sent: a variant's tries of one `resend`, or one ask. */
 export interface RoundFact {
@@ -84,6 +85,15 @@ function waitingReason(
 	return together
 		? `the proposal to ${verdict.kind === "next" ? "go on from" : verdict.kind} v:${verdict.variant} waits for the person's decision`
 		: `a keep of v:${verdict.variant} waits for the person's yes`;
+}
+
+/** How each stop due is settled, once each: a verdict by the person's decision, an `ask` by their answer, the rest by a question. */
+export function settleHints(facts: StopFacts): string[] {
+	const hints = facts.waiting.map((verdict) =>
+		verdict.kind === "ask" ? ANSWER_HINT : decideHint(verdict.variant),
+	);
+	const others = dueStops(facts).length > facts.waiting.length;
+	return [...new Set([...hints, ...(others ? [ASK_HINT] : [])])];
 }
 
 /** Why the person is waited on now, each reason once; none when the agent may go on. */

@@ -30,7 +30,7 @@ import {
 	paused,
 	said,
 } from "./experiment-verbs";
-import { filedVerdict } from "./experiment-verdicts";
+import { filedVerdict, isDropped } from "./experiment-verdicts";
 import { waitBoundMs, waitedOnPerson } from "./experiment-wait";
 import { peerNextLines } from "./peer-next-lines";
 
@@ -148,6 +148,8 @@ export const Experiment = {
 	gate,
 	/** A batch's sends, before the first one leaves. */
 	gateAll,
+	/** Whether a variant's idea was dropped. */
+	isDropped,
 	/** What a variant is for the gate: a baseline, or a case of the idea its `why` names. */
 	ideaFacts: ideaFactsOf,
 	/** The experiment a grade or a blind view is read under: the open one, else the one the variant was sent in. */

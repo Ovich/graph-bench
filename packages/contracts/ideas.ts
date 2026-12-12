@@ -9,6 +9,7 @@ import type {
 	InvolveMode,
 	Mandate,
 	MatchVerdict,
+	RoundGrades,
 	TryKind,
 	VerdictKind,
 } from ".";
@@ -176,6 +177,25 @@ export interface IdeaCase {
 	lab: string;
 	match?: MatchVerdict;
 	rounds: ExperimentRound[];
+}
+
+/** A case's grades over all its rounds, added up per grader and check. */
+export function caseCountsOf(held: IdeaCase): RoundGrades[] {
+	const grades = held.rounds.flatMap((round) => round.grades ?? []);
+	const sums = new Map<string, RoundGrades>();
+	for (const grade of grades) {
+		const key = `${grade.by}\u0000${grade.check ?? ""}`;
+		const sum = sums.get(key);
+		if (!sum) {
+			sums.set(key, { ...grade });
+			continue;
+		}
+		sum.pass += grade.pass;
+		sum.graded += grade.graded;
+		if (grade.independent) sum.independent = true;
+		if (grade.regraded) sum.regraded = (sum.regraded ?? 0) + grade.regraded;
+	}
+	return [...sums.values()];
 }
 
 /** One idea as the Overview reads it. */

@@ -550,6 +550,8 @@ export interface PreparedSend {
 	lab: LabRecord;
 	index: LabIndex;
 	files: LabFiles;
+	/** What `--set` and `--patch` changed, not in the folder yet. */
+	edits: LabFiles;
 	ignored: string[];
 	/** The blocks `--without` leaves out (exp-reading#1249). */
 	without: string[];
@@ -620,6 +622,7 @@ export function prepared(
 			lab: held,
 			index,
 			files: written.files,
+			edits: {},
 			ignored: [],
 			without: [],
 			direct: true,
@@ -692,6 +695,9 @@ export function prepared(
 		lab: held,
 		index,
 		files,
+		edits: Object.fromEntries(
+			Object.entries(files).filter(([file, text]) => read.files[file] !== text),
+		),
 		ignored: read.ignored,
 		without: options.without ?? [],
 		// D38: a body missing a required key or, written new, its user text is never sent, the baseline included
@@ -754,6 +760,15 @@ function rolesOf(body: Buffer | undefined): string {
 	return messages.map((message) => message.role).join(", ") || "none";
 }
 
+/** A new variant made from a dropped one carries its change on: said, never refused. */
+const droppedStartLines = (
+	context: LabContext,
+	{ isNew, parent }: PlannedVariant,
+): string[] =>
+	isNew && parent && Experiment.isDropped(context, parent)
+		? [`  starts from v:${parent}, dropped`]
+		: [];
+
 function dryAnswer(
 	context: LabContext,
 	send: PreparedSend,
@@ -762,6 +777,7 @@ function dryAnswer(
 ): VerbAnswer {
 	const lines = send.plans.flatMap((plan) => [
 		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} tries  body ${plan.written.body.length} bytes`,
+		...droppedStartLines(context, plan),
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
 	]);
 	const missing = missingFiles(send.files);
@@ -874,7 +890,6 @@ export async function sentLab(
 		return refused(context, "resend", why, next);
 	}
 	const lab = send.lab;
-	if (!send.direct) writeFiles(lab.folder, send.files);
 	const lines: string[] = [];
 	const bound = boundOf(context);
 	const outcomes: { plan: PlannedVariant; done: Promise<RoundOutcome> }[] = [];
@@ -889,6 +904,8 @@ export async function sentLab(
 			refusal = gateRefusal(context, lab.name, gated);
 			break;
 		}
+		// the edits are the last plan's: written once it goes, so a refused send leaves the files as they were
+		if (plan === send.plans.at(-1)) writeFiles(lab.folder, send.edits);
 		const { done } = launchedPlan(
 			context,
 			send,
@@ -911,6 +928,7 @@ export async function sentLab(
 		const variant = context.records.variants.get(plan.name);
 		lines.push(
 			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (baseline)"}  round ${outcome?.round ?? "?"}  ${n} tries${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
+			...droppedStartLines(context, plan),
 			...plan.changes.map(
 				(change) => `  changed ${change.file}  ${change.change}`,
 			),
