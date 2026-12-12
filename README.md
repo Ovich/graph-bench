@@ -15,8 +15,8 @@ graph-bench is an independent project, not affiliated with or endorsed by LangCh
 Pin the version you checked: run the bench at an exact release, never at "latest". With Node ≥ 18, nothing else to install:
 
 ```sh
-npx -y graph-bench@0.1.6 --version
-npm install --global graph-bench@0.1.6   # then: gbench
+npx -y graph-bench@0.1.11 --version
+npm install --global graph-bench@0.1.11   # then: gbench
 ```
 
 npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
@@ -85,7 +85,9 @@ When the `langgraph.json` lives in a parent folder, the command starts with `cd 
 
 A `langgraph dev` server is a process tree (a file watcher and the server): stop the whole tree, not one PID, and know that a server under a file watcher may restart on its own state writes (`.langgraph_api/`); the page then reads _reloading_ for those seconds and settles by itself.
 
-**No `langgraph.json`**: add one beside the module that exports your compiled graph, then serve it as above.
+**No `langgraph.json`**: the folder is an app project, an app that invokes its graphs in its own Node or Python process. `gbench capture on`, in the app's folder, prints how to start the app with the hook loaded (Node) or writes the `.pth` into its virtual environment (Python); then `gbench record on`, and each invoke appears as a run. Pass `{ metadata: { graph_id: "<name>" } }` when you invoke a graph to name it; unnamed runs show under `app`. Bun processes are not supported yet.
+
+To serve the graphs with an Agent Server instead, add a `langgraph.json` beside the module that exports your compiled graph, then serve it as above.
 
 JS, `src/graph.ts` exporting `graph` (the compiled `StateGraph`):
 
