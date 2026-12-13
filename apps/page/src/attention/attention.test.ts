@@ -250,3 +250,25 @@ test("an experiment with the person marks the Experiments entry while it is show
 	const lifted = Attention.read(away, experimentRow("continue", false));
 	expect(isExperimentsMarked(lifted)).toBe(false);
 });
+
+test("an act on the run already shown keeps what the person opened; an act on another run moves the page there (D24)", () => {
+	const opened: PageState = {
+		shown: { graphId: "agent_js", run: "r1", call: "0002" },
+		marks: {},
+		newSeen: {},
+	};
+	const same = row({
+		act: true,
+		graphId: "agent_js",
+		run: "r1",
+		mark: "running",
+	});
+	const after = Attention.read(opened, same);
+	expect(after.shown).toEqual(opened.shown);
+	expect(after.marks).toEqual({ agent_js: "running" });
+	const other = row({ seq: 2, act: true, graphId: "agent_js", run: "r2" });
+	expect(Attention.read(opened, other).shown).toEqual({
+		graphId: "agent_js",
+		run: "r2",
+	});
+});

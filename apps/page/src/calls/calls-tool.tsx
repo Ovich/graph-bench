@@ -19,22 +19,19 @@ import {
 	clockWords,
 	RunStrip,
 	type StripItem,
-	useRunClock,
-	useWidth,
 } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { DevRow, DevTool, matchesFilter } from "../lib/dev-tool";
 import { KindChips } from "../lib/kind-chips";
 import { NameCell, type NameColumn, useNameColumn } from "../lib/name-cell";
 import { NodeFilter } from "../lib/node-filter";
 import {
 	Fact,
-	InspectorHead,
 	Key,
-	Split,
-	useOpenedRow,
-	useOverflowsClosed,
-} from "../lib/pane";
+	matchesFilter,
+	ToolPage,
+	ToolRow,
+	useToolList,
+} from "../lib/tool-page";
 import { CallView } from "./call-view";
 import { captureOffWordsOf } from "./capture-off-words";
 import { stopCellWordsOf } from "./stop-words";
@@ -125,15 +122,20 @@ export function CallsTool(props: {
 	];
 	const modelCount = placed.filter(({ row }) => isModelCall(row)).length;
 	const toolCount = placed.length - modelCount;
-	const openedRow = placed.find(
+	/** The rows the filters leave; a tool call with no number is shown, and opens nothing. */
+	const shownOf = (filter: string) =>
+		placed.filter(
+			({ row }) =>
+				(kinds.size === 0 || kinds.has(row.kind)) &&
+				(node === undefined || nodeOf(row) === node) &&
+				matchesFilter(filter, ...textsOf(row)),
+		);
+	const openedPlaced = placed.find(
 		({ row }) => row.number !== null && row.number === props.openedNumber,
-	)?.row;
+	);
 	return (
-		<DevTool
+		<ToolPage
 			name="calls"
-			className="calls-tool fill"
-			testId="calls-tool"
-			followsKeys={openedRow !== undefined}
 			facts={
 				<CallsFacts
 					run={props.run}
@@ -171,59 +173,34 @@ export function CallsTool(props: {
 					/>
 				</>
 			}
-		>
-			{(filter) => {
-				const shown = placed.filter(
-					({ row }) =>
-						(kinds.size === 0 || kinds.has(row.kind)) &&
-						(node === undefined || nodeOf(row) === node) &&
-						matchesFilter(filter, ...textsOf(row)),
-				);
-				const numbers = shown.flatMap(({ row }) =>
-					row.number ? [row.number] : [],
-				);
-				const at = numbers.indexOf(props.openedNumber ?? "");
-				const openAt = (index: number) => {
-					const next = at < 0 ? undefined : numbers[index];
-					return next ? () => props.onOpen(next) : undefined;
-				};
-				return (
-					<Split
-						label="the call opened"
-						onClose={() => props.onOpen(undefined)}
-						inspectorKey={props.openedNumber}
-						inspector={
-							openedRow && (
-								<>
-									<InspectorHead
-										title={<CallTitle row={openedRow} />}
-										onPrevious={openAt(at - 1)}
-										onNext={openAt(at + 1)}
-										onClose={() => props.onOpen(undefined)}
-									/>
-									<OpenedCallView
-										opened={props.opened}
-										onOpenLab={props.onOpenLab}
-									/>
-								</>
-							)
-						}
-					>
-						<CallsList
-							run={props.run}
-							placed={placed}
-							shown={shown}
-							filter={filter}
-							reading={props.rowsReading}
-							withModel={models.length > 1}
-							capture={props.capture}
-							openedNumber={props.openedNumber}
-							onOpen={props.onOpen}
-						/>
-					</Split>
-				);
+			items={(filter) =>
+				shownOf(filter).filter(({ row }) => row.number !== null)
+			}
+			keyOf={({ row }) => row.number ?? ""}
+			opened={openedPlaced}
+			onOpen={(each) => props.onOpen(each?.row.number ?? undefined)}
+			pane={{
+				label: "the call opened",
+				title: ({ row }) => <CallTitle row={row} />,
+				body: () => (
+					<OpenedCallView opened={props.opened} onOpenLab={props.onOpenLab} />
+				),
 			}}
-		</DevTool>
+		>
+			{(_, filter) => (
+				<CallsList
+					run={props.run}
+					placed={placed}
+					shown={shownOf(filter)}
+					filter={filter}
+					reading={props.rowsReading}
+					withModel={models.length > 1}
+					capture={props.capture}
+					openedNumber={props.openedNumber}
+					onOpen={props.onOpen}
+				/>
+			)}
+		</ToolPage>
 	);
 }
 
@@ -343,9 +320,6 @@ function FactLink(props: {
 	);
 }
 
-/** The key and the head above the rows, and the space under them. */
-const LIST_REST = 70;
-
 function CallsList(props: {
 	run: RunDetail;
 	placed: Placed[];
@@ -358,16 +332,19 @@ function CallsList(props: {
 	onOpen: (number: string | undefined) => void;
 }) {
 	const { placed, shown } = props;
-	const { ref: scroller, width } = useWidth<HTMLDivElement>();
 	const spanMs = Math.max(1, ...placed.map((each) => each.toMs ?? 0));
-	const long = useOverflowsClosed(scroller, shown.length, LIST_REST);
-	const { lane, inView } = useRunClock(
-		scroller,
-		spanMs,
+	const {
+		ref: scroller,
+		width,
 		long,
-		`${shown.length}:${shown[0]?.row.seq}`,
-	);
-	useOpenedRow(scroller, props.openedNumber);
+		lane,
+		inView,
+		toMoment,
+	} = useToolList({
+		rowCount: shown.length,
+		opened: props.openedNumber,
+		spanMs,
+	});
 	const names = useMemo(() => shown.map(({ row }) => nameOf(row)), [shown]);
 	const remarks = useMemo(
 		() =>
@@ -436,7 +413,7 @@ function CallsList(props: {
 					)}
 					label={`${items.length} calls over ${clockWords(spanMs)}`}
 					onPick={openSeq}
-					onMoment={(ms) => scrollToMoment(scroller.current, ms)}
+					onMoment={toMoment}
 				/>
 			)}
 			{placed.length > 0 && (
@@ -506,20 +483,6 @@ function CallsList(props: {
 			</div>
 		</>
 	);
-}
-
-/** The first row still running at this moment, at the list's top. */
-export function scrollToMoment(scroller: HTMLElement | null, ms: number) {
-	const rows = [
-		...(scroller?.querySelectorAll<HTMLElement>("[data-from]") ?? []),
-	];
-	const row = rows.find((each) => Number(each.dataset.to) >= ms) ?? rows.at(-1);
-	if (!scroller || !row) return;
-	const head = scroller.querySelector<HTMLElement>(".dt-head");
-	scroller.scrollTop +=
-		row.getBoundingClientRect().top -
-		scroller.getBoundingClientRect().top -
-		(head?.offsetHeight ?? 0);
 }
 
 /** A call's time in its parts: waiting for the first token, then answering. */
@@ -621,7 +584,7 @@ function CallsRow(props: {
 	const remarks = remarksOf(row);
 	const numbers = model && !live;
 	return (
-		<DevRow
+		<ToolRow
 			className={[
 				"dt-row calls-row",
 				props.open ? "open" : "",
@@ -719,7 +682,7 @@ function CallsRow(props: {
 					/>
 				)}
 			</span>
-		</DevRow>
+		</ToolRow>
 	);
 }
 

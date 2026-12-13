@@ -13,11 +13,15 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { CallTitle, type OpenedCall, OpenedCallView } from "../calls";
 import { countOf, dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
-import { useWidth } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { DevRow, DevTool, matchesFilter } from "../lib/dev-tool";
 import { NameCell, useNameColumn } from "../lib/name-cell";
-import { Fact, InspectorHead, Split, useOpenedRow } from "../lib/pane";
+import {
+	Fact,
+	matchesFilter,
+	ToolPage,
+	ToolRow,
+	useToolList,
+} from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import "./cost-tool.css";
 import { CostStrip } from "./cost-strip";
@@ -76,12 +80,32 @@ function CostOfRun(props: Parameters<typeof CostTool>[0] & { cost: RunCost }) {
 	}, [openedNode]);
 	const isOpen = (key: string, index: number) =>
 		open[key] ?? (calls.length <= FEW_CALLS || index === 0);
+	const groupsOf = (filter: string) =>
+		cost.perNode.flatMap((node, index) => {
+			const key = keyOf(node.path);
+			const own = calls
+				.filter((call) => keyOf(call.path) === key)
+				.sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0));
+			const byName = matchesFilter(filter, node.path.join(" › "));
+			const held = byName
+				? own
+				: own.filter((call) =>
+						matchesFilter(filter, call.number ?? "", call.model ?? ""),
+					);
+			if (held.length === 0 && !byName) return [];
+			const shownOpen = isOpen(key, index) || (filter.trim() !== "" && !byName);
+			const first = whole[key] ? held : held.slice(0, CALLS_FIRST);
+			const extra =
+				opened && held.includes(opened) && !first.includes(opened)
+					? [opened]
+					: [];
+			return [
+				{ node, key, held, open: shownOpen, shown: [...first, ...extra] },
+			];
+		});
 	return (
-		<DevTool
+		<ToolPage
 			name="cost"
-			className="cost-tool fill"
-			testId="cost-tool"
-			followsKeys={opened !== undefined}
 			facts={
 				<CostFacts
 					cost={cost}
@@ -91,80 +115,43 @@ function CostOfRun(props: Parameters<typeof CostTool>[0] & { cost: RunCost }) {
 				/>
 			}
 			placeholder="Filter"
-		>
-			{(filter) => {
-				const groups = cost.perNode.flatMap((node, index) => {
-					const key = keyOf(node.path);
-					const own = calls
-						.filter((call) => keyOf(call.path) === key)
-						.sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0));
-					const byName = matchesFilter(filter, node.path.join(" › "));
-					const held = byName
-						? own
-						: own.filter((call) =>
-								matchesFilter(filter, call.number ?? "", call.model ?? ""),
-							);
-					if (held.length === 0 && !byName) return [];
-					const shownOpen =
-						isOpen(key, index) || (filter.trim() !== "" && !byName);
-					const first = whole[key] ? held : held.slice(0, CALLS_FIRST);
-					const extra =
-						opened && held.includes(opened) && !first.includes(opened)
-							? [opened]
-							: [];
-					return [
-						{ node, key, held, open: shownOpen, shown: [...first, ...extra] },
-					];
-				});
-				const order = groups.flatMap((group) =>
-					group.open ? group.shown : [],
-				);
-				const at = opened ? order.indexOf(opened) : -1;
-				const openAt = (index: number) => {
-					const next = at < 0 ? undefined : order[index]?.number;
-					return next ? () => props.onOpen(next) : undefined;
-				};
-				return (
-					<Split
-						label="the call opened"
-						onClose={() => props.onOpen(undefined)}
-						inspectorKey={openedNumber}
-						inspector={
-							opened && (
-								<>
-									<InspectorHead
-										title={<CallTitle row={opened} />}
-										onPrevious={openAt(at - 1)}
-										onNext={openAt(at + 1)}
-										onClose={() => props.onOpen(undefined)}
-									/>
-									<CostOfCall call={opened} />
-									<OpenedCallView opened={props.opened} withoutCache />
-								</>
-							)
-						}
-					>
-						{cost.calls === 0 ? (
-							<div className="empty" data-testid="cost-no-call">
-								{noCallWordsOf(props.callsFrom)}
-							</div>
-						) : (
-							<CostList
-								cost={cost}
-								calls={calls}
-								groups={groups}
-								filter={filter}
-								address={`${props.graphId}/${props.runName}`}
-								openedNumber={openedNumber}
-								onOpen={props.onOpen}
-								onNode={(key, is) => setOpen((was) => ({ ...was, [key]: !is }))}
-								onWhole={(key) => setWhole((was) => ({ ...was, [key]: true }))}
-							/>
-						)}
-					</Split>
-				);
+			items={(filter) =>
+				groupsOf(filter).flatMap((group) => (group.open ? group.shown : []))
+			}
+			keyOf={(call) => call.number ?? String(call.seq)}
+			opened={opened}
+			onOpen={(call) => props.onOpen(call?.number ?? undefined)}
+			pane={{
+				label: "the call opened",
+				title: (call) => <CallTitle row={call} />,
+				body: (call) => (
+					<>
+						<CostOfCall call={call} />
+						<OpenedCallView opened={props.opened} withoutCache />
+					</>
+				),
 			}}
-		</DevTool>
+		>
+			{(_, filter) =>
+				cost.calls === 0 ? (
+					<div className="empty" data-testid="cost-no-call">
+						{noCallWordsOf(props.callsFrom)}
+					</div>
+				) : (
+					<CostList
+						cost={cost}
+						calls={calls}
+						groups={groupsOf(filter)}
+						filter={filter}
+						address={`${props.graphId}/${props.runName}`}
+						openedNumber={openedNumber}
+						onOpen={props.onOpen}
+						onNode={(key, is) => setOpen((was) => ({ ...was, [key]: !is }))}
+						onWhole={(key) => setWhole((was) => ({ ...was, [key]: true }))}
+					/>
+				)
+			}
+		</ToolPage>
 	);
 }
 
@@ -292,8 +279,10 @@ function CostList(props: {
 	onWhole: (key: string) => void;
 }) {
 	const { cost, groups } = props;
-	const { ref: scroller, width } = useWidth<HTMLDivElement>();
-	useOpenedRow(scroller, props.openedNumber);
+	const { ref: scroller, width } = useToolList({
+		rowCount: props.groups.reduce((sum, group) => sum + group.shown.length, 0),
+		opened: props.openedNumber,
+	});
 	const names = useMemo(() => cost.perNode.map((node) => node.path), [cost]);
 	const column = useNameColumn(names, ["72 calls"], width);
 	const scale = Math.max(...cost.perNode.map((node) => node.cost ?? 0)) || 1;
@@ -326,7 +315,7 @@ function CostList(props: {
 					const rest = held.filter((call) => !shown.includes(call));
 					return (
 						<div key={key}>
-							<DevRow
+							<ToolRow
 								className="dt-row cost-node"
 								address={`${props.address}/node:${node.path.join(" › ")}`}
 								value={node}
@@ -360,10 +349,10 @@ function CostList(props: {
 								<span className="r">
 									{node.cost === null ? "" : percentOf(node.share)}
 								</span>
-							</DevRow>
+							</ToolRow>
 							{open &&
 								shown.map((call) => (
-									<DevRow
+									<ToolRow
 										key={call.seq}
 										className={
 											call.number === props.openedNumber
@@ -412,7 +401,7 @@ function CostList(props: {
 												? percentOf(call.cost / cost.cost)
 												: ""}
 										</span>
-									</DevRow>
+									</ToolRow>
 								))}
 							{open && rest.length > 0 && (
 								<button

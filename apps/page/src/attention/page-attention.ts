@@ -100,7 +100,13 @@ function on(event: ActivityRow, page: PageState): AttentionOutcome {
 	if (event.lab !== undefined && event.act) return { goTo: { lab: event.lab } };
 	if (event.graphId === undefined) return {};
 	const graphId = event.graphId;
-	const goTo = event.act ? { graphId, run: event.run } : undefined;
+	// already on that run, the person keeps the call they opened
+	const there =
+		page.shown &&
+		!isLabPlace(page.shown) &&
+		page.shown.graphId === graphId &&
+		page.shown.run === event.run;
+	const goTo = event.act && !there ? { graphId, run: event.run } : undefined;
 	if (event.mark === undefined) return goTo ? { goTo } : {};
 	// A row's mark is the graph's whole mark now, its writer having kept the strongest (D4): shown as it comes (v4-F14).
 	const mark =

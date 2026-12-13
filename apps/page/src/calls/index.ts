@@ -4,7 +4,6 @@ export {
 	CallsTool,
 	CallTitle,
 	OpenedCallView,
-	scrollToMoment,
 } from "./calls-tool";
 export { notAllExactWordsOf } from "./capture-off-words";
 export { type NodeCalls, nodeCallsOf } from "./node-calls";

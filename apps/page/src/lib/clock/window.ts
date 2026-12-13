@@ -55,20 +55,19 @@ export const spanWords = (ms: number): string =>
 			: `${+(ms / 60_000).toFixed(1)} min`;
 
 /**
- * `scroller` holds rows carrying `data-from` and `data-to`, ms from the run's start. `windowed`: the run is long enough
+ * `scroller` holds rows carrying `data-from` and `data-to`, ms from the run's start, and is measured again when its rows change. `windowed`: the run is long enough
  * for a strip; otherwise the lane is the whole run, whatever is scrolled.
  */
 export function useRunClock(
 	scroller: RefObject<HTMLElement | null>,
 	spanMs: number,
 	windowed: boolean,
-	rowsKey: string,
 ): RunClockView {
 	const all = { fromMs: 0, toMs: spanMs };
 	const [view, setView] = useState<RunClockView>({ lane: all, inView: all });
 	const frame = useRef(0);
 	const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: other rows are measured again.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `all` is made of `spanMs`.
 	useLayoutEffect(() => {
 		const root = scroller.current;
 		if (!root || !windowed) {
@@ -92,13 +91,17 @@ export function useRunClock(
 		root.addEventListener("scroll", onScroll, { passive: true });
 		const resized = new ResizeObserver(onScroll);
 		resized.observe(root);
+		// other rows (a filter, a new call) are measured again
+		const changed = new MutationObserver(onScroll);
+		changed.observe(root, { childList: true, subtree: true });
 		return () => {
 			cancelAnimationFrame(frame.current);
 			clearTimeout(settle.current);
 			root.removeEventListener("scroll", onScroll);
 			resized.disconnect();
+			changed.disconnect();
 		};
-	}, [scroller, spanMs, windowed, rowsKey]);
+	}, [scroller, spanMs, windowed]);
 	return view;
 }
 

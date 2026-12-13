@@ -46,7 +46,6 @@ export function useToolList(list: {
 		ref,
 		list.spanMs ?? 1,
 		long && list.spanMs !== undefined,
-		String(list.rowCount),
 	);
 	useOpenedRow(ref, list.opened);
 	return {

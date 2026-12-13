@@ -82,11 +82,11 @@ export function RunHeader(props: {
 	);
 }
 
-/** `3.9 s`, `8 min 18 s`, `12.0 s so far`. */
-function runTimeWords(run: RunDetail): string {
-	const ms = run.endedAt
-		? Date.parse(run.endedAt) - Date.parse(run.startedAt)
-		: 0;
+/** `3.9 s`, `8 min 18 s`, `12.0 s so far` while the run runs; none for a run that ended with no end time recorded (D18). */
+export function runTimeWords(run: RunDetail): string | undefined {
+	if (!run.endedAt)
+		return run.status === "running" ? runDurationOf(run) : undefined;
+	const ms = Date.parse(run.endedAt) - Date.parse(run.startedAt);
 	return ms >= 100_000
 		? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`
 		: runDurationOf(run);
@@ -107,6 +107,7 @@ function RunFacts(props: {
 	useDismiss(open, root, () => setOpen(false));
 	const status =
 		run.threadStatus === "interrupted" ? "interrupted" : run.status;
+	const time = runTimeWords(run);
 	return (
 		<div className="runfacts" ref={root}>
 			<button
@@ -118,7 +119,7 @@ function RunFacts(props: {
 				onClick={() => setOpen((was) => !was)}
 			>
 				<span className={`pill s-${status}`}>{status}</span>
-				<span className="rf">{runTimeWords(run)}</span>
+				{time && <span className="rf">{time}</span>}
 				<span className="rf rf-calls">{countOf(run.calls, "call")}</span>
 				{!props.withoutCost && (
 					<span className="rf rf-cost">
