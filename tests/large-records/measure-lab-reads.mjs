@@ -80,7 +80,7 @@ records.tries.add({ variant: "l0", round: 1, n: 7, kind: "try", status: "answere
 records.activity.add({ kind: "event", act: false, text: "one new try" });
 records.close();`,
 	],
-	{ encoding: "utf8", timeout: 30_000 },
+	{ encoding: "utf8", timeout: 30_000, windowsHide: true },
 );
 if (filed.status !== 0) throw new Error(filed.stderr);
 await settle(5000);
