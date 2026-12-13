@@ -147,21 +147,17 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await page.getByTestId("experiments-entry").click();
 		await expect(page.getByTestId("experiment-picker")).toContainText(question);
 		await expect(page.getByTestId("experiment-state")).toHaveText("running");
+		await page.getByTestId("experiment-mandate").locator("summary").click();
 		await expect(page.getByTestId("experiment-mandate")).toContainText(
-			"involve: on [keep]",
+			"on [keep]",
 		);
-		// The Overview opens first: the idea in full, its chip, then the baseline the agent dropped.
-		const entries = page.getByTestId("overview-entry");
-		await expect(entries).toHaveCount(2);
-		await expect(entries.first()).toContainText("a shorter report");
-		await expect(entries.first()).toContainText("keeps every fact");
-		await expect(entries.first().getByTestId("idea-standing")).toHaveText(
-			"kept",
-		);
-		await expect(entries.last().getByTestId("idea-standing")).toHaveText(
-			"dropped",
-		);
-		await entries.first().click();
+		await page.getByTestId("experiment-mandate").locator("summary").click();
+		// The ideas table opens on the idea, kept, and the original prompt after it; the idea is open beside them.
+		const rows = page.getByTestId("idea-row");
+		await expect(rows).toHaveCount(2);
+		await expect(rows.first()).toContainText("a shorter report");
+		await expect(rows.first().getByTestId("idea-standing")).toHaveText("kept");
+		await expect(rows.last()).toContainText("Original prompt");
 		const idea = page.getByTestId("opened-idea");
 		await expect(idea.getByTestId("idea-decision")).toContainText(
 			"yes, keep it",
@@ -169,16 +165,38 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await expect(idea.getByTestId("idea-peers")).toContainText(
 			"drops the date",
 		);
-		await expect(idea.getByTestId("idea-cases")).toContainText("1 try");
-		await expect(page.getByTestId("reply")).toHaveCount(1);
+		await expect(idea.getByTestId("idea-call")).toContainText("1 try");
+		// its one reply, and the original prompt's on the same call
+		await expect(page.getByTestId("reply")).toHaveCount(2);
+		await idea.getByTestId("round-context").locator("summary").first().click();
+		// the edit is a parameter: the blocks show in whole
+		await idea
+			.getByTestId("context-mode")
+			.getByRole("button", { name: "whole" })
+			.click();
+		await expect(
+			idea.getByTestId("round-context").getByTestId("call-block").first(),
+		).toBeVisible();
+		// raw is the body as it was sent (D26, D10): the API's keys, never the bench's block list.
+		await idea
+			.getByTestId("context-mode")
+			.getByRole("button", { name: "raw" })
+			.click();
+		const raw = JSON.parse(
+			(await idea.getByTestId("context-raw").textContent()) ?? "null",
+		) as Record<string, unknown>;
+		expect(raw.stream).toBe(true);
+		expect(raw).toHaveProperty("messages");
+		expect(raw).not.toHaveProperty("blocks");
 		// A later act of the same experiment leaves the person on the idea they opened.
 		const more = gbench("experiment", "--answer", "look at the long reports");
 		expect(more.exit, more.said).toBe(0);
 		await expect(idea).toBeVisible();
-		await page.getByTestId("overview-link").click();
-		await expect(page.getByTestId("person-steering")).toContainText(
+		await page.getByTestId("experiment-mandate").locator("summary").click();
+		await expect(page.getByTestId("experiment-mandate")).toContainText(
 			"look at the long reports",
 		);
+		await page.getByTestId("experiment-mandate").locator("summary").click();
 
 		// Pause: the next send waits on the person (exit 7) until Continue (D5, D25).
 		await page.getByTestId("pause-toggle").click();

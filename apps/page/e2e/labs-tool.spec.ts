@@ -81,32 +81,15 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		await expect(page.getByTestId("address-bar")).toContainText("lab:warm");
 		await expect(page.getByTestId("lab-match")).not.toHaveText("not sent yet");
 
-		const round = page.locator(
-			'[data-testid="round-row"][data-round="warm#1"]',
-		);
-		await round.click();
-		await expect(page.getByTestId("round-panel")).toHaveAttribute(
-			"data-round",
-			"warm#1",
-		);
+		// A lab outside any experiment sends only the original prompt: one row, open beside it, its two replies.
+		const rows = page.getByTestId("idea-row");
+		await expect(rows).toHaveCount(1);
+		await expect(rows.first()).toContainText("Original prompt");
+		const idea = page.getByTestId("opened-idea");
+		await expect(idea).toBeVisible();
 		await expect(page.getByTestId("reply")).toHaveCount(2);
-		await page.getByTestId("round-context").locator("summary").first().click();
-		await expect(
-			page.getByTestId("round-context").getByTestId("call-block").first(),
-		).toBeVisible();
-		// raw is the body as it was sent (D26, D10): the API's keys, never the bench's block list.
-		await page
-			.getByTestId("context-mode")
-			.getByRole("button", { name: "raw" })
-			.click();
-		const raw = JSON.parse(
-			(await page.getByTestId("context-raw").textContent()) ?? "null",
-		) as Record<string, unknown>;
-		expect(raw.stream).toBe(true);
-		expect(raw).toHaveProperty("messages");
-		expect(raw).not.toHaveProperty("blocks");
 
-		await page.getByTestId("lab-call").first().click();
+		await idea.getByRole("button", { name: "open the recorded call" }).click();
 		await expect(page.getByTestId("call-view")).toBeVisible();
 		await expect(page.getByTestId("call-lab-link")).toContainText("warm");
 		await page.getByTestId("call-context").locator("summary").first().click();
