@@ -246,6 +246,8 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await expect(page.getByText("no run yet")).toHaveCount(0);
 		await expect(page.getByTestId("run-picker-button")).toContainText("r1");
 	} finally {
+		// a forwarded read still in flight must not fail the test when the bench stops
+		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");
 	}
 });
@@ -310,6 +312,8 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 			tool: "cost",
 		});
 	} finally {
+		// a forwarded read still in flight must not fail the test when the bench stops
+		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");
 	}
 });
@@ -369,6 +373,8 @@ test("a fresh page lands on the newest act, an experiment, however late Activity
 		await page.getByTestId("activity-rows").getByRole("button").click();
 		await expect.poll(shown).toEqual(there);
 	} finally {
+		// a forwarded read still in flight must not fail the test when the bench stops
+		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");
 	}
 });
