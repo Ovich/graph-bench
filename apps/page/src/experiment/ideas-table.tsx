@@ -8,6 +8,7 @@ import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { distinctTitles } from "../lib/distinct-titles";
 import { localTimeOf } from "../lib/local-time";
 import { Key, ToolRow, useToolList } from "../lib/tool-page";
+import { originalCallsWordsOf } from "./experiment-words";
 import { STANDING_WORDS, StandingChip } from "./idea-parts";
 import {
 	areOneWord,
@@ -182,6 +183,7 @@ export function IdeasTable(props: {
 							checks={checks}
 							words={words}
 							decimals={decimals}
+							callCount={rows.callCount}
 							isNew={isNew(row)}
 							open={row.key === props.opened}
 							onOpen={(first) => props.onOpen(row, first)}
@@ -203,6 +205,7 @@ function IdeaLine(props: {
 	checks: string[];
 	words: boolean;
 	decimals: number;
+	callCount: number;
 	isNew: boolean;
 	open: boolean;
 	onOpen: (first: RepliesFirst) => void;
@@ -250,9 +253,7 @@ function IdeaLine(props: {
 				)}
 				{!idea && (
 					<em title="an idea is compared with the original on its own calls only, never with these totals">
-						{row.lanes.length === 1
-							? "on its recorded call"
-							: `on all ${row.lanes.length} recorded calls`}
+						{originalCallsWordsOf(row.lanes.length, props.callCount)}
 					</em>
 				)}
 			</span>

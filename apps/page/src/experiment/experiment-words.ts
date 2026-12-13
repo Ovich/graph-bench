@@ -36,6 +36,14 @@ export function stateLookOf(state: ExperimentState): string {
 	}
 }
 
+/** The calls the original context's row stands for, of the experiment's: "all" only when it is every one. */
+export const originalCallsWordsOf = (own: number, all: number): string =>
+	own === 1 && all === 1
+		? "on its recorded call"
+		: own === all
+			? `on all ${all} recorded calls`
+			: `on ${own} of ${all} recorded calls`;
+
 /** What the agent proposes, after "The agent proposes". */
 export const PROPOSAL_WORDS: Record<VerdictKind, string> = {
 	keep: "keep",

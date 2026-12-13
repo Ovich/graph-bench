@@ -152,6 +152,7 @@ export function experimentOfLab(lab: LabDetail): ExperimentDetail {
 		opened: lab.created,
 		roundCount: lab.roundCount,
 		keptCount: 0,
+		labs: [lab.name],
 		runSpend: { spent: 0, runs: 0, unpriced: 0 },
 		mandate: {
 			question: lab.name,
@@ -204,6 +205,8 @@ export interface ExperimentRows {
 	checks: string[];
 	tryCount: number;
 	lost: number;
+	/** How many recorded calls the experiment was sent on: the header's count. */
+	callCount: number;
 	firstAt?: string;
 	lastAt?: string;
 }
@@ -339,6 +342,7 @@ export function experimentRowsOf(
 		lost: rows
 			.flatMap((row) => row.tries)
 			.filter((each) => each.status === "failed").length,
+		callCount: experiment.calls.length,
 		firstAt: times[0],
 		lastAt: times.at(-1),
 	};
