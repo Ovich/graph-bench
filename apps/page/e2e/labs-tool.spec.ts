@@ -88,6 +88,11 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		const idea = page.getByTestId("opened-idea");
 		await expect(idea).toBeVisible();
 		await expect(page.getByTestId("reply")).toHaveCount(2);
+		// the original's pane has the context as sent, as an idea's has
+		await idea.getByTestId("round-context").locator("summary").first().click();
+		await expect(
+			idea.getByTestId("round-context").getByTestId("call-block").first(),
+		).toBeVisible();
 
 		await idea.getByRole("button", { name: "open the recorded call" }).click();
 		await expect(page.getByTestId("call-view")).toBeVisible();

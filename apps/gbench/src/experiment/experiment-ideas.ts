@@ -1,4 +1,5 @@
 import {
+	awaitsPerson,
 	caseCountsOf,
 	type ExperimentDetail,
 	type ExperimentIdea,
@@ -41,6 +42,7 @@ export function ideaLines(
 		});
 		return {
 			at: idea.at,
+			waiting: awaitsPerson(idea),
 			lines: [
 				`  ${timeOf(idea.at)}  ${idea.standing ?? idea.status}  ${idea.why ?? `v:${idea.cases[0]?.variant}`}`,
 				...(idea.found
@@ -65,14 +67,13 @@ export function ideaLines(
 		.filter((each) => each.on === "answer" && each.asked === undefined)
 		.map((each) => ({
 			at: each.at,
+			waiting: false,
 			lines: [`  ${timeOf(each.at)}  the person: "${each.words}"`],
 		}));
 	const newestFirst = [...entries, ...steering].sort((a, b) =>
 		a.at < b.at ? 1 : a.at > b.at ? -1 : 0,
 	);
 	// what waits on the person comes first, whatever its time
-	const isWaiting = (entry: { lines: string[] }) =>
-		entry.lines[0]?.includes("  your call  ") === true;
 	const originalLines = originals.length
 		? [
 				`original context: sent on ${plural(originals.length, "recorded call")}`,
@@ -85,14 +86,16 @@ export function ideaLines(
 	const ideaBlock = ideas.length
 		? [
 				`ideas: ${ideas.length}`,
-				...newestFirst.filter(isWaiting).flatMap((entry) => entry.lines),
 				...newestFirst
-					.filter((entry) => !isWaiting(entry))
+					.filter((entry) => entry.waiting)
+					.flatMap((entry) => entry.lines),
+				...newestFirst
+					.filter((entry) => !entry.waiting)
 					.flatMap((entry) => entry.lines),
 			]
 		: [];
 	// an original's verdict that waits for the person stops sends like an idea's: it comes first
-	return originals.some((original) => original.standing === "your call")
+	return originals.some(awaitsPerson)
 		? [...originalLines, ...ideaBlock]
 		: [...ideaBlock, ...originalLines];
 }

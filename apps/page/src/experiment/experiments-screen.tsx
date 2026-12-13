@@ -2,6 +2,7 @@
 // original context, and the one opened beside or under them. It opens on what waits for the person, else on the newest
 // idea: never on a list alone. Read-only but for Pause and Continue (PD12, PD94).
 import {
+	awaitsPerson,
 	type ExperimentDetail,
 	type ExperimentList,
 	type ExperimentRound,
@@ -309,12 +310,10 @@ function OpenedExperiment(
 	const [closed, setClosed] = useState(false);
 	const { original } = rows;
 	// what waits for the person is always first, an original's verdict too; else the original context, when it is most of what was sent
-	const waits = ["your call", "to confirm"].includes(
-		rows.ideas[0]?.idea?.standing ?? "",
-	);
+	const waits = rows.ideas[0]?.idea && awaitsPerson(rows.ideas[0].idea);
 	const mostlyOriginal =
 		original !== undefined &&
-		(original.verdict?.standing === "your call" ||
+		((original.verdict && awaitsPerson(original.verdict)) ||
 			(!waits && original.tryCount > (rows.tryCount * 2) / 3));
 	const ideas = sortedBy(rows.ideas, sort);
 	const order = original

@@ -72,45 +72,64 @@ function triesOf(lab: LabDetail | undefined, rounds: ExperimentRound[]) {
 		.flatMap((round) => round.tries);
 }
 
-/** Counts per check over some rounds; with several graders on a check, the one that graded most, the others in the title. An overall grade is the check "passed". */
-function countsOf(rounds: ExperimentRound[]): Map<string, Count> {
+type Grader = { by: string; pass: number; graded: number };
+
+/** Each check's graders over some rounds, the one that graded most first. An overall grade is the check "passed". */
+function gradersOf(rounds: ExperimentRound[]): Map<string, Grader[]> {
 	const byCheck = Map.groupBy(
 		rounds.flatMap((round) => round.grades ?? []),
 		(grade) => grade.check ?? "passed",
 	);
 	return new Map(
-		[...byCheck].map(([check, grades]): [string, Count] => {
-			const graders = [...Map.groupBy(grades, (grade) => grade.by)]
+		[...byCheck].map(([check, grades]) => [
+			check,
+			[...Map.groupBy(grades, (grade) => grade.by)]
 				.map(([by, held]) => ({
 					by,
 					pass: held.reduce((sum, grade) => sum + grade.pass, 0),
 					graded: held.reduce((sum, grade) => sum + grade.graded, 0),
 				}))
-				.sort((a, b) => b.graded - a.graded);
-			const [shown, ...others] = graders;
-			if (!shown) return [check, [0, 0]];
-			return [
-				check,
-				others.length
-					? [
-							shown.pass,
-							shown.graded,
-							`the marks of ${shown.by}; ${others.map((each) => `${each.by} ${each.pass}/${each.graded}`).join(", ")}`,
-						]
-					: [shown.pass, shown.graded],
-			];
-		}),
+				.sort((a, b) => b.graded - a.graded),
+		]),
 	);
 }
 
-function addCounts(all: Map<string, Count>[]): Map<string, Count> {
-	const sum = new Map<string, Count>();
-	for (const [check, [pass, graded]] of all.flatMap((counts) => [...counts])) {
-		const held = sum.get(check) ?? [0, 0];
-		sum.set(check, [held[0] + pass, held[1] + graded]);
+/**
+ * Counts per check over some rounds. With several graders on a check the one that graded most, the others in the
+ * title; `shownBy` holds the original's counts to the grader the idea's are.
+ */
+function countsOf(
+	rounds: ExperimentRound[],
+	shownBy?: Map<string, string>,
+): Map<string, Count> {
+	const counts = new Map<string, Count>();
+	for (const [check, graders] of gradersOf(rounds)) {
+		const shown = shownBy
+			? graders.find((each) => each.by === shownBy.get(check))
+			: graders[0];
+		if (!shown) continue;
+		const others = graders.filter((each) => each !== shown);
+		counts.set(
+			check,
+			others.length
+				? [
+						shown.pass,
+						shown.graded,
+						`the marks of ${shown.by}; ${others.map((each) => `${each.by} ${each.pass}/${each.graded}`).join(", ")}`,
+					]
+				: [shown.pass, shown.graded],
+		);
 	}
-	return sum;
+	return counts;
 }
+
+/** Whose marks each check shows on these rounds. */
+const shownByOf = (rounds: ExperimentRound[]): Map<string, string> =>
+	new Map(
+		[...gradersOf(rounds)].flatMap(([check, graders]) =>
+			graders[0] ? [[check, graders[0].by] as [string, string]] : [],
+		),
+	);
 
 /** A lab outside any experiment as one with no mandate, verdict or grade: its variants read the same way. */
 export function experimentOfLab(lab: LabDetail): ExperimentDetail {
@@ -231,7 +250,7 @@ export function experimentRowsOf(
 			reads: readPathsOf(labs.get(lab)?.reads ?? [], variant),
 			...(match?.verdict === "differs" ? { differsBy: match.byTokens } : {}),
 			counts: countsOf(rounds),
-			originalCounts: countsOf(original),
+			originalCounts: countsOf(original, shownByOf(rounds)),
 			verdict: originals.find((each) => each.cases[0]?.variant === variant),
 		};
 	};
@@ -258,7 +277,10 @@ export function experimentRowsOf(
 		tries: lanes.flatMap((lane) => lane.own),
 		original: lanes.flatMap((lane) => lane.original),
 		counts: countsOf(rounds),
-		originalCounts: addCounts(lanes.map((lane) => lane.originalCounts)),
+		originalCounts: countsOf(
+			lanes.flatMap((lane) => originalRounds.get(lane.lab) ?? []),
+			shownByOf(rounds),
+		),
 		tryCount: rounds
 			.filter(isTry)
 			.reduce((sum, round) => sum + round.tryCount, 0),

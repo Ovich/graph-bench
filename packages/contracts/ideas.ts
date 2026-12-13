@@ -183,6 +183,10 @@ export type IdeaStanding =
 	| "to confirm"
 	| "your call";
 
+/** Whether the idea, or the original, has a verdict the person has yet to settle: it comes first, on the page and in the CLI. */
+export const awaitsPerson = (idea: Pick<ExperimentIdea, "standing">): boolean =>
+	idea.standing === "your call" || idea.standing === "to confirm";
+
 /** One variant of an idea, its rounds newest first. */
 export interface IdeaCase {
 	variant: string;
