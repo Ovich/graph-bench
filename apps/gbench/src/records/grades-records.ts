@@ -79,15 +79,34 @@ const gradeOf = (row: StoredGrade): GradeRecord => ({
 	at: row.at,
 });
 
-/** The same grader's rows on the same target and check, filed within the filter's time. */
-const SAME = `FROM grades h WHERE h.by = g.by AND h.kind = g.kind AND h.check_name IS g.check_name
-	AND h.graph_id IS g.graph_id AND h.run_name IS g.run_name AND h.call_n IS g.call_n AND h.variant IS g.variant AND h.n IS g.n
-	AND (?5 IS NULL OR h.at >= ?5) AND (?6 IS NULL OR h.at <= ?6)`;
+/** Every row the filter selects, oldest first; which one is the newest is decided in code (`newestPerMark`). */
+const FILTERED = `SELECT * FROM grades WHERE (?1 IS NULL OR graph_id = ?1) AND (?2 IS NULL OR run_name = ?2)
+	AND (?3 IS NULL OR variant = ?3) AND (?4 IS NULL OR by = ?4) AND (?5 IS NULL OR at >= ?5) AND (?6 IS NULL OR at <= ?6)
+	ORDER BY id`;
 
-/** The newest row per (grader, target, check), as the filter selects. */
-const NEWEST = `SELECT g.*, (SELECT COUNT(*) ${SAME}) > 1 AS regraded FROM grades g WHERE g.id = (SELECT MAX(h.id) ${SAME})
-	AND (?1 IS NULL OR g.graph_id = ?1) AND (?2 IS NULL OR g.run_name = ?2) AND (?3 IS NULL OR g.variant = ?3)
-	AND (?4 IS NULL OR g.by = ?4) ORDER BY g.id`;
+const markKey = (row: StoredGrade): string =>
+	[
+		row.by,
+		row.kind,
+		row.check_name,
+		row.graph_id,
+		row.run_name,
+		row.call_n,
+		row.variant,
+		row.n,
+	].join("\u0000");
+
+/** The newest row per (grader, target, check), marked `regraded` when more than one was held; in order of id. */
+function newestPerMark(rows: StoredGrade[]): StoredGrade[] {
+	const held = new Map<string, { newest: StoredGrade; count: number }>();
+	for (const row of rows) {
+		const key = markKey(row);
+		held.set(key, { newest: row, count: (held.get(key)?.count ?? 0) + 1 });
+	}
+	return [...held.values()]
+		.map(({ newest, count }) => ({ ...newest, regraded: count > 1 ? 1 : 0 }))
+		.sort((left, right) => left.id - right.id);
+}
 
 export function gradesOf(database: Database, now: () => string) {
 	return {
@@ -119,8 +138,8 @@ export function gradesOf(database: Database, now: () => string) {
 			return { ...grade, id, at };
 		},
 		list(filter: GradeFilter): GradeRecord[] {
-			return database
-				.query<StoredGrade, (string | null)[]>(NEWEST)
+			const rows = database
+				.query<StoredGrade, (string | null)[]>(FILTERED)
 				.all(
 					filter.graphId ?? null,
 					filter.run ?? null,
@@ -128,8 +147,8 @@ export function gradesOf(database: Database, now: () => string) {
 					filter.by ?? null,
 					filter.since ?? null,
 					filter.until ?? null,
-				)
-				.map(gradeOf);
+				);
+			return newestPerMark(rows).map(gradeOf);
 		},
 	};
 }
