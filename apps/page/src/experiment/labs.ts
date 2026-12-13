@@ -24,9 +24,9 @@ export function useLabs(
 		calls.map((call) => ({
 			id: call.lab,
 			path: `/api/labs/${encodeURIComponent(call.lab)}`,
-			version: openedLabs.includes(call.lab)
-				? `${versions.get(call.lab)}@${liveSeq}`
-				: (versions.get(call.lab) ?? ""),
+			version: versions.get(call.lab) ?? "",
+			at: liveSeq,
+			every: openedLabs.includes(call.lab),
 			hold: (lab) => lab,
 		})),
 	);
