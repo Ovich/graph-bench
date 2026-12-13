@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { type CallCreation, Records } from "../records";
 import { Cache } from ".";
 
-type Ttl = "5m" | "1h";
 /** `text` or `text|5m`: a block, marked when it has a ttl; the first is the system block. */
 interface Sent {
 	at: number; // s

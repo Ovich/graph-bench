@@ -3,8 +3,8 @@
 import {
 	type CacheCall,
 	type CacheRun,
-	type DoubleWrite,
 	causeWordsOf,
+	type DoubleWrite,
 	EXIT,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
