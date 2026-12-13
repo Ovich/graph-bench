@@ -26,34 +26,6 @@ export function runDurationOf(run: RunDetail): string {
 	return `${seconds.toFixed(1)} s`;
 }
 
-/** The strip's labels while the shown run is read: "…" in each value, never another run's numbers (experience-fixes#D13). */
-export function SummaryStripSkeleton() {
-	return (
-		<div
-			className="sumstrip"
-			data-testid="summary-strip-skeleton"
-			data-component="run-header"
-		>
-			{[
-				"status",
-				"run",
-				"thread",
-				"started",
-				"duration",
-				"calls",
-				"cost",
-				"cache read",
-				"channels changed",
-			].map((label) => (
-				<span key={label}>
-					<i>{label}</i>
-					<b>…</b>
-				</span>
-			))}
-		</div>
-	);
-}
-
 /** `failedCalls`: the run's model calls that failed, named here; the strip's cost says "failed" when all did (V4-4). */
 export function SummaryStrip(props: {
 	run: RunDetail;

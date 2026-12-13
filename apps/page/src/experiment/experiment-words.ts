@@ -51,7 +51,3 @@ export const PROPOSAL_WORDS: Record<VerdictKind, string> = {
 	next: "a next round",
 	ask: "",
 };
-
-/** "differs by N tokens", a case's match with its call. */
-export const differsWordsOf = (byTokens: number): string =>
-	`differs by ${byTokens} tokens`;

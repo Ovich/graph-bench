@@ -8,7 +8,7 @@ import {
 	isFailedModelCall,
 } from "@graph-bench/contracts";
 import { useEffect, useRef } from "react";
-import type { GraphPlace, PageAddress } from "../attention";
+import type { GraphPlace } from "../attention";
 import { useRunCalls } from "../calls";
 import { useGraphView } from "../graph";
 import type { PageTool } from "./page-tools";

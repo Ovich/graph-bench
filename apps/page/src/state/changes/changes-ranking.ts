@@ -8,9 +8,6 @@ import type {
 	StateViewStep,
 } from "@graph-bench/contracts";
 
-/** The hover of the folded tier (large-state US2). */
-export const OTHER_TIER_WORDS = "not read by a model call, not an output";
-
 /** The run's ranked changes: shown first in the server's order, "other" folded behind one line (D1). */
 export function rankedRowsOf(run: StateViewRun): {
 	shown: RankedChange[];
@@ -91,9 +88,6 @@ export const shortNamespaceOf = (namespace: string) => {
 	const [node = last, id = ""] = last.split(":");
 	return id ? `${node}:${id.slice(0, 8)}` : node;
 };
-
-/** large-state US2: a step's subgraph namespaces past this start collapsed. */
-export const NAMESPACES_OPEN = 3;
 
 export interface StepRow {
 	step: StateViewStep;

@@ -314,9 +314,6 @@ export interface GraphState {
 	runCount?: number;
 }
 
-/** `GET /api/graphs/:graphId/structure`: `/assistants/{id}/graph?xray=1` as the server sends it, never stored (see-graph#D6). */
-export type GraphStructure = unknown;
-
 export type RunStatus =
 	| "pending"
 	| "running"
@@ -824,15 +821,6 @@ export type Outcome =
 	| "failed"
 	| "no usage";
 
-export const OUTCOMES: readonly Outcome[] = [
-	"read",
-	"written",
-	"plain",
-	"double write",
-	"failed",
-	"no usage",
-];
-
 /** Why a call read, wrote or did not (cost-cache §3 cache, #D15), verbatim. */
 export type Cause =
 	| "first write of this prefix"
@@ -843,17 +831,6 @@ export type Cause =
 	| "markers set below LangChain: not visible"
 	| "below the model's minimum"
 	| "unexplained";
-
-export const CAUSES: readonly Cause[] = [
-	"first write of this prefix",
-	"an earlier block changed",
-	"the prefix expired",
-	"a parallel call wrote the same prefix",
-	"no marker",
-	"markers set below LangChain: not visible",
-	"below the model's minimum",
-	"unexplained",
-];
 
 /** One block of a call's request, in API order, for its cache bar; no text (cost-cache#D20). */
 export interface CacheBlock {
@@ -1208,16 +1185,6 @@ export type InvolveMode =
 	| { mode: "every rounds"; rounds: number }
 	| { mode: "every dollars"; dollars: number }
 	| { mode: "on"; triggers: InvolveTrigger[] };
-
-/** The mandate's default involvement (experiments#D2). */
-export const DEFAULT_INVOLVE: InvolveMode = {
-	mode: "on",
-	triggers: [
-		{ trigger: "keep" },
-		{ trigger: "out-of-mandate" },
-		{ trigger: "against-good" },
-	],
-};
 
 function involveTriggerWordsOf(trigger: InvolveTrigger): string {
 	switch (trigger.trigger) {

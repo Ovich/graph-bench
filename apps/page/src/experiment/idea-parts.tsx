@@ -37,29 +37,6 @@ export function StandingChip(props: { idea: ExperimentIdea }) {
 	);
 }
 
-/** The chip of the idea's verdict; with none, a quiet dot that moves while its tries are sent. */
-export function IdeaMark(props: { idea: ExperimentIdea }) {
-	const { standing, status } = props.idea;
-	if (standing)
-		return (
-			<span
-				className={`xchip ${CHIP_LOOKS[standing]}`}
-				data-testid="idea-standing"
-				data-component="experiment-verdict-chip"
-			>
-				{standing}
-			</span>
-		);
-	return (
-		<i
-			className={status === "sending" ? "xdot live" : "xdot"}
-			role="img"
-			aria-label={status}
-			title={status}
-		/>
-	);
-}
-
 /** The idea in the agent's words; a baseline's is its call, by its lab, and one sent with no why goes by its variant. */
 export const ideaTitleOf = (idea: ExperimentIdea): string =>
 	idea.why ??

@@ -6,7 +6,6 @@ export {
 	isExperimentsMarked,
 	isLabPlace,
 	type LabPlace,
-	type LabRoundRef,
 	type PageAddress,
 	type PageState,
 } from "./page-attention";

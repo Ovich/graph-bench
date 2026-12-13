@@ -5,8 +5,4 @@ export {
 	type StripItem,
 	useWidth,
 } from "./run-strip";
-export {
-	type ClockWindow,
-	clockWords,
-	ticksOf,
-} from "./window";
+export { type ClockWindow, clockWords } from "./window";

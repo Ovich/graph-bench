@@ -170,27 +170,6 @@
 	background: var(--wait);
 	color: var(--bg);
 }
-.xdot {
-	width: 7px;
-	height: 7px;
-	margin-left: 7px;
-	border-radius: 50%;
-	background: var(--faint);
-}
-.xdot.live {
-	background: var(--acc);
-	animation: xlive 1.4s ease-in-out infinite;
-}
-@keyframes xlive {
-	50% {
-		opacity: 0.25;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.xdot.live {
-		animation: none;
-	}
-}
 .xself {
 	margin-left: 11px;
 	color: var(--mute);
