@@ -20,6 +20,7 @@ import { clockWords } from "../lib/clock";
 import { type GraphOpened, graphKeyOf, useKept } from "../lib/kept";
 import { Fact, ToolPage } from "../lib/tool-page";
 import {
+	countedNodesOf,
 	type GraphPicture,
 	pictureOf,
 	playbackMomentsOf,
@@ -632,9 +633,7 @@ function GraphFacts(props: {
 	onOpen: (opened: GraphOpened) => void;
 }) {
 	const { run, busy, failedCalls } = props;
-	const nodes = props.laid?.nodes.filter(
-		(node) => !node.isTerminal && !node.isSubgraph,
-	);
+	const nodes = props.laid && countedNodesOf(props.laid.nodes, busy);
 	const drawn = nodes?.length;
 	const ran = nodes?.filter((node) => busy.has(node.id)).length;
 	if (!run)

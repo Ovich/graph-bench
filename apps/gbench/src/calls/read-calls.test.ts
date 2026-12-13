@@ -172,6 +172,15 @@ test("a row carries the task id when the hook saw the call, and none otherwise",
 	expect(unseen).not.toHaveProperty("taskId");
 });
 
+test("show names a hooked call's task once, and a call with none names none", () => {
+	const { records, run } = runSeenByHook();
+	const row = records.runs.get(run);
+	if (!row) throw new Error("no run");
+	const shown = Calls.show({ records }, row, "0001").text;
+	expect(shown.match(/task task-think/g)).toHaveLength(1);
+	expect(Calls.show({ records }, row, "0002").text).not.toContain("task ");
+});
+
 test("a stream call the hook did not see says so, and keeps what the stream carries", () => {
 	const { records, run } = runSeenByHook();
 	const detail = Calls.detail({ records }, run, 2);

@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ThreadState } from "@graph-bench/langgraph";
 import { Records } from "../records";
-import { rootInStepOrder } from "./run-words";
 import { nodesRanInHistory } from "./state-capture";
 
 const state = (
@@ -56,10 +55,9 @@ test("a run that answers the question starts from the state it went on from", ()
 		state("c3", "c2", { run: "run-1", step: 1, next: ["approve"] }),
 		...FIRST.slice(1),
 	];
-	const found = nodesRanInHistory(history, "run-2", []);
-	expect(
-		nodesOf(rootInStepOrder(found.map((each) => ({ ...each, namespace: "" })))),
-	).toBe("approve -> publish -> done");
+	expect(nodesOf(nodesRanInHistory(history, "run-2", []))).toBe(
+		"approve -> publish -> done",
+	);
 });
 
 test("the second run on a thread has none of the first run's nodes", () => {
@@ -122,5 +120,8 @@ test("records recorded twice before are read once: the checkpoint-id copies go w
 		"c9:merge",
 		"c8:merge",
 	]);
+	// a node recorded last, as an outside run's history adds them, is read in its step
+	add("late", "start", 0);
+	expect(records.tasks.list(run).map((task) => task.node)[0]).toBe("start");
 	records.close();
 });

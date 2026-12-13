@@ -47,7 +47,7 @@ import {
 } from "./next-lines";
 import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
-import { interruptWords, nodesText, rootInStepOrder } from "./run-words";
+import { interruptWords, nodesText } from "./run-words";
 
 /** A graph_id the records know, or the one "no graph … attached" refusal with did-you-mean (PD42, v3-F2). */
 export function knownGraph(
@@ -193,9 +193,9 @@ function waitAnswer(
 ): VerbAnswer {
 	const address = `${run.graphId}/${run.name}`;
 	const row = runs.records.runs.get(run);
-	const rootTasks = rootInStepOrder(runs.records.tasks.list(run)).filter(
-		(task) => task.namespace === "",
-	);
+	const rootTasks = runs.records.tasks
+		.list(run)
+		.filter((task) => task.namespace === "");
 	// run-node#1247: a node run lists the nodes that ran, never the pending next; another one ran means it went on
 	const startedAtNode = row?.startedAtNode;
 	const ranTasks = startedAtNode

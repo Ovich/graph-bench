@@ -47,7 +47,6 @@ import {
 	interruptWords,
 	nodesText,
 	ranInWords,
-	rootInStepOrder,
 	THREAD_GONE_WORDS,
 	threadGone,
 } from "./run-words";
@@ -359,7 +358,7 @@ function runAnswer(
 	const row = runs.records.runs.get(run);
 	if (!row) return undefined;
 	const address = `${run.graphId}/${run.name}`;
-	const tasks = rootInStepOrder(runs.records.tasks.list(run));
+	const tasks = runs.records.tasks.list(run);
 	// run-node#1247: a node run lists the nodes that ran; the root task its stop left pending is its next, not a node
 	const ran = (task: (typeof tasks)[number]) =>
 		task.endedAt !== undefined || task.error !== undefined;

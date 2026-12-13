@@ -43,13 +43,3 @@ export function nodesText(nodes: string[]): string {
 		.map(({ node, times }) => (times > 1 ? `${node} ×${times}` : node))
 		.join(" → ");
 }
-
-/** A run's tasks with the root's in order of step, since one recorded later (an outside run's history) comes last; a subgraph's keep their order. */
-export function rootInStepOrder<T extends { namespace: string; step: number }>(
-	tasks: T[],
-): T[] {
-	const root = tasks
-		.filter((task) => task.namespace === "")
-		.sort((a, b) => a.step - b.step);
-	return [...root, ...tasks.filter((task) => task.namespace !== "")];
-}

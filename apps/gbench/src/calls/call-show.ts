@@ -300,6 +300,7 @@ function headerLine(
 		...cacheAndCostOf(detail, costText),
 		row.state,
 		`capture ${detail.capture}`,
+		...(row.taskId ? [`task ${row.taskId}`] : []),
 		...(row.error ? [`error: ${row.error}`] : []),
 	].join("  ");
 }
@@ -316,7 +317,6 @@ function capturedLine(detail: CallDetail): string[] {
 			`first byte ${msOf(seen.firstByteMs)}`,
 			`took ${msOf(seen.tookMs)}`,
 			`retries ${retries}${retries > 0 ? ` (${seen.attempts.map((attempt) => attempt.status ?? attempt.error ?? "—").join(", ")})` : ""}`,
-			...(seen.taskId ? [`task ${seen.taskId}`] : []),
 			...(seen.error ? [`hook: ${seen.error}`] : []),
 		].join("  "),
 	];

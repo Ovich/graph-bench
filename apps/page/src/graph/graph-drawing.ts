@@ -136,6 +136,30 @@ function runOnlyNodes(
 	return { drawn, stale };
 }
 
+/**
+ * The nodes a run's count is made of: each leaf, and a subgraph's box where the box itself ran and nothing inside it
+ * was recorded (an outside run keeps its root nodes only), so it is counted as the CLI counts it.
+ */
+export function countedNodesOf<
+	N extends {
+		id: string;
+		parent?: string;
+		isSubgraph: boolean;
+		isTerminal: boolean;
+	},
+>(nodes: N[], ran: { has(id: string): boolean }): N[] {
+	const innerRan = (box: N) =>
+		nodes.some((node) => node.parent === box.id && ran.has(node.id));
+	const boxAloneRan = (box: N) => ran.has(box.id) && !innerRan(box);
+	return nodes.filter((node) =>
+		node.isTerminal
+			? false
+			: node.isSubgraph
+				? boxAloneRan(node)
+				: !nodes.some((box) => box.id === node.parent && boxAloneRan(box)),
+	);
+}
+
 /** The picture at `xray` 1 draws each subgraph as a box holding its nodes, at 0 as one node (calls#D36). */
 export function pictureOf(
 	served: ServedGraph,

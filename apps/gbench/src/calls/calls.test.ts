@@ -314,12 +314,17 @@ test("an outside run still running reads its calls as pending, read when it ends
 
 for (const language of ["js", "py"] as const) {
 	test(`${language}: a call names its task from the namespace of its stream event, with no hook (findings#2.4)`, () => {
-		const { rows, context, run } = folded(language, "research");
+		const { rows, context, run, records } = folded(language, "research");
 		const models = rows.filter((row) => row.kind === "model");
+		const held = records.runs.get(run);
 		expect(models.length).toBeGreaterThan(0);
+		if (!held) throw new Error("no run");
 		for (const row of models) {
 			const detail = Calls.detail(context, run, Number(row.number));
 			expect(detail?.row.taskId).toMatch(/^[0-9a-f-]{8,}$/);
+			// `show` says it too, once
+			const text = Calls.show(context, held, String(row.number)).text;
+			expect(text.match(/task [0-9a-f-]{8,}/g)).toHaveLength(1);
 		}
 	});
 }

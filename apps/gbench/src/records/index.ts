@@ -406,19 +406,26 @@ const listingOf = (row: StoredListing): RunListingRow => ({
 
 /**
  * An outside run's root nodes were once recorded twice: under their real ids, and again as `<checkpoint id>:<node>` from
- * the thread's history. Those second ones are left out where a real task of the same node and step exists.
+ * the thread's history. Those second ones are left out where a real task of the same node and step exists. The root's
+ * tasks come in order of step, whenever they were recorded, so every reader of a run's nodes sees one order.
  */
-function withoutDoubledTasks(tasks: RunTask[]): RunTask[] {
+function readableTasks(tasks: RunTask[]): RunTask[] {
 	const real = new Set(
 		tasks
 			.filter((task) => !task.taskId.endsWith(`:${task.node}`))
 			.map((task) => `${task.namespace}|${task.step}|${task.node}`),
 	);
-	return tasks.filter(
+	const kept = tasks.filter(
 		(task) =>
 			!task.taskId.endsWith(`:${task.node}`) ||
 			!real.has(`${task.namespace}|${task.step}|${task.node}`),
 	);
+	return [
+		...kept
+			.filter((task) => task.namespace === "")
+			.sort((a, b) => a.step - b.step),
+		...kept.filter((task) => task.namespace !== ""),
+	];
 }
 
 const runChangeColumns: Record<keyof RunChange, string> = {
@@ -645,7 +652,7 @@ function readsOf(database: Database, folder: string, path: string) {
 		},
 		tasks: {
 			list: (run: RunRef): RunTask[] =>
-				withoutDoubledTasks(
+				readableTasks(
 					database
 						.query<
 							{
