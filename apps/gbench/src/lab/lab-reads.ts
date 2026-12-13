@@ -12,9 +12,11 @@ import type {
 	LabSummary,
 	LabTry,
 	MatchVerdict,
+	TryGrade,
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import { Capture } from "../capture";
+import { Experiment } from "../experiment";
 import type { LabRecord, TryRecord } from "../records";
 import {
 	CAPTURE_FOR_EXACT_LAB,
@@ -116,7 +118,11 @@ export function labList(context: LabReadContext): LabList {
 const isoOf = (ms: number | undefined) =>
 	ms === undefined ? undefined : new Date(ms).toISOString();
 
-function tryOf(each: TryRecord, k: number | undefined): LabTry {
+function tryOf(
+	each: TryRecord,
+	k: number | undefined,
+	grades: TryGrade[] | undefined,
+): LabTry {
 	const usage =
 		each.usage === undefined ? undefined : ChatUsage.ofProvider(each.usage);
 	const sentAt = isoOf(each.sentMs);
@@ -142,11 +148,13 @@ function tryOf(each: TryRecord, k: number | undefined): LabTry {
 		...(usage ? { usage } : {}),
 		cost: each.cost ?? null,
 		...(each.error ? { error: each.error } : {}),
+		...(grades ? { grades } : {}),
 	};
 }
 
 function roundsOf(context: LabReadContext, variant: string): LabRound[] {
 	const tries = context.records.tries.ofVariant(variant);
+	const marks = Experiment.triesGrades(context, variant, tries);
 	const asks = new Map<number, number>();
 	const byRound = new Map<number, LabTry[]>();
 	const kinds = new Map<number, TryRecord>();
@@ -155,7 +163,7 @@ function roundsOf(context: LabReadContext, variant: string): LabRound[] {
 		if (k !== undefined) asks.set(each.n, k);
 		byRound.set(each.round, [
 			...(byRound.get(each.round) ?? []),
-			tryOf(each, k),
+			tryOf(each, k, each.kind === "try" ? marks.get(each.n) : undefined),
 		]);
 		if (!kinds.has(each.round)) kinds.set(each.round, each);
 	}

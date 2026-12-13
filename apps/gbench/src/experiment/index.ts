@@ -33,6 +33,7 @@ import {
 import { filedVerdict, isDropped } from "./experiment-verdicts";
 import { waitBoundMs, waitedOnPerson } from "./experiment-wait";
 import { peerNextLines } from "./peer-next-lines";
+import { triesGradesOf } from "./round-grades";
 
 export type { GateAnswer, GatedSend } from "./experiment-gate";
 export type { ExperimentContext } from "./experiment-rounds";
@@ -166,6 +167,8 @@ export const Experiment = {
 	brief: briefOf,
 	/** A peer's `next:` lines kept blind (D18). */
 	peerNextLines,
+	/** The marks on a variant's tries, each as the experiment it was sent under counts them (D10). */
+	triesGrades: triesGradesOf,
 	/** `show v:<variant>`'s verdicts section. */
 	verdicts: verdictSectionOf,
 	briefLine,
