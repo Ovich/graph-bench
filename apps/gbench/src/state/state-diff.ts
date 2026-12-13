@@ -48,11 +48,6 @@ export function itemStepsOf(list: unknown[], key: string | null): string[] {
 	});
 }
 
-function keyedItems(list: unknown[], key: string | null) {
-	const steps = itemStepsOf(list, key);
-	return new Map(list.map((item, index) => [steps[index] ?? "", item]));
-}
-
 /**
  * A list's or an object's changes item by item, keyed (graph-bench-field-fixes-2#D2, #D7): added, removed, changed;
  * undefined for a scalar.
@@ -61,11 +56,14 @@ export function itemChanges(
 	before: unknown,
 	after: unknown,
 ): ItemChange[] | undefined {
-	if (Array.isArray(after) && (before == null || Array.isArray(before))) {
-		const prior = before ?? [];
-		const key = occurrenceKeyOf([...prior, ...after]);
-		return keyedDiff(keyedItems(prior, key), keyedItems(after, key));
-	}
+	if (Array.isArray(after) && (before == null || Array.isArray(before)))
+		return matchedItems(before ?? [], after).map(
+			(item): ItemChange => ({
+				step: item.step,
+				how: item.how,
+				value: item.how === "removed" ? item.old : item.new,
+			}),
+		);
 	if (isRecord(after) && (before == null || isRecord(before))) {
 		const asSteps = (record: Record<string, unknown>) =>
 			new Map(
@@ -169,6 +167,14 @@ export function countedChange(
 	return itemCountText(changes, "key");
 }
 
+/** `items changed: 1 item removed`, or `items changed` alone when the items are the same and only their order moved. */
+export function itemsChangedWords(before: unknown, after: unknown): string {
+	const counted = countedChange(before, after);
+	return !counted || counted === "items changed"
+		? "items changed"
+		: `items changed: ${counted}`;
+}
+
 /** A string read as text, diffed by sentence (graph-bench-large-state#D2): over this many characters, or with a newline. */
 const LONG_TEXT_CHARS = 200;
 /** Sentence pairs past which the text diff gives the whole text removed and added, unaligned. */
@@ -245,12 +251,24 @@ function mostlyKeyedBy(list: unknown[]): string | null {
 	);
 }
 
-/** A list's rows: items carrying the key by it (repeats `#2`), the rest matched by value. */
-function keyedRowsOf(
-	before: unknown[],
-	after: unknown[],
-	key: string | null,
-): KeyedRow[] {
+/** One item of a list matched across a change: `old` or `new` is absent for an item removed or added. */
+interface MatchedItem {
+	/** `[id=r1]` for an item carrying the list's key; else `[<n>]`, its place in the new list (added) or the old (removed). */
+	step: string;
+	/** Matched by its key; else by value. */
+	keyed: boolean;
+	how: "added" | "removed" | "changed";
+	old: unknown;
+	new: unknown;
+}
+
+/**
+ * A list's items matched across a change, the one reading its item changes, its count and its diff all take: items
+ * carrying the list's key by it (repeats `#2`), the others by value (redesign#D22). A list only reordered matches
+ * all its items: no change.
+ */
+function matchedItems(before: unknown[], after: unknown[]): MatchedItem[] {
+	const key = mostlyKeyedBy([...before, ...after]);
 	const carries = (item: unknown) =>
 		key !== null &&
 		isRecord(item) &&
@@ -262,43 +280,76 @@ function keyedRowsOf(
 	};
 	const prior = keyedOf(before);
 	const now = keyedOf(after);
-	const rows: KeyedRow[] = [
+	const matched: MatchedItem[] = [
 		...[...prior]
 			.filter(([step]) => !now.has(step))
 			.map(
-				([step, old]): KeyedRow => ({
-					key: step,
+				([step, old]): MatchedItem => ({
+					step,
+					keyed: true,
 					how: "removed",
 					old,
 					new: undefined,
 				}),
 			),
-		...[...now].flatMap(([step, item]): KeyedRow[] =>
+		...[...now].flatMap(([step, item]): MatchedItem[] =>
 			!prior.has(step)
-				? [{ key: step, how: "added", old: undefined, new: item }]
+				? [{ step, keyed: true, how: "added", old: undefined, new: item }]
 				: sameValue(prior.get(step), item)
 					? []
-					: [{ key: step, how: "changed", old: prior.get(step), new: item }],
+					: [
+							{
+								step,
+								keyed: true,
+								how: "changed",
+								old: prior.get(step),
+								new: item,
+							},
+						],
 		),
 	];
-	const unkeyedBefore = before.filter((item) => !carries(item));
-	const left = [...unkeyedBefore];
-	for (const item of after.filter((each) => !carries(each))) {
-		const at = left.findIndex((each) => sameValue(each, item));
+	const left = before.flatMap((item, index) =>
+		carries(item) ? [] : [{ item, index }],
+	);
+	after.forEach((item, index) => {
+		if (carries(item)) return;
+		const at = left.findIndex((each) => sameValue(each.item, item));
 		if (at >= 0) left.splice(at, 1);
-		else rows.push({ key: null, how: "added", old: undefined, new: item });
-	}
-	for (const item of left)
-		rows.push({ key: null, how: "removed", old: item, new: undefined });
-	return rows;
+		else
+			matched.push({
+				step: `[${index}]`,
+				keyed: false,
+				how: "added",
+				old: undefined,
+				new: item,
+			});
+	});
+	for (const { item, index } of left)
+		matched.push({
+			step: `[${index}]`,
+			keyed: false,
+			how: "removed",
+			old: item,
+			new: undefined,
+		});
+	return matched;
 }
+
+/** A list's rows for the diff: `matchedItems`, an unkeyed item with no key. */
+const keyedRowsOf = (before: unknown[], after: unknown[]): KeyedRow[] =>
+	matchedItems(before, after).map((item) => ({
+		key: item.keyed ? item.step : null,
+		how: item.how,
+		old: item.old,
+		new: item.new,
+	}));
 
 /** A change's shape, from its values alone (graph-bench-large-state#D2). */
 export function diffShapeOf(before: unknown, after: unknown): DiffShape {
 	if (Array.isArray(after) && (before == null || Array.isArray(before))) {
 		const prior = before ?? [];
 		const keyedBy = mostlyKeyedBy([...prior, ...after]);
-		const rows = keyedRowsOf(prior, after, keyedBy);
+		const rows = keyedRowsOf(prior, after);
 		if (rows.length && rows.every((row) => row.how === "added"))
 			return { shape: "appended", items: rows.map((row) => row.new) };
 		// no item added, removed or changed (a list set empty, or only reordered): the values themselves are the change

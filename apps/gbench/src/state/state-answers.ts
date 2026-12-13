@@ -18,6 +18,7 @@ import {
 	countedChange,
 	diffShapeOf,
 	itemStepsOf,
+	itemsChangedWords,
 	occurrenceKeyOf,
 } from "./state-diff";
 import { valueAt } from "./state-paths";
@@ -424,7 +425,7 @@ function changeWords(
 		change.change === "keys changed"
 			? countedChange(change.old, change.new)
 			: change.change === "items changed"
-				? `items changed: ${countedChange(change.old, change.new)}`
+				? itemsChangedWords(change.old, change.new)
 				: change.change;
 	return [`${at}  ${how} (${change.size} chars)${by}${keyed}`];
 }
