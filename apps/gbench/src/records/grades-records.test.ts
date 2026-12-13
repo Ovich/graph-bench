@@ -80,6 +80,8 @@ test("since and until pick the window; the newest and regraded are those within 
 	expect(within()).toEqual([[4, true]]);
 	expect(within(T(11), T(12))).toEqual([[3, true]]);
 	expect(within(T(12))).toEqual([[4, true]]);
-	expect(within(undefined, "2026-12-01T10:30:00.000Z")).toEqual([[1, undefined]]);
+	expect(within(undefined, "2026-12-01T10:30:00.000Z")).toEqual([
+		[1, undefined],
+	]);
 	expect(within("2026-12-01T13:00:01.000Z")).toEqual([]);
 });

@@ -10,7 +10,10 @@ import { experimentVerb } from ".";
 
 test("a try sent under the experiment counts its marks only; one sent under none counts all", async () => {
 	let now = Date.parse("2026-12-11T10:00:00Z");
-	const clock = () => new Date((now += 1000));
+	const clock = () => {
+		now += 1000;
+		return new Date(now);
+	};
 	const home = mkdtempSync(join(tmpdir(), "gbench-trygrades-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);

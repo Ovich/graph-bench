@@ -3,7 +3,6 @@
 // of 700 tries on 67 labs, replies of 12 KB, 1,400 marks by two graders. No key; the graph's server is a dead local port.
 // bun tests/large-records/write-large-records.ts --folder <project folder> --home <scratch home> [--server <url, default http://127.0.0.1:4499>]
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { Records } from "../../apps/gbench/src/records";
 import { writeLargeExperiment } from "./large-experiment";
