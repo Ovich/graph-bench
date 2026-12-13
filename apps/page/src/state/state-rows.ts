@@ -81,6 +81,12 @@ export function writesAtStep(
 	});
 }
 
+/** What marks the value after a pressed step: its one write's change; with none or several, nothing, the value being the result of them all. */
+export const shapeMarkedAtStep = (
+	writes: ChannelWrite[],
+): ChannelWrite["shape"] | undefined =>
+	writes.length === 1 ? writes[0]?.shape : undefined;
+
 /** The nodes a step ran, said for a person: `input` before the run, `start` for the graph's own first step. */
 export const stepWords = (step: StateViewStep): string =>
 	step.source === "input"

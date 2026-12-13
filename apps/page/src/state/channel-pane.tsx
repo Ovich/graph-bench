@@ -20,6 +20,7 @@ import {
 	nodeWordsOf,
 	type RootStep,
 	rootStepsOf,
+	shapeMarkedAtStep,
 	valueBrief,
 	valueThenOf,
 	type WriteSpot,
@@ -64,13 +65,11 @@ export function ChannelPane(props: {
 	);
 	const marks = useMemo(() => {
 		if ("none" in then) return undefined;
-		// several writes at one step: the value is the result of them all, so none of it is marked
-		const from =
-			step && here.length === 1
-				? here[0]?.write.shape
-				: hadBefore
-					? shape
-					: undefined;
+		const from = step
+			? shapeMarkedAtStep(here.map(({ write }) => write))
+			: hadBefore
+				? shape
+				: undefined;
 		return from && changedPathsOf(from, then.value, row.channel);
 	}, [then, step, here, hadBefore, shape, row.channel]);
 	return (

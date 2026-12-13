@@ -6,7 +6,12 @@ import type {
 	StateViewRun,
 	StateViewStep,
 } from "@graph-bench/contracts";
-import { rootStepsOf, writeSpotOf, writesAtStep } from "./state-rows";
+import {
+	rootStepsOf,
+	shapeMarkedAtStep,
+	writeSpotOf,
+	writesAtStep,
+} from "./state-rows";
 
 const stepOf = (over: Partial<StateViewStep>): StateViewStep => ({
 	address: "g/r/state@0",
@@ -125,4 +130,12 @@ test("the writes at a pressed step: the root's own, a subgraph's node's, and par
 		ids.map((id) => `think-${id}`),
 	);
 	expect(writesAtStep(all, "r", steps, 3)).toEqual([]);
+});
+
+test("the value after a pressed step is marked by its one write's change; with no write or several, not marked", () => {
+	const shape = { kind: "list" } as unknown as ChannelWrite["shape"];
+	const one = writeOf({ shape });
+	expect(shapeMarkedAtStep([one])).toBe(shape);
+	expect(shapeMarkedAtStep([])).toBeUndefined();
+	expect(shapeMarkedAtStep([one, one])).toBeUndefined();
 });
