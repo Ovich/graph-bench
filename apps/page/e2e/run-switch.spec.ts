@@ -206,7 +206,9 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await page.goto(opened.data.url);
 		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
 		await page.getByTestId("tool-tab-calls").click();
-		await expect(page.getByTestId("run-calls")).toHaveText("3");
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"3 calls",
+		);
 		await expect(page.getByTestId("call-row")).toHaveCount(3);
 
 		await page.getByTestId("run-picker-button").click();
@@ -216,20 +218,25 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 			.filter({ hasText: "r1" })
 			.click();
 
-		// Between the click and r1's answer: the skeleton, none of r2's numbers or rows.
-		await expect(page.getByTestId("summary-strip-skeleton")).toBeVisible();
-		await expect(page.getByTestId("summary-strip")).toHaveCount(0);
+		// Between the click and r1's answer: none of r2's numbers or rows, the header's facts not yet drawn.
+		await expect(page.getByTestId("run-details-button")).toHaveCount(0);
 		await expect(page.getByTestId("call-row")).toHaveCount(0);
 		await expect(page.getByText("newer_node")).toHaveCount(0);
 		await expect(page.getByTestId("calls-empty")).toHaveCount(0);
 
 		// r1's answer arrives: its own numbers and rows.
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"1 call",
+		);
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"$0.750",
+		);
+		await page.getByTestId("run-details-button").click();
 		await expect(page.getByTestId("summary-strip")).toHaveAttribute(
 			"data-run",
 			"r1",
 		);
-		await expect(page.getByTestId("run-calls")).toHaveText("1");
-		await expect(page.getByTestId("run-cost")).toHaveText("$0.750");
+		await page.getByTestId("run-details-button").click();
 		await expect(page.getByTestId("call-row")).toHaveCount(1);
 		await expect(page.getByText("older_node")).toBeVisible();
 

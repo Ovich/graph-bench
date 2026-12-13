@@ -226,11 +226,7 @@ export function GraphTool(props: {
 			}}
 		>
 			{(_shown, filter) => (
-				<div
-					className="graph-tool"
-					data-testid="graph-tool"
-					data-component="graph-tool"
-				>
+				<div className="graph-body" data-component="graph-tool">
 					<div className="graph-pane" ref={pane}>
 						{/* Where the run is read, above the fold (v4-F13). */}
 						{props.run && !props.run.byBench && (
