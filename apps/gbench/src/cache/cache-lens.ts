@@ -3,6 +3,8 @@
 import {
 	type CacheCall,
 	type CacheRun,
+	type DoubleWrite,
+	causeWordsOf,
 	EXIT,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
@@ -12,8 +14,28 @@ import { moneyText, percentText } from "../lib/money-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type { Records, RunRow } from "../records";
 
+/** What the cache saved once its extra writes are paid; nothing at zero. */
+function savedText({ saved, onWrites }: CacheRun): string[] {
+	const net = (saved ?? 0) - (onWrites ?? 0);
+	if (net > 0) return [`saved ${moneyText(net)} net`];
+	return net < 0 ? [`${moneyText(-net)} more than with no cache`] : [];
+}
+
 function headline(cache: CacheRun): string {
-	return `cache: ${cache.share === null ? "—" : percentText(cache.share)} of input read · read ${cache.read} · written ${cache.written} · plain ${cache.plain}`;
+	return [
+		`cache: ${cache.share === null ? "—" : percentText(cache.share)} of input read`,
+		`read ${cache.read}`,
+		`written ${cache.written}`,
+		`not cached ${cache.plain}`,
+		...savedText(cache),
+	].join(" · ");
+}
+
+function doubleWriteText(group: DoubleWrite): string {
+	const calls = group.calls.join(", ");
+	const who = group.calls.length > 2 ? "all wrote" : "both wrote";
+	const part = `${group.approximate ? "≈ " : ""}${group.prefixTokens}`;
+	return `double write: ${calls} ${who} the same ${part} tokens · ${group.approximate ? "≈ " : ""}${group.writtenTwice} written twice · ${group.cost === null ? "— (no price)" : moneyText(group.cost)}`;
 }
 
 function tokensOf(call: CacheCall): number | null {
@@ -43,8 +65,8 @@ function callLine(call: CacheCall): string {
 	return [
 		call.call,
 		call.path.join("/"),
-		`${call.outcome}${tokens === null ? "" : ` ${tokens}`}`,
-		...(call.cause ? [`cause: ${call.cause}`] : []),
+		`${call.outcome === "plain" ? "not cached" : call.outcome}${tokens === null ? "" : ` ${tokens}`}`,
+		...(call.cause ? [`cause: ${causeWordsOf(call)}`] : []),
 		...(call.outcome === "failed"
 			? call.error
 				? [call.error]
@@ -65,10 +87,7 @@ export function cacheLensOf(
 		...(cache.followedLive
 			? []
 			: ["not followed live: no markers, no cause, no timeline"]),
-		...cache.doubleWrites.map(
-			(group) =>
-				`double write: ${group.calls.join(", ")} wrote ${group.prefixTokens} each · ${group.writtenTwice} written twice · ${group.cost === null ? "— (no price)" : moneyText(group.cost)} · fix: ${group.fix}`,
-		),
+		...cache.doubleWrites.map(doubleWriteText),
 		...(cache.rulesBroken.length
 			? cache.rulesBroken.map(
 					(broken) =>

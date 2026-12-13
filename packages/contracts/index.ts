@@ -896,8 +896,6 @@ export interface DoubleWrite {
 	writtenTwice: number;
 	/** Their writes' cost, null when not priced. */
 	cost: number | null;
-	/** "gate the second call until the first has begun". */
-	fix: string;
 }
 
 /** A cache rule a call's visible markers break (cost-cache#D17). */
@@ -922,6 +920,8 @@ export interface CacheCall {
 	state: CallState;
 	outcome: Outcome;
 	cause: Cause | null;
+	/** With "an earlier block changed": the first block that differs from the node's previous call, `messages[0].content[0]`. */
+	changedBlock?: string;
 	/** A failed call's failure, the provider's words (cost-cache#D15, §6); absent otherwise. */
 	error?: string;
 	/** As reported; `input` null with no usage. */
@@ -930,8 +930,6 @@ export interface CacheCall {
 	read: number | null;
 	written: number | null;
 	plain: number | null;
-	/** With "an earlier block changed": the block, `messages[0].content[0]`. */
-	changedBlock?: string;
 	/** Empty for an outside run (not followed live). */
 	blocks: CacheBlock[];
 	markers: Marker[];
@@ -939,6 +937,14 @@ export interface CacheCall {
 	timing: Timing | null;
 	cost: CallCost;
 	split: Usage["split"];
+}
+
+/** A call's cause as the CLI and the page both say it: `an earlier block changed: system[1]`; null with none. */
+export function causeWordsOf(
+	call: Pick<CacheCall, "cause" | "changedBlock">,
+): string | null {
+	if (!call.cause) return null;
+	return call.changedBlock ? `${call.cause}: ${call.changedBlock}` : call.cause;
 }
 
 /** `GET /api/runs/:graphId/:run/cache?node=` (cost-cache#D19, #D20): its sums over the calls shown. */

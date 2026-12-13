@@ -58,7 +58,7 @@ function nodeLine(node: RunCost["perNode"][number]): string {
 		String(node.calls),
 		node.cost === null ? noPriceText(node.why) : moneyText(node.cost),
 		percentText(node.share),
-		`read ${node.read} · written ${node.written} · plain ${node.plain}`,
+		`read ${node.read} · written ${node.written} · not cached ${node.plain}`,
 		`out ${node.output}`,
 	].join("  ");
 }

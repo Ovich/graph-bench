@@ -147,10 +147,10 @@ test("two parallel calls ending on the same marked prefix are still a double wri
 	]);
 });
 
-test("a beginning two parallel calls share, ending on different marked prefixes, is not reported (a real double write given up, D23)", () => {
+test("a beginning two parallel calls share, ending on different marked prefixes, is a double write of the shared part (F5; D23 gave it up)", () => {
 	expect(
 		doubleWritesOf(endingOn((n) => (n === 2 ? "one ending" : "other ending"))),
-	).toEqual([]);
+	).toEqual([["0002", "0003"]]);
 });
 
 test("the same calls again six minutes later: their 5 min prefixes expired", () => {
