@@ -19,9 +19,9 @@ test("an ended run says its time; a long one in minutes", () => {
 	);
 });
 
-test("a run that ended with no end time recorded has no time, and never counts on", () => {
-	expect(runTimeWords(runOf({ status: "error" }))).toBeUndefined();
-	expect(runTimeWords(runOf({ status: "success" }))).toBeUndefined();
+test("a run that ended with no end time recorded has a dash, and never counts on", () => {
+	expect(runTimeWords(runOf({ status: "error" }))).toBe("—");
+	expect(runTimeWords(runOf({ status: "success" }))).toBe("—");
 });
 
 test("a run still running says how long so far", () => {

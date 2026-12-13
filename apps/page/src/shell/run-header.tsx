@@ -82,10 +82,9 @@ export function RunHeader(props: {
 	);
 }
 
-/** `3.9 s`, `8 min 18 s`, `12.0 s so far` while the run runs; none for a run that ended with no end time recorded (D18). */
-export function runTimeWords(run: RunDetail): string | undefined {
-	if (!run.endedAt)
-		return run.status === "running" ? runDurationOf(run) : undefined;
+/** `3.9 s`, `8 min 18 s`, `12.0 s so far` while the run runs; `—` for a run that ended with no end time recorded (D18). */
+export function runTimeWords(run: RunDetail): string {
+	if (!run.endedAt) return run.status === "running" ? runDurationOf(run) : "—";
 	const ms = Date.parse(run.endedAt) - Date.parse(run.startedAt);
 	return ms >= 100_000
 		? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`
@@ -119,7 +118,7 @@ function RunFacts(props: {
 				onClick={() => setOpen((was) => !was)}
 			>
 				<span className={`pill s-${status}`}>{status}</span>
-				{time && <span className="rf">{time}</span>}
+				<span className="rf">{time}</span>
 				<span className="rf rf-calls">{countOf(run.calls, "call")}</span>
 				{!props.withoutCost && (
 					<span className="rf rf-cost">
