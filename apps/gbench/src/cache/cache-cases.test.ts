@@ -424,6 +424,35 @@ const CASES: Case[] = [
 		right: { "r1/2": { cause: null } },
 		groups: [],
 	},
+	{
+		name: "two parallel loops of one node, three turns each, interleaved at different steps",
+		sent: [
+			{ at: 0, step: 3, node: "scout", blocks: ["S|5m", "qA|5m"] },
+			{ at: 10, step: 4, node: "scout", blocks: ["S|5m", "qB|5m"] },
+			{ at: 20, step: 5, node: "scout", blocks: ["S|5m", "qA", "a1|5m"] },
+			{ at: 30, step: 6, node: "scout", blocks: ["S|5m", "qB", "b1|5m"] },
+			{ at: 40, step: 7, node: "scout", blocks: ["S|5m", "qA", "a1", "a2|5m"] },
+			{ at: 50, step: 8, node: "scout", blocks: ["S|5m", "qB", "b1", "b2|5m"] },
+		],
+		right: Object.fromEntries(
+			[3, 4, 5, 6].map((n) => [`r1/${n}`, { cause: FIRST }]),
+		),
+		groups: [],
+	},
+	{
+		name: "the same loops, one's second turn truly changed its first message",
+		sent: [
+			{ at: 0, step: 3, node: "scout", blocks: ["S|5m", "qA|5m"] },
+			{ at: 10, step: 4, node: "scout", blocks: ["S|5m", "qB|5m"] },
+			{ at: 20, step: 5, node: "scout", blocks: ["S|5m", "qA", "a1|5m"] },
+			{ at: 30, step: 6, node: "scout", blocks: ["S|5m", "qB2", "b1|5m"] },
+		],
+		right: {
+			"r1/3": { cause: FIRST },
+			"r1/4": { cause: CHANGED, at: "messages[0].content[0]" },
+		},
+		groups: [],
+	},
 ];
 
 for (const each of CASES)

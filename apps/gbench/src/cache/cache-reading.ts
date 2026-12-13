@@ -178,20 +178,29 @@ function expired({ entry, earlier }: CauseScene): boolean {
 	return longest !== undefined && longest.until < sentAt;
 }
 
-/** The family's previous call, never a sibling of the same step (a fan-out's workers differ by design). */
-const previousOf = (entry: ProjectCall, earlier: ProjectCall[]) =>
-	earlier
-		.filter(
-			(other) =>
-				other.family === entry.family &&
-				!(
-					other.run.name === entry.run.name &&
-					other.call.step === entry.call.step
-				),
+/**
+ * The family's earlier call this one continues: the one it shares the most blocks with, the newest on a tie, never
+ * a sibling of the same step (a fan-out's workers differ by design). Parallel loops each meet their own last turn.
+ */
+function previousOf(entry: ProjectCall, earlier: ProjectCall[]) {
+	let best: ProjectCall | undefined;
+	let bestShared = -1;
+	for (const other of earlier) {
+		if (
+			other.family !== entry.family ||
+			(other.run.name === entry.run.name && other.call.step === entry.call.step)
 		)
-		.at(-1);
+			continue;
+		const shared = sharedBlocks(other, entry);
+		if (shared >= bestShared) {
+			best = other;
+			bestShared = shared;
+		}
+	}
+	return best;
+}
 
-/** The same family's previous call carried a marked prefix this call matches only up to an earlier block. */
+/** The call this one continues carried a marked prefix this call matches only up to an earlier block. */
 function earlierBlockChanged({ entry, earlier }: CauseScene): boolean {
 	const previous = previousOf(entry, earlier);
 	const carried = previous && lastPrefix(previous);
