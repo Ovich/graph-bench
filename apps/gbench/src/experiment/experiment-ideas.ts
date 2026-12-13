@@ -5,10 +5,8 @@ import {
 	type ExperimentIdea,
 	type IdeaCase,
 } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 import { roundGradeLine } from "../records";
-
-const plural = (count: number, noun: string) =>
-	`${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /** What cases were graded, in words: each grader's count on each check, as an idea's case and the original context say it. */
 const countsWordsOf = (rounds: Pick<IdeaCase, "rounds">): string[] =>

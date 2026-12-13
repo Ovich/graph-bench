@@ -10,13 +10,11 @@ import { Discovery } from "../discovery";
 import { gbenchLine } from "../lib/command-lines";
 import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import { Runs } from "../runs";
 import { removeRecordedFiles } from "./recorded-files";
 import type { VerbHandler } from "./verb-routes";
-
-const plural = (count: number, word: string) =>
-	`${count} ${word}${count === 1 ? "" : "s"}`;
 
 export const purgeVerb: VerbHandler = async (context, request) => {
 	const { records } = context;

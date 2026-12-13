@@ -7,6 +7,7 @@ import type {
 	StateViewRun,
 	StateViewStep,
 } from "@graph-bench/contracts";
+import { countOf } from "../../lib/amount-words";
 
 /** The run's ranked changes: shown first in the server's order, "other" folded behind one line (D1). */
 export function rankedRowsOf(run: StateViewRun): {
@@ -18,9 +19,6 @@ export function rankedRowsOf(run: StateViewRun): {
 		other: run.ranked.filter((change) => change.tier === "other"),
 	};
 }
-
-const plural = (count: number, noun: string) =>
-	`${count} ${noun}${count === 1 ? "" : "s"}`;
 
 const isMessage = (item: unknown) =>
 	item !== null &&
@@ -38,7 +36,7 @@ export function badgeOf(shape: DiffShape): string {
 	switch (shape.shape) {
 		case "appended":
 			if (shape.items.length === 0) return "an empty list";
-			return `+${plural(shape.items.length, shape.items.every(isMessage) ? "message" : "item")}`;
+			return `+${countOf(shape.items.length, shape.items.every(isMessage) ? "message" : "item")}`;
 		case "keyed":
 			return (["changed", "added", "removed"] as const)
 				.map(
@@ -51,14 +49,14 @@ export function badgeOf(shape: DiffShape): string {
 		case "text": {
 			const changed = shape.segments.filter((each) => each.how !== "same");
 			if (shape.segments.every((each) => each.how === "added"))
-				return `text, ${plural(
+				return `text, ${countOf(
 					changed.reduce((sum, each) => sum + each.text.length, 0),
 					"character",
 				)}`;
-			return `text · ${plural(changed.length, "passage")} changed`;
+			return `text · ${countOf(changed.length, "passage")} changed`;
 		}
 		case "keys":
-			return plural(shape.keys.length, "key");
+			return countOf(shape.keys.length, "key");
 		case "scalar":
 			return shape.old === undefined
 				? `set to ${brief(shape.new)}`

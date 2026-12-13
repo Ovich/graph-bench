@@ -29,7 +29,6 @@ import {
 import "./call-view.css";
 import { localTimeOf } from "../lib/local-time";
 
-const clockOf = (iso: string) => localTimeOf(iso);
 const msOf = (ms: number | undefined) =>
 	ms === undefined ? "—" : `${(ms / 1000).toFixed(2)} s`;
 const countOf = (value: number | undefined) =>
@@ -92,7 +91,10 @@ export function CallView(props: {
 						</>
 					)}
 					<Fact name="tokens out" value={countOf(row.outputTokens)} />
-					<Fact name="sent" value={row.sentAt ? clockOf(row.sentAt) : "—"} />
+					<Fact
+						name="sent"
+						value={row.sentAt ? localTimeOf(row.sentAt) : "—"}
+					/>
 					{call.captured && <CapturedFacts captured={call.captured} />}
 					{call.cause && !props.withoutCache && (
 						<Fact name="cache" value={call.cause} />

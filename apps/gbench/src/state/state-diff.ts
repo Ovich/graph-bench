@@ -6,6 +6,7 @@ import type {
 	KeyedRow,
 	TextSegment,
 } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 import { ITEM_KEY_FIELDS, sameValue } from "./state-paths";
 
 export interface ObservedChange {
@@ -124,9 +125,6 @@ export function observedChange(
 		return { change: "keys changed", keyedBy: null, appended: [] };
 	return { change: "value replaced", keyedBy: null, appended: [] };
 }
-
-const plural = (count: number, word: string) =>
-	`${count} ${word}${count === 1 ? "" : "s"}`;
 
 /**
  * Item changes counted (graph-bench-field-fixes-2#D9): `2 items changed` when of one kind, else each kind given

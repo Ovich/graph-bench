@@ -6,6 +6,7 @@ import {
 	type DollarsByKind,
 	EXIT,
 	isModelCall,
+	noPriceWordsOf,
 	type RunCost,
 	shareText,
 	type VerbAnswer,
@@ -20,14 +21,9 @@ export interface CostContext {
 	records: Records;
 }
 
-/** A missing cost and its why (cost-cache §6, US4): `no price`, `no price: model not in state`. */
-export function noPriceText(why: string | undefined): string {
-	return !why || why === "no price" ? "no price" : `no price: ${why}`;
-}
-
 /** A call's cost as every verb prints it: its money, or no price and why. */
 export const callCostText = (cost: CallCost): string =>
-	cost.cost === null ? noPriceText(cost.why) : moneyText(cost.cost);
+	cost.cost === null ? noPriceWordsOf(cost.why) : moneyText(cost.cost);
 
 /** A run's cost as every verb prints it (cost-cache#D34). */
 export const costText = (cost: number | null) =>
@@ -57,7 +53,7 @@ function nodeLine(node: RunCost["perNode"][number]): string {
 	return [
 		node.path.join("/") || "—",
 		String(node.calls),
-		node.cost === null ? noPriceText(node.why) : moneyText(node.cost),
+		node.cost === null ? noPriceWordsOf(node.why) : moneyText(node.cost),
 		shareText(node.share),
 		`read ${node.read} · written ${node.written} · not cached ${node.plain}`,
 		`out ${node.output}`,

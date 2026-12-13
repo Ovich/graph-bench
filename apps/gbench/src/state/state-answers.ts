@@ -57,7 +57,7 @@ const showLine = (address: string, ...flags: string[]) =>
 
 /** Dollars to four places; a cost below that is `< $0.0001`, never `$0.0000` (V1-12). */
 const SMALLEST_DOLLARS = 0.0001;
-function dollarsText(dollars: number): string {
+function dollarsToFourPlacesText(dollars: number): string {
 	return dollars > 0 && dollars < SMALLEST_DOLLARS
 		? `< $${SMALLEST_DOLLARS}`
 		: `$${dollars.toFixed(4)}`;
@@ -970,7 +970,7 @@ function threadAnswer(
 				: ["changed: nothing"];
 		return {
 			text: [
-				`${at}  turn ${run.turn}  ${run.status}  ${run.calls} call${run.calls === 1 ? "" : "s"}${run.tokens === null ? "" : `  ${run.tokens} tokens`}${run.costUsd === null ? "" : `  ${dollarsText(run.costUsd)}`}${ms === null ? "" : `  ${(ms / 1000).toFixed(1)} s`}`,
+				`${at}  turn ${run.turn}  ${run.status}  ${run.calls} call${run.calls === 1 ? "" : "s"}${run.tokens === null ? "" : `  ${run.tokens} tokens`}${run.costUsd === null ? "" : `  ${dollarsToFourPlacesText(run.costUsd)}`}${ms === null ? "" : `  ${(ms / 1000).toFixed(1)} s`}`,
 				`  input: ${input}`,
 				...changeLines.map((line) => `  ${line}`),
 			].join("\n"),
@@ -1011,7 +1011,7 @@ function threadAnswer(
 		{
 			kind: "thread-runs",
 			address,
-			summary: `${address}: ${runs.length} run${runs.length === 1 ? "" : "s"}, ${calls} call${calls === 1 ? "" : "s"}${tokens === null ? "" : `, ${tokens} tokens`}${cost === null ? "" : `, ${dollarsText(cost)}`}`,
+			summary: `${address}: ${runs.length} run${runs.length === 1 ? "" : "s"}, ${calls} call${calls === 1 ? "" : "s"}${tokens === null ? "" : `, ${tokens} tokens`}${cost === null ? "" : `, ${dollarsToFourPlacesText(cost)}`}`,
 			lines,
 			next: last
 				? [

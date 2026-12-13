@@ -12,6 +12,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import {
 	blockNotesOf,
 	replyMissNote,
@@ -130,8 +131,6 @@ function rowLine(row: CallRow): string {
 			].join("  ");
 	}
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** `calls: 2 model calls, 1 tool` (calls#D19, D34). */
 export function countsLine(counts: { calls: number; tools: number }): string {
