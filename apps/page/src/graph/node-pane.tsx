@@ -6,7 +6,7 @@ import { type CallLinks, CallNumbers, taskNodeOf } from "../calls";
 import { clockWords } from "../lib/clock";
 import type { GraphOpened } from "../lib/kept";
 import { useReadJson } from "../lib/use-read-json";
-import { statePathOf } from "../state/state-text";
+import { statePathOf } from "../state";
 import { stepWordsOf } from "./task-timeline";
 
 /** Where Graph leads. */

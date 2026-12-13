@@ -6,7 +6,6 @@
 	--st-del: var(--err);
 	--st-chg: var(--wait);
 }
-.ch-name,
 .ch-key,
 .ch-scalar {
 	font: 12px var(--mono);

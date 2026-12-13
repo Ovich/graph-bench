@@ -1,5 +1,5 @@
 /* The Graph tool, from the prototype v17's graph and timeline rules; its colours from theme/. */
-.graph-tool {
+.graph-body {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	min-height: 100%;
@@ -212,20 +212,12 @@
 .graph-picture .node.highlighted {
 	transform: translateY(-2px);
 }
-.tl-row.task:focus-visible {
-	outline: 2px solid var(--acc);
-	outline-offset: -2px;
-}
 .pane-top {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
 	margin-bottom: 8px;
-}
-.pane-top .run-time {
-	font: 12px var(--mono);
-	color: var(--mute);
 }
 .xray {
 	display: inline-flex;
@@ -312,7 +304,7 @@
 }
 /* The drawing takes the height it needs, up to its share; the tasks under it have the rest and scroll. With room for both
    they stand side by side, each scrolling on its own, the playback in view. */
-.graph-tool {
+.graph-body {
 	display: flex;
 	flex-direction: column;
 	flex: 1;
@@ -345,7 +337,7 @@
 	border-top: 1px solid var(--line);
 }
 @container list (min-width: 1000px) {
-	.graph-tool {
+	.graph-body {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
@@ -362,7 +354,7 @@
 }
 @container splitbox (max-width: 1000px) {
 	/* what is opened is a short list: the drawing and the lanes keep the larger part */
-	.graph-dev .split.open {
+	.graph-tool .split.open {
 		grid-template-rows: minmax(0, 62fr) minmax(0, 38fr);
 	}
 }

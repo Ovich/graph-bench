@@ -5,24 +5,11 @@
 import type { RunDetail } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
 import { countOf } from "../lib/amount-words";
-import {
-	clockWords,
-	RunStrip,
-	type StripItem,
-	useRunClock,
-	useWidth,
-} from "../lib/clock";
-import { DevRow, DevTool } from "../lib/dev-tool";
+import { clockWords, RunStrip, type StripItem } from "../lib/clock";
 import { copyText, JsonViewer } from "../lib/json-viewer";
 import { graphKeyOf, useKept } from "../lib/kept";
 import { KindChips } from "../lib/kind-chips";
-import {
-	Fact,
-	InspectorHead,
-	Split,
-	useOpenedRow,
-	useOverflowsClosed,
-} from "../lib/pane";
+import { Fact, ToolPage, ToolRow, useToolList } from "../lib/tool-page";
 import {
 	type ClientListRow,
 	eventCountOf,
@@ -90,12 +77,8 @@ export function ClientTool(props: {
 	const mismatches = out.filter((row) => row.mismatch !== undefined);
 	const opened = all.find((row) => row.id === openedId);
 	return (
-		<DevTool
+		<ToolPage
 			name="client"
-			className="client-tool fill"
-			testId="client-tool"
-			followsKeys={opened !== undefined}
-			placeholder="Filter"
 			facts={
 				<ClientFacts
 					out={out}
@@ -108,6 +91,7 @@ export function ClientTool(props: {
 					onOpen={(row) => setOpenedId(row.id)}
 				/>
 			}
+			placeholder="Filter"
 			extra={
 				out.length > 0 && (
 					<KindChips
@@ -123,59 +107,38 @@ export function ClientTool(props: {
 					/>
 				)
 			}
-		>
-			{(query) => {
-				const shown = all.filter((row) =>
-					isShown(row, { kinds, mismatchOnly, query }),
-				);
-				const at = opened ? shown.indexOf(opened) : -1;
-				const openAt = (index: number) => {
-					const next = at < 0 ? undefined : shown[index];
-					return next ? () => setOpenedId(next.id) : undefined;
-				};
-				return (
-					<Split
-						label="the event opened"
-						onClose={() => setOpenedId(undefined)}
-						inspectorKey={openedId}
-						inspector={
-							opened && (
-								<>
-									<InspectorHead
-										title={
-											<>
-												<span>{titleOf(opened)}</span>
-												<small>
-													{opened.list === "out" ? opened.kind : ""}
-												</small>
-											</>
-										}
-										onPrevious={openAt(at - 1)}
-										onNext={openAt(at + 1)}
-										onClose={() => setOpenedId(undefined)}
-									/>
-									<EventPane
-										row={opened}
-										onOpenState={props.onOpenStateWrite}
-									/>
-								</>
-							)
-						}
-					>
-						<EventList
-							shown={shown}
-							since={sinceBeforeOf(out)}
-							none={out.length === 0}
-							noInput={lists.in.length === 0}
-							run={run}
-							openedId={openedId}
-							onOpen={setOpenedId}
-							onOpenState={props.onOpenStateWrite}
-						/>
-					</Split>
-				);
+			items={(query) =>
+				all.filter((row) => isShown(row, { kinds, mismatchOnly, query }))
+			}
+			keyOf={(row) => row.id}
+			opened={opened}
+			onOpen={(row) => setOpenedId(row?.id)}
+			pane={{
+				label: "the event opened",
+				title: (row) => (
+					<>
+						<span>{titleOf(row)}</span>
+						<small>{row.list === "out" ? row.kind : ""}</small>
+					</>
+				),
+				body: (row) => (
+					<EventPane row={row} onOpenState={props.onOpenStateWrite} />
+				),
 			}}
-		</DevTool>
+		>
+			{(shown) => (
+				<EventList
+					shown={shown}
+					since={sinceBeforeOf(out)}
+					none={out.length === 0}
+					noInput={lists.in.length === 0}
+					run={run}
+					openedId={openedId}
+					onOpen={setOpenedId}
+					onOpenState={props.onOpenStateWrite}
+				/>
+			)}
+		</ToolPage>
 	);
 }
 
@@ -266,21 +229,18 @@ function EventList(props: {
 	onOpenState: (link: StateWriteLink) => void;
 }) {
 	const { shown, run } = props;
-	const { ref: scroller } = useWidth<HTMLDivElement>();
 	const spanMs = Math.max(
 		1,
 		Date.parse(run.endedAt ?? new Date().toISOString()) -
 			Date.parse(run.startedAt),
 		...shown.map((row) => (row.atSeconds ?? 0) * 1000),
 	);
-	const long = useOverflowsClosed(scroller, shown.length, LIST_REST);
-	const { inView } = useRunClock(
-		scroller,
+	const list = useToolList({
+		rowCount: shown.length,
+		opened: props.openedId,
+		otherHeight: LIST_REST,
 		spanMs,
-		long,
-		`${shown.length}:${shown[0]?.id}`,
-	);
-	useOpenedRow(scroller, props.openedId);
+	});
 	const items = useMemo(
 		(): StripItem[] =>
 			shown.flatMap((row) =>
@@ -304,23 +264,16 @@ function EventList(props: {
 				<RunStrip
 					items={items}
 					spanMs={spanMs}
-					shown={inView}
+					shown={list.inView}
 					picked={props.openedId}
 					label={`${items.length} events over ${clockWords(spanMs)}`}
 					onPick={props.onOpen}
-					onMoment={(ms) => {
-						const row = shown.find(
-							(each) => (each.atSeconds ?? 0) * 1000 >= ms,
-						);
-						document
-							.getElementById(`client-${row?.id}`)
-							?.scrollIntoView({ block: "center" });
-					}}
+					onMoment={list.toMoment}
 				/>
 			)}
 			<div
 				className="dt-pane list client-list"
-				ref={scroller}
+				ref={list.ref}
 				data-testid="client-list"
 				data-component="client-out"
 			>
@@ -388,7 +341,7 @@ function EventRow(props: {
 				? `${row.repeats} times`
 				: undefined;
 	return (
-		<DevRow
+		<ToolRow
 			className={`dt-row client-row l-${row.list}${props.open ? " open" : ""}`}
 			id={`client-${row.id}`}
 			component={row.mismatch ? "mismatch-row" : "client-row"}
@@ -429,7 +382,7 @@ function EventRow(props: {
 			<span className="col-state">
 				<StateWrite row={row} onOpen={props.onOpenState} />
 			</span>
-		</DevRow>
+		</ToolRow>
 	);
 }
 

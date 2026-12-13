@@ -12,11 +12,15 @@ import { useMemo } from "react";
 import type { FromClient } from "../attention";
 import { callsOfStep, linkCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
-import { useWidth } from "../lib/clock";
-import { DevRow, DevTool, matchesFilter } from "../lib/dev-tool";
 import { type StateOpened, stateKeyOf, useKept } from "../lib/kept";
 import { NameCell, useNameColumn } from "../lib/name-cell";
-import { Fact, InspectorHead, Split, useOpenedRow } from "../lib/pane";
+import {
+	Fact,
+	matchesFilter,
+	ToolPage,
+	ToolRow,
+	useToolList,
+} from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import { ChannelPane } from "./channel-pane";
 import {
@@ -127,11 +131,8 @@ function StateOfRun(props: StateToolProps & { view: RunStateView }) {
 	};
 	const channelCount = Math.max(view.channels.length, run.ranked.length);
 	return (
-		<DevTool
+		<ToolPage
 			name="state"
-			className="state-tool fill"
-			testId="state-tool"
-			followsKeys={row !== undefined}
 			placeholder="Filter channels"
 			facts={
 				<>
@@ -164,103 +165,91 @@ function StateOfRun(props: StateToolProps & { view: RunStateView }) {
 					)}
 				</>
 			}
-		>
-			{(filter) => {
-				const shown = rows.filter((each) =>
-					matchesFilter(
-						filter,
-						each.channel,
-						each.subgraph ?? "",
-						changeBrief(each) ?? "",
-						valueThenWords(valueThenOf(each, stepAt)),
-						...each.writers,
+			items={(filter) =>
+				groupsOf(
+					rows.filter((each) =>
+						matchesFilter(
+							filter,
+							each.channel,
+							each.subgraph ?? "",
+							changeBrief(each) ?? "",
+							valueThenWords(valueThenOf(each, stepAt)),
+							...each.writers,
+						),
 					),
-				);
-				const groups = groupsOf(shown);
-				const order = groups.flatMap((group) => group.rows);
-				const place = row ? order.indexOf(row) : -1;
-				const openAt = (index: number) => {
-					const next = place < 0 ? undefined : order[index];
-					return next ? () => open(next.key) : undefined;
-				};
-				return (
-					<Split
-						label="the channel opened"
-						onClose={() => open(null)}
-						inspectorKey={`${openedKey}:${stepAt}`}
-						inspector={
-							row && (
-								<>
-									<InspectorHead
-										title={
-											<>
-												<span>
-													{row.subgraph && `${row.subgraph} › `}
-													{row.channel}
-												</span>
-												<small>{wordsOf(row, stepAt)}</small>
-											</>
-										}
-										onPrevious={openAt(place - 1)}
-										onNext={openAt(place + 1)}
-										onClose={() => open(null)}
-									/>
-									<ChannelPane
-										key={row.key}
-										view={view}
-										run={run}
-										row={row}
-										steps={steps}
-										stepAt={stepAt}
-										links={links}
-										liveSeq={props.liveSeq}
-									/>
-								</>
-							)
-						}
-					>
-						{fromClient && (
-							<div className="stepbar" data-component="from-client">
-								<span>
-									From Client, event {fromClient.row}: the write of{" "}
-									<b>{fromClient.channel}</b> at step {fromClient.step}.
-								</span>
-								<button type="button" onClick={props.onBackToClient}>
-									back to Client
-								</button>
-							</div>
-						)}
-						{step && (
-							<StepTasks
-								step={step}
-								links={links}
-								onEnd={() => setOpened({ channel: openedKey ?? null })}
-								onChannel={open}
-							/>
-						)}
-						<ChannelTable
-							groups={groups}
-							steps={steps}
-							stepAt={stepAt}
-							seeding={run.seeding !== null}
-							reading={held === undefined}
-							links={links}
-							onStep={(index, channel) =>
-								setOpened({
-									channel: channel ?? openedKey ?? null,
-									step:
-										index === stepAt && !channel
-											? undefined
-											: steps[index]?.step.step,
-								})
-							}
-							openedKey={row?.key}
-							onOpen={open}
-						/>
-					</Split>
-				);
+				).flatMap((group) => group.rows)
+			}
+			keyOf={(each) => each.key}
+			opened={row}
+			onOpen={(next) => open(next?.key ?? null)}
+			pane={{
+				label: "the channel opened",
+				title: (each) => (
+					<>
+						<span>
+							{each.subgraph && `${each.subgraph} › `}
+							{each.channel}
+						</span>
+						<small>{wordsOf(each, stepAt)}</small>
+					</>
+				),
+				body: (each) => (
+					<ChannelPane
+						key={each.key}
+						view={view}
+						run={run}
+						row={each}
+						steps={steps}
+						stepAt={stepAt}
+						links={links}
+						liveSeq={props.liveSeq}
+					/>
+				),
 			}}
-		</DevTool>
+		>
+			{(shown) => (
+				<>
+					{fromClient && (
+						<div className="stepbar" data-component="from-client">
+							<span>
+								From Client, event {fromClient.row}: the write of{" "}
+								<b>{fromClient.channel}</b> at step {fromClient.step}.
+							</span>
+							<button type="button" onClick={props.onBackToClient}>
+								back to Client
+							</button>
+						</div>
+					)}
+					{step && (
+						<StepTasks
+							step={step}
+							links={links}
+							onEnd={() => setOpened({ channel: openedKey ?? null })}
+							onChannel={open}
+						/>
+					)}
+					<ChannelTable
+						groups={groupsOf(shown)}
+						steps={steps}
+						stepAt={stepAt}
+						seeding={run.seeding !== null}
+						reading={held === undefined}
+						links={links}
+						onStep={(index, channel) =>
+							setOpened({
+								channel: channel ?? openedKey ?? null,
+								step:
+									index === stepAt && !channel
+										? undefined
+										: steps[index]?.step.step,
+							})
+						}
+						openedKey={row?.key}
+						onOpen={open}
+					/>
+				</>
+			)}
+		</ToolPage>
 	);
 }
 
@@ -314,8 +303,10 @@ function ChannelTable(props: {
 	onOpen: (key: string | null) => void;
 }) {
 	const { groups, steps, stepAt } = props;
-	const { ref: scroller, width } = useWidth<HTMLDivElement>();
-	useOpenedRow(scroller, props.openedKey);
+	const { ref: scroller, width } = useToolList({
+		rowCount: groups.reduce((sum, group) => sum + group.rows.length, 0),
+		opened: props.openedKey,
+	});
 	const names = useMemo(
 		() =>
 			groups.flatMap((group) =>
@@ -437,7 +428,7 @@ function ChannelLine(props: {
 		return last === undefined ? undefined : steps[last]?.step.step;
 	};
 	return (
-		<DevRow
+		<ToolRow
 			className={props.open ? "dt-row open" : "dt-row"}
 			address={row.snapshot?.address ?? row.key}
 			value={row.snapshot?.value}
@@ -490,6 +481,6 @@ function ChannelLine(props: {
 							</span>
 						))}
 			</span>
-		</DevRow>
+		</ToolRow>
 	);
 }

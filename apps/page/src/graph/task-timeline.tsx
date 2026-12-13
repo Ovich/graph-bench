@@ -6,9 +6,9 @@ import { useState } from "react";
 import { type CallLinks, callNodeOf, taskNodeOf } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { ClockGrid, ClockHead, clockWords } from "../lib/clock";
-import { DevRow } from "../lib/dev-tool";
 import type { GraphOpened } from "../lib/kept";
 import { localTimeOf } from "../lib/local-time";
+import { ToolRow } from "../lib/tool-page";
 import { highlightedNodeOf } from "./graph-drawing";
 
 const msOf = (iso: string) => Date.parse(iso);
@@ -110,7 +110,7 @@ export function TaskTimeline(props: {
 						onFocus={() => props.onHighlight?.(lit)}
 						onBlur={() => props.onHighlight?.(null)}
 					>
-						<DevRow
+						<ToolRow
 							className={`task-line${opened.node === id ? " open" : ""}`}
 							testId={`task-row-${id}`}
 							expanded={opened.node === id}
@@ -175,7 +175,7 @@ export function TaskTimeline(props: {
 									<i className="moment" style={{ left: at(momentMs) }} />
 								)}
 							</span>
-						</DevRow>
+						</ToolRow>
 					</div>
 				);
 			})}

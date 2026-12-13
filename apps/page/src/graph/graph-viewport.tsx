@@ -150,7 +150,7 @@ export function GraphViewport(props: {
 		if (!element) return;
 		const observer = new ResizeObserver(readPanel);
 		observer.observe(element);
-		const tool = element.closest(".graph-tool");
+		const tool = element.closest(".graph-body");
 		const refit = new ResizeObserver(() => {
 			if (fitted.current) latestFit.current();
 		});
