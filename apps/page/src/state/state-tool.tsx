@@ -132,7 +132,6 @@ function StateOfRun(props: StateToolProps & { view: RunStateView }) {
 			className="state-tool fill"
 			testId="state-tool"
 			followsKeys={row !== undefined}
-			context={run.address}
 			placeholder="Filter channels"
 			facts={
 				<>

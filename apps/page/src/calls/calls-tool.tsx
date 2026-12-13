@@ -134,7 +134,6 @@ export function CallsTool(props: {
 			className="calls-tool fill"
 			testId="calls-tool"
 			followsKeys={openedRow !== undefined}
-			context={`${props.run.graphId}/${props.run.name}/calls · ${placed.length} calls`}
 			facts={
 				<CallsFacts
 					run={props.run}

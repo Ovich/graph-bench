@@ -9,7 +9,7 @@ import {
 	noCallWordsOf,
 } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
-import { type OpenedCall, OpenedCallView, scrollToMoment } from "../calls";
+import { type OpenedCall, OpenedCallView } from "../calls";
 import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
 import {
 	ClockGrid,
@@ -17,21 +17,18 @@ import {
 	clockWords,
 	RunStrip,
 	type StripItem,
-	useRunClock,
-	useWidth,
 } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { DevRow, DevTool, matchesFilter } from "../lib/dev-tool";
 import { NameCell, useNameColumn } from "../lib/name-cell";
 import { NodeFilter } from "../lib/node-filter";
 import {
 	Fact,
-	InspectorHead,
 	Key,
-	Split,
-	useOpenedRow,
-	useOverflowsClosed,
-} from "../lib/pane";
+	matchesFilter,
+	ToolPage,
+	ToolRow,
+	useToolList,
+} from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import {
 	clockOf,
@@ -88,20 +85,15 @@ export function CacheTool(props: {
 	const allCalls = "value" in whole ? whole.value.calls : cache.calls;
 	const opened = cache.calls.find((call) => call.call === props.openedNumber);
 	return (
-		<DevTool
+		<ToolPage
 			name="cache"
-			className="cache-tool fill"
-			testId="cache-tool"
-			followsKeys={opened !== undefined}
-			context={`${props.graphId}/${props.runName}`}
 			facts={<CacheFacts cache={cache} />}
 			placeholder="Filter calls"
 			extra={
 				<NodeFilter nodes={allCalls.map(nodeOf)} node={node} onNode={setNode} />
 			}
-		>
-			{(filter) => {
-				const shown = cache.calls.filter((call) =>
+			items={(filter) =>
+				cache.calls.filter((call) =>
 					matchesFilter(
 						filter,
 						call.call,
@@ -109,57 +101,46 @@ export function CacheTool(props: {
 						call.outcome,
 						call.cause ?? "",
 					),
-				);
-				const at = opened ? shown.indexOf(opened) : -1;
-				const openAt = (index: number) => {
-					const next = at < 0 ? undefined : shown[index];
-					return next ? () => props.onOpen(next.call) : undefined;
-				};
-				return (
-					<Split
-						label="the call opened"
-						onClose={() => props.onOpen(undefined)}
-						inspectorKey={props.openedNumber}
-						inspector={
-							opened && (
-								<>
-									<InspectorHead
-										title={
-											<>
-												<span>{opened.path.join(" › ")}</span>
-												<small>{opened.call}</small>
-											</>
-										}
-										onPrevious={openAt(at - 1)}
-										onNext={openAt(at + 1)}
-										onClose={() => props.onOpen(undefined)}
-									/>
-									<CacheOfCall cache={cache} call={opened} />
-									<OpenedCallView opened={props.opened} withoutCache />
-								</>
-							)
-						}
-					>
-						{allCalls.length === 0 ? (
-							<div className="empty" data-testid="cache-no-call">
-								{noCallWordsOf(props.callsFrom)}
-							</div>
-						) : (
-							<CacheChart
-								cache={cache}
-								shown={shown}
-								run={clockOf(allCalls)}
-								widest={widestInputOf(allCalls)}
-								address={`${props.graphId}/${props.runName}`}
-								filter={filter}
-								openedNumber={props.openedNumber}
-								onOpen={props.onOpen}
-							/>
-						)}
-					</Split>
-				);
+				)
+			}
+			keyOf={(call) => call.call}
+			opened={opened}
+			onOpen={(call) => props.onOpen(call?.call)}
+			pane={{
+				label: "the call opened",
+				title: (call) => (
+					<>
+						<span>{call.path.join(" › ")}</span>
+						<small>{call.call}</small>
+					</>
+				),
+				body: (call) => (
+					<>
+						<CacheOfCall cache={cache} call={call} />
+						<OpenedCallView opened={props.opened} withoutCache />
+					</>
+				),
 			}}
-		</DevTool>
+		>
+			{(shown, filter) =>
+				allCalls.length === 0 ? (
+					<div className="empty" data-testid="cache-no-call">
+						{noCallWordsOf(props.callsFrom)}
+					</div>
+				) : (
+					<CacheChart
+						cache={cache}
+						shown={shown}
+						run={clockOf(allCalls)}
+						widest={widestInputOf(allCalls)}
+						address={`${props.graphId}/${props.runName}`}
+						filter={filter}
+						openedNumber={props.openedNumber}
+						onOpen={props.onOpen}
+					/>
+				)
+			}
+		</ToolPage>
 	);
 }
 
@@ -272,9 +253,6 @@ function stripPartsOf(call: CacheCall): StripItem["parts"] {
 	];
 }
 
-/** The key and the head above the rows, and the space under them. */
-const LIST_REST = 70;
-
 /** One row per call in call order, oldest first. */
 function CacheChart(props: {
 	cache: CacheRun;
@@ -287,17 +265,20 @@ function CacheChart(props: {
 	onOpen: (callNumber: string | undefined) => void;
 }) {
 	const { cache, run, shown } = props;
-	const { ref: scroller, width } = useWidth<HTMLDivElement>();
 	const spanMs = run?.spanMs ?? 1;
 	const origin = run?.originMs ?? 0;
-	const long = useOverflowsClosed(scroller, shown.length, LIST_REST);
-	const { lane, inView } = useRunClock(
-		scroller,
-		spanMs,
+	const {
+		ref: scroller,
+		width,
 		long,
-		`${shown.length}:${shown[0]?.call}`,
-	);
-	useOpenedRow(scroller, props.openedNumber);
+		lane,
+		inView,
+		toMoment,
+	} = useToolList({
+		rowCount: shown.length,
+		opened: props.openedNumber,
+		spanMs,
+	});
 	const items = useMemo(
 		(): StripItem[] =>
 			cache.calls.flatMap((call) =>
@@ -357,7 +338,7 @@ function CacheChart(props: {
 					picked={props.openedNumber}
 					label={`${items.length} calls over ${clockWords(spanMs)}`}
 					onPick={(call) => props.onOpen(call)}
-					onMoment={(ms) => scrollToMoment(scroller.current, ms)}
+					onMoment={toMoment}
 				/>
 			)}
 			<Key
@@ -402,7 +383,7 @@ function CacheChart(props: {
 						const timing = call.timing;
 						const said = remarks[index] ?? [];
 						return (
-							<DevRow
+							<ToolRow
 								key={call.call}
 								id={`cache-c-${call.call}`}
 								className={open ? "dt-row cache-row open" : "dt-row cache-row"}
@@ -459,7 +440,7 @@ function CacheChart(props: {
 										missing={missingCostWordsOf(call.cost.why)}
 									/>
 								</span>
-							</DevRow>
+							</ToolRow>
 						);
 					})}
 				</div>

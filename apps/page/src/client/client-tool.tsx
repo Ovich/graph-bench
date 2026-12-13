@@ -95,7 +95,6 @@ export function ClientTool(props: {
 			className="client-tool fill"
 			testId="client-tool"
 			followsKeys={opened !== undefined}
-			context={`${run.graphId}/${run.name}/client`}
 			placeholder="Filter"
 			facts={
 				<ClientFacts

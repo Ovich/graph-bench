@@ -26,16 +26,12 @@ function isFocusElsewhere(tool: HTMLElement | null): boolean {
 }
 
 export function DevTool(props: {
-	/** The tool's name in the product: `graph`, `cost`: `<name>-header` and `<name>-bar` are its components. */
+	/** The tool's name in the product: `graph`, `cost`: `<name>-bar` and `<name>-facts` are its components. */
 	name: string;
-	/** The title line; none for a tool whose bar is its head (State). */
-	header?: { title: string };
 	/** Before the address in the bar: State's mode switch. */
 	lead?: ReactNode;
-	/** The address and counts of what is shown. */
-	context: string;
-	/** The page's opening line, in place of the context: its facts, each once. */
-	facts?: ReactNode;
+	/** The page's opening line: its facts, each once. */
+	facts: ReactNode;
 	/** Something is opened beside the rows: the keys then open the row they move to. */
 	followsKeys?: boolean;
 	placeholder: string;
@@ -168,16 +164,9 @@ export function DevTool(props: {
 				data-testid={`${props.name}-bar`}
 			>
 				{props.lead}
-				{props.facts ? (
-					<div className="facts" data-component={`${props.name}-facts`}>
-						{props.facts}
-					</div>
-				) : (
-					<span className="dt-ctx" title={props.context}>
-						{/* the address is at the foot: here, only the counts */}
-						{props.context.replace(/^\S+\/\S+( · |$)/, "")}
-					</span>
-				)}
+				<div className="facts" data-component={`${props.name}-facts`}>
+					{props.facts}
+				</div>
 				{props.extra}
 				<input
 					ref={filterField}

@@ -18,7 +18,13 @@ const serverOf = (
 const railOf = (server: AgentServerState) =>
 	renderToStaticMarkup(
 		<Rail
-			state={{ servers: [server], instance: {}, project: { folder: "demo" } } as never}
+			state={
+				{
+					servers: [server],
+					instance: {},
+					project: { folder: "demo" },
+				} as never
+			}
 			disconnected={false}
 			theme="light"
 			onToggleTheme={() => {}}
@@ -35,7 +41,7 @@ const railOf = (server: AgentServerState) =>
 test("the rail's server row says its capture state in doctor's words, and says nothing while capture is on", () => {
 	expect(railOf(serverOf("active"))).not.toContain("server-capture");
 	expect(railOf(serverOf("loaded"))).toContain(
-		">capture on · no graph call yet<",
+		">capture on Â· no graph call yet<",
 	);
 	expect(railOf(serverOf("bypass", "raw fetch"))).toContain(
 		">capture bypass: raw fetch<",

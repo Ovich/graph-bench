@@ -193,7 +193,6 @@ export function GraphTool(props: {
 		<DevTool
 			name="graph"
 			className="graph-dev fill"
-			context={address}
 			followsKeys={opened.node !== undefined}
 			facts={
 				<GraphFacts

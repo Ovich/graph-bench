@@ -350,7 +350,6 @@ function OpenedExperiment(
 					name="experiments"
 					className="xtool fill"
 					followsKeys={opened !== undefined}
-					context={experiment.id}
 					facts={
 						props.lab ? (
 							<LabFacts

@@ -82,7 +82,6 @@ function CostOfRun(props: Parameters<typeof CostTool>[0] & { cost: RunCost }) {
 			className="cost-tool fill"
 			testId="cost-tool"
 			followsKeys={opened !== undefined}
-			context={`${props.graphId}/${props.runName}`}
 			facts={
 				<CostFacts
 					cost={cost}
