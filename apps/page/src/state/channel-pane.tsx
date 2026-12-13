@@ -18,8 +18,11 @@ import { ShapedDiff } from "./changes/shaped-diff";
 import {
 	type ChannelRow,
 	type RootStep,
+	rootStepsOf,
 	valueBrief,
 	valueThenOf,
+	type WriteSpot,
+	writeSpotOf,
 } from "./state-rows";
 import { statePathOf } from "./state-text";
 import { NodeLink, type StateLinks } from "./step-tasks";
@@ -54,7 +57,7 @@ export function ChannelPane(props: {
 		() =>
 			step && writes && "value" in writes
 				? writes.value.find(
-						(write) => write.run === run.run && write.step === step.step,
+						(write) => write.run === run.run && write.address === step.address,
 					)
 				: undefined,
 		[writes, step, run.run],
@@ -171,6 +174,7 @@ export function ChannelPane(props: {
 					view={view}
 					run={run}
 					channel={row.channel}
+					steps={props.steps}
 					stepShown={step?.step}
 					links={links}
 				/>
@@ -194,10 +198,11 @@ function Writes(props: {
 	view: RunStateView;
 	run: StateViewRun;
 	channel: string;
+	steps: RootStep[];
 	stepShown?: number;
 	links: StateLinks;
 }) {
-	const { view, channel, run, reading, links } = props;
+	const { view, channel, run, reading, links, steps } = props;
 	const [opened, setOpened] = useState<number>();
 	if (!reading) return <p className="f">reading its writes…</p>;
 	if ("problem" in reading)
@@ -214,7 +219,13 @@ function Writes(props: {
 			</h4>
 			{writes.map((write, at) => {
 				const mine = write.run === run.run;
-				const shown = mine && write.step === props.stepShown;
+				const spot = writeSpotOf(
+					write,
+					mine
+						? steps
+						: rootStepsOf(view.runs.find((each) => each.run === write.run)),
+				);
+				const shown = mine && spot.step === props.stepShown;
 				return (
 					<div
 						// biome-ignore lint/suspicious/noArrayIndexKey: two writes may share an address; their place is theirs
@@ -239,26 +250,23 @@ function Writes(props: {
 									<button
 										type="button"
 										className="linked"
-										title={`the state after step ${write.step}`}
-										onClick={() => links.onStep(write.step)}
+										title={`the state after step ${spot.step}`}
+										onClick={() => links.onStep(spot.step)}
 									>
-										step {write.step}
+										step {spot.step}
 									</button>
 									<NodeLink
-										node={write.writer}
+										node={spot.node}
+										label={write.writer}
 										links={links}
-										step={write.step}
+										step={spot.step}
+										taskId={spot.taskId}
 									/>
-									<CallNumbers
-										calls={links.callsOf(write.step, write.writer)}
-										picked={links.pickedCall}
-										most={2}
-										onOpen={links.onOpenCall}
-									/>
+									<WriteCalls spot={spot} links={links} />
 								</>
 							) : (
 								<>
-									<span className="f">step {write.step}</span>
+									<span className="f">step {spot.step}</span>
 									<code>{write.writer ?? "unknown"}</code>
 								</>
 							)}
@@ -280,6 +288,38 @@ function Writes(props: {
 				);
 			})}
 		</section>
+	);
+}
+
+/** The model calls behind a write: its own task's, each known by the hook's task id or `maybe`; else its node's at its step. */
+export function WriteCalls(props: { spot: WriteSpot; links: StateLinks }) {
+	const { spot, links } = props;
+	const made = spot.taskId ? links.callsOfTask(spot.taskId) : undefined;
+	if (!made)
+		return (
+			<CallNumbers
+				calls={links.callsOf(spot.step, spot.node)}
+				picked={links.pickedCall}
+				most={2}
+				onOpen={links.onOpenCall}
+			/>
+		);
+	return (
+		<>
+			<CallNumbers
+				calls={made.own}
+				picked={links.pickedCall}
+				most={2}
+				onOpen={links.onOpenCall}
+			/>
+			<CallNumbers
+				calls={made.shared}
+				maybe
+				picked={links.pickedCall}
+				most={2}
+				onOpen={links.onOpenCall}
+			/>
+		</>
 	);
 }
 

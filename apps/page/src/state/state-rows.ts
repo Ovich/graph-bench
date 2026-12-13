@@ -3,6 +3,7 @@
 // subgraph ran in. All of it from the run's state view and one snapshot.
 import type {
 	ChannelSchemaItem,
+	ChannelWrite,
 	MismatchItem,
 	RankedChange,
 	RankedSubgraphChange,
@@ -12,6 +13,7 @@ import type {
 	StateViewRun,
 	StateViewStep,
 } from "@graph-bench/contracts";
+import { taskNodeOf } from "../calls";
 import { badgeOf } from "./changes/changes-ranking";
 
 export interface RootStep {
@@ -24,7 +26,8 @@ export interface RootStep {
  * The run's own steps. A subgraph's steps are kept before the step of the node that ran it, so each goes to the step
  * holding its task, by the id in its namespace; without one, to the next step of that node.
  */
-export function rootStepsOf(run: StateViewRun): RootStep[] {
+export function rootStepsOf(run: StateViewRun | undefined): RootStep[] {
+	if (!run) return [];
 	const roots = run.steps.flatMap((step, at) =>
 		step.namespace ? [] : [{ step, at, inner: [] as StateViewStep[] }],
 	);
@@ -41,6 +44,35 @@ export function rootStepsOf(run: StateViewRun): RootStep[] {
 		holder?.inner.push(step);
 	}
 	return roots.map(({ step, inner }) => ({ step, inner }));
+}
+
+/** Where one of this run's writes of a channel stands: the run's step, the node as Graph names it, and its task. */
+export interface WriteSpot {
+	/** The run's own step: the one the node ran in, a subgraph's write included. */
+	step: number;
+	/** `research:think`; none when the write has no writer. */
+	node: string | null;
+	/** Known for a subgraph's write, whose step lists its task; a run's own write leaves it to the step. */
+	taskId?: string;
+}
+
+/**
+ * A subgraph's write carries the subgraph's own step number and its node's bare name; its address names the subgraph's
+ * step, which `rootStepsOf` holds in the step its node ran in.
+ */
+export function writeSpotOf(write: ChannelWrite, steps: RootStep[]): WriteSpot {
+	for (const root of steps) {
+		const inner = root.inner.find((each) => each.address === write.address);
+		if (!inner) continue;
+		return {
+			step: root.step.step,
+			node: write.writer
+				? taskNodeOf({ namespace: inner.namespace, node: write.writer })
+				: null,
+			taskId: inner.tasks.find((task) => task.node === write.writer)?.taskId,
+		};
+	}
+	return { step: write.step, node: write.writer };
 }
 
 /** The nodes a step ran, said for a person: `input` before the run, `start` for the graph's own first step. */

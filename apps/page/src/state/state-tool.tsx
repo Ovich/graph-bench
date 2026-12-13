@@ -117,16 +117,18 @@ function StateOfRun(props: StateToolProps & { view: RunStateView }) {
 	const open = (channel: string | null) => setOpened({ ...opened, channel });
 	const links: StateLinks = {
 		onStep: (wanted) => setOpened({ channel: openedKey ?? null, step: wanted }),
-		onOpenNode: (node, atStep) =>
+		onOpenNode: (node, at) =>
 			props.onOpenNode(
 				node,
-				props.run.tasks.find(
-					(task) =>
-						!task.namespace && task.node === node && task.step === atStep,
-				)?.taskId,
+				at?.taskId ??
+					props.run.tasks.find(
+						(task) =>
+							!task.namespace && task.node === node && task.step === at?.step,
+					)?.taskId,
 			),
 		onOpenCall: props.onOpenCall,
 		callsOf: (atStep, node) => callsOfStep(props.run, linked, atStep, node),
+		callsOfTask: (taskId) => linked.ofTask.get(taskId),
 		pickedCall: props.pickedCall,
 	};
 	const channelCount = Math.max(view.channels.length, run.ranked.length);

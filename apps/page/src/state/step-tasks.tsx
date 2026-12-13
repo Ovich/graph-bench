@@ -1,36 +1,48 @@
 // The step whose state is shown: what ran in it, what came next, and what each of its tasks wrote, with the model calls
 // the task made. Tasks of one node that wrote the same channels are one line.
 import type { CallRow } from "@graph-bench/contracts";
-import { CallNumbers } from "../calls";
+import { CallNumbers, type TaskCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { type RootStep, stepWords } from "./state-rows";
 
 /** Where State leads: a step, a node on Graph, a model call. */
 export interface StateLinks {
 	onStep: (step: number) => void;
-	onOpenNode: (node: string, step?: number) => void;
+	/** A node on Graph: at a step of the run, or by the task itself. */
+	onOpenNode: (node: string, at?: { step?: number; taskId?: string }) => void;
 	onOpenCall: (number: string) => void;
 	/** The model calls a node made in one of the run's steps. */
 	callsOf: (step: number, node: string | null) => CallRow[];
+	/** The model calls one task made, as far as the page knows. */
+	callsOfTask: (taskId: string) => TaskCalls | undefined;
 	pickedCall?: string;
 }
 
 /** A node that ran, leading to its task on Graph; the graph's own start and the run's input are no node there. */
 export function NodeLink(props: {
 	node: string | null;
+	/** What is said when it is not the node's whole id: `think` for `research:think`. */
+	label?: string | null;
 	links: StateLinks;
 	step?: number;
+	taskId?: string;
 }) {
 	const { node } = props;
-	const words = (node ?? "unknown").replace("__start__", "start");
-	if (!node || node === "input" || node.startsWith("__"))
+	const named = props.label ?? node;
+	const words = (named ?? "unknown").replace("__start__", "start");
+	if (!node || named === "input" || named?.startsWith("__"))
 		return <code>{words}</code>;
 	return (
 		<button
 			type="button"
 			className="linked"
 			title={`open ${node} on Graph`}
-			onClick={() => props.links.onOpenNode(node, props.step)}
+			onClick={() =>
+				props.links.onOpenNode(node, {
+					step: props.step,
+					taskId: props.taskId,
+				})
+			}
 		>
 			{words}
 		</button>
