@@ -77,7 +77,12 @@ export const experimentVerb: VerbHandler<Records> = async (
 					[HELP_LINE],
 				)
 			: agreed(context, words);
-	const proposed = opened(context, question, request.inputText);
+	const proposed = opened(
+		context,
+		question,
+		request.inputText,
+		words !== undefined,
+	);
 	// D11's US3: a mandate agreed at once
 	if (proposed.exit !== 0 || words === undefined) return proposed;
 	const agreement = agreed(context, words);

@@ -374,3 +374,23 @@ test("each round says its peers filed or not; a peer reads only its own, and no 
 		"peers: editor filed",
 	);
 });
+
+test("a proposal agreed at once says its state once, agreed; one not agreed says not agreed (F12)", async () => {
+	const both = projectWith("together");
+	const agreedAtOnce = await experimentVerb(
+		both.context,
+		request("experiment", [QUESTION], { agreed: "yes, go" }, both.mandate),
+	);
+	expect(agreedAtOnce.text).toContain("proposed and agreed");
+	expect(agreedAtOnce.text).not.toContain("not agreed");
+	expect(agreedAtOnce.text).not.toContain("once they agree");
+	expect(agreedAtOnce.text.match(/^exp:1 {2}/gm)).toHaveLength(1);
+
+	const alone = projectWith("together");
+	const proposedOnly = await experimentVerb(
+		alone.context,
+		request("experiment", [QUESTION], {}, alone.mandate),
+	);
+	expect(proposedOnly.text).toContain("exp:1  proposed, not agreed");
+	expect(proposedOnly.text).toContain("once they agree");
+});

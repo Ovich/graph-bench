@@ -104,11 +104,15 @@ function trialLines(
 	];
 }
 
-/** `gbench experiment "<question>" --mandate <file|->` (D10): proposed until agreed; re-proposed while proposed. */
+/**
+ * `gbench experiment "<question>" --mandate <file|->` (D10): proposed until agreed; re-proposed while proposed.
+ * `agreedAtOnce`: the person's words follow in the same answer, which reads the state once, after them.
+ */
 export function opened(
 	context: ExperimentVerbContext,
 	question: string,
 	mandateText: string | undefined,
+	agreedAtOnce = false,
 ): VerbAnswer {
 	const asked = question.trim();
 	if (!mandateText)
@@ -153,8 +157,12 @@ export function opened(
 			[
 				`${experimentAddress(id)} ${current ? "re-proposed: the mandate replaced" : "proposed"}: ${asked}`,
 				...mandateLines(mandate),
-				...headLines(context, experiment),
-				"hint: show the person this mandate; once they agree: gbench experiment --agreed '<their words>'",
+				...(agreedAtOnce
+					? []
+					: [
+							...headLines(context, experiment),
+							"hint: show the person this mandate; once they agree: gbench experiment --agreed '<their words>'",
+						]),
 			].join("\n"),
 			[...trialLines(context, mandate), WAIT_LINE],
 		),
