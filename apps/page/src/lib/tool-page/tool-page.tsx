@@ -2,8 +2,8 @@
 // docked beside or under the list for the row opened. A page says what its rows are and what the pane shows; the keys
 // (`/`, arrows, `j` `k`, Enter, Esc, `c`, `y`), the docking and the way back to the row are here.
 import type { ReactNode } from "react";
-import { DevRow, DevTool, matchesFilter } from "../dev-tool";
-import { InspectorHead, Split } from "../pane";
+import { DevRow, DevTool, matchesFilter } from "./dev-tool";
+import { InspectorHead, Split } from "./pane";
 
 export { DevRow as ToolRow, matchesFilter };
 

@@ -8,7 +8,5 @@ export {
 export {
 	type ClockWindow,
 	clockWords,
-	type RunClockView,
 	ticksOf,
-	useRunClock,
 } from "./window";

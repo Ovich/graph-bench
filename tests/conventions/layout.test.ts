@@ -234,6 +234,20 @@ forbiddenImports.push(
 	})),
 );
 
+// redesign#D6: lib/tool-page is the one way to make a list page; what it holds (the bar and keys, the pane, the run's
+// clock against the rows) is imported by nothing outside it but through its entry.
+test("nothing outside lib/tool-page imports what is inside it, only its entry", () => {
+	const inside = "apps/page/src/lib/tool-page";
+	const entry = [inside, `${inside}/index`];
+	const offenders = workspaceImports.filter(
+		(edge) =>
+			lands(edge, inside) &&
+			!edge.from.startsWith(`${inside}/`) &&
+			!entry.includes(edge.to),
+	);
+	expect(describeEdges(offenders)).toEqual([]);
+});
+
 // redesign#D7: calls/ is under Graph and State and knows neither; State never imports Graph.
 forbiddenImports.push(
 	...["graph", "state"].map((tool) => ({

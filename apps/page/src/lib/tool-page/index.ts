@@ -1,3 +1,3 @@
-export { Fact, Key } from "../pane";
+export { Fact, Key } from "./pane";
 export { matchesFilter, ToolPage, ToolRow } from "./tool-page";
 export { useToolList } from "./use-tool-list";

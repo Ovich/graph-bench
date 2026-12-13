@@ -1,7 +1,7 @@
 // A list and, beside it, the one thing opened from it: the list keeps its place and its size of type, the inspector
 // scrolls on its own. Beside the list when there is room, under it (as a browser's own tools dock) when there is not.
 import { type ReactNode, useEffect, useRef } from "react";
-import { isTextField } from "../text-field";
+import { isTextField } from "../../text-field";
 import "./pane.css";
 
 export function Split(props: {

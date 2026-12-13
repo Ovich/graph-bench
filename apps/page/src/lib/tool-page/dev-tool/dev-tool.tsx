@@ -1,8 +1,8 @@
 // The bar and keys of a ToolPage (one-design#D1): the page's facts, the one `/` filter, and the keys over its
 // `[data-row]` rows; `c` copies a row's address, `y` its value.
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { copyText } from "../json-viewer";
-import { isTextField } from "../text-field";
+import { copyText } from "../../json-viewer";
+import { isTextField } from "../../text-field";
 import "./dev-tool.css";
 import { rowStepOf } from "./row-step";
 

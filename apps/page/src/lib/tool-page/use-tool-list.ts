@@ -1,8 +1,9 @@
 // The scrolling list inside a ToolPage: its width, whether its rows overflow it, the run's clock against the rows in
 // view, and the opened row kept in view.
 import type { RefObject } from "react";
-import { type ClockWindow, useRunClock, useWidth } from "../clock";
-import { useOpenedRow, useOverflowsClosed } from "../pane";
+import { type ClockWindow, useWidth } from "../clock";
+import { useOpenedRow, useOverflowsClosed } from "./pane";
+import { useRunClock } from "./use-run-clock";
 
 /** The key and the head above the rows, and the space under them. */
 const LIST_REST = 70;
