@@ -158,6 +158,13 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await expect(rows.first()).toContainText("a shorter report");
 		await expect(rows.first().getByTestId("idea-standing")).toHaveText("kept");
 		await expect(rows.last()).toContainText("Original context");
+		// the original's own verdict stands on its row, and the CLI says it beside
+		await expect(rows.last().getByTestId("idea-standing")).toHaveText(
+			"dropped",
+		);
+		const said = gbench("show", "@exp");
+		expect(said.said).toContain("original context: sent on 1 recorded call");
+		expect(said.said).toContain('dropped  "too long"');
 		const idea = page.getByTestId("opened-idea");
 		await expect(idea.getByTestId("idea-decision")).toContainText(
 			"yes, keep it",
