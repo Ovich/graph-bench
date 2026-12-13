@@ -12,7 +12,7 @@
 	flex: none;
 	white-space: nowrap;
 }
-.namecell code {
+.dt-row .namecell code {
 	font: 500 12px / 20px var(--mono);
 }
 .namecell code i {
