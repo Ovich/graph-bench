@@ -4,9 +4,9 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { labDetail } from "../lab/lab-reads";
+import { experimentVerb } from "../experiment";
 import { Records } from "../records";
-import { experimentVerb } from ".";
+import { labDetail } from "./lab-reads";
 
 test("a try sent under the experiment counts its marks only; one sent under none counts all", async () => {
 	let now = Date.parse("2026-12-11T10:00:00Z");
