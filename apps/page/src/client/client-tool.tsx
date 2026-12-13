@@ -2,7 +2,7 @@
 // every event on it; under it one list in the order it happened, the input first and the output last, each event with
 // its time and how long after the one before it came. A `change` says which state write it announces, or that there is
 // none. An event opens beside the list, its payload whole. A kind is the app's own word, set as code.
-import type { RunDetail } from "@graph-bench/contracts";
+import { eventCountOf, type RunDetail } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { clockWords, RunStrip, type StripItem } from "../lib/clock";
@@ -12,7 +12,6 @@ import { KindChips } from "../lib/kind-chips";
 import { Fact, ToolPage, ToolRow, useToolList } from "../lib/tool-page";
 import {
 	type ClientListRow,
-	eventCountOf,
 	isJoined,
 	isShown,
 	kindCountsOf,

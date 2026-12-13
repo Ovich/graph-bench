@@ -452,6 +452,15 @@ function nodesByChanges(steps: StateStep[]): string[] {
 		.map(([node]) => node);
 }
 
+/** `5 steps, 4 more inside subgraphs`: the run's own steps as the page counts them, then the subgraphs' besides. */
+function stepCountWords(
+	steps: { checkpoint: { namespace: string } }[],
+): string {
+	const own = steps.filter((step) => !step.checkpoint.namespace).length;
+	const inside = steps.length - own;
+	return `${own} step${own === 1 ? "" : "s"}${inside ? `, ${inside} more inside subgraphs` : ""}`;
+}
+
 /** The steps whose tasks wrote no channel, as one line: `3 steps wrote nothing: next_step, route ×2` (D2). */
 function foldedOf(steps: StateStep[], unfoldLine: string) {
 	const nodes = steps.flatMap((step) => step.nodes);
@@ -578,7 +587,7 @@ function stepsAnswer(
 		{
 			kind: "state-steps",
 			address,
-			summary: `${address}: ${steps.length} step${steps.length === 1 ? "" : "s"}${options.node ? ` of ${options.node}` : ""}${changedCount !== undefined ? `, ${options.all ? "all " : ""}${changedCount} channel${changedCount === 1 ? "" : "s"} changed` : ""}`,
+			summary: `${address}: ${stepCountWords(steps)}${options.node ? ` of ${options.node}` : ""}${changedCount !== undefined ? `, ${options.all ? "all " : ""}${changedCount} channel${changedCount === 1 ? "" : "s"} changed` : ""}`,
 			lines,
 			...(changed ? { changed } : {}),
 			...(subgraphChanged?.length ? { subgraphChanged } : {}),
@@ -1086,10 +1095,19 @@ function valueAnswer(
 ): VerbAnswer {
 	const at = runAddress(run);
 	const stepRef = canonicalStepRef(typedStepRef);
-	const step = StateReading.steps(source, run).find(
-		(each) => each.stepRef === stepRef,
+	const steps = StateReading.steps(source, run);
+	const roots = steps.flatMap((each) =>
+		each.checkpoint.namespace ? [] : [each.checkpoint.step],
 	);
-	const address = `${at}/${stepRef}${path ? `:${path}` : ""}`;
+	// an address noted before a subgraph's writes had their node's step: the same end, at the next root step
+	const next = stepRef.replace(/^state@(-?\d+)(?=\/ns:)/, (_, typed) => {
+		const later = roots.find((root) => root > Number(typed));
+		return `state@${later ?? typed}`;
+	});
+	const step =
+		steps.find((each) => each.stepRef === stepRef) ??
+		steps.find((each) => each.stepRef === next);
+	const address = `${at}/${step?.stepRef ?? stepRef}${path ? `:${path}` : ""}`;
 	const value = step
 		? path
 			? valueAt(step.checkpoint.values ?? {}, path)

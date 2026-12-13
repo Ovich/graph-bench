@@ -1,6 +1,6 @@
 // `gbench show <run> --client` (one-design#D5): a run's IN, OUT and output as an agent reads them, bounded, with the
 // `next:` lines that narrow to a kind or open one event whole.
-import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { EXIT, eventCountOf, type VerbAnswer } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { Records } from "../records";
@@ -81,7 +81,7 @@ function sectionsOf(
 						`  ${given.kind}  ${oneLine(given.value, VALUE_LINE_CHARS)}`,
 				)
 			: ["  nothing recorded"]),
-		`OUT  ${shown.length === reading.out.length ? `${shown.length} events` : `${shown.length} of ${reading.out.length} events`}`,
+		`OUT  ${outCountWords(shown, reading.out)}`,
 		...(shown.length
 			? shown.map((row) => outLine(row))
 			: ["  no custom stream events"]),
@@ -93,6 +93,13 @@ function sectionsOf(
 				)
 			: ["  no final values recorded"]),
 	];
+}
+
+/** `312 events in 35 rows`; of a filtered view, `12 of 312 events in 3 of 35 rows`. */
+function outCountWords(shown: ClientOut[], all: ClientOut[]): string {
+	return shown.length === all.length
+		? `${eventCountOf(all)} events in ${all.length} rows`
+		: `${eventCountOf(shown)} of ${eventCountOf(all)} events in ${shown.length} of ${all.length} rows`;
 }
 
 /** The lines kept under the bound, at a line boundary, and how many were left. */

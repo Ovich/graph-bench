@@ -17,12 +17,14 @@ import { badgeOf, shapeWordsOf } from "./changes/changes-ranking";
 import { ShapedDiff } from "./changes/shaped-diff";
 import {
 	type ChannelRow,
+	nodeWordsOf,
 	type RootStep,
 	rootStepsOf,
 	valueBrief,
 	valueThenOf,
 	type WriteSpot,
 	writeSpotOf,
+	writesAtStep,
 } from "./state-rows";
 import { statePathOf } from "./state-text";
 import { NodeLink, type StateLinks } from "./step-tasks";
@@ -56,15 +58,19 @@ export function ChannelPane(props: {
 	const here = useMemo(
 		() =>
 			step && writes && "value" in writes
-				? writes.value.find(
-						(write) => write.run === run.run && write.address === step.address,
-					)
-				: undefined,
-		[writes, step, run.run],
+				? writesAtStep(writes.value, run.run, props.steps, step.step)
+				: [],
+		[writes, step, run.run, props.steps],
 	);
 	const marks = useMemo(() => {
 		if ("none" in then) return undefined;
-		const from = step ? here?.shape : hadBefore ? shape : undefined;
+		// several writes at one step: the value is the result of them all, so none of it is marked
+		const from =
+			step && here.length === 1
+				? here[0]?.write.shape
+				: hadBefore
+					? shape
+					: undefined;
 		return from && changedPathsOf(from, then.value, row.channel);
 	}, [then, step, here, hadBefore, shape, row.channel]);
 	return (
@@ -82,25 +88,31 @@ export function ChannelPane(props: {
 					</p>
 				))}
 			{row.declared?.description && <p>{row.declared.description}</p>}
-			{step && here && (
-				<section data-testid="state-write-here">
+			{here.map(({ write, spot }, at) => (
+				<section
+					// biome-ignore lint/suspicious/noArrayIndexKey: parallel writes share an address; their place is theirs
+					key={at}
+					data-testid="state-write-here"
+				>
 					<h4>
-						Written at this step <small>{writeWords(here)}</small>
+						Written at this step <small>{writeWords(write)}</small>
 					</h4>
 					<p className="madeby">
-						by <NodeLink node={here.writer} links={links} step={here.step} />
-						<CallNumbers
-							calls={links.callsOf(here.step, here.writer)}
-							picked={links.pickedCall}
-							named
-							onOpen={links.onOpenCall}
+						by{" "}
+						<NodeLink
+							node={spot.node}
+							label={write.writer}
+							links={links}
+							step={spot.step}
+							taskId={spot.taskId}
 						/>
+						<WriteCalls spot={spot} links={links} named />
 					</p>
-					{here.change !== "set" && (
-						<ShapedDiff shape={here.shape} path={row.channel} />
+					{write.change !== "set" && (
+						<ShapedDiff shape={write.shape} path={row.channel} />
 					)}
 				</section>
-			)}
+			))}
 			{shape && !step && hadBefore && (
 				<section data-component="channel-diff">
 					<h4>
@@ -267,7 +279,7 @@ function Writes(props: {
 							) : (
 								<>
 									<span className="f">step {spot.step}</span>
-									<code>{write.writer ?? "unknown"}</code>
+									<code>{nodeWordsOf(write.writer)}</code>
 								</>
 							)}
 						</div>
@@ -292,8 +304,12 @@ function Writes(props: {
 }
 
 /** The model calls behind a write: its own task's, each known by the hook's task id or `maybe`; else its node's at its step. */
-export function WriteCalls(props: { spot: WriteSpot; links: StateLinks }) {
-	const { spot, links } = props;
+export function WriteCalls(props: {
+	spot: WriteSpot;
+	links: StateLinks;
+	named?: boolean;
+}) {
+	const { spot, links, named } = props;
 	const made = spot.taskId ? links.callsOfTask(spot.taskId) : undefined;
 	if (!made)
 		return (
@@ -301,6 +317,7 @@ export function WriteCalls(props: { spot: WriteSpot; links: StateLinks }) {
 				calls={links.callsOf(spot.step, spot.node)}
 				picked={links.pickedCall}
 				most={2}
+				named={named}
 				onOpen={links.onOpenCall}
 			/>
 		);
@@ -310,6 +327,7 @@ export function WriteCalls(props: { spot: WriteSpot; links: StateLinks }) {
 				calls={made.own}
 				picked={links.pickedCall}
 				most={2}
+				named={named}
 				onOpen={links.onOpenCall}
 			/>
 			<CallNumbers
@@ -317,6 +335,7 @@ export function WriteCalls(props: { spot: WriteSpot; links: StateLinks }) {
 				maybe
 				picked={links.pickedCall}
 				most={2}
+				named={named}
 				onOpen={links.onOpenCall}
 			/>
 		</>
@@ -360,7 +379,7 @@ function InnerWrites(props: {
 						>
 							step {steps[at]?.step.step}
 						</button>
-						<code>{write.writer ?? "unknown"}</code>
+						<code>{nodeWordsOf(write.writer)}</code>
 					</div>
 					{opened === index && (
 						<JsonViewer value={write.new} path={row.channel} openDepth={1} />

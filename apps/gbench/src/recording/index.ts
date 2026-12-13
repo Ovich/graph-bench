@@ -8,6 +8,7 @@ import {
 	EXIT,
 	type RecordingSummary,
 	type RecordingSwitch,
+	shownStatusOf,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -233,7 +234,7 @@ function recordingRunsAnswer(
 			);
 			for (const run of ofGraph.filter((each) => each.threadId === threadId))
 				lines.push(
-					`      ${run.name} ${localSecondsOf(run.startedAt)} ${run.status} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
+					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
 				);
 		}
 	}

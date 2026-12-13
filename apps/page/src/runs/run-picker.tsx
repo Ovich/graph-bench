@@ -1,11 +1,12 @@
 // The run picker (see-graph#D27, calls#D22; recording#D2, #D7): in the top bar, `run <name> · <time> · <n> calls ▾`,
 // opening the two-level selector: the recordings, newest first, then the picked recording's runs as a vertical list by
 // graph, then thread (prototype `recording-selector`, `recording-runs`). Only the run picked is read whole.
-import type {
-	RecordingSummary,
-	RunListing,
-	RunStateView,
-	RunSummary,
+import {
+	type RecordingSummary,
+	type RunListing,
+	type RunStateView,
+	type RunSummary,
+	shownStatusOf,
 } from "@graph-bench/contracts";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
@@ -14,12 +15,9 @@ import { clockWords } from "../lib/clock";
 import { localTimeOf } from "../lib/local-time";
 
 const timeOf = (iso: string) => localTimeOf(iso);
-const endOf = (run: Pick<RunSummary, "status" | "threadStatus">) =>
-	run.status === "cut"
-		? "cut by stop"
-		: run.threadStatus === "interrupted"
-			? "interrupted"
-			: run.status;
+const endOf = (
+	run: Pick<RunSummary, "status" | "threadStatus" | "interrupt">,
+) => (run.status === "cut" ? "cut by stop" : shownStatusOf(run));
 const callsOf = (run: { calls: number }) =>
 	`${run.calls} call${run.calls === 1 ? "" : "s"}`;
 

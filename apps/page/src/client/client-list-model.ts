@@ -148,10 +148,6 @@ export function changeTargetOf(payload: unknown): string {
 		: (Object.keys(payload)[0] ?? "—");
 }
 
-/** How many custom events the rows hold: a joined text row holds its fragments. */
-export const eventCountOf = (out: ClientListRow[]): number =>
-	out.reduce((sum, row) => sum + (row.fragments ?? 1), 0);
-
 /** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
 export const offsetOf = (atSeconds: number | undefined): string =>
 	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;

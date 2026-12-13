@@ -362,6 +362,7 @@ export interface RunListingRow {
 	startedBy: string;
 	calls: number;
 	startedAtNode?: string;
+	interrupt?: RunInterrupt;
 	/** An app run's nodes, distinct, in the order they first ran: a reading aid telling its runs apart. */
 	nodes?: string[];
 }
@@ -380,6 +381,7 @@ interface StoredListing {
 	model_calls: number;
 	nodes: string | null;
 	started_at_node: string | null;
+	interrupt: string | null;
 	case_name?: string | null;
 }
 
@@ -396,8 +398,28 @@ const listingOf = (row: StoredListing): RunListingRow => ({
 	startedBy: row.started_by,
 	calls: row.model_calls,
 	...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
+	...(row.interrupt
+		? { interrupt: fromJson(row.interrupt) as RunInterrupt }
+		: {}),
 	...(row.nodes ? { nodes: [...new Set(row.nodes.split("\u001f"))] } : {}),
 });
+
+/**
+ * An outside run's root nodes were once recorded twice: under their real ids, and again as `<checkpoint id>:<node>` from
+ * the thread's history. Those second ones are left out where a real task of the same node and step exists.
+ */
+function withoutDoubledTasks(tasks: RunTask[]): RunTask[] {
+	const real = new Set(
+		tasks
+			.filter((task) => !task.taskId.endsWith(`:${task.node}`))
+			.map((task) => `${task.namespace}|${task.step}|${task.node}`),
+	);
+	return tasks.filter(
+		(task) =>
+			!task.taskId.endsWith(`:${task.node}`) ||
+			!real.has(`${task.namespace}|${task.step}|${task.node}`),
+	);
+}
 
 const runChangeColumns: Record<keyof RunChange, string> = {
 	status: "status",
@@ -582,7 +604,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT r.graph_id, r.name, r.thread_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
-							r.by_bench, r.started_by, r.started_at_node,
+							r.by_bench, r.started_by, r.started_at_node, r.interrupt,
 							CASE WHEN r.started_by = 'app' THEN (SELECT COUNT(*) FROM captured_calls cc WHERE cc.run_id = r.run_id)
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
 							CASE WHEN r.started_by = 'app' THEN (SELECT group_concat(node, char(31)) FROM (SELECT cc.node FROM captured_calls cc WHERE cc.run_id = r.run_id AND cc.node IS NOT NULL ORDER BY cc.started_at, cc.id)) END AS nodes
@@ -623,31 +645,33 @@ function readsOf(database: Database, folder: string, path: string) {
 		},
 		tasks: {
 			list: (run: RunRef): RunTask[] =>
-				database
-					.query<
-						{
-							namespace: string;
-							node: string;
-							task_id: string;
-							step: number;
-							started_at: string;
-							ended_at: string | null;
-							error: string | null;
-						},
-						[string, string]
-					>(
-						"SELECT * FROM tasks WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
-					)
-					.all(run.graphId, run.name)
-					.map((row) => ({
-						namespace: row.namespace,
-						node: row.node,
-						taskId: row.task_id,
-						step: row.step,
-						startedAt: row.started_at,
-						endedAt: orUndefined(row.ended_at),
-						error: orUndefined(row.error),
-					})),
+				withoutDoubledTasks(
+					database
+						.query<
+							{
+								namespace: string;
+								node: string;
+								task_id: string;
+								step: number;
+								started_at: string;
+								ended_at: string | null;
+								error: string | null;
+							},
+							[string, string]
+						>(
+							"SELECT * FROM tasks WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
+						)
+						.all(run.graphId, run.name)
+						.map((row) => ({
+							namespace: row.namespace,
+							node: row.node,
+							taskId: row.task_id,
+							step: row.step,
+							startedAt: row.started_at,
+							endedAt: orUndefined(row.ended_at),
+							error: orUndefined(row.error),
+						})),
+				),
 		},
 		checkpoints: {
 			list: (run: RunRef): RunCheckpoint[] =>

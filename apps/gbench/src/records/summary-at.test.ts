@@ -53,9 +53,16 @@ test("summaryAt: runs, the newest run across graphs, and whether one is running"
 		},
 		graphRunning: false,
 	});
-	// a waiting thread says `interrupted`, whatever the run's own status
+	// a thread waiting on a later run's question leaves this run's own status
 	raw.run(
 		"UPDATE runs SET status = 'success', thread_status = 'interrupted' WHERE graph_id = 'review'",
+	);
+	expect(Records.summaryAt(dir)).toMatchObject({
+		lastRun: { graph: "review", status: "success" },
+	});
+	// a thread waiting on this run's own question says `interrupted`
+	raw.run(
+		`UPDATE runs SET interrupt = '{"kind":"dynamic","node":"ask"}' WHERE graph_id = 'review'`,
 	);
 	expect(Records.summaryAt(dir)).toMatchObject({
 		lastRun: { graph: "review", status: "interrupted" },

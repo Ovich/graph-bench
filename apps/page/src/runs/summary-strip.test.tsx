@@ -3,13 +3,14 @@ import type { RunDetail } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { runDurationOf, SummaryStrip } from "./summary-strip";
 
-const runOf = (threadStatus?: string): RunDetail =>
+const runOf = (threadStatus?: string, interrupt?: unknown): RunDetail =>
 	({
 		graphId: "review_js",
 		name: "review",
 		threadId: "thread-0123456789",
 		status: "success",
 		threadStatus,
+		interrupt,
 		startedBy: "graph-bench",
 		byBench: true,
 		startedAt: "2026-12-06T10:00:00.000Z",
@@ -17,7 +18,20 @@ const runOf = (threadStatus?: string): RunDetail =>
 		calls: 0,
 	}) as RunDetail;
 
-test("a thread stopped at an interrupt shows the interrupt pill beside the run's status", () => {
+test("a run whose own question its thread waits on shows the interrupt pill beside its status", () => {
+	const markup = renderToStaticMarkup(
+		<SummaryStrip
+			failedCalls={[]}
+			onOpenCall={() => {}}
+			run={runOf("interrupted", { kind: "dynamic", node: "ask" })}
+		/>,
+	);
+	expect(markup).toContain('data-component="interrupt-pill"');
+	expect(markup).toContain("thread interrupted");
+	expect(markup).toContain('data-component="run-header"');
+});
+
+test("a run whose thread waits on a later run's question says its own status, no pill", () => {
 	const markup = renderToStaticMarkup(
 		<SummaryStrip
 			failedCalls={[]}
@@ -25,9 +39,8 @@ test("a thread stopped at an interrupt shows the interrupt pill beside the run's
 			run={runOf("interrupted")}
 		/>,
 	);
-	expect(markup).toContain('data-component="interrupt-pill"');
-	expect(markup).toContain("thread interrupted");
-	expect(markup).toContain('data-component="run-header"');
+	expect(markup).not.toContain("interrupt-pill");
+	expect(markup).toContain(">success<");
 });
 
 test("a run that is not interrupted shows no interrupt pill", () => {

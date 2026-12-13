@@ -43,6 +43,7 @@ import {
 import { nextRunName } from "./run-names";
 import { startedByOf } from "./run-starters";
 import { type WaitOutcome, waitForRun } from "./run-waiting";
+import { nodesRanInHistory } from "./state-capture";
 
 export interface StartedRun {
 	graphId: string;
@@ -523,20 +524,18 @@ export class FolderRuns {
 		const history = await Threads.history(server, run.threadId, {
 			limit: HISTORY_STATES_MAX,
 		}).catch(() => []);
-		for (const state of history.slice().reverse()) {
-			const step =
-				typeof state.metadata?.step === "number" ? state.metadata.step : 0;
-			// each checkpoint names the nodes that ran next from it; a finished one lists no tasks (Python)
-			for (const node of state.next)
-				if (node !== "__start__")
-					this.records.tasks.add(run, {
-						namespace: "",
-						node,
-						taskId: `${state.checkpoint.checkpoint_id}:${node}`,
-						step: step + 1,
-						startedAt: state.created_at ?? this.context.clock().toISOString(),
-					});
-		}
+		const recorded = this.records.tasks
+			.list(run)
+			.filter((task) => !task.namespace)
+			.map((task) => `${task.step} ${task.node}`);
+		for (const next of nodesRanInHistory(history, run.runId, recorded))
+			this.records.tasks.add(run, {
+				namespace: "",
+				node: next.node,
+				taskId: `${next.checkpointId}:${next.node}`,
+				step: next.step,
+				startedAt: next.createdAt ?? this.context.clock().toISOString(),
+			});
 	}
 }
 

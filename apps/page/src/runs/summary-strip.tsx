@@ -1,5 +1,9 @@
 // The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
-import type { CallRow, RunDetail } from "@graph-bench/contracts";
+import {
+	type CallRow,
+	type RunDetail,
+	shownStatusOf,
+} from "@graph-bench/contracts";
 import { CallNumbers, notAllExactWordsOf, stopFlagWordsOf } from "../calls";
 import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
@@ -63,8 +67,7 @@ export function SummaryStrip(props: {
 	const { run } = props;
 	const stopFlag = stopFlagWordsOf(run);
 	const notAllExact = notAllExactWordsOf(run.captureCounts);
-	const status =
-		run.threadStatus === "interrupted" ? "interrupted" : run.status;
+	const status = shownStatusOf(run);
 	return (
 		<div
 			className="sumstrip"

@@ -6,7 +6,7 @@ import type {
 	StateViewRun,
 	StateViewStep,
 } from "@graph-bench/contracts";
-import { rootStepsOf, writeSpotOf } from "./state-rows";
+import { rootStepsOf, writeSpotOf, writesAtStep } from "./state-rows";
 
 const stepOf = (over: Partial<StateViewStep>): StateViewStep => ({
 	address: "g/r/state@0",
@@ -29,6 +29,7 @@ const run = {
 		stepOf({
 			address: "g/r/state@6",
 			step: 6,
+			rootStep: 6,
 			nodes: ["plan"],
 			tasks: [{ taskId: "plan-task", node: "plan", wrote: [] }],
 		}),
@@ -36,6 +37,7 @@ const run = {
 			stepOf({
 				address: `g/r/state@6/ns:research@1#${id.slice(0, 4)}`,
 				step: 1,
+				rootStep: 7,
 				namespace: `research:${id}`,
 				nodes: ["think"],
 				tasks: [{ taskId: `think-${id}`, node: "think", wrote: ["notes"] }],
@@ -44,6 +46,7 @@ const run = {
 		stepOf({
 			address: "g/r/state@7",
 			step: 7,
+			rootStep: 7,
 			nodes: ["research", "research", "research"],
 			tasks: ids.map((id) => ({
 				taskId: id,
@@ -54,6 +57,10 @@ const run = {
 	],
 } as unknown as StateViewRun;
 const steps = rootStepsOf(run);
+
+test("a subgraph's steps go to the root step the bench says they ran in", () => {
+	expect(steps.map((root) => root.inner.length)).toEqual([0, 3]);
+});
 
 const writeOf = (over: Partial<ChannelWrite>): ChannelWrite =>
 	({
@@ -94,4 +101,28 @@ test("a write of the graph's own node stays at its own step, with no task of its
 			steps,
 		),
 	).toEqual({ step: 6, node: "plan" });
+});
+
+test("the writes at a pressed step: the root's own, a subgraph's node's, and parallel ones, in the order served", () => {
+	const root = writeOf({ address: "g/r/state@6", step: 6, writer: "plan" });
+	const inner = ids.map((id) =>
+		writeOf({
+			address: `g/r/state@6/ns:research@1#${id.slice(0, 4)}`,
+			step: 1,
+		}),
+	);
+	const all = [
+		root,
+		...inner,
+		writeOf({ run: "other", address: "x", step: 7 }),
+	];
+	expect(writesAtStep(all, "r", steps, 6).map(({ write }) => write)).toEqual([
+		root,
+	]);
+	const parallel = writesAtStep(all, "r", steps, 7);
+	expect(parallel.map(({ write }) => write)).toEqual(inner);
+	expect(parallel.map(({ spot }) => spot.taskId)).toEqual(
+		ids.map((id) => `think-${id}`),
+	);
+	expect(writesAtStep(all, "r", steps, 3)).toEqual([]);
 });

@@ -38,6 +38,16 @@ export function pathOfNamespace(namespace: string[]): string[] {
 		.map((part) => part.split(":")[0] ?? part);
 }
 
+/** The task a call ran in: the id that ends its namespace, `research:<id>|think:<id>`; none where a segment has no id. */
+function taskFieldOf(checkpointNs: string): { taskId?: string } {
+	const id = checkpointNs
+		.split("|")
+		.findLast((part) => part.includes(":"))
+		?.split(":")
+		.at(-1);
+	return id ? { taskId: id } : {};
+}
+
 type Timing = Pick<
 	CallChange,
 	"firstContentMs" | "firstThinkingMs" | "firstTextMs" | "lastChunkMs"
@@ -121,6 +131,7 @@ export class CallFold {
 							...(event.stateMessageIds.length
 								? { stateMessageIds: event.stateMessageIds }
 								: {}),
+							...taskFieldOf(event.at.checkpointNs),
 						},
 						context: event.messages,
 						// call-labs#D34: the start's messages as received, a lab's exact rebuild

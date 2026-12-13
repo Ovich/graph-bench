@@ -59,6 +59,8 @@ export interface StepFilter {
 export interface StateStep {
 	/** `state@<n>` or `state@<n>/ns:<node>@<m>` (graph-bench-state#D18) */
 	stepRef: string;
+	/** the run's own step this one ran in */
+	rootStep: number;
 	checkpoint: CheckpointState;
 	nodes: string[];
 	/** each change with the channel's value before the step and after it */
@@ -221,13 +223,39 @@ function previousTurnEnd(
 }
 
 /**
+ * The root step a subgraph's checkpoint ran in, once the records hold it: its task's, by the id in the first segment
+ * of its namespace; without one, the next root step its node ran in.
+ */
+function holdingSteps(
+	source: StateSource,
+	run: RunRef,
+	checkpoints: CheckpointState[],
+) {
+	const tasks = tasksOnce(source, run).filter((task) => !task.namespace);
+	const roots = checkpoints.flatMap((checkpoint, at) =>
+		checkpoint.namespace ? [] : [{ step: checkpoint.step, at }],
+	);
+	return (namespace: string, at: number): number | undefined => {
+		const [node = "", id] = (namespace.split("|")[0] ?? "").split(":");
+		const own = id && tasks.find((task) => task.taskId === id)?.step;
+		if (typeof own === "number")
+			return roots.find((root) => root.step === own)?.step;
+		return roots.find(
+			(root) =>
+				root.at > at &&
+				tasks.some((task) => task.node === node && task.step === root.step),
+		)?.step;
+	};
+}
+
+/**
  * Every checkpoint of a run with its step address and the checkpoint it follows, the turn before's included. A
  * subgraph re-seeded from its parent each run follows, at its first checkpoint, the parent's state at the end of the
  * turn before (graph-bench-field-fixes#D4, #D11): `baseline` names that turn; null when diffed against absent.
  */
 function orderedCheckpoints(source: StateSource, run: RunRef) {
 	const checkpoints = checkpointsOnce(source, run);
-	let rootStep = -1;
+	let lastSeen = -1;
 	const byId = new Map(
 		checkpoints.map((checkpoint) => [checkpoint.checkpointId, checkpoint]),
 	);
@@ -238,8 +266,12 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 		? { turn: turnOf(source, run) - 1 }
 		: null;
 	const instanceOf = subgraphInstances(checkpoints);
-	return checkpoints.map((checkpoint) => {
-		if (!checkpoint.namespace) rootStep = checkpoint.step;
+	const holderOf = holdingSteps(source, run, checkpoints);
+	return checkpoints.map((checkpoint, at) => {
+		if (!checkpoint.namespace) lastSeen = checkpoint.step;
+		const rootStep = checkpoint.namespace
+			? (holderOf(checkpoint.namespace, at) ?? lastSeen)
+			: checkpoint.step;
 		const nested = namespaceNodes(checkpoint.namespace).map(
 			(node) => `/ns:${node}`,
 		);
@@ -252,10 +284,17 @@ function orderedCheckpoints(source: StateSource, run: RunRef) {
 			lastOfNamespace.get(checkpoint.namespace);
 		lastOfNamespace.set(checkpoint.namespace, checkpoint);
 		if (followed || !checkpoint.namespace)
-			return { checkpoint, stepRef, before: followed, baseline: null };
+			return {
+				checkpoint,
+				stepRef,
+				rootStep,
+				before: followed,
+				baseline: null,
+			};
 		return {
 			checkpoint,
 			stepRef,
+			rootStep,
 			before: previous && seededPart(previous, checkpoint),
 			baseline: previousTurn,
 		};
@@ -325,7 +364,7 @@ function steps(
 				filter.namespace === undefined ||
 				checkpoint.namespace === filter.namespace,
 		)
-		.map(({ checkpoint, stepRef, before, baseline }) => {
+		.map(({ checkpoint, stepRef, rootStep, before, baseline }) => {
 			const wrote = tasksAt(tasks, checkpoint);
 			const after = checkpoint.values ?? {};
 			const prior = before?.values ?? {};
@@ -351,6 +390,7 @@ function steps(
 			});
 			return {
 				stepRef,
+				rootStep,
 				checkpoint,
 				nodes: wrote.map((task) => task.node),
 				changes,

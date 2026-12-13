@@ -5,6 +5,7 @@ import {
 	EXIT,
 	isModelCall,
 	resumeLineOf,
+	shownStatusOf,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
@@ -46,12 +47,13 @@ import {
 	interruptWords,
 	nodesText,
 	ranInWords,
+	rootInStepOrder,
 	THREAD_GONE_WORDS,
 	threadGone,
 } from "./run-words";
 
 function runLine(run: RunRow): string {
-	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : run.status}${run.threadStatus === "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}`;
 }
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
@@ -357,7 +359,7 @@ function runAnswer(
 	const row = runs.records.runs.get(run);
 	if (!row) return undefined;
 	const address = `${run.graphId}/${run.name}`;
-	const tasks = runs.records.tasks.list(run);
+	const tasks = rootInStepOrder(runs.records.tasks.list(run));
 	// run-node#1247: a node run lists the nodes that ran; the root task its stop left pending is its next, not a node
 	const ran = (task: (typeof tasks)[number]) =>
 		task.endedAt !== undefined || task.error !== undefined;
@@ -370,13 +372,14 @@ function runAnswer(
 			...(byNamespace.get(task.namespace) ?? []),
 			`${task.node}${task.error ? " (failed)" : ""}`,
 		]);
-	const statusWords = threadGone(row) ? THREAD_GONE_WORDS : row.status;
+	const shown = shownStatusOf(row);
+	const statusWords = threadGone(row) ? THREAD_GONE_WORDS : shown;
 	const duration = row.endedAt
 		? `${((Date.parse(row.endedAt) - Date.parse(row.startedAt)) / 1000).toFixed(1)} s`
 		: "still running";
 	const recording = row.status === "running" || row.status === "pending";
 	const lines = [
-		`${address}  ${statusWords}  ${row.threadId ? `thread ${row.threadId}` : "no thread"}${row.threadStatus && !threadGone(row) ? ` (${row.threadStatus})` : ""}`,
+		`${address}  ${statusWords}  ${row.threadId ? `thread ${row.threadId}` : "no thread"}${row.threadStatus && !threadGone(row) && row.threadStatus !== shown ? ` (${row.threadStatus})` : ""}`,
 		// #fix-run-complete: a run still being recorded is never shown as if whole
 		...(recording
 			? [

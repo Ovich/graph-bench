@@ -3,7 +3,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { RunStatus } from "@graph-bench/contracts";
+import { type RunStatus, shownStatusOf } from "@graph-bench/contracts";
 import { RECORDS_SCHEMA_VERSION } from "./consts";
 
 export type HomeSummary =
@@ -52,10 +52,11 @@ export function summaryAt(homeDir: string): HomeSummary {
 					started_at: string;
 					status: RunStatus;
 					thread_status: string | null;
+					interrupt: string | null;
 				},
 				[]
 			>(
-				"SELECT graph_id, name, started_at, status, thread_status FROM runs ORDER BY started_at DESC LIMIT 1",
+				"SELECT graph_id, name, started_at, status, thread_status, interrupt FROM runs ORDER BY started_at DESC LIMIT 1",
 			)
 			.get();
 		const running =
@@ -79,10 +80,11 @@ export function summaryAt(homeDir: string): HomeSummary {
 							graph: last.graph_id,
 							run: last.name,
 							startedAt: last.started_at,
-							status:
-								last.thread_status === "interrupted"
-									? "interrupted"
-									: last.status,
+							status: shownStatusOf({
+								status: last.status,
+								threadStatus: last.thread_status ?? undefined,
+								interrupt: last.interrupt,
+							}),
 						},
 					}
 				: {}),

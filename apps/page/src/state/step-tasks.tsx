@@ -3,7 +3,7 @@
 import type { CallRow } from "@graph-bench/contracts";
 import { CallNumbers, type TaskCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
-import { type RootStep, stepWords } from "./state-rows";
+import { nodeWordsOf, type RootStep, stepWords } from "./state-rows";
 
 /** Where State leads: a step, a node on Graph, a model call. */
 export interface StateLinks {
@@ -29,7 +29,7 @@ export function NodeLink(props: {
 }) {
 	const { node } = props;
 	const named = props.label ?? node;
-	const words = (named ?? "unknown").replace("__start__", "start");
+	const words = nodeWordsOf(named);
 	if (!node || named === "input" || named?.startsWith("__"))
 		return <code>{words}</code>;
 	return (

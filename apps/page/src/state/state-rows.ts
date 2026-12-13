@@ -22,28 +22,16 @@ export interface RootStep {
 	inner: StateViewStep[];
 }
 
-/**
- * The run's own steps. A subgraph's steps are kept before the step of the node that ran it, so each goes to the step
- * holding its task, by the id in its namespace; without one, to the next step of that node.
- */
+/** The run's own steps, each with the subgraph steps that ran inside it (the bench says which, by `rootStep`). */
 export function rootStepsOf(run: StateViewRun | undefined): RootStep[] {
 	if (!run) return [];
-	const roots = run.steps.flatMap((step, at) =>
-		step.namespace ? [] : [{ step, at, inner: [] as StateViewStep[] }],
-	);
-	for (const [at, step] of run.steps.entries()) {
-		if (!step.namespace) continue;
-		const [node = "", id] = (step.namespace.split("|")[0] ?? "").split(":");
-		const holder =
-			(id &&
-				roots.find((root) =>
-					root.step.tasks.some((task) => task.taskId === id),
-				)) ||
-			roots.find((root) => root.at > at && root.step.nodes.includes(node)) ||
-			roots.findLast((root) => root.at < at);
-		holder?.inner.push(step);
-	}
-	return roots.map(({ step, inner }) => ({ step, inner }));
+	const roots = run.steps
+		.filter((step) => !step.namespace)
+		.map((step) => ({ step, inner: [] as StateViewStep[] }));
+	for (const step of run.steps)
+		if (step.namespace)
+			roots.find((root) => root.step.step === step.rootStep)?.inner.push(step);
+	return roots;
 }
 
 /** Where one of this run's writes of a channel stands: the run's step, the node as Graph names it, and its task. */
@@ -73,6 +61,24 @@ export function writeSpotOf(write: ChannelWrite, steps: RootStep[]): WriteSpot {
 		};
 	}
 	return { step: write.step, node: write.writer };
+}
+
+/** A node as a person reads it: the graph's own first step is `start`, in this run's list and another's alike. */
+export const nodeWordsOf = (node: string | null): string =>
+	(node ?? "unknown").replace("__start__", "start");
+
+/** Every write of a channel this run made at one of its steps: its own node's, or a subgraph's node's inside it. */
+export function writesAtStep(
+	writes: ChannelWrite[],
+	run: string,
+	steps: RootStep[],
+	step: number,
+): { write: ChannelWrite; spot: WriteSpot }[] {
+	return writes.flatMap((write) => {
+		if (write.run !== run) return [];
+		const spot = writeSpotOf(write, steps);
+		return spot.step === step ? [{ write, spot }] : [];
+	});
 }
 
 /** The nodes a step ran, said for a person: `input` before the run, `start` for the graph's own first step. */

@@ -1,6 +1,11 @@
 // The one header line: which graph and run, the six tools, the run's facts said once. The rest of what the run carries
 // (thread, start, who started it, channels changed, capture) is one press away, in Run details.
-import type { CallRow, RunDetail, RunStateView } from "@graph-bench/contracts";
+import {
+	type CallRow,
+	type RunDetail,
+	type RunStateView,
+	shownStatusOf,
+} from "@graph-bench/contracts";
 import { type ReactNode, useRef, useState } from "react";
 import { runCostWordsOf } from "../cost";
 import { countOf } from "../lib/amount-words";
@@ -104,8 +109,7 @@ function RunFacts(props: {
 	const [open, setOpen] = useState(false);
 	const root = useRef<HTMLDivElement>(null);
 	useDismiss(open, root, () => setOpen(false));
-	const status =
-		run.threadStatus === "interrupted" ? "interrupted" : run.status;
+	const status = shownStatusOf(run);
 	const time = runTimeWords(run);
 	return (
 		<div className="runfacts" ref={root}>

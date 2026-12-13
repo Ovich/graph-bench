@@ -212,7 +212,10 @@ export function rowOf(
 	const found = factsFor(call, facts);
 	const capture = read && call.kind === "model" ? captureOf(read) : undefined;
 	const effort = read ? effortOf(read) : undefined;
-	const taskId = read?.captured?.last.taskId;
+	const ownTask = fieldsOf(call.params).taskId;
+	const taskId =
+		read?.captured?.last.taskId ??
+		(typeof ownTask === "string" ? ownTask : undefined);
 	const usage = fieldsOf(call.usage);
 	const startedAtMs = Date.parse(run.startedAt);
 	const response = replyOf(call);

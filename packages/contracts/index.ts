@@ -1935,4 +1935,5 @@ export interface ClientReading {
 }
 
 export * from "./amounts";
+export * from "./client-events";
 export * from "./ideas";
