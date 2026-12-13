@@ -304,10 +304,12 @@
 	font: var(--t2) var(--sans);
 	color: var(--faint);
 }
-.chk-fig.named {
+.chk .chk-fig.named {
 	display: flex;
+	flex: 0 1 auto;
 	align-items: baseline;
 	min-width: 0;
+	overflow: hidden;
 }
 .chk-fig.named .chk-by {
 	flex: none;
