@@ -205,6 +205,23 @@ const doubleWordsOf = (
 	return first ? `double write with ${first}` : undefined;
 };
 
+/** What the double write this call is in cost, the group's own figures as the CLI says them: `≈ 3,522 tokens written twice, $0.00044`. */
+export const doubleCostWordsOf = (
+	cache: CacheRun,
+	call: CacheCall,
+): string | undefined => {
+	const group = cache.doubleWrites.find((double) =>
+		double.calls.includes(call.call),
+	);
+	if (!group) return undefined;
+	return [
+		`${group.approximate ? "≈ " : ""}${tokensOf(group.writtenTwice)} tokens written twice${group.calls.length > 2 ? ` by the group of ${group.calls.length}` : ""}`,
+		group.cost === null ? undefined : dollarsOf(group.cost),
+	]
+		.filter((words) => words !== undefined)
+		.join(", ");
+};
+
 const ruleWordsOf = (cache: CacheRun, call: CacheCall): string[] =>
 	cache.rulesBroken
 		.filter((broken) => broken.call === call.call)
@@ -501,6 +518,7 @@ function CacheOfCall(props: { cache: CacheRun; call: CacheCall }) {
 	const marks = markersOf(call);
 	const stop = readStopOf(call);
 	const why = reasonOf(props.cache, call);
+	const doubleCost = doubleCostWordsOf(props.cache, call);
 	const notes = ruleWordsOf(props.cache, call);
 	const split =
 		typeof call.split === "object" && (call.written ?? 0) > 0
@@ -521,6 +539,7 @@ function CacheOfCall(props: { cache: CacheRun; call: CacheCall }) {
 			<p>
 				<b>{titleOfCall(call)}</b>
 				{why && <span> {why}</span>}
+				{doubleCost && <span> · {doubleCost}</span>}
 			</p>
 			{input > 0 && (
 				<>
