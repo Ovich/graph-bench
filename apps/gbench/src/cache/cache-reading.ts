@@ -179,6 +179,14 @@ function expired({ entry, earlier }: CauseScene): boolean {
 	return longest !== undefined && longest.until < sentAt;
 }
 
+/** Both say their parallel copy, in this run (every run gives its copies new ids), and it differs. */
+const otherCopy = (a: ProjectCall, b: ProjectCall) =>
+	a.copy !== undefined &&
+	b.copy !== undefined &&
+	a.run.name === b.run.name &&
+	a.run.graphId === b.run.graphId &&
+	a.copy !== b.copy;
+
 /**
  * The family's earlier call this one continues: the one it shares the most blocks with, the newest on a tie, never
  * a sibling of the same step (a fan-out's workers differ by design), nor, when both say theirs, another parallel
@@ -192,7 +200,7 @@ function previousOf(entry: ProjectCall, earlier: ProjectCall[]) {
 			other.family !== entry.family ||
 			(other.run.name === entry.run.name &&
 				other.call.step === entry.call.step) ||
-			(other.copy && entry.copy && other.copy !== entry.copy)
+			otherCopy(other, entry)
 		)
 			continue;
 		const shared = sharedBlocks(other, entry);
@@ -209,11 +217,26 @@ const continues = (later: ProjectCall, from: ProjectCall) =>
 	sharedBlocks(from, later) >=
 	(lastPrefix(from)?.blocks ?? Number.POSITIVE_INFINITY);
 
+const sideBySideKept = new WeakMap<ProjectCall[], Map<string, boolean>>();
+
+/** `ranSideBySide`, worked out once per node and run. */
+function sideBySide(scene: CauseScene): boolean {
+	const { entry, project } = scene;
+	const kept = sideBySideKept.get(project) ?? new Map<string, boolean>();
+	sideBySideKept.set(project, kept);
+	const key = `${entry.run.graphId}/${entry.run.name}/${entry.family}`;
+	const known = kept.get(key);
+	if (known !== undefined) return known;
+	const found = ranSideBySide(scene);
+	kept.set(key, found);
+	return found;
+}
+
 /**
  * The node ran in turns of parallel copies in this run: a call carries on from an earlier one past a call between
  * them that does not. Then, with no copy ids to tell them apart, which call came before this one is a guess.
  */
-function sideBySide({ entry, project }: CauseScene): boolean {
+function ranSideBySide({ entry, project }: CauseScene): boolean {
 	const own = project.filter(
 		(other) =>
 			other.family === entry.family &&
@@ -264,7 +287,11 @@ function writtenCauseOf(scene: CauseScene): Cause {
 	const cause = WRITTEN_CAUSES.find(([, holds]) => holds(scene))?.[0];
 	if (cause !== "an earlier block changed") return cause ?? "unexplained";
 	const previous = previousOf(scene.entry, scene.earlier);
-	const copyKnown = previous?.copy && scene.entry.copy;
+	const copyKnown =
+		previous &&
+		scene.entry.copy &&
+		previous.run.name === scene.entry.run.name &&
+		previous.copy;
 	return copyKnown || !sideBySide(scene) ? cause : "unexplained";
 }
 

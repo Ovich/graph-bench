@@ -426,6 +426,28 @@ const CASES: Case[] = [
 		right: { "r1/2": { cause: null } },
 		groups: [],
 	},
+	{
+		name: "24: a node in a subgraph, its system prompt edited between two runs of the thread, each run with its own copy ids",
+		sent: [
+			{
+				at: 0,
+				thread: "t",
+				node: "scout",
+				copy: "a",
+				blocks: ["S|5m", "docs1|5m", "q"],
+			},
+			{
+				at: 10,
+				thread: "t",
+				run: "r2",
+				node: "scout",
+				copy: "b",
+				blocks: ["S|5m", "docs2|5m", "q"],
+			},
+		],
+		right: { "r2/1": { cause: CHANGED, at: "messages[0].content[0]" } },
+		groups: [],
+	},
 	...[true, false].flatMap((ids): Case[] => {
 		const loop = (
 			copy: "a" | "b",
