@@ -5,9 +5,9 @@ import { labVerb } from "../../apps/gbench/src/lab";
 import { readBody, storeVariant } from "../../apps/gbench/src/lab/lab-folder";
 import type { Records } from "../../apps/gbench/src/records";
 
-export const LARGE_TRIES = 700;
-export const LARGE_LABS = 67;
-export const LARGE_GRADERS = ["judge-a", "judge-b"];
+const LARGE_TRIES = 700;
+const LARGE_LABS = 67;
+const LARGE_GRADERS = ["judge-a", "judge-b"];
 const REPLY = "word ".repeat(2400);
 
 export async function writeLargeExperiment(

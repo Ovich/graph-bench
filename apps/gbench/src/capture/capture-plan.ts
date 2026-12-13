@@ -20,7 +20,7 @@ import type { PythonEnvironment } from "./python-environment";
 export const PTH_FILE_NAME = "graph_bench_capture.pth";
 
 /** One file `capture on` writes or `capture off` changes. */
-export interface PlannedChange {
+interface PlannedChange {
 	path: string;
 	/** The lines it will hold (on) or no longer hold (off), as the y/n shows them. */
 	lines: string[];

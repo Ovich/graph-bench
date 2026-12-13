@@ -38,7 +38,7 @@ import {
 } from "./read-api";
 import type { InstanceContext } from "./verb-routes";
 
-export interface PageServerOptions {
+interface PageServerOptions {
 	folder: string;
 	port: number;
 	secret: string;

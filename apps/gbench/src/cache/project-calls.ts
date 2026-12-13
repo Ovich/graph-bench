@@ -13,7 +13,7 @@ import {
 } from "../records";
 import { PREFIX_LIFETIME_MS, PROJECT_RUNS_MAX } from "./consts";
 
-export interface Prefix {
+interface Prefix {
 	hash: string;
 	/** How many blocks it holds, its marker's block the last. */
 	blocks: number;

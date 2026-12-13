@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 /** JOBAPP's instance home: the folder the default viewer reads (never written). */
-export const defaultRecords = (home: string = homedir()) =>
+const defaultRecords = (home: string = homedir()) =>
 	join(home, ".graph-bench", "projects", "294b54ae53cb90d7");
 /** The one fixed URL: 127.0.0.1 only. */
 export const DEV_PORT = 2190;
@@ -16,7 +16,7 @@ export const EXAMPLES_PORTS = {
 	empty: 2195,
 } as const;
 
-export type DevCommand =
+type DevCommand =
 	| { kind: "viewer"; records: string; open: boolean }
 	| { kind: "examples"; open: boolean }
 	| { kind: "feed"; scenario: string };

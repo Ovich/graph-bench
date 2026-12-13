@@ -26,7 +26,7 @@ import {
 
 const KINDS: readonly VerdictKind[] = ["keep", "drop", "next", "ask"];
 
-export const verdictBy = (verdict: Pick<VerdictRecord, "by">): string =>
+const verdictBy = (verdict: Pick<VerdictRecord, "by">): string =>
 	verdict.by === "agent" ? "the agent" : verdict.by.peer;
 
 /** A list of one variant's verdicts names each one's experiment when they span several (two questions, one variant), and the
@@ -173,7 +173,7 @@ export function hiddenVariantsOf(
 	);
 }
 
-export interface VerdictOptions {
+interface VerdictOptions {
 	by?: string;
 	agreed?: string;
 	nextMove?: string;

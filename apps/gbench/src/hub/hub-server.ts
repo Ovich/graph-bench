@@ -11,7 +11,7 @@ import {
 } from "./hub-actions";
 import { listProjects } from "./projects";
 
-export interface HubServerOptions {
+interface HubServerOptions {
 	benchHome: string;
 	port: number;
 	deps: ActionDeps;

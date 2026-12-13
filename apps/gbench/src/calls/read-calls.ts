@@ -28,7 +28,7 @@ const numberOf = (value: unknown): number | undefined =>
 	typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
 /** Whether the hook saw a model call: the join of the stream's calls to the captured ones. */
-export type CaptureJoin = "captured" | "not captured" | "seen by the hook only";
+type CaptureJoin = "captured" | "not captured" | "seen by the hook only";
 
 /** Where a read call comes from, as every answer says it (field-017#D7): a captured record, the stream, or the state. */
 export function captureOf(read: ReadCall): CallCapture {

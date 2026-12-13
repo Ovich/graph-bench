@@ -100,7 +100,7 @@ const eventFactOf = (event: ExperimentEventRecord): EventFact => ({
 });
 
 /** What the question's other experiments spent, this one aside (D14). */
-export function spentBeforeOf(
+function spentBeforeOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): number {

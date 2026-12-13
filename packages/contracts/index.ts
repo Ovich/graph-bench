@@ -644,7 +644,7 @@ export interface CallParameters {
 }
 
 /** The timing stored whole, ms from the run's start (calls#D16). */
-export interface CallTiming {
+interface CallTiming {
 	sentMs?: number;
 	firstContentMs?: number;
 	firstThinkingMs?: number;
@@ -833,7 +833,7 @@ export type Cause =
 	| "unexplained";
 
 /** One block of a call's request, in API order, for its cache bar; no text (cost-cache#D20). */
-export interface CacheBlock {
+interface CacheBlock {
 	/** As `Block.address`: `system[0]`, `messages[2].content[0]`. */
 	address: string;
 	role: Block["role"];
@@ -843,7 +843,7 @@ export interface CacheBlock {
 }
 
 /** A `cache_control` part found in the call's request (cost-cache#D14, #D17). */
-export interface Marker {
+interface Marker {
 	/** The index in `CacheCall.blocks` of the block the prefix ends with. */
 	block: number;
 	ttl: "5m" | "1h";
@@ -1042,7 +1042,7 @@ export interface LabSummary {
 }
 
 /** A lab's variant: one snapshot of its files (call-labs#D14). */
-export interface LabVariant {
+interface LabVariant {
 	name: string;
 	/** `v:<name>`. */
 	address: string;
@@ -1213,7 +1213,7 @@ export function involveWordsOf(involve: InvolveMode): string {
 }
 
 /** A peer the mandate names (experiments#D6, #D10). */
-export interface MandatePeer {
+interface MandatePeer {
 	name: string;
 	/** What it looks for, the file's `looks_for`. */
 	looksFor: string;
@@ -1316,7 +1316,7 @@ export interface PersonWords {
 }
 
 /** The page's pause flag (experiments#D5, #D23). */
-export interface ExperimentPause {
+interface ExperimentPause {
 	paused: boolean;
 	/** When it was last set or lifted. */
 	at?: string;
@@ -1326,7 +1326,7 @@ export interface ExperimentPause {
 export type RoundDotKind = "kept" | "dropped" | "open" | "baseline";
 
 /** A round's decision: its latest held agent verdict (experiments#D16); "agent and person" when it carries the person's words. */
-export interface RoundDecision {
+interface RoundDecision {
 	kind: VerdictKind;
 	what: string;
 	by: "agent" | "agent and person";
@@ -1440,7 +1440,7 @@ export interface ExperimentDetail extends ExperimentSummary {
 }
 
 /** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so a following page stays on the experiment. */
-export type ExperimentActKind =
+type ExperimentActKind =
 	| "experiment"
 	| "round"
 	| "verdict"
@@ -1473,7 +1473,7 @@ export type StateAnswerKind =
 	| "value";
 
 /** What a bounded answer left out (graph-bench-state#D5, #D20). */
-export interface StateTruncation {
+interface StateTruncation {
 	path: string;
 	total: number;
 	shown: number;
@@ -1558,7 +1558,7 @@ export interface ChannelChange {
 }
 
 /** `state-steps` / `state-step`: one checkpoint's step (US1, US4). */
-export interface StateStepItem {
+interface StateStepItem {
 	address: string;
 	step: number;
 	namespace: string;
@@ -1589,7 +1589,7 @@ export interface PathChangeItem {
 }
 
 /** `found`: where a text first appeared (US3). */
-export interface FoundItem {
+interface FoundItem {
 	address: string;
 	step: number;
 	path: string;
@@ -1617,7 +1617,7 @@ export interface ChannelSchemaItem {
 }
 
 /** A ranked change without its values, for a thread's runs. */
-export type SlimRankedChange = Pick<
+type SlimRankedChange = Pick<
 	RankedChange,
 	"channel" | "tier" | "size" | "summary"
 > & { shapeKind: DiffShape["shape"] };
@@ -1655,13 +1655,13 @@ export interface ContextDiffItem {
 }
 
 /** `value`: one value at an address. */
-export interface ValueItem {
+interface ValueItem {
 	address: string;
 	path: string;
 	value: unknown;
 }
 
-export type StateItemOf<K extends StateAnswerKind> = K extends
+type StateItemOf<K extends StateAnswerKind> = K extends
 	| "state-steps"
 	| "state-step"
 	? StateStepItem
@@ -1694,7 +1694,7 @@ export interface StateViewChange extends ChannelChange {
 }
 
 /** One finished task at a step: its node and the channels its result wrote (graph-bench-state#D2). */
-export interface StateViewTask {
+interface StateViewTask {
 	taskId: string;
 	node: string;
 	wrote: string[];

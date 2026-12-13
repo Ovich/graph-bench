@@ -38,9 +38,9 @@ import "./experiments-screen.css";
 import "./ideas.css";
 
 /** A round of the screen: its variant and its number in it. */
-export type ExperimentRoundRef = Pick<ExperimentRound, "variant" | "round">;
+type ExperimentRoundRef = Pick<ExperimentRound, "variant" | "round">;
 
-export interface ExperimentsScreenProps {
+interface ExperimentsScreenProps {
 	/** `exp:<n>` picked; none: the open experiment first, else the newest. */
 	experimentId?: string;
 	/** A lab outside any experiment picked. */

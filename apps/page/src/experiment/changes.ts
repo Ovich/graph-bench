@@ -20,7 +20,7 @@ export interface VariantChange {
 	moreLines: number;
 }
 
-export interface VariantRef {
+interface VariantRef {
 	lab: string;
 	variant: string;
 }

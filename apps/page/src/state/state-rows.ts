@@ -116,7 +116,7 @@ export interface ChannelRow {
 }
 
 /** A channel's value after a step (none: at the run's end), or why there is none to show. */
-export type ValueThen =
+type ValueThen =
 	| { value: unknown }
 	| { none: "not written yet" | "not written" | "not kept per step" };
 

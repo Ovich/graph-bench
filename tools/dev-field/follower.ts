@@ -9,7 +9,7 @@ import { openSource } from "./source";
 
 export const FOLLOW_INTERVAL_MS = 1_500;
 
-export interface Follower {
+interface Follower {
 	/** The newest snapshot's records, one object for the viewer's life. */
 	records: Records;
 	/** How the newest snapshot was taken. */

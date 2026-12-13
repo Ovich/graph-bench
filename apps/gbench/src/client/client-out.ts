@@ -9,7 +9,7 @@ type Payload = Record<string, unknown>;
 const isPayload = (value: unknown): value is Payload =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-export function kindOf(payload: unknown): string {
+function kindOf(payload: unknown): string {
 	return isPayload(payload) && typeof payload.kind === "string"
 		? payload.kind
 		: "custom";

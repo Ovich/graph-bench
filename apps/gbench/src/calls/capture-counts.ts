@@ -16,8 +16,8 @@ export function captureCountsOf(rows: CallRow[]): CaptureCounts {
 }
 
 /** What a call from the stream, and one rebuilt from state, lack: the words of every place that says it (US3, US4). */
-export const FROM_STREAM_LACKS = "format, tools, params not recorded";
-export const FROM_STATE_LACKS = "no request";
+const FROM_STREAM_LACKS = "format, tools, params not recorded";
+const FROM_STATE_LACKS = "no request";
 
 /** `capture: exact 1/3 · 1 from stream: … · 1 rebuilt from state: no request`; nothing for a run with no model call. */
 export function captureLine(counts: CaptureCounts): string | undefined {

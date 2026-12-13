@@ -7,7 +7,7 @@ import { join } from "node:path";
 const RETENTION_FILE = "retention-days";
 
 /** Days captured calls are kept when the folder set none (US9). */
-export const DEFAULT_RETENTION_DAYS = 7;
+const DEFAULT_RETENTION_DAYS = 7;
 
 export function readRetentionDays(captureFolder: string): number {
 	try {

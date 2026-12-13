@@ -5,7 +5,7 @@ import type { ExperimentRecord } from "../records";
 import { type ExperimentContext, stopFactsOf } from "./experiment-rounds";
 import { dueStops } from "./experiment-stops";
 
-export interface ShownState {
+interface ShownState {
 	state: ExperimentState;
 	/** Why the person is waited on, when a stop is due. */
 	reasons: string[];

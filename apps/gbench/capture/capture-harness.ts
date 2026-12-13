@@ -18,7 +18,7 @@ const LAST_TEST_PORT = 2199;
 const capturePackage = import.meta.dir;
 const repoRoot = resolve(capturePackage, "../../..");
 
-export const nodeHookFile = join(capturePackage, "node/capture.mjs");
+const nodeHookFile = join(capturePackage, "node/capture.mjs");
 export const pythonHookFolder = join(capturePackage, "python");
 const clientsFolder = join(capturePackage, "fixtures");
 
@@ -73,7 +73,7 @@ async function untilReady(
 	reader.releaseLock();
 }
 
-export type ClientRun = {
+type ClientRun = {
 	exitCode: number;
 	output: {
 		lengths?: number[];
@@ -217,7 +217,7 @@ export async function runClient(
 const pathToFileUrl = (path: string) =>
 	new URL(`file:///${path.replaceAll("\\", "/")}`).href;
 
-export type CapturedLine = {
+type CapturedLine = {
 	type: string;
 	phase?: string;
 	id?: string;
@@ -248,7 +248,7 @@ export function capturedBytes(captureDir: string): string {
 		.join("");
 }
 
-export type AssembledCall = {
+type AssembledCall = {
 	start: CapturedLine;
 	requestBody: Buffer;
 	response?: CapturedLine;

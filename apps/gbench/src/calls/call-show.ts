@@ -69,7 +69,7 @@ export interface ShowOptions {
 }
 
 /** A `gbench show` line, its address quoted as sh and both PowerShells take it (calls#D19), else a hint (SECURITY.md). */
-export function showLineOf(address: string, ...more: string[]): string {
+function showLineOf(address: string, ...more: string[]): string {
 	return gbenchLine("show", address, ...more);
 }
 

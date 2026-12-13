@@ -26,7 +26,7 @@ const PYTHON_HOOK_RELATIVE_PATH = join(
 );
 const READ_ONLY_MODE = 0o444;
 
-export interface CaptureHookPaths {
+interface CaptureHookPaths {
 	/** The Node hook's file, the one `--import` names. */
 	nodeHook: string;
 	/** The folder holding the Python hook's module, the one a `.pth` file adds to `sys.path`. */

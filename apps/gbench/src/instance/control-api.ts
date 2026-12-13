@@ -106,7 +106,7 @@ const FRAGMENT_LINE = /^(\{|\[|usage:|address:|hint:)|^\S+$/;
  * The Activity row's one summary line of an act (fixes#D16, v2-X4): the answer's first line that reads alone, before
  * any JSON it prints; else the verb and its first line.
  */
-export function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
+function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 	const lines = answer.text.split("\n").map((line) => line.trim());
 	const jsonStart = lines.findIndex((line) => /^[{[]/.test(line));
 	const prose = jsonStart < 0 ? lines : lines.slice(0, jsonStart);

@@ -12,9 +12,9 @@ interface RunRef {
 }
 
 /** A value split by channel (a state object's keys); a value that is no object is kept whole. */
-export type ChannelValues = Record<string, unknown>;
+type ChannelValues = Record<string, unknown>;
 
-export interface CheckpointStateCreation {
+interface CheckpointStateCreation {
 	namespace: string;
 	checkpointId: string;
 	parentId?: string;
@@ -31,7 +31,7 @@ export interface CheckpointStateRecord extends CheckpointStateCreation {
 	values: unknown;
 }
 
-export interface TaskInputCreation {
+interface TaskInputCreation {
 	taskId: string;
 	namespace: string;
 	node: string;

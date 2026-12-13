@@ -2,7 +2,7 @@
 // Pressed chips narrow the list to those kinds; none pressed, every kind shows.
 import "./kind-chips.css";
 
-export interface KindCount {
+interface KindCount {
 	kind: string;
 	count: number;
 }

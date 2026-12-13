@@ -17,7 +17,7 @@ export {
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
 /** The stand-in's base URL, from GBENCH_STUB; throws when it is not a loopback address (§6). */
-export function stubBaseUrl(): string {
+function stubBaseUrl(): string {
 	const named = process.env.GBENCH_STUB ?? "";
 	let host = "";
 	try {
@@ -64,7 +64,7 @@ export function capturedToolsOf(captureFolder: string): unknown {
 }
 
 /** The mandate a flow agrees (experiments#D10): the write call's reply read, every 2 rounds by default. */
-export interface FlowMandate {
+interface FlowMandate {
 	budget: number;
 	involve?: string;
 	peers?: Array<{ name: string; looks_for: string }>;

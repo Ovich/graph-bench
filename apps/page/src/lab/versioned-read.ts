@@ -61,7 +61,7 @@ export function useVersionedRead<T>(
 	return read?.key === key ? read.reading : undefined;
 }
 
-export interface VersionedAsk<Read, Held> {
+interface VersionedAsk<Read, Held> {
 	id: string;
 	path: string;
 	version: string;

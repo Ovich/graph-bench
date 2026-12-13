@@ -9,7 +9,7 @@ const VARIANT_PREFIX = "v:";
 export const labAddressOf = (name: string): string => `${LAB_PREFIX}${name}`;
 
 /** `v:<variant>`. */
-export const variantAddressOf = (variant: string): string =>
+const variantAddressOf = (variant: string): string =>
 	`${VARIANT_PREFIX}${variant}`;
 
 /** The Experiments screen's address: the opened round's `v:<variant>`, else the experiment's `exp:<n>` (experiments#D22), else `lab:<name>`. */

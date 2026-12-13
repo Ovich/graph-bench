@@ -8,14 +8,14 @@ export interface BenchConnection {
 	missed: number;
 }
 
-export type StatePollOutcome =
+type StatePollOutcome =
 	| { kind: "answered"; state: InstanceState }
 	| { kind: "unreachable" };
 
 export const POLL_INTERVAL_MS = 2_000;
-export const POLL_TIMEOUT_MS = 4_000;
+const POLL_TIMEOUT_MS = 4_000;
 /** One slow or aborted poll is no disconnect: the dot greys only after this many in a row. */
-export const POLLS_MISSED_BEFORE_DISCONNECTED = 3;
+const POLLS_MISSED_BEFORE_DISCONNECTED = 3;
 
 export const initialConnection: BenchConnection = {
 	lastState: null,

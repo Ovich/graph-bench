@@ -21,14 +21,14 @@ export interface Folds {
 
 export const FoldsContext = createContext<Folds>({ openDepth: 2 });
 
-export const jsonTypeOf = (value: unknown): JsonType =>
+const jsonTypeOf = (value: unknown): JsonType =>
 	value === null || value === undefined
 		? "null"
 		: Array.isArray(value)
 			? "array"
 			: (typeof value as JsonType);
 
-export const childPath = (path: string, key: string | number) =>
+const childPath = (path: string, key: string | number) =>
 	typeof key === "number" ? `${path}[${key}]` : path ? `${path}.${key}` : key;
 
 const sameJson = (left: unknown, right: unknown) =>
@@ -265,7 +265,7 @@ type DiffRow =
 type Unchanged = { name: string | number; value: unknown; path: string };
 
 /** The diff of one value by JSON path: added, removed, changed; the unchanged siblings apart, to be folded. */
-export function diffByPath(
+function diffByPath(
 	old: unknown,
 	now: unknown,
 	path: string,

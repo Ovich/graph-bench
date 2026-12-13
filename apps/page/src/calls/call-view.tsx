@@ -168,9 +168,7 @@ export function CallView(props: {
  * Cache written with its split (cost-cache#D21, large-state US10): `N (5m)`, the 1h part only when not 0, or "split
  * not reported".
  */
-export function writtenWordsOf(
-	call: Pick<CallDetail, "row" | "split">,
-): string {
+function writtenWordsOf(call: Pick<CallDetail, "row" | "split">): string {
 	const written = call.row.written;
 	if (written === null || written === undefined) return MISSING;
 	if (written === 0 || !call.split) return tokensOf(written);

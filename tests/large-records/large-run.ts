@@ -1,8 +1,8 @@
 // One run of 200 model calls, one task each, with the checkpoints around them and a custom event every tenth step.
 import type { Records } from "../../apps/gbench/src/records";
 
-export const LARGE_RUN = { graphId: "large_records", name: "r1" } as const;
-export const LARGE_RUN_CALLS = 200;
+const LARGE_RUN = { graphId: "large_records", name: "r1" } as const;
+const LARGE_RUN_CALLS = 200;
 const NODES = ["plan", "research", "write"];
 
 export function writeLargeRun(records: Records, server: string): void {

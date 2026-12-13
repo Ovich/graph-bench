@@ -57,7 +57,7 @@ export function AnsweredAsks(props: { idea: ExperimentIdea }) {
 	));
 }
 
-export const isBaselineIdea = (idea: ExperimentIdea): boolean =>
+const isBaselineIdea = (idea: ExperimentIdea): boolean =>
 	idea.cases[0]?.rounds[0]?.baseline === true;
 
 export function JudgedMark(props: { idea: ExperimentIdea }) {

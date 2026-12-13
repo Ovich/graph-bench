@@ -4,7 +4,7 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { ClockWindow } from "../clock";
 
-export interface RunClockView {
+interface RunClockView {
 	/** What the lane draws. */
 	lane: ClockWindow;
 	/** What the rows in view cover, for the strip's frame. */

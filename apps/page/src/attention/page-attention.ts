@@ -29,7 +29,7 @@ export interface LabPlace {
 }
 
 /** One round of a lab: its variant and the round's number in it. */
-export type LabRoundRef = Pick<LabRound, "variant" | "round">;
+type LabRoundRef = Pick<LabRound, "variant" | "round">;
 
 /** The Experiments screen at an experiment. */
 const experimentPlaceOf = (id: string): LabPlace => ({

@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export interface HubRecord {
+interface HubRecord {
 	port: number;
 	pid: number;
 	version: string;
@@ -11,7 +11,7 @@ export interface HubRecord {
 }
 
 /** The index's port: 4174, or `GBENCH_PORT` (the hub's alone; the benches keep their own range). */
-export const DEFAULT_HUB_PORT = 4174;
+const DEFAULT_HUB_PORT = 4174;
 
 export function hubPort(
 	env: Record<string, string | undefined> = process.env,

@@ -33,7 +33,7 @@ export const firstRunLineOf = (
 	Discovery.firstRunLine(runs.discovery, runs.records, graphId);
 
 /** The skeleton's file under the records folder (fixes#D7): written once, an existing one kept with the agent's edits. */
-export interface SkeletonFile {
+interface SkeletonFile {
 	path: string;
 	kept: boolean;
 	text: string;
@@ -60,7 +60,7 @@ export function skeletonFileOf(
 }
 
 /** What an ended run's line says of its cache (fixes#D12): its share read when its calls carry markers; the lens when any call wrote or read. */
-export interface CacheEnd {
+interface CacheEnd {
 	words: string;
 	next: string[];
 }

@@ -20,7 +20,7 @@ import {
 
 const NEWLINE = 0x0a;
 
-export interface CaptureIntakeOptions {
+interface CaptureIntakeOptions {
 	/** The capture folder the hook was told (`GBENCH_CAPTURE_DIR`). */
 	folder: string;
 	/** The time retention is counted from; now when not given. */

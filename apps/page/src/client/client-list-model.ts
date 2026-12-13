@@ -2,7 +2,7 @@
 // it, and the one filter over their kinds, mismatches, text and payloads.
 import type { ClientMatch, ClientReading } from "@graph-bench/contracts";
 
-export type ListName = "in" | "out" | "output";
+type ListName = "in" | "out" | "output";
 
 export interface ClientListRow {
 	/** Unique in the page: `in-1`, `out-3`, `output`. */
@@ -39,7 +39,7 @@ export const mismatchWordsOf = (row: {
 }): string =>
 	row.looked ? `no write of ${row.looked} in this run` : (row.mismatch ?? "");
 
-export interface ClientLists {
+interface ClientLists {
 	in: ClientListRow[];
 	out: ClientListRow[];
 	output: ClientListRow | null;
@@ -102,13 +102,13 @@ export function listsOf(
 }
 
 /** A value on one line, cut. */
-export function oneLineOf(value: unknown): string {
+function oneLineOf(value: unknown): string {
 	const text = typeof value === "string" ? value : JSON.stringify(value);
 	const flat = (text ?? "").replace(/\s+/g, " ");
 	return flat.length > 120 ? `${flat.slice(0, 119)}…` : flat;
 }
 
-export interface ClientFilter {
+interface ClientFilter {
 	kinds: ReadonlySet<string>;
 	mismatchOnly: boolean;
 	query: string;
@@ -156,7 +156,7 @@ export const offsetOf = (atSeconds: number | undefined): string =>
 export const isJoined = (row: ClientListRow): boolean =>
 	(row.fragments ?? 1) > 1 || row.repeats !== undefined;
 
-export interface Silence {
+interface Silence {
 	row: ClientListRow;
 	seconds: number;
 }

@@ -6,7 +6,7 @@ import { gbenchLine, runnableLine } from "./command-lines";
 /** `switch` takes no value; `text` takes the next argument. */
 type FlagKind = "switch" | "text";
 
-export interface VerbEntry {
+interface VerbEntry {
 	verb: string;
 	usage: string;
 	/** The sprint that builds it; undefined once built. */

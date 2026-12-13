@@ -13,7 +13,7 @@ import { basename, join } from "node:path";
 import { Records } from "../records";
 import type { ListedRecord } from "./projects";
 
-export interface TestHome {
+interface TestHome {
 	userHome: string;
 	benchHome: string;
 	/** Makes a project folder with records and an instance record; its key. */

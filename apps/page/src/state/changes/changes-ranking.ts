@@ -87,7 +87,7 @@ export const shortNamespaceOf = (namespace: string) => {
 	return id ? `${node}:${id.slice(0, 8)}` : node;
 };
 
-export interface StepRow {
+interface StepRow {
 	step: StateViewStep;
 	/** the subgraphs run under this root step, each its steps, in the order they ran */
 	namespaces: { namespace: string; steps: StateViewStep[] }[];

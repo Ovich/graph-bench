@@ -86,7 +86,7 @@ function blockOf(address: string, role: Block["role"], part: Part): Block {
  * The context's blocks (calls#D13): the system messages' parts lifted out as `system[j]`, then Anthropic's `messages`,
  * consecutive tool and user messages merged into one user message, each part `messages[i].content[j]`.
  */
-export function contextBlocksOf(messages: Message[]): Block[] {
+function contextBlocksOf(messages: Message[]): Block[] {
 	const system = messages
 		.filter((message) => message.role === "system")
 		.flatMap((message) => message.parts)
@@ -137,9 +137,7 @@ export function requestOf(call: CallRecord): {
 const ttlOf = (cacheControl: unknown): "5m" | "1h" =>
 	fieldsOf(cacheControl).ttl === "1h" ? "1h" : "5m";
 
-export function responseBlocksOf(
-	response: StoredResponse | undefined,
-): Block[] {
+function responseBlocksOf(response: StoredResponse | undefined): Block[] {
 	if (!response) return [];
 	return response.parts.map((part, j) =>
 		blockOf(`response.content[${j}]`, "assistant", part),

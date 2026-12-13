@@ -5,7 +5,7 @@ import type { LabContext } from "./lab-context";
 import { sendCheckOf } from "./lab-sending";
 
 /** A resend's `next:` lines and, when the lab's files must change first, the hint that says so. */
-export interface ResendLines {
+interface ResendLines {
 	next: string[];
 	hint?: string;
 }

@@ -96,7 +96,7 @@ export interface AttachRefusal {
 }
 
 /** What `detach` took away, and what it could not find. */
-export type DetachOutcome =
+type DetachOutcome =
 	| { kind: "detached"; what: string; graphIds: string[] }
 	| { kind: "unknown-target"; attached: string[] };
 

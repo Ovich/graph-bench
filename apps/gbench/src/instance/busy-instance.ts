@@ -49,7 +49,7 @@ export type UnansweringStop =
 	| { kind: "not-ended"; pid: number; reason: string };
 
 /** How the stop reads a pid's command line and ends its tree: the OS's, a test's fake. */
-export interface ProcessControl {
+interface ProcessControl {
 	commandLineOf(pid: number): string | null;
 	endProcessTree(pid: number): Promise<boolean>;
 }

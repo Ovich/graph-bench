@@ -83,7 +83,7 @@ const experiment: Scenario = (repo, devHome) => {
 	];
 };
 
-export const SCENARIOS: Record<string, Scenario> = {
+const SCENARIOS: Record<string, Scenario> = {
 	agent: (repo) => {
 		const f = fixture(repo, "agent");
 		return [

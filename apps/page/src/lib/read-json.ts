@@ -14,7 +14,7 @@ export async function readJson<T>(path: string): Promise<JsonReading<T>> {
 }
 
 /** JSON found in a string (graph-bench-large-state#D17): the text before it, and the object or list it holds. */
-export interface JsonInText {
+interface JsonInText {
 	prefix: string;
 	value: unknown;
 }

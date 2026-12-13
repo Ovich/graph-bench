@@ -9,7 +9,7 @@ import type {
 import { plural } from "../lib/plural";
 import { ITEM_KEY_FIELDS, sameValue } from "./state-paths";
 
-export interface ObservedChange {
+interface ObservedChange {
 	change: ChannelChangeKind;
 	/** list changes: the key items are matched by, null when by index */
 	keyedBy: string | null;
@@ -130,10 +130,7 @@ export function observedChange(
  * Item changes counted (graph-bench-field-fixes-2#D9): `2 items changed` when of one kind, else each kind given
  * (`3 items added, 1 changed`); an object's as keys.
  */
-export function itemCountText(
-	changes: ItemChange[],
-	unit: "item" | "key",
-): string {
+function itemCountText(changes: ItemChange[], unit: "item" | "key"): string {
 	const counts = (["added", "removed", "changed"] as const)
 		.map(
 			(how) =>
@@ -197,7 +194,7 @@ function joinedSegments(parts: TextSegment[]): TextSegment[] {
 }
 
 /** A sentence-level diff by longest common subsequence: kept, removed and added runs, in reading order. */
-export function sentenceDiff(before: string, after: string): TextSegment[] {
+function sentenceDiff(before: string, after: string): TextSegment[] {
 	const old = sentencesOf(before);
 	const now = sentencesOf(after);
 	if (old.length * now.length > TEXT_DIFF_CELLS_MAX)

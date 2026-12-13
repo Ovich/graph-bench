@@ -4,11 +4,11 @@ import { Discovery } from "../discovery";
 import type { InstanceContext } from "./verb-routes";
 
 /** The idle durations (graph-bench-connect#D3); a test passes shorter ones. */
-export const IDLE_AFTER_SERVERS_SILENT_MS = 2 * 60_000;
-export const IDLE_AFTER_NOTHING_ATTACHED_MS = 10 * 60_000;
-export const LIFETIME_CHECK_EVERY_MS = 1_000;
+const IDLE_AFTER_SERVERS_SILENT_MS = 2 * 60_000;
+const IDLE_AFTER_NOTHING_ATTACHED_MS = 10 * 60_000;
+const LIFETIME_CHECK_EVERY_MS = 1_000;
 
-export interface IdleDurations {
+interface IdleDurations {
 	serversSilentMs: number;
 	nothingAttachedMs: number;
 }

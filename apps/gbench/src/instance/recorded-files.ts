@@ -5,7 +5,7 @@ import { Calls, type CapturedPurge } from "../calls";
 import { Lab } from "../lab";
 import type { Records } from "../records";
 
-export interface RecordedFilesRemoval {
+interface RecordedFilesRemoval {
 	/** The captured calls' rows and raw capture files; a file a live hook still writes is left, with why. */
 	captured: CapturedPurge;
 	/** How many lab folders went, and where they were. */

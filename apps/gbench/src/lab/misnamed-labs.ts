@@ -4,7 +4,7 @@ import { closestName } from "../lib/verb-table";
 import type { LabContext } from "./lab-context";
 
 /** The `next:` lines of a misnamed lab or variant, and the hint listing the labs when no name is close. */
-export interface MisnamedLines {
+interface MisnamedLines {
 	next: string[];
 	hint?: string;
 }

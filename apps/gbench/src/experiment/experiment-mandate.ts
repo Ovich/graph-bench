@@ -11,7 +11,7 @@ import { moneyText } from "../lib/money-text";
 import { INVOLVE_DEFAULT } from "./consts";
 
 /** A mandate refused: the field at fault and why. */
-export interface MandateRefusal {
+interface MandateRefusal {
 	refused: string;
 }
 
@@ -26,7 +26,7 @@ function triggerOf(word: string): InvolveTrigger | undefined {
 }
 
 /** `together`, `at-end`, `every <n> rounds`, `every $<x>`, `on [<triggers>]` (D10, D15). */
-export function involveOf(typed: string): InvolveMode | undefined {
+function involveOf(typed: string): InvolveMode | undefined {
 	const words = typed.trim().replace(/\s+/g, " ");
 	if (words === "together") return { mode: "together" };
 	if (words === "at-end") return { mode: "at-end" };

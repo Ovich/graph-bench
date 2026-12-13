@@ -10,7 +10,7 @@ export type OpenedCall =
 	| { reading: "done"; detail: CallDetail }
 	| { reading: "failed"; problem: string };
 
-export interface RunCalls {
+interface RunCalls {
 	rows: CallRow[];
 	/** The shown run's rows are read; until then `rows` is empty, never another run's (experience-fixes#D13). */
 	rowsRead: boolean;
@@ -19,7 +19,7 @@ export interface RunCalls {
 }
 
 /** A run's read API path; its calls, cost and cache are read beneath it. */
-export const runPathOf = (graphId: string, runName: string) =>
+const runPathOf = (graphId: string, runName: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}`;
 
 const callsPathOf = (graphId: string, runName: string) =>

@@ -17,7 +17,7 @@ const VALUE_LINE_CHARS = 400;
 /** The most runs of a graph scanned for the runs of one thread. */
 const RUNS_ON_THREAD_MAX = 10_000;
 
-export interface ClientShowOptions {
+interface ClientShowOptions {
 	/** `--kind a,b`: only the out rows of these kinds. */
 	kinds?: string[];
 	/** `--max <tokens>` as characters; else the default bound. */

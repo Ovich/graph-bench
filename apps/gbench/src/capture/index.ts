@@ -43,7 +43,7 @@ export type { CaptureWriter, ProcessProbe } from "./capture-writers";
 export { writerWords } from "./capture-writers";
 export type { RedactionResult } from "./redaction-self-test";
 
-export interface CaptureRequest {
+interface CaptureRequest {
 	folder: string;
 	address: string;
 	/** `on`, `off`, or nothing for the status. */
@@ -131,7 +131,7 @@ export function realCaptureServices(): CaptureServices {
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 /** The processes listening on the attached local servers' ports, each named by its command. */
-export function portHoldersOf(
+function portHoldersOf(
 	folder: string,
 	home?: string,
 	probe: ProcessProbe = systemProbe,

@@ -55,7 +55,7 @@ export function ideaKeyOf(
 	return send.edit ? `edit:${send.edit}` : `v:${send.variant}`;
 }
 
-export interface PersonAnswer {
+interface PersonAnswer {
 	at: string;
 	/** They answer a question the agent recorded with them. */
 	asked: boolean;

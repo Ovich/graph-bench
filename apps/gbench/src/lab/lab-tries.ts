@@ -9,7 +9,7 @@ import { benchAnthropicEndpoint } from "./anthropic-endpoint";
 import type { LabContext } from "./lab-context";
 
 /** One round to send: its variant's body and how. */
-export interface RoundRequest {
+interface RoundRequest {
 	lab: string;
 	variant: string;
 	body: string;
@@ -26,7 +26,7 @@ export interface RoundRequest {
 }
 
 /** A try as it ended. */
-export interface TryOutcome {
+interface TryOutcome {
 	n: number;
 	answer: Answer;
 	usage: Usage;

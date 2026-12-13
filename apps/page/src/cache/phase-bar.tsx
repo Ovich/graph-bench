@@ -47,7 +47,7 @@ function whereOf(address: string): string {
 		: address.split("[")[0] || address;
 }
 
-export interface PlacedMarker {
+interface PlacedMarker {
 	/** Its place in the call's input, 0 to 1. */
 	at: number;
 	where: string;
@@ -107,7 +107,7 @@ export function markersOf(call: CacheCall): PlacedMarker[] {
 	});
 }
 
-export const OUTCOME_WORDS: Record<CacheCall["outcome"], string> = {
+const OUTCOME_WORDS: Record<CacheCall["outcome"], string> = {
 	read: "read the cache",
 	written: "wrote the cache",
 	plain: "not cached",

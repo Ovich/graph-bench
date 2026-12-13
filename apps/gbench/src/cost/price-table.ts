@@ -14,7 +14,7 @@ export interface PriceColumns {
 	write_1h: number;
 }
 
-export interface PriceRow extends PriceColumns {
+interface PriceRow extends PriceColumns {
 	cache_min_tokens?: number;
 	tier2?: PriceColumns & { over: number };
 }

@@ -60,7 +60,7 @@ const textsOf = (row: CallRow): string[] => [
 ];
 
 /** The model without its maker's prefix: `opus-5-5`. */
-export const modelShort = (model: string) => model.replace(/^claude-/, "");
+const modelShort = (model: string) => model.replace(/^claude-/, "");
 
 /** A call on the run's clock, in ms from the run's start; undefined where the stream gave no time. */
 interface Placed {

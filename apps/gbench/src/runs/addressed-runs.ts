@@ -12,7 +12,7 @@ import { runOfAddress } from "./run-verbs";
 
 type InstanceContext = VerbContext<Records>;
 
-export interface AddressedRuns {
+interface AddressedRuns {
 	/** The address as the answer says it: `<graph_id>/<run>` or `<graph_id>/thread:<id>`. */
 	address: string;
 	/** LangGraph's id of each run, the key of what the hook captured. */

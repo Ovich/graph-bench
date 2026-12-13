@@ -20,7 +20,7 @@ import {
 	sharedBlocks,
 } from "./project-calls";
 
-export interface CachePricer {
+interface CachePricer {
 	ofCall(call: CallRecord): CacheCall["cost"];
 	ofWrite(call: CallRecord): number | null;
 	effectOf(call: CallRecord): { saved: number; onWrites: number } | null;
@@ -368,7 +368,7 @@ function timingOf(entry: ProjectCall): Timing | null {
 }
 
 /** Whether a node path is the one asked: its whole path with `/`, or one node's name ending it. */
-export function nodeMatches(path: string[], node: string | undefined): boolean {
+function nodeMatches(path: string[], node: string | undefined): boolean {
 	if (!node) return true;
 	const whole = path.join("/");
 	return whole === node || whole.endsWith(`/${node}`);

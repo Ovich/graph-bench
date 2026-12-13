@@ -73,7 +73,7 @@ export interface StateStep {
 	tasks: TaskState[];
 }
 
-export interface PathChange {
+interface PathChange {
 	run: RunRef;
 	turn: number;
 	stepRef: string;
@@ -93,28 +93,28 @@ export interface PathChange {
 	items: ItemChange[] | undefined;
 }
 
-export interface PathHistory {
+interface PathHistory {
 	path: string;
 	changes: PathChange[];
 	/** runs read, in order; with `since`, the last change before it is the last writer */
 	lastBefore: PathChange | null;
 }
 
-export interface FoundAt {
+interface FoundAt {
 	stepRef: string;
 	step: number;
 	path: string;
 	excerpt: string;
 }
 
-export interface StepMismatch extends Mismatch {
+interface StepMismatch extends Mismatch {
 	stepRef: string;
 	step: number;
 }
 
-export type ChannelSchema = Omit<ChannelSchemaItem, "address">;
+type ChannelSchema = Omit<ChannelSchemaItem, "address">;
 
-export interface ThreadRuns {
+interface ThreadRuns {
 	thread: ThreadRef;
 	runs: (RunOnThread & {
 		turn: number;
@@ -827,7 +827,7 @@ function rankedOf<Change extends { channel: string }>(
 		);
 }
 
-export interface RankedRun {
+interface RankedRun {
 	changes: RankedChange[];
 	/** each subgraph's changes ranked, the subgraphs in the order they ran */
 	subgraphs: RankedSubgraphChange[];

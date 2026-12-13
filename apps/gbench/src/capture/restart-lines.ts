@@ -21,7 +21,7 @@ export interface PortHolder {
 }
 
 /** What the restart lines read beyond the project: the shell's NODE_OPTIONS and who holds the servers' ports. */
-export interface RestartContext {
+interface RestartContext {
 	nodeOptionsNow?: string;
 	holders?: PortHolder[];
 }
@@ -36,7 +36,7 @@ function joined(first: string, second: string): string {
 }
 
 /** The project's NODE_OPTIONS (its env file's, then the shell's) with our flag merged in once. */
-export function mergedNodeOptions(
+function mergedNodeOptions(
 	config: ProjectConfig,
 	flag: string,
 	nodeOptionsNow = "",

@@ -6,7 +6,7 @@ import { readJson } from "../lib/read-json";
 const clientPathOf = (graphId: string, runName: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/client`;
 
-export type ClientRead =
+type ClientRead =
 	| { reading: "pending" }
 	| { reading: "done"; value: ClientReading }
 	| { reading: "failed"; problem: string };

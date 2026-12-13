@@ -42,7 +42,7 @@ export interface StateBounds {
 }
 
 /** graph-bench-state#D20: about 4k tokens. */
-export const STATE_ANSWER_CHARS = 16_000;
+const STATE_ANSWER_CHARS = 16_000;
 const CHARS_PER_TOKEN = 4;
 /** graph-bench-state#D5: a string cut here, its full value at its address. */
 export const VALUE_CHARS = 200;

@@ -5,9 +5,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
 
-export type ProjectLanguage = "js" | "python";
+type ProjectLanguage = "js" | "python";
 
-export interface ProjectGraph {
+interface ProjectGraph {
 	id: string;
 	file: string;
 	exportName: string;

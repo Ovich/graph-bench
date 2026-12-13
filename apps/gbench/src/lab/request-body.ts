@@ -32,7 +32,7 @@ export type BodyChange =
 	  };
 
 /** Each top-level key of a JSON object body and its value's bytes, in order; the commas that bind each key beside it. */
-export function topLevelKeys(body: Buffer): {
+function topLevelKeys(body: Buffer): {
 	key: string;
 	start: number;
 	end: number;

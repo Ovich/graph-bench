@@ -13,7 +13,7 @@ export function readPathsOf(reads: LabRead[], variant: string): string[] {
 }
 
 /** `response.content[0].text` (or `content[0].text`) in a try's response JSON; a string that holds JSON is read into. */
-export function valueAtPath(response: unknown, path: string): unknown {
+function valueAtPath(response: unknown, path: string): unknown {
 	const steps = path
 		.replace(/^response\.?/, "")
 		.split(/\.|\[(\d+)\]/)
@@ -56,5 +56,5 @@ export function asRead(shown: LabTry, paths: string[]): string {
 }
 
 /** `response.content[0].text.day` as `day`. */
-export const shortPathOf = (path: string): string =>
+const shortPathOf = (path: string): string =>
 	path.replace(/^(response\.)?(content\[\d+\]\.text\.?)?/, "") || path;

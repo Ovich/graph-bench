@@ -5,7 +5,7 @@ import { copyText, type Folds, FoldsContext, ValueNode } from "./json-tree";
 import "./json-viewer.css";
 
 /** Marks the rows of a tree that match `typed`, opening their containers; the rest dimmed. */
-export function filterTree(root: HTMLElement | null, typed: string) {
+function filterTree(root: HTMLElement | null, typed: string) {
 	if (!root) return;
 	const wanted = typed.trim().toLowerCase();
 	for (const row of root.querySelectorAll<HTMLElement>(".jv-row")) {
@@ -23,7 +23,7 @@ export function filterTree(root: HTMLElement | null, typed: string) {
 }
 
 /** Opens or closes every container under `root`. */
-export function foldTree(root: HTMLElement | null, open: boolean) {
+function foldTree(root: HTMLElement | null, open: boolean) {
 	root?.querySelectorAll("details").forEach((details) => {
 		details.open = open;
 	});
