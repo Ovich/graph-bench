@@ -89,8 +89,8 @@ export function ExperimentsScreen(props: ExperimentsScreenProps) {
 	if (labName)
 		return (
 			<LabView
-				{...props}
 				key={labName}
+				{...props}
 				labName={labName}
 				experiments={list.experiments}
 				labsOutside={list.labsOutside}
@@ -163,8 +163,8 @@ function ExperimentView(props: ViewProps) {
 		);
 	return (
 		<OpenedExperiment
-			{...props}
 			key={props.experimentId}
+			{...props}
 			experiment={reading.value}
 		/>
 	);
