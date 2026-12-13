@@ -57,3 +57,12 @@ test("a box with nodes that ran inside counts those; one that never ran counts i
 		"other:note",
 	]);
 });
+
+test("a box that holds no node counts itself, run or not, so the total does not change from run to run", () => {
+	const nodes = [leaf("approve"), box("publish")];
+	expect(ids(countedNodesOf(nodes, new Set(["approve"])))).toEqual([
+		"approve",
+		"publish",
+	]);
+	expect(ids(countedNodesOf(nodes, new Set()))).toEqual(["approve", "publish"]);
+});

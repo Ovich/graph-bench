@@ -137,8 +137,8 @@ function runOnlyNodes(
 }
 
 /**
- * The nodes a run's count is made of: each leaf, and a subgraph's box where the box itself ran and nothing inside it
- * was recorded (an outside run keeps its root nodes only), so it is counted as the CLI counts it.
+ * The nodes a run's count is made of: each leaf, and a subgraph's box where it holds no node drawn, or where the box
+ * itself ran and nothing inside it was recorded (an outside run keeps its root nodes only), so it is counted as the CLI counts it.
  */
 export function countedNodesOf<
 	N extends {
@@ -150,12 +150,13 @@ export function countedNodesOf<
 >(nodes: N[], ran: { has(id: string): boolean }): N[] {
 	const innerRan = (box: N) =>
 		nodes.some((node) => node.parent === box.id && ran.has(node.id));
+	const hasInner = (box: N) => nodes.some((node) => node.parent === box.id);
 	const boxAloneRan = (box: N) => ran.has(box.id) && !innerRan(box);
 	return nodes.filter((node) =>
 		node.isTerminal
 			? false
 			: node.isSubgraph
-				? boxAloneRan(node)
+				? !hasInner(node) || boxAloneRan(node)
 				: !nodes.some((box) => box.id === node.parent && boxAloneRan(box)),
 	);
 }
