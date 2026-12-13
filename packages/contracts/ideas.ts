@@ -196,7 +196,7 @@ export interface IdeaCase {
 }
 
 /** A case's grades over all its rounds, added up per grader and check. */
-export function caseCountsOf(held: IdeaCase): RoundGrades[] {
+export function caseCountsOf(held: Pick<IdeaCase, "rounds">): RoundGrades[] {
 	const grades = held.rounds.flatMap((round) => round.grades ?? []);
 	const sums = new Map<string, RoundGrades>();
 	for (const grade of grades) {

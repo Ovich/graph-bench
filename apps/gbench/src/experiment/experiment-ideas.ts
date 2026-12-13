@@ -3,11 +3,18 @@ import {
 	caseCountsOf,
 	type ExperimentDetail,
 	type ExperimentIdea,
+	type IdeaCase,
 } from "@graph-bench/contracts";
 import { roundGradeLine } from "../records";
 
 const plural = (count: number, noun: string) =>
 	`${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** What cases were graded, in words: each grader's count on each check, as an idea's case and the original context say it. */
+const countsWordsOf = (rounds: Pick<IdeaCase, "rounds">): string[] =>
+	caseCountsOf(rounds).map((count) =>
+		roundGradeLine(count).replace("grades: ", ""),
+	);
 
 /** The Overview in text (ideas-and-judge#1265): each idea, what was found, who judged it and its cases' counts. */
 export function ideaLines(
@@ -35,9 +42,7 @@ export function ideaLines(
 				: []),
 		];
 		const cases = idea.cases.map((each) => {
-			const counts = caseCountsOf(each).map((count) =>
-				roundGradeLine(count).replace("grades: ", ""),
-			);
+			const counts = countsWordsOf(each);
 			return `v:${each.variant}${counts.length ? ` (${counts.join("; ")})` : ""}`;
 		});
 		return {
@@ -74,9 +79,14 @@ export function ideaLines(
 		a.at < b.at ? 1 : a.at > b.at ? -1 : 0,
 	);
 	// what waits on the person comes first, whatever its time
+	const originalCounts = countsWordsOf({
+		rounds: originals.flatMap((original) =>
+			original.cases.flatMap((each) => each.rounds),
+		),
+	});
 	const originalLines = originals.length
 		? [
-				`original context: sent on ${plural(originals.length, "recorded call")}`,
+				`original context: sent on ${plural(originals.length, "recorded call")}${originalCounts.length ? ` · ${originalCounts.join("; ")}` : ""}`,
 				...originals.map(
 					(original) =>
 						`  ${timeOf(original.at)}  v:${original.cases[0]?.variant}${original.standing && original.standing !== "baseline" ? `  ${original.standing}` : ""}${original.found ? `  "${original.found}"` : ""}`,

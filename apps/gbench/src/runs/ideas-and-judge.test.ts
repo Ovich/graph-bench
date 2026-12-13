@@ -672,3 +672,22 @@ test("an original whose verdict waits for the person comes first, before the ide
 	expect(original).toBeLessThan(lines.indexOf("ideas: 1"));
 	expect(originalsOf(b.detail())[0]?.standing).toBe("your call");
 });
+
+test("the one original line says its marks as an idea's counts are said, over every original and grader; none graded, none said (F11)", async () => {
+	const b = await bench("together", { good: RUBRIC });
+	await b.open();
+	b.send("a");
+	b.send("c");
+	const original = () =>
+		b
+			.show()
+			.split("\n")
+			.find((line) => line.startsWith("original context:"));
+	expect(original()).toBe("original context: sent on 2 recorded calls");
+	await b.grade("v:a/t:1", "judge-a", { check: "dates" });
+	await b.grade("v:c/t:1", "judge-a", { check: "dates" });
+	await b.grade("v:a/t:2", "judge-b", { check: "dates" });
+	expect(original()).toBe(
+		"original context: sent on 2 recorded calls · dates 2 pass / 2 graded (by judge-a); dates 1 pass / 1 graded (by judge-b)",
+	);
+});
