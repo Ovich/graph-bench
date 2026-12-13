@@ -41,7 +41,7 @@ test("summaryAt: runs, the newest run across graphs, and whether one is running"
 	records.runs.create(run("review", "r1", "2026-12-01T00:05:00.000Z"));
 	records.runs.create(run("agent", "r2", "2026-12-01T00:03:00.000Z"));
 	const raw = new Database(join(dir, "records.sqlite"));
-	raw.run("UPDATE runs SET status = 'done'");
+	raw.run("UPDATE runs SET status = 'success'");
 	expect(Records.summaryAt(dir)).toEqual({
 		runs: 3,
 		served: false,
@@ -49,8 +49,20 @@ test("summaryAt: runs, the newest run across graphs, and whether one is running"
 			graph: "review",
 			run: "r1",
 			startedAt: "2026-12-01T00:05:00.000Z",
+			status: "success",
 		},
 		graphRunning: false,
+	});
+	// a waiting thread says `interrupted`, whatever the run's own status
+	raw.run(
+		"UPDATE runs SET status = 'success', thread_status = 'interrupted' WHERE graph_id = 'review'",
+	);
+	expect(Records.summaryAt(dir)).toMatchObject({
+		lastRun: { graph: "review", status: "interrupted" },
+	});
+	raw.run("UPDATE runs SET thread_status = NULL WHERE graph_id = 'review'");
+	expect(Records.summaryAt(dir)).toMatchObject({
+		lastRun: { graph: "review", status: "success" },
 	});
 	raw.run(
 		"UPDATE runs SET status = 'running' WHERE graph_id = 'agent' AND name = 'r2'",

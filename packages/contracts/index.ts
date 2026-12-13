@@ -111,7 +111,13 @@ export interface ProjectEntry {
 	port: number | null;
 	/** `http://localhost:<port>/` when the port is known. */
 	url: string | null;
-	lastRun: { graph: string; run: string; startedAt: string } | null;
+	/** `status` as the run's header says it: `interrupted` when its thread waits; `unknown` when recorded as running and no bench answers. */
+	lastRun: {
+		graph: string;
+		run: string;
+		startedAt: string;
+		status: RunStatus;
+	} | null;
 	runs: number;
 	/** The home directory's size on disk. */
 	bytes: number;
@@ -510,6 +516,7 @@ export interface CallRow {
 	cost?: number | null;
 	/** Why `cost` is null (cost-cache#D32: the "—" cell's tooltip). */
 	costWhy?: CostWhy;
+	dollars?: DollarsByKind;
 	/** A model call's cache outcome (cost-cache#D15), null for a tool or a custom row. */
 	outcome?: Outcome | null;
 	/** A tool's output or a custom event's data, cut, for the row; a folded custom row's joined text or `kind × N`. */
@@ -743,6 +750,15 @@ export interface CallCost {
 	geo: 1 | 1.1;
 	/** A write priced as 5 min writes because its split was not reported. */
 	splitNotReported: boolean;
+	dollars?: DollarsByKind;
+}
+
+/** A cost in its parts, in dollars; they sum to it. Absent when not priced. */
+export interface DollarsByKind {
+	read: number;
+	written: number;
+	plain: number;
+	output: number;
 }
 
 /** One node's line of `RunCost.perNode`. */
@@ -756,6 +772,7 @@ export interface NodeCost {
 	why?: CostWhy;
 	/** Its share of the run's cost, 0 to 1 (D34). */
 	share: number;
+	dollars?: DollarsByKind;
 	read: number;
 	written: number;
 	plain: number;
@@ -775,6 +792,7 @@ export interface RunCost {
 	readShare: number | null;
 	/** An outside run, its usage read from its thread's state. */
 	fromState: boolean;
+	dollars?: DollarsByKind;
 	/** Costliest first. */
 	perNode: NodeCost[];
 }
@@ -1029,6 +1047,13 @@ export interface LabVariant {
 	created: string;
 }
 
+/** One check's mark on one try, as the experiment it was sent under counts it; every mark when it was sent under none. */
+export interface TryGrade {
+	check?: string;
+	by: string;
+	pass: boolean;
+}
+
 /** One try of a round (call-labs#D17, #D21). */
 export interface LabTry {
 	/** `v:<variant>/t:<n>`, or `v:<variant>/t:<n>/ask:<k>` for an ask. */
@@ -1050,6 +1075,7 @@ export interface LabTry {
 	/** Dollars, null when not priced. */
 	cost: number | null;
 	error?: string;
+	grades?: TryGrade[];
 }
 
 /** One round: one `resend` of one variant, or one `--ask` (call-labs#D7). */
