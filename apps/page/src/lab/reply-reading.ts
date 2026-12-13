@@ -1,5 +1,5 @@
 // A reply as the agent read it (call-labs#D22, #D26): the paths its `show v:<variant> --read` masked, read from each try.
-import type { LabRead } from "@graph-bench/contracts";
+import type { LabRead, LabTry } from "@graph-bench/contracts";
 
 /** The paths read of a variant, each once, in the order first read. */
 export function readPathsOf(reads: LabRead[], variant: string): string[] {
@@ -34,3 +34,27 @@ function parsedOrSelf(text: string): unknown {
 		return text;
 	}
 }
+
+/** What the agent read of a reply: each path's value, named by the path's end where that is enough. */
+export function asRead(shown: LabTry, paths: string[]): string {
+	return paths
+		.map((path) => {
+			// the CLI's one alias: the whole answer, whatever its blocks
+			const value =
+				path === "response.text"
+					? shown.reply
+					: valueAtPath(shown.response, path);
+			const words =
+				value === undefined
+					? "(nothing there)"
+					: typeof value === "string"
+						? value
+						: JSON.stringify(value, null, 1);
+			return paths.length > 1 ? `${shortPathOf(path)}: ${words}` : words;
+		})
+		.join("\n");
+}
+
+/** `response.content[0].text.day` as `day`. */
+export const shortPathOf = (path: string): string =>
+	path.replace(/^(response\.)?(content\[\d+\]\.text\.?)?/, "") || path;

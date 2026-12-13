@@ -1,12 +1,23 @@
 // Activity (see-graph#D27, prototype v17's console): a line when closed; open, its rows: time, who, the line, its effect.
 import type { ActivityRow } from "@graph-bench/contracts";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ACTIVITY_KEY } from "../attention";
 import { countOf } from "../lib/amount-words";
 import { localTimeOf } from "../lib/local-time";
 import { isTextField } from "../lib/text-field";
 
 const timeOf = (iso: string) => localTimeOf(iso);
+
+/** `--asked '…' --answer '…'`: the act records a question with the person's answer, so it is not an open one. */
+const ANSWERED = /--asked\s+(['"])(.+?)\1\s+--answer\s+(['"])(.+?)\3/;
+
+/** What a row says, in one line: an answered question with its answer. */
+function wordsOf(row: ActivityRow): string {
+	const answered = row.command && ANSWERED.exec(row.command);
+	return answered
+		? `you answered “${answered[4]}” to: ${answered[2]}`
+		: row.text;
+}
 
 /**
  * What an act left on its graph's mark, said once (see-graph#D28, experience-fixes#D16): the last mark its rows set;
@@ -63,7 +74,7 @@ const lookByKind: Record<
 		who: "agent",
 		whoClass: "ag",
 		line: (row) => `$ ${row.command ?? "gbench"}`,
-		result: (row) => row.text,
+		result: wordsOf,
 	},
 	event: {
 		who: "bench",
@@ -126,6 +137,8 @@ export function ActivityPanel(props: {
 	rows: ActivityRow[];
 	newSeen: Record<string, true>;
 	onOpenExperiment: (id: string) => void;
+	/** The place shown, or the field that goes to another. */
+	address: ReactNode;
 }) {
 	const [open, setOpen] = useState(false);
 	const list = useRef<HTMLDivElement>(null);
@@ -159,11 +172,26 @@ export function ActivityPanel(props: {
 				>
 					<b>Activity</b> <span className="f">{open ? "▾" : "▸"}</span>
 				</button>
-				<span className="lastcmd" data-testid="activity-last">
-					{open ? countOf(lines.length, "line") : (last?.text ?? "")}
-				</span>
+				{!open && last?.experiment ? (
+					<button
+						type="button"
+						className="lastcmd"
+						title={`open ${last.experiment.id}`}
+						data-testid="activity-last"
+						onClick={() =>
+							last.experiment && props.onOpenExperiment(last.experiment.id)
+						}
+					>
+						<b>{last.experiment.id}</b> {wordsOf(last)}
+					</button>
+				) : (
+					<span className="lastcmd" data-testid="activity-last">
+						{open ? countOf(lines.length, "line") : last ? wordsOf(last) : ""}
+					</span>
+				)}
+				{props.address}
 				<span className="keys" data-testid="key-hints">
-					<kbd>g</kbd> graphs · <kbd>/</kbd> address · <kbd>a</kbd> activity
+					<kbd>g</kbd> graphs <kbd>/</kbd> address <kbd>a</kbd> activity
 				</span>
 			</div>
 			{open && (

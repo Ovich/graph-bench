@@ -40,6 +40,7 @@ const brief = (value: unknown) => {
 export function badgeOf(shape: DiffShape): string {
 	switch (shape.shape) {
 		case "appended":
+			if (shape.items.length === 0) return "an empty list";
 			return `+${plural(shape.items.length, shape.items.every(isMessage) ? "message" : "item")}`;
 		case "keyed":
 			return (["changed", "added", "removed"] as const)
@@ -52,12 +53,19 @@ export function badgeOf(shape: DiffShape): string {
 				.join(" · ");
 		case "text": {
 			const changed = shape.segments.filter((each) => each.how !== "same");
+			if (shape.segments.every((each) => each.how === "added"))
+				return `text, ${plural(
+					changed.reduce((sum, each) => sum + each.text.length, 0),
+					"character",
+				)}`;
 			return `text · ${plural(changed.length, "passage")} changed`;
 		}
 		case "keys":
 			return plural(shape.keys.length, "key");
 		case "scalar":
-			return `${brief(shape.old)} → ${brief(shape.new)}`;
+			return shape.old === undefined
+				? `set to ${brief(shape.new)}`
+				: `${brief(shape.old)} → ${brief(shape.new)}`;
 	}
 }
 

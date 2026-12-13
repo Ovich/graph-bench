@@ -19,7 +19,11 @@ const runOf = (threadStatus?: string): RunDetail =>
 
 test("a thread stopped at an interrupt shows the interrupt pill beside the run's status", () => {
 	const markup = renderToStaticMarkup(
-		<SummaryStrip run={runOf("interrupted")} />,
+		<SummaryStrip
+			failedCalls={[]}
+			onOpenCall={() => {}}
+			run={runOf("interrupted")}
+		/>,
 	);
 	expect(markup).toContain('data-component="interrupt-pill"');
 	expect(markup).toContain("thread interrupted");
@@ -28,6 +32,12 @@ test("a thread stopped at an interrupt shows the interrupt pill beside the run's
 
 test("a run that is not interrupted shows no interrupt pill", () => {
 	expect(
-		renderToStaticMarkup(<SummaryStrip run={runOf("idle")} />),
+		renderToStaticMarkup(
+			<SummaryStrip
+				failedCalls={[]}
+				onOpenCall={() => {}}
+				run={runOf("idle")}
+			/>,
+		),
 	).not.toContain("interrupt-pill");
 });

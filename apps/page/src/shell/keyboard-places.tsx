@@ -70,6 +70,23 @@ export function GraphSwitcher(props: {
 	);
 }
 
+/** The place shown, whole, at the foot: click, `/` or Enter to go to another. */
+export function AddressBar(props: { address: string; onOpen: () => void }) {
+	return (
+		<button
+			type="button"
+			className="addr"
+			title={`gbench://${props.address}: the address your agent takes; / or click to go to another`}
+			data-testid="address-bar"
+			data-component="address-bar"
+			onClick={props.onOpen}
+		>
+			<span className="f">gbench://</span>
+			<b>{props.address}</b>
+		</button>
+	);
+}
+
 export function AddressField(props: {
 	projectName: string;
 	graphIds: string[];

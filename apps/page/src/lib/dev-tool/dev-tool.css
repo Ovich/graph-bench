@@ -4,36 +4,28 @@
 	font: 13px / 1.55 var(--sans);
 	color: var(--ink);
 }
-.dt-title {
+.dev-tool.fill {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 12px;
-	align-items: baseline;
-	padding: 10px 20px 6px;
-	font: 12px var(--mono);
+	flex-direction: column;
+	height: 100%;
 }
-.dt-title > b {
-	font: 600 14px var(--sans);
-}
-.dt-grow {
-	flex: 1;
-}
+/* A page's opening line: its facts, its narrowing, the filter. */
 .dt-bar {
 	display: flex;
-	flex-wrap: nowrap;
-	gap: 12px;
+	flex: none;
+	gap: 14px;
 	align-items: center;
-	padding: 6px 12px;
-	border-bottom: 1px solid var(--line);
-	background: var(--bg2);
-	font: 12px var(--mono);
+	min-height: 48px;
+	padding: 6px 20px;
+	background: var(--card);
 	position: sticky;
 	top: 0;
 	z-index: 3;
 	min-width: 0;
 }
 .dt-ctx {
-	color: var(--ink);
+	color: var(--mute);
+	font: var(--t3) var(--sans);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -42,40 +34,25 @@
 }
 .dt-q {
 	margin-left: auto;
-	flex: none;
-	width: 220px;
-	font: 12px var(--mono);
-	padding: 2px 8px;
+	flex: 0 1 190px;
+	min-width: 110px;
+	height: 28px;
+	box-sizing: border-box;
+	padding: 0 10px;
 	border: 1px solid var(--line2);
-	border-radius: 4px;
-	background: var(--bg);
+	border-radius: var(--r);
+	background: var(--card);
 	color: var(--ink);
+	font: var(--t2) var(--sans);
 }
-.dt-keys {
-	color: var(--mute);
-	white-space: nowrap;
-	flex: 0 1 auto;
-	min-width: 0;
-	overflow: hidden;
-	font: 11px var(--sans);
-}
-.dt-keys kbd {
-	font: 10.5px var(--mono);
-	border: 1px solid var(--line2);
-	border-radius: 3px;
-	padding: 0 4px;
-	margin: 0 2px;
-	color: var(--ink);
-}
-@media (max-width: 1500px) {
-	.dt-keys {
-		display: none;
-	}
+.dt-q::placeholder {
+	opacity: 1;
+	color: var(--faint);
 }
 /* the rows: a grid per tool (--dt-cols), a caret, the value opening under it */
 .dt-pane {
-	padding: 0 12px 40px;
-	font: 12px / 1.5 var(--mono);
+	padding: 0 20px 40px;
+	font: var(--t3) / 1.5 var(--sans);
 	color: var(--ink);
 }
 .dt-stats {
@@ -111,8 +88,8 @@
 	padding: 0 8px;
 }
 .dt-head {
-	font: 500 11px var(--mono);
-	color: var(--mute);
+	font: 500 var(--t1) var(--sans);
+	color: var(--faint);
 	padding-top: 6px;
 	padding-bottom: 3px;
 	border-bottom: 1px solid var(--line);
@@ -147,7 +124,7 @@
 	font: 11px / 20px var(--mono);
 }
 .dt-key {
-	font: 600 12px var(--mono);
+	font: 500 12px var(--mono);
 	color: var(--ink);
 	white-space: nowrap;
 	overflow: hidden;
@@ -156,6 +133,10 @@
 .dt-row code {
 	font: 12px var(--mono);
 	min-width: 0;
+}
+/* numbers read as numbers; mono is for names and addresses */
+.dt-row code.r {
+	font: var(--t3) var(--sans);
 }
 .dt-row .f,
 .dt-head .f {
@@ -170,9 +151,12 @@
 }
 .dt-none,
 .dt-foot {
-	padding: 10px 8px;
-	font: 11.5px var(--mono);
+	padding: 11px 8px;
+	font: 12px var(--mono);
 	color: var(--mute);
+}
+.dt-row > .r {
+	white-space: nowrap;
 }
 .dt-chips {
 	display: inline-flex;
@@ -180,9 +164,9 @@
 	flex-wrap: wrap;
 }
 .dt-chip {
-	font: 11.5px var(--mono);
+	font: 12px / 22px var(--sans);
 	border: 1px solid var(--line2);
-	border-radius: 3px;
+	border-radius: 12px;
 	background: none;
 	color: var(--ink);
 	cursor: pointer;
@@ -197,14 +181,80 @@
 	border-color: var(--acc);
 }
 .dt-chip[aria-pressed="true"] {
-	background: var(--ink);
-	color: var(--bg);
-	border-color: var(--ink);
+	background: var(--sel);
+	color: var(--ink);
+	border-color: var(--acc);
 }
-.dt-chip[aria-pressed="true"] b {
-	color: var(--bg);
-}
+
 .dt-chip:focus-visible {
 	outline: 2px solid var(--acc);
 	outline-offset: 1px;
+}
+.nodef {
+	flex: none;
+}
+@media (max-width: 1060px) {
+	.dt-q {
+		flex-basis: 120px;
+	}
+	.nodef select {
+		max-width: 112px;
+	}
+}
+.nodef .dt-chips {
+	display: none;
+	flex-wrap: nowrap;
+}
+.nodef select {
+	height: 28px;
+	max-width: 170px;
+	padding: 0 6px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+@media (min-width: 1320px) {
+	.nodef.few .dt-chips {
+		display: inline-flex;
+	}
+	.nodef.few select {
+		display: none;
+	}
+}
+/* A list that scrolls under its own head, its rows a comfortable height. */
+.list {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding-bottom: 20px;
+}
+.list .dt-head {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	align-items: end;
+	padding-top: 6px;
+	padding-bottom: 4px;
+	background: var(--card);
+}
+.list .dt-row {
+	box-sizing: border-box;
+	height: 26px;
+	min-height: 26px;
+}
+.list .dt-row:focus {
+	background: var(--hov);
+	box-shadow: none;
+}
+.list .dt-row:focus-visible {
+	box-shadow: inset 0 0 0 2px var(--acc);
+}
+.list .dt-row.open {
+	background: var(--sel);
+}
+.list .dt-head,
+.list .dt-row {
+	margin: 0 -8px;
 }

@@ -24,7 +24,7 @@
 }
 .graph-picture .node text {
 	fill: var(--ink);
-	font: 550 12.5px var(--sans);
+	font: 550 13px var(--sans);
 }
 .graph-picture .node.term rect {
 	fill: var(--bg);
@@ -79,7 +79,7 @@
 }
 .wait pre {
 	margin: 4px 0;
-	font: 11.5px / 1.5 var(--mono);
+	font: 12px / 1.5 var(--mono);
 	white-space: pre-wrap;
 }
 .wait .resume-line {
@@ -92,92 +92,10 @@
 	font: 12px var(--mono);
 	user-select: all;
 }
-.tl {
-	font: 11.5px var(--mono);
-}
-.tlh {
-	cursor: pointer;
-	list-style: none;
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	padding: 12px 0 6px;
-	font: 600 12px var(--sans);
-	color: var(--mute);
-}
-.tlh-n {
-	font-weight: 400;
-	color: var(--faint);
-}
-.tl-ns {
-	padding: 4px 0 2px;
-	color: var(--faint);
-}
-.tl-row {
-	display: grid;
-	grid-template-columns: 210px 1fr;
-	align-items: center;
-	height: 20px;
-}
-.tlh::-webkit-details-marker {
-	display: none;
-}
-.tlh::before {
-	content: "▸";
-	color: var(--faint);
-}
-.tl[open] > .tlh::before {
-	content: "▾";
-}
-.tasks-axis {
-	height: 16px;
-}
-.tasks-axis .lane {
-	border-bottom: 0;
-}
-.tasks-axis .tick {
-	position: absolute;
-	top: 0;
-	height: auto;
-	background: none;
-	border-radius: 0;
-	padding-left: 3px;
-	border-left: 1px solid var(--line);
-	font: 10px var(--mono);
-	color: var(--faint);
-	white-space: nowrap;
-}
-.tl-row:hover {
-	background: var(--hov);
-}
-.tl-row .lab {
-	color: var(--mute);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.tl-row .lane {
-	position: relative;
-	height: 12px;
-	border-bottom: 1px solid var(--line);
-}
-.tl-row .bar {
-	position: absolute;
-	top: 0;
-	height: 12px;
-	border-radius: 2px;
-	background: color-mix(in srgb, var(--ok) 45%, transparent);
-}
-.tl-row .bar.open {
-	background: color-mix(in srgb, var(--acc) 45%, transparent);
-}
-.tl-row .bar.failed {
-	background: var(--err);
-}
 .scrubber {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 11px;
 	margin: 0 0 8px;
 	font: 12px var(--sans);
 }
@@ -197,14 +115,7 @@
 	fill: var(--card);
 }
 
-/* The graph pane beside the strip and Tasks from 1280 px wide; under that graph, playback, strip, Tasks (prototype v17, calls#D22). */
-.graph-pane {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-	padding: 10px 14px 0;
-}
-/* The drawing's view: zoomed and panned in the canvas, the zoom in its top-right corner, the minimap at its foot's right. */
+/* The drawing's view: zoomed and panned in the canvas, the zoom above it at the right, the minimap at its foot's right. */
 .graph-view {
 	position: relative;
 	flex: 1;
@@ -229,8 +140,8 @@
 }
 .zoom {
 	position: absolute;
-	top: 4px;
-	right: 4px;
+	top: -27px;
+	right: 0;
 	display: inline-flex;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
@@ -242,7 +153,7 @@
 	color: var(--mute);
 	background: var(--card);
 	border: 0;
-	padding: 2px 9px;
+	padding: 2px 11px;
 	cursor: pointer;
 }
 .zoom button + button {
@@ -327,7 +238,7 @@
 	color: var(--mute);
 	background: var(--card);
 	border: 0;
-	padding: 2px 10px;
+	padding: 2px 11px;
 	cursor: pointer;
 }
 .xray button + button {
@@ -350,30 +261,11 @@
 .graph-side .sumstrip {
 	margin: 0 -20px;
 }
-@media (min-width: 1280px) {
-	/* Side by side, each pane scrolls on its own and the page never does: the playback stays in view (experience-fixes#D17). */
-	.graph-tool {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		height: 100%;
-		min-height: 0;
-	}
-	.graph-side {
-		min-height: 0;
-		overflow: auto;
-	}
-	.graph-canvas {
-		height: auto;
-	}
-	.graph-pane {
-		min-height: 0;
-		border-right: 1px solid var(--line);
-	}
-}
 .graph-picture .ran-mark {
 	fill: var(--ok);
 }
 .graph-picture .node text.node-calls {
-	font: 400 10.5px var(--mono);
+	font: 400 11px var(--mono);
 	fill: var(--faint);
 }
 /* Tasks' Checkpoints, disclosed under the timeline (calls#D36, prototype v17 a-run). */
@@ -389,7 +281,7 @@
 	width: 100%;
 	border-collapse: collapse;
 	margin-top: 6px;
-	font: 11.5px var(--mono);
+	font: 12px var(--mono);
 }
 .tl-checkpoints th {
 	text-align: left;
@@ -405,22 +297,254 @@
 .tl-checkpoints .r {
 	text-align: right;
 }
-.dev-tool.graph-dev {
+.graph-picture .node-busy {
+	fill: var(--waiting);
+	stroke: none;
+}
+.xray em {
+	padding: 2px 10px;
+	font: var(--t2) var(--sans);
+	font-style: normal;
+	color: var(--faint);
+}
+.xray button.on {
+	text-decoration: none;
+}
+/* The drawing takes the height it needs, up to its share; the tasks under it have the rest and scroll. With room for both
+   they stand side by side, each scrolling on its own, the playback in view. */
+.graph-tool {
 	display: flex;
 	flex-direction: column;
-	min-height: 100%;
-}
-.graph-dev > .graph-tool {
 	flex: 1;
+	min-height: 0;
 }
-@media (min-width: 1280px) {
-	/* The title line and the bar take their height, the two panes the rest: the playback stays at the canvas's foot, in view. */
-	.dev-tool.graph-dev {
-		height: 100%;
-		min-height: 0;
+.graph-pane {
+	flex: 0 1 auto;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	padding: 0 20px;
+}
+.graph-pane > * {
+	flex: none;
+}
+.graph-pane > .graph-view {
+	flex: 0 1 var(--drawn, auto);
+	min-height: 60px;
+}
+.graph-canvas {
+	height: auto;
+}
+.graph-side {
+	flex: 1 1 0;
+	min-width: 0;
+	min-height: 96px;
+	overflow: auto;
+	padding: 0 20px 14px;
+	border-top: 1px solid var(--line);
+}
+@container list (min-width: 1000px) {
+	.graph-tool {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
 	}
-	.graph-dev > .graph-tool {
-		height: auto;
-		min-height: 0;
+	.graph-pane {
+		border-right: 1px solid var(--line);
+	}
+	.graph-pane > .graph-view {
+		flex: 1 1 0;
+	}
+	.graph-side {
+		border-top: 0;
+	}
+}
+@container splitbox (max-width: 1000px) {
+	/* what is opened is a short list: the drawing and the lanes keep the larger part */
+	.graph-dev .split.open {
+		grid-template-rows: minmax(0, 62fr) minmax(0, 38fr);
+	}
+}
+.graph-canvas .node:not(.term) {
+	cursor: pointer;
+}
+.graph-picture .node.picked > rect:first-child,
+.graph-picture .subgraph.picked > rect {
+	fill: var(--sel);
+	stroke: var(--acc);
+	stroke-width: 2;
+}
+.graph-picture .node .failmark rect {
+	fill: var(--err);
+	stroke: none;
+}
+.graph-picture .node .failmark text {
+	fill: var(--card);
+	font: 600 10px var(--sans);
+}
+.task-line {
+	display: grid;
+	grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
+	gap: 14px;
+	align-items: center;
+	min-height: 24px;
+	margin: 0 -8px;
+	padding: 0 8px;
+	border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+	outline: 0;
+	cursor: pointer;
+}
+.task-line.head {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	padding: 8px 8px 4px;
+	background: var(--card);
+	font: 500 var(--t1) var(--sans);
+	color: var(--faint);
+	cursor: default;
+}
+.task-line:not(.head):hover {
+	background: var(--hov);
+}
+.task-line.open {
+	background: var(--sel);
+}
+.task-line:focus-visible {
+	box-shadow: inset 0 0 0 2px var(--acc);
+}
+.task-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: 500 12px var(--mono);
+}
+.task-name i {
+	font-style: normal;
+	font-weight: 400;
+	color: var(--faint);
+}
+.task-name small {
+	margin-left: 8px;
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.task-name small.failed {
+	color: var(--err);
+}
+.task-box {
+	position: relative;
+	align-self: stretch;
+	display: flex;
+	align-items: center;
+}
+.task-box .moment {
+	position: absolute;
+	top: 0;
+	bottom: -1px;
+	width: 2px;
+	margin-left: -1px;
+	background: var(--acc);
+	pointer-events: none;
+}
+.task-lane {
+	position: relative;
+	display: block;
+	flex: 1;
+	overflow: clip;
+}
+.task-lane button,
+.task-lane em {
+	position: absolute;
+	height: 7px;
+	min-width: 2px;
+	padding: 0;
+	border: 0;
+	border-radius: 2px;
+	background: var(--waiting);
+	box-shadow: 0 0 0 0.5px var(--card);
+	cursor: pointer;
+}
+.task-lane button:hover {
+	background: var(--mute);
+}
+.task-lane button.running {
+	background: var(--acc);
+}
+.task-lane button.failed {
+	background: var(--err);
+}
+.task-lane button.later {
+	opacity: 0.28;
+}
+.task-lane button.on {
+	z-index: 1;
+	outline: 2px solid var(--acc);
+	outline-offset: 1px;
+}
+/* a model call that failed, at its own time, whichever of the tasks made it */
+.task-lane em {
+	top: 0;
+	bottom: 0;
+	height: auto;
+	min-width: 3px;
+	background: var(--err);
+	pointer-events: none;
+}
+.nodetasks {
+	padding: 0 18px 20px;
+	font: var(--t3) / 20px var(--sans);
+}
+.nodetask {
+	display: grid;
+	grid-template-columns: 92px 58px 58px minmax(80px, 0.8fr) minmax(130px, 1.4fr);
+	gap: 0 12px;
+	align-items: baseline;
+	margin: 0 -8px;
+	padding: 3px 8px;
+	border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.nodetask.head {
+	position: sticky;
+	top: 44px;
+	z-index: 1;
+	background: var(--card);
+	font: 500 var(--t1) var(--sans);
+	color: var(--faint);
+}
+.nodetask.on {
+	background: var(--sel);
+}
+.nodetask i {
+	font-style: normal;
+	color: var(--faint);
+}
+.nodetask .wrote,
+.nodetask .calls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	min-width: 0;
+}
+.nodetask code {
+	font: var(--t2) / 20px var(--mono);
+}
+.nodetask .taskerr {
+	grid-column: 1 / -1;
+	margin: 0;
+	color: var(--err);
+}
+.nodenone {
+	margin: 14px 18px;
+	color: var(--mute);
+}
+@container side (max-width: 560px) {
+	.nodetask {
+		grid-template-columns: 88px 42px 46px minmax(60px, 0.7fr) minmax(
+				110px,
+				1.4fr
+			);
+		gap: 0 9px;
 	}
 }

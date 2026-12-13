@@ -5,7 +5,11 @@ import {
 	type RunDetail,
 } from "@graph-bench/contracts";
 
-export function RunFailedBanner(props: { run: RunDetail; calls: CallRow[] }) {
+export function RunFailedBanner(props: {
+	run: RunDetail;
+	calls: CallRow[];
+	onOpenCall: (number: string) => void;
+}) {
 	if (props.run.status !== "error") return null;
 	const failedCall = props.calls.find(isFailedModelCall);
 	return (
@@ -16,8 +20,17 @@ export function RunFailedBanner(props: { run: RunDetail; calls: CallRow[] }) {
 		>
 			{failedCall?.number ? (
 				<>
-					run failed at call <b>{failedCall.number}</b> · {failedCall.node}:{" "}
-					{failedCall.error ?? props.run.error ?? "failed"}
+					run failed at{" "}
+					<button
+						type="button"
+						data-testid="run-failed-call"
+						onClick={() =>
+							failedCall.number && props.onOpenCall(failedCall.number)
+						}
+					>
+						call {failedCall.number}
+					</button>{" "}
+					· {failedCall.node}: {failedCall.error ?? props.run.error ?? "failed"}
 				</>
 			) : (
 				<>run failed: {props.run.error ?? "the server gave no error"}</>

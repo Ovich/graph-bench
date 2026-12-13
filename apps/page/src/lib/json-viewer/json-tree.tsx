@@ -15,6 +15,8 @@ export interface Folds {
 	openDepth: number;
 	openPaths?: ReadonlySet<string>;
 	onToggle?: (path: string, open: boolean) => void;
+	/** Paths that changed: marked, and shown without a press. */
+	marks?: ReadonlyMap<string, "added" | "changed">;
 }
 
 export const FoldsContext = createContext<Folds>({ openDepth: 2 });
@@ -129,6 +131,16 @@ function KeyLabel(props: { name: string | number | null; value: unknown }) {
 	);
 }
 
+const markOf = (marks: Folds["marks"], path: string) => {
+	const mark = marks?.get(path);
+	return mark ? ` jv-mark ${mark}` : "";
+};
+const holdsMark = (marks: Folds["marks"], path: string) =>
+	marks !== undefined &&
+	[...marks.keys()].some(
+		(each) => each.startsWith(`${path}.`) || each.startsWith(`${path}[`),
+	);
+
 /** One value, by its JSON type. */
 export function ValueNode(props: {
 	name: string | number | null;
@@ -150,7 +162,7 @@ export function ValueNode(props: {
 			type === "object" ? entries.filter(([, v]) => !isEmpty(v)) : entries;
 		const open = folds.openPaths
 			? folds.openPaths.has(path)
-			: depth < folds.openDepth;
+			: depth < folds.openDepth || holdsMark(folds.marks, path);
 		return (
 			<details
 				className="jv-node"
@@ -161,7 +173,7 @@ export function ValueNode(props: {
 					if (now !== open) folds.onToggle?.(path, now);
 				}}
 			>
-				<summary className="jv-row">
+				<summary className={`jv-row${markOf(folds.marks, path)}`}>
 					<KeyLabel name={name} value={value} />
 					<span className="jv-type">
 						{type}
@@ -191,7 +203,10 @@ export function ValueNode(props: {
 		);
 	}
 	return (
-		<div className="jv-row jv-leaf" data-path={path}>
+		<div
+			className={`jv-row jv-leaf${markOf(folds.marks, path)}`}
+			data-path={path}
+		>
 			<KeyLabel name={name} value={value} />
 			<span className="jv-type">
 				{type}

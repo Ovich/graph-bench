@@ -1,0 +1,198 @@
+// What the State page draws: the run's root steps in order, and one row per channel: what the run did to it, at which
+// steps, and its value at the step shown. A subgraph's channel is a row of its own, its writes at the root step the
+// subgraph ran in. All of it from the run's state view and one snapshot.
+import type {
+	ChannelSchemaItem,
+	MismatchItem,
+	RankedChange,
+	RankedSubgraphChange,
+	RunStateView,
+	SnapshotRow,
+	StateViewChange,
+	StateViewRun,
+	StateViewStep,
+} from "@graph-bench/contracts";
+import { badgeOf } from "./changes/changes-ranking";
+
+export interface RootStep {
+	step: StateViewStep;
+	/** The subgraph steps that ran inside it. */
+	inner: StateViewStep[];
+}
+
+/**
+ * The run's own steps. A subgraph's steps are kept before the step of the node that ran it, so each goes to the step
+ * holding its task, by the id in its namespace; without one, to the next step of that node.
+ */
+export function rootStepsOf(run: StateViewRun): RootStep[] {
+	const roots = run.steps.flatMap((step, at) =>
+		step.namespace ? [] : [{ step, at, inner: [] as StateViewStep[] }],
+	);
+	for (const [at, step] of run.steps.entries()) {
+		if (!step.namespace) continue;
+		const [node = "", id] = (step.namespace.split("|")[0] ?? "").split(":");
+		const holder =
+			(id &&
+				roots.find((root) =>
+					root.step.tasks.some((task) => task.taskId === id),
+				)) ||
+			roots.find((root) => root.at > at && root.step.nodes.includes(node)) ||
+			roots.findLast((root) => root.at < at);
+		holder?.inner.push(step);
+	}
+	return roots.map(({ step, inner }) => ({ step, inner }));
+}
+
+/** The nodes a step ran, said for a person: `input` before the run, `start` for the graph's own first step. */
+export const stepWords = (step: StateViewStep): string =>
+	step.source === "input"
+		? "input"
+		: [...new Set(step.nodes)].join(", ").replaceAll("__start__", "start") ||
+			"—";
+
+export interface ChannelRow {
+	key: string;
+	channel: string;
+	/** The subgraph it is a channel of: `scout`. */
+	subgraph?: string;
+	declared?: ChannelSchemaItem;
+	/** The run's change to it, shaped; absent when the run left it as it was. */
+	change?: RankedChange;
+	subgraphChange?: RankedSubgraphChange;
+	/** Its value before the run and after it. */
+	values?: StateViewChange;
+	/** Indexes into the root steps: those that wrote it. */
+	writtenAt: number[];
+	writers: string[];
+	/** Its value at the step shown. */
+	snapshot?: SnapshotRow;
+	misfits: MismatchItem[];
+	/** A subgraph's channel: each value it was given, and the run's step that held the subgraph. */
+	innerWrites: { at: number; write: StateViewChange }[];
+}
+
+/** A channel's value after a step (none: at the run's end), or why there is none to show. */
+export type ValueThen =
+	| { value: unknown }
+	| { none: "not written yet" | "not written" | "not kept per step" };
+
+export function valueThenOf(row: ChannelRow, stepAt?: number): ValueThen {
+	const later = row.writtenAt.some((at) => stepAt !== undefined && at > stepAt);
+	const before = row.writtenAt.some(
+		(at) => stepAt === undefined || at <= stepAt,
+	);
+	if (row.subgraph) {
+		const last = row.innerWrites.findLast(
+			({ at }) => stepAt === undefined || at <= stepAt,
+		);
+		if (last) return { value: last.write.new };
+		return { none: before ? "not kept per step" : "not written yet" };
+	}
+	if (row.snapshot && row.snapshot.value !== undefined)
+		return { value: row.snapshot.value };
+	return { none: later ? "not written yet" : "not written" };
+}
+
+export const valueThenWords = (then: ValueThen): string =>
+	"none" in then ? then.none : valueBrief(then.value);
+
+const misfitsOf = (view: RunStateView, channel: string) =>
+	view.mismatches.filter(
+		(mismatch) =>
+			mismatch.path === channel ||
+			mismatch.path.startsWith(`${channel}.`) ||
+			mismatch.path.startsWith(`${channel}[`),
+	);
+
+export function channelRowsOf(
+	view: RunStateView,
+	run: StateViewRun,
+	steps: RootStep[],
+	snapshot: SnapshotRow[],
+): ChannelRow[] {
+	const rankOf = new Map(
+		run.ranked.map((change, index) => [change.channel, index]),
+	);
+	const channels = [
+		...new Set([
+			...run.ranked.map((change) => change.channel),
+			...snapshot.map((row) => row.channel),
+			...view.channels.map((each) => each.channel),
+		]),
+	];
+	const own = channels.map((channel): ChannelRow => {
+		const writes = steps.flatMap((root, index) =>
+			root.step.changes
+				.filter((change) => change.channel === channel)
+				.map((change) => ({ index, writer: change.writer })),
+		);
+		return {
+			key: channel,
+			channel,
+			declared: view.channels.find((each) => each.channel === channel),
+			change: run.ranked[rankOf.get(channel) ?? -1],
+			values: run.changes.find((each) => each.channel === channel),
+			writtenAt: writes.map((write) => write.index),
+			writers: [...new Set(writes.flatMap((write) => write.writer ?? []))],
+			snapshot: snapshot.find((row) => row.channel === channel),
+			misfits: misfitsOf(view, channel),
+			innerWrites: [],
+		};
+	});
+	const inner = run.rankedSubgraphs.map((change): ChannelRow => {
+		const innerWrites = steps.flatMap((root, at) =>
+			root.inner
+				.filter((step) => step.namespace === change.namespace)
+				.flatMap((step) =>
+					step.changes
+						.filter((each) => each.channel === change.channel)
+						.map((write) => ({ at, write })),
+				),
+		);
+		return {
+			key: `${change.namespace}:${change.channel}`,
+			channel: change.channel,
+			subgraph: change.subgraph,
+			subgraphChange: change,
+			writtenAt: [...new Set(innerWrites.map(({ at }) => at))],
+			writers: change.writers.map((writer) => writer.node),
+			misfits: [],
+			innerWrites,
+		};
+	});
+	return [...own, ...inner];
+}
+
+const BRIEF_CHARS = 120;
+
+/** A value on one line: text as it reads, a list or an object by what it holds. */
+export function valueBrief(value: unknown): string {
+	if (value === undefined) return "not written";
+	if (typeof value === "string") {
+		const line = value.replace(/\s+/g, " ").trim();
+		return line.length > BRIEF_CHARS ? `${line.slice(0, BRIEF_CHARS)}…` : line;
+	}
+	if (Array.isArray(value))
+		return `${value.length} ${value.length === 1 ? "item" : "items"}`;
+	if (value && typeof value === "object") {
+		const keys = Object.keys(value);
+		return `${keys.length} ${keys.length === 1 ? "key" : "keys"}: ${keys.join(", ")}`;
+	}
+	return JSON.stringify(value) ?? "absent";
+}
+
+/**
+ * What the run did to a channel, in the fewest words: its end against its start. Where it held nothing before, the
+ * value it was left with, however many writes it took: the writes themselves are in the pane.
+ */
+export function changeBrief(row: ChannelRow): string | undefined {
+	if (row.change && row.values && row.values.old == null)
+		return valueBrief(row.values.new);
+	if (row.change) return badgeOf(row.change.shape);
+	if (!row.subgraphChange) return undefined;
+	const first = row.innerWrites[0];
+	const last = row.innerWrites.at(-1);
+	return last && first?.write.old == null
+		? valueBrief(last.write.new)
+		: badgeOf(row.subgraphChange.shape);
+}

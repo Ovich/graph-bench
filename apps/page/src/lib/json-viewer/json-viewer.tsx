@@ -35,6 +35,8 @@ export function JsonViewer(props: {
 	openDepth?: number;
 	openPaths?: ReadonlySet<string>;
 	onToggle?: (path: string, open: boolean) => void;
+	/** Paths that changed: marked, and shown without a press. */
+	marks?: ReadonlyMap<string, "added" | "changed">;
 	/** false: the tree alone, under a toolbar its host draws */
 	toolbar?: boolean;
 }) {
@@ -44,6 +46,7 @@ export function JsonViewer(props: {
 		openDepth: props.openDepth ?? 2,
 		...(props.openPaths ? { openPaths: props.openPaths } : {}),
 		...(props.onToggle ? { onToggle: props.onToggle } : {}),
+		...(props.marks?.size ? { marks: props.marks } : {}),
 	};
 	return (
 		<div className="jv" data-testid="json-viewer" data-component="json-viewer">

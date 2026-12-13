@@ -1,7 +1,6 @@
-// The Cache tool (cost-cache#D20, one-design#D1, prototype `oneCache`): the dev-tool frame (title, one bar with the
-// node chips and the filter), four figures, then `cache-chart`: one row per call in call order, its bar on the run's
-// clock (`cache-phase-bar`) or, in the `calls` view (the default), its input by tokens (`cache-prompt-bar`), its cost; a row opens its data, its number opens the call. Every number is the read API's;
-// the node chips ask it again with `?node=`, so the figures and the rows re-sum there.
+// The Cache tool, from the views prototype's `oneCache`: one row per call, its prompt from one left edge to scale by
+// tokens (read, written, not cached, the markers), so a shared prefix lines up down the rows, and beside it the same
+// call on the run's clock. Both lanes show at every width. A row that did not simply read says why, in words.
 import {
 	type CacheCall,
 	type CacheRun,
@@ -9,34 +8,43 @@ import {
 	missingCostWordsOf,
 	noCallWordsOf,
 } from "@graph-bench/contracts";
-import { type ReactNode, useState } from "react";
-import { type OpenedCall, OpenedCallView } from "../calls";
+import { useMemo, useState } from "react";
+import { type OpenedCall, OpenedCallView, scrollToMoment } from "../calls";
 import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
-import { DenseDollars } from "../lib/dense-dollars";
 import {
-	columnsOf,
-	DevLine,
-	DevTool,
-	matchesFilter,
-	useOpenRows,
-} from "../lib/dev-tool";
+	ClockGrid,
+	ClockHead,
+	clockWords,
+	RunStrip,
+	type StripItem,
+	useRunClock,
+	useWidth,
+} from "../lib/clock";
+import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
+import { DevRow, DevTool, matchesFilter } from "../lib/dev-tool";
+import { NameCell, useNameColumn } from "../lib/name-cell";
+import { NodeFilter } from "../lib/node-filter";
+import {
+	Fact,
+	InspectorHead,
+	Key,
+	Split,
+	useOpenedRow,
+	useOverflowsClosed,
+} from "../lib/pane";
 import { useReadJson } from "../lib/use-read-json";
 import {
 	clockOf,
+	firstChunkOf,
+	inputOf,
+	mainPartOf,
+	markersOf,
 	PhaseBar,
 	PromptBar,
 	type RunClock,
 	widestInputOf,
 } from "./phase-bar";
 import "./cache-tool.css";
-
-const CHART_COLUMNS =
-	"44px minmax(130px,1fr) minmax(240px,3fr) minmax(240px,3fr) 64px";
-
-/** The lanes: `calls`, each input from the same left edge by tokens; `timeline`, each call on the run's clock. Both show
- * side by side; a narrow page shows the one the toggle picks. */
-type CacheView = "calls" | "timeline";
-const CACHE_VIEWS: CacheView[] = ["calls", "timeline"];
 
 const cachePathOf = (graphId: string, runName: string, node?: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}/cache${node ? `?node=${encodeURIComponent(node)}` : ""}`;
@@ -55,8 +63,6 @@ export function CacheTool(props: {
 	onOpen: (callNumber: string | undefined) => void;
 }) {
 	const [node, setNode] = useState<string | undefined>(undefined);
-	const [view, setView] = useState<CacheView>("calls");
-	const open = useOpenRows();
 	const whole = useReadJson<CacheRun>(
 		cachePathOf(props.graphId, props.runName),
 		props.liveSeq,
@@ -65,7 +71,7 @@ export function CacheTool(props: {
 		node ? cachePathOf(props.graphId, props.runName, node) : undefined,
 		props.liveSeq,
 	);
-	const reading = node ? filtered : whole;
+	const reading = node ? (filtered ?? whole) : whole;
 	if (!reading || !whole)
 		return (
 			<div className="empty" data-testid="cache-reading">
@@ -80,282 +86,490 @@ export function CacheTool(props: {
 		);
 	const cache = reading.value;
 	const allCalls = "value" in whole ? whole.value.calls : cache.calls;
-	const address = `${props.graphId}/${props.runName}`;
+	const opened = cache.calls.find((call) => call.call === props.openedNumber);
 	return (
 		<DevTool
 			name="cache"
-			className="cache-tool"
+			className="cache-tool fill"
 			testId="cache-tool"
-			header={{ title: "Cache" }}
-			context={`${address}${node ? ` · ${cache.calls.length} of ${allCalls.length} calls` : ""}`}
-			placeholder="filter calls"
+			followsKeys={opened !== undefined}
+			context={`${props.graphId}/${props.runName}`}
+			facts={<CacheFacts cache={cache} />}
+			placeholder="Filter calls"
 			extra={
-				<NodeFilter
-					calls={allCalls}
-					node={node}
-					onNode={(chosen) => setNode(chosen)}
-				/>
+				<NodeFilter nodes={allCalls.map(nodeOf)} node={node} onNode={setNode} />
 			}
 		>
-			{(filter) => (
-				<div
-					className={`dt-pane cache-view-${view}`}
-					data-component="cache-tool"
-				>
-					<CacheStats cache={cache}>
-						<ViewToggle view={view} onView={setView} />
-					</CacheStats>
-					{allCalls.length === 0 ? (
-						<p className="f dt-note" data-testid="cache-no-call">
-							{noCallWordsOf(props.callsFrom)}
-						</p>
-					) : (
-						<CacheChart
-							cache={cache}
-							clock={clockOf(allCalls)}
-							widest={widestInputOf(allCalls)}
-							address={address}
-							filter={filter}
-							open={open}
-							opened={props.opened}
-							openedNumber={props.openedNumber}
-							onOpen={props.onOpen}
-						/>
-					)}
-				</div>
-			)}
+			{(filter) => {
+				const shown = cache.calls.filter((call) =>
+					matchesFilter(
+						filter,
+						call.call,
+						nodeOf(call),
+						call.outcome,
+						call.cause ?? "",
+					),
+				);
+				const at = opened ? shown.indexOf(opened) : -1;
+				const openAt = (index: number) => {
+					const next = at < 0 ? undefined : shown[index];
+					return next ? () => props.onOpen(next.call) : undefined;
+				};
+				return (
+					<Split
+						label="the call opened"
+						onClose={() => props.onOpen(undefined)}
+						inspectorKey={props.openedNumber}
+						inspector={
+							opened && (
+								<>
+									<InspectorHead
+										title={
+											<>
+												<span>{opened.path.join(" › ")}</span>
+												<small>{opened.call}</small>
+											</>
+										}
+										onPrevious={openAt(at - 1)}
+										onNext={openAt(at + 1)}
+										onClose={() => props.onOpen(undefined)}
+									/>
+									<CacheOfCall cache={cache} call={opened} />
+									<OpenedCallView opened={props.opened} withoutCache />
+								</>
+							)
+						}
+					>
+						{allCalls.length === 0 ? (
+							<div className="empty" data-testid="cache-no-call">
+								{noCallWordsOf(props.callsFrom)}
+							</div>
+						) : (
+							<CacheChart
+								cache={cache}
+								shown={shown}
+								run={clockOf(allCalls)}
+								widest={widestInputOf(allCalls)}
+								address={`${props.graphId}/${props.runName}`}
+								filter={filter}
+								openedNumber={props.openedNumber}
+								onOpen={props.onOpen}
+							/>
+						)}
+					</Split>
+				);
+			}}
 		</DevTool>
 	);
 }
 
-/** The four figures (prototype `cache-stats`): read share, what reads saved, the write premium, the calls that missed. */
-function CacheStats(props: { cache: CacheRun; children: ReactNode }) {
+/** Read share, what the cache saved once its extra writes are paid, the calls it did nothing for. A fact at zero is not said. */
+function CacheFacts(props: { cache: CacheRun }) {
 	const { cache } = props;
 	const missed = cache.calls.filter((call) => call.outcome === "plain").length;
-	const figures: [string, string, string][] = [
-		[percentOf(cache.share), "read", "share of input read from the cache"],
-		[
-			dollarsOf(cache.saved),
-			"saved",
-			"what reads saved against the full input price",
-		],
-		[
-			dollarsOf(cache.onWrites),
-			"on writes",
-			"the write premium paid over the input price",
-		],
-		[String(missed), "missed", "calls that neither read nor wrote the cache"],
-	];
+	const failed = cache.calls.filter((call) => call.outcome === "failed").length;
+	const saved = cache.saved ?? 0;
+	const extra = cache.onWrites ?? 0;
 	return (
-		<div
-			className="dt-stats cache-stats"
-			data-testid="cache-stats"
-			data-component="cache-stats"
-		>
-			{figures.map(([value, label, title]) => (
-				<span key={label} title={title}>
-					<b data-testid={`cache-${label.replace(" ", "-")}`}>{value}</b>{" "}
-					{label}
-				</span>
-			))}
-			<span className="dt-grow" />
-			{props.children}
-		</div>
+		<>
+			<Fact
+				lead
+				value={percentOf(cache.share)}
+				label="of input read from the cache"
+				testId="cache-read"
+			/>
+			{saved > extra ? (
+				<Fact
+					value={dollarsOf(saved - extra)}
+					label={
+						extra > 0
+							? `saved, the extra ${dollarsOf(extra)} for writes deducted`
+							: "saved"
+					}
+					title={`reads saved ${dollarsOf(saved)} against the full input price; writing to the cache cost ${dollarsOf(extra)} more than plain input`}
+					testId="cache-saved"
+				/>
+			) : (
+				extra > 0 && (
+					<Fact
+						value={dollarsOf(extra - saved)}
+						label="more than with no cache"
+						title={`writing to the cache cost ${dollarsOf(extra)} more than plain input; reads saved ${dollarsOf(saved)}`}
+						testId="cache-saved"
+					/>
+				)
+			)}
+			{missed > 0 && (
+				<Fact
+					value={missed}
+					label={missed === 1 ? "call not cached" : "calls not cached"}
+					title="neither read from the cache nor written to it"
+					testId="cache-missed"
+				/>
+			)}
+			{failed > 0 && <Fact value={failed} label="failed" tone="err" />}
+		</>
 	);
 }
 
-/** `cache-view-toggle`: calls | timeline. */
-function ViewToggle(props: {
-	view: CacheView;
-	onView: (view: CacheView) => void;
-}) {
-	return (
-		<span className="cache-view-toggle" data-component="cache-view-toggle">
-			{CACHE_VIEWS.map((each) => (
-				<button
-					type="button"
-					key={each}
-					aria-pressed={props.view === each}
-					data-testid={`cache-view-${each}`}
-					onClick={() => props.onView(each)}
-				>
-					{each}
-				</button>
-			))}
-		</span>
+/** The bench's double write, by the first call of its group. */
+const doubleWordsOf = (
+	cache: CacheRun,
+	call: CacheCall,
+): string | undefined => {
+	const first = cache.doubleWrites.find((double) =>
+		double.calls.slice(1).includes(call.call),
+	)?.calls[0];
+	return first ? `double write with ${first}` : undefined;
+};
+
+const ruleWordsOf = (cache: CacheRun, call: CacheCall): string[] =>
+	cache.rulesBroken
+		.filter((broken) => broken.call === call.call)
+		.map((broken) => `${broken.rule}: ${broken.found}`);
+
+/** `read 5,520, wrote 16,160`: a prompt the cache held only up to a point. */
+const partialWordsOf = (call: CacheCall): string | undefined =>
+	call.read && call.written
+		? `read ${tokensOf(call.read)}, wrote ${tokensOf(call.written)}`
+		: undefined;
+
+/** Why a call is not a plain read, in the bench's words. */
+const causeWordsOf = (cache: CacheRun, call: CacheCall): string | undefined => {
+	if (call.outcome === "failed") return call.error ?? "failed";
+	if (call.outcome === "double write") return doubleWordsOf(cache, call);
+	return call.cause ?? undefined;
+};
+
+/** A prompt the cache held only the smaller part of. */
+const wroteMost = (call: CacheCall) => (call.written ?? 0) > (call.read ?? 0);
+
+/**
+ * A row's remarks: what the bench says of it; beside a read, the figures first. A call that read most of its prompt is
+ * quiet here, a conversation writing its last turn at every call: its pane says the same.
+ */
+function remarksOf(cache: CacheRun, call: CacheCall): string[] {
+	if (call.read && !wroteMost(call)) return [];
+	// the figures first: where one of the two must go it is the reason, which the pane and the row's title hold
+	return [partialWordsOf(call), causeWordsOf(cache, call)].filter(
+		(words) => words !== undefined,
 	);
 }
 
-/** The node chips in the bar, `--node`'s twin: they come from the whole run, so a filtered view can go back. */
-function NodeFilter(props: {
-	calls: CacheCall[];
-	node?: string;
-	onNode: (node: string | undefined) => void;
-}) {
-	const counts = new Map<string, number>();
-	for (const call of props.calls)
-		counts.set(nodeOf(call), (counts.get(nodeOf(call)) ?? 0) + 1);
-	return (
-		<span
-			className="dt-chips"
-			data-testid="cache-node-filter"
-			data-component="cache-node-filter"
-		>
-			{[...counts].map(([node, count]) => (
-				<button
-					type="button"
-					key={node}
-					className="dt-chip"
-					aria-pressed={props.node === node}
-					data-node={node}
-					onClick={() => props.onNode(props.node === node ? undefined : node)}
-				>
-					{node.replaceAll("/", " › ")} <b>{count}</b>
-				</button>
-			))}
-		</span>
-	);
-}
-
-/** A call's findings for its tooltip: the double write it is part of, the rules its markers break. */
-function notesOf(cache: CacheRun, call: CacheCall): string[] {
+/** A call's two measured times on the strip: its wait, in its prompt's main fill, then its answer. */
+function stripPartsOf(call: CacheCall): StripItem["parts"] {
+	const timing = call.timing;
+	if (call.outcome === "failed") return [{ share: 1, fill: "var(--err)" }];
+	if (!timing) return [];
+	const end = timing.endedMs ?? timing.sentMs;
+	const first = firstChunkOf(timing) ?? end;
+	const wait =
+		end > timing.sentMs ? (first - timing.sentMs) / (end - timing.sentMs) : 1;
+	const main = mainPartOf(call);
 	return [
-		...cache.doubleWrites
-			.filter((double) => double.calls.includes(call.call))
-			.map(
-				(double) =>
-					`double write with ${double.calls.filter((each) => each !== call.call).join(", ")} · ${double.fix}`,
-			),
-		...cache.rulesBroken
-			.filter((broken) => broken.call === call.call)
-			.map((broken) => `${broken.rule}: ${broken.found}`),
+		{ share: wait, fill: `var(--${main})`, edge: main === "plain" },
+		{ share: 1 - wait, fill: "var(--answer)" },
 	];
 }
 
-function LanesHead(props: { clock?: RunClock; widest: number }) {
-	const span = props.clock?.spanMs ?? 0;
-	return (
-		<div className="dt-head cache-chart-head" style={columnsOf(CHART_COLUMNS)}>
-			<span />
-			<span>#</span>
-			<span>node</span>
-			<span
-				className="lane-calls"
-				title={`each call's input from the same left edge, to scale by tokens (0 → ${tokensOf(props.widest)})`}
-			>
-				calls
-			</span>
-			<span
-				className="lane-timeline"
-				title={`each call on the run's clock (0 → ${(span / 1000).toFixed(1)} s)`}
-			>
-				timeline
-			</span>
-			<span className="r">cost</span>
-		</div>
-	);
-}
+/** The key and the head above the rows, and the space under them. */
+const LIST_REST = 70;
 
-/** `cache-chart`: one row per call in call order, oldest first. */
+/** One row per call in call order, oldest first. */
 function CacheChart(props: {
 	cache: CacheRun;
-	clock?: RunClock;
+	shown: CacheCall[];
+	run?: RunClock;
 	widest: number;
 	address: string;
 	filter: string;
-	open: ReturnType<typeof useOpenRows>;
-	opened?: OpenedCall;
 	openedNumber?: string;
 	onOpen: (callNumber: string | undefined) => void;
 }) {
-	const shown = props.cache.calls.filter((call) =>
-		matchesFilter(
-			props.filter,
-			call.call,
-			nodeOf(call),
-			call.outcome,
-			call.cause ?? "",
-		),
+	const { cache, run, shown } = props;
+	const { ref: scroller, width } = useWidth<HTMLDivElement>();
+	const spanMs = run?.spanMs ?? 1;
+	const origin = run?.originMs ?? 0;
+	const long = useOverflowsClosed(scroller, shown.length, LIST_REST);
+	const { lane, inView } = useRunClock(
+		scroller,
+		spanMs,
+		long,
+		`${shown.length}:${shown[0]?.call}`,
 	);
+	useOpenedRow(scroller, props.openedNumber);
+	const items = useMemo(
+		(): StripItem[] =>
+			cache.calls.flatMap((call) =>
+				call.timing
+					? [
+							{
+								id: call.call,
+								fromMs: call.timing.sentMs - origin,
+								toMs: (call.timing.endedMs ?? origin + spanMs) - origin,
+								parts: stripPartsOf(call),
+								title: [
+									call.call,
+									call.path.join(" › "),
+									partialWordsOf(call) ?? call.outcome,
+									causeWordsOf(cache, call),
+								]
+									.filter(Boolean)
+									.join(" · "),
+							},
+						]
+					: [],
+			),
+		[cache, origin, spanMs],
+	);
+	const names = useMemo(() => shown.map((call) => call.path), [shown]);
+	const remarks = useMemo(
+		() => shown.map((call) => remarksOf(cache, call)),
+		[cache, shown],
+	);
+	const kept = useMemo(
+		() =>
+			shown.flatMap((call) =>
+				call.read && wroteMost(call) ? [partialWordsOf(call) ?? ""] : [],
+			),
+		[shown],
+	);
+	const column = useNameColumn(
+		names,
+		remarks.map((words) => words.join("   ")),
+		width,
+		kept,
+	);
+	const decimals = decimalsOf(cache.calls.map((call) => call.cost.cost));
+	const drawn: RunClock | undefined = run && {
+		...run,
+		fromMs: origin + lane.fromMs,
+		spanMs: lane.toMs - lane.fromMs || 1,
+	};
+	const failed = cache.calls.some((call) => call.outcome === "failed");
 	return (
 		<>
-			<LanesHead clock={props.clock} widest={props.widest} />
+			{long && items.length > 0 && (
+				<RunStrip
+					items={items}
+					spanMs={spanMs}
+					shown={inView}
+					picked={props.openedNumber}
+					label={`${items.length} calls over ${clockWords(spanMs)}`}
+					onPick={(call) => props.onOpen(call)}
+					onMoment={(ms) => scrollToMoment(scroller.current, ms)}
+				/>
+			)}
+			<Key
+				parts={[
+					["var(--read)", "read"],
+					["var(--written)", "written"],
+					["var(--plain)", "not cached"],
+					["var(--answer)", "answering"],
+					...(failed ? [["var(--err)", "failed"] as [string, string]] : []),
+				]}
+			>
+				<span>
+					<i className="line" />
+					cache marker
+				</span>
+			</Key>
 			<div
-				className="dt-list cache-chart"
+				className="dt-pane list cache-list"
+				ref={scroller}
+				style={column.style}
 				data-testid="cache-chart"
 				data-component="cache-chart"
 			>
-				{shown.map((call) => {
-					const callOpen = props.openedNumber === call.call;
-					return (
-						<div key={call.call} data-call-lines={call.call}>
-							<DevLine
+				<div className="dt-head cache-chart-head">
+					<span>call</span>
+					<span>node</span>
+					<span
+						className="lane-calls"
+						title="each prompt from the same left edge, to scale by tokens"
+					>
+						prompt tokens, 0 to {tokensOf(props.widest)}
+					</span>
+					<span className="lane-timeline">
+						<ClockHead lane={lane} whole={!long} />
+					</span>
+					<span className="r cache-in">tokens in</span>
+					<span className="r">cost</span>
+				</div>
+				<div className="dt-list">
+					{shown.map((call, index) => {
+						const open = props.openedNumber === call.call;
+						const timing = call.timing;
+						const said = remarks[index] ?? [];
+						return (
+							<DevRow
+								key={call.call}
 								id={`cache-c-${call.call}`}
-								columns={CHART_COLUMNS}
+								className={open ? "dt-row cache-row open" : "dt-row cache-row"}
 								address={`${props.address}/${call.call}:cache`}
 								value={call}
-								open={props.open.isOpen(`call:${call.call}`)}
-								onToggle={() => props.open.toggle(`call:${call.call}`)}
+								expanded={open}
 								testId="cache-call"
 								attributes={{
 									"data-call": call.call,
+									"data-open-key": call.call,
 									"data-outcome": call.outcome,
+									"data-from": timing
+										? String(timing.sentMs - origin)
+										: undefined,
+									"data-to": timing
+										? String((timing.endedMs ?? origin + spanMs) - origin)
+										: undefined,
 								}}
+								onOpen={() => props.onOpen(open ? undefined : call.call)}
 							>
-								<button
-									type="button"
-									className="f cache-open"
-									aria-pressed={callOpen}
-									title="open the call"
-									onClick={(event) => {
-										event.stopPropagation();
-										props.onOpen(callOpen ? undefined : call.call);
-									}}
+								<span className="calls-n">{call.call}</span>
+								<NameCell
+									path={call.path}
+									parents={column.parents}
+									title={[call.path.join(" › "), ...said].join(" · ")}
 								>
-									{call.call}
-								</button>
-								<code className="dt-key">{call.path.join(" › ")}</code>
-								<span className="cache-lane lane-calls">
+									{said.map((words) => (
+										<span
+											key={words}
+											className={
+												call.outcome === "failed" ? "remark err" : "remark"
+											}
+										>
+											{words}
+										</span>
+									))}
+								</NameCell>
+								<span className="lane-calls">
 									<PromptBar
 										call={call}
 										widest={props.widest}
-										notes={notesOf(props.cache, call)}
+										notes={ruleWordsOf(cache, call)}
 									/>
 								</span>
-								<span className="cache-lane lane-timeline">
-									{props.clock && (
-										<PhaseBar
-											call={call}
-											clock={props.clock}
-											notes={notesOf(props.cache, call)}
-										/>
-									)}
+								<span className="lane-timeline clock-lane">
+									<ClockGrid lane={lane} />
+									{drawn && <PhaseBar call={call} clock={drawn} />}
 								</span>
-								<code
-									className="r cache-cost"
-									title={
-										call.cost.cost === null
-											? missingCostWordsOf(call.cost.why)
-											: undefined
-									}
-								>
-									<DenseDollars dollars={call.cost.cost} />
-								</code>
-							</DevLine>
-							{callOpen && (
-								<div className="dt-call">
-									<OpenedCallView opened={props.opened} />
-								</div>
-							)}
-						</div>
-					);
-				})}
-			</div>
-			{shown.length === 0 && (
-				<div className="dt-none">
-					no row matches “<b>{props.filter}</b>”
+								<span className="r cache-in">{tokensOf(call.input)}</span>
+								<span className="r">
+									<ColumnDollars
+										dollars={call.cost.cost}
+										decimals={decimals}
+										missing={missingCostWordsOf(call.cost.why)}
+									/>
+								</span>
+							</DevRow>
+						);
+					})}
 				</div>
-			)}
+				{shown.length === 0 && (
+					<div className="dt-none">
+						No call matches <b>{props.filter}</b>.
+					</div>
+				)}
+			</div>
 		</>
+	);
+}
+
+/**
+ * Where reading stopped, when the request itself says it: the tokens read end where one of its own markers stands, so
+ * the block after that marker is the first one read anew. Elsewhere the place is not known, and nothing is said.
+ */
+function readStopOf(call: CacheCall): string | undefined {
+	const input = inputOf(call);
+	const chars = call.blocks.reduce((sum, block) => sum + block.chars, 0);
+	if (!call.read || !call.written || !input || !chars) return undefined;
+	const at = call.read / input;
+	const marker = call.markers.find(({ block }) => {
+		const upTo = call.blocks
+			.slice(0, block + 1)
+			.reduce((sum, each) => sum + each.chars, 0);
+		return Math.abs(upTo / chars - at) < 0.03;
+	});
+	const next = marker && call.blocks[marker.block + 1];
+	return next
+		? `Read up to ${call.blocks[marker.block]?.address}; written from ${next.address} on.`
+		: undefined;
+}
+
+/** What the cache did for a call, as its pane's title: the figures themselves when it held part of the prompt. */
+function titleOfCall(call: CacheCall): string {
+	if (call.outcome === "failed") return "Failed";
+	if (call.outcome === "no usage") return "No usage reported";
+	const partial = partialWordsOf(call);
+	if (partial) return partial;
+	if (call.read) return `read ${tokensOf(call.read)}`;
+	return call.written ? `wrote ${tokensOf(call.written)}` : "not cached";
+}
+
+/** The opened call's cache facts: its prompt at full width with each part's tokens, its markers, what the bench found. */
+function CacheOfCall(props: { cache: CacheRun; call: CacheCall }) {
+	const { call } = props;
+	const input = inputOf(call);
+	const marks = markersOf(call);
+	const stop = readStopOf(call);
+	const why = causeWordsOf(props.cache, call);
+	const notes = ruleWordsOf(props.cache, call);
+	const split =
+		typeof call.split === "object" && (call.written ?? 0) > 0
+			? [
+					call.split.fiveMin > 0 ? "kept 5 min" : "",
+					call.split.oneHour > 0 ? "kept 1 h" : "",
+				]
+					.filter(Boolean)
+					.join(", ")
+			: "";
+	const parts: [string, string, number | null, string][] = [
+		["var(--read)", "read", call.read, ""],
+		["var(--written)", "written", call.written, split],
+		["var(--plain)", "not cached", call.plain, ""],
+	];
+	return (
+		<section className="cacheof" data-component="call-cache">
+			<p>
+				<b>{titleOfCall(call)}</b>
+				{why && <span> {why}</span>}
+			</p>
+			{input > 0 && (
+				<>
+					<PromptBar call={call} widest={input} notes={notes} />
+					<dl>
+						{parts.map(([fill, name, tokens, aside]) => (
+							<div key={name}>
+								<dt>
+									<i
+										className={name === "not cached" ? "edge" : undefined}
+										style={{ background: fill }}
+									/>
+									{name}
+								</dt>
+								<dd>
+									<b>{tokensOf(tokens)}</b>{" "}
+									{tokens !== null && percentOf(tokens / input)}
+									{aside && <small>{aside}</small>}
+								</dd>
+							</div>
+						))}
+					</dl>
+				</>
+			)}
+			{stop && <p>{stop}</p>}
+			{marks.length > 0 && (
+				<p className="f">
+					{marks.length} cache {marks.length === 1 ? "marker" : "markers"}:{" "}
+					{marks
+						.map(
+							(mark) =>
+								`${mark.where} at ${mark.exact ? "" : "≈ "}${tokensOf(Math.round(mark.at * input))}`,
+						)
+						.join(", ")}
+				</p>
+			)}
+			{notes.map((note) => (
+				<p key={note}>{note}</p>
+			))}
+		</section>
 	);
 }

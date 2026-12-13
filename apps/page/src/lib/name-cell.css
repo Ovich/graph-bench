@@ -1,0 +1,40 @@
+.namecell {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 12px;
+	height: 20px;
+	min-width: 0;
+	overflow: hidden;
+	line-height: 20px;
+}
+.namecell > * {
+	flex: none;
+	white-space: nowrap;
+}
+.namecell code {
+	font: 500 12px / 20px var(--mono);
+}
+.namecell code i {
+	font-style: normal;
+	font-weight: 400;
+	color: var(--faint);
+}
+.remark {
+	font: var(--t2) / 20px var(--sans);
+	color: var(--mute);
+}
+.remark.err {
+	color: var(--err);
+}
+.remark.warn {
+	padding: 0 7px;
+	border-radius: 9px;
+	background: var(--wait-bg);
+	color: var(--wait);
+	font-weight: 500;
+	line-height: 18px;
+}
+.remark.live {
+	color: var(--acc);
+}

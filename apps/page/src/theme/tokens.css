@@ -30,56 +30,83 @@
 		"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--r: 6px;
 	--rc: 8px;
+	/* The type scale: five sizes, nothing between them. */
+	--t1: 11px;
+	--t2: 12px;
+	--t3: 13px;
+	--t4: 15px;
+	--t5: 20px;
 }
 
+/* Three text levels that can be told apart (ink, mute, faint), the frame a shade under the sheet.
+   Cache kinds (--read, --written, --plain, the last an outline) are soft fills, only ever bars, told apart by lightness as well as hue; a state (--ok, --wait, --err) is a pill, an icon or a word. */
 [data-theme="light"] {
-	--bg: #f4f5f7;
-	--bg2: #fbfbfc;
+	--bg: #f3f4f7;
+	--bg2: #ffffff;
 	--card: #ffffff;
-	--bar: #fbfbfc;
-	--line: #e6e8ec;
-	--line2: #dcdfe5;
-	--ink: #333a48;
-	--mute: #5d6676;
-	--faint: #5f6776;
-	--sel: #e9edf9;
-	--hov: #eef0f4;
+	--bar: #f3f4f7;
+	--line: #e8eaef;
+	--line2: #d8dce4;
+	--ink: #1d2330;
+	--mute: #4f586a;
+	--faint: #5f6778;
+	--sel: #e8ecfa;
+	--hov: #f1f3f7;
 	--acc: #4b62c4;
-	--read: #2f7556;
-	--read-bg: #e6f1ec;
-	--written: #84601c;
-	--written-bg: #f6eedd;
-	--plain: #9aa1ad;
-	--err: #b04e46;
-	--err-bg: #f7e7e5;
-	--ok: #397d60;
-	--wait: #916920;
+	--read: #4ba57c;
+	--read-bg: #e4f3eb;
+	--written: #ecc57a;
+	--written-bg: #f9efd9;
+	--plain: #eceff4;
+	--plain-edge: #a5adbb;
+	--waiting: #76829a;
+	--answer: #b4bff0;
+	--out: #7d8cdd;
+	--mark: #8d97ab;
+	--err: #a83c33;
+	--err-bg: #f9e9e7;
+	--ok: #276b4d;
+	--ok-bg: #e4f2eb;
+	--wait: #835608;
+	--wait-bg: #f9eed8;
 	color-scheme: light;
 }
 
 [data-theme="dark"] {
-	--bg: #121519;
-	--bg2: #171a20;
-	--card: #171a20;
-	--bar: #171a20;
-	--line: #22262e;
-	--line2: #2a2f38;
-	--ink: #dde1e8;
-	--mute: #9aa2b0;
-	--faint: #8a92a1;
-	--sel: #1c2236;
-	--hov: #1b1f26;
-	--acc: #8396e6;
-	--read: #6eae92;
-	--read-bg: #18261f;
-	--written: #c4a067;
-	--written-bg: #2a2418;
-	--plain: #3c4350;
-	--err: #cf8a81;
-	--err-bg: #2b1c1b;
-	--ok: #6eae92;
-	--wait: #c4a067;
+	--bg: #0f1115;
+	--bg2: #16191f;
+	--card: #16191f;
+	--bar: #0f1115;
+	--line: #242932;
+	--line2: #343b47;
+	--ink: #e4e7ed;
+	--mute: #a9b0bd;
+	--faint: #939bab;
+	--sel: #222a45;
+	--hov: #1d2129;
+	--acc: #8b9dea;
+	--read: #4f9a78;
+	--read-bg: #172a22;
+	--written: #e0bd78;
+	--written-bg: #2f2513;
+	--plain: #272d38;
+	--plain-edge: #677083;
+	--waiting: #8b95a8;
+	--answer: #5566ad;
+	--out: #7786d6;
+	--mark: #6a7488;
+	--err: #de8278;
+	--err-bg: #331e1d;
+	--ok: #63b18f;
+	--ok-bg: #172a22;
+	--wait: #d3a251;
+	--wait-bg: #2f2513;
 	color-scheme: dark;
+}
+
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--line2) transparent;
 }
 
 html,
@@ -88,7 +115,8 @@ body {
 	height: 100%;
 	background: var(--bg);
 	color: var(--ink);
-	font: 13px / 1.5 var(--sans);
+	font: var(--t3) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
 }
 
 .mono {

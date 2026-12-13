@@ -21,6 +21,8 @@ export function tokensOf(tokens: number | null | undefined): string {
 /** A share, 0 to 1, as a whole percent. */
 export function percentOf(share: number | null | undefined): string {
 	if (share === null || share === undefined) return MISSING;
+	if (share > 0 && share < 0.005) return "<1%";
+	if (share < 1 && share >= 0.995) return ">99%";
 	return `${Math.round(share * 100)}%`;
 }
 

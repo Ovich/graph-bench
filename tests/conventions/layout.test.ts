@@ -212,6 +212,28 @@ forbiddenImports.push(
 	),
 );
 
+// redesign#D8: the page's Cost, Cache and Experiments tools open the Calls tool's entry as Cache and Lab do (its
+// call view, opened from a row, cost-cache#D20); the page's lib/ imports no tool.
+forbiddenImports.push(
+	...[
+		"calls",
+		"cache",
+		"cost",
+		"client",
+		"state",
+		"graph",
+		"experiment",
+		"lab",
+		"hub",
+		"runs",
+		"shell",
+	].map((tool) => ({
+		from: "apps/page/src/lib/",
+		to: `apps/page/src/${tool}`,
+		why: "the page's lib/ is under the tools, never over them",
+	})),
+);
+
 // cost-cache §3: the page's Cost and Cache tools read only the contracts, the page's lib/ and theme/, and, for
 // cache/, the Calls tool's entry (its call view, opened from a Cache row, D20).
 const pageToolImportsAllowed: Record<string, string[]> = {
@@ -239,7 +261,7 @@ const pageToolImportsAllowed: Record<string, string[]> = {
 	],
 };
 const opensCallsEntry = (tool: string) =>
-	tool.endsWith("cache") || tool.endsWith("lab");
+	["cache", "cost", "experiment", "lab"].some((name) => tool.endsWith(name));
 const pageCallsEntry = ["apps/page/src/calls", "apps/page/src/calls/index"];
 const pageLabEntry = ["apps/page/src/lab", "apps/page/src/lab/index"];
 const opensLabEntry = (tool: string) => tool.endsWith("experiment");

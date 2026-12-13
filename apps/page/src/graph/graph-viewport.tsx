@@ -2,6 +2,7 @@
 // Ctrl/⌘+wheel around the cursor), panned by dragging the canvas, fitted when a graph or run opens unless a zoom was
 // chosen for that graph this session, and a minimap in the bottom-right corner while the drawing overflows the pane.
 import {
+	type CSSProperties,
 	type PointerEvent,
 	type ReactNode,
 	useCallback,
@@ -42,6 +43,8 @@ export function GraphViewport(props: {
 	layout: GraphLayout | null;
 	/** The node a hovered task row lights: the minimap marks it while it is out of view. */
 	highlighted: string | null;
+	/** The room to fit the drawing in. */
+	roomOf: () => { width: number; height: number } | null;
 	/** The drawing at `zoom`, or what the pane says instead of it. */
 	children: (zoom: number) => ReactNode;
 }) {
@@ -58,6 +61,8 @@ export function GraphViewport(props: {
 	const pendingScroll = useRef<{ left: number; top: number } | null>(null);
 	/** The opened graph or run waits for its layout to be fitted. */
 	const fitPending = useRef(true);
+	/** Fitted by the page, not zoomed by the person: fitted again when the room changes. */
+	const fitted = useRef(true);
 	const box = layout
 		? {
 				width: layout.width + DRAWING_MARGIN * 2,
@@ -91,7 +96,10 @@ export function GraphViewport(props: {
 				}
 				return to;
 			});
-			if (keep) keepZoom(graphId, to);
+			if (keep) {
+				keepZoom(graphId, to);
+				fitted.current = false;
+			}
 		},
 		[graphId],
 	);
@@ -99,19 +107,23 @@ export function GraphViewport(props: {
 	const fit = useCallback(() => {
 		const element = canvas.current;
 		if (!element || !box) return;
-		const fitted = fitZoom(box, {
-			width: element.clientWidth,
-			height: element.clientHeight,
-		});
+		const room = props.roomOf();
 		pendingScroll.current = { left: 0, top: 0 };
-		setZoom(fitted);
-		keepZoom(graphId, fitted);
-	}, [box, graphId]);
+		fitted.current = true;
+		setZoom(
+			fitZoom(box, {
+				width: element.clientWidth,
+				height: room?.height ?? element.clientHeight,
+			}),
+		);
+	}, [box, props.roomOf]);
+	const latestFit = useRef(fit);
+	latestFit.current = fit;
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new graph or run asks for the fit again.
-	useEffect(() => {
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new graph, run or layout asks for the fit again.
+	useLayoutEffect(() => {
 		fitPending.current = true;
-	}, [openKey]);
+	}, [openKey, layout]);
 	useLayoutEffect(() => {
 		if (!fitPending.current || !box || !canvas.current) return;
 		fitPending.current = false;
@@ -119,6 +131,7 @@ export function GraphViewport(props: {
 		if (kept === undefined) fit();
 		else {
 			pendingScroll.current = { left: 0, top: 0 };
+			fitted.current = false;
 			setZoom(kept);
 		}
 	});
@@ -137,7 +150,15 @@ export function GraphViewport(props: {
 		if (!element) return;
 		const observer = new ResizeObserver(readPanel);
 		observer.observe(element);
-		return () => observer.disconnect();
+		const tool = element.closest(".graph-tool");
+		const refit = new ResizeObserver(() => {
+			if (fitted.current) latestFit.current();
+		});
+		if (tool) refit.observe(tool);
+		return () => {
+			observer.disconnect();
+			refit.disconnect();
+		};
 	}, [readPanel]);
 
 	// Ctrl/⌘+wheel zooms around the cursor; the listener is not passive, so the browser's own page zoom is held back.
@@ -216,7 +237,14 @@ export function GraphViewport(props: {
 		? { width: box.width * zoom, height: box.height * zoom }
 		: null;
 	return (
-		<div className="graph-view">
+		<div
+			className="graph-view"
+			style={
+				drawn
+					? ({ "--drawn": `${Math.ceil(drawn.height) + 2}px` } as CSSProperties)
+					: undefined
+			}
+		>
 			<div
 				ref={canvas}
 				className="graph-canvas"

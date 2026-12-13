@@ -4,29 +4,37 @@ import {
 	involveWordsOf,
 	type PersonWords,
 } from "@graph-bench/contracts";
+import { useRef, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
+import { useDismiss } from "../lib/dismiss";
+import { localTimeOf } from "../lib/local-time";
 
 const agreementOf = (words: PersonWords[]) =>
 	words.find((each) => each.on === "agreement");
 
 export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
-	const { mandate, spent } = props.experiment;
+	const { mandate, spent, runSpend } = props.experiment;
+	const unasked = props.experiment.personWords.filter(
+		(words) => words.on === "answer",
+	);
+	const [open, setOpen] = useState(false);
+	const root = useRef<HTMLDetailsElement>(null);
+	useDismiss(open, root, () => setOpen(false));
 	const agreement = agreementOf(props.experiment.personWords);
 	return (
 		<details
 			className="xh2"
+			ref={root}
+			open={open}
+			onToggle={(event) => setOpen(event.currentTarget.open)}
 			data-testid="experiment-mandate"
 			data-component="experiment-mandate"
 		>
 			<summary>
-				<span className="xg1">
-					good:{" "}
-					{mandate.checks?.map((check) => check.name).join(" · ") ??
-						mandate.good}
+				mandate
+				<span className="hd-chev" aria-hidden="true">
+					▾
 				</span>
-				<span className="xsep">·</span>
-				<span>involve: {involveWordsOf(mandate.involve)}</span>
-				<span className="xchev">▸</span>
 			</summary>
 			<dl>
 				<dt>question</dt>
@@ -48,7 +56,14 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 				</dd>
 				<dt>budget</dt>
 				<dd>
-					{dollarsOf(mandate.budget)} · labs {dollarsOf(spent)} spent
+					{dollarsOf(mandate.budget)} for lab tries, {dollarsOf(spent)} spent
+					{runSpend.runs > 0 && (
+						<div className="f">
+							graph runs are apart: {dollarsOf(runSpend.spent)} over{" "}
+							{runSpend.runs}
+							{runSpend.unpriced > 0 && `, ${runSpend.unpriced} with no price`}
+						</div>
+					)}
 				</dd>
 				<dt>involve</dt>
 				<dd>{involveWordsOf(mandate.involve)}</dd>
@@ -70,6 +85,22 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 						? `“${agreement.words}”, your words`
 						: "not yet: proposed, not agreed"}
 				</dd>
+				{unasked.length > 0 && (
+					<>
+						<dt>you said</dt>
+						<dd>
+							{unasked.map((words) => (
+								<div key={words.at}>
+									“{words.words}”{" "}
+									<span className="f">
+										{localTimeOf(words.at, "minutes")}
+										{words.asked && `, asked: ${words.asked}`}
+									</span>
+								</div>
+							))}
+						</dd>
+					</>
+				)}
 			</dl>
 		</details>
 	);

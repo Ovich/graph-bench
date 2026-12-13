@@ -1,0 +1,137 @@
+/* A change in the shape its values call for, and a value before and after. */
+.chanpane {
+	--ch-add: var(--ok);
+	--ch-del: var(--err);
+	--st-add: var(--ok);
+	--st-del: var(--err);
+	--st-chg: var(--wait);
+}
+.ch-name,
+.ch-key,
+.ch-scalar {
+	font: 12px var(--mono);
+}
+.ch-mark {
+	color: var(--faint);
+}
+.ch-diff,
+.ch-bac {
+	max-height: 520px;
+	overflow: auto;
+}
+.ch-add,
+.ch-kv {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 1px 0;
+}
+.ch-mark {
+	font: 12px var(--mono);
+	width: 1ch;
+	display: inline-block;
+}
+.ch-mark.add,
+.ch-kv.added .ch-key,
+.ch-how.added {
+	color: var(--ch-add);
+}
+.ch-kv.removed .ch-key,
+.ch-how.removed {
+	color: var(--ch-del);
+}
+.ch-arrow {
+	color: var(--mute);
+}
+.ch-table {
+	border-collapse: collapse;
+	width: 100%;
+	font-size: 13px;
+}
+.ch-table th {
+	text-align: left;
+	font-weight: 500;
+	color: var(--mute);
+	border-bottom: 1px solid var(--line);
+	padding: 2px 8px 2px 0;
+}
+.ch-table td {
+	vertical-align: top;
+	padding: 3px 8px 3px 0;
+	border-bottom: 1px solid var(--line);
+}
+.ch-was {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+.ch-text {
+	white-space: pre-wrap;
+	font: 13px / 1.6 var(--mono);
+}
+.ch-same {
+	color: var(--mute);
+}
+.ch-seg.added,
+.ch-seg.removed {
+	color: var(--ink);
+	border-radius: 2px;
+	padding: 0 2px;
+}
+.ch-seg.added {
+	background: color-mix(in srgb, var(--ch-add) 18%, transparent);
+}
+.ch-seg.removed {
+	background: color-mix(in srgb, var(--ch-del) 16%, transparent);
+}
+.ch-ba {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 11px;
+}
+.ch-bah {
+	font-size: 12px;
+	color: var(--mute);
+	margin-bottom: 4px;
+}
+
+.ch-page {
+	margin-top: 6px;
+	padding: 2px 8px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+
+.ch-table td:first-child,
+.ch-how {
+	white-space: nowrap;
+}
+.ch-field {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+.ch-textchange {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--mute);
+}
+.ch-textchange del,
+.ch-textchange ins {
+	padding: 0 2px;
+	border-radius: 2px;
+	color: var(--ink);
+}
+.ch-textchange del {
+	background: color-mix(in srgb, var(--ch-del) 16%, transparent);
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in srgb, var(--ch-del) 60%, transparent);
+}
+.ch-textchange ins {
+	background: color-mix(in srgb, var(--ch-add) 18%, transparent);
+	text-decoration: none;
+}

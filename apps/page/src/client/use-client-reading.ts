@@ -17,9 +17,11 @@ export function useClientReading(
 	liveSeq: number,
 ): ClientRead {
 	const key = `${graphId}/${runName}`;
+	// no run shown yet: nothing to read
 	const [read, setRead] = useState<{ key: string; read: ClientRead }>();
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the reading again (see-graph#D25).
 	useEffect(() => {
+		if (!runName) return;
 		let current = true;
 		readJson<ClientReading>(clientPathOf(graphId, runName)).then((answer) => {
 			if (!current) return;

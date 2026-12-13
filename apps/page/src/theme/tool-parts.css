@@ -11,7 +11,7 @@
 	border-radius: var(--rc);
 }
 .tool-card > .f {
-	margin: 10px 0 0;
+	margin: 11px 0 0;
 }
 .tool-pad h3 {
 	margin: 0 0 12px;
@@ -19,7 +19,7 @@
 	color: var(--ink);
 }
 .tool-pad h3 .h3n {
-	margin-left: 10px;
+	margin-left: 11px;
 	font: 400 12px var(--sans);
 	color: var(--faint);
 }
@@ -53,7 +53,7 @@
 	flex-direction: column;
 }
 .stats b {
-	font: 600 23px var(--sans);
+	font: 600 20px var(--sans);
 	font-variant-numeric: tabular-nums;
 }
 .stats span {
@@ -77,13 +77,13 @@
 	flex-wrap: wrap;
 	gap: 4px 14px;
 	margin-top: 6px;
-	font: 11.5px var(--sans);
+	font: 12px var(--sans);
 	color: var(--mute);
 }
 .legend-line .k {
 	display: inline-block;
-	width: 9px;
-	height: 9px;
+	width: 11px;
+	height: 11px;
 	margin-right: 5px;
 	vertical-align: -1px;
 	border-radius: 2px;
@@ -99,4 +99,32 @@
 .k.plain,
 .fill-plain {
 	background: var(--plain);
+}
+
+/* A run's status, in the run's header and on the index. */
+.pill {
+	padding: 1px 9px;
+	border-radius: 10px;
+	background: var(--hov);
+	color: var(--mute);
+	font: 500 var(--t2) / 18px var(--sans);
+}
+.pill.s-success {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.pill.s-error,
+.pill.s-timeout {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.pill.s-interrupted,
+.pill.s-cut {
+	background: var(--wait-bg);
+	color: var(--wait);
+}
+.pill.s-running,
+.pill.s-pending {
+	background: var(--sel);
+	color: var(--acc);
 }

@@ -1,6 +1,6 @@
 /* A call opened inline, from the prototype v17's callDetail: header, facts, context beside the response. */
 .callv {
-	padding: 16px 18px 22px;
+	padding: 14px 18px 28px;
 }
 .callh {
 	display: flex;
@@ -18,7 +18,7 @@
 	min-width: 0;
 }
 .callt > b {
-	font: 600 14px var(--sans);
+	font: 600 13px var(--sans);
 }
 .callt .mu {
 	color: var(--faint);
@@ -63,10 +63,10 @@
 	font-family: var(--mono);
 }
 .callf {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 22px;
-	font: 12px var(--sans);
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+	gap: 10px 14px;
+	font: var(--t2) var(--sans);
 	color: var(--faint);
 }
 .callf > span {
@@ -74,20 +74,18 @@
 	overflow-wrap: anywhere;
 }
 .callf b {
-	font: 500 12px var(--mono);
+	display: block;
+	font: 500 var(--t3) var(--sans);
 	color: var(--ink);
-	margin-left: 6px;
+}
+.callf .warn b {
+	color: var(--wait);
 }
 .callb {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: 16px;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
 	align-items: start;
-}
-@media (max-width: 1100px) {
-	.callb {
-		grid-template-columns: minmax(0, 1fr);
-	}
 }
 .xc {
 	border: 1px solid var(--line);
@@ -96,7 +94,7 @@
 }
 .xch {
 	display: flex;
-	gap: 10px;
+	gap: 11px;
 	align-items: baseline;
 	padding: 8px 12px;
 	cursor: pointer;
@@ -121,7 +119,7 @@
 	flex-wrap: wrap;
 	gap: 4px 14px;
 	align-items: center;
-	padding: 6px 10px;
+	padding: 6px 11px;
 	font: 12px var(--sans);
 	color: var(--mute);
 	cursor: pointer;
@@ -138,7 +136,7 @@
 }
 .xb pre {
 	margin: 0;
-	padding: 8px 10px;
+	padding: 8px 11px;
 	font: 12px / 1.5 var(--mono);
 	white-space: pre-wrap;
 	word-break: break-word;
@@ -149,7 +147,7 @@
 /* Copy ↑ and the call's labs (call-labs#D27); a lab's change marks (D26). */
 .copyup {
 	margin-left: auto;
-	font: 11.5px var(--sans);
+	font: 12px var(--sans);
 	color: var(--mute);
 	background: var(--card);
 	border: 1px solid var(--line2);
@@ -163,7 +161,7 @@
 }
 .copysaid {
 	flex-basis: 100%;
-	font-size: 11.5px;
+	font-size: 12px;
 	color: var(--faint);
 }
 .lablink {
@@ -181,16 +179,16 @@
 	margin-left: 6px;
 	padding: 0 6px;
 	border-radius: 4px;
-	color: var(--written);
-	background: var(--written-bg);
+	color: var(--wait);
+	background: var(--wait-bg);
 	font-size: 11px;
 }
 .xb.changed > .xbh {
-	box-shadow: inset 2px 0 0 var(--written);
+	box-shadow: inset 2px 0 0 var(--wait);
 }
 .xbh .chg {
-	color: var(--written);
-	font-size: 11.5px;
+	color: var(--wait);
+	font-size: 12px;
 }
 /* large-state#D12: tools line, the cached prefix's end, a repeated block, a fold, the reply's footer. */
 .toolsl {
@@ -226,7 +224,7 @@
 	margin: 4px 0 8px;
 }
 .tooldef .xbh .f {
-	margin-left: 10px;
+	margin-left: 11px;
 }
 .hdrs {
 	margin: 4px 0;

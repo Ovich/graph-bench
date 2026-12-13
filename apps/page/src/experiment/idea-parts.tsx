@@ -11,6 +11,32 @@ const CHIP_LOOKS: Record<IdeaStanding, string> = {
 	"your call": "call",
 };
 
+/** What each standing means, to someone who did not write it. */
+export const STANDING_WORDS: Record<IdeaStanding, string> = {
+	baseline: "the original prompt",
+	next: "the agent goes on from it",
+	dropped: "the agent gave it up",
+	kept: "kept, with your yes",
+	"to confirm": "the agent would keep it, on your yes",
+	"your call": "waits for your answer",
+};
+
+/** The idea's standing as a chip; with no verdict nothing, but for tries being sent. */
+export function StandingChip(props: { idea: ExperimentIdea }) {
+	const { standing, status } = props.idea;
+	if (!standing && status !== "sending") return null;
+	return (
+		<span
+			className={`xchip ${standing ? CHIP_LOOKS[standing] : "sending"}`}
+			title={standing && STANDING_WORDS[standing]}
+			data-testid="idea-standing"
+			data-component="experiment-verdict-chip"
+		>
+			{standing ?? "sending"}
+		</span>
+	);
+}
+
 /** The chip of the idea's verdict; with none, a quiet dot that moves while its tries are sent. */
 export function IdeaMark(props: { idea: ExperimentIdea }) {
 	const { standing, status } = props.idea;

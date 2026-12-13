@@ -63,7 +63,12 @@ export function CellOverflow() {
 		const onOver = (event: MouseEvent) =>
 			reveal(cutCellAt(event.target, overlay));
 		const onFocus = (event: FocusEvent) =>
-			reveal(cutCellWithin(event.target, overlay));
+			// a menu opens with its current row focused: nothing is to cover the row's other figures
+			reveal(
+				event.target instanceof Element && event.target.closest('[role="menu"]')
+					? null
+					: cutCellWithin(event.target, overlay),
+			);
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") hide();
 		};

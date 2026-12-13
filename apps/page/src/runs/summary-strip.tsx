@@ -1,6 +1,6 @@
 // The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
-import type { RunDetail } from "@graph-bench/contracts";
-import { notAllExactWordsOf, stopFlagWordsOf } from "../calls";
+import type { CallRow, RunDetail } from "@graph-bench/contracts";
+import { CallNumbers, notAllExactWordsOf, stopFlagWordsOf } from "../calls";
 import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
@@ -45,10 +45,11 @@ export function SummaryStripSkeleton() {
 	);
 }
 
-/** `failedCalls`: the run's model calls that failed, from its rows; the strip's cost says "failed" when all did (V4-4). */
+/** `failedCalls`: the run's model calls that failed, named here; the strip's cost says "failed" when all did (V4-4). */
 export function SummaryStrip(props: {
 	run: RunDetail;
-	failedCalls?: number;
+	failedCalls: CallRow[];
+	onOpenCall: (number: string) => void;
 	/** The channels the run changed, from its State reading; absent while it is read. */
 	channelsChanged?: string[];
 	/** Cache shows the read share in its own figures (prototype `cache-stats`): the strip leaves it out there. */
@@ -114,6 +115,14 @@ export function SummaryStrip(props: {
 				<i>calls</i>
 				<b data-testid="run-calls">{run.calls}</b>
 			</span>
+			{props.failedCalls.length > 0 && (
+				<span>
+					<i>
+						{props.failedCalls.length === 1 ? "failed call" : "failed calls"}
+					</i>
+					<CallNumbers calls={props.failedCalls} onOpen={props.onOpenCall} />
+				</span>
+			)}
 			{stopFlag && (
 				<span>
 					<i>stop</i>
@@ -146,7 +155,7 @@ export function SummaryStrip(props: {
 					) : typeof run.cost === "number" && run.calls > 0 ? (
 						<DenseDollars dollars={run.cost} />
 					) : (
-						runCostWordsOf(run.cost, run.calls, props.failedCalls)
+						runCostWordsOf(run.cost, run.calls, props.failedCalls.length)
 					)}
 				</b>
 			</span>

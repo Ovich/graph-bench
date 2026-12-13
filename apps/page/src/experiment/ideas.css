@@ -1,0 +1,763 @@
+/* The head: question, state with its time, mandate, pause */
+.hd.xhd {
+	gap: 12px;
+	padding: 0 20px;
+}
+.xhd .xpick {
+	min-width: 0;
+	flex: 0 1 auto;
+}
+.xhd .xq {
+	display: block;
+}
+.xlast {
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.pill.x-withyou,
+.pill.x-paused {
+	background: var(--wait-bg);
+	color: var(--wait);
+}
+.pill.x-running {
+	background: var(--sel);
+	color: var(--acc);
+}
+.pill.x-over {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.xhd .pausebtn {
+	width: auto;
+	height: 28px;
+	box-shadow: none;
+}
+.xhd .xh2 {
+	position: relative;
+	margin: 0;
+}
+.xhd .xh2 > summary {
+	gap: 6px;
+	align-items: center;
+	padding: 5px 8px;
+	border-radius: var(--r);
+	font: var(--t3) var(--sans);
+}
+.xhd .xh2 > summary:hover,
+.xhd .xh2[open] > summary {
+	background: var(--hov);
+	color: var(--ink);
+}
+.xhd .xh2 dl {
+	position: fixed;
+	top: 46px;
+	right: 12px;
+	z-index: 12;
+	width: min(520px, calc(100vw - 80px));
+	max-height: 70vh;
+	overflow: auto;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 16px 18px;
+	border: 1px solid var(--line2);
+	border-radius: var(--rc);
+	background: var(--card);
+	box-shadow: 0 12px 32px rgb(15 20 35 / 0.16);
+	white-space: normal;
+	gap: 8px 12px;
+}
+@container hd (max-width: 800px) {
+	.xlast {
+		display: none;
+	}
+}
+
+/* The ideas, one line each. The figures always show; the lines under them only with nothing docked and room to spare. */
+.ideas-list .dt-head,
+.ideas-list .dt-row {
+	--check: minmax(106px, 124px);
+	grid-template-columns:
+		66px minmax(180px, 1fr) repeat(var(--checks), var(--check))
+		48px 62px var(--cost);
+	column-gap: 12px;
+}
+.ideas-list.words .dt-head,
+.ideas-list.words .dt-row {
+	grid-template-columns:
+		66px minmax(180px, 1fr) repeat(var(--checks), var(--check))
+		minmax(150px, 220px) 62px var(--cost);
+}
+.ideas-list.ungraded .dt-head,
+.ideas-list.ungraded .dt-row {
+	grid-template-columns:
+		66px minmax(180px, 1.3fr) minmax(160px, 1fr)
+		48px 62px var(--cost);
+}
+.chk-line,
+.key .k-lines {
+	display: none;
+}
+@container list (min-width: 900px) {
+	.split:not(.open) .chk-line {
+		display: block;
+	}
+	.split:not(.open) .key .k-lines {
+		display: inline-flex;
+	}
+	.split:not(.open) .ideas-list .dt-head,
+	.split:not(.open) .ideas-list .dt-row {
+		--check: minmax(160px, 210px);
+	}
+}
+@container list (max-width: 1000px) {
+	.split:not(.open) .ideas-list:not(.ungraded) .col-cost {
+		display: none;
+	}
+	.split:not(.open) .ideas-list:not(.ungraded) .dt-head,
+	.split:not(.open) .ideas-list:not(.ungraded) .dt-row {
+		grid-template-columns:
+			66px minmax(170px, 1fr) repeat(var(--checks), var(--check))
+			48px 62px;
+	}
+	.split:not(.open) .ideas-list.words .dt-head,
+	.split:not(.open) .ideas-list.words .dt-row {
+		grid-template-columns:
+			66px minmax(170px, 1fr) repeat(var(--checks), var(--check))
+			minmax(150px, 220px) 62px;
+	}
+}
+/* between the narrow list and the wide one the cost gives way first: the pane and the facts both say it */
+@container list (min-width: 750.1px) and (max-width: 840px) {
+	.ideas-list:not(.ungraded, .words) .col-cost {
+		display: none;
+	}
+	.ideas-list:not(.ungraded, .words) .dt-head,
+	.ideas-list:not(.ungraded, .words) .dt-row {
+		grid-template-columns:
+			66px minmax(160px, 1fr) repeat(var(--checks), var(--check))
+			48px 62px;
+	}
+}
+@container list (max-width: 750px) {
+	.ideas-list .col-len,
+	.ideas-list .col-tries,
+	.ideas-list .col-cost {
+		display: none;
+	}
+	.ideas-list .dt-head,
+	.ideas-list .dt-row,
+	.ideas-list.words .dt-head,
+	.ideas-list.words .dt-row {
+		--check: 104px;
+		grid-template-columns: 64px minmax(120px, 1fr) repeat(
+				var(--checks),
+				var(--check)
+			);
+		column-gap: 8px;
+	}
+	.ideas-list.ungraded .dt-head,
+	.ideas-list.ungraded .dt-row {
+		grid-template-columns: 64px minmax(120px, 1.2fr) minmax(130px, 1fr) 46px;
+	}
+	.ideas-list.ungraded .col-len {
+		display: block;
+	}
+}
+.sorth {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	white-space: nowrap;
+}
+.sorth:hover,
+.sorth.on {
+	color: var(--ink);
+}
+.sorth.on {
+	font-weight: 600;
+}
+.sorth i {
+	font-style: normal;
+}
+.col-tries small {
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.lost {
+	flex: none;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--err);
+	font: var(--t2) var(--sans);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+.idea-standing {
+	display: flex;
+}
+.xchip {
+	border-radius: 9px;
+}
+.xchip.drop {
+	background: var(--hov);
+	color: var(--mute);
+}
+.xchip.kept {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.xchip.confirm,
+.xchip.call {
+	background: var(--wait-bg);
+	box-shadow: none;
+	color: var(--wait);
+	font-weight: 600;
+}
+.xchip.next,
+.xchip.sending {
+	background: var(--sel);
+	color: var(--acc);
+}
+.idea-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	white-space: nowrap;
+	font: 500 var(--t3) var(--sans);
+}
+.idea-title > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.idea-title .mono {
+	font: 500 var(--t2) var(--mono);
+}
+.idea-title em {
+	flex: none;
+	font-style: normal;
+	font-weight: 400;
+	color: var(--faint);
+}
+/* sent since the person last looked: a dark edge, apart from the blue of what is selected */
+.ideas-list .idea-row.new {
+	box-shadow: inset 3px 0 0 var(--ink);
+}
+.key .k-new {
+	width: 3px;
+	height: 12px;
+	border-radius: 0;
+	background: var(--ink);
+}
+.key .xchip {
+	font-style: normal;
+}
+/* the original stays in sight under the ideas, whatever is scrolled */
+.ideas-list .idea-row.original:last-child {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
+	border-top: 1px solid var(--line2);
+}
+.idea-row.original .idea-title > span {
+	flex: none;
+}
+.idea-row.original .idea-title em {
+	flex: 0 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.idea-row.original {
+	background: var(--bg);
+}
+.idea-row.original.open {
+	background: var(--sel);
+}
+
+/* A check: figures, and with room the two shares on a line, each mark as wide as one try */
+.chk {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	white-space: nowrap;
+}
+.chk.none {
+	color: var(--faint);
+	font-size: var(--t2);
+}
+.chk-fig {
+	flex: none;
+	color: var(--mute);
+}
+.chk-fig b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.chk-fig small {
+	margin-left: 4px;
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.chk-fig button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	border-bottom: 1px dotted var(--faint);
+}
+.chk-fig button:hover {
+	color: var(--ink);
+	border-bottom-style: solid;
+}
+.chk .chk-fig {
+	min-width: 100px;
+}
+.cs-check .chk-fig {
+	min-width: 0;
+}
+.chk-line {
+	position: relative;
+	flex: 1;
+	min-width: 40px;
+	height: 14px;
+}
+.chk-line::before,
+.len::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	height: 1px;
+	background: var(--line2);
+}
+.chk-line s,
+.chk-line u {
+	position: absolute;
+	min-width: 2px;
+	border-radius: 1px;
+}
+.chk-line s {
+	top: 1px;
+	height: 6px;
+	background: var(--acc);
+}
+.chk-line u {
+	bottom: 1px;
+	height: 5px;
+	background: var(--waiting);
+}
+.len u {
+	position: absolute;
+	top: 0;
+	width: 2px;
+	margin-left: -1px;
+	border-radius: 1px;
+	background: var(--waiting);
+}
+.key .k-own,
+.key .k-from {
+	width: 12px;
+	height: 6px;
+	border-radius: 1px;
+	background: var(--acc);
+}
+.key .k-from {
+	background: var(--waiting);
+}
+.key .k-try {
+	width: 2px;
+	height: 12px;
+	border-radius: 1px;
+	background: color-mix(in srgb, var(--acc) 55%, transparent);
+}
+
+/* Reply lengths: a tick a try, the original's median the line in the middle */
+.len {
+	position: relative;
+	display: block;
+	height: 14px;
+	min-width: 60px;
+	flex: 1;
+}
+.len u {
+	left: 50%;
+	height: 14px;
+}
+.len s {
+	position: absolute;
+	top: 2px;
+	width: 2px;
+	height: 10px;
+	margin-left: -1px;
+	border-radius: 1px;
+	background: var(--acc);
+	opacity: 0.42;
+}
+.lenrow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+.lenrow b {
+	flex: none;
+	width: 34px;
+	text-align: right;
+	font-weight: 500;
+}
+.tally {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+	height: 20px;
+	overflow: hidden;
+	color: var(--mute);
+	white-space: nowrap;
+}
+.tally b {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+/* An idea opened */
+.ideapane {
+	padding: 12px 18px 28px;
+	font: var(--t3) / 1.5 var(--sans);
+}
+.ideapane h4 {
+	margin: 0 0 6px;
+	font: 600 var(--t3) var(--sans);
+}
+.ideapane h4 small,
+.ideapane h5 small {
+	margin-left: 8px;
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.decision {
+	margin: 0 0 14px;
+}
+.decision p {
+	margin: 0 0 4px;
+	max-width: 80ch;
+}
+.decision p + p {
+	color: var(--mute);
+}
+.decision .xchip {
+	display: inline-block;
+	margin-right: 8px;
+}
+.decision.waits {
+	padding: 10px 14px;
+	border-radius: var(--rc);
+	background: var(--wait-bg);
+}
+.decision.waits .xchip {
+	background: var(--card);
+}
+.changed {
+	margin: 0 0 14px;
+}
+.change .tdiff {
+	padding: 8px 10px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	max-height: 220px;
+}
+.change > div + div {
+	margin-top: 8px;
+}
+.change .tdiff .del {
+	text-decoration: none;
+}
+.first {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 5px;
+	margin: 0 0 10px;
+	padding: 0;
+	border: 0;
+}
+.first legend {
+	float: left;
+	padding: 0 6px 0 0;
+	color: var(--faint);
+	font: var(--t2) / 24px var(--sans);
+}
+.callsec {
+	border-top: 1px solid var(--line);
+}
+.cs-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 20px;
+	width: 100%;
+	padding: 7px 0;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: var(--t3) / 20px var(--sans);
+	text-align: left;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.cs-caret {
+	width: 8px;
+	margin-right: -12px;
+	color: var(--faint);
+	font-size: var(--t1);
+}
+.cs-name {
+	flex: 1 1 130px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font: 500 var(--t2) var(--mono);
+}
+.cs-name small {
+	margin-left: 6px;
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.cs-check {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 7px;
+}
+.cs-check > small,
+.cs-tries {
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+@container side (max-width: 760px) {
+	.cs-name {
+		flex-basis: 60%;
+	}
+	.cs-tries {
+		order: 1;
+	}
+	.cs-check {
+		order: 2;
+	}
+}
+.cs-body {
+	padding: 2px 0 14px;
+}
+.sides {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 18px;
+}
+.sides.one {
+	grid-template-columns: minmax(0, 1fr);
+}
+.replies h5 {
+	margin: 0 0 4px;
+	font: 600 var(--t2) var(--sans);
+}
+.replies .cost-rest {
+	margin-left: 0;
+}
+.reply {
+	margin-bottom: 8px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+}
+.reply > button {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+	width: 100%;
+	padding: 5px 10px 0;
+	border: 0;
+	background: none;
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+.reply > button:hover {
+	color: var(--ink);
+}
+.reply .g-pass {
+	color: var(--ok);
+}
+.reply .g-not {
+	color: var(--err);
+}
+.reply pre {
+	margin: 0;
+	padding: 4px 10px 8px;
+	max-height: 76px;
+	overflow: hidden;
+	font: var(--t2) / 18px var(--mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	mask-image: linear-gradient(#000 60%, transparent);
+}
+.reply.open pre {
+	max-height: none;
+	mask-image: none;
+}
+.reply.st-failed pre {
+	color: var(--err);
+	mask-image: none;
+}
+.reply mark {
+	background: var(--wait-bg);
+	color: var(--ink);
+}
+.ideapane .rawctx,
+.ideapane .tdiff {
+	margin: 0;
+	padding: 8px 10px;
+	font: 12px / 1.5 var(--mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 420px;
+	overflow: auto;
+}
+.ideapane .change .tdiff {
+	max-height: 220px;
+}
+.cs-more {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 6px 14px;
+}
+.cs-more > button {
+	padding: 9px 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.cs-more > button:hover {
+	text-decoration: underline;
+}
+.cs-more > .xpcard {
+	flex: 1 1 260px;
+	min-width: 0;
+	margin: 0;
+}
+.cs-more > .xpcard[open] {
+	flex-basis: 100%;
+}
+.tallies {
+	width: 100%;
+	max-width: 620px;
+	table-layout: fixed;
+	border-collapse: collapse;
+	font: var(--t3) var(--sans);
+}
+.tallies th:first-child {
+	width: 24%;
+}
+.tallies th {
+	padding: 2px 0;
+	text-align: left;
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.tallies td {
+	padding: 3px 20px 3px 0;
+	border-top: 1px solid var(--line);
+}
+.tb {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 24px;
+	align-items: center;
+	gap: 8px;
+}
+.tb i {
+	display: block;
+	height: 10px;
+	border-radius: 2px;
+	background: var(--waiting);
+}
+.tb i.own {
+	background: var(--acc);
+}
+.peers {
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+}
+.peers p {
+	margin: 0 0 4px;
+}
+
+/* the picker: a question a line, its facts under it */
+.xpick .labmenu {
+	width: min(560px, calc(100vw - 90px));
+	max-height: 60vh;
+}
+.xpick .labopt {
+	white-space: normal;
+}
+.xpick .xoptstate {
+	display: block;
+	font: var(--t2) / 16px var(--sans);
+}
+.ideas-list {
+	padding-bottom: 0;
+}
+/* beside the ideas the pane gives them the larger part: their figures and their names are what is read across */
+.xtool .split.open {
+	grid-template-columns: minmax(0, 1fr) minmax(390px, 38%);
+}
+@container splitbox (max-width: 1000px) {
+	.xtool .split.open {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.asks {
+	margin: 4px 0 8px;
+}
+.asks h5 {
+	margin: 0 0 4px;
+	font: 600 var(--t2) var(--sans);
+}
+.asks h5 small {
+	margin-left: 8px;
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.asks p {
+	margin: 0 0 6px;
+	padding: 6px 10px;
+	border-left: 2px solid var(--line2);
+	white-space: pre-wrap;
+}
+
+.key .sortedby {
+	color: var(--ink);
+}
+.first .f {
+	align-self: center;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: var(--t2) var(--mono);
+	color: var(--faint);
+}
+.ideapane .first {
+	min-width: 0;
+	max-width: 100%;
+}

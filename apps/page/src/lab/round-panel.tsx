@@ -159,15 +159,17 @@ function changeWordsOf(block: ContextBlock): string {
 	if (block.change === "fill") return `${block.address} filled`;
 	if (block.change !== "text" || block.parentText === undefined)
 		return `${block.address} · ${block.change}`;
-	const lines = lineDiffOf(block.parentText, block.text).filter(
-		(line) => line.sign === "+",
-	).length;
+	const diff = lineDiffOf(block.parentText, block.text);
+	const lines = Math.max(
+		diff.filter((line) => line.sign === "+").length,
+		diff.filter((line) => line.sign === "-").length,
+	);
 	return `${block.address} · ${lines} ${lines === 1 ? "line" : "lines"} changed`;
 }
 
 /** The context, folded to its change summary (v17 `StepContext`). */
-function RoundContext(props: {
-	lab: LabDetail;
+export function RoundContext(props: {
+	lab: Pick<LabDetail, "name">;
 	variant: string;
 	liveSeq: number;
 }) {
@@ -343,7 +345,12 @@ function hunksOf(lines: DiffLine[]): DiffShown[] {
 }
 
 /** A changed block's text against its parent's, as hunks; `whole`, every unchanged line with them. */
-export function TextDiff(props: { block: ContextBlock; whole?: boolean }) {
+export function TextDiff(props: {
+	block: ContextBlock;
+	whole?: boolean;
+	/** Only the lines added and removed: what changed at a glance, the context being a press away. */
+	changesOnly?: boolean;
+}) {
 	// a fill is all added: the request never held the placeholder it replaces (D32)
 	const lines =
 		props.block.change === "fill"
@@ -351,7 +358,11 @@ export function TextDiff(props: { block: ContextBlock; whole?: boolean }) {
 					.split("\n")
 					.map((text): DiffLine => ({ sign: "+", text }))
 			: lineDiffOf(props.block.parentText ?? "", props.block.text);
-	const shown: DiffShown[] = props.whole ? lines : hunksOf(lines);
+	const shown: DiffShown[] = props.whole
+		? lines
+		: props.changesOnly
+			? lines.filter((line) => line.sign !== " " && line.text.trim() !== "")
+			: hunksOf(lines);
 	return (
 		<pre className="tdiff" data-testid="block-diff">
 			{shown.map((line, index) =>
@@ -510,7 +521,11 @@ function foundIn(text: string, words: string): number[] {
 }
 
 /** A reply with each found match in a `<mark>`. */
-function MarkedText(props: { text: string; found: number[]; length: number }) {
+export function MarkedText(props: {
+	text: string;
+	found: number[];
+	length: number;
+}) {
 	if (props.found.length === 0) return props.text;
 	const { length } = props;
 	const parts: React.ReactNode[] = [];

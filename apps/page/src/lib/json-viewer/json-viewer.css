@@ -3,15 +3,18 @@
 }
 .jv-bar {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 6px;
 	align-items: center;
 	margin: 2px 0 4px;
-	font: 11.5px var(--mono);
+	font: 12px var(--mono);
 }
 .jv-bar input {
 	width: 200px;
-	font: 11.5px var(--mono);
-	padding: 1px 6px;
+	font: var(--t2) var(--sans);
+	height: 22px;
+	box-sizing: border-box;
+	padding: 0 8px;
 	border: 1px solid var(--line2);
 	border-radius: 3px;
 	background: var(--bg);
@@ -19,17 +22,17 @@
 }
 .jv-bar button,
 .jv-acts button {
-	font: 11px var(--mono);
+	font: var(--t2) / 20px var(--sans);
 	border: 1px solid var(--line2);
-	border-radius: 3px;
+	border-radius: 11px;
 	background: none;
 	color: var(--ink);
 	cursor: pointer;
 	padding: 0 6px;
 }
 .jv-bar button[aria-pressed="true"] {
-	background: var(--ink);
-	color: var(--bg);
+	background: var(--sel);
+	border-color: var(--acc);
 }
 .jv-tree {
 	max-height: 520px;
@@ -42,11 +45,11 @@
 }
 .jv-empty {
 	color: var(--mute);
-	font: 11.5px var(--mono);
+	font: 12px var(--mono);
 	padding: 1px 4px;
 }
 .jv-tag {
-	font: 500 9.5px / 15px var(--sans);
+	font: 500 var(--t1) / 18px var(--sans);
 	color: var(--acc);
 	margin: 0 4px;
 }
@@ -89,7 +92,7 @@ summary.jv-row::-webkit-details-marker {
 summary.jv-row::before {
 	content: "▸";
 	color: var(--faint);
-	width: 9px;
+	width: 11px;
 	flex: none;
 }
 details[open] > summary.jv-row::before {
@@ -113,7 +116,7 @@ details[open] > summary.jv-row::before {
 	margin-left: -4px;
 }
 .jv-type {
-	font: 500 9.5px / 15px var(--sans);
+	font: var(--t1) / 18px var(--sans);
 	color: var(--faint);
 	flex: none;
 	white-space: nowrap;
@@ -149,8 +152,7 @@ details[open] > summary .jv-brief {
 	display: inline-flex;
 }
 .jv-acts button {
-	font-size: 10.5px;
-	padding: 0 6px;
+	padding: 0 7px;
 }
 .jv-long {
 	display: inline;
@@ -167,7 +169,7 @@ details[open] > summary .jv-brief {
 }
 .jv-more {
 	color: var(--acc);
-	font: 11px var(--sans);
+	font: var(--t2) var(--sans);
 }
 .jv-d {
 	display: grid;
@@ -214,7 +216,7 @@ details[open] > summary .jv-brief {
 .jv-same > summary {
 	cursor: pointer;
 	color: var(--faint);
-	font: 11.5px var(--sans);
+	font: 12px var(--sans);
 	padding: 2px 4px;
 }
 .jv-hit {
@@ -223,4 +225,23 @@ details[open] > summary .jv-brief {
 }
 .jv-dim {
 	opacity: 0.35;
+}
+.jv-mark {
+	background: var(--wait-bg);
+	box-shadow: inset 2px 0 var(--wait);
+}
+.jv-mark.added {
+	background: color-mix(in srgb, var(--ok) 12%, transparent);
+	box-shadow: inset 2px 0 var(--ok);
+}
+.jv-mark:hover {
+	background: color-mix(in srgb, var(--wait-bg) 70%, var(--hov));
+}
+.jv-bar button {
+	flex: none;
+	white-space: nowrap;
+}
+.jv-bar input {
+	flex: 0 1 200px;
+	min-width: 90px;
 }

@@ -1,9 +1,21 @@
-// The Graph tool (see-graph#D26, prototype v17): the graph pane (its xray switch and the run's time on top, the graph as its server
-// draws it with the run's nodes lit, ✓ on those that ran, calls#D22, the playback at its foot) beside the run's summary strip and Tasks.
-import type { RunDetail, RunInterrupt } from "@graph-bench/contracts";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { DevTool } from "../lib/dev-tool";
+// The Graph tool (see-graph#D26): the graph as its server draws it with the run's nodes lit, and the run's tasks a line a
+// node on its clock, with the playback between them. A node, a line or a bar opens the node: its tasks, what each wrote,
+// the model calls it made.
 import {
+	type CallRow,
+	isFailedModelCall,
+	type RunDetail,
+	type RunInterrupt,
+} from "@graph-bench/contracts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { type NodeCalls, nodeCallsOf } from "../calls";
+import { countOf } from "../lib/amount-words";
+import { clockWords } from "../lib/clock";
+import { DevTool } from "../lib/dev-tool";
+import { type GraphOpened, graphKeyOf, useKept } from "../lib/kept";
+import { Fact, InspectorHead, Split } from "../lib/pane";
+import {
+	drawingIdOf,
 	type GraphPicture,
 	pictureOf,
 	playbackMomentsOf,
@@ -13,7 +25,10 @@ import {
 } from "./graph-drawing";
 import { type GraphLayout, layoutOf } from "./graph-layout";
 import { DRAWING_MARGIN, GraphViewport } from "./graph-viewport";
+import { busyOfNodes, type NodeBusy } from "./node-busy";
+import { type GraphLinks, NodePane } from "./node-pane";
 import { PlaybackScrubber } from "./playback-scrubber";
+import { callNodeOf, linkCalls } from "./task-calls";
 import { TaskTimeline } from "./task-timeline";
 import type { GraphXray } from "./use-graph-view";
 import "./graph-tool.css";
@@ -26,18 +41,16 @@ export function GraphTool(props: {
 	run?: RunDetail;
 	/** The interrupt this run resumed, for the playback's position before its first task. */
 	resumedFrom?: RunDetail["interrupt"];
-	/** The run's summary strip, composed by the shell, drawn above Tasks (prototype v17). */
-	summaryStrip?: ReactNode;
-	/** The run's time, shown at the top of the graph pane. */
-	runTime?: string;
 	xray: GraphXray;
 	onXray: (xray: GraphXray) => void;
-	/** Each node's calls and tokens, keyed by its drawn id (calls#D36), as calls/ counts them. */
-	nodeCalls: Map<string, NodeCalls>;
-	/** How long each of the run's model calls took, for the timeline's slow-call rule (graph-bench-state#D13). */
-	callMs: number[];
+	/** The run's rows: each node's calls, and each task's. */
+	calls: CallRow[];
+	/** The model call opened on the pages that list calls: it is marked here, in its task. */
+	openedCall?: string;
+	to: GraphLinks;
+	liveSeq: number;
 }) {
-	const { nodeCalls } = props;
+	const { calls } = props;
 	const moments = useMemo(
 		() => (props.run ? playbackMomentsOf(props.run) : []),
 		[props.run],
@@ -56,14 +69,75 @@ export function GraphTool(props: {
 		() => statesAt(props.served, shownRun, props.xray),
 		[props.served, shownRun, props.xray],
 	);
+	const pane = useRef<HTMLDivElement>(null);
+	/** Changes when the room does, by enough to lay the drawing out again. */
+	const [roomKey, setRoomKey] = useState("");
+	useEffect(() => {
+		const tool = pane.current?.parentElement;
+		if (!tool) return;
+		const resized = new ResizeObserver(() =>
+			setRoomKey(
+				[tool.clientWidth, tool.clientHeight]
+					.map((each) => Math.round(each / 120))
+					.join("x"),
+			),
+		);
+		resized.observe(tool);
+		return () => resized.disconnect();
+	}, []);
+	const moment = atEnd ? undefined : moments[position];
+	const links = useMemo(
+		() => (props.run ? linkCalls(props.run, calls) : undefined),
+		[props.run, calls],
+	);
+	const [kept, setKept] = useKept<GraphOpened>(
+		graphKeyOf(props.graphId, props.run?.name ?? ""),
+		() => ({}),
+	);
+	// a call opened since: its own node and, when only one can have made it, its task
+	const opened = useMemo((): GraphOpened => {
+		if (!props.openedCall || kept.call === props.openedCall) return kept;
+		const row = calls.find((each) => each.number === props.openedCall);
+		if (!row) return kept;
+		const made = links?.tasksOf.get(props.openedCall) ?? [];
+		return {
+			node: callNodeOf(row),
+			...(made.length === 1 ? { task: made[0]?.taskId } : {}),
+		};
+	}, [kept, props.openedCall, calls, links]);
+	const open = (next: GraphOpened) =>
+		setKept({ ...next, call: props.openedCall });
+	const sentBy = useMemo(
+		() =>
+			moment === undefined
+				? calls
+				: calls.filter(
+						(row) => !row.sentAt || Date.parse(row.sentAt) <= moment,
+					),
+		[calls, moment],
+	);
+	const nodeCalls = useMemo(() => nodeCallsOf(sentBy), [sentBy]);
+	const failedCalls = useMemo(
+		() =>
+			sentBy
+				.filter(isFailedModelCall)
+				.filter(
+					(row) =>
+						moment === undefined ||
+						!row.sentAt ||
+						Date.parse(row.sentAt) + (row.tookMs ?? 0) <= moment,
+				),
+		[sentBy, moment],
+	);
 	const [laid, setLaid] = useState<{
 		layout: GraphLayout;
 		picture: GraphPicture;
 	} | null>(null);
-	/** A layout that failed: the last drawing stays, said so (V4-24). */
 	/** The node a hovered or focused task row lights. */
 	const [highlighted, setHighlighted] = useState<string | null>(null);
+	/** A layout that failed: the last drawing stays, said so (V4-24). */
 	const [layoutProblem, setLayoutProblem] = useState<string | null>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another room asks for the layout again.
 	useEffect(() => {
 		if (!props.served) return;
 		let current = true;
@@ -71,7 +145,7 @@ export function GraphTool(props: {
 		// The picture and its layout fail together, caught: a structure the page cannot draw never empties the pane (V4-24).
 		const drawing = Promise.resolve().then(async () => {
 			const picture = pictureOf(served, props.run, props.xray);
-			return { picture, layout: await layoutOf(picture) };
+			return { picture, layout: await layoutOf(picture, roomOf(pane.current)) };
 		});
 		drawing.then(
 			({ layout, picture }) => {
@@ -86,118 +160,209 @@ export function GraphTool(props: {
 		return () => {
 			current = false;
 		};
-	}, [props.served, props.run, props.xray]);
+	}, [props.served, props.run, props.xray, roomKey]);
 	const address = runKey || props.graphId;
-	const nodesDrawn = laid
-		? laid.layout.nodes.filter((node) => !node.isTerminal).length
-		: 0;
-	const callsMade = [...nodeCalls.values()].reduce(
-		(sum, counts) => sum + counts.calls,
-		0,
+	const busy = useMemo(
+		() =>
+			shownRun ? busyOfNodes(shownRun, moment) : new Map<string, NodeBusy>(),
+		[shownRun, moment],
+	);
+	const drawnIds = new Set(laid?.layout.nodes.map((node) => node.id));
+	/** The node as the drawing has it: a closed subgraph stands for what is inside. */
+	const drawnOf = (id: string) => {
+		const parts = id.split(":");
+		while (parts.length > 1 && !drawnIds.has(parts.join(":"))) parts.pop();
+		return parts.join(":");
+	};
+	const lanes = [
+		...new Set(
+			(props.run?.tasks ?? [])
+				.filter((task) => props.xray === 1 || !task.namespace)
+				.map(drawingIdOf),
+		),
+	];
+	const place = opened.node ? lanes.indexOf(opened.node) : -1;
+	const openAt = (index: number) => {
+		const next = place < 0 ? undefined : lanes[index];
+		return next ? () => open({ node: next }) : undefined;
+	};
+	const openedTasks = props.run?.tasks.filter(
+		(task) => drawingIdOf(task) === opened.node,
 	);
 	return (
 		<DevTool
 			name="graph"
-			className="graph-dev"
-			header={{
-				title: "Graph",
-			}}
-			context={`${address} · ${nodesDrawn} nodes · ${callsMade} calls${props.runTime ? ` · ${props.runTime}` : ""}`}
-			placeholder="filter nodes"
+			className="graph-dev fill"
+			context={address}
+			followsKeys={opened.node !== undefined}
+			facts={
+				<GraphFacts
+					run={shownRun}
+					busy={busy}
+					laid={laid?.layout}
+					failedCalls={failedCalls}
+					onOpen={open}
+				/>
+			}
+			placeholder="Filter nodes"
 		>
 			{(filter) => (
-				<div
-					className="graph-tool"
-					data-testid="graph-tool"
-					data-component="graph-tool"
-				>
-					<div className="graph-pane">
-						<div className="pane-top">
-							<XraySwitch xray={props.xray} onXray={props.onXray} />
-							{props.runTime && (
-								<span className="run-time" data-testid="graph-run-time">
-									{props.runTime}
-								</span>
-							)}
-						</div>
-						{/* Where the run is read, above the fold (v4-F13). */}
-						{props.run && !props.run.byBench && (
-							<p className="note" data-testid="outside-run-note">
-								{props.run.endedAt
-									? "An outside run: drawn from its history, root only."
-									: "An outside run: its nodes come from the server's history, root only, once it ends."}
-							</p>
-						)}
-						{shownRun && <InterruptPanel run={shownRun} />}
-						{layoutProblem && (
-							<div className="banner" data-testid="layout-problem">
-								the graph could not be laid out: {layoutProblem}. The last
-								drawing stays.
-							</div>
-						)}
-						{laid && laid.picture.stale.length > 0 && (
-							<div className="banner" data-testid="stale-structure">
-								structure may be stale: restart your server. This run's{" "}
-								{laid.picture.stale.map((id) => (
-									<b key={id} className="mono">
-										{id}{" "}
-									</b>
-								))}
-								is missing from today's /graph.
-							</div>
-						)}
-						<GraphViewport
-							graphId={props.graphId}
-							openKey={`${props.graphId}/${runKey}`}
-							layout={props.structureProblem ? null : (laid?.layout ?? null)}
-							highlighted={highlighted}
-						>
-							{(zoom) =>
-								props.structureProblem ? (
-									// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
-									<div className="banner" data-testid="graph-unavailable">
-										the graph's structure can't be read now:{" "}
-										{props.structureProblem}. The run below is from the records.
-									</div>
-								) : laid ? (
-									<GraphPictureSvg
-										layout={laid.layout}
-										states={states}
-										nodeCalls={nodeCalls}
-										zoom={zoom}
-										highlighted={highlighted}
-										filter={filter}
-									/>
-								) : (
-									<div className="empty">drawing the graph…</div>
-								)
-							}
-						</GraphViewport>
-						{props.run && moments.length > 1 && (
-							<PlaybackScrubber
-								run={props.run}
-								moments={moments}
-								position={position ?? moments.length - 1}
-								onMove={setPosition}
-							/>
-						)}
-					</div>
-					{props.run && (
-						<div className="graph-side">
-							{props.summaryStrip}
-							{props.run.tasks.length > 0 && (
-								<TaskTimeline
+				<Split
+					label="the node opened"
+					inspectorKey={opened.node}
+					onClose={() => open({})}
+					inspector={
+						opened.node !== undefined && props.run && links ? (
+							<>
+								<InspectorHead
+									title={
+										<>
+											<span>{opened.node.split(":").join(" › ")}</span>
+											<small>{countOf(openedTasks?.length ?? 0, "task")}</small>
+										</>
+									}
+									onPrevious={openAt(place - 1)}
+									onNext={openAt(place + 1)}
+									onClose={() => open({})}
+								/>
+								<NodePane
 									run={props.run}
-									callMs={props.callMs}
-									onHighlight={setHighlighted}
+									node={opened.node}
+									opened={opened}
+									links={links}
+									to={props.to}
+									pickedCall={props.openedCall}
+									liveSeq={props.liveSeq}
+								/>
+							</>
+						) : undefined
+					}
+				>
+					<div
+						className="graph-tool"
+						data-testid="graph-tool"
+						data-component="graph-tool"
+					>
+						<div className="graph-pane" ref={pane}>
+							{/* Where the run is read, above the fold (v4-F13). */}
+							{props.run && !props.run.byBench && (
+								<p className="note" data-testid="outside-run-note">
+									{props.run.endedAt
+										? "An outside run: drawn from its history, root only."
+										: "An outside run: its nodes come from the server's history, root only, once it ends."}
+								</p>
+							)}
+							{shownRun && <InterruptPanel run={shownRun} />}
+							{layoutProblem && (
+								<div className="banner" data-testid="layout-problem">
+									the graph could not be laid out: {layoutProblem}. The last
+									drawing stays.
+								</div>
+							)}
+							{laid && laid.picture.stale.length > 0 && (
+								<div className="banner" data-testid="stale-structure">
+									structure may be stale: restart your server. This run's{" "}
+									{laid.picture.stale.map((id) => (
+										<b key={id} className="mono">
+											{id}{" "}
+										</b>
+									))}
+									is missing from today's /graph.
+								</div>
+							)}
+							{!props.structureProblem && (
+								<div className="pane-top">
+									<XraySwitch xray={props.xray} onXray={props.onXray} />
+								</div>
+							)}
+							<GraphViewport
+								graphId={props.graphId}
+								openKey={`${props.graphId}/${runKey}`}
+								layout={props.structureProblem ? null : (laid?.layout ?? null)}
+								highlighted={highlighted}
+								roomOf={() => roomOf(pane.current)}
+							>
+								{(zoom) =>
+									props.structureProblem ? (
+										// Only the structure is missing: the run's history stays readable around it (v2-F19, D6).
+										<div className="banner" data-testid="graph-unavailable">
+											the graph's structure can't be read now:{" "}
+											{props.structureProblem}. The run below is from the
+											records.
+										</div>
+									) : laid ? (
+										<GraphPictureSvg
+											layout={laid.layout}
+											states={states}
+											nodeCalls={nodeCalls}
+											busy={busy}
+											failedCalls={failedCalls}
+											zoom={zoom}
+											highlighted={highlighted}
+											picked={opened.node && drawnOf(opened.node)}
+											onPick={(node) =>
+												open(
+													opened.node && drawnOf(opened.node) === node
+														? {}
+														: { node },
+												)
+											}
+											filter={filter}
+										/>
+									) : (
+										<div className="empty">drawing the graph…</div>
+									)
+								}
+							</GraphViewport>
+							{props.run && moments.length > 1 && (
+								<PlaybackScrubber
+									run={props.run}
+									moments={moments}
+									position={position ?? moments.length - 1}
+									onMove={setPosition}
 								/>
 							)}
 						</div>
-					)}
-				</div>
+						{props.run && links && props.run.tasks.length > 0 && (
+							<div className="graph-side">
+								<TaskTimeline
+									run={props.run}
+									links={links}
+									failedCalls={failedCalls}
+									closed={props.xray === 0}
+									momentMs={
+										moment === undefined
+											? undefined
+											: Math.max(0, moment - Date.parse(props.run.startedAt))
+									}
+									opened={opened}
+									onOpen={open}
+									onHighlight={setHighlighted}
+								/>
+							</div>
+						)}
+					</div>
+				</Split>
 			)}
 		</DevTool>
 	);
+}
+
+/** The most of the page's height the drawing takes when the tasks stand under it. */
+const DRAWING_SHARE = 0.56;
+
+/** The room the drawing has: its pane, less what stands around it; under it stand the tasks, unless they are beside it. */
+function roomOf(pane: HTMLElement | null) {
+	const tool = pane?.parentElement;
+	if (!pane || !tool) return null;
+	const around = [...pane.children]
+		.filter((each) => !each.classList.contains("graph-view"))
+		.reduce((sum, each) => sum + (each as HTMLElement).offsetHeight, 22);
+	const beside = pane.offsetWidth < tool.offsetWidth - 40;
+	return {
+		width: pane.clientWidth - 40,
+		height: tool.clientHeight * (beside ? 1 : DRAWING_SHARE) - around,
+	};
 }
 
 /** `xray 0` draws each subgraph as one node, `xray 1` its insides (calls#D36). */
@@ -206,7 +371,11 @@ function XraySwitch(props: {
 	onXray: (xray: GraphXray) => void;
 }) {
 	return (
-		<span className="xray" title="subgraph depth">
+		<span
+			className="xray"
+			title="subgraphs: each as one node, or with its insides"
+		>
+			<em>subgraphs</em>
 			{([0, 1] as const).map((depth) => (
 				<button
 					type="button"
@@ -216,7 +385,7 @@ function XraySwitch(props: {
 					data-testid={`xray-${depth}`}
 					onClick={() => props.onXray(depth)}
 				>
-					xray {depth}
+					{depth === 0 ? "closed" : "open"}
 				</button>
 			))}
 		</span>
@@ -264,10 +433,16 @@ function InterruptPanel(props: { run: RunDetail }) {
 
 function GraphPictureSvg(props: {
 	nodeCalls: Map<string, NodeCalls>;
+	/** How long each node ran, and what part of the run that is. */
+	busy: Map<string, NodeBusy>;
 	layout: GraphLayout;
 	states?: Map<string, string | undefined>;
 	zoom: number;
 	highlighted: string | null;
+	failedCalls: CallRow[];
+	/** The node opened, as drawn. */
+	picked?: string;
+	onPick: (node: string) => void;
 	/** The bar's filter: a node whose name does not hold it is dimmed. */
 	filter: string;
 }) {
@@ -276,7 +451,17 @@ function GraphPictureSvg(props: {
 		props.filter.trim() !== "" &&
 		!id.toLowerCase().includes(props.filter.trim().toLowerCase());
 	const margin = DRAWING_MARGIN;
-	const lit = (id: string) => (props.highlighted === id ? "highlighted" : "");
+	const lit = (id: string) =>
+		`${props.highlighted === id ? "highlighted" : ""}${props.picked === id ? " picked" : ""}`;
+	const hasBox = new Set(
+		layout.nodes.filter((node) => node.isSubgraph).map((node) => node.id),
+	);
+	/** A node's failed calls; a closed subgraph has those of what is inside. */
+	const failedIn = (id: string) =>
+		props.failedCalls.filter((call) => {
+			const node = callNodeOf(call);
+			return node === id || (!hasBox.has(id) && node.startsWith(`${id}:`));
+		});
 	return (
 		<svg
 			className="graph-picture"
@@ -332,11 +517,13 @@ function GraphPictureSvg(props: {
 			{layout.nodes
 				.filter((node) => !node.isSubgraph)
 				.map((node) => (
+					// biome-ignore lint/a11y/noStaticElementInteractions: a drawn node; the keyboard reaches a node through the list
 					<g
 						key={node.id}
 						className={`node ${node.isTerminal ? "term" : ""} ${(props.states ? props.states.get(node.id) : node.state) ?? ""} ${node.fromRun ? "from-run" : ""} ${lit(node.id)}`}
 						data-node={node.id}
 						opacity={dimmed(node.id) ? 0.25 : undefined}
+						onClick={node.isTerminal ? undefined : () => props.onPick(node.id)}
 						data-state={
 							(props.states ? props.states.get(node.id) : node.state) ?? "idle"
 						}
@@ -353,7 +540,9 @@ function GraphPictureSvg(props: {
 							y={
 								node.y +
 								node.height / 2 +
-								(props.nodeCalls.has(node.id) ? -2 : 4)
+								(props.nodeCalls.has(node.id) || props.busy.has(node.id)
+									? -2
+									: 4)
 							}
 							textAnchor="middle"
 						>
@@ -361,33 +550,180 @@ function GraphPictureSvg(props: {
 							{(props.states ? props.states.get(node.id) : node.state) ===
 								"ran" && <tspan className="ran-mark"> ✓</tspan>}
 						</text>
-						{props.nodeCalls.get(node.id) && (
-							<text
-								className="node-calls"
-								data-testid={`node-calls-${node.id}`}
-								x={node.x + node.width / 2}
-								y={node.y + node.height / 2 + 13}
-								textAnchor="middle"
-							>
-								{nodeCallsWords(
-									props.nodeCalls.get(node.id) ?? { calls: 0, tokens: 0 },
-								)}
-							</text>
-						)}
+						<NodeSecondLine
+							node={node}
+							calls={props.nodeCalls.get(node.id)}
+							busy={props.busy.get(node.id)}
+						/>
+						<FailedMark node={node} calls={failedIn(node.id)} />
 					</g>
 				))}
 		</svg>
 	);
 }
 
-/** A node card's second line (calls#D36). */
-interface NodeCalls {
-	calls: number;
-	tokens: number;
+/** How many of a node's model calls failed, at its corner, whether or not the node went on. */
+function FailedMark(props: {
+	node: GraphLayout["nodes"][number];
+	calls: CallRow[];
+}) {
+	const { node, calls } = props;
+	if (calls.length === 0) return null;
+	return (
+		<g className="failmark" data-testid={`node-failed-${node.id}`}>
+			<title>
+				{calls
+					.map((call) => `call ${call.number} failed: ${call.error}`)
+					.join("\n")}
+			</title>
+			<rect
+				x={node.x + node.width - 54}
+				y={node.y - 8}
+				width={48}
+				height={16}
+				rx={8}
+			/>
+			<text x={node.x + node.width - 30} y={node.y + 4} textAnchor="middle">
+				{calls.length} failed
+			</text>
+		</g>
+	);
 }
 
-const nodeCallsWords = (counts: NodeCalls): string =>
-	`${counts.calls} ${counts.calls === 1 ? "call" : "calls"} · ${counts.tokens.toLocaleString()} tok`;
+/** Under a node's name: how often it ran and how long it was at work; along its foot, that time as a part of the run's. */
+function NodeSecondLine(props: {
+	node: GraphLayout["nodes"][number];
+	calls?: NodeCalls;
+	busy?: NodeBusy;
+}) {
+	const { node, calls, busy } = props;
+	if (!calls && !busy) return null;
+	const words = [
+		busy && busy.tasks > 1 && `×${busy.tasks}`,
+		busy && clockWords(busy.busyMs),
+		!busy && calls && countOf(calls.calls, "call"),
+	]
+		.filter(Boolean)
+		.join("  ");
+	const room = node.width - 2;
+	return (
+		<>
+			<title>
+				{[
+					busy &&
+						`${countOf(busy.tasks, "task")}, at work ${clockWords(busy.busyMs)} of the run's ${clockWords(busy.runMs)}`,
+					calls &&
+						`${countOf(calls.calls, "call")}, ${calls.tokens.toLocaleString("en-US")} tokens`,
+				]
+					.filter(Boolean)
+					.join("\n")}
+			</title>
+			<text
+				className="node-calls"
+				data-testid={`node-calls-${node.id}`}
+				x={node.x + node.width / 2}
+				y={node.y + node.height / 2 + 13}
+				textAnchor="middle"
+			>
+				{words}
+			</text>
+			{busy && (
+				<rect
+					className="node-busy"
+					x={node.x + 1}
+					y={node.y + node.height - 4}
+					width={Math.max(2, room * Math.min(1, busy.busyMs / busy.runMs))}
+					height={3}
+					rx={1}
+				/>
+			)}
+		</>
+	);
+}
+
+/** Where the run is or ended, what failed, which node took the most time. */
+function GraphFacts(props: {
+	run?: RunDetail;
+	busy: Map<string, NodeBusy>;
+	laid?: GraphLayout;
+	failedCalls: CallRow[];
+	onOpen: (opened: GraphOpened) => void;
+}) {
+	const { run, busy, failedCalls } = props;
+	const nodes = props.laid?.nodes.filter(
+		(node) => !node.isTerminal && !node.isSubgraph,
+	);
+	const drawn = nodes?.length;
+	const ran = nodes?.filter((node) => busy.has(node.id)).length;
+	if (!run)
+		return (
+			<Fact lead value={drawn ?? "…"} label={drawn === 1 ? "node" : "nodes"} />
+		);
+	const failed = run.tasks.filter((task) => task.error);
+	const running = run.endedAt
+		? []
+		: run.tasks.filter((task) => !task.endedAt && !task.error);
+	// among the nodes as they are drawn: a closed subgraph is one of them
+	const most = (nodes ?? [])
+		.flatMap((node) => {
+			const each = busy.get(node.id);
+			return each ? [{ id: node.id, each }] : [];
+		})
+		.sort((a, b) => b.each.busyMs - a.each.busyMs)[0];
+	const [firstFailed] = failedCalls;
+	return (
+		<>
+			{nodes && (
+				<Fact
+					lead
+					value={ran ?? 0}
+					label={`of ${drawn} ${drawn === 1 ? "node" : "nodes"} ${running.length > 0 ? "started" : "ran"}`}
+				/>
+			)}
+			{running.length > 0 && (
+				<Fact
+					value={[...new Set(running.map((task) => task.node))].join(", ")}
+					label="running now"
+				/>
+			)}
+			{run.interrupt && run.threadStatus === "interrupted" && (
+				<Fact
+					value={run.interrupt.node}
+					label="waits for an answer"
+					tone="warn"
+				/>
+			)}
+			{failed.length > 0 && (
+				<Fact
+					value={[...new Set(failed.map((task) => task.node))].join(", ")}
+					label={failed.length === 1 ? "failed" : "failed, its tasks"}
+					tone="err"
+					title={failed[0]?.error}
+				/>
+			)}
+			{firstFailed && (
+				<span className="fact err">
+					<button
+						type="button"
+						onClick={() => props.onOpen({ node: callNodeOf(firstFailed) })}
+					>
+						{countOf(failedCalls.length, "failed call")}
+					</button>
+				</span>
+			)}
+			{most && (ran ?? 0) > 1 && (
+				<Fact
+					value={most.id.split(":").join(" › ")}
+					label={`at work the longest, ${clockWords(most.each.busyMs)}`}
+				/>
+			)}
+			<Fact
+				value={run.tasks.length}
+				label={run.tasks.length === 1 ? "task" : "tasks"}
+			/>
+		</>
+	);
+}
 
 /** Each drawn node's state at the playback's moment; none when the structure cannot be drawn, its layout saying why (V4-24). */
 function statesAt(

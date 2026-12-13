@@ -13,6 +13,18 @@ const rowsIn = (root: HTMLElement) =>
 		(row) => row.offsetParent !== null,
 	);
 
+/** The focus is nowhere, or on a control of the page's frame (a tab just chosen): the move keys are then the list's. */
+function isFocusElsewhere(tool: HTMLElement | null): boolean {
+	const on = document.activeElement;
+	if (!on || on === document.body) return true;
+	return (
+		!tool?.contains(on) &&
+		on.closest('[role="menu"], [role="dialog"], .labmenu') === null &&
+		!isTextField(on) &&
+		!(on instanceof HTMLSelectElement)
+	);
+}
+
 export function DevTool(props: {
 	/** The tool's name in the product: `graph`, `cost`: `<name>-header` and `<name>-bar` are its components. */
 	name: string;
@@ -22,6 +34,10 @@ export function DevTool(props: {
 	lead?: ReactNode;
 	/** The address and counts of what is shown. */
 	context: string;
+	/** The page's opening line, in place of the context: its facts, each once. */
+	facts?: ReactNode;
+	/** Something is opened beside the rows: the keys then open the row they move to. */
+	followsKeys?: boolean;
 	placeholder: string;
 	/** After the address: the node chips of Cache. */
 	extra?: ReactNode;
@@ -63,14 +79,23 @@ export function DevTool(props: {
 				event.ctrlKey ||
 				event.metaKey ||
 				event.altKey ||
-				document.activeElement !== document.body
+				event.defaultPrevented ||
+				!isFocusElsewhere(root.current)
 			)
 				return;
-			const first = root.current ? rowsIn(root.current)[0] : undefined;
-			if (!first) return;
+			const rows = root.current ? rowsIn(root.current) : [];
+			// something opened by the pointer: the keys go on from it
+			const openable = rows.filter((row) => row.hasAttribute("aria-expanded"));
+			const opened = openable.findIndex(
+				(row) => row.getAttribute("aria-expanded") === "true",
+			);
+			const next =
+				opened < 0 ? rows[0] : openable[opened + rowStepOf(event.key)];
+			if (!next) return;
 			event.preventDefault();
-			first.focus();
-			first.scrollIntoView({ block: "nearest" });
+			next.focus({ preventScroll: opened >= 0 });
+			if (opened >= 0 && next.closest(".split.open")) next.click();
+			else next.scrollIntoView({ block: "nearest" });
 		};
 		window.addEventListener("keydown", onMove);
 		return () => window.removeEventListener("keydown", onMove);
@@ -102,15 +127,24 @@ export function DevTool(props: {
 			}
 			return;
 		}
-		const rows = rowsIn(root.current);
-		const at = rows.indexOf(document.activeElement as HTMLElement);
+		// with something opened, the keys go from what is opened to what can be: the same steps as the pane's arrows
+		const rows = rowsIn(root.current).filter(
+			(row) => !props.followsKeys || row.hasAttribute("aria-expanded"),
+		);
+		const focused = rows.indexOf(document.activeElement as HTMLElement);
+		const at =
+			focused < 0 && props.followsKeys
+				? rows.findIndex((row) => row.getAttribute("aria-expanded") === "true")
+				: focused;
 		const step = rowStepOf(event.key);
 		if (step !== 0) {
 			event.preventDefault();
 			const next =
 				rows[Math.max(0, Math.min(rows.length - 1, at < 0 ? 0 : at + step))];
-			next?.focus();
-			next?.scrollIntoView({ block: "nearest" });
+			next?.focus({ preventScroll: props.followsKeys });
+			if (!props.followsKeys) next?.scrollIntoView({ block: "nearest" });
+			if (props.followsKeys && next?.getAttribute("aria-expanded") === "false")
+				next.click();
 			return;
 		}
 		const row = rows[at];
@@ -128,36 +162,33 @@ export function DevTool(props: {
 			ref={root}
 			onKeyDown={onKeyDown}
 		>
-			{props.header && (
-				<div className="dt-title" data-component={`${props.name}-header`}>
-					<b>{props.header.title}</b>
-					<span className="dt-grow" />
-				</div>
-			)}
 			<div
 				className="dt-bar"
 				data-component={`${props.name}-bar`}
 				data-testid={`${props.name}-bar`}
 			>
 				{props.lead}
-				<code className="dt-ctx" title={props.context}>
-					{props.context}
-				</code>
+				{props.facts ? (
+					<div className="facts" data-component={`${props.name}-facts`}>
+						{props.facts}
+					</div>
+				) : (
+					<span className="dt-ctx" title={props.context}>
+						{/* the address is at the foot: here, only the counts */}
+						{props.context.replace(/^\S+\/\S+( · |$)/, "")}
+					</span>
+				)}
 				{props.extra}
 				<input
 					ref={filterField}
 					className="dt-q"
 					type="search"
-					placeholder={`/ ${props.placeholder}`}
+					placeholder={props.placeholder}
+					title="/ filter · ↑↓ or j k move · Enter open · Esc close · c copy address · y copy value"
 					aria-label={props.placeholder}
 					value={filter}
 					onChange={(event) => setFilter(event.currentTarget.value)}
 				/>
-				<span className="dt-keys">
-					<kbd>↑</kbd>
-					<kbd>↓</kbd> move <kbd>↵</kbd> open <kbd>esc</kbd> close <kbd>/</kbd>{" "}
-					filter <kbd>c</kbd> path <kbd>y</kbd> value
-				</span>
 			</div>
 			{props.children(filter)}
 		</div>

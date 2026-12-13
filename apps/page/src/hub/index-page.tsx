@@ -1,5 +1,5 @@
-// The index at http://localhost:4174 (index slice #1242 B2, prototype #1108 `index`): every project home on this
-// machine, the app data's path and size, and "purge older than", for all projects or one; a dead home's Delete.
+// The index at http://localhost:4174: every project on this machine, the ones at work first, then by their newest run. A
+// line opens its project. What the bench keeps on disk, and clearing it, stands under the projects: asked for rarely.
 import type {
 	ProjectEntry,
 	ProjectsAnswer,
@@ -100,9 +100,9 @@ export function IndexPage() {
 		const purgeable =
 			listing?.projects.filter((p) => !p.folderGone && !p.newer).length ?? 0;
 		setAsked({
-			title: `Purge recordings older than ${words} in ${entry ? entry.name : `all ${purgeable} projects`}?`,
-			body: "Their runs, calls, states, labs and experiments go; the open recording stays. This cannot be undone.",
-			ok: "Purge",
+			title: `Clear recordings older than ${words} in ${entry ? entry.name : `all ${purgeable} projects`}?`,
+			body: `${entry ? `${entry.folder ?? entry.key}, ${sizeWords(entry.bytes)} on disk. Its` : `${sizeWords(listing?.totalBytes ?? 0)} on disk. Their`} runs, calls, states, labs and experiments older than that go; the open recording stays. This cannot be undone.`,
+			ok: "Clear",
 			run: () => void purge(cutoff, entry?.key),
 		});
 	};
@@ -116,11 +116,22 @@ export function IndexPage() {
 		});
 
 	const note = goneNote();
+	const isAtWork = (entry: ProjectEntry) =>
+		entry.state === "running" && !entry.folderGone && !entry.newer;
+	const projects = [...(listing?.projects ?? [])].sort(
+		(a, b) =>
+			Number(isAtWork(b)) - Number(isAtWork(a)) ||
+			Number(a.folderGone) - Number(b.folderGone) ||
+			(b.lastRun?.startedAt ?? "").localeCompare(a.lastRun?.startedAt ?? ""),
+	);
+	const running = projects.filter(isAtWork);
+	const busyGraphs = running.filter((entry) => entry.graphRunning).length;
+	const gone = projects.filter((entry) => entry.folderGone).length;
 	return (
 		<div className="hubidx" data-component="hub-index">
 			<header className="hubh" data-component="hub-header">
 				<b>graph-bench</b>
-				<span className="f">{location.host}</span>
+				<span className="f">localhost:4174</span>
 				<span className="hubsp" />
 				<button
 					type="button"
@@ -135,184 +146,197 @@ export function IndexPage() {
 			{failed && (
 				<div className="hubnote">the index could not list: {failed}</div>
 			)}
-			<div className="hubtop">
-				<div className="hubdata" data-component="app-data">
-					<span className="f">app data</span>{" "}
-					<code>{listing?.home ?? "…"}</code> <span className="f">·</span>{" "}
-					<b>{listing ? sizeWords(listing.totalBytes) : "…"}</b> on disk{" "}
-					<span className="f">
-						· sizes read when this page loads, at most 30 s old
+			{listing && (
+				<p className="hubfacts">
+					<b>{listing.projects.length}</b>{" "}
+					{listing.projects.length === 1 ? "project" : "projects"}
+					<span>
+						<b>{running.length}</b> running
 					</span>
-				</div>
-				<div className="huball">
-					<PurgeControl
-						label="Purge all"
-						busy={busy}
-						onPurge={(cutoff, words) => askPurge(cutoff, words)}
-					/>
-					{results["*"] && (
-						<span className="hubres f" data-component="purge-result">
-							{results["*"]}
+					{busyGraphs > 0 && (
+						<span>
+							<b>{busyGraphs}</b> with a graph at work
 						</span>
 					)}
-				</div>
-			</div>
-			<table className="hubt">
-				<thead>
-					<tr>
-						<th>project</th>
-						<th>bench</th>
-						<th className="r">runs</th>
-						<th className="r">size</th>
-						<th>last run</th>
-						<th>folder</th>
-						<th />
-					</tr>
-				</thead>
-				<tbody>
-					{listing?.projects.map((entry) => (
+					<span>
+						<button
+							type="button"
+							title="where it is, and clearing it"
+							onClick={() =>
+								document.getElementById("on-disk")?.scrollIntoView()
+							}
+						>
+							<b>{sizeWords(listing.totalBytes)}</b> on disk
+						</button>
+					</span>
+					{gone > 0 && (
+						<span>
+							<b>{gone}</b> whose folder is gone
+						</span>
+					)}
+				</p>
+			)}
+			{listing && listing.projects.length === 0 ? (
+				<p className="f">
+					No project yet. One appears here once an agent starts the bench in its
+					folder.
+				</p>
+			) : (
+				// biome-ignore lint/a11y/useSemanticElements: a grid of divs, its columns set by CSS
+				<div className="hubt" role="table" aria-label="projects">
+					{/* biome-ignore lint/a11y/useSemanticElements: as the table */}
+					{/* biome-ignore lint/a11y/useFocusableInteractive: a header row, not a control */}
+					<div className="hubhead" role="row">
+						<span>project</span>
+						<span>last run</span>
+						<span>status</span>
+						<span className="r">runs</span>
+						<span className="r">on disk</span>
+						<span>folder</span>
+						<span />
+					</div>
+					{projects.map((entry) => (
 						<ProjectRow
 							key={entry.key}
 							entry={entry}
 							busy={busy}
 							result={results[entry.key]}
-							onPurge={(cutoff, words) => askPurge(cutoff, words, entry)}
 							onDelete={() => askDelete(entry)}
 						/>
 					))}
-				</tbody>
-			</table>
-			{listing && listing.projects.length === 0 && (
-				<p className="f">
-					no project yet: a project appears here once an agent starts the bench
-					in its folder
-				</p>
+				</div>
+			)}
+			{listing && listing.projects.length > 0 && (
+				<section className="hubclean" id="on-disk" data-component="app-data">
+					<b>{sizeWords(listing.totalBytes)}</b> on disk in{" "}
+					<code>{listing.home}</code>
+					<PurgeControl
+						projects={listing.projects.filter(
+							(each) => !each.folderGone && !each.newer,
+						)}
+						busy={busy}
+						onPurge={(cutoff, words, entry) => askPurge(cutoff, words, entry)}
+					/>
+					{results["*"] && (
+						<span className="hubres" data-component="purge-result">
+							{results["*"]}
+						</span>
+					)}
+				</section>
 			)}
 			<footer className="hubf f" data-component="hub-footer">
-				this machine only · nothing to sign in · rows in a fixed order, by name
-				· your agents read the same list ·{" "}
-				<span className="m">GBENCH_PORT</span> moves the port
+				This machine only, nothing to sign in to. Your agents read the same
+				projects. <code>GBENCH_PORT</code> moves the port.
 			</footer>
 			{asked && <PurgeConfirm asked={asked} onClose={closeAsked} />}
 		</div>
 	);
 }
 
+/** One project: the whole line is its link. */
 function ProjectRow(props: {
 	entry: ProjectEntry;
 	busy: boolean;
 	result?: string;
-	onPurge: (cutoff: string, words: string) => void;
 	onDelete: () => void;
 }) {
 	const { entry } = props;
 	const dead = entry.folderGone || entry.newer;
-	const open = () => {
-		location.href = `/open/${encodeURIComponent(entry.key)}`;
-	};
+	const running = !dead && entry.state === "running";
+	const state = entry.newer
+		? "kept by a newer gbench"
+		: entry.folderGone
+			? "folder gone"
+			: running
+				? entry.graphRunning
+					? "a graph is at work"
+					: "running"
+				: "stopped; opening it starts it";
 	return (
-		<tr
-			className={dead ? "hubrow hubgone" : "hubrow"}
+		// biome-ignore lint/a11y/useSemanticElements: as the table
+		// biome-ignore lint/a11y/useFocusableInteractive: its name inside is the control
+		<div
+			className={dead ? "hubrow gone" : "hubrow"}
+			role="row"
 			data-component="project-row"
-			tabIndex={dead ? undefined : 0}
-			onClick={dead ? undefined : open}
-			onKeyDown={(event) => {
-				if (!dead && event.key === "Enter") open();
-			}}
 		>
-			<td>
+			<span className="hubname">
+				<i className={running ? "dot" : "dot off"} />
 				{dead ? (
-					<b className="m">{entry.name}</b>
+					<b>{entry.name}</b>
 				) : (
-					<>
-						<a className="lnk" href={`/open/${encodeURIComponent(entry.key)}`}>
-							<b>{entry.name}</b>
-						</a>
-						{entry.port !== null && (
-							<div className="f">
-								localhost:{entry.port}/
-								{entry.kind && (
-									<span data-component="project-kind">{` · ${entry.kind}`}</span>
-								)}
-							</div>
-						)}
-					</>
+					<a
+						href={`/open/${encodeURIComponent(entry.key)}`}
+						title={entry.port === null ? undefined : `localhost:${entry.port}`}
+					>
+						{entry.name}
+					</a>
 				)}
-			</td>
-			<td data-component="project-state" className={dead ? "f" : undefined}>
-				{entry.newer ? (
-					"from a newer gbench"
-				) : entry.folderGone ? (
-					"folder gone"
-				) : entry.state === "running" ? (
-					<>
-						<span className="dot" /> running
-						{entry.graphRunning ? " · a graph is running" : ""}
-					</>
-				) : (
-					<>
-						<span className="dot off" /> stopped{" "}
-						<span className="f">· opening it starts it</span>
-					</>
+				<small data-component="project-state">{state}</small>
+				{entry.kind === "app" && (
+					<small data-component="project-kind">app</small>
 				)}
-			</td>
-			<td className="r">{entry.runs}</td>
-			<td className="r" data-component="project-size">
-				{sizeWords(entry.bytes)}
-			</td>
-			<td data-component="project-last-run">
+			</span>
+			<span
+				className="hublast"
+				data-component="project-last-run"
+				title={
+					entry.lastRun
+						? `${entry.lastRun.graph}/${entry.lastRun.run}`
+						: undefined
+				}
+			>
 				{entry.lastRun ? (
 					<>
-						{dead ? (
-							<span>
-								{entry.lastRun.graph}/{entry.lastRun.run}
-							</span>
-						) : (
-							<a
-								className="lnk"
-								href={`/open/${encodeURIComponent(entry.key)}`}
-								onClick={(event) => event.stopPropagation()}
-							>
-								{entry.lastRun.graph}/{entry.lastRun.run}
-							</a>
-						)}{" "}
-						<span className="f">{agoWords(entry.lastRun.startedAt)}</span>
+						{agoWords(entry.lastRun.startedAt)}{" "}
+						<code>
+							{entry.lastRun.graph}/{entry.lastRun.run}
+						</code>
 					</>
 				) : (
-					<span className="f">—</span>
+					<span className="f">none</span>
 				)}
-			</td>
-			<td className="f hubfolder">{entry.folder ?? "no instance record"}</td>
-			<td className="r">
-				{entry.newer ? (
-					<span className="f">no purge</span>
-				) : entry.folderGone ? (
+			</span>
+			<span data-component="project-last-status">
+				{entry.lastRun && (
+					<span
+						className={`pill s-${entry.lastRun.status}`}
+						title={
+							entry.lastRun.status === "unknown"
+								? "the bench stopped while it ran: how it ended is not known"
+								: undefined
+						}
+					>
+						{entry.lastRun.status}
+					</span>
+				)}
+			</span>
+			<span className="r">{entry.runs}</span>
+			<span className="r" data-component="project-size">
+				{sizeWords(entry.bytes)}
+			</span>
+			<span className="hubfolder" title={entry.folder ?? undefined}>
+				<bdi>{entry.folder ?? ""}</bdi>
+			</span>
+			<span className="r">
+				{entry.folderGone && !entry.newer && (
 					<button
 						type="button"
 						className="btn"
 						data-component="home-delete"
-						title="removes the whole home folder: no bench can run there"
+						title="removes what the bench kept of it: no bench can run there"
 						disabled={props.busy}
-						onClick={(event) => {
-							event.stopPropagation();
-							props.onDelete();
-						}}
+						onClick={props.onDelete}
 					>
 						Delete
 					</button>
-				) : (
-					<PurgeControl
-						label="Purge"
-						busy={props.busy}
-						onPurge={props.onPurge}
-					/>
 				)}
 				{props.result && (
-					<span className="hubres f" data-component="purge-result">
+					<span className="hubres" data-component="purge-result">
 						{props.result}
 					</span>
 				)}
-			</td>
-		</tr>
+			</span>
+		</div>
 	);
 }

@@ -31,7 +31,7 @@ import { localTimeOf } from "../lib/local-time";
 
 const clockOf = (iso: string) => localTimeOf(iso);
 const msOf = (ms: number | undefined) =>
-	ms === undefined ? "—" : `${ms.toLocaleString()} ms`;
+	ms === undefined ? "—" : `${(ms / 1000).toFixed(2)} s`;
 const countOf = (value: number | undefined) =>
 	value === undefined ? "—" : value.toLocaleString();
 const blocksCountOf = (blocks: Block[]) =>
@@ -47,6 +47,8 @@ export function CallView(props: {
 	call: CallDetail;
 	/** Opens a lab of this call on the Experiments screen (call-labs#D27). */
 	onOpenLab?: (name: string) => void;
+	/** What the cache gave is said above, on Cache: not again here. */
+	withoutCache?: boolean;
 }) {
 	const { call } = props;
 	const { row } = call;
@@ -56,7 +58,6 @@ export function CallView(props: {
 		<div className="callv" data-component="call-view" data-testid="call-view">
 			<div className="callh">
 				<div className="callt" data-component="call-model">
-					<b>{row.path.join(" › ") || row.node}</b>
 					<code className="callmodel">{modelOf(call)}</code>
 					<button
 						type="button"
@@ -68,7 +69,6 @@ export function CallView(props: {
 					>
 						parameters <span aria-hidden="true">▾</span>
 					</button>
-					{row.address && <span className="mu mono">{row.address}</span>}
 					<CaptureTag capture={call.capture} />
 					{(call.labs ?? []).map((lab) => (
 						<CallLabLink key={lab.name} lab={lab} onOpen={props.onOpenLab} />
@@ -76,18 +76,27 @@ export function CallView(props: {
 				</div>
 				{parametersOpen && <CallParameters call={call} />}
 				<div className="callf">
-					<Fact name="sent" value={row.sentAt ? clockOf(row.sentAt) : "—"} />
 					<Fact name="took" value={fromState ? "—" : msOf(row.tookMs)} />
 					<Fact name="first token" value={msOf(row.firstTokenMs)} />
-					<Fact name="in" value={countOf(row.inputTokens)} />
-					<Fact name="cache read" value={tokensOf(row.read)} />
-					<Fact name="cache written" value={writtenWordsOf(call)} />
-					<Fact name="out" value={countOf(row.outputTokens)} />
 					<Fact name="cost" value={costWordsOf(call)} />
-					<Fact name="stop" value={call.stopReason ?? "—"} />
+					<Fact
+						name="stop"
+						value={call.stopReason ?? "—"}
+						warn={row.stopAbnormal}
+					/>
+					<Fact name="tokens in" value={countOf(row.inputTokens)} />
+					{!props.withoutCache && (
+						<>
+							<Fact name="cache read" value={tokensOf(row.read)} />
+							<Fact name="cache written" value={writtenWordsOf(call)} />
+						</>
+					)}
+					<Fact name="tokens out" value={countOf(row.outputTokens)} />
+					<Fact name="sent" value={row.sentAt ? clockOf(row.sentAt) : "—"} />
 					{call.captured && <CapturedFacts captured={call.captured} />}
-					{row.error && <Fact name="failed" value={row.error} />}
-					{call.cause && <Fact name="cause" value={call.cause} />}
+					{call.cause && !props.withoutCache && (
+						<Fact name="cache" value={call.cause} />
+					)}
 					{call.outputFrom === "provider" && (
 						<span className="f" data-testid="output-from-provider">
 							output from the provider's usage
@@ -143,7 +152,6 @@ export function CallView(props: {
 					{call.response.length > 0 ? (
 						<div className="xc">
 							<ContextBlocks blocks={call.response} />
-							<ReplyFooter call={call} />
 						</div>
 					) : (
 						<NoResponse call={call} />
@@ -213,42 +221,6 @@ function NoResponse(props: { call: CallDetail }) {
 	);
 }
 
-/** The reply ends as the API's does: its stop_reason and usage, the cache write with its 5m and 1h split (US7, US3). */
-function ReplyFooter(props: { call: CallDetail }) {
-	const { call } = props;
-	const { row } = call;
-	const split = call.split;
-	const withSplit = typeof split === "object" && split !== null;
-	return (
-		<p
-			className="f replyf"
-			data-component="reply-footer"
-			data-testid="reply-footer"
-		>
-			stop <code>{call.stopReason ?? "—"}</code> · usage{" "}
-			<FooterFact name="input" value={row.inputTokens} /> ·{" "}
-			<FooterFact name="output" value={row.outputTokens} /> ·{" "}
-			<FooterFact name="cache read" value={row.read ?? undefined} /> ·{" "}
-			<FooterFact name="cache written" value={row.written ?? undefined} />
-			{withSplit && (
-				<>
-					{" "}
-					(5m {split.fiveMin.toLocaleString()} · 1h{" "}
-					{split.oneHour.toLocaleString()})
-				</>
-			)}
-		</p>
-	);
-}
-
-function FooterFact(props: { name: string; value: number | undefined }) {
-	return (
-		<>
-			{props.name} <code>{countOf(props.value)}</code>
-		</>
-	);
-}
-
 /** The cost, or its why when it has none (cost-cache §6). */
 const costWordsOf = (call: CallDetail): string =>
 	call.row.cost === null || call.row.cost === undefined
@@ -268,9 +240,9 @@ function CapturedFacts(props: { captured: CapturedCallFacts }) {
 	);
 }
 
-function Fact(props: { name: string; value: string }) {
+function Fact(props: { name: string; value: string; warn?: boolean }) {
 	return (
-		<span>
+		<span className={props.warn ? "warn" : undefined}>
 			{props.name}
 			<b>{props.value}</b>
 		</span>

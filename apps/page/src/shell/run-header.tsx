@@ -1,0 +1,155 @@
+// The one header line: which graph and run, the six tools, the run's facts said once. The rest of what the run carries
+// (thread, start, who started it, channels changed, capture) is one press away, in Run details.
+import type { CallRow, RunDetail, RunStateView } from "@graph-bench/contracts";
+import { type ReactNode, useRef, useState } from "react";
+import { runCostWordsOf } from "../cost";
+import { countOf } from "../lib/amount-words";
+import { DenseDollars } from "../lib/dense-dollars";
+import { useDismiss } from "../lib/dismiss";
+import { releaseFocusAfterPointer } from "../lib/page-key";
+import { runDurationOf, SummaryStrip } from "../runs";
+import { TOOL_ICONS } from "./icons";
+import { PAGE_TOOLS, type PageTool } from "./page-tools";
+import { TabMark, useTabMarks } from "./tab-mark";
+
+export function RunHeader(props: {
+	graphName: string;
+	run?: RunDetail;
+	runName?: string;
+	failedCalls: CallRow[];
+	runState?: RunStateView;
+	onOpenCall: (number: string) => void;
+	liveSeq: number;
+	tool: PageTool;
+	onTool: (tool: PageTool) => void;
+	onGraphs: () => void;
+	runPicker: ReactNode;
+}) {
+	const { run } = props;
+	const marks = useTabMarks({
+		graphId: props.graphName,
+		run,
+		failedCalls: props.failedCalls,
+		state: props.runState,
+		liveSeq: props.liveSeq,
+	});
+	return (
+		<header className="hd" data-component="top-bar">
+			<button
+				type="button"
+				className="hd-graph"
+				data-testid="graph-name"
+				data-component="graph-switcher"
+				title={`${props.graphName} · g: switch graph`}
+				onClick={props.onGraphs}
+			>
+				{props.graphName}
+			</button>
+			<span className="hd-sep">/</span>
+			{props.runPicker}
+			<div className="tabs" role="tablist" data-component="tool-tabs">
+				{PAGE_TOOLS.map((each, index) => (
+					<button
+						type="button"
+						role="tab"
+						key={each.tool}
+						aria-selected={props.tool === each.tool}
+						className={props.tool === each.tool ? "tab on" : "tab"}
+						data-testid={`tool-tab-${each.tool}`}
+						title={`${each.label} (${index + 1})`}
+						onClick={(event) => {
+							props.onTool(each.tool);
+							releaseFocusAfterPointer(event);
+						}}
+					>
+						{TOOL_ICONS[each.tool]}
+						<span>{each.label}</span>
+						<TabMark tool={each.tool} words={marks[each.tool]} />
+					</button>
+				))}
+			</div>
+			<span className="grow" />
+			{run && (
+				<RunFacts
+					run={run}
+					failedCalls={props.failedCalls}
+					runState={props.runState}
+					onOpenCall={props.onOpenCall}
+					withoutCost={props.tool === "cost"}
+				/>
+			)}
+		</header>
+	);
+}
+
+/** `3.9 s`, `8 min 18 s`, `12.0 s so far`. */
+function runTimeWords(run: RunDetail): string {
+	const ms = run.endedAt
+		? Date.parse(run.endedAt) - Date.parse(run.startedAt)
+		: 0;
+	return ms >= 100_000
+		? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`
+		: runDurationOf(run);
+}
+
+/** Status, time, calls, cost; pressed, everything else the run carries. */
+function RunFacts(props: {
+	run: RunDetail;
+	failedCalls: CallRow[];
+	runState?: RunStateView;
+	onOpenCall: (number: string) => void;
+	/** Cost opens with the total: it is not said twice. */
+	withoutCost?: boolean;
+}) {
+	const { run } = props;
+	const [open, setOpen] = useState(false);
+	const root = useRef<HTMLDivElement>(null);
+	useDismiss(open, root, () => setOpen(false));
+	const status =
+		run.threadStatus === "interrupted" ? "interrupted" : run.status;
+	return (
+		<div className="runfacts" ref={root}>
+			<button
+				type="button"
+				className="runfacts-b"
+				aria-expanded={open}
+				title="run details: thread, start, who started it, channels changed"
+				data-testid="run-details-button"
+				onClick={() => setOpen((was) => !was)}
+			>
+				<span className={`pill s-${status}`}>{status}</span>
+				<span className="rf">{runTimeWords(run)}</span>
+				<span className="rf rf-calls">{countOf(run.calls, "call")}</span>
+				{!props.withoutCost && (
+					<span className="rf rf-cost">
+						{typeof run.cost === "number" && run.calls > 0 ? (
+							<DenseDollars dollars={run.cost} />
+						) : run.cost === undefined ? (
+							"—"
+						) : (
+							runCostWordsOf(run.cost, run.calls, props.failedCalls.length)
+						)}
+					</span>
+				)}
+				<span className="hd-chev" aria-hidden="true">
+					▾
+				</span>
+			</button>
+			{open && (
+				<div className="rundetails" data-testid="run-details">
+					<SummaryStrip
+						run={run}
+						failedCalls={props.failedCalls}
+						channelsChanged={props.runState?.runs
+							.find((each) => each.run === run.name)
+							?.changes.map((change) => change.channel)}
+						onOpenCall={(number) => {
+							setOpen(false);
+							props.onOpenCall(number);
+						}}
+					/>
+				</div>
+			)}
+		</div>
+	);
+}

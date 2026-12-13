@@ -1,0 +1,331 @@
+// The rail: what does not change with the run. The project and its recording, the experiments and what they wait for,
+// the graphs, the servers. Below 1200 px it narrows to its icons; nothing in it goes away (the graphs open with `g`).
+import {
+	type AgentServerState,
+	type ExperimentSummary,
+	type GraphMark,
+	type GraphServingState,
+	type GraphState,
+	type InstanceState,
+	isAppServer,
+} from "@graph-bench/contracts";
+import { countOf } from "../lib/amount-words";
+import { releaseFocusAfterPointer } from "../lib/page-key";
+import { RecordBar } from "../recording";
+import { ExperimentsIcon, ProjectsIcon, TOOL_ICONS } from "./icons";
+import {
+	attachSourceWordsOf,
+	captureStatusWordsOf,
+} from "./server-status-words";
+import { stateWords } from "./serving-state-words";
+
+/** A server with more graphs than this folds the ones that never ran. */
+const GRAPHS_WHOLE_MAX = 5;
+
+/** A graph's state in a word, beside its name. */
+const graphStateShort: Record<GraphServingState, string> = {
+	up: "up",
+	reloading: "reloading",
+	"cant-reach": "down",
+	unhealthy: "unhealthy",
+	"needs-credentials": "credentials",
+	gone: "gone",
+};
+
+const GRAPH_MARK_WORDS: Record<GraphMark, string> = {
+	down: "failed",
+	interrupted: "waiting",
+	running: "running",
+	new: "new",
+};
+
+export function Rail(props: {
+	state: InstanceState | null;
+	disconnected: boolean;
+	theme: string;
+	onToggleTheme: () => void;
+	experimentCount: number;
+	openExperiment?: ExperimentSummary;
+	onLabs: boolean;
+	labsMarked: boolean;
+	onExperiments: () => void;
+	marks: Record<string, GraphMark>;
+	shownGraph?: string;
+	onShow: (graphId: string) => void;
+	onGraphs: () => void;
+}) {
+	const servers = props.state?.servers ?? [];
+	const open = props.openExperiment;
+	const waits = open?.state === "with you" || props.labsMarked;
+	// the narrow rail has one icon for every graph: it wears the strongest of their marks
+	const graphMarks = servers.flatMap((server) =>
+		server.graphs.flatMap((graph) => {
+			const mark = props.marks[graph.graph_id];
+			return mark && mark !== "new" ? [{ name: graph.name, mark }] : [];
+		}),
+	);
+	const strongest = (["down", "interrupted", "running"] as const).find((mark) =>
+		graphMarks.some((each) => each.mark === mark),
+	);
+	const standing = !open
+		? undefined
+		: open.state === "budget reached"
+			? "budget reached"
+			: waits
+				? "waiting for you"
+				: open.state === "paused"
+					? "paused by you"
+					: open.state;
+	return (
+		<nav className="rail" data-component="sidebar-servers">
+			<div className="rail-project" data-component="instance-switcher">
+				<span
+					className={props.disconnected ? "dot off" : "dot"}
+					data-testid="bench-dot"
+					title={props.disconnected ? "disconnected" : "the bench answers"}
+				/>
+				<b data-testid="project-name" title={props.state?.project.folder}>
+					{props.state?.project.name ?? ""}
+				</b>
+				<a
+					className="rail-icon all-projects"
+					href="http://localhost:4174/"
+					title={`all projects on this machine${props.state ? ` · this bench is on port ${props.state.instance.port}` : ""}`}
+					aria-label="all projects"
+					data-component="all-projects-link"
+				>
+					<ProjectsIcon />
+				</a>
+			</div>
+			<RecordBar
+				recording={props.state?.recording}
+				disconnected={props.disconnected}
+			/>
+			<button
+				type="button"
+				className={props.onLabs ? "rail-x on" : "rail-x"}
+				title={`Experiments${standing ? `: ${standing}` : ""}`}
+				data-testid="experiments-entry"
+				data-component="experiments-nav"
+				onClick={props.onExperiments}
+			>
+				<ExperimentsIcon />
+				<span className="rail-words">
+					Experiments
+					{standing && (
+						<em
+							className={waits || standing === "budget reached" ? "waits" : ""}
+							data-testid={props.labsMarked ? "experiments-mark" : undefined}
+						>
+							{standing}
+						</em>
+					)}
+				</span>
+				<span className="c" data-testid="experiments-count">
+					{props.experimentCount}
+				</span>
+				{waits ? (
+					<i className="rail-flag waiting" />
+				) : (
+					open?.state === "running" && <i className="rail-flag gmark running" />
+				)}
+			</button>
+			<button
+				type="button"
+				className="rail-x rail-graphs"
+				title={[
+					"graphs (g)",
+					...graphMarks.map(
+						(each) => `${each.name}: ${GRAPH_MARK_WORDS[each.mark]}`,
+					),
+				].join("\n")}
+				onClick={props.onGraphs}
+			>
+				{TOOL_ICONS.graph}
+				{strongest && <i className={`rail-flag gmark ${strongest}`} />}
+			</button>
+			<div className="rail-servers">
+				{servers.length === 0 && props.state?.langgraphConfig !== null && (
+					<div className="empty2" data-testid="sidebar-no-graph">
+						no graph attached yet
+					</div>
+				)}
+				{servers.map((server) => (
+					<Server key={server.url} server={server} rail={props} />
+				))}
+			</div>
+			<div
+				className="rail-foot"
+				data-testid="sources-line"
+				data-component="sources-status"
+			>
+				<ServersSummary
+					servers={servers}
+					app={props.state?.langgraphConfig === null}
+				/>
+				<span
+					className={props.disconnected ? "follow" : "follow on"}
+					data-testid="follow-state"
+					title="the page follows your agent: its next act moves it"
+				>
+					{props.disconnected ? "disconnected" : "following"}
+				</span>
+				<button
+					type="button"
+					className="rail-icon theme"
+					title="theme"
+					aria-label={
+						props.theme === "dark"
+							? "switch to light theme"
+							: "switch to dark theme"
+					}
+					data-testid="theme-toggle"
+					onClick={(event) => {
+						props.onToggleTheme();
+						releaseFocusAfterPointer(event);
+					}}
+				>
+					{props.theme === "dark" ? "☀" : "☾"}
+				</button>
+			</div>
+		</nav>
+	);
+}
+
+type RailProps = Parameters<typeof Rail>[0];
+
+function Server(props: { server: AgentServerState; rail: RailProps }) {
+	const { server, rail } = props;
+	const capture = isAppServer(server)
+		? undefined
+		: captureStatusWordsOf(server);
+	const ranOrShown = (graph: GraphState) =>
+		server.graphs.length <= GRAPHS_WHOLE_MAX ||
+		graph.runCount !== 0 ||
+		graph.graph_id === rail.shownGraph;
+	const never = server.graphs.filter((graph) => !ranOrShown(graph));
+	return (
+		<section data-testid="sidebar-server">
+			<div
+				className="srv"
+				data-component="server-row"
+				title={[
+					isAppServer(server) ? "the app" : server.url,
+					server.language,
+					capture,
+					isAppServer(server) ? "" : attachSourceWordsOf(server),
+				]
+					.filter(Boolean)
+					.join(" · ")}
+			>
+				<span className={server.up ? "dot" : "dot off"} />
+				<span className="srv-url">
+					{isAppServer(server)
+						? "the app"
+						: server.url.replace(/^https?:\/\//, "")}
+				</span>
+				<span className="srv-lang">{server.language}</span>
+			</div>
+			{capture && server.capture !== "active" && (
+				<div
+					className="sst"
+					data-testid="server-capture"
+					data-component="capture-status"
+				>
+					{capture}
+				</div>
+			)}
+			{server.state && server.state !== "up" && (
+				<div className="sst warn" data-testid="server-state">
+					{stateWords(server.state, server.url)}
+				</div>
+			)}
+			{server.graphs.filter(ranOrShown).map((graph) => (
+				<GraphRow key={graph.graph_id} graph={graph} rail={rail} />
+			))}
+			{never.length > 0 && (
+				<details className="never">
+					<summary>{countOf(never.length, "graph")} with no run</summary>
+					{never.map((graph) => (
+						<GraphRow key={graph.graph_id} graph={graph} rail={rail} />
+					))}
+				</details>
+			)}
+		</section>
+	);
+}
+
+function GraphRow(props: { graph: GraphState; rail: RailProps }) {
+	const { graph, rail } = props;
+	// a graph that never ran is in no need of a mark
+	const held = rail.marks[graph.graph_id];
+	const mark = held === "new" && !graph.runCount ? undefined : held;
+	return (
+		<button
+			type="button"
+			className={`g${graph.graph_id === rail.shownGraph ? " on" : ""}${graph.state && graph.state !== "up" ? " dim" : ""}`}
+			data-testid={`sidebar-graph-${graph.graph_id}`}
+			data-component="graph-row"
+			onClick={() => rail.onShow(graph.graph_id)}
+		>
+			<span className="gname">{graph.name}</span>
+			{graph.state && graph.state !== "up" && (
+				<span className="gstate">{graphStateShort[graph.state]}</span>
+			)}
+			{mark && (
+				<span
+					className={`gmark ${mark}`}
+					data-testid={`mark-${graph.graph_id}`}
+					title={mark}
+				/>
+			)}
+			{graph.runCount !== undefined && (
+				<span
+					className="c"
+					data-testid="graph-run-count"
+					title={countOf(graph.runCount, "run")}
+				>
+					{graph.runCount}
+				</span>
+			)}
+		</button>
+	);
+}
+
+/** All up, or how many are not. */
+function ServersSummary(props: { servers: AgentServerState[]; app?: boolean }) {
+	const total = props.servers.length;
+	const notUp = props.servers.filter(
+		(server) => (server.state ?? (server.up ? "up" : "cant-reach")) !== "up",
+	).length;
+	if (props.servers.every(isAppServer) && (total > 0 || props.app))
+		return (
+			<span
+				className="srvsum"
+				title="an app project: runs built from the app's captured calls"
+			>
+				<i className="dot" />
+				<span>app · calls captured</span>
+			</span>
+		);
+	const light =
+		total === 0
+			? "dot off"
+			: notUp === 0
+				? "dot"
+				: notUp === total
+					? "dot down"
+					: "dot some-down";
+	const words =
+		total === 0
+			? "no server attached"
+			: notUp === 0
+				? `${countOf(total, "server")} up`
+				: `${notUp} of ${countOf(total, "server")} not up`;
+	return (
+		<span className="srvsum" title={words}>
+			<i className={light} />
+			<span>{words}</span>
+		</span>
+	);
+}

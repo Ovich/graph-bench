@@ -3,11 +3,12 @@
 import type {
 	ExperimentDetail,
 	ExperimentSummary,
-	RunSpend,
 } from "@graph-bench/contracts";
-import { useEffect, useState } from "react";
-import { countOf, dollarsOf } from "../lib/amount-words";
+import { useEffect, useRef, useState } from "react";
+import { countOf } from "../lib/amount-words";
+import { useDismiss } from "../lib/dismiss";
 import { localTimeOf } from "../lib/local-time";
+import { ExperimentMandate } from "./experiment-mandate";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
 import { stateLookOf, stateWordsOf } from "./experiment-words";
 
@@ -32,6 +33,8 @@ export function ExperimentPicker(props: {
 	onPick: (pick: ExperimentsPick) => void;
 }) {
 	const [open, setOpen] = useState(false);
+	const root = useRef<HTMLSpanElement>(null);
+	useDismiss(open, root, () => setOpen(false));
 	const pick = (chosen: ExperimentsPick) => {
 		setOpen(false);
 		props.onPick(chosen);
@@ -39,7 +42,7 @@ export function ExperimentPicker(props: {
 	const isPicked = (chosen: ExperimentsPick) =>
 		JSON.stringify(chosen) === JSON.stringify(props.picked);
 	return (
-		<span className="labpick xpick">
+		<span className="labpick xpick" ref={root}>
 			<button
 				type="button"
 				className="xq"
@@ -49,9 +52,6 @@ export function ExperimentPicker(props: {
 				data-testid="experiment-picker"
 				data-component="experiment-picker"
 				onClick={() => setOpen((was) => !was)}
-				onKeyDown={(event) => {
-					if (event.key === "Escape") setOpen(false);
-				}}
 			>
 				{props.title}
 				<span className="xpk">▾</span>
@@ -67,8 +67,10 @@ export function ExperimentPicker(props: {
 							}
 							onClick={() => pick({ experiment: each.id })}
 						>
-							<span className="xoptid">{each.id}</span> {each.question}
-							<span className="xoptstate"> · {pickerDetailsOf(each)}</span>
+							{each.question}
+							<span className="xoptstate">
+								{each.id} · {pickerDetailsOf(each)}
+							</span>
 						</button>
 					))}
 					{props.labsOutside.length > 0 && (
@@ -116,36 +118,13 @@ function PauseToggle(props: {
 	);
 }
 
-/** exp-spend: labs, runs and their total; the bar and `over` hold the lab spend alone (what the budget enforces). */
-export function BudgetLine(props: {
-	spent: number;
-	budget: number;
-	runSpend?: RunSpend;
-}) {
-	const runs = props.runSpend ?? { spent: 0, runs: 0, unpriced: 0 };
-	const reached = props.spent >= props.budget;
-	const share = props.budget > 0 ? Math.min(1, props.spent / props.budget) : 1;
-	const counted = `${runs.runs} ${runs.runs === 1 ? "run" : "runs"}${runs.unpriced ? `, ${runs.unpriced} unpriced` : ""}`;
-	return (
-		<span
-			className={reached ? "bud over" : "bud"}
-			title="the bar and the budget hold the lab sends; runs are reported, not enforced"
-			data-testid="experiment-budget"
-			data-component="experiment-budget"
-		>
-			{`labs ${dollarsOf(props.spent)} · runs ${dollarsOf(runs.spent)} (${counted}) · total ${dollarsOf(props.spent + runs.spent)} of ${dollarsOf(props.budget)}`}
-			<i>
-				<b style={{ width: `${Math.round(share * 100)}%` }} />
-			</i>
-		</span>
-	);
-}
-
 export function ExperimentHead(props: {
 	experiment: ExperimentDetail;
 	experiments: ExperimentSummary[];
 	labsOutside: string[];
 	onPick: (pick: ExperimentsPick) => void;
+	/** When its last try was sent: a state never stands alone. */
+	lastAt?: string;
 }) {
 	const { experiment } = props;
 	// Pressed, the toggle and the state show the move at once (D25); once the records report it, they alone are shown,
@@ -170,43 +149,44 @@ export function ExperimentHead(props: {
 		});
 	};
 	return (
-		<div
-			className="xhead"
+		<header
+			className="hd xhd"
 			data-testid="experiment-head"
 			data-component="experiment-head"
 		>
-			<div className="xh1">
-				{experiment.state !== "ended" && (
-					<PauseToggle paused={paused} onPressed={onPressed} />
-				)}
-				<ExperimentPicker
-					title={experiment.question}
-					experiments={props.experiments}
-					labsOutside={props.labsOutside}
-					picked={{ experiment: experiment.id }}
-					onPick={props.onPick}
-				/>
-				<span className="grow" />
-				<BudgetLine
-					spent={experiment.spent}
-					budget={experiment.budget}
-					runSpend={experiment.runSpend}
-				/>
-				<span
-					className={`xstate ${stateLookOf(shownState)}`}
-					data-testid="experiment-state"
-					data-component="experiment-state"
-					data-state={shownState}
-				>
-					{stateWordsOf(shownState)}
-				</span>
-			</div>
+			<ExperimentPicker
+				title={experiment.question}
+				experiments={props.experiments}
+				labsOutside={props.labsOutside}
+				picked={{ experiment: experiment.id }}
+				onPick={props.onPick}
+			/>
+			<span className="grow" />
 			{refusal && (
-				<div className="labfailed" role="status" data-testid="pause-failed">
+				<span className="labfailed" role="status" data-testid="pause-failed">
 					the bench refused it: {refusal}
-				</div>
+				</span>
 			)}
-		</div>
+			<span
+				className={`pill x-${stateLookOf(shownState)}`}
+				data-testid="experiment-state"
+				data-component="experiment-state"
+				data-state={shownState}
+			>
+				{stateWordsOf(shownState)}
+			</span>
+			{(experiment.ended ?? props.lastAt) && (
+				<span className="xlast">
+					{experiment.ended
+						? `at ${localTimeOf(experiment.ended, "minutes")}`
+						: `last sent ${localTimeOf(props.lastAt as string, "minutes")}`}
+				</span>
+			)}
+			<ExperimentMandate experiment={experiment} />
+			{experiment.state !== "ended" && (
+				<PauseToggle paused={paused} onPressed={onPressed} />
+			)}
+		</header>
 	);
 }
 

@@ -13,7 +13,9 @@ export interface ClientListRow {
 	/** Seconds from the run's start to the row's first event, when it was received live. */
 	atSeconds?: number;
 	node: string;
+	/** Counted in its own graph: in a subgraph's namespace, the subgraph's. */
 	step: number | null;
+	namespace?: string;
 	kind: string;
 	summary: string;
 	/** A joined text row: how many events it holds. */
@@ -70,6 +72,7 @@ export function listsOf(
 			...(event.atSeconds === undefined ? {} : { atSeconds: event.atSeconds }),
 			node: event.node,
 			step: event.step,
+			namespace: event.namespace,
 			kind: event.kind,
 			summary: event.summary,
 			...(event.fragments === undefined ? {} : { fragments: event.fragments }),
@@ -90,7 +93,7 @@ export function listsOf(
 						node: "—",
 						step: null,
 						kind: "output",
-						summary: `${Object.keys(reading.output).length} output channels`,
+						summary: Object.keys(reading.output).join(", "),
 						payload: reading.output,
 						address: `${base}/output`,
 						match: null,
@@ -152,3 +155,42 @@ export const eventCountOf = (out: ClientListRow[]): number =>
 /** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
 export const offsetOf = (atSeconds: number | undefined): string =>
 	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;
+
+/** A row of several events says when its first came, not its last: how long after it the next one came is not known. */
+export const isJoined = (row: ClientListRow): boolean =>
+	(row.fragments ?? 1) > 1 || row.repeats !== undefined;
+
+export interface Silence {
+	row: ClientListRow;
+	seconds: number;
+}
+
+/**
+ * The longest time with nothing received, when it is known: the times between single events are; after a joined row the
+ * time is at most the distance to its first piece. While any such distance is longer, no longest is stated.
+ */
+export function longestSilenceOf(out: ClientListRow[]): Silence | undefined {
+	const timed = out.filter((row) => row.atSeconds !== undefined);
+	let known: Silence | undefined;
+	let unknown = 0;
+	for (const [index, row] of timed.entries()) {
+		const before = timed[index - 1];
+		if (!before) continue;
+		const seconds = (row.atSeconds ?? 0) - (before.atSeconds ?? 0);
+		if (isJoined(before)) unknown = Math.max(unknown, seconds);
+		else if (seconds > (known?.seconds ?? 0)) known = { row, seconds };
+	}
+	return known && known.seconds >= unknown ? known : undefined;
+}
+
+/** Each row's time since the one before it in the whole list; absent after a joined row, where it is not known. */
+export function sinceBeforeOf(out: ClientListRow[]): Map<string, number> {
+	const since = new Map<string, number>();
+	const timed = out.filter((row) => row.atSeconds !== undefined);
+	for (const [index, row] of timed.entries()) {
+		const before = timed[index - 1];
+		if (before && !isJoined(before))
+			since.set(row.id, (row.atSeconds ?? 0) - (before.atSeconds ?? 0));
+	}
+	return since;
+}

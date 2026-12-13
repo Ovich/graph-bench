@@ -7,9 +7,9 @@ import {
 	isAppServer,
 	isFailedModelCall,
 } from "@graph-bench/contracts";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { GraphPlace, PageAddress } from "../attention";
-import { nodeCallsOf, useRunCalls } from "../calls";
+import { useRunCalls } from "../calls";
 import { useGraphView } from "../graph";
 import type { PageTool } from "./page-tools";
 
@@ -49,15 +49,6 @@ export function useShownGraph(options: {
 	const runName = place?.run ?? shownRun?.name;
 	const openedCall = place?.call;
 	const calls = useRunCalls(graphId, runName, openedCall, liveSeq);
-	// An address naming a call opens it in the Calls tool (calls#D21); one opened from a Cache row opens there (cost-cache#D20).
-	// The call the page loaded on keeps the tool the hash names (experience-fixes#D16, v2-F14).
-	const callAtLoad = useRef(openedCall);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: only a newly named call switches the tool.
-	useEffect(() => {
-		if (openedCall === callAtLoad.current) return;
-		callAtLoad.current = undefined;
-		if (openedCall && tool !== "cache") setTool("calls");
-	}, [openedCall]);
 	// A graph newly shown opens on State when its run's thread has more than one run, on Graph otherwise
 	// (graph-bench-state#D11); the graph the page loaded on keeps the tool the hash names.
 	// A tool the person picked while the graph waited for its first run is kept: following never changes it.
@@ -79,8 +70,7 @@ export function useShownGraph(options: {
 		).length;
 		setTool(onThread > 1 ? "state" : "graph");
 	}, [graphId, shownRun?.name]);
-	const nodeCalls = useMemo(() => nodeCallsOf(calls.rows), [calls.rows]);
-	const failedCalls = calls.rows.filter(isFailedModelCall).length;
+	const failedCalls = calls.rows.filter(isFailedModelCall);
 	const pickableRuns = place ? view.runs : [];
 	// The place's run is still being read: a named run not yet answered, or the graph's runs not yet listed (experience-fixes#D13).
 	const runReading =
@@ -99,7 +89,6 @@ export function useShownGraph(options: {
 		runName,
 		openedCall,
 		calls,
-		nodeCalls,
 		failedCalls,
 		pickableRuns,
 		runReading,
