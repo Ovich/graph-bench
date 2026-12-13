@@ -227,7 +227,7 @@ export async function sentTagged(
 	}
 	const head = experiment
 		? `tag ${tag}: ${labs.length} labs, ${n} tries each, under exp:${experiment.id}; about ${moneyText(known)} by estimate, ${moneyText(left)} left of ${moneyText(experiment.mandate.budget)}`
-		: `tag ${tag}: ${labs.length} labs, ${n} tries each, free baseline tries (no experiment)`;
+		: `tag ${tag}: ${labs.length} labs, ${n} tries each, free original-context tries (no experiment)`;
 	// one lab after another, each lab's tries as one resend sends them: all at once meets the API's concurrency limit
 	const launched = new Map<string, { round: number; done: Promise<unknown> }>();
 	let queued = true;

@@ -183,12 +183,39 @@ export function fileChangesOf(
 	parent: LabFiles,
 	current: LabFiles,
 ): LabFileChange[] {
-	return Object.keys(parent)
+	return [...new Set([...Object.keys(parent), ...Object.keys(current)])]
 		.filter((file) => current[file] !== parent[file])
 		.map((file) => ({
 			file,
-			change: changeKindOf(parent[file] ?? "", current[file] ?? ""),
+			change:
+				parent[file] === undefined
+					? "text"
+					: changeKindOf(parent[file], current[file] ?? ""),
+			edit: editKeyOf(file, parent[file], current[file]),
 		}));
+}
+
+/** The same file given the same text in place of the same text; of `params.json`, its changed keys alone. */
+function editKeyOf(
+	file: string,
+	before: string | undefined,
+	after: string | undefined,
+): string {
+	const from = flatParams(parsedOr(before));
+	const to = flatParams(parsedOr(after));
+	const edit =
+		file === PARAMS_FILE
+			? [...new Set([...Object.keys(from), ...Object.keys(to)])]
+					.sort()
+					.filter(
+						(key) => JSON.stringify(from[key]) !== JSON.stringify(to[key]),
+					)
+					.map((key) => [key, from[key] ?? null, to[key] ?? null])
+			: [before ?? null, after ?? null];
+	return createHash("sha256")
+		.update(JSON.stringify([file, edit]))
+		.digest("hex")
+		.slice(0, 16);
 }
 
 /** Only parts the stream did not carry were filled: the match check runs again (call-labs#D16). */

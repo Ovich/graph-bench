@@ -1,6 +1,6 @@
 // Every idea of the experiment on one line: where it stands, how many of its tries passed each check and how long its
-// replies were, each against the original prompt on the recorded calls the idea itself was tried on. The page's one way
-// to move between ideas; a column's name sorts by it. The original prompt is the last line and stays in sight.
+// replies were, each against the original context on the recorded calls the idea itself was tried on. The page's one way
+// to move between ideas; a column's name sorts by it. The original context is the last line and stays in sight.
 import { type CSSProperties, useMemo } from "react";
 import { countOf } from "../lib/amount-words";
 import { useWidth } from "../lib/clock";
@@ -104,7 +104,7 @@ export function IdeasTable(props: {
 						</span>
 						<span className="k-lines">
 							<i className="k-from" />
-							the original prompt's
+							the original context's
 						</span>
 					</>
 				)}
@@ -158,7 +158,7 @@ export function IdeasTable(props: {
 							{head(
 								"length",
 								"reply",
-								"reply length, as a multiple of the original prompt's on the same calls; press to sort, the shortest first",
+								"reply length, as a multiple of the original context's on the same calls; press to sort, the shortest first",
 							)}
 						</span>
 					)}
@@ -210,6 +210,7 @@ function IdeaLine(props: {
 }) {
 	const { row, checks } = props;
 	const { idea } = row;
+	const spoken = idea ?? row.verdict;
 	const lengths = lengthsAgainstOriginal(row.lanes);
 	const tally = props.words ? tallyOf(row.tries) : [];
 	const lost = row.tries.filter((each) => each.status === "failed").length;
@@ -230,7 +231,7 @@ function IdeaLine(props: {
 			onOpen={props.onToggle}
 		>
 			<span className="idea-standing">
-				{idea && <StandingChip idea={idea} />}
+				{spoken && <StandingChip idea={spoken} />}
 			</span>
 			<span
 				className="idea-title"
@@ -270,7 +271,7 @@ function IdeaLine(props: {
 			{checks.length === 0 && !props.words && (
 				<LengthMark
 					lengths={lengths}
-					words={`${countOf(lengths.length, "reply", "replies")}, each against the original prompt's median on the same call`}
+					words={`${countOf(lengths.length, "reply", "replies")}, each against the original context's median on the same call`}
 				/>
 			)}
 			{props.words ? (

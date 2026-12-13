@@ -1,5 +1,5 @@
 // The marks of the Experiments page. A check is written: how many of the idea's tries passed it, from how many of the
-// original prompt's on the same recorded calls. With room, a line under the same scale places both shares, each mark as
+// original context's on the same recorded calls. With room, a line under the same scale places both shares, each mark as
 // wide as one try: three of nine is a broad mark, sixty-five of sixty-eight a thin one. Nothing says which is better.
 import type { Count } from "./idea-rows";
 
@@ -17,7 +17,7 @@ const stretch = ({ left, width }: { left: number; width: number }) => ({
 export function CheckFigures(props: {
 	check: string;
 	count?: Count;
-	/** The original prompt's, on the same calls. */
+	/** The original context's, on the same calls. */
 	original?: Count;
 	/** Opens the replies that did not pass; absent, the figures are only read. */
 	onFailed?: () => void;
@@ -34,7 +34,7 @@ export function CheckFigures(props: {
 	);
 	return (
 		<span className="chk">
-			<span className="chk-fig">
+			<span className="chk-fig" title={count[2]}>
 				{props.onFailed && failed > 0 ? (
 					<button
 						type="button"
@@ -70,7 +70,7 @@ export const markWords = (grade: { check?: string; pass: boolean }): string =>
 			? "✓ passed"
 			: "✕ not passed";
 
-/** `0.55×`: the median of each reply's length against the original prompt's on the same call. */
+/** `0.55×`: the median of each reply's length against the original context's on the same call. */
 export const ratioWords = (ratio: number | undefined): string =>
 	ratio === undefined ? "—" : `${ratio.toFixed(ratio < 9.95 ? 2 : 0)}×`;
 

@@ -214,7 +214,7 @@ test("show '@exp' adds up a case's counts over its rounds, per grader and check"
 	await b.open("at-end", { good: RUBRIC });
 	for (const round of [1, 2])
 		b.records.tries.add({
-			variant: "a",
+			variant: "a-2",
 			round,
 			n: round,
 			kind: "try",
@@ -222,20 +222,27 @@ test("show '@exp' adds up a case's counts over its rounds, per grader and check"
 			sentMs: round,
 			experiment: 1,
 		});
-	b.records.variants.add({ name: "a", lab: "a", snapshot: "s", changes: [] });
+	b.records.variants.add({
+		name: "a-2",
+		lab: "a",
+		parent: "a",
+		why: "x",
+		snapshot: "s",
+		changes: [],
+	});
 	for (const [n, mark] of [
 		["1", "pass"],
 		["2", "fail"],
 	] as const)
 		for (const check of ["dates", "tone"])
-			await b.run(gradeVerb as never, [`v:a/t:${n}`, mark], {
+			await b.run(gradeVerb as never, [`v:a-2/t:${n}`, mark], {
 				why: "w",
 				by: "judge",
 				check,
 			});
 	const { text } = Experiment.show(b.context, "@exp", undefined);
 	expect(text).toContain(
-		"cases: v:a (dates 1 pass / 2 graded (by judge); tone 1 pass / 2 graded (by judge))",
+		"cases: v:a-2 (dates 1 pass / 2 graded (by judge); tone 1 pass / 2 graded (by judge))",
 	);
 });
 
@@ -315,12 +322,12 @@ function sent(b: Bench, variant: string, why?: string, response?: unknown) {
 	});
 }
 let sentRounds = 0;
-const ideasIn = (b: Bench) =>
-	(
-		Experiment.show(b.context, "@exp", undefined).data as {
-			ideas: ExperimentIdea[];
-		}
-	).ideas;
+const shownIn = (b: Bench) =>
+	Experiment.show(b.context, "@exp", undefined).data as {
+		ideas: ExperimentIdea[];
+		originals: ExperimentIdea[];
+	};
+const ideasIn = (b: Bench) => shownIn(b).ideas;
 const grade = (b: Bench, target: string, flags: Record<string, string>) =>
 	b.run(gradeVerb as never, [target, "pass"], { why: "w", ...flags });
 
@@ -334,7 +341,8 @@ test("each version carries its own match, never the lab's latest", async () => {
 	b.records.variants.update("a-2", {
 		match: { verdict: "differs", byTokens: 18 },
 	});
-	const matches = ideasIn(b).flatMap((idea) =>
+	const shown = shownIn(b);
+	const matches = [...shown.ideas, ...shown.originals].flatMap((idea) =>
 		idea.cases.map((each) => [each.variant, each.match?.verdict]),
 	);
 	expect(matches).toEqual([

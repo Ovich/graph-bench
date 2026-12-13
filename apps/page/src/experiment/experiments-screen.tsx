@@ -1,12 +1,13 @@
 // The Experiments screen: one experiment, what happened in it on one line, every idea on a line of its own against the
-// original prompt, and the one opened beside or under them. It opens on what waits for the person, else on the newest
+// original context, and the one opened beside or under them. It opens on what waits for the person, else on the newest
 // idea: never on a list alone. Read-only but for Pause and Continue (PD12, PD94).
-import type {
-	ExperimentDetail,
-	ExperimentList,
-	ExperimentRound,
-	ExperimentSummary,
-	LabDetail,
+import {
+	type ExperimentDetail,
+	type ExperimentList,
+	type ExperimentRound,
+	type ExperimentSummary,
+	ideasOf,
+	type LabDetail,
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
@@ -29,7 +30,6 @@ import {
 	type RepliesFirst,
 	type SortBy,
 	sortedBy,
-	variantsWithoutReason,
 } from "./idea-rows";
 import { IdeasTable } from "./ideas-table";
 import { useLabs } from "./labs";
@@ -133,7 +133,8 @@ function useLastLook(id: string, lastAt: string | undefined) {
 	return lookedAt;
 }
 
-const standingOf = (row: IdeaRow) => row.idea?.standing ?? "no verdict";
+const standingOf = (row: IdeaRow) =>
+	(row.idea ?? row.verdict)?.standing ?? "no verdict";
 
 type ViewProps = ExperimentsScreenProps & {
 	experimentId: string;
@@ -208,7 +209,7 @@ function labStandingOf(
 		return `${open.id} is proposed: sends wait for your yes`;
 	if (open) return `what it sends now goes under ${open.id}`;
 	if (lab.error) return "its call failed: it has no original to send";
-	return "outside any experiment: only the original prompt, three times, and asks";
+	return "outside any experiment: only the original context, three times, and asks";
 }
 
 function LabHead(props: ViewProps & { lab: LabDetail }) {
@@ -285,10 +286,16 @@ function OpenedExperiment(
 	const { experiment } = props;
 	const [openedLabs, setOpenedLabs] = useState<string[]>([]);
 	const labs = useLabs(experiment.calls, openedLabs, props.liveSeq);
-	const changes = useChanges(
-		variantsWithoutReason(experiment),
-		experiment.calls,
+	const named = useMemo(
+		() =>
+			ideasOf(experiment).flatMap((idea) =>
+				idea.why || !idea.cases[0]
+					? []
+					: [{ lab: idea.cases[0].lab, variant: idea.cases[0].variant }],
+			),
+		[experiment],
 	);
+	const changes = useChanges(named, experiment.calls);
 	const rows = useMemo(
 		() => experimentRowsOf(experiment, labs, changes),
 		[experiment, labs, changes],
@@ -301,14 +308,14 @@ function OpenedExperiment(
 	// closed pane, stays theirs.
 	const [closed, setClosed] = useState(false);
 	const { original } = rows;
-	// what waits for the person is always first; else the original prompt, when it is most of what was sent
+	// what waits for the person is always first, an original's verdict too; else the original context, when it is most of what was sent
 	const waits = ["your call", "to confirm"].includes(
 		rows.ideas[0]?.idea?.standing ?? "",
 	);
 	const mostlyOriginal =
-		!waits &&
 		original !== undefined &&
-		original.tryCount > (rows.tryCount * 2) / 3;
+		(original.verdict?.standing === "your call" ||
+			(!waits && original.tryCount > (rows.tryCount * 2) / 3));
 	const ideas = sortedBy(rows.ideas, sort);
 	const order = original
 		? mostlyOriginal
@@ -447,7 +454,7 @@ function OpenedExperiment(
 								{props.lab
 									? "Your agent sends it when its files are ready."
 									: experiment.state === "proposed"
-										? "You agree the mandate first; the original prompt may go a few times before."
+										? "You agree the mandate first; the original context may go a few times before."
 										: "Your agent sends a lab under it."}
 							</div>
 						) : (

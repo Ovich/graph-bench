@@ -1,5 +1,5 @@
 // What the Experiments page draws, derived from what the instance serves: each idea with its tries and, on the same
-// recorded calls, the original prompt's; the counts per check; the original prompt as a row of its own. Nothing is
+// recorded calls, the original context's; the counts per check; the original context as a row of its own. Nothing is
 // judged here: shares, medians and counts.
 import {
 	type ExperimentDetail,
@@ -8,15 +8,16 @@ import {
 	ideasOf,
 	type LabDetail,
 	type LabTry,
+	originalsOf,
 } from "@graph-bench/contracts";
 import { readPathsOf } from "../lab";
-import type { VariantChange, VariantRef } from "./changes";
-import { ideaTitleOf, isBaselineIdea } from "./idea-parts";
+import type { VariantChange } from "./changes";
+import { ideaTitleOf } from "./idea-parts";
 
-/** Passed, of how many graded. */
-export type Count = [pass: number, graded: number];
+/** Passed, of how many graded; with several graders on the check, whose marks these are and what the others counted. */
+export type Count = [pass: number, graded: number, graders?: string];
 
-/** One recorded call an idea was tried on: its tries, and the original prompt's on that call. */
+/** One recorded call an idea was tried on: its tries, and the original context's on that call. */
 export interface CallLane {
 	lab: string;
 	variant: string;
@@ -33,6 +34,8 @@ export interface CallLane {
 	differsBy?: number;
 	counts: Map<string, Count>;
 	originalCounts: Map<string, Count>;
+	/** The verdict on this call's original, on the original's own row. */
+	verdict?: ExperimentIdea;
 }
 
 export interface IdeaRow {
@@ -41,8 +44,10 @@ export interface IdeaRow {
 	/** The agent's reason; with none, the first line its edit added or removed. */
 	title: string;
 	variants: string[];
-	/** Absent for the original prompt. */
+	/** Absent for the original context. */
 	idea?: ExperimentIdea;
+	/** On the original context's row: the verdict of the original that speaks, a waiting one first. */
+	verdict?: ExperimentIdea;
 	lanes: CallLane[];
 	tries: LabTry[];
 	original: LabTry[];
@@ -67,7 +72,7 @@ function triesOf(lab: LabDetail | undefined, rounds: ExperimentRound[]) {
 		.flatMap((round) => round.tries);
 }
 
-/** Counts per check over some rounds; with several graders on a check, the one that graded most. An overall grade is the check "passed". */
+/** Counts per check over some rounds; with several graders on a check, the one that graded most, the others in the title. An overall grade is the check "passed". */
 function countsOf(rounds: ExperimentRound[]): Map<string, Count> {
 	const byCheck = Map.groupBy(
 		rounds.flatMap((round) => round.grades ?? []),
@@ -75,15 +80,25 @@ function countsOf(rounds: ExperimentRound[]): Map<string, Count> {
 	);
 	return new Map(
 		[...byCheck].map(([check, grades]): [string, Count] => {
-			const graders = [
-				...Map.groupBy(grades, (grade) => grade.by).values(),
-			].map(
-				(held): Count => [
-					held.reduce((sum, grade) => sum + grade.pass, 0),
-					held.reduce((sum, grade) => sum + grade.graded, 0),
-				],
-			);
-			return [check, graders.sort((a, b) => b[1] - a[1])[0] ?? [0, 0]];
+			const graders = [...Map.groupBy(grades, (grade) => grade.by)]
+				.map(([by, held]) => ({
+					by,
+					pass: held.reduce((sum, grade) => sum + grade.pass, 0),
+					graded: held.reduce((sum, grade) => sum + grade.graded, 0),
+				}))
+				.sort((a, b) => b.graded - a.graded);
+			const [shown, ...others] = graders;
+			if (!shown) return [check, [0, 0]];
+			return [
+				check,
+				others.length
+					? [
+							shown.pass,
+							shown.graded,
+							`the marks of ${shown.by}; ${others.map((each) => `${each.by} ${each.pass}/${each.graded}`).join(", ")}`,
+						]
+					: [shown.pass, shown.graded],
+			];
 		}),
 	);
 }
@@ -172,50 +187,13 @@ const RANK: Record<string, number> = {
 };
 const rankOf = (row: IdeaRow) => RANK[row.idea?.standing ?? ""] ?? 3;
 
-/** The variants sent with no reason written: their edit is what names them. */
-export const variantsWithoutReason = (
-	experiment: ExperimentDetail,
-): VariantRef[] => {
-	const seen = new Map<string, VariantRef>();
-	for (const round of experiment.calls.flatMap((call) => call.rounds))
-		if (!round.baseline && !round.why && isTry(round))
-			seen.set(round.variant, { lab: round.lab, variant: round.variant });
-	return [...seen.values()];
-};
-
-/** Rows with no reason and no verdict that made the same edit, as one row over their calls. */
-function joinedBySameEdit(
-	rows: IdeaRow[],
-	changes: Map<string, VariantChange>,
-): IdeaRow[] {
-	const groups = Map.groupBy(rows, (row) => {
-		const change = changes.get(row.key);
-		return row.idea?.why || row.idea?.standing || !change
-			? `row:${row.key}`
-			: change.key;
-	});
-	return [...groups.values()].map((held) => {
-		const [first] = held as [IdeaRow];
-		const change = first.idea?.why ? undefined : changes.get(first.key);
-		const title = change?.firstLine
-			? `${change.firstLine}${change.moreLines ? ` (+${change.moreLines})` : ""}`
-			: first.title;
-		const lanes = held.flatMap((row) => row.lanes);
-		return {
-			...first,
-			title,
-			variants: held.flatMap((row) => row.variants),
-			lanes,
-			tries: held.flatMap((row) => row.tries),
-			original: held.flatMap((row) => row.original),
-			counts: addCounts(held.map((row) => row.counts)),
-			originalCounts: addCounts(held.map((row) => row.originalCounts)),
-			tryCount: held.reduce((sum, row) => sum + row.tryCount, 0),
-			cost: held.reduce((sum, row) => sum + row.cost, 0),
-			at: held.reduce((at, row) => (row.at > at ? row.at : at), ""),
-		};
-	});
-}
+/** The original with a verdict that stands for all of them: what waits for the person, then the newest. */
+const speakingOriginal = (originals: ExperimentIdea[]) =>
+	originals
+		.filter((each) => each.standing && each.standing !== "baseline")
+		.sort(
+			(a, b) => (RANK[a.standing ?? ""] ?? 3) - (RANK[b.standing ?? ""] ?? 3),
+		)[0];
 
 export function experimentRowsOf(
 	experiment: ExperimentDetail,
@@ -229,6 +207,7 @@ export function experimentRowsOf(
 			call.rounds.filter((round) => round.baseline),
 		]),
 	);
+	const originals = originalsOf(experiment);
 	const laneOf = (
 		lab: string,
 		variant: string,
@@ -253,7 +232,17 @@ export function experimentRowsOf(
 			...(match?.verdict === "differs" ? { differsBy: match.byTokens } : {}),
 			counts: countsOf(rounds),
 			originalCounts: countsOf(original),
+			verdict: originals.find((each) => each.cases[0]?.variant === variant),
 		};
+	};
+	/** One with no reason is named by the first line its edit added or removed. */
+	const titleOf = (idea: ExperimentIdea): string => {
+		const change = idea.why
+			? undefined
+			: changes.get(idea.cases[0]?.variant ?? "");
+		return change?.firstLine
+			? `${change.firstLine}${change.moreLines ? ` (+${change.moreLines})` : ""}`
+			: ideaTitleOf(idea);
 	};
 	const rowOf = (
 		key: string,
@@ -262,13 +251,13 @@ export function experimentRowsOf(
 		idea?: ExperimentIdea,
 	): IdeaRow => ({
 		key,
-		title: idea ? ideaTitleOf(idea) : "Original prompt",
+		title: idea ? titleOf(idea) : "Original context",
 		variants: lanes.map((lane) => lane.variant),
 		idea,
 		lanes,
 		tries: lanes.flatMap((lane) => lane.own),
 		original: lanes.flatMap((lane) => lane.original),
-		counts: addCounts(lanes.map((lane) => lane.counts)),
+		counts: countsOf(rounds),
 		originalCounts: addCounts(lanes.map((lane) => lane.originalCounts)),
 		tryCount: rounds
 			.filter(isTry)
@@ -276,8 +265,7 @@ export function experimentRowsOf(
 		cost: rounds.reduce((sum, round) => sum + (round.cost ?? 0), 0),
 		at: rounds.reduce((at, round) => (round.at > at ? round.at : at), ""),
 	});
-	const apart = ideasOf(experiment)
-		.filter((idea) => !isBaselineIdea(idea))
+	const ideas = ideasOf(experiment)
 		.map((idea) =>
 			rowOf(
 				idea.cases[0]?.variant ?? "",
@@ -287,21 +275,22 @@ export function experimentRowsOf(
 				idea.cases.flatMap((each) => each.rounds),
 				idea,
 			),
-		);
-	const ideas = joinedBySameEdit(apart, changes).sort(
-		(a, b) => rankOf(a) - rankOf(b) || (a.at < b.at ? 1 : -1),
-	);
+		)
+		.sort((a, b) => rankOf(a) - rankOf(b) || (a.at < b.at ? 1 : -1));
 	const sentAsIs = experiment.calls.filter(
 		(call) => (originalRounds.get(call.lab)?.length ?? 0) > 0,
 	);
 	const original = sentAsIs.length
-		? rowOf(
-				sentAsIs[0]?.lab ?? "",
-				sentAsIs.map((call) =>
-					laneOf(call.lab, call.lab, originalRounds.get(call.lab) ?? []),
+		? {
+				...rowOf(
+					sentAsIs[0]?.lab ?? "",
+					sentAsIs.map((call) =>
+						laneOf(call.lab, call.lab, originalRounds.get(call.lab) ?? []),
+					),
+					sentAsIs.flatMap((call) => originalRounds.get(call.lab) ?? []),
 				),
-				sentAsIs.flatMap((call) => originalRounds.get(call.lab) ?? []),
-			)
+				verdict: speakingOriginal(originals),
+			}
 		: undefined;
 	const rows = [...ideas, ...(original ? [original] : [])];
 	const named = experiment.mandate.checks?.map((check) => check.name) ?? [];
@@ -403,7 +392,7 @@ export const tallyOf = (tries: LabTry[]): [string, number][] =>
 		.map(([reply, held]): [string, number] => [reply, held.length])
 		.sort((a, b) => b[1] - a[1]);
 
-/** Each try's length against the original prompt's median on the same call: 1 is as long. */
+/** Each try's length against the original context's median on the same call: 1 is as long. */
 export const lengthsAgainstOriginal = (lanes: CallLane[]): number[] =>
 	lanes.flatMap((lane) => {
 		const median = medianOf(tokensOutOf(lane.original));

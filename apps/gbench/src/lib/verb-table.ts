@@ -280,7 +280,7 @@ const verbTable: VerbEntry[] = [
 			EXIT.waitingOnPerson,
 		],
 		usage: [
-			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its baseline first), wait up to 90 s",
+			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its original context first), wait up to 90 s",
 			"  --n <1-20>   tries, default 3: try 1, then the rest once its answer began",
 			"  --why '<words>'   why this variant   --why-file <file|->   the same, read from a file or stdin",
 			"  --set '<file>.json:<path>=<value>'   --patch <file|->   edit the files first",
@@ -288,7 +288,7 @@ const verbTable: VerbEntry[] = [
 			"  --without '<block>[,<block>]'   send the lab without those blocks (system[1], messages[0].content[2]), its files untouched",
 			"gbench resend --tag <t> [--n <1-20>] [--why '…']   each tagged lab's current variant as stored, gated and priced once; one round per lab",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
-			"  without an experiment: the baseline's 3 free tries and asks; every other send is a round of an agreed one",
+			"  without an experiment: the original context's 3 free tries and asks; every other send is a round of an agreed one",
 		].join("\n"),
 		flags: {
 			n: "text",

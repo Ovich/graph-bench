@@ -13,7 +13,7 @@ const CHIP_LOOKS: Record<IdeaStanding, string> = {
 
 /** What each standing means, to someone who did not write it. */
 export const STANDING_WORDS: Record<IdeaStanding, string> = {
-	baseline: "the original prompt",
+	baseline: "the original context",
 	next: "the agent goes on from it",
 	dropped: "the agent gave it up",
 	kept: "kept, with your yes",

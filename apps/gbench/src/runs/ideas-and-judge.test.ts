@@ -9,6 +9,7 @@ import {
 	type ExperimentDetail,
 	type ExperimentIdea,
 	ideasOf,
+	originalsOf,
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Experiment, experimentVerb, verdictVerb } from "../experiment";
@@ -90,7 +91,17 @@ async function bench(involve: string, options: Options = {}) {
 	const send = (
 		variant: string,
 		why?: string,
-		{ tries = 2, kind = "try" as "try" | "ask", sending = 0 } = {},
+		{
+			tries = 2,
+			kind = "try" as "try" | "ask",
+			sending = 0,
+			edit,
+		}: {
+			tries?: number;
+			kind?: "try" | "ask";
+			sending?: number;
+			edit?: string;
+		} = {},
 	) => {
 		const name = variant.replace(/-\d+$/, "");
 		lab(name);
@@ -100,7 +111,7 @@ async function bench(involve: string, options: Options = {}) {
 				lab: name,
 				...(variant === name ? {} : { parent: name }),
 				snapshot: "s",
-				changes: [],
+				changes: edit ? [{ file: "user.md", change: "text", edit }] : [],
 				...(why ? { why } : {}),
 			});
 		const experiment = records.experiments.current()?.id;
@@ -392,13 +403,15 @@ test("ideas: one why is one idea, an import's own why and none are the variant's
 		"d-2",
 		"c-2",
 		"x",
-		"a",
 	]);
 	expect(ideas.map((each) => each.standing ?? each.status)).toEqual([
 		"sending",
 		"peers 0 of 2",
 		"peers 0 of 2",
 		"peers 0 of 2",
+	]);
+	// the recorded call sent unchanged is an original, never an idea
+	expect(originalsOf(b.detail()).map((each) => each.standing)).toEqual([
 		"baseline",
 	]);
 	expect(b.idea("x").cases.map((each) => each.variant)).toEqual(["b-2", "a-2"]);
@@ -409,7 +422,7 @@ test("ideas: one why is one idea, an import's own why and none are the variant's
 	expect(b.idea("x").status).toBe("agent reading");
 	await b.verdict(["v:b-2", "next", "8 of 10"]);
 	expect(b.show()).toContain("8 of 10");
-	expect(b.show().split("\n").indexOf("ideas: 5")).toBeGreaterThan(0);
+	expect(b.show().split("\n").indexOf("ideas: 4")).toBeGreaterThan(0);
 });
 
 test("a peer is blind to the whole idea until it files on one of its cases, in text, JSON, brief and section", async () => {
@@ -587,7 +600,9 @@ test("an old experiment, filed before any of this, reads as it was filed: 26 rou
 	expect(detail.state).toBe("running");
 	expect(exitOf(b.gate("z-2", "new"))).toBe(EXIT.done);
 	const ideas = b.ideas();
-	expect(ideas).toHaveLength(17);
+	// 15 ideas; the two recorded calls sent unchanged are originals
+	expect(ideas).toHaveLength(15);
+	expect(originalsOf(detail)).toHaveLength(2);
 	expect(b.idea("name the period")).toMatchObject({
 		standing: "next",
 		found: "right on 8 of 8",
@@ -603,4 +618,57 @@ test("an old experiment, filed before any of this, reads as it was filed: 26 rou
 			.map((each) => each.judged),
 	).toEqual([undefined, undefined]);
 	expect(b.show()).not.toContain("waiting on the person");
+});
+
+test("an idea is one thing: the same edit with no reason is one idea, the recorded call sent unchanged never is", async () => {
+	const b = await bench("at-end");
+	await b.open();
+	b.send("a", "x");
+	b.send("a-2", undefined, { edit: "e1" });
+	b.send("b-2", undefined, { edit: "e1" });
+	b.send("c-2", undefined, { edit: "e2" });
+	b.send("d-2"); // an old record: no edit, no why, an idea of its own
+	b.send("e-2");
+	const ideas = b.ideas();
+	expect(
+		ideas.map((each) => each.cases.map((one) => one.variant).sort()),
+	).toEqual(
+		expect.arrayContaining([["a-2", "b-2"], ["c-2"], ["d-2"], ["e-2"]]),
+	);
+	expect(ideas).toHaveLength(4);
+	// rule 1, whatever its reason: the baseline is an original
+	expect(originalsOf(b.detail()).map((each) => each.cases[0]?.variant)).toEqual(
+		["a"],
+	);
+});
+
+test("a verdict on one of two variants with the same edit settles both, and no peer files twice", async () => {
+	const b = await bench("at-end", { peers: ["editor"] });
+	await b.open();
+	b.send("a-2", undefined, { edit: "e1" });
+	b.send("b-2", undefined, { edit: "e1" });
+	expect(
+		Experiment.show(b.context, "@exp", undefined).next.filter((line) =>
+			line.includes("--by editor"),
+		),
+	).toHaveLength(1);
+	await b.verdict(["v:a-2", "drop", "long"]);
+	const [idea] = b.ideas();
+	expect(b.ideas()).toHaveLength(1);
+	expect(idea?.standing).toBe("dropped");
+});
+
+test("an original whose verdict waits for the person comes first, before the ideas", async () => {
+	const b = await bench("together");
+	await b.open();
+	b.send("a");
+	b.send("b-2", "x");
+	await b.verdict(["v:a", "keep", "as recorded"]);
+	const lines = b.show().split("\n");
+	const original = lines.findIndex((line) =>
+		line.startsWith("original context:"),
+	);
+	expect(original).toBeGreaterThan(0);
+	expect(original).toBeLessThan(lines.indexOf("ideas: 1"));
+	expect(originalsOf(b.detail())[0]?.standing).toBe("your call");
 });

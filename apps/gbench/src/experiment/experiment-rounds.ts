@@ -2,6 +2,7 @@
 // and the facts its stops are read from. Never from lab/ (§3): the experiment reads what the lab recorded.
 import {
 	answersOf,
+	editOf,
 	type IdeaGroup,
 	type IdeaRound,
 	ideaGroupsOf,
@@ -34,13 +35,15 @@ export interface HeldRound extends RoundFact, IdeaRound {
 	tries: number;
 	/** Those not answered yet. */
 	sending: number;
+	/** Those that got no reply. */
+	failed: number;
 }
 
 /** What makes a variant a baseline or a case of an idea (ideas-and-judge#1265): a lab's first variant, sent as recorded. */
 export function ideaFactsOf(
 	context: ExperimentContext,
 	name: string,
-): Pick<IdeaRound, "variant" | "why" | "baseline"> & { lab: string } {
+): Pick<IdeaRound, "variant" | "why" | "baseline" | "edit"> & { lab: string } {
 	const variant = context.records.variants.get(name);
 	const lab = variant?.lab ?? name;
 	const why = variant?.why;
@@ -48,6 +51,9 @@ export function ideaFactsOf(
 		variant: name,
 		lab,
 		...(why && !isImportedWhy(why) ? { why } : {}),
+		...(variant && editOf(variant.changes)
+			? { edit: editOf(variant.changes) }
+			: {}),
 		// call-labs#D14: a failed call's lab has no baseline
 		...(variant &&
 		!variant.parent &&
@@ -68,6 +74,7 @@ export function roundsOf(context: ExperimentContext, id: number): HeldRound[] {
 			held.priced ||= each.cost !== undefined;
 			held.tries += 1;
 			if (each.status === "sending") held.sending += 1;
+			if (each.status === "failed") held.failed += 1;
 			continue;
 		}
 		rounds.set(key, {
@@ -77,6 +84,7 @@ export function roundsOf(context: ExperimentContext, id: number): HeldRound[] {
 			sentMs: each.sentMs ?? 0,
 			at: new Date(each.sentMs ?? 0).toISOString(),
 			sending: each.status === "sending" ? 1 : 0,
+			failed: each.status === "failed" ? 1 : 0,
 			cost: each.cost ?? 0,
 			priced: each.cost !== undefined,
 			tries: 1,

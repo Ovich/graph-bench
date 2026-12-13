@@ -163,7 +163,7 @@ export function originWordsOf(
 	lab: LabRecord | undefined,
 ): string {
 	if (variant.parent) return `  from ${variant.parent}`;
-	return lab?.error ? "  from the failed call" : "  baseline";
+	return lab?.error ? "  from the failed call" : "  original context";
 }
 
 function variantShown(context: LabContext, variant: VariantRecord): VerbAnswer {

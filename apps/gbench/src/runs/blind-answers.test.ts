@@ -319,11 +319,23 @@ test("a re-import takes the why of its first send, once the gate let it go; a wh
 	expect(ideas[0]?.cases).toHaveLength(2);
 });
 
-test("a tagged batch with no why is an idea per lab: refused whole under together, nothing sent", async () => {
-	const b = bench();
+test("a tagged batch with no why: one edit on two labs is one idea and goes; two edits are two ideas, refused whole under together, nothing sent", async () => {
+	const same = bench();
 	for (const lab of ["one", "two"]) {
+		await imported(same, lab, "first");
+		await imported(same, lab, "second");
+	}
+	await same.open("together");
+	const goes = await same.run(resendVerb as never, [], { n: "1", tag: "t" });
+	expect(goes.exit).not.toBe(EXIT.refused);
+	expect(same.records.tries.ofExperiment(1)).toHaveLength(2);
+	const b = bench();
+	for (const [lab, text] of [
+		["one", "second"],
+		["two", "third"],
+	] as const) {
 		await imported(b, lab, "first");
-		await imported(b, lab, "second");
+		await imported(b, lab, text);
 	}
 	await b.open("together");
 	const sent = await b.run(resendVerb as never, [], { n: "1", tag: "t" });

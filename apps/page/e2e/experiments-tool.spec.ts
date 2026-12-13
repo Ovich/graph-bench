@@ -152,12 +152,12 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 			"on [keep]",
 		);
 		await page.getByTestId("experiment-mandate").locator("summary").click();
-		// The ideas table opens on the idea, kept, and the original prompt after it; the idea is open beside them.
+		// The ideas table opens on the idea, kept, and the original context after it; the idea is open beside them.
 		const rows = page.getByTestId("idea-row");
 		await expect(rows).toHaveCount(2);
 		await expect(rows.first()).toContainText("a shorter report");
 		await expect(rows.first().getByTestId("idea-standing")).toHaveText("kept");
-		await expect(rows.last()).toContainText("Original prompt");
+		await expect(rows.last()).toContainText("Original context");
 		const idea = page.getByTestId("opened-idea");
 		await expect(idea.getByTestId("idea-decision")).toContainText(
 			"yes, keep it",
@@ -170,7 +170,7 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 			"drops the date",
 		);
 		await expect(idea.getByTestId("idea-call")).toContainText("1 try");
-		// its one reply, and the original prompt's on the same call
+		// its one reply, and the original context's on the same call
 		await expect(page.getByTestId("reply")).toHaveCount(2);
 		await idea.getByTestId("round-context").locator("summary").first().click();
 		// the edit is a parameter: the blocks show in whole

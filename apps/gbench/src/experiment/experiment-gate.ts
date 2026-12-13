@@ -24,6 +24,8 @@ export interface GatedSend {
 	kind: "free" | "counted" | "ask";
 	/** The `why` it is sent with; absent for none and for a re-import's own. */
 	why?: string;
+	/** `editOf` its variant's changes. */
+	edit?: string;
 	/** The lab's recorded call, unchanged: more than its free tries are counted, so `free` does not say it. */
 	baseline?: boolean;
 }
@@ -144,7 +146,7 @@ function answerOf(
 			? {
 					go: false,
 					exit: EXIT.refused,
-					why: "no experiment: without one, only the baseline's 3 free tries and asks go; a changed send (an edit, or --without) needs an agreed experiment",
+					why: "no experiment: without one, only the original context's 3 free tries and asks go; a changed send (an edit, or --without) needs an agreed experiment",
 					next: [HELP_LINE],
 				}
 			: { go: true };

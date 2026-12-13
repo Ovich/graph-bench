@@ -11,7 +11,7 @@ import type {
 	RoundDotKind,
 	VerbAnswer,
 } from "@graph-bench/contracts";
-import { EXIT, ideasOf } from "@graph-bench/contracts";
+import { EXIT, ideasOf, originalsOf } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { refused } from "../lib/verb-answers";
@@ -160,7 +160,7 @@ export function shownExperiment(
 				(peer.filed || !round.baseline),
 		);
 		return [
-			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
+			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries${round.failed ? `, ${round.failed} got no reply` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
 			...(filed.length
 				? [
 						`    peers: ${peersFiledText(filed)}${!blind && splitOf(onVariant) ? " · split" : ""}`,
@@ -190,6 +190,7 @@ export function shownExperiment(
 	// D22 (v1-F2): --json carries the experiment, as blind as the text
 	const detail = blindDetail(detailOf(context, experiment), hidden, reader);
 	const ideas = ideasOf(detail);
+	const originals = originalsOf(detail);
 	return {
 		...experimentAnswer(
 			context,
@@ -198,7 +199,7 @@ export function shownExperiment(
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 				spendLine(shown.spent, detail.runSpend, experiment.mandate.budget),
 				...mandateLines(experiment.mandate),
-				...(ideas.length ? ideaLines(detail, ideas) : []),
+				...ideaLines(detail, ideas, originals),
 				`rounds:${rounds.length ? "" : " none yet"}`,
 				...roundLines,
 				`verdicts:${shownVerdicts.length ? "" : " none yet"}`,
@@ -213,7 +214,7 @@ export function shownExperiment(
 					: ["gbench resend --help"]),
 			],
 			EXIT.done,
-			{ ...detail, ideas },
+			{ ...detail, ideas, originals },
 		),
 		kind: "show",
 	};
@@ -328,9 +329,9 @@ export function briefOf(
 		verdictsOnIdea(context, name),
 	);
 	const lines = [
-		`v:${name}${variant.parent ? ` from v:${variant.parent}` : " (baseline)"}  lab:${variant.lab}${experiment ? `  ${experimentAddress(experiment.id)}` : ""}`,
+		`v:${name}${variant.parent ? ` from v:${variant.parent}` : " (original context)"}  lab:${variant.lab}${experiment ? `  ${experimentAddress(experiment.id)}` : ""}`,
 		...(experiment ? [`good: ${experiment.mandate.good}`] : []),
-		`what changed:${variant.changes.length ? "" : " nothing (the baseline)"}`,
+		`what changed:${variant.changes.length ? "" : " nothing (the original context)"}`,
 		...variant.changes.map((change) => `  ${change.file}  ${change.change}`),
 		// fixes#D9 (v1-X9): the change itself, capped, read by lab/ and handed in
 		...diff.map((line) => `    ${line}`),
@@ -474,6 +475,7 @@ function roundOf(
 		lab: round.lab,
 		variant: round.variant,
 		...(round.why ? { why: round.why } : {}),
+		...(round.edit ? { edit: round.edit } : {}),
 		...(round.baseline ? { baseline: true } : {}),
 		...(match ? { match } : {}),
 		round: round.round,

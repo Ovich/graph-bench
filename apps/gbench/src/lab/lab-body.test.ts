@@ -115,7 +115,9 @@ test("a filled tools.json is a key inserted, a fill only; files changed make the
 		"tools.json": JSON.stringify(tools),
 	};
 	const changes = fileChangesOf(recorded.files, files);
-	expect(changes).toEqual([{ file: "tools.json", change: "fill" }]);
+	expect(changes).toEqual([
+		{ file: "tools.json", change: "fill", edit: expect.any(String) },
+	]);
 	expect(onlyFills(recorded.files, files, changes)).toBe(true);
 	expect(snapshotOf(files)).not.toBe(snapshotOf(recorded.files));
 	const sent = splicedBody(recorded, bodyChangesOf(recorded, files));
@@ -190,6 +192,7 @@ test("a variant's context draws a block for a changed tools.json, never for para
 	expect(listed.sort(byFile)).toEqual(
 		fileChangesOf(recorded.files, files)
 			.filter((change) => change.file !== "params.json")
+			.map(({ file, change }) => ({ file, change }))
 			.sort(byFile),
 	);
 });
@@ -253,4 +256,17 @@ test("a block type the server sent never leaves the lab's folder: a plain word o
 	expect(() =>
 		readFiles(folder, { ...readIndex(folder), files: ["../x.json"] }),
 	).toThrow();
+});
+
+test("an added file is a change too, and two different additions are two edits", () => {
+	const parent = { "a.md": "one" };
+	const first = fileChangesOf(parent, { ...parent, "b.md": "two" });
+	const other = fileChangesOf(parent, { ...parent, "b.md": "three" });
+	expect(first).toEqual([
+		{ file: "b.md", change: "text", edit: expect.any(String) },
+	]);
+	expect(first[0]?.edit).not.toBe(other[0]?.edit);
+	expect(first[0]?.edit).toBe(
+		fileChangesOf(parent, { ...parent, "b.md": "two" })[0]?.edit,
+	);
 });

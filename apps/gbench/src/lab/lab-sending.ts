@@ -4,6 +4,7 @@
 import {
 	EXIT,
 	type ExitCode,
+	editOf,
 	type LabFileChange,
 	type MatchVerdict,
 	matchWordsOf,
@@ -175,6 +176,7 @@ export function gatedSendOf(
 	const baseline = plan.isNew
 		? !plan.parent && plan.name === lab.name && !lab.error
 		: stored.baseline === true;
+	const edit = plan.isNew ? editOf(plan.changes) : stored.edit;
 	// a variant never sent takes this send's why
 	const sentWith = (tries === 0 ? why?.trim() : undefined) || stored.why;
 	return {
@@ -182,6 +184,7 @@ export function gatedSendOf(
 		variant: plan.name,
 		kind: isFreeSend(plan, n, tries) ? "free" : "counted",
 		...(sentWith ? { why: sentWith } : {}),
+		...(edit ? { edit } : {}),
 		...(baseline ? { baseline } : {}),
 	};
 }
@@ -793,7 +796,7 @@ function filledHint(send: PreparedSend, sent: number): string[] {
 	);
 	return filled.length
 		? [
-				`hint: the baseline is the recorded call, so your ${filled.join(", ")} did not go: it is v:${left.name}, sent under an agreed experiment with: ${gbenchLine("resend", send.lab.name, "--why", "filled from the code")}`,
+				`hint: the original context is the recorded call, so your ${filled.join(", ")} did not go: it is v:${left.name}, sent under an agreed experiment with: ${gbenchLine("resend", send.lab.name, "--why", "filled from the code")}`,
 			]
 		: [];
 }
@@ -955,7 +958,7 @@ export async function sentLab(
 		const outcome = ended ? settled[index] : undefined;
 		const variant = context.records.variants.get(plan.name);
 		lines.push(
-			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (baseline)"}  round ${outcome?.round ?? "?"}  ${n} tries${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
+			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (original context)"}  round ${outcome?.round ?? "?"}  ${n} tries${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
 			...droppedStartLines(context, plan),
 			...plan.changes.map(
 				(change) => `  changed ${change.file}  ${change.change}`,

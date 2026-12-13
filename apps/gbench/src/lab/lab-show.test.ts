@@ -9,7 +9,7 @@ test("a failed call's first variant is from the failed call; a call's is the bas
 	expect(originWordsOf(variant, { error: "400" } as LabRecord)).toBe(
 		"  from the failed call",
 	);
-	expect(originWordsOf(variant, {} as LabRecord)).toBe("  baseline");
+	expect(originWordsOf(variant, {} as LabRecord)).toBe("  original context");
 	expect(
 		originWordsOf({ ...variant, parent: "refused" }, {
 			error: "400",

@@ -1,5 +1,5 @@
 // An idea opened: what the agent said of it and what it waits for, what it changed in the prompt, then each recorded
-// call it was tried on, one under the other, its replies beside the original prompt's. The original prompt opens the same
+// call it was tried on, one under the other, its replies beside the original context's. The original context opens the same
 // way, its calls folded to their figures. Nothing here moves to another idea: the table does. What it does choose is
 // which replies come first: the newest, the ones that did not pass a check, the tries that got none.
 import type {
@@ -44,6 +44,7 @@ export function IdeaPane(props: {
 }) {
 	const { row, experiment } = props;
 	const { idea } = row;
+	const spoken = idea ?? row.verdict;
 	// what the agent looked at first, as it looked at it; whole is one press away
 	const reads = [...new Set(row.lanes.flatMap((lane) => lane.reads))];
 	const [whole, setWhole] = useState(false);
@@ -60,12 +61,12 @@ export function IdeaPane(props: {
 			data-testid="opened-idea"
 			data-component="experiment-idea"
 		>
-			{idea && <Decision idea={idea} />}
+			{spoken && <Decision idea={spoken} />}
 			{idea && one && (
 				<section className="changed" data-component="experiment-change">
 					<h4>
 						Changed against{" "}
-						{one.parentIsOriginal ? "the original prompt" : `v:${one.parent}`}
+						{one.parentIsOriginal ? "the original context" : `v:${one.parent}`}
 						{row.lanes.length > 1 && <small>the same on each call</small>}
 					</h4>
 					<Change change={one} />
@@ -352,6 +353,11 @@ function CallSection(props: {
 							tokens.
 						</p>
 					)}
+					{lane.verdict?.standing && lane.verdict.standing !== "baseline" && (
+						<p className="f" data-testid="original-verdict">
+							<StandingChip idea={lane.verdict} /> {lane.verdict.found}
+						</p>
+					)}
 					{props.change && <Change change={props.change} />}
 					{words ? (
 						<Tally lane={lane} compared={idea !== undefined} />
@@ -366,7 +372,7 @@ function CallSection(props: {
 							/>
 							{idea && (
 								<Replies
-									title="Original prompt"
+									title="Original context"
 									tries={lane.original}
 									first={props.first}
 									find={props.find}
@@ -398,13 +404,11 @@ function CallSection(props: {
 								open the recorded call
 							</button>
 						)}
-						{idea && (
-							<RoundContext
-								lab={{ name: lane.lab }}
-								variant={lane.variant}
-								version={props.version}
-							/>
-						)}
+						<RoundContext
+							lab={{ name: lane.lab }}
+							variant={lane.variant}
+							version={props.version}
+						/>
 					</div>
 				</div>
 			)}
@@ -412,7 +416,7 @@ function CallSection(props: {
 	);
 }
 
-/** One-word replies: each answer, how often it came here and from the original prompt, both columns on one scale. */
+/** One-word replies: each answer, how often it came here and from the original context, both columns on one scale. */
 function Tally(props: { lane: CallLane; compared: boolean }) {
 	const own = new Map(tallyOf(props.lane.own));
 	const original = new Map(tallyOf(props.lane.original));
@@ -432,7 +436,7 @@ function Tally(props: { lane: CallLane; compared: boolean }) {
 				<tr>
 					<th>reply</th>
 					{props.compared && <th>this idea</th>}
-					<th>original prompt</th>
+					<th>original context</th>
 				</tr>
 			</thead>
 			<tbody>

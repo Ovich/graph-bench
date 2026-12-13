@@ -355,9 +355,9 @@ function ideaOf(
 	};
 }
 
-/** An experiment's ideas, newest first, its baselines as rows of their own. */
+/** An experiment's ideas, newest first. No original among them. */
 export const ideasOf = (detail: ExperimentDetail): ExperimentIdea[] =>
-	sentOf(detail, () => true);
+	sentOf(detail, (group) => !group.baseline);
 
 /** Each recorded call sent unchanged, with its verdict when it has one. */
 export const originalsOf = (detail: ExperimentDetail): ExperimentIdea[] =>
