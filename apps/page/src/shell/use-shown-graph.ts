@@ -28,9 +28,8 @@ export function useShownGraph(options: {
 	liveSeq: number;
 	tool: PageTool;
 	setTool: (tool: PageTool) => void;
-	show: (address: PageAddress) => void;
 }) {
-	const { place, liveSeq, tool, setTool, show } = options;
+	const { place, liveSeq, tool, setTool } = options;
 	const graphId = place?.graphId;
 	const shownGraph = options.graphs.find((graph) => graph.graph_id === graphId);
 	const server = graphId ? serverOf(options.lastState, graphId) : undefined;

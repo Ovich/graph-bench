@@ -10,8 +10,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
-// The components gate (one-design#D17, #D21): every name of the prototype's legend that the product builds (103: the
-// legend's 105 less `prototype-bar` and `components-legend`) is found by `[data-component="…"]` on the page, in the tool or
+// The components gate (one-design#D17, #D21): every name the redesigned page builds, and `PLACES` lists, is found by `[data-component="…"]` on the page, in the tool or
 // the variant that shows it. The page is the instance's, on the examples: the stand-in (STUB_PORT) and `examples/js-graph`
 // (JS_PORT) served here, the bench's own client pointed at the stand-in with the placeholder key. `mismatch` and
 // `interrupted` come from records seeded before the instance starts (D21). The visual comparison is P3's.
@@ -25,115 +24,104 @@ const stubUrl = `http://127.0.0.1:${STUB_PORT}`;
 const jsUrl = `http://localhost:${JS_PORT}`;
 const FIXTURE_GRAPH = "fixture_graph";
 
-/** The names each place of the page shows, as the legend groups them; the union is D13's 103. */
+/** The names each place of the page shows: the frame, then each tool, each state the walk reaches. */
 const PLACES = {
 	shell: [
-		"top-bar",
-		"instance-switcher",
-		"graph-switcher",
-		"tool-tabs",
-		"run-picker",
-		"address-bar",
+		"cell-overflow",
 		"sidebar-servers",
+		"instance-switcher",
+		"all-projects-link",
+		"record-toggle",
 		"experiments-nav",
 		"server-row",
+		"capture-status",
 		"graph-row",
 		"sources-status",
-		"capture-status",
-		"activity-bar",
+		"top-bar",
+		"graph-switcher",
+		"run-picker",
+		"tool-tabs",
 		"run-header",
+		"activity-bar",
+		"address-bar",
 	],
 	client: [
-		"client-tool",
-		"client-header",
 		"client-bar",
-		"kind-chips",
-		"client-in",
+		"client-facts",
+		"run-strip",
 		"client-out",
-		"client-output",
 		"client-row",
-		"json-viewer",
-		"json-toolbar",
 	],
 	mismatch: ["mismatch-row"],
 	state: [
 		"state-bar",
-		"state-snapshot",
-		"state-changes",
-		"channel-index",
-		"channel-mini-index",
+		"state-facts",
+		"state-channels",
+		"state-channel-row",
+		"state-step",
+		"state-channel",
 		"channel-diff",
-		"run-steps",
-		"thread-timeline",
 		"channel-log",
+		"inspector",
+		"inspector-head",
 	],
 	fromClient: ["from-client"],
 	calls: [
-		"calls-trace",
-		"calls-header",
 		"calls-bar",
+		"calls-facts",
+		"kind-chips",
+		"cache-node-filter",
+		"capture-off",
+		"key",
+		"calls-trace",
 		"call-row",
 		"call-view",
-		"call-request",
-		"call-reply",
-		"reply-footer",
 		"call-model",
 		"call-parameters",
-		"call-block",
+		"call-request",
 		"call-context",
+		"call-block",
+		"call-reply",
+		"json-viewer",
+		"json-toolbar",
 	],
 	graph: [
-		"graph-header",
 		"graph-bar",
+		"graph-facts",
 		"graph-tool",
 		"graph-canvas",
 		"zoom-controls",
 		"minimap",
-		"graph-timeline",
 		"graph-playback",
+		"graph-timeline",
 	],
-	cost: ["cost-header", "cost-bar", "cost-stats"],
+	cost: ["cost-bar", "cost-facts", "cost-kinds", "call-cost"],
 	cache: [
-		"cache-header",
 		"cache-bar",
-		"cache-tool",
-		"cache-stats",
-		"cache-node-filter",
+		"cache-facts",
 		"cache-chart",
 		"cache-prompt-bar",
 		"cache-phase-bar",
-		"cache-view-toggle",
+		"call-cache",
 	],
 	experiments: [
-		"experiments-header",
-		"experiments-bar",
-		"experiments-tool",
 		"experiment-head",
-		"pause-toggle",
 		"experiment-picker",
-		"experiment-budget",
 		"experiment-state",
 		"experiment-mandate",
-		"experiment-steps",
-		"experiment-overview-link",
+		"experiment-rubric",
+		"pause-toggle",
+		"experiments-bar",
+		"experiments-facts",
+		"experiment-ideas",
 		"experiment-idea-row",
 		"experiment-verdict-chip",
-		"experiment-overview",
-		"experiment-overview-entry",
-		"experiment-steering",
 		"experiment-idea",
-		"experiment-self-judged",
-		"experiment-rubric",
-		"experiment-cases",
-		"experiment-check-counts",
-		"experiment-asked",
 		"experiment-decision",
+		"experiment-self-judged",
+		"experiment-change",
+		"experiment-call",
 		"experiment-peers",
-		"lab-mode",
-		"lab-rounds",
-		"lab-round-call",
-		"lab-round-parent",
-		"lab-round-context",
 	],
 	noGraph: ["no-graph-yet", "start-command"],
 	emptyState: ["empty-state"],
@@ -144,7 +132,6 @@ const PLACES = {
 } as const;
 
 type Place = keyof typeof PLACES;
-const D13_COUNT = 103;
 
 const processes: ChildProcess[] = [];
 const environmentOf = (scratch: string) => ({
@@ -248,6 +235,14 @@ async function seen(page: Page, place: Place) {
 	);
 }
 const namesOf = async (page: Page) => new Set(await namesOn(page));
+
+/** The pane beside the list shows a row: it is opened already, or the first row of `rows` opens it. */
+async function openedPane(page: Page, rows: string) {
+	await page.waitForTimeout(500);
+	if (!(await page.getByTestId("inspector").isVisible()))
+		await page.locator(rows).first().click();
+	await expect(page.getByTestId("inspector")).toBeVisible();
+}
 
 /** Opens an address with the address bar's field (a tool with a filter takes `/` for itself), until the address bar says it (the page may still be reading when the key is pressed). */
 async function goTo(page: Page, address: string) {
@@ -422,6 +417,11 @@ test("the shell and the tools carry every named component", async ({
 	await page.goto(linkOf());
 	await page.getByTestId("sidebar-graph-agent_js").click();
 	await goTo(page, "agent_js/ok");
+	// the run header's figures open the run's details
+	await page.getByTestId("run-details-button").click();
+	await expect(page.locator('[data-component="run-header"]')).toBeVisible();
+	await seen(page, "shell");
+	await page.getByTestId("run-details-button").click();
 	for (const tool of ["state", "calls", "graph", "cost", "cache"] as const) {
 		await page.getByTestId(`tool-tab-${tool}`).click();
 		await expect(page.getByTestId(`tool-tab-${tool}`)).toHaveAttribute(
@@ -431,7 +431,7 @@ test("the shell and the tools carry every named component", async ({
 		await page.waitForTimeout(800);
 		if (tool === "graph")
 			for (let zoomed = 0; zoomed < 6; zoomed++)
-				await page.getByTestId("zoom-in").click();
+				await page.getByRole("button", { name: "zoom in" }).click();
 		if (tool === "calls") {
 			await page.locator('[data-component="call-row"]').first().click();
 			await expect(page.locator('[data-component="call-view"]')).toBeVisible();
@@ -447,10 +447,8 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("tool-tab-state").click();
 	await page.waitForTimeout(800);
 	await seen(page, "state");
-	await page.getByRole("tab", { name: "changes" }).click();
-	await page.waitForTimeout(500);
 	await page
-		.locator('[data-component="channel-index"] [data-row]')
+		.locator('[data-component="state-channels"] [data-row]')
 		.first()
 		.click();
 	await page.waitForTimeout(500);
@@ -478,6 +476,7 @@ test("the shell and the tools carry every named component", async ({
 	).toBeVisible();
 	await seen(page, "runFailed");
 	await goTo(page, `${FIXTURE_GRAPH}/waiting`);
+	await page.getByTestId("run-details-button").click();
 	await expect(page.locator('[data-component="interrupt-pill"]')).toBeVisible();
 	await seen(page, "interrupted");
 	await page.getByTestId("sidebar-graph-nested_js").click();
@@ -486,21 +485,17 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
 	await page.getByTestId("experiments-entry").click();
-	await expect(page.getByTestId("experiment-overview")).toBeVisible();
+	await expect(page.getByTestId("ideas-table")).toBeVisible();
 	await seen(page, "experiments");
-	await page.getByTestId("overview-entry").first().click();
-	await expect(page.getByTestId("opened-idea")).toBeVisible();
+	// the page opens on the idea that waits for the person; one that is not open is opened by its row
+	await openedPane(page, '[data-component="experiment-idea-row"]');
 	await seen(page, "experiments");
-	// A lab outside any experiment: its rounds, a round's context in its modes.
+	// A lab outside any experiment: the same table and pane.
 	await page.getByTestId("experiment-picker").click();
 	await page.getByRole("button", { name: "cold", exact: true }).click();
-	await page.getByTestId("round-row").first().click();
-	await page
-		.getByTestId("round-context")
-		.first()
-		.locator("summary")
-		.first()
-		.click();
+	await expect(page.getByTestId("lab-head")).toBeVisible();
+	await seen(page, "experiments");
+	await openedPane(page, "[data-row]");
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 });
@@ -543,9 +538,9 @@ test("a server that stops is said by its banner", async ({ page }) => {
 	await seen(page, "serverDown");
 });
 
-test("every name of D13 was found in its place", () => {
+test("every name of the page was found in its place", () => {
 	const wanted = Object.values(PLACES).flat();
-	expect(new Set(wanted).size).toBe(D13_COUNT);
+	expect(new Set(wanted).size).toBe(wanted.length);
 	const missing = (Object.keys(PLACES) as Place[]).flatMap((place) =>
 		PLACES[place]
 			.filter((name) => !found.get(place)?.has(name))

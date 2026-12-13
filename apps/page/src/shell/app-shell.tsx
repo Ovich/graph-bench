@@ -71,7 +71,6 @@ export function AppShell() {
 		liveSeq,
 		tool,
 		setTool,
-		show,
 	});
 	const openLab = (lab: string) => show({ lab });
 	/** A place named from elsewhere: one with a call opens on Calls, unless a page that lists calls is shown. */

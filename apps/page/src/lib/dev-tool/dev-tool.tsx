@@ -1,6 +1,5 @@
-// The dev-tool frame of Client, State, Calls, Graph, Cost, Cache and Experiments (one-design#D1, prototype §10): an optional
-// title line with the CLI equivalent, one bar (the lead, the address and counts, the one `/` filter, the keys), and the
-// tool's rows under it; the keys move over its `[data-row]` rows, `c` copies a row's address, `y` its value.
+// The bar and keys of a ToolPage (one-design#D1): the page's facts, the one `/` filter, and the keys over its
+// `[data-row]` rows; `c` copies a row's address, `y` its value.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { copyText } from "../json-viewer";
 import { isTextField } from "../text-field";
@@ -28,8 +27,6 @@ function isFocusElsewhere(tool: HTMLElement | null): boolean {
 export function DevTool(props: {
 	/** The tool's name in the product: `graph`, `cost`: `<name>-bar` and `<name>-facts` are its components. */
 	name: string;
-	/** Before the address in the bar: State's mode switch. */
-	lead?: ReactNode;
 	/** The page's opening line: its facts, each once. */
 	facts: ReactNode;
 	/** Something is opened beside the rows: the keys then open the row they move to. */
@@ -37,8 +34,6 @@ export function DevTool(props: {
 	placeholder: string;
 	/** After the address: the node chips of Cache. */
 	extra?: ReactNode;
-	/** Escape closes this first (a drawer); true when it did. */
-	onEscape?: () => boolean;
 	className?: string;
 	testId?: string;
 	children: (filter: string) => ReactNode;
@@ -101,7 +96,6 @@ export function DevTool(props: {
 		const target = event.target as HTMLElement;
 		const inField = target.matches("input, select, textarea");
 		if (event.key === "Escape") {
-			if (props.onEscape?.()) return;
 			if (inField && target === filterField.current) {
 				setFilter("");
 				target.blur();
@@ -163,7 +157,6 @@ export function DevTool(props: {
 				data-component={`${props.name}-bar`}
 				data-testid={`${props.name}-bar`}
 			>
-				{props.lead}
 				<div className="facts" data-component={`${props.name}-facts`}>
 					{props.facts}
 				</div>

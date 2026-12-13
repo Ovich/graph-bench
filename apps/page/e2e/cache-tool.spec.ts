@@ -49,8 +49,10 @@ test("research_js run twice: the first names its double write, the second's call
 			timeout: 15_000,
 		});
 		await expect(
-			page.locator('[data-outcome="double write"] [data-testid="prompt-bar"]'),
-		).toHaveAttribute("title", /double write with/);
+			page.locator(
+				'[data-testid="cache-call"][data-outcome="double write"] .remark',
+			),
+		).toContainText("double write with");
 		await expect(
 			page.locator('[data-testid="cache-call"][data-outcome="double write"]'),
 		).toHaveCount(1);
@@ -61,22 +63,24 @@ test("research_js run twice: the first names its double write, the second's call
 		).toHaveCount(4, { timeout: 15_000 });
 		await expect(page.getByTestId("cache-read")).not.toHaveText("0%");
 
-		// A row opens its data in the json-viewer; its number opens the call itself under it.
+		// A row opens its call in the pane beside the list.
 		const row = (number: string) =>
 			page.locator(`[data-testid="cache-call"][data-call="${number}"]`);
 		await row("0001").click();
 		await expect(row("0001")).toHaveAttribute("aria-expanded", "true");
-		await row("0001").getByRole("button", { name: "0001" }).click();
+		await expect(page.getByTestId("inspector")).toBeVisible();
 		await expect(page.getByTestId("call-view")).toBeVisible();
 
-		// By the keyboard (one-design#D1): the arrows move over the rows, Enter opens one, Escape closes it.
+		// By the keyboard (one-design#D1): with a call open, the arrows open the one before or after it, Escape closes it.
 		await row("0001").focus();
 		await page.keyboard.press("ArrowDown");
 		await expect(row("0002")).toBeFocused();
-		await page.keyboard.press("Enter");
 		await expect(row("0002")).toHaveAttribute("aria-expanded", "true");
 		await page.keyboard.press("ArrowUp");
 		await expect(row("0001")).toBeFocused();
+		await expect(row("0001")).toHaveAttribute("aria-expanded", "true");
+		await page.keyboard.press("Escape");
+		await expect(row("0001")).toHaveAttribute("aria-expanded", "false");
 	} finally {
 		gbench("--stop");
 	}

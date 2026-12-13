@@ -1,9 +1,5 @@
 // A graph's screen (see-graph#D27, calls#D22): its state banner, its run's failure and summary, and the tool chosen.
-import {
-	type GraphServingState,
-	isAppServer,
-	isModelCall,
-} from "@graph-bench/contracts";
+import { type GraphServingState, isAppServer } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import type { FromClient } from "../attention";
 import { CacheTool } from "../cache";

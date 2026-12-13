@@ -216,9 +216,7 @@
 	max-height: 520px;
 	overflow: auto;
 }
-.replyf {
-	margin: 8px 0 0;
-}
+
 /* capture-hook#D8: the tools' definitions and what the hook saw of the exchange. */
 .tooldefs {
 	margin: 4px 0 8px;

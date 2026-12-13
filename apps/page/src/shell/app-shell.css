@@ -500,13 +500,7 @@
 	text-underline-offset: 3px;
 	cursor: pointer;
 }
-.empty2 .cmd {
-	display: block;
-	margin-top: 4px;
-	font: var(--t2) var(--mono);
-	color: var(--mute);
-	overflow-wrap: break-word;
-}
+
 .empty {
 	box-sizing: border-box;
 	max-width: 420px;
