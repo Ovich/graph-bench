@@ -78,6 +78,10 @@ export function useShownGraph(options: {
 	// The run is shown but its rows are not read yet: the table's header, no rows (experience-fixes#D13).
 	const callsReading = shownRun !== undefined && !calls.rowsRead;
 	return {
+		/** A place restored (Back, a typed address) names its tool: the graph's own default does not replace it. */
+		keepTool: (graph: string) => {
+			toolChosenFor.current = graph;
+		},
 		shownGraph,
 		serverUrl,
 		serverCapture: graphId

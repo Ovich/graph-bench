@@ -381,3 +381,135 @@ test("a fresh page lands on the newest act, an experiment, however late Activity
 		gbench("--stop");
 	}
 });
+
+test("an experiment's address holds no tool; an address typed over another is read as at load, with Back after each", async ({
+	page,
+}) => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-typed-"));
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: home,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: home,
+				USERPROFILE: home,
+				GBENCH_NO_HUB: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	const hashPlace = () =>
+		page.evaluate(() =>
+			location.hash
+				? JSON.parse(decodeURIComponent(location.hash.slice(1)))
+				: undefined,
+		);
+	const type = (place: object) =>
+		page.evaluate((key) => {
+			location.hash = encodeURIComponent(key);
+		}, JSON.stringify(place));
+	const experiment = { address: { lab: "", experiment: "exp:1" } };
+	const run = {
+		address: { graphId: GRAPH, run: "r2" },
+		tool: "calls",
+	};
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await standInForTheReadApi(page, [experimentAct]);
+		await page.goto(opened.data.url);
+		// an experiment's address names no tool, whichever one was shown before it
+		await expect.poll(hashPlace).toEqual(experiment);
+
+		// a run typed over the experiment: the run, on its tool; Back is the experiment
+		await type(run);
+		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
+		await expect(page.getByTestId("tool-tab-calls")).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await page.goBack();
+		await expect.poll(hashPlace).toEqual(experiment);
+		await expect(page.getByTestId("address-bar")).not.toContainText(
+			`${GRAPH}/r2`,
+		);
+
+		// the experiment typed over the run, with no tool kept beside it; Back is the run again
+		await type(run);
+		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
+		await type(experiment);
+		await expect(page.getByTestId("address-bar")).not.toContainText(
+			`${GRAPH}/r2`,
+		);
+		await expect.poll(hashPlace).toEqual(experiment);
+		await page.goBack();
+		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
+		await expect.poll(hashPlace).toEqual(run);
+	} finally {
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+		gbench("--stop");
+	}
+});
+
+test("a tool's row has nothing to open: no pointer, no hover, a click opens nothing; the arrows pass it", async ({
+	page,
+}) => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-toolrow-"));
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: home,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: home,
+				USERPROFILE: home,
+				GBENCH_NO_HUB: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await standInForTheReadApi(page);
+		const [first, second, third] = rowsOf("r2", 3, "newer_node") as [
+			CallRow,
+			CallRow,
+			CallRow,
+		];
+		const tool: CallRow = {
+			...second,
+			seq: 2,
+			kind: "tool",
+			number: null,
+			address: undefined,
+			model: undefined,
+			name: "word_count",
+		};
+		await page.route(`**/api/runs/${GRAPH}/r2/calls`, (route) =>
+			route.fulfill({ json: [first, tool, { ...third, seq: 3 }] }),
+		);
+		await page.goto(opened.data.url);
+		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
+		await page.getByTestId("tool-tab-calls").click();
+		const toolRow = page.locator('[data-testid="call-row"][data-kind="tool"]');
+		await expect(toolRow).toHaveCount(1);
+		await toolRow.hover();
+		await expect(toolRow).toHaveCSS("cursor", "default");
+		await expect(toolRow).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+		await toolRow.click();
+		await expect(page.getByTestId("call-view")).toHaveCount(0);
+		// the arrows still pass it
+		await page.locator('[data-call="0001"]').focus();
+		await page.keyboard.press("ArrowDown");
+		await expect(toolRow).toBeFocused();
+		await page.keyboard.press("ArrowDown");
+		await expect(page.locator('[data-call="0003"]')).toBeFocused();
+	} finally {
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+		gbench("--stop");
+	}
+});

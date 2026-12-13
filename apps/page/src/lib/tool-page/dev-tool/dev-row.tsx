@@ -1,5 +1,5 @@
-// One row a dev-tool's keys move over (graph-bench-large-state US5, one-design#D1): focusable, Enter opens it, its address and
-// value copied by `c` and `y` (dev-tool.tsx), clicks on its own buttons left to them.
+// One row a dev-tool's keys move over (graph-bench-large-state US5, one-design#D1): focusable, Enter opens it when it
+// opens anything, its address and value copied by `c` and `y` (dev-tool.tsx), clicks on its own buttons left to them.
 import type { CSSProperties, ReactNode } from "react";
 
 export function DevRow(props: {
@@ -15,7 +15,8 @@ export function DevRow(props: {
 	testId?: string;
 	/** More attributes on the row (`data-testid`, a `data-*` the page's tests read). */
 	attributes?: Record<string, string | undefined>;
-	onOpen: () => void;
+	/** Absent for a row with nothing to open: a click or Enter does nothing. */
+	onOpen?: () => void;
 	children: ReactNode;
 }) {
 	return (
@@ -40,13 +41,13 @@ export function DevRow(props: {
 			aria-expanded={props.expanded}
 			onClick={(event) => {
 				if ((event.target as HTMLElement).closest("button, select")) return;
-				props.onOpen();
+				props.onOpen?.();
 			}}
 			onKeyDown={(event) => {
 				if (event.key !== "Enter" || event.target !== event.currentTarget)
 					return;
 				event.preventDefault();
-				props.onOpen();
+				props.onOpen?.();
 			}}
 		>
 			{props.children}

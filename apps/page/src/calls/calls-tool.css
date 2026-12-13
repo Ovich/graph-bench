@@ -50,6 +50,9 @@
 .calls-row.tool {
 	cursor: default;
 }
+.calls-row.tool:hover {
+	background: none;
+}
 .calls-row.tool .namecell code {
 	font-weight: 400;
 	color: var(--mute);

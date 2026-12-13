@@ -1,27 +1,32 @@
-// What one browser history entry holds, and the URL's hash says: the page's place and its tool (call-labs#D36).
-// A reload reads it back, so the screen lands where the hash says (experience-fixes#D16, v2-F14).
-import type { PageAddress } from "../attention";
-import { keyAtLoad } from "../lib/browser-history";
+// What one browser history entry holds, and the URL's hash says: the page's place and, off the Experiments screen, its
+// tool (call-labs#D36). A reload, Back or a typed address reads it back, so the screen lands where the hash says
+// (experience-fixes#D16, v2-F14).
+import { isLabPlace, type PageAddress } from "../attention";
 import { PAGE_TOOLS, type PageTool } from "./page-tools";
 
 export interface HistoryPlace {
 	address?: PageAddress;
-	tool: PageTool;
+	/** Absent on the Experiments screen, which has no tool: the address keeps no stale one. */
+	tool?: PageTool;
 }
+
+/** A lab's place names no tool. */
+export const historyPlaceOf = (
+	address: PageAddress | undefined,
+	tool: PageTool,
+): HistoryPlace =>
+	address && isLabPlace(address) ? { address } : { address, tool };
 
 export const historyKeyOf: (place: HistoryPlace) => string = JSON.stringify;
 
-/** The place the URL's hash names as the page loads; `undefined` without one, or with one the page never wrote. */
-export function historyPlaceAtLoad(): HistoryPlace | undefined {
-	const key = keyAtLoad();
-	if (key === undefined) return undefined;
+/** The place a hash key names; `undefined` for one the page never wrote. */
+export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	try {
 		const read = JSON.parse(key) as Partial<HistoryPlace>;
+		const address = isPageAddress(read.address) ? read.address : undefined;
+		if (address && isLabPlace(address)) return { address };
 		const tool = PAGE_TOOLS.find((each) => each.tool === read.tool)?.tool;
-		if (!tool) return undefined;
-		return isPageAddress(read.address)
-			? { address: read.address, tool }
-			: { tool };
+		return tool ? (address ? { address, tool } : { tool }) : undefined;
 	} catch {
 		return undefined;
 	}

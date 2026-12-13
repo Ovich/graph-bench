@@ -607,7 +607,7 @@ function CallsRow(props: {
 				"data-from": each.fromMs?.toString(),
 				"data-to": each.toMs?.toString(),
 			}}
-			onOpen={props.onToggle}
+			onOpen={model ? props.onToggle : undefined}
 		>
 			<span className="calls-n">{row.number ?? ""}</span>
 			<NameCell

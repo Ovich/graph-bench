@@ -13,7 +13,7 @@ import {
 	useExperimentList,
 } from "../experiment";
 import { labScreenAddressOf } from "../lab";
-import { useBrowserHistory } from "../lib/browser-history";
+import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
 import {
 	type GraphOpened,
@@ -30,7 +30,8 @@ import { GraphScreen } from "./graph-screen";
 import {
 	type HistoryPlace,
 	historyKeyOf,
-	historyPlaceAtLoad,
+	historyPlaceOf,
+	historyPlaceOfKey,
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingGraphOf } from "./landing-graph";
@@ -53,7 +54,10 @@ export function AppShell() {
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
 	const landingGraph = landingGraphOf(lastState?.servers ?? []);
-	const [placeAtLoad] = useState(historyPlaceAtLoad);
+	const [placeAtLoad] = useState(() => {
+		const key = keyInAddress();
+		return key === undefined ? undefined : historyPlaceOfKey(key);
+	});
 	const { page, rows, show, restore } = usePageAttention(
 		liveSeq,
 		landingGraph,
@@ -95,12 +99,16 @@ export function AppShell() {
 	const opened = useOpenedPlace();
 	// Back and Forward move through the person's moves (D36).
 	useBrowserHistory<HistoryPlace>(
-		{ address: page.shown, tool },
+		historyPlaceOf(page.shown, tool),
 		historyKeyOf,
-		true,
+		historyPlaceOfKey,
 		(place) => {
-			if (place.address) restore(place.address);
-			setTool(place.tool);
+			if (place.address) {
+				if (!isLabPlace(place.address) && place.tool)
+					shown.keepTool(place.address.graphId);
+				restore(place.address);
+			}
+			if (place.tool) setTool(place.tool);
 		},
 	);
 	const shownAddress = labPlace
