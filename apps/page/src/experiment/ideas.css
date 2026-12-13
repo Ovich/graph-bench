@@ -304,6 +304,20 @@
 	font: var(--t2) var(--sans);
 	color: var(--faint);
 }
+.chk-fig.named {
+	display: flex;
+	align-items: baseline;
+	min-width: 0;
+}
+.chk-fig.named .chk-by {
+	flex: none;
+}
+/* with the grader named, the original's figure gives way before the name does */
+.chk-fig.named .chk-from {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 .chk-fig button {
 	padding: 0;
 	border: 0;

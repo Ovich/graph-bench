@@ -34,7 +34,10 @@ export function CheckFigures(props: {
 	);
 	return (
 		<span className="chk">
-			<span className="chk-fig" title={count[2]}>
+			<span
+				className={count[2] ? "chk-fig named" : "chk-fig"}
+				title={count[2] && `the marks of ${count[2].by}; ${count[2].others}`}
+			>
 				{props.onFailed && failed > 0 ? (
 					<button
 						type="button"
@@ -46,8 +49,9 @@ export function CheckFigures(props: {
 				) : (
 					<span>{figures}</span>
 				)}
+				{count[2] && <small className="chk-by">by {count[2].by}</small>}
 				{original?.[1] ? (
-					<small>
+					<small className="chk-from">
 						from {original[0]}/{original[1]}
 					</small>
 				) : null}

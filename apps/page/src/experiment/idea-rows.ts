@@ -15,7 +15,11 @@ import type { VariantChange } from "./changes";
 import { ideaTitleOf } from "./idea-parts";
 
 /** Passed, of how many graded; with several graders on the check, whose marks these are and what the others counted. */
-export type Count = [pass: number, graded: number, graders?: string];
+export type Count = [
+	pass: number,
+	graded: number,
+	graders?: { by: string; others: string },
+];
 
 /** One recorded call an idea was tried on: its tries, and the original context's on that call. */
 export interface CallLane {
@@ -115,7 +119,12 @@ function countsOf(
 				? [
 						shown.pass,
 						shown.graded,
-						`the marks of ${shown.by}; ${others.map((each) => `${each.by} ${each.pass}/${each.graded}`).join(", ")}`,
+						{
+							by: shown.by,
+							others: others
+								.map((each) => `${each.by} ${each.pass}/${each.graded}`)
+								.join(", "),
+						},
 					]
 				: [shown.pass, shown.graded],
 		);

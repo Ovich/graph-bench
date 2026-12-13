@@ -61,7 +61,7 @@ test("two graders who disagree: the row counts one grader's marks, names it, and
 	expect(row?.counts.get("passed")).toEqual([
 		1,
 		1,
-		"the marks of judge-a; judge-b 0/1",
+		{ by: "judge-a", others: "judge-b 0/1" },
 	]);
 	// judge-a's, not judge-b's, who graded the original once
 	expect(row?.originalCounts.get("passed")?.slice(0, 2)).toEqual([1, 2]);
