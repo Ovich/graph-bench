@@ -77,6 +77,20 @@ export function AppShell() {
 		setTool,
 	});
 	const openLab = (lab: string) => show({ lab });
+	// the shown graph's runs, when the list read holds all of them (it is the newest few): a typed run missing from it does not exist
+	const shownRunCount = graphs.find(
+		(graph) => graph.graph_id === graphPlace?.graphId,
+	)?.runCount;
+	const runsHeldWhole =
+		graphPlace &&
+		shown.view.runsRead &&
+		shownRunCount !== undefined &&
+		shown.view.runs.length >= shownRunCount
+			? {
+					graphId: graphPlace.graphId,
+					names: shown.view.runs.map((run) => run.name),
+				}
+			: undefined;
 	/** A place named from elsewhere: one with a call opens on Calls, unless a page that lists calls is shown. */
 	const goTo = (place: PageAddress) => {
 		show(place);
@@ -290,6 +304,10 @@ export function AppShell() {
 							projectName={projectName}
 							graphIds={graphs.map((graph) => graph.graph_id)}
 							experiments={experiments.experiments}
+							held={{
+								labsOutside: experiments.labsOutside,
+								shownRuns: runsHeldWhole,
+							}}
 							onGo={goTo}
 							onClose={opened.close}
 						/>

@@ -6,7 +6,7 @@ import type {
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
-import { addressFrom } from "./page-address";
+import { addressFrom, type HeldPlaces } from "./page-address";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
@@ -95,6 +95,7 @@ export function AddressField(props: {
 	projectName: string;
 	graphIds: string[];
 	experiments: ExperimentSummary[];
+	held: HeldPlaces;
 	onGo: (address: PageAddress) => void;
 	onClose: () => void;
 }) {
@@ -123,6 +124,7 @@ export function AddressField(props: {
 						props.projectName,
 						props.graphIds,
 						props.experiments,
+						props.held,
 					);
 					if ("problem" in reading) return setProblem(reading.problem);
 					props.onGo(reading.goTo);

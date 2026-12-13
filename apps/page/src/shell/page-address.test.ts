@@ -35,11 +35,47 @@ test("an experiment that is not there is said, and so is none at all", () => {
 test("a variant of a lab sent in an experiment opens that experiment, else the lab", () => {
 	expect(go("v:w-2")).toEqual({ goTo: { lab: "", experiment: "exp:2" } });
 	expect(go("lab:a")).toEqual({ goTo: { lab: "", experiment: "exp:1" } });
-	expect(go("v:z-1")).toEqual({ goTo: { lab: "z" } });
+	expect(
+		addressFrom("v:z-1", "proj", ["agent"], experiments, {
+			labsOutside: ["z"],
+		}),
+	).toEqual({ goTo: { lab: "z" } });
 });
 
 test("a graph's address reads as before", () => {
 	expect(go("agent/run1")).toEqual({
 		goTo: { graphId: "agent", run: "run1" },
 	});
+});
+
+test("a lab the project does not have is said, a lab outside experiments opens", () => {
+	const held = { labsOutside: ["solo"] };
+	expect(addressFrom("v:nope", "proj", ["agent"], experiments, held)).toEqual({
+		problem: "no lab nope in this project",
+	});
+	expect(addressFrom("lab:solo", "proj", ["agent"], experiments, held)).toEqual(
+		{
+			goTo: { lab: "solo" },
+		},
+	);
+	expect(addressFrom("v:w-2", "proj", ["agent"], experiments, held)).toEqual({
+		goTo: { lab: "", experiment: "exp:2" },
+	});
+});
+
+test("a run the shown graph does not have is said; its runs, and another graph's, open", () => {
+	const held = {
+		labsOutside: [],
+		shownRuns: { graphId: "agent", names: ["run1", "run2"] },
+	};
+	const open = (typed: string) =>
+		addressFrom(typed, "proj", ["agent", "other"], experiments, held);
+	expect(open("agent/nope")).toEqual({ problem: "no run nope in agent" });
+	expect(open("agent/run2")).toEqual({
+		goTo: { graphId: "agent", run: "run2" },
+	});
+	expect(open("other/nope")).toEqual({
+		goTo: { graphId: "other", run: "nope" },
+	});
+	expect(open("agent")).toEqual({ goTo: { graphId: "agent" } });
 });

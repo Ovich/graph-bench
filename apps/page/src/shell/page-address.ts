@@ -5,11 +5,18 @@ import { labOfTyped } from "../lab";
 
 type AddressReading = { goTo: PageAddress } | { problem: string };
 
+/** What the page holds to tell an address that opens nothing: the labs outside experiments, and the shown graph's runs when it has read them all. */
+export interface HeldPlaces {
+	labsOutside: string[];
+	shownRuns?: { graphId: string; names: string[] };
+}
+
 export function addressFrom(
 	typed: string,
 	projectName: string,
 	graphIds: string[],
 	experiments: ExperimentSummary[],
+	held: HeldPlaces = { labsOutside: [] },
 ): AddressReading {
 	const parts = typed
 		.trim()
@@ -22,6 +29,10 @@ export function addressFrom(
 	const lab = labOfTyped(typed);
 	if (lab !== undefined) {
 		const sentIn = experiments.find((each) => each.labs.includes(lab));
+		if (!sentIn && !held.labsOutside.includes(lab))
+			return {
+				problem: `no lab ${lab} in this project`,
+			};
 		return { goTo: sentIn ? { lab: "", experiment: sentIn.id } : { lab } };
 	}
 	const [graphId, run, call, ...rest] = parts;
@@ -34,6 +45,12 @@ export function addressFrom(
 		return {
 			problem: `${typed.trim()}: an address is <graph_id>/<run>/<call>, a call as 0001`,
 		};
+	if (
+		run &&
+		held.shownRuns?.graphId === graphId &&
+		!held.shownRuns.names.includes(run)
+	)
+		return { problem: `no run ${run} in ${graphId}` };
 	if (call && run) return { goTo: { graphId, run, call } };
 	return { goTo: run ? { graphId, run } : { graphId } };
 }
