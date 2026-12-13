@@ -7,6 +7,7 @@ import type {
 	ExperimentRound,
 	ExperimentVerdict,
 	InvolveMode,
+	LabFileChange,
 	Mandate,
 	MatchVerdict,
 	RoundGrades,
@@ -19,6 +20,8 @@ export interface IdeaRound {
 	variant: string;
 	/** Absent for none, and for the `why` a re-import writes by itself. */
 	why?: string;
+	/** `editOf` its variant's changes. */
+	edit?: string;
 	/** A lab's recorded call, sent unchanged: it never opens or joins an idea, whatever its `why`. */
 	baseline?: boolean;
 	kind: TryKind;
@@ -34,13 +37,22 @@ export interface IdeaGroup<Round extends IdeaRound = IdeaRound> {
 	verdict?: ExperimentVerdict;
 }
 
-/** Two sends are one idea when their keys are equal: the same `why`, trimmed; with none, the variant alone. */
+/** A variant's changes as one key, for the rounds and for the gate alike; undefined with no change, or when one has no `edit`. */
+export function editOf(changes: LabFileChange[]): string | undefined {
+	const edits = changes.flatMap((change) => change.edit ?? []).sort();
+	return edits.length > 0 && edits.length === changes.length
+		? edits.join(" ")
+		: undefined;
+}
+
+/** What two sends share when they are one idea: their `why`; with none, their edit; with neither known, the variant alone. */
 export function ideaKeyOf(
-	send: Pick<IdeaRound, "variant" | "why" | "baseline">,
+	send: Pick<IdeaRound, "variant" | "why" | "baseline" | "edit">,
 ): string {
 	if (send.baseline) return `baseline:${send.variant}`;
 	const why = send.why?.trim();
-	return why ? `why:${why}` : `v:${send.variant}`;
+	if (why) return `why:${why}`;
+	return send.edit ? `edit:${send.edit}` : `v:${send.variant}`;
 }
 
 export interface PersonAnswer {
@@ -344,7 +356,17 @@ function ideaOf(
 }
 
 /** An experiment's ideas, newest first, its baselines as rows of their own. */
-export function ideasOf(detail: ExperimentDetail): ExperimentIdea[] {
+export const ideasOf = (detail: ExperimentDetail): ExperimentIdea[] =>
+	sentOf(detail, () => true);
+
+/** Each recorded call sent unchanged, with its verdict when it has one. */
+export const originalsOf = (detail: ExperimentDetail): ExperimentIdea[] =>
+	sentOf(detail, (group) => group.baseline);
+
+function sentOf(
+	detail: ExperimentDetail,
+	wanted: (group: IdeaGroup<ExperimentRound>) => boolean,
+): ExperimentIdea[] {
 	const rounds = detail.calls
 		.flatMap((call) => call.rounds)
 		.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
@@ -357,6 +379,7 @@ export function ideasOf(detail: ExperimentDetail): ExperimentIdea[] {
 		detail.ended,
 	);
 	return groups
+		.filter(wanted)
 		.map((group) => ideaOf(detail, group, facts))
 		.reverse()
 		.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));

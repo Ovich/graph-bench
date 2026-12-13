@@ -11,6 +11,7 @@ import { rootStepsOf, writeSpotOf } from "./state-rows";
 const stepOf = (over: Partial<StateViewStep>): StateViewStep => ({
 	address: "g/r/state@0",
 	step: 0,
+	rootStep: 0,
 	namespace: "",
 	source: "loop",
 	nodes: [],

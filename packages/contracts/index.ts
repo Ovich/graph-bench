@@ -255,6 +255,8 @@ export interface RunListing {
 	calls: number;
 	/** run-node#1247: the node a `run --node` started at. */
 	startedAtNode?: string;
+	/** Its own question, recorded only when the run ended on one. */
+	interrupt?: RunInterrupt;
 }
 
 export interface LanggraphConfigState {
@@ -327,6 +329,18 @@ export type RunStatus =
 	/** Its recording stopped while it ran (recording#D4): what came after is not kept; the run itself went on. */
 	| "cut";
 
+/** How a run stands, as both sides say it: `cut`; `interrupted` while its thread waits on this run's own question; else its status. */
+export function shownStatusOf(run: {
+	status: RunStatus;
+	threadStatus?: string;
+	interrupt?: unknown;
+}): RunStatus {
+	if (run.status === "cut") return "cut";
+	return run.threadStatus === "interrupted" && run.interrupt
+		? "interrupted"
+		: run.status;
+}
+
 export interface RunSummary {
 	/** run-node#1247: the node a `run --node` started at. */
 	startedAtNode?: string;
@@ -348,6 +362,8 @@ export interface RunSummary {
 	calls: number;
 	/** The run's tool calls (calls#D23). */
 	tools: number;
+	/** Its own question, recorded only when the run ended on one. */
+	interrupt?: RunInterrupt;
 	/** Where its calls come from (calls#D18, T14): the bench's stream, the thread's state, or no state kept by the server. */
 	callsFrom: CallsFrom;
 	/**
@@ -426,7 +442,6 @@ export function resumeLineOf(
 export interface RunDetail extends RunSummary {
 	tasks: RunTask[];
 	checkpoints: RunCheckpoint[];
-	interrupt?: RunInterrupt;
 	error?: string;
 	values?: unknown;
 	worktree: string;
@@ -873,8 +888,10 @@ export interface Timing {
 export interface DoubleWrite {
 	/** The group's calls, first sent first (`0002`); the first kept `written`. */
 	calls: string[];
-	/** The tokens each wrote, the first's write. */
+	/** The part they wrote in common. */
 	prefixTokens: number;
+	/** The part is split by characters, not counted. */
+	approximate?: true;
 	/** The sum of the later calls' writes. */
 	writtenTwice: number;
 	/** Their writes' cost, null when not priced. */
@@ -913,6 +930,8 @@ export interface CacheCall {
 	read: number | null;
 	written: number | null;
 	plain: number | null;
+	/** With "an earlier block changed": the block, `messages[0].content[0]`. */
+	changedBlock?: string;
 	/** Empty for an outside run (not followed live). */
 	blocks: CacheBlock[];
 	markers: Marker[];
@@ -1014,6 +1033,8 @@ export interface LabFileChange {
 	/** The file's name in the lab's folder, `messages[0].content[0].user.md`. */
 	file: string;
 	change: LabChangeKind;
+	/** Equal for the same edit of the same text; absent before this version. */
+	edit?: string;
 }
 
 /** One row of `GET /api/labs`, newest first. */
@@ -1357,6 +1378,8 @@ export interface ExperimentRound {
 	variant: string;
 	/** The variant's `why`; absent for none, and for a re-import's own. */
 	why?: string;
+	/** What its variant changed, as one key (`editOf`). */
+	edit?: string;
 	/** A lab's recorded call, sent unchanged. */
 	baseline?: true;
 	/** The variant's own match verdict ("differs by N tokens"). */
@@ -1706,6 +1729,8 @@ export interface StateViewTask {
 export interface StateViewStep {
 	address: string;
 	step: number;
+	/** The run's own step this one ran in; its own number at the root. */
+	rootStep: number;
 	/** "" the root; a subgraph's namespace otherwise */
 	namespace: string;
 	source: string | null;
@@ -1909,4 +1934,5 @@ export interface ClientReading {
 	output: Record<string, unknown> | null;
 }
 
+export * from "./amounts";
 export * from "./ideas";

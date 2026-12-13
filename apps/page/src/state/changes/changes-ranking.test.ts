@@ -75,6 +75,7 @@ test("badges and words come from the shape", () => {
 const step = (stepNumber: number, namespace = ""): StateViewStep => ({
 	address: `g/r1/state@${stepNumber}`,
 	step: stepNumber,
+	rootStep: stepNumber,
 	namespace,
 	source: "loop",
 	nodes: [],
