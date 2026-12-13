@@ -1,10 +1,10 @@
 // What each variant changed in the request, read from the lab's own context: the blocks and parameters that differ from
 // its parent. Two variants given the same edit have the same key, whatever call they were made on.
-import type { LabContext } from "@graph-bench/contracts";
-import { useEffect, useState } from "react";
+import type { ExperimentCallRounds, LabContext } from "@graph-bench/contracts";
 import type { ContextBlock } from "../calls";
+import { contextPathOf, useVersionedReads } from "../lab";
 import { lineDiffOf } from "../lib/line-diff";
-import { readJson } from "../lib/read-json";
+import { useRoundsVersions } from "./labs";
 
 export interface VariantChange {
 	variant: string;
@@ -51,43 +51,18 @@ function changeOf(ref: VariantRef, context: LabContext): VariantChange {
 	};
 }
 
-/** The change of each variant asked for; those not read yet are missing. */
+/** The change of each variant asked for. Each is read once, and again only when its own lab's rounds changed. */
 export function useChanges(
 	refs: VariantRef[],
-	liveSeq: number,
+	calls: ExperimentCallRounds[],
 ): Map<string, VariantChange> {
-	const [read, setRead] = useState<Map<string, VariantChange>>(new Map());
-	const key = refs.map((ref) => `${ref.lab}\t${ref.variant}`).join("\n");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads them again (see-graph#D25).
-	useEffect(() => {
-		let current = true;
-		const asked = key
-			.split("\n")
-			.filter(Boolean)
-			.map((line): VariantRef => {
-				const [lab = "", variant = ""] = line.split("\t");
-				return { lab, variant };
-			});
-		Promise.all(
-			asked.map(async (ref) => {
-				const reading = await readJson<LabContext>(
-					`/api/labs/${encodeURIComponent(ref.lab)}/variants/${encodeURIComponent(ref.variant)}/context`,
-				);
-				return "value" in reading ? changeOf(ref, reading.value) : undefined;
-			}),
-		).then((changes) => {
-			if (!current) return;
-			setRead(
-				new Map(
-					changes.flatMap((change) =>
-						change ? [[change.variant, change]] : [],
-					),
-				),
-			);
-		});
-		return () => {
-			current = false;
-		};
-	}, [key, liveSeq]);
-	return read;
+	const versions = useRoundsVersions(calls);
+	return useVersionedReads<LabContext, VariantChange>(
+		refs.map((ref) => ({
+			id: ref.variant,
+			path: contextPathOf(ref.lab, ref.variant),
+			version: versions.get(ref.lab) ?? "",
+			hold: (context) => changeOf(ref, context),
+		})),
+	);
 }

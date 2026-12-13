@@ -30,13 +30,13 @@ import {
 	tallyOf,
 	tokensOutOf,
 } from "./idea-rows";
+import { useRoundsVersions } from "./labs";
 import { CheckFigures, ratioWords } from "./marks";
 
 export function IdeaPane(props: {
 	experiment: ExperimentDetail;
 	row: IdeaRow;
 	checks: string[];
-	liveSeq: number;
 	find: string;
 	first: RepliesFirst;
 	onFirst: (first: RepliesFirst) => void;
@@ -47,7 +47,8 @@ export function IdeaPane(props: {
 	// what the agent looked at first, as it looked at it; whole is one press away
 	const reads = [...new Set(row.lanes.flatMap((lane) => lane.reads))];
 	const [whole, setWhole] = useState(false);
-	const read = useChanges(idea ? row.lanes : [], props.liveSeq);
+	const versions = useRoundsVersions(experiment.calls);
+	const read = useChanges(idea ? row.lanes : [], experiment.calls);
 	const changes = row.lanes.map((lane) => read.get(lane.variant));
 	const alike =
 		changes[0] !== undefined &&
@@ -121,7 +122,7 @@ export function IdeaPane(props: {
 					first={props.first}
 					find={props.find}
 					reads={whole ? [] : reads}
-					liveSeq={props.liveSeq}
+					version={versions.get(lane.lab) ?? ""}
 					onOpenCall={props.onOpenCall}
 				/>
 			))}
@@ -284,7 +285,8 @@ function CallSection(props: {
 	find: string;
 	/** The paths to show of each reply; none, the whole. */
 	reads: string[];
-	liveSeq: number;
+	/** The lab's rounds as they stand: its context is read again when they change. */
+	version: string;
 	onOpenCall: (address: string) => void;
 }) {
 	const { lane, idea } = props;
@@ -400,7 +402,7 @@ function CallSection(props: {
 							<RoundContext
 								lab={{ name: lane.lab }}
 								variant={lane.variant}
-								liveSeq={props.liveSeq}
+								version={props.version}
 							/>
 						)}
 					</div>

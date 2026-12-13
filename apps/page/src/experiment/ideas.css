@@ -402,18 +402,6 @@
 	background: var(--acc);
 	opacity: 0.42;
 }
-.lenrow {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-}
-.lenrow b {
-	flex: none;
-	width: 34px;
-	text-align: right;
-	font-weight: 500;
-}
 .tally {
 	display: flex;
 	flex-wrap: wrap;
@@ -717,11 +705,11 @@
 	padding-bottom: 0;
 }
 /* beside the ideas the pane gives them the larger part: their figures and their names are what is read across */
-.xtool .split.open {
+.experiments-tool .split.open {
 	grid-template-columns: minmax(0, 1fr) minmax(390px, 38%);
 }
 @container splitbox (max-width: 1000px) {
-	.xtool .split.open {
+	.experiments-tool .split.open {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }

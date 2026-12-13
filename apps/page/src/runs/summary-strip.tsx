@@ -6,11 +6,16 @@ import { percentOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
 import { localTimeOf } from "../lib/local-time";
 
-/** The run's duration, or how long so far while it runs. */
+/** Only a run still going says "so far" (redesign#D18); one that ended with no end time recorded has no time to say. */
+const isGoing = (run: RunDetail) =>
+	run.status === "running" || run.status === "pending";
+
+/** The run's duration: how long so far while it goes, `—` when it ended and no end time was recorded. */
 export function runDurationOf(run: RunDetail): string {
-	// A run in progress says how long so far (v2-F12).
 	if (!run.endedAt)
-		return `${((Date.now() - new Date(run.startedAt).getTime()) / 1000).toFixed(1)} s so far`;
+		return isGoing(run)
+			? `${((Date.now() - new Date(run.startedAt).getTime()) / 1000).toFixed(1)} s so far`
+			: "—";
 	const seconds =
 		(new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()) /
 		1000;

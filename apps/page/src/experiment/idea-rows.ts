@@ -9,9 +9,7 @@ import {
 	type LabDetail,
 	type LabTry,
 } from "@graph-bench/contracts";
-import { useEffect, useState } from "react";
 import { readPathsOf } from "../lab";
-import { readJson } from "../lib/read-json";
 import type { VariantChange, VariantRef } from "./changes";
 import { ideaTitleOf, isBaselineIdea } from "./idea-parts";
 
@@ -54,40 +52,6 @@ export interface IdeaRow {
 	cost: number;
 	/** When its newest try was sent. */
 	at: string;
-}
-
-/** Every lab of the experiment, read once each at every live seq; the last read kept while the next comes. */
-export function useLabs(
-	names: string[],
-	liveSeq: number,
-): Map<string, LabDetail> {
-	const [labs, setLabs] = useState<Map<string, LabDetail>>(new Map());
-	const key = names.join("\n");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads them again (see-graph#D25).
-	useEffect(() => {
-		let current = true;
-		Promise.all(
-			key
-				.split("\n")
-				.filter(Boolean)
-				.map((name) =>
-					readJson<LabDetail>(`/api/labs/${encodeURIComponent(name)}`),
-				),
-		).then((readings) => {
-			if (!current) return;
-			setLabs(
-				new Map(
-					readings.flatMap((reading) =>
-						"value" in reading ? [[reading.value.name, reading.value]] : [],
-					),
-				),
-			);
-		});
-		return () => {
-			current = false;
-		};
-	}, [key, liveSeq]);
-	return labs;
 }
 
 const isTry = (round: { kind: string }) => round.kind === "try";

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { RunDetail } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SummaryStrip } from "./summary-strip";
+import { runDurationOf, SummaryStrip } from "./summary-strip";
 
 const runOf = (threadStatus?: string): RunDetail =>
 	({
@@ -40,4 +40,14 @@ test("a run that is not interrupted shows no interrupt pill", () => {
 			/>,
 		),
 	).not.toContain("interrupt-pill");
+});
+
+test("only a run still going says 'so far'; one ended with no end time says none", () => {
+	const noEnd = (status: string) =>
+		({ ...runOf(), status, endedAt: undefined }) as RunDetail;
+	expect(runDurationOf(noEnd("running"))).toContain("so far");
+	expect(runDurationOf(noEnd("pending"))).toContain("so far");
+	for (const status of ["success", "error", "unknown", "cut", "interrupted"])
+		expect(runDurationOf(noEnd(status))).toBe("—");
+	expect(runDurationOf(runOf())).toBe("2.0 s");
 });

@@ -1,0 +1,197 @@
+/* The Experiments screen's labs, from prototype v17's experiment view minus its experiment parts (call-labs#D26). */
+.labs {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--bg);
+}
+.labs .grow {
+	flex: 1;
+}
+.labs-reading {
+	padding: 16px 18px;
+}
+.labpick {
+	position: relative;
+	min-width: 0;
+}
+.labmenu {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 20;
+	min-width: 180px;
+	max-height: 320px;
+	overflow: auto;
+	margin: 0;
+	padding: 4px;
+	list-style: none;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+}
+.labopt {
+	display: block;
+	width: 100%;
+	padding: 5px 11px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--ink);
+	font: 13px var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+.labopt:hover,
+.labopt.on {
+	background: var(--sel);
+}
+.labnote {
+	font-size: 12px;
+}
+.labfailed {
+	flex-basis: 100%;
+	font-size: 12px;
+	color: var(--err);
+}
+/* The rounds timeline (v17 RoundsTimeline, RoundsCall). */
+.rounds {
+	overflow: auto;
+	border-right: 1px solid var(--line);
+	background: var(--card);
+}
+/* A round's panel. */
+.rpane {
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.seg {
+	display: inline-flex;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	overflow: hidden;
+}
+.seg button {
+	border: 0;
+	background: var(--card);
+	color: var(--mute);
+	font: 12px var(--sans);
+	padding: 3px 11px;
+	cursor: pointer;
+}
+.seg button + button {
+	border-left: 1px solid var(--line2);
+}
+.seg button.on {
+	background: var(--sel);
+	color: var(--ink);
+}
+.xpcard {
+	margin: 0 0 11px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--card);
+}
+.xpcard > summary {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	padding: 11px 14px;
+	cursor: pointer;
+	list-style: none;
+	font-size: 13px;
+	white-space: nowrap;
+	overflow: hidden;
+}
+.xpcard > summary::-webkit-details-marker {
+	display: none;
+}
+.xpcard > summary::before {
+	content: "▸";
+	font-size: 11px;
+	color: var(--faint);
+}
+.xpcard[open] > summary::before {
+	content: "▾";
+}
+.xpcard > summary .f {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: 12px;
+}
+.xpbody {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 11px;
+	padding: 4px 14px 14px;
+}
+.xpbody > .xc,
+.xpbody > .xpcard,
+.xpbody > .rawctx {
+	align-self: stretch;
+}
+.xpcard.params dl {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 5px 22px;
+	margin: 0;
+	padding: 4px 14px 12px 30px;
+	font: 12px var(--mono);
+}
+.xpcard.params dl > div {
+	display: contents;
+}
+.xpcard.params dt {
+	color: var(--faint);
+}
+.xpcard.params dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.rpane .rawctx,
+.rpane .tdiff {
+	margin: 0;
+	padding: 8px 11px;
+	font: 12px / 1.5 var(--mono);
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 420px;
+	overflow: auto;
+}
+.tdiff .add {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.tdiff .del {
+	background: var(--err-bg);
+	color: var(--err);
+	text-decoration: line-through;
+}
+.tdiff .same {
+	color: var(--mute);
+}
+.rpane .tdiff .fold {
+	color: var(--faint);
+	font-style: italic;
+}
+/* Below v17's stack width the timeline sits above the round panel, full width, and the screen scrolls as one
+   (v2-F7): the panel's header wraps rather than clips. */
+@media (max-width: 1100px) {
+	.rounds {
+		overflow: visible;
+		border-right: none;
+		border-bottom: 1px solid var(--line);
+	}
+	.rpane {
+		display: block;
+	}
+}
+
+.xpcard > summary .seg {
+	flex: none;
+}

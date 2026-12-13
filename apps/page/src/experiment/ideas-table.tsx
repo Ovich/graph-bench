@@ -5,10 +5,9 @@ import { type CSSProperties, useMemo } from "react";
 import { countOf } from "../lib/amount-words";
 import { useWidth } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { DevRow } from "../lib/dev-tool";
 import { distinctTitles } from "../lib/distinct-titles";
 import { localTimeOf } from "../lib/local-time";
-import { Key, useOpenedRow } from "../lib/pane";
+import { Key, ToolRow, useToolList } from "../lib/tool-page";
 import { STANDING_WORDS, StandingChip } from "./idea-parts";
 import {
 	areOneWord,
@@ -52,9 +51,11 @@ export function IdeasTable(props: {
 	onOpen: (row: IdeaRow | undefined, first?: RepliesFirst) => void;
 }) {
 	const { rows, shown } = props;
-	const { ref: scroller } = useWidth<HTMLDivElement>();
+	const { ref: scroller } = useToolList({
+		rowCount: shown.length,
+		opened: props.opened,
+	});
 	const { ref: titleHead, width: titleWidth } = useWidth<HTMLSpanElement>();
-	useOpenedRow(scroller, props.opened);
 	const words = useMemo(
 		() =>
 			areOneWord(
@@ -215,7 +216,7 @@ function IdeaLine(props: {
 	// the marks of each try are what a count can open onto
 	const marked = row.tries.some((each) => each.grades !== undefined);
 	return (
-		<DevRow
+		<ToolRow
 			className={`dt-row idea-row${props.open ? " open" : ""}${idea ? "" : " original"}${props.isNew ? " new" : ""}`}
 			address={`v:${row.key}`}
 			expanded={props.open}
@@ -297,6 +298,6 @@ function IdeaLine(props: {
 			<span className="r col-cost">
 				<ColumnDollars dollars={row.cost} decimals={props.decimals} />
 			</span>
-		</DevRow>
+		</ToolRow>
 	);
 }

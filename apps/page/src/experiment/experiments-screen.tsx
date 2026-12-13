@@ -9,12 +9,10 @@ import type {
 	LabDetail,
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLabDetail } from "../lab";
 import { countOf, dollarsOf } from "../lib/amount-words";
-import { DevTool, matchesFilter } from "../lib/dev-tool";
 import { localTimeOf } from "../lib/local-time";
 import { NodeFilter } from "../lib/node-filter";
-import { Fact, InspectorHead, Split } from "../lib/pane";
+import { Fact, matchesFilter, ToolPage } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import { useChanges } from "./changes";
 import {
@@ -31,10 +29,10 @@ import {
 	type RepliesFirst,
 	type SortBy,
 	sortedBy,
-	useLabs,
 	variantsWithoutReason,
 } from "./idea-rows";
 import { IdeasTable } from "./ideas-table";
+import { useLabs } from "./labs";
 import "./experiments-screen.css";
 import "./ideas.css";
 
@@ -172,7 +170,10 @@ function ExperimentView(props: ViewProps) {
 
 /** A lab outside any experiment: its variants, read as an experiment's ideas are. */
 function LabView(props: Omit<ViewProps, "experimentId"> & { labName: string }) {
-	const reading = useLabDetail(props.labName, props.liveSeq);
+	const reading = useReadJson<LabDetail>(
+		`/api/labs/${encodeURIComponent(props.labName)}`,
+		props.liveSeq,
+	);
 	if (!reading)
 		return (
 			<div className="f labs-reading" data-testid="lab-reading">
@@ -282,11 +283,12 @@ function OpenedExperiment(
 	props: ViewProps & { experiment: ExperimentDetail; lab?: LabDetail },
 ) {
 	const { experiment } = props;
-	const labs = useLabs(
-		experiment.calls.map((call) => call.lab),
-		props.liveSeq,
+	const [openedLabs, setOpenedLabs] = useState<string[]>([]);
+	const labs = useLabs(experiment.calls, openedLabs, props.liveSeq);
+	const changes = useChanges(
+		variantsWithoutReason(experiment),
+		experiment.calls,
 	);
-	const changes = useChanges(variantsWithoutReason(experiment), props.liveSeq);
 	const rows = useMemo(
 		() => experimentRowsOf(experiment, labs, changes),
 		[experiment, labs, changes],
@@ -319,6 +321,10 @@ function OpenedExperiment(
 		row.variants.includes(props.round?.variant ?? ""),
 	);
 	const opened = picked ?? (closed ? undefined : byItself);
+	const openedLabNames = opened?.lanes.map((lane) => lane.lab) ?? [];
+	// the labs of the idea opened are read at every change: known once the rows are, so a render later
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the names, by their joined text
+	useEffect(() => setOpenedLabs(openedLabNames), [openedLabNames.join("\n")]);
 	const open = (
 		row: IdeaRow | undefined,
 		replies: RepliesFirst = { kind: "newest" },
@@ -346,10 +352,8 @@ function OpenedExperiment(
 				/>
 			)}
 			<div className="toolwrap" data-testid="experiments-screen">
-				<DevTool
+				<ToolPage
 					name="experiments"
-					className="xtool fill"
-					followsKeys={opened !== undefined}
 					facts={
 						props.lab ? (
 							<LabFacts
@@ -370,7 +374,9 @@ function OpenedExperiment(
 									// the first with one, then at each press the next
 									open(
 										held[first.kind === "lost" ? (at + 1) % held.length : 0],
-										{ kind: "lost" },
+										{
+											kind: "lost",
+										},
 									);
 								}}
 							/>
@@ -388,25 +394,8 @@ function OpenedExperiment(
 							/>
 						)
 					}
-				>
-					{(filter) => {
-						if (order.length === 0)
-							return (
-								<div
-									className="empty"
-									data-testid={
-										props.lab ? "lab-no-round" : "experiment-no-round"
-									}
-								>
-									Nothing sent yet.{" "}
-									{props.lab
-										? "Your agent sends it when its files are ready."
-										: experiment.state === "proposed"
-											? "You agree the mandate first; the original prompt may go a few times before."
-											: "Your agent sends a lab under it."}
-								</div>
-							);
-						const shown = order.filter(
+					items={(filter) =>
+						order.filter(
 							(row) =>
 								(standing === undefined ||
 									row === original ||
@@ -418,62 +407,62 @@ function OpenedExperiment(
 									row.idea?.found ?? "",
 									...row.tries.map((each) => each.reply ?? ""),
 								),
-						);
-						const at = opened ? shown.indexOf(opened) : -1;
-						const openAt = (index: number) => {
-							const next = at < 0 ? undefined : shown[index];
-							return next ? () => open(next) : undefined;
-						};
-						return (
-							<Split
-								label="the idea opened"
-								onClose={() => open(undefined)}
-								inspectorKey={opened?.key}
-								inspector={
-									opened && (
-										<>
-											<InspectorHead
-												title={
-													<>
-														<span>{opened.title}</span>
-														<small>
-															{countOf(opened.tryCount, "try", "tries")} on{" "}
-															{countOf(opened.lanes.length, "call")}
-														</small>
-													</>
-												}
-												onPrevious={openAt(at - 1)}
-												onNext={openAt(at + 1)}
-												onClose={() => open(undefined)}
-											/>
-											<IdeaPane
-												key={opened.key}
-												experiment={experiment}
-												row={opened}
-												checks={rows.checks}
-												liveSeq={props.liveSeq}
-												find={filter}
-												first={first}
-												onFirst={setFirst}
-												onOpenCall={props.onOpenCall}
-											/>
-										</>
-									)
-								}
-							>
-								<IdeasTable
-									rows={rows}
-									shown={shown}
-									opened={opened?.key}
-									lookedAt={lookedAt}
-									sort={sort}
-									onSort={setSort}
-									onOpen={open}
-								/>
-							</Split>
-						);
+						)
+					}
+					keyOf={(row) => row.key}
+					opened={opened}
+					onOpen={(row) => open(row)}
+					pane={{
+						label: "the idea opened",
+						title: (row) => (
+							<>
+								<span>{row.title}</span>
+								<small>
+									{countOf(row.tryCount, "try", "tries")} on{" "}
+									{countOf(row.lanes.length, "call")}
+								</small>
+							</>
+						),
+						body: (row, filter) => (
+							<IdeaPane
+								key={row.key}
+								experiment={experiment}
+								row={row}
+								checks={rows.checks}
+								find={filter}
+								first={first}
+								onFirst={setFirst}
+								onOpenCall={props.onOpenCall}
+							/>
+						),
 					}}
-				</DevTool>
+				>
+					{(shown) =>
+						order.length === 0 ? (
+							<div
+								className="empty"
+								data-testid={props.lab ? "lab-no-round" : "experiment-no-round"}
+							>
+								Nothing sent yet.{" "}
+								{props.lab
+									? "Your agent sends it when its files are ready."
+									: experiment.state === "proposed"
+										? "You agree the mandate first; the original prompt may go a few times before."
+										: "Your agent sends a lab under it."}
+							</div>
+						) : (
+							<IdeasTable
+								rows={rows}
+								shown={shown}
+								opened={opened?.key}
+								lookedAt={lookedAt}
+								sort={sort}
+								onSort={setSort}
+								onOpen={open}
+							/>
+						)
+					}
+				</ToolPage>
 			</div>
 		</>
 	);
