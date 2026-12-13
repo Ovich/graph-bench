@@ -230,6 +230,13 @@ const reasonOf = (cache: CacheRun, call: CacheCall): string | undefined => {
 /** A prompt the cache held only the smaller part of. */
 const wroteMost = (call: CacheCall) => (call.written ?? 0) > (call.read ?? 0);
 
+/** What stays on a narrow row, whatever its width: the figures of a partial read and a double write's reason; a first write's reason goes first. */
+export const keptWordsOf = (cache: CacheRun, call: CacheCall): string[] =>
+	[
+		call.read && wroteMost(call) ? partialWordsOf(call) : undefined,
+		call.outcome === "double write" ? doubleWordsOf(cache, call) : undefined,
+	].filter((words) => words !== undefined);
+
 /**
  * A row's remarks: what the bench says of it; beside a read, the figures first. A call that read most of its prompt is
  * quiet here, a conversation writing its last turn at every call: its pane says the same.
@@ -314,11 +321,8 @@ function CacheChart(props: {
 		[cache, shown],
 	);
 	const kept = useMemo(
-		() =>
-			shown.flatMap((call) =>
-				call.read && wroteMost(call) ? [partialWordsOf(call) ?? ""] : [],
-			),
-		[shown],
+		() => shown.flatMap((call) => keptWordsOf(cache, call)),
+		[cache, shown],
 	);
 	const column = useNameColumn(
 		names,
