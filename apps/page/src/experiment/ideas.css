@@ -200,9 +200,6 @@
 .idea-standing {
 	display: flex;
 }
-.xchip {
-	border-radius: 9px;
-}
 .xchip.drop {
 	background: var(--hov);
 	color: var(--mute);
@@ -442,7 +439,8 @@
 	font: 600 var(--t3) var(--sans);
 }
 .ideapane h4 small,
-.ideapane h5 small {
+.ideapane h5 small,
+.asks h5 small {
 	margin-left: 8px;
 	font: var(--t2) var(--sans);
 	color: var(--faint);
@@ -736,11 +734,6 @@
 .asks h5 {
 	margin: 0 0 4px;
 	font: 600 var(--t2) var(--sans);
-}
-.asks h5 small {
-	margin-left: 8px;
-	font: var(--t2) var(--sans);
-	color: var(--faint);
 }
 .asks p {
 	margin: 0 0 6px;
