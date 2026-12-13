@@ -3,7 +3,11 @@
 // line where it sits. The phase bar: one call on the run's clock, its two measured times: waiting for the first token,
 // in one fill, the largest part of its prompt, then answering. Only the prompt bar is split: no one timed the parts.
 // A phase the stream did not time is not drawn: a call with no first token is one wait to its end.
-import type { CacheCall, Timing } from "@graph-bench/contracts";
+import {
+	type CacheCall,
+	causeWordsOf,
+	type Timing,
+} from "@graph-bench/contracts";
 import { tokensOf } from "../lib/amount-words";
 
 /** The run's clock: its first send and its span, in ms. */
@@ -147,7 +151,7 @@ export function PromptBar(props: {
 		marks.length
 			? `${marks.length} cache marker${marks.length > 1 ? "s" : ""}`
 			: "",
-		call.cause ?? "",
+		causeWordsOf(call) ?? "",
 		call.error ?? "",
 		...props.notes,
 	]

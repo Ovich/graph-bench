@@ -5,6 +5,7 @@ import {
 	type CacheCall,
 	type CacheRun,
 	type CallsFrom,
+	causeWordsOf,
 	missingCostWordsOf,
 	noCallWordsOf,
 } from "@graph-bench/contracts";
@@ -98,8 +99,8 @@ export function CacheTool(props: {
 						filter,
 						call.call,
 						nodeOf(call),
-						call.outcome,
-						call.cause ?? "",
+						outcomeTextOf(call),
+						causeWordsOf(call) ?? "",
 					),
 				)
 			}
@@ -215,11 +216,15 @@ const partialWordsOf = (call: CacheCall): string | undefined =>
 		? `read ${tokensOf(call.read)}, wrote ${tokensOf(call.written)}`
 		: undefined;
 
+/** A call's outcome as text: what neither read nor wrote is `not cached`, as on the CLI. */
+const outcomeTextOf = (call: CacheCall) =>
+	call.outcome === "plain" ? "not cached" : call.outcome;
+
 /** Why a call is not a plain read, in the bench's words. */
-const causeWordsOf = (cache: CacheRun, call: CacheCall): string | undefined => {
+const reasonOf = (cache: CacheRun, call: CacheCall): string | undefined => {
 	if (call.outcome === "failed") return call.error ?? "failed";
 	if (call.outcome === "double write") return doubleWordsOf(cache, call);
-	return call.cause ?? undefined;
+	return causeWordsOf(call) ?? undefined;
 };
 
 /** A prompt the cache held only the smaller part of. */
@@ -232,7 +237,7 @@ const wroteMost = (call: CacheCall) => (call.written ?? 0) > (call.read ?? 0);
 function remarksOf(cache: CacheRun, call: CacheCall): string[] {
 	if (call.read && !wroteMost(call)) return [];
 	// the figures first: where one of the two must go it is the reason, which the pane and the row's title hold
-	return [partialWordsOf(call), causeWordsOf(cache, call)].filter(
+	return [partialWordsOf(call), reasonOf(cache, call)].filter(
 		(words) => words !== undefined,
 	);
 }
@@ -292,8 +297,8 @@ function CacheChart(props: {
 								title: [
 									call.call,
 									call.path.join(" › "),
-									partialWordsOf(call) ?? call.outcome,
-									causeWordsOf(cache, call),
+									partialWordsOf(call) ?? outcomeTextOf(call),
+									reasonOf(cache, call),
 								]
 									.filter(Boolean)
 									.join(" · "),
@@ -491,7 +496,7 @@ function CacheOfCall(props: { cache: CacheRun; call: CacheCall }) {
 	const input = inputOf(call);
 	const marks = markersOf(call);
 	const stop = readStopOf(call);
-	const why = causeWordsOf(props.cache, call);
+	const why = reasonOf(props.cache, call);
 	const notes = ruleWordsOf(props.cache, call);
 	const split =
 		typeof call.split === "object" && (call.written ?? 0) > 0

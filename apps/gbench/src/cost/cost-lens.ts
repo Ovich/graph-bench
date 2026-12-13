@@ -7,10 +7,11 @@ import {
 	EXIT,
 	isModelCall,
 	type RunCost,
+	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText, percentText } from "../lib/money-text";
+import { moneyText } from "../lib/money-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type { CallRecord, Records, RunRow } from "../records";
 
@@ -47,7 +48,7 @@ function headline(cost: RunCost): string {
 		`${cost.calls} calls`,
 		`in ${cost.input}`,
 		`out ${cost.output}`,
-		`${cost.readShare === null ? "—" : percentText(cost.readShare)} of input read from the cache`,
+		`${cost.readShare === null ? "—" : shareText(cost.readShare)} of input read from the cache`,
 		...(cost.fromState ? ["from state"] : []),
 	].join(" · ");
 }
@@ -57,7 +58,7 @@ function nodeLine(node: RunCost["perNode"][number]): string {
 		node.path.join("/") || "—",
 		String(node.calls),
 		node.cost === null ? noPriceText(node.why) : moneyText(node.cost),
-		percentText(node.share),
+		shareText(node.share),
 		`read ${node.read} · written ${node.written} · not cached ${node.plain}`,
 		`out ${node.output}`,
 	].join("  ");

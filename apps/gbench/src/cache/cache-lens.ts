@@ -6,11 +6,12 @@ import {
 	causeWordsOf,
 	type DoubleWrite,
 	EXIT,
+	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText, percentText } from "../lib/money-text";
+import { moneyText } from "../lib/money-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type { Records, RunRow } from "../records";
 
@@ -23,7 +24,7 @@ function savedText({ saved, onWrites }: CacheRun): string[] {
 
 function headline(cache: CacheRun): string {
 	return [
-		`cache: ${cache.share === null ? "—" : percentText(cache.share)} of input read`,
+		`cache: ${cache.share === null ? "—" : shareText(cache.share)} of input read`,
 		`read ${cache.read}`,
 		`written ${cache.written}`,
 		`not cached ${cache.plain}`,

@@ -61,3 +61,18 @@ test("the usage pins the markers at the read's and the write's ends; the others 
 	expect(html).toContain('left:90%" title="cache marker · message 3"');
 	expect(html).toContain("cache marker · system (≈)");
 });
+
+test("a bar's title says the block that changed, as the CLI does", () => {
+	const html = renderToStaticMarkup(
+		<PromptBar
+			call={{
+				...call,
+				cause: "an earlier block changed",
+				changedBlock: "system[1]",
+			}}
+			widest={2000}
+			notes={[]}
+		/>,
+	);
+	expect(html).toContain("an earlier block changed: system[1]");
+});
