@@ -1,7 +1,8 @@
 // One experiment agreed at once, 700 tries answered in 67 labs (two variants each) with replies of 12 KB, and two
 // graders' marks on each try: 1,400 in all (the shape the page and `Experiment.detail` are measured on).
-import { join } from "node:path";
 import { experimentVerb } from "../../apps/gbench/src/experiment";
+import { labVerb } from "../../apps/gbench/src/lab";
+import { readBody, storeVariant } from "../../apps/gbench/src/lab/lab-folder";
 import type { Records } from "../../apps/gbench/src/records";
 
 export const LARGE_TRIES = 700;
@@ -32,23 +33,34 @@ export async function writeLargeExperiment(
 			peers: [],
 		}),
 	});
-	let sent = 0;
+	// 700 tries over the 134 variants of the 67 labs: five or six each, every lab holding some
+	const VARIANTS = LARGE_LABS * 2;
+	const triesOf = (variant: number) =>
+		Math.floor((LARGE_TRIES * (variant + 1)) / VARIANTS) -
+		Math.floor((LARGE_TRIES * variant) / VARIANTS);
 	for (let lab = 0; lab < LARGE_LABS; lab++) {
 		const name = `l${lab}`;
-		records.labs.create({
-			name,
-			source: { from: "new" },
-			folder: join(folder, name),
+		const opened = await labVerb(context, {
+			verb: "lab",
+			args: [],
+			flags: { new: name },
+			folder: ".",
 		});
-		for (const variant of [name, `${name}-2`]) {
+		if (opened.exit !== 0) throw new Error(opened.text);
+		const labFolder = records.labs.get(name)?.folder ?? "";
+		const recorded = readBody(labFolder, null);
+		if (!recorded) throw new Error(`${name}: no recorded body`);
+		for (const [index, variant] of [name, `${name}-2`].entries()) {
+			storeVariant(labFolder, variant, recorded);
 			records.variants.add({
 				name: variant,
 				lab: name,
+				...(index ? { parent: name } : {}),
 				snapshot: "s",
 				changes: [],
 				why: `idea ${lab % 37}`,
 			});
-			for (let n = 1; n <= 6 && sent < LARGE_TRIES; n++, sent++) {
+			for (let n = 1; n <= triesOf(lab * 2 + index); n++) {
 				records.tries.add({
 					variant,
 					round: 1,
@@ -56,7 +68,7 @@ export async function writeLargeExperiment(
 					kind: "try",
 					status: "answered",
 					cost: 0.001,
-					sentMs: Date.now() + sent,
+					sentMs: Date.now(),
 					response: { content: [{ type: "text", text: REPLY }] },
 					usage: { input_tokens: 10, output_tokens: 100 + n },
 					experiment: 1,

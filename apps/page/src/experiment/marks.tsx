@@ -62,6 +62,14 @@ export function CheckFigures(props: {
 	);
 }
 
+/** A reply's mark: `✓ short` for a check named, `✓ passed` or `✕ not passed` for the overall one. */
+export const markWords = (grade: { check?: string; pass: boolean }): string =>
+	grade.check
+		? `${grade.pass ? "✓" : "✕"} ${grade.check}`
+		: grade.pass
+			? "✓ passed"
+			: "✕ not passed";
+
 /** `0.55×`: the median of each reply's length against the original prompt's on the same call. */
 export const ratioWords = (ratio: number | undefined): string =>
 	ratio === undefined ? "—" : `${ratio.toFixed(ratio < 9.95 ? 2 : 0)}×`;

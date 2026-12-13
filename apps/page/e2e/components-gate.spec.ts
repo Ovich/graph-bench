@@ -121,6 +121,7 @@ const PLACES = {
 		"experiment-self-judged",
 		"experiment-change",
 		"experiment-call",
+		"lab-round-context",
 		"experiment-peers",
 	],
 	noGraph: ["no-graph-yet", "start-command"],

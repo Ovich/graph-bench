@@ -162,6 +162,10 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await expect(idea.getByTestId("idea-decision")).toContainText(
 			"yes, keep it",
 		);
+		// what the agent found, in the idea's own words
+		await expect(idea.getByTestId("idea-decision")).toContainText(
+			"keeps every fact",
+		);
 		await expect(idea.getByTestId("idea-peers")).toContainText(
 			"drops the date",
 		);

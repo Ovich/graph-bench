@@ -31,7 +31,7 @@ import {
 	tokensOutOf,
 } from "./idea-rows";
 import { useRoundsVersions } from "./labs";
-import { CheckFigures, ratioWords } from "./marks";
+import { CheckFigures, markWords, ratioWords } from "./marks";
 
 export function IdeaPane(props: {
 	experiment: ExperimentDetail;
@@ -560,7 +560,7 @@ function Reply(props: {
 						className={grade.pass ? "g-pass" : "g-not"}
 						title={`by ${grade.by}`}
 					>
-						{grade.pass ? "✓" : "✕"} {grade.check ?? "passed"}
+						{markWords(grade)}
 					</span>
 				))}
 			</button>

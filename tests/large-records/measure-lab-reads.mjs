@@ -25,6 +25,14 @@ const records = resolve(import.meta.dirname, "../../apps/gbench/src/records");
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 let asked = [];
+const failed = [];
+page.on("response", (response) => {
+	if (response.status() >= 400)
+		failed.push(`${response.status()} ${new URL(response.url()).pathname}`);
+});
+page.on("pageerror", (error) =>
+	failed.push(`page error: ${String(error).slice(0, 120)}`),
+);
 page.on("request", (request) => {
 	const { pathname } = new URL(request.url());
 	if (
@@ -87,5 +95,8 @@ await settle(5000);
 const after = tally();
 console.log(
 	`one new try (opened idea shown: ${openedIdea !== null}): labs read ${JSON.stringify(after.labs)}; contexts ${JSON.stringify(after.contexts)}; experiment read ${after.experiment} times`,
+);
+console.log(
+	`failed requests and page errors: ${failed.length ? failed.join("; ") : "none"}`,
 );
 await browser.close();

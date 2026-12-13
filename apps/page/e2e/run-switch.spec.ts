@@ -220,6 +220,9 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 
 		// Between the click and r1's answer: none of r2's numbers or rows, the header's facts not yet drawn.
 		await expect(page.getByTestId("run-details-button")).toHaveCount(0);
+		await expect(page.getByTestId("run-reading")).toContainText(
+			"reading the run…",
+		);
 		await expect(page.getByTestId("call-row")).toHaveCount(0);
 		await expect(page.getByText("newer_node")).toHaveCount(0);
 		await expect(page.getByTestId("calls-empty")).toHaveCount(0);
