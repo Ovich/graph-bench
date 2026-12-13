@@ -10,7 +10,7 @@ import type {
 } from "@graph-bench/contracts";
 import { useMemo } from "react";
 import type { FromClient } from "../attention";
-import { callsOfStep, linkCalls } from "../graph";
+import { callsOfStep, linkCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { useWidth } from "../lib/clock";
 import { DevRow, DevTool, matchesFilter } from "../lib/dev-tool";

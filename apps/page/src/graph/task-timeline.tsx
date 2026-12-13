@@ -3,13 +3,13 @@
 // its task went on. A line opens its node, a bar its task; the playback's moment is one line across them all.
 import type { CallRow, RunDetail, RunTask } from "@graph-bench/contracts";
 import { useState } from "react";
+import { type CallLinks, callNodeOf, taskNodeOf } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { ClockGrid, ClockHead, clockWords } from "../lib/clock";
 import { DevRow } from "../lib/dev-tool";
 import type { GraphOpened } from "../lib/kept";
 import { localTimeOf } from "../lib/local-time";
-import { drawingIdOf, highlightedNodeOf } from "./graph-drawing";
-import { type CallLinks, callNodeOf } from "./task-calls";
+import { highlightedNodeOf } from "./graph-drawing";
 
 const msOf = (iso: string) => Date.parse(iso);
 const BAR = 9;
@@ -72,7 +72,7 @@ export function TaskTimeline(props: {
 	const nodes = [
 		...Map.groupBy(
 			run.tasks.filter((task) => !props.closed || !task.namespace),
-			drawingIdOf,
+			taskNodeOf,
 		),
 	];
 	return (

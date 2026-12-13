@@ -234,6 +234,20 @@ forbiddenImports.push(
 	})),
 );
 
+// redesign#D7: calls/ is under Graph and State and knows neither; State never imports Graph.
+forbiddenImports.push(
+	...["graph", "state"].map((tool) => ({
+		from: "apps/page/src/calls/",
+		to: `apps/page/src/${tool}`,
+		why: "calls is under Graph and State, never over them",
+	})),
+	{
+		from: "apps/page/src/state/",
+		to: "apps/page/src/graph",
+		why: "State never imports Graph; Graph imports State's entry",
+	},
+);
+
 // cost-cache §3: the page's Cost and Cache tools read only the contracts, the page's lib/ and theme/, and, for
 // cache/, the Calls tool's entry (its call view, opened from a Cache row, D20).
 const pageToolImportsAllowed: Record<string, string[]> = {

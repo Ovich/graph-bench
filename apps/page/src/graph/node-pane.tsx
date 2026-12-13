@@ -2,13 +2,11 @@
 // step and the channel lead to State, the call to Calls.
 import type { RunDetail, RunStateView, RunTask } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef } from "react";
-import { CallNumbers } from "../calls";
+import { type CallLinks, CallNumbers, taskNodeOf } from "../calls";
 import { clockWords } from "../lib/clock";
 import type { GraphOpened } from "../lib/kept";
 import { useReadJson } from "../lib/use-read-json";
 import { statePathOf } from "../state/state-text";
-import { drawingIdOf } from "./graph-drawing";
-import type { CallLinks } from "./task-calls";
 import { stepWordsOf } from "./task-timeline";
 
 /** Where Graph leads. */
@@ -44,7 +42,7 @@ export function NodePane(props: {
 	liveSeq: number;
 }) {
 	const { run, node } = props;
-	const tasks = run.tasks.filter((task) => drawingIdOf(task) === node);
+	const tasks = run.tasks.filter((task) => taskNodeOf(task) === node);
 	const wrote = useWrote(run, props.liveSeq);
 	const list = useRef<HTMLDivElement>(null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: another task opened is brought into view.

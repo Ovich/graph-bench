@@ -1,13 +1,12 @@
-// Which model calls a task made. A call's record names its node path and step, not its task, so the task is the one of
-// that node, at that step, at work when the call was sent. Where several such tasks ran side by side the call could be
-// any of theirs, and it is given to each as one of several, never to one by a guess.
+// Which model calls a task made. A call the capture hook saw names its task. Any other names its node path and step,
+// so the task is the one of that node, at that step, at work when the call was sent; where several such tasks ran side
+// by side the call could be any of theirs, and it is given to each as one of several, never to one by a guess.
 import {
 	type CallRow,
 	isModelCall,
 	type RunDetail,
 	type RunTask,
 } from "@graph-bench/contracts";
-import { drawingIdOf } from "./graph-drawing";
 
 export interface TaskCalls {
 	/** Made by this task. */
@@ -27,6 +26,16 @@ export interface CallLinks {
 /** A task is timed when its event arrives, a call when it is sent: recorded runs have calls up to 5 ms before their task. */
 const CLOCKS_APART_MS = 50;
 
+/** A task's node as Graph names it, its subgraphs' nodes first: `research:think`. */
+export function taskNodeOf(task: Pick<RunTask, "namespace" | "node">): string {
+	const path = task.namespace
+		.split("|")
+		.filter(Boolean)
+		.map((segment) => segment.split(":")[0]);
+	return [...path, task.node].join(":");
+}
+
+/** A call's node as Graph names it: its path, `research:think`. */
 export const callNodeOf = (row: CallRow): string =>
 	(row.path.length > 0 ? row.path : [row.node]).join(":");
 
@@ -56,16 +65,19 @@ function ranInside(inner: RunTask, outer: RunTask): boolean {
 export function linkCalls(run: RunDetail, rows: CallRow[]): CallLinks {
 	const at = (node: string, step: number) => `${node} ${step}`;
 	const tasks = Map.groupBy(run.tasks, (task) =>
-		at(drawingIdOf(task), task.step),
+		at(taskNodeOf(task), task.step),
 	);
 	const ofTask = new Map<string, TaskCalls>(
 		run.tasks.map((task) => [task.taskId, { own: [], shared: [] }]),
 	);
 	const tasksOf = new Map<string, RunTask[]>();
 	for (const row of rows.filter(isModelCall)) {
-		const held = (tasks.get(at(callNodeOf(row), row.step)) ?? []).filter(
-			(task) => overlaps(task, row),
-		);
+		const named = run.tasks.find((task) => task.taskId === row.taskId);
+		const held = named
+			? [named]
+			: (tasks.get(at(callNodeOf(row), row.step)) ?? []).filter((task) =>
+					overlaps(task, row),
+				);
 		if (row.number) tasksOf.set(row.number, held);
 		for (const task of held)
 			ofTask.get(task.taskId)?.[held.length === 1 ? "own" : "shared"].push(row);

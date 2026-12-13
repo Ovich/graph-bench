@@ -1,6 +1,6 @@
 // How long each node was at work: the time at least one of its tasks ran, so branches side by side count once.
 import type { RunDetail } from "@graph-bench/contracts";
-import { drawingIdOf } from "./graph-drawing";
+import { taskNodeOf } from "../calls";
 
 export interface NodeBusy {
 	tasks: number;
@@ -17,14 +17,14 @@ export function busyOfNodes(
 ): Map<string, NodeBusy> {
 	const start = Date.parse(run.startedAt);
 	const end = untilMs ?? (run.endedAt ? Date.parse(run.endedAt) : Date.now());
-	const byNode = Map.groupBy(run.tasks, drawingIdOf);
+	const byNode = Map.groupBy(run.tasks, taskNodeOf);
 	// a subgraph drawn as one node, whose own task was not recorded, is at work while anything in it is
 	for (const id of [...byNode.keys()]) {
 		const parent = id.split(":").slice(0, -1).join(":");
 		if (parent && !byNode.has(parent))
 			byNode.set(
 				parent,
-				run.tasks.filter((task) => drawingIdOf(task).startsWith(`${parent}:`)),
+				run.tasks.filter((task) => taskNodeOf(task).startsWith(`${parent}:`)),
 			);
 	}
 	const ids = [...byNode.keys()];

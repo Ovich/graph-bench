@@ -5,6 +5,7 @@ import {
 	type RunTask,
 	resumeLineOf,
 } from "@graph-bench/contracts";
+import { taskNodeOf } from "../calls";
 import type { GraphXray } from "./use-graph-view";
 
 /** `/assistants/{id}/graph?xray=1` as the server sends it. */
@@ -43,20 +44,11 @@ function isCompiledGraph(node: ServedGraph["nodes"][number]): boolean {
 	return Array.isArray(data?.id) && data.id.includes("CompiledStateGraph");
 }
 
-/** A task's drawing id: its namespace's node names, then its own (`publish:post`). */
-export function drawingIdOf(task: Pick<RunTask, "namespace" | "node">): string {
-	const path = task.namespace
-		.split("|")
-		.filter(Boolean)
-		.map((segment) => segment.split(":")[0]);
-	return [...path, task.node].join(":");
-}
-
 /** The node a task lights when its row is hovered: its own, or for a task inside a subgraph the node holding the subgraph. */
 export function highlightedNodeOf(
 	task: Pick<RunTask, "namespace" | "node">,
 ): string {
-	return drawingIdOf(task).split(":")[0] ?? task.node;
+	return taskNodeOf(task).split(":")[0] ?? task.node;
 }
 
 function stateOf(
@@ -64,7 +56,7 @@ function stateOf(
 	run: RunDetail,
 	drawingId: string,
 ): NodeRunState | undefined {
-	const own = tasks.filter((task) => drawingIdOf(task) === drawingId);
+	const own = tasks.filter((task) => taskNodeOf(task) === drawingId);
 	if (run.interrupt?.node === drawingId && run.status !== "running")
 		return interruptStateOf(run.interrupt.kind);
 	if (own.length === 0) return undefined;
@@ -122,7 +114,7 @@ function runOnlyNodes(
 	const servedIds = new Set(served.nodes.map((node) => node.id));
 	const drawn: DrawnNode[] = [];
 	const stale: string[] = [];
-	for (const id of new Set(run.tasks.map(drawingIdOf))) {
+	for (const id of new Set(run.tasks.map(taskNodeOf))) {
 		if (servedIds.has(id) || groups.has(id)) continue;
 		const parent = id.split(":").slice(0, -1).join(":");
 		// What ran inside a subgraph's node the structure does not expand (xray 0, or a subgraph the server keeps whole at

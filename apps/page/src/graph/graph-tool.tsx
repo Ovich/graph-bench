@@ -8,14 +8,19 @@ import {
 	type RunInterrupt,
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type NodeCalls, nodeCallsOf } from "../calls";
+import {
+	callNodeOf,
+	linkCalls,
+	type NodeCalls,
+	nodeCallsOf,
+	taskNodeOf,
+} from "../calls";
 import { countOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
 import { DevTool } from "../lib/dev-tool";
 import { type GraphOpened, graphKeyOf, useKept } from "../lib/kept";
 import { Fact, InspectorHead, Split } from "../lib/pane";
 import {
-	drawingIdOf,
 	type GraphPicture,
 	pictureOf,
 	playbackMomentsOf,
@@ -28,7 +33,6 @@ import { DRAWING_MARGIN, GraphViewport } from "./graph-viewport";
 import { busyOfNodes, type NodeBusy } from "./node-busy";
 import { type GraphLinks, NodePane } from "./node-pane";
 import { PlaybackScrubber } from "./playback-scrubber";
-import { callNodeOf, linkCalls } from "./task-calls";
 import { TaskTimeline } from "./task-timeline";
 import type { GraphXray } from "./use-graph-view";
 import "./graph-tool.css";
@@ -178,7 +182,7 @@ export function GraphTool(props: {
 		...new Set(
 			(props.run?.tasks ?? [])
 				.filter((task) => props.xray === 1 || !task.namespace)
-				.map(drawingIdOf),
+				.map(taskNodeOf),
 		),
 	];
 	const place = opened.node ? lanes.indexOf(opened.node) : -1;
@@ -187,7 +191,7 @@ export function GraphTool(props: {
 		return next ? () => open({ node: next }) : undefined;
 	};
 	const openedTasks = props.run?.tasks.filter(
-		(task) => drawingIdOf(task) === opened.node,
+		(task) => taskNodeOf(task) === opened.node,
 	);
 	return (
 		<DevTool
