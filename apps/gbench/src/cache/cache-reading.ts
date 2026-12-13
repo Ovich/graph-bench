@@ -64,13 +64,13 @@ function overlappingWritersOf(writers: ProjectCall[]): ProjectCall[][] {
 }
 
 /**
- * D16: calls writing the same first marked prefix, each sent before any other's first content. The groups, each in
+ * D16: calls writing the same last marked prefix, each sent before any other's first content. The groups, each in
  * send order, the first kept `written`.
  */
 function doubleWriteGroupsOf(project: ProjectCall[]): ProjectCall[][] {
 	const byPrefix = new Map<string, ProjectCall[]>();
 	for (const entry of project) {
-		const key = entry.prefixes[0]?.hash;
+		const key = lastPrefix(entry)?.hash;
 		if (!key || entry.sentAt === null || usageOutcomeOf(entry) !== "written")
 			continue;
 		byPrefix.set(key, [...(byPrefix.get(key) ?? []), entry]);

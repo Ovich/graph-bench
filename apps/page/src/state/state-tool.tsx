@@ -179,7 +179,8 @@ function StateOfRun(props: StateToolProps & { view: RunStateView }) {
 					),
 				).flatMap((group) => group.rows)
 			}
-			keyOf={(each) => each.key}
+			// the pane starts at its top again when the step changes, as when another channel opens
+			keyOf={(each) => `${each.key}:${stepAt}`}
 			opened={row}
 			onOpen={(next) => open(next?.key ?? null)}
 			pane={{

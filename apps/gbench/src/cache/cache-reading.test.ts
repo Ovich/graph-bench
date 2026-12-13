@@ -41,7 +41,10 @@ function creationOf(row: StoredRow): CallCreation {
 }
 
 /** The capture's runs into fresh records, each as `<name>` started at its time moved by `shiftMs`. */
-function recordsOf(runs: { from: string; as: string; shiftMs: number }[]) {
+function recordsOf(
+	runs: { from: string; as: string; shiftMs: number }[],
+	edit: (row: StoredRow) => StoredRow = (row) => row,
+) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-cache-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -63,7 +66,7 @@ function recordsOf(runs: { from: string; as: string; shiftMs: number }[]) {
 			).toISOString(),
 		});
 		for (const row of capture.calls.filter((call) => call.run_name === from))
-			records.calls.add(run, creationOf(row));
+			records.calls.add(run, creationOf(edit(row)));
 	}
 	return { records, context: { records } };
 }
@@ -101,6 +104,53 @@ test("run twice within a minute: r1 writes each prefix first, its second think a
 		"read",
 	]);
 	expect(r2.share).toBeGreaterThan(0);
+});
+
+/** The two parallel `think` calls (2 and 3), made alike up to their last marker, each end on a user part with its own marker, its text chosen by call number. */
+function endingOn(
+	textOf: (n: number) => string,
+): (row: StoredRow) => StoredRow {
+	return (row) => {
+		const n = Number(row.n);
+		if (row.run_name !== "r1" || (n !== 2 && n !== 3)) return row;
+		const messages = JSON.parse(row.context as string) as {
+			role: string;
+			parts: object[];
+		}[];
+		// the two calls differ only by their own part of the topic: made alike, they share all but the last marker
+		for (const message of messages)
+			if (message.role === "user")
+				message.parts = [{ type: "text", text: "the same question" }];
+		messages.push({
+			role: "user",
+			parts: [
+				{ type: "text", text: textOf(n), cacheControl: { type: "ephemeral" } },
+			],
+		});
+		return { ...row, context: JSON.stringify(messages) };
+	};
+}
+
+const doubleWritesOf = (edit: (row: StoredRow) => StoredRow) => {
+	const { records, context } = recordsOf(
+		[{ from: "r1", as: "r1", shiftMs: 0 }],
+		edit,
+	);
+	return Cache.ofRun(context, heldRun(records, "r1")).doubleWrites.map(
+		(group) => group.calls,
+	);
+};
+
+test("two parallel calls ending on the same marked prefix are still a double write", () => {
+	expect(doubleWritesOf(endingOn(() => "same ending"))).toEqual([
+		["0002", "0003"],
+	]);
+});
+
+test("a beginning two parallel calls share, ending on different marked prefixes, is not reported (a real double write given up, D23)", () => {
+	expect(
+		doubleWritesOf(endingOn((n) => (n === 2 ? "one ending" : "other ending"))),
+	).toEqual([]);
 });
 
 test("the same calls again six minutes later: their 5 min prefixes expired", () => {
