@@ -1,10 +1,12 @@
 // `show --cache` in words (findings#F5, #F7, #2.7): data, no advice; the same words as the page.
 import { expect, test } from "bun:test";
 import type { CacheCall, CacheRun } from "@graph-bench/contracts";
-import type { Records, RunRow } from "../records";
+import type { RunRow } from "../records";
 import { cacheLensOf } from "./cache-lens";
 
-const context = { records: { project: { name: "p" } } } as unknown as Records;
+const context = {
+	records: { project: { name: "p" } },
+} as unknown as Parameters<typeof cacheLensOf>[0];
 const run = { graphId: "g", name: "r1" } as RunRow;
 
 const callOf = (over: Partial<CacheCall>): CacheCall => ({
