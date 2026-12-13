@@ -365,7 +365,10 @@ function callAnswer({
 }: ShownCall): VerbAnswer {
 	const call = read.record;
 	const detail = detailOf(run, read, options.facts);
-	const costText = options.facts?.get(callNumberOf(call.n ?? 0))?.costText;
+	const found = options.facts?.get(callNumberOf(call.n ?? 0));
+	const costText = found?.costText;
+	const costByKindText =
+		detail.row.state === "failed" ? undefined : found?.costByKindText;
 	const runAddress = `${run.graphId}/${run.name}`;
 	if (options.read) {
 		const json = callJsonOf(detail);
@@ -450,6 +453,7 @@ function callAnswer({
 				];
 	const text = [
 		headerLine(address, detail, costText),
+		...(costByKindText ? [`cost by kind: ${costByKindText}`] : []),
 		...notes.header,
 		...capturedLine(detail),
 		parametersLine(detail),

@@ -3,6 +3,7 @@
 import {
 	type CallCost,
 	callNumberOf,
+	type DollarsByKind,
 	EXIT,
 	isModelCall,
 	type RunCost,
@@ -30,6 +31,15 @@ export const callCostText = (cost: CallCost): string =>
 /** A run's cost as every verb prints it (cost-cache#D34). */
 export const costText = (cost: number | null) =>
 	cost === null ? "— (no call priced)" : moneyText(cost);
+
+/** A cost in its four parts, as `--cost` and `show <run>/<call>` print them. */
+export const dollarsByKindText = (dollars: DollarsByKind): string =>
+	[
+		`cache read ${moneyText(dollars.read)}`,
+		`cache written ${moneyText(dollars.written)}`,
+		`input, not cached ${moneyText(dollars.plain)}`,
+		`output ${moneyText(dollars.output)}`,
+	].join(" · ");
 
 function headline(cost: RunCost): string {
 	return [
@@ -63,7 +73,13 @@ export function costLensOf(
 	const lines = [
 		headline(cost),
 		...(cost.notPriced ? [`${cost.notPriced} calls not priced`] : []),
-		...cost.perNode.map(nodeLine),
+		...(cost.dollars ? [`by kind: ${dollarsByKindText(cost.dollars)}`] : []),
+		...cost.perNode.flatMap((node) => [
+			nodeLine(node),
+			...(node.dollars
+				? [`  by kind: ${dollarsByKindText(node.dollars)}`]
+				: []),
+		]),
 	];
 	const costliest = cost.perNode[0]?.path.join("/");
 	const first = calls.find(

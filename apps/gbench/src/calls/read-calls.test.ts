@@ -81,15 +81,27 @@ function runSeenByHook() {
 	writeFileSync(
 		folder.file(5),
 		`${[
-			...callLines(5, 1, NOW - 900, tagsOf("think"), {
-				retry: 0,
-				request: JSON.stringify(REQUEST),
-			}),
-			...callLines(5, 2, NOW - 800, tagsOf("think"), {
-				retry: 1,
-				request: JSON.stringify(REQUEST),
-				body: Buffer.from(answer(USAGE)),
-			}),
+			...callLines(
+				5,
+				1,
+				NOW - 900,
+				tagsOf("think", { task_id: "task-think" }),
+				{
+					retry: 0,
+					request: JSON.stringify(REQUEST),
+				},
+			),
+			...callLines(
+				5,
+				2,
+				NOW - 800,
+				tagsOf("think", { task_id: "task-think" }),
+				{
+					retry: 1,
+					request: JSON.stringify(REQUEST),
+					body: Buffer.from(answer(USAGE)),
+				},
+			),
 			...callLines(5, 3, NOW - 500, tagsOf("elsewhere"), {
 				request: JSON.stringify({
 					model: "claude-haiku-5-5",
@@ -150,6 +162,14 @@ test("a captured call carries its request as sent, its response and usage, its r
 		attempts: [{ retry: 0 }, { retry: 1 }],
 	});
 	expect(detail?.captured?.requestHeaders["x-api-key"]).toBe("[redacted]");
+});
+
+test("a row carries the task id when the hook saw the call, and none otherwise", () => {
+	const { records, run } = runSeenByHook();
+	expect(Calls.detail({ records }, run, 1)?.row.taskId).toBe("task-think");
+	const unseen = Calls.detail({ records }, run, 2)?.row;
+	expect(unseen).toBeDefined();
+	expect(unseen).not.toHaveProperty("taskId");
 });
 
 test("a stream call the hook did not see says so, and keeps what the stream carries", () => {

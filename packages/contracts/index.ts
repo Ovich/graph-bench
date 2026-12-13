@@ -516,7 +516,10 @@ export interface CallRow {
 	cost?: number | null;
 	/** Why `cost` is null (cost-cache#D32: the "—" cell's tooltip). */
 	costWhy?: CostWhy;
+	/** The cost in its four parts, in dollars; absent when not priced. */
 	dollars?: DollarsByKind;
+	/** The task's id, when the capture hook saw the call. */
+	taskId?: string;
 	/** A model call's cache outcome (cost-cache#D15), null for a tool or a custom row. */
 	outcome?: Outcome | null;
 	/** A tool's output or a custom event's data, cut, for the row; a folded custom row's joined text or `kind × N`. */

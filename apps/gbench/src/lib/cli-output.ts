@@ -41,9 +41,18 @@ function afterDry(answer: VerbAnswer, typed: string[]): VerbAnswer {
 		: { ...answer, text: `${answer.text}\nhint: send the same without --dry` };
 }
 
-/** Keys whose numbers are dollars (fixes#D11): rounded to 8 decimals, other fractions to 4. */
+/** Keys whose numbers are dollars (fixes#D11): rounded to 8 decimals, other fractions to 4. `read`, `written`, `plain` and `output` are a cost's parts (`DollarsByKind`); their token counts are whole, so never rounded. */
 const isMoneyKey = (key: string): boolean =>
-	["cost", "spent", "budget", "price"].includes(key) || key.endsWith("Cost");
+	[
+		"cost",
+		"spent",
+		"budget",
+		"price",
+		"read",
+		"written",
+		"plain",
+		"output",
+	].includes(key) || key.endsWith("Cost");
 
 const roundedNumbers = (key: string, value: unknown): unknown =>
 	typeof value === "number" && !Number.isInteger(value)
@@ -51,7 +60,7 @@ const roundedNumbers = (key: string, value: unknown): unknown =>
 		: value;
 
 /** The `--json` envelope (fixes#D11): compact unless stdout is a terminal or `--pretty` is given. */
-function envelopeText(
+export function envelopeText(
 	answer: VerbAnswer,
 	next: string[],
 	pretty: boolean,

@@ -20,7 +20,12 @@ import {
 } from "./price-table";
 
 export { usageOfCall } from "./call-pricing";
-export { type CostContext, callCostText, costText } from "./cost-lens";
+export {
+	type CostContext,
+	callCostText,
+	costText,
+	dollarsByKindText,
+} from "./cost-lens";
 export type { PriceTable } from "./price-table";
 
 /** The shipped table with the project's rows over it; doctor hands only the folder. */
