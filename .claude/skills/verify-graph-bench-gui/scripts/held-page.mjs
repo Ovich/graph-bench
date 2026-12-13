@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]
+// held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] --cdp <your port, never 9222 or 9333>
 // held-page.mjs look <dir> <png> [--when-text "<text>" [--when-within <s>]] [--hover-sel "<css>"] [--click "<text>" | --click-sel "<css>"]
 //                                [--key f] [--type "<text>"]
 //                                [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text "<text>" --within <s>]
@@ -43,9 +43,10 @@ import { join, resolve } from "node:path";
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i < 0 ? dflt : argv[i + 1]; };
 const [mode, a1, a2] = argv;
-const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] [--cdp 9333]\n       held-page.mjs look <dir> <png> [--when-text \"<text>\" [--when-within <s>]] [--hover-sel \"<css>\"] [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>] [--titles \"<css>\"] [--shot-sel \"<css>\"] [--clip <file>]";
+const usage = "usage: held-page.mjs open <url> <dir> [--width 1600] [--height 900] [--scheme light|dark] [--hold-min 90] --cdp <your port, never 9222 or 9333>\n       held-page.mjs look <dir> <png> [--when-text \"<text>\" [--when-within <s>]] [--hover-sel \"<css>\"] [--click \"<text>\" | --click-sel \"<css>\"] [--key f] [--type \"<text>\"] [--then <key>] [--wheel <px>] [--settle light|dark] [--wait-text \"<text>\" --within <s>] [--frames <s>] [--scheme light|dark] [--width <px>] [--titles \"<css>\"] [--shot-sel \"<css>\"] [--clip <file>]";
 if (!["open", "look"].includes(mode) || !a1 || !a2 || a1.startsWith("--") || a2.startsWith("--")) { console.error(usage); process.exit(2); }
-if (mode === "open" && Number(opt("cdp", "9333")) === 9222) { console.error("held-page: 9222 is the watched browser's CDP port, shared by other sessions; take another (--cdp 9333)"); process.exit(2); }
+if (mode === "open" && [9222, 9333].includes(Number(opt("cdp", "")))) { console.error("held-page: 9222 and 9333 are the debugging ports of browsers other sessions and the person share; take a port of your own range (--cdp <port>)"); process.exit(2); }
+if (mode === "open" && !Number(opt("cdp", ""))) { console.error("held-page: open needs --cdp <port of your own range>"); process.exit(2); }
 
 const req = createRequire(join(process.cwd(), "noop.js"));
 let pw;
@@ -56,7 +57,7 @@ const { chromium } = pw;
 if (mode === "open") {
   const [url, dir] = [a1, resolve(a2)];
   const holdMin = Number(opt("hold-min", "90"));
-  const cdp = Number(opt("cdp", "9333"));
+  const cdp = Number(opt("cdp", ""));
   mkdirSync(dir, { recursive: true });
   const log = join(dir, "held-console.jsonl");
   const note = (o) => appendFileSync(log, `${JSON.stringify({ at: new Date().toISOString(), ...o })}\n`);

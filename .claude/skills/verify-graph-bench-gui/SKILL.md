@@ -13,9 +13,9 @@ The redesign plan, `%USERPROFILE%\charrette_appdata\docs\graph-bench\2026-12-13-
 
 ## Run the app
 
-Through `run-graph-bench` (`.claude/skills/run-graph-bench/SKILL.md`): build the binary (`bun run build`), serve it with the test home, `GBENCH_HOME=~/.graph-bench-test` and `GBENCH_NO_HUB=1`, **never** the person's `~/.graph-bench`. Open it in **your own headed Chromium and profile** (`HEADED=1`); never the watched browser on CDP 9222 nor a Playwright MCP browser. `gbench` prints `page http://localhost:<port>/`; any deep path opens, no token or cookie. The page reads `/api/state` every 2 s and `/api/live` (SSE) for changes; a stopped instance shows the disconnected banner and logs `ERR_CONNECTION_REFUSED` / `ERR_INCOMPLETE_CHUNKED_ENCODING` (expected, said so).
+Through `run-graph-bench` (`.claude/skills/run-graph-bench/SKILL.md`): build the binary (`bun run build`), serve it with the test home, `GBENCH_HOME=~/.graph-bench-test` and `GBENCH_NO_HUB=1`, **never** the person's `~/.graph-bench`. Open it in **your own headed Chromium and profile** (`HEADED=1`); never the watched browser on CDP 9222, the person's on 9333, nor a Playwright MCP browser. `gbench` prints `page http://localhost:<port>/`; any deep path opens, no token or cookie. The page reads `/api/state` every 2 s and `/api/live` (SSE) for changes; a stopped instance shows the disconnected banner and logs `ERR_CONNECTION_REFUSED` / `ERR_INCOMPLETE_CHUNKED_ENCODING` (expected, said so).
 
-**Data to stand on**: the recorded runs the paired walk makes; the examples on the stand-in (no key); and the **large records**, `bun tests/large-records/write-large-records.ts --folder <project> --home <scratch home>`: `large_records/r1` of 200 calls with tasks, checkpoints and events, and `exp:1` of 700 tries on 67 labs, replies of 12 KB, 1,400 marks by two graders (`judge-a`, `judge-b`). Serve that folder with a scratch home, never the person's.
+**Data to stand on**: the recorded runs the paired walk makes; the examples on the stand-in (no key); and the **large records**, `bun tests/large-records/write-large-records.ts --folder <project> --home <scratch home>`: `large_records/r1` of 200 calls with tasks, checkpoints and events, and `exp:1` of 700 tries on 67 labs, replies of 12 KB, 1,400 marks by two graders (`judge-a`, `judge-b`). Serve that folder with a scratch home, never the person's: `--folder` and the served folder must be the same canonical (Windows, backslash) path, else the records land in another project and nothing new shows (`tests/large-records/measure-lab-reads.mjs` then measures nothing); a try filed by hand needs a real variant (`l5`, `l5-2`) and a fresh `n`.
 
 ## Scope and inputs
 
@@ -53,11 +53,11 @@ The states to reach are the scenes, 117 in `SRC/scenes.mjs`: the synthetic ones 
 
 ## Look
 
-Scripts, from the repository root (`bun install` once; Playwright is `@playwright/test`; every one bounded, `HEADED=1`):
+Scripts, in `.claude/skills/verify-graph-bench-gui/scripts/`, run from the repository root as `node .claude/skills/verify-graph-bench-gui/scripts/<name>.mjs` (`bun install` once; Playwright is `@playwright/test`; every one bounded, `HEADED=1`):
 
-- `scripts/fresh-open.mjs "<url>" <shot>.png [--scheme dark]`: the address reopened with no storage.
-- `scripts/frame-shots.mjs "<url>" <shots> --label app`: every width and theme, tokens, type, overflow, console errors, failed requests, one JSON line each. Its `--story`, `--step` and `--theme-attr` belong to the retired v17 prototype: do not use them.
-- `scripts/held-page.mjs open "<link>" <shots>/held` (background; prints `{pid, cdp}`; stop by PID and tree), then `held-page.mjs look <shots>/held <shot>.png [--click … --key … --type … --wheel … --wait-text … --frames … --scheme … --width …]`: one page held open across steps, so following, marks and pausing are judged on a page never reloaded. It logs console errors to `held-console.jsonl` and every non-GET request to `held-writes.jsonl`. It refuses CDP 9222.
+- `fresh-open.mjs "<url>" <shot>.png [--scheme dark]`: the address reopened with no storage.
+- `frame-shots.mjs "<url>" <shots> --label app`: every width and theme, tokens, type, overflow, console errors, failed requests, one JSON line each. Its `--story`, `--step` and `--theme-attr` belong to the retired v17 prototype: do not use them.
+- `held-page.mjs open "<link>" <shots>/held --cdp <a port of your own range>` (`--cdp` is required; 9222 and 9333 are refused) (background; prints `{pid, cdp}`; stop by PID and tree), then `held-page.mjs look <shots>/held <shot>.png [--click … --key … --type … --wheel … --wait-text … --frames … --scheme … --width …]`: one page held open across steps, so following, marks and pausing are judged on a page never reloaded. It logs console errors to `held-console.jsonl` and every non-GET request to `held-writes.jsonl`. It refuses CDP 9222.
 
 Screenshots go to `$env:TEMP\graph-bench-verify\<date>-<scope>\`, never into the repository. Hold one page across a walk; a new link is a new `open`.
 
