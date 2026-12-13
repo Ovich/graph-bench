@@ -289,6 +289,7 @@ export function AppShell() {
 						<AddressField
 							projectName={projectName}
 							graphIds={graphs.map((graph) => graph.graph_id)}
+							experiments={experiments.experiments}
 							onGo={goTo}
 							onClose={opened.close}
 						/>

@@ -1,5 +1,9 @@
 // The graph switcher (`g`) and the address field (`/`) of the prototype v17's p-find (see-graph#D27). Read-only: they only move the page.
-import type { GraphMark, GraphState } from "@graph-bench/contracts";
+import type {
+	ExperimentSummary,
+	GraphMark,
+	GraphState,
+} from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
 import { addressFrom } from "./page-address";
@@ -90,6 +94,7 @@ export function AddressBar(props: { address: string; onOpen: () => void }) {
 export function AddressField(props: {
 	projectName: string;
 	graphIds: string[];
+	experiments: ExperimentSummary[];
 	onGo: (address: PageAddress) => void;
 	onClose: () => void;
 }) {
@@ -113,7 +118,12 @@ export function AddressField(props: {
 				onKeyDown={(event) => {
 					if (event.key === "Escape") props.onClose();
 					if (event.key !== "Enter") return;
-					const reading = addressFrom(typed, props.projectName, props.graphIds);
+					const reading = addressFrom(
+						typed,
+						props.projectName,
+						props.graphIds,
+						props.experiments,
+					);
 					if ("problem" in reading) return setProblem(reading.problem);
 					props.onGo(reading.goTo);
 					props.onClose();

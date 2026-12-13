@@ -1438,6 +1438,8 @@ export interface ExperimentSummary {
 	ended?: string;
 	roundCount: number;
 	keptCount: number;
+	/** The labs its rounds were sent on: where the page finds the experiment a `v:<variant>` was sent in. */
+	labs: string[];
 }
 
 /** exp-spend: the question's whole-graph runs, started by the bench while one of its experiments was open (`--no-exp` left out). Reported, not held to the budget. */

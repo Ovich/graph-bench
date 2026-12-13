@@ -419,6 +419,7 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
+		labs: [...new Set(rounds.map((round) => round.lab))],
 	};
 }
 
