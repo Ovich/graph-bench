@@ -8,6 +8,8 @@ import { Cache } from ".";
 
 /** `text` or `text|5m`: a block, marked when it has a ttl; the first is the system block. */
 interface Sent {
+	/** The parallel copy of the outer node the stream named (a new run); absent for an old run. */
+	copy?: string;
 	at: number; // s
 	answers?: number; // s until first content
 	node?: string;
@@ -116,7 +118,7 @@ function answersOf(sent: Sent[], given?: ReturnType<typeof usagesOf>) {
 			step: call.step ?? n,
 			model: call.model ?? "claude-haiku-5-5",
 			provider: "anthropic",
-			params: {},
+			params: call.copy ? { copyId: call.copy } : {},
 			context: [
 				{ role: "system", parts: [part(call.blocks[0] as string)] },
 				...call.blocks
@@ -424,35 +426,74 @@ const CASES: Case[] = [
 		right: { "r1/2": { cause: null } },
 		groups: [],
 	},
-	{
-		name: "two parallel loops of one node, three turns each, interleaved at different steps",
-		sent: [
-			{ at: 0, step: 3, node: "scout", blocks: ["S|5m", "qA|5m"] },
-			{ at: 10, step: 4, node: "scout", blocks: ["S|5m", "qB|5m"] },
-			{ at: 20, step: 5, node: "scout", blocks: ["S|5m", "qA", "a1|5m"] },
-			{ at: 30, step: 6, node: "scout", blocks: ["S|5m", "qB", "b1|5m"] },
-			{ at: 40, step: 7, node: "scout", blocks: ["S|5m", "qA", "a1", "a2|5m"] },
-			{ at: 50, step: 8, node: "scout", blocks: ["S|5m", "qB", "b1", "b2|5m"] },
-		],
-		right: Object.fromEntries(
-			[3, 4, 5, 6].map((n) => [`r1/${n}`, { cause: FIRST }]),
-		),
-		groups: [],
-	},
-	{
-		name: "the same loops, one's second turn truly changed its first message",
-		sent: [
-			{ at: 0, step: 3, node: "scout", blocks: ["S|5m", "qA|5m"] },
-			{ at: 10, step: 4, node: "scout", blocks: ["S|5m", "qB|5m"] },
-			{ at: 20, step: 5, node: "scout", blocks: ["S|5m", "qA", "a1|5m"] },
-			{ at: 30, step: 6, node: "scout", blocks: ["S|5m", "qB2", "b1|5m"] },
-		],
-		right: {
-			"r1/3": { cause: FIRST },
-			"r1/4": { cause: CHANGED, at: "messages[0].content[0]" },
-		},
-		groups: [],
-	},
+	...[true, false].flatMap((ids): Case[] => {
+		const loop = (
+			copy: "a" | "b",
+			at: number,
+			step: number,
+			blocks: string[],
+		) => ({
+			at,
+			step,
+			node: "scout",
+			blocks,
+			...(ids ? { copy } : {}),
+		});
+		const how = ids ? "with the copies' ids" : "without ids";
+		const unsure = ids ? FIRST : "unexplained";
+		return [
+			{
+				name: `22: two parallel loops of one node, three turns each, interleaved at different steps, ${how}`,
+				sent: [
+					loop("a", 0, 3, ["S|5m", "qA|5m"]),
+					loop("b", 10, 4, ["S|5m", "qB|5m"]),
+					loop("a", 20, 5, ["S|5m", "qA", "a1|5m"]),
+					loop("b", 30, 6, ["S|5m", "qB", "b1|5m"]),
+					loop("a", 40, 7, ["S|5m", "qA", "a1", "a2|5m"]),
+					loop("b", 50, 8, ["S|5m", "qB", "b1", "b2|5m"]),
+				],
+				right: {
+					// the second loop's first turn: a first write with ids, a guess without
+					"r1/2": { cause: unsure },
+					...Object.fromEntries(
+						[3, 4, 5, 6].map((n) => [`r1/${n}`, { cause: FIRST }]),
+					),
+				},
+				groups: [],
+			},
+			{
+				name: `22: the same loops, one's second turn truly changed its first message, ${how}`,
+				sent: [
+					loop("a", 0, 3, ["S|5m", "qA|5m"]),
+					loop("b", 10, 4, ["S|5m", "qB|5m"]),
+					loop("a", 20, 5, ["S|5m", "qA", "a1|5m"]),
+					loop("b", 30, 6, ["S|5m", "qB2", "b1|5m"]),
+				],
+				right: {
+					"r1/3": { cause: FIRST },
+					"r1/4": ids
+						? { cause: CHANGED, at: "messages[0].content[0]" }
+						: { cause: "unexplained" },
+				},
+				groups: [],
+			},
+			{
+				name: `23: a loop that starts after the other has gone on, its first turn, ${how}`,
+				sent: [
+					loop("a", 0, 3, ["S|5m", "qA|5m"]),
+					loop("a", 10, 5, ["S|5m", "qA", "a1|5m"]),
+					loop("b", 20, 6, ["S|5m", "qB|5m"]),
+					loop("a", 30, 7, ["S|5m", "qA", "a1", "a2|5m"]),
+				],
+				right: {
+					"r1/3": { cause: unsure },
+					"r1/2": { cause: FIRST },
+					"r1/4": { cause: FIRST },
+				},
+				groups: [],
+			},
+		];
+	}),
 ];
 
 for (const each of CASES)

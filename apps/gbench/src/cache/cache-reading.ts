@@ -156,6 +156,7 @@ function sharedWriteOf(
 interface CauseScene {
 	entry: ProjectCall;
 	earlier: ProjectCall[];
+	project: ProjectCall[];
 	minimum: number | null;
 }
 
@@ -180,7 +181,8 @@ function expired({ entry, earlier }: CauseScene): boolean {
 
 /**
  * The family's earlier call this one continues: the one it shares the most blocks with, the newest on a tie, never
- * a sibling of the same step (a fan-out's workers differ by design). Parallel loops each meet their own last turn.
+ * a sibling of the same step (a fan-out's workers differ by design), nor, when both say theirs, another parallel
+ * copy's. Parallel loops each meet their own last turn.
  */
 function previousOf(entry: ProjectCall, earlier: ProjectCall[]) {
 	let best: ProjectCall | undefined;
@@ -188,7 +190,9 @@ function previousOf(entry: ProjectCall, earlier: ProjectCall[]) {
 	for (const other of earlier) {
 		if (
 			other.family !== entry.family ||
-			(other.run.name === entry.run.name && other.call.step === entry.call.step)
+			(other.run.name === entry.run.name &&
+				other.call.step === entry.call.step) ||
+			(other.copy && entry.copy && other.copy !== entry.copy)
 		)
 			continue;
 		const shared = sharedBlocks(other, entry);
@@ -198,6 +202,33 @@ function previousOf(entry: ProjectCall, earlier: ProjectCall[]) {
 		}
 	}
 	return best;
+}
+
+/** `later` carries on from `from`: it shares all of the marked prefix `from` carried. */
+const continues = (later: ProjectCall, from: ProjectCall) =>
+	sharedBlocks(from, later) >=
+	(lastPrefix(from)?.blocks ?? Number.POSITIVE_INFINITY);
+
+/**
+ * The node ran in turns of parallel copies in this run: a call carries on from an earlier one past a call between
+ * them that does not. Then, with no copy ids to tell them apart, which call came before this one is a guess.
+ */
+function sideBySide({ entry, project }: CauseScene): boolean {
+	const own = project.filter(
+		(other) =>
+			other.family === entry.family &&
+			other.run.name === entry.run.name &&
+			other.run.graphId === entry.run.graphId,
+	);
+	return own.some((later, at) => {
+		const from = own.slice(0, at).findLast((other) => continues(later, other));
+		return (
+			from !== undefined &&
+			own
+				.slice(own.indexOf(from) + 1, at)
+				.some((between) => !continues(between, from))
+		);
+	});
 }
 
 /** The call this one continues carried a marked prefix this call matches only up to an earlier block. */
@@ -228,6 +259,15 @@ const WRITTEN_CAUSES: [Cause, (scene: CauseScene) => boolean][] = [
 	["first write of this prefix", firstWrite],
 ];
 
+/** A changed block is said only when the call before this one is certain: its copy known, or the node never ran side by side. */
+function writtenCauseOf(scene: CauseScene): Cause {
+	const cause = WRITTEN_CAUSES.find(([, holds]) => holds(scene))?.[0];
+	if (cause !== "an earlier block changed") return cause ?? "unexplained";
+	const previous = previousOf(scene.entry, scene.earlier);
+	const copyKnown = previous?.copy && scene.entry.copy;
+	return copyKnown || !sideBySide(scene) ? cause : "unexplained";
+}
+
 function causeOf(scene: CauseScene, outcome: Outcome): Cause | null {
 	const marked = scene.entry.markers.length > 0;
 	switch (outcome) {
@@ -241,9 +281,7 @@ function causeOf(scene: CauseScene, outcome: Outcome): Cause | null {
 			return "a parallel call wrote the same prefix";
 		case "written":
 			if (!marked) return "markers set below LangChain: not visible";
-			return (
-				WRITTEN_CAUSES.find(([, holds]) => holds(scene))?.[0] ?? "unexplained"
-			);
+			return writtenCauseOf(scene);
 		case "plain":
 			if (!marked) return "no marker";
 			return scene.minimum !== null &&
@@ -336,6 +374,7 @@ export function cacheRunOf(
 			const scene: CauseScene = {
 				entry,
 				earlier: project.filter((other) => isEarlier(other, entry)),
+				project,
 				minimum: pricer.minimumOf(entry.call),
 			};
 			const cause = followedLive ? causeOf(scene, outcome) : null;
