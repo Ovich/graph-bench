@@ -1258,6 +1258,20 @@ export interface Mandate {
 	budget: number;
 	involve: InvolveMode;
 	peers: MandatePeer[];
+	/** Once it changed: every rubric that held, the one in force last. */
+	rubrics?: MandateRubric[];
+	/** One the agent proposes: nothing of it holds before the human's yes. */
+	proposed?: MandateRubric;
+}
+
+/** A rubric as it was agreed or proposed, whole. */
+export interface MandateRubric
+	extends Pick<Mandate, "good" | "checks" | "judge"> {
+	at: string;
+	/** The human's: they asked for it, or said yes. */
+	humanWords?: string;
+	/** The agent's, when it proposed it. */
+	why?: string;
 }
 
 /** An experiment's stored state (experiments#D13). */
@@ -1283,6 +1297,8 @@ export type ExperimentEventKind =
 	| "flag"
 	/** `--against`: what the next versions are compared with; its text a version's key. */
 	| "against"
+	/** The rubric changed; its text the human's words. */
+	| "rubric"
 	| "ended";
 
 /** Who wrote an event or a verdict: the agent, the page (Pause, Continue) or a peer by its name. */

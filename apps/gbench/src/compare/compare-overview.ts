@@ -42,8 +42,7 @@ function readComparisonsIn(
 		experiment,
 		reference.version,
 	)?.by.at(-1)?.n;
-	const { judge } = experiment.mandate;
-	const criteria = Experiment.criteria(experiment.mandate);
+	const proposed = Experiment.rubricProposed(experiment);
 	return {
 		reference,
 		...(fromStart ? { fromStart } : {}),
@@ -51,16 +50,8 @@ function readComparisonsIn(
 		comparisons,
 		decisions,
 		versionsCompared: Experiment.compared(context, experiment),
-		rubrics: criteria.length
-			? [
-					{
-						n: 1,
-						criteria,
-						...(judge ? { judge: judge.name } : {}),
-						at: experiment.agreedAt ?? experiment.opened,
-					},
-				]
-			: [],
+		rubrics: Experiment.rubrics(experiment),
+		...(proposed ? { rubricProposed: proposed } : {}),
 	};
 }
 

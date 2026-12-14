@@ -149,6 +149,11 @@ function noteLines(
 			(verdict === "worse" && grades.value > 0));
 	return [
 		...humanLines(said, names),
+		...(said.again
+			? [
+					`the answers of compare:${said.again} by rubric ${said.rubric}: its grades are not set against these`,
+				]
+			: []),
 		...repeatLines(said, names),
 		...(isSplit
 			? ["the picks and the grades say opposite things: read the lost pairs"]
@@ -254,6 +259,17 @@ function nextOf(
 	const version = versions.get(record.a);
 	if (said.kind === "same" || !said.numbers || !version)
 		return ["gbench show '@exp'"];
+	// the rubric changed since: its verdict is of what was asked before
+	if (experiment && said.rubric < Experiment.rubrics(experiment).length)
+		return [
+			gbenchLine(
+				"compare",
+				...[record.a, record.b].flatMap(
+					(key) => versions.get(key)?.address ?? [],
+				),
+				"--again",
+			),
+		];
 	const decide = (kind: string) =>
 		gbenchLine("decide", version.address, kind, "<reason>");
 	const { verdict, share } = said.numbers;

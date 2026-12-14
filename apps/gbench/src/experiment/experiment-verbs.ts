@@ -495,6 +495,8 @@ export function humanWordsLines(
 		...events.flatMap((event, index) => {
 			if (event.kind === "agreed")
 				return [`  agreed (${event.at}): "${event.text ?? ""}"`];
+			if (event.kind === "rubric")
+				return [`  on the rubric (${event.at}): "${event.text ?? ""}"`];
 			if (event.kind !== "answered") return [];
 			// D18: an ask on a variant the reader may not see yet stays out with its verdict
 			const all = context.records.verdicts.of(experiment.id);

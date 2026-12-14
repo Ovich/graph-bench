@@ -51,6 +51,7 @@ import {
 	heldIdeasOf,
 	roundsOf,
 } from "./experiment-rounds";
+import { rubricProposed } from "./experiment-rubric";
 import { runSpendOf, spendLine } from "./experiment-run-spend";
 import {
 	estimatedWords,
@@ -206,6 +207,7 @@ export function shownExperiment(
 							`  v:${variant}${verdictLine(context, verdict)}${lateMark(context, verdict)}`,
 					);
 	});
+	const proposal = rubricProposed(experiment);
 	const words = humanWordsLines(context, experiment, hidden);
 	// D22 (v1-F2): --json carries the experiment, as blind as the text
 	const detail = blindDetail(detailOf(context, experiment), hidden, reader);
@@ -218,6 +220,9 @@ export function shownExperiment(
 			[
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
+				...(proposal
+					? [`a change of the rubric waits for the human: ${proposal.why}`]
+					: []),
 				...versions,
 				...mandateLines(experiment.mandate),
 				...ideaLines(detail, ideas, originals, hasMarks),
@@ -234,6 +239,9 @@ export function shownExperiment(
 				...words,
 			].join("\n"),
 			[
+				...(proposal
+					? [gbenchLine("experiment", "--agreed", "<their words>")]
+					: []),
 				...missing,
 				...(rounds.length
 					? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
@@ -456,7 +464,10 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
-		...(waits.length || isJudging || isKeepInDoubt(context, experiment)
+		...(waits.length ||
+		isJudging ||
+		isKeepInDoubt(context, experiment) ||
+		rubricProposed(experiment)
 			? {
 					waitsForHuman: waits.includes("ask")
 						? "question"
@@ -632,7 +643,7 @@ function humanWordsOf(
 	const rounds = roundsOf(context, experiment.id);
 	return [
 		...events.flatMap((event, index): HumanWords[] => {
-			if (event.kind === "agreed")
+			if (event.kind === "agreed" || event.kind === "rubric")
 				return [{ on: "agreement", words: event.text ?? "", at: event.at }];
 			if (event.kind !== "answered") return [];
 			const asked = questionOf(events, index, verdicts);
