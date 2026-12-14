@@ -1090,10 +1090,20 @@
 	width: 46px;
 	text-align: right;
 }
-.c-judges,
-.c-known {
+.c-judges {
 	width: 116px;
 	text-overflow: ellipsis;
+}
+/* its words over the columns it has nothing for, to where the decision stands */
+.cp-item > .c-known {
+	flex: 0 1 340px;
+	text-overflow: ellipsis;
+}
+.c-step.none {
+	display: none;
+}
+.cp-item > .c-step.none + .c-judges {
+	flex: 0 1 332px;
 }
 .c-did {
 	width: 112px;
@@ -1199,6 +1209,9 @@
 	.c-did {
 		width: 58px;
 	}
+	.cp-item > .c-step.none + .c-judges {
+		flex-basis: 294px;
+	}
 	.c-judges {
 		width: 78px;
 	}
@@ -1262,6 +1275,9 @@
 	}
 	.c-step {
 		width: 130px;
+	}
+	.cp-item > .c-step.none + .c-judges {
+		flex-basis: 216px;
 	}
 }
 @container list (max-width: 490px) {

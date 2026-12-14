@@ -69,6 +69,9 @@ export function VersionsList(props: {
 				const version = held && versionOfRow(held, row);
 				const decision = held && version && decisionOf(held, version.key);
 				const [newest] = held && version ? newestByRubric(held, version) : [];
+				const judge = held && version && shortJudge(judgedByOf(held, version));
+				// who judged it, in words: they have the room of the figure it lacks
+				const takesStep = !newest && (judge?.length ?? 0) > 10;
 				return (
 					<Fragment key={row.key}>
 						{index === listed.length && line}
@@ -98,7 +101,7 @@ export function VersionsList(props: {
 							</span>
 							{held && version && (
 								<>
-									<span className="c-step">
+									<span className={takesStep ? "c-step none" : "c-step"}>
 										{newest && (
 											<>
 												<Delta
@@ -112,9 +115,7 @@ export function VersionsList(props: {
 											</>
 										)}
 									</span>
-									<span className="c-judges">
-										{shortJudge(judgedByOf(held, version))}
-									</span>
+									<span className="c-judges">{judge}</span>
 								</>
 							)}
 							{version?.key === held?.reference.version && !decision ? (
