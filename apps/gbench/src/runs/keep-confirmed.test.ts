@@ -204,7 +204,7 @@ test("not settled lets the next keep go; asked again until better, the tries are
 	await drawAgain(bench, 8);
 	await found(bench, ["v1", "original"], even(), { fresh: true });
 	expect(await shown(bench)).toContain(
-		"is kept: the new answers could not tell the two apart (compare:2). It may still be slightly better.",
+		"is kept; on new answers, not certain (compare:2). It may still be slightly better.",
 	);
 	await drawAgain(bench, 8);
 	await found(bench, ["v1", "original"], holds("shorter"), { fresh: true });

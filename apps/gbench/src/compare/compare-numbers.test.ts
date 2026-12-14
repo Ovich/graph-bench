@@ -269,6 +269,12 @@ test("a share in percent claims no more than it is", () => {
 		"100",
 		"99.8",
 	]);
+	// a look leans from 60 and to 40: a share short of it is never printed as the limit
+	expect(
+		[0.595, 0.5996, 0.6, 0.604, 0.404, 0.4, 0.396].map(sharePercent),
+	).toEqual(["59.5", "59.96", "60", "60", "40.4", "40", "40"]);
+	// three fifths, summed a hair short
+	expect(sharePercent(0.6 - 1e-12)).toBe("60");
 });
 
 test("length: how often the longer reply wins; the share at similar length only past 60 %", () => {

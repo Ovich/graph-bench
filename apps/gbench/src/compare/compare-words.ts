@@ -4,8 +4,10 @@ import {
 	type Comparison,
 	type Count,
 	EXIT,
+	type Finding,
 	type GradeStep,
 	type Interval,
+	LEANS_FROM,
 	sharePercent,
 	signedGrade,
 	type VerbAnswer,
@@ -20,7 +22,6 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
-import { LEANS_FROM } from "./compare-numbers";
 import { comparisonOf, namesOf } from "./compare-reads";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
@@ -51,12 +52,12 @@ function foundWords({ kind, numbers, casesShared }: Comparison): string {
 		: `${found}${numbers.openFor ? `, for ${OPEN_FOR[numbers.openFor]}` : ""}`;
 }
 
-const EARLIER: Record<string, string> = {
-	"not certain": " could not tell",
-	"leans better": ", a look, leaned better",
-	"leans worse": ", a look, leaned worse",
-	"leans neither way": ", a look, leaned neither way",
-};
+const earlierWords = (found: Finding, name = ""): string =>
+	found.startsWith("leans")
+		? `, a look, ${found}`
+		: found === "not certain"
+			? `, ${found}`
+			: ` said ${name} is ${found}`;
 
 /** The comparisons of the same two before it: a verdict found at the third try says less. */
 const repeatLines = (
@@ -65,7 +66,7 @@ const repeatLines = (
 ): string[] =>
 	earlier.length
 		? [
-				`comparison ${earlier.length + 1} of these two: ${earlier.map(({ n, found }) => `compare:${n}${EARLIER[found] ?? ` said ${names.a.split(" ")[0]} is ${found}`}`).join("; ")}`,
+				`comparison ${earlier.length + 1} of these two: ${earlier.map(({ n, found }) => `compare:${n}${earlierWords(found, names.a.split(" ")[0])}`).join("; ")}`,
 			]
 		: [];
 
