@@ -121,6 +121,10 @@ export function columnsOf(
 	};
 }
 
+/** How many of the calls are drawn: the one read keeps as many under it, or the list would end and it would slide down. */
+export const drawnTo = (count: number, readAt: number): number =>
+	Math.max(count, readAt + 1 + CALLS_AT_ONCE);
+
 export function CallsTable(props: {
 	/** In the order shown: the newest round first. */
 	lanes: CallLane[];
@@ -160,9 +164,8 @@ export function CallsTable(props: {
 		: props.lanes;
 	const read = useSteady(ref, asked);
 	const readAt = lanes.findIndex((lane) => lane.variant === read);
-	const shown = lanes.filter(
-		(lane, at) => at < count || at <= readAt || chosen[lane.variant],
-	);
+	const drawn = drawnTo(count, readAt);
+	const shown = lanes.filter((lane, at) => at < drawn || chosen[lane.variant]);
 	const { columns, template, nameWidth } = columnsOf(
 		shown,
 		props.checks,

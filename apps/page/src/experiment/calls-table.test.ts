@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { ExperimentDetail, ExperimentRound } from "@graph-bench/contracts";
 import { distinctTitles } from "../lib/distinct-titles";
-import { columnsOf } from "./calls-table";
+import { columnsOf, drawnTo } from "./calls-table";
 import { type CallLane, experimentRowsOf } from "./idea-rows";
 
 const round = (
@@ -80,6 +80,13 @@ test("narrower, a column goes and the name keeps its room: never a second line",
 	expect(seen).toEqual([...seen].sort((a, b) => b - a));
 	expect(seen[0]).toBe(45);
 	expect(seen.at(-1)).toBeLessThan(40);
+});
+
+test("fifty are drawn; a call being read that others push down keeps fifty under it", () => {
+	expect(drawnTo(50, -1)).toBe(50);
+	expect(drawnTo(50, 48)).toBe(99);
+	expect(drawnTo(50, 300)).toBe(351);
+	expect(drawnTo(400, 300)).toBe(400);
 });
 
 test("a check none of the calls drawn has a mark for has no column", () => {
