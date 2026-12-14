@@ -3,6 +3,7 @@
 import {
 	type Comparison,
 	type Count,
+	dollarsText,
 	EXIT,
 	FINDING_WORDS,
 	type Finding,
@@ -17,7 +18,6 @@ import {
 	Experiment,
 	type ExperimentContext,
 	type HeldVersion,
-	luckWords,
 } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -222,11 +222,8 @@ export function comparisonAnswer(
 							...(experiment && said.fromStart
 								? keepLines(context, experiment, record)
 								: []),
-							...flatLines(said),
-							...(said.numbers?.verdict === "better" &&
-							!said.fromStart &&
-							experiment
-								? luckWords(Experiment.compared(context, experiment))
+							...(experiment
+								? blockLines(context, experiment, record, said)
 								: []),
 						]
 					: []),
@@ -239,16 +236,59 @@ export function comparisonAnswer(
 	};
 }
 
-/** Better on the whole is not better at everything: said last, above what to do next. */
-function flatLines({ numbers }: Comparison): string[] {
-	if (numbers?.verdict !== "better") return [];
-	const named = (held: typeof numbers.criteria) =>
-		held.map(({ name }) => name).join(", ");
-	const flat = numbers.criteria.filter((each) => !each.clear);
-	const worse = numbers.criteria.filter((each) => each.clear && each.value < 0);
+/**
+ * What the agent sends the human as it stands: the question where a keep is theirs to say, else the result. Nothing for a
+ * pilot, for what confirms a keep (that has its own sentence), and while the human judges it themselves.
+ */
+function blockLines(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	record: ComparisonRecord,
+	said: Comparison,
+): string[] {
+	const { numbers, human } = said;
+	const versions = Experiment.versions(context, experiment);
+	const [a, b] = [versions.get(record.a), versions.get(record.b)];
+	const isOpen = human && !human.found;
+	if (!numbers || !a || !b || said.kind !== "full" || said.fromStart || isOpen)
+		return [];
+	const { verdict, share, pairs, grades, criteria } = numbers;
+	const isBaseline =
+		Experiment.reference(context, experiment).version === b.key;
+	const isAsked =
+		isBaseline &&
+		verdict === "better" &&
+		said.rubric === Experiment.rubrics(experiment).length;
+	const named = (is: (each: (typeof criteria)[number]) => boolean) =>
+		criteria
+			.filter(is)
+			.map(({ name, value, clear }) =>
+				clear ? `${name} ${signedGrade(value)}` : name,
+			)
+			.join(", ");
+	const start = versions.get(Experiment.start(context, experiment)) ?? b;
+	const spent = Experiment.spent(context, experiment, a.key, start.key);
+	const dollars = Experiment.draws(context, [a, start], spent).reduce(
+		(sum, each) => sum + each.dollars,
+		0,
+	);
+	const rows = {
+		improved: named((each) => each.clear && each.value > 0),
+		regressed: named((each) => each.clear && each.value < 0),
+		inconclusive: named((each) => !each.clear),
+		change: a.name,
+		unconfirmed:
+			isAsked &&
+			`fresh samples of both${dollars ? `, ~${dollarsText(dollars)}` : ""}`,
+	};
 	return [
-		...(flat.length ? [`inconclusive on: ${named(flat)}`] : []),
-		...(worse.length ? [`regressed on: ${named(worse)}`] : []),
+		"for the human, as it stands:",
+		`exp:${experiment.id}${isAsked ? ` · keep ${a.address}?` : ""}`,
+		`${a.address} vs ${b.address}${isBaseline ? " (baseline)" : ""}   ${FINDING_WORDS[verdict]}${grades ? `  Δ ${signedGrade(grades.value)}` : ""}   ${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T   win rate ${sharePercent(share.value)} %, 95 % CI ${sharePercent(share.low)}–${sharePercent(share.high)}`,
+		...Object.entries(rows).flatMap(([name, row]) =>
+			row ? [`${name.padEnd(12)}  ${row}`] : [],
+		),
+		`${plural(Experiment.compared(context, experiment), "version")} tested · compare:${record.id}`,
 	];
 }
 

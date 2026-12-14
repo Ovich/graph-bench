@@ -66,3 +66,6 @@ export const NEW_LAB_NO_FREE_TRIES =
 export const COPIES_DIR = "copies";
 /** The diff lines a variant's brief shows inline (fixes#D9). */
 export const BRIEF_DIFF_LINES = 12;
+
+/** A version's words, as long as a list shows them whole. */
+export const WHY_MOST = 60;

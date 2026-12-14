@@ -86,7 +86,7 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 	expect(lucky.text).toContain(
 		'the samples of v1 "shorter" are those that chose it (compare:1)',
 	);
-	expect(lucky.text).toContain("2 versions compared; about 1 in 40");
+	expect(lucky.text).toContain("2 versions tested · compare:2");
 	// another baseline does not lift it
 	await bench.experimentVerb({ against: "original" });
 	await found(bench, ["v2"], holds("kinder"));

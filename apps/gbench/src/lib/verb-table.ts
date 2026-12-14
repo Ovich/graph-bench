@@ -275,7 +275,7 @@ const verbTable: VerbEntry[] = [
 			"  --new <name> [--from <graph_id>/<run>/<call>]   a lab written by hand, the call's model and max_tokens",
 			"  --from-request <file|-> --as <name>   a lab from a Messages request body captured elsewhere (e.g. your app's own call); into a lab that exists, its next variant",
 			"  --from-request <folder> | <file> <file> … --tag <t>   many at once: each file a lab named after it or, where that lab exists, its next variant",
-			"  --why '<words>'   with --from-request: the version these requests are, in a line the human understands   --from v12|original   what they were written from, else each lab's newest",
+			"  --why '<words>'   with --from-request: the version these requests are, the change itself in at most 60 characters   --from v12|original   what they were written from, else each lab's newest",
 			"  --tag <t>[,<t>]   on any lab line: tag the lab, for resend --tag and rates --tag",
 			"  --case <name>   on any lab line: the case it is, for compare, when each version has labs of its own; else a lab is its own case",
 		].join("\n"),
