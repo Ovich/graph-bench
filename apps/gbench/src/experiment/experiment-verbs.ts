@@ -32,7 +32,7 @@ import {
 	stateWords,
 } from "./experiment-state";
 import { settleHints } from "./experiment-stops";
-import { ORIGINAL, versionOfVariant, versionsOf } from "./experiment-versions";
+import { versionTyped } from "./experiment-versions";
 
 /** What a verb of the experiment is handed: the records and the project's name. */
 export type ExperimentVerbContext = ExperimentContext & {
@@ -569,10 +569,7 @@ export function setAgainst(
 ): VerbAnswer {
 	const experiment = context.records.experiments.current();
 	if (!experiment) return noneOpen(context);
-	const version =
-		typed === ORIGINAL
-			? versionsOf(context, experiment).get(ORIGINAL)
-			: versionOfVariant(context, experiment, typed.replace(/^v:/, ""));
+	const version = versionTyped(context, experiment, typed);
 	if (!version)
 		return refused(
 			context,

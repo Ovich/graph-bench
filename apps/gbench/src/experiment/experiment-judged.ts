@@ -17,7 +17,7 @@ import { type HeldVersion, versionOfVariant } from "./experiment-versions";
 import { gradesByVariantOf } from "./round-grades";
 
 /** The finished comparisons a version was judged in, the newest last; the judge's own check and unread ones left out. */
-export const comparisonsOf = (
+const comparisonsOf = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	version: HeldVersion,

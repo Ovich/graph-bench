@@ -2,11 +2,9 @@
 // which side a judge sees first. Nothing here is judged, and nothing is written.
 import { randomInt } from "node:crypto";
 import type { CaseFacts, Side } from "@graph-bench/contracts";
-import type { Experiment } from "../experiment";
+import type { HeldVersion as Version } from "../experiment";
 import { Lab, type LabReadContext } from "../lab";
 import type { PairRecord, PairSide, TryRecord } from "../records";
-
-type Version = ReturnType<typeof Experiment.version> & object;
 
 /** A try's address, `v:<variant>/t:<n>`. */
 export const addressOf = (side: Pick<PairSide, "variant" | "n">): string =>
@@ -164,7 +162,7 @@ const PAIRS_MOST = 24;
 /** About 40,000 tokens: two reads of the judge's file. */
 const LETTERS_MOST = 160_000;
 
-export function shuffled<Item>(items: readonly Item[]): Item[] {
+function shuffled<Item>(items: readonly Item[]): Item[] {
 	const left = [...items];
 	return items.map(() => left.splice(randomInt(left.length), 1)[0] as Item);
 }
