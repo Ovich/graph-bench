@@ -75,6 +75,18 @@ export function PairJudgment(props: {
 			}
 		>
 			<PairGrades pair={pair} />
+			{pair.human && (
+				<p data-testid="human-pick">
+					<b>human</b>{" "}
+					{pair.human.result === "tied"
+						? "no difference"
+						: nameOf(
+								props.held,
+								props.comparison[pair.human.result === "won" ? "a" : "b"],
+							)}
+					{pair.human.why && `: ${pair.human.why}`}
+				</p>
+			)}
 			<p>
 				the judge was shown “{nameOf(props.held, props.comparison[pair.first])}”
 				first; {pair.a.words} words against {pair.b.words}

@@ -55,7 +55,7 @@ import "./comparisons/comparisons.css";
 /** A version, by one of its rounds; or a comparison, and the pair of it read over the whole window. */
 interface ExperimentPlace {
 	round?: Pick<ExperimentRound, "variant" | "round">;
-	comparison?: { n: number; pair?: number };
+	comparison?: { n: number; pair?: number; judging?: true };
 }
 
 interface ExperimentsScreenProps {
@@ -364,6 +364,8 @@ function OpenedExperiment(
 	const openKey = (key: string) =>
 		held && openVersion(rowOfVersion(held, versions, key));
 	const openComparison = (n: number) => props.onPlace({ comparison: { n } });
+	const judge = (n: number) =>
+		props.onPlace({ comparison: { n, judging: true } });
 	const open = (shown: Shown | undefined) => {
 		if (!shown) return props.onPlace({});
 		if ("version" in shown) return openVersion(shown.version);
@@ -501,6 +503,9 @@ function OpenedExperiment(
 										held={held}
 										comparison={shown.compared.comparison}
 										pair={place.comparison?.pair}
+										onJudge={() =>
+											place.comparison && judge(place.comparison.n)
+										}
 										onPair={(pair) =>
 											place.comparison &&
 											props.onPlace({
@@ -527,6 +532,7 @@ function OpenedExperiment(
 											held={held}
 											onVersion={openKey}
 											onComparison={openComparison}
+											onJudge={judge}
 										/>
 										<StepsGraph
 											held={held}

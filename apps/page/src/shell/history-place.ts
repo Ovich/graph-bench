@@ -23,6 +23,8 @@ export function historyKeyOf(place: HistoryPlace): string {
 	const { address } = place;
 	if (!address || !isLabPlace(address) || (address.lab && address.round))
 		return JSON.stringify(place);
+	// which is judged, and nothing that tells its sides
+	if (address.comparison?.judging) return `judge:${address.comparison.n}`;
 	// a version's says its experiment too: the variant alone does not
 	return address.round && address.experiment
 		? `${address.experiment}/${labScreenAddressOf(address)}/r:${address.round.round}`
@@ -53,6 +55,11 @@ export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 		};
 	const lab = /^lab:([^/]+)$/.exec(key)?.[1];
 	if (lab) return { address: { lab } };
+	const judged = /^judge:(\d+)$/.exec(key)?.[1];
+	if (judged)
+		return {
+			address: { lab: "", comparison: { n: Number(judged), judging: true } },
+		};
 	const comparison = comparisonOfTyped(key);
 	if (comparison) return { address: { lab: "", comparison } };
 	try {

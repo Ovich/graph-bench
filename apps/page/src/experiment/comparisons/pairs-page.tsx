@@ -10,9 +10,19 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import { percentOf } from "../../lib/amount-words";
 import { isTextField } from "../../lib/text-field";
+import { sawPair } from "./blind-judging";
+import { CaseAsked } from "./case-asked";
 import { A_PAIR, VerdictWord } from "./comparison-words";
 import { nameOf } from "./comparisons-reading";
 import { PairJudgment, PairReplies, RESULTS } from "./pair";
+
+const HUMAN_DIFFERS = "human differs";
+/** How the judges' pick ended, or where the human picked otherwise. */
+type PairGroup = PairResult | typeof HUMAN_DIFFERS;
+const isInGroup = ({ result, human }: ComparedPair, group: PairGroup) =>
+	group === HUMAN_DIFFERS
+		? human !== undefined && human.result !== result
+		: result === group;
 
 export function PairsPage(props: {
 	held: ExperimentComparisons;
@@ -20,18 +30,19 @@ export function PairsPage(props: {
 	detail: ComparisonDetail;
 	pair: number;
 	onPair: (pair: number | undefined) => void;
+	onJudge: () => void;
 }) {
 	const { held, comparison, detail, onPair } = props;
 	const { pairs } = detail;
 	const pair = pairs.find((each) => each.n === props.pair);
 	// the pairs stepped through: those that ended as the one it opened on, or those of one case
-	const [chosen, setAmong] = useState<
-		{ result: PairResult } | { case: string }
-	>({ result: pair?.result ?? "lost" });
+	const [chosen, setAmong] = useState<{ group: PairGroup } | { case: string }>({
+		group: pair?.result ?? "lost",
+	});
 	const isOf = (each: ComparedPair, of: typeof chosen) =>
-		"case" in of ? each.case === of.case : each.result === of.result;
+		"case" in of ? each.case === of.case : isInGroup(each, of.group);
 	// an address, or Back, may name one that is not among them: it is read among its own
-	const among = pair && !isOf(pair, chosen) ? { result: pair.result } : chosen;
+	const among = pair && !isOf(pair, chosen) ? { group: pair.result } : chosen;
 	const isAmong = (each: ComparedPair) => isOf(each, among);
 	const shown = pairs.filter(isAmong);
 	const at = shown.findIndex((each) => each.n === props.pair);
@@ -74,20 +85,26 @@ export function PairsPage(props: {
 				{comparison.numbers && (
 					<span>{percentOf(comparison.numbers.share.value)} of the picks</span>
 				)}
+				<span className="cp-grow" />
+				{!comparison.human && (
+					<button type="button" onClick={props.onJudge}>
+						judge blind
+					</button>
+				)}
 			</header>
 			<nav>
 				<span>{pairs.length} pairs:</span>
-				{RESULTS.map((result) => {
-					const ended = pairs.filter((each) => each.result === result);
-					return ended.length > 0 ? (
+				{([...RESULTS, HUMAN_DIFFERS] as const).map((group) => {
+					const held = pairs.filter((each) => isInGroup(each, group));
+					return held.length > 0 ? (
 						<button
 							type="button"
-							key={result}
+							key={group}
 							className="dt-chip"
-							aria-pressed={"result" in among && among.result === result}
-							onClick={() => choose({ result }, ended[0])}
+							aria-pressed={"group" in among && among.group === group}
+							onClick={() => choose({ group }, held[0])}
 						>
-							{ended.length} {result}
+							{held.length} {group}
 						</button>
 					) : null;
 				})}
@@ -168,32 +185,12 @@ function PairRead(props: {
 	detail: ComparisonDetail;
 	pair: ComparedPair;
 }) {
-	const { pair } = props;
-	const facts = props.detail.facts[pair.case];
-	const messages = facts?.messages ?? [];
-	// the last words and the turn before them are read at once; what came earlier is the case's facts
-	const earlier = messages.slice(0, -2);
+	const { pair, comparison } = props;
+	useEffect(() => sawPair(comparison.n, pair.n), [comparison.n, pair.n]);
 	return (
 		<main>
 			<small>{pair.case}</small>
-			<div className="cp-asked">
-				{messages.length > 1 && (
-					<p className="before">{messages.at(-2)?.text}</p>
-				)}
-				<p>{messages.at(-1)?.text}</p>
-				{(earlier.length > 0 || facts?.source) && (
-					<details>
-						<summary>the facts of this case</summary>
-						{facts?.source && <pre>{facts.source}</pre>}
-						{earlier.map((message, index) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: messages keep their order.
-							<p key={index}>
-								<b>{message.role}</b> {message.text}
-							</p>
-						))}
-					</details>
-				)}
-			</div>
+			<CaseAsked facts={props.detail.facts[pair.case]} />
 			<PairJudgment {...props} />
 			<PairReplies {...props} />
 		</main>

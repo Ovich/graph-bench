@@ -21,10 +21,14 @@ export function Standing(props: {
 	held: ExperimentComparisons;
 	onVersion: (key: VersionKey) => void;
 	onComparison: (n: number) => void;
+	onJudge: (n: number) => void;
 }) {
 	const { held } = props;
 	const { reference } = held;
 	const [waiting, ...others] = waitingOf(held);
+	const compared = held.comparisons.find(
+		(each) => each.n === waiting?.comparison,
+	);
 	const unjudged = withNoOtherJudge(held);
 	const kept = held.decisions.findLast(
 		(decision) =>
@@ -80,7 +84,18 @@ export function Standing(props: {
 						{titleOf(held, waiting)}
 					</button>
 					<Evidence held={held} waiting={waiting} />
-					<p className="quiet">say yes or no to your agent in the chat</p>
+					<p className="quiet">
+						say yes or no to your agent in the chat
+						{compared && !compared.human && (
+							<button
+								type="button"
+								className="cp-go"
+								onClick={() => props.onJudge(compared.n)}
+							>
+								judge blind
+							</button>
+						)}
+					</p>
 				</section>
 			)}
 		</div>

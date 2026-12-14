@@ -207,3 +207,87 @@ test("with nothing compared yet, the versions and that nobody has judged them", 
 	await expect(rows.first()).toContainText("not judged yet");
 	await expect(page.getByTestId("steps-graph")).toHaveCount(0);
 });
+
+test("a human judges blind: nothing names a side, what it found is nowhere until they finish, and giving up drops their picks", async ({
+	page,
+}) => {
+	await openAt(page, "compare:9");
+	const opened = page.getByTestId("opened-comparison");
+	await expect(opened.getByTestId("compared-pair").first()).toBeVisible();
+	const seen = await opened.locator(".cp-two section > div").allInnerTexts();
+	const judge = page.getByTestId("judge-page");
+	const left = page.getByTestId("judge-left");
+	await opened.getByRole("button", { name: "judge blind" }).click();
+	await expect(left).toHaveText("8 left");
+	// the page alone, and no word of the two versions, of a result or of an address
+	await expect(page.getByTestId("app-shell")).toHaveCount(0);
+	const said = await page.locator("body").textContent();
+	expect(said).not.toMatch(/compare:|against|better|worse|not certain|of 10/);
+	expect(await addressOf(page)).toBe("judge:9");
+
+	// Escape leaves the reason and keeps it; another pair and back, it is there
+	const why = judge.getByLabel("why");
+	await why.fill("the hours are ri");
+	await page.keyboard.press("Escape");
+	await expect(judge).toBeFocused();
+	await page.keyboard.press("a");
+	await expect(left).toHaveText("7 left");
+	await page.keyboard.press("0");
+	await expect(left).toHaveText("6 left");
+	await page.keyboard.press("ArrowLeft");
+	await page.keyboard.press("ArrowLeft");
+	await expect(why).toHaveValue("the hours are ri");
+	// loaded again, the picks are the bench's
+	await page.reload();
+	await expect(left).toHaveText("6 left");
+
+	// stopped: how it ended stands nowhere
+	await page.keyboard.press("Escape");
+	await judge.getByRole("button", { name: "go on later" }).click();
+	await expect(page.getByTestId("still-judging")).toContainText("6 left");
+	await expect(rowOf(page, 9)).toContainText("you are judging, 6 left");
+	await expect(rowOf(page, 9)).not.toContainText("better");
+	await expect(page.locator('.cp-dot[aria-label^="compare:9,"]')).toHaveCount(
+		0,
+	);
+	const answer = await page.evaluate(async () => [
+		await (await fetch("/api/comparisons/9")).text(),
+		await (await fetch("/api/experiments/exp:2/comparisons")).text(),
+	]);
+	expect(JSON.parse(answer[0] as string).numbers).toBeUndefined();
+	expect(answer[1]).not.toContain("what is shut no longer ruins an afternoon");
+
+	// given up: all of it again, and no pick counted
+	await page.getByRole("button", { name: "give up, drop my picks" }).click();
+	await expect(rowOf(page, 9)).toContainText("better");
+	await opened.getByRole("button", { name: "judge blind" }).click();
+	await expect(left).toHaveText("8 left");
+	const asked: string[] = [];
+	for (let at = 7; at >= 0; at--) {
+		asked.push(
+			...(await judge.locator(".cp-two section > div").allInnerTexts()),
+		);
+		await page.keyboard.press("b");
+		await expect(left).toHaveText(at ? `${at} left` : "all picked");
+	}
+	// a pair they had opened is not asked
+	expect(asked.filter((text) => seen.includes(text))).toEqual([]);
+	await judge
+		.getByRole("button", { name: "finish, show the versions" })
+		.click();
+	await expect(rowOf(page, 9)).toContainText("and human");
+	// beside the judges, never in their share
+	await expect(opened.getByTestId("human-found")).toContainText(
+		"a human judged 8 of them",
+	);
+	// every pair was lost or won by the judges, and "b" was their answer to each: they differ on some
+	await opened.getByRole("button", { name: "read the pairs" }).click();
+	await page.getByRole("button", { name: /human differs/ }).click();
+	await page.getByTestId("pairs-page").locator(".cp-lines").click();
+	await expect(page.getByTestId("human-pick")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(opened).toContainText("24 pairs");
+	await expect(opened.getByRole("button", { name: "judge blind" })).toHaveCount(
+		0,
+	);
+});

@@ -80,17 +80,19 @@ export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 		.reverse();
 
 /** Who judged it: never the agent that wrote the version. */
-export const judgesOf = ({ judges }: Comparison): string =>
-	`${countOf(judges.of, "judge")}, blind`;
+export const judgesOf = ({ judges, human }: Comparison): string =>
+	`${countOf(judges.of, "judge")}, blind${human?.found ? ", and human" : ""}`;
 
 export const BEING_JUDGED = "being judged";
 const QUIET_AFTER_MS = 10 * 60_000;
 
 /** How far its judges are; since when, once ten minutes brought no new pick: worked out as it is drawn, by no clock. */
 export function progressOf(
-	{ at, judges, lastPickAt = at }: Comparison,
+	{ at, judges, human, lastPickAt = at }: Comparison,
 	now = Date.now(),
 ): string {
+	// its human judge is told apart, by how many they have left
+	if (human) return "";
 	const words =
 		judges.of > 1 ? [`${judges.count} of ${judges.of} judges done`] : [];
 	if (now - Date.parse(lastPickAt) > QUIET_AFTER_MS)
@@ -189,11 +191,19 @@ export function useComparisons(experiment: ExperimentDetail) {
 	);
 }
 
-/** Its pairs, read when it is opened and kept: a finished comparison never changes, one under way only as a judge answers. */
-export const useComparisonDetail = ({ n, numbers, judges }: Comparison) =>
+/**
+ * Its pairs, read when it is opened and kept: a finished comparison changes only with a human who judges it, one under
+ * way only as a judge answers.
+ */
+export const useComparisonDetail = ({
+	n,
+	numbers,
+	judges,
+	human,
+}: Comparison) =>
 	useVersionedRead<ComparisonDetail>(
 		comparisonPathOf(n),
-		numbers ? "finished" : `${judges.count}`,
+		numbers ? `finished ${human?.found?.at ?? ""}` : `${judges.count}`,
 	);
 
 export const comparisonPathOf = (n: number): string => `/api/comparisons/${n}`;

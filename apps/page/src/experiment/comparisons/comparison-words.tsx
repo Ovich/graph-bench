@@ -12,6 +12,7 @@ import {
 import { percentOf } from "../../lib/amount-words";
 import { Pulse } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
+import { isBeingJudgedByHuman, leftToJudge } from "./blind-judging";
 import {
 	BEING_JUDGED,
 	isKeptUncertain,
@@ -28,6 +29,12 @@ const leaningOf = (share: number) =>
 
 export function VerdictWord(props: { comparison: Comparison }) {
 	const { kind, numbers } = props.comparison;
+	if (isBeingJudgedByHuman(props.comparison))
+		return (
+			<span className="cp-verdict running by-human">
+				you are judging, {leftToJudge(props.comparison)} left
+			</span>
+		);
 	if (!numbers)
 		return (
 			<span className="cp-verdict running">

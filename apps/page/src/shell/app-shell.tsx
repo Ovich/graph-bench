@@ -12,6 +12,7 @@ import {
 import {
 	type ExperimentsPick,
 	ExperimentsScreen,
+	JudgePage,
 	useExperimentList,
 } from "../experiment";
 import { labScreenAddressOf } from "../lab";
@@ -171,6 +172,17 @@ export function AppShell() {
 		show(runPlace());
 		setTool("state");
 	};
+	// nothing else is drawn while a human judges: the rail, the list and Activity name versions and say how they did
+	if (labPlace?.comparison?.judging) {
+		const { n } = labPlace.comparison;
+		return (
+			<JudgePage
+				key={n}
+				n={n}
+				onLeft={() => show({ ...labPlace, comparison: { n } })}
+			/>
+		);
+	}
 	return (
 		<div className="app" data-testid="app-shell">
 			<CellOverflow />

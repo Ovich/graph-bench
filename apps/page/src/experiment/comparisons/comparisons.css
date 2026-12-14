@@ -678,10 +678,8 @@
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
-	width: min(1180px, 100% - 56px);
-	margin: 0 auto;
-	padding: 18px 0 28px;
-	box-sizing: border-box;
+	/* as wide as the window, so that it scrolls under the pointer anywhere */
+	padding: 18px max(28px, 50% - 590px) 28px;
 }
 .cp-asked {
 	max-width: 740px;
@@ -946,4 +944,71 @@
 }
 .moment.row {
 	display: grid;
+}
+
+/* ── a human judges: calm in both themes ── */
+.judging:focus {
+	outline: none;
+}
+.judging > header {
+	background: var(--sel);
+}
+.judging > header > b {
+	font: 600 16px / 22px var(--sans);
+}
+.judging progress {
+	width: 220px;
+	height: 4px;
+	appearance: none;
+}
+.judging progress::-webkit-progress-bar {
+	border-radius: 2px;
+	background: var(--line2);
+}
+.judging progress::-webkit-progress-value {
+	border-radius: 2px;
+	background: var(--acc);
+}
+.judging > footer {
+	flex: none;
+	display: flex;
+	justify-content: center;
+	gap: 10px;
+	padding: 14px 28px;
+	border-top: 1px solid var(--line2);
+}
+.cp-pairs.judging > footer > :is(button, input) {
+	padding: 7px 18px;
+	border: 1px solid var(--line2);
+	border-radius: 7px;
+	font-weight: 600;
+}
+.cp-pairs.judging > footer > .plain {
+	border-color: transparent;
+	font-weight: 400;
+}
+.cp-pairs.judging > footer > input {
+	width: 280px;
+	font-weight: 400;
+}
+.cp-pairs.judging > footer > [aria-pressed="true"] {
+	border-color: var(--acc);
+	background: var(--sel);
+}
+.judging kbd {
+	margin-right: 8px;
+	padding: 1px 5px;
+	border: 1px solid var(--line2);
+	border-radius: 4px;
+	color: var(--mute);
+	font: var(--t2) / 16px var(--mono);
+}
+.cp-translated {
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+	color: var(--mute);
+}
+.cp-verdict.by-human {
+	white-space: normal;
 }

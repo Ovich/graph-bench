@@ -7,9 +7,15 @@ import type {
 	PairResult,
 	Side,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { countOf, percentOf } from "../../lib/amount-words";
 import { ChangedBetween, labOfVariant } from "../idea-pane";
+import {
+	endJudging,
+	isBeingJudgedByHuman,
+	leftToJudge,
+	sawPair,
+} from "./blind-judging";
 import {
 	A_PAIR,
 	Apart,
@@ -35,6 +41,8 @@ export function ComparisonPane(props: {
 	/** The pair read over the whole window. */
 	pair?: number;
 	onPair: (pair: number | undefined) => void;
+	/** A human judges it themselves, blind. */
+	onJudge: () => void;
 }) {
 	const { held, comparison } = props;
 	const { kind, numbers } = comparison;
@@ -47,8 +55,12 @@ export function ComparisonPane(props: {
 			data-testid="opened-comparison"
 			data-component="experiment-comparison"
 		>
-			{kind !== "same" && <WhatChanged {...props} />}
-			{!numbers ? (
+			{isBeingJudgedByHuman(comparison)
+				? null
+				: kind !== "same" && <WhatChanged {...props} />}
+			{isBeingJudgedByHuman(comparison) ? (
+				<StillJudging {...props} />
+			) : !numbers ? (
 				<p className="cp-none">
 					<VerdictWord comparison={comparison} /> {progressOf(comparison)}
 				</p>
@@ -95,6 +107,37 @@ function WhatChanged(props: {
 	);
 }
 
+/** In place of all it found while its human judge has not finished: how many are left, and the way on or out. */
+function StillJudging(props: { comparison: Comparison; onJudge: () => void }) {
+	const { comparison } = props;
+	const [problem, setProblem] = useState<string>();
+	const giveUp = async () => {
+		// the bench then answers with all of it again
+		const answer = await endJudging(comparison.n, "giveUp");
+		if ("problem" in answer) setProblem(answer.problem);
+	};
+	return (
+		<div data-testid="still-judging">
+			<p className="cp-line head">
+				<b>You are judging, {leftToJudge(comparison)} left</b>
+			</p>
+			<p>
+				What the judges found, the pairs and the grades are shown again once you
+				finish or give up.
+			</p>
+			{problem && <p role="status">{problem}</p>}
+			<p className="cp-first">
+				<button type="button" className="cp-go" onClick={props.onJudge}>
+					go on judging
+				</button>
+				<button type="button" className="cp-go" onClick={giveUp}>
+					give up, drop my picks
+				</button>
+			</p>
+		</div>
+	);
+}
+
 export const ComparisonTitle = (props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
@@ -115,7 +158,7 @@ function WholeBlock(props: {
 	comparison: Comparison;
 }) {
 	const { held, comparison } = props;
-	const { numbers, judges, choseBy, failed } = comparison;
+	const { numbers, judges, human, choseBy, failed } = comparison;
 	if (!numbers) return null;
 	const { share, grades, pairs, alike, longer, second, words } = numbers;
 	const version = held.versions.find((each) => each.key === comparison.a);
@@ -174,6 +217,16 @@ function WholeBlock(props: {
 									{check.name} <b>{check.count}</b>/{check.of}
 								</span>
 							))}
+						</span>
+					)}
+					{human?.found && (
+						<span className="cp-line" data-testid="human-found">
+							<span>
+								a human judged {human.judged.count} of them:{" "}
+								<b>{human.found.a}</b> for it, <b>{human.found.b}</b> for the
+								other, {human.found.ties} no difference; as the judges on{" "}
+								{human.found.asJudges.count}
+							</span>
 						</span>
 					)}
 					{choseBy && (
@@ -268,6 +321,7 @@ function Pairs(props: {
 	comparison: Comparison;
 	pair?: number;
 	onPair: (pair: number | undefined) => void;
+	onJudge: () => void;
 }) {
 	const reading = useComparisonDetail(props.comparison);
 	const [chosen, setChosen] = useState<PairResult>();
@@ -298,6 +352,7 @@ function Pairs(props: {
 					detail={reading.value}
 					pair={props.pair}
 					onPair={props.onPair}
+					onJudge={props.onJudge}
 				/>
 			)}
 			<div className="cp-first">
@@ -308,6 +363,11 @@ function Pairs(props: {
 				>
 					read the pairs
 				</button>
+				{!props.comparison.human && (
+					<button type="button" className="cp-go" onClick={props.onJudge}>
+						judge blind
+					</button>
+				)}
 				<span className="cp-grow" />
 				<span>of the {pairs.length} pairs, first:</span>
 				{RESULTS.filter((result) => of(result).length > 0).map((result) => (
@@ -351,7 +411,10 @@ function PairSection(props: {
 	onToggle: () => void;
 	onNext?: () => void;
 }) {
-	const { pair, open } = props;
+	const { pair, open, comparison } = props;
+	useEffect(() => {
+		if (open) sawPair(comparison.n, pair.n);
+	}, [open, comparison.n, pair.n]);
 	return (
 		<section
 			className={open ? "cp-pair open" : "cp-pair"}
