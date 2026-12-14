@@ -133,6 +133,8 @@ interface Row {
 	notSent: number;
 	/** The round's try 1 failed: the others were never sent. */
 	firstFailed?: boolean;
+	/** The first failed try's status, type and message. */
+	error?: string;
 	cost?: number;
 }
 
@@ -158,6 +160,7 @@ function sentRow(
 		sending: count("sending"),
 		notSent: n - tries.length,
 		firstFailed: tries[0]?.status === "failed",
+		error: tries.find((each) => each.status === "failed")?.error,
 		cost: tries.reduce((sum, each) => sum + (each.cost ?? 0), 0),
 	};
 }
@@ -172,7 +175,7 @@ function rowLine(row: Row, n: number): string {
 			? `${row.notSent} ${row.firstFailed ? "not sent (try 1 failed)" : "not started"}`
 			: "",
 	].filter(Boolean);
-	return `${row.lab}  v:${row.variant}  round ${row.round}  ${n} tries: ${parts.join(", ")}`;
+	return `${row.lab}  v:${row.variant}  round ${row.round}  ${n} tries: ${parts.join(", ")}${row.error ? `  ${row.error}` : ""}`;
 }
 
 /** `gbench resend --tag <t> [--n N] [--why '…']`; the why is recorded on a variant never sent before. */
@@ -231,6 +234,7 @@ export async function sentTagged(
 	// one lab after another, each lab's tries as one resend sends them: all at once meets the API's concurrency limit
 	const launched = new Map<string, { round: number; done: Promise<unknown> }>();
 	let queued = true;
+	let keyRefused = false;
 	const all = (async () => {
 		for (const each of sends) {
 			const sent = launchedPlan(
@@ -242,7 +246,10 @@ export async function sentTagged(
 				why,
 			);
 			launched.set(each.send.lab.name, sent);
-			await sent.done;
+			const { tries } = await sent.done;
+			// the API refused the key: every lab after this one would fail the same
+			keyRefused = tries.some((each) => each.answer.status === 401);
+			if (keyRefused) break;
 		}
 		queued = false;
 	})();
@@ -254,7 +261,9 @@ export async function sentTagged(
 		if (!sent)
 			return {
 				lab: lab.name,
-				why: "queued: sent after the labs before it",
+				why: keyRefused
+					? "not sent: the API refused the key (401)"
+					: "queued: sent after the labs before it",
 				...NONE,
 			};
 		return sentRow(context, lab.name, plan.plan.name, sent.round, n);

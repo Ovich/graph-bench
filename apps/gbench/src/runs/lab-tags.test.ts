@@ -131,6 +131,61 @@ test("resend --tag: refused before any send when no lab holds it or over the exp
 	expect(context.records.tries.ofVariant("a")).toEqual([]);
 });
 
+test("resend --tag: a failed lab's row says why and the next lab goes; a refused key stops the batch", async () => {
+	const context = bench();
+	for (const name of ["a", "b", "c"])
+		await lab(context, name, body(name), "cv");
+	const sent: string[] = [];
+	const refusal = { status: 400, type: "invalid_request_error" };
+	const api = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(received) {
+			sent.push(await received.text());
+			const { status, type } = refusal;
+			return Response.json(
+				{ type: "error", error: { type, message: "refused" } },
+				{ status },
+			);
+		},
+	});
+	const resend = () =>
+		resendVerb(
+			context as never,
+			{
+				args: [],
+				flags: { tag: "cv", n: "2" },
+				send: {
+					apiKey: "stub-not-a-key",
+					baseUrl: `http://127.0.0.1:${api.port}`,
+				},
+			} as never,
+		);
+	try {
+		const failed = await resend();
+		expect(sent).toHaveLength(3);
+		expect(failed.exit).toBe(1);
+		expect(failed.text).toContain(
+			"c  v:c  round 1  2 tries: 1 failed, 1 not sent (try 1 failed)  400 invalid_request_error: refused",
+		);
+		Object.assign(refusal, { status: 401, type: "authentication_error" });
+		const stopped = await resend();
+		expect(sent).toHaveLength(4);
+		expect(stopped.exit).toBe(1);
+		expect(stopped.text).toContain("401 authentication_error: refused");
+		expect(stopped.text).toContain(
+			"c  not sent: the API refused the key (401)",
+		);
+		expect((stopped.data as { labs: unknown[] }).labs).toMatchObject([
+			{ lab: "a", sent: true, error: "401 authentication_error: refused" },
+			{ lab: "b", sent: false },
+			{ lab: "c", sent: false },
+		]);
+	} finally {
+		api.stop(true);
+	}
+});
+
 test("rates --tag: pass / graded / tries per lab; a bar marks rows under it, not graded and not sent, and exits 1", async () => {
 	const context = bench();
 	for (const name of ["a", "b", "c"])
