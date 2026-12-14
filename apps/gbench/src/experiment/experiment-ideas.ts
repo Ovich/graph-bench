@@ -5,7 +5,7 @@ import {
 	type ExperimentIdea,
 	type IdeaCase,
 } from "@graph-bench/contracts";
-import { plural } from "../lib/plural";
+import { firstOf, plural } from "../lib/plural";
 import { roundGradeLine } from "../records";
 
 /** What cases were graded, in words: each grader's count on each check, as an idea's case and the original context say it. */
@@ -20,6 +20,7 @@ export function ideaLines(
 	ideas: ExperimentIdea[],
 	originals: ExperimentIdea[],
 	hasMarks = true,
+	isWhole = false,
 ): string[] {
 	const timeOf = (at: string) => new Date(at).toTimeString().slice(0, 5);
 	const entries = ideas.map((idea) => {
@@ -62,7 +63,7 @@ export function ideaLines(
 							`      the human: "${idea.words.words}"${idea.proposed ? `, the agent proposed ${idea.proposed}` : ""}`,
 						]
 					: []),
-				`      cases: ${cases.join(", ")}`,
+				`      cases: ${(isWhole ? cases : firstOf(cases)).join(", ")}`,
 			],
 		};
 	});

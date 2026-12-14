@@ -4,6 +4,7 @@
 // send order and the anthropic-version per language. Imports neither runs/, discovery/ nor instance/.
 
 import type { VerbAnswer } from "@graph-bench/contracts";
+import { apartOf, Experiment } from "../experiment";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
@@ -48,6 +49,16 @@ function numberOf(value: string | boolean | undefined): number | undefined {
 	return typeof value === "string" ? Number(value) : undefined;
 }
 
+/** Why a lab that was sent cannot be that case: another lab asks something else there, as the same version. */
+function clashOf(context: LabContext, lab: string, of: string) {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return undefined;
+	const before = apartOf(Experiment.versions(context, experiment).values());
+	return apartOf(
+		Experiment.versions(context, experiment, { lab, of }).values(),
+	).find((each) => !before.includes(each));
+}
+
 /** `gbench lab <call|v:variant> --as <name>`, `gbench lab --new <name> [--from <call>]`. */
 export const labVerb: VerbHandler<Records> = async (context, request) => {
 	// lab-tags#1256: checked before anything is written, added once the lab answers
@@ -64,13 +75,15 @@ export const labVerb: VerbHandler<Records> = async (context, request) => {
 			["gbench lab --help"],
 		);
 	const of = text(request.flags.case);
-	if (request.flags.case !== undefined && !/^[\w.-]{1,60}$/.test(of ?? ""))
-		return refused(
-			context,
-			"lab",
-			`--case takes one name of letters, digits, _ . -: not ${of ?? "empty"}`,
-			["gbench lab --help"],
-		);
+	const isNoCase =
+		request.flags.case !== undefined && !/^[\w.-]{1,60}$/.test(of ?? "");
+	const wrong = isNoCase
+		? `--case takes one name of letters, digits, _ . -: not ${of ?? "empty"}`
+		: of && clashOf(context, text(request.flags.as) ?? "", of);
+	if (wrong)
+		return refused(context, "lab", `${wrong}; nothing was written`, [
+			"gbench lab --help",
+		]);
 	if (request.files) {
 		const { as, why, from } = request.flags;
 		return importedFiles(context, request.files, {

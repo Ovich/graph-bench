@@ -171,7 +171,8 @@ export function shownExperiment(
 				);
 	});
 	const grades = gradesByVariantOf(context, experiment);
-	const hasMarks = isWhole || versions.length === 0;
+	const isCompared = context.records.comparisons.of(experiment.id).length > 0;
+	const hasMarks = isWhole || reader !== undefined || !isCompared;
 	const first = versionsOf(context, experiment).get(ORIGINAL);
 	const names = new Set(first?.variants.map(({ name }) => name));
 	const early = hasMarks
@@ -243,7 +244,7 @@ export function shownExperiment(
 					: []),
 				...versions,
 				...mandateLines(experiment.mandate),
-				...ideaLines(detail, ideas, originals, hasMarks),
+				...ideaLines(detail, ideas, originals, hasMarks, isWhole),
 				...(hasMarks
 					? []
 					: [
