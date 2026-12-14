@@ -39,17 +39,27 @@ export function JsonViewer(props: {
 	marks?: ReadonlyMap<string, "added" | "changed">;
 	/** false: the tree alone, under a toolbar its host draws */
 	toolbar?: boolean;
+	/** Read whole: every container open, no long text folded, no height of its own. */
+	whole?: boolean;
+	/** Words marked in it. */
+	find?: string;
 }) {
 	const tree = useRef<HTMLDivElement>(null);
 	const [raw, setRaw] = useState(false);
 	const folds: Folds = {
-		openDepth: props.openDepth ?? 2,
+		openDepth: props.whole ? Number.POSITIVE_INFINITY : (props.openDepth ?? 2),
+		whole: props.whole,
+		find: props.find,
 		...(props.openPaths ? { openPaths: props.openPaths } : {}),
 		...(props.onToggle ? { onToggle: props.onToggle } : {}),
 		...(props.marks?.size ? { marks: props.marks } : {}),
 	};
 	return (
-		<div className="jv" data-testid="json-viewer" data-component="json-viewer">
+		<div
+			className={props.whole ? "jv whole" : "jv"}
+			data-testid="json-viewer"
+			data-component="json-viewer"
+		>
 			{props.toolbar !== false && (
 				<div className="jv-bar" data-component="json-toolbar">
 					<input

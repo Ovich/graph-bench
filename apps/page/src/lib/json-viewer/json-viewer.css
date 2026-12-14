@@ -38,6 +38,23 @@
 	max-height: 520px;
 	overflow: auto;
 }
+.jv.whole .jv-tree {
+	max-height: none;
+	overflow: visible;
+}
+/* a long text under its key, at the whole width */
+.jv.whole .jv-leaf:has(> .jv-str.long) {
+	flex-wrap: wrap;
+	row-gap: 0;
+}
+.jv.whole .jv-str.long {
+	order: 1;
+	flex: 1 1 100%;
+}
+.jv mark {
+	background: var(--wait-bg);
+	color: inherit;
+}
 .jv-long[open] {
 	display: block;
 	max-height: 240px;

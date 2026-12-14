@@ -179,6 +179,37 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await expect(idea.getByTestId("idea-call")).toContainText("1 try");
 		// its one reply, and the original context's on the same call
 		await expect(page.getByTestId("reply")).toHaveCount(2);
+		// a long reply in JSON is cut and says so; a press anywhere on it shows it whole, in the page's viewer
+		const text = JSON.stringify({
+			summary: "Every fact is kept. ".repeat(40),
+			facts: ["the date", "the place"],
+			last: "nothing left out",
+		});
+		const labReads = /\/api\/labs\/[^/]+$/;
+		await page.route(labReads, async (route) => {
+			const lab = await (await route.fetch()).json();
+			for (const round of lab.rounds)
+				for (const tried of round.tries)
+					Object.assign(tried, {
+						reply: text,
+						response: { content: [{ type: "text", text }] },
+					});
+			await route.fulfill({ json: lab });
+		});
+		const call = idea.getByTestId("idea-call").locator(".cs-head");
+		await call.click();
+		await call.click();
+		const reply = page.getByTestId("reply").first();
+		await expect(reply.getByText("show all")).toBeVisible();
+		await expect(reply).toHaveClass(/\bcut\b/);
+		await reply.locator(".jv-str").first().click();
+		await expect(reply).not.toHaveClass(/\bcut\b/);
+		await expect(reply.locator(".jv-str").last()).toHaveText(
+			'"nothing left out"',
+		);
+		await reply.getByText("fold", { exact: true }).press("Enter");
+		await expect(reply).toHaveClass(/\bcut\b/);
+		await page.unroute(labReads);
 		await idea.getByTestId("round-context").locator("summary").first().click();
 		// the edit is a parameter: the blocks show in whole
 		await idea

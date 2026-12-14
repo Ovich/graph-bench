@@ -2,6 +2,7 @@
 // JSON type only, type tags, list items labelled by their id, empty members folded, JSON in strings opened, copy value
 // and copy path; a diff by JSON path with the unchanged paths folded. It shows data and never interprets it.
 import { createContext, type ReactNode, useContext } from "react";
+import { MarkedText } from "../marked-text";
 import { jsonInText } from "../read-json";
 
 type JsonType = "null" | "array" | "object" | "string" | "number" | "boolean";
@@ -17,6 +18,10 @@ export interface Folds {
 	onToggle?: (path: string, open: boolean) => void;
 	/** Paths that changed: marked, and shown without a press. */
 	marks?: ReadonlyMap<string, "added" | "changed">;
+	/** A long text is read whole, never folded. */
+	whole?: boolean;
+	/** Words marked in the keys and the values. */
+	find?: string;
 }
 
 export const FoldsContext = createContext<Folds>({ openDepth: 2 });
@@ -118,13 +123,14 @@ function labelOf(name: string | number, value: unknown): string {
 }
 
 function KeyLabel(props: { name: string | number | null; value: unknown }) {
+	const { find } = useContext(FoldsContext);
 	if (props.name === null) return null;
 	return (
 		<>
 			<span
 				className={typeof props.name === "number" ? "jv-key idx" : "jv-key"}
 			>
-				{labelOf(props.name, props.value)}
+				<MarkedText text={labelOf(props.name, props.value)} find={find} />
 			</span>
 			<span className="jv-colon">:</span>{" "}
 		</>
@@ -216,7 +222,11 @@ export function ValueNode(props: {
 				<StringValue text={value as string} path={path} depth={depth} />
 			) : (
 				<span className={`jv-prim ${type}`}>
-					{isEmpty(value) ? emptyText(value) : String(value ?? null)}
+					{isEmpty(value) ? (
+						emptyText(value)
+					) : (
+						<MarkedText text={String(value ?? null)} find={folds.find} />
+					)}
 				</span>
 			)}
 			<CopyActions value={value} path={path} />
@@ -224,8 +234,9 @@ export function ValueNode(props: {
 	);
 }
 
-/** A string: JSON in it opened in the tree (graph-bench-large-state#D17), a long one folded behind "show all". */
+/** A string: JSON in it opened in the tree (graph-bench-large-state#D17), a long one folded behind "show all" unless read whole. */
 function StringValue(props: { text: string; path: string; depth: number }) {
+	const { whole, find } = useContext(FoldsContext);
 	const found = jsonInText(props.text);
 	if (found)
 		return (
@@ -240,8 +251,14 @@ function StringValue(props: { text: string; path: string; depth: number }) {
 				/>
 			</span>
 		);
-	if (props.text.length <= LONG_STRING)
-		return <span className="jv-str">"{props.text}"</span>;
+	if (whole || props.text.length <= LONG_STRING)
+		return (
+			<span
+				className={props.text.length > LONG_STRING ? "jv-str long" : "jv-str"}
+			>
+				"<MarkedText text={props.text} find={find} />"
+			</span>
+		);
 	return (
 		<details className="jv-long">
 			<summary>

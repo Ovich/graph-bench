@@ -61,7 +61,8 @@ interface JsonInText {
 	value: unknown;
 }
 
-const asContainer = (text: string): unknown => {
+/** The object or list a text is, the whole of it; undefined when it is none, or broken. */
+export const asContainer = (text: string): unknown => {
 	try {
 		const value: unknown = JSON.parse(text);
 		return value !== null && typeof value === "object" ? value : undefined;

@@ -9,10 +9,16 @@ import type {
 	LabDetail,
 	LabTry,
 } from "@graph-bench/contracts";
-import { useMemo, useState } from "react";
 import {
-	asRead,
-	MarkedText,
+	type MouseEvent,
+	type RefObject,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import {
+	partsRead,
 	type ReplyPart,
 	RoundContext,
 	replyPartsOf,
@@ -21,6 +27,9 @@ import {
 } from "../lab";
 import { countOf, dollarsOf, tokensOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
+import { JsonViewer } from "../lib/json-viewer";
+import { foundIn, MarkedText } from "../lib/marked-text";
+import { sideOf } from "../lib/side-by-side";
 import { useReadJson } from "../lib/use-read-json";
 import { type CallColumns, CallsTable, LostOf } from "./calls-table";
 import { useChanges, type VariantChange } from "./changes";
@@ -447,6 +456,7 @@ function CallSection(props: {
 								first={props.first}
 								find={props.find}
 								reads={props.reads}
+								alone={!idea || alone}
 							/>
 							{idea && !alone && (
 								<Replies
@@ -558,26 +568,14 @@ function Tally(props: {
 
 const REPLIES_FIRST = 2;
 
-function foundIn(text: string, words: string): number[] {
-	const needle = words.trim().toLowerCase();
-	if (!needle) return [];
-	const starts: number[] = [];
-	const haystack = text.toLowerCase();
-	for (
-		let at = haystack.indexOf(needle);
-		at !== -1;
-		at = haystack.indexOf(needle, at + needle.length)
-	)
-		starts.push(at);
-	return starts;
-}
-
 function Replies(props: {
 	title?: string;
 	tries: LabTry[];
 	first: RepliesFirst;
 	find: string;
 	reads: string[];
+	/** Nothing stands beside them. */
+	alone?: boolean;
 }) {
 	const [whole, setWhole] = useState(false);
 	const ordered = inOrder(props.tries, props.first);
@@ -611,7 +609,11 @@ function Replies(props: {
 					tryShown={each}
 					find={props.find}
 					reads={props.reads}
-					wanted={props.first.kind !== "newest" && isFirst(each, props.first)}
+					wanted={
+						(props.first.kind !== "newest" && isFirst(each, props.first)) ||
+						// one reply and nothing beside it: there is room, and nothing to compare
+						(props.alone === true && props.tries.length === 1)
+					}
 				/>
 			))}
 			{held.length > shown.length && (
@@ -634,7 +636,7 @@ function Replies(props: {
 	);
 }
 
-/** A reply, cut until pressed; one that was asked for (a failure) comes whole. */
+/** A reply, cut until pressed; one that was asked for (a failure), or alone on its call, comes whole. */
 function Reply(props: {
 	tryShown: LabTry;
 	find: string;
@@ -648,23 +650,41 @@ function Reply(props: {
 	);
 	const [chosen, setChosen] = useState<boolean>();
 	const open = chosen ?? props.wanted;
+	const body = useRef<HTMLDivElement>(null);
+	const long = useIsLong(body);
+	const cut = long && !open;
+	// what was pressed stays where it is, however much goes or comes above it
+	const pressed = useRef<{ button: HTMLElement; top: number }>(undefined);
+	const toggle = (event: MouseEvent<HTMLElement>) => {
+		const button = event.currentTarget;
+		pressed.current = { button, top: button.getBoundingClientRect().top };
+		setChosen(!open);
+	};
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once it is opened or folded.
+	useLayoutEffect(() => {
+		const { button, top } = pressed.current ?? {};
+		pressed.current = undefined;
+		const scroller = sideOf(button);
+		if (button && scroller && top !== undefined)
+			scroller.scrollTop += button.getBoundingClientRect().top - top;
+	}, [open]);
 	const parts: ReplyPart[] =
 		each.status === "failed"
 			? [{ text: each.error ?? "failed" }]
 			: props.reads.length > 0 && each.status === "answered"
-				? [{ text: asRead(each, props.reads) }]
+				? partsRead(each, props.reads)
 				: replyPartsOf(each);
 	return (
 		<article
-			className={`reply st-${each.status}${open ? " open" : ""}`}
+			className={`reply st-${each.status}${cut ? " cut" : ""}`}
 			data-testid="reply"
 			data-status={each.status}
 		>
 			<button
 				type="button"
-				aria-expanded={open}
+				aria-expanded={!cut}
 				title={open ? "fold" : "show whole"}
-				onClick={() => setChosen(!open)}
+				onClick={toggle}
 			>
 				<span>try {each.n}</span>
 				<span>
@@ -700,25 +720,73 @@ function Reply(props: {
 					</span>
 				)}
 			</button>
-			<pre>
-				{parts.map(({ tool, text }, at) => (
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: the keyboard has the buttons above and below it. */}
+			<div
+				className="rp-body"
+				ref={body}
+				onClickCapture={(event) => {
+					// cut, a press anywhere opens it, and folds nothing in it; a selection is no press
+					if (!cut || getSelection()?.toString()) return;
+					event.preventDefault();
+					event.stopPropagation();
+					setChosen(true);
+				}}
+			>
+				{parts.map((part, at) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: a reply's blocks keep their order.
-					<span className="rp-part" key={at}>
-						{tool && (
-							<span className="rp-tool">
-								tool <b>{tool}</b>
-							</span>
+					<div className="rp-part" key={at}>
+						{part.tool && (
+							<div className="rp-tool">
+								tool <b>{part.tool}</b>
+							</div>
 						)}
-						<MarkedText
-							text={text}
-							found={foundIn(text, props.find)}
-							length={props.find.trim().length}
-						/>
-					</span>
+						{"text" in part ? (
+							<pre>
+								<MarkedText text={part.text} find={props.find} />
+							</pre>
+						) : (
+							<JsonViewer
+								value={part.value}
+								path={part.path}
+								toolbar={false}
+								whole
+								find={props.find}
+							/>
+						)}
+					</div>
 				))}
-			</pre>
+			</div>
+			{long && (
+				<button type="button" className="showall" onClick={toggle}>
+					{open ? "fold" : "show all"}
+				</button>
+			)}
 		</article>
 	);
+}
+
+/** What a folded reply shows, in pixels: as its style says. */
+const FOLDED = 76;
+
+/** Whether there is more of it than a folded reply shows, at the width it has. */
+function useIsLong(body: RefObject<HTMLElement | null>): boolean {
+	const [long, setLong] = useState(false);
+	useLayoutEffect(() => {
+		const { current } = body;
+		if (!current) return;
+		// its parts, not its box: the box is shorter once folded
+		const measure = () => {
+			const first = current.firstElementChild?.getBoundingClientRect().top ?? 0;
+			const last =
+				current.lastElementChild?.getBoundingClientRect().bottom ?? 0;
+			setLong(last - first > FOLDED);
+		};
+		measure();
+		const sized = new ResizeObserver(measure);
+		for (const part of current.children) sized.observe(part);
+		return () => sized.disconnect();
+	});
+	return long;
 }
 
 // ── the peers ────────────────────────────────────────────────────────────

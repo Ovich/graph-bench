@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TextDiff } from "./lab-context";
-import { asRead } from "./reply-reading";
 
 test("a changed block's unchanged lines fold in changes, and all read in whole, its marks kept", () => {
 	const lines = Array.from({ length: 20 }, (_, index) => `line ${index}`);
@@ -30,10 +29,4 @@ test("a changed block's unchanged lines fold in changes, and all read in whole, 
 	}
 	expect(htmlOf(true)).toContain("line 3");
 	expect(htmlOf(true)).not.toContain("unchanged");
-});
-
-test("replies the agent read whole (`response.text`) show their answer, a tool call's too", () => {
-	const tries = [{ reply: "hello" }, { reply: "[tool_use book]" }];
-	const words = tries.map((each) => asRead(each as never, ["response.text"]));
-	expect(words).toEqual(["hello", "[tool_use book]"]);
 });

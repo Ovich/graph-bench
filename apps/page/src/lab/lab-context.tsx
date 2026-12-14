@@ -303,26 +303,3 @@ export function TextDiff(props: {
 		</pre>
 	);
 }
-
-/** A reply with each found match in a `<mark>`. */
-export function MarkedText(props: {
-	text: string;
-	found: number[];
-	length: number;
-}) {
-	if (props.found.length === 0) return props.text;
-	const { length } = props;
-	const parts: React.ReactNode[] = [];
-	let from = 0;
-	for (const start of props.found) {
-		parts.push(props.text.slice(from, start));
-		parts.push(
-			<mark key={start} data-testid="find-mark">
-				{props.text.slice(start, start + length)}
-			</mark>,
-		);
-		from = start + length;
-	}
-	parts.push(props.text.slice(from));
-	return parts;
-}

@@ -1,12 +1,16 @@
 // A reply as the agent read it (call-labs#D22, #D26): the paths its `show v:<variant> --read` masked, read from each try.
 import type { LabRead, LabTry } from "@graph-bench/contracts";
+import { asContainer } from "../lib/read-json";
 
-/** A reply in its own order: what it says, and each tool it calls with the input it gives it. */
-export interface ReplyPart {
-	/** The tool's name; absent for text. */
+/** A reply in its own order: what it says, the JSON it holds, and each tool it calls with its input. */
+export type ReplyPart = {
+	/** The tool's name; absent for what the reply says itself. */
 	tool?: string;
-	text: string;
-}
+} & (
+	| { text: string }
+	/** An object or a list, and where in the response it is, when the agent can read it by a path. */
+	| { value: object; path: string }
+);
 
 type ReplyBlock = {
 	type?: string;
@@ -22,40 +26,70 @@ export function replyPartsOf(shown: LabTry): ReplyPart[] {
 		!Array.isArray(content) ||
 		!content.some((block) => block.type?.endsWith("tool_use"))
 	)
-		return [{ text: shown.reply ?? "" }];
-	return content.flatMap((block) =>
-		block.type?.endsWith("tool_use")
-			? [{ tool: block.name ?? "", text: inputWordsOf(block.input) }]
-			: block.type === "text" && block.text
-				? [{ text: block.text }]
-				: [],
-	);
+		return partsIn(
+			shown.reply ?? "",
+			`response.content[${Array.isArray(content) ? content.findIndex((block) => block.type === "text") : 0}].text`,
+		);
+	return content.flatMap((block, at): ReplyPart[] => {
+		if (block.type === "text" && block.text)
+			return partsIn(block.text, `response.content[${at}].text`);
+		if (!block.type?.endsWith("tool_use")) return [];
+		const tool = block.name ?? "";
+		return isContainer(block.input)
+			? [{ tool, value: block.input, path: `response.content[${at}].input` }]
+			: [{ tool, text: JSON.stringify(block.input) ?? "" }];
+	});
 }
 
-/** An input as it reads: a name and its value on a line, a text as it is, never in quotes or with its breaks escaped. */
-function inputWordsOf(input: unknown): string {
-	if (input === null || typeof input !== "object" || Array.isArray(input))
-		return wordsOf(input);
-	return Object.entries(input)
-		.map(([name, value]) => `${name}: ${wordsOf(value)}`)
-		.join("\n");
+const isContainer = (value: unknown): value is object =>
+	value !== null && typeof value === "object";
+
+const FENCED = /^```json[ \t]*\r?\n([\s\S]*?)\r?\n?^```[ \t]*$/gim;
+
+/** A text as its words and the JSON in it: all of it, or what stands in a ```json fence. What does not parse is text. */
+function partsIn(text: string, path: string): ReplyPart[] {
+	const whole = asContainer(text);
+	if (isContainer(whole)) return [{ value: whole, path }];
+	const parts: ReplyPart[] = [];
+	let from = 0;
+	const say = (words: string) => {
+		if (words.trim()) parts.push({ text: words.trim() });
+	};
+	for (const fence of text.matchAll(FENCED)) {
+		const value = asContainer(fence[1] ?? "");
+		if (!isContainer(value)) continue;
+		say(text.slice(from, fence.index));
+		// in the text, where no path leads
+		parts.push({ value, path: "" });
+		from = fence.index + fence[0].length;
+	}
+	if (parts.length === 0) return [{ text }];
+	say(text.slice(from));
+	return parts;
 }
 
-function wordsOf(value: unknown): string {
-	if (typeof value === "string") return value;
-	if (
-		Array.isArray(value) &&
-		value.length > 0 &&
-		value.every((each) => typeof each === "string")
-	)
-		return value.map((each) => `\n- ${each}`).join("");
-	return JSON.stringify(value, null, 1) ?? "";
-}
+/** A value's keys and texts, as they read. */
+const wordsIn = (value: unknown): string =>
+	isContainer(value)
+		? Object.entries(value)
+				.map(([key, held]) =>
+					Array.isArray(value) ? wordsIn(held) : `${key}\n${wordsIn(held)}`,
+				)
+				.join("\n")
+		: String(value);
 
 /** The same as one text: what is searched. */
 export const replyWordsOf = (shown: LabTry): string =>
-	replyPartsOf(shown)
-		.map(({ tool, text }) => (tool ? `${tool}\n${text}` : text))
+	wordsOfParts(replyPartsOf(shown));
+
+const wordsOfParts = (parts: ReplyPart[]): string =>
+	parts
+		.map((part) =>
+			[
+				...(part.tool ? [part.tool] : []),
+				"text" in part ? part.text : wordsIn(part.value),
+			].join("\n"),
+		)
 		.join("\n");
 
 /** The paths read of a variant, each once, in the order first read. */
@@ -92,24 +126,27 @@ function parsedOrSelf(text: string): unknown {
 	}
 }
 
-/** What the agent read of a reply: each path's value, named by the path's end where that is enough. */
-export function asRead(shown: LabTry, paths: string[]): string {
-	return paths
-		.map((path) => {
-			// the CLI's one alias: the whole answer, whatever its blocks
-			const value =
-				path === "response.text"
-					? replyWordsOf(shown)
-					: valueAtPath(shown.response, path);
-			const words =
-				value === undefined
-					? "(nothing there)"
-					: typeof value === "string"
-						? value
-						: JSON.stringify(value, null, 1);
-			return paths.length > 1 ? `${shortPathOf(path)}: ${words}` : words;
-		})
-		.join("\n");
+const NOTHING = "(nothing there)";
+
+/** What the agent read of a reply: each path's value, by the path's end where several were read. */
+export function partsRead(shown: LabTry, paths: string[]): ReplyPart[] {
+	const [only] = paths;
+	if (only !== undefined && paths.length === 1) {
+		// the CLI's one alias: the whole answer, whatever its blocks
+		if (only === "response.text") return replyPartsOf(shown);
+		const value = valueAtPath(shown.response, only);
+		if (isContainer(value)) return [{ value, path: only }];
+		return value === undefined
+			? [{ text: NOTHING }]
+			: partsIn(String(value), only);
+	}
+	const read = paths.map((path): [string, unknown] => [
+		shortPathOf(path),
+		(path === "response.text"
+			? replyWordsOf(shown)
+			: valueAtPath(shown.response, path)) ?? NOTHING,
+	]);
+	return [{ value: Object.fromEntries(read), path: "" }];
 }
 
 /** `response.content[0].text.day` as `day`. */
