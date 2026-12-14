@@ -44,7 +44,7 @@ export interface VerdictRecord {
 	what: string;
 	/** The next move it proposes (`verdict --then`). */
 	nextMove?: string;
-	/** What the agent had proposed, when the person decided otherwise. */
+	/** What the agent had proposed, when the human decided otherwise. */
 	proposed?: VerdictKind;
 	/** "agent", or a peer's name. */
 	by: "agent" | { peer: string };
@@ -236,6 +236,30 @@ export function experimentWritesOf(database: Database, now: () => string) {
 						[opening.question, JSON.stringify(opening.mandate), now()],
 					).lastInsertRowid,
 				),
+			/**
+			 * The versions' numbers, by key: each key not seen before takes the next one, in the order given, and keeps it,
+			 * whatever is sent again or purged after.
+			 */
+			numbered: (id: number, keys: string[]): ReadonlyMap<string, number> => {
+				const held = new Map(
+					database
+						.query<{ key: string; n: number }, [number]>(
+							"SELECT key, n FROM experiment_versions WHERE experiment = ? ORDER BY n",
+						)
+						.all(id)
+						.map(({ key, n }) => [key, n]),
+				);
+				for (const key of keys.filter((each) => !held.has(each))) {
+					const n = held.size + 1;
+					database.run("INSERT INTO experiment_versions VALUES (?, ?, ?)", [
+						id,
+						n,
+						key,
+					]);
+					held.set(key, n);
+				}
+				return held;
+			},
 			update: (id: number, change: ExperimentChange) => {
 				const fields = (
 					Object.keys(change) as (keyof ExperimentChange)[]
@@ -292,7 +316,7 @@ export function experimentWritesOf(database: Database, now: () => string) {
 						change.state,
 						seq,
 					]);
-				// experiments#D20 (v1-F3): the person's yes is stamped with its own time
+				// experiments#D20 (v1-F3): the human's yes is stamped with its own time
 				if (change.agreedWords !== undefined)
 					database.run(
 						"UPDATE verdicts SET agreed_words = ?, at = ? WHERE seq = ?",

@@ -483,7 +483,7 @@ export function pauseResponse(
 		experiment: {
 			id,
 			act: pressed,
-			withYou: Experiment.withYou(context),
+			needsHuman: Experiment.needsHuman(context),
 		},
 	});
 	return Response.json({ paused: pressed === "pause" });

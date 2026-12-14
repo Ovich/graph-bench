@@ -1,4 +1,4 @@
-// The server's restart, one ready line per shell (PowerShell, cmd, bash), so the person sets the hook's variables in
+// The server's restart, one ready line per shell (PowerShell, cmd, bash), so the human sets the hook's variables in
 // the shell that starts the server rather than by hand: a Node server reads NODE_OPTIONS at its own start. The
 // NODE_OPTIONS a line sets is the project's own value with our flag merged in (capture-hook#D32): what its env file sets
 // and what the shell already carries, never replaced. A port still held by an earlier server is named, never stopped.
@@ -67,7 +67,7 @@ function variablesOf(
 	];
 }
 
-/** A line per held port: the restart works only once that process is gone, and the person or the agent stops it. */
+/** A line per held port: the restart works only once that process is gone, and the human or the agent stops it. */
 function heldLines(holders: PortHolder[]): string[] {
 	return holders.map(
 		(holder) =>

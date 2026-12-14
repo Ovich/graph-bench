@@ -1,6 +1,6 @@
 # Parity: what the page shows, what the CLI gives
 
-The page and the CLI read the same records, so an agent reads everything a person sees (one-design#D6, #D16). One row per component of the page (114 names; the prototype's own `prototype-bar` and `components-legend` are not built). **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
+The page and the CLI read the same records, so an agent reads everything a human sees (one-design#D6, #D16). One row per component of the page (114 names; the prototype's own `prototype-bar` and `components-legend` are not built). **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
 
 Reading a row: the command prints the data as text; with `--json` it prints one envelope `{kind, address, data, truncated, next, text, exit}`, and the last column is the path into it. `gbench show --help` lists every form.
 
@@ -56,10 +56,10 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | `cache-phase-bar`         | a call's prompt read, read · written · not cached, answering, its markers                     | `gbench show <graph_id>/<run> --cache`               | `data.calls[].timing`, `data.calls[].markers`             |
 | `cache-prompt-bar`        | a call's input by tokens from the left edge, read · written · not cached, its markers         | `gbench show <graph_id>/<run> --cache`               | `data.calls[].blocks`, `data.calls[].markers`             |
 | `experiment-head`         | the experiment's question and state                                                           | `gbench show '@exp'`                                 | `data`                                                    |
-| `pause-toggle`            | whether the person paused the experiment                                                      | `gbench show '@exp'`                                 | `data.pause`                                              |
+| `pause-toggle`            | whether the human paused the experiment                                                      | `gbench show '@exp'`                                 | `data.pause`                                              |
 | `experiment-picker`       | an experiment by number                                                                       | `gbench show exp:<n>`                                | `data`                                                    |
 | `experiment-state`        | proposed, agreed, paused, ended                                                               | `gbench show '@exp'`                                 | `data`                                                    |
-| `experiment-mandate`      | what the person agreed                                                                        | `gbench show '@exp'`                                 | `data.mandate`                                            |
+| `experiment-mandate`      | what the human agreed                                                                        | `gbench show '@exp'`                                 | `data.mandate`                                            |
 | `experiment-rubric`       | what good means, check by check                                                               | `gbench show '@exp'`                                 | `data.mandate.checks`                                     |
 | `experiment-idea`         | a version opened: what it changed, its comparisons, its replies                               | `gbench show '@exp'`                                 | `data.ideas[]`                                            |
 | `experiment-comparison`   | what a comparison of two versions found, by criterion, and the decision on it                 | `gbench show compare:<n>`                            | `data`                                                    |

@@ -14,6 +14,7 @@ export interface ComparisonSetup
 		| "replies"
 		| "failed"
 		| "messagesLeftOut"
+		| "lastPickAt"
 	> {
 	criteria: { name: string; asks: string }[];
 	/** The project's own instructions to the judge: their name, `coach@3f2a`. */

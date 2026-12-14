@@ -1,5 +1,5 @@
 // An experiment's ideas (ideas-and-judge#1265): the rounds sent with one `why`, tried on one or several cases, with the
-// one verdict that covers them, and when that verdict waits for the person. Pure, so the gate, the CLI and the page
+// one verdict that covers them, and when that verdict waits for the human. Pure, so the gate, the CLI and the page
 // read the same rule; `ideasOf` reads the detail its reader may already see, so a peer read `--by` stays blind.
 import type {
 	ExperimentDetail,
@@ -111,16 +111,16 @@ export function ideaKeyOf(
 	return send.edit ? `edit:${send.edit}` : `v:${send.variant}`;
 }
 
-interface PersonAnswer {
+interface HumanAnswer {
 	at: string;
 	/** They answer a question the agent recorded with them. */
 	asked: boolean;
 }
 
-/** The person's recorded words, oldest first. */
+/** The human's recorded words, oldest first. */
 export const answersOf = (
 	events: Pick<ExperimentEvent, "kind" | "at">[],
-): PersonAnswer[] =>
+): HumanAnswer[] =>
 	events.flatMap((event, index) =>
 		event.kind === "answered"
 			? [{ at: event.at, asked: events[index - 1]?.kind === "asked" }]
@@ -131,7 +131,7 @@ export const answersOf = (
 export function ideaGroupsOf<Round extends IdeaRound>(
 	rounds: readonly Round[],
 	verdicts: ExperimentVerdict[],
-	answers: PersonAnswer[],
+	answers: HumanAnswer[],
 ): IdeaGroup<Round>[] {
 	const groups = new Map<string, IdeaGroup<Round>>();
 	const keyOfVariant = new Map<string, string>();
@@ -182,7 +182,7 @@ export const isDecided = (group: IdeaGroup): boolean =>
 
 export interface WaitFacts {
 	mode: InvolveMode;
-	answers: PersonAnswer[];
+	answers: HumanAnswer[];
 	/** The newest changed try round of the experiment. */
 	changedAt: string;
 	ended?: string;
@@ -190,7 +190,7 @@ export interface WaitFacts {
 
 export function waitFactsOf(
 	mode: InvolveMode,
-	answers: PersonAnswer[],
+	answers: HumanAnswer[],
 	groups: readonly IdeaGroup[],
 	ended: string | undefined,
 ): WaitFacts {
@@ -203,12 +203,12 @@ export function waitFactsOf(
 	};
 }
 
-/** Whether a verdict filed without the person's words waits for them, by its kind and the mandate's involvement. */
-export const waitsForPerson = (kind: VerdictKind, mode: InvolveMode): boolean =>
+/** Whether a verdict filed without the human's words waits for them, by its kind and the mandate's involvement. */
+export const needsHumansYes = (kind: VerdictKind, mode: InvolveMode): boolean =>
 	kind === "ask" || kind === "keep" || mode.mode === "together";
 
 /**
- * The idea's verdict while it waits on the person; undefined once settled (decided, overruled, answered, ended) or with
+ * The idea's verdict while it waits for the human; undefined once settled (decided, overruled, answered, ended) or with
  * none. `stops`: no send goes until then, unless a changed round was sent after it; a keep under `at-end` never stops.
  */
 export function waitingOf(
@@ -237,11 +237,11 @@ export type IdeaStanding =
 	| "dropped"
 	| "kept"
 	| "to confirm"
-	| "your call";
+	| "the human's call";
 
-/** Whether the idea, or the original, has a verdict the person has yet to settle: it comes first, on the page and in the CLI. */
-export const awaitsPerson = (idea: Pick<ExperimentIdea, "standing">): boolean =>
-	idea.standing === "your call" || idea.standing === "to confirm";
+/** Whether the idea, or the original, has a verdict the human has yet to settle: it comes first, on the page and in the CLI. */
+export const awaitsHuman = (idea: Pick<ExperimentIdea, "standing">): boolean =>
+	idea.standing === "the human's call" || idea.standing === "to confirm";
 
 /** One variant of an idea, its rounds newest first. */
 export interface IdeaCase {
@@ -282,11 +282,11 @@ export interface ExperimentIdea {
 	foundAt?: string;
 	/** The next move it proposed. */
 	nextMove?: string;
-	/** The person's words on it. */
+	/** The human's words on it. */
 	words?: { words: string; at: string };
-	/** The agent's questions on it that the person answered, oldest first. */
+	/** The agent's questions on it that the human answered, oldest first. */
 	asked?: { question: string; words: string; at: string }[];
-	/** What the agent proposes while it is the person's call, or had proposed when they decided otherwise. */
+	/** What the agent proposes while it is the human's call, or had proposed when they decided otherwise. */
 	proposed?: VerdictKind;
 	status?: string;
 	/** Newest first. */
@@ -309,7 +309,7 @@ function statusOf(detail: ExperimentDetail, group: IdeaGroup<ExperimentRound>) {
 	return filed < named ? `peers ${filed} of ${named}` : "agent reading";
 }
 
-/** Each `ask` on the idea with the first words the person gave after it: any answer answers it. */
+/** Each `ask` on the idea with the first words the human gave after it: any answer answers it. */
 const askedOf = (detail: ExperimentDetail, cases: IdeaCase[]) =>
 	detail.verdicts.flatMap((verdict) => {
 		if (
@@ -317,7 +317,7 @@ const askedOf = (detail: ExperimentDetail, cases: IdeaCase[]) =>
 			!cases.some((each) => each.variant === verdict.variant)
 		)
 			return [];
-		const answer = detail.personWords.find(
+		const answer = detail.humanWords.find(
 			(each) => each.on === "answer" && each.at >= verdict.at,
 		);
 		return answer
@@ -343,7 +343,7 @@ function ideaOf(
 				? undefined
 				: HELD[verdict.kind]
 			: waits?.stops
-				? "your call"
+				? "the human's call"
 				: verdict.kind === "keep" && !detail.ended
 					? "to confirm"
 					: undefined;
@@ -370,7 +370,7 @@ function ideaOf(
 			? { words: { words: shown.agreedWords, at: shown.at } }
 			: {}),
 		...(asked.length ? { asked } : {}),
-		...(standing === "your call" && shown && shown.kind !== "ask"
+		...(standing === "the human's call" && shown && shown.kind !== "ask"
 			? { proposed: shown.kind }
 			: shown?.proposed
 				? { proposed: shown.proposed }

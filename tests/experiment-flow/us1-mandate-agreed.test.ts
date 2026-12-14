@@ -1,5 +1,5 @@
-// US1 (experiments): a mandate proposed is printed "proposed, not agreed"; a changed send before the person's
-// agreement exits 7, waiting on the person; once `--agreed` records their words, the send goes (D4, D12, D19).
+// US1 (experiments): a mandate proposed is printed "proposed, not agreed"; a changed send before the human's
+// agreement exits 7, waiting for the human; once `--agreed` records their words, the send goes (D4, D12, D19).
 import { afterAll, expect, test } from "bun:test";
 import {
 	changeSystemFile,
@@ -52,7 +52,7 @@ for (const example of servedExamples) {
 			changeSystemFile(folder, "Write it shorter, every fact kept.");
 			const early = await session.gbench("resend", name, "--n", "1");
 			expect(early.code).toBe(7);
-			expect(early.out).toContain("waiting on the person");
+			expect(early.out).toContain("waiting for the human");
 			expect(early.out).toContain("not agreed");
 
 			const agreed = await session.gbench(

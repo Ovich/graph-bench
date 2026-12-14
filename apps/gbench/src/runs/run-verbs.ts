@@ -779,7 +779,7 @@ export function runOfAddress(
 
 /** `gbench wait <run> [--for s]` (D20, D40 (7)). */
 export const waitVerb: VerbHandler = async (context, request) => {
-	// experiments#D17: `wait '@exp'` waits on the person
+	// experiments#D17: `wait '@exp'` waits for the human
 	if (request.args[0] === "@exp")
 		return Experiment.wait(context, request.flags.for);
 	const runs = folderRunsOf(context);

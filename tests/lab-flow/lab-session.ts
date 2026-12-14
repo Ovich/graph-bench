@@ -84,7 +84,7 @@ export function mandateFileOf(
 }
 
 /**
- * Opens an experiment on `question` and records the person's agreement, so a changed send goes (experiments#D12);
+ * Opens an experiment on `question` and records the human's agreement, so a changed send goes (experiments#D12);
  * the experiment stays open until the caller ends it with `gbench experiment --end`.
  */
 export async function openAgreedExperiment(

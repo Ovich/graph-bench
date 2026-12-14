@@ -1,8 +1,8 @@
 // The mandate (experiments#D2, #D24; v17 `Mandate`): one muted line, good · involve, opening the six fields and the person's agreement.
 import type {
 	ExperimentDetail,
+	HumanWords,
 	InvolveMode,
-	PersonWords,
 } from "@graph-bench/contracts";
 import { useRef, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
@@ -39,18 +39,18 @@ function involveSaidOf(involve: InvolveMode): string {
 	}
 }
 
-const agreementOf = (words: PersonWords[]) =>
+const agreementOf = (words: HumanWords[]) =>
 	words.find((each) => each.on === "agreement");
 
 export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 	const { mandate, spent, runSpend } = props.experiment;
-	const unasked = props.experiment.personWords.filter(
+	const unasked = props.experiment.humanWords.filter(
 		(words) => words.on === "answer",
 	);
 	const [open, setOpen] = useState(false);
 	const root = useRef<HTMLDetailsElement>(null);
 	useDismiss(open, root, () => setOpen(false));
-	const agreement = agreementOf(props.experiment.personWords);
+	const agreement = agreementOf(props.experiment.humanWords);
 	return (
 		<details
 			className="xh2"

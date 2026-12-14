@@ -160,13 +160,11 @@ const DONE = {
 	keep: "kept",
 	drop: "dropped",
 	"go on": "go on",
-	ask: "asked",
 } as const;
 const ASKED = {
 	keep: "keep it?",
 	drop: "drop it?",
 	"go on": "go on?",
-	ask: "a question",
 } as const;
 
 /** What a decision rests on, as it is said after who took it. */
@@ -180,7 +178,7 @@ function basisWordsOf({ basis }: VersionDecision): string {
 			return `, on ${basis.by}'s verdict`;
 		case "no answer":
 			return ", for it never answered";
-		case "person":
+		case "human":
 			return "";
 		case "recorded":
 			// another's marks stand beside the version; here only that there were none
@@ -196,7 +194,7 @@ export function Decided(props: {
 	dated?: boolean;
 }) {
 	const { decision } = props;
-	const { kind, waits, personWords } = decision;
+	const { kind, waits, humanWords } = decision;
 	const bare = isKeptUncertain(props.held, decision);
 	return (
 		<span className="cp-decided" data-testid="decision">
@@ -207,7 +205,7 @@ export function Decided(props: {
 				</em>{" "}
 				{waits
 					? "you decide"
-					: `${personWords ? "by you" : "by the agent"}${basisWordsOf(decision)}`}
+					: `${humanWords ? "by you" : "by the agent"}${basisWordsOf(decision)}`}
 				{props.dated && (
 					<>
 						{" "}
@@ -215,7 +213,7 @@ export function Decided(props: {
 					</>
 				)}
 			</span>
-			<q>{personWords ?? decision.words}</q>
+			<q>{humanWords ?? decision.words}</q>
 		</span>
 	);
 }

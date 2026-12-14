@@ -263,9 +263,10 @@ export function deleteRecordings(
 			`DELETE FROM comparison_pairs WHERE comparison IN (SELECT id FROM comparisons
 				WHERE experiment IN (SELECT id FROM temp.purge_experiments))`,
 		);
-		database.run(
-			"DELETE FROM comparisons WHERE experiment IN (SELECT id FROM temp.purge_experiments)",
-		);
+		for (const table of ["comparisons", "experiment_versions"])
+			database.run(
+				`DELETE FROM ${table} WHERE experiment IN (SELECT id FROM temp.purge_experiments)`,
+			);
 		database.run(
 			"DELETE FROM experiments WHERE id IN (SELECT id FROM temp.purge_experiments)",
 		);

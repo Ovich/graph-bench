@@ -35,7 +35,7 @@ const detailOf = (
 		calls: [{ lab: "l", rounds }],
 		verdicts,
 		events: [],
-		personWords: [],
+		humanWords: [],
 	}) as unknown as ExperimentDetail;
 
 const mark = (by: string, pass: number, graded: number): RoundGrades => ({

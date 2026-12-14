@@ -70,7 +70,7 @@ function withYouAfter(
 	change: ExperimentAct,
 ): Record<string, true> {
 	const { [change.id]: _lifted, ...others } = page.experimentsWithYou ?? {};
-	return change.withYou ? { ...others, [change.id]: true } : others;
+	return change.needsHuman ? { ...others, [change.id]: true } : others;
 }
 
 /** The place a row names: its experiment, the open one for a lab made for it, its lab, or its graph and run. */

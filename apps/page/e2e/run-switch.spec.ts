@@ -378,7 +378,7 @@ const experimentAct: ActivityRow = {
 	command: "gbench resend a",
 	text: "sent",
 	act: true,
-	experiment: { id: "exp:1", act: "round", withYou: false },
+	experiment: { id: "exp:1", act: "round", needsHuman: false },
 } as ActivityRow;
 
 test("a fresh page lands on the newest act, an experiment, however late Activity answers; its line opens it again", async ({

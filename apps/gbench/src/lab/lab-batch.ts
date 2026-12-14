@@ -483,7 +483,7 @@ function agreedOrRefused(
 		return refused(
 			context,
 			"resend",
-			`would spend about ${moneyText(estimate.dollars)} on ${labs.length} labs (${Math.max(...labs.map((each) => each.tries))} tries each); ${moneyText(left)} left of ${moneyText(budget)}: lower --n or agree a larger budget with the person`,
+			`would spend about ${moneyText(estimate.dollars)} on ${labs.length} labs (${Math.max(...labs.map((each) => each.tries))} tries each); ${moneyText(left)} left of ${moneyText(budget)}: lower --n or agree a larger budget with the human`,
 			[
 				fits === undefined
 					? "gbench show '@exp'"

@@ -7,7 +7,7 @@ import { dueStops } from "./experiment-stops";
 
 interface ShownState {
 	state: ExperimentState;
-	/** Why the person is waited on, when a stop is due. */
+	/** Why the human is waited on, when a stop is due. */
 	reasons: string[];
 	/** The question's spend across its experiments (D14). */
 	spent: number;
@@ -26,21 +26,21 @@ export function shownStateOf(
 	if (experiment.state === "proposed")
 		return { state: "proposed", reasons: [], spent };
 	const reasons = dueStops(stopFactsOf(context, experiment));
-	if (reasons.length) return { state: "with you", reasons, spent };
+	if (reasons.length) return { state: "waiting for the human", reasons, spent };
 	if (spent >= experiment.mandate.budget)
 		return { state: "budget reached", reasons: [], spent };
 	return { state: "running", reasons: [], spent };
 }
 
-/** The state in the CLI's words, which speak of the person (D35 (4)). */
+/** The state in the CLI's words, which speak of the human (D35 (4)). */
 export function stateWords(shown: ShownState): string {
 	switch (shown.state) {
 		case "proposed":
 			return "proposed, not agreed";
 		case "paused":
-			return "paused by the person";
-		case "with you":
-			return `with you: waiting on the person: ${shown.reasons.join("; ")}`;
+			return "paused by the human";
+		case "waiting for the human":
+			return `waiting for the human: ${shown.reasons.join("; ")}`;
 		case "running":
 		case "budget reached":
 		case "ended":

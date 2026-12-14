@@ -5,7 +5,7 @@ import type { ExperimentRecord, VerdictRecord } from "../records";
 import type { ExperimentContext } from "./experiment-rounds";
 import { ORIGINAL, versionsOf } from "./experiment-versions";
 
-/** The decisions of the agent or the person that hold on a version, oldest first. */
+/** The decisions of the agent or the human that hold on a version, oldest first. */
 const heldOn = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,

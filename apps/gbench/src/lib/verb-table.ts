@@ -17,6 +17,8 @@ interface VerbEntry {
 	answeredBy?: VerbName;
 	/** The exit codes it gives, named in its `--help` (fixes#D6). */
 	exits: ExitCode[];
+	/** It goes on working for who knows it; the help does not name it. */
+	isOldName?: true;
 }
 
 /** What each exit code means (PD33, experiments#D19), the table `--help` prints (fixes#D6). */
@@ -28,7 +30,7 @@ const EXIT_WORDS: Record<ExitCode, string> = {
 	[EXIT.noProgress]: "no progress",
 	[EXIT.serverUnreachable]: "unreachable",
 	[EXIT.interrupted]: "interrupted",
-	[EXIT.waitingOnPerson]: "waiting on the person",
+	[EXIT.waitingOnHuman]: "waiting for the human",
 };
 
 const exitWords = (codes: ExitCode[]): string =>
@@ -98,7 +100,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench capture [on|off] [--dry-run] [--yes] [--retention <days>]   exact capture of every model call: its status; on, shown and asked first; off, taking out what on wrote",
 			"  --dry-run   what on would write, and a fake-key call as the hook would store it; nothing written",
-			"  --yes   answer the question: only on the person's word",
+			"  --yes   answer the question: only on the human's word",
 			"  --retention <days>   how long captured calls are kept (default 7)",
 		].join("\n"),
 		flags: { "dry-run": "switch", yes: "switch", retention: "text" },
@@ -156,11 +158,11 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 			EXIT.serverUnreachable,
 			EXIT.interrupted,
-			EXIT.waitingOnPerson,
+			EXIT.waitingOnHuman,
 		],
 		usage: [
 			"gbench wait <run> [--for 90]   wait on a run",
-			"gbench wait '@exp' [--for 90]   wait on the person: 0 once nothing waits on them, 7 still waiting",
+			"gbench wait '@exp' [--for 90]   wait for the human: 0 once nothing waits on them, 7 still waiting",
 		].join("\n"),
 		flags: { for: "text" },
 		answeredBy: "wait",
@@ -222,7 +224,7 @@ const verbTable: VerbEntry[] = [
 			"  v:<variant> --blind [--with v:<other>]   for a judge: the replies of one or two versions, as many of each, mixed under neutral ids, beside what good means; nothing names a version",
 			"  --group '<regex>'   with --answers: group tries by the regex's first capture, else its whole match; no match is (none)",
 			"    e.g. --group 'years: (\\d+)'  ->  19 ×7  t:1 t:2 …  ·  15 ×3  t:4 …",
-			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, its versions and how they were judged, rounds, decisions, the person's words",
+			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, its versions and how they were judged, rounds, decisions, the human's words",
 			"  compare:<n>[/<pair>]   a comparison: its verdict, then every pair with the judge's reason, the lost ones first; one pair whole",
 		].join("\n"),
 		flags: {
@@ -290,7 +292,7 @@ const verbTable: VerbEntry[] = [
 			EXIT.failed,
 			EXIT.refused,
 			EXIT.stillRunning,
-			EXIT.waitingOnPerson,
+			EXIT.waitingOnHuman,
 		],
 		usage: [
 			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its original context first), wait up to 90 s",
@@ -323,15 +325,13 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "experiment",
-		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
 		usage: [
 			`gbench experiment "<question>" --mandate <file|-> [--agreed '<their words>']   propose an experiment (again, while proposed)`,
-			"  --agreed '<their words>'   the person agreed the mandate",
-			"  --asked '<your question>' --answer '<their words>'   the person's answer: it lifts every due stop, but a proposal under together: that takes a verdict --agreed",
-			"  --answer '<their words>'   what they said unasked, or their answer to a waiting ask: it lifts that ask, nothing else",
+			"  --agreed '<their words>'   the human agreed the mandate",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
-			"  --against v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
-			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary",
+			"  --against v12|v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
+			"  --continue   lift the human's pause   --list   every experiment   --end   close it with its summary",
 		].join("\n"),
 		flags: {
 			mandate: "text",
@@ -351,7 +351,8 @@ const verbTable: VerbEntry[] = [
 		verb: "compare",
 		exits: [EXIT.done, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench compare v:<a> [v:<b>|original]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the one to beat; v:<a> v:<a>, the judge against itself",
+			"gbench compare <a> [<b>]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the one to beat; <a> <a>, the judge against itself",
+			"  a version is typed by its number, v12, by any of its requests, v:<variant>, or original",
 			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
 			"  --pairs <1-10>   pairs of answers a case, default 3; 1 is a look: one judge, enough for go-on or drop, never better or worse",
 			"  --fresh   a second comparison of the two, on answers none has read: draw them first",
@@ -372,14 +373,13 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "decide",
-		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
 		usage: [
-			"gbench decide v:<variant> go-on|keep|drop '<reason>'   decide on a version of the open experiment: every case sent with the same why",
-			"  it rests on someone else's judgment, never yours alone: a comparison, a look, a peer, a script's count or the person; a keep on a full comparison, a script's count or the person. Without one it is refused, and says what to run",
-			"  --on comparison|peer|check:<name>|person   which of them, when there are several; the strongest otherwise",
-			"  ask '<your question>'   you cannot go on without the person: no send goes until they answer",
+			"gbench decide v12|v:<variant> go-on|keep|drop '<reason>'   decide on a version of the open experiment: every case sent with the same why",
+			"  it rests on someone else's judgment, never yours alone: a comparison, a look, a peer, a script's count or the human; a keep on a full comparison, a script's count or the human. Without one it is refused, and says what to run",
+			"  --on comparison|peer|check:<name>|human   which of them, when there are several; the strongest otherwise",
 			"  --then '<next move>'   what you would do next",
-			"  --agreed '<their words>'   the person's yes: a keep holds only with it, every decision under together; with another kind it is their own decision, beside yours",
+			"  --agreed '<their words>'   the human's yes: a keep holds only with it, every decision under together; with another kind it is their own decision, beside yours",
 			"  --by <peer>   a peer's opinion, its name in the mandate; it sees the others' once filed",
 			"  --why-file <file|->   read '<reason>' from a file or stdin, out of the shell's quoting",
 		].join("\n"),
@@ -387,10 +387,21 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "decide",
 	},
 	{
+		verb: "human",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
+		usage: [
+			"gbench human '<question>'   you cannot go on without the human: ask them in the chat; this marks it on their page and stops every send until they answer",
+			"  --answer '<their words>'   what they said, word for word, asked or not: it lifts your question; with '<question>' before it, both at once, and it lifts every due stop but a proposal under together: that takes gbench decide --agreed",
+		].join("\n"),
+		flags: { answer: "text" },
+		answeredBy: "human",
+	},
+	{
+		// the old name of `decide`, `next` for go-on
 		verb: "verdict",
-		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
-		usage:
-			"gbench verdict v:<variant> keep|drop|next|ask '<reason>'   the old name of gbench decide, `next` for go-on; the same flags, the same rules: gbench decide --help",
+		isOldName: true,
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
+		usage: "gbench verdict is gbench decide now: gbench decide --help",
 		flags: DECISION_FLAGS,
 		answeredBy: "verdict",
 	},
@@ -635,10 +646,12 @@ export function parseCommand(
 export function usageText(): string {
 	return [
 		"usage: gbench <verb> …   (gbench <verb> --help for its forms and flags; gbench show --help for addresses)",
-		...verbTable.map(
-			(entry) =>
-				`  ${entry.usage.split("\n")[0]}${entry.sprint ? `   (sprint ${entry.sprint})` : ""}`,
-		),
+		...verbTable
+			.filter((entry) => !entry.isOldName)
+			.map(
+				(entry) =>
+					`  ${entry.usage.split("\n")[0]}${entry.sprint ? `   (sprint ${entry.sprint})` : ""}`,
+			),
 		"  every verb takes --json [--pretty] and --help; --json is compact unless --pretty or a terminal",
 		`exit codes: ${exitWords(Object.values(EXIT))}`,
 	].join("\n");

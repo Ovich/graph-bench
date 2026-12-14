@@ -66,7 +66,7 @@ const UNSAFE_GRAPH_WORDS =
 const UNSAFE_GRAPH_HINT =
 	"hint: name the graph in its langgraph.json with letters, digits, _ . - only, then attach again";
 
-/** What a brief with the person waited on points to (fixes#D9): the experiment, its due stop and how to lift it. */
+/** What a brief with the human waited on points to (fixes#D9): the experiment, its due stop and how to lift it. */
 const EXPERIMENT_SHOW_LINE = "gbench show '@exp'";
 
 /** The first graph's first run (fixes#D7): `--input '@example'` only when buildable. */
@@ -396,11 +396,11 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		waitingNow && servedIds.includes(waitingNow.graphId)
 			? waitingNow
 			: undefined;
-	// fixes#D9 (v1-X8): an experiment waiting on the person ranks first, before a server's fix
-	const dueStop = Experiment.withYou(context)
+	// fixes#D9 (v1-X8): an experiment waiting for the human ranks first, before a server's fix
+	const dueStop = Experiment.needsHuman(context)
 		? [EXPERIMENT_SHOW_LINE]
 		: undefined;
-	// recording#D1: while the bench does not record, turning it on comes first after the person's own waits
+	// recording#D1: while the bench does not record, turning it on comes first after the human's own waits
 	const recordFirst = context.records.recordings.current()
 		? []
 		: [RECORD_ON_LINE];

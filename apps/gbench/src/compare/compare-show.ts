@@ -12,7 +12,7 @@ import { basisWords, type ExperimentContext } from "../experiment";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
-import { comparisonDetail } from "./compare-reads";
+import { comparisonDetail, namesOf } from "./compare-reads";
 import { comparisonAnswer } from "./compare-words";
 
 const FIRST = ["lost", "won", "tied", "no pick"];
@@ -36,7 +36,10 @@ export function shownComparison(
 					...answerOf(
 						context,
 						"compare",
-						pairLines(detail, pair).join("\n"),
+						pairLines(detail, pair, {
+							a: namesOf(context, record.experiment, record.a).label,
+							b: namesOf(context, record.experiment, record.b).label,
+						}).join("\n"),
 						[],
 						EXIT.done,
 						pair,
@@ -64,11 +67,15 @@ export function shownComparison(
 }
 
 /** Both replies whole, beside what they answer. */
-function pairLines(detail: ComparisonDetail, pair: ComparedPair): string[] {
+function pairLines(
+	detail: ComparisonDetail,
+	pair: ComparedPair,
+	labels: Record<Side, string>,
+): string[] {
 	const { messages = [], source } = detail.facts[pair.case] ?? {};
 	const indented = (text: string) => text.replace(/^/gm, "    ");
 	const reply = (side: Side) => [
-		`"${detail.names[side]}"  ${pair[side].address}${pair.first === side ? "  shown first" : ""}${pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : ""}`,
+		`${labels[side]}  ${pair[side].address}${pair.first === side ? "  shown first" : ""}${pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : ""}`,
 		indented(pair[side].text),
 	];
 	return [
@@ -100,7 +107,7 @@ function versionLines(
 		);
 		const isReference = version.key === read.reference.version;
 		const parts = [
-			`${isReference ? "the one to beat: " : ""}"${version.name}"`,
+			`${isReference ? "the one to beat: " : ""}${version.number === undefined ? version.name : `v${version.number} "${version.name}"`}`,
 			isReference
 				? read.fromStart
 					? `from the original: ${foundOf(read.fromStart)} (compare:${read.fromStart})`

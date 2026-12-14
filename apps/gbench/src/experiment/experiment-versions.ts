@@ -23,8 +23,12 @@ export interface HeldVersion {
 	/** Every request it was sent as, oldest first. */
 	variants: readonly VariantRecord[];
 	newest: VariantRecord;
-	/** As it is typed: `original`, or its newest request's `v:<variant>`. */
+	/** Its place in the order they were first sent, from 1, kept once given; none for the original. */
+	number?: number;
+	/** As it is typed: `original`, or `v12`. */
 	address: string;
+	/** As it is said: `the original`, or `v12 "its words"`. */
+	label: string;
 }
 
 /** By key, in the order their first request was made. */
@@ -42,7 +46,18 @@ function readVersionsOf(
 ): ReadonlyMap<VersionKey, HeldVersion> {
 	const { labs, variants } = context.records;
 	const rounds = roundsOf(context, experiment.id);
-	const sent = new Set(rounds.map((round) => round.variant));
+	const sent = new Map<string, number>();
+	for (const { variant, sentMs } of rounds)
+		sent.set(variant, Math.min(sentMs, sent.get(variant) ?? sentMs));
+	/** What `--case` said of a lab; one opened on a variant is its lab's case; else a lab is its own. */
+	const caseOf = (name: string): string => {
+		const source = labs.get(name)?.source;
+		const from =
+			source?.from === "variant"
+				? variants.get(source.variant.replace(/^v:/, ""))?.lab
+				: undefined;
+		return source?.case ?? (from && from !== name ? caseOf(from) : name);
+	};
 	const found: { key: VersionKey; of: string; variant: VariantRecord }[] = [];
 	for (const name of new Set(rounds.map((round) => round.lab))) {
 		const requests = variants.ofLab(name).flatMap((variant) => {
@@ -52,7 +67,7 @@ function readVersionsOf(
 				? [{ variant, facts }]
 				: [];
 		});
-		const of = labs.get(name)?.source.case ?? name;
+		const of = caseOf(name);
 		for (const { variant, facts } of requests) {
 			const { baseline, ...words } = facts;
 			const isAlone =
@@ -62,32 +77,55 @@ function readVersionsOf(
 			found.push({ key, of, variant });
 		}
 	}
-	found.sort((x, y) => (x.variant.created < y.variant.created ? -1 : 1));
+	const sentAt = ({ variant }: (typeof found)[number]) =>
+		sent.get(variant.name) ?? Date.parse(variant.created);
+	found.sort((x, y) => sentAt(x) - sentAt(y));
+	const versions = [...Map.groupBy(found, (each) => each.key)];
+	const numbers = context.records.experiments.numbered(
+		experiment.id,
+		versions.flatMap(([key]) => (key === ORIGINAL ? [] : [key])),
+	);
 	return new Map(
-		[...Map.groupBy(found, (each) => each.key)].map(([key, held]) => {
+		versions.map(([key, held]) => {
 			const variants = held.map((each) => each.variant);
 			const newest = variants.at(-1) as VariantRecord;
-			const address = key === ORIGINAL ? ORIGINAL : `v:${newest.name}`;
+			const number = numbers.get(key);
+			const address = number === undefined ? ORIGINAL : `v${number}`;
 			const name =
-				key === ORIGINAL
+				number === undefined
 					? "the original"
 					: key.startsWith("why:")
 						? key.slice("why:".length)
-						: address;
+						: `v:${newest.name}`;
+			const label = number === undefined ? name : `${address} "${name}"`;
 			const cases = new Map(held.map((each) => [each.of, each.variant]));
-			return [key, { key, name, cases, variants, newest, address }];
+			return [
+				key,
+				{
+					key,
+					name,
+					cases,
+					variants,
+					newest,
+					...(number === undefined ? {} : { number }),
+					address,
+					label,
+				},
+			];
 		}),
 	);
 }
 
-/** A version as typed: `original`, or any of its requests, `v:<variant>`. */
+/** A version as typed: `original`, its number, `v12`, or any of its requests, `v:<variant>`. */
 export const versionTyped = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	typed: string,
 ): HeldVersion | undefined =>
-	typed === ORIGINAL
-		? versionsOf(context, experiment).get(ORIGINAL)
+	/^(original|v\d+)$/.test(typed)
+		? [...versionsOf(context, experiment).values()].find(
+				(version) => version.address === typed,
+			)
 		: versionOfVariant(context, experiment, typed.replace(/^v:/, ""));
 
 /** What a judge grades of the rubric; a script's checks are not shown to it. */

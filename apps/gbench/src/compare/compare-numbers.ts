@@ -1,4 +1,4 @@
-// What a comparison's picks come to. A person believes these numbers, so every rule is here, and nothing else is:
+// What a comparison's picks come to. A human believes these numbers, so every rule is here, and nothing else is:
 //  1. a pick is worth 1 to the side it chose, 0 to the other, half to each on a tie;
 //  2. several answers to one case are not several witnesses: a case counts once, as the mean of its pairs;
 //  3. the result is the mean over the cases, with a t interval: mean ± t × spread between the cases ÷ √cases;
@@ -158,6 +158,11 @@ export function numbersOf(
 	const share = shareOf(byCase);
 	const uneven = byCase.filter((each) => each !== 0.5).length;
 	const noPick = all.length - pairs.length;
+	const perCase = new Set(
+		[...Map.groupBy(pairs, (pair) => pair.case).values()].map(
+			(held) => held.length,
+		),
+	);
 	const isOpen =
 		options.kind !== "full" ||
 		options.isShort ||
@@ -200,6 +205,9 @@ export function numbersOf(
 		share,
 		cases: byCase.length,
 		uneven,
+		...(perCase.size === 1 && !noPick
+			? { answersEach: pairs.length / byCase.length }
+			: {}),
 		pairs: { won: ended("a"), lost: ended("b"), tied: ended("tie"), noPick },
 		...(graded.length ? { grades: stepOf(graded, wholeOf, T_95, isLook) } : {}),
 		criteria: graded.length

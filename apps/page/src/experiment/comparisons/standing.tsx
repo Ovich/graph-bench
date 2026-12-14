@@ -1,5 +1,5 @@
 // Where the experiment stands, in two cards: the version to beat and how far it is from the original, measured and never
-// added up; and what waits for the person, in the agent's words when it asks something.
+// added up; and the decision that waits for the person.
 import {
 	type ExperimentComparisons,
 	NO_OTHER_JUDGE,
@@ -66,7 +66,7 @@ export function Standing(props: {
 			{waiting && (
 				<section className="waits" data-testid="your-decision">
 					<h3>
-						{waiting.kind === "ask" ? "the agent asks you" : "your decision"}
+						your decision
 						{others.length > 0 && `, and ${others.length} more`}
 					</h3>
 					<button
@@ -80,11 +80,7 @@ export function Standing(props: {
 						{titleOf(held, waiting)}
 					</button>
 					<Evidence held={held} waiting={waiting} />
-					<p className="quiet">
-						{waiting.kind === "ask"
-							? "answer your agent in the chat"
-							: "say yes or no to your agent in the chat"}
-					</p>
+					<p className="quiet">say yes or no to your agent in the chat</p>
 				</section>
 			)}
 		</div>
@@ -119,8 +115,6 @@ function titleOf(held: ExperimentComparisons, decision: VersionDecision) {
 			return `Drop ${name}?`;
 		case "go on":
 			return `Go on from ${name}?`;
-		case "ask":
-			return decision.words;
 	}
 }
 
@@ -146,11 +140,7 @@ function Evidence(props: {
 					)}
 				</>
 			) : (
-				<span>
-					{waiting.kind === "ask"
-						? `on “${nameOf(props.held, waiting.version)}”`
-						: "not compared"}
-				</span>
+				<span>not compared</span>
 			)}
 		</p>
 	);

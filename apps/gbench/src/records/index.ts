@@ -199,6 +199,17 @@ interface RecordsOptions {
 	home?: string;
 }
 
+/** An act as Activity keeps it: 0.1.12 reads `withYou` there. */
+type StoredAct = Omit<ExperimentAct, "needsHuman"> & { withYou: boolean };
+const actOf = ({ withYou, ...act }: StoredAct): ExperimentAct => ({
+	...act,
+	needsHuman: withYou,
+});
+const storedActOf = ({ needsHuman, ...act }: ExperimentAct): StoredAct => ({
+	...act,
+	withYou: needsHuman,
+});
+
 const RECORDS_PURGED_TABLES = [
 	"runs",
 	"tasks",
@@ -222,6 +233,7 @@ const RECORDS_PURGED_TABLES = [
 	"grades",
 	"comparisons",
 	"comparison_pairs",
+	"experiment_versions",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -504,7 +516,7 @@ function readsOf(database: Database, folder: string, path: string) {
 				experiment:
 					row.experiment === null
 						? undefined
-						: (JSON.parse(row.experiment) as ExperimentAct),
+						: actOf(JSON.parse(row.experiment) as StoredAct),
 				...(row.said_by_verb === 1 ? { saidByVerb: true as const } : {}),
 				text: row.text,
 			}));
@@ -845,7 +857,7 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!labColumns.some((column) => column.name === "tags"))
 		database.run("ALTER TABLE labs ADD COLUMN tags TEXT");
-	// ideas-and-judge#1265: a verdict's next move and what the person overruled; a grade's check and whether it was filed on a neutral id. Old rows none.
+	// ideas-and-judge#1265: a verdict's next move and what the human overruled; a grade's check and whether it was filed on a neutral id. Old rows none.
 	for (const [table, column, type] of [
 		["verdicts", "next_move", "TEXT"],
 		["verdicts", "proposed", "TEXT"],
@@ -1061,7 +1073,9 @@ function open(folder: string, options: RecordsOptions) {
 							entry.mark === undefined ? null : (entry.mark ?? ""),
 							entry.command ?? null,
 							entry.text,
-							entry.experiment ? JSON.stringify(entry.experiment) : null,
+							entry.experiment
+								? JSON.stringify(storedActOf(entry.experiment))
+								: null,
 							entry.saidByVerb ? 1 : null,
 						],
 					).lastInsertRowid,

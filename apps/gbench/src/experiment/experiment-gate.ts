@@ -38,13 +38,13 @@ export type GateAnswer =
 
 const waiting = (why: string, hint: string): GateAnswer => ({
 	go: false,
-	exit: EXIT.waitingOnPerson,
-	why: `waiting on the person: ${why}\n${hint}`,
+	exit: EXIT.waitingOnHuman,
+	why: `waiting for the human: ${why}\n${hint}`,
 	next: [WAIT_LINE],
 });
 
 const AGREE_HINT =
-	"hint: show the person the mandate (gbench show '@exp'); once they agree: gbench experiment --agreed '<their words>'";
+	"hint: show the human the mandate (gbench show '@exp'); once they agree: gbench experiment --agreed '<their words>'";
 
 /** Whether a check may write: the gate records a stop (G6-D21), its read-only twin never does (D8). */
 interface GateMode {
@@ -62,8 +62,8 @@ const paused: GateCheck = (_context, experiment) =>
 	experiment.paused
 		? {
 				go: false,
-				exit: EXIT.waitingOnPerson,
-				why: "paused by the person: the next send waits for Continue on the page",
+				exit: EXIT.waitingOnHuman,
+				why: "paused by the human: the next send waits for Continue on the page",
 				next: [WAIT_LINE],
 			}
 		: undefined;
@@ -108,7 +108,7 @@ const ideaOpen: GateCheck = (context, experiment, send) => {
 	return {
 		go: false,
 		exit: EXIT.refused,
-		why: `no verdict yet on ${newest.why ? `"${newest.why}"` : `v:${variant}`}: file it, then the person decides; the same --why adds a case to it`,
+		why: `no verdict yet on ${newest.why ? `"${newest.why}"` : `v:${variant}`}: file it, then the human decides; the same --why adds a case to it`,
 		next: [`gbench show v:${variant} --brief`],
 	};
 };
@@ -192,14 +192,14 @@ export function gateAll(
 		? {
 				go: false,
 				exit: EXIT.refused,
-				why: `${ideas.size} ideas in one batch: the person decides one at a time; give the batch one --why, or send each idea alone`,
+				why: `${ideas.size} ideas in one batch: the human decides one at a time; give the batch one --why, or send each idea alone`,
 				next: ["gbench resend --help"],
 			}
 		: answer;
 }
 
 /**
- * What stops a batch before its next lab: the experiment it runs under ended, the person's pause or a question they
+ * What stops a batch before its next lab: the experiment it runs under ended, the human's pause or a question they
  * have to answer, the budget with what is in flight and what this lab may cost. The involve counts are not asked: a
  * batch is one act.
  */
@@ -213,9 +213,9 @@ export function midway(
 	if (experiment?.id !== under)
 		return { exit: EXIT.refused, why: `exp:${under} ended` };
 	if (experiment.paused)
-		return { exit: EXIT.waitingOnPerson, why: "paused by the person" };
+		return { exit: EXIT.waitingOnHuman, why: "paused by the human" };
 	if (stopFactsOf(context, experiment).waiting.length)
-		return { exit: EXIT.waitingOnPerson, why: "waiting on the person" };
+		return { exit: EXIT.waitingOnHuman, why: "waiting for the human" };
 	const left = leftOf(context, experiment, inFlight);
 	return estimate > left || left <= 0
 		? {

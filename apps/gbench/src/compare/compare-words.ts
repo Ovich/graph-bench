@@ -12,7 +12,7 @@ import { Experiment, type ExperimentContext } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord } from "../records";
-import { comparisonOf, nameOf } from "./compare-reads";
+import { comparisonOf, namesOf } from "./compare-reads";
 
 const percent = (share: number): string => `${Math.round(share * 100)}`;
 const outOf = ({ count, of }: Count): string => `${percent(count / of)} %`;
@@ -54,7 +54,7 @@ function numberLines(
 	];
 	const width = Math.max(0, ...rows.map(({ name }) => name.length));
 	return [
-		`${percent(share.value)} % of the picks for "${names.a}", between ${percent(share.low)} and ${percent(share.high)}; even is 50. ${size}`,
+		`${percent(share.value)} % of the picks for ${names.a}, between ${percent(share.low)} and ${percent(share.high)}; even is 50. ${size}`,
 		...rows.map(
 			(each) =>
 				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}`,
@@ -86,7 +86,7 @@ function noteLines(said: Comparison, names: { b: string }): string[] {
 			: []),
 		...(said.choseBy
 			? [
-					`the answers of "${names.b}" are those that chose it (compare:${said.choseBy}): its luck is in this`,
+					`the answers of ${names.b} are those that chose it (compare:${said.choseBy}): its luck is in this`,
 				]
 			: []),
 		...(said.messagesLeftOut
@@ -103,10 +103,9 @@ export function comparisonAnswer(
 	record: ComparisonRecord,
 ): VerbAnswer {
 	const said = comparisonOf(context, record);
-	const [a, b] = [record.a, record.b].map((key) =>
-		nameOf(context, record.experiment, key),
-	) as [string, string];
-	const names = { a, b };
+	const a = namesOf(context, record.experiment, record.a);
+	const b = namesOf(context, record.experiment, record.b);
+	const labels = { a: a.label, b: b.label };
 	const experiment = context.records.experiments.get(record.experiment);
 	const isReference =
 		experiment &&
@@ -114,23 +113,23 @@ export function comparisonAnswer(
 	const against =
 		said.kind === "same"
 			? ""
-			: ` against ${isReference ? "the one to beat, " : ""}"${b}"`;
+			: ` against ${isReference ? "the one to beat, " : ""}${b.label}`;
 	return {
 		...answerOf(
 			context,
 			"compare",
 			[
-				`compare:${record.id}  "${a}"${against}: ${record.ended ? (VERDICTS[said.kind](said) ?? "nothing to say") : `judges ${said.judges.count} of ${said.judges.of}`}`,
+				`compare:${record.id}  ${a.label}${against}: ${record.ended ? (VERDICTS[said.kind](said) ?? "nothing to say") : `judges ${said.judges.count} of ${said.judges.of}`}`,
 				...(record.ended
 					? [
-							...numberLines(said, names, record.setup.judge),
-							...noteLines(said, names),
+							...numberLines(said, labels, record.setup.judge),
+							...noteLines(said, labels),
 						]
 					: []),
 			].join("\n"),
 			record.ended ? nextOf(context, record, said) : [],
 			EXIT.done,
-			{ ...said, names },
+			{ ...said, names: { a: a.name, b: b.name } },
 		),
 		address: `gbench://${context.records.project.name}/compare:${record.id}`,
 	};
@@ -148,7 +147,7 @@ function nextOf(
 	if (said.kind === "same" || !said.numbers || !version)
 		return ["gbench show '@exp'"];
 	const decide = (kind: string) =>
-		gbenchLine("decide", `v:${version.newest.name}`, kind, "<reason>");
+		gbenchLine("decide", version.address, kind, "<reason>");
 	const { verdict, share } = said.numbers;
 	if (said.kind === "look")
 		return share.value > 0.5

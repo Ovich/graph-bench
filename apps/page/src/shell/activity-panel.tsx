@@ -54,7 +54,7 @@ function markLeftBy(
 
 /** The line's outcome, once: its command's result, the mark the act left, the Experiments entry it marked (v2-F2). */
 function outcomeOf(line: ActivityLine, newSeen: Record<string, true>): string {
-	const withYou = line.alike.some((row) => row.experiment?.withYou)
+	const withYou = line.alike.some((row) => row.experiment?.needsHuman)
 		? "Experiments marked"
 		: "";
 	return [

@@ -7,7 +7,7 @@ import type { LabFileChange } from ".";
 export type VersionKey = string;
 export type Side = "a" | "b";
 
-/** What a grade means, the same for every criterion and every rubric: written into each judge's file, shown to the person. */
+/** What a grade means, the same for every criterion and every rubric: written into each judge's file, shown to the human. */
 export const GRADE_SCALE: readonly (readonly [grade: number, words: string])[] =
 	[
 		[10, "fully met; a demanding reader would change nothing"],
@@ -64,10 +64,10 @@ export interface ComparisonNumbers {
 	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
 	share: Interval;
 	cases: number;
-	/** The pairs of a case, so the answers of each version; absent where the cases differ, or a pair got no pick. */
-	answersEach?: number;
 	/** Cases that are not even. */
 	uneven: number;
+	/** Pairs a case, where every case has as many and none lacks a pick. */
+	answersEach?: number;
 	/** Pairs by how they ended for `a`; `noPick`, left out of every number. */
 	pairs: { won: number; lost: number; tied: number; noPick: number };
 	/** Absent when every pair was a tie no judge read. */
@@ -85,7 +85,7 @@ export interface ComparisonNumbers {
 	ordersAgree?: Count;
 }
 
-/** What the person agreed that a good reply is. */
+/** What the human agreed that a good reply is. */
 export interface Rubric {
 	/** Its place in `rubrics`, from 1: what a comparison names. */
 	n: number;
@@ -101,7 +101,7 @@ export type VersionJudgment =
 	/** Its count on the version, as it stood: a script's count may speak against it. */
 	| ({ on: "script"; check: string } & Count)
 	| { on: "peer"; by: string }
-	| { on: "person" }
+	| { on: "human" }
 	/** It never answered: its failed sends are the evidence, for a drop alone. */
 	| { on: "no answer" };
 
@@ -117,13 +117,13 @@ export interface VersionDecision {
 	version: VersionKey;
 	/** The variant it was filed on. */
 	variant: string;
-	kind: "go on" | "keep" | "drop" | "ask";
-	/** A keep to confirm, or a decision under `together`: the person has yet to say yes. */
+	kind: "go on" | "keep" | "drop";
+	/** A keep to confirm, or a decision under `together`: the human has yet to say yes. */
 	waits?: true;
 	/** The agent's reason. */
 	words: string;
-	/** The person's words, when they decided. */
-	personWords?: string;
+	/** The human's words, when they decided. */
+	humanWords?: string;
 	basis: DecisionBasis;
 	/** The version's newest finished comparison when it was filed, whatever it rests on: the row it stands on. */
 	comparison?: number;
@@ -143,6 +143,8 @@ export interface ExperimentVersion {
 	key: VersionKey;
 	/** Its words; `the original` for the requests as recorded. */
 	name: string;
+	/** Its short name, `v12`, in the order they were first sent; kept once given. Absent on the original. */
+	number?: number;
 	/** Its newest case's variant: its address is `v:<variant>`. */
 	variant: string;
 	/** What it was made from, and what that changed; on the newest case. */
@@ -179,8 +181,9 @@ export interface Comparison {
 	fromStart?: true;
 	/** `Rubric.n`. */
 	rubric: number;
+	/** Those that judged all their pairs, of those asked. */
 	judges: Count;
-	/** When a judge last gave a pick; absent before the first, and once it is finished. */
+	/** When the bench last read a judge's picks; absent before the first, and once it is finished. */
 	lastPickAt?: string;
 	/** The rule of `--replies`, `turn-as-shown@91bc`; absent when the replies are as the API gave them. */
 	replies?: string;
@@ -208,7 +211,7 @@ export interface ExperimentComparisons {
 	versions: ExperimentVersion[];
 	/** Newest first. */
 	comparisons: Comparison[];
-	/** Oldest first. A later one on the same version takes its place. */
+	/** Oldest first; a later one on the same version takes its place. A question to the human is none: it is in the chat. */
 	decisions: VersionDecision[];
 	rubrics: Rubric[];
 }

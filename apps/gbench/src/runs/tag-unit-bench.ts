@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { compareVerb } from "../compare";
-import { decideVerb, experimentVerb } from "../experiment";
+import { decideVerb, experimentVerb, humanVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
 import { ratesVerb } from "./rates-verb";
@@ -78,6 +78,7 @@ export interface TagBench {
 		text?: string,
 		system?: string,
 	) => Promise<VerbAnswer>;
+	labOn: (variant: string, name: string) => Promise<VerbAnswer>;
 	resend: (
 		flags: Record<string, string | boolean>,
 		args?: string[],
@@ -98,6 +99,7 @@ export interface TagBench {
 		flags?: Record<string, string | boolean>,
 		inputText?: string,
 	) => Promise<VerbAnswer>;
+	human: (args: string[], answer?: string) => Promise<VerbAnswer>;
 	decide: (
 		args: string[],
 		flags?: Record<string, string | boolean>,
@@ -194,6 +196,8 @@ export function tagBench(
 					}),
 				),
 			),
+		labOn: (variant, name) =>
+			labVerb(context, request("lab", [variant], { as: name })),
 		resend: (flags, args = []) =>
 			resendVerb(context, request("resend", args, flags)),
 		show: (address, flags = {}) =>
@@ -201,6 +205,8 @@ export function tagBench(
 		rates: (flags) => ratesVerb(context, request("rates", [], flags)),
 		compare: (args, flags = {}, inputText) =>
 			compareVerb(context, request("compare", args, flags, inputText)),
+		human: (args, answer) =>
+			humanVerb(context, request("human", args, answer ? { answer } : {})),
 		decide: (args, flags = {}) =>
 			decideVerb(context, request("decide", args, flags)),
 		experiment: (budget, involve = "at-end", good = "holds", more = {}) =>

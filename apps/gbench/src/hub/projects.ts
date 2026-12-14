@@ -131,7 +131,7 @@ export async function projectEntry(
 
 /**
  * The index's rows in a fixed order (index slice #1242): by project name, case-insensitive, then by key. Never by
- * state, size or last run, so a purge, a delete or a refresh never moves a row (the person: "when I purge, the order
+ * state, size or last run, so a purge, a delete or a refresh never moves a row (the human: "when I purge, the order
  * changes").
  */
 export function byProjectName(a: ProjectEntry, b: ProjectEntry): number {

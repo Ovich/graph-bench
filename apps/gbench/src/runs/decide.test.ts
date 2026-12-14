@@ -42,9 +42,9 @@ test("no one but its author has judged it: refused, and the answer is the comman
 	const { bench, send } = await made(6, { n: "2" });
 	await send("shorter", "2");
 	for (const [kind, line] of [
-		["go-on", "gbench compare v:c0x-2 --pairs 1"],
-		["drop", "gbench compare v:c0x-2 --pairs 1"],
-		["keep", "gbench compare v:c0x-2"],
+		["go-on", "gbench compare v1 --pairs 1"],
+		["drop", "gbench compare v1 --pairs 1"],
+		["keep", "gbench compare v1"],
 	] as const) {
 		const refused = await bench.decide(["v:c0x-2", kind, "reads well"]);
 		expect(refused.exit).toBe(EXIT.refused);
@@ -58,19 +58,19 @@ test("no one but its author has judged it: refused, and the answer is the comman
 	expect(bench.context.records.verdicts.of(1)).toEqual([]);
 	// a question is no decision
 	expect((await bench.decide(["v:c0x-2", "ask", "shorter still?"])).exit).toBe(
-		EXIT.waitingOnPerson,
+		EXIT.waitingOnHuman,
 	);
 });
 
-test("a look is enough to go on or drop, never to keep; a full comparison is, with the person's yes", async () => {
+test("a look is enough to go on or drop, never to keep; a full comparison is, with the human's yes", async () => {
 	const { bench, send } = await made(6, { n: "2" });
 	await send("shorter", "2");
 	await compared(bench, ["v:c0x-2"], { pairs: "1" });
-	const went = await bench.decide(["v:c0x-2", "go-on", "promising"]);
+	const went = await bench.decide(["v1", "go-on", "promising"]);
 	expect(went.text).toContain("rests on a look, compare:1");
 	const keep = await bench.decide(["v:c0x-2", "keep", "it is better"]);
 	expect(keep.exit).toBe(EXIT.refused);
-	expect(keep.next).toEqual(["gbench compare v:c0x-2"]);
+	expect(keep.next).toEqual(["gbench compare v1"]);
 	await compared(bench, ["v:c0x-2"]);
 	const filed = await bench.decide(["v:c0x-2", "keep", "it is better"]);
 	expect(filed.text).toContain("rests on compare:2");
@@ -88,7 +88,7 @@ test("a look is enough to go on or drop, never to keep; a full comparison is, wi
 	]);
 });
 
-test("the person, a script's count, a peer, no answer at all: each what it allows", async () => {
+test("the human, a script's count, a peer, no answer at all: each what it allows", async () => {
 	const { bench, send } = await made(6, {
 		n: "1",
 		good: [
@@ -127,10 +127,10 @@ test("the person, a script's count, a peer, no answer at all: each what it allow
 		(
 			await bench.decide(["v:c0x-2", "drop"], {
 				agreed: "no, drop it",
-				on: "person",
+				on: "human",
 			})
 		).text,
-	).toContain("rests on the person");
+	).toContain("rests on the human");
 	bench.reply(() => new Response("{}", { status: 400 }));
 	await send("silent", "1");
 	const silent = [
@@ -178,14 +178,14 @@ test("after a keep: its answers again with the price, then how far from the orig
 	expect(yes.next).toEqual([
 		"gbench resend --tag t --n 3",
 		expect.stringMatching(/^gbench resend v:c\dx --n 3$/),
-		expect.stringMatching(/^gbench compare v:c\dx-2 original --fresh$/),
+		"gbench compare v1 original --fresh",
 		"gbench show '@exp'",
 	]);
 	// a new version against answers that chose the reference: said
 	await send("shorter and kinder", "2");
 	const lucky = await compared(bench, ["v:c0x-3"], { pairs: "2" });
 	expect(lucky.text).toContain(
-		'the answers of "shorter" are those that chose it (compare:1)',
+		'the answers of v1 "shorter" are those that chose it (compare:1)',
 	);
 	// drawn again, they are taken first, and the distance is measured on them
 	await bench.resend({ n: "2" }, ["v:c0x-2"]);
@@ -235,4 +235,41 @@ test("--against names the reference, original goes back, a drop of a kept versio
 		version: "original",
 		by: "against",
 	});
+});
+
+test("gbench human: a question stops every send until their words come; the old ways of typing it go on working", async () => {
+	const { bench, send } = await made(6, { n: "1" });
+	const summary = () => Experiment.detail(bench.context as never, "exp:1");
+	await send("shorter", "1");
+	const asked = await bench.human(["Is the free evening a promise?"]);
+	expect(asked.exit).toBe(EXIT.waitingOnHuman);
+	expect(summary()).toMatchObject({
+		state: "waiting for the human",
+		waitsForHuman: "question",
+	});
+	expect((await bench.resend({ tag: "t", n: "1" })).exit).toBe(
+		EXIT.waitingOnHuman,
+	);
+	const said = await bench.human([], "yes, keep it free");
+	expect(said.text).toContain('the human: "yes, keep it free"');
+	expect(summary()?.waitsForHuman).toBeUndefined();
+	expect((await bench.resend({ tag: "t", n: "1" })).exit).toBe(EXIT.done);
+	// typed as before: ask, then their words
+	expect((await bench.decide(["v:c0x-2", "ask", "and Sunday?"])).exit).toBe(
+		EXIT.waitingOnHuman,
+	);
+	await bench.experimentVerb({ answer: "Sunday too" });
+	expect(summary()?.state).toBe("running");
+	const person = await bench.decide(["v1", "drop", "it was luck"], {
+		agreed: "drop it",
+		on: "person",
+	});
+	expect(person.text).toContain("rests on the human");
+	expect(bases(bench).at(-1)).toEqual(["drop", { on: "human" }]);
+	expect((await bench.human([])).exit).toBe(EXIT.refused);
+	const none = await made(6, { n: "1" });
+	none.bench.context.records.experiments.update(1, { state: "ended" });
+	expect((await none.bench.human(["Anything?"])).text).toContain(
+		"ask them in the chat",
+	);
 });

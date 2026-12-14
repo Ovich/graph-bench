@@ -49,7 +49,7 @@ const shifty = async (what: "list" | "unlist") => {
 
 const input = (value: unknown) => ["--input", JSON.stringify(value)];
 
-/** The experiment as a CLI session runs it: a lab from an exact call, a mandate, the person's words (the fixture's), a round, a verdict. */
+/** The experiment as a CLI session runs it: a lab from an exact call, a mandate, the human's words (the fixture's), a round, a verdict. */
 const experiment: Scenario = (repo, devHome) => {
 	const f = fixture(repo, "experiment");
 	const lab = `dev-exp-t${Date.now() % 100_000}`;

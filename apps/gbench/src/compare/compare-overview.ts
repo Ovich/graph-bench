@@ -60,31 +60,26 @@ function decisionsIn(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): VersionDecision[] {
-	const answered = context.records.experimentEvents
-		.of(experiment.id)
-		.filter((event) => event.kind === "answered");
 	const filed = context.records.verdicts
 		.of(experiment.id)
 		.flatMap((verdict) => {
 			const version = Experiment.version(context, experiment, verdict.variant);
-			return verdict.by === "agent" && version
-				? [{ verdict, version: version.key }]
+			return verdict.by === "agent" && verdict.kind !== "ask" && version
+				? [{ verdict, kind: verdict.kind, version: version.key }]
 				: [];
 		});
-	return filed.map(({ verdict, version }, at) => {
-		// a later decision on the version, an answer to a question, or the end: no one is waited on
+	return filed.map(({ verdict, kind, version }, at) => {
+		// a later decision on the version, or the end: no one is waited on
 		const isOver =
 			experiment.ended !== undefined ||
-			filed.slice(at + 1).some((later) => later.version === version) ||
-			(verdict.kind === "ask" &&
-				answered.some((event) => event.at >= verdict.at));
+			filed.slice(at + 1).some((later) => later.version === version);
 		return {
 			version,
 			variant: verdict.variant,
-			kind: verdict.kind === "next" ? "go on" : verdict.kind,
+			kind: kind === "next" ? "go on" : kind,
 			...(verdict.state === "waiting" && !isOver ? { waits: true } : {}),
 			words: verdict.what,
-			...(verdict.agreedWords ? { personWords: verdict.agreedWords } : {}),
+			...(verdict.agreedWords ? { humanWords: verdict.agreedWords } : {}),
 			basis: Experiment.basis(context, experiment, verdict),
 			...(verdict.comparison ? { comparison: verdict.comparison } : {}),
 			at: verdict.at,
@@ -116,7 +111,9 @@ function versionsIn(
 			const from =
 				newest.parent &&
 				Experiment.version(context, experiment, newest.parent)?.key;
-			const [strongest] = Experiment.judgments(context, experiment, version);
+			const held = Experiment.judgments(context, experiment, version);
+			// who judged it: a judge that read it, a look too, before what a script counted
+			const strongest = held.find(({ on }) => on === "comparison") ?? held[0];
 			const known = Experiment.recordedJudge(context, experiment, newest.name);
 			const isOld =
 				known !== NO_OTHER_JUDGE ||
@@ -134,6 +131,7 @@ function versionsIn(
 			return {
 				key: version.key,
 				name: version.name,
+				...(version.number === undefined ? {} : { number: version.number }),
 				variant: newest.name,
 				...(from ? { from } : {}),
 				changes: newest.changes,

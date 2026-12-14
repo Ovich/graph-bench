@@ -6,10 +6,10 @@ import type {
 
 /** The state the person is shown: a keep or a question that waits for them says so, also where sends go on. */
 export function shownStateOf(
-	experiment: Pick<ExperimentSummary, "state" | "waitsForYou">,
+	experiment: Pick<ExperimentSummary, "state" | "waitsForHuman">,
 ): ExperimentState {
-	return experiment.state === "running" && experiment.waitsForYou
-		? "with you"
+	return experiment.state === "running" && experiment.waitsForHuman
+		? "waiting for the human"
 		: experiment.state;
 }
 
@@ -22,7 +22,7 @@ export function stateWordsOf(state: ExperimentState): string {
 			return "running";
 		case "paused":
 			return "paused by you";
-		case "with you":
+		case "waiting for the human":
 			return "waiting for you";
 		case "budget reached":
 			return "budget reached";
@@ -39,7 +39,7 @@ export function stateLookOf(state: ExperimentState): string {
 			return "running";
 		case "paused":
 			return "paused";
-		case "with you":
+		case "waiting for the human":
 			return "withyou";
 		case "budget reached":
 			return "over";

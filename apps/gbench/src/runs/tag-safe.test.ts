@@ -226,7 +226,7 @@ test("a batch begun with no experiment hears the pause of one opened later", asy
 	hold.open();
 	const sent = await batch;
 	expect(sent.exit).toBe(7);
-	expect(sent.text).toContain("2 labs not sent: paused by the person");
+	expect(sent.text).toContain("2 labs not sent: paused by the human");
 	expect(bench.total()).toBe(18);
 });
 

@@ -127,7 +127,7 @@ export function judgedByOf(
 			return `a script's count: ${judged.check} ${judged.count} of ${judged.of}`;
 		case "peer":
 			return `${judged.by}'s verdict`;
-		case "person":
+		case "human":
 			return "you";
 		case "no answer":
 			return "it never answered";

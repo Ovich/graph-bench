@@ -252,7 +252,7 @@ function assistantIdsOf(
 
 /**
  * A capture file left because a process still writes it names what that process is (dev-mode fix): the attached
- * server, or another program named by its command line. Nothing is stopped: the person or the agent decides.
+ * server, or another program named by its command line. Nothing is stopped: the human or the agent decides.
  */
 function withWriters(
 	records: Parameters<VerbHandler>[0]["records"],

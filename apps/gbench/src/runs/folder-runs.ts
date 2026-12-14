@@ -371,7 +371,7 @@ export class FolderRuns {
 				)
 			: undefined;
 		if (!server || !held) {
-			// a thread waiting for a person stays as recorded: its server being away does not say how it ends
+			// a thread waiting for a human stays as recorded: its server being away does not say how it ends
 			if ("threadStatus" in run && run.threadStatus === "interrupted") return;
 			this.followed.leaveUnknown(run);
 			return;

@@ -175,7 +175,7 @@ test("a tag's --dry: what would be sent and at what price, or why not; nothing s
 	const { Experiment } = await import("../experiment");
 	Experiment.pause(bench.context as never);
 	const paused = await bench.resend({ tag: "t", dry: true });
-	expect(paused.text).toContain("would be refused: paused by the person");
+	expect(paused.text).toContain("would be refused: paused by the human");
 	expect(bench.total()).toBe(1);
 	expect(existsSync(join(String(bench.context.folder), "t.json"))).toBe(false);
 });

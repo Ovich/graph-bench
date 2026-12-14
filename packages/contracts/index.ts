@@ -16,6 +16,7 @@ export type VerbName =
 	| "experiment"
 	| "compare"
 	| "decide"
+	| "human"
 	| "verdict"
 	| "purge"
 	| "record"
@@ -36,6 +37,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"experiment",
 	"compare",
 	"decide",
+	"human",
 	"verdict",
 	"purge",
 	"record",
@@ -77,8 +79,8 @@ export const EXIT = {
 	noProgress: 4,
 	serverUnreachable: 5,
 	interrupted: 6,
-	/** Waiting on the person: the mandate not agreed, a stop due, a keep waiting for the yes, paused (experiments#D19). */
-	waitingOnPerson: 7,
+	/** Waiting on the human: the mandate not agreed, a stop due, a keep waiting for the yes, paused (experiments#D19). */
+	waitingOnHuman: 7,
 } as const;
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
@@ -1188,7 +1190,7 @@ export type InvolveTrigger =
 	| { trigger: "against-good" }
 	| { trigger: "budget"; share: number };
 
-/** When the person is brought in (experiments#D4, #D15), a closed union of the mandate's modes. */
+/** When the human is brought in (experiments#D4, #D15), a closed union of the mandate's modes. */
 export type InvolveMode =
 	| { mode: "together" }
 	| { mode: "at-end" }
@@ -1257,12 +1259,12 @@ export interface Mandate {
 /** An experiment's stored state (experiments#D13). */
 export type ExperimentStoredState = "proposed" | "agreed" | "ended";
 
-/** An experiment's state as shown (experiments#D35 (4)); the page words "paused" and "with you" as "paused by you" and "waiting for you". */
+/** An experiment's state as shown (experiments#D35 (4)); the page words "paused" and "waiting for the human" as "paused by you" and "waiting for you". */
 export type ExperimentState =
 	| "proposed"
 	| "running"
 	| "paused"
-	| "with you"
+	| "waiting for the human"
 	| "budget reached"
 	| "ended";
 
@@ -1292,10 +1294,10 @@ export interface ExperimentEvent {
 	at: string;
 }
 
-/** A verdict's kind (experiments#D16); `ask`, the main agent's only: it cannot go on without the person. */
+/** A verdict's kind (experiments#D16); `ask`, the main agent's only: it cannot go on without the human. */
 export type VerdictKind = "keep" | "drop" | "next" | "ask";
 
-/** Filed without the person's words: a keep and an `ask` wait for them, every verdict under `together`; the rest holds at once (experiments#D16). */
+/** Filed without the human's words: a keep and an `ask` wait for them, every verdict under `together`; the rest holds at once (experiments#D16). */
 export type VerdictState = "held" | "waiting";
 
 export interface ExperimentVerdict {
@@ -1306,21 +1308,21 @@ export interface ExperimentVerdict {
 	what: string;
 	/** The next move it proposes (`--then`). */
 	nextMove?: string;
-	/** What the agent had proposed, when the person decided otherwise. */
+	/** What the agent had proposed, when the human decided otherwise. */
 	proposed?: VerdictKind;
 	by: "agent" | { peer: string };
-	/** The person's words given with `--agreed`. */
+	/** The human's words given with `--agreed`. */
 	agreedWords?: string;
 	state: VerdictState;
 	at: string;
 }
 
-/** The person's words as the agent recorded them (experiments#D20), shown as a quote with its time. */
-export interface PersonWords {
+/** The human's words as the agent recorded them (experiments#D20), shown as a quote with its time. */
+export interface HumanWords {
 	/** What they answered: the mandate's agreement, a question, a verdict's yes. */
 	on: "agreement" | "answer" | "verdict";
 	words: string;
-	/** The agent's question, for an answer; absent when the person spoke unasked. */
+	/** The agent's question, for an answer; absent when the human spoke unasked. */
 	asked?: string;
 	/** The variant a verdict's yes is on, or of the round an answer followed. */
 	variant?: string;
@@ -1339,11 +1341,11 @@ interface ExperimentPause {
 /** A round's dot on the timeline (experiments#D16). */
 export type RoundDotKind = "kept" | "dropped" | "open" | "baseline";
 
-/** A round's decision: its latest held agent verdict (experiments#D16); "agent and person" when it carries the person's words. */
+/** A round's decision: its latest held agent verdict (experiments#D16); "agent and human" when it carries the human's words. */
 interface RoundDecision {
 	kind: VerdictKind;
 	what: string;
-	by: "agent" | "agent and person";
+	by: "agent" | "agent and human";
 }
 
 /** One grader's count on a round, per check (ideas-and-judge#1265). */
@@ -1411,14 +1413,16 @@ export interface ExperimentSummary {
 	state: ExperimentState;
 	/** The question's spend across its experiments, summed when read (experiments#D14). */
 	spent: number;
+	/** This experiment's own part of it, when others on the question spent too. */
+	spentHere?: number;
 	budget: number;
 	opened: string;
 	agreedAt?: string;
 	ended?: string;
 	roundCount: number;
 	keptCount: number;
-	/** A keep to confirm or a question waits for the person, whether sends stop for it (`state` "with you") or go on. */
-	waitsForYou?: true;
+	/** What needs the human now, the question first when both do; whether sends stop for it (`state` "waiting for the human") or go on. */
+	waitsForHuman?: "question" | "decision";
 	/** The labs its rounds were sent on: where the page finds the experiment a `v:<variant>` was sent in. */
 	labs: string[];
 }
@@ -1450,7 +1454,7 @@ export interface ExperimentDetail extends ExperimentSummary {
 	calls: ExperimentCallRounds[];
 	verdicts: ExperimentVerdict[];
 	events: ExperimentEvent[];
-	personWords: PersonWords[];
+	humanWords: HumanWords[];
 	/** What the agent read of its variants' replies, oldest first. */
 	reads: LabRead[];
 	/** Differs whenever `GET /api/experiments/:id/comparisons` would, an answered try aside; no time. Absent: no comparison, no decision. */
@@ -1466,12 +1470,12 @@ type ExperimentActKind =
 	| "pause"
 	| "continue";
 
-/** An Activity row's experiment (experiments#D21): `withYou` marks the Experiments entry. */
+/** An Activity row's experiment (experiments#D21): `needsHuman` marks the Experiments entry. */
 export interface ExperimentAct {
 	/** `exp:<n>`. */
 	id: string;
 	act: ExperimentActKind;
-	withYou: boolean;
+	needsHuman: boolean;
 }
 
 // ── State answers (graph-bench-state#D7, #D19) ───────────────────────────

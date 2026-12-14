@@ -51,6 +51,8 @@ test("a case counts once however many pairs it has", () => {
 	expect(numbers.share.value).toBe(0.5);
 	expect(numbers.cases).toBe(2);
 	expect(numbers.pairs).toEqual({ won: 3, lost: 1, tied: 0, noPick: 0 });
+	expect(numbers.answersEach).toBeUndefined();
+	expect(of([...cases("ab"), ...cases("ab")]).answersEach).toBe(2);
 });
 
 test("a tie is half to each: it pulls towards even and never counts as won", () => {

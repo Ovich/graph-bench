@@ -33,7 +33,7 @@ export async function writeScaleExperiment(
 		flags: { agreed: "go" },
 		folder: ".",
 		inputText: JSON.stringify({
-			good: "reads like a person wrote it",
+			good: "reads like a human wrote it",
 			read: ["response.content[0].text"],
 			budget: 5_000,
 			involve: "at-end",

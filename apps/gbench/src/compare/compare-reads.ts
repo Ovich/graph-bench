@@ -8,7 +8,11 @@ import type {
 	Side,
 	VersionKey,
 } from "@graph-bench/contracts";
-import { Experiment, type ExperimentContext } from "../experiment";
+import {
+	Experiment,
+	type ExperimentContext,
+	type HeldVersion,
+} from "../experiment";
 import { Lab } from "../lab";
 import type { ComparisonRecord, PairRecord } from "../records";
 import { numbersOf, wholeOf } from "./compare-numbers";
@@ -20,7 +24,7 @@ const wordsIn = (text: string): number =>
 /** A pair whose judge gave it a pick, or that needed none. */
 const isPicked = (pair: PairRecord) => pair.better !== undefined;
 
-/** Which judges' files are answered: at least one of its pairs has a pick, or none is left open. */
+/** Which judges have answered: at least one pair of theirs has a pick, or none is left open. */
 export const filesAnswered = (
 	record: ComparisonRecord,
 	pairs: readonly PairRecord[],
@@ -45,7 +49,8 @@ function readComparison(
 ): Comparison {
 	const { setup } = record;
 	const pairs = context.records.comparisons.pairsOf(record.id);
-	const answered = filesAnswered(record, pairs);
+	const isDone = (file: number) =>
+		pairs.every((pair) => pair.file !== file || isPicked(pair));
 	const numbers = record.ended
 		? numbersOf(
 				pairs.map((pair) => ({
@@ -78,9 +83,13 @@ function readComparison(
 		...(setup.fromStart ? { fromStart: true } : {}),
 		rubric: 1,
 		judges: {
-			count: answered.filter(Boolean).length,
-			of: answered.length,
+			count: setup.files.filter((_, at) => record.ended || isDone(at + 1))
+				.length,
+			of: setup.files.length,
 		},
+		...(setup.lastPickAt && !record.ended
+			? { lastPickAt: setup.lastPickAt }
+			: {}),
 		...(setup.replies ? { replies: setup.replies } : {}),
 		failed: setup.failed,
 		messagesLeftOut: setup.messagesLeftOut,
@@ -89,16 +98,19 @@ function readComparison(
 	};
 }
 
-/** A version's words; its key when the experiment no longer holds it. */
-export const nameOf = (
+/** A version's words and how it is said; its key's when the experiment no longer holds it. */
+export const namesOf = (
 	context: ExperimentContext,
 	experiment: number,
 	key: VersionKey,
-): string => {
+): Pick<HeldVersion, "name" | "label"> => {
 	const held = context.records.experiments.get(experiment);
+	const words = key.replace(/^why:/, "");
 	return (
-		(held && Experiment.versions(context, held).get(key)?.name) ??
-		key.replace(/^why:/, "")
+		(held && Experiment.versions(context, held).get(key)) ?? {
+			name: words,
+			label: `"${words}"`,
+		}
 	);
 };
 
@@ -133,8 +145,8 @@ export function comparisonDetail(
 		...comparisonOf(context, record),
 		experiment: `exp:${record.experiment}`,
 		names: {
-			a: nameOf(context, record.experiment, record.a),
-			b: nameOf(context, record.experiment, record.b),
+			a: namesOf(context, record.experiment, record.a).name,
+			b: namesOf(context, record.experiment, record.b).name,
 		},
 		pairs: pairs.map((pair): ComparedPair => {
 			const held = byCase.get(pair.case) ?? [];

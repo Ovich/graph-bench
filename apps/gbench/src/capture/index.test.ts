@@ -107,7 +107,7 @@ test("on without a yes writes nothing and says how to answer", async () => {
 	expect(refused.exit).toBe(EXIT.refused);
 	expect(refused.text).toContain("NODE_OPTIONS=--import");
 	expect(refused.text).toContain("what capture does:");
-	// an agent passes --yes only on the person's word: it is never the next step offered
+	// an agent passes --yes only on the human's word: it is never the next step offered
 	expect(refused.next.join(" ")).not.toContain("--yes");
 	expect(existsSync(join(project, ".env"))).toBe(false);
 	const yes = await ask(

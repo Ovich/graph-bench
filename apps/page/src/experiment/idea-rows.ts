@@ -210,7 +210,7 @@ export function experimentOfLab(lab: LabDetail): ExperimentDetail {
 		],
 		verdicts: [],
 		events: [],
-		personWords: [],
+		humanWords: [],
 		reads: lab.reads,
 	};
 }

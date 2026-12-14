@@ -98,8 +98,8 @@ function askedOf(
 		return refused(
 			context,
 			experiment
-				? "the person has not agreed to the rubric yet"
-				: "no open experiment: a comparison is judged by a rubric the person agreed to",
+				? "the human has not agreed to the rubric yet"
+				: "no open experiment: a comparison is judged by a rubric the human agreed to",
 			[experiment ? "gbench show '@exp'" : "gbench experiment --help"],
 		);
 	const { checks } = experiment.mandate;
@@ -119,12 +119,14 @@ function askedOf(
 			context,
 			typed === ORIGINAL
 				? `the original was not sent under exp:${experiment.id} yet: send it first`
-				: `${typed} is no version of exp:${experiment.id}: compare takes v:<variant>, or original`,
+				: `${typed} is no version of exp:${experiment.id}: compare takes its number, v12, v:<variant>, or original`,
 			[typed === ORIGINAL ? "gbench resend --help" : "gbench show '@exp'"],
 		);
 	const [typedA, typedB] = args;
 	if (!typedA)
-		return refused(context, "compare needs a version: v:<variant>", [HELP]);
+		return refused(context, "compare needs a version: v12, or v:<variant>", [
+			HELP,
+		]);
 	const a = versionOf(typedA);
 	if (!a) return missing(typedA);
 	// while one of its comparisons is open, the version alone names it
@@ -140,7 +142,7 @@ function askedOf(
 	if (!typedB && !open && a.key === b.key)
 		return refused(
 			context,
-			`"${a.name}" is the one to beat itself: name what to compare it with`,
+			`${a.label} is the one to beat itself: name what to compare it with`,
 			a.key === ORIGINAL
 				? [HELP]
 				: [gbenchLine("compare", a.address, ORIGINAL)],
@@ -299,9 +301,9 @@ function whyNot(
 	if (commonCases(a, b).length === 0) {
 		const sharing = [...Experiment.versions(context, experiment).values()]
 			.filter((each) => each !== a && commonCases(a, each).length)
-			.map((each) => `"${each.name}"`);
+			.map((each) => each.label);
 		return [
-			`"${a.name}" and "${b.name}" share no case: a lab is a case, or what --case said of it; ${sharing.length ? `"${a.name}" shares some with ${sharing.join(", ")}` : "no other version shares one"}`,
+			`${a.label} and ${b.label} share no case: a lab is a case, or what --case said of it; ${sharing.length ? `${a.label} shares some with ${sharing.join(", ")}` : "no other version shares one"}`,
 			["gbench lab --help"],
 		];
 	}
@@ -415,9 +417,16 @@ function readPicks(
 	const answered = filesAnswered(record, pairs);
 	const out = setup.files.filter((_, at) => !answered[at]);
 	if (out.length) {
-		comparisons.pick(id, [...picked.values()], {});
-		writeMissing(context, record, pairs);
-		return judgesAnswer(context, record, out, EXIT.stillRunning);
+		comparisons.pick(
+			id,
+			[...picked.values()],
+			picked.size
+				? { setup: { ...setup, lastPickAt: context.clock().toISOString() } }
+				: {},
+		);
+		const now = comparisons.get(id) as ComparisonRecord;
+		writeMissing(context, now, pairs);
+		return judgesAnswer(context, now, out, EXIT.stillRunning);
 	}
 	if (open.length && !setup.askedAgain) {
 		const groups = groupsOf(open);

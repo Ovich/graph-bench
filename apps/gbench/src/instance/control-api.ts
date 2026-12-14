@@ -88,7 +88,7 @@ function experimentActOf(
 			: (verb === "verdict" || verb === "decide" || verb === "compare") &&
 					answer.acted
 				? "verdict"
-				: verb === "resend" && answer.exit === EXIT.waitingOnPerson
+				: verb === "resend" && answer.exit === EXIT.waitingOnHuman
 					? "stop"
 					: verb === "resend" && answer.acted
 						? "round"
@@ -97,7 +97,7 @@ function experimentActOf(
 	// an act that ended the experiment names the one it ended
 	const named = id ?? /\/(exp:\d+)$/.exec(answer.address)?.[1];
 	return named
-		? { id: named, act, withYou: Experiment.withYou(context) }
+		? { id: named, act, needsHuman: Experiment.needsHuman(context) }
 		: undefined;
 }
 
@@ -125,13 +125,13 @@ function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 			: jsonStart >= 0
 				? `printed the ${printed}, as JSON`
 				: `${verb}: ${printed}`);
-	// v2-F1: the row carries its own time, the page shows it in the person's zone; no clock inside the text
+	// v2-F1: the row carries its own time, the page shows it in the human's zone; no clock inside the text
 	return summary
 		.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
 		.replace(/\s+\d\d:\d\d:\d\d\b/g, "");
 }
 
-/** A send in the person's words: what was tried, and on which case; without a --why, its first line as it is. */
+/** A send in the human's words: what was tried, and on which case; without a --why, its first line as it is. */
 function sentWordsOf(
 	{ records }: InstanceContext,
 	{ flags }: VerbRequest,

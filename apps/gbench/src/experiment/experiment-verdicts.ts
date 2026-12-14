@@ -1,14 +1,14 @@
 // `gbench decide v:<variant> go-on|keep|drop '<reason>' [--on <what>] [--by <peer>] [--agreed '<their words>']` (D16, D18,
 // D19, the compare spec §4; `gbench verdict` is its old name): what it rests on is another's judgment, never its author's;
-// a keep holds only with the person's yes; peers file blind and see the others' once filed. Under `together` every verdict
-// of the main agent is a proposal; the person's other decision is a row of its own beside it (ideas-and-judge#1265).
+// a keep holds only with the human's yes; peers file blind and see the others' once filed. Under `together` every verdict
+// of the main agent is a proposal; the human's other decision is a row of its own beside it (ideas-and-judge#1265).
 import {
 	EXIT,
 	type IdeaGroup,
+	needsHumansYes,
 	type VerbAnswer,
 	type VerdictKind,
 	waitingOf,
-	waitsForPerson,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { refused } from "../lib/verb-answers";
@@ -27,7 +27,7 @@ import {
 	type ExperimentVerbContext,
 	experimentAnswer,
 } from "./experiment-verbs";
-import { versionOfVariant } from "./experiment-versions";
+import { versionOfVariant, versionTyped } from "./experiment-versions";
 
 const KINDS: readonly VerdictKind[] = ["keep", "drop", "next", "ask"];
 /** Go on is `next` in the records and in the old verb. */
@@ -51,7 +51,7 @@ export const verdictLines = (
 	);
 };
 
-/** What a verdict filed without the person's words is now: waiting, left to confirm, or only what was proposed. */
+/** What a verdict filed without the human's words is now: waiting, left to confirm, or only what was proposed. */
 export function waitingWords(
 	context: ExperimentContext,
 	verdict: VerdictRecord,
@@ -65,7 +65,7 @@ export function waitingWords(
 	if (!held || !group || current?.seq !== verdict.seq)
 		return verdict.kind === "ask" ? "  answered" : "  proposed";
 	const waits = waitingOf(group, held.facts);
-	if (waits?.stops) return "  waiting on the person";
+	if (waits?.stops) return "  waiting for the human";
 	return verdict.kind === "keep" && !held.facts.ended
 		? "  to confirm"
 		: "  proposed";
@@ -77,7 +77,7 @@ export function verdictLine(
 ): string {
 	const who =
 		verdict.by === "agent" && verdict.agreedWords
-			? "the agent and the person"
+			? "the agent and the human"
 			: verdictBy(verdict);
 	const then = verdict.nextMove ? `  then: ${verdict.nextMove}` : "";
 	const experiment = context.records.experiments.get(verdict.experiment);
@@ -85,7 +85,7 @@ export function verdictLine(
 		experiment && verdict.by === "agent" && verdict.kind !== "ask"
 			? `  (${basisWords(basisOf(context, experiment, verdict))})`
 			: "";
-	return `  ${typedKind(verdict.kind)}: ${verdict.what}${then}${rests}  by ${who}${waitingWords(context, verdict)}${verdict.agreedWords ? `  the person: "${verdict.agreedWords}"` : ""}`;
+	return `  ${typedKind(verdict.kind)}: ${verdict.what}${then}${rests}  by ${who}${waitingWords(context, verdict)}${verdict.agreedWords ? `  the human: "${verdict.agreedWords}"` : ""}`;
 }
 
 /** A peer's refiled verdict on a variant, under the same experiment, supersedes its earlier one in every view; the
@@ -186,7 +186,7 @@ interface VerdictOptions {
 	by?: string;
 	agreed?: string;
 	nextMove?: string;
-	/** What it rests on, as typed: `comparison`, `peer`, `check:<name>`, `person`. */
+	/** What it rests on, as typed: `comparison`, `peer`, `check:<name>`, `human`. */
 	on?: string;
 }
 
@@ -200,7 +200,12 @@ export function filedVerdict(
 	const refusedWith = (why: string, next: string) =>
 		refused(context, "verdict", why, [next]);
 	const usage = "gbench decide --help";
-	const variant = typedVariant?.replace(/^v:/, "");
+	// `v12` is the open experiment's version of that number: the newest of its requests stands for it
+	const open = context.records.experiments.current();
+	const variant =
+		typedVariant && /^v\d+$/.test(typedVariant) && open
+			? versionTyped(context, open, typedVariant)?.newest.name
+			: typedVariant?.replace(/^v:/, "");
 	const kind = KINDS.find(
 		(each) => each === typed || typedKind(each) === typed,
 	);
@@ -221,12 +226,12 @@ export function filedVerdict(
 		options.by === undefined && idea?.verdict?.state === "waiting"
 			? (idea.verdict as VerdictRecord)
 			: undefined;
-	// the person's decision on a proposal keeps its finding when none is typed
+	// the human's decision on a proposal keeps its finding when none is typed
 	const what =
 		typedWhat?.trim() || (options.agreed === undefined ? "" : proposal?.what);
 	if (!variant || !kind || !what)
 		return refusedWith(
-			"decide needs v:<variant>, go-on, keep, drop or ask, and the reason (an ask: the question)",
+			"decide needs a version, v12 or v:<variant>, go-on, keep or drop, and the reason",
 			usage,
 		);
 	if (
@@ -234,7 +239,7 @@ export function filedVerdict(
 		(options.by !== undefined || options.agreed !== undefined)
 	)
 		return refusedWith(
-			"ask is the main agent's question to the person: no --by, no --agreed",
+			"ask is the main agent's question to the human: no --by, no --agreed",
 			usage,
 		);
 	if (!experiment || !idea)
@@ -251,8 +256,8 @@ export function filedVerdict(
 	const waits =
 		options.by === undefined &&
 		options.agreed === undefined &&
-		waitsForPerson(kind, experiment.mandate.involve);
-	// D16: the person's yes holds the proposal itself; another decision is a row beside it, so both are kept
+		needsHumansYes(kind, experiment.mandate.involve);
+	// D16: the human's yes holds the proposal itself; another decision is a row beside it, so both are kept
 	const isYes = options.agreed !== undefined && proposal?.kind === kind;
 	const isDecision = options.by === undefined && kind !== "ask" && !isYes;
 	const evidence = isDecision
@@ -260,7 +265,7 @@ export function filedVerdict(
 				variant,
 				kind,
 				...(options.on ? { on: options.on } : {}),
-				isPersons: options.agreed !== undefined,
+				isHumans: options.agreed !== undefined,
 			})
 		: undefined;
 	if (evidence && "refused" in evidence)
@@ -323,14 +328,14 @@ function filedAnswer(
 			: "";
 	const covers = cases > 1 ? `  (its ${cases} cases)` : "";
 	const said = !waits
-		? `held, decided by ${options.agreed === undefined ? "the agent" : "the agent and the person"}`
+		? `held, decided by ${options.agreed === undefined ? "the agent" : "the agent and the human"}`
 		: kind === "ask"
-			? "asked, waiting on the person: no send goes until they answer"
+			? "asked, waiting for the human: no send goes until they answer"
 			: !stops
-				? "recorded, to confirm: kept once the person says yes, the sends go on"
+				? "recorded, to confirm: kept once the human says yes, the sends go on"
 				: kind === "keep"
-					? "recorded, waiting on the person: a keep holds only with their yes"
-					: "proposed, waiting on the person's decision";
+					? "recorded, waiting for the human: a keep holds only with their yes"
+					: "proposed, waiting for the human's decision";
 	const lines =
 		options.by === undefined
 			? [`v:${variant} ${typedKind(kind)}: ${what}  ${said}${covers}${rests}`]
@@ -367,6 +372,6 @@ function filedAnswer(
 						? `gbench show exp:${experiment.id}`
 						: "gbench show '@exp'",
 				],
-		stops ? EXIT.waitingOnPerson : EXIT.done,
+		stops ? EXIT.waitingOnHuman : EXIT.done,
 	);
 }

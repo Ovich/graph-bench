@@ -1,5 +1,5 @@
 // The bench's own folder (#1242 follow-up): `~/.graph-bench`, or `GBENCH_HOME` when set, so our own tests and
-// verifiers keep their records in one folder of their own (`~/.graph-bench-test`) and never in the person's.
+// verifiers keep their records in one folder of their own (`~/.graph-bench-test`) and never in the human's.
 import { homedir } from "node:os";
 import { join } from "node:path";
 

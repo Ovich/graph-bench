@@ -7,7 +7,7 @@ import type {
 	ExperimentRound,
 	ExperimentSummary,
 	ExperimentVerdict,
-	PersonWords,
+	HumanWords,
 	RoundDotKind,
 	VerbAnswer,
 } from "@graph-bench/contracts";
@@ -60,7 +60,7 @@ import {
 import {
 	type ExperimentVerbContext,
 	experimentAnswer,
-	personWordsLines,
+	humanWordsLines,
 	questionOf,
 } from "./experiment-verbs";
 import {
@@ -138,7 +138,7 @@ export function shownExperiment(
 		...held,
 		reasons: held.reasons.map((reason) =>
 			[...hidden].some((variant) => reason.includes(`v:${variant} `))
-				? "a verdict waits for the person"
+				? "a verdict waits for the human"
 				: reason,
 		),
 	};
@@ -202,7 +202,7 @@ export function shownExperiment(
 							`  v:${variant}${verdictLine(context, verdict)}${lateMark(context, verdict)}`,
 					);
 	});
-	const words = personWordsLines(context, experiment, hidden);
+	const words = humanWordsLines(context, experiment, hidden);
 	// D22 (v1-F2): --json carries the experiment, as blind as the text
 	const detail = blindDetail(detailOf(context, experiment), hidden, reader);
 	const ideas = ideasOf(detail);
@@ -221,7 +221,7 @@ export function shownExperiment(
 				...roundLines,
 				`verdicts:${shownVerdicts.length ? "" : " none yet"}`,
 				...shownVerdicts,
-				`the person's words:${words.length ? "" : " none yet"}`,
+				`the human's words:${words.length ? "" : " none yet"}`,
 				...words,
 			].join("\n"),
 			[
@@ -300,7 +300,7 @@ function blindDetail(
 					[...hidden].some((variant) => event.text?.includes(`v:${variant}`))
 				),
 		),
-		personWords: detail.personWords
+		humanWords: detail.humanWords
 			.filter(
 				(words) =>
 					!(
@@ -423,19 +423,24 @@ function summaryOf(
 	);
 	const shown = shownStateOf(context, experiment);
 	const ideas = heldIdeasOf(context, experiment);
+	const waits = ideas.groups.flatMap(
+		(group) => waitingOf(group, ideas.facts)?.verdict.kind ?? [],
+	);
+	const spentHere = context.records.experiments.spendOf(experiment.id);
 	return {
 		id: experimentAddress(experiment.id),
 		question: experiment.question,
 		state: shown.state,
 		spent: shown.spent,
+		...(spentHere === shown.spent ? {} : { spentHere }),
 		budget: experiment.mandate.budget,
 		opened: experiment.opened,
 		...(experiment.agreedAt ? { agreedAt: experiment.agreedAt } : {}),
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
-		...(ideas.groups.some((group) => waitingOf(group, ideas.facts))
-			? { waitsForYou: true }
+		...(waits.length
+			? { waitsForHuman: waits.includes("ask") ? "question" : "decision" }
 			: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],
 	};
@@ -513,7 +518,7 @@ function roundOf(
 					decision: {
 						kind: decision.kind,
 						what: decision.what,
-						by: decision.agreedWords ? "agent and person" : "agent",
+						by: decision.agreedWords ? "agent and human" : "agent",
 					},
 				}
 			: {}),
@@ -595,15 +600,15 @@ function callsOfRounds(
 	return byLab;
 }
 
-function personWordsOf(
+function humanWordsOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-): PersonWords[] {
+): HumanWords[] {
 	const events = context.records.experimentEvents.of(experiment.id);
 	const verdicts = context.records.verdicts.of(experiment.id);
 	const rounds = roundsOf(context, experiment.id);
 	return [
-		...events.flatMap((event, index): PersonWords[] => {
+		...events.flatMap((event, index): HumanWords[] => {
 			if (event.kind === "agreed")
 				return [{ on: "agreement", words: event.text ?? "", at: event.at }];
 			if (event.kind !== "answered") return [];
@@ -622,7 +627,7 @@ function personWordsOf(
 				},
 			];
 		}),
-		...verdicts.flatMap((verdict): PersonWords[] =>
+		...verdicts.flatMap((verdict): HumanWords[] =>
 			verdict.agreedWords
 				? [
 						{
@@ -675,7 +680,7 @@ function detailOf(
 			...(event.round === undefined ? {} : { round: event.round }),
 			at: event.at,
 		})),
-		personWords: personWordsOf(context, experiment),
+		humanWords: humanWordsOf(context, experiment),
 		reads: context.records.reads.ofExperiment(experiment.id),
 		...stampOf(context, experiment, events.length),
 	};
