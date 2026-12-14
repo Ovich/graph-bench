@@ -4,37 +4,55 @@ import type { InstanceState } from "@graph-bench/contracts";
 export interface BenchConnection {
 	lastState: InstanceState | null;
 	disconnected: boolean;
-	/** Consecutive polls that got no answer; the page reads disconnected only from `POLLS_MISSED_BEFORE_DISCONNECTED`. */
+	/** Polls refused since the last answer; the page reads disconnected only from `POLLS_MISSED_BEFORE_DISCONNECTED`. */
 	missed: number;
+	/** When it last answered, and for how long polls have run out since (ms): a busy bench, not a stopped one. */
+	answeredAt?: number;
+	silentMs: number;
 }
 
 type StatePollOutcome =
 	| { kind: "answered"; state: InstanceState }
-	| { kind: "unreachable" };
+	| { kind: "unreachable" }
+	| { kind: "timedOut" };
 
 export const POLL_INTERVAL_MS = 2_000;
 const POLL_TIMEOUT_MS = 4_000;
-/** One slow or aborted poll is no disconnect: the dot greys only after this many in a row. */
+/** An instance being replaced refuses for a moment: the dot greys only after this many refusals. */
 const POLLS_MISSED_BEFORE_DISCONNECTED = 3;
+/** A silence this long is said. */
+export const SILENCE_SAID_AFTER_MS = 60_000;
 
 export const initialConnection: BenchConnection = {
 	lastState: null,
 	disconnected: false,
 	missed: 0,
+	silentMs: 0,
 };
 
-/** An unreachable bench keeps what was shown; a fresh answer replaces it. */
+/** A bench that refuses or keeps silent keeps what was shown; a fresh answer replaces it. Only a refusal is a step to disconnected. */
 export function connectionAfter(
 	previous: BenchConnection,
 	outcome: StatePollOutcome,
+	now = Date.now(),
 ): BenchConnection {
 	switch (outcome.kind) {
 		case "answered":
-			return { lastState: outcome.state, disconnected: false, missed: 0 };
+			return {
+				lastState: outcome.state,
+				disconnected: false,
+				missed: 0,
+				answeredAt: now,
+				silentMs: 0,
+			};
+		case "timedOut": {
+			const answeredAt = previous.answeredAt ?? now;
+			return { ...previous, answeredAt, silentMs: now - answeredAt };
+		}
 		case "unreachable": {
 			const missed = previous.missed + 1;
 			return {
-				lastState: previous.lastState,
+				...previous,
 				disconnected: missed >= POLLS_MISSED_BEFORE_DISCONNECTED,
 				missed,
 			};
@@ -52,7 +70,9 @@ export async function pollInstanceState(): Promise<StatePollOutcome> {
 			kind: "answered",
 			state: (await response.json()) as InstanceState,
 		};
-	} catch {
-		return { kind: "unreachable" };
+	} catch (error) {
+		return (error as Error).name === "TimeoutError"
+			? { kind: "timedOut" }
+			: { kind: "unreachable" };
 	}
 }

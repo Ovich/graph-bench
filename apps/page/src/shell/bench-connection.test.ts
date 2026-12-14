@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import type { InstanceState } from "@graph-bench/contracts";
-import { connectionAfter, initialConnection } from "./bench-connection";
+import {
+	type BenchConnection,
+	connectionAfter,
+	initialConnection,
+	pollInstanceState,
+} from "./bench-connection";
 
 const state: InstanceState = {
 	project: { folder: "/work/demo", name: "demo" },
@@ -18,7 +23,11 @@ test("a bench that stops answering keeps what the page showed, and says it is di
 	expect(once.disconnected).toBe(false);
 	const twice = connectionAfter(once, { kind: "unreachable" });
 	const stopped = connectionAfter(twice, { kind: "unreachable" });
-	expect(stopped).toEqual({ lastState: state, disconnected: true, missed: 3 });
+	expect(stopped).toMatchObject({
+		lastState: state,
+		disconnected: true,
+		missed: 3,
+	});
 	expect(
 		connectionAfter(stopped, { kind: "answered", state }).disconnected,
 	).toBe(false);
@@ -34,5 +43,59 @@ test("aborted polls between answers never toggle the page: a miss, an answer, a 
 		expect(connection.disconnected).toBe(false);
 		connection = connectionAfter(connection, { kind: "answered", state });
 		expect(connection.disconnected).toBe(false);
+	}
+});
+
+/** `r` a refusal, `t` a poll that ran out, `a` an answer; five seconds apart. */
+const after = (polls: string): BenchConnection =>
+	[...polls].reduce(
+		(held, poll, at) =>
+			connectionAfter(
+				held,
+				poll === "a"
+					? { kind: "answered", state }
+					: { kind: poll === "r" ? "unreachable" : "timedOut" },
+				at * 5_000,
+			),
+		initialConnection,
+	);
+
+test("polls that run out are a busy bench: never disconnected, what was shown kept, the silence measured", () => {
+	const busy = after(`a${"t".repeat(20)}`);
+	expect(busy).toMatchObject({
+		lastState: state,
+		disconnected: false,
+		missed: 0,
+		silentMs: 100_000,
+	});
+	expect(after(`a${"t".repeat(20)}a`).silentMs).toBe(0);
+	// a page opened on a busy bench counts from its first poll
+	expect(after("ttt")).toMatchObject({ disconnected: false, silentMs: 10_000 });
+});
+
+test("refusals are counted across polls that ran out, and only they", () => {
+	expect(after("artrt").disconnected).toBe(false);
+	expect(after("artrtr").disconnected).toBe(true);
+	// stopped, then slow to come back: still stopped until it answers
+	expect(after("arrrt").disconnected).toBe(true);
+	expect(after("arrrta").disconnected).toBe(false);
+	expect(after("arrarr").disconnected).toBe(false);
+});
+
+test("a poll that runs out is told from a refused one", async () => {
+	const realFetch = globalThis.fetch;
+	const failing = (error: unknown) => {
+		globalThis.fetch = (() => Promise.reject(error)) as unknown as typeof fetch;
+		return pollInstanceState();
+	};
+	try {
+		expect(
+			await failing(new DOMException("signal timed out", "TimeoutError")),
+		).toEqual({ kind: "timedOut" });
+		expect(await failing(new TypeError("Failed to fetch"))).toEqual({
+			kind: "unreachable",
+		});
+	} finally {
+		globalThis.fetch = realFetch;
 	}
 });
