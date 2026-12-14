@@ -15,7 +15,7 @@ import { useCalm } from "./use-calm";
 
 const timeOf = (iso: string) => localTimeOf(iso);
 
-/** `--asked '…' --answer '…'`: the act records a question with the person's answer, so it is not an open one. */
+/** `--asked '…' --answer '…'`: the act records a question with the human's answer, so it is not an open one. */
 const ANSWERED = /--asked\s+(['"])(.+?)\1\s+--answer\s+(['"])(.+?)\3/;
 
 /** What a row says, in one line: an answered question with its answer. */
@@ -28,7 +28,7 @@ function wordsOf(row: ActivityRow): string {
 
 /**
  * What an act left on its graph's mark, said once (see-graph#D28, experience-fixes#D16): the last mark its rows set;
- * a mark set and cleared within the act is none. A `new` the person already saw is no mark, as the sidebar shows it (v4-F14).
+ * a mark set and cleared within the act is none. A `new` the human already saw is no mark, as the sidebar shows it (v4-F14).
  */
 function markLeftBy(
 	rows: ActivityRow[],
@@ -54,13 +54,13 @@ function markLeftBy(
 
 /** The line's outcome, once: its command's result, the mark the act left, the Experiments entry it marked (v2-F2). */
 function outcomeOf(line: ActivityLine, newSeen: Record<string, true>): string {
-	const withYou = line.alike.some((row) => row.experiment?.needsHuman)
+	const needsHuman = line.alike.some((row) => row.experiment?.needsHuman)
 		? "Experiments marked"
 		: "";
 	return [
 		lookByKind[line.row.kind].result(line.row),
 		markLeftBy(line.alike, newSeen),
-		withYou,
+		needsHuman,
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -91,7 +91,7 @@ const lookByKind: Record<
 	},
 };
 
-/** The page's own Pause and Continue are the person's, written as events (experiments#D21, #D23); the CLI's `--continue` is a verb, the agent's. */
+/** The page's own Pause and Continue are the human's, written as events (experiments#D21, #D23); the CLI's `--continue` is a verb, the agent's. */
 const byThePerson = (row: ActivityRow): boolean =>
 	row.kind === "event" &&
 	(row.experiment?.act === "pause" || row.experiment?.act === "continue");
@@ -169,7 +169,7 @@ const LINE_STANDS_MS = 2_000;
 export function ActivityPanel(props: {
 	rows: ActivityRow[];
 	newSeen: Record<string, true>;
-	/** The person goes where an act was. */
+	/** The human goes where an act was. */
 	onGo: (place: PageAddress) => void;
 	/** A ring for each act the page learns of. */
 	beat: number;
@@ -194,7 +194,7 @@ export function ActivityPanel(props: {
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, []);
-	// the open list keeps its end in sight, unless the person scrolled up to read
+	// the open list keeps its end in sight, unless the human scrolled up to read
 	const atEnd = useRef(true);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: at each new row.
 	useEffect(() => {

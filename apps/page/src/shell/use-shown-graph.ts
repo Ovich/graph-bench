@@ -34,7 +34,7 @@ export function useShownGraph(options: {
 	const shownGraph = options.graphs.find((graph) => graph.graph_id === graphId);
 	const server = graphId ? serverOf(options.lastState, graphId) : undefined;
 	const serverUrl = server?.url ?? "";
-	// a place that names no run is the newest one's as the person came: the next run joins the list, it does not take over
+	// a place that names no run is the newest one's as the human came: the next run joins the list, it does not take over
 	const came = useRef<{ place: GraphPlace; run: string }>(undefined);
 	const askedRun =
 		place?.run ??
@@ -59,7 +59,7 @@ export function useShownGraph(options: {
 	const calls = useRunCalls(graphId, runName, openedCall, liveSeq);
 	// A graph newly shown opens on State when its run's thread has more than one run, on Graph otherwise
 	// (graph-bench-state#D11); the graph the page loaded on keeps the tool the hash names.
-	// A tool the person picked while the graph waited for its first run is kept.
+	// A tool the human picked while the graph waited for its first run is kept.
 	const toolChosenFor = useRef(graphId);
 	const toolWhenShown = useRef(tool);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the tool as the graph was shown, once per graph.

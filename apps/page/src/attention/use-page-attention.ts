@@ -1,11 +1,11 @@
-// The page's attention (see-graph#D4, #D28): new Activity rows through `Attention`; the place is the person's.
+// The page's attention (see-graph#D4, #D28): new Activity rows through `Attention`; the place is the human's.
 import type { ActivityRow } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { Attention, type PageAddress, type PageState } from "./page-attention";
 
 /** At most this many rows per `/api/activity` page; the catch-up reads every page (v2-F15). */
 const ACTIVITY_PAGE_MAX = 500;
-/** Where the page remembers the graphs whose `new` mark the person saw (the browser's, as the theme is; v2-F15). */
+/** Where the page remembers the graphs whose `new` mark the human saw (the browser's, as the theme is; v2-F15). */
 const NEW_SEEN_KEY = "graph-bench.new-seen";
 const storedNewSeen = (): Record<string, true> => {
 	try {
@@ -90,7 +90,7 @@ export function usePageAttention(
 		};
 	}, [liveSeq]);
 
-	// The graphs whose `new` the person saw stay seen across a restart (v2-F15).
+	// The graphs whose `new` the human saw stay seen across a restart (v2-F15).
 	useEffect(() => {
 		localStorage.setItem(NEW_SEEN_KEY, JSON.stringify(page.newSeen));
 	}, [page.newSeen]);

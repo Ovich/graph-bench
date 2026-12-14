@@ -211,7 +211,7 @@ function LabView(props: Omit<ViewProps, "experimentId"> & { labName: string }) {
 	);
 }
 
-/** What the lab may send now, said for the person. */
+/** What the lab may send now, said for the human. */
 function labStandingOf(
 	lab: LabDetail,
 	open: ExperimentSummary | undefined,

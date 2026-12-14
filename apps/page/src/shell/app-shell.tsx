@@ -119,7 +119,7 @@ export function AppShell() {
 	const newestAct = newestActOf(rows);
 	const agentAt = newestAct && placeOf(newestAct);
 	const beat = useBeat(liveSeq);
-	// Back and Forward move through the person's moves (D36).
+	// Back and Forward move through the human's moves (D36).
 	useBrowserHistory<HistoryPlace>(
 		historyPlaceOf(page.shown, tool),
 		historyKeyOf,
@@ -354,7 +354,7 @@ function firstPlaceOf(list: ExperimentList): LabPlace {
 		: { lab: list.labsOutside[0] ?? "" };
 }
 
-/** The Experiments screen's place; with the round the person opened (v2-F11). */
+/** The Experiments screen's place; with the round the human opened (v2-F11). */
 function labPlaceShown(shown: PageAddress | undefined): LabPlace | undefined {
 	return shown && isLabPlace(shown) ? shown : undefined;
 }

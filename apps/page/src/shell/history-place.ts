@@ -18,7 +18,7 @@ export const historyPlaceOf = (
 ): HistoryPlace =>
 	address && isLabPlace(address) ? { address } : { address, tool };
 
-/** An experiment's and a comparison's are the addresses a person says and types; any other place is written whole. */
+/** An experiment's and a comparison's are the addresses a human says and types; any other place is written whole. */
 export function historyKeyOf(place: HistoryPlace): string {
 	const { address } = place;
 	if (!address || !isLabPlace(address) || address.lab)

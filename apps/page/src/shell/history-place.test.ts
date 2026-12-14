@@ -35,7 +35,7 @@ test("a key the page never wrote is not a place", () => {
 	expect(historyPlaceOfKey('{"address":{"graphId":"g"}}')).toBeUndefined();
 });
 
-test("an experiment's and a comparison's address are the words a person says, and are read back", () => {
+test("an experiment's and a comparison's address are the words a human says, and are read back", () => {
 	const comparison = { lab: "", comparison: { n: 4, pair: 12 } };
 	expect(keyOf({ ...comparison, experiment: "exp:1" }, "calls")).toBe(
 		"compare:4/12",

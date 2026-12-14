@@ -10,7 +10,7 @@ import {
 	isAppServer,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
-import { shownStateOf } from "../experiment";
+import { humanNeededFor, shownStateOf } from "../experiment";
 import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
@@ -86,9 +86,9 @@ export function Rail(props: {
 		: open.state === "budget reached"
 			? "budget reached"
 			: waits
-				? "waiting for you"
+				? "human needed"
 				: open.state === "paused"
-					? "paused by you"
+					? "paused by human"
 					: open.state;
 	return (
 		<nav className="rail" data-component="sidebar-servers">
@@ -118,7 +118,9 @@ export function Rail(props: {
 			<button
 				type="button"
 				className={props.onLabs ? "rail-x on" : "rail-x"}
-				title={`Experiments${standing ? `: ${standing}` : ""}`}
+				title={["Experiments", standing, open && humanNeededFor(open)]
+					.filter(Boolean)
+					.join(": ")}
 				data-testid="experiments-entry"
 				data-component="experiments-nav"
 				onClick={props.onExperiments}

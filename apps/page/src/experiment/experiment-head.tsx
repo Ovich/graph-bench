@@ -9,7 +9,12 @@ import { useDismiss } from "../lib/dismiss";
 import { momentWordsOf } from "../lib/local-time";
 import { ExperimentMandate } from "./experiment-mandate";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
-import { shownStateOf, stateLookOf, stateWordsOf } from "./experiment-words";
+import {
+	humanNeededFor,
+	shownStateOf,
+	stateLookOf,
+	stateWordsOf,
+} from "./experiment-words";
 
 /** What tells two experiments apart in the picker: its time, how many were kept, its state (experience-fixes#D16, v2-X7). */
 function pickerDetailsOf(experiment: ExperimentSummary): string {
@@ -172,6 +177,7 @@ export function ExperimentHead(props: {
 				data-testid="experiment-state"
 				data-component="experiment-state"
 				data-state={shownState}
+				title={humanNeededFor(experiment)}
 			>
 				{stateWordsOf(shownState)}
 			</span>

@@ -1,6 +1,6 @@
 // What one Activity row does to the page, pure: it marks a graph or the Experiments entry. It never changes the place
-// shown (the person, 2026-12-14): a page opened with no place lands once, where the agent last worked; after that only
-// the person moves it.
+// shown (the human, 2026-12-14): a page opened with no place lands once, where the agent last worked; after that only
+// the human moves it.
 import type {
 	ActivityRow,
 	ExperimentAct,
@@ -28,7 +28,7 @@ export interface FromClient {
 	row: number;
 }
 
-/** The Experiments screen: a lab, `""` with none picked, or an experiment, `exp:<n>` (experiments#D24), and the round the person opened (v2-F11). */
+/** The Experiments screen: a lab, `""` with none picked, or an experiment, `exp:<n>` (experiments#D24), and the round the human opened (v2-F11). */
 export interface LabPlace {
 	lab: string;
 	experiment?: string;
@@ -54,22 +54,23 @@ export interface PageState {
 	marks: Record<string, GraphMark>;
 	/** The newest Activity row read: a row at or before it is stale (a re-read, a late answer) and does nothing. */
 	lastSeq?: number;
-	/** The graphs whose `new` mark the person has seen: a later `new` for them is no mark (D40 (6), v4-F4). */
+	/** The graphs whose `new` mark the human has seen: a later `new` for them is no mark (D40 (6), v4-F4). */
 	newSeen: Record<string, true>;
-	/** The experiments with the person (a stop due, waiting, budget reached): each marks the Experiments entry, shown or not, until a later row of it lifts it (experiments#D21). */
-	experimentsWithYou?: Record<string, true>;
+	/** The experiments with the human (a stop due, waiting, budget reached): each marks the Experiments entry, shown or not, until a later row of it lifts it (experiments#D21). */
+	experimentsNeedingHuman?: Record<string, true>;
 }
 
-/** Whether the sidebar's Experiments entry is marked: an experiment with the person (experiments#D21). */
+/** Whether the sidebar's Experiments entry is marked: an experiment with the human (experiments#D21). */
 export const isExperimentsMarked = (page: PageState): boolean =>
-	Object.keys(page.experimentsWithYou ?? {}).length > 0;
+	Object.keys(page.experimentsNeedingHuman ?? {}).length > 0;
 
-/** The experiments with the person after one row of an experiment says whether it is. */
-function withYouAfter(
+/** The experiments with the human after one row of an experiment says whether it is. */
+function needingHumanAfter(
 	page: PageState,
 	change: ExperimentAct,
 ): Record<string, true> {
-	const { [change.id]: _lifted, ...others } = page.experimentsWithYou ?? {};
+	const { [change.id]: _lifted, ...others } =
+		page.experimentsNeedingHuman ?? {};
 	return change.needsHuman ? { ...others, [change.id]: true } : others;
 }
 
@@ -83,11 +84,14 @@ export function placeOf(row: ActivityRow): PageAddress | undefined {
 		: { graphId: row.graphId, run: row.run };
 }
 
-/** A row's marks on the page: its graph's, or an experiment with the person (experiments#D21). */
+/** A row's marks on the page: its graph's, or an experiment with the human (experiments#D21). */
 function marked(page: PageState, row: ActivityRow): PageState {
 	const read = { ...page, lastSeq: row.seq };
 	if (row.experiment !== undefined)
-		return { ...read, experimentsWithYou: withYouAfter(page, row.experiment) };
+		return {
+			...read,
+			experimentsNeedingHuman: needingHumanAfter(page, row.experiment),
+		};
 	if (row.graphId === undefined || row.mark === undefined) return read;
 	// A row's mark is the graph's whole mark now, its writer having kept the strongest (D4): shown as it comes (v4-F14).
 	const { [row.graphId]: _was, ...marks } = page.marks;
@@ -112,7 +116,7 @@ function seen(page: PageState): PageState {
 	};
 }
 
-/** The person goes to a place, or a page with none lands on one. */
+/** The human goes to a place, or a page with none lands on one. */
 const show = (page: PageState, place: PageAddress): PageState =>
 	seen({ ...page, shown: place });
 

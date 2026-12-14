@@ -239,7 +239,7 @@ function RunReading() {
 	);
 }
 
-/** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the person). */
+/** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the human). */
 function NoRunYet(props: { graphId: string; tool: PageTool }) {
 	return (
 		<div

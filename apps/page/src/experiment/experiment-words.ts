@@ -1,10 +1,10 @@
-// What the Experiments screen says of an experiment (experiments#D16, #D35 (4)): the page speaks to the person.
+// What the Experiments screen says of an experiment (experiments#D16, #D35 (4)): the page speaks to the human.
 import type {
 	ExperimentState,
 	ExperimentSummary,
 } from "@graph-bench/contracts";
 
-/** The state the person is shown: a keep or a question that waits for them says so, also where sends go on. */
+/** The state the human is shown: a keep or a question that waits for them says so, also where sends go on. */
 export function shownStateOf(
 	experiment: Pick<ExperimentSummary, "state" | "waitsForHuman">,
 ): ExperimentState {
@@ -13,7 +13,16 @@ export function shownStateOf(
 		: experiment.state;
 }
 
-/** The head's state, as v17's `ExperimentState` says it to the person. */
+/** What the agent waits for; the question itself stays in the chat. */
+export const humanNeededFor = (
+	experiment: Pick<ExperimentSummary, "waitsForHuman">,
+): string | undefined =>
+	experiment.waitsForHuman &&
+	(experiment.waitsForHuman === "question"
+		? "your agent asked you something in the chat"
+		: "a decision waits for your yes");
+
+/** The head's state, as v17's `ExperimentState` says it to the human. */
 export function stateWordsOf(state: ExperimentState): string {
 	switch (state) {
 		case "proposed":
@@ -21,9 +30,9 @@ export function stateWordsOf(state: ExperimentState): string {
 		case "running":
 			return "running";
 		case "paused":
-			return "paused by you";
+			return "paused by human";
 		case "waiting for the human":
-			return "waiting for you";
+			return "human needed";
 		case "budget reached":
 			return "budget reached";
 		case "ended":
@@ -40,7 +49,7 @@ export function stateLookOf(state: ExperimentState): string {
 		case "paused":
 			return "paused";
 		case "waiting for the human":
-			return "withyou";
+			return "human";
 		case "budget reached":
 			return "over";
 		case "ended":

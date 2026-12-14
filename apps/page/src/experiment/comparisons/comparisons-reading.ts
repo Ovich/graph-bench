@@ -70,7 +70,7 @@ export const decisionOf = (
 ): VersionDecision | undefined =>
 	held.decisions.findLast((decision) => decision.version === version);
 
-/** What waits for the person, newest first: a later decision on the same version takes its place. */
+/** What waits for the human, newest first: a later decision on the same version takes its place. */
 export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 	held.decisions
 		.filter(
@@ -128,7 +128,7 @@ export function judgedByOf(
 		case "peer":
 			return `${judged.by}'s verdict`;
 		case "human":
-			return "you";
+			return "human";
 		case "no answer":
 			return "it never answered";
 	}

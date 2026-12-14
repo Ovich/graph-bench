@@ -186,7 +186,7 @@ function basisWordsOf({ basis }: VersionDecision): string {
 	}
 }
 
-/** What was chosen, by whom, on what, and why in their words; or what waits for the person. */
+/** What was chosen, by whom, on what, and why in their words; or what waits for the human. */
 export function Decided(props: {
 	held: ExperimentComparisons;
 	decision: VersionDecision;
@@ -204,8 +204,8 @@ export function Decided(props: {
 					{bare && ", not certain"}
 				</em>{" "}
 				{waits
-					? "you decide"
-					: `${humanWords ? "by you" : "by the agent"}${basisWordsOf(decision)}`}
+					? "human decides"
+					: `${humanWords ? "by human" : "by the agent"}${basisWordsOf(decision)}`}
 				{props.dated && (
 					<>
 						{" "}

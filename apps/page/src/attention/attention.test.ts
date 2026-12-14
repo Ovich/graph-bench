@@ -1,4 +1,4 @@
-// Attention's rules (see-graph#D4, #D28; the person, 2026-12-14): a row marks, the strongest mark wins; no row moves the
+// Attention's rules (see-graph#D4, #D28; the human, 2026-12-14): a row marks, the strongest mark wins; no row moves the
 // page, which lands once where the agent last worked.
 import { expect, test } from "bun:test";
 import type { ActivityRow } from "@graph-bench/contracts";
@@ -39,7 +39,7 @@ test.each([
 		{ agent_js: "running" },
 	],
 	[
-		"a new mark the person already saw is no mark (v4-F4)",
+		"a new mark the human already saw is no mark (v4-F4)",
 		row({ kind: "event", graphId: "review_js", mark: "new" }),
 		{ ...reading, newSeen: { review_js: true } },
 		{},
@@ -131,7 +131,7 @@ test("a fresh page's marks are the rows' last, an old new mark seen stays cleare
 	expect(page.marks).toEqual({ review_js: "interrupted", review_py: "down" });
 });
 
-test("the person goes to a graph: its new mark is seen", () => {
+test("the human goes to a graph: its new mark is seen", () => {
 	const page = Attention.show(
 		{ ...reading, marks: { review_js: "new" } },
 		{ graphId: "review_js" },
@@ -166,12 +166,12 @@ test("an interrupted mark clears when its thread is resumed by anyone, and the n
 	});
 });
 
-test("an experiment with the person marks the Experiments entry until a later row lifts it, wherever the page is (experiments#D21, v2-F2)", () => {
-	const of = (seq: number, act: "stop" | "continue", withYou: boolean) =>
+test("an experiment with the human marks the Experiments entry until a later row lifts it, wherever the page is (experiments#D21, v2-F2)", () => {
+	const of = (seq: number, act: "stop" | "continue", needsHuman: boolean) =>
 		row({
 			seq,
 			kind: "event",
-			experiment: { id: "exp:1", act, needsHuman: withYou },
+			experiment: { id: "exp:1", act, needsHuman },
 		});
 	const due = Attention.read(reading, of(1, "stop", true));
 	expect(isExperimentsMarked(due)).toBe(true);

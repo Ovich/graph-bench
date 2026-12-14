@@ -1,4 +1,4 @@
-// The mandate (experiments#D2, #D24; v17 `Mandate`): one muted line, good · involve, opening the six fields and the person's agreement.
+// The mandate (experiments#D2, #D24; v17 `Mandate`): one muted line, good · involve, opening the six fields and the human's agreement.
 import type {
 	ExperimentDetail,
 	HumanWords,
@@ -17,7 +17,7 @@ const TRIGGERS = {
 	"out-of-mandate": "it goes beyond what you agreed",
 	"against-good": "a version does worse on what is good",
 };
-/** When the agent asks the person, as a person says it. */
+/** When the agent asks the human, as a human says it. */
 function involveSaidOf(involve: InvolveMode): string {
 	switch (involve.mode) {
 		case "together":

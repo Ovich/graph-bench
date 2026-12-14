@@ -1,5 +1,5 @@
 // The calls an idea was tried on, as a table: one line each whatever the width, the figures under their names once. Where
-// they do not all fit a column goes, never a second line. Fifty at a time, the rest counted; a call the person opened or
+// they do not all fit a column goes, never a second line. Fifty at a time, the rest counted; a call the human opened or
 // is reading stays drawn, and stays where it is on the screen when others come above it.
 import {
 	type CSSProperties,
@@ -267,7 +267,7 @@ export function LostOf(props: { lane: CallLane }) {
 /**
  * Keeps the call being read where it is on the screen as calls come above it, or it moves among them: the browser's own
  * anchoring loses a node that is moved. At the very top with nothing opened nothing is held, so the newest shows as it
- * comes. `order` is the person's choice: when it changes, the list starts anew. Its variant, so it stays drawn.
+ * comes. `order` is the human's choice: when it changes, the list starts anew. Its variant, so it stays drawn.
  */
 function useSteady(
 	table: RefObject<HTMLElement | null>,

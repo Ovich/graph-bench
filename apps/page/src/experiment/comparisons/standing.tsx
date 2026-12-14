@@ -1,5 +1,5 @@
 // Where the experiment stands, in two cards: the version to beat and how far it is from the original, measured and never
-// added up; and the decision that waits for the person.
+// added up; and the decision that waits for the human.
 import {
 	type ExperimentComparisons,
 	NO_OTHER_JUDGE,
@@ -57,7 +57,7 @@ export function Standing(props: {
 				)}
 				{reference.at && (
 					<p className="quiet">
-						{reference.by === "keep" ? "kept by you" : "named by the agent"}
+						{reference.by === "keep" ? "kept by human" : "named by the agent"}
 						{kept && isKeptUncertain(held, kept) && ", not certain"}{" "}
 						<Moment at={reference.at} what="since" />
 					</p>
@@ -66,7 +66,7 @@ export function Standing(props: {
 			{waiting && (
 				<section className="waits" data-testid="your-decision">
 					<h3>
-						your decision
+						human decision
 						{others.length > 0 && `, and ${others.length} more`}
 					</h3>
 					<button
