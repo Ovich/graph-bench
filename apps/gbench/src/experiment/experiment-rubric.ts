@@ -1,0 +1,245 @@
+// A rubric that changes (the compare spec §2, second slice). Two ways and no third: the human asked for it, and it holds at
+// once with their words; or the agent proposes it, says why, and nothing changes until their yes. A proposal stops nothing.
+// The mandate keeps every rubric that held: its `checks` and `judge` are always the one in force.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type {
+	Mandate,
+	MandateRubric,
+	Rubric,
+	RubricChanges,
+	VerbAnswer,
+} from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
+import { refused } from "../lib/verb-answers";
+import type { ExperimentRecord } from "../records";
+import { HELP_LINE } from "./consts";
+import { rubricOf } from "./experiment-mandate";
+import { roundsOf } from "./experiment-rounds";
+import { experimentAddress } from "./experiment-state";
+import {
+	type ExperimentVerbContext,
+	experimentAnswer,
+} from "./experiment-verbs";
+import { criteriaOf } from "./experiment-versions";
+
+type Good = Pick<Mandate, "good" | "checks" | "judge">;
+const goodIn = ({ good, checks, judge }: Good): Good => ({
+	good,
+	...(checks ? { checks } : {}),
+	...(judge ? { judge } : {}),
+});
+
+/** Every rubric that held, the one in force last; before a first change, the mandate's own. */
+const heldOf = ({
+	mandate,
+	opened,
+	agreedAt: at = opened,
+	agreedWords: humanWords = "",
+}: ExperimentRecord): MandateRubric[] =>
+	mandate.rubrics ?? [{ ...goodIn(mandate), at, humanWords }];
+
+/** What one rubric asks that the one before it did not, by the criteria's names. */
+function changesOf(
+	before: MandateRubric | undefined,
+	after: MandateRubric,
+): RubricChanges {
+	const old = new Map((before?.checks ?? []).map((each) => [each.name, each]));
+	const now = new Map((after.checks ?? []).map((each) => [each.name, each]));
+	return {
+		added: [...now.keys()].filter((name) => !old.has(name)),
+		dropped: [...old.keys()].filter((name) => !now.has(name)),
+		reworded: [...now].flatMap(([name, { passesWhen }]) =>
+			old.has(name) && old.get(name)?.passesWhen !== passesWhen ? [name] : [],
+		),
+	};
+}
+
+const shownOf = (
+	rubric: MandateRubric,
+	before: MandateRubric | undefined,
+): Omit<Rubric, "n"> => ({
+	at: rubric.at,
+	criteria: criteriaOf(rubric),
+	...(rubric.judge ? { judge: rubric.judge.name } : {}),
+	...(rubric.humanWords ? { humanWords: rubric.humanWords } : {}),
+	...(rubric.why ? { why: rubric.why } : {}),
+	...(before ? { changes: changesOf(before, rubric) } : {}),
+});
+
+/** Those a judge can read, from 1: a comparison names the one it was judged by. */
+export const rubricsOf = (experiment: ExperimentRecord): Rubric[] => {
+	const held = heldOf(experiment);
+	return held
+		.flatMap((each, at) =>
+			criteriaOf(each).length ? [shownOf(each, held[at - 1])] : [],
+		)
+		.map((each, at) => ({ n: at + 1, ...each }));
+};
+
+export const rubricProposed = (
+	experiment: ExperimentRecord,
+): Omit<Rubric, "n"> | undefined => {
+	const { proposed } = experiment.mandate;
+	return experiment.state === "agreed" && proposed
+		? shownOf(proposed, heldOf(experiment).at(-1))
+		: undefined;
+};
+
+/** Old and new side by side, a line a criterion, as the agent shows them in the chat. */
+export function rubricLines(
+	before: MandateRubric | undefined,
+	after: MandateRubric,
+): string[] {
+	const { added, dropped, reworded } = changesOf(before, after);
+	const old = new Map((before?.checks ?? []).map((each) => [each.name, each]));
+	const said = (mark: string, name: string, asks?: string) =>
+		`  ${mark} ${name}${asks ? `: ${asks}` : ""}`;
+	return [
+		...(before && !before.checks
+			? [`  before, one sentence: ${before.good}`]
+			: []),
+		...(after.checks ?? []).map(({ name, passesWhen, by }) => {
+			const asks = `${passesWhen}${by === "script" ? " (a script)" : ""}`;
+			if (added.includes(name)) return said("added   ", name, asks);
+			return reworded.includes(name)
+				? said(
+						"reworded",
+						name,
+						`"${old.get(name)?.passesWhen}" is now "${asks}"`,
+					)
+				: said("as it is", name, asks);
+		}),
+		...dropped.map((name) => said("dropped ", name, old.get(name)?.passesWhen)),
+	];
+}
+
+/** It holds from the next comparison on; one already with its judges ends under the one it began with. */
+export function rubricAgreed(
+	context: ExperimentVerbContext,
+	experiment: ExperimentRecord,
+	rubric: MandateRubric,
+	words: string,
+): VerbAnswer {
+	const now = {
+		...rubric,
+		humanWords: words,
+		at: context.clock().toISOString(),
+	};
+	const before = heldOf(experiment).at(-1);
+	const { experiments, experimentEvents, comparisons } = context.records;
+	const {
+		proposed: _,
+		checks: _old,
+		judge: _told,
+		...rest
+	} = experiment.mandate;
+	experiments.update(experiment.id, {
+		mandate: {
+			...rest,
+			...goodIn(now),
+			rubrics: [...heldOf(experiment), now],
+		},
+	});
+	experimentEvents.add({
+		experiment: experiment.id,
+		kind: "rubric",
+		text: words,
+		by: "agent",
+		round: roundsOf(context, experiment.id).length,
+	});
+	const held = experiments.get(experiment.id) as ExperimentRecord;
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`rubric ${rubricsOf(held).length} of ${experimentAddress(experiment.id)} holds from the next comparison on: "${words}"`,
+				...rubricLines(before, now),
+			].join("\n"),
+			comparisons.of(experiment.id).some((each) => each.ended)
+				? ["gbench compare --again"]
+				: ["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/**
+ * `gbench experiment --rubric <file|->`: with `--agreed`, what the human asked for; with `--why`, the agent's proposal;
+ * `--rubric keep --agreed`, their no to one.
+ */
+export function rubricGiven(
+	context: ExperimentVerbContext,
+	typed: string,
+	text: string | undefined,
+	{ words, why }: { words?: string; why?: string },
+): VerbAnswer {
+	const experiment = context.records.experiments.current();
+	const refusedWith = (reason: string, next = HELP_LINE) =>
+		refused(context, "experiment", reason, [next]);
+	if (experiment?.state !== "agreed")
+		return refusedWith(
+			experiment
+				? "the human has not agreed to the mandate yet: propose it again with the other rubric"
+				: "no open experiment: a rubric is one's",
+		);
+	const { mandate } = experiment;
+	if (typed === "keep") {
+		if (!mandate.proposed || !words)
+			return refusedWith(
+				"--rubric keep --agreed '<their words>' is the human's no to a proposed one",
+			);
+		const { proposed: _, ...rest } = mandate;
+		context.records.experiments.update(experiment.id, { mandate: rest });
+		return experimentAnswer(
+			context,
+			experiment.id,
+			`the rubric stays as it is: "${words}"`,
+			["gbench show '@exp'"],
+		);
+	}
+	const given = rubricOf(text ?? "", (path) =>
+		readFileSync(resolve(context.records.project.folder, path), "utf8"),
+	);
+	if ("refused" in given)
+		return refusedWith(`rubric refused: ${given.refused}`);
+	const at = context.clock().toISOString();
+	if (words)
+		return rubricAgreed(
+			context,
+			experiment,
+			{ ...given, at, ...(why ? { why } : {}) },
+			words,
+		);
+	if (!why)
+		return refusedWith(
+			"a change of the rubric is the human's: --agreed '<their words>' when they asked for it, --why '<why>' when you propose it",
+		);
+	const proposed = { ...given, at, why };
+	context.records.experiments.update(experiment.id, {
+		mandate: { ...mandate, proposed },
+	});
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`a change of the rubric proposed, for the human: ${why}`,
+				...rubricLines(heldOf(experiment).at(-1), proposed),
+				"nothing changes and nothing stops until their yes: show them both in the chat",
+			].join("\n"),
+			[
+				gbenchLine("experiment", "--agreed", "<their words>"),
+				gbenchLine(
+					"experiment",
+					"--rubric",
+					"keep",
+					"--agreed",
+					"<their words>",
+				),
+			],
+		),
+		acted: true,
+	};
+}

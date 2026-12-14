@@ -132,6 +132,19 @@ export interface Rubric {
 	/** The project's own instructions to the judge, `coach@3f2a`. */
 	judge?: string;
 	at: string;
+	/** Their words: they asked for it, or said yes. */
+	humanWords?: string;
+	/** The agent's reason, when it proposed it. */
+	why?: string;
+	/** Against the one before it; absent on the first. */
+	changes?: RubricChanges;
+}
+
+/** By the names of its criteria and of what scripts check. */
+export interface RubricChanges {
+	added: string[];
+	dropped: string[];
+	reworded: string[];
 }
 
 /** Someone else's judgment of a version, never its author's: what a decision can rest on. */
@@ -311,6 +324,8 @@ export interface Comparison {
 	fromStart?: true;
 	/** `Rubric.n`. */
 	rubric: number;
+	/** The comparison whose answers these are, judged once more by a later rubric: no new answers, and no grade set against its. */
+	again?: number;
 	/** Those that judged all their pairs, of those asked. */
 	judges: Count;
 	/** When the bench last read a judge's picks; absent before the first, and once it is finished. */
@@ -346,7 +361,10 @@ export interface ExperimentComparisons {
 	decisions: VersionDecision[];
 	/** Versions set against another, the original aside: about 1 in 40 looks better by luck alone. */
 	versionsCompared: number;
+	/** Oldest first, the one in force last; none when good is one sentence. Grades are never set across two. */
 	rubrics: Rubric[];
+	/** One that waits for the human's yes; nothing stops for it. */
+	rubricProposed?: Omit<Rubric, "n">;
 }
 
 export type PairResult = "won" | "lost" | "tied" | "no pick";

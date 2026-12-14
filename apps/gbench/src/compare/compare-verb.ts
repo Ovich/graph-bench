@@ -70,7 +70,10 @@ const textOf = (value: string | boolean | undefined): string | undefined =>
 
 export const compareVerb: VerbHandler<Records> = async (given, request) => {
 	const context = given as LabContext;
-	const asked = askedOf(context, request);
+	const isRejudged = request.flags.again === true;
+	const args =
+		isRejudged && !request.args.length ? undecided(context) : request.args;
+	const asked = askedOf(context, { ...request, args });
 	if ("exit" in asked) return asked;
 	const { experiment, a, b, kind, isFresh, replies } = asked;
 	const ofBoth = context.records.comparisons
@@ -86,6 +89,8 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 			request.inputText ?? "",
 		);
 	const isFull = ({ setup }: ComparisonRecord) => setup.kind === "full";
+	if (isRejudged)
+		return judgedAgain(asked, ofBoth.findLast(isFull) ?? ofBoth.at(-1));
 	// once a full one exists, its answers by another rule for the replies are a look: only --fresh reads new ones
 	const isAgain = kind === "full" && ofBoth.some(isFull);
 	const ofRule = ofBoth.filter(
@@ -158,7 +163,11 @@ function askedOf(
 			checks
 				? "every check of the rubric is a script's: there is nothing for a judge to read; decide on a check's count"
 				: "good is one sentence: a judge needs 2 to 5 criteria, each asked of one reply",
-			[checks ? "gbench decide --help" : "gbench experiment --help"],
+			[
+				checks
+					? "gbench decide --help"
+					: gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
+			],
 		);
 	const versionOf = (typed: string) =>
 		Experiment.versionTyped(context, experiment, typed);
@@ -233,7 +242,7 @@ function started(
 	asked: Asked,
 	ofBoth: readonly ComparisonRecord[],
 ): VerbAnswer {
-	const { context, experiment, a, b, isFresh, criteria, replies } = asked;
+	const { context, experiment, a, b, isFresh, replies } = asked;
 	const { comparisons } = context.records;
 	const spent = Experiment.spent(context, experiment, a.key, b.key);
 	const texts = replies && linesOf(replies.text);
@@ -271,16 +280,50 @@ function started(
 				[HELP],
 			);
 	}
+	const choseBy = (["a", "b"] as const).flatMap((side) => {
+		const [keep] = Experiment.keeps(context, experiment, { a, b }[side].key);
+		const n = keep?.comparison;
+		if (n === undefined) return [];
+		const chose = new Set(
+			comparisons.pairsOf(n).flatMap((pair) => [pair.a, pair.b].map(addressOf)),
+		);
+		return drawn.pairs.some((pair) => chose.has(addressOf(pair[side])))
+			? [{ side, n }]
+			: [];
+	})[0];
+	return judgedBy(asked, { a: a.key, b: b.key }, drawn.pairs, {
+		kind,
+		...(ofBoth.length && isFresh ? { fresh: true } : {}),
+		...(choseBy ? { choseBy } : {}),
+		...(isThin ? { isThin: true } : {}),
+		casesShared: commonCases(a, b).length,
+		...(replies ? { replies: replies.name } : {}),
+		failed: drawn.failed,
+		isShort: drawn.isShort,
+		messagesLeftOut: drawn.messagesLeftOut,
+		facts: drawn.facts,
+	});
+}
+
+/** Pairs given to judges under the rubric in force: the lot, their files, and the lines that start them. */
+function judgedBy(
+	{ context, experiment, criteria, out }: Asked,
+	both: Pick<ComparisonRecord, "a" | "b">,
+	drawn: Drawn["pairs"],
+	setup: Omit<ComparisonSetup, "files" | "criteria">,
+): VerbAnswer {
+	const { comparisons } = context.records;
+	const { judge } = experiment.mandate;
 	const files = filesOf(
-		drawn.pairs.filter((pair) => !pair.better),
+		drawn.filter((pair) => !pair.better),
 		(pair) =>
 			pair.a.text.length +
 			pair.b.text.length +
-			JSON.stringify(drawn.facts[pair.case]).length,
-		kind === "look",
+			JSON.stringify(setup.facts[pair.case]).length,
+		setup.kind === "look",
 	);
 	const pairs: PairRecord[] = [
-		...drawn.pairs
+		...drawn
 			.filter((pair) => pair.better)
 			.map((pair) => ({ ...pair, first: "a" as const })),
 		...files.flatMap((file, at) =>
@@ -289,38 +332,17 @@ function started(
 	]
 		.sort((one, other) => one.n - other.n)
 		.map((pair, at) => ({ ...pair, n: at + 1, blindId: blindId() }));
-	const readIn = ({ a: one, b: other }: PairRecord) =>
-		[one, other].map(addressOf);
-	const choseBy = (["a", "b"] as const).flatMap((side) => {
-		const [keep] = Experiment.keeps(context, experiment, { a, b }[side].key);
-		const n = keep?.comparison;
-		if (n === undefined) return [];
-		const chose = new Set(comparisons.pairsOf(n).flatMap(readIn));
-		return pairs.some((pair) => chose.has(addressOf(pair[side])))
-			? [{ side, n }]
-			: [];
-	})[0];
 	const id = comparisons.add(
-		{ experiment: experiment.id, a: a.key, b: b.key },
+		{ experiment: experiment.id, ...both },
 		pairs,
 		(made) => ({
-			kind,
+			...setup,
 			criteria,
-			...(experiment.mandate.judge
-				? { judge: experiment.mandate.judge.name }
-				: {}),
-			...(ofBoth.length && isFresh ? { fresh: true } : {}),
-			...(choseBy ? { choseBy } : {}),
-			...(isThin ? { isThin: true } : {}),
-			casesShared: commonCases(a, b).length,
-			...(replies ? { replies: replies.name } : {}),
-			failed: drawn.failed,
-			isShort: drawn.isShort,
-			messagesLeftOut: drawn.messagesLeftOut,
-			facts: drawn.facts,
+			rubric: Experiment.rubrics(experiment).length,
+			...(judge ? { judge: judge.name, instructions: judge.text } : {}),
 			files: files.map((_, at) =>
 				join(
-					asked.out ?? judgesFolderOf(context.records.project, made),
+					out ?? judgesFolderOf(context.records.project, made),
 					`judge-${at + 1}.txt`,
 				),
 			),
@@ -331,6 +353,62 @@ function started(
 	return files.length === 0
 		? readPicks(context, record, "")
 		: judgesAnswer(context, record, record.setup.files, EXIT.done);
+}
+
+/** `--again`: the same answers by the rubric that holds now; nothing is sent. One judged by it already is its answer. */
+function judgedAgain(
+	asked: Asked,
+	last: ComparisonRecord | undefined,
+): VerbAnswer {
+	const { context, experiment, a } = asked;
+	if (!last)
+		return refused(context, "no comparison of these two to judge again", [
+			gbenchLine("compare", a.address),
+		]);
+	const { kind, choseBy, isThin, casesShared, replies, failed, isShort } =
+		last.setup;
+	if (last.setup.rubric === Experiment.rubrics(experiment).length)
+		return comparisonAnswer(context, last);
+	const drawn = context.records.comparisons
+		.pairsOf(last.id)
+		.map(({ n, case: of, a, b, file, better, why }) => ({
+			...{ n, case: of, a, b },
+			// one that no judge had to read needs none now
+			...(file === undefined ? { better, why } : {}),
+		}));
+	return judgedBy(asked, { a: last.a, b: last.b }, drawn as Drawn["pairs"], {
+		...{ kind, casesShared, failed, isShort, again: last.id },
+		...(choseBy ? { choseBy } : {}),
+		...(isThin ? { isThin } : {}),
+		...(replies ? { replies } : {}),
+		messagesLeftOut: last.setup.messagesLeftOut,
+		facts: last.setup.facts,
+	});
+}
+
+/** What `--again` takes when it names nothing: the version last compared that nobody decided on, else the last. */
+function undecided(context: LabContext): string[] {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return [];
+	const versions = Experiment.versions(context, experiment);
+	const compared = context.records.comparisons
+		.of(experiment.id)
+		.filter((each) => each.setup.kind !== "same");
+	const settled = new Set(
+		context.records.verdicts
+			.of(experiment.id)
+			.filter(
+				({ by, kind }) => by === "agent" && ["keep", "drop"].includes(kind),
+			)
+			.map(
+				({ variant }) => Experiment.version(context, experiment, variant)?.key,
+			),
+	);
+	const last =
+		compared.findLast((each) => !settled.has(each.a)) ?? compared.at(-1);
+	return last
+		? [last.a, last.b].flatMap((key) => versions.get(key)?.address ?? [])
+		: [];
 }
 
 /** Most cases have one pair: what no verdict can be made of. */
@@ -409,13 +487,12 @@ function writeMissing(
 	record: ComparisonRecord,
 	pairs: readonly PairRecord[],
 ): void {
-	const { mandate } = context.records.experiments.get(record.experiment) ?? {};
 	for (const [at, path] of record.setup.files.entries())
 		if (!existsSync(path))
 			writeJudgeFile(
 				path,
 				judgeFileOf(
-					{ ...record.setup, instructions: mandate?.judge?.text },
+					record.setup,
 					pairs.filter((pair) => pair.file === at + 1),
 					picksPathOf(path),
 				),

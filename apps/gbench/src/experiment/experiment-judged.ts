@@ -24,6 +24,7 @@ import {
 import { referenceOf } from "./experiment-reference";
 import type { ExperimentContext } from "./experiment-rounds";
 import {
+	criteriaOf,
 	type HeldVersion,
 	ORIGINAL,
 	versionOfVariant,
@@ -276,12 +277,15 @@ export function evidenceFor(
 			: `no one but its author has judged it${known === NO_OTHER_JUDGE ? "" : ` (${known}: no pick between two versions)`}`;
 	return {
 		refused: `${why}: ${isKeep ? "a keep rests on a full comparison with the one to beat, a script's count or the human" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the human`}`,
+		// good in one sentence is nothing a judge can grade by: the rubric comes first
 		next: [
-			gbenchLine(
-				"compare",
-				version?.address ?? `v:${variant}`,
-				...(isKeep ? [] : ["--pairs", "1"]),
-			),
+			criteriaOf(experiment.mandate).length
+				? gbenchLine(
+						"compare",
+						version?.address ?? `v:${variant}`,
+						...(isKeep ? [] : ["--pairs", "1"]),
+					)
+				: gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
 		],
 	};
 }

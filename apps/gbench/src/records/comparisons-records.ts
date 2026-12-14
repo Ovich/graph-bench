@@ -17,6 +17,7 @@ export interface ComparisonSetup
 		| "kind"
 		| "fresh"
 		| "choseBy"
+		| "again"
 		| "casesShared"
 		| "replies"
 		| "failed"
@@ -32,6 +33,9 @@ export interface ComparisonSetup
 	facts: Record<string, CaseFacts>;
 	/** The judges' files, in order: the pair at `file` 1 is in the first. */
 	files: string[];
+	/** `Rubric.n`, and what its judges are told beside the criteria: a rubric that changes meanwhile changes neither. */
+	rubric?: number;
+	instructions?: string;
 	/** What it found, kept as it ended: a decision asks for it where no pick is read. */
 	found?: Finding;
 	/** Too many sends failed, or pairs ended without a pick, for any verdict. */

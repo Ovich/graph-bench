@@ -121,6 +121,44 @@ function judgeOf(
 	}
 }
 
+/** What good means, of a mandate's file or of one that holds a rubric alone. */
+function goodOf(
+	{ good, judge: path }: Record<string, unknown>,
+	readFile: (path: string) => string,
+): Pick<Mandate, "good" | "checks" | "judge"> | MandateRefusal {
+	const checks = Array.isArray(good) ? checksOf(good) : undefined;
+	if (checks && "refused" in checks) return checks;
+	const said = checks
+		? checks.map((check) => `${check.name}: ${check.passesWhen}`).join("; ")
+		: good;
+	if (typeof said !== "string" || !said.trim())
+		return refusal("good: missing, what a good reply holds");
+	const judge = judgeOf(path, readFile);
+	if (judge && "refused" in judge) return judge;
+	return {
+		good: said.trim(),
+		...(checks ? { checks } : {}),
+		...(judge ? { judge } : {}),
+	};
+}
+
+/** `--rubric <file>`: `{ good: [ … ], judge? }` as in a mandate, or the list alone. */
+export function rubricOf(
+	text: string,
+	readFile: (path: string) => string,
+): ReturnType<typeof goodOf> {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(text);
+	} catch {
+		return refusal("the file is not JSON");
+	}
+	const file = Array.isArray(parsed) ? { good: parsed } : parsed;
+	return isRecord(file) && Array.isArray(file.good)
+		? goodOf(file, readFile)
+		: refusal(CHECKS_FORM);
+}
+
 /** The mandate's file read for the question the command line gives (D10): refused naming the field at fault. */
 export function mandateOf(
 	question: string,
@@ -139,13 +177,8 @@ export function mandateOf(
 		String(parsed.question).trim() !== question
 	)
 		return refusal("question: the file's differs from the command line's");
-	const checks = Array.isArray(parsed.good) ? checksOf(parsed.good) : undefined;
-	if (checks && "refused" in checks) return checks;
-	const good = checks
-		? checks.map((check) => `${check.name}: ${check.passesWhen}`).join("; ")
-		: parsed.good;
-	if (typeof good !== "string" || !good.trim())
-		return refusal("good: missing, what a good reply holds");
+	const good = goodOf(parsed, readFile);
+	if ("refused" in good) return good;
 	const read = parsed.read;
 	if (
 		!Array.isArray(read) ||
@@ -165,13 +198,9 @@ export function mandateOf(
 		);
 	const peers = peersOf(parsed.peers);
 	if ("refused" in peers) return peers;
-	const judge = judgeOf(parsed.judge, readFile);
-	if (judge && "refused" in judge) return judge;
 	return {
 		question,
-		good: good.trim(),
-		...(checks ? { checks } : {}),
-		...(judge ? { judge } : {}),
+		...good,
 		read: read as string[],
 		budget: parsed.budget,
 		involve,

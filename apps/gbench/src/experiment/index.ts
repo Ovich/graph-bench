@@ -71,6 +71,12 @@ import {
 
 export { type HeldVersion, ORIGINAL } from "./experiment-versions";
 
+import {
+	rubricAgreed,
+	rubricGiven,
+	rubricProposed,
+	rubricsOf,
+} from "./experiment-rubric";
 import { waitBoundMs, waitedOnHuman } from "./experiment-wait";
 import { peerNextLines } from "./peer-next-lines";
 import { triesGradesOf } from "./round-grades";
@@ -112,6 +118,17 @@ export const experimentVerb: VerbHandler<Records> = async (
 				);
 	const question = request.args[0];
 	const words = text(flags.agreed);
+	const rubric = text(flags.rubric);
+	if (rubric !== undefined)
+		return rubricGiven(context, rubric, request.inputText, {
+			...(words ? { words } : {}),
+			...(text(flags.why) ? { why: text(flags.why) } : {}),
+		});
+	// their yes is to the mandate, or to the rubric proposed since
+	const open = context.records.experiments.current();
+	const proposal = open?.state === "agreed" && open.mandate.proposed;
+	if (question === undefined && words && proposal)
+		return rubricAgreed(context, open, proposal, words);
 	if (question === undefined)
 		return words === undefined
 			? refused(
@@ -271,6 +288,9 @@ export const Experiment = {
 	/** A lab's request of a version. */
 	request: requestOf,
 	criteria: criteriaOf,
+	/** Every rubric a judge could read, the one in force last; one that waits for the human. */
+	rubrics: rubricsOf,
+	rubricProposed,
 	/** The experiment a grade or a blind view is read under: the open one, else the one the variant was sent in. */
 	judging: (context: ExperimentContext, variant: string) =>
 		context.records.experiments.current() ??

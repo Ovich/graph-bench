@@ -42,6 +42,7 @@ const STDIN_FLAGS = [
 	"from-request",
 	"patch",
 	"mandate",
+	"rubric",
 	"why-file",
 	"picks",
 	"replies",
@@ -276,7 +277,11 @@ async function instanceAnswer(
 	delete flags.pretty;
 	try {
 		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--mandate` (experiments#D10)
-		const patch = flags.patch ?? flags.mandate;
+		const patch =
+			flags.patch ??
+			flags.mandate ??
+			// `--rubric keep` names no file
+			(flags.rubric === "keep" ? undefined : flags.rubric);
 		delete flags.patch;
 		delete flags.mandate;
 		// `--why-file <file|->`: a long reason read here, out of the shell's quoting; a verdict's is its '<what holds>'
