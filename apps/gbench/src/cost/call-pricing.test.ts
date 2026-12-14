@@ -208,6 +208,7 @@ test("the lines print the parts as the plan shows them, and none for a run with 
 		modelCall(["a"], "claude-test", { input_tokens: 1_000, output_tokens: 10 }),
 	]);
 	const lines = costLensOf(context, run, priced, []).text.split("\n");
+	expect(lines.join("\n")).toContain(" · 1 call · ");
 	expect(lines.filter((line) => line.includes("by kind:"))).toEqual([
 		`by kind: ${dollarsByKindText(priced.dollars as DollarsByKind)}`,
 		`  by kind: ${dollarsByKindText(priced.perNode[0]?.dollars as DollarsByKind)}`,

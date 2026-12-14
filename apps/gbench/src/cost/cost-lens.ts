@@ -13,6 +13,7 @@ import {
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type { CallRecord, Records, RunRow } from "../records";
 
@@ -41,7 +42,7 @@ export const dollarsByKindText = (dollars: DollarsByKind): string =>
 function headline(cost: RunCost): string {
 	return [
 		`cost ${costText(cost.cost)}`,
-		`${cost.calls} calls`,
+		plural(cost.calls, "call"),
 		`in ${cost.input}`,
 		`out ${cost.output}`,
 		`${cost.readShare === null ? "—" : shareText(cost.readShare)} of input read from the cache`,
