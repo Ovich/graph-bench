@@ -429,7 +429,10 @@ function summaryOf(
 }
 
 /** `GET /api/experiments`: newest first, open first; the labs outside any (D34, D35 (6)). */
-export function experimentList(context: ExperimentContext): ExperimentList {
+export const experimentList = (context: ExperimentContext): ExperimentList =>
+	context.records.kept("experiments", () => readList(context));
+
+function readList(context: ExperimentContext): ExperimentList {
 	const experiments = context.records.experiments
 		.list()
 		.map((experiment) => summaryOf(context, experiment))
@@ -468,7 +471,7 @@ function roundOf(
 	round: HeldRound,
 	verdicts: VerdictRecord[],
 	peerNames: string[],
-	grades: Map<string, GradeRecord[]>,
+	grades: ReadonlyMap<string, GradeRecord[]>,
 ): ExperimentRound {
 	const onVariant = verdicts.filter((each) => each.variant === round.variant);
 	const decision = decisionOf(onVariant);
@@ -511,13 +514,44 @@ function roundOf(
 	};
 }
 
+/** Each call's part of the answer, kept over writes: made again when one of its variants was touched. */
 function callsOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	verdicts: VerdictRecord[],
+): ExperimentCallRounds[] {
+	const rounds = roundsOf(context, experiment.id);
+	const peerNames = experiment.mandate.peers.map((peer) => peer.name);
+	const made = (of: readonly HeldRound[]) =>
+		callsOfRounds(context, experiment, of, verdicts, peerNames);
+	const calls = context.records.broughtForward<
+		ReadonlyMap<string, ExperimentCallRounds>
+	>(
+		// what each part is read by, beside its own variants
+		`calls ${experiment.id} ${experiment.agreedAt} ${experiment.ended} ${JSON.stringify(experiment.mandate)}`,
+		() => made(rounds),
+		(held, touched) => {
+			const labs = new Set(
+				rounds.flatMap((round) =>
+					touched.has(round.variant) ? [round.lab] : [],
+				),
+			);
+			return new Map([
+				...held,
+				...made(rounds.filter((round) => labs.has(round.lab))),
+			]);
+		},
+	);
+	return [...calls.values()];
+}
+
+function callsOfRounds(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	rounds: readonly HeldRound[],
 	verdicts: VerdictRecord[],
 	peerNames: string[],
-): ExperimentCallRounds[] {
+): Map<string, ExperimentCallRounds> {
 	const byLab = new Map<string, ExperimentCallRounds>();
 	const grades = gradesByVariantOf(context, experiment);
 	for (const round of rounds) {
@@ -545,7 +579,7 @@ function callsOf(
 			roundOf(context, experiment, round, verdicts, peerNames, grades),
 		);
 	}
-	return [...byLab.values()];
+	return byLab;
 }
 
 function personWordsOf(
@@ -619,13 +653,7 @@ function detailOf(
 			paused: experiment.paused,
 			...(pauses.at(-1) ? { at: pauses.at(-1)?.at } : {}),
 		},
-		calls: callsOf(
-			context,
-			experiment,
-			roundsOf(context, experiment.id),
-			verdicts,
-			experiment.mandate.peers.map((peer) => peer.name),
-		),
+		calls: callsOf(context, experiment, verdicts),
 		verdicts: verdicts.map(verdictOfRecord),
 		events: events.map((event) => ({
 			kind: event.kind,
