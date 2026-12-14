@@ -217,6 +217,7 @@ const verbTable: VerbEntry[] = [
 			"  '<graph_id>/<run>/<call>[:<block>]' --find '<words>'   the blocks holding the words, as --patch takes them",
 			"  lab:<name> [--diff]   a lab: its call, match, spend, files, variants; the files against their variant",
 			"  v:<variant> [--diff] [--read <path,…> [--varies] [--count <regex>]]   a variant, its tries; a mask over its replies",
+			"  v7   version 7 of the open experiment, or of the last one: its newest request, with the flags of v:<variant>",
 			"  v:<variant>/t:<n>[/ask:<k>]   a try's reply, usage and timing; an ask",
 			"  tag:<t> [--max <tokens>] [--out <file>]   every try of each tagged lab's current variant: text and tool calls; --out writes them all to a file, {tag, labs: [{variant, lab, tries: [{round, n, status, cost, error, content}]}]}, not under data as --json has it. An earlier variant is read by v:",
 			"  v:<variant> --brief [--by <peer>]   what changed and why, its replies beside its parent's; a peer reads --by its name",
