@@ -67,7 +67,14 @@ export function ideaFactsOf(
 	};
 }
 
-export function roundsOf(context: ExperimentContext, id: number): HeldRound[] {
+/** Read once between two writes, and shared: the rounds and their order are never changed by a reader. */
+export const roundsOf = (
+	context: ExperimentContext,
+	id: number,
+): readonly HeldRound[] =>
+	context.records.kept(`rounds ${id}`, () => readRoundsOf(context, id));
+
+function readRoundsOf(context: ExperimentContext, id: number): HeldRound[] {
 	const rounds = new Map<string, HeldRound>();
 	for (const each of context.records.tries.ofExperiment(id)) {
 		const key = `${each.variant}\u0000${each.round}`;
@@ -115,11 +122,28 @@ function spentBeforeOf(
 	);
 }
 
-/** The experiment's ideas and what their verdicts wait for, from its records. */
-export function heldIdeasOf(
+interface HeldIdeas {
+	readonly groups: readonly IdeaGroup<HeldRound>[];
+	/** The idea each variant is a case of, once it has a round. */
+	readonly ofVariant: ReadonlyMap<string, IdeaGroup<HeldRound>>;
+	readonly facts: WaitFacts;
+}
+
+/** The experiment's ideas and what their verdicts wait for, from its records; read once between two writes. */
+export const heldIdeasOf = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-): { groups: IdeaGroup<HeldRound>[]; facts: WaitFacts } {
+): HeldIdeas =>
+	context.records.kept(
+		// a caller may hold the experiment as it was before its own write
+		`ideas ${experiment.id} ${experiment.ended} ${JSON.stringify(experiment.mandate.involve)}`,
+		() => readIdeasOf(context, experiment),
+	);
+
+function readIdeasOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): HeldIdeas {
 	const answers = answersOf(context.records.experimentEvents.of(experiment.id));
 	const groups = ideaGroupsOf(
 		roundsOf(context, experiment.id),
@@ -128,6 +152,11 @@ export function heldIdeasOf(
 	);
 	return {
 		groups,
+		ofVariant: new Map(
+			groups.flatMap((group) =>
+				group.rounds.map((round) => [round.variant, group] as const),
+			),
+		),
 		facts: waitFactsOf(
 			experiment.mandate.involve,
 			answers,
@@ -136,15 +165,6 @@ export function heldIdeasOf(
 		),
 	};
 }
-
-/** The idea a variant is a case of, once it has a round. */
-export const ideaOfVariant = (
-	groups: IdeaGroup<HeldRound>[],
-	variant: string,
-): IdeaGroup<HeldRound> | undefined =>
-	groups.find((group) =>
-		group.rounds.some((round) => round.variant === variant),
-	);
 
 export function stopFactsOf(
 	context: ExperimentContext,

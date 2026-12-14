@@ -9,6 +9,7 @@ import type {
 	VerdictKind,
 	VerdictState,
 } from "@graph-bench/contracts";
+import { keptUntilWrite } from "./kept-readings";
 
 export interface ExperimentRecord {
 	/** `n` of `exp:<n>`, numbered 1, 2… in the project (experiments#D35 (9)). */
@@ -124,12 +125,18 @@ function storedExperimentValue(
 }
 
 export function experimentReadsOf(database: Database) {
+	// CROSS JOIN: the experiments first, then each one's tries by their index, never every try
 	const spendWhere = (where: string, value: Stored): number =>
-		database
-			.query<{ spent: number | null }, [Stored]>(
-				`SELECT SUM(t.cost) AS spent FROM tries t JOIN experiments e ON t.experiment = e.id WHERE ${where}`,
-			)
-			.get(value)?.spent ?? 0;
+		keptUntilWrite(
+			database,
+			`spend ${where} ${value}`,
+			() =>
+				database
+					.query<{ spent: number | null }, [Stored]>(
+						`SELECT SUM(t.cost) AS spent FROM experiments e CROSS JOIN tries t ON t.experiment = e.id WHERE ${where}`,
+					)
+					.get(value)?.spent ?? 0,
+		);
 	return {
 		experiments: {
 			get: (id: number): ExperimentRecord | undefined => {

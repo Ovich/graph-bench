@@ -10,9 +10,7 @@ export function experimentOfVariant(
 	context: ExperimentContext,
 	variant: string,
 ): ExperimentRecord | undefined {
-	const id = context.records.tries
-		.ofVariant(variant)
-		.findLast((each) => each.experiment !== undefined)?.experiment;
+	const id = context.records.tries.experimentOf(variant);
 	return id === undefined ? undefined : context.records.experiments.get(id);
 }
 
