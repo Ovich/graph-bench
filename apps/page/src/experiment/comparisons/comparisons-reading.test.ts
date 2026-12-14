@@ -39,6 +39,7 @@ const comparison = (n: number, more: Partial<Comparison> = {}): Comparison => ({
 	kind: "full",
 	rubric: 1,
 	judges: { count: 3, of: 3 },
+	casesShared: 21,
 	failed: { a: 0, b: 0 },
 	messagesLeftOut: 0,
 	numbers: {
@@ -57,7 +58,7 @@ const decision = (more: Partial<VersionDecision>): VersionDecision => ({
 	variant: "shorter",
 	kind: "go on",
 	words: "why",
-	basis: { on: "comparison", n: 1 },
+	basis: { on: "comparison", n: 1, found: "not certain" },
 	at: "2026-12-14T12:00:00.000Z",
 	...more,
 });
@@ -69,6 +70,7 @@ const held = (
 	comparisons: [],
 	decisions: [],
 	rubrics: [],
+	versionsCompared: 1,
 	...more,
 });
 
@@ -116,7 +118,9 @@ test("a keep on a comparison that was not certain is said so; one that still wai
 });
 
 test("who judged a version: its judges, a judge at work, nobody yet; before the rule, only what is on record", () => {
-	const judged = version("shorter", { judged: { on: "comparison", n: 1 } });
+	const judged = version("shorter", {
+		judged: { on: "comparison", n: 1, found: "not certain" },
+	});
 	const all = held({ comparisons: [comparison(1)] });
 	expect(judgedByOf(all, judged)).toBe("3 judges, blind");
 	expect(judgedByOf(all, version("other"))).toBe("not judged yet");

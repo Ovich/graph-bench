@@ -176,10 +176,10 @@ function WholeBlock(props: {
 							))}
 						</span>
 					)}
-					{choseBy !== undefined && (
+					{choseBy && (
 						<span className="cp-line">
-							the answers of “{nameOf(held, comparison.b)}” are those that chose
-							it (compare:{choseBy})
+							the answers of “{nameOf(held, comparison[choseBy.side])}” are
+							those that chose it (compare:{choseBy.n})
 						</span>
 					)}
 				</>
