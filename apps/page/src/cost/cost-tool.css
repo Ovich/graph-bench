@@ -7,6 +7,17 @@
 	/* a child row's number sits under its node's name */
 	--child: 0;
 }
+/* beside a wide pane the share goes: the bars draw it */
+@container list (max-width: 520px) {
+	.cost-list .dt-head,
+	.cost-list .dt-row {
+		grid-template-columns: 12px var(--name) minmax(90px, 1fr) 66px;
+	}
+	.cost-list .dt-head > :nth-child(5),
+	.cost-list .dt-row > :nth-child(5) {
+		display: none;
+	}
+}
 .kinds {
 	display: flex;
 	flex-wrap: wrap;

@@ -1,0 +1,47 @@
+.pulse {
+	position: relative;
+	display: inline-block;
+	flex: none;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: var(--mark);
+}
+.pulse.off {
+	background: var(--line2);
+}
+/* drawn over the rows around it, and never in the way of the pointer */
+.pulse > i {
+	position: absolute;
+	inset: 0;
+	border: 1px solid var(--acc);
+	border-radius: 50%;
+	opacity: 0;
+	pointer-events: none;
+	animation: pulse-ring 1s ease-out;
+}
+@keyframes pulse-ring {
+	from {
+		transform: scale(1);
+		opacity: 0.8;
+	}
+	to {
+		transform: scale(3.6);
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.pulse > i {
+		border: 0;
+		background: var(--acc);
+		animation: pulse-fill 1s step-end;
+	}
+	@keyframes pulse-fill {
+		from {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+}

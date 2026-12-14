@@ -1,0 +1,270 @@
+// The calls an idea was tried on, as a table: one line each whatever the width, the figures under their names once. Where
+// they do not all fit a column goes, never a second line. Fifty at a time, the rest counted; a call the person opened or
+// is reading stays drawn, and stays where it is on the screen when others come above it.
+import {
+	type CSSProperties,
+	type ReactNode,
+	type RefObject,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { useWidth } from "../lib/clock";
+import { distinctTitles } from "../lib/distinct-titles";
+import { sideOf } from "../lib/side-by-side";
+import { type CallLane, lostOf, medianOf, tokensOutOf } from "./idea-rows";
+
+/** A list of calls comes this many at a time. */
+const CALLS_AT_ONCE = 50;
+/** With this few, each is opened as the idea is. */
+const CALLS_OPENED = 3;
+
+/** What a line shows besides its name; `from`, the original context's figure beside the idea's. */
+export interface CallColumns {
+	checks: { name: string; from: boolean }[];
+	tokens?: { from: boolean };
+	tries: boolean;
+}
+
+/** One character of a figure, on average, and the space between two columns. */
+const FIGURE_CHAR = 6.5;
+const GAP = 16;
+const NAME_CHAR = 7.3;
+/** The name is read first: it keeps this much. */
+const NAME_MIN = 140;
+const CHECK_MIN = 44;
+
+const widest = (texts: string[]) =>
+	Math.ceil(Math.max(0, ...texts.map((text) => text.length)) * FIGURE_CHAR + 4);
+
+/** The columns that fit for the calls drawn, and the grid they make. What can be read elsewhere goes first. */
+export function columnsOf(
+	lanes: CallLane[],
+	checks: string[],
+	compared: boolean,
+	width: number,
+): { columns: CallColumns; template: string; nameWidth: number } {
+	// a check none of the calls drawn has a mark for says nothing, line after line
+	const graded = checks.filter((check) =>
+		lanes.some((lane) => lane.counts.get(check)?.[1]),
+	);
+	const figure = (lane: CallLane, check: string, own: boolean) => {
+		const count = (own ? lane.counts : lane.originalCounts).get(check);
+		return count?.[1] ? `${own ? "" : " from "}${count[0]}/${count[1]}` : "";
+	};
+	const ownOf = new Map(
+		graded.map((check) => [
+			check,
+			widest(lanes.map((lane) => figure(lane, check, true))),
+		]),
+	);
+	const fromOf = new Map(
+		graded.map((check) => [
+			check,
+			compared ? widest(lanes.map((lane) => figure(lane, check, false))) : 0,
+		]),
+	);
+	const hasTokens = lanes.some(
+		(lane) => medianOf(tokensOutOf(lane.own)) !== undefined,
+	);
+	const tokensFrom = compared ? 62 : 0;
+	const tokensOwn = compared ? 70 : 46;
+	const columns: CallColumns = {
+		checks: graded.map((name) => ({ name, from: compared })),
+		...(hasTokens ? { tokens: { from: compared } } : {}),
+		tries: true,
+	};
+	const sizes = () => [
+		// a check's own name heads it
+		...columns.checks.map((check) =>
+			Math.max(
+				CHECK_MIN,
+				(ownOf.get(check.name) ?? 0) +
+					(check.from ? (fromOf.get(check.name) ?? 0) : 0),
+			),
+		),
+		...(columns.tokens
+			? [tokensOwn + (columns.tokens.from ? tokensFrom : 0)]
+			: []),
+		...(columns.tries ? [36] : []),
+	];
+	const nameWidth = () =>
+		width - sizes().reduce((sum, size) => sum + size + GAP, 0) - 14;
+	const givesWay = [
+		() => {
+			if (columns.tokens) columns.tokens.from = false;
+		},
+		() => {
+			columns.tries = false;
+		},
+		() => {
+			delete columns.tokens;
+		},
+		() => {
+			for (const check of columns.checks) check.from = false;
+		},
+		...graded.slice(1).map(() => () => {
+			columns.checks.pop();
+		}),
+	];
+	for (const give of givesWay) {
+		if (width === 0 || nameWidth() >= NAME_MIN) break;
+		give();
+	}
+	return {
+		columns,
+		template: [
+			"8px minmax(0, 1fr)",
+			...sizes().map((size) => `${size}px`),
+		].join(" "),
+		nameWidth: Math.max(nameWidth(), 60),
+	};
+}
+
+export function CallsTable(props: {
+	/** In the order shown: the newest round first. */
+	lanes: CallLane[];
+	checks: string[];
+	/** Against the original context: an idea's, not the original's own. */
+	compared: boolean;
+	/** Which lanes hold what was asked for first; absent, the newest is. They then come first, opened. */
+	asked?: (lane: CallLane) => boolean;
+	children: (
+		lane: CallLane,
+		line: {
+			open: boolean;
+			onToggle: () => void;
+			columns: CallColumns;
+			/** Its name, cut where what tells it from the others stays. */
+			name: string;
+		},
+	) => ReactNode;
+}) {
+	const { asked } = props;
+	const { ref, width } = useWidth<HTMLDivElement>();
+	const [chosen, setChosen] = useState<Record<string, boolean>>({});
+	const [count, setCount] = useState(CALLS_AT_ONCE);
+	// opened as the idea was; more calls coming never close them
+	const [openedFirst] = useState(
+		() =>
+			new Set(
+				props.lanes.length <= CALLS_OPENED
+					? props.lanes.map((lane) => lane.variant)
+					: [],
+			),
+	);
+	const isOpen = (lane: CallLane) =>
+		chosen[lane.variant] ?? (openedFirst.has(lane.variant) || !!asked?.(lane));
+	const lanes = asked
+		? [...props.lanes].sort((a, b) => Number(asked(b)) - Number(asked(a)))
+		: props.lanes;
+	const read = useSteady(ref, asked);
+	const readAt = lanes.findIndex((lane) => lane.variant === read);
+	const shown = lanes.filter(
+		(lane, at) => at < count || at <= readAt || chosen[lane.variant],
+	);
+	const { columns, template, nameWidth } = columnsOf(
+		shown,
+		props.checks,
+		props.compared,
+		width,
+	);
+	const names = distinctTitles(
+		shown.map((lane) => lane.lab),
+		Math.floor(nameWidth / NAME_CHAR),
+	);
+	return (
+		<div
+			className="calltable"
+			ref={ref}
+			style={{ "--cs-cols": template } as CSSProperties}
+			data-testid="idea-calls"
+		>
+			<div className="cs-cols">
+				<span />
+				<span>call</span>
+				{columns.checks.map((check) => (
+					<span key={check.name} title={check.name}>
+						{check.name}
+					</span>
+				))}
+				{columns.tokens && <span>tokens</span>}
+				{columns.tries && <span className="r">tries</span>}
+			</div>
+			{shown.map((lane, at) =>
+				props.children(lane, {
+					open: isOpen(lane),
+					onToggle: () =>
+						setChosen((was) => ({ ...was, [lane.variant]: !isOpen(lane) })),
+					columns,
+					name: names[at] ?? lane.lab,
+				}),
+			)}
+			{lanes.length > shown.length && (
+				<button
+					type="button"
+					className="cost-rest"
+					onClick={() => setCount(shown.length + CALLS_AT_ONCE)}
+				>
+					{lanes.length - shown.length} more
+				</button>
+			)}
+		</div>
+	);
+}
+
+/** A line that says it: its tries with no reply. */
+export function LostOf(props: { lane: CallLane }) {
+	const lost = lostOf(props.lane.own);
+	return lost > 0 ? <span className="lost-said">{lost} no reply</span> : null;
+}
+
+/**
+ * Keeps the call being read where it is on the screen as calls come above it, or it moves among them: the browser's own
+ * anchoring loses a node that is moved. At the very top with nothing opened nothing is held, so the newest shows as it
+ * comes. `order` is the person's choice: when it changes, the list starts anew. Its variant, so it stays drawn.
+ */
+function useSteady(
+	table: RefObject<HTMLElement | null>,
+	order: unknown,
+): string | undefined {
+	const was = useRef(order);
+	const held = useRef<{ row: HTMLElement; top: number }>(undefined);
+	// read while rendering the change, before the rows move
+	held.current =
+		was.current === order || (!was.current && !order)
+			? rowRead(table.current)
+			: undefined;
+	was.current = order;
+	useLayoutEffect(() => {
+		const { row, top } = held.current ?? {};
+		if (!row?.isConnected || top === undefined) return;
+		const moved = row.getBoundingClientRect().top - top;
+		const scroller = sideOf(row);
+		if (scroller && Math.abs(moved) > 0.5) scroller.scrollTop += moved;
+	});
+	return held.current?.row.dataset.variant;
+}
+
+/** The first call in view under the table's head. */
+function rowRead(
+	table: HTMLElement | null,
+): { row: HTMLElement; top: number } | undefined {
+	const scroller = sideOf(table);
+	if (!table || !scroller) return undefined;
+	const view = scroller.getBoundingClientRect();
+	const edge =
+		table.querySelector(".cs-cols")?.getBoundingClientRect().bottom ?? view.top;
+	if (
+		scroller.scrollTop === 0 &&
+		![...table.querySelectorAll(".callsec.open")].some(
+			(open) => open.getBoundingClientRect().top < view.bottom,
+		)
+	)
+		return undefined;
+	for (const row of table.querySelectorAll<HTMLElement>(".callsec")) {
+		const { top, bottom } = row.getBoundingClientRect();
+		if (bottom > edge) return { row, top };
+	}
+	return undefined;
+}

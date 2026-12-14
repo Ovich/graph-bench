@@ -53,7 +53,7 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 			},
 		);
 		const ended = new Promise((done) => running.on("exit", done));
-		// The page follows the run the bench started; following never changes the tool.
+		// The graph's first run shows as it comes; the tool stays the one the person picked.
 		const firstCall = page.locator(
 			'[data-testid="call-row"][data-call="0001"]',
 		);

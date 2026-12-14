@@ -1,55 +1,6 @@
-// A list and, beside it, the one thing opened from it: the list keeps its place and its size of type, the inspector
-// scrolls on its own. Beside the list when there is room, under it (as a browser's own tools dock) when there is not.
-import { type ReactNode, useEffect, useRef } from "react";
-import { isTextField } from "../../text-field";
+// What a pane and a page's opening lines are made of: the pane's own line, a fact, the key of the bars.
+import type { ReactNode } from "react";
 import "./pane.css";
-
-export function Split(props: {
-	children: ReactNode;
-	/** What is opened; none, the list has the whole width. */
-	inspector?: ReactNode;
-	/** Changes with what is opened: the inspector then starts at its top. */
-	inspectorKey?: string;
-	label: string;
-	onClose: () => void;
-}) {
-	const side = useRef<HTMLElement>(null);
-	const open = props.inspector !== undefined;
-	const latest = useRef(props.onClose);
-	latest.current = props.onClose;
-	useEffect(() => {
-		if (!open) return;
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || event.defaultPrevented) return;
-			if (isTextField(event.target)) return;
-			latest.current();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [open]);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another thing opened starts at its top.
-	useEffect(() => {
-		side.current?.scrollTo({ top: 0 });
-	}, [props.inspectorKey]);
-	return (
-		<div className="splitbox">
-			<div className={open ? "split open" : "split"}>
-				<div className="split-list">{props.children}</div>
-				{open && (
-					<aside
-						className="split-side"
-						aria-label={props.label}
-						data-component="inspector"
-						data-testid="inspector"
-						ref={side}
-					>
-						{props.inspector}
-					</aside>
-				)}
-			</div>
-		</div>
-	);
-}
 
 /** The inspector's own line: what is opened, the one before and after it, close. */
 export function InspectorHead(props: {

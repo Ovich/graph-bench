@@ -77,20 +77,20 @@
 .ideas-list .dt-row {
 	--check: minmax(106px, 124px);
 	grid-template-columns:
-		66px minmax(180px, 1fr) repeat(var(--checks), var(--check))
+		var(--standing) minmax(180px, 1fr) repeat(var(--checks), var(--check))
 		48px 62px var(--cost);
 	column-gap: 12px;
 }
 .ideas-list.words .dt-head,
 .ideas-list.words .dt-row {
 	grid-template-columns:
-		66px minmax(180px, 1fr) repeat(var(--checks), var(--check))
+		var(--standing) minmax(180px, 1fr) repeat(var(--checks), var(--check))
 		minmax(150px, 220px) 62px var(--cost);
 }
 .ideas-list.ungraded .dt-head,
 .ideas-list.ungraded .dt-row {
 	grid-template-columns:
-		66px minmax(180px, 1.3fr) minmax(160px, 1fr)
+		var(--standing) minmax(180px, 1.3fr) minmax(160px, 1fr)
 		48px 62px var(--cost);
 }
 .chk-line,
@@ -116,13 +116,13 @@
 	.split:not(.open) .ideas-list:not(.ungraded) .dt-head,
 	.split:not(.open) .ideas-list:not(.ungraded) .dt-row {
 		grid-template-columns:
-			66px minmax(170px, 1fr) repeat(var(--checks), var(--check))
+			var(--standing) minmax(170px, 1fr) repeat(var(--checks), var(--check))
 			48px 62px;
 	}
 	.split:not(.open) .ideas-list.words .dt-head,
 	.split:not(.open) .ideas-list.words .dt-row {
 		grid-template-columns:
-			66px minmax(170px, 1fr) repeat(var(--checks), var(--check))
+			var(--standing) minmax(170px, 1fr) repeat(var(--checks), var(--check))
 			minmax(150px, 220px) 62px;
 	}
 }
@@ -134,7 +134,7 @@
 	.ideas-list:not(.ungraded, .words) .dt-head,
 	.ideas-list:not(.ungraded, .words) .dt-row {
 		grid-template-columns:
-			66px minmax(160px, 1fr) repeat(var(--checks), var(--check))
+			var(--standing) minmax(160px, 1fr) repeat(var(--checks), var(--check))
 			48px 62px;
 	}
 }
@@ -149,7 +149,7 @@
 	.ideas-list.words .dt-head,
 	.ideas-list.words .dt-row {
 		--check: 104px;
-		grid-template-columns: 64px minmax(120px, 1fr) repeat(
+		grid-template-columns: var(--standing) minmax(120px, 1fr) repeat(
 				var(--checks),
 				var(--check)
 			);
@@ -157,10 +157,55 @@
 	}
 	.ideas-list.ungraded .dt-head,
 	.ideas-list.ungraded .dt-row {
-		grid-template-columns: 64px minmax(120px, 1.2fr) minmax(130px, 1fr) 46px;
+		grid-template-columns: var(--standing) minmax(120px, 1.2fr) minmax(
+				130px,
+				1fr
+			) 46px;
 	}
 	.ideas-list.ungraded .col-len {
 		display: block;
+	}
+}
+@container list (max-width: 560px) {
+	.ideas-list .chk-from,
+	.ideas-list .idea-row.original .idea-title em {
+		display: none;
+	}
+	.ideas-list .dt-head,
+	.ideas-list .dt-row,
+	.ideas-list.words .dt-head,
+	.ideas-list.words .dt-row {
+		--check: var(--figure);
+		grid-template-columns: var(--standing) minmax(96px, 1fr) repeat(
+				var(--checks),
+				var(--check)
+			);
+	}
+	.ideas-list .dt-head .sorth {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
+/* four checks and more: the idea's own figures, the original's in the pane, before a row would run over */
+@container list (max-width: 1250px) {
+	.split .ideas-list.many .chk-line {
+		display: none;
+	}
+	.split .ideas-list.many .dt-head,
+	.split .ideas-list.many .dt-row {
+		--check: minmax(58px, 106px);
+	}
+}
+@container list (max-width: 1000px) {
+	.ideas-list.many .chk-from {
+		display: none;
+	}
+}
+@container list (max-width: 750px) {
+	.split .ideas-list.many .dt-head,
+	.split .ideas-list.many .dt-row {
+		--check: var(--figure);
 	}
 }
 .sorth {
@@ -500,59 +545,80 @@
 .callsec {
 	border-top: 1px solid var(--line);
 }
+.cs-cols,
 .cs-head {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: var(--cs-cols);
 	align-items: baseline;
-	gap: 2px 20px;
+	column-gap: 16px;
 	width: 100%;
-	padding: 7px 0;
+	padding: 5px 0;
+	white-space: nowrap;
+}
+.cs-cols {
+	position: sticky;
+	top: 44px;
+	z-index: 2;
+	background: var(--card);
+	color: var(--faint);
+	font: var(--t2) / 18px var(--sans);
+}
+.cs-cols > span,
+.cs-head > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.cs-head {
 	border: 0;
 	background: none;
 	color: var(--ink);
 	font: var(--t3) / 20px var(--sans);
 	text-align: left;
-	white-space: nowrap;
 	cursor: pointer;
 }
-.cs-caret {
-	width: 8px;
-	margin-right: -12px;
+.cs-head:hover {
+	background: var(--hov);
+}
+.cs-cols > span:first-child + span,
+.cs-head .cs-name {
+	margin-left: -8px;
+}
+.cs-cols .r,
+.cs-head .r {
+	text-align: right;
+}
+.cs-head .cs-caret {
 	color: var(--faint);
 	font-size: var(--t1);
+	text-overflow: clip;
 }
-.cs-name {
-	flex: 1 1 130px;
+.cs-head .cs-name {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	font: 500 var(--t2) var(--mono);
+}
+.cs-name > span {
+	flex: none;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.cs-name small {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font: 500 var(--t2) var(--mono);
-}
-.cs-name small {
-	margin-left: 6px;
 	font: var(--t2) var(--sans);
 	color: var(--faint);
 }
-.cs-check {
-	display: inline-flex;
-	align-items: baseline;
-	gap: 7px;
-}
-.cs-check > small,
-.cs-tries {
+.cs-name > .lost-said {
+	flex: none;
+	color: var(--err);
 	font: var(--t2) var(--sans);
-	color: var(--faint);
 }
-@container side (max-width: 760px) {
-	.cs-name {
-		flex-basis: 60%;
-	}
-	.cs-tries {
-		order: 1;
-	}
-	.cs-check {
-		order: 2;
-	}
+.calltable > .cost-rest {
+	margin: 6px 0 0 16px;
 }
 .cs-body {
 	padding: 2px 0 14px;
@@ -579,10 +645,11 @@
 }
 .reply > button {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 0 12px;
+	gap: 12px;
 	width: 100%;
 	padding: 5px 10px 0;
+	white-space: nowrap;
+	overflow: hidden;
 	border: 0;
 	background: none;
 	color: var(--mute);
@@ -592,6 +659,30 @@
 }
 .reply > button:hover {
 	color: var(--ink);
+}
+.rp-marks {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.rp-marks > span + span {
+	margin-left: 10px;
+}
+/* one line a reply: what is also in the totals goes first */
+.replies {
+	margin-top: 8px;
+	container-type: inline-size;
+	container-name: replies;
+}
+@container replies (max-width: 440px) {
+	.rp-cost {
+		display: none;
+	}
+}
+@container replies (max-width: 360px) {
+	.rp-took {
+		display: none;
+	}
 }
 .reply .g-pass {
 	color: var(--ok);
@@ -718,16 +809,6 @@
 .ideas-list {
 	padding-bottom: 0;
 }
-/* beside the ideas the pane gives them the larger part: their figures and their names are what is read across */
-.experiments-tool .split.open {
-	grid-template-columns: minmax(0, 1fr) minmax(390px, 38%);
-}
-@container splitbox (max-width: 1000px) {
-	.experiments-tool .split.open {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
 .asks {
 	margin: 4px 0 8px;
 }

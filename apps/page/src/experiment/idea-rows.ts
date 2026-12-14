@@ -218,6 +218,12 @@ export interface ExperimentRows {
 	lastAt?: string;
 }
 
+/** When the newest round of a call's tries started: a reply that comes in moves nothing. */
+const startedAt = (lane: CallLane): string =>
+	lane.own.reduce((at, round) => (round.at > at ? round.at : at), "");
+const newestFirst = (a: CallLane, b: CallLane): number =>
+	startedAt(b).localeCompare(startedAt(a));
+
 const RANK: Record<string, number> = {
 	"your call": 0,
 	"to confirm": 1,
@@ -307,7 +313,7 @@ export function experimentRowsOf(
 				idea.cases[0]?.variant ?? "",
 				idea.cases
 					.map((each) => laneOf(each.lab, each.variant, each.rounds))
-					.sort((a, b) => a.name.localeCompare(b.name)),
+					.sort(newestFirst),
 				idea.cases.flatMap((each) => each.rounds),
 				idea,
 			),
@@ -320,9 +326,11 @@ export function experimentRowsOf(
 		? {
 				...rowOf(
 					sentAsIs[0]?.lab ?? "",
-					sentAsIs.map((call) =>
-						laneOf(call.lab, call.lab, originalRounds.get(call.lab) ?? []),
-					),
+					sentAsIs
+						.map((call) =>
+							laneOf(call.lab, call.lab, originalRounds.get(call.lab) ?? []),
+						)
+						.sort(newestFirst),
 					sentAsIs.flatMap((call) => originalRounds.get(call.lab) ?? []),
 				),
 				verdict: speakingOriginal(originals),

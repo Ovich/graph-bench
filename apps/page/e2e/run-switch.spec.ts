@@ -358,7 +358,6 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 			"aria-selected",
 			"true",
 		);
-		await expect(page.getByTestId("follow-state")).toHaveText("following");
 		await expect(page.getByTestId("graph-name")).toHaveText(GRAPH);
 		expect(await hashPlace()).toEqual({
 			address: { graphId: GRAPH },

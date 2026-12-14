@@ -32,7 +32,7 @@ export interface FollowedRun {
 	name: string;
 	threadId: string;
 	runId: string;
-	/** The bench's own run: its Activity rows are acts the page follows (D28). */
+	/** The bench's own run: its Activity rows are the agent's acts (D28). */
 	byBench: boolean;
 	/** run-node#1247: the node a `run --node` started at. */
 	startedAtNode?: string;

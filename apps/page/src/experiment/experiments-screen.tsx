@@ -436,6 +436,7 @@ function OpenedExperiment(
 					onOpen={(row) => open(row)}
 					pane={{
 						label: "the idea opened",
+						start: 60,
 						title: (row) => (
 							<>
 								<span>{row.title}</span>

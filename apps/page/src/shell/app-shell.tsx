@@ -4,7 +4,9 @@ import {
 	isExperimentsMarked,
 	isLabPlace,
 	type LabPlace,
+	newestActOf,
 	type PageAddress,
+	placeOf,
 	usePageAttention,
 } from "../attention";
 import {
@@ -22,6 +24,7 @@ import {
 	type StateOpened,
 	stateKeyOf,
 } from "../lib/kept";
+import { useBeat } from "../lib/pulse";
 import { NotRecordingBanner } from "../recording";
 import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
@@ -59,7 +62,7 @@ export function AppShell() {
 		const key = keyInAddress();
 		return key === undefined ? undefined : historyPlaceOfKey(key);
 	});
-	const { page, rows, show, restore } = usePageAttention(
+	const { page, rows, show } = usePageAttention(
 		liveSeq,
 		landingGraph,
 		placeAtLoad?.address,
@@ -112,6 +115,10 @@ export function AppShell() {
 	};
 	const projectName = lastState?.project.name ?? "";
 	const opened = useOpenedPlace();
+	// where the agent is, and a ring each time the records change: an act, or a reply come in for a send under way
+	const newestAct = newestActOf(rows);
+	const agentAt = newestAct && placeOf(newestAct);
+	const beat = useBeat(liveSeq);
 	// Back and Forward move through the person's moves (D36).
 	useBrowserHistory<HistoryPlace>(
 		historyPlaceOf(page.shown, tool),
@@ -121,7 +128,7 @@ export function AppShell() {
 			if (place.address) {
 				if (!isLabPlace(place.address) && place.tool)
 					shown.keepTool(place.address.graphId);
-				restore(place.address);
+				show(place.address);
 			}
 			if (place.tool) setTool(place.tool);
 		},
@@ -193,6 +200,8 @@ export function AppShell() {
 				shownGraph={graphPlace?.graphId}
 				onShow={(graphId) => show({ graphId })}
 				onGraphs={opened.openGraphs}
+				agentAt={agentAt}
+				beat={beat}
 			/>
 			{graphPlace && (
 				<RunHeader
@@ -305,7 +314,9 @@ export function AppShell() {
 			<ActivityPanel
 				rows={rows}
 				newSeen={page.newSeen}
-				onOpenExperiment={(experiment) => openPick({ experiment })}
+				onGo={goTo}
+				beat={beat}
+				stopped={disconnected}
 				address={
 					opened.place === "address" ? (
 						<AddressField
@@ -343,7 +354,7 @@ function firstPlaceOf(list: ExperimentList): LabPlace {
 		: { lab: list.labsOutside[0] ?? "" };
 }
 
-/** The Experiments screen's place; the round the person opened shows until the next act moves the page (v2-F11). */
+/** The Experiments screen's place; with the round the person opened (v2-F11). */
 function labPlaceShown(shown: PageAddress | undefined): LabPlace | undefined {
 	return shown && isLabPlace(shown) ? shown : undefined;
 }

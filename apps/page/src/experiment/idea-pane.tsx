@@ -9,12 +9,13 @@ import type {
 	LabDetail,
 	LabTry,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { asRead, MarkedText, RoundContext, TextDiff } from "../lab";
 import { countOf, dollarsOf, tokensOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
 import { localTimeOf } from "../lib/local-time";
 import { useReadJson } from "../lib/use-read-json";
+import { type CallColumns, CallsTable, LostOf } from "./calls-table";
 import { useChanges, type VariantChange } from "./changes";
 import { PROPOSAL_WORDS } from "./experiment-words";
 import {
@@ -35,7 +36,6 @@ import {
 	tokensOutOf,
 	triesOf,
 } from "./idea-rows";
-import { useRoundsVersions } from "./labs";
 import { CheckFigures, markWords, ratioWords } from "./marks";
 
 export function IdeaPane(props: {
@@ -59,7 +59,14 @@ export function IdeaPane(props: {
 		),
 	];
 	const [whole, setWhole] = useState(false);
-	const versions = useRoundsVersions(experiment.calls);
+	const { first } = props;
+	const asked = useMemo(
+		() =>
+			first.kind === "newest"
+				? undefined
+				: (lane: CallLane) => countFirst(lane.own, first) > 0,
+		[first],
+	);
 	// the records say by themselves that each call got the same edit: one is then read for all
 	const edits = new Set(row.lanes.map((lane) => lane.own[0]?.edit));
 	const oneEdit = edits.size === 1 && !edits.has(undefined);
@@ -87,12 +94,6 @@ export function IdeaPane(props: {
 					</h4>
 					<Change change={one} />
 				</section>
-			)}
-			{!idea && (
-				<p className="f">
-					The prompt as it was recorded, sent again without a change. Each idea
-					is compared with it on the idea's own calls.
-				</p>
 			)}
 			{reads.length > 0 && (
 				<fieldset className="first" data-component="reply-mode">
@@ -125,25 +126,26 @@ export function IdeaPane(props: {
 				first={props.first}
 				onFirst={props.onFirst}
 			/>
-			{row.lanes.map((lane, index) => (
-				<CallSection
-					key={lane.variant}
-					lane={lane}
-					idea={idea}
-					checks={props.checks}
-					change={alike ? undefined : changes[index]}
-					open={
-						row.lanes.length <= 3 ||
-						(props.first.kind !== "newest" &&
-							countFirst(lane.own, props.first) > 0)
-					}
-					first={props.first}
-					find={props.find}
-					reads={whole ? [] : reads}
-					version={versions.get(lane.lab) ?? ""}
-					onOpenCall={props.onOpenCall}
-				/>
-			))}
+			<CallsTable
+				lanes={row.lanes}
+				checks={props.checks}
+				compared={idea !== undefined}
+				asked={asked}
+			>
+				{(lane, line) => (
+					<CallSection
+						key={lane.variant}
+						{...line}
+						lane={lane}
+						idea={idea}
+						change={alike ? undefined : read.get(lane.variant)}
+						first={props.first}
+						find={props.find}
+						reads={whole ? [] : reads}
+						onOpenCall={props.onOpenCall}
+					/>
+				)}
+			</CallsTable>
 			{idea && <Peers experiment={experiment} idea={idea} />}
 		</div>
 	);
@@ -294,21 +296,24 @@ function Change(props: { change: VariantChange }) {
 
 function CallSection(props: {
 	lane: CallLane;
+	name: string;
 	idea?: ExperimentIdea;
-	checks: string[];
+	columns: CallColumns;
 	change?: VariantChange;
 	open: boolean;
+	onToggle: () => void;
 	first: RepliesFirst;
 	find: string;
 	/** The paths to show of each reply; none, the whole. */
 	reads: string[];
-	/** The lab's rounds as they stand: its context is read again when they change. */
-	version: string;
 	onOpenCall: (address: string) => void;
 }) {
-	const { lane, idea } = props;
-	const [chosen, setChosen] = useState<boolean>();
-	const open = chosen ?? props.open;
+	const { lane, idea, open, columns } = props;
+	// its lab's rounds as they stand: the lab and its context are read again when one was sent, answered or graded
+	const version = useMemo(
+		() => (open ? JSON.stringify([lane.own, lane.original]) : ""),
+		[open, lane],
+	);
 	const words = areOneWord([...lane.own, ...lane.original]);
 	const median = medianOf(tokensOutOf(lane.own));
 	const from = medianOf(tokensOutOf(lane.original));
@@ -316,7 +321,7 @@ function CallSection(props: {
 	// the one place a lab is read: an open call's, and again only when its own rounds changed
 	const reading = useReadJson<LabDetail>(
 		open ? `/api/labs/${encodeURIComponent(lane.lab)}` : undefined,
-		props.version,
+		version,
 	);
 	const lab = reading && "value" in reading ? reading.value : undefined;
 	const asks = (lab?.rounds ?? [])
@@ -327,54 +332,66 @@ function CallSection(props: {
 			className={open ? "callsec open" : "callsec"}
 			data-testid="idea-call"
 			data-component="experiment-call"
+			data-variant={lane.variant}
 		>
 			<button
 				type="button"
 				className="cs-head"
 				aria-expanded={open}
-				onClick={() => setChosen(!open)}
+				onClick={props.onToggle}
 			>
 				<span className="cs-caret" aria-hidden="true">
 					{open ? "▾" : "▸"}
 				</span>
-				<span className="cs-name">
-					{lane.name} <small>{lane.lab}</small>
+				<span
+					className="cs-name"
+					title={lane.address ? `${lane.name} · ${lane.lab}` : lane.lab}
+				>
+					{lane.address ? (
+						<>
+							<span>{lane.name}</span> <small>{lane.lab}</small>
+						</>
+					) : (
+						<span>{props.name}</span>
+					)}
+					<LostOf lane={lane} />
 				</span>
-				{props.checks.map((check) => (
-					<span className="cs-check" key={check}>
-						<small>{check}</small>
-						<CheckFigures
-							check={check}
-							count={lane.counts.get(check)}
-							original={idea ? lane.originalCounts.get(check) : undefined}
-						/>
+				{columns.checks.map((check) => (
+					<span key={check.name}>
+						{lane.counts.get(check.name)?.[1] ? (
+							<CheckFigures
+								check={check.name}
+								count={lane.counts.get(check.name)}
+								original={
+									check.from ? lane.originalCounts.get(check.name) : undefined
+								}
+							/>
+						) : null}
 					</span>
 				))}
-				{!words && median !== undefined && (
-					<span className="cs-check">
-						<small>tokens</small>
-						<span className="chk-fig">
-							<span>
+				{columns.tokens && (
+					<span className="chk-fig">
+						{!words && median !== undefined && (
+							<>
 								<b>{tokensOf(Math.round(median))}</b>
-							</span>
-							{idea && from !== undefined && (
-								<small>
-									from {tokensOf(Math.round(from))},{" "}
-									{ratioWords(medianOf(lengthsAgainstOriginal([lane])))}
-								</small>
-							)}
-						</span>
+								{idea && from !== undefined && (
+									<small>
+										{columns.tokens.from &&
+											`from ${tokensOf(Math.round(from))}, `}
+										{ratioWords(medianOf(lengthsAgainstOriginal([lane])))}
+									</small>
+								)}
+							</>
+						)}
 					</span>
 				)}
-				<span className="cs-tries">
-					{countOf(
-						lane.own
+				{columns.tries && (
+					<span className="r">
+						{lane.own
 							.filter((round) => round.kind === "try")
-							.reduce((sum, round) => sum + round.tryCount, 0),
-						"try",
-						"tries",
-					)}
-				</span>
+							.reduce((sum, round) => sum + round.tryCount, 0)}
+					</span>
+				)}
 			</button>
 			{open && (
 				<div className="cs-body">
@@ -444,7 +461,7 @@ function CallSection(props: {
 						<RoundContext
 							lab={{ name: lane.lab }}
 							variant={lane.variant}
-							version={props.version}
+							version={version}
 						/>
 					</div>
 				</div>
@@ -516,10 +533,20 @@ function Replies(props: {
 }) {
 	const [whole, setWhole] = useState(false);
 	const ordered = inOrder(props.tries, props.first);
+	// the replies there as the call was opened stay drawn as newer ones come
+	const [oldest] = useState(ordered[REPLIES_FIRST - 1]?.n);
 	const held = props.find.trim()
 		? ordered.filter((each) => foundIn(each.reply ?? "", props.find).length > 0)
 		: ordered;
-	const shown = whole ? held : held.slice(0, REPLIES_FIRST);
+	const shown = whole
+		? held
+		: held.filter(
+				(each, at) =>
+					at < REPLIES_FIRST ||
+					(props.first.kind === "newest" &&
+						oldest !== undefined &&
+						each.n >= oldest),
+			);
 	return (
 		<section className="replies">
 			{props.title && (
@@ -565,6 +592,10 @@ function Reply(props: {
 	wanted: boolean;
 }) {
 	const { tryShown: each } = props;
+	// what did not pass first: it is what is left where the line is short
+	const marks = [...(each.grades ?? [])].sort(
+		(a, b) => Number(a.pass) - Number(b.pass),
+	);
 	const [chosen, setChosen] = useState<boolean>();
 	const open = chosen ?? props.wanted;
 	const text =
@@ -593,17 +624,29 @@ function Reply(props: {
 							? "no reply"
 							: `${tokensOf(each.usage?.output)} tokens`}
 				</span>
-				{each.tookMs !== undefined && <span>{clockWords(each.tookMs)}</span>}
-				{each.cost !== null && <span>{dollarsOf(each.cost)}</span>}
-				{each.grades?.map((grade) => (
+				{each.tookMs !== undefined && (
+					<span className="rp-took">{clockWords(each.tookMs)}</span>
+				)}
+				{each.cost !== null && (
+					<span className="rp-cost">{dollarsOf(each.cost)}</span>
+				)}
+				{marks.length > 0 && (
 					<span
-						key={`${grade.by}:${grade.check}`}
-						className={grade.pass ? "g-pass" : "g-not"}
-						title={`by ${grade.by}`}
+						className="rp-marks"
+						title={marks
+							.map((grade) => `${markWords(grade)} by ${grade.by}`)
+							.join(", ")}
 					>
-						{markWords(grade)}
+						{marks.map((grade) => (
+							<span
+								key={`${grade.by}:${grade.check}`}
+								className={grade.pass ? "g-pass" : "g-not"}
+							>
+								{markWords(grade)}
+							</span>
+						))}
 					</span>
-				))}
+				)}
 			</button>
 			<pre>
 				<MarkedText

@@ -1,4 +1,4 @@
-// The page's attention (see-graph#D4, #D28): new Activity rows through `Attention`; the page always follows.
+// The page's attention (see-graph#D4, #D28): new Activity rows through `Attention`; the place is the person's.
 import type { ActivityRow } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { Attention, type PageAddress, type PageState } from "./page-attention";
@@ -24,8 +24,6 @@ interface PageAttention {
 	page: PageState;
 	rows: ActivityRow[];
 	show: (address: PageAddress) => void;
-	/** Back or Forward: the address restored (call-labs D36). */
-	restore: (address: PageAddress) => void;
 }
 
 async function rowsAfter(since: number): Promise<ActivityRow[]> {
@@ -44,7 +42,7 @@ async function rowsAfter(since: number): Promise<ActivityRow[]> {
 
 /**
  * `addressAtLoad`: the place the URL's hash names as the page loads (a reload). The page opens there, never on the
- * newest act over the hash; the first new act moves it (experience-fixes#D16, v2-F14).
+ * newest act over the hash (experience-fixes#D16, v2-F14).
  */
 export function usePageAttention(
 	liveSeq: number,
@@ -54,7 +52,7 @@ export function usePageAttention(
 	const [page, setPage] = useState<PageState>(() => {
 		const opened: PageState = { marks: {}, newSeen: storedNewSeen() };
 		if (!addressAtLoad) return opened;
-		return Attention.apply(opened, { goTo: addressAtLoad });
+		return Attention.show(opened, addressAtLoad);
 	});
 	const [rows, setRows] = useState<ActivityRow[]>([]);
 	const readUpTo = useRef<number | null>(null);
@@ -63,9 +61,7 @@ export function usePageAttention(
 
 	useEffect(() => {
 		if (caughtUp && page.shown === undefined && landingGraph)
-			setPage((current) =>
-				Attention.apply(current, { goTo: { graphId: landingGraph } }),
-			);
+			setPage((current) => Attention.show(current, { graphId: landingGraph }));
 	}, [caughtUp, landingGraph, page.shown]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the rows after the last one read (see-graph#D25).
@@ -100,8 +96,6 @@ export function usePageAttention(
 	}, [page.newSeen]);
 
 	const show = (address: PageAddress) =>
-		setPage((state) => Attention.apply(state, { goTo: address }));
-	const restore = (address: PageAddress) =>
-		setPage((state) => Attention.apply(state, { goTo: address }));
-	return { page, rows, show, restore };
+		setPage((state) => Attention.show(state, address));
+	return { page, rows, show };
 }
