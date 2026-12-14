@@ -2,8 +2,9 @@
 // docked beside or under the list for the row opened. A page says what its rows are and what the pane shows; the keys
 // (`/`, arrows, `j` `k`, Enter, Esc, `c`, `y`), the docking and the way back to the row are here.
 import type { ReactNode } from "react";
+import { SideBySide } from "../side-by-side";
 import { DevRow, DevTool, matchesFilter } from "./dev-tool";
-import { InspectorHead, Split } from "./pane";
+import { InspectorHead } from "./pane";
 
 export { DevRow as ToolRow, matchesFilter };
 
@@ -23,6 +24,8 @@ export function ToolPage<Item>(props: {
 	onOpen: (item: Item | undefined) => void;
 	pane: {
 		label: string;
+		/** Its part of the width, in percent, where it is not the usual one. */
+		share?: number;
 		title: (item: Item) => ReactNode;
 		body: (item: Item, filter: string) => ReactNode;
 	};
@@ -49,11 +52,12 @@ export function ToolPage<Item>(props: {
 					return next ? () => onOpen(next) : undefined;
 				};
 				return (
-					<Split
+					<SideBySide
+						share={pane.share}
 						label={pane.label}
 						onClose={() => onOpen(undefined)}
-						inspectorKey={openedKey}
-						inspector={
+						sideKey={openedKey}
+						side={
 							opened && (
 								<>
 									<InspectorHead
@@ -68,7 +72,7 @@ export function ToolPage<Item>(props: {
 						}
 					>
 						{props.children(shown, filter)}
-					</Split>
+					</SideBySide>
 				);
 			}}
 		</DevTool>

@@ -809,16 +809,6 @@
 .ideas-list {
 	padding-bottom: 0;
 }
-/* beside the ideas the pane gives them the larger part: their figures and their names are what is read across */
-.experiments-tool .split.open {
-	grid-template-columns: minmax(0, 1fr) minmax(390px, 38%);
-}
-@container splitbox (max-width: 1000px) {
-	.experiments-tool .split.open {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
 .asks {
 	margin: 4px 0 8px;
 }
