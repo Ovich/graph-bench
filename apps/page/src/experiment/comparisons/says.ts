@@ -50,7 +50,8 @@ export const SAYS = {
 	rubric: "The rubric these grades are given by; press to read it.",
 	range:
 		"The dot is the difference in points; the bar is where it may lie. A bar that crosses 0 is grey: there may be no difference.",
-	lookMark: "One judge, one pair a case: enough to lean one way or neither, never a result.",
+	lookMark:
+		"One judge, one pair a case: enough to lean one way or neither, never a result.",
 	start:
 		"The kept version compared with the original itself, on new answers: how far it is from where it began, measured and not added up.",
 	kept: "Kept by a human: from here on, the next ones are compared with it, so the line starts at 0 again.",
