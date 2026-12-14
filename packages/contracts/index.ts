@@ -1006,12 +1006,16 @@ export interface CallLab {
 }
 
 /** What a lab was opened from (call-labs#D14, #D24): a call, a variant, or nothing (`--new`). */
-export type LabSource =
+export type LabSource = (
 	| { from: "call"; address: string; graphId: string; node: string; n: number }
 	| { from: "variant"; variant: string }
 	| { from: "new" }
 	// from-request#1255: a Messages body captured elsewhere, its file's basename
-	| { from: "request"; file: string };
+	| { from: "request"; file: string }
+) & {
+	/** `--case`: the case it is, when each version has labs of its own; else its own name. */
+	case?: string;
+};
 
 /** One file's change against the variant's parent (call-labs#D14). */
 export interface LabFileChange {
@@ -1265,6 +1269,8 @@ export type ExperimentEventKind =
 	| "continued"
 	| "stop"
 	| "flag"
+	/** What the next versions are compared with was set: its text a version's key, `kept ` before one a keep set. */
+	| "against"
 	| "ended";
 
 /** Who wrote an event or a verdict: the agent, the page (Pause, Continue) or a peer by its name. */

@@ -7,6 +7,16 @@ import type { LabFileChange } from ".";
 export type VersionKey = string;
 export type Side = "a" | "b";
 
+/** What a grade means, the same for every criterion and every rubric: written into each judge's file, shown to the person. */
+export const GRADE_SCALE: readonly (readonly [grade: number, words: string])[] =
+	[
+		[10, "fully met; a demanding reader would change nothing"],
+		[8, "met; one small thing could be better"],
+		[6, "met in the main; several things could be better, none is wrong"],
+		[4, "a clear fault: part of what the criterion asks is missing or wrong"],
+		[2, "not met: wrong, confusing or beside the point"],
+	];
+
 /** A mean over the cases and where it lies, at 95 % unless said. */
 export interface Interval {
 	value: number;
@@ -122,7 +132,7 @@ export interface ExperimentVersion {
 	/** Tries a script passed, per check. */
 	checks: ({ name: string; by: string } & Count)[];
 	opinions: VersionOpinion[];
-	/** A comparison's number, its newest finished one as `a`. */
+	/** A comparison's number: its newest finished one as `a`, a `same` and a `fromStart` left out. */
 	comparison?: number;
 }
 
@@ -184,8 +194,10 @@ export interface ComparedReply {
 	/** As the API gave it, when `--replies` gave the text. */
 	raw?: string;
 	words: number;
-	/** By criterion; absent when no judge read the pair. */
+	/** By criterion, whole numbers; absent when no judge read the pair. */
 	grades?: Record<string, number>;
+	/** Their mean, rounded by the bench to one decimal (6, 7.3): shown as it is. Absent with them. */
+	grade?: number;
 }
 
 /** One pair of a finished comparison. */
