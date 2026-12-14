@@ -24,6 +24,7 @@ import { taggedRates } from "./lab-rates";
 import { labDetail, labList, labsOfCall, variantContext } from "./lab-reads";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor, variantDiffLines } from "./lab-show";
+import { tagShown } from "./tag-show";
 
 export { labLinkedBy } from "./lab-addresses";
 export type { LabContext, LabReadContext } from "./lab-context";
@@ -82,7 +83,7 @@ export const resendVerb: VerbHandler<Records> = async (given, request) => {
 	const typed = request.args[0];
 	const tag = text(request.flags.tag);
 	if (tag !== undefined) {
-		const solo = ["ask", "set", "without", "drop-thinking", "dry"].find(
+		const solo = ["ask", "set", "without", "drop-thinking"].find(
 			(flag) => request.flags[flag] !== undefined,
 		);
 		if (typed || solo || request.inputText !== undefined)
@@ -92,12 +93,12 @@ export const resendVerb: VerbHandler<Records> = async (given, request) => {
 				"--tag resends each lab's current variant as it is",
 				["gbench resend --help"],
 			);
-		return (request.flags.missing ? finishedTagged : sentTagged)(
-			context,
-			tag,
-			numberOf(request.flags.n),
-			text(request.flags.why),
-		);
+		const send = request.flags.missing ? finishedTagged : sentTagged;
+		return send(context, tag, {
+			n: numberOf(request.flags.n),
+			why: text(request.flags.why),
+			dry: request.flags.dry === true,
+		});
 	}
 	if (request.flags.missing)
 		return refused(context, "resend", "--missing finishes a tag: --tag <t>", [
@@ -189,6 +190,7 @@ export const Lab = {
 	ofCall: labsOfCall,
 	/** `rates --tag` (lab-tags#1256). */
 	rates: taggedRates,
+	showTag: tagShown,
 	/** `show v:<variant> --blind` (ideas-and-judge#1265). */
 	blind: blindShown,
 };

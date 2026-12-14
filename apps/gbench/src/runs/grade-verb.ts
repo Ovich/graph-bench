@@ -36,7 +36,7 @@ interface Graded {
 	blindIn?: string;
 }
 
-const GRADER = /^[A-Za-z0-9_.-]+$/;
+const GRADER = /^[A-Za-z0-9_.-]+( [A-Za-z0-9_.-]+)*$/;
 const WHY_MAX = 300;
 const NOT_GRADABLE =
 	"grade a run (<graph_id>/<run>), a call (<graph_id>/<run>/<call>) or a try (v:<variant>/t:<n>)";
@@ -100,7 +100,9 @@ function gradeOne(context: Context, given: Given): Graded | { why: string } {
 		return { why: "why: one line" };
 	if (/[\r\n]/.test(given.why)) return { why: "why: one line, no newline" };
 	if (typeof given.by !== "string" || !GRADER.test(given.by))
-		return { why: "by: the grader's name (letters, digits, _ . -)" };
+		return {
+			why: "by: the grader's name (letters, digits, _ . - and single spaces)",
+		};
 	if (given.source !== undefined && typeof given.source !== "string")
 		return { why: "source: <file@commit>" };
 	const resolved = targetOf(context, given.target);

@@ -29,6 +29,7 @@ export function answersOf(
 		text: string;
 		parsed: unknown;
 		failed: boolean;
+		cost?: number;
 		copied: { words: number; block: string }[];
 		grades: { by: string; ok: boolean; why: string; check?: string }[];
 	}[];
@@ -101,6 +102,7 @@ export function answersOf(
 				text,
 				parsed,
 				failed,
+				cost: each.cost,
 				copied: copiedJson(spans),
 				grades: graded.map(({ by, ok, why, check }) => ({
 					by,

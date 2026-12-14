@@ -175,10 +175,11 @@ export function gate(context: ExperimentContext, send: GatedSend): GateAnswer {
 export function gateAll(
 	context: ExperimentContext,
 	sends: GatedSend[],
+	dry = false,
 ): GateAnswer {
 	let answer: GateAnswer = { go: true };
 	for (const send of sends) {
-		answer = gate(context, send);
+		answer = (dry ? check : gate)(context, send);
 		if (!answer.go) return answer;
 	}
 	const ideas = new Set(

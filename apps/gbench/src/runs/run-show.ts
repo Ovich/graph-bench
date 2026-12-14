@@ -1093,6 +1093,12 @@ const cappedShow: VerbHandler = async (context, request) => {
 	}
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
+	const { out } = request.flags;
+	if (typed?.startsWith("tag:"))
+		return Lab.showTag(context, typed.slice("tag:".length), {
+			maxTokens,
+			...(typeof out === "string" ? { out } : {}),
+		});
 	const clientAnswer = typed
 		? clientFormAnswer(folderRunsOf(context), context, typed, request.flags)
 		: undefined;

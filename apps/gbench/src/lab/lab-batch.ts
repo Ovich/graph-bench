@@ -30,6 +30,7 @@ import {
 	type PreparedSend,
 	prepared,
 	requiredMissingIn,
+	type SendOptions,
 	sentAnswer,
 } from "./lab-sending";
 import { estimateOf, type RoundOutcome } from "./lab-tries";
@@ -401,9 +402,10 @@ function agreedOrRefused(
 	tag: string,
 	labs: Priced[],
 	why: string | undefined,
+	dry = false,
 ): Agreed | VerbAnswer {
 	const keyMissing = benchKeyMissing(context.send);
-	if (keyMissing) {
+	if (keyMissing && !dry) {
 		const { why, next } = keyRefusal(keyMissing, context);
 		return refused(context, "resend", why, next);
 	}
@@ -412,6 +414,7 @@ function agreedOrRefused(
 		labs.map((each) =>
 			gatedSendOf(context, each.lab, each.plan, each.tries, why),
 		),
+		dry,
 	);
 	if (!gated.go) return gateRefusal(context, `tag:${tag}`, gated);
 	const estimate = estimateOfAll(context, labs);
@@ -510,29 +513,56 @@ function tagAnswer(
 	);
 }
 
+/** `--dry`: what would be sent and at what price, or why not; nothing written, no stop recorded. */
+function drySaid(
+	context: LabContext,
+	tag: string,
+	labs: Priced[],
+	why: string | undefined,
+): VerbAnswer {
+	const agreed = agreedOrRefused(context, tag, labs, why, true);
+	const sendable = !("exit" in agreed);
+	const tries = labs.reduce((sum, each) => sum + each.tries, 0);
+	return tagAnswer(context, tag, {
+		head: [
+			`would send ${tries} tries on ${plural(labs.length, "lab")}${sendable ? `, ${agreed.words}` : ""}`,
+		],
+		...(sendable ? { agreed } : {}),
+		rows: [],
+		lines: sendable
+			? ["dry: nothing sent, no cost"]
+			: [`would be refused: ${agreed.text.split("\n")[0]}`],
+		next: sendable ? [] : agreed.next,
+		exit: EXIT.done,
+		data: { dry: true, sendable, tries },
+	});
+}
+
 const stillLine = (toGo: number, of: number): string =>
 	`still sending: ${toGo} of ${of} labs to go`;
+
+type TagOptions = Pick<SendOptions, "n" | "why" | "dry">;
 
 /** The tries and the tagged labs a send of a tag is for, or its refusal. */
 function askedOf(
 	context: LabContext,
 	tag: string,
-	given: number | undefined,
+	{ n }: TagOptions,
 ): { n: number; labs: LabRecord[] } | VerbAnswer {
-	const nRefused = nRefusal(context, `--tag ${tag}`, given);
+	const nRefused = nRefusal(context, `--tag ${tag}`, n);
 	if (nRefused) return nRefused;
 	const labs = taggedLabs(context, tag, "resend");
-	return Array.isArray(labs) ? { n: given ?? TRIES_DEFAULT, labs } : labs;
+	return Array.isArray(labs) ? { n: n ?? TRIES_DEFAULT, labs } : labs;
 }
 
 /** `gbench resend --tag <t> [--n N] [--why '…']`: a new round on every lab; the why is recorded on a variant never sent before. */
 export async function sentTagged(
 	context: LabContext,
 	tag: string,
-	given: number | undefined,
-	why: string | undefined,
+	options: TagOptions,
 ): Promise<VerbAnswer> {
-	const asked = askedOf(context, tag, given);
+	const { why, dry } = options;
+	const asked = askedOf(context, tag, options);
 	if ("exit" in asked) return asked;
 	const { n, labs } = asked;
 	const { batches } = memoryOf(context.records);
@@ -547,6 +577,7 @@ export async function sentTagged(
 	const sends = planned.flatMap(({ lab, plan }): Priced[] =>
 		typeof plan === "string" ? [] : [{ ...plan, lab, tries: n }],
 	);
+	if (dry) return drySaid(context, tag, sends, why);
 	const agreed = agreedOrRefused(context, tag, sends, why);
 	if ("exit" in agreed) return agreed;
 	const heldBefore = labs.map((lab) => answersOf(context, lab).count);
@@ -597,10 +628,10 @@ export async function sentTagged(
 export async function finishedTagged(
 	context: LabContext,
 	tag: string,
-	given: number | undefined,
-	why: string | undefined,
+	options: TagOptions,
 ): Promise<VerbAnswer> {
-	const asked = askedOf(context, tag, given);
+	const { why, dry } = options;
+	const asked = askedOf(context, tag, options);
 	if ("exit" in asked) return asked;
 	const { n, labs } = asked;
 	const { records } = context;
@@ -609,7 +640,6 @@ export async function finishedTagged(
 	const isPast = async (work: Promise<unknown>) =>
 		(await Promise.race([work, bound])) === "bound";
 	const untold: Untold = kept.get(tag) ?? { rows: new Map(), lines: [] };
-	kept.delete(tag);
 	const isLeftOut = (row: Row | undefined) =>
 		row?.why === `not sent: ${untold.stop?.why}`;
 	/** The labs to send: those that lack answers, a failed one only once its failure is told. */
@@ -628,6 +658,8 @@ export async function finishedTagged(
 		});
 	const isInFlight = () =>
 		labs.some((lab) => roomOf(records).inFlight(currentVariantOf(lab)) > 0);
+	if (dry) return drySaid(context, tag, lacking(), why);
+	kept.delete(tag);
 	let agreed: Agreed | undefined;
 	let own: Batch | undefined;
 	let waited = false;
