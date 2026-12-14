@@ -636,7 +636,7 @@ export function listed(context: ExperimentVerbContext): VerbAnswer {
 	);
 }
 
-/** `--against v:<variant>|original` (the compare spec §1): what the next versions are compared with, until a keep. */
+/** `--baseline v:<variant>|original` (the compare spec §1): what the next versions are compared with, until a keep. */
 export function setAgainst(
 	context: ExperimentVerbContext,
 	typed: string,
@@ -648,7 +648,7 @@ export function setAgainst(
 		return refused(
 			context,
 			"experiment",
-			`--against takes a version of exp:${experiment.id}, v12 or v:<variant>, or original: not ${typed}`,
+			`--baseline takes a version of exp:${experiment.id}, v12 or v:<variant>, or original: not ${typed}`,
 			["gbench show '@exp'"],
 		);
 	context.records.experimentEvents.add({
@@ -661,7 +661,7 @@ export function setAgainst(
 		...experimentAnswer(
 			context,
 			experiment.id,
-			`the one to beat is now ${version.label}: the next versions are compared with it`,
+			`the baseline is now ${version.label}: the next versions are compared with it`,
 			["gbench show '@exp'"],
 		),
 		acted: true,

@@ -137,8 +137,8 @@ test("a version's number: by the order they were first sent, kept when one is se
 	// the oldest sent again, on another case: nothing moves
 	await send("a", "shorter", 50);
 	expect(numbers()).toEqual(first);
-	expect((await bench.experimentVerb({ against: "v2" })).text).toContain(
-		'the one to beat is now v2 "kinder"',
+	expect((await bench.experimentVerb({ baseline: "v2" })).text).toContain(
+		'the baseline is now v2 "kinder"',
 	);
 	// a lab whose versions are gone takes their numbers with it; the next version never takes one of theirs
 	const { Database } = await import("bun:sqlite");

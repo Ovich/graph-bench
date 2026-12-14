@@ -135,7 +135,7 @@ function versionLines(
 		);
 		const isReference = version.key === read.reference.version;
 		const parts = [
-			`${isReference ? "the one to beat: " : ""}${labelOf(version)}`,
+			`${isReference ? "baseline: " : ""}${labelOf(version)}`,
 			isReference
 				? read.fromStart
 					? `from the original: ${foundOf(read.fromStart)} (compare:${read.fromStart})`

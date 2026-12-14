@@ -102,7 +102,7 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 			...(line.includes("original") ? { version: "original" } : {}),
 		});
 	const full = await found(bench, ["v1"], holds("shorter"));
-	expect(full.text).toContain("against the one to beat, the original: better");
+	expect(full.text).toContain("against the baseline, the original: better");
 	expect(shared(readBy(bench, 1), readBy(bench, 2))).toEqual([]);
 });
 

@@ -87,7 +87,7 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 		'the answers of v1 "shorter" are those that chose it (compare:1)',
 	);
 	expect(lucky.text).toContain("2 versions compared; about 1 in 40");
-	// another one to beat does not lift it
+	// another baseline does not lift it
 	await bench.experimentVerb({ against: "original" });
 	await found(bench, ["v2"], holds("kinder"));
 	const early = await keep(bench, "v2");
@@ -234,7 +234,7 @@ test("a keep that waits for the human counts as one: the next waits, the luck is
 	expect(ended.text).toContain('v2 "kinder" is kept for now.');
 });
 
-test("a keep rests on the one to beat alone, and says against whom; what the human kept only the human drops", async () => {
+test("a keep rests on the baseline alone, and says against whom; what the human kept only the human drops", async () => {
 	const { bench, send } = await comparedBench(8);
 	benches.push(bench);
 	await send("good");
@@ -246,7 +246,7 @@ test("a keep rests on the one to beat alone, and says against whom; what the hum
 	expect(lost.text).toContain("compare:1 against the original, worse");
 	await found(bench, ["v2"], holds("awful"), { pairs: "1" });
 	expect((await keep(bench, "v2")).text).toContain(
-		"it was compared, but not with the one to beat, the original",
+		"it was compared, but not with the baseline, the original",
 	);
 	await keep(bench, "v1", "I like it");
 	const drop = await bench.decide(["v1", "drop", "superseded"]);
@@ -339,7 +339,7 @@ test("a version against itself never answers with another's files; another rule 
 
 // ── the third look: what was left ────────────────────────────────────────
 
-test("another one to beat does not hide a loss to the start: only the human keeps, and the loss stands beside", async () => {
+test("another baseline does not hide a loss to the start: only the human keeps, and the loss stands beside", async () => {
 	const { bench, send } = await comparedBench(8);
 	benches.push(bench);
 	await send("good");

@@ -222,7 +222,7 @@ test("--against names the reference, original goes back, a drop of a kept versio
 	await compared(bench, ["v:c0x-2"], { pairs: "2" });
 	await bench.decide(["v:c0x-2", "go-on", "x"]);
 	expect(referenceIn(bench).by).toBe("start");
-	await bench.experimentVerb({ against: "v:c1x-2" });
+	await bench.experimentVerb({ baseline: "v:c1x-2" });
 	expect(referenceIn(bench)).toMatchObject({
 		version: "why:shorter",
 		by: "against",
@@ -233,7 +233,7 @@ test("--against names the reference, original goes back, a drop of a kept versio
 		version: "original",
 		by: "against",
 	});
-	expect((await bench.experimentVerb({ against: "v:nobody" })).exit).toBe(
+	expect((await bench.experimentVerb({ baseline: "v:nobody" })).exit).toBe(
 		EXIT.refused,
 	);
 	await Bun.sleep(5);
