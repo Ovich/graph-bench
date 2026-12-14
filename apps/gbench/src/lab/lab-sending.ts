@@ -14,6 +14,7 @@ import { usageOfCall } from "../cost";
 import { Experiment, type GateAnswer, type GatedSend } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { answerText } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
@@ -64,7 +65,7 @@ import {
 	writeIndex,
 } from "./lab-folder";
 import { foundCall } from "./lab-opening";
-import { type RoundOutcome, sentRound } from "./lab-tries";
+import { estimateOf, type RoundOutcome, sentRound } from "./lab-tries";
 import { misnamedLines } from "./misnamed-labs";
 import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
 import { dollarsInFlight, roomOf } from "./send-room";
@@ -178,8 +179,42 @@ export function gatedSendOf(
 		...(edit ? { edit } : {}),
 		...(baseline ? { baseline } : {}),
 		inFlight: dollarsInFlight(context.records),
+		...unpricedIn(context, plan.written),
 	};
 }
+
+/** The answers of a variant, or of one round of it, that no price covered. */
+export const unknownCosts = (
+	context: LabContext,
+	variant: string,
+	round?: number,
+): number[] =>
+	context.records.tries
+		.ofVariant(variant)
+		.filter(
+			(each) =>
+				each.status === "answered" &&
+				each.cost === undefined &&
+				(round ?? each.round) === each.round,
+		)
+		.map((each) => each.n);
+
+/** Dollars spent, and what is not known of them: never $0.00 for an answer that was billed. */
+export const spentText = (dollars: number, unknown: number): string =>
+	unknown === 0
+		? moneyText(dollars)
+		: `${dollars ? `${moneyText(dollars)} and ` : ""}an unknown sum (${plural(unknown, "answer")} of a model without a price)`;
+
+/** The model of a body no price is known for. */
+const unpricedIn = (
+	context: LabContext,
+	written: WrittenBody,
+): Pick<GatedSend, "unpriced"> => {
+	const model = modelOf(written);
+	return estimateOf(context, model, written.body.toString("utf8")) === null
+		? { unpriced: model ?? "a request without a model" }
+		: {};
+};
 
 /** The changes a send makes to its parent's body; the thinking rule applied (call-labs#D3, PD64). */
 function bodyChanges(
@@ -960,7 +995,10 @@ export async function sentLab(
 		lines.push(
 			...(send.without.length ? [`dropped: ${send.without.join(", ")}`] : []),
 			...(send.ignored.length ? [`ignored: ${send.ignored.join(", ")}`] : []),
-			`spent ${moneyText(after.spent)} on the lab`,
+			`spent ${spentText(
+				after.spent,
+				outcomes.flatMap(({ plan }) => unknownCosts(context, plan.name)).length,
+			)} on the lab`,
 			...(Experiment.spendLine(context) ?? []),
 		);
 	const last = outcomes.at(-1)?.plan.name ?? lab.name;
@@ -1054,6 +1092,7 @@ export async function askedTry(
 		...Experiment.ideaFacts(context, address.variant),
 		kind: "ask",
 		inFlight: dollarsInFlight(context.records),
+		...unpricedIn(context, written),
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);
 	const keyMissing = benchKeyMissing(context.send);

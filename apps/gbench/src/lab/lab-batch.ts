@@ -37,6 +37,8 @@ import {
 	requiredMissingIn,
 	type SendOptions,
 	sentAnswer,
+	spentText,
+	unknownCosts,
 } from "./lab-sending";
 import { estimateOf, type RoundOutcome } from "./lab-tries";
 import { dollarsInFlight, roomOf } from "./send-room";
@@ -447,11 +449,10 @@ function rowLines(rows: Row[], stopped: Stop | undefined): string[] {
 	];
 }
 
-/** What the batch may cost, and the line that names a model with no price. */
+/** What the batch may cost, and how many of its labs have no price. */
 function estimateOfAll(context: LabContext, labs: Priced[]) {
 	const prices = labs.map((each) => priceOf(context, each.plan));
-	const unpriced = labs.filter((_, at) => prices[at] === null);
-	const models = new Set(unpriced.map((each) => modelOf(each.plan.written)));
+	const unpriced = prices.filter((each) => each === null).length;
 	/** With each lab sent `fewer` tries less. */
 	const dollarsWith = (fewer: number): number =>
 		labs.reduce(
@@ -462,12 +463,7 @@ function estimateOfAll(context: LabContext, labs: Priced[]) {
 	return {
 		dollars: dollarsWith(0),
 		dollarsWith,
-		unpriced: unpriced.length,
-		line: unpriced.length
-			? [
-					`no price for ${[...models].join(", ")}: the budget cannot stop these ${plural(unpriced.length, "lab")}`,
-				]
-			: [],
+		unpriced,
 	};
 }
 
@@ -512,7 +508,7 @@ function agreedOrRefused(
 	if (!experiment)
 		return {
 			estimate,
-			words: "free original-context tries (no experiment)",
+			words: `outside any experiment and its budget; ${estimate.unpriced ? "no price is known for the model" : `about ${moneyText(estimate.dollars)} by estimate`}`,
 		};
 	const { budget } = experiment.mandate;
 	const left = Experiment.leftOf(
@@ -637,6 +633,9 @@ function tagAnswer(
 		// another tag's batch may share only some of these labs
 		.filter((row) => row.variant && (!said.of || said.of.has(row.variant)));
 	const spent = sent.reduce((sum, row) => sum + (row.cost ?? 0), 0);
+	const unknown = sent.flatMap((row) =>
+		unknownCosts(context, row.variant ?? "", row.round),
+	).length;
 	// an act only when this call sent
 	return (agreed && sent.length ? sentAnswer : labAnswer)(
 		context,
@@ -648,10 +647,11 @@ function tagAnswer(
 						`left out, with no request of ${of.version?.address}: ${of.leftOut.join(", ")}`,
 					]
 				: []),
-			...(agreed?.experiment === undefined ? [] : agreed.estimate.line),
 			...rowLines(said.rows, said.stop),
 			...said.lines,
-			...(sent.length ? [`spent ${moneyText(spent)} on this batch`] : []),
+			...(sent.length
+				? [`spent ${spentText(spent, unknown)} on this batch`]
+				: []),
 			...(Experiment.spendLine(context) ?? []),
 		].join("\n"),
 		said.next,
@@ -668,7 +668,7 @@ function tagAnswer(
 					unpriced: agreed.estimate.unpriced,
 				},
 			}),
-			spent,
+			spent: unknown && !spent ? null : spent,
 			labs: said.rows.map(({ firstFailed, cost, ...row }) => ({
 				...row,
 				sent: !!row.variant,

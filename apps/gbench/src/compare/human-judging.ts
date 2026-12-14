@@ -9,11 +9,12 @@ import type {
 	Side,
 } from "@graph-bench/contracts";
 import type { ExperimentContext } from "../experiment";
-import type {
-	ComparisonRecord,
-	ComparisonSetup,
-	HumanPicks,
-	PairRecord,
+import {
+	type ComparisonRecord,
+	type ComparisonSetup,
+	type HumanPicks,
+	type PairRecord,
+	sidePicked,
 } from "../records";
 import { addressOf, groupsOf, otherOf, shuffled } from "./compare-pairs";
 
@@ -48,13 +49,6 @@ export const translationsOf = (
 
 const leftIn = ({ pairs }: HumanPicks): number =>
 	pairs.filter((pair) => !pair.better).length;
-
-/** The side they picked, of a pair whose first reply was `first`. */
-export const sidePicked = ({
-	first,
-	better,
-}: HumanPicks["pairs"][number]): Side | "tie" | undefined =>
-	better === "1" ? first : better === "2" ? otherOf(first) : better;
 
 /** What they judge now; undefined when they do not. */
 export function blindJudging(

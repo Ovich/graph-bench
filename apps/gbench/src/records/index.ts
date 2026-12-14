@@ -53,6 +53,7 @@ export type {
 	PairRecord,
 	PairSide,
 } from "./comparisons-records";
+export { sidePicked } from "./comparisons-records";
 export type {
 	ExperimentEventRecord,
 	ExperimentRecord,

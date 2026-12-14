@@ -77,12 +77,17 @@ function pairLines(
 	const { messages = [], source } = detail.facts[pair.case] ?? {};
 	const indented = (text: string) => text.replace(/^/gm, "    ");
 	const reply = (side: Side) => [
-		`${labels[side]}  ${pair[side].address}${pair.first === side ? "  shown first" : ""}${pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : ""}`,
+		`${labels[side]} call ${pair[side].call}  ${pair[side].address}${pair[side].reused ? "  read by an earlier comparison" : ""}${pair.first === side ? "  shown first" : ""}${pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : ""}`,
 		indented(pair[side].text),
 	];
 	return [
 		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: ${pair.result}${gradesOf(pair)}`,
 		...(pair.why ? [`judge: ${pair.why}`] : []),
+		...(pair.human
+			? [
+					`the human: ${pair.human.result}${pair.human.why ? `, ${pair.human.why}` : ""}`,
+				]
+			: []),
 		...messages.flatMap(({ role, text }) => [`${role}:`, indented(text)]),
 		...(source ? ["facts:", indented(source)] : []),
 		...reply("a"),

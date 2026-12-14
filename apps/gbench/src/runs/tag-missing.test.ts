@@ -371,19 +371,51 @@ test("an early lab that cost more than its estimate stops the batch at the budge
 	expect(bench.total()).toBe(bench.asked.size * 3);
 });
 
-test("a model with no price: every call says the budget cannot stop it", async () => {
+test("a model with no price: nothing goes under a budget until one is given, by whichever line; then it is counted", async () => {
 	const bench = made({ model: "claude-nobody-knows" });
-	await bench.experiment(0.0001);
 	await withLabs(bench, labNames(3));
-	for (const flags of [
-		{ tag: "t", n: "1" },
-		{ tag: "t", n: "2", missing: true },
-	])
-		expect(
-			(await bench.resend(flags as Record<string, string | boolean>)).text,
-		).toContain(
-			"no price for claude-nobody-knows: the budget cannot stop these 3 labs",
+	// before any experiment the free tries go, and their cost is not called nothing
+	const free = await bench.resend({ tag: "t", n: "1" });
+	expect(free.text).toContain(
+		"outside any experiment and its budget; no price is known for the model",
+	);
+	expect(free.text).toContain(
+		"spent an unknown sum (3 answers of a model without a price) on this batch",
+	);
+	expect(free.data).toMatchObject({ spent: null });
+	await bench.experiment(2);
+	const sent = bench.total();
+	for (const [flags, args] of [
+		[{ tag: "t", n: "1" }, []],
+		[{ tag: "t", n: "2", missing: true }, []],
+		[{ n: "1" }, ["c0x"]],
+		[{ ask: "why?" }, ["v:c0x/t:1"]],
+	] as [Record<string, string | boolean>, string[]][]) {
+		const refused = await bench.resend(flags, args);
+		expect(refused.exit).toBe(2);
+		expect(refused.text).toContain(
+			"no price for claude-nobody-knows: the budget of $2.00 would stop nothing",
 		);
+		expect(refused.next).toEqual([
+			"gbench experiment --price 'claude-nobody-knows=<input>/<output>'",
+		]);
+	}
+	expect((await bench.resend({ tag: "t", n: "1", dry: true })).text).toContain(
+		"would be refused: no price for claude-nobody-knows",
+	);
+	expect(bench.total()).toBe(sent);
+	expect(
+		(await bench.experimentVerb({ price: "claude-nobody-knows" })).exit,
+	).toBe(2);
+	await bench.experimentVerb({ price: "claude-nobody-knows=3/15" });
+	const priced = await bench.resend({ tag: "t", n: "1" });
+	expect(priced.exit).toBe(0);
+	// 10 in at $3 and 5 out at $15 a million, three times
+	expect((priced.data as Data).spent).toBeCloseTo(3 * 0.000105, 10);
+	expect(bench.context.records.experiments.spendOf(1)).toBeCloseTo(
+		3 * 0.000105,
+		10,
+	);
 });
 
 test("--missing needs a tag, and 1 to 20", async () => {

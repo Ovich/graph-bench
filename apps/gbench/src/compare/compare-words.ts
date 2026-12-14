@@ -111,6 +111,20 @@ function numberLines(
 	];
 }
 
+/** Beside the judges' share, never in it. */
+function humanLines(
+	{ human }: Comparison,
+	names: { a: string; b: string },
+): string[] {
+	if (!human) return [];
+	const { judged, found } = human;
+	return [
+		found
+			? `the human judged ${judged.of} pairs: ${found.a} for ${names.a}, ${found.b} for ${names.b}, ${plural(found.ties, "tie")}; as the judges on ${found.asJudges.count} of ${found.asJudges.of}`
+			: `the human is judging it, ${judged.count} of ${judged.of} pairs so far: tell them nothing of what it found`,
+	];
+}
+
 /** The figures stand apart from what may have moved them. */
 function noteLines(
 	said: Comparison,
@@ -124,6 +138,7 @@ function noteLines(
 		((verdict === "better" && grades.value < 0) ||
 			(verdict === "worse" && grades.value > 0));
 	return [
+		...humanLines(said, names),
 		...repeatLines(said),
 		...(isSplit
 			? ["the picks and the grades say opposite things: read the lost pairs"]

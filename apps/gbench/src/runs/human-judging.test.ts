@@ -200,3 +200,69 @@ test("each reply: its number in the version by order of sending, when, and wheth
 		.flatMap(({ tries }) => tries);
 	expect(tried?.readBy).toEqual([1, 2]);
 });
+
+test("a keep may rest on their picks, when they chose it; the CLI says them beside the share, and a call by its number", async () => {
+	const { bench, send } = await comparedBench(8);
+	benches.push(bench);
+	await send("shorter");
+	judged(await bench.compare(["v1"]), () => "tie");
+	await bench.compare(["v1"]);
+	const context = bench.context as never;
+	const judge = async (act: BlindAct) =>
+		(
+			await judgedResponse(
+				context,
+				"1",
+				new Request("http://x", { method: "POST", body: JSON.stringify(act) }),
+			)
+		).json();
+	const { pairs } = (await judge({
+		act: "start",
+		opened: [],
+	})) as BlindJudging;
+	for (const { id, replies } of pairs) {
+		const better = replies[0].text.includes("shorter") ? "1" : "2";
+		await judge({ act: "pick", id, better, why: "shorter" });
+	}
+	expect((await bench.compare(["v1"])).text).toContain(
+		"the human is judging it, 8 of 8 pairs so far: tell them nothing",
+	);
+	await judge({ act: "finish" });
+	const said = await bench.compare(["v1"]);
+	expect(said.text).toContain(
+		'the human judged 8 pairs: 8 for v1 "shorter", 0 for the original, 0 ties; as the judges on 0 of 8',
+	);
+	const keep = await bench.decide(["v1", "keep", "they chose it"], {
+		on: "human",
+	});
+	expect(keep.text).toContain(
+		"rests on the human's own picks of compare:1, 8 for it and 0 against",
+	);
+	const shown = (await bench.show("compare:1/1")).text;
+	expect(shown).toMatch(/v1 "shorter" call \d+ {2}v:c\dx-2\/t:\d/);
+});
+
+test("the agent's translations: on both replies of a pair or on neither, for the human and never for a judge", async () => {
+	const { act, one, bench, records } = await made();
+	const pairsRead = records.comparisons.pairsOf(1);
+	const lines = pairsRead.flatMap(({ a, b, case: of }) =>
+		[a, ...(of === "c0x" ? [] : [b])].map((side) =>
+			JSON.stringify({
+				reply: `v:${side.variant}/t:${side.n}`,
+				text: `in English: ${side.text}`,
+			}),
+		),
+	);
+	const given = (text: string) =>
+		bench.compare(["v1"], { translations: "en.jsonl" }, text);
+	expect((await given("{}")).text).toContain("--translations line 1 is no");
+	expect((await given(lines.join("\n"))).exit).toBe(0);
+	for (const { case: of, a, b } of (await one()).pairs)
+		expect([a, b].map((reply) => !!reply.translation)).toEqual(
+			of === "c0x" ? [false, false] : [true, true],
+		);
+	const { told } = await act<BlindJudging>({ act: "start", opened: [] });
+	for (const { replies } of told.pairs)
+		expect(!!replies[0].translation).toBe(!!replies[1].translation);
+	expect(told.pairs.some(({ replies }) => replies[0].translation)).toBe(true);
+});

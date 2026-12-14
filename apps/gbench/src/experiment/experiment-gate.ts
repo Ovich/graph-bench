@@ -6,6 +6,7 @@ import {
 	isDecided,
 	newestIdeaOf,
 } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import type { ExperimentRecord } from "../records";
 import { HELP_LINE, WAIT_LINE } from "./consts";
@@ -30,6 +31,8 @@ export interface GatedSend {
 	baseline?: boolean;
 	/** What the sends now in flight under the open experiment may cost, in dollars, by estimate. */
 	inFlight?: number;
+	/** Its model, when no price is known for it. */
+	unpriced?: string;
 }
 
 export type GateAnswer =
@@ -137,12 +140,26 @@ const budgetReached: GateCheck = (context, experiment, { inFlight }) => {
 	};
 };
 
+/** A budget holds only what has a price: without one, nothing goes under it. */
+const noPrice: GateCheck = (_context, { state, mandate }, { unpriced }) =>
+	unpriced && state === "agreed"
+		? {
+				go: false,
+				exit: EXIT.refused,
+				why: `no price for ${unpriced}: the budget of ${moneyText(mandate.budget)} would stop nothing. Give it in dollars a million tokens, input/output`,
+				next: [
+					gbenchLine("experiment", "--price", `${unpriced}=<input>/<output>`),
+				],
+			}
+		: undefined;
+
 /** D27's order: paused, not agreed, a due stop, another idea still open, the budget. */
 const CHECKS: GateCheck[] = [
 	paused,
 	notAgreed,
 	stopDue,
 	ideaOpen,
+	noPrice,
 	budgetReached,
 ];
 

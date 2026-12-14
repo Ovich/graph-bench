@@ -147,7 +147,11 @@ export type VersionJudgment =
 	/** Its count on the version, as it stood: a script's count may speak against it. */
 	| ({ on: "script"; check: string } & Count)
 	| { on: "peer"; by: string }
-	| { on: "human" }
+	/** Their word, or their own picks of a comparison once they finished, for this version and against it. */
+	| {
+			on: "human";
+			picks?: { n: number; won: number; lost: number; tied: number };
+	  }
 	/** It never answered: its failed sends are the evidence, for a drop alone. */
 	| { on: "no answer" };
 
