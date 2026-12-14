@@ -353,7 +353,7 @@ function useSteady(
 	return held.current?.row.dataset.variant;
 }
 
-/** The first call in view under the table's head. */
+/** The call that is read: the first opened in view under the table's head, else the first; at the very top only an opened one. */
 function rowRead(
 	table: HTMLElement | null,
 ): { row: HTMLElement; top: number } | undefined {
@@ -362,16 +362,14 @@ function rowRead(
 	const view = scroller.getBoundingClientRect();
 	const edge =
 		table.querySelector(".cs-cols")?.getBoundingClientRect().bottom ?? view.top;
-	if (
-		scroller.scrollTop === 0 &&
-		![...table.querySelectorAll(".callsec.open")].some(
-			(open) => open.getBoundingClientRect().top < view.bottom,
-		)
-	)
-		return undefined;
-	for (const row of table.querySelectorAll<HTMLElement>(".callsec")) {
-		const { top, bottom } = row.getBoundingClientRect();
-		if (bottom > edge) return { row, top };
-	}
-	return undefined;
+	const inView = [...table.querySelectorAll<HTMLElement>(".callsec")].filter(
+		(row) => {
+			const { top, bottom } = row.getBoundingClientRect();
+			return bottom > edge && top < view.bottom;
+		},
+	);
+	const row =
+		inView.find((each) => each.classList.contains("open")) ??
+		(scroller.scrollTop > 0 ? inView[0] : undefined);
+	return row && { row, top: row.getBoundingClientRect().top };
 }

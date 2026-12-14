@@ -194,6 +194,15 @@ test("labs imported and sent for the open experiment never move what the human r
 		await news.click();
 		await expect(open.getByTestId("reply")).toHaveCount(drawn + 1);
 		await expect(news).toBeHidden();
+		// another case, sent alone, comes in above the one read: still nothing under the human's eyes moves
+		const stands = async () =>
+			Math.round((await kept.boundingBox())?.y ?? Number.NaN);
+		const stood = await stands();
+		const named = page.getByTestId("opened-idea").locator(".cs-name");
+		const last = (await named.last().innerText()).trim();
+		await ok("resend", last, "--n", "1");
+		await expect(named.first()).toHaveText(last);
+		expect(await stands()).toBe(stood);
 		await expect(
 			page.getByTestId("opened-idea").locator(".callsec.open .cs-name"),
 		).toContainText("kyoto");
