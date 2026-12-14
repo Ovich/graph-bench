@@ -13,7 +13,7 @@ import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { ANSWERS_LEAST, drawsOf } from "./experiment-draws";
 import { keepsOn } from "./experiment-reference";
 import type { ExperimentContext } from "./experiment-rounds";
-import { olderRubricOf } from "./experiment-rubric";
+import { olderRubricOf, rubricsOf } from "./experiment-rubric";
 import {
 	criteriaOf,
 	type HeldVersion,
@@ -92,15 +92,16 @@ export function measuresKeep(
 
 const CASES_LEAST = 0.9;
 
-/** Why one of those confirms nothing, whatever it found; undefined for a confirmation. */
+/** Why one of those confirms nothing, whatever it found; undefined for a confirmation. `anyRubric`: but for a rubric that changed since. */
 export function shortOfConfirming(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	record: ComparisonRecord,
+	anyRubric = false,
 ): string | undefined {
 	const { id, a, setup } = record;
 	const rubric = olderRubricOf(experiment, record);
-	if (rubric)
+	if (rubric && !anyRubric)
 		return `it was judged under rubric ${rubric}, and another holds now`;
 	if (setup.kind === "look") return "it is a look";
 	if (setup.isVoid) return "too many sends failed or pairs have no pick";
@@ -141,15 +142,16 @@ export function confirmationOf(
 	if (!keeps.length || key === against) return undefined;
 	if (criteriaOf(experiment.mandate).length === 0)
 		return { state: "unchecked", against, by: [] };
-	const held = context.records.comparisons
+	const told = context.records.comparisons
 		.of(experiment.id)
 		.filter(
 			(each) =>
 				each.a === key &&
 				each.setup.found &&
 				measuresKeep(context, experiment, each) &&
-				!shortOfConfirming(context, experiment, each),
+				!shortOfConfirming(context, experiment, each, true),
 		);
+	const held = told.filter((each) => !olderRubricOf(experiment, each));
 	const by = held.map(({ id, setup }) => ({
 		n: id,
 		found: setup.found as Finding,
@@ -160,10 +162,20 @@ export function confirmationOf(
 		!keeps.some(({ agreedWords, at }) => agreedWords && at > worseAt);
 	const last = isOpen ? "open" : (by.at(-1)?.found ?? "none");
 	const state = STATES[last] ?? "not settled";
+	const past = state === "waiting" ? told.at(-1) : undefined;
+	const older = past && {
+		n: past.id,
+		found: past.setup.found as Finding,
+		rubric: past.setup.rubric ?? 1,
+		now: rubricsOf(experiment).length,
+	};
 	const { dollars = 0, open } =
-		state === "waiting" ? lackingFor(context, experiment, key, against) : {};
+		state === "waiting"
+			? lackingFor(context, experiment, key, against, older !== undefined)
+			: {};
 	return {
 		...{ state, against, by },
+		...(older ? { older } : {}),
 		...(dollars ? { dollars } : {}),
 		...(open ? { open } : {}),
 	};
@@ -178,6 +190,7 @@ function lackingFor(
 	experiment: ExperimentRecord,
 	key: VersionKey,
 	against: VersionKey,
+	isToldBefore: boolean,
 ): { next: string[]; dollars: number; open?: number } {
 	const versions = versionsOf(context, experiment);
 	const both = [key, against].flatMap((each) => versions.get(each) ?? []);
@@ -193,8 +206,7 @@ function lackingFor(
 		);
 	const open = measured.findLast((each) => !each.ended)?.id;
 	if (open) return { next: [lineOf()], dollars: 0, open };
-	if (measured.some((each) => olderRubricOf(experiment, each)))
-		return { next: [lineOf("--again")], dollars: 0 };
+	if (isToldBefore) return { next: [lineOf("--again")], dollars: 0 };
 	const spent = spentBy(context, experiment, key, against);
 	const draws = drawsOf(context, both, spent);
 	return {
@@ -288,7 +300,13 @@ export function afterKeep(
 			state === "worse"
 				? [humanLine(kept, "drop"), humanLine(kept, "keep")]
 				: state === "waiting"
-					? lackingFor(context, experiment, kept.key, against).next
+					? lackingFor(
+							context,
+							experiment,
+							kept.key,
+							against,
+							confirmation.older !== undefined,
+						).next
 					: [],
 	};
 }

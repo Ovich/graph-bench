@@ -209,6 +209,8 @@ export interface KeepConfirmation {
 	dollars?: number;
 	/** While it waits, the comparison on new answers that is with its judges. */
 	open?: number;
+	/** While it waits, the newest comparison that would tell, had the rubric it was judged by not changed to `now`. */
+	older?: { n: number; found: Finding; rubric: number; now: number };
 }
 
 const ORDINALS = ["", "", "second", "third", "fourth", "fifth"];
@@ -216,7 +218,7 @@ const ORDINALS = ["", "", "second", "third", "fourth", "fifth"];
 /** A keep in a sentence, the same on the page, in the CLI and at the end; `label` is the version as it is said. */
 export function keepWords(
 	label: string,
-	{ state, against, by, dollars, open }: KeepConfirmation,
+	{ state, against, by, dollars, open, older }: KeepConfirmation,
 ): string {
 	const start = versionWords(against);
 	const shown = by.findLast(
@@ -233,9 +235,12 @@ export function keepWords(
 				`compare:${held.map(({ n }) => n).join(", ")} ${found}`,
 		),
 	].join("; ");
+	const known = older
+		? `: ${older.found} on new answers under rubric ${older.rubric} (compare:${older.n}), not checked under rubric ${older.now} yet.`
+		: `. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks better.`;
 	switch (state) {
 		case "waiting":
-			return `${label} is kept for now. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks better. ${open ? `The check, compare:${open} on new answers, is with its judges.` : `To check: ${dollars ? `new answers from both, about ${dollarsText(dollars)}` : "the new answers of both"}, judged again.`}`;
+			return `${label} is kept for now${known} ${open ? `The check, compare:${open} on new answers, is with its judges.` : `To check: ${dollars ? `new answers from both, about ${dollarsText(dollars)}` : "the new answers of both"}, judged again.`}`;
 		case "confirmed":
 			return by.length === 1
 				? `${label} is kept, and better on new answers too (${on}).`

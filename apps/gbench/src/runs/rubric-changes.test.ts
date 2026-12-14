@@ -225,8 +225,14 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 	const sent = bench.total();
 	const shown = await bench.show("exp:1");
 	expect(shown.text).toContain(
-		"To check: the new answers of both, judged again.",
+		"is kept for now: better on new answers under rubric 2 (compare:2), not checked under rubric 3 yet. To check: the new answers of both, judged again.",
 	);
+	expect(shown.text).not.toContain("may be luck");
+	expect(read(bench).decisions.at(-1)?.confirmation).toMatchObject({
+		state: "waiting",
+		by: [],
+		older: { n: 2, found: "better", rubric: 2, now: 3 },
+	});
 	const due = () => Experiment.dueLine(bench.context as never);
 	expect(due()).toBe("gbench compare v1 original --again");
 	const again = await bench.compare(["v1", "original"], { again: true });
@@ -235,5 +241,29 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 	expect(
 		(await bench.compare(["v1", "original"], { again: true })).text,
 	).toContain("better on new answers too (compare:3).");
+	expect(read(bench).decisions.at(-1)?.confirmation?.older).toBeUndefined();
 	expect(bench.total()).toBe(sent);
+});
+
+test("a comparison that could not confirm the keep under its own rubric is no finding under the next one: new answers are drawn", async () => {
+	const { bench, send, cases } = await made(8);
+	await send("shorter");
+	judged(await bench.compare(["v1"]), holds("shorter"));
+	await bench.compare(["v1"]);
+	await bench.decide(["v1", "keep", "better"], { agreed: "keep it" });
+	// new answers on six of the eight cases the keep rests on
+	for (const of of cases.slice(0, 6))
+		for (const variant of [`v:${of}`, `v:${of}-2`])
+			await bench.resend({ n: "3" }, [variant]);
+	judged(
+		await bench.compare(["v1", "original"], { fresh: true }),
+		holds("shorter"),
+	);
+	expect((await bench.compare(["v1", "original"])).text).toContain(
+		"it confirms nothing of the keep: on 6 of 8 cases",
+	);
+	await changed(bench, { agreed: "dates too" });
+	expect(read(bench).decisions.at(-1)?.confirmation?.older).toBeUndefined();
+	expect((await bench.show("exp:1")).text).toContain("may be luck");
+	expect(Experiment.dueLine(bench.context as never)).not.toContain("--again");
 });
