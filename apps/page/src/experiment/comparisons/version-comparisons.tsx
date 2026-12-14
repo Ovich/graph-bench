@@ -1,8 +1,12 @@
 // A version's comparisons, in its pane: what was decided on it, what it was compared with, and what was compared with it.
-import type { Comparison, ExperimentComparisons } from "@graph-bench/contracts";
+import {
+	type Comparison,
+	type ExperimentComparisons,
+	keepWords,
+} from "@graph-bench/contracts";
 import { Fragment } from "react";
 import { countOf } from "../../lib/amount-words";
-import { Moment, RowMoment } from "../idea-parts";
+import { Moment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Decided, Found } from "./comparison-words";
 import {
@@ -11,9 +15,12 @@ import {
 	judgedByOf,
 	judgedSoFarOf,
 	nameOf,
+	ORIGINAL,
 	versionOfRow,
 } from "./comparisons-reading";
 import { JudgingWarning } from "./judging-warning";
+import { DayLine, RowTime } from "./tip-row";
+import { numberOf } from "./version-name";
 
 export function VersionComparisons(props: {
 	held: ExperimentComparisons;
@@ -35,16 +42,18 @@ export function VersionComparisons(props: {
 			comparisons.length > 0 && (
 				<section className="cp-met">
 					<h4>{words}</h4>
-					{comparisons.map((each) => (
-						<button
-							type="button"
-							key={each.n}
-							onClick={() => props.onOpen(each.n)}
-						>
-							<RowMoment at={each.at} what="compared" />
-							<span>{nameOf(held, each[other])}</span>
-							<Found comparison={each} />
-						</button>
+					{comparisons.map((each, index) => (
+						<Fragment key={each.n}>
+							<DayLine at={each.at} above={comparisons[index - 1]?.at} />
+							<button type="button" onClick={() => props.onOpen(each.n)}>
+								<RowTime at={each.at} />
+								<span>
+									<code>{numberOf(held, each[other])}</code>{" "}
+									{each[other] !== ORIGINAL && nameOf(held, each[other])}
+								</span>
+								<Found comparison={each} />
+							</button>
+						</Fragment>
 					))}
 				</section>
 			)
@@ -69,6 +78,11 @@ export function VersionComparisons(props: {
 			{decision && (
 				<div className="cp-decision">
 					<Decided decision={decision} dated />
+					{decision.confirmation && (
+						<p data-testid="keep-words">
+							{keepWords(numberOf(held, version.key), decision.confirmation)}
+						</p>
+					)}
 				</div>
 			)}
 			{version.opinions.map((opinion) => (

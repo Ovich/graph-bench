@@ -3,6 +3,7 @@
 // is reading stays drawn, and stays where it is on the screen when others come above it.
 import {
 	type CSSProperties,
+	Fragment,
 	type ReactNode,
 	type RefObject,
 	useEffect,
@@ -12,6 +13,7 @@ import {
 } from "react";
 import { useWidth } from "../lib/clock";
 import { sideOf } from "../lib/side-by-side";
+import { DayLine } from "./comparisons/tip-row";
 import { sentCharsOf } from "./idea-parts";
 import { type CallLane, lostOf, medianOf, tokensOutOf } from "./idea-rows";
 
@@ -27,6 +29,8 @@ export interface CallColumns {
 	tries: boolean;
 	/** Characters of the widest time sent; it explains the order, so it never goes. */
 	sent: number;
+	/** Its day stands over it. */
+	timeOnly?: boolean;
 }
 
 /** One character of a figure, on average, and the space between two columns. */
@@ -190,6 +194,8 @@ export function CallsTable(props: {
 		Math.max(readAt, namedAt < CALLS_AT_ONCE ? namedAt : -1),
 	);
 	const shown = lanes.filter((lane, at) => at < drawn || chosen[lane.variant]);
+	// a day stands over its calls only where they stand by time
+	const isByTime = !asked && !ahead;
 	const { columns, template } = columnsOf(
 		shown,
 		props.checks,
@@ -205,7 +211,7 @@ export function CallsTable(props: {
 		>
 			<div className="cs-cols">
 				<span />
-				<span>call</span>
+				<span>case</span>
 				{columns.checks.map((check) => (
 					<span key={check.name} title={check.name}>
 						{check.name}
@@ -224,14 +230,17 @@ export function CallsTable(props: {
 					sent{!asked && " ↓"}
 				</span>
 			</div>
-			{shown.map((lane) =>
-				props.children(lane, {
-					open: isOpen(lane),
-					onToggle: () =>
-						setChosen((was) => ({ ...was, [lane.variant]: !isOpen(lane) })),
-					columns,
-				}),
-			)}
+			{shown.map((lane, index) => (
+				<Fragment key={lane.variant}>
+					{isByTime && <DayLine at={lane.at} above={shown[index - 1]?.at} />}
+					{props.children(lane, {
+						open: isOpen(lane),
+						onToggle: () =>
+							setChosen((was) => ({ ...was, [lane.variant]: !isOpen(lane) })),
+						columns: { ...columns, timeOnly: isByTime },
+					})}
+				</Fragment>
+			))}
 			{lanes.length > shown.length && (
 				<button
 					type="button"

@@ -450,6 +450,36 @@ test("a rubric changed by the human, then a change the agent proposes: old besid
 	expect(box?.x ?? 0).toBeGreaterThanOrEqual(list?.x ?? 0);
 });
 
+test("a call leads from its pair to its version, where it is marked and says which comparisons read it, and back", async ({
+	page,
+}) => {
+	await openAt(page, "compare:9");
+	const pressed = page.locator(".cp-two section").first().locator(".cp-link");
+	const call = await pressed.innerText();
+	expect(call).toMatch(/^call \d+$/);
+	await pressed.click();
+	const marked = page.locator(".reply.named");
+	await expect(marked).toBeInViewport();
+	await expect(marked).toContainText(call);
+	await expect(marked.getByTestId("read-by")).toContainText("compare:9");
+	// the address is that reply's: a reload opens on it
+	expect(decodeURIComponent(new URL(page.url()).hash)).toMatch(
+		/^#exp:\d+\/v:[^/]+\/r:\d+\/t:\d+$/,
+	);
+	await page.reload();
+	await expect(marked).toBeInViewport();
+	await expect(marked).toContainText(call);
+	await marked.getByRole("link", { name: "compare:9" }).click();
+	await expect(page.getByTestId("opened-comparison")).toBeVisible();
+	await page.goBack();
+	await expect(marked).toBeVisible();
+	// the version by its number, each case under the day it was sent
+	await expect(page.locator(".insp-head .cp-v")).toHaveText(/^v\d+$/);
+	await expect(page.getByTestId("idea-calls").locator(".day-line")).toHaveCount(
+		1,
+	);
+});
+
 test("the line between list and pane rests where it is let go, also after a reload; past the list's least the pane takes all", async ({
 	page,
 }) => {

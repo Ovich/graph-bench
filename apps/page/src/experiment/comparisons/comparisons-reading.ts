@@ -70,6 +70,17 @@ export const decisionOf = (
 ): VersionDecision | undefined =>
 	held.decisions.findLast((decision) => decision.version === version);
 
+/** The versions as they were made, the newest first: a later answer to an older one moves none. */
+export const inOrderMade = (
+	held: ExperimentComparisons,
+	rows: IdeaRow[],
+): IdeaRow[] => {
+	const madeAt = (row: IdeaRow) => versionOfRow(held, row)?.at ?? row.at;
+	return rows.toSorted((one, other) =>
+		madeAt(other).localeCompare(madeAt(one)),
+	);
+};
+
 /** What waits for the human, newest first: a later decision on the same version takes its place. */
 export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 	held.decisions

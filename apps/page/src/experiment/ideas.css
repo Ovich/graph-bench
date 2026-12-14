@@ -393,6 +393,21 @@
 	white-space: pre-wrap;
 }
 /* folded: its first twelve lines, and a button that says there is more */
+.reply.named {
+	box-shadow: 0 0 0 1px var(--acc);
+}
+.rp-read {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 8px;
+	margin: 0;
+	padding: 4px 12px 0;
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.rp-read a {
+	color: inherit;
+}
 .reply.cut .rp-body {
 	max-height: 216px;
 	padding-bottom: 0;

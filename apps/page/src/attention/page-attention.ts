@@ -32,7 +32,8 @@ export interface FromClient {
 export interface LabPlace {
 	lab: string;
 	experiment?: string;
-	round?: LabRoundRef;
+	/** `try`: one of its replies, by its number. */
+	round?: LabRoundRef & { try?: number };
 	/** A comparison, and the pair of it that is read, or a human judging it; with no experiment named, the comparison says whose it is. */
 	comparison?: { n: number; pair?: number; judging?: true };
 }

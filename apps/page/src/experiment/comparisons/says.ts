@@ -20,7 +20,7 @@ export const SAYS = {
 	cases:
 		"A case is one recorded situation that both versions answered. With few cases one odd case weighs much, however many answers it has.",
 	length:
-		"Judges tend to like the longer answer. This is the share of picks where the two are about as long: near 50%, the length alone would explain the result.",
+		"Judges tend to like the longer answer; 50% is even. Where the longer wins much more often, the pairs of about the same length say whether the result holds.",
 	second:
 		"A judge may lean towards the answer it reads last. Each version is shown last as often as the other; far from 50%, the picks say less about the answers.",
 	failed:

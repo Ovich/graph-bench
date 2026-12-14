@@ -7,6 +7,7 @@ import type {
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
 import { dollarsOf } from "../../lib/amount-words";
+import { momentWordsOf } from "../../lib/local-time";
 import { type IdeaRow, newestRoundOf } from "../idea-rows";
 import {
 	DecisionCell,
@@ -32,15 +33,19 @@ export function VersionsList(props: {
 	onOpen: (row: IdeaRow) => void;
 }) {
 	const { held, rows } = props;
+	// its place in the list is its number's, and so is its time
+	const sentAt = (row: IdeaRow) =>
+		(held && versionOfRow(held, row)?.at) ?? row.at;
 	return (
 		<div className="cp-list versions" data-testid="versions">
 			{rows.map((row, index) => {
+				const above = rows[index - 1];
 				const version = held && versionOfRow(held, row);
 				const decision = held && version && decisionOf(held, version.key);
 				const [newest] = held && version ? newestByRubric(held, version) : [];
 				return (
 					<Fragment key={row.key}>
-						<DayLine at={row.at} above={rows[index - 1]?.at} />
+						<DayLine at={sentAt(row)} above={above && sentAt(above)} />
 						<TipRow
 							rowKey={row.key}
 							address={`v:${newestRoundOf(row).variant}`}
@@ -67,7 +72,7 @@ export function VersionsList(props: {
 							{row.rounds.some((round) => round.sending) ? (
 								<span className="c-time">sending</span>
 							) : (
-								<RowTime at={row.at} />
+								<RowTime at={sentAt(row)} />
 							)}
 							{held && version && (
 								<>
@@ -150,6 +155,9 @@ function VersionTip(props: {
 	return (
 		<>
 			<p>{row.idea ? row.title : "the request as recorded"}</p>
+			{version && momentWordsOf(version.at) !== momentWordsOf(row.at) && (
+				<p className="f">last answer {momentWordsOf(row.at)}</p>
+			)}
 			{held && version?.from && (
 				<p className="f">
 					made from <code>{numberOf(held, version.from)}</code>{" "}

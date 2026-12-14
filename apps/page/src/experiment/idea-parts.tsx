@@ -41,7 +41,9 @@ const isSending = (row: LastSent) => row.rounds.some((round) => round.sending);
  * When a row's newest round started, the time the order goes by; while a try of it is being sent, that. `stacked`:
  * another day stands over its time.
  */
-export function SentAt(props: LastSent & { stacked?: boolean }) {
+export function SentAt(
+	props: LastSent & { stacked?: boolean; timeOnly?: boolean },
+) {
 	const { day, time } = momentOf(props.at);
 	const sending = isSending(props);
 	return (
@@ -55,7 +57,7 @@ export function SentAt(props: LastSent & { stacked?: boolean }) {
 				SENDING
 			) : (
 				<>
-					{day && <span>{day} </span>}
+					{day && !props.timeOnly && <span>{day} </span>}
 					<span>{time}</span>
 				</>
 			)}

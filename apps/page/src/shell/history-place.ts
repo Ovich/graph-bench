@@ -26,8 +26,9 @@ export function historyKeyOf(place: HistoryPlace): string {
 	// which is judged, and nothing that tells its sides
 	if (address.comparison?.judging) return `judge:${address.comparison.n}`;
 	// a version's says its experiment too: the variant alone does not
-	return address.round && address.experiment
-		? `${address.experiment}/${labScreenAddressOf(address)}/r:${address.round.round}`
+	const { round } = address;
+	return round && address.experiment
+		? `${address.experiment}/${labScreenAddressOf(address)}/r:${round.round}${round.try ? `/t:${round.try}` : ""}`
 		: labScreenAddressOf(address);
 }
 
@@ -44,13 +45,17 @@ export function isNextPair(from: string, to: string): boolean {
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (/^exp:\d+$/.test(key)) return { address: { lab: "", experiment: key } };
-	const version = /^(exp:\d+)\/v:([^/]+)\/r:(\d+)$/.exec(key);
+	const version = /^(exp:\d+)\/v:([^/]+)\/r:(\d+)(?:\/t:(\d+))?$/.exec(key);
 	if (version?.[2])
 		return {
 			address: {
 				lab: "",
 				experiment: version[1],
-				round: { variant: version[2], round: Number(version[3]) },
+				round: {
+					variant: version[2],
+					round: Number(version[3]),
+					...(version[4] ? { try: Number(version[4]) } : {}),
+				},
 			},
 		};
 	const lab = /^lab:([^/]+)$/.exec(key)?.[1];

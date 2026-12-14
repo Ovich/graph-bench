@@ -247,16 +247,16 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 			)}
 			{numbers && (
 				<p className="tip-moved">
-					{numbers.criteria.map((step) => (
-						<span
-							key={step.name}
-							className={
-								!step.clear ? "f" : step.value > 0 ? "better" : "worse"
-							}
-						>
-							{step.name} {step.clear ? signedGrade(step.value) : "not certain"}
-						</span>
-					))}
+					{numbers.criteria
+						.filter((step) => step.clear)
+						.map((step) => (
+							<span
+								key={step.name}
+								className={step.value > 0 ? "better" : "worse"}
+							>
+								{step.name} {signedGrade(step.value)}
+							</span>
+						))}
 				</p>
 			)}
 			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}

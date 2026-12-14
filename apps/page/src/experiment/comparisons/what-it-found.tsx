@@ -201,7 +201,7 @@ export function ByCriterion(
 								<td>{other && `${other.count} of ${other.of}`}</td>
 								<td>
 									{other && (
-										<Apart by={apartIn(check, other)} isRule={!!rule} />
+										<Passing shares={sharesOf(check, other)} isRule={!!rule} />
 									)}
 								</td>
 							</tr>
@@ -223,19 +223,21 @@ const Difference = ({ step }: { step: GradeStep }) =>
 	);
 
 const ofAll = ({ count, of }: Count) => `${sharePercent(count / of)}%`;
-/** By how many percent of its answers more of them pass than of the other's, of which there may be more or fewer. */
-export const apartIn = (count: Count, other: Count): number =>
-	Math.round(100 * (count.count / count.of - other.count / other.of));
+/** Of two counts, which may be of more or fewer answers, the share that passes: the other's, then its own. */
+export const sharesOf = (count: Count, other: Count): [number, number] => [
+	Math.round((100 * other.count) / other.of),
+	Math.round((100 * count.count) / count.of),
+];
 /** Coloured only where the human agreed what passing is. */
-const Apart = ({ by, isRule }: { by: number; isRule: boolean }) =>
-	by === 0 ? (
-		"the same"
-	) : (
-		<b className={isRule ? (by > 0 ? "up" : "down") : ""}>
-			{by > 0 ? "+" : "−"}
-			{Math.abs(by)}%
+function Passing(props: { shares: [number, number]; isRule: boolean }) {
+	const [other, own] = props.shares;
+	if (other === own) return "the same";
+	return (
+		<b className={props.isRule ? (own > other ? "up" : "down") : ""}>
+			{other}% → {own}%
 		</b>
 	);
+}
 
 /** How far to trust it: one line in sight, and opened what that line is made of. */
 export function HowSure({ held, comparison, numbers }: Finished) {
@@ -255,7 +257,12 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 	const all = pairCount(numbers);
 	const byCase = sharePercent(share.value);
 	// with ties, or cases of unlike many pairs, the two are not the same figure
-	const isOther = `${Math.round((100 * pairs.won) / all)}` !== byCase;
+	// the count the sentence over it has
+	const [picked, part] =
+		numbers.verdict === "worse"
+			? [pairs.lost, 1 - share.value]
+			: [pairs.won, share.value];
+	const isOther = Math.round((100 * picked) / all) !== Math.round(100 * part);
 	const instructions = held.rubrics.find(
 		(each) => each.n === comparison.rubric,
 	)?.judge;
@@ -267,7 +274,7 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 				<ShareLine numbers={numbers} /> {byCase}%, between{" "}
 				{sharePercent(share.low)} and {sharePercent(share.high)}
 				{isOther &&
-					`: every case counts once and a tie as half, so it is not ${pairs.won} of ${all}`}
+					`: every case counts once and a tie as half, so it is not ${picked} of ${all}`}
 			</>,
 		],
 		[

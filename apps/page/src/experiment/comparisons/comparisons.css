@@ -1243,12 +1243,24 @@
 	display: flex;
 	gap: 12px;
 	height: 22px;
+	margin: 0;
 	padding: 0 8px;
 	border-bottom: 1px solid var(--line);
 	background: var(--bg2);
 	color: var(--mute);
 	font: 600 11px / 22px var(--sans);
 	white-space: nowrap;
+}
+.cp-met .day-line {
+	position: static;
+}
+/* under the heads of its table */
+.calltable .day-line {
+	top: 72px;
+}
+.cp-version .day-line,
+.cp-version .cp-decision p {
+	margin: 0;
 }
 .day-line.rubric {
 	position: static;

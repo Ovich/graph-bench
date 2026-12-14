@@ -90,7 +90,7 @@ export function Found(props: { comparison: Comparison }) {
 			{kind !== "same" && <Apart step={numbers?.grades} />}
 			<small className="cp-judged">
 				{numbers ? judgesOf(props.comparison) : progressOf(props.comparison)}
-				{numbers && props.comparison.fresh && ", fresh answers"}
+				{numbers && props.comparison.fresh && ", new answers"}
 			</small>
 			{kind === "full" &&
 				numbers?.verdict === "not certain" &&

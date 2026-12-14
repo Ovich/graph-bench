@@ -14,6 +14,7 @@ import {
 	type MouseEvent,
 	type ReactNode,
 	type RefObject,
+	useEffect,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -37,6 +38,7 @@ import { sideOf } from "../lib/side-by-side";
 import { useReadJson } from "../lib/use-read-json";
 import { type CallColumns, CallsTable, LostOf } from "./calls-table";
 import { changeOf, useChanges, type VariantChange } from "./changes";
+import { ReadBy } from "./comparisons/calls";
 import { Moment, SentAt } from "./idea-parts";
 import {
 	areOneWord,
@@ -66,7 +68,7 @@ export function IdeaPane(props: {
 	found?: { variant: string; replies: number }[];
 	first: RepliesFirst;
 	/** The call the address names, when it names one of these. */
-	named?: { variant: string };
+	named?: { variant: string; try?: number };
 	onFirst: (first: RepliesFirst) => void;
 	onOpenCall: (address: string) => void;
 }) {
@@ -173,6 +175,11 @@ export function IdeaPane(props: {
 								?.replies
 						}
 						reads={whole ? [] : reads}
+						named={
+							props.named?.variant === lane.variant
+								? props.named.try
+								: undefined
+						}
 						onOpenCall={props.onOpenCall}
 					/>
 				)}
@@ -330,6 +337,8 @@ function CallSection(props: {
 	found?: number;
 	/** The paths to show of each reply; none, the whole. */
 	reads: string[];
+	/** The try an address names. */
+	named?: number;
 	onOpenCall: (address: string) => void;
 }) {
 	const { lane, idea, open, columns } = props;
@@ -424,7 +433,7 @@ function CallSection(props: {
 							.reduce((sum, round) => sum + round.tryCount, 0)}
 					</span>
 				)}
-				<SentAt at={lane.at} rounds={lane.own} />
+				<SentAt at={lane.at} rounds={lane.own} timeOnly={columns.timeOnly} />
 			</button>
 			{open && (
 				<div className="cs-body">
@@ -464,6 +473,7 @@ function CallSection(props: {
 								find={props.find}
 								reads={props.reads}
 								alone={!idea || alone}
+								named={props.named}
 							/>
 							{idea && !alone && (
 								<Replies
@@ -583,6 +593,8 @@ function Replies(props: {
 	reads: string[];
 	/** Nothing stands beside them. */
 	alone?: boolean;
+	/** Marked and in sight. */
+	named?: number;
 }) {
 	const [whole, setWhole] = useState(false);
 	const ordered = inOrder(props.tries, props.first);
@@ -598,6 +610,7 @@ function Replies(props: {
 		: held.filter(
 				(each, at) =>
 					at < REPLIES_FIRST ||
+					each.n === props.named ||
 					(props.first.kind === "newest" &&
 						oldest !== undefined &&
 						each.n >= oldest),
@@ -616,7 +629,9 @@ function Replies(props: {
 					tryShown={each}
 					find={props.find}
 					reads={props.reads}
+					isNamed={each.n === props.named}
 					wanted={
+						each.n === props.named ||
 						(props.first.kind !== "newest" && isFirst(each, props.first)) ||
 						// one reply and nothing beside it: there is room, and nothing to compare
 						(props.alone === true && props.tries.length === 1)
@@ -649,8 +664,13 @@ function Reply(props: {
 	find: string;
 	reads: string[];
 	wanted: boolean;
+	isNamed: boolean;
 }) {
-	const { tryShown: each } = props;
+	const { tryShown: each, isNamed } = props;
+	const root = useRef<HTMLElement>(null);
+	useEffect(() => {
+		if (isNamed) root.current?.scrollIntoView({ block: "center" });
+	}, [isNamed]);
 	// what did not pass first: it is what is left where the line is short
 	const marks = [...(each.grades ?? [])].sort(
 		(a, b) => Number(a.pass) - Number(b.pass),
@@ -683,7 +703,8 @@ function Reply(props: {
 				: replyPartsOf(each);
 	return (
 		<article
-			className={`reply st-${each.status}${cut ? " cut" : ""}`}
+			ref={root}
+			className={`reply st-${each.status}${cut ? " cut" : ""}${isNamed ? " named" : ""}`}
 			data-testid="reply"
 			data-status={each.status}
 		>
@@ -693,7 +714,7 @@ function Reply(props: {
 				title={open ? "fold" : "show whole"}
 				onClick={toggle}
 			>
-				<span>try {each.n}</span>
+				<span>{each.call ? `call ${each.call}` : `try ${each.n}`}</span>
 				<span>
 					{each.status === "sending"
 						? "sending…"
@@ -727,6 +748,9 @@ function Reply(props: {
 					</span>
 				)}
 			</button>
+			{each.readBy && each.readBy.length > 0 && (
+				<ReadBy comparisons={each.readBy} />
+			)}
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: the keyboard has the buttons above and below it. */}
 			<div
 				className="rp-body"

@@ -74,18 +74,13 @@ export function Explained(props: {
 	const open = () => {
 		const box = word.current?.getBoundingClientRect();
 		if (!box) return;
-		// the first word of a line in a table: at its left, so that the lines under it stay read
-		const left = box.left - WIDE - 12;
-		if (left > 8 && word.current?.closest("tbody th, dt"))
-			return show({ left, top: Math.min(box.top, window.innerHeight - 140) });
-		const under = Math.max(
-			8,
-			Math.min(box.left, window.innerWidth - WIDE - 12),
-		);
+		const left = Math.max(8, Math.min(box.left, window.innerWidth - WIDE - 12));
 		show(
-			box.bottom < window.innerHeight - 140
-				? { left: under, top: box.bottom + 6 }
-				: { left: under, bottom: window.innerHeight - box.top + 6 },
+			// over a line of a table: what is read next stays in sight
+			!(word.current?.closest("tbody, dl") && box.top > 160) &&
+				box.bottom < window.innerHeight - 140
+				? { left, top: box.bottom + 6 }
+				: { left, bottom: window.innerHeight - box.top + 6 },
 		);
 	};
 	return (

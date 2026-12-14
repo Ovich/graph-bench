@@ -18,12 +18,13 @@ import { Stays } from "../lib/side-by-side";
 import { Fact, matchesFilter, ToolPage } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import { useChanges } from "./changes";
+import { OpensCall } from "./comparisons/calls";
 import { ComparisonPane, ComparisonTitle } from "./comparisons/comparison-pane";
 import { ComparisonsList, Tally } from "./comparisons/comparisons-list";
 import {
 	type ComparisonRow,
 	comparisonPathOf,
-	nameOf,
+	inOrderMade,
 	rowOfVersion,
 	rowsOf,
 	useComparisons,
@@ -34,7 +35,11 @@ import { SAYS } from "./comparisons/says";
 import { Standing } from "./comparisons/standing";
 import { StepsGraph } from "./comparisons/steps-graph";
 import { VersionComparisons } from "./comparisons/version-comparisons";
-import { OpensVersion } from "./comparisons/version-name";
+import {
+	numberOf,
+	OpensVersion,
+	VersionName,
+} from "./comparisons/version-name";
 import { VersionsList } from "./comparisons/versions-list";
 import {
 	ExperimentHead,
@@ -58,7 +63,7 @@ import "./comparisons/comparisons.css";
 
 /** A version, by one of its rounds; or a comparison, and the pair of it read over the whole window. */
 interface ExperimentPlace {
-	round?: Pick<ExperimentRound, "variant" | "round">;
+	round?: Pick<ExperimentRound, "variant" | "round"> & { try?: number };
 	comparison?: { n: number; pair?: number; judging?: true };
 }
 
@@ -70,7 +75,7 @@ interface ExperimentsScreenProps {
 	liveSeq: number;
 	/** What is open; neither, the list alone. */
 	place: ExperimentPlace;
-	onPlace: (place: ExperimentPlace) => void;
+	onPlace: (place: ExperimentPlace & { experiment?: string }) => void;
 	onPick: (pick: ExperimentsPick) => void;
 	onOpenCall: (address: string) => void;
 }
@@ -312,6 +317,9 @@ function OpenedExperiment(
 	},
 ) {
 	const { experiment, lab, place } = props;
+	// opened by a comparison's address the place does not name its experiment, and a version's needs it to be read again
+	const goTo = (next: ExperimentPlace) =>
+		props.onPlace(lab ? next : { experiment: experiment.id, ...next });
 	// the replies are searched where they are: none comes with the experiment
 	const [words, setWords] = useState("");
 	const found = useReadJson<{ variant: string; replies: number }[]>(
@@ -337,7 +345,10 @@ function OpenedExperiment(
 		() => experimentRowsOf(experiment, changes),
 		[experiment, changes],
 	);
-	const versions = [...rows.ideas, ...(rows.original ? [rows.original] : [])];
+	const versions = [
+		...(held ? inOrderMade(held, rows.ideas) : rows.ideas),
+		...(rows.original ? [rows.original] : []),
+	];
 	const comparisons = held ? rowsOf(held) : [];
 	const [chosenTab, setTab] = useState<Tab>();
 	const [first, setFirst] = useState<RepliesFirst>({ kind: "newest" });
@@ -364,15 +375,27 @@ function OpenedExperiment(
 		setFirst(replies);
 		const round = row && newestRoundOf(row);
 		pressed.current = round?.variant;
-		props.onPlace({ round });
+		goTo({ round });
 	};
 	const openKey = (key: string) =>
 		held && openVersion(rowOfVersion(held, versions, key));
-	const openComparison = (n: number) => props.onPlace({ comparison: { n } });
-	const judge = (n: number) =>
-		props.onPlace({ comparison: { n, judging: true } });
+	/** `v:<variant>/t:<n>`: its version, its case opened on it, and it marked. */
+	const openCall = (address: string) => {
+		const [, variant, n] = /^v:([^/]+)\/t:(\d+)/.exec(address) ?? [];
+		const round = versions
+			.flatMap((row) => row.rounds)
+			.findLast((each) => each.variant === variant);
+		if (!variant || !round) return;
+		setFirst({ kind: "newest" });
+		pressed.current = undefined;
+		goTo({
+			round: { variant, round: round.round, try: Number(n) },
+		});
+	};
+	const openComparison = (n: number) => goTo({ comparison: { n } });
+	const judge = (n: number) => goTo({ comparison: { n, judging: true } });
 	const open = (shown: Shown | undefined) => {
-		if (!shown) return props.onPlace({});
+		if (!shown) return goTo({});
 		if ("version" in shown) return openVersion(shown.version);
 		const { comparison, decision } = shown.compared;
 		if (comparison) openComparison(comparison.n);
@@ -390,7 +413,7 @@ function OpenedExperiment(
 	/** The name of the version it was made from. */
 	const fromOf = (key: string | undefined) => {
 		const from = held?.versions.find((each) => each.key === key)?.from;
-		return held && from && nameOf(held, from);
+		return held && from && numberOf(held, from);
 	};
 	return (
 		<>
@@ -408,238 +431,260 @@ function OpenedExperiment(
 			)}
 			<div className="toolwrap" data-testid="experiments-screen">
 				<OpensVersion value={openKey}>
-					<ToolPage<Shown>
-						name="experiments"
-						facts={
-							lab ? (
-								<LabFacts
-									lab={lab}
-									rows={rows}
-									experiments={props.experiments}
-								/>
-							) : (
-								<ExperimentFacts
-									experiment={experiment}
-									rows={rows}
-									onLost={() => {
-										const lost = versions.filter((row) => row.lost > 0);
-										const at =
-											opened && "version" in opened
-												? lost.indexOf(opened.version)
-												: -1;
-										// the first with one, then at each press the next
-										openVersion(
-											lost[first.kind === "lost" ? (at + 1) % lost.length : 0],
-											{ kind: "lost" },
-										);
-									}}
-								/>
-							)
-						}
-						placeholder="Find in the replies"
-						onFilter={(filter) => setWords(filter.trim())}
-						items={(filter) =>
-							tab === "comparisons"
-								? comparisons.map((row) => ({ key: row.key, compared: row }))
-								: versions
-										.filter(
-											(row) =>
-												matchesFilter(
-													filter,
-													row.title,
-													...row.variants,
-													...(lab ? triesOf(lab, row.rounds) : []).map(
-														replyWordsOf,
-													),
-												) ||
-												row.variants.some((variant) =>
-													foundIn?.some((each) => each.variant === variant),
-												),
-										)
-										.map((row) => ({ key: row.key, version: row }))
-						}
-						keyOf={(shown) => shown.key}
-						opened={opened}
-						onOpen={open}
-						pane={{
-							label: "what is opened",
-							start: 60,
-							title: (shown) =>
-								"version" in shown ? (
-									<>
-										<span>{shown.version.title}</span>
-										<small>
-											{countOf(shown.version.tryCount, "try", "tries")} on{" "}
-											{countOf(shown.version.lanes.length, "call")}
-										</small>
-									</>
+					<OpensCall value={openCall}>
+						<ToolPage<Shown>
+							name="experiments"
+							facts={
+								lab ? (
+									<LabFacts
+										lab={lab}
+										rows={rows}
+										experiments={props.experiments}
+									/>
 								) : (
-									held &&
-									shown.compared.comparison && (
-										<ComparisonTitle
-											held={held}
-											comparison={shown.compared.comparison}
-										/>
-									)
-								),
-							body: (shown, filter) =>
-								"version" in shown ? (
-									<IdeaPane
-										key={shown.key}
+									<ExperimentFacts
 										experiment={experiment}
-										row={shown.version}
-										from={
-											held && fromOf(versionOfRow(held, shown.version)?.key)
-										}
-										checks={rows.checks}
-										find={filter}
-										found={foundIn}
-										first={first}
-										named={addressed}
-										onFirst={setFirst}
-										onOpenCall={props.onOpenCall}
-									>
-										{held && (
-											<VersionComparisons
-												held={held}
-												row={shown.version}
-												onOpen={openComparison}
-											/>
-										)}
-									</IdeaPane>
-								) : (
-									held &&
-									shown.compared.comparison && (
-										<ComparisonPane
-											key={shown.key}
-											held={held}
-											comparison={shown.compared.comparison}
-											checks={experiment.mandate.checks ?? []}
-											pair={place.comparison?.pair}
-											onJudge={() =>
-												place.comparison && judge(place.comparison.n)
-											}
-											onPair={(pair) =>
-												place.comparison &&
-												props.onPlace({
-													comparison: { n: place.comparison.n, pair },
-												})
-											}
-										/>
-									)
-								),
-						}}
-					>
-						{(shown) => (
-							<div className="cp">
-								{held && (
-									<>
-										<div className="cp-top">
-											<Standing
-												held={held}
-												onVersion={openKey}
-												onComparison={openComparison}
-												onJudge={judge}
-												onRubric={() => setRubric("proposed")}
-											/>
-											<StepsGraph
-												held={held}
-												pointing={pointing}
-												opened={place.comparison?.n}
-												onOpen={openComparison}
-												onRubric={setRubric}
-											/>
-										</div>
-										<nav className="cp-tabs">
-											<button
-												type="button"
-												aria-pressed={tab === "comparisons"}
-												disabled={words !== ""}
-												onClick={() => setTab("comparisons")}
-											>
-												{held.comparisons.length === 0 &&
-												comparisons.length > 0 ? (
-													<>
-														Decisions <b>{comparisons.length}</b>
-													</>
+										rows={rows}
+										onLost={() => {
+											const lost = versions.filter((row) => row.lost > 0);
+											const at =
+												opened && "version" in opened
+													? lost.indexOf(opened.version)
+													: -1;
+											// the first with one, then at each press the next
+											openVersion(
+												lost[
+													first.kind === "lost" ? (at + 1) % lost.length : 0
+												],
+												{ kind: "lost" },
+											);
+										}}
+									/>
+								)
+							}
+							placeholder="Find in the replies"
+							onFilter={(filter) => setWords(filter.trim())}
+							items={(filter) =>
+								tab === "comparisons"
+									? comparisons.map((row) => ({ key: row.key, compared: row }))
+									: versions
+											.filter(
+												(row) =>
+													matchesFilter(
+														filter,
+														row.title,
+														...row.variants,
+														...(lab ? triesOf(lab, row.rounds) : []).map(
+															replyWordsOf,
+														),
+													) ||
+													row.variants.some((variant) =>
+														foundIn?.some((each) => each.variant === variant),
+													),
+											)
+											.map((row) => ({ key: row.key, version: row }))
+							}
+							keyOf={(shown) => shown.key}
+							opened={opened}
+							onOpen={open}
+							pane={{
+								label: "what is opened",
+								start: 60,
+								title: (shown) =>
+									"version" in shown ? (
+										<>
+											<span className="cp-title">
+												{held && versionOfRow(held, shown.version) ? (
+													<VersionName
+														held={held}
+														of={versionOfRow(held, shown.version)?.key ?? ""}
+													/>
 												) : (
-													<>
-														Comparisons <b>{held.comparisons.length}</b>
-													</>
+													shown.version.title
 												)}
-											</button>
-											<button
-												type="button"
-												aria-pressed={tab === "versions"}
-												onClick={() => setTab("versions")}
-											>
-												Versions <b>{versions.length}</b>
-											</button>
-											<span className="cp-grow" />
-											{words && foundIn ? (
-												<FoundWords
-													words={words}
-													found={foundIn}
-													versions={versions}
-												/>
-											) : (
-												<Tally held={held} />
-											)}
-										</nav>
-										{rubric !== undefined && (
-											<RubricSheet held={held} at={rubric} onShow={setRubric} />
-										)}
-									</>
-								)}
-								{compared && "problem" in compared && (
-									<p className="cp-none">
-										its comparisons could not be read ({compared.problem});
-										trying again
-									</p>
-								)}
-								<Stays
-									className="cp-rows"
-									opened={opened?.key}
-									settled={
-										compared !== undefined ||
-										experiment.comparisonsAt === undefined
-									}
-								>
-									{held && tab === "comparisons" ? (
-										<ComparisonsList
-											held={held}
-											rows={comparisons}
-											versions={versions}
-											opened={opened?.key}
-											pointing={pointing}
-											onOpen={(row) => open(asCompared(row))}
-										/>
-									) : versions.length === 0 ? (
-										<div
-											className="empty"
-											data-testid={lab ? "lab-no-round" : "experiment-no-round"}
-										>
-											Nothing sent yet.{" "}
-											{lab
-												? "Your agent sends it when its files are ready."
-												: experiment.state === "proposed"
-													? "You agree the mandate first; the original may go a few times before."
-													: "Your agent sends a lab under it."}
-										</div>
+											</span>
+											<small>
+												{countOf(shown.version.tryCount, "try", "tries")} on{" "}
+												{countOf(
+													shown.version.lanes.length,
+													lab ? "call" : "case",
+												)}
+											</small>
+										</>
 									) : (
-										<VersionsList
-											held={held}
-											rows={shown.flatMap((each) =>
-												"version" in each ? [each.version] : [],
+										held &&
+										shown.compared.comparison && (
+											<ComparisonTitle
+												held={held}
+												comparison={shown.compared.comparison}
+											/>
+										)
+									),
+								body: (shown, filter) =>
+									"version" in shown ? (
+										<IdeaPane
+											key={shown.key}
+											experiment={experiment}
+											row={shown.version}
+											from={
+												held && fromOf(versionOfRow(held, shown.version)?.key)
+											}
+											checks={rows.checks}
+											find={filter}
+											found={foundIn}
+											first={first}
+											named={addressed}
+											onFirst={setFirst}
+											onOpenCall={props.onOpenCall}
+										>
+											{held && (
+												<VersionComparisons
+													held={held}
+													row={shown.version}
+													onOpen={openComparison}
+												/>
 											)}
-											opened={opened?.key}
-											onOpen={openVersion}
-										/>
+										</IdeaPane>
+									) : (
+										held &&
+										shown.compared.comparison && (
+											<ComparisonPane
+												key={shown.key}
+												held={held}
+												comparison={shown.compared.comparison}
+												checks={experiment.mandate.checks ?? []}
+												pair={place.comparison?.pair}
+												onJudge={() =>
+													place.comparison && judge(place.comparison.n)
+												}
+												onPair={(pair) =>
+													place.comparison &&
+													goTo({
+														comparison: { n: place.comparison.n, pair },
+													})
+												}
+											/>
+										)
+									),
+							}}
+						>
+							{(shown) => (
+								<div className="cp">
+									{held && (
+										<>
+											<div className="cp-top">
+												<Standing
+													held={held}
+													onVersion={openKey}
+													onComparison={openComparison}
+													onJudge={judge}
+													onRubric={() => setRubric("proposed")}
+												/>
+												<StepsGraph
+													held={held}
+													pointing={pointing}
+													opened={place.comparison?.n}
+													onOpen={openComparison}
+													onRubric={setRubric}
+												/>
+											</div>
+											<nav className="cp-tabs">
+												<button
+													type="button"
+													aria-pressed={tab === "comparisons"}
+													disabled={words !== ""}
+													onClick={() => setTab("comparisons")}
+												>
+													{held.comparisons.length === 0 &&
+													comparisons.length > 0 ? (
+														<>
+															Decisions <b>{comparisons.length}</b>
+														</>
+													) : (
+														<>
+															Comparisons <b>{held.comparisons.length}</b>
+														</>
+													)}
+												</button>
+												<button
+													type="button"
+													aria-pressed={tab === "versions"}
+													onClick={() => setTab("versions")}
+												>
+													Versions <b>{versions.length}</b>
+												</button>
+												<span className="cp-grow" />
+												{words && foundIn ? (
+													<FoundWords
+														words={words}
+														found={foundIn}
+														versions={versions}
+													/>
+												) : (
+													<Tally held={held} />
+												)}
+											</nav>
+											{rubric !== undefined && (
+												<RubricSheet
+													held={held}
+													at={rubric}
+													onShow={setRubric}
+												/>
+											)}
+										</>
 									)}
-								</Stays>
-							</div>
-						)}
-					</ToolPage>
+									{compared && "problem" in compared && (
+										<p className="cp-none">
+											its comparisons could not be read ({compared.problem});
+											trying again
+										</p>
+									)}
+									<Stays
+										className="cp-rows"
+										opened={opened?.key}
+										settled={
+											compared !== undefined ||
+											experiment.comparisonsAt === undefined
+										}
+									>
+										{held && tab === "comparisons" ? (
+											<ComparisonsList
+												held={held}
+												rows={comparisons}
+												versions={versions}
+												opened={opened?.key}
+												pointing={pointing}
+												onOpen={(row) => open(asCompared(row))}
+											/>
+										) : versions.length === 0 ? (
+											<div
+												className="empty"
+												data-testid={
+													lab ? "lab-no-round" : "experiment-no-round"
+												}
+											>
+												Nothing sent yet.{" "}
+												{lab
+													? "Your agent sends it when its files are ready."
+													: experiment.state === "proposed"
+														? "You agree the mandate first; the original may go a few times before."
+														: "Your agent sends a lab under it."}
+											</div>
+										) : (
+											<VersionsList
+												held={held}
+												rows={shown.flatMap((each) =>
+													"version" in each ? [each.version] : [],
+												)}
+												opened={opened?.key}
+												onOpen={openVersion}
+											/>
+										)}
+									</Stays>
+								</div>
+							)}
+						</ToolPage>
+					</OpensCall>
 				</OpensVersion>
 			</div>
 		</>
