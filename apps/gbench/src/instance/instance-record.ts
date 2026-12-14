@@ -75,6 +75,11 @@ export function takeStartLock(
 	}
 }
 
+/** Never throws: a lock another process removed, or holds for a moment, is gone or goes by its age. */
 export function releaseStartLock(canonical: string): void {
-	rmSync(recordPath(canonical).replace(/\.json$/, ".lock"), { force: true });
+	try {
+		rmSync(recordPath(canonical).replace(/\.json$/, ".lock"), { force: true });
+	} catch {
+		// takeStartLock removes it once stale
+	}
 }
