@@ -1,7 +1,7 @@
 // The numbers of a comparison: on cases worked out by hand, then on the judges' answers of the proof, whose results another
 // program worked out before this one was written.
 import { expect, test } from "bun:test";
-import type { Side } from "@graph-bench/contracts";
+import { type Side, sharePercent } from "@graph-bench/contracts";
 import { intervalOf, type JudgedPair, numbersOf } from "./compare-numbers";
 import { PROOF } from "./compare-proof.fixture";
 
@@ -16,6 +16,8 @@ const pair = (
 	first: "a",
 	...(better ? { better } : {}),
 	words: { a: 10, b: 10 },
+	isEqual: false,
+	grades: { a: { clarity: 6, voice: 6 }, b: { clarity: 6, voice: 6 } },
 	answers: `pair ${made++}`,
 	...more,
 });
@@ -108,7 +110,7 @@ test("one case: the interval is everything, and all of it is a number", () => {
 		pair("only", "a", {
 			grades: { a: { clarity: 8, voice: 8 }, b: { clarity: 4, voice: 4 } },
 		}),
-		pair("only", "b"),
+		pair("only", "b", { grades: undefined }),
 	]);
 	expect(one.share).toEqual({ value: 0.5, low: 0, high: 1 });
 	expect(one.grades).toMatchObject({
@@ -185,6 +187,77 @@ test("the grades never change the verdict", () => {
 	expect(numbers.grades?.value).toBe(8);
 });
 
+const unread = { grades: undefined, isEqual: true, better: "tie" as const };
+
+test("two equal replies are no difference in the grades too; an empty one is in none, and the grades say their cases", () => {
+	const won = [...Array(7)].map((_, at) => graded(at, [8, 8], [6, 6]));
+	const equal = [...Array(14)].map((_, at) => pair(`e${at}`, "tie", unread));
+	const numbers = of([...won, ...equal]);
+	// 7 cases at +2 and 14 at 0: two thirds of a point, not two
+	expect(numbers.grades).toMatchObject({ cases: 21, a: 8, b: 6, clear: true });
+	expect(numbers.grades?.value).toBeCloseTo(2 / 3, 10);
+	const empty = [...Array(8)].map((_, at) =>
+		pair(`m${at}`, "a", { grades: undefined }),
+	);
+	expect(of([...won, ...empty])).toMatchObject({
+		cases: 15,
+		grades: { cases: 7, value: 2 },
+	});
+});
+
+test("a criterion is certain only where 6 cases differ", () => {
+	const two = of([
+		graded(1, [8, 8], [4, 4]),
+		graded(2, [8, 8], [4, 4]),
+		...[...Array(4)].map((_, at) => graded(at + 3, [7, 7], [7, 7])),
+	]);
+	expect(two.criteria.every(({ clear }) => !clear)).toBe(true);
+	const same = of([graded(1, [8, 8], [4, 4]), graded(2, [8, 8], [4, 4])]);
+	// no spread at all between two cases: still not certain
+	expect(same.criteria[0]).toMatchObject({ low: 4, high: 4, clear: false });
+});
+
+test("what says how a judge leans counts only what a judge read", () => {
+	const equal = [...Array(8)].map((_, at) =>
+		pair(`e${at}`, "tie", { ...unread, answers: `e${at % 4}` }),
+	);
+	const numbers = of(
+		[
+			pair("1", "a", { answers: "x", words: { a: 9, b: 4 } }),
+			pair("1", "b", { answers: "x", first: "b", words: { a: 9, b: 4 } }),
+			...equal,
+		],
+		"same",
+	);
+	expect(numbers.ordersAgree).toEqual({ count: 0, of: 1 });
+	expect(numbers.second).toEqual({ count: 0, of: 2 });
+	const emptied = of([
+		pair("1", "a", { grades: undefined, words: { a: 9, b: 0 } }),
+		pair("2", "b", { words: { a: 9, b: 4 } }),
+	]);
+	expect(emptied.longer).toEqual({ count: 0, of: 1 });
+});
+
+test("an interval clear of even under a verdict that stays open says which rule left it open", () => {
+	expect(of(cases(`aaaa${"t".repeat(17)}`)).openFor).toBe("few cases");
+	expect(of(cases("aaaaaaaa"), "full", true).openFor).toBe("failed sends");
+	expect(of(cases("aabb")).openFor).toBeUndefined();
+	expect(of(cases("aaaaaaaa")).openFor).toBeUndefined();
+});
+
+test("a pick for the reply the same judge graded lower is counted", () => {
+	expect(
+		of([graded(1, [4, 4], [8, 8]), graded(2, [8, 8], [4, 4])]).againstGrades,
+	).toEqual({ count: 1, of: 2 });
+	expect(of([graded(2, [8, 8], [4, 4])]).againstGrades).toBeUndefined();
+});
+
+test("a share in percent claims no more than it is", () => {
+	expect(
+		[0.5, 0.504, 0.4961, 0.72, 0, 0.002, 1, 0.998].map(sharePercent),
+	).toEqual(["50", "50.4", "49.6", "72", "0", "0.2", "100", "99.8"]);
+});
+
 test("length: how often the longer reply wins; the share at similar length only past 60 %", () => {
 	const long = { a: 100, b: 50 };
 	const alike = { a: 100, b: 95 };
@@ -243,6 +316,7 @@ const proofOf = (part: keyof typeof PROOF) => {
 			first: pick[1] as Side,
 			grades: { a: marks(a), b: marks(b) },
 			words: { a: Number(long), b: Number(other) },
+			isEqual: false,
 			answers: of,
 		};
 	});

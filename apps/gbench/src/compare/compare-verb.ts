@@ -4,7 +4,12 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer, type VersionKey } from "@graph-bench/contracts";
-import { Experiment, type HeldVersion, ORIGINAL } from "../experiment";
+import {
+	ANSWERS_LEAST,
+	Experiment,
+	type HeldVersion,
+	ORIGINAL,
+} from "../experiment";
 import type { LabContext } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { namedByText } from "../lib/named-by-text";
@@ -18,6 +23,7 @@ import type {
 	PairRecord,
 	Records,
 } from "../records";
+import { findingOf } from "./compare-numbers";
 import {
 	addressOf,
 	commonCases,
@@ -26,7 +32,7 @@ import {
 	filesOf,
 	groupsOf,
 } from "./compare-pairs";
-import { filesAnswered } from "./compare-reads";
+import { filesAnswered, numbersIn } from "./compare-reads";
 import { comparisonAnswer } from "./compare-words";
 import {
 	judgeFileOf,
@@ -69,19 +75,18 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 	const { experiment, a, b, kind, isFresh, replies } = asked;
 	const held = context.records.comparisons.of(experiment.id);
 	const ofBoth = held.filter((each) => isOf(each, a.key) && isOf(each, b.key));
-	const last =
-		a.key === b.key
-			? ofBoth.findLast((each) => each.setup.kind === "same")
-			: ofBoth.findLast((each) => each.setup.kind !== "same");
+	const open = ofBoth.findLast((each) => !each.ended);
 	const picks = request.flags.picks ? (request.inputText ?? "") : "";
-	if (last && !last.ended) return readPicks(context, last, picks);
-	const isRead =
-		last &&
-		!isFresh &&
-		// a look is no comparison yet, and another rule for the replies is another comparison
-		!(last.setup.kind === "look" && kind === "full") &&
-		(!replies || ruleOf(last.setup.replies) === ruleOf(replies.name));
-	return isRead ? comparisonAnswer(context, last) : started(asked, ofBoth);
+	if (open) return readPicks(context, open, picks);
+	// a look is no comparison yet, and another rule for the replies is another reading; only --fresh reads new answers
+	const last = ofBoth.findLast(
+		({ setup }) =>
+			(kind === "look" ? setup.kind !== "same" : setup.kind === kind) &&
+			(!replies || ruleOf(setup.replies) === ruleOf(replies.name)),
+	);
+	return last && !isFresh
+		? comparisonAnswer(context, last)
+		: started(asked, ofBoth);
 };
 
 const isOf = (record: ComparisonRecord, key: VersionKey): boolean =>
@@ -181,35 +186,35 @@ function started(
 	asked: Asked,
 	ofBoth: readonly ComparisonRecord[],
 ): VerbAnswer {
-	const { context, experiment, a, b, kind, isFresh, criteria, replies } = asked;
+	const { context, experiment, a, b, isFresh, criteria, replies } = asked;
 	const { comparisons } = context.records;
-	const keptOn = (version: HeldVersion) =>
-		Experiment.keptOn(context, experiment, version.key);
-	const readBy = (records: (number | undefined)[]) =>
-		new Set(
-			records
-				.flatMap((id) => (id === undefined ? [] : comparisons.pairsOf(id)))
-				.flatMap((pair) => [addressOf(pair.a), addressOf(pair.b)]),
-		);
-	const chose = new Map(
-		[keptOn(a), keptOn(b)].flatMap((id) =>
-			[...readBy([id])].map((address) => [address, id] as const),
-		),
-	);
-	const read = readBy(ofBoth.map((each) => each.id));
+	const spent = Experiment.spent(context, experiment, a.key, b.key);
 	const texts = replies && linesOf(replies.text);
 	if (typeof texts === "string") return refused(context, texts, [HELP]);
 	const drawn = drawnPairs(context, {
 		a,
 		b,
-		isSame: kind === "same",
+		isSame: asked.kind === "same",
 		most: asked.most,
 		...(texts ? { texts } : {}),
-		out: isFresh ? new Set([...read, ...chose.keys()]) : new Set(),
-		last: new Set([...read, ...chose.keys()]),
+		out: isFresh ? spent : new Set(),
+		last: spent,
 	});
 	const why = whyNot(asked, drawn);
 	if (why) return refused(context, ...why);
+	const isThin = asked.kind === "full" && isThinIn(drawn);
+	const look = isThin && ofBoth.findLast((each) => each.setup.kind === "look");
+	if (look && drawn.pairs.every((pair) => spent.has(addressOf(pair.a))))
+		return refused(
+			context,
+			`most cases have one answer, and compare:${look.id}, a look, has read them: a verdict takes two new ones a case`,
+			[
+				...Experiment.draws(context, [b, a]).map(({ line }) => line),
+				gbenchLine("compare", a.address),
+			],
+		);
+	const kind = isThin ? "look" : asked.kind;
+	if (isThin) drawn.pairs = groupsOf(drawn.pairs)[0] ?? [];
 	if (asked.sources) {
 		const lacking = sourced(drawn, asked.sources);
 		if (lacking.length)
@@ -237,10 +242,19 @@ function started(
 	]
 		.sort((one, other) => one.n - other.n)
 		.map((pair, at) => ({ ...pair, n: at + 1, blindId: blindId() }));
-	const choseBy = pairs
-		.flatMap((pair) => [addressOf(pair.a), addressOf(pair.b)])
-		.map((address) => chose.get(address))
-		.find((id) => id !== undefined);
+	const kept = Experiment.keep(context, experiment, a.key);
+	const isFromStart = kept !== undefined && b.key === ORIGINAL;
+	const readIn = ({ a: one, b: other }: PairRecord) =>
+		[one, other].map(addressOf);
+	const choseBy = (["a", "b"] as const).flatMap((side) => {
+		const keep = Experiment.keep(context, experiment, { a, b }[side].key);
+		const n = keep?.comparison;
+		if (n === undefined) return [];
+		const chose = new Set(comparisons.pairsOf(n).flatMap(readIn));
+		return pairs.some((pair) => chose.has(addressOf(pair[side])))
+			? [{ side, n }]
+			: [];
+	})[0];
 	const id = comparisons.add(
 		{ experiment: experiment.id, a: a.key, b: b.key },
 		pairs,
@@ -252,9 +266,15 @@ function started(
 				: {}),
 			...(ofBoth.length && isFresh ? { fresh: true } : {}),
 			...(choseBy ? { choseBy } : {}),
-			...(keptOn(a) !== undefined && b.key === ORIGINAL
-				? { fromStart: true }
+			...(isFromStart ? { fromStart: true } : {}),
+			// on answers no keep had read: what it finds is no luck of theirs
+			...(isFromStart &&
+			kind === "full" &&
+			pairs.flatMap(readIn).every((address) => !spent.has(address))
+				? { confirms: true }
 				: {}),
+			...(isThin ? { isThin: true } : {}),
+			casesShared: commonCases(a, b).length,
 			...(replies ? { replies: replies.name } : {}),
 			failed: drawn.failed,
 			isShort: drawn.isShort,
@@ -274,6 +294,15 @@ function started(
 		? readPicks(context, record, "")
 		: judgesAnswer(context, record, record.setup.files, EXIT.done);
 }
+
+/** Most cases have one pair: what no verdict can be made of. */
+const isThinIn = ({ pairs }: Drawn): boolean => {
+	const perCase = [...Map.groupBy(pairs, (pair) => pair.case).values()];
+	return (
+		perCase.filter((held) => held.length < ANSWERS_LEAST).length * 2 >=
+		perCase.length
+	);
+};
 
 const blindId = () => `p-${randomBytes(4).toString("hex")}`;
 
@@ -310,7 +339,7 @@ function whyNot(
 	if (drawn.pairs.length === 0)
 		return [
 			isFresh
-				? "no answer is left that no comparison of these two has read: draw them first"
+				? "no answer is left that no comparison of these two, and none a keep stands on, has read: draw them first"
 				: "no case has an answer of both: draw them first",
 			[b, a].map((version) => Experiment.draw(context, version).line),
 		];
@@ -453,7 +482,13 @@ function readPicks(
 		writeMissing(context, asked, comparisons.pairsOf(id));
 		return judgesAnswer(context, asked, files, EXIT.stillRunning);
 	}
-	comparisons.pick(id, [...picked.values()], { isEnded: true });
+	const numbers = numbersIn(record, pairs);
+	comparisons.pick(id, [...picked.values()], {
+		isEnded: true,
+		...(numbers
+			? { setup: { ...setup, found: findingOf(setup.kind, numbers) } }
+			: {}),
+	});
 	return {
 		...comparisonAnswer(context, comparisons.get(id) as ComparisonRecord),
 		acted: true,

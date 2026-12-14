@@ -83,8 +83,8 @@ test("a look is enough to go on or drop, never to keep; a full comparison is, wi
 		by: "keep",
 	});
 	expect(bases(bench)).toEqual([
-		["next", { on: "comparison", n: 1, look: true }],
-		["keep", { on: "comparison", n: 2 }],
+		["next", { on: "comparison", n: 1, look: true, found: "leans better" }],
+		["keep", { on: "comparison", n: 2, found: "better" }],
 	]);
 });
 
@@ -174,7 +174,9 @@ test("after a keep: its answers again with the price, then how far from the orig
 	await compared(bench, ["v:c0x-2"], { pairs: "2" });
 	await bench.decide(["v:c0x-2", "keep", "better"]);
 	const yes = await bench.decide(["v:c0x-2", "keep"], { agreed: "yes" });
-	expect(yes.text).toMatch(/draw its answers again, about \$0\.\d+/);
+	expect(yes.text).toMatch(
+		/not confirmed on new answers yet: draw again, about \$0\.\d+/,
+	);
 	expect(yes.next).toEqual([
 		"gbench resend --tag t --n 3",
 		expect.stringMatching(/^gbench resend v:c\dx --n 3$/),
@@ -206,8 +208,8 @@ test("after a keep: its answers again with the price, then how far from the orig
 });
 
 test("--against names the reference, original goes back, a drop of a kept version cancels its keep, go on sets nothing", async () => {
-	const { bench, send } = await made(6, { n: "1" });
-	await send("shorter", "1");
+	const { bench, send } = await made(6, { n: "2" });
+	await send("shorter", "2");
 	await compared(bench, ["v:c0x-2"], { pairs: "2" });
 	await bench.decide(["v:c0x-2", "go-on", "x"]);
 	expect(referenceIn(bench).by).toBe("start");

@@ -43,6 +43,7 @@ const childLines = (children: string[]): string[] =>
 		? [`child: ${children.map((name) => `v:${name}`).join(", ")}`]
 		: [];
 
+import { confirmationOf, lastKept } from "./experiment-reference";
 import { repliesBeside } from "./experiment-replies";
 import {
 	type ExperimentContext,
@@ -426,6 +427,10 @@ function summaryOf(
 	const waits = ideas.groups.flatMap(
 		(group) => waitingOf(group, ideas.facts)?.verdict.kind ?? [],
 	);
+	const last = lastKept(context, experiment);
+	const doubted =
+		!experiment.ended && last && confirmationOf(context, experiment, last.key);
+	const isDoubted = typeof doubted === "object" && doubted.found === "worse";
 	const spentHere = context.records.experiments.spendOf(experiment.id);
 	return {
 		id: experimentAddress(experiment.id),
@@ -439,7 +444,7 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
-		...(waits.length
+		...(waits.length || isDoubted
 			? { waitsForHuman: waits.includes("ask") ? "question" : "decision" }
 			: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],
@@ -695,10 +700,16 @@ function stampOf(
 	const { comparisons, verdicts } = context.records;
 	const held = comparisons.of(id);
 	const filed = verdicts.of(id);
-	if (!held.length && !filed.length) return {};
 	const open = held
 		.filter((each) => !each.ended)
 		.flatMap((each) => comparisons.pairsOf(each.id));
+	// new words are a new version; another case of one is not worth a read in the middle of a batch
+	const versions = new Set(
+		roundsOf(context, id).map((round) =>
+			round.baseline ? round.why : ideaKeyOf(round),
+		),
+	).size;
+	if (!versions) return {};
 	const parts = [
 		held.length,
 		open.length,
@@ -706,12 +717,7 @@ function stampOf(
 		filed.length,
 		filed.filter((each) => each.state === "held").length,
 		events,
-		// new words are a new version; another case of one is not worth a read in the middle of a batch
-		new Set(
-			roundsOf(context, id).map((round) =>
-				round.baseline ? round.why : ideaKeyOf(round),
-			),
-		).size,
+		versions,
 	];
 	return { comparisonsAt: parts.join(".") };
 }

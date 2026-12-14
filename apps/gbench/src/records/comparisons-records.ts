@@ -1,7 +1,12 @@
 // The comparisons of versions and their pairs (the compare spec): what was set up, and what the judges picked. What the
 // picks come to is worked out where it is read, never stored.
 import type { Database } from "bun:sqlite";
-import type { CaseFacts, Comparison, Side } from "@graph-bench/contracts";
+import type {
+	CaseFacts,
+	Comparison,
+	Finding,
+	Side,
+} from "@graph-bench/contracts";
 
 /** What a comparison was started with. */
 export interface ComparisonSetup
@@ -10,6 +15,7 @@ export interface ComparisonSetup
 		| "kind"
 		| "fresh"
 		| "choseBy"
+		| "casesShared"
 		| "fromStart"
 		| "replies"
 		| "failed"
@@ -25,6 +31,12 @@ export interface ComparisonSetup
 	facts: Record<string, CaseFacts>;
 	/** The judges' files, in order: the pair at `file` 1 is in the first. */
 	files: string[];
+	/** What it found, kept as it ended: a decision asks for it where no pick is read. */
+	found?: Finding;
+	/** Of a kept version against the original, on answers no keep had rested on: what confirms the keep. */
+	confirms?: true;
+	/** A look because most cases had one answer of a version. */
+	isThin?: true;
 	/** Pairs with no usable pick went to a fresh judge once. */
 	askedAgain?: true;
 }
@@ -59,6 +71,8 @@ export interface PairRecord {
 	/** Its file's place from 1; absent for a pair no judge has to read. */
 	file?: number;
 	better?: Side | "tie";
+	/** Its judge wrote another pick for it too. */
+	twice?: true;
 	grades?: Record<Side, Record<string, number>>;
 	why?: string;
 }

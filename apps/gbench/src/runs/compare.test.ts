@@ -251,8 +251,8 @@ test("a version against itself: each pair in both orders, with two judges, and h
 });
 
 test("--replies: the judge reads the reader's text; a reply without a line, and a line that is none, are refused", async () => {
-	const { bench, send } = await made(6, { n: "1" });
-	await send("shorter", "1");
+	const { bench, send } = await made(6, { n: "2" });
+	await send("shorter", "2");
 	const { tries, variants } = bench.context.records;
 	const lines = variants.takenNames().flatMap((name) =>
 		tries.ofVariant(name).map((each) =>
@@ -276,7 +276,7 @@ test("--replies: the judge reads the reader's text; a reply without a line, and 
 	// an empty reply loses, and no judge is asked
 	const done = await bench.compare(["v:c0x-2"], flags, lines.join("\n"));
 	expect(done.exit).toBe(EXIT.done);
-	expect(numbersIn(done).pairs.won).toBe(6);
+	expect(numbersIn(done).pairs.won).toBe(12);
 	expect(numbersIn(done).grades).toBeUndefined();
 	expect(done.text).toMatch(/as-shown@[0-9a-f]{4}/);
 	expect(detailOf(bench, 1).pairs[0]).toMatchObject({

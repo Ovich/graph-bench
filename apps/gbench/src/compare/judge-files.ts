@@ -128,36 +128,48 @@ export function pairsPicked(
 	pairs: readonly PairRecord[],
 	criteria: JudgeBrief["criteria"],
 ): PairRecord[] {
-	const open = new Map(
-		pairs.filter((pair) => !pair.better).map((pair) => [pair.blindId, pair]),
+	const held = new Map(
+		pairs
+			.filter((pair) => pair.file !== undefined)
+			.map((pair) => [pair.blindId, pair]),
 	);
-	return text.split("\n").flatMap((line) => {
+	const read = new Map<string, PairRecord>();
+	const keep = (pair: PairRecord) => {
+		held.set(pair.blindId, pair);
+		read.set(pair.blindId, pair);
+	};
+	for (const line of text.split("\n")) {
 		let said: SaidPick;
 		try {
 			said = JSON.parse(line) as SaidPick;
 		} catch {
-			return [];
+			continue;
 		}
-		const pair = open.get(String(said?.pair));
+		const pair = held.get(String(said?.pair));
 		const [one, two] = [said?.grades_1, said?.grades_2].map((grades) =>
 			gradesOf(grades, criteria),
 		);
-		const better = { 1: "1", 2: "2", tie: "tie" }[String(said?.better)];
-		if (!pair || !one || !two || !better) return [];
-		open.delete(pair.blindId);
+		const picked = { 1: "1", 2: "2", tie: "tie" }[String(said?.better)];
+		if (!pair || !one || !two || !picked) continue;
 		const second = otherOf(pair.first);
-		return [
-			{
-				...pair,
-				better: better === "tie" ? "tie" : better === "1" ? pair.first : second,
-				grades: { [pair.first]: one, [second]: two } as Record<
-					Side,
-					Record<string, number>
-				>,
-				why: String(said.why ?? "").slice(0, 300),
-			},
-		];
-	});
+		const better =
+			picked === "tie" ? "tie" : picked === "1" ? pair.first : second;
+		// the first pick stands; another that says otherwise is told
+		if (pair.better) {
+			if (pair.better !== better) keep({ ...pair, twice: true });
+			continue;
+		}
+		keep({
+			...pair,
+			better,
+			grades: { [pair.first]: one, [second]: two } as Record<
+				Side,
+				Record<string, number>
+			>,
+			why: String(said.why ?? "").slice(0, 300),
+		});
+	}
+	return [...read.values()];
 }
 
 /** Every criterion's grade, whole and from 1 to 10; else none. */

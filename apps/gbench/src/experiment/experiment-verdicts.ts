@@ -19,9 +19,12 @@ import {
 	basisOf,
 	basisWords,
 	evidenceFor,
+	luckWords,
 	restedOn,
+	versionsCompared,
 } from "./experiment-judged";
 import { experimentOfVariant, lateMark } from "./experiment-late";
+import { confirmationOf } from "./experiment-reference";
 import { type ExperimentContext, heldIdeasOf } from "./experiment-rounds";
 import {
 	type ExperimentVerbContext,
@@ -269,7 +272,7 @@ export function filedVerdict(
 			})
 		: undefined;
 	if (evidence && "refused" in evidence)
-		return refusedWith(evidence.refused, evidence.next);
+		return refused(context, "verdict", evidence.refused, evidence.next);
 	if (isYes)
 		context.records.verdicts.update((proposal as VerdictRecord).seq, {
 			state: "held",
@@ -304,11 +307,6 @@ export function filedVerdict(
 		acted: true,
 	};
 }
-
-const currentKeep = (context: ExperimentContext, variant: string) =>
-	context.records.verdicts
-		.ofVariant(variant)
-		.findLast((each) => each.kind === "keep" && each.by === "agent");
 
 function filedAnswer(
 	context: ExperimentVerbContext,
@@ -350,20 +348,24 @@ function filedAnswer(
 	const hint = kind === "ask" ? ANSWER_HINT : decideHint(variant);
 	const version = versionOfVariant(context, experiment, variant);
 	const kept =
-		kind === "keep" && !waits && options.by === undefined && version
-			? afterKeep(
-					context,
-					experiment,
-					version,
-					currentKeep(context, variant)?.comparison,
-				)
+		kind === "keep" &&
+		!waits &&
+		options.by === undefined &&
+		version &&
+		confirmationOf(context, experiment, version.key) === "waiting"
+			? afterKeep(context, experiment, version)
 			: undefined;
 	return experimentAnswer(
 		context,
 		experiment.id,
-		[...lines, ...(waits ? [hint] : []), ...(kept ? [kept.text] : [])].join(
-			"\n",
-		),
+		[
+			...lines,
+			...(kind === "keep" && waits
+				? luckWords(versionsCompared(context, experiment))
+				: []),
+			...(waits ? [hint] : []),
+			...(kept ? [kept.text] : []),
+		].join("\n"),
 		stops
 			? [WAIT_LINE]
 			: [

@@ -7,13 +7,16 @@ import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { HELP_LINE } from "./consts";
-import { drawOf } from "./experiment-draws";
+import { drawOf, drawsOf, spentBy } from "./experiment-draws";
 import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
 import {
 	basisOf,
 	countsOf,
+	foundOf,
 	judgmentsOf,
+	keepOrBack,
 	recordedJudge,
+	versionsCompared,
 } from "./experiment-judged";
 import { experimentOfVariant } from "./experiment-late";
 import {
@@ -24,7 +27,7 @@ import {
 	variantsFound,
 	verdictSectionOf,
 } from "./experiment-reads";
-import { keptOnOf, referenceOf } from "./experiment-reference";
+import { confirmationOf, keepOf, referenceOf } from "./experiment-reference";
 import {
 	type ExperimentContext,
 	ideaFactsOf,
@@ -63,8 +66,9 @@ import { waitBoundMs, waitedOnHuman } from "./experiment-wait";
 import { peerNextLines } from "./peer-next-lines";
 import { triesGradesOf } from "./round-grades";
 
+export { ANSWERS_LEAST } from "./experiment-draws";
 export type { GateAnswer, GatedSend } from "./experiment-gate";
-export { basisWords } from "./experiment-judged";
+export { basisWords, luckWords } from "./experiment-judged";
 export type { ExperimentContext } from "./experiment-rounds";
 export { MANDATE_EXAMPLE } from "./experiment-verbs";
 
@@ -236,8 +240,15 @@ export const Experiment = {
 	counts: countsOf,
 	/** The line that draws a version's answers again, and its price. */
 	draw: drawOf,
-	/** The comparison a version was kept on, if it was. */
-	keptOn: keptOnOf,
+	draws: drawsOf,
+	/** A version's keep that holds, and whether new answers bore it out; what is no new answer for two versions. */
+	keep: keepOf,
+	confirmation: confirmationOf,
+	keepOrBack,
+	spent: spentBy,
+	/** What a comparison found of one of its versions; how many versions were compared. */
+	findingOn: foundOf,
+	compared: versionsCompared,
 	/** One `--why` on all its cases, or the original, by key; the one a variant is a request of. */
 	versions: versionsOf,
 	version: versionOfVariant,

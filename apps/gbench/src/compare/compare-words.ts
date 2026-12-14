@@ -5,28 +5,54 @@ import {
 	type Count,
 	EXIT,
 	type Interval,
+	sharePercent,
 	signedGrade,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { Experiment, type ExperimentContext } from "../experiment";
+import {
+	Experiment,
+	type ExperimentContext,
+	type HeldVersion,
+	luckWords,
+} from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord } from "../records";
+import { findingOf } from "./compare-numbers";
 import { comparisonOf, namesOf } from "./compare-reads";
 
-const percent = (share: number): string => `${Math.round(share * 100)}`;
-const outOf = ({ count, of }: Count): string => `${percent(count / of)} %`;
-const between = ({ low, high }: Interval): string =>
-	`(${signedGrade(low)} to ${signedGrade(high)})`;
+const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
+const between = ({ low, high }: Interval, sure = ""): string =>
+	`(${signedGrade(low)} to ${signedGrade(high)}${sure})`;
 
-const VERDICTS = {
-	full: (said: Comparison) => said.numbers?.verdict,
-	look: ({ numbers }: Comparison) => {
-		const share = numbers?.share.value ?? 0.5;
-		return `a look, leans ${share > 0.5 ? "better" : share < 0.5 ? "worse" : "neither way"}`;
-	},
-	same: () => "the judge against itself",
+/** Why a share clear of even is no verdict. */
+const OPEN_FOR = {
+	"few cases": "fewer than 6 cases differ",
+	"pairs without a pick": "too many pairs have no pick",
+	"failed sends": "too many sends failed on one side",
 } as const;
+
+/** Beside a verdict, when it does not speak for all the cases both versions have. */
+export const onCases = (cases: number, shared: number): string =>
+	cases < shared ? `, on ${cases} of ${shared} cases` : "";
+
+function foundWords({ kind, numbers, casesShared }: Comparison): string {
+	if (kind === "same") return "the judge against itself";
+	if (!numbers) return "nothing to say";
+	const found = `${findingOf(kind, numbers)}${onCases(numbers.cases, casesShared)}`;
+	return kind === "look"
+		? `a look, ${found}`
+		: `${found}${numbers.openFor ? `, for ${OPEN_FOR[numbers.openFor]}` : ""}`;
+}
+
+/** The comparisons of the same two before it: a verdict found at the third try says less. */
+const repeatLines = ({ earlier = [] }: Comparison): string[] =>
+	earlier.length
+		? [
+				`comparison ${earlier.length + 1} of these two: ${earlier.map(({ n, found }) => `compare:${n} ${found.startsWith("leans") ? `${found}, a look` : `was ${found}`}`).join(", ")}`,
+			]
+		: [];
 
 /** Its figures, a line each. */
 function numberLines(
@@ -42,28 +68,33 @@ function numberLines(
 		...(longer ? [`the longer reply wins ${outOf(longer)}`] : []),
 		...(second ? [`second place ${outOf(second)}`] : []),
 	];
-	const size = `${cases} cases, ${picks} picks, ${pairs.tied} ties${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
+	const size = `${plural(cases, "case")}, ${plural(picks, "pick")}, ${plural(pairs.tied, "tie")}${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
 	if (kind === "same")
 		return [
 			`its two orders agree on ${numbers.ordersAgree ? outOf(numbers.ordersAgree) : "no pair"}; ${leans.join(", ")}`,
 			size,
 		];
 	const rows = [
-		...(grades ? [{ name: "grades", ...grades }] : []),
-		...criteria.map((each) => ({ ...each, name: `  ${each.name}` })),
+		...(grades ? [{ name: "grades", sure: "", ...grades }] : []),
+		// several criteria, several chances of a false one: each is asked more
+		...criteria.map((each) => ({
+			...each,
+			name: `  ${each.name}`,
+			sure: ", 99 %",
+		})),
 	];
 	const width = Math.max(0, ...rows.map(({ name }) => name.length));
 	return [
-		`${percent(share.value)} % of the picks for ${names.a}, between ${percent(share.low)} and ${percent(share.high)}; even is 50. ${size}`,
+		`${sharePercent(share.value)} % for ${names.a}, every case counted once, between ${sharePercent(share.low)} and ${sharePercent(share.high)}, 95 %; even is 50. ${size}`,
 		...rows.map(
 			(each) =>
-				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}`,
+				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${each.cases < cases ? `, ${each.cases} cases graded` : ""}`,
 		),
 		[
-			`${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}: ${leans.join(", ")}`,
+			`${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${leans.length ? `: ${leans.join(", ")}` : ""}`,
 			...(numbers.alike
 				? [
-						`${percent(numbers.alike.share)} % at similar length (${numbers.alike.pairs} pairs)`,
+						`${sharePercent(numbers.alike.share)} % at similar length (${numbers.alike.pairs} pairs)`,
 					]
 				: []),
 			...(said.againstItself
@@ -76,17 +107,40 @@ function numberLines(
 }
 
 /** The figures stand apart from what may have moved them. */
-function noteLines(said: Comparison, names: { b: string }): string[] {
+function noteLines(
+	said: Comparison,
+	names: { a: string; b: string },
+): string[] {
+	const { numbers, choseBy } = said;
 	const failed = said.failed.a + said.failed.b;
+	const { verdict, grades, againstGrades, pickedTwice } = numbers ?? {};
+	const isSplit =
+		grades &&
+		((verdict === "better" && grades.value < 0) ||
+			(verdict === "worse" && grades.value > 0));
 	return [
+		...repeatLines(said),
+		...(isSplit
+			? ["the picks and the grades say opposite things: read the lost pairs"]
+			: []),
+		...(againstGrades
+			? [
+					`${againstGrades.count} of ${againstGrades.of} picks went to the reply the same judge graded lower`,
+				]
+			: []),
+		...(pickedTwice
+			? [
+					`${pickedTwice} pairs were picked twice, not the same: the first pick counts`,
+				]
+			: []),
 		...(failed
 			? [
 					`${failed} sends failed and were left out: ${said.failed.a} and ${said.failed.b}`,
 				]
 			: []),
-		...(said.choseBy
+		...(choseBy
 			? [
-					`the answers of ${names.b} are those that chose it (compare:${said.choseBy}): its luck is in this`,
+					`the answers of ${names[choseBy.side]} are those that chose it (compare:${choseBy.n}): its luck is in this`,
 				]
 			: []),
 		...(said.messagesLeftOut
@@ -119,11 +173,16 @@ export function comparisonAnswer(
 			context,
 			"compare",
 			[
-				`compare:${record.id}  ${a.label}${against}: ${record.ended ? (VERDICTS[said.kind](said) ?? "nothing to say") : `judges ${said.judges.count} of ${said.judges.of}`}`,
+				`compare:${record.id}  ${a.label}${against}: ${record.ended ? foundWords(said) : `judges ${said.judges.count} of ${said.judges.of}`}`,
 				...(record.ended
 					? [
 							...numberLines(said, labels, record.setup.judge),
 							...noteLines(said, labels),
+							...(said.numbers?.verdict === "better" &&
+							!record.setup.confirms &&
+							experiment
+								? luckWords(Experiment.compared(context, experiment))
+								: []),
 						]
 					: []),
 			].join("\n"),
@@ -142,17 +201,33 @@ function nextOf(
 	said: Comparison,
 ): string[] {
 	const experiment = context.records.experiments.get(record.experiment);
-	const version =
-		experiment && Experiment.versions(context, experiment).get(record.a);
+	const versions = experiment
+		? Experiment.versions(context, experiment)
+		: new Map<string, HeldVersion>();
+	const version = versions.get(record.a);
 	if (said.kind === "same" || !said.numbers || !version)
 		return ["gbench show '@exp'"];
 	const decide = (kind: string) =>
 		gbenchLine("decide", version.address, kind, "<reason>");
 	const { verdict, share } = said.numbers;
-	if (said.kind === "look")
+	if (said.kind === "look") {
+		const full = [
+			...(record.setup.isThin
+				? Experiment.draws(
+						context,
+						[record.b, record.a].flatMap((key) => versions.get(key) ?? []),
+					).map(({ line }) => line)
+				: []),
+			gbenchLine("compare", version.address),
+		];
 		return share.value > 0.5
-			? [gbenchLine("compare", version.address), decide("go-on")]
-			: [decide("drop"), decide("go-on")];
+			? [...full, decide("go-on")]
+			: [...full, decide("drop"), decide("go-on")];
+	}
+	if (record.setup.confirms)
+		return verdict === "worse"
+			? Experiment.keepOrBack(version)
+			: ["gbench show '@exp'"];
 	return verdict === "better"
 		? [decide("keep")]
 		: verdict === "worse"

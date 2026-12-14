@@ -1421,7 +1421,7 @@ export interface ExperimentSummary {
 	ended?: string;
 	roundCount: number;
 	keptCount: number;
-	/** What needs the human now, the question first when both do; whether sends stop for it (`state` "waiting for the human") or go on. */
+	/** What needs the human now, the question first when both do, a kept version that new answers found worse among the decisions; whether sends stop for it (`state` "waiting for the human") or go on. */
 	waitsForHuman?: "question" | "decision";
 	/** The labs its rounds were sent on: where the page finds the experiment a `v:<variant>` was sent in. */
 	labs: string[];
@@ -1457,7 +1457,7 @@ export interface ExperimentDetail extends ExperimentSummary {
 	humanWords: HumanWords[];
 	/** What the agent read of its variants' replies, oldest first. */
 	reads: LabRead[];
-	/** Differs whenever `GET /api/experiments/:id/comparisons` would, an answered try aside; no time. Absent: no comparison, no decision. */
+	/** Differs whenever `GET /api/experiments/:id/comparisons` would, an answered try aside; no time. Absent while nothing was sent. */
 	comparisonsAt?: string;
 }
 

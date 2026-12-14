@@ -26,9 +26,11 @@ const stamp = (bench: TagBench) =>
 
 test("the experiment's one read: versions, the reference, comparisons with their numbers, decisions and what they rest on", async () => {
 	const { bench, send } = await made(6, { n: "2" });
-	expect(stamp(bench)).toBeUndefined();
+	// the original alone is one to beat already
+	const alone = stamp(bench);
+	expect(alone).toBeString();
 	await send("shorter", "2");
-	const stamps = [stamp(bench)];
+	const stamps = [alone, stamp(bench)];
 	const next = () => stamps.push(stamp(bench));
 	const look = await bench.compare(["v:c0x-2"], { pairs: "1" });
 	next();
@@ -193,7 +195,7 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 		[
 			"versions: 2, 2 judged or decided on",
 			"  the one to beat: the original  16 of 16 answers judged",
-			'  v1 "shorter"  +1.8 better  keep, to confirm: it says less (compare:1)  16 of 16 answers judged',
+			'  v1 "shorter"  +1.8 better  keep, to confirm: it says less (compare:1, better)  16 of 16 answers judged',
 		].join("\n"),
 	);
 });

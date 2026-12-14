@@ -1,8 +1,10 @@
 // A version's answers drawn again (the compare spec §3, "Fresh answers"): the line that does it and its price. A version
 // kept because its answers won carries their luck into every later comparison, until it has others.
+import type { VersionKey } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import type { ExperimentRecord } from "../records";
+import { keptOnAll } from "./experiment-reference";
 import type { ExperimentContext } from "./experiment-rounds";
 import { type HeldVersion, ORIGINAL, versionsOf } from "./experiment-versions";
 
@@ -45,42 +47,69 @@ export function drawOf(
 	};
 }
 
-/** What follows a confirmed keep: its own answers again, the original's too when they all chose it, then how far it has come. */
+/** A verdict takes as many answers a case, on most cases. */
+export const ANSWERS_LEAST = 2;
+
+/** The answers that are new to no comparison of these two: what one of theirs read, and what any keep stood on. */
+export const spentBy = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	a: VersionKey,
+	b: VersionKey,
+): ReadonlySet<string> => {
+	const { comparisons } = context.records;
+	const ofBoth = comparisons
+		.of(experiment.id)
+		.filter((each) => [a, b].every((key) => key === each.a || key === each.b));
+	return new Set(
+		[...ofBoth.map(({ id }) => id), ...keptOnAll(context, experiment)]
+			.flatMap((id) => comparisons.pairsOf(id))
+			.flatMap((pair) => [pair.a, pair.b])
+			.map((side) => `v:${side.variant}/t:${side.n}`),
+	);
+};
+
+/** The draws of the versions that lack answers for a verdict, what is spent left out. */
+export const drawsOf = (
+	context: ExperimentContext,
+	versions: readonly HeldVersion[],
+	spent: ReadonlySet<string> = new Set(),
+): ReturnType<typeof drawOf>[] =>
+	versions
+		.filter(({ cases }) => {
+			const lacking = [...cases.values()].filter(
+				({ name }) =>
+					context.records.tries
+						.ofVariant(name)
+						.filter(
+							(each) =>
+								each.kind === "try" &&
+								each.status === "answered" &&
+								!spent.has(`v:${name}/t:${each.n}`),
+						).length < ANSWERS_LEAST,
+			);
+			return lacking.length * 2 >= cases.size;
+		})
+		.map((version) => drawOf(context, version));
+
+/** What follows a keep that holds: new answers of either that lacks them, then both compared on those. */
 export function afterKeep(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	kept: HeldVersion,
-	comparison: number | undefined,
 ): { text: string; next: string[] } {
-	const { comparisons, tries } = context.records;
 	const original = versionsOf(context, experiment).get(ORIGINAL);
-	const pairs = comparison === undefined ? [] : comparisons.pairsOf(comparison);
-	const chose = new Set(
-		pairs.flatMap(({ a, b }) =>
-			[a, b].map((each) => `${each.variant}/${each.n}`),
-		),
-	);
-	const isSpent =
-		original &&
-		[...original.cases.values()].every(({ name }) =>
-			tries
-				.ofVariant(name)
-				.every(
-					(each) =>
-						each.status !== "answered" || chose.has(`${name}/${each.n}`),
-				),
-		);
-	const draws = [kept, ...(isSpent ? [original] : [])].map((version) =>
-		drawOf(context, version),
+	const draws = drawsOf(
+		context,
+		[kept, ...(original ? [original] : [])],
+		spentBy(context, experiment, kept.key, ORIGINAL),
 	);
 	const dollars = draws.reduce((sum, each) => sum + each.dollars, 0);
 	return {
-		text: `it is the one to beat now: draw its answers again, about ${moneyText(dollars)}, since these won by their luck too; then measure how far it is from the original`,
+		text: `it is the one to beat now, not confirmed on new answers yet: ${draws.length ? `draw again, about ${moneyText(dollars)}, then ` : ""}compare it with the original, on answers that chose nothing`,
 		next: [
 			...draws.map(({ line }) => line),
-			...(original
-				? [gbenchLine("compare", kept.address, ORIGINAL, "--fresh")]
-				: []),
+			gbenchLine("compare", kept.address, ORIGINAL, "--fresh"),
 		],
 	};
 }

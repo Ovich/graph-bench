@@ -3,11 +3,14 @@
 //  2. several answers to one case are not several witnesses: a case counts once, as the mean of its pairs;
 //  3. the result is the mean over the cases, with a t interval: mean ± t × spread between the cases ÷ √cases;
 //  4. better or worse only when even (a half) lies outside the interval, and at least 6 cases are not even;
-//  5. grades explain and never decide: their differences are worked out the same way, case by case.
+//  5. grades explain and never decide: their differences are worked out the same way, case by case. Two equal replies are
+//     a difference of nothing; a pair with an empty reply has no grade and is in none of them;
+//  6. what says how a judge leans counts only the pairs a judge read.
 import type {
 	ComparisonNumbers,
 	ComparisonVerdict,
 	Count,
+	Finding,
 	GradeStep,
 	Interval,
 	Side,
@@ -22,13 +25,17 @@ export interface JudgedPair {
 	better?: Side | "tie";
 	/** By criterion; absent for a pair no judge read. */
 	grades?: Record<Side, Record<string, number>>;
+	/** The two replies are the same. */
+	isEqual: boolean;
+	twice?: true;
 	/** How long each reply is, in words. */
 	words: Record<Side, number>;
 	/** What makes two pairs one in two orders: their answers, whatever the order. Same against same only. */
 	answers: string;
 }
 
-const CASES_NOT_EVEN_LEAST = 6;
+/** Fewer that agree happen too often by chance: 5 in a row, 1 time in 16. */
+const CASES_APART_LEAST = 6;
 const NO_PICK_MOST = 0.1;
 /** Above it the longer reply wins too often, and the share at similar length is said. */
 const LONGER_WINS_MOST = 0.6;
@@ -116,13 +123,11 @@ function stepOf(
 ): GradeStep {
 	const sideOf = (side: Side) => (pair: JudgedPair) =>
 		pair.grades && gradeOf(pair.grades[side]);
-	const apart = intervalOf(
-		byCaseOf(
-			pairs,
-			({ grades }) => grades && gradeOf(grades.a) - gradeOf(grades.b),
-		),
-		table,
+	const byCase = byCaseOf(pairs, ({ grades, isEqual }) =>
+		isEqual ? 0 : grades && gradeOf(grades.a) - gradeOf(grades.b),
 	);
+	const apart = intervalOf(byCase, table);
+	const differ = byCase.filter((each) => each !== 0).length;
 	return {
 		value: apart.value,
 		// grades go from 1 to 10: two stand at most 9 apart
@@ -130,7 +135,11 @@ function stepOf(
 		high: Math.min(9, apart.high),
 		a: mean(byCaseOf(pairs, sideOf("a"))),
 		b: mean(byCaseOf(pairs, sideOf("b"))),
-		clear: !isLook && (apart.low > 0 || apart.high < 0),
+		clear:
+			!isLook &&
+			differ >= CASES_APART_LEAST &&
+			(apart.low > 0 || apart.high < 0),
+		cases: byCase.length,
 	};
 }
 
@@ -142,6 +151,20 @@ const countOf = (held: readonly boolean[]): Count | undefined =>
 	held.length
 		? { count: held.filter(Boolean).length, of: held.length }
 		: undefined;
+
+/** In a word: the verdict, or where a look leans. */
+export const findingOf = (
+	kind: "full" | "look" | "same",
+	{ verdict, share }: ComparisonNumbers,
+): Finding => {
+	if (kind !== "look") return verdict;
+	const leans = share.value - 0.5;
+	return leans > 0
+		? "leans better"
+		: leans < 0
+			? "leans worse"
+			: "leans neither way";
+};
 
 /** What a finished comparison says; undefined when no pair has a pick. `isShort`: too many sends failed on one side. */
 export function numbersOf(
@@ -163,32 +186,30 @@ export function numbersOf(
 			(held) => held.length,
 		),
 	);
-	const isOpen =
-		options.kind !== "full" ||
-		options.isShort ||
-		noPick > all.length * NO_PICK_MOST ||
-		uneven < CASES_NOT_EVEN_LEAST;
-	const verdict: ComparisonVerdict = isOpen
-		? "not certain"
-		: share.low > 0.5
-			? "better"
-			: share.high < 0.5
-				? "worse"
-				: "not certain";
+	const found: ComparisonVerdict =
+		share.low > 0.5 ? "better" : share.high < 0.5 ? "worse" : "not certain";
+	const openFor = options.isShort
+		? "failed sends"
+		: noPick > all.length * NO_PICK_MOST
+			? "pairs without a pick"
+			: uneven < CASES_APART_LEAST
+				? "few cases"
+				: undefined;
+	const isOpen = options.kind !== "full" || openFor !== undefined;
 
-	const chosen = pairs.filter((pair) => pair.better !== "tie");
+	const graded = pairs.filter((pair) => pair.grades);
+	const chosen = graded.filter((pair) => pair.better !== "tie");
 	const longer = countOf(
 		chosen.flatMap(({ words, better }) =>
 			words.a === words.b ? [] : [words.a > words.b === (better === "a")],
 		),
 	);
-	const alike = pairs.filter(
+	const alike = graded.filter(
 		({ words }) =>
 			Math.min(words.a, words.b) >= ALIKE_LEAST * Math.max(words.a, words.b),
 	);
-	const graded = pairs.filter((pair) => pair.grades);
 	const isLook = options.kind === "look";
-	const orders = [...Map.groupBy(pairs, (pair) => pair.answers).values()];
+	const orders = [...Map.groupBy(graded, (pair) => pair.answers).values()];
 	const second = countOf(chosen.map((pair) => pair.better !== pair.first));
 	const ordersAgree =
 		options.kind === "same"
@@ -198,10 +219,20 @@ export function numbersOf(
 					),
 				)
 			: undefined;
+	const againstGrades = countOf(
+		chosen.map(({ grades, better }) => {
+			const apart = grades ? wholeOf(grades.a) - wholeOf(grades.b) : 0;
+			return better === "a" ? apart < 0 : apart > 0;
+		}),
+	);
+	const twice = pairs.filter((pair) => pair.twice).length;
 	const ended = (better: JudgedPair["better"]) =>
 		pairs.filter((pair) => pair.better === better).length;
 	return {
-		verdict,
+		verdict: isOpen ? "not certain" : found,
+		...(options.kind === "full" && openFor && found !== "not certain"
+			? { openFor }
+			: {}),
 		share,
 		cases: byCase.length,
 		uneven,
@@ -209,11 +240,11 @@ export function numbersOf(
 			? { answersEach: pairs.length / byCase.length }
 			: {}),
 		pairs: { won: ended("a"), lost: ended("b"), tied: ended("tie"), noPick },
-		...(graded.length ? { grades: stepOf(graded, wholeOf, T_95, isLook) } : {}),
+		...(graded.length ? { grades: stepOf(pairs, wholeOf, T_95, isLook) } : {}),
 		criteria: graded.length
 			? options.criteria.map((name) => ({
 					name,
-					...stepOf(graded, (grades) => grades[name] as number, T_99, isLook),
+					...stepOf(pairs, (grades) => grades[name] as number, T_99, isLook),
 				}))
 			: [],
 		words: {
@@ -226,6 +257,8 @@ export function numbersOf(
 					alike: { share: mean(byCaseOf(alike, worthOf)), pairs: alike.length },
 				}
 			: {}),
+		...(againstGrades?.count ? { againstGrades } : {}),
+		...(twice ? { pickedTwice: twice } : {}),
 		...(second ? { second } : {}),
 		...(ordersAgree ? { ordersAgree } : {}),
 	};
