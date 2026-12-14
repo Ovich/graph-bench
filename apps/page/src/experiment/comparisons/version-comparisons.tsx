@@ -1,0 +1,68 @@
+// A version's comparisons, in its pane: what was decided on it, what it was compared with, and what was compared with it.
+import type { Comparison, ExperimentComparisons } from "@graph-bench/contracts";
+import { countOf } from "../../lib/amount-words";
+import { Moment } from "../idea-parts";
+import type { IdeaRow } from "../idea-rows";
+import { Decided, Found } from "./comparison-words";
+import {
+	decisionOf,
+	judgedByOf,
+	nameOf,
+	versionOfRow,
+} from "./comparisons-reading";
+
+export function VersionComparisons(props: {
+	held: ExperimentComparisons;
+	row: IdeaRow;
+	onOpen: (n: number) => void;
+}) {
+	const { held } = props;
+	const version = versionOfRow(held, props.row);
+	if (!version) return null;
+	const decision = decisionOf(held, version.key);
+	const met = (words: string, side: "a" | "b") => {
+		const other = side === "a" ? "b" : "a";
+		const comparisons = held.comparisons.filter(
+			(each: Comparison) => each.kind !== "same" && each[side] === version.key,
+		);
+		return (
+			comparisons.length > 0 && (
+				<section className="cp-met">
+					<h4>{words}</h4>
+					{comparisons.map((each) => (
+						<button
+							type="button"
+							key={each.n}
+							onClick={() => props.onOpen(each.n)}
+						>
+							<Moment at={each.at} what="compared" />
+							<span>{nameOf(held, each[other])}</span>
+							<Found comparison={each} />
+						</button>
+					))}
+				</section>
+			)
+		);
+	};
+	return (
+		<div className="cp-version">
+			<p>
+				{countOf(version.answers, "answer")}, judged by:{" "}
+				<b>{judgedByOf(held, version)}</b>
+			</p>
+			{decision && (
+				<div className="cp-decision">
+					<Decided held={held} decision={decision} dated />
+				</div>
+			)}
+			{version.opinions.map((opinion) => (
+				<p key={`${opinion.by}${opinion.at}`}>
+					<b>{opinion.by}</b> {opinion.kind}: {opinion.words}{" "}
+					<Moment at={opinion.at} what="said" />
+				</p>
+			))}
+			{met("compared with", "a")}
+			{met("others compared with it", "b")}
+		</div>
+	);
+}

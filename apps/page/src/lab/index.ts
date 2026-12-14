@@ -1,4 +1,5 @@
 export {
+	comparisonOfTyped,
 	labOfTyped,
 	labScreenAddressOf,
 } from "./lab-address";
@@ -14,4 +15,4 @@ export {
 	replyPartsOf,
 	replyWordsOf,
 } from "./reply-reading";
-export { useVersionedReads } from "./versioned-read";
+export { useVersionedRead, useVersionedReads } from "./versioned-read";

@@ -59,42 +59,6 @@
 	border-color: var(--acc);
 	color: #fff;
 }
-.xstate {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	margin-left: 14px;
-	font: 500 12px var(--sans);
-	white-space: nowrap;
-	color: var(--faint);
-}
-.xstate::before {
-	content: "";
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: var(--faint);
-}
-.xstate.running {
-	color: var(--acc);
-}
-.xstate.running::before {
-	background: var(--acc);
-}
-.xstate.withyou,
-.xstate.paused {
-	color: var(--wait);
-}
-.xstate.withyou::before,
-.xstate.paused::before {
-	background: var(--wait);
-}
-.xstate.over {
-	color: var(--err);
-}
-.xstate.over::before {
-	background: var(--err);
-}
 .xh2 {
 	margin-top: 6px;
 	font: 13px var(--sans);
@@ -133,29 +97,6 @@
 	flex: 1;
 	min-height: 0;
 	height: auto;
-}
-.xchip {
-	flex: none;
-	padding: 0 7px;
-	border-radius: 9px;
-	background: var(--hov);
-	color: var(--mute);
-	font: 500 11px / 18px var(--sans);
-	white-space: nowrap;
-}
-.xself {
-	margin-left: 11px;
-	color: var(--mute);
-	font-size: 12px;
-	white-space: nowrap;
-}
-.peer {
-	display: grid;
-	grid-template-columns: minmax(80px, max-content) minmax(0, 1fr);
-	gap: 12px;
-	padding: 6px 14px;
-	border-top: 1px solid var(--line);
-	font-size: 13px;
 }
 @media (max-width: 1000px) {
 	.xpick {

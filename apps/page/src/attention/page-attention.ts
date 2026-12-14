@@ -33,6 +33,8 @@ export interface LabPlace {
 	lab: string;
 	experiment?: string;
 	round?: LabRoundRef;
+	/** A comparison, and the pair of it that is read; with no experiment named, the comparison says whose it is. */
+	comparison?: { n: number; pair?: number };
 }
 
 /** One round of a lab: its variant and the round's number in it. */

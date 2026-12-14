@@ -74,30 +74,20 @@ test("one grader has no title", () => {
 	expect(rows.ideas[0]?.counts.get("passed")).toEqual([1, 1]);
 });
 
-test("the same edit with no reason is one row over both calls; a waiting original is the row that speaks", () => {
+test("the same edit with no reason is one row over both calls, and rows come newest first", () => {
 	const rows = experimentRowsOf(
-		detailOf(
-			[
-				round("l", [], { baseline: true }),
-				round("l-2", [], { edit: "e1" }),
-				round("l-3", [], { edit: "e1" }),
-			],
-			[
-				{
-					variant: "l",
-					kind: "keep",
-					what: "as recorded",
-					by: "agent",
-					state: "waiting",
-					at: "2026-12-12T10:05:00.000Z",
-				} as never,
-			],
-		),
+		detailOf([
+			round("l", [], { baseline: true }),
+			round("l-2", [], { edit: "e1" }),
+			round("l-3", [], { edit: "e1" }),
+			round("l-4", [], { why: "later", at: "2026-12-12T11:00:00.000Z" }),
+		]),
 		new Map(),
 	);
-	expect(rows.ideas).toHaveLength(1);
-	expect(rows.ideas[0]?.variants).toEqual(["l-2", "l-3"]);
-	expect(rows.original?.verdict?.standing).toBe("to confirm");
+	expect(rows.ideas.map((row) => row.variants)).toEqual([
+		["l-4"],
+		["l-2", "l-3"],
+	]);
 });
 
 test("where the original context has no reply there is nothing to compare: no figure from it, and the idea's row counts only the calls where both have one", () => {

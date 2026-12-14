@@ -2,6 +2,7 @@
 // tool (call-labs#D36). A reload, Back or a typed address reads it back, so the screen lands where the hash says
 // (experience-fixes#D16, v2-F14).
 import { isLabPlace, type PageAddress } from "../attention";
+import { comparisonOfTyped, labScreenAddressOf } from "../lab";
 import { PAGE_TOOLS, type PageTool } from "./page-tools";
 
 export interface HistoryPlace {
@@ -17,10 +18,19 @@ export const historyPlaceOf = (
 ): HistoryPlace =>
 	address && isLabPlace(address) ? { address } : { address, tool };
 
-export const historyKeyOf: (place: HistoryPlace) => string = JSON.stringify;
+/** An experiment's and a comparison's are the addresses a person says and types; any other place is written whole. */
+export function historyKeyOf(place: HistoryPlace): string {
+	const { address } = place;
+	return address && isLabPlace(address) && !address.round && !address.lab
+		? labScreenAddressOf(address)
+		: JSON.stringify(place);
+}
 
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
+	if (/^exp:\d+$/.test(key)) return { address: { lab: "", experiment: key } };
+	const comparison = comparisonOfTyped(key);
+	if (comparison) return { address: { lab: "", comparison } };
 	try {
 		const read = JSON.parse(key) as Partial<HistoryPlace>;
 		const address = isPageAddress(read.address) ? read.address : undefined;

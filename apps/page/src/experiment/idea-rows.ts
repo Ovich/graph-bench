@@ -9,7 +9,6 @@ import {
 	ideasOf,
 	type LabDetail,
 	type LabTry,
-	originalsOf,
 } from "@graph-bench/contracts";
 import type { VariantChange } from "./changes";
 import { ideaTitleOf } from "./idea-parts";
@@ -38,8 +37,6 @@ export interface CallLane {
 	compared: boolean;
 	counts: Map<string, Count>;
 	originalCounts: Map<string, Count>;
-	/** The verdict on this call's original, on the original's own row. */
-	verdict?: ExperimentIdea;
 }
 
 export interface IdeaRow {
@@ -50,8 +47,6 @@ export interface IdeaRow {
 	variants: string[];
 	/** Absent for the original context. */
 	idea?: ExperimentIdea;
-	/** On the original context's row: the verdict of the original that speaks, a waiting one first. */
-	verdict?: ExperimentIdea;
 	lanes: CallLane[];
 	rounds: ExperimentRound[];
 	/** Its tries that got no reply. */
@@ -63,7 +58,7 @@ export interface IdeaRow {
 	leftOut: number;
 	tryCount: number;
 	cost: number;
-	/** When its newest round started: what the ideas are ordered by, after what waits for the person and what was kept. */
+	/** When its newest round started: what the versions are ordered by. */
 	at: string;
 }
 
@@ -221,7 +216,7 @@ export function experimentOfLab(lab: LabDetail): ExperimentDetail {
 }
 
 export interface ExperimentRows {
-	/** What waits for the person, then what was kept, then newest first. */
+	/** The newest sent first. */
 	ideas: IdeaRow[];
 	original?: IdeaRow;
 	checks: string[];
@@ -247,21 +242,6 @@ export const newestRoundOf = (
 	round: Math.max(1, ...(row.lanes[0]?.own ?? []).map((round) => round.round)),
 });
 
-const RANK: Record<string, number> = {
-	"your call": 0,
-	"to confirm": 1,
-	kept: 2,
-};
-const rankOf = (row: IdeaRow) => RANK[row.idea?.standing ?? ""] ?? 3;
-
-/** The original with a verdict that stands for all of them: what waits for the person, then the newest. */
-const speakingOriginal = (originals: ExperimentIdea[]) =>
-	originals
-		.filter((each) => each.standing && each.standing !== "baseline")
-		.sort(
-			(a, b) => (RANK[a.standing ?? ""] ?? 3) - (RANK[b.standing ?? ""] ?? 3),
-		)[0];
-
 export function experimentRowsOf(
 	experiment: ExperimentDetail,
 	changes: Map<string, VariantChange>,
@@ -272,10 +252,6 @@ export function experimentRowsOf(
 			call.lab,
 			call.rounds.filter((round) => round.baseline),
 		]),
-	);
-	const originals = originalsOf(experiment);
-	const verdictOf = new Map(
-		originals.map((each) => [each.cases[0]?.variant, each]),
 	);
 	const laneOf = (
 		lab: string,
@@ -300,7 +276,6 @@ export function experimentRowsOf(
 			compared,
 			counts: countsOf(rounds),
 			originalCounts: countsOf(compared ? original : [], shownByOf(rounds)),
-			verdict: verdictOf.get(variant),
 		};
 	};
 	/** One with no reason is named by the first line its edit added or removed. */
@@ -324,7 +299,7 @@ export function experimentRowsOf(
 			: rounds;
 		return {
 			key,
-			title: idea ? titleOf(idea) : "Original context",
+			title: idea ? titleOf(idea) : "the original",
 			variants: lanes.map((lane) => lane.variant),
 			idea,
 			lanes,
@@ -354,23 +329,20 @@ export function experimentRowsOf(
 				idea,
 			),
 		)
-		.sort((a, b) => rankOf(a) - rankOf(b) || (a.at < b.at ? 1 : -1));
+		.sort((a, b) => (a.at < b.at ? 1 : -1));
 	const sentAsIs = experiment.calls.filter(
 		(call) => (originalRounds.get(call.lab)?.length ?? 0) > 0,
 	);
 	const original = sentAsIs.length
-		? {
-				...rowOf(
-					sentAsIs[0]?.lab ?? "",
-					sentAsIs
-						.map((call) =>
-							laneOf(call.lab, call.lab, originalRounds.get(call.lab) ?? []),
-						)
-						.sort(newestFirst),
-					sentAsIs.flatMap((call) => originalRounds.get(call.lab) ?? []),
-				),
-				verdict: speakingOriginal(originals),
-			}
+		? rowOf(
+				sentAsIs[0]?.lab ?? "",
+				sentAsIs
+					.map((call) =>
+						laneOf(call.lab, call.lab, originalRounds.get(call.lab) ?? []),
+					)
+					.sort(newestFirst),
+				sentAsIs.flatMap((call) => originalRounds.get(call.lab) ?? []),
+			)
 		: undefined;
 	const rows = [...ideas, ...(original ? [original] : [])];
 	const named = experiment.mandate.checks?.map((check) => check.name) ?? [];
@@ -392,45 +364,11 @@ export function experimentRowsOf(
 	};
 }
 
-// ── order ────────────────────────────────────────────────────────────────
-
-/** What orders the rows: their standing and time, or a column. */
-export type SortBy =
-	| "standing"
-	| "length"
-	| "tries"
-	| "cost"
-	| `check:${string}`;
-
 /** Which replies an idea opens on. */
 export type RepliesFirst =
 	| { kind: "newest" }
 	| { kind: "check"; check: string }
 	| { kind: "lost" };
-
-const shareOf = (count: Count | undefined) =>
-	count?.[1] ? count[0] / count[1] : undefined;
-
-/** By a check: the idea's share less the original's on the same calls, the largest first; by length, the shortest first. What has nothing to be ordered by goes last. */
-export function sortedBy(rows: IdeaRow[], by: SortBy): IdeaRow[] {
-	if (by === "standing") return rows;
-	const sortValue = (row: IdeaRow): number | undefined => {
-		if (by === "tries") return row.tryCount;
-		if (by === "cost") return row.cost;
-		if (by === "length") {
-			const ratio = medianOf(lengthsAgainstOriginal(row.lanes));
-			return ratio === undefined ? undefined : -ratio;
-		}
-		const check = by.slice("check:".length);
-		const own = shareOf(row.counts.get(check));
-		const from = shareOf(row.originalCounts.get(check));
-		return own === undefined || from === undefined ? undefined : own - from;
-	};
-	return rows
-		.map((row) => ({ row, value: sortValue(row) ?? Number.NEGATIVE_INFINITY }))
-		.sort((a, b) => (a.value === b.value ? 0 : b.value - a.value))
-		.map(({ row }) => row);
-}
 
 // ── replies ──────────────────────────────────────────────────────────────
 

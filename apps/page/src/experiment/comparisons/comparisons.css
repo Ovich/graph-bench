@@ -1,0 +1,906 @@
+/* An experiment's comparisons: the cards, the graph, the two lists, a comparison opened, its pairs over the whole window */
+.cp {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 0 20px 24px;
+	font: var(--t3) / 20px var(--sans);
+	color: var(--ink);
+}
+:where(.cp, .cp-pane, .cp-version, .cp-pairs)
+	:where(button:not(.dt-chip), select, input) {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.cp p,
+.cp h3,
+.cp-pane p,
+.cp-pane h4,
+.cp-version h4,
+.cp-pane h5,
+.cp-pane dl,
+.cp-pane dd,
+.cp-pairs p,
+.cp-pairs h2,
+.cp-pairs h3 {
+	margin: 0;
+}
+.cp small,
+.cp-pane small,
+.cp-version small,
+.cp-pairs small {
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.cp .up,
+.cp-pane .up,
+.cp-version .up,
+.cp-pairs .up {
+	color: var(--ok);
+}
+.cp .down,
+.cp-pane .down,
+.cp-version .down,
+.cp-pairs .down {
+	color: var(--err);
+}
+.cp-grow {
+	flex: 1;
+}
+.cp q,
+.cp-pane q {
+	quotes: "“" "”";
+}
+/* ── words ── */
+.cp-verdict {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+	font-weight: 600;
+}
+.cp-verdict.better {
+	color: var(--ok);
+}
+.cp-verdict.worse {
+	color: var(--err);
+}
+.cp-verdict.not-certain,
+.cp-verdict.look {
+	font-weight: 400;
+	color: var(--mute);
+}
+.cp-verdict.look {
+	font-style: italic;
+}
+.cp-verdict.running {
+	color: var(--acc);
+}
+.cp-apart {
+	white-space: nowrap;
+	color: var(--mute);
+	font-variant-numeric: tabular-nums;
+}
+.cp-apart.clear {
+	color: var(--ink);
+	font-weight: 600;
+}
+.cp-found {
+	display: grid;
+	grid-template-columns: 128px 1fr;
+	align-items: baseline;
+}
+.cp-found small {
+	font-weight: 600;
+	white-space: nowrap;
+}
+.cp .cp-found .cp-judged,
+.cp-version .cp-found .cp-judged {
+	font-weight: 400;
+}
+.cp-judged {
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.cp-cards p.cp-count {
+	display: block;
+	margin-top: 4px;
+	font: 15px / 22px var(--sans);
+}
+.cp-step {
+	text-align: right;
+}
+.cp-head {
+	display: grid;
+	gap: 18px;
+	padding: 8px 8px 4px;
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.cp-decided {
+	display: grid;
+	min-width: 0;
+	color: var(--mute);
+}
+.cp-decided em,
+.cp-decided q {
+	color: var(--ink);
+}
+.cp-decided em {
+	display: inline-block;
+	margin-right: 4px;
+	padding: 0 8px;
+	border-radius: 9px;
+	background: var(--line2);
+	font: 600 var(--t2) / 18px var(--sans);
+}
+.cp-decided em.keep {
+	background: var(--ok);
+	color: var(--bg2);
+}
+.cp-decided em.keep.bare {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--ok);
+	color: var(--ok);
+}
+.cp-decided em.waits {
+	background: var(--wait);
+	color: var(--bg2);
+}
+.cp-decided em.go-on {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--mark);
+	color: var(--mute);
+}
+.cp-share {
+	position: relative;
+	flex: none;
+	align-self: center;
+	width: 150px;
+	height: 16px;
+	background:
+		linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+}
+.cp-share::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 0;
+	bottom: 0;
+	width: 1.5px;
+	background: var(--ink);
+	opacity: 0.55;
+}
+.cp-share u,
+.cp-share b {
+	position: absolute;
+	top: 50%;
+	background: var(--mark);
+}
+.cp-share u {
+	height: 6px;
+	margin-top: -3px;
+	border-radius: 3px;
+	opacity: 0.55;
+}
+.cp-share b {
+	width: 8px;
+	height: 8px;
+	margin: -4px 0 0 -4px;
+	border-radius: 50%;
+}
+.cp-share.better :is(u, b) {
+	background: var(--ok);
+}
+.cp-share.worse :is(u, b) {
+	background: var(--err);
+}
+/* ── the top: where it stands, and the steps that led there ── */
+.cp-top {
+	display: grid;
+	grid-template-columns: 400px minmax(0, 1fr);
+	gap: 24px;
+	padding: 2px 0 6px;
+}
+.cp-top:not(:has(.cp-over)) {
+	grid-template-columns: minmax(0, 600px);
+}
+.cp-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.cp-cards section {
+	flex: 1;
+	padding: 10px 16px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+}
+.cp-cards section.waits {
+	border-color: transparent;
+	background: var(--wait-bg);
+}
+.cp-cards h3 {
+	color: var(--mute);
+	font: 600 var(--t2) / 18px var(--sans);
+}
+.cp-cards .waits h3 {
+	color: var(--wait);
+}
+.cp-cards section > button {
+	display: block;
+	margin: 1px 0 3px;
+	font: 600 17px / 22px var(--sans);
+}
+.cp-cards p {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+.cp-cards p.quiet {
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.cp-over {
+	min-width: 0;
+}
+.cp-said {
+	height: 20px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cp-said i {
+	color: var(--mute);
+	font-style: normal;
+}
+.cp-said b {
+	font-weight: 600;
+}
+.cp-field {
+	position: relative;
+}
+.cp-tick {
+	position: absolute;
+	left: 20px;
+	right: 0;
+	border-top: 1px solid var(--line);
+}
+.cp-tick.zero {
+	border-top: 2px solid var(--ink);
+	margin-top: -1px;
+}
+.cp-tick i {
+	position: absolute;
+	left: -20px;
+	top: -8px;
+	color: var(--faint);
+	font: normal 11px / 16px var(--sans);
+}
+.cp-marks {
+	position: absolute;
+	inset: 0 0 0 20px;
+}
+.cp .cp-dot {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 24px;
+	margin-left: -12px;
+}
+.cp-dot :is(u, b, span, em) {
+	position: absolute;
+	left: 50%;
+}
+.cp-dot u {
+	width: 6px;
+	margin-left: -3px;
+	border-radius: 3px;
+	background: var(--mark);
+	opacity: 0.4;
+}
+.cp-dot b {
+	width: 9px;
+	height: 9px;
+	margin: -6.5px 0 0 -6.5px;
+	border: 2px solid var(--bg2);
+	border-radius: 50%;
+	background: var(--mute);
+}
+.cp-dot.better :is(u, b) {
+	background: var(--ok);
+}
+.cp-dot.worse :is(u, b) {
+	background: var(--err);
+}
+.cp-dot.look u {
+	width: 1px;
+	margin-left: -0.5px;
+	opacity: 1;
+}
+.cp-dot.look b {
+	background: var(--bg2);
+	box-shadow: inset 0 0 0 1.5px var(--mute);
+}
+.cp-dot.start b {
+	border-radius: 1px;
+	transform: rotate(45deg);
+}
+.cp-dot :is(span, em) {
+	transform: translateX(-50%);
+	color: var(--ink);
+	font: 600 13px / 16px var(--sans);
+	white-space: nowrap;
+}
+.cp-dot em {
+	color: var(--ok);
+	font: 600 11px / 14px var(--sans);
+}
+.cp-dot.dim {
+	opacity: 0.3;
+}
+.cp-against {
+	display: flex;
+	padding-left: 20px;
+}
+.cp-against span {
+	flex-basis: 0;
+	min-width: 0;
+	box-sizing: border-box;
+	padding: 1px 4px 0;
+	border-left: 1px solid var(--mark);
+	overflow: hidden;
+	color: var(--mute);
+	font: 11px / 14px var(--sans);
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	max-height: 29px;
+}
+.cp-against span.start {
+	color: var(--ink);
+	font-weight: 600;
+}
+/* ── the lists ── */
+.cp-tabs {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid var(--line2);
+}
+.cp .cp-tabs > button {
+	padding: 6px 12px;
+	color: var(--mute);
+}
+.cp .cp-tabs > button[aria-pressed="true"] {
+	color: var(--ink);
+	font-weight: 600;
+	box-shadow: inset 0 -2px 0 var(--ink);
+}
+.cp-tabs > button b {
+	font-weight: 400;
+}
+.cp-tally {
+	display: flex;
+	gap: 14px;
+	font-size: var(--t2);
+}
+.cp .cp-item {
+	display: grid;
+	box-sizing: border-box;
+	cursor: pointer;
+	grid-template-columns: 44px minmax(0, 1fr) 250px minmax(0, 1fr);
+	align-items: center;
+	gap: 18px;
+	width: 100%;
+	min-height: 48px;
+	padding: 5px 8px;
+	border-bottom: 1px solid var(--line);
+}
+.cp-item:hover,
+.cp-item[data-lit] {
+	background: var(--bg);
+}
+.cp .cp-item.open {
+	background: var(--sel);
+}
+.cp-names {
+	display: grid;
+	overflow-wrap: anywhere;
+}
+.cp-names > * {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+}
+.cp-names b {
+	font-weight: 600;
+}
+.cp-names > span {
+	color: var(--mute);
+}
+.cp-what {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+}
+.cp-what > .cp-decided {
+	flex: 1;
+}
+.cp-none {
+	padding: 12px 8px;
+	color: var(--mute);
+}
+@container list (max-width: 700px) {
+	.cp .cp-top {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.cp .cp-item {
+		grid-template-columns: 40px minmax(0, 1fr) 118px;
+		gap: 10px;
+	}
+	.cp .cp-found {
+		grid-template-columns: 1fr;
+	}
+}
+/* ── the pane ── */
+.cp-title small {
+	color: var(--mute);
+	font: var(--t3) var(--sans);
+}
+.cp-pane {
+	padding: 12px 18px 24px;
+	font: var(--t3) / 20px var(--sans);
+}
+.cp-block.whole {
+	padding-bottom: 10px;
+}
+.cp-pane .cp-lines {
+	position: relative;
+	display: grid;
+	gap: 5px;
+	width: 100%;
+	padding-right: 20px;
+}
+.cp-lines > i {
+	position: absolute;
+	right: 2px;
+	bottom: 0;
+	color: var(--faint);
+	font-style: normal;
+}
+.cp-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 16px;
+	color: var(--mute);
+}
+.cp-line b {
+	font-weight: 600;
+	color: var(--ink);
+}
+.cp-line b.up {
+	color: var(--ok);
+}
+.cp-line b.down {
+	color: var(--err);
+}
+.cp-line b.faint {
+	font-weight: 400;
+	color: var(--mute);
+}
+.cp-line.head {
+	font-size: 18px;
+	line-height: 26px;
+}
+.cp-line q {
+	color: var(--ink);
+}
+.cp-whole {
+	display: grid;
+	gap: 7px;
+	margin-top: 10px;
+	padding-left: 12px;
+	border-left: 1px solid var(--line2);
+	color: var(--mute);
+}
+.cp-whole b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.cp-whole em {
+	margin: 0 3px;
+	color: var(--ink);
+	font-style: normal;
+}
+.cp-decision {
+	padding: 9px 0;
+	border-top: 1px solid var(--line2);
+	border-bottom: 1px solid var(--line2);
+}
+.cp-first {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 10px 0 4px;
+	color: var(--mute);
+	font: var(--t2) / 20px var(--sans);
+}
+.cp-pane .cp-go {
+	padding: 2px 10px;
+	border-radius: 6px;
+	box-shadow: inset 0 0 0 1px var(--line2);
+	color: var(--ink);
+	font-weight: 600;
+}
+.cp-pair {
+	border-bottom: 1px solid var(--line);
+}
+.cp-pair.open {
+	padding-bottom: 14px;
+}
+.cp-row {
+	display: flex;
+	align-items: baseline;
+}
+.cp-pane .cp-row > button:first-child {
+	flex: 1;
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr) auto;
+	gap: 10px;
+	padding: 6px 0;
+}
+.cp-row em {
+	color: var(--mute);
+	font-style: normal;
+}
+.cp-row em.is-won {
+	color: var(--ok);
+}
+.cp-row em.is-lost {
+	color: var(--err);
+}
+.cp-pair.open .cp-row span {
+	font-weight: 600;
+}
+.cp-pane .cp-next {
+	color: var(--acc);
+	font-weight: 600;
+}
+.cp-block.one {
+	margin: 2px 0 10px 50px;
+}
+.cp-two {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	margin-left: 50px;
+}
+.cp-two section {
+	padding: 10px 12px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+}
+.cp-two section.is-won,
+.cp-pairs section.is-won {
+	border-color: var(--ok);
+	box-shadow: 0 0 0 1px var(--ok);
+}
+.cp-two h5,
+.cp-pairs h3 {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	font: 600 var(--t3) / 20px var(--sans);
+}
+.cp-two h5 > span:first-child,
+.cp-pairs h3 > span:first-child {
+	flex: 1;
+}
+:is(.cp-two, .cp-pairs) :is(h3, h5) em {
+	color: var(--ok);
+	font-style: normal;
+}
+.cp-two section > div {
+	margin-top: 6px;
+	white-space: pre-wrap;
+}
+.cp-met {
+	margin-top: 16px;
+}
+.cp-met h4 {
+	padding-bottom: 3px;
+	color: var(--mute);
+	font: 600 var(--t2) / 18px var(--sans);
+}
+.cp-met button {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr) 256px;
+	align-items: baseline;
+	gap: 14px;
+	width: 100%;
+	padding: 7px 0;
+	border-top: 1px solid var(--line);
+}
+/* ── the pairs, over the whole window ── */
+.cp-pairs {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	display: flex;
+	flex-direction: column;
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t3) / 20px var(--sans);
+}
+.cp-pairs > header {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 56px;
+	padding: 6px 28px;
+	border-bottom: 1px solid var(--line2);
+}
+.cp-pairs > header h2 {
+	font: 600 16px / 22px var(--sans);
+}
+.cp-pairs > :is(header, nav) > :is(button:not(.dt-chip), select) {
+	flex: none;
+	padding: 3px 11px;
+	border: 1px solid var(--line2);
+	border-radius: 6px;
+}
+.cp-pairs button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+.cp-pairs > nav {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 12px 28px 0;
+}
+.cp-pairs > nav code {
+	margin-right: 10px;
+	color: var(--mute);
+	font: 12px var(--mono);
+}
+.cp-pairs > main {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	width: min(1180px, 100% - 56px);
+	margin: 0 auto;
+	padding: 18px 0 28px;
+	box-sizing: border-box;
+}
+.cp-asked {
+	max-width: 740px;
+	margin: 2px 0 18px;
+	font: 15px / 23px var(--sans);
+}
+.cp-asked .before {
+	color: var(--mute);
+}
+.cp-asked details {
+	margin-top: 4px;
+	color: var(--mute);
+	font: var(--t3) / 20px var(--sans);
+}
+.cp-asked summary {
+	cursor: pointer;
+}
+.cp-asked ul {
+	margin: 4px 0 0;
+	padding-left: 18px;
+}
+.cp-pairs > main > h2 {
+	margin-bottom: 12px;
+	font: 600 18px / 26px var(--sans);
+}
+.cp-pairs .two {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 20px;
+}
+.cp-pairs .two section {
+	padding: 14px 18px 18px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+}
+.cp-pairs .text {
+	margin-top: 8px;
+	white-space: pre-wrap;
+	font: 15px / 24px var(--sans);
+}
+.cp-pairs .why {
+	margin-top: 18px;
+}
+.cp-pairs .why p {
+	display: grid;
+	grid-template-columns: 76px 280px minmax(0, 1fr);
+	gap: 14px;
+	padding: 8px 0;
+	border-top: 1px solid var(--line);
+}
+.cp-pairs .why b {
+	font-weight: 600;
+}
+.cp-pairs .why em {
+	font-style: normal;
+}
+.cp-pairs .why span {
+	color: var(--mute);
+}
+.cp-tabs > button {
+	white-space: nowrap;
+}
+@container list (max-width: 700px) {
+	.cp-tally,
+	.cp-dot span {
+		display: none;
+	}
+}
+.cp-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 16px;
+	margin-bottom: 4px;
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.cp-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+}
+.cp-legend b {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ok);
+}
+.cp-legend b.look {
+	background: none;
+	box-shadow: inset 0 0 0 1.5px var(--mute);
+}
+.cp-legend b.start {
+	border-radius: 1px;
+	transform: rotate(45deg);
+}
+.cp-legend em {
+	color: var(--ink);
+	font-style: normal;
+	font-weight: 600;
+}
+.cp-new {
+	margin-left: 7px;
+}
+/* one card alone is as high as what it says */
+.cp-cards section:only-child {
+	flex: none;
+}
+
+/* ── a lab outside any experiment has the versions alone ── */
+.cp-tabs > button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.versions .cp-head,
+.cp .versions .cp-item {
+	grid-template-columns: 92px minmax(0, 1fr) 150px 170px minmax(0, 260px) 120px;
+}
+.cp-counts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 14px;
+	color: var(--mute);
+}
+.cp-counts > span {
+	display: inline-flex;
+	gap: 5px;
+}
+.cp-counts .chk-fig {
+	min-width: 0;
+}
+.cp-tries {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	justify-content: flex-end;
+	color: var(--mute);
+	font: var(--t2) / 20px var(--sans);
+}
+.cp-version > p {
+	margin: 0 0 6px;
+	color: var(--mute);
+}
+.cp-version {
+	margin-bottom: 14px;
+}
+/* the grades by criterion, in a block's own fold */
+.cp-grades {
+	width: 100%;
+	border-collapse: collapse;
+}
+.cp-grades th,
+.cp-grades td {
+	padding: 4px 0;
+	border-top: 1px solid var(--line);
+	vertical-align: top;
+	text-align: left;
+	font-weight: 400;
+	color: var(--ink);
+}
+.cp-grades td {
+	width: 1px;
+	padding-left: 22px;
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.cp-grades th small,
+.cp-grades td small {
+	display: block;
+}
+.cp-grades td.up,
+.cp-grades td.down {
+	font-weight: 600;
+}
+.cp-whole dl div {
+	display: grid;
+	grid-template-columns: 28px 1fr;
+	font: var(--t2) / 18px var(--sans);
+}
+@container list (max-width: 700px) {
+	.versions .cp-head,
+	.cp .versions .cp-item {
+		grid-template-columns: 52px minmax(0, 1fr) 64px;
+	}
+	.versions .cp-judged,
+	.versions .cp-counts,
+	.versions .cp-tries,
+	.versions .cp-head > :nth-child(n + 4) {
+		display: none;
+	}
+}
+/* beside what is opened: the graph and the list, for the pane says the rest */
+@container list (max-width: 700px) {
+	.cp .cp-top:has(.cp-over) .cp-cards,
+	.cp .cp-what {
+		display: none;
+	}
+}
+.cp .cp-found.wide {
+	display: block;
+}
+.cp .cp-differ,
+.cp-pane .cp-differ {
+	color: var(--wait);
+	font-weight: 600;
+}
+.cp-two h5 > b,
+.cp-pairs h3 > b {
+	font: 600 17px / 20px var(--sans);
+}
+.cp-two section.is-won,
+.cp-pairs .two section.is-won {
+	border-color: var(--ok);
+	box-shadow: 0 0 0 1px var(--ok);
+}
+@container list (max-width: 700px) {
+	.versions .cp-head {
+		display: none;
+	}
+}

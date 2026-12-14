@@ -79,3 +79,10 @@ test("a run the shown graph does not have is said; its runs, and another graph's
 	});
 	expect(open("agent")).toEqual({ goTo: { graphId: "agent" } });
 });
+
+test("a comparison's address opens it, and its pair; whose it is the page reads from it", () => {
+	expect(go("compare:4")).toEqual({ goTo: { lab: "", comparison: { n: 4 } } });
+	expect(go("gbench://proj/compare:4/12")).toEqual({
+		goTo: { lab: "", comparison: { n: 4, pair: 12 } },
+	});
+});

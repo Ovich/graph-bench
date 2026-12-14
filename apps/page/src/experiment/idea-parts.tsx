@@ -1,42 +1,6 @@
-// What the navigation, the Overview and an opened idea draw alike (ideas-and-judge#1265): the mark of where an idea
-// stands, its name, and who judged it. All of it is read from `ideasOf`.
-import type { ExperimentIdea, IdeaStanding } from "@graph-bench/contracts";
+// What the lists and the panes of an experiment draw alike: a moment, when a row was last sent, a version's name.
+import type { ExperimentIdea } from "@graph-bench/contracts";
 import { momentOf, momentWordsOf, wholeMomentOf } from "../lib/local-time";
-
-const CHIP_LOOKS: Record<IdeaStanding, string> = {
-	baseline: "base",
-	next: "next",
-	dropped: "drop",
-	kept: "kept",
-	"to confirm": "confirm",
-	"your call": "call",
-};
-
-/** What each standing means, to someone who did not write it. */
-export const STANDING_WORDS: Record<IdeaStanding, string> = {
-	baseline: "the original context",
-	next: "the agent goes on from it",
-	dropped: "the agent gave it up",
-	kept: "kept, with your yes",
-	"to confirm": "the agent would keep it, on your yes",
-	"your call": "waits for your answer",
-};
-
-/** The idea's standing as a chip; with no verdict nothing: that its tries are being sent is said where their time stands. */
-export function StandingChip(props: { idea: ExperimentIdea }) {
-	const { standing } = props.idea;
-	if (!standing) return null;
-	return (
-		<span
-			className={`xchip ${CHIP_LOOKS[standing]}`}
-			title={STANDING_WORDS[standing]}
-			data-testid="idea-standing"
-			data-component="experiment-verdict-chip"
-		>
-			{standing}
-		</span>
-	);
-}
 
 /** A moment beside what happened then, the whole date in its title. */
 export const Moment = (props: { at: string; what: string }) => (
@@ -110,38 +74,5 @@ export const ideaTitleOf = (idea: ExperimentIdea): string =>
 		? `The recorded call · ${idea.cases[0]?.lab}`
 		: (idea.cases[0]?.variant ?? ""));
 
-/** The agent's words as a sentence another can follow: a stop unless they end with one. */
-export const sentenceOf = (words: string): string =>
-	/[.!?…:]$/.test(words.trim()) ? words.trim() : `${words.trim()}.`;
-
-/** What the agent asked the person on the idea, and their answer. */
-export function AnsweredAsks(props: { idea: ExperimentIdea }) {
-	return props.idea.asked?.map((each) => (
-		<span className="xline mu" key={each.question} data-testid="idea-answer">
-			asked: {each.question} you, <Moment at={each.at} what="answered" />: “
-			{each.words}”
-		</span>
-	));
-}
-
 const isBaselineIdea = (idea: ExperimentIdea): boolean =>
 	idea.cases[0]?.rounds[0]?.baseline === true;
-
-export function JudgedMark(props: { idea: ExperimentIdea }) {
-	const { judged } = props.idea;
-	if (!judged) return null;
-	return (
-		<span
-			className="xself"
-			title={
-				judged === "self-judged"
-					? "a check on one of its versions has no grade by anyone but the main agent"
-					: "its replies were graded by someone who may have known which version each was"
-			}
-			data-testid="idea-judged"
-			data-component="experiment-self-judged"
-		>
-			{judged}
-		</span>
-	);
-}

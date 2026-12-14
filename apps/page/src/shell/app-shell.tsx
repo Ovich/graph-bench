@@ -259,12 +259,12 @@ export function AppShell() {
 						experimentId={labPlace.experiment}
 						labName={labPlace.lab || undefined}
 						liveSeq={liveSeq}
-						round={labPlace.round}
-						onRound={(round) =>
+						place={labPlace}
+						onPlace={(place) =>
 							show({
 								lab: labPlace.lab,
 								experiment: labPlace.experiment,
-								round,
+								...place,
 							})
 						}
 						onPick={openPick}

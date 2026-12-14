@@ -1,7 +1,6 @@
-// An idea opened: what the agent said of it and what it waits for, what it changed in the prompt, then each recorded
-// call it was tried on, one under the other, its replies beside the original context's. The original context opens the same
-// way, its calls folded to their figures. Nothing here moves to another idea: the table does. What it does choose is
-// which replies come first: the newest, the ones that did not pass a check, the tries that got none.
+// A version opened: what it changed in the prompt, what it was compared with, then each recorded call it was tried on, one
+// under the other, its replies beside the original's. The original opens the same way, its calls folded to their figures.
+// What it does choose is which replies come first: the newest, the ones that did not pass a check, the tries with none.
 import type {
 	ExperimentDetail,
 	ExperimentIdea,
@@ -12,6 +11,7 @@ import type {
 import {
 	type CSSProperties,
 	type MouseEvent,
+	type ReactNode,
 	type RefObject,
 	useLayoutEffect,
 	useMemo,
@@ -34,15 +34,7 @@ import { sideOf } from "../lib/side-by-side";
 import { useReadJson } from "../lib/use-read-json";
 import { type CallColumns, CallsTable, LostOf } from "./calls-table";
 import { useChanges, type VariantChange } from "./changes";
-import { PROPOSAL_WORDS } from "./experiment-words";
-import {
-	AnsweredAsks,
-	JudgedMark,
-	Moment,
-	SentAt,
-	StandingChip,
-	sentenceOf,
-} from "./idea-parts";
+import { Moment, SentAt } from "./idea-parts";
 import {
 	areOneWord,
 	type CallLane,
@@ -62,6 +54,10 @@ export function IdeaPane(props: {
 	experiment: ExperimentDetail;
 	row: IdeaRow;
 	checks: string[];
+	/** The name of what it was made from. */
+	from?: string;
+	/** Its comparisons, over its calls. */
+	children?: ReactNode;
 	find: string;
 	first: RepliesFirst;
 	/** The call the address names, when it names one of these. */
@@ -71,7 +67,6 @@ export function IdeaPane(props: {
 }) {
 	const { row, experiment } = props;
 	const { idea } = row;
-	const spoken = idea ?? row.verdict;
 	// what the agent looked at first, as it looked at it; whole is one press away
 	const reads = [
 		...new Set(
@@ -106,17 +101,18 @@ export function IdeaPane(props: {
 			data-testid="opened-idea"
 			data-component="experiment-idea"
 		>
-			{spoken && <Decision idea={spoken} />}
 			{idea && one && (
 				<section className="changed" data-component="experiment-change">
 					<h4>
-						Changed against{" "}
-						{one.parentIsOriginal ? "the original context" : `v:${one.parent}`}
+						What was changed from{" "}
+						{props.from ??
+							(one.parentIsOriginal ? "the original" : `v:${one.parent}`)}
 						{row.lanes.length > 1 && <small>the same on each call</small>}
 					</h4>
 					<Change change={one} />
 				</section>
 			)}
+			{props.children}
 			{reads.length > 0 && (
 				<fieldset className="first" data-component="reply-mode">
 					<legend>Replies:</legend>
@@ -169,7 +165,6 @@ export function IdeaPane(props: {
 					/>
 				)}
 			</CallsTable>
-			{idea && <Peers experiment={experiment} idea={idea} />}
 		</div>
 	);
 }
@@ -242,53 +237,25 @@ function FirstChoice(props: {
 	);
 }
 
-// ── what the agent said ──────────────────────────────────────────────────
+// ── what it changed ──────────────────────────────────────────────────────
 
-const WAITS = {
-	ask: "The agent asks you this, and stops until you answer it in the chat.",
-	proposal: "Your word decides, in the chat with the agent.",
-	confirm: "Kept once you say yes, in the chat; the agent goes on meanwhile.",
-};
-
-function Decision(props: { idea: ExperimentIdea }) {
-	const { idea } = props;
-	const waits =
-		idea.standing === "your call"
-			? WAITS[idea.proposed ? "proposal" : "ask"]
-			: idea.standing === "to confirm"
-				? WAITS.confirm
-				: undefined;
-	if (!idea.standing && !idea.found && !idea.asked) return null;
+/** What a version changed, read once it is opened: on its newest call, for the pane of a comparison. */
+export function Changed(props: {
+	row: IdeaRow;
+	/** The name of what it was made from. */
+	from?: string;
+}) {
+	const read = useChanges(props.row.idea ? props.row.lanes.slice(0, 1) : []);
+	const [change] = read.values();
+	if (!change) return null;
 	return (
-		<section
-			className={waits ? "decision waits" : "decision"}
-			data-testid="idea-decision"
-			data-component="experiment-decision"
-		>
-			<p>
-				<StandingChip idea={idea} />
-				{idea.proposed && (
-					<b>
-						{idea.standing === "your call"
-							? "The agent proposes"
-							: "The agent proposed"}{" "}
-						{PROPOSAL_WORDS[idea.proposed]}.
-					</b>
-				)}{" "}
-				{idea.found && sentenceOf(idea.found)}
-				{idea.nextMove && ` Then: ${sentenceOf(idea.nextMove)}`}
-				<JudgedMark idea={idea} />
-				{idea.foundAt && !idea.words && (
-					<Moment at={idea.foundAt} what="the agent's verdict," />
-				)}
-			</p>
-			{idea.words && (
-				<p>
-					You, <Moment at={idea.words.at} what="said" />: “{idea.words.words}”
-				</p>
-			)}
-			{waits && <p>{waits}</p>}
-			<AnsweredAsks idea={idea} />
+		<section className="changed" data-component="experiment-change">
+			<h4>
+				What was changed from{" "}
+				{props.from ??
+					(change.parentIsOriginal ? "the original" : `v:${change.parent}`)}
+			</h4>
+			<Change change={change} />
 		</section>
 	);
 }
@@ -430,14 +397,6 @@ function CallSection(props: {
 							tokens.
 						</p>
 					)}
-					{lane.verdict?.standing && lane.verdict.standing !== "baseline" && (
-						<p className="f" data-testid="original-verdict">
-							<StandingChip idea={lane.verdict} /> {lane.verdict.found}{" "}
-							{lane.verdict.foundAt && (
-								<Moment at={lane.verdict.foundAt} what="the agent's verdict," />
-							)}
-						</p>
-					)}
 					{props.change && <Change change={props.change} />}
 					{alone && (
 						<NoOriginal
@@ -462,7 +421,7 @@ function CallSection(props: {
 							style={{ "--rows": rows } as CSSProperties}
 						>
 							<Replies
-								title={idea ? "This idea" : undefined}
+								title={idea ? "This version" : undefined}
 								tries={triesOf(lab, lane.own)}
 								first={props.first}
 								find={props.find}
@@ -471,7 +430,7 @@ function CallSection(props: {
 							/>
 							{idea && !alone && (
 								<Replies
-									title="Original context"
+									title="The original"
 									tries={triesOf(lab, lane.original)}
 									first={props.first}
 									find={props.find}
@@ -526,7 +485,7 @@ function NoOriginal(props: {
 	const why = tries?.findLast((each) => each.error)?.error;
 	return (
 		<p className="no-original" data-testid="no-original">
-			<b>Original context</b>{" "}
+			<b>The original</b>{" "}
 			{rounds.some((round) => round.sending)
 				? "sending…"
 				: lost > 0
@@ -558,8 +517,8 @@ function Tally(props: {
 			<thead>
 				<tr>
 					<th>reply</th>
-					{props.own && <th>this idea</th>}
-					{props.original && <th>original context</th>}
+					{props.own && <th>this version</th>}
+					{props.original && <th>the original</th>}
 				</tr>
 			</thead>
 			<tbody>
@@ -800,41 +759,4 @@ function useIsLong(body: RefObject<HTMLElement | null>): boolean {
 		return () => sized.disconnect();
 	});
 	return long;
-}
-
-// ── the peers ────────────────────────────────────────────────────────────
-
-function Peers(props: { experiment: ExperimentDetail; idea: ExperimentIdea }) {
-	const { peers } = props.experiment.mandate;
-	if (peers.length === 0) return null;
-	const variants = new Set(props.idea.cases.map((each) => each.variant));
-	return (
-		<section
-			className="peers"
-			data-testid="idea-peers"
-			data-component="experiment-peers"
-		>
-			<h4>Peers</h4>
-			{peers.map((peer) => {
-				const found = props.experiment.verdicts.filter(
-					(verdict) =>
-						verdict.by !== "agent" &&
-						verdict.by.peer === peer.name &&
-						variants.has(verdict.variant),
-				);
-				return (
-					<p key={peer.name}>
-						<b>{peer.name}</b>{" "}
-						{found.map((verdict) => (
-							<span key={verdict.at} className="peer-found">
-								{verdict.what}{" "}
-								<Moment at={verdict.at} what={`${peer.name}'s verdict,`} />
-							</span>
-						))}
-						{found.length === 0 && <span className="f">has not read it</span>}
-					</p>
-				);
-			})}
-		</section>
-	);
 }

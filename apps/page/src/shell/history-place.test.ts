@@ -9,9 +9,7 @@ const keyOf = (...args: Parameters<typeof historyPlaceOf>) =>
 	historyKeyOf(historyPlaceOf(...args));
 
 test("an experiment's address holds no tool, a run's holds the one shown", () => {
-	expect(keyOf({ lab: "", experiment: "exp:1" }, "calls")).toBe(
-		'{"address":{"lab":"","experiment":"exp:1"}}',
-	);
+	expect(keyOf({ lab: "", experiment: "exp:1" }, "calls")).toBe("exp:1");
 	expect(keyOf({ graphId: "g", run: "r1" }, "calls")).toBe(
 		'{"address":{"graphId":"g","run":"r1"},"tool":"calls"}',
 	);
@@ -35,4 +33,19 @@ test("a key the page never wrote is not a place", () => {
 	expect(historyPlaceOfKey("not json")).toBeUndefined();
 	expect(historyPlaceOfKey('{"tool":"nowhere"}')).toBeUndefined();
 	expect(historyPlaceOfKey('{"address":{"graphId":"g"}}')).toBeUndefined();
+});
+
+test("an experiment's and a comparison's address are the words a person says, and are read back", () => {
+	const comparison = { lab: "", comparison: { n: 4, pair: 12 } };
+	expect(keyOf({ ...comparison, experiment: "exp:1" }, "calls")).toBe(
+		"compare:4/12",
+	);
+	expect(historyPlaceOfKey("compare:4/12")).toEqual({ address: comparison });
+	expect(historyPlaceOfKey("exp:19")).toEqual({
+		address: { lab: "", experiment: "exp:19" },
+	});
+	// as an older page wrote it
+	expect(
+		historyPlaceOfKey('{"address":{"lab":"","experiment":"exp:1"}}'),
+	).toEqual({ address: { lab: "", experiment: "exp:1" } });
 });

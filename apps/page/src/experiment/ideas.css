@@ -72,143 +72,7 @@
 	}
 }
 
-/* The ideas, one line each. The figures always show; the lines under them only with nothing docked and room to spare. */
-.ideas-list .dt-head,
-.ideas-list .dt-row {
-	--check: minmax(106px, 124px);
-	grid-template-columns:
-		var(--standing) minmax(180px, 1fr) repeat(var(--checks), var(--check))
-		48px 62px var(--cost) var(--sent);
-	column-gap: 12px;
-}
-.ideas-list.words .dt-head,
-.ideas-list.words .dt-row {
-	grid-template-columns:
-		var(--standing) minmax(180px, 1fr) repeat(var(--checks), var(--check))
-		minmax(150px, 220px) 62px var(--cost) var(--sent);
-}
-.ideas-list.ungraded .dt-head,
-.ideas-list.ungraded .dt-row {
-	grid-template-columns:
-		var(--standing) minmax(180px, 1.3fr) minmax(160px, 1fr)
-		48px 62px var(--cost) var(--sent);
-}
-.chk-line,
-.key .k-lines {
-	display: none;
-}
-@container list (min-width: 1000px) {
-	.split:not(.open) .chk-line {
-		display: block;
-	}
-	.split:not(.open) .key .k-lines {
-		display: inline-flex;
-	}
-	.split:not(.open) .ideas-list .dt-head,
-	.split:not(.open) .ideas-list .dt-row {
-		--check: minmax(160px, 210px);
-	}
-}
-@container list (max-width: 1080px) {
-	.split:not(.open) .ideas-list:not(.ungraded) .col-cost {
-		display: none;
-	}
-	.split:not(.open) .ideas-list:not(.ungraded) .dt-head,
-	.split:not(.open) .ideas-list:not(.ungraded) .dt-row {
-		grid-template-columns:
-			var(--standing) minmax(170px, 1fr) repeat(var(--checks), var(--check))
-			48px 62px var(--sent);
-	}
-	.split:not(.open) .ideas-list.words .dt-head,
-	.split:not(.open) .ideas-list.words .dt-row {
-		grid-template-columns:
-			var(--standing) minmax(170px, 1fr) repeat(var(--checks), var(--check))
-			minmax(150px, 220px) 62px var(--sent);
-	}
-}
-/* between the narrow list and the wide one the cost gives way first: the pane and the facts both say it */
-@container list (min-width: 840.1px) and (max-width: 940px) {
-	.ideas-list:not(.ungraded, .words) .col-cost {
-		display: none;
-	}
-	.ideas-list:not(.ungraded, .words) .dt-head,
-	.ideas-list:not(.ungraded, .words) .dt-row {
-		grid-template-columns:
-			var(--standing) minmax(160px, 1fr) repeat(var(--checks), var(--check))
-			48px 62px var(--sent);
-	}
-}
-@container list (max-width: 840px) {
-	.ideas-list .col-len,
-	.ideas-list .col-tries,
-	.ideas-list .col-cost {
-		display: none;
-	}
-	.ideas-list .dt-head,
-	.ideas-list .dt-row,
-	.ideas-list.words .dt-head,
-	.ideas-list.words .dt-row {
-		--check: 104px;
-		grid-template-columns: var(--standing) minmax(120px, 1fr) repeat(
-				var(--checks),
-				var(--check)
-			) var(--sent);
-		column-gap: 8px;
-	}
-	.ideas-list.ungraded .dt-head,
-	.ideas-list.ungraded .dt-row {
-		grid-template-columns: var(--standing) minmax(120px, 1.2fr) minmax(
-				130px,
-				1fr
-			) 46px var(--sent);
-	}
-	.ideas-list.ungraded .col-len {
-		display: block;
-	}
-}
-@container list (max-width: 560px) {
-	.ideas-list .chk-from,
-	.ideas-list .idea-row.original .idea-title em,
-	.ideas-list .sent.other-day > span + span {
-		display: none;
-	}
-	.ideas-list .dt-head,
-	.ideas-list .dt-row,
-	.ideas-list.words .dt-head,
-	.ideas-list.words .dt-row {
-		--check: var(--figure);
-		grid-template-columns: var(--standing) minmax(64px, 1fr) repeat(
-				var(--checks),
-				var(--check)
-			) var(--sent-narrow);
-	}
-	.ideas-list .dt-head .sorth {
-		max-width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-}
-/* four checks and more: the idea's own figures, the original's in the pane, before a row would run over */
-@container list (max-width: 1250px) {
-	.split .ideas-list.many .chk-line {
-		display: none;
-	}
-	.split .ideas-list.many .dt-head,
-	.split .ideas-list.many .dt-row {
-		--check: minmax(58px, 106px);
-	}
-}
-@container list (max-width: 1000px) {
-	.ideas-list.many .chk-from {
-		display: none;
-	}
-}
-@container list (max-width: 840px) {
-	.split .ideas-list.many .dt-head,
-	.split .ideas-list.many .dt-row {
-		--check: var(--figure);
-	}
-}
+/* A moment, when a row was last sent, what a check counted */
 .moment {
 	color: var(--faint);
 	font: var(--t2) var(--sans);
@@ -218,28 +82,6 @@
 	color: inherit;
 	font: inherit;
 }
-.decision .moment {
-	margin-left: 8px;
-}
-.peer-found + .peer-found::before {
-	content: "· ";
-}
-/* where the work paused: the time between two rows, on the line that parts them */
-.idle {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 0 8px;
-	color: var(--faint);
-	font: var(--t1) / 16px var(--sans);
-}
-.idle::before,
-.idle::after {
-	content: "";
-	flex: 1;
-	height: 1px;
-	background: var(--line2);
-}
 /* the time the order goes by: it stays when the other columns go */
 .sent {
 	overflow: hidden;
@@ -247,29 +89,6 @@
 	color: var(--mute);
 	font: var(--t2) var(--sans);
 	font-variant-numeric: tabular-nums;
-}
-.sorth {
-	padding: 0;
-	border: 0;
-	background: none;
-	color: inherit;
-	font: inherit;
-	cursor: pointer;
-	white-space: nowrap;
-}
-.sorth:hover,
-.sorth.on {
-	color: var(--ink);
-}
-.sorth.on {
-	font-weight: 600;
-}
-.sorth i {
-	font-style: normal;
-}
-.col-tries small {
-	font: var(--t2) var(--sans);
-	color: var(--faint);
 }
 .lost {
 	flex: none;
@@ -282,82 +101,6 @@
 	text-underline-offset: 3px;
 	cursor: pointer;
 }
-.idea-standing {
-	display: flex;
-}
-.xchip.drop {
-	background: var(--hov);
-	color: var(--mute);
-}
-.xchip.kept {
-	background: var(--ok-bg);
-	color: var(--ok);
-}
-.xchip.confirm,
-.xchip.call {
-	background: var(--wait-bg);
-	box-shadow: none;
-	color: var(--wait);
-	font-weight: 600;
-}
-.xchip.next {
-	background: var(--sel);
-	color: var(--acc);
-}
-.idea-title {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-width: 0;
-	white-space: nowrap;
-	font: 500 var(--t3) var(--sans);
-}
-.idea-title > span {
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.idea-title .mono {
-	font: 500 var(--t2) var(--mono);
-}
-.idea-title em {
-	flex: none;
-	font-style: normal;
-	font-weight: 400;
-	color: var(--faint);
-}
-/* sent since the person last looked: a dark edge, apart from the blue of what is selected */
-.ideas-list .idea-row.new {
-	box-shadow: inset 3px 0 0 var(--ink);
-}
-.key .k-new {
-	width: 3px;
-	height: 12px;
-	border-radius: 0;
-	background: var(--ink);
-}
-.key .xchip {
-	font-style: normal;
-}
-/* the original stays in sight under the ideas, whatever is scrolled */
-.ideas-list .idea-row.original:last-child {
-	position: sticky;
-	bottom: 0;
-	z-index: 1;
-	border-top: 1px solid var(--line2);
-}
-/* what stands beside its name gives way first */
-.idea-row.original .idea-title em {
-	flex: 0 99 auto;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.idea-row.original {
-	background: var(--bg);
-}
-.idea-row.original.open {
-	background: var(--sel);
-}
-
 /* A check: figures, and with room the two shares on a line, each mark as wide as one try */
 .chk {
 	display: flex;
@@ -414,100 +157,7 @@
 .cs-check .chk-fig {
 	min-width: 0;
 }
-.chk-line {
-	position: relative;
-	flex: 1;
-	min-width: 40px;
-	height: 14px;
-}
-.chk-line::before,
-.len::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	right: 0;
-	top: 50%;
-	height: 1px;
-	background: var(--line2);
-}
-.chk-line s,
-.chk-line u {
-	position: absolute;
-	min-width: 2px;
-	border-radius: 1px;
-}
-.chk-line s {
-	top: 1px;
-	height: 6px;
-	background: var(--acc);
-}
-.chk-line u {
-	bottom: 1px;
-	height: 5px;
-	background: var(--waiting);
-}
-.len u {
-	position: absolute;
-	top: 0;
-	width: 2px;
-	margin-left: -1px;
-	border-radius: 1px;
-	background: var(--waiting);
-}
-.key .k-own,
-.key .k-from {
-	width: 12px;
-	height: 6px;
-	border-radius: 1px;
-	background: var(--acc);
-}
-.key .k-from {
-	background: var(--waiting);
-}
-.key .k-try {
-	width: 2px;
-	height: 12px;
-	border-radius: 1px;
-	background: color-mix(in srgb, var(--acc) 55%, transparent);
-}
-
-/* Reply lengths: a tick a try, the original's median the line in the middle */
-.len {
-	position: relative;
-	display: block;
-	height: 14px;
-	min-width: 60px;
-	flex: 1;
-}
-.len u {
-	left: 50%;
-	height: 14px;
-}
-.len s {
-	position: absolute;
-	top: 2px;
-	width: 2px;
-	height: 10px;
-	margin-left: -1px;
-	border-radius: 1px;
-	background: var(--acc);
-	opacity: 0.42;
-}
-.tally {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 12px;
-	height: 20px;
-	overflow: hidden;
-	color: var(--mute);
-	white-space: nowrap;
-}
-.tally b {
-	color: var(--ink);
-	font-weight: 600;
-}
-
-/* An idea opened */
+/* A version opened */
 .ideapane {
 	padding: 12px 18px 28px;
 	font: var(--t3) / 1.5 var(--sans);
@@ -522,28 +172,6 @@
 	margin-left: 8px;
 	font: var(--t2) var(--sans);
 	color: var(--faint);
-}
-.decision {
-	margin: 0 0 14px;
-}
-.decision p {
-	margin: 0 0 4px;
-	max-width: 80ch;
-}
-.decision p + p {
-	color: var(--mute);
-}
-.decision .xchip {
-	display: inline-block;
-	margin-right: 8px;
-}
-.decision.waits {
-	padding: 10px 14px;
-	border-radius: var(--rc);
-	background: var(--wait-bg);
-}
-.decision.waits .xchip {
-	background: var(--card);
 }
 .changed {
 	margin: 0 0 14px;
@@ -858,15 +486,6 @@
 .tb i.own {
 	background: var(--acc);
 }
-.peers {
-	margin-top: 14px;
-	padding-top: 12px;
-	border-top: 1px solid var(--line);
-}
-.peers p {
-	margin: 0 0 4px;
-}
-
 /* the picker: a question a line, its facts under it */
 .xpick .labmenu {
 	width: min(560px, calc(100vw - 90px));
@@ -895,7 +514,6 @@
 	border-left: 2px solid var(--line2);
 	white-space: pre-wrap;
 }
-
 .key .sortedby {
 	color: var(--ink);
 }

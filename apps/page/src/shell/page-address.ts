@@ -1,7 +1,7 @@
-// What `/` takes (see-graph#D27, prototype p-find): a canonical address, `<graph_id>[/<run>[/<call>]]`, a lab's address, read by `lab/` (call-labs#D15), or an experiment's, `exp:<n>` and `@exp`, read into where the page goes (calls#D21).
+// What `/` takes (see-graph#D27, prototype p-find): a canonical address, `<graph_id>[/<run>[/<call>]]`, a lab's address, read by `lab/` (call-labs#D15), a comparison's, `compare:<n>[/<pair>]`, or an experiment's, `exp:<n>` and `@exp`, read into where the page goes (calls#D21).
 import type { ExperimentSummary } from "@graph-bench/contracts";
 import type { PageAddress } from "../attention";
-import { labOfTyped } from "../lab";
+import { comparisonOfTyped, labOfTyped } from "../lab";
 
 type AddressReading = { goTo: PageAddress } | { problem: string };
 
@@ -24,6 +24,9 @@ export function addressFrom(
 		.split("/")
 		.filter(Boolean);
 	if (parts[0] === projectName && parts.length > 1) parts.shift();
+	// whose comparison it is the page reads from the comparison itself
+	const comparison = comparisonOfTyped(parts.join("/"));
+	if (comparison) return { goTo: { lab: "", comparison } };
 	const experiment = experimentAddressed(parts, experiments);
 	if (experiment) return experiment;
 	const lab = labOfTyped(typed);
