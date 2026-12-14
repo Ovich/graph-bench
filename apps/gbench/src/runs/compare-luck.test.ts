@@ -129,7 +129,7 @@ test("a full comparison stands until --fresh, and the next says which came befor
 		],
 	});
 	expect(fresh.text).toContain(
-		"comparison 3 of these two: compare:1 could not tell; compare:2, a look, leaned neither way",
+		"comparison 3 of these two: compare:1, not certain; compare:2, a look, leans neither way",
 	);
 	expect(fresh.text).toContain(": better, on 6 of 14 cases\n");
 	const shown = await bench.show("exp:1");

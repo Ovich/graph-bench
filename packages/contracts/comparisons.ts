@@ -68,10 +68,22 @@ export type Finding =
 	| "leans worse"
 	| "leans neither way";
 
-/** A share in percent, never claiming more than it is: no 50 that is not even, no 0 or 100 that is not whole. */
+/** A dozen cases move by as much from one answer to the next. */
+export const LEANS_FROM = 0.6;
+
+/** Which way a look of this share leans; a hair of rounding under the limit is the limit. */
+export const leanOf = (share: number): Finding =>
+	Math.abs(share - 0.5) < LEANS_FROM - 0.5 - 1e-9
+		? "leans neither way"
+		: share > 0.5
+			? "leans better"
+			: "leans worse";
+
+/** A share in percent, never claiming more than it is: no 50 that is not even, no 0 or 100 that is not whole, no 60 of a look that leans neither way. */
 export function sharePercent(share: number): string {
 	const percent = share * 100;
 	const isFalse = (digits: number) =>
+		leanOf(Number(percent.toFixed(digits)) / 100) !== leanOf(share) ||
 		[0, 50, 100].some(
 			(each) =>
 				Number(percent.toFixed(digits)) === each &&
@@ -232,7 +244,7 @@ export function keepWords(
 				? `${label} is kept, and better on new answers too (${on}).`
 				: `${label} is kept: better on new answers, but only the ${ORDINALS[by.length] ?? `${by.length}th`} time it was asked: weak (${on}).`;
 		case "not settled":
-			return `${label} is kept: the new answers could not tell the two apart (${on}). It may still be slightly better.`;
+			return `${label} is kept; on new answers, not certain (${on}). It may still be slightly better.`;
 		case "worse":
 			return `${label} is kept, worse than ${start} on new answers (${on}): the human keeps it or goes back.`;
 		case "overruled":

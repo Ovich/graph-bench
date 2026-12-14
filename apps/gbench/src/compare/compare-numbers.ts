@@ -6,14 +6,14 @@
 //  5. grades explain and never decide: their differences are worked out the same way, case by case. Two equal replies are
 //     a difference of nothing; a pair with an empty reply has no grade and is in none of them;
 //  6. what says how a judge leans counts only the pairs a judge read.
-import type {
-	ComparisonNumbers,
-	ComparisonVerdict,
-	Count,
-	Finding,
-	GradeStep,
-	Interval,
-	Side,
+import {
+	type ComparisonNumbers,
+	type ComparisonVerdict,
+	type Count,
+	type GradeStep,
+	type Interval,
+	leanOf,
+	type Side,
 } from "@graph-bench/contracts";
 
 /** One pair as it was judged. */
@@ -156,17 +156,6 @@ const countOf = (held: readonly boolean[]): Count | undefined =>
 /** Too many pairs without a pick for any verdict. */
 export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
 	all.filter((pair) => !pair.better).length > all.length * NO_PICK_MOST;
-
-/** A dozen cases move by as much from one answer to the next. */
-export const LEANS_FROM = 0.6;
-
-/** Which way a look leans. */
-const leanOf = (share: number): Finding =>
-	share >= LEANS_FROM
-		? "leans better"
-		: share <= 1 - LEANS_FROM
-			? "leans worse"
-			: "leans neither way";
 
 /** What a finished comparison says; undefined when no pair has a pick. `isShort`: too many sends failed on one side. */
 export function numbersOf(

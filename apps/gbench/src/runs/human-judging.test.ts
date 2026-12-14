@@ -217,6 +217,10 @@ test("finished, their picks stand beside the judges' and in none of their number
 		found: { a: 8, b: 3, ties: 1, asJudges: { count: 8, of: 12 } },
 	});
 	expect(comparison?.numbers).toEqual(before);
+	// who read its answers: the judges, whoever picked after them
+	expect((await all()).versions[1]?.judged).toMatchObject({
+		on: "comparison",
+	});
 	const theirs = (await one()).pairs.flatMap(({ human }) => human ?? []);
 	expect(theirs).toHaveLength(12);
 	expect(theirs.filter(({ why }) => why)).toEqual([
