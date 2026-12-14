@@ -19,6 +19,7 @@ import { drawOf, drawsOf } from "./experiment-draws";
 import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
 import {
 	basisOf,
+	besideKeep,
 	countsOf,
 	foundOf,
 	judgmentsOf,
@@ -62,6 +63,7 @@ import {
 import { filedVerdict, isDropped } from "./experiment-verdicts";
 import {
 	criteriaOf,
+	requestOf,
 	versionOfVariant,
 	versionsOf,
 	versionTyped,
@@ -243,6 +245,7 @@ export const Experiment = {
 	judgments: judgmentsOf,
 	recordedJudge,
 	basis: basisOf,
+	besideKeep,
 	/** What scripts counted on a version's answers. */
 	counts: countsOf,
 	/** The line that draws a version's answers again, and its price. */
@@ -265,6 +268,8 @@ export const Experiment = {
 	versions: versionsOf,
 	version: versionOfVariant,
 	versionTyped,
+	/** A lab's request of a version. */
+	request: requestOf,
 	criteria: criteriaOf,
 	/** The experiment a grade or a blind view is read under: the open one, else the one the variant was sent in. */
 	judging: (context: ExperimentContext, variant: string) =>

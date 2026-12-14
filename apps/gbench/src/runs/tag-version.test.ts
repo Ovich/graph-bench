@@ -1,8 +1,10 @@
 // `resend --tag <t> --version original|v12`: a version's requests drawn again in one batch, whatever the labs hold now.
 import { afterEach, expect, test } from "bun:test";
 import { EXIT } from "@graph-bench/contracts";
+import { Experiment, type HeldVersion } from "../experiment";
+import type { ExperimentRecord } from "../records";
 import { comparedBench } from "./compare-bench";
-import type { TagBench } from "./tag-unit-bench";
+import { answered, gate, type TagBench, tagBench } from "./tag-unit-bench";
 
 const benches: TagBench[] = [];
 afterEach(() => {
@@ -132,4 +134,123 @@ test("over the budget, no such version, no tag: refused with nothing sent", asyn
 		]);
 	}
 	expect(bench.total()).toBe(total);
+});
+
+// ── the money review of 2026-12-14: one request is one thing, whatever line names it ──
+
+const missingOf = (bench: TagBench, version: string, n: string) =>
+	bench.resend({ tag: "t", version, n, missing: true });
+
+test("--missing for a version waits for the tag's own batch where they share a variant: nothing is paid twice", async () => {
+	const { bench, cases } = await comparedBench(14, { n: "1" });
+	benches.push(bench);
+	// the six that hold v1 come last: still queued when the other line asks for them
+	const last = cases.slice(8);
+	for (const name of last) {
+		await bench.lab(name, "t", "what is asked", "shorter");
+		await bench.resend({ n: "1", why: "shorter" }, [name]);
+	}
+	bench.reply(async () => {
+		await Bun.sleep(20);
+		return answered();
+	});
+	await Promise.all([
+		bench.resend({ tag: "t", n: "3" }),
+		missingOf(bench, "v1", "4"),
+	]);
+	expect(last.map((name) => bench.answeredOf(`${name}-2`))).toEqual(
+		Array(6).fill(4),
+	);
+});
+
+test("what a version's send says next names the version, though the labs hold it now", async () => {
+	const { bench } = await comparedBench(3, { n: "1" });
+	benches.push(bench);
+	bench.reply((lab) =>
+		lab === "c1x" ? new Response("{}", { status: 400 }) : answered(),
+	);
+	const cut = await bench.resend({ tag: "t", version: "original", n: "3" });
+	expect(cut.next).toEqual([
+		"gbench resend --tag t --version original --n 4 --missing",
+	]);
+});
+
+test("one new lab under the tag does not let the same line go twice", async () => {
+	const { bench, cases } = await comparedBench(7, { n: "1" });
+	benches.push(bench);
+	const hold = gate();
+	bench.reply(async () => {
+		await hold.opened;
+		return answered();
+	});
+	const flags = { tag: "t", version: "original", n: "3" };
+	const first = bench.resend(flags);
+	await bench.lab("late", "t", "what is asked");
+	const second = await bench.resend(flags);
+	hold.open();
+	await first;
+	expect(second.exit).toBe(EXIT.refused);
+	expect(cases.map((name) => bench.answeredOf(name))).toEqual(Array(7).fill(4));
+});
+
+test("a failure is told once whichever line asks, never paid again untold, and holds back no other version", async () => {
+	const { bench } = await made(3);
+	const fails = (one: string) =>
+		bench.reply((lab, _nth, system) =>
+			lab === "c1x" && system === one
+				? new Response("{}", { status: 500 })
+				: answered(),
+		);
+	fails("shorter");
+	// one lab has no v1: the two lines are for other labs, and share this failure
+	await bench.lab("late", "t", "what is asked");
+	const bounded = Object.assign(bench.context, { boundMs: 1 });
+	await bench.resend({ tag: "t", n: "2" });
+	bounded.boundMs = 90_000;
+	await Bun.sleep(300);
+	const asked = bench.asked.get("c1x") ?? 0;
+	const told = await missingOf(bench, "v1", "3");
+	expect([told.exit, told.text]).toEqual([
+		EXIT.failed,
+		expect.stringContaining("c1x"),
+	]);
+	expect(bench.asked.get("c1x")).toBe(asked);
+	// told now: the next call sends it again
+	await missingOf(bench, "v1", "3");
+	expect(bench.asked.get("c1x")).toBeGreaterThan(asked);
+	// c1x's v1 failed: its original is another request
+	expect((await missingOf(bench, "original", "3")).exit).toBe(EXIT.done);
+});
+
+test("the price said for a draw is of every lab it sends; --json names those left out", async () => {
+	const { bench } = await made(3);
+	await bench.lab("twin", "t", "what is asked");
+	bench.context.records.labs.setCase("twin", "c0x");
+	await bench.resend({ n: "1" }, ["twin"]);
+	const { records } = bench.context;
+	const original = Experiment.versions(
+		bench.context as never,
+		records.experiments.get(1) as ExperimentRecord,
+	).get("original");
+	const { line, dollars } = Experiment.draw(
+		bench.context as never,
+		original as HeldVersion,
+	);
+	expect(line).toBe("gbench resend --tag t --version original --n 3");
+	const each = records.tries.ofVariant("twin")[0]?.cost ?? 0;
+	expect(dollars).toBeCloseTo(each * 3 * 4, 10);
+	const sent = await bench.resend({ tag: "t", version: "v1", n: "1" });
+	expect(sent.data).toMatchObject({ version: "v1", leftOut: ["twin"] });
+});
+
+test("an original answered only before the experiment: said so, with the line that sends it", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	await bench.lab("c0x", "t", "what is asked");
+	await bench.resend({ n: "1" }, ["c0x"]);
+	await bench.experiment(50);
+	const refused = await bench.resend({ tag: "t", version: "original" });
+	expect(refused.text).toContain("the original was never sent under exp:1");
+	expect(refused.next).toEqual(["gbench resend v:c0x"]);
+	expect(bench.total()).toBe(1);
 });

@@ -2,9 +2,9 @@
 import {
 	type ComparedPair,
 	type ComparisonDetail,
-	confirmationWords,
 	EXIT,
 	type ExperimentVersion,
+	keepWords,
 	type Side,
 	signedGrade,
 	type VerbAnswer,
@@ -103,26 +103,33 @@ function versionLines(
 			? `${held.numbers.grades ? `${signedGrade(held.numbers.grades.value)} ` : ""}${findingOf(held.kind, held.numbers)}${onCases(held.numbers.cases, held.casesShared)}`
 			: "";
 	};
+	const labelOf = ({ number, name }: ExperimentVersion) =>
+		number === undefined ? name : `v${number} "${name}"`;
 	const lineOf = (version: ExperimentVersion) => {
 		const decision = read.decisions.findLast(
 			(each) => each.version === version.key,
 		);
 		const isReference = version.key === read.reference.version;
 		const parts = [
-			`${isReference ? "the one to beat: " : ""}${version.number === undefined ? version.name : `v${version.number} "${version.name}"`}`,
+			`${isReference ? "the one to beat: " : ""}${labelOf(version)}`,
 			isReference
 				? read.fromStart
 					? `from the original: ${foundOf(read.fromStart)} (compare:${read.fromStart})`
 					: ""
 				: foundOf(version.comparison),
 			decision
-				? `${decision.kind}${decision.waits ? ", to confirm" : ""}${decision.confirmation ? `, ${confirmationWords(decision.confirmation)}` : ""}: ${decision.words} (${basisWords(decision.basis)})`
+				? `${decision.kind}${decision.waits ? ", to confirm" : ""}: ${decision.words} (${basisWords(decision.basis)}${decision.start ? `; ${basisWords({ on: "comparison", ...decision.start })}` : ""})`
 				: version.comparison
 					? `compare:${version.comparison}`
 					: "",
 			`${version.answersJudged} of ${version.answers} answers judged`,
 		];
-		return `  ${parts.filter(Boolean).join("  ")}`;
+		return [
+			`  ${parts.filter(Boolean).join("  ")}`,
+			...(decision?.confirmation
+				? [`    ${keepWords(labelOf(version), decision.confirmation)}`]
+				: []),
+		].join("\n");
 	};
 	const told = read.versions.filter(
 		(version) =>

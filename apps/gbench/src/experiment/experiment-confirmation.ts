@@ -2,15 +2,13 @@
 // reads it. Versions are chosen for how their answers looked, so part of it is luck; the answers drawn after have none of
 // it. An experiment of 15 versions, none better, shows a false "better" one time in four.
 import {
-	confirmationWords,
 	type Finding,
 	type KeepConfirmation,
+	keepWords,
 	type VerdictKind,
 	type VersionKey,
-	versionWords,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText } from "../lib/money-text";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { ANSWERS_LEAST, drawsOf } from "./experiment-draws";
 import { keepsOn } from "./experiment-reference";
@@ -91,20 +89,27 @@ export function measuresKeep(
 	);
 }
 
+const CASES_LEAST = 0.9;
+
 /** Why one of those confirms nothing, whatever it found; undefined for a confirmation. */
 export function shortOfConfirming(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-	{ id, setup }: ComparisonRecord,
+	{ id, a, setup }: ComparisonRecord,
 ): string | undefined {
 	if (setup.kind === "look") return "it is a look";
 	if (setup.isVoid) return "too many sends failed or pairs have no pick";
-	const pairs = context.records.comparisons.pairsOf(id);
-	const whole = [...Map.groupBy(pairs, (pair) => pair.case).values()].filter(
-		(held) => held.length >= ANSWERS_LEAST,
+	// choosing the cases is choosing the answer: those the keep rests on, nearly all
+	const [kept] = keepsOn(context, experiment, a);
+	const casesOf = (n: number) =>
+		Map.groupBy(context.records.comparisons.pairsOf(n), (pair) => pair.case);
+	const read = casesOf(id);
+	const asked = [...casesOf(kept?.comparison ?? id).keys()];
+	const whole = asked.filter(
+		(each) => (read.get(each)?.length ?? 0) >= ANSWERS_LEAST,
 	).length;
-	if (whole * 2 <= setup.casesShared)
-		return `${ANSWERS_LEAST} new answers of both are there on ${whole} of ${setup.casesShared} cases`;
+	if (whole < CASES_LEAST * asked.length)
+		return `on ${whole} of ${asked.length} cases that the keep rests on, with ${ANSWERS_LEAST} new answers of both`;
 	const before = keptOnAll(context, experiment).filter((each) => each < id);
 	const spent = readIn(context, before);
 	return [...readIn(context, [id])].some((address) => spent.has(address))
@@ -150,7 +155,28 @@ export function confirmationOf(
 		!keeps.some(({ agreedWords, at }) => agreedWords && at > worseAt);
 	const last = isOpen ? "open" : (by.at(-1)?.found ?? "none");
 	const state = STATES[last] ?? "not settled";
-	return { state, against, by };
+	const dollars =
+		state === "waiting"
+			? drawsFor(context, experiment, key, against).reduce(
+					(sum, each) => sum + each.dollars,
+					0,
+				)
+			: 0;
+	return { state, against, by, ...(dollars ? { dollars } : {}) };
+}
+
+/** The draws a kept version and the start lack to be compared on new answers. */
+function drawsFor(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	...both: [VersionKey, VersionKey]
+) {
+	const versions = versionsOf(context, experiment);
+	return drawsOf(
+		context,
+		both.flatMap((key) => versions.get(key) ?? []),
+		spentBy(context, experiment, ...both),
+	);
 }
 
 /** The version kept last, held or still the human's to confirm, whatever was named the one to beat since. */
@@ -206,10 +232,10 @@ export function waitsForKeep(
 		return undefined;
 	const until =
 		state === "worse"
-			? "no keep before they have said"
-			: "that comes before the next keep, or the human's word (--agreed)";
+			? "No other is kept before they have said"
+			: "That comes before the next keep, or the human's word (--agreed)";
 	return {
-		refused: `${kept.label} is kept, ${confirmationWords(confirmation)}: ${until}`,
+		refused: `${keepWords(kept.label, confirmation)} ${until}`,
 		next: afterKeep(context, experiment, kept).next,
 	};
 }
@@ -223,29 +249,24 @@ export function afterKeep(
 	const confirmation = confirmationOf(context, experiment, kept.key);
 	if (!confirmation) return { text: [], next: [] };
 	const { state, against } = confirmation;
-	const words = `${kept.label} is ${confirmationWords(confirmation)}`;
-	if (state !== "waiting")
-		return {
-			text: [words],
-			next:
-				state === "worse"
-					? [humanLine(kept, "drop"), humanLine(kept, "keep")]
-					: [],
-		};
 	const start = versionsOf(context, experiment).get(against);
-	const draws = drawsOf(
-		context,
-		[kept, ...(start ? [start] : [])],
-		spentBy(context, experiment, kept.key, against),
-	);
-	const dollars = draws.reduce((sum, each) => sum + each.dollars, 0);
 	return {
-		text: [
-			`${words}: ${draws.length ? `draw again, about ${moneyText(dollars)}, then ` : ""}compare it with ${versionWords(against)}, on answers that chose nothing`,
-		],
-		next: [
-			...draws.map(({ line }) => line),
-			gbenchLine("compare", kept.address, start?.address ?? "", "--fresh"),
-		],
+		text: [keepWords(kept.label, confirmation)],
+		next:
+			state === "worse"
+				? [humanLine(kept, "drop"), humanLine(kept, "keep")]
+				: state === "waiting"
+					? [
+							...drawsFor(context, experiment, kept.key, against).map(
+								({ line }) => line,
+							),
+							gbenchLine(
+								"compare",
+								kept.address,
+								start?.address ?? "",
+								"--fresh",
+							),
+						]
+					: [],
 	};
 }

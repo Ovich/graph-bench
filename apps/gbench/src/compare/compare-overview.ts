@@ -81,6 +81,10 @@ function decisionsIn(
 			verdict.seq;
 		const confirmation =
 			isKeep && Experiment.confirmation(context, experiment, version);
+		const basis = Experiment.basis(context, experiment, verdict);
+		const held = Experiment.versions(context, experiment).get(version);
+		const start =
+			isKeep && held && Experiment.besideKeep(context, experiment, held, basis);
 		return {
 			version,
 			variant: verdict.variant,
@@ -88,7 +92,8 @@ function decisionsIn(
 			...(verdict.state === "waiting" && !isOver ? { waits: true } : {}),
 			words: verdict.what,
 			...(verdict.agreedWords ? { humanWords: verdict.agreedWords } : {}),
-			basis: Experiment.basis(context, experiment, verdict),
+			basis,
+			...(start ? { start } : {}),
 			...(verdict.comparison ? { comparison: verdict.comparison } : {}),
 			...(confirmation ? { confirmation } : {}),
 			at: verdict.at,

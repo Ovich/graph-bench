@@ -18,6 +18,7 @@ import { afterKeep } from "./experiment-confirmation";
 import {
 	basisOf,
 	basisWords,
+	besideKeep,
 	evidenceFor,
 	luckWords,
 	restedOn,
@@ -319,9 +320,16 @@ function filedAnswer(
 		waits && !(kind === "keep" && experiment.mandate.involve.mode === "at-end");
 	const cases = new Set(idea.rounds.map((round) => round.variant)).size;
 	const filedNow = context.records.verdicts.ofVariant(variant).at(-1);
+	const version = versionOfVariant(context, experiment, variant);
+	const basis = filedNow && basisOf(context, experiment, filedNow);
+	const beside =
+		basis &&
+		version &&
+		kind === "keep" &&
+		besideKeep(context, experiment, version, basis);
 	const rests =
-		filedNow?.restsOn && options.by === undefined && kind !== "ask"
-			? `  rests on ${basisWords(basisOf(context, experiment, filedNow))}`
+		basis && options.by === undefined && kind !== "ask"
+			? `  rests on ${[basis, ...(beside ? [beside] : [])].map(basisWords).join("; beside it, ")}`
 			: "";
 	const covers = cases > 1 ? `  (its ${cases} cases)` : "";
 	const said = !waits
@@ -345,7 +353,6 @@ function filedAnswer(
 					),
 				];
 	const hint = kind === "ask" ? ANSWER_HINT : decideHint(variant);
-	const version = versionOfVariant(context, experiment, variant);
 	const kept =
 		kind === "keep" && options.by === undefined && version
 			? afterKeep(context, experiment, version)

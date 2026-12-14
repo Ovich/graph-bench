@@ -3,9 +3,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-	confirmationWords,
 	EXIT,
 	type ExitCode,
+	keepWords,
 	type VerbAnswer,
 	waitingOf,
 } from "@graph-bench/contracts";
@@ -514,7 +514,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 					: []),
 				...[...versionsOf(context, experiment).values()].flatMap((version) => {
 					const said = confirmationOf(context, experiment, version.key);
-					return said ? [`  ${version.label}: ${confirmationWords(said)}`] : [];
+					return said ? [`  ${keepWords(version.label, said)}`] : [];
 				}),
 				...roster.lines,
 				words.length ? "the human's words:" : "the human's words: none",
