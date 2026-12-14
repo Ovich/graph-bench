@@ -223,7 +223,8 @@ export function AppShell() {
 				/>
 			)}
 			<main className="main">
-				{lastState && !lastState.recording.on && (
+				{/* a lab's sends are kept, recording or not */}
+				{lastState && !lastState.recording.on && !labPlace && (
 					<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
 				)}
 				{disconnected && (

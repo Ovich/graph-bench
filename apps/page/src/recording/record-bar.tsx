@@ -78,7 +78,7 @@ export function RecordBar(props: {
 	);
 }
 
-/** Recording off (recording#D3, prototype `not-recording`): the bench keeps nothing new. */
+/** Recording off (recording#D3, prototype `not-recording`): the bench keeps no new run. */
 export function NotRecordingBanner(props: { keptBefore: boolean }) {
 	return (
 		<div
