@@ -110,6 +110,7 @@ export interface TagBench {
 	) => Promise<VerbAnswer>;
 	experimentVerb: (
 		flags: Record<string, string | boolean>,
+		inputText?: string,
 	) => Promise<VerbAnswer>;
 	/** The same records after the bench stopped and started: its memory gone, what it was sending cut. */
 	restarted: () => void;
@@ -236,8 +237,8 @@ export function tagBench(
 					}),
 				),
 			),
-		experimentVerb: (flags) =>
-			experimentVerb(context, request("experiment", [], flags)),
+		experimentVerb: (flags, inputText) =>
+			experimentVerb(context, request("experiment", [], flags, inputText)),
 		restarted: () => {
 			context = contextOf();
 			context.records.tries.cutSending();

@@ -334,7 +334,9 @@ const verbTable: VerbEntry[] = [
 		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
 		usage: [
 			`gbench experiment "<question>" --mandate <file|-> [--agreed '<their words>']   propose an experiment (again, while proposed)`,
-			"  --agreed '<their words>'   the human agreed the mandate",
+			"  --agreed '<their words>'   the human agreed the mandate, or the rubric proposed since",
+			"  --rubric <file|-> --agreed '<their words>'   the rubric changed as the human asked: it holds from the next comparison on",
+			"  --rubric <file|-> --why '<why>'   a change you propose; nothing changes before their yes; --rubric keep --agreed '<their words>' is their no",
 			"  --price <model>=<input>/<output>   a model's price in dollars a million tokens, when a send is refused for lack of one; kept for this project",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
 			"  --against v12|v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
@@ -343,6 +345,7 @@ const verbTable: VerbEntry[] = [
 		flags: {
 			mandate: "text",
 			price: "text",
+			rubric: "text",
 			agreed: "text",
 			asked: "text",
 			answer: "text",
@@ -363,6 +366,7 @@ const verbTable: VerbEntry[] = [
 			"  a version is typed by its number, v12, by any of its requests, v:<variant>, or original",
 			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
 			"  --pairs <1-10>   pairs of answers a case, default 3; 1 is a look: one judge, enough for go-on or drop, never better or worse; so is any where most cases have one answer",
+			"  --again   the same answers by a rubric that changed since, nothing sent; without a version, the last compared that nobody decided on",
 			"  --fresh   another comparison of the two, on answers that none of theirs and no keep has read: draw them first; a kept version against the original so is what confirms the keep",
 			'  --replies <file>   each reply as its reader sees it, one line each: {"reply":"v:<variant>/t:<n>","text":"…"}; by one rule for both versions, the file\'s name is the rule\'s; the same answers by another rule are a look',
 			"  --sources <folder>   <case>.txt, the facts a judge needs and the requests do not share",
@@ -373,6 +377,7 @@ const verbTable: VerbEntry[] = [
 		flags: {
 			pairs: "text",
 			fresh: "switch",
+			again: "switch",
 			replies: "text",
 			translations: "text",
 			sources: "text",

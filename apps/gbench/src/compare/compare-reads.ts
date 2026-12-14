@@ -90,7 +90,12 @@ function readComparison(
 	const same =
 		setup.kind === "same"
 			? undefined
-			: held.findLast((each) => each.setup.kind === "same" && each.ended);
+			: held.findLast(
+					(each) =>
+						each.setup.kind === "same" &&
+						each.ended &&
+						each.setup.rubric === setup.rubric,
+				);
 	const itself = same && comparisonOf(context, same).numbers?.ordersAgree;
 	return {
 		n: record.id,
@@ -105,7 +110,8 @@ function readComparison(
 			: {}),
 		...(earlier.length ? { earlier } : {}),
 		casesShared: setup.casesShared,
-		rubric: 1,
+		rubric: setup.rubric ?? 1,
+		...(setup.again ? { again: setup.again } : {}),
 		judges: {
 			count: setup.files.filter((_, at) => record.ended || isDone(at + 1))
 				.length,

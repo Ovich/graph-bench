@@ -131,7 +131,7 @@ export const versionTyped = (
 /** What a judge grades of the rubric; a script's checks are not shown to it. */
 export const criteriaOf = ({
 	checks = [],
-}: Mandate): { name: string; asks: string }[] =>
+}: Pick<Mandate, "checks">): { name: string; asks: string }[] =>
 	checks
 		.filter((check) => check.by === "judge")
 		.map(({ name, passesWhen }) => ({ name, asks: passesWhen }));

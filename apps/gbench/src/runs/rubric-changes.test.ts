@@ -1,0 +1,182 @@
+// A rubric that changes: as the human asked, at once; as the agent proposes, with their yes and not before. What is with its
+// judges ends under the one it began with, and the same answers can be judged by the new one, nothing sent.
+import { afterEach, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { EXIT } from "@graph-bench/contracts";
+import { Compare } from "../compare";
+import { Experiment } from "../experiment";
+import type { ExperimentRecord } from "../records";
+import {
+	comparedBench,
+	filesOf,
+	holds,
+	judged,
+	judgeFileRead,
+	lineOf,
+	RUBRIC,
+} from "./compare-bench";
+import type { TagBench } from "./tag-unit-bench";
+
+const benches: TagBench[] = [];
+const made = async (...args: Parameters<typeof comparedBench>) => {
+	const all = await comparedBench(...args);
+	benches.push(all.bench);
+	return all;
+};
+afterEach(() => {
+	for (const bench of benches.splice(0)) bench.end();
+});
+
+const CHANGED = [
+	{ name: "clear", asks: "Does a child understand it?" },
+	{ name: "dates", asks: "Is every date right?" },
+];
+const given = JSON.stringify({ good: CHANGED });
+const changed = (
+	bench: TagBench,
+	flags: Record<string, string>,
+	text = given,
+) => bench.experimentVerb({ rubric: "r.json", ...flags }, text);
+const recordOf = (bench: TagBench) =>
+	bench.context.records.experiments.get(1) as ExperimentRecord;
+const read = (bench: TagBench) =>
+	Compare.in(bench.context as never, recordOf(bench));
+/** Judges who grade by the criteria their own file names. */
+const judgedBy = (
+	answer: Parameters<typeof filesOf>[0],
+	names: typeof CHANGED,
+) => {
+	for (const path of filesOf(answer)) {
+		const { picks, pairs } = judgeFileRead(path);
+		writeFileSync(
+			picks,
+			pairs.map((pair) => lineOf(pair, holds("shorter"), names)).join("\n"),
+		);
+	}
+};
+
+test("as the human asked: one command, at once, with their words, and old and new side by side", async () => {
+	const { bench } = await made(2);
+	const answer = await changed(bench, { agreed: "ask for the dates too" });
+	expect(answer.exit).toBe(EXIT.done);
+	expect(answer.text).toContain(
+		'rubric 2 of exp:1 holds from the next comparison on: "ask for the dates too"',
+	);
+	expect(answer.text).toContain(
+		'  reworded clear: "Is it understood on one reading?" is now "Does a child understand it?"',
+	);
+	expect(answer.text).toContain("  added    dates: Is every date right?");
+	expect(answer.text).toContain(
+		"  dropped  answers them: Does it meet what was asked?",
+	);
+	expect(read(bench)).toMatchObject({
+		rubrics: [
+			{ n: 1, criteria: RUBRIC, humanWords: "go" },
+			{
+				n: 2,
+				criteria: CHANGED,
+				humanWords: "ask for the dates too",
+				changes: {
+					added: ["dates"],
+					dropped: ["answers them"],
+					reworded: ["clear"],
+				},
+			},
+		],
+	});
+	expect((await bench.show("exp:1")).text).toContain(
+		'): "ask for the dates too"',
+	);
+});
+
+test("as the agent proposes: nothing changes and nothing stops until their yes; their no leaves it as it is", async () => {
+	const { bench, send } = await made(6);
+	expect((await changed(bench, {})).text).toContain(
+		"a change of the rubric is the human's",
+	);
+	const proposed = await changed(bench, { why: "wrong dates win" });
+	expect(proposed.next).toEqual([
+		"gbench experiment --agreed '<their words>'",
+		"gbench experiment --rubric keep --agreed '<their words>'",
+	]);
+	expect(proposed.text).toContain("  added    dates: Is every date right?");
+	const waits = () =>
+		Experiment.list(bench.context as never).experiments[0]?.waitsForHuman;
+	expect(waits()).toBe("decision");
+	expect(read(bench)).toMatchObject({
+		rubrics: [{ n: 1 }],
+		rubricProposed: { why: "wrong dates win", criteria: CHANGED },
+	});
+	expect((await bench.show("exp:1")).text).toContain(
+		"a change of the rubric waits for the human: wrong dates win",
+	);
+	// the work goes on under the one in force
+	await send("shorter");
+	judged(await bench.compare(["v1"]), holds("shorter"));
+	expect((await bench.compare(["v1"])).data).toMatchObject({ rubric: 1 });
+	await bench.experimentVerb({ rubric: "keep", agreed: "no, leave it" });
+	expect(waits()).toBeUndefined();
+	expect(read(bench)).not.toHaveProperty("rubricProposed");
+	await changed(bench, { why: "wrong dates win" });
+	const yes = await bench.experimentVerb({ agreed: "yes, do" });
+	expect(yes.next).toEqual(["gbench compare --again"]);
+	expect(read(bench).rubrics[1]).toMatchObject({
+		n: 2,
+		why: "wrong dates win",
+		humanWords: "yes, do",
+	});
+});
+
+test("--again judges the same answers by the new rubric and sends nothing; what was with its judges ends under its own", async () => {
+	const { bench, send } = await made(8);
+	await send("shorter");
+	const out = await bench.compare(["v1"]);
+	await changed(bench, { agreed: "dates too" });
+	expect(filesOf(out)).toHaveLength(3);
+	judged(out, holds("shorter"));
+	const old = await bench.compare(["v1"]);
+	expect(old.data).toMatchObject({ n: 1, rubric: 1 });
+	expect((old.data as { numbers: object }).numbers).toMatchObject({
+		criteria: [{ name: "clear" }, { name: "answers them" }],
+	});
+	expect(old.next).toEqual(["gbench compare v1 original --again"]);
+	const sent = bench.total();
+	const again = await bench.compare([], { again: true });
+	const file = readFileSync(filesOf(again)[0] ?? "", "utf8");
+	expect(file).toContain("Is every date right?");
+	expect(file).not.toContain("Does it meet what was asked?");
+	judgedBy(again, CHANGED);
+	const said = await bench.compare([], { again: true });
+	expect(bench.total()).toBe(sent);
+	expect(said.data).toMatchObject({ n: 2, rubric: 2, again: 1 });
+	expect(said.text).toContain(
+		"the answers of compare:1 by rubric 2: its grades are not set against these",
+	);
+	const answersOf = (n: number) =>
+		bench.context.records.comparisons
+			.pairsOf(n)
+			.map(({ case: of, a, b }) => [of, a, b]);
+	expect(answersOf(2)).toEqual(answersOf(1));
+	// judged by it already: its answer, no other judge
+	expect((await bench.compare(["v1"], { again: true })).data).toMatchObject({
+		n: 2,
+	});
+	expect((await bench.compare(["v1"])).data).toMatchObject({ n: 2 });
+	expect(said.next).toEqual(["gbench decide v1 keep '<reason>'"]);
+});
+
+test("good in one sentence: a decision and a comparison lead to a rubric; a proposed mandate takes none", async () => {
+	const { bench, send } = await made(6, { good: "it reads well" });
+	await send("shorter");
+	const line = "gbench experiment --rubric '<file>' --why '<why>'";
+	expect((await bench.decide(["v1", "keep", "x"])).next).toEqual([line]);
+	expect((await bench.compare(["v1"])).next).toEqual([line]);
+	expect(read(bench).rubrics).toEqual([]);
+	expect((await changed(bench, { why: "x" }, '"one sentence"')).text).toContain(
+		"rubric refused: good:",
+	);
+	const answer = await changed(bench, { agreed: "yes, like this" });
+	expect(answer.text).toContain("  before, one sentence: it reads well");
+	expect(read(bench).rubrics).toMatchObject([{ n: 1, criteria: CHANGED }]);
+	expect(filesOf(await bench.compare(["v1"]))).toHaveLength(3);
+});
