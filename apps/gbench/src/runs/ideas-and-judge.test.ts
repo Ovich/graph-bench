@@ -319,7 +319,7 @@ test("ask stops every mode until any answer; at-end a keep never stops and is le
 		flags: { end: true },
 		folder: ".",
 	});
-	expect(ended.text).toContain("keeps the human did not confirm: v:a-2");
+	expect(ended.text).toContain("keeps the human did not confirm: v1");
 	expect(b.idea("x")).toMatchObject({ status: "ended before you decided" });
 	expect(b.idea("x").standing).toBeUndefined();
 });

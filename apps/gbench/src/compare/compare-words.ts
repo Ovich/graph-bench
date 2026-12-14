@@ -20,7 +20,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
-import { findingOf } from "./compare-numbers";
+import { findingOf, LEANS_FROM } from "./compare-numbers";
 import { comparisonOf, namesOf } from "./compare-reads";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
@@ -47,7 +47,7 @@ function foundWords({ kind, numbers, casesShared }: Comparison): string {
 	if (!numbers) return "nothing to say";
 	const found = `${findingOf(kind, numbers)}${onCases(numbers.cases, casesShared)}`;
 	return kind === "look"
-		? `a look, ${found}`
+		? `a look, ${found}${found.startsWith("leans neither") ? `: it leans from ${sharePercent(LEANS_FROM)} %` : ""}`
 		: `${found}${numbers.openFor ? `, for ${OPEN_FOR[numbers.openFor]}` : ""}`;
 }
 
@@ -216,6 +216,7 @@ export function comparisonAnswer(
 							...(experiment && said.fromStart
 								? keepLines(context, experiment, record)
 								: []),
+							...flatLines(said),
 							...(said.numbers?.verdict === "better" &&
 							!said.fromStart &&
 							experiment
@@ -230,6 +231,19 @@ export function comparisonAnswer(
 		),
 		address: `gbench://${context.records.project.name}/compare:${record.id}`,
 	};
+}
+
+/** Better on the whole is not better at everything: said last, above what to do next. */
+function flatLines({ numbers }: Comparison): string[] {
+	if (numbers?.verdict !== "better") return [];
+	const named = (held: typeof numbers.criteria) =>
+		held.map(({ name }) => name).join(", ");
+	const flat = numbers.criteria.filter((each) => !each.clear);
+	const worse = numbers.criteria.filter((each) => each.clear && each.value < 0);
+	return [
+		...(flat.length ? [`no certain difference on: ${named(flat)}`] : []),
+		...(worse.length ? [`worse on: ${named(worse)}`] : []),
+	];
 }
 
 /** What a kept version's comparison with the start says of its keep; that it says nothing, and why, when it falls short. */
@@ -275,7 +289,7 @@ function nextOf(
 	const { verdict, share } = said.numbers;
 	if (said.kind === "look") {
 		const decisions =
-			share.value > 0.5
+			share.value >= 0.5
 				? [decide("go-on"), decide("drop")]
 				: [decide("drop"), decide("go-on")];
 		// the whole comparison is for a keep; asked for with too few answers, what it lacks

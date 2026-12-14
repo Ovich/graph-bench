@@ -222,11 +222,7 @@ function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 		text,
 		data: { usage: text },
 		truncated: false,
-		next: [
-			entry.verb && entry.verb !== "doctor"
-				? "gbench --help"
-				: "gbench doctor --url http://localhost:2024",
-		],
+		next: [entry.verb && entry.verb !== "doctor" ? "gbench --help" : "gbench"],
 		exit: EXIT.done,
 	};
 }

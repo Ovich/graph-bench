@@ -422,7 +422,7 @@ test("after the end: a verdict says the experiment ended, and a keep left unconf
 	sent(b, "a-2", "x");
 	await b.verdict(["v:a-2", "keep", "good"]);
 	const ended = await b.experiment({ end: true });
-	expect(ended.text).toContain("keeps the human did not confirm: v:a-2");
+	expect(ended.text).toContain("keeps the human did not confirm: v1");
 	expect(ended.text).not.toContain("gbench human '<your question>'");
 	const late = await b.verdict(["v:a-2", "keep"], { agreed: "yes" });
 	expect(late.exit).toBe(EXIT.refused);

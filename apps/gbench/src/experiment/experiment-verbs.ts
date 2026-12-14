@@ -35,7 +35,11 @@ import {
 	stateWords,
 } from "./experiment-state";
 import { settleHints } from "./experiment-stops";
-import { versionsOf, versionTyped } from "./experiment-versions";
+import {
+	versionOfVariant,
+	versionsOf,
+	versionTyped,
+} from "./experiment-versions";
 
 /** What a verb of the experiment is handed: the records and the project's name. */
 export type ExperimentVerbContext = ExperimentContext & {
@@ -511,7 +515,7 @@ export function humanWordsLines(
 		...verdicts.flatMap((verdict) =>
 			verdict.agreedWords
 				? [
-						`  on v:${verdict.variant}'s ${verdict.kind} (${verdict.at}): "${verdict.agreedWords}"`,
+						`  on ${versionOfVariant(context, experiment, verdict.variant)?.address ?? `v:${verdict.variant}`}'s ${verdict.kind} (${verdict.at}): "${verdict.agreedWords}"`,
 					]
 				: [],
 		),
@@ -524,6 +528,8 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 	if (!experiment) return noneOpen(context);
 	const rounds = roundsOf(context, experiment.id);
 	const before = heldIdeasOf(context, experiment);
+	const labelOf = (variant: string) =>
+		versionOfVariant(context, experiment, variant)?.label ?? `v:${variant}`;
 	context.records.experiments.update(experiment.id, {
 		state: "ended",
 		ended: context.clock().toISOString(),
@@ -544,7 +550,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 						verdict.kind === "keep" &&
 						verdict.state === "held",
 				)
-				.map((verdict) => `v:${verdict.variant}`),
+				.map(({ variant }) => labelOf(variant)),
 		),
 	];
 	const words = humanWordsLines(context, experiment);
@@ -552,9 +558,12 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 	// ideas-and-judge#1265: a keep is confirmed before the end, never after
 	const unconfirmed = before.groups.flatMap((group) =>
 		group.verdict?.state === "waiting" && group.verdict.kind === "keep"
-			? [`v:${group.verdict.variant}`]
+			? [labelOf(group.verdict.variant)]
 			: [],
 	);
+	const open = context.records.comparisons
+		.of(experiment.id)
+		.flatMap((each) => (each.ended ? [] : [`compare:${each.id}`]));
 	const atEnd = experiment.mandate.involve.mode === "at-end";
 	return {
 		...experimentAnswer(
@@ -572,6 +581,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 					const said = confirmationOf(context, experiment, version.key);
 					return said ? [`  ${keepWords(version.label, said)}`] : [];
 				}),
+				...(open.length ? [`never judged: ${open.join(", ")}`] : []),
 				...roster.lines,
 				words.length ? "the human's words:" : "the human's words: none",
 				...words,

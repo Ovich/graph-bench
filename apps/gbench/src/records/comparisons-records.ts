@@ -136,13 +136,16 @@ export const comparisonReadsOf = (database: Database) => ({
 			return row ? comparisonOf(row) : undefined;
 		},
 		/** Oldest first. */
-		of: (experiment: number): ComparisonRecord[] =>
-			database
-				.query<Row, [number]>(
-					"SELECT * FROM comparisons WHERE experiment = ? ORDER BY id",
-				)
-				.all(experiment)
-				.map(comparisonOf),
+		/** Read once between two writes: one answer asks for them once a version, and their facts are long. */
+		of: (experiment: number): readonly ComparisonRecord[] =>
+			keptUntilWrite(database, `comparisons of ${experiment}`, () =>
+				database
+					.query<Row, [number]>(
+						"SELECT * FROM comparisons WHERE experiment = ? ORDER BY id",
+					)
+					.all(experiment)
+					.map(comparisonOf),
+			),
 		pairsOf: (id: number): PairRecord[] =>
 			database
 				.query<{ pair: string }, [number]>(

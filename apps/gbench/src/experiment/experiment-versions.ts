@@ -25,24 +25,34 @@ export interface HeldVersion {
 	newest: VariantRecord;
 	/** Its place in the order they were first sent, from 1, kept once given; none for the original. */
 	number?: number;
+	/** Of its labs, those that are not the case they were named, each with why: another lab asked it something else there. */
+	apart: readonly string[];
 	/** As it is typed: `original`, or `v12`. */
 	address: string;
 	/** As it is said: `the original`, or `v12 "its words"`. */
 	label: string;
 }
 
-/** By key, in the order their first request was made. */
+/** What is said of those labs, each once, over several versions. */
+export const apartOf = (versions: Iterable<HeldVersion>): string[] => [
+	...new Set([...versions].flatMap(({ apart }) => apart)),
+];
+
+/** By key, in the order their first request was made; `named`: as if that lab were that case. */
 export const versionsOf = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
+	named?: { lab: string; of: string },
 ): ReadonlyMap<VersionKey, HeldVersion> =>
-	context.records.kept(`versions ${experiment.id}`, () =>
-		readVersionsOf(context, experiment),
+	context.records.kept(
+		`versions ${experiment.id} ${JSON.stringify(named)}`,
+		() => readVersionsOf(context, experiment, named),
 	);
 
 function readVersionsOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
+	named?: { lab: string; of: string },
 ): ReadonlyMap<VersionKey, HeldVersion> {
 	const { labs, variants } = context.records;
 	const rounds = roundsOf(context, experiment.id);
@@ -56,6 +66,7 @@ function readVersionsOf(
 			source?.from === "variant"
 				? variants.get(source.variant.replace(/^v:/, ""))?.lab
 				: undefined;
+		if (name === named?.lab) return named.of;
 		return source?.case ?? (from && from !== name ? caseOf(from) : name);
 	};
 	const found: { key: VersionKey; of: string; variant: VariantRecord }[] = [];
@@ -80,6 +91,27 @@ function readVersionsOf(
 	const sentAt = ({ variant }: (typeof found)[number]) =>
 		sent.get(variant.name) ?? Date.parse(variant.created);
 	found.sort((x, y) => sentAt(x) - sentAt(y));
+	// on one case a version has one request: a later lab that asks another counts as its own case
+	const apart = new Map<string, string>();
+	const byCase = Map.groupBy(found, ({ key, of }) => `${key}\u0000${of}`);
+	for (const held of byCase.values()) {
+		const asked = new Map(
+			held.map(({ variant }) => [variant.lab, variant.snapshot]),
+		);
+		for (const { key, of, variant } of held) {
+			const { lab } = variant;
+			const first = [...asked.keys()].find((each) => !apart.has(each)) ?? lab;
+			const what = key === ORIGINAL ? key : `"${key.replace(/^why:/, "")}"`;
+			if (!apart.has(lab) && asked.get(first) !== asked.get(lab))
+				apart.set(
+					lab,
+					`the ${what} of ${lab} is another request than ${first}'s: ${lab} counts as its own case, not ${of}`,
+				);
+		}
+	}
+	// not its name alone: that may be the very case it leaves
+	for (const each of found)
+		if (apart.has(each.variant.lab)) each.of = `own-${each.variant.lab}`;
 	const versions = [...Map.groupBy(found, (each) => each.key)];
 	const numbers = context.records.experiments.numbered(
 		experiment.id,
@@ -106,6 +138,7 @@ function readVersionsOf(
 					name,
 					cases,
 					variants,
+					apart: variants.flatMap(({ lab }) => apart.get(lab) ?? []),
 					newest,
 					...(number === undefined ? {} : { number }),
 					address,

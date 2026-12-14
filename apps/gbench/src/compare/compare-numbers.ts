@@ -157,16 +157,18 @@ const countOf = (held: readonly boolean[]): Count | undefined =>
 export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
 	all.filter((pair) => !pair.better).length > all.length * NO_PICK_MOST;
 
+/** A dozen cases move by as much from one answer to the next. */
+export const LEANS_FROM = 0.6;
+
 /** In a word: the verdict, or where a look leans. */
 export const findingOf = (
 	kind: "full" | "look" | "same",
 	{ verdict, share }: ComparisonNumbers,
 ): Finding => {
 	if (kind !== "look") return verdict;
-	const leans = share.value - 0.5;
-	return leans > 0
+	return share.value >= LEANS_FROM
 		? "leans better"
-		: leans < 0
+		: share.value <= 1 - LEANS_FROM
 			? "leans worse"
 			: "leans neither way";
 };

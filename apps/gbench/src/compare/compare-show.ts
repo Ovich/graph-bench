@@ -5,12 +5,19 @@ import {
 	EXIT,
 	type ExperimentVersion,
 	keepWords,
+	NO_OTHER_JUDGE,
 	type Side,
 	signedGrade,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { basisWords, type ExperimentContext } from "../experiment";
+import {
+	apartOf,
+	basisWords,
+	Experiment,
+	type ExperimentContext,
+} from "../experiment";
 import { moneyText } from "../lib/money-text";
+import { firstOf, plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { findingOf } from "./compare-numbers";
@@ -102,7 +109,19 @@ function versionLines(
 	experiment: ExperimentRecord,
 ): string[] {
 	const read = comparisonsIn(context, experiment);
-	if (read.comparisons.length === 0) return [];
+	const held = Experiment.versions(context, experiment).values();
+	const apart = firstOf(apartOf(held));
+	if (read.comparisons.length === 0) {
+		// decisions of before had not to say what they rest on; the original is nobody's to judge
+		const isOld = read.decisions.some(({ basis }) => basis.on === "recorded");
+		const tried = read.versions.filter(({ number }) => number);
+		const alone = tried.filter(
+			({ judged: by }) =>
+				!by || (by.on === "recorded" && by.judged === NO_OTHER_JUDGE),
+		).length;
+		const said = `${alone} of ${plural(tried.length, "version")}: ${NO_OTHER_JUDGE}`;
+		return [...(isOld && alone ? [said] : []), ...apart];
+	}
 	const foundOf = (n: number | undefined) => {
 		const held = read.comparisons.find((each) => each.n === n);
 		return held?.numbers
@@ -146,9 +165,14 @@ function versionLines(
 	);
 	const isFirst = (version: ExperimentVersion) =>
 		Number(version.key !== read.reference.version);
+	const decided = new Set(read.decisions.map((each) => each.version));
+	const settled = told.filter(
+		({ key, answersJudged }) => answersJudged || decided.has(key),
+	).length;
 	return [
-		`versions: ${read.versions.length}, ${told.length} judged or decided on`,
+		`versions: ${read.versions.length}, ${settled} judged or decided on`,
 		...told.sort((one, other) => isFirst(one) - isFirst(other)).map(lineOf),
+		...apart,
 	];
 }
 

@@ -12,7 +12,7 @@ import type {
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { refused } from "../lib/verb-answers";
-import type { ExperimentRecord } from "../records";
+import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { HELP_LINE } from "./consts";
 import { rubricOf } from "./experiment-mandate";
 import { roundsOf } from "./experiment-rounds";
@@ -75,6 +75,15 @@ export const rubricsOf = (experiment: ExperimentRecord): Rubric[] => {
 			criteriaOf(each).length ? [shownOf(each, held[at - 1])] : [],
 		)
 		.map((each, at) => ({ n: at + 1, ...each }));
+};
+
+/** The rubric a comparison was judged by, when another holds now. */
+export const olderRubricOf = (
+	experiment: ExperimentRecord,
+	{ setup }: ComparisonRecord,
+): number | undefined => {
+	const { rubric = 1 } = setup;
+	return rubric < rubricsOf(experiment).length ? rubric : undefined;
 };
 
 export const rubricProposed = (

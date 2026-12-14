@@ -144,6 +144,10 @@ test("a version no one judged says nothing; one decided before says who marked i
 		on: "recorded",
 		judged: "no other judge on record",
 	});
+	// the original is in neither number
+	expect((await bench.show("exp:1")).text).toContain(
+		"1 of 1 version: no other judge on record",
+	);
 	grades.add({
 		target: { kind: "try", variant: "c1x-2", n: 1 },
 		ok: true,
@@ -158,6 +162,7 @@ test("a version no one judged says nothing; one decided before says who marked i
 		on: "recorded",
 		judged: "marked by judge-3, not through a blind file",
 	});
+	expect((await bench.show("exp:1")).text).not.toContain("no other judge");
 });
 
 test("show compare:<n>: the verdict, then every pair, the lost first; a pair whole; show exp: a line a version", async () => {

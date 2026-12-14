@@ -23,6 +23,7 @@ import {
 } from "./experiment-confirmation";
 import { referenceOf } from "./experiment-reference";
 import type { ExperimentContext } from "./experiment-rounds";
+import { olderRubricOf } from "./experiment-rubric";
 import {
 	criteriaOf,
 	type HeldVersion,
@@ -79,9 +80,10 @@ const comparedOf = (
 		const found = foundOf(each, key);
 		if (!found || setup.kind === "same" || (a !== key && b !== key)) return [];
 		const look = setup.kind === "look" ? { look: true as const } : {};
-		return [
-			{ on: "comparison", n, ...look, against: a === key ? b : a, found },
-		];
+		const rubric = olderRubricOf(experiment, each);
+		const older = rubric ? { rubric } : {};
+		const against = a === key ? b : a;
+		return [{ on: "comparison", n, ...look, against, found, ...older }];
 	});
 
 /** The human's own picks for a version against another, of each comparison they judged to the end, the newest last. */
@@ -195,7 +197,7 @@ const canRest = (kind: VerdictKind, judgment: VersionJudgment): boolean => {
 		case "script":
 			return true;
 		case "comparison":
-			return kind !== "keep" || !judgment.look;
+			return kind !== "keep" || !(judgment.look || judgment.rubric);
 		case "peer":
 			return kind !== "keep";
 		case "no answer":
@@ -248,7 +250,11 @@ export function evidenceFor(
 	// the one to beat is the agent's to name, the start is not: a loss to either is the human's to overrule
 	const start = version && fromStartOf(context, experiment, version);
 	const lost = [...ground, ...(start ? [start] : [])].find(
-		(each) => each.on === "comparison" && !each.look && each.found === "worse",
+		(each) =>
+			each.on === "comparison" &&
+			!each.look &&
+			!each.rubric &&
+			each.found === "worse",
 	);
 	if (version && !asked.isHumans) {
 		const waits = waitsForKeep(context, experiment, version, kind);
@@ -271,6 +277,12 @@ export function evidenceFor(
 			(each.on === "script" ? `check:${each.check}` : each.on) === on,
 	);
 	if (judgment) return { judgment };
+	const older = ground.find((each) => each.on === "comparison" && !each.look);
+	if (isKeep && version && older?.on === "comparison" && older.rubric)
+		return {
+			refused: `${basisWords(older)}, and another holds now: a keep rests on the rubric in force, or on the human's word`,
+			next: [gbenchLine("compare", version.address, "--again")],
+		};
 	const known = recordedJudge(context, experiment, variant);
 	const why = on
 		? `nothing to rest on by --on ${on}`
@@ -351,7 +363,7 @@ export function restedOn(
 export function basisWords(basis: DecisionBasis): string {
 	switch (basis.on) {
 		case "comparison":
-			return `${basis.look ? "a look, " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${basis.found}`;
+			return `${basis.look ? "a look, " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${basis.found}${basis.rubric ? `, under rubric ${basis.rubric}` : ""}`;
 		case "script":
 			return `the script's count of ${basis.check}, ${basis.count} of ${basis.of}`;
 		case "peer":

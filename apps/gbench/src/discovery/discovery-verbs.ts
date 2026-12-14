@@ -1,4 +1,6 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
 	EXIT,
 	resumeLineOf,
@@ -8,6 +10,7 @@ import {
 import { Capture, captureStateText } from "../capture";
 import { Experiment } from "../experiment";
 import { gbenchLine, oneLine } from "../lib/command-lines";
+import { filesNamed } from "../lib/given-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -463,6 +466,13 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 	if (!config) {
 		// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
 		const latest = context.records.runs.list({ limit: 1 })[0];
+		// a folder of recorded requests beside the app is what it is here for
+		const requests = readdirSync(context.folder, { withFileTypes: true }).find(
+			(each) =>
+				each.isDirectory() &&
+				!/^(\.|node_modules$)/.test(each.name) &&
+				filesNamed([join(context.folder, each.name)])?.length,
+		)?.name;
 		return answerOf(
 			context,
 			"brief",
@@ -472,8 +482,18 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
 				: [
+						...(requests
+							? [
+									gbenchLine(
+										"lab",
+										"--from-request",
+										requests,
+										"--tag",
+										"<tag>",
+									),
+								]
+							: []),
 						"gbench capture on",
-						gbenchLine("lab", "--from-request", "<folder>", "--tag", "<tag>"),
 						CONNECT_GUIDE_URL,
 					],
 			EXIT.done,

@@ -78,7 +78,7 @@ import {
 	versionTyped,
 } from "./experiment-versions";
 
-export { type HeldVersion, ORIGINAL } from "./experiment-versions";
+export { apartOf, type HeldVersion, ORIGINAL } from "./experiment-versions";
 
 import {
 	rubricAgreed,

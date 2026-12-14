@@ -5,6 +5,8 @@ import {
 	versionOfVariant,
 	versionsOf,
 } from "../experiment/experiment-versions";
+import { labVerb } from "../lab";
+import { RUBRIC } from "./compare-bench";
 import { type TagBench, tagBench } from "./tag-unit-bench";
 
 const benches: TagBench[] = [];
@@ -153,4 +155,153 @@ test("a version's number: by the order they were first sent, kept when one is se
 		['v1 "shorter"', 1],
 		['v4 "calmer"', 4],
 	]);
+});
+
+// ── on one case a version has one request ──
+
+const importedAs = (
+	bench: TagBench,
+	name: string,
+	of: string,
+	system: string,
+) =>
+	labVerb(
+		bench.context as never,
+		{
+			verb: "lab",
+			args: [],
+			flags: { "from-request": `${name}.json`, as: name, case: of },
+			folder: "x",
+			inputText: JSON.stringify({
+				model: "claude-haiku-5-5",
+				max_tokens: 100,
+				system,
+				messages: [{ role: "user", content: "q" }],
+			}),
+		} as never,
+	);
+
+test("two labs of one case whose originals differ: the later one counts as its own case, and it is said", async () => {
+	const bench = made();
+	await bench.experiment(50, "at-end", RUBRIC);
+	await importedAs(bench, "a1", "c1", "today's prompt");
+	await importedAs(bench, "b1", "c1", "an older prompt");
+	await importedAs(bench, "d1", "c1", "today's prompt");
+	for (const lab of ["a1", "b1", "d1"]) await bench.resend({ n: "1" }, [lab]);
+	await importedAs(bench, "a1", "c1", "a shorter prompt");
+	await bench.resend({ n: "1", why: "shorter" }, ["a1"]);
+	// the same request twice is one original, its newest; the other one stands apart
+	expect(versions(bench)).toEqual([
+		["the original", { c1: "d1", "own-b1": "b1" }],
+		["shorter", { c1: "a1-2" }],
+	]);
+	const said =
+		"the original of b1 is another request than a1's: b1 counts as its own case, not c1";
+	expect((await bench.show("exp:1")).text).toContain(said);
+	const compared = await bench.compare(["v1"]);
+	expect(compared.text).toContain(said);
+	expect(compared.data).toMatchObject({ casesShared: 1 });
+});
+
+test("an equal --why on another request in another lab of the case: the later lab stands apart; within one lab the newest is read", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await importedAs(bench, "a1", "c1", "one wording");
+	await importedAs(bench, "b1", "c1", "another wording");
+	for (const lab of ["a1", "b1"])
+		await bench.resend({ n: "1", why: "shorter" }, [lab]);
+	expect(versions(bench)).toEqual([["shorter", { c1: "a1", "own-b1": "b1" }]]);
+	expect((await bench.show("exp:1")).text).toContain(
+		`the "shorter" of b1 is another request than a1's: b1 counts as its own case, not c1`,
+	);
+});
+
+test("an import that would put two originals on one case: refused, both named, nothing written", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await importedAs(bench, "a1", "c1", "today's prompt");
+	await importedAs(bench, "b1", "c2", "an older prompt");
+	for (const lab of ["a1", "b1"]) await bench.resend({ n: "1" }, [lab]);
+	const { labs, variants } = bench.context.records;
+	const refused = await importedAs(bench, "b1", "c1", "a new prompt");
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain(
+		"the original of b1 is another request than a1's",
+	);
+	expect(refused.text).toContain("nothing was written");
+	expect(variants.ofLab("b1")).toHaveLength(1);
+	expect(labs.get("b1")?.source.case).toBe("c2");
+	// a case where nothing else is asked is free
+	expect((await importedAs(bench, "b1", "c3", "a new prompt")).exit).toBe(0);
+	expect(labs.get("b1")?.source.case).toBe("c3");
+});
+
+test("a lab opened on a variant brings no other original: its first request is its first edit", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await bench.lab("c1", "t");
+	await bench.resend(
+		{ n: "1", why: "hotter", set: "params.json:max_tokens=50" },
+		["c1"],
+	);
+	await bench.labOn("v:c1-2", "other");
+	expect((await bench.resend({ n: "1" }, ["other"])).exit).toBe(2);
+	await bench.resend(
+		{ n: "1", why: "hotter still", set: "params.json:max_tokens=60" },
+		["other"],
+	);
+	expect(versions(bench)[0]).toEqual(["the original", { c1: "c1" }]);
+	expect((await bench.show("exp:1")).text).not.toContain("its own case");
+});
+
+test("no shared case: the three versions that share most, the line for the best, and two ways out", async () => {
+	const bench = made();
+	await bench.experiment(50, "at-end", RUBRIC);
+	await bench.lab("c9", "nine");
+	await bench.resend({ n: "1" }, ["c9"]);
+	// five versions on labs whose first request is already one of them
+	for (const [at, words] of [
+		"one",
+		"two",
+		"three",
+		"four",
+		"five",
+		"six",
+	].entries())
+		for (const of of ["c1", "c2", "c3"].slice(0, at === 1 ? 3 : 2)) {
+			await bench.lab(of, "t", words);
+			await bench.resend({ n: "1", why: words }, [of]);
+		}
+	const refused = await bench.compare(["v1"]);
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain(
+		"v1 shares most with v2 (2), v3 (2), v4 (2), and 2 more",
+	);
+	expect(refused.next).toEqual([
+		"gbench compare v1 v2",
+		"gbench lab --from-request '<folder>' --tag '<tag>' --why one",
+		"gbench decide v1 keep '<reason>' --agreed '<their words>'",
+	]);
+	// decide sends to that line, and its last way out is open
+	const decided = await bench.decide(["v1", "keep", "better"]);
+	expect(decided.next).toEqual(["gbench compare v1"]);
+	expect(
+		(await bench.decide(["v1", "keep", "better"], { agreed: "keep it" })).exit,
+	).toBe(0);
+});
+
+test("show names three cases of many and how many more; --all names them all", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	const names = ["c1", "c2", "c3", "c4", "c5", "c6"];
+	for (const name of names) await bench.lab(name, "t");
+	await bench.resend({ tag: "t", n: "1" });
+	for (const name of names) await bench.lab(name, "t", "shorter");
+	await bench.resend({ tag: "t", n: "1", why: "shorter" });
+	const casesLine = async (flags = {}) =>
+		(await bench.show("exp:1", flags)).text
+			.split("\n")
+			.find((line) => line.trim().startsWith("cases:"));
+	expect(await casesLine()).toMatch(/v:c4-2, and 3 more$/);
+	expect(await casesLine({ all: true })).toContain("v:c1-2");
 });

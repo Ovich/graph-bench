@@ -94,6 +94,9 @@ test("as the agent proposes: nothing changes and nothing stops until their yes; 
 	expect((await changed(bench, {})).text).toContain(
 		"a change of the rubric is the human's",
 	);
+	const stamp = () =>
+		Experiment.detail(bench.context as never, "exp:1")?.comparisonsAt;
+	const before = stamp();
 	const proposed = await changed(bench, { why: "wrong dates win" });
 	expect(proposed.next).toEqual([
 		"gbench experiment --agreed '<their words>'",
@@ -103,6 +106,7 @@ test("as the agent proposes: nothing changes and nothing stops until their yes; 
 	const waits = () =>
 		Experiment.list(bench.context as never).experiments[0]?.waitsForHuman;
 	expect(waits()).toBe("decision");
+	expect(stamp()).not.toBe(before);
 	expect(read(bench)).toMatchObject({
 		rubrics: [{ n: 1 }],
 		rubricProposed: { why: "wrong dates win", criteria: CHANGED },
@@ -179,4 +183,57 @@ test("good in one sentence: a decision and a comparison lead to a rubric; a prop
 	expect(answer.text).toContain("  before, one sentence: it reads well");
 	expect(read(bench).rubrics).toMatchObject([{ n: 1, criteria: CHANGED }]);
 	expect(filesOf(await bench.compare(["v1"]))).toHaveLength(3);
+});
+
+test("a keep rests on the rubric in force, its confirmation too; the human's word allows the older one, said", async () => {
+	const { bench, send } = await made(8);
+	await send("shorter");
+	judged(await bench.compare(["v1"]), holds("shorter"));
+	await bench.compare(["v1"]);
+	await changed(bench, { agreed: "dates too" });
+	const refused = await bench.decide(["v1", "keep", "better"]);
+	expect([refused.exit, refused.next]).toEqual([
+		EXIT.refused,
+		["gbench compare v1 --again"],
+	]);
+	expect(refused.text).toContain(
+		"compare:1 against the original, better, under rubric 1, and another holds now",
+	);
+	expect((await bench.decide(["v1", "go-on", "better"])).text).toContain(
+		"rests on compare:1 against the original, better, under rubric 1",
+	);
+	const theirs = await bench.decide(["v1", "keep", "better"], {
+		agreed: "keep it",
+	});
+	expect(theirs.text).toContain(
+		"rests on the human; beside it, compare:1 against the original, better, under rubric 1",
+	);
+	// confirmed under rubric 2, then the rubric changes once more: the same new answers, judged again, nothing sent
+	for (const version of ["v1", "original"])
+		await bench.resend({ tag: "t", version, n: "3" });
+	judgedBy(await bench.compare(["v1", "original"], { fresh: true }), CHANGED);
+	expect((await bench.compare(["v1", "original"])).text).toContain(
+		"is kept, and better on new answers too (compare:2).",
+	);
+	await changed(
+		bench,
+		{ agreed: "as it was" },
+		JSON.stringify({
+			good: RUBRIC.map(({ name, asks }) => ({ name, asks })),
+		}),
+	);
+	const sent = bench.total();
+	const shown = await bench.show("exp:1");
+	expect(shown.text).toContain(
+		"To check: the new answers of both, judged again.",
+	);
+	const due = () => Experiment.dueLine(bench.context as never);
+	expect(due()).toBe("gbench compare v1 original --again");
+	const again = await bench.compare(["v1", "original"], { again: true });
+	expect(due()).toBe("gbench compare v1 original");
+	judged(again, holds("shorter"));
+	expect(
+		(await bench.compare(["v1", "original"], { again: true })).text,
+	).toContain("better on new answers too (compare:3).");
+	expect(bench.total()).toBe(sent);
 });

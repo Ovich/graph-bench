@@ -1,6 +1,7 @@
 // What keeps luck out of a decision (the independent review of the statistics, 2026-12-14): how many answers a verdict takes,
 // what each new comparison may read, a keep borne out on new answers before the next, and all of it said where one decides.
 import { afterEach, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { findingOf } from "../compare/compare-numbers";
 import { numbersIn } from "../compare/compare-reads";
@@ -12,6 +13,8 @@ import {
 	filesOf,
 	holds,
 	judged,
+	judgeFileRead,
+	lineOf,
 	RUBRIC,
 	type Rule,
 } from "./compare-bench";
@@ -253,4 +256,97 @@ test("show lab: --diff after an import is the change it came with", async () => 
 	expect(shown.text).toContain("shorter");
 	expect(shown.text).not.toContain("no change against the parent");
 	expect((await bench.show("lab:c0x")).text).not.toContain("not sent yet");
+});
+
+// ── the second walk, 2026-12-14 ──────────────────────────────────────────
+
+test("a confirmation drawn, or with its judges, is not drawn again: every send knows how far it is", async () => {
+	const { bench, send } = await made(6);
+	await send("shorter");
+	await found(bench, ["v1"], holds("shorter"));
+	await bench.decide(["v1", "keep", "better"], { agreed: "yes" });
+	for (const version of ["v1", "original"])
+		await bench.resend({ tag: "t", version, n: "3" });
+	const out = await bench.compare(["v1", "original"], { fresh: true });
+	// another version is written and sent meanwhile
+	await bench.lab("c0x", "t", "what is asked", "kinder");
+	const sent = await bench.resend({ n: "1", why: "kinder" }, ["c0x"]);
+	expect(sent.exit).toBe(EXIT.done);
+	const tagged = await bench.resend({ tag: "t", n: "1" });
+	expect(tagged.next).toEqual(["gbench compare v1 original"]);
+	expect((await bench.show("exp:1")).text).toContain(
+		"The check, compare:2 on new answers, is with its judges.",
+	);
+	judged(out, holds("shorter"));
+	await bench.compare(["v1", "original"]);
+	expect((await bench.resend({ tag: "t", n: "1" })).next).toEqual([
+		"gbench show tag:t",
+	]);
+});
+
+test("better on the whole says what did not get better; a look near even does not lean", async () => {
+	const { bench, send } = await made(12, { n: "2" });
+	await send("shorter", "2");
+	for (const path of filesOf(await bench.compare(["v1"]))) {
+		const { picks, pairs } = judgeFileRead(path);
+		writeFileSync(
+			picks,
+			pairs
+				.map((pair) => {
+					const line = JSON.parse(lineOf(pair, holds("shorter")));
+					for (const grades of [line.grades_1, line.grades_2])
+						grades["answers them"] = 7;
+					return JSON.stringify(line);
+				})
+				.join("\n"),
+		);
+	}
+	const said = (await bench.compare(["v1"])).text.split("\n");
+	expect(said[0]).toContain("better");
+	expect(said).toContain("no certain difference on: answers them");
+	// 7 picks of 12 for it
+	await send("kinder", "2");
+	const look = await bench.compare(["v2"], { pairs: "1" });
+	expect(look.text).toContain("reads this look, once its judge is done");
+	let at = 0;
+	judged(look, (one, two) => holds(at++ < 7 ? "kinder" : "original")(one, two));
+	const near = await bench.compare(["v2"], { pairs: "1" });
+	expect(near.text).toContain("a look, leans neither way: it leans from 60 %");
+	expect(near.data).toMatchObject({ numbers: { share: { value: 7 / 12 } } });
+});
+
+test("go on draws more of that version; the end names versions, and what was never judged", async () => {
+	const { bench, send } = await made(6, { n: "1" });
+	await send("shorter", "1");
+	await found(bench, ["v1"], holds("shorter"), { pairs: "1" });
+	const went = await bench.decide(["v1", "go-on", "promising"]);
+	expect(went.next[0]).toBe(
+		"gbench resend --tag t --version v1 --n 3 --missing",
+	);
+	await bench.resend({ tag: "t", version: "v1", n: "3", missing: true });
+	await bench.resend({ tag: "t", version: "original", n: "3", missing: true });
+	await bench.compare(["v1"]);
+	await bench.decide(["v1", "keep", "I like it"], { agreed: "keep it" });
+	const { text } = await bench.experimentVerb({ end: true });
+	expect(text).toContain('kept: v1 "shorter"');
+	expect(text).toContain("never judged: compare:2");
+	expect(text).toContain("on v1's keep");
+});
+
+test("an estimate is what such answers cost so far, the most it can cost beside it; a proposed mandate says whose yes is missing", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	for (const name of labNames(6)) await bench.lab(name, "t");
+	const first = await bench.resend({ tag: "t", n: "1", dry: true });
+	expect(first.text).toMatch(/budget; \$[\d.]+ at most/);
+	await bench.resend({ tag: "t", n: "1" });
+	const open = await bench.experimentVerb({});
+	expect(open.exit).toBe(EXIT.refused);
+	await bench.experiment(50, "at-end", RUBRIC);
+	const { text } = await bench.resend({ tag: "t", n: "3", dry: true });
+	const [, about = 0, most = 0] =
+		/about \$([\d.]+) as the answers so far, \$([\d.]+) at most/.exec(text) ??
+		[];
+	expect(Number(about)).toBeGreaterThan(0);
+	expect(Number(about)).toBeLessThan(Number(most) / 3);
 });
