@@ -5,9 +5,10 @@ import { Moment, RowMoment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Decided, Found } from "./comparison-words";
 import {
-	answersJudgedOf,
+	BEING_JUDGED,
 	decisionOf,
 	judgedByOf,
+	judgedSoFarOf,
 	nameOf,
 	versionOfRow,
 } from "./comparisons-reading";
@@ -21,6 +22,8 @@ export function VersionComparisons(props: {
 	const version = versionOfRow(held, props.row);
 	if (!version) return null;
 	const decision = decisionOf(held, version.key);
+	const judgedBy = judgedByOf(held, version);
+	const soFar = judgedSoFarOf(held, version);
 	const met = (words: string, side: "a" | "b") => {
 		const other = side === "a" ? "b" : "a";
 		const comparisons = held.comparisons.filter(
@@ -48,9 +51,10 @@ export function VersionComparisons(props: {
 	return (
 		<div className="cp-version">
 			<p>
-				{countOf(version.answers, "answer")}, judged by:{" "}
-				<b>{judgedByOf(held, version)}</b>
-				{answersJudgedOf(version) && `, ${answersJudgedOf(version)}`}
+				{countOf(version.answers, "answer")},{" "}
+				{judgedBy !== BEING_JUDGED && "judged by: "}
+				<b>{judgedBy}</b>
+				{soFar && `, ${soFar}`}
 			</p>
 			{decision && (
 				<div className="cp-decision">

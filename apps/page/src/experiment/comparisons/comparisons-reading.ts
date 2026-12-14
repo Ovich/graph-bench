@@ -1,16 +1,18 @@
 // What the bench says of an experiment's comparisons, as the page asks it: a version's name, the decision a line stands
 // on, the lines of the list. Every number comes worked out: nothing here adds, subtracts or averages.
-import type {
-	Comparison,
-	ComparisonDetail,
-	ExperimentComparisons,
-	ExperimentDetail,
-	ExperimentVersion,
-	VersionDecision,
-	VersionKey,
+import {
+	type Comparison,
+	type ComparisonDetail,
+	type ExperimentComparisons,
+	type ExperimentDetail,
+	type ExperimentVersion,
+	NO_OTHER_JUDGE,
+	type VersionDecision,
+	type VersionKey,
 } from "@graph-bench/contracts";
 import { useVersionedRead } from "../../lab";
 import { countOf } from "../../lib/amount-words";
+import { momentWordsOf } from "../../lib/local-time";
 import { useReadJson } from "../../lib/use-read-json";
 import type { IdeaRow } from "../idea-rows";
 
@@ -81,8 +83,29 @@ export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 export const judgesOf = ({ judges }: Comparison): string =>
 	`${countOf(judges.of, "judge")}, blind`;
 
-/** Said of what was decided before a version needed another judge than its author. */
-export const NO_OTHER_JUDGE = "no other judge on record";
+export const BEING_JUDGED = "being judged";
+const QUIET_AFTER_MS = 10 * 60_000;
+
+/** How far its judges are; since when, once ten minutes brought no new pick: worked out as it is drawn, by no clock. */
+export function progressOf(
+	{ at, judges, lastPickAt = at }: Comparison,
+	now = Date.now(),
+): string {
+	const words =
+		judges.of > 1 ? [`${judges.count} of ${judges.of} judges done`] : [];
+	if (now - Date.parse(lastPickAt) > QUIET_AFTER_MS)
+		words.push(`since ${momentWordsOf(at)}`);
+	return words.join(", ");
+}
+
+/** Its judges are out, and nobody else has judged it. */
+export const beingJudgedOf = (
+	held: ExperimentComparisons,
+	version: ExperimentVersion,
+): Comparison | undefined =>
+	version.judged
+		? undefined
+		: held.comparisons.find((each) => each.a === version.key && !each.numbers);
 
 /** Its decisions were filed before they had to say what they rest on, and nothing was compared since. */
 const isBeforeTheRule = (held: ExperimentComparisons): boolean =>
@@ -109,11 +132,7 @@ export function judgedByOf(
 		case "no answer":
 			return "it never answered";
 	}
-	const running = held.comparisons.find(
-		(each) => each.a === version.key && !each.numbers,
-	);
-	if (running)
-		return `${running.judges.count} of ${countOf(running.judges.of, "judge")}`;
+	if (beingJudgedOf(held, version)) return BEING_JUDGED;
 	const basis = decisionOf(held, version.key)?.basis;
 	if (basis?.on === "recorded") return basis.judged;
 	return isBeforeTheRule(held) ? NO_OTHER_JUDGE : "not judged yet";
@@ -122,14 +141,18 @@ export function judgedByKeyOf(held: ExperimentComparisons, key: VersionKey) {
 	const version = held.versions.find((each) => each.key === key);
 	return version && judgedByOf(held, version);
 }
-/** How many of its answers a judge has read, while that is some and not all. */
-export const answersJudgedOf = ({
-	answers,
-	answersJudged,
-}: ExperimentVersion) =>
-	answersJudged > 0 && answersJudged < answers
+/** How far its judges are, or how many of its answers a judge has read while that is some and not all. */
+export function judgedSoFarOf(
+	held: ExperimentComparisons,
+	version: ExperimentVersion,
+): string | undefined {
+	const { answers, answersJudged } = version;
+	const running = beingJudgedOf(held, version);
+	if (running) return progressOf(running);
+	return answersJudged > 0 && answersJudged < answers
 		? `${answersJudged} of ${countOf(answers, "answer")} judged`
 		: undefined;
+}
 
 /** The versions of which no judge but their author is on record. */
 export const withNoOtherJudge = (held: ExperimentComparisons): number =>

@@ -1,16 +1,16 @@
 // Where the experiment stands, in two cards: the version to beat and how far it is from the original, measured and never
 // added up; and what waits for the person, in the agent's words when it asks something.
-import type {
-	ExperimentComparisons,
-	VersionDecision,
-	VersionKey,
+import {
+	type ExperimentComparisons,
+	NO_OTHER_JUDGE,
+	type VersionDecision,
+	type VersionKey,
 } from "@graph-bench/contracts";
 import { countOf } from "../../lib/amount-words";
 import { Moment } from "../idea-parts";
 import { Apart, VerdictWord } from "./comparison-words";
 import {
 	isKeptUncertain,
-	NO_OTHER_JUDGE,
 	nameOf,
 	ORIGINAL,
 	waitingOf,

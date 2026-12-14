@@ -64,6 +64,8 @@ export interface ComparisonNumbers {
 	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
 	share: Interval;
 	cases: number;
+	/** The pairs of a case, so the answers of each version; absent where the cases differ, or a pair got no pick. */
+	answersEach?: number;
 	/** Cases that are not even. */
 	uneven: number;
 	/** Pairs by how they ended for `a`; `noPick`, left out of every number. */
@@ -178,6 +180,8 @@ export interface Comparison {
 	/** `Rubric.n`. */
 	rubric: number;
 	judges: Count;
+	/** When a judge last gave a pick; absent before the first, and once it is finished. */
+	lastPickAt?: string;
 	/** The rule of `--replies`, `turn-as-shown@91bc`; absent when the replies are as the API gave them. */
 	replies?: string;
 	/** Sends that failed and were left out. */

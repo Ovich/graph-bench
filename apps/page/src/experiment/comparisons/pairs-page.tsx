@@ -10,7 +10,7 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import { percentOf } from "../../lib/amount-words";
 import { isTextField } from "../../lib/text-field";
-import { VerdictWord } from "./comparison-words";
+import { A_PAIR, VerdictWord } from "./comparison-words";
 import { nameOf } from "./comparisons-reading";
 import { PairJudgment, PairReplies, RESULTS } from "./pair";
 
@@ -64,6 +64,8 @@ export function PairsPage(props: {
 				<h2>
 					{nameOf(held, comparison.a)} <small>against</small>{" "}
 					{nameOf(held, comparison.b)}
+					<br />
+					<small>{A_PAIR}</small>
 				</h2>
 				<VerdictWord comparison={comparison} />
 				{comparison.numbers && (

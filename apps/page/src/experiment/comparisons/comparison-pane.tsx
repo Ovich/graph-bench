@@ -11,6 +11,7 @@ import { useState } from "react";
 import { countOf, percentOf } from "../../lib/amount-words";
 import { ChangedBetween, labOfVariant } from "../idea-pane";
 import {
+	A_PAIR,
 	Apart,
 	CriterionSteps,
 	Decided,
@@ -18,7 +19,12 @@ import {
 	ShareLine,
 	VerdictWord,
 } from "./comparison-words";
-import { nameOf, rowsOf, useComparisonDetail } from "./comparisons-reading";
+import {
+	nameOf,
+	progressOf,
+	rowsOf,
+	useComparisonDetail,
+} from "./comparisons-reading";
 import { Block, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { PairsPage } from "./pairs-page";
 import { ScaleWords } from "./rubric-button";
@@ -44,7 +50,7 @@ export function ComparisonPane(props: {
 			{kind !== "same" && <WhatChanged {...props} />}
 			{!numbers ? (
 				<p className="cp-none">
-					<VerdictWord comparison={comparison} />
+					<VerdictWord comparison={comparison} /> {progressOf(comparison)}
 				</p>
 			) : kind === "same" ? (
 				<Itself comparison={comparison} />
@@ -141,7 +147,13 @@ function WholeBlock(props: {
 						{alike && <span>{percentOf(alike.share)} at similar length</span>}
 						<span>
 							{countOf(numbers.cases, "case")},{" "}
-							{countOf(pairs.won + pairs.lost + pairs.tied, "pair")}
+							{numbers.answersEach &&
+								`${countOf(numbers.answersEach, "answer")} each: `}
+							<span title={A_PAIR}>
+								{countOf(pairs.won + pairs.lost + pairs.tied, "pair")}
+							</span>
+							, {judges.of === 1 ? "read" : "shared"} by{" "}
+							{countOf(judges.of, "judge")}
 						</span>
 					</span>
 					<span className="cp-line">

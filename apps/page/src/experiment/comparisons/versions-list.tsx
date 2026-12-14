@@ -7,11 +7,7 @@ import { SentAt } from "../idea-parts";
 import { type IdeaRow, newestRoundOf, type RepliesFirst } from "../idea-rows";
 import { CheckFigures } from "../marks";
 import { Apart } from "./comparison-words";
-import {
-	answersJudgedOf,
-	judgedByOf,
-	versionOfRow,
-} from "./comparisons-reading";
+import { judgedByOf, judgedSoFarOf, versionOfRow } from "./comparisons-reading";
 
 export function VersionsList(props: {
 	held?: ExperimentComparisons;
@@ -36,6 +32,7 @@ export function VersionsList(props: {
 				const comparison = held?.comparisons.find(
 					(each) => each.n === version?.comparison,
 				);
+				const soFar = held && version && judgedSoFarOf(held, version);
 				const open = row.key === props.opened;
 				return (
 					<ToolRow
@@ -65,10 +62,10 @@ export function VersionsList(props: {
 						</span>
 						<span className="cp-judged">
 							{held && version && judgedByOf(held, version)}
-							{version && answersJudgedOf(version) && (
+							{soFar && (
 								<>
 									<br />
-									{answersJudgedOf(version)}
+									{soFar}
 								</>
 							)}
 						</span>

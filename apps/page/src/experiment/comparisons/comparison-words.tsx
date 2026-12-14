@@ -5,6 +5,7 @@ import {
 	type ComparisonNumbers,
 	type ExperimentComparisons,
 	type GradeStep,
+	NO_OTHER_JUDGE,
 	signedGrade,
 	type VersionDecision,
 } from "@graph-bench/contracts";
@@ -12,21 +13,25 @@ import { percentOf } from "../../lib/amount-words";
 import { Pulse } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
 import {
+	BEING_JUDGED,
 	isKeptUncertain,
 	judgesOf,
-	NO_OTHER_JUDGE,
+	progressOf,
 } from "./comparisons-reading";
+
+export const A_PAIR =
+	"a pair: one answer of each version to the same case, each answer used once";
 
 /** What the share of a look says: which way, and no more. */
 const leaningOf = (share: number) =>
 	share > 0.5 ? "better" : share < 0.5 ? "worse" : "nowhere";
 
 export function VerdictWord(props: { comparison: Comparison }) {
-	const { kind, judges, numbers } = props.comparison;
+	const { kind, numbers } = props.comparison;
 	if (!numbers)
 		return (
 			<span className="cp-verdict running">
-				<Pulse beat={1} /> {judges.count} of {judges.of} judges
+				<Pulse beat={1} /> {BEING_JUDGED}
 			</span>
 		);
 	if (kind === "same")
@@ -81,12 +86,10 @@ export function Found(props: { comparison: Comparison }) {
 		<span className="cp-found">
 			<VerdictWord comparison={props.comparison} />{" "}
 			{kind !== "same" && <Apart step={numbers?.grades} />}
-			{numbers && (
-				<small className="cp-judged">
-					{judgesOf(props.comparison)}
-					{props.comparison.fresh && ", fresh answers"}
-				</small>
-			)}
+			<small className="cp-judged">
+				{numbers ? judgesOf(props.comparison) : progressOf(props.comparison)}
+				{numbers && props.comparison.fresh && ", fresh answers"}
+			</small>
 			{kind === "full" &&
 				numbers?.verdict === "not certain" &&
 				numbers.criteria

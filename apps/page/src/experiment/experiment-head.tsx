@@ -9,14 +9,14 @@ import { useDismiss } from "../lib/dismiss";
 import { momentWordsOf } from "../lib/local-time";
 import { ExperimentMandate } from "./experiment-mandate";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
-import { stateLookOf, stateWordsOf } from "./experiment-words";
+import { shownStateOf, stateLookOf, stateWordsOf } from "./experiment-words";
 
 /** What tells two experiments apart in the picker: its time, how many were kept, its state (experience-fixes#D16, v2-X7). */
 function pickerDetailsOf(experiment: ExperimentSummary): string {
 	return [
 		momentWordsOf(experiment.opened),
 		`${experiment.keptCount} kept`,
-		stateWordsOf(experiment.state),
+		stateWordsOf(shownStateOf(experiment)),
 	].join(" · ");
 }
 
@@ -136,8 +136,8 @@ export function ExperimentHead(props: {
 		if (pendingPaused === recordedPaused) setPendingPaused(undefined);
 	}, [pendingPaused, recordedPaused]);
 	const paused = pendingPaused ?? recordedPaused;
-	const state =
-		paused && experiment.state !== "ended" ? "paused" : experiment.state;
+	const told = shownStateOf(experiment);
+	const state = paused && told !== "ended" ? "paused" : told;
 	const shownState = !paused && state === "paused" ? "running" : state;
 	const onPressed = (move: PauseMove) => {
 		setPendingPaused(move === "pause");

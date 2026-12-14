@@ -6,9 +6,10 @@ import type {
 	VersionDecision,
 } from "@graph-bench/contracts";
 import {
-	answersJudgedOf,
 	isKeptUncertain,
 	judgedByOf,
+	judgedSoFarOf,
+	progressOf,
 	rowsOf,
 	waitingOf,
 	withNoOtherJudge,
@@ -119,16 +120,8 @@ test("who judged a version: its judges, a judge at work, nobody yet; before the 
 	const all = held({ comparisons: [comparison(1)] });
 	expect(judgedByOf(all, judged)).toBe("3 judges, blind");
 	expect(judgedByOf(all, version("other"))).toBe("not judged yet");
-	expect(
-		judgedByOf(
-			held({
-				comparisons: [
-					comparison(1, { numbers: undefined, judges: { count: 1, of: 3 } }),
-				],
-			}),
-			version("shorter"),
-		),
-	).toBe("1 of 3 judges");
+	const out = held({ comparisons: [comparison(1, { numbers: undefined })] });
+	expect(judgedByOf(out, version("shorter"))).toBe("being judged");
 	const old = held({
 		decisions: [
 			decision({
@@ -145,10 +138,31 @@ test("who judged a version: its judges, a judge at work, nobody yet; before the 
 	expect(withNoOtherJudge(old)).toBe(1);
 });
 
+test("judges at work are counted, one alone is not; since when is said once ten minutes brought no pick", () => {
+	const started = Date.parse("2026-12-14T11:00:00.000Z");
+	const said = (minutes: number, more: Partial<Comparison> = {}) =>
+		progressOf(
+			comparison(1, {
+				numbers: undefined,
+				judges: { count: 1, of: 3 },
+				...more,
+			}),
+			started + minutes * 60_000,
+		);
+	const one = { judges: { count: 0, of: 1 } };
+	expect(said(9)).toBe("1 of 3 judges done");
+	expect(said(11)).toMatch(/^1 of 3 judges done, since .*\d\d:\d\d$/);
+	expect(said(11, { lastPickAt: "2026-12-14T11:05:00.000Z" })).toBe(
+		"1 of 3 judges done",
+	);
+	expect(said(9, one)).toBe("");
+	expect(said(11, one)).toMatch(/^since /);
+});
+
 test("how many answers a judge has read is said while it is some and not all", () => {
 	expect(
 		[0, 21, 63].map((answersJudged) =>
-			answersJudgedOf(version("shorter", { answersJudged })),
+			judgedSoFarOf(held(), version("shorter", { answersJudged })),
 		),
 	).toEqual([undefined, "21 of 63 answers judged", undefined]);
 });

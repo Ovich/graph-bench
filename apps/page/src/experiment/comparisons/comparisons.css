@@ -95,6 +95,9 @@
 	grid-template-columns: 128px 1fr;
 	align-items: baseline;
 }
+.cp-verdict.running ~ .cp-judged {
+	grid-column: 1 / -1;
+}
 .cp-found small {
 	font-weight: 600;
 	white-space: nowrap;
