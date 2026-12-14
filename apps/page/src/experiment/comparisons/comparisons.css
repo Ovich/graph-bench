@@ -90,31 +90,6 @@
 	color: var(--ink);
 	font-weight: 600;
 }
-.cp-found {
-	display: grid;
-	grid-template-columns: 128px 1fr;
-	align-items: baseline;
-}
-.cp-verdict.running ~ .cp-judged {
-	grid-column: 1 / -1;
-}
-.cp-found small {
-	font-weight: 600;
-	white-space: nowrap;
-}
-.cp .cp-found .cp-judged,
-.cp-version .cp-found .cp-judged {
-	font-weight: 400;
-}
-/* where a criterion stands beside it, it keeps to its own column */
-.cp-found .cp-judged:not(:last-child) {
-	padding-right: 8px;
-	white-space: normal;
-}
-.cp-judged {
-	color: var(--mute);
-	font: var(--t2) / 18px var(--sans);
-}
 .cp-decided {
 	display: grid;
 	min-width: 0;
@@ -192,11 +167,6 @@
 }
 .cp-share.worse :is(u, b) {
 	background: var(--err);
-}
-@container list (max-width: 700px) {
-	.cp .cp-found {
-		grid-template-columns: 1fr;
-	}
 }
 /* ── the pane ── */
 /* two lines, the rest on its tip */
@@ -454,23 +424,6 @@
 	margin-top: 6px;
 	white-space: pre-wrap;
 }
-.cp-met {
-	margin-top: 16px;
-}
-.cp-met h4 {
-	padding-bottom: 3px;
-	color: var(--mute);
-	font: 600 var(--t2) / 18px var(--sans);
-}
-.cp-met button {
-	display: grid;
-	grid-template-columns: 44px minmax(0, 1fr) 256px;
-	align-items: baseline;
-	gap: 14px;
-	width: 100%;
-	padding: 7px 0;
-	border-top: 1px solid var(--line);
-}
 /* ── the pairs, over the whole window ── */
 .cp-pairs {
 	position: fixed;
@@ -494,7 +447,7 @@
 .cp-pairs > header h2 {
 	font: 600 16px / 22px var(--sans);
 }
-.cp-pairs > :is(header, nav) > :is(button:not(.dt-chip), select) {
+.cp-pairs > header > button {
 	flex: none;
 	padding: 3px 11px;
 	border: 1px solid var(--line2);
@@ -503,18 +456,6 @@
 .cp-pairs button:disabled {
 	opacity: 0.35;
 	cursor: default;
-}
-.cp-pairs > nav {
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 12px 28px 0;
-}
-.cp-pairs > nav code {
-	margin-right: 10px;
-	color: var(--mute);
-	font: 12px var(--mono);
 }
 .cp-pairs > main {
 	flex: 1;
@@ -591,9 +532,6 @@
 	grid-template-columns: 28px 1fr;
 	font: var(--t2) / 18px var(--sans);
 }
-.cp .cp-found.wide {
-	display: block;
-}
 .cp .cp-differ,
 .cp-pane .cp-differ,
 .cp-version .cp-differ,
@@ -664,14 +602,6 @@
 }
 .cp-scale dd {
 	margin: 0;
-}
-.cp-judged.narrow {
-	display: none;
-}
-@container list (max-width: 700px) {
-	.cp .cp-found .cp-judged {
-		white-space: normal;
-	}
 }
 .moment.row {
 	display: grid;
@@ -749,7 +679,6 @@
 	color: var(--bg2);
 	font-weight: 600;
 }
-
 /* ── the experiment: only the list scrolls, and what stands over it is as high with the side open as without ── */
 .cp {
 	position: relative;
@@ -775,12 +704,12 @@
 	grid-template-columns: minmax(0, 1fr);
 	align-content: start;
 	gap: 3px;
-	height: 239px;
+	height: 218px;
 	overflow: hidden;
 }
 /* one rubric, no line that names them */
 .cp-top:not(:has(.named)) {
-	height: 224px;
+	height: 203px;
 }
 .cp-top:not(:has(.cp-over)) {
 	height: 60px;
@@ -797,7 +726,6 @@
 	color: var(--acc);
 	text-decoration: underline;
 }
-
 /* ── where it stands ── */
 .cp-strip {
 	display: flex;
@@ -860,57 +788,9 @@
 	color: var(--bg2);
 	font: 600 var(--t2) / 20px var(--sans);
 }
-
 /* ── the chart ── */
 .cp-over {
 	min-width: 0;
-}
-.cp-titled {
-	display: flex;
-	gap: 14px;
-	height: 18px;
-	line-height: 18px;
-}
-.cp-said,
-.cp-legend {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.cp-said i,
-.cp-legend i {
-	color: var(--mute);
-	font-style: normal;
-}
-.cp-legend {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 18px;
-	color: var(--mute);
-	font: var(--t2) / 18px var(--sans);
-}
-.cp-legend b {
-	display: inline-block;
-	width: 7px;
-	height: 7px;
-	margin-right: 6px;
-	border-radius: 50%;
-	background: var(--ok);
-}
-.cp-legend b.look {
-	background: none;
-	box-shadow: inset 0 0 0 1.5px var(--mute);
-}
-.cp-legend b.start {
-	border-radius: 1px;
-	transform: rotate(45deg);
-}
-.cp-legend em {
-	color: var(--ink);
-	font-style: normal;
-	font-weight: 600;
 }
 .cp .cp-link,
 .cp-pane .cp-link {
@@ -1103,7 +983,6 @@
 .cp-against .start {
 	color: var(--ink);
 }
-
 /* ── the lists: one line a row ── */
 .cp-tabs {
 	display: flex;
@@ -1172,14 +1051,14 @@
 	color: var(--ink);
 	font: inherit;
 }
+.better {
+	color: var(--ok);
+}
+.worse {
+	color: var(--err);
+}
 .c-id {
-	width: 84px;
-}
-.c-time {
-	width: 52px;
-}
-.comparisons .c-time {
-	width: 38px;
+	width: 26px;
 }
 .c-of {
 	width: 130px;
@@ -1190,12 +1069,16 @@
 	font-weight: 600;
 }
 .c-verdict {
-	width: 82px;
+	width: 104px;
 	font: 13px / 18px var(--sans);
+	text-overflow: ellipsis;
 }
-.c-diff {
-	width: 60px;
-	text-align: right;
+.c-verdict.better,
+.c-verdict.worse {
+	font-weight: 600;
+}
+.c-verdict.running {
+	color: var(--acc);
 }
 .better {
 	color: var(--ok);
@@ -1203,35 +1086,17 @@
 .worse {
 	color: var(--err);
 }
-.c-verdict.better,
-.c-verdict.worse,
-.c-step b {
-	font-weight: 600;
+.c-diff {
+	width: 46px;
+	text-align: right;
 }
-.c-verdict.running {
-	color: var(--acc);
-}
-.c-share {
-	width: 98px;
-	color: var(--ink);
-}
-.c-pairs {
-	width: 58px;
-}
-.c-judges {
-	width: 72px;
-}
-.versions .c-judges {
-	width: 104px;
-}
+.c-judges,
 .c-known {
-	width: 130px;
-}
-.c-tag {
-	width: 82px;
+	width: 116px;
+	text-overflow: ellipsis;
 }
 .c-did {
-	width: 104px;
+	width: 112px;
 }
 .c-did b {
 	font: 600 12px / 18px var(--sans);
@@ -1243,7 +1108,8 @@
 .c-did.waits b {
 	color: var(--wait);
 }
-.c-did.drop b {
+.c-did.drop b,
+.c-did.go-on b {
 	color: var(--mute);
 }
 .c-version {
@@ -1251,26 +1117,8 @@
 	text-overflow: ellipsis;
 }
 .c-step {
-	width: 205px;
-}
-.c-step .short {
-	display: none;
-}
-.c-judged {
-	width: 112px;
-}
-.c-checks {
-	display: flex;
-	gap: 16px;
-	width: 210px;
-}
-.c-lost {
-	width: 72px;
-	color: var(--err);
-}
-.c-cost {
-	width: 52px;
-	text-align: right;
+	width: 200px;
+	text-overflow: ellipsis;
 }
 /* a line between rows: the day, over its rows while they go by; a rubric that changed */
 .day-line {
@@ -1288,9 +1136,6 @@
 	font: 600 11px / 22px var(--sans);
 	white-space: nowrap;
 }
-.cp-met .day-line {
-	position: static;
-}
 /* under the heads of its table */
 .calltable .day-line {
 	top: 72px;
@@ -1298,6 +1143,11 @@
 .cp-version .day-line,
 .cp-version .cp-decision p {
 	margin: 0;
+}
+.cp-compared {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
 }
 .day-line.rubric {
 	flex-wrap: wrap;
@@ -1322,7 +1172,6 @@
 .tip .f {
 	color: var(--mute);
 }
-
 /* ── what a grade is given on, under its line ── */
 .cp-rubric {
 	display: grid;
@@ -1336,75 +1185,25 @@
 .cp-rubric q {
 	color: var(--ink);
 }
-
 /* where it is narrow columns go, the least needed first; never a second line */
-@container list (max-width: 1160px) {
-	.cp .cp-item {
-		gap: 14px;
-	}
-	.c-cost,
-	.c-lost {
-		display: none;
-	}
-}
-@container list (max-width: 1000px) {
-	.cp-unit,
-	.c-tag,
-	.c-pairs,
-	.c-judged {
-		display: none;
-	}
-}
-@container list (max-width: 870px) {
-	.comparisons .c-time,
-	.c-checks,
-	.c-did i {
-		display: none;
-	}
-	.c-did {
-		width: 56px;
-	}
-}
-@container list (max-width: 720px) {
-	.cp .cp-item {
-		gap: 12px;
-	}
-	.c-id i,
-	.c-step .under,
+@container list (max-width: 760px) {
+	.c-note,
+	.c-did i,
+	.c-judges i,
+	.c-step i,
 	.cp-tally,
 	.cp-strip p,
-	.cp-legend i,
-	.cp-link i,
 	.cp-band em {
 		display: none;
 	}
-	.c-id {
-		width: 24px;
+	.c-did {
+		width: 58px;
 	}
-	/* the old over the new */
-	.cp-asks tr {
-		display: grid;
-		grid-template-columns: 110px 1fr;
-		border-bottom: 1px solid var(--line);
+	.c-judges {
+		width: 78px;
 	}
-	.cp-asks thead,
-	.cp-asks td:empty {
-		display: none;
-	}
-	.cp-asks td {
-		grid-column: 2;
-		border: 0;
-	}
-	.cp-asks tbody th {
-		grid-row: span 2;
-		width: auto;
-		border: 0;
-	}
-	.c-step {
-		width: 142px;
-	}
-	.cp-legend {
-		gap: 0 12px;
+	.cp .cp-item {
+		gap: 10px;
 	}
 	.cp .cp-strip {
 		flex-direction: column;
@@ -1430,55 +1229,52 @@
 	.cp-strip:has(.waits ~ .waits) section:not(.waits) {
 		display: none;
 	}
-}
-@container list (max-width: 650px) {
-	.c-share {
+	/* the old over the new */
+	.cp-asks tr {
+		display: grid;
+		grid-template-columns: 110px 1fr;
+		border-bottom: 1px solid var(--line);
+	}
+	.cp-asks thead,
+	.cp-asks td:empty {
 		display: none;
+	}
+	.cp-asks td {
+		grid-column: 2;
+		border: 0;
+	}
+	.cp-asks tbody th {
+		grid-row: span 2;
+		width: auto;
+		border: 0;
 	}
 }
 @container list (max-width: 540px) {
-	.c-of {
-		width: 110px;
-	}
 	.cp .cp-item {
 		gap: 8px;
 		padding: 0 4px;
 	}
-	.versions .c-time {
-		display: none;
+	.c-of {
+		width: 110px;
 	}
 	.c-verdict {
-		width: 70px;
+		width: 86px;
 	}
-	.c-diff,
-	.c-did {
-		width: 54px;
+	.c-step {
+		width: 130px;
 	}
 }
-@container list (max-width: 480px) {
-	.c-step .wide {
-		display: none;
-	}
-	.c-step .short {
-		display: inline;
-	}
+@container list (max-width: 490px) {
 	.c-diff {
 		display: none;
 	}
-	.c-step {
-		width: 116px;
-		text-overflow: ellipsis;
-	}
 }
-@container list (max-width: 420px) {
-	.cp .cp-item {
-		gap: 6px;
-	}
-	.c-step {
-		width: 80px;
-	}
+@container list (max-width: 430px) {
 	.c-id {
 		display: none;
+	}
+	.c-judges {
+		width: 66px;
 	}
 }
 /* a window too low for six rows under it: the chart is its title line until pressed, then the strip is one line */

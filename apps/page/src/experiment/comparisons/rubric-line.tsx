@@ -97,9 +97,7 @@ export function RubricLine(props: {
 				onClick={props.onToggle}
 			>
 				<i aria-hidden="true">{isOpen ? "▾" : "▸"}</i>
-				<b>
-					{rubric.n ? nameOf(rubric) : "human needed: change what is graded?"}
-				</b>
+				<b>{rubric.n ? nameOf(rubric) : "human needed: change the rubric?"}</b>
 				{before ? (
 					<RubricChanges rubric={rubric} />
 				) : (

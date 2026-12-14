@@ -1,20 +1,17 @@
 // The versions of an experiment, a line each, the newest first: how far it stood from what it was compared with, who judged
 // it, what scripts counted, what it cost, what was decided. What it is stands on its tip, and whole in the pane.
-import type {
-	Comparison,
-	ExperimentComparisons,
-	ExperimentVersion,
+import {
+	type Comparison,
+	type ExperimentComparisons,
+	type ExperimentVersion,
+	FINDING_WORDS,
 } from "@graph-bench/contracts";
 import { Fragment, useState } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
 import { momentWordsOf } from "../../lib/local-time";
 import { type IdeaRow, newestRoundOf } from "../idea-rows";
-import {
-	DecisionCell,
-	differenceOf,
-	shortJudge,
-	toneOf,
-} from "./comparisons-list";
+import { Delta } from "./comparison-words";
+import { DecisionCell, shortJudge } from "./comparisons-list";
 import {
 	decisionOf,
 	isUnchanged,
@@ -23,7 +20,7 @@ import {
 	ORIGINAL,
 	versionOfRow,
 } from "./comparisons-reading";
-import { DayLine, RowTime, TipRow } from "./tip-row";
+import { DayLine, TipRow } from "./tip-row";
 import { numberOf, VersionNumber } from "./version-name";
 
 export function VersionsList(props: {
@@ -61,7 +58,7 @@ export function VersionsList(props: {
 		>
 			<i aria-hidden="true">{isUnfolded ? "▾" : "▸"}</i>
 			<b>{unchanged.length} with no recorded change</b>
-			<span>{countOf(sumOf(unchanged, "tryCount"), "answer")}</span>
+			<span>{countOf(sumOf(unchanged, "tryCount"), "sample")}</span>
 			<span>{dollarsOf(sumOf(unchanged, "cost"))}</span>
 		</button>
 	);
@@ -99,30 +96,18 @@ export function VersionsList(props: {
 									"original"
 								)}
 							</span>
-							{row.rounds.some((round) => round.sending) ? (
-								<span className="c-time">sending</span>
-							) : (
-								<RowTime at={sentAt(row)} />
-							)}
 							{held && version && (
 								<>
 									<span className="c-step">
 										{newest && (
 											<>
-												<b className={toneOf(newest)}>
-													{differenceOf(newest.numbers?.grades)}
-												</b>{" "}
-												vs{" "}
-												{newest.b === ORIGINAL ? (
-													<>
-														orig<i className="wide">inal</i>
-														<i className="short">.</i>
-													</>
-												) : (
-													numberOf(held, newest.b)
-												)}
+												<Delta
+													step={newest.numbers?.grades}
+													verdict={newest.numbers?.verdict}
+												/>{" "}
+												vs {numberOf(held, newest.b)}
 												{newest.rubric !== inForce && (
-													<i className="under">, rubric {newest.rubric}</i>
+													<i>, rubric {newest.rubric}</i>
 												)}
 											</>
 										)}
@@ -130,33 +115,18 @@ export function VersionsList(props: {
 									<span className="c-judges">
 										{shortJudge(judgedByOf(held, version))}
 									</span>
-									<span className="c-judged">
-										{held.comparisons.length > 0 &&
-											`${version.answersJudged}/${version.answers} judged`}
-									</span>
-									<span className="c-checks">
-										{version.checks.map((check) => (
-											<span key={check.name}>
-												{check.name} {check.count}/{check.of}
-											</span>
-										))}
-									</span>
 								</>
 							)}
-							{!held && <span className="c-tries">{row.tryCount} tries</span>}
-							<span className="c-lost">
-								{row.lost > 0 && `${row.lost} no reply`}
-							</span>
-							<span className="c-cost">
-								{dollarsOf(version ? version.cost : row.cost)}
-							</span>
 							{version?.key === held?.reference.version && !decision ? (
 								<span className="c-did">
-									<b>to beat</b>
+									<b>baseline</b>
 								</span>
 							) : (
 								<DecisionCell decision={decision} />
 							)}
+							<span className="c-note">
+								{unusualOf(held, row, version, newest)}
+							</span>
 						</TipRow>
 					</Fragment>
 				);
@@ -168,6 +138,32 @@ export function VersionsList(props: {
 
 const sumOf = (rows: IdeaRow[], what: "tryCount" | "cost"): number =>
 	rows.reduce((sum, row) => sum + row[what], 0);
+
+/** What most versions need not say: a part judged, a check that fails more than in what it was compared with. */
+function unusualOf(
+	held: ExperimentComparisons | undefined,
+	row: IdeaRow,
+	version: ExperimentVersion | undefined,
+	newest: Comparison | undefined,
+): string {
+	const beside = held?.versions.find((each) => each.key === newest?.b)?.checks;
+	const worse = version?.checks.filter((check) => {
+		const other = beside?.find(({ name }) => name === check.name);
+		return other && check.count / check.of < other.count / other.of;
+	});
+	return [
+		!held && countOf(row.tryCount, "sample"),
+		row.rounds.some((round) => round.sending) && "sending",
+		version &&
+			version.answersJudged > 0 &&
+			version.answersJudged < version.answers &&
+			`${version.answersJudged}/${version.answers} judged`,
+		...(worse ?? []).map(({ name, count, of }) => `${name} ${count}/${of}`),
+		row.lost > 0 && `${row.lost} failed`,
+	]
+		.filter(Boolean)
+		.join(", ");
+}
 
 /** Its newest whole comparison under each rubric, else its newest look; the newest rubric first. */
 function newestByRubric(
@@ -200,8 +196,19 @@ function VersionTip(props: {
 	return (
 		<>
 			<p>{row.idea ? row.title : "the request as recorded"}</p>
-			{version && momentWordsOf(version.at) !== momentWordsOf(row.at) && (
-				<p className="f">last answer {momentWordsOf(row.at)}</p>
+			<p className="f">
+				{momentWordsOf(version?.at ?? row.at)}
+				{version &&
+					momentWordsOf(version.at) !== momentWordsOf(row.at) &&
+					`, last sample ${momentWordsOf(row.at)}`}
+				, {dollarsOf(version ? version.cost : row.cost)}
+			</p>
+			{version && version.checks.length > 0 && (
+				<p className="f">
+					{version.checks
+						.map(({ name, count, of }) => `${name} ${count}/${of}`)
+						.join(", ")}
+				</p>
 			)}
 			{held && version?.from && (
 				<p className="f">
@@ -214,9 +221,12 @@ function VersionTip(props: {
 				newestByRubric(held, version).map((each) => (
 					<p key={each.n} className="f">
 						{held.rubrics.length > 1 && `rubric ${each.rubric}: `}
-						{differenceOf(each.numbers?.grades)} against{" "}
-						{numberOf(held, each.b)},{" "}
-						{each.kind === "look" ? "a look" : each.numbers?.verdict}
+						<Delta
+							step={each.numbers?.grades}
+							verdict={each.numbers?.verdict}
+						/>{" "}
+						vs {numberOf(held, each.b)},{" "}
+						{each.numbers && FINDING_WORDS[each.numbers.found]}
 					</p>
 				))}
 			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}

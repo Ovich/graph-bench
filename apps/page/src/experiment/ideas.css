@@ -71,7 +71,6 @@
 		display: none;
 	}
 }
-
 /* A moment, when a row was last sent, what a check counted */
 .moment {
 	color: var(--faint);
@@ -101,14 +100,6 @@
 	text-underline-offset: 3px;
 	cursor: pointer;
 }
-/* A check: figures, and with room the two shares on a line, each mark as wide as one try */
-.chk {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	white-space: nowrap;
-}
 .chk-fig {
 	flex: none;
 	color: var(--mute);
@@ -122,21 +113,8 @@
 	font: var(--t2) var(--sans);
 	color: var(--faint);
 }
-.chk .chk-fig.named {
-	display: flex;
-	flex: 0 1 auto;
-	align-items: baseline;
-	min-width: 0;
-	overflow: hidden;
-}
 .chk-fig.named .chk-by {
 	flex: none;
-}
-/* with the grader named, the original's figure gives way before the name does */
-.chk-fig.named .chk-from {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 .chk-fig button {
 	padding: 0;
@@ -150,12 +128,6 @@
 .chk-fig button:hover {
 	color: var(--ink);
 	border-bottom-style: solid;
-}
-.chk .chk-fig {
-	min-width: 100px;
-}
-.cs-check .chk-fig {
-	min-width: 0;
 }
 /* A version opened */
 .ideapane {
@@ -288,13 +260,8 @@
 .cs-body {
 	padding: 2px 0 14px;
 }
-.sides {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	column-gap: 18px;
-}
-.sides.one {
-	grid-template-columns: minmax(0, 1fr);
+.replies > :not(.reply) {
+	grid-column: 1 / -1;
 }
 .replies h5 {
 	margin: 0 0 4px;
@@ -332,8 +299,10 @@
 /* one line a reply: what is also in the totals goes first */
 .replies {
 	display: grid;
-	grid-row: span var(--rows);
-	grid-template-rows: subgrid;
+	/* a second column only where each stays readable */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+	column-gap: 18px;
+	align-items: start;
 	margin-top: 8px;
 }
 .reply {
@@ -345,27 +314,11 @@
 		display: none;
 	}
 }
-@container reply (max-width: 360px) {
-	.rp-took {
-		display: none;
-	}
-}
 .reply .g-pass {
 	color: var(--ok);
 }
 .reply .g-not {
 	color: var(--err);
-}
-.no-original {
-	margin: 8px 0 0;
-	color: var(--mute);
-	font: var(--t2) / 18px var(--sans);
-	overflow-wrap: anywhere;
-}
-.no-original b {
-	margin-right: 6px;
-	color: var(--ink);
-	font-weight: 600;
 }
 .rp-part + .rp-part {
 	margin-top: 6px;
@@ -523,9 +476,6 @@
 	color: var(--wait);
 	font-weight: 600;
 }
-.ideas-list {
-	padding-bottom: 0;
-}
 .asks {
 	margin: 4px 0 8px;
 }
@@ -538,9 +488,6 @@
 	padding: 6px 10px;
 	border-left: 2px solid var(--line2);
 	white-space: pre-wrap;
-}
-.key .sortedby {
-	color: var(--ink);
 }
 .first .f {
 	align-self: center;

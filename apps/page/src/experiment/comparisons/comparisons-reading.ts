@@ -89,19 +89,6 @@ export const inOrderMade = (
 	);
 };
 
-/** Of the comparisons listed in a version's pane, when the last one was. */
-export const lastMetAt = (
-	held: ExperimentComparisons,
-	row: IdeaRow,
-): string | undefined => {
-	const key = versionOfRow(held, row)?.key;
-	const met = (side: "a" | "b") =>
-		held.comparisons.findLast(
-			(each) => each.kind !== "same" && each[side] === key,
-		);
-	return (met("b") ?? met("a"))?.at;
-};
-
 /** What waits for the human, newest first: a later decision on the same version takes its place. */
 export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 	held.decisions
@@ -179,7 +166,7 @@ export function judgedByOf(held: Held, version: ExperimentVersion): string {
 	// marked by another before decisions had to say what they rest on, and nobody decided on it
 	if (version.judged?.on === "recorded") return version.judged.judged;
 	// one that ended is judged by nobody any more
-	if (!isBeforeTheRule(held) && !held.isEnded) return "not judged yet";
+	if (!isBeforeTheRule(held) && !held.isEnded) return "unjudged";
 	return version.key === ORIGINAL ? "" : NO_OTHER_JUDGE;
 }
 export function judgedByKeyOf(held: Held, key: VersionKey) {
@@ -195,7 +182,7 @@ export function judgedSoFarOf(
 	const running = beingJudgedOf(held, version);
 	if (running) return progressOf(running);
 	return answersJudged > 0 && answersJudged < answers
-		? `${answersJudged} of ${countOf(answers, "answer")} judged`
+		? `${answersJudged} of ${countOf(answers, "sample")} judged`
 		: undefined;
 }
 

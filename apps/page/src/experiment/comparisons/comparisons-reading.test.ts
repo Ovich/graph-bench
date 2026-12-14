@@ -130,7 +130,7 @@ test("who judged a version: its judges, a judge at work, nobody yet; before the 
 	});
 	const all = held({ comparisons: [comparison(1)] });
 	expect(judgedByOf(all, judged)).toBe("3 judges, blind");
-	expect(judgedByOf(all, version("other"))).toBe("not judged yet");
+	expect(judgedByOf(all, version("other"))).toBe("unjudged");
 	const out = held({ comparisons: [comparison(1, { numbers: undefined })] });
 	expect(judgedByOf(out, version("shorter"))).toBe("being judged");
 	const old = held({
@@ -194,12 +194,12 @@ test("who judged is who read its answers, not what the decision on it rests on",
 	// the other side was read as well
 	expect(said(version("original"), comparison(1))).toBe("3 judges, blind");
 	// a count or a word is no reading
-	expect(said(counted)).toBe("not judged yet");
+	expect(said(counted)).toBe("unjudged");
 	// one that ended is judged by nobody any more
 	expect(judgedByOf({ ...held(), isEnded: true }, counted)).toBe(
 		"no other judge on record",
 	);
-	expect(said(kept)).toBe("not judged yet");
+	expect(said(kept)).toBe("unjudged");
 	expect(said(counted, comparison(1, { numbers: undefined }))).toBe(
 		"being judged",
 	);
@@ -231,5 +231,5 @@ test("how many answers a judge has read is said while it is some and not all", (
 		[0, 21, 63].map((answersJudged) =>
 			judgedSoFarOf(held(), version("shorter", { answersJudged })),
 		),
-	).toEqual([undefined, "21 of 63 answers judged", undefined]);
+	).toEqual([undefined, "21 of 63 samples judged", undefined]);
 });

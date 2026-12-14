@@ -1,27 +1,28 @@
-// A version's comparisons, in its pane: what was decided on it, what it was compared with, and what was compared with it.
+// What is known of a version, in its pane: who judged it, what its checks say, what was decided on it, and in one line what
+// it was compared with.
 import {
 	type Comparison,
+	DECISION_WORDS,
 	type ExperimentComparisons,
-	keepWords,
+	signedGrade,
+	type VersionKey,
 } from "@graph-bench/contracts";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
-import { Decided, Found } from "./comparison-words";
+import { isBeingJudgedByHuman } from "./blind-judging";
+import { Decided } from "./comparison-words";
+import { RowTip, shortJudge } from "./comparisons-list";
 import {
-	BEING_JUDGED,
 	decisionOf,
 	judgedByOf,
 	judgedSoFarOf,
-	nameOf,
-	ORIGINAL,
 	versionOfRow,
 } from "./comparisons-reading";
 import { JudgingWarning } from "./judging-warning";
-import { SAYS } from "./says";
-import { DayLine, RowTime } from "./tip-row";
+import { Confirmed } from "./standing";
 import { numberOf } from "./version-name";
 
 export function VersionComparisons(props: {
@@ -35,87 +36,100 @@ export function VersionComparisons(props: {
 	const decision = decisionOf(held, version.key);
 	const judgedBy = judgedByOf(held, version);
 	const soFar = judgedSoFarOf(held, version);
-	const met = (words: string, side: "a" | "b", above?: string) => {
-		const other = side === "a" ? "b" : "a";
-		const comparisons = held.comparisons.filter(
-			(each: Comparison) => each.kind !== "same" && each[side] === version.key,
-		);
-		return (
-			comparisons.length > 0 && (
-				<section className="cp-met">
-					<h4>{words}</h4>
-					{comparisons.map((each, index) => (
-						<Fragment key={each.n}>
-							<DayLine
-								at={each.at}
-								above={comparisons[index - 1]?.at ?? above}
-							/>
-							<button type="button" onClick={() => props.onOpen(each.n)}>
-								<RowTime at={each.at} />
-								<span>
-									<code>{numberOf(held, each[other])}</code>{" "}
-									{each[other] !== ORIGINAL && nameOf(held, each[other])}
-								</span>
-								<Found comparison={each} />
-							</button>
-						</Fragment>
-					))}
-				</section>
-			)
-		);
-	};
 	return (
 		<div className="cp-version">
 			<JudgingWarning held={held} versions={[version.key]} />
-			<p>
-				{countOf(version.answers, "answer")},{" "}
-				{judgedBy !== BEING_JUDGED &&
-					!judgedBy.startsWith("marked by") &&
-					"judged by: "}
-				<b>{judgedBy}</b>
-				{soFar && `, ${soFar}`}
-				{version.checks.map((check) => (
-					<Fragment key={check.name}>
-						{" · "}
-						{check.name} <b>{check.count}</b>/{check.of}{" "}
-						<small>{check.by}</small>
-					</Fragment>
-				))}
-			</p>
 			{decision && (
 				<div className="cp-decision">
-					<Decided decision={decision} dated />
-					{decision.confirmation && (
-						<p data-testid="keep-words">
-							{keepWords(numberOf(held, version.key), decision.confirmation)
-								.split(/(kept for now)/)
-								.map((part) =>
-									part === "kept for now" ? (
-										<Explained key={part} says={SAYS.keptForNow}>
-											{part}
-										</Explained>
-									) : (
-										part
-									),
-								)}
-						</p>
-					)}
+					<Decided decision={decision} />
+					<p>
+						<Confirmed held={held} decision={decision} />
+					</p>
 				</div>
 			)}
 			{version.opinions.map((opinion) => (
 				<p key={`${opinion.by}${opinion.at}`}>
-					<b>{opinion.by}</b> {opinion.kind}: {opinion.words}{" "}
+					<b>{opinion.by}</b> {DECISION_WORDS[opinion.kind]}: {opinion.words}{" "}
 					<Moment at={opinion.at} what="said" />
 				</p>
 			))}
-			{met("compared with", "a")}
-			{met(
-				"others compared with it",
-				"b",
-				held.comparisons.findLast(
-					(each) => each.kind !== "same" && each.a === version.key,
-				)?.at,
-			)}
+			<p>
+				{countOf(version.answers, "sample")}, {countOf(version.cases, "case")} ·{" "}
+				<b title={judgedBy}>{shortJudge(judgedBy)}</b>
+				{soFar && `, ${soFar}`}
+				{version.checks.map((check) => (
+					<Fragment key={check.name}>
+						{" · "}
+						{check.name} <b>{check.count}</b>/{check.of}
+					</Fragment>
+				))}
+			</p>
+			<Compared held={held} of={version.key} onOpen={props.onOpen} />
 		</div>
+	);
+}
+
+const SHOWN = 8;
+/** `v7 +0.8 · v7 n.s. · v11 judging`: the newest first, how far it stood from each; pressed, the comparison itself. */
+function Compared(props: {
+	held: ExperimentComparisons;
+	of: VersionKey;
+	onOpen: (n: number) => void;
+}) {
+	const { held, of } = props;
+	const [all, setAll] = useState(false);
+	const met = held.comparisons.filter(
+		(each) => each.kind !== "same" && (each.a === of || each.b === of),
+	);
+	if (met.length === 0) return null;
+	return (
+		<p className="cp-compared" data-testid="compared">
+			<span>compared</span>
+			{(all ? met : met.slice(0, SHOWN)).map((each) => (
+				<Explained
+					key={each.n}
+					says={
+						<RowTip
+							held={held}
+							row={{ key: "", at: each.at, comparison: each }}
+						/>
+					}
+					onPress={() => props.onOpen(each.n)}
+				>
+					{numberOf(held, each.a === of ? each.b : each.a)}{" "}
+					<StoodOf comparison={each} of={of} />
+				</Explained>
+			))}
+			{!all && met.length > SHOWN && (
+				<button type="button" className="cp-link" onClick={() => setAll(true)}>
+					+{met.length - SHOWN} more
+				</button>
+			)}
+		</p>
+	);
+}
+
+/** From the side of this version, whichever of the two it was. */
+function StoodOf({
+	comparison,
+	of,
+}: {
+	comparison: Comparison;
+	of: VersionKey;
+}) {
+	const { kind, numbers, a } = comparison;
+	if (!numbers)
+		return (
+			<i>{isBeingJudgedByHuman(comparison) ? "you are judging" : "judging"}</i>
+		);
+	if (kind === "look") return <i>pilot</i>;
+	if (numbers.verdict === "not certain" || !numbers.grades) return <i>n.s.</i>;
+	const value = numbers.grades.value * (a === of ? 1 : -1);
+	return (
+		<b
+			className={(numbers.verdict === "better") === (a === of) ? "up" : "down"}
+		>
+			{signedGrade(value)}
+		</b>
 	);
 }

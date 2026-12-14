@@ -25,10 +25,10 @@ const CALLS_AT_ONCE = 50;
 /** With this few, each is opened as the idea is. */
 const CALLS_OPENED = 3;
 
-/** What a line shows besides its name; `from`, the original context's figure beside the idea's. */
+/** What a line shows besides its name. */
 export interface CallColumns {
-	checks: { name: string; from: boolean }[];
-	tokens?: { from: boolean };
+	checks: string[];
+	tokens: boolean;
 	tries: boolean;
 	/** Characters of the widest time sent; it explains the order, so it never goes. */
 	sent: number;
@@ -50,70 +50,49 @@ const widest = (texts: string[]) =>
 export function columnsOf(
 	lanes: CallLane[],
 	checks: string[],
-	compared: boolean,
 	width: number,
 ): { columns: CallColumns; template: string; nameWidth: number } {
 	// a check none of the calls drawn has a mark for says nothing, line after line
 	const graded = checks.filter((check) =>
 		lanes.some((lane) => lane.counts.get(check)?.[1]),
 	);
-	const figure = (lane: CallLane, check: string, own: boolean) => {
-		const count = (own ? lane.counts : lane.originalCounts).get(check);
-		return count?.[1] ? `${own ? "" : " from "}${count[0]}/${count[1]}` : "";
-	};
-	const ownOf = new Map(
+	const widthOf = new Map(
 		graded.map((check) => [
 			check,
-			widest(lanes.map((lane) => figure(lane, check, true))),
-		]),
-	);
-	const fromOf = new Map(
-		graded.map((check) => [
-			check,
-			compared ? widest(lanes.map((lane) => figure(lane, check, false))) : 0,
+			widest(
+				lanes.map((lane) => {
+					const count = lane.counts.get(check);
+					return count?.[1] ? `${count[0]}/${count[1]}` : "";
+				}),
+			),
 		]),
 	);
 	const hasTokens = lanes.some(
 		(lane) => medianOf(tokensOutOf(lane.own)) !== undefined,
 	);
-	const tokensFrom = compared ? 62 : 0;
-	const tokensOwn = compared ? 70 : 46;
 	const columns: CallColumns = {
-		checks: graded.map((name) => ({ name, from: compared })),
-		...(hasTokens ? { tokens: { from: compared } } : {}),
+		checks: [...graded],
+		tokens: hasTokens,
 		tries: true,
-		sent: sentCharsOf(lanes.map((lane) => ({ at: lane.at, rounds: lane.own })))
-			.whole,
+		sent: sentCharsOf(lanes.map((lane) => ({ at: lane.at, rounds: lane.own }))),
 	};
 	const sizes = () => [
 		// a check's own name heads it
 		...columns.checks.map((check) =>
-			Math.max(
-				CHECK_MIN,
-				(ownOf.get(check.name) ?? 0) +
-					(check.from ? (fromOf.get(check.name) ?? 0) : 0),
-			),
+			Math.max(CHECK_MIN, widthOf.get(check) ?? 0),
 		),
-		...(columns.tokens
-			? [tokensOwn + (columns.tokens.from ? tokensFrom : 0)]
-			: []),
-		...(columns.tries ? [36] : []),
+		...(columns.tokens ? [46] : []),
+		...(columns.tries ? [54] : []),
 		columns.sent * FIGURE_CHAR + 4,
 	];
 	const nameWidth = () =>
 		width - sizes().reduce((sum, size) => sum + size + GAP, 0) - 14;
 	const givesWay = [
 		() => {
-			if (columns.tokens) columns.tokens.from = false;
-		},
-		() => {
 			columns.tries = false;
 		},
 		() => {
-			delete columns.tokens;
-		},
-		() => {
-			for (const check of columns.checks) check.from = false;
+			columns.tokens = false;
 		},
 		...graded.slice(1).map(() => () => {
 			columns.checks.pop();
@@ -141,16 +120,12 @@ export function CallsTable(props: {
 	/** In the order shown: the newest round first. */
 	lanes: CallLane[];
 	checks: string[];
-	/** Against the original context: an idea's, not the original's own. */
-	compared: boolean;
 	/** Which lanes hold what was asked for first; absent, the newest is. They then come first, opened. */
 	asked?: (lane: CallLane) => boolean;
 	/** The call an address names: opened and in view, each time another is named. */
 	named?: { variant: string };
 	/** What passing a check is, as the human agreed it. */
 	ruleOf?: (check: string) => string | undefined;
-	/** When what stands over the table was, so that a day is said only where it changes. */
-	dayAbove?: string;
 	children: (
 		lane: CallLane,
 		line: {
@@ -227,12 +202,7 @@ export function CallsTable(props: {
 	useEffect(() => {
 		if (gone !== undefined) bringToTop(ref.current, gone);
 	}, [gone, ref]);
-	const { columns, template } = columnsOf(
-		shown,
-		props.checks,
-		props.compared,
-		width,
-	);
+	const { columns, template } = columnsOf(shown, props.checks, width);
 	return (
 		<div
 			className="calltable"
@@ -244,17 +214,16 @@ export function CallsTable(props: {
 				<span />
 				<span>case</span>
 				{columns.checks.map((check) => (
-					<span key={check.name}>
+					<span key={check}>
 						<Explained
 							says={
 								<>
-									{ruleOf?.(check.name) && <p>Passes: {ruleOf(check.name)}.</p>}
-									How many of its answers pass
-									{check.from && ", then the original's on the same case"}.
+									{ruleOf?.(check) && <p>Passes: {ruleOf(check)}.</p>}
+									How many of its samples pass.
 								</>
 							}
 						>
-							{check.name}
+							{check}
 						</Explained>
 					</span>
 				))}
@@ -263,7 +232,7 @@ export function CallsTable(props: {
 						<Explained says={SAYS.tokens}>tokens</Explained>
 					</span>
 				)}
-				{columns.tries && <span className="r">tries</span>}
+				{columns.tries && <span className="r">samples</span>}
 				<span
 					className="r"
 					title={
@@ -277,12 +246,7 @@ export function CallsTable(props: {
 			</div>
 			{shown.map((lane, index) => (
 				<Fragment key={lane.variant}>
-					{isByTime && (
-						<DayLine
-							at={lane.at}
-							above={shown[index - 1]?.at ?? props.dayAbove}
-						/>
-					)}
+					{isByTime && <DayLine at={lane.at} above={shown[index - 1]?.at} />}
 					{props.children(lane, {
 						open: isOpen(lane),
 						onToggle: () => {
@@ -323,7 +287,7 @@ function bringToTop(table: HTMLElement | null, variant: string) {
 /** A line that says it: its tries with no reply. */
 export function LostOf(props: { lane: CallLane }) {
 	const lost = lostOf(props.lane.own);
-	return lost > 0 ? <span className="lost-said">{lost} no reply</span> : null;
+	return lost > 0 ? <span className="lost-said">{lost} failed</span> : null;
 }
 
 /**

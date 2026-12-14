@@ -27,7 +27,6 @@ import {
 	type Held,
 	inOrderMade,
 	isUnchanged,
-	lastMetAt,
 	rowOfVersion,
 	rowsOf,
 	useComparisons,
@@ -63,7 +62,6 @@ import {
 	type RepliesFirst,
 	triesOf,
 } from "./idea-rows";
-import { workSpanWordsOf } from "./work-span";
 import "./experiments-screen.css";
 import "./ideas.css";
 import "./comparisons/comparisons.css";
@@ -286,7 +284,7 @@ function LabFacts(props: {
 			<Fact
 				lead
 				value={rows.tryCount}
-				label={`${rows.tryCount === 1 ? "try" : "tries"} of ${countOf(lab.variantCount, "version")}`}
+				label={`${rows.tryCount === 1 ? "sample" : "samples"} of ${countOf(lab.variantCount, "version")}`}
 			/>
 			<Fact value={dollarsOf(lab.spent)} label="spent" testId="lab-spent" />
 			{lab.match && (
@@ -456,7 +454,11 @@ function OpenedExperiment(
 					experiments={props.experiments}
 					labsOutside={props.labsOutside}
 					onPick={props.onPick}
-					lastAt={rows.lastAt}
+					lastAt={
+						versions.some((row) => row.rounds.some((round) => round.sending))
+							? rows.lastAt
+							: undefined
+					}
 					unread={props.unread}
 				/>
 			)}
@@ -498,7 +500,7 @@ function OpenedExperiment(
 									/>
 								)
 							}
-							placeholder="Find in the replies"
+							placeholder="Find in samples"
 							onFilter={(filter) => setWords(filter.trim())}
 							items={(filter) =>
 								tab === "comparisons"
@@ -540,13 +542,6 @@ function OpenedExperiment(
 													shown.version.title
 												)}
 											</span>
-											<small>
-												{countOf(shown.version.tryCount, "try", "tries")} on{" "}
-												{countOf(
-													shown.version.lanes.length,
-													lab ? "call" : "case",
-												)}
-											</small>
 										</>
 									) : (
 										held &&
@@ -572,7 +567,6 @@ function OpenedExperiment(
 											first={first}
 											named={addressed}
 											onFirst={setFirst}
-											dayAbove={held && lastMetAt(held, shown.version)}
 											onOpenCall={props.onOpenCall}
 										>
 											{held && (
@@ -595,12 +589,6 @@ function OpenedExperiment(
 												reads={place.comparison?.reads}
 												onJudge={() =>
 													place.comparison && judge(place.comparison.n)
-												}
-												onPair={(pair) =>
-													place.comparison &&
-													goTo({
-														comparison: { n: place.comparison.n, pair },
-													})
 												}
 											/>
 										)
@@ -651,6 +639,16 @@ function OpenedExperiment(
 													Versions <b>{rows.ideas.length}</b>
 												</button>
 												<span className="cp-grow" />
+												{held.rubrics.length > 0 && (
+													<button
+														type="button"
+														className="cp-link"
+														data-testid="rubric-button"
+														onClick={() => openRubric()}
+													>
+														rubric {held.rubrics.at(-1)?.n}
+													</button>
+												)}
 												{words && foundIn ? (
 													<FoundWords
 														words={words}
@@ -738,7 +736,7 @@ function FoundWords(props: {
 	return (
 		<span className="cp-found-in" data-testid="found-words">
 			{replies > 0
-				? `“${words}” in ${countOf(replies, "reply", "replies")} of ${countOf(versions, "version")}`
+				? `“${words}” in ${countOf(replies, "sample")} of ${countOf(versions, "version")}`
 				: `“${words}”: nothing found in the replies`}
 		</span>
 	);
@@ -763,12 +761,6 @@ function ExperimentFacts(props: {
 }) {
 	const { experiment, rows } = props;
 	const versions = rows.ideas.length;
-	const worked =
-		rows.firstAt && rows.lastAt
-			? workSpanWordsOf(
-					Math.max(60_000, Date.parse(rows.lastAt) - Date.parse(rows.firstAt)),
-				)
-			: undefined;
 	const reached = experiment.spent >= experiment.budget;
 	return (
 		<>
@@ -776,12 +768,9 @@ function ExperimentFacts(props: {
 				lead
 				value={rows.tryCount}
 				label={
-					<>
-						<Explained says={SAYS.tries}>
-							{rows.tryCount === 1 ? "try" : "tries"}
-						</Explained>
-						{worked && ` in ${worked}`}
-					</>
+					<Explained says={SAYS.samples}>
+						{rows.tryCount === 1 ? "sample" : "samples"}
+					</Explained>
 				}
 			/>
 			{versions > 0 && props.caseCount > 0 && (
@@ -804,23 +793,24 @@ function ExperimentFacts(props: {
 						title="open the next version with one"
 						onClick={props.onLost}
 					>
-						{rows.lost} got no reply
+						{rows.lost} failed
 					</button>
 				</span>
-			)}
-			{experiment.spentHere !== undefined && (
-				<Fact value={dollarsOf(experiment.spentHere)} label="here," />
 			)}
 			<Fact
 				value={dollarsOf(experiment.spent)}
 				label={
 					<>
-						of {dollarsOf(experiment.budget)}{" "}
-						{experiment.spentHere === undefined ? (
-							<Explained says={SAYS.money}>for tries</Explained>
-						) : (
-							<Explained says={SAYS.moneyShared}>on this question</Explained>
-						)}
+						of{" "}
+						<Explained
+							says={
+								experiment.spentHere === undefined
+									? SAYS.money
+									: `${SAYS.money} Of it ${dollarsOf(experiment.spentHere)} here: another experiment asks the same question.`
+							}
+						>
+							{dollarsOf(experiment.budget)}
+						</Explained>
 					</>
 				}
 				tone={reached ? "err" : undefined}

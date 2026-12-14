@@ -1,65 +1,54 @@
-// What the words of a comparison mean, for someone who is no statistician: what it is, how to read it, what would make it
-// doubtful. Each stands once, wherever its word does.
+// What the technical words of a comparison mean, in plain ones: what it is, how to read it, what would make it doubtful.
+// Each stands once, wherever its word does.
 export const SAYS = {
+	baseline:
+		"Every new version is compared with it; it changes when you keep one.",
 	better:
-		"The judges were not told which version wrote what, and preferred this one more often than chance explains. The points are how far apart their grades are.",
+		"The judges were not told which version wrote what, and preferred this one more often than chance explains.",
 	worse:
-		"The judges were not told which version wrote what, and preferred the other one more often than chance explains. The points are how far apart their grades are.",
+		"The judges were not told which version wrote what, and preferred the other one more often than chance explains.",
 	"not certain":
-		"The picks are too evenly split, or too few, to say which one is better. It does not say that the two are equal: more cases could still settle it.",
-	look: "One judge read one pair of each case. That is enough to go on with a version or to drop it, never to call it better or worse.",
-	grades:
-		"The mean grade of each version's answers, from 1 to 10, given with the two side by side. Only the difference counts: other judges would grade the same answers higher or lower.",
+		"This many samples cannot tell the two apart. It does not say that they are equal: a small real gain may be missed.",
+	look: "One judge, one sample a case: a direction, no verdict. Enough to go on with a version or to drop it.",
+	delta:
+		"Grade points, of 10: this version's mean less the other's. Grey: it may as well be nothing, for the samples differ more than that from case to case.",
 	pairs:
-		"A pair: one answer of each version to the same case, each answer used once. One judge reads it, and says which answer is better.",
-	difference:
-		"The new version's grade less the other's. “Not certain”: it may as well be nothing, because the answers differ more than that from case to case. A criterion is called certain only where luck would do as much about once in 100, for there are several of them.",
-	sure: "Cases weigh the same, however many answers they have. Made again on other cases like these, the figure would most likely fall between the two. 50 is no difference: while it lies between them, nothing is shown.",
+		"Pairs the judges gave to this version, to the other, to neither. A pair is one sample of each to the same case, each used once.",
+	winRate:
+		"By case: every case counts once, a tie as half, so it is not the plain count of pairs. 50 is no difference. The true rate lies in the range 19 times out of 20.",
 	tried:
-		"About 1 version in 40 looks better by luck alone. The more are compared, the likelier that this is one of them: new answers tell.",
+		"About 1 version in 40 looks improved by luck alone; the more are compared, the likelier that this is one of them. Fresh samples tell.",
 	cases:
-		"A case is one recorded situation that both versions answered. With few cases one odd case weighs much, however many answers it has.",
+		"A case is one recorded situation that both versions answered. With few cases one odd case weighs much, however many samples it has.",
 	length:
-		"Judges tend to like the longer answer; 50% is even. Where the longer wins much more often, the pairs of about the same length say whether the result holds.",
-	second:
-		"A judge may lean towards the answer it reads last. Each version is shown last as often as the other; far from 50%, the picks say less about the answers.",
+		"Judges tend to like the longer sample. 50 is no bias; far over it, length alone may explain the win, and the pairs whose lengths are within 15 % say whether it holds.",
+	position:
+		"How often the sample a judge read last won. 50 is no bias; far from it, the place mattered and the picks say less.",
 	failed:
-		"Requests that got no answer. They are left out; many on one side would make the two unfair to compare.",
+		"The API gave no output. They are left out; many on one side would make the two unfair to compare.",
 	judges:
-		"Agents started only to read these pairs. They never learn which version wrote an answer, and no version is judged by the agent that wrote it.",
+		"Agents started only to read these pairs. They never learn which version wrote a sample, and none of them wrote a version.",
 	itself:
-		"The same pair read twice, the two answers in the other order. The further below 100%, the more a pick is left to chance.",
-	replies:
-		"The rule that made the text the judges read from what the API gave, the same for both versions.",
-	fresh:
-		"The version was chosen on other answers. New ones show whether it was luck.",
+		"How often a judge, asked again with the two samples the other way round, picks the same. The further below 100, the more a pick is left to chance.",
 	chose:
-		"This version was kept because of these same answers, so they may flatter it a little.",
-	reused: "A saved answer, read again here; no new call.",
-	sent: "When your agent sent the request this answer came from. Judging calls nothing again.",
-	tries:
-		"Each time your agent sent a request to the model. One try gives one answer.",
+		"This version was kept because of these same samples, so they may flatter it a little.",
+	reused: "A saved sample, read again here; no new call.",
+	sent: "When your agent sent the request this sample came from. Judging calls nothing again.",
+	samples: "One saved model call and its output.",
 	versions:
 		"A version is the request with something changed in it. Each is tried on the same recorded calls, so that only the change differs.",
 	money:
-		"What the tries cost, of what you agreed to spend on this question. The judges are not in it.",
-	moneyShared:
-		"Another experiment asks the same question, and both spend from the one budget you agreed to.",
-	scripts:
-		"Counted by a program in all its answers, also those outside this comparison.",
+		"What the samples cost, of what you agreed to spend on this question. The judges are not in it.",
+	checks:
+		"A program's pass or fail, not a judge's, on all its samples, also those outside this comparison.",
 	older:
 		"Another rubric holds now. These grades were given by what this one asks, and are never set against newer ones.",
 	tokens:
-		"The middle length of its answers in tokens, then the original's on the same case. 0.72× is how long they are beside it: under 1 is shorter.",
-	keptForNow:
-		"It was kept on answers that made it look good, and luck is in them. New answers of both, judged again, tell whether it holds.",
-	call: "One answer, by its number within its version. Press to see it there, with the others to the same case.",
-	rubric: "The rubric these grades are given by; press to read it.",
-	range:
-		"The dot is the difference in points; the bar is where it may lie. A bar that crosses 0 is grey: there may be no difference.",
-	lookMark:
-		"One judge, one pair a case: enough to lean one way or neither, never a result.",
+		"The middle length of its samples in tokens; on a figure, how long that is beside the original's.",
+	call: "One sample, by its number within its version. Press to see it there, with the others to the same case.",
+	rubric: "What the judges grade, 1 to 10; press to read it.",
 	start:
-		"The kept version compared with the original itself, on new answers: how far it is from where it began, measured and not added up.",
-	kept: "Kept by a human: from here on, the next ones are compared with it, so the line starts at 0 again.",
+		"The baseline compared with the original itself, on fresh samples: how far it is from where it began.",
+	kept: "Kept: from here on, the next ones are compared with it, so the line starts at 0 again.",
+	continue: "Worth more work; it decides nothing.",
 } as const;

@@ -483,7 +483,7 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
 	await page.getByTestId("experiments-entry").click();
-	await expect(page.getByTestId("one-to-beat")).toBeVisible();
+	await expect(page.getByTestId("baseline")).toBeVisible();
 	await seen(page, "experiments");
 	await openedPane(page, '[data-testid="comparison-row"]');
 	// what was changed is read once the pane is open

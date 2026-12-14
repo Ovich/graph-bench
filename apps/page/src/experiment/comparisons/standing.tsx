@@ -6,11 +6,15 @@ import type {
 	VersionDecision,
 	VersionKey,
 } from "@graph-bench/contracts";
-import { keepWords, NO_OTHER_JUDGE } from "@graph-bench/contracts";
+import {
+	keepWords,
+	NO_OTHER_JUDGE,
+	recordedWords,
+} from "@graph-bench/contracts";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
-import { Apart, VerdictWord } from "./comparison-words";
+import { Delta, VerdictWord } from "./comparison-words";
 import {
 	isKeptUncertain,
 	ORIGINAL,
@@ -40,27 +44,29 @@ export function Standing(props: {
 	);
 	return (
 		<div className="cp-strip">
-			<section data-testid="one-to-beat">
-				<h3>the one to beat</h3>
+			<section data-testid="baseline">
+				<h3>
+					<Explained says={SAYS.baseline}>baseline</Explained>
+				</h3>
 				<VersionNumber held={held} of={reference.version} named />
 				<p>
 					{reference.version === ORIGINAL ? (
 						<span>where it started</span>
 					) : (
-						<CheckedOnNew held={held} kept={kept} />
+						kept && <Confirmed held={held} decision={kept} />
 					)}
 					{unjudged.count > 0 && (
 						<span data-testid="no-other-judge">
 							<b>
 								{unjudged.count} of {countOf(unjudged.of, "version")}
 							</b>
-							: {NO_OTHER_JUDGE}
+							: {recordedWords(NO_OTHER_JUDGE)}
 						</span>
 					)}
 					{reference.at && (
 						<span className="quiet">
-							{reference.by === "keep" ? keptBy(kept) : "named by the agent"}
-							{kept && isKeptUncertain(held, kept) && ", not certain"}{" "}
+							{reference.by === "keep" ? keptBy(kept) : "named by agent"}
+							{kept && isKeptUncertain(held, kept) && ", inconclusive"}{" "}
 							<Moment at={reference.at} what="since" />
 						</span>
 					)}
@@ -75,7 +81,7 @@ export function Standing(props: {
 				<section className="waits" data-testid="rubric-waits">
 					<h3>human decision</h3>
 					<button type="button" onClick={() => openRubric("proposed")}>
-						Change what is graded?
+						Change the rubric?
 					</button>
 					<p>
 						<RubricChanges rubric={held.rubricProposed} />
@@ -91,56 +97,48 @@ export function Standing(props: {
 
 /** As its line in the list has it; while a human judges what it rests on, the bench leaves the decision out. */
 const keptBy = (kept: VersionDecision | undefined) =>
-	!kept ? "kept" : kept.humanWords ? "kept by human" : "kept by the agent";
+	!kept ? "kept" : kept.humanWords ? "kept by human" : "kept by agent";
 
 const TIMES = ["", "", "second", "third", "fourth", "fifth"];
-/** What new answers said of a kept version, short; `keepWords` is the whole sentence. */
+/** What fresh samples said of a kept version, short; the whole sentence on its tip. */
 function shortOf({ state, by, open, older }: KeepConfirmation): string {
 	switch (state) {
 		case "waiting":
 			if (older)
-				return `${older.found} on new answers under rubric ${older.rubric}, ${open ? "being checked" : "not checked"} under rubric ${older.now}${open ? "" : " yet"}`;
-			return open
-				? "kept for now, being checked on new answers"
-				: "kept for now, not checked on new answers yet";
+				return `${older.found === "better" ? "confirmed" : older.found === "worse" ? "failed confirmation" : "inconclusive"} under rubric ${older.rubric}`;
+			return open ? "unconfirmed, being judged" : "unconfirmed";
 		case "confirmed":
 			return by.length > 1
-				? `better on new answers, but only the ${TIMES[by.length] ?? `${by.length}th`} time`
-				: "better on new answers";
+				? `confirmed, but only the ${TIMES[by.length] ?? `${by.length}th`} time`
+				: "confirmed";
 		case "not settled":
-			return "not certain on new answers";
+			return "unconfirmed, inconclusive";
 		case "worse":
-			return "worse on new answers: human needed";
+			return "failed confirmation: human needed";
 		case "overruled":
-			return "worse on new answers, and kept";
+			return "failed confirmation, and kept";
 		case "unchecked":
-			return "kept, unchecked";
+			return "unconfirmed: no criterion for a judge";
 	}
 }
 
-function CheckedOnNew(props: {
+export function Confirmed(props: {
 	held: ExperimentComparisons;
-	kept: VersionDecision | undefined;
+	decision: VersionDecision;
 }) {
-	const { held, kept } = props;
-	const confirmation = kept?.confirmation;
-	if (!kept || !confirmation) return null;
-	const { basis } = kept;
+	const { held, decision } = props;
+	const { confirmation, basis, version } = decision;
+	if (!confirmation) return null;
 	const rubric =
 		basis.on === "comparison"
 			? held.comparisons.find((each) => each.n === basis.n)?.rubric
 			: undefined;
 	const inForce = held.rubrics.at(-1)?.n ?? 0;
-	const measured =
-		confirmation.state === "confirmed"
-			? held.comparisons.find((each) => each.n === held.fromStart)
-			: undefined;
 	return (
-		<span>
-			<Explained says={keepWords(numberOf(held, kept.version), confirmation)}>
+		<span data-testid="confirmed">
+			<Explained says={keepWords(numberOf(held, version), confirmation)}>
 				{shortOf(confirmation)}
-			</Explained>{" "}
-			<Apart step={measured?.numbers?.grades} />
+			</Explained>
 			{/* another rubric holds now: it was kept by what the older one asked */}
 			{!confirmation.older && rubric !== undefined && rubric < inForce && (
 				<small> under rubric {rubric}</small>
@@ -172,24 +170,27 @@ function Waiting(props: {
 				{others > 0 && `, and ${others} more`}
 			</h3>
 			<button type="button" onClick={open}>
-				{{ keep: "Keep", drop: "Drop", "go on": "Go on from" }[waiting.kind]}
+				{{ keep: "Keep", drop: "Drop", "go on": "Continue" }[waiting.kind]}
 			</button>{" "}
 			<VersionNumber held={held} of={waiting.version} named asked />
 			<p>
 				{compared ? (
-					<span>
+					<Explained
+						says={
+							<>
+								{countOf(held.versionsCompared, "version")} compared.{" "}
+								{SAYS.tried}
+							</>
+						}
+					>
 						<VerdictWord comparison={compared} />{" "}
-						<Apart step={compared.numbers?.grades} />
-					</span>
+						<Delta
+							step={compared.numbers?.grades}
+							verdict={compared.numbers?.verdict}
+						/>
+					</Explained>
 				) : (
 					<span>not compared</span>
-				)}
-				{held.versionsCompared > 1 && (
-					<span className="quiet">
-						<Explained says={SAYS.tried}>
-							{held.versionsCompared} versions compared
-						</Explained>
-					</span>
 				)}
 				<span className="quiet">say yes or no to your agent in the chat</span>
 			</p>

@@ -1,6 +1,7 @@
 // A comparison opened: what it found, what was decided on it, what was changed, where it gained and lost and how sure that
 // is, then its pairs, the lost ones first.
 import type {
+	CaseFacts,
 	ComparedPair,
 	Comparison,
 	ComparisonDetail,
@@ -30,7 +31,6 @@ import {
 } from "./comparisons-reading";
 import { JudgingWarning } from "./judging-warning";
 import { PairCase, PairJudgment, PairReplies, RESULTS } from "./pair";
-import { PairsPage } from "./pairs-page";
 import { SAYS } from "./says";
 import { numberOf, VersionName } from "./version-name";
 import { ByCriterion, HowSure, Peers, VerdictHead } from "./what-it-found";
@@ -40,11 +40,10 @@ export function ComparisonPane(props: {
 	comparison: Comparison;
 	/** The mandate's. */
 	checks: MandateCheck[];
-	/** The pair read over the whole window. */
+	/** The one an address names: opened, and in sight. */
 	pair?: number;
 	/** A reply: the pair that read it is opened, and in sight. */
 	reads?: string;
-	onPair: (pair: number | undefined) => void;
 	/** A human judges it themselves, blind. */
 	onJudge: () => void;
 }) {
@@ -80,7 +79,7 @@ export function ComparisonPane(props: {
 					<VerdictHead {...{ held, comparison, numbers }} />
 					{(decision || opinions.length > 0) && (
 						<div className="cp-decision">
-							{decision && <Decided decision={decision} dated />}
+							{decision && <Decided decision={decision} under={comparison} />}
 							<Peers opinions={opinions} />
 						</div>
 					)}
@@ -164,8 +163,7 @@ export const ComparisonTitle = (props: {
 	comparison: Comparison;
 }) => (
 	<span className="cp-title">
-		<VersionName held={props.held} of={props.comparison.a} />{" "}
-		<small>against</small>{" "}
+		<VersionName held={props.held} of={props.comparison.a} /> <small>vs</small>{" "}
 		{props.comparison.kind === "same" ? (
 			"itself"
 		) : (
@@ -190,22 +188,20 @@ function Itself(props: {
 				<>
 					<p className="cp-big">
 						<Explained says={SAYS.itself}>
-							<span className="cp-verdict look">the same pick</span>
+							<span className="cp-verdict look">self-agreement</span>
 						</Explained>
-						<span>
-							on <b>{ofAll(ordersAgree)}</b> of pairs
-						</span>
+						<b>{ofAll(ordersAgree)}</b>
 					</p>
 					<p>
-						Each pair, two answers of {numberOf(held, comparison.a)}, was read
+						Each pair, two samples of {numberOf(held, comparison.a)}, was read
 						twice, the second time the other way round: the same one was picked
 						in <b>{ordersAgree.count}</b> of {ordersAgree.of}.
 					</p>
 				</>
 			)}
 			<p className="quiet">
-				{second && `The answer read last won ${ofAll(second)}`}
-				{longer && `, the longer one ${ofAll(longer)}`}; even is 50%.{" "}
+				{second && `position bias ${ofAll(second)}`}
+				{longer && `, length bias ${ofAll(longer)}`}; 50 is none.{" "}
 				{judgesOf(comparison)}.
 			</p>
 		</div>
@@ -214,13 +210,21 @@ function Itself(props: {
 
 // ── its pairs ────────────────────────────────────────────────────────────
 
+const HUMAN_DIFFERS = "human differs";
+/** How the judges' pick ended, or where the human picked otherwise. */
+type PairGroup = PairResult | typeof HUMAN_DIFFERS;
+const GROUPS: PairGroup[] = [...RESULTS, HUMAN_DIFFERS];
+const isIn = ({ result, human }: ComparedPair, group: PairGroup): boolean =>
+	group === HUMAN_DIFFERS
+		? human !== undefined && human.result !== result
+		: result === group;
+
 interface PairsProps {
 	held: ExperimentComparisons;
 	comparison: Comparison;
 	pair?: number;
 	/** A reply: the pair that read it is opened, and in sight. */
 	reads?: string;
-	onPair: (pair: number | undefined) => void;
 	onJudge: () => void;
 }
 function Pairs(props: PairsProps) {
@@ -233,25 +237,33 @@ function Pairs(props: PairsProps) {
 					: "reading its pairs…"}
 			</p>
 		);
-	return <PairsRead {...props} detail={reading.value} />;
+	// another pair named opens on that one
+	return (
+		<PairsRead
+			key={`${props.pair} ${props.reads}`}
+			{...props}
+			detail={reading.value}
+		/>
+	);
 }
 
 function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	const { pairs } = props.detail;
-	const [chosen, setChosen] = useState<PairResult>();
+	const [chosen, setChosen] = useState<PairGroup>();
 	const [opened, setOpened] = useState<number | null>();
 	/** Gone to by the pane's arrows: its head comes under the title. */
 	const [gone, setGone] = useState<number>();
-	const of = (result: PairResult) =>
-		pairs.filter((pair) => pair.result === result);
+	const of = (group: PairGroup) => pairs.filter((pair) => isIn(pair, group));
 	const read = pairs.find(
-		({ a, b }) => a.address === props.reads || b.address === props.reads,
+		({ n, a, b }) =>
+			n === props.pair ||
+			(props.reads && [a.address, b.address].includes(props.reads)),
 	);
 	const first =
-		chosen ?? read?.result ?? RESULTS.find((result) => of(result).length > 0);
+		chosen ?? read?.result ?? GROUPS.find((group) => of(group).length > 0);
 	const ordered = [
-		...pairs.filter((pair) => pair.result === first),
-		...pairs.filter((pair) => pair.result !== first),
+		...(first ? of(first) : []),
+		...pairs.filter((pair) => !first || !isIn(pair, first)),
 	];
 	const openedPair = opened === undefined ? (read ?? ordered[0])?.n : opened;
 	// through all that is listed: the chips say what comes first
@@ -267,24 +279,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 
 	return (
 		<>
-			{props.pair !== undefined && (
-				<PairsPage
-					held={props.held}
-					comparison={props.comparison}
-					detail={props.detail}
-					pair={props.pair}
-					onPair={props.onPair}
-					onJudge={props.onJudge}
-				/>
-			)}
 			<div className="cp-first">
-				<button
-					type="button"
-					className="cp-go"
-					onClick={() => props.onPair(openedPair ?? ordered[0]?.n)}
-				>
-					read the pairs
-				</button>
 				{!props.comparison.human && (
 					<button type="button" className="cp-go" onClick={props.onJudge}>
 						judge blind
@@ -292,18 +287,18 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 				)}
 				<span className="cp-grow" />
 				<span>of the {pairs.length} pairs, first:</span>
-				{RESULTS.filter((result) => of(result).length > 0).map((result) => (
+				{GROUPS.filter((group) => of(group).length > 0).map((group) => (
 					<button
 						type="button"
-						key={result}
+						key={group}
 						className="dt-chip"
-						aria-pressed={first === result}
+						aria-pressed={first === group}
 						onClick={() => {
-							setChosen(result);
-							setOpened(of(result)[0]?.n);
+							setChosen(group);
+							setOpened(of(group)[0]?.n);
 						}}
 					>
-						{of(result).length} {result}
+						{of(group).length} {group}
 					</button>
 				))}
 			</div>
@@ -313,6 +308,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 					held={props.held}
 					comparison={props.comparison}
 					pair={pair}
+					facts={props.detail.facts[pair.case]}
 					open={pair.n === openedPair}
 					isGoneTo={pair.n === (gone ?? read?.n)}
 					onToggle={() => setOpened(pair.n === openedPair ? null : pair.n)}
@@ -326,6 +322,7 @@ function PairSection(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
 	pair: ComparedPair;
+	facts: CaseFacts | undefined;
 	open: boolean;
 	/** A reply led to it, or the pane's arrows. */
 	isGoneTo: boolean;

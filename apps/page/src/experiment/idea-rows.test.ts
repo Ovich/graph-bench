@@ -44,7 +44,7 @@ const mark = (by: string, pass: number, graded: number): RoundGrades => ({
 	graded,
 });
 
-test("two graders who disagree: the row counts one grader's marks, names it, and lists the other's; the original is read from the same grader", () => {
+test("two graders who disagree: the row counts one grader's marks, names it, and lists the other's", () => {
 	const rows = experimentRowsOf(
 		detailOf([
 			round("l", [mark("judge-a", 1, 2), mark("judge-b", 1, 1)], {
@@ -62,8 +62,6 @@ test("two graders who disagree: the row counts one grader's marks, names it, and
 		1,
 		{ by: "judge-a", others: "judge-b 0/1" },
 	]);
-	// judge-a's, not judge-b's, who graded the original once
-	expect(row?.originalCounts.get("passed")?.slice(0, 2)).toEqual([1, 2]);
 });
 
 test("one grader has no title", () => {
@@ -90,59 +88,16 @@ test("the same edit with no reason is one row over both calls, and rows come new
 	]);
 });
 
-test("where the original context has no reply there is nothing to compare: no figure from it, and the idea's row counts only the calls where both have one", () => {
-	const original = (lab: string, more: Partial<ExperimentRound>) =>
-		round(lab, [], { lab, baseline: true, ...more });
-	const idea = (lab: string, pass: number) =>
-		round(`${lab}-2`, [mark("judge", pass, 1)], {
-			lab,
-			why: "shorter",
-			out: [10],
-		});
-	const rowsOf = (lost: Partial<ExperimentRound>) =>
-		experimentRowsOf(
-			{
-				...detailOf([]),
-				calls: [
-					{
-						lab: "answered",
-						rounds: [
-							original("answered", {
-								grades: [mark("judge", 1, 1)],
-								out: [20],
-							}),
-							idea("answered", 1),
-						],
-					},
-					{ lab: "lost", rounds: [original("lost", lost), idea("lost", 0)] },
-				],
-			} as unknown as ExperimentDetail,
-			new Map(),
-		).ideas[0];
-	for (const lost of [{ failed: 1 }, { sending: 1 }]) {
-		const row = rowsOf(lost);
-		expect(row?.counts.get("passed")).toEqual([1, 1]);
-		expect(row?.originalCounts.get("passed")).toEqual([1, 1]);
-		expect(row?.leftOut).toBe(1);
-		const alone = row?.lanes.find((lane) => lane.lab === "lost");
-		expect(alone?.compared).toBe(false);
-		expect(alone?.counts.get("passed")).toEqual([0, 1]);
-		expect(alone?.originalCounts.size).toBe(0);
-	}
-	expect(rowsOf({ out: [20] })?.counts.get("passed")).toEqual([1, 2]);
-});
-
-test("an idea whose only call has no original reply keeps its own count, with nothing beside it", () => {
+test("a version counts all its own samples, whatever the original has on the same case", () => {
 	const [row] = experimentRowsOf(
 		detailOf([
-			round("l", [], { baseline: true, failed: 1 }),
+			round("l", [mark("judge", 0, 1)], { baseline: true, failed: 1 }),
 			round("l-2", [mark("judge", 1, 1)], { why: "shorter", out: [10] }),
+			round("l-2", [mark("judge", 0, 1)], { why: "shorter", round: 2 }),
 		]),
 		new Map(),
 	).ideas;
-	expect(row?.counts.get("passed")).toEqual([1, 1]);
-	expect(row?.originalCounts.size).toBe(0);
-	expect(row?.leftOut).toBe(0);
+	expect(row?.counts.get("passed")).toEqual([1, 2]);
 });
 
 test("a lab brought in with a reason of its own is a version, as the bench says it; every sample and dollar is in one row", () => {

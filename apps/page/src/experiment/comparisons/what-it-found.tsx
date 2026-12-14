@@ -4,8 +4,8 @@ import {
 	type Comparison,
 	type ComparisonNumbers,
 	type Count,
+	DECISION_WORDS,
 	type ExperimentComparisons,
-	type GradeStep,
 	type MandateCheck,
 	sharePercent,
 	signedGrade,
@@ -14,7 +14,14 @@ import {
 import type { ReactNode } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
-import { Earlier, ShareLine, VerdictWord } from "./comparison-words";
+import { Moment } from "../idea-parts";
+import {
+	Delta,
+	Earlier,
+	Picks,
+	ShareLine,
+	VerdictWord,
+} from "./comparison-words";
 import { nameOf, ORIGINAL } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
@@ -25,37 +32,38 @@ interface Finished {
 	comparison: Comparison;
 	numbers: ComparisonNumbers;
 }
-const pairCount = ({ pairs }: ComparisonNumbers) =>
-	pairs.won + pairs.lost + pairs.tied;
 
-/** Which is better and by how much, then the picks it was read from as a sentence. */
+/** What it found, how far apart the two are, and the pairs it was read from. */
 export function VerdictHead({ held, comparison, numbers }: Finished) {
 	const inForce = held.rubrics.at(-1)?.n;
-	const { kind, human, casesShared } = comparison;
-	const { verdict, grades, cases } = numbers;
-	// picks and grades may point two ways: then no difference stands beside the word
-	const isBy = grades && grades.value > 0 === (verdict === "better");
+	const { kind, human, casesShared, at } = comparison;
+	const { verdict, grades, cases, openFor } = numbers;
 	return (
 		<div className="cp-head" data-testid="verdict">
 			<p className="cp-big">
 				<Explained says={kind === "look" ? SAYS.look : SAYS[verdict]}>
 					<VerdictWord comparison={comparison} />
-					{verdict !== "not certain" && isBy && (
-						<span className={`cp-verdict ${verdict}`}>
-							&nbsp;by {Math.abs(grades.value).toFixed(1)}
-						</span>
-					)}
+				</Explained>
+				{grades && (
+					<Explained
+						says={
+							<>
+								{SAYS.delta}
+								<br />
+								{grades.a.toFixed(1)} against {grades.b.toFixed(1)}.
+							</>
+						}
+					>
+						Δ <Delta step={grades} verdict={verdict} />
+					</Explained>
+				)}
+				<Explained says={SAYS.pairs}>
+					<Picks pairs={numbers.pairs} />
 				</Explained>
 				{cases < casesShared && (
-					<span>
-						on {cases} of {casesShared} cases
-					</span>
-				)}
-				{grades && (
-					<Explained says={SAYS.grades}>
-						<b>{grades.a.toFixed(1)}</b> against <b>{grades.b.toFixed(1)}</b> of
-						10
-					</Explained>
+					<small>
+						{cases} of {casesShared} cases
+					</small>
 				)}
 				{inForce !== undefined && comparison.rubric < inForce && (
 					<Explained says={SAYS.older}>
@@ -67,15 +75,17 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 						graded in {grades.cases} of {cases} cases
 					</small>
 				)}
+				<small>
+					<Moment at={at} what="compared" />
+				</small>
 			</p>
-			<Picks comparison={comparison} numbers={numbers} />
+			{openFor && <p>inconclusive because {OPEN_FOR[openFor]}</p>}
 			<Earlier comparison={comparison} />
 			{human?.found && (
 				<p data-testid="human-found">
-					A human judged {human.judged.count} of them: <b>{human.found.a}</b>{" "}
-					for it, <b>{human.found.b}</b> for the other, {human.found.ties} no
-					difference; as the judges on {human.found.asJudges.count} of{" "}
-					{human.found.asJudges.of}.
+					human, on {human.judged.count} of them: {human.found.a} W ·{" "}
+					{human.found.b} L · {human.found.ties} T; as the judges on{" "}
+					{human.found.asJudges.count}
 				</p>
 			)}
 		</div>
@@ -85,46 +95,8 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 const OPEN_FOR = {
 	"few cases": "fewer than 6 cases had a winner",
 	"pairs without a pick": "too many pairs have no pick",
-	"failed sends": "too many sends failed on one side",
+	"failed sends": "too many samples failed on one side",
 } as const;
-
-/** What the picks came to, as a sentence. */
-export function Picks(props: {
-	comparison: Comparison;
-	numbers: ComparisonNumbers;
-}) {
-	const { kind, judges } = props.comparison;
-	const { verdict, found, openFor, pairs } = props.numbers;
-	const who = judges.of === 1 ? "One judge" : "The judges";
-	const all = (
-		<>
-			<b>{pairCount(props.numbers)}</b>{" "}
-			<Explained says={SAYS.pairs}>pairs</Explained>
-		</>
-	);
-	if (kind === "full" && verdict !== "not certain")
-		return (
-			<p>
-				{who} preferred {verdict === "better" ? "it" : "the other"} in{" "}
-				<b>{verdict === "better" ? pairs.won : pairs.lost}</b> of {all}
-				{pairs.tied > 0 && `; ${countOf(pairs.tied, "tie")}`}.
-			</p>
-		);
-	return (
-		<p>
-			{who} preferred it in <b>{pairs.won}</b> of {all}, the other in{" "}
-			<b>{pairs.lost}</b>:{" "}
-			{kind === "look"
-				? found === "leans neither way"
-					? "too close for a look"
-					: "it leans, and is no result"
-				: openFor
-					? `not certain, because ${OPEN_FOR[openFor]}`
-					: "too even to say which is better"}
-			.
-		</p>
-	);
-}
 
 /** Where it gained and lost: what the judges graded, then what scripts counted. */
 export function ByCriterion(
@@ -139,6 +111,16 @@ export function ByCriterion(
 	const asked = held.rubrics.find((each) => each.n === comparison.rubric);
 	const checksOf = (key: string) =>
 		held.versions.find((version) => version.key === key)?.checks ?? [];
+	const checks = checksOf(a).flatMap((check) => {
+		const other = checksOf(b).find(({ name }) => name === check.name);
+		const rule = props.checks.find(
+			({ name, by }) => by === "script" && name === check.name,
+		)?.passesWhen;
+		return other
+			? [{ check, other, rule, shares: sharesOf(check, other) }]
+			: [];
+	});
+	const differ = checks.filter(({ shares }) => shares[0] !== shares[1]);
 	const column = (key: string) => (
 		<th>
 			<Explained
@@ -158,13 +140,13 @@ export function ByCriterion(
 								says={SAYS.rubric}
 								onPress={() => openRubric(comparison.rubric)}
 							>
-								by criterion
+								rubric {comparison.rubric}
 							</Explained>
 						</th>
 						{column(a)}
 						{column(b)}
 						<th>
-							<Explained says={SAYS.difference}>difference</Explained>
+							<Explained says={SAYS.delta}>Δ</Explained>
 						</th>
 					</tr>
 				</thead>
@@ -173,7 +155,7 @@ export function ByCriterion(
 						<tr key={step.name}>
 							<th>
 								<Explained
-									says={`${asked?.criteria.find(({ name }) => name === step.name)?.asks ?? ""} The difference lies somewhere between ${signedGrade(step.low)} and ${signedGrade(step.high)}.`}
+									says={`${asked?.criteria.find(({ name }) => name === step.name)?.asks ?? ""} Δ lies between ${signedGrade(step.low)} and ${signedGrade(step.high)}.`}
 								>
 									{step.name}
 								</Explained>
@@ -181,168 +163,138 @@ export function ByCriterion(
 							<td>{step.a.toFixed(1)}</td>
 							<td>{step.b.toFixed(1)}</td>
 							<td>
-								<Difference step={step} />
+								{step.clear ? (
+									<Delta step={step} />
+								) : (
+									<Explained
+										says={`${signedGrade(step.value)}, no clear difference. ${SAYS["not certain"]}`}
+									>
+										n.s.
+									</Explained>
+								)}
 							</td>
 						</tr>
 					))}
-					{checksOf(a).map((check) => {
-						const other = checksOf(b).find(({ name }) => name === check.name);
-						const rule = props.checks.find(
-							({ name, by }) => by === "script" && name === check.name,
-						)?.passesWhen;
-						return (
-							<tr key={check.name}>
-								<th>
-									<Explained
-										says={
-											<>
-												{rule && <p>Passes: {rule}.</p>}
-												{SAYS.scripts}
-											</>
-										}
-									>
-										{check.name}
-									</Explained>{" "}
-									<small>script</small>
-								</th>
-								<td>
-									{check.count} of {check.of}
-								</td>
-								<td>{other && `${other.count} of ${other.of}`}</td>
-								<td>
-									{other && (
-										<Passing shares={sharesOf(check, other)} isRule={!!rule} />
-									)}
-								</td>
-							</tr>
-						);
-					})}
+					{differ.map(({ check, other, shares, rule }) => (
+						<tr key={check.name}>
+							<th>
+								<Explained
+									says={
+										<>
+											{rule && <p>Passes: {rule}.</p>}
+											{SAYS.checks}
+										</>
+									}
+								>
+									{check.name}
+								</Explained>{" "}
+								<small>check</small>
+							</th>
+							<td>
+								{check.count} of {check.of}
+							</td>
+							<td>
+								{other.count} of {other.of}
+							</td>
+							<td>
+								<b className={rule && (shares[1] > shares[0] ? "up" : "down")}>
+									{shares[0]}% → {shares[1]}%
+								</b>
+							</td>
+						</tr>
+					))}
+					{checks.length > differ.length && (
+						<tr>
+							<th colSpan={3}>
+								<Explained says={SAYS.checks}>checks</Explained>
+								{differ.length > 0 &&
+									`: ${checks
+										.filter((each) => !differ.includes(each))
+										.map(({ check }) => check.name)
+										.join(", ")}`}
+							</th>
+							<td>equal</td>
+						</tr>
+					)}
 				</tbody>
 			</table>
 		</div>
 	);
 }
-const Difference = ({ step }: { step: GradeStep }) =>
-	step.clear ? (
-		<b className={step.value > 0 ? "up" : "down"}>{signedGrade(step.value)}</b>
-	) : (
-		<>{signedGrade(step.value)}, not certain</>
-	);
-
 const ofAll = ({ count, of }: Count) => `${sharePercent(count / of)}%`;
 /** Of two counts, which may be of more or fewer answers, the share that passes: the other's, then its own. */
 export const sharesOf = (count: Count, other: Count): [number, number] => [
 	Math.round((100 * other.count) / other.of),
 	Math.round((100 * count.count) / count.of),
 ];
-/** Coloured only where the human agreed what passing is. */
-function Passing(props: { shares: [number, number]; isRule: boolean }) {
-	const [other, own] = props.shares;
-	if (other === own) return "the same";
-	return (
-		<b className={props.isRule ? (own > other ? "up" : "down") : ""}>
-			{other}% → {own}%
-		</b>
-	);
-}
-
-/** How far to trust it: one line in sight, and opened what that line is made of. */
+/** How far to trust it: the win rate in sight, and opened what would make it doubtful. */
 export function HowSure({ held, comparison, numbers }: Finished) {
-	const { kind, judges, failed, replies, againstItself, choseBy } = comparison;
+	const { judges, failed, againstItself, choseBy, messagesLeftOut } =
+		comparison;
 	const { share, words, longer, alike, second, pairs, answersEach } = numbers;
 	// the bench gives `alike` wherever the longer one wins over 60 % and any pair is about as long
 	const isLongerAlone = longer && longer.count > 0.6 * longer.of && !alike;
-	const isOpen = numbers.verdict === "not certain";
-	const isSure =
-		kind === "look"
-			? "a look: not meant to be"
-			: isOpen
-				? "not yet"
-				: isLongerAlone
-					? `sure, but the longer answer won ${ofAll(longer)}`
-					: "sure enough";
-	const all = pairCount(numbers);
-	const byCase = sharePercent(share.value);
-	// with ties, or cases of unlike many pairs, the two are not the same figure
-	// the count the sentence over it has
-	const [picked, part] =
-		numbers.verdict === "worse"
-			? [pairs.lost, 1 - share.value]
-			: [pairs.won, share.value];
-	const isOther = Math.round((100 * picked) / all) !== Math.round(100 * part);
+	const bias = second && second.count / second.of;
 	const instructions = held.rubrics.find(
 		(each) => each.n === comparison.rubric,
 	)?.judge;
+	const count = pairs.won + pairs.lost + pairs.tied;
 	const lines: [label: string, says: string, value: ReactNode][] = [
-		[
-			"by case",
-			SAYS.sure,
-			<>
-				<ShareLine numbers={numbers} /> {byCase}%, between{" "}
-				{sharePercent(share.low)} and {sharePercent(share.high)}
-				{isOther &&
-					`: every case counts once and a tie as half, so it is not ${picked} of ${all}`}
-			</>,
-		],
 		[
 			"cases",
 			SAYS.cases,
-			`${numbers.cases}${answersEach ? `, ${countOf(answersEach, "answer")} each: ` : ", "}${countOf(pairCount(numbers), "pair")}${pairs.noPick ? `, ${pairs.noPick} more with no pick` : ""}`,
+			`${numbers.cases}${answersEach ? `, ${countOf(answersEach, "sample")} each: ` : ", "}${countOf(count, "pair")}${pairs.noPick ? `, ${pairs.noPick} more with no pick` : ""}`,
 		],
 		[
-			"length",
+			"length bias",
 			SAYS.length,
-			`${Math.round(words.a)} words against ${Math.round(words.b)}${longer ? `; the longer won ${ofAll(longer)}` : ""}${alike ? `; where both are about as long, ${sharePercent(alike.share)}% for it on ${countOf(alike.pairs, "pair")}` : isLongerAlone ? "; no two are about as long, so length alone may explain it" : ""}`,
+			// said only where the longer one wins much more often
+			longer &&
+				longer.count > 0.6 * longer.of &&
+				`${ofAll(longer)}, 50 is none; ${Math.round(words.a)} words against ${Math.round(words.b)}${alike ? `; win rate at equal length ${sharePercent(alike.share)}% (${countOf(alike.pairs, "pair")})` : isLongerAlone ? "; no two are about as long" : ""}`,
 		],
 		[
-			"read last",
-			SAYS.second,
-			second && `the answer read last won ${ofAll(second)}`,
+			"position bias",
+			SAYS.position,
+			// said only where the place mattered
+			second &&
+				bias !== undefined &&
+				(bias > 0.6 || bias < 0.4) &&
+				`${ofAll(second)}, 50 is none`,
 		],
 		[
-			"no answer",
+			"failed",
 			SAYS.failed,
 			failed.a + failed.b > 0 &&
-				`${countOf(failed.a, "send")} of ${numberOf(held, comparison.a)}, ${failed.b} of ${numberOf(held, comparison.b)}: left out`,
+				`${failed.a} of ${numberOf(held, comparison.a)}, ${failed.b} of ${numberOf(held, comparison.b)}: left out`,
 		],
 		[
 			"judges",
 			SAYS.judges,
-			`${judges.of}, blind, none of them the agent that wrote a version${instructions ? `; instructions ${instructions}` : ""}`,
+			`${judges.of}, blind${instructions ? `; instructions ${instructions}` : ""}${messagesLeftOut > 0 ? `; ${countOf(messagesLeftOut, "message")} that differ kept from them` : ""}`,
 		],
 		[
-			"a judge, asked twice",
+			"judge self-agreement",
 			SAYS.itself,
-			againstItself &&
-				`the same pick on ${ofAll(againstItself)} of pairs, compare:${againstItself.n}`,
-		],
-		[
-			"replies",
-			SAYS.replies,
-			[
-				replies && `as ${replies}`,
-				comparison.messagesLeftOut > 0 &&
-					`${countOf(comparison.messagesLeftOut, "message")} that differ kept from the judges`,
-			]
-				.filter(Boolean)
-				.join("; "),
-		],
-		[
-			"answers",
-			SAYS.fresh,
-			comparison.fresh && "new: no judge had read them before",
+			againstItself && `${ofAll(againstItself)}, compare:${againstItself.n}`,
 		],
 		[
 			"chosen by them",
 			SAYS.chose,
 			choseBy &&
-				`${numberOf(held, comparison[choseBy.side])} was kept for these answers, compare:${choseBy.n}`,
+				`${numberOf(held, comparison[choseBy.side])} was kept for these samples, compare:${choseBy.n}`,
 		],
 	];
 	return (
 		<details className="cp-sure" data-testid="how-sure">
 			<summary>
-				<b>how sure is this</b> <span>{isSure}</span>
+				<Explained says={SAYS.winRate}>win rate</Explained>{" "}
+				<b>{sharePercent(share.value)}%</b>{" "}
+				<span>
+					95% CI {sharePercent(share.low)}–{sharePercent(share.high)}
+					{isLongerAlone && `, length bias ${ofAll(longer)}`}
+				</span>{" "}
+				<ShareLine numbers={numbers} />
 			</summary>
 			<dl>
 				{lines
@@ -368,7 +320,7 @@ export function Peers({ opinions }: { opinions: VersionOpinion[] }) {
 			{opinions.map(({ by, kind, words, at }) => (
 				<details key={`${by}${at}`}>
 					<summary>
-						{by}: <b>{kind}</b>
+						{by}: <b>{DECISION_WORDS[kind]}</b>
 					</summary>
 					<q>{words}</q>
 				</details>

@@ -184,7 +184,7 @@ test("labs imported and sent for the open experiment never move what the human r
 		// the answer read stays where it is; the new one of the same case says that it is there, and comes when asked
 		const open = page.getByTestId("opened-idea").locator(".callsec.open");
 		const news = open.getByTestId("new-answers").first();
-		await expect(news).toHaveText("1 new answer");
+		await expect(news).toHaveText("1 new sample");
 		const kept = open.getByTestId("reply").first();
 		expect([
 			Math.round((await kept.boundingBox())?.y ?? Number.NaN),
@@ -255,7 +255,7 @@ test("labs imported and sent for the open experiment never move what the human r
 		await page.getByRole("button", { name: /^Versions/ }).click();
 		const line = page.getByTestId("unchanged-line");
 		await expect(line).toContainText("1 with no recorded change");
-		await expect(line).toContainText(/2 (answers|samples)/);
+		await expect(line).toContainText("2 samples");
 		const listed = await page.getByTestId("version-row").count();
 		await line.click();
 		await expect(page.getByTestId("version-row")).toHaveCount(listed + 1);

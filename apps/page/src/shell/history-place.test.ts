@@ -3,7 +3,6 @@ import {
 	historyKeyOf,
 	historyPlaceOf,
 	historyPlaceOfKey,
-	isNextPair,
 } from "./history-place";
 
 const keyOf = (...args: Parameters<typeof historyPlaceOf>) =>
@@ -72,11 +71,4 @@ test("an experiment's and a comparison's address are the words a human says, and
 	expect(
 		historyPlaceOfKey('{"address":{"lab":"","experiment":"exp:1"}}'),
 	).toEqual({ address: { lab: "", experiment: "exp:1" } });
-});
-
-test("one pair after another of a comparison is one reading; into it, out of it and to another's it is not", () => {
-	expect(isNextPair("compare:4/12", "compare:4/13")).toBe(true);
-	expect(isNextPair("compare:4", "compare:4/13")).toBe(false);
-	expect(isNextPair("compare:4/12", "compare:4")).toBe(false);
-	expect(isNextPair("compare:4/12", "compare:5/1")).toBe(false);
 });

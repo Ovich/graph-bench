@@ -34,16 +34,6 @@ export function historyKeyOf(place: HistoryPlace): string {
 		: labScreenAddressOf(address);
 }
 
-/** One pair after another of the same comparison. */
-export function isNextPair(from: string, to: string): boolean {
-	const [before, after] = [comparisonOfTyped(from), comparisonOfTyped(to)];
-	return (
-		before?.pair !== undefined &&
-		after?.pair !== undefined &&
-		before.n === after.n
-	);
-}
-
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (/^exp:\d+$/.test(key)) return { address: { lab: "", experiment: key } };

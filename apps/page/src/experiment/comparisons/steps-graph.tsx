@@ -8,9 +8,9 @@ import {
 	type VersionKey,
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { countOf } from "../../lib/amount-words";
-import { Explained } from "../../lib/explained";
+import { Explained, Tip, type TipPlace, useTip } from "../../lib/explained";
 import { isBeingJudgedByHuman } from "./blind-judging";
+import { VerdictWord } from "./comparison-words";
 import { nameOf, ORIGINAL } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
@@ -25,6 +25,8 @@ const yOf = (points: number) =>
 /** A mark and its value, read without touching the next; and between the plots of two rubrics. */
 const ROOM = 48;
 const GAP = 22;
+/** Of a mark's tip. */
+const WIDE = 300;
 
 /** The row and its mark show each other: which comparison is pointed at, and how to point. */
 export interface Pointing {
@@ -70,44 +72,20 @@ export function StepsGraph(props: GraphProps) {
 	const inForce = held.rubrics.at(-1);
 	if (marked.length === 0 || !inForce) return null;
 	const lit = marked.find((each) => each.n === pointing.at);
-	const step = lit?.numbers?.grades;
 	return (
 		<section
 			className={unfolded ? "cp-over unfolded" : "cp-over"}
 			aria-label="grades over the experiment"
 			data-testid="steps-graph"
 		>
-			<div className="cp-titled">
-				{lit && step ? (
-					<p className="cp-said">
-						<b>{signedGrade(step.value)}</b>{" "}
-						<i>
-							{signedGrade(step.low)} to {signedGrade(step.high)}
-						</i>{" "}
-						<VersionName held={held} of={lit.a} /> <i>against</i>{" "}
-						<VersionName held={held} of={lit.b} />
-					</p>
-				) : (
-					<Legend held={held} marked={marked} />
-				)}
-				<button
-					type="button"
-					className="cp-fold"
-					aria-expanded={unfolded}
-					onClick={() => setUnfolded(!unfolded)}
-				>
-					chart {unfolded ? "▾" : "▸"}
-				</button>
-				<button
-					type="button"
-					className="cp-link"
-					data-testid="rubric-button"
-					onClick={() => openRubric()}
-				>
-					<i>graded on </i>
-					{countOf(inForce.criteria.length, "criterion", "criteria")}
-				</button>
-			</div>
+			<button
+				type="button"
+				className="cp-fold"
+				aria-expanded={unfolded}
+				onClick={() => setUnfolded(!unfolded)}
+			>
+				chart {unfolded ? "▾" : "▸"}
+			</button>
 			<div className={plots.length > 1 ? "cp-frame named" : "cp-frame"}>
 				{[1, 0, -1].map((points) => (
 					<span
@@ -225,45 +203,6 @@ function useNewestEnd(count: number, opened: number | undefined) {
 	return { frame, more };
 }
 
-/** What each mark is; only those that are there. */
-function Legend(props: { held: ExperimentComparisons; marked: Comparison[] }) {
-	const { held, marked } = props;
-	return (
-		<p className="cp-legend">
-			<span className="cp-unit">
-				points better or worse than the version named below
-			</span>
-			<span>
-				<b />
-				<Explained says={SAYS.range}>
-					comparison<i>, grey while not certain</i>
-				</Explained>
-			</span>
-			{marked.some((each) => each.kind === "look") && (
-				<span>
-					<b className="look" />
-					<Explained says={SAYS.lookMark}>look</Explained>
-				</span>
-			)}
-			{marked.some((each) => each.fromStart) && (
-				<span>
-					<b className="start" />
-					<Explained says={SAYS.start}>
-						<i>against the </i>original
-					</Explained>
-				</span>
-			)}
-			{held.decisions.some((each) => each.kind === "keep" && !each.waits) && (
-				<span>
-					<Explained says={SAYS.kept}>
-						<em>kept</em>
-					</Explained>
-				</span>
-			)}
-		</p>
-	);
-}
-
 function Marks(
 	props: GraphProps & { marks: Comparison[]; lit: Comparison | undefined },
 ) {
@@ -276,48 +215,109 @@ function Marks(
 	return (
 		<div className="cp-field" style={{ height: HEIGHT }}>
 			{marks.map((each, index) => {
-				const step = each.numbers?.grades;
 				return (
-					<button
-						type="button"
+					<Mark
 						key={each.n}
-						data-mark={each.n}
+						held={held}
+						comparison={each}
+						isKept={kept.has(each.n)}
 						className={[
-							"cp-dot",
-							step?.clear && (step.value > 0 ? "better" : "worse"),
-							(each.kind === "look" || !step) && "look",
-							each.fromStart && "start",
 							lit && lit !== each && "dim",
 							each.n === props.opened && "open",
 						]
 							.filter(Boolean)
 							.join(" ")}
-						style={{ left: `${((index + 0.5) / marks.length) * 100}%` }}
-						aria-label={`compare:${each.n}, ${numberOf(held, each.a)} ${nameOf(held, each.a)}: ${step ? signedGrade(step.value) : "you are judging"}`}
-						{...pointed(pointing, each.n)}
-						onClick={() => props.onOpen(each.n)}
-					>
-						{step && (
-							<u
-								style={{
-									top: yOf(step.high),
-									height: yOf(step.low) - yOf(step.high),
-								}}
-							/>
-						)}
-						<b style={{ top: yOf(step?.value ?? 0) }} />
-						{step?.clear && (
-							<span style={{ top: yOf(step.value) - 9 }}>
-								{signedGrade(step.value)}
-							</span>
-						)}
-						{step && kept.has(each.n) && (
-							<em style={{ top: yOf(0) + 3 }}>kept</em>
-						)}
-					</button>
+						left={`${((index + 0.5) / marks.length) * 100}%`}
+						pointing={pointing}
+						onOpen={() => props.onOpen(each.n)}
+					/>
 				);
 			})}
 		</div>
+	);
+}
+
+function Mark(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+	isKept: boolean;
+	className: string;
+	left: string;
+	pointing: Pointing;
+	onOpen: () => void;
+}) {
+	const { held, comparison, isKept } = props;
+	const { n, a, b, kind, numbers, fromStart } = comparison;
+	const step = numbers?.grades;
+	const on = pointed(props.pointing, n);
+	const { at, show, hide } = useTip<TipPlace>();
+	const open = (event: { currentTarget: HTMLElement }) => {
+		on.onFocus();
+		const box = event.currentTarget.getBoundingClientRect();
+		show({
+			left: Math.min(box.right + 4, window.innerWidth - WIDE - 12),
+			top: box.top,
+		});
+	};
+	const leave = () => {
+		on.onBlur();
+		hide();
+	};
+	return (
+		<>
+			<button
+				type="button"
+				data-mark={n}
+				className={[
+					"cp-dot",
+					step?.clear && (step.value > 0 ? "better" : "worse"),
+					(kind === "look" || !step) && "look",
+					fromStart && "start",
+					props.className,
+				]
+					.filter(Boolean)
+					.join(" ")}
+				style={{ left: props.left }}
+				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${step ? signedGrade(step.value) : "you are judging"}`}
+				onMouseEnter={open}
+				onMouseLeave={leave}
+				onFocus={open}
+				onBlur={leave}
+				onClick={props.onOpen}
+			>
+				{step && (
+					<u
+						style={{
+							top: yOf(step.high),
+							height: yOf(step.low) - yOf(step.high),
+						}}
+					/>
+				)}
+				<b style={{ top: yOf(step?.value ?? 0) }} />
+				{step?.clear && (
+					<span style={{ top: yOf(step.value) - 9 }}>
+						{signedGrade(step.value)}
+					</span>
+				)}
+				{step && isKept && <em style={{ top: yOf(0) + 3 }}>kept</em>}
+			</button>
+			{at && (
+				<Tip at={at} width={WIDE}>
+					<p>
+						{n} · <VersionName held={held} of={a} /> vs {numberOf(held, b)}
+					</p>
+					{step && (
+						<p>
+							<VerdictWord comparison={comparison} />, Δ{" "}
+							{signedGrade(step.value)}, between {signedGrade(step.low)} and{" "}
+							{signedGrade(step.high)}
+						</p>
+					)}
+					{fromStart && <p className="f">{SAYS.start}</p>}
+					{isKept && <p className="f">{SAYS.kept}</p>}
+				</Tip>
+			)}
+		</>
 	);
 }
 

@@ -1,6 +1,7 @@
 // One judged pair as it is read, in the pane and over the whole window alike: why one was preferred, and the two replies
 // beside each other, the one that won marked.
 import type {
+	CaseFacts,
 	ComparedPair,
 	Comparison,
 	ExperimentComparisons,
@@ -9,6 +10,7 @@ import type {
 import { type ReactNode, useState } from "react";
 import { labOfVariant } from "../idea-pane";
 import { CallLine } from "./calls";
+import { CaseAsked } from "./case-asked";
 import { nameOf } from "./comparisons-reading";
 import { VersionName } from "./version-name";
 
@@ -57,11 +59,12 @@ export function PairGrades(props: { pair: ComparedPair }) {
 	);
 }
 
-/** The judge's sentence; pressed, the grades by criterion and what the judge was shown. */
+/** The judge's sentence; pressed, what was asked, the grades by criterion and what the judge was shown. */
 export function PairJudgment(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
 	pair: ComparedPair;
+	facts: CaseFacts | undefined;
 }) {
 	const { pair } = props;
 	const pickOf = (result: PairResult) =>
@@ -93,6 +96,7 @@ export function PairJudgment(props: {
 				</>
 			}
 		>
+			<CaseAsked facts={props.facts} />
 			<PairGrades pair={pair} />
 			<p>
 				the judge was shown “{nameOf(props.held, props.comparison[pair.first])}”

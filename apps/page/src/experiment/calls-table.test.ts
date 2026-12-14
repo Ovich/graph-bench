@@ -60,7 +60,6 @@ const lane = (counts: Record<string, [number, number]>) =>
 		at: new Date().toISOString(),
 		own: [{ out: [40], tryCount: 1 }],
 		counts: new Map(Object.entries(counts)),
-		originalCounts: new Map(Object.entries(counts)),
 	}) as unknown as CallLane;
 
 test("narrower, a column goes and the name keeps its room: never a second line", () => {
@@ -69,16 +68,12 @@ test("narrower, a column goes and the name keeps its room: never a second line",
 		lane({ dates: [3, 6], length: [4, 6], tone: [5, 6], closed: [6, 6] }),
 	];
 	const seen = [1000, 620, 480, 400, 300, 220].map((width) => {
-		const { columns, nameWidth } = columnsOf(lanes, checks, true, width);
+		const { columns, nameWidth } = columnsOf(lanes, checks, width);
 		expect(nameWidth).toBeGreaterThanOrEqual(width > 220 ? 128 : 60);
-		return (
-			columns.checks.length * 10 +
-			columns.checks.filter((check) => check.from).length +
-			Number(columns.tries)
-		);
+		return columns.checks.length * 10 + Number(columns.tries);
 	});
 	expect(seen).toEqual([...seen].sort((a, b) => b - a));
-	expect(seen[0]).toBe(45);
+	expect(seen[0]).toBe(41);
 	expect(seen.at(-1)).toBeLessThan(40);
 });
 
@@ -93,8 +88,7 @@ test("a check none of the calls drawn has a mark for has no column", () => {
 	const { columns } = columnsOf(
 		[lane({ dates: [1, 1], tone: [0, 0] })],
 		["dates", "length", "tone"],
-		false,
 		700,
 	);
-	expect(columns.checks.map((check) => check.name)).toEqual(["dates"]);
+	expect(columns.checks).toEqual(["dates"]);
 });

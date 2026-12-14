@@ -30,15 +30,11 @@ export interface CallLane {
 	/** Its case, as its pairs say it, else the recorded call, else its lab. */
 	name: string;
 	own: ExperimentRound[];
-	original: ExperimentRound[];
 	/** When its newest round started: what the calls are ordered by. */
 	at: string;
 	/** By how many tokens what was sent differs from the recorded call, when something is missing from it. */
 	differsBy?: number;
-	/** Both it and the original context have a reply here: with only one there is nothing to compare. */
-	compared: boolean;
 	counts: Map<string, Count>;
-	originalCounts: Map<string, Count>;
 }
 
 export interface IdeaRow {
@@ -53,11 +49,7 @@ export interface IdeaRow {
 	rounds: ExperimentRound[];
 	/** Its tries that got no reply. */
 	lost: number;
-	/** Of the calls where both have a reply; of all its own when the original context has none on any. */
 	counts: Map<string, Count>;
-	originalCounts: Map<string, Count>;
-	/** Calls its counts leave out: the original context, or the idea, has no reply there. */
-	leftOut: number;
 	tryCount: number;
 	cost: number;
 	/** When its newest round started: what the versions are ordered by. */
@@ -66,15 +58,6 @@ export interface IdeaRow {
 
 const isTry = (round: { kind: string }) => round.kind === "try";
 
-/** Some try of these rounds got its reply. */
-export const hasReply = (rounds: ExperimentRound[]): boolean =>
-	rounds.some(
-		(round) =>
-			isTry(round) &&
-			round.tryCount > (round.failed ?? 0) + (round.sending ?? 0),
-	);
-
-/** The tries of some rounds, whole, from their lab. */
 export function triesOf(lab: LabDetail, rounds: ExperimentRound[]): LabTry[] {
 	const under = new Set(
 		rounds.filter(isTry).map((round) => `${round.variant}#${round.round}`),
@@ -110,17 +93,12 @@ function gradersOf(rounds: ExperimentRound[]): Map<string, Grader[]> {
 
 /**
  * Counts per check over some rounds. With several graders on a check the one that graded most, the others in the
- * title; `shownBy` holds the original's counts to the grader the idea's are.
+ * title.
  */
-function countsOf(
-	rounds: ExperimentRound[],
-	shownBy?: Map<string, string>,
-): Map<string, Count> {
+function countsOf(rounds: ExperimentRound[]): Map<string, Count> {
 	const counts = new Map<string, Count>();
 	for (const [check, graders] of gradersOf(rounds)) {
-		const shown = shownBy
-			? graders.find((each) => each.by === shownBy.get(check))
-			: graders[0];
+		const [shown] = graders;
 		if (!shown) continue;
 		const others = graders.filter((each) => each !== shown);
 		counts.set(
@@ -141,14 +119,6 @@ function countsOf(
 	}
 	return counts;
 }
-
-/** Whose marks each check shows on these rounds. */
-const shownByOf = (rounds: ExperimentRound[]): Map<string, string> =>
-	new Map(
-		[...gradersOf(rounds)].flatMap(([check, graders]) =>
-			graders[0] ? [[check, graders[0].by] as [string, string]] : [],
-		),
-	);
 
 /** A lab outside any experiment as one with no mandate, verdict or grade: its variants read the same way. */
 export function experimentOfLab(lab: LabDetail): ExperimentDetail {
@@ -224,7 +194,6 @@ export interface ExperimentRows {
 	checks: string[];
 	tryCount: number;
 	lost: number;
-	firstAt?: string;
 	lastAt?: string;
 }
 
@@ -259,11 +228,9 @@ export function experimentRowsOf(
 		rounds: ExperimentRound[],
 	): CallLane => {
 		const call = callOf.get(lab);
-		const original = originalRounds.get(lab) ?? [];
 		const match = rounds.find(
 			(round) => round.match?.verdict === "differs",
 		)?.match;
-		const compared = hasReply(rounds) && hasReply(original);
 		return {
 			lab,
 			variant,
@@ -272,12 +239,9 @@ export function experimentRowsOf(
 				call?.case ??
 				(call?.n ? `${call.node} ${String(call.n).padStart(4, "0")}` : lab),
 			own: rounds,
-			original,
 			at: startedAt(rounds),
 			...(match?.verdict === "differs" ? { differsBy: match.byTokens } : {}),
-			compared,
 			counts: countsOf(rounds),
-			originalCounts: countsOf(compared ? original : [], shownByOf(rounds)),
 		};
 	};
 	/** One with no reason is named by the first line its edit added or removed. */
@@ -295,10 +259,6 @@ export function experimentRowsOf(
 		rounds: ExperimentRound[],
 		idea?: ExperimentIdea,
 	): IdeaRow => {
-		const compared = lanes.filter((lane) => lane.compared);
-		const counted = compared.length
-			? compared.flatMap((lane) => lane.own)
-			: rounds;
 		return {
 			key,
 			title: idea ? titleOf(idea) : "the original",
@@ -307,12 +267,7 @@ export function experimentRowsOf(
 			lanes,
 			rounds,
 			lost: lostOf(rounds),
-			counts: countsOf(counted),
-			originalCounts: countsOf(
-				compared.flatMap((lane) => lane.original),
-				shownByOf(counted),
-			),
-			leftOut: compared.length ? lanes.length - compared.length : 0,
+			counts: countsOf(rounds),
 			tryCount: rounds
 				.filter(isTry)
 				.reduce((sum, round) => sum + round.tryCount, 0),
@@ -365,7 +320,6 @@ export function experimentRowsOf(
 		],
 		tryCount: rows.reduce((sum, row) => sum + row.tryCount, 0),
 		lost: rows.reduce((sum, row) => sum + row.lost, 0),
-		firstAt: times[0],
 		lastAt: times.at(-1),
 	};
 }
@@ -405,10 +359,3 @@ export function tallyOf(rounds: ExperimentRound[]): [string, number][] {
 		counts.set(word, (counts.get(word) ?? 0) + n);
 	return [...counts].sort((a, b) => b[1] - a[1]);
 }
-
-/** Each try's length against the original context's median on the same call: 1 is as long. */
-export const lengthsAgainstOriginal = (lanes: CallLane[]): number[] =>
-	lanes.flatMap((lane) => {
-		const median = medianOf(tokensOutOf(lane.original));
-		return median ? tokensOutOf(lane.own).map((tokens) => tokens / median) : [];
-	});

@@ -42,9 +42,7 @@ import { Moment, SentAt } from "./idea-parts";
 import {
 	areOneWord,
 	type CallLane,
-	hasReply,
 	type IdeaRow,
-	lengthsAgainstOriginal,
 	lostOf,
 	medianOf,
 	type RepliesFirst,
@@ -52,7 +50,7 @@ import {
 	tokensOutOf,
 	triesOf,
 } from "./idea-rows";
-import { CheckFigures, markWords, ratioWords } from "./marks";
+import { CheckFigure, markWords } from "./marks";
 
 export function IdeaPane(props: {
 	experiment: ExperimentDetail;
@@ -60,8 +58,6 @@ export function IdeaPane(props: {
 	checks: string[];
 	/** The name of what it was made from. */
 	from?: string;
-	/** When the last of its comparisons was: the day last said over its calls. */
-	dayAbove?: string;
 	/** Its comparisons, over its calls. */
 	children?: ReactNode;
 	find: string;
@@ -120,7 +116,7 @@ export function IdeaPane(props: {
 			{idea && one?.parent && (
 				<section className="changed" data-component="experiment-change">
 					<h4>
-						What was changed from{" "}
+						diff from{" "}
 						{props.from ??
 							(one.parentIsOriginal ? "the original" : `v:${one.parent}`)}
 						{row.lanes.length > 1 && <small>the same on each call</small>}
@@ -168,14 +164,12 @@ export function IdeaPane(props: {
 			<CallsTable
 				lanes={row.lanes}
 				checks={props.checks}
-				compared={idea !== undefined}
 				asked={asked}
 				named={props.named}
 				ruleOf={(check) =>
 					experiment.mandate.checks?.find(({ name }) => name === check)
 						?.passesWhen
 				}
-				dayAbove={props.dayAbove}
 			>
 				{(lane, line) => (
 					<CallSection
@@ -250,13 +244,13 @@ function FirstChoice(props: {
 			return n ? [[{ kind: "check", check }, `${n} not ${check}`]] : [];
 		}),
 		...(row.lost
-			? [[{ kind: "lost" }, `${row.lost} no reply`] as [RepliesFirst, string]]
+			? [[{ kind: "lost" }, `${row.lost} failed`] as [RepliesFirst, string]]
 			: []),
 	];
 	if (choices.length < 2) return null;
 	return (
 		<fieldset className="first" data-component="replies-first">
-			<legend>Replies first:</legend>
+			<legend>Samples first:</legend>
 			{choices.map(([choice, words]) => (
 				<button
 					type="button"
@@ -293,7 +287,7 @@ export function ChangedBetween(props: {
 	);
 	return (
 		<section className="changed" data-component="experiment-change">
-			<h4>What was changed from {from}</h4>
+			<h4>diff from {from}</h4>
 			{!reading ? (
 				<p className="f">reading the two requests…</p>
 			) : "problem" in reading ? (
@@ -320,7 +314,9 @@ function Change(props: { change: VariantChange }) {
 		<div className="change rpane">
 			{blocks.map((block) => (
 				<div key={block.address}>
-					<span className="f">{partWordsOf(block.address)}</span>
+					{(blocks.length > 1 || !block.address.startsWith("system")) && (
+						<span className="f">{partWordsOf(block.address)}</span>
+					)}
 					<TextDiff block={block} changesOnly />
 				</div>
 			))}
@@ -360,25 +356,18 @@ function CallSection(props: {
 	const { lane, idea, open, columns } = props;
 	// its lab's rounds as they stand: the lab and its context are read again when one was sent, answered or graded
 	const version = useMemo(
-		() => (open ? JSON.stringify([lane.own, lane.original]) : ""),
+		() => (open ? JSON.stringify(lane.own) : ""),
 		[open, lane],
 	);
-	const words = areOneWord([...lane.own, ...lane.original]);
+	const words = areOneWord(lane.own);
 	const median = medianOf(tokensOutOf(lane.own));
-	const from = medianOf(tokensOutOf(lane.original));
 	const { address } = lane;
-	// the original context has no reply here: the idea's stand alone, beside nothing to hold them against
-	const alone = idea !== undefined && !hasReply(lane.original);
 	// the one place a lab is read: an open call's, and again only when its own rounds changed
 	const reading = useReadJson<LabDetail>(
 		open ? `/api/labs/${encodeURIComponent(lane.lab)}` : undefined,
 		version,
 	);
 	const lab = reading && "value" in reading ? reading.value : undefined;
-	// a title, the replies of the side that has most, "n more": the two sides share these lines, so their replies stand level
-	const tryCountOf = (rounds: ExperimentRound[]) =>
-		rounds.reduce((sum, round) => sum + round.tryCount, 0);
-	const rows = Math.max(tryCountOf(lane.own), tryCountOf(lane.original)) + 2;
 	const asks = (lab?.rounds ?? [])
 		.filter((round) => round.kind === "ask" && round.variant === lane.variant)
 		.flatMap((round) => round.tries);
@@ -414,16 +403,8 @@ function CallSection(props: {
 					<LostOf lane={lane} />
 				</span>
 				{columns.checks.map((check) => (
-					<span key={check.name}>
-						{lane.counts.get(check.name)?.[1] ? (
-							<CheckFigures
-								check={check.name}
-								count={lane.counts.get(check.name)}
-								original={
-									check.from ? lane.originalCounts.get(check.name) : undefined
-								}
-							/>
-						) : null}
+					<span key={check}>
+						<CheckFigure count={lane.counts.get(check)} />
 					</span>
 				))}
 				{columns.tokens && (
@@ -431,13 +412,6 @@ function CallSection(props: {
 						{!words && median !== undefined && (
 							<>
 								<b>{tokensOf(Math.round(median))}</b>
-								{idea && from !== undefined && (
-									<small>
-										{columns.tokens.from &&
-											`from ${tokensOf(Math.round(from))}, `}
-										{ratioWords(medianOf(lengthsAgainstOriginal([lane])))}
-									</small>
-								)}
 							</>
 						)}
 					</span>
@@ -460,17 +434,8 @@ function CallSection(props: {
 						</p>
 					)}
 					{props.change && <Change change={props.change} />}
-					{alone && (
-						<NoOriginal
-							rounds={lane.original}
-							tries={lab && triesOf(lab, lane.original)}
-						/>
-					)}
 					{words ? (
-						<Tally
-							own={idea && lane.own}
-							original={alone ? undefined : lane.original}
-						/>
+						<Tally rounds={lane.own} />
 					) : !lab ? (
 						<p className="f">
 							{reading && "problem" in reading
@@ -478,29 +443,13 @@ function CallSection(props: {
 								: "reading the lab…"}
 						</p>
 					) : (
-						<div
-							className={idea && !alone ? "sides" : "sides one"}
-							style={{ "--rows": rows } as CSSProperties}
-						>
-							<Replies
-								title={idea ? "This version" : undefined}
-								tries={triesOf(lab, lane.own)}
-								first={props.first}
-								find={props.find}
-								reads={props.reads}
-								alone={!idea || alone}
-								named={props.named}
-							/>
-							{idea && !alone && (
-								<Replies
-									title="The original"
-									tries={triesOf(lab, lane.original)}
-									first={props.first}
-									find={props.find}
-									reads={props.reads}
-								/>
-							)}
-						</div>
+						<Replies
+							tries={triesOf(lab, lane.own)}
+							first={props.first}
+							find={props.find}
+							reads={props.reads}
+							named={props.named}
+						/>
 					)}
 					{asks.length > 0 && (
 						<section className="asks" data-testid="idea-asked">
@@ -537,59 +486,27 @@ function CallSection(props: {
 	);
 }
 
-/** In the place of the original context's replies on a call where it has none. */
-function NoOriginal(props: {
-	rounds: ExperimentRound[];
-	/** Absent until its lab is read. */
-	tries?: LabTry[];
-}) {
-	const { rounds, tries } = props;
-	const lost = lostOf(rounds);
-	const why = tries?.findLast((each) => each.error)?.error;
-	return (
-		<p className="no-original" data-testid="no-original">
-			<b>The original</b>{" "}
-			{rounds.some((round) => round.sending)
-				? "sending…"
-				: lost > 0
-					? `no reply${lost > 1 ? ` in ${lost} tries` : ""}${why ? `: ${why}` : ""}`
-					: "not sent on this call"}
-		</p>
-	);
-}
-
-/** One-word replies: each answer, how often it came from the idea and from the original context, both columns on one scale. */
-function Tally(props: {
-	own?: ExperimentRound[];
-	original?: ExperimentRound[];
-}) {
-	const own = new Map(tallyOf(props.own ?? []));
-	const original = new Map(tallyOf(props.original ?? []));
-	const words = [...new Set([...own.keys(), ...original.keys()])];
-	const most = Math.max(1, ...own.values(), ...original.values());
-	const bar = (n: number, className: string) => (
-		<span className="tb">
-			<span>
-				<i className={className} style={{ width: `${(n / most) * 100}%` }} />
-			</span>
-			{n}
-		</span>
-	);
+/** One-word replies: each answer, and how often it came. */
+function Tally(props: { rounds: ExperimentRound[] }) {
+	const words = tallyOf(props.rounds);
+	const most = Math.max(1, ...words.map(([, count]) => count));
 	return (
 		<table className="tallies" data-testid="reply-tally">
-			<thead>
-				<tr>
-					<th>reply</th>
-					{props.own && <th>this version</th>}
-					{props.original && <th>the original</th>}
-				</tr>
-			</thead>
 			<tbody>
-				{words.map((word) => (
+				{words.map(([word, count]) => (
 					<tr key={word}>
 						<td className="mono">{word}</td>
-						{props.own && <td>{bar(own.get(word) ?? 0, "own")}</td>}
-						{props.original && <td>{bar(original.get(word) ?? 0, "from")}</td>}
+						<td>
+							<span className="tb">
+								<span>
+									<i
+										className="own"
+										style={{ width: `${(count / most) * 100}%` }}
+									/>
+								</span>
+								{count}
+							</span>
+						</td>
 					</tr>
 				))}
 			</tbody>
@@ -602,13 +519,10 @@ function Tally(props: {
 const REPLIES_FIRST = 2;
 
 function Replies(props: {
-	title?: string;
 	tries: LabTry[];
 	first: RepliesFirst;
 	find: string;
 	reads: string[];
-	/** Nothing stands beside them. */
-	alone?: boolean;
 	/** Marked and in sight. */
 	named?: number;
 }) {
@@ -644,8 +558,7 @@ function Replies(props: {
 	return (
 		<section className="replies">
 			<h5>
-				{props.title}{" "}
-				<small>{countOf(props.tries.length, "try", "tries")}</small>
+				<small>{countOf(props.tries.length, "sample")}</small>
 				{fresh > 0 && (
 					<button
 						type="button"
@@ -653,7 +566,7 @@ function Replies(props: {
 						data-testid="new-answers"
 						onClick={() => setKnown(newest)}
 					>
-						{countOf(fresh, "new answer")}
+						{countOf(fresh, "new sample")}
 					</button>
 				)}
 			</h5>
@@ -667,8 +580,8 @@ function Replies(props: {
 					wanted={
 						each.n === props.named ||
 						(props.first.kind !== "newest" && isFirst(each, props.first)) ||
-						// one reply and nothing beside it: there is room, and nothing to compare
-						(props.alone === true && tries.length === 1)
+						// one reply: there is room
+						tries.length === 1
 					}
 				/>
 			))}
@@ -748,16 +661,9 @@ function Reply(props: {
 				title={open ? "fold" : "show whole"}
 				onClick={toggle}
 			>
-				<span>{each.call ? `call ${each.call}` : `try ${each.n}`}</span>
-				<span>
-					{each.status === "sending"
-						? "sending…"
-						: each.status === "failed"
-							? "no reply"
-							: `${tokensOf(each.usage?.output)} tokens`}
-				</span>
-				{each.tookMs !== undefined && (
-					<span className="rp-took">{clockWords(each.tookMs)}</span>
+				<span>{each.call ? `call ${each.call}` : `sample ${each.n}`}</span>
+				{each.status !== "answered" && (
+					<span>{each.status === "sending" ? "sending…" : each.status}</span>
 				)}
 				{each.sentAt && <Moment at={each.sentAt} what="sent" />}
 				{each.cost !== null && (

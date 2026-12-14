@@ -3,18 +3,19 @@
 import {
 	type Comparison,
 	type ExperimentComparisons,
-	type GradeStep,
-	NO_OTHER_JUDGE,
+	FINDING_WORDS,
 	type Rubric,
+	recordedWords,
 	sharePercent,
 	signedGrade,
 	type VersionDecision,
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
+import { momentOf, momentWordsOf } from "../../lib/local-time";
 import type { IdeaRow } from "../idea-rows";
 import { isBeingJudgedByHuman, leftToJudge } from "./blind-judging";
-import { Earlier } from "./comparison-words";
+import { Delta, decidedWord, Earlier, Picks } from "./comparison-words";
 import {
 	type ComparisonRow,
 	decisionOf,
@@ -27,8 +28,9 @@ import {
 	versionOfRow,
 } from "./comparisons-reading";
 import { RubricLine, rubricsOver, type Unfolded } from "./rubric-line";
+import { SAYS } from "./says";
 import { type Pointing, pointed } from "./steps-graph";
-import { DayLine, RowTime, TipRow } from "./tip-row";
+import { DayLine, TipRow } from "./tip-row";
 import { numberOf, VersionNumber } from "./version-name";
 
 export function ComparisonsList(props: {
@@ -87,6 +89,9 @@ export function ComparisonsList(props: {
 								<DecisionCells held={held} row={row} />
 							)}
 							<DecisionCell decision={decision} />
+							<span className="c-note">
+								{comparison && unusualOf(comparison)}
+							</span>
 						</TipRow>
 					</Fragment>
 				);
@@ -99,16 +104,22 @@ export function ComparisonsList(props: {
 	);
 }
 
-/** `+0.8`, behind ≈ where that may be nothing. */
-export const differenceOf = (step: GradeStep | undefined): string =>
-	step ? `${step.clear ? "" : "≈ "}${signedGrade(step.value)}` : "";
-/** The colour of what it found: a look and a check of the judge have none. */
+/** The colour of what it found: a pilot and a check of the judge have none. */
 export const toneOf = ({ kind, numbers }: Comparison): string =>
 	kind === "full" && numbers ? numbers.verdict.replace(" ", "-") : "look";
 
-const LEANS: Record<string, string> = {
-	"leans better": "better",
-	"leans worse": "worse",
+/** What most comparisons need not say. */
+const unusualOf = (comparison: Comparison): string => {
+	const { numbers, casesShared, failed, again } = comparison;
+	return [
+		numbers &&
+			numbers.cases < casesShared &&
+			`${numbers.cases} of ${casesShared} cases`,
+		failed.a + failed.b > 0 && `${failed.a + failed.b} failed`,
+		again && "judged again",
+	]
+		.filter(Boolean)
+		.join(", ");
 };
 
 function ComparisonCells(props: {
@@ -116,23 +127,17 @@ function ComparisonCells(props: {
 	comparison: Comparison;
 }) {
 	const { held, comparison } = props;
-	const { n, at, a, b, kind, numbers, judges, casesShared } = comparison;
+	const { n, at, a, b, kind, numbers, judges } = comparison;
 	const byHuman = isBeingJudgedByHuman(comparison);
-	const tone = numbers ? toneOf(comparison) : "running";
-	const share = numbers?.share;
-	const pairs = numbers?.pairs;
+	const agree = numbers?.ordersAgree;
 	return (
 		<>
-			<span className="c-id">
-				<i>compare:</i>
-				{n}
-			</span>
-			<RowTime at={at} />
+			<span className="c-id">{n}</span>
 			<span className="c-of">
 				<VersionNumber held={held} of={a} /> vs{" "}
 				{kind === "same" ? "itself" : <VersionNumber held={held} of={b} />}
 			</span>
-			<span className={`c-verdict ${tone}`}>
+			<span className={`c-verdict ${numbers ? toneOf(comparison) : "running"}`}>
 				{byHuman
 					? leftToJudge(comparison)
 						? `you: ${leftToJudge(comparison)} left`
@@ -140,45 +145,29 @@ function ComparisonCells(props: {
 					: !numbers
 						? "judging"
 						: kind === "same"
-							? "same pick"
+							? "self-agreement"
 							: kind === "look"
-								? `look, ${LEANS[numbers.found] ?? "even"}`
-								: numbers.verdict}
+								? `pilot, ${FINDING_WORDS[numbers.found].replace("leans ", "")}`
+								: FINDING_WORDS[numbers.found]}
 			</span>
-			<span className={`c-diff ${tone}`}>
-				{kind !== "same"
-					? differenceOf(numbers?.grades)
-					: numbers?.ordersAgree &&
-						`${sharePercent(numbers.ordersAgree.count / numbers.ordersAgree.of)}%`}
-			</span>
-			<span className="c-share">
-				{kind !== "same" && share && (
-					<>
-						{sharePercent(share.value)}%{" "}
-						<i>
-							({sharePercent(share.low)}–{sharePercent(share.high)})
-						</i>
-					</>
+			<span className="c-diff">
+				{kind !== "same" ? (
+					<Delta step={numbers?.grades} verdict={numbers?.verdict} />
+				) : (
+					agree && `${sharePercent(agree.count / agree.of)}%`
 				)}
 			</span>
-			<span className="c-pairs">
-				{pairs && `${pairs.won + pairs.lost + pairs.tied} pairs`}
-			</span>
 			<span className="c-judges">
-				{byHuman
-					? ""
-					: numbers
-						? judgesWordOf(comparison)
-						: `${judges.count}/${countOf(judges.of, "judge")}`}
-			</span>
-			<span className="c-tag">
-				{numbers && casesShared > numbers.cases
-					? `${numbers.cases}/${casesShared} cases`
-					: comparison.again
-						? "again"
-						: comparison.fresh
-							? "new answers"
-							: ""}
+				{byHuman ? (
+					""
+				) : numbers ? (
+					judgesWordOf(comparison)
+				) : (
+					<>
+						{judges.count}/{judges.of}
+						<i> since {momentOf(at).time}</i>
+					</>
+				)}
 			</span>
 		</>
 	);
@@ -194,7 +183,6 @@ function DecisionCells(props: {
 	const judged = judgedByKeyOf(held, version) ?? "";
 	return (
 		<>
-			<RowTime at={row.at} />
 			<span className="c-of">
 				<VersionNumber held={held} of={version} />
 			</span>
@@ -206,19 +194,12 @@ function DecisionCells(props: {
 }
 /** Who judged it, in a word or two; whole on the tip. */
 export const shortJudge = (judged: string): string =>
-	judged === NO_OTHER_JUDGE
-		? "no judge"
-		: judged
-				.replace(
-					/^marked by (\S+?), not through a blind file$/,
-					"not blind · $1",
-				)
-				.replace(/ judges?, blind, and human/, " + human")
-				.replace(", blind", "")
-				.replace("being judged", "judging");
+	recordedWords(judged)
+		.replace(/^marked by (\S+?), not through a blind file$/, "not blind · $1")
+		.replace(/ judges?, blind, and human/, " + human")
+		.replace(", blind", "")
+		.replace("being judged", "judging");
 
-const ASKED = { keep: "keep?", drop: "drop?", "go on": "go on?" } as const;
-const DONE = { keep: "kept", drop: "dropped", "go on": "go on" } as const;
 /** `keep? human`, `dropped agent`: what was decided, and by whom. */
 export function DecisionCell(props: { decision: VersionDecision | undefined }) {
 	const { decision } = props;
@@ -229,14 +210,19 @@ export function DecisionCell(props: { decision: VersionDecision | undefined }) {
 			className={`c-did ${waits ? "waits" : kind.replace(" ", "-")}`}
 			data-testid="decision"
 		>
-			<b>{(waits ? ASKED : DONE)[kind]}</b>{" "}
+			<b title={kind === "go on" ? SAYS.continue : undefined}>
+				{decidedWord(decision)}
+			</b>{" "}
 			<i>{waits || humanWords ? "human" : "agent"}</i>
 		</span>
 	);
 }
 
 /** The two in words, which criteria moved, and why it was decided so. */
-function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
+export function RowTip(props: {
+	held: ExperimentComparisons;
+	row: ComparisonRow;
+}) {
 	const { held, row } = props;
 	const { comparison, decision } = row;
 	const named = (key: string) => (
@@ -248,14 +234,6 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 	const numbers = comparison?.kind === "same" ? undefined : comparison?.numbers;
 	return (
 		<>
-			{comparison && numbers && (
-				<p>
-					by case {sharePercent(numbers.share.value)}% of the picks for{" "}
-					{numberOf(held, comparison.a)}, somewhere between{" "}
-					{sharePercent(numbers.share.low)} and{" "}
-					{sharePercent(numbers.share.high)}%; 50 is no difference
-				</p>
-			)}
 			{named(comparison?.a ?? decision?.version ?? "")}
 			{comparison &&
 				(comparison.kind === "same" ? (
@@ -263,8 +241,18 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 				) : (
 					named(comparison.b)
 				))}
-			{comparison && !comparison.numbers && (
-				<p className="f">{progressOf(comparison)}</p>
+			<p className="f">
+				{momentWordsOf(row.at)}
+				{comparison &&
+					`, ${comparison.numbers ? judgesOf(comparison) : progressOf(comparison)}`}
+				{comparison?.fresh && ", fresh samples"}
+			</p>
+			{numbers && (
+				<p>
+					win rate {sharePercent(numbers.share.value)}%, 95% CI{" "}
+					{sharePercent(numbers.share.low)}–{sharePercent(numbers.share.high)};{" "}
+					<Picks pairs={numbers.pairs} />
+				</p>
 			)}
 			{numbers && (
 				<p className="tip-moved">
@@ -281,7 +269,6 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 				</p>
 			)}
 			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}
-			{comparison && numbers && <p className="f">{judgesOf(comparison)}</p>}
 			{comparison && <Earlier comparison={comparison} />}
 		</>
 	);
@@ -307,9 +294,8 @@ function Unexplained(props: {
 	const cost = rows.reduce((sum, row) => sum + row.cost, 0);
 	return (
 		<p className="cp-none">
-			{countOf(tries, "try", "tries")} of these, under{" "}
-			{countOf(rows.length, "name")}, {dollarsOf(cost)}: what they were for is
-			not on record
+			{countOf(tries, "sample")} of these, under {countOf(rows.length, "name")},{" "}
+			{dollarsOf(cost)}: what they were for is not on record
 		</p>
 	);
 }
@@ -331,14 +317,12 @@ export function Tally(props: { held: ExperimentComparisons }) {
 						key={verdict}
 						className={`cp-verdict ${verdict.replace(" ", "-")}`}
 					>
-						{count} {verdict}
+						{count} {FINDING_WORDS[verdict]}
 					</span>
 				) : null;
 			})}
 			{looks > 0 && (
-				<span className="cp-verdict look">
-					{looks} {looks === 1 ? "look" : "looks"}
-				</span>
+				<span className="cp-verdict look">{countOf(looks, "pilot")}</span>
 			)}
 		</span>
 	);

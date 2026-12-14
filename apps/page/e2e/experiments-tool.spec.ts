@@ -153,7 +153,7 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 		);
 		await page.getByTestId("experiment-mandate").locator("summary").click();
 		// nothing was compared: the decisions stand alone, and the version kept is the one to beat
-		await expect(page.getByTestId("one-to-beat")).toContainText(
+		await expect(page.getByTestId("baseline")).toContainText(
 			"a shorter report",
 		);
 		const decided = page.getByTestId("comparison-row");
@@ -161,7 +161,7 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 		await expect(decided.getByTestId("decision")).toHaveText("kept human");
 		await decided.hover();
 		await expect(page.getByRole("tooltip")).toContainText("yes, keep it");
-		await page.getByRole("button", { name: "Versions 2" }).click();
+		await page.getByRole("button", { name: "Versions 1" }).click();
 		const rows = page.getByTestId("version-row");
 		await expect(rows).toHaveCount(2);
 		await expect(rows.first()).toContainText("v1");
@@ -172,8 +172,8 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 		// the peer's opinion in its own words
 		await expect(idea).toContainText("drops the date");
 		await idea.getByTestId("idea-call").locator(".cs-head").waitFor();
-		// its one reply, and the original context's on the same call
-		await expect(page.getByTestId("reply")).toHaveCount(2);
+		// its one sample, and no other version's beside it
+		await expect(page.getByTestId("reply")).toHaveCount(1);
 		// a long reply in JSON is cut and says so; a press anywhere on it shows it whole, in the page's viewer
 		const text = JSON.stringify({
 			summary: "Every fact is kept. ".repeat(40),
