@@ -127,7 +127,7 @@ export function StepsGraph(props: GraphProps) {
 					<div
 						className="cp-plots"
 						style={{
-							minWidth: marked.length * ROOM + (plots.length - 1) * GAP,
+							minWidth: marked.length * ROOM + plots.length * GAP,
 							gap: GAP,
 						}}
 					>

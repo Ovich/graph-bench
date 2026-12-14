@@ -673,6 +673,7 @@
 }
 .cp-top {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	align-content: start;
 	gap: 3px;
 	height: 239px;
@@ -866,6 +867,9 @@
 }
 .cp-plots {
 	display: flex;
+	box-sizing: border-box;
+	/* for the value of the newest */
+	padding-right: 24px;
 }
 .cp-plot {
 	flex-basis: 0;
@@ -940,12 +944,6 @@
 	margin-left: 8px;
 	font: 600 13px / 16px var(--sans);
 	white-space: nowrap;
-}
-/* at the very end there is no room after it */
-.cp-plot:last-child .cp-dot:last-child span {
-	right: 50%;
-	left: auto;
-	margin: 0 8px 0 0;
 }
 .cp-dot em {
 	transform: translateX(-50%);
@@ -1272,9 +1270,6 @@
 }
 @container list (max-width: 600px) {
 	.c-share {
-		display: none;
-	}
-	.cp-legend > :nth-child(n + 4) {
 		display: none;
 	}
 }
