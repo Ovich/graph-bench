@@ -27,10 +27,13 @@ function drawn(
 	pairs: readonly PairRecord[],
 	opened: readonly number[],
 ): HumanPicks {
-	const open = shuffled(
-		pairs.filter((pair) => pair.file !== undefined && !opened.includes(pair.n)),
-	);
+	const read = pairs.filter((pair) => pair.file !== undefined);
+	const open = shuffled(read.filter((pair) => !opened.includes(pair.n)));
+	const usual = new Set(read.map((pair) => pair.case)).size;
+	const isShort =
+		new Set(open.map((pair) => pair.case)).size < Math.min(usual, PAIRS_ASKED);
 	return {
+		...(isShort ? { unseen: open.length } : {}),
 		pairs: (groupsOf(open)[0] ?? []).slice(0, PAIRS_ASKED).map(({ n }) => ({
 			n,
 			id: randomBytes(6).toString("hex"),
@@ -75,6 +78,7 @@ export function blindJudging(
 			};
 		}),
 		left: leftIn(setup.human),
+		...(setup.human.unseen ? { unseen: setup.human.unseen } : {}),
 	};
 }
 
@@ -125,6 +129,7 @@ export function blindActed(
 			now: blindJudging(context, n) as BlindJudging,
 		};
 	return kept({
+		...human,
 		pairs: human.pairs.map((pair) => {
 			if (pair.id !== id) return pair;
 			const { why: _before, ...rest } = pair;

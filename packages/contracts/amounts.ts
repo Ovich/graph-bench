@@ -1,11 +1,10 @@
 // Dollars and shares as both sides write them (cost-cache#D18, #D32, findings#2.7).
 
-/** Dollars: below $1 three significant digits (`$0.0123`), from $1 two decimals (`$12.30`); zero is `$0.00`. */
+/** Dollars, the same on the page and in the CLI: from $1 two decimals (`$12.30`), below it two figures that count (`$0.012`). */
 export function dollarsText(dollars: number): string {
-	if (dollars === 0) return "$0.00";
-	if (dollars < 1)
-		return `$${dollars.toFixed(2 - Math.floor(Math.log10(dollars)))}`;
-	return `$${dollars.toFixed(2)}`;
+	const figures =
+		dollars > 0 && dollars < 1 ? 1 - Math.floor(Math.log10(dollars)) : 2;
+	return `$${dollars.toFixed(Math.max(2, figures))}`;
 }
 
 /** A share, 0 to 1, as a whole percent; `<1%` and `>99%` where rounding would say 0 or 100. */

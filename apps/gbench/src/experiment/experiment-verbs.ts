@@ -9,7 +9,6 @@ import {
 	type VerbAnswer,
 	waitingOf,
 } from "@graph-bench/contracts";
-import { ChatUsage } from "@graph-bench/langgraph";
 import { Cost } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
@@ -175,7 +174,11 @@ export function opened(
 							"hint: show the human this mandate; once they agree: gbench experiment --agreed '<their words>'",
 						]),
 			].join("\n"),
-			[...trialLines(context, mandate), WAIT_LINE],
+			[
+				gbenchLine("experiment", "--agreed", "<their words>"),
+				...trialLines(context, mandate),
+				WAIT_LINE,
+			],
 		),
 		acted: true,
 	};
@@ -352,8 +355,7 @@ export function pricedAs(
 			`$${dear} in and $${cheap} out: output costs more than input as a rule, turned round?`,
 			[lineOf(`${cheap}/${dear}`), lineOf(`${dear}in/${cheap}out`)],
 		);
-	const { project, tries, labs } = context.records;
-	const given = Cost.give(project.folder, model, {
+	const given = Cost.give(context.records.project.folder, model, {
 		input: dear,
 		output: cheap,
 	});
@@ -362,18 +364,7 @@ export function pricedAs(
 			"gbench show '@exp'",
 		]);
 	// what was answered before the price came was paid too
-	const counted = tries.unpriced().flatMap(({ lab, usage, ...each }) => {
-		const { cost } = Cost.ofUsage(
-			context,
-			Cost.modelOf(each),
-			ChatUsage.ofProvider(usage),
-		);
-		const held = labs.get(lab);
-		if (cost === null || !held) return [];
-		tries.update(each, { cost });
-		labs.update(lab, { spent: held.spent + cost });
-		return [cost];
-	});
+	const counted = Cost.countOlder(context);
 	return experimentAnswer(
 		context,
 		context.records.experiments.current()?.id,

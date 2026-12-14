@@ -200,7 +200,7 @@ test("the lines print the parts as the plan shows them, and none for a run with 
 		output: 0.000012,
 	};
 	expect(dollarsByKindText(dollars)).toBe(
-		"cache read $0.00 · cache written $0.00185 · input, not cached $0.00000880 · output $0.0000120",
+		"cache read $0.00 · cache written $0.0019 · input, not cached $0.0000088 · output $0.000012",
 	);
 	const context = { records: { project: { name: "p" } } } as CostContext;
 	const run = { graphId: "g", name: "r" } as RunRow;

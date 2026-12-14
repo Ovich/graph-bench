@@ -90,7 +90,7 @@ function waitingReason(
 /** How each stop due is settled, once each: a verdict by the human's decision, an `ask` by their answer, the rest by a question. */
 export function settleHints(facts: StopFacts): string[] {
 	const hints = facts.waiting.map((verdict) =>
-		verdict.kind === "ask" ? ANSWER_HINT : decideHint(verdict.variant),
+		verdict.kind === "ask" ? ANSWER_HINT : decideHint(`v:${verdict.variant}`),
 	);
 	const others = dueStops(facts).length > facts.waiting.length;
 	return [...new Set([...hints, ...(others ? [ASK_HINT] : [])])];

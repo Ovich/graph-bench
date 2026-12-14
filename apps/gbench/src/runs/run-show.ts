@@ -573,6 +573,7 @@ function experimentFormAnswer(
 			typed,
 			reader,
 			reader ? [] : Compare.lines(context, typed),
+			flags.all === true,
 		);
 	if (flags.brief && /^v:[^/]+$/.test(typed))
 		return Experiment.brief(
@@ -1105,6 +1106,9 @@ const cappedShow: VerbHandler = async (context, request) => {
 		return Lab.showTag(context, typed.slice("tag:".length), {
 			maxTokens,
 			...(typeof out === "string" ? { out } : {}),
+			...(typeof request.flags.version === "string"
+				? { version: request.flags.version }
+				: {}),
 		});
 	const clientAnswer = typed
 		? clientFormAnswer(folderRunsOf(context), context, typed, request.flags)

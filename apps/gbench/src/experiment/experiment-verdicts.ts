@@ -343,16 +343,21 @@ function filedAnswer(
 					: "proposed, waiting for the human's decision";
 	const lines =
 		options.by === undefined
-			? [`v:${variant} ${typedKind(kind)}: ${what}  ${said}${covers}${rests}`]
+			? [
+					`${version?.label ?? `v:${variant}`} ${typedKind(kind)}: ${what}  ${said}${covers}${rests}`,
+				]
 			: [
-					`v:${variant} ${typedKind(kind)} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
+					`${version?.label ?? `v:${variant}`} ${typedKind(kind)} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
 					"the verdicts on it, now that you filed:",
 					...verdictLines(
 						context,
 						currentVerdicts(verdictsOnIdea(context, variant)),
 					),
 				];
-	const hint = kind === "ask" ? ANSWER_HINT : decideHint(variant);
+	const hint =
+		kind === "ask"
+			? ANSWER_HINT
+			: decideHint(version?.address ?? `v:${variant}`);
 	const kept =
 		kind === "keep" && options.by === undefined && version
 			? afterKeep(context, experiment, version)

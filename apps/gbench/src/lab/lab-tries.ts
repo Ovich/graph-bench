@@ -83,7 +83,10 @@ function recorded(
 ): TryOutcome {
 	const usage = ChatUsage.ofProvider(answer.usage);
 	const answered = answer.status === 200 && !answer.error;
-	const known = answered ? costOf(usage) : null;
+	// a price that came while it was out is the only one it has
+	const known = answered
+		? (costOf(usage) ?? Cost.ofUsage(context, request.model, usage).cost)
+		: null;
 	// billed, and what it cost not said: the estimate it was sent with stands
 	const estimated =
 		known === null && !wasNeverBilled(answer) && estimate !== null;

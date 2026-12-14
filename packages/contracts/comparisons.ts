@@ -270,6 +270,8 @@ export interface ExperimentVersion {
 	/** Answered tries, and how many of them a judge has read. */
 	answers: number;
 	answersJudged: number;
+	/** Dollars its answers cost; null while one has no price. */
+	cost: number | null;
 	/** Tries a script passed, per check. */
 	checks: ({ name: string; by: string } & Count)[];
 	opinions: VersionOpinion[];
@@ -415,6 +417,8 @@ export interface BlindReply {
 export interface BlindJudging {
 	pairs: BlindPair[];
 	left: number;
+	/** Pairs they had not seen, only when that is why fewer are asked than usual. */
+	unseen?: number;
 }
 
 /**

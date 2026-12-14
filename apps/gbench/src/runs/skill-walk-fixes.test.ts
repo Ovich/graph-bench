@@ -253,7 +253,12 @@ test("a proposed rubric is tried on a baseline before the wait; a plain good onl
 	const b = bench();
 	await b.lab("a");
 	const proposed = await b.open("at-end", { good: RUBRIC }, false);
-	expect(proposed.next).toEqual(["gbench resend a", "gbench wait '@exp'"]);
+	// the yes is what it needs first
+	expect(proposed.next).toEqual([
+		"gbench experiment --agreed '<their words>'",
+		"gbench resend a",
+		"gbench wait '@exp'",
+	]);
 	b.records.variants.add({ name: "a", lab: "a", snapshot: "s", changes: [] });
 	b.records.tries.add({
 		variant: "a",
@@ -264,10 +269,15 @@ test("a proposed rubric is tried on a baseline before the wait; a plain good onl
 		sentMs: 1,
 	});
 	const again = await b.open("at-end", { good: RUBRIC }, false);
-	expect(again.next).toEqual(["gbench show v:a --blind", "gbench wait '@exp'"]);
+	expect(again.next).toEqual([
+		"gbench experiment --agreed '<their words>'",
+		"gbench show v:a --blind",
+		"gbench wait '@exp'",
+	]);
 	const plain = bench();
 	await plain.lab("a");
 	expect((await plain.open("at-end", {}, false)).next).toEqual([
+		"gbench experiment --agreed '<their words>'",
 		"gbench wait '@exp'",
 	]);
 });

@@ -1,8 +1,11 @@
 // `resend --tag --missing` (the tag-unit spec): a batch started, waited for and finished by one line, no try paid twice,
 // none lost, no loop. The API's count of requests is the judge.
+
+import { Database } from "bun:sqlite";
 import { afterEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Cost } from "../cost";
 import { labVerb } from "../lab";
 import {
 	answered,
@@ -519,7 +522,7 @@ test("a price given later counts what was answered before it; until then every s
 		10,
 	);
 	expect((await bench.show("lab:c0x")).text).toContain(
-		"spent $0.000105 on the lab",
+		"spent $0.00010 on the lab",
 	);
 	const path = join(
 		bench.context.records.project.folder,
@@ -570,3 +573,57 @@ test("--price: not over a shipped one, not turned round unsaid; a row by hand ne
 		"claude-x needs input, output, cache_read, write_5m, write_1h, each a number above 0",
 	);
 });
+
+test("answers that an older bench could not price are counted when the bench opens them, once", async () => {
+	const bench = made({ model: "claude-opus-4-8" });
+	await withLabs(bench, labNames(3));
+	await bench.experiment(2);
+	await bench.resend({ tag: "t", n: "1" });
+	const { records } = bench.context;
+	const spent = records.experiments.spendOf(1);
+	expect(spent).toBeGreaterThan(0);
+	// as 0.1.12 left them, its table without the model
+	unpricedAll(bench);
+	expect(records.experiments.spendOf(1)).toBe(0);
+	expect(Cost.countOlder(bench.context as never)).toHaveLength(3);
+	expect(records.experiments.spendOf(1)).toBeCloseTo(spent, 10);
+	expect(Cost.countOlder(bench.context as never)).toEqual([]);
+});
+
+test("a price that comes while its tries are out counts them as they land; a price changed is shown beside the spend", async () => {
+	const bench = made({ model: "claude-nobody-knows" });
+	await withLabs(bench, labNames(2));
+	const hold = gate();
+	bench.reply(async () => {
+		await hold.opened;
+		return answered();
+	});
+	const sending = bench.resend({ tag: "t", n: "1" });
+	await until(() => bench.total() === 2);
+	await bench.experiment(2);
+	await priced(bench, "claude-nobody-knows=3/15");
+	hold.open();
+	await sending;
+	expect(bench.context.records.labs.get("c0x")?.spent).toBeCloseTo(
+		0.000105,
+		10,
+	);
+	await priced(bench, "claude-nobody-knows=4/20");
+	expect((await bench.show("exp:1")).text).toContain(
+		"claude-nobody-knows at 4/20 as given",
+	);
+});
+
+/** Every answer's cost taken away, as a bench without the model's price wrote it. */
+function unpricedAll(bench: TagBench): void {
+	const path = join(bench.context.records.project.folder, "..");
+	for (const file of new Bun.Glob("**/*.sqlite").scanSync({
+		cwd: path,
+		dot: true,
+		absolute: true,
+	})) {
+		const database = new Database(file);
+		database.run("UPDATE tries SET cost = NULL WHERE status = 'answered'");
+		database.close();
+	}
+}

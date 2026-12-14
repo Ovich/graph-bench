@@ -468,10 +468,14 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 			"brief",
 			latest
 				? `app project: latest run ${latest.graphId}/${latest.name}`
-				: "app project: no run yet",
+				: "app project: no run yet; capture its calls, or bring recorded requests in from a folder",
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
-				: ["gbench capture on", CONNECT_GUIDE_URL],
+				: [
+						"gbench capture on",
+						gbenchLine("lab", "--from-request", "<folder>", "--tag", "<tag>"),
+						CONNECT_GUIDE_URL,
+					],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },
 		);

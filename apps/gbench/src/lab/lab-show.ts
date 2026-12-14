@@ -120,7 +120,7 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 	const hint = fillHint(readFiles(lab.folder, index).files);
 	const lines = [
 		`lab:${lab.name}  from ${sourceText(lab)}`,
-		`match: ${match ? matchWordsOf(match) : "not sent yet"}`,
+		`match: ${match ? matchWordsOf(match) : variants.length ? "none, its answers are compared with no recorded one" : "not sent yet"}`,
 		budgetText(context, lab),
 		...(lab.error ? [`the call failed: ${lab.error}`] : []),
 		...(index.note ? [index.note] : []),
@@ -333,6 +333,10 @@ function labDiff(context: LabContext, lab: LabRecord): VerbAnswer {
 	const index = readIndex(lab.folder);
 	const parent = readBody(lab.folder, index.base);
 	const { files, ignored } = readFiles(lab.folder, index);
+	const held = index.base && context.records.variants.get(index.base);
+	// nothing edited since: the change is the one that variant came with
+	if (held && !fileChangesOf(parent?.files ?? {}, files).length)
+		return variantDiff(context, held);
 	return diffShown(
 		context,
 		`lab:${lab.name}`,

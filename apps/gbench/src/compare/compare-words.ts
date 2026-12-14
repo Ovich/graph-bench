@@ -51,11 +51,21 @@ function foundWords({ kind, numbers, casesShared }: Comparison): string {
 		: `${found}${numbers.openFor ? `, for ${OPEN_FOR[numbers.openFor]}` : ""}`;
 }
 
+const EARLIER: Record<string, string> = {
+	"not certain": " could not tell",
+	"leans better": ", a look, leaned better",
+	"leans worse": ", a look, leaned worse",
+	"leans neither way": ", a look, leaned neither way",
+};
+
 /** The comparisons of the same two before it: a verdict found at the third try says less. */
-const repeatLines = ({ earlier = [] }: Comparison): string[] =>
+const repeatLines = (
+	{ earlier = [] }: Comparison,
+	names: { a: string },
+): string[] =>
 	earlier.length
 		? [
-				`comparison ${earlier.length + 1} of these two: ${earlier.map(({ n, found }) => `compare:${n} ${found.startsWith("leans") ? `${found}, a look` : `was ${found}`}`).join(", ")}`,
+				`comparison ${earlier.length + 1} of these two: ${earlier.map(({ n, found }) => `compare:${n}${EARLIER[found] ?? ` said ${names.a.split(" ")[0]} is ${found}`}`).join("; ")}`,
 			]
 		: [];
 
@@ -139,7 +149,7 @@ function noteLines(
 			(verdict === "worse" && grades.value > 0));
 	return [
 		...humanLines(said, names),
-		...repeatLines(said),
+		...repeatLines(said, names),
 		...(isSplit
 			? ["the picks and the grades say opposite things: read the lost pairs"]
 			: []),
@@ -248,18 +258,21 @@ function nextOf(
 		gbenchLine("decide", version.address, kind, "<reason>");
 	const { verdict, share } = said.numbers;
 	if (said.kind === "look") {
-		const full = [
-			...(record.setup.isThin
-				? Experiment.draws(
+		const decisions =
+			share.value > 0.5
+				? [decide("go-on"), decide("drop")]
+				: [decide("drop"), decide("go-on")];
+		// the whole comparison is for a keep; asked for with too few answers, what it lacks
+		return record.setup.isThin
+			? [
+					...Experiment.draws(
 						context,
 						[record.b, record.a].flatMap((key) => versions.get(key) ?? []),
-					).map(({ line }) => line)
-				: []),
-			gbenchLine("compare", version.address),
-		];
-		return share.value > 0.5
-			? [...full, decide("go-on")]
-			: [...full, decide("drop"), decide("go-on")];
+					).map(({ line }) => `${line} --missing`),
+					gbenchLine("compare", version.address),
+					...decisions,
+				]
+			: decisions;
 	}
 	if (said.fromStart && experiment) {
 		const { next } = Experiment.afterKeep(context, experiment, version);

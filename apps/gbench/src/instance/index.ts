@@ -11,6 +11,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { Cost } from "../cost";
 import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
@@ -505,6 +506,8 @@ export function serveInstance(canonical: string): void {
 	// the blocks upgrade cleared the rows (recording-storage#1241): their capture files and lab folders go with them
 	if (verbContext.records.clearedBeforeBlocks)
 		removeRecordedFiles(verbContext.records);
+	// a model priced since: what its answers cost is in no spend yet
+	Cost.countOlder(verbContext);
 	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
 	const app = Project.find(canonical) === null;
 	const captureIntake = Calls.captured.startIntake(verbContext.records, {

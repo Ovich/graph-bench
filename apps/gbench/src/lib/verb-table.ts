@@ -237,6 +237,7 @@ const verbTable: VerbEntry[] = [
 			max: "text",
 			"up-to": "switch",
 			check: "switch",
+			version: "text",
 			out: "text",
 			find: "text",
 			diff: "switch",

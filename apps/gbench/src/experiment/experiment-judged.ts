@@ -165,7 +165,10 @@ export function judgmentsOf(
 		(variant) => records.tries.answeredOf(variant.name).count === 0,
 	);
 	return [
-		...(full ? [full] : []),
+		// a judge's newest reading first, a look too: a keep passes over it
+		...[full, look]
+			.flatMap((each) => each ?? [])
+			.sort((one, other) => other.n - one.n),
 		...pickedOf(context, experiment, version).slice(-1),
 		...countsOf(context, experiment, version).map(({ name, count, of }) => ({
 			on: "script" as const,
@@ -173,7 +176,6 @@ export function judgmentsOf(
 			count,
 			of,
 		})),
-		...(look ? [look] : []),
 		...[...new Set(peers)].map((by) => ({ on: "peer" as const, by })),
 		...(isSilent ? [{ on: "no answer" as const }] : []),
 	];

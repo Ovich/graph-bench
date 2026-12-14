@@ -1,7 +1,7 @@
 // cost (cost-cache plan §3 cost): the price table and each call's, node's and run's cost, computed when read from
 // the records and the table (D19). Imports neither cache/ nor runs/, discovery/, instance/.
 import type { CallCost, RunCost, VerbAnswer } from "@graph-bench/contracts";
-import type { Usage } from "@graph-bench/langgraph";
+import { ChatUsage, type Usage } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import type { CallRecord, RunRow } from "../records";
 import {
@@ -91,7 +91,35 @@ function pricesLine(folder: string): string {
 	return `${shipped}, ${read.project.models.length} models from ${PROJECT_PRICES_FILE}`;
 }
 
+/** Answers whose model had no price when they came, priced by the table as it is now; what each one adds. */
+function countOlder(context: CostContext): number[] {
+	const { tries, labs } = context.records;
+	return tries.unpriced().flatMap(({ lab, usage, ...each }) => {
+		const { cost } = ofUsage(
+			context,
+			pricedModelOf(each),
+			ChatUsage.ofProvider(usage),
+		);
+		const held = labs.get(lab);
+		if (cost === null || !held) return [];
+		tries.update(each, { cost });
+		labs.update(lab, { spent: held.spent + cost });
+		return [cost];
+	});
+}
+
 export const Cost = {
+	countOlder,
+	/** The prices this project gave, as they were typed: `claude-x at 3/15`. */
+	given: (context: CostContext): string[] => {
+		const { project, models } = table(context);
+		return project && "models" in project
+			? project.models.map(
+					(model) =>
+						`${model} at ${models[model]?.input}/${models[model]?.output}`,
+				)
+			: [];
+	},
 	ofCall,
 	ofUsage,
 	ofRun,

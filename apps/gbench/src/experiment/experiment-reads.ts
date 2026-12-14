@@ -122,6 +122,8 @@ export function shownExperiment(
 	reader: string | undefined,
 	/** What `compare/` says of its versions; a peer reads none. */
 	versions: string[] = [],
+	/** `--all`: every mark too, though versions say how each was judged. */
+	isWhole = false,
 ): VerbAnswer {
 	const experiment = addressed(context, ref);
 	if (!experiment)
@@ -166,6 +168,7 @@ export function shownExperiment(
 				);
 	});
 	const grades = gradesByVariantOf(context, experiment);
+	const hasMarks = isWhole || versions.length === 0;
 	const roundLines = rounds.flatMap((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
 		const blind = hidden.has(round.variant);
@@ -184,7 +187,7 @@ export function shownExperiment(
 					]
 				: []),
 			// exp-reading-3#1253: the round's try grades; a --by reader sees none
-			...(reader === undefined
+			...(reader === undefined && hasMarks
 				? roundGradesOf(experiment, round, grades).map(
 						(count) => `    ${roundGradeLine(count)}`,
 					)
@@ -215,9 +218,14 @@ export function shownExperiment(
 			[
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
-				...mandateLines(experiment.mandate),
 				...versions,
-				...ideaLines(detail, ideas, originals),
+				...mandateLines(experiment.mandate),
+				...ideaLines(detail, ideas, originals, hasMarks),
+				...(hasMarks
+					? []
+					: [
+							`marks of each case: gbench show ${ref === "@exp" ? "'@exp'" : ref} --all`,
+						]),
 				`rounds:${rounds.length ? "" : " none yet"}`,
 				...roundLines,
 				`verdicts:${shownVerdicts.length ? "" : " none yet"}`,
@@ -229,7 +237,9 @@ export function shownExperiment(
 				...missing,
 				...(rounds.length
 					? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
-					: ["gbench resend --help"]),
+					: experiment.state === "proposed"
+						? [gbenchLine("experiment", "--agreed", "<their words>")]
+						: ["gbench resend --help"]),
 			],
 			EXIT.done,
 			{ ...detail, ideas, originals },
@@ -427,6 +437,12 @@ function summaryOf(
 	const waits = ideas.groups.flatMap(
 		(group) => waitingOf(group, ideas.facts)?.verdict.kind ?? [],
 	);
+	const now = context.records.comparisons.judgedNow();
+	const isJudging =
+		now.length > 0 &&
+		context.records.comparisons
+			.of(experiment.id)
+			.some((each) => now.includes(each.id));
 	const spentHere = context.records.experiments.spendOf(experiment.id);
 	return {
 		id: experimentAddress(experiment.id),
@@ -440,10 +456,14 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
-		...(waits.length ||
-		(isKeepInDoubt(context, experiment) &&
-			!context.records.comparisons.judgedNow().length)
-			? { waitsForHuman: waits.includes("ask") ? "question" : "decision" }
+		...(waits.length || isJudging || isKeepInDoubt(context, experiment)
+			? {
+					waitsForHuman: waits.includes("ask")
+						? "question"
+						: isJudging
+							? "judging"
+							: "decision",
+				}
 			: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],
 	};
