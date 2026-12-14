@@ -81,12 +81,18 @@ export interface Rubric {
 	at: string;
 }
 
-/** What a decision rests on; `recorded`, one filed before comparisons, with what is known of its judgment. */
-export type DecisionBasis =
+/** Someone else's judgment of a version, never its author's: what a decision can rest on. */
+export type VersionJudgment =
 	| { on: "comparison"; n: number; look?: true }
 	| { on: "script"; check: string }
+	| { on: "peer"; by: string }
 	| { on: "person" }
-	| { on: "reading" }
+	/** It never answered: its failed sends are the evidence, for a drop alone. */
+	| { on: "no answer" };
+
+/** What a decision rests on; `recorded`: filed before that was asked, with what is known of who marked the version. */
+export type DecisionBasis =
+	| VersionJudgment
 	| { on: "recorded"; judged: string };
 
 export interface VersionDecision {
@@ -132,6 +138,8 @@ export interface ExperimentVersion {
 	/** Tries a script passed, per check. */
 	checks: ({ name: string; by: string } & Count)[];
 	opinions: VersionOpinion[];
+	/** The strongest judgment it has from another than its author: a comparison, a script, a look, a peer. Absent: not judged yet. */
+	judged?: VersionJudgment;
 	/** A comparison's number: its newest finished one as `a`, a `same` and a `fromStart` left out. */
 	comparison?: number;
 }
