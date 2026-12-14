@@ -88,7 +88,11 @@ const OPEN_FOR = {
 	"failed sends": "too many sends failed on one side",
 } as const;
 
-function Picks(props: { comparison: Comparison; numbers: ComparisonNumbers }) {
+/** What the picks came to, as a sentence. */
+export function Picks(props: {
+	comparison: Comparison;
+	numbers: ComparisonNumbers;
+}) {
 	const { kind, judges } = props.comparison;
 	const { verdict, found, openFor, pairs } = props.numbers;
 	const who = judges.of === 1 ? "One judge" : "The judges";

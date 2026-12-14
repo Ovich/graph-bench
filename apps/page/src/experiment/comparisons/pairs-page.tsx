@@ -8,14 +8,14 @@ import type {
 	PairResult,
 } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
-import { percentOf } from "../../lib/amount-words";
 import { isTextField } from "../../lib/text-field";
 import { sawPair } from "./blind-judging";
 import { CaseAsked } from "./case-asked";
 import { A_PAIR, VerdictWord } from "./comparison-words";
-import { nameOf } from "./comparisons-reading";
 import { JudgingWarning } from "./judging-warning";
 import { PairJudgment, PairReplies, RESULTS } from "./pair";
+import { VersionName } from "./version-name";
+import { Picks } from "./what-it-found";
 
 const HUMAN_DIFFERS = "human differs";
 /** How the judges' pick ended, or where the human picked otherwise. */
@@ -77,14 +77,14 @@ export function PairsPage(props: {
 					← back
 				</button>
 				<h2>
-					{nameOf(held, comparison.a)} <small>against</small>{" "}
-					{nameOf(held, comparison.b)}
+					<VersionName held={held} of={comparison.a} /> <small>against</small>{" "}
+					<VersionName held={held} of={comparison.b} />
 					<br />
 					<small>{A_PAIR}</small>
 				</h2>
 				<VerdictWord comparison={comparison} />
 				{comparison.numbers && (
-					<span>{percentOf(comparison.numbers.share.value)} of the picks</span>
+					<Picks comparison={comparison} numbers={comparison.numbers} />
 				)}
 				{comparison.human?.found && (
 					<span data-testid="human-said">
