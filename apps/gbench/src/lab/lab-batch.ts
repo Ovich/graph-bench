@@ -680,7 +680,8 @@ export async function finishedTagged(
 		});
 	const isInFlight = () =>
 		labs.some((lab) => roomOf(records).inFlight(currentVariantOf(lab)) > 0);
-	if (dry) return drySaid(context, tag, lacking(), { ...options, n, missing: true });
+	if (dry)
+		return drySaid(context, tag, lacking(), { ...options, n, missing: true });
 	kept.delete(tag);
 	let agreed: Agreed | undefined;
 	let own: Batch | undefined;
