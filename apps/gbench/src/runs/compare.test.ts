@@ -63,7 +63,7 @@ test("one line: it writes the files, waits for the judges, then gives the verdic
 	expect(done.exit).toBe(EXIT.done);
 	expect(done.data).not.toHaveProperty("lastPickAt");
 	expect(done.text).toContain(
-		'compare:1  v1 "shorter" against the one to beat, the original: better',
+		'compare:1  v1 "shorter" against the baseline, the original: better',
 	);
 	expect(done.next).toEqual(["gbench decide v1 keep '<reason>'"]);
 	expect(numbersIn(done)).toMatchObject({
@@ -303,7 +303,7 @@ test("refused, each with the line that helps", async () => {
 	expect(await refusal(["v:nobody"])).toContain(
 		"v:nobody is no version of exp:1",
 	);
-	expect(await refusal(["original"])).toContain("is the one to beat itself");
+	expect(await refusal(["original"])).toContain("is the baseline itself");
 	await send("shorter", "1");
 	expect(await refusal(["v:c0x-2"], { pairs: "0" })).toContain(
 		"--pairs takes 1 to 10",

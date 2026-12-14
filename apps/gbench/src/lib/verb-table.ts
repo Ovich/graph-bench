@@ -340,7 +340,7 @@ const verbTable: VerbEntry[] = [
 			"  --rubric <file|-> --why '<why>'   a change you propose; nothing changes before their yes; --rubric keep --agreed '<their words>' is their no",
 			"  --price <model>=<input>/<output>   a model's price in dollars a million tokens, when a send is refused for lack of one; kept for this project",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
-			"  --against v12|v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
+			"  --baseline v12|v:<variant>|original   what the next versions are compared with; a confirmed keep sets it too",
 			"  --continue   lift the human's pause   --list   every experiment   --end   close it with its summary",
 		].join("\n"),
 		flags: {
@@ -352,6 +352,8 @@ const verbTable: VerbEntry[] = [
 			answer: "text",
 			flag: "text",
 			why: "text",
+			baseline: "text",
+			// its name before 2026-12-15
 			against: "text",
 			continue: "switch",
 			list: "switch",
@@ -363,7 +365,7 @@ const verbTable: VerbEntry[] = [
 		verb: "compare",
 		exits: [EXIT.done, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench compare <a> [<b>]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the one to beat; <a> <a>, the judge against itself",
+			"gbench compare <a> [<b>]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the baseline; <a> <a>, the judge against itself",
 			"  a version is typed by its number, v12, by any of its requests, v:<variant>, or original",
 			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
 			"  --pairs <1-10>   pairs of answers a case, default 3; 1 is a look: one judge, enough for go-on or drop, never better or worse; so is any where most cases have one answer",

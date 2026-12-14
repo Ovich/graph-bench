@@ -26,7 +26,7 @@ const stamp = (bench: TagBench) =>
 
 test("the experiment's one read: versions, the reference, comparisons with their numbers, decisions and what they rest on", async () => {
 	const { bench, send } = await made(6, { n: "2" });
-	// the original alone is one to beat already
+	// the original alone is a baseline already
 	const alone = stamp(bench);
 	expect(alone).toBeString();
 	await send("shorter", "2");
@@ -199,7 +199,7 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 	expect(experiment.text).toContain(
 		[
 			"versions: 2, 2 judged or decided on",
-			"  the one to beat: the original  16 of 16 answers judged  $0.000056",
+			"  baseline: the original  16 of 16 answers judged  $0.000056",
 			'  v1 "shorter"  +1.8 better  keep, to confirm: it says less (compare:1 against the original, better)  16 of 16 answers judged  $0.000056',
 		].join("\n"),
 	);

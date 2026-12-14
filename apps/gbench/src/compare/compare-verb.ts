@@ -218,7 +218,7 @@ function askedOf(
 	if (!typedB && !open && a.key === b.key)
 		return refused(
 			context,
-			`${a.label} is the one to beat itself: name what to compare it with`,
+			`${a.label} is the baseline itself: name what to compare it with`,
 			a.key === ORIGINAL
 				? [HELP]
 				: [gbenchLine("compare", a.address, ORIGINAL)],

@@ -215,7 +215,7 @@ function lackingFor(
 	};
 }
 
-/** The version kept last, held or still the human's to confirm, whatever was named the one to beat since. */
+/** The version kept last, held or still the human's to confirm, whatever was named the baseline since. */
 const lastKept = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,

@@ -203,7 +203,7 @@ export function comparisonAnswer(
 	const against =
 		said.kind === "same"
 			? ""
-			: ` against ${isReference ? "the one to beat, " : ""}${b.label}`;
+			: ` against ${isReference ? "the baseline, " : ""}${b.label}`;
 	return {
 		...answerOf(
 			context,

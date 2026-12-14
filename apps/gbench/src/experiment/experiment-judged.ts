@@ -109,7 +109,7 @@ const pickedOf = (
 			return [{ on: "human" as const, picks }];
 		});
 
-/** The newest full one with what a version is measured from, whatever was named the one to beat. */
+/** The newest full one with what a version is measured from, whatever was named the baseline. */
 const fromStartOf = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
@@ -134,7 +134,7 @@ export function besideKeep(
 	return said.some(({ n }) => n === full?.n) ? undefined : full;
 }
 
-/** What a keep is measured by: the one to beat; for that one itself, what it is measured from. */
+/** What a keep is measured by: the baseline; for that one itself, what it is measured from. */
 const rivalOf = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
@@ -247,7 +247,7 @@ export function evidenceFor(
 	const ground = held.filter(
 		(each) => !isKeep || each.on !== "comparison" || each.against === rival,
 	);
-	// the one to beat is the agent's to name, the start is not: a loss to either is the human's to overrule
+	// the baseline is the agent's to name, the start is not: a loss to either is the human's to overrule
 	const start = version && fromStartOf(context, experiment, version);
 	const lost = [...ground, ...(start ? [start] : [])].find(
 		(each) =>
@@ -287,10 +287,10 @@ export function evidenceFor(
 	const why = on
 		? `nothing to rest on by --on ${on}`
 		: ground.length < held.length
-			? `it was compared, but not with the one to beat, ${versionWords(rival)}`
+			? `it was compared, but not with the baseline, ${versionWords(rival)}`
 			: `no one but its author has judged it${known === NO_OTHER_JUDGE ? "" : ` (${known}: no pick between two versions)`}`;
 	return {
-		refused: `${why}: ${isKeep ? "a keep rests on a full comparison with the one to beat, a script's count or the human" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the human`}`,
+		refused: `${why}: ${isKeep ? "a keep rests on a full comparison with the baseline, a script's count or the human" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the human`}`,
 		// good in one sentence is nothing a judge can grade by: the rubric comes first
 		next: [
 			criteriaOf(experiment.mandate).length

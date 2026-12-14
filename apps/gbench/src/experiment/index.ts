@@ -109,7 +109,7 @@ export const experimentVerb: VerbHandler<Records> = async (
 	if (flags.list) return listed(context);
 	if (flags.end) return ended(context);
 	if (flags.continue) return continued(context, "agent");
-	const against = text(flags.against);
+	const against = text(flags.baseline) ?? text(flags.against);
 	if (against !== undefined) return setAgainst(context, against);
 	const flag = text(flags.flag);
 	if (flag !== undefined) return flagged(context, flag, text(flags.why));
