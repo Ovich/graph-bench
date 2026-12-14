@@ -275,6 +275,18 @@ export interface ExperimentVersion {
 	comparison?: number;
 }
 
+/**
+ * The human's own judgment of a comparison, beside the judges' and in none of their numbers. While it goes on, from their
+ * first pick to their end, no answer to the page has the comparison's `numbers`, its pairs, its words in Activity or a
+ * decision on it.
+ */
+export interface HumanJudging {
+	/** Pairs they picked, of those drawn for them. */
+	judged: Count;
+	/** Once they finished: their picks, and how often they picked as the judges did. */
+	found?: { a: number; b: number; ties: number; asJudges: Count; at: string };
+}
+
 /** One comparison, finished or not. Its address is `compare:<n>`, a pair's `compare:<n>/<pair>`. */
 export interface Comparison {
 	n: number;
@@ -305,7 +317,8 @@ export interface Comparison {
 	failed: Record<Side, number>;
 	/** Messages that differ between the versions and were kept from the judges, over the cases. */
 	messagesLeftOut: number;
-	/** Absent while judges are out. */
+	human?: HumanJudging;
+	/** Absent while judges are out, and while the human judges. */
 	numbers?: ComparisonNumbers;
 	/** The newest same against same of the same rubric: how the judge agreed with itself. */
 	againstItself?: { n: number } & Count;
@@ -338,7 +351,14 @@ export type PairResult = "won" | "lost" | "tied" | "no pick";
 export interface ComparedReply {
 	/** Its try, `v:<variant>/t:<n>`. */
 	address: string;
+	/** Its number within its version, in the order they were sent: "v9 call 4". A purge takes an experiment whole, so it stays. */
+	call: number;
+	sentAt: string;
+	/** A comparison before this one has read it. */
+	reused?: true;
 	text: string;
+	/** The agent's, for the human: the judges never saw it. There on both replies of a pair or on neither. */
+	translation?: string;
 	/** As the API gave it, when `--replies` gave the text. */
 	raw?: string;
 	words: number;
@@ -361,6 +381,8 @@ export interface ComparedPair {
 	first: Side;
 	/** The judge's one sentence; a tie no judge read says so itself. */
 	why?: string;
+	/** The human's pick, once they finished. */
+	human?: { result: Exclude<PairResult, "no pick">; why?: string };
 	a: ComparedReply;
 	b: ComparedReply;
 }
@@ -370,6 +392,37 @@ export interface CaseFacts {
 	messages: { role: string; text: string }[];
 	source?: string;
 }
+
+/** A pair as the human judges it: two replies and what they answer. Nothing in it names a side, a version, a length or a time. */
+export interface BlindPair {
+	id: string;
+	facts: CaseFacts;
+	replies: readonly [BlindReply, BlindReply];
+	/** Their pick so far; it can change until they finish. */
+	better?: "1" | "2" | "tie";
+	why?: string;
+}
+export interface BlindReply {
+	text: string;
+	translation?: string;
+}
+
+/** `GET /api/comparisons/:n/picks`: what the human judges now; 404 when they do not. */
+export interface BlindJudging {
+	pairs: BlindPair[];
+	left: number;
+}
+
+/**
+ * `POST /api/comparisons/:n/picks`, the page's one write here; 409 and `{refused}` when it cannot be. `start` draws the pairs, those already `opened` left out,
+ * and answers `BlindJudging`; a pick is saved at once and answers how many are `left`; `finish` keeps them; `giveUp` drops
+ * them, and all shows again.
+ */
+export type BlindAct =
+	| { act: "start"; opened: number[] }
+	| { act: "pick"; id: string; better: "1" | "2" | "tie"; why?: string }
+	| { act: "finish" }
+	| { act: "giveUp" };
 
 /** `GET /api/comparisons/:n`; `pairs` and `facts` are empty while judges are out, for a pair names its sides. */
 export interface ComparisonDetail extends Comparison {

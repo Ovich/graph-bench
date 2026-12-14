@@ -266,6 +266,15 @@ export function labReadsOf(database: Database) {
 					)
 					.all(variant)
 					.map(tryOf),
+			/** Variants' tries with when each was sent, in that order; no reply. */
+			sentOf: (
+				variants: string[],
+			): { variant: string; n: number; sentMs: number }[] =>
+				database
+					.query<{ variant: string; n: number; sentMs: number }, [string]>(
+						"SELECT variant, n, sent_ms AS sentMs FROM tries WHERE kind = 'try' AND variant IN (SELECT value FROM json_each(?)) ORDER BY sent_ms, variant, n",
+					)
+					.all(JSON.stringify(variants)),
 			/** The variant's answered tries, in all its rounds, and when the newest answer came (epoch ms). */
 			answeredOf: (variant: string): { count: number; newestMs?: number } => {
 				const row = database

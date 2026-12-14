@@ -166,7 +166,7 @@ const PAIRS_MOST = 24;
 /** About 40,000 tokens: two reads of the judge's file. */
 const LETTERS_MOST = 160_000;
 
-function shuffled<Item>(items: readonly Item[]): Item[] {
+export function shuffled<Item>(items: readonly Item[]): Item[] {
 	const left = [...items];
 	return items.map(() => left.splice(randomInt(left.length), 1)[0] as Item);
 }

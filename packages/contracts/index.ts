@@ -1095,6 +1095,8 @@ export interface LabTry {
 	cost: number | null;
 	error?: string;
 	grades?: TryGrade[];
+	/** The comparisons that read its reply, `compare:<n>`, oldest first. */
+	readBy?: number[];
 }
 
 /** One round: one `resend` of one variant, or one `--ask` (call-labs#D7). */

@@ -27,6 +27,8 @@ import {
 	experimentFoundResponse,
 	experimentResponse,
 	experimentsResponse,
+	judgedResponse,
+	judgingResponse,
 	labResponse,
 	labsResponse,
 	liveResponse,
@@ -187,6 +189,14 @@ export function servePage(options: PageServerOptions) {
 			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
 				comparisonResponse(options.verbContext, request.params.n ?? ""),
 			),
+			"/api/comparisons/:n/picks": {
+				GET: forPage((request: Bun.BunRequest<string>) =>
+					judgingResponse(options.verbContext, request.params.n ?? ""),
+				),
+				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+					judgedResponse(options.verbContext, request.params.n ?? "", request),
+				),
+			},
 			"/api/experiments/:id/found": forPage((request: Bun.BunRequest<string>) =>
 				experimentFoundResponse(
 					options.verbContext,
