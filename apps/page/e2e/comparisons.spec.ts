@@ -458,7 +458,7 @@ test("a call leads from its pair to its version, where it is marked and says whi
 	page,
 }) => {
 	await openAt(page, "compare:9");
-	const pressed = page.locator(".cp-two section").first().locator(".cp-link");
+	const pressed = page.locator(".cp-two section").first().locator(".press");
 	const call = await pressed.innerText();
 	expect(call).toMatch(/^call \d+$/);
 	await pressed.click();
@@ -475,13 +475,18 @@ test("a call leads from its pair to its version, where it is marked and says whi
 	await expect(marked).toContainText(call);
 	await marked.getByRole("link", { name: "compare:9" }).click();
 	await expect(page.getByTestId("opened-comparison")).toBeVisible();
+	// on the pair that read it
+	const open = page.locator(".cp-pair.open");
+	await expect(open).toBeInViewport();
+	await expect(open).toContainText(call);
+	await page.reload();
+	await expect(open).toContainText(call);
 	await page.goBack();
 	await expect(marked).toBeVisible();
 	// the version by its number, each case under the day it was sent
 	await expect(page.locator(".insp-head .cp-v")).toHaveText(/^v\d+$/);
-	await expect(page.getByTestId("idea-calls").locator(".day-line")).toHaveCount(
-		1,
-	);
+	// and the day once in the whole pane
+	await expect(page.locator(".split-side .day-line")).toHaveCount(1);
 });
 
 test("the line between list and pane rests where it is let go, also after a reload; past the list's least the pane takes all", async ({

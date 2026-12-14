@@ -311,11 +311,11 @@
 }
 .reply > button {
 	display: flex;
-	gap: 12px;
+	flex-wrap: wrap;
+	gap: 0 12px;
 	width: 100%;
 	padding: 5px 10px 0;
 	white-space: nowrap;
-	overflow: hidden;
 	border: 0;
 	background: none;
 	color: var(--mute);
@@ -325,11 +325,6 @@
 }
 .reply > button:hover {
 	color: var(--ink);
-}
-.rp-marks {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 .rp-marks > span + span {
 	margin-left: 10px;
@@ -393,6 +388,10 @@
 	white-space: pre-wrap;
 }
 /* folded: its first twelve lines, and a button that says there is more */
+.reply {
+	/* under its pane's title, the table's heads and the day */
+	scroll-margin-top: 100px;
+}
 .reply.named {
 	box-shadow: 0 0 0 1px var(--acc);
 }

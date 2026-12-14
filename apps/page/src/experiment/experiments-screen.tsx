@@ -25,6 +25,7 @@ import {
 	type ComparisonRow,
 	comparisonPathOf,
 	inOrderMade,
+	lastMetAt,
 	rowOfVersion,
 	rowsOf,
 	useComparisons,
@@ -64,7 +65,12 @@ import "./comparisons/comparisons.css";
 /** A version, by one of its rounds; or a comparison, and the pair of it read over the whole window. */
 interface ExperimentPlace {
 	round?: Pick<ExperimentRound, "variant" | "round"> & { try?: number };
-	comparison?: { n: number; pair?: number; judging?: true };
+	comparison?: {
+		n: number;
+		pair?: number;
+		judging?: true;
+		reads?: string;
+	};
 }
 
 interface ExperimentsScreenProps {
@@ -535,6 +541,7 @@ function OpenedExperiment(
 											first={first}
 											named={addressed}
 											onFirst={setFirst}
+											dayAbove={held && lastMetAt(held, shown.version)}
 											onOpenCall={props.onOpenCall}
 										>
 											{held && (
@@ -554,6 +561,7 @@ function OpenedExperiment(
 												comparison={shown.compared.comparison}
 												checks={experiment.mandate.checks ?? []}
 												pair={place.comparison?.pair}
+												reads={place.comparison?.reads}
 												onJudge={() =>
 													place.comparison && judge(place.comparison.n)
 												}

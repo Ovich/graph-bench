@@ -12,7 +12,12 @@ import { percentOf } from "../../lib/amount-words";
 import { Pulse } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
 import { isBeingJudgedByHuman, judgingWords } from "./blind-judging";
-import { BEING_JUDGED, judgesOf, progressOf } from "./comparisons-reading";
+import {
+	BEING_JUDGED,
+	judgesOf,
+	judgesWordOf,
+	progressOf,
+} from "./comparisons-reading";
 
 export const A_PAIR =
 	"a pair: one answer of each version to the same case, each answer used once";
@@ -88,9 +93,13 @@ export function Found(props: { comparison: Comparison }) {
 		<span className="cp-found">
 			<VerdictWord comparison={props.comparison} />{" "}
 			{kind !== "same" && <Apart step={numbers?.grades} />}
-			<small className="cp-judged">
-				{numbers ? judgesOf(props.comparison) : progressOf(props.comparison)}
-				{numbers && props.comparison.fresh && ", new answers"}
+			<small
+				className="cp-judged"
+				title={`${judgesOf(props.comparison)}${props.comparison.fresh ? ", new answers" : ""}`}
+			>
+				{numbers
+					? judgesWordOf(props.comparison)
+					: progressOf(props.comparison)}
 			</small>
 			{kind === "full" &&
 				numbers?.verdict === "not certain" &&

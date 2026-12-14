@@ -6,6 +6,7 @@ import {
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
 import { countOf } from "../../lib/amount-words";
+import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Decided, Found } from "./comparison-words";
@@ -19,6 +20,7 @@ import {
 	versionOfRow,
 } from "./comparisons-reading";
 import { JudgingWarning } from "./judging-warning";
+import { SAYS } from "./says";
 import { DayLine, RowTime } from "./tip-row";
 import { numberOf } from "./version-name";
 
@@ -33,7 +35,7 @@ export function VersionComparisons(props: {
 	const decision = decisionOf(held, version.key);
 	const judgedBy = judgedByOf(held, version);
 	const soFar = judgedSoFarOf(held, version);
-	const met = (words: string, side: "a" | "b") => {
+	const met = (words: string, side: "a" | "b", above?: string) => {
 		const other = side === "a" ? "b" : "a";
 		const comparisons = held.comparisons.filter(
 			(each: Comparison) => each.kind !== "same" && each[side] === version.key,
@@ -44,7 +46,10 @@ export function VersionComparisons(props: {
 					<h4>{words}</h4>
 					{comparisons.map((each, index) => (
 						<Fragment key={each.n}>
-							<DayLine at={each.at} above={comparisons[index - 1]?.at} />
+							<DayLine
+								at={each.at}
+								above={comparisons[index - 1]?.at ?? above}
+							/>
 							<button type="button" onClick={() => props.onOpen(each.n)}>
 								<RowTime at={each.at} />
 								<span>
@@ -80,7 +85,17 @@ export function VersionComparisons(props: {
 					<Decided decision={decision} dated />
 					{decision.confirmation && (
 						<p data-testid="keep-words">
-							{keepWords(numberOf(held, version.key), decision.confirmation)}
+							{keepWords(numberOf(held, version.key), decision.confirmation)
+								.split(/(kept for now)/)
+								.map((part) =>
+									part === "kept for now" ? (
+										<Explained key={part} says={SAYS.keptForNow}>
+											{part}
+										</Explained>
+									) : (
+										part
+									),
+								)}
 						</p>
 					)}
 				</div>
@@ -92,7 +107,13 @@ export function VersionComparisons(props: {
 				</p>
 			))}
 			{met("compared with", "a")}
-			{met("others compared with it", "b")}
+			{met(
+				"others compared with it",
+				"b",
+				held.comparisons.findLast(
+					(each) => each.kind !== "same" && each.a === version.key,
+				)?.at,
+			)}
 		</div>
 	);
 }

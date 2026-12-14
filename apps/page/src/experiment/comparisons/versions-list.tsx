@@ -82,7 +82,15 @@ export function VersionsList(props: {
 												<b className={toneOf(newest)}>
 													{differenceOf(newest.numbers?.grades)}
 												</b>{" "}
-												vs {numberOf(held, newest.b)}
+												vs{" "}
+												{newest.b === ORIGINAL ? (
+													<>
+														orig<i className="wide">inal</i>
+														<i className="short">.</i>
+													</>
+												) : (
+													numberOf(held, newest.b)
+												)}
 											</>
 										)}
 									</span>

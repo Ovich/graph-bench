@@ -49,6 +49,11 @@ export const SAYS = {
 		"Counted by a program in all its answers, also those outside this comparison.",
 	older:
 		"Another rubric holds now. These grades were given by what this one asks, and are never set against newer ones.",
+	tokens:
+		"The middle length of its answers in tokens, then the original's on the same case. 0.72× is how long they are beside it: under 1 is shorter.",
+	keptForNow:
+		"It was kept on answers that made it look good, and luck is in them. New answers of both, judged again, tell whether it holds.",
+	call: "One answer, by its number within its version. Press to see it there, with the others to the same case.",
 	rubric: "The rubric these grades are given by; press to read it.",
 	range:
 		"The dot is the difference in points; the bar is where it may lie. A bar that crosses 0 is grey: there may be no difference.",

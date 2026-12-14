@@ -81,6 +81,19 @@ export const inOrderMade = (
 	);
 };
 
+/** Of the comparisons listed in a version's pane, when the last one was. */
+export const lastMetAt = (
+	held: ExperimentComparisons,
+	row: IdeaRow,
+): string | undefined => {
+	const key = versionOfRow(held, row)?.key;
+	const met = (side: "a" | "b") =>
+		held.comparisons.findLast(
+			(each) => each.kind !== "same" && each[side] === key,
+		);
+	return (met("b") ?? met("a"))?.at;
+};
+
 /** What waits for the human, newest first: a later decision on the same version takes its place. */
 export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 	held.decisions
@@ -93,6 +106,10 @@ export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 /** Who judged it: never the agent that wrote the version. */
 export const judgesOf = ({ judges, human }: Comparison): string =>
 	`${countOf(judges.of, "judge")}, blind${human?.found ? ", and human" : ""}`;
+
+/** The same on a line: `3 judges`, `3 + human`. */
+export const judgesWordOf = ({ judges, human }: Comparison): string =>
+	human?.found ? `${judges.of} + human` : countOf(judges.of, "judge");
 
 export const BEING_JUDGED = "being judged";
 const QUIET_AFTER_MS = 10 * 60_000;

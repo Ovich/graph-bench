@@ -21,6 +21,7 @@ import {
 	decisionOf,
 	judgedByKeyOf,
 	judgesOf,
+	judgesWordOf,
 	nameOf,
 	ORIGINAL,
 	progressOf,
@@ -91,8 +92,6 @@ export const differenceOf = (step: GradeStep | undefined): string =>
 /** The colour of what it found: a look and a check of the judge have none. */
 export const toneOf = ({ kind, numbers }: Comparison): string =>
 	kind === "full" && numbers ? numbers.verdict.replace(" ", "-") : "look";
-export const judgesWordOf = ({ judges, human }: Comparison): string =>
-	human?.found ? `${judges.of} + human` : countOf(judges.of, "judge");
 
 const LEANS: Record<string, string> = {
 	"leans better": "better",

@@ -8,7 +8,7 @@ import type {
 	PairResult,
 	Side,
 } from "@graph-bench/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { percentOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { ChangedBetween, labOfVariant } from "../idea-pane";
@@ -40,6 +40,8 @@ export function ComparisonPane(props: {
 	checks: MandateCheck[];
 	/** The pair read over the whole window. */
 	pair?: number;
+	/** A reply: the pair that read it is opened, and in sight. */
+	reads?: string;
 	onPair: (pair: number | undefined) => void;
 	/** A human judges it themselves, blind. */
 	onJudge: () => void;
@@ -214,6 +216,8 @@ function Pairs(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
 	pair?: number;
+	/** A reply: the pair that read it is opened, and in sight. */
+	reads?: string;
 	onPair: (pair: number | undefined) => void;
 	onJudge: () => void;
 }) {
@@ -231,12 +235,16 @@ function Pairs(props: {
 	const { pairs } = reading.value;
 	const of = (result: PairResult) =>
 		pairs.filter((pair) => pair.result === result);
-	const first = chosen ?? RESULTS.find((result) => of(result).length > 0);
+	const read = pairs.find(
+		({ a, b }) => a.address === props.reads || b.address === props.reads,
+	);
+	const first =
+		chosen ?? read?.result ?? RESULTS.find((result) => of(result).length > 0);
 	const ordered = [
 		...pairs.filter((pair) => pair.result === first),
 		...pairs.filter((pair) => pair.result !== first),
 	];
-	const openedPair = opened === undefined ? ordered[0]?.n : opened;
+	const openedPair = opened === undefined ? (read ?? ordered[0])?.n : opened;
 	return (
 		<>
 			{props.pair !== undefined && (
@@ -288,6 +296,7 @@ function Pairs(props: {
 						comparison={props.comparison}
 						pair={pair}
 						open={pair.n === openedPair}
+						isRead={pair === read}
 						onToggle={() => setOpened(pair.n === openedPair ? null : pair.n)}
 						onNext={next && (() => setOpened(next.n))}
 					/>
@@ -302,15 +311,22 @@ function PairSection(props: {
 	comparison: Comparison;
 	pair: ComparedPair;
 	open: boolean;
+	/** The one a reply led to. */
+	isRead: boolean;
 	onToggle: () => void;
 	onNext?: () => void;
 }) {
-	const { pair, open, comparison } = props;
+	const { pair, open, comparison, isRead } = props;
+	const root = useRef<HTMLElement>(null);
+	useEffect(() => {
+		if (isRead) root.current?.scrollIntoView({ block: "start" });
+	}, [isRead]);
 	useEffect(() => {
 		if (open) sawPair(comparison.n, pair.n);
 	}, [open, comparison.n, pair.n]);
 	return (
 		<section
+			ref={root}
 			className={open ? "cp-pair open" : "cp-pair"}
 			data-testid="compared-pair"
 		>

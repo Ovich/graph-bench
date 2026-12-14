@@ -23,6 +23,8 @@ export function historyKeyOf(place: HistoryPlace): string {
 	const { address } = place;
 	if (!address || !isLabPlace(address) || (address.lab && address.round))
 		return JSON.stringify(place);
+	if (address.comparison?.reads)
+		return `${labScreenAddressOf(address)}/${address.comparison.reads}`;
 	// which is judged, and nothing that tells its sides
 	if (address.comparison?.judging) return `judge:${address.comparison.n}`;
 	// a version's says its experiment too: the variant alone does not
@@ -65,13 +67,18 @@ export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 		return {
 			address: { lab: "", comparison: { n: Number(judged), judging: true } },
 		};
+	const read = /^compare:(\d+)\/(v:[^/]+\/t:\d+)$/.exec(key);
+	if (read)
+		return {
+			address: { lab: "", comparison: { n: Number(read[1]), reads: read[2] } },
+		};
 	const comparison = comparisonOfTyped(key);
 	if (comparison) return { address: { lab: "", comparison } };
 	try {
-		const read = JSON.parse(key) as Partial<HistoryPlace>;
-		const address = isPageAddress(read.address) ? read.address : undefined;
+		const held = JSON.parse(key) as Partial<HistoryPlace>;
+		const address = isPageAddress(held.address) ? held.address : undefined;
 		if (address && isLabPlace(address)) return { address };
-		const tool = PAGE_TOOLS.find((each) => each.tool === read.tool)?.tool;
+		const tool = PAGE_TOOLS.find((each) => each.tool === held.tool)?.tool;
 		return tool ? (address ? { address, tool } : { tool }) : undefined;
 	} catch {
 		return undefined;

@@ -11,7 +11,6 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	type CSSProperties,
-	type MouseEvent,
 	type ReactNode,
 	type RefObject,
 	useEffect,
@@ -61,6 +60,8 @@ export function IdeaPane(props: {
 	checks: string[];
 	/** The name of what it was made from. */
 	from?: string;
+	/** When the last of its comparisons was: the day last said over its calls. */
+	dayAbove?: string;
 	/** Its comparisons, over its calls. */
 	children?: ReactNode;
 	find: string;
@@ -122,6 +123,11 @@ export function IdeaPane(props: {
 					<Change change={one} />
 				</section>
 			)}
+			{!idea && (
+				<section className="changed">
+					<h4>The request as recorded</h4>
+				</section>
+			)}
 			{props.children}
 			{reads.length > 0 && (
 				<fieldset className="first" data-component="reply-mode">
@@ -160,6 +166,11 @@ export function IdeaPane(props: {
 				compared={idea !== undefined}
 				asked={asked}
 				named={props.named}
+				ruleOf={(check) =>
+					experiment.mandate.checks?.find(({ name }) => name === check)
+						?.passesWhen
+				}
+				dayAbove={props.dayAbove}
 			>
 				{(lane, line) => (
 					<CallSection
@@ -680,20 +691,20 @@ function Reply(props: {
 	const body = useRef<HTMLDivElement>(null);
 	const long = useIsLong(body);
 	const cut = long && !open;
-	// what was pressed stays where it is, however much goes or comes above it
-	const pressed = useRef<{ button: HTMLElement; top: number }>(undefined);
-	const toggle = (event: MouseEvent<HTMLElement>) => {
-		const button = event.currentTarget;
-		pressed.current = { button, top: button.getBoundingClientRect().top };
+	// its first line stays where it was, opened and folded; folded from far under it, it comes back into view
+	const toggled = useRef<number>(undefined);
+	const toggle = () => {
+		toggled.current = root.current?.getBoundingClientRect().top;
 		setChosen(!open);
 	};
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once it is opened or folded.
 	useLayoutEffect(() => {
-		const { button, top } = pressed.current ?? {};
-		pressed.current = undefined;
-		const scroller = sideOf(button);
-		if (button && scroller && top !== undefined)
-			scroller.scrollTop += button.getBoundingClientRect().top - top;
+		const top = toggled.current;
+		toggled.current = undefined;
+		const scroller = sideOf(root.current);
+		if (!root.current || !scroller || top === undefined) return;
+		scroller.scrollTop += root.current.getBoundingClientRect().top - top;
+		if (!open) root.current.scrollIntoView({ block: "nearest" });
 	}, [open]);
 	const parts: ReplyPart[] =
 		each.status === "failed"
@@ -749,7 +760,7 @@ function Reply(props: {
 				)}
 			</button>
 			{each.readBy && each.readBy.length > 0 && (
-				<ReadBy comparisons={each.readBy} />
+				<ReadBy comparisons={each.readBy} address={each.address} />
 			)}
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: the keyboard has the buttons above and below it. */}
 			<div

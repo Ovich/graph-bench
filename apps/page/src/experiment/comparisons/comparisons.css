@@ -377,6 +377,12 @@
 .cp-pair {
 	border-bottom: 1px solid var(--line);
 }
+.cp-pair {
+	scroll-margin-top: 50px;
+}
+.term.press {
+	color: var(--acc);
+}
 .cp-pair.open {
 	padding-bottom: 14px;
 }
@@ -1219,6 +1225,9 @@
 .c-step {
 	width: 142px;
 }
+.c-step .short {
+	display: none;
+}
 .c-judged {
 	width: 112px;
 }
@@ -1424,11 +1433,17 @@
 	}
 }
 @container list (max-width: 480px) {
+	.c-step .wide {
+		display: none;
+	}
+	.c-step .short {
+		display: inline;
+	}
 	.c-diff {
 		display: none;
 	}
 	.c-step {
-		width: 100px;
+		width: 116px;
 		text-overflow: ellipsis;
 	}
 }

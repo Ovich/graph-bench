@@ -12,7 +12,9 @@ import {
 	useState,
 } from "react";
 import { useWidth } from "../lib/clock";
+import { Explained } from "../lib/explained";
 import { sideOf } from "../lib/side-by-side";
+import { SAYS } from "./comparisons/says";
 import { DayLine } from "./comparisons/tip-row";
 import { sentCharsOf } from "./idea-parts";
 import { type CallLane, lostOf, medianOf, tokensOutOf } from "./idea-rows";
@@ -144,6 +146,10 @@ export function CallsTable(props: {
 	asked?: (lane: CallLane) => boolean;
 	/** The call an address names: opened and in view, each time another is named. */
 	named?: { variant: string };
+	/** What passing a check is, as the human agreed it. */
+	ruleOf?: (check: string) => string | undefined;
+	/** When what stands over the table was, so that a day is said only where it changes. */
+	dayAbove?: string;
 	children: (
 		lane: CallLane,
 		line: {
@@ -153,7 +159,7 @@ export function CallsTable(props: {
 		},
 	) => ReactNode;
 }) {
-	const { asked, named } = props;
+	const { asked, named, ruleOf } = props;
 	const { ref, width } = useWidth<HTMLDivElement>();
 	const [chosen, setChosen] = useState<Record<string, boolean>>({});
 	const [count, setCount] = useState(CALLS_AT_ONCE);
@@ -213,11 +219,25 @@ export function CallsTable(props: {
 				<span />
 				<span>case</span>
 				{columns.checks.map((check) => (
-					<span key={check.name} title={check.name}>
-						{check.name}
+					<span key={check.name}>
+						<Explained
+							says={
+								<>
+									{ruleOf?.(check.name) && <p>Passes: {ruleOf(check.name)}.</p>}
+									How many of its answers pass
+									{check.from && ", then the original's on the same case"}.
+								</>
+							}
+						>
+							{check.name}
+						</Explained>
 					</span>
 				))}
-				{columns.tokens && <span>tokens</span>}
+				{columns.tokens && (
+					<span>
+						<Explained says={SAYS.tokens}>tokens</Explained>
+					</span>
+				)}
 				{columns.tries && <span className="r">tries</span>}
 				<span
 					className="r"
@@ -232,7 +252,12 @@ export function CallsTable(props: {
 			</div>
 			{shown.map((lane, index) => (
 				<Fragment key={lane.variant}>
-					{isByTime && <DayLine at={lane.at} above={shown[index - 1]?.at} />}
+					{isByTime && (
+						<DayLine
+							at={lane.at}
+							above={shown[index - 1]?.at ?? props.dayAbove}
+						/>
+					)}
 					{props.children(lane, {
 						open: isOpen(lane),
 						onToggle: () =>

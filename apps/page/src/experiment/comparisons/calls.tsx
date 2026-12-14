@@ -15,13 +15,13 @@ export function CallLine({ reply }: { reply: ComparedReply }) {
 	const open = useContext(Opens);
 	return (
 		<p className="quiet">
-			<button
-				type="button"
-				className="cp-link"
-				onClick={() => open(reply.address)}
+			<Explained
+				says={SAYS.call}
+				className="press"
+				onPress={() => open(reply.address)}
 			>
 				call {reply.call}
-			</button>{" "}
+			</Explained>{" "}
 			·{" "}
 			<Explained says={SAYS.sent}>sent {momentOf(reply.sentAt).time}</Explained>
 			{reply.reused && (
@@ -34,12 +34,15 @@ export function CallLine({ reply }: { reply: ComparedReply }) {
 	);
 }
 
-/** Under a try: the comparisons whose judges read it, each opens. */
-export const ReadBy = ({ comparisons }: { comparisons: number[] }) => (
+/** Under a try: the comparisons whose judges read it; each opens on the pair it was read in. */
+export const ReadBy = (props: { comparisons: number[]; address: string }) => (
 	<p className="rp-read" data-testid="read-by">
-		read in {countOf(comparisons.length, "comparison")}:{" "}
-		{comparisons.map((n) => (
-			<a key={n} href={`#${encodeURIComponent(`compare:${n}`)}`}>
+		read in {countOf(props.comparisons.length, "comparison")}:{" "}
+		{props.comparisons.map((n) => (
+			<a
+				key={n}
+				href={`#${encodeURIComponent(`compare:${n}/${props.address}`)}`}
+			>
 				compare:{n}
 			</a>
 		))}

@@ -35,7 +35,13 @@ export interface LabPlace {
 	/** `try`: one of its replies, by its number. */
 	round?: LabRoundRef & { try?: number };
 	/** A comparison, and the pair of it that is read, or a human judging it; with no experiment named, the comparison says whose it is. */
-	comparison?: { n: number; pair?: number; judging?: true };
+	comparison?: {
+		n: number;
+		pair?: number;
+		judging?: true;
+		/** A reply, `v:<variant>/t:<n>`: the pair that read it is opened first. */
+		reads?: string;
+	};
 }
 
 /** One round of a lab: its variant and the round's number in it. */
