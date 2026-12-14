@@ -1,100 +1,168 @@
-// The versions, one line each, the newest sent first: how far each stood from the one it was compared with, never a bare
-// grade, what a script counted, and its replies' number. A lab outside any experiment has this list alone.
-import type { ExperimentComparisons } from "@graph-bench/contracts";
-import { countOf } from "../../lib/amount-words";
-import { ToolRow } from "../../lib/tool-page";
-import { SentAt } from "../idea-parts";
-import { type IdeaRow, newestRoundOf, type RepliesFirst } from "../idea-rows";
-import { CheckFigures } from "../marks";
-import { Apart } from "./comparison-words";
-import { judgedByOf, judgedSoFarOf, versionOfRow } from "./comparisons-reading";
+// The versions of an experiment, a line each, the newest first: how far it stood from what it was compared with, who judged
+// it, what scripts counted, what it cost, what was decided. What it is stands on its tip, and whole in the pane.
+import type {
+	Comparison,
+	ExperimentComparisons,
+	ExperimentVersion,
+} from "@graph-bench/contracts";
+import { Fragment } from "react";
+import { dollarsOf } from "../../lib/amount-words";
+import { type IdeaRow, newestRoundOf } from "../idea-rows";
+import {
+	DecisionCell,
+	differenceOf,
+	shortJudge,
+	toneOf,
+} from "./comparisons-list";
+import {
+	decisionOf,
+	judgedByOf,
+	nameOf,
+	versionOfRow,
+} from "./comparisons-reading";
+import { DayLine, RowTime, TipRow } from "./tip-row";
+import { numberOf, VersionNumber } from "./version-name";
 
 export function VersionsList(props: {
+	/** Absent for a lab outside any experiment: its tries, and nothing compared. */
 	held?: ExperimentComparisons;
 	rows: IdeaRow[];
-	checks: string[];
 	opened?: string;
-	onOpen: (row: IdeaRow, first?: RepliesFirst) => void;
+	onOpen: (row: IdeaRow) => void;
 }) {
-	const { held } = props;
+	const { held, rows } = props;
 	return (
 		<div className="cp-list versions" data-testid="versions">
-			<div className="cp-head">
-				<span />
-				<span>version</span>
-				<span className="cp-step">{held && "against the one to beat"}</span>
-				<span>{held && "judged by"}</span>
-				<span>{props.checks.length > 0 && "its replies"}</span>
-				<span />
-			</div>
-			{props.rows.map((row) => {
+			{rows.map((row, index) => {
 				const version = held && versionOfRow(held, row);
-				const comparison = held?.comparisons.find(
-					(each) => each.n === version?.comparison,
-				);
-				const soFar = held && version && judgedSoFarOf(held, version);
-				const open = row.key === props.opened;
+				const decision = held && version && decisionOf(held, version.key);
+				const [newest] = held && version ? newestByRubric(held, version) : [];
 				return (
-					<ToolRow
-						key={row.key}
-						className={open ? "cp-item open" : "cp-item"}
-						address={`v:${newestRoundOf(row).variant}`}
-						expanded={open}
-						testId="version-row"
-						component="experiment-version-row"
-						attributes={{ "data-open-key": row.key }}
-						onOpen={() => props.onOpen(row)}
-					>
-						<SentAt at={row.at} rounds={row.rounds} stacked />
-						<span className="cp-names">
-							<b>{row.title}</b>
-							{version && version.key === held?.reference.version && (
-								<span>the one to beat</span>
+					<Fragment key={row.key}>
+						<DayLine at={row.at} above={rows[index - 1]?.at} />
+						<TipRow
+							rowKey={row.key}
+							address={`v:${newestRoundOf(row).variant}`}
+							open={row.key === props.opened}
+							testId="version-row"
+							component="experiment-version-row"
+							tip={<VersionTip held={held} row={row} version={version} />}
+							onOpen={() => props.onOpen(row)}
+						>
+							<span className="c-version">
+								{held && version ? (
+									<VersionNumber held={held} of={version.key} />
+								) : row.idea ? (
+									"v…"
+								) : (
+									"original"
+								)}
+							</span>
+							{row.rounds.some((round) => round.sending) ? (
+								<span className="c-time">sending</span>
+							) : (
+								<RowTime at={row.at} />
 							)}
 							{held && version && (
-								<span className="cp-judged narrow">
-									{judgedByOf(held, version)}
-								</span>
-							)}
-						</span>
-						<span className="cp-step">
-							<Apart step={comparison?.numbers?.grades} />
-						</span>
-						<span className="cp-judged">
-							{held && version && judgedByOf(held, version)}
-							{soFar && (
 								<>
-									<br />
-									{soFar}
+									<span className="c-step">
+										{newest && (
+											<>
+												<b className={toneOf(newest)}>
+													{differenceOf(newest.numbers?.grades)}
+												</b>{" "}
+												› {numberOf(held, newest.b)}
+											</>
+										)}
+									</span>
+									<span className="c-judges">
+										{shortJudge(judgedByOf(held, version))}
+									</span>
+									<span className="c-judged">
+										{held.comparisons.length > 0 &&
+											`${version.answersJudged}/${version.answers} judged`}
+									</span>
+									<span className="c-checks">
+										{version.checks.map((check) => (
+											<span key={check.name}>
+												{check.name} {check.count}/{check.of}
+											</span>
+										))}
+									</span>
 								</>
 							)}
-						</span>
-						<span className="cp-counts">
-							{props.checks.map((check) =>
-								row.counts.get(check)?.[1] ? (
-									<span key={check}>
-										{check}{" "}
-										<CheckFigures check={check} count={row.counts.get(check)} />
-									</span>
-								) : null,
+							<span className="c-tries">
+								{!held && `${row.tryCount} tries`}
+							</span>
+							<span className="c-lost">
+								{row.lost > 0 && `${row.lost} no reply`}
+							</span>
+							<span className="c-cost">
+								{dollarsOf(version ? version.cost : row.cost)}
+							</span>
+							{version?.key === held?.reference.version && !decision ? (
+								<span className="c-did">
+									<b>to beat</b>
+								</span>
+							) : (
+								<DecisionCell decision={decision} />
 							)}
-						</span>
-						<span className="cp-tries">
-							{countOf(row.tryCount, "try", "tries")}
-							{row.lost > 0 && (
-								<button
-									type="button"
-									className="lost"
-									title={`open the ${row.lost} with no reply`}
-									onClick={() => props.onOpen(row, { kind: "lost" })}
-								>
-									{row.lost} no reply
-								</button>
-							)}
-						</span>
-					</ToolRow>
+						</TipRow>
+					</Fragment>
 				);
 			})}
 		</div>
+	);
+}
+
+/** Its newest whole comparison under each rubric, else its newest look; the newest rubric first. */
+function newestByRubric(
+	held: ExperimentComparisons,
+	version: ExperimentVersion,
+): Comparison[] {
+	const met = held.comparisons.filter(
+		(each) =>
+			each.a === version.key &&
+			each.numbers &&
+			each.kind !== "same" &&
+			!each.fromStart,
+	);
+	const rubrics = [...new Set(met.map((each) => each.rubric))];
+	return rubrics
+		.sort((a, b) => b - a)
+		.flatMap((n) => {
+			const held = met.filter((each) => each.rubric === n);
+			return held.find((each) => each.kind === "full") ?? held[0] ?? [];
+		});
+}
+
+function VersionTip(props: {
+	held: ExperimentComparisons | undefined;
+	row: IdeaRow;
+	version: ExperimentVersion | undefined;
+}) {
+	const { held, row, version } = props;
+	const decision = held && version && decisionOf(held, version.key);
+	return (
+		<>
+			<p>{row.idea ? row.title : "the request as recorded"}</p>
+			{held && version?.from && (
+				<p className="f">
+					made from <code>{numberOf(held, version.from)}</code>{" "}
+					{nameOf(held, version.from)}
+				</p>
+			)}
+			{held &&
+				version &&
+				newestByRubric(held, version).map((each) => (
+					<p key={each.n} className="f">
+						{held.rubrics.length > 1 && `rubric ${each.rubric}: `}
+						{differenceOf(each.numbers?.grades)} against{" "}
+						{numberOf(held, each.b)},{" "}
+						{each.kind === "look" ? "a look" : each.numbers?.verdict}
+					</p>
+				))}
+			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}
+		</>
 	);
 }

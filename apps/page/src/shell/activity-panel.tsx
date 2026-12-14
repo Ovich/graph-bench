@@ -12,6 +12,7 @@ import { localTimeOf } from "../lib/local-time";
 import { isPageKey } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
 import { useCalm } from "./use-calm";
+import { FOLD_RAIL_KEY } from "./use-rail-folded";
 
 const timeOf = (iso: string) => localTimeOf(iso);
 
@@ -244,7 +245,7 @@ export function ActivityPanel(props: {
 				<span className="keys" data-testid="key-hints">
 					<kbd>g</kbd> graphs <kbd>/</kbd> <span className="finds">find</span>
 					<span className="goes">address</span> <kbd>a</kbd> activity{" "}
-					<kbd>{NEWEST_ACT_KEY}</kbd> newest act
+					<kbd>{NEWEST_ACT_KEY}</kbd> newest act <kbd>{FOLD_RAIL_KEY}</kbd> menu
 				</span>
 			</div>
 			{open && (

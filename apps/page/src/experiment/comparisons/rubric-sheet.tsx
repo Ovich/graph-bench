@@ -5,43 +5,12 @@ import {
 	GRADE_SCALE,
 	type Rubric,
 } from "@graph-bench/contracts";
-import { useRef, useState } from "react";
-import { countOf } from "../../lib/amount-words";
+import { useRef } from "react";
 import { useDismiss } from "../../lib/dismiss";
 import { Moment } from "../idea-parts";
 
 /** A rubric agreed, or one that waits for the human's yes. */
 type Shown = Omit<Rubric, "n"> & { n?: number };
-
-export function RubricButton(props: {
-	held: Pick<ExperimentComparisons, "rubrics" | "rubricProposed">;
-}) {
-	const { rubrics, rubricProposed } = props.held;
-	const [open, setOpen] = useState(false);
-	const root = useRef<HTMLDivElement>(null);
-	useDismiss(open, root, () => setOpen(false));
-	const inForce = rubrics.at(-1);
-	if (!inForce) return null;
-	return (
-		<div className="cp-rubric" ref={root}>
-			<button
-				type="button"
-				className="cp-link"
-				aria-expanded={open}
-				data-testid="rubric-button"
-				onClick={() => setOpen(!open)}
-			>
-				graded on {countOf(inForce.criteria.length, "criterion", "criteria")}
-			</button>
-			{open && (
-				<RubricSheet
-					all={[...rubrics, ...(rubricProposed ? [rubricProposed] : [])]}
-					first={rubrics.length - 1}
-				/>
-			)}
-		</div>
-	);
-}
 
 export type RubricRow = {
 	name: string;
@@ -74,9 +43,20 @@ export function changeRowsOf(now: Shown, before: Shown): RubricRow[] {
 	];
 }
 
-function RubricSheet(props: { all: Shown[]; first: number }) {
-	const { all } = props;
-	const [at, setAt] = useState(props.first);
+/** Over the list, at the rubric asked for: its `n`, or the one that waits. */
+export function RubricSheet(props: {
+	held: Pick<ExperimentComparisons, "rubrics" | "rubricProposed">;
+	at: number | "proposed";
+	onShow: (at: number | "proposed" | undefined) => void;
+}) {
+	const { held, onShow } = props;
+	const all: Shown[] = [
+		...held.rubrics,
+		...(held.rubricProposed ? [held.rubricProposed] : []),
+	];
+	const at = all.findIndex((each) => (each.n ?? "proposed") === props.at);
+	const root = useRef<HTMLDivElement>(null);
+	useDismiss(true, root, () => onShow(undefined));
 	const rubric = all[at];
 	if (!rubric) return null;
 	const before = all[at - 1];
@@ -85,6 +65,7 @@ function RubricSheet(props: { all: Shown[]; first: number }) {
 	return (
 		<div
 			className={before ? "cp-sheet wide" : "cp-sheet"}
+			ref={root}
 			data-testid="rubric-sheet"
 			data-component="experiment-rubric"
 		>
@@ -96,7 +77,7 @@ function RubricSheet(props: { all: Shown[]; first: number }) {
 							key={each.at}
 							className="dt-chip"
 							aria-pressed={index === at}
-							onClick={() => setAt(index)}
+							onClick={() => onShow(each.n ?? "proposed")}
 						>
 							{nameOf(index)}
 						</button>

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { changeRowsOf } from "./rubric-button";
+import { changeRowsOf } from "./rubric-sheet";
 
 const asks = (name: string, words = `${name}?`) => ({ name, asks: words });
 

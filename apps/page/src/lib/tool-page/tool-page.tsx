@@ -2,7 +2,7 @@
 // docked beside or under the list for the row opened. A page says what its rows are and what the pane shows; the keys
 // (`/`, arrows, `j` `k`, Enter, Esc, `c`, `y`), the docking and the way back to the row are here.
 import type { ReactNode } from "react";
-import { type Share, SideBySide } from "../side-by-side";
+import { SideBySide } from "../side-by-side";
 import { DevRow, DevTool, matchesFilter } from "./dev-tool";
 import { InspectorHead } from "./pane";
 
@@ -25,7 +25,7 @@ export function ToolPage<Item>(props: {
 	pane: {
 		label: string;
 		/** Its width until the person chooses one; the narrowest, unless said. */
-		start?: Share;
+		start?: number;
 		/** A short list: docked under the rows it leaves them the larger part. */
 		short?: boolean;
 		title: (item: Item) => ReactNode;
@@ -55,7 +55,6 @@ export function ToolPage<Item>(props: {
 				};
 				return (
 					<SideBySide
-						name={props.name}
 						start={pane.start}
 						short={pane.short}
 						label={pane.label}

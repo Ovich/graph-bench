@@ -77,17 +77,24 @@ test("an experiment opens on where it stands and its comparisons, the newest fir
 	);
 	const rows = page.getByTestId("comparison-row");
 	await expect(rows).toHaveCount(10);
-	await expect(rows.first()).toContainText("being judged");
-	await expect(rows.first()).toContainText("1 of 3 judges done");
+	await expect(rows.first()).toContainText("judging");
+	await expect(rows.first()).toContainText("1/3 judges");
 	await expect(rowOf(page, 9)).toContainText("better");
 	await expect(rowOf(page, 2)).toContainText("worse");
-	await expect(rowOf(page, 2).getByTestId("decision")).toContainText(
-		"one date in two is lost",
+	await expect(rowOf(page, 2)).toContainText("v2 › original");
+	await expect(rowOf(page, 2).getByTestId("decision")).toHaveText(
+		"dropped agent",
 	);
 	await expect(rowOf(page, 4)).toContainText("not certain");
-	await expect(rowOf(page, 3).getByTestId("decision")).toContainText(
-		"yes, the dates in a list",
+	await expect(rowOf(page, 3).getByTestId("decision")).toHaveText("kept human");
+	// in words on its tip: what the two are, and why it was decided
+	await rowOf(page, 2).hover();
+	await expect(page.getByRole("tooltip")).toContainText("No examples");
+	await expect(page.getByRole("tooltip")).toContainText(
+		"one date in two is lost",
 	);
+	// the day once, over its first row
+	await expect(page.locator(".day-line")).toHaveCount(1);
 });
 
 test("a row pressed stays where it is, opened and closed, and has the focus again", async ({
@@ -119,9 +126,7 @@ test("an address opens what it names, with its row in view", async ({
 	// a version's, on the list that has its line
 	await openAt(page, "exp:2/v:rome_2-2/r:1");
 	await expect(page.getByTestId("opened-idea")).toBeVisible();
-	await expect(page.locator(".cp-item.open")).toContainText(
-		"The length limit first",
-	);
+	await expect(page.locator(".cp-item.open")).toContainText("v1");
 	await expect(page.locator(".cp-item.open")).toBeInViewport({ ratio: 1 });
 	await openAt(page, "lab:cold");
 	await expect(page.getByTestId("lab-head")).toContainText("cold");
@@ -203,7 +208,7 @@ test("with nothing compared yet, the versions and that nobody has judged them", 
 	);
 	const rows = page.getByTestId("version-row");
 	await expect(rows).toHaveCount(2);
-	await expect(rows.first()).toContainText("The hour first");
+	await expect(rows.first()).toContainText("v1");
 	await expect(rows.first()).toContainText("not judged yet");
 	await expect(page.getByTestId("steps-graph")).toHaveCount(0);
 });
@@ -230,7 +235,7 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await page.keyboard.press("Escape");
 	await page.keyboard.press("Escape");
 	await judge.getByRole("button", { name: "go on later" }).click();
-	await expect(rowOf(page, 9)).toContainText(/you are judging, 8\sleft/);
+	await expect(rowOf(page, 9)).toContainText("you: 8 left");
 	await expect(rowOf(page, 9)).not.toContainText("better");
 	await expect(page.getByTestId("compared-pair")).toHaveCount(0);
 	await expect(page.getByTestId("experiment-state")).toHaveAttribute(
@@ -300,11 +305,9 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await page.keyboard.press("Escape");
 	await judge.getByRole("button", { name: "go on later" }).click();
 	await expect(page.getByTestId("still-judging")).toContainText(/5\sleft/);
-	await expect(rowOf(page, 9)).toContainText(/you are judging, 5\sleft/);
+	await expect(rowOf(page, 9)).toContainText("you: 5 left");
 	await expect(rowOf(page, 9)).not.toContainText("better");
-	await expect(page.locator('.cp-dot[aria-label^="compare:9,"]')).toHaveCount(
-		0,
-	);
+	await expect(page.locator('[data-mark="9"] span')).toHaveCount(0);
 	const answer = await page.evaluate(async () => [
 		await (await fetch("/api/comparisons/9")).text(),
 		await (await fetch("/api/experiments/exp:2/comparisons")).text(),
@@ -332,7 +335,7 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await judge
 		.getByRole("button", { name: "finish, show the versions" })
 		.click();
-	await expect(rowOf(page, 9)).toContainText("and human");
+	await expect(rowOf(page, 9)).toContainText("3 + human");
 	// beside the judges, never in their share
 	await expect(opened.getByTestId("human-found")).toContainText(
 		"a human judged 8 of them",
@@ -408,4 +411,77 @@ test("a rubric changed by the human, then a change the agent proposes: old besid
 	const list = await page.locator(".cp").boundingBox();
 	const box = await sheet.boundingBox();
 	expect(box?.x ?? 0).toBeGreaterThanOrEqual(list?.x ?? 0);
+});
+
+test("the line between list and pane rests where it is let go, also after a reload; past the list's least the pane takes all", async ({
+	page,
+}) => {
+	await openAt(page, "compare:4");
+	const line = page.getByTestId("side-line");
+	const at = async () => Math.round((await line.boundingBox())?.x ?? 0);
+	const began = await at();
+	const dragTo = async (x: number) => {
+		await page.mouse.move((await at()) + 5, 400);
+		await page.mouse.down();
+		await page.mouse.move(x - 40, 400);
+		await page.mouse.move(x, 400);
+		const held = await at();
+		await page.mouse.up();
+		return held;
+	};
+	const row = rowOf(page, 4);
+	const top = await topOf(row);
+	const held = await dragTo(began + 137);
+	expect(Math.abs((await at()) - held)).toBeLessThanOrEqual(1);
+	expect(Math.abs(held - (began + 132))).toBeLessThanOrEqual(6);
+	expect(await topOf(row)).toBe(top);
+	await page.reload();
+	await expect(line).toBeVisible();
+	expect(Math.abs((await at()) - held)).toBeLessThanOrEqual(1);
+	await line.focus();
+	await page.keyboard.press("ArrowLeft");
+	expect(await at()).toBeLessThan(held);
+	await dragTo(250);
+	await expect(page.locator(".split.full")).toBeVisible();
+	await line.focus();
+	await page.keyboard.press("ArrowRight");
+	await expect(row).toBeVisible();
+	await line.dblclick();
+	expect(Math.abs((await at()) - began)).toBeLessThanOrEqual(1);
+});
+
+test("the menu folds to its icons by a press or its key, and stays so after a reload", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	const rail = page.locator(".rail");
+	const width = async () => Math.round((await rail.boundingBox())?.width ?? 0);
+	expect(await width()).toBe(208);
+	await page.getByRole("button", { name: "the menu at the left" }).click();
+	expect(await width()).toBe(48);
+	await page.reload();
+	await expect(page.getByTestId("one-to-beat")).toBeVisible();
+	expect(await width()).toBe(48);
+	// what must not be missed is still there: recording, what waits for the human, the theme
+	await expect(page.getByTestId("experiments-entry")).toHaveAttribute(
+		"title",
+		/human needed/,
+	);
+	await expect(page.locator(".rail-flag.waiting")).toBeVisible();
+	await expect(page.getByTestId("theme-toggle")).toBeVisible();
+	await page.keyboard.press("m");
+	expect(await width()).toBe(208);
+});
+
+test("in a low window the chart folds to its line, so that rows stay in sight", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 560 });
+	await openAt(page, "exp:2");
+	await expect(page.locator(".cp-frame")).toBeHidden();
+	await expect(page.getByTestId("comparison-row").nth(5)).toBeInViewport({
+		ratio: 1,
+	});
+	await page.getByRole("button", { name: /^chart/ }).click();
+	await expect(page.locator(".cp-frame")).toBeVisible();
 });

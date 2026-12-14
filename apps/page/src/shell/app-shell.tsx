@@ -52,6 +52,7 @@ import { useRunState } from "./use-run-channels";
 import { useShownGraph } from "./use-shown-graph";
 
 import "./app-shell.css";
+import { useRailFolded } from "./use-rail-folded";
 
 /** The page's frame: the rail (project, recording, experiments, graphs), one header line (graph, run, tools, the run's facts), the tool, the foot (Activity, the address). */
 export function AppShell() {
@@ -119,6 +120,7 @@ export function AppShell() {
 	const opened = useOpenedPlace();
 	// where the agent is, and a ring each time the records change: an act, or a reply come in for a send under way
 	const newestAct = newestActOf(rows);
+	const rail = useRailFolded();
 	const agentAt = newestAct && placeOf(newestAct);
 	const beat = useBeat(liveSeq);
 	// Back and Forward move through the human's moves (D36).
@@ -185,7 +187,7 @@ export function AppShell() {
 		);
 	}
 	return (
-		<div className="app" data-testid="app-shell">
+		<div className={rail.folded ? "app folded" : "app"} data-testid="app-shell">
 			<CellOverflow />
 			{opened.place === "graphs" && (
 				<GraphSwitcher
@@ -200,6 +202,8 @@ export function AppShell() {
 				disconnected={disconnected}
 				theme={theme}
 				onToggleTheme={toggleTheme}
+				folded={rail.folded}
+				onFold={rail.toggle}
 				experimentCount={experiments.experiments.length}
 				openExperiment={openExperiment}
 				onLabs={labPlace !== undefined}

@@ -28,6 +28,8 @@ const railOf = (server: AgentServerState) =>
 			disconnected={false}
 			theme="light"
 			onToggleTheme={() => {}}
+			folded={false}
+			onFold={() => {}}
 			experimentCount={0}
 			onLabs={false}
 			labsMarked={false}

@@ -1,55 +1,72 @@
-// The side's width, in steps: which one is nearest, which one a key leads to, and the one the person last chose.
+// The side's width, as a part of the frame: any, as long as both sides keep the least they can be read in; past the list's
+// least the side takes all of it. One width for the whole app, kept.
 import { useEffect, useState } from "react";
 
-/** The side's part of the width, in percent. */
-const SHARES = [44, 60, 100] as const;
-export type Share = (typeof SHARES)[number];
+/** The least either side is read in, in pixels. */
+const LIST_LEAST = 380;
+const SIDE_LEAST = 400;
+/** All of the width, in percent. */
+export const WHOLE = 100;
+/** What one press of an arrow moves the line by. */
+const KEY_STEP = 2;
 
-export const stepNearest = (share: number): Share =>
-	SHARES.reduce((best, each) =>
-		Math.abs(each - share) < Math.abs(best - share) ? each : best,
-	);
-
-/** ← gives the side more, → less; at either end it stays. */
-export function stepFrom(share: Share, key: string): Share | undefined {
-	const by = key === "ArrowLeft" ? 1 : key === "ArrowRight" ? -1 : undefined;
-	if (by === undefined) return undefined;
-	return SHARES[SHARES.indexOf(share) + by] ?? share;
+/** What `asked` percent comes to in a frame this wide. */
+export function shareIn(asked: number, frame: number): number {
+	const most = WHOLE - (LIST_LEAST / frame) * 100;
+	if (asked > most) return WHOLE;
+	return Math.max(asked, Math.min(most, (SIDE_LEAST / frame) * 100));
 }
 
-const keyOf = (name: string) => `graph-bench.side.${name}`;
+/** ← gives the side more, → less; from the whole width → brings the list back at its least. */
+export function shareByKey(
+	share: number,
+	key: string,
+	frame: number,
+): number | undefined {
+	const by =
+		key === "ArrowLeft"
+			? KEY_STEP
+			: key === "ArrowRight"
+				? -KEY_STEP
+				: undefined;
+	if (by === undefined) return undefined;
+	if (share === WHOLE)
+		return by > 0 ? WHOLE : WHOLE - (LIST_LEAST / frame) * 100;
+	return shareIn(share + by, frame);
+}
 
-function remembered(name: string): Share | undefined {
+const KEPT = "graph-bench.side";
+function remembered(): number | undefined {
 	try {
-		const held = Number(localStorage.getItem(keyOf(name)));
-		return SHARES.find((each) => each === held);
+		const held = Number(localStorage.getItem(KEPT));
+		return held > 0 && held < WHOLE ? held : undefined;
 	} catch {
 		return undefined;
 	}
 }
 
 /**
- * The width by name. The whole width is for what is open now: closed, the list is back, and the next thing opens beside
- * it, at the width remembered.
+ * The width, and how to choose another; `undefined` goes back to `start`. The whole width is for what is open now: closed,
+ * the list is back, and the next thing opens beside it, at the width remembered.
  */
 export function useShare(
-	name: string,
-	start: Share,
+	start: number,
 	open: boolean,
-): { share: Share; choose: (share: Share) => void } {
-	const [beside, setBeside] = useState<Share>(() => remembered(name) ?? start);
+): { share: number; choose: (share: number | undefined) => void } {
+	const [beside, setBeside] = useState(() => remembered() ?? start);
 	const [whole, setWhole] = useState(false);
 	useEffect(() => {
 		if (!open) setWhole(false);
 	}, [open]);
 	return {
-		share: whole ? 100 : beside,
+		share: whole ? WHOLE : beside,
 		choose: (share) => {
-			setWhole(share === 100);
-			if (share === 100) return;
-			setBeside(share);
+			setWhole(share === WHOLE);
+			if (share === WHOLE) return;
+			setBeside(share ?? start);
 			try {
-				localStorage.setItem(keyOf(name), String(share));
+				if (share === undefined) localStorage.removeItem(KEPT);
+				else localStorage.setItem(KEPT, String(share));
 			} catch {
 				// a browser that keeps nothing: the width holds until the page goes
 			}

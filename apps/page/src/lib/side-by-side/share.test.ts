@@ -1,18 +1,22 @@
-// The side's three widths: where a drag rests, and what a key does.
 import { expect, test } from "bun:test";
-import { type Share, stepFrom, stepNearest } from "./share";
+import { shareByKey, shareIn, WHOLE } from "./share";
 
-test("a drag rests at the nearest of the three widths, past either end too", () => {
-	expect([10, 44, 51, 53, 79, 81, 130].map(stepNearest)).toEqual([
-		44, 44, 44, 60, 60, 100, 100,
+test("the line rests where it is let go; either side keeps its least, and past the list's least the side takes all", () => {
+	const frame = 1000;
+	expect([47.3, 55, 61.9].map((share) => shareIn(share, frame))).toEqual([
+		47.3, 55, 61.9,
 	]);
+	expect(shareIn(12, frame)).toBe(40);
+	expect(shareIn(62.1, frame)).toBe(WHOLE);
+	expect(shareIn(130, frame)).toBe(WHOLE);
 });
 
-test("← gives the side more, → less, and at an end it stays; another key does nothing", () => {
-	const walk = (keys: string[], from: Share) =>
-		keys.reduce((share, key) => stepFrom(share, key) ?? share, from);
-	expect(walk(["ArrowLeft"], 44)).toBe(60);
-	expect(walk(["ArrowLeft", "ArrowLeft", "ArrowLeft"], 44)).toBe(100);
-	expect(walk(["ArrowRight", "ArrowRight", "ArrowRight"], 100)).toBe(44);
-	expect(stepFrom(60, "Enter")).toBeUndefined();
+test("an arrow moves it by a little; from the whole width → brings the list back", () => {
+	const frame = 1000;
+	expect(shareByKey(50, "ArrowLeft", frame)).toBe(52);
+	expect(shareByKey(50, "ArrowRight", frame)).toBe(48);
+	expect(shareByKey(61, "ArrowLeft", frame)).toBe(WHOLE);
+	expect(shareByKey(WHOLE, "ArrowLeft", frame)).toBe(WHOLE);
+	expect(shareByKey(WHOLE, "ArrowRight", frame)).toBe(62);
+	expect(shareByKey(50, "Enter", frame)).toBeUndefined();
 });

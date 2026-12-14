@@ -115,21 +115,6 @@
 	color: var(--mute);
 	font: var(--t2) / 18px var(--sans);
 }
-.cp-cards p.cp-count {
-	display: block;
-	margin-top: 4px;
-	font: 15px / 22px var(--sans);
-}
-.cp-step {
-	text-align: right;
-}
-.cp-head {
-	display: grid;
-	gap: 18px;
-	padding: 8px 8px 4px;
-	color: var(--mute);
-	font: var(--t2) / 18px var(--sans);
-}
 .cp-decided {
 	display: grid;
 	min-width: 0;
@@ -208,250 +193,7 @@
 .cp-share.worse :is(u, b) {
 	background: var(--err);
 }
-/* ── the top: where it stands, and the steps that led there ── */
-.cp-top {
-	display: grid;
-	grid-template-columns: 400px minmax(0, 1fr);
-	gap: 24px;
-	padding: 2px 0 6px;
-}
-.cp-top:not(:has(.cp-over)) {
-	grid-template-columns: minmax(0, 600px);
-}
-.cp-cards {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-.cp-cards section {
-	flex: 1;
-	padding: 10px 16px;
-	border: 1px solid var(--line2);
-	border-radius: var(--r);
-	background: var(--card);
-}
-.cp-cards section.waits {
-	border-color: transparent;
-	background: var(--wait-bg);
-}
-.cp-cards h3 {
-	color: var(--mute);
-	font: 600 var(--t2) / 18px var(--sans);
-}
-.cp-cards .waits h3 {
-	color: var(--wait);
-}
-.cp-cards section > button {
-	display: block;
-	margin: 1px 0 3px;
-	font: 600 17px / 22px var(--sans);
-}
-.cp-cards p {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-}
-.cp-cards p.quiet {
-	color: var(--mute);
-	font: var(--t2) / 18px var(--sans);
-}
-.cp-over {
-	min-width: 0;
-}
-.cp-said {
-	height: 20px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.cp-said i {
-	color: var(--mute);
-	font-style: normal;
-}
-.cp-said b {
-	font-weight: 600;
-}
-.cp-field {
-	position: relative;
-}
-.cp-tick {
-	position: absolute;
-	left: 20px;
-	right: 0;
-	border-top: 1px solid var(--line);
-}
-.cp-tick.zero {
-	border-top: 2px solid var(--ink);
-	margin-top: -1px;
-}
-.cp-tick i {
-	position: absolute;
-	left: -20px;
-	top: -8px;
-	color: var(--faint);
-	font: normal 11px / 16px var(--sans);
-}
-.cp-marks {
-	position: absolute;
-	inset: 0 0 0 20px;
-}
-.cp .cp-dot {
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	width: 24px;
-	margin-left: -12px;
-}
-.cp-dot :is(u, b, span, em) {
-	position: absolute;
-	left: 50%;
-}
-.cp-dot u {
-	width: 6px;
-	margin-left: -3px;
-	border-radius: 3px;
-	background: var(--mark);
-	opacity: 0.4;
-}
-.cp-dot b {
-	width: 9px;
-	height: 9px;
-	margin: -6.5px 0 0 -6.5px;
-	border: 2px solid var(--bg2);
-	border-radius: 50%;
-	background: var(--mute);
-}
-.cp-dot.better :is(u, b) {
-	background: var(--ok);
-}
-.cp-dot.worse :is(u, b) {
-	background: var(--err);
-}
-.cp-dot.look u {
-	width: 1px;
-	margin-left: -0.5px;
-	opacity: 1;
-}
-.cp-dot.look b {
-	background: var(--bg2);
-	box-shadow: inset 0 0 0 1.5px var(--mute);
-}
-.cp-dot.start b {
-	border-radius: 1px;
-	transform: rotate(45deg);
-}
-.cp-dot :is(span, em) {
-	transform: translateX(-50%);
-	color: var(--ink);
-	font: 600 13px / 16px var(--sans);
-	white-space: nowrap;
-}
-.cp-dot em {
-	color: var(--ok);
-	font: 600 11px / 14px var(--sans);
-}
-.cp-dot.dim {
-	opacity: 0.3;
-}
-.cp-against {
-	display: flex;
-	padding-left: 20px;
-}
-.cp-against span {
-	flex-basis: 0;
-	min-width: 0;
-	box-sizing: border-box;
-	padding: 1px 4px 0;
-	border-left: 1px solid var(--mark);
-	overflow: hidden;
-	color: var(--mute);
-	font: 11px / 14px var(--sans);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.cp-against span.start {
-	color: var(--ink);
-	font-weight: 600;
-}
-/* ── the lists ── */
-.cp-tabs {
-	display: flex;
-	align-items: center;
-	border-bottom: 1px solid var(--line2);
-}
-.cp .cp-tabs > button {
-	padding: 6px 12px;
-	color: var(--mute);
-}
-.cp .cp-tabs > button[aria-pressed="true"] {
-	color: var(--ink);
-	font-weight: 600;
-	box-shadow: inset 0 -2px 0 var(--ink);
-}
-.cp-tabs > button b {
-	font-weight: 400;
-}
-.cp-tally {
-	display: flex;
-	gap: 14px;
-	font-size: var(--t2);
-}
-.cp .cp-item {
-	display: grid;
-	box-sizing: border-box;
-	cursor: pointer;
-	grid-template-columns: 44px minmax(0, 1fr) 250px minmax(0, 1fr);
-	align-items: center;
-	gap: 18px;
-	width: 100%;
-	min-height: 48px;
-	padding: 5px 8px;
-	border-bottom: 1px solid var(--line);
-}
-.cp-item:hover,
-.cp-item[data-lit] {
-	background: var(--bg);
-}
-.cp .cp-item.open {
-	background: var(--sel);
-}
-.cp-names {
-	display: grid;
-	overflow-wrap: anywhere;
-}
-.cp-names > * {
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	overflow: hidden;
-}
-.cp-names b {
-	font-weight: 600;
-}
-.cp-names > span {
-	color: var(--mute);
-}
-.cp-what {
-	display: flex;
-	align-items: center;
-	gap: 14px;
-	min-width: 0;
-}
-.cp-what > .cp-decided {
-	flex: 1;
-}
-.cp-none {
-	padding: 12px 8px;
-	color: var(--mute);
-}
 @container list (max-width: 700px) {
-	.cp .cp-top {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.cp .cp-item {
-		grid-template-columns: 40px minmax(0, 1fr) 118px;
-		gap: 10px;
-	}
 	.cp .cp-found {
 		grid-template-columns: 1fr;
 	}
@@ -710,84 +452,8 @@
 	margin-bottom: 12px;
 	font: 600 18px / 26px var(--sans);
 }
-.cp-tabs > button {
-	white-space: nowrap;
-}
-@container list (max-width: 700px) {
-	.cp-tally,
-	.cp-dot span {
-		display: none;
-	}
-}
-.cp-legend {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 16px;
-	margin-bottom: 4px;
-	color: var(--mute);
-	font: var(--t2) / 18px var(--sans);
-}
-.cp-legend span {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	white-space: nowrap;
-}
-.cp-legend b {
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	background: var(--ok);
-}
-.cp-legend b.look {
-	background: none;
-	box-shadow: inset 0 0 0 1.5px var(--mute);
-}
-.cp-legend b.start {
-	border-radius: 1px;
-	transform: rotate(45deg);
-}
-.cp-legend em {
-	color: var(--ink);
-	font-style: normal;
-	font-weight: 600;
-}
 .cp-new {
 	margin-left: 7px;
-}
-/* one card alone is as high as what it says */
-.cp-cards section:only-child {
-	flex: none;
-}
-/* ── a lab outside any experiment has the versions alone ── */
-.cp-tabs > button:disabled {
-	opacity: 0.5;
-	cursor: default;
-}
-.versions .cp-head,
-.cp .versions .cp-item {
-	grid-template-columns: 92px minmax(0, 1fr) 150px 170px minmax(0, 260px) 120px;
-}
-.cp-counts {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 14px;
-	color: var(--mute);
-}
-.cp-counts > span {
-	display: inline-flex;
-	gap: 5px;
-}
-.cp-counts .chk-fig {
-	min-width: 0;
-}
-.cp-tries {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0 10px;
-	justify-content: flex-end;
-	color: var(--mute);
-	font: var(--t2) / 20px var(--sans);
 }
 .cp-version > p {
 	margin: 0 0 6px;
@@ -830,25 +496,6 @@
 	grid-template-columns: 28px 1fr;
 	font: var(--t2) / 18px var(--sans);
 }
-@container list (max-width: 700px) {
-	.versions .cp-head,
-	.cp .versions .cp-item {
-		grid-template-columns: 52px minmax(0, 1fr) 64px;
-	}
-	.versions .cp-judged,
-	.versions .cp-counts,
-	.versions .cp-tries,
-	.versions .cp-head > :nth-child(n + 4) {
-		display: none;
-	}
-}
-/* beside what is opened: the graph and the list, for the pane says the rest */
-@container list (max-width: 700px) {
-	.cp .cp-top:has(.cp-over) .cp-cards,
-	.cp .cp-what {
-		display: none;
-	}
-}
 .cp .cp-found.wide {
 	display: block;
 }
@@ -861,11 +508,6 @@
 }
 .cp-two h5 > b {
 	font: 600 17px / 20px var(--sans);
-}
-@container list (max-width: 700px) {
-	.versions .cp-head {
-		display: none;
-	}
 }
 /* the same pair over the whole window: at reading size */
 .cp-pairs .cp-two {
@@ -891,53 +533,6 @@
 	white-space: pre-wrap;
 	font: var(--t2) / 18px var(--mono);
 }
-.cp-cards p b {
-	font-weight: 600;
-}
-.cp-titled {
-	display: flex;
-	gap: 14px;
-}
-.cp-titled .cp-said {
-	flex: 1;
-	min-width: 0;
-}
-.cp-rubric {
-	position: relative;
-	flex: none;
-}
-.cp .cp-link {
-	text-decoration: underline;
-	text-decoration-color: var(--mark);
-	text-underline-offset: 3px;
-}
-.cp-sheet {
-	position: absolute;
-	z-index: 12;
-	top: 26px;
-	right: 0;
-	width: 400px;
-	padding: 8px 16px 12px;
-	border: 1px solid var(--line2);
-	border-radius: var(--r);
-	background: var(--card);
-	box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
-}
-.cp-sheet.wide {
-	width: min(620px, 100cqw - 74px);
-}
-.cp-sheet nav {
-	display: flex;
-	gap: 6px;
-	margin: 4px 0 8px;
-}
-.cp-sheet p {
-	margin: 6px 0;
-	color: var(--mute);
-}
-.cp-sheet q {
-	color: var(--ink);
-}
 .cp-asks {
 	width: 100%;
 	border-collapse: collapse;
@@ -957,12 +552,6 @@
 .cp-asks th small {
 	display: block;
 }
-.cp-sheet.wide tbody th {
-	width: 130px;
-}
-.cp-sheet.wide tbody td {
-	width: 220px;
-}
 .cp-asks .reworded td:nth-child(2),
 .cp-asks .dropped td:nth-child(2) {
 	color: var(--err);
@@ -971,10 +560,6 @@
 .cp-asks .added td:nth-child(3) {
 	color: var(--ok);
 }
-.cp-sheet .cp-scale {
-	padding-top: 8px;
-	border-top: 1px solid var(--line);
-}
 .cp-scale {
 	margin: 0;
 	color: var(--mute);
@@ -982,17 +567,10 @@
 .cp-scale dd {
 	margin: 0;
 }
-.cp-found-in {
-	padding: 8px 8px 0;
-	color: var(--mute);
-}
 .cp-judged.narrow {
 	display: none;
 }
 @container list (max-width: 700px) {
-	.versions .cp-names .cp-judged.narrow {
-		display: block;
-	}
 	.cp .cp-found .cp-judged {
 		white-space: normal;
 	}
@@ -1000,7 +578,6 @@
 .moment.row {
 	display: grid;
 }
-
 /* ── a human judges: calm in both themes ── */
 .cp-pairs > main:focus {
 	outline: none;
@@ -1072,4 +649,666 @@
 	background: var(--ink);
 	color: var(--bg2);
 	font-weight: 600;
+}
+
+/* ── the experiment: only the list scrolls, and what stands over it is as high with the side open as without ── */
+.cp {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	padding: 0 20px;
+	overflow: hidden;
+	font: var(--t3) / 20px var(--sans);
+	color: var(--ink);
+}
+.cp > * {
+	flex: none;
+}
+.cp .cp-rows {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden auto;
+}
+.cp-top {
+	display: grid;
+	align-content: start;
+	gap: 3px;
+	height: 239px;
+	overflow: hidden;
+}
+/* one rubric, no line that names them */
+.cp-top:not(:has(.named)) {
+	height: 224px;
+}
+.cp-top:not(:has(.cp-over)) {
+	height: 60px;
+}
+.cp .cp-v {
+	color: var(--mute);
+	font: 0.92em var(--mono);
+	white-space: nowrap;
+}
+.cp .cp-v:hover {
+	color: var(--acc);
+	text-decoration: underline;
+}
+
+/* ── where it stands ── */
+.cp-strip {
+	display: flex;
+	gap: 10px;
+	height: 55px;
+}
+.cp-strip section {
+	position: relative;
+	flex: 0 1 620px;
+	min-width: 0;
+	box-sizing: border-box;
+	padding: 3px 14px 4px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	overflow: hidden;
+	font: 600 15px / 22px var(--sans);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cp-strip .waits {
+	border-color: transparent;
+	background: var(--wait-bg);
+}
+.cp-strip h3 {
+	display: inline;
+	padding-right: 10px;
+	color: var(--mute);
+	font: 600 var(--t2) / 18px var(--sans);
+}
+.cp-strip .waits h3 {
+	color: var(--wait);
+}
+.cp-strip .cp-v {
+	color: var(--ink);
+	font-weight: 600;
+}
+.cp-strip p {
+	display: flex;
+	align-items: baseline;
+	gap: 0 16px;
+	font: var(--t3) / 20px var(--sans);
+}
+.cp-strip .quiet {
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.cp .cp-first-act {
+	position: absolute;
+	top: 5px;
+	right: 10px;
+	padding: 2px 12px;
+	border-radius: 6px;
+	background: var(--ink);
+	color: var(--bg2);
+	font: 600 var(--t2) / 20px var(--sans);
+}
+
+/* ── the chart ── */
+.cp-over {
+	min-width: 0;
+}
+.cp-titled {
+	display: flex;
+	gap: 14px;
+	height: 18px;
+	line-height: 18px;
+}
+.cp-said,
+.cp-legend {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cp-said i,
+.cp-legend i {
+	color: var(--mute);
+	font-style: normal;
+}
+.cp-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 18px;
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.cp-legend b {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: var(--ok);
+}
+.cp-legend b.look {
+	background: none;
+	box-shadow: inset 0 0 0 1.5px var(--mute);
+}
+.cp-legend b.start {
+	border-radius: 1px;
+	transform: rotate(45deg);
+}
+.cp-legend em {
+	color: var(--ink);
+	font-style: normal;
+	font-weight: 600;
+}
+.cp .cp-link {
+	flex: none;
+	text-decoration: underline;
+	text-decoration-color: var(--mark);
+	text-underline-offset: 3px;
+}
+.cp .cp-fold {
+	display: none;
+	flex: none;
+	color: var(--mute);
+}
+.cp-frame {
+	position: relative;
+	padding-left: 20px;
+}
+.cp-tick {
+	position: absolute;
+	left: 20px;
+	right: 0;
+	border-top: 1px solid var(--line);
+}
+.cp-frame.named > .cp-tick {
+	margin-top: 14px;
+}
+.cp-tick.zero {
+	border-top: 2px solid var(--ink);
+	transform: translateY(-1px);
+}
+.cp-tick i {
+	position: absolute;
+	left: -20px;
+	top: -8px;
+	color: var(--faint);
+	font: normal 11px / 16px var(--sans);
+}
+.cp-scroll {
+	position: relative;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+/* it fades where there is more; its scroller, under it, does not */
+.cp-scroll[data-more] {
+	--before: #000;
+	--after: #000;
+	mask:
+		linear-gradient(
+			90deg,
+			var(--before),
+			#000 44px calc(100% - 44px),
+			var(--after)
+		)
+		0 0 / 100% calc(100% - 10px) no-repeat,
+		linear-gradient(#000, #000) 0 100% / 100% 10px no-repeat;
+}
+.cp-scroll[data-more~="before"] {
+	--before: transparent;
+}
+.cp-scroll[data-more~="after"] {
+	--after: transparent;
+}
+.cp-plots {
+	display: flex;
+}
+.cp-plot {
+	flex-basis: 0;
+	min-width: 0;
+}
+.cp .cp-band {
+	display: block;
+	width: 100%;
+	overflow: hidden;
+	color: var(--mute);
+	font: var(--t2) / 14px var(--sans);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cp-band em {
+	margin-left: 5px;
+	color: var(--wait);
+	font-style: normal;
+	font-weight: 600;
+}
+.cp-field {
+	position: relative;
+}
+.cp .cp-dot {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 24px;
+	margin-left: -12px;
+}
+.cp-dot > * {
+	position: absolute;
+	left: 50%;
+}
+.cp-dot u {
+	width: 6px;
+	margin-left: -3px;
+	border-radius: 3px;
+	background: var(--mark);
+	opacity: 0.4;
+}
+.cp-dot b {
+	width: 9px;
+	height: 9px;
+	margin: -6.5px 0 0 -6.5px;
+	border: 2px solid var(--bg2);
+	border-radius: 50%;
+	background: var(--mute);
+}
+.cp-dot.better > u,
+.cp-dot.better > b {
+	background: var(--ok);
+}
+.cp-dot.worse > u,
+.cp-dot.worse > b {
+	background: var(--err);
+}
+.cp-dot.look u {
+	width: 1px;
+	margin-left: -0.5px;
+	opacity: 1;
+}
+.cp-dot.look b {
+	background: var(--bg2);
+	box-shadow: inset 0 0 0 1.5px var(--mute);
+}
+.cp-dot.start b {
+	border-radius: 1px;
+	transform: rotate(45deg);
+}
+.cp-dot span {
+	margin-left: 8px;
+	font: 600 13px / 16px var(--sans);
+	white-space: nowrap;
+}
+/* at the very end there is no room after it */
+.cp-plot:last-child .cp-dot:last-child span {
+	right: 50%;
+	left: auto;
+	margin: 0 8px 0 0;
+}
+.cp-dot em {
+	transform: translateX(-50%);
+	color: var(--ok);
+	font: 600 11px / 14px var(--sans);
+}
+.cp-dot.dim {
+	opacity: 0.3;
+}
+.cp-against {
+	display: flex;
+	height: 20px;
+}
+.cp-against > span {
+	flex-basis: 0;
+	min-width: 0;
+	padding: 1px 4px 0;
+	border-left: 1px solid var(--mark);
+	color: var(--mute);
+	font: 11px / 14px var(--sans);
+}
+.cp-against .term {
+	position: sticky;
+	left: 4px;
+	text-decoration: none;
+}
+.cp-scroll[data-more~="before"] .cp-against .term {
+	left: 34px;
+}
+.cp-against .start {
+	color: var(--ink);
+}
+
+/* ── the lists: one line a row ── */
+.cp-tabs {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid var(--line2);
+}
+.cp .cp-tabs > button {
+	padding: 3px 12px;
+	color: var(--mute);
+	white-space: nowrap;
+}
+.cp .cp-tabs > button[aria-pressed="true"] {
+	color: var(--ink);
+	font-weight: 600;
+	box-shadow: inset 0 -2px 0 var(--ink);
+}
+.cp .cp-tabs > button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.cp-tabs > button b {
+	font-weight: 400;
+}
+.cp-tally {
+	display: flex;
+	gap: 14px;
+	font-size: var(--t2);
+}
+.cp-found-in,
+.cp-none {
+	color: var(--mute);
+}
+.cp-none {
+	padding: 12px 8px;
+}
+.cp .cp-item {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	box-sizing: border-box;
+	height: 30px;
+	padding: 0 8px;
+	border-bottom: 1px solid var(--line);
+	color: var(--mute);
+	font: 12px / 18px var(--mono);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.cp-item > * {
+	flex: none;
+	overflow: hidden;
+}
+.cp-item i {
+	font-style: normal;
+	color: var(--mute);
+}
+.cp .cp-item:hover,
+.cp .cp-item.lit {
+	background: var(--bg);
+}
+.cp .cp-item.open {
+	background: var(--sel);
+}
+.cp .cp-item .cp-v {
+	color: var(--ink);
+	font: inherit;
+}
+.c-id {
+	width: 76px;
+}
+.c-time {
+	width: 52px;
+}
+.comparisons .c-time {
+	width: 38px;
+}
+.c-of {
+	width: 112px;
+}
+.cp .c-of > .cp-v:first-child,
+.cp .c-version > .cp-v {
+	font-weight: 600;
+}
+.c-verdict {
+	width: 82px;
+	font: 13px / 18px var(--sans);
+}
+.c-diff {
+	width: 60px;
+	text-align: right;
+}
+.better {
+	color: var(--ok);
+}
+.worse {
+	color: var(--err);
+}
+.c-verdict.better,
+.c-verdict.worse,
+.c-step b {
+	font-weight: 600;
+}
+.c-verdict.running {
+	color: var(--acc);
+}
+.c-share {
+	width: 98px;
+	color: var(--ink);
+}
+.c-pairs {
+	width: 58px;
+}
+.c-judges {
+	width: 72px;
+}
+.versions .c-judges {
+	width: 104px;
+}
+.c-known {
+	width: 130px;
+}
+.c-tag {
+	width: 82px;
+}
+.c-did {
+	width: 104px;
+}
+.c-did b {
+	font: 600 12px / 18px var(--sans);
+	color: var(--ink);
+}
+.c-did.keep b {
+	color: var(--ok);
+}
+.c-did.waits b {
+	color: var(--wait);
+}
+.c-did.drop b {
+	color: var(--mute);
+}
+.c-version {
+	width: 60px;
+}
+.c-step {
+	width: 128px;
+}
+.c-judged {
+	width: 112px;
+}
+.c-checks {
+	display: flex;
+	gap: 16px;
+	width: 210px;
+}
+.c-lost {
+	width: 72px;
+	color: var(--err);
+}
+.c-cost {
+	width: 52px;
+	text-align: right;
+}
+/* a line between rows: the day, over its rows while they go by; a rubric that changed */
+.day-line {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	gap: 12px;
+	height: 22px;
+	padding: 0 8px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg2);
+	color: var(--mute);
+	font: 600 11px / 22px var(--sans);
+	white-space: nowrap;
+}
+.day-line.rubric {
+	position: static;
+	background: var(--bg);
+	font-weight: 400;
+}
+.day-line.rubric b {
+	color: var(--wait);
+}
+.tip p {
+	margin: 0 0 3px;
+}
+.tip .tip-moved {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 14px;
+}
+.tip .f {
+	color: var(--mute);
+}
+
+/* ── what a grade is given on ── */
+.cp .cp-sheet {
+	position: absolute;
+	top: 78px;
+	right: 20px;
+	z-index: 12;
+	box-sizing: border-box;
+	width: min(400px, 100% - 40px);
+	max-height: calc(100% - 90px);
+	padding: 8px 16px 12px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+	overflow: auto;
+}
+.cp .cp-sheet.wide {
+	width: min(620px, 100% - 40px);
+}
+.cp-sheet nav {
+	display: flex;
+	gap: 6px;
+	margin: 4px 0 8px;
+}
+.cp .cp-sheet p {
+	margin: 6px 0;
+	color: var(--mute);
+}
+.cp-sheet q {
+	color: var(--ink);
+}
+.cp-sheet .cp-scale {
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+}
+.cp-sheet.wide tbody th {
+	width: 130px;
+}
+.cp-sheet.wide tbody td {
+	width: 220px;
+}
+
+/* where it is narrow columns go, the least needed first; never a second line */
+@container list (max-width: 1080px) {
+	.cp .cp-item {
+		gap: 14px;
+	}
+	.versions .c-cost,
+	.versions .c-lost {
+		display: none;
+	}
+}
+@container list (max-width: 900px) {
+	.c-tag,
+	.c-judged {
+		display: none;
+	}
+}
+@container list (max-width: 700px) {
+	.cp .cp-item {
+		gap: 12px;
+	}
+	.c-pairs,
+	.comparisons .c-judges,
+	.comparisons .c-time,
+	.c-did i,
+	.c-checks,
+	.cp-tally,
+	.cp-strip p,
+	.cp-unit,
+	.cp-legend i,
+	.cp-band em {
+		display: none;
+	}
+	.c-did {
+		width: 56px;
+	}
+	.cp-strip {
+		flex-direction: column;
+		gap: 3px;
+	}
+	.cp-strip section {
+		flex: none;
+		height: 26px;
+		padding-block: 0;
+	}
+	.cp .cp-first-act {
+		top: 1px;
+	}
+	.cp-strip section:nth-child(n + 3) {
+		display: none;
+	}
+}
+@container list (max-width: 600px) {
+	.c-share {
+		display: none;
+	}
+	.cp-legend > :nth-child(n + 4) {
+		display: none;
+	}
+}
+@container list (max-width: 450px) {
+	.cp .cp-item {
+		gap: 8px;
+	}
+	.comparisons .c-of {
+		width: 98px;
+	}
+	.c-verdict {
+		width: 70px;
+	}
+	.c-diff {
+		width: 54px;
+	}
+}
+/* a window too low for six rows under it: the chart is its title line until pressed, then the strip is one line */
+@media (max-height: 610px) {
+	.cp .cp-top {
+		height: auto;
+	}
+	.cp-over:not(.unfolded) .cp-frame {
+		display: none;
+	}
+	.cp .cp-fold {
+		display: block;
+	}
+}
+@media (max-height: 450px) {
+	.cp-strip {
+		height: 28px;
+	}
+	.cp-strip p {
+		display: none;
+	}
 }

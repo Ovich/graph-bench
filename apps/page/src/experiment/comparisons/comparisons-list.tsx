@@ -1,19 +1,31 @@
-// The comparisons of an experiment, newest first: what against what, what it found, what was decided. How sure, how many
-// and how long stand in the comparison, one press away. A decision that stands on no comparison has a line of its own.
-import type { ExperimentComparisons } from "@graph-bench/contracts";
+// The comparisons of an experiment, newest first, a line each: what against what, what it found and how sure, what was
+// decided. A decision that stands on no comparison has a line of its own; a rubric that changed stands between two.
+import {
+	type Comparison,
+	type ExperimentComparisons,
+	type GradeStep,
+	NO_OTHER_JUDGE,
+	type Rubric,
+	sharePercent,
+	signedGrade,
+	type VersionDecision,
+} from "@graph-bench/contracts";
+import { Fragment } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
-import { ToolRow } from "../../lib/tool-page";
-import { RowMoment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
-import { Decided, Found } from "./comparison-words";
+import { isBeingJudgedByHuman, leftToJudge } from "./blind-judging";
 import {
 	type ComparisonRow,
 	decisionOf,
 	judgedByKeyOf,
 	nameOf,
+	ORIGINAL,
+	progressOf,
 	versionOfRow,
 } from "./comparisons-reading";
 import { type Pointing, pointed } from "./steps-graph";
+import { DayLine, RowTime, TipRow } from "./tip-row";
+import { numberOf, VersionNumber } from "./version-name";
 
 export function ComparisonsList(props: {
 	held: ExperimentComparisons;
@@ -26,59 +38,35 @@ export function ComparisonsList(props: {
 	const { held, rows, pointing } = props;
 	if (rows.length === 0) return <p className="cp-none">None yet.</p>;
 	return (
-		<div className="cp-list" data-testid="comparisons">
-			{rows.map((row) => {
+		<div className="cp-list comparisons" data-testid="comparisons">
+			{rows.map((row, index) => {
 				const { comparison, decision } = row;
 				const graphed = comparison?.numbers && comparison.kind !== "same";
 				return (
-					<div
-						key={row.key}
-						className="cp-holds"
-						{...(graphed ? pointed(pointing, comparison.n) : {})}
-					>
-						<ToolRow
-							className={[
-								"cp-item",
-								row.key === props.opened && "open",
-								comparison && comparison.n === pointing.at && "lit",
-							]
-								.filter(Boolean)
-								.join(" ")}
+					<Fragment key={row.key}>
+						<DayLine at={row.at} above={rows[index - 1]?.at} />
+						<RubricLine held={held} rows={rows} index={index} />
+						<TipRow
+							rowKey={row.key}
+							className={
+								comparison && comparison.n === pointing.at ? "lit" : ""
+							}
 							address={comparison && `compare:${comparison.n}`}
-							expanded={row.key === props.opened}
+							open={row.key === props.opened}
 							testId="comparison-row"
 							component="experiment-comparison-row"
-							attributes={{ "data-open-key": row.key }}
+							pointing={graphed ? pointed(pointing, comparison.n) : undefined}
+							tip={<RowTip held={held} row={row} />}
 							onOpen={() => props.onOpen(row)}
 						>
-							<RowMoment
-								at={row.at}
-								what={comparison ? "compared" : "decided"}
-							/>
-							<span className="cp-names">
-								<b>{nameOf(held, comparison?.a ?? decision?.version ?? "")}</b>
-								{comparison && (
-									<span>
-										against{" "}
-										{comparison.kind === "same"
-											? "itself, to check the judge"
-											: nameOf(held, comparison.b)}
-									</span>
-								)}
-							</span>
 							{comparison ? (
-								<Found comparison={comparison} />
+								<ComparisonCells held={held} comparison={comparison} />
 							) : (
-								<span className="cp-found wide">
-									{decision && judgedByKeyOf(held, decision.version)}
-								</span>
+								<DecisionCells held={held} row={row} />
 							)}
-							<span className="cp-what">
-								{decision && <Decided held={held} decision={decision} />}
-								{comparison && <Disagree held={held} version={comparison.a} />}
-							</span>
-						</ToolRow>
-					</div>
+							<DecisionCell decision={decision} />
+						</TipRow>
+					</Fragment>
 				);
 			})}
 			{held.comparisons.length === 0 && (
@@ -87,6 +75,221 @@ export function ComparisonsList(props: {
 		</div>
 	);
 }
+
+/** `+0.8`, behind ≈ where that may be nothing. */
+export const differenceOf = (step: GradeStep | undefined): string =>
+	step ? `${step.clear ? "" : "≈ "}${signedGrade(step.value)}` : "";
+/** The colour of what it found: a look and a check of the judge have none. */
+export const toneOf = ({ kind, numbers }: Comparison): string =>
+	kind === "full" && numbers ? numbers.verdict.replace(" ", "-") : "look";
+export const judgesWordOf = ({ judges, human }: Comparison): string =>
+	human?.found ? `${judges.of} + human` : countOf(judges.of, "judge");
+
+function ComparisonCells(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+}) {
+	const { held, comparison } = props;
+	const { n, at, a, b, kind, numbers, judges, casesShared } = comparison;
+	const byHuman = isBeingJudgedByHuman(comparison);
+	const tone = numbers ? toneOf(comparison) : "running";
+	const share = numbers?.share;
+	const pairs = numbers?.pairs;
+	return (
+		<>
+			<span className="c-id">compare:{n}</span>
+			<RowTime at={at} />
+			<span className="c-of">
+				<VersionNumber held={held} of={a} /> ›{" "}
+				{kind === "same" ? "itself" : <VersionNumber held={held} of={b} />}
+			</span>
+			<span className={`c-verdict ${tone}`}>
+				{byHuman
+					? leftToJudge(comparison)
+						? `you: ${leftToJudge(comparison)} left`
+						: "you: finish"
+					: !numbers
+						? "judging"
+						: kind === "same"
+							? "same pick"
+							: kind === "look"
+								? "look"
+								: numbers.verdict}
+			</span>
+			<span className={`c-diff ${tone}`}>
+				{kind !== "same" && differenceOf(numbers?.grades)}
+			</span>
+			<span className="c-share">
+				{kind === "same"
+					? numbers?.ordersAgree &&
+						`${sharePercent(numbers.ordersAgree.count / numbers.ordersAgree.of)}%`
+					: share && (
+							<>
+								{sharePercent(share.value)}%{" "}
+								<i>
+									({sharePercent(share.low)}–{sharePercent(share.high)})
+								</i>
+							</>
+						)}
+			</span>
+			<span className="c-pairs">
+				{pairs && `${pairs.won + pairs.lost + pairs.tied} pairs`}
+			</span>
+			<span className="c-judges">
+				{byHuman
+					? ""
+					: numbers
+						? judgesWordOf(comparison)
+						: `${judges.count}/${countOf(judges.of, "judge")}`}
+			</span>
+			<span className="c-tag">
+				{numbers && casesShared > numbers.cases
+					? `${numbers.cases}/${casesShared} cases`
+					: comparison.again
+						? "again"
+						: comparison.fresh
+							? "new answers"
+							: ""}
+			</span>
+		</>
+	);
+}
+
+/** A decision on a version nobody compared: which, and who is known to have judged it. */
+function DecisionCells(props: {
+	held: ExperimentComparisons;
+	row: ComparisonRow;
+}) {
+	const { held, row } = props;
+	const version = row.decision?.version ?? "";
+	const judged = judgedByKeyOf(held, version) ?? "";
+	return (
+		<>
+			<RowTime at={row.at} />
+			<span className="c-of">
+				<VersionNumber held={held} of={version} />
+			</span>
+			<span className="c-known">{shortJudge(judged)}</span>
+		</>
+	);
+}
+/** Who judged it, in a word or two; whole on the tip. */
+export const shortJudge = (judged: string): string =>
+	judged === NO_OTHER_JUDGE
+		? "no judge"
+		: judged
+				.replace(
+					/^marked by (\S+?), not through a blind file$/,
+					"$1, not blind",
+				)
+				.replace(/^a script's count:.*/, "script")
+				.replace(/ judges?, blind, and human/, " + human")
+				.replace(", blind", "")
+				.replace("being judged", "judging");
+
+const ASKED = { keep: "keep?", drop: "drop?", "go on": "go on?" } as const;
+const DONE = { keep: "kept", drop: "dropped", "go on": "go on" } as const;
+/** `keep? human`, `dropped agent`: what was decided, and by whom. */
+export function DecisionCell(props: { decision: VersionDecision | undefined }) {
+	const { decision } = props;
+	if (!decision) return <span className="c-did" />;
+	const { kind, waits, humanWords } = decision;
+	return (
+		<span
+			className={`c-did ${waits ? "waits" : kind.replace(" ", "-")}`}
+			data-testid="decision"
+		>
+			<b>{(waits ? ASKED : DONE)[kind]}</b>{" "}
+			<i>{waits || humanWords ? "human" : "agent"}</i>
+		</span>
+	);
+}
+
+/** The two in words, which criteria moved, and why it was decided so. */
+function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
+	const { held, row } = props;
+	const { comparison, decision } = row;
+	const named = (key: string) => (
+		<p>
+			<code>{numberOf(held, key)}</code>{" "}
+			{key === ORIGINAL ? "the request as recorded" : nameOf(held, key)}
+		</p>
+	);
+	const before = comparison?.earlier?.at(-1);
+	return (
+		<>
+			{named(comparison?.a ?? decision?.version ?? "")}
+			{comparison &&
+				(comparison.kind === "same" ? (
+					<p>against itself, to check the judge</p>
+				) : (
+					named(comparison.b)
+				))}
+			{comparison && !comparison.numbers && (
+				<p className="f">{progressOf(comparison)}</p>
+			)}
+			{comparison?.numbers && comparison.kind !== "same" && (
+				<p className="tip-moved">
+					{comparison.numbers.criteria.map((step) => (
+						<span
+							key={step.name}
+							className={
+								!step.clear ? "f" : step.value > 0 ? "better" : "worse"
+							}
+						>
+							{step.name} {step.clear ? signedGrade(step.value) : "not certain"}
+						</span>
+					))}
+				</p>
+			)}
+			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}
+			{before && (
+				<p className="f">
+					compared before: compare:{before.n} was {before.found}
+				</p>
+			)}
+		</>
+	);
+}
+
+/** Where the rubric changed: what the rows above it are judged by, and not those below. */
+function RubricLine(props: {
+	held: ExperimentComparisons;
+	rows: ComparisonRow[];
+	index: number;
+}) {
+	const { held, rows, index } = props;
+	const below = rows[index]?.comparison?.rubric;
+	const above = rows.slice(0, index).findLast((row) => row.comparison)
+		?.comparison?.rubric;
+	const rubric =
+		below && above && below !== above
+			? held.rubrics.find((each) => each.n === above)
+			: undefined;
+	return rubric ? (
+		<p className="day-line rubric" data-testid="rubric-line">
+			<b>rubric {rubric.n}</b> <RubricChanges rubric={rubric} />{" "}
+			<span>{rubric.why ? "agent, agreed by human" : "human"}</span>
+		</p>
+	) : null;
+}
+export const RubricChanges = ({ rubric }: { rubric: Omit<Rubric, "n"> }) => (
+	<>
+		{rubric.changes?.reworded.map((name) => (
+			<span key={name}>reworded: {name}</span>
+		))}
+		{rubric.changes?.added.map((name) => (
+			<span key={name} className="better">
+				+ {name}
+			</span>
+		))}
+		{rubric.changes?.dropped.map((name) => (
+			<span key={name} className="worse">
+				− {name}
+			</span>
+		))}
+	</>
+);
 
 /** Of what was sent before decisions had to say what they rest on, the part nobody decided or judged anything on. */
 function Unexplained(props: {
@@ -113,16 +316,6 @@ function Unexplained(props: {
 			not on record
 		</p>
 	);
-}
-
-function Disagree(props: { held: ExperimentComparisons; version: string }) {
-	const version = props.held.versions.find(
-		(each) => each.key === props.version,
-	);
-	const said = new Set(version?.opinions.map((opinion) => opinion.kind));
-	return said.size > 1 ? (
-		<small className="cp-differ">the peers disagree</small>
-	) : null;
 }
 
 /** How its comparisons ended, beside the tabs; looks apart, and no check of the judge. */

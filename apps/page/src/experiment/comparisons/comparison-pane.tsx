@@ -35,7 +35,7 @@ import {
 import { JudgingWarning } from "./judging-warning";
 import { Block, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { PairsPage } from "./pairs-page";
-import { ScaleWords } from "./rubric-button";
+import { ScaleWords } from "./rubric-sheet";
 
 export function ComparisonPane(props: {
 	held: ExperimentComparisons;

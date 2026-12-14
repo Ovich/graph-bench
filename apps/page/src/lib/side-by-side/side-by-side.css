@@ -11,7 +11,10 @@
 	height: 100%;
 }
 .split.open {
-	grid-template-columns: minmax(0, 1fr) 0 minmax(400px, var(--side));
+	grid-template-columns: minmax(380px, 1fr) 0 minmax(400px, var(--side));
+}
+.split.open.full {
+	grid-template-columns: 0 0 minmax(0, 1fr);
 }
 .split-list {
 	min-width: 0;
@@ -84,7 +87,8 @@
 	.split.full > .split-list {
 		visibility: visible;
 	}
-	.split.open {
+	.split.open,
+	.split.open.full {
 		grid-template-columns: minmax(0, 1fr);
 		/* a short list takes its own height, the pane the rest */
 		grid-template-rows: fit-content(48%) minmax(52%, 1fr);

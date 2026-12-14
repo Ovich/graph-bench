@@ -21,6 +21,7 @@ import {
 	captureStatusWordsOf,
 } from "./server-status-words";
 import { stateWords } from "./serving-state-words";
+import { FOLD_RAIL_KEY } from "./use-rail-folded";
 
 /** A server with more graphs than this folds the ones that never ran. */
 const GRAPHS_WHOLE_MAX = 5;
@@ -49,6 +50,8 @@ export function Rail(props: {
 	disconnected: boolean;
 	theme: string;
 	onToggleTheme: () => void;
+	folded: boolean;
+	onFold: () => void;
 	experimentCount: number;
 	openExperiment?: ExperimentSummary;
 	onLabs: boolean;
@@ -93,6 +96,20 @@ export function Rail(props: {
 	return (
 		<nav className="rail" data-component="sidebar-servers">
 			<div className="rail-project" data-component="instance-switcher">
+				<button
+					type="button"
+					className="rail-icon fold"
+					aria-expanded={!props.folded}
+					aria-label="the menu at the left"
+					title={`${props.folded ? "open" : "fold"} the menu (${FOLD_RAIL_KEY})`}
+					data-testid="fold-rail"
+					onClick={(event) => {
+						props.onFold();
+						releaseFocusAfterPointer(event);
+					}}
+				>
+					{props.folded ? "»" : "«"}
+				</button>
 				<span
 					className={props.disconnected ? "dot off" : "dot"}
 					data-testid="bench-dot"

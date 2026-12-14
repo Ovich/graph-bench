@@ -1,34 +1,36 @@
-// Where the experiment stands, in two cards: the version to beat and how far it is from the original, measured and never
-// added up; and the decision that waits for the human.
-import {
-	type ExperimentComparisons,
-	NO_OTHER_JUDGE,
-	type VersionDecision,
-	type VersionKey,
+// Where the experiment stands, in one strip: the version to beat and what new answers said of it, and what waits for the
+// human, each in two lines and as high with the side open as without.
+import type {
+	ExperimentComparisons,
+	KeepConfirmation,
+	VersionDecision,
+	VersionKey,
 } from "@graph-bench/contracts";
+import { keepWords, NO_OTHER_JUDGE } from "@graph-bench/contracts";
 import { countOf } from "../../lib/amount-words";
+import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
 import { Apart, VerdictWord } from "./comparison-words";
+import { RubricChanges } from "./comparisons-list";
 import {
 	isKeptUncertain,
-	nameOf,
 	ORIGINAL,
 	waitingOf,
 	withNoOtherJudge,
 } from "./comparisons-reading";
+import { SAYS } from "./says";
+import { numberOf, VersionName } from "./version-name";
 
 export function Standing(props: {
 	held: ExperimentComparisons;
 	onVersion: (key: VersionKey) => void;
 	onComparison: (n: number) => void;
 	onJudge: (n: number) => void;
+	onRubric: () => void;
 }) {
 	const { held } = props;
 	const { reference } = held;
 	const [waiting, ...others] = waitingOf(held);
-	const compared = held.comparisons.find(
-		(each) => each.n === waiting?.comparison,
-	);
 	const unjudged = withNoOtherJudge(held);
 	const kept = held.decisions.findLast(
 		(decision) =>
@@ -37,64 +39,49 @@ export function Standing(props: {
 			decision.version === reference.version,
 	);
 	return (
-		<div className="cp-cards">
+		<div className="cp-strip">
 			<section data-testid="one-to-beat">
 				<h3>the one to beat</h3>
-				<button
-					type="button"
-					onClick={() => props.onVersion(reference.version)}
-				>
-					{nameOf(held, reference.version)}
-				</button>
-				{reference.version === ORIGINAL ? (
-					<p>where it started</p>
-				) : (
-					<FromStart held={held} />
-				)}
-				{unjudged.count > 0 && (
-					<p className="cp-count" data-testid="no-other-judge">
-						<b>
-							{unjudged.count} of {countOf(unjudged.of, "version")}
-						</b>
-						: {NO_OTHER_JUDGE}
-					</p>
-				)}
-				{reference.at && (
-					<p className="quiet">
-						{reference.by === "keep" ? keptBy(kept) : "named by the agent"}
-						{kept && isKeptUncertain(held, kept) && ", not certain"}{" "}
-						<Moment at={reference.at} what="since" />
-					</p>
-				)}
+				<VersionName held={held} of={reference.version} />
+				<p>
+					{reference.version === ORIGINAL ? (
+						<span>where it started</span>
+					) : (
+						<CheckedOnNew held={held} kept={kept} />
+					)}
+					{unjudged.count > 0 && (
+						<span data-testid="no-other-judge">
+							<b>
+								{unjudged.count} of {countOf(unjudged.of, "version")}
+							</b>
+							: {NO_OTHER_JUDGE}
+						</span>
+					)}
+					{reference.at && (
+						<span className="quiet">
+							{reference.by === "keep" ? keptBy(kept) : "named by the agent"}
+							{kept && isKeptUncertain(held, kept) && ", not certain"}{" "}
+							<Moment at={reference.at} what="since" />
+						</span>
+					)}
+				</p>
 			</section>
 			{waiting && (
 				<section className="waits" data-testid="human-decision">
-					<h3>
-						human decision
-						{others.length > 0 && `, and ${others.length} more`}
-					</h3>
-					<button
-						type="button"
-						onClick={() =>
-							waiting.comparison === undefined
-								? props.onVersion(waiting.version)
-								: props.onComparison(waiting.comparison)
-						}
-					>
-						{titleOf(held, waiting)}
+					<Waiting {...props} waiting={waiting} others={others.length} />
+				</section>
+			)}
+			{held.rubricProposed && (
+				<section className="waits" data-testid="rubric-waits">
+					<h3>human decision</h3>
+					<button type="button" onClick={props.onRubric}>
+						Change what is graded?
 					</button>
-					<Evidence held={held} waiting={waiting} />
-					<p className="quiet">
-						say yes or no to your agent in the chat
-						{compared && !compared.human && (
-							<button
-								type="button"
-								className="cp-go"
-								onClick={() => props.onJudge(compared.n)}
-							>
-								judge blind
-							</button>
-						)}
+					<p>
+						<RubricChanges rubric={held.rubricProposed} />
+						<span className="quiet">
+							say yes or no to your agent in the chat
+						</span>
 					</p>
 				</section>
 			)}
@@ -106,68 +93,107 @@ export function Standing(props: {
 const keptBy = (kept: VersionDecision | undefined) =>
 	!kept ? "kept" : kept.humanWords ? "kept by human" : "kept by the agent";
 
-/** The best against the original, as the list has it: what confirmed it, else the newest there is. */
-function FromStart(props: { held: ExperimentComparisons }) {
-	const { held } = props;
-	const measured =
-		held.comparisons.find((each) => each.n === held.fromStart) ??
-		held.comparisons.find(
-			(each) =>
-				each.kind === "full" &&
-				each.numbers &&
-				each.a === held.reference.version &&
-				each.b === ORIGINAL,
-		);
-	return (
-		<p>
-			{measured ? (
-				<>
-					against the original: <VerdictWord comparison={measured} />{" "}
-					<Apart step={measured.numbers?.grades} />
-				</>
-			) : (
-				"not compared with the original yet"
-			)}
-		</p>
-	);
-}
-
-function titleOf(held: ExperimentComparisons, decision: VersionDecision) {
-	const name = `“${nameOf(held, decision.version)}”`;
-	switch (decision.kind) {
-		case "keep":
-			return `Keep ${name} instead?`;
-		case "drop":
-			return `Drop ${name}?`;
-		case "go on":
-			return `Go on from ${name}?`;
+const TIMES = ["", "", "second", "third", "fourth", "fifth"];
+/** What new answers said of a kept version, short; `keepWords` is the whole sentence. */
+function shortOf({ state, by, open }: KeepConfirmation): string {
+	switch (state) {
+		case "waiting":
+			return open
+				? "kept for now, being checked on new answers"
+				: "kept for now, not checked on new answers yet";
+		case "confirmed":
+			return by.length > 1
+				? `better on new answers, but only the ${TIMES[by.length] ?? `${by.length}th`} time`
+				: "better on new answers";
+		case "not settled":
+			return "the new answers could not tell the two apart";
+		case "worse":
+			return "worse on new answers: human needed";
+		case "overruled":
+			return "worse on new answers, and kept";
+		case "unchecked":
+			return "kept, unchecked";
 	}
 }
 
-function Evidence(props: {
+function CheckedOnNew(props: {
+	held: ExperimentComparisons;
+	kept: VersionDecision | undefined;
+}) {
+	const { held, kept } = props;
+	const confirmation = kept?.confirmation;
+	if (!kept || !confirmation) return null;
+	const { rubric } =
+		kept.basis.on === "comparison" ? kept.basis : { rubric: undefined };
+	const measured =
+		confirmation.state === "confirmed"
+			? held.comparisons.find((each) => each.n === held.fromStart)
+			: undefined;
+	return (
+		<span>
+			<Explained says={keepWords(numberOf(held, kept.version), confirmation)}>
+				{shortOf(confirmation)}
+			</Explained>{" "}
+			<Apart step={measured?.numbers?.grades} />
+			{/* another rubric holds now: it was kept by what the older one asked */}
+			{rubric !== undefined && <small> under rubric {rubric}</small>}
+		</span>
+	);
+}
+
+function Waiting(props: {
 	held: ExperimentComparisons;
 	waiting: VersionDecision;
+	others: number;
+	onVersion: (key: VersionKey) => void;
+	onComparison: (n: number) => void;
+	onJudge: (n: number) => void;
 }) {
-	const { waiting } = props;
-	const comparison = props.held.comparisons.find(
+	const { held, waiting, others } = props;
+	const compared = held.comparisons.find(
 		(each) => each.n === waiting.comparison,
 	);
-	const grades = comparison?.numbers?.grades;
+	const open = () =>
+		compared
+			? props.onComparison(compared.n)
+			: props.onVersion(waiting.version);
 	return (
-		<p>
-			{comparison ? (
-				<>
-					<VerdictWord comparison={comparison} /> <Apart step={grades} />
-					{grades && (
-						<span>
-							<b>{grades.a.toFixed(1)}</b> against <b>{grades.b.toFixed(1)}</b>{" "}
-							of 10
-						</span>
-					)}
-				</>
-			) : (
-				<span>not compared</span>
+		<>
+			<h3>
+				human decision
+				{others > 0 && `, and ${others} more`}
+			</h3>
+			<button type="button" onClick={open}>
+				{{ keep: "Keep", drop: "Drop", "go on": "Go on from" }[waiting.kind]}
+			</button>{" "}
+			<VersionName held={held} of={waiting.version} />?
+			<p>
+				{compared ? (
+					<span>
+						<VerdictWord comparison={compared} />{" "}
+						<Apart step={compared.numbers?.grades} />
+					</span>
+				) : (
+					<span>not compared</span>
+				)}
+				{held.versionsCompared > 1 && (
+					<span className="quiet">
+						<Explained says={SAYS.tried}>
+							{held.versionsCompared} versions compared
+						</Explained>
+					</span>
+				)}
+				<span className="quiet">say yes or no to your agent in the chat</span>
+			</p>
+			{compared && !compared.human && (
+				<button
+					type="button"
+					className="cp-first-act"
+					onClick={() => props.onJudge(compared.n)}
+				>
+					judge blind
+				</button>
 			)}
-		</p>
+		</>
 	);
 }

@@ -769,17 +769,17 @@ button.cl:hover {
 	font-size: var(--t2);
 }
 
-/* Narrow windows, a main size: the rail keeps every entry as an icon; the header keeps its six names. */
-@media (max-width: 1240px) {
-	.app {
-		grid-template-columns: 48px minmax(0, 1fr);
-	}
+/* Folded, by the human or in a narrow window: the rail keeps every entry as an icon. */
+.app.folded {
+	grid-template-columns: 48px minmax(0, 1fr);
 	.rail {
 		align-items: stretch;
 	}
 	.rail-project {
-		justify-content: center;
-		padding: 0;
+		flex-direction: column;
+		gap: 2px;
+		height: auto;
+		padding: 10px 0 4px;
 	}
 	.rail-project b,
 	.rail-project .dot,
@@ -817,6 +817,9 @@ button.cl:hover {
 	.srvsum {
 		flex: none;
 	}
+}
+/* Narrow windows, a main size: the header keeps its six names. */
+@media (max-width: 1240px) {
 	.hd-graph {
 		max-width: 130px;
 	}
