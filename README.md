@@ -111,7 +111,7 @@ Python, `src/graph.py` exporting `graph`:
 
 The model key goes in the server's `.env` (`ANTHROPIC_API_KEY=...`), never in your agent's shell.
 
-The bench's instance stops itself once unused: no page open, no verb in progress, and its server silent for 2 minutes (or nothing attached and nothing asked for 10 minutes). Records stay on disk; the next `gbench` starts afresh. A newer `gbench` restarts an older instance; an older one refuses a newer instance: `gbench --stop`, then again.
+The bench's instance stops itself once unused: no page open, no verb in progress, and its server silent and nothing asked for 2 minutes (or nothing attached and nothing asked for 10 minutes). Records stay on disk; the next `gbench` starts afresh. A newer `gbench` restarts an older instance; an older one refuses a newer instance: `gbench --stop`, then again.
 
 ### Serving pitfalls
 

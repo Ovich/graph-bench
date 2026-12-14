@@ -1,5 +1,5 @@
 // When the instance ends by itself (graph-bench-connect#D3, #D8, #D20): no page open, no verb in progress, and its
-// servers silent for 2 min, or none attached and nothing came for 10 min. Hides the clocks and the counts.
+// servers silent and nothing come for 2 min, or none attached and nothing came for 10 min. Hides the clocks and the counts.
 import { Discovery } from "../discovery";
 import type { InstanceContext } from "./verb-routes";
 
@@ -32,7 +32,8 @@ export function isIdle(
 	if (use.openPages > 0 || use.verbsInProgress > 0) return false;
 	if (use.serversAttached)
 		return (
-			nowMs - (use.lastServerAnswerMs ?? nowMs) >= durations.serversSilentMs
+			nowMs - Math.max(use.lastServerAnswerMs ?? nowMs, use.lastUseMs) >=
+			durations.serversSilentMs
 		);
 	return nowMs - use.lastUseMs >= durations.nothingAttachedMs;
 }
