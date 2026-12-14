@@ -102,12 +102,14 @@ function Judging(props: JudgePageProps & { pairs: BlindPair[] }) {
 		const now = newest.pairs.find((each) => each.id === pair.id);
 		if (now?.better && now.better !== pair.better) setElsewhere(pair.id);
 		setPairs(newest.pairs);
+		setProblem(undefined);
 	};
 	const readAgain = useRef<() => void>(() => undefined);
 	readAgain.current = async () => {
+		if (elsewhere === "ended") return;
 		const began = acts.current;
-		const newest = await readJudging(n).catch(() => ({ pairs, left: 0 }));
-		if (began !== acts.current) return;
+		const newest = await readJudging(n).catch(() => "silent" as const);
+		if (newest === "silent" || began !== acts.current) return;
 		if (newest) take(newest);
 		else setElsewhere("ended");
 	};
@@ -129,6 +131,7 @@ function Judging(props: JudgePageProps & { pairs: BlindPair[] }) {
 			if (answer.now) take(answer.now);
 			else {
 				setProblem(answer.problem);
+				// refused for another tab ended it: that is said then
 				readAgain.current();
 			}
 			return false;

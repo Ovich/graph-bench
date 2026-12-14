@@ -268,6 +268,14 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await page.reload();
 	await expect(left).toHaveText(/6\sleft/);
 
+	// a bench that is silent keeps nothing, and that is said
+	await page.route("**/picks", (route) => route.abort());
+	await page.keyboard.press("b");
+	await expect(judge.getByRole("status")).toContainText(
+		"not kept: the bench does not answer",
+	);
+	await page.unroute("**/picks");
+
 	// another tab picks the next pair: this one says so, and shows that pick
 	await page.keyboard.press("ArrowRight");
 	await page.keyboard.press("ArrowRight");

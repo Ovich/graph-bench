@@ -14,6 +14,7 @@ import {
 	endJudging,
 	isBeingJudgedByHuman,
 	judgingWords,
+	leftToJudge,
 	sawPair,
 } from "./blind-judging";
 import {
@@ -31,6 +32,7 @@ import {
 	rowsOf,
 	useComparisonDetail,
 } from "./comparisons-reading";
+import { JudgingWarning } from "./judging-warning";
 import { Block, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { PairsPage } from "./pairs-page";
 import { ScaleWords } from "./rubric-button";
@@ -55,6 +57,9 @@ export function ComparisonPane(props: {
 			data-testid="opened-comparison"
 			data-component="experiment-comparison"
 		>
+			{!isBeingJudgedByHuman(comparison) && (
+				<JudgingWarning held={held} versions={[comparison.a, comparison.b]} />
+			)}
 			{isBeingJudgedByHuman(comparison)
 				? null
 				: kind !== "same" && <WhatChanged {...props} />}
@@ -111,9 +116,9 @@ function WhatChanged(props: {
 function StillJudging(props: { comparison: Comparison; onJudge: () => void }) {
 	const { comparison } = props;
 	const [problem, setProblem] = useState<string>();
-	const giveUp = async () => {
+	const end = async (how: "finish" | "giveUp") => {
 		// the bench then answers with all of it again
-		const answer = await endJudging(comparison.n, "giveUp");
+		const answer = await endJudging(comparison.n, how);
 		if ("problem" in answer) setProblem(answer.problem);
 	};
 	return (
@@ -127,10 +132,15 @@ function StillJudging(props: { comparison: Comparison; onJudge: () => void }) {
 			</p>
 			{problem && <p role="status">{problem}</p>}
 			<p className="cp-first">
+				{leftToJudge(comparison) === 0 && (
+					<button type="button" className="cp-go" onClick={() => end("finish")}>
+						finish
+					</button>
+				)}
 				<button type="button" className="cp-go" onClick={props.onJudge}>
-					go on judging
+					{leftToJudge(comparison) ? "go on judging" : "look at them again"}
 				</button>
-				<button type="button" className="cp-go" onClick={giveUp}>
+				<button type="button" className="cp-go" onClick={() => end("giveUp")}>
 					give up, drop my picks
 				</button>
 			</p>

@@ -14,6 +14,7 @@ import { sawPair } from "./blind-judging";
 import { CaseAsked } from "./case-asked";
 import { A_PAIR, VerdictWord } from "./comparison-words";
 import { nameOf } from "./comparisons-reading";
+import { JudgingWarning } from "./judging-warning";
 import { PairJudgment, PairReplies, RESULTS } from "./pair";
 
 const HUMAN_DIFFERS = "human differs";
@@ -158,6 +159,7 @@ export function PairsPage(props: {
 					→
 				</button>
 			</nav>
+			<JudgingWarning held={held} versions={[comparison.a, comparison.b]} />
 			{pair ? (
 				<PairRead key={pair.n} {...props} pair={pair} />
 			) : (

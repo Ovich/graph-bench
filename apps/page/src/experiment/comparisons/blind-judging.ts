@@ -13,9 +13,12 @@ const pathOf = (n: number): string => `/api/comparisons/${n}/picks`;
 export const isBeingJudgedByHuman = ({ human }: Comparison): boolean =>
 	human !== undefined && !human.found;
 
+export const leftToJudge = ({ human }: Comparison): number =>
+	human ? human.judged.of - human.judged.count : 0;
+
 /** In place of how it ended, in the list and the pane. */
-export function judgingWords({ human }: Comparison): string {
-	const left = human ? human.judged.of - human.judged.count : 0;
+export function judgingWords(comparison: Comparison): string {
+	const left = leftToJudge(comparison);
 	// no break between the number and its word
 	return left
 		? `you are judging, ${left}\u00a0left`
@@ -51,8 +54,8 @@ async function act<T>(n: number, body: BlindAct): Promise<Answer<T>> {
 		const said = (await response.json()) as T | BlindRefusal;
 		const { refused, now } = said as BlindRefusal;
 		return response.ok ? { value: said as T } : { problem: refused, now };
-	} catch (error) {
-		return { problem: String(error) };
+	} catch {
+		return { problem: "the bench does not answer" };
 	}
 }
 
