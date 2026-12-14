@@ -26,7 +26,7 @@ export interface EventFact {
 
 export interface StopFacts {
 	mandate: Mandate;
-	rounds: RoundFact[];
+	rounds: readonly RoundFact[];
 	events: EventFact[];
 	/** What the question's other experiments spent (D14). */
 	spentBefore: number;
@@ -34,7 +34,7 @@ export interface StopFacts {
 	waiting: Pick<ExperimentVerdict, "variant" | "kind" | "what">[];
 }
 
-const spendOf = (rounds: RoundFact[]): number =>
+const spendOf = (rounds: readonly RoundFact[]): number =>
 	rounds.reduce((sum, round) => sum + round.cost, 0);
 
 /** The first round count at which the question's spend reached `share` of the budget, if it did. */

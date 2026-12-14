@@ -129,7 +129,7 @@ export const answersOf = (
 
 /** In the order their first round was sent. An answered `ask` is over: the idea's verdict is again the one before it. */
 export function ideaGroupsOf<Round extends IdeaRound>(
-	rounds: Round[],
+	rounds: readonly Round[],
 	verdicts: ExperimentVerdict[],
 	answers: PersonAnswer[],
 ): IdeaGroup<Round>[] {
@@ -166,7 +166,7 @@ const lastTryAt = (group: IdeaGroup): string =>
 
 /** The idea of the newest changed try round: the one `together` decides on. */
 export const newestIdeaOf = <Round extends IdeaRound>(
-	groups: IdeaGroup<Round>[],
+	groups: readonly IdeaGroup<Round>[],
 ): IdeaGroup<Round> | undefined =>
 	groups
 		.filter((group) => !group.baseline && lastTryAt(group))
@@ -191,7 +191,7 @@ export interface WaitFacts {
 export function waitFactsOf(
 	mode: InvolveMode,
 	answers: PersonAnswer[],
-	groups: IdeaGroup[],
+	groups: readonly IdeaGroup[],
 	ended: string | undefined,
 ): WaitFacts {
 	const newest = newestIdeaOf(groups);

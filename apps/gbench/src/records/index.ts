@@ -27,6 +27,7 @@ import {
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { gradesOf } from "./grades-records";
+import { changeMarkOf, keptUntilWrite } from "./kept-readings";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
@@ -723,17 +724,10 @@ function readsOf(database: Database, folder: string, path: string) {
 		/** The newest Activity seq, 0 when none. */
 		seq: newestSeq,
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */
-		changeMark: (): string => {
-			const own =
-				database
-					.query<{ changes: number }, []>("SELECT total_changes() AS changes")
-					.get()?.changes ?? 0;
-			const other =
-				database
-					.query<{ data_version: number }, []>("PRAGMA data_version")
-					.get()?.data_version ?? 0;
-			return `${own}:${other}`;
-		},
+		changeMark: (): string => changeMarkOf(database),
+		/** A reading made once between two writes, shared by every answer that asks it: what it returns is never changed. */
+		kept: <Reading>(name: string, read: () => Reading): Reading =>
+			keptUntilWrite(database, name, read),
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),

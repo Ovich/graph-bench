@@ -279,6 +279,13 @@ export function labReadsOf(database: Database) {
 					)
 					.all(experiment)
 					.map(tryOf),
+			/** The experiment the variant's last try under one was sent under. */
+			experimentOf: (variant: string): number | undefined =>
+				database
+					.query<{ experiment: number }, [string]>(
+						"SELECT experiment FROM tries WHERE variant = ? AND experiment IS NOT NULL ORDER BY round DESC, n DESC LIMIT 1",
+					)
+					.get(variant)?.experiment,
 			/** The experiment's answered tries' responses, for a search of them. */
 			repliesOf: (
 				experiment: number,

@@ -513,7 +513,7 @@ function roundOf(
 function callsOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-	rounds: HeldRound[],
+	rounds: readonly HeldRound[],
 	verdicts: VerdictRecord[],
 	peerNames: string[],
 ): ExperimentCallRounds[] {

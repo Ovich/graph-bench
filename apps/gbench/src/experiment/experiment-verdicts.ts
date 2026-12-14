@@ -14,11 +14,7 @@ import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, VerdictRecord } from "../records";
 import { ANSWER_HINT, decideHint, WAIT_LINE } from "./consts";
 import { experimentOfVariant, lateMark } from "./experiment-late";
-import {
-	type ExperimentContext,
-	heldIdeasOf,
-	ideaOfVariant,
-} from "./experiment-rounds";
+import { type ExperimentContext, heldIdeasOf } from "./experiment-rounds";
 import {
 	type ExperimentVerbContext,
 	experimentAnswer,
@@ -51,10 +47,10 @@ export function waitingWords(
 	if (verdict.state !== "waiting") return "";
 	const experiment = context.records.experiments.get(verdict.experiment);
 	const held = experiment && heldIdeasOf(context, experiment);
-	const group = held && ideaOfVariant(held.groups, verdict.variant);
+	const group = held?.ofVariant.get(verdict.variant);
 	// settled by a later verdict, an answer or the end: no one is waited on
 	const current = group?.verdict as VerdictRecord | undefined;
-	if (!group || current?.seq !== verdict.seq)
+	if (!held || !group || current?.seq !== verdict.seq)
 		return verdict.kind === "ask" ? "  answered" : "  proposed";
 	const waits = waitingOf(group, held.facts);
 	if (waits?.stops) return "  waiting on the person";
@@ -99,15 +95,12 @@ export function verdictsOnIdea(
 	variant: string,
 ): VerdictRecord[] {
 	const experiment = experimentOfVariant(context, variant);
-	const group =
-		experiment &&
-		ideaOfVariant(heldIdeasOf(context, experiment).groups, variant);
-	const cases = new Set(group?.rounds.map((round) => round.variant));
-	return experiment
-		? context.records.verdicts
-				.of(experiment.id)
-				.filter((verdict) => cases.has(verdict.variant))
-		: [];
+	if (!experiment) return [];
+	const { ofVariant } = heldIdeasOf(context, experiment);
+	const group = ofVariant.get(variant);
+	return context.records.verdicts
+		.of(experiment.id)
+		.filter((verdict) => group && ofVariant.get(verdict.variant) === group);
 }
 
 /** Whether the idea a variant is a case of was dropped; a baseline is the recorded call, never a dropped idea. */
@@ -117,8 +110,7 @@ export function isDropped(
 ): boolean {
 	const experiment = experimentOfVariant(context, variant);
 	const group =
-		experiment &&
-		ideaOfVariant(heldIdeasOf(context, experiment).groups, variant);
+		experiment && heldIdeasOf(context, experiment).ofVariant.get(variant);
 	return (
 		group?.baseline === false &&
 		group.verdict?.kind === "drop" &&
@@ -203,8 +195,7 @@ export function filedVerdict(
 			gbenchLine("show", `exp:${past.id}`),
 		);
 	const held = experiment && heldIdeasOf(context, experiment);
-	const idea =
-		held && variant ? ideaOfVariant(held.groups, variant) : undefined;
+	const idea = variant ? held?.ofVariant.get(variant) : undefined;
 	const proposal =
 		options.by === undefined && idea?.verdict?.state === "waiting"
 			? (idea.verdict as VerdictRecord)
