@@ -7,14 +7,21 @@ import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { HELP_LINE } from "./consts";
-import { drawOf, drawsOf, spentBy } from "./experiment-draws";
+import {
+	afterKeep,
+	confirmationOf,
+	measuresKeep,
+	shortOfConfirming,
+	spentBy,
+	startOf,
+} from "./experiment-confirmation";
+import { drawOf, drawsOf } from "./experiment-draws";
 import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
 import {
 	basisOf,
 	countsOf,
 	foundOf,
 	judgmentsOf,
-	keepOrBack,
 	recordedJudge,
 	versionsCompared,
 } from "./experiment-judged";
@@ -27,7 +34,7 @@ import {
 	variantsFound,
 	verdictSectionOf,
 } from "./experiment-reads";
-import { confirmationOf, keepOf, referenceOf } from "./experiment-reference";
+import { keepsOn, referenceOf } from "./experiment-reference";
 import {
 	type ExperimentContext,
 	ideaFactsOf,
@@ -241,10 +248,15 @@ export const Experiment = {
 	/** The line that draws a version's answers again, and its price. */
 	draw: drawOf,
 	draws: drawsOf,
-	/** A version's keep that holds, and whether new answers bore it out; what is no new answer for two versions. */
-	keep: keepOf,
+	/** A version's keeps that nothing took back; whether new answers bear them out, in words and the lines it asks for. */
+	keeps: keepsOn,
 	confirmation: confirmationOf,
-	keepOrBack,
+	afterKeep,
+	/** Where every version is measured from; a comparison of a kept one with it, and why it may confirm nothing. */
+	start: startOf,
+	measuresKeep,
+	shortOfConfirming,
+	/** What is no new answer for two versions. */
 	spent: spentBy,
 	/** What a comparison found of one of its versions; how many versions were compared. */
 	findingOn: foundOf,

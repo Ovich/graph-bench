@@ -68,6 +68,7 @@ function readComparison(
 	record: ComparisonRecord,
 ): Comparison {
 	const { setup } = record;
+	const experiment = context.records.experiments.get(record.experiment);
 	const pairs = context.records.comparisons.pairsOf(record.id);
 	const isDone = (file: number) =>
 		pairs.every((pair) => pair.file !== file || isPicked(pair));
@@ -97,7 +98,9 @@ function readComparison(
 		kind: setup.kind,
 		...(setup.fresh ? { fresh: true } : {}),
 		...(setup.choseBy ? { choseBy: setup.choseBy } : {}),
-		...(setup.fromStart ? { fromStart: true } : {}),
+		...(experiment && Experiment.measuresKeep(context, experiment, record)
+			? { fromStart: true }
+			: {}),
 		...(earlier.length ? { earlier } : {}),
 		casesShared: setup.casesShared,
 		rubric: 1,

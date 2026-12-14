@@ -23,7 +23,7 @@ import type {
 	PairRecord,
 	Records,
 } from "../records";
-import { findingOf } from "./compare-numbers";
+import { findingOf, lacksPicks } from "./compare-numbers";
 import {
 	addressOf,
 	commonCases,
@@ -73,22 +73,36 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 	const asked = askedOf(context, request);
 	if ("exit" in asked) return asked;
 	const { experiment, a, b, kind, isFresh, replies } = asked;
-	const held = context.records.comparisons.of(experiment.id);
-	const ofBoth = held.filter((each) => isOf(each, a.key) && isOf(each, b.key));
+	const ofBoth = context.records.comparisons
+		.of(experiment.id)
+		.filter((each) => isOfBoth(each, a.key, b.key));
 	const open = ofBoth.findLast((each) => !each.ended);
 	const picks = request.flags.picks ? (request.inputText ?? "") : "";
 	if (open) return readPicks(context, open, picks);
-	// a look is no comparison yet, and another rule for the replies is another reading; only --fresh reads new answers
-	const last = ofBoth.findLast(
-		({ setup }) =>
-			(kind === "look" ? setup.kind !== "same" : setup.kind === kind) &&
-			(!replies || ruleOf(setup.replies) === ruleOf(replies.name)),
+	const isFull = ({ setup }: ComparisonRecord) => setup.kind === "full";
+	// once a full one exists, its answers by another rule for the replies are a look: only --fresh reads new ones
+	const isAgain = kind === "full" && ofBoth.some(isFull);
+	const ofRule = ofBoth.filter(
+		({ setup }) => !replies || ruleOf(setup.replies) === ruleOf(replies.name),
 	);
-	return last && !isFresh
-		? comparisonAnswer(context, last)
-		: started(asked, ofBoth);
+	const last =
+		kind === "full"
+			? (ofRule.findLast(isFull) ?? (isAgain ? ofRule.at(-1) : undefined))
+			: ofRule.at(-1);
+	if (last && !isFresh) return comparisonAnswer(context, last);
+	return started(
+		isAgain && !isFresh ? { ...asked, kind: "look", most: 1 } : asked,
+		ofBoth,
+	);
 };
 
+/** Of these two and no others, whichever was named first. */
+const isOfBoth = (
+	record: ComparisonRecord,
+	a: VersionKey,
+	b: VersionKey,
+): boolean =>
+	(record.a === a && record.b === b) || (record.a === b && record.b === a);
 const isOf = (record: ComparisonRecord, key: VersionKey): boolean =>
 	record.a === key || record.b === key;
 const ruleOf = (named: string | undefined) => named?.replace(/@.*$/, "");
@@ -137,7 +151,9 @@ function askedOf(
 	// while one of its comparisons is open, the version alone names it
 	const open = context.records.comparisons
 		.of(experiment.id)
-		.findLast((each) => !each.ended && isOf(each, a.key));
+		.findLast(
+			(each) => !each.ended && each.setup.kind !== "same" && isOf(each, a.key),
+		);
 	const other = open && (open.a === a.key ? open.b : open.a);
 	const key = other ?? Experiment.reference(context, experiment).version;
 	const b = typedB
@@ -161,8 +177,10 @@ function askedOf(
 	return {
 		context,
 		experiment,
-		a,
-		b,
+		// what every version is measured from stands second, however it was typed
+		...(a.key === Experiment.start(context, experiment)
+			? { a: b, b: a }
+			: { a, b }),
 		kind: a.key === b.key ? "same" : most === 1 ? "look" : "full",
 		most,
 		isFresh: flags.fresh === true,
@@ -242,12 +260,10 @@ function started(
 	]
 		.sort((one, other) => one.n - other.n)
 		.map((pair, at) => ({ ...pair, n: at + 1, blindId: blindId() }));
-	const kept = Experiment.keep(context, experiment, a.key);
-	const isFromStart = kept !== undefined && b.key === ORIGINAL;
 	const readIn = ({ a: one, b: other }: PairRecord) =>
 		[one, other].map(addressOf);
 	const choseBy = (["a", "b"] as const).flatMap((side) => {
-		const keep = Experiment.keep(context, experiment, { a, b }[side].key);
+		const [keep] = Experiment.keeps(context, experiment, { a, b }[side].key);
 		const n = keep?.comparison;
 		if (n === undefined) return [];
 		const chose = new Set(comparisons.pairsOf(n).flatMap(readIn));
@@ -266,13 +282,6 @@ function started(
 				: {}),
 			...(ofBoth.length && isFresh ? { fresh: true } : {}),
 			...(choseBy ? { choseBy } : {}),
-			...(isFromStart ? { fromStart: true } : {}),
-			// on answers no keep had read: what it finds is no luck of theirs
-			...(isFromStart &&
-			kind === "full" &&
-			pairs.flatMap(readIn).every((address) => !spent.has(address))
-				? { confirms: true }
-				: {}),
 			...(isThin ? { isThin: true } : {}),
 			casesShared: commonCases(a, b).length,
 			...(replies ? { replies: replies.name } : {}),
@@ -486,7 +495,13 @@ function readPicks(
 	comparisons.pick(id, [...picked.values()], {
 		isEnded: true,
 		...(numbers
-			? { setup: { ...setup, found: findingOf(setup.kind, numbers) } }
+			? {
+					setup: {
+						...setup,
+						found: findingOf(setup.kind, numbers),
+						...(setup.isShort || lacksPicks(pairs) ? { isVoid: true } : {}),
+					},
+				}
 			: {}),
 	});
 	return {

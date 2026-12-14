@@ -1,0 +1,338 @@
+// A keep borne out on new answers (the compare spec §3): what counts, what it stops, and every way around it that the two
+// independent reviews found.
+import { afterEach, expect, test } from "bun:test";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { Compare } from "../compare";
+import { Experiment } from "../experiment";
+import type { ExperimentRecord } from "../records";
+import {
+	comparedBench,
+	holds,
+	judged,
+	RUBRIC,
+	type Rule,
+} from "./compare-bench";
+import { labNames, type TagBench, tagBench } from "./tag-unit-bench";
+
+const benches: TagBench[] = [];
+afterEach(() => {
+	for (const bench of benches.splice(0)) bench.end();
+});
+/** Never better or worse, whatever the lot: a tie on every pair. */
+const even = (): Rule => () => "tie";
+async function found(
+	bench: TagBench,
+	args: string[],
+	rule: Rule,
+	flags: Record<string, string | boolean> = {},
+): Promise<VerbAnswer> {
+	judged(await bench.compare(args, flags), rule);
+	const { fresh: _, ...again } = flags;
+	return bench.compare(args, again);
+}
+/** New answers of both, on the first cases. */
+async function drawAgain(
+	bench: TagBench,
+	cases: number,
+	n = "3",
+	...of: string[]
+) {
+	for (const ending of of.length ? of : ["", "-2"])
+		for (let at = 0; at < cases; at++)
+			await bench.resend({ n }, [`v:c${at}x${ending}`]);
+}
+const keep = (bench: TagBench, version: string, agreed?: string) =>
+	bench.decide(
+		[version, "keep", "reads better"],
+		agreed === undefined ? {} : { agreed },
+	);
+const isRefused = async (answer: Promise<VerbAnswer>) =>
+	(await answer).exit === EXIT.refused;
+const stateOf = (bench: TagBench, key = "why:shorter") =>
+	Experiment.confirmation(
+		bench.context as never,
+		bench.context.records.experiments.get(1) as ExperimentRecord,
+		key,
+	);
+const shown = async (bench: TagBench) => (await bench.show("exp:1")).text;
+/** v1 "shorter" kept on compare:1, by the human unless said; v2 "kinder" beats it. */
+async function kept(
+	cases = 8,
+	options: Parameters<typeof comparedBench>[1] & { waits?: true } = {},
+) {
+	const all = await comparedBench(cases, options);
+	benches.push(all.bench);
+	await all.send("shorter");
+	await found(all.bench, ["v1"], holds("shorter"));
+	const yes = await keep(all.bench, "v1", options.waits ? undefined : "yes");
+	const next = async (words: string, version: string) => {
+		await all.send(words);
+		return found(all.bench, [version], holds(words));
+	};
+	return { ...all, yes, next };
+}
+
+test("the next keep waits for it or for the human's word; confirmed, it goes; no keep's answers are new", async () => {
+	const { bench, yes, next } = await kept();
+	expect(yes.text).toContain(
+		'v1 "shorter" is not confirmed on new answers yet: draw again',
+	);
+	expect(yes.next.slice(0, 3)).toEqual([
+		"gbench resend --tag t --n 3",
+		"gbench resend --tag t --version original --n 3",
+		"gbench compare v1 original --fresh",
+	]);
+	const lucky = await next("kinder", "v2");
+	expect(lucky.text).toContain(
+		'the answers of v1 "shorter" are those that chose it (compare:1)',
+	);
+	expect(lucky.text).toContain("2 versions compared; about 1 in 40");
+	// another one to beat does not lift it
+	await bench.experimentVerb({ against: "original" });
+	await found(bench, ["v2"], holds("kinder"));
+	const early = await keep(bench, "v2");
+	expect(early.exit).toBe(EXIT.refused);
+	expect(early.text).toContain("that comes before the next keep");
+	expect(early.next.at(-1)).toBe("gbench compare v1 original --fresh");
+	await drawAgain(bench, 8);
+	const borne = await found(bench, ["v1", "original"], holds("shorter"), {
+		fresh: true,
+	});
+	expect(borne.text).toContain(
+		'v1 "shorter" is confirmed on new answers (compare:4)',
+	);
+	expect(borne.next).toEqual(["gbench show '@exp'"]);
+	expect(await isRefused(keep(bench, "v2"))).toBe(false);
+	expect(await shown(bench)).toContain(
+		"keep, confirmed on new answers (compare:4): reads better",
+	);
+	// the human's word lifts it too
+	await next("calmer", "v3");
+	expect(await isRefused(keep(bench, "v3"))).toBe(true);
+	expect((await keep(bench, "v3", "keep it")).exit).toBe(EXIT.done);
+});
+
+test("less than most shared cases with two new pairs, answers a keep rests on, a look, lost sends: nothing is confirmed, and why", async () => {
+	const { bench, next } = await kept(21);
+	const old = await bench.compare(["v1", "original"], { fresh: true });
+	expect(old.exit).toBe(EXIT.refused);
+	await drawAgain(bench, 1, "2");
+	const few = await found(bench, ["v1", "original"], even(), { fresh: true });
+	expect(few.text).toContain(
+		"it confirms nothing of the keep: 2 new answers of both are there on 1 of 21 cases",
+	);
+	expect(few.next.at(-1)).toBe("gbench compare v1 original --fresh");
+	expect(stateOf(bench)).toMatchObject({ state: "waiting", by: [] });
+	await next("kinder", "v2");
+	expect(await isRefused(keep(bench, "v2"))).toBe(true);
+	await drawAgain(bench, 21, "2");
+	const look = await found(bench, ["v1", "original"], holds("shorter"), {
+		fresh: true,
+		pairs: "1",
+	});
+	expect(look.text).toContain("it confirms nothing of the keep: it is a look");
+	await drawAgain(bench, 21, "2");
+	bench.reply(() => new Response("{}", { status: 400 }));
+	await bench.resend({ tag: "t", version: "original", n: "2" });
+	const short = await found(bench, ["v1", "original"], holds("shorter"), {
+		fresh: true,
+	});
+	expect(short.text).toContain("too many sends failed or pairs have no pick");
+	expect(stateOf(bench)?.state).toBe("waiting");
+}, 30_000);
+
+test("typed the other way round it is the same comparison, and confirms", async () => {
+	const { bench } = await kept();
+	await drawAgain(bench, 8);
+	const turned = await found(bench, ["original", "v1"], holds("shorter"), {
+		fresh: true,
+	});
+	expect(turned.data).toMatchObject({ a: "why:shorter", b: "original" });
+	expect(stateOf(bench)?.state).toBe("confirmed");
+});
+
+test("worse stands whatever is compared after it, until the human's word, however it is typed", async () => {
+	const good = [
+		...RUBRIC,
+		{ name: "short", passes_when: "under 9 words", by: "script" },
+	];
+	for (const on of [undefined, "human"]) {
+		const { bench, send } = await kept(8, { good });
+		bench.context.records.grades.add({
+			target: { kind: "try", variant: "c1x-2", n: 1 },
+			check: "short",
+			ok: true,
+			why: "3 words",
+			by: "words.ts",
+			source: "words.ts@1",
+		});
+		await drawAgain(bench, 8);
+		const worse = await found(bench, ["v1", "original"], holds("original"), {
+			fresh: true,
+		});
+		const ways = ["drop", "keep"].map(
+			(kind) => `gbench decide v1 ${kind} '<reason>' --agreed '<their words>'`,
+		);
+		expect(worse.next).toEqual(ways);
+		await drawAgain(bench, 8);
+		await found(bench, ["v1", "original"], even(), { fresh: true });
+		expect(await shown(bench)).toContain(
+			"keep, worse than the original on new answers (compare:2; compare:3 not certain): the human keeps it or goes back",
+		);
+		const waits = () =>
+			Experiment.list(bench.context as never).experiments[0]?.waitsForHuman;
+		expect(waits()).toBe("decision");
+		await send("kinder");
+		await found(bench, ["v2"], holds("kinder"));
+		const next = await keep(bench, "v2");
+		expect([next.exit, next.next]).toEqual([EXIT.refused, ways]);
+		for (const kind of ["keep", "drop"])
+			expect(await isRefused(bench.decide(["v1", kind, "x"]))).toBe(true);
+		await Bun.sleep(5);
+		await bench.decide(["v1", "keep", "it stays"], {
+			agreed: "I keep it",
+			...(on ? { on } : {}),
+		});
+		expect(stateOf(bench)?.state).toBe("not settled");
+		expect(waits()).not.toBe("decision");
+		expect(await isRefused(keep(bench, "v2"))).toBe(false);
+	}
+}, 30_000);
+
+test("not settled lets the next keep go; asked again until better, the tries are counted", async () => {
+	const { bench, next } = await kept();
+	await drawAgain(bench, 8);
+	await found(bench, ["v1", "original"], even(), { fresh: true });
+	expect(await shown(bench)).toContain(
+		"keep, not settled by new answers (compare:2): a slight real gain is missed as often as not",
+	);
+	await drawAgain(bench, 8);
+	await found(bench, ["v1", "original"], holds("shorter"), { fresh: true });
+	expect(await shown(bench)).toContain(
+		"keep, confirmed on new answers at try 2 (compare:3; compare:2 not certain)",
+	);
+	await next("kinder", "v2");
+	expect(await isRefused(keep(bench, "v2"))).toBe(false);
+});
+
+test("a keep that waits for the human counts as one: the next waits, the luck is said, a confirmation before the yes holds", async () => {
+	const { bench, next } = await kept(8, { waits: true });
+	await bench.experimentVerb({ against: "v1" });
+	const lucky = await next("kinder", "v2");
+	expect(lucky.text).toContain("are those that chose it (compare:1)");
+	expect(await isRefused(keep(bench, "v2"))).toBe(true);
+	await drawAgain(bench, 8);
+	await found(bench, ["v1", "original"], holds("shorter"), { fresh: true });
+	const yes = await bench.decide(["v1", "keep"], { agreed: "yes" });
+	expect(yes.text).toContain("confirmed on new answers (compare:3)");
+	expect(yes.next).toEqual(["gbench show '@exp'"]);
+	await keep(bench, "v2", "this one too");
+	const ended = await bench.experimentVerb({ end: true });
+	expect(ended.text).toContain(
+		'v1 "shorter": confirmed on new answers (compare:3)',
+	);
+	expect(ended.text).toContain('v2 "kinder": not confirmed on new answers yet');
+});
+
+test("a keep rests on the one to beat alone, and says against whom; what the human kept only the human drops", async () => {
+	const { bench, send } = await comparedBench(8);
+	benches.push(bench);
+	await send("good");
+	await send("awful");
+	await found(bench, ["v1"], holds("original"));
+	await found(bench, ["v1", "v2"], holds("good"));
+	const lost = await keep(bench, "v1");
+	expect(lost.exit).toBe(EXIT.refused);
+	expect(lost.text).toContain("compare:1 against the original, worse");
+	await found(bench, ["v2"], holds("awful"), { pairs: "1" });
+	expect((await keep(bench, "v2")).text).toContain(
+		"it was compared, but not with the one to beat, the original",
+	);
+	await keep(bench, "v1", "I like it");
+	const drop = await bench.decide(["v1", "drop", "superseded"]);
+	expect([drop.exit, drop.next]).toEqual([
+		EXIT.refused,
+		["gbench decide v1 drop '<reason>' --agreed '<their words>'"],
+	]);
+	expect(
+		(await bench.decide(["v1", "drop", "x"], { agreed: "drop it" })).exit,
+	).toBe(EXIT.done);
+	expect(stateOf(bench, "why:good")).toBeUndefined();
+});
+
+test("the original kept needs none; never sent, the first one compared with is the start", async () => {
+	const { bench, send } = await comparedBench(8);
+	benches.push(bench);
+	await send("shorter");
+	await found(bench, ["v1"], holds("original"));
+	await keep(bench, "v:c0x", "the original stays");
+	await send("kinder");
+	await found(bench, ["v2"], holds("kinder"));
+	expect(await isRefused(keep(bench, "v2"))).toBe(false);
+
+	const bare = tagBench();
+	benches.push(bare);
+	await bare.experiment(50, "at-end", RUBRIC);
+	let turn = 0;
+	bare.reply(
+		(_lab, _nth, system = "") =>
+			new Response(
+				[
+					{
+						type: "content_block_start",
+						index: 0,
+						content_block: { type: "text", text: "" },
+					},
+					{
+						type: "content_block_delta",
+						index: 0,
+						delta: { type: "text_delta", text: `${system} answer ${turn++}` },
+					},
+					{ type: "message_stop" },
+				]
+					.map((event) => `data: ${JSON.stringify(event)}\n\n`)
+					.join(""),
+			),
+	);
+	for (const words of ["plain", "shorter", "kinder"]) {
+		for (const name of labNames(8)) await bare.lab(name, "t", "asked", words);
+		await bare.resend({ tag: "t", n: "3", why: words });
+	}
+	const versions = Compare.in(
+		bare.context as never,
+		bare.context.records.experiments.get(1) as ExperimentRecord,
+	).versions;
+	expect(versions.map(({ key }) => key)).not.toContain("original");
+	await found(bare, ["v2", "v1"], holds("shorter"));
+	const yes = await keep(bare, "v2", "yes");
+	expect(yes.next.at(-2)).toBe("gbench compare v2 v1 --fresh");
+});
+
+test("a version against itself never answers with another's files; another rule for the replies is a look", async () => {
+	const { bench, send } = await comparedBench(8);
+	benches.push(bench);
+	await send("shorter");
+	await bench.compare(["v1"]);
+	const itself = await bench.compare(["v1", "v1"]);
+	expect(itself.data).toMatchObject({ n: 2, kind: "same" });
+	judged(await bench.compare(["v1"]), even());
+	await bench.compare(["v1"]);
+	const { tries, variants } = bench.context.records;
+	const lines = variants
+		.takenNames()
+		.flatMap((name) =>
+			tries.ofVariant(name).map(({ n }) =>
+				JSON.stringify({
+					reply: `v:${name}/t:${n}`,
+					text: `${name.endsWith("-2") ? "shorter" : "original"} ${name} ${n}`,
+				}),
+			),
+		)
+		.join("\n");
+	const flags = { replies: "two.jsonl" };
+	judged(await bench.compare(["v1"], flags, lines), holds("shorter"));
+	const other = await bench.compare(["v1"], flags, lines);
+	expect(other.text).toContain("a look, leans better");
+	expect((await bench.compare(["v1"], flags, lines)).text).toBe(other.text);
+	expect((await bench.compare(["v1"])).data).toMatchObject({ n: 1 });
+});

@@ -16,7 +16,6 @@ export interface ComparisonSetup
 		| "fresh"
 		| "choseBy"
 		| "casesShared"
-		| "fromStart"
 		| "replies"
 		| "failed"
 		| "messagesLeftOut"
@@ -33,8 +32,8 @@ export interface ComparisonSetup
 	files: string[];
 	/** What it found, kept as it ended: a decision asks for it where no pick is read. */
 	found?: Finding;
-	/** Of a kept version against the original, on answers no keep had rested on: what confirms the keep. */
-	confirms?: true;
+	/** Too many sends failed, or pairs ended without a pick, for any verdict. */
+	isVoid?: true;
 	/** A look because most cases had one answer of a version. */
 	isThin?: true;
 	/** Pairs with no usable pick went to a fresh judge once. */

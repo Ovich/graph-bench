@@ -14,7 +14,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, VerdictRecord } from "../records";
 import { ANSWER_HINT, decideHint, WAIT_LINE } from "./consts";
-import { afterKeep } from "./experiment-draws";
+import { afterKeep } from "./experiment-confirmation";
 import {
 	basisOf,
 	basisWords,
@@ -24,7 +24,6 @@ import {
 	versionsCompared,
 } from "./experiment-judged";
 import { experimentOfVariant, lateMark } from "./experiment-late";
-import { confirmationOf } from "./experiment-reference";
 import { type ExperimentContext, heldIdeasOf } from "./experiment-rounds";
 import {
 	type ExperimentVerbContext,
@@ -348,11 +347,7 @@ function filedAnswer(
 	const hint = kind === "ask" ? ANSWER_HINT : decideHint(variant);
 	const version = versionOfVariant(context, experiment, variant);
 	const kept =
-		kind === "keep" &&
-		!waits &&
-		options.by === undefined &&
-		version &&
-		confirmationOf(context, experiment, version.key) === "waiting"
+		kind === "keep" && options.by === undefined && version
 			? afterKeep(context, experiment, version)
 			: undefined;
 	return experimentAnswer(
@@ -364,7 +359,7 @@ function filedAnswer(
 				? luckWords(versionsCompared(context, experiment))
 				: []),
 			...(waits ? [hint] : []),
-			...(kept ? [kept.text] : []),
+			...(kept?.text ?? []),
 		].join("\n"),
 		stops
 			? [WAIT_LINE]

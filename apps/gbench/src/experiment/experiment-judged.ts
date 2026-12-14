@@ -7,6 +7,7 @@ import {
 	type VerdictKind,
 	type VersionJudgment,
 	type VersionKey,
+	versionWords,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import type {
@@ -14,8 +15,8 @@ import type {
 	ExperimentRecord,
 	VerdictRecord,
 } from "../records";
-import { afterKeep } from "./experiment-draws";
-import { confirmationOf, lastKept } from "./experiment-reference";
+import { startOf, waitsForKeep } from "./experiment-confirmation";
+import { referenceOf } from "./experiment-reference";
 import type { ExperimentContext } from "./experiment-rounds";
 import {
 	type HeldVersion,
@@ -74,6 +75,16 @@ export const foundOf = (
 				word === "better" ? "worse" : "better",
 			) as Finding | undefined);
 
+/** What a keep is measured by: the one to beat; for that one itself, what it is measured from. */
+const rivalOf = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	key: VersionKey,
+): VersionKey => {
+	const { version } = referenceOf(context, experiment);
+	return version === key ? startOf(context, experiment) : version;
+};
+
 /** Every judgment a version has from another than its author, the strongest first. */
 export function judgmentsOf(
 	context: ExperimentContext,
@@ -82,10 +93,21 @@ export function judgmentsOf(
 ): VersionJudgment[] {
 	const { records } = context;
 	const held = comparisonsOf(context, experiment, version);
+	const rival = rivalOf(context, experiment, version.key);
 	const newest = (kind: "full" | "look") => {
-		const last = held.findLast((each) => each.setup.kind === kind);
+		const ofKind = held.filter((each) => each.setup.kind === kind);
+		const otherOf = ({ a, b }: ComparisonRecord) => (a === version.key ? b : a);
+		const last =
+			ofKind.findLast((each) => otherOf(each) === rival) ?? ofKind.at(-1);
 		const found = last && foundOf(last, version.key);
-		return found && { on: "comparison" as const, n: last.id, found };
+		return (
+			found && {
+				on: "comparison" as const,
+				n: last.id,
+				against: otherOf(last),
+				found,
+			}
+		);
 	};
 	const [full, look] = [newest("full"), newest("look")];
 	const names = new Set(version.variants.map((variant) => variant.name));
@@ -126,49 +148,6 @@ const canRest = (kind: VerdictKind, judgment: VersionJudgment): boolean => {
 	}
 };
 
-/**
- * The version kept last, while new answers have not borne it out: the next keep waits for that, or for the human's word. An
- * experiment of 15 versions, none better, shows a false "better" one time in four. Found worse on them, it was luck: only
- * the human keeps it or goes back.
- */
-function waitsOnKept(
-	context: ExperimentContext,
-	experiment: ExperimentRecord,
-	version: HeldVersion,
-	kind: VerdictKind,
-): { refused: string; next: string[] } | undefined {
-	const kept = lastKept(context, experiment);
-	const isItself = kept?.key === version.key;
-	if (!kept || (kind === "keep") === isItself) return undefined;
-	const confirmed = confirmationOf(context, experiment, kept.key);
-	if (confirmed === "waiting")
-		return isItself
-			? undefined
-			: {
-					refused: `${kept.label} is kept, not confirmed on new answers yet: that comes before the next keep, or the human's word (--agreed)`,
-					next: afterKeep(context, experiment, kept).next,
-				};
-	return confirmed?.found === "worse"
-		? {
-				refused: `on new answers ${kept.label} is worse than the original (compare:${confirmed.n}): ask the human whether it stays or goes; until then no other is kept`,
-				next: keepOrBack(kept),
-			}
-		: undefined;
-}
-
-/** The human's two ways out of a keep that new answers found worse. */
-export const keepOrBack = ({ address }: HeldVersion): string[] =>
-	["drop", "keep"].map((kind) =>
-		gbenchLine(
-			"decide",
-			address,
-			kind,
-			"<reason>",
-			"--agreed",
-			"<their words>",
-		),
-	);
-
 /** Versions a comparison set against another, the original aside: the more, the likelier one looks better by luck. */
 export const versionsCompared = (
 	context: ExperimentContext,
@@ -205,39 +184,42 @@ export function evidenceFor(
 	const { kind, on, variant } = asked;
 	const version = versionOfVariant(context, experiment, variant);
 	const held = version ? judgmentsOf(context, experiment, version) : [];
-	const lost = held.find(
+	const isKeep = kind === "keep";
+	const rival = rivalOf(context, experiment, version?.key ?? "");
+	// a win over another version is no ground for a keep
+	const ground = held.filter(
+		(each) => !isKeep || each.on !== "comparison" || each.against === rival,
+	);
+	const lost = ground.find(
 		(each) => each.on === "comparison" && !each.look && each.found === "worse",
 	);
 	if (version && !asked.isHumans) {
-		if (kind === "keep" && lost?.on === "comparison")
-			return {
-				refused: `compare:${lost.n} found it worse: only the human can keep it`,
-				next: [gbenchLine("show", `compare:${lost.n}`)],
-			};
-		const waits =
-			(kind === "keep" || kind === "drop") &&
-			waitsOnKept(context, experiment, version, kind);
+		const waits = waitsForKeep(context, experiment, version, kind);
 		if (waits) return waits;
+		if (isKeep && lost)
+			return {
+				refused: `${basisWords(lost)}: only the human can keep it`,
+				next: [gbenchLine("show", `compare:${"n" in lost ? lost.n : ""}`)],
+			};
 	}
 	const all = [
-		...held,
+		...ground,
 		...(asked.isHumans ? [{ on: "human" as const }] : []),
-	].filter(
-		(each) => canRest(kind, each) && !(kind === "keep" && each === lost),
-	);
+	].filter((each) => canRest(kind, each) && !(isKeep && each === lost));
 	const judgment = all.find(
 		(each) =>
 			on === undefined ||
 			(each.on === "script" ? `check:${each.check}` : each.on) === on,
 	);
 	if (judgment) return { judgment };
-	const isKeep = kind === "keep";
 	const known = recordedJudge(context, experiment, variant);
 	const why = on
 		? `nothing to rest on by --on ${on}`
-		: `no one but its author has judged it${known === NO_OTHER_JUDGE ? "" : ` (${known}: no pick between two versions)`}`;
+		: ground.length < held.length
+			? `it was compared, but not with the one to beat, ${versionWords(rival)}`
+			: `no one but its author has judged it${known === NO_OTHER_JUDGE ? "" : ` (${known}: no pick between two versions)`}`;
 	return {
-		refused: `${why}: ${isKeep ? "a keep rests on a full comparison, a script's count or the human" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the human`}`,
+		refused: `${why}: ${isKeep ? "a keep rests on a full comparison with the one to beat, a script's count or the human" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the human`}`,
 		next: [
 			gbenchLine(
 				"compare",
@@ -285,10 +267,10 @@ export function restedOn(
 	judgment: VersionJudgment,
 ): Pick<VerdictRecord, "restsOn" | "comparison"> {
 	const version = versionOfVariant(context, experiment, variant);
-	const beside =
-		judgment.on === "comparison"
-			? judgment.n
-			: version && comparisonsOf(context, experiment, version).at(-1)?.id;
+	const beside = [
+		judgment,
+		...(version ? judgmentsOf(context, experiment, version) : []),
+	].flatMap((each) => (each.on === "comparison" ? [each.n] : []))[0];
 	return {
 		restsOn: judgment,
 		...(beside === undefined ? {} : { comparison: beside }),
@@ -299,7 +281,7 @@ export function restedOn(
 export function basisWords(basis: DecisionBasis): string {
 	switch (basis.on) {
 		case "comparison":
-			return `${basis.look ? "a look, " : ""}compare:${basis.n}, ${basis.found}`;
+			return `${basis.look ? "a look, " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${basis.found}`;
 		case "script":
 			return `the script's count of ${basis.check}, ${basis.count} of ${basis.of}`;
 		case "peer":

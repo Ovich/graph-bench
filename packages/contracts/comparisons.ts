@@ -30,6 +30,8 @@ export interface GradeStep extends Interval {
 	b: number;
 	/** 0 lies outside the interval, at least 6 cases differ, and it is no look. */
 	clear: boolean;
+	/** Cases that differ: under 6 it is never clear. */
+	differ: number;
 	/** The cases it is over: an equal pair counts as no difference, an empty reply has no grade. */
 	cases: number;
 }
@@ -65,15 +67,25 @@ export type Finding =
 	| "leans worse"
 	| "leans neither way";
 
-/** A share in percent. An end that is not even never reads as 50, nor one that is not whole as 0 or 100. */
+/** A share in percent, never claiming more than it is: no 50 that is not even, no 0 or 100 that is not whole. */
 export function sharePercent(share: number): string {
-	const whole = Math.round(share * 100);
-	const isFalse =
-		(whole === 50 && share !== 0.5) ||
-		(whole === 0 && share > 0) ||
-		(whole === 100 && share < 1);
-	return isFalse ? (share * 100).toFixed(1) : `${whole}`;
+	const percent = share * 100;
+	const isFalse = (digits: number) =>
+		[0, 50, 100].some(
+			(each) =>
+				Number(percent.toFixed(digits)) === each &&
+				Math.abs(percent - each) > 1e-6,
+		);
+	return percent.toFixed([0, 1, 2, 3, 4].find((each) => !isFalse(each)) ?? 5);
 }
+
+/** A version in a sentence, by its key. */
+export const versionWords = (key: VersionKey): string =>
+	key === "original"
+		? "the original"
+		: key.startsWith("why:")
+			? `"${key.slice("why:".length)}"`
+			: key;
 
 /** What the picks of a finished comparison come to. */
 export interface ComparisonNumbers {
@@ -90,6 +102,8 @@ export interface ComparisonNumbers {
 	answersEach?: number;
 	/** Pairs by how they ended for `a`; `noPick`, left out of every number. */
 	pairs: { won: number; lost: number; tied: number; noPick: number };
+	/** Pairs whose two replies are the same: a tie, and no difference in the grades. */
+	equal?: number;
 	/** Absent when every pair was a tie no judge read. */
 	grades?: GradeStep;
 	criteria: CriterionStep[];
@@ -121,8 +135,14 @@ export interface Rubric {
 
 /** Someone else's judgment of a version, never its author's: what a decision can rest on. */
 export type VersionJudgment =
-	/** `found`: what it said of this version. */
-	| { on: "comparison"; n: number; look?: true; found: Finding }
+	/** `found`: what it said of this version, beside `against`. */
+	| {
+			on: "comparison";
+			n: number;
+			look?: true;
+			against: VersionKey;
+			found: Finding;
+	  }
 	/** Its count on the version, as it stood: a script's count may speak against it. */
 	| ({ on: "script"; check: string } & Count)
 	| { on: "peer"; by: string }
@@ -138,6 +158,58 @@ export type DecisionBasis =
 	| VersionJudgment
 	| { on: "recorded"; judged: string };
 
+/**
+ * Whether new answers bear a keep out: the version and what it is measured from (`against`, the original where it was sent)
+ * compared on answers no keep rests on. `waiting`: not yet, and the next keep waits for it. `worse`: the human keeps it or
+ * goes back, and no other is kept before; `overruled`: they kept it knowing. `unchecked`: the rubric has nothing a judge reads.
+ */
+export interface KeepConfirmation {
+	state:
+		| "waiting"
+		| "confirmed"
+		| "not settled"
+		| "worse"
+		| "overruled"
+		| "unchecked";
+	against: VersionKey;
+	/** Every comparison that could tell, oldest first. */
+	by: { n: number; found: Finding }[];
+}
+
+/** After "kept, ": the same on the page and in the CLI. Asked often enough, equal versions pass: the tries are counted. */
+export function confirmationWords({
+	state,
+	against,
+	by,
+}: KeepConfirmation): string {
+	const shown = by.findLast(
+		({ found }) => state !== "worse" || found === "worse",
+	);
+	const others = Map.groupBy(
+		by.filter((each) => each !== shown),
+		(each) => each.found,
+	);
+	const beside = [...others].map(
+		([found, held]) => `compare:${held.map(({ n }) => n).join(", ")} ${found}`,
+	);
+	const on = `compare:${shown?.n}${beside.length ? `; ${beside.join("; ")}` : ""}`;
+	const tries = by.length > 1 ? ` at try ${by.length}` : "";
+	switch (state) {
+		case "waiting":
+			return "not confirmed on new answers yet";
+		case "confirmed":
+			return `confirmed on new answers${tries} (${on})`;
+		case "not settled":
+			return `not settled by new answers${tries} (${on}): a slight real gain is missed as often as not`;
+		case "worse":
+			return `worse than ${versionWords(against)} on new answers (${on}): the human keeps it or goes back`;
+		case "overruled":
+			return `worse on new answers (${on}), and the human keeps it`;
+		case "unchecked":
+			return "unchecked: the rubric has no criterion for a judge";
+	}
+}
+
 export interface VersionDecision {
 	version: VersionKey;
 	/** The variant it was filed on. */
@@ -150,11 +222,8 @@ export interface VersionDecision {
 	/** The human's words, when they decided. */
 	humanWords?: string;
 	basis: DecisionBasis;
-	/**
-	 * On a keep that holds: the version and the original compared on answers that chose nothing. `waiting` until it is done,
-	 * and no other version is kept before it without the human's word.
-	 */
-	confirmed?: "waiting" | { n: number; found: Finding };
+	/** On a version's keep, one that waits for the human too, while nothing took it back. */
+	confirmation?: KeepConfirmation;
 	/** The version's newest finished comparison when it was filed, whatever it rests on: the row it stands on. */
 	comparison?: number;
 	at: string;

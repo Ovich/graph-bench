@@ -140,6 +140,7 @@ function stepOf(
 			differ >= CASES_APART_LEAST &&
 			(apart.low > 0 || apart.high < 0),
 		cases: byCase.length,
+		differ,
 	};
 }
 
@@ -151,6 +152,10 @@ const countOf = (held: readonly boolean[]): Count | undefined =>
 	held.length
 		? { count: held.filter(Boolean).length, of: held.length }
 		: undefined;
+
+/** Too many pairs without a pick for any verdict. */
+export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
+	all.filter((pair) => !pair.better).length > all.length * NO_PICK_MOST;
 
 /** In a word: the verdict, or where a look leans. */
 export const findingOf = (
@@ -190,7 +195,7 @@ export function numbersOf(
 		share.low > 0.5 ? "better" : share.high < 0.5 ? "worse" : "not certain";
 	const openFor = options.isShort
 		? "failed sends"
-		: noPick > all.length * NO_PICK_MOST
+		: lacksPicks(all)
 			? "pairs without a pick"
 			: uneven < CASES_APART_LEAST
 				? "few cases"
@@ -225,6 +230,7 @@ export function numbersOf(
 			return better === "a" ? apart < 0 : apart > 0;
 		}),
 	);
+	const equal = pairs.filter((pair) => pair.isEqual).length;
 	const twice = pairs.filter((pair) => pair.twice).length;
 	const ended = (better: JudgedPair["better"]) =>
 		pairs.filter((pair) => pair.better === better).length;
@@ -240,6 +246,7 @@ export function numbersOf(
 			? { answersEach: pairs.length / byCase.length }
 			: {}),
 		pairs: { won: ended("a"), lost: ended("b"), tied: ended("tie"), noPick },
+		...(equal ? { equal } : {}),
 		...(graded.length ? { grades: stepOf(pairs, wholeOf, T_95, isLook) } : {}),
 		criteria: graded.length
 			? options.criteria.map((name) => ({

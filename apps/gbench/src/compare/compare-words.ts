@@ -4,6 +4,7 @@ import {
 	type Comparison,
 	type Count,
 	EXIT,
+	type GradeStep,
 	type Interval,
 	sharePercent,
 	signedGrade,
@@ -18,13 +19,17 @@ import {
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
-import type { ComparisonRecord } from "../records";
+import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { findingOf } from "./compare-numbers";
 import { comparisonOf, namesOf } from "./compare-reads";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
 const between = ({ low, high }: Interval, sure = ""): string =>
 	`(${signedGrade(low)} to ${signedGrade(high)}${sure})`;
+
+/** Its interval is clear of 0, and too few cases differ for that to count. */
+const isFewApart = ({ low, high, clear, differ }: GradeStep): boolean =>
+	!clear && differ < 6 && (low > 0 || high < 0);
 
 /** Why a share clear of even is no verdict. */
 const OPEN_FOR = {
@@ -88,7 +93,7 @@ function numberLines(
 		`${sharePercent(share.value)} % for ${names.a}, every case counted once, between ${sharePercent(share.low)} and ${sharePercent(share.high)}, 95 %; even is 50. ${size}`,
 		...rows.map(
 			(each) =>
-				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${each.cases < cases ? `, ${each.cases} cases graded` : ""}`,
+				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: not certain` : ""}`,
 		),
 		[
 			`${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${leans.length ? `: ${leans.join(", ")}` : ""}`,
@@ -178,8 +183,11 @@ export function comparisonAnswer(
 					? [
 							...numberLines(said, labels, record.setup.judge),
 							...noteLines(said, labels),
+							...(experiment && said.fromStart
+								? keepLines(context, experiment, record)
+								: []),
 							...(said.numbers?.verdict === "better" &&
-							!record.setup.confirms &&
+							!said.fromStart &&
 							experiment
 								? luckWords(Experiment.compared(context, experiment))
 								: []),
@@ -192,6 +200,20 @@ export function comparisonAnswer(
 		),
 		address: `gbench://${context.records.project.name}/compare:${record.id}`,
 	};
+}
+
+/** What a kept version's comparison with the start says of its keep; that it says nothing, and why, when it falls short. */
+function keepLines(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	record: ComparisonRecord,
+): string[] {
+	const short = Experiment.shortOfConfirming(context, experiment, record);
+	const version = Experiment.versions(context, experiment).get(record.a);
+	return [
+		...(short ? [`it confirms nothing of the keep: ${short}`] : []),
+		...(version ? Experiment.afterKeep(context, experiment, version).text : []),
+	];
 }
 
 /** What the verdict leads to: one decision, or the comparison it takes first. */
@@ -224,10 +246,10 @@ function nextOf(
 			? [...full, decide("go-on")]
 			: [...full, decide("drop"), decide("go-on")];
 	}
-	if (record.setup.confirms)
-		return verdict === "worse"
-			? Experiment.keepOrBack(version)
-			: ["gbench show '@exp'"];
+	if (said.fromStart && experiment) {
+		const { next } = Experiment.afterKeep(context, experiment, version);
+		return next.length ? next : ["gbench show '@exp'"];
+	}
 	return verdict === "better"
 		? [decide("keep")]
 		: verdict === "worse"

@@ -32,9 +32,11 @@ function readComparisonsIn(
 		.reverse();
 	const reference = Experiment.reference(context, experiment);
 	const decisions = decisionsIn(context, experiment);
-	const fromStart = comparisons.find(
-		(each) => each.fromStart && each.numbers && each.a === reference.version,
-	)?.n;
+	const fromStart = Experiment.confirmation(
+		context,
+		experiment,
+		reference.version,
+	)?.by.at(-1)?.n;
 	const { judge } = experiment.mandate;
 	const criteria = Experiment.criteria(experiment.mandate);
 	return {
@@ -74,10 +76,11 @@ function decisionsIn(
 		const isOver =
 			experiment.ended !== undefined ||
 			filed.slice(at + 1).some((later) => later.version === version);
-		const holds = Experiment.keep(context, experiment, version);
-		const confirmed =
-			holds?.seq === verdict.seq &&
-			Experiment.confirmation(context, experiment, version);
+		const isKeep =
+			Experiment.keeps(context, experiment, version).at(-1)?.seq ===
+			verdict.seq;
+		const confirmation =
+			isKeep && Experiment.confirmation(context, experiment, version);
 		return {
 			version,
 			variant: verdict.variant,
@@ -87,7 +90,7 @@ function decisionsIn(
 			...(verdict.agreedWords ? { humanWords: verdict.agreedWords } : {}),
 			basis: Experiment.basis(context, experiment, verdict),
 			...(verdict.comparison ? { comparison: verdict.comparison } : {}),
-			...(confirmed ? { confirmed } : {}),
+			...(confirmation ? { confirmation } : {}),
 			at: verdict.at,
 		};
 	});

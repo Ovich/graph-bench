@@ -254,8 +254,21 @@ test("a pick for the reply the same judge graded lower is counted", () => {
 
 test("a share in percent claims no more than it is", () => {
 	expect(
-		[0.5, 0.504, 0.4961, 0.72, 0, 0.002, 1, 0.998].map(sharePercent),
-	).toEqual(["50", "50.4", "49.6", "72", "0", "0.2", "100", "99.8"]);
+		[0.5, 0.504, 0.4961, 0.4996, 0.9997, 0.72, 0, 0.002, 1, 0.998].map(
+			sharePercent,
+		),
+	).toEqual([
+		"50",
+		"50.4",
+		"49.6",
+		"49.96",
+		"99.97",
+		"72",
+		"0",
+		"0.2",
+		"100",
+		"99.8",
+	]);
 });
 
 test("length: how often the longer reply wins; the share at similar length only past 60 %", () => {

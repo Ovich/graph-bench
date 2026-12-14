@@ -28,8 +28,6 @@ export const decideJudged: VerbHandler<Records> = async (context, request) => {
 				messagesLeftOut: 0,
 				casesShared: 0,
 				found: "better",
-				// borne out already: what these tests are about is the decisions
-				confirms: true,
 				facts: {},
 				files: [],
 			}),

@@ -339,10 +339,6 @@ for (const [at, scene] of scenes.experiments.entries()) {
 				kind: held.kind,
 				criteria,
 				...(held.fresh ? { fresh: true } : {}),
-				...(held.fromStart ? { fromStart: true } : {}),
-				...(held.fromStart && held.fresh && held.kind === "full"
-					? { confirms: true }
-					: {}),
 				casesShared: cases.filter((of) =>
 					[held.a, held.b].every((version) => variantOf(version, of)),
 				).length,
@@ -387,11 +383,14 @@ for (const [at, scene] of scenes.experiments.entries()) {
 		version: string,
 	): VersionJudgment => {
 		const n = numbers[basis.n - 1] as number;
-		const found = Experiment.findingOn(
-			records.comparisons.get(n) as ComparisonRecord,
-			keys.get(version) as string,
-		);
-		return { ...basis, n, found: found ?? "not certain" };
+		const key = keys.get(version) as string;
+		const record = records.comparisons.get(n) as ComparisonRecord;
+		return {
+			...basis,
+			n,
+			against: record.a === key ? record.b : record.a,
+			found: Experiment.findingOn(record, key) ?? "not certain",
+		};
 	};
 	const acts = [
 		...scene.decisions.map((each) => ({ ...each, by: "agent" as const })),
