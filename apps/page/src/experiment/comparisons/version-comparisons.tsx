@@ -1,5 +1,6 @@
 // A version's comparisons, in its pane: what was decided on it, what it was compared with, and what was compared with it.
 import type { Comparison, ExperimentComparisons } from "@graph-bench/contracts";
+import { Fragment } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Moment, RowMoment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
@@ -55,6 +56,13 @@ export function VersionComparisons(props: {
 				{judgedBy !== BEING_JUDGED && "judged by: "}
 				<b>{judgedBy}</b>
 				{soFar && `, ${soFar}`}
+				{version.checks.map((check) => (
+					<Fragment key={check.name}>
+						{" · "}
+						{check.name} <b>{check.count}</b>/{check.of}{" "}
+						<small>{check.by}</small>
+					</Fragment>
+				))}
 			</p>
 			{decision && (
 				<div className="cp-decision">

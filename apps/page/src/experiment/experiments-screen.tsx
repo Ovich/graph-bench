@@ -336,11 +336,6 @@ function OpenedExperiment(
 	const versions = [...rows.ideas, ...(rows.original ? [rows.original] : [])];
 	const comparisons = held ? rowsOf(held) : [];
 	const [chosenTab, setTab] = useState<Tab>();
-	// what is typed is looked for in the replies, and only the versions have some
-	const tab: Tab =
-		words || !held
-			? "versions"
-			: (chosenTab ?? (comparisons.length ? "comparisons" : "versions"));
 	const [first, setFirst] = useState<RepliesFirst>({ kind: "newest" });
 	const [pointedAt, setPointedAt] = useState<number>();
 	const pointing = { at: pointedAt, to: setPointedAt };
@@ -351,6 +346,12 @@ function OpenedExperiment(
 	useEffect(() => {
 		if (place.round?.variant !== pressed.current) pressed.current = undefined;
 	}, [place.round]);
+	// what is typed is looked for in the replies, and only the versions have some; a version's address opens on its line
+	const tab: Tab =
+		words || !held
+			? "versions"
+			: (chosenTab ??
+				(comparisons.length && !addressed ? "comparisons" : "versions"));
 	const openVersion = (
 		row: IdeaRow | undefined,
 		replies: RepliesFirst = { kind: "newest" },
@@ -478,6 +479,7 @@ function OpenedExperiment(
 									from={held && fromOf(versionOfRow(held, shown.version)?.key)}
 									checks={rows.checks}
 									find={filter}
+									found={foundIn}
 									first={first}
 									named={addressed}
 									onFirst={setFirst}
@@ -511,7 +513,13 @@ function OpenedExperiment(
 					}}
 				>
 					{(shown) => (
-						<Stays className="cp" opened={opened?.key}>
+						<Stays
+							className="cp"
+							opened={opened?.key}
+							settled={
+								compared !== undefined || experiment.comparisonsAt === undefined
+							}
+						>
 							{held && (
 								<>
 									<div className="cp-top">
@@ -670,9 +678,12 @@ function ExperimentFacts(props: {
 					</button>
 				</span>
 			)}
+			{experiment.spentHere !== undefined && (
+				<Fact value={dollarsOf(experiment.spentHere)} label="here," />
+			)}
 			<Fact
 				value={dollarsOf(experiment.spent)}
-				label={`of ${dollarsOf(experiment.budget)} for tries`}
+				label={`of ${dollarsOf(experiment.budget)} ${experiment.spentHere === undefined ? "for tries" : "on this question"}`}
 				tone={reached ? "err" : undefined}
 				title="what the budget holds: the tries your agent sent"
 				testId="experiment-budget"

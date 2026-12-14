@@ -45,7 +45,7 @@ export function VersionsList(props: {
 						attributes={{ "data-open-key": row.key }}
 						onOpen={() => props.onOpen(row)}
 					>
-						<SentAt at={row.at} rounds={row.rounds} />
+						<SentAt at={row.at} rounds={row.rounds} stacked />
 						<span className="cp-names">
 							<b>{row.title}</b>
 							{version && version.key === held?.reference.version && (

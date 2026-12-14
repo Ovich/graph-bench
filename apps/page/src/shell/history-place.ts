@@ -21,12 +21,22 @@ export const historyPlaceOf = (
 /** An experiment's and a comparison's are the addresses a human says and types; any other place is written whole. */
 export function historyKeyOf(place: HistoryPlace): string {
 	const { address } = place;
-	if (!address || !isLabPlace(address) || address.lab)
+	if (!address || !isLabPlace(address) || (address.lab && address.round))
 		return JSON.stringify(place);
 	// a version's says its experiment too: the variant alone does not
 	return address.round && address.experiment
 		? `${address.experiment}/${labScreenAddressOf(address)}/r:${address.round.round}`
 		: labScreenAddressOf(address);
+}
+
+/** One pair after another of the same comparison. */
+export function isNextPair(from: string, to: string): boolean {
+	const [before, after] = [comparisonOfTyped(from), comparisonOfTyped(to)];
+	return (
+		before?.pair !== undefined &&
+		after?.pair !== undefined &&
+		before.n === after.n
+	);
 }
 
 /** The place a hash key names; `undefined` for one the page never wrote. */
@@ -41,6 +51,8 @@ export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 				round: { variant: version[2], round: Number(version[3]) },
 			},
 		};
+	const lab = /^lab:([^/]+)$/.exec(key)?.[1];
+	if (lab) return { address: { lab } };
 	const comparison = comparisonOfTyped(key);
 	if (comparison) return { address: { lab: "", comparison } };
 	try {

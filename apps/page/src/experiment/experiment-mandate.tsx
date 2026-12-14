@@ -43,7 +43,7 @@ const agreementOf = (words: HumanWords[]) =>
 	words.find((each) => each.on === "agreement");
 
 export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
-	const { mandate, spent, runSpend } = props.experiment;
+	const { mandate, spent, runSpend, agreedAt } = props.experiment;
 	const unasked = props.experiment.humanWords.filter(
 		(words) => words.on === "answer",
 	);
@@ -117,7 +117,9 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 				<dd data-testid="mandate-agreed">
 					{agreement
 						? `“${agreement.words}”, your words`
-						: "not yet: proposed, not agreed"}
+						: agreedAt
+							? momentWordsOf(agreedAt)
+							: "not yet: proposed, not agreed"}
 				</dd>
 				{unasked.length > 0 && (
 					<>

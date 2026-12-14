@@ -38,15 +38,15 @@ export interface LastSent {
 const isSending = (row: LastSent) => row.rounds.some((round) => round.sending);
 
 /**
- * When a row's newest round started, the time the order goes by; while a try of it is being sent, that. Where the list
- * is narrow another day goes without its time.
+ * When a row's newest round started, the time the order goes by; while a try of it is being sent, that. `stacked`:
+ * another day stands over its time.
  */
-export function SentAt(props: LastSent) {
+export function SentAt(props: LastSent & { stacked?: boolean }) {
 	const { day, time } = momentOf(props.at);
 	const sending = isSending(props);
 	return (
 		<time
-			className={day && !sending ? "r sent other-day" : "r sent"}
+			className={props.stacked ? "moment row" : "r sent"}
 			dateTime={props.at}
 			title={`last sent ${wholeMomentOf(props.at)}`}
 			data-testid="sent-at"

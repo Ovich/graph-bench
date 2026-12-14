@@ -569,6 +569,7 @@
 .cp-row em.is-lost {
 	color: var(--err);
 }
+.cp-row b,
 .cp-pair.open .cp-row span {
 	font-weight: 600;
 }

@@ -25,11 +25,14 @@ export function PairsPage(props: {
 	const { pairs } = detail;
 	const pair = pairs.find((each) => each.n === props.pair);
 	// the pairs stepped through: those that ended as the one it opened on, or those of one case
-	const [among, setAmong] = useState<{ result: PairResult } | { case: string }>(
-		{ result: pair?.result ?? "lost" },
-	);
-	const isAmong = (each: ComparedPair) =>
-		"case" in among ? each.case === among.case : each.result === among.result;
+	const [chosen, setAmong] = useState<
+		{ result: PairResult } | { case: string }
+	>({ result: pair?.result ?? "lost" });
+	const isOf = (each: ComparedPair, of: typeof chosen) =>
+		"case" in of ? each.case === of.case : each.result === of.result;
+	// an address, or Back, may name one that is not among them: it is read among its own
+	const among = pair && !isOf(pair, chosen) ? { result: pair.result } : chosen;
+	const isAmong = (each: ComparedPair) => isOf(each, among);
 	const shown = pairs.filter(isAmong);
 	const at = shown.findIndex((each) => each.n === props.pair);
 	const step = (by: number) => {

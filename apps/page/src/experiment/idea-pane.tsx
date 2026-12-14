@@ -62,6 +62,8 @@ export function IdeaPane(props: {
 	/** Its comparisons, over its calls. */
 	children?: ReactNode;
 	find: string;
+	/** Each variant's replies that hold the words looked for. */
+	found?: { variant: string; replies: number }[];
 	first: RepliesFirst;
 	/** The call the address names, when it names one of these. */
 	named?: { variant: string };
@@ -163,6 +165,10 @@ export function IdeaPane(props: {
 						change={alike ? undefined : read.get(lane.variant)}
 						first={props.first}
 						find={props.find}
+						found={
+							props.found?.find((each) => each.variant === lane.variant)
+								?.replies
+						}
 						reads={whole ? [] : reads}
 						onOpenCall={props.onOpenCall}
 					/>
@@ -273,6 +279,14 @@ export function ChangedBetween(props: {
 	);
 }
 
+/** Where in a request a change stands, as it is said. */
+const partWordsOf = (address: string): string => {
+	const [, part, n] = /^(\w+)(?:\[(\d+)\])?/.exec(address) ?? [];
+	if (part === "system") return "the system prompt";
+	if (part === "tools") return "the tools";
+	return part === "messages" ? `message ${Number(n) + 1}` : address;
+};
+
 function Change(props: { change: VariantChange }) {
 	const { blocks, context } = props.change;
 	const parameters = context.parameterChanges ?? [];
@@ -280,7 +294,7 @@ function Change(props: { change: VariantChange }) {
 		<div className="change rpane">
 			{blocks.map((block) => (
 				<div key={block.address}>
-					<code className="f">{block.address}</code>
+					<span className="f">{partWordsOf(block.address)}</span>
 					<TextDiff block={block} changesOnly />
 				</div>
 			))}
@@ -309,6 +323,8 @@ function CallSection(props: {
 	onToggle: () => void;
 	first: RepliesFirst;
 	find: string;
+	/** How many of its replies hold the words looked for. */
+	found?: number;
 	/** The paths to show of each reply; none, the whole. */
 	reads: string[];
 	onOpenCall: (address: string) => void;
@@ -361,6 +377,11 @@ function CallSection(props: {
 						</>
 					) : (
 						<span>{lane.lab}</span>
+					)}
+					{props.found && (
+						<small data-testid="call-found">
+							“{props.find.trim()}” in {props.found}
+						</small>
 					)}
 					<LostOf lane={lane} />
 				</span>

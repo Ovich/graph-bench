@@ -36,6 +36,7 @@ import {
 	historyKeyOf,
 	historyPlaceOf,
 	historyPlaceOfKey,
+	isNextPair,
 } from "./history-place";
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingGraphOf } from "./landing-graph";
@@ -132,6 +133,7 @@ export function AppShell() {
 			}
 			if (place.tool) setTool(place.tool);
 		},
+		isNextPair,
 	);
 	const shownAddress = labPlace
 		? labScreenAddressOf(labPlace)
