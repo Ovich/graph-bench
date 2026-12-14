@@ -76,7 +76,7 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 			/research_js\/[^/]+\/0002/,
 		);
 
-		// the pane's width: dragged, it rests at the nearest step; the arrows move it; all of it hides the list
+		// the pane's width: it rests where the line is let go; the arrows move it a little; dragged far, it hides the list
 		await page.setViewportSize({ width: 1440, height: 800 });
 		const pane = page.getByTestId("inspector");
 		const line = page.getByTestId("side-line");
@@ -95,8 +95,19 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 		await page.mouse.down();
 		await page.mouse.move(grip.x - 100, 400, { steps: 4 });
 		await page.mouse.up();
-		expect(await share()).toBe(60);
+		const chosen = await share();
+		expect(
+			Math.abs(((await line.boundingBox())?.x ?? 0) - (grip.x - 105)),
+		).toBeLessThan(3);
+		expect(chosen).toBeGreaterThan(44);
 		await line.press("ArrowLeft");
+		expect(await share()).toBe(chosen + 2);
+		await line.press("ArrowRight");
+		const held = await line.boundingBox();
+		await page.mouse.move((held?.x ?? 0) + 5, 400);
+		await page.mouse.down();
+		await page.mouse.move(260, 400, { steps: 4 });
+		await page.mouse.up();
 		expect(await share()).toBeGreaterThan(98);
 		await expect(rows).toBeHidden();
 		await line.press("Escape");
@@ -104,10 +115,10 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 		await expect(rows).toBeVisible();
 		// the width chosen holds for the next one opened, and after a reload; the whole width does not
 		await page.locator('[data-testid="call-row"][data-call="0003"]').click();
-		expect(await share()).toBe(60);
+		expect(await share()).toBe(chosen);
 		await page.reload();
 		await page.locator('[data-testid="call-row"][data-call="0001"]').click();
-		expect(await share()).toBe(60);
+		expect(await share()).toBe(chosen);
 		// under the list there is no line to move
 		await page.setViewportSize({ width: 900, height: 800 });
 		await expect(pane).toBeVisible();

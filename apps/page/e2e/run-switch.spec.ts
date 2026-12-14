@@ -408,12 +408,8 @@ test("a fresh page lands on the newest act, an experiment, however late Activity
 		await page.setViewportSize({ width: 820, height: 844 });
 		await page.goto(opened.data.url);
 		const shown = () =>
-			page.evaluate(() =>
-				location.hash
-					? JSON.parse(decodeURIComponent(location.hash.slice(1))).address
-					: undefined,
-			);
-		const there = { lab: "", experiment: "exp:1" };
+			page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
+		const there = "exp:1";
 		await expect.poll(shown).toEqual(there);
 
 		await page.keyboard.press("g");
@@ -447,20 +443,16 @@ test("an experiment's address holds no tool; an address typed over another is re
 			timeout: 45_000,
 		});
 	const hashPlace = () =>
-		page.evaluate(() =>
-			location.hash
-				? JSON.parse(decodeURIComponent(location.hash.slice(1)))
-				: undefined,
-		);
-	const type = (place: object) =>
-		page.evaluate((key) => {
-			location.hash = encodeURIComponent(key);
-		}, JSON.stringify(place));
-	const experiment = { address: { lab: "", experiment: "exp:1" } };
-	const run = {
+		page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
+	const type = (key: string) =>
+		page.evaluate((typed) => {
+			location.hash = encodeURIComponent(typed);
+		}, key);
+	const experiment = "exp:1";
+	const run = JSON.stringify({
 		address: { graphId: GRAPH, run: "r2" },
 		tool: "calls",
-	};
+	});
 	try {
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
