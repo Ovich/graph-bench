@@ -7,12 +7,10 @@ import {
 	NO_OTHER_JUDGE,
 	type VersionDecision,
 } from "@graph-bench/contracts";
-import { Experiment, type ExperimentContext } from "../experiment";
+import { Experiment, type ExperimentContext, ORIGINAL } from "../experiment";
 import type { ExperimentRecord } from "../records";
 import { addressOf } from "./compare-pairs";
 import { comparisonOf } from "./compare-reads";
-
-const ORIGINAL = "original";
 
 /** `GET /api/experiments/:id/comparisons`; read once between two writes. */
 export const comparisonsIn = (
@@ -37,8 +35,8 @@ function readComparisonsIn(
 	const fromStart = comparisons.find(
 		(each) => each.fromStart && each.numbers && each.a === reference.version,
 	)?.n;
-	const { checks, judge } = experiment.mandate;
-	const criteria = (checks ?? []).filter((check) => check.by === "judge");
+	const { judge } = experiment.mandate;
+	const criteria = Experiment.criteria(experiment.mandate);
 	return {
 		reference,
 		...(fromStart ? { fromStart } : {}),
@@ -49,10 +47,7 @@ function readComparisonsIn(
 			? [
 					{
 						n: 1,
-						criteria: criteria.map(({ name, passesWhen }) => ({
-							name,
-							asks: passesWhen,
-						})),
+						criteria,
 						...(judge ? { judge: judge.name } : {}),
 						at: experiment.agreedAt ?? experiment.opened,
 					},
@@ -117,9 +112,7 @@ function versionsIn(
 	const versions = [...Experiment.versions(context, experiment).values()].map(
 		(version): ExperimentVersion => {
 			const names = new Set(version.variants.map(({ name }) => name));
-			const newest = [...version.cases.values()].reduce((one, other) =>
-				other.created > one.created ? other : one,
-			);
+			const { newest } = version;
 			const from =
 				newest.parent &&
 				Experiment.version(context, experiment, newest.parent)?.key;

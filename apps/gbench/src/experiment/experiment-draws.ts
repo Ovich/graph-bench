@@ -79,14 +79,7 @@ export function afterKeep(
 		next: [
 			...draws.map(({ line }) => line),
 			...(original
-				? [
-						gbenchLine(
-							"compare",
-							`v:${[...kept.cases.values()].at(-1)?.name}`,
-							ORIGINAL,
-							"--fresh",
-						),
-					]
+				? [gbenchLine("compare", kept.address, ORIGINAL, "--fresh")]
 				: []),
 		],
 	};

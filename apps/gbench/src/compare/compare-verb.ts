@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer, type VersionKey } from "@graph-bench/contracts";
-import { Experiment } from "../experiment";
+import { Experiment, type HeldVersion, ORIGINAL } from "../experiment";
 import type { LabContext } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { namedByText } from "../lib/named-by-text";
@@ -21,7 +21,6 @@ import type {
 import {
 	addressOf,
 	commonCases,
-	type Drawing,
 	type Drawn,
 	drawnPairs,
 	filesOf,
@@ -38,17 +37,15 @@ import {
 	writeJudgeFile,
 } from "./judge-files";
 
-type Version = Drawing["a"];
 const PAIRS_A_CASE = 3;
 const HELP = "gbench compare --help";
-const ORIGINAL: VersionKey = "original";
 
 /** What the line asks for, once its versions and the rubric are known. */
 interface Asked {
 	context: LabContext;
 	experiment: ExperimentRecord;
-	a: Version;
-	b: Version;
+	a: HeldVersion;
+	b: HeldVersion;
 	kind: ComparisonSetup["kind"];
 	most: number;
 	isFresh: boolean;
@@ -64,11 +61,6 @@ const refused = (context: LabContext, why: string, next: string[]) =>
 
 const textOf = (value: string | boolean | undefined): string | undefined =>
 	typeof value === "string" && value ? value : undefined;
-
-const addressIn = (version: Version): string =>
-	version.key === ORIGINAL
-		? ORIGINAL
-		: `v:${[...version.cases.values()].at(-1)?.name}`;
 
 export const compareVerb: VerbHandler<Records> = async (given, request) => {
 	const context = given as LabContext;
@@ -111,9 +103,7 @@ function askedOf(
 			[experiment ? "gbench show '@exp'" : "gbench experiment --help"],
 		);
 	const { checks } = experiment.mandate;
-	const criteria = (checks ?? [])
-		.filter((check) => check.by === "judge")
-		.map(({ name, passesWhen }) => ({ name, asks: passesWhen }));
+	const criteria = Experiment.criteria(experiment.mandate);
 	if (criteria.length === 0)
 		return refused(
 			context,
@@ -122,10 +112,8 @@ function askedOf(
 				: "good is one sentence: a judge needs 2 to 5 criteria, each asked of one reply",
 			[checks ? "gbench decide --help" : "gbench experiment --help"],
 		);
-	const versionOf = (typed: string): Version | undefined =>
-		typed === ORIGINAL
-			? Experiment.versions(context, experiment).get(ORIGINAL)
-			: Experiment.version(context, experiment, typed.replace(/^v:/, ""));
+	const versionOf = (typed: string) =>
+		Experiment.versionTyped(context, experiment, typed);
 	const missing = (typed: string) =>
 		refused(
 			context,
@@ -155,7 +143,7 @@ function askedOf(
 			`"${a.name}" is the one to beat itself: name what to compare it with`,
 			a.key === ORIGINAL
 				? [HELP]
-				: [gbenchLine("compare", addressIn(a), ORIGINAL)],
+				: [gbenchLine("compare", a.address, ORIGINAL)],
 		);
 	const most = flags.pairs === undefined ? PAIRS_A_CASE : Number(flags.pairs);
 	if (!Number.isInteger(most) || most < 1 || most > 10)
@@ -193,7 +181,7 @@ function started(
 ): VerbAnswer {
 	const { context, experiment, a, b, kind, isFresh, criteria, replies } = asked;
 	const { comparisons } = context.records;
-	const keptOn = (version: Version) =>
+	const keptOn = (version: HeldVersion) =>
 		Experiment.keptOn(context, experiment, version.key);
 	const readBy = (records: (number | undefined)[]) =>
 		new Set(
@@ -398,7 +386,7 @@ const lineOf = (context: LabContext, record: ComparisonRecord): string => {
 		"compare",
 		...[record.a, record.b].flatMap((key) => {
 			const version = versions.get(key);
-			return version ? [addressIn(version)] : [];
+			return version ? [version.address] : [];
 		}),
 	);
 };

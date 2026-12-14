@@ -145,15 +145,14 @@ function nextOf(
 	const experiment = context.records.experiments.get(record.experiment);
 	const version =
 		experiment && Experiment.versions(context, experiment).get(record.a);
-	const variant = [...(version?.cases.values() ?? [])].at(-1)?.name;
-	if (said.kind === "same" || !said.numbers || !variant)
+	if (said.kind === "same" || !said.numbers || !version)
 		return ["gbench show '@exp'"];
 	const decide = (kind: string) =>
-		gbenchLine("decide", `v:${variant}`, kind, "<reason>");
+		gbenchLine("decide", `v:${version.newest.name}`, kind, "<reason>");
 	const { verdict, share } = said.numbers;
 	if (said.kind === "look")
 		return share.value > 0.5
-			? [gbenchLine("compare", `v:${variant}`), decide("go-on")]
+			? [gbenchLine("compare", version.address), decide("go-on")]
 			: [decide("drop"), decide("go-on")];
 	return verdict === "better"
 		? [decide("keep")]

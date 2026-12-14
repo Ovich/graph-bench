@@ -5,7 +5,7 @@
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
-import type { ExperimentRecord, Records } from "../records";
+import type { Records } from "../records";
 import { HELP_LINE } from "./consts";
 import { drawOf } from "./experiment-draws";
 import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
@@ -47,10 +47,14 @@ import {
 } from "./experiment-verbs";
 import { filedVerdict, isDropped } from "./experiment-verdicts";
 import {
-	type HeldVersion,
+	criteriaOf,
 	versionOfVariant,
 	versionsOf,
+	versionTyped,
 } from "./experiment-versions";
+
+export { type HeldVersion, ORIGINAL } from "./experiment-versions";
+
 import { waitBoundMs, waitedOnPerson } from "./experiment-wait";
 import { peerNextLines } from "./peer-next-lines";
 import { triesGradesOf } from "./round-grades";
@@ -199,11 +203,9 @@ export const Experiment = {
 	keptOn: keptOnOf,
 	/** One `--why` on all its cases, or the original, by key; the one a variant is a request of. */
 	versions: versionsOf,
-	version: (
-		context: ExperimentContext,
-		experiment: ExperimentRecord,
-		variant: string,
-	): HeldVersion | undefined => versionOfVariant(context, experiment, variant),
+	version: versionOfVariant,
+	versionTyped,
+	criteria: criteriaOf,
 	/** The experiment a grade or a blind view is read under: the open one, else the one the variant was sent in. */
 	judging: (context: ExperimentContext, variant: string) =>
 		context.records.experiments.current() ??
