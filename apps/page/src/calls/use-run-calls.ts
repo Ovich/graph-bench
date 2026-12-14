@@ -56,14 +56,20 @@ export function useRunCalls(
 			`${callsPathOf(graphId, runName)}/${encodeURIComponent(callNumber)}`,
 		).then((reading) => {
 			if (!current) return;
-			setOpened(
-				"value" in reading
-					? { key: openedKey, call: { reading: "done", detail: reading.value } }
+			setOpened((held) => {
+				if ("value" in reading)
+					return {
+						key: openedKey,
+						call: { reading: "done", detail: reading.value },
+					};
+				// read before: it stays, the read tried again
+				return held?.key === openedKey && held.call.reading === "done"
+					? held
 					: {
 							key: openedKey,
 							call: { reading: "failed", problem: reading.problem },
-						},
-			);
+						};
+			});
 			if ("problem" in reading)
 				retryTimer = setTimeout(
 					() => setRetry((count) => count + 1),

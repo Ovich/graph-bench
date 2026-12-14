@@ -255,6 +255,56 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 	}
 });
 
+// Every read of the run refused at some live seqs: what is shown stays, and is read again when the bench answers.
+test("reads that fail keep the run on screen", async ({ page }) => {
+	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-kept-"));
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: scratch,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: scratch,
+				USERPROFILE: scratch,
+				GBENCH_NO_HUB: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await standInForTheReadApi(page);
+		// the feed ends at each message: the browser asks again, and gets the next seq
+		let seq = 1;
+		await page.route("**/api/live", (route) =>
+			route.fulfill({
+				contentType: "text/event-stream",
+				body: `retry: 200\ndata: {"seq":${seq++}}\n\n`,
+			}),
+		);
+		await page.goto(opened.data.url);
+		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
+		await page.getByTestId("tool-tab-calls").click();
+		await expect(page.getByTestId("call-row")).toHaveCount(3);
+		let refused = 0;
+		await page.route("**/api/runs**", (route) => {
+			refused++;
+			return route.abort();
+		});
+		await expect.poll(() => refused).toBeGreaterThan(6);
+		await expect(page.getByTestId("run-picker-button")).toContainText("r2");
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"3 calls",
+		);
+		await expect(page.getByTestId("call-row")).toHaveCount(3);
+	} finally {
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+		gbench("--stop");
+	}
+});
+
 // A reload lands where the hash says, its tool too, held as it was; never on the newest act (experience-fixes#D16, v2-F14).
 test("a reload keeps the place and tool the hash names", async ({ page }) => {
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-reload-"));
