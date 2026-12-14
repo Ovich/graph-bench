@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Records } from "../records";
-import { Experiment, experimentVerb, verdictVerb } from ".";
+import { Experiment, experimentVerb } from ".";
 import { briefOf } from "./experiment-reads";
+import { decideJudged } from "./judged.test-support";
 
 async function opened(peers: string[] = ["p", "q"]) {
 	let now = Date.parse("2026-12-11T10:00:00Z");
@@ -77,7 +78,7 @@ async function opened(peers: string[] = ["p", "q"]) {
 		});
 	};
 	const verdict = (variant: string, kind: string, what: string, by?: string) =>
-		verdictVerb(context, {
+		decideJudged(context, {
 			verb: "verdict",
 			args: [`v:${variant}`, kind, what],
 			flags: by ? { by } : {},

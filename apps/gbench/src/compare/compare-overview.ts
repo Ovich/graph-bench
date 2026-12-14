@@ -1,0 +1,182 @@
+// An experiment as its versions, comparisons and decisions (the compare spec §5): one read for the page, and the lines
+// `show exp:` gives the agent from it.
+import {
+	type Comparison,
+	type ExperimentComparisons,
+	type ExperimentVersion,
+	NO_OTHER_JUDGE,
+	type VersionDecision,
+} from "@graph-bench/contracts";
+import { Experiment, type ExperimentContext } from "../experiment";
+import type { ExperimentRecord } from "../records";
+import { addressOf } from "./compare-pairs";
+import { comparisonOf } from "./compare-reads";
+
+const ORIGINAL = "original";
+
+/** `GET /api/experiments/:id/comparisons`; read once between two writes. */
+export const comparisonsIn = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): ExperimentComparisons =>
+	context.records.kept(`comparisons in ${experiment.id}`, () =>
+		readComparisonsIn(context, experiment),
+	);
+
+function readComparisonsIn(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): ExperimentComparisons {
+	const { records } = context;
+	const comparisons = records.comparisons
+		.of(experiment.id)
+		.map((each) => comparisonOf(context, each))
+		.reverse();
+	const reference = Experiment.reference(context, experiment);
+	const decisions = decisionsIn(context, experiment);
+	const fromStart = comparisons.find(
+		(each) => each.fromStart && each.numbers && each.a === reference.version,
+	)?.n;
+	const { checks, judge } = experiment.mandate;
+	const criteria = (checks ?? []).filter((check) => check.by === "judge");
+	return {
+		reference,
+		...(fromStart ? { fromStart } : {}),
+		versions: versionsIn(context, experiment, comparisons, decisions),
+		comparisons,
+		decisions,
+		rubrics: criteria.length
+			? [
+					{
+						n: 1,
+						criteria: criteria.map(({ name, passesWhen }) => ({
+							name,
+							asks: passesWhen,
+						})),
+						...(judge ? { judge: judge.name } : {}),
+						at: experiment.agreedAt ?? experiment.opened,
+					},
+				]
+			: [],
+	};
+}
+
+function decisionsIn(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): VersionDecision[] {
+	const answered = context.records.experimentEvents
+		.of(experiment.id)
+		.filter((event) => event.kind === "answered");
+	const filed = context.records.verdicts
+		.of(experiment.id)
+		.flatMap((verdict) => {
+			const version = Experiment.version(context, experiment, verdict.variant);
+			return verdict.by === "agent" && version
+				? [{ verdict, version: version.key }]
+				: [];
+		});
+	return filed.map(({ verdict, version }, at) => {
+		// a later decision on the version, an answer to a question, or the end: no one is waited on
+		const isOver =
+			experiment.ended !== undefined ||
+			filed.slice(at + 1).some((later) => later.version === version) ||
+			(verdict.kind === "ask" &&
+				answered.some((event) => event.at >= verdict.at));
+		return {
+			version,
+			variant: verdict.variant,
+			kind: verdict.kind === "next" ? "go on" : verdict.kind,
+			...(verdict.state === "waiting" && !isOver ? { waits: true } : {}),
+			words: verdict.what,
+			...(verdict.agreedWords ? { personWords: verdict.agreedWords } : {}),
+			basis: Experiment.basis(context, experiment, verdict),
+			...(verdict.comparison ? { comparison: verdict.comparison } : {}),
+			at: verdict.at,
+		};
+	});
+}
+
+function versionsIn(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	comparisons: readonly Comparison[],
+	decisions: readonly VersionDecision[],
+): ExperimentVersion[] {
+	const { records } = context;
+	// every answer a judge read, whatever the comparison: a pair that needed none has no file
+	const judged = new Map(
+		records.comparisons
+			.of(experiment.id)
+			.flatMap((each) => records.comparisons.pairsOf(each.id))
+			.filter((pair) => pair.file !== undefined && pair.better !== undefined)
+			.flatMap(({ a, b }) => [a, b])
+			.map((side) => [addressOf(side), side]),
+	);
+	const opinions = records.verdicts.of(experiment.id);
+	const versions = [...Experiment.versions(context, experiment).values()].map(
+		(version): ExperimentVersion => {
+			const names = new Set(version.variants.map(({ name }) => name));
+			const newest = [...version.cases.values()].reduce((one, other) =>
+				other.created > one.created ? other : one,
+			);
+			const from =
+				newest.parent &&
+				Experiment.version(context, experiment, newest.parent)?.key;
+			const [strongest] = Experiment.judgments(context, experiment, version);
+			const known = Experiment.recordedJudge(context, experiment, newest.name);
+			const isOld =
+				known !== NO_OTHER_JUDGE ||
+				decisions.some(
+					({ version: key, basis }) =>
+						key === version.key && basis.on === "recorded",
+				);
+			const own = comparisons.find(
+				(each) =>
+					each.a === version.key &&
+					each.numbers &&
+					each.kind !== "same" &&
+					!each.fromStart,
+			);
+			return {
+				key: version.key,
+				name: version.name,
+				variant: newest.name,
+				...(from ? { from } : {}),
+				changes: newest.changes,
+				at: version.variants[0]?.created ?? "",
+				cases: version.cases.size,
+				answers: version.variants.reduce(
+					(sum, { name }) => sum + records.tries.answeredOf(name).count,
+					0,
+				),
+				answersJudged: [...judged.values()].filter(({ variant }) =>
+					names.has(variant),
+				).length,
+				checks: Experiment.counts(context, experiment, version),
+				opinions: opinions.flatMap(({ by, variant, kind, what, at }) =>
+					by !== "agent" && names.has(variant) && kind !== "ask"
+						? [
+								{
+									by: by.peer,
+									kind: kind === "next" ? "go on" : kind,
+									words: what,
+									at,
+								},
+							]
+						: [],
+				),
+				...(strongest
+					? { judged: strongest }
+					: isOld
+						? { judged: { on: "recorded", judged: known } }
+						: {}),
+				...(own ? { comparison: own.n } : {}),
+			};
+		},
+	);
+	return versions.sort(
+		(one, other) =>
+			Number(other.key === ORIGINAL) - Number(one.key === ORIGINAL),
+	);
+}

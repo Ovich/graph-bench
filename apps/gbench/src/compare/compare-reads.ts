@@ -1,0 +1,158 @@
+// A comparison as it is read, by `compare` and `show compare:<n>`, and by the page: its setup, how far its judges are, and
+// its numbers, worked out again from the picks at each read.
+import type {
+	ComparedPair,
+	ComparedReply,
+	Comparison,
+	ComparisonDetail,
+	Side,
+	VersionKey,
+} from "@graph-bench/contracts";
+import { Experiment, type ExperimentContext } from "../experiment";
+import { Lab } from "../lab";
+import type { ComparisonRecord, PairRecord } from "../records";
+import { numbersOf, wholeOf } from "./compare-numbers";
+import { addressOf } from "./compare-pairs";
+
+const wordsIn = (text: string): number =>
+	text.split(/\s+/).filter(Boolean).length;
+
+/** A pair whose judge gave it a pick, or that needed none. */
+const isPicked = (pair: PairRecord) => pair.better !== undefined;
+
+/** Which judges' files are answered: at least one of its pairs has a pick, or none is left open. */
+export const filesAnswered = (
+	record: ComparisonRecord,
+	pairs: readonly PairRecord[],
+): boolean[] =>
+	record.setup.files.map((_, at) => {
+		const own = pairs.filter((pair) => pair.file === at + 1);
+		return own.length === 0 || own.some(isPicked);
+	});
+
+/** Read once between two writes: the page asks for every comparison of an experiment. */
+export const comparisonOf = (
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): Comparison =>
+	context.records.kept(`comparison ${record.id}`, () =>
+		readComparison(context, record),
+	);
+
+function readComparison(
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): Comparison {
+	const { setup } = record;
+	const pairs = context.records.comparisons.pairsOf(record.id);
+	const answered = filesAnswered(record, pairs);
+	const numbers = record.ended
+		? numbersOf(
+				pairs.map((pair) => ({
+					...pair,
+					words: { a: wordsIn(pair.a.text), b: wordsIn(pair.b.text) },
+					answers: `${addressOf(pair.a)} ${addressOf(pair.b)}`,
+				})),
+				{
+					kind: setup.kind,
+					criteria: setup.criteria.map(({ name }) => name),
+					isShort: setup.isShort,
+				},
+			)
+		: undefined;
+	const same =
+		setup.kind === "same"
+			? undefined
+			: context.records.comparisons
+					.of(record.experiment)
+					.findLast((each) => each.setup.kind === "same" && each.ended);
+	const itself = same && comparisonOf(context, same).numbers?.ordersAgree;
+	return {
+		n: record.id,
+		at: record.at,
+		a: record.a,
+		b: record.b,
+		kind: setup.kind,
+		...(setup.fresh ? { fresh: true } : {}),
+		...(setup.choseBy ? { choseBy: setup.choseBy } : {}),
+		...(setup.fromStart ? { fromStart: true } : {}),
+		rubric: 1,
+		judges: {
+			count: answered.filter(Boolean).length,
+			of: answered.length,
+		},
+		...(setup.replies ? { replies: setup.replies } : {}),
+		failed: setup.failed,
+		messagesLeftOut: setup.messagesLeftOut,
+		...(numbers ? { numbers } : {}),
+		...(itself ? { againstItself: { n: same.id, ...itself } } : {}),
+	};
+}
+
+/** A version's words; its key when the experiment no longer holds it. */
+export const nameOf = (
+	context: ExperimentContext,
+	experiment: number,
+	key: VersionKey,
+): string => {
+	const held = context.records.experiments.get(experiment);
+	return (
+		(held && Experiment.versions(context, held).get(key)?.name) ??
+		key.replace(/^why:/, "")
+	);
+};
+
+/** `GET /api/comparisons/:n`: the pairs and the facts only once it is finished, for a pair names its sides. */
+export function comparisonDetail(
+	context: ExperimentContext,
+	n: number,
+): ComparisonDetail | undefined {
+	const record = context.records.comparisons.get(n);
+	if (!record) return undefined;
+	const pairs = record.ended ? context.records.comparisons.pairsOf(n) : [];
+	const byCase = Map.groupBy(pairs, (pair) => pair.case);
+	const replyOf = (pair: PairRecord, side: Side): ComparedReply => {
+		const { variant, n: number, text } = pair[side];
+		const held = record.setup.replies
+			? context.records.tries
+					.ofVariant(variant)
+					.find((each) => each.kind === "try" && each.n === number)
+			: undefined;
+		const grades = pair.grades?.[side];
+		return {
+			address: addressOf(pair[side]),
+			text,
+			...(held ? { raw: Lab.replyText(held) } : {}),
+			words: wordsIn(text),
+			...(grades
+				? { grades, grade: Math.round(wholeOf(grades) * 10) / 10 }
+				: {}),
+		};
+	};
+	return {
+		...comparisonOf(context, record),
+		experiment: `exp:${record.experiment}`,
+		names: {
+			a: nameOf(context, record.experiment, record.a),
+			b: nameOf(context, record.experiment, record.b),
+		},
+		pairs: pairs.map((pair): ComparedPair => {
+			const held = byCase.get(pair.case) ?? [];
+			return {
+				n: pair.n,
+				case: pair.case,
+				nth: held.indexOf(pair) + 1,
+				of: held.length,
+				result:
+					pair.better === undefined
+						? "no pick"
+						: ({ a: "won", b: "lost", tie: "tied" } as const)[pair.better],
+				first: pair.first,
+				...(pair.why ? { why: pair.why } : {}),
+				a: replyOf(pair, "a"),
+				b: replyOf(pair, "b"),
+			};
+		}),
+		facts: record.ended ? record.setup.facts : {},
+	};
+}

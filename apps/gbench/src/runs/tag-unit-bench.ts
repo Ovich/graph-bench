@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
-import { experimentVerb } from "../experiment";
+import { compareVerb } from "../compare";
+import { decideVerb, experimentVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
 import { ratesVerb } from "./rates-verb";
@@ -71,7 +72,12 @@ export interface TagBench {
 	/** The most requests open at once since the last reset. */
 	mostOpen: () => number;
 	reply: (next: Reply) => void;
-	lab: (name: string, tag?: string, text?: string) => Promise<VerbAnswer>;
+	lab: (
+		name: string,
+		tag?: string,
+		text?: string,
+		system?: string,
+	) => Promise<VerbAnswer>;
 	resend: (
 		flags: Record<string, string | boolean>,
 		args?: string[],
@@ -84,7 +90,17 @@ export interface TagBench {
 	experiment: (
 		budget: number,
 		involve?: string,
-		model?: string,
+		good?: unknown,
+		more?: Record<string, unknown>,
+	) => Promise<VerbAnswer>;
+	compare: (
+		args: string[],
+		flags?: Record<string, string | boolean>,
+		inputText?: string,
+	) => Promise<VerbAnswer>;
+	decide: (
+		args: string[],
+		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
 	experimentVerb: (
 		flags: Record<string, string | boolean>,
@@ -163,7 +179,7 @@ export function tagBench(
 		reply: (next) => {
 			reply = next;
 		},
-		lab: (name, tag = "t", text = "") =>
+		lab: (name, tag = "t", text = "", system) =>
 			labVerb(
 				context,
 				request(
@@ -173,6 +189,7 @@ export function tagBench(
 					JSON.stringify({
 						model: options.model ?? "claude-haiku-5-5",
 						max_tokens: 100,
+						...(system ? { system } : {}),
 						messages: [{ role: "user", content: `${name} ${text}` }],
 					}),
 				),
@@ -182,7 +199,11 @@ export function tagBench(
 		show: (address, flags = {}) =>
 			showVerb(context, request("show", [address], flags)),
 		rates: (flags) => ratesVerb(context, request("rates", [], flags)),
-		experiment: (budget, involve = "at-end") =>
+		compare: (args, flags = {}, inputText) =>
+			compareVerb(context, request("compare", args, flags, inputText)),
+		decide: (args, flags = {}) =>
+			decideVerb(context, request("decide", args, flags)),
+		experiment: (budget, involve = "at-end", good = "holds", more = {}) =>
 			experimentVerb(
 				context,
 				request(
@@ -190,11 +211,12 @@ export function tagBench(
 					["does it hold?"],
 					{ agreed: "go" },
 					JSON.stringify({
-						good: "holds",
+						good,
 						read: ["response.text"],
 						budget,
 						involve,
 						peers: [],
+						...more,
 					}),
 				),
 			),

@@ -664,7 +664,34 @@ function detailOf(
 		})),
 		personWords: personWordsOf(context, experiment),
 		reads: context.records.reads.ofExperiment(experiment.id),
+		...stampOf(context, experiment, events.length),
 	};
+}
+
+/** What `comparisons` would answer anew for: a version, a comparison, a pick, a decision, a reference. */
+function stampOf(
+	context: ExperimentContext,
+	{ id }: ExperimentRecord,
+	events: number,
+): Pick<ExperimentDetail, "comparisonsAt"> {
+	const { comparisons, verdicts } = context.records;
+	const held = comparisons.of(id);
+	const filed = verdicts.of(id);
+	if (!held.length && !filed.length) return {};
+	const open = held
+		.filter((each) => !each.ended)
+		.flatMap((each) => comparisons.pairsOf(each.id));
+	const parts = [
+		held.length,
+		open.length,
+		open.filter((pair) => pair.better).length,
+		filed.length,
+		filed.filter((each) => each.state === "held").length,
+		events,
+		// a variant sent for the first time may be a new version
+		new Set(roundsOf(context, id).map((round) => round.variant)).size,
+	];
+	return { comparisonsAt: parts.join(".") };
 }
 
 /** `GET /api/experiments/:id/found?words=`: the variants with a reply that holds the words, case apart. */

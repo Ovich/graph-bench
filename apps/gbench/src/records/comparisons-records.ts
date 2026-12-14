@@ -1,0 +1,155 @@
+// The comparisons of versions and their pairs (the compare spec): what was set up, and what the judges picked. What the
+// picks come to is worked out where it is read, never stored.
+import type { Database } from "bun:sqlite";
+import type { CaseFacts, Comparison, Side } from "@graph-bench/contracts";
+
+/** What a comparison was started with. */
+export interface ComparisonSetup
+	extends Pick<
+		Comparison,
+		| "kind"
+		| "fresh"
+		| "choseBy"
+		| "fromStart"
+		| "replies"
+		| "failed"
+		| "messagesLeftOut"
+	> {
+	criteria: { name: string; asks: string }[];
+	/** The project's own instructions to the judge: their name, `coach@3f2a`. */
+	judge?: string;
+	/** Too many sends failed on one side. */
+	isShort: boolean;
+	/** By case. */
+	facts: Record<string, CaseFacts>;
+	/** The judges' files, in order: the pair at `file` 1 is in the first. */
+	files: string[];
+	/** Pairs with no usable pick went to a fresh judge once. */
+	askedAgain?: true;
+}
+
+export interface ComparisonRecord {
+	id: number;
+	experiment: number;
+	/** Versions' keys. */
+	a: string;
+	b: string;
+	at: string;
+	ended?: string;
+	setup: ComparisonSetup;
+}
+
+export interface PairSide {
+	variant: string;
+	n: number;
+	/** As the judge read it. */
+	text: string;
+}
+
+export interface PairRecord {
+	n: number;
+	/** What the judge calls it; another for each order. */
+	blindId: string;
+	case: string;
+	a: PairSide;
+	b: PairSide;
+	/** The side shown first. */
+	first: Side;
+	/** Its file's place from 1; absent for a pair no judge has to read. */
+	file?: number;
+	better?: Side | "tie";
+	grades?: Record<Side, Record<string, number>>;
+	why?: string;
+}
+
+interface Row {
+	id: number;
+	experiment: number;
+	a: string;
+	b: string;
+	at: string;
+	ended: string | null;
+	setup: string;
+}
+const comparisonOf = ({ ended, setup, ...row }: Row): ComparisonRecord => ({
+	...row,
+	...(ended ? { ended } : {}),
+	setup: JSON.parse(setup) as ComparisonSetup,
+});
+
+export const comparisonReadsOf = (database: Database) => ({
+	comparisons: {
+		get: (id: number): ComparisonRecord | undefined => {
+			const row = database
+				.query<Row, [number]>("SELECT * FROM comparisons WHERE id = ?")
+				.get(id);
+			return row ? comparisonOf(row) : undefined;
+		},
+		/** Oldest first. */
+		of: (experiment: number): ComparisonRecord[] =>
+			database
+				.query<Row, [number]>(
+					"SELECT * FROM comparisons WHERE experiment = ? ORDER BY id",
+				)
+				.all(experiment)
+				.map(comparisonOf),
+		pairsOf: (id: number): PairRecord[] =>
+			database
+				.query<{ pair: string }, [number]>(
+					"SELECT pair FROM comparison_pairs WHERE comparison = ? ORDER BY n",
+				)
+				.all(id)
+				.map(({ pair }) => JSON.parse(pair) as PairRecord),
+	},
+});
+
+export function comparisonWritesOf(database: Database, now: () => string) {
+	const keep = (id: number, pairs: PairRecord[], setup?: ComparisonSetup) => {
+		for (const pair of pairs)
+			database.run("INSERT OR REPLACE INTO comparison_pairs VALUES (?, ?, ?)", [
+				id,
+				pair.n,
+				JSON.stringify(pair),
+			]);
+		if (setup)
+			database.run("UPDATE comparisons SET setup = ? WHERE id = ?", [
+				JSON.stringify(setup),
+				id,
+			]);
+	};
+	return {
+		comparisons: {
+			...comparisonReadsOf(database).comparisons,
+			/** With its pairs, whole or not at all; `setupOf` is told the number it got. */
+			add: (
+				made: Pick<ComparisonRecord, "experiment" | "a" | "b">,
+				pairs: PairRecord[],
+				setupOf: (id: number) => ComparisonSetup,
+			): number =>
+				database.transaction(() => {
+					const id = Number(
+						database.run(
+							"INSERT INTO comparisons (experiment, a, b, at, setup) VALUES (?, ?, ?, ?, '{}')",
+							[made.experiment, made.a, made.b, now()],
+						).lastInsertRowid,
+					);
+					keep(id, pairs, setupOf(id));
+					return id;
+				})(),
+			/** What the judges said, and what became of the comparison with it. */
+			pick: (
+				id: number,
+				picked: PairRecord[],
+				change: { setup?: ComparisonSetup; isEnded?: boolean },
+			): void =>
+				database.transaction(() => {
+					keep(id, picked, change.setup);
+					if (change.isEnded)
+						database.run("UPDATE comparisons SET ended = ? WHERE id = ?", [
+							now(),
+							id,
+						]);
+				})(),
+		},
+	};
+}

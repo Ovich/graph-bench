@@ -13,6 +13,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture, captureFieldsOf } from "../capture";
 import { Client } from "../client";
+import { Compare } from "../compare";
 import { Cost } from "../cost";
 import type { AttachedGraphs } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
@@ -433,6 +434,21 @@ export const experimentResponse = (
 	context: ExperimentContext,
 	id: string,
 ): Response => found(Experiment.detail(context, id), `no experiment ${id}`);
+
+/** `GET /api/experiments/:id/comparisons`: its versions, comparisons and decisions. */
+export const comparisonsResponse = (
+	context: ExperimentContext,
+	id: string,
+): Response => {
+	const held = context.records.experiments.get(Number(id.replace("exp:", "")));
+	return found(held && Compare.in(context, held), `no experiment ${id}`);
+};
+
+/** `GET /api/comparisons/:n`: one comparison, with its pairs once it is finished. */
+export const comparisonResponse = (
+	context: ExperimentContext,
+	n: string,
+): Response => found(Compare.detail(context, Number(n)), `no compare:${n}`);
 
 /** `GET /api/experiments/:id/found?words=`: the variants with a reply that holds the words. */
 export const experimentFoundResponse = (

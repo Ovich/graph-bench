@@ -14,6 +14,8 @@ export type VerbName =
 	| "lab"
 	| "resend"
 	| "experiment"
+	| "compare"
+	| "decide"
 	| "verdict"
 	| "purge"
 	| "record"
@@ -32,6 +34,8 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"lab",
 	"resend",
 	"experiment",
+	"compare",
+	"decide",
 	"verdict",
 	"purge",
 	"record",
@@ -1225,10 +1229,10 @@ interface MandatePeer {
 	looksFor: string;
 }
 
-/** One named check of what good means, pass or fail on one reply (ideas-and-judge#1265). */
+/** One thing asked of one reply: a criterion a judge grades from 1 to 10 (the compare spec §2), or a script's check, pass or fail. */
 export interface MandateCheck {
 	name: string;
-	/** The file's `passes_when`. */
+	/** The file's `asks`, or `passes_when`. */
 	passesWhen: string;
 	by: "judge" | "script";
 }
@@ -1240,6 +1244,8 @@ export interface Mandate {
 	good: string;
 	/** The rubric, 2 to 5 checks; absent when `good` is a plain sentence. */
 	checks?: MandateCheck[];
+	/** The project's own instructions to the judge, whole, and their name, `coach@3f2a`. */
+	judge?: { name: string; text: string };
 	/** The reply's paths read first, `response.content[0].text`. */
 	read: string[];
 	/** Dollars, across the question's experiments (experiments#D3, #D14). */
@@ -1269,7 +1275,7 @@ export type ExperimentEventKind =
 	| "continued"
 	| "stop"
 	| "flag"
-	/** What the next versions are compared with was set: its text a version's key, `kept ` before one a keep set. */
+	/** `--against`: what the next versions are compared with; its text a version's key. */
 	| "against"
 	| "ended";
 

@@ -43,6 +43,8 @@ const STDIN_FLAGS = [
 	"patch",
 	"mandate",
 	"why-file",
+	"picks",
+	"replies",
 ];
 
 type HubOutcome = { url: string } | { unavailable: string } | null;
@@ -281,7 +283,8 @@ async function instanceAnswer(
 		delete flags["why-file"];
 		const why =
 			typeof whyFile === "string" ? await readGivenText(whyFile) : undefined;
-		if (why !== undefined && verb !== "verdict") flags.why = why;
+		const isDecision = verb === "verdict" || verb === "decide";
+		if (why !== undefined && !isDecision) flags.why = why;
 		// run-config#1254: stdin can be read once; two `-` sources in one command are refused
 		const stdinFlags = STDIN_FLAGS.filter((name) => flags[name] === "-");
 		if (stdinFlags.length + (command.args[0] === "-" ? 1 : 0) > 1)
@@ -306,7 +309,7 @@ async function instanceAnswer(
 		const request: VerbRequest = {
 			verb,
 			args:
-				why !== undefined && verb === "verdict"
+				why !== undefined && isDecision
 					? [...command.args.slice(0, 2), why]
 					: command.args,
 			flags,
@@ -334,6 +337,14 @@ async function instanceAnswer(
 		if (verb === "lab" && typeof fromRequest === "string") {
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
+		}
+		// the compare spec: the judges' lines or the replies read here, the flag stays; a folder by its real path
+		if (verb === "compare") {
+			const given = flags.picks ?? flags.replies;
+			if (typeof given === "string")
+				request.inputText = await readGivenText(given);
+			for (const name of ["out", "sources"])
+				if (typeof flags[name] === "string") flags[name] = resolve(flags[name]);
 		}
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);

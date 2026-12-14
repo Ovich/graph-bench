@@ -1,4 +1,5 @@
-// `gbench verdict v:<variant> keep|drop|next '<what holds>' [--by <peer>] [--agreed '<their words>']` (D16, D18, D19):
+// `gbench decide v:<variant> go-on|keep|drop '<reason>' [--on <what>] [--by <peer>] [--agreed '<their words>']` (D16, D18,
+// D19, the compare spec §4; `gbench verdict` is its old name): what it rests on is another's judgment, never its author's;
 // a keep holds only with the person's yes; peers file blind and see the others' once filed. Under `together` every verdict
 // of the main agent is a proposal; the person's other decision is a row of its own beside it (ideas-and-judge#1265).
 import {
@@ -13,14 +14,25 @@ import { gbenchLine } from "../lib/command-lines";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, VerdictRecord } from "../records";
 import { ANSWER_HINT, decideHint, WAIT_LINE } from "./consts";
+import { afterKeep } from "./experiment-draws";
+import {
+	basisOf,
+	basisWords,
+	evidenceFor,
+	restedOn,
+} from "./experiment-judged";
 import { experimentOfVariant, lateMark } from "./experiment-late";
 import { type ExperimentContext, heldIdeasOf } from "./experiment-rounds";
 import {
 	type ExperimentVerbContext,
 	experimentAnswer,
 } from "./experiment-verbs";
+import { versionOfVariant } from "./experiment-versions";
 
 const KINDS: readonly VerdictKind[] = ["keep", "drop", "next", "ask"];
+/** Go on is `next` in the records and in the old verb. */
+const typedKind = (kind: VerdictKind): string =>
+	kind === "next" ? "go-on" : kind;
 
 const verdictBy = (verdict: Pick<VerdictRecord, "by">): string =>
 	verdict.by === "agent" ? "the agent" : verdict.by.peer;
@@ -169,20 +181,24 @@ interface VerdictOptions {
 	by?: string;
 	agreed?: string;
 	nextMove?: string;
+	/** What it rests on, as typed: `comparison`, `peer`, `check:<name>`, `person`. */
+	on?: string;
 }
 
 export function filedVerdict(
 	context: ExperimentVerbContext,
 	typedVariant: string | undefined,
-	typedKind: string | undefined,
+	typed: string | undefined,
 	typedWhat: string | undefined,
 	options: VerdictOptions,
 ): VerbAnswer {
 	const refusedWith = (why: string, next: string) =>
 		refused(context, "verdict", why, [next]);
-	const usage = "gbench verdict --help";
+	const usage = "gbench decide --help";
 	const variant = typedVariant?.replace(/^v:/, "");
-	const kind = KINDS.find((each) => each === typedKind);
+	const kind = KINDS.find(
+		(each) => each === typed || typedKind(each) === typed,
+	);
 	// exp-reading-2#1250: a peer files on the variant's own experiment, ended or not; the agent only on the open one
 	const experiment =
 		options.by === undefined || !variant
@@ -205,7 +221,7 @@ export function filedVerdict(
 		typedWhat?.trim() || (options.agreed === undefined ? "" : proposal?.what);
 	if (!variant || !kind || !what)
 		return refusedWith(
-			"verdict needs v:<variant>, keep, drop, next or ask, and what holds (an ask: the question)",
+			"decide needs v:<variant>, go-on, keep, drop or ask, and the reason (an ask: the question)",
 			usage,
 		);
 	if (
@@ -232,8 +248,20 @@ export function filedVerdict(
 		options.agreed === undefined &&
 		waitsForPerson(kind, experiment.mandate.involve);
 	// D16: the person's yes holds the proposal itself; another decision is a row beside it, so both are kept
-	if (options.agreed !== undefined && proposal?.kind === kind)
-		context.records.verdicts.update(proposal.seq, {
+	const isYes = options.agreed !== undefined && proposal?.kind === kind;
+	const isDecision = options.by === undefined && kind !== "ask" && !isYes;
+	const evidence = isDecision
+		? evidenceFor(context, experiment, {
+				variant,
+				kind,
+				...(options.on ? { on: options.on } : {}),
+				isPersons: options.agreed !== undefined,
+			})
+		: undefined;
+	if (evidence && "refused" in evidence)
+		return refusedWith(evidence.refused, evidence.next);
+	if (isYes)
+		context.records.verdicts.update((proposal as VerdictRecord).seq, {
 			state: "held",
 			agreedWords: options.agreed,
 		});
@@ -250,6 +278,9 @@ export function filedVerdict(
 			by: options.by === undefined ? "agent" : { peer: options.by },
 			...(options.agreed === undefined ? {} : { agreedWords: options.agreed }),
 			state: waits ? "waiting" : "held",
+			...(evidence
+				? restedOn(context, experiment, variant, evidence.judgment)
+				: {}),
 		});
 	return {
 		...filedAnswer(
@@ -264,6 +295,11 @@ export function filedVerdict(
 	};
 }
 
+const currentKeep = (context: ExperimentContext, variant: string) =>
+	context.records.verdicts
+		.ofVariant(variant)
+		.findLast((each) => each.kind === "keep" && each.by === "agent");
+
 function filedAnswer(
 	context: ExperimentVerbContext,
 	experiment: ExperimentRecord,
@@ -275,6 +311,11 @@ function filedAnswer(
 	const stops =
 		waits && !(kind === "keep" && experiment.mandate.involve.mode === "at-end");
 	const cases = new Set(idea.rounds.map((round) => round.variant)).size;
+	const filedNow = context.records.verdicts.ofVariant(variant).at(-1);
+	const rests =
+		filedNow?.restsOn && options.by === undefined && kind !== "ask"
+			? `  rests on ${basisWords(basisOf(context, experiment, filedNow))}`
+			: "";
 	const covers = cases > 1 ? `  (its ${cases} cases)` : "";
 	const said = !waits
 		? `held, decided by ${options.agreed === undefined ? "the agent" : "the agent and the person"}`
@@ -287,9 +328,9 @@ function filedAnswer(
 					: "proposed, waiting on the person's decision";
 	const lines =
 		options.by === undefined
-			? [`v:${variant} ${kind}: ${what}  ${said}${covers}`]
+			? [`v:${variant} ${typedKind(kind)}: ${what}  ${said}${covers}${rests}`]
 			: [
-					`v:${variant} ${kind} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
+					`v:${variant} ${typedKind(kind)} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
 					"the verdicts on it, now that you filed:",
 					...verdictLines(
 						context,
@@ -297,13 +338,26 @@ function filedAnswer(
 					),
 				];
 	const hint = kind === "ask" ? ANSWER_HINT : decideHint(variant);
+	const version = versionOfVariant(context, experiment, variant);
+	const kept =
+		kind === "keep" && !waits && options.by === undefined && version
+			? afterKeep(
+					context,
+					experiment,
+					version,
+					currentKeep(context, variant)?.comparison,
+				)
+			: undefined;
 	return experimentAnswer(
 		context,
 		experiment.id,
-		[...lines, ...(waits ? [hint] : [])].join("\n"),
+		[...lines, ...(waits ? [hint] : []), ...(kept ? [kept.text] : [])].join(
+			"\n",
+		),
 		stops
 			? [WAIT_LINE]
 			: [
+					...(kept?.next ?? []),
 					experiment.ended
 						? `gbench show exp:${experiment.id}`
 						: "gbench show '@exp'",

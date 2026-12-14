@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { Records } from "../records";
-import { Experiment, experimentVerb, verdictVerb } from ".";
+import { Experiment, experimentVerb } from ".";
+import { decideJudged } from "./judged.test-support";
 
 const clock = () => new Date("2026-12-05T10:00:00Z");
 const QUESTION = "Can write give a shorter report that keeps every fact?";
@@ -188,7 +189,7 @@ test("a keep waits for the person's yes, stops sends meanwhile, and holds with i
 	const project = projectWith("on [keep]");
 	await openAgreed(project);
 	sendRound(project, "w-2");
-	const waiting = await verdictVerb(
+	const waiting = await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "keep", "keeps every fact"]),
 	);
@@ -203,7 +204,7 @@ test("a keep waits for the person's yes, stops sends meanwhile, and holds with i
 			.ofVariant("w-2")
 			.some((each) => each.kind === "keep" && each.state === "held");
 	expect(kept()).toBe(false);
-	const held = await verdictVerb(
+	const held = await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "keep", "keeps every fact"], {
 			agreed: "yes, keep it",
@@ -217,18 +218,18 @@ test("a peer reads --by blind until it files, then sees every verdict", async ()
 	const project = projectWith("at-end");
 	await openAgreed(project);
 	sendRound(project, "w-2");
-	await verdictVerb(
+	await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "drop", "loses a fact"]),
 	);
 	const before = Experiment.brief(project.context, "v:w-2", "editor");
 	expect(before.text).not.toContain("loses a fact");
-	const stranger = await verdictVerb(
+	const stranger = await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "drop", "too long"], { by: "nobody" }),
 	);
 	expect(stranger.exit).toBe(EXIT.refused);
-	const filed = await verdictVerb(
+	const filed = await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "keep", "terse enough"], { by: "editor" }),
 	);
@@ -242,7 +243,7 @@ test("show v:<variant>'s verdicts are hidden --by a peer until it files, then sh
 	const project = projectWith("at-end");
 	await openAgreed(project);
 	sendRound(project, "w-2");
-	await verdictVerb(
+	await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "drop", "loses a fact"]),
 	);
@@ -252,7 +253,7 @@ test("show v:<variant>'s verdicts are hidden --by a peer until it files, then sh
 	expect(
 		Experiment.verdicts(project.context, "w-2", undefined).join("\n"),
 	).toContain("loses a fact");
-	await verdictVerb(
+	await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "keep", "terse enough"], { by: "editor" }),
 	);
@@ -263,7 +264,7 @@ test("show '@exp' --by a peer before it filed shows no verdict and no yes on one
 	const project = projectWith("at-end");
 	await openAgreed(project);
 	sendRound(project, "w-2");
-	await verdictVerb(
+	await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "keep", "thirty percent shorter"], {
 			agreed: "yes keep it",
@@ -288,9 +289,9 @@ test("the person's yes on a keep carries its own time, not the keep's first fili
 	const context = { ...project.context, records, clock: () => now };
 	await openAgreed({ ...project, context, records });
 	sendRound({ ...project, context, records }, "w-2");
-	await verdictVerb(context, request("verdict", ["v:w-2", "keep", "terse"]));
+	await decideJudged(context, request("verdict", ["v:w-2", "keep", "terse"]));
 	now = new Date("2026-12-05T10:05:00Z");
-	await verdictVerb(
+	await decideJudged(
 		context,
 		request("verdict", ["v:w-2", "keep", "terse"], { agreed: "yes" }),
 	);
@@ -304,7 +305,7 @@ test("a peer's verdict prints no next: line without its --by", async () => {
 	const project = projectWith("at-end");
 	await openAgreed(project);
 	sendRound(project, "w-2");
-	const filed = await verdictVerb(
+	const filed = await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "drop", "too long"], { by: "editor" }),
 	);
@@ -366,7 +367,7 @@ test("each round says its peers filed or not; a peer reads only its own, and no 
 	);
 	const blind = Experiment.show(project.context, "@exp", "editor");
 	expect(blind.next.join("\n")).not.toContain("--by editor");
-	await verdictVerb(
+	await decideJudged(
 		project.context,
 		request("verdict", ["v:w-2", "keep", "terse enough"], { by: "editor" }),
 	);

@@ -12,7 +12,8 @@ import {
 } from "@graph-bench/contracts";
 import { attachVerb, Discovery, inputSkeletonOf } from "./discovery";
 import { hasMessagesField, placeholderPathOf } from "./discovery/graph-input";
-import { Experiment, experimentVerb, verdictVerb } from "./experiment";
+import { Experiment, experimentVerb } from "./experiment";
+import { decideJudged } from "./experiment/judged.test-support";
 import { Lab, labVerb, resendVerb } from "./lab";
 import { sendCheckOf } from "./lab/lab-sending";
 import {
@@ -303,11 +304,11 @@ test("experiment, verdict and wait: proposed, agreed, a peer's verdict, none ope
 	);
 	spentRound(context, "warm-2", 0.0001);
 	for (const answer of [
-		await verdictVerb(
+		await decideJudged(
 			context,
 			request("verdict", ["v:warm-2", "next", "shorter"], { by: "editor" }),
 		),
-		await verdictVerb(
+		await decideJudged(
 			context,
 			request("verdict", ["v:warm-2", "drop", "not shorter"]),
 		),
@@ -536,7 +537,7 @@ test("a peer that filed reads its brief with no filing hint (v1-F2)", async () =
 		request("show", ["v:warm-2"], { brief: true, by: "editor" }),
 	);
 	expect(before.text).toContain("once you have read it");
-	await verdictVerb(
+	await decideJudged(
 		context,
 		request("verdict", ["v:warm-2", "next", "shorter"], { by: "editor" }),
 	);

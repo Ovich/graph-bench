@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type ExperimentIdea } from "@graph-bench/contracts";
-import { Experiment, experimentVerb, verdictVerb } from "../experiment";
+import { Experiment, experimentVerb } from "../experiment";
+import { decideJudged } from "../experiment/judged.test-support";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
 import { gradeVerb } from "./grade-verb";
@@ -74,7 +75,7 @@ function bench() {
 		key?: string,
 	) => run(resendVerb as never, [typed], { n: "1", ...flags }, undefined, key);
 	const verdict = (args: string[], flags: Record<string, string> = {}) =>
-		run(verdictVerb as never, args, flags);
+		run(decideJudged as never, args, flags);
 	const file = (name: string, of: string) =>
 		join(records.labs.get(name)?.folder ?? "", of);
 	return {
@@ -90,8 +91,8 @@ const system = "system[0].system.md";
 
 test("a send stopped by a proposal, a keep or an ask names the command that settles it", async () => {
 	for (const [involve, kind, settles] of [
-		["together", "next", "gbench verdict v:a-2 keep|drop|next --agreed"],
-		["on [keep]", "keep", "gbench verdict v:a-2 keep|drop|next --agreed"],
+		["together", "next", "gbench decide v:a-2 go-on|keep|drop --agreed"],
+		["on [keep]", "keep", "gbench decide v:a-2 go-on|keep|drop --agreed"],
 		["at-end", "ask", "gbench experiment --answer '<their words>'"],
 	] as const) {
 		const b = bench();
@@ -126,7 +127,7 @@ test("an answer never says lifted while something still waits: it says what, and
 		const said = await b.experiment(flags);
 		expect(said.text).not.toContain("lifted");
 		expect(said.text).toContain("the proposal to keep v:a-2 waits");
-		expect(said.text).toContain("gbench verdict v:a-2 keep|drop|next --agreed");
+		expect(said.text).toContain("gbench decide v:a-2 go-on|keep|drop --agreed");
 	}
 	// outside together an asked answer does lift a keep, and says so
 	const other = bench();

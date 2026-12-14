@@ -52,6 +52,15 @@ const JSON_RULES = [
 	'  --value text that is not JSON is taken as a JSON string: --value yes is "yes".',
 ].join("\n");
 
+const DECISION_FLAGS: Record<string, FlagKind> = {
+	on: "text",
+	agreed: "text",
+	by: "text",
+	// biome-ignore lint/suspicious/noThenProperty: the flag's name, `--then`; a text, never called.
+	then: "text",
+	"why-file": "text",
+};
+
 const verbTable: VerbEntry[] = [
 	{
 		verb: "",
@@ -320,6 +329,7 @@ const verbTable: VerbEntry[] = [
 			"  --asked '<your question>' --answer '<their words>'   the person's answer: it lifts every due stop, but a proposal under together: that takes a verdict --agreed",
 			"  --answer '<their words>'   what they said unasked, or their answer to a waiting ask: it lifts that ask, nothing else",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
+			"  --against v:<variant>|original   what the next versions are compared with; a confirmed keep sets it too",
 			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary",
 		].join("\n"),
 		flags: {
@@ -329,6 +339,7 @@ const verbTable: VerbEntry[] = [
 			answer: "text",
 			flag: "text",
 			why: "text",
+			against: "text",
 			continue: "switch",
 			list: "switch",
 			end: "switch",
@@ -336,18 +347,50 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "experiment",
 	},
 	{
-		verb: "verdict",
+		verb: "compare",
+		exits: [EXIT.done, EXIT.refused, EXIT.stillRunning],
+		usage: [
+			"gbench compare v:<a> [v:<b>|original]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the reference; v:<a> v:<a>, the judge against itself",
+			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
+			"  --pairs <1-10>   pairs of answers a case, default 3; 1 is a look: one judge, enough for go-on or drop, never better or worse",
+			"  --fresh   a second comparison of the two, on answers none has read: draw them first",
+			'  --replies <file>   each reply as its reader sees it, one line each: {"reply":"v:<variant>/t:<n>","text":"…"}; by one rule for both versions, the file\'s name is the rule\'s',
+			"  --sources <folder>   <case>.txt, the facts a judge needs and the requests do not share",
+			"  --out <folder>   where the judges' files go, default the bench's own folder for judges",
+			"  --picks <file|->   the lines of judges that could not write their own",
+		].join("\n"),
+		flags: {
+			pairs: "text",
+			fresh: "switch",
+			replies: "text",
+			sources: "text",
+			out: "text",
+			picks: "text",
+		},
+		answeredBy: "compare",
+	},
+	{
+		verb: "decide",
 		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
 		usage: [
-			"gbench verdict v:<variant> keep|drop|next|ask '<what holds>'   record a verdict on an idea of the open experiment: every case sent with the same why",
+			"gbench decide v:<variant> go-on|keep|drop '<reason>'   decide on a version of the open experiment: every case sent with the same why",
+			"  it rests on someone else's judgment, never yours alone: a comparison, a look, a peer, a script's count or the person; a keep on a full comparison, a script's count or the person. Without one it is refused, and says what to run",
+			"  --on comparison|peer|check:<name>|person   which of them, when there are several; the strongest otherwise",
 			"  ask '<your question>'   you cannot go on without the person: no send goes until they answer",
 			"  --then '<next move>'   what you would do next",
-			"  --agreed '<their words>'   the person's yes: a keep holds only with it, every verdict under together; with another kind it is their own decision, beside yours",
-			"  --by <peer>   a peer's verdict, its name in the mandate; it sees the others' once filed",
-			"  --why-file <file|->   read '<what holds>' from a file or stdin, out of the shell's quoting",
+			"  --agreed '<their words>'   the person's yes: a keep holds only with it, every decision under together; with another kind it is their own decision, beside yours",
+			"  --by <peer>   a peer's opinion, its name in the mandate; it sees the others' once filed",
+			"  --why-file <file|->   read '<reason>' from a file or stdin, out of the shell's quoting",
 		].join("\n"),
-		// biome-ignore lint/suspicious/noThenProperty: the flag's name, `--then`; a text, never called.
-		flags: { agreed: "text", by: "text", then: "text", "why-file": "text" },
+		flags: DECISION_FLAGS,
+		answeredBy: "decide",
+	},
+	{
+		verb: "verdict",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
+		usage:
+			"gbench verdict v:<variant> keep|drop|next|ask '<reason>'   the old name of gbench decide, `next` for go-on; the same flags, the same rules: gbench decide --help",
+		flags: DECISION_FLAGS,
 		answeredBy: "verdict",
 	},
 	{

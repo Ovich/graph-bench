@@ -20,6 +20,8 @@ import {
 	callsResponse,
 	channelLogResponse,
 	clientResponse,
+	comparisonResponse,
+	comparisonsResponse,
 	copyResponse,
 	costResponse,
 	experimentFoundResponse,
@@ -177,6 +179,13 @@ export function servePage(options: PageServerOptions) {
 			),
 			"/api/experiments/:id": forPage((request: Bun.BunRequest<string>) =>
 				experimentResponse(options.verbContext, request.params.id ?? ""),
+			),
+			"/api/experiments/:id/comparisons": forPage(
+				(request: Bun.BunRequest<string>) =>
+					comparisonsResponse(options.verbContext, request.params.id ?? ""),
+			),
+			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
+				comparisonResponse(options.verbContext, request.params.n ?? ""),
 			),
 			"/api/experiments/:id/found": forPage((request: Bun.BunRequest<string>) =>
 				experimentFoundResponse(
