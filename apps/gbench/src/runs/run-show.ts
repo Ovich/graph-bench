@@ -1043,8 +1043,14 @@ function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
 }
 
 /** `gbench show`, blind for a peer read `--by` (experiments#D18). */
-export const showVerb: VerbHandler = async (context, request) => {
-	const answer = await cappedShow(context, request);
+export const showVerb: VerbHandler = async (context, given) => {
+	const version = versionMeant(context, given.args[0] ?? "");
+	const request = version?.said ? { ...given, args: [version.about] } : given;
+	const shown = await cappedShow(context, request);
+	const line = version && gbenchLine("show", version.about);
+	const answer = version?.said
+		? { ...shown, text: `${version.said}\n${shown.text}` }
+		: { ...shown, next: [...shown.next, ...(line ? [line] : [])] };
 	const peer = request.flags.by;
 	return typeof peer === "string"
 		? Experiment.peerNextLines(context, answer, peer, {
@@ -1053,6 +1059,20 @@ export const showVerb: VerbHandler = async (context, request) => {
 			})
 		: answer;
 };
+
+/** `v7`, as the page and the human say it: that version of the open experiment, else of the last ended one; unsaid where a graph or a lab bears the name. */
+function versionMeant(context: InstanceContext, name: string) {
+	const { experiments, graphs, labs } = context.records;
+	const experiment = experiments.current() ?? experiments.lastEnded();
+	if (!experiment || !/^v\d+$/.test(name)) return undefined;
+	const version = Experiment.versionTyped(context, experiment, name);
+	if (!version) return undefined;
+	const about = `v:${version.newest.name}`;
+	const isTaken =
+		labs.get(name) || graphs.list().some(({ graphId }) => graphId === name);
+	const said = `${version.label} of exp:${experiment.id}: its newest request, one of ${version.cases.size}, ${about}`;
+	return { about, said: isTaken ? "" : said };
+}
 
 function blindAnswer(
 	context: InstanceContext,

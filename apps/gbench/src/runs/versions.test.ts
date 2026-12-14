@@ -305,3 +305,48 @@ test("show names three cases of many and how many more; --all names them all", a
 	expect(await casesLine()).toMatch(/v:c4-2, and 3 more$/);
 	expect(await casesLine({ all: true })).toContain("v:c1-2");
 });
+
+test("show v1, as the page and the human say it: that version, said first; a graph or a lab of that name comes before it", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	for (const name of ["c1", "c2"]) await bench.lab(name, "t");
+	await bench.resend({ tag: "t", n: "1" });
+	for (const name of ["c1", "c2"]) await bench.lab(name, "t", "shorter");
+	await bench.resend({ tag: "t", n: "1", why: "shorter" });
+	const variant = Object.values(versions(bench)[1]?.[1] ?? {}).at(-1);
+	const said = `v1 "shorter" of exp:1: its newest request, one of 2, v:${variant}`;
+	const reads: Record<string, boolean>[] = [
+		{},
+		{ answers: true },
+		{ diff: true },
+	];
+	for (const flags of reads) {
+		const shown = await bench.show("v1", flags);
+		const same = await bench.show(`v:${variant}`, flags);
+		expect(shown.exit).toBe(0);
+		expect(shown.text).toBe(`${said}\n${same.text}`);
+	}
+	// no such version: as before
+	const none = await bench.show("v9");
+	expect(none.exit).toBe(2);
+	expect(none.text).toContain("no graph v9 attached");
+	// the last ended one answers where none is open
+	await bench.experimentVerb({ end: true });
+	expect((await bench.show("v1")).text).toStartWith(said);
+	// the name is a graph's
+	bench.context.records.graphs.upsert({
+		graphId: "v1",
+		url: "http://localhost:1",
+		language: "js",
+		state: "up",
+	});
+	const graph = await bench.show("v1");
+	expect(graph.text).not.toContain("its newest request");
+	expect(graph.next.at(-1)).toBe(`gbench show v:${variant}`);
+	bench.context.records.graphs.remove("v1");
+	// or a lab's
+	await bench.lab("v1", "t");
+	const lab = await bench.show("v1");
+	expect(lab.text).not.toContain("its newest request");
+	expect(lab.next.at(-1)).toBe(`gbench show v:${variant}`);
+});
