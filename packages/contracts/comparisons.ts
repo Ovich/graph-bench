@@ -2,6 +2,7 @@
 // `GET /api/comparisons/:n` answer. Every number is worked out by the bench from the judges' picks; a reader of these adds,
 // subtracts and averages nothing. Side `a` is the version that was compared, `b` what it was compared with.
 import type { LabFileChange } from ".";
+import { dollarsText } from "./amounts";
 
 /** What names a version in these answers: `original`, or a key of its words. Never shown: a version's `name` is. */
 export type VersionKey = string;
@@ -174,14 +175,18 @@ export interface KeepConfirmation {
 	against: VersionKey;
 	/** Every comparison that could tell, oldest first. */
 	by: { n: number; found: Finding }[];
+	/** While it waits, about what the new answers cost; absent when they are there. */
+	dollars?: number;
 }
 
-/** After "kept, ": the same on the page and in the CLI. Asked often enough, equal versions pass: the tries are counted. */
-export function confirmationWords({
-	state,
-	against,
-	by,
-}: KeepConfirmation): string {
+const ORDINALS = ["", "", "second", "third", "fourth", "fifth"];
+
+/** A keep in a sentence, the same on the page, in the CLI and at the end; `label` is the version as it is said. */
+export function keepWords(
+	label: string,
+	{ state, against, by, dollars }: KeepConfirmation,
+): string {
+	const start = versionWords(against);
 	const shown = by.findLast(
 		({ found }) => state !== "worse" || found === "worse",
 	);
@@ -189,24 +194,28 @@ export function confirmationWords({
 		by.filter((each) => each !== shown),
 		(each) => each.found,
 	);
-	const beside = [...others].map(
-		([found, held]) => `compare:${held.map(({ n }) => n).join(", ")} ${found}`,
-	);
-	const on = `compare:${shown?.n}${beside.length ? `; ${beside.join("; ")}` : ""}`;
-	const tries = by.length > 1 ? ` at try ${by.length}` : "";
+	const on = [
+		`compare:${shown?.n}`,
+		...[...others].map(
+			([found, held]) =>
+				`compare:${held.map(({ n }) => n).join(", ")} ${found}`,
+		),
+	].join("; ");
 	switch (state) {
 		case "waiting":
-			return "not confirmed on new answers yet";
+			return `${label} is kept for now. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks better. To check: ${dollars ? `new answers from both, about ${dollarsText(dollars)}` : "the new answers of both"}, judged again.`;
 		case "confirmed":
-			return `confirmed on new answers${tries} (${on})`;
+			return by.length === 1
+				? `${label} is kept, and better on new answers too (${on}).`
+				: `${label} is kept: better on new answers, but only the ${ORDINALS[by.length] ?? `${by.length}th`} time it was asked: weak (${on}).`;
 		case "not settled":
-			return `not settled by new answers${tries} (${on}): a slight real gain is missed as often as not`;
+			return `${label} is kept: the new answers could not tell the two apart (${on}). It may still be slightly better.`;
 		case "worse":
-			return `worse than ${versionWords(against)} on new answers (${on}): the human keeps it or goes back`;
+			return `${label} is kept, worse than ${start} on new answers (${on}): the human keeps it or goes back.`;
 		case "overruled":
-			return `worse on new answers (${on}), and the human keeps it`;
+			return `${label} is worse on new answers (${on}), and the human keeps it.`;
 		case "unchecked":
-			return "unchecked: the rubric has no criterion for a judge";
+			return `${label} is kept, unchecked: the rubric has no criterion for a judge.`;
 	}
 }
 
@@ -222,6 +231,8 @@ export interface VersionDecision {
 	/** The human's words, when they decided. */
 	humanWords?: string;
 	basis: DecisionBasis;
+	/** On a keep that rests on something else: what the version's newest full comparison with the start found. */
+	start?: { n: number; against: VersionKey; found: Finding };
 	/** On a version's keep, one that waits for the human too, while nothing took it back. */
 	confirmation?: KeepConfirmation;
 	/** The version's newest finished comparison when it was filed, whatever it rests on: the row it stands on. */

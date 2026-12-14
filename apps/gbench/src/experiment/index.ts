@@ -19,6 +19,7 @@ import { drawOf, drawsOf } from "./experiment-draws";
 import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
 import {
 	basisOf,
+	besideKeep,
 	countsOf,
 	foundOf,
 	judgmentsOf,
@@ -244,6 +245,7 @@ export const Experiment = {
 	judgments: judgmentsOf,
 	recordedJudge,
 	basis: basisOf,
+	besideKeep,
 	/** What scripts counted on a version's answers. */
 	counts: countsOf,
 	/** The line that draws a version's answers again, and its price. */

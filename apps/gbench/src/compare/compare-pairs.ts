@@ -69,8 +69,12 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 	for (const of of commonCases(a, b)) {
 		const answersOf = (version: Version, side: Side): PairSide[] => {
 			const tries = triesOn(context, version, of);
-			sent[side] += tries.length;
-			drawn.failed[side] += tries.filter(
+			// an outage counts once: what was sent since the last answer that a comparison read
+			const since = tries.slice(
+				tries.findLastIndex((each) => drawing.last.has(addressOf(each))) + 1,
+			);
+			sent[side] += since.length;
+			drawn.failed[side] += since.filter(
 				(each) => each.status === "failed",
 			).length;
 			const held = tries

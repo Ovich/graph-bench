@@ -15,7 +15,11 @@ import type {
 	ExperimentRecord,
 	VerdictRecord,
 } from "../records";
-import { startOf, waitsForKeep } from "./experiment-confirmation";
+import {
+	confirmationOf,
+	startOf,
+	waitsForKeep,
+} from "./experiment-confirmation";
 import { referenceOf } from "./experiment-reference";
 import type { ExperimentContext } from "./experiment-rounds";
 import {
@@ -24,21 +28,6 @@ import {
 	versionOfVariant,
 } from "./experiment-versions";
 import { gradesByVariantOf } from "./round-grades";
-
-/** The finished comparisons a version was judged in, the newest last; the judge's own check and unread ones left out. */
-const comparisonsOf = (
-	context: ExperimentContext,
-	experiment: ExperimentRecord,
-	version: HeldVersion,
-): ComparisonRecord[] =>
-	context.records.comparisons
-		.of(experiment.id)
-		.filter(
-			(each) =>
-				each.ended &&
-				each.setup.kind !== "same" &&
-				(each.a === version.key || each.b === version.key),
-		);
 
 /** What scripts counted on a version's answers, per check of the rubric. */
 export function countsOf(
@@ -75,6 +64,49 @@ export const foundOf = (
 				word === "better" ? "worse" : "better",
 			) as Finding | undefined);
 
+type Compared = VersionJudgment & { on: "comparison" };
+
+/** What each finished comparison found of a version, the newest last; the judge's own check left out. */
+const comparedOf = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	{ key }: HeldVersion,
+): Compared[] =>
+	context.records.comparisons.of(experiment.id).flatMap((each): Compared[] => {
+		const { id: n, a, b, setup } = each;
+		const found = foundOf(each, key);
+		if (!found || setup.kind === "same" || (a !== key && b !== key)) return [];
+		const look = setup.kind === "look" ? { look: true as const } : {};
+		return [
+			{ on: "comparison", n, ...look, against: a === key ? b : a, found },
+		];
+	});
+
+/** The newest full one with what a version is measured from, whatever was named the one to beat. */
+const fromStartOf = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	version: HeldVersion,
+): Compared | undefined => {
+	const start = startOf(context, experiment);
+	return comparedOf(context, experiment, version).findLast(
+		(each) => !each.look && each.against === start,
+	);
+};
+
+/** That one beside a keep, unless the keep rests on it or its own words name it. */
+export function besideKeep(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	version: HeldVersion,
+	basis: DecisionBasis,
+): Compared | undefined {
+	const full = fromStartOf(context, experiment, version);
+	const { by = [] } = confirmationOf(context, experiment, version.key) ?? {};
+	const said = basis.on === "comparison" ? [basis, ...by] : by;
+	return said.some(({ n }) => n === full?.n) ? undefined : full;
+}
+
 /** What a keep is measured by: the one to beat; for that one itself, what it is measured from. */
 const rivalOf = (
 	context: ExperimentContext,
@@ -92,24 +124,13 @@ export function judgmentsOf(
 	version: HeldVersion,
 ): VersionJudgment[] {
 	const { records } = context;
-	const held = comparisonsOf(context, experiment, version);
 	const rival = rivalOf(context, experiment, version.key);
-	const newest = (kind: "full" | "look") => {
-		const ofKind = held.filter((each) => each.setup.kind === kind);
-		const otherOf = ({ a, b }: ComparisonRecord) => (a === version.key ? b : a);
-		const last =
-			ofKind.findLast((each) => otherOf(each) === rival) ?? ofKind.at(-1);
-		const found = last && foundOf(last, version.key);
-		return (
-			found && {
-				on: "comparison" as const,
-				n: last.id,
-				against: otherOf(last),
-				found,
-			}
-		);
+	const compared = comparedOf(context, experiment, version);
+	const newest = (isLook: boolean) => {
+		const held = compared.filter((each) => !!each.look === isLook);
+		return held.findLast((each) => each.against === rival) ?? held.at(-1);
 	};
-	const [full, look] = [newest("full"), newest("look")];
+	const [full, look] = [newest(false), newest(true)];
 	const names = new Set(version.variants.map((variant) => variant.name));
 	const peers = records.verdicts
 		.of(experiment.id)
@@ -127,7 +148,7 @@ export function judgmentsOf(
 			count,
 			of,
 		})),
-		...(look ? [{ ...look, look: true as const }] : []),
+		...(look ? [look] : []),
 		...[...new Set(peers)].map((by) => ({ on: "peer" as const, by })),
 		...(isSilent ? [{ on: "no answer" as const }] : []),
 	];
@@ -190,7 +211,9 @@ export function evidenceFor(
 	const ground = held.filter(
 		(each) => !isKeep || each.on !== "comparison" || each.against === rival,
 	);
-	const lost = ground.find(
+	// the one to beat is the agent's to name, the start is not: a loss to either is the human's to overrule
+	const start = version && fromStartOf(context, experiment, version);
+	const lost = [...ground, ...(start ? [start] : [])].find(
 		(each) => each.on === "comparison" && !each.look && each.found === "worse",
 	);
 	if (version && !asked.isHumans) {
@@ -208,7 +231,9 @@ export function evidenceFor(
 	].filter((each) => canRest(kind, each) && !(isKeep && each === lost));
 	const judgment = all.find(
 		(each) =>
-			on === undefined ||
+			// their words on a keep are what it rests on
+			(on === undefined &&
+				(!isKeep || !asked.isHumans || each.on === "human")) ||
 			(each.on === "script" ? `check:${each.check}` : each.on) === on,
 	);
 	if (judgment) return { judgment };
@@ -253,11 +278,19 @@ export const basisOf = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	verdict: VerdictRecord,
-): DecisionBasis =>
-	verdict.restsOn ?? {
-		on: "recorded",
-		judged: recordedJudge(context, experiment, verdict.variant),
-	};
+): DecisionBasis => {
+	const { restsOn, variant } = verdict;
+	if (!restsOn)
+		return {
+			on: "recorded",
+			judged: recordedJudge(context, experiment, variant),
+		};
+	if (restsOn.on !== "comparison" || restsOn.against) return restsOn;
+	// one filed before it said against whom
+	const version = versionOfVariant(context, experiment, variant);
+	const compared = version ? comparedOf(context, experiment, version) : [];
+	return compared.find(({ n }) => n === restsOn.n) ?? restsOn;
+};
 
 /** The basis as a decision's row keeps it, with the comparison it stands beside whatever it rests on. */
 export function restedOn(
