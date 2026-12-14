@@ -157,8 +157,7 @@ function ExperimentView(props: ViewProps) {
 	if ("problem" in reading)
 		return (
 			<div className="f labs-reading" data-testid="experiment-read-failed">
-				the experiment {props.experimentId} could not be read ({reading.problem}
-				); trying again
+				{unreadWordsOf(props.experimentId, reading.problem)}
 			</div>
 		);
 	return (
@@ -166,9 +165,15 @@ function ExperimentView(props: ViewProps) {
 			key={props.experimentId}
 			{...props}
 			experiment={reading.value}
+			unread={
+				reading.failed && unreadWordsOf(props.experimentId, reading.failed)
+			}
 		/>
 	);
 }
+
+const unreadWordsOf = (id: string, problem: string) =>
+	`the experiment ${id} could not be read (${problem}); trying again`;
 
 /** A lab outside any experiment: its variants, read as an experiment's ideas are. */
 function LabView(props: Omit<ViewProps, "experimentId"> & { labName: string }) {
@@ -282,7 +287,12 @@ function LabFacts(props: {
 }
 
 function OpenedExperiment(
-	props: ViewProps & { experiment: ExperimentDetail; lab?: LabDetail },
+	props: ViewProps & {
+		experiment: ExperimentDetail;
+		lab?: LabDetail;
+		/** The read after the one shown failed, in words. */
+		unread?: string;
+	},
 ) {
 	const { experiment } = props;
 	const [openedLabs, setOpenedLabs] = useState<string[]>([]);
@@ -355,6 +365,7 @@ function OpenedExperiment(
 					labsOutside={props.labsOutside}
 					onPick={props.onPick}
 					lastAt={rows.lastAt}
+					unread={props.unread}
 				/>
 			)}
 			<div className="toolwrap" data-testid="experiments-screen">

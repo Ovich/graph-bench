@@ -125,6 +125,8 @@ export function ExperimentHead(props: {
 	onPick: (pick: ExperimentsPick) => void;
 	/** When its last try was sent: a state never stands alone. */
 	lastAt?: string;
+	/** The read after the one shown failed, in words: said on the time. */
+	unread?: string;
 }) {
 	const { experiment } = props;
 	// Pressed, the toggle and the state show the move at once (D25); once the records report it, they alone are shown,
@@ -176,7 +178,7 @@ export function ExperimentHead(props: {
 				{stateWordsOf(shownState)}
 			</span>
 			{(experiment.ended ?? props.lastAt) && (
-				<span className="xlast">
+				<span className="xlast" title={props.unread}>
 					{experiment.ended
 						? `at ${localTimeOf(experiment.ended, "minutes")}`
 						: `last sent ${localTimeOf(props.lastAt as string, "minutes")}`}
