@@ -57,6 +57,7 @@ import {
 	listed,
 	opened,
 	paused,
+	pricedAs,
 	said,
 	setAgainst,
 } from "./experiment-verbs";
@@ -110,6 +111,8 @@ export const experimentVerb: VerbHandler<Records> = async (
 					"a question is asked with gbench human '<question>'",
 					["gbench human --help"],
 				);
+	const price = text(flags.price);
+	if (price !== undefined) return pricedAs(context, price);
 	const question = request.args[0];
 	const words = text(flags.agreed);
 	if (question === undefined)

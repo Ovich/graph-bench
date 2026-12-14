@@ -331,12 +331,14 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			`gbench experiment "<question>" --mandate <file|-> [--agreed '<their words>']   propose an experiment (again, while proposed)`,
 			"  --agreed '<their words>'   the human agreed the mandate",
+			"  --price <model>=<input>/<output>   a model's price in dollars a million tokens, when a send is refused for lack of one; kept for this project",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
 			"  --against v12|v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
 			"  --continue   lift the human's pause   --list   every experiment   --end   close it with its summary",
 		].join("\n"),
 		flags: {
 			mandate: "text",
+			price: "text",
 			agreed: "text",
 			asked: "text",
 			answer: "text",

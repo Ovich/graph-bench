@@ -9,6 +9,7 @@ import {
 	type VerbAnswer,
 	waitingOf,
 } from "@graph-bench/contracts";
+import { Cost } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -324,6 +325,33 @@ export function questionOf(
 		.slice(0, index)
 		.some((event) => event.kind === "answered" && ask && event.at >= ask.at);
 	return answered ? undefined : ask?.what;
+}
+
+/** `--price <model>=<input>/<output>`: what the budget counts a model at that the shipped table does not know. */
+export function pricedAs(
+	context: ExperimentVerbContext,
+	typed: string,
+): VerbAnswer {
+	const [, model, input, output] =
+		/^(\S+)=(\d*\.?\d+)\/(\d*\.?\d+)$/.exec(typed.trim()) ?? [];
+	const given =
+		model && Number(input) > 0 && Number(output) > 0
+			? Cost.give(context.records.project.folder, model, {
+					input: Number(input),
+					output: Number(output),
+				})
+			: {
+					ignored:
+						"--price takes <model>=<input>/<output>, dollars a million tokens, as claude-x=3/15",
+				};
+	if ("ignored" in given)
+		return refused(context, "experiment", given.ignored, [HELP_LINE]);
+	return experimentAnswer(
+		context,
+		context.records.experiments.current()?.id,
+		`${model} is counted at $${input} in and $${output} out a million tokens, cache reads at a tenth of the input, writes at 1.25 and 2 times; kept in .graph-bench/prices.json`,
+		["gbench show '@exp'"],
+	);
 }
 
 /** `--flag out-of-mandate|against-good --why '…'` (D15): recorded in every mode, a stop where its trigger is named. */

@@ -15,6 +15,7 @@ import { PROJECT_PRICES_FILE } from "./consts";
 import { type CostContext, costLensOf } from "./cost-lens";
 import {
 	type PriceTable,
+	priceGiven,
 	priceTableOf,
 	projectPricesStampOf,
 } from "./price-table";
@@ -97,6 +98,8 @@ export const Cost = {
 	show,
 	pricer,
 	pricesLine,
+	/** A price given for this project (`gbench experiment --price`). */
+	give: priceGiven,
 	/** Changes when the project's price file does, so a kept cost can be told stale. */
 	pricesStamp: projectPricesStampOf,
 };
