@@ -124,7 +124,7 @@ test("grade: a run, a call and a try graded; @last resolved; refusals exit 2", a
 		[["lab:w", "pass"], by],
 		[["agent/r1", "good"], by],
 		[["agent/r1", "pass"], { why: "two\nlines", by: "g" }],
-		[["agent/r1", "pass"], { why: "w", by: "bad name" }],
+		[["agent/r1", "pass"], { why: "w", by: "bad/name" }],
 	] as const)
 		expect(
 			(await gradeVerb(context, request([...args], { ...flags }))).exit,
