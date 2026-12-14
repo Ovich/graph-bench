@@ -6,7 +6,7 @@ import type {
 	BlindPair,
 	BlindReply,
 } from "@graph-bench/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTextField } from "../../lib/text-field";
 import {
 	endJudging,
@@ -183,7 +183,8 @@ function Judging(
 		else return;
 		event.preventDefault();
 	};
-	useEffect(() => {
+	// before it is drawn: a key pressed at the first sight of a pair is a pick
+	useLayoutEffect(() => {
 		const listen = (event: KeyboardEvent) => onKey.current(event);
 		window.addEventListener("keydown", listen);
 		return () => window.removeEventListener("keydown", listen);

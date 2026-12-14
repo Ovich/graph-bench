@@ -322,9 +322,13 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await page.keyboard.press("ArrowRight");
 	await page.keyboard.press("ArrowRight");
 	const second = await page.context().newPage();
+	// on a slow machine: a key pressed at the first sight of the pair is its pick
+	const slowly = await page.context().newCDPSession(second);
+	await slowly.send("Emulation.setCPUThrottlingRate", { rate: 20 });
 	await second.goto(page.url());
 	await expect(second.getByTestId("judge-left")).toHaveText(/6\sleft/);
 	await second.keyboard.press("b");
+	await slowly.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 	await expect(second.getByTestId("judge-left")).toHaveText(/5\sleft/);
 	await expect(left).toHaveText(/5\sleft/);
 	await expect(judge.getByRole("status")).toContainText("in another tab");
@@ -487,6 +491,29 @@ test("a call leads from its pair to its version, where it is marked and says whi
 	await expect(page.locator(".insp-head .cp-v")).toHaveText(/^v\d+$/);
 	// and the day once in the whole pane
 	await expect(page.locator(".split-side .day-line")).toHaveCount(1);
+});
+
+test("what was graded changed between two comparisons: a line says so and why, and the keep before it stands under the older", async ({
+	page,
+}) => {
+	await openAt(page, "exp:3");
+	const line = page.getByTestId("rubric-line");
+	await expect(line).toHaveCount(1);
+	await expect(line).toContainText("rubric 2");
+	await expect(line).toContainText("reworded: dates kept");
+	await line.getByRole("button", { name: "rubric 2" }).hover();
+	await expect(page.getByRole("tooltip")).toContainText(
+		"an hour lost is a train missed",
+	);
+	await line.getByRole("button", { name: "rubric 2" }).click();
+	await expect(page.getByTestId("rubric-sheet")).toContainText(
+		"dates and hours kept?",
+	);
+	await page.keyboard.press("Escape");
+	await expect(page.getByTestId("rubric-sheet")).toBeHidden();
+	await expect(page.getByTestId("one-to-beat")).toContainText("under rubric 1");
+	await page.getByTestId("comparison-row").last().click();
+	await expect(page.getByTestId("verdict")).toContainText("under rubric 1");
 });
 
 test("the line between list and pane rests where it is let go, also after a reload; past the list's least the pane takes all", async ({

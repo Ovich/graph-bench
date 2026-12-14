@@ -71,17 +71,20 @@ function comparisonOf(index: number, reference: string) {
 	};
 }
 
+const rubricOf = (dates: string) => ({
+	good: "every date is kept, and it can be followed",
+	checks: CRITERIA.map((name, index) => ({
+		name,
+		passesWhen: index ? `${name}?` : dates,
+		by: "judge",
+	})),
+});
 const experimentOf = (question: string, opened: number) => ({
 	question,
 	opened: at(opened),
 	mandate: {
 		question,
-		good: "every date is kept, and it can be followed",
-		checks: CRITERIA.map((name) => ({
-			name,
-			passesWhen: `${name}?`,
-			by: "judge",
-		})),
+		...rubricOf("dates kept?"),
 		read: ["response.content[0].text"],
 		budget: 5,
 		involve: { mode: "at-end" },
@@ -162,6 +165,45 @@ export const scenes = {
 					waits: true,
 					basis: { on: "comparison", n: 9 },
 					comparison: 9,
+				},
+			],
+		},
+		// what is graded changed between its two comparisons
+		{
+			...experimentOf("Which plan spares a traveller with luggage?", -90),
+			// the one before it stays the one the agent works on
+			ended: at(80),
+			mandate: {
+				...experimentOf("Which plan spares a traveller with luggage?", 0)
+					.mandate,
+				rubrics: [
+					{ ...rubricOf("dates kept?"), at: at(-90), humanWords: "go" },
+					{
+						...rubricOf("dates and hours kept?"),
+						at: at(45),
+						why: "an hour lost is a train missed",
+						humanWords: "yes, the hours too",
+					},
+				],
+			},
+			versions: [
+				versionOf(ORIGINAL, null, -80),
+				versionOf("dates", "The dates in a list", -70),
+				versionOf("lines", "One line per stop", 46),
+			],
+			comparisons: [
+				{ ...comparisonOf(2, ORIGINAL), at: at(20), ended: at(24), rubric: 1 },
+				{ ...comparisonOf(3, "dates"), at: at(60), ended: at(64), rubric: 2 },
+			],
+			decisions: [
+				{
+					version: "dates",
+					kind: "keep",
+					at: at(30),
+					words: "every date is kept",
+					humanWords: "yes",
+					basis: { on: "comparison", n: 1 },
+					comparison: 1,
 				},
 			],
 		},

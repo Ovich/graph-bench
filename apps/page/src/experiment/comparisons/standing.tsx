@@ -123,8 +123,12 @@ function CheckedOnNew(props: {
 	const { held, kept } = props;
 	const confirmation = kept?.confirmation;
 	if (!kept || !confirmation) return null;
-	const { rubric } =
-		kept.basis.on === "comparison" ? kept.basis : { rubric: undefined };
+	const { basis } = kept;
+	const rubric =
+		basis.on === "comparison"
+			? held.comparisons.find((each) => each.n === basis.n)?.rubric
+			: undefined;
+	const inForce = held.rubrics.at(-1)?.n ?? 0;
 	const measured =
 		confirmation.state === "confirmed"
 			? held.comparisons.find((each) => each.n === held.fromStart)
@@ -136,7 +140,9 @@ function CheckedOnNew(props: {
 			</Explained>{" "}
 			<Apart step={measured?.numbers?.grades} />
 			{/* another rubric holds now: it was kept by what the older one asked */}
-			{rubric !== undefined && <small> under rubric {rubric}</small>}
+			{rubric !== undefined && rubric < inForce && (
+				<small> under rubric {rubric}</small>
+			)}
 		</span>
 	);
 }
