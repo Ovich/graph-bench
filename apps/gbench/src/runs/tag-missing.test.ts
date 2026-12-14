@@ -394,3 +394,32 @@ test("--missing needs a tag, and 1 to 20", async () => {
 		expect((await bench.resend({ tag: "t", n, missing: true })).exit).toBe(2);
 	expect(bench.total()).toBe(0);
 });
+
+test("over the budget: the refusal's next: is the total the money left pays for, and it goes; none when not even one try fits", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, labNames(4));
+	const dry = await bench.resend({ tag: "t", n: "1", dry: true });
+	const each = (dry.data as { estimate: { dollars: number } }).estimate.dollars;
+	for (const [flags, tail] of [
+		[{}, ""],
+		[{ missing: true }, " --missing"],
+	] as const) {
+		const tight = made();
+		await tight.experiment(each * 3.5);
+		await withLabs(tight, labNames(4));
+		const refused = await tight.resend({ tag: "t", n: "9", ...flags });
+		expect(refused.exit).toBe(2);
+		expect(tight.total()).toBe(0);
+		expect(refused.next).toEqual([`gbench resend --tag t --n 3${tail}`]);
+		expect(refused.text).toContain("lower --n");
+		const sent = await tight.resend({ tag: "t", n: "3", ...flags });
+		expect(sent.exit).toBe(0);
+		expect(tight.total()).toBe(12);
+	}
+	const none = made();
+	await none.experiment(each / 2);
+	await withLabs(none, labNames(4));
+	const refused = await none.resend({ tag: "t", n: "9" });
+	expect(refused.next).toEqual(["gbench show '@exp'"]);
+});

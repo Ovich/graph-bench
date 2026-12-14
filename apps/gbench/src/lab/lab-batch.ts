@@ -375,11 +375,16 @@ function estimateOfAll(context: LabContext, labs: Priced[]) {
 	const prices = labs.map((each) => priceOf(context, each.plan));
 	const unpriced = labs.filter((_, at) => prices[at] === null);
 	const models = new Set(unpriced.map((each) => modelOf(each.plan.written)));
-	return {
-		dollars: labs.reduce(
-			(sum, each, at) => sum + (prices[at] ?? 0) * each.tries,
+	/** With each lab sent `fewer` tries less. */
+	const dollarsWith = (fewer: number): number =>
+		labs.reduce(
+			(sum, { tries }, at) =>
+				sum + (prices[at] ?? 0) * Math.max(0, tries - fewer),
 			0,
-		),
+		);
+	return {
+		dollars: dollarsWith(0),
+		dollarsWith,
 		unpriced: unpriced.length,
 		line: unpriced.length
 			? [
@@ -388,6 +393,9 @@ function estimateOfAll(context: LabContext, labs: Priced[]) {
 			: [],
 	};
 }
+
+type TagOptions = Pick<SendOptions, "n" | "why" | "dry">;
+type Asked = TagOptions & { n: number; missing?: true };
 
 interface Agreed {
 	experiment?: number;
@@ -401,9 +409,9 @@ function agreedOrRefused(
 	context: LabContext,
 	tag: string,
 	labs: Priced[],
-	why: string | undefined,
-	dry = false,
+	options: Asked,
 ): Agreed | VerbAnswer {
+	const { n, why, dry, missing } = options;
 	const keyMissing = benchKeyMissing(context.send);
 	if (keyMissing && !dry) {
 		const { why, next } = keyRefusal(keyMissing, context);
@@ -432,13 +440,29 @@ function agreedOrRefused(
 		experiment,
 		roomOf(context.records).dollars(experiment.id),
 	);
-	if (estimate.dollars > left)
+	if (estimate.dollars > left) {
+		// what is left pays for this total: each lab one try fewer, two, …
+		const fits = Array.from({ length: n - 1 }, (_, at) => at + 1).find(
+			(fewer) => {
+				const dollars = estimate.dollarsWith(fewer);
+				return dollars > 0 && dollars <= left;
+			},
+		);
 		return refused(
 			context,
 			"resend",
 			`would spend about ${moneyText(estimate.dollars)} on ${labs.length} labs (${Math.max(...labs.map((each) => each.tries))} tries each); ${moneyText(left)} left of ${moneyText(budget)}: lower --n or agree a larger budget with the person`,
-			["gbench show '@exp'"],
+			[
+				fits === undefined
+					? "gbench show '@exp'"
+					: gbenchLine(
+							...["resend", "--tag", tag, "--n", String(n - fits)],
+							...(missing ? ["--missing"] : []),
+							...(why ? ["--why", why] : []),
+						),
+			],
 		);
+	}
 	return {
 		experiment: experiment.id,
 		estimate,
@@ -518,9 +542,9 @@ function drySaid(
 	context: LabContext,
 	tag: string,
 	labs: Priced[],
-	why: string | undefined,
+	options: Asked,
 ): VerbAnswer {
-	const agreed = agreedOrRefused(context, tag, labs, why, true);
+	const agreed = agreedOrRefused(context, tag, labs, options);
 	const sendable = !("exit" in agreed);
 	const tries = labs.reduce((sum, each) => sum + each.tries, 0);
 	return tagAnswer(context, tag, {
@@ -540,8 +564,6 @@ function drySaid(
 
 const stillLine = (toGo: number, of: number): string =>
 	`still sending: ${toGo} of ${of} labs to go`;
-
-type TagOptions = Pick<SendOptions, "n" | "why" | "dry">;
 
 /** The tries and the tagged labs a send of a tag is for, or its refusal. */
 function askedOf(
@@ -577,8 +599,8 @@ export async function sentTagged(
 	const sends = planned.flatMap(({ lab, plan }): Priced[] =>
 		typeof plan === "string" ? [] : [{ ...plan, lab, tries: n }],
 	);
-	if (dry) return drySaid(context, tag, sends, why);
-	const agreed = agreedOrRefused(context, tag, sends, why);
+	if (dry) return drySaid(context, tag, sends, { ...options, n });
+	const agreed = agreedOrRefused(context, tag, sends, { ...options, n });
 	if ("exit" in agreed) return agreed;
 	const heldBefore = labs.map((lab) => answersOf(context, lab).count);
 	const batch = started(
@@ -658,7 +680,7 @@ export async function finishedTagged(
 		});
 	const isInFlight = () =>
 		labs.some((lab) => roomOf(records).inFlight(currentVariantOf(lab)) > 0);
-	if (dry) return drySaid(context, tag, lacking(), why);
+	if (dry) return drySaid(context, tag, lacking(), { ...options, n, missing: true });
 	kept.delete(tag);
 	let agreed: Agreed | undefined;
 	let own: Batch | undefined;
@@ -676,7 +698,11 @@ export async function finishedTagged(
 			if (short.length && running.heldBefore && !finishingTotal(running))
 				untold.lines = [NOT_FINISHED_SO];
 		} else if (sends.length) {
-			const answer = agreedOrRefused(context, tag, sends, why);
+			const answer = agreedOrRefused(context, tag, sends, {
+				...options,
+				n,
+				missing: true,
+			});
 			if ("exit" in answer) return answer;
 			agreed = answer;
 			for (const { lab, plan } of sends) {
