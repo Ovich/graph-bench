@@ -78,6 +78,7 @@ export interface TagBench {
 		text?: string,
 		system?: string,
 	) => Promise<VerbAnswer>;
+	labOn: (variant: string, name: string) => Promise<VerbAnswer>;
 	resend: (
 		flags: Record<string, string | boolean>,
 		args?: string[],
@@ -194,6 +195,8 @@ export function tagBench(
 					}),
 				),
 			),
+		labOn: (variant, name) =>
+			labVerb(context, request("lab", [variant], { as: name })),
 		resend: (flags, args = []) =>
 			resendVerb(context, request("resend", args, flags)),
 		show: (address, flags = {}) =>

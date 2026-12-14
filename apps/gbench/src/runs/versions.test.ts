@@ -70,6 +70,25 @@ test("labs of its own for each version: --case says the case, and a first reques
 	]);
 });
 
+test("a lab opened on a variant is the case that variant's lab is", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await bench.lab("c1", "t");
+	await bench.resend(
+		{ n: "1", why: "hotter", set: "params.json:max_tokens=50" },
+		["c1"],
+	);
+	await bench.labOn("v:c1-2", "other");
+	await bench.resend(
+		{ n: "1", why: "hotter still", set: "params.json:max_tokens=60" },
+		["other"],
+	);
+	expect(versions(bench).at(-1)).toEqual([
+		"hotter still",
+		{ c1: expect.stringMatching(/^other/) },
+	]);
+});
+
 test("the same words on a lab's first request and on its edit: the first is the original", async () => {
 	const bench = made();
 	await bench.experiment(50);

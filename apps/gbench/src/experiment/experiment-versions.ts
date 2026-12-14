@@ -43,6 +43,15 @@ function readVersionsOf(
 	const { labs, variants } = context.records;
 	const rounds = roundsOf(context, experiment.id);
 	const sent = new Set(rounds.map((round) => round.variant));
+	/** What `--case` said of a lab; one opened on a variant is its lab's case; else a lab is its own. */
+	const caseOf = (name: string): string => {
+		const source = labs.get(name)?.source;
+		const from =
+			source?.from === "variant"
+				? variants.get(source.variant.replace(/^v:/, ""))?.lab
+				: undefined;
+		return source?.case ?? (from && from !== name ? caseOf(from) : name);
+	};
 	const found: { key: VersionKey; of: string; variant: VariantRecord }[] = [];
 	for (const name of new Set(rounds.map((round) => round.lab))) {
 		const requests = variants.ofLab(name).flatMap((variant) => {
@@ -52,7 +61,7 @@ function readVersionsOf(
 				? [{ variant, facts }]
 				: [];
 		});
-		const of = labs.get(name)?.source.case ?? name;
+		const of = caseOf(name);
 		for (const { variant, facts } of requests) {
 			const { baseline, ...words } = facts;
 			const isAlone =
