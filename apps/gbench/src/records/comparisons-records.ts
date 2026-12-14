@@ -58,6 +58,17 @@ export interface HumanPicks {
 	finishedAt?: string;
 }
 
+/** The side they picked, of a pair whose first reply was `first`. */
+export const sidePicked = ({
+	first,
+	better,
+}: HumanPicks["pairs"][number]): Side | "tie" | undefined =>
+	better === undefined || better === "tie"
+		? better
+		: (better === "1") === (first === "a")
+			? "a"
+			: "b";
+
 export interface ComparisonRecord {
 	id: number;
 	experiment: number;

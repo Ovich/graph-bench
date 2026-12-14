@@ -45,6 +45,7 @@ const STDIN_FLAGS = [
 	"why-file",
 	"picks",
 	"replies",
+	"translations",
 ];
 
 type HubOutcome = { url: string } | { unavailable: string } | null;
@@ -340,7 +341,7 @@ async function instanceAnswer(
 		}
 		// the compare spec: the judges' lines or the replies read here, the flag stays; a folder by its real path
 		if (verb === "compare") {
-			const given = flags.picks ?? flags.replies;
+			const given = flags.picks ?? flags.replies ?? flags.translations;
 			if (typeof given === "string")
 				request.inputText = await readGivenText(given);
 			for (const name of ["out", "sources"])

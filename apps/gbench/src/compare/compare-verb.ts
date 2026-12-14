@@ -79,6 +79,12 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 	const open = ofBoth.findLast((each) => !each.ended);
 	const picks = request.flags.picks ? (request.inputText ?? "") : "";
 	if (open) return readPicks(context, open, picks);
+	if (request.flags.translations)
+		return translated(
+			context,
+			ofBoth.findLast((each) => each.setup.kind !== "same"),
+			request.inputText ?? "",
+		);
 	const isFull = ({ setup }: ComparisonRecord) => setup.kind === "full";
 	// once a full one exists, its answers by another rule for the replies are a look: only --fresh reads new ones
 	const isAgain = kind === "full" && ofBoth.some(isFull);
@@ -95,6 +101,29 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 		ofBoth,
 	);
 };
+
+/** The agent's translations, kept for the human's eyes alone: the judges read what the reader reads. */
+function translated(
+	context: LabContext,
+	record: ComparisonRecord | undefined,
+	text: string,
+): VerbAnswer {
+	const lines = linesOf(text, "--translations");
+	if (!record || typeof lines === "string")
+		return refused(
+			context,
+			typeof lines === "string" ? lines : "no comparison of these two yet",
+			[HELP],
+		);
+	const { translations: held } = record.setup;
+	context.records.comparisons.pick(record.id, [], {
+		setup: {
+			...record.setup,
+			translations: { ...held, ...Object.fromEntries(lines) },
+		},
+	});
+	return comparisonAnswer(context, record);
+}
 
 /** Of these two and no others, whichever was named first. */
 const isOfBoth = (
@@ -316,7 +345,10 @@ const isThinIn = ({ pairs }: Drawn): boolean => {
 const blindId = () => `p-${randomBytes(4).toString("hex")}`;
 
 /** `--replies`, one JSON line a reply; or what is wrong with it. */
-function linesOf(text: string): Map<string, string> | string {
+function linesOf(
+	text: string,
+	flag = "--replies",
+): Map<string, string> | string {
 	const lines = text.split("\n").filter((line) => line.trim());
 	const held = new Map<string, string>();
 	for (const [at, line] of lines.entries()) {
@@ -325,7 +357,7 @@ function linesOf(text: string): Map<string, string> | string {
 			said = JSON.parse(line) as typeof said;
 		} catch {}
 		if (typeof said.reply !== "string" || typeof said.text !== "string")
-			return `--replies line ${at + 1} is no {"reply":"v:<variant>/t:<n>","text":"…"}`;
+			return `${flag} line ${at + 1} is no {"reply":"v:<variant>/t:<n>","text":"…"}`;
 		held.set(said.reply, said.text);
 	}
 	return held;

@@ -15,10 +15,10 @@ import {
 	type HeldVersion,
 } from "../experiment";
 import { Lab } from "../lab";
-import type { ComparisonRecord, PairRecord } from "../records";
+import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf } from "./compare-pairs";
-import { humanJudgingOf, sidePicked, translationsOf } from "./human-judging";
+import { humanJudgingOf, translationsOf } from "./human-judging";
 
 const wordsIn = (text: string): number =>
 	text.split(/\s+/).filter(Boolean).length;
