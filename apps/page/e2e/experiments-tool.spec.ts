@@ -174,9 +174,9 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 		await idea.getByTestId("idea-call").locator(".cs-head").waitFor();
 		// its one sample, and no other version's beside it
 		await expect(page.getByTestId("reply")).toHaveCount(1);
-		// a long reply in JSON is cut and says so; a press anywhere on it shows it whole, in the page's viewer
+		// a long one, alone on its case, comes whole; folded, it says so, and a press anywhere on it shows it whole again
 		const text = JSON.stringify({
-			summary: "Every fact is kept. ".repeat(40),
+			summary: "Every fact is kept. ".repeat(120),
 			facts: ["the date", "the place"],
 			last: "nothing left out",
 		});
@@ -195,6 +195,8 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 		await call.click();
 		await call.click();
 		const reply = page.getByTestId("reply").first();
+		await expect(reply).not.toHaveClass(/\bcut\b/);
+		await reply.getByText("fold", { exact: true }).click();
 		await expect(reply.getByText("show all")).toBeVisible();
 		await expect(reply).toHaveClass(/\bcut\b/);
 		await reply.locator(".jv-str").first().click();
