@@ -51,7 +51,7 @@ test("a pair says its tokens written twice and what they cost, on either call", 
 	const pair = groupOf(["0002", "0003"]);
 	for (const call of ["0002", "0003"])
 		expect(doubleCostWordsOf(pair, callOf({ call }))).toBe(
-			"3,522 tokens written twice, $0.000440",
+			"3,522 tokens written twice, $0.00044",
 		);
 });
 
@@ -61,7 +61,7 @@ test("a group of three says the group's total, not the call's", () => {
 			groupOf(["0002", "0003", "0004"], { writtenTwice: 7044 }),
 			callOf({ call: "0003" }),
 		),
-	).toBe("7,044 tokens written twice by the group of 3, $0.000440");
+	).toBe("7,044 tokens written twice by the group of 3, $0.00044");
 });
 
 test("an approximate group says so, and one with no price gives tokens only", () => {

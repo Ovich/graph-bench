@@ -156,6 +156,8 @@ export type VersionJudgment =
 			look?: true;
 			against: VersionKey;
 			found: Finding;
+			/** `Rubric.n`, when another holds now: go on and drop may rest on it, a keep only by the human's word. */
+			rubric?: number;
 	  }
 	/** Its count on the version, as it stood: a script's count may speak against it. */
 	| ({ on: "script"; check: string } & Count)

@@ -13,6 +13,7 @@ import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { ANSWERS_LEAST, drawsOf } from "./experiment-draws";
 import { keepsOn } from "./experiment-reference";
 import type { ExperimentContext } from "./experiment-rounds";
+import { olderRubricOf } from "./experiment-rubric";
 import {
 	criteriaOf,
 	type HeldVersion,
@@ -95,8 +96,12 @@ const CASES_LEAST = 0.9;
 export function shortOfConfirming(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-	{ id, a, setup }: ComparisonRecord,
+	record: ComparisonRecord,
 ): string | undefined {
+	const { id, a, setup } = record;
+	const rubric = olderRubricOf(experiment, record);
+	if (rubric)
+		return `it was judged under rubric ${rubric}, and another holds now`;
 	if (setup.kind === "look") return "it is a look";
 	if (setup.isVoid) return "too many sends failed or pairs have no pick";
 	// choosing the cases is choosing the answer: those the keep rests on, nearly all
@@ -156,7 +161,7 @@ export function confirmationOf(
 	const last = isOpen ? "open" : (by.at(-1)?.found ?? "none");
 	const state = STATES[last] ?? "not settled";
 	const dollars =
-		state === "waiting"
+		state === "waiting" && !isJudgedBefore(context, experiment, key)
 			? drawsFor(context, experiment, key, against).reduce(
 					(sum, each) => sum + each.dollars,
 					0,
@@ -164,6 +169,22 @@ export function confirmationOf(
 			: 0;
 	return { state, against, by, ...(dollars ? { dollars } : {}) };
 }
+
+/** Its new answers were judged already, under the rubric before: the same ones once more, nothing sent. */
+const isJudgedBefore = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	key: VersionKey,
+): boolean =>
+	context.records.comparisons
+		.of(experiment.id)
+		.some(
+			(each) =>
+				each.a === key &&
+				each.setup.kind === "full" &&
+				olderRubricOf(experiment, each) !== undefined &&
+				measuresKeep(context, experiment, each),
+		);
 
 /** The draws a kept version and the start lack to be compared on new answers. */
 function drawsFor(
@@ -259,6 +280,7 @@ export function afterKeep(
 	if (!confirmation) return { text: [], next: [] };
 	const { state, against } = confirmation;
 	const start = versionsOf(context, experiment).get(against);
+	const isBefore = isJudgedBefore(context, experiment, kept.key);
 	return {
 		text: [keepWords(kept.label, confirmation)],
 		next:
@@ -266,14 +288,15 @@ export function afterKeep(
 				? [humanLine(kept, "drop"), humanLine(kept, "keep")]
 				: state === "waiting"
 					? [
-							...drawsFor(context, experiment, kept.key, against).map(
-								({ line }) => line,
-							),
+							...(isBefore
+								? []
+								: drawsFor(context, experiment, kept.key, against)
+							).map(({ line }) => line),
 							gbenchLine(
 								"compare",
 								kept.address,
 								start?.address ?? "",
-								"--fresh",
+								isBefore ? "--again" : "--fresh",
 							),
 						]
 					: [],

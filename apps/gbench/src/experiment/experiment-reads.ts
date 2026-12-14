@@ -729,7 +729,7 @@ function detailOf(
 /** What `comparisons` would answer anew for: a version, a comparison, a pick, a decision, a reference. */
 function stampOf(
 	context: ExperimentContext,
-	{ id }: ExperimentRecord,
+	{ id, mandate }: ExperimentRecord,
 	events: number,
 ): Pick<ExperimentDetail, "comparisonsAt"> {
 	const { comparisons, verdicts } = context.records;
@@ -762,6 +762,7 @@ function stampOf(
 		filed.filter((each) => each.state === "held").length,
 		events,
 		versions,
+		mandate.proposed?.at ?? "",
 	];
 	return { comparisonsAt: parts.join(".") };
 }
