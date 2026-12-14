@@ -16,6 +16,8 @@ export const FREE_TRIES = 3;
 /** `--n`: its default and most (call-labs#D17). */
 export const TRIES_DEFAULT = 3;
 export const TRIES_MOST = 20;
+/** How often `--missing` looks whether sends that are not its batch's have ended. */
+export const IN_FLIGHT_LOOK_MS = 50;
 /** `resend` answers within this long; its tries go on past it (call-labs#D17, PD33). */
 export const RESEND_BOUND_MS = 90_000;
 /** `anthropic-version` per the call's language (call-labs#D10, #1124). */

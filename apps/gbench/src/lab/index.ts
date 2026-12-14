@@ -15,7 +15,7 @@ import {
 	copyOutLine,
 	foundWords,
 } from "./context-copy";
-import { sentTagged } from "./lab-batch";
+import { finishedTagged, sentTagged } from "./lab-batch";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { labsFolderOf } from "./lab-folder";
 import { resendNextLines } from "./lab-next-lines";
@@ -92,13 +92,17 @@ export const resendVerb: VerbHandler<Records> = async (given, request) => {
 				"--tag resends each lab's current variant as it is",
 				["gbench resend --help"],
 			);
-		return sentTagged(
+		return (request.flags.missing ? finishedTagged : sentTagged)(
 			context,
 			tag,
 			numberOf(request.flags.n),
 			text(request.flags.why),
 		);
 	}
+	if (request.flags.missing)
+		return refused(context, "resend", "--missing finishes a tag: --tag <t>", [
+			"gbench resend --help",
+		]);
 	if (!typed)
 		return refused(
 			context,

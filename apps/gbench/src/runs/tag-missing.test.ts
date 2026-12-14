@@ -1,0 +1,396 @@
+// `resend --tag --missing` (the tag-unit spec): a batch started, waited for and finished by one line, no try paid twice,
+// none lost, no loop. The API's count of requests is the judge.
+import { afterEach, expect, test } from "bun:test";
+import {
+	answered,
+	gate,
+	labNames,
+	refusal,
+	type TagBench,
+	tagBench,
+} from "./tag-unit-bench";
+
+const benches: TagBench[] = [];
+const made = (options?: Parameters<typeof tagBench>[0]) => {
+	const bench = tagBench(options);
+	benches.push(bench);
+	return bench;
+};
+afterEach(() => {
+	for (const bench of benches.splice(0)) bench.end();
+});
+const withLabs = async (bench: TagBench, names: string[], tag = "t") => {
+	for (const name of names) await bench.lab(name, tag);
+};
+const until = async (holds: () => boolean, ms = 5_000) => {
+	for (let waited = 0; !holds() && waited < ms; waited += 10)
+		await Bun.sleep(10);
+	expect(holds()).toBe(true);
+};
+type Data = {
+	complete: number;
+	toGo: number;
+	cut: number;
+	spent: number;
+	labs: { lab: string; why?: string }[];
+	newestAnswerAt?: string;
+};
+
+test("a 429 without end stops the batch, exit 1, and no other lab starts", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, labNames(40), "t");
+	bench.reply(() => refusal(429, 0.01));
+	const stopped = await bench.resend({ tag: "t", n: "1", missing: true });
+	expect(stopped.exit).toBe(1);
+	expect(stopped.text).toContain("429");
+	expect(bench.asked.size).toBeLessThanOrEqual(18 + 9);
+	expect(bench.asked.size).toBeLessThan(40);
+});
+
+test("--missing starts a batch and finishes it; again, it sends nothing and says when the newest answer is from", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, labNames(10));
+	const first = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(first.exit).toBe(0);
+	expect(bench.total()).toBe(30);
+	const again = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(again.exit).toBe(0);
+	expect(bench.total()).toBe(30);
+	expect(again.text).toMatch(
+		/10 labs complete, nothing sent; newest answer \d\d:\d\d/,
+	);
+	expect(Date.parse((again.data as Data).newestAnswerAt ?? "")).toBeGreaterThan(
+		Date.now() - 60_000,
+	);
+	// fewer asked than held: complete; more: the difference alone
+	expect((await bench.resend({ tag: "t", n: "2", missing: true })).exit).toBe(
+		0,
+	);
+	expect(bench.total()).toBe(30);
+	expect((await bench.resend({ tag: "t", n: "4", missing: true })).exit).toBe(
+		0,
+	);
+	expect(bench.total()).toBe(40);
+});
+
+test("past the bound it says what is to go, exit 3; run again it waits, and nothing is sent twice", async () => {
+	const bench = made({ boundMs: 150, answerMs: 60 });
+	await bench.experiment(50);
+	await withLabs(bench, labNames(40));
+	let answer = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(answer.exit).toBe(3);
+	expect(answer.text).toMatch(/still sending: \d+ of 40 labs to go/);
+	let calls = 1;
+	while (answer.exit === 3 && calls++ < 60)
+		answer = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(answer.exit).toBe(0);
+	expect(bench.total()).toBe(120);
+});
+
+test("two agents finish the same tag together: each try is paid once", async () => {
+	const bench = made({ answerMs: 20 });
+	await bench.experiment(50);
+	await withLabs(bench, labNames(12));
+	const both = await Promise.all([
+		bench.resend({ tag: "t", n: "3", missing: true }),
+		bench.resend({ tag: "t", n: "3", missing: true }),
+	]);
+	expect(both.map((each) => each.exit)).toEqual([0, 0]);
+	expect(bench.total()).toBe(36);
+});
+
+test("a single resend in flight counts with its tries not yet sent: they are waited for, never sent again", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, ["c0x", "c1x"]);
+	const hold = gate();
+	bench.reply(async (lab) => {
+		if (lab === "c0x") await hold.opened;
+		return answered();
+	});
+	const single = bench.resend({ n: "3" }, ["c0x"]);
+	await until(() => bench.asked.get("c0x") === 1);
+	const missing = bench.resend({ tag: "t", n: "3", missing: true });
+	await until(() => bench.answeredOf("c1x") === 3);
+	// try 1 has not begun to answer: tries 2 and 3 are on no record yet
+	expect(bench.asked.get("c0x")).toBe(1);
+	hold.open();
+	await single;
+	expect((await missing).exit).toBe(0);
+	expect(bench.asked.get("c0x")).toBe(3);
+	expect(bench.total()).toBe(6);
+	expect(
+		bench.context.records.tries.ofVariant("c0x").map((each) => each.n),
+	).toEqual([1, 2, 3]);
+});
+
+test("a failed lab is reported by the call that waited for it, not sent again by it; the call after sends it", async () => {
+	const bench = made({ boundMs: 120, answerMs: 50 });
+	await bench.experiment(50);
+	await withLabs(bench, labNames(20));
+	let broken = true;
+	bench.reply(async (lab) => {
+		await Bun.sleep(50);
+		return lab === "c0x" && broken ? refusal(400) : answered();
+	});
+	let answer = await bench.resend({ tag: "t", n: "3", missing: true });
+	let calls = 1;
+	while (answer.exit === 3 && calls++ < 60)
+		answer = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(answer.exit).toBe(1);
+	expect(answer.text).toContain("c0x");
+	expect(answer.text).toContain("400 error_400");
+	expect((answer.data as Data).labs.map((each) => each.lab)).toEqual(["c0x"]);
+	// however many calls waited, the refused request went once
+	expect(bench.asked.get("c0x")).toBe(1);
+	expect(bench.total()).toBe(19 * 3 + 1);
+	broken = false;
+	expect((await bench.resend({ tag: "t", n: "3", missing: true })).exit).toBe(
+		0,
+	);
+	expect(bench.asked.get("c0x")).toBe(4);
+});
+
+test("a refused key stops the batch, exit 1; with a good key the rest goes, each try once", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, labNames(30));
+	let good = false;
+	bench.reply(() => (good ? answered() : refusal(401)));
+	const refused = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(refused.exit).toBe(1);
+	expect(refused.text).toContain("401");
+	const spoiled = bench.total();
+	expect(spoiled).toBeLessThanOrEqual(6);
+	good = true;
+	// the first call may only report; the one after finishes
+	let answer = await bench.resend({ tag: "t", n: "3", missing: true });
+	if (answer.exit === 1)
+		answer = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(answer.exit).toBe(0);
+	expect(bench.total()).toBe(spoiled + 90);
+});
+
+test("after the bench stopped, what was cut is said and sent again, once; stopped twice, the same", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, ["c0x", "c1x"]);
+	await bench.resend({ tag: "t", n: "1", missing: true });
+	for (const round of [2, 3]) {
+		const held = bench.answeredOf("c0x");
+		for (const n of [held + 1, held + 2])
+			bench.context.records.tries.add({
+				variant: "c0x",
+				round,
+				n: n + round * 10,
+				kind: "try",
+				status: "sending",
+				cost: 0.001,
+				experiment: 1,
+			});
+		bench.restarted();
+		const before = bench.total();
+		const answer = await bench.resend({
+			tag: "t",
+			n: String(round + 1),
+			missing: true,
+		});
+		expect(answer.exit).toBe(0);
+		expect(answer.text).toContain(
+			"2 tries were cut when the bench stopped: sent again",
+		);
+		expect((answer.data as Data).cut).toBe(2);
+		expect(bench.total() - before).toBeLessThanOrEqual(4);
+		const told = await bench.resend({
+			tag: "t",
+			n: String(round + 1),
+			missing: true,
+		});
+		expect(told.text).not.toContain("cut");
+		expect(told.exit).toBe(0);
+	}
+});
+
+test("a lab that changed while the batch ran is not sent, and its base stays the new variant", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, labNames(8));
+	const hold = gate();
+	bench.reply(async () => {
+		await hold.opened;
+		return answered();
+	});
+	const batch = bench.resend({ tag: "t", n: "3" });
+	await until(() => bench.total() === 6);
+	await bench.lab("c7x", "t", "rebuilt");
+	hold.open();
+	const answer = await batch;
+	expect(answer.exit).toBe(1);
+	expect(answer.text).toContain("its variant changed");
+	expect(bench.asked.get("c7x")).toBeUndefined();
+	expect(
+		(await bench.show("lab:c7x")).text +
+			bench.context.records.variants
+				.ofLab("c7x")
+				.map((each) => each.name)
+				.join(),
+	).toContain("c7x-2");
+	const after = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(after.exit).toBe(0);
+	expect(bench.answeredOf("c7x-2")).toBe(3);
+});
+
+test("Pause stops a batch before its next lab: those in flight end, exit 7", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, labNames(20));
+	const hold = gate();
+	bench.reply(async () => {
+		await hold.opened;
+		return answered();
+	});
+	const batch = bench.resend({ tag: "t", n: "3", missing: true });
+	await until(() => bench.total() === 6);
+	const { Experiment } = await import("../experiment");
+	expect(Experiment.pause(bench.context as never)).toBe(true);
+	hold.open();
+	const paused = await batch;
+	expect(paused.exit).toBe(7);
+	expect(paused.text).toContain("14 labs not sent: paused by the person");
+	expect(bench.total()).toBe(18);
+	// still paused: the next call meets the gate and sends nothing
+	expect((await bench.resend({ tag: "t", n: "3", missing: true })).exit).toBe(
+		7,
+	);
+	expect(bench.total()).toBe(18);
+	await bench.experimentVerb({ continue: true });
+	expect((await bench.resend({ tag: "t", n: "3", missing: true })).exit).toBe(
+		0,
+	);
+	expect(bench.total()).toBe(60);
+});
+
+test("next: during a plain round whose total would pass 20 waits for it, and only then says it cannot be finished so", async () => {
+	const bench = made({ boundMs: 100 });
+	await bench.experiment(50);
+	await withLabs(bench, labNames(2));
+	for (const n of ["20"]) await bench.resend({ tag: "t", n, missing: true });
+	await until(() => bench.answeredOf("c1x") === 20);
+	const hold = gate();
+	let spoiled = 0;
+	bench.reply(async (lab) => {
+		await hold.opened;
+		if (lab === "c1x" && spoiled++ === 0) return refusal(400);
+		return answered();
+	});
+	const round = await bench.resend({ tag: "t", n: "3" });
+	expect(round.exit).toBe(3);
+	expect(round.next[0]).toBe("gbench resend --tag t --n 20 --missing");
+	const before = bench.total();
+	const waiting = await bench.resend({ tag: "t", n: "20", missing: true });
+	expect(waiting.exit).toBe(3);
+	hold.open();
+	let after = await bench.resend({ tag: "t", n: "20", missing: true });
+	for (let calls = 0; after.exit === 3 && calls < 30; calls++)
+		after = await bench.resend({ tag: "t", n: "20", missing: true });
+	expect(after.exit).toBe(1);
+	expect(after.text).toContain("c1x");
+	expect(after.text).toContain("cannot be finished with --missing");
+	// nothing but the round itself was sent
+	expect(bench.total() - before).toBeLessThanOrEqual(6);
+});
+
+test("labs held 6 and 3, the round stopped between two calls: the labs not sent are named, with the batch's exit, though nothing lacks", async () => {
+	const bench = made({ boundMs: 100 });
+	await bench.experiment(50);
+	const names = labNames(8);
+	await withLabs(bench, names);
+	await bench.resend({ tag: "t", n: "3", missing: true });
+	await until(() => names.every((name) => bench.answeredOf(name) === 3));
+	// the last one holds six
+	await bench.resend({ n: "3" }, ["c7x"]);
+	const hold = gate();
+	bench.reply(async () => {
+		await hold.opened;
+		return answered();
+	});
+	const before = bench.total();
+	const round = await bench.resend({ tag: "t", n: "3" });
+	expect(round.exit).toBe(3);
+	expect(round.next[0]).toBe("gbench resend --tag t --n 6 --missing");
+	const { Experiment } = await import("../experiment");
+	Experiment.pause(bench.context as never);
+	hold.open();
+	await until(() => bench.total() - before === 18);
+	await Bun.sleep(50);
+	await bench.experimentVerb({ continue: true });
+	let after = await bench.resend({ tag: "t", n: "6", missing: true });
+	for (let calls = 0; after.exit === 3 && calls < 30; calls++)
+		after = await bench.resend({ tag: "t", n: "6", missing: true });
+	// c6x lacked three and was sent; c7x held six already: its round never went, and that is said
+	expect(after.exit).toBe(7);
+	expect((after.data as Data).labs).toMatchObject([
+		{ lab: "c7x", why: "not sent: paused by the person" },
+	]);
+	expect(after.text).toContain("1 lab not sent: paused by the person");
+	expect(bench.total() - before).toBe(21);
+});
+
+test("an early lab that cost more than its estimate stops the batch at the budget, exit 2", async () => {
+	const bench = made();
+	await bench.experiment(0.02);
+	await withLabs(bench, labNames(20));
+	const costly = new Response(
+		[
+			{ type: "message_start", message: { usage: { input_tokens: 10 } } },
+			{
+				type: "content_block_start",
+				index: 0,
+				content_block: { type: "text", text: "" },
+			},
+			{
+				type: "content_block_delta",
+				index: 0,
+				delta: { type: "text_delta", text: "long" },
+			},
+			{ type: "message_delta", delta: {}, usage: { output_tokens: 1_000_000 } },
+			{ type: "message_stop" },
+		]
+			.map((event) => `data: ${JSON.stringify(event)}\n\n`)
+			.join(""),
+	);
+	const text = await costly.text();
+	bench.reply(() => new Response(text));
+	const stopped = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(stopped.exit).toBe(2);
+	expect(stopped.text).toContain("budget");
+	// six labs at most were out when the first cost came in
+	expect(bench.asked.size).toBeLessThanOrEqual(6);
+	expect(bench.total()).toBe(bench.asked.size * 3);
+});
+
+test("a model with no price: every call says the budget cannot stop it", async () => {
+	const bench = made({ model: "claude-nobody-knows" });
+	await bench.experiment(0.0001);
+	await withLabs(bench, labNames(3));
+	for (const flags of [
+		{ tag: "t", n: "1" },
+		{ tag: "t", n: "2", missing: true },
+	])
+		expect(
+			(await bench.resend(flags as Record<string, string | boolean>)).text,
+		).toContain(
+			"no price for claude-nobody-knows: the budget cannot stop these 3 labs",
+		);
+});
+
+test("--missing needs a tag, and 1 to 20", async () => {
+	const bench = made();
+	await bench.lab("a");
+	expect((await bench.resend({ missing: true }, ["a"])).exit).toBe(2);
+	for (const n of ["0", "21"])
+		expect((await bench.resend({ tag: "t", n, missing: true })).exit).toBe(2);
+	expect(bench.total()).toBe(0);
+});

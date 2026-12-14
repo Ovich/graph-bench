@@ -278,6 +278,13 @@ export function labReadsOf(database: Database) {
 					...(row?.newest ? { newestMs: row.newest } : {}),
 				};
 			},
+			/** The tries of the variant's last round that a stopped instance cut. */
+			cutInLastRoundOf: (variant: string): number =>
+				database
+					.query<{ cut: number }, [string]>(
+						"SELECT COUNT(*) AS cut FROM tries WHERE variant = ?1 AND error LIKE 'cut: %' AND round = (SELECT MAX(round) FROM tries WHERE variant = ?1)",
+					)
+					.get(variant)?.cut ?? 0,
 			/** The variant's last round, 0 when none. */
 			lastRoundOf: (variant: string): number =>
 				database
