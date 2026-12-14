@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Moment, RowMoment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
+import { isBeingJudgedByHuman } from "./blind-judging";
 import { Decided, Found } from "./comparison-words";
 import {
 	BEING_JUDGED,
@@ -51,6 +52,16 @@ export function VersionComparisons(props: {
 	};
 	return (
 		<div className="cp-version">
+			{held.comparisons.some(
+				(each) =>
+					isBeingJudgedByHuman(each) &&
+					(each.a === version.key || each.b === version.key),
+			) && (
+				<p className="cp-differ" data-testid="judging-its-answers">
+					you are judging answers of this version: reading them here gives the
+					side away
+				</p>
+			)}
 			<p>
 				{countOf(version.answers, "answer")},{" "}
 				{judgedBy !== BEING_JUDGED && "judged by: "}

@@ -218,34 +218,77 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	const judge = page.getByTestId("judge-page");
 	const left = page.getByTestId("judge-left");
 	await opened.getByRole("button", { name: "judge blind" }).click();
-	await expect(left).toHaveText("8 left");
+	await expect(left).toHaveText(/8\sleft/);
 	// the page alone, and no word of the two versions, of a result or of an address
 	await expect(page.getByTestId("app-shell")).toHaveCount(0);
 	const said = await page.locator("body").textContent();
 	expect(said).not.toMatch(/compare:|against|better|worse|not certain|of 10/);
 	expect(await addressOf(page)).toBe("judge:9");
 
+	// begun, it is hidden before any pick; what was written waits, also through a reload
+	await judge.getByLabel("why").fill("the hours are ri");
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("Escape");
+	await judge.getByRole("button", { name: "go on later" }).click();
+	await expect(rowOf(page, 9)).toContainText(/you are judging, 8\sleft/);
+	await expect(rowOf(page, 9)).not.toContainText("better");
+	await expect(page.getByTestId("compared-pair")).toHaveCount(0);
+	await expect(page.getByTestId("experiment-state")).toHaveAttribute(
+		"title",
+		"your judging is not finished",
+	);
+	await page.reload();
+	await page.getByRole("button", { name: "go on judging" }).click();
+
 	// Escape leaves the reason and keeps it; another pair and back, it is there
 	const why = judge.getByLabel("why");
-	await why.fill("the hours are ri");
+	await expect(why).toHaveValue("the hours are ri");
+	await why.focus();
 	await page.keyboard.press("Escape");
-	await expect(judge).toBeFocused();
+	await expect(judge.locator("main")).toBeFocused();
+	// longer than the window, a pair is read with the keys
+	await page.setViewportSize({ width: 1440, height: 330 });
+	const scrolled = () =>
+		judge.locator("main").evaluate((main) => Math.round(main.scrollTop));
+	for (const key of ["End", "PageDown", "Space", "ArrowDown"]) {
+		await page.keyboard.press("Home");
+		await expect.poll(scrolled).toBe(0);
+		await page.keyboard.press(key);
+		await expect.poll(scrolled).toBeGreaterThan(0);
+	}
+	await page.setViewportSize({ width: 1440, height: 700 });
 	await page.keyboard.press("a");
-	await expect(left).toHaveText("7 left");
+	await expect(left).toHaveText(/7\sleft/);
 	await page.keyboard.press("0");
-	await expect(left).toHaveText("6 left");
+	await expect(left).toHaveText(/6\sleft/);
 	await page.keyboard.press("ArrowLeft");
 	await page.keyboard.press("ArrowLeft");
 	await expect(why).toHaveValue("the hours are ri");
 	// loaded again, the picks are the bench's
 	await page.reload();
-	await expect(left).toHaveText("6 left");
+	await expect(left).toHaveText(/6\sleft/);
+
+	// another tab picks the next pair: this one says so, and shows that pick
+	await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("ArrowRight");
+	const second = await page.context().newPage();
+	await second.goto(page.url());
+	await expect(second.getByTestId("judge-left")).toHaveText(/6\sleft/);
+	await second.keyboard.press("b");
+	await expect(second.getByTestId("judge-left")).toHaveText(/5\sleft/);
+	await expect(left).toHaveText(/5\sleft/);
+	await expect(judge.getByRole("status")).toContainText("in another tab");
+	await expect(judge.getByRole("button", { name: "b B" })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	await second.close();
 
 	// stopped: how it ended stands nowhere
 	await page.keyboard.press("Escape");
 	await judge.getByRole("button", { name: "go on later" }).click();
-	await expect(page.getByTestId("still-judging")).toContainText("6 left");
-	await expect(rowOf(page, 9)).toContainText("you are judging, 6 left");
+	await expect(page.getByTestId("still-judging")).toContainText(/5\sleft/);
+	await expect(rowOf(page, 9)).toContainText(/you are judging, 5\sleft/);
 	await expect(rowOf(page, 9)).not.toContainText("better");
 	await expect(page.locator('.cp-dot[aria-label^="compare:9,"]')).toHaveCount(
 		0,
@@ -261,14 +304,16 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await page.getByRole("button", { name: "give up, drop my picks" }).click();
 	await expect(rowOf(page, 9)).toContainText("better");
 	await opened.getByRole("button", { name: "judge blind" }).click();
-	await expect(left).toHaveText("8 left");
+	await expect(left).toHaveText(/8\sleft/);
 	const asked: string[] = [];
 	for (let at = 7; at >= 0; at--) {
 		asked.push(
 			...(await judge.locator(".cp-two section > div").allInnerTexts()),
 		);
 		await page.keyboard.press("b");
-		await expect(left).toHaveText(at ? `${at} left` : "all picked");
+		await expect(left).toHaveText(
+			at ? new RegExp(`${at}\\sleft`) : "all judged: finish to see the result",
+		);
 	}
 	// a pair they had opened is not asked
 	expect(asked.filter((text) => seen.includes(text))).toEqual([]);
@@ -283,8 +328,11 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	// every pair was lost or won by the judges, and "b" was their answer to each: they differ on some
 	await opened.getByRole("button", { name: "read the pairs" }).click();
 	await page.getByRole("button", { name: /human differs/ }).click();
-	await page.getByTestId("pairs-page").locator(".cp-lines").click();
-	await expect(page.getByTestId("human-pick")).toBeVisible();
+	// the judges' pick and theirs beside each other, in sight
+	await expect(page.getByTestId("human-said")).toContainText(
+		/as the judges on \d of 8/,
+	);
+	await expect(page.getByTestId("human-pick")).toContainText("you: ");
 	await page.keyboard.press("Escape");
 	await expect(opened).toContainText("24 pairs");
 	await expect(opened.getByRole("button", { name: "judge blind" })).toHaveCount(

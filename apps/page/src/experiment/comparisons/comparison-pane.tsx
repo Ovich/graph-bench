@@ -13,7 +13,7 @@ import { ChangedBetween, labOfVariant } from "../idea-pane";
 import {
 	endJudging,
 	isBeingJudgedByHuman,
-	leftToJudge,
+	judgingWords,
 	sawPair,
 } from "./blind-judging";
 import {
@@ -119,7 +119,7 @@ function StillJudging(props: { comparison: Comparison; onJudge: () => void }) {
 	return (
 		<div data-testid="still-judging">
 			<p className="cp-line head">
-				<b>You are judging, {leftToJudge(comparison)} left</b>
+				<b>{judgingWords(comparison)}</b>
 			</p>
 			<p>
 				What the judges found, the pairs and the grades are shown again once you
@@ -165,7 +165,6 @@ function WholeBlock(props: {
 	const opinions = version?.opinions ?? [];
 	const checks = version?.checks ?? [];
 	const rubric = held.rubrics.find((each) => each.n === comparison.rubric);
-	const lost = failed.a + failed.b;
 	return (
 		<Block
 			className="whole"
@@ -225,7 +224,7 @@ function WholeBlock(props: {
 								a human judged {human.judged.count} of them:{" "}
 								<b>{human.found.a}</b> for it, <b>{human.found.b}</b> for the
 								other, {human.found.ties} no difference; as the judges on{" "}
-								{human.found.asJudges.count}
+								{human.found.asJudges.count} of {human.found.asJudges.of}
 							</span>
 						</span>
 					)}
@@ -251,10 +250,10 @@ function WholeBlock(props: {
 				</p>
 			))}
 			<p>
-				<b>the judge</b>{" "}
+				<b>judged by</b>{" "}
 				{[
-					rubric?.judge,
-					comparison.replies && `replies as ${comparison.replies}`,
+					`${countOf(judges.of, "judge")}, blind, none of them the agent that wrote a version`,
+					rubric?.judge && `by the instructions ${rubric.judge}`,
 					comparison.fresh && "on answers none had read before",
 					longer && `the longer reply won ${ofAll(longer)}`,
 					second && `the one shown second ${ofAll(second)}`,
@@ -265,12 +264,21 @@ function WholeBlock(props: {
 					.join("; ")}
 			</p>
 			<p>
-				<b>the replies</b> {Math.round(words.a)} words against{" "}
-				{Math.round(words.b)}
-				{lost > 0 && `; ${countOf(lost, "failed send")} left out`}
-				{pairs.noPick > 0 && `; ${countOf(pairs.noPick, "pair")} with no pick`}
-				{comparison.messagesLeftOut > 0 &&
-					`; ${countOf(comparison.messagesLeftOut, "message")} that differ kept from the judges`}
+				<b>the replies</b>{" "}
+				{[
+					comparison.replies && `read as ${comparison.replies}`,
+					`${Math.round(words.a)} words against ${Math.round(words.b)}`,
+					...(["a", "b"] as const).map(
+						(side) =>
+							failed[side] > 0 &&
+							`${countOf(failed[side], "failed send")} of “${nameOf(held, comparison[side])}” left out`,
+					),
+					pairs.noPick > 0 && `${countOf(pairs.noPick, "pair")} with no pick`,
+					comparison.messagesLeftOut > 0 &&
+						`${countOf(comparison.messagesLeftOut, "message")} that differ kept from the judges`,
+				]
+					.filter(Boolean)
+					.join("; ")}
 			</p>
 		</Block>
 	);

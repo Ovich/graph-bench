@@ -61,32 +61,36 @@ export function PairJudgment(props: {
 	pair: ComparedPair;
 }) {
 	const { pair } = props;
+	const pickOf = (result: PairResult) =>
+		result === "tied"
+			? "no difference"
+			: result === "no pick"
+				? result
+				: nameOf(props.held, props.comparison[result === "won" ? "a" : "b"]);
 	const undecided = pair.result === "tied" || pair.result === "no pick";
 	return (
 		<Block
 			className="one"
 			lines={
-				<span className="cp-line">
-					{undecided && (
-						<b>{pair.result === "tied" ? "no difference" : "no pick"}</b>
+				<>
+					<span className="cp-line">
+						{pair.human ? (
+							<span>the judge: {pickOf(pair.result)}</span>
+						) : (
+							undecided && <b>{pickOf(pair.result)}</b>
+						)}
+						{pair.why && <q>{pair.why}</q>}
+					</span>
+					{pair.human && (
+						<span className="cp-line" data-testid="human-pick">
+							<span>you: {pickOf(pair.human.result)}</span>
+							{pair.human.why && <q>{pair.human.why}</q>}
+						</span>
 					)}
-					{pair.why && <q>{pair.why}</q>}
-				</span>
+				</>
 			}
 		>
 			<PairGrades pair={pair} />
-			{pair.human && (
-				<p data-testid="human-pick">
-					<b>human</b>{" "}
-					{pair.human.result === "tied"
-						? "no difference"
-						: nameOf(
-								props.held,
-								props.comparison[pair.human.result === "won" ? "a" : "b"],
-							)}
-					{pair.human.why && `: ${pair.human.why}`}
-				</p>
-			)}
 			<p>
 				the judge was shown “{nameOf(props.held, props.comparison[pair.first])}”
 				first; {pair.a.words} words against {pair.b.words}

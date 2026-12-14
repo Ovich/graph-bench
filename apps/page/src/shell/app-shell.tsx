@@ -179,6 +179,7 @@ export function AppShell() {
 			<JudgePage
 				key={n}
 				n={n}
+				liveSeq={liveSeq}
 				onLeft={() => show({ ...labPlace, comparison: { n } })}
 			/>
 		);

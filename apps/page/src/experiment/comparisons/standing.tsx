@@ -61,7 +61,7 @@ export function Standing(props: {
 				)}
 				{reference.at && (
 					<p className="quiet">
-						{reference.by === "keep" ? "kept by human" : "named by the agent"}
+						{reference.by === "keep" ? keptBy(kept) : "named by the agent"}
 						{kept && isKeptUncertain(held, kept) && ", not certain"}{" "}
 						<Moment at={reference.at} what="since" />
 					</p>
@@ -102,20 +102,31 @@ export function Standing(props: {
 	);
 }
 
-/** The best against the original, or that nobody measured it. */
+/** As its line in the list has it; while a human judges what it rests on, the bench leaves the decision out. */
+const keptBy = (kept: VersionDecision | undefined) =>
+	!kept ? "kept" : kept.humanWords ? "kept by human" : "kept by the agent";
+
+/** The best against the original, as the list has it: what confirmed it, else the newest there is. */
 function FromStart(props: { held: ExperimentComparisons }) {
 	const { held } = props;
-	const measured = held.comparisons.find((each) => each.n === held.fromStart);
+	const measured =
+		held.comparisons.find((each) => each.n === held.fromStart) ??
+		held.comparisons.find(
+			(each) =>
+				each.kind === "full" &&
+				each.numbers &&
+				each.a === held.reference.version &&
+				each.b === ORIGINAL,
+		);
 	return (
 		<p>
-			against the original:{" "}
 			{measured ? (
 				<>
-					<VerdictWord comparison={measured} />{" "}
+					against the original: <VerdictWord comparison={measured} />{" "}
 					<Apart step={measured.numbers?.grades} />
 				</>
 			) : (
-				"not measured"
+				"not compared with the original yet"
 			)}
 		</p>
 	);

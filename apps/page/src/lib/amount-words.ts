@@ -10,6 +10,12 @@ export function dollarsOf(dollars: number | null | undefined): string {
 	return dollarsText(dollars);
 }
 
+/** What was spent, for a head: four decimals at most, for nobody decides on a millionth of a dollar. */
+export function spentOf(dollars: number): string {
+	if (dollars <= 0 || dollars >= 0.1) return dollarsOf(dollars);
+	return dollars < 0.0001 ? "< $0.0001" : `$${Number(dollars.toFixed(4))}`;
+}
+
 /** Tokens with thousands separators. */
 export function tokensOf(tokens: number | null | undefined): string {
 	if (tokens === null || tokens === undefined) return MISSING;

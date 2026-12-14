@@ -8,7 +8,14 @@ import type {
 } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { isTextField } from "../../lib/text-field";
-import { endJudging, sendPick, startJudging } from "./blind-judging";
+import {
+	endJudging,
+	keepWhys,
+	readJudging,
+	sendPick,
+	startJudging,
+	whysOf,
+} from "./blind-judging";
 import { CaseAsked } from "./case-asked";
 
 type Better = Extract<BlindAct, { act: "pick" }>["better"];
@@ -18,7 +25,14 @@ const CHOICES: [key: string, better: Better, words: string][] = [
 	["b", "2", "B"],
 ];
 
-export function JudgePage(props: { n: number; onLeft: () => void }) {
+interface JudgePageProps {
+	n: number;
+	/** The bench has something new: another tab may have picked. */
+	liveSeq: number;
+	onLeft: () => void;
+}
+
+export function JudgePage(props: JudgePageProps) {
 	const { n } = props;
 	const [judging, setJudging] = useState<BlindJudging>();
 	const [problem, setProblem] = useState<string>();
@@ -55,8 +69,8 @@ export function JudgePage(props: { n: number; onLeft: () => void }) {
 	);
 }
 
-function Judging(props: { n: number; pairs: BlindPair[]; onLeft: () => void }) {
-	const { n } = props;
+function Judging(props: JudgePageProps & { pairs: BlindPair[] }) {
+	const { n, liveSeq } = props;
 	const [pairs, setPairs] = useState(props.pairs);
 	const [place, setPlace] = useState(() =>
 		Math.max(
@@ -65,38 +79,76 @@ function Judging(props: { n: number; pairs: BlindPair[]; onLeft: () => void }) {
 		),
 	);
 	// a reason goes with its pick; until then what is written stays with its pair
-	const [whys, setWhys] = useState<Record<string, string>>({});
+	const [whys, setWhys] = useState(() => whysOf(n));
 	const [isStopping, setStopping] = useState(false);
 	const [problem, setProblem] = useState<string>();
-	const page = useRef<HTMLDivElement>(null);
+	/** The pair another tab judged while it stood here, or that it ended there. */
+	const [elsewhere, setElsewhere] = useState<string | "ended">();
+	const reading = useRef<HTMLElement>(null);
+	/** Picks sent and answered: a read begun before one of them is older than it. */
+	const acts = useRef(0);
 	const pair = pairs[place] as BlindPair;
 	const picked = pairs.filter((each) => each.better).length;
 	const why = whys[pair.id] ?? pair.why ?? "";
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each pair is read from its top, and the keys are its own.
 	useEffect(() => {
-		page.current?.focus();
-		page.current?.querySelector("main")?.scrollTo(0, 0);
+		reading.current?.focus();
+		reading.current?.scrollTo(0, 0);
 	}, [place]);
 
 	const turn = (to: number) => pairs[to] && setPlace(to);
+	/** What the bench has now, where another tab picked too. */
+	const take = (newest: BlindJudging) => {
+		const now = newest.pairs.find((each) => each.id === pair.id);
+		if (now?.better && now.better !== pair.better) setElsewhere(pair.id);
+		setPairs(newest.pairs);
+	};
+	const readAgain = useRef<() => void>(() => undefined);
+	readAgain.current = async () => {
+		const began = acts.current;
+		const newest = await readJudging(n).catch(() => ({ pairs, left: 0 }));
+		if (began !== acts.current) return;
+		if (newest) take(newest);
+		else setElsewhere("ended");
+	};
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads again.
+	useEffect(() => {
+		readAgain.current();
+	}, [liveSeq]);
+
 	const keep = async (better: Better, at: BlindPair, reason: string) => {
+		acts.current++;
 		const answer = await sendPick(n, {
 			id: at.id,
 			better,
 			...(reason.trim() ? { why: reason.trim() } : {}),
+			...(at.better ? { was: at.better } : {}),
 		});
-		const isKept = !("problem" in answer);
-		setProblem(isKept ? undefined : answer.problem);
-		if (isKept)
-			setPairs((was) =>
-				was.map((each) =>
-					each.id === at.id ? { ...each, better, why: reason } : each,
-				),
-			);
-		return isKept;
+		acts.current++;
+		if ("problem" in answer) {
+			if (answer.now) take(answer.now);
+			else {
+				setProblem(answer.problem);
+				readAgain.current();
+			}
+			return false;
+		}
+		setProblem(undefined);
+		setPairs((was) =>
+			was.map((each) =>
+				each.id === at.id ? { ...each, better, why: reason } : each,
+			),
+		);
+		return true;
 	};
 	const choose = async (better: Better) => {
+		setElsewhere(undefined);
 		if (await keep(better, pair, why)) turn(place + 1);
+	};
+	const writeWhy = (words: string) => {
+		const next = { ...whys, [pair.id]: words };
+		setWhys(next);
+		keepWhys(n, next);
 	};
 	/** Out of the reason: one that was written after the pick goes to the bench too. */
 	const onReasonLeft = () => {
@@ -109,23 +161,20 @@ function Judging(props: { n: number; pairs: BlindPair[]; onLeft: () => void }) {
 		props.onLeft();
 	};
 
-	/** Before the first pick there is nothing to keep, and nothing was hidden. */
-	const stop = () => (picked ? setStopping(true) : leave("giveUp"));
-
 	const onKey = useRef<(event: KeyboardEvent) => void>(() => undefined);
 	onKey.current = (event) => {
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
 		const { key } = event;
 		if (isTextField(event.target)) {
 			// the text stays
-			if (key === "Escape") page.current?.focus();
+			if (key === "Escape") reading.current?.focus();
 			return;
 		}
 		const choice = CHOICES.find(([each]) => each === key.toLowerCase());
 		if (choice) choose(choice[1]);
 		else if (key === "ArrowLeft") turn(place - 1);
 		else if (key === "ArrowRight" && pair.better) turn(place + 1);
-		else if (key === "Escape") isStopping ? setStopping(false) : stop();
+		else if (key === "Escape") setStopping(!isStopping);
 		else return;
 		event.preventDefault();
 	};
@@ -136,34 +185,36 @@ function Judging(props: { n: number; pairs: BlindPair[]; onLeft: () => void }) {
 	}, []);
 
 	const left = pairs.length - picked;
+	if (elsewhere === "ended")
+		return (
+			<div className="cp-pairs judging" data-testid="judge-page">
+				<main>
+					<p>You finished it, or gave it up, in another tab.</p>
+					<button type="button" onClick={props.onLeft}>
+						← back
+					</button>
+				</main>
+			</div>
+		);
 	return (
 		<div
 			className="cp-pairs judging"
 			data-testid="judge-page"
 			data-component="judge-page"
-			ref={page}
-			tabIndex={-1}
 		>
 			<header>
 				<b>You are judging</b>
 				<progress value={picked} max={pairs.length} />
 				<span data-testid="judge-left">
-					{left ? `${left} left` : "all picked"}
+					{left ? `${left}\u00a0left` : "all judged: finish to see the result"}
 				</span>
 				{problem && <span role="status">not kept: {problem}</span>}
 				<span className="cp-grow" />
-				{left === 0 && (
-					<button
-						type="button"
-						className="first"
-						onClick={() => leave("finish")}
-					>
-						finish, show the versions
-					</button>
-				)}
 				{isStopping ? (
 					<>
-						<span>Your picks are kept.</span>
+						<span>
+							{picked ? "Your picks are kept." : "You have picked none yet."}
+						</span>
 						<button type="button" onClick={() => leave()}>
 							go on later
 						</button>
@@ -174,13 +225,28 @@ function Judging(props: { n: number; pairs: BlindPair[]; onLeft: () => void }) {
 							stay
 						</button>
 					</>
-				) : (
-					<button type="button" onClick={stop}>
+				) : left ? (
+					<button type="button" onClick={() => setStopping(true)}>
 						stop
+					</button>
+				) : (
+					<button
+						type="button"
+						className="cp-end"
+						onClick={() => leave("finish")}
+					>
+						finish, show the versions
 					</button>
 				)}
 			</header>
-			<main key={pair.id}>
+			{/* the keys that scroll go to what has the focus */}
+			<main key={pair.id} ref={reading} tabIndex={-1}>
+				{elsewhere === pair.id && (
+					<p className="cp-differ" role="status">
+						You judged this pair in another tab: your pick there is marked
+						below.
+					</p>
+				)}
 				<CaseAsked facts={pair.facts} />
 				<h2>Which one would you rather receive?</h2>
 				<div className="cp-two">
@@ -206,9 +272,7 @@ function Judging(props: { n: number; pairs: BlindPair[]; onLeft: () => void }) {
 					value={why}
 					placeholder="why, if you like"
 					aria-label="why"
-					onChange={(event) =>
-						setWhys({ ...whys, [pair.id]: event.target.value })
-					}
+					onChange={(event) => writeWhy(event.target.value)}
 					onBlur={onReasonLeft}
 				/>
 				{CHOICES.map(([key, better, words]) => (

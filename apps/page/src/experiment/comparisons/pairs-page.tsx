@@ -85,6 +85,14 @@ export function PairsPage(props: {
 				{comparison.numbers && (
 					<span>{percentOf(comparison.numbers.share.value)} of the picks</span>
 				)}
+				{comparison.human?.found && (
+					<span data-testid="human-said">
+						you: {comparison.human.found.a} for it, {comparison.human.found.b}{" "}
+						for the other, {comparison.human.found.ties} no difference; as the
+						judges on {comparison.human.found.asJudges.count} of{" "}
+						{comparison.human.found.asJudges.of}
+					</span>
+				)}
 				<span className="cp-grow" />
 				{!comparison.human && (
 					<button type="button" onClick={props.onJudge}>
@@ -187,8 +195,11 @@ function PairRead(props: {
 }) {
 	const { pair, comparison } = props;
 	useEffect(() => sawPair(comparison.n, pair.n), [comparison.n, pair.n]);
+	// the keys that scroll go to what has the focus
+	const reading = useRef<HTMLElement>(null);
+	useEffect(() => reading.current?.focus(), []);
 	return (
-		<main>
+		<main ref={reading} tabIndex={-1}>
 			<small>{pair.case}</small>
 			<CaseAsked facts={props.detail.facts[pair.case]} />
 			<PairJudgment {...props} />

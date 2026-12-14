@@ -3,6 +3,7 @@
 import type {
 	BlindAct,
 	BlindJudging,
+	BlindRefusal,
 	Comparison,
 } from "@graph-bench/contracts";
 
@@ -12,8 +13,14 @@ const pathOf = (n: number): string => `/api/comparisons/${n}/picks`;
 export const isBeingJudgedByHuman = ({ human }: Comparison): boolean =>
 	human !== undefined && !human.found;
 
-export const leftToJudge = ({ human }: Comparison): number =>
-	human ? human.judged.of - human.judged.count : 0;
+/** In place of how it ended, in the list and the pane. */
+export function judgingWords({ human }: Comparison): string {
+	const left = human ? human.judged.of - human.judged.count : 0;
+	// no break between the number and its word
+	return left
+		? `you are judging, ${left}\u00a0left`
+		: "all judged: finish to see the result";
+}
 
 /** The pairs opened on this page, by comparison: whoever saw how one ended is not asked about it. */
 const SEEN = "gbench:pairs-seen:";
@@ -25,7 +32,14 @@ export function sawPair(n: number, pair: number): void {
 		sessionStorage.setItem(`${SEEN}${n}`, JSON.stringify([...seen, pair]));
 }
 
-type Answer<T> = { value: T } | { problem: string };
+/** The reasons written and not yet sent with a pick: kept while the page is left, and gone with the judging. */
+const WHYS = "gbench:judging-whys:";
+export const whysOf = (n: number): Record<string, string> =>
+	JSON.parse(sessionStorage.getItem(`${WHYS}${n}`) ?? "{}");
+export const keepWhys = (n: number, whys: Record<string, string>) =>
+	sessionStorage.setItem(`${WHYS}${n}`, JSON.stringify(whys));
+
+type Answer<T> = { value: T } | { problem: string; now?: BlindJudging };
 
 async function act<T>(n: number, body: BlindAct): Promise<Answer<T>> {
 	try {
@@ -34,10 +48,9 @@ async function act<T>(n: number, body: BlindAct): Promise<Answer<T>> {
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify(body),
 		});
-		const said = (await response.json()) as T | { refused: string };
-		return response.ok
-			? { value: said as T }
-			: { problem: (said as { refused: string }).refused };
+		const said = (await response.json()) as T | BlindRefusal;
+		const { refused, now } = said as BlindRefusal;
+		return response.ok ? { value: said as T } : { problem: refused, now };
 	} catch (error) {
 		return { problem: String(error) };
 	}
@@ -50,5 +63,14 @@ export const sendPick = (
 	n: number,
 	pick: Omit<Extract<BlindAct, { act: "pick" }>, "act">,
 ) => act<{ left: number }>(n, { act: "pick", ...pick });
-export const endJudging = (n: number, how: "finish" | "giveUp") =>
-	act<{ left: number }>(n, { act: how });
+export function endJudging(n: number, how: "finish" | "giveUp") {
+	keepWhys(n, {});
+	return act<{ left: number }>(n, { act: how });
+}
+/** The judging as the bench has it now; undefined once it is finished or given up, here or in another tab. */
+export async function readJudging(
+	n: number,
+): Promise<BlindJudging | undefined> {
+	const response = await fetch(pathOf(n));
+	return response.ok ? ((await response.json()) as BlindJudging) : undefined;
+}
