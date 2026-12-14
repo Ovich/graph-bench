@@ -1253,9 +1253,10 @@
 	.c-did {
 		width: 56px;
 	}
-	.cp-strip {
+	.cp .cp-strip {
 		flex-direction: column;
 		gap: 3px;
+		height: 55px;
 	}
 	.cp-strip section {
 		flex: none;
@@ -1265,7 +1266,11 @@
 	.cp .cp-first-act {
 		top: 1px;
 	}
-	.cp-strip section:nth-child(n + 3) {
+	/* two lines: what waits for the human before the one to beat, which goes where two wait */
+	.cp-strip .waits {
+		order: -1;
+	}
+	.cp-strip:has(.waits ~ .waits) section:not(.waits) {
 		display: none;
 	}
 }
