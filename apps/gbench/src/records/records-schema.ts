@@ -104,6 +104,17 @@ CREATE TABLE IF NOT EXISTS grades (
 	ok INTEGER NOT NULL, why TEXT NOT NULL, by TEXT NOT NULL, source TEXT, at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS grades_run ON grades (graph_id, run_name);
+CREATE TABLE IF NOT EXISTS comparisons (
+	id INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL,
+	at TEXT NOT NULL, ended TEXT, setup TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS comparison_pairs (
+	comparison INTEGER NOT NULL, n INTEGER NOT NULL, blind_id TEXT NOT NULL, case_name TEXT NOT NULL,
+	a_variant TEXT NOT NULL, a_n INTEGER NOT NULL, a_text TEXT NOT NULL,
+	b_variant TEXT NOT NULL, b_n INTEGER NOT NULL, b_text TEXT NOT NULL,
+	first TEXT NOT NULL, file INTEGER, better TEXT, grades TEXT, why TEXT,
+	PRIMARY KEY (comparison, n)
+) WITHOUT ROWID;
 `;
 
 /** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */

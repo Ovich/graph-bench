@@ -1447,6 +1447,8 @@ export interface ExperimentDetail extends ExperimentSummary {
 	personWords: PersonWords[];
 	/** What the agent read of its variants' replies, oldest first. */
 	reads: LabRead[];
+	/** Differs whenever `GET /api/experiments/:id/comparisons` would, an answered try aside; no time. Absent: no comparison, no decision. */
+	comparisonsAt?: string;
 }
 
 /** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so its line leads to the experiment. */

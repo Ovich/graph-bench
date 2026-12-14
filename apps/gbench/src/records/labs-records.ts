@@ -391,6 +391,13 @@ export function labWritesOf(database: Database, now: () => string) {
 					]);
 			},
 			/** Adds tags to a lab, keeping those it holds in their order. */
+			/** `--case`: kept in its source, which 0.1.12 passes on. */
+			setCase: (name: string, of: string) => {
+				database.run(
+					"UPDATE labs SET source = json_set(source, '$.case', ?) WHERE name = ?",
+					[of, name],
+				);
+			},
 			addTags: (name: string, tags: string[]) => {
 				const held = reads.labs.get(name)?.tags ?? [];
 				const union = [...new Set([...held, ...tags])];

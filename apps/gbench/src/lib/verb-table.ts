@@ -261,6 +261,7 @@ const verbTable: VerbEntry[] = [
 			"  --new <name> [--from <graph_id>/<run>/<call>]   a lab written by hand, the call's model and max_tokens",
 			"  --from-request <file|-> --as <name>   a lab from a Messages request body captured elsewhere (e.g. your app's own call); into a lab that exists, its next variant",
 			"  --tag <t>[,<t>]   on any lab line: tag the lab, for resend --tag and rates --tag",
+			"  --case <name>   on any lab line: the case it is, for compare, when each version has labs of its own; else a lab is its own case",
 		].join("\n"),
 		flags: {
 			as: "text",
@@ -268,6 +269,7 @@ const verbTable: VerbEntry[] = [
 			from: "text",
 			"from-request": "text",
 			tag: "text",
+			case: "text",
 		},
 		answeredBy: "lab",
 	},

@@ -56,6 +56,14 @@ export const labVerb: VerbHandler<Records> = async (context, request) => {
 			`--tag takes letters, digits, _ . - (up to 40), comma separated: not ${bad ?? "empty"}`,
 			["gbench lab --help"],
 		);
+	const of = text(request.flags.case);
+	if (request.flags.case !== undefined && !/^[\w.-]{1,60}$/.test(of ?? ""))
+		return refused(
+			context,
+			"lab",
+			`--case takes one name of letters, digits, _ . -: not ${of ?? "empty"}`,
+			["gbench lab --help"],
+		);
 	const opened = openedLab(
 		context,
 		request.args[0],
@@ -65,6 +73,7 @@ export const labVerb: VerbHandler<Records> = async (context, request) => {
 	const lab = (opened.data as { lab?: unknown }).lab;
 	if (opened.exit !== 0 || typeof lab !== "string") return opened;
 	if (tags.length) context.records.labs.addTags(lab, tags);
+	if (of) context.records.labs.setCase(lab, of);
 	const held = context.records.labs.get(lab)?.tags.join(", ");
 	const resend = resendNextLines(context, lab);
 	return {

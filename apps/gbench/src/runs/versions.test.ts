@@ -1,0 +1,86 @@
+// What a version is (the compare spec §1): one --why on all its cases, the original, and the case each lab is.
+import { afterEach, expect, test } from "bun:test";
+import {
+	versionOfVariant,
+	versionsOf,
+} from "../experiment/experiment-versions";
+import { type TagBench, tagBench } from "./tag-unit-bench";
+
+const benches: TagBench[] = [];
+const made = () => {
+	const bench = tagBench();
+	benches.push(bench);
+	return bench;
+};
+afterEach(() => {
+	for (const bench of benches.splice(0)) bench.end();
+});
+const versions = (bench: TagBench) => {
+	const experiment = bench.context.records.experiments.get(1);
+	if (!experiment) throw new Error("no experiment");
+	return [...versionsOf(bench.context as never, experiment).values()].map(
+		(version) => [
+			version.name,
+			Object.fromEntries(
+				[...version.cases].map(([of, variant]) => [of, variant.name]),
+			),
+		],
+	);
+};
+
+test("one lab a case: the original first, then each --why on its cases, the newest request of a case", async () => {
+	const bench = made();
+	await bench.lab("c1", "t");
+	await bench.lab("c2", "t");
+	// the original's free tries, older than the experiment
+	await bench.resend({ tag: "t", n: "1" });
+	await bench.experiment(50);
+	await bench.lab("c1", "t", "shorter");
+	await bench.lab("c2", "t", "shorter");
+	await bench.resend({ tag: "t", n: "1", why: "shorter" });
+	await bench.lab("c2", "t", "shorter still");
+	await bench.resend({ tag: "t", n: "1", why: "shorter" });
+	expect(versions(bench)).toEqual([
+		["the original", { c1: "c1", c2: "c2" }],
+		["shorter", { c1: "c1-2", c2: "c2-3" }],
+	]);
+	const experiment = bench.context.records.experiments.get(1);
+	expect(
+		experiment &&
+			versionOfVariant(bench.context as never, experiment, "c2-2")?.name,
+	).toBe("shorter");
+});
+
+test("labs of its own for each version: --case says the case, and a first request with words of its own is that version", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	for (const [run, why] of [
+		["old", "today's"],
+		["new", "the new one"],
+	] as const) {
+		for (const of of ["c1", "c2"]) {
+			await bench.lab(`${run}-${of}`, run);
+			bench.context.records.labs.setCase(`${run}-${of}`, of);
+		}
+		await bench.resend({ tag: run, n: "1", why });
+	}
+	expect(versions(bench)).toEqual([
+		["today's", { c1: "old-c1", c2: "old-c2" }],
+		["the new one", { c1: "new-c1", c2: "new-c2" }],
+	]);
+});
+
+test("the same words on a lab's first request and on its edit: the first is the original", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await bench.lab("c1", "t");
+	// the edit sends the original first, with the same words
+	await bench.resend(
+		{ n: "1", why: "hotter", set: "params.json:max_tokens=50" },
+		["c1"],
+	);
+	expect(versions(bench)).toEqual([
+		["the original", { c1: "c1" }],
+		["hotter", { c1: "c1-2" }],
+	]);
+});
