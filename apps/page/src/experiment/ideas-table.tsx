@@ -9,7 +9,7 @@ import { distinctTitles } from "../lib/distinct-titles";
 import { localTimeOf } from "../lib/local-time";
 import { Key, ToolRow, useToolList } from "../lib/tool-page";
 import { originalCallsWordsOf } from "./experiment-words";
-import { STANDING_WORDS, StandingChip } from "./idea-parts";
+import { STANDING_WORDS, StandingChip, standingWordOf } from "./idea-parts";
 import {
 	areOneWord,
 	type ExperimentRows,
@@ -22,6 +22,8 @@ import {
 } from "./idea-rows";
 import { CheckFigures, LengthMark, ratioWords } from "./marks";
 
+/** With more checks than this each one is given less of the line. */
+const MANY_CHECKS = 3;
 /** One character of a title, on average. */
 const TITLE_CHAR = 6.9;
 
@@ -128,10 +130,12 @@ export function IdeasTable(props: {
 				)}
 			</Key>
 			<div
-				className={`dt-pane list ideas-list${checks.length ? "" : " ungraded"}${words ? " words" : ""}`}
+				className={`dt-pane list ideas-list${checks.length ? "" : " ungraded"}${words ? " words" : ""}${checks.length > MANY_CHECKS ? " many" : ""}`}
 				style={
 					{
 						"--checks": Math.max(1, checks.length),
+						"--standing": `${standingWidthOf(shown)}px`,
+						"--figure": `${figureWidthOf(shown, checks)}px`,
 						"--cost": `${Math.ceil((decimals + 3) * 7.6)}px`,
 					} as CSSProperties
 				}
@@ -198,6 +202,27 @@ export function IdeasTable(props: {
 		</>
 	);
 }
+
+/** What the standings shown take and no more: with none, the names have the room. */
+function standingWidthOf(rows: IdeaRow[]): number {
+	const longest = Math.max(
+		0,
+		...rows.map(({ idea, verdict }) => {
+			const spoken = idea ?? verdict;
+			return (spoken && standingWordOf(spoken)?.length) ?? 0;
+		}),
+	);
+	return longest && Math.ceil(longest * 6.2 + 18);
+}
+
+/** A check's own figures, for a list with no room for more. */
+const figureWidthOf = (rows: IdeaRow[], checks: string[]): number =>
+	Math.max(
+		44,
+		...rows.flatMap(({ counts }) =>
+			checks.map((check) => (counts.get(check) ?? []).join("/").length * 7 + 4),
+		),
+	);
 
 function IdeaLine(props: {
 	row: IdeaRow;

@@ -21,10 +21,15 @@ export const STANDING_WORDS: Record<IdeaStanding, string> = {
 	"your call": "waits for your answer",
 };
 
-/** The idea's standing as a chip; with no verdict nothing, but for tries being sent. */
+/** An idea's standing in one word or two; with no verdict none, but for tries being sent. */
+export const standingWordOf = (idea: ExperimentIdea): string | undefined =>
+	idea.standing ?? (idea.status === "sending" ? "sending" : undefined);
+
+/** The idea's standing as a chip. */
 export function StandingChip(props: { idea: ExperimentIdea }) {
-	const { standing, status } = props.idea;
-	if (!standing && status !== "sending") return null;
+	const { standing } = props.idea;
+	const word = standingWordOf(props.idea);
+	if (!word) return null;
 	return (
 		<span
 			className={`xchip ${standing ? CHIP_LOOKS[standing] : "sending"}`}
@@ -32,7 +37,7 @@ export function StandingChip(props: { idea: ExperimentIdea }) {
 			data-testid="idea-standing"
 			data-component="experiment-verdict-chip"
 		>
-			{standing ?? "sending"}
+			{word}
 		</span>
 	);
 }
