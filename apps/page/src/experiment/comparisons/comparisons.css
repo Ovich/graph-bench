@@ -411,10 +411,6 @@
 .cp-pair.open .cp-row span {
 	font-weight: 600;
 }
-.cp-pane .cp-next {
-	color: var(--acc);
-	font-weight: 600;
-}
 .cp-block.one {
 	margin: 2px 0 10px 50px;
 }

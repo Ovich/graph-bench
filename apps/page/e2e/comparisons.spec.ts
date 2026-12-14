@@ -534,6 +534,79 @@ test("what was graded changed between two comparisons: a line says so and why, a
 	await expect(page.getByTestId("verdict")).toContainText("under rubric 1");
 });
 
+test("the arrows go through the panel: its pairs, in a version its cases; j and k through the list", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	// pressed in the list: the arrows are the panel's at once
+	await rowOf(page, 4).click({ position: { x: 300, y: 8 } });
+	const place = page.getByTestId("pane-at");
+	await expect(place).toHaveText("1 of 12");
+	const head = page.locator(".cp-pair.open .cp-row");
+	const name = () => head.innerText();
+	const first = await name();
+	await page.keyboard.press("ArrowDown");
+	await expect(place).toHaveText("2 of 12");
+	await expect(page.locator(".cp-pair.open")).toHaveCount(1);
+	const second = await name();
+	expect(second).not.toBe(first);
+	const top = await topOf(head);
+	await page.keyboard.press("ArrowDown");
+	await expect(place).toHaveText("3 of 12");
+	expect(await topOf(head)).toBe(top);
+	await page.keyboard.press("ArrowUp");
+	await page.getByRole("button", { name: "previous pair" }).click();
+	expect(await name()).toBe(first);
+	await expect(
+		page.getByRole("button", { name: "previous pair" }),
+	).toBeDisabled();
+	await page.keyboard.press("ArrowUp");
+	await expect(place).toHaveText("1 of 12");
+	expect(await addressOf(page)).toBe("compare:4");
+	// the keys that scroll are the panel's, its title stays
+	const side = page.getByTestId("inspector");
+	const scrolled = () => side.evaluate((each) => each.scrollTop);
+	await page.keyboard.press("Home");
+	expect(await scrolled()).toBe(0);
+	await page.keyboard.press("PageDown");
+	expect(await scrolled()).toBeGreaterThan(100);
+	await expect(place).toBeInViewport();
+	await expect(page.getByTestId("key-hints")).toContainText("in the panel");
+	await expect(page.locator(".in-pane")).toBeVisible();
+	await expect(page.locator(".in-list")).toBeHidden();
+	// the list
+	await page.keyboard.press("j");
+	await expect.poll(() => addressOf(page)).toBe("compare:3");
+	await page.keyboard.press("k");
+	await expect.poll(() => addressOf(page)).toBe("compare:4");
+	// typed in a field, and on the line between the two, they are not the panel's
+	await page.getByPlaceholder("Find in the replies").focus();
+	await page.keyboard.press("ArrowUp");
+	await page.getByTestId("side-line").focus();
+	await page.keyboard.press("ArrowDown");
+	await expect(place).toHaveText("1 of 12");
+	// a version: its cases
+	await page.locator(".insp-head .cp-v").first().click();
+	await expect(place).toHaveText(/of 8$/);
+	await page.keyboard.press("ArrowDown");
+	await expect(page.locator(".callsec.open")).toHaveCount(1);
+	const opened = page.locator(".callsec.open .cs-name");
+	const was = await opened.innerText();
+	await page.keyboard.press("ArrowDown");
+	await expect(opened).not.toHaveText(was);
+	await expect(page.locator(".callsec.open")).toHaveCount(1);
+	await expect(page.locator(".callsec.open .cs-head")).toBeInViewport();
+	// closed, the arrows are the list's
+	await page.keyboard.press("Escape");
+	await expect(place).toBeHidden();
+	await expect(page.locator(".in-list")).toBeVisible();
+	const focused = () =>
+		page.evaluate(() => document.activeElement?.getAttribute("data-open-key"));
+	const on = await focused();
+	await page.keyboard.press("ArrowDown");
+	expect(await focused()).not.toBe(on);
+});
+
 test("the line between list and pane rests where it is let go, also after a reload; past the list's least the pane takes all", async ({
 	page,
 }) => {

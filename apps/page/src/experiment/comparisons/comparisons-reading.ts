@@ -168,6 +168,8 @@ export function judgedByOf(
 	if (version.judged?.on === "peer") return `${version.judged.by}'s verdict`;
 	const basis = decisionOf(held, version.key)?.basis;
 	if (basis?.on === "recorded") return basis.judged;
+	// marked by another before decisions had to say what they rest on, and nobody decided on it
+	if (version.judged?.on === "recorded") return version.judged.judged;
 	if (!isBeforeTheRule(held)) return "not judged yet";
 	return version.key === ORIGINAL ? "" : NO_OTHER_JUDGE;
 }

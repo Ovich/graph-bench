@@ -856,9 +856,14 @@ button.cl:hover {
 }
 /* `/` is the filter's on a page that has one, and the address field's on any other */
 .keys .finds,
+.keys .in-pane,
+.keys .in-list,
+.app:has([data-inside]) .keys .in-list,
 .app:has(.dt-q) .keys .goes {
 	display: none;
 }
+.app:has([data-inside]) .keys .in-pane,
+.app:has([data-row]):not(:has([data-inside])) .keys .in-list,
 .app:has(.dt-q) .keys .finds {
 	display: inline;
 }

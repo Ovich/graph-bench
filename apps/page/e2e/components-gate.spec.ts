@@ -506,6 +506,10 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 }) => {
 	// Nothing attached and nothing done yet: the instance's own Activity says what it did, so it is stood in for as well.
 	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
+	// with an experiment, and no run, the page would open on that
+	await page.route("**/api/experiments", (route) =>
+		route.fulfill({ json: { experiments: [], labsOutside: [] } }),
+	);
 	await page.route("**/api/state", async (route) => {
 		const real = await (await route.fetch()).json();
 		await route.fulfill({

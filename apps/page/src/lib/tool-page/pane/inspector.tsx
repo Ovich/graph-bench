@@ -1,35 +1,40 @@
 // What a pane and a page's opening lines are made of: the pane's own line, a fact, the key of the bars.
 import type { ReactNode } from "react";
 import "./pane.css";
+import type { PaneSteps } from "./pane-steps";
 
 /** The inspector's own line: what is opened, the one before and after it, close. */
 export function InspectorHead(props: {
 	title: ReactNode;
-	onPrevious?: () => void;
-	onNext?: () => void;
+	steps: PaneSteps;
 	onClose: () => void;
 }) {
+	const { what, at, of, go } = props.steps;
+	const step = (name: string, by: 1 | -1, sign: string, keys: string) => (
+		<button
+			type="button"
+			aria-label={[name, what].filter(Boolean).join(" ")}
+			title={`${[name, what].filter(Boolean).join(" ")} (${keys})`}
+			disabled={at + by < 0 || at + by >= of}
+			onClick={() => go(by)}
+		>
+			{sign}
+		</button>
+	);
 	return (
-		<div className="insp-head" data-component="inspector-head">
+		<div
+			className="insp-head"
+			data-component="inspector-head"
+			data-inside={what}
+		>
 			<div className="insp-title">{props.title}</div>
-			<button
-				type="button"
-				aria-label="previous"
-				title="previous (k)"
-				disabled={!props.onPrevious}
-				onClick={props.onPrevious}
-			>
-				↑
-			</button>
-			<button
-				type="button"
-				aria-label="next"
-				title="next (j)"
-				disabled={!props.onNext}
-				onClick={props.onNext}
-			>
-				↓
-			</button>
+			{step("previous", -1, "↑", what ? "↑" : "k")}
+			{what && of > 0 && (
+				<span data-testid="pane-at">
+					{at + 1} of {of}
+				</span>
+			)}
+			{step("next", 1, "↓", what ? "↓" : "j")}
 			<button
 				type="button"
 				aria-label="close"

@@ -496,6 +496,7 @@ function OpenedExperiment(
 							pane={{
 								label: "what is opened",
 								start: 60,
+								inside: opened && "version" in opened ? "case" : "pair",
 								title: (shown) =>
 									"version" in shown ? (
 										<>

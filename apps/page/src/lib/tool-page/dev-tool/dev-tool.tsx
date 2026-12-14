@@ -169,7 +169,7 @@ export function DevTool(props: {
 					className="dt-q"
 					type="search"
 					placeholder={props.placeholder}
-					title="/ filter · ↑↓ or j k move · Enter open · Esc close · c copy address · y copy value"
+					title="/ filter · j k move · Enter open · Esc close · c copy address · y copy value"
 					aria-label={props.placeholder}
 					value={filter}
 					onChange={(event) => setFilter(event.currentTarget.value)}

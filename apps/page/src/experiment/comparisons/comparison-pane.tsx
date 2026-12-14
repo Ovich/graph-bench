@@ -3,6 +3,7 @@
 import type {
 	ComparedPair,
 	Comparison,
+	ComparisonDetail,
 	ExperimentComparisons,
 	MandateCheck,
 	PairResult,
@@ -11,6 +12,7 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import { percentOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
+import { usePaneSteps } from "../../lib/tool-page";
 import { ChangedBetween, labOfVariant } from "../idea-pane";
 import {
 	endJudging,
@@ -212,7 +214,7 @@ function Itself(props: {
 
 // ── its pairs ────────────────────────────────────────────────────────────
 
-function Pairs(props: {
+interface PairsProps {
 	held: ExperimentComparisons;
 	comparison: Comparison;
 	pair?: number;
@@ -220,10 +222,9 @@ function Pairs(props: {
 	reads?: string;
 	onPair: (pair: number | undefined) => void;
 	onJudge: () => void;
-}) {
+}
+function Pairs(props: PairsProps) {
 	const reading = useComparisonDetail(props.comparison);
-	const [chosen, setChosen] = useState<PairResult>();
-	const [opened, setOpened] = useState<number | null>();
 	if (!reading || "problem" in reading)
 		return (
 			<p className="cp-none">
@@ -232,7 +233,15 @@ function Pairs(props: {
 					: "reading its pairs…"}
 			</p>
 		);
-	const { pairs } = reading.value;
+	return <PairsRead {...props} detail={reading.value} />;
+}
+
+function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
+	const { pairs } = props.detail;
+	const [chosen, setChosen] = useState<PairResult>();
+	const [opened, setOpened] = useState<number | null>();
+	/** Gone to by the pane's arrows: its head comes under the title. */
+	const [gone, setGone] = useState<number>();
 	const of = (result: PairResult) =>
 		pairs.filter((pair) => pair.result === result);
 	const read = pairs.find(
@@ -245,13 +254,27 @@ function Pairs(props: {
 		...pairs.filter((pair) => pair.result !== first),
 	];
 	const openedPair = opened === undefined ? (read ?? ordered[0])?.n : opened;
+	// the ones that ended as the one opened did: `3 of 16`
+	const alike = of(
+		pairs.find((pair) => pair.n === openedPair)?.result ?? first ?? "lost",
+	);
+	usePaneSteps(
+		"pair",
+		alike.findIndex((pair) => pair.n === openedPair),
+		alike.length,
+		(to) => {
+			setOpened(alike[to]?.n);
+			setGone(alike[to]?.n);
+		},
+	);
+
 	return (
 		<>
 			{props.pair !== undefined && (
 				<PairsPage
 					held={props.held}
 					comparison={props.comparison}
-					detail={reading.value}
+					detail={props.detail}
 					pair={props.pair}
 					onPair={props.onPair}
 					onJudge={props.onJudge}
@@ -287,21 +310,17 @@ function Pairs(props: {
 					</button>
 				))}
 			</div>
-			{ordered.map((pair, index) => {
-				const next = ordered[index + 1];
-				return (
-					<PairSection
-						key={pair.n}
-						held={props.held}
-						comparison={props.comparison}
-						pair={pair}
-						open={pair.n === openedPair}
-						isRead={pair === read}
-						onToggle={() => setOpened(pair.n === openedPair ? null : pair.n)}
-						onNext={next && (() => setOpened(next.n))}
-					/>
-				);
-			})}
+			{ordered.map((pair) => (
+				<PairSection
+					key={pair.n}
+					held={props.held}
+					comparison={props.comparison}
+					pair={pair}
+					open={pair.n === openedPair}
+					isGoneTo={pair.n === (gone ?? read?.n)}
+					onToggle={() => setOpened(pair.n === openedPair ? null : pair.n)}
+				/>
+			))}
 		</>
 	);
 }
@@ -311,16 +330,15 @@ function PairSection(props: {
 	comparison: Comparison;
 	pair: ComparedPair;
 	open: boolean;
-	/** The one a reply led to. */
-	isRead: boolean;
+	/** A reply led to it, or the pane's arrows. */
+	isGoneTo: boolean;
 	onToggle: () => void;
-	onNext?: () => void;
 }) {
-	const { pair, open, comparison, isRead } = props;
+	const { pair, open, comparison, isGoneTo } = props;
 	const root = useRef<HTMLElement>(null);
 	useEffect(() => {
-		if (isRead) root.current?.scrollIntoView({ block: "start" });
-	}, [isRead]);
+		if (isGoneTo) root.current?.scrollIntoView({ block: "start" });
+	}, [isGoneTo]);
 	useEffect(() => {
 		if (open) sawPair(comparison.n, pair.n);
 	}, [open, comparison.n, pair.n]);
@@ -350,11 +368,6 @@ function PairSection(props: {
 						</span>
 					)}
 				</button>
-				{open && props.onNext && (
-					<button type="button" className="cp-next" onClick={props.onNext}>
-						next ↓
-					</button>
-				)}
 			</div>
 			{open && (
 				<>

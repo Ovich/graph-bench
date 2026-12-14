@@ -150,6 +150,17 @@ test("who judged a version: its judges, a judge at work, nobody yet; before the 
 	// the original is nobody's work to judge
 	expect(judgedByOf(old, version("original"))).toBe("");
 	expect(withNoOtherJudge(old)).toEqual({ count: 1, of: 2 });
+	// marked by another, and nobody decided on it
+	const marked = version("other", {
+		judged: { on: "recorded", judged: "marked by k" },
+	});
+	expect(judgedByOf(old, marked)).toBe("marked by k");
+	expect(
+		withNoOtherJudge({
+			...old,
+			versions: [...old.versions.slice(0, 2), marked],
+		}),
+	).toEqual({ count: 0, of: 2 });
 });
 
 test("who judged is who read its answers, not what the decision on it rests on", () => {

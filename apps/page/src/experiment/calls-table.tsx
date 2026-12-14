@@ -14,6 +14,7 @@ import {
 import { useWidth } from "../lib/clock";
 import { Explained } from "../lib/explained";
 import { sideOf } from "../lib/side-by-side";
+import { usePaneSteps } from "../lib/tool-page";
 import { SAYS } from "./comparisons/says";
 import { DayLine } from "./comparisons/tip-row";
 import { sentCharsOf } from "./idea-parts";
@@ -176,9 +177,13 @@ export function CallsTable(props: {
 		chosen[lane.variant] ?? (openedFirst.has(lane.variant) || !!asked?.(lane));
 	// one that the first fifty would leave out comes first
 	const [ahead, setAhead] = useState<string>();
+	const [current, setCurrent] = useState<string>();
+	/** Gone to by the pane's arrows: it comes under the heads. */
+	const [gone, setGone] = useState<string>();
 	const [met, setMet] = useState<{ variant: string }>();
 	if (named && named !== met) {
 		setMet(named);
+		setCurrent(named.variant);
 		setChosen({ ...chosen, [named.variant]: true });
 		const at = props.lanes.findIndex((lane) => lane.variant === named.variant);
 		setAhead(at >= CALLS_AT_ONCE ? named.variant : undefined);
@@ -202,6 +207,26 @@ export function CallsTable(props: {
 	const shown = lanes.filter((lane, at) => at < drawn || chosen[lane.variant]);
 	// a day stands over its calls only where they stand by time
 	const isByTime = !asked && !ahead;
+	// the one opened last, or the first that is
+	const at = lanes.findIndex((lane) =>
+		current === undefined ? isOpen(lane) : lane.variant === current,
+	);
+	usePaneSteps("case", at, lanes.length, (to) => {
+		const next = lanes[to]?.variant;
+		if (next === undefined) return;
+		const left = lanes[at]?.variant;
+		setChosen({
+			...chosen,
+			...(left ? { [left]: false } : {}),
+			[next]: true,
+		});
+		setCurrent(next);
+		setGone(next);
+	});
+
+	useEffect(() => {
+		if (gone !== undefined) bringToTop(ref.current, gone);
+	}, [gone, ref]);
 	const { columns, template } = columnsOf(
 		shown,
 		props.checks,
@@ -260,8 +285,11 @@ export function CallsTable(props: {
 					)}
 					{props.children(lane, {
 						open: isOpen(lane),
-						onToggle: () =>
-							setChosen((was) => ({ ...was, [lane.variant]: !isOpen(lane) })),
+						onToggle: () => {
+							setChosen((was) => ({ ...was, [lane.variant]: !isOpen(lane) }));
+							setCurrent(lane.variant);
+							setGone(undefined);
+						},
 						columns: { ...columns, timeOnly: isByTime },
 					})}
 				</Fragment>
