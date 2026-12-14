@@ -187,7 +187,7 @@ test("after a keep: its answers again with the price, then how far from the orig
 		/is kept for now\..* To check: new answers from both, about \$0\.\d+, judged again/,
 	);
 	expect(yes.next).toEqual([
-		"gbench resend --tag t --n 3",
+		"gbench resend --tag t --version v1 --n 3",
 		"gbench resend --tag t --version original --n 3",
 		"gbench compare v1 original --fresh",
 		"gbench show '@exp'",

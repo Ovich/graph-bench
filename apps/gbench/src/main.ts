@@ -342,7 +342,9 @@ async function instanceAnswer(
 		const several =
 			verb === "lab" &&
 			typeof fromRequest === "string" &&
-			filesNamed([fromRequest, ...command.args]);
+			(fromRequest === "-"
+				? ["-"]
+				: filesNamed([fromRequest, ...command.args]));
 		if (
 			several &&
 			(several[0] !== fromRequest ||
@@ -352,7 +354,7 @@ async function instanceAnswer(
 		)
 			request.files = await Promise.all(
 				several.map(async (path) => ({
-					path,
+					path: path === "-" ? "stdin" : path,
 					text: await readGivenText(path),
 				})),
 			);

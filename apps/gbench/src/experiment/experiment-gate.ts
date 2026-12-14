@@ -6,6 +6,7 @@ import {
 	isDecided,
 	newestIdeaOf,
 } from "@graph-bench/contracts";
+import { Cost } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import type { ExperimentRecord } from "../records";
@@ -140,13 +141,20 @@ const budgetReached: GateCheck = (context, experiment, { inFlight }) => {
 	};
 };
 
+/** Why a model cannot go under a budget, and what is wrong with the project's own prices when that is why. */
+export const noPriceWords = (
+	context: ExperimentContext,
+	model: string | null,
+): string =>
+	`no price for ${model ?? "a request that names no model"}${[Cost.unread(context)].flatMap((why) => (why ? [` (${why})`] : [])).join("")}`;
+
 /** A budget holds only what has a price: without one, nothing goes under it. */
-const noPrice: GateCheck = (_context, { state, mandate }, { unpriced }) =>
+const noPrice: GateCheck = (context, { state, mandate }, { unpriced }) =>
 	unpriced && state === "agreed"
 		? {
 				go: false,
 				exit: EXIT.refused,
-				why: `no price for ${unpriced}: the budget of ${moneyText(mandate.budget)} would stop nothing. Give it in dollars a million tokens, input/output`,
+				why: `${noPriceWords(context, unpriced)}: the budget of ${moneyText(mandate.budget)} would stop nothing. Give it in dollars a million tokens, input/output`,
 				next: [
 					gbenchLine("experiment", "--price", `${unpriced}=<input>/<output>`),
 				],

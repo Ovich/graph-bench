@@ -83,7 +83,7 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 	expect(look.text).toContain("a look, leans better");
 	expect(look.next).toEqual([
 		"gbench resend --tag t --version original --n 3",
-		"gbench resend --tag t --n 3",
+		"gbench resend --tag t --version v1 --n 3",
 		"gbench compare v1",
 		"gbench decide v1 go-on '<reason>'",
 	]);

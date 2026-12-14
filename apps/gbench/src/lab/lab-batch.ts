@@ -319,13 +319,20 @@ function turnOf(
 	}
 	const { experiments } = context.records;
 	const under = batch.experiment && experiments.get(batch.experiment);
+	const price = priceOf(context, now.plan);
 	if (under && under.state !== "proposed")
-		batch.stopped ??= Experiment.midway(
-			context,
-			under.id,
-			dollarsInFlight(context.records),
-			(priceOf(context, now.plan) ?? 0) * sent.tries,
-		);
+		batch.stopped ??=
+			price === null
+				? {
+						exit: EXIT.refused,
+						why: Experiment.noPrice(context, modelOf(now.plan.written)),
+					}
+				: Experiment.midway(
+						context,
+						under.id,
+						dollarsInFlight(context.records),
+						price * sent.tries,
+					);
 	else {
 		// nobody agreed to pay: only what is still free goes, and the gate says whether it may
 		const send = gatedSendOf(context, each.lab, now.plan, sent.tries, why);

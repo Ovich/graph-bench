@@ -1,10 +1,10 @@
 // Several recorded requests brought in by one line: a first time, and as a version of labs that exist.
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
-import { Experiment } from "../experiment";
+import { Experiment, type HeldVersion } from "../experiment";
 import { labVerb } from "../lab";
 import { filesNamed } from "../lib/given-text";
 import type { ExperimentRecord } from "../records";
@@ -53,7 +53,7 @@ test("a folder, the first time: a lab a file, named after it, and one line of an
 		EXIT.done,
 		"3 files: 3 new labs",
 	]);
-	expect(answer.next).toEqual(["gbench resend --tag day --n 1"]);
+	expect(answer.next).toEqual(["gbench resend --tag day --n 1 --missing"]);
 	expect(
 		bench.context.records.labs.tagged("day").map(({ name }) => name),
 	).toEqual(["bari", "new_york", "oslo"]);
@@ -79,7 +79,7 @@ test("the next time, a version: each lab's next request, one why, written from t
 	expect(answer.text).toContain(
 		'3 files: 3 labs with a next request from v1 "shorter": kinder',
 	);
-	expect(answer.next).toEqual(["gbench resend --tag t --n 1"]);
+	expect(answer.next).toEqual(["gbench resend --tag t --n 1 --missing"]);
 	expect(bench.context.records.variants.get("c1x-4")).toMatchObject({
 		parent: "c1x-2",
 		why: "kinder",
@@ -91,21 +91,34 @@ test("the next time, a version: each lab's next request, one why, written from t
 	);
 	expect(versions.get("why:kinder")).toMatchObject({ number: 3 });
 	expect(versions.get("why:kinder")?.cases.size).toBe(3);
-	// what is v1's request already leaves the labs on the newest
+	// the same line once more is the same version: nothing new, and nothing to send
+	const before = bench.total();
+	const twice = await imported(bench, files, {
+		tag: "t",
+		why: "kinder",
+		from: "v1",
+	});
+	expect(twice.text).toContain("3 files: 3 unchanged");
+	await bench.resend({ tag: "t", n: "1", missing: true });
+	expect(bench.total()).toBe(before);
+	expect(bench.context.records.variants.ofLab("c1x")).toHaveLength(4);
+	// v1's own requests: the labs hold v1 again, and what is advised names its version whatever they hold
 	await imported(
 		bench,
 		cases.map((name) => fileOf(name, "shorter")),
-		{
-			from: "v1",
-		},
 	);
-	const sent = bench.answeredOf("c1x-4");
 	await bench.resend({ tag: "t", n: "1" });
-	expect(bench.answeredOf("c1x-4")).toBe(sent + 1);
+	expect(bench.answeredOf("c1x-2")).toBe(2);
+	const v3 = versions.get("why:kinder") as HeldVersion;
+	expect(Experiment.draw(bench.context as never, v3).line).toBe(
+		"gbench resend --tag t --version v3 --n 3",
+	);
 	// without a why, the next line asks for one
 	expect(
 		(await imported(bench, [fileOf("c0x", "another")], { tag: "t" })).next,
-	).toEqual(["gbench resend --tag t --why '<the version, in a line>' --n 1"]);
+	).toEqual([
+		"gbench resend --tag t --why '<the version, in a line>' --n 1 --missing",
+	]);
 });
 
 test("a file that is no request, two of one name, a version that is none: nothing is brought in, and it says which", async () => {
@@ -114,8 +127,15 @@ test("a file that is no request, two of one name, a version that is none: nothin
 	const good = fileOf("bari");
 	for (const [files, flags, why] of [
 		[[good, { path: "notes.json", text: "{}" }], {}, "notes.json: not a Mess"],
-		[[good, { ...good, path: "other/bari.json" }], {}, "the same name"],
-		[[good, fileOf("oslo")], { as: "one" }, "--as names one lab"],
+		[
+			[good, { ...good, path: "other/bari.json" }],
+			{},
+			"would both be the lab bari",
+		],
+		[[good, fileOf("oslo")], { as: "one" }, "would both be the lab one"],
+		[[], {}, "no .json file there"],
+		[[fileOf("東京"), fileOf("大阪")], {}, "東京.json and requests/大阪.json"],
+		[[{ ...good, path: "stdin" }], {}, "stdin has no name: --as <name>"],
 		[[good], { from: "v9" }, "--from takes a version of the open experiment"],
 	] as const) {
 		const answer = await imported(bench, [...files], flags);
@@ -126,6 +146,59 @@ test("a file that is no request, two of one name, a version that is none: nothin
 		expect(answer.text).toContain("nothing was brought in");
 	}
 	expect(bench.context.records.labs.list()).toEqual([]);
+});
+
+test("a lab keeps its file's name, hyphens too; another file that would fall on it is refused", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	await imported(bench, [fileOf("case-a"), fileOf("new york")]);
+	expect(
+		bench.context.records.labs
+			.list()
+			.map(({ name }) => name)
+			.sort(),
+	).toEqual(["case-a", "new_york"]);
+	expect(
+		(
+			await imported(bench, [
+				fileOf("case-a", "kind"),
+				fileOf("new york", "kind"),
+			])
+		).text,
+	).toContain("2 files: 2 labs with a next request");
+	const other = await imported(bench, [fileOf("new+york")]);
+	expect(other.text).toContain(
+		"requests/new+york.json would be the lab new_york, which is new york.json",
+	);
+});
+
+test("a write that fails half way: every lab holds again what it held", async () => {
+	const { bench, cases, send } = await comparedBench(3, { n: "1" });
+	benches.push(bench);
+	await send("shorter", "1");
+	const { labs } = bench.context.records;
+	const index = (name: string) =>
+		readFileSync(
+			join(labs.get(name)?.folder ?? "", ".lab", "index.json"),
+			"utf8",
+		);
+	const before = cases.map(index);
+	const add = bench.context.records.variants.add;
+	bench.context.records.variants.add = (variant) => {
+		if (variant.lab === "c2x") throw new Error("disk full");
+		add(variant);
+	};
+	const answer = await imported(
+		bench,
+		cases.map((name) => fileOf(name, "kinder")),
+		{ why: "kinder", from: "original" },
+	);
+	bench.context.records.variants.add = add;
+	expect([answer.exit, answer.text]).toEqual([
+		EXIT.refused,
+		expect.stringContaining("(disk full): the labs hold what they held"),
+	]);
+	expect(cases.map(index)).toEqual(before);
 });
 
 test("a folder is its .json files in order; a word that is no path is not read as one", () => {

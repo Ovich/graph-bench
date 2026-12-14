@@ -47,9 +47,10 @@ const COLUMNS: (keyof PriceColumns)[] = [
 const isColumns = (value: unknown): value is PriceColumns =>
 	typeof value === "object" &&
 	value !== null &&
-	COLUMNS.every(
-		(column) => typeof (value as Record<string, unknown>)[column] === "number",
-	);
+	COLUMNS.every((column) => {
+		const price = (value as Record<string, unknown>)[column];
+		return typeof price === "number" && price > 0;
+	});
 
 /** The project's rows, or why they cannot be read. */
 function projectRowsOf(
@@ -73,7 +74,7 @@ function projectRowsOf(
 	const wrong = Object.entries(models).find(([, row]) => !isColumns(row));
 	if (wrong)
 		return {
-			ignored: `${wrong[0]} lacks one of ${COLUMNS.join(", ")} as a number`,
+			ignored: `${wrong[0]} needs ${COLUMNS.join(", ")}, each a number above 0`,
 		};
 	return { models: models as Record<string, PriceRow> };
 }
@@ -106,6 +107,13 @@ export function priceTableOf(
 	};
 }
 
+/** What a request is priced as: its own model, never one named deeper in it; fast mode has prices of its own. */
+export function pricedModelOf(request: unknown): string | null {
+	const { model, speed } = (request ?? {}) as Record<string, unknown>;
+	if (typeof model !== "string" || !model) return null;
+	return speed === "fast" ? `${model} fast` : model;
+}
+
 /** A model's price given for this project, its cache columns by the provider's usual ratios; or why the file cannot take it. */
 export function priceGiven(
 	folder: string,
@@ -113,7 +121,15 @@ export function priceGiven(
 	{ input, output }: Pick<PriceColumns, "input" | "output">,
 ): PriceColumns | { ignored: string } {
 	const held = projectRowsOf(folder);
-	if (held && "ignored" in held) return held;
+	if (held && "ignored" in held)
+		return {
+			ignored: `${PROJECT_PRICES_FILE} cannot be read: ${held.ignored}`,
+		};
+	const known = priceTableOf(folder).rowOf(model);
+	if (known && !held?.models[model])
+		return {
+			ignored: `${model} has its price: $${known.input} in and $${known.output} out a million tokens`,
+		};
 	const row: PriceColumns = {
 		input,
 		output,

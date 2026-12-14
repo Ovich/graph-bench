@@ -13,7 +13,7 @@ export function drawOf(
 	context: ExperimentContext,
 	version: HeldVersion,
 ): { line: string; dollars: number } {
-	const { tries, labs, variants } = context.records;
+	const { tries, labs } = context.records;
 	const requests = [...version.cases.values()];
 	// a tag that holds every case, the one with the fewest labs: each lab of it that has the version sends it
 	const [tagged] = (labs.get(requests[0]?.lab ?? "")?.tags ?? [])
@@ -23,10 +23,6 @@ export function drawOf(
 	const sent = tagged
 		? tagged.held.map((lab) => ({ lab, name: requestOf(version, lab) }))
 		: requests.slice(0, 1);
-	const isCurrent = sent.every(
-		({ lab, name }) =>
-			name !== undefined && variants.ofLab(lab).at(-1)?.name === name,
-	);
 	const names = sent.flatMap(({ name }) => name ?? []);
 	const costs = names
 		.flatMap((name) => tries.ofVariant(name))
@@ -36,7 +32,7 @@ export function drawOf(
 		line: gbenchLine(
 			"resend",
 			...(tagged ? ["--tag", tagged.tag] : [`v:${names[0]}`]),
-			...(tagged && !isCurrent ? ["--version", version.address] : []),
+			...(tagged ? ["--version", version.address] : []),
 			"--n",
 			`${TRIES}`,
 		),
