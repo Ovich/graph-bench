@@ -252,27 +252,14 @@ test("a pick for the reply the same judge graded lower is counted", () => {
 	expect(of([graded(2, [8, 8], [4, 4])]).againstGrades).toBeUndefined();
 });
 
-test("a share in percent claims no more than it is", () => {
-	expect(
-		[0.5, 0.504, 0.4961, 0.4996, 0.9997, 0.72, 0, 0.002, 1, 0.998].map(
-			sharePercent,
-		),
-	).toEqual([
-		"50",
-		"50.4",
-		"49.6",
-		"49.96",
-		"99.97",
-		"72",
-		"0",
-		"0.2",
-		"100",
-		"99.8",
-	]);
-	// a look leans from 60 and to 40: a share short of it is never printed as the limit
-	expect(
-		[0.595, 0.5996, 0.6, 0.604, 0.404, 0.4, 0.396].map(sharePercent),
-	).toEqual(["59.5", "59.96", "60", "60", "40.4", "40", "40"]);
+test("a share is a whole percent, and never stands on a limit it does not reach", () => {
+	const said = (...shares: number[]) => shares.map(sharePercent);
+	expect(said(0, 0.23, 0.5, 0.723, 1)).toEqual(["0", "23", "50", "72", "100"]);
+	// even, nothing and everything: from either side
+	expect(said(0.504, 0.496, 0.002, 0.997)).toEqual(["51", "49", "1", "99"]);
+	// a look leans from 60 and to 40: one short of it is moved away, one past it may round onto it
+	expect(said(0.595, 0.5996, 0.6, 0.604)).toEqual(["59", "59", "60", "60"]);
+	expect(said(0.403, 0.4004, 0.4, 0.396)).toEqual(["41", "41", "40", "40"]);
 	// three fifths, summed a hair short
 	expect(sharePercent(0.6 - 1e-12)).toBe("60");
 });

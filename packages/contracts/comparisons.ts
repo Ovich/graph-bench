@@ -79,17 +79,14 @@ export const leanOf = (share: number): Finding =>
 			? "leans better"
 			: "leans worse";
 
-/** A share in percent, never claiming more than it is: no 50 that is not even, no 0 or 100 that is not whole, no 60 of a look that leans neither way. */
+/** A share as a whole percent. One that would round onto a limit it does not reach is moved one off it: 50.4 is 51, 59.5 is 59, 99.7 is 99. */
 export function sharePercent(share: number): string {
 	const percent = share * 100;
-	const isFalse = (digits: number) =>
-		leanOf(Number(percent.toFixed(digits)) / 100) !== leanOf(share) ||
-		[0, 50, 100].some(
-			(each) =>
-				Number(percent.toFixed(digits)) === each &&
-				Math.abs(percent - each) > 1e-6,
-		);
-	return percent.toFixed([0, 1, 2, 3, 4].find((each) => !isFalse(each)) ?? 5);
+	const near = Math.round(percent);
+	const off = percent - near;
+	const isShort =
+		[0, 50, 100].includes(near) || leanOf(near / 100) !== leanOf(share);
+	return String(isShort && Math.abs(off) > 1e-6 ? near + Math.sign(off) : near);
 }
 
 /** A version in a sentence, by its key. */

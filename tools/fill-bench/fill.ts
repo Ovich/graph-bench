@@ -21,7 +21,11 @@ import {
 	storeVariant,
 	writeIndex,
 } from "../../apps/gbench/src/lab/lab-folder";
-import { type ComparisonRecord, Records } from "../../apps/gbench/src/records";
+import {
+	type ComparisonRecord,
+	type ExperimentRecord,
+	Records,
+} from "../../apps/gbench/src/records";
 
 type Kind = "go on" | "keep" | "drop" | "ask";
 interface Scenes {
@@ -53,6 +57,8 @@ interface Scenes {
 			a: string;
 			b: string;
 			kind: "full" | "look" | "same";
+			/** Which of the mandate's `rubrics` it was judged by, from 1; absent, the one that holds. */
+			rubric?: number;
 			fresh?: boolean;
 			fromStart?: boolean;
 			choseBy?: number;
@@ -303,9 +309,9 @@ for (const [at, scene] of scenes.experiments.entries()) {
 			...(mark.blind ? { blind: true } : {}),
 		});
 	const numbers: number[] = [];
-	const criteria = (scene.mandate.checks ?? [])
-		.filter((check) => check.by === "judge")
-		.map(({ name, passesWhen }) => ({ name, asks: passesWhen }));
+	const rubrics = Experiment.rubrics(
+		records.experiments.get(id) as ExperimentRecord,
+	);
 	for (const held of scene.comparisons) {
 		now = new Date(held.at);
 		const textOf = (version: string, of: string, answer: number) =>
@@ -313,6 +319,8 @@ for (const [at, scene] of scenes.experiments.entries()) {
 				answer - 1
 			] ?? "";
 		const failed = { a: held.failed?.a ?? 0, b: held.failed?.b ?? 0 };
+		const rubric = held.rubric ?? rubrics.length;
+		const { criteria = [] } = rubrics[rubric - 1] ?? {};
 		const number = records.comparisons.add(
 			{
 				experiment: id,
@@ -342,6 +350,7 @@ for (const [at, scene] of scenes.experiments.entries()) {
 			() => ({
 				kind: held.kind,
 				criteria,
+				rubric,
 				...(held.fresh ? { fresh: true } : {}),
 				casesShared: cases.filter((of) =>
 					[held.a, held.b].every((version) => variantOf(version, of)),
