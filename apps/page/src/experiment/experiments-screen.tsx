@@ -12,12 +12,11 @@ import {
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { replyWordsOf } from "../lab";
-import { countOf, dollarsOf, spentOf } from "../lib/amount-words";
+import { countOf, dollarsOf } from "../lib/amount-words";
 import { Stays } from "../lib/side-by-side";
 import { Fact, matchesFilter, ToolPage } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import { useChanges } from "./changes";
-import { isBeingJudgedByHuman } from "./comparisons/blind-judging";
 import { ComparisonPane, ComparisonTitle } from "./comparisons/comparison-pane";
 import { ComparisonsList, Tally } from "./comparisons/comparisons-list";
 import {
@@ -268,7 +267,7 @@ function LabFacts(props: {
 				value={rows.tryCount}
 				label={`${rows.tryCount === 1 ? "try" : "tries"} of ${countOf(lab.variantCount, "version")}`}
 			/>
-			<Fact value={spentOf(lab.spent)} label="spent" testId="lab-spent" />
+			<Fact value={dollarsOf(lab.spent)} label="spent" testId="lab-spent" />
 			{lab.match && (
 				<Fact
 					value={differs ? "differs" : lab.match.verdict}
@@ -394,7 +393,6 @@ function OpenedExperiment(
 				<LabHead {...props} lab={lab} />
 			) : (
 				<ExperimentHead
-					judging={held?.comparisons.some(isBeingJudgedByHuman)}
 					experiment={experiment}
 					experiments={props.experiments}
 					labsOutside={props.labsOutside}
@@ -687,10 +685,10 @@ function ExperimentFacts(props: {
 				</span>
 			)}
 			{experiment.spentHere !== undefined && (
-				<Fact value={spentOf(experiment.spentHere)} label="here," />
+				<Fact value={dollarsOf(experiment.spentHere)} label="here," />
 			)}
 			<Fact
-				value={spentOf(experiment.spent)}
+				value={dollarsOf(experiment.spent)}
 				label={`of ${dollarsOf(experiment.budget)} ${experiment.spentHere === undefined ? "for tries" : "on this question"}`}
 				tone={reached ? "err" : undefined}
 				title="what the budget holds: the tries your agent sent"

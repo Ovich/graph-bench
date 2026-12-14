@@ -14,13 +14,15 @@ export function shownStateOf(
 }
 
 /** What the agent waits for; the question itself stays in the chat. */
-export const humanNeededFor = (
-	experiment: Pick<ExperimentSummary, "waitsForHuman">,
-): string | undefined =>
-	experiment.waitsForHuman &&
-	(experiment.waitsForHuman === "question"
-		? "your agent asked you something in the chat"
-		: "a decision waits for your yes");
+export const humanNeededFor = ({
+	waitsForHuman,
+}: Pick<ExperimentSummary, "waitsForHuman">): string | undefined =>
+	waitsForHuman &&
+	{
+		question: "your agent asked you something in the chat",
+		judging: "your judging is not finished",
+		decision: "a decision waits for your yes",
+	}[waitsForHuman];
 
 /** The head's state, as v17's `ExperimentState` says it to the human. */
 export function stateWordsOf(state: ExperimentState): string {

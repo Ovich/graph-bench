@@ -48,7 +48,7 @@ export function JudgePage(props: JudgePageProps) {
 		};
 	}, [n]);
 	if (judging?.pairs.length)
-		return <Judging {...props} pairs={judging.pairs} />;
+		return <Judging {...props} pairs={judging.pairs} unseen={judging.unseen} />;
 	return (
 		<div className="cp-pairs judging" data-testid="judge-page">
 			<main>
@@ -69,7 +69,9 @@ export function JudgePage(props: JudgePageProps) {
 	);
 }
 
-function Judging(props: JudgePageProps & { pairs: BlindPair[] }) {
+function Judging(
+	props: JudgePageProps & Pick<BlindJudging, "pairs" | "unseen">,
+) {
 	const { n, liveSeq } = props;
 	const [pairs, setPairs] = useState(props.pairs);
 	const [place, setPlace] = useState(() =>
@@ -211,6 +213,13 @@ function Judging(props: JudgePageProps & { pairs: BlindPair[] }) {
 				<span data-testid="judge-left">
 					{left ? `${left}\u00a0left` : "all judged: finish to see the result"}
 				</span>
+				{props.unseen !== undefined && !isStopping && (
+					<span>
+						only{" "}
+						{props.unseen === 1 ? "1 pair was" : `${props.unseen} pairs were`}{" "}
+						left that you had not seen
+					</span>
+				)}
 				{problem && <span role="status">not kept: {problem}</span>}
 				<span className="cp-grow" />
 				{isStopping ? (

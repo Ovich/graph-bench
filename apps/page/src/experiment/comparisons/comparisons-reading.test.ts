@@ -27,6 +27,7 @@ const version = (
 	cases: 21,
 	answers: 63,
 	answersJudged: 63,
+	cost: 0.04,
 	checks: [],
 	opinions: [],
 	...more,

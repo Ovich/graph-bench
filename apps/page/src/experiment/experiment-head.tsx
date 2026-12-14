@@ -122,8 +122,6 @@ function PauseToggle(props: {
 }
 
 export function ExperimentHead(props: {
-	/** A human has begun to judge one of its comparisons. */
-	judging?: boolean;
 	experiment: ExperimentDetail;
 	experiments: ExperimentSummary[];
 	labsOutside: string[];
@@ -179,11 +177,7 @@ export function ExperimentHead(props: {
 				data-testid="experiment-state"
 				data-component="experiment-state"
 				data-state={shownState}
-				title={
-					props.judging
-						? "your judging is not finished"
-						: humanNeededFor(experiment)
-				}
+				title={humanNeededFor(experiment)}
 			>
 				{stateWordsOf(shownState)}
 			</span>

@@ -4,16 +4,10 @@ import { dollarsText, shareText } from "@graph-bench/contracts";
 
 export const MISSING = "—";
 
-/** Dollars: below $1 three significant digits (`$0.0123`), from $1 two decimals (`$12.30`); zero is `$0.00`. */
+/** Dollars, by the one rule of the page and the CLI: from $1 two decimals, below it two figures (`$0.012`). */
 export function dollarsOf(dollars: number | null | undefined): string {
 	if (dollars === null || dollars === undefined) return MISSING;
 	return dollarsText(dollars);
-}
-
-/** What was spent, for a head: four decimals at most, for nobody decides on a millionth of a dollar. */
-export function spentOf(dollars: number): string {
-	if (dollars <= 0 || dollars >= 0.1) return dollarsOf(dollars);
-	return dollars < 0.0001 ? "< $0.0001" : `$${Number(dollars.toFixed(4))}`;
 }
 
 /** Tokens with thousands separators. */

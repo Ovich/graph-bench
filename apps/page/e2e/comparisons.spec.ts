@@ -237,6 +237,10 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 		"title",
 		"your judging is not finished",
 	);
+	await expect(page.getByTestId("experiments-entry")).toHaveAttribute(
+		"title",
+		"Experiments: human needed: your judging is not finished",
+	);
 	await page.reload();
 	await page.getByRole("button", { name: "go on judging" }).click();
 
