@@ -5,6 +5,7 @@ import {
 	type ExperimentIdea,
 	type IdeaCase,
 } from "@graph-bench/contracts";
+import { moneyText } from "../lib/money-text";
 import { firstOf, plural } from "../lib/plural";
 import { roundGradeLine } from "../records";
 
@@ -12,6 +13,14 @@ import { roundGradeLine } from "../records";
 const countsWordsOf = (rounds: Pick<IdeaCase, "rounds">): string[] =>
 	caseCountsOf(rounds).map((count) =>
 		roundGradeLine(count).replace("grades: ", ""),
+	);
+
+/** What their sends cost: with the original's, it is the experiment's spend. */
+const costOf = (ideas: ExperimentIdea[]): string =>
+	moneyText(
+		ideas
+			.flatMap(({ cases }) => cases.flatMap(({ rounds }) => rounds))
+			.reduce((sum, round) => sum + (round.cost ?? 0), 0),
 	);
 
 /** The Overview in text (ideas-and-judge#1265): each idea, what was found, who judged it and its cases' counts. */
@@ -85,7 +94,7 @@ export function ideaLines(
 	});
 	const originalLines = originals.length
 		? [
-				`original context: sent on ${plural(originals.length, "recorded call")}${originalCounts.length ? ` · ${originalCounts.join("; ")}` : ""}`,
+				`original context: sent on ${plural(originals.length, "recorded call")}  ${costOf(originals)}${originalCounts.length ? ` · ${originalCounts.join("; ")}` : ""}`,
 				...originals.map(
 					(original) =>
 						`  ${timeOf(original.at)}  v:${original.cases[0]?.variant}${original.standing && original.standing !== "baseline" ? `  ${original.standing}` : ""}${original.found ? `  "${original.found}"` : ""}`,
@@ -94,7 +103,7 @@ export function ideaLines(
 		: [];
 	const ideaBlock = ideas.length
 		? [
-				`ideas: ${ideas.length}`,
+				`ideas: ${ideas.length}  ${costOf(ideas)}`,
 				...newestFirst
 					.filter((entry) => entry.waiting)
 					.flatMap((entry) => entry.lines),

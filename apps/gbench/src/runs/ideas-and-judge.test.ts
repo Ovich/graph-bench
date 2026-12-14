@@ -428,7 +428,7 @@ test("ideas: one why is one idea, an import's own why and none are the variant's
 	expect(b.idea("x").status).toBe("agent reading");
 	await b.verdict(["v:b-2", "next", "8 of 10"]);
 	expect(b.show()).toContain("8 of 10");
-	expect(b.show().split("\n").indexOf("ideas: 4")).toBeGreaterThan(0);
+	expect(b.show()).toContain("\nideas: 4  $");
 });
 
 test("a peer is blind to the whole idea until it files on one of its cases, in text, JSON, brief and section", async () => {
@@ -582,7 +582,7 @@ test("an old experiment, filed before any of this, reads as it was filed: 26 rou
 	expect(b.show()).not.toContain("waiting for the human");
 });
 
-test("an idea is one thing: the same edit with no reason is one idea, the recorded call sent unchanged never is", async () => {
+test("an idea is one thing: the same edit with no reason is one idea; the recorded call sent with words of its own is one too", async () => {
 	const b = await bench("at-end");
 	await b.open();
 	b.send("a", "x");
@@ -595,13 +595,11 @@ test("an idea is one thing: the same edit with no reason is one idea, the record
 	expect(
 		ideas.map((each) => each.cases.map((one) => one.variant).sort()),
 	).toEqual(
-		expect.arrayContaining([["a-2", "b-2"], ["c-2"], ["d-2"], ["e-2"]]),
+		expect.arrayContaining([["a"], ["a-2", "b-2"], ["c-2"], ["d-2"], ["e-2"]]),
 	);
-	expect(ideas).toHaveLength(4);
-	// rule 1, whatever its reason: the baseline is an original
-	expect(originalsOf(b.detail()).map((each) => each.cases[0]?.variant)).toEqual(
-		["a"],
-	);
+	expect(ideas).toHaveLength(5);
+	// words of its own make it a version (the compare spec §1): no original is left
+	expect(originalsOf(b.detail())).toEqual([]);
 });
 
 test("a verdict on one of two variants with the same edit settles both, and no peer files twice", async () => {
@@ -631,7 +629,9 @@ test("an original whose verdict waits for the human comes first, before the idea
 		line.startsWith("original context:"),
 	);
 	expect(original).toBeGreaterThan(0);
-	expect(original).toBeLessThan(lines.indexOf("ideas: 1"));
+	expect(original).toBeLessThan(
+		lines.findIndex((line) => line.startsWith("ideas: 1  $")),
+	);
 	expect(originalsOf(b.detail())[0]?.standing).toBe("the human's call");
 });
 
@@ -645,11 +645,13 @@ test("the one original line says its marks as an idea's counts are said, over ev
 			.show()
 			.split("\n")
 			.find((line) => line.startsWith("original context:"));
-	expect(original()).toBe("original context: sent on 2 recorded calls");
+	expect(original()).toBe(
+		"original context: sent on 2 recorded calls  $0.0040",
+	);
 	await b.grade("v:a/t:1", "judge-a", { check: "dates" });
 	await b.grade("v:c/t:1", "judge-a", { check: "dates" });
 	await b.grade("v:a/t:2", "judge-b", { check: "dates" });
 	expect(original()).toBe(
-		"original context: sent on 2 recorded calls · dates 2 pass / 2 graded (by judge-a); dates 1 pass / 1 graded (by judge-b)",
+		"original context: sent on 2 recorded calls  $0.0040 · dates 2 pass / 2 graded (by judge-a); dates 1 pass / 1 graded (by judge-b)",
 	);
 });
