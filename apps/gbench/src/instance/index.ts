@@ -14,6 +14,7 @@ import { Calls } from "../calls";
 import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
+import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { Project } from "../project";
 import { Records, RecordsTooNew } from "../records";
@@ -22,7 +23,9 @@ import { GBENCH_VERSION } from "../version";
 import {
 	answerOfBusy,
 	endUnansweringInstance,
+	InstanceBusy,
 	liveInstancePid,
+	notEndedWords,
 	type UnansweringStop,
 } from "./busy-instance";
 import { writeCaptureHookFiles } from "./capture-hook-files";
@@ -141,6 +144,7 @@ const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
 async function runningInstance(
 	folder: string,
 	busyWaitMs: number,
+	giveUpAt = performance.now() + busyWaitMs + INSTANCE_STOP_LIMIT_MS,
 ): Promise<RunningInstance> {
 	const canonical = canonicalFolder(folder);
 	const record = readInstanceRecord(canonical);
@@ -151,7 +155,7 @@ async function runningInstance(
 		if (livePid === null) return runningOrStarted(folder);
 		ping = await answerOfBusy(record, livePid, pingOf, busyWaitMs);
 		// its process ended meanwhile: what runs now is read afresh
-		if (ping === null) return runningInstance(folder, busyWaitMs);
+		if (ping === null) return runningInstance(folder, busyWaitMs, giveUpAt);
 	}
 	const instanceVersion = ping.version ?? VERSION_BEFORE_PING_CARRIED_IT;
 	const order = compareVersions(GBENCH_VERSION, instanceVersion);
@@ -161,12 +165,15 @@ async function runningInstance(
 		return { record, started: false };
 	// one command replaces it; the others, and one that comes to it late, read afresh what runs
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
+		if (performance.now() > giveUpAt)
+			throw new InstanceBusy(record.pid, record.port);
 		await Bun.sleep(REPLACING_RETRY_MS);
-		return runningInstance(folder, busyWaitMs);
+		return runningInstance(folder, busyWaitMs, giveUpAt);
 	}
 	try {
 		if (readInstanceRecord(canonical)?.pid === record.pid) {
-			await stop(folder);
+			const stopped = await stop(folder, { waitsForBusy: true });
+			if (stopped.kind === "not-ended") throw new Error(notEndedWords(stopped));
 			return {
 				...(await startHoldingLock(canonical)),
 				replacedVersion:
@@ -176,7 +183,7 @@ async function runningInstance(
 	} finally {
 		releaseStartLock(canonical);
 	}
-	return runningInstance(folder, busyWaitMs);
+	return runningInstance(folder, busyWaitMs, giveUpAt);
 }
 
 /** A recorded instance that was stopped (pid null) is not pinged: a foreign program on its port may hold the ping to its timeout (v3-F10). */
@@ -363,21 +370,49 @@ export type StopOutcome =
 	| { kind: "stopped" }
 	| UnansweringStop;
 
-async function stop(folder: string): Promise<StopOutcome> {
-	const canonical = canonicalFolder(folder);
-	const record = readInstanceRecord(canonical);
-	if (!record) return { kind: "none" };
-	if (await instanceAnswers(record)) {
+/**
+ * Asks the instance to stop until its process has ended: silence is not an end, a busy one is silent too and still
+ * writes. False when it still runs at the limit.
+ */
+async function endedWhenAsked(record: InstanceRecord): Promise<boolean> {
+	const { pid } = record;
+	const deadline = performance.now() + INSTANCE_STOP_LIMIT_MS;
+	do {
 		await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
 			method: "POST",
 			headers: { authorization: `Bearer ${record.secret}` },
 			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
 		}).catch(() => undefined);
-		await waitUntil(
-			async () => !(await instanceAnswers(record)),
-			INSTANCE_STOP_LIMIT_MS,
-			"the instance to stop",
-		);
+		await Bun.sleep(STOP_RETRY_MS);
+		// a record with no pid: its silence is all there is to go by
+		if (pid === null ? !(await instanceAnswers(record)) : !processIsAlive(pid))
+			return true;
+	} while (performance.now() < deadline);
+	return false;
+}
+const STOP_RETRY_MS = 100;
+
+/** `waitsForBusy`: a silent one that lives is asked and waited for, never ended by force, its sends being in flight. */
+async function stop(
+	folder: string,
+	options: { waitsForBusy?: boolean } = {},
+): Promise<StopOutcome> {
+	const canonical = canonicalFolder(folder);
+	const record = readInstanceRecord(canonical);
+	if (!record) return { kind: "none" };
+	if (
+		(options.waitsForBusy && liveInstancePid(record) !== null) ||
+		(await instanceAnswers(record))
+	) {
+		const ended = await endedWhenAsked(record);
+		if (!ended && record.pid === null)
+			throw new Error("gave up waiting for the instance to stop");
+		if (!ended && record.pid !== null)
+			return {
+				kind: "not-ended",
+				pid: record.pid,
+				reason: `it still runs ${INSTANCE_STOP_LIMIT_MS / 1000} s after being asked to stop`,
+			};
 		writeInstanceRecord({ ...record, pid: null, startedAt: null });
 		return { kind: "stopped" };
 	}
@@ -417,13 +452,13 @@ async function read(folder: string): Promise<{
 export const Instance = {
 	startOrJoin,
 	call,
-	stop,
+	stop: (folder: string) => stop(folder),
 	read,
 	recordsRefusal,
 	/** The folder that holds the bench's `projects/`, its instance records and its notes (`~/.graph-bench`). */
 	home: benchHomeFolder,
 };
-export { InstanceBusy } from "./busy-instance";
+export { InstanceBusy, notEndedWords } from "./busy-instance";
 export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
 export { InstanceTooNew } from "./instance-version";
 

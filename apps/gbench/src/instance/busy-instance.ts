@@ -50,6 +50,10 @@ export type UnansweringStop =
 	| { kind: "ended"; pid: number }
 	| { kind: "not-ended"; pid: number; reason: string };
 
+/** One that could not be stopped, said the same by `--stop` and by a command that had to replace it. */
+export const notEndedWords = (outcome: { pid: number; reason: string }) =>
+	`could not stop pid ${outcome.pid}: ${outcome.reason}; end that process yourself`;
+
 /** How the stop reads a pid's command line and ends its tree: the OS's, a test's fake. */
 interface ProcessControl {
 	commandLineOf(pid: number): string | null;

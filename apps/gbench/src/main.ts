@@ -10,6 +10,7 @@ import {
 	Instance,
 	InstanceBusy,
 	InstanceTooNew,
+	notEndedWords,
 	SERVE_VERB,
 	type StopOutcome,
 	serveInstance,
@@ -155,7 +156,7 @@ function stopText(outcome: StopOutcome): string {
 		case "ended":
 			return `stopped pid ${outcome.pid} (not answering)`;
 		case "not-ended":
-			return `could not stop pid ${outcome.pid}: ${outcome.reason}; end that process yourself`;
+			return notEndedWords(outcome);
 	}
 }
 
