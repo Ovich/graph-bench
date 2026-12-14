@@ -29,7 +29,8 @@ const pairCount = ({ pairs }: ComparisonNumbers) =>
 	pairs.won + pairs.lost + pairs.tied;
 
 /** Which is better and by how much, then the picks it was read from as a sentence. */
-export function VerdictHead({ comparison, numbers }: Finished) {
+export function VerdictHead({ held, comparison, numbers }: Finished) {
+	const inForce = held.rubrics.at(-1)?.n;
 	const { kind, human, casesShared } = comparison;
 	const { verdict, grades, cases } = numbers;
 	// picks and grades may point two ways: then no difference stands beside the word
@@ -54,6 +55,11 @@ export function VerdictHead({ comparison, numbers }: Finished) {
 					<Explained says={SAYS.grades}>
 						<b>{grades.a.toFixed(1)}</b> against <b>{grades.b.toFixed(1)}</b> of
 						10
+					</Explained>
+				)}
+				{inForce !== undefined && comparison.rubric < inForce && (
+					<Explained says={SAYS.older}>
+						<small>under rubric {comparison.rubric}</small>
 					</Explained>
 				)}
 				{grades && grades.cases < cases && (

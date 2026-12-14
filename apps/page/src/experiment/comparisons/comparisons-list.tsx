@@ -12,6 +12,7 @@ import {
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
+import { Explained } from "../../lib/explained";
 import type { IdeaRow } from "../idea-rows";
 import { isBeingJudgedByHuman, leftToJudge } from "./blind-judging";
 import { Earlier } from "./comparison-words";
@@ -36,6 +37,7 @@ export function ComparisonsList(props: {
 	opened?: string;
 	pointing: Pointing;
 	onOpen: (row: ComparisonRow) => void;
+	onRubric: (n: number) => void;
 }) {
 	const { held, rows, pointing } = props;
 	if (rows.length === 0) return <p className="cp-none">None yet.</p>;
@@ -47,7 +49,12 @@ export function ComparisonsList(props: {
 				return (
 					<Fragment key={row.key}>
 						<DayLine at={row.at} above={rows[index - 1]?.at} />
-						<RubricLine held={held} rows={rows} index={index} />
+						<RubricLine
+							held={held}
+							rows={rows}
+							index={index}
+							onRubric={props.onRubric}
+						/>
 						<TipRow
 							rowKey={row.key}
 							className={
@@ -271,6 +278,7 @@ function RubricLine(props: {
 	held: ExperimentComparisons;
 	rows: ComparisonRow[];
 	index: number;
+	onRubric: (n: number) => void;
 }) {
 	const { held, rows, index } = props;
 	const below = rows[index]?.comparison?.rubric;
@@ -282,7 +290,19 @@ function RubricLine(props: {
 			: undefined;
 	return rubric ? (
 		<p className="day-line rubric" data-testid="rubric-line">
-			<b>rubric {rubric.n}</b> <RubricChanges rubric={rubric} />{" "}
+			<Explained
+				says={
+					<>
+						{rubric.why && <p>The agent: “{rubric.why}”</p>}
+						{rubric.humanWords && <p>The human: “{rubric.humanWords}”</p>}
+						Grades above and below this line are never set against each other.
+					</>
+				}
+				onPress={() => props.onRubric(rubric.n)}
+			>
+				rubric {rubric.n}
+			</Explained>{" "}
+			<RubricChanges rubric={rubric} />{" "}
 			<span>{rubric.why ? "agent, agreed by human" : "human"}</span>
 		</p>
 	) : null;

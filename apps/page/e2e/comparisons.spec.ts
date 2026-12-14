@@ -440,6 +440,10 @@ test("a rubric changed by the human, then a change the agent proposes: old besid
 	// beside an opened comparison it is no wider than its list
 	await page.keyboard.press("Escape");
 	await rowOf(page, 4).click({ position: { x: 300, y: 8 } });
+	// another rubric holds now than the one its grades were given by
+	await expect(
+		page.getByTestId("opened-comparison").getByTestId("verdict"),
+	).toContainText("under rubric 1");
 	// beside it there is room for two cards: those that wait for the human
 	await expect(page.getByTestId("human-decision")).toBeInViewport({ ratio: 1 });
 	await expect(page.getByTestId("rubric-waits")).toBeInViewport({ ratio: 1 });

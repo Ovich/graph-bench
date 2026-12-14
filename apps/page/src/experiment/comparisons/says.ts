@@ -47,6 +47,8 @@ export const SAYS = {
 		"Another experiment asks the same question, and both spend from the one budget you agreed to.",
 	scripts:
 		"Counted by a program in all its answers, also those outside this comparison.",
+	older:
+		"Another rubric holds now. These grades were given by what this one asks, and are never set against newer ones.",
 	rubric: "The rubric these grades are given by; press to read it.",
 	range:
 		"The dot is the difference in points; the bar is where it may lie. A bar that crosses 0 is grey: there may be no difference.",

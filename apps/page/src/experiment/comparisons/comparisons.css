@@ -1267,7 +1267,7 @@
 	background: var(--bg);
 	font-weight: 400;
 }
-.day-line.rubric b {
+.day-line.rubric .term {
 	color: var(--wait);
 }
 .tip p {

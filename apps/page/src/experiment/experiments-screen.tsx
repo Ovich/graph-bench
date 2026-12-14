@@ -655,6 +655,7 @@ function OpenedExperiment(
 												opened={opened?.key}
 												pointing={pointing}
 												onOpen={(row) => open(asCompared(row))}
+												onRubric={setRubric}
 											/>
 										) : versions.length === 0 ? (
 											<div
