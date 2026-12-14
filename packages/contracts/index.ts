@@ -1915,6 +1915,7 @@ export interface ClientReading {
 
 export * from "./amounts";
 export * from "./client-events";
+export * from "./comparisons";
 
 import type { RoundFigures } from "./ideas";
 

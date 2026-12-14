@@ -1,0 +1,222 @@
+// An experiment as versions, comparisons and decisions (the compare spec): what `GET /api/experiments/:id/comparisons` and
+// `GET /api/comparisons/:n` answer. Every number is worked out by the bench from the judges' picks; a reader of these adds,
+// subtracts and averages nothing. Side `a` is the version that was compared, `b` what it was compared with.
+import type { LabFileChange } from ".";
+
+/** What names a version in these answers: `original`, or a key of its words. Never shown: a version's `name` is. */
+export type VersionKey = string;
+export type Side = "a" | "b";
+
+/** A mean over the cases and where it lies, at 95 % unless said. */
+export interface Interval {
+	value: number;
+	low: number;
+	high: number;
+}
+
+/** How far `a` stands from `b`, in grade points of 1 to 10, and the two bare grades it was read from. */
+export interface GradeStep extends Interval {
+	a: number;
+	b: number;
+	/** 0 lies outside the interval, and it is no look. */
+	clear: boolean;
+}
+
+/** A criterion's interval is at 99 %, since up to five are read at once. */
+export interface CriterionStep extends GradeStep {
+	name: string;
+}
+
+/** Out of how many. */
+export interface Count {
+	count: number;
+	of: number;
+}
+
+export type ComparisonVerdict = "better" | "worse" | "not certain";
+
+/** What the picks of a finished comparison come to. */
+export interface ComparisonNumbers {
+	/** From the picks alone; a look's is always `not certain`, its `share` says which way it leans. */
+	verdict: ComparisonVerdict;
+	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
+	share: Interval;
+	cases: number;
+	/** Cases that are not even. */
+	uneven: number;
+	/** Pairs by how they ended for `a`; `noPick`, left out of every number. */
+	pairs: { won: number; lost: number; tied: number; noPick: number };
+	/** Absent when every pair was a tie no judge read. */
+	grades?: GradeStep;
+	criteria: CriterionStep[];
+	/** Mean length of the replies, in words. */
+	words: Record<Side, number>;
+	/** How often the longer reply won, of the picks that chose between two lengths. */
+	longer?: Count;
+	/** The share where both are about as long; only when the longer one wins over 60 %. */
+	alike?: { share: number; pairs: number };
+	/** How often the reply shown second won. */
+	second?: Count;
+	/** Same against same alone: how often the two orders of a pair got the same pick. */
+	ordersAgree?: Count;
+}
+
+/** What the person agreed that a good reply is. */
+export interface Rubric {
+	/** Its place in `rubrics`, from 1: what a comparison names. */
+	n: number;
+	criteria: { name: string; asks: string }[];
+	/** The project's own instructions to the judge, `coach@3f2a`. */
+	judge?: string;
+	at: string;
+}
+
+/** What a decision rests on; `recorded`, one filed before comparisons, with what is known of its judgment. */
+export type DecisionBasis =
+	| { on: "comparison"; n: number; look?: true }
+	| { on: "script"; check: string }
+	| { on: "person" }
+	| { on: "reading" }
+	| { on: "recorded"; judged: string };
+
+export interface VersionDecision {
+	version: VersionKey;
+	/** The variant it was filed on. */
+	variant: string;
+	kind: "go on" | "keep" | "drop" | "ask";
+	/** A keep to confirm, or a decision under `together`: the person has yet to say yes. */
+	waits?: true;
+	/** The agent's reason. */
+	words: string;
+	/** The person's words, when they decided. */
+	personWords?: string;
+	basis: DecisionBasis;
+	/** The version's newest finished comparison when it was filed, whatever it rests on: the row it stands on. */
+	comparison?: number;
+	at: string;
+}
+
+/** A peer's opinion: it stands beside a decision. */
+export interface VersionOpinion {
+	by: string;
+	kind: "go on" | "keep" | "drop";
+	words: string;
+	at: string;
+}
+
+/** One `--why` on all its cases, or the original. */
+export interface ExperimentVersion {
+	key: VersionKey;
+	/** Its words; `the original` for the requests as recorded. */
+	name: string;
+	/** Its newest case's variant: its address is `v:<variant>`. */
+	variant: string;
+	/** What it was made from, and what that changed; on the newest case. */
+	from?: VersionKey;
+	changes: LabFileChange[];
+	/** When its first request was sent. */
+	at: string;
+	cases: number;
+	/** Answered tries. */
+	answers: number;
+	/** Tries a script passed, per check. */
+	checks: ({ name: string; by: string } & Count)[];
+	opinions: VersionOpinion[];
+	/** A comparison's number, its newest finished one as `a`. */
+	comparison?: number;
+}
+
+/** One comparison, finished or not. Its address is `compare:<n>`, a pair's `compare:<n>/<pair>`. */
+export interface Comparison {
+	n: number;
+	at: string;
+	a: VersionKey;
+	b: VersionKey;
+	/** `look`: one pair a case, one judge, no verdict. `same`: a version against itself, which checks the judge. */
+	kind: "full" | "look" | "same";
+	/** Not the first of these two: on answers none had read. */
+	fresh?: true;
+	/** `b`'s answers are those that chose it, in this comparison. */
+	choseBy?: number;
+	/** A version that was the reference, against the original: how far it is from the start. */
+	fromStart?: true;
+	/** `Rubric.n`. */
+	rubric: number;
+	judges: Count;
+	/** The rule of `--replies`, `turn-as-shown@91bc`; absent when the replies are as the API gave them. */
+	replies?: string;
+	/** Sends that failed and were left out. */
+	failed: Record<Side, number>;
+	/** Messages that differ between the versions and were kept from the judges, over the cases. */
+	messagesLeftOut: number;
+	/** Absent while judges are out. */
+	numbers?: ComparisonNumbers;
+	/** The newest same against same of the same rubric: how the judge agreed with itself. */
+	againstItself?: { n: number } & Count;
+}
+
+/** `GET /api/experiments/:id/comparisons`. */
+export interface ExperimentComparisons {
+	/** What the next versions are compared with, and how it came to be. */
+	reference: {
+		version: VersionKey;
+		by: "start" | "keep" | "against";
+		at?: string;
+	};
+	/** The comparison that says how far the reference is from the original; absent when it was not measured. */
+	fromStart?: number;
+	/** In the order they were first sent, the original first when it was sent. */
+	versions: ExperimentVersion[];
+	/** Newest first. */
+	comparisons: Comparison[];
+	/** Oldest first. A later one on the same version takes its place. */
+	decisions: VersionDecision[];
+	rubrics: Rubric[];
+}
+
+export type PairResult = "won" | "lost" | "tied" | "no pick";
+
+/** A reply as the judge read it. */
+export interface ComparedReply {
+	/** Its try, `v:<variant>/t:<n>`. */
+	address: string;
+	text: string;
+	/** As the API gave it, when `--replies` gave the text. */
+	raw?: string;
+	words: number;
+	/** By criterion; absent when no judge read the pair. */
+	grades?: Record<string, number>;
+}
+
+/** One pair of a finished comparison. */
+export interface ComparedPair {
+	n: number;
+	case: string;
+	/** Which of the case's pairs, and of how many. */
+	nth: number;
+	of: number;
+	/** For `a`. */
+	result: PairResult;
+	/** Which side the judge was shown first. */
+	first: Side;
+	/** The judge's one sentence; a tie no judge read says so itself. */
+	why?: string;
+	a: ComparedReply;
+	b: ComparedReply;
+}
+
+/** What both replies of a case answer: the messages both requests hold, and `--sources`' text. */
+export interface CaseFacts {
+	messages: { role: string; text: string }[];
+	source?: string;
+}
+
+/** `GET /api/comparisons/:n`; `pairs` and `facts` are empty while judges are out, for a pair names its sides. */
+export interface ComparisonDetail extends Comparison {
+	/** `exp:<n>`. */
+	experiment: string;
+	names: Record<Side, string>;
+	pairs: ComparedPair[];
+	/** By case. */
+	facts: Record<string, CaseFacts>;
+}
