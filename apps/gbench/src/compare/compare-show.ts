@@ -10,6 +10,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { basisWords, type ExperimentContext } from "../experiment";
+import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { findingOf } from "./compare-numbers";
@@ -128,6 +129,7 @@ function versionLines(
 					? `compare:${version.comparison}`
 					: "",
 			`${version.answersJudged} of ${version.answers} answers judged`,
+			version.cost === null ? "cost unknown" : moneyText(version.cost),
 		];
 		return [
 			`  ${parts.filter(Boolean).join("  ")}`,

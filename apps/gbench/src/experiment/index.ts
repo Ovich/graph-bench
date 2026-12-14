@@ -10,12 +10,13 @@ import { HELP_LINE } from "./consts";
 import {
 	afterKeep,
 	confirmationOf,
+	dueLine,
 	measuresKeep,
 	shortOfConfirming,
 	spentBy,
 	startOf,
 } from "./experiment-confirmation";
-import { drawOf, drawsOf } from "./experiment-draws";
+import { drawOf, drawsOf, firstDraw } from "./experiment-draws";
 import {
 	check,
 	gate,
@@ -262,6 +263,9 @@ export const Experiment = {
 	/** The line that draws a version's answers again, and its price. */
 	draw: drawOf,
 	draws: drawsOf,
+	firstDraw,
+	/** What the last keep waits for, its first line; undefined while none waits. */
+	dueLine,
 	/** A version's keeps that nothing took back; whether new answers bear them out, in words and the lines it asks for. */
 	keeps: keepsOn,
 	confirmation: confirmationOf,

@@ -572,9 +572,25 @@ const answersOf = (
 const missingLine = (of: Target, n: number): string =>
 	gbenchLine("resend", ...argsOf(of), "--n", String(n), "--missing");
 
-/** Rates are of what the labs hold now: a version's new answers are compared. */
-const afterLine = ({ tag, version }: Target): string =>
-	version ? "gbench show '@exp'" : gbenchLine("rates", "--tag", tag);
+/** What a confirmation needs next while one is due; else the rates once something was graded, else the answers. */
+const afterLine = (
+	context: LabContext,
+	{ tag, version }: Target,
+	[lab]: LabRecord[],
+): string => {
+	const variant = lab && heldVariantOf(lab, version);
+	const isGraded = variant && context.records.grades.list({ variant }).length;
+	return (
+		Experiment.dueLine(context) ??
+		(isGraded && !version
+			? gbenchLine("rates", "--tag", tag)
+			: gbenchLine(
+					"show",
+					`tag:${tag}`,
+					...(version ? ["--version", version.address] : []),
+				))
+	);
+};
 
 /** The total that finishes a plain round that was cut, when every lab held as many before; undefined when none does. */
 function finishingTotal({ n, heldBefore = [] }: Batch): number | undefined {
@@ -643,6 +659,11 @@ function tagAnswer(
 	const unknown = sent.flatMap((row) =>
 		unknownCosts(context, row.variant ?? "", row.round),
 	).length;
+	const experiment = context.records.experiments.current();
+	const sentAs =
+		agreed &&
+		experiment &&
+		Experiment.version(context, experiment, sent[0]?.variant ?? "")?.label;
 	// an act only when this call sent
 	return (agreed && sent.length ? sentAnswer : labAnswer)(
 		context,
@@ -656,6 +677,7 @@ function tagAnswer(
 				: []),
 			...rowLines(said.rows, said.stop),
 			...said.lines,
+			...(sentAs ? [`sent: ${sentAs}`] : []),
 			...(sent.length
 				? [`spent ${spentText(spent, unknown)} on this batch`]
 				: []),
@@ -824,7 +846,7 @@ export async function sentTagged(
 			? [waitLineOf(batch)]
 			: toGo && total
 				? [missingLine(of, total)]
-				: [afterLine(of)],
+				: [afterLine(context, of, labs)],
 		exit: !batch.ended
 			? EXIT.stillRunning
 			: (batch.stopped?.exit ?? (short ? EXIT.failed : EXIT.done)),
@@ -957,7 +979,7 @@ export async function finishedTagged(
 		lines: left.some(({ batch }) => batch.heldBefore && !finishingTotal(batch))
 			? [NOT_FINISHED_SO]
 			: [],
-		next: [isSending ? missingLine(of, n) : afterLine(of)],
+		next: [isSending ? missingLine(of, n) : afterLine(context, of, labs)],
 		exit: isSending
 			? EXIT.stillRunning
 			: stop && left.some(isLeftOut)

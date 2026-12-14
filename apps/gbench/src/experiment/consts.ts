@@ -18,8 +18,8 @@ export const ASK_HINT =
 export const ANSWER_HINT =
 	"hint: once the human answered: gbench human --answer '<their words>'";
 /** A waiting proposal's or keep's: only the human's decision on it settles it (ideas-and-judge#1265). */
-export const decideHint = (variant: string): string =>
-	`hint: ask the human, then: gbench decide v:${variant} go-on|keep|drop --agreed '<their words>'`;
+export const decideHint = (version: string): string =>
+	`hint: ask the human, then: gbench decide ${version} go-on|keep|drop --agreed '<their words>'`;
 /** The waiting line every exit 7 prints (D19, D35 (1)). */
 export const WAIT_LINE = "gbench wait '@exp'";
 /** The hint a send with no experiment, or a malformed mandate, points to (D12, §6). */

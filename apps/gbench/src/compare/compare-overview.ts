@@ -7,7 +7,12 @@ import {
 	NO_OTHER_JUDGE,
 	type VersionDecision,
 } from "@graph-bench/contracts";
-import { Experiment, type ExperimentContext, ORIGINAL } from "../experiment";
+import {
+	Experiment,
+	type ExperimentContext,
+	type HeldVersion,
+	ORIGINAL,
+} from "../experiment";
 import type { ExperimentRecord } from "../records";
 import { addressOf } from "./compare-pairs";
 import { comparisonOf } from "./compare-reads";
@@ -101,6 +106,19 @@ function decisionsIn(
 	});
 }
 
+/** What its answers cost; null while one of them has no price. */
+function costOf(
+	{ tries }: ExperimentContext["records"],
+	{ variants }: HeldVersion,
+): Pick<ExperimentVersion, "cost"> {
+	const held = variants.map(({ name }) => tries.answeredOf(name));
+	return {
+		cost: held.some(({ unpriced }) => unpriced)
+			? null
+			: held.reduce((sum, { dollars }) => sum + dollars, 0),
+	};
+}
+
 function versionsIn(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
@@ -127,7 +145,10 @@ function versionsIn(
 				Experiment.version(context, experiment, newest.parent)?.key;
 			const held = Experiment.judgments(context, experiment, version);
 			// who judged it: a judge that read it, a look too, before what a script counted
-			const strongest = held.find(({ on }) => on === "comparison") ?? held[0];
+			const strongest =
+				held.find((each) => each.on === "comparison" && !each.look) ??
+				held.find(({ on }) => on === "comparison") ??
+				held[0];
 			const known = Experiment.recordedJudge(context, experiment, newest.name);
 			const isOld =
 				known !== NO_OTHER_JUDGE ||
@@ -157,6 +178,7 @@ function versionsIn(
 					(sum, { name }) => sum + records.tries.answeredOf(name).count,
 					0,
 				),
+				...costOf(records, version),
 				answersJudged: [...judged.values()].filter(({ variant }) =>
 					names.has(variant),
 				).length,

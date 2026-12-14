@@ -166,9 +166,13 @@ function askedOf(
 		refused(
 			context,
 			typed === ORIGINAL
-				? `the original was not sent under exp:${experiment.id} yet: send it first`
+				? `the original was not sent under exp:${experiment.id} yet: once it is, its answers from before count too`
 				: `${typed} is no version of exp:${experiment.id}: compare takes its number, v12, v:<variant>, or original`,
-			[typed === ORIGINAL ? "gbench resend --help" : "gbench show '@exp'"],
+			[
+				typed === ORIGINAL
+					? Experiment.firstDraw(context)
+					: "gbench show '@exp'",
+			],
 		);
 	const [typedA, typedB] = args;
 	if (!typedA)
@@ -256,7 +260,9 @@ function started(
 			context,
 			`most cases have one answer, and compare:${look.id}, a look, has read them: a verdict takes two new ones a case`,
 			[
-				...Experiment.draws(context, [b, a]).map(({ line }) => line),
+				...Experiment.draws(context, [b, a]).map(
+					({ line }) => `${line} --missing`,
+				),
 				gbenchLine("compare", a.address),
 			],
 		);
@@ -442,6 +448,7 @@ function judgesAnswer(
 				(path) => `  Read ${path}, whole, and do exactly what it says.`,
 			),
 			"a judge that may not write answers with its lines: hand them over with --picks -",
+			"the line below reads this same comparison, once its judges are done",
 		].join("\n"),
 		next: [lineOf(context, record)],
 		exit,

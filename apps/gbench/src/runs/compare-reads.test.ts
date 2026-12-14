@@ -194,8 +194,8 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 	expect(experiment.text).toContain(
 		[
 			"versions: 2, 2 judged or decided on",
-			"  the one to beat: the original  16 of 16 answers judged",
-			'  v1 "shorter"  +1.8 better  keep, to confirm: it says less (compare:1 against the original, better)  16 of 16 answers judged',
+			"  the one to beat: the original  16 of 16 answers judged  $0.000056",
+			'  v1 "shorter"  +1.8 better  keep, to confirm: it says less (compare:1 against the original, better)  16 of 16 answers judged  $0.000056',
 		].join("\n"),
 	);
 });

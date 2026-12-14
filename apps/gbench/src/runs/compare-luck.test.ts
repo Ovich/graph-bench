@@ -12,9 +12,10 @@ import {
 	filesOf,
 	holds,
 	judged,
+	RUBRIC,
 	type Rule,
 } from "./compare-bench";
-import type { TagBench } from "./tag-unit-bench";
+import { labNames, type TagBench, tagBench } from "./tag-unit-bench";
 
 const benches: TagBench[] = [];
 const made = async (...args: Parameters<typeof comparedBench>) => {
@@ -82,10 +83,11 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 	const look = await found(bench, ["v1"], holds("shorter"));
 	expect(look.text).toContain("a look, leans better");
 	expect(look.next).toEqual([
-		"gbench resend --tag t --version original --n 3",
-		"gbench resend --tag t --version v1 --n 3",
+		"gbench resend --tag t --version original --n 3 --missing",
+		"gbench resend --tag t --version v1 --n 3 --missing",
 		"gbench compare v1",
 		"gbench decide v1 go-on '<reason>'",
+		"gbench decide v1 drop '<reason>'",
 	]);
 	const again = await bench.compare(["v1"]);
 	expect(again.exit).toBe(EXIT.refused);
@@ -125,7 +127,7 @@ test("a full comparison stands until --fresh, and the next says which came befor
 		],
 	});
 	expect(fresh.text).toContain(
-		"comparison 3 of these two: compare:1 was not certain, compare:2 leans neither way, a look",
+		"comparison 3 of these two: compare:1 could not tell; compare:2, a look, leaned neither way",
 	);
 	expect(fresh.text).toContain(": better, on 6 of 14 cases\n");
 	const shown = await bench.show("exp:1");
@@ -174,4 +176,81 @@ test("a pair picked twice, not the same: the first pick counts, and it is told",
 		better: "a",
 		twice: true,
 	});
+});
+
+test("a look is what go on rests on, before a script's count; the answer names the version, not a request of it", async () => {
+	const { bench, send } = await made(6, {
+		n: "1",
+		good: [
+			...RUBRIC,
+			{ name: "short", passes_when: "under 9 words", by: "script" },
+		],
+	});
+	await send("shorter", "1");
+	bench.context.records.grades.add({
+		target: { kind: "try", variant: "c1x-2", n: 1 },
+		check: "short",
+		ok: true,
+		why: "3 words",
+		by: "words.ts",
+		source: "words.ts@1",
+	});
+	await found(bench, ["v1"], holds("shorter"), { pairs: "1" });
+	const went = await bench.decide(["v1", "go-on", "promising"]);
+	expect(went.text).toMatch(
+		/^v1 "shorter" go-on: promising {2}.*rests on a look, compare:1 /,
+	);
+	// marks are read on demand, the versions stand first
+	const shown = (await bench.show("exp:1")).text;
+	expect(shown).not.toContain("1 pass / 1 graded");
+	expect(shown.indexOf("versions: 2")).toBeLessThan(shown.indexOf("good:"));
+	expect(shown).toContain("marks of each case: gbench show exp:1 --all");
+	expect((await bench.show("exp:1", { all: true })).text).toContain(
+		"1 pass / 1 graded",
+	);
+});
+
+test("answers from before the mandate: the refusal gives the line that makes them the original's", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	for (const name of labNames(6)) await bench.lab(name, "day");
+	await bench.resend({ tag: "day", n: "3" });
+	await bench.experiment(50, "at-end", RUBRIC);
+	const refused = await bench.compare(["original", "original"]);
+	expect(refused.next).toEqual(["gbench resend --tag day --n 4 --missing"]);
+	await bench.resend({ tag: "day", n: "4", missing: true });
+	// the stub answers the same to all: nothing for a judge to read, and all the answers are there
+	expect((await bench.compare(["original", "original"])).data).toMatchObject({
+		kind: "same",
+		numbers: { cases: 6, answersEach: 4 },
+	});
+});
+
+test("while a keep waits for new answers, what is sent leads to them", async () => {
+	const { bench, send } = await made(6);
+	await send("shorter");
+	await found(bench, ["v1"], holds("shorter"));
+	await bench.decide(["v1", "keep", "better"], { agreed: "yes" });
+	const first = await bench.resend({ tag: "t", version: "v1", n: "3" });
+	expect(first.next).toEqual([
+		"gbench resend --tag t --version original --n 3",
+	]);
+	expect(first.text).toContain('sent: v1 "shorter"');
+	const second = await bench.resend({ tag: "t", version: "original", n: "3" });
+	expect(second.next).toEqual(["gbench compare v1 original --fresh"]);
+	const again = await found(bench, ["v1", "original"], holds("shorter"), {
+		fresh: true,
+	});
+	expect(again.text).toContain(
+		"comparison 2 of these two: compare:1 said v1 is better",
+	);
+});
+
+test("show lab: --diff after an import is the change it came with", async () => {
+	const { bench, send } = await made(2, { n: "1" });
+	await send("shorter", "1");
+	const shown = await bench.show("lab:c0x", { diff: true });
+	expect(shown.text).toContain("shorter");
+	expect(shown.text).not.toContain("no change against the parent");
+	expect((await bench.show("lab:c0x")).text).not.toContain("not sent yet");
 });

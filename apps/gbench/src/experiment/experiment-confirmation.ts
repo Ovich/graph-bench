@@ -205,6 +205,15 @@ export const isKeepInDoubt = (
 	);
 };
 
+export const dueLine = (context: ExperimentContext): string | undefined => {
+	const experiment = context.records.experiments.current();
+	const kept = experiment && lastKept(context, experiment);
+	return kept &&
+		confirmationOf(context, experiment, kept.key)?.state === "waiting"
+		? afterKeep(context, experiment, kept).next[0]
+		: undefined;
+};
+
 const humanLine = ({ address }: HeldVersion, kind: "keep" | "drop") =>
 	gbenchLine("decide", address, kind, "<reason>", "--agreed", "<their words>");
 

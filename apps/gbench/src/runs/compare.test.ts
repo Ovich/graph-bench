@@ -144,7 +144,11 @@ test("a look: one file, no verdict, the side it leans to; then a full comparison
 	const said = await bench.compare(["v:c0x-2"], { pairs: "1" });
 	expect(said.text).toContain("a look, leans better");
 	expect(numbersIn(said).verdict).toBe("not certain");
-	expect(said.next[0]).toBe("gbench compare v1");
+	// the whole comparison is for a keep: a look leads to a decision
+	expect(said.next).toEqual([
+		"gbench decide v1 go-on '<reason>'",
+		"gbench decide v1 drop '<reason>'",
+	]);
 	const full = await bench.compare(["v:c0x-2"], { pairs: "1" });
 	expect(full.text).toBe(said.text);
 	await bench.compare(["v:c0x-2"], { pairs: "2" });

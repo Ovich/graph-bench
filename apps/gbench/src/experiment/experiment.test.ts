@@ -182,7 +182,7 @@ test("the budget is the question's, across its experiments", async () => {
 	await openAgreed(second);
 	const refused = sendRound(second, "w-3");
 	expect(exitOf(refused)).toBe(EXIT.refused);
-	expect(!refused.go && refused.why).toContain("$0.00400 of $0.00300");
+	expect(!refused.go && refused.why).toContain("$0.0040 of $0.0030");
 });
 
 test("a keep waits for the human's yes, stops sends meanwhile, and holds with it; an answer alone never holds it", async () => {

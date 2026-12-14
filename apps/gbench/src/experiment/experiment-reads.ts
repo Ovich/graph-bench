@@ -122,6 +122,8 @@ export function shownExperiment(
 	reader: string | undefined,
 	/** What `compare/` says of its versions; a peer reads none. */
 	versions: string[] = [],
+	/** `--all`: every mark too, though versions say how each was judged. */
+	isWhole = false,
 ): VerbAnswer {
 	const experiment = addressed(context, ref);
 	if (!experiment)
@@ -166,6 +168,7 @@ export function shownExperiment(
 				);
 	});
 	const grades = gradesByVariantOf(context, experiment);
+	const hasMarks = isWhole || versions.length === 0;
 	const roundLines = rounds.flatMap((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
 		const blind = hidden.has(round.variant);
@@ -184,7 +187,7 @@ export function shownExperiment(
 					]
 				: []),
 			// exp-reading-3#1253: the round's try grades; a --by reader sees none
-			...(reader === undefined
+			...(reader === undefined && hasMarks
 				? roundGradesOf(experiment, round, grades).map(
 						(count) => `    ${roundGradeLine(count)}`,
 					)
@@ -215,9 +218,14 @@ export function shownExperiment(
 			[
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
-				...mandateLines(experiment.mandate),
 				...versions,
-				...ideaLines(detail, ideas, originals),
+				...mandateLines(experiment.mandate),
+				...ideaLines(detail, ideas, originals, hasMarks),
+				...(hasMarks
+					? []
+					: [
+							`marks of each case: gbench show ${ref === "@exp" ? "'@exp'" : ref} --all`,
+						]),
 				`rounds:${rounds.length ? "" : " none yet"}`,
 				...roundLines,
 				`verdicts:${shownVerdicts.length ? "" : " none yet"}`,
@@ -229,7 +237,9 @@ export function shownExperiment(
 				...missing,
 				...(rounds.length
 					? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
-					: ["gbench resend --help"]),
+					: experiment.state === "proposed"
+						? [gbenchLine("experiment", "--agreed", "<their words>")]
+						: ["gbench resend --help"]),
 			],
 			EXIT.done,
 			{ ...detail, ideas, originals },

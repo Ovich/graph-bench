@@ -276,14 +276,32 @@ export function labReadsOf(database: Database) {
 					)
 					.all(JSON.stringify(variants)),
 			/** The variant's answered tries, in all its rounds, and when the newest answer came (epoch ms). */
-			answeredOf: (variant: string): { count: number; newestMs?: number } => {
+			answeredOf: (
+				variant: string,
+			): {
+				count: number;
+				newestMs?: number;
+				dollars: number;
+				/** Those no price covered. */
+				unpriced: number;
+			} => {
 				const row = database
-					.query<{ count: number; newest: number | null }, [string]>(
-						"SELECT COUNT(*) AS count, MAX(ended_ms) AS newest FROM tries WHERE variant = ? AND kind = 'try' AND status = 'answered'",
+					.query<
+						{
+							count: number;
+							newest: number | null;
+							dollars: number | null;
+							unpriced: number | null;
+						},
+						[string]
+					>(
+						"SELECT COUNT(*) AS count, MAX(ended_ms) AS newest, SUM(cost) AS dollars, SUM(cost IS NULL) AS unpriced FROM tries WHERE variant = ? AND kind = 'try' AND status = 'answered'",
 					)
 					.get(variant);
 				return {
 					count: row?.count ?? 0,
+					dollars: row?.dollars ?? 0,
+					unpriced: row?.unpriced ?? 0,
 					...(row?.newest ? { newestMs: row.newest } : {}),
 				};
 			},

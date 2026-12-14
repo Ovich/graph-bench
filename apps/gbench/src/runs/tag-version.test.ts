@@ -47,7 +47,13 @@ test("each lab's request of that version goes once, at the price said; what the 
 		Array(7).fill(4),
 		Array(7).fill(1),
 	]);
-	expect(sent.next).toEqual(["gbench show '@exp'"]);
+	expect(sent.next).toEqual(["gbench show tag:t --version original"]);
+	expect((await bench.show("tag:t", { version: "original" })).text).toContain(
+		"tag t, the original: 7 labs, 28 tries answered",
+	);
+	expect((await bench.show("tag:t", { version: "v1" })).text).toContain(
+		'tag t, v1 "shorter": 7 labs, 7 tries answered',
+	);
 	// the tag alone sends v1 as before
 	await bench.resend({ tag: "t", n: "1" });
 	expect(answersOf("-2")).toEqual(Array(7).fill(2));

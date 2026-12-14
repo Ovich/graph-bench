@@ -185,19 +185,19 @@ test.each<[string, number, RunSpend, string]>([
 		"no runs",
 		0.5,
 		{ spent: 0, runs: 0, unpriced: 0 },
-		"labs $0.500 of $5.00 · runs $0.00 (0 runs), outside the budget",
+		"labs $0.50 of $5.00 · runs $0.00 (0 runs), outside the budget",
 	],
 	[
 		"no labs",
 		0,
 		{ spent: 0.25, runs: 1, unpriced: 0 },
-		"labs $0.00 of $5.00 · runs $0.250 (1 run), outside the budget",
+		"labs $0.00 of $5.00 · runs $0.25 (1 run), outside the budget",
 	],
 	[
 		"unpriced",
 		0.5,
 		{ spent: 0.25, runs: 3, unpriced: 2 },
-		"labs $0.500 of $5.00 · runs $0.250 (3 runs, 2 unpriced), outside the budget",
+		"labs $0.50 of $5.00 · runs $0.25 (3 runs, 2 unpriced), outside the budget",
 	],
 ])("spendLine: %s", (_case, labs, runs, line) => {
 	expect(spendLine(labs, runs, 5)).toBe(line);

@@ -19,6 +19,7 @@ export function ideaLines(
 	detail: ExperimentDetail,
 	ideas: ExperimentIdea[],
 	originals: ExperimentIdea[],
+	hasMarks = true,
 ): string[] {
 	const timeOf = (at: string) => new Date(at).toTimeString().slice(0, 5);
 	const entries = ideas.map((idea) => {
@@ -39,7 +40,7 @@ export function ideaLines(
 				: []),
 		];
 		const cases = idea.cases.map((each) => {
-			const counts = countsWordsOf(each);
+			const counts = hasMarks ? countsWordsOf(each) : [];
 			return `v:${each.variant}${counts.length ? ` (${counts.join("; ")})` : ""}`;
 		});
 		return {

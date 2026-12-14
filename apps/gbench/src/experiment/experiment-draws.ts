@@ -40,6 +40,22 @@ export function drawOf(
 	};
 }
 
+/** The line that sends the original under the experiment, one answer at least where it has its free ones already. */
+export function firstDraw(context: ExperimentContext): string {
+	const lab = context.records.labs
+		.list()
+		.find((each) => !each.error && context.records.variants.get(each.name));
+	if (!lab) return "gbench resend --help";
+	const held = context.records.tries.answeredOf(lab.name).count;
+	const [tag] = lab.tags;
+	return tag
+		? gbenchLine(
+				"resend",
+				...["--tag", tag, "--n", `${Math.max(TRIES, held + 1)}`, "--missing"],
+			)
+		: gbenchLine("resend", `v:${lab.name}`);
+}
+
 /** A verdict takes as many answers a case, on most cases. */
 export const ANSWERS_LEAST = 2;
 

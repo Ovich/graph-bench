@@ -65,7 +65,7 @@ test("a double write says what the calls wrote in common, and gives no advice", 
 		}),
 	);
 	expect(text).toContain(
-		"double write: 0002, 0003 both wrote the same 3422 tokens · 3422 written twice · $0.000433",
+		"double write: 0002, 0003 both wrote the same 3422 tokens · 3422 written twice · $0.00043",
 	);
 	expect(text).toContain(
 		"double write: 0004, 0005, 0006 all wrote the same ≈ 900 tokens · ≈ 1800 written twice · — (no price)",
@@ -103,10 +103,10 @@ test("a call that changed an earlier block names it; an input neither read nor w
 
 test("the headline says what the cache saved net, or cost more than none; nothing at zero", () => {
 	expect(textOf(cacheOf({ saved: 0.3, onWrites: 0.022 }))).toContain(
-		"saved $0.278 net",
+		"saved $0.28 net",
 	);
 	expect(textOf(cacheOf({ saved: 0, onWrites: 0.0014 }))).toContain(
-		"$0.00140 more than with no cache",
+		"$0.0014 more than with no cache",
 	);
 	expect(textOf(cacheOf({}))).not.toMatch(/saved|more than/);
 });

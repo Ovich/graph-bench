@@ -519,7 +519,7 @@ test("a price given later counts what was answered before it; until then every s
 		10,
 	);
 	expect((await bench.show("lab:c0x")).text).toContain(
-		"spent $0.000105 on the lab",
+		"spent $0.00010 on the lab",
 	);
 	const path = join(
 		bench.context.records.project.folder,

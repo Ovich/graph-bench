@@ -175,7 +175,11 @@ export function opened(
 							"hint: show the human this mandate; once they agree: gbench experiment --agreed '<their words>'",
 						]),
 			].join("\n"),
-			[...trialLines(context, mandate), WAIT_LINE],
+			[
+				gbenchLine("experiment", "--agreed", "<their words>"),
+				...trialLines(context, mandate),
+				WAIT_LINE,
+			],
 		),
 		acted: true,
 	};
