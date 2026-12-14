@@ -363,3 +363,36 @@ test("show v1, as the page and the human say it: that version, said first; a gra
 	expect(lab.text).not.toContain("its newest request");
 	expect(lab.next.at(-1)).toBe(`gbench show v:${variant}`);
 });
+
+test("labs of its own for each version: show lists each first request sent with words as its version, and the money adds up", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	for (const [run, why] of [
+		["old", "today's"],
+		["new", "the new one"],
+	] as const) {
+		for (const of of ["c1", "c2"]) await bench.lab(`${run}-${of}`, run);
+		await bench.resend({ tag: run, n: "2", why });
+	}
+	await bench.lab("c3", "plain");
+	await bench.resend({ tag: "plain", n: "1" });
+	const detail = Experiment.detail(bench.context as never, "exp:1");
+	const { text } = await bench.show("exp:1");
+	const sums = [
+		...text.matchAll(
+			/^(?:ideas: 2|original context: .*calls?) {2}\$([\d.]+)/gm,
+		),
+	].map(([, dollars]) => Number(dollars));
+	expect(sums).toHaveLength(2);
+	expect(sums.reduce((sum, each) => sum + each, 0)).toBeCloseTo(
+		detail?.spent ?? 0,
+		6,
+	);
+	expect(text).toContain("today's");
+	expect(text).toContain("the new one");
+	// the page reads the same: only the one sent without words is the original's
+	const originals = detail?.calls.flatMap(({ rounds }) =>
+		rounds.filter((round) => round.baseline).map(({ lab }) => lab),
+	);
+	expect(originals).toEqual(["c3"]);
+});

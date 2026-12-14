@@ -548,6 +548,7 @@ function roundOf(
 	verdicts: VerdictRecord[],
 	peerNames: string[],
 	grades: ReadonlyMap<string, GradeRecord[]>,
+	isOriginal: boolean,
 ): ExperimentRound {
 	const onVariant = verdicts.filter((each) => each.variant === round.variant);
 	const decision = decisionOf(onVariant);
@@ -562,7 +563,7 @@ function roundOf(
 		variant: round.variant,
 		...(round.why ? { why: round.why } : {}),
 		...(round.edit ? { edit: round.edit } : {}),
-		...(round.baseline ? { baseline: true } : {}),
+		...(isOriginal ? { baseline: true } : {}),
 		...(match ? { match } : {}),
 		round: round.round,
 		kind: round.kind,
@@ -570,7 +571,7 @@ function roundOf(
 		...(round.sending ? { sending: round.sending } : {}),
 		tryCount: round.tries,
 		cost: round.priced ? round.cost : null,
-		dot: dotOf(decision, round.baseline === true),
+		dot: dotOf(decision, isOriginal),
 		...(decision && decision.kind !== "ask"
 			? {
 					decision: {
@@ -638,6 +639,12 @@ function callsOfRounds(
 	peerNames: string[],
 ): Map<string, ExperimentCallRounds> {
 	const byLab = new Map<string, ExperimentCallRounds>();
+	// a lab's first request sent with words of its own is a version, not the original
+	const originals = new Set(
+		versionsOf(context, experiment)
+			.get(ORIGINAL)
+			?.variants.map(({ name }) => name),
+	);
 	const grades = gradesByVariantOf(context, experiment);
 	for (const round of rounds) {
 		let group = byLab.get(round.lab);
@@ -661,7 +668,15 @@ function callsOfRounds(
 			byLab.set(round.lab, group);
 		}
 		group.rounds.push(
-			roundOf(context, experiment, round, verdicts, peerNames, grades),
+			roundOf(
+				context,
+				experiment,
+				round,
+				verdicts,
+				peerNames,
+				grades,
+				originals.has(round.variant),
+			),
 		);
 	}
 	return byLab;
