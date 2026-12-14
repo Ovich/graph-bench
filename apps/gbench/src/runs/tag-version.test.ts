@@ -73,8 +73,9 @@ test("sent twice at once, or finished by two agents: no case goes twice, and eac
 		bench.resend(flags),
 	]);
 	expect([one.exit, two.exit]).toEqual([EXIT.done, EXIT.refused]);
+	// what the running batch brings each lab to: 1 held and 3 more
 	expect(two.next).toEqual([
-		"gbench resend --tag t --version original --n 3 --missing",
+		"gbench resend --tag t --version original --n 4 --missing",
 	]);
 	expect(answersOf("")).toEqual(Array(7).fill(4));
 	await Promise.all(
@@ -251,6 +252,72 @@ test("an original answered only before the experiment: said so, with the line th
 	await bench.experiment(50);
 	const refused = await bench.resend({ tag: "t", version: "original" });
 	expect(refused.text).toContain("the original was never sent under exp:1");
-	expect(refused.next).toEqual(["gbench resend v:c0x"]);
+	// one line for every lab of the tag, not the first one's alone
+	expect(refused.next).toEqual(["gbench resend --tag t"]);
 	expect(bench.total()).toBe(1);
 });
+
+test("a new lab without the version is in no price and not sent: the advised line keeps naming it", async () => {
+	const { bench } = await made(3);
+	await bench.lab("late", "t", "what is asked");
+	const { records } = bench.context;
+	const v1 = Experiment.versions(
+		bench.context as never,
+		records.experiments.get(1) as ExperimentRecord,
+	).get("why:shorter");
+	expect(Experiment.draw(bench.context as never, v1 as HeldVersion).line).toBe(
+		"gbench resend --tag t --version v1 --n 3",
+	);
+});
+
+test("two tags that share a lab: the refusal gives the line that waits, and each answer says its own labs' money", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	await bench.experiment(50);
+	for (const [name, tag] of [
+		["c0x", "t"],
+		["c1x", "t,u"],
+		["c2x", "u"],
+	] as const)
+		await bench.lab(name, tag);
+	const hold = gate();
+	bench.reply(async () => {
+		await hold.opened;
+		return answered();
+	});
+	const first = bench.resend({ tag: "t", n: "2" });
+	const refused = await bench.resend({ tag: "u", n: "2" });
+	expect([refused.exit, refused.next]).toEqual([
+		EXIT.refused,
+		["gbench resend --tag t --n 2 --missing"],
+	]);
+	const other = bench.resend({ tag: "u", n: "2", missing: true });
+	hold.open();
+	await first;
+	const { data } = await other;
+	const spentOn = (...names: string[]) =>
+		names
+			.flatMap((name) => bench.context.records.tries.ofVariant(name))
+			.reduce((sum, each) => sum + (each.cost ?? 0), 0);
+	expect((data as { spent: number }).spent).toBeCloseTo(
+		spentOn("c1x", "c2x"),
+		10,
+	);
+});
+
+test("1000 labs a stop left out: --missing says them without reading every folder again for each", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	await bench.experiment(50);
+	const names = Array.from({ length: 1000 }, (_, at) => `s${at}x`);
+	for (const name of names) await bench.lab(name, "t");
+	bench.reply(() => new Response("{}", { status: 401 }));
+	const bounded = Object.assign(bench.context, { boundMs: 1 });
+	await bench.resend({ tag: "t", n: "1" });
+	bounded.boundMs = 90_000;
+	await Bun.sleep(500);
+	// a key refused again: it sends nothing, and reads what was left out
+	const at = performance.now();
+	await bench.resend({ tag: "t", n: "1", missing: true });
+	expect(performance.now() - at).toBeLessThan(4_000);
+}, 60_000);

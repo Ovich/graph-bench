@@ -259,16 +259,16 @@ function batchesOf(records: Records): Set<Batch> {
 	memory.set(records, held);
 	return held;
 }
-const isFor = ({ labs }: Batch, variants: string[]): boolean =>
+const isFor = ({ labs }: Batch, variants: ReadonlySet<string>): boolean =>
 	[...labs.values()].some(
-		({ planned, told }) => !told && variants.includes(planned),
+		({ planned, told }) => !told && variants.has(planned),
 	);
 /** An answer says these variants' rows: no later one has to. */
-function told(records: Records, variants: string[]): void {
+function told(records: Records, variants: ReadonlySet<string>): void {
 	const batches = batchesOf(records);
 	for (const batch of [...batches].filter((each) => each.ended)) {
 		const all = [...batch.labs.values()];
-		for (const sent of all) sent.told ||= variants.includes(sent.planned);
+		for (const sent of all) sent.told ||= variants.has(sent.planned);
 		if (all.every((sent) => sent.told)) batches.delete(batch);
 	}
 }
@@ -620,8 +620,9 @@ function tagAnswer(
 	said: {
 		head: string[];
 		agreed?: Agreed;
-		/** Those this answer tells the spend of. */
+		/** Those this answer tells the spend of, and on which variants; all when absent. */
 		batches?: Batch[];
+		of?: ReadonlySet<string>;
 		rows: Row[];
 		stop?: Stop;
 		lines: string[];
@@ -633,7 +634,8 @@ function tagAnswer(
 	const { agreed, batches = [] } = said;
 	const sent = batches
 		.flatMap((batch) => rowsOf(context, batch))
-		.filter((row) => row.variant);
+		// another tag's batch may share only some of these labs
+		.filter((row) => row.variant && (!said.of || said.of.has(row.variant)));
 	const spent = sent.reduce((sum, row) => sum + (row.cost ?? 0), 0);
 	// an act only when this call sent
 	return (agreed && sent.length ? sentAnswer : labAnswer)(
@@ -730,13 +732,13 @@ function askedOf(
 				: experiment && typed === ORIGINAL
 					? `the original was never sent under exp:${experiment.id}, answers from before it are none of its: send it once first`
 					: `${typed} is no version of an open experiment: --version takes its number, v12, or original`,
-			[
-				!experiment
-					? "gbench resend --help"
-					: typed === ORIGINAL && !version
-						? gbenchLine("resend", `v:${labs[0]?.name}`)
-						: "gbench show '@exp'",
-			],
+			!experiment
+				? ["gbench resend --help"]
+				: version || typed !== ORIGINAL
+					? ["gbench show '@exp'"]
+					: labs.every((lab) => heldVariantOf(lab) === lab.name)
+						? [gbenchLine("resend", "--tag", tag)]
+						: labs.map((lab) => gbenchLine("resend", `v:${lab.name}`)),
 		);
 	const leftOut = labs
 		.filter((lab) => !having.includes(lab))
@@ -765,7 +767,7 @@ export async function sentTagged(
 	const sends = planned.flatMap(({ lab, plan }): Priced[] =>
 		typeof plan === "string" ? [] : [{ ...plan, lab, tries: n }],
 	);
-	const variants = sends.map(({ plan }) => plan.name);
+	const variants = new Set(sends.map(({ plan }) => plan.name));
 	const running = [...batchesOf(context.records)].find(
 		(batch) => !batch.ended && isFor(batch, variants),
 	);
@@ -774,7 +776,7 @@ export async function sentTagged(
 			context,
 			"resend",
 			`a batch of tag ${wordsOf(running.of)} is running: wait for it, then send again`,
-			[missingLine(of, n)],
+			[waitLineOf(running)],
 		);
 	if (dry) return drySaid(context, of, sends, { ...options, n });
 	const agreed = agreedOrRefused(context, of, sends, { ...options, n });
@@ -841,7 +843,9 @@ export async function finishedTagged(
 	const bound = boundOf(context);
 	const isPast = async (work: Promise<unknown>) =>
 		(await Promise.race([work, bound])) === "bound";
-	const variantsNow = () => labs.map((lab) => heldVariantOf(lab, of.version));
+	/** Read from each lab's folder: once a turn, never once a row. */
+	const variantsNow = (): ReadonlySet<string> =>
+		new Set(labs.map((lab) => heldVariantOf(lab, of.version)));
 	/** By variant, what the batches heard did not finish. */
 	const untold = new Map<string, { row: Row; batch: Batch }>();
 	const isLeftOut = ({ row, batch }: { row: Row; batch: Batch }) =>
@@ -857,7 +861,7 @@ export async function finishedTagged(
 			return tries > 0 ? [{ ...plan, lab, tries }] : [];
 		});
 	const isInFlight = () =>
-		variantsNow().some((variant) => roomOf(records).inFlight(variant) > 0);
+		[...variantsNow()].some((variant) => roomOf(records).inFlight(variant) > 0);
 	if (dry)
 		return drySaid(context, of, lacking(), { ...options, n, missing: true });
 	let agreed: Agreed | undefined;
@@ -866,16 +870,18 @@ export async function finishedTagged(
 	let waited = false;
 	let cut = 0;
 	for (;;) {
+		const now = variantsNow();
 		const next = [...batches].find(
-			(batch) => !heard.includes(batch) && isFor(batch, variantsNow()),
+			(batch) => !heard.includes(batch) && isFor(batch, now),
 		);
 		const sends = next || own ? [] : lacking();
 		if (next) {
 			heard.push(next);
 			if (!next.ended && (await isPast(next.done))) break;
+			const ended = variantsNow();
 			for (const row of rowsOf(context, next)) {
 				const { planned } = next.labs.get(row.lab) as Sent;
-				if (!isWhole(row) && variantsNow().includes(planned))
+				if (!isWhole(row) && ended.has(planned))
 					untold.set(planned, { row, batch: next });
 			}
 		} else if (sends.length) {
@@ -903,8 +909,9 @@ export async function finishedTagged(
 	if (!isSending) told(records, variantsNow());
 	const left = isSending ? [] : [...untold.values()];
 	const rows = left.map(({ row }) => row);
+	const said = new Set(rows.map((row) => row.lab));
 	for (const lab of isSending ? [] : short) {
-		if (rows.some((row) => row.lab === lab.name)) continue;
+		if (said.has(lab.name)) continue;
 		const plan = plannedOf(context, lab, of.version);
 		rows.push(
 			noRound(
@@ -937,6 +944,7 @@ export async function finishedTagged(
 		],
 		agreed,
 		batches: heard,
+		of: variantsNow(),
 		rows,
 		...(stop ? { stop } : {}),
 		lines: left.some(({ batch }) => batch.heldBefore && !finishingTotal(batch))
