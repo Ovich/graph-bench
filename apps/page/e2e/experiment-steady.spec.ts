@@ -132,12 +132,31 @@ test("labs imported and sent for the open experiment never move what the person 
 			(globalThis as unknown as { seen: string[] }).seen = seen;
 		});
 
+		// the agent quiet, its dot is still; each act leaves a ring, at most one a second
+		const beat = async () =>
+			Number(
+				await page
+					.getByTestId("activity")
+					.getByTestId("pulse")
+					.getAttribute("data-beat"),
+			);
+		await page.waitForTimeout(1_500);
+		const still = await beat();
+		await page.waitForTimeout(3_000);
+		expect(await beat()).toBe(still);
+
 		for (let made = 0; made < IMPORTS; made++) {
 			await Promise.all([
 				imported(`judge_${made}`, "judge"),
 				page.waitForTimeout(1_000),
 			]);
 		}
+		const rings = (await beat()) - still;
+		expect(rings).toBeGreaterThan(IMPORTS / 2);
+		expect(rings).toBeLessThanOrEqual(IMPORTS * 2);
+		await expect(page.getByTestId("activity-last")).toContainText(
+			`exp:1 ×${IMPORTS}`,
+		);
 		await ok("resend", "--tag", "judge", "--n", "1");
 		await expect(page.getByTestId("experiments-screen")).toContainText(
 			`${cases.length * 4 + IMPORTS}`,
@@ -146,6 +165,17 @@ test("labs imported and sent for the open experiment never move what the person 
 			...new Set((globalThis as unknown as { seen: string[] }).seen),
 		]);
 		expect(seen).toHaveLength(1);
+
+		// the person elsewhere: the page stays there as the agent works, and its line leads to the agent
+		await page.evaluate(() => {
+			location.hash = encodeURIComponent('{"address":{"lab":"rome"}}');
+		});
+		await expect(page.getByTestId("lab-head")).toBeVisible();
+		await imported("judge_more", "judge");
+		await expect(page.getByTestId("activity-last")).toContainText("judge_more");
+		await expect(page.getByTestId("lab-head")).toBeVisible();
+		await page.keyboard.press("n");
+		await expect(page.getByTestId("experiment-head")).toBeVisible();
 
 		// a page opened now lands on the experiment, not on the last lab made
 		await imported("judge_last", "judge");

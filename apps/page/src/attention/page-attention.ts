@@ -1,5 +1,12 @@
-// Following and marks (see-graph#D4, #D28; PD §3.7): what one Activity row does to the page, pure.
-import type { ActivityRow, GraphMark, LabRound } from "@graph-bench/contracts";
+// What one Activity row does to the page, pure: it marks a graph or the Experiments entry. It never changes the place
+// shown (the person, 2026-12-14): a page opened with no place lands once, where the agent last worked; after that only
+// the person moves it.
+import type {
+	ActivityRow,
+	ExperimentAct,
+	GraphMark,
+	LabRound,
+} from "@graph-bench/contracts";
 
 /** Where the page is: a graph's place, or the Experiments screen's (call-labs#D26). */
 export type PageAddress = GraphPlace | LabPlace;
@@ -51,12 +58,6 @@ export interface PageState {
 	experimentsWithYou?: Record<string, true>;
 }
 
-interface AttentionOutcome {
-	goTo?: PageAddress;
-	mark?: { graphId: string; mark: GraphMark | null };
-	withYou?: { experimentId: string; withYou: boolean };
-}
-
 /** Whether the sidebar's Experiments entry is marked: an experiment with the person (experiments#D21). */
 export const isExperimentsMarked = (page: PageState): boolean =>
 	Object.keys(page.experimentsWithYou ?? {}).length > 0;
@@ -64,114 +65,80 @@ export const isExperimentsMarked = (page: PageState): boolean =>
 /** The experiments with the person after one row of an experiment says whether it is. */
 function withYouAfter(
 	page: PageState,
-	change: NonNullable<AttentionOutcome["withYou"]>,
+	change: ExperimentAct,
 ): Record<string, true> {
-	const { [change.experimentId]: _lifted, ...others } =
-		page.experimentsWithYou ?? {};
-	return change.withYou ? { ...others, [change.experimentId]: true } : others;
+	const { [change.id]: _lifted, ...others } = page.experimentsWithYou ?? {};
+	return change.withYou ? { ...others, [change.id]: true } : others;
 }
 
-/** The place an act names: its lab, or its graph and run. */
-function actPlaceOf(row: ActivityRow): PageAddress | undefined {
-	if (row.experiment !== undefined) return experimentPlaceOf(row.experiment.id);
-	if (row.lab !== undefined)
-		return row.openExperiment
-			? experimentPlaceOf(row.openExperiment)
-			: { lab: row.lab };
+/** The place a row names: its experiment, the open one for a lab made for it, its lab, or its graph and run. */
+export function placeOf(row: ActivityRow): PageAddress | undefined {
+	const experiment = row.experiment?.id ?? row.openExperiment;
+	if (experiment !== undefined) return experimentPlaceOf(experiment);
+	if (row.lab !== undefined) return { lab: row.lab };
 	return row.graphId === undefined
 		? undefined
 		: { graphId: row.graphId, run: row.run };
 }
 
-/** An act moves the page to its graph and run, or its lab; an event only marks. */
-function on(event: ActivityRow, page: PageState): AttentionOutcome {
-	// An experiment's act moves the page to it; a stop or "with you" marks the Experiments entry (experiments#D21).
-	if (event.experiment !== undefined) {
-		const withYou = {
-			experimentId: event.experiment.id,
-			withYou: event.experiment.withYou,
-		};
-		// already there, the person keeps the idea they opened
-		const there =
-			page.shown &&
-			isLabPlace(page.shown) &&
-			page.shown.experiment === event.experiment.id;
-		return event.act && !there
-			? { goTo: experimentPlaceOf(event.experiment.id), withYou }
-			: { withYou };
-	}
-	if (event.lab !== undefined && event.act) {
-		// a lab made while an experiment is open is made for it: the page stays on an experiment, or goes to the open one
-		const onExperiment =
-			page.shown && isLabPlace(page.shown) && page.shown.experiment;
-		return event.openExperiment && onExperiment
-			? {}
-			: { goTo: actPlaceOf(event) };
-	}
-	if (event.graphId === undefined) return {};
-	const graphId = event.graphId;
-	// already on that run, the person keeps the call they opened
-	const there =
-		page.shown &&
-		!isLabPlace(page.shown) &&
-		page.shown.graphId === graphId &&
-		page.shown.run === event.run;
-	const goTo = event.act && !there ? { graphId, run: event.run } : undefined;
-	if (event.mark === undefined) return goTo ? { goTo } : {};
+/** A row's marks on the page: its graph's, or an experiment with the person (experiments#D21). */
+function marked(page: PageState, row: ActivityRow): PageState {
+	const read = { ...page, lastSeq: row.seq };
+	if (row.experiment !== undefined)
+		return { ...read, experimentsWithYou: withYouAfter(page, row.experiment) };
+	if (row.graphId === undefined || row.mark === undefined) return read;
 	// A row's mark is the graph's whole mark now, its writer having kept the strongest (D4): shown as it comes (v4-F14).
+	const { [row.graphId]: _was, ...marks } = page.marks;
 	const mark =
-		event.mark === "new" && page.newSeen[graphId] ? null : event.mark;
-	return { ...(goTo ? { goTo } : {}), mark: { graphId, mark } };
+		row.mark === "new" && page.newSeen[row.graphId] ? null : row.mark;
+	return seen({
+		...read,
+		marks: mark === null ? marks : { ...marks, [row.graphId]: mark },
+	});
 }
 
-/** The page after an outcome; a graph shown loses its `new` mark (see-graph#D40 (6)). */
-function apply(state: PageState, outcome: AttentionOutcome): PageState {
-	const page = outcome.withYou
-		? { ...state, experimentsWithYou: withYouAfter(state, outcome.withYou) }
-		: state;
-	const marks = { ...page.marks };
-	if (outcome.mark) {
-		if (outcome.mark.mark === null) delete marks[outcome.mark.graphId];
-		else marks[outcome.mark.graphId] = outcome.mark.mark;
-	}
-	const shown = outcome.goTo ?? page.shown;
-	if (shown && isLabPlace(shown)) return { ...page, shown, marks };
-	if (!shown || marks[shown.graphId] !== "new")
-		return { ...page, shown, marks };
-	delete marks[shown.graphId];
+/** A graph shown loses its `new` mark (see-graph#D40 (6)). */
+function seen(page: PageState): PageState {
+	const { shown } = page;
+	if (!shown || isLabPlace(shown) || page.marks[shown.graphId] !== "new")
+		return page;
+	const { [shown.graphId]: _new, ...marks } = page.marks;
 	return {
 		...page,
-		shown,
 		marks,
 		newSeen: { ...page.newSeen, [shown.graphId]: true },
 	};
 }
 
-/** One row read live: its outcome applied. A row no newer than the last read is stale and changes nothing. */
+/** The person goes to a place, or a page with none lands on one. */
+const show = (page: PageState, place: PageAddress): PageState =>
+	seen({ ...page, shown: place });
+
+/** One row read live. One no newer than the last read is stale and changes nothing; an empty page lands on the first act. */
 function read(page: PageState, row: ActivityRow): PageState {
 	if (page.lastSeq !== undefined && row.seq <= page.lastSeq) return page;
-	return { ...Attention.apply(page, on(row, page)), lastSeq: row.seq };
+	const place = row.act ? placeOf(row) : undefined;
+	const next = marked(page, row);
+	return page.shown || !place ? next : show(next, place);
 }
 
 /**
- * The rows from before the page opened: they mark, never move it, one by one; then a page with no place yet lands on
- * the newest act (v2-F16). A page that opened at an address (a reload) stays there until a new act moves it.
+ * The rows from before the page opened: their marks, then a page with no place yet lands on the newest act (v2-F16). A
+ * page that opened at an address (a reload) stays there.
  */
 function catchUp(page: PageState, rows: ActivityRow[]): PageState {
-	let state = page;
-	let newest: PageAddress | undefined;
-	for (const row of rows) {
-		const place = row.act ? actPlaceOf(row) : undefined;
-		if (place) newest = place;
-		const { goTo: _held, ...marking } = on(row, state);
-		state = {
-			...Attention.apply(state, marking),
-			lastSeq: row.seq,
-		};
-	}
-	return !page.shown && newest ? apply(state, { goTo: newest }) : state;
+	const next = rows.reduce(marked, page);
+	const place = newestActOf(rows);
+	return page.shown || !place
+		? next
+		: show(next, placeOf(place) as PageAddress);
 }
 
-export const Attention = { on, apply, read, catchUp };
-/** Activity's key opens the line (experience-fixes#D14, v2-F3). */
+/** Where the agent is: the newest act that names a place. */
+export const newestActOf = (rows: ActivityRow[]): ActivityRow | undefined =>
+	rows.findLast((row) => row.act && placeOf(row) !== undefined);
+
+export const Attention = { show, read, catchUp };
+/** Activity's keys: open the line, go to the newest act (experience-fixes#D14, v2-F3). */
 export const ACTIVITY_KEY = "a";
+export const NEWEST_ACT_KEY = "n";

@@ -164,7 +164,7 @@ export interface VerbAnswer {
 	/** The output lines, rendered by the instance; Activity stores the first. */
 	text: string;
 	exit: ExitCode;
-	/** Set by a verb whose answer changed something the page follows (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
+	/** Set by a verb whose answer changed something, an act on the page (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
 	acted?: true;
 }
 
@@ -449,7 +449,7 @@ export interface ActivityRow {
 	seq: number;
 	at: string;
 	kind: "verb" | "event";
-	/** Whether the row is an act the page follows (see-graph#D28). */
+	/** Whether the row is an act: where the agent is, which the page says and never follows (see-graph#D28). */
 	act: boolean;
 	graphId?: string;
 	run?: string;
@@ -461,7 +461,7 @@ export interface ActivityRow {
 	command?: string;
 	/** The experiment an experiment's act names (experiments#D21). */
 	experiment?: ExperimentAct;
-	/** On a lab's act that names no experiment, the one open now, `exp:<n>`: an import for it is no reason to leave it. */
+	/** On a lab's act that names no experiment, the one open now, `exp:<n>`: the lab was made for it, and its line leads there. */
 	openExperiment?: string;
 	/** An event the verb row that follows already says (an attach's per-graph rows): Activity reads them as that verb's one line (experience-fixes#D16, v2-F2). */
 	saidByVerb?: true;
@@ -1443,7 +1443,7 @@ export interface ExperimentDetail extends ExperimentSummary {
 	reads: LabRead[];
 }
 
-/** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so a following page stays on the experiment. */
+/** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so its line leads to the experiment. */
 type ExperimentActKind =
 	| "experiment"
 	| "round"

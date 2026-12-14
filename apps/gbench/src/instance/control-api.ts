@@ -11,11 +11,11 @@ import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
-/** The verbs whose answer moves the page (see-graph#D28) when it did not fail or refuse, read by its exit. */
+/** The verbs whose answer is an act (see-graph#D28) when it did not fail or refuse, read by its exit. */
 const actingVerbs = new Set<VerbName>(["attach", "run", "resume"]);
 const actingExits = new Set([0, 3, 6]);
 
-/** Whether an answer moves a following page: a verb that says it acted (a lab written, a send made, call-labs D35 (5)), or one of `actingVerbs` by its exit. */
+/** Whether an answer is an act, where the page says the agent is: a verb that says it acted (a lab written, a send made, call-labs D35 (5)), or one of `actingVerbs` by its exit. */
 export function isAct(verb: VerbName, answer: VerbAnswer): boolean {
 	return (
 		answer.acted === true ||
