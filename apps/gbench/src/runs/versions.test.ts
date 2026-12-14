@@ -1,6 +1,7 @@
 // What a version is (the compare spec §1): one --why on all its cases, the original, and the case each lab is.
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
+import { Experiment } from "../experiment";
 import {
 	versionOfVariant,
 	versionsOf,
@@ -198,6 +199,18 @@ test("two labs of one case whose originals differ: the later one counts as its o
 	const said =
 		"the original of b1 is another request than a1's: b1 counts as its own case, not c1";
 	expect((await bench.show("exp:1")).text).toContain(said);
+	// each lab by the case its pairs say
+	const cases = () =>
+		Object.fromEntries(
+			Experiment.detail(bench.context as never, "exp:1")?.calls.map((each) => [
+				each.lab,
+				each.case,
+			]) ?? [],
+		);
+	expect(cases()).toEqual({ a1: "c1", b1: "own-b1", d1: "c1" });
+	bench.context.records.labs.setCase("d1", "d1");
+	expect(cases().d1).toBeUndefined();
+	bench.context.records.labs.setCase("d1", "c1");
 	const compared = await bench.compare(["v1"]);
 	expect(compared.text).toContain(said);
 	expect(compared.data).toMatchObject({ casesShared: 1 });

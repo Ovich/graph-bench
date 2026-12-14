@@ -1417,6 +1417,8 @@ export interface ExperimentRound extends RoundFigures {
 /** The rounds that ran on one call, under one header `<graph> · <run> · <node> <call> ↗` (experiments#D24, #D35 (7)); a lab opened `--new` has no call. */
 export interface ExperimentCallRounds {
 	lab: string;
+	/** The case it is in a comparison, as its pairs say it; absent where that is the lab itself. */
+	case?: string;
 	/** The call's address the lab was opened from. */
 	call?: string;
 	graphId?: string;
