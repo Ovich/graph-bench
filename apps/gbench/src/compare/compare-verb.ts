@@ -29,7 +29,7 @@ import type {
 	PairRecord,
 	Records,
 } from "../records";
-import { findingOf, lacksPicks } from "./compare-numbers";
+import { lacksPicks } from "./compare-numbers";
 import { comparisonsIn } from "./compare-overview";
 import {
 	addressOf,
@@ -637,7 +637,7 @@ function readPicks(
 			? {
 					setup: {
 						...setup,
-						found: findingOf(setup.kind, numbers),
+						found: numbers.found,
 						...(setup.isShort || lacksPicks(pairs) ? { isVoid: true } : {}),
 					},
 				}

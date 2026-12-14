@@ -20,7 +20,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
-import { findingOf, LEANS_FROM } from "./compare-numbers";
+import { LEANS_FROM } from "./compare-numbers";
 import { comparisonOf, namesOf } from "./compare-reads";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
@@ -45,7 +45,7 @@ export const onCases = (cases: number, shared: number): string =>
 function foundWords({ kind, numbers, casesShared }: Comparison): string {
 	if (kind === "same") return "the judge against itself";
 	if (!numbers) return "nothing to say";
-	const found = `${findingOf(kind, numbers)}${onCases(numbers.cases, casesShared)}`;
+	const found = `${numbers.found}${onCases(numbers.cases, casesShared)}`;
 	return kind === "look"
 		? `a look, ${found}${found.startsWith("leans neither") ? `: it leans from ${sharePercent(LEANS_FROM)} %` : ""}`
 		: `${found}${numbers.openFor ? `, for ${OPEN_FOR[numbers.openFor]}` : ""}`;

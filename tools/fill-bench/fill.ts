@@ -12,7 +12,6 @@ import type {
 	Side,
 	VersionJudgment,
 } from "@graph-bench/contracts";
-import { findingOf } from "../../apps/gbench/src/compare/compare-numbers";
 import { numbersIn } from "../../apps/gbench/src/compare/compare-reads";
 import { Experiment } from "../../apps/gbench/src/experiment";
 import { labVerb } from "../../apps/gbench/src/lab";
@@ -377,9 +376,7 @@ for (const [at, scene] of scenes.experiments.entries()) {
 			const found = numbersIn({ setup }, records.comparisons.pairsOf(number));
 			records.comparisons.pick(number, [], {
 				isEnded: true,
-				...(found
-					? { setup: { ...setup, found: findingOf(setup.kind, found) } }
-					: {}),
+				...(found ? { setup: { ...setup, found: found.found } } : {}),
 			});
 		}
 	}

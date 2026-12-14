@@ -160,18 +160,13 @@ export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
 /** A dozen cases move by as much from one answer to the next. */
 export const LEANS_FROM = 0.6;
 
-/** In a word: the verdict, or where a look leans. */
-export const findingOf = (
-	kind: "full" | "look" | "same",
-	{ verdict, share }: ComparisonNumbers,
-): Finding => {
-	if (kind !== "look") return verdict;
-	return share.value >= LEANS_FROM
+/** Which way a look leans. */
+const leanOf = (share: number): Finding =>
+	share >= LEANS_FROM
 		? "leans better"
-		: share.value <= 1 - LEANS_FROM
+		: share <= 1 - LEANS_FROM
 			? "leans worse"
 			: "leans neither way";
-};
 
 /** What a finished comparison says; undefined when no pair has a pick. `isShort`: too many sends failed on one side. */
 export function numbersOf(
@@ -203,6 +198,7 @@ export function numbersOf(
 				? "few cases"
 				: undefined;
 	const isOpen = options.kind !== "full" || openFor !== undefined;
+	const verdict = isOpen ? "not certain" : found;
 
 	const graded = pairs.filter((pair) => pair.grades);
 	const chosen = graded.filter((pair) => pair.better !== "tie");
@@ -237,7 +233,8 @@ export function numbersOf(
 	const ended = (better: JudgedPair["better"]) =>
 		pairs.filter((pair) => pair.better === better).length;
 	return {
-		verdict: isOpen ? "not certain" : found,
+		verdict,
+		found: isLook ? leanOf(share.value) : verdict,
 		...(options.kind === "full" && openFor && found !== "not certain"
 			? { openFor }
 			: {}),

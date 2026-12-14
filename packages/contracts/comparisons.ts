@@ -90,8 +90,10 @@ export const versionWords = (key: VersionKey): string =>
 
 /** What the picks of a finished comparison come to. */
 export interface ComparisonNumbers {
-	/** From the picks alone; a look's is always `not certain`, its `share` says which way it leans. */
+	/** From the picks alone; a look's is always `not certain`, its `found` says which way it leans. */
 	verdict: ComparisonVerdict;
+	/** In a word: the verdict, or where a look leans, from a share clearly off even. */
+	found: Finding;
 	/** Why it is `not certain` although even lies outside the interval. */
 	openFor?: "few cases" | "pairs without a pick" | "failed sends";
 	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */

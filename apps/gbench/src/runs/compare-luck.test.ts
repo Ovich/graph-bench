@@ -3,7 +3,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { findingOf } from "../compare/compare-numbers";
 import { numbersIn } from "../compare/compare-reads";
 import { pairsPicked } from "../compare/judge-files";
 import { Experiment } from "../experiment";
@@ -145,9 +144,7 @@ test("what a comparison found is kept as it ends, the same as a read works out",
 	const { comparisons } = bench.context.records;
 	for (const record of comparisons.of(1)) {
 		const numbers = numbersIn(record, comparisons.pairsOf(record.id));
-		expect(numbers && findingOf(record.setup.kind, numbers)).toBe(
-			(record as ComparisonRecord).setup.found,
-		);
+		expect(numbers?.found).toBe((record as ComparisonRecord).setup.found);
 	}
 });
 
