@@ -146,8 +146,12 @@ function versionLines(
 	);
 	const isFirst = (version: ExperimentVersion) =>
 		Number(version.key !== read.reference.version);
+	const decided = new Set(read.decisions.map((each) => each.version));
+	const settled = told.filter(
+		({ key, answersJudged }) => answersJudged || decided.has(key),
+	).length;
 	return [
-		`versions: ${read.versions.length}, ${told.length} judged or decided on`,
+		`versions: ${read.versions.length}, ${settled} judged or decided on`,
 		...told.sort((one, other) => isFirst(one) - isFirst(other)).map(lineOf),
 	];
 }

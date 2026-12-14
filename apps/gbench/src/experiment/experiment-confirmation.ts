@@ -160,44 +160,47 @@ export function confirmationOf(
 		!keeps.some(({ agreedWords, at }) => agreedWords && at > worseAt);
 	const last = isOpen ? "open" : (by.at(-1)?.found ?? "none");
 	const state = STATES[last] ?? "not settled";
-	const dollars =
-		state === "waiting" && !isJudgedBefore(context, experiment, key)
-			? drawsFor(context, experiment, key, against).reduce(
-					(sum, each) => sum + each.dollars,
-					0,
-				)
-			: 0;
-	return { state, against, by, ...(dollars ? { dollars } : {}) };
+	const { dollars = 0, open } =
+		state === "waiting" ? lackingFor(context, experiment, key, against) : {};
+	return {
+		...{ state, against, by },
+		...(dollars ? { dollars } : {}),
+		...(open ? { open } : {}),
+	};
 }
 
-/** Its new answers were judged already, under the rubric before: the same ones once more, nothing sent. */
-const isJudgedBefore = (
+/**
+ * What a kept version still lacks to be confirmed, with the lines that get it: its judges' picks while a comparison on new
+ * answers is out, other judges where the rubric changed since, else new answers of the two, where they lack them.
+ */
+function lackingFor(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	key: VersionKey,
-): boolean =>
-	context.records.comparisons
+	against: VersionKey,
+): { next: string[]; dollars: number; open?: number } {
+	const versions = versionsOf(context, experiment);
+	const both = [key, against].flatMap((each) => versions.get(each) ?? []);
+	const lineOf = (...flag: string[]) =>
+		gbenchLine("compare", ...both.map(({ address }) => address), ...flag);
+	const measured = context.records.comparisons
 		.of(experiment.id)
-		.some(
+		.filter(
 			(each) =>
 				each.a === key &&
 				each.setup.kind === "full" &&
-				olderRubricOf(experiment, each) !== undefined &&
 				measuresKeep(context, experiment, each),
 		);
-
-/** The draws a kept version and the start lack to be compared on new answers. */
-function drawsFor(
-	context: ExperimentContext,
-	experiment: ExperimentRecord,
-	...both: [VersionKey, VersionKey]
-) {
-	const versions = versionsOf(context, experiment);
-	return drawsOf(
-		context,
-		both.flatMap((key) => versions.get(key) ?? []),
-		spentBy(context, experiment, ...both),
-	);
+	const open = measured.findLast((each) => !each.ended)?.id;
+	if (open) return { next: [lineOf()], dollars: 0, open };
+	if (measured.some((each) => olderRubricOf(experiment, each)))
+		return { next: [lineOf("--again")], dollars: 0 };
+	const spent = spentBy(context, experiment, key, against);
+	const draws = drawsOf(context, both, spent);
+	return {
+		next: [...draws.map(({ line }) => line), lineOf("--fresh")],
+		dollars: draws.reduce((sum, each) => sum + each.dollars, 0),
+	};
 }
 
 /** The version kept last, held or still the human's to confirm, whatever was named the one to beat since. */
@@ -279,26 +282,13 @@ export function afterKeep(
 	const confirmation = confirmationOf(context, experiment, kept.key);
 	if (!confirmation) return { text: [], next: [] };
 	const { state, against } = confirmation;
-	const start = versionsOf(context, experiment).get(against);
-	const isBefore = isJudgedBefore(context, experiment, kept.key);
 	return {
 		text: [keepWords(kept.label, confirmation)],
 		next:
 			state === "worse"
 				? [humanLine(kept, "drop"), humanLine(kept, "keep")]
 				: state === "waiting"
-					? [
-							...(isBefore
-								? []
-								: drawsFor(context, experiment, kept.key, against)
-							).map(({ line }) => line),
-							gbenchLine(
-								"compare",
-								kept.address,
-								start?.address ?? "",
-								isBefore ? "--again" : "--fresh",
-							),
-						]
+					? lackingFor(context, experiment, kept.key, against).next
 					: [],
 	};
 }

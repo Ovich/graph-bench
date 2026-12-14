@@ -227,10 +227,10 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 	expect(shown.text).toContain(
 		"To check: the new answers of both, judged again.",
 	);
+	const due = () => Experiment.dueLine(bench.context as never);
+	expect(due()).toBe("gbench compare v1 original --again");
 	const again = await bench.compare(["v1", "original"], { again: true });
-	expect(Experiment.dueLine(bench.context as never)).toBe(
-		"gbench compare v1 original --again",
-	);
+	expect(due()).toBe("gbench compare v1 original");
 	judged(again, holds("shorter"));
 	expect(
 		(await bench.compare(["v1", "original"], { again: true })).text,

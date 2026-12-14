@@ -123,7 +123,7 @@ test("over the budget, no such version, no tag: refused with nothing sent", asyn
 	const dear = await bench.resend({ tag: "t", version: "original", n: "20" });
 	expect([dear.exit, dear.text]).toEqual([
 		EXIT.refused,
-		expect.stringContaining("would spend about"),
+		expect.stringContaining("may spend $"),
 	]);
 	// its next: is the same version, as many as the money pays for
 	expect(dear.next[0]).toMatch(

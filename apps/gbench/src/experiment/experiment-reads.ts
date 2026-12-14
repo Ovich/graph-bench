@@ -20,6 +20,7 @@ import {
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { answerText } from "../lib/reply-paths";
 import { refused } from "../lib/verb-answers";
 import {
@@ -38,6 +39,7 @@ import {
 	peersFiledText,
 	splitOf,
 } from "./experiment-peers";
+import { ORIGINAL, versionsOf } from "./experiment-versions";
 
 const childLines = (children: string[]): string[] =>
 	children.length
@@ -170,6 +172,22 @@ export function shownExperiment(
 	});
 	const grades = gradesByVariantOf(context, experiment);
 	const hasMarks = isWhole || versions.length === 0;
+	const first = versionsOf(context, experiment).get(ORIGINAL);
+	const names = new Set(first?.variants.map(({ name }) => name));
+	const early = hasMarks
+		? 0
+		: [...names].reduce(
+				(sum, name) => sum + context.records.tries.answeredOf(name).count,
+				0,
+			) -
+			rounds.reduce(
+				(sum, round) =>
+					sum +
+					(names.has(round.variant) && round.kind === "try"
+						? round.tries - round.failed
+						: 0),
+				0,
+			);
 	const roundLines = rounds.flatMap((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
 		const blind = hidden.has(round.variant);
@@ -230,6 +248,11 @@ export function shownExperiment(
 					? []
 					: [
 							`marks of each case: gbench show ${ref === "@exp" ? "'@exp'" : ref} --all`,
+							...(early > 0
+								? [
+										`${plural(early, "answer")} of the original came before the mandate: in the comparisons, not in these marks`,
+									]
+								: []),
 						]),
 				`rounds:${rounds.length ? "" : " none yet"}`,
 				...roundLines,

@@ -15,6 +15,7 @@ import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord, VerdictRecord } from "../records";
 import { ANSWER_HINT, decideHint, WAIT_LINE } from "./consts";
 import { afterKeep } from "./experiment-confirmation";
+import { drawsOf } from "./experiment-draws";
 import {
 	basisOf,
 	basisWords,
@@ -377,6 +378,9 @@ function filedAnswer(
 			? [WAIT_LINE]
 			: [
 					...(kept?.next ?? []),
+					...(kind === "next" && options.by === undefined && version
+						? drawsOf(context, [version]).map(({ line }) => `${line} --missing`)
+						: []),
 					experiment.ended
 						? `gbench show exp:${experiment.id}`
 						: "gbench show '@exp'",

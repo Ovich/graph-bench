@@ -196,6 +196,8 @@ export interface KeepConfirmation {
 	by: { n: number; found: Finding }[];
 	/** While it waits, about what the new answers cost; absent when they are there. */
 	dollars?: number;
+	/** While it waits, the comparison on new answers that is with its judges. */
+	open?: number;
 }
 
 const ORDINALS = ["", "", "second", "third", "fourth", "fifth"];
@@ -203,7 +205,7 @@ const ORDINALS = ["", "", "second", "third", "fourth", "fifth"];
 /** A keep in a sentence, the same on the page, in the CLI and at the end; `label` is the version as it is said. */
 export function keepWords(
 	label: string,
-	{ state, against, by, dollars }: KeepConfirmation,
+	{ state, against, by, dollars, open }: KeepConfirmation,
 ): string {
 	const start = versionWords(against);
 	const shown = by.findLast(
@@ -222,7 +224,7 @@ export function keepWords(
 	].join("; ");
 	switch (state) {
 		case "waiting":
-			return `${label} is kept for now. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks better. To check: ${dollars ? `new answers from both, about ${dollarsText(dollars)}` : "the new answers of both"}, judged again.`;
+			return `${label} is kept for now. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks better. ${open ? `The check, compare:${open} on new answers, is with its judges.` : `To check: ${dollars ? `new answers from both, about ${dollarsText(dollars)}` : "the new answers of both"}, judged again.`}`;
 		case "confirmed":
 			return by.length === 1
 				? `${label} is kept, and better on new answers too (${on}).`

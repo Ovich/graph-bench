@@ -522,7 +522,9 @@ function judgesAnswer(
 				(path) => `  Read ${path}, whole, and do exactly what it says.`,
 			),
 			"a judge that may not write answers with its lines: hand them over with --picks -",
-			"the line below reads this same comparison, once its judges are done",
+			isLook
+				? "the line below reads this look, once its judge is done"
+				: "the line below reads this same comparison, once its judges are done",
 		].join("\n"),
 		next: [lineOf(context, record)],
 		exit,

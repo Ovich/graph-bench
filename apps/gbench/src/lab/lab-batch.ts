@@ -459,7 +459,18 @@ function rowLines(rows: Row[], stopped: Stop | undefined): string[] {
 /** What the batch may cost, and how many of its labs have no price. */
 function estimateOfAll(context: LabContext, labs: Priced[]) {
 	const prices = labs.map((each) => priceOf(context, each.plan));
-	const unpriced = prices.filter((each) => each === null).length;
+	const unpriced = labs.filter((_, at) => prices[at] === null);
+	// the gate holds the most it can cost; what answers like these did cost is nearer
+	const held = labs.map(({ lab, plan }) =>
+		[plan.name, lab.name]
+			.map((name) => context.records.tries.answeredOf(name))
+			.find(({ count, unpriced }) => count > unpriced),
+	);
+	const known = held.flatMap((each) =>
+		each ? [each.dollars / (each.count - each.unpriced)] : [],
+	);
+	const mean = known.reduce((sum, each) => sum + each, 0) / known.length;
+	const about = labs.reduce((sum, { tries }) => sum + tries * mean, 0);
 	/** With each lab sent `fewer` tries less. */
 	const dollarsWith = (fewer: number): number =>
 		labs.reduce(
@@ -470,7 +481,12 @@ function estimateOfAll(context: LabContext, labs: Priced[]) {
 	return {
 		dollars: dollarsWith(0),
 		dollarsWith,
-		unpriced,
+		unpriced: unpriced.length,
+		words: unpriced[0]
+			? `no price is known for ${modelOf(unpriced[0].plan.written)}: ${gbenchLine("experiment", "--price", `${modelOf(unpriced[0].plan.written)}=<input>/<output>`)}`
+			: known.length
+				? `about ${moneyText(about)} as the answers so far, ${moneyText(dollarsWith(0))} at most`
+				: `${moneyText(dollarsWith(0))} at most`,
 	};
 }
 
@@ -515,7 +531,7 @@ function agreedOrRefused(
 	if (!experiment)
 		return {
 			estimate,
-			words: `outside any experiment and its budget; ${estimate.unpriced ? "no price is known for the model" : `about ${moneyText(estimate.dollars)} by estimate`}`,
+			words: `outside any experiment and its budget; ${estimate.words}`,
 		};
 	const { budget } = experiment.mandate;
 	const left = Experiment.leftOf(
@@ -534,7 +550,7 @@ function agreedOrRefused(
 		return refused(
 			context,
 			"resend",
-			`would spend about ${moneyText(estimate.dollars)} on ${labs.length} labs (${Math.max(...labs.map((each) => each.tries))} tries each); ${moneyText(left)} left of ${moneyText(budget)}: lower --n or agree a larger budget with the human`,
+			`may spend ${moneyText(estimate.dollars)} on ${labs.length} labs (${Math.max(...labs.map((each) => each.tries))} tries each); ${moneyText(left)} left of ${moneyText(budget)}: lower --n or agree a larger budget with the human`,
 			[
 				fits === undefined
 					? "gbench show '@exp'"
@@ -549,7 +565,7 @@ function agreedOrRefused(
 	return {
 		experiment: experiment.id,
 		estimate,
-		words: `under exp:${experiment.id}; about ${moneyText(estimate.dollars)} by estimate, ${moneyText(left)} left of ${moneyText(budget)}`,
+		words: `under exp:${experiment.id}${experiment.state === "proposed" ? ", which waits for the human's yes: before it only the original's free answers go" : ""}; ${estimate.words}, ${moneyText(left)} left of ${moneyText(budget)}`,
 	};
 }
 

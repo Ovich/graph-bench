@@ -231,9 +231,7 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await expect(page.getByTestId("run-details-button")).toContainText(
 			"1 call",
 		);
-		await expect(page.getByTestId("run-details-button")).toContainText(
-			"$0.750",
-		);
+		await expect(page.getByTestId("run-details-button")).toContainText("$0.75");
 		await page.getByTestId("run-details-button").click();
 		await expect(page.getByTestId("summary-strip")).toHaveAttribute(
 			"data-run",

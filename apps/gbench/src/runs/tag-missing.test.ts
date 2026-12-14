@@ -383,7 +383,7 @@ test("a model with no price: nothing goes under a budget until one is given, by 
 	// before any experiment the free tries go, and their cost is not called nothing
 	const free = await bench.resend({ tag: "t", n: "1" });
 	expect(free.text).toContain(
-		"outside any experiment and its budget; no price is known for the model",
+		"outside any experiment and its budget; no price is known for claude-nobody-knows: gbench experiment --price",
 	);
 	expect(free.text).toContain(
 		"spent an unknown sum (3 answers of a model without a price) on this batch",
