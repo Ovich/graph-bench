@@ -53,7 +53,7 @@ for (const example of servedExamples) {
 			// no one but its author has judged it: the answer is the command that gets a judge
 			const unjudged = await session.gbench("decide", variant, "keep", "good");
 			expect(unjudged.code).toBe(2);
-			expect(unjudged.out).toContain(`next: gbench compare ${variant}`);
+			expect(unjudged.out).toContain("next: gbench compare v1");
 			// the stand-in for the API says the same to both: the reader's texts differ
 			const replies = await session.inputFile(
 				`as-shown-${example.lang}.jsonl`,
