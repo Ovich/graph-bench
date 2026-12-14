@@ -465,9 +465,17 @@ test("a call leads from its pair to its version, where it is marked and says whi
 	const pressed = page.locator(".cp-two section").first().locator(".press");
 	const call = await pressed.innerText();
 	expect(call).toMatch(/^call \d+$/);
+	const lab = await page
+		.locator(".cp-pair.open .cp-row small")
+		.first()
+		.innerText();
 	await pressed.click();
 	const marked = page.locator(".reply.named");
 	await expect(marked).toBeInViewport();
+	// its case goes by one name in both
+	await expect(page.locator(".callsec.open .cs-name")).toHaveText(
+		new RegExp(`^${lab.split("_")[0]} ${lab}`, "i"),
+	);
 	await expect(marked).toContainText(call);
 	await expect(marked.getByTestId("read-by")).toContainText("compare:9");
 	// the address is that reply's: a reload opens on it

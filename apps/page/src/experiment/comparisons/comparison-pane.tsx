@@ -27,7 +27,7 @@ import {
 	useComparisonDetail,
 } from "./comparisons-reading";
 import { JudgingWarning } from "./judging-warning";
-import { PairJudgment, PairReplies, RESULTS } from "./pair";
+import { PairCase, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { PairsPage } from "./pairs-page";
 import { SAYS } from "./says";
 import { numberOf, VersionName } from "./version-name";
@@ -336,7 +336,7 @@ function PairSection(props: {
 						{pair.result}
 					</em>
 					<span>
-						{pair.case}
+						<PairCase pair={pair} />
 						{pair.of > 1 && (
 							<small>
 								{" "}

@@ -394,7 +394,7 @@ function CallSection(props: {
 					{open ? "▾" : "▸"}
 				</span>
 				<span className="cs-name">
-					{lane.address ? (
+					{lane.name !== lane.lab ? (
 						<>
 							<span>{lane.name}</span> <small>{lane.lab}</small>
 						</>

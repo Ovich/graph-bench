@@ -7,6 +7,7 @@ import type {
 	PairResult,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
+import { labOfVariant } from "../idea-pane";
 import { CallLine } from "./calls";
 import { nameOf } from "./comparisons-reading";
 import { VersionName } from "./version-name";
@@ -98,6 +99,16 @@ export function PairJudgment(props: {
 				first; {pair.a.words} words against {pair.b.words}
 			</p>
 		</Block>
+	);
+}
+
+/** The case a pair is of, and its lab: both as its version has them. */
+export function PairCase({ pair }: { pair: ComparedPair }) {
+	const lab = labOfVariant(/^v:([^/]+)/.exec(pair.a.address)?.[1] ?? "");
+	return (
+		<>
+			{pair.case} {lab !== pair.case && <small>{lab}</small>}
+		</>
 	);
 }
 

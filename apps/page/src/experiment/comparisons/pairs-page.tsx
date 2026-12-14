@@ -13,7 +13,7 @@ import { sawPair } from "./blind-judging";
 import { CaseAsked } from "./case-asked";
 import { A_PAIR, VerdictWord } from "./comparison-words";
 import { JudgingWarning } from "./judging-warning";
-import { PairJudgment, PairReplies, RESULTS } from "./pair";
+import { PairCase, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { VersionName } from "./version-name";
 import { Picks } from "./what-it-found";
 
@@ -202,7 +202,9 @@ function PairRead(props: {
 	useEffect(() => reading.current?.focus(), []);
 	return (
 		<main ref={reading} tabIndex={-1}>
-			<small>{pair.case}</small>
+			<small>
+				<PairCase pair={pair} />
+			</small>
 			<CaseAsked facts={props.detail.facts[pair.case]} />
 			<PairJudgment {...props} />
 			<PairReplies {...props} />

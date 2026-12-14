@@ -27,6 +27,7 @@ export interface CallLane {
 	variant: string;
 	/** `<graph>/<run>/<0164>`, absent for a lab written by hand. */
 	address?: string;
+	/** Its case, as its pairs say it, else the recorded call, else its lab. */
 	name: string;
 	own: ExperimentRound[];
 	original: ExperimentRound[];
@@ -269,7 +270,9 @@ export function experimentRowsOf(
 			lab,
 			variant,
 			address: call?.call,
-			name: call?.n ? `${call.node} ${String(call.n).padStart(4, "0")}` : lab,
+			name:
+				call?.case ??
+				(call?.n ? `${call.node} ${String(call.n).padStart(4, "0")}` : lab),
 			own: rounds,
 			original,
 			at: startedAt(rounds),
