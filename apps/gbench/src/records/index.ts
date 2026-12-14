@@ -49,6 +49,7 @@ export type {
 export type {
 	ComparisonRecord,
 	ComparisonSetup,
+	HumanPicks,
 	PairRecord,
 	PairSide,
 } from "./comparisons-records";

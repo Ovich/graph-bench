@@ -4,6 +4,12 @@
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail } from "./compare-reads";
 import { linesOf, shownComparison } from "./compare-show";
+import {
+	blindActed,
+	blindJudging,
+	withoutJudged,
+	withoutWords,
+} from "./human-judging";
 
 export { compareVerb } from "./compare-verb";
 
@@ -14,4 +20,9 @@ export const Compare = {
 	/** `show compare:<n>[/<pair>]`, and the versions' lines of `show exp:<n>`. */
 	show: shownComparison,
 	lines: linesOf,
+	/** The human as a judge: what they judge now, one act of theirs, and what no page is told meanwhile. */
+	judging: blindJudging,
+	judge: blindActed,
+	hidden: withoutJudged,
+	hiddenRow: withoutWords,
 };

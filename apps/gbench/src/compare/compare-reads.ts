@@ -18,6 +18,7 @@ import { Lab } from "../lab";
 import type { ComparisonRecord, PairRecord } from "../records";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf } from "./compare-pairs";
+import { humanJudgingOf, sidePicked, translationsOf } from "./human-judging";
 
 const wordsIn = (text: string): number =>
 	text.split(/\s+/).filter(Boolean).length;
@@ -73,6 +74,7 @@ function readComparison(
 	const isDone = (file: number) =>
 		pairs.every((pair) => pair.file !== file || isPicked(pair));
 	const numbers = record.ended ? numbersIn(record, pairs) : undefined;
+	const human = humanJudgingOf(record, pairs);
 	const held = context.records.comparisons.of(record.experiment);
 	const isOfBoth = ({ a, b }: ComparisonRecord) =>
 		(a === record.a && b === record.b) || (a === record.b && b === record.a);
@@ -115,6 +117,7 @@ function readComparison(
 		...(setup.replies ? { replies: setup.replies } : {}),
 		failed: setup.failed,
 		messagesLeftOut: setup.messagesLeftOut,
+		...(human ? { human } : {}),
 		...(numbers ? { numbers } : {}),
 		...(itself ? { againstItself: { n: same.id, ...itself } } : {}),
 	};
@@ -136,6 +139,27 @@ export const namesOf = (
 	);
 };
 
+const RESULTS = { a: "won", b: "lost", tie: "tied" } as const;
+
+/** By address, a version's answers numbered in the order they were sent, over all its cases: "v9 call 4". */
+function callsOf(
+	context: ExperimentContext,
+	{ experiment, ...record }: ComparisonRecord,
+	side: Side,
+): ReadonlyMap<string, { call: number; sentAt: string }> {
+	const held = context.records.experiments.get(experiment);
+	const version = held && Experiment.versions(context, held).get(record[side]);
+	const names = version?.variants.map(({ name }) => name) ?? [];
+	return new Map(
+		context.records.tries
+			.sentOf(names)
+			.map((each, at) => [
+				addressOf(each),
+				{ call: at + 1, sentAt: new Date(each.sentMs).toISOString() },
+			]),
+	);
+}
+
 /** `GET /api/comparisons/:n`: the pairs and the facts only once it is finished, for a pair names its sides. */
 export function comparisonDetail(
 	context: ExperimentContext,
@@ -145,6 +169,15 @@ export function comparisonDetail(
 	if (!record) return undefined;
 	const pairs = record.ended ? context.records.comparisons.pairsOf(n) : [];
 	const byCase = Map.groupBy(pairs, (pair) => pair.case);
+	const sent = {
+		a: callsOf(context, record, "a"),
+		b: callsOf(context, record, "b"),
+	};
+	const readBy = context.records.comparisons.readBy();
+	const { human } = record.setup;
+	const theirs = new Map(
+		human?.finishedAt ? human.pairs.map((pair) => [pair.n, pair]) : [],
+	);
 	const replyOf = (pair: PairRecord, side: Side): ComparedReply => {
 		const { variant, n: number, text } = pair[side];
 		const held = record.setup.replies
@@ -153,9 +186,14 @@ export function comparisonDetail(
 					.find((each) => each.kind === "try" && each.n === number)
 			: undefined;
 		const grades = pair.grades?.[side];
+		const address = addressOf(pair[side]);
+		const translation = translationsOf(record.setup, pair)[side];
 		return {
-			address: addressOf(pair[side]),
+			address,
+			...(sent[side].get(address) ?? { call: number, sentAt: record.at }),
+			...(readBy.get(address)?.some((id) => id < n) ? { reused: true } : {}),
 			text,
+			...(translation ? { translation } : {}),
 			...(held ? { raw: Lab.replyText(held) } : {}),
 			words: wordsIn(text),
 			...(grades
@@ -172,17 +210,24 @@ export function comparisonDetail(
 		},
 		pairs: pairs.map((pair): ComparedPair => {
 			const held = byCase.get(pair.case) ?? [];
+			const pick = theirs.get(pair.n);
+			const picked = pick && sidePicked(pick);
 			return {
 				n: pair.n,
 				case: pair.case,
 				nth: held.indexOf(pair) + 1,
 				of: held.length,
-				result:
-					pair.better === undefined
-						? "no pick"
-						: ({ a: "won", b: "lost", tie: "tied" } as const)[pair.better],
+				result: pair.better ? RESULTS[pair.better] : "no pick",
 				first: pair.first,
 				...(pair.why ? { why: pair.why } : {}),
+				...(picked
+					? {
+							human: {
+								result: RESULTS[picked],
+								...(pick.why ? { why: pick.why } : {}),
+							},
+						}
+					: {}),
 				a: replyOf(pair, "a"),
 				b: replyOf(pair, "b"),
 			};

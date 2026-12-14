@@ -1,0 +1,202 @@
+// The human as a judge, through the page's routes: what they are shown names no side, and while they judge no route says
+// what the judges found.
+import { afterEach, expect, test } from "bun:test";
+import type {
+	BlindAct,
+	BlindJudging,
+	ComparisonDetail,
+	ExperimentComparisons,
+	ExperimentDetail,
+	ExperimentList,
+	LabDetail,
+} from "@graph-bench/contracts";
+import {
+	activityResponse,
+	comparisonResponse,
+	comparisonsResponse,
+	experimentResponse,
+	experimentsResponse,
+	judgedResponse,
+	judgingResponse,
+	labResponse,
+} from "../instance/read-api";
+import { comparedBench, holds, judged } from "./compare-bench";
+import type { TagBench } from "./tag-unit-bench";
+
+const benches: TagBench[] = [];
+afterEach(() => {
+	for (const bench of benches.splice(0)) bench.end();
+});
+
+/** v1 "shorter" beats the original and is kept on compare:1; 14 cases. */
+async function made(cases = 14) {
+	const { bench, send } = await comparedBench(cases);
+	benches.push(bench);
+	await send("shorter");
+	judged(await bench.compare(["v1"]), holds("shorter"));
+	await bench.compare(["v1"]);
+	await bench.decide(["v1", "keep", "reads better"]);
+	const context = bench.context as never;
+	const { records } = bench.context;
+	const told = async <Told>(answer: Response | Promise<Response>) =>
+		(await (await answer).json()) as Told;
+	return {
+		bench,
+		send,
+		now: async () => judgingResponse(context, "1"),
+		act: async <Told = { left: number }>(act: BlindAct) => {
+			const answer = await judgedResponse(
+				context,
+				"1",
+				new Request("http://x", { method: "POST", body: JSON.stringify(act) }),
+			);
+			return { status: answer.status, told: (await answer.json()) as Told };
+		},
+		all: () =>
+			told<ExperimentComparisons>(comparisonsResponse(context, "exp:1")),
+		one: () => told<ComparisonDetail>(comparisonResponse(context, "1")),
+		experiment: () =>
+			told<ExperimentDetail>(experimentResponse(context, "exp:1")),
+		experiments: () => told<ExperimentList>(experimentsResponse(context)),
+		activity: () =>
+			told<{ text: string; command?: string }[]>(
+				activityResponse(context, new URL("http://x/?since=0")),
+			),
+		lab: (name: string) => told<LabDetail>(labResponse(records, name)),
+		records,
+	};
+}
+
+test("12 pairs, one a case, none they opened; the same again when taken up later, each pick changed until the end", async () => {
+	const { act, now, records } = await made();
+	expect((await now()).status).toBe(404);
+	const opened = records.comparisons
+		.pairsOf(1)
+		.filter((pair) => pair.case === "c0x")
+		.map((pair) => pair.n);
+	const { told } = await act<BlindJudging>({ act: "start", opened });
+	expect([told.pairs.length, told.left]).toEqual([12, 12]);
+	const asked = records.comparisons.get(1)?.setup.human?.pairs ?? [];
+	const cases = asked.map(
+		({ n }) =>
+			records.comparisons.pairsOf(1).find((pair) => pair.n === n)?.case,
+	);
+	expect(new Set(cases).size).toBe(12);
+	expect(cases).not.toContain("c0x");
+	// nothing tells a side, a version, a try or a length: the words, the facts, an id of its own
+	for (const pair of told.pairs) {
+		expect(Object.keys(pair).sort()).toEqual(["facts", "id", "replies"]);
+		expect(pair.replies.map((reply) => Object.keys(reply))).toEqual([
+			["text"],
+			["text"],
+		]);
+	}
+	expect(JSON.stringify(told)).not.toMatch(/v1|v:c|"why:|compare:|"n":/);
+	const [first, second] = told.pairs;
+	const pick = (id = "", better: "1" | "2" | "tie" = "1", why?: string) =>
+		act({ act: "pick", id, better, ...(why ? { why } : {}) });
+	expect((await pick(first?.id, "1", "clearer")).told).toEqual({ left: 11 });
+	expect((await pick(first?.id, "2")).told).toEqual({ left: 11 });
+	expect((await pick(second?.id, "tie")).told).toEqual({ left: 10 });
+	expect((await pick("no-such")).status).toBe(409);
+	expect((await act({ act: "finish" })).status).toBe(409);
+	// taken up again
+	const again = (await act<BlindJudging>({ act: "start", opened: [] })).told;
+	expect(again.pairs.map(({ id }) => id)).toEqual(
+		told.pairs.map(({ id }) => id),
+	);
+	expect(again.pairs[0]).toMatchObject({ better: "2" });
+	expect(again.pairs[0]).not.toHaveProperty("why");
+	expect(((await (await now()).json()) as BlindJudging).left).toBe(10);
+});
+
+test("from the first pick to the end no route says what the judges found; giving up shows all again", async () => {
+	const { act, all, one, experiment, experiments, activity, bench, lab } =
+		await made();
+	const found = async () =>
+		JSON.stringify([
+			await all(),
+			await one(),
+			await experiment(),
+			await experiments(),
+			await activity(),
+			(await lab("c0x")).rounds,
+		]);
+	const SAYS =
+		/"verdict":"(better|worse|not certain)"|"found":"|"grades":|"share"|reads better|confirmation|"choseBy"|"won"|"lost"/;
+	const before = await found();
+	expect(before).toMatch(SAYS);
+	const stamp = (await experiment()).comparisonsAt;
+	const { told } = await act<BlindJudging>({ act: "start", opened: [] });
+	// another comparison and a show of this one, while it goes on
+	const id = told.pairs[0]?.id ?? "";
+	await act({ act: "pick", id, better: "1" });
+	expect((await experiment()).comparisonsAt).not.toBe(stamp);
+	await bench.show("compare:1");
+	expect(await found()).not.toMatch(SAYS);
+	expect((await all()).comparisons[0]).toMatchObject({
+		n: 1,
+		human: { judged: { count: 1, of: 12 } },
+	});
+	expect((await one()).pairs).toEqual([]);
+	// the agent is told as ever
+	expect((await bench.show("compare:1")).text).toContain("better");
+	await act({ act: "giveUp" });
+	const after = await all();
+	expect(after.comparisons[0]).not.toHaveProperty("human");
+	expect(await found()).toMatch(SAYS);
+	expect(after.comparisons[0]?.numbers?.verdict).toBe("better");
+});
+
+test("finished, their picks stand beside the judges' and in none of their numbers", async () => {
+	const { act, all, one, records } = await made();
+	const before = (await all()).comparisons[0]?.numbers;
+	const { told } = await act<BlindJudging>({ act: "start", opened: [] });
+	for (const [at, pair] of told.pairs.entries()) {
+		const isFirst = pair.replies[0].text.includes("shorter");
+		// eight as the judges, three against, one no difference
+		const better = at === 11 ? "tie" : isFirst === at < 8 ? "1" : "2";
+		await act({ act: "pick", id: pair.id, better, why: at ? "" : "shorter" });
+	}
+	expect((await act({ act: "finish" })).told).toEqual({ left: 0 });
+	const [comparison] = (await all()).comparisons;
+	expect(comparison?.human).toMatchObject({
+		judged: { count: 12, of: 12 },
+		found: { a: 8, b: 3, ties: 1, asJudges: { count: 8, of: 12 } },
+	});
+	expect(comparison?.numbers).toEqual(before);
+	const theirs = (await one()).pairs.flatMap(({ human }) => human ?? []);
+	expect(theirs).toHaveLength(12);
+	expect(theirs.filter(({ why }) => why)).toEqual([
+		{ result: "won", why: "shorter" },
+	]);
+	expect((await act({ act: "giveUp" })).status).toBe(409);
+	expect(records.comparisons.judgedNow()).toEqual([]);
+});
+
+test("each reply: its number in the version by order of sending, when, and whether one before had read it; a try names its readers", async () => {
+	const { one, bench, lab } = await made(6);
+	const detail = await one();
+	const calls = detail.pairs.map(({ a }) => a.call);
+	expect([...calls].sort((x, y) => x - y)).toEqual(
+		Array.from({ length: 18 }, (_, at) => at + 1),
+	);
+	const bySending = [...detail.pairs].sort((x, y) => x.a.call - y.a.call);
+	const times = bySending.map(({ a }) => Date.parse(a.sentAt));
+	expect(times).toEqual([...times].sort((x, y) => x - y));
+	expect(detail.pairs.some(({ a, b }) => a.reused || b.reused)).toBe(false);
+	// a resend goes on counting
+	await bench.resend({ tag: "t", n: "1" });
+	judged(await bench.compare(["v1", "v1"]), () => "tie");
+	await bench.compare(["v1", "v1"]);
+	const again = (await comparisonResponse(
+		bench.context as never,
+		"2",
+	).json()) as ComparisonDetail;
+	for (const { a, b } of again.pairs)
+		for (const reply of [a, b]) expect(!!reply.reused).toBe(reply.call <= 18);
+	const [tried] = (await lab("c0x")).rounds
+		.filter(({ variant }) => variant === "c0x-2")
+		.flatMap(({ tries }) => tries);
+	expect(tried?.readBy).toEqual([1, 2]);
+});

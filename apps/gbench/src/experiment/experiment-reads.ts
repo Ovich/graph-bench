@@ -440,7 +440,9 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
-		...(waits.length || isKeepInDoubt(context, experiment)
+		...(waits.length ||
+		(isKeepInDoubt(context, experiment) &&
+			!context.records.comparisons.judgedNow().length)
 			? { waitsForHuman: waits.includes("ask") ? "question" : "decision" }
 			: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],
@@ -659,7 +661,13 @@ function detailOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): ExperimentDetail {
-	const verdicts = currentVerdicts(context.records.verdicts.of(experiment.id));
+	// what the human judges now is in no answer of the page: a decision that stands on it would tell
+	const judged = context.records.comparisons.judgedNow();
+	const verdicts = currentVerdicts(
+		context.records.verdicts
+			.of(experiment.id)
+			.filter(({ comparison }) => !judged.includes(comparison ?? 0)),
+	);
 	const events = context.records.experimentEvents.of(experiment.id);
 	const pauses = events.filter(
 		(event) => event.kind === "paused" || event.kind === "continued",
@@ -711,6 +719,15 @@ function stampOf(
 		open.length,
 		open.filter((pair) => pair.better).length,
 		filed.length,
+		...held.flatMap(({ setup: { human } }) =>
+			human
+				? [
+						human.finishedAt
+							? "f"
+							: human.pairs.filter((pair) => pair.better).length,
+					]
+				: [],
+		),
 		filed.filter((each) => each.state === "held").length,
 		events,
 		versions,

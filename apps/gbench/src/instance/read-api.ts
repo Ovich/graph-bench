@@ -1,6 +1,7 @@
 // The page's read API (see-graph#D25), behind the page session: state, runs, activity and the live feed.
 import type {
 	AgentServerState,
+	BlindAct,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
@@ -447,14 +448,42 @@ export const comparisonsResponse = (
 	id: string,
 ): Response => {
 	const held = context.records.experiments.get(Number(id.replace("exp:", "")));
-	return found(held && Compare.in(context, held), `no experiment ${id}`);
+	return found(
+		held && Compare.hidden(context, Compare.in(context, held)),
+		`no experiment ${id}`,
+	);
 };
 
 /** `GET /api/comparisons/:n`: one comparison, with its pairs once it is finished. */
 export const comparisonResponse = (
 	context: ExperimentContext,
 	n: string,
-): Response => found(Compare.detail(context, Number(n)), `no compare:${n}`);
+): Response =>
+	found(
+		Compare.hidden(context, Compare.detail(context, Number(n))),
+		`no compare:${n}`,
+	);
+
+/** `GET /api/comparisons/:n/picks`: the pairs the human judges now, nothing in them naming a side. */
+export const judgingResponse = (
+	context: ExperimentContext,
+	n: string,
+): Response =>
+	found(
+		Compare.judging(context, Number(n)),
+		`compare:${n} is not being judged`,
+	);
+
+/** `POST /api/comparisons/:n/picks`: one act of theirs, kept at once. */
+export async function judgedResponse(
+	context: ExperimentContext,
+	n: string,
+	request: Request,
+): Promise<Response> {
+	const act = (await request.json().catch(() => ({}))) as BlindAct;
+	const answer = Compare.judge(context, Number(n), act);
+	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
+}
 
 /** `GET /api/experiments/:id/found?words=`: the variants with a reply that holds the words. */
 export const experimentFoundResponse = (
@@ -499,9 +528,12 @@ export function activityResponse(
 		context.records.activity
 			.since(Number.isFinite(since) ? since : 0, ACTIVITY_PAGE_MAX)
 			.map((row) =>
-				openExperiment && row.lab !== undefined && !row.experiment
-					? { ...row, openExperiment }
-					: row,
+				Compare.hiddenRow(
+					context,
+					openExperiment && row.lab !== undefined && !row.experiment
+						? { ...row, openExperiment }
+						: row,
+				),
 			),
 	);
 }
