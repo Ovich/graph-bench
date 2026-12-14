@@ -15,7 +15,9 @@ import { useReadJson } from "../../lib/use-read-json";
 import type { IdeaRow } from "../idea-rows";
 
 export const nameOf = (held: ExperimentComparisons, key: VersionKey): string =>
-	held.versions.find((version) => version.key === key)?.name ?? key;
+	held.versions.find((version) => version.key === key)?.name ??
+	// one that was never sent under the experiment is no version of it
+	(key === ORIGINAL ? "the original" : key);
 
 /** The version a row of tries is; the original's by its key, the others by the variant they were sent as. */
 export const versionOfRow = (held: ExperimentComparisons, row: IdeaRow) =>
@@ -99,7 +101,7 @@ export function judgedByOf(
 			return comparison ? judgesOf(comparison) : `compare:${judged.n}`;
 		}
 		case "script":
-			return `a script's count of ${judged.check}`;
+			return `a script's count: ${judged.check} ${judged.count} of ${judged.of}`;
 		case "peer":
 			return `${judged.by}'s verdict`;
 		case "person":
@@ -120,6 +122,15 @@ export function judgedByKeyOf(held: ExperimentComparisons, key: VersionKey) {
 	const version = held.versions.find((each) => each.key === key);
 	return version && judgedByOf(held, version);
 }
+/** How many of its answers a judge has read, while that is some and not all. */
+export const answersJudgedOf = ({
+	answers,
+	answersJudged,
+}: ExperimentVersion) =>
+	answersJudged > 0 && answersJudged < answers
+		? `${answersJudged} of ${countOf(answers, "answer")} judged`
+		: undefined;
+
 /** The versions of which no judge but their author is on record. */
 export const withNoOtherJudge = (held: ExperimentComparisons): number =>
 	held.versions.filter(

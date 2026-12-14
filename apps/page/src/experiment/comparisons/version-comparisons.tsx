@@ -5,6 +5,7 @@ import { Moment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Decided, Found } from "./comparison-words";
 import {
+	answersJudgedOf,
 	decisionOf,
 	judgedByOf,
 	nameOf,
@@ -49,6 +50,7 @@ export function VersionComparisons(props: {
 			<p>
 				{countOf(version.answers, "answer")}, judged by:{" "}
 				<b>{judgedByOf(held, version)}</b>
+				{answersJudgedOf(version) && `, ${answersJudgedOf(version)}`}
 			</p>
 			{decision && (
 				<div className="cp-decision">

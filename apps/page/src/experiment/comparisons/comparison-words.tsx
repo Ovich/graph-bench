@@ -169,7 +169,7 @@ function basisWordsOf({ basis }: VersionDecision): string {
 		case "comparison":
 			return basis.look ? ", on the look" : ", on the comparison";
 		case "script":
-			return `, on a script's count of ${basis.check}`;
+			return `, on a script's count: ${basis.check} ${basis.count} of ${basis.of}`;
 		case "peer":
 			return `, on ${basis.by}'s verdict`;
 		case "no answer":

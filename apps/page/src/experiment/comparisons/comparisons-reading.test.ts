@@ -6,6 +6,7 @@ import type {
 	VersionDecision,
 } from "@graph-bench/contracts";
 import {
+	answersJudgedOf,
 	isKeptUncertain,
 	judgedByOf,
 	rowsOf,
@@ -25,6 +26,7 @@ const version = (
 	at: "2026-12-14T08:00:00.000Z",
 	cases: 21,
 	answers: 63,
+	answersJudged: 63,
 	checks: [],
 	opinions: [],
 	...more,
@@ -105,7 +107,10 @@ test("a keep on a comparison that was not certain is said so; one that still wai
 	expect(
 		isKeptUncertain(
 			all,
-			decision({ kind: "keep", basis: { on: "script", check: "dates" } }),
+			decision({
+				kind: "keep",
+				basis: { on: "script", check: "dates", count: 61, of: 63 },
+			}),
 		),
 	).toBe(false);
 });
@@ -139,6 +144,14 @@ test("who judged a version: its judges, a judge at work, nobody yet; before the 
 		"marked by j, not through a blind file",
 	);
 	expect(withNoOtherJudge(old)).toBe(1);
+});
+
+test("how many answers a judge has read is said while it is some and not all", () => {
+	expect(
+		[0, 21, 63].map((answersJudged) =>
+			answersJudgedOf(version("shorter", { answersJudged })),
+		),
+	).toEqual([undefined, "21 of 63 answers judged", undefined]);
 });
 
 test("grade points carry their sign, and none when there is nothing", () => {

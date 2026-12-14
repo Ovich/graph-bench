@@ -7,7 +7,11 @@ import { SentAt } from "../idea-parts";
 import { type IdeaRow, newestRoundOf, type RepliesFirst } from "../idea-rows";
 import { CheckFigures } from "../marks";
 import { Apart } from "./comparison-words";
-import { judgedByOf, versionOfRow } from "./comparisons-reading";
+import {
+	answersJudgedOf,
+	judgedByOf,
+	versionOfRow,
+} from "./comparisons-reading";
 
 export function VersionsList(props: {
 	held?: ExperimentComparisons;
@@ -56,6 +60,12 @@ export function VersionsList(props: {
 						</span>
 						<span className="cp-judged">
 							{held && version && judgedByOf(held, version)}
+							{version && answersJudgedOf(version) && (
+								<>
+									<br />
+									{answersJudgedOf(version)}
+								</>
+							)}
 						</span>
 						<span className="cp-counts">
 							{props.checks.map((check) =>
