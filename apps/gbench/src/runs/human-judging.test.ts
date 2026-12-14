@@ -93,10 +93,24 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 	}
 	expect(JSON.stringify(told)).not.toMatch(/v1|v:c|"why:|compare:|"n":/);
 	const [first, second] = told.pairs;
-	const pick = (id = "", better: "1" | "2" | "tie" = "1", why?: string) =>
-		act({ act: "pick", id, better, ...(why ? { why } : {}) });
+	type Better = "1" | "2" | "tie";
+	const pick = (id = "", better: Better = "1", why?: string, was?: Better) =>
+		act<{ left: number; now?: BlindJudging }>({
+			act: "pick",
+			id,
+			better,
+			...(why ? { why } : {}),
+			...(was ? { was } : {}),
+		});
 	expect((await pick(first?.id, "1", "clearer")).told).toEqual({ left: 11 });
-	expect((await pick(first?.id, "2")).told).toEqual({ left: 11 });
+	// another tab, which has not seen that pick: refused with how it stands
+	const late = await pick(first?.id, "tie");
+	expect(late.status).toBe(409);
+	expect(late.told.now?.pairs[0]).toMatchObject({
+		better: "1",
+		why: "clearer",
+	});
+	expect((await pick(first?.id, "2", "", "1")).told).toEqual({ left: 11 });
 	expect((await pick(second?.id, "tie")).told).toEqual({ left: 10 });
 	expect((await pick("no-such")).status).toBe(409);
 	expect((await act({ act: "finish" })).status).toBe(409);
@@ -110,9 +124,18 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 	expect(((await (await now()).json()) as BlindJudging).left).toBe(10);
 });
 
-test("from the first pick to the end no route says what the judges found; giving up shows all again", async () => {
-	const { act, all, one, experiment, experiments, activity, bench, lab } =
-		await made();
+test("from the draw to the end no route says what the judges found; giving up shows all again, and those pairs never come back", async () => {
+	const {
+		act,
+		all,
+		one,
+		experiment,
+		experiments,
+		activity,
+		bench,
+		lab,
+		records,
+	} = await made();
 	const found = async () =>
 		JSON.stringify([
 			await all(),
@@ -128,7 +151,8 @@ test("from the first pick to the end no route says what the judges found; giving
 	expect(before).toMatch(SAYS);
 	const stamp = (await experiment()).comparisonsAt;
 	const { told } = await act<BlindJudging>({ act: "start", opened: [] });
-	// another comparison and a show of this one, while it goes on
+	// drawn, and nothing picked yet
+	expect(await found()).not.toMatch(SAYS);
 	const id = told.pairs[0]?.id ?? "";
 	await act({ act: "pick", id, better: "1" });
 	expect((await experiment()).comparisonsAt).not.toBe(stamp);
@@ -146,6 +170,19 @@ test("from the first pick to the end no route says what the judges found; giving
 	expect(after.comparisons[0]).not.toHaveProperty("human");
 	expect(await found()).toMatch(SAYS);
 	expect(after.comparisons[0]?.numbers?.verdict).toBe("better");
+	const drawnNow = () =>
+		records.comparisons.get(1)?.setup.human?.pairs.map((pair) => pair.n) ?? [];
+	const seen = new Set<number>();
+	for (const _ of [1, 2]) {
+		await act({ act: "start", opened: [] });
+		for (const n of drawnNow()) {
+			expect(seen.has(n)).toBe(false);
+			seen.add(n);
+		}
+		// without a single pick too
+		await act({ act: "giveUp" });
+		expect(await found()).toMatch(SAYS);
+	}
 });
 
 test("finished, their picks stand beside the judges' and in none of their numbers", async () => {
@@ -239,6 +276,13 @@ test("a keep may rest on their picks, when they chose it; the CLI says them besi
 		"rests on the human's own picks of compare:1, 8 for it and 0 against",
 	);
 	const shown = (await bench.show("compare:1/1")).text;
+	const theirs = pairs.length;
+	const said1 = await Promise.all(
+		Array.from({ length: 24 }, (_, at) => bench.show(`compare:1/${at + 1}`)),
+	);
+	expect(
+		said1.filter(({ text }) => text.includes("the human: won, shorter")),
+	).toHaveLength(theirs);
 	expect(shown).toMatch(/v1 "shorter" call \d+ {2}v:c\dx-2\/t:\d/);
 });
 

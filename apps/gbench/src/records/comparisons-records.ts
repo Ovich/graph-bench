@@ -43,6 +43,8 @@ export interface ComparisonSetup
 	/** By a reply's address, its translation for the human. */
 	translations?: Record<string, string>;
 	human?: HumanPicks;
+	/** Pairs the human gave up on: seen since with what the judges found, they are never asked again. */
+	humanSaw?: number[];
 }
 
 /** What the human judges of a comparison, in the order it is shown to them. */
@@ -143,21 +145,15 @@ export const comparisonReadsOf = (database: Database) => ({
 				)
 				.all(id)
 				.map(({ pair }) => JSON.parse(pair) as PairRecord),
-		/** Those the human judges now, from their first pick until they finish or give up: no page names what they found. */
+		/** Those the human judges now, from the draw until they finish or give up: no page names what they found. */
 		judgedNow: (): readonly number[] =>
 			keptUntilWrite(database, "judged now", () =>
 				database
-					.query<Row, []>(
-						"SELECT * FROM comparisons WHERE json_extract(setup, '$.human') IS NOT NULL",
+					.query<{ id: number }, []>(
+						"SELECT id FROM comparisons WHERE json_extract(setup, '$.human') IS NOT NULL AND json_extract(setup, '$.human.finishedAt') IS NULL",
 					)
 					.all()
-					.flatMap((row) => {
-						const { human } = comparisonOf(row).setup;
-						return !human?.finishedAt &&
-							human?.pairs.some((pair) => pair.better)
-							? [row.id]
-							: [];
-					}),
+					.map(({ id }) => id),
 			),
 		/** By a try's address, the comparisons that read its reply, oldest first. */
 		readBy: (): ReadonlyMap<string, number[]> =>
