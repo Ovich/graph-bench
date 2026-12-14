@@ -47,7 +47,7 @@ for (const example of servedExamples) {
 				},
 			);
 			changeSystemFile(folder, "Be terse; keep every fact.");
-			expect((await session.gbench("resend", name, "--n", "1")).code).toBe(0);
+			expect((await session.gbench("resend", name, "--n", "2")).code).toBe(0);
 			const variant = `v:${name}-2`;
 
 			// no one but its author has judged it: the answer is the command that gets a judge
@@ -63,7 +63,12 @@ for (const example of servedExamples) {
 				JSON.stringify({ reply, text });
 			await Bun.write(
 				replies,
-				`${line(`${variant}/t:1`, "Four facts.")}\n${line(`v:${name}/t:1`, "Four facts, and more.")}`,
+				[1, 2]
+					.flatMap((n) => [
+						line(`${variant}/t:${n}`, "Four facts."),
+						line(`v:${name}/t:${n}`, "Four facts, and more."),
+					])
+					.join("\n"),
 			);
 			const asked = await session.gbench(
 				"compare",
@@ -72,21 +77,24 @@ for (const example of servedExamples) {
 				replies,
 			);
 			expect(asked.code).toBe(0);
-			const file = /Read (.*judge-1\.txt), whole/.exec(asked.out)?.[1] ?? "";
+			const files = [...asked.out.matchAll(/Read (.*judge-\d\.txt), whole/g)];
+			expect(files).toHaveLength(2);
 			expect((await session.gbench("compare", variant)).code).toBe(3);
-			// a stand-in for the judge: it reads its file and writes its pick where it says
-			const told = await Bun.file(file).text();
+			// stand-ins for the judges: each reads its file and writes its pick where it says
 			const grades = (grade: number) => ({ facts: grade, terse: grade });
-			await Bun.write(
-				/and nothing else, to\n(.*)\n/.exec(told)?.[1] ?? "",
-				JSON.stringify({
-					pair: /^p-\w+$/m.exec(told)?.[0],
-					grades_1: grades(8),
-					grades_2: grades(6),
-					better: "1",
-					why: "1 says it in fewer words",
-				}),
-			);
+			for (const [, file = ""] of files) {
+				const told = await Bun.file(file).text();
+				await Bun.write(
+					/and nothing else, to\n(.*)\n/.exec(told)?.[1] ?? "",
+					JSON.stringify({
+						pair: /^p-\w+$/m.exec(told)?.[0],
+						grades_1: grades(8),
+						grades_2: grades(6),
+						better: "1",
+						why: "1 says it in fewer words",
+					}),
+				);
+			}
 			const compared = await session.gbench("compare", variant);
 			expect(compared.code).toBe(0);
 			expect(compared.out).toContain(": not certain");

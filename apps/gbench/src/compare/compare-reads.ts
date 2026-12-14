@@ -5,6 +5,7 @@ import type {
 	ComparedReply,
 	Comparison,
 	ComparisonDetail,
+	ComparisonNumbers,
 	Side,
 	VersionKey,
 } from "@graph-bench/contracts";
@@ -43,6 +44,25 @@ export const comparisonOf = (
 		readComparison(context, record),
 	);
 
+/** What its pairs come to: a read works it out, and the word of it is kept as it ends. */
+export const numbersIn = (
+	{ setup }: Pick<ComparisonRecord, "setup">,
+	pairs: readonly PairRecord[],
+): ComparisonNumbers | undefined =>
+	numbersOf(
+		pairs.map((pair) => ({
+			...pair,
+			words: { a: wordsIn(pair.a.text), b: wordsIn(pair.b.text) },
+			answers: `${addressOf(pair.a)} ${addressOf(pair.b)}`,
+			isEqual: pair.a.text.trim() === pair.b.text.trim(),
+		})),
+		{
+			kind: setup.kind,
+			criteria: setup.criteria.map(({ name }) => name),
+			isShort: setup.isShort,
+		},
+	);
+
 function readComparison(
 	context: ExperimentContext,
 	record: ComparisonRecord,
@@ -51,26 +71,23 @@ function readComparison(
 	const pairs = context.records.comparisons.pairsOf(record.id);
 	const isDone = (file: number) =>
 		pairs.every((pair) => pair.file !== file || isPicked(pair));
-	const numbers = record.ended
-		? numbersOf(
-				pairs.map((pair) => ({
-					...pair,
-					words: { a: wordsIn(pair.a.text), b: wordsIn(pair.b.text) },
-					answers: `${addressOf(pair.a)} ${addressOf(pair.b)}`,
-				})),
-				{
-					kind: setup.kind,
-					criteria: setup.criteria.map(({ name }) => name),
-					isShort: setup.isShort,
-				},
-			)
-		: undefined;
+	const numbers = record.ended ? numbersIn(record, pairs) : undefined;
+	const held = context.records.comparisons.of(record.experiment);
+	const isOfBoth = ({ a, b }: ComparisonRecord) =>
+		(a === record.a && b === record.b) || (a === record.b && b === record.a);
+	const earlier = held.flatMap((each) => {
+		const found = Experiment.findingOn(each, record.a);
+		return each.id < record.id &&
+			setup.kind !== "same" &&
+			found &&
+			isOfBoth(each)
+			? [{ n: each.id, found }]
+			: [];
+	});
 	const same =
 		setup.kind === "same"
 			? undefined
-			: context.records.comparisons
-					.of(record.experiment)
-					.findLast((each) => each.setup.kind === "same" && each.ended);
+			: held.findLast((each) => each.setup.kind === "same" && each.ended);
 	const itself = same && comparisonOf(context, same).numbers?.ordersAgree;
 	return {
 		n: record.id,
@@ -81,6 +98,8 @@ function readComparison(
 		...(setup.fresh ? { fresh: true } : {}),
 		...(setup.choseBy ? { choseBy: setup.choseBy } : {}),
 		...(setup.fromStart ? { fromStart: true } : {}),
+		...(earlier.length ? { earlier } : {}),
+		casesShared: setup.casesShared,
 		rubric: 1,
 		judges: {
 			count: setup.files.filter((_, at) => record.ended || isDone(at + 1))

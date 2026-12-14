@@ -28,8 +28,10 @@ export interface Interval {
 export interface GradeStep extends Interval {
 	a: number;
 	b: number;
-	/** 0 lies outside the interval, and it is no look. */
+	/** 0 lies outside the interval, at least 6 cases differ, and it is no look. */
 	clear: boolean;
+	/** The cases it is over: an equal pair counts as no difference, an empty reply has no grade. */
+	cases: number;
 }
 
 /** A criterion's interval is at 99 %, since up to five are read at once. */
@@ -56,11 +58,29 @@ export interface Count {
 }
 
 export type ComparisonVerdict = "better" | "worse" | "not certain";
+/** A verdict, or where a look leans: what stands beside a basis. */
+export type Finding =
+	| ComparisonVerdict
+	| "leans better"
+	| "leans worse"
+	| "leans neither way";
+
+/** A share in percent. An end that is not even never reads as 50, nor one that is not whole as 0 or 100. */
+export function sharePercent(share: number): string {
+	const whole = Math.round(share * 100);
+	const isFalse =
+		(whole === 50 && share !== 0.5) ||
+		(whole === 0 && share > 0) ||
+		(whole === 100 && share < 1);
+	return isFalse ? (share * 100).toFixed(1) : `${whole}`;
+}
 
 /** What the picks of a finished comparison come to. */
 export interface ComparisonNumbers {
 	/** From the picks alone; a look's is always `not certain`, its `share` says which way it leans. */
 	verdict: ComparisonVerdict;
+	/** Why it is `not certain` although even lies outside the interval. */
+	openFor?: "few cases" | "pairs without a pick" | "failed sends";
 	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
 	share: Interval;
 	cases: number;
@@ -75,6 +95,10 @@ export interface ComparisonNumbers {
 	criteria: CriterionStep[];
 	/** Mean length of the replies, in words. */
 	words: Record<Side, number>;
+	/** Picks whose winner the same judge graded lower. */
+	againstGrades?: Count;
+	/** Pairs the judge wrote two different picks for: the first counts. */
+	pickedTwice?: number;
 	/** How often the longer reply won, of the picks that chose between two lengths. */
 	longer?: Count;
 	/** The share where both are about as long; only when the longer one wins over 60 %. */
@@ -97,7 +121,8 @@ export interface Rubric {
 
 /** Someone else's judgment of a version, never its author's: what a decision can rest on. */
 export type VersionJudgment =
-	| { on: "comparison"; n: number; look?: true }
+	/** `found`: what it said of this version. */
+	| { on: "comparison"; n: number; look?: true; found: Finding }
 	/** Its count on the version, as it stood: a script's count may speak against it. */
 	| ({ on: "script"; check: string } & Count)
 	| { on: "peer"; by: string }
@@ -125,6 +150,11 @@ export interface VersionDecision {
 	/** The human's words, when they decided. */
 	humanWords?: string;
 	basis: DecisionBasis;
+	/**
+	 * On a keep that holds: the version and the original compared on answers that chose nothing. `waiting` until it is done,
+	 * and no other version is kept before it without the human's word.
+	 */
+	confirmed?: "waiting" | { n: number; found: Finding };
 	/** The version's newest finished comparison when it was filed, whatever it rests on: the row it stands on. */
 	comparison?: number;
 	at: string;
@@ -161,7 +191,7 @@ export interface ExperimentVersion {
 	opinions: VersionOpinion[];
 	/** The strongest judgment it has from another than its author: a comparison, a script, a look, a peer; `recorded` for one marked or decided before that was asked. Absent: not judged yet. */
 	judged?: DecisionBasis;
-	/** A comparison's number: its newest finished one as `a`, a `same` and a `fromStart` left out. */
+	/** A comparison's number: its newest finished one as `a`, a whole one before a look; a `same` and a `fromStart` left out. */
 	comparison?: number;
 }
 
@@ -175,8 +205,12 @@ export interface Comparison {
 	kind: "full" | "look" | "same";
 	/** Not the first of these two: on answers none had read. */
 	fresh?: true;
-	/** `b`'s answers are those that chose it, in this comparison. */
-	choseBy?: number;
+	/** One side's answers are those it was kept on, in comparison `n`: its luck is in the numbers. */
+	choseBy?: { side: Side; n: number };
+	/** Finished comparisons of the same two before this one, looks and other rules for the replies included. */
+	earlier?: { n: number; found: Finding }[];
+	/** Cases the two share; `numbers.cases` may be fewer. */
+	casesShared: number;
 	/** A version that was the reference, against the original: how far it is from the start. */
 	fromStart?: true;
 	/** `Rubric.n`. */
@@ -213,6 +247,8 @@ export interface ExperimentComparisons {
 	comparisons: Comparison[];
 	/** Oldest first; a later one on the same version takes its place. A question to the human is none: it is in the chat. */
 	decisions: VersionDecision[];
+	/** Versions set against another, the original aside: about 1 in 40 looks better by luck alone. */
+	versionsCompared: number;
 	rubrics: Rubric[];
 }
 

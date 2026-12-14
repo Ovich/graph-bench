@@ -60,7 +60,11 @@ export const halfAnswered = () =>
 		}),
 	);
 
-type Reply = (lab: string, nth: number) => Response | Promise<Response>;
+type Reply = (
+	lab: string,
+	nth: number,
+	system?: string,
+) => Response | Promise<Response>;
 
 export interface TagBench {
 	context: Record<string, unknown> & {
@@ -133,7 +137,9 @@ export function tagBench(
 		fetch: async (request) => {
 			const sent = (await request.json()) as {
 				messages: { content: string | { text: string }[] }[];
+				system?: string | { text: string }[];
 			};
+			const { system } = sent;
 			const said = sent.messages[0]?.content;
 			const lab =
 				(typeof said === "string" ? said : said?.[0]?.text)?.split(" ")[0] ??
@@ -143,7 +149,11 @@ export function tagBench(
 			open++;
 			most = Math.max(most, open);
 			try {
-				return await reply(lab, nth);
+				return await reply(
+					lab,
+					nth,
+					typeof system === "string" ? system : system?.[0]?.text,
+				);
 			} finally {
 				open--;
 			}

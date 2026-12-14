@@ -43,6 +43,7 @@ function readComparisonsIn(
 		versions: versionsIn(context, experiment, comparisons, decisions),
 		comparisons,
 		decisions,
+		versionsCompared: Experiment.compared(context, experiment),
 		rubrics: criteria.length
 			? [
 					{
@@ -73,6 +74,10 @@ function decisionsIn(
 		const isOver =
 			experiment.ended !== undefined ||
 			filed.slice(at + 1).some((later) => later.version === version);
+		const holds = Experiment.keep(context, experiment, version);
+		const confirmed =
+			holds?.seq === verdict.seq &&
+			Experiment.confirmation(context, experiment, version);
 		return {
 			version,
 			variant: verdict.variant,
@@ -82,6 +87,7 @@ function decisionsIn(
 			...(verdict.agreedWords ? { humanWords: verdict.agreedWords } : {}),
 			basis: Experiment.basis(context, experiment, verdict),
 			...(verdict.comparison ? { comparison: verdict.comparison } : {}),
+			...(confirmed ? { confirmed } : {}),
 			at: verdict.at,
 		};
 	});
@@ -121,13 +127,15 @@ function versionsIn(
 					({ version: key, basis }) =>
 						key === version.key && basis.on === "recorded",
 				);
-			const own = comparisons.find(
-				(each) =>
-					each.a === version.key &&
-					each.numbers &&
-					each.kind !== "same" &&
-					!each.fromStart,
-			);
+			const ownOf = (kind: Comparison["kind"]) =>
+				comparisons.find(
+					(each) =>
+						each.a === version.key &&
+						each.numbers &&
+						each.kind === kind &&
+						!each.fromStart,
+				);
+			const own = ownOf("full") ?? ownOf("look");
 			return {
 				key: version.key,
 				name: version.name,

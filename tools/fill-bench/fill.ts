@@ -12,6 +12,9 @@ import type {
 	Side,
 	VersionJudgment,
 } from "@graph-bench/contracts";
+import { findingOf } from "../../apps/gbench/src/compare/compare-numbers";
+import { numbersIn } from "../../apps/gbench/src/compare/compare-reads";
+import { Experiment } from "../../apps/gbench/src/experiment";
 import { labVerb } from "../../apps/gbench/src/lab";
 import {
 	readBody,
@@ -19,7 +22,7 @@ import {
 	storeVariant,
 	writeIndex,
 } from "../../apps/gbench/src/lab/lab-folder";
-import { Records } from "../../apps/gbench/src/records";
+import { type ComparisonRecord, Records } from "../../apps/gbench/src/records";
 
 type Kind = "go on" | "keep" | "drop" | "ask";
 interface Scenes {
@@ -41,6 +44,8 @@ interface Scenes {
 			at: string;
 			system: string;
 			replies: Record<string, string[]>;
+			/** When each reply was sent, in the same order; absent, 'at'. */
+			sent?: Record<string, string[]>;
 			failed?: Record<string, number>;
 		}[];
 		comparisons: {
@@ -188,6 +193,7 @@ function answered(
 	replies: string[],
 	failed: number,
 	experiment?: number,
+	sentAt: string[] = [],
 ): void {
 	const sent = {
 		variant,
@@ -196,16 +202,23 @@ function answered(
 		sentMs: now.getTime(),
 		...(experiment ? { experiment } : {}),
 	};
-	for (const [at, text] of replies.entries())
+	// what was sent together is a round
+	const hours = [...new Set(sentAt)];
+	for (const [at, text] of replies.entries()) {
+		const own = sentAt[at];
+		const sentMs = own ? new Date(own).getTime() : sent.sentMs;
 		records.tries.add({
 			...sent,
 			n: at + 1,
+			round: own ? hours.indexOf(own) + 1 : 1,
+			sentMs,
 			status: "answered",
-			endedMs: now.getTime() + 4_000,
+			endedMs: sentMs + 4_000,
 			response: { content: [{ type: "text", text }] },
 			usage: { input_tokens: 900, output_tokens: Math.ceil(text.length / 4) },
 			cost: 0.0004,
 		});
+	}
 	for (let at = 0; at < failed; at++)
 		records.tries.add({
 			...sent,
@@ -261,7 +274,13 @@ for (const [at, scene] of scenes.experiments.entries()) {
 				},
 			);
 			variants.set(`${version.key}/${of}`, variant);
-			answered(variant, replies, version.failed?.[of] ?? 0, id);
+			answered(
+				variant,
+				replies,
+				version.failed?.[of] ?? 0,
+				id,
+				version.sent?.[of],
+			);
 		}
 	}
 	// what a script or a judge marked, once its version had its answers
@@ -321,8 +340,22 @@ for (const [at, scene] of scenes.experiments.entries()) {
 				criteria,
 				...(held.fresh ? { fresh: true } : {}),
 				...(held.fromStart ? { fromStart: true } : {}),
+				...(held.fromStart && held.fresh && held.kind === "full"
+					? { confirms: true }
+					: {}),
+				casesShared: cases.filter((of) =>
+					[held.a, held.b].every((version) => variantOf(version, of)),
+				).length,
 				...(held.choseBy
-					? { choseBy: numbers[held.choseBy - 1] as number }
+					? {
+							choseBy: {
+								side:
+									scene.comparisons[held.choseBy - 1]?.a === held.a
+										? ("a" as const)
+										: ("b" as const),
+								n: numbers[held.choseBy - 1] as number,
+							},
+						}
 					: {}),
 				...(held.replies ? { replies: held.replies } : {}),
 				failed,
@@ -339,9 +372,27 @@ for (const [at, scene] of scenes.experiments.entries()) {
 		numbers.push(number);
 		if (held.ended) {
 			now = new Date(held.ended);
-			records.comparisons.pick(number, [], { isEnded: true });
+			const { setup } = records.comparisons.get(number) as ComparisonRecord;
+			const found = numbersIn({ setup }, records.comparisons.pairsOf(number));
+			records.comparisons.pick(number, [], {
+				isEnded: true,
+				...(found
+					? { setup: { ...setup, found: findingOf(setup.kind, found) } }
+					: {}),
+			});
 		}
 	}
+	const foundIn = (
+		basis: Extract<VersionJudgment, { on: "comparison" }>,
+		version: string,
+	): VersionJudgment => {
+		const n = numbers[basis.n - 1] as number;
+		const found = Experiment.findingOn(
+			records.comparisons.get(n) as ComparisonRecord,
+			keys.get(version) as string,
+		);
+		return { ...basis, n, found: found ?? "not certain" };
+	};
 	const acts = [
 		...scene.decisions.map((each) => ({ ...each, by: "agent" as const })),
 		...(scene.opinions ?? []).map((each) => ({
@@ -357,7 +408,7 @@ for (const [at, scene] of scenes.experiments.entries()) {
 			!basis || basis.on === "recorded"
 				? undefined
 				: basis.on === "comparison"
-					? { ...basis, n: numbers[basis.n - 1] as number }
+					? foundIn(basis, act.version)
 					: basis;
 		const place = "comparison" in act ? act.comparison : undefined;
 		records.verdicts.add({

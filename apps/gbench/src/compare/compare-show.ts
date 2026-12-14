@@ -7,13 +7,15 @@ import {
 	type Side,
 	signedGrade,
 	type VerbAnswer,
+	type VersionDecision,
 } from "@graph-bench/contracts";
 import { basisWords, type ExperimentContext } from "../experiment";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
+import { findingOf } from "./compare-numbers";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail, namesOf } from "./compare-reads";
-import { comparisonAnswer } from "./compare-words";
+import { comparisonAnswer, onCases } from "./compare-words";
 
 const FIRST = ["lost", "won", "tied", "no pick"];
 const gradesOf = ({ a, b }: ComparedPair): string =>
@@ -88,6 +90,18 @@ function pairLines(
 	];
 }
 
+/** What new answers made of a keep that holds. */
+function confirmedWords({ confirmed }: VersionDecision): string {
+	if (!confirmed) return "";
+	if (confirmed === "waiting") return ", not confirmed on new answers yet";
+	const { n, found } = confirmed;
+	return found === "better"
+		? `, confirmed on new answers (compare:${n})`
+		: found === "worse"
+			? `, worse than the original on new answers (compare:${n}): the human keeps it or goes back`
+			: `; new answers did not confirm it (compare:${n}, ${found})`;
+}
+
 /** The versions judged or decided on, a line each, the reference first; none while there is nothing to say. */
 function versionLines(
 	context: ExperimentContext,
@@ -96,9 +110,9 @@ function versionLines(
 	const read = comparisonsIn(context, experiment);
 	if (read.comparisons.length === 0) return [];
 	const foundOf = (n: number | undefined) => {
-		const held = read.comparisons.find((each) => each.n === n)?.numbers;
-		return held
-			? `${held.grades ? `${signedGrade(held.grades.value)} ` : ""}${held.verdict}`
+		const held = read.comparisons.find((each) => each.n === n);
+		return held?.numbers
+			? `${held.numbers.grades ? `${signedGrade(held.numbers.grades.value)} ` : ""}${findingOf(held.kind, held.numbers)}${onCases(held.numbers.cases, held.casesShared)}`
 			: "";
 	};
 	const lineOf = (version: ExperimentVersion) => {
@@ -114,7 +128,7 @@ function versionLines(
 					: ""
 				: foundOf(version.comparison),
 			decision
-				? `${decision.kind}${decision.waits ? ", to confirm" : ""}: ${decision.words} (${basisWords(decision.basis)})`
+				? `${decision.kind}${decision.waits ? ", to confirm" : ""}${confirmedWords(decision)}: ${decision.words} (${basisWords(decision.basis)})`
 				: version.comparison
 					? `compare:${version.comparison}`
 					: "",

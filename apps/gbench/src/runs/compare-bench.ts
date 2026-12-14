@@ -88,9 +88,8 @@ export async function comparedBench(
 	const bench = tagBench();
 	const cases = labNames(count);
 	let turn = 0;
-	let words = "original";
 	bench.reply(
-		() =>
+		(_lab, _nth, words = "original") =>
 			new Response(
 				[
 					{ type: "message_start", message: { usage: { input_tokens: 10 } } },
@@ -116,7 +115,6 @@ export async function comparedBench(
 	await bench.experiment(50, "at-end", options.good ?? RUBRIC, options.more);
 	await bench.resend({ tag: "t", n });
 	const send = async (said: string, tries = n) => {
-		words = said;
 		for (const name of cases) await bench.lab(name, "t", "what is asked", said);
 		await bench.resend({ tag: "t", n: tries, why: said });
 	};
