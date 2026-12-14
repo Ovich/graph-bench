@@ -192,7 +192,10 @@ export function fillHint(files: WrittenBody["files"]): string | undefined {
 		: undefined;
 }
 
-function nameRefusal(context: LabContext, name: string): string | undefined {
+export function nameRefusal(
+	context: LabContext,
+	name: string,
+): string | undefined {
 	return labNameRefusal(
 		name,
 		graphIdsOf(context),

@@ -23,6 +23,7 @@ import {
 } from "./lab-batch";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { labsFolderOf } from "./lab-folder";
+import { importedFiles } from "./lab-import";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
 import { taggedRates } from "./lab-rates";
@@ -70,6 +71,15 @@ export const labVerb: VerbHandler<Records> = async (context, request) => {
 			`--case takes one name of letters, digits, _ . -: not ${of ?? "empty"}`,
 			["gbench lab --help"],
 		);
+	if (request.files) {
+		const { as, why, from } = request.flags;
+		return importedFiles(context, request.files, {
+			tags,
+			...(text(as) ? { as: text(as) } : {}),
+			...(text(why) ? { why: text(why) } : {}),
+			...(text(from) ? { from: text(from) } : {}),
+		});
+	}
 	const opened = openedLab(
 		context,
 		request.args[0],

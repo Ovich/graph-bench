@@ -432,8 +432,8 @@ function judgesAnswer(
 	const isLook = record.setup.kind === "look";
 	// the judge kept on has met the reference: enough for a look, never for a comparison
 	const who = isLook
-		? "hand this to your judge, or start one (graph-bench:judge), in the background"
-		: `start ${files.length === 1 ? "a fresh graph-bench:judge" : `${files.length} fresh graph-bench:judge, one a file, all at once`} (not the one kept on), each told`;
+		? "hand this to your judge, or start one (graph-bench:judge, or where that does not exist any fresh agent), in the background"
+		: `start ${files.length === 1 ? "a fresh graph-bench:judge" : `${files.length} fresh graph-bench:judge, one a file, all at once`} (not the one kept on; where it does not exist, any fresh agent), each told`;
 	return {
 		...comparisonAnswer(context, record),
 		text: [

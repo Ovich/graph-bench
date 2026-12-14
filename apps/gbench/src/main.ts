@@ -19,7 +19,11 @@ import {
 } from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { typedCommandLine } from "./lib/command-lines";
-import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
+import {
+	filesNamed,
+	readGivenText,
+	UnreadableGivenFile,
+} from "./lib/given-text";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
 	type ParsedCommand,
@@ -335,7 +339,24 @@ async function instanceAnswer(
 			request.configText = await readGivenText(configFile);
 		// from-request#1255: `lab --from-request <path|->` read here, the instance handed its text; the flag stays
 		const fromRequest = flags["from-request"];
-		if (verb === "lab" && typeof fromRequest === "string") {
+		const several =
+			verb === "lab" &&
+			typeof fromRequest === "string" &&
+			filesNamed([fromRequest, ...command.args]);
+		if (
+			several &&
+			(several[0] !== fromRequest ||
+				several.length > 1 ||
+				flags.why ||
+				flags.from)
+		)
+			request.files = await Promise.all(
+				several.map(async (path) => ({
+					path,
+					text: await readGivenText(path),
+				})),
+			);
+		else if (verb === "lab" && typeof fromRequest === "string") {
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
 		}

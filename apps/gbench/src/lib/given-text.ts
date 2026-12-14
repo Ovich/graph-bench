@@ -1,5 +1,6 @@
 // The input or value text a verb is given from a file or stdin (see-graph#D15, #D40 (9)): read by the CLI, unparsed.
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 const UTF8_BOM = "\uFEFF";
 
@@ -9,6 +10,19 @@ function withoutByteOrderMark(text: string): string {
 }
 
 export class UnreadableGivenFile extends Error {}
+
+/** The files these paths name, a folder by its `.json` files in order; undefined when one is no path here. */
+export function filesNamed(paths: string[]): string[] | undefined {
+	if (!paths.every((path) => existsSync(path))) return undefined;
+	return paths.flatMap((path) =>
+		statSync(path).isDirectory()
+			? readdirSync(path)
+					.filter((name) => name.endsWith(".json"))
+					.sort()
+					.map((name) => join(path, name))
+			: [path],
+	);
+}
 
 /** `-` reads stdin; anything else is a path. */
 export async function readGivenText(source: string): Promise<string> {
