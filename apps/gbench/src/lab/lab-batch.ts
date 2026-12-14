@@ -103,8 +103,6 @@ function plannedOf(context: LabContext, lab: LabRecord): Planned | string {
 	return { send, plan };
 }
 
-const NONE = { answered: 0, failed: 0, sending: 0, notSent: 0 };
-
 interface Row {
 	lab: string;
 	variant?: string;
@@ -120,6 +118,16 @@ interface Row {
 	error?: string;
 	cost?: number;
 }
+
+/** The row of a lab with no round, and why. */
+const noRound = (lab: string, why: string): Row => ({
+	lab,
+	why,
+	answered: 0,
+	failed: 0,
+	sending: 0,
+	notSent: 0,
+});
 
 /** A sent lab's row, its counts read from the records (a round still sending reads the same). */
 function sentRow(
@@ -339,11 +347,10 @@ const rowsOf = (context: LabContext, batch: Batch): Row[] =>
 			return sentRow(context, lab, sent.variant, sent.round, sent.tries);
 		const why =
 			sent.why ?? (batch.stopped || batch.ended ? batch.stopped?.why : "");
-		return {
+		return noRound(
 			lab,
-			why: why ? `not sent: ${why}` : "queued: sent after the labs before it",
-			...NONE,
-		};
+			why ? `not sent: ${why}` : "queued: sent after the labs before it",
+		);
 	});
 
 /** It has all it was sent for. */
@@ -556,11 +563,7 @@ export async function sentTagged(
 	const sent = new Map(rowsOf(context, batch).map((row) => [row.lab, row]));
 	const rows = planned.map(
 		({ lab, plan }): Row =>
-			sent.get(lab.name) ?? {
-				lab: lab.name,
-				why: `not sent: ${plan}`,
-				...NONE,
-			},
+			sent.get(lab.name) ?? noRound(lab.name, `not sent: ${plan}`),
 	);
 	const toGo = rows.filter((row) => !isWhole(row)).length;
 	const total = finishingTotal(batch);
@@ -615,11 +618,7 @@ export async function finishedTagged(
 			const plan = plannedOf(context, lab);
 			const row = untold.rows.get(lab.name);
 			if (typeof plan === "string")
-				untold.rows.set(lab.name, {
-					lab: lab.name,
-					why: `not sent: ${plan}`,
-					...NONE,
-				});
+				untold.rows.set(lab.name, noRound(lab.name, `not sent: ${plan}`));
 			else {
 				const tries = lacksOf(context, plan.plan.name, n);
 				if (tries > 0 && (!row || isLeftOut(row)))
@@ -665,7 +664,7 @@ export async function finishedTagged(
 	else
 		for (const { name: lab } of short)
 			if (!untold.rows.has(lab))
-				untold.rows.set(lab, { lab, why: "answers are missing", ...NONE });
+				untold.rows.set(lab, noRound(lab, "answers are missing"));
 	const rows = isSending ? [] : [...untold.rows.values()];
 	const newest = new Date(
 		Math.max(...answers.map((each) => each.newestMs ?? 0)),

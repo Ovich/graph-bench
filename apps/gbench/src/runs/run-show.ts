@@ -509,19 +509,20 @@ function labFormAnswer(
 ) {
 	const text = (name: string) =>
 		typeof flags[name] === "string" ? (flags[name] as string) : undefined;
+	const options = {
+		diff: flags.diff === true,
+		...(text("read") ? { read: text("read") } : {}),
+		varies: flags.varies === true,
+		...(text("count") ? { count: text("count") } : {}),
+		...(flags.answers === true ? { answers: true } : {}),
+		...(text("with") ? { with: text("with") } : {}),
+		...(text("group") ? { group: text("group") } : {}),
+		...(text("max") ? { maxTokens: Number(text("max")) } : {}),
+	};
 	// experiments#D18: a variant's own form gains its verdicts, blind by --by
 	const variantOnly = /^v:([^/]+)$/.exec(typed)?.[1];
 	if (variantOnly !== undefined) {
-		const shown = Lab.show(context, typed, {
-			diff: flags.diff === true,
-			...(text("read") ? { read: text("read") } : {}),
-			varies: flags.varies === true,
-			...(text("count") ? { count: text("count") } : {}),
-			...(flags.answers === true ? { answers: true } : {}),
-			...(text("with") ? { with: text("with") } : {}),
-			...(text("group") ? { group: text("group") } : {}),
-			...(text("max") ? { maxTokens: Number(text("max")) } : {}),
-		});
+		const shown = Lab.show(context, typed, options);
 		if (shown.exit !== EXIT.done) return shown;
 		const [body, address] = shown.text.split("\naddress: ");
 		const section = Experiment.verdicts(context, variantOnly, text("by"));
@@ -534,17 +535,7 @@ function labFormAnswer(
 			].join("\n"),
 		};
 	}
-	if (/^(lab|v):/.test(typed))
-		return Lab.show(context, typed, {
-			diff: flags.diff === true,
-			...(text("read") ? { read: text("read") } : {}),
-			varies: flags.varies === true,
-			...(text("count") ? { count: text("count") } : {}),
-			...(flags.answers === true ? { answers: true } : {}),
-			...(text("with") ? { with: text("with") } : {}),
-			...(text("group") ? { group: text("group") } : {}),
-			...(text("max") ? { maxTokens: Number(text("max")) } : {}),
-		});
+	if (/^(lab|v):/.test(typed)) return Lab.show(context, typed, options);
 	if (flags["up-to"])
 		return Lab.copyUpTo(context, typed, {
 			check: flags.check === true,

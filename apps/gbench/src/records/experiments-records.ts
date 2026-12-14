@@ -125,17 +125,22 @@ function storedExperimentValue(
 }
 
 export function experimentReadsOf(database: Database) {
-	// CROSS JOIN: the experiments first, then each one's tries by their index, never every try
-	const spendWhere = (where: string, value: Stored): number =>
+	// CROSS JOIN: the experiments first, then each one's tries by their index, never every try; what is being sent is in no
+	// sum, and what failed but was probably billed is there by estimate
+	const spendWhere = (where: string, value: Stored) =>
 		keptUntilWrite(
 			database,
 			`spend ${where} ${value}`,
 			() =>
 				database
-					.query<{ spent: number | null }, [Stored]>(
-						`SELECT SUM(t.cost) AS spent FROM experiments e CROSS JOIN tries t ON t.experiment = e.id WHERE t.status != 'sending' AND ${where}`,
+					.query<
+						{ spent: number; byEstimate: number; estimated: number },
+						[Stored]
+					>(
+						`SELECT TOTAL(t.cost) AS spent, TOTAL(t.cost * t.cost_estimated) AS byEstimate, COUNT(t.cost_estimated) AS estimated
+						FROM experiments e CROSS JOIN tries t ON t.experiment = e.id WHERE t.status != 'sending' AND ${where}`,
 					)
-					.get(value)?.spent ?? 0,
+					.get(value) ?? { spent: 0, byEstimate: 0, estimated: 0 },
 		);
 	return {
 		experiments: {
@@ -170,23 +175,13 @@ export function experimentReadsOf(database: Database) {
 					.all()
 					.map(experimentOf),
 			/** The experiment's own spend, its tries' costs summed (experiments#D14). */
-			spendOf: (id: number): number => spendWhere("e.id = ?", id),
+			spendOf: (id: number): number => spendWhere("e.id = ?", id).spent,
 			/** The question's spend across every experiment with the same question, trimmed (experiments#D14). */
 			questionSpendOf: (question: string): number =>
+				spendWhere("TRIM(e.question) = ?", question.trim()).spent,
+			/** How much of it is by estimate, and on how many tries. */
+			estimatedSpendOf: (question: string) =>
 				spendWhere("TRIM(e.question) = ?", question.trim()),
-			/** How much of it is by estimate, on how many tries: failed in a way that was probably billed. */
-			estimatedSpendOf: (question: string): { spent: number; tries: number } =>
-				keptUntilWrite(
-					database,
-					`estimated ${question}`,
-					() =>
-						database
-							.query<{ spent: number; tries: number }, [string]>(
-								`SELECT TOTAL(t.cost) AS spent, COUNT(*) AS tries FROM experiments e CROSS JOIN tries t ON t.experiment = e.id
-								WHERE t.status != 'sending' AND t.cost_estimated = 1 AND TRIM(e.question) = ?`,
-							)
-							.get(question.trim()) ?? { spent: 0, tries: 0 },
-				),
 		},
 		experimentEvents: {
 			/** Oldest first. */

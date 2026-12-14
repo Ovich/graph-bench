@@ -56,11 +56,10 @@ export function estimatedWords(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): string {
-	const { spent, tries } = context.records.experiments.estimatedSpendOf(
-		experiment.question,
-	);
-	return tries
-		? `, of which about ${moneyText(spent)} by estimate (${tries} ${tries === 1 ? "try" : "tries"})`
+	const { byEstimate, estimated } =
+		context.records.experiments.estimatedSpendOf(experiment.question);
+	return estimated
+		? `, of which about ${moneyText(byEstimate)} by estimate (${estimated} ${estimated === 1 ? "try" : "tries"})`
 		: "";
 }
 
