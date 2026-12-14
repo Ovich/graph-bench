@@ -1,6 +1,6 @@
 // The folder's instance (grounding §3, #D19, #D26): started detached, joined when it runs, stopped by `--stop`.
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { parse } from "node:path";
 import {
@@ -101,8 +101,32 @@ function spawnDetached(canonical: string): number {
 	return spawnSelf([SERVE_VERB, canonical]);
 }
 
-/** This program again, detached and hidden, with `verbArgs` (the instance's serve verb, or the hub's, index#1242 B2). */
+/** The hidden verb of the step between a command and what it starts: it prints the pid and ends. */
+export const LAUNCH_VERB = "__launch";
+
+/**
+ * This program again, detached and hidden, with `verbArgs` (the instance's serve verb, or the hub's, index#1242 B2); its
+ * pid. Windows ends a shell with every process below it, found parent by parent (Git Bash's `timeout`, `taskkill /T`):
+ * started through a step that has ended, the instance is below none, whatever becomes of the command that started it.
+ */
 export function spawnSelf(verbArgs: string[]): number {
+	if (process.platform !== "win32") return launchSelf(verbArgs);
+	const [command, ...args] = selfCommand();
+	const step = spawnSync(
+		command as string,
+		[...args, LAUNCH_VERB, ...verbArgs],
+		{
+			encoding: "utf8",
+			windowsHide: true,
+		},
+	);
+	const pid = Number(step.stdout);
+	if (!pid) throw new Error(`the instance did not start: ${step.stderr}`);
+	return pid;
+}
+
+/** The start itself, from the step or, elsewhere than Windows, from the command. */
+export function launchSelf(verbArgs: string[]): number {
 	const [command, ...args] = selfCommand();
 	mkdirSync(benchHomeFolder(), { recursive: true });
 	const child = spawn(command as string, [...args, ...verbArgs], {

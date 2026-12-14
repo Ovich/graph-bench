@@ -10,6 +10,8 @@ import {
 	Instance,
 	InstanceBusy,
 	InstanceTooNew,
+	LAUNCH_VERB,
+	launchSelf,
 	notEndedWords,
 	SERVE_VERB,
 	type StopOutcome,
@@ -426,6 +428,8 @@ if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
+} else if (typed[0] === LAUNCH_VERB) {
+	process.stdout.write(String(launchSelf(typed.slice(1))));
 } else {
 	const answer = await answerOf(typed, process.cwd()).catch(failedAnswer);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
