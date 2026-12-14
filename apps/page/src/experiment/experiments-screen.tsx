@@ -13,6 +13,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { replyWordsOf } from "../lab";
 import { countOf, dollarsOf } from "../lib/amount-words";
+import { Stays } from "../lib/side-by-side";
 import { Fact, matchesFilter, ToolPage } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import { useChanges } from "./changes";
@@ -36,7 +37,7 @@ import {
 	ExperimentPicker,
 	type ExperimentsPick,
 } from "./experiment-head";
-import { Changed, IdeaPane } from "./idea-pane";
+import { IdeaPane } from "./idea-pane";
 import {
 	type ExperimentRows,
 	experimentOfLab,
@@ -309,13 +310,13 @@ function OpenedExperiment(
 	const { experiment, lab, place } = props;
 	// the replies are searched where they are: none comes with the experiment
 	const [words, setWords] = useState("");
-	const found = useReadJson<string[]>(
+	const found = useReadJson<{ variant: string; replies: number }[]>(
 		words && !lab
 			? `/api/experiments/${encodeURIComponent(experiment.id)}/found?words=${encodeURIComponent(words)}`
 			: undefined,
 		props.liveSeq,
 	);
-	const foundIn = found && "value" in found ? found.value : [];
+	const foundIn = found && "value" in found ? found.value : undefined;
 	const compared = useComparisons(experiment);
 	const held = compared && "value" in compared ? compared.value : undefined;
 	const named = useMemo(
@@ -383,10 +384,6 @@ function OpenedExperiment(
 		const from = held?.versions.find((each) => each.key === key)?.from;
 		return held && from && nameOf(held, from);
 	};
-	const changedIn = (key: string) => {
-		const row = held && rowOfVersion(held, versions, key);
-		return row && <Changed row={row} from={fromOf(key)} />;
-	};
 	return (
 		<>
 			{lab ? (
@@ -442,7 +439,9 @@ function OpenedExperiment(
 													replyWordsOf,
 												),
 											) ||
-											row.variants.some((variant) => foundIn.includes(variant)),
+											row.variants.some((variant) =>
+												foundIn?.some((each) => each.variant === variant),
+											),
 									)
 									.map((row) => ({ key: row.key, version: row }))
 					}
@@ -499,7 +498,6 @@ function OpenedExperiment(
 										key={shown.key}
 										held={held}
 										comparison={shown.compared.comparison}
-										changed={changedIn(shown.compared.comparison.a)}
 										pair={place.comparison?.pair}
 										onPair={(pair) =>
 											place.comparison &&
@@ -513,7 +511,7 @@ function OpenedExperiment(
 					}}
 				>
 					{(shown) => (
-						<div className="cp">
+						<Stays className="cp" opened={opened?.key}>
 							{held && (
 								<>
 									<div className="cp-top">
@@ -564,6 +562,9 @@ function OpenedExperiment(
 									again
 								</p>
 							)}
+							{words && foundIn && (
+								<FoundWords words={words} found={foundIn} versions={versions} />
+							)}
 							{held && tab === "comparisons" ? (
 								<ComparisonsList
 									held={held}
@@ -596,11 +597,31 @@ function OpenedExperiment(
 									onOpen={openVersion}
 								/>
 							)}
-						</div>
+						</Stays>
 					)}
 				</ToolPage>
 			</div>
 		</>
+	);
+}
+
+/** How many replies hold what is typed, and of how many versions; or that none does. */
+function FoundWords(props: {
+	words: string;
+	found: { variant: string; replies: number }[];
+	versions: IdeaRow[];
+}) {
+	const { words, found } = props;
+	const replies = found.reduce((sum, each) => sum + each.replies, 0);
+	const versions = props.versions.filter((row) =>
+		found.some((each) => row.variants.includes(each.variant)),
+	).length;
+	return (
+		<p className="cp-found-in" data-testid="found-words">
+			{replies > 0
+				? `“${words}” in ${countOf(replies, "reply", "replies")} of ${countOf(versions, "version")}`
+				: `“${words}”: nothing found in the replies`}
+		</p>
 	);
 }
 

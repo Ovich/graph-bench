@@ -242,7 +242,8 @@ export function ActivityPanel(props: {
 				)}
 				{props.address}
 				<span className="keys" data-testid="key-hints">
-					<kbd>g</kbd> graphs <kbd>/</kbd> address <kbd>a</kbd> activity{" "}
+					<kbd>g</kbd> graphs <kbd>/</kbd> <span className="finds">find</span>
+					<span className="goes">address</span> <kbd>a</kbd> activity{" "}
 					<kbd>{NEWEST_ACT_KEY}</kbd> newest act
 				</span>
 			</div>

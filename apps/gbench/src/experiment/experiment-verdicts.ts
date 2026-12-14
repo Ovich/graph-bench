@@ -80,7 +80,12 @@ export function verdictLine(
 			? "the agent and the person"
 			: verdictBy(verdict);
 	const then = verdict.nextMove ? `  then: ${verdict.nextMove}` : "";
-	return `  ${verdict.kind}: ${verdict.what}${then}  by ${who}${waitingWords(context, verdict)}${verdict.agreedWords ? `  the person: "${verdict.agreedWords}"` : ""}`;
+	const experiment = context.records.experiments.get(verdict.experiment);
+	const rests =
+		experiment && verdict.by === "agent" && verdict.kind !== "ask"
+			? `  (${basisWords(basisOf(context, experiment, verdict))})`
+			: "";
+	return `  ${typedKind(verdict.kind)}: ${verdict.what}${then}${rests}  by ${who}${waitingWords(context, verdict)}${verdict.agreedWords ? `  the person: "${verdict.agreedWords}"` : ""}`;
 }
 
 /** A peer's refiled verdict on a variant, under the same experiment, supersedes its earlier one in every view; the

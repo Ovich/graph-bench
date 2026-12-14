@@ -41,6 +41,15 @@ test("an experiment's and a comparison's address are the words a person says, an
 		"compare:4/12",
 	);
 	expect(historyPlaceOfKey("compare:4/12")).toEqual({ address: comparison });
+	const version = {
+		lab: "",
+		experiment: "exp:1",
+		round: { variant: "case-05-2", round: 1 },
+	};
+	expect(keyOf(version, "calls")).toBe("exp:1/v:case-05-2/r:1");
+	expect(historyPlaceOfKey("exp:1/v:case-05-2/r:1")).toEqual({
+		address: version,
+	});
 	expect(historyPlaceOfKey("exp:19")).toEqual({
 		address: { lab: "", experiment: "exp:19" },
 	});

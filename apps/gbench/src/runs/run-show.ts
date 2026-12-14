@@ -13,6 +13,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { Client } from "../client";
+import { Compare } from "../compare";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment } from "../experiment";
@@ -567,7 +568,12 @@ function experimentFormAnswer(
 			[gbenchLine("show", typed, "--answers")],
 		);
 	if (typed === "@exp" || /^exp:\d+$/.test(typed))
-		return Experiment.show(context, typed, reader);
+		return Experiment.show(
+			context,
+			typed,
+			reader,
+			reader ? [] : Compare.lines(context, typed),
+		);
 	if (flags.brief && /^v:[^/]+$/.test(typed))
 		return Experiment.brief(
 			context,
@@ -1094,6 +1100,7 @@ const cappedShow: VerbHandler = async (context, request) => {
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
 	const { out } = request.flags;
+	if (typed?.startsWith("compare:")) return Compare.show(context, typed);
 	if (typed?.startsWith("tag:"))
 		return Lab.showTag(context, typed.slice("tag:".length), {
 			maxTokens,

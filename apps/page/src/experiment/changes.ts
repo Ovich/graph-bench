@@ -24,7 +24,7 @@ interface VariantRef {
 	variant: string;
 }
 
-function changeOf(ref: VariantRef, context: LabContext): VariantChange {
+export function changeOf(ref: VariantRef, context: LabContext): VariantChange {
 	const blocks = context.blocks.filter((block) => block.change);
 	const parameters = context.parameterChanges ?? [];
 	const lines = blocks

@@ -1,11 +1,12 @@
 // The words and marks every part of the comparisons is made of. A verdict is what a comparison found, a decision what was
 // chosen: neither is ever drawn as the other.
-import type {
-	Comparison,
-	ComparisonNumbers,
-	ExperimentComparisons,
-	GradeStep,
-	VersionDecision,
+import {
+	type Comparison,
+	type ComparisonNumbers,
+	type ExperimentComparisons,
+	type GradeStep,
+	signedGrade,
+	type VersionDecision,
 } from "@graph-bench/contracts";
 import { percentOf } from "../../lib/amount-words";
 import { Pulse } from "../../lib/pulse";
@@ -14,7 +15,6 @@ import {
 	isKeptUncertain,
 	judgesOf,
 	NO_OTHER_JUDGE,
-	signedOf,
 } from "./comparisons-reading";
 
 /** What the share of a look says: which way, and no more. */
@@ -55,7 +55,7 @@ export const Apart = (props: { step?: GradeStep }) =>
 	props.step ? (
 		<span className={props.step.clear ? "cp-apart clear" : "cp-apart"}>
 			{!props.step.clear && "≈ "}
-			{signedOf(props.step.value)}
+			{signedGrade(props.step.value)}
 		</span>
 	) : null;
 
@@ -69,7 +69,7 @@ export const CriterionSteps = (props: { numbers: ComparisonNumbers }) =>
 			{step.name}{" "}
 			<b className={lookOf(step)}>
 				{!step.clear && "≈ "}
-				{signedOf(step.value)}
+				{signedGrade(step.value)}
 			</b>
 		</span>
 	));
@@ -82,7 +82,10 @@ export function Found(props: { comparison: Comparison }) {
 			<VerdictWord comparison={props.comparison} />{" "}
 			{kind !== "same" && <Apart step={numbers?.grades} />}
 			{numbers && (
-				<small className="cp-judged">{judgesOf(props.comparison)}</small>
+				<small className="cp-judged">
+					{judgesOf(props.comparison)}
+					{props.comparison.fresh && ", fresh answers"}
+				</small>
 			)}
 			{kind === "full" &&
 				numbers?.verdict === "not certain" &&
@@ -90,7 +93,7 @@ export function Found(props: { comparison: Comparison }) {
 					.filter((step) => step.clear)
 					.map((step) => (
 						<small key={step.name} className={lookOf(step)}>
-							{step.name} {signedOf(step.value)}
+							{step.name} {signedGrade(step.value)}
 						</small>
 					))}
 		</span>
@@ -111,9 +114,9 @@ export function GradeTable(props: {
 			</th>
 			<td className={lookOf(step)}>
 				{!step.clear && "≈ "}
-				{signedOf(step.value)}
+				{signedGrade(step.value)}
 				<small>
-					{signedOf(step.low)} to {signedOf(step.high)}
+					{signedGrade(step.low)} to {signedGrade(step.high)}
 				</small>
 			</td>
 			<td>{step.a.toFixed(1)}</td>

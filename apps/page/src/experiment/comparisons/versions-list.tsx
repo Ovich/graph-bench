@@ -52,7 +52,12 @@ export function VersionsList(props: {
 						<span className="cp-names">
 							<b>{row.title}</b>
 							{version && version.key === held?.reference.version && (
-								<span>the best now</span>
+								<span>the one to beat</span>
+							)}
+							{held && version && (
+								<span className="cp-judged narrow">
+									{judgedByOf(held, version)}
+								</span>
 							)}
 						</span>
 						<span className="cp-step">

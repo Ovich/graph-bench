@@ -113,6 +113,8 @@ export function shownExperiment(
 	context: ExperimentVerbContext,
 	ref: string,
 	reader: string | undefined,
+	/** What `compare/` says of its versions; a peer reads none. */
+	versions: string[] = [],
 ): VerbAnswer {
 	const experiment = addressed(context, ref);
 	if (!experiment)
@@ -207,6 +209,7 @@ export function shownExperiment(
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
 				...mandateLines(experiment.mandate),
+				...versions,
 				...ideaLines(detail, ideas, originals),
 				`rounds:${rounds.length ? "" : " none yet"}`,
 				...roundLines,
@@ -699,19 +702,20 @@ export function variantsFound(
 	context: ExperimentContext,
 	id: string,
 	words: string,
-): string[] | undefined {
+): { variant: string; replies: number }[] | undefined {
 	const experiment = ofId(context, id);
 	const wanted = words.trim().toLowerCase();
+	const holding =
+		experiment &&
+		context.records.tries
+			.repliesOf(experiment.id)
+			.filter((each) =>
+				answerText(each.response).toLowerCase().includes(wanted),
+			);
 	return (
-		experiment && [
-			...new Set(
-				context.records.tries
-					.repliesOf(experiment.id)
-					.filter((each) =>
-						answerText(each.response).toLowerCase().includes(wanted),
-					)
-					.map((each) => each.variant),
-			),
-		]
+		holding &&
+		[...Map.groupBy(holding, (each) => each.variant)].map(
+			([variant, replies]) => ({ variant, replies: replies.length }),
+		)
 	);
 }

@@ -166,12 +166,11 @@ export function useComparisons(experiment: ExperimentDetail) {
 	);
 }
 
-/** Its pairs, read once when it is opened: a finished comparison never changes. */
-export const useComparisonDetail = (n: number) =>
-	useVersionedRead<ComparisonDetail>(comparisonPathOf(n), "finished");
+/** Its pairs, read when it is opened and kept: a finished comparison never changes, one under way only as a judge answers. */
+export const useComparisonDetail = ({ n, numbers, judges }: Comparison) =>
+	useVersionedRead<ComparisonDetail>(
+		comparisonPathOf(n),
+		numbers ? "finished" : `${judges.count}`,
+	);
 
 export const comparisonPathOf = (n: number): string => `/api/comparisons/${n}`;
-
-/** `+0.8`, `−0.4`, `0.0`: grade points. */
-export const signedOf = (points: number): string =>
-	`${points <= -0.05 ? "−" : points < 0.05 ? "" : "+"}${Math.abs(points).toFixed(1)}`;

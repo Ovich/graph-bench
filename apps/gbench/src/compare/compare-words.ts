@@ -5,6 +5,7 @@ import {
 	type Count,
 	EXIT,
 	type Interval,
+	signedGrade,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Experiment, type ExperimentContext } from "../experiment";
@@ -15,10 +16,8 @@ import { comparisonOf, nameOf } from "./compare-reads";
 
 const percent = (share: number): string => `${Math.round(share * 100)}`;
 const outOf = ({ count, of }: Count): string => `${percent(count / of)} %`;
-const signed = (grade: number): string =>
-	`${grade > 0 ? "+" : ""}${grade.toFixed(1)}`;
 const between = ({ low, high }: Interval): string =>
-	`(${signed(low)} to ${signed(high)})`;
+	`(${signedGrade(low)} to ${signedGrade(high)})`;
 
 const VERDICTS = {
 	full: (said: Comparison) => said.numbers?.verdict,
@@ -58,7 +57,7 @@ function numberLines(
 		`${percent(share.value)} % of the picks for "${names.a}", between ${percent(share.low)} and ${percent(share.high)}; even is 50. ${size}`,
 		...rows.map(
 			(each) =>
-				`${each.name.padEnd(width)}  ${signed(each.value)}  ${between(each).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}`,
+				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}`,
 		),
 		[
 			`${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}: ${leans.join(", ")}`,
@@ -115,7 +114,7 @@ export function comparisonAnswer(
 	const against =
 		said.kind === "same"
 			? ""
-			: ` against ${isReference ? "the reference " : ""}"${b}"`;
+			: ` against ${isReference ? "the one to beat, " : ""}"${b}"`;
 	return {
 		...answerOf(
 			context,

@@ -358,10 +358,8 @@
 	overflow: hidden;
 	color: var(--mute);
 	font: 11px / 14px var(--sans);
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	max-height: 29px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .cp-against span.start {
 	color: var(--ink);
@@ -820,7 +818,7 @@
 .cp-grades td.down {
 	font-weight: 600;
 }
-.cp-whole dl div {
+.cp-scale div {
 	display: grid;
 	grid-template-columns: 28px 1fr;
 	font: var(--t2) / 18px var(--sans);
@@ -883,4 +881,62 @@
 	overflow-x: auto;
 	white-space: pre-wrap;
 	font: var(--t2) / 18px var(--mono);
+}
+.cp-cards p b {
+	font-weight: 600;
+}
+.cp-titled {
+	display: flex;
+	gap: 14px;
+}
+.cp-titled .cp-said {
+	flex: 1;
+	min-width: 0;
+}
+.cp-rubric {
+	position: relative;
+	flex: none;
+}
+.cp .cp-link {
+	text-decoration: underline;
+	text-decoration-color: var(--mark);
+	text-underline-offset: 3px;
+}
+.cp-sheet {
+	position: absolute;
+	z-index: 12;
+	top: 26px;
+	right: 0;
+	width: 400px;
+	padding: 8px 16px 12px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+}
+.cp-sheet .cp-scale {
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+}
+.cp-scale {
+	margin: 0;
+	color: var(--mute);
+}
+.cp-scale dd {
+	margin: 0;
+}
+.cp-found-in {
+	padding: 8px 8px 0;
+	color: var(--mute);
+}
+.cp-judged.narrow {
+	display: none;
+}
+@container list (max-width: 700px) {
+	.versions .cp-names .cp-judged.narrow {
+		display: block;
+	}
+	.cp .cp-found .cp-judged {
+		white-space: normal;
+	}
 }

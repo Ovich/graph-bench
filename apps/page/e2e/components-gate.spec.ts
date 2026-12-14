@@ -118,7 +118,6 @@ const PLACES = {
 		"experiment-verdict-chip",
 		"experiment-idea",
 		"experiment-decision",
-		"experiment-self-judged",
 		"experiment-change",
 		"experiment-call",
 		"lab-round-context",

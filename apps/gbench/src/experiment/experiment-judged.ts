@@ -131,8 +131,12 @@ export function evidenceFor(
 	);
 	if (judgment) return { judgment };
 	const isKeep = kind === "keep";
+	const known = recordedJudge(context, experiment, variant);
+	const why = on
+		? `nothing to rest on by --on ${on}`
+		: `no one but its author has judged it${known === NO_OTHER_JUDGE ? "" : ` (${known}: no pick between two versions)`}`;
 	return {
-		refused: `${on ? `nothing to rest on by --on ${on}` : "no one but its author has judged it"}: ${isKeep ? "a keep rests on a full comparison, a script's count or the person" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the person`}`,
+		refused: `${why}: ${isKeep ? "a keep rests on a full comparison, a script's count or the person" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the person`}`,
 		next: gbenchLine(
 			"compare",
 			`v:${variant}`,

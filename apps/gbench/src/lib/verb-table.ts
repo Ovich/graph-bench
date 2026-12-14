@@ -41,7 +41,7 @@ const ADDRESS_FORMS = [
 	"  <graph_id>/thread:<id>   a thread            <graph_id>/<run>/<call>[:<block>]   a model call (0001…), one block",
 	"  '@interrupted'   threads waiting on a resume",
 	"  lab:<name>   a lab            v:<variant>[/t:<n>[/ask:<k>]]   a variant, a try, an ask",
-	"  '@exp' | exp:<n>   the open experiment, or one by number",
+	"  '@exp' | exp:<n>   the open experiment, or one by number            compare:<n>[/<pair>]   a comparison, one pair",
 	"  quote what starts with @ ('@exp', '@example'): PowerShell reads a bare @ as a splat",
 ].join("\n");
 
@@ -222,7 +222,8 @@ const verbTable: VerbEntry[] = [
 			"  v:<variant> --blind [--with v:<other>]   for a judge: the replies of one or two versions, as many of each, mixed under neutral ids, beside what good means; nothing names a version",
 			"  --group '<regex>'   with --answers: group tries by the regex's first capture, else its whole match; no match is (none)",
 			"    e.g. --group 'years: (\\d+)'  ->  19 ×7  t:1 t:2 …  ·  15 ×3  t:4 …",
-			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, rounds, verdicts, the person's words",
+			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, its versions and how they were judged, rounds, decisions, the person's words",
+			"  compare:<n>[/<pair>]   a comparison: its verdict, then every pair with the judge's reason, the lost ones first; one pair whole",
 		].join("\n"),
 		flags: {
 			"input-example": "switch",
@@ -329,7 +330,7 @@ const verbTable: VerbEntry[] = [
 			"  --asked '<your question>' --answer '<their words>'   the person's answer: it lifts every due stop, but a proposal under together: that takes a verdict --agreed",
 			"  --answer '<their words>'   what they said unasked, or their answer to a waiting ask: it lifts that ask, nothing else",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
-			"  --against v:<variant>|original   what the next versions are compared with; a confirmed keep sets it too",
+			"  --against v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
 			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary",
 		].join("\n"),
 		flags: {
@@ -350,7 +351,7 @@ const verbTable: VerbEntry[] = [
 		verb: "compare",
 		exits: [EXIT.done, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench compare v:<a> [v:<b>|original]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the reference; v:<a> v:<a>, the judge against itself",
+			"gbench compare v:<a> [v:<b>|original]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the one to beat; v:<a> v:<a>, the judge against itself",
 			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
 			"  --pairs <1-10>   pairs of answers a case, default 3; 1 is a look: one judge, enough for go-on or drop, never better or worse",
 			"  --fresh   a second comparison of the two, on answers none has read: draw them first",

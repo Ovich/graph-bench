@@ -34,7 +34,6 @@ export function ideaLines(
 				),
 		);
 		const notes = [
-			...(idea.judged ? [idea.judged] : []),
 			...(idea.standing && missing.length
 				? [`not filed: ${missing.map((peer) => peer.name).join(", ")}`]
 				: []),

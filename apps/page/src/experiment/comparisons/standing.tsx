@@ -34,8 +34,8 @@ export function Standing(props: {
 	);
 	return (
 		<div className="cp-cards">
-			<section data-testid="best-now">
-				<h3>the best now</h3>
+			<section data-testid="one-to-beat">
+				<h3>the one to beat</h3>
 				<button
 					type="button"
 					onClick={() => props.onVersion(reference.version)}
@@ -80,6 +80,11 @@ export function Standing(props: {
 						{titleOf(held, waiting)}
 					</button>
 					<Evidence held={held} waiting={waiting} />
+					<p className="quiet">
+						{waiting.kind === "ask"
+							? "answer your agent in the chat"
+							: "say yes or no to your agent in the chat"}
+					</p>
 				</section>
 			)}
 		</div>

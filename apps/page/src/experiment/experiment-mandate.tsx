@@ -1,13 +1,43 @@
 // The mandate (experiments#D2, #D24; v17 `Mandate`): one muted line, good · involve, opening the six fields and the person's agreement.
-import {
-	type ExperimentDetail,
-	involveWordsOf,
-	type PersonWords,
+import type {
+	ExperimentDetail,
+	InvolveMode,
+	PersonWords,
 } from "@graph-bench/contracts";
 import { useRef, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
 import { useDismiss } from "../lib/dismiss";
 import { momentWordsOf } from "../lib/local-time";
+
+/** The path every request's reply text is at. */
+const REPLY_TEXT = "response.content[0].text";
+
+const TRIGGERS = {
+	keep: "a version is kept",
+	"out-of-mandate": "it goes beyond what you agreed",
+	"against-good": "a version does worse on what is good",
+};
+/** When the agent asks the person, as a person says it. */
+function involveSaidOf(involve: InvolveMode): string {
+	switch (involve.mode) {
+		case "together":
+			return "you decide each step with the agent";
+		case "at-end":
+			return "the agent goes on alone and shows you at the end";
+		case "every rounds":
+			return `the agent shows you every ${involve.rounds} rounds of sends`;
+		case "every dollars":
+			return `the agent shows you every $${involve.dollars}`;
+		case "on":
+			return `the agent asks you before ${involve.triggers
+				.map((each) =>
+					each.trigger === "budget"
+						? `${Math.round(each.share * 100)}% of the budget is spent`
+						: TRIGGERS[each.trigger],
+				)
+				.join(", or ")}`;
+	}
+}
 
 const agreementOf = (words: PersonWords[]) =>
 	words.find((each) => each.on === "agreement");
@@ -52,7 +82,11 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 				</dd>
 				<dt>read</dt>
 				<dd>
-					<code>{mandate.read.join(", ")}</code>
+					{mandate.read.map((path) => (
+						<div key={path}>
+							{path === REPLY_TEXT ? "the reply's text" : <code>{path}</code>}
+						</div>
+					))}
 				</dd>
 				<dt>budget</dt>
 				<dd>
@@ -66,7 +100,7 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 					)}
 				</dd>
 				<dt>involve</dt>
-				<dd>{involveWordsOf(mandate.involve)}</dd>
+				<dd>{involveSaidOf(mandate.involve)}</dd>
 				{mandate.peers.length > 0 && (
 					<>
 						<dt>peers</dt>

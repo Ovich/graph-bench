@@ -2,7 +2,6 @@
 // newest per grader, target and check; a trial of the rubric before the agreement is left out.
 import {
 	figuresOfTries,
-	type Mandate,
 	type RoundFigures,
 	type RoundGrades,
 	type TryGrade,
@@ -78,20 +77,6 @@ export function triesGradesOf(
 	return marks;
 }
 
-/** Whether a grade backs the main agent's verdict: not its own, and filed blind, by a peer, or by the script a check names. */
-const independentIn =
-	(mandate: Mandate) =>
-	(grade: GradeRecord): boolean => {
-		if (grade.by === "agent") return false;
-		if (grade.blind || mandate.peers.some((peer) => peer.name === grade.by))
-			return true;
-		const check = mandate.checks?.find((each) => each.name === grade.check);
-		return (
-			grade.source !== undefined &&
-			(mandate.checks ? check?.by === "script" : grade.check === undefined)
-		);
-	};
-
 /** The grades the experiment counts, by variant: one read, then again only those of the variants a write touched. */
 export const gradesByVariantOf = (
 	context: RecordsContext,
@@ -127,7 +112,6 @@ export function roundGradesOf(
 				.filter((each) => each.status !== "failed")
 				.map((each) => each.n),
 		),
-		independentIn(experiment.mandate),
 	);
 }
 

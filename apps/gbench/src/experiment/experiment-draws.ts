@@ -75,7 +75,7 @@ export function afterKeep(
 	);
 	const dollars = draws.reduce((sum, each) => sum + each.dollars, 0);
 	return {
-		text: `the next versions are compared with it: draw its answers again, about ${moneyText(dollars)}, since these won by their luck too; then measure how far it is from the original`,
+		text: `it is the one to beat now: draw its answers again, about ${moneyText(dollars)}, since these won by their luck too; then measure how far it is from the original`,
 		next: [
 			...draws.map(({ line }) => line),
 			...(original

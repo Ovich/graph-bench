@@ -9,6 +9,7 @@ import {
 import { Experiment } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
+import { isImportedWhy } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer is an act (see-graph#D28) when it did not fail or refuse, read by its exit. */
@@ -130,6 +131,20 @@ function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 		.replace(/\s+\d\d:\d\d:\d\d\b/g, "");
 }
 
+/** A send in the person's words: what was tried, and on which case; without a --why, its first line as it is. */
+function sentWordsOf(
+	{ records }: InstanceContext,
+	{ flags }: VerbRequest,
+	{ acted, data }: VerbAnswer,
+): string | undefined {
+	const name = (data as { variants?: string[] } | null)?.variants?.at(-1);
+	const variant = acted && name ? records.variants.get(name) : undefined;
+	if (!variant?.why || isImportedWhy(variant.why)) return undefined;
+	const of = records.labs.get(variant.lab)?.source.case ?? variant.lab;
+	const tries = Number(flags.n ?? 3);
+	return `“${variant.why}”: ${tries} ${tries === 1 ? "try" : "tries"} on ${of}`;
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
@@ -142,7 +157,8 @@ export async function answerVerb(
 		act: isAct(verb, answer),
 		...addressedPlace(answer.address),
 		command: request.command ?? commandOf(verb, request),
-		text: activitySummaryOf(verb, answer),
+		text:
+			sentWordsOf(context, request, answer) ?? activitySummaryOf(verb, answer),
 		...(experiment ? { experiment } : {}),
 	});
 	return answer;

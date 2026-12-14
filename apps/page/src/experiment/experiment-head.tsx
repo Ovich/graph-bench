@@ -5,18 +5,16 @@ import type {
 	ExperimentSummary,
 } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
-import { countOf } from "../lib/amount-words";
 import { useDismiss } from "../lib/dismiss";
 import { momentWordsOf } from "../lib/local-time";
 import { ExperimentMandate } from "./experiment-mandate";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
 import { stateLookOf, stateWordsOf } from "./experiment-words";
 
-/** What tells two experiments apart in the picker: its time, rounds and kept, its state (experience-fixes#D16, v2-X7). */
+/** What tells two experiments apart in the picker: its time, how many were kept, its state (experience-fixes#D16, v2-X7). */
 function pickerDetailsOf(experiment: ExperimentSummary): string {
 	return [
 		momentWordsOf(experiment.opened),
-		countOf(experiment.roundCount, "round"),
 		`${experiment.keptCount} kept`,
 		stateWordsOf(experiment.state),
 	].join(" · ");

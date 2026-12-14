@@ -1,11 +1,13 @@
 // The grades over the experiment: how far each version stood from the one it was compared with. Every step starts at 0
 // again, for steps do not add up; the diamond is the one measured against the original.
-import type {
-	Comparison,
-	ExperimentComparisons,
-	GradeStep,
+import {
+	type Comparison,
+	type ExperimentComparisons,
+	type GradeStep,
+	signedGrade,
 } from "@graph-bench/contracts";
-import { nameOf, signedOf } from "./comparisons-reading";
+import { nameOf } from "./comparisons-reading";
+import { RubricButton } from "./rubric-button";
 
 const HEIGHT = 164;
 const TOP = 2.6;
@@ -43,6 +45,7 @@ export function StepsGraph(props: {
 		)
 		.reverse();
 	if (steps.length === 0) return null;
+	const rubric = held.rubrics.at(-1);
 	const lit = steps.find((each) => each.n === pointing.at);
 	const kept = new Set(
 		held.decisions
@@ -55,19 +58,22 @@ export function StepsGraph(props: {
 			aria-label="grades over the experiment"
 			data-testid="steps-graph"
 		>
-			<p className="cp-said">
-				{lit ? (
-					<>
-						<b>{signedOf(lit.step.value)}</b>{" "}
-						<i>
-							{signedOf(lit.step.low)} to {signedOf(lit.step.high)}
-						</i>{" "}
-						{nameOf(held, lit.a)} <i>against {nameOf(held, lit.b)}</i>
-					</>
-				) : (
-					<i>better or worse than the version named below, in grade points</i>
-				)}
-			</p>
+			<div className="cp-titled">
+				<p className="cp-said">
+					{lit ? (
+						<>
+							<b>{signedGrade(lit.step.value)}</b>{" "}
+							<i>
+								{signedGrade(lit.step.low)} to {signedGrade(lit.step.high)}
+							</i>{" "}
+							{nameOf(held, lit.a)} <i>against {nameOf(held, lit.b)}</i>
+						</>
+					) : (
+						<i>better or worse than the version named below, in grade points</i>
+					)}
+				</p>
+				{rubric && <RubricButton rubric={rubric} />}
+			</div>
 			<Legend steps={steps} kept={kept.size > 0} />
 			<div className="cp-field" style={{ height: HEIGHT }}>
 				{[1, 0, -1].map((points) => (
@@ -76,7 +82,7 @@ export function StepsGraph(props: {
 						className={points ? "cp-tick" : "cp-tick zero"}
 						style={{ top: yOf(points) }}
 					>
-						<i>{points ? signedOf(points).replace(".0", "") : "0"}</i>
+						<i>{points ? signedGrade(points).replace(".0", "") : "0"}</i>
 					</span>
 				))}
 				<div className="cp-marks">
@@ -98,7 +104,7 @@ export function StepsGraph(props: {
 								.filter(Boolean)
 								.join(" ")}
 							style={{ left: `${((index + 0.5) / steps.length) * 100}%` }}
-							aria-label={`compare:${each.n}, ${nameOf(held, each.a)}: ${signedOf(each.step.value)}`}
+							aria-label={`compare:${each.n}, ${nameOf(held, each.a)}: ${signedGrade(each.step.value)}`}
 							{...pointed(pointing, each.n)}
 							onClick={() => props.onOpen(each.n)}
 						>
@@ -118,7 +124,7 @@ export function StepsGraph(props: {
 												: yOf(each.step.low) + 1,
 									}}
 								>
-									{signedOf(each.step.value)}
+									{signedGrade(each.step.value)}
 								</span>
 							)}
 							{kept.has(each.n) && <em style={{ top: yOf(-0.1) }}>kept</em>}
@@ -175,7 +181,6 @@ function Against(props: { held: ExperimentComparisons; steps: Graded[] }) {
 					key={first.n}
 					className={first.fromStart && "start"}
 					style={{ flexGrow: count }}
-					title={nameOf(props.held, first.b)}
 				>
 					{nameOf(props.held, first.b)}
 				</span>

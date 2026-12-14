@@ -10,7 +10,6 @@ import {
 	isKeptUncertain,
 	judgedByOf,
 	rowsOf,
-	signedOf,
 	waitingOf,
 	withNoOtherJudge,
 } from "./comparisons-reading";
@@ -152,13 +151,4 @@ test("how many answers a judge has read is said while it is some and not all", (
 			answersJudgedOf(version("shorter", { answersJudged })),
 		),
 	).toEqual([undefined, "21 of 63 answers judged", undefined]);
-});
-
-test("grade points carry their sign, and none when there is nothing", () => {
-	expect([0.84, -0.4, 0.04, -0.04].map(signedOf)).toEqual([
-		"+0.8",
-		"−0.4",
-		"0.0",
-		"0.0",
-	]);
 });

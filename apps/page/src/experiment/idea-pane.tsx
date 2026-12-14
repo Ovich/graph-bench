@@ -5,6 +5,7 @@ import type {
 	ExperimentDetail,
 	ExperimentIdea,
 	ExperimentRound,
+	LabContext,
 	LabDetail,
 	LabTry,
 } from "@graph-bench/contracts";
@@ -19,12 +20,14 @@ import {
 	useState,
 } from "react";
 import {
+	contextPathOf,
 	partsRead,
 	type ReplyPart,
 	RoundContext,
 	replyPartsOf,
 	replyWordsOf,
 	TextDiff,
+	useVersionedRead,
 } from "../lab";
 import { countOf, dollarsOf, tokensOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
@@ -33,7 +36,7 @@ import { foundIn, MarkedText } from "../lib/marked-text";
 import { sideOf } from "../lib/side-by-side";
 import { useReadJson } from "../lib/use-read-json";
 import { type CallColumns, CallsTable, LostOf } from "./calls-table";
-import { useChanges, type VariantChange } from "./changes";
+import { changeOf, useChanges, type VariantChange } from "./changes";
 import { Moment, SentAt } from "./idea-parts";
 import {
 	areOneWord,
@@ -239,23 +242,33 @@ function FirstChoice(props: {
 
 // ── what it changed ──────────────────────────────────────────────────────
 
-/** What a version changed, read once it is opened: on its newest call, for the pane of a comparison. */
-export function Changed(props: {
-	row: IdeaRow;
-	/** The name of what it was made from. */
-	from?: string;
+/** A variant is its lab's name and a number; the original goes by the lab's name alone. */
+export const labOfVariant = (variant: string): string =>
+	variant.replace(/-\d+$/, "");
+
+/** What one version says otherwise than the other it was compared with, on a case both answered. */
+export function ChangedBetween(props: {
+	variant: string;
+	against: string;
+	/** The name of the other. */
+	from: string;
 }) {
-	const read = useChanges(props.row.idea ? props.row.lanes.slice(0, 1) : []);
-	const [change] = read.values();
-	if (!change) return null;
+	const { variant, against, from } = props;
+	const lab = labOfVariant(variant);
+	const reading = useVersionedRead<LabContext>(
+		`${contextPathOf(lab, variant)}?against=${encodeURIComponent(against)}`,
+		"",
+	);
 	return (
 		<section className="changed" data-component="experiment-change">
-			<h4>
-				What was changed from{" "}
-				{props.from ??
-					(change.parentIsOriginal ? "the original" : `v:${change.parent}`)}
-			</h4>
-			<Change change={change} />
+			<h4>What was changed from {from}</h4>
+			{!reading ? (
+				<p className="f">reading the two requests…</p>
+			) : "problem" in reading ? (
+				<p className="f">the two could not be read ({reading.problem})</p>
+			) : (
+				<Change change={changeOf({ lab, variant }, reading.value)} />
+			)}
 		</section>
 	);
 }

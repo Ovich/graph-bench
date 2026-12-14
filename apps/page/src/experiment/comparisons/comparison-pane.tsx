@@ -1,14 +1,15 @@
 // A comparison opened: what was changed, what it found, what was decided, then its pairs, the lost ones first. A block for
 // the whole and one inside each pair, read the same way: a few lines, and a press that gives the rest.
-import {
-	type ComparedPair,
-	type Comparison,
-	type ExperimentComparisons,
-	GRADE_SCALE,
-	type PairResult,
+import type {
+	ComparedPair,
+	Comparison,
+	ExperimentComparisons,
+	PairResult,
+	Side,
 } from "@graph-bench/contracts";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { countOf, percentOf } from "../../lib/amount-words";
+import { ChangedBetween, labOfVariant } from "../idea-pane";
 import {
 	Apart,
 	CriterionSteps,
@@ -20,12 +21,11 @@ import {
 import { nameOf, rowsOf, useComparisonDetail } from "./comparisons-reading";
 import { Block, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { PairsPage } from "./pairs-page";
+import { ScaleWords } from "./rubric-button";
 
 export function ComparisonPane(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
-	/** What `a` says otherwise. */
-	changed: ReactNode;
 	/** The pair read over the whole window. */
 	pair?: number;
 	onPair: (pair: number | undefined) => void;
@@ -41,7 +41,7 @@ export function ComparisonPane(props: {
 			data-testid="opened-comparison"
 			data-component="experiment-comparison"
 		>
-			{kind !== "same" && props.changed}
+			{kind !== "same" && <WhatChanged {...props} />}
 			{!numbers ? (
 				<p className="cp-none">
 					<VerdictWord comparison={comparison} />
@@ -60,6 +60,32 @@ export function ComparisonPane(props: {
 				</>
 			)}
 		</div>
+	);
+}
+
+/** The difference of the two requests, on a case both answered; before there is a pair, on a call both were tried on. */
+function WhatChanged(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+}) {
+	const { held, comparison } = props;
+	const reading = useComparisonDetail(comparison);
+	if (!reading) return null;
+	const pair = "value" in reading ? reading.value.pairs[0] : undefined;
+	const variantOf = (side: Side) =>
+		pair
+			? /^v:([^/]+)/.exec(pair[side].address)?.[1]
+			: held.versions.find((each) => each.key === comparison[side])?.variant;
+	const [variant, against] = [variantOf("a"), variantOf("b")];
+	if (!variant || !against) return null;
+	// with no pair yet the two may be of two cases, whose messages differ by themselves: said by neither
+	if (!pair && labOfVariant(variant) !== labOfVariant(against)) return null;
+	return (
+		<ChangedBetween
+			variant={variant}
+			against={against}
+			from={nameOf(held, comparison.b)}
+		/>
 	);
 }
 
@@ -153,14 +179,7 @@ function WholeBlock(props: {
 					rubric?.criteria.find((each) => each.name === name)?.asks
 				}
 			/>
-			<dl>
-				{GRADE_SCALE.map(([grade, meaning]) => (
-					<div key={grade}>
-						<dt>{grade}</dt>
-						<dd>{meaning}</dd>
-					</div>
-				))}
-			</dl>
+			<ScaleWords />
 			{opinions.map((opinion) => (
 				<p key={`${opinion.by}${opinion.at}`}>
 					<b>{opinion.by}</b> {opinion.kind}: {opinion.words}
@@ -238,7 +257,7 @@ function Pairs(props: {
 	pair?: number;
 	onPair: (pair: number | undefined) => void;
 }) {
-	const reading = useComparisonDetail(props.comparison.n);
+	const reading = useComparisonDetail(props.comparison);
 	const [chosen, setChosen] = useState<PairResult>();
 	const [opened, setOpened] = useState<number | null>();
 	if (!reading || "problem" in reading)

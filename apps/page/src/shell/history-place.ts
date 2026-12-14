@@ -21,14 +21,26 @@ export const historyPlaceOf = (
 /** An experiment's and a comparison's are the addresses a person says and types; any other place is written whole. */
 export function historyKeyOf(place: HistoryPlace): string {
 	const { address } = place;
-	return address && isLabPlace(address) && !address.round && !address.lab
-		? labScreenAddressOf(address)
-		: JSON.stringify(place);
+	if (!address || !isLabPlace(address) || address.lab)
+		return JSON.stringify(place);
+	// a version's says its experiment too: the variant alone does not
+	return address.round && address.experiment
+		? `${address.experiment}/${labScreenAddressOf(address)}/r:${address.round.round}`
+		: labScreenAddressOf(address);
 }
 
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (/^exp:\d+$/.test(key)) return { address: { lab: "", experiment: key } };
+	const version = /^(exp:\d+)\/v:([^/]+)\/r:(\d+)$/.exec(key);
+	if (version?.[2])
+		return {
+			address: {
+				lab: "",
+				experiment: version[1],
+				round: { variant: version[2], round: Number(version[3]) },
+			},
+		};
 	const comparison = comparisonOfTyped(key);
 	if (comparison) return { address: { lab: "", comparison } };
 	try {

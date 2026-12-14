@@ -851,3 +851,11 @@ button.cl:hover {
 		max-width: 120px;
 	}
 }
+/* `/` is the filter's on a page that has one, and the address field's on any other */
+.keys .finds,
+.app:has(.dt-q) .keys .goes {
+	display: none;
+}
+.app:has(.dt-q) .keys .finds {
+	display: inline;
+}
