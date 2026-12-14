@@ -71,6 +71,7 @@ import {
 } from "./experiment-verbs";
 import { filedVerdict, isDropped } from "./experiment-verdicts";
 import {
+	clashesOf,
 	criteriaOf,
 	requestOf,
 	versionOfVariant,
@@ -78,7 +79,7 @@ import {
 	versionTyped,
 } from "./experiment-versions";
 
-export { type HeldVersion, ORIGINAL } from "./experiment-versions";
+export { apartLines, type HeldVersion, ORIGINAL } from "./experiment-versions";
 
 import {
 	rubricAgreed,
@@ -300,6 +301,8 @@ export const Experiment = {
 	versions: versionsOf,
 	version: versionOfVariant,
 	versionTyped,
+	/** Why labs cannot be the cases they would be named. */
+	clashes: clashesOf,
 	/** A lab's request of a version. */
 	request: requestOf,
 	criteria: criteriaOf,

@@ -44,6 +44,7 @@ const STDIN_FLAGS = [
 	"state-file",
 	"config-file",
 	"from-request",
+	"cases",
 	"patch",
 	"mandate",
 	"rubric",
@@ -363,6 +364,8 @@ async function instanceAnswer(
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
 		}
+		if (verb === "lab" && typeof flags.cases === "string")
+			request.inputText = await readGivenText(flags.cases);
 		// the compare spec: the judges' lines or the replies read here, the flag stays; a folder by its real path
 		if (verb === "compare") {
 			const given = flags.picks ?? flags.replies ?? flags.translations;

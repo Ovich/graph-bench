@@ -5,12 +5,19 @@ import {
 	EXIT,
 	type ExperimentVersion,
 	keepWords,
+	NO_OTHER_JUDGE,
 	type Side,
 	signedGrade,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { basisWords, type ExperimentContext } from "../experiment";
+import {
+	apartLines,
+	basisWords,
+	type ExperimentContext,
+	ORIGINAL,
+} from "../experiment";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { findingOf } from "./compare-numbers";
@@ -102,7 +109,23 @@ function versionLines(
 	experiment: ExperimentRecord,
 ): string[] {
 	const read = comparisonsIn(context, experiment);
-	if (read.comparisons.length === 0) return [];
+	const apart = apartLines(context, experiment);
+	if (read.comparisons.length === 0) {
+		// decided on before a decision had to say what it rests on; the original is nobody's to judge
+		const isOld = read.decisions.some(({ basis }) => basis.on === "recorded");
+		const tried = read.versions.filter(({ key }) => key !== ORIGINAL);
+		const alone = tried.filter(
+			({ judged }) =>
+				!judged ||
+				(judged.on === "recorded" && judged.judged === NO_OTHER_JUDGE),
+		).length;
+		return isOld && alone
+			? [
+					`${alone} of ${plural(tried.length, "version")}: ${NO_OTHER_JUDGE}`,
+					...apart,
+				]
+			: apart;
+	}
 	const foundOf = (n: number | undefined) => {
 		const held = read.comparisons.find((each) => each.n === n);
 		return held?.numbers
@@ -153,6 +176,7 @@ function versionLines(
 	return [
 		`versions: ${read.versions.length}, ${settled} judged or decided on`,
 		...told.sort((one, other) => isFirst(one) - isFirst(other)).map(lineOf),
+		...apart,
 	];
 }
 

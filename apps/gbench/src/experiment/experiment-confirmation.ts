@@ -15,6 +15,7 @@ import { keepsOn } from "./experiment-reference";
 import type { ExperimentContext } from "./experiment-rounds";
 import { olderRubricOf } from "./experiment-rubric";
 import {
+	caseOf,
 	criteriaOf,
 	type HeldVersion,
 	ORIGINAL,
@@ -107,7 +108,10 @@ export function shortOfConfirming(
 	// choosing the cases is choosing the answer: those the keep rests on, nearly all
 	const [kept] = keepsOn(context, experiment, a);
 	const casesOf = (n: number) =>
-		Map.groupBy(context.records.comparisons.pairsOf(n), (pair) => pair.case);
+		Map.groupBy(context.records.comparisons.pairsOf(n), (pair) => {
+			const lab = context.records.variants.get(pair.a.variant)?.lab;
+			return lab ? caseOf(context, lab) : pair.case;
+		});
 	const read = casesOf(id);
 	const asked = [...casesOf(kept?.comparison ?? id).keys()];
 	const whole = asked.filter(

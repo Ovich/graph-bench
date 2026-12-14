@@ -5,6 +5,7 @@ import {
 	type Mandate,
 	type VersionKey,
 } from "@graph-bench/contracts";
+import { FEW } from "../lib/plural";
 import type { ExperimentRecord, VariantRecord } from "../records";
 import {
 	type ExperimentContext,
@@ -31,6 +32,14 @@ export interface HeldVersion {
 	label: string;
 }
 
+/** A lab that asks something else, as one version, than another lab of its case: it counts as its own case. */
+interface Apart {
+	lab: string;
+	other: string;
+	of: string;
+	key: VersionKey;
+}
+
 /** By key, in the order their first request was made. */
 export const versionsOf = (
 	context: ExperimentContext,
@@ -40,24 +49,81 @@ export const versionsOf = (
 		readVersionsOf(context, experiment),
 	);
 
-function readVersionsOf(
+/** What `--case` said of a lab; one opened on a variant is its lab's case; else a lab is its own. */
+export function caseOf(
+	context: ExperimentContext,
+	name: string,
+	named?: ReadonlyMap<string, string>,
+): string {
+	const { labs, variants } = context.records;
+	const source = labs.get(name)?.source;
+	const from =
+		source?.from === "variant"
+			? variants.get(source.variant.replace(/^v:/, ""))?.lab
+			: undefined;
+	return (
+		named?.get(name) ??
+		source?.case ??
+		(from && from !== name ? caseOf(context, from, named) : name)
+	);
+}
+
+const isOriginal = ({ key }: Apart) => key === ORIGINAL;
+const wordsOf = ({ key }: Apart) =>
+	key.startsWith("why:") ? `"${key.slice("why:".length)}"` : "one version";
+
+/** Why labs cannot be the cases they would be named: two requests of one version would stand on one case. */
+export const clashesOf = (
+	context: ExperimentContext,
+	named: ReadonlyMap<string, string>,
+): string[] => [
+	...new Set(
+		context.records.experiments
+			.list()
+			.flatMap((each) => requestsIn(context, each, named).apart)
+			.filter(({ lab, other }) => named.has(lab) || named.has(other))
+			.map(
+				(each) =>
+					`${each.other} and ${each.lab} on ${each.of}: ${isOriginal(each) ? "their originals are" : `${wordsOf(each)} is`} two different requests`,
+			),
+	),
+];
+
+/** The labs of these versions that are not the case they were named, each with why. */
+export function apartLines(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-): ReadonlyMap<VersionKey, HeldVersion> {
-	const { labs, variants } = context.records;
+	among?: readonly HeldVersion[],
+): string[] {
+	const { apart } = context.records.kept(`requests ${experiment.id}`, () =>
+		requestsIn(context, experiment),
+	);
+	const lines = apart
+		.filter(
+			({ lab }) =>
+				!among ||
+				among.some(({ variants }) => variants.some((each) => each.lab === lab)),
+		)
+		.map(
+			(each) =>
+				`${each.lab} counts as its own case, not ${each.of}: ${isOriginal(each) ? "its original" : wordsOf(each)} is another request there than in ${each.other}`,
+		);
+	return lines.length > FEW
+		? [...lines.slice(0, FEW), `and ${lines.length - FEW} more labs`]
+		: lines;
+}
+
+/** Every request the experiment holds, oldest first, with its version and case; a version has one request on a case. */
+function requestsIn(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	named?: ReadonlyMap<string, string>,
+) {
+	const { variants } = context.records;
 	const rounds = roundsOf(context, experiment.id);
 	const sent = new Map<string, number>();
 	for (const { variant, sentMs } of rounds)
 		sent.set(variant, Math.min(sentMs, sent.get(variant) ?? sentMs));
-	/** What `--case` said of a lab; one opened on a variant is its lab's case; else a lab is its own. */
-	const caseOf = (name: string): string => {
-		const source = labs.get(name)?.source;
-		const from =
-			source?.from === "variant"
-				? variants.get(source.variant.replace(/^v:/, ""))?.lab
-				: undefined;
-		return source?.case ?? (from && from !== name ? caseOf(from) : name);
-	};
 	const found: { key: VersionKey; of: string; variant: VariantRecord }[] = [];
 	for (const name of new Set(rounds.map((round) => round.lab))) {
 		const requests = variants.ofLab(name).flatMap((variant) => {
@@ -67,7 +133,7 @@ function readVersionsOf(
 				? [{ variant, facts }]
 				: [];
 		});
-		const of = caseOf(name);
+		const of = caseOf(context, name, named);
 		for (const { variant, facts } of requests) {
 			const { baseline, ...words } = facts;
 			const isAlone =
@@ -80,6 +146,50 @@ function readVersionsOf(
 	const sentAt = ({ variant }: (typeof found)[number]) =>
 		sent.get(variant.name) ?? Date.parse(variant.created);
 	found.sort((x, y) => sentAt(x) - sentAt(y));
+	// a lab's newest request of a version, the lab that asked it first before the others
+	const newest = new Map(
+		found.map((each) => [`${each.key}\u0000${each.variant.lab}`, each]),
+	);
+	const apart = new Map<string, Apart>();
+	for (const held of Map.groupBy(
+		newest.values(),
+		({ key, of }) => `${key}\u0000${of}`,
+	).values())
+		for (const [at, { key, of, variant }] of held.entries()) {
+			const other = held
+				.slice(0, at)
+				.find(
+					(each) =>
+						!apart.has(each.variant.lab) &&
+						each.variant.snapshot !== variant.snapshot,
+				)?.variant.lab;
+			if (other && !apart.has(variant.lab))
+				apart.set(variant.lab, { lab: variant.lab, other, of, key });
+		}
+	return {
+		found: found.map((each) =>
+			apart.has(each.variant.lab)
+				? {
+						...each,
+						// its name may be the very case it leaves
+						of:
+							each.variant.lab === each.of
+								? `lab:${each.of}`
+								: each.variant.lab,
+					}
+				: each,
+		),
+		apart: [...apart.values()],
+	};
+}
+
+function readVersionsOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): ReadonlyMap<VersionKey, HeldVersion> {
+	const { found } = context.records.kept(`requests ${experiment.id}`, () =>
+		requestsIn(context, experiment),
+	);
 	const versions = [...Map.groupBy(found, (each) => each.key)];
 	const numbers = context.records.experiments.numbered(
 		experiment.id,

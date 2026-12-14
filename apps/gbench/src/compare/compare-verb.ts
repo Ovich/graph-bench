@@ -3,9 +3,15 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXIT, type VerbAnswer, type VersionKey } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+	type VersionKey,
+} from "@graph-bench/contracts";
 import {
 	ANSWERS_LEAST,
+	apartLines,
 	Experiment,
 	type HeldVersion,
 	ORIGINAL,
@@ -13,7 +19,7 @@ import {
 import type { LabContext } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { namedByText } from "../lib/named-by-text";
-import { plural } from "../lib/plural";
+import { few, plural } from "../lib/plural";
 import { refused as refusedAnswer } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type {
@@ -76,7 +82,13 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 		isRejudged && !request.args.length ? undecided(context) : request.args;
 	const asked = askedOf(context, { ...request, args });
 	if ("exit" in asked) return asked;
-	const { experiment, a, b, kind, isFresh, replies } = asked;
+	const answer = answerFor(asked, request);
+	const apart = apartLines(context, asked.experiment, [asked.a, asked.b]);
+	return { ...answer, text: [answer.text, ...apart].join("\n") };
+};
+
+function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
+	const { context, experiment, a, b, kind, isFresh, replies } = asked;
 	const ofBoth = context.records.comparisons
 		.of(experiment.id)
 		.filter((each) => isOfBoth(each, a.key, b.key));
@@ -90,7 +102,7 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 			request.inputText ?? "",
 		);
 	const isFull = ({ setup }: ComparisonRecord) => setup.kind === "full";
-	if (isRejudged)
+	if (request.flags.again === true)
 		return judgedAgain(asked, ofBoth.findLast(isFull) ?? ofBoth.at(-1));
 	// once a full one exists, its answers by another rule for the replies are a look: only --fresh reads new ones
 	const isAgain = kind === "full" && ofBoth.some(isFull);
@@ -106,7 +118,7 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 		isAgain && !isFresh ? { ...asked, kind: "look", most: 1 } : asked,
 		ofBoth,
 	);
-};
+}
 
 /** The agent's translations, kept for the human's eyes alone: the judges read what the reader reads. */
 function translated(
@@ -446,16 +458,29 @@ function linesOf(
 
 /** Why no judge can be given these pairs, and the line that helps; undefined when one can. */
 function whyNot(
-	{ context, experiment, a, b, isFresh }: Asked,
+	{ context, experiment, a, b, isFresh, kind }: Asked,
 	drawn: Drawn,
 ): [why: string, next: string[]] | undefined {
 	if (commonCases(a, b).length === 0) {
 		const sharing = [...Experiment.versions(context, experiment).values()]
-			.filter((each) => each !== a && commonCases(a, each).length)
-			.map((each) => each.label);
+			.map((each) => ({ each, shared: commonCases(a, each).length }))
+			.filter(({ each, shared }) => each !== a && shared)
+			.sort((one, other) => other.shared - one.shared);
 		return [
-			`${a.label} and ${b.label} share no case: a lab is a case, or what --case said of it; ${sharing.length ? `${a.label} shares some with ${sharing.join(", ")}` : "no other version shares one"}`,
-			["gbench lab --help"],
+			`${a.label} and ${b.label} share no case: a lab is its own case until --cases names it; ${sharing.length ? `${a.address} shares most with ${few(sharing.map(({ each, shared }) => `${each.address} (${shared})`))}` : "no other version shares one"}`,
+			[
+				...(sharing[0]
+					? [
+							gbenchLine(
+								"compare",
+								a.address,
+								sharing[0].each.address,
+								...(kind === "look" ? ["--pairs", "1"] : []),
+							),
+						]
+					: []),
+				gbenchLine("lab", "--cases", "<file>"),
+			],
 		];
 	}
 	if (drawn.pairs.length === 0)

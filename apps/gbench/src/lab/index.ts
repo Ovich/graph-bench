@@ -21,6 +21,7 @@ import {
 	sendWaitLines,
 	sentTagged,
 } from "./lab-batch";
+import { CASE_NAME, casesNamed } from "./lab-cases";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { labsFolderOf } from "./lab-folder";
 import { importedFiles } from "./lab-import";
@@ -64,13 +65,23 @@ export const labVerb: VerbHandler<Records> = async (context, request) => {
 			["gbench lab --help"],
 		);
 	const of = text(request.flags.case);
-	if (request.flags.case !== undefined && !/^[\w.-]{1,60}$/.test(of ?? ""))
+	if (request.flags.case !== undefined && !CASE_NAME.test(of ?? ""))
 		return refused(
 			context,
 			"lab",
 			`--case takes one name of letters, digits, _ . -: not ${of ?? "empty"}`,
 			["gbench lab --help"],
 		);
+	const known = request.args[0]?.replace(/^lab:/, "") ?? "";
+	if (request.flags.cases !== undefined)
+		return casesNamed(context, request.inputText ?? "");
+	if (
+		of &&
+		!request.flags.as &&
+		!tags.length &&
+		context.records.labs.get(known)
+	)
+		return casesNamed(context, `${known} ${of}`);
 	if (request.files) {
 		const { as, why, from } = request.flags;
 		return importedFiles(context, request.files, {
@@ -89,7 +100,11 @@ export const labVerb: VerbHandler<Records> = async (context, request) => {
 	const lab = (opened.data as { lab?: unknown }).lab;
 	if (opened.exit !== 0 || typeof lab !== "string") return opened;
 	if (tags.length) context.records.labs.addTags(lab, tags);
-	if (of) context.records.labs.setCase(lab, of);
+	if (of) {
+		const named = casesNamed(context, `${lab} ${of}`);
+		if (named.exit !== 0)
+			return { ...named, text: `${opened.text}\n${named.text}` };
+	}
 	const held = context.records.labs.get(lab)?.tags.join(", ");
 	const resend = resendNextLines(context, lab);
 	return {

@@ -276,7 +276,8 @@ const verbTable: VerbEntry[] = [
 			"  --from-request <folder> | <file> <file> … --tag <t>   many at once: each file a lab named after it or, where that lab exists, its next variant",
 			"  --why '<words>'   with --from-request: the version these requests are, in a line the human understands   --from v12|original   what they were written from, else each lab's newest",
 			"  --tag <t>[,<t>]   on any lab line: tag the lab, for resend --tag and rates --tag",
-			"  --case <name>   on any lab line: the case it is, for compare, when each version has labs of its own; else a lab is its own case",
+			"  --case <name>   on any lab line, or gbench lab <lab> --case <name>: the case it is, for compare, when each version has labs of its own; else a lab is its own case",
+			"  --cases <file|->   the same for many labs that exist, a line each: <lab> <case>; all or none",
 		].join("\n"),
 		flags: {
 			as: "text",
@@ -286,6 +287,7 @@ const verbTable: VerbEntry[] = [
 			why: "text",
 			tag: "text",
 			case: "text",
+			cases: "text",
 		},
 		answeredBy: "lab",
 	},
