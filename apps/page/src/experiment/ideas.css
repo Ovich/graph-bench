@@ -345,11 +345,9 @@
 	z-index: 1;
 	border-top: 1px solid var(--line2);
 }
-.idea-row.original .idea-title > span {
-	flex: none;
-}
+/* what stands beside its name gives way first */
 .idea-row.original .idea-title em {
-	flex: 0 1 auto;
+	flex: 0 99 auto;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
