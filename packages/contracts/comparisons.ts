@@ -84,7 +84,8 @@ export interface Rubric {
 /** Someone else's judgment of a version, never its author's: what a decision can rest on. */
 export type VersionJudgment =
 	| { on: "comparison"; n: number; look?: true }
-	| { on: "script"; check: string }
+	/** Its count on the version, as it stood: a script's count may speak against it. */
+	| ({ on: "script"; check: string } & Count)
 	| { on: "peer"; by: string }
 	| { on: "person" }
 	/** It never answered: its failed sends are the evidence, for a drop alone. */
@@ -136,8 +137,9 @@ export interface ExperimentVersion {
 	/** When its first request was sent. */
 	at: string;
 	cases: number;
-	/** Answered tries. */
+	/** Answered tries, and how many of them a judge has read. */
 	answers: number;
+	answersJudged: number;
 	/** Tries a script passed, per check. */
 	checks: ({ name: string; by: string } & Count)[];
 	opinions: VersionOpinion[];

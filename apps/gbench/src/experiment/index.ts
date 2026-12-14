@@ -9,6 +9,12 @@ import type { ExperimentRecord, Records } from "../records";
 import { HELP_LINE } from "./consts";
 import { drawOf } from "./experiment-draws";
 import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
+import {
+	basisOf,
+	countsOf,
+	judgmentsOf,
+	recordedJudge,
+} from "./experiment-judged";
 import { experimentOfVariant } from "./experiment-late";
 import {
 	briefOf,
@@ -180,6 +186,12 @@ export const Experiment = {
 	ideaFacts: ideaFactsOf,
 	/** What the next versions are compared with. */
 	reference: referenceOf,
+	/** Who judged a version, the strongest first; who marked one before that was asked; what a decision rests on. */
+	judgments: judgmentsOf,
+	recordedJudge,
+	basis: basisOf,
+	/** What scripts counted on a version's answers. */
+	counts: countsOf,
 	/** The line that draws a version's answers again, and its price. */
 	draw: drawOf,
 	/** The comparison a version was kept on, if it was. */

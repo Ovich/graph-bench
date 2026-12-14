@@ -31,6 +31,30 @@ export const comparisonsOf = (
 				(each.a === version.key || each.b === version.key),
 		);
 
+/** What scripts counted on a version's answers, per check of the rubric. */
+export function countsOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	version: HeldVersion,
+): { name: string; by: string; count: number; of: number }[] {
+	const marks = gradesByVariantOf(context, experiment);
+	return (experiment.mandate.checks ?? []).flatMap(({ name, by }) => {
+		const held = version.variants.flatMap((variant) =>
+			(marks.get(variant.name) ?? []).filter((mark) => mark.check === name),
+		);
+		return by === "script" && held[0]
+			? [
+					{
+						name,
+						by: held[0].by,
+						count: held.filter((mark) => mark.ok).length,
+						of: held.length,
+					},
+				]
+			: [];
+	});
+}
+
 /** Every judgment a version has from another than its author, the strongest first. */
 export function judgmentsOf(
 	context: ExperimentContext,
@@ -43,14 +67,6 @@ export function judgmentsOf(
 		held.findLast((each) => each.setup.kind === kind)?.id;
 	const [full, look] = [newest("full"), newest("look")];
 	const names = new Set(version.variants.map((variant) => variant.name));
-	const marks = gradesByVariantOf(context, experiment);
-	const checks = (experiment.mandate.checks ?? []).filter(
-		(check) =>
-			check.by === "script" &&
-			[...names].some((name) =>
-				marks.get(name)?.some((mark) => mark.check === check.name),
-			),
-	);
 	const peers = records.verdicts
 		.of(experiment.id)
 		.flatMap((each) =>
@@ -61,7 +77,12 @@ export function judgmentsOf(
 	);
 	return [
 		...(full ? [{ on: "comparison" as const, n: full }] : []),
-		...checks.map(({ name }) => ({ on: "script" as const, check: name })),
+		...countsOf(context, experiment, version).map(({ name, count, of }) => ({
+			on: "script" as const,
+			check: name,
+			count,
+			of,
+		})),
 		...(look
 			? [{ on: "comparison" as const, n: look, look: true as const }]
 			: []),
@@ -69,21 +90,6 @@ export function judgmentsOf(
 		...(isSilent ? [{ on: "no answer" as const }] : []),
 	];
 }
-
-/** A judgment as it is typed after `--on`, and kept in the records. */
-export const typedOf = (judgment: VersionJudgment): string => {
-	switch (judgment.on) {
-		case "comparison":
-		case "person":
-			return judgment.on;
-		case "script":
-			return `check:${judgment.check}`;
-		case "peer":
-			return `peer:${judgment.by}`;
-		case "no answer":
-			return judgment.on;
-	}
-};
 
 /** The one condition (the person, 2026-12-14): what each kind of decision can rest on. */
 const canRest = (kind: VerdictKind, judgment: VersionJudgment): boolean => {
@@ -121,8 +127,7 @@ export function evidenceFor(
 	const judgment = all.find(
 		(each) =>
 			on === undefined ||
-			typedOf(each) === on ||
-			(on === "peer" && each.on === on),
+			(each.on === "script" ? `check:${each.check}` : each.on) === on,
 	);
 	if (judgment) return { judgment };
 	const isKeep = kind === "keep";
@@ -155,31 +160,15 @@ export function recordedJudge(
 }
 
 /** What a filed decision rests on. */
-export function basisOf(
+export const basisOf = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	verdict: VerdictRecord,
-): DecisionBasis {
-	const { restsOn, comparison } = verdict;
-	if (restsOn === "comparison" && comparison !== undefined) {
-		const kind = context.records.comparisons.get(comparison)?.setup.kind;
-		return {
-			on: "comparison",
-			n: comparison,
-			...(kind === "look" ? { look: true } : {}),
-		};
-	}
-	if (restsOn === "person" || restsOn === "no answer") return { on: restsOn };
-	const [, by, name = ""] = /^(check|peer):(.*)$/.exec(restsOn ?? "") ?? [];
-	if (by)
-		return by === "peer"
-			? { on: "peer", by: name }
-			: { on: "script", check: name };
-	return {
+): DecisionBasis =>
+	verdict.restsOn ?? {
 		on: "recorded",
 		judged: recordedJudge(context, experiment, verdict.variant),
 	};
-}
 
 /** The basis as a decision's row keeps it, with the comparison it stands beside whatever it rests on. */
 export function restedOn(
@@ -194,7 +183,7 @@ export function restedOn(
 			? judgment.n
 			: version && comparisonsOf(context, experiment, version).at(-1)?.id;
 	return {
-		restsOn: typedOf(judgment),
+		restsOn: judgment,
 		...(beside === undefined ? {} : { comparison: beside }),
 	};
 }
@@ -205,7 +194,7 @@ export function basisWords(basis: DecisionBasis): string {
 		case "comparison":
 			return `${basis.look ? "a look, " : ""}compare:${basis.n}`;
 		case "script":
-			return `the script's count of ${basis.check}`;
+			return `the script's count of ${basis.check}, ${basis.count} of ${basis.of}`;
 		case "peer":
 			return `${basis.by}'s verdict`;
 		case "person":

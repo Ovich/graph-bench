@@ -109,11 +109,7 @@ CREATE TABLE IF NOT EXISTS comparisons (
 	at TEXT NOT NULL, ended TEXT, setup TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS comparison_pairs (
-	comparison INTEGER NOT NULL, n INTEGER NOT NULL, blind_id TEXT NOT NULL, case_name TEXT NOT NULL,
-	a_variant TEXT NOT NULL, a_n INTEGER NOT NULL, a_text TEXT NOT NULL,
-	b_variant TEXT NOT NULL, b_n INTEGER NOT NULL, b_text TEXT NOT NULL,
-	first TEXT NOT NULL, file INTEGER, better TEXT, grades TEXT, why TEXT,
-	PRIMARY KEY (comparison, n)
+	comparison INTEGER NOT NULL, n INTEGER NOT NULL, pair TEXT NOT NULL, PRIMARY KEY (comparison, n)
 ) WITHOUT ROWID;
 `;
 

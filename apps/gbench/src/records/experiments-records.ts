@@ -8,6 +8,7 @@ import type {
 	Mandate,
 	VerdictKind,
 	VerdictState,
+	VersionJudgment,
 } from "@graph-bench/contracts";
 import { keptUntilWrite } from "./kept-readings";
 
@@ -50,8 +51,8 @@ export interface VerdictRecord {
 	agreedWords?: string;
 	state: VerdictState;
 	at: string;
-	/** `comparison`, `person`, `reading` or `check:<name>`; absent before comparisons, and on an ask or an opinion. */
-	restsOn?: string;
+	/** Absent before it was asked, and on an ask or an opinion. */
+	restsOn?: VersionJudgment;
 	/** The version's newest finished comparison when it was filed. */
 	comparison?: number;
 }
@@ -108,7 +109,9 @@ const verdictOf = (row: Row): VerdictRecord => ({
 	agreedWords: orUndefined(row.agreed_words as string | null),
 	state: row.state as VerdictState,
 	at: row.at as string,
-	restsOn: orUndefined(row.rests_on as string | null),
+	restsOn: row.rests_on
+		? (JSON.parse(String(row.rests_on)) as VersionJudgment)
+		: undefined,
 	comparison: orUndefined(row.comparison as number | null),
 });
 
@@ -278,7 +281,7 @@ export function experimentWritesOf(database: Database, now: () => string) {
 							verdict.agreedWords ?? null,
 							verdict.state,
 							now(),
-							verdict.restsOn ?? null,
+							verdict.restsOn ? JSON.stringify(verdict.restsOn) : null,
 							verdict.comparison ?? null,
 						],
 					).lastInsertRowid,

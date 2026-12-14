@@ -75,5 +75,5 @@ export const keptOnOf = (
 	key: VersionKey,
 ): number | undefined => {
 	const keep = keepOf(context, experiment, key);
-	return keep?.restsOn === "comparison" ? keep.comparison : undefined;
+	return keep?.restsOn?.on === "comparison" ? keep.restsOn.n : undefined;
 };

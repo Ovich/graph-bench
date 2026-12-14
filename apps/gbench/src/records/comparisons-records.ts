@@ -62,41 +62,20 @@ export interface PairRecord {
 	why?: string;
 }
 
-type Row = Record<string, string | number | null>;
-const json = (value: unknown) =>
-	value === undefined ? null : JSON.stringify(value);
-const parsed = <Value>(value: string | number | null | undefined) =>
-	value == null ? undefined : (JSON.parse(String(value)) as Value);
-
-const comparisonOf = (row: Row): ComparisonRecord => ({
-	id: Number(row.id),
-	experiment: Number(row.experiment),
-	a: String(row.a),
-	b: String(row.b),
-	at: String(row.at),
-	...(row.ended ? { ended: String(row.ended) } : {}),
-	setup: parsed<ComparisonSetup>(row.setup ?? null) as ComparisonSetup,
+interface Row {
+	id: number;
+	experiment: number;
+	a: string;
+	b: string;
+	at: string;
+	ended: string | null;
+	setup: string;
+}
+const comparisonOf = ({ ended, setup, ...row }: Row): ComparisonRecord => ({
+	...row,
+	...(ended ? { ended } : {}),
+	setup: JSON.parse(setup) as ComparisonSetup,
 });
-
-const pairOf = (row: Row): PairRecord => {
-	const sideOf = (side: Side): PairSide => ({
-		variant: String(row[`${side}_variant`]),
-		n: Number(row[`${side}_n`]),
-		text: String(row[`${side}_text`]),
-	});
-	return {
-		n: Number(row.n),
-		blindId: String(row.blind_id),
-		case: String(row.case_name),
-		a: sideOf("a"),
-		b: sideOf("b"),
-		first: row.first as Side,
-		file: row.file === null ? undefined : Number(row.file),
-		better: (row.better ?? undefined) as PairRecord["better"],
-		grades: parsed<PairRecord["grades"]>(row.grades ?? null),
-		why: row.why === null ? undefined : String(row.why),
-	};
-};
 
 export const comparisonReadsOf = (database: Database) => ({
 	comparisons: {
@@ -116,19 +95,31 @@ export const comparisonReadsOf = (database: Database) => ({
 				.map(comparisonOf),
 		pairsOf: (id: number): PairRecord[] =>
 			database
-				.query<Row, [number]>(
-					"SELECT * FROM comparison_pairs WHERE comparison = ? ORDER BY n",
+				.query<{ pair: string }, [number]>(
+					"SELECT pair FROM comparison_pairs WHERE comparison = ? ORDER BY n",
 				)
 				.all(id)
-				.map(pairOf),
+				.map(({ pair }) => JSON.parse(pair) as PairRecord),
 	},
 });
 
 export function comparisonWritesOf(database: Database, now: () => string) {
-	const reads = comparisonReadsOf(database);
+	const keep = (id: number, pairs: PairRecord[], setup?: ComparisonSetup) => {
+		for (const pair of pairs)
+			database.run("INSERT OR REPLACE INTO comparison_pairs VALUES (?, ?, ?)", [
+				id,
+				pair.n,
+				JSON.stringify(pair),
+			]);
+		if (setup)
+			database.run("UPDATE comparisons SET setup = ? WHERE id = ?", [
+				JSON.stringify(setup),
+				id,
+			]);
+	};
 	return {
 		comparisons: {
-			...reads.comparisons,
+			...comparisonReadsOf(database).comparisons,
 			/** With its pairs, whole or not at all; `setupOf` is told the number it got. */
 			add: (
 				made: Pick<ComparisonRecord, "experiment" | "a" | "b">,
@@ -142,19 +133,7 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 							[made.experiment, made.a, made.b, now()],
 						).lastInsertRowid,
 					);
-					for (const { n, blindId, a, b, first, ...pair } of pairs)
-						database.run(
-							"INSERT INTO comparison_pairs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-							[
-								...[id, n, blindId, pair.case, a.variant, a.n, a.text],
-								...[b.variant, b.n, b.text, first, pair.file ?? null],
-								...[pair.better ?? null, json(pair.grades), pair.why ?? null],
-							],
-						);
-					database.run("UPDATE comparisons SET setup = ? WHERE id = ?", [
-						JSON.stringify(setupOf(id)),
-						id,
-					]);
+					keep(id, pairs, setupOf(id));
 					return id;
 				})(),
 			/** What the judges said, and what became of the comparison with it. */
@@ -164,19 +143,7 @@ export function comparisonWritesOf(database: Database, now: () => string) {
 				change: { setup?: ComparisonSetup; isEnded?: boolean },
 			): void =>
 				database.transaction(() => {
-					for (const pair of picked)
-						database.run(
-							"UPDATE comparison_pairs SET blind_id = ?, file = ?, better = ?, grades = ?, why = ? WHERE comparison = ? AND n = ?",
-							[
-								...[pair.blindId, pair.file ?? null, pair.better ?? null],
-								...[json(pair.grades), pair.why ?? null, id, pair.n],
-							],
-						);
-					if (change.setup)
-						database.run("UPDATE comparisons SET setup = ? WHERE id = ?", [
-							JSON.stringify(change.setup),
-							id,
-						]);
+					keep(id, picked, change.setup);
 					if (change.isEnded)
 						database.run("UPDATE comparisons SET ended = ? WHERE id = ?", [
 							now(),

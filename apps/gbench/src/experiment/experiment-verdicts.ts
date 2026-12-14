@@ -29,20 +29,10 @@ import {
 } from "./experiment-verbs";
 import { versionOfVariant } from "./experiment-versions";
 
-/** As typed; `next` is how the old verb says go on, and how the records keep it. */
-const KINDS: Record<string, VerdictKind> = {
-	"go-on": "next",
-	next: "next",
-	keep: "keep",
-	drop: "drop",
-	ask: "ask",
-};
-const typedKind: Record<VerdictKind, string> = {
-	next: "go-on",
-	keep: "keep",
-	drop: "drop",
-	ask: "ask",
-};
+const KINDS: readonly VerdictKind[] = ["keep", "drop", "next", "ask"];
+/** Go on is `next` in the records and in the old verb. */
+const typedKind = (kind: VerdictKind): string =>
+	kind === "next" ? "go-on" : kind;
 
 const verdictBy = (verdict: Pick<VerdictRecord, "by">): string =>
 	verdict.by === "agent" ? "the agent" : verdict.by.peer;
@@ -206,7 +196,9 @@ export function filedVerdict(
 		refused(context, "verdict", why, [next]);
 	const usage = "gbench decide --help";
 	const variant = typedVariant?.replace(/^v:/, "");
-	const kind = KINDS[typed ?? ""];
+	const kind = KINDS.find(
+		(each) => each === typed || typedKind(each) === typed,
+	);
 	// exp-reading-2#1250: a peer files on the variant's own experiment, ended or not; the agent only on the open one
 	const experiment =
 		options.by === undefined || !variant
@@ -336,9 +328,9 @@ function filedAnswer(
 					: "proposed, waiting on the person's decision";
 	const lines =
 		options.by === undefined
-			? [`v:${variant} ${typedKind[kind]}: ${what}  ${said}${covers}${rests}`]
+			? [`v:${variant} ${typedKind(kind)}: ${what}  ${said}${covers}${rests}`]
 			: [
-					`v:${variant} ${typedKind[kind]} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
+					`v:${variant} ${typedKind(kind)} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
 					"the verdicts on it, now that you filed:",
 					...verdictLines(
 						context,
