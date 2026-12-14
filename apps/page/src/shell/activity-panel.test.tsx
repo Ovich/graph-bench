@@ -29,7 +29,7 @@ const made = (seq: number): ActivityRow => ({
 const sent = (seq: number): ActivityRow => ({
 	...made(seq),
 	openExperiment: undefined,
-	experiment: { id: "exp:19", act: "round", withYou: false },
+	experiment: { id: "exp:19", act: "round", needsHuman: false },
 	command: `gbench resend judge_${seq} --n 1`,
 	text: `v:judge_${seq}, round 1, 1 try`,
 });

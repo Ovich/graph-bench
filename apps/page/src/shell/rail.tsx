@@ -67,7 +67,7 @@ export function Rail(props: {
 	const onExperiments = props.agentAt && isLabPlace(props.agentAt);
 	const servers = props.state?.servers ?? [];
 	const open = props.openExperiment;
-	const waits = open?.state === "with you" || props.labsMarked;
+	const waits = open?.state === "waiting for the human" || props.labsMarked;
 	// the narrow rail has one icon for every graph: it wears the strongest of their marks
 	const graphMarks = servers.flatMap((server) =>
 		server.graphs.flatMap((graph) => {

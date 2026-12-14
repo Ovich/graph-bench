@@ -44,7 +44,7 @@ export interface VerdictRecord {
 	what: string;
 	/** The next move it proposes (`verdict --then`). */
 	nextMove?: string;
-	/** What the agent had proposed, when the person decided otherwise. */
+	/** What the agent had proposed, when the human decided otherwise. */
 	proposed?: VerdictKind;
 	/** "agent", or a peer's name. */
 	by: "agent" | { peer: string };
@@ -316,7 +316,7 @@ export function experimentWritesOf(database: Database, now: () => string) {
 						change.state,
 						seq,
 					]);
-				// experiments#D20 (v1-F3): the person's yes is stamped with its own time
+				// experiments#D20 (v1-F3): the human's yes is stamped with its own time
 				if (change.agreedWords !== undefined)
 					database.run(
 						"UPDATE verdicts SET agreed_words = ?, at = ? WHERE seq = ?",

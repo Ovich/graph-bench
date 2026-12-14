@@ -2,7 +2,7 @@
 // a peer reading `--by` its name only its own.
 import type { ExperimentRecord, VerdictRecord } from "../records";
 
-/** Each mandate peer, filed or not: a verdict `--by` it on the variant, held or waiting on the person (exp-reading#1249). */
+/** Each mandate peer, filed or not: a verdict `--by` it on the variant, held or waiting for the human (exp-reading#1249). */
 export function peersFiledOf(
 	peerNames: string[],
 	onVariant: VerdictRecord[],

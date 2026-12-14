@@ -1,5 +1,5 @@
 // The mandate's file (D2, D10): JSON from a file or stdin, its six fields checked, `involve` read into its closed union
-// (D15). What a mandate says is rendered here too, as the person reads it.
+// (D15). What a mandate says is rendered here too, as the human reads it.
 import type {
 	InvolveMode,
 	InvolveTrigger,
@@ -67,6 +67,8 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 			typeof peer.looks_for !== "string"
 		)
 			return refusal("peers: each one { name, looks_for }, its name one word");
+		if (peer.name === "human")
+			return refusal("peers: human is the person you work for, not a peer");
 		peers.push({ name: peer.name, looksFor: peer.looks_for });
 	}
 	return peers;
@@ -177,7 +179,7 @@ export function mandateOf(
 	};
 }
 
-/** The mandate as the person reads it. */
+/** The mandate as the human reads it. */
 export function mandateLines(mandate: Mandate): string[] {
 	return [
 		`question: ${mandate.question}`,

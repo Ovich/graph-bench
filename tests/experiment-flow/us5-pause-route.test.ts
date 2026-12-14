@@ -1,5 +1,5 @@
 // US5 (experiments): the page's Pause, through its route and session (D23), stops the agent's next send, exit 7
-// "paused by the person"; `wait '@exp'` exits 7 while paused and 0 once the page's Continue is pressed, and the
+// "paused by the human"; `wait '@exp'` exits 7 while paused and 0 once the page's Continue is pressed, and the
 // send goes (D5, D17).
 import { afterAll, expect, test } from "bun:test";
 import {
@@ -47,7 +47,7 @@ for (const example of servedExamples) {
 			changeSystemFile(folder, "Write plainly.");
 			const paused = await session.gbench("resend", name, "--n", "1");
 			expect(paused.code).toBe(7);
-			expect(paused.out).toContain("paused by the person");
+			expect(paused.out).toContain("paused by the human");
 			expect(paused.out).toContain("next: gbench wait '@exp'");
 			const stillPaused = await session.gbench("wait", "@exp", "--for", "10");
 			expect(stillPaused.code).toBe(7);

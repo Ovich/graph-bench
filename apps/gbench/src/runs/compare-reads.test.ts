@@ -60,8 +60,8 @@ test("the experiment's one read: versions, the reference, comparisons with their
 		comparison: 2,
 	});
 	const waits = () =>
-		Experiment.detail(bench.context as never, "exp:1")?.waitsForYou;
-	expect(waits()).toBe(true);
+		Experiment.detail(bench.context as never, "exp:1")?.waitsForHuman;
+	expect(waits()).toBe("decision");
 	await bench.decide(["v:c0x-2", "keep"], { agreed: "yes, keep it" });
 	next();
 	expect(waits()).toBeUndefined();
@@ -88,7 +88,7 @@ test("the experiment's one read: versions, the reference, comparisons with their
 	]);
 	expect(all.decisions).toMatchObject([
 		{ kind: "go on", basis: { on: "comparison", n: 1, look: true } },
-		{ kind: "keep", personWords: "yes, keep it" },
+		{ kind: "keep", humanWords: "yes, keep it" },
 	]);
 	expect(all.decisions[1]?.waits).toBeUndefined();
 	expect(all.rubrics).toMatchObject([

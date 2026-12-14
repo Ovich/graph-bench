@@ -27,7 +27,7 @@ const stub = Bun.serve({
 		return new Response("no", { status: 404 });
 	},
 });
-// doctor keeps npm's latest version in the bench home: a scratch one, never the person's
+// doctor keeps npm's latest version in the bench home: a scratch one, never the human's
 const saved = {
 	GBENCH_HOME: process.env.GBENCH_HOME,
 	GBENCH_NO_HUB: process.env.GBENCH_NO_HUB,

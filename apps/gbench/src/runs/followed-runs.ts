@@ -480,7 +480,7 @@ export function graphMarkWithRunning(
 	return now === "down" || now === "interrupted" ? now : "running";
 }
 
-/** Whether an attach row marked the graph `new` (whether the person opened it since is the page's to say). */
+/** Whether an attach row marked the graph `new` (whether the human opened it since is the page's to say). */
 function wasMarkedNew(records: Records, graphId: string): boolean {
 	return records.activity
 		.tail(ACTIVITY_LOOKBACK)

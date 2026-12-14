@@ -1,5 +1,5 @@
 import {
-	awaitsPerson,
+	awaitsHuman,
 	caseCountsOf,
 	type ExperimentDetail,
 	type ExperimentIdea,
@@ -44,7 +44,7 @@ export function ideaLines(
 		});
 		return {
 			at: idea.at,
-			waiting: awaitsPerson(idea),
+			waiting: awaitsHuman(idea),
 			lines: [
 				`  ${timeOf(idea.at)}  ${idea.standing ?? idea.status}  ${idea.why ?? `v:${idea.cases[0]?.variant}`}`,
 				...(idea.found
@@ -58,24 +58,24 @@ export function ideaLines(
 				...(idea.nextMove ? [`      then: ${idea.nextMove}`] : []),
 				...(idea.words
 					? [
-							`      the person: "${idea.words.words}"${idea.proposed ? `, the agent proposed ${idea.proposed}` : ""}`,
+							`      the human: "${idea.words.words}"${idea.proposed ? `, the agent proposed ${idea.proposed}` : ""}`,
 						]
 					: []),
 				`      cases: ${cases.join(", ")}`,
 			],
 		};
 	});
-	const steering = detail.personWords
+	const steering = detail.humanWords
 		.filter((each) => each.on === "answer" && each.asked === undefined)
 		.map((each) => ({
 			at: each.at,
 			waiting: false,
-			lines: [`  ${timeOf(each.at)}  the person: "${each.words}"`],
+			lines: [`  ${timeOf(each.at)}  the human: "${each.words}"`],
 		}));
 	const newestFirst = [...entries, ...steering].sort((a, b) =>
 		a.at < b.at ? 1 : a.at > b.at ? -1 : 0,
 	);
-	// what waits on the person comes first, whatever its time
+	// what waits for the human comes first, whatever its time
 	const originalCounts = countsWordsOf({
 		rounds: originals.flatMap((original) =>
 			original.cases.flatMap((each) => each.rounds),
@@ -101,8 +101,8 @@ export function ideaLines(
 					.flatMap((entry) => entry.lines),
 			]
 		: [];
-	// an original's verdict that waits for the person stops sends like an idea's: it comes first
-	return originals.some(awaitsPerson)
+	// an original's verdict that waits for the human stops sends like an idea's: it comes first
+	return originals.some(awaitsHuman)
 		? [...originalLines, ...ideaBlock]
 		: [...ideaBlock, ...originalLines];
 }

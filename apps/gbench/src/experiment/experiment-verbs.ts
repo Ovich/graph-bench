@@ -1,5 +1,5 @@
 // `gbench experiment` (D10, D11, D15, D20): open (or re-propose), agree, ask and answer, flag, continue, end, list;
-// the page's Pause and Continue. The person's words are recorded only as the agent writes them.
+// the page's Pause and Continue. The human's words are recorded only as the agent writes them.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -52,7 +52,7 @@ export const MANDATE_EXAMPLE = [
 	"  required: good, read, budget; involve (default on [keep, out-of-mandate, against-good]) and peers optional",
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
 	`  the AI bench's habit, a suggestion: 3 tries a wording, 5 wordings, $${BUDGET_SUGGESTED}`,
-	"--agreed, --answer: the person's own words, as they said them; the bench cannot know they are theirs",
+	"--agreed, and gbench human --answer: the human's own words, as they said them; the bench cannot know they are theirs",
 ].join("\n");
 
 export function experimentAnswer(
@@ -83,16 +83,16 @@ function headLines(
 	];
 }
 
-/** How to settle what still waits on the person after their words; the head line above says what it is. */
+/** How to settle what still waits for the human after their words; the head line above says what it is. */
 const stillDueHints = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): string[] =>
-	shownStateOf(context, experiment).state === "with you"
+	shownStateOf(context, experiment).state === "waiting for the human"
 		? settleHints(stopFactsOf(context, experiment))
 		: [];
 
-/** A rubric is tried on recorded answers before the person agrees it: the newest lab's baseline, sent or marked. */
+/** A rubric is tried on recorded answers before the human agrees it: the newest lab's baseline, sent or marked. */
 function trialLines(
 	context: ExperimentContext,
 	{ checks }: ExperimentRecord["mandate"],
@@ -111,7 +111,7 @@ function trialLines(
 
 /**
  * `gbench experiment "<question>" --mandate <file|->` (D10): proposed until agreed; re-proposed while proposed.
- * `agreedAtOnce`: the person's words follow in the same answer, which reads the state once, after them.
+ * `agreedAtOnce`: the human's words follow in the same answer, which reads the state once, after them.
  */
 export function opened(
 	context: ExperimentVerbContext,
@@ -168,7 +168,7 @@ export function opened(
 					? []
 					: [
 							...headLines(context, experiment),
-							"hint: show the person this mandate; once they agree: gbench experiment --agreed '<their words>'",
+							"hint: show the human this mandate; once they agree: gbench experiment --agreed '<their words>'",
 						]),
 			].join("\n"),
 			[...trialLines(context, mandate), WAIT_LINE],
@@ -254,7 +254,7 @@ export function answered(
 			experiment.id,
 			[
 				`asked: ${asked}`,
-				`the person: "${answer}"`,
+				`the human: "${answer}"`,
 				...(experiment.state === "ended"
 					? ["recorded on the ended experiment: nothing to lift"]
 					: lifted.length && shownStateOf(context, now).reasons.length === 0
@@ -269,7 +269,7 @@ export function answered(
 	};
 }
 
-/** `--answer '…'` alone (ideas-and-judge#1265): the person's words nobody asked for, or their answer to a waiting `ask`.
+/** `--answer '…'` alone (ideas-and-judge#1265): the human's words nobody asked for, or their answer to a waiting `ask`.
  * They lift that `ask` and nothing else. */
 export function said(
 	context: ExperimentVerbContext,
@@ -296,7 +296,7 @@ export function said(
 			experiment.id,
 			[
 				...(ask ? [`asked on v:${ask.variant}: ${ask.what}`] : []),
-				`the person: "${words}"`,
+				`the human: "${words}"`,
 				...headLines(context, experiment),
 				...stillDueHints(context, experiment),
 			].join("\n"),
@@ -358,9 +358,11 @@ export function flagged(
 			[
 				`flagged ${kind}: ${why.trim()}`,
 				...headLines(context, experiment),
-				...(shown.state === "with you" ? [ASK_HINT] : []),
+				...(shown.state === "waiting for the human" ? [ASK_HINT] : []),
 			].join("\n"),
-			shown.state === "with you" ? [WAIT_LINE] : ["gbench show '@exp'"],
+			shown.state === "waiting for the human"
+				? [WAIT_LINE]
+				: ["gbench show '@exp'"],
 		),
 		acted: true,
 	};
@@ -413,7 +415,7 @@ export function continued(
 			context,
 			experiment.id,
 			[
-				`continued by ${by === "page" ? "the person" : "the agent"}`,
+				`continued by ${by === "page" ? "the human" : "the agent"}`,
 				...headLines(context, now),
 			].join("\n"),
 			["gbench show '@exp'"],
@@ -422,8 +424,8 @@ export function continued(
 	};
 }
 
-/** The person's words recorded on an experiment, as quotes (D20). */
-export function personWordsLines(
+/** The human's words recorded on an experiment, as quotes (D20). */
+export function humanWordsLines(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	hiddenVariants: Set<string> = new Set(),
@@ -487,7 +489,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 				.map((verdict) => `v:${verdict.variant}`),
 		),
 	];
-	const words = personWordsLines(context, experiment);
+	const words = humanWordsLines(context, experiment);
 	const roster = endRosterLines(context, experiment);
 	// ideas-and-judge#1265: a keep is confirmed before the end, never after
 	const unconfirmed = before.groups.flatMap((group) =>
@@ -506,10 +508,10 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 				`labs ${moneyText(context.records.experiments.spendOf(experiment.id))} here; ${spendWords(context.records.experiments.questionSpendOf(experiment.question), experiment.mandate.budget)}`,
 				`kept: ${kept.length ? kept.join(", ") : "none"}`,
 				...(unconfirmed.length
-					? [`keeps the person did not confirm: ${unconfirmed.join(", ")}`]
+					? [`keeps the human did not confirm: ${unconfirmed.join(", ")}`]
 					: []),
 				...roster.lines,
-				words.length ? "the person's words:" : "the person's words: none",
+				words.length ? "the human's words:" : "the human's words: none",
 				...words,
 				...(atEnd && !unconfirmed.length ? [ASK_HINT] : []),
 			].join("\n"),

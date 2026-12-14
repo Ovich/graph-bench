@@ -129,7 +129,7 @@ const ASCII_OF_MARK: ReadonlyArray<readonly [string, string]> = [
 
 /**
  * Redirected or piped text is read back in a codepage on Windows (`Â·` for `·`): there the marks become ASCII.
- * The person's own words in an answer are left as they are; `--json` stays UTF-8 for a parser.
+ * The human's own words in an answer are left as they are; `--json` stays UTF-8 for a parser.
  */
 export function plainMarks(text: string): string {
 	let plain = text;

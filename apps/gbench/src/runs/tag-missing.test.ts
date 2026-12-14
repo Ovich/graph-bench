@@ -258,7 +258,7 @@ test("Pause stops a batch before its next lab: those in flight end, exit 7", asy
 	hold.open();
 	const paused = await batch;
 	expect(paused.exit).toBe(7);
-	expect(paused.text).toContain("14 labs not sent: paused by the person");
+	expect(paused.text).toContain("14 labs not sent: paused by the human");
 	expect(bench.total()).toBe(18);
 	// still paused: the next call meets the gate and sends nothing
 	expect((await bench.resend({ tag: "t", n: "3", missing: true })).exit).toBe(
@@ -332,9 +332,9 @@ test("labs held 6 and 3, the round stopped between two calls: the labs not sent 
 	// c6x lacked three and was sent; c7x held six already: its round never went, and that is said
 	expect(after.exit).toBe(7);
 	expect((after.data as Data).labs).toMatchObject([
-		{ lab: "c7x", why: "not sent: paused by the person" },
+		{ lab: "c7x", why: "not sent: paused by the human" },
 	]);
-	expect(after.text).toContain("1 lab not sent: paused by the person");
+	expect(after.text).toContain("1 lab not sent: paused by the human");
 	expect(bench.total() - before).toBe(21);
 });
 

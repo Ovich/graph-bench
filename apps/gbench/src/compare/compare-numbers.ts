@@ -1,4 +1,4 @@
-// What a comparison's picks come to. A person believes these numbers, so every rule is here, and nothing else is:
+// What a comparison's picks come to. A human believes these numbers, so every rule is here, and nothing else is:
 //  1. a pick is worth 1 to the side it chose, 0 to the other, half to each on a tie;
 //  2. several answers to one case are not several witnesses: a case counts once, as the mean of its pairs;
 //  3. the result is the mean over the cases, with a t interval: mean ± t × spread between the cases ÷ √cases;

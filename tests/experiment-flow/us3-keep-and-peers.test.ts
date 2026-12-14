@@ -1,4 +1,4 @@
-// US3 (experiments): a keep waits for the person's yes (exit 7) and holds with `--agreed` (D16); a peer reads the
+// US3 (experiments): a keep waits for the human's yes (exit 7) and holds with `--agreed` (D16); a peer reads the
 // round's brief blind to the other verdicts until it files its own (D18); `--end` sums the experiment up (D11).
 import { afterAll, expect, test } from "bun:test";
 import {
@@ -25,7 +25,7 @@ for (const example of servedExamples) {
 	test.skipIf(skipped !== undefined)(
 		skipped
 			? `US3 ${graph}: skipped, ${skipped}`
-			: `US3 ${graph}: a keep holds with the person's yes; the peer files blind`,
+			: `US3 ${graph}: a keep holds with the human's yes; the peer files blind`,
 		async () => {
 			expect((await session.gbench("attach", example.url ?? "")).code).toBe(0);
 			const input = await session.inputFile(

@@ -1,5 +1,5 @@
 // Whether a newer graph-bench is on npm (field-019#D8): asked of the registry at most once a day, the answer kept in
-// the bench home. Never an error for `doctor`, and it sends nothing of the project or the person.
+// the bench home. Never an error for `doctor`, and it sends nothing of the project or the human.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {

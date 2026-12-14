@@ -2,7 +2,7 @@
 // Writes a project's records as if its experiments had been worked: labs and their versions, answers, marks, comparisons
 // with their judges' picks, decisions. Through the bench's own records and lab verb, so what reads them is the product as
 // it is; every number it then shows is worked out by the product from the picks. Nothing is sent and no bench runs. Set
-// GBENCH_HOME to a home of its own: it refuses to write into the person's.
+// GBENCH_HOME to a home of its own: it refuses to write into the human's.
 import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -72,7 +72,7 @@ interface Scenes {
 			kind: Kind;
 			at: string;
 			words: string;
-			personWords?: string;
+			humanWords?: string;
 			waits?: boolean;
 			basis: DecisionBasis | null;
 			comparison?: number;
@@ -367,8 +367,8 @@ for (const [at, scene] of scenes.experiments.entries()) {
 			what: act.words,
 			by: act.by,
 			state: "waits" in act && act.waits ? "waiting" : "held",
-			...("personWords" in act && act.personWords
-				? { agreedWords: act.personWords }
+			...("humanWords" in act && act.humanWords
+				? { agreedWords: act.humanWords }
 				: {}),
 			...(restsOn ? { restsOn } : {}),
 			...(place ? { comparison: numbers[place - 1] as number } : {}),

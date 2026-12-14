@@ -1,4 +1,4 @@
-// The words of `gbench capture`: what the person is told before they say yes (US2), the plan's lines, and the status.
+// The words of `gbench capture`: what the human is told before they say yes (US2), the plan's lines, and the status.
 import type { CapturePlan } from "./capture-plan";
 
 /** capture-hook#D4's allowlist, named: every other header is stored as `[redacted]`. */

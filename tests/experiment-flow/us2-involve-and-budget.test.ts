@@ -1,4 +1,4 @@
-// US2 (experiments): under `every 2 rounds`, the third round exits 7 until the person's answer is recorded (D15);
+// US2 (experiments): under `every 2 rounds`, the third round exits 7 until the human's answer is recorded (D15);
 // a second experiment on the same question, its budget below the first's spend, is refused exit 2 with the
 // question's spend across both (D14).
 import { afterAll, expect, test } from "bun:test";
@@ -50,7 +50,7 @@ for (const example of servedExamples) {
 			changeSystemFile(folder, "Round 3: fewer words.");
 			const stopped = await session.gbench("resend", name, "--n", "1");
 			expect(stopped.code).toBe(7);
-			expect(stopped.out).toContain("waiting on the person: every 2 rounds");
+			expect(stopped.out).toContain("waiting for the human: every 2 rounds");
 			expect(stopped.out).toContain("next: gbench wait '@exp'");
 
 			const answered = await session.gbench(

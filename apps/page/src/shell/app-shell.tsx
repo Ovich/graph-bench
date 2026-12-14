@@ -342,7 +342,7 @@ export function AppShell() {
 	);
 }
 
-/** An experiment at its budget marks the Experiments entry as "with you" does, until `--end` (experience-fixes#D18). */
+/** An experiment at its budget marks the Experiments entry as "waiting for the human" does, until `--end` (experience-fixes#D18). */
 const isBudgetReached = (list: ExperimentList): boolean =>
 	list.experiments.some((each) => each.state === "budget reached");
 

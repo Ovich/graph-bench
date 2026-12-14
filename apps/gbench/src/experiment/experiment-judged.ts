@@ -91,10 +91,10 @@ export function judgmentsOf(
 	];
 }
 
-/** The one condition (the person, 2026-12-14): what each kind of decision can rest on. */
+/** The one condition (the human, 2026-12-14): what each kind of decision can rest on. */
 const canRest = (kind: VerdictKind, judgment: VersionJudgment): boolean => {
 	switch (judgment.on) {
-		case "person":
+		case "human":
 		case "script":
 			return true;
 		case "comparison":
@@ -115,14 +115,14 @@ export function evidenceFor(
 		kind: VerdictKind;
 		/** `--on`, as typed. */
 		on?: string;
-		isPersons: boolean;
+		isHumans: boolean;
 	},
 ): { judgment: VersionJudgment } | { refused: string; next: string } {
 	const { kind, on, variant } = asked;
 	const version = versionOfVariant(context, experiment, variant);
 	const all = [
 		...(version ? judgmentsOf(context, experiment, version) : []),
-		...(asked.isPersons ? [{ on: "person" as const }] : []),
+		...(asked.isHumans ? [{ on: "human" as const }] : []),
 	].filter((each) => canRest(kind, each));
 	const judgment = all.find(
 		(each) =>
@@ -136,7 +136,7 @@ export function evidenceFor(
 		? `nothing to rest on by --on ${on}`
 		: `no one but its author has judged it${known === NO_OTHER_JUDGE ? "" : ` (${known}: no pick between two versions)`}`;
 	return {
-		refused: `${why}: ${isKeep ? "a keep rests on a full comparison, a script's count or the person" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the person`}`,
+		refused: `${why}: ${isKeep ? "a keep rests on a full comparison, a script's count or the human" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the human`}`,
 		next: gbenchLine(
 			"compare",
 			version?.address ?? `v:${variant}`,
@@ -201,8 +201,8 @@ export function basisWords(basis: DecisionBasis): string {
 			return `the script's count of ${basis.check}, ${basis.count} of ${basis.of}`;
 		case "peer":
 			return `${basis.by}'s verdict`;
-		case "person":
-			return "the person";
+		case "human":
+			return "the human";
 		case "no answer":
 			return "its failed sends: it never answered";
 		case "recorded":

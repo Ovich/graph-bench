@@ -10,7 +10,7 @@ export function stateWordsOf(state: ExperimentState): string {
 			return "running";
 		case "paused":
 			return "paused by you";
-		case "with you":
+		case "waiting for the human":
 			return "waiting for you";
 		case "budget reached":
 			return "budget reached";
@@ -27,7 +27,7 @@ export function stateLookOf(state: ExperimentState): string {
 			return "running";
 		case "paused":
 			return "paused";
-		case "with you":
+		case "waiting for the human":
 			return "withyou";
 		case "budget reached":
 			return "over";

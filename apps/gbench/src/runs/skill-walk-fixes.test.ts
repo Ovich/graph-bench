@@ -93,7 +93,7 @@ test("a send stopped by a proposal, a keep or an ask names the command that sett
 	for (const [involve, kind, settles] of [
 		["together", "next", "gbench decide v:a-2 go-on|keep|drop --agreed"],
 		["on [keep]", "keep", "gbench decide v:a-2 go-on|keep|drop --agreed"],
-		["at-end", "ask", "gbench experiment --answer '<their words>'"],
+		["at-end", "ask", "gbench human --answer '<their words>'"],
 	] as const) {
 		const b = bench();
 		await b.lab("a");
@@ -101,16 +101,18 @@ test("a send stopped by a proposal, a keep or an ask names the command that sett
 		await b.resend("a", { ...SET, why: "x" });
 		await b.verdict(["v:a-2", kind, "what"]);
 		const stopped = await b.resend("v:a-2");
-		expect(stopped.exit).toBe(EXIT.waitingOnPerson);
+		expect(stopped.exit).toBe(EXIT.waitingOnHuman);
 		expect(stopped.text).toContain(settles);
-		expect(stopped.text).not.toContain("--asked");
+		expect(stopped.text).not.toContain("gbench human '<your question>'");
 	}
 	// the mode's own count is still answered by a question
 	const b = bench();
 	await b.lab("a");
 	await b.open("every 1 rounds");
 	await b.resend("a");
-	expect((await b.resend("a")).text).toContain("--asked");
+	expect((await b.resend("a")).text).toContain(
+		"gbench human '<your question>'",
+	);
 });
 
 test("an answer never says lifted while something still waits: it says what, and how to settle it", async () => {
@@ -352,7 +354,7 @@ test("each version carries its own match, never the lab's latest", async () => {
 	]);
 });
 
-test("an answered ask is with its idea: the question, the person's words", async () => {
+test("an answered ask is with its idea: the question, the human's words", async () => {
 	const b = bench();
 	await b.lab("a");
 	await b.open("at-end");
@@ -410,8 +412,8 @@ test("after the end: a verdict says the experiment ended, and a keep left unconf
 	sent(b, "a-2", "x");
 	await b.verdict(["v:a-2", "keep", "good"]);
 	const ended = await b.experiment({ end: true });
-	expect(ended.text).toContain("keeps the person did not confirm: v:a-2");
-	expect(ended.text).not.toContain("--asked");
+	expect(ended.text).toContain("keeps the human did not confirm: v:a-2");
+	expect(ended.text).not.toContain("gbench human '<your question>'");
 	const late = await b.verdict(["v:a-2", "keep"], { agreed: "yes" });
 	expect(late.exit).toBe(EXIT.refused);
 	expect(late.text).toContain("exp:1 ended");

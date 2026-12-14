@@ -32,7 +32,7 @@ const lanesOf = (rounds: ExperimentRound[][]): CallLane[] =>
 			calls: rounds.map((each) => ({ lab: each[0]?.lab, rounds: each })),
 			verdicts: [],
 			events: [],
-			personWords: [],
+			humanWords: [],
 		} as unknown as ExperimentDetail,
 		new Map(),
 	).original?.lanes ?? [];

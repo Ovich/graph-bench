@@ -252,7 +252,7 @@ const WAITS = {
 function Decision(props: { idea: ExperimentIdea }) {
 	const { idea } = props;
 	const waits =
-		idea.standing === "your call"
+		idea.standing === "the human's call"
 			? WAITS[idea.proposed ? "proposal" : "ask"]
 			: idea.standing === "to confirm"
 				? WAITS.confirm
@@ -268,7 +268,7 @@ function Decision(props: { idea: ExperimentIdea }) {
 				<StandingChip idea={idea} />
 				{idea.proposed && (
 					<b>
-						{idea.standing === "your call"
+						{idea.standing === "the human's call"
 							? "The agent proposes"
 							: "The agent proposed"}{" "}
 						{PROPOSAL_WORDS[idea.proposed]}.

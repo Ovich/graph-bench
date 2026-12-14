@@ -215,7 +215,7 @@ export function experimentOfLab(lab: LabDetail): ExperimentDetail {
 		],
 		verdicts: [],
 		events: [],
-		personWords: [],
+		humanWords: [],
 		reads: lab.reads,
 	};
 }
@@ -248,7 +248,7 @@ export const newestRoundOf = (
 });
 
 const RANK: Record<string, number> = {
-	"your call": 0,
+	"the human's call": 0,
 	"to confirm": 1,
 	kept: 2,
 };

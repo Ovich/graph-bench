@@ -76,7 +76,7 @@ const acts = (from: number) => [
 		seq: from + 3,
 		act: true,
 		lab: "judge-1",
-		experiment: { id: "exp:19", act: "round", withYou: false },
+		experiment: { id: "exp:19", act: "round", needsHuman: false },
 	}),
 	row({ seq: from + 4, act: true, graphId: "agent_js", run: "r9" }),
 ];
@@ -168,7 +168,11 @@ test("an interrupted mark clears when its thread is resumed by anyone, and the n
 
 test("an experiment with the person marks the Experiments entry until a later row lifts it, wherever the page is (experiments#D21, v2-F2)", () => {
 	const of = (seq: number, act: "stop" | "continue", withYou: boolean) =>
-		row({ seq, kind: "event", experiment: { id: "exp:1", act, withYou } });
+		row({
+			seq,
+			kind: "event",
+			experiment: { id: "exp:1", act, needsHuman: withYou },
+		});
 	const due = Attention.read(reading, of(1, "stop", true));
 	expect(isExperimentsMarked(due)).toBe(true);
 	expect(

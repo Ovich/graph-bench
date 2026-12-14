@@ -30,7 +30,9 @@ export function pausesOf(rows: IdeaRow[]): Map<string, number> {
 	const inTime = rows.filter(
 		(row) =>
 			row.idea &&
-			!["your call", "to confirm", "kept"].includes(row.idea.standing ?? ""),
+			!["the human's call", "to confirm", "kept"].includes(
+				row.idea.standing ?? "",
+			),
 	);
 	const gaps = inTime
 		.slice(1)

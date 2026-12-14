@@ -9,7 +9,7 @@ const CHIP_LOOKS: Record<IdeaStanding, string> = {
 	dropped: "drop",
 	kept: "kept",
 	"to confirm": "confirm",
-	"your call": "call",
+	"the human's call": "call",
 };
 
 /** What each standing means, to someone who did not write it. */
@@ -19,7 +19,7 @@ export const STANDING_WORDS: Record<IdeaStanding, string> = {
 	dropped: "the agent gave it up",
 	kept: "kept, with your yes",
 	"to confirm": "the agent would keep it, on your yes",
-	"your call": "waits for your answer",
+	"the human's call": "waits for your answer",
 };
 
 /** The idea's standing as a chip; with no verdict nothing: that its tries are being sent is said where their time stands. */

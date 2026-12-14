@@ -3,7 +3,7 @@
 import type { VerbName } from "@graph-bench/contracts";
 import { compareVerb } from "../compare";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
-import { decideVerb, experimentVerb } from "../experiment";
+import { decideVerb, experimentVerb, humanVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import type {
 	VerbContext,
@@ -39,6 +39,7 @@ export const verbRoutes: Record<VerbName, VerbHandler> = {
 	experiment: experimentVerb,
 	compare: compareVerb,
 	decide: decideVerb,
+	human: humanVerb,
 	verdict: decideVerb,
 	purge: purgeVerb,
 	record: recordVerb,

@@ -3,7 +3,7 @@
 // process; a server started through a CLI or a watcher hooks the whole tree (the CLI, the watcher, the server), so a
 // writer belongs to an attached server when it is the process listening on the server's port, or one of its ancestors or
 // descendants. Any other writer is named by its command line, never guessed at: it may be another program of the
-// project the hook reached (a dev server, a watcher). Nothing here stops a process: the person or the agent decides.
+// project the hook reached (a dev server, a watcher). Nothing here stops a process: the human or the agent decides.
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { processIsAlive } from "../lib/process-alive";
@@ -104,7 +104,7 @@ function wordsOf(line: string): string[] {
 	);
 }
 
-/** One word as a person reads it: a package's name for a file inside node_modules, else the file's own name. */
+/** One word as a human reads it: a package's name for a file inside node_modules, else the file's own name. */
 function readableWord(word: string): string {
 	const unix = word.replaceAll("\\", "/");
 	const inPackage = unix.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//);

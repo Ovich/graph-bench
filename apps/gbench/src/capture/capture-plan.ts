@@ -1,4 +1,4 @@
-// What `capture on` and `capture off` change in the person's project, worked out before anything is written, so
+// What `capture on` and `capture off` change in the human's project, worked out before anything is written, so
 // the y/n shows the very lines (capture-hook#D10, D20, D21, D31, D32).
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -27,7 +27,7 @@ interface PlannedChange {
 	apply(): void;
 }
 
-/** What `capture on` or `off` would do here: the changes, or what the person must do by hand and why. */
+/** What `capture on` or `off` would do here: the changes, or what the human must do by hand and why. */
 export interface CapturePlan {
 	changes: PlannedChange[];
 	/** Set when nothing can be written: why, and the lines to place by hand. */

@@ -98,8 +98,8 @@ function askedOf(
 		return refused(
 			context,
 			experiment
-				? "the person has not agreed to the rubric yet"
-				: "no open experiment: a comparison is judged by a rubric the person agreed to",
+				? "the human has not agreed to the rubric yet"
+				: "no open experiment: a comparison is judged by a rubric the human agreed to",
 			[experiment ? "gbench show '@exp'" : "gbench experiment --help"],
 		);
 	const { checks } = experiment.mandate;
