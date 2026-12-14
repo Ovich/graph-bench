@@ -272,3 +272,45 @@ test("an act on the run already shown keeps what the person opened; an act on an
 		run: "r2",
 	});
 });
+
+test("while an experiment is open, a lab made for it never takes the page: it stays on an experiment, or goes to the open one", () => {
+	const made = (seq: number, openExperiment?: string) =>
+		row({ seq, act: true, lab: `judge-${seq}`, openExperiment });
+	const opened: PageState = {
+		...following,
+		shown: {
+			lab: "",
+			experiment: "exp:19",
+			round: { variant: "warm-2", round: 1 },
+		},
+	};
+	const batch = [1, 2, 3].map((seq) => made(seq, "exp:19"));
+	// the idea the person opened is theirs still
+	expect(batch.reduce(Attention.read, opened).shown).toEqual(opened.shown);
+	// another experiment shown, an ended one say: the person's, kept
+	const other = { ...following, shown: { lab: "", experiment: "exp:4" } };
+	expect(batch.reduce(Attention.read, other).shown).toEqual(other.shown);
+	for (const shown of [following.shown, { lab: "cold" }])
+		expect(batch.reduce(Attention.read, { ...following, shown }).shown).toEqual(
+			{ lab: "", experiment: "exp:19" },
+		);
+	// a page opened during the batch lands on the experiment, not on the newest lab
+	expect(Attention.catchUp({ marks: {}, newSeen: {} }, batch).shown).toEqual({
+		lab: "",
+		experiment: "exp:19",
+	});
+	// with none open, the page goes to the lab, as ever
+	expect(Attention.read(opened, made(4)).shown).toEqual({ lab: "judge-4" });
+	// an act of another experiment moves the page
+	expect(
+		Attention.read(
+			opened,
+			row({
+				seq: 5,
+				act: true,
+				lab: "judge-5",
+				experiment: { id: "exp:20", act: "round", withYou: false },
+			}),
+		).shown,
+	).toEqual({ lab: "", experiment: "exp:20" });
+});

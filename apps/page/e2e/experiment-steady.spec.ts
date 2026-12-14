@@ -1,0 +1,159 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { expect, test } from "@playwright/test";
+
+// What the person reads stays put while the agent works (field, 2026-12-14): an experiment open, an idea of it opened and
+// scrolled, a call folded; thirty labs are imported for it at about one per second, then sent. Watched from inside the
+// page, ten times a second: the address, the idea, the open calls and the place read never change.
+// Needs the examples' stand-in only (GBENCH_STUB; the key is the placeholder): no real model call.
+const stub = process.env.GBENCH_STUB;
+const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
+const IMPORTS = 30;
+
+const requestOf = (text: string) =>
+	JSON.stringify({
+		model: "claude-haiku-5-5",
+		max_tokens: 60,
+		system: [{ type: "text", text: "You write a short summary." }],
+		messages: [{ role: "user", content: text }],
+	});
+
+test("labs imported and sent for the open experiment never move what the person reads", async ({
+	page,
+}) => {
+	test.skip(!stub, "the stand-in is not served: set GBENCH_STUB");
+	expect(new URL(stub as string).hostname).toBe("127.0.0.1");
+	test.setTimeout(240_000);
+	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-steady-"));
+	const gbench = (...args: string[]) =>
+		new Promise<{ exit: number | null; said: string }>((done) => {
+			const ran = spawn("bun", [entry, ...args], {
+				cwd: scratch,
+				windowsHide: true,
+				env: {
+					...process.env,
+					HOME: scratch,
+					USERPROFILE: scratch,
+					GBENCH_NO_HUB: "1",
+					GBENCH_ANTHROPIC_BASE_URL: stub,
+					GBENCH_ANTHROPIC_API_KEY: "stub-not-a-key",
+				},
+			});
+			let said = "";
+			for (const out of [ran.stdout, ran.stderr])
+				out.on("data", (words) => {
+					said += words;
+				});
+			ran.on("close", (exit) => done({ exit, said }));
+		});
+	const ok = async (...args: string[]) => {
+		const { exit, said } = await gbench(...args);
+		expect(exit, said).toBe(0);
+		return said;
+	};
+	const imported = async (name: string, tag: string) => {
+		writeFileSync(join(scratch, `${name}.json`), requestOf(`case ${name}`));
+		await ok(
+			"lab",
+			"--from-request",
+			`${name}.json`,
+			"--as",
+			name,
+			"--tag",
+			tag,
+		);
+	};
+	try {
+		const said = await ok("--json");
+		const { data } = JSON.parse(said) as { data: { url: string } };
+		const cases = ["rome", "oslo", "lima", "kyoto", "porto", "cairo"];
+		for (const name of cases) await imported(name, "cases");
+		writeFileSync(
+			join(scratch, "mandate.json"),
+			JSON.stringify({
+				good: "every fact kept",
+				read: ["response.content[0].text"],
+				budget: 5,
+				involve: "at-end",
+			}),
+		);
+		await ok(
+			"experiment",
+			"Does a shorter summary keep every fact?",
+			"--mandate",
+			"mandate.json",
+			"--agreed",
+			"go",
+		);
+		await ok("resend", "--tag", "cases", "--n", "2");
+		for (const name of cases)
+			await ok(
+				"resend",
+				name,
+				"--set",
+				"params.json:max_tokens=40",
+				"--why",
+				"a shorter summary",
+				"--n",
+				"2",
+			);
+
+		await page.setViewportSize({ width: 1440, height: 700 });
+		await page.goto(data.url);
+		const idea = page.locator('[data-testid="idea-row"]:not(.original)');
+		await idea.click();
+		await idea.click();
+		const calls = page.getByTestId("opened-idea").getByTestId("idea-call");
+		await expect(calls).toHaveCount(cases.length);
+		// the third call opened, read from its middle
+		await calls.nth(2).locator(".cs-head").click();
+		await expect(calls.nth(2).getByTestId("reply").first()).toBeVisible();
+		await calls.nth(2).getByTestId("reply").first().scrollIntoViewIfNeeded();
+		await page.evaluate(() => {
+			const seen: string[] = [];
+			const look = () => {
+				const pane = document.querySelector('[data-testid="opened-idea"]');
+				const open = pane?.querySelector(".callsec.open");
+				seen.push(
+					JSON.stringify({
+						hash: location.hash,
+						title: document.querySelector(".insp-head span")?.textContent,
+						open: [...(pane?.querySelectorAll(".callsec.open") ?? [])].map(
+							(each) => each.querySelector(".cs-name")?.textContent,
+						),
+						at: Math.round(open?.getBoundingClientRect().top ?? -1),
+					}),
+				);
+			};
+			look();
+			setInterval(look, 100);
+			(globalThis as unknown as { seen: string[] }).seen = seen;
+		});
+
+		for (let made = 0; made < IMPORTS; made++) {
+			await Promise.all([
+				imported(`judge_${made}`, "judge"),
+				page.waitForTimeout(1_000),
+			]);
+		}
+		await ok("resend", "--tag", "judge", "--n", "1");
+		await expect(page.getByTestId("experiments-screen")).toContainText(
+			`${cases.length * 4 + IMPORTS}`,
+		);
+		const seen = await page.evaluate(() => [
+			...new Set((globalThis as unknown as { seen: string[] }).seen),
+		]);
+		expect(seen).toHaveLength(1);
+
+		// a page opened now lands on the experiment, not on the last lab made
+		await imported("judge_last", "judge");
+		const second = await page.context().newPage();
+		await second.goto(data.url);
+		await expect(second.getByTestId("experiment-head")).toBeVisible();
+		await expect(second.getByTestId("lab-head")).toHaveCount(0);
+	} finally {
+		await gbench("--stop");
+	}
+});

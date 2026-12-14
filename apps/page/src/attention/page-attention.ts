@@ -74,7 +74,10 @@ function withYouAfter(
 /** The place an act names: its lab, or its graph and run. */
 function actPlaceOf(row: ActivityRow): PageAddress | undefined {
 	if (row.experiment !== undefined) return experimentPlaceOf(row.experiment.id);
-	if (row.lab !== undefined) return { lab: row.lab };
+	if (row.lab !== undefined)
+		return row.openExperiment
+			? experimentPlaceOf(row.openExperiment)
+			: { lab: row.lab };
 	return row.graphId === undefined
 		? undefined
 		: { graphId: row.graphId, run: row.run };
@@ -97,7 +100,14 @@ function on(event: ActivityRow, page: PageState): AttentionOutcome {
 			? { goTo: experimentPlaceOf(event.experiment.id), withYou }
 			: { withYou };
 	}
-	if (event.lab !== undefined && event.act) return { goTo: { lab: event.lab } };
+	if (event.lab !== undefined && event.act) {
+		// a lab made while an experiment is open is made for it: the page stays on an experiment, or goes to the open one
+		const onExperiment =
+			page.shown && isLabPlace(page.shown) && page.shown.experiment;
+		return event.openExperiment && onExperiment
+			? {}
+			: { goTo: actPlaceOf(event) };
+	}
 	if (event.graphId === undefined) return {};
 	const graphId = event.graphId;
 	// already on that run, the person keeps the call they opened

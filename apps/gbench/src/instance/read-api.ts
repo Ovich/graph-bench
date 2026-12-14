@@ -467,13 +467,20 @@ export function pauseResponse(
 	return Response.json({ paused: pressed === "pause" });
 }
 
-export function activityResponse(records: Records, url: URL): Response {
+export function activityResponse(
+	context: ExperimentContext,
+	url: URL,
+): Response {
 	const since = Number(url.searchParams.get("since") ?? 0);
+	const openExperiment = Experiment.openId(context);
 	return Response.json(
-		records.activity.since(
-			Number.isFinite(since) ? since : 0,
-			ACTIVITY_PAGE_MAX,
-		),
+		context.records.activity
+			.since(Number.isFinite(since) ? since : 0, ACTIVITY_PAGE_MAX)
+			.map((row) =>
+				openExperiment && row.lab !== undefined && !row.experiment
+					? { ...row, openExperiment }
+					: row,
+			),
 	);
 }
 

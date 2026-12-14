@@ -208,7 +208,7 @@ export function servePage(options: PageServerOptions) {
 				),
 			},
 			"/api/activity": forPage((request) =>
-				activityResponse(records, new URL(request.url)),
+				activityResponse(options.verbContext, new URL(request.url)),
 			),
 			"/api/live": (request, server) => {
 				server.timeout(request, 0);
