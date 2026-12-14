@@ -181,8 +181,26 @@ export type VersionJudgment =
 	/** It never answered: its failed sends are the evidence, for a drop alone. */
 	| { on: "no answer" };
 
+/** What a finding and a decision are called wherever they are printed (the human, 2026-12-15); records and `--json` keep theirs. */
+export const FINDING_WORDS: Record<Finding, string> = {
+	better: "improved",
+	worse: "regressed",
+	"not certain": "inconclusive",
+	"leans better": "leans improved",
+	"leans worse": "leans regressed",
+	"leans neither way": "leans even",
+};
+export const DECISION_WORDS: Record<"go on" | "keep" | "drop", string> = {
+	"go on": "continue",
+	keep: "keep",
+	drop: "drop",
+};
+
 /** `recorded.judged` where nobody but the author is known to have judged: the page counts versions by it. */
 export const NO_OTHER_JUDGE = "no other judge on record";
+/** As it is printed. */
+export const recordedWords = (judged: string): string =>
+	judged === NO_OTHER_JUDGE ? "no independent judge" : judged;
 
 /** What a decision rests on; `recorded`: filed before that was asked, with what is known of who marked the version. */
 export type DecisionBasis =
@@ -232,7 +250,7 @@ export function keepWords(
 		`compare:${shown?.n}`,
 		...[...others].map(
 			([found, held]) =>
-				`compare:${held.map(({ n }) => n).join(", ")} ${found}`,
+				`compare:${held.map(({ n }) => n).join(", ")} ${FINDING_WORDS[found]}`,
 		),
 	].join("; ");
 	const known = older
@@ -240,19 +258,19 @@ export function keepWords(
 		: `. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks better.`;
 	switch (state) {
 		case "waiting":
-			return `${label} is kept for now${known} ${open ? `The check, compare:${open} on new answers, is with its judges.` : `To check: ${dollars ? `new answers from both, about ${dollarsText(dollars)}` : "the new answers of both"}, judged again.`}`;
+			return `Unconfirmed: ${label} is kept for now${known} ${open ? `The check, compare:${open} on new answers, is with its judges.` : `To check: ${dollars ? `new answers from both, about ${dollarsText(dollars)}` : "the new answers of both"}, judged again.`}`;
 		case "confirmed":
 			return by.length === 1
-				? `${label} is kept, and better on new answers too (${on}).`
-				: `${label} is kept: better on new answers, but only the ${ORDINALS[by.length] ?? `${by.length}th`} time it was asked: weak (${on}).`;
+				? `Confirmed: ${label} is kept, and better on new answers too (${on}).`
+				: `Confirmed, weak: ${label} is kept, better on new answers, but only the ${ORDINALS[by.length] ?? `${by.length}th`} time it was asked (${on}).`;
 		case "not settled":
-			return `${label} is kept; on new answers, not certain (${on}). It may still be slightly better.`;
+			return `Unconfirmed, inconclusive: ${label} is kept; the new answers cannot tell the two apart (${on}). It may still be slightly better.`;
 		case "worse":
-			return `${label} is kept, worse than ${start} on new answers (${on}): the human keeps it or goes back.`;
+			return `Failed confirmation: ${label} is kept, worse than ${start} on new answers (${on}): the human keeps it or goes back.`;
 		case "overruled":
-			return `${label} is worse on new answers (${on}), and the human keeps it.`;
+			return `Failed confirmation: ${label} is worse on new answers (${on}), and the human keeps it.`;
 		case "unchecked":
-			return `${label} is kept, unchecked: the rubric has no criterion for a judge.`;
+			return `Unconfirmed: ${label} is kept; the rubric has no criterion for a judge, so nothing can confirm it.`;
 	}
 }
 

@@ -485,7 +485,7 @@ function estimateOfAll(context: LabContext, labs: Priced[]) {
 		words: unpriced[0]
 			? `no price is known for ${modelOf(unpriced[0].plan.written)}: ${gbenchLine("experiment", "--price", `${modelOf(unpriced[0].plan.written)}=<input>/<output>`)}`
 			: known.length
-				? `about ${moneyText(about)} as the answers so far, ${moneyText(dollarsWith(0))} at most`
+				? `about ${moneyText(about)} as the samples so far, ${moneyText(dollarsWith(0))} at most`
 				: `${moneyText(dollarsWith(0))} at most`,
 	};
 }
@@ -565,7 +565,7 @@ function agreedOrRefused(
 	return {
 		experiment: experiment.id,
 		estimate,
-		words: `under exp:${experiment.id}${experiment.state === "proposed" ? ", which waits for the human's yes: before it only the original's free answers go" : ""}; ${estimate.words}, ${moneyText(left)} left of ${moneyText(budget)}`,
+		words: `under exp:${experiment.id}${experiment.state === "proposed" ? ", which waits for the human's yes: before it only the original's free tries go" : ""}; ${estimate.words}, ${moneyText(left)} left of ${moneyText(budget)}`,
 	};
 }
 
@@ -775,7 +775,7 @@ function askedOf(
 			version
 				? `no lab tagged ${tag} has a request of ${version.label}`
 				: experiment && typed === ORIGINAL
-					? `the original was never sent under exp:${experiment.id}, answers from before it are none of its: send it once first`
+					? `the original was never sent under exp:${experiment.id}, samples from before it are none of its: send it once first`
 					: `${typed} is no version of an open experiment: --version takes its number, v12, or original`,
 			!experiment
 				? ["gbench resend --help"]
@@ -975,7 +975,7 @@ export async function finishedTagged(
 		head: [
 			...(agreed
 				? [
-						`tag ${wordsOf(of)}: ${labs.length} labs, to ${n} answers each, ${agreed.words}`,
+						`tag ${wordsOf(of)}: ${labs.length} labs, to ${n} samples each, ${agreed.words}`,
 					]
 				: []),
 			...(cut
@@ -985,7 +985,7 @@ export async function finishedTagged(
 				? stillLine(short.length, labs.length)
 				: waited || short.length
 					? `complete: ${plural(complete, "lab")}`
-					: `${plural(complete, "lab")} complete, nothing sent; newest answer ${newest.toTimeString().slice(0, 5)}`,
+					: `${plural(complete, "lab")} complete, nothing sent; newest sample ${newest.toTimeString().slice(0, 5)}`,
 		],
 		agreed,
 		batches: heard,

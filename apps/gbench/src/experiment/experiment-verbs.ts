@@ -20,6 +20,7 @@ import type {
 } from "../records";
 import { ASK_HINT, BUDGET_SUGGESTED, HELP_LINE, WAIT_LINE } from "./consts";
 import { confirmationOf } from "./experiment-confirmation";
+import { saidKind } from "./experiment-judged";
 import { endRosterLines } from "./experiment-late";
 import { mandateLines, mandateOf } from "./experiment-mandate";
 import {
@@ -376,7 +377,7 @@ export function pricedAs(
 			`${model} is counted at $${dear} in and $${cheap} out a million tokens, cache reads at a tenth of the input, writes at 1.25 and 2 times; kept in .graph-bench/prices.json`,
 			...(counted.length
 				? [
-						`${counted.length} answers from before it are counted now: ${moneyText(counted.reduce((sum, cost) => sum + cost, 0))}`,
+						`${counted.length} samples from before it are counted now: ${moneyText(counted.reduce((sum, cost) => sum + cost, 0))}`,
 					]
 				: []),
 		].join("\n"),
@@ -515,7 +516,7 @@ export function humanWordsLines(
 		...verdicts.flatMap((verdict) =>
 			verdict.agreedWords
 				? [
-						`  on ${versionOfVariant(context, experiment, verdict.variant)?.address ?? `v:${verdict.variant}`}'s ${verdict.kind} (${verdict.at}): "${verdict.agreedWords}"`,
+						`  on ${versionOfVariant(context, experiment, verdict.variant)?.address ?? `v:${verdict.variant}`}'s ${saidKind(verdict.kind)} (${verdict.at}): "${verdict.agreedWords}"`,
 					]
 				: [],
 		),

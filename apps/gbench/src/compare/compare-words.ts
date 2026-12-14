@@ -4,6 +4,7 @@ import {
 	type Comparison,
 	type Count,
 	EXIT,
+	FINDING_WORDS,
 	type Finding,
 	type GradeStep,
 	type Interval,
@@ -36,7 +37,7 @@ const isFewApart = ({ low, high, clear, differ }: GradeStep): boolean =>
 const OPEN_FOR = {
 	"few cases": "fewer than 6 cases differ",
 	"pairs without a pick": "too many pairs have no pick",
-	"failed sends": "too many sends failed on one side",
+	"failed sends": "too many tries failed on one side",
 } as const;
 
 /** Beside a verdict, when it does not speak for all the cases both versions have. */
@@ -46,18 +47,18 @@ export const onCases = (cases: number, shared: number): string =>
 function foundWords({ kind, numbers, casesShared }: Comparison): string {
 	if (kind === "same") return "the judge against itself";
 	if (!numbers) return "nothing to say";
-	const found = `${numbers.found}${onCases(numbers.cases, casesShared)}`;
+	const found = `${FINDING_WORDS[numbers.found]}${onCases(numbers.cases, casesShared)}`;
 	return kind === "look"
-		? `a look, ${found}${found.startsWith("leans neither") ? `: it leans from ${sharePercent(LEANS_FROM)} %` : ""}`
+		? `pilot, ${found}${numbers.found === "leans neither way" ? `: under ${sharePercent(LEANS_FROM)} % either way` : ""}`
 		: `${found}${numbers.openFor ? `, for ${OPEN_FOR[numbers.openFor]}` : ""}`;
 }
 
 const earlierWords = (found: Finding, name = ""): string =>
 	found.startsWith("leans")
-		? `, a look, ${found}`
+		? `, pilot, ${FINDING_WORDS[found]}`
 		: found === "not certain"
-			? `, ${found}`
-			: ` said ${name} is ${found}`;
+			? `, ${FINDING_WORDS[found]}`
+			: `, ${name} ${FINDING_WORDS[found]}`;
 
 /** The comparisons of the same two before it: a verdict found at the third try says less. */
 const repeatLines = (
@@ -79,19 +80,23 @@ function numberLines(
 	const { numbers, kind } = said;
 	if (!numbers) return ["no judge gave a pick: nothing to say"];
 	const { share, cases, pairs, grades, criteria, longer, second } = numbers;
-	const picks = pairs.won + pairs.lost + pairs.tied;
 	const leans = [
-		...(longer ? [`the longer reply wins ${outOf(longer)}`] : []),
-		...(second ? [`second place ${outOf(second)}`] : []),
+		...(longer
+			? [`length bias ${outOf(longer)} (wins of the longer reply)`]
+			: []),
+		...(second
+			? [`position bias ${outOf(second)} (wins of the one shown second)`]
+			: []),
 	];
-	const size = `${plural(cases, "case")}, ${plural(picks, "pick")}, ${plural(pairs.tied, "tie")}${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
+	const bias = leans.length ? `${leans.join(", ")}; 50 is none` : "";
+	const size = `${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T on ${plural(cases, "case")}${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
 	if (kind === "same")
 		return [
-			`its two orders agree on ${numbers.ordersAgree ? outOf(numbers.ordersAgree) : "no pair"}; ${leans.join(", ")}`,
+			`judge self-agreement ${numbers.ordersAgree ? outOf(numbers.ordersAgree) : "unknown"}: the same pick when a pair was shown the other way round${bias ? `; ${bias}` : ""}`,
 			size,
 		];
 	const rows = [
-		...(grades ? [{ name: "grades", sure: "", ...grades }] : []),
+		...(grades ? [{ name: "Δ grade", sure: "", ...grades }] : []),
 		// several criteria, several chances of a false one: each is asked more
 		...criteria.map((each) => ({
 			...each,
@@ -101,21 +106,21 @@ function numberLines(
 	];
 	const width = Math.max(0, ...rows.map(({ name }) => name.length));
 	return [
-		`${sharePercent(share.value)} % for ${names.a}, every case counted once, between ${sharePercent(share.low)} and ${sharePercent(share.high)}, 95 %; even is 50. ${size}`,
+		`win rate ${sharePercent(share.value)} % for ${names.a}, 95 % CI ${sharePercent(share.low)}–${sharePercent(share.high)}; by case, a tie as half, 50 is even. ${size}`,
 		...rows.map(
 			(each) =>
-				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: not certain` : ""}`,
+				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: inconclusive` : ""}`,
 		),
 		[
-			`${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${leans.length ? `: ${leans.join(", ")}` : ""}`,
+			`${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
 			...(numbers.alike
 				? [
-						`${sharePercent(numbers.alike.share)} % at similar length (${numbers.alike.pairs} pairs)`,
+						`win rate at equal length ${sharePercent(numbers.alike.share)} % (${numbers.alike.pairs} pairs)`,
 					]
 				: []),
 			...(said.againstItself
 				? [
-						`against itself it agreed on ${outOf(said.againstItself)} (compare:${said.againstItself.n})`,
+						`judge self-agreement ${outOf(said.againstItself)} (compare:${said.againstItself.n})`,
 					]
 				: []),
 		].join("; "),
@@ -152,7 +157,7 @@ function noteLines(
 		...humanLines(said, names),
 		...(said.again
 			? [
-					`the answers of compare:${said.again} by rubric ${said.rubric}: its grades are not set against these`,
+					`the samples of compare:${said.again} by rubric ${said.rubric}: its grades are not set against these`,
 				]
 			: []),
 		...repeatLines(said, names),
@@ -171,12 +176,12 @@ function noteLines(
 			: []),
 		...(failed
 			? [
-					`${failed} sends failed and were left out: ${said.failed.a} and ${said.failed.b}`,
+					`${failed} failed, the API gave no output, and were left out: ${said.failed.a} and ${said.failed.b}`,
 				]
 			: []),
 		...(choseBy
 			? [
-					`the answers of ${names[choseBy.side]} are those that chose it (compare:${choseBy.n}): its luck is in this`,
+					`the samples of ${names[choseBy.side]} are those that chose it (compare:${choseBy.n}): its luck is in this`,
 				]
 			: []),
 		...(said.messagesLeftOut
@@ -242,8 +247,8 @@ function flatLines({ numbers }: Comparison): string[] {
 	const flat = numbers.criteria.filter((each) => !each.clear);
 	const worse = numbers.criteria.filter((each) => each.clear && each.value < 0);
 	return [
-		...(flat.length ? [`no certain difference on: ${named(flat)}`] : []),
-		...(worse.length ? [`worse on: ${named(worse)}`] : []),
+		...(flat.length ? [`inconclusive on: ${named(flat)}`] : []),
+		...(worse.length ? [`regressed on: ${named(worse)}`] : []),
 	];
 }
 

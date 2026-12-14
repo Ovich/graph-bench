@@ -31,6 +31,7 @@ import {
 } from "../records";
 import { isKeepInDoubt } from "./experiment-confirmation";
 import { ideaLines } from "./experiment-ideas";
+import { saidKind } from "./experiment-judged";
 import { experimentOfVariant, lateMark } from "./experiment-late";
 import { mandateLines } from "./experiment-mandate";
 import {
@@ -111,11 +112,13 @@ function verdictsLine(
 	const decision = decisionOf(verdicts);
 	const proposal = verdicts.findLast((verdict) => verdict.state === "waiting");
 	const words = proposal && waitingWords(context, proposal).trim();
-	const proposed = proposal ? `${proposal.kind} ${words}` : "no verdict";
+	const proposed = proposal
+		? `${saidKind(proposal.kind)} ${words}`
+		: "no verdict";
 	if (!decision) return proposed;
 	return words && words !== "proposed"
-		? `${decision.kind} (${proposed})`
-		: decision.kind;
+		? `${saidKind(decision.kind)} (${proposed})`
+		: saidKind(decision.kind);
 }
 
 /** `gbench show '@exp'`, `gbench show exp:<n>` (D22). */
@@ -200,7 +203,7 @@ export function shownExperiment(
 				(peer.filed || !round.baseline),
 		);
 		return [
-			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries${round.failed ? `, ${round.failed} got no reply` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
+			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries${round.failed ? `, ${round.failed} failed` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
 			...(filed.length
 				? [
 						`    peers: ${peersFiledText(filed)}${!blind && splitOf(onVariant) ? " · split" : ""}`,
@@ -251,7 +254,7 @@ export function shownExperiment(
 							`marks of each case: gbench show ${ref === "@exp" ? "'@exp'" : ref} --all`,
 							...(early > 0
 								? [
-										`${plural(early, "answer")} of the original came before the mandate: in the comparisons, not in these marks`,
+										`${plural(early, "sample")} of the original came before the mandate: in the comparisons, not in these marks`,
 									]
 								: []),
 						]),

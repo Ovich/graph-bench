@@ -2,10 +2,13 @@
 import {
 	type ComparedPair,
 	type ComparisonDetail,
+	DECISION_WORDS,
 	EXIT,
 	type ExperimentVersion,
+	FINDING_WORDS,
 	keepWords,
 	NO_OTHER_JUDGE,
+	recordedWords,
 	type Side,
 	signedGrade,
 	type VerbAnswer,
@@ -118,13 +121,13 @@ function versionLines(
 			({ judged: by }) =>
 				!by || (by.on === "recorded" && by.judged === NO_OTHER_JUDGE),
 		).length;
-		const said = `${alone} of ${plural(tried.length, "version")}: ${NO_OTHER_JUDGE}`;
+		const said = `${alone} of ${plural(tried.length, "version")}: ${recordedWords(NO_OTHER_JUDGE)}`;
 		return [...(isOld && alone ? [said] : []), ...apart];
 	}
 	const foundOf = (n: number | undefined) => {
 		const held = read.comparisons.find((each) => each.n === n);
 		return held?.numbers
-			? `${held.numbers.grades ? `${signedGrade(held.numbers.grades.value)} ` : ""}${held.numbers.found}${onCases(held.numbers.cases, held.casesShared)}`
+			? `${held.numbers.grades ? `Δ ${signedGrade(held.numbers.grades.value)} ` : ""}${FINDING_WORDS[held.numbers.found]}${onCases(held.numbers.cases, held.casesShared)}`
 			: "";
 	};
 	const labelOf = ({ number, name }: ExperimentVersion) =>
@@ -142,11 +145,11 @@ function versionLines(
 					: ""
 				: foundOf(version.comparison),
 			decision
-				? `${decision.kind}${decision.waits ? ", to confirm" : ""}: ${decision.words} (${basisWords(decision.basis)}${decision.start ? `; ${basisWords({ on: "comparison", ...decision.start })}` : ""})`
+				? `${DECISION_WORDS[decision.kind]}${decision.waits ? ", waits for the human's yes" : ""}: ${decision.words} (${basisWords(decision.basis)}${decision.start ? `; ${basisWords({ on: "comparison", ...decision.start })}` : ""})`
 				: version.comparison
 					? `compare:${version.comparison}`
 					: "",
-			`${version.answersJudged} of ${version.answers} answers judged`,
+			`${version.answersJudged} of ${version.answers} samples judged`,
 			version.cost === null ? "cost unknown" : moneyText(version.cost),
 		];
 		return [

@@ -147,7 +147,7 @@ test("from the draw to the end no route says what the judges found; giving up sh
 			(await lab("c0x")).rounds,
 		]);
 	const SAYS =
-		/"verdict":"(better|worse|not certain)"|"found":"|"grades":|"share"|reads better|confirmation|"choseBy"|"won"|"lost"/;
+		/"verdict":"(better|worse|not certain)"|"found":"|"grades":|"share"|reads better|confirmation|"choseBy"|"won"|"lost"|improved|regressed|inconclusive|win rate|onfirmed/;
 	const before = await found();
 	expect(before).toMatch(SAYS);
 	const stamp = (await experiment()).comparisonsAt;
@@ -165,7 +165,7 @@ test("from the draw to the end no route says what the judges found; giving up sh
 	});
 	expect((await one()).pairs).toEqual([]);
 	// the agent is told as ever
-	expect((await bench.show("compare:1")).text).toContain("better");
+	expect((await bench.show("compare:1")).text).toContain("improved");
 	await act({ act: "giveUp" });
 	const after = await all();
 	expect(after.comparisons[0]).not.toHaveProperty("human");
