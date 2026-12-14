@@ -174,7 +174,7 @@ function Waiting(props: {
 			<button type="button" onClick={open}>
 				{{ keep: "Keep", drop: "Drop", "go on": "Go on from" }[waiting.kind]}
 			</button>{" "}
-			<VersionNumber held={held} of={waiting.version} named />?
+			<VersionNumber held={held} of={waiting.version} named asked />
 			<p>
 				{compared ? (
 					<span>

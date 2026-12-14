@@ -69,7 +69,9 @@ export function VersionComparisons(props: {
 			<JudgingWarning held={held} versions={[version.key]} />
 			<p>
 				{countOf(version.answers, "answer")},{" "}
-				{judgedBy !== BEING_JUDGED && "judged by: "}
+				{judgedBy !== BEING_JUDGED &&
+					!judgedBy.startsWith("marked by") &&
+					"judged by: "}
 				<b>{judgedBy}</b>
 				{soFar && `, ${soFar}`}
 				{version.checks.map((check) => (

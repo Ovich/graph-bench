@@ -24,7 +24,9 @@ import { ComparisonsList, Tally } from "./comparisons/comparisons-list";
 import {
 	type ComparisonRow,
 	comparisonPathOf,
+	type Held,
 	inOrderMade,
+	isUnchanged,
 	lastMetAt,
 	rowOfVersion,
 	rowsOf,
@@ -60,6 +62,7 @@ import {
 	newestRoundOf,
 	type RepliesFirst,
 	triesOf,
+	withOwnReasons,
 } from "./idea-rows";
 import { workSpanWordsOf } from "./work-span";
 import "./experiments-screen.css";
@@ -326,7 +329,11 @@ function OpenedExperiment(
 		unread?: string;
 	},
 ) {
-	const { experiment, lab, place } = props;
+	const { lab, place } = props;
+	const experiment = useMemo(
+		() => (lab ? props.experiment : withOwnReasons(props.experiment)),
+		[lab, props.experiment],
+	);
 	// opened by a comparison's address the place does not name its experiment, and a version's needs it to be read again
 	const goTo = (next: ExperimentPlace) =>
 		props.onPlace(lab ? next : { experiment: experiment.id, ...next });
@@ -340,7 +347,12 @@ function OpenedExperiment(
 	);
 	const foundIn = found && "value" in found ? found.value : undefined;
 	const compared = useComparisons(experiment);
-	const held = compared && "value" in compared ? compared.value : undefined;
+	const isEnded = experiment.state === "ended";
+	const read = compared && "value" in compared ? compared.value : undefined;
+	const held: Held | undefined = useMemo(
+		() => read && { ...read, isEnded },
+		[read, isEnded],
+	);
 	const named = useMemo(
 		() =>
 			ideasOf(experiment).flatMap((idea) =>
@@ -469,6 +481,11 @@ function OpenedExperiment(
 									<ExperimentFacts
 										experiment={experiment}
 										rows={rows}
+										caseCount={caseCountOf(
+											versions.filter(
+												(row) => !held || !isUnchanged(held, row),
+											),
+										)}
 										onLost={() => {
 											const lost = versions.filter((row) => row.lost > 0);
 											const at =
@@ -636,7 +653,7 @@ function OpenedExperiment(
 													aria-pressed={tab === "versions"}
 													onClick={() => setTab("versions")}
 												>
-													Versions <b>{versions.length}</b>
+													Versions <b>{rows.ideas.length}</b>
 												</button>
 												<span className="cp-grow" />
 												{words && foundIn ? (
@@ -697,6 +714,7 @@ function OpenedExperiment(
 													"version" in each ? [each.version] : [],
 												)}
 												opened={opened?.key}
+												isSearched={words !== ""}
 												onOpen={openVersion}
 											/>
 										)}
@@ -737,14 +755,19 @@ const asVersion = (version: IdeaRow | undefined): Shown | undefined =>
 	version && { key: version.key, version };
 
 /** What happened, in one line: how much was sent and on what, what got no reply, what it cost of what was agreed. */
+const caseCountOf = (rows: IdeaRow[]): number =>
+	new Set(rows.flatMap((row) => row.lanes.map((lane) => lane.name))).size;
+
 function ExperimentFacts(props: {
 	experiment: ExperimentDetail;
 	rows: ExperimentRows;
+	/** Of the original and the versions with a recorded change. */
+	caseCount: number;
 	/** Opens the next version with a try that got no reply. */
 	onLost: () => void;
 }) {
 	const { experiment, rows } = props;
-	const versions = rows.ideas.length + (rows.original ? 1 : 0);
+	const versions = rows.ideas.length;
 	const worked =
 		rows.firstAt && rows.lastAt
 			? workSpanWordsOf(
@@ -766,7 +789,7 @@ function ExperimentFacts(props: {
 					</>
 				}
 			/>
-			{experiment.calls.length > 0 && (
+			{versions > 0 && props.caseCount > 0 && (
 				<Fact
 					value={versions}
 					label={
@@ -774,7 +797,7 @@ function ExperimentFacts(props: {
 							<Explained says={SAYS.versions}>
 								{versions === 1 ? "version" : "versions"}
 							</Explained>{" "}
-							on {countOf(experiment.calls.length, "recorded call")}
+							on {countOf(props.caseCount, "case")}
 						</>
 					}
 				/>

@@ -112,7 +112,12 @@ export function IdeaPane(props: {
 			data-testid="opened-idea"
 			data-component="experiment-idea"
 		>
-			{idea && one && (
+			{idea && one && !one.parent && (
+				<section className="changed">
+					<h4>Brought in as it is: no recorded change</h4>
+				</section>
+			)}
+			{idea && one?.parent && (
 				<section className="changed" data-component="experiment-change">
 					<h4>
 						What was changed from{" "}

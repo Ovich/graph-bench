@@ -195,6 +195,10 @@ test("who judged is who read its answers, not what the decision on it rests on",
 	expect(said(version("original"), comparison(1))).toBe("3 judges, blind");
 	// a count or a word is no reading
 	expect(said(counted)).toBe("not judged yet");
+	// one that ended is judged by nobody any more
+	expect(judgedByOf({ ...held(), isEnded: true }, counted)).toBe(
+		"no other judge on record",
+	);
 	expect(said(kept)).toBe("not judged yet");
 	expect(said(counted, comparison(1, { numbers: undefined }))).toBe(
 		"being judged",

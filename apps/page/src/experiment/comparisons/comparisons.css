@@ -199,6 +199,14 @@
 	}
 }
 /* ── the pane ── */
+/* two lines, the rest on its tip */
+.insp-title .cp-title {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	white-space: normal;
+}
 .insp-head .cp-title .cp-v {
 	height: auto;
 	width: auto;

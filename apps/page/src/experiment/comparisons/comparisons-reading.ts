@@ -28,6 +28,14 @@ export const versionOfRow = (held: ExperimentComparisons, row: IdeaRow) =>
 			? row.variants.includes(version.variant)
 			: version.key === ORIGINAL,
 	);
+/** Brought in as it is, with no version it was made from: what changed in it is not on record. */
+export const isUnchanged = (
+	held: ExperimentComparisons,
+	row: IdeaRow,
+): boolean => {
+	const version = versionOfRow(held, row);
+	return !!row.idea && !!version && !version.from && !version.changes.length;
+};
 export const rowOfVersion = (
 	held: ExperimentComparisons,
 	rows: IdeaRow[],
@@ -157,11 +165,11 @@ const isBeforeTheRule = (held: ExperimentComparisons): boolean =>
 	held.comparisons.length === 0 &&
 	held.decisions.some((decision) => decision.basis.on === "recorded");
 
+/** With whether its experiment ended. */
+export type Held = ExperimentComparisons & { isEnded?: boolean };
+
 /** Who read its answers and judged them, whatever a decision rests on; what is on record of an old one; or that nobody did. */
-export function judgedByOf(
-	held: ExperimentComparisons,
-	version: ExperimentVersion,
-): string {
+export function judgedByOf(held: Held, version: ExperimentVersion): string {
 	const read = readIn(held, version.key);
 	if (read) return judgesOf(read);
 	if (beingJudgedOf(held, version)) return BEING_JUDGED;
@@ -170,10 +178,11 @@ export function judgedByOf(
 	if (basis?.on === "recorded") return basis.judged;
 	// marked by another before decisions had to say what they rest on, and nobody decided on it
 	if (version.judged?.on === "recorded") return version.judged.judged;
-	if (!isBeforeTheRule(held)) return "not judged yet";
+	// one that ended is judged by nobody any more
+	if (!isBeforeTheRule(held) && !held.isEnded) return "not judged yet";
 	return version.key === ORIGINAL ? "" : NO_OTHER_JUDGE;
 }
-export function judgedByKeyOf(held: ExperimentComparisons, key: VersionKey) {
+export function judgedByKeyOf(held: Held, key: VersionKey) {
 	const version = held.versions.find((each) => each.key === key);
 	return version && judgedByOf(held, version);
 }

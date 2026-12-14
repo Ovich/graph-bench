@@ -20,9 +20,12 @@ export function VersionNumber({
 	held,
 	of,
 	named,
+	asked,
 }: Named & {
 	/** Its sentence stands in the press too. */
 	named?: boolean;
+	/** Within a question. */
+	asked?: boolean;
 }) {
 	const open = useContext(Opens);
 	return (
@@ -34,6 +37,7 @@ export function VersionNumber({
 		>
 			{numberOf(held, of)}
 			{named && of !== ORIGINAL && <span> {nameOf(held, of)}</span>}
+			{asked && "?"}
 		</button>
 	);
 }

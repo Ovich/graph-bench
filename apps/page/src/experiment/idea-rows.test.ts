@@ -4,7 +4,7 @@ import type {
 	ExperimentRound,
 	RoundGrades,
 } from "@graph-bench/contracts";
-import { experimentRowsOf } from "./idea-rows";
+import { experimentRowsOf, withOwnReasons } from "./idea-rows";
 
 const round = (
 	variant: string,
@@ -143,4 +143,60 @@ test("an idea whose only call has no original reply keeps its own count, with no
 	expect(row?.counts.get("passed")).toEqual([1, 1]);
 	expect(row?.originalCounts.size).toBe(0);
 	expect(row?.leftOut).toBe(0);
+});
+
+test("a lab brought in with a reason of its own is a version, as 0.1.12 recorded it; every sample and dollar is in one row", () => {
+	const sent = (
+		lab: string,
+		variant: string,
+		why: string | undefined,
+		more: Partial<ExperimentRound> = {},
+	) =>
+		round(variant, [], {
+			lab,
+			...(why ? { why } : {}),
+			...(variant === lab ? { baseline: true } : {}),
+			tryCount: 3,
+			cost: 0.5,
+			...more,
+		});
+	const detail = {
+		...detailOf([]),
+		calls: [
+			// the recorded request, and what was made from it
+			{
+				lab: "rome",
+				rounds: [
+					sent("rome", "rome", undefined),
+					sent("rome", "rome-2", "shorter"),
+				],
+			},
+			// judges' calls, brought in whole: two labs, one reason
+			{ lab: "judge_1", rounds: [sent("judge_1", "judge_1", "judge it")] },
+			{
+				lab: "judge_2",
+				rounds: [sent("judge_2", "judge_2", "judge it", { cost: 20 })],
+			},
+			// sent again under the reason it was brought in with: still its lab's original
+			{
+				lab: "oslo",
+				rounds: [
+					sent("oslo", "oslo", "shorter"),
+					sent("oslo", "oslo-2", "shorter"),
+				],
+			},
+		],
+	} as unknown as ExperimentDetail;
+	const rows = experimentRowsOf(withOwnReasons(detail), new Map());
+	expect(
+		rows.ideas.map((row) => [row.title, row.variants.toSorted()]).toSorted(),
+	).toEqual([
+		["judge it", ["judge_1", "judge_2"]],
+		["shorter", ["oslo-2", "rome-2"]],
+	]);
+	expect(rows.original?.variants.toSorted()).toEqual(["oslo", "rome"]);
+	const all = [...rows.ideas, ...(rows.original ? [rows.original] : [])];
+	expect(all.reduce((sum, row) => sum + row.tryCount, 0)).toBe(18);
+	expect(rows.tryCount).toBe(18);
+	expect(all.reduce((sum, row) => sum + row.cost, 0)).toBe(22.5);
 });

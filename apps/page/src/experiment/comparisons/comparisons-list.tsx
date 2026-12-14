@@ -198,7 +198,9 @@ function DecisionCells(props: {
 			<span className="c-of">
 				<VersionNumber held={held} of={version} />
 			</span>
-			<span className="c-known">{shortJudge(judged)}</span>
+			<span className="c-known" title={judged}>
+				{shortJudge(judged)}
+			</span>
 		</>
 	);
 }
@@ -209,7 +211,7 @@ export const shortJudge = (judged: string): string =>
 		: judged
 				.replace(
 					/^marked by (\S+?), not through a blind file$/,
-					"$1, not blind",
+					"not blind · $1",
 				)
 				.replace(/ judges?, blind, and human/, " + human")
 				.replace(", blind", "")

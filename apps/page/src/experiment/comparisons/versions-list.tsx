@@ -5,8 +5,8 @@ import type {
 	ExperimentComparisons,
 	ExperimentVersion,
 } from "@graph-bench/contracts";
-import { Fragment } from "react";
-import { dollarsOf } from "../../lib/amount-words";
+import { Fragment, useState } from "react";
+import { countOf, dollarsOf } from "../../lib/amount-words";
 import { momentWordsOf } from "../../lib/local-time";
 import { type IdeaRow, newestRoundOf } from "../idea-rows";
 import {
@@ -17,6 +17,7 @@ import {
 } from "./comparisons-list";
 import {
 	decisionOf,
+	isUnchanged,
 	judgedByOf,
 	nameOf,
 	ORIGINAL,
@@ -30,13 +31,40 @@ export function VersionsList(props: {
 	held?: ExperimentComparisons;
 	rows: IdeaRow[];
 	opened?: string;
+	/** Words are looked for: what holds them is shown. */
+	isSearched: boolean;
 	onOpen: (row: IdeaRow) => void;
 }) {
-	const { held, rows } = props;
+	const { held } = props;
+	const [isOpen, setOpen] = useState(false);
+	const unchanged = held
+		? props.rows.filter((row) => isUnchanged(held, row))
+		: [];
+	const listed = props.rows.filter((row) => !unchanged.includes(row));
+	const isUnfolded =
+		isOpen ||
+		props.isSearched ||
+		listed.length === 0 ||
+		unchanged.some((row) => row.key === props.opened);
+	const rows = isUnfolded ? [...listed, ...unchanged] : listed;
 	const inForce = held?.rubrics.at(-1)?.n;
 	// its place in the list is its number's, and so is its time
 	const sentAt = (row: IdeaRow) =>
 		(held && versionOfRow(held, row)?.at) ?? row.at;
+	const line = unchanged.length > 0 && (
+		<button
+			type="button"
+			className="day-line rubric"
+			data-testid="unchanged-line"
+			aria-expanded={isUnfolded}
+			onClick={() => setOpen(!isOpen)}
+		>
+			<i aria-hidden="true">{isUnfolded ? "▾" : "▸"}</i>
+			<b>{unchanged.length} with no recorded change</b>
+			<span>{countOf(sumOf(unchanged, "tryCount"), "answer")}</span>
+			<span>{dollarsOf(sumOf(unchanged, "cost"))}</span>
+		</button>
+	);
 	return (
 		<div className="cp-list versions" data-testid="versions">
 			{rows.map((row, index) => {
@@ -46,6 +74,7 @@ export function VersionsList(props: {
 				const [newest] = held && version ? newestByRubric(held, version) : [];
 				return (
 					<Fragment key={row.key}>
+						{index === listed.length && line}
 						<DayLine at={sentAt(row)} above={above && sentAt(above)} />
 						<TipRow
 							rowKey={row.key}
@@ -132,9 +161,13 @@ export function VersionsList(props: {
 					</Fragment>
 				);
 			})}
+			{!isUnfolded && line}
 		</div>
 	);
 }
+
+const sumOf = (rows: IdeaRow[], what: "tryCount" | "cost"): number =>
+	rows.reduce((sum, row) => sum + row[what], 0);
 
 /** Its newest whole comparison under each rubric, else its newest look; the newest rubric first. */
 function newestByRubric(

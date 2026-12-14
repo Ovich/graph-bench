@@ -246,6 +246,27 @@ test("labs imported and sent for the open experiment never move what the human r
 		await second.goto(data.url);
 		await expect(second.getByTestId("experiment-head")).toBeVisible();
 		await expect(second.getByTestId("lab-head")).toHaveCount(0);
+		// one brought in with a reason of its own is a version with no recorded change: behind the list's last line, counted
+		await imported("grader", "grader");
+		await ok("resend", "grader", "--n", "2", "--why", "a grader reads them");
+		await page.evaluate(() => {
+			location.hash = "exp%3A1";
+		});
+		await page.getByRole("button", { name: /^Versions/ }).click();
+		const line = page.getByTestId("unchanged-line");
+		await expect(line).toContainText("1 with no recorded change");
+		await expect(line).toContainText(/2 (answers|samples)/);
+		const listed = await page.getByTestId("version-row").count();
+		await line.click();
+		await expect(page.getByTestId("version-row")).toHaveCount(listed + 1);
+		// its address opens it, with the line folded before
+		await line.click();
+		await expect(page.getByTestId("version-row")).toHaveCount(listed);
+		await page.evaluate(() => {
+			location.hash = encodeURIComponent("exp:1/v:grader/r:1");
+		});
+		await expect(page.locator(".cp-item.open")).toBeInViewport();
+		await expect(page.getByTestId("opened-idea")).toBeVisible();
 	} finally {
 		await gbench("--stop");
 	}

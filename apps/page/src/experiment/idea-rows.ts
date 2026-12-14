@@ -224,8 +224,6 @@ export interface ExperimentRows {
 	checks: string[];
 	tryCount: number;
 	lost: number;
-	/** How many recorded calls the experiment was sent on: the header's count. */
-	callCount: number;
 	firstAt?: string;
 	lastAt?: string;
 }
@@ -244,6 +242,29 @@ export const newestRoundOf = (
 	round: Math.max(1, ...(row.lanes[0]?.own ?? []).map((round) => round.round)),
 });
 
+/**
+ * A lab's first request is the original; but brought in with a reason that no other request of its lab has, it is a version
+ * of its own: the bench's rule for versions. Read without it those stand under "the original", and nothing says so.
+ */
+export const withOwnReasons = (
+	experiment: ExperimentDetail,
+): ExperimentDetail => ({
+	...experiment,
+	calls: experiment.calls.map((call) => {
+		const why = call.rounds.find((round) => round.baseline)?.why;
+		const isAlone =
+			why !== undefined &&
+			!call.rounds.some((round) => !round.baseline && round.why === why);
+		return isAlone
+			? {
+					...call,
+					rounds: call.rounds.map(({ baseline: _, ...round }) => round),
+				}
+			: call;
+	}),
+});
+
+/** Of `withOwnReasons`. */
 export function experimentRowsOf(
 	experiment: ExperimentDetail,
 	changes: Map<string, VariantChange>,
@@ -367,7 +388,6 @@ export function experimentRowsOf(
 		],
 		tryCount: rows.reduce((sum, row) => sum + row.tryCount, 0),
 		lost: rows.reduce((sum, row) => sum + row.lost, 0),
-		callCount: experiment.calls.length,
 		firstAt: times[0],
 		lastAt: times.at(-1),
 	};
