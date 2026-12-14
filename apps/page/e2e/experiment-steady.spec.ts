@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 
-// What the person reads stays put while the agent works (field, 2026-12-14): an experiment open, an idea of it opened and
+// What the human reads stays put while the agent works (field, 2026-12-14): an experiment open, an idea of it opened and
 // scrolled, a call folded; thirty labs are imported for it at about one per second, then sent. Watched from inside the
 // page, ten times a second: the address, the idea, the open calls and the place read never change.
 // Needs the examples' stand-in only (GBENCH_STUB; the key is the placeholder): no real model call.
@@ -22,7 +22,7 @@ const requestOf = (text: string) =>
 		messages: [{ role: "user", content: text }],
 	});
 
-test("labs imported and sent for the open experiment never move what the person reads", async ({
+test("labs imported and sent for the open experiment never move what the human reads", async ({
 	page,
 }) => {
 	test.skip(!stub, "the stand-in is not served: set GBENCH_STUB");
@@ -104,20 +104,10 @@ test("labs imported and sent for the open experiment never move what the person 
 
 		await page.setViewportSize({ width: 1440, height: 700 });
 		await page.goto(data.url);
-		const idea = page.locator('[data-testid="idea-row"]:not(.original)');
-		await idea.click();
+		const idea = page.getByTestId("version-row").filter({ hasText: WHY });
 		await idea.click();
 		const calls = page.getByTestId("opened-idea").getByTestId("idea-call");
 		await expect(calls).toHaveCount(cases.length);
-		// its name does not fit beside the pane: cut at its end, whole by the keyboard as by the pointer
-		const whole = page.locator(".cell-overflow");
-		await idea.focus();
-		await expect(whole).toHaveText(WHY);
-		await page.keyboard.press("Escape");
-		await expect(whole).toBeHidden();
-		await idea.click();
-		await idea.locator(".idea-title > span").first().hover();
-		await expect(whole).toHaveText(WHY);
 		// the third call opened, read from its middle
 		await calls.nth(2).locator(".cs-head").click();
 		await expect(calls.nth(2).getByTestId("reply").first()).toBeVisible();
@@ -177,7 +167,7 @@ test("labs imported and sent for the open experiment never move what the person 
 		]);
 		expect(seen).toHaveLength(1);
 
-		// the person elsewhere: the page stays there as the agent works, and its line leads to the agent
+		// the human elsewhere: the page stays there as the agent works, and its line leads to the agent
 		await page.evaluate(() => {
 			location.hash = encodeURIComponent('{"address":{"lab":"rome"}}');
 		});
@@ -202,7 +192,7 @@ test("labs imported and sent for the open experiment never move what the person 
 			"true",
 		);
 		await expect(old.locator(".cs-head")).toBeInViewport();
-		await idea.locator(".idea-title").click();
+		await idea.click();
 		// the browser's own entry is written a moment after the page shows the place
 		await page.waitForFunction(() => !location.hash.includes("judge_2"));
 		await page.goBack();

@@ -113,15 +113,12 @@ const PLACES = {
 		"pause-toggle",
 		"experiments-bar",
 		"experiments-facts",
-		"experiment-ideas",
-		"experiment-idea-row",
-		"experiment-verdict-chip",
+		"experiment-comparison-row",
+		"experiment-version-row",
 		"experiment-idea",
-		"experiment-decision",
 		"experiment-change",
 		"experiment-call",
 		"lab-round-context",
-		"experiment-peers",
 	],
 	noGraph: ["no-graph-yet", "start-command"],
 	emptyState: ["empty-state"],
@@ -346,7 +343,8 @@ test.beforeAll(async () => {
 		0,
 	);
 	expect(gbench("resend", "cold", "--n", "1").exit).toBe(0);
-	// An experiment on research's write call, two rounds with verdicts, a peer (experiments US4, US5).
+	// An experiment on research's write call, two versions, a peer and a decision (experiments US4, US5); a comparison with its
+	// pairs is comparisons.spec.ts's.
 	expect(gbench("lab", "research_js/research/0004", "--as", "warm").exit).toBe(
 		0,
 	);
@@ -388,7 +386,6 @@ test.beforeAll(async () => {
 		"1",
 	);
 	step("resend", "v:warm-2/t:1", "--ask", "why so short?");
-	step("verdict", "v:warm-2", "next", "shorter, one date lost");
 	step(
 		"grade",
 		"v:warm-2/t:1",
@@ -400,8 +397,9 @@ test.beforeAll(async () => {
 		"--by",
 		"words",
 	);
-	step("experiment", "--answer", "look at the long reports");
-	step("verdict", "v:warm-2", "drop", "drops the date", "--by", "editor");
+	step("human", "--answer", "look at the long reports");
+	step("decide", "v1", "drop", "drops the date", "--by", "editor");
+	step("decide", "v1", "go-on", "shorter, one date lost", "--on", "peer");
 });
 
 test.afterAll(() => {
@@ -485,17 +483,20 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
 	await page.getByTestId("experiments-entry").click();
-	await expect(page.getByTestId("ideas-table")).toBeVisible();
+	await expect(page.getByTestId("one-to-beat")).toBeVisible();
 	await seen(page, "experiments");
-	// the page opens on the idea that waits for the person; one that is not open is opened by its row
-	await openedPane(page, '[data-component="experiment-idea-row"]');
+	await openedPane(page, '[data-testid="comparison-row"]');
+	// what was changed is read once the pane is open
+	await expect(
+		page.locator('[data-component="experiment-change"]').first(),
+	).toBeVisible();
 	await seen(page, "experiments");
-	// A lab outside any experiment: the same table and pane.
+	// A lab outside any experiment: its versions and the same pane.
 	await page.getByTestId("experiment-picker").click();
 	await page.getByRole("button", { name: "cold", exact: true }).click();
 	await expect(page.getByTestId("lab-head")).toBeVisible();
 	await seen(page, "experiments");
-	await openedPane(page, "[data-row]");
+	await openedPane(page, '[data-testid="version-row"]');
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 });

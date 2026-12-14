@@ -81,10 +81,11 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		await expect(page.getByTestId("address-bar")).toContainText("lab:warm");
 		await expect(page.getByTestId("lab-match")).not.toHaveText("not sent yet");
 
-		// A lab outside any experiment sends only the original context: one row, open beside it, its two replies.
-		const rows = page.getByTestId("idea-row");
+		// A lab outside any experiment sends only the original context: one row; opened beside it, its two replies.
+		const rows = page.getByTestId("version-row");
 		await expect(rows).toHaveCount(1);
-		await expect(rows.first()).toContainText("Original context");
+		await expect(rows.first()).toContainText("the original");
+		await rows.first().click();
 		const idea = page.getByTestId("opened-idea");
 		await expect(idea).toBeVisible();
 		await expect(page.getByTestId("reply")).toHaveCount(2);

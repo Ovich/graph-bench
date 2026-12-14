@@ -64,7 +64,7 @@ export function Standing(props: {
 				)}
 			</section>
 			{waiting && (
-				<section className="waits" data-testid="your-decision">
+				<section className="waits" data-testid="human-decision">
 					<h3>
 						human decision
 						{others.length > 0 && `, and ${others.length} more`}
