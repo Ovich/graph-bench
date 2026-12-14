@@ -179,7 +179,7 @@ test("after a keep: its answers again with the price, then how far from the orig
 	);
 	expect(yes.next).toEqual([
 		"gbench resend --tag t --n 3",
-		expect.stringMatching(/^gbench resend v:c\dx --n 3$/),
+		"gbench resend --tag t --version original --n 3",
 		"gbench compare v1 original --fresh",
 		"gbench show '@exp'",
 	]);

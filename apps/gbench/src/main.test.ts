@@ -33,6 +33,19 @@ test("--version and -v print gbench's version, in text and --json", () => {
 	}
 });
 
+test("a verb's own --version is the verb's, never the bench's number", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-version-"));
+	const said = (...typed: string[]) =>
+		Bun.spawnSync(["bun", `${import.meta.dir}/main.ts`, ...typed], {
+			windowsHide: true,
+			cwd: home,
+			env: { ...process.env, GBENCH_HOME: home, GBENCH_NO_HUB: "1" },
+		}).stdout.toString();
+	const resent = said("resend", "--tag", "t", "--version", "original");
+	said("--stop");
+	expect(resent).toContain("no lab tagged t");
+});
+
 test("run-config#1254: stdin is read once; two - sources in one command are refused, exit 2", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-stdin-"));
 	const run = Bun.spawnSync(

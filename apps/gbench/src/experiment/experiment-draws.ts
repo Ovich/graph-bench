@@ -23,23 +23,26 @@ export function drawOf(
 			.flatMap((each) => (each.kind === "try" ? (each.cost ?? []) : [])),
 	);
 	const mean = costs.reduce((sum, cost) => sum + cost, 0) / (costs.length || 1);
-	// a tag sends what its labs hold now: only when that is this version, whole
-	const isCurrent = requests.every(
-		({ lab, name }) => variants.ofLab(lab).at(-1)?.name === name,
-	);
-	const tag =
-		isCurrent &&
-		labs.get(requests[0]?.lab ?? "")?.tags.find((each) => {
+	// a tag sends what its labs hold now; another version of theirs, by its name
+	const tags = (labs.get(requests[0]?.lab ?? "")?.tags ?? []).flatMap(
+		(each) => {
 			const held = new Set(labs.tagged(each).map((lab) => lab.name));
-			return (
-				held.size === requests.length &&
-				requests.every(({ lab }) => held.has(lab))
-			);
-		});
+			return requests.every(({ lab }) => held.has(lab))
+				? [{ each, isWhole: held.size === requests.length }]
+				: [];
+		},
+	);
+	const tag = tags.find(({ isWhole }) => isWhole) ?? tags[0];
+	const isCurrent =
+		tag?.isWhole &&
+		requests.every(
+			({ lab, name }) => variants.ofLab(lab).at(-1)?.name === name,
+		);
 	return {
 		line: gbenchLine(
 			"resend",
-			...(tag ? ["--tag", tag] : [`v:${requests[0]?.name}`]),
+			...(tag ? ["--tag", tag.each] : [`v:${requests[0]?.name}`]),
+			...(tag && !isCurrent ? ["--version", version.address] : []),
 			"--n",
 			`${TRIES}`,
 		),

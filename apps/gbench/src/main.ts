@@ -369,7 +369,7 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 		]);
 	const { entry, flags } = command;
 	if (flags.help) return helpAnswer(command, address);
-	if (flags.version) return versionAnswer(address);
+	if (flags.version === true) return versionAnswer(address);
 	if (entry.sprint !== undefined)
 		return refusalAnswer(
 			entry.verb,
