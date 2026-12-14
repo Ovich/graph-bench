@@ -823,7 +823,6 @@ function open(folder: string, options: RecordsOptions) {
 		database.run("ALTER TABLE runs ADD COLUMN case_name TEXT");
 	if (!runColumns.some((column) => column.name === "config"))
 		database.run("ALTER TABLE runs ADD COLUMN config TEXT");
-	database.run(RECORDS_INDEXES);
 	// A variant's sent request, kept as a frame over blocks (recording-storage#1241): the column added in place.
 	const variantColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(variants)")
@@ -851,6 +850,8 @@ function open(folder: string, options: RecordsOptions) {
 				.some((held) => held.name === column)
 		)
 			database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+	// after the columns: an index names some of them
+	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
 	// One format only (recording-storage#1241): the clear and the version's stamp commit together, the stamp last, so a
 	// crash before it leaves an older version whose clear runs again at the next open; the tables and columns above are
