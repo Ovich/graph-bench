@@ -122,7 +122,7 @@ function tryOf(
 	each: TryRecord,
 	k: number | undefined,
 	grades: TryGrade[] | undefined,
-	readBy: number[] | undefined,
+	told: Pick<LabTry, "call" | "readBy">,
 ): LabTry {
 	const usage =
 		each.usage === undefined ? undefined : ChatUsage.ofProvider(each.usage);
@@ -150,7 +150,7 @@ function tryOf(
 		cost: each.cost ?? null,
 		...(each.error ? { error: each.error } : {}),
 		...(grades ? { grades } : {}),
-		...(readBy ? { readBy } : {}),
+		...told,
 	};
 }
 
@@ -158,6 +158,18 @@ function roundsOf(context: LabReadContext, variant: string): LabRound[] {
 	const tries = context.records.tries.ofVariant(variant);
 	const marks = Experiment.triesGrades(context, variant, tries);
 	const readBy = context.records.comparisons.readBy();
+	const under = context.records.tries.experimentOf(variant);
+	const experiment = under && context.records.experiments.get(under);
+	const version =
+		experiment && Experiment.version(context, experiment, variant);
+	const calls = version
+		? Experiment.calls(context, experiment, version.key)
+		: undefined;
+	const toldOf = (n: number) => {
+		const call = calls?.get(`${variant}/${n}`)?.call;
+		const read = readBy.get(tryAddress(variant, n));
+		return { ...(call ? { call } : {}), ...(read ? { readBy: read } : {}) };
+	};
 	const asks = new Map<number, number>();
 	const byRound = new Map<number, LabTry[]>();
 	const kinds = new Map<number, TryRecord>();
@@ -167,13 +179,8 @@ function roundsOf(context: LabReadContext, variant: string): LabRound[] {
 		byRound.set(each.round, [
 			...(byRound.get(each.round) ?? []),
 			each.kind === "try"
-				? tryOf(
-						each,
-						k,
-						marks.get(each.n),
-						readBy.get(tryAddress(variant, each.n)),
-					)
-				: tryOf(each, k, undefined, undefined),
+				? tryOf(each, k, marks.get(each.n), toldOf(each.n))
+				: tryOf(each, k, undefined, {}),
 		]);
 		if (!kinds.has(each.round)) kinds.set(each.round, each);
 	}

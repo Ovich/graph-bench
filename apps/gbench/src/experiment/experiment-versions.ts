@@ -7,8 +7,8 @@ import {
 } from "@graph-bench/contracts";
 import type { ExperimentRecord, VariantRecord } from "../records";
 import {
-	type ExperimentContext,
 	ideaFactsOf,
+	type RecordsContext,
 	roundsOf,
 } from "./experiment-rounds";
 
@@ -40,7 +40,7 @@ export const apartOf = (versions: Iterable<HeldVersion>): string[] => [
 
 /** By key, in the order their first request was made; `named`: as if that lab were that case. */
 export const versionsOf = (
-	context: ExperimentContext,
+	context: RecordsContext,
 	experiment: ExperimentRecord,
 	named?: { lab: string; of: string },
 ): ReadonlyMap<VersionKey, HeldVersion> =>
@@ -50,7 +50,7 @@ export const versionsOf = (
 	);
 
 function readVersionsOf(
-	context: ExperimentContext,
+	context: RecordsContext,
 	experiment: ExperimentRecord,
 	named?: { lab: string; of: string },
 ): ReadonlyMap<VersionKey, HeldVersion> {
@@ -151,7 +151,7 @@ function readVersionsOf(
 
 /** A version as typed: `original`, its number, `v12`, or any of its requests, `v:<variant>`. */
 export const versionTyped = (
-	context: ExperimentContext,
+	context: RecordsContext,
 	experiment: ExperimentRecord,
 	typed: string,
 ): HeldVersion | undefined =>
@@ -171,13 +171,32 @@ export const criteriaOf = ({
 
 /** The version a variant is a request of; undefined when it is none of the experiment's. */
 export const versionOfVariant = (
-	context: ExperimentContext,
+	context: RecordsContext,
 	experiment: ExperimentRecord,
 	variant: string,
 ): HeldVersion | undefined =>
 	[...versionsOf(context, experiment).values()].find((version) =>
 		version.variants.some((each) => each.name === variant),
 	);
+
+/** A version's answers numbered in the order they were sent, over all its cases, by variant and try: "v9 call 4". */
+export const callsOf = (
+	context: RecordsContext,
+	experiment: ExperimentRecord,
+	key: VersionKey,
+): ReadonlyMap<string, { call: number; sentAt: string }> =>
+	context.records.kept(`calls ${experiment.id} ${key}`, () => {
+		const version = versionsOf(context, experiment).get(key);
+		const sent = context.records.tries.sentOf(
+			version?.variants.map(({ name }) => name) ?? [],
+		);
+		return new Map(
+			sent.map(({ variant, n, sentMs }, at) => [
+				`${variant}/${n}`,
+				{ call: at + 1, sentAt: new Date(sentMs).toISOString() },
+			]),
+		);
+	});
 
 /** A lab's request of a version, its newest. */
 export const requestOf = (

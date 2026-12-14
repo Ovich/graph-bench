@@ -147,25 +147,6 @@ export const namesOf = (
 
 const RESULTS = { a: "won", b: "lost", tie: "tied" } as const;
 
-/** By address, a version's answers numbered in the order they were sent, over all its cases: "v9 call 4". */
-function callsOf(
-	context: ExperimentContext,
-	{ experiment, ...record }: ComparisonRecord,
-	side: Side,
-): ReadonlyMap<string, { call: number; sentAt: string }> {
-	const held = context.records.experiments.get(experiment);
-	const version = held && Experiment.versions(context, held).get(record[side]);
-	const names = version?.variants.map(({ name }) => name) ?? [];
-	return new Map(
-		context.records.tries
-			.sentOf(names)
-			.map((each, at) => [
-				addressOf(each),
-				{ call: at + 1, sentAt: new Date(each.sentMs).toISOString() },
-			]),
-	);
-}
-
 /** `GET /api/comparisons/:n`: the pairs and the facts only once it is finished, for a pair names its sides. */
 export function comparisonDetail(
 	context: ExperimentContext,
@@ -175,10 +156,12 @@ export function comparisonDetail(
 	if (!record) return undefined;
 	const pairs = record.ended ? context.records.comparisons.pairsOf(n) : [];
 	const byCase = Map.groupBy(pairs, (pair) => pair.case);
-	const sent = {
-		a: callsOf(context, record, "a"),
-		b: callsOf(context, record, "b"),
-	};
+	const experiment = context.records.experiments.get(record.experiment);
+	const callOf = (side: Side, { variant, n: nth }: PairRecord["a"]) =>
+		experiment &&
+		Experiment.calls(context, experiment, record[side]).get(
+			`${variant}/${nth}`,
+		);
 	const readBy = context.records.comparisons.readBy();
 	const { human } = record.setup;
 	const theirs = new Map(
@@ -196,7 +179,7 @@ export function comparisonDetail(
 		const translation = translationsOf(record.setup, pair)[side];
 		return {
 			address,
-			...(sent[side].get(address) ?? { call: number, sentAt: record.at }),
+			...(callOf(side, pair[side]) ?? { call: number, sentAt: record.at }),
 			...(readBy.get(address)?.some((id) => id < n) ? { reused: true } : {}),
 			text,
 			...(translation ? { translation } : {}),
