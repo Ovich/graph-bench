@@ -7,6 +7,7 @@ import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
 import { Discovery } from "../discovery";
+import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
@@ -18,6 +19,14 @@ import type { VerbHandler } from "./verb-routes";
 
 export const purgeVerb: VerbHandler = async (context, request) => {
 	const { records } = context;
+	const waits = Lab.sendWaitLines(records);
+	if (waits.length)
+		return refused(
+			context,
+			"purge",
+			"labs are being sent or queued: purge once they are in",
+			waits,
+		);
 	const graphId = request.args[0];
 	const all = request.flags.all === true;
 	const olderThan = request.flags["older-than"];

@@ -94,16 +94,25 @@ function roomMade() {
 				(sum, each) => sum + each.open,
 				0,
 			),
-		/** What the sends in flight under an experiment may cost. */
-		dollars: (experiment: number | undefined): number =>
-			openOf((each) => each.experiment === experiment).reduce(
-				(sum, each) => sum + each.open * (each.each ?? 0),
-				0,
-			),
+		/** The variants with tries in flight; undefined for an ask's. */
+		variants: () => [...new Set([...rounds].map((each) => each.variant))],
+		/** What the sends in flight under some experiments may cost. */
+		dollars: (isOne: (experiment: number) => boolean): number =>
+			openOf(
+				(each) => each.experiment !== undefined && isOne(each.experiment),
+			).reduce((sum, each) => sum + each.open * (each.each ?? 0), 0),
 	};
 }
 
 const rooms = new WeakMap<Records, ReturnType<typeof roomMade>>();
+
+/** What is in flight on the open experiment's question, under any experiment on it, as its spend is summed. */
+export function dollarsInFlight(records: Records): number {
+	const questionOf = (id: number) =>
+		records.experiments.get(id)?.question.trim();
+	const asked = records.experiments.current()?.question.trim();
+	return roomOf(records).dollars((id) => questionOf(id) === asked);
+}
 
 export function roomOf(records: Records) {
 	const held = rooms.get(records) ?? roomMade();

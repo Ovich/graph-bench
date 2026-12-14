@@ -15,7 +15,7 @@ import {
 	copyOutLine,
 	foundWords,
 } from "./context-copy";
-import { finishedTagged, sentTagged } from "./lab-batch";
+import { finishedTagged, sendWaitLines, sentTagged } from "./lab-batch";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { labsFolderOf } from "./lab-folder";
 import { resendNextLines } from "./lab-next-lines";
@@ -191,6 +191,8 @@ export const Lab = {
 	/** `rates --tag` (lab-tags#1256). */
 	rates: taggedRates,
 	showTag: tagShown,
+	/** The lines that wait for what is being sent or queued; none when nothing is. */
+	sendWaitLines,
 	/** `show v:<variant> --blind` (ideas-and-judge#1265). */
 	blind: blindShown,
 };

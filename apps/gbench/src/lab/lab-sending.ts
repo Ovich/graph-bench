@@ -67,7 +67,7 @@ import { foundCall } from "./lab-opening";
 import { type RoundOutcome, sentRound } from "./lab-tries";
 import { misnamedLines } from "./misnamed-labs";
 import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
-import { roomOf } from "./send-room";
+import { dollarsInFlight, roomOf } from "./send-room";
 
 export interface SendOptions {
 	n?: number;
@@ -177,7 +177,7 @@ export function gatedSendOf(
 		...(sentWith ? { why: sentWith } : {}),
 		...(edit ? { edit } : {}),
 		...(baseline ? { baseline } : {}),
-		inFlight: room.dollars(context.records.experiments.current()?.id),
+		inFlight: dollarsInFlight(context.records),
 	};
 }
 
@@ -1051,9 +1051,7 @@ export async function askedTry(
 	const gated = Experiment.gate(context, {
 		...Experiment.ideaFacts(context, address.variant),
 		kind: "ask",
-		inFlight: roomOf(context.records).dollars(
-			context.records.experiments.current()?.id,
-		),
+		inFlight: dollarsInFlight(context.records),
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);
 	const keyMissing = benchKeyMissing(context.send);

@@ -125,14 +125,16 @@ export const leftOf = (
 
 const budgetReached: GateCheck = (context, experiment, { inFlight }) => {
 	const { budget } = experiment.mandate;
-	return leftOf(context, experiment, inFlight) <= 0
-		? {
-				go: false,
-				exit: EXIT.refused,
-				why: `budget reached: labs spent ${moneyText(budget - leftOf(context, experiment))} of ${moneyText(budget)}${inFlight ? `, about ${moneyText(inFlight)} in flight` : ""}`,
-				next: ["gbench experiment --end"],
-			}
-		: undefined;
+	const unspent = leftOf(context, experiment);
+	if (unspent - (inFlight ?? 0) > 0) return undefined;
+	// what is in flight costs less than its estimate as a rule: the experiment is not over
+	const isHeld = unspent > 0;
+	return {
+		go: false,
+		exit: EXIT.refused,
+		why: `budget ${isHeld ? "held by what is in flight" : "reached"}: labs spent ${moneyText(budget - unspent)} of ${moneyText(budget)}${inFlight ? `, about ${moneyText(inFlight)} in flight` : ""}${isHeld ? ": wait until it is in, then send again" : ""}`,
+		next: [isHeld ? "gbench show '@exp'" : "gbench experiment --end"],
+	};
 };
 
 /** D27's order: paused, not agreed, a due stop, another idea still open, the budget. */

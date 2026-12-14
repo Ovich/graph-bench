@@ -457,6 +457,12 @@ export function labWritesOf(database: Database, now: () => string) {
 			},
 			/** The tries an ended instance left unanswered: failed, so nothing waits for them. */
 			cutSending: (): void => {
+				// each was probably billed: its estimate goes to its lab's spent, as a dropped one's does
+				database.run(
+					`UPDATE labs SET spent = spent + cut.cost FROM (SELECT v.lab, TOTAL(t.cost) AS cost
+						FROM tries t JOIN variants v ON v.name = t.variant WHERE t.status = 'sending' GROUP BY v.lab) AS cut
+						WHERE labs.name = cut.lab`,
+				);
 				database.run(
 					"UPDATE tries SET status = 'failed', error = 'cut: the bench stopped before its answer' WHERE status = 'sending'",
 				);

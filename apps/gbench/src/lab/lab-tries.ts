@@ -114,7 +114,8 @@ function recorded(
 	return { n, answer, usage, cost, ...(estimated ? { estimated } : {}) };
 }
 
-function started(
+/** Async, so that a record that cannot be written ends the try as a failed send does. */
+async function started(
 	context: LabContext,
 	request: RoundRequest,
 	round: number,
@@ -216,11 +217,16 @@ function launchedRound(
 	});
 	const first = sent(held.from, () => releaseRest());
 	let firstFailed = false;
-	const firstEnded = first.then((outcome) => {
-		firstFailed = outcome.answer.status !== 200 || !!outcome.answer.error;
-		releaseRest();
-		return outcome;
-	});
+	const firstEnded = first
+		.then((outcome) => {
+			firstFailed = outcome.answer.status !== 200 || !!outcome.answer.error;
+			return outcome;
+		})
+		.catch((error: unknown) => {
+			firstFailed = true;
+			throw error;
+		})
+		.finally(releaseRest);
 	const done = (async (): Promise<RoundOutcome> => {
 		await firstBegan;
 		if (firstFailed) held.over();
