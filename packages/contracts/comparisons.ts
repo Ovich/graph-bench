@@ -90,6 +90,9 @@ export type VersionJudgment =
 	/** It never answered: its failed sends are the evidence, for a drop alone. */
 	| { on: "no answer" };
 
+/** `recorded.judged` where nobody but the author is known to have judged: the page counts versions by it. */
+export const NO_OTHER_JUDGE = "no other judge on record";
+
 /** What a decision rests on; `recorded`: filed before that was asked, with what is known of who marked the version. */
 export type DecisionBasis =
 	| VersionJudgment
@@ -138,8 +141,8 @@ export interface ExperimentVersion {
 	/** Tries a script passed, per check. */
 	checks: ({ name: string; by: string } & Count)[];
 	opinions: VersionOpinion[];
-	/** The strongest judgment it has from another than its author: a comparison, a script, a look, a peer. Absent: not judged yet. */
-	judged?: VersionJudgment;
+	/** The strongest judgment it has from another than its author: a comparison, a script, a look, a peer; `recorded` for one marked or decided before that was asked. Absent: not judged yet. */
+	judged?: DecisionBasis;
 	/** A comparison's number: its newest finished one as `a`, a `same` and a `fromStart` left out. */
 	comparison?: number;
 }

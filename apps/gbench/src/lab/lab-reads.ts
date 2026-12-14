@@ -398,3 +398,40 @@ export function labsOfCall(
 			return { name: lab.name, ...(match ? { match } : {}) };
 		});
 }
+
+type SentBlock = { type?: string; text?: string; content?: unknown } & Record<
+	string,
+	unknown
+>;
+
+const blockText = (block: SentBlock): string => {
+	if (typeof block.text === "string") return block.text;
+	if (block.type === "tool_use")
+		return `${block.name} ${JSON.stringify(block.input)}`;
+	if (block.type === "tool_result") return contentText(block.content);
+	// the model's own thinking is no fact of the case
+	return block.type?.includes("thinking") ? "" : `(${block.type})`;
+};
+const contentText = (content: unknown): string =>
+	typeof content === "string"
+		? content
+		: Array.isArray(content)
+			? content.map(blockText).filter(Boolean).join("\n")
+			: "";
+
+/** The messages a variant's request holds, as text, oldest first; none when its body is gone. */
+export function messagesSent(
+	context: LabReadContext,
+	name: string,
+): { role: string; text: string }[] {
+	const variant = context.records.variants.get(name);
+	const lab = variant && context.records.labs.get(variant.lab);
+	const body = lab && readBody(lab.folder, name)?.body.toString("utf8");
+	const { messages = [] } = JSON.parse(body ?? "{}") as {
+		messages?: { role: string; content: unknown }[];
+	};
+	return messages.map(({ role, content }) => ({
+		role,
+		text: contentText(content),
+	}));
+}

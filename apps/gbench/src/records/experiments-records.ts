@@ -50,6 +50,10 @@ export interface VerdictRecord {
 	agreedWords?: string;
 	state: VerdictState;
 	at: string;
+	/** `comparison`, `person`, `reading` or `check:<name>`; absent before comparisons, and on an ask or an opinion. */
+	restsOn?: string;
+	/** The version's newest finished comparison when it was filed. */
+	comparison?: number;
 }
 
 type ExperimentChange = Partial<
@@ -104,6 +108,8 @@ const verdictOf = (row: Row): VerdictRecord => ({
 	agreedWords: orUndefined(row.agreed_words as string | null),
 	state: row.state as VerdictState,
 	at: row.at as string,
+	restsOn: orUndefined(row.rests_on as string | null),
+	comparison: orUndefined(row.comparison as number | null),
 });
 
 const experimentColumns: Record<keyof ExperimentChange, string> = {
@@ -260,7 +266,7 @@ export function experimentWritesOf(database: Database, now: () => string) {
 			add: (verdict: Omit<VerdictRecord, "seq" | "at">): number =>
 				Number(
 					database.run(
-						"INSERT INTO verdicts (experiment, variant, kind, what, next_move, proposed, by, agreed_words, state, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+						"INSERT INTO verdicts (experiment, variant, kind, what, next_move, proposed, by, agreed_words, state, at, rests_on, comparison) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						[
 							verdict.experiment,
 							verdict.variant,
@@ -272,6 +278,8 @@ export function experimentWritesOf(database: Database, now: () => string) {
 							verdict.agreedWords ?? null,
 							verdict.state,
 							now(),
+							verdict.restsOn ?? null,
+							verdict.comparison ?? null,
 						],
 					).lastInsertRowid,
 				),

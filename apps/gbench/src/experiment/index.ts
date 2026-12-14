@@ -5,8 +5,9 @@
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
-import type { Records } from "../records";
+import type { ExperimentRecord, Records } from "../records";
 import { HELP_LINE } from "./consts";
+import { drawOf } from "./experiment-draws";
 import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
 import { experimentOfVariant } from "./experiment-late";
 import {
@@ -17,6 +18,7 @@ import {
 	variantsFound,
 	verdictSectionOf,
 } from "./experiment-reads";
+import { keptOnOf, referenceOf } from "./experiment-reference";
 import { type ExperimentContext, ideaFactsOf } from "./experiment-rounds";
 import {
 	estimatedWords,
@@ -35,8 +37,14 @@ import {
 	opened,
 	paused,
 	said,
+	setAgainst,
 } from "./experiment-verbs";
 import { filedVerdict, isDropped } from "./experiment-verdicts";
+import {
+	type HeldVersion,
+	versionOfVariant,
+	versionsOf,
+} from "./experiment-versions";
 import { waitBoundMs, waitedOnPerson } from "./experiment-wait";
 import { peerNextLines } from "./peer-next-lines";
 import { triesGradesOf } from "./round-grades";
@@ -57,6 +65,8 @@ export const experimentVerb: VerbHandler<Records> = async (
 	if (flags.list) return listed(context);
 	if (flags.end) return ended(context);
 	if (flags.continue) return continued(context, "agent");
+	const against = text(flags.against);
+	if (against !== undefined) return setAgainst(context, against);
 	const flag = text(flags.flag);
 	if (flag !== undefined) return flagged(context, flag, text(flags.why));
 	const asked = text(flags.asked);
@@ -106,8 +116,8 @@ export const experimentVerb: VerbHandler<Records> = async (
 	};
 };
 
-/** `gbench verdict v:<variant> keep|drop|next|ask '<what holds>' [--then '<next>'] [--by <peer>] [--agreed '<words>']`. */
-export const verdictVerb: VerbHandler<Records> = async (context, request) => {
+/** `gbench decide v:<variant> go-on|keep|drop|ask '<reason>' [--on <what>] [--then '<next>'] [--by <peer>] [--agreed '<words>']`; `gbench verdict`, the same. */
+export const decideVerb: VerbHandler<Records> = async (context, request) => {
 	const peer = text(request.flags.by);
 	const nextMove = text(request.flags.then)?.trim();
 	const answer = filedVerdict(
@@ -118,6 +128,7 @@ export const verdictVerb: VerbHandler<Records> = async (context, request) => {
 		{
 			...(peer ? { by: peer } : {}),
 			...(nextMove ? { nextMove } : {}),
+			...(text(request.flags.on) ? { on: text(request.flags.on) } : {}),
 			...(text(request.flags.agreed) !== undefined
 				? { agreed: text(request.flags.agreed) }
 				: {}),
@@ -167,6 +178,19 @@ export const Experiment = {
 	isDropped,
 	/** What a variant is for the gate: a baseline, or a case of the idea its `why` names. */
 	ideaFacts: ideaFactsOf,
+	/** What the next versions are compared with. */
+	reference: referenceOf,
+	/** The line that draws a version's answers again, and its price. */
+	draw: drawOf,
+	/** The comparison a version was kept on, if it was. */
+	keptOn: keptOnOf,
+	/** One `--why` on all its cases, or the original, by key; the one a variant is a request of. */
+	versions: versionsOf,
+	version: (
+		context: ExperimentContext,
+		experiment: ExperimentRecord,
+		variant: string,
+	): HeldVersion | undefined => versionOfVariant(context, experiment, variant),
 	/** The experiment a grade or a blind view is read under: the open one, else the one the variant was sent in. */
 	judging: (context: ExperimentContext, variant: string) =>
 		context.records.experiments.current() ??

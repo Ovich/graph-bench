@@ -12,7 +12,8 @@ import {
 	originalsOf,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Experiment, experimentVerb, verdictVerb } from "../experiment";
+import { Experiment, experimentVerb } from "../experiment";
+import { decideJudged } from "../experiment/judged.test-support";
 import { Lab } from "../lab";
 import { Records } from "../records";
 import { gradeVerb } from "./grade-verb";
@@ -134,7 +135,7 @@ async function bench(involve: string, options: Options = {}) {
 			});
 	};
 	const verdict = (args: string[], flags: Record<string, string> = {}) =>
-		verdictVerb(context, ask("verdict", args, flags));
+		decideJudged(context, ask("verdict", args, flags));
 	const experiment = (flags: Record<string, string>) =>
 		experimentVerb(context, ask("experiment", [], flags));
 	const grade = (
@@ -543,18 +544,19 @@ test("counts start at the agreement and stop at the end; a check is the open exp
 	expect(b.detail("exp:1").calls[0]?.rounds[0]?.grades).toEqual(counts);
 });
 
-test("the rubric: 2 to 5 checks, names one word and their own; a plain good reads as before", async () => {
+test("the rubric: criteria a judge grades and a script's checks, 2 to 5 of each, names their own; a plain good reads as before", async () => {
 	const check = (name: string) => ({ name, passes_when: "p" });
 	for (const good of [
 		[check("a")],
 		[check("a"), check("a")],
-		[check("a"), check("b c")],
+		[check("a"), check("b, c")],
+		[check("a"), { name: "b", asks: " " }],
 		[check("a"), { name: "b" }],
 		[check("a"), { ...check("b"), by: "me" }],
 		["a", "b", "c", "d", "e", "f"].map(check),
 	])
 		expect((await (await bench("at-end")).open("q", good)).text).toContain(
-			"mandate refused: good: a sentence, or 2 to 5 checks",
+			"mandate refused: good: a sentence, or 2 or more of { name, asks }",
 		);
 	const b = await bench("at-end", { good: RUBRIC });
 	expect((await b.open()).text).toContain(
@@ -562,6 +564,17 @@ test("the rubric: 2 to 5 checks, names one word and their own; a plain good read
 	);
 	expect(b.detail().mandate.good).toBe(
 		"dates: every date kept; amounts: every amount kept; length: under 120 words",
+	);
+	// a project's own: a name of two words and one question, beside a script's check
+	const own = await bench("at-end", {
+		good: [
+			{ name: "answers them", asks: "Does it meet what they said?" },
+			...["a", "b", "c", "d"].map(check),
+			{ name: "length", passes_when: "under 120 words", by: "script" },
+		],
+	});
+	expect((await own.open()).text).toContain(
+		"  answers them: Does it meet what they said? (the judge)",
 	);
 	const plain = await bench("at-end");
 	expect((await plain.open()).text).toContain("good: g");

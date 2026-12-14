@@ -332,6 +332,15 @@ forbiddenImports.push(
 	})),
 );
 
+// the compare spec: it reads what the lab sent and the experiment's versions; neither knows it.
+forbiddenImports.push(
+	...["experiment", "lab"].map((feature) => ({
+		from: `apps/gbench/src/${feature}/`,
+		to: "apps/gbench/src/compare",
+		why: `compare reads ${feature}, never the reverse`,
+	})),
+);
+
 // experiments §3: the lab asks the experiment's gate, never the reverse; the experiment reads rounds from the records.
 forbiddenImports.push(
 	...["lab", "runs", "discovery"].map((feature) => ({

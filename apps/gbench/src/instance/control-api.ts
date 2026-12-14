@@ -84,7 +84,8 @@ function experimentActOf(
 	const act: ExperimentAct["act"] | undefined =
 		verb === "experiment" && answer.acted
 			? "experiment"
-			: verb === "verdict" && answer.acted
+			: (verb === "verdict" || verb === "decide" || verb === "compare") &&
+					answer.acted
 				? "verdict"
 				: verb === "resend" && answer.exit === EXIT.waitingOnPerson
 					? "stop"

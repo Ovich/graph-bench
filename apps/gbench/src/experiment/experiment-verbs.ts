@@ -1,5 +1,7 @@
 // `gbench experiment` (D10, D11, D15, D20): open (or re-propose), agree, ask and answer, flag, continue, end, list;
 // the page's Pause and Continue. The person's words are recorded only as the agent writes them.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
 	EXIT,
 	type ExitCode,
@@ -30,10 +32,11 @@ import {
 	stateWords,
 } from "./experiment-state";
 import { settleHints } from "./experiment-stops";
+import { ORIGINAL, versionOfVariant, versionsOf } from "./experiment-versions";
 
 /** What a verb of the experiment is handed: the records and the project's name. */
 export type ExperimentVerbContext = ExperimentContext & {
-	records: { project: { name: string } };
+	records: { project: { name: string; folder: string } };
 };
 
 /** The mandate's example and the habit, printed by `gbench experiment --help` (D10, D20). */
@@ -42,8 +45,10 @@ export const MANDATE_EXAMPLE = [
 	"a mandate, from a file or stdin (--mandate <file|->):",
 	'  { "good": "every fact kept, shorter", "read": ["response.content[0].text"], "budget": 0.05,',
 	'    "involve": "every 2 rounds", "peers": [{ "name": "editor", "looks_for": "a terse editor" }] }',
-	"  good: a sentence, or the rubric, 2 to 5 checks, each pass or fail on one reply:",
-	'    "good": [{ "name": "facts", "passes_when": "every fact kept" }, { "name": "length", "passes_when": "under 120 words", "by": "script" }]',
+	"  good: the rubric: 2 to 5 criteria a judge grades from 1 to 10, and what a script checks, each asked of one reply, read alone:",
+	'    "good": [{ "name": "facts", "asks": "Is every fact of the case there?" }, { "name": "length", "passes_when": "under 120 words", "by": "script" }]',
+	'    not "shorter than today\'s": a judge reads a reply, never the change; a plain sentence is taken, but compare then has nothing to grade',
+	'  judge: optional, a file of the project\'s own instructions to the judge: "judge": "judges/editor.md"',
 	"  required: good, read, budget; involve (default on [keep, out-of-mandate, against-good]) and peers optional",
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
 	`  the AI bench's habit, a suggestion: 3 tries a wording, 5 wordings, $${BUDGET_SUGGESTED}`,
@@ -122,7 +127,9 @@ export function opened(
 			"an experiment needs its mandate: --mandate <file|->",
 			[HELP_LINE],
 		);
-	const mandate = mandateOf(asked, mandateText);
+	const mandate = mandateOf(asked, mandateText, (path) =>
+		readFileSync(resolve(context.records.project.folder, path), "utf8"),
+	);
 	if ("refused" in mandate)
 		return refused(
 			context,
@@ -553,4 +560,39 @@ export function listed(context: ExperimentVerbContext): VerbAnswer {
 		EXIT.done,
 		{ experiments: rows },
 	);
+}
+
+/** `--against v:<variant>|original` (the compare spec §1): what the next versions are compared with, until a keep. */
+export function setAgainst(
+	context: ExperimentVerbContext,
+	typed: string,
+): VerbAnswer {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return noneOpen(context);
+	const version =
+		typed === ORIGINAL
+			? versionsOf(context, experiment).get(ORIGINAL)
+			: versionOfVariant(context, experiment, typed.replace(/^v:/, ""));
+	if (!version)
+		return refused(
+			context,
+			"experiment",
+			`--against takes v:<variant> of exp:${experiment.id}, or original: not ${typed}`,
+			["gbench show '@exp'"],
+		);
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "against",
+		text: version.key,
+		by: "agent",
+	});
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			`the next versions are compared with "${version.name}"`,
+			["gbench show '@exp'"],
+		),
+		acted: true,
+	};
 }

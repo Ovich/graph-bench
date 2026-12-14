@@ -7,7 +7,7 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { blindShown } from "./blind-answers";
+import { blindShown, replyTextOf } from "./blind-answers";
 import { BRIEF_DIFF_LINES } from "./consts";
 import {
 	contextCopyOf,
@@ -26,7 +26,13 @@ import { labsFolderOf } from "./lab-folder";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
 import { taggedRates } from "./lab-rates";
-import { labDetail, labList, labsOfCall, variantContext } from "./lab-reads";
+import {
+	labDetail,
+	labList,
+	labsOfCall,
+	messagesSent,
+	variantContext,
+} from "./lab-reads";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor, variantDiffLines } from "./lab-show";
 import { tagShown } from "./tag-show";
@@ -208,6 +214,10 @@ export const Lab = {
 	/** The lines that wait for what is being sent or queued; none when nothing is. */
 	sendWaitLines,
 	forgetGone,
+	/** A try's reply as a judge reads it: its text and tool calls. */
+	replyText: replyTextOf,
+	/** The messages a variant's request holds, as text. */
+	messages: messagesSent,
 	/** `show v:<variant> --blind` (ideas-and-judge#1265). */
 	blind: blindShown,
 };

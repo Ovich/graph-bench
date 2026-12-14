@@ -7,8 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Records } from "../records";
-import { Experiment, experimentVerb, verdictVerb } from ".";
+import { Experiment, experimentVerb } from ".";
 import { briefOf } from "./experiment-reads";
+import { decideJudged } from "./judged.test-support";
 
 const clock = () => new Date("2026-12-11T10:00:00Z");
 
@@ -86,7 +87,7 @@ test("a peer's refiled verdict on the same variant supersedes its earlier one in
 	const { context, tried } = await opened([{ name: "p" }]);
 	tried("w", 1, "same");
 	const file = (what: string, kind: string) =>
-		verdictVerb(context, {
+		decideJudged(context, {
 			verb: "verdict",
 			args: ["v:w", kind, what],
 			flags: { by: "p" },
@@ -103,7 +104,7 @@ test("a peer's refiled verdict on the same variant supersedes its earlier one in
 test("verdicts of one variant under two experiments both stand, each named by its experiment", async () => {
 	const { context, records, tried } = await opened([{ name: "p" }]);
 	tried("w", 1, "same");
-	await verdictVerb(context, {
+	await decideJudged(context, {
 		verb: "verdict",
 		args: ["v:w", "next", "under the first"],
 		flags: { by: "p" },

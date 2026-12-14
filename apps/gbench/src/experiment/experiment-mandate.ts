@@ -8,6 +8,7 @@ import type {
 } from "@graph-bench/contracts";
 import { involveWordsOf } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
+import { namedByText } from "../lib/named-by-text";
 import { INVOLVE_DEFAULT } from "./consts";
 
 /** A mandate refused: the field at fault and why. */
@@ -72,36 +73,57 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 }
 
 const CHECKS_FORM =
-	"good: a sentence, or 2 to 5 checks { name, passes_when, by? }, each name one word and its own, by judge or script";
+	'good: a sentence, or 2 or more of { name, asks }, graded by a judge, at most 5, and { name, passes_when, by: "script" }, at most 5, each name its own';
+const EACH_MOST = 5;
 
 /** `good` as a rubric (ideas-and-judge#1265). */
 function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 	const checks = value.flatMap((check): MandateCheck[] =>
 		isRecord(check) &&
 		typeof check.name === "string" &&
-		/^[\w-]+$/.test(check.name) &&
-		typeof check.passes_when === "string" &&
-		check.passes_when.trim() &&
+		/^[\w-]+( [\w-]+)*$/.test(check.name) &&
+		typeof (check.asks ?? check.passes_when) === "string" &&
+		String(check.asks ?? check.passes_when).trim() &&
 		(check.by === undefined || check.by === "judge" || check.by === "script")
 			? [
 					{
 						name: check.name,
-						passesWhen: check.passes_when.trim(),
+						passesWhen: String(check.asks ?? check.passes_when).trim(),
 						by: check.by ?? "judge",
 					},
 				]
 			: [],
 	);
 	const names = new Set(checks.map((check) => check.name));
-	return value.length >= 2 && value.length <= 5 && names.size === value.length
+	const ofJudge = checks.filter((check) => check.by === "judge").length;
+	return value.length >= 2 &&
+		names.size === value.length &&
+		Math.max(ofJudge, checks.length - ofJudge) <= EACH_MOST
 		? checks
 		: refusal(CHECKS_FORM);
+}
+
+/** The project's own instructions to the judge, kept whole: what was agreed is what every judge is told. */
+function judgeOf(
+	path: unknown,
+	readFile: (path: string) => string,
+): Mandate["judge"] | MandateRefusal {
+	if (path === undefined) return undefined;
+	if (typeof path !== "string" || !path.trim())
+		return refusal("judge: the path of a text file");
+	try {
+		const text = readFile(path);
+		return { name: namedByText(path, text), text };
+	} catch {
+		return refusal(`judge: ${path} cannot be read`);
+	}
 }
 
 /** The mandate's file read for the question the command line gives (D10): refused naming the field at fault. */
 export function mandateOf(
 	question: string,
 	text: string,
+	readFile: (path: string) => string,
 ): Mandate | MandateRefusal {
 	let parsed: unknown;
 	try {
@@ -141,10 +163,13 @@ export function mandateOf(
 		);
 	const peers = peersOf(parsed.peers);
 	if ("refused" in peers) return peers;
+	const judge = judgeOf(parsed.judge, readFile);
+	if (judge && "refused" in judge) return judge;
 	return {
 		question,
 		good: good.trim(),
 		...(checks ? { checks } : {}),
+		...(judge ? { judge } : {}),
 		read: read as string[],
 		budget: parsed.budget,
 		involve,
@@ -165,6 +190,9 @@ export function mandateLines(mandate: Mandate): string[] {
 					),
 				]
 			: [`good: ${mandate.good}`]),
+		...(mandate.judge
+			? [`judge: told also what ${mandate.judge.name} says`]
+			: []),
 		`read: ${mandate.read.join(", ")}`,
 		`budget: ${moneyText(mandate.budget)} for the question`,
 		`involve: ${involveWordsOf(mandate.involve)}`,
