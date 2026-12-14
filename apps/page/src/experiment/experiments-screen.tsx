@@ -62,7 +62,6 @@ import {
 	newestRoundOf,
 	type RepliesFirst,
 	triesOf,
-	withOwnReasons,
 } from "./idea-rows";
 import { workSpanWordsOf } from "./work-span";
 import "./experiments-screen.css";
@@ -329,11 +328,7 @@ function OpenedExperiment(
 		unread?: string;
 	},
 ) {
-	const { lab, place } = props;
-	const experiment = useMemo(
-		() => (lab ? props.experiment : withOwnReasons(props.experiment)),
-		[lab, props.experiment],
-	);
+	const { experiment, lab, place } = props;
 	// opened by a comparison's address the place does not name its experiment, and a version's needs it to be read again
 	const goTo = (next: ExperimentPlace) =>
 		props.onPlace(lab ? next : { experiment: experiment.id, ...next });

@@ -4,7 +4,7 @@ import type {
 	ExperimentRound,
 	RoundGrades,
 } from "@graph-bench/contracts";
-import { experimentRowsOf, withOwnReasons } from "./idea-rows";
+import { experimentRowsOf } from "./idea-rows";
 
 const round = (
 	variant: string,
@@ -145,7 +145,7 @@ test("an idea whose only call has no original reply keeps its own count, with no
 	expect(row?.leftOut).toBe(0);
 });
 
-test("a lab brought in with a reason of its own is a version, as 0.1.12 recorded it; every sample and dollar is in one row", () => {
+test("a lab brought in with a reason of its own is a version, as the bench says it; every sample and dollar is in one row", () => {
 	const sent = (
 		lab: string,
 		variant: string,
@@ -155,7 +155,8 @@ test("a lab brought in with a reason of its own is a version, as 0.1.12 recorded
 		round(variant, [], {
 			lab,
 			...(why ? { why } : {}),
-			...(variant === lab ? { baseline: true } : {}),
+			// the bench marks the original's requests alone
+			...(variant === lab && why !== "judge it" ? { baseline: true } : {}),
 			tryCount: 3,
 			cost: 0.5,
 			...more,
@@ -187,7 +188,7 @@ test("a lab brought in with a reason of its own is a version, as 0.1.12 recorded
 			},
 		],
 	} as unknown as ExperimentDetail;
-	const rows = experimentRowsOf(withOwnReasons(detail), new Map());
+	const rows = experimentRowsOf(detail, new Map());
 	expect(
 		rows.ideas.map((row) => [row.title, row.variants.toSorted()]).toSorted(),
 	).toEqual([
