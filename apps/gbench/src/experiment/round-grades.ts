@@ -92,20 +92,32 @@ const independentIn =
 		);
 	};
 
-/** The grades the experiment counts, by variant: one read, however many variants. */
+/** The grades the experiment counts, by variant: one read, then again only those of the variants a write touched. */
 export const gradesByVariantOf = (
 	context: RecordsContext,
 	experiment: ExperimentRecord,
-): Map<string, GradeRecord[]> =>
-	Map.groupBy(countedGradesOf(context, experiment, undefined), (grade) =>
-		"variant" in grade.target ? grade.target.variant : "",
+): ReadonlyMap<string, GradeRecord[]> =>
+	context.records.broughtForward<ReadonlyMap<string, GradeRecord[]>>(
+		`grades ${experiment.id} ${experiment.agreedAt} ${experiment.ended}`,
+		() =>
+			Map.groupBy(countedGradesOf(context, experiment, undefined), (grade) =>
+				"variant" in grade.target ? grade.target.variant : "",
+			),
+		(held, touched) =>
+			new Map([
+				...held,
+				...[...touched].map(
+					(variant) =>
+						[variant, countedGradesOf(context, experiment, variant)] as const,
+				),
+			]),
 	);
 
 /** A try round's counts per grader and check, over that round's answered tries. */
 export function roundGradesOf(
 	experiment: ExperimentRecord,
 	round: HeldRound,
-	grades: Map<string, GradeRecord[]>,
+	grades: ReadonlyMap<string, GradeRecord[]>,
 ): RoundGrades[] {
 	if (round.kind === "ask") return [];
 	return roundGradeCounts(

@@ -67,17 +67,47 @@ export function ideaFactsOf(
 	};
 }
 
-/** Read once between two writes, and shared: the rounds and their order are never changed by a reader. */
+/**
+ * Kept over writes, and shared: a write makes the rounds of the variants it touched again, in their place, and no reader
+ * changes one. Every send's gate asks for them.
+ */
 export const roundsOf = (
 	context: ExperimentContext,
 	id: number,
 ): readonly HeldRound[] =>
-	context.records.kept(`rounds ${id}`, () => readRoundsOf(context, id));
+	context.records.broughtForward<readonly HeldRound[]>(
+		`rounds ${id}`,
+		() => readRoundsOf(context, id),
+		(held, touched) => {
+			const again = new Map(
+				readRoundsOf(context, id, touched).map((round) => [
+					roundKeyOf(round),
+					round,
+				]),
+			);
+			if (again.size === 0) return held;
+			const kept = held.map((round) => {
+				const key = roundKeyOf(round);
+				const now = again.get(key);
+				again.delete(key);
+				return now ?? round;
+			});
+			// what is left had no try before, and a new try is the newest row
+			return [...kept, ...again.values()];
+		},
+	);
 
-function readRoundsOf(context: ExperimentContext, id: number): HeldRound[] {
+const roundKeyOf = (round: { variant: string; round: number }): string =>
+	`${round.variant}\u0000${round.round}`;
+
+function readRoundsOf(
+	context: ExperimentContext,
+	id: number,
+	variants?: ReadonlySet<string>,
+): HeldRound[] {
 	const rounds = new Map<string, HeldRound>();
-	for (const each of context.records.tries.ofExperiment(id)) {
-		const key = `${each.variant}\u0000${each.round}`;
+	for (const each of context.records.tries.ofExperiment(id, variants)) {
+		const key = roundKeyOf(each);
 		const held = rounds.get(key);
 		if (held) {
 			held.cost += each.cost ?? 0;

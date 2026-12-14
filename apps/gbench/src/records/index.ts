@@ -27,7 +27,7 @@ import {
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { gradesOf } from "./grades-records";
-import { changeMarkOf, keptUntilWrite } from "./kept-readings";
+import { broughtForward, changeMarkOf, keptUntilWrite } from "./kept-readings";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
@@ -728,6 +728,12 @@ function readsOf(database: Database, folder: string, path: string) {
 		/** A reading made once between two writes, shared by every answer that asks it: what it returns is never changed. */
 		kept: <Reading>(name: string, read: () => Reading): Reading =>
 			keptUntilWrite(database, name, read),
+		/** A reading kept over writes, made again only from the variants they touched. */
+		broughtForward: <Reading>(
+			name: string,
+			whole: () => Reading,
+			forward: (held: Reading, touched: ReadonlySet<string>) => Reading,
+		): Reading => broughtForward(database, name, whole, forward),
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),

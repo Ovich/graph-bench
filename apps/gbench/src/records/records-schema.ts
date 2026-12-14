@@ -112,5 +112,6 @@ CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at);
 CREATE INDEX IF NOT EXISTS variants_by_lab ON variants (lab);
 CREATE INDEX IF NOT EXISTS variants_by_parent ON variants (parent);
 CREATE INDEX IF NOT EXISTS tries_by_experiment ON tries (experiment);
+CREATE INDEX IF NOT EXISTS tries_by_spend ON tries (experiment, status, cost);
 CREATE INDEX IF NOT EXISTS grades_by_variant ON grades (variant);
 `;

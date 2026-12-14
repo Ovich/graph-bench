@@ -269,15 +269,23 @@ export function labReadsOf(database: Database) {
 						"SELECT MAX(n) AS n FROM tries WHERE variant = ? AND kind = 'try'",
 					)
 					.get(variant)?.n ?? 0,
-			/** Every try sent under an experiment, round by round (experiments#D13); a response only when it is one word's. */
-			ofExperiment: (experiment: number): TryRecord[] =>
+			/** Every try sent under an experiment, or those of some variants, round by round (experiments#D13); a response only when it is one word's. */
+			ofExperiment: (
+				experiment: number,
+				variants?: ReadonlySet<string>,
+			): TryRecord[] =>
 				database
-					.query<Row, [number]>(
+					.query<Row, (number | string)[]>(
 						`SELECT variant, round, n, kind, sent_ms, status, usage, cost, experiment,
 							CASE WHEN json_extract(usage, '$.output_tokens') <= ${ONE_WORD_TOKENS} THEN response END AS response
-							FROM tries WHERE experiment = ? ORDER BY rowid`,
+							FROM ${
+								// the +: by their variant's key, never every try of the experiment by its index
+								variants
+									? "json_each(?2) AS named CROSS JOIN tries ON variant = named.value WHERE +experiment = ?1"
+									: "tries WHERE experiment = ?1"
+							} ORDER BY tries.rowid`,
 					)
-					.all(experiment)
+					.all(experiment, ...(variants ? [JSON.stringify([...variants])] : []))
 					.map(tryOf),
 			/** The experiment the variant's last try under one was sent under. */
 			experimentOf: (variant: string): number | undefined =>
