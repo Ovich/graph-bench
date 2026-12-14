@@ -14,6 +14,8 @@ export interface VerbContext<R> {
 	/** key-per-send#1251: a `resend`'s key from the calling shell and its command as typed, for that act only; never stored. */
 	send?: SendKey;
 	command?: string;
+	/** The instance stays up until this work ends, its verb answered or not; absent outside an instance. */
+	holdFor?: (work: Promise<unknown>) => void;
 }
 
 export type VerbHandler<R> = (

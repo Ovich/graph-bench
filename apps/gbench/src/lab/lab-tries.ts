@@ -125,8 +125,20 @@ function started(
 		.then((answer) => recorded(context, request, round, n, answer));
 }
 
-/** The round sent in the method's order; the promise ends when every try ended. */
+/**
+ * The round sent in the method's order; the promise ends when every try ended, and the instance lives until then. Each
+ * send ends by itself: 60 s with no byte end it (`STREAM_IDLE_LIMIT_MS`), and its retries are counted.
+ */
 export function sentRound(
+	context: LabContext,
+	request: RoundRequest,
+): { round: number; done: Promise<RoundOutcome> } {
+	const sent = launchedRound(context, request);
+	context.holdFor?.(sent.done);
+	return sent;
+}
+
+function launchedRound(
 	context: LabContext,
 	request: RoundRequest,
 ): { round: number; done: Promise<RoundOutcome> } {

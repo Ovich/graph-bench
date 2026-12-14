@@ -43,6 +43,8 @@ export interface InstanceLifetime {
 	pageClosed(): void;
 	verbStarted(): void;
 	verbEnded(): void;
+	/** Work that goes on past its verb's answer (a batch's queue, its sends) counts as a verb in progress until it ends. */
+	holdFor(work: Promise<unknown>): void;
 	serverAnswered(): void;
 	stop(): void;
 }
@@ -78,6 +80,14 @@ function start(
 		on.onIdle();
 	};
 	const timer = setInterval(check, LIFETIME_CHECK_EVERY_MS);
+	const verbStarted = () => {
+		use.verbsInProgress++;
+		used();
+	};
+	const verbEnded = () => {
+		use.verbsInProgress = Math.max(0, use.verbsInProgress - 1);
+		used();
+	};
 	return {
 		pageOpened: () => {
 			use.openPages++;
@@ -87,13 +97,11 @@ function start(
 			use.openPages = Math.max(0, use.openPages - 1);
 			used();
 		},
-		verbStarted: () => {
-			use.verbsInProgress++;
-			used();
-		},
-		verbEnded: () => {
-			use.verbsInProgress = Math.max(0, use.verbsInProgress - 1);
-			used();
+		verbStarted,
+		verbEnded,
+		holdFor: (work) => {
+			verbStarted();
+			work.then(verbEnded, verbEnded);
 		},
 		serverAnswered: () => {
 			use.lastServerAnswerMs = now();

@@ -55,6 +55,7 @@ import { Lifetime } from "./lifetime";
 import { servePage } from "./page-server";
 import { removeRecordedFiles } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
+import type { InstanceContext } from "./verb-routes";
 
 /** The hidden verb the detached child runs. */
 export const SERVE_VERB = "__serve-instance";
@@ -468,11 +469,12 @@ export function serveInstance(canonical: string): void {
 	if (!record) throw new Error(`no instance record for ${canonical}`);
 	writeCaptureHookFiles();
 	const clock = () => new Date();
-	const verbContext = {
+	const verbContext: InstanceContext = {
 		folder: canonical,
 		clock,
 		authHeader: process.env[AUTH_ENV] || undefined,
 		records: Records.open(canonical, { clock }),
+		holdFor: (work) => lifetime.holdFor(work),
 	};
 	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
 	repairUnreadableFolder(verbContext.records.project.captureFolder);
@@ -516,4 +518,6 @@ export function serveInstance(canonical: string): void {
 		startAttached: watch.startAttached,
 		onStopAsked: stopServing,
 	});
+	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
+	verbContext.records.tries.cutSending();
 }
