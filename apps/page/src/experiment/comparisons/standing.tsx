@@ -51,10 +51,10 @@ export function Standing(props: {
 				) : (
 					<FromStart held={held} />
 				)}
-				{unjudged > 0 && (
+				{unjudged.count > 0 && (
 					<p className="cp-count" data-testid="no-other-judge">
 						<b>
-							{unjudged} of {countOf(held.versions.length, "version")}
+							{unjudged.count} of {countOf(unjudged.of, "version")}
 						</b>
 						: {NO_OTHER_JUDGE}
 					</p>

@@ -137,7 +137,8 @@ export function judgedByOf(
 	if (beingJudgedOf(held, version)) return BEING_JUDGED;
 	const basis = decisionOf(held, version.key)?.basis;
 	if (basis?.on === "recorded") return basis.judged;
-	return isBeforeTheRule(held) ? NO_OTHER_JUDGE : "not judged yet";
+	if (!isBeforeTheRule(held)) return "not judged yet";
+	return version.key === ORIGINAL ? "" : NO_OTHER_JUDGE;
 }
 export function judgedByKeyOf(held: ExperimentComparisons, key: VersionKey) {
 	const version = held.versions.find((each) => each.key === key);
@@ -156,11 +157,16 @@ export function judgedSoFarOf(
 		: undefined;
 }
 
-/** The versions of which no judge but their author is on record. */
-export const withNoOtherJudge = (held: ExperimentComparisons): number =>
-	held.versions.filter(
-		(version) => judgedByOf(held, version) === NO_OTHER_JUDGE,
-	).length;
+/** The versions of which no judge but their author is on record; the original is nobody's work to judge, so in neither number. */
+export function withNoOtherJudge(held: ExperimentComparisons) {
+	const made = held.versions.filter((version) => version.key !== ORIGINAL);
+	return {
+		count: made.filter(
+			(version) => judgedByOf(held, version) === NO_OTHER_JUDGE,
+		).length,
+		of: made.length,
+	};
+}
 
 /** Kept on a comparison that could not tell the two apart: it must never look like a proof. */
 export function isKeptUncertain(

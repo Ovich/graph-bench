@@ -133,6 +133,7 @@ test("who judged a version: its judges, a judge at work, nobody yet; before the 
 	const out = held({ comparisons: [comparison(1, { numbers: undefined })] });
 	expect(judgedByOf(out, version("shorter"))).toBe("being judged");
 	const old = held({
+		versions: [version("original"), version("shorter"), version("other")],
 		decisions: [
 			decision({
 				basis: {
@@ -145,7 +146,9 @@ test("who judged a version: its judges, a judge at work, nobody yet; before the 
 	expect(judgedByOf(old, version("shorter"))).toBe(
 		"marked by j, not through a blind file",
 	);
-	expect(withNoOtherJudge(old)).toBe(1);
+	// the original is nobody's work to judge
+	expect(judgedByOf(old, version("original"))).toBe("");
+	expect(withNoOtherJudge(old)).toEqual({ count: 1, of: 2 });
 });
 
 test("judges at work are counted, one alone is not; since when is said once ten minutes brought no pick", () => {
