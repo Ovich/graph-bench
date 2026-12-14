@@ -79,15 +79,15 @@ function recorded(
 	n: number,
 	answer: Answer,
 	estimate: number | null,
+	costOf: (usage: Usage) => number | null,
 ): TryOutcome {
 	const usage = ChatUsage.ofProvider(answer.usage);
 	const answered = answer.status === 200 && !answer.error;
-	const estimated = !answered && !wasNeverBilled(answer) && estimate !== null;
-	const cost = answered
-		? Cost.ofUsage(context, request.model, usage).cost
-		: estimated
-			? estimate
-			: null;
+	const known = answered ? costOf(usage) : null;
+	// billed, and what it cost not said: the estimate it was sent with stands
+	const estimated =
+		known === null && !wasNeverBilled(answer) && estimate !== null;
+	const cost = estimated ? estimate : known;
 	const { tries } = context.records;
 	const ref = { variant: request.variant, round, n };
 	const ended = {
@@ -142,6 +142,7 @@ async function started(
 	round: number,
 	n: number,
 	estimate: number | null,
+	costOf: (usage: Usage) => number | null,
 	onFirstContent?: () => void,
 ): Promise<TryOutcome> {
 	const sentMs = context.clock().getTime();
@@ -181,7 +182,9 @@ async function started(
 				},
 			}),
 		)
-		.then((answer) => recorded(context, request, round, n, answer, estimate));
+		.then((answer) =>
+			recorded(context, request, round, n, answer, estimate, costOf),
+		);
 }
 
 /**
@@ -204,6 +207,7 @@ function launchedRound(
 	const { tries } = context.records;
 	const round = tries.lastRoundOf(request.variant) + 1;
 	const estimate = estimateOf(context, request.model, request.body);
+	const costOf = Cost.fixed(context, request.model);
 	const isAsk = request.kind === "ask";
 	// every try of the round counts as in flight from here, those that leave after try 1's first content too; a try's
 	// number counts on across the variant's rounds, one address per try (call-labs#D15)
@@ -220,9 +224,15 @@ function launchedRound(
 		tries.lastTryNumberOf(request.variant),
 	);
 	const sent = (n: number, onFirstContent?: () => void) =>
-		started(context, request, round, n, estimate, onFirstContent).finally(
-			held.tryEnded,
-		);
+		started(
+			context,
+			request,
+			round,
+			n,
+			estimate,
+			costOf,
+			onFirstContent,
+		).finally(held.tryEnded);
 	if (isAsk)
 		return {
 			round,

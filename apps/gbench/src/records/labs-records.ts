@@ -287,6 +287,23 @@ export function labReadsOf(database: Database) {
 					...(row?.newest ? { newestMs: row.newest } : {}),
 				};
 			},
+			/** Answers no price covered when they came: the model each was sent to, and what the API said it used. */
+			unpriced: (): (TryRef & {
+				lab: string;
+				model: string | null;
+				speed: string | null;
+				usage: unknown;
+			})[] =>
+				database
+					.query<
+						TryRef & Record<"lab" | "model" | "speed" | "usage", string>,
+						[]
+					>(
+						`SELECT t.variant, t.round, t.n, t.usage, v.lab, json_extract(v.request, '$.model') AS model, json_extract(v.request, '$.speed') AS speed
+						FROM tries t JOIN variants v ON v.name = t.variant WHERE t.status = 'answered' AND t.cost IS NULL AND t.usage IS NOT NULL`,
+					)
+					.all()
+					.map((row) => ({ ...row, usage: JSON.parse(row.usage) as unknown })),
 			/** The tries of the variant's last round that a stopped instance cut. */
 			cutInLastRoundOf: (variant: string): number =>
 				database

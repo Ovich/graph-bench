@@ -67,15 +67,32 @@ export function reimported(
 	const written = writtenOfRequest(body);
 	const from = index.base ? `v:${index.base}` : "the lab's recorded request";
 	const data = { lab: lab.name, folder: lab.folder };
-	if (compared && snapshotOf(compared.files) === snapshotOf(written.files))
+	const snapshot = snapshotOf(written.files);
+	// the same request again, whichever of the lab's it is: the lab holds that one now
+	const equal = context.records.variants
+		.ofLab(lab.name)
+		.findLast((each) => each.snapshot === snapshot)?.name;
+	/** The lab's files become the import's: one it no longer has is removed, never left as `ignored:`. */
+	const holds = (base: string) => {
+		const { files } = written;
+		for (const old of index.files)
+			if (!(old in files)) rmSync(join(lab.folder, old), { force: true });
+		writeFiles(lab.folder, files);
+		writeIndex(lab.folder, { ...index, files: Object.keys(files), base });
+	};
+	const isAgain = equal !== undefined && equal !== index.base;
+	if (isAgain) holds(equal);
+	if (isAgain || (compared && snapshotOf(compared.files) === snapshot)) {
+		const whose = equal ?? index.base;
 		return answerOf(
 			context,
 			"lab",
-			`lab ${lab.name}  unchanged: ${file} is ${index.base ? `v:${index.base}'s request` : "the lab's recorded request"}`,
+			`lab ${lab.name}  unchanged: ${file} is ${whose ? `v:${whose}'s request` : "the lab's recorded request"}${isAgain ? ", which the lab holds again" : ""}`,
 			[gbenchLine("show", `lab:${lab.name}`)],
 			EXIT.done,
 			data,
 		);
+	}
 	const name = nextVariantName(lab.name, taken);
 	const held = readFiles(lab.folder, index).files;
 	const unsent =
@@ -86,20 +103,12 @@ export function reimported(
 		name,
 		lab: lab.name,
 		...(index.base ? { parent: index.base } : {}),
-		snapshot: snapshotOf(written.files),
+		snapshot,
 		why: importedWhy(file),
 		changes,
 		request: JSON.parse(body.toString("utf8")) as unknown,
 	});
-	// the lab's files become the import's: a file it no longer has is removed, never left as `ignored:`
-	for (const old of index.files)
-		if (!(old in written.files)) rmSync(join(lab.folder, old), { force: true });
-	writeFiles(lab.folder, written.files);
-	writeIndex(lab.folder, {
-		...index,
-		files: Object.keys(written.files),
-		base: name,
-	});
+	holds(name);
 	return {
 		...answerOf(
 			context,

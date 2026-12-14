@@ -16,7 +16,14 @@ import {
 	startOf,
 } from "./experiment-confirmation";
 import { drawOf, drawsOf } from "./experiment-draws";
-import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
+import {
+	check,
+	gate,
+	gateAll,
+	leftOf,
+	midway,
+	noPriceWords,
+} from "./experiment-gate";
 import {
 	basisOf,
 	besideKeep,
@@ -232,6 +239,7 @@ function needsHuman(context: ExperimentContext): boolean {
 }
 
 export const Experiment = {
+	noPrice: noPriceWords,
 	gate,
 	/** A batch's sends, before the first one leaves. */
 	gateAll,

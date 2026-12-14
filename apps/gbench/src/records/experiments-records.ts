@@ -143,13 +143,19 @@ export function experimentReadsOf(database: Database) {
 			() =>
 				database
 					.query<
-						{ spent: number; byEstimate: number; estimated: number },
+						{
+							spent: number;
+							byEstimate: number;
+							estimated: number;
+							unpriced: number;
+						},
 						[Stored]
 					>(
-						`SELECT TOTAL(t.cost) AS spent, TOTAL(t.cost * t.cost_estimated) AS byEstimate, COUNT(t.cost_estimated) AS estimated
+						`SELECT TOTAL(t.cost) AS spent, TOTAL(t.cost * t.cost_estimated) AS byEstimate, COUNT(t.cost_estimated) AS estimated,
+						COUNT(CASE WHEN t.status = 'answered' AND t.cost IS NULL THEN 1 END) AS unpriced
 						FROM experiments e CROSS JOIN tries t ON t.experiment = e.id WHERE t.status != 'sending' AND ${where}`,
 					)
-					.get(value) ?? { spent: 0, byEstimate: 0, estimated: 0 },
+					.get(value) ?? { spent: 0, byEstimate: 0, estimated: 0, unpriced: 0 },
 		);
 	return {
 		experiments: {

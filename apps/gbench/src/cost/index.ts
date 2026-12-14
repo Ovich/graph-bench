@@ -15,6 +15,7 @@ import { PROJECT_PRICES_FILE } from "./consts";
 import { type CostContext, costLensOf } from "./cost-lens";
 import {
 	type PriceTable,
+	pricedModelOf,
 	priceGiven,
 	priceTableOf,
 	projectPricesStampOf,
@@ -100,6 +101,19 @@ export const Cost = {
 	pricesLine,
 	/** A price given for this project (`gbench experiment --price`). */
 	give: priceGiven,
+	modelOf: pricedModelOf,
+	/** A model's price as it is now, for what is sent now: a file that changes or breaks later changes nothing of it. */
+	fixed: (context: CostContext, model: string | null) => {
+		const now = table(context);
+		return (usage: Usage): number | null => usageCostOf(now, model, usage).cost;
+	},
+	/** Why the project's own prices are not read, when they are not. */
+	unread: (context: CostContext): string | undefined => {
+		const { project } = table(context);
+		return project && "ignored" in project
+			? `${PROJECT_PRICES_FILE} cannot be read: ${project.ignored}`
+			: undefined;
+	},
 	/** Changes when the project's price file does, so a kept cost can be told stale. */
 	pricesStamp: projectPricesStampOf,
 };

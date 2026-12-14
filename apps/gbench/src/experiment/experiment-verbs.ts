@@ -9,6 +9,7 @@ import {
 	type VerbAnswer,
 	waitingOf,
 } from "@graph-bench/contracts";
+import { ChatUsage } from "@graph-bench/langgraph";
 import { Cost } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
@@ -332,24 +333,58 @@ export function pricedAs(
 	context: ExperimentVerbContext,
 	typed: string,
 ): VerbAnswer {
-	const [, model, input, output] =
-		/^(\S+)=(\d*\.?\d+)\/(\d*\.?\d+)$/.exec(typed.trim()) ?? [];
-	const given =
-		model && Number(input) > 0 && Number(output) > 0
-			? Cost.give(context.records.project.folder, model, {
-					input: Number(input),
-					output: Number(output),
-				})
-			: {
-					ignored:
-						"--price takes <model>=<input>/<output>, dollars a million tokens, as claude-x=3/15",
-				};
+	const [, model = "", input = 0, isIn, output = 0, isOut] =
+		/^(.+)=(\d*\.?\d+)(in)?\/(\d*\.?\d+)(out)?$/.exec(typed.trim()) ?? [];
+	const [dear, cheap] = [Number(input), Number(output)];
+	const lineOf = (price: string) =>
+		gbenchLine("experiment", "--price", `${model}=${price}`);
+	if (!(dear > 0 && cheap > 0))
+		return refused(
+			context,
+			"experiment",
+			"--price takes <model>=<input>/<output>, dollars a million tokens, as claude-x=3/15",
+			[HELP_LINE],
+		);
+	if (cheap < dear && !(isIn && isOut))
+		return refused(
+			context,
+			"experiment",
+			`$${dear} in and $${cheap} out: output costs more than input as a rule, turned round?`,
+			[lineOf(`${cheap}/${dear}`), lineOf(`${dear}in/${cheap}out`)],
+		);
+	const { project, tries, labs } = context.records;
+	const given = Cost.give(project.folder, model, {
+		input: dear,
+		output: cheap,
+	});
 	if ("ignored" in given)
-		return refused(context, "experiment", given.ignored, [HELP_LINE]);
+		return refused(context, "experiment", given.ignored, [
+			"gbench show '@exp'",
+		]);
+	// what was answered before the price came was paid too
+	const counted = tries.unpriced().flatMap(({ lab, usage, ...each }) => {
+		const { cost } = Cost.ofUsage(
+			context,
+			Cost.modelOf(each),
+			ChatUsage.ofProvider(usage),
+		);
+		const held = labs.get(lab);
+		if (cost === null || !held) return [];
+		tries.update(each, { cost });
+		labs.update(lab, { spent: held.spent + cost });
+		return [cost];
+	});
 	return experimentAnswer(
 		context,
 		context.records.experiments.current()?.id,
-		`${model} is counted at $${input} in and $${output} out a million tokens, cache reads at a tenth of the input, writes at 1.25 and 2 times; kept in .graph-bench/prices.json`,
+		[
+			`${model} is counted at $${dear} in and $${cheap} out a million tokens, cache reads at a tenth of the input, writes at 1.25 and 2 times; kept in .graph-bench/prices.json`,
+			...(counted.length
+				? [
+						`${counted.length} answers from before it are counted now: ${moneyText(counted.reduce((sum, cost) => sum + cost, 0))}`,
+					]
+				: []),
+		].join("\n"),
 		["gbench show '@exp'"],
 	);
 }

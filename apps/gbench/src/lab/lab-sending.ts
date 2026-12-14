@@ -10,7 +10,7 @@ import {
 	matchWordsOf,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { usageOfCall } from "../cost";
+import { Cost, usageOfCall } from "../cost";
 import { Experiment, type GateAnswer, type GatedSend } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
@@ -1050,12 +1050,8 @@ export function boundOf(context: LabContext): Promise<"bound"> {
 	});
 }
 
-export function modelOf(written: WrittenBody): string | null {
-	const match = /"model":("(?:[^"\\]|\\.)*")/.exec(
-		written.body.toString("utf8"),
-	);
-	return match?.[1] ? (JSON.parse(match[1]) as string) : null;
-}
+export const modelOf = (written: WrittenBody): string | null =>
+	Cost.modelOf(JSON.parse(written.body.toString("utf8")));
 
 /** `gbench resend v:<variant>/t:<n> --ask '<question>'` (call-labs#D21). */
 export async function askedTry(

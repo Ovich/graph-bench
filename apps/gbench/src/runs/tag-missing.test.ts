@@ -1,6 +1,9 @@
 // `resend --tag --missing` (the tag-unit spec): a batch started, waited for and finished by one line, no try paid twice,
 // none lost, no loop. The API's count of requests is the judge.
 import { afterEach, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { labVerb } from "../lab";
 import {
 	answered,
 	gate,
@@ -454,4 +457,116 @@ test("over the budget: the refusal's next: is the total the money left pays for,
 	await withLabs(none, labNames(4));
 	const refused = await none.resend({ tag: "t", n: "9" });
 	expect(refused.next).toEqual(["gbench show '@exp'"]);
+});
+
+// ── the money review of the price ────────────────────────────────────────
+
+const priced = (bench: TagBench, price: string) =>
+	bench.experimentVerb({ price });
+
+test("a request is priced by its own model, spaced or not, never by one named in a tool; fast mode by its own figure", async () => {
+	const bench = made();
+	const bodyOf = (more: object, indent?: number) =>
+		JSON.stringify(
+			{
+				max_tokens: 1_000_000,
+				tools: [{ name: "ask", input_schema: { model: "claude-haiku-5-5" } }],
+				messages: [{ role: "user", content: "x" }],
+				...more,
+			},
+			null,
+			indent,
+		);
+	const costOf = async (name: string, body: string) => {
+		await labVerb(bench.context as never, {
+			verb: "lab",
+			args: [],
+			flags: { "from-request": `${name}.json`, as: name, tag: name },
+			folder: ".",
+			inputText: body,
+		});
+		const dry = await bench.resend({ tag: name, n: "1", dry: true });
+		return (dry.data as { estimate: { dollars: number; unpriced: number } })
+			.estimate;
+	};
+	const opus = { model: "claude-opus-5-5" };
+	// a million tokens out at $20
+	expect((await costOf("first", bodyOf(opus))).dollars).toBeCloseTo(20, 2);
+	expect((await costOf("spaced", bodyOf(opus, 2))).dollars).toBeCloseTo(20, 2);
+	expect(
+		(await costOf("fast", bodyOf({ ...opus, speed: "fast" }))).dollars,
+	).toBeCloseTo(40, 2);
+	expect(
+		(await costOf("slow", bodyOf({ model: "claude-opus-4-8", speed: "fast" })))
+			.unpriced,
+	).toBe(1);
+});
+
+test("a price given later counts what was answered before it; until then every spend says what is unknown", async () => {
+	const bench = made({ model: "claude-nobody-knows" });
+	await withLabs(bench, labNames(3));
+	await bench.resend({ tag: "t", n: "1" });
+	expect((await bench.show("lab:c0x")).text).toContain(
+		"spent an unknown sum (1 answer of a model without a price) on the lab",
+	);
+	await bench.experiment(2);
+	const given = await priced(bench, "claude-nobody-knows=3/15");
+	expect(given.text).toContain(
+		"3 answers from before it are counted now: $0.00",
+	);
+	expect(bench.context.records.labs.get("c0x")?.spent).toBeCloseTo(
+		0.000105,
+		10,
+	);
+	expect((await bench.show("lab:c0x")).text).toContain(
+		"spent $0.000105 on the lab",
+	);
+	const path = join(
+		bench.context.records.project.folder,
+		".graph-bench",
+		"prices.json",
+	);
+	const hold = gate();
+	bench.reply(async () => {
+		await hold.opened;
+		return answered();
+	});
+	const sending = bench.resend({ tag: "t", n: "1" });
+	await until(() => bench.total() === 6);
+	// the file breaks while they are out: they keep the price they left with
+	writeFileSync(path, "{");
+	hold.open();
+	await sending;
+	const { records } = bench.context;
+	expect(records.experiments.spendOf(1)).toBeCloseTo(3 * 0.000105, 10);
+	const refused = await bench.resend({ tag: "t", n: "1" });
+	expect(refused.text).toContain(
+		"no price for claude-nobody-knows (.graph-bench/prices.json cannot be read:",
+	);
+});
+
+test("--price: not over a shipped one, not turned round unsaid; a row by hand needs numbers above 0", async () => {
+	const bench = made();
+	await bench.experiment(2);
+	expect((await priced(bench, "claude-opus-5-5=1/2")).text).toContain(
+		"claude-opus-5-5 has its price: $4 in and $20 out",
+	);
+	const turned = await priced(bench, "claude-x=15/3");
+	expect([turned.exit, turned.next]).toEqual([
+		2,
+		[
+			"gbench experiment --price claude-x=3/15",
+			"gbench experiment --price claude-x=15in/3out",
+		],
+	]);
+	expect((await priced(bench, "claude-x=15in/3out")).exit).toBe(0);
+	// given once, it can be given again
+	expect((await priced(bench, "claude-x=3/15")).exit).toBe(0);
+	writeFileSync(
+		join(bench.context.records.project.folder, ".graph-bench", "prices.json"),
+		JSON.stringify({ models: { "claude-x": { input: 0, output: 0 } } }),
+	);
+	expect((await priced(bench, "claude-y=3/15")).text).toContain(
+		"claude-x needs input, output, cache_read, write_5m, write_1h, each a number above 0",
+	);
 });

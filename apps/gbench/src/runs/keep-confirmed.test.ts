@@ -78,7 +78,7 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 		'v1 "shorter" is kept for now. Part of its win may be luck: of versions no better than the original, about 1 in 40 looks better. To check: new answers from both, about $',
 	);
 	expect(yes.next.slice(0, 3)).toEqual([
-		"gbench resend --tag t --n 3",
+		"gbench resend --tag t --version v1 --n 3",
 		"gbench resend --tag t --version original --n 3",
 		"gbench compare v1 original --fresh",
 	]);

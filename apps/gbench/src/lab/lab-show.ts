@@ -33,7 +33,12 @@ import { askedLines, childLines, childrenOf } from "./lab-navigation";
 import { resendNextLines } from "./lab-next-lines";
 import { filesLines, fillHint } from "./lab-opening";
 import { latestMatchOf } from "./lab-reads";
-import { answerText, firstLineOf } from "./lab-sending";
+import {
+	answerText,
+	firstLineOf,
+	spentText,
+	unknownCosts,
+} from "./lab-sending";
 import { misnamedLines } from "./misnamed-labs";
 
 export interface LabShowOptions {
@@ -73,8 +78,13 @@ function shown(
 	};
 }
 
-const costOf = (tries: TryRecord[]): number =>
-	tries.reduce((sum, each) => sum + (each.cost ?? 0), 0);
+const costText = (tries: TryRecord[]): string =>
+	spentText(
+		tries.reduce((sum, each) => sum + (each.cost ?? 0), 0),
+		tries.filter(
+			(each) => each.status === "answered" && each.cost === undefined,
+		).length,
+	);
 
 function sourceText(lab: LabRecord): string {
 	switch (lab.source.from) {
@@ -90,8 +100,11 @@ function sourceText(lab: LabRecord): string {
 }
 
 /** The lab's spend, all its tries (experiments#D35 (12)); the budget is an experiment's. */
-function budgetText(lab: LabRecord): string {
-	return `spent ${moneyText(lab.spent)} on the lab${lab.source.from === "new" ? ` (${NEW_LAB_NO_FREE_TRIES})` : ""}`;
+function budgetText(context: LabContext, lab: LabRecord): string {
+	const unknown = context.records.variants
+		.ofLab(lab.name)
+		.flatMap(({ name }) => unknownCosts(context, name)).length;
+	return `spent ${spentText(lab.spent, unknown)} on the lab${lab.source.from === "new" ? ` (${NEW_LAB_NO_FREE_TRIES})` : ""}`;
 }
 
 const changesText = (changes: LabFileChange[]): string =>
@@ -108,7 +121,7 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 	const lines = [
 		`lab:${lab.name}  from ${sourceText(lab)}`,
 		`match: ${match ? matchWordsOf(match) : "not sent yet"}`,
-		budgetText(lab),
+		budgetText(context, lab),
 		...(lab.error ? [`the call failed: ${lab.error}`] : []),
 		...(index.note ? [index.note] : []),
 		`folder: ${lab.folder}`,
@@ -118,7 +131,7 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 		variants.length ? "variants:" : "no variant yet",
 		...variants.map((variant) => {
 			const tries = context.records.tries.ofVariant(variant.name);
-			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${tries.length} tries  ${moneyText(costOf(tries))}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
+			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${tries.length} tries  ${costText(tries)}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
 		}),
 	];
 	const last = variants.at(-1);

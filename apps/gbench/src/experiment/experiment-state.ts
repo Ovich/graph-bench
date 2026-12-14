@@ -1,6 +1,7 @@
 // An experiment's state as shown (D35 (4)): read from its stored state, the pause flag, the due stops and the spend.
 import type { ExperimentState } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import type { ExperimentRecord } from "../records";
 import { type ExperimentContext, stopFactsOf } from "./experiment-rounds";
 import { dueStops } from "./experiment-stops";
@@ -56,11 +57,14 @@ export function estimatedWords(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): string {
-	const { byEstimate, estimated } =
+	const { byEstimate, estimated, unpriced } =
 		context.records.experiments.estimatedSpendOf(experiment.question);
-	return estimated
-		? `, of which about ${moneyText(byEstimate)} by estimate (${estimated} ${estimated === 1 ? "try" : "tries"})`
+	const unknown = unpriced
+		? `, and an unknown sum (${plural(unpriced, "answer")} of a model without a price)`
 		: "";
+	return estimated
+		? `${unknown}, of which about ${moneyText(byEstimate)} by estimate (${estimated} ${estimated === 1 ? "try" : "tries"})`
+		: unknown;
 }
 
 export const experimentAddress = (id: number): string => `exp:${id}`;
