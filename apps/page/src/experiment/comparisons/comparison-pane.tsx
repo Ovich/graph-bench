@@ -4,11 +4,13 @@ import type {
 	ComparedPair,
 	Comparison,
 	ExperimentComparisons,
+	MandateCheck,
 	PairResult,
 	Side,
 } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
-import { countOf, percentOf } from "../../lib/amount-words";
+import { percentOf } from "../../lib/amount-words";
+import { Explained } from "../../lib/explained";
 import { ChangedBetween, labOfVariant } from "../idea-pane";
 import {
 	endJudging,
@@ -18,16 +20,24 @@ import {
 	sawPair,
 } from "./blind-judging";
 import { Decided, VerdictWord } from "./comparison-words";
-import { progressOf, rowsOf, useComparisonDetail } from "./comparisons-reading";
+import {
+	judgesOf,
+	progressOf,
+	rowsOf,
+	useComparisonDetail,
+} from "./comparisons-reading";
 import { JudgingWarning } from "./judging-warning";
 import { PairJudgment, PairReplies, RESULTS } from "./pair";
 import { PairsPage } from "./pairs-page";
+import { SAYS } from "./says";
 import { numberOf, VersionName } from "./version-name";
 import { ByCriterion, HowSure, Peers, VerdictHead } from "./what-it-found";
 
 export function ComparisonPane(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
+	/** The mandate's. */
+	checks: MandateCheck[];
 	/** The pair read over the whole window. */
 	pair?: number;
 	onPair: (pair: number | undefined) => void;
@@ -60,7 +70,7 @@ export function ComparisonPane(props: {
 					</p>
 				</>
 			) : kind === "same" ? (
-				<Itself comparison={comparison} />
+				<Itself held={held} comparison={comparison} />
 			) : (
 				<>
 					<VerdictHead {...{ held, comparison, numbers }} />
@@ -71,7 +81,10 @@ export function ComparisonPane(props: {
 						</div>
 					)}
 					<WhatChanged {...props} />
-					<ByCriterion {...{ held, comparison, numbers }} />
+					<ByCriterion
+						{...{ held, comparison, numbers }}
+						checks={props.checks}
+					/>
 					<HowSure {...{ held, comparison, numbers }} />
 					<Pairs {...props} />
 				</>
@@ -161,38 +174,35 @@ const ofAll = ({ count, of }: { count: number; of: number }) =>
 	percentOf(count / of);
 
 /** The judge held against itself: one version's own answers, each pair in both orders. No side can be the better one. */
-function Itself(props: { comparison: Comparison }) {
-	const { numbers, judges } = props.comparison;
-	if (!numbers) return null;
-	const { ordersAgree, second, longer } = numbers;
+function Itself(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+}) {
+	const { held, comparison } = props;
+	const { ordersAgree, second, longer } = comparison.numbers ?? {};
 	return (
-		<div className="cp-block whole">
+		<div className="cp-head" data-testid="verdict">
 			{ordersAgree && (
-				<p className="cp-line head">
-					<span>
-						<b>{ofAll(ordersAgree)}</b> the same pick in both orders
-					</span>
-					<small>{countOf(judges.of, "judge")}, blind</small>
-				</p>
+				<>
+					<p className="cp-big">
+						<Explained says={SAYS.itself}>
+							<span className="cp-verdict look">the same pick</span>
+						</Explained>
+						<span>
+							on <b>{ofAll(ordersAgree)}</b> of pairs
+						</span>
+					</p>
+					<p>
+						Each pair, two answers of {numberOf(held, comparison.a)}, was read
+						twice, the second time the other way round: the same one was picked
+						in <b>{ordersAgree.count}</b> of {ordersAgree.of}.
+					</p>
+				</>
 			)}
-			{ordersAgree && (
-				<p className="cp-line">
-					{ordersAgree.count} of {countOf(ordersAgree.of, "pair")}, two answers
-					of one version
-				</p>
-			)}
-			<p className="cp-line">
-				{second && (
-					<span>
-						the reply shown second won <b>{ofAll(second)}</b>
-					</span>
-				)}
-				{longer && (
-					<span>
-						the longer one <b>{ofAll(longer)}</b>
-					</span>
-				)}
-				<span>even is 50%</span>
+			<p className="quiet">
+				{second && `The answer read last won ${ofAll(second)}`}
+				{longer && `, the longer one ${ofAll(longer)}`}; even is 50%.{" "}
+				{judgesOf(comparison)}.
 			</p>
 		</div>
 	);

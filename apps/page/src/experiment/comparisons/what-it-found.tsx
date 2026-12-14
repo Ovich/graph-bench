@@ -6,6 +6,7 @@ import {
 	type Count,
 	type ExperimentComparisons,
 	type GradeStep,
+	type MandateCheck,
 	sharePercent,
 	signedGrade,
 	type VersionOpinion,
@@ -13,8 +14,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
-import { ShareLine, VerdictWord } from "./comparison-words";
-import { earlierWords, nameOf, ORIGINAL } from "./comparisons-reading";
+import { Earlier, ShareLine, VerdictWord } from "./comparison-words";
+import { nameOf, ORIGINAL } from "./comparisons-reading";
 import { RubricSheet } from "./rubric-sheet";
 import { SAYS } from "./says";
 import { numberOf } from "./version-name";
@@ -29,7 +30,7 @@ const pairCount = ({ pairs }: ComparisonNumbers) =>
 
 /** Which is better and by how much, then the picks it was read from as a sentence. */
 export function VerdictHead({ comparison, numbers }: Finished) {
-	const { kind, earlier, human, casesShared } = comparison;
+	const { kind, human, casesShared } = comparison;
 	const { verdict, grades, cases } = numbers;
 	// picks and grades may point two ways: then no difference stands beside the word
 	const isBy = grades && grades.value > 0 === (verdict === "better");
@@ -62,7 +63,7 @@ export function VerdictHead({ comparison, numbers }: Finished) {
 				)}
 			</p>
 			<Picks comparison={comparison} numbers={numbers} />
-			{earlier && <p className="quiet">{earlierWords(comparison)}</p>}
+			<Earlier comparison={comparison} />
 			{human?.found && (
 				<p data-testid="human-found">
 					A human judged {human.judged.count} of them: <b>{human.found.a}</b>{" "}
@@ -83,7 +84,7 @@ const OPEN_FOR = {
 
 function Picks(props: { comparison: Comparison; numbers: ComparisonNumbers }) {
 	const { kind, judges } = props.comparison;
-	const { verdict, openFor, pairs } = props.numbers;
+	const { verdict, found, openFor, pairs } = props.numbers;
 	const who = judges.of === 1 ? "One judge" : "The judges";
 	const all = (
 		<>
@@ -104,7 +105,9 @@ function Picks(props: { comparison: Comparison; numbers: ComparisonNumbers }) {
 			{who} preferred it in <b>{pairs.won}</b> of {all}, the other in{" "}
 			<b>{pairs.lost}</b>:{" "}
 			{kind === "look"
-				? "a direction, not a result"
+				? found === "leans neither way"
+					? "too close for a look"
+					: "it leans, and is no result"
 				: openFor
 					? `not certain, because ${OPEN_FOR[openFor]}`
 					: "too even to say which is better"}
@@ -114,7 +117,13 @@ function Picks(props: { comparison: Comparison; numbers: ComparisonNumbers }) {
 }
 
 /** Where it gained and lost: what the judges graded, then what scripts counted. */
-export function ByCriterion({ held, comparison, numbers }: Finished) {
+export function ByCriterion(
+	props: Finished & {
+		/** What each is asked to pass, as the human agreed it. */
+		checks: MandateCheck[];
+	},
+) {
+	const { held, comparison, numbers } = props;
 	const [rubric, setRubric] = useState<number | "proposed">();
 	const { a, b } = comparison;
 	const asked = held.rubrics.find((each) => each.n === comparison.rubric);
@@ -135,13 +144,12 @@ export function ByCriterion({ held, comparison, numbers }: Finished) {
 				<thead>
 					<tr>
 						<th>
-							<button
-								type="button"
-								className="cp-link"
-								onClick={() => setRubric(comparison.rubric)}
+							<Explained
+								says={SAYS.rubric}
+								onPress={() => setRubric(comparison.rubric)}
 							>
 								by criterion
-							</button>
+							</Explained>
 						</th>
 						{column(a)}
 						{column(b)}
@@ -169,17 +177,33 @@ export function ByCriterion({ held, comparison, numbers }: Finished) {
 					))}
 					{checksOf(a).map((check) => {
 						const other = checksOf(b).find(({ name }) => name === check.name);
+						const rule = props.checks.find(
+							({ name, by }) => by === "script" && name === check.name,
+						)?.passesWhen;
 						return (
 							<tr key={check.name}>
 								<th>
-									<Explained says={SAYS.scripts}>{check.name}</Explained>{" "}
+									<Explained
+										says={
+											<>
+												{rule && <p>Passes: {rule}.</p>}
+												{SAYS.scripts}
+											</>
+										}
+									>
+										{check.name}
+									</Explained>{" "}
 									<small>script</small>
 								</th>
 								<td>
 									{check.count} of {check.of}
 								</td>
 								<td>{other && `${other.count} of ${other.of}`}</td>
-								<td>{other && apartIn(check, other)}</td>
+								<td>
+									{other && (
+										<Apart by={apartIn(check, other)} isRule={!!rule} />
+									)}
+								</td>
 							</tr>
 						);
 					})}
@@ -199,42 +223,52 @@ const Difference = ({ step }: { step: GradeStep }) =>
 	);
 
 const ofAll = ({ count, of }: Count) => `${sharePercent(count / of)}%`;
-/** Two counts beside each other: how many more; or the two shares, where they are not of as many. */
-export function apartIn(count: Count, other: Count): string {
-	const [share, beside] = [ofAll(count), ofAll(other)];
-	if (count.of !== other.of && share !== beside)
-		return `${share} against ${beside}`;
-	const by = count.of === other.of ? count.count - other.count : 0;
-	return by === 0 ? "the same" : `${Math.abs(by)} ${by > 0 ? "more" : "fewer"}`;
-}
+/** By how many percent of its answers more of them pass than of the other's, of which there may be more or fewer. */
+export const apartIn = (count: Count, other: Count): number =>
+	Math.round(100 * (count.count / count.of - other.count / other.of));
+/** Coloured only where the human agreed what passing is. */
+const Apart = ({ by, isRule }: { by: number; isRule: boolean }) =>
+	by === 0 ? (
+		"the same"
+	) : (
+		<b className={isRule ? (by > 0 ? "up" : "down") : ""}>
+			{by > 0 ? "+" : "−"}
+			{Math.abs(by)}%
+		</b>
+	);
 
 /** How far to trust it: one line in sight, and opened what that line is made of. */
 export function HowSure({ held, comparison, numbers }: Finished) {
 	const { kind, judges, failed, replies, againstItself, choseBy } = comparison;
 	const { share, words, longer, alike, second, pairs, answersEach } = numbers;
-	const isLook = kind === "look";
+	// the bench gives `alike` wherever the longer one wins over 60 % and any pair is about as long
+	const isLongerAlone = longer && longer.count > 0.6 * longer.of && !alike;
 	const isOpen = numbers.verdict === "not certain";
-	const range = `${sharePercent(share.value)}% of picks, somewhere between ${sharePercent(share.low)} and ${sharePercent(share.high)}%`;
+	const isSure =
+		kind === "look"
+			? "a look: not meant to be"
+			: isOpen
+				? "not yet"
+				: isLongerAlone
+					? `sure, but the longer answer won ${ofAll(longer)}`
+					: "sure enough";
+	const all = pairCount(numbers);
+	const byCase = sharePercent(share.value);
+	// with ties, or cases of unlike many pairs, the two are not the same figure
+	const isOther = `${Math.round((100 * pairs.won) / all)}` !== byCase;
 	const instructions = held.rubrics.find(
 		(each) => each.n === comparison.rubric,
 	)?.judge;
 	const lines: [label: string, says: string, value: ReactNode][] = [
 		[
-			"share of picks",
+			"by case",
 			SAYS.sure,
 			<>
-				<ShareLine numbers={numbers} /> {sharePercent(share.value)}%, between{" "}
-				{sharePercent(share.low)} and {sharePercent(share.high)}; 50 is no
-				difference
+				<ShareLine numbers={numbers} /> {byCase}%, between{" "}
+				{sharePercent(share.low)} and {sharePercent(share.high)}
+				{isOther &&
+					`: every case counts once and a tie as half, so it is not ${pairs.won} of ${all}`}
 			</>,
-		],
-		[
-			"by luck",
-			SAYS.luck,
-			!isLook &&
-				(isOpen
-					? "equal versions often look this far apart"
-					: "two equal versions look this far apart about once in 20"),
 		],
 		[
 			"cases",
@@ -244,7 +278,7 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 		[
 			"length",
 			SAYS.length,
-			`${Math.round(words.a)} words against ${Math.round(words.b)}${longer ? `; the longer won ${ofAll(longer)}` : ""}${alike ? `; where both are about as long, ${sharePercent(alike.share)}% for it on ${countOf(alike.pairs, "pair")}` : ""}`,
+			`${Math.round(words.a)} words against ${Math.round(words.b)}${longer ? `; the longer won ${ofAll(longer)}` : ""}${alike ? `; where both are about as long, ${sharePercent(alike.share)}% for it on ${countOf(alike.pairs, "pair")}` : isLongerAlone ? "; no two are about as long, so length alone may explain it" : ""}`,
 		],
 		[
 			"read last",
@@ -279,7 +313,11 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 				.filter(Boolean)
 				.join("; "),
 		],
-		["answers", SAYS.fresh, comparison.fresh && "none of them read before"],
+		[
+			"answers",
+			SAYS.fresh,
+			comparison.fresh && "new: no judge had read them before",
+		],
 		[
 			"chosen by them",
 			SAYS.chose,
@@ -290,11 +328,7 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 	return (
 		<details className="cp-sure" data-testid="how-sure">
 			<summary>
-				<b>how sure is this</b>{" "}
-				<span>
-					{isLook ? "a look is never sure" : isOpen ? "not yet" : "sure enough"}
-					: {range}
-				</span>
+				<b>how sure is this</b> <span>{isSure}</span>
 			</summary>
 			<dl>
 				{lines

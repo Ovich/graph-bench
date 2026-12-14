@@ -14,8 +14,7 @@ export const SAYS = {
 		"A pair: one answer of each version to the same case, each answer used once. One judge reads it, and says which answer is better.",
 	difference:
 		"The new version's grade less the other's. “Not certain”: it may as well be nothing, because the answers differ more than that from case to case. A criterion is called certain only where luck would do as much about once in 100, for there are several of them.",
-	sure: "Made again on other cases like these, the share of picks would most likely fall between the two figures. 50% is no difference: as long as it lies between them, nothing is shown.",
-	luck: "Two versions that are equal would still not get the same picks. “Better” and “worse” are said only where luck alone would come this far about once in 20 comparisons.",
+	sure: "Cases weigh the same, however many answers they have. Made again on other cases like these, the figure would most likely fall between the two. 50 is no difference: while it lies between them, nothing is shown.",
 	tried:
 		"About 1 version in 40 looks better by luck alone. The more are compared, the likelier that this is one of them: new answers tell.",
 	cases:
@@ -31,9 +30,9 @@ export const SAYS = {
 	itself:
 		"The same pair read twice, the two answers in the other order. The further below 100%, the more a pick is left to chance.",
 	replies:
-		"How each raw reply was turned into what its reader sees before it was judged: by one rule, for both versions.",
+		"The rule that made the text the judges read from what the API gave, the same for both versions.",
 	fresh:
-		"These answers had not been read when the version was chosen for another comparison, so a lucky first result does not count twice.",
+		"The version was chosen on other answers. New ones show whether it was luck.",
 	chose:
 		"This version was kept because of these same answers, so they may flatter it a little.",
 	reused: "A saved answer, read again here; no new call.",
@@ -46,10 +45,12 @@ export const SAYS = {
 		"What the tries cost, of what you agreed to spend on this question. The judges are not in it.",
 	moneyShared:
 		"Another experiment asks the same question, and both spend from the one budget you agreed to.",
-	scripts: "Counted by a program in its answers, not judged.",
+	scripts:
+		"Counted by a program in all its answers, also those outside this comparison.",
+	rubric: "The rubric these grades are given by; press to read it.",
 	range:
 		"The dot is the difference in points; the bar is where it may lie. A bar that crosses 0 is grey: there may be no difference.",
-	lookMark: "One judge, one pair a case: it shows a direction, never a result.",
+	lookMark: "One judge, one pair a case: enough to lean one way or neither, never a result.",
 	start:
 		"The kept version compared with the original itself, on new answers: how far it is from where it began, measured and not added up.",
 	kept: "Kept by a human: from here on, the next ones are compared with it, so the line starts at 0 again.",

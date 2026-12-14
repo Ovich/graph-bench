@@ -74,11 +74,18 @@ export function Explained(props: {
 	const open = () => {
 		const box = word.current?.getBoundingClientRect();
 		if (!box) return;
-		const left = Math.max(8, Math.min(box.left, window.innerWidth - WIDE - 12));
+		// the first word of a line in a table: at its left, so that the lines under it stay read
+		const left = box.left - WIDE - 12;
+		if (left > 8 && word.current?.closest("tbody th, dt"))
+			return show({ left, top: Math.min(box.top, window.innerHeight - 140) });
+		const under = Math.max(
+			8,
+			Math.min(box.left, window.innerWidth - WIDE - 12),
+		);
 		show(
 			box.bottom < window.innerHeight - 140
-				? { left, top: box.bottom + 6 }
-				: { left, bottom: window.innerHeight - box.top + 6 },
+				? { left: under, top: box.bottom + 6 }
+				: { left: under, bottom: window.innerHeight - box.top + 6 },
 		);
 	};
 	return (
@@ -92,7 +99,11 @@ export function Explained(props: {
 				onMouseLeave={hide}
 				onFocus={open}
 				onBlur={hide}
-				onClick={props.onPress}
+				onClick={() => {
+					// what the press opens has the next Escape
+					if (props.onPress) hide();
+					props.onPress?.();
+				}}
 			>
 				{props.children}
 			</button>

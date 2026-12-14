@@ -514,6 +514,7 @@ function OpenedExperiment(
 											key={shown.key}
 											held={held}
 											comparison={shown.compared.comparison}
+											checks={experiment.mandate.checks ?? []}
 											pair={place.comparison?.pair}
 											onJudge={() =>
 												place.comparison && judge(place.comparison.n)

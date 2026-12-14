@@ -83,12 +83,6 @@ export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 export const judgesOf = ({ judges, human }: Comparison): string =>
 	`${countOf(judges.of, "judge")}, blind${human?.found ? ", and human" : ""}`;
 
-/** What the same two were found to be before this one. */
-export const earlierWords = ({ earlier = [] }: Comparison): string =>
-	earlier.length === 0
-		? ""
-		: `${earlier.length === 1 ? "Second comparison of these two" : "Compared before"}; ${earlier.map(({ n, found }) => `compare:${n} was ${found}`).join(", ")}.`;
-
 export const BEING_JUDGED = "being judged";
 const QUIET_AFTER_MS = 10 * 60_000;
 

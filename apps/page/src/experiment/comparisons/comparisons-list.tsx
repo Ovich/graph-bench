@@ -14,10 +14,10 @@ import { Fragment } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
 import type { IdeaRow } from "../idea-rows";
 import { isBeingJudgedByHuman, leftToJudge } from "./blind-judging";
+import { Earlier } from "./comparison-words";
 import {
 	type ComparisonRow,
 	decisionOf,
-	earlierWords,
 	judgedByKeyOf,
 	judgesOf,
 	nameOf,
@@ -127,20 +127,20 @@ function ComparisonCells(props: {
 								: numbers.verdict}
 			</span>
 			<span className={`c-diff ${tone}`}>
-				{kind !== "same" && differenceOf(numbers?.grades)}
+				{kind !== "same"
+					? differenceOf(numbers?.grades)
+					: numbers?.ordersAgree &&
+						`${sharePercent(numbers.ordersAgree.count / numbers.ordersAgree.of)}%`}
 			</span>
 			<span className="c-share">
-				{kind === "same"
-					? numbers?.ordersAgree &&
-						`${sharePercent(numbers.ordersAgree.count / numbers.ordersAgree.of)}%`
-					: share && (
-							<>
-								{sharePercent(share.value)}%{" "}
-								<i>
-									({sharePercent(share.low)}–{sharePercent(share.high)})
-								</i>
-							</>
-						)}
+				{kind !== "same" && share && (
+					<>
+						{sharePercent(share.value)}%{" "}
+						<i>
+							({sharePercent(share.low)}–{sharePercent(share.high)})
+						</i>
+					</>
+				)}
 			</span>
 			<span className="c-pairs">
 				{pairs && `${pairs.won + pairs.lost + pairs.tied} pairs`}
@@ -229,7 +229,7 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 		<>
 			{comparison && numbers && (
 				<p>
-					the picks: {sharePercent(numbers.share.value)}% for{" "}
+					by case {sharePercent(numbers.share.value)}% of the picks for{" "}
 					{numberOf(held, comparison.a)}, somewhere between{" "}
 					{sharePercent(numbers.share.low)} and{" "}
 					{sharePercent(numbers.share.high)}%; 50 is no difference
@@ -260,11 +260,8 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 				</p>
 			)}
 			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}
-			{comparison && numbers && (
-				<p className="f">
-					{judgesOf(comparison)}. {earlierWords(comparison)}
-				</p>
-			)}
+			{comparison && numbers && <p className="f">{judgesOf(comparison)}</p>}
+			{comparison && <Earlier comparison={comparison} />}
 		</>
 	);
 }

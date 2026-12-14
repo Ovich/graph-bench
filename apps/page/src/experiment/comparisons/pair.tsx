@@ -7,7 +7,11 @@ import type {
 	PairResult,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
+import { Explained } from "../../lib/explained";
+import { momentOf } from "../../lib/local-time";
 import { nameOf } from "./comparisons-reading";
+import { SAYS } from "./says";
+import { VersionName } from "./version-name";
 
 /** In the order they come first: what the new version lost is what there is to learn. */
 export const RESULTS: PairResult[] = ["lost", "won", "tied", "no pick"];
@@ -109,17 +113,29 @@ export function PairReplies(props: {
 		<div className="cp-two">
 			{(["a", "b"] as const).map((side) => {
 				const won = pair.result === (side === "a" ? "won" : "lost");
-				const { text, raw, grade } = pair[side];
+				const { text, raw, grade, call, sentAt, reused } = pair[side];
 				return (
 					<section key={side} className={won ? "is-won" : ""}>
 						<h5>
 							<span>
-								{nameOf(props.held, props.comparison[side])}
+								<VersionName held={props.held} of={props.comparison[side]} />
 								{side === "a" && <small className="cp-new">new</small>}
 							</span>
 							{won && <em>won</em>}
 							<b>{grade}</b>
 						</h5>
+						<p className="quiet">
+							call {call} ·{" "}
+							<Explained says={SAYS.sent}>
+								sent {momentOf(sentAt).time}
+							</Explained>
+							{reused && (
+								<>
+									{" · "}
+									<Explained says={SAYS.reused}>reused</Explained>
+								</>
+							)}
+						</p>
 						<div>{text}</div>
 						{raw !== undefined && (
 							<details>

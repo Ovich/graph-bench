@@ -164,11 +164,19 @@ test("an opened comparison says what was changed between its two, and what its g
 	await page.keyboard.press("Escape");
 	// how sure: one line, and opened what it is made of, each word explained
 	const sure = opened.getByTestId("how-sure");
+	await expect(sure.locator("summary")).toHaveText(
+		/^how sure is this (sure enough|not yet|sure, but .*)$/,
+	);
 	await expect(sure.locator("dl")).toBeHidden();
 	await sure.locator("summary").click();
 	await expect(sure.locator("dl")).toContainText("24 pairs");
 	await sure.getByRole("button", { name: "read last" }).focus();
 	await expect(page.getByRole("tooltip")).toContainText("reads last");
+	// each answer says whose it is and which call
+	await expect(opened.locator(".cp-two h5").first()).toContainText(/^v\d+ /);
+	await expect(opened.locator(".cp-two section").first()).toContainText(
+		/call \d+ · sent \d\d:\d\d/,
+	);
 	await openAt(page, "exp:2");
 	await page.getByTestId("rubric-button").click();
 	await expect(page.locator(".cp-sheet")).toContainText("can be followed?");

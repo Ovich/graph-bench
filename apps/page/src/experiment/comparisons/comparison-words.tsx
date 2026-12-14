@@ -48,6 +48,27 @@ export function VerdictWord(props: { comparison: Comparison }) {
 	);
 }
 
+/** What the same two were found to be before this one; each opens. */
+export function Earlier({ comparison }: { comparison: Comparison }) {
+	const { earlier = [] } = comparison;
+	if (earlier.length === 0) return null;
+	return (
+		<p className="quiet">
+			{earlier.length === 1
+				? "Second comparison of these two; "
+				: "Compared before; "}
+			{earlier.map(({ n, found }, index) => (
+				<span key={n}>
+					{index > 0 && ", "}
+					<a href={`#${encodeURIComponent(`compare:${n}`)}`}>compare:{n}</a> was{" "}
+					{found}
+				</span>
+			))}
+			.
+		</p>
+	);
+}
+
 /** How far it stands from what it was compared with, behind ≈ where that may be nothing. */
 export const Apart = (props: { step?: GradeStep }) =>
 	props.step ? (

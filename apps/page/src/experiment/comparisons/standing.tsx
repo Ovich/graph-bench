@@ -106,7 +106,7 @@ function shortOf({ state, by, open }: KeepConfirmation): string {
 				? `better on new answers, but only the ${TIMES[by.length] ?? `${by.length}th`} time`
 				: "better on new answers";
 		case "not settled":
-			return "the new answers could not tell the two apart";
+			return "not certain on new answers";
 		case "worse":
 			return "worse on new answers: human needed";
 		case "overruled":
