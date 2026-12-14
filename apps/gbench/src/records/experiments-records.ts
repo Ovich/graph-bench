@@ -236,6 +236,30 @@ export function experimentWritesOf(database: Database, now: () => string) {
 						[opening.question, JSON.stringify(opening.mandate), now()],
 					).lastInsertRowid,
 				),
+			/**
+			 * The versions' numbers, by key: each key not seen before takes the next one, in the order given, and keeps it,
+			 * whatever is sent again or purged after.
+			 */
+			numbered: (id: number, keys: string[]): ReadonlyMap<string, number> => {
+				const held = new Map(
+					database
+						.query<{ key: string; n: number }, [number]>(
+							"SELECT key, n FROM experiment_versions WHERE experiment = ? ORDER BY n",
+						)
+						.all(id)
+						.map(({ key, n }) => [key, n]),
+				);
+				for (const key of keys.filter((each) => !held.has(each))) {
+					const n = held.size + 1;
+					database.run("INSERT INTO experiment_versions VALUES (?, ?, ?)", [
+						id,
+						n,
+						key,
+					]);
+					held.set(key, n);
+				}
+				return held;
+			},
 			update: (id: number, change: ExperimentChange) => {
 				const fields = (
 					Object.keys(change) as (keyof ExperimentChange)[]

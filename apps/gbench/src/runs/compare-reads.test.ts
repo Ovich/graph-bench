@@ -80,6 +80,7 @@ test("the experiment's one read: versions, the reference, comparisons with their
 		},
 		{
 			name: "shorter",
+			number: 1,
 			from: "original",
 			comparison: 2,
 			judged: { on: "comparison", n: 2 },
@@ -191,8 +192,8 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 	expect(experiment.text).toContain(
 		[
 			"versions: 2, 2 judged or decided on",
-			'  the one to beat: "the original"  16 of 16 answers judged',
-			'  "shorter"  +1.8 better  keep, to confirm: it says less (compare:1)  16 of 16 answers judged',
+			"  the one to beat: the original  16 of 16 answers judged",
+			'  v1 "shorter"  +1.8 better  keep, to confirm: it says less (compare:1)  16 of 16 answers judged',
 		].join("\n"),
 	);
 });

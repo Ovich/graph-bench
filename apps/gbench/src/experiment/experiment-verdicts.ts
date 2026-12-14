@@ -27,7 +27,7 @@ import {
 	type ExperimentVerbContext,
 	experimentAnswer,
 } from "./experiment-verbs";
-import { versionOfVariant } from "./experiment-versions";
+import { versionOfVariant, versionTyped } from "./experiment-versions";
 
 const KINDS: readonly VerdictKind[] = ["keep", "drop", "next", "ask"];
 /** Go on is `next` in the records and in the old verb. */
@@ -200,7 +200,12 @@ export function filedVerdict(
 	const refusedWith = (why: string, next: string) =>
 		refused(context, "verdict", why, [next]);
 	const usage = "gbench decide --help";
-	const variant = typedVariant?.replace(/^v:/, "");
+	// `v12` is the open experiment's version of that number: the newest of its requests stands for it
+	const open = context.records.experiments.current();
+	const variant =
+		typedVariant && /^v\d+$/.test(typedVariant) && open
+			? versionTyped(context, open, typedVariant)?.newest.name
+			: typedVariant?.replace(/^v:/, "");
 	const kind = KINDS.find(
 		(each) => each === typed || typedKind(each) === typed,
 	);

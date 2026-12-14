@@ -1411,6 +1411,8 @@ export interface ExperimentSummary {
 	state: ExperimentState;
 	/** The question's spend across its experiments, summed when read (experiments#D14). */
 	spent: number;
+	/** This experiment's own part of it, when others on the question spent too. */
+	spentHere?: number;
 	budget: number;
 	opened: string;
 	agreedAt?: string;

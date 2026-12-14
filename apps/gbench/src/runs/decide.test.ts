@@ -42,9 +42,9 @@ test("no one but its author has judged it: refused, and the answer is the comman
 	const { bench, send } = await made(6, { n: "2" });
 	await send("shorter", "2");
 	for (const [kind, line] of [
-		["go-on", "gbench compare v:c0x-2 --pairs 1"],
-		["drop", "gbench compare v:c0x-2 --pairs 1"],
-		["keep", "gbench compare v:c0x-2"],
+		["go-on", "gbench compare v1 --pairs 1"],
+		["drop", "gbench compare v1 --pairs 1"],
+		["keep", "gbench compare v1"],
 	] as const) {
 		const refused = await bench.decide(["v:c0x-2", kind, "reads well"]);
 		expect(refused.exit).toBe(EXIT.refused);
@@ -66,11 +66,11 @@ test("a look is enough to go on or drop, never to keep; a full comparison is, wi
 	const { bench, send } = await made(6, { n: "2" });
 	await send("shorter", "2");
 	await compared(bench, ["v:c0x-2"], { pairs: "1" });
-	const went = await bench.decide(["v:c0x-2", "go-on", "promising"]);
+	const went = await bench.decide(["v1", "go-on", "promising"]);
 	expect(went.text).toContain("rests on a look, compare:1");
 	const keep = await bench.decide(["v:c0x-2", "keep", "it is better"]);
 	expect(keep.exit).toBe(EXIT.refused);
-	expect(keep.next).toEqual(["gbench compare v:c0x-2"]);
+	expect(keep.next).toEqual(["gbench compare v1"]);
 	await compared(bench, ["v:c0x-2"]);
 	const filed = await bench.decide(["v:c0x-2", "keep", "it is better"]);
 	expect(filed.text).toContain("rests on compare:2");
@@ -178,14 +178,14 @@ test("after a keep: its answers again with the price, then how far from the orig
 	expect(yes.next).toEqual([
 		"gbench resend --tag t --n 3",
 		expect.stringMatching(/^gbench resend v:c\dx --n 3$/),
-		expect.stringMatching(/^gbench compare v:c\dx-2 original --fresh$/),
+		"gbench compare v1 original --fresh",
 		"gbench show '@exp'",
 	]);
 	// a new version against answers that chose the reference: said
 	await send("shorter and kinder", "2");
 	const lucky = await compared(bench, ["v:c0x-3"], { pairs: "2" });
 	expect(lucky.text).toContain(
-		'the answers of "shorter" are those that chose it (compare:1)',
+		'the answers of v1 "shorter" are those that chose it (compare:1)',
 	);
 	// drawn again, they are taken first, and the distance is measured on them
 	await bench.resend({ n: "2" }, ["v:c0x-2"]);

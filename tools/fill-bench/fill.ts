@@ -228,6 +228,13 @@ for (const [at, scene] of scenes.experiments.entries()) {
 		agreedWords: "go",
 		...(scene.paused ? { paused: true } : {}),
 	});
+	records.experimentEvents.add({
+		experiment: id,
+		kind: "agreed",
+		text: "go",
+		by: "agent",
+		round: 0,
+	});
 	const cases = Object.keys(scene.cases);
 	const variants = new Map<string, string>();
 	const variantOf = (version: string, of: string) =>

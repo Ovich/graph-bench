@@ -66,6 +66,8 @@ export interface ComparisonNumbers {
 	cases: number;
 	/** Cases that are not even. */
 	uneven: number;
+	/** Pairs a case, where every case has as many and none lacks a pick. */
+	answersEach?: number;
 	/** Pairs by how they ended for `a`; `noPick`, left out of every number. */
 	pairs: { won: number; lost: number; tied: number; noPick: number };
 	/** Absent when every pair was a tie no judge read. */
@@ -141,6 +143,8 @@ export interface ExperimentVersion {
 	key: VersionKey;
 	/** Its words; `the original` for the requests as recorded. */
 	name: string;
+	/** Its short name, `v12`, in the order they were first sent; kept once given. Absent on the original. */
+	number?: number;
 	/** Its newest case's variant: its address is `v:<variant>`. */
 	variant: string;
 	/** What it was made from, and what that changed; on the newest case. */
@@ -177,7 +181,10 @@ export interface Comparison {
 	fromStart?: true;
 	/** `Rubric.n`. */
 	rubric: number;
+	/** Those that judged all their pairs, of those asked. */
 	judges: Count;
+	/** When the bench last read a judge's picks; absent before the first, and once it is finished. */
+	lastPickAt?: string;
 	/** The rule of `--replies`, `turn-as-shown@91bc`; absent when the replies are as the API gave them. */
 	replies?: string;
 	/** Sends that failed and were left out. */

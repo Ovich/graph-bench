@@ -423,11 +423,13 @@ function summaryOf(
 	);
 	const shown = shownStateOf(context, experiment);
 	const ideas = heldIdeasOf(context, experiment);
+	const spentHere = context.records.experiments.spendOf(experiment.id);
 	return {
 		id: experimentAddress(experiment.id),
 		question: experiment.question,
 		state: shown.state,
 		spent: shown.spent,
+		...(spentHere === shown.spent ? {} : { spentHere }),
 		budget: experiment.mandate.budget,
 		opened: experiment.opened,
 		...(experiment.agreedAt ? { agreedAt: experiment.agreedAt } : {}),

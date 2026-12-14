@@ -40,11 +40,60 @@ for (const example of servedExamples) {
 				{
 					budget: 0.05,
 					peers: [{ name: "editor", looks_for: "a terse editor" }],
+					good: [
+						{ name: "facts", asks: "Is every fact of the topic there?" },
+						{ name: "terse", asks: "Is every word needed?" },
+					],
 				},
 			);
 			changeSystemFile(folder, "Be terse; keep every fact.");
 			expect((await session.gbench("resend", name, "--n", "1")).code).toBe(0);
 			const variant = `v:${name}-2`;
+
+			// no one but its author has judged it: the answer is the command that gets a judge
+			const unjudged = await session.gbench("decide", variant, "keep", "good");
+			expect(unjudged.code).toBe(2);
+			expect(unjudged.out).toContain(`next: gbench compare ${variant}`);
+			// the stand-in for the API says the same to both: the reader's texts differ
+			const replies = await session.inputFile(
+				`as-shown-${example.lang}.jsonl`,
+				{},
+			);
+			const line = (reply: string, text: string) =>
+				JSON.stringify({ reply, text });
+			await Bun.write(
+				replies,
+				`${line(`${variant}/t:1`, "Four facts.")}\n${line(`v:${name}/t:1`, "Four facts, and more.")}`,
+			);
+			const asked = await session.gbench(
+				"compare",
+				variant,
+				"--replies",
+				replies,
+			);
+			expect(asked.code).toBe(0);
+			const file = /Read (.*judge-1\.txt), whole/.exec(asked.out)?.[1] ?? "";
+			expect((await session.gbench("compare", variant)).code).toBe(3);
+			// a stand-in for the judge: it reads its file and writes its pick where it says
+			const told = await Bun.file(file).text();
+			const grades = (grade: number) => ({ facts: grade, terse: grade });
+			await Bun.write(
+				/and nothing else, to\n(.*)\n/.exec(told)?.[1] ?? "",
+				JSON.stringify({
+					pair: /^p-\w+$/m.exec(told)?.[0],
+					grades_1: grades(8),
+					grades_2: grades(6),
+					better: "1",
+					why: "1 says it in fewer words",
+				}),
+			);
+			const compared = await session.gbench("compare", variant);
+			expect(compared.code).toBe(0);
+			expect(compared.out).toContain(": not certain");
+			const n = /compare:(\d+)/.exec(compared.out)?.[1];
+			expect((await session.gbench("show", `compare:${n}/1`)).out).toContain(
+				"1 says it in fewer words",
+			);
 
 			const waiting = await session.gbench(
 				"verdict",
@@ -53,6 +102,7 @@ for (const example of servedExamples) {
 				"keeps every fact, 30% shorter",
 			);
 			expect(waiting.code).toBe(7);
+			expect(waiting.out).toContain(`rests on compare:${n}`);
 			const held = await session.gbench(
 				"verdict",
 				variant,

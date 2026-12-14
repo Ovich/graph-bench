@@ -330,7 +330,7 @@ const verbTable: VerbEntry[] = [
 			"  --asked '<your question>' --answer '<their words>'   the person's answer: it lifts every due stop, but a proposal under together: that takes a verdict --agreed",
 			"  --answer '<their words>'   what they said unasked, or their answer to a waiting ask: it lifts that ask, nothing else",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
-			"  --against v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
+			"  --against v12|v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
 			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary",
 		].join("\n"),
 		flags: {
@@ -351,7 +351,8 @@ const verbTable: VerbEntry[] = [
 		verb: "compare",
 		exits: [EXIT.done, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench compare v:<a> [v:<b>|original]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the one to beat; v:<a> v:<a>, the judge against itself",
+			"gbench compare <a> [<b>]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the one to beat; <a> <a>, the judge against itself",
+			"  a version is typed by its number, v12, by any of its requests, v:<variant>, or original",
 			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
 			"  --pairs <1-10>   pairs of answers a case, default 3; 1 is a look: one judge, enough for go-on or drop, never better or worse",
 			"  --fresh   a second comparison of the two, on answers none has read: draw them first",
@@ -374,7 +375,7 @@ const verbTable: VerbEntry[] = [
 		verb: "decide",
 		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
 		usage: [
-			"gbench decide v:<variant> go-on|keep|drop '<reason>'   decide on a version of the open experiment: every case sent with the same why",
+			"gbench decide v12|v:<variant> go-on|keep|drop '<reason>'   decide on a version of the open experiment: every case sent with the same why",
 			"  it rests on someone else's judgment, never yours alone: a comparison, a look, a peer, a script's count or the person; a keep on a full comparison, a script's count or the person. Without one it is refused, and says what to run",
 			"  --on comparison|peer|check:<name>|person   which of them, when there are several; the strongest otherwise",
 			"  ask '<your question>'   you cannot go on without the person: no send goes until they answer",

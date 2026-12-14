@@ -222,6 +222,7 @@ const RECORDS_PURGED_TABLES = [
 	"grades",
 	"comparisons",
 	"comparison_pairs",
+	"experiment_versions",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */

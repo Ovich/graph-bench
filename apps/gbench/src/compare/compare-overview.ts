@@ -116,7 +116,9 @@ function versionsIn(
 			const from =
 				newest.parent &&
 				Experiment.version(context, experiment, newest.parent)?.key;
-			const [strongest] = Experiment.judgments(context, experiment, version);
+			const held = Experiment.judgments(context, experiment, version);
+			// who judged it: a judge that read it, a look too, before what a script counted
+			const strongest = held.find(({ on }) => on === "comparison") ?? held[0];
 			const known = Experiment.recordedJudge(context, experiment, newest.name);
 			const isOld =
 				known !== NO_OTHER_JUDGE ||
@@ -134,6 +136,7 @@ function versionsIn(
 			return {
 				key: version.key,
 				name: version.name,
+				...(version.number === undefined ? {} : { number: version.number }),
 				variant: newest.name,
 				...(from ? { from } : {}),
 				changes: newest.changes,

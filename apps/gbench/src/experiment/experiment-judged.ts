@@ -139,7 +139,7 @@ export function evidenceFor(
 		refused: `${why}: ${isKeep ? "a keep rests on a full comparison, a script's count or the person" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the person`}`,
 		next: gbenchLine(
 			"compare",
-			`v:${variant}`,
+			version?.address ?? `v:${variant}`,
 			...(isKeep ? [] : ["--pairs", "1"]),
 		),
 	};

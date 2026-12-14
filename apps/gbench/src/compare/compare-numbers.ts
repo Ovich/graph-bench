@@ -158,6 +158,11 @@ export function numbersOf(
 	const share = shareOf(byCase);
 	const uneven = byCase.filter((each) => each !== 0.5).length;
 	const noPick = all.length - pairs.length;
+	const perCase = new Set(
+		[...Map.groupBy(pairs, (pair) => pair.case).values()].map(
+			(held) => held.length,
+		),
+	);
 	const isOpen =
 		options.kind !== "full" ||
 		options.isShort ||
@@ -200,6 +205,9 @@ export function numbersOf(
 		share,
 		cases: byCase.length,
 		uneven,
+		...(perCase.size === 1 && !noPick
+			? { answersEach: pairs.length / byCase.length }
+			: {}),
 		pairs: { won: ended("a"), lost: ended("b"), tied: ended("tie"), noPick },
 		...(graded.length ? { grades: stepOf(graded, wholeOf, T_95, isLook) } : {}),
 		criteria: graded.length

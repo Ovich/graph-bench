@@ -40,9 +40,7 @@ test("one line: it writes the files, waits for the judges, then gives the verdic
 	const files = filesOf(first);
 	// 8 cases, 3 pairs each: a file never holds a case twice
 	expect(files).toHaveLength(3);
-	expect(first.next).toEqual([
-		expect.stringMatching(/^gbench compare v:c\dx-2 original$/),
-	]);
+	expect(first.next).toEqual(["gbench compare v1 original"]);
 	const waiting = await bench.compare(["v:c0x-2"]);
 	expect(waiting.exit).toBe(EXIT.stillRunning);
 	expect(filesOf(waiting)).toEqual(files);
@@ -55,16 +53,19 @@ test("one line: it writes the files, waits for the judges, then gives the verdic
 	);
 	const two = await bench.compare(["v:c0x-2"]);
 	expect(two.exit).toBe(EXIT.stillRunning);
+	expect(two.data).toMatchObject({
+		judges: { count: 1, of: 3 },
+		lastPickAt: expect.any(String),
+	});
 	expect(filesOf(two)).toEqual(files.slice(1));
 	judged(two, holds("shorter"));
 	const done = await bench.compare(["v:c0x-2"]);
 	expect(done.exit).toBe(EXIT.done);
+	expect(done.data).not.toHaveProperty("lastPickAt");
 	expect(done.text).toContain(
-		'compare:1  "shorter" against the one to beat, "the original": better',
+		'compare:1  v1 "shorter" against the one to beat, the original: better',
 	);
-	expect(done.next).toEqual([
-		expect.stringMatching(/^gbench decide v:c\dx-2 keep '<reason>'$/),
-	]);
+	expect(done.next).toEqual(["gbench decide v1 keep '<reason>'"]);
 	expect(numbersIn(done)).toMatchObject({
 		verdict: "better",
 		cases: 8,
@@ -106,6 +107,7 @@ test("a judge's file: told the scale and the rubric, the facts, two replies, and
 	// no variant, version, case or comparison by name; the words of the version stand in no request shown
 	for (const hint of ["v:", "c0x-2", "the original", "compare:", "case c0x"])
 		expect(text.replace(/compare-\d+/g, "")).not.toContain(hint);
+	expect(text).not.toMatch(/\bv\d+\b/);
 	const { pairs } = judgeFileRead(files[0] as string);
 	expect(pairs[0]?.facts).toContain("what is asked");
 	// the system prompt is what changed: it is kept from the judge
@@ -142,7 +144,7 @@ test("a look: one file, no verdict, the side it leans to; then a full comparison
 	const said = await bench.compare(["v:c0x-2"], { pairs: "1" });
 	expect(said.text).toContain("a look, leans better");
 	expect(numbersIn(said).verdict).toBe("not certain");
-	expect(said.next[0]).toMatch(/^gbench compare v:c\w+-2$/);
+	expect(said.next[0]).toBe("gbench compare v1");
 	const full = await bench.compare(["v:c0x-2"], { pairs: "1" });
 	expect(full.text).toBe(said.text);
 	await bench.compare(["v:c0x-2"], { pairs: "2" });

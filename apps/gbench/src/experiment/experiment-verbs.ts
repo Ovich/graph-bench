@@ -574,7 +574,7 @@ export function setAgainst(
 		return refused(
 			context,
 			"experiment",
-			`--against takes v:<variant> of exp:${experiment.id}, or original: not ${typed}`,
+			`--against takes a version of exp:${experiment.id}, v12 or v:<variant>, or original: not ${typed}`,
 			["gbench show '@exp'"],
 		);
 	context.records.experimentEvents.add({
@@ -587,7 +587,7 @@ export function setAgainst(
 		...experimentAnswer(
 			context,
 			experiment.id,
-			`the one to beat is now "${version.name}": the next versions are compared with it`,
+			`the one to beat is now ${version.label}: the next versions are compared with it`,
 			["gbench show '@exp'"],
 		),
 		acted: true,
