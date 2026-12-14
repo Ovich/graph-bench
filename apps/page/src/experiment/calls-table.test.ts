@@ -1,7 +1,6 @@
 // The calls' table: what a line shows where not all of it fits, and in which order the calls come.
 import { expect, test } from "bun:test";
 import type { ExperimentDetail, ExperimentRound } from "@graph-bench/contracts";
-import { distinctTitles } from "../lib/distinct-titles";
 import { columnsOf, drawnTo } from "./calls-table";
 import { type CallLane, experimentRowsOf } from "./idea-rows";
 
@@ -98,17 +97,4 @@ test("a check none of the calls drawn has a mark for has no column", () => {
 		700,
 	);
 	expect(columns.checks.map((check) => check.name)).toEqual(["dates"]);
-});
-
-test("names cut to the room stay apart by the words that tell them apart", () => {
-	const names = [
-		"wb-r5-vs-r4b-day-plan-bergen-night-lost-1-b-4",
-		"wb-r5-vs-r4b-day-plan-bergen-night-lost-1-a-4",
-		"wb-r5-vs-r4b-day-plan-accra-date-moved-1-a-4",
-	];
-	for (const room of [50, 34, 24]) {
-		const cut = distinctTitles(names, room);
-		expect(new Set(cut).size).toBe(3);
-		for (const name of cut) expect(name.length).toBeLessThanOrEqual(room);
-	}
 });

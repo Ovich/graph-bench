@@ -266,6 +266,9 @@ export function experimentRowsOf(
 		]),
 	);
 	const originals = originalsOf(experiment);
+	const verdictOf = new Map(
+		originals.map((each) => [each.cases[0]?.variant, each]),
+	);
 	const laneOf = (
 		lab: string,
 		variant: string,
@@ -289,7 +292,7 @@ export function experimentRowsOf(
 			compared,
 			counts: countsOf(rounds),
 			originalCounts: countsOf(compared ? original : [], shownByOf(rounds)),
-			verdict: originals.find((each) => each.cases[0]?.variant === variant),
+			verdict: verdictOf.get(variant),
 		};
 	};
 	/** One with no reason is named by the first line its edit added or removed. */

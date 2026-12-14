@@ -11,6 +11,8 @@ import { expect, test } from "@playwright/test";
 const stub = process.env.GBENCH_STUB;
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 const IMPORTS = 30;
+const WHY =
+	"a shorter summary, with every name, every date and every figure kept as written (six)";
 
 const requestOf = (text: string) =>
 	JSON.stringify({
@@ -95,7 +97,7 @@ test("labs imported and sent for the open experiment never move what the person 
 				"--set",
 				"params.json:max_tokens=40",
 				"--why",
-				"a shorter summary",
+				WHY,
 				"--n",
 				"2",
 			);
@@ -107,6 +109,15 @@ test("labs imported and sent for the open experiment never move what the person 
 		await idea.click();
 		const calls = page.getByTestId("opened-idea").getByTestId("idea-call");
 		await expect(calls).toHaveCount(cases.length);
+		// its name does not fit beside the pane: cut at its end, whole by the keyboard as by the pointer
+		const whole = page.locator(".cell-overflow");
+		await idea.focus();
+		await expect(whole).toHaveText(WHY);
+		await page.keyboard.press("Escape");
+		await expect(whole).toBeHidden();
+		await idea.click();
+		await idea.locator(".idea-title > span").first().hover();
+		await expect(whole).toHaveText(WHY);
 		// the third call opened, read from its middle
 		await calls.nth(2).locator(".cs-head").click();
 		await expect(calls.nth(2).getByTestId("reply").first()).toBeVisible();

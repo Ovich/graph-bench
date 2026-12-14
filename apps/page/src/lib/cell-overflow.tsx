@@ -55,11 +55,20 @@ export function CellOverflow() {
 	useEffect(() => {
 		const overlay = overlayRef.current;
 		if (!overlay) return;
+		let shown: { cell: HTMLElement; top: number } | undefined;
 		const hide = () => {
 			overlay.hidden = true;
+			shown = undefined;
 		};
-		const reveal = (cell: HTMLElement | null) =>
-			cell ? showOver(cell, overlay) : hide();
+		const reveal = (cell: HTMLElement | null) => {
+			if (!cell) return hide();
+			showOver(cell, overlay);
+			shown = { cell, top: cell.getBoundingClientRect().top };
+		};
+		// a list that takes rows in above keeps what is read in its place by scrolling: the cell did not move
+		const onScroll = () => {
+			if (shown?.cell.getBoundingClientRect().top !== shown?.top) hide();
+		};
 		const onOver = (event: MouseEvent) =>
 			reveal(cutCellAt(event.target, overlay));
 		const onFocus = (event: FocusEvent) =>
@@ -74,13 +83,13 @@ export function CellOverflow() {
 		};
 		document.addEventListener("mouseover", onOver);
 		document.addEventListener("focusin", onFocus);
-		document.addEventListener("scroll", hide, true);
+		document.addEventListener("scroll", onScroll, true);
 		document.addEventListener("mouseleave", hide);
 		document.addEventListener("keydown", onKey);
 		return () => {
 			document.removeEventListener("mouseover", onOver);
 			document.removeEventListener("focusin", onFocus);
-			document.removeEventListener("scroll", hide, true);
+			document.removeEventListener("scroll", onScroll, true);
 			document.removeEventListener("mouseleave", hide);
 			document.removeEventListener("keydown", onKey);
 		};

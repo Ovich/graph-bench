@@ -309,7 +309,6 @@ function Change(props: { change: VariantChange }) {
 
 function CallSection(props: {
 	lane: CallLane;
-	name: string;
 	idea?: ExperimentIdea;
 	columns: CallColumns;
 	change?: VariantChange;
@@ -358,16 +357,13 @@ function CallSection(props: {
 				<span className="cs-caret" aria-hidden="true">
 					{open ? "▾" : "▸"}
 				</span>
-				<span
-					className="cs-name"
-					title={lane.address ? `${lane.name} · ${lane.lab}` : lane.lab}
-				>
+				<span className="cs-name">
 					{lane.address ? (
 						<>
 							<span>{lane.name}</span> <small>{lane.lab}</small>
 						</>
 					) : (
-						<span>{props.name}</span>
+						<span>{lane.lab}</span>
 					)}
 					<LostOf lane={lane} />
 				</span>
@@ -692,11 +688,12 @@ function Reply(props: {
 							.map((grade) => `${markWords(grade)} by ${grade.by}`)
 							.join(", ")}
 					>
-						{marks.map((grade) => (
+						{marks.map((grade, at) => (
 							<span
 								key={`${grade.by}:${grade.check}`}
 								className={grade.pass ? "g-pass" : "g-not"}
 							>
+								{at > 0 && " "}
 								{markWords(grade)}
 							</span>
 						))}

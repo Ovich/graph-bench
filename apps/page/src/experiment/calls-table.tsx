@@ -10,7 +10,6 @@ import {
 	useState,
 } from "react";
 import { useWidth } from "../lib/clock";
-import { distinctTitles } from "../lib/distinct-titles";
 import { sideOf } from "../lib/side-by-side";
 import { sentCharsOf } from "./idea-parts";
 import { type CallLane, lostOf, medianOf, tokensOutOf } from "./idea-rows";
@@ -32,7 +31,6 @@ export interface CallColumns {
 /** One character of a figure, on average, and the space between two columns. */
 const FIGURE_CHAR = 6.5;
 const GAP = 14;
-const NAME_CHAR = 7.3;
 /** The name is read first: it keeps this much. */
 const NAME_MIN = 128;
 const CHECK_MIN = 44;
@@ -145,8 +143,6 @@ export function CallsTable(props: {
 			open: boolean;
 			onToggle: () => void;
 			columns: CallColumns;
-			/** Its name, cut where what tells it from the others stays. */
-			name: string;
 		},
 	) => ReactNode;
 }) {
@@ -172,15 +168,11 @@ export function CallsTable(props: {
 	const readAt = lanes.findIndex((lane) => lane.variant === read);
 	const drawn = drawnTo(count, readAt);
 	const shown = lanes.filter((lane, at) => at < drawn || chosen[lane.variant]);
-	const { columns, template, nameWidth } = columnsOf(
+	const { columns, template } = columnsOf(
 		shown,
 		props.checks,
 		props.compared,
 		width,
-	);
-	const names = distinctTitles(
-		shown.map((lane) => lane.lab),
-		Math.floor(nameWidth / NAME_CHAR),
 	);
 	return (
 		<div
@@ -210,13 +202,12 @@ export function CallsTable(props: {
 					sent{!asked && " ↓"}
 				</span>
 			</div>
-			{shown.map((lane, at) =>
+			{shown.map((lane) =>
 				props.children(lane, {
 					open: isOpen(lane),
 					onToggle: () =>
 						setChosen((was) => ({ ...was, [lane.variant]: !isOpen(lane) })),
 					columns,
-					name: names[at] ?? lane.lab,
 				}),
 			)}
 			{lanes.length > shown.length && (

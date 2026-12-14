@@ -3,9 +3,7 @@
 // to move between ideas; a column's name sorts by it. The original context is the last line and stays in sight.
 import { type CSSProperties, Fragment, useMemo } from "react";
 import { countOf } from "../lib/amount-words";
-import { useWidth } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { distinctTitles } from "../lib/distinct-titles";
 import { Key, ToolRow, useToolList } from "../lib/tool-page";
 import { originalCallsWordsOf } from "./experiment-words";
 import {
@@ -29,8 +27,6 @@ import { pausesOf, workSpanWordsOf } from "./pauses";
 
 /** With more checks than this each one is given less of the line. */
 const MANY_CHECKS = 3;
-/** One character of a title, on average. */
-const TITLE_CHAR = 6.9;
 
 /** A sort in words: the figure it goes by is not always the one the column shows largest. */
 const SORTED_BY = (sort: SortBy): string => {
@@ -63,7 +59,6 @@ export function IdeasTable(props: {
 		rowCount: shown.length,
 		opened: props.opened,
 	});
-	const { ref: titleHead, width: titleWidth } = useWidth<HTMLSpanElement>();
 	const words = useMemo(
 		() =>
 			areOneWord(
@@ -76,10 +71,6 @@ export function IdeasTable(props: {
 	const decimals = decimalsOf(shown.map((row) => row.cost));
 	const sent = sentCharsOf(shown);
 	const { checks } = rows;
-	const titles = distinctTitles(
-		shown.map((row) => row.title),
-		Math.floor(titleWidth / TITLE_CHAR),
-	);
 	// in the order they were sent only: under another, two rows beside each other were not sent one after the other
 	const pauses =
 		props.sort === "standing" ? pausesOf(shown) : new Map<string, number>();
@@ -156,7 +147,7 @@ export function IdeasTable(props: {
 			>
 				<div className="dt-head">
 					<span />
-					<span ref={titleHead}>idea</span>
+					<span>idea</span>
 					{checks.map((check) => (
 						<span key={check}>
 							{head(
@@ -197,7 +188,7 @@ export function IdeasTable(props: {
 					</span>
 				</div>
 				<div className="dt-list">
-					{shown.map((row, index) => (
+					{shown.map((row) => (
 						<Fragment key={row.key}>
 							{pauses.has(row.key) && (
 								<div
@@ -210,7 +201,6 @@ export function IdeasTable(props: {
 							)}
 							<IdeaLine
 								row={row}
-								title={titles[index] ?? row.title}
 								checks={checks}
 								words={words}
 								decimals={decimals}
@@ -256,7 +246,6 @@ const figureWidthOf = (rows: IdeaRow[], checks: string[]): number =>
 
 function IdeaLine(props: {
 	row: IdeaRow;
-	title: string;
 	checks: string[];
 	words: boolean;
 	decimals: number;
@@ -291,8 +280,8 @@ function IdeaLine(props: {
 			<span className="idea-standing">
 				{spoken && <StandingChip idea={spoken} />}
 			</span>
-			<span className="idea-title" title={row.title}>
-				<span>{props.title}</span>
+			<span className="idea-title">
+				<span>{row.title}</span>
 				{lost > 0 && idea && (
 					<button
 						type="button"
