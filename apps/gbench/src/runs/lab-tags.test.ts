@@ -288,4 +288,21 @@ test("a failed try: its grade refused, an old grade on it not counted, held apar
 		"a  v:a  1 pass / 1 graded / 2 tries, 1 failed (by check)  below bar",
 	);
 	expect(rates.exit).toBe(1);
+	// sent again and answered: the earlier round's failure is still said, no longer against the bar
+	context.records.tries.add({
+		variant: "a",
+		round: 2,
+		n: 3,
+		kind: "try",
+		status: "answered",
+	});
+	const again = await ratesVerb(
+		context as never,
+		request({ tag: "cv", bar: "0.8" }),
+	);
+	expect(again.text).toContain(
+		"a  v:a  1 pass / 1 graded / 3 tries, 1 failed (by check)",
+	);
+	expect(again.text).not.toContain("below bar");
+	expect(again.exit).toBe(0);
 });
