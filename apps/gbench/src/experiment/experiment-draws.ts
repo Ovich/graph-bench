@@ -4,7 +4,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import type { ExperimentRecord } from "../records";
 import type { ExperimentContext } from "./experiment-rounds";
-import type { HeldVersion } from "./experiment-versions";
+import { type HeldVersion, requestOf } from "./experiment-versions";
 
 /** Answers a case, as a comparison takes by default. */
 const TRIES = 3;
@@ -15,36 +15,31 @@ export function drawOf(
 ): { line: string; dollars: number } {
 	const { tries, labs, variants } = context.records;
 	const requests = [...version.cases.values()];
-	const costs = requests.flatMap(({ name }) =>
-		tries
-			.ofVariant(name)
-			.flatMap((each) => (each.kind === "try" ? (each.cost ?? []) : [])),
+	// a tag that holds every case, the one with the fewest labs: each lab of it that has the version sends it
+	const [tagged] = (labs.get(requests[0]?.lab ?? "")?.tags ?? [])
+		.map((tag) => ({ tag, held: labs.tagged(tag).map(({ name }) => name) }))
+		.filter(({ held }) => requests.every(({ lab }) => held.includes(lab)))
+		.sort((one, other) => one.held.length - other.held.length);
+	const sent = tagged
+		? tagged.held.map((lab) => ({ lab, name: requestOf(version, lab) }))
+		: requests.slice(0, 1);
+	const isCurrent = sent.every(
+		({ lab, name }) => variants.ofLab(lab).at(-1)?.name === name,
 	);
+	const names = sent.flatMap(({ name }) => name ?? []);
+	const costs = names
+		.flatMap((name) => tries.ofVariant(name))
+		.flatMap((each) => (each.kind === "try" ? (each.cost ?? []) : []));
 	const mean = costs.reduce((sum, cost) => sum + cost, 0) / (costs.length || 1);
-	// a tag sends what its labs hold now; another version of theirs, by its name
-	const tags = (labs.get(requests[0]?.lab ?? "")?.tags ?? []).flatMap(
-		(each) => {
-			const held = new Set(labs.tagged(each).map((lab) => lab.name));
-			return requests.every(({ lab }) => held.has(lab))
-				? [{ each, isWhole: held.size === requests.length }]
-				: [];
-		},
-	);
-	const tag = tags.find(({ isWhole }) => isWhole) ?? tags[0];
-	const isCurrent =
-		tag?.isWhole &&
-		requests.every(
-			({ lab, name }) => variants.ofLab(lab).at(-1)?.name === name,
-		);
 	return {
 		line: gbenchLine(
 			"resend",
-			...(tag ? ["--tag", tag.each] : [`v:${requests[0]?.name}`]),
-			...(tag && !isCurrent ? ["--version", version.address] : []),
+			...(tagged ? ["--tag", tagged.tag] : [`v:${names[0]}`]),
+			...(tagged && !isCurrent ? ["--version", version.address] : []),
 			"--n",
 			`${TRIES}`,
 		),
-		dollars: mean * TRIES * requests.length,
+		dollars: mean * TRIES * names.length,
 	};
 }
 

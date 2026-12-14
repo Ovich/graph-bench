@@ -145,3 +145,10 @@ export const versionOfVariant = (
 	[...versionsOf(context, experiment).values()].find((version) =>
 		version.variants.some((each) => each.name === variant),
 	);
+
+/** A lab's request of a version, its newest. */
+export const requestOf = (
+	version: HeldVersion,
+	lab: string,
+): string | undefined =>
+	version.variants.findLast((each) => each.lab === lab)?.name;

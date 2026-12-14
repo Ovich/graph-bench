@@ -2,7 +2,12 @@
 // batch, gated and priced once before any send, one round per lab, side by side as the room takes them; each lab planned
 // again at its turn; one row per lab, counted from the records.
 import { EXIT, type ExitCode, type VerbAnswer } from "@graph-bench/contracts";
-import { Experiment, type GateAnswer, type HeldVersion } from "../experiment";
+import {
+	Experiment,
+	type GateAnswer,
+	type HeldVersion,
+	ORIGINAL,
+} from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -64,20 +69,18 @@ export function taggedLabs(
 /** What a send is for: each tagged lab's current variant, or its request of one version (`--version`). */
 interface Target {
 	tag: string;
+	/** As it was typed, kept though the labs hold it now: every line said next names it. */
 	version?: HeldVersion;
-	/** Names the tagged labs that never had it. */
-	leftOut?: string;
+	/** The tagged labs that never had it. */
+	leftOut?: string[];
 }
-/** A tag's batch of one version is its own, beside the one of what its labs hold now. */
-const keyOf = ({ tag, version }: Target): string =>
+const wordsOf = ({ tag, version }: Target): string =>
 	version ? `${tag} ${version.address}` : tag;
 const argsOf = ({ tag, version }: Target): string[] => [
 	"--tag",
 	tag,
 	...(version ? ["--version", version.address] : []),
 ];
-const requestOf = (lab: LabRecord, version: HeldVersion) =>
-	version.variants.findLast((each) => each.lab === lab.name)?.name;
 
 interface Planned {
 	send: PreparedSend;
@@ -107,7 +110,7 @@ function storedPlanOf(
 	version: HeldVersion | undefined,
 ): Planned | string {
 	const index = readIndex(lab.folder);
-	const variant = version ? requestOf(lab, version) : index.base;
+	const variant = version ? Experiment.request(version, lab.name) : index.base;
 	if (variant) {
 		const send = prepared(context, `v:${variant}`, {});
 		if ("exit" in send) return send.text.split("\n")[0] ?? "";
@@ -220,6 +223,9 @@ interface Priced extends Planned {
 
 /** What became of a lab: its round, or why it was not sent; neither while it waits its turn. */
 interface Sent {
+	/** The variant this is for, sent or not: what two sends are compared by. */
+	planned: string;
+	told?: boolean;
 	variant?: string;
 	round?: number;
 	tries: number;
@@ -246,22 +252,25 @@ interface Batch {
 	done: Promise<void>;
 }
 
-/** What batches did that no answer has said yet: the rows of the labs that failed or were left out, and why it stopped. */
-interface Untold {
-	rows: Map<string, Row>;
-	stop?: Stop;
-	lines: string[];
-}
-
-/** In memory: each tag's batch, until it ended and an answer heard it; what is untold between two `--missing`. */
-const memory = new WeakMap<
-	Records,
-	{ batches: Map<string, Batch>; untold: Map<string, Untold> }
->();
-function memoryOf(records: Records) {
-	const held = memory.get(records) ?? { batches: new Map(), untold: new Map() };
+/** In memory: the batches that run, and those that ended until an answer has said each variant's row. */
+const memory = new WeakMap<Records, Set<Batch>>();
+function batchesOf(records: Records): Set<Batch> {
+	const held = memory.get(records) ?? new Set();
 	memory.set(records, held);
 	return held;
+}
+const isFor = ({ labs }: Batch, variants: string[]): boolean =>
+	[...labs.values()].some(
+		({ planned, told }) => !told && variants.includes(planned),
+	);
+/** An answer says these variants' rows: no later one has to. */
+function told(records: Records, variants: string[]): void {
+	const batches = batchesOf(records);
+	for (const batch of [...batches].filter((each) => each.ended)) {
+		const all = [...batch.labs.values()];
+		for (const sent of all) sent.told ||= variants.includes(sent.planned);
+		if (all.every((sent) => sent.told)) batches.delete(batch);
+	}
 }
 
 /** Why the API will answer no other lab now; undefined when only this one failed. */
@@ -298,6 +307,7 @@ function turnOf(
 	);
 	if (typeof now === "string" || now.plan.name !== each.plan.name) {
 		sent.why = typeof now === "string" ? now : "its variant changed";
+		if (typeof now !== "string") sent.planned = now.plan.name;
 		return undefined;
 	}
 	if (batch.missing) sent.tries = lacksOf(context, now.plan.name, batch.n);
@@ -364,7 +374,12 @@ function started(
 	const made: Batch = {
 		...batch,
 		of,
-		labs: new Map(labs.map((each) => [each.lab.name, { tries: each.tries }])),
+		labs: new Map(
+			labs.map(({ lab, plan, tries }) => [
+				lab.name,
+				{ planned: plan.name, tries },
+			]),
+		),
 		ended: false,
 		done: Promise.resolve(),
 	};
@@ -399,7 +414,7 @@ function started(
 	};
 	made.done = sendAll();
 	context.holdFor?.(made.done);
-	memoryOf(context.records).batches.set(keyOf(of), made);
+	batchesOf(context.records).add(made);
 	return made;
 }
 
@@ -538,7 +553,9 @@ function agreedOrRefused(
 /** A lab that cannot be read holds nothing. */
 const heldVariantOf = (lab: LabRecord, version?: HeldVersion): string => {
 	try {
-		return version ? (requestOf(lab, version) ?? "") : currentVariantOf(lab);
+		return version
+			? (Experiment.request(version, lab.name) ?? "")
+			: currentVariantOf(lab);
 	} catch {
 		return "";
 	}
@@ -574,9 +591,7 @@ const waitLineOf = (batch: Batch): string =>
 
 /** The lines that wait for what is being sent or queued, every batch's, else a single send's; none when nothing is. */
 export const sendWaitLines = (records: Records): string[] => {
-	const running = [...memoryOf(records).batches.values()].filter(
-		(batch) => !batch.ended,
-	);
+	const running = [...batchesOf(records)].filter((batch) => !batch.ended);
 	return running.length
 		? running.map(waitLineOf)
 		: roomOf(records)
@@ -588,17 +603,11 @@ export const sendWaitLines = (records: Records): string[] => {
 
 /** After a purge: what is remembered of labs that are gone goes too. */
 export function forgetGone(records: Records): void {
-	const forget = (
-		kept: Map<string, unknown>,
-		tag: string,
-		labs: Map<string, unknown>,
-	) => {
-		for (const lab of labs.keys()) if (!records.labs.get(lab)) labs.delete(lab);
-		if (!labs.size) kept.delete(tag);
-	};
-	const { batches, untold } = memoryOf(records);
-	for (const [tag, { labs }] of batches) forget(batches, tag, labs);
-	for (const [tag, { rows }] of untold) forget(untold, tag, rows);
+	for (const batch of batchesOf(records)) {
+		for (const lab of batch.labs.keys())
+			if (!records.labs.get(lab)) batch.labs.delete(lab);
+		if (!batch.labs.size) batchesOf(records).delete(batch);
+	}
 }
 
 const NOT_FINISHED_SO =
@@ -632,7 +641,11 @@ function tagAnswer(
 		`tag:${of.tag}`,
 		[
 			...said.head,
-			...(of.leftOut ? [of.leftOut] : []),
+			...(of.leftOut
+				? [
+						`left out, with no request of ${of.version?.address}: ${of.leftOut.join(", ")}`,
+					]
+				: []),
 			...(agreed?.experiment === undefined ? [] : agreed.estimate.line),
 			...rowLines(said.rows, said.stop),
 			...said.lines,
@@ -644,6 +657,7 @@ function tagAnswer(
 		{
 			tag: of.tag,
 			...(of.version ? { version: of.version.address } : {}),
+			...(of.leftOut ? { leftOut: of.leftOut } : {}),
 			...said.data,
 			...(agreed && {
 				experiment: agreed.experiment,
@@ -704,28 +718,33 @@ function askedOf(
 	const experiment = context.records.experiments.current();
 	const version =
 		experiment && Experiment.versionTyped(context, experiment, typed);
-	const having = version ? labs.filter((lab) => requestOf(lab, version)) : [];
+	const having = version
+		? labs.filter((lab) => Experiment.request(version, lab.name))
+		: [];
 	if (!version || having.length === 0)
 		return refused(
 			context,
 			"resend",
 			version
 				? `no lab tagged ${tag} has a request of ${version.label}`
-				: `${typed} is no version of an open experiment: --version takes its number, v12, or original`,
-			[experiment ? "gbench show '@exp'" : "gbench resend --help"],
+				: experiment && typed === ORIGINAL
+					? `the original was never sent under exp:${experiment.id}, answers from before it are none of its: send it once first`
+					: `${typed} is no version of an open experiment: --version takes its number, v12, or original`,
+			[
+				!experiment
+					? "gbench resend --help"
+					: typed === ORIGINAL && !version
+						? gbenchLine("resend", `v:${labs[0]?.name}`)
+						: "gbench show '@exp'",
+			],
 		);
-	// what the labs hold now has one batch, however it was asked for
-	const isCurrent =
-		having.length === labs.length &&
-		labs.every((lab) => heldVariantOf(lab) === requestOf(lab, version));
-	const without = labs.filter((lab) => !having.includes(lab));
-	const leftOut = without.length
-		? `left out, with no request of ${version.address}: ${without.map((lab) => lab.name).join(", ")}`
-		: undefined;
+	const leftOut = labs
+		.filter((lab) => !having.includes(lab))
+		.map((lab) => lab.name);
 	return {
 		n: tries,
 		labs: having,
-		of: isCurrent ? { tag } : { tag, version, ...(leftOut ? { leftOut } : {}) },
+		of: { tag, version, ...(leftOut.length ? { leftOut } : {}) },
 	};
 }
 
@@ -739,15 +758,6 @@ export async function sentTagged(
 	const asked = askedOf(context, tag, options);
 	if ("exit" in asked) return asked;
 	const { n, of, labs } = asked;
-	const key = keyOf(of);
-	const { batches } = memoryOf(context.records);
-	if (batches.get(key)?.ended === false)
-		return refused(
-			context,
-			"resend",
-			`a batch of tag ${key} is running: wait for it, then send again`,
-			[missingLine(of, n)],
-		);
 	const planned = labs.map((lab) => ({
 		lab,
 		plan: plannedOf(context, lab, of.version),
@@ -755,10 +765,21 @@ export async function sentTagged(
 	const sends = planned.flatMap(({ lab, plan }): Priced[] =>
 		typeof plan === "string" ? [] : [{ ...plan, lab, tries: n }],
 	);
+	const variants = sends.map(({ plan }) => plan.name);
+	const running = [...batchesOf(context.records)].find(
+		(batch) => !batch.ended && isFor(batch, variants),
+	);
+	if (running)
+		return refused(
+			context,
+			"resend",
+			`a batch of tag ${wordsOf(running.of)} is running: wait for it, then send again`,
+			[missingLine(of, n)],
+		);
 	if (dry) return drySaid(context, of, sends, { ...options, n });
 	const agreed = agreedOrRefused(context, of, sends, { ...options, n });
 	if ("exit" in agreed) return agreed;
-	memoryOf(context.records).untold.delete(key);
+	told(context.records, variants);
 	const heldBefore = labs.map(
 		(lab) => answersOf(context, lab, of.version).count,
 	);
@@ -771,7 +792,7 @@ export async function sentTagged(
 	);
 	await Promise.race([batch.done, boundOf(context)]);
 	// told by this answer: no later one has to
-	if (batch.ended) batches.delete(key);
+	if (batch.ended) batchesOf(context.records).delete(batch);
 	const sent = new Map(rowsOf(context, batch).map((row) => [row.lab, row]));
 	const rows = planned.map(
 		({ lab, plan }): Row =>
@@ -782,7 +803,7 @@ export async function sentTagged(
 	const short = rows.some((row) => !row.variant || row.answered === 0);
 	return tagAnswer(context, of, {
 		head: [
-			`tag ${key}: ${labs.length} labs, ${n} tries each, ${agreed.words}`,
+			`tag ${wordsOf(of)}: ${labs.length} labs, ${n} tries each, ${agreed.words}`,
 			...(batch.ended ? [] : [stillLine(toGo, labs.length)]),
 		],
 		agreed,
@@ -815,49 +836,48 @@ export async function finishedTagged(
 	const asked = askedOf(context, tag, options);
 	if ("exit" in asked) return asked;
 	const { n, of, labs } = asked;
-	const key = keyOf(of);
 	const { records } = context;
-	const { batches, untold: kept } = memoryOf(records);
+	const batches = batchesOf(records);
 	const bound = boundOf(context);
 	const isPast = async (work: Promise<unknown>) =>
 		(await Promise.race([work, bound])) === "bound";
-	const untold: Untold = kept.get(key) ?? { rows: new Map(), lines: [] };
-	const isLeftOut = (row: Row | undefined) =>
-		row?.why === `not sent: ${untold.stop?.why}`;
+	const variantsNow = () => labs.map((lab) => heldVariantOf(lab, of.version));
+	/** By variant, what the batches heard did not finish. */
+	const untold = new Map<string, { row: Row; batch: Batch }>();
+	const isLeftOut = ({ row, batch }: { row: Row; batch: Batch }) =>
+		row.why === `not sent: ${batch.stopped?.why}`;
 	/** The labs to send: those that lack answers, a failed one only once its failure is told. */
 	const lacking = (): Priced[] =>
 		labs.flatMap((lab) => {
 			const plan = plannedOf(context, lab, of.version);
-			const row = untold.rows.get(lab.name);
-			if (typeof plan === "string" || (row && !isLeftOut(row))) return [];
+			if (typeof plan === "string") return [];
+			const before = untold.get(plan.plan.name);
+			if (before && !isLeftOut(before)) return [];
 			const tries = lacksOf(context, plan.plan.name, n);
 			return tries > 0 ? [{ ...plan, lab, tries }] : [];
 		});
 	const isInFlight = () =>
-		labs.some(
-			(lab) => roomOf(records).inFlight(heldVariantOf(lab, of.version)) > 0,
-		);
+		variantsNow().some((variant) => roomOf(records).inFlight(variant) > 0);
 	if (dry)
 		return drySaid(context, of, lacking(), { ...options, n, missing: true });
-	// told only by an answer that ends: a refusal, or the time running out, leaves it to the next call
-	kept.set(key, untold);
 	let agreed: Agreed | undefined;
 	let own: Batch | undefined;
 	const heard: Batch[] = [];
 	let waited = false;
 	let cut = 0;
 	for (;;) {
-		const running = batches.get(key);
-		const sends = running || own ? [] : lacking();
-		if (running) {
-			heard.push(running);
-			if (!running.ended && (await isPast(running.done))) break;
-			if (batches.get(key) === running) batches.delete(key);
-			const short = rowsOf(context, running).filter((row) => !isWhole(row));
-			for (const row of short) untold.rows.set(row.lab, row);
-			untold.stop = running.stopped ?? untold.stop;
-			if (short.length && running.heldBefore && !finishingTotal(running))
-				untold.lines = [NOT_FINISHED_SO];
+		const next = [...batches].find(
+			(batch) => !heard.includes(batch) && isFor(batch, variantsNow()),
+		);
+		const sends = next || own ? [] : lacking();
+		if (next) {
+			heard.push(next);
+			if (!next.ended && (await isPast(next.done))) break;
+			for (const row of rowsOf(context, next)) {
+				const { planned } = next.labs.get(row.lab) as Sent;
+				if (!isWhole(row) && variantsNow().includes(planned))
+					untold.set(planned, { row, batch: next });
+			}
 		} else if (sends.length) {
 			const answer = agreedOrRefused(context, of, sends, {
 				...options,
@@ -866,8 +886,8 @@ export async function finishedTagged(
 			});
 			if ("exit" in answer) return answer;
 			agreed = answer;
-			for (const { lab, plan } of sends) {
-				untold.rows.delete(lab.name);
+			for (const { plan } of sends) {
+				untold.delete(plan.name);
 				cut += records.tries.cutInLastRoundOf(plan.name);
 			}
 			const { experiment } = agreed;
@@ -876,21 +896,25 @@ export async function finishedTagged(
 			break;
 		waited = true;
 	}
-	const isSending = batches.has(key) || isInFlight();
+	const isSending = isInFlight() || heard.some((batch) => !batch.ended);
 	const answers = labs.map((lab) => answersOf(context, lab, of.version));
 	const short = labs.filter((_, at) => (answers[at]?.count ?? 0) < n);
-	if (isSending) kept.set(key, untold);
-	else {
-		kept.delete(key);
-		for (const lab of short) {
-			const plan = plannedOf(context, lab, of.version);
-			const why =
-				typeof plan === "string" ? `not sent: ${plan}` : "answers are missing";
-			if (!untold.rows.has(lab.name))
-				untold.rows.set(lab.name, noRound(lab.name, why));
-		}
+	// told only by an answer that ends: a refusal, or the time running out, leaves it to the next call
+	if (!isSending) told(records, variantsNow());
+	const left = isSending ? [] : [...untold.values()];
+	const rows = left.map(({ row }) => row);
+	for (const lab of isSending ? [] : short) {
+		if (rows.some((row) => row.lab === lab.name)) continue;
+		const plan = plannedOf(context, lab, of.version);
+		rows.push(
+			noRound(
+				lab.name,
+				typeof plan === "string" ? `not sent: ${plan}` : "answers are missing",
+			),
+		);
 	}
-	const rows = isSending ? [] : [...untold.rows.values()];
+	const stop = (left.find(isLeftOut) ?? left.find(({ batch }) => batch.stopped))
+		?.batch.stopped;
 	const newest = new Date(
 		Math.max(...answers.map((each) => each.newestMs ?? 0)),
 	);
@@ -899,7 +923,7 @@ export async function finishedTagged(
 		head: [
 			...(agreed
 				? [
-						`tag ${key}: ${labs.length} labs, to ${n} answers each, ${agreed.words}`,
+						`tag ${wordsOf(of)}: ${labs.length} labs, to ${n} answers each, ${agreed.words}`,
 					]
 				: []),
 			...(cut
@@ -914,13 +938,15 @@ export async function finishedTagged(
 		agreed,
 		batches: heard,
 		rows,
-		stop: untold.stop,
-		lines: isSending ? [] : untold.lines,
+		...(stop ? { stop } : {}),
+		lines: left.some(({ batch }) => batch.heldBefore && !finishingTotal(batch))
+			? [NOT_FINISHED_SO]
+			: [],
 		next: [isSending ? missingLine(of, n) : afterLine(of)],
 		exit: isSending
 			? EXIT.stillRunning
-			: rows.some(isLeftOut)
-				? (untold.stop as Stop).exit
+			: stop && left.some(isLeftOut)
+				? stop.exit
 				: rows.length
 					? EXIT.failed
 					: EXIT.done,

@@ -62,6 +62,7 @@ import {
 import { filedVerdict, isDropped } from "./experiment-verdicts";
 import {
 	criteriaOf,
+	requestOf,
 	versionOfVariant,
 	versionsOf,
 	versionTyped,
@@ -265,6 +266,8 @@ export const Experiment = {
 	versions: versionsOf,
 	version: versionOfVariant,
 	versionTyped,
+	/** A lab's request of a version. */
+	request: requestOf,
 	criteria: criteriaOf,
 	/** The experiment a grade or a blind view is read under: the open one, else the one the variant was sent in. */
 	judging: (context: ExperimentContext, variant: string) =>
