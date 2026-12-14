@@ -29,6 +29,7 @@ import {
 	experimentOfLab,
 	experimentRowsOf,
 	type IdeaRow,
+	newestRoundOf,
 	type RepliesFirst,
 	type SortBy,
 	sortedBy,
@@ -346,18 +347,22 @@ function OpenedExperiment(
 		row.variants.includes(props.round?.variant ?? ""),
 	);
 	const opened = picked ?? (closed ? undefined : byItself);
+	// a row pressed is read from its top; an address that came otherwise (typed, Back, a link) names one call of it
+	const pressed = useRef<string>(undefined);
+	const addressed =
+		props.round?.variant === pressed.current ? undefined : props.round;
+	useEffect(() => {
+		if (props.round?.variant !== pressed.current) pressed.current = undefined;
+	}, [props.round]);
 	const open = (
 		row: IdeaRow | undefined,
 		replies: RepliesFirst = { kind: "newest" },
 	) => {
 		setClosed(row === undefined);
 		setFirst(replies);
-		props.onRound(
-			row && {
-				variant: row.key,
-				round: row.idea?.cases[0]?.rounds[0]?.round ?? 1,
-			},
-		);
+		const round = row && newestRoundOf(row);
+		pressed.current = round?.variant;
+		props.onRound(round);
 	};
 	return (
 		<>
@@ -456,6 +461,7 @@ function OpenedExperiment(
 								checks={rows.checks}
 								find={filter}
 								first={first}
+								named={addressed}
 								onFirst={setFirst}
 								onOpenCall={props.onOpenCall}
 							/>

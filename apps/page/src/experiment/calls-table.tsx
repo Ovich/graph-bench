@@ -5,6 +5,7 @@ import {
 	type CSSProperties,
 	type ReactNode,
 	type RefObject,
+	useEffect,
 	useLayoutEffect,
 	useRef,
 	useState,
@@ -137,6 +138,8 @@ export function CallsTable(props: {
 	compared: boolean;
 	/** Which lanes hold what was asked for first; absent, the newest is. They then come first, opened. */
 	asked?: (lane: CallLane) => boolean;
+	/** The call an address names: opened and in view, each time another is named. */
+	named?: { variant: string };
 	children: (
 		lane: CallLane,
 		line: {
@@ -146,7 +149,7 @@ export function CallsTable(props: {
 		},
 	) => ReactNode;
 }) {
-	const { asked } = props;
+	const { asked, named } = props;
 	const { ref, width } = useWidth<HTMLDivElement>();
 	const [chosen, setChosen] = useState<Record<string, boolean>>({});
 	const [count, setCount] = useState(CALLS_AT_ONCE);
@@ -161,12 +164,31 @@ export function CallsTable(props: {
 	);
 	const isOpen = (lane: CallLane) =>
 		chosen[lane.variant] ?? (openedFirst.has(lane.variant) || !!asked?.(lane));
-	const lanes = asked
-		? [...props.lanes].sort((a, b) => Number(asked(b)) - Number(asked(a)))
-		: props.lanes;
+	// one that the first fifty would leave out comes first
+	const [ahead, setAhead] = useState<string>();
+	const [met, setMet] = useState<{ variant: string }>();
+	if (named && named !== met) {
+		setMet(named);
+		setChosen({ ...chosen, [named.variant]: true });
+		const at = props.lanes.findIndex((lane) => lane.variant === named.variant);
+		setAhead(at >= CALLS_AT_ONCE ? named.variant : undefined);
+	}
+	useEffect(() => {
+		if (named) bringToTop(ref.current, named.variant);
+	}, [named, ref]);
+	const isFirst = (lane: CallLane) =>
+		Number(lane.variant === ahead) * 2 + Number(asked?.(lane) ?? false);
+	const lanes =
+		asked || ahead
+			? [...props.lanes].sort((a, b) => isFirst(b) - isFirst(a))
+			: props.lanes;
 	const read = useSteady(ref, asked);
 	const readAt = lanes.findIndex((lane) => lane.variant === read);
-	const drawn = drawnTo(count, readAt);
+	const namedAt = lanes.findIndex((lane) => lane.variant === met?.variant);
+	const drawn = drawnTo(
+		count,
+		Math.max(readAt, namedAt < CALLS_AT_ONCE ? namedAt : -1),
+	);
 	const shown = lanes.filter((lane, at) => at < drawn || chosen[lane.variant]);
 	const { columns, template } = columnsOf(
 		shown,
@@ -221,6 +243,19 @@ export function CallsTable(props: {
 			)}
 		</div>
 	);
+}
+
+/** A call right under the heads that stay at the top of its pane. */
+function bringToTop(table: HTMLElement | null, variant: string) {
+	const row = table?.querySelector(`[data-variant="${CSS.escape(variant)}"]`);
+	const heads = table?.querySelector(".cs-cols");
+	const scroller = sideOf(table);
+	if (!row || !heads || !scroller) return;
+	scroller.scrollTop +=
+		row.getBoundingClientRect().top -
+		scroller.getBoundingClientRect().top -
+		Number.parseFloat(getComputedStyle(heads).top) -
+		heads.getBoundingClientRect().height;
 }
 
 /** A line that says it: its tries with no reply. */

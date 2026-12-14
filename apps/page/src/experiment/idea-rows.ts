@@ -239,6 +239,14 @@ const startedAt = (rounds: ExperimentRound[]): string =>
 const newestFirst = (a: CallLane, b: CallLane): number =>
 	b.at.localeCompare(a.at);
 
+/** What a row's address names: the first of its calls, and that call's newest round. */
+export const newestRoundOf = (
+	row: IdeaRow,
+): { variant: string; round: number } => ({
+	variant: row.lanes[0]?.variant ?? row.key,
+	round: Math.max(1, ...(row.lanes[0]?.own ?? []).map((round) => round.round)),
+});
+
 const RANK: Record<string, number> = {
 	"your call": 0,
 	"to confirm": 1,

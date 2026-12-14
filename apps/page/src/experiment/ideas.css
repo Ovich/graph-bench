@@ -610,6 +610,10 @@
 	text-align: left;
 	cursor: pointer;
 }
+/* whose marks they are is said in the ideas and in the title: here there is room for the figures */
+.cs-head .chk-by {
+	display: none;
+}
 .cs-head:hover {
 	background: var(--hov);
 }

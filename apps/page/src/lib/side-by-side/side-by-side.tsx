@@ -46,8 +46,8 @@ export function SideBySide(props: {
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, [open]);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another thing opened starts at its top.
-	useEffect(() => {
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another thing opened starts at its top, then goes where it is asked to.
+	useLayoutEffect(() => {
 		side.current?.scrollTo({ top: 0 });
 	}, [props.sideKey]);
 

@@ -18,6 +18,7 @@ import {
 	type IdeaRow,
 	lengthsAgainstOriginal,
 	medianOf,
+	newestRoundOf,
 	type RepliesFirst,
 	type SortBy,
 	tallyOf,
@@ -266,7 +267,7 @@ function IdeaLine(props: {
 	return (
 		<ToolRow
 			className={`dt-row idea-row${props.open ? " open" : ""}${idea ? "" : " original"}${props.isNew ? " new" : ""}`}
-			address={`v:${row.key}`}
+			address={`v:${newestRoundOf(row).variant}`}
 			expanded={props.open}
 			testId="idea-row"
 			component="experiment-idea-row"

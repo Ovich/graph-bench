@@ -63,6 +63,8 @@ export function IdeaPane(props: {
 	checks: string[];
 	find: string;
 	first: RepliesFirst;
+	/** The call the address names, when it names one of these. */
+	named?: { variant: string };
 	onFirst: (first: RepliesFirst) => void;
 	onOpenCall: (address: string) => void;
 }) {
@@ -150,6 +152,7 @@ export function IdeaPane(props: {
 				checks={props.checks}
 				compared={idea !== undefined}
 				asked={asked}
+				named={props.named}
 			>
 				{(lane, line) => (
 					<CallSection

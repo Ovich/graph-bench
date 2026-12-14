@@ -188,6 +188,26 @@ test("labs imported and sent for the open experiment never move what the person 
 		await page.keyboard.press("n");
 		await expect(page.getByTestId("experiment-head")).toBeVisible();
 
+		// an address that names a call shows it: its section open, in view, however many calls stand before it
+		const old = page.locator(
+			'[data-testid="idea-call"][data-variant="judge_2"]',
+		);
+		await page.evaluate(() => {
+			location.hash = encodeURIComponent(
+				'{"address":{"lab":"","experiment":"exp:1","round":{"variant":"judge_2","round":1}}}',
+			);
+		});
+		await expect(old.locator(".cs-head")).toHaveAttribute(
+			"aria-expanded",
+			"true",
+		);
+		await expect(old.locator(".cs-head")).toBeInViewport();
+		await idea.locator(".idea-title").click();
+		// the browser's own entry is written a moment after the page shows the place
+		await page.waitForFunction(() => !location.hash.includes("judge_2"));
+		await page.goBack();
+		await expect(old.locator(".cs-head")).toBeInViewport();
+
 		// a page opened now lands on the experiment, not on the last lab made
 		await imported("judge_last", "judge");
 		const second = await page.context().newPage();
