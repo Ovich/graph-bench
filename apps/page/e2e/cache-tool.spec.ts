@@ -57,7 +57,13 @@ test("research_js run twice: the first names its double write, the second's call
 			page.locator('[data-testid="cache-call"][data-outcome="double write"]'),
 		).toHaveCount(1);
 
+		// the second run joins the list; the one being read stays, until the person goes to the newest act
 		expect(gbench("run", "research_js", "--input", input).exit).toBe(0);
+		await page.waitForTimeout(3_000);
+		await expect(
+			page.locator('[data-testid="cache-call"][data-outcome="double write"]'),
+		).toHaveCount(1);
+		await page.keyboard.press("n");
 		await expect(
 			page.locator('[data-testid="cache-call"][data-outcome="read"]'),
 		).toHaveCount(4, { timeout: 15_000 });

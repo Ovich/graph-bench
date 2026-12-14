@@ -22,3 +22,8 @@ test("with one grader the figure names none", () => {
 	expect(html).not.toContain("by ");
 	expect(html).not.toContain("the marks of");
 });
+
+test("a mark nobody gave is an empty cell, never words beside the check's name", () => {
+	const html = renderToStaticMarkup(<CheckFigures check="passed" line />);
+	expect(html.replace(/<[^>]+>/g, "")).toBe("");
+});

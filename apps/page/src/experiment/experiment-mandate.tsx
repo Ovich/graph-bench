@@ -7,7 +7,7 @@ import {
 import { useRef, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
 import { useDismiss } from "../lib/dismiss";
-import { localTimeOf } from "../lib/local-time";
+import { momentWordsOf } from "../lib/local-time";
 
 const agreementOf = (words: PersonWords[]) =>
 	words.find((each) => each.on === "agreement");
@@ -93,7 +93,7 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 								<div key={words.at}>
 									“{words.words}”{" "}
 									<span className="f">
-										{localTimeOf(words.at, "minutes")}
+										{momentWordsOf(words.at)}
 										{words.asked && `, asked: ${words.asked}`}
 									</span>
 								</div>

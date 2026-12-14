@@ -279,6 +279,8 @@ export interface ExperimentIdea {
 	standing?: IdeaStanding;
 	/** The main agent's reason, or the question of an `ask`. */
 	found?: string;
+	/** When it was filed. */
+	foundAt?: string;
 	/** The next move it proposed. */
 	nextMove?: string;
 	/** The person's words on it. */
@@ -399,7 +401,7 @@ function ideaOf(
 		...(group.why ? { why: group.why } : {}),
 		at: newestFirst[0]?.at ?? "",
 		...(standing ? { standing } : { status: statusOf(detail, group) }),
-		...(shown ? { found: shown.what } : {}),
+		...(shown ? { found: shown.what, foundAt: shown.at } : {}),
 		...(shown?.nextMove ? { nextMove: shown.nextMove } : {}),
 		...(shown?.agreedWords
 			? { words: { words: shown.agreedWords, at: shown.at } }

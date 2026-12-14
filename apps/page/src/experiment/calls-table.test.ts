@@ -58,7 +58,8 @@ const lane = (counts: Record<string, [number, number]>) =>
 	({
 		lab: "l",
 		variant: "l",
-		own: [{ tokensOut: [40], tryCount: 1 }],
+		at: new Date().toISOString(),
+		own: [{ out: [40], tryCount: 1 }],
 		counts: new Map(Object.entries(counts)),
 		originalCounts: new Map(Object.entries(counts)),
 	}) as unknown as CallLane;

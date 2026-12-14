@@ -12,6 +12,7 @@ import {
 import { useWidth } from "../lib/clock";
 import { distinctTitles } from "../lib/distinct-titles";
 import { sideOf } from "../lib/side-by-side";
+import { sentCharsOf } from "./idea-parts";
 import { type CallLane, lostOf, medianOf, tokensOutOf } from "./idea-rows";
 
 /** A list of calls comes this many at a time. */
@@ -24,11 +25,13 @@ export interface CallColumns {
 	checks: { name: string; from: boolean }[];
 	tokens?: { from: boolean };
 	tries: boolean;
+	/** Characters of the widest time sent; it explains the order, so it never goes. */
+	sent: number;
 }
 
 /** One character of a figure, on average, and the space between two columns. */
 const FIGURE_CHAR = 6.5;
-const GAP = 16;
+const GAP = 14;
 const NAME_CHAR = 7.3;
 /** The name is read first: it keeps this much. */
 const NAME_MIN = 140;
@@ -73,6 +76,8 @@ export function columnsOf(
 		checks: graded.map((name) => ({ name, from: compared })),
 		...(hasTokens ? { tokens: { from: compared } } : {}),
 		tries: true,
+		sent: sentCharsOf(lanes.map((lane) => ({ at: lane.at, rounds: lane.own })))
+			.whole,
 	};
 	const sizes = () => [
 		// a check's own name heads it
@@ -87,6 +92,7 @@ export function columnsOf(
 			? [tokensOwn + (columns.tokens.from ? tokensFrom : 0)]
 			: []),
 		...(columns.tries ? [36] : []),
+		Math.max(40, columns.sent * FIGURE_CHAR + 4),
 	];
 	const nameWidth = () =>
 		width - sizes().reduce((sum, size) => sum + size + GAP, 0) - 14;
@@ -193,6 +199,16 @@ export function CallsTable(props: {
 				))}
 				{columns.tokens && <span>tokens</span>}
 				{columns.tries && <span className="r">tries</span>}
+				<span
+					className="r"
+					title={
+						asked
+							? "what was asked for first, then by when the newest round started"
+							: "by when the newest round started, the newest first"
+					}
+				>
+					sent{!asked && " ↓"}
+				</span>
 			</div>
 			{shown.map((lane, at) =>
 				props.children(lane, {

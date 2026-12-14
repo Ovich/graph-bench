@@ -1,6 +1,63 @@
 // A reply as the agent read it (call-labs#D22, #D26): the paths its `show v:<variant> --read` masked, read from each try.
 import type { LabRead, LabTry } from "@graph-bench/contracts";
 
+/** A reply in its own order: what it says, and each tool it calls with the input it gives it. */
+export interface ReplyPart {
+	/** The tool's name; absent for text. */
+	tool?: string;
+	text: string;
+}
+
+type ReplyBlock = {
+	type?: string;
+	text?: string;
+	name?: string;
+	input?: unknown;
+};
+
+export function replyPartsOf(shown: LabTry): ReplyPart[] {
+	const content = (shown.response as { content?: ReplyBlock[] } | undefined)
+		?.content;
+	if (
+		!Array.isArray(content) ||
+		!content.some((block) => block.type?.endsWith("tool_use"))
+	)
+		return [{ text: shown.reply ?? "" }];
+	return content.flatMap((block) =>
+		block.type?.endsWith("tool_use")
+			? [{ tool: block.name ?? "", text: inputWordsOf(block.input) }]
+			: block.type === "text" && block.text
+				? [{ text: block.text }]
+				: [],
+	);
+}
+
+/** An input as it reads: a name and its value on a line, a text as it is, never in quotes or with its breaks escaped. */
+function inputWordsOf(input: unknown): string {
+	if (input === null || typeof input !== "object" || Array.isArray(input))
+		return wordsOf(input);
+	return Object.entries(input)
+		.map(([name, value]) => `${name}: ${wordsOf(value)}`)
+		.join("\n");
+}
+
+function wordsOf(value: unknown): string {
+	if (typeof value === "string") return value;
+	if (
+		Array.isArray(value) &&
+		value.length > 0 &&
+		value.every((each) => typeof each === "string")
+	)
+		return value.map((each) => `\n- ${each}`).join("");
+	return JSON.stringify(value, null, 1) ?? "";
+}
+
+/** The same as one text: what is searched. */
+export const replyWordsOf = (shown: LabTry): string =>
+	replyPartsOf(shown)
+		.map(({ tool, text }) => (tool ? `${tool}\n${text}` : text))
+		.join("\n");
+
 /** The paths read of a variant, each once, in the order first read. */
 export function readPathsOf(reads: LabRead[], variant: string): string[] {
 	return [
@@ -42,7 +99,7 @@ export function asRead(shown: LabTry, paths: string[]): string {
 			// the CLI's one alias: the whole answer, whatever its blocks
 			const value =
 				path === "response.text"
-					? shown.reply
+					? replyWordsOf(shown)
 					: valueAtPath(shown.response, path);
 			const words =
 				value === undefined

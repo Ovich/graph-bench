@@ -10,10 +10,17 @@ import type {
 	LabTry,
 } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
-import { asRead, MarkedText, RoundContext, TextDiff } from "../lab";
+import {
+	asRead,
+	MarkedText,
+	type ReplyPart,
+	RoundContext,
+	replyPartsOf,
+	replyWordsOf,
+	TextDiff,
+} from "../lab";
 import { countOf, dollarsOf, tokensOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
-import { localTimeOf } from "../lib/local-time";
 import { useReadJson } from "../lib/use-read-json";
 import { type CallColumns, CallsTable, LostOf } from "./calls-table";
 import { useChanges, type VariantChange } from "./changes";
@@ -21,12 +28,15 @@ import { PROPOSAL_WORDS } from "./experiment-words";
 import {
 	AnsweredAsks,
 	JudgedMark,
+	Moment,
+	SentAt,
 	StandingChip,
 	sentenceOf,
 } from "./idea-parts";
 import {
 	areOneWord,
 	type CallLane,
+	hasReply,
 	type IdeaRow,
 	lengthsAgainstOriginal,
 	lostOf,
@@ -255,10 +265,13 @@ function Decision(props: { idea: ExperimentIdea }) {
 				{idea.found && sentenceOf(idea.found)}
 				{idea.nextMove && ` Then: ${sentenceOf(idea.nextMove)}`}
 				<JudgedMark idea={idea} />
+				{idea.foundAt && !idea.words && (
+					<Moment at={idea.foundAt} what="the agent's verdict," />
+				)}
 			</p>
 			{idea.words && (
 				<p>
-					You, {localTimeOf(idea.words.at, "minutes")}: “{idea.words.words}”
+					You, <Moment at={idea.words.at} what="said" />: “{idea.words.words}”
 				</p>
 			)}
 			{waits && <p>{waits}</p>}
@@ -318,6 +331,8 @@ function CallSection(props: {
 	const median = medianOf(tokensOutOf(lane.own));
 	const from = medianOf(tokensOutOf(lane.original));
 	const { address } = lane;
+	// the original context has no reply here: the idea's stand alone, beside nothing to hold them against
+	const alone = idea !== undefined && !hasReply(lane.original);
 	// the one place a lab is read: an open call's, and again only when its own rounds changed
 	const reading = useReadJson<LabDetail>(
 		open ? `/api/labs/${encodeURIComponent(lane.lab)}` : undefined,
@@ -392,6 +407,7 @@ function CallSection(props: {
 							.reduce((sum, round) => sum + round.tryCount, 0)}
 					</span>
 				)}
+				<SentAt at={lane.at} rounds={lane.own} />
 			</button>
 			{open && (
 				<div className="cs-body">
@@ -403,12 +419,24 @@ function CallSection(props: {
 					)}
 					{lane.verdict?.standing && lane.verdict.standing !== "baseline" && (
 						<p className="f" data-testid="original-verdict">
-							<StandingChip idea={lane.verdict} /> {lane.verdict.found}
+							<StandingChip idea={lane.verdict} /> {lane.verdict.found}{" "}
+							{lane.verdict.foundAt && (
+								<Moment at={lane.verdict.foundAt} what="the agent's verdict," />
+							)}
 						</p>
 					)}
 					{props.change && <Change change={props.change} />}
+					{alone && (
+						<NoOriginal
+							rounds={lane.original}
+							tries={lab && triesOf(lab, lane.original)}
+						/>
+					)}
 					{words ? (
-						<Tally lane={lane} compared={idea !== undefined} />
+						<Tally
+							own={idea && lane.own}
+							original={alone ? undefined : lane.original}
+						/>
 					) : !lab ? (
 						<p className="f">
 							{reading && "problem" in reading
@@ -416,7 +444,7 @@ function CallSection(props: {
 								: "reading the lab…"}
 						</p>
 					) : (
-						<div className={idea ? "sides" : "sides one"}>
+						<div className={idea && !alone ? "sides" : "sides one"}>
 							<Replies
 								title={idea ? "This idea" : undefined}
 								tries={triesOf(lab, lane.own)}
@@ -424,7 +452,7 @@ function CallSection(props: {
 								find={props.find}
 								reads={props.reads}
 							/>
-							{idea && (
+							{idea && !alone && (
 								<Replies
 									title="Original context"
 									tries={triesOf(lab, lane.original)}
@@ -470,10 +498,34 @@ function CallSection(props: {
 	);
 }
 
-/** One-word replies: each answer, how often it came here and from the original context, both columns on one scale. */
-function Tally(props: { lane: CallLane; compared: boolean }) {
-	const own = new Map(tallyOf(props.lane.own));
-	const original = new Map(tallyOf(props.lane.original));
+/** In the place of the original context's replies on a call where it has none. */
+function NoOriginal(props: {
+	rounds: ExperimentRound[];
+	/** Absent until its lab is read. */
+	tries?: LabTry[];
+}) {
+	const { rounds, tries } = props;
+	const lost = lostOf(rounds);
+	const why = tries?.findLast((each) => each.error)?.error;
+	return (
+		<p className="no-original" data-testid="no-original">
+			<b>Original context</b>{" "}
+			{rounds.some((round) => round.sending)
+				? "sending…"
+				: lost > 0
+					? `no reply${lost > 1 ? ` in ${lost} tries` : ""}${why ? `: ${why}` : ""}`
+					: "not sent on this call"}
+		</p>
+	);
+}
+
+/** One-word replies: each answer, how often it came from the idea and from the original context, both columns on one scale. */
+function Tally(props: {
+	own?: ExperimentRound[];
+	original?: ExperimentRound[];
+}) {
+	const own = new Map(tallyOf(props.own ?? []));
+	const original = new Map(tallyOf(props.original ?? []));
 	const words = [...new Set([...own.keys(), ...original.keys()])];
 	const most = Math.max(1, ...own.values(), ...original.values());
 	const bar = (n: number, className: string) => (
@@ -489,16 +541,16 @@ function Tally(props: { lane: CallLane; compared: boolean }) {
 			<thead>
 				<tr>
 					<th>reply</th>
-					{props.compared && <th>this idea</th>}
-					<th>original context</th>
+					{props.own && <th>this idea</th>}
+					{props.original && <th>original context</th>}
 				</tr>
 			</thead>
 			<tbody>
 				{words.map((word) => (
 					<tr key={word}>
 						<td className="mono">{word}</td>
-						{props.compared && <td>{bar(own.get(word) ?? 0, "own")}</td>}
-						<td>{bar(original.get(word) ?? 0, "from")}</td>
+						{props.own && <td>{bar(own.get(word) ?? 0, "own")}</td>}
+						{props.original && <td>{bar(original.get(word) ?? 0, "from")}</td>}
 					</tr>
 				))}
 			</tbody>
@@ -536,7 +588,9 @@ function Replies(props: {
 	// the replies there as the call was opened stay drawn as newer ones come
 	const [oldest] = useState(ordered[REPLIES_FIRST - 1]?.n);
 	const held = props.find.trim()
-		? ordered.filter((each) => foundIn(each.reply ?? "", props.find).length > 0)
+		? ordered.filter(
+				(each) => foundIn(replyWordsOf(each), props.find).length > 0,
+			)
 		: ordered;
 	const shown = whole
 		? held
@@ -598,12 +652,12 @@ function Reply(props: {
 	);
 	const [chosen, setChosen] = useState<boolean>();
 	const open = chosen ?? props.wanted;
-	const text =
+	const parts: ReplyPart[] =
 		each.status === "failed"
-			? (each.error ?? "failed")
+			? [{ text: each.error ?? "failed" }]
 			: props.reads.length > 0 && each.status === "answered"
-				? asRead(each, props.reads)
-				: (each.reply ?? "");
+				? [{ text: asRead(each, props.reads) }]
+				: replyPartsOf(each);
 	return (
 		<article
 			className={`reply st-${each.status}${open ? " open" : ""}`}
@@ -627,6 +681,7 @@ function Reply(props: {
 				{each.tookMs !== undefined && (
 					<span className="rp-took">{clockWords(each.tookMs)}</span>
 				)}
+				{each.sentAt && <Moment at={each.sentAt} what="sent" />}
 				{each.cost !== null && (
 					<span className="rp-cost">{dollarsOf(each.cost)}</span>
 				)}
@@ -649,11 +704,21 @@ function Reply(props: {
 				)}
 			</button>
 			<pre>
-				<MarkedText
-					text={text}
-					found={foundIn(text, props.find)}
-					length={props.find.trim().length}
-				/>
+				{parts.map(({ tool, text }, at) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: a reply's blocks keep their order.
+					<span className="rp-part" key={at}>
+						{tool && (
+							<span className="rp-tool">
+								tool <b>{tool}</b>
+							</span>
+						)}
+						<MarkedText
+							text={text}
+							found={foundIn(text, props.find)}
+							length={props.find.trim().length}
+						/>
+					</span>
+				))}
 			</pre>
 		</article>
 	);
@@ -682,9 +747,13 @@ function Peers(props: { experiment: ExperimentDetail; idea: ExperimentIdea }) {
 				return (
 					<p key={peer.name}>
 						<b>{peer.name}</b>{" "}
-						{found.map((verdict) => verdict.what).join(" · ") || (
-							<span className="f">has not read it</span>
-						)}
+						{found.map((verdict) => (
+							<span key={verdict.at} className="peer-found">
+								{verdict.what}{" "}
+								<Moment at={verdict.at} what={`${peer.name}'s verdict,`} />
+							</span>
+						))}
+						{found.length === 0 && <span className="f">has not read it</span>}
 					</p>
 				);
 			})}

@@ -30,8 +30,12 @@ export interface CallLane {
 	name: string;
 	own: ExperimentRound[];
 	original: ExperimentRound[];
+	/** When its newest round started: what the calls are ordered by. */
+	at: string;
 	/** By how many tokens what was sent differs from the recorded call, when something is missing from it. */
 	differsBy?: number;
+	/** Both it and the original context have a reply here: with only one there is nothing to compare. */
+	compared: boolean;
 	counts: Map<string, Count>;
 	originalCounts: Map<string, Count>;
 	/** The verdict on this call's original, on the original's own row. */
@@ -52,15 +56,26 @@ export interface IdeaRow {
 	rounds: ExperimentRound[];
 	/** Its tries that got no reply. */
 	lost: number;
+	/** Of the calls where both have a reply; of all its own when the original context has none on any. */
 	counts: Map<string, Count>;
 	originalCounts: Map<string, Count>;
+	/** Calls its counts leave out: the original context, or the idea, has no reply there. */
+	leftOut: number;
 	tryCount: number;
 	cost: number;
-	/** When its newest try was sent. */
+	/** When its newest round started: what the ideas are ordered by, after what waits for the person and what was kept. */
 	at: string;
 }
 
 const isTry = (round: { kind: string }) => round.kind === "try";
+
+/** Some try of these rounds got its reply. */
+export const hasReply = (rounds: ExperimentRound[]): boolean =>
+	rounds.some(
+		(round) =>
+			isTry(round) &&
+			round.tryCount > (round.failed ?? 0) + (round.sending ?? 0),
+	);
 
 /** The tries of some rounds, whole, from their lab. */
 export function triesOf(lab: LabDetail, rounds: ExperimentRound[]): LabTry[] {
@@ -218,11 +233,11 @@ export interface ExperimentRows {
 	lastAt?: string;
 }
 
-/** When the newest round of a call's tries started: a reply that comes in moves nothing. */
-const startedAt = (lane: CallLane): string =>
-	lane.own.reduce((at, round) => (round.at > at ? round.at : at), "");
+/** When the newest of these rounds started: a reply that comes in moves nothing. */
+const startedAt = (rounds: ExperimentRound[]): string =>
+	rounds.reduce((at, round) => (round.at > at ? round.at : at), "");
 const newestFirst = (a: CallLane, b: CallLane): number =>
-	startedAt(b).localeCompare(startedAt(a));
+	b.at.localeCompare(a.at);
 
 const RANK: Record<string, number> = {
 	"your call": 0,
@@ -261,6 +276,7 @@ export function experimentRowsOf(
 		const match = rounds.find(
 			(round) => round.match?.verdict === "differs",
 		)?.match;
+		const compared = hasReply(rounds) && hasReply(original);
 		return {
 			lab,
 			variant,
@@ -268,9 +284,11 @@ export function experimentRowsOf(
 			name: call?.n ? `${call.node} ${String(call.n).padStart(4, "0")}` : lab,
 			own: rounds,
 			original,
+			at: startedAt(rounds),
 			...(match?.verdict === "differs" ? { differsBy: match.byTokens } : {}),
+			compared,
 			counts: countsOf(rounds),
-			originalCounts: countsOf(original, shownByOf(rounds)),
+			originalCounts: countsOf(compared ? original : [], shownByOf(rounds)),
 			verdict: originals.find((each) => each.cases[0]?.variant === variant),
 		};
 	};
@@ -288,25 +306,32 @@ export function experimentRowsOf(
 		lanes: CallLane[],
 		rounds: ExperimentRound[],
 		idea?: ExperimentIdea,
-	): IdeaRow => ({
-		key,
-		title: idea ? titleOf(idea) : "Original context",
-		variants: lanes.map((lane) => lane.variant),
-		idea,
-		lanes,
-		rounds,
-		lost: lostOf(rounds),
-		counts: countsOf(rounds),
-		originalCounts: countsOf(
-			lanes.flatMap((lane) => originalRounds.get(lane.lab) ?? []),
-			shownByOf(rounds),
-		),
-		tryCount: rounds
-			.filter(isTry)
-			.reduce((sum, round) => sum + round.tryCount, 0),
-		cost: rounds.reduce((sum, round) => sum + (round.cost ?? 0), 0),
-		at: rounds.reduce((at, round) => (round.at > at ? round.at : at), ""),
-	});
+	): IdeaRow => {
+		const compared = lanes.filter((lane) => lane.compared);
+		const counted = compared.length
+			? compared.flatMap((lane) => lane.own)
+			: rounds;
+		return {
+			key,
+			title: idea ? titleOf(idea) : "Original context",
+			variants: lanes.map((lane) => lane.variant),
+			idea,
+			lanes,
+			rounds,
+			lost: lostOf(rounds),
+			counts: countsOf(counted),
+			originalCounts: countsOf(
+				compared.flatMap((lane) => lane.original),
+				shownByOf(counted),
+			),
+			leftOut: compared.length ? lanes.length - compared.length : 0,
+			tryCount: rounds
+				.filter(isTry)
+				.reduce((sum, round) => sum + round.tryCount, 0),
+			cost: rounds.reduce((sum, round) => sum + (round.cost ?? 0), 0),
+			at: startedAt(rounds),
+		};
+	};
 	const ideas = ideasOf(experiment)
 		.map((idea) =>
 			rowOf(

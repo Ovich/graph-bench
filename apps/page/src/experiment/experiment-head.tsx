@@ -7,7 +7,7 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { useDismiss } from "../lib/dismiss";
-import { localTimeOf } from "../lib/local-time";
+import { momentWordsOf } from "../lib/local-time";
 import { ExperimentMandate } from "./experiment-mandate";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
 import { stateLookOf, stateWordsOf } from "./experiment-words";
@@ -15,7 +15,7 @@ import { stateLookOf, stateWordsOf } from "./experiment-words";
 /** What tells two experiments apart in the picker: its time, rounds and kept, its state (experience-fixes#D16, v2-X7). */
 function pickerDetailsOf(experiment: ExperimentSummary): string {
 	return [
-		localTimeOf(experiment.opened, "minutes"),
+		momentWordsOf(experiment.opened),
 		countOf(experiment.roundCount, "round"),
 		`${experiment.keptCount} kept`,
 		stateWordsOf(experiment.state),
@@ -180,8 +180,8 @@ export function ExperimentHead(props: {
 			{(experiment.ended ?? props.lastAt) && (
 				<span className="xlast" title={props.unread}>
 					{experiment.ended
-						? `at ${localTimeOf(experiment.ended, "minutes")}`
-						: `last sent ${localTimeOf(props.lastAt as string, "minutes")}`}
+						? `at ${momentWordsOf(experiment.ended)}`
+						: `last sent ${momentWordsOf(props.lastAt as string)}`}
 				</span>
 			)}
 			<ExperimentMandate experiment={experiment} />

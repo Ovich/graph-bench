@@ -12,3 +12,32 @@ export function localTimeOf(
 			: { hour12: false, hour: "2-digit", minute: "2-digit" },
 	);
 }
+
+/** A moment in a list or beside words: the time today, the day before it on another day. */
+export function momentOf(
+	iso: string,
+	now = new Date(),
+): { day?: string; time: string } {
+	const at = new Date(iso);
+	const time = localTimeOf(iso, "minutes");
+	return at.toDateString() === now.toDateString()
+		? { time }
+		: {
+				day: at.toLocaleDateString([], { day: "numeric", month: "short" }),
+				time,
+			};
+}
+
+/** The same as words: `14:47`, or `13 Dec 14:47`. */
+export function momentWordsOf(iso: string): string {
+	const { day, time } = momentOf(iso);
+	return day ? `${day} ${time}` : time;
+}
+
+/** The whole date and time, for a title. */
+export const wholeMomentOf = (iso: string): string =>
+	new Date(iso).toLocaleString([], {
+		dateStyle: "full",
+		timeStyle: "medium",
+		hour12: false,
+	});
