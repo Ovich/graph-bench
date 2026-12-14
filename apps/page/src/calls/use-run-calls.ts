@@ -2,6 +2,7 @@
 import type { CallDetail, CallRow } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { readJson } from "../lib/read-json";
+import { useReadJson } from "../lib/use-read-json";
 import { OPENED_CALL_RETRY_MS } from "./consts";
 
 /** The opened call as the page has it: the one asked for, read, failed, or still being read; never another call's (V4-2). */
@@ -32,8 +33,10 @@ export function useRunCalls(
 	callNumber: string | undefined,
 	liveSeq: number,
 ): RunCalls {
-	const [read, setRead] = useState<{ key: string; rows: CallRow[] }>();
-	const rowsKey = graphId && runName ? `${graphId}/${runName}` : undefined;
+	const read = useReadJson<CallRow[]>(
+		graphId && runName ? callsPathOf(graphId, runName) : undefined,
+		liveSeq,
+	);
 	const [opened, setOpened] = useState<
 		{ key: string; call: OpenedCall } | undefined
 	>(undefined);
@@ -42,19 +45,6 @@ export function useRunCalls(
 		graphId && runName && callNumber
 			? `${graphId}/${runName}/${callNumber}`
 			: undefined;
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the list again (see-graph#D25).
-	useEffect(() => {
-		if (!graphId || !runName || !rowsKey) return;
-		let current = true;
-		readJson<CallRow[]>(callsPathOf(graphId, runName)).then((reading) => {
-			if (current && "value" in reading)
-				setRead({ key: rowsKey, rows: reading.value });
-		});
-		return () => {
-			current = false;
-		};
-	}, [graphId, runName, liveSeq]);
 
 	// The opened call, read for its own key: an answer for another key is dropped; a failed read is said and tried again (V4-2).
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq and each retry read the call again.
@@ -86,8 +76,8 @@ export function useRunCalls(
 		};
 	}, [openedKey, liveSeq, retry]);
 
-	const rowsRead = rowsKey !== undefined && read?.key === rowsKey;
-	const rows = rowsRead && read ? read.rows : [];
+	const rowsRead = read !== undefined && "value" in read;
+	const rows = rowsRead ? read.value : [];
 	if (!openedKey) return { rows, rowsRead };
 	return {
 		rows,
