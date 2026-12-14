@@ -324,11 +324,7 @@ export function briefOf(
 			"gbench show '@exp'",
 		]);
 	const experiment = experimentOfVariant(context, name);
-	const children = context.records.labs
-		.list()
-		.flatMap((lab) => context.records.variants.ofLab(lab.name))
-		.filter((each) => each.parent === name)
-		.map((each) => each.name);
+	const children = context.records.variants.childrenOf(name);
 	const paths = experiment?.mandate.read ?? ["response.content[0].text"];
 	const verdicts = currentVerdicts(verdictsCovering(context, name));
 	const visible = visibleVerdicts(

@@ -192,19 +192,12 @@ export function fillHint(files: WrittenBody["files"]): string | undefined {
 		: undefined;
 }
 
-function takenNames(context: LabContext): string[] {
-	return [
-		...context.records.labs.list().map((lab) => lab.name),
-		...context.records.labs
-			.list()
-			.flatMap((lab) =>
-				context.records.variants.ofLab(lab.name).map((each) => each.name),
-			),
-	];
-}
-
 function nameRefusal(context: LabContext, name: string): string | undefined {
-	return labNameRefusal(name, graphIdsOf(context), takenNames(context));
+	return labNameRefusal(
+		name,
+		graphIdsOf(context),
+		context.records.variants.takenNames(),
+	);
 }
 
 const graphIdsOf = (context: LabContext): string[] =>
@@ -490,14 +483,14 @@ export function openedLab(
 			existing,
 			request.body,
 			file,
-			takenNames(context),
+			context.records.variants.takenNames(),
 		);
 	const refusal = nameRefusal(context, name);
 	if (refusal) {
 		const accepted = acceptedLabNameNear(
 			name,
 			graphIdsOf(context),
-			takenNames(context),
+			context.records.variants.takenNames(),
 		);
 		return refused(context, "lab", refusal, [
 			typeof flags.new === "string"

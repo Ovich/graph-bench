@@ -35,7 +35,7 @@ import {
 	recordingReadsOf,
 	recordingWritesOf,
 } from "./recordings-records";
-import { RECORDS_TABLES } from "./records-schema";
+import { RECORDS_INDEXES, RECORDS_TABLES } from "./records-schema";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 import { summaryAt } from "./summary-at";
 
@@ -823,9 +823,7 @@ function open(folder: string, options: RecordsOptions) {
 		database.run("ALTER TABLE runs ADD COLUMN case_name TEXT");
 	if (!runColumns.some((column) => column.name === "config"))
 		database.run("ALTER TABLE runs ADD COLUMN config TEXT");
-	database.run(
-		"CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at)",
-	);
+	database.run(RECORDS_INDEXES);
 	// A variant's sent request, kept as a frame over blocks (recording-storage#1241): the column added in place.
 	const variantColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(variants)")

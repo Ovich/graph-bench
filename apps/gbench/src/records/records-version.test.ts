@@ -106,6 +106,7 @@ test("v3 records are upgraded in place: old tries cleared, the question's spend 
 	const v3 = new Database(path);
 	for (const table of ["experiments", "experiment_events", "verdicts"])
 		v3.run(`DROP TABLE ${table}`);
+	v3.run("DROP INDEX tries_by_experiment");
 	v3.run("ALTER TABLE tries DROP COLUMN experiment");
 	v3.run("ALTER TABLE activity DROP COLUMN experiment");
 	v3.run("UPDATE schema_version SET version = 3");

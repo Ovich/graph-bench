@@ -213,6 +213,23 @@ export function labReadsOf(database: Database) {
 					.get(name);
 				return row ? variantOf(row) : undefined;
 			},
+			/** Every name a lab or a variant holds: a new one must be none of them. */
+			takenNames: (): string[] =>
+				database
+					.query<{ name: string }, []>(
+						"SELECT name FROM labs UNION SELECT name FROM variants",
+					)
+					.all()
+					.map((row) => row.name),
+			/** The variants made from one, in any lab, the newest lab's first. */
+			childrenOf: (parent: string): string[] =>
+				database
+					.query<{ name: string }, [string]>(
+						`SELECT v.name FROM variants v JOIN labs l ON l.name = v.lab WHERE v.parent = ?
+						ORDER BY l.created DESC, l.rowid DESC, v.created, v.rowid`,
+					)
+					.all(parent)
+					.map((row) => row.name),
 			/** Oldest first. */
 			ofLab: (lab: string): VariantRecord[] =>
 				database
@@ -223,6 +240,13 @@ export function labReadsOf(database: Database) {
 					.map(variantOf),
 		},
 		tries: {
+			/** Every try there is, an ask aside, by its variant and number alone. */
+			names: (): { variant: string; n: number }[] =>
+				database
+					.query<{ variant: string; n: number }, []>(
+						"SELECT variant, n FROM tries WHERE kind = 'try'",
+					)
+					.all(),
 			/** Round by round, try by try. */
 			ofVariant: (variant: string): TryRecord[] =>
 				database

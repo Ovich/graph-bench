@@ -83,6 +83,11 @@ const gradeOf = (row: StoredGrade): GradeRecord => ({
 const FILTERED = `SELECT * FROM grades WHERE (?1 IS NULL OR graph_id = ?1) AND (?2 IS NULL OR run_name = ?2)
 	AND (?3 IS NULL OR variant = ?3) AND (?4 IS NULL OR by = ?4) AND (?5 IS NULL OR at >= ?5) AND (?6 IS NULL OR at <= ?6)
 	ORDER BY id`;
+/** The same for one variant, its condition plain: SQLite uses no index for `?3 IS NULL OR …`. */
+const OF_VARIANT = FILTERED.replace(
+	"(?3 IS NULL OR variant = ?3)",
+	"variant = ?3",
+);
 
 const markKey = (row: StoredGrade): string =>
 	[
@@ -139,7 +144,9 @@ export function gradesOf(database: Database, now: () => string) {
 		},
 		list(filter: GradeFilter): GradeRecord[] {
 			const rows = database
-				.query<StoredGrade, (string | null)[]>(FILTERED)
+				.query<StoredGrade, (string | null)[]>(
+					filter.variant === undefined ? FILTERED : OF_VARIANT,
+				)
 				.all(
 					filter.graphId ?? null,
 					filter.run ?? null,

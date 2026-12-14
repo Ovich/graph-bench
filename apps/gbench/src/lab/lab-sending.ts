@@ -282,15 +282,6 @@ function newVariant(
 	};
 }
 
-function variantNames(context: LabContext): string[] {
-	return context.records.labs
-		.list()
-		.flatMap((each) => [
-			each.name,
-			...context.records.variants.ofLab(each.name).map((v) => v.name),
-		]);
-}
-
 /** The body changes `--without` makes, or why it is refused (exp-reading#1249). */
 export function dropsOf(
 	parent: WrittenBody,
@@ -412,7 +403,7 @@ function plannedVariants(
 	if (typeof drops === "string") return drops;
 	const changed =
 		fileChangesOf(parent.files, files).length > 0 || drops.length > 0;
-	const taken = variantNames(context);
+	const taken = context.records.variants.takenNames();
 	const sourceParent =
 		lab.source.from === "variant" ? lab.source.variant : undefined;
 	const make = (name: string, parentName: string | undefined) =>

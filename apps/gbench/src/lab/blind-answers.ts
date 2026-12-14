@@ -22,12 +22,11 @@ export function tryOfNeutralId(
 	typed: string,
 ): { variant: string; n: number } | "missing" | undefined {
 	if (!NEUTRAL_ID.test(typed)) return undefined;
-	for (const lab of context.records.labs.list())
-		for (const { name } of context.records.variants.ofLab(lab.name))
-			for (const { n, kind } of context.records.tries.ofVariant(name))
-				if (kind === "try" && neutralIdOf(name, n) === typed)
-					return { variant: name, n };
-	return "missing";
+	return (
+		context.records.tries
+			.names()
+			.find(({ variant, n }) => neutralIdOf(variant, n) === typed) ?? "missing"
+	);
 }
 
 type ReplyBlock = { type?: string; name?: unknown; input?: unknown };
