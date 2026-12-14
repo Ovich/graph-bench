@@ -38,23 +38,6 @@
 	max-height: 520px;
 	overflow: auto;
 }
-.jv.whole .jv-tree {
-	max-height: none;
-	overflow: visible;
-}
-/* a long text under its key, at the whole width */
-.jv.whole .jv-leaf:has(> .jv-str.long) {
-	flex-wrap: wrap;
-	row-gap: 0;
-}
-.jv.whole .jv-str.long {
-	order: 1;
-	flex: 1 1 100%;
-}
-.jv mark {
-	background: var(--wait-bg);
-	color: inherit;
-}
 .jv-long[open] {
 	display: block;
 	max-height: 240px;
@@ -261,4 +244,31 @@ details[open] > summary .jv-brief {
 .jv-bar input {
 	flex: 0 1 200px;
 	min-width: 90px;
+}
+.jv.whole .jv-tree {
+	max-height: none;
+	overflow: visible;
+}
+/* read for what it says: the values apart from their keys, by type */
+.jv.whole .jv-key {
+	color: var(--mute);
+}
+.jv.whole .jv-str {
+	color: var(--ok);
+}
+.jv.whole .jv-prim:not(.null) {
+	color: var(--wait);
+}
+/* a long text under its key, at the whole width */
+.jv.whole .jv-leaf:has(> .jv-str.long) {
+	flex-wrap: wrap;
+	row-gap: 0;
+}
+.jv.whole .jv-str.long {
+	order: 1;
+	flex: 1 1 100%;
+}
+.jv mark {
+	background: var(--wait-bg);
+	color: inherit;
 }

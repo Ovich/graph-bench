@@ -15,6 +15,10 @@ test("whole, a long text is all there once and every container is open", () => {
 	expect(html.split("The end.")).toHaveLength(2);
 	expect(html).not.toContain("show all");
 	expect(html).not.toMatch(/<details(?![^>]* open)/);
+	// what it says and no more: no type, no length, no line for the outermost braces, a count on those inside
+	expect(html).not.toMatch(/string|object|jv-brief/);
+	expect(html.match(/<details/g)).toHaveLength(4);
+	expect(html).toContain("[1]");
 	// as everywhere else it stays folded
 	expect(htmlOf({})).toContain("show all");
 });

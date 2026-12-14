@@ -18,7 +18,7 @@ export interface Folds {
 	onToggle?: (path: string, open: boolean) => void;
 	/** Paths that changed: marked, and shown without a press. */
 	marks?: ReadonlyMap<string, "added" | "changed">;
-	/** A long text is read whole, never folded. */
+	/** Read for what it says: a long text whole, no type or length beside a value, no line for the outermost braces. */
 	whole?: boolean;
 	/** Words marked in the keys and the values. */
 	find?: string;
@@ -166,6 +166,26 @@ export function ValueNode(props: {
 			type === "object" ? entries.filter(([, v]) => isEmpty(v)) : [];
 		const full =
 			type === "object" ? entries.filter(([, v]) => !isEmpty(v)) : entries;
+		const kids = (
+			<>
+				{full.map(([key, item]) => (
+					<ValueNode
+						key={key}
+						name={key}
+						value={item}
+						path={childPath(path, key)}
+						depth={depth + 1}
+					/>
+				))}
+				{empty.length > 0 && (
+					<div className="jv-empty">
+						{empty.length} empty:{" "}
+						{empty.map(([key, v]) => `${key} ${emptyText(v)}`).join(", ")}
+					</div>
+				)}
+			</>
+		);
+		if (folds.whole && name === null) return kids;
 		const open = folds.openPaths
 			? folds.openPaths.has(path)
 			: depth < folds.openDepth || holdsMark(folds.marks, path);
@@ -181,30 +201,22 @@ export function ValueNode(props: {
 			>
 				<summary className={`jv-row${markOf(folds.marks, path)}`}>
 					<KeyLabel name={name} value={value} />
-					<span className="jv-type">
-						{type}
-						{sizeOf(value)}
-					</span>{" "}
-					<span className="jv-brief">{briefOf(value)}</span>
+					{folds.whole ? (
+						<span className="jv-type">
+							{type === "array" ? `[${entries.length}]` : `{${entries.length}}`}
+						</span>
+					) : (
+						<>
+							<span className="jv-type">
+								{type}
+								{sizeOf(value)}
+							</span>{" "}
+							<span className="jv-brief">{briefOf(value)}</span>
+						</>
+					)}
 					<CopyActions value={value} path={path} />
 				</summary>
-				<div className="jv-kids">
-					{full.map(([key, item]) => (
-						<ValueNode
-							key={key}
-							name={key}
-							value={item}
-							path={childPath(path, key)}
-							depth={depth + 1}
-						/>
-					))}
-					{empty.length > 0 && (
-						<div className="jv-empty">
-							{empty.length} empty:{" "}
-							{empty.map(([key, v]) => `${key} ${emptyText(v)}`).join(", ")}
-						</div>
-					)}
-				</div>
+				<div className="jv-kids">{kids}</div>
 			</details>
 		);
 	}
@@ -214,10 +226,14 @@ export function ValueNode(props: {
 			data-path={path}
 		>
 			<KeyLabel name={name} value={value} />
-			<span className="jv-type">
-				{type}
-				{type === "string" ? sizeOf(value) : ""}
-			</span>{" "}
+			{!folds.whole && (
+				<>
+					<span className="jv-type">
+						{type}
+						{type === "string" ? sizeOf(value) : ""}
+					</span>{" "}
+				</>
+			)}
 			{type === "string" ? (
 				<StringValue text={value as string} path={path} depth={depth} />
 			) : (
@@ -242,7 +258,7 @@ function StringValue(props: { text: string; path: string; depth: number }) {
 		return (
 			<span className="jv-found">
 				{found.prefix && <span className="jv-str">"{found.prefix}"</span>}
-				<span className="jv-tag">json in text</span>
+				{!whole && <span className="jv-tag">json in text</span>}
 				<ValueNode
 					name={null}
 					value={found.value}
