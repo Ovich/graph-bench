@@ -424,6 +424,12 @@ export function labWritesOf(database: Database, now: () => string) {
 					],
 				);
 			},
+			/** The tries an ended instance left unanswered: failed, so nothing waits for them. */
+			cutSending: (): void => {
+				database.run(
+					"UPDATE tries SET status = 'failed', error = 'cut: the bench stopped before its answer' WHERE status = 'sending'",
+				);
+			},
 			update: (ref: TryRef, change: TryChange) => {
 				const update = changeOf(change, tryColumns, tryJsonFields);
 				if (update)

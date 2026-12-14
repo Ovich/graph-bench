@@ -253,6 +253,8 @@ export async function sentTagged(
 		}
 		queued = false;
 	})();
+	// the labs still queued when the verb answers
+	context.holdFor?.(all);
 	await Promise.race([all, boundOf(context)]);
 	const rows = planned.map(({ lab, plan }): Row => {
 		const sent = launched.get(lab.name);
