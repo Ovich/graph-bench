@@ -1,16 +1,16 @@
 // What the Experiments page draws, derived from what the instance serves: each idea with its tries and, on the same
-// recorded calls, the original context's; the counts per check; the original context as a row of its own. Nothing is
-// judged here: shares, medians and counts.
+// recorded calls, the original context's; the counts per check; the original context as a row of its own. All of it from
+// the experiment's one answer: no lab is read for a row. Nothing is judged here: shares, medians and counts.
 import {
 	type ExperimentDetail,
 	type ExperimentIdea,
 	type ExperimentRound,
+	figuresOfTries,
 	ideasOf,
 	type LabDetail,
 	type LabTry,
 	originalsOf,
 } from "@graph-bench/contracts";
-import { readPathsOf } from "../lab";
 import type { VariantChange } from "./changes";
 import { ideaTitleOf } from "./idea-parts";
 
@@ -28,12 +28,8 @@ export interface CallLane {
 	/** `<graph>/<run>/<0164>`, absent for a lab written by hand. */
 	address?: string;
 	name: string;
-	own: LabTry[];
-	original: LabTry[];
-	/** What the agent asked its replies, and their answers. */
-	asks: LabTry[];
-	/** The paths the agent read of its replies, when it read a part of them. */
-	reads: string[];
+	own: ExperimentRound[];
+	original: ExperimentRound[];
 	/** By how many tokens what was sent differs from the recorded call, when something is missing from it. */
 	differsBy?: number;
 	counts: Map<string, Count>;
@@ -53,8 +49,9 @@ export interface IdeaRow {
 	/** On the original context's row: the verdict of the original that speaks, a waiting one first. */
 	verdict?: ExperimentIdea;
 	lanes: CallLane[];
-	tries: LabTry[];
-	original: LabTry[];
+	rounds: ExperimentRound[];
+	/** Its tries that got no reply. */
+	lost: number;
 	counts: Map<string, Count>;
 	originalCounts: Map<string, Count>;
 	tryCount: number;
@@ -65,11 +62,12 @@ export interface IdeaRow {
 
 const isTry = (round: { kind: string }) => round.kind === "try";
 
-function triesOf(lab: LabDetail | undefined, rounds: ExperimentRound[]) {
+/** The tries of some rounds, whole, from their lab. */
+export function triesOf(lab: LabDetail, rounds: ExperimentRound[]): LabTry[] {
 	const under = new Set(
 		rounds.filter(isTry).map((round) => `${round.variant}#${round.round}`),
 	);
-	return (lab?.rounds ?? [])
+	return lab.rounds
 		.filter(
 			(round) => isTry(round) && under.has(`${round.variant}#${round.round}`),
 		)
@@ -184,6 +182,14 @@ export function experimentOfLab(lab: LabDetail): ExperimentDetail {
 						kind: round.kind,
 						at: round.at,
 						tryCount: round.tries.length,
+						...figuresOfTries(
+							round.kind === "ask"
+								? []
+								: round.tries.map((each) => ({
+										...each,
+										output: each.usage?.output,
+									})),
+						),
 						cost: round.cost,
 						dot: round.variant === lab.name ? "baseline" : "open",
 						peers: [],
@@ -195,6 +201,7 @@ export function experimentOfLab(lab: LabDetail): ExperimentDetail {
 		verdicts: [],
 		events: [],
 		personWords: [],
+		reads: lab.reads,
 	};
 }
 
@@ -228,7 +235,6 @@ const speakingOriginal = (originals: ExperimentIdea[]) =>
 
 export function experimentRowsOf(
 	experiment: ExperimentDetail,
-	labs: Map<string, LabDetail>,
 	changes: Map<string, VariantChange>,
 ): ExperimentRows {
 	const callOf = new Map(experiment.calls.map((call) => [call.lab, call]));
@@ -254,12 +260,8 @@ export function experimentRowsOf(
 			variant,
 			address: call?.call,
 			name: call?.n ? `${call.node} ${String(call.n).padStart(4, "0")}` : lab,
-			own: triesOf(labs.get(lab), rounds),
-			original: triesOf(labs.get(lab), original),
-			asks: (labs.get(lab)?.rounds ?? [])
-				.filter((round) => round.kind === "ask" && round.variant === variant)
-				.flatMap((round) => round.tries),
-			reads: readPathsOf(labs.get(lab)?.reads ?? [], variant),
+			own: rounds,
+			original,
 			...(match?.verdict === "differs" ? { differsBy: match.byTokens } : {}),
 			counts: countsOf(rounds),
 			originalCounts: countsOf(original, shownByOf(rounds)),
@@ -286,8 +288,8 @@ export function experimentRowsOf(
 		variants: lanes.map((lane) => lane.variant),
 		idea,
 		lanes,
-		tries: lanes.flatMap((lane) => lane.own),
-		original: lanes.flatMap((lane) => lane.original),
+		rounds,
+		lost: lostOf(rounds),
 		counts: countsOf(rounds),
 		originalCounts: countsOf(
 			lanes.flatMap((lane) => originalRounds.get(lane.lab) ?? []),
@@ -339,9 +341,7 @@ export function experimentRowsOf(
 			...[...graded].filter((check) => !named.includes(check)),
 		],
 		tryCount: rows.reduce((sum, row) => sum + row.tryCount, 0),
-		lost: rows
-			.flatMap((row) => row.tries)
-			.filter((each) => each.status === "failed").length,
+		lost: rows.reduce((sum, row) => sum + row.lost, 0),
 		callCount: experiment.calls.length,
 		firstAt: times[0],
 		lastAt: times.at(-1),
@@ -390,11 +390,11 @@ export function sortedBy(rows: IdeaRow[], by: SortBy): IdeaRow[] {
 
 // ── replies ──────────────────────────────────────────────────────────────
 
-/** A reply this short is an answer, not a text: its words are counted, its length says nothing. */
-const ONE_WORD_TOKENS = 5;
+export const lostOf = (rounds: ExperimentRound[]): number =>
+	rounds.reduce((sum, round) => sum + (round.failed ?? 0), 0);
 
-export const tokensOutOf = (tries: LabTry[]): number[] =>
-	tries.flatMap((each) => (each.usage ? [each.usage.output] : []));
+export const tokensOutOf = (rounds: ExperimentRound[]): number[] =>
+	rounds.flatMap((round) => round.out ?? []);
 
 export function medianOf(values: number[]): number | undefined {
 	if (values.length === 0) return undefined;
@@ -405,27 +405,18 @@ export function medianOf(values: number[]): number | undefined {
 		: ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
 }
 
-export const areOneWord = (tries: LabTry[]): boolean => {
-	const replies = tries.flatMap((each) =>
-		each.status === "answered" && each.reply ? [each.reply.trim()] : [],
-	);
-	return (
-		replies.length > 0 &&
-		Math.max(...tokensOutOf(tries)) <= ONE_WORD_TOKENS &&
-		replies.every((reply) => !/\s/.test(reply))
-	);
-};
+/** Every reply of these rounds is one word. */
+export const areOneWord = (rounds: ExperimentRound[]): boolean =>
+	rounds.some((round) => round.words) &&
+	rounds.every((round) => round.words || !round.out);
 
 /** Each answer and how often it came, most often first. */
-export const tallyOf = (tries: LabTry[]): [string, number][] =>
-	[
-		...Map.groupBy(
-			tries.flatMap((each) => (each.reply ? [each.reply.trim()] : [])),
-			(reply) => reply,
-		),
-	]
-		.map(([reply, held]): [string, number] => [reply, held.length])
-		.sort((a, b) => b[1] - a[1]);
+export function tallyOf(rounds: ExperimentRound[]): [string, number][] {
+	const counts = new Map<string, number>();
+	for (const [word, n] of rounds.flatMap((round) => round.words ?? []))
+		counts.set(word, (counts.get(word) ?? 0) + n);
+	return [...counts].sort((a, b) => b[1] - a[1]);
+}
 
 /** Each try's length against the original context's median on the same call: 1 is as long. */
 export const lengthsAgainstOriginal = (lanes: CallLane[]): number[] =>

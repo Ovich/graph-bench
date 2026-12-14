@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { type JsonReading, type RepeatedRead, repeatedRead } from "./read-json";
 
-/** `path` undefined reads nothing; an answer for an earlier path is dropped. */
+/** `path` undefined reads nothing; an answer for an earlier path is dropped. Read again when `at` changes. */
 export function useReadJson<T>(
 	path: string | undefined,
-	liveSeq: number,
+	at: number | string,
 ): JsonReading<T> | undefined {
 	const [reading, setReading] = useState<
 		{ path: string; reading: JsonReading<T> } | undefined
@@ -25,6 +25,6 @@ export function useReadJson<T>(
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the path again (see-graph#D25).
 	useEffect(() => {
 		read.current?.again();
-	}, [path, liveSeq]);
+	}, [path, at]);
 	return reading && reading.path === path ? reading.reading : undefined;
 }

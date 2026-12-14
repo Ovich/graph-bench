@@ -5,6 +5,8 @@
 import type {
 	ExperimentDetail,
 	ExperimentIdea,
+	ExperimentRound,
+	LabDetail,
 	LabTry,
 } from "@graph-bench/contracts";
 import { useState } from "react";
@@ -12,6 +14,7 @@ import { asRead, MarkedText, RoundContext, TextDiff } from "../lab";
 import { countOf, dollarsOf, tokensOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
 import { localTimeOf } from "../lib/local-time";
+import { useReadJson } from "../lib/use-read-json";
 import { useChanges, type VariantChange } from "./changes";
 import { PROPOSAL_WORDS } from "./experiment-words";
 import {
@@ -25,10 +28,12 @@ import {
 	type CallLane,
 	type IdeaRow,
 	lengthsAgainstOriginal,
+	lostOf,
 	medianOf,
 	type RepliesFirst,
 	tallyOf,
 	tokensOutOf,
+	triesOf,
 } from "./idea-rows";
 import { useRoundsVersions } from "./labs";
 import { CheckFigures, markWords, ratioWords } from "./marks";
@@ -46,14 +51,25 @@ export function IdeaPane(props: {
 	const { idea } = row;
 	const spoken = idea ?? row.verdict;
 	// what the agent looked at first, as it looked at it; whole is one press away
-	const reads = [...new Set(row.lanes.flatMap((lane) => lane.reads))];
+	const reads = [
+		...new Set(
+			experiment.reads
+				.filter((read) => row.variants.includes(read.variant))
+				.flatMap((read) => read.paths),
+		),
+	];
 	const [whole, setWhole] = useState(false);
 	const versions = useRoundsVersions(experiment.calls);
-	const read = useChanges(idea ? row.lanes : [], experiment.calls);
+	// the records say by themselves that each call got the same edit: one is then read for all
+	const edits = new Set(row.lanes.map((lane) => lane.own[0]?.edit));
+	const oneEdit = edits.size === 1 && !edits.has(undefined);
+	const read = useChanges(
+		idea ? (oneEdit ? row.lanes.slice(0, 1) : row.lanes) : [],
+	);
 	const changes = row.lanes.map((lane) => read.get(lane.variant));
 	const alike =
 		changes[0] !== undefined &&
-		changes.every((change) => change?.key === changes[0]?.key);
+		(oneEdit || changes.every((change) => change?.key === changes[0]?.key));
 	const one = alike ? changes[0] : undefined;
 	return (
 		<div
@@ -118,7 +134,8 @@ export function IdeaPane(props: {
 					change={alike ? undefined : changes[index]}
 					open={
 						row.lanes.length <= 3 ||
-						(props.first.kind !== "newest" && holdsFirst(lane.own, props.first))
+						(props.first.kind !== "newest" &&
+							countFirst(lane.own, props.first) > 0)
 					}
 					first={props.first}
 					find={props.find}
@@ -148,8 +165,14 @@ const isFirst = (each: LabTry, first: RepliesFirst): boolean => {
 			);
 	}
 };
-const holdsFirst = (tries: LabTry[], first: RepliesFirst) =>
-	tries.some((each) => isFirst(each, first));
+/** How many tries of these rounds are asked for first. */
+const countFirst = (rounds: ExperimentRound[], first: RepliesFirst): number =>
+	first.kind === "check"
+		? rounds
+				.flatMap((round) => round.notPassed ?? [])
+				.filter(([check]) => check === first.check)
+				.reduce((sum, [, n]) => sum + n, 0)
+		: lostOf(rounds);
 
 /** The replies asked for, then the rest, each newest first. */
 const inOrder = (tries: LabTry[], first: RepliesFirst): LabTry[] =>
@@ -168,18 +191,11 @@ function FirstChoice(props: {
 	const choices: [RepliesFirst, string][] = [
 		[{ kind: "newest" }, "newest"],
 		...props.checks.flatMap((check): [RepliesFirst, string][] => {
-			const n = row.tries.filter((each) =>
-				isFirst(each, { kind: "check", check }),
-			).length;
+			const n = countFirst(row.rounds, { kind: "check", check });
 			return n ? [[{ kind: "check", check }, `${n} not ${check}`]] : [];
 		}),
-		...(holdsFirst(row.tries, { kind: "lost" })
-			? [
-					[
-						{ kind: "lost" },
-						`${row.tries.filter((each) => each.status === "failed").length} no reply`,
-					] as [RepliesFirst, string],
-				]
+		...(row.lost
+			? [[{ kind: "lost" }, `${row.lost} no reply`] as [RepliesFirst, string]]
 			: []),
 	];
 	if (choices.length < 2) return null;
@@ -297,6 +313,15 @@ function CallSection(props: {
 	const median = medianOf(tokensOutOf(lane.own));
 	const from = medianOf(tokensOutOf(lane.original));
 	const { address } = lane;
+	// the one place a lab is read: an open call's, and again only when its own rounds changed
+	const reading = useReadJson<LabDetail>(
+		open ? `/api/labs/${encodeURIComponent(lane.lab)}` : undefined,
+		props.version,
+	);
+	const lab = reading && "value" in reading ? reading.value : undefined;
+	const asks = (lab?.rounds ?? [])
+		.filter((round) => round.kind === "ask" && round.variant === lane.variant)
+		.flatMap((round) => round.tries);
 	return (
 		<section
 			className={open ? "callsec open" : "callsec"}
@@ -342,7 +367,13 @@ function CallSection(props: {
 					</span>
 				)}
 				<span className="cs-tries">
-					{countOf(lane.own.length, "try", "tries")}
+					{countOf(
+						lane.own
+							.filter((round) => round.kind === "try")
+							.reduce((sum, round) => sum + round.tryCount, 0),
+						"try",
+						"tries",
+					)}
 				</span>
 			</button>
 			{open && (
@@ -361,11 +392,17 @@ function CallSection(props: {
 					{props.change && <Change change={props.change} />}
 					{words ? (
 						<Tally lane={lane} compared={idea !== undefined} />
+					) : !lab ? (
+						<p className="f">
+							{reading && "problem" in reading
+								? `the lab ${lane.lab} could not be read (${reading.problem}); trying again`
+								: "reading the lab…"}
+						</p>
 					) : (
 						<div className={idea ? "sides" : "sides one"}>
 							<Replies
 								title={idea ? "This idea" : undefined}
-								tries={lane.own}
+								tries={triesOf(lab, lane.own)}
 								first={props.first}
 								find={props.find}
 								reads={props.reads}
@@ -373,7 +410,7 @@ function CallSection(props: {
 							{idea && (
 								<Replies
 									title="Original context"
-									tries={lane.original}
+									tries={triesOf(lab, lane.original)}
 									first={props.first}
 									find={props.find}
 									reads={props.reads}
@@ -381,12 +418,12 @@ function CallSection(props: {
 							)}
 						</div>
 					)}
-					{lane.asks.length > 0 && (
+					{asks.length > 0 && (
 						<section className="asks" data-testid="idea-asked">
 							<h5>
 								Asked of its replies <small>by the agent</small>
 							</h5>
-							{lane.asks.map((ask) => (
+							{asks.map((ask) => (
 								<p key={ask.address}>
 									<b>{ask.question}</b>{" "}
 									<span className="f">of try {ask.n}</span>

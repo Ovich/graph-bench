@@ -1,12 +1,13 @@
 // A project's call labs in the records (call-labs#D13, §3): labs, their variants, their tries, the agent's reads.
 // JSON kept as text, read back whole. What a lab does is `lab/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
-import type {
-	LabFileChange,
-	LabSource,
-	MatchVerdict,
-	TryKind,
-	TryStatus,
+import {
+	type LabFileChange,
+	type LabSource,
+	type MatchVerdict,
+	ONE_WORD_TOKENS,
+	type TryKind,
+	type TryStatus,
 } from "@graph-bench/contracts";
 import { blocksOf } from "./blocks";
 
@@ -121,6 +122,12 @@ const variantOf = (row: Row): VariantRecord => ({
 	match: fromJson<MatchVerdict>(row.match),
 	matchBy: orUndefined(row.match_by as string | null),
 	created: row.created as string,
+});
+
+const readOf = (row: Row): ReadRecord => ({
+	variant: row.variant as string,
+	paths: fromJson<string[]>(row.paths) ?? [],
+	at: row.at as string,
 });
 
 const tryOf = (row: Row): TryRecord => ({
@@ -238,14 +245,29 @@ export function labReadsOf(database: Database) {
 						"SELECT MAX(n) AS n FROM tries WHERE variant = ? AND kind = 'try'",
 					)
 					.get(variant)?.n ?? 0,
-			/** Every try sent under an experiment, round by round (experiments#D13). */
+			/** Every try sent under an experiment, round by round (experiments#D13); a response only when it is one word's. */
 			ofExperiment: (experiment: number): TryRecord[] =>
 				database
 					.query<Row, [number]>(
-						"SELECT * FROM tries WHERE experiment = ? ORDER BY rowid",
+						`SELECT variant, round, n, kind, sent_ms, status, usage, cost, experiment,
+							CASE WHEN json_extract(usage, '$.output_tokens') <= ${ONE_WORD_TOKENS} THEN response END AS response
+							FROM tries WHERE experiment = ? ORDER BY rowid`,
 					)
 					.all(experiment)
 					.map(tryOf),
+			/** The experiment's answered tries' responses, for a search of them. */
+			repliesOf: (
+				experiment: number,
+			): { variant: string; response: unknown }[] =>
+				database
+					.query<Row, [number]>(
+						"SELECT variant, response FROM tries WHERE experiment = ? AND kind = 'try' AND response IS NOT NULL",
+					)
+					.all(experiment)
+					.map((row) => ({
+						variant: row.variant as string,
+						response: fromJson(row.response),
+					})),
 		},
 		reads: {
 			/** Oldest first. */
@@ -255,11 +277,15 @@ export function labReadsOf(database: Database) {
 						"SELECT * FROM reads WHERE variant = ? ORDER BY seq",
 					)
 					.all(variant)
-					.map((row) => ({
-						variant: row.variant as string,
-						paths: fromJson<string[]>(row.paths) ?? [],
-						at: row.at as string,
-					})),
+					.map(readOf),
+			/** Of every variant sent under the experiment, oldest first. */
+			ofExperiment: (experiment: number): ReadRecord[] =>
+				database
+					.query<Row, [number]>(
+						"SELECT * FROM reads WHERE variant IN (SELECT variant FROM tries WHERE experiment = ?) ORDER BY seq",
+					)
+					.all(experiment)
+					.map(readOf),
 		},
 	};
 }

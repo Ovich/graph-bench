@@ -14,6 +14,7 @@ import {
 	experimentDetail,
 	experimentList,
 	shownExperiment,
+	variantsFound,
 	verdictSectionOf,
 } from "./experiment-reads";
 import { type ExperimentContext, ideaFactsOf } from "./experiment-rounds";
@@ -197,4 +198,5 @@ export const Experiment = {
 	/** The read API (D34). */
 	list: experimentList,
 	detail: experimentDetail,
+	found: variantsFound,
 };

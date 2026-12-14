@@ -214,6 +214,77 @@ test("--answers and --blind show the whole answer: the text, then each tool call
 	expect(grouped.text).toContain("(none) ×3");
 });
 
+test("an experiment's answer says per round what its tries came to, with no reply but one-word ones; a search of the replies names their variants", async () => {
+	const b = bench();
+	const add = await twoVersions(b);
+	for (const name of ["short", "long"])
+		b.records.variants.add({
+			name,
+			lab: "old",
+			snapshot: name,
+			changes: [],
+			why: name,
+		});
+	add("short", 3, 1);
+	add("long", 2, 1);
+	const reply = (variant: string, n: number, text: string, tokens: number) =>
+		b.records.tries.update(
+			{ variant, round: 1, n },
+			{
+				status: "answered",
+				usage: { input_tokens: 9, output_tokens: tokens },
+				response: { content: [{ type: "text", text }] },
+			},
+		);
+	reply("short", 1, "yes", 1);
+	reply("short", 2, "no", 1);
+	reply("short", 3, "yes", 1);
+	reply("long", 1, 'Ten years of "Work".', 40);
+	b.records.tries.update(
+		{ variant: "long", round: 1, n: 2 },
+		{ status: "failed", error: "529", usage: undefined, response: undefined },
+	);
+	for (const [n, by, ok] of [
+		[1, "judge-a", false],
+		[1, "judge-b", false],
+		[2, "judge-a", true],
+	] as const)
+		b.records.grades.add({
+			target: { kind: "try", variant: "short", n },
+			ok,
+			why: "w",
+			by,
+			check: "facts",
+		});
+	const rounds = Experiment.detail(b.context, "exp:1")?.calls.flatMap(
+		(call) => call.rounds,
+	);
+	const short = rounds?.find((round) => round.variant === "short");
+	expect(short).toMatchObject({
+		out: [1, 1, 1],
+		words: [
+			["yes", 2],
+			["no", 1],
+		],
+		// one try, whoever did not pass it
+		notPassed: [["facts", 1]],
+	});
+	expect(short).not.toHaveProperty("failed");
+	const long = rounds?.find((round) => round.variant === "long");
+	expect(long).toMatchObject({ failed: 1 });
+	expect(long).not.toHaveProperty("words");
+	expect(JSON.stringify(rounds)).not.toContain("Ten years");
+	expect(Experiment.found(b.context, "1", 'of "work"')).toEqual(["long"]);
+	expect(Experiment.found(b.context, "9", "x")).toBeUndefined();
+	// the CLI's answer carries the same, and a peer's not the marks
+	const shown = (by?: string) =>
+		b.run(showVerb as never, ["exp:1"], by ? { by } : {});
+	expect(JSON.stringify((await shown()).data)).toContain('"notPassed"');
+	expect(JSON.stringify((await shown("peer")).data)).not.toContain(
+		'"notPassed"',
+	);
+});
+
 test("a blind read is refused with one version, an unanswered one, none in an experiment, or another lens", async () => {
 	const b = bench();
 	const add = await twoVersions(b);

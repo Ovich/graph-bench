@@ -14,9 +14,11 @@ import type {
 import { EXIT, ideasOf, originalsOf } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { answerText } from "../lib/reply-paths";
 import { refused } from "../lib/verb-answers";
 import {
 	type ExperimentRecord,
+	type GradeRecord,
 	roundGradeLine,
 	type VerdictRecord,
 } from "../records";
@@ -64,7 +66,11 @@ import {
 	visibleVerdicts,
 	waitingWords,
 } from "./experiment-verdicts";
-import { roundGradesOf } from "./round-grades";
+import {
+	gradesByVariantOf,
+	roundFiguresOf,
+	roundGradesOf,
+} from "./round-grades";
 
 /** `@exp` (the open one) or `exp:<n>`. */
 function addressed(
@@ -149,6 +155,7 @@ export function shownExperiment(
 								],
 				);
 	});
+	const grades = gradesByVariantOf(context, experiment);
 	const roundLines = rounds.flatMap((round) => {
 		const onVariant = verdicts.filter((each) => each.variant === round.variant);
 		const blind = hidden.has(round.variant);
@@ -168,7 +175,7 @@ export function shownExperiment(
 				: []),
 			// exp-reading-3#1253: the round's try grades; a --by reader sees none
 			...(reader === undefined
-				? roundGradesOf(context, experiment, round).map(
+				? roundGradesOf(experiment, round, grades).map(
 						(count) => `    ${roundGradeLine(count)}`,
 					)
 				: []),
@@ -235,15 +242,16 @@ function blindDetail(
 					reader,
 					calls: full.calls.map((call) => ({
 						...call,
-						rounds: call.rounds.map(({ grades: _grades, ...round }) =>
-							round.peersFiled
-								? {
-										...round,
-										peersFiled: round.peersFiled.filter(
-											(peer) => peer.name === reader,
-										),
-									}
-								: round,
+						rounds: call.rounds.map(
+							({ grades: _grades, notPassed: _not, ...round }) =>
+								round.peersFiled
+									? {
+											...round,
+											peersFiled: round.peersFiled.filter(
+												(peer) => peer.name === reader,
+											),
+										}
+									: round,
 						),
 					})),
 				};
@@ -463,6 +471,7 @@ function roundOf(
 	round: HeldRound,
 	verdicts: VerdictRecord[],
 	peerNames: string[],
+	grades: Map<string, GradeRecord[]>,
 ): ExperimentRound {
 	const onVariant = verdicts.filter((each) => each.variant === round.variant);
 	const decision = decisionOf(onVariant);
@@ -470,7 +479,7 @@ function roundOf(
 		(each) => each.by !== "agent" && each.state === "held",
 	);
 	const held = [...(decision ? [decision] : []), ...peers];
-	const grades = roundGradesOf(context, experiment, round);
+	const counts = roundGradesOf(experiment, round, grades);
 	const match = context.records.variants.get(round.variant)?.match;
 	return {
 		lab: round.lab,
@@ -500,7 +509,8 @@ function roundOf(
 			? { peersFiled: peersFiledOf(peerNames, onVariant) }
 			: {}),
 		disagreement: new Set(held.map((each) => each.kind)).size > 1,
-		...(grades.length ? { grades } : {}),
+		...(counts.length ? { grades: counts } : {}),
+		...roundFiguresOf(round, grades.get(round.variant) ?? []),
 	};
 }
 
@@ -512,6 +522,7 @@ function callsOf(
 	peerNames: string[],
 ): ExperimentCallRounds[] {
 	const byLab = new Map<string, ExperimentCallRounds>();
+	const grades = gradesByVariantOf(context, experiment);
 	for (const round of rounds) {
 		let group = byLab.get(round.lab);
 		if (!group) {
@@ -533,7 +544,9 @@ function callsOf(
 			};
 			byLab.set(round.lab, group);
 		}
-		group.rounds.push(roundOf(context, experiment, round, verdicts, peerNames));
+		group.rounds.push(
+			roundOf(context, experiment, round, verdicts, peerNames, grades),
+		);
 	}
 	return [...byLab.values()];
 }
@@ -585,12 +598,12 @@ export function experimentDetail(
 	context: ExperimentContext,
 	id: string,
 ): ExperimentDetail | undefined {
-	const experiment = addressed(
-		context,
-		id.startsWith("exp:") ? id : `exp:${id}`,
-	);
+	const experiment = ofId(context, id);
 	return experiment && detailOf(context, experiment);
 }
+
+const ofId = (context: ExperimentContext, id: string) =>
+	addressed(context, id.startsWith("exp:") ? id : `exp:${id}`);
 
 function detailOf(
 	context: ExperimentContext,
@@ -625,5 +638,28 @@ function detailOf(
 			at: event.at,
 		})),
 		personWords: personWordsOf(context, experiment),
+		reads: context.records.reads.ofExperiment(experiment.id),
 	};
+}
+
+/** `GET /api/experiments/:id/found?words=`: the variants with a reply that holds the words, case apart. */
+export function variantsFound(
+	context: ExperimentContext,
+	id: string,
+	words: string,
+): string[] | undefined {
+	const experiment = ofId(context, id);
+	const wanted = words.trim().toLowerCase();
+	return (
+		experiment && [
+			...new Set(
+				context.records.tries
+					.repliesOf(experiment.id)
+					.filter((each) =>
+						answerText(each.response).toLowerCase().includes(wanted),
+					)
+					.map((each) => each.variant),
+			),
+		]
+	);
 }

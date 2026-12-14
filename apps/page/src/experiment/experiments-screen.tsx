@@ -31,9 +31,9 @@ import {
 	type RepliesFirst,
 	type SortBy,
 	sortedBy,
+	triesOf,
 } from "./idea-rows";
 import { IdeasTable } from "./ideas-table";
-import { useLabs } from "./labs";
 import "./experiments-screen.css";
 import "./ideas.css";
 
@@ -295,8 +295,15 @@ function OpenedExperiment(
 	},
 ) {
 	const { experiment } = props;
-	const [openedLabs, setOpenedLabs] = useState<string[]>([]);
-	const labs = useLabs(experiment.calls, openedLabs, props.liveSeq);
+	// the replies are searched where they are: none comes with the experiment
+	const [words, setWords] = useState("");
+	const found = useReadJson<string[]>(
+		words && !props.lab
+			? `/api/experiments/${encodeURIComponent(experiment.id)}/found?words=${encodeURIComponent(words)}`
+			: undefined,
+		props.liveSeq,
+	);
+	const foundIn = found && "value" in found ? found.value : [];
 	const named = useMemo(
 		() =>
 			ideasOf(experiment).flatMap((idea) =>
@@ -306,10 +313,10 @@ function OpenedExperiment(
 			),
 		[experiment],
 	);
-	const changes = useChanges(named, experiment.calls);
+	const changes = useChanges(named);
 	const rows = useMemo(
-		() => experimentRowsOf(experiment, labs, changes),
-		[experiment, labs, changes],
+		() => experimentRowsOf(experiment, changes),
+		[experiment, changes],
 	);
 	const [sort, setSort] = useState<SortBy>("standing");
 	const [first, setFirst] = useState<RepliesFirst>({ kind: "newest" });
@@ -337,10 +344,6 @@ function OpenedExperiment(
 		row.variants.includes(props.round?.variant ?? ""),
 	);
 	const opened = picked ?? (closed ? undefined : byItself);
-	const openedLabNames = opened?.lanes.map((lane) => lane.lab) ?? [];
-	// the labs of the idea opened are read at every change: known once the rows are, so a render later
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the names, by their joined text
-	useEffect(() => setOpenedLabs(openedLabNames), [openedLabNames.join("\n")]);
 	const open = (
 		row: IdeaRow | undefined,
 		replies: RepliesFirst = { kind: "newest" },
@@ -384,9 +387,7 @@ function OpenedExperiment(
 								rows={rows}
 								lookedAt={lookedAt}
 								onLost={() => {
-									const held = order.filter((row) =>
-										row.tries.some((each) => each.status === "failed"),
-									);
+									const held = order.filter((row) => row.lost > 0);
 									const at = opened ? held.indexOf(opened) : -1;
 									// the first with one, then at each press the next
 									open(
@@ -400,6 +401,7 @@ function OpenedExperiment(
 						)
 					}
 					placeholder="Find"
+					onFilter={(filter) => setWords(filter.trim())}
 					extra={
 						rows.ideas.length > IDEAS_FEW && (
 							<NodeFilter
@@ -417,13 +419,16 @@ function OpenedExperiment(
 								(standing === undefined ||
 									row === original ||
 									standingOf(row) === standing) &&
-								matchesFilter(
+								(matchesFilter(
 									filter,
 									row.title,
 									...row.variants,
 									row.idea?.found ?? "",
-									...row.tries.map((each) => each.reply ?? ""),
-								),
+									...(props.lab ? triesOf(props.lab, row.rounds) : []).map(
+										(each) => each.reply ?? "",
+									),
+								) ||
+									row.variants.some((variant) => foundIn.includes(variant))),
 						)
 					}
 					keyOf={(row) => row.key}

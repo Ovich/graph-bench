@@ -14,6 +14,7 @@ import { usageOfCall } from "../cost";
 import { Experiment, type GateAnswer, type GatedSend } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { answerText } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
 import { benchKeyMissing } from "./anthropic-endpoint";
@@ -90,22 +91,6 @@ export interface PlannedVariant {
 	/** The baseline unchanged within its free tries (call-labs#D19). */
 	free: boolean;
 }
-
-const answerText = (response: unknown): string => {
-	const content = (response as { content?: { type?: string; text?: string }[] })
-		?.content;
-	return Array.isArray(content)
-		? content
-				.map((block) =>
-					block.type === "text"
-						? (block.text ?? "")
-						: block.type === "tool_use"
-							? `[tool_use ${JSON.stringify(block)}]`
-							: "",
-				)
-				.join("")
-		: "";
-};
 
 /** A reply's first line, for a try's row. */
 export const firstLineOf = (response: unknown): string => {

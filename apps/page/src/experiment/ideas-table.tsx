@@ -61,7 +61,7 @@ export function IdeasTable(props: {
 		() =>
 			areOneWord(
 				[...rows.ideas, ...(rows.original ? [rows.original] : [])].flatMap(
-					(row) => row.tries,
+					(row) => row.rounds,
 				),
 			),
 		[rows],
@@ -215,10 +215,10 @@ function IdeaLine(props: {
 	const { idea } = row;
 	const spoken = idea ?? row.verdict;
 	const lengths = lengthsAgainstOriginal(row.lanes);
-	const tally = props.words ? tallyOf(row.tries) : [];
-	const lost = row.tries.filter((each) => each.status === "failed").length;
+	const tally = props.words ? tallyOf(row.rounds) : [];
+	const { lost } = row;
 	// the marks of each try are what a count can open onto
-	const marked = row.tries.some((each) => each.grades !== undefined);
+	const marked = row.rounds.some((round) => round.notPassed);
 	return (
 		<ToolRow
 			className={`dt-row idea-row${props.open ? " open" : ""}${idea ? "" : " original"}${props.isNew ? " new" : ""}`}

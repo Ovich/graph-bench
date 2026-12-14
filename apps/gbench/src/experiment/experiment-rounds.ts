@@ -15,6 +15,7 @@ import {
 	type ExperimentRecord,
 	isImportedWhy,
 	type Records,
+	type TryRecord,
 } from "../records";
 import type { EventFact, RoundFact, StopFacts } from "./experiment-stops";
 
@@ -37,6 +38,8 @@ export interface HeldRound extends RoundFact, IdeaRound {
 	sending: number;
 	/** Those that got no reply. */
 	failed: number;
+	/** The tries themselves, a reply only when it is one word. */
+	held: TryRecord[];
 }
 
 /** What makes a variant a baseline or a case of an idea (ideas-and-judge#1265): a lab's first variant, sent as recorded. */
@@ -73,6 +76,7 @@ export function roundsOf(context: ExperimentContext, id: number): HeldRound[] {
 			held.cost += each.cost ?? 0;
 			held.priced ||= each.cost !== undefined;
 			held.tries += 1;
+			held.held.push(each);
 			if (each.status === "sending") held.sending += 1;
 			if (each.status === "failed") held.failed += 1;
 			continue;
@@ -88,6 +92,7 @@ export function roundsOf(context: ExperimentContext, id: number): HeldRound[] {
 			cost: each.cost ?? 0,
 			priced: each.cost !== undefined,
 			tries: 1,
+			held: [each],
 		});
 	}
 	return [...rounds.values()];

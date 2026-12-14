@@ -3,7 +3,7 @@
 // A path that finds nothing says why: a `response.content[<n>]…` path what that block is and where the text is, another
 // `response.…` path what the response holds, a path outside `response.` and `usage.` that a try has no such field.
 
-interface Reply {
+export interface Reply {
 	response: unknown;
 	usage: unknown;
 }
@@ -163,3 +163,20 @@ export function blockNotesOf(
 		],
 	};
 }
+
+/** The answer as text: its text blocks, each tool call as its JSON. */
+export const answerText = (response: unknown): string => {
+	const content = (response as { content?: { type?: string; text?: string }[] })
+		?.content;
+	return Array.isArray(content)
+		? content
+				.map((block) =>
+					block.type === "text"
+						? (block.text ?? "")
+						: block.type === "tool_use"
+							? `[tool_use ${JSON.stringify(block)}]`
+							: "",
+				)
+				.join("")
+		: "";
+};

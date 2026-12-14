@@ -22,6 +22,7 @@ import {
 	clientResponse,
 	copyResponse,
 	costResponse,
+	experimentFoundResponse,
 	experimentResponse,
 	experimentsResponse,
 	labResponse,
@@ -176,6 +177,13 @@ export function servePage(options: PageServerOptions) {
 			),
 			"/api/experiments/:id": forPage((request: Bun.BunRequest<string>) =>
 				experimentResponse(options.verbContext, request.params.id ?? ""),
+			),
+			"/api/experiments/:id/found": forPage((request: Bun.BunRequest<string>) =>
+				experimentFoundResponse(
+					options.verbContext,
+					request.params.id ?? "",
+					new URL(request.url),
+				),
 			),
 			"/api/recordings": forPage(() => recordingsResponse(records)),
 			// recording#D1: the page's Record button, the same switch as `gbench record on|off`

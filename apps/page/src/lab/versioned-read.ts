@@ -8,30 +8,19 @@ const latest = new Map<
 	string,
 	{
 		version: string;
-		at: number;
 		reading: Promise<JsonReading<unknown>>;
 	}
 >();
 
-/**
- * The path's reading at this version; a problem is not kept, the next ask tries again. `at` is the live seq it is
- * asked at: with `every`, a reading made at another seq is made again, as the opened idea's lab is at every change.
- */
+/** The path's reading at this version; a problem is not kept, the next ask tries again. */
 export function readVersioned<T>(
 	path: string,
 	version: string,
-	at = 0,
-	every = false,
 ): Promise<JsonReading<T>> {
 	const held = latest.get(path);
-	if (held?.version === version) {
-		// a reading made before the first seq arrived (0) stands for it
-		if (held.at === 0) held.at = at;
-		if (!every || held.at === at)
-			return held.reading as Promise<JsonReading<T>>;
-	}
+	if (held?.version === version) return held.reading as Promise<JsonReading<T>>;
 	const reading = readJson<T>(path);
-	latest.set(path, { version, at, reading });
+	latest.set(path, { version, reading });
 	reading.then((answer) => {
 		if ("problem" in answer && latest.get(path)?.reading === reading)
 			latest.delete(path);
@@ -65,9 +54,6 @@ interface VersionedAsk<Read, Held> {
 	id: string;
 	path: string;
 	version: string;
-	/** The live seq now, and whether this one is read again at each (`every`) rather than when its version changes. */
-	at?: number;
-	every?: boolean;
 	/** What is held of the read value; made again only when this one's version changed. */
 	hold: (value: Read) => Held;
 }
@@ -79,18 +65,13 @@ export function useVersionedReads<Read, Held>(
 	const [held, setHeld] = useState<Map<string, Held>>(new Map());
 	const made = useRef(new Map<string, { version: string; value: Held }>());
 	const key = asked
-		.map(
-			(each) =>
-				`${each.id}\t${each.path}\t${each.version}\t${each.every ? each.at : ""}`,
-		)
+		.map((each) => `${each.id}\t${each.path}\t${each.version}`)
 		.join("\n");
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `asked`: it names every id, path and version.
 	useEffect(() => {
 		let current = true;
 		Promise.all(
-			asked.map((each) =>
-				readVersioned<Read>(each.path, each.version, each.at, each.every),
-			),
+			asked.map((each) => readVersioned<Read>(each.path, each.version)),
 		).then((readings) => {
 			if (!current) return;
 			const next = new Map<string, Held>();
@@ -99,7 +80,7 @@ export function useVersionedReads<Read, Held>(
 				if (!reading || !("value" in reading)) return;
 				const kept = made.current.get(each.id);
 				const value =
-					kept?.version === each.version && !each.every
+					kept?.version === each.version
 						? kept.value
 						: each.hold(reading.value);
 				made.current.set(each.id, { version: each.version, value });

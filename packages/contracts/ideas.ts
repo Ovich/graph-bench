@@ -45,6 +45,62 @@ export function editOf(changes: LabFileChange[]): string | undefined {
 		: undefined;
 }
 
+/** A reply this short is an answer, not a text: its words are counted, its length says nothing. */
+export const ONE_WORD_TOKENS = 5;
+
+/** What a round's tries came to, as a list of ideas shows it: no reply is in it but one-word ones. */
+export interface RoundFigures {
+	/** Tries that got no reply. */
+	failed?: number;
+	/** Each reply's length, in output tokens. */
+	out?: number[];
+	/** Each answer and how often it came, when every reply is one word. */
+	words?: [word: string, count: number][];
+	/** Tries a grader did not pass, per check; an overall grade is the check "passed". Absent when no try has a mark. */
+	notPassed?: [check: string, count: number][];
+}
+
+const countsOf = (names: string[]): [string, number][] =>
+	[...Map.groupBy(names, (name) => name)].map(([name, held]) => [
+		name,
+		held.length,
+	]);
+
+export function figuresOfTries(
+	tries: {
+		status: string;
+		output?: number;
+		/** May be left out when it is longer than `ONE_WORD_TOKENS`. */
+		reply?: string;
+		grades?: { check?: string; pass: boolean }[];
+	}[],
+): RoundFigures {
+	const failed = tries.filter((each) => each.status === "failed").length;
+	const out = tries.flatMap((each) => each.output ?? []);
+	const replies = tries.flatMap((each) =>
+		each.status === "answered" && each.reply ? [each.reply.trim()] : [],
+	);
+	const notPassed = countsOf(
+		tries.flatMap((each) => [
+			...new Set(
+				(each.grades ?? [])
+					.filter((grade) => !grade.pass)
+					.map((grade) => grade.check ?? "passed"),
+			),
+		]),
+	);
+	return {
+		...(failed ? { failed } : {}),
+		...(out.length ? { out } : {}),
+		...(replies.length > 0 &&
+		Math.max(...out) <= ONE_WORD_TOKENS &&
+		replies.every((reply) => !/\s/.test(reply))
+			? { words: countsOf(replies) }
+			: {}),
+		...(tries.some((each) => each.grades?.length) ? { notPassed } : {}),
+	};
+}
+
 /** What two sends share when they are one idea: their `why`; with none, their edit; with neither known, the variant alone. */
 export function ideaKeyOf(
 	send: Pick<IdeaRound, "variant" | "why" | "baseline" | "edit">,

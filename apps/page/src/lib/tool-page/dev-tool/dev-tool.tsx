@@ -32,6 +32,7 @@ export function DevTool(props: {
 	/** Something is opened beside the rows: the keys then open the row they move to. */
 	followsKeys?: boolean;
 	placeholder: string;
+	onFilter?: (filter: string) => void;
 	/** After the address: the node chips of Cache. */
 	extra?: ReactNode;
 	className?: string;
@@ -39,6 +40,8 @@ export function DevTool(props: {
 	children: (filter: string) => ReactNode;
 }) {
 	const [filter, setFilter] = useState("");
+	// biome-ignore lint/correctness/useExhaustiveDependencies: told when what is typed changes, whatever the callback.
+	useEffect(() => props.onFilter?.(filter), [filter]);
 	const root = useRef<HTMLDivElement>(null);
 	const filterField = useRef<HTMLInputElement>(null);
 	// `/` is the filter's while the tool is shown, wherever the focus is: before the page's address field

@@ -55,7 +55,6 @@ test("two graders who disagree: the row counts one grader's marks, names it, and
 			}),
 		]),
 		new Map(),
-		new Map(),
 	);
 	const [row] = rows.ideas;
 	expect(row?.counts.get("passed")).toEqual([
@@ -70,7 +69,6 @@ test("two graders who disagree: the row counts one grader's marks, names it, and
 test("one grader has no title", () => {
 	const rows = experimentRowsOf(
 		detailOf([round("l-2", [mark("judge-a", 1, 1)], { why: "shorter" })]),
-		new Map(),
 		new Map(),
 	);
 	expect(rows.ideas[0]?.counts.get("passed")).toEqual([1, 1]);
@@ -95,7 +93,6 @@ test("the same edit with no reason is one row over both calls; a waiting origina
 				} as never,
 			],
 		),
-		new Map(),
 		new Map(),
 	);
 	expect(rows.ideas).toHaveLength(1);

@@ -1346,7 +1346,7 @@ export interface RoundGrades {
 }
 
 /** One round of an experiment (experiments#D15, #D24). */
-export interface ExperimentRound {
+export interface ExperimentRound extends RoundFigures {
 	lab: string;
 	variant: string;
 	/** The variant's `why`; absent for none, and for a re-import's own. */
@@ -1437,6 +1437,8 @@ export interface ExperimentDetail extends ExperimentSummary {
 	verdicts: ExperimentVerdict[];
 	events: ExperimentEvent[];
 	personWords: PersonWords[];
+	/** What the agent read of its variants' replies, oldest first. */
+	reads: LabRead[];
 }
 
 /** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so a following page stays on the experiment. */
@@ -1911,4 +1913,7 @@ export interface ClientReading {
 
 export * from "./amounts";
 export * from "./client-events";
+
+import type { RoundFigures } from "./ideas";
+
 export * from "./ideas";

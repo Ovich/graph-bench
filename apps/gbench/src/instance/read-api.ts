@@ -434,6 +434,17 @@ export const experimentResponse = (
 	id: string,
 ): Response => found(Experiment.detail(context, id), `no experiment ${id}`);
 
+/** `GET /api/experiments/:id/found?words=`: the variants with a reply that holds the words. */
+export const experimentFoundResponse = (
+	context: ExperimentContext,
+	id: string,
+	url: URL,
+): Response =>
+	found(
+		Experiment.found(context, id, url.searchParams.get("words") ?? ""),
+		`no experiment ${id}`,
+	);
+
 /** `POST /api/experiment/pause` and `/continue` (experiments#D5, #D23): the page's only write, the flag, its event and Activity row. */
 export function pauseResponse(
 	context: ExperimentContext,
