@@ -1,12 +1,13 @@
 // What a tag's batch must never do: wedge its tag or the room, pay for what nobody agreed to, lose a failure, or have its
 // labs purged under it. The API's count of requests is the judge.
 import { afterEach, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { purgeVerb } from "../instance/purge-verb";
 import {
 	answered,
 	gate,
+	halfAnswered,
 	labNames,
 	refusal,
 	type TagBench,
@@ -92,13 +93,108 @@ test.each([
 		expect(sent.text).toContain("complete: 7 labs");
 		writes[write] = real;
 		bench.reply(() => answered());
-		bench.context.records.tries.cutSending();
 		await bench.resend({ tag: "t", n: "3", missing: true });
 		const last = await bench.resend({ tag: "t", n: "3", missing: true });
 		expect(last.exit).toBe(0);
 		expect(bench.answeredOf("c2x")).toBe(3);
 	},
 );
+
+test("an answer the records refuse for its size is failed, paid and counted; nothing stays sending", async () => {
+	const bench = made();
+	await bench.experiment(50);
+	await withLabs(bench, labNames(2));
+	const { tries, experiments, labs } = bench.context.records;
+	const real = tries.update;
+	tries.update = (ref, change) => {
+		if (change.response) throw new Error("disk full");
+		real(ref, change);
+	};
+	const sent = await bench.resend({ tag: "t", n: "1" });
+	expect(sent.exit).toBe(1);
+	expect(sent.text).toContain("answered, not stored: disk full");
+	const first = tries.ofVariant("c0x")[0];
+	expect(first).toMatchObject({ status: "failed" });
+	expect(first?.cost).toBeGreaterThan(0);
+	expect(experiments.spendOf(1)).toBeCloseTo(2 * (first?.cost ?? 0), 10);
+	expect(labs.get("c0x")?.spent).toBeCloseTo(first?.cost ?? 0, 10);
+	expect((sent.data as Data).spent).toBeCloseTo(experiments.spendOf(1), 10);
+});
+
+test("an answer of which nothing can be recorded still counts against the budget", async () => {
+	const bench = made();
+	await withLabs(bench, ["lost", "next"]);
+	const dry = await bench.resend({ tag: "t", n: "1", dry: true });
+	const two = (dry.data as { estimate: { dollars: number } }).estimate.dollars;
+	// less than one try's estimate: spent, it is over
+	await bench.experiment(two * 0.45);
+	const { tries } = bench.context.records;
+	const real = tries.update;
+	tries.update = () => {
+		throw new Error("disk full");
+	};
+	// an answer that stops half-way: paid at its estimate
+	bench.reply(() => halfAnswered());
+	await bench.resend({ n: "1" }, ["lost"]).catch(() => {});
+	tries.update = real;
+	bench.reply(() => answered());
+	expect((await bench.resend({ n: "1" }, ["next"])).exit).toBe(2);
+	expect(bench.total()).toBe(1);
+});
+
+test("a lab whose index could not be written once goes the next time", async () => {
+	const bench = made();
+	await withLabs(bench, ["a"]);
+	const folder = bench.context.records.labs.get("a")?.folder ?? "";
+	const index = join(folder, ".lab", "index.json");
+	chmodSync(index, 0o444);
+	const sent = await bench.resend({ tag: "t", n: "3" });
+	expect(whyOf(sent, "a")).toContain("not sent: ");
+	expect(bench.total()).toBe(0);
+	chmodSync(index, 0o644);
+	expect((await bench.resend({ tag: "t", n: "3" })).exit).toBe(0);
+	expect(bench.answeredOf("a")).toBe(3);
+});
+
+test("a new plain round, or a purge, leaves no failure of before to tell", async () => {
+	const bench = made({ boundMs: 60 });
+	await bench.experiment(50);
+	/** The tag's lab fails in a batch whose answer came before its end, and a refused `--missing` heard it. */
+	const failedUntold = async () => {
+		await bench.lab("bad", "t");
+		bench.reply(async (lab) => {
+			await Bun.sleep(120);
+			return lab === "bad" ? refusal(400) : answered();
+		});
+		expect((await bench.resend({ tag: "t", n: "1" })).exit).toBe(3);
+		await Bun.sleep(300);
+		bench.reply(() => answered());
+	};
+	await bench.lab("fine", "t");
+	await failedUntold();
+	const { experiments, labs } = bench.context.records;
+	experiments.update(1, { paused: true });
+	expect((await bench.resend({ tag: "t", n: "2", missing: true })).exit).toBe(
+		7,
+	);
+	experiments.update(1, { paused: false });
+	expect((await bench.resend({ tag: "t", n: "1" })).exit).toBe(0);
+	const finished = await bench.resend({ tag: "t", n: "1", missing: true });
+	expect(finished.exit).toBe(0);
+	await failedUntold();
+	const purged = await purgeVerb(bench.context as never, {
+		verb: "purge",
+		args: [],
+		flags: { all: true },
+		folder: "",
+	});
+	expect(purged.exit).toBe(0);
+	expect(labs.list()).toEqual([]);
+	await bench.lab("bad", "t");
+	const after = await bench.resend({ tag: "t", n: "1", missing: true });
+	expect(after.text).not.toContain("400");
+	expect(after.exit).toBe(0);
+});
 
 test("a mandate not agreed: a lab whose free tries went meanwhile is not sent again, paid", async () => {
 	const bench = made();

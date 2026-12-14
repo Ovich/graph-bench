@@ -546,6 +546,21 @@ export const sendWaitLines = (records: Records): string[] => {
 				);
 };
 
+/** After a purge: what is remembered of labs that are gone goes too. */
+export function forgetGone(records: Records): void {
+	const forget = (
+		kept: Map<string, unknown>,
+		tag: string,
+		labs: Map<string, unknown>,
+	) => {
+		for (const lab of labs.keys()) if (!records.labs.get(lab)) labs.delete(lab);
+		if (!labs.size) kept.delete(tag);
+	};
+	const { batches, untold } = memoryOf(records);
+	for (const [tag, { labs }] of batches) forget(batches, tag, labs);
+	for (const [tag, { rows }] of untold) forget(untold, tag, rows);
+}
+
 const NOT_FINISHED_SO =
 	"this round cannot be finished with --missing: send the rest as a new round of those labs";
 
@@ -669,6 +684,7 @@ export async function sentTagged(
 	if (dry) return drySaid(context, tag, sends, { ...options, n });
 	const agreed = agreedOrRefused(context, tag, sends, { ...options, n });
 	if ("exit" in agreed) return agreed;
+	memoryOf(context.records).untold.delete(tag);
 	const heldBefore = labs.map((lab) => answersOf(context, lab).count);
 	const batch = started(
 		context,

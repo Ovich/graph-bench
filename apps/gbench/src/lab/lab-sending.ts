@@ -851,15 +851,17 @@ export function launchedPlan(
 		context.records.variants.update(plan.name, { why });
 	if (plan.isNew) {
 		storeVariant(lab.folder, plan.name, plan.written);
-		context.records.variants.add({
-			name: plan.name,
-			lab: lab.name,
-			...(plan.parent ? { parent: plan.parent } : {}),
-			snapshot: snapshotOf(plan.written.files),
-			...(why ? { why } : {}),
-			changes: plan.changes,
-			request: JSON.parse(plan.written.body.toString("utf8")) as unknown,
-		});
+		// on record already when a write below failed the time before
+		if (!context.records.variants.get(plan.name))
+			context.records.variants.add({
+				name: plan.name,
+				lab: lab.name,
+				...(plan.parent ? { parent: plan.parent } : {}),
+				snapshot: snapshotOf(plan.written.files),
+				...(why ? { why } : {}),
+				changes: plan.changes,
+				request: JSON.parse(plan.written.body.toString("utf8")) as unknown,
+			});
 	}
 	if (!send.direct) writeIndex(lab.folder, { ...send.index, base: plan.name });
 	const round = sentRound(context, {

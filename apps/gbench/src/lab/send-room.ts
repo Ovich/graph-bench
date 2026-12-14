@@ -26,6 +26,8 @@ function roomMade() {
 	/** Places given to a lab that has not started its round yet. */
 	let given = 0;
 	let closedUntil = 0;
+	/** What tries cost that no record took, by experiment: until the bench ends, when their rows are failed at their estimate. */
+	const lost = new Map<number, number>();
 	const used = () =>
 		[...rounds].reduce(
 			(sum, each) => sum + (each.inRoom ? each.open : 0),
@@ -96,8 +98,14 @@ function roomMade() {
 			),
 		/** The variants with tries in flight; undefined for an ask's. */
 		variants: () => [...new Set([...rounds].map((each) => each.variant))],
-		/** What the sends in flight under some experiments may cost. */
+		/** A try's cost that could not be recorded: counted here. */
+		unrecorded: (experiment: number | undefined, dollars: number) => {
+			if (experiment !== undefined)
+				lost.set(experiment, (lost.get(experiment) ?? 0) + dollars);
+		},
+		/** What the sends in flight under some experiments may cost, and what could not be recorded. */
 		dollars: (isOne: (experiment: number) => boolean): number =>
+			[...lost].reduce((sum, [id, cost]) => sum + (isOne(id) ? cost : 0), 0) +
 			openOf(
 				(each) => each.experiment !== undefined && isOne(each.experiment),
 			).reduce((sum, each) => sum + each.open * (each.each ?? 0), 0),

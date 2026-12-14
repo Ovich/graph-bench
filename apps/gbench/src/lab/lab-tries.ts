@@ -88,30 +88,51 @@ function recorded(
 		: estimated
 			? estimate
 			: null;
-	context.records.tries.update(
-		{ variant: request.variant, round, n },
-		{
+	const { tries } = context.records;
+	const ref = { variant: request.variant, round, n };
+	const ended = {
+		firstContentMs: answer.timing.firstContent ?? undefined,
+		endedMs: answer.timing.ended,
+		// in place of the estimate it was sent with
+		cost: cost ?? undefined,
+		estimated: estimated || undefined,
+	};
+	let told = answer;
+	try {
+		tries.update(ref, {
+			...ended,
 			status: answered ? "answered" : "failed",
-			firstContentMs: answer.timing.firstContent ?? undefined,
-			endedMs: answer.timing.ended,
 			...(answer.message === undefined ? {} : { response: answer.message }),
 			...(answer.usage === undefined ? {} : { usage: answer.usage }),
-			// in place of the estimate it was sent with
-			cost: cost ?? undefined,
-			estimated: estimated || undefined,
 			...(answer.error
 				? {
 						error: `${answer.status} ${answer.error.type}: ${answer.error.message}`,
 					}
 				: {}),
-		},
-	);
+		});
+	} catch (refused) {
+		// a nearly full disk takes a try's row and refuses its answer: the answer is lost, what it cost is not
+		const message = `${answered ? "answered" : "failed"}, not stored: ${refused instanceof Error ? refused.message : String(refused)}`;
+		told = { ...answer, error: { type: "not_stored", message } };
+		try {
+			tries.update(ref, { ...ended, status: "failed", error: message });
+		} catch (error) {
+			roomOf(context.records).unrecorded(request.experiment, cost ?? 0);
+			throw error;
+		}
+	}
 	if (cost !== null) {
 		const lab = context.records.labs.get(request.lab);
 		if (lab)
 			context.records.labs.update(request.lab, { spent: lab.spent + cost });
 	}
-	return { n, answer, usage, cost, ...(estimated ? { estimated } : {}) };
+	return {
+		n,
+		answer: told,
+		usage,
+		cost,
+		...(estimated ? { estimated } : {}),
+	};
 }
 
 /** Async, so that a record that cannot be written ends the try as a failed send does. */

@@ -150,6 +150,7 @@ function purgedOlderThan(
 			});
 		}
 	const deleted = records.deleteRecordings(selected.recordingIds);
+	Lab.forgetGone(records);
 	const bytesAfter = folderSize(home);
 	const data: PurgeOlderData = {
 		olderThan,
@@ -224,6 +225,7 @@ function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
 	records.purgeEverything();
+	Lab.forgetGone(records);
 	return answerOf(
 		context,
 		"purge",
