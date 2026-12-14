@@ -169,6 +169,15 @@
 	border-radius: 50%;
 	box-shadow: 0 0 0 2px var(--bar);
 }
+/* where the agent is: beside the name; on the narrow rail under the icon, the marks above it */
+.rail-words:has(+ .pulse),
+.rail .g .gname:has(+ .pulse) {
+	flex: 0 1 auto;
+}
+.rail-words + .pulse,
+.gname + .pulse {
+	margin: 0 auto 0 -2px;
+}
 .rail-flag.waiting {
 	background: var(--wait);
 }
@@ -314,15 +323,6 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.follow {
-	color: var(--wait);
-	font-weight: 600;
-}
-.follow.on {
-	color: var(--faint);
-	font-weight: 400;
-}
-
 /* The header line */
 .hd {
 	grid-column: 2;
@@ -787,7 +787,6 @@ button.cl:hover {
 	.rail .c,
 	.rail .rect,
 	.rail-servers,
-	.follow.on,
 	.srvsum > span {
 		display: none;
 	}
@@ -803,6 +802,12 @@ button.cl:hover {
 	.rail-flag {
 		display: block;
 	}
+	.rail-x > .pulse {
+		position: absolute;
+		bottom: 5px;
+		right: 8px;
+		margin: 0;
+	}
 	.rail-foot {
 		flex-direction: column;
 		height: auto;
@@ -811,13 +816,6 @@ button.cl:hover {
 	}
 	.srvsum {
 		flex: none;
-	}
-	.follow {
-		font-size: 0;
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: var(--wait);
 	}
 	.hd-graph {
 		max-width: 130px;

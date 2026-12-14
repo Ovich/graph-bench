@@ -34,9 +34,14 @@ export function useShownGraph(options: {
 	const shownGraph = options.graphs.find((graph) => graph.graph_id === graphId);
 	const server = graphId ? serverOf(options.lastState, graphId) : undefined;
 	const serverUrl = server?.url ?? "";
+	// a place that names no run is the newest one's as the person came: the next run joins the list, it does not take over
+	const came = useRef<{ place: GraphPlace; run: string }>(undefined);
+	const askedRun =
+		place?.run ??
+		(came.current?.place === place ? came.current?.run : undefined);
 	const view = useGraphView(
 		graphId,
-		place?.run,
+		askedRun,
 		liveSeq,
 		// The structure is read again when the graph's server comes back, moves (a re-point) or changes state (v2-F6).
 		`${shownGraph?.state ?? ""}|${shownGraph?.since ?? ""}|${serverUrl}`,
@@ -45,12 +50,16 @@ export function useShownGraph(options: {
 	);
 	// The run read for another graph is never shown over this one, even for a moment (v2-F20).
 	const shownRun = view.run?.graphId === graphId ? view.run : undefined;
-	const runName = place?.run ?? shownRun?.name;
+	const runName = askedRun ?? shownRun?.name;
+	useEffect(() => {
+		if (place && !place.run && shownRun && came.current?.place !== place)
+			came.current = { place, run: shownRun.name };
+	}, [place, shownRun]);
 	const openedCall = place?.call;
 	const calls = useRunCalls(graphId, runName, openedCall, liveSeq);
 	// A graph newly shown opens on State when its run's thread has more than one run, on Graph otherwise
 	// (graph-bench-state#D11); the graph the page loaded on keeps the tool the hash names.
-	// A tool the person picked while the graph waited for its first run is kept: following never changes it.
+	// A tool the person picked while the graph waited for its first run is kept.
 	const toolChosenFor = useRef(graphId);
 	const toolWhenShown = useRef(tool);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the tool as the graph was shown, once per graph.
@@ -74,7 +83,7 @@ export function useShownGraph(options: {
 	// The place's run is still being read: a named run not yet answered, or the graph's runs not yet listed (experience-fixes#D13).
 	const runReading =
 		!shownRun &&
-		(!view.runsRead || view.runs.some((run) => run.name === place?.run));
+		(!view.runsRead || view.runs.some((run) => run.name === askedRun));
 	// The run is shown but its rows are not read yet: the table's header, no rows (experience-fixes#D13).
 	const callsReading = shownRun !== undefined && !calls.rowsRead;
 	return {

@@ -35,6 +35,7 @@ const railOf = (server: AgentServerState) =>
 			marks={{}}
 			onShow={() => {}}
 			onGraphs={() => {}}
+			beat={0}
 		/>,
 	);
 

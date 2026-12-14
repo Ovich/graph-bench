@@ -9,8 +9,10 @@ import {
 	type InstanceState,
 	isAppServer,
 } from "@graph-bench/contracts";
+import { isLabPlace, type PageAddress } from "../attention";
 import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
+import { Pulse } from "../lib/pulse";
 import { RecordBar } from "../recording";
 import { ExperimentsIcon, ProjectsIcon, TOOL_ICONS } from "./icons";
 import {
@@ -21,6 +23,8 @@ import { stateWords } from "./serving-state-words";
 
 /** A server with more graphs than this folds the ones that never ran. */
 const GRAPHS_WHOLE_MAX = 5;
+
+const AGENT_HERE = "your agent's newest act was here";
 
 /** A graph's state in a word, beside its name. */
 const graphStateShort: Record<GraphServingState, string> = {
@@ -53,7 +57,14 @@ export function Rail(props: {
 	shownGraph?: string;
 	onShow: (graphId: string) => void;
 	onGraphs: () => void;
+	/** Where the agent's newest act was, and a ring for each act the page learns of. */
+	agentAt?: PageAddress;
+	beat: number;
 }) {
+	const pulse = (
+		<Pulse beat={props.beat} off={props.disconnected} title={AGENT_HERE} />
+	);
+	const onExperiments = props.agentAt && isLabPlace(props.agentAt);
 	const servers = props.state?.servers ?? [];
 	const open = props.openExperiment;
 	const waits = open?.state === "with you" || props.labsMarked;
@@ -121,6 +132,7 @@ export function Rail(props: {
 						</em>
 					)}
 				</span>
+				{onExperiments && pulse}
 				<span className="c" data-testid="experiments-count">
 					{props.experimentCount}
 				</span>
@@ -142,6 +154,7 @@ export function Rail(props: {
 				onClick={props.onGraphs}
 			>
 				{TOOL_ICONS.graph}
+				{props.agentAt && !onExperiments && pulse}
 				{strongest && <i className={`rail-flag gmark ${strongest}`} />}
 			</button>
 			<div className="rail-servers">
@@ -163,13 +176,6 @@ export function Rail(props: {
 					servers={servers}
 					app={props.state?.langgraphConfig === null}
 				/>
-				<span
-					className={props.disconnected ? "follow" : "follow on"}
-					data-testid="follow-state"
-					title="the page follows your agent: its next act moves it"
-				>
-					{props.disconnected ? "disconnected" : "following"}
-				</span>
 				<button
 					type="button"
 					className="rail-icon theme"
@@ -260,6 +266,10 @@ function GraphRow(props: { graph: GraphState; rail: RailProps }) {
 	// a graph that never ran is in no need of a mark
 	const held = rail.marks[graph.graph_id];
 	const mark = held === "new" && !graph.runCount ? undefined : held;
+	const agentHere =
+		rail.agentAt &&
+		!isLabPlace(rail.agentAt) &&
+		rail.agentAt.graphId === graph.graph_id;
 	return (
 		<button
 			type="button"
@@ -269,6 +279,9 @@ function GraphRow(props: { graph: GraphState; rail: RailProps }) {
 			onClick={() => rail.onShow(graph.graph_id)}
 		>
 			<span className="gname">{graph.name}</span>
+			{agentHere && (
+				<Pulse beat={rail.beat} off={rail.disconnected} title={AGENT_HERE} />
+			)}
 			{graph.state && graph.state !== "up" && (
 				<span className="gstate">{graphStateShort[graph.state]}</span>
 			)}

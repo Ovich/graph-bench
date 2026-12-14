@@ -53,7 +53,7 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 			},
 		);
 		const ended = new Promise((done) => running.on("exit", done));
-		// The page follows the run the bench started; following never changes the tool.
+		// The graph's first run shows as it comes; the tool stays the one the person picked.
 		const firstCall = page.locator(
 			'[data-testid="call-row"][data-call="0001"]',
 		);
@@ -75,6 +75,43 @@ test("research_js: a call appears answering, fills when it ends, and opens at it
 		await expect(page.getByTestId("address-bar")).toContainText(
 			/research_js\/[^/]+\/0002/,
 		);
+
+		// the pane's width: dragged, it rests at the nearest step; the arrows move it; all of it hides the list
+		await page.setViewportSize({ width: 1440, height: 800 });
+		const pane = page.getByTestId("inspector");
+		const line = page.getByTestId("side-line");
+		const share = () =>
+			pane.evaluate((side) =>
+				Math.round(
+					(side.clientWidth / (side.parentElement as Element).clientWidth) *
+						100,
+				),
+			);
+		const rows = page.getByTestId("call-row").first();
+		expect(await share()).toBe(44);
+		const grip = await line.boundingBox();
+		if (!grip) throw new Error("the pane has no line to move");
+		await page.mouse.move(grip.x + 5, 400);
+		await page.mouse.down();
+		await page.mouse.move(grip.x - 100, 400, { steps: 4 });
+		await page.mouse.up();
+		expect(await share()).toBe(60);
+		await line.press("ArrowLeft");
+		expect(await share()).toBeGreaterThan(98);
+		await expect(rows).toBeHidden();
+		await line.press("Escape");
+		await expect(pane).toHaveCount(0);
+		await expect(rows).toBeVisible();
+		// the width chosen holds for the next one opened, and after a reload; the whole width does not
+		await page.locator('[data-testid="call-row"][data-call="0003"]').click();
+		expect(await share()).toBe(60);
+		await page.reload();
+		await page.locator('[data-testid="call-row"][data-call="0001"]').click();
+		expect(await share()).toBe(60);
+		// under the list there is no line to move
+		await page.setViewportSize({ width: 900, height: 800 });
+		await expect(pane).toBeVisible();
+		await expect(line).toBeHidden();
 	} finally {
 		gbench("--stop");
 	}

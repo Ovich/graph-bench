@@ -14,6 +14,13 @@
 		display: none;
 	}
 }
+@container list (max-width: 520px) {
+	.state-list .dt-head,
+	.state-list .dt-row {
+		grid-template-columns: var(--name) minmax(70px, 1fr) minmax(90px, 1.2fr);
+		column-gap: 10px;
+	}
+}
 .state-list .what,
 .client-list .what {
 	min-width: 0;

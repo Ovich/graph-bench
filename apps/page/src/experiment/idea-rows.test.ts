@@ -99,3 +99,58 @@ test("the same edit with no reason is one row over both calls; a waiting origina
 	expect(rows.ideas[0]?.variants).toEqual(["l-2", "l-3"]);
 	expect(rows.original?.verdict?.standing).toBe("to confirm");
 });
+
+test("where the original context has no reply there is nothing to compare: no figure from it, and the idea's row counts only the calls where both have one", () => {
+	const original = (lab: string, more: Partial<ExperimentRound>) =>
+		round(lab, [], { lab, baseline: true, ...more });
+	const idea = (lab: string, pass: number) =>
+		round(`${lab}-2`, [mark("judge", pass, 1)], {
+			lab,
+			why: "shorter",
+			out: [10],
+		});
+	const rowsOf = (lost: Partial<ExperimentRound>) =>
+		experimentRowsOf(
+			{
+				...detailOf([]),
+				calls: [
+					{
+						lab: "answered",
+						rounds: [
+							original("answered", {
+								grades: [mark("judge", 1, 1)],
+								out: [20],
+							}),
+							idea("answered", 1),
+						],
+					},
+					{ lab: "lost", rounds: [original("lost", lost), idea("lost", 0)] },
+				],
+			} as unknown as ExperimentDetail,
+			new Map(),
+		).ideas[0];
+	for (const lost of [{ failed: 1 }, { sending: 1 }]) {
+		const row = rowsOf(lost);
+		expect(row?.counts.get("passed")).toEqual([1, 1]);
+		expect(row?.originalCounts.get("passed")).toEqual([1, 1]);
+		expect(row?.leftOut).toBe(1);
+		const alone = row?.lanes.find((lane) => lane.lab === "lost");
+		expect(alone?.compared).toBe(false);
+		expect(alone?.counts.get("passed")).toEqual([0, 1]);
+		expect(alone?.originalCounts.size).toBe(0);
+	}
+	expect(rowsOf({ out: [20] })?.counts.get("passed")).toEqual([1, 2]);
+});
+
+test("an idea whose only call has no original reply keeps its own count, with nothing beside it", () => {
+	const [row] = experimentRowsOf(
+		detailOf([
+			round("l", [], { baseline: true, failed: 1 }),
+			round("l-2", [mark("judge", 1, 1)], { why: "shorter", out: [10] }),
+		]),
+		new Map(),
+	).ideas;
+	expect(row?.counts.get("passed")).toEqual([1, 1]);
+	expect(row?.originalCounts.size).toBe(0);
+	expect(row?.leftOut).toBe(0);
+});

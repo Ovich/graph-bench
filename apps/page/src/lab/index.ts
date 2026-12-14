@@ -8,5 +8,11 @@ export {
 	RoundContext,
 	TextDiff,
 } from "./lab-context";
-export { asRead, readPathsOf } from "./reply-reading";
+export {
+	asRead,
+	type ReplyPart,
+	readPathsOf,
+	replyPartsOf,
+	replyWordsOf,
+} from "./reply-reading";
 export { useVersionedReads } from "./versioned-read";

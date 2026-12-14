@@ -11,8 +11,9 @@ import {
 	type LabDetail,
 } from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { replyWordsOf } from "../lab";
 import { countOf, dollarsOf } from "../lib/amount-words";
-import { localTimeOf } from "../lib/local-time";
+import { momentWordsOf } from "../lib/local-time";
 import { NodeFilter } from "../lib/node-filter";
 import { Fact, matchesFilter, ToolPage } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
@@ -34,6 +35,7 @@ import {
 	triesOf,
 } from "./idea-rows";
 import { IdeasTable } from "./ideas-table";
+import { workSpanWordsOf } from "./pauses";
 import "./experiments-screen.css";
 import "./ideas.css";
 
@@ -425,7 +427,7 @@ function OpenedExperiment(
 									...row.variants,
 									row.idea?.found ?? "",
 									...(props.lab ? triesOf(props.lab, row.rounds) : []).map(
-										(each) => each.reply ?? "",
+										replyWordsOf,
 									),
 								) ||
 									row.variants.some((variant) => foundIn.includes(variant))),
@@ -436,6 +438,7 @@ function OpenedExperiment(
 					onOpen={(row) => open(row)}
 					pane={{
 						label: "the idea opened",
+						start: 60,
 						title: (row) => (
 							<>
 								<span>{row.title}</span>
@@ -500,13 +503,10 @@ function ExperimentFacts(props: {
 }) {
 	const { experiment, rows, lookedAt } = props;
 	const { ideas } = rows;
-	const minutes =
+	const worked =
 		rows.firstAt && rows.lastAt
-			? Math.max(
-					1,
-					Math.round(
-						(Date.parse(rows.lastAt) - Date.parse(rows.firstAt)) / 60_000,
-					),
+			? workSpanWordsOf(
+					Math.max(60_000, Date.parse(rows.lastAt) - Date.parse(rows.firstAt)),
 				)
 			: undefined;
 	const fresh = lookedAt ? ideas.filter((row) => row.at > lookedAt).length : 0;
@@ -516,7 +516,7 @@ function ExperimentFacts(props: {
 			<Fact
 				lead
 				value={rows.tryCount}
-				label={`${rows.tryCount === 1 ? "try" : "tries"}${minutes ? ` in ${minutes} min` : ""}`}
+				label={`${rows.tryCount === 1 ? "try" : "tries"}${worked ? ` in ${worked}` : ""}`}
 			/>
 			{experiment.calls.length > 0 && (
 				<Fact
@@ -527,7 +527,7 @@ function ExperimentFacts(props: {
 			{fresh > 0 && lookedAt && (
 				<Fact
 					value={fresh}
-					label={`new since you last looked, ${localTimeOf(lookedAt, "minutes")}`}
+					label={`new since you last looked, ${momentWordsOf(lookedAt)}`}
 				/>
 			)}
 			{rows.lost > 0 && (

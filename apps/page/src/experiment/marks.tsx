@@ -19,13 +19,16 @@ export function CheckFigures(props: {
 	count?: Count;
 	/** The original context's, on the same calls. */
 	original?: Count;
+	/** Which calls it counts, when not all. */
+	on?: string;
 	/** Opens the replies that did not pass; absent, the figures are only read. */
 	onFailed?: () => void;
 	/** Draws the two shares. */
 	line?: boolean;
 }) {
 	const { check, count, original } = props;
-	if (!count?.[1]) return <span className="chk none">not graded</span>;
+	// a mark nobody gave is an empty cell: "not graded" beside a check's name reads as a mark
+	if (!count?.[1]) return <span className="chk" />;
 	const failed = count[1] - count[0];
 	const figures = (
 		<>
@@ -36,7 +39,14 @@ export function CheckFigures(props: {
 		<span className="chk">
 			<span
 				className={count[2] ? "chk-fig named" : "chk-fig"}
-				title={count[2] && `the marks of ${count[2].by}; ${count[2].others}`}
+				title={
+					[
+						...(count[2]
+							? [`the marks of ${count[2].by}; ${count[2].others}`]
+							: []),
+						...(props.on ? [props.on] : []),
+					].join("\n") || undefined
+				}
 			>
 				{props.onFailed && failed > 0 ? (
 					<button
@@ -85,7 +95,7 @@ const LENGTH_MAX = 2;
 export function LengthMark(props: { lengths: number[]; words: string }) {
 	return (
 		<span className="len" title={props.words}>
-			<u />
+			{props.lengths.length > 0 && <u />}
 			{props.lengths.map((length, index) => (
 				<s
 					// biome-ignore lint/suspicious/noArrayIndexKey: the tries in order, equal lengths repeat

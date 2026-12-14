@@ -962,7 +962,7 @@ export async function sentLab(
 			...(Experiment.spendLine(context) ?? []),
 		);
 	const last = outcomes.at(-1)?.plan.name ?? lab.name;
-	// D35 (5): what was sent moves a following page, whatever its tries answered
+	// D35 (5): what was sent is an act, whatever its tries answered
 	const acted = outcomes.length ? ({ acted: true } as const) : {};
 	if (refusal)
 		return {

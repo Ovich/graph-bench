@@ -1,15 +1,19 @@
 // Every idea of the experiment on one line: where it stands, how many of its tries passed each check and how long its
 // replies were, each against the original context on the recorded calls the idea itself was tried on. The page's one way
 // to move between ideas; a column's name sorts by it. The original context is the last line and stays in sight.
-import { type CSSProperties, useMemo } from "react";
+import { type CSSProperties, Fragment, useMemo } from "react";
 import { countOf } from "../lib/amount-words";
 import { useWidth } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { distinctTitles } from "../lib/distinct-titles";
-import { localTimeOf } from "../lib/local-time";
 import { Key, ToolRow, useToolList } from "../lib/tool-page";
 import { originalCallsWordsOf } from "./experiment-words";
-import { STANDING_WORDS, StandingChip } from "./idea-parts";
+import {
+	SentAt,
+	STANDING_WORDS,
+	StandingChip,
+	sentCharsOf,
+} from "./idea-parts";
 import {
 	areOneWord,
 	type ExperimentRows,
@@ -21,7 +25,10 @@ import {
 	tallyOf,
 } from "./idea-rows";
 import { CheckFigures, LengthMark, ratioWords } from "./marks";
+import { pausesOf, workSpanWordsOf } from "./pauses";
 
+/** With more checks than this each one is given less of the line. */
+const MANY_CHECKS = 3;
 /** One character of a title, on average. */
 const TITLE_CHAR = 6.9;
 
@@ -67,11 +74,15 @@ export function IdeasTable(props: {
 		[rows],
 	);
 	const decimals = decimalsOf(shown.map((row) => row.cost));
+	const sent = sentCharsOf(shown);
 	const { checks } = rows;
 	const titles = distinctTitles(
 		shown.map((row) => row.title),
 		Math.floor(titleWidth / TITLE_CHAR),
 	);
+	// in the order they were sent only: under another, two rows beside each other were not sent one after the other
+	const pauses =
+		props.sort === "standing" ? pausesOf(shown) : new Map<string, number>();
 	const isNew = (row: IdeaRow) =>
 		row.idea !== undefined &&
 		props.lookedAt !== undefined &&
@@ -128,10 +139,14 @@ export function IdeasTable(props: {
 				)}
 			</Key>
 			<div
-				className={`dt-pane list ideas-list${checks.length ? "" : " ungraded"}${words ? " words" : ""}`}
+				className={`dt-pane list ideas-list${checks.length ? "" : " ungraded"}${words ? " words" : ""}${checks.length > MANY_CHECKS ? " many" : ""}`}
 				style={
 					{
 						"--checks": Math.max(1, checks.length),
+						"--sent": `${sentWidth(sent.whole)}px`,
+						"--sent-narrow": `${sentWidth(sent.narrow)}px`,
+						"--standing": `${standingWidthOf(shown)}px`,
+						"--figure": `${figureWidthOf(shown, checks)}px`,
 						"--cost": `${Math.ceil((decimals + 3) * 7.6)}px`,
 					} as CSSProperties
 				}
@@ -173,24 +188,41 @@ export function IdeasTable(props: {
 					<span className="r col-cost">
 						{head("cost", "cost", "press to sort")}
 					</span>
+					<span className="r">
+						{head(
+							"standing",
+							"sent",
+							"by when the newest round started, the newest first; what waits for you, then what was kept, before the rest",
+						)}
+					</span>
 				</div>
 				<div className="dt-list">
 					{shown.map((row, index) => (
-						<IdeaLine
-							key={row.key}
-							row={row}
-							title={titles[index] ?? row.title}
-							checks={checks}
-							words={words}
-							decimals={decimals}
-							callCount={rows.callCount}
-							isNew={isNew(row)}
-							open={row.key === props.opened}
-							onOpen={(first) => props.onOpen(row, first)}
-							onToggle={() =>
-								props.onOpen(row.key === props.opened ? undefined : row)
-							}
-						/>
+						<Fragment key={row.key}>
+							{pauses.has(row.key) && (
+								<div
+									className="idle"
+									data-testid="idle"
+									title="between the starts of their newest rounds"
+								>
+									{workSpanWordsOf(pauses.get(row.key) ?? 0)}
+								</div>
+							)}
+							<IdeaLine
+								row={row}
+								title={titles[index] ?? row.title}
+								checks={checks}
+								words={words}
+								decimals={decimals}
+								callCount={rows.callCount}
+								isNew={isNew(row)}
+								open={row.key === props.opened}
+								onOpen={(first) => props.onOpen(row, first)}
+								onToggle={() =>
+									props.onOpen(row.key === props.opened ? undefined : row)
+								}
+							/>
+						</Fragment>
 					))}
 				</div>
 				{shown.length === 0 && <div className="dt-none">No idea matches.</div>}
@@ -198,6 +230,29 @@ export function IdeasTable(props: {
 		</>
 	);
 }
+
+/** A time's characters in pixels. */
+const sentWidth = (chars: number) => Math.ceil(chars * 6.6 + 2);
+
+/** What the standings shown take and no more: with none, the names have the room. */
+function standingWidthOf(rows: IdeaRow[]): number {
+	const longest = Math.max(
+		0,
+		...rows.map(
+			({ idea, verdict }) => (idea ?? verdict)?.standing?.length ?? 0,
+		),
+	);
+	return longest && Math.ceil(longest * 6.2 + 18);
+}
+
+/** A check's own figures, for a list with no room for more. */
+const figureWidthOf = (rows: IdeaRow[], checks: string[]): number =>
+	Math.max(
+		44,
+		...rows.flatMap(({ counts }) =>
+			checks.map((check) => (counts.get(check) ?? []).join("/").length * 7 + 4),
+		),
+	);
 
 function IdeaLine(props: {
 	row: IdeaRow;
@@ -236,10 +291,7 @@ function IdeaLine(props: {
 			<span className="idea-standing">
 				{spoken && <StandingChip idea={spoken} />}
 			</span>
-			<span
-				className="idea-title"
-				title={`${row.title} · last sent ${localTimeOf(row.at)}`}
-			>
+			<span className="idea-title" title={row.title}>
 				<span>{props.title}</span>
 				{lost > 0 && idea && (
 					<button
@@ -263,6 +315,11 @@ function IdeaLine(props: {
 					check={check}
 					count={row.counts.get(check)}
 					original={idea ? row.originalCounts.get(check) : undefined}
+					on={
+						idea && row.leftOut
+							? `on the ${countOf(row.lanes.length - row.leftOut, "call")} where both have a reply; ${row.leftOut} left out`
+							: undefined
+					}
 					onFailed={
 						marked ? () => props.onOpen({ kind: "check", check }) : undefined
 					}
@@ -291,7 +348,7 @@ function IdeaLine(props: {
 				</span>
 			) : (
 				<span className="r col-len">
-					{idea ? ratioWords(medianOf(lengths)) : ""}
+					{idea && lengths.length > 0 ? ratioWords(medianOf(lengths)) : ""}
 				</span>
 			)}
 			<span className="r col-tries">
@@ -300,6 +357,7 @@ function IdeaLine(props: {
 			<span className="r col-cost">
 				<ColumnDollars dollars={row.cost} decimals={props.decimals} />
 			</span>
+			<SentAt at={row.at} rounds={row.rounds} />
 		</ToolRow>
 	);
 }
