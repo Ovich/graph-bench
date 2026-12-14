@@ -172,6 +172,19 @@ test("resend --tag: a failed lab's row says why and the next lab goes; a refused
 		const stopped = await resend();
 		expect(sent).toHaveLength(4);
 		expect(stopped.exit).toBe(1);
+		// a failed try uses up no free one: two failed so far, three still go without an experiment
+		const free = await resendVerb(
+			context as never,
+			{
+				args: ["a"],
+				flags: { n: "3" },
+				send: {
+					apiKey: "stub-not-a-key",
+					baseUrl: `http://127.0.0.1:${api.port}`,
+				},
+			} as never,
+		);
+		expect(free.text).toContain("v:a/t:3  failed  401");
 		expect(stopped.text).toContain("401 authentication_error: refused");
 		expect(stopped.text).toContain(
 			"c  not sent: the API refused the key (401)",

@@ -172,6 +172,10 @@ export function gatedSendOf(
 	why: string | undefined,
 ): GatedSend {
 	const tries = triesOfVariant(context, plan.name);
+	// a failed try gave no answer: it uses up no free one
+	const held = context.records.tries
+		.ofVariant(plan.name)
+		.filter((each) => each.kind === "try" && each.status !== "failed").length;
 	const stored = Experiment.ideaFacts(context, plan.name);
 	const baseline = plan.isNew
 		? !plan.parent && plan.name === lab.name && !lab.error
@@ -182,7 +186,7 @@ export function gatedSendOf(
 	return {
 		lab: lab.name,
 		variant: plan.name,
-		kind: isFreeSend(plan, n, tries) ? "free" : "counted",
+		kind: isFreeSend(plan, n, held) ? "free" : "counted",
 		...(sentWith ? { why: sentWith } : {}),
 		...(edit ? { edit } : {}),
 		...(baseline ? { baseline } : {}),
