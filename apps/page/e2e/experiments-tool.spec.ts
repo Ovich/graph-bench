@@ -158,15 +158,14 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 		);
 		const decided = page.getByTestId("comparison-row");
 		await expect(decided).toHaveCount(1);
-		await expect(decided.getByTestId("decision")).toContainText(
-			"kept by human",
-		);
-		await expect(decided.getByTestId("decision")).toContainText("yes, keep it");
+		await expect(decided.getByTestId("decision")).toHaveText("kept human");
+		await decided.hover();
+		await expect(page.getByRole("tooltip")).toContainText("yes, keep it");
 		await page.getByRole("button", { name: "Versions 2" }).click();
 		const rows = page.getByTestId("version-row");
 		await expect(rows).toHaveCount(2);
-		await expect(rows.first()).toContainText("a shorter report");
-		await expect(rows.last()).toContainText("the original");
+		await expect(rows.first()).toContainText("v1");
+		await expect(rows.last()).toContainText("original");
 		await rows.first().click();
 		const idea = page.getByTestId("opened-idea");
 		await expect(idea).toContainText("yes, keep it");

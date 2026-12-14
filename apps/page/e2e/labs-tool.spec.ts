@@ -84,7 +84,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 		// A lab outside any experiment sends only the original context: one row; opened beside it, its two replies.
 		const rows = page.getByTestId("version-row");
 		await expect(rows).toHaveCount(1);
-		await expect(rows.first()).toContainText("the original");
+		await expect(rows.first()).toContainText("original");
 		await rows.first().click();
 		const idea = page.getByTestId("opened-idea");
 		await expect(idea).toBeVisible();

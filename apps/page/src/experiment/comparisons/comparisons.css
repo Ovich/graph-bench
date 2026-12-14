@@ -1120,6 +1120,7 @@
 }
 .c-version {
 	width: 60px;
+	text-overflow: ellipsis;
 }
 .c-step {
 	width: 128px;

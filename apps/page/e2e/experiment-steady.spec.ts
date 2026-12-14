@@ -104,7 +104,7 @@ test("labs imported and sent for the open experiment never move what the human r
 
 		await page.setViewportSize({ width: 1440, height: 700 });
 		await page.goto(data.url);
-		const idea = page.getByTestId("version-row").filter({ hasText: WHY });
+		const idea = page.getByTestId("version-row").filter({ hasText: /^v1/ });
 		await idea.click();
 		const calls = page.getByTestId("opened-idea").getByTestId("idea-call");
 		await expect(calls).toHaveCount(cases.length);

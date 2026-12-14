@@ -53,7 +53,12 @@ export function VersionsList(props: {
 								{held && version ? (
 									<VersionNumber held={held} of={version.key} />
 								) : row.idea ? (
-									"v…"
+									// numbered by an experiment; outside one it goes by the name it was sent under
+									held ? (
+										"v…"
+									) : (
+										newestRoundOf(row).variant
+									)
 								) : (
 									"original"
 								)}
