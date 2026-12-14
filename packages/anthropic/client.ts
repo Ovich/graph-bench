@@ -15,8 +15,8 @@ export type SendOptions = {
 	betas?: string[];
 	/** Called once, when the answer's first content arrives. */
 	onFirstContent?: () => void;
-	/** Called when the API asks to slow down (429, 529) and the send waits to go again: when it was sent, and the wait. */
-	onLimited?: (sentAt: number, waitMs: number) => void;
+	/** Called when the API asks to slow down (429, 529) and the send waits to go again, this long. */
+	onLimited?: (waitMs: number) => void;
 	/** No byte for this long ends the send; `STREAM_IDLE_LIMIT_MS` when not given. */
 	idleLimitMs?: number;
 };
@@ -236,7 +236,7 @@ async function send(body: string, options: SendOptions): Promise<Answer> {
 			answer.retryAfterMs ?? 2_000 * 2 ** attempt,
 			RETRY_WAIT_MOST_MS,
 		);
-		options.onLimited?.(answer.timing.sent, waitMs);
+		options.onLimited?.(waitMs);
 		await new Promise((resolve) => setTimeout(resolve, waitMs));
 	}
 }

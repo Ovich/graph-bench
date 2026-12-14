@@ -236,7 +236,7 @@ function turnOf(
 			context,
 			batch.experiment,
 			roomOf(context.records).dollars(batch.experiment),
-			priceOf(context, now.plan) * sent.tries,
+			(priceOf(context, now.plan) ?? 0) * sent.tries,
 		);
 		if (batch.stopped) return undefined;
 	} else if (
@@ -259,12 +259,9 @@ function turnOf(
 	return launched.done;
 }
 
-const priceOf = (context: LabContext, plan: PlannedVariant): number =>
-	estimateOf(
-		context,
-		modelOf(plan.written),
-		plan.written.body.toString("utf8"),
-	) ?? 0;
+/** What one send of a plan may cost; null with no price. */
+const priceOf = (context: LabContext, { written }: PlannedVariant) =>
+	estimateOf(context, modelOf(written), written.body.toString("utf8"));
 
 /** The labs sent side by side, as many as the room takes; it goes on past the answer, and the instance with it. */
 function started(
@@ -319,56 +316,36 @@ const rowsOf = (context: LabContext, batch: Batch): Row[] =>
 		};
 	});
 
-/** What a lab's row says when it has all it was sent for. */
+/** It has all it was sent for. */
 const isWhole = (row: Row): boolean =>
 	row.variant !== undefined && !row.failed && !row.sending && !row.notSent;
 
-const ROWS_MOST = 20;
-
-/** The labs in text: those that have all they were sent for as one count, the stopped ones as one line, the rest a row each. */
+/** The labs in text: the complete ones as a count, those a stop left out as one line, the others a row each. */
 function rowLines(rows: Row[], stopped: Stop | undefined): string[] {
 	const whole = rows.filter(isWhole).length;
-	const left = stopped
-		? rows.filter((row) => row.why === `not sent: ${stopped.why}`)
-		: [];
-	const others = rows.filter((row) => !isWhole(row) && !left.includes(row));
-	const names = left.slice(0, ROWS_MOST).map((row) => row.lab);
+	const left = `not sent: ${stopped?.why}`;
+	const leftOut = rows.filter((row) => row.why === left).length;
 	return [
 		...(whole ? [`complete: ${plural(whole, "lab")}`] : []),
-		...others.slice(0, ROWS_MOST).map(rowLine),
-		...(others.length > ROWS_MOST
-			? [`and ${others.length - ROWS_MOST} more labs like these`]
-			: []),
-		...(left.length
-			? [
-					`${plural(left.length, "lab")} not sent: ${stopped?.why}  (${names.join(", ")}${left.length > names.length ? ", …" : ""})`,
-				]
-			: []),
+		...rows.filter((row) => !isWhole(row) && row.why !== left).map(rowLine),
+		...(leftOut ? [`${plural(leftOut, "lab")} ${left}`] : []),
 	];
 }
 
-/** What the batch may cost, the labs no price covers apart. */
+/** What the batch may cost, and the line that names a model with no price. */
 function estimateOfAll(context: LabContext, labs: Priced[]) {
-	const unpriced = labs.filter(
-		(each) =>
-			estimateOf(
-				context,
-				modelOf(each.plan.written),
-				each.plan.written.body.toString("utf8"),
-			) === null,
-	);
-	const models = [
-		...new Set(unpriced.map((each) => modelOf(each.plan.written))),
-	];
+	const prices = labs.map((each) => priceOf(context, each.plan));
+	const unpriced = labs.filter((_, at) => prices[at] === null);
+	const models = new Set(unpriced.map((each) => modelOf(each.plan.written)));
 	return {
 		dollars: labs.reduce(
-			(sum, each) => sum + priceOf(context, each.plan) * each.tries,
+			(sum, each, at) => sum + (prices[at] ?? 0) * each.tries,
 			0,
 		),
 		unpriced: unpriced.length,
 		line: unpriced.length
 			? [
-					`no price for ${models.join(", ")}: the budget cannot stop these ${plural(unpriced.length, "lab")}`,
+					`no price for ${[...models].join(", ")}: the budget cannot stop these ${plural(unpriced.length, "lab")}`,
 				]
 			: [],
 	};
@@ -410,10 +387,11 @@ function agreedOrRefused(
 			words: "free original-context tries (no experiment)",
 		};
 	const { budget } = experiment.mandate;
-	const left =
-		budget -
-		experiments.questionSpendOf(experiment.question) -
-		roomOf(context.records).dollars(experiment.id);
+	const left = Experiment.leftOf(
+		context,
+		experiment,
+		roomOf(context.records).dollars(experiment.id),
+	);
 	const n = Math.max(0, ...labs.map((each) => each.tries));
 	if (estimate.dollars > left) {
 		const fits = Math.floor((left / estimate.dollars) * n);
@@ -441,41 +419,25 @@ const answeredOf = (context: LabContext, lab: LabRecord): number =>
 const missingLine = (tag: string, n: number): string =>
 	gbenchLine("resend", "--tag", tag, "--n", String(n), "--missing");
 
-/**
- * How a plain round that was cut can be finished: the total that does it, when every lab held as many before; else why
- * not. While it runs, the total that waits for it.
- */
+/** The total that finishes a plain round that was cut, when every lab held as many before; else that it cannot be. While it runs, the total that waits for it. */
 function finishing(
-	context: LabContext,
 	tag: string,
-	labs: LabRecord[],
-	batch: Batch,
+	batch: Pick<Batch, "n" | "ended">,
 	heldBefore: number[],
 ): { lines: string[]; next: string[] } {
 	const lowest = Math.min(...heldBefore);
 	const total = lowest + batch.n;
-	if (!batch.ended)
+	const canBe = total <= TRIES_MOST && Math.max(...heldBefore) === lowest;
+	if (!batch.ended || canBe)
 		return {
 			lines: [],
 			next: [missingLine(tag, Math.min(TRIES_MOST, total))],
 		};
-	const now = labs.map((lab) => answeredOf(context, lab));
-	const most = Math.max(...now);
-	if (Math.max(...heldBefore) !== lowest && most <= TRIES_MOST)
-		return {
-			lines: [
-				`labs hold ${Math.min(...now)} to ${most} tries: --missing --n ${most} brings all to ${most}`,
-			],
-			next: [missingLine(tag, most)],
-		};
-	if (total <= TRIES_MOST)
-		return { lines: [], next: [missingLine(tag, total)] };
-	const short = rowsOf(context, batch).find((row) => !isWhole(row));
 	return {
 		lines: [
 			"this round cannot be finished with --missing: send the rest as a new round of those labs",
 		],
-		next: short ? [gbenchLine("resend", short.lab)] : [],
+		next: [],
 	};
 }
 
@@ -527,9 +489,7 @@ export async function sentTagged(
 	const anySent = rows.some((row) => row.variant);
 	const toGo = batch.ended ? 0 : rows.filter((row) => !isWhole(row)).length;
 	const whole = batch.ended && rows.every(isWhole);
-	const finish = whole
-		? undefined
-		: finishing(context, tag, labs, batch, heldBefore);
+	const finish = whole ? undefined : finishing(tag, batch, heldBefore);
 	const short = rows.some((row) => !row.variant || row.answered === 0);
 	const answer = anySent ? sentAnswer : labAnswer;
 	return answer(

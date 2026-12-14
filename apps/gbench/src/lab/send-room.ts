@@ -1,5 +1,5 @@
 // What is being sent now, in memory, one per instance: every round's tries from the moment it starts (their numbers and
-// their estimate, those not sent yet included), and the room the batches' labs enter, smaller when the API says so.
+// their estimate, those not sent yet included), and the room the batches' labs enter, closed while the API asks to wait.
 // If the instance ends it is gone, and nothing is to clean: what was never sent is on no record.
 import type { Records } from "../records";
 
@@ -23,10 +23,8 @@ interface Round {
 function roomMade() {
 	const rounds = new Set<Round>();
 	const waiting: { need: number; enter: () => void }[] = [];
-	let size = ROOM;
 	/** Places given to a lab that has not started its round yet. */
 	let given = 0;
-	let halvedAt = 0;
 	let closedUntil = 0;
 	const used = () =>
 		[...rounds].reduce(
@@ -38,12 +36,11 @@ function roomMade() {
 		if (closedMs > 0 && waiting.length) return void setTimeout(letIn, closedMs);
 		for (let next = waiting[0]; next; next = waiting[0]) {
 			// one larger than the room goes alone, and nothing passes it
-			if (used() > 0 && used() + next.need > size) return;
+			if (used() > 0 && used() + next.need > ROOM) return;
 			waiting.shift();
 			given += next.need;
 			next.enter();
 		}
-		if (!rounds.size && !given) size = ROOM;
 	};
 	const openOf = (held: (round: Round) => boolean) => [...rounds].filter(held);
 	return {
@@ -87,13 +84,9 @@ function roomMade() {
 				over: () => ended(held.open),
 			};
 		},
-		/** The API asks to slow down: half the room, once for all the sends already out, and no entry during the wait. */
-		limited: (sentAt: number, waitMs: number) => {
-			const now = Date.now();
-			closedUntil = Math.max(closedUntil, now + waitMs);
-			if (sentAt <= halvedAt) return;
-			halvedAt = now;
-			size = Math.ceil(size / 2);
+		/** The API asks to slow down: no lab enters during the wait. */
+		closedFor: (ms: number) => {
+			closedUntil = Math.max(closedUntil, Date.now() + ms);
 		},
 		/** A variant's tries not ended, those not sent yet included. */
 		inFlight: (variant: string): number =>

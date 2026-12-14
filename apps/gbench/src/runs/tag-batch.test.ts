@@ -72,34 +72,27 @@ test("a lab larger than the room goes alone and is not passed over; a single res
 	expect(bench.asked.get("big")).toBe(20);
 });
 
-test("429s that come together halve the room once; it is whole again once nothing is in flight or waits", async () => {
-	const bench = made({ answerMs: 40 });
+test("a 429 closes the door for the wait the API asks: what is out goes again, no other lab enters, then all are answered", async () => {
+	const bench = made();
 	await bench.experiment(50);
-	await withLabs(bench, labNames(12), "t");
-	let refused = 0;
-	let open = 0;
-	let mostAfter = 0;
-	bench.reply(async () => {
-		// the first five sends are refused together
-		if (refused < 5) {
-			refused++;
-			return refusal(429, 0.05);
+	await withLabs(bench, labNames(30), "t");
+	const at = new Map<string, number>();
+	let refusedAt = 0;
+	bench.reply(async (lab) => {
+		at.set(lab, at.get(lab) ?? Date.now());
+		if (!refusedAt) {
+			refusedAt = Date.now();
+			return refusal(429, 0.4);
 		}
-		open++;
-		mostAfter = Math.max(mostAfter, open);
-		await Bun.sleep(150);
-		open--;
+		await Bun.sleep(5);
 		return answered();
 	});
-	const slowed = await bench.resend({ tag: "t", n: "1" });
-	expect(slowed.exit).toBe(0);
-	expect(bench.total()).toBe(12 + 5);
-	// 12 labs were out at once; what came later met a room of 9, never of 5 or less
-	const twelve = labNames(18, "e");
-	await withLabs(bench, twelve, "u");
-	mostAfter = 0;
-	await bench.resend({ tag: "u", n: "1" });
-	expect(mostAfter).toBe(18);
+	expect((await bench.resend({ tag: "t", n: "3" })).exit).toBe(0);
+	expect(bench.total()).toBe(91);
+	// labs first seen after the refusal was heard waited for the door
+	const late = [...at.values()].filter((ms) => ms > refusedAt + 150);
+	expect(late.length).toBeGreaterThan(20);
+	expect(Math.min(...late)).toBeGreaterThanOrEqual(refusedAt + 390);
 });
 
 test("a lab no longer free at its turn is not sent", async () => {

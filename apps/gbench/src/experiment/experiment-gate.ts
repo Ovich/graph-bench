@@ -113,17 +113,23 @@ const ideaOpen: GateCheck = (context, experiment, send) => {
 	};
 };
 
-const budgetReached: GateCheck = (context, experiment, send) => {
-	const spent = context.records.experiments.questionSpendOf(
-		experiment.question,
-	);
-	const budget = experiment.mandate.budget;
-	const inFlight = send.inFlight ?? 0;
-	return spent + inFlight >= budget
+/** What is left of the budget once the sends in flight are counted, at what they may cost. */
+export const leftOf = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	inFlight = 0,
+): number =>
+	experiment.mandate.budget -
+	context.records.experiments.questionSpendOf(experiment.question) -
+	inFlight;
+
+const budgetReached: GateCheck = (context, experiment, { inFlight }) => {
+	const { budget } = experiment.mandate;
+	return leftOf(context, experiment, inFlight) <= 0
 		? {
 				go: false,
 				exit: EXIT.refused,
-				why: `budget reached: labs spent ${moneyText(spent)} of ${moneyText(budget)}${inFlight ? `, about ${moneyText(inFlight)} in flight` : ""}`,
+				why: `budget reached: labs spent ${moneyText(budget - leftOf(context, experiment))} of ${moneyText(budget)}${inFlight ? `, about ${moneyText(inFlight)} in flight` : ""}`,
 				next: ["gbench experiment --end"],
 			}
 		: undefined;
@@ -207,10 +213,7 @@ export function midway(
 		return { exit: EXIT.waitingOnPerson, why: "paused by the person" };
 	if (stopFactsOf(context, experiment).waiting.length)
 		return { exit: EXIT.waitingOnPerson, why: "waiting on the person" };
-	const left =
-		experiment.mandate.budget -
-		context.records.experiments.questionSpendOf(experiment.question) -
-		inFlight;
+	const left = leftOf(context, experiment, inFlight);
 	return estimate > left || left <= 0
 		? {
 				exit: EXIT.refused,

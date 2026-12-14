@@ -7,7 +7,7 @@ import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { HELP_LINE } from "./consts";
-import { check, gate, gateAll, midway } from "./experiment-gate";
+import { check, gate, gateAll, leftOf, midway } from "./experiment-gate";
 import { experimentOfVariant } from "./experiment-late";
 import {
 	briefOf,
@@ -162,6 +162,7 @@ export const Experiment = {
 	gateAll,
 	/** What stops a batch before its next lab. */
 	midway,
+	leftOf,
 	/** Whether a variant's idea was dropped. */
 	isDropped,
 	/** What a variant is for the gate: a baseline, or a case of the idea its `why` names. */

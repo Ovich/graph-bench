@@ -142,7 +142,7 @@ function started(
 		version: request.version,
 		...(request.betas.length ? { betas: request.betas } : {}),
 		...(onFirstContent ? { onFirstContent } : {}),
-		onLimited: roomOf(context.records).limited,
+		onLimited: roomOf(context.records).closedFor,
 	})
 		.catch(
 			// rule 5: a send that rejects still ends its try, failed, so none stays `sending`
