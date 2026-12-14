@@ -15,7 +15,7 @@ import { comparisonOf, nameOf } from "./compare-reads";
 
 const percent = (share: number): string => `${Math.round(share * 100)}`;
 const outOf = ({ count, of }: Count): string => `${percent(count / of)} %`;
-const signed = (grade: number): string =>
+export const signed = (grade: number): string =>
 	`${grade > 0 ? "+" : ""}${grade.toFixed(1)}`;
 const between = ({ low, high }: Interval): string =>
 	`(${signed(low)} to ${signed(high)})`;

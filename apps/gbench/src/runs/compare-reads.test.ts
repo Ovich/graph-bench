@@ -124,3 +124,43 @@ test("a version no one judged says nothing; one decided before says who marked i
 		judged: "marked by judge-3, not through a blind file",
 	});
 });
+
+test("show compare:<n>: the verdict, then every pair, the lost first; a pair whole; show exp: a line a version", async () => {
+	const { bench, send } = await made(8, { n: "2" });
+	await send("shorter", "2");
+	const before = await bench.show("exp:1");
+	expect(before.text).not.toContain("versions:");
+	// the first reply of one case is lost
+	const rule = (one: string, two: string) =>
+		/answer 16$/.test(one) || /answer 16$/.test(two)
+			? holds("original")(one, two)
+			: holds("shorter")(one, two);
+	judged(await bench.compare(["v:c0x-2"]), rule);
+	await bench.compare(["v:c0x-2"]);
+	const shown = await bench.show("compare:1");
+	expect(shown.address).toMatch(/\/compare:1$/);
+	const rows = shown.text
+		.split("\n")
+		.filter((line) => line.startsWith("  compare:1/"));
+	expect(rows).toHaveLength(16);
+	expect(rows[0]).toMatch(
+		/^ {2}compare:1\/\d+ {2}c\dx {2}lost {2}6 against 8 {2}by the rule: \d$/,
+	);
+	const [pair = ""] = /compare:1\/\d+/.exec(rows[0] ?? "") ?? [];
+	const one = await bench.show(pair);
+	expect(one.address).toMatch(new RegExp(`/${pair}$`));
+	expect(one.text).toContain("what is asked");
+	expect(one.text).toContain("shorter answer 16");
+	expect(one.text).toContain('{"clear":6,"answers them":6}');
+	expect((await bench.show("compare:1/99")).exit).toBe(2);
+	expect((await bench.show("compare:9")).exit).toBe(2);
+	await bench.decide(["v:c0x-2", "keep", "it says less"]);
+	const experiment = await bench.show("exp:1");
+	expect(experiment.text).toContain(
+		[
+			"versions: 2, 2 judged or decided on",
+			'  reference "the original"  16 of 16 answers judged',
+			'  "shorter"  +1.8 better  keep, to confirm: it says less (compare:1)  16 of 16 answers judged',
+		].join("\n"),
+	);
+});

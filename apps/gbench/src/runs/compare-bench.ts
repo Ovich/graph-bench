@@ -55,8 +55,7 @@ export const lineOf = (pair: SeenPair, rule: Rule, names = RUBRIC) => {
 export const filesOf = (answer: VerbAnswer): string[] =>
 	answer.text
 		.split("\n")
-		.filter((line) => /judge-\d+\.txt$/.test(line))
-		.map((line) => line.trim());
+		.flatMap((line) => /Read (.*judge-\d+\.txt), whole/.exec(line)?.[1] ?? []);
 
 /** Every judge of an answer does its work. */
 export function judged(answer: VerbAnswer, rule: Rule): void {

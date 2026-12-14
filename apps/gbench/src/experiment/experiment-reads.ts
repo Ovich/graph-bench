@@ -113,6 +113,8 @@ export function shownExperiment(
 	context: ExperimentVerbContext,
 	ref: string,
 	reader: string | undefined,
+	/** What `compare/` says of its versions; a peer reads none. */
+	versions: string[] = [],
 ): VerbAnswer {
 	const experiment = addressed(context, ref);
 	if (!experiment)
@@ -207,6 +209,7 @@ export function shownExperiment(
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
 				...mandateLines(experiment.mandate),
+				...versions,
 				...ideaLines(detail, ideas, originals),
 				`rounds:${rounds.length ? "" : " none yet"}`,
 				...roundLines,

@@ -369,14 +369,18 @@ function judgesAnswer(
 	files: readonly string[],
 	exit: typeof EXIT.done | typeof EXIT.stillRunning,
 ): VerbAnswer {
-	const isOne = files.length === 1;
-	const what = record.setup.kind === "look" ? "a look, " : "";
+	const isLook = record.setup.kind === "look";
+	// the judge kept on has met the reference: enough for a look, never for a comparison
+	const who = isLook
+		? "hand this to your judge, or start one (graph-bench:judge), in the background"
+		: `start ${files.length === 1 ? "a fresh graph-bench:judge" : `${files.length} fresh graph-bench:judge, one a file, all at once`} (not the one kept on), each told`;
 	return {
 		...comparisonAnswer(context, record),
 		text: [
-			`compare:${record.id}  ${what}${exit === EXIT.done ? "to judge" : "not judged yet"}: ${isOne ? "1 file" : `${files.length} files`}`,
-			`start ${isOne ? "one fresh graph-bench:judge" : "one fresh graph-bench:judge a file, all at once"}, its prompt whole: Read <file>, whole, and do exactly what it says.`,
-			...files.map((path) => `  ${path}`),
+			`compare:${record.id}  ${isLook ? "a look, " : ""}${exit === EXIT.done ? "to judge" : "not judged yet"}; ${who}:`,
+			...files.map(
+				(path) => `  Read ${path}, whole, and do exactly what it says.`,
+			),
 			"a judge that may not write answers with its lines: hand them over with --picks -",
 		].join("\n"),
 		next: [lineOf(context, record)],

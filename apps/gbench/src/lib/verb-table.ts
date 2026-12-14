@@ -41,7 +41,7 @@ const ADDRESS_FORMS = [
 	"  <graph_id>/thread:<id>   a thread            <graph_id>/<run>/<call>[:<block>]   a model call (0001…), one block",
 	"  '@interrupted'   threads waiting on a resume",
 	"  lab:<name>   a lab            v:<variant>[/t:<n>[/ask:<k>]]   a variant, a try, an ask",
-	"  '@exp' | exp:<n>   the open experiment, or one by number",
+	"  '@exp' | exp:<n>   the open experiment, or one by number            compare:<n>[/<pair>]   a comparison, one pair",
 	"  quote what starts with @ ('@exp', '@example'): PowerShell reads a bare @ as a splat",
 ].join("\n");
 
@@ -222,7 +222,8 @@ const verbTable: VerbEntry[] = [
 			"  v:<variant> --blind [--with v:<other>]   for a judge: the replies of one or two versions, as many of each, mixed under neutral ids, beside what good means; nothing names a version",
 			"  --group '<regex>'   with --answers: group tries by the regex's first capture, else its whole match; no match is (none)",
 			"    e.g. --group 'years: (\\d+)'  ->  19 ×7  t:1 t:2 …  ·  15 ×3  t:4 …",
-			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, rounds, verdicts, the person's words",
+			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, its versions and how they were judged, rounds, decisions, the person's words",
+			"  compare:<n>[/<pair>]   a comparison: its verdict, then every pair with the judge's reason, the lost ones first; one pair whole",
 		].join("\n"),
 		flags: {
 			"input-example": "switch",

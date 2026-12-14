@@ -56,6 +56,7 @@ import { peerNextLines } from "./peer-next-lines";
 import { triesGradesOf } from "./round-grades";
 
 export type { GateAnswer, GatedSend } from "./experiment-gate";
+export { basisWords } from "./experiment-judged";
 export type { ExperimentContext } from "./experiment-rounds";
 export { MANDATE_EXAMPLE } from "./experiment-verbs";
 
