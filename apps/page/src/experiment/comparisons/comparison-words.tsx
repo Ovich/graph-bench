@@ -3,7 +3,6 @@
 import {
 	type Comparison,
 	type ComparisonNumbers,
-	type ExperimentComparisons,
 	type GradeStep,
 	NO_OTHER_JUDGE,
 	signedGrade,
@@ -13,12 +12,7 @@ import { percentOf } from "../../lib/amount-words";
 import { Pulse } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
 import { isBeingJudgedByHuman, judgingWords } from "./blind-judging";
-import {
-	BEING_JUDGED,
-	isKeptUncertain,
-	judgesOf,
-	progressOf,
-} from "./comparisons-reading";
+import { BEING_JUDGED, judgesOf, progressOf } from "./comparisons-reading";
 
 export const A_PAIR =
 	"a pair: one answer of each version to the same case, each answer used once";
@@ -66,18 +60,6 @@ export const Apart = (props: { step?: GradeStep }) =>
 const lookOf = (step: GradeStep) =>
 	!step.clear ? "faint" : step.value > 0 ? "up" : "down";
 
-/** Each criterion's own difference. */
-export const CriterionSteps = (props: { numbers: ComparisonNumbers }) =>
-	props.numbers.criteria.map((step) => (
-		<span key={step.name}>
-			{step.name}{" "}
-			<b className={lookOf(step)}>
-				{!step.clear && "≈ "}
-				{signedGrade(step.value)}
-			</b>
-		</span>
-	));
-
 /** The verdict, the difference, who judged, and the criteria that are clear by themselves where the verdict is not. */
 export function Found(props: { comparison: Comparison }) {
 	const { kind, numbers } = props.comparison;
@@ -99,39 +81,6 @@ export function Found(props: { comparison: Comparison }) {
 						</small>
 					))}
 		</span>
-	);
-}
-
-/** Each criterion with what it asks, its difference, where that may lie, and the two grades it was read from. */
-export function GradeTable(props: {
-	numbers: ComparisonNumbers;
-	asksOf: (criterion: string) => string | undefined;
-}) {
-	const { grades, criteria } = props.numbers;
-	const row = (name: string, step: GradeStep, asks?: string) => (
-		<tr key={name}>
-			<th>
-				{name}
-				{asks && <small>{asks}</small>}
-			</th>
-			<td className={lookOf(step)}>
-				{!step.clear && "≈ "}
-				{signedGrade(step.value)}
-				<small>
-					{signedGrade(step.low)} to {signedGrade(step.high)}
-				</small>
-			</td>
-			<td>{step.a.toFixed(1)}</td>
-			<td>{step.b.toFixed(1)}</td>
-		</tr>
-	);
-	return (
-		<table className="cp-grades">
-			<tbody>
-				{grades && row("grade", grades)}
-				{criteria.map((step) => row(step.name, step, props.asksOf(step.name)))}
-			</tbody>
-		</table>
 	);
 }
 
@@ -170,7 +119,9 @@ const ASKED = {
 function basisWordsOf({ basis }: VersionDecision): string {
 	switch (basis.on) {
 		case "comparison":
-			return basis.look ? ", on the look" : ", on the comparison";
+			return basis.look
+				? ", on a look"
+				: `, on a comparison that was ${basis.found}`;
 		case "script":
 			return `, on a script's count: ${basis.check} ${basis.count} of ${basis.of}`;
 		case "peer":
@@ -187,24 +138,31 @@ function basisWordsOf({ basis }: VersionDecision): string {
 
 /** What was chosen, by whom, on what, and why in their words; or what waits for the human. */
 export function Decided(props: {
-	held: ExperimentComparisons;
 	decision: VersionDecision;
 	/** Said where no line of a list says it. */
 	dated?: boolean;
 }) {
 	const { decision } = props;
 	const { kind, waits, humanWords } = decision;
-	const bare = isKeptUncertain(props.held, decision);
+	const { basis } = decision;
+	// a human may keep what the judges could not tell apart: it must not look like a proof
+	const isBare = basis.on === "comparison" && basis.found !== "better";
 	return (
 		<span className="cp-decided" data-testid="decision">
 			<span>
-				<em className={waits ? "waits" : bare ? "keep bare" : cls(kind)}>
+				<em
+					className={
+						waits
+							? "waits"
+							: kind === "keep" && isBare
+								? "keep bare"
+								: cls(kind)
+					}
+				>
 					{waits ? ASKED[kind] : DONE[kind]}
-					{bare && ", not certain"}
 				</em>{" "}
-				{waits
-					? "human decides"
-					: `${humanWords ? "by human" : "by the agent"}${basisWordsOf(decision)}`}
+				{waits ? "human decides" : humanWords ? "by human" : "by the agent"}
+				{basisWordsOf(decision)}
 				{props.dated && (
 					<>
 						{" "}

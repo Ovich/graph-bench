@@ -1,5 +1,5 @@
-// A comparison opened: what was changed, what it found, what was decided, then its pairs, the lost ones first. A block for
-// the whole and one inside each pair, read the same way: a few lines, and a press that gives the rest.
+// A comparison opened: what it found, what was decided on it, what was changed, where it gained and lost and how sure that
+// is, then its pairs, the lost ones first.
 import type {
 	ComparedPair,
 	Comparison,
@@ -17,25 +17,13 @@ import {
 	leftToJudge,
 	sawPair,
 } from "./blind-judging";
-import {
-	A_PAIR,
-	Apart,
-	CriterionSteps,
-	Decided,
-	GradeTable,
-	ShareLine,
-	VerdictWord,
-} from "./comparison-words";
-import {
-	nameOf,
-	progressOf,
-	rowsOf,
-	useComparisonDetail,
-} from "./comparisons-reading";
+import { Decided, VerdictWord } from "./comparison-words";
+import { progressOf, rowsOf, useComparisonDetail } from "./comparisons-reading";
 import { JudgingWarning } from "./judging-warning";
-import { Block, PairJudgment, PairReplies, RESULTS } from "./pair";
+import { PairJudgment, PairReplies, RESULTS } from "./pair";
 import { PairsPage } from "./pairs-page";
-import { ScaleWords } from "./rubric-sheet";
+import { numberOf, VersionName } from "./version-name";
+import { ByCriterion, HowSure, Peers, VerdictHead } from "./what-it-found";
 
 export function ComparisonPane(props: {
 	held: ExperimentComparisons;
@@ -48,6 +36,8 @@ export function ComparisonPane(props: {
 }) {
 	const { held, comparison } = props;
 	const { kind, numbers } = comparison;
+	const { opinions = [] } =
+		held.versions.find((each) => each.key === comparison.a) ?? {};
 	const decision = rowsOf(held).find(
 		(row) => row.comparison === comparison,
 	)?.decision;
@@ -60,25 +50,29 @@ export function ComparisonPane(props: {
 			{!isBeingJudgedByHuman(comparison) && (
 				<JudgingWarning held={held} versions={[comparison.a, comparison.b]} />
 			)}
-			{isBeingJudgedByHuman(comparison)
-				? null
-				: kind !== "same" && <WhatChanged {...props} />}
 			{isBeingJudgedByHuman(comparison) ? (
 				<StillJudging {...props} />
 			) : !numbers ? (
-				<p className="cp-none">
-					<VerdictWord comparison={comparison} /> {progressOf(comparison)}
-				</p>
+				<>
+					{kind !== "same" && <WhatChanged {...props} />}
+					<p className="cp-none">
+						<VerdictWord comparison={comparison} /> {progressOf(comparison)}
+					</p>
+				</>
 			) : kind === "same" ? (
 				<Itself comparison={comparison} />
 			) : (
 				<>
-					<WholeBlock held={held} comparison={comparison} />
-					{decision && (
+					<VerdictHead {...{ held, comparison, numbers }} />
+					{(decision || opinions.length > 0) && (
 						<div className="cp-decision">
-							<Decided held={held} decision={decision} dated />
+							{decision && <Decided decision={decision} dated />}
+							<Peers opinions={opinions} />
 						</div>
 					)}
+					<WhatChanged {...props} />
+					<ByCriterion {...{ held, comparison, numbers }} />
+					<HowSure {...{ held, comparison, numbers }} />
 					<Pairs {...props} />
 				</>
 			)}
@@ -107,7 +101,7 @@ function WhatChanged(props: {
 		<ChangedBetween
 			variant={variant}
 			against={against}
-			from={nameOf(held, comparison.b)}
+			from={numberOf(held, comparison.b)}
 		/>
 	);
 }
@@ -153,146 +147,18 @@ export const ComparisonTitle = (props: {
 	comparison: Comparison;
 }) => (
 	<span className="cp-title">
-		{nameOf(props.held, props.comparison.a)} <small>against</small>{" "}
-		{props.comparison.kind === "same"
-			? "itself"
-			: nameOf(props.held, props.comparison.b)}
+		<VersionName held={props.held} of={props.comparison.a} />{" "}
+		<small>against</small>{" "}
+		{props.comparison.kind === "same" ? (
+			"itself"
+		) : (
+			<VersionName held={props.held} of={props.comparison.b} />
+		)}
 	</span>
 );
 
 const ofAll = ({ count, of }: { count: number; of: number }) =>
 	percentOf(count / of);
-
-function WholeBlock(props: {
-	held: ExperimentComparisons;
-	comparison: Comparison;
-}) {
-	const { held, comparison } = props;
-	const { numbers, judges, human, choseBy, failed } = comparison;
-	if (!numbers) return null;
-	const { share, grades, pairs, alike, longer, second, words } = numbers;
-	const version = held.versions.find((each) => each.key === comparison.a);
-	const opinions = version?.opinions ?? [];
-	const checks = version?.checks ?? [];
-	const rubric = held.rubrics.find((each) => each.n === comparison.rubric);
-	return (
-		<Block
-			className="whole"
-			lines={
-				<>
-					<span className="cp-line head">
-						<VerdictWord comparison={comparison} /> <Apart step={grades} />
-						{grades && (
-							<span>
-								<b>{grades.a.toFixed(1)}</b> against{" "}
-								<b>{grades.b.toFixed(1)}</b> of 10
-							</span>
-						)}
-						<small>{countOf(judges.of, "judge")}, blind</small>
-					</span>
-					<span className="cp-line">
-						<ShareLine numbers={numbers} />
-						<span>
-							<b>{percentOf(share.value)}</b> of the picks,{" "}
-							{percentOf(share.low)} to {percentOf(share.high)}
-						</span>
-						{alike && <span>{percentOf(alike.share)} at similar length</span>}
-						<span>
-							{countOf(numbers.cases, "case")},{" "}
-							{numbers.answersEach &&
-								`${countOf(numbers.answersEach, "answer")} each: `}
-							<span title={A_PAIR}>
-								{countOf(pairs.won + pairs.lost + pairs.tied, "pair")}
-							</span>
-							, {judges.of === 1 ? "read" : "shared"} by{" "}
-							{countOf(judges.of, "judge")}
-						</span>
-					</span>
-					<span className="cp-line">
-						<CriterionSteps numbers={numbers} />
-					</span>
-					{opinions.length + checks.length > 0 && (
-						<span className="cp-line">
-							{opinions.map((opinion) => (
-								<span key={`${opinion.by}${opinion.at}`}>
-									{opinion.by}: <b>{opinion.kind}</b>
-								</span>
-							))}
-							{new Set(opinions.map((opinion) => opinion.kind)).size > 1 && (
-								<span className="cp-differ">they disagree</span>
-							)}
-							{checks.map((check) => (
-								<span key={check.name}>
-									{check.name} <b>{check.count}</b>/{check.of}
-								</span>
-							))}
-						</span>
-					)}
-					{human?.found && (
-						<span className="cp-line" data-testid="human-found">
-							<span>
-								a human judged {human.judged.count} of them:{" "}
-								<b>{human.found.a}</b> for it, <b>{human.found.b}</b> for the
-								other, {human.found.ties} no difference; as the judges on{" "}
-								{human.found.asJudges.count} of {human.found.asJudges.of}
-							</span>
-						</span>
-					)}
-					{choseBy && (
-						<span className="cp-line">
-							the answers of “{nameOf(held, comparison[choseBy.side])}” are
-							those that chose it (compare:{choseBy.n})
-						</span>
-					)}
-				</>
-			}
-		>
-			<GradeTable
-				numbers={numbers}
-				asksOf={(name) =>
-					rubric?.criteria.find((each) => each.name === name)?.asks
-				}
-			/>
-			<ScaleWords />
-			{opinions.map((opinion) => (
-				<p key={`${opinion.by}${opinion.at}`}>
-					<b>{opinion.by}</b> {opinion.kind}: {opinion.words}
-				</p>
-			))}
-			<p>
-				<b>judged by</b>{" "}
-				{[
-					`${countOf(judges.of, "judge")}, blind, none of them the agent that wrote a version`,
-					rubric?.judge && `by the instructions ${rubric.judge}`,
-					comparison.fresh && "on answers none had read before",
-					longer && `the longer reply won ${ofAll(longer)}`,
-					second && `the one shown second ${ofAll(second)}`,
-					comparison.againstItself &&
-						`against itself the same pick on ${ofAll(comparison.againstItself)} (compare:${comparison.againstItself.n})`,
-				]
-					.filter(Boolean)
-					.join("; ")}
-			</p>
-			<p>
-				<b>the replies</b>{" "}
-				{[
-					comparison.replies && `read as ${comparison.replies}`,
-					`${Math.round(words.a)} words against ${Math.round(words.b)}`,
-					...(["a", "b"] as const).map(
-						(side) =>
-							failed[side] > 0 &&
-							`${countOf(failed[side], "failed send")} of “${nameOf(held, comparison[side])}” left out`,
-					),
-					pairs.noPick > 0 && `${countOf(pairs.noPick, "pair")} with no pick`,
-					comparison.messagesLeftOut > 0 &&
-						`${countOf(comparison.messagesLeftOut, "message")} that differ kept from the judges`,
-				]
-					.filter(Boolean)
-					.join("; ")}
-			</p>
-		</Block>
-	);
-}
 
 /** The judge held against itself: one version's own answers, each pair in both orders. No side can be the better one. */
 function Itself(props: { comparison: Comparison }) {

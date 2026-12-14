@@ -68,7 +68,7 @@ export function VersionComparisons(props: {
 			</p>
 			{decision && (
 				<div className="cp-decision">
-					<Decided held={held} decision={decision} dated />
+					<Decided decision={decision} dated />
 				</div>
 			)}
 			{version.opinions.map((opinion) => (

@@ -199,6 +199,12 @@
 	}
 }
 /* ── the pane ── */
+.insp-head .cp-title .cp-v {
+	height: auto;
+	width: auto;
+	padding: 0;
+	font: 600 14px var(--mono);
+}
 .cp-title small {
 	color: var(--mute);
 	font: var(--t3) var(--sans);
@@ -209,6 +215,80 @@
 }
 .cp-block.whole {
 	padding-bottom: 10px;
+}
+.cp-head {
+	display: grid;
+	gap: 3px;
+	padding-bottom: 12px;
+}
+.cp-head b {
+	font-weight: 600;
+}
+.cp-head .quiet {
+	color: var(--mute);
+}
+.cp-big {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 22px;
+	font-size: 19px;
+	line-height: 28px;
+}
+.cp-big .cp-verdict {
+	display: inline;
+}
+.cp-peers {
+	display: grid;
+	gap: 2px;
+	margin-top: 6px;
+	color: var(--mute);
+}
+.cp-peers summary,
+.cp-sure summary {
+	cursor: pointer;
+}
+.cp-by {
+	position: relative;
+	margin: 14px 0;
+}
+.cp-table {
+	width: 100%;
+	max-width: 620px;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+.cp-table th,
+.cp-table td {
+	padding: 4px 18px 4px 0;
+	border-bottom: 1px solid var(--line);
+	font-weight: 400;
+	text-align: left;
+}
+.cp-table thead th,
+.cp-table td:last-child,
+.cp-sure dt,
+.cp-sure summary span {
+	color: var(--mute);
+}
+.cp-sure {
+	padding: 8px 0 10px;
+	border-bottom: 1px solid var(--line2);
+}
+.cp-sure dl {
+	display: grid;
+	gap: 5px;
+	padding: 10px 0 4px 16px;
+}
+.cp-sure dl > div {
+	display: grid;
+	grid-template-columns: 150px minmax(0, 1fr);
+	gap: 12px;
+}
+.cp-sure .cp-share {
+	display: inline-block;
+	margin-right: 10px;
+	vertical-align: middle;
 }
 .cp-pane .cp-lines {
 	position: relative;
@@ -234,16 +314,6 @@
 .cp-line b {
 	font-weight: 600;
 	color: var(--ink);
-}
-.cp-line b.up {
-	color: var(--ok);
-}
-.cp-line b.down {
-	color: var(--err);
-}
-.cp-line b.faint {
-	font-weight: 400;
-	color: var(--mute);
 }
 .cp-line.head {
 	font-size: 18px;
@@ -273,6 +343,9 @@
 	padding: 9px 0;
 	border-top: 1px solid var(--line2);
 	border-bottom: 1px solid var(--line2);
+}
+.cp-decision + .changed {
+	margin-top: 10px;
 }
 .cp-first {
 	display: flex;
@@ -805,7 +878,8 @@
 	font-style: normal;
 	font-weight: 600;
 }
-.cp .cp-link {
+.cp .cp-link,
+.cp-pane .cp-link {
 	flex: none;
 	text-decoration: underline;
 	text-decoration-color: var(--mark);
@@ -1177,7 +1251,7 @@
 }
 
 /* ── what a grade is given on ── */
-.cp .cp-sheet {
+.cp-sheet {
 	position: absolute;
 	top: 78px;
 	right: 20px;
@@ -1192,15 +1266,21 @@
 	box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
 	overflow: auto;
 }
-.cp .cp-sheet.wide {
+.cp-sheet.wide {
 	width: min(620px, 100% - 40px);
+}
+.cp-by .cp-sheet {
+	top: 30px;
+	right: auto;
+	left: 0;
+	max-height: none;
 }
 .cp-sheet nav {
 	display: flex;
 	gap: 6px;
 	margin: 4px 0 8px;
 }
-.cp .cp-sheet p {
+.cp-sheet p {
 	margin: 6px 0;
 	color: var(--mute);
 }
@@ -1263,8 +1343,9 @@
 		height: 26px;
 		padding-block: 0;
 	}
+	/* it stands in the pane too, one press on the name away */
 	.cp .cp-first-act {
-		top: 1px;
+		display: none;
 	}
 	/* two lines: what waits for the human before the one to beat, which goes where two wait */
 	.cp-strip .waits {

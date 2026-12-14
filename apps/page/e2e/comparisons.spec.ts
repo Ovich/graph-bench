@@ -138,12 +138,30 @@ test("an opened comparison says what was changed between its two, and what its g
 }) => {
 	await openAt(page, "compare:9");
 	const opened = page.getByTestId("opened-comparison");
-	await expect(opened.locator(".changed")).toContainText("The dates in a list");
+	await expect(opened.locator(".changed")).toContainText(/changed from v\d+/);
 	await expect(opened.locator(".changed")).toContainText("the system prompt");
 	await expect(opened.locator(".changed")).toContainText(
 		"What is closed said first.",
 	);
-	await expect(opened).toContainText("24 pairs");
+	await expect(opened.getByTestId("verdict")).toContainText(/of 24 pairs/);
+	await expect(opened.getByTestId("verdict")).toContainText(/against .* of 10/);
+	// by criterion, and pressed, what each asks
+	const table = opened.getByTestId("by-criterion");
+	await expect(
+		table.getByRole("row").filter({ hasText: "can be followed" }),
+	).toContainText(/\d\.\d.*\d\.\d.*[+−]\d/);
+	await table.getByRole("button", { name: "by criterion" }).click();
+	await expect(opened.getByTestId("rubric-sheet")).toContainText(
+		"can be followed?",
+	);
+	await page.keyboard.press("Escape");
+	// how sure: one line, and opened what it is made of, each word explained
+	const sure = opened.getByTestId("how-sure");
+	await expect(sure.locator("dl")).toBeHidden();
+	await sure.locator("summary").click();
+	await expect(sure.locator("dl")).toContainText("24 pairs");
+	await sure.getByRole("button", { name: "read last" }).focus();
+	await expect(page.getByRole("tooltip")).toContainText("reads last");
 	await openAt(page, "exp:2");
 	await page.getByTestId("rubric-button").click();
 	await expect(page.locator(".cp-sheet")).toContainText("can be followed?");
@@ -338,7 +356,7 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await expect(rowOf(page, 9)).toContainText("3 + human");
 	// beside the judges, never in their share
 	await expect(opened.getByTestId("human-found")).toContainText(
-		"a human judged 8 of them",
+		"A human judged 8 of them",
 	);
 	// every pair was lost or won by the judges, and "b" was their answer to each: they differ on some
 	await opened.getByRole("button", { name: "read the pairs" }).click();
@@ -349,7 +367,7 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	);
 	await expect(page.getByTestId("human-pick")).toContainText("you: ");
 	await page.keyboard.press("Escape");
-	await expect(opened).toContainText("24 pairs");
+	await expect(opened.getByTestId("verdict")).toContainText("24 pairs");
 	await expect(opened.getByRole("button", { name: "judge blind" })).toHaveCount(
 		0,
 	);
