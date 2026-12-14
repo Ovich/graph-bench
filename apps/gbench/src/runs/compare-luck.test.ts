@@ -81,8 +81,8 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 	await send("shorter", "1");
 	const look = await found(bench, ["v1"], holds("shorter"));
 	expect(look.text).toContain("a look, leans better");
-	expect(look.next[0]).toMatch(/^gbench resend v:c\dx --n 3$/);
-	expect(look.next.slice(1)).toEqual([
+	expect(look.next).toEqual([
+		"gbench resend --tag t --version original --n 3",
 		"gbench resend --tag t --n 3",
 		"gbench compare v1",
 		"gbench decide v1 go-on '<reason>'",
@@ -91,7 +91,12 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 	expect(again.exit).toBe(EXIT.refused);
 	expect(again.text).toContain("compare:1, a look, has read them");
 	expect(again.next).toEqual(look.next.slice(0, 3));
-	await drawAgain(bench, 7, "", "-2");
+	for (const line of again.next.slice(0, 2))
+		await bench.resend({
+			tag: "t",
+			n: "3",
+			...(line.includes("original") ? { version: "original" } : {}),
+		});
 	const full = await found(bench, ["v1"], holds("shorter"));
 	expect(full.text).toContain("against the one to beat, the original: better");
 	expect(shared(readBy(bench, 1), readBy(bench, 2))).toEqual([]);

@@ -102,6 +102,7 @@ export const resendVerb: VerbHandler<Records> = async (given, request) => {
 	};
 	const typed = request.args[0];
 	const tag = text(request.flags.tag);
+	const version = text(request.flags.version);
 	if (tag !== undefined) {
 		const solo = ["ask", "set", "without", "drop-thinking"].find(
 			(flag) => request.flags[flag] !== undefined,
@@ -118,12 +119,18 @@ export const resendVerb: VerbHandler<Records> = async (given, request) => {
 			n: numberOf(request.flags.n),
 			why: text(request.flags.why),
 			dry: request.flags.dry === true,
+			...(version === undefined ? {} : { version }),
 		});
 	}
-	if (request.flags.missing)
-		return refused(context, "resend", "--missing finishes a tag: --tag <t>", [
-			"gbench resend --help",
-		]);
+	if (request.flags.missing || version !== undefined)
+		return refused(
+			context,
+			"resend",
+			request.flags.missing
+				? "--missing finishes a tag: --tag <t>"
+				: "--version sends a tag's labs: --tag <t>",
+			["gbench resend --help"],
+		);
 	if (!typed)
 		return refused(
 			context,

@@ -79,7 +79,12 @@ export const holds =
 /** A bench with an original and one version on each case, both answered; replies say which request they answer. */
 export async function comparedBench(
 	count: number,
-	options: { n?: string; good?: unknown; more?: Record<string, unknown> } = {},
+	options: {
+		n?: string;
+		good?: unknown;
+		more?: Record<string, unknown>;
+		budget?: number;
+	} = {},
 ): Promise<{
 	bench: TagBench;
 	cases: string[];
@@ -112,7 +117,12 @@ export async function comparedBench(
 	);
 	const n = options.n ?? "3";
 	for (const name of cases) await bench.lab(name, "t", "what is asked");
-	await bench.experiment(50, "at-end", options.good ?? RUBRIC, options.more);
+	await bench.experiment(
+		options.budget ?? 50,
+		"at-end",
+		options.good ?? RUBRIC,
+		options.more,
+	);
 	await bench.resend({ tag: "t", n });
 	const send = async (said: string, tries = n) => {
 		for (const name of cases) await bench.lab(name, "t", "what is asked", said);
