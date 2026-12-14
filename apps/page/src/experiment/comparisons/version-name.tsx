@@ -16,7 +16,14 @@ export function numberOf(held: ExperimentComparisons, key: VersionKey): string {
 }
 
 type Named = { held: ExperimentComparisons; of: VersionKey };
-export function VersionNumber({ held, of }: Named) {
+export function VersionNumber({
+	held,
+	of,
+	named,
+}: Named & {
+	/** Its sentence stands in the press too. */
+	named?: boolean;
+}) {
 	const open = useContext(Opens);
 	return (
 		<button
@@ -26,6 +33,7 @@ export function VersionNumber({ held, of }: Named) {
 			onClick={() => open(of)}
 		>
 			{numberOf(held, of)}
+			{named && of !== ORIGINAL && <span> {nameOf(held, of)}</span>}
 		</button>
 	);
 }

@@ -1,6 +1,7 @@
 // A list that scrolls on its own beside what is opened from it. What stands over it is as high with the side open as
 // without, so a row pressed stays under the pointer by itself; here the rest: opened by an address its row is brought into
-// view, once; closed by a key, the focus is on it again.
+// view, once; closed by a key, the focus is on it again; and
+// rows that come while it is open never move it.
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 export function Stays(props: {
@@ -16,6 +17,21 @@ export function Stays(props: {
 	const met = useRef<string>(undefined);
 	/** Opened from here: what is seen of the row, if only a part, stays as it was pressed. */
 	const pressed = useRef(false);
+	/** Where the row opened stood among the rows, as they were last drawn. */
+	const stood = useRef<{ key: string; at: number }>(undefined);
+	// rows that come over it, while it is open, move what is over it and not it
+	useLayoutEffect(() => {
+		const row = opened
+			? list.current?.querySelector<HTMLElement>(
+					`[data-open-key="${CSS.escape(opened)}"]`,
+				)
+			: undefined;
+		const was = stood.current;
+		stood.current =
+			row && opened ? { key: opened, at: row.offsetTop } : undefined;
+		if (row && list.current && was && was.key === opened)
+			list.current.scrollTop += row.offsetTop - was.at;
+	});
 	useLayoutEffect(() => {
 		if (!settled || opened === met.current) return;
 		const key = opened ?? met.current;

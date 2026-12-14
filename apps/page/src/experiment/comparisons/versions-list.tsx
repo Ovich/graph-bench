@@ -33,6 +33,7 @@ export function VersionsList(props: {
 	onOpen: (row: IdeaRow) => void;
 }) {
 	const { held, rows } = props;
+	const inForce = held?.rubrics.at(-1)?.n;
 	// its place in the list is its number's, and so is its time
 	const sentAt = (row: IdeaRow) =>
 		(held && versionOfRow(held, row)?.at) ?? row.at;
@@ -90,6 +91,9 @@ export function VersionsList(props: {
 													</>
 												) : (
 													numberOf(held, newest.b)
+												)}
+												{newest.rubric !== inForce && (
+													<i className="under">, rubric {newest.rubric}</i>
 												)}
 											</>
 										)}

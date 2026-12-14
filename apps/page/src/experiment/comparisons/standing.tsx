@@ -19,7 +19,7 @@ import {
 	withNoOtherJudge,
 } from "./comparisons-reading";
 import { SAYS } from "./says";
-import { numberOf, VersionName } from "./version-name";
+import { numberOf, VersionNumber } from "./version-name";
 
 export function Standing(props: {
 	held: ExperimentComparisons;
@@ -42,7 +42,7 @@ export function Standing(props: {
 		<div className="cp-strip">
 			<section data-testid="one-to-beat">
 				<h3>the one to beat</h3>
-				<VersionName held={held} of={reference.version} />
+				<VersionNumber held={held} of={reference.version} named />
 				<p>
 					{reference.version === ORIGINAL ? (
 						<span>where it started</span>
@@ -95,9 +95,11 @@ const keptBy = (kept: VersionDecision | undefined) =>
 
 const TIMES = ["", "", "second", "third", "fourth", "fifth"];
 /** What new answers said of a kept version, short; `keepWords` is the whole sentence. */
-function shortOf({ state, by, open }: KeepConfirmation): string {
+function shortOf({ state, by, open, older }: KeepConfirmation): string {
 	switch (state) {
 		case "waiting":
+			if (older)
+				return `${older.found} on new answers under rubric ${older.rubric}, ${open ? "being checked" : "not checked"} under rubric ${older.now}${open ? "" : " yet"}`;
 			return open
 				? "kept for now, being checked on new answers"
 				: "kept for now, not checked on new answers yet";
@@ -140,7 +142,7 @@ function CheckedOnNew(props: {
 			</Explained>{" "}
 			<Apart step={measured?.numbers?.grades} />
 			{/* another rubric holds now: it was kept by what the older one asked */}
-			{rubric !== undefined && rubric < inForce && (
+			{!confirmation.older && rubric !== undefined && rubric < inForce && (
 				<small> under rubric {rubric}</small>
 			)}
 		</span>
@@ -172,7 +174,7 @@ function Waiting(props: {
 			<button type="button" onClick={open}>
 				{{ keep: "Keep", drop: "Drop", "go on": "Go on from" }[waiting.kind]}
 			</button>{" "}
-			<VersionName held={held} of={waiting.version} />?
+			<VersionNumber held={held} of={waiting.version} named />?
 			<p>
 				{compared ? (
 					<span>

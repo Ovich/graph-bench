@@ -60,17 +60,25 @@ export function AppShell() {
 	const { lastState, disconnected, silentMs } = useBenchConnection(liveSeq);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
+	const experiments = useExperimentList(liveSeq);
 	const landingGraph = landingGraphOf(lastState?.servers ?? []);
+	// with no run to look at, the experiments are what there is
+	const hasRuns = graphs.some((graph) => graph.runCount);
+	const landing =
+		!hasRuns && experiments.experiments.length > 0
+			? firstPlaceOf(experiments)
+			: landingGraph
+				? { graphId: landingGraph }
+				: undefined;
 	const [placeAtLoad] = useState(() => {
 		const key = keyInAddress();
 		return key === undefined ? undefined : historyPlaceOfKey(key);
 	});
 	const { page, rows, show } = usePageAttention(
 		liveSeq,
-		landingGraph,
+		landing,
 		placeAtLoad?.address,
 	);
-	const experiments = useExperimentList(liveSeq);
 	const labPlace = labPlaceShown(page.shown);
 	const graphPlace =
 		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
@@ -206,9 +214,7 @@ export function AppShell() {
 				onFold={rail.toggle}
 				experimentCount={experiments.experiments.length}
 				openExperiment={openExperiment}
-				waitingExperiment={experiments.experiments.find(
-					(each) => each.state !== "ended" && each.waitsForHuman,
-				)}
+				waitingExperiment={waitingIn(experiments)}
 				onLabs={labPlace !== undefined}
 				labsMarked={isExperimentsMarked(page) || isBudgetReached(experiments)}
 				onExperiments={() =>
@@ -368,9 +374,13 @@ export function AppShell() {
 const isBudgetReached = (list: ExperimentList): boolean =>
 	list.experiments.some((each) => each.state === "budget reached");
 
-/** The Experiments screen's first place: the open experiment first, else the newest, else the newest lab outside any (experiments#D35 (6)). */
+/** The newest experiment, not ended, that needs the human. */
+const waitingIn = (list: ExperimentList) =>
+	list.experiments.find((each) => each.state !== "ended" && each.waitsForHuman);
+
+/** The Experiments screen's first place: the newest experiment that needs the human, else the newest, else the newest lab outside any (experiments#D35 (6)). */
 function firstPlaceOf(list: ExperimentList): LabPlace {
-	const experiment = list.experiments[0]?.id;
+	const experiment = (waitingIn(list) ?? list.experiments[0])?.id;
 	return experiment
 		? { lab: "", experiment }
 		: { lab: list.labsOutside[0] ?? "" };

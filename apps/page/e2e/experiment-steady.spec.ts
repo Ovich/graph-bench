@@ -173,10 +173,27 @@ test("labs imported and sent for the open experiment never move what the human r
 		page.on("request", (request) => {
 			if (request.url().includes("/context")) contexts.push(request.url());
 		});
+		const reading = calls.nth(2).getByTestId("reply").first();
+		const readAt = async () =>
+			Math.round((await reading.boundingBox())?.y ?? Number.NaN);
+		const before = [await readAt(), await reading.innerText()];
 		await ok("resend", "--tag", "cases", "--n", "1");
 		await expect(page.getByTestId("experiments-screen")).toContainText(
 			`${cases.length * 5 + IMPORTS}`,
 		);
+		// the answer read stays where it is; the new one of the same case says that it is there, and comes when asked
+		const open = page.getByTestId("opened-idea").locator(".callsec.open");
+		const news = open.getByTestId("new-answers").first();
+		await expect(news).toHaveText("1 new answer");
+		const kept = open.getByTestId("reply").first();
+		expect([
+			Math.round((await kept.boundingBox())?.y ?? Number.NaN),
+			await kept.innerText(),
+		]).toEqual(before);
+		const drawn = await open.getByTestId("reply").count();
+		await news.click();
+		await expect(open.getByTestId("reply")).toHaveCount(drawn + 1);
+		await expect(news).toBeHidden();
 		await expect(
 			page.getByTestId("opened-idea").locator(".callsec.open .cs-name"),
 		).toContainText("kyoto");

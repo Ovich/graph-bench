@@ -87,6 +87,7 @@ function Judging(
 	/** The pair another tab judged while it stood here, or that it ended there. */
 	const [elsewhere, setElsewhere] = useState<string | "ended">();
 	const reading = useRef<HTMLElement>(null);
+	const said = useRef<HTMLSpanElement>(null);
 	/** Picks sent and answered: a read begun before one of them is older than it. */
 	const acts = useRef(0);
 	const pair = pairs[place] as BlindPair;
@@ -97,6 +98,11 @@ function Judging(
 		reading.current?.focus();
 		reading.current?.scrollTo(0, 0);
 	}, [place]);
+
+	// the last one picked, Tab goes to the end that is next
+	useEffect(() => {
+		if (picked === pairs.length) said.current?.focus();
+	}, [picked, pairs.length]);
 
 	const turn = (to: number) => pairs[to] && setPlace(to);
 	/** What the bench has now, where another tab picked too. */
@@ -211,7 +217,7 @@ function Judging(
 			<header>
 				<b>You are judging</b>
 				<progress value={picked} max={pairs.length} />
-				<span data-testid="judge-left">
+				<span data-testid="judge-left" ref={said} tabIndex={-1}>
 					{left ? `${left}\u00a0left` : "all judged: finish to see the result"}
 				</span>
 				{props.unseen !== undefined && !isStopping && (

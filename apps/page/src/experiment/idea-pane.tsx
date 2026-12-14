@@ -608,7 +608,17 @@ function Replies(props: {
 	named?: number;
 }) {
 	const [whole, setWhole] = useState(false);
-	const ordered = inOrder(props.tries, props.first);
+	// what came since they are read announces itself, and stands over them once it is asked for
+	const newest = Math.max(0, ...props.tries.map((each) => each.n));
+	const [known, setKnown] = useState(newest);
+	if (known === 0 && newest > 0) setKnown(newest);
+	const tries = props.tries.filter(
+		(each) => each.n <= known || each.n === props.named,
+	);
+	const fresh = props.tries.filter(
+		(each) => !tries.includes(each) && each.status !== "sending",
+	).length;
+	const ordered = inOrder(tries, props.first);
 	// the replies there as the call was opened stay drawn as newer ones come
 	const [oldest] = useState(ordered[REPLIES_FIRST - 1]?.n);
 	const held = props.find.trim()
@@ -628,12 +638,20 @@ function Replies(props: {
 			);
 	return (
 		<section className="replies">
-			{props.title && (
-				<h5>
-					{props.title}{" "}
-					<small>{countOf(props.tries.length, "try", "tries")}</small>
-				</h5>
-			)}
+			<h5>
+				{props.title}{" "}
+				<small>{countOf(props.tries.length, "try", "tries")}</small>
+				{fresh > 0 && (
+					<button
+						type="button"
+						className="cost-rest"
+						data-testid="new-answers"
+						onClick={() => setKnown(newest)}
+					>
+						{countOf(fresh, "new answer")}
+					</button>
+				)}
+			</h5>
 			{shown.map((each) => (
 				<Reply
 					key={each.address}
@@ -645,7 +663,7 @@ function Replies(props: {
 						each.n === props.named ||
 						(props.first.kind !== "newest" && isFirst(each, props.first)) ||
 						// one reply and nothing beside it: there is room, and nothing to compare
-						(props.alone === true && props.tries.length === 1)
+						(props.alone === true && tries.length === 1)
 					}
 				/>
 			))}

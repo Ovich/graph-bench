@@ -46,7 +46,8 @@ async function rowsAfter(since: number): Promise<ActivityRow[]> {
  */
 export function usePageAttention(
 	liveSeq: number,
-	landingGraph?: string,
+	/** Where a page with nothing newer to show opens; absent while that is not known. */
+	landing?: PageAddress,
 	addressAtLoad?: PageAddress,
 ): PageAttention {
 	const [page, setPage] = useState<PageState>(() => {
@@ -56,13 +57,13 @@ export function usePageAttention(
 	});
 	const [rows, setRows] = useState<ActivityRow[]>([]);
 	const readUpTo = useRef<number | null>(null);
-	// a graph is where the page lands only once Activity, read first, names no newer place
+	// that is where the page lands only once Activity, read first, names no newer place
 	const [caughtUp, setCaughtUp] = useState(false);
 
 	useEffect(() => {
-		if (caughtUp && page.shown === undefined && landingGraph)
-			setPage((current) => Attention.show(current, { graphId: landingGraph }));
-	}, [caughtUp, landingGraph, page.shown]);
+		if (caughtUp && page.shown === undefined && landing)
+			setPage((current) => Attention.show(current, landing));
+	}, [caughtUp, landing, page.shown]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the rows after the last one read (see-graph#D25).
 	useEffect(() => {

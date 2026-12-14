@@ -369,9 +369,12 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	}
 	// a pair they had opened is not asked
 	expect(asked.filter((text) => seen.includes(text))).toEqual([]);
-	await judge
-		.getByRole("button", { name: "finish, show the versions" })
-		.click();
+	// the last one picked, the next Tab is the end
+	await page.keyboard.press("Tab");
+	await expect(
+		judge.getByRole("button", { name: "finish, show the versions" }),
+	).toBeFocused();
+	await page.keyboard.press("Enter");
 	await expect(rowOf(page, 9)).toContainText("3 + human");
 	// beside the judges, never in their share
 	await expect(opened.getByTestId("human-found")).toContainText(
@@ -520,6 +523,13 @@ test("what was graded changed between two comparisons: a line says so and why, a
 	await page.keyboard.press("Escape");
 	await expect(page.getByTestId("rubric-sheet")).toBeHidden();
 	await expect(page.getByTestId("one-to-beat")).toContainText("under rubric 1");
+	await page.getByRole("button", { name: /^Versions/ }).click();
+	const steps = page.locator(".versions .c-step");
+	await expect(steps.nth(0)).not.toContainText("rubric");
+	await expect(steps.nth(1)).toContainText("vs original, rubric 1", {
+		useInnerText: true,
+	});
+	await page.getByRole("button", { name: /^Comparisons/ }).click();
 	await page.getByTestId("comparison-row").last().click();
 	await expect(page.getByTestId("verdict")).toContainText("under rubric 1");
 });
@@ -595,4 +605,28 @@ test("in a low window the chart folds to its line, so that rows stay in sight", 
 	});
 	await page.getByRole("button", { name: /^chart/ }).click();
 	await expect(page.locator(".cp-frame")).toBeVisible();
+});
+
+test("with no run to show, the page opens on the experiment that needs the human; a name in a card opens its version", async ({
+	page,
+}) => {
+	await page.goto(base);
+	await expect.poll(() => addressOf(page)).toBe("exp:2");
+	await page
+		.getByTestId("human-decision")
+		.getByText("What is closed said first")
+		.click();
+	await expect(page.locator(".insp-head .cp-v")).toHaveText("v9");
+});
+
+test("a comparison that comes while another is open moves no row under the human's eyes", async ({
+	page,
+}) => {
+	await openAt(page, "compare:9");
+	const row = rowOf(page, 9);
+	const count = await page.getByTestId("comparison-row").count();
+	const top = await topOf(row);
+	gbench("compare", "v4", "v5");
+	await expect(page.getByTestId("comparison-row")).toHaveCount(count + 1);
+	expect(await topOf(row)).toBe(top);
 });
