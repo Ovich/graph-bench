@@ -1,11 +1,16 @@
 // D14: run names; D15: next lines quote @ values.
 import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { gbenchLine } from "../lib/command-lines";
 import { aboutAddress } from "../lib/verb-answers";
+import { Records } from "../records";
+import { folderRunsOf } from "./folder-runs";
 import { fileHint } from "./next-lines";
 import { labelRefusal, nextRunName, validLabelLike } from "./run-names";
 import { cappedText } from "./run-show";
-import { sameRunRelabelled } from "./run-verbs";
+import { runOfAddress, sameRunRelabelled } from "./run-verbs";
 
 test("a label that reads as a number, r<n>, a graph_id, @… or a taken name is refused; r<n> counts per graph", () => {
 	const graphs = ["review_js", "agent_js"];
@@ -94,4 +99,39 @@ test("a refused label's suggestion is itself a valid label (v3-F3)", () => {
 		const suggested = validLabelLike(refused, graphs, [...taken]);
 		expect(labelRefusal(suggested, graphs, [...taken])).toBeUndefined();
 	}
+});
+
+test("@last of a graph with no run leads to the graphs that have some; of an unknown graph, says so", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-no-run-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const clock = () => new Date("2026-12-14T10:00:00Z");
+	const records = Records.open(folder, { home, clock });
+	const url = "http://127.0.0.1:9";
+	for (const graphId of ["application", "cv-editor", "intake"])
+		records.graphs.upsert({ graphId, url, language: "js", state: "up" });
+	records.runs.create({
+		graphId: "cv-editor",
+		name: "r1",
+		threadId: "t",
+		runId: "run-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+	});
+	const context = { folder, clock, authHeader: undefined, records };
+	const last = (typed: string) =>
+		runOfAddress(folderRunsOf(context), context, "show", typed);
+	expect(last("cv-editor/@last")).toEqual({ graphId: "cv-editor", name: "r1" });
+	expect(last("application/@last")).toMatchObject({
+		exit: 2,
+		text: "application has no run yet",
+		next: ["gbench show application", "gbench show 'cv-editor/@last'"],
+	});
+	expect(last("aplication/@last")).toMatchObject({
+		exit: 2,
+		text: "no graph aplication attached: did you mean application?",
+	});
+	records.close();
 });
