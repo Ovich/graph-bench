@@ -10,6 +10,7 @@ import type {
 	LabTry,
 } from "@graph-bench/contracts";
 import {
+	type CSSProperties,
 	type MouseEvent,
 	type RefObject,
 	useLayoutEffect,
@@ -350,6 +351,10 @@ function CallSection(props: {
 		version,
 	);
 	const lab = reading && "value" in reading ? reading.value : undefined;
+	// a title, the replies of the side that has most, "n more": the two sides share these lines, so their replies stand level
+	const tryCountOf = (rounds: ExperimentRound[]) =>
+		rounds.reduce((sum, round) => sum + round.tryCount, 0);
+	const rows = Math.max(tryCountOf(lane.own), tryCountOf(lane.original)) + 2;
 	const asks = (lab?.rounds ?? [])
 		.filter((round) => round.kind === "ask" && round.variant === lane.variant)
 		.flatMap((round) => round.tries);
@@ -452,7 +457,10 @@ function CallSection(props: {
 								: "reading the lab…"}
 						</p>
 					) : (
-						<div className={idea && !alone ? "sides" : "sides one"}>
+						<div
+							className={idea && !alone ? "sides" : "sides one"}
+							style={{ "--rows": rows } as CSSProperties}
+						>
 							<Replies
 								title={idea ? "This idea" : undefined}
 								tries={triesOf(lab, lane.own)}
@@ -768,10 +776,12 @@ function Reply(props: {
 	);
 }
 
-/** What a folded reply shows, in pixels: as its style says. */
-const FOLDED = 76;
+/** What a folded reply shows, in pixels, as its style says: twelve lines, what a few sentences and a tool call take. */
+const FOLDED = 216;
+/** It is folded only to hide four lines or more. */
+const HIDDEN_LEAST = 72;
 
-/** Whether there is more of it than a folded reply shows, at the width it has. */
+/** Whether it is worth folding, at the width it has. */
 function useIsLong(body: RefObject<HTMLElement | null>): boolean {
 	const [long, setLong] = useState(false);
 	useLayoutEffect(() => {
@@ -782,7 +792,7 @@ function useIsLong(body: RefObject<HTMLElement | null>): boolean {
 			const first = current.firstElementChild?.getBoundingClientRect().top ?? 0;
 			const last =
 				current.lastElementChild?.getBoundingClientRect().bottom ?? 0;
-			setLong(last - first > FOLDED);
+			setLong(last - first >= FOLDED + HIDDEN_LEAST);
 		};
 		measure();
 		const sized = new ResizeObserver(measure);

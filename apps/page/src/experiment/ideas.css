@@ -663,7 +663,7 @@
 .sides {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: 18px;
+	column-gap: 18px;
 }
 .sides.one {
 	grid-template-columns: minmax(0, 1fr);
@@ -673,6 +673,7 @@
 	font: 600 var(--t2) var(--sans);
 }
 .replies .cost-rest {
+	justify-self: start;
 	margin-left: 0;
 }
 .reply {
@@ -707,16 +708,21 @@
 }
 /* one line a reply: what is also in the totals goes first */
 .replies {
+	display: grid;
+	grid-row: span var(--rows);
+	grid-template-rows: subgrid;
 	margin-top: 8px;
-	container-type: inline-size;
-	container-name: replies;
 }
-@container replies (max-width: 440px) {
+.reply {
+	container-type: inline-size;
+	container-name: reply;
+}
+@container reply (max-width: 440px) {
 	.rp-cost {
 		display: none;
 	}
 }
-@container replies (max-width: 360px) {
+@container reply (max-width: 360px) {
 	.rp-took {
 		display: none;
 	}
@@ -758,13 +764,13 @@
 	font: var(--t2) / 18px var(--mono);
 	white-space: pre-wrap;
 }
-/* folded: its first four lines, and a button that says there is more */
+/* folded: its first twelve lines, and a button that says there is more */
 .reply.cut .rp-body {
-	max-height: 76px;
+	max-height: 216px;
 	padding-bottom: 0;
 	overflow: hidden;
 	cursor: pointer;
-	mask-image: linear-gradient(#000 60%, transparent);
+	mask-image: linear-gradient(#000 85%, transparent);
 }
 .reply .showall {
 	display: block;

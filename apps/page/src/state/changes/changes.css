@@ -2,9 +2,6 @@
 .chanpane {
 	--ch-add: var(--ok);
 	--ch-del: var(--err);
-	--st-add: var(--ok);
-	--st-del: var(--err);
-	--st-chg: var(--wait);
 }
 .ch-key,
 .ch-scalar {
@@ -113,24 +110,4 @@
 	display: flex;
 	align-items: baseline;
 	gap: 8px;
-}
-.ch-textchange {
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-	color: var(--mute);
-}
-.ch-textchange del,
-.ch-textchange ins {
-	padding: 0 2px;
-	border-radius: 2px;
-	color: var(--ink);
-}
-.ch-textchange del {
-	background: color-mix(in srgb, var(--ch-del) 16%, transparent);
-	text-decoration: line-through;
-	text-decoration-color: color-mix(in srgb, var(--ch-del) 60%, transparent);
-}
-.ch-textchange ins {
-	background: color-mix(in srgb, var(--ch-add) 18%, transparent);
-	text-decoration: none;
 }

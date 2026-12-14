@@ -4,6 +4,7 @@
 import type { DiffShape } from "@graph-bench/contracts";
 import { useState } from "react";
 import { JsonViewer } from "../../lib/json-viewer";
+import { TextChange } from "../../lib/text-change";
 import "./changes.css";
 
 /** large-state US5: a long table pages by this many rows. */
@@ -27,79 +28,6 @@ function ValueCell(props: { value: unknown; path: string }) {
 
 const isPlain = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
-
-const AROUND = 34;
-/** Word pairs past which two texts are compared by their ends alone. */
-const WORD_PAIRS_MAX = 160_000;
-
-type Piece = { how: "same" | "gone" | "came"; text: string };
-
-/** The words kept, gone and new between two texts, in reading order, by their longest common run. */
-function wordDiff(old: string, now: string): Piece[] {
-	const left = old.split(/(?<=\s)/);
-	const right = now.split(/(?<=\s)/);
-	if (left.length * right.length > WORD_PAIRS_MAX)
-		return [
-			{ how: "gone", text: old },
-			{ how: "came", text: now },
-		];
-	const width = right.length + 1;
-	const common = new Uint16Array((left.length + 1) * width);
-	const at = (i: number, j: number) => common[i * width + j] ?? 0;
-	for (let i = left.length - 1; i >= 0; i--)
-		for (let j = right.length - 1; j >= 0; j--)
-			common[i * width + j] =
-				left[i] === right[j]
-					? at(i + 1, j + 1) + 1
-					: Math.max(at(i + 1, j), at(i, j + 1));
-	const pieces: Piece[] = [];
-	const add = (how: Piece["how"], text = "") => {
-		const last = pieces.at(-1);
-		if (last?.how === how) last.text += text;
-		else pieces.push({ how, text });
-	};
-	let i = 0;
-	let j = 0;
-	while (i < left.length || j < right.length) {
-		if (i < left.length && j < right.length && left[i] === right[j]) {
-			add("same", left[i++]);
-			j++;
-		} else if (
-			i < left.length &&
-			(j >= right.length || at(i + 1, j) >= at(i, j + 1))
-		)
-			add("gone", left[i++]);
-		else add("came", right[j++]);
-	}
-	return pieces;
-}
-
-/** A text's old and new in one line of reading; long stretches they share are cut. */
-function TextChange(props: { old: string; now: string }) {
-	const pieces = wordDiff(props.old, props.now);
-	const cut = (text: string, index: number) => {
-		if (text.length <= AROUND * 2) return text;
-		const head = index === 0 ? "" : text.slice(0, AROUND);
-		const tail = index === pieces.length - 1 ? "" : text.slice(-AROUND);
-		return `${head}…${tail}`;
-	};
-	return (
-		<span className="ch-textchange">
-			{pieces.map((piece, index) =>
-				piece.how === "same" ? (
-					// biome-ignore lint/suspicious/noArrayIndexKey: pieces are positional
-					<span key={index}>{cut(piece.text, index)}</span>
-				) : piece.how === "gone" ? (
-					// biome-ignore lint/suspicious/noArrayIndexKey: pieces are positional
-					<del key={index}>{piece.text}</del>
-				) : (
-					// biome-ignore lint/suspicious/noArrayIndexKey: pieces are positional
-					<ins key={index}>{piece.text}</ins>
-				),
-			)}
-		</span>
-	);
-}
 
 /** An item changed: each field that differs, its old and its new value. */
 function ItemChange(props: { old: unknown; now: unknown; path: string }) {

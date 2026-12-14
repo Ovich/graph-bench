@@ -187,7 +187,7 @@ details[open] > summary .jv-brief {
 .jv-d.add .jv-prim,
 .jv-new .jv-str,
 .jv-new .jv-prim {
-	color: var(--st-add);
+	color: var(--ok);
 }
 .jv-d.del > .jv-m,
 .jv-d.del .jv-key,
@@ -195,7 +195,7 @@ details[open] > summary .jv-brief {
 .jv-d.del .jv-prim,
 .jv-old .jv-str,
 .jv-old .jv-prim {
-	color: var(--st-del);
+	color: var(--err);
 	text-decoration: line-through;
 }
 .jv-d.del > .jv-m {
@@ -205,9 +205,18 @@ details[open] > summary .jv-brief {
 	grid-template-columns: 14px auto auto auto 1fr;
 	gap: 6px;
 }
+/* a text that changed: its path, and under it the text */
+.jv-d.txt {
+	grid-template-columns: 14px minmax(0, 1fr);
+	margin: 0 0 6px;
+}
+.jv-d.txt > .textchange {
+	grid-column: 2;
+}
+.jv-d.txt > .jv-m,
 .jv-d.chg > .jv-m,
 .jv-path {
-	color: var(--st-chg);
+	color: var(--wait);
 	font-weight: 500;
 }
 .jv-arrow {

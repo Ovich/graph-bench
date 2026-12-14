@@ -1,0 +1,20 @@
+.textchange {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--mute);
+}
+.textchange del,
+.textchange ins {
+	padding: 0 2px;
+	border-radius: 2px;
+	color: var(--ink);
+}
+.textchange del {
+	background: color-mix(in srgb, var(--err) 16%, transparent);
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in srgb, var(--err) 60%, transparent);
+}
+.textchange ins {
+	background: color-mix(in srgb, var(--ok) 18%, transparent);
+	text-decoration: none;
+}

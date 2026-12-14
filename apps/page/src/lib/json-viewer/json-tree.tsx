@@ -4,6 +4,7 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { MarkedText } from "../marked-text";
 import { jsonInText } from "../read-json";
+import { TextChange } from "../text-change";
 
 type JsonType = "null" | "array" | "object" | "string" | "number" | "boolean";
 
@@ -351,63 +352,76 @@ function diffByPath(
 	return out;
 }
 
-/** A value's change drawn as its diff by JSON path, diff marks `+ − ~`, the unchanged paths folded. */
+/** Read for what changed: no types, no lengths, no text cut. */
+const DIFF_FOLDS: Folds = { openDepth: 2, whole: true };
+
+/** A value's change drawn as its diff by JSON path, diff marks `+ − ~`, a text's changed words marked in it, the unchanged paths folded. */
 export function ValueDiff(props: { old: unknown; now: unknown; path: string }) {
 	const { rows, same } = diffByPath(props.old, props.now, props.path);
 	return (
-		<div className="jv-tree">
-			{rows.map((row) =>
-				row.kind === "changed" ? (
-					<div className="jv-d chg" key={`~${row.path}`}>
-						<span className="jv-m">~</span>
-						<span className="jv-path">{row.path}</span>
-						<div className="jv-old">
+		<FoldsContext.Provider value={DIFF_FOLDS}>
+			<div className="jv jv-tree" data-testid="value-diff">
+				{rows.map((row) =>
+					row.kind === "changed" &&
+					typeof row.old === "string" &&
+					typeof row.now === "string" ? (
+						<div className="jv-d txt" key={`~${row.path}`}>
+							<span className="jv-m">~</span>
+							<span className="jv-path">{row.path}</span>
+							<TextChange old={row.old} now={row.now} />
+						</div>
+					) : row.kind === "changed" ? (
+						<div className="jv-d chg" key={`~${row.path}`}>
+							<span className="jv-m">~</span>
+							<span className="jv-path">{row.path}</span>
+							<div className="jv-old">
+								<ValueNode
+									name={null}
+									value={row.old}
+									path={row.path}
+									depth={2}
+								/>
+							</div>
+							<span className="jv-arrow">→</span>
+							<div className="jv-new">
+								<ValueNode
+									name={null}
+									value={row.now}
+									path={row.path}
+									depth={2}
+								/>
+							</div>
+						</div>
+					) : (
+						<div
+							className={row.kind === "added" ? "jv-d add" : "jv-d del"}
+							key={`${row.kind}${row.path}`}
+						>
+							<span className="jv-m">{row.kind === "added" ? "+" : "−"}</span>
 							<ValueNode
-								name={null}
-								value={row.old}
+								name={row.path || row.name}
+								value={row.value}
 								path={row.path}
-								depth={2}
+								depth={1}
 							/>
 						</div>
-						<span className="jv-arrow">→</span>
-						<div className="jv-new">
+					),
+				)}
+				{same.length > 0 && (
+					<details className="jv-same">
+						<summary>{same.length} unchanged</summary>
+						{same.map((each) => (
 							<ValueNode
-								name={null}
-								value={row.now}
-								path={row.path}
+								key={each.path}
+								name={each.name}
+								value={each.value}
+								path={each.path}
 								depth={2}
 							/>
-						</div>
-					</div>
-				) : (
-					<div
-						className={row.kind === "added" ? "jv-d add" : "jv-d del"}
-						key={`${row.kind}${row.path}`}
-					>
-						<span className="jv-m">{row.kind === "added" ? "+" : "−"}</span>
-						<ValueNode
-							name={row.name}
-							value={row.value}
-							path={row.path}
-							depth={1}
-						/>
-					</div>
-				),
-			)}
-			{same.length > 0 && (
-				<details className="jv-same">
-					<summary>{same.length} unchanged</summary>
-					{same.map((each) => (
-						<ValueNode
-							key={each.path}
-							name={each.name}
-							value={each.value}
-							path={each.path}
-							depth={2}
-						/>
-					))}
-				</details>
-			)}
-		</div>
+						))}
+					</details>
+				)}
+			</div>
+		</FoldsContext.Provider>
 	);
 }

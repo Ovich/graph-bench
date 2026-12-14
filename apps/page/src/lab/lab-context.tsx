@@ -8,7 +8,10 @@ import type {
 import { useState } from "react";
 import { type ContextBlock, ContextBlocks } from "../calls";
 import { countOf } from "../lib/amount-words";
+import { ValueDiff } from "../lib/json-viewer";
 import { type DiffLine, lineDiffOf } from "../lib/line-diff";
+import { jsonInText } from "../lib/read-json";
+import { TextChange } from "../lib/text-change";
 import "./lab-context.css";
 import { useVersionedRead } from "./versioned-read";
 
@@ -234,7 +237,10 @@ function ParametersCard(props: { context: LabContext }) {
 /** Unchanged lines kept around each change; longer unchanged runs fold to one line. */
 const DIFF_CONTEXT_LINES = 2;
 
-type DiffShown = DiffLine | { folded: number };
+/** A line this long reads better as one that changed than as itself twice. */
+const LONG_LINE = 200;
+
+type DiffShown = DiffLine | { folded: number } | { old: string; now: string };
 
 /** The diff's hunks: each change with its context, the unchanged runs between folded. */
 function hunksOf(lines: DiffLine[]): DiffShown[] {
@@ -259,25 +265,74 @@ function hunksOf(lines: DiffLine[]): DiffShown[] {
 	return shown;
 }
 
-/** A changed block's text against its parent's, as hunks; `whole`, every unchanged line with them. */
+/** A run of lines removed then as many added, the long ones read as lines that changed. */
+function changedLinesOf(lines: DiffShown[]): DiffShown[] {
+	const runFrom = (at: number, sign: string) => {
+		const end = lines.findIndex(
+			(line, index) => index >= at && !("sign" in line && line.sign === sign),
+		);
+		return lines.slice(at, end < 0 ? undefined : end) as DiffLine[];
+	};
+	const shown: DiffShown[] = [];
+	for (let at = 0; at < lines.length; ) {
+		const gone = runFrom(at, "-");
+		const came = runFrom(at + gone.length, "+");
+		if (
+			gone.length > 0 &&
+			gone.length === came.length &&
+			[...gone, ...came].some((line) => line.text.length > LONG_LINE)
+		)
+			shown.push(
+				...gone.map((line, index) => ({
+					old: line.text,
+					now: came[index]?.text ?? "",
+				})),
+			);
+		else if (gone.length + came.length > 0) shown.push(...gone, ...came);
+		else shown.push(lines[at] as DiffShown);
+		at += gone.length + came.length || 1;
+	}
+	return shown;
+}
+
+/** Both sides' JSON, when that is what each text holds, after the same words if any. */
+function jsonPairOf(before: string, after: string) {
+	const old = jsonInText(before);
+	const now = old && jsonInText(after);
+	return now &&
+		old.prefix === now.prefix &&
+		JSON.stringify(old.value) !== JSON.stringify(now.value)
+		? { old: old.value, now: now.value }
+		: undefined;
+}
+
+/** A changed block's text against its parent's: JSON by the paths that changed, else as hunks; `whole`, every unchanged line with them. */
 export function TextDiff(props: {
 	block: ContextBlock;
 	whole?: boolean;
 	/** Only the lines added and removed: what changed at a glance, the context being a press away. */
 	changesOnly?: boolean;
 }) {
+	const { change, parentText = "", text } = props.block;
+	const json = change === "fill" ? undefined : jsonPairOf(parentText, text);
+	if (json)
+		return (
+			<div className="tdiff" data-testid="block-diff">
+				<ValueDiff {...json} path="" />
+			</div>
+		);
 	// a fill is all added: the request never held the placeholder it replaces (D32)
 	const lines =
-		props.block.change === "fill"
-			? props.block.text
-					.split("\n")
-					.map((text): DiffLine => ({ sign: "+", text }))
-			: lineDiffOf(props.block.parentText ?? "", props.block.text);
-	const shown: DiffShown[] = props.whole
-		? lines
-		: props.changesOnly
-			? lines.filter((line) => line.sign !== " " && line.text.trim() !== "")
-			: hunksOf(lines);
+		change === "fill"
+			? text.split("\n").map((text): DiffLine => ({ sign: "+", text }))
+			: lineDiffOf(parentText, text);
+	const shown = changedLinesOf(
+		props.whole
+			? lines
+			: props.changesOnly
+				? lines.filter((line) => line.sign !== " " && line.text.trim() !== "")
+				: hunksOf(lines),
+	);
 	return (
 		<pre className="tdiff" data-testid="block-diff">
 			{shown.map((line, index) =>
@@ -286,6 +341,12 @@ export function TextDiff(props: {
 					<span key={index} className="fold">
 						{`  … ${line.folded} unchanged ${line.folded === 1 ? "line" : "lines"}
 `}
+					</span>
+				) : "old" in line ? (
+					// biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines are its order; equal lines repeat.
+					<span key={index} className="chg">
+						~ <TextChange old={line.old} now={line.now} />
+						{"\n"}
 					</span>
 				) : (
 					<span
