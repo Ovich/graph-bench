@@ -20,7 +20,6 @@ import { moneyText } from "../lib/money-text";
 import { firstOf, plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
-import { findingOf } from "./compare-numbers";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail, namesOf } from "./compare-reads";
 import { comparisonAnswer, onCases } from "./compare-words";
@@ -125,7 +124,7 @@ function versionLines(
 	const foundOf = (n: number | undefined) => {
 		const held = read.comparisons.find((each) => each.n === n);
 		return held?.numbers
-			? `${held.numbers.grades ? `${signedGrade(held.numbers.grades.value)} ` : ""}${findingOf(held.kind, held.numbers)}${onCases(held.numbers.cases, held.casesShared)}`
+			? `${held.numbers.grades ? `${signedGrade(held.numbers.grades.value)} ` : ""}${held.numbers.found}${onCases(held.numbers.cases, held.casesShared)}`
 			: "";
 	};
 	const labelOf = ({ number, name }: ExperimentVersion) =>

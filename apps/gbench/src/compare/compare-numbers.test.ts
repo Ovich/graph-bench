@@ -386,3 +386,13 @@ test("the proof's lengths and places, as the other program found", () => {
 	// at 95 % it would have been clear: 0.03 to 1.62
 	expect(criteria.find(({ name }) => name === "voice")?.clear).toBe(false);
 });
+
+test("found: a look leans from 60 % and to 40 %, between them neither way; a full one says its verdict", () => {
+	expect(of(cases("aaabb"), "look").found).toBe("leans better");
+	expect(of(cases("bbbaa"), "look").found).toBe("leans worse");
+	expect(of(cases("aaaaabbbb"), "look").found).toBe("leans neither way");
+	expect(of(cases("aaaaabbbb"), "look").verdict).toBe("not certain");
+	expect(of(cases("aaaaaaaa")).found).toBe("better");
+	expect(of(cases("aaaaabbbb")).found).toBe("not certain");
+	expect(of(cases("aaaaaaaa"), "same").found).toBe("not certain");
+});
