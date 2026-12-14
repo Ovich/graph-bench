@@ -51,4 +51,17 @@ export function stateWords(shown: ShownState): string {
 export const spendWords = (spent: number, budget: number): string =>
 	`labs ${moneyText(spent)} of ${moneyText(budget)} on the question`;
 
+/** `, of which about $0.04 by estimate (2 tries)`: those that failed in a way that was probably billed; else nothing. */
+export function estimatedWords(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): string {
+	const { spent, tries } = context.records.experiments.estimatedSpendOf(
+		experiment.question,
+	);
+	return tries
+		? `, of which about ${moneyText(spent)} by estimate (${tries} ${tries === 1 ? "try" : "tries"})`
+		: "";
+}
+
 export const experimentAddress = (id: number): string => `exp:${id}`;

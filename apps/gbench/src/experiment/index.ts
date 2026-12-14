@@ -7,7 +7,7 @@ import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { HELP_LINE } from "./consts";
-import { check, gate, gateAll } from "./experiment-gate";
+import { check, gate, gateAll, midway } from "./experiment-gate";
 import { experimentOfVariant } from "./experiment-late";
 import {
 	briefOf,
@@ -18,7 +18,12 @@ import {
 	verdictSectionOf,
 } from "./experiment-reads";
 import { type ExperimentContext, ideaFactsOf } from "./experiment-rounds";
-import { shownStateOf, spendWords, stateWords } from "./experiment-state";
+import {
+	estimatedWords,
+	shownStateOf,
+	spendWords,
+	stateWords,
+} from "./experiment-state";
 import {
 	agreed,
 	answered,
@@ -155,6 +160,8 @@ export const Experiment = {
 	gate,
 	/** A batch's sends, before the first one leaves. */
 	gateAll,
+	/** What stops a batch before its next lab. */
+	midway,
 	/** Whether a variant's idea was dropped. */
 	isDropped,
 	/** What a variant is for the gate: a baseline, or a case of the idea its `why` names. */
@@ -187,7 +194,7 @@ export const Experiment = {
 			experiment.question,
 		);
 		return [
-			`exp:${experiment.id}: ${spendWords(spent, experiment.mandate.budget)}`,
+			`exp:${experiment.id}: ${spendWords(spent, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
 		];
 	},
 	/** The open experiment's `exp:<n>`, if any. */

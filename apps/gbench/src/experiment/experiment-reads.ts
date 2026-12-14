@@ -46,6 +46,7 @@ import {
 } from "./experiment-rounds";
 import { runSpendOf, spendLine } from "./experiment-run-spend";
 import {
+	estimatedWords,
 	experimentAddress,
 	shownStateOf,
 	stateWords,
@@ -204,7 +205,7 @@ export function shownExperiment(
 			experiment.id,
 			[
 				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
-				spendLine(shown.spent, detail.runSpend, experiment.mandate.budget),
+				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
 				...mandateLines(experiment.mandate),
 				...ideaLines(detail, ideas, originals),
 				`rounds:${rounds.length ? "" : " none yet"}`,

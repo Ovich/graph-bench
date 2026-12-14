@@ -15,6 +15,8 @@ export type SendOptions = {
 	betas?: string[];
 	/** Called once, when the answer's first content arrives. */
 	onFirstContent?: () => void;
+	/** Called when the API asks to slow down (429, 529) and the send waits to go again: when it was sent, and the wait. */
+	onLimited?: (sentAt: number, waitMs: number) => void;
 	/** No byte for this long ends the send; `STREAM_IDLE_LIMIT_MS` when not given. */
 	idleLimitMs?: number;
 };
@@ -27,6 +29,8 @@ export type Answer = {
 	/** The message's usage: `message_start`'s, updated by `message_delta`'s. */
 	usage?: unknown;
 	error?: { type: string; message: string };
+	/** No connection was made: nothing can have been billed. */
+	notConnected?: true;
 	/** A refusal's `retry-after`, in milliseconds, when it gave one. */
 	retryAfterMs?: number;
 	/** Epoch milliseconds: sent, first content (null when none came), ended. */
@@ -232,9 +236,18 @@ async function send(body: string, options: SendOptions): Promise<Answer> {
 			answer.retryAfterMs ?? 2_000 * 2 ** attempt,
 			RETRY_WAIT_MOST_MS,
 		);
+		options.onLimited?.(answer.timing.sent, waitMs);
 		await new Promise((resolve) => setTimeout(resolve, waitMs));
 	}
 }
+
+/** How Bun and Node say that a connection was never made. */
+const NOT_CONNECTED = new Set([
+	"ConnectionRefused",
+	"FailedToOpenSocket",
+	"ECONNREFUSED",
+	"ENOTFOUND",
+]);
 
 /** One `POST`; the key and base URL from the caller (D10); every wait bounded. */
 async function sentOnce(body: string, options: SendOptions): Promise<Answer> {
@@ -282,6 +295,9 @@ async function sent(
 						type: "connection_error",
 						message: error instanceof Error ? error.message : String(error),
 					},
+			...(NOT_CONNECTED.has(String((error as { code?: unknown })?.code))
+				? { notConnected: true }
+				: {}),
 			timing: timing(),
 		};
 	}

@@ -67,6 +67,7 @@ import { foundCall } from "./lab-opening";
 import { type RoundOutcome, sentRound } from "./lab-tries";
 import { misnamedLines } from "./misnamed-labs";
 import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
+import { roomOf } from "./send-room";
 
 export interface SendOptions {
 	n?: number;
@@ -157,10 +158,11 @@ export function gatedSendOf(
 	why: string | undefined,
 ): GatedSend {
 	const tries = triesOfVariant(context, plan.name);
-	// a failed try gave no answer: it uses up no free one
-	const held = context.records.tries
-		.ofVariant(plan.name)
-		.filter((each) => each.kind === "try" && each.status !== "failed").length;
+	const room = roomOf(context.records);
+	// a failed try gave no answer: it uses up no free one; one in flight does, sent yet or not
+	const held =
+		context.records.tries.answeredOf(plan.name).count +
+		room.inFlight(plan.name);
 	const stored = Experiment.ideaFacts(context, plan.name);
 	const baseline = plan.isNew
 		? !plan.parent && plan.name === lab.name && !lab.error
@@ -175,6 +177,7 @@ export function gatedSendOf(
 		...(sentWith ? { why: sentWith } : {}),
 		...(edit ? { edit } : {}),
 		...(baseline ? { baseline } : {}),
+		inFlight: room.dollars(context.records.experiments.current()?.id),
 	};
 }
 
@@ -526,7 +529,7 @@ function roundLines(
 			const status =
 				each.answer.status === 200 && !each.answer.error
 					? `answered  ${each.cost === null ? "cost —" : moneyText(each.cost)}  ${took} s  ${firstLineOf(each.answer.message)}`
-					: `failed  ${each.answer.status} ${each.answer.error?.type ?? ""}: ${each.answer.error?.message ?? ""}  no cost`;
+					: `failed  ${each.answer.status} ${each.answer.error?.type ?? ""}: ${each.answer.error?.message ?? ""}  ${each.estimated && each.cost !== null ? `about ${moneyText(each.cost)}, by estimate` : "no cost"}`;
 			return `  ${tryAddress(variant, each.n)}  ${status}`;
 		}),
 		...(outcome.stoppedAfterFirst
@@ -840,6 +843,7 @@ export function launchedPlan(
 	n: number,
 	experiment: number | undefined,
 	why: string | undefined,
+	inRoom = false,
 ): { round: number; done: Promise<RoundOutcome> } {
 	const lab = send.lab;
 	// ideas-and-judge#1265: a re-imported variant takes the why of its first send, the gate passed
@@ -867,6 +871,7 @@ export function launchedPlan(
 		betas: betasOf(plan.written.files),
 		model: modelOf(plan.written),
 		kind: "try",
+		inRoom,
 		...(experiment === undefined ? {} : { experiment }),
 	});
 	const done = round.done.then((outcome) => {
@@ -996,9 +1001,11 @@ export async function sentLab(
 
 /** The resend's one bound (call-labs#D17): every wait of it ends by then. */
 export function boundOf(context: LabContext): Promise<"bound"> {
-	void context;
 	return new Promise((resolve) => {
-		const timer = setTimeout(() => resolve("bound"), RESEND_BOUND_MS);
+		const timer = setTimeout(
+			() => resolve("bound"),
+			context.boundMs ?? RESEND_BOUND_MS,
+		);
 		timer.unref?.();
 	});
 }
@@ -1044,6 +1051,9 @@ export async function askedTry(
 	const gated = Experiment.gate(context, {
 		...Experiment.ideaFacts(context, address.variant),
 		kind: "ask",
+		inFlight: roomOf(context.records).dollars(
+			context.records.experiments.current()?.id,
+		),
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);
 	const keyMissing = benchKeyMissing(context.send);

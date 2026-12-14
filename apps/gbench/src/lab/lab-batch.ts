@@ -1,14 +1,15 @@
 // `gbench resend --tag <t>` (lab-tags#1256 §4.2): each tagged lab's current variant, as it was stored, resent as one
-// batch, gated and priced once before any send, one round per lab; one row per lab, counted from the records.
+// batch, gated and priced once before any send, one round per lab, side by side as the room takes them; each lab planned
+// again at its turn; one row per lab, counted from the records.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Cost } from "../cost";
 import { Experiment, type GateAnswer } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { refused } from "../lib/verb-answers";
-import type { LabRecord } from "../records";
+import type { LabRecord, Records } from "../records";
 import { benchKeyMissing } from "./anthropic-endpoint";
-import { NEW_LAB_USER_FILE, TRIES_DEFAULT } from "./consts";
+import { NEW_LAB_USER_FILE, TRIES_DEFAULT, TRIES_MOST } from "./consts";
 import type { LabContext } from "./lab-context";
 import { readBody, readIndex } from "./lab-folder";
 import {
@@ -26,6 +27,8 @@ import {
 	requiredMissingIn,
 	sentAnswer,
 } from "./lab-sending";
+import { estimateOf, type RoundOutcome } from "./lab-tries";
+import { roomOf } from "./send-room";
 
 /** A lab's current variant: its index's base, else its recorded baseline (named as the lab, never sent). */
 export const currentVariantOf = (lab: LabRecord): string =>
@@ -95,31 +98,6 @@ function plannedOf(context: LabContext, lab: LabRecord): Planned | string {
 	return { send, plan };
 }
 
-/** An upper-leaning price of n tries: the body's bytes / 4 in, max_tokens out (default 4096); null when unpriced. */
-function estimateOf(
-	context: LabContext,
-	plan: PlannedVariant,
-	n: number,
-): number | null {
-	const body = plan.written.body;
-	const input = Math.ceil(body.length / 4);
-	const maxTokens = (
-		JSON.parse(body.toString("utf8")) as { max_tokens?: unknown }
-	).max_tokens;
-	const priced = Cost.ofUsage(context, modelOf(plan.written), {
-		input,
-		plain: input,
-		read: 0,
-		written: 0,
-		output: typeof maxTokens === "number" ? maxTokens : 4096,
-		split: "not reported",
-		inferenceGeo: null,
-		reported: "whole",
-		outputFrom: "usage",
-	});
-	return priced.cost === null ? null : priced.cost * n;
-}
-
 const NONE = { answered: 0, failed: 0, sending: 0, notSent: 0 };
 
 interface Row {
@@ -165,7 +143,7 @@ function sentRow(
 	};
 }
 
-function rowLine(row: Row, n: number): string {
+function rowLine(row: Row): string {
 	if (!row.variant) return `${row.lab}  ${row.why}`;
 	const parts = [
 		row.answered ? `${row.answered} answered` : "",
@@ -175,10 +153,333 @@ function rowLine(row: Row, n: number): string {
 			? `${row.notSent} ${row.firstFailed ? "not sent (try 1 failed)" : "not started"}`
 			: "",
 	].filter(Boolean);
+	const n = row.answered + row.failed + row.sending + row.notSent;
 	return `${row.lab}  v:${row.variant}  round ${row.round}  ${n} tries: ${parts.join(", ")}${row.error ? `  ${row.error}` : ""}`;
 }
 
-/** `gbench resend --tag <t> [--n N] [--why '…']`; the why is recorded on a variant never sent before. */
+// ── a batch ──────────────────────────────────────────────────────────────
+
+/** A lab to send, as it was planned and priced, and how many tries. */
+interface Priced extends Planned {
+	lab: LabRecord;
+	tries: number;
+}
+
+/** What became of a lab: its round, or why it was not sent; neither while it waits its turn. */
+interface Sent {
+	variant?: string;
+	round?: number;
+	tries: number;
+	why?: string;
+}
+
+/** Why a batch stopped before its last lab, and the exit that says it. */
+interface Stop {
+	exit: 1 | 2 | 7;
+	why: string;
+}
+
+interface Batch {
+	n: number;
+	labs: Map<string, Sent>;
+	experiment?: number;
+	stopped?: Stop;
+	ended: boolean;
+	done: Promise<void>;
+}
+
+/** Each tag's batch while it runs, and once ended until a call has told how it went. */
+const batchesOf = new WeakMap<Records, Map<string, Batch>>();
+function batches(records: Records): Map<string, Batch> {
+	const held = batchesOf.get(records) ?? new Map<string, Batch>();
+	batchesOf.set(records, held);
+	return held;
+}
+
+/** Why the API will answer no other lab now; undefined when only this one failed. */
+function stopOf({ tries }: RoundOutcome): Stop | undefined {
+	const status = tries.find((each) =>
+		[401, 429, 529].includes(each.answer.status),
+	)?.answer.status;
+	return status === undefined
+		? undefined
+		: {
+				exit: 1,
+				why:
+					status === 401
+						? "the API refused the key (401)"
+						: `the API still asks to slow down (${status})`,
+			};
+}
+
+/**
+ * A lab's turn: planned again from what it holds now, so a variant that came meanwhile is never put back, and asked
+ * what may stop the batch. Nothing here waits: the round takes its place before another lab is let in.
+ */
+function turnOf(
+	context: LabContext,
+	batch: Batch,
+	each: Priced,
+	why: string | undefined,
+): Promise<RoundOutcome> | undefined {
+	const sent = batch.labs.get(each.lab.name) as Sent;
+	const now = plannedOf(
+		context,
+		context.records.labs.get(each.lab.name) ?? each.lab,
+	);
+	if (typeof now === "string" || now.plan.name !== each.plan.name) {
+		sent.why = typeof now === "string" ? now : "its variant changed";
+		return undefined;
+	}
+	if (batch.experiment !== undefined) {
+		batch.stopped ??= Experiment.midway(
+			context,
+			batch.experiment,
+			roomOf(context.records).dollars(batch.experiment),
+			priceOf(context, now.plan) * sent.tries,
+		);
+		if (batch.stopped) return undefined;
+	} else if (
+		gatedSendOf(context, each.lab, now.plan, sent.tries, why).kind !== "free"
+	) {
+		sent.why = "no longer free: it needs an agreed experiment";
+		return undefined;
+	}
+	const launched = launchedPlan(
+		context,
+		now.send,
+		now.plan,
+		sent.tries,
+		batch.experiment,
+		why,
+		true,
+	);
+	sent.variant = now.plan.name;
+	sent.round = launched.round;
+	return launched.done;
+}
+
+const priceOf = (context: LabContext, plan: PlannedVariant): number =>
+	estimateOf(
+		context,
+		modelOf(plan.written),
+		plan.written.body.toString("utf8"),
+	) ?? 0;
+
+/** The labs sent side by side, as many as the room takes; it goes on past the answer, and the instance with it. */
+function started(
+	context: LabContext,
+	tag: string,
+	labs: Priced[],
+	batch: Pick<Batch, "n" | "experiment">,
+	why: string | undefined,
+): Batch {
+	const made: Batch = {
+		...batch,
+		labs: new Map(labs.map((each) => [each.lab.name, { tries: each.tries }])),
+		ended: false,
+		done: Promise.resolve(),
+	};
+	const sendAll = async () => {
+		const rounds: Promise<void>[] = [];
+		for (const each of labs) {
+			const entered = await roomOf(context.records).enter(each.tries);
+			// the round that left its place is heard first: what it says may stop the batch
+			await new Promise((heard) => setImmediate(heard));
+			const round = made.stopped ? undefined : turnOf(context, made, each, why);
+			entered();
+			if (round)
+				rounds.push(
+					round.then((outcome) => {
+						made.stopped ??= stopOf(outcome);
+					}),
+				);
+			if (made.stopped) break;
+		}
+		await Promise.all(rounds);
+		made.ended = true;
+	};
+	made.done = sendAll();
+	context.holdFor?.(made.done);
+	batches(context.records).set(tag, made);
+	return made;
+}
+
+/** Each lab's row: its round, or why it was not sent. */
+const rowsOf = (context: LabContext, batch: Batch): Row[] =>
+	[...batch.labs].map(([lab, sent]): Row => {
+		if (sent.variant && sent.round)
+			return sentRow(context, lab, sent.variant, sent.round, sent.tries);
+		const why =
+			sent.why ?? (batch.stopped || batch.ended ? batch.stopped?.why : "");
+		return {
+			lab,
+			why: why ? `not sent: ${why}` : "queued: sent after the labs before it",
+			...NONE,
+		};
+	});
+
+/** What a lab's row says when it has all it was sent for. */
+const isWhole = (row: Row): boolean =>
+	row.variant !== undefined && !row.failed && !row.sending && !row.notSent;
+
+const ROWS_MOST = 20;
+
+/** The labs in text: those that have all they were sent for as one count, the stopped ones as one line, the rest a row each. */
+function rowLines(rows: Row[], stopped: Stop | undefined): string[] {
+	const whole = rows.filter(isWhole).length;
+	const left = stopped
+		? rows.filter((row) => row.why === `not sent: ${stopped.why}`)
+		: [];
+	const others = rows.filter((row) => !isWhole(row) && !left.includes(row));
+	const names = left.slice(0, ROWS_MOST).map((row) => row.lab);
+	return [
+		...(whole ? [`complete: ${plural(whole, "lab")}`] : []),
+		...others.slice(0, ROWS_MOST).map(rowLine),
+		...(others.length > ROWS_MOST
+			? [`and ${others.length - ROWS_MOST} more labs like these`]
+			: []),
+		...(left.length
+			? [
+					`${plural(left.length, "lab")} not sent: ${stopped?.why}  (${names.join(", ")}${left.length > names.length ? ", …" : ""})`,
+				]
+			: []),
+	];
+}
+
+/** What the batch may cost, the labs no price covers apart. */
+function estimateOfAll(context: LabContext, labs: Priced[]) {
+	const unpriced = labs.filter(
+		(each) =>
+			estimateOf(
+				context,
+				modelOf(each.plan.written),
+				each.plan.written.body.toString("utf8"),
+			) === null,
+	);
+	const models = [
+		...new Set(unpriced.map((each) => modelOf(each.plan.written))),
+	];
+	return {
+		dollars: labs.reduce(
+			(sum, each) => sum + priceOf(context, each.plan) * each.tries,
+			0,
+		),
+		unpriced: unpriced.length,
+		line: unpriced.length
+			? [
+					`no price for ${models.join(", ")}: the budget cannot stop these ${plural(unpriced.length, "lab")}`,
+				]
+			: [],
+	};
+}
+
+interface Agreed {
+	experiment?: number;
+	estimate: ReturnType<typeof estimateOfAll>;
+	/** `under exp:19; about $1.90 by estimate, $43.10 left of $50.00`. */
+	words: string;
+}
+
+/** What is asked once before a batch's first send: the key, the gate, the budget with what is in flight; or the refusal. */
+function agreedOrRefused(
+	context: LabContext,
+	tag: string,
+	labs: Priced[],
+	why: string | undefined,
+): Agreed | VerbAnswer {
+	const keyMissing = benchKeyMissing(context.send);
+	if (keyMissing) {
+		const { why, next } = keyRefusal(keyMissing, context);
+		return refused(context, "resend", why, next);
+	}
+	const gated: GateAnswer = Experiment.gateAll(
+		context,
+		labs.map((each) =>
+			gatedSendOf(context, each.lab, each.plan, each.tries, why),
+		),
+	);
+	if (!gated.go) return gateRefusal(context, `tag:${tag}`, gated);
+	const estimate = estimateOfAll(context, labs);
+	const { experiments } = context.records;
+	const experiment =
+		gated.experiment === undefined ? undefined : experiments.current();
+	if (!experiment)
+		return {
+			estimate,
+			words: "free original-context tries (no experiment)",
+		};
+	const { budget } = experiment.mandate;
+	const left =
+		budget -
+		experiments.questionSpendOf(experiment.question) -
+		roomOf(context.records).dollars(experiment.id);
+	const n = Math.max(0, ...labs.map((each) => each.tries));
+	if (estimate.dollars > left) {
+		const fits = Math.floor((left / estimate.dollars) * n);
+		return refused(
+			context,
+			"resend",
+			`would spend about ${moneyText(estimate.dollars)} on ${labs.length} labs (${n} tries each); ${moneyText(left)} left of ${moneyText(budget)}: lower --n or agree a larger budget with the person`,
+			[
+				fits >= 1
+					? gbenchLine("resend", "--tag", tag, "--n", String(fits))
+					: "gbench show '@exp'",
+			],
+		);
+	}
+	return {
+		experiment: experiment.id,
+		estimate,
+		words: `under exp:${experiment.id}; about ${moneyText(estimate.dollars)} by estimate, ${moneyText(left)} left of ${moneyText(budget)}`,
+	};
+}
+
+const answeredOf = (context: LabContext, lab: LabRecord): number =>
+	context.records.tries.answeredOf(currentVariantOf(lab)).count;
+
+const missingLine = (tag: string, n: number): string =>
+	gbenchLine("resend", "--tag", tag, "--n", String(n), "--missing");
+
+/**
+ * How a plain round that was cut can be finished: the total that does it, when every lab held as many before; else why
+ * not. While it runs, the total that waits for it.
+ */
+function finishing(
+	context: LabContext,
+	tag: string,
+	labs: LabRecord[],
+	batch: Batch,
+	heldBefore: number[],
+): { lines: string[]; next: string[] } {
+	const lowest = Math.min(...heldBefore);
+	const total = lowest + batch.n;
+	if (!batch.ended)
+		return {
+			lines: [],
+			next: [missingLine(tag, Math.min(TRIES_MOST, total))],
+		};
+	const now = labs.map((lab) => answeredOf(context, lab));
+	const most = Math.max(...now);
+	if (Math.max(...heldBefore) !== lowest && most <= TRIES_MOST)
+		return {
+			lines: [
+				`labs hold ${Math.min(...now)} to ${most} tries: --missing --n ${most} brings all to ${most}`,
+			],
+			next: [missingLine(tag, most)],
+		};
+	if (total <= TRIES_MOST)
+		return { lines: [], next: [missingLine(tag, total)] };
+	const short = rowsOf(context, batch).find((row) => !isWhole(row));
+	return {
+		lines: [
+			"this round cannot be finished with --missing: send the rest as a new round of those labs",
+		],
+		next: short ? [gbenchLine("resend", short.lab)] : [],
+	};
+}
+
+/** `gbench resend --tag <t> [--n N] [--why '…']`: a new round on every lab; the why is recorded on a variant never sent before. */
 export async function sentTagged(
 	context: LabContext,
 	tag: string,
@@ -190,113 +491,76 @@ export async function sentTagged(
 	const n = given ?? TRIES_DEFAULT;
 	const labs = taggedLabs(context, tag, "resend");
 	if (!Array.isArray(labs)) return labs;
-	const keyMissing = benchKeyMissing(context.send);
-	if (keyMissing) {
-		const { why, next } = keyRefusal(keyMissing, context);
-		return refused(context, "resend", why, next);
-	}
-	const planned = labs.map((lab) => ({ lab, plan: plannedOf(context, lab) }));
-	const sends = planned.flatMap(({ plan }) =>
-		typeof plan === "string" ? [] : [plan],
-	);
-	const estimates = sends.map((each) => estimateOf(context, each.plan, n));
-	const known = estimates.reduce<number>((sum, each) => sum + (each ?? 0), 0);
-	const unpriced = estimates.filter((each) => each === null).length;
-	const gated: GateAnswer = Experiment.gateAll(
-		context,
-		sends.map((each) => gatedSendOf(context, each.send.lab, each.plan, n, why)),
-	);
-	if (!gated.go) return gateRefusal(context, `tag:${tag}`, gated);
-	const experiment =
-		gated.experiment === undefined
-			? undefined
-			: context.records.experiments.current();
-	const left = experiment
-		? experiment.mandate.budget -
-			context.records.experiments.questionSpendOf(experiment.question)
-		: Infinity;
-	if (experiment && known > left) {
-		const fits = Math.floor((left / known) * n);
+	const running = batches(context.records).get(tag);
+	if (running && !running.ended)
 		return refused(
 			context,
 			"resend",
-			`would spend about ${moneyText(known)} on ${sends.length} labs (${n} tries each); ${moneyText(left)} left of ${moneyText(experiment.mandate.budget)}: lower --n or agree a larger budget with the person`,
-			[
-				fits >= 1
-					? gbenchLine("resend", "--tag", tag, "--n", String(fits))
-					: "gbench show '@exp'",
-			],
+			`a batch of tag ${tag} is running: wait for it, then send again`,
+			[missingLine(tag, running.n)],
 		);
-	}
-	const head = experiment
-		? `tag ${tag}: ${labs.length} labs, ${n} tries each, under exp:${experiment.id}; about ${moneyText(known)} by estimate, ${moneyText(left)} left of ${moneyText(experiment.mandate.budget)}`
-		: `tag ${tag}: ${labs.length} labs, ${n} tries each, free original-context tries (no experiment)`;
-	// one lab after another, each lab's tries as one resend sends them: all at once meets the API's concurrency limit
-	const launched = new Map<string, { round: number; done: Promise<unknown> }>();
-	let queued = true;
-	let keyRefused = false;
-	const all = (async () => {
-		for (const each of sends) {
-			const sent = launchedPlan(
-				context,
-				each.send,
-				each.plan,
-				n,
-				gated.experiment,
-				why,
-			);
-			launched.set(each.send.lab.name, sent);
-			const { tries } = await sent.done;
-			// the API refused the key: every lab after this one would fail the same
-			keyRefused = tries.some((each) => each.answer.status === 401);
-			if (keyRefused) break;
-		}
-		queued = false;
-	})();
-	// the labs still queued when the verb answers
-	context.holdFor?.(all);
-	await Promise.race([all, boundOf(context)]);
-	const rows = planned.map(({ lab, plan }): Row => {
-		const sent = launched.get(lab.name);
-		if (typeof plan === "string")
-			return { lab: lab.name, why: `not sent: ${plan}`, ...NONE };
-		if (!sent)
-			return {
+	const planned = labs.map((lab) => ({ lab, plan: plannedOf(context, lab) }));
+	const sends = planned.flatMap(({ lab, plan }): Priced[] =>
+		typeof plan === "string" ? [] : [{ ...plan, lab, tries: n }],
+	);
+	const agreed = agreedOrRefused(context, tag, sends, why);
+	if ("exit" in agreed) return agreed;
+	const heldBefore = labs.map((lab) => answeredOf(context, lab));
+	const batch = started(
+		context,
+		tag,
+		sends,
+		{ n, experiment: agreed.experiment },
+		why,
+	);
+	await Promise.race([batch.done, boundOf(context)]);
+	const sentRows = new Map(rowsOf(context, batch).map((row) => [row.lab, row]));
+	const rows = planned.map(
+		({ lab, plan }): Row =>
+			sentRows.get(lab.name) ?? {
 				lab: lab.name,
-				why: keyRefused
-					? "not sent: the API refused the key (401)"
-					: "queued: sent after the labs before it",
+				why: `not sent: ${plan}`,
 				...NONE,
-			};
-		return sentRow(context, lab.name, plan.plan.name, sent.round, n);
-	});
+			},
+	);
 	const spent = rows.reduce((sum, row) => sum + (row.cost ?? 0), 0);
-	const lines = [
-		unpriced ? `${head}; ${unpriced} labs unpriced, not in the estimate` : head,
-		...rows.map((row) => rowLine(row, n)),
-		...(launched.size ? [`spent ${moneyText(spent)} on this batch`] : []),
-		...(Experiment.spendLine(context) ?? []),
-	];
-	const stillSending = queued || rows.some((row) => row.sending > 0);
+	const anySent = rows.some((row) => row.variant);
+	const toGo = batch.ended ? 0 : rows.filter((row) => !isWhole(row)).length;
+	const whole = batch.ended && rows.every(isWhole);
+	const finish = whole
+		? undefined
+		: finishing(context, tag, labs, batch, heldBefore);
 	const short = rows.some((row) => !row.variant || row.answered === 0);
-	const firstSent = rows.find((row) => row.variant);
-	const answer = launched.size ? sentAnswer : labAnswer;
+	const answer = anySent ? sentAnswer : labAnswer;
 	return answer(
 		context,
 		`tag:${tag}`,
-		lines.join("\n"),
 		[
-			gbenchLine("rates", "--tag", tag),
-			...(firstSent
-				? [gbenchLine("show", `v:${firstSent.variant}`, "--answers", "--json")]
-				: []),
-		],
-		stillSending ? EXIT.stillRunning : short ? EXIT.failed : EXIT.done,
+			`tag ${tag}: ${labs.length} labs, ${n} tries each, ${agreed.words}`,
+			...(agreed.experiment === undefined ? [] : agreed.estimate.line),
+			...(toGo ? [`still sending: ${toGo} of ${labs.length} labs to go`] : []),
+			...rowLines(
+				toGo ? rows.filter((row) => row.variant && !row.sending) : rows,
+				batch.stopped,
+			),
+			...(finish?.lines ?? []),
+			...(anySent ? [`spent ${moneyText(spent)} on this batch`] : []),
+			...(Experiment.spendLine(context) ?? []),
+		].join("\n"),
+		finish?.next ?? [gbenchLine("rates", "--tag", tag)],
+		!batch.ended
+			? EXIT.stillRunning
+			: (batch.stopped?.exit ?? (short ? EXIT.failed : EXIT.done)),
 		{
 			tag,
 			n,
-			...(experiment ? { experiment: experiment.id } : {}),
-			estimate: { dollars: known, unpriced },
+			...(agreed.experiment === undefined
+				? {}
+				: { experiment: agreed.experiment }),
+			estimate: {
+				dollars: agreed.estimate.dollars,
+				unpriced: agreed.estimate.unpriced,
+			},
 			spent,
 			labs: rows.map(({ firstFailed, cost, ...row }) => ({
 				...row,

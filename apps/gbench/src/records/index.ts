@@ -836,6 +836,7 @@ function open(folder: string, options: RecordsOptions) {
 		["verdicts", "proposed", "TEXT"],
 		["grades", "check_name", "TEXT"],
 		["grades", "blind", "INTEGER"],
+		["tries", "cost_estimated", "INTEGER"],
 	] as const)
 		if (
 			!database

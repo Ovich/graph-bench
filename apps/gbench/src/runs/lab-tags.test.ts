@@ -131,7 +131,7 @@ test("resend --tag: refused before any send when no lab holds it or over the exp
 	expect(context.records.tries.ofVariant("a")).toEqual([]);
 });
 
-test("resend --tag: a failed lab's row says why and the next lab goes; a refused key stops the batch", async () => {
+test("resend --tag: a failed lab's row says why and the others go; a refused key is said on the labs that left", async () => {
 	const context = bench();
 	for (const name of ["a", "b", "c"])
 		await lab(context, name, body(name), "cv");
@@ -170,7 +170,8 @@ test("resend --tag: a failed lab's row says why and the next lab goes; a refused
 		);
 		Object.assign(refusal, { status: 401, type: "authentication_error" });
 		const stopped = await resend();
-		expect(sent).toHaveLength(4);
+		// side by side: one to three were out before the first refusal was heard
+		expect(sent.length).toBeGreaterThanOrEqual(4);
 		expect(stopped.exit).toBe(1);
 		// a failed try uses up no free one: two failed so far, three still go without an experiment
 		const free = await resendVerb(
@@ -186,13 +187,10 @@ test("resend --tag: a failed lab's row says why and the next lab goes; a refused
 		);
 		expect(free.text).toContain("v:a/t:3  failed  401");
 		expect(stopped.text).toContain("401 authentication_error: refused");
-		expect(stopped.text).toContain(
-			"c  not sent: the API refused the key (401)",
-		);
 		expect((stopped.data as { labs: unknown[] }).labs).toMatchObject([
 			{ lab: "a", sent: true, error: "401 authentication_error: refused" },
-			{ lab: "b", sent: false },
-			{ lab: "c", sent: false },
+			{ lab: "b" },
+			{ lab: "c" },
 		]);
 	} finally {
 		api.stop(true);

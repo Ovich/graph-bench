@@ -28,6 +28,8 @@ export interface GatedSend {
 	edit?: string;
 	/** The lab's recorded call, unchanged: more than its free tries are counted, so `free` does not say it. */
 	baseline?: boolean;
+	/** What the sends now in flight under the open experiment may cost, in dollars, by estimate. */
+	inFlight?: number;
 }
 
 export type GateAnswer =
@@ -111,16 +113,17 @@ const ideaOpen: GateCheck = (context, experiment, send) => {
 	};
 };
 
-const budgetReached: GateCheck = (context, experiment) => {
+const budgetReached: GateCheck = (context, experiment, send) => {
 	const spent = context.records.experiments.questionSpendOf(
 		experiment.question,
 	);
 	const budget = experiment.mandate.budget;
-	return spent >= budget
+	const inFlight = send.inFlight ?? 0;
+	return spent + inFlight >= budget
 		? {
 				go: false,
 				exit: EXIT.refused,
-				why: `budget reached: labs spent ${moneyText(spent)} of ${moneyText(budget)}`,
+				why: `budget reached: labs spent ${moneyText(spent)} of ${moneyText(budget)}${inFlight ? `, about ${moneyText(inFlight)} in flight` : ""}`,
 				next: ["gbench experiment --end"],
 			}
 		: undefined;
@@ -184,6 +187,36 @@ export function gateAll(
 				next: ["gbench resend --help"],
 			}
 		: answer;
+}
+
+/**
+ * What stops a batch before its next lab: the experiment it runs under ended, the person's pause or a question they
+ * have to answer, the budget with what is in flight and what this lab may cost. The involve counts are not asked: a
+ * batch is one act.
+ */
+export function midway(
+	context: ExperimentContext,
+	under: number,
+	inFlight: number,
+	estimate: number,
+): { exit: 2 | 7; why: string } | undefined {
+	const experiment = context.records.experiments.current();
+	if (experiment?.id !== under)
+		return { exit: EXIT.refused, why: `exp:${under} ended` };
+	if (experiment.paused)
+		return { exit: EXIT.waitingOnPerson, why: "paused by the person" };
+	if (stopFactsOf(context, experiment).waiting.length)
+		return { exit: EXIT.waitingOnPerson, why: "waiting on the person" };
+	const left =
+		experiment.mandate.budget -
+		context.records.experiments.questionSpendOf(experiment.question) -
+		inFlight;
+	return estimate > left || left <= 0
+		? {
+				exit: EXIT.refused,
+				why: `${moneyText(Math.max(0, left))} left of the budget of ${moneyText(experiment.mandate.budget)}`,
+			}
+		: undefined;
 }
 
 /** The gate's read-only twin (fixes#D8): the same checks in the same order, nothing written; `next:` lines ask it. */

@@ -133,7 +133,7 @@ export function experimentReadsOf(database: Database) {
 			() =>
 				database
 					.query<{ spent: number | null }, [Stored]>(
-						`SELECT SUM(t.cost) AS spent FROM experiments e CROSS JOIN tries t ON t.experiment = e.id WHERE ${where}`,
+						`SELECT SUM(t.cost) AS spent FROM experiments e CROSS JOIN tries t ON t.experiment = e.id WHERE t.status != 'sending' AND ${where}`,
 					)
 					.get(value)?.spent ?? 0,
 		);
@@ -174,6 +174,19 @@ export function experimentReadsOf(database: Database) {
 			/** The question's spend across every experiment with the same question, trimmed (experiments#D14). */
 			questionSpendOf: (question: string): number =>
 				spendWhere("TRIM(e.question) = ?", question.trim()),
+			/** How much of it is by estimate, on how many tries: failed in a way that was probably billed. */
+			estimatedSpendOf: (question: string): { spent: number; tries: number } =>
+				keptUntilWrite(
+					database,
+					`estimated ${question}`,
+					() =>
+						database
+							.query<{ spent: number; tries: number }, [string]>(
+								`SELECT TOTAL(t.cost) AS spent, COUNT(*) AS tries FROM experiments e CROSS JOIN tries t ON t.experiment = e.id
+								WHERE t.status != 'sending' AND t.cost_estimated = 1 AND TRIM(e.question) = ?`,
+							)
+							.get(question.trim()) ?? { spent: 0, tries: 0 },
+				),
 		},
 		experimentEvents: {
 			/** Oldest first. */

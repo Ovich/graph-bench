@@ -95,13 +95,16 @@ async function bench(afterMs: number, labs: string[]) {
 
 // no page, no verb counted in progress: the verb is taken to have answered long ago, its sends going on
 test("a batch's queued labs and a send in flight keep the instance; it ends once the last is recorded", async () => {
-	const held = await bench(900, ["a", "b", "c"]);
+	// one lab more than the room takes: the last waits for the others, then is sent
+	const labs = Array.from({ length: 19 }, (_, at) => `l${at}x`);
+	const held = await bench(1_500, labs);
 	const done = held.resend([], { tag: "t", n: "1" });
 	await Bun.sleep(2_200);
-	// the idle check ran twice: two labs were sent, the third still to come or in flight
+	expect(held.asked()).toBe(19);
+	// the idle check ran twice, the last lab in flight
 	expect(held.idleAt()).toBeUndefined();
 	await done;
-	expect(held.statuses()).toEqual(["answered", "answered", "answered"]);
+	expect(held.statuses()).toEqual(labs.map(() => "answered"));
 	await Bun.sleep(1_200);
 	expect(held.idleAt()).toBeDefined();
 	held.end();
