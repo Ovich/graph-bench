@@ -274,7 +274,9 @@ test("an experiment's answer says per round what its tries came to, with no repl
 	expect(long).toMatchObject({ failed: 1 });
 	expect(long).not.toHaveProperty("words");
 	expect(JSON.stringify(rounds)).not.toContain("Ten years");
-	expect(Experiment.found(b.context, "1", 'of "work"')).toEqual(["long"]);
+	expect(Experiment.found(b.context, "1", 'of "work"')).toEqual([
+		{ variant: "long", replies: 1 },
+	]);
 	expect(Experiment.found(b.context, "9", "x")).toBeUndefined();
 	// the CLI's answer carries the same, and a peer's not the marks
 	const shown = (by?: string) =>
@@ -375,7 +377,6 @@ test("a judge's marks filed as returned land on their tries, blind, and the answ
 			check: "facts",
 			pass: expect.any(Number),
 			graded: 3,
-			independent: true,
 		},
 	]);
 });

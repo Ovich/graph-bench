@@ -37,7 +37,6 @@ import { useChanges, type VariantChange } from "./changes";
 import { PROPOSAL_WORDS } from "./experiment-words";
 import {
 	AnsweredAsks,
-	JudgedMark,
 	Moment,
 	SentAt,
 	StandingChip,
@@ -277,7 +276,6 @@ function Decision(props: { idea: ExperimentIdea }) {
 				)}{" "}
 				{idea.found && sentenceOf(idea.found)}
 				{idea.nextMove && ` Then: ${sentenceOf(idea.nextMove)}`}
-				<JudgedMark idea={idea} />
 				{idea.foundAt && !idea.words && (
 					<Moment at={idea.foundAt} what="the agent's verdict," />
 				)}

@@ -176,7 +176,9 @@ test("a refused keep stops blocking sends once the person overruled it, and read
 		expect(exitOf(b.gate("a-3", "other"))).toBe(EXIT.done);
 		const shown = b.show();
 		expect(shown).not.toContain("waiting on the person");
-		expect(shown).toContain("v:a-2  keep: good  by the agent  proposed");
+		expect(shown).toContain(
+			"v:a-2  keep: good  (compare:1)  by the agent  proposed",
+		);
 		expect(b.records.verdicts.of(1).map((each) => each.kind)).toEqual([
 			"keep",
 			"drop",
@@ -334,7 +336,7 @@ test("an answered ask brings back the verdict before it; a decided idea stays de
 		expect(exitOf(b.gate("a-3", "y"))).toBe(EXIT.waitingOnPerson);
 		await b.experiment({ answer: "the auditor" });
 		expect(b.idea("x")).toMatchObject({ standing: "next", found: "8 of 10" });
-		expect(b.show()).toContain("v:a-2  next: 8 of 10");
+		expect(b.show()).toContain("v:a-2  go-on: 8 of 10");
 		expect(b.show()).toContain("ask: which reader?  by the agent  answered");
 		expect(exitOf(b.gate("a-3", "y"))).toBe(EXIT.done);
 	}
@@ -442,62 +444,10 @@ test("a peer is blind to the whole idea until it files on one of its cases, in t
 	};
 	for (const read of reads()) {
 		expect(read).not.toContain("loses a fact");
-		expect(read).not.toContain("self-judged");
 	}
 	await b.verdict(["v:b-2", "keep", "terse"], { by: "editor" });
 	for (const read of reads()) expect(read).toContain("loses a fact");
-	expect(reads()[0]).not.toContain("self-judged");
-	expect(b.show()).toContain("self-judged");
-});
-
-test("who judged, with a rubric: only blind or peer grades on every check the judge marks clear it", async () => {
-	const b = await bench("at-end", { good: RUBRIC, peers: ["editor"] });
-	await b.open();
-	b.send("a-2", "x");
-	await b.verdict(["v:a-2", "next", "8 of 10"]);
-	const judged = () => b.idea("x").judged;
-	const id = async (n: number) => {
-		const read = Lab.blind(b.context as never, "v:a-2", undefined);
-		return (read.data as { replies: { id: string }[] }).replies[n]?.id ?? "";
-	};
-	expect(judged()).toBe("self-judged");
-	await b.grade("v:a-2/t:1", "agent", { check: "dates" });
-	await b.grade(await id(0), "agent", { check: "dates" });
-	expect(judged()).toBe("self-judged");
-	// a script clears nothing the judge marks
-	await b.grade("v:a-2/t:1", "words", { check: "length", source: "len@1" });
-	expect(judged()).toBe("self-judged");
-	// a name alone, or a source on a judge's check, proves nothing
-	await b.grade(await id(0), "judge", { check: "dates" });
-	expect(judged()).toBe("self-judged");
-	await b.grade("v:a-2/t:1", "words", { check: "amounts", source: "amt@1" });
-	expect(judged()).toBe("self-judged");
-	await b.grade("v:a-2/t:2", "editor", { check: "amounts" });
-	expect(judged()).toBeUndefined();
-
-	const old = await bench("at-end", { good: RUBRIC });
-	await old.open();
-	old.send("a-2", "x");
-	await old.verdict(["v:a-2", "next", "8 of 10"]);
-	await old.grade("v:a-2/t:1", "somebody", { check: "dates" });
-	expect(old.idea("x").judged).toBe("not judged blind");
-	old.send("b-2", "y");
-	await old.verdict(["v:b-2", "ask", "?"]);
-	expect(old.idea("y").judged).toBeUndefined();
-});
-
-test("who judged, with a plain good: one blind, peer or scripted grade is enough", async () => {
-	for (const [by, flags] of [
-		["ids", { source: "ids@1" }],
-		["editor", {}],
-	] as const) {
-		const b = await bench("at-end", { peers: ["editor"] });
-		await b.open();
-		b.send("a-2", "x");
-		await b.verdict(["v:a-2", "drop", "no"]);
-		await b.grade("v:a-2/t:1", by, flags);
-		expect(b.idea("x").judged).toBeUndefined();
-	}
+	expect(b.show()).not.toContain("self-judged");
 });
 
 test("counts start at the agreement and stop at the end; a check is the open experiment's; a regrade is said", async () => {
@@ -619,17 +569,13 @@ test("an old experiment, filed before any of this, reads as it was filed: 26 rou
 	expect(b.idea("name the period")).toMatchObject({
 		standing: "next",
 		found: "right on 8 of 8",
-		judged: "self-judged",
 	});
 	expect(b.idea("name the period").cases).toHaveLength(3);
 	expect(b.idea("idea a")).toMatchObject({ standing: "dropped" });
 	expect(b.idea("idea b")).toMatchObject({ standing: "next" });
 	expect(b.idea("idea c")).toMatchObject({ status: "no verdict yet" });
-	expect(
-		ideas
-			.filter((each) => each.standing === "baseline")
-			.map((each) => each.judged),
-	).toEqual([undefined, undefined]);
+	// what was decided before is said to have no other judge
+	expect(b.show()).toContain("no other judge on record");
 	expect(b.show()).not.toContain("waiting on the person");
 });
 

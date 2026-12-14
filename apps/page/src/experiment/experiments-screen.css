@@ -143,12 +143,6 @@
 	font: 500 11px / 18px var(--sans);
 	white-space: nowrap;
 }
-.xself {
-	margin-left: 11px;
-	color: var(--mute);
-	font-size: 12px;
-	white-space: nowrap;
-}
 .peer {
 	display: grid;
 	grid-template-columns: minmax(80px, max-content) minmax(0, 1fr);

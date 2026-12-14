@@ -590,7 +590,7 @@ export function setAgainst(
 		...experimentAnswer(
 			context,
 			experiment.id,
-			`the next versions are compared with "${version.name}"`,
+			`the one to beat is now "${version.name}": the next versions are compared with it`,
 			["gbench show '@exp'"],
 		),
 		acted: true,

@@ -126,22 +126,3 @@ export function AnsweredAsks(props: { idea: ExperimentIdea }) {
 
 const isBaselineIdea = (idea: ExperimentIdea): boolean =>
 	idea.cases[0]?.rounds[0]?.baseline === true;
-
-export function JudgedMark(props: { idea: ExperimentIdea }) {
-	const { judged } = props.idea;
-	if (!judged) return null;
-	return (
-		<span
-			className="xself"
-			title={
-				judged === "self-judged"
-					? "a check on one of its versions has no grade by anyone but the main agent"
-					: "its replies were graded by someone who may have known which version each was"
-			}
-			data-testid="idea-judged"
-			data-component="experiment-self-judged"
-		>
-			{judged}
-		</span>
-	);
-}

@@ -264,7 +264,6 @@ export function caseCountsOf(held: Pick<IdeaCase, "rounds">): RoundGrades[] {
 		}
 		sum.pass += grade.pass;
 		sum.graded += grade.graded;
-		if (grade.independent) sum.independent = true;
 		if (grade.regraded) sum.regraded = (sum.regraded ?? 0) + grade.regraded;
 	}
 	return [...sums.values()];
@@ -289,41 +288,9 @@ export interface ExperimentIdea {
 	asked?: { question: string; words: string; at: string }[];
 	/** What the agent proposes while it is the person's call, or had proposed when they decided otherwise. */
 	proposed?: VerdictKind;
-	/** No independent grade backs the agent's verdict; absent when one does, and to a peer read `--by`. */
-	judged?: "self-judged" | "not judged blind";
 	status?: string;
 	/** Newest first. */
 	cases: IdeaCase[];
-}
-
-/** No independent grade on the checks a judge marks (every check, with a plain `good`) of every case: which of the two it is. */
-function judgedOf(
-	mandate: Mandate,
-	cases: IdeaCase[],
-): ExperimentIdea["judged"] {
-	const marks = cases
-		.filter((each) => each.rounds.some((round) => round.kind === "try"))
-		.map((each) => caseJudgedOf(mandate, each.rounds));
-	return marks.find((mark) => mark === "self-judged") ?? marks.find(Boolean);
-}
-
-function caseJudgedOf(
-	mandate: Mandate,
-	rounds: ExperimentRound[],
-): ExperimentIdea["judged"] {
-	const grades = rounds.flatMap((round) => round.grades ?? []);
-	const independent = grades.filter((grade) => grade.independent);
-	const byJudge = mandate.checks?.filter((check) => check.by === "judge");
-	const needed = byJudge?.length ? byJudge : (mandate.checks ?? []);
-	const backed = needed.length
-		? needed.every((check) =>
-				independent.some((grade) => grade.check === check.name),
-			)
-		: independent.length > 0;
-	if (backed) return undefined;
-	return !independent.length && grades.some((grade) => grade.by !== "agent")
-		? "not judged blind"
-		: "self-judged";
 }
 
 function statusOf(detail: ExperimentDetail, group: IdeaGroup<ExperimentRound>) {
@@ -393,10 +360,6 @@ function ideaOf(
 		},
 	);
 	const asked = askedOf(detail, cases);
-	const judged =
-		shown && shown.kind !== "ask" && !group.baseline && !detail.reader
-			? judgedOf(detail.mandate, cases)
-			: undefined;
 	return {
 		...(group.why ? { why: group.why } : {}),
 		at: newestFirst[0]?.at ?? "",
@@ -412,7 +375,6 @@ function ideaOf(
 			: shown?.proposed
 				? { proposed: shown.proposed }
 				: {}),
-		...(judged ? { judged } : {}),
 		cases,
 	};
 }

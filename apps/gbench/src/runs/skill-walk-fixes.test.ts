@@ -403,27 +403,6 @@ test("--answers gives a reply that is only a tool call as the blind read does, n
 	expect(shown.text).not.toMatch(/^\s*null$/m);
 });
 
-test("an idea of two cases is judged once both are", async () => {
-	const b = bench();
-	await b.lab("a");
-	await b.lab("o");
-	await b.open("at-end", {
-		good: RUBRIC,
-		peers: [{ name: "p", looks_for: "x" }],
-	});
-	sent(b, "a-2", "x");
-	sent(b, "o-2", "x");
-	await b.verdict(["v:a-2", "next", "good"]);
-	const judge = async (variant: string) => {
-		for (const { name: check } of RUBRIC)
-			await grade(b, `v:${variant}/t:1`, { by: "p", check });
-	};
-	await judge("a-2");
-	expect(ideasIn(b)[0]?.judged).toBe("self-judged");
-	await judge("o-2");
-	expect(ideasIn(b)[0]?.judged).toBeUndefined();
-});
-
 test("after the end: a verdict says the experiment ended, and a keep left unconfirmed gets no hint to confirm it", async () => {
 	const b = bench();
 	await b.lab("a");

@@ -1,7 +1,9 @@
 // What the page reads of an experiment's comparisons, and that no read names a side before the judges are done.
 import { afterEach, expect, test } from "bun:test";
+import { signedGrade } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { Experiment } from "../experiment";
+import { Lab } from "../lab";
 import { comparedBench, holds, judged } from "./compare-bench";
 import type { TagBench } from "./tag-unit-bench";
 
@@ -91,6 +93,32 @@ test("the experiment's one read: versions, the reference, comparisons with their
 	expect(JSON.parse(JSON.stringify(all))).toEqual(all);
 });
 
+test("what two compared versions say otherwise: one's request read against the other's, whichever it was made from", async () => {
+	const { bench, send } = await made(6, { n: "1" });
+	await send("shorter", "1");
+	await send("kinder", "1");
+	const against = (other?: string) =>
+		Lab.context(bench.context as never, "c0x", "c0x-3", undefined, other)
+			?.blocks.filter((block) => block.change)
+			.map((block) => block.parentText);
+	expect(against()).toEqual(["shorter"]);
+	expect(against("c0x-2")).toEqual(["shorter"]);
+	// the original has no system prompt: it was added
+	expect(against("c0x")).not.toEqual(["shorter"]);
+});
+
+test("a difference never reads as nothing beside a clear one", () => {
+	expect([0, 0.04, -0.04, 0.001, 0.05, -1.25, 2].map(signedGrade)).toEqual([
+		"0.0",
+		"+0.04",
+		"−0.04",
+		"+0.01",
+		"+0.1",
+		"−1.3",
+		"+2.0",
+	]);
+});
+
 test("a version no one judged says nothing; one decided before says who marked it, or that no other judge is on record", async () => {
 	const { bench, send } = await made(6, { n: "1" });
 	await send("shorter", "1");
@@ -159,7 +187,7 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 	expect(experiment.text).toContain(
 		[
 			"versions: 2, 2 judged or decided on",
-			'  reference "the original"  16 of 16 answers judged',
+			'  the one to beat: "the original"  16 of 16 answers judged',
 			'  "shorter"  +1.8 better  keep, to confirm: it says less (compare:1)  16 of 16 answers judged',
 		].join("\n"),
 	);

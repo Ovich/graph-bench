@@ -341,15 +341,16 @@ export function variantContext(
 	name: string,
 	variantName: string,
 	round?: number,
+	/** Read its changes against this variant, of any lab, not the one it was made from. */
+	against?: string,
 ): LabContextAnswer | null {
 	const lab = context.records.labs.get(name);
 	const variant = context.records.variants.get(variantName);
 	if (!lab || !variant || variant.lab !== name) return null;
 	const written = readBody(lab.folder, variantName);
 	if (!written) return null;
-	const parentVariant = variant.parent
-		? context.records.variants.get(variant.parent)
-		: undefined;
+	const from = against ?? variant.parent;
+	const parentVariant = from ? context.records.variants.get(from) : undefined;
 	const parentLab = parentVariant
 		? context.records.labs.get(parentVariant.lab)
 		: undefined;
@@ -370,7 +371,7 @@ export function variantContext(
 	} = topLevelValues(written.body);
 	return {
 		variant: variantName,
-		...(variant.parent ? { parent: variant.parent } : {}),
+		...(from ? { parent: from } : {}),
 		parameters,
 		missing: missingFiles(written.files),
 		blocks: [...fileBlocksOf(written, parent), ...blocksOf(written, parent)],

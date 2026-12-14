@@ -5,6 +5,7 @@ import {
 	EXIT,
 	type ExperimentVersion,
 	type Side,
+	signedGrade,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { basisWords, type ExperimentContext } from "../experiment";
@@ -12,7 +13,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail } from "./compare-reads";
-import { comparisonAnswer, signed } from "./compare-words";
+import { comparisonAnswer } from "./compare-words";
 
 const FIRST = ["lost", "won", "tied", "no pick"];
 const gradesOf = ({ a, b }: ComparedPair): string =>
@@ -90,7 +91,7 @@ export function versionLines(
 	const foundOf = (n: number | undefined) => {
 		const held = read.comparisons.find((each) => each.n === n)?.numbers;
 		return held
-			? `${held.grades ? `${signed(held.grades.value)} ` : ""}${held.verdict}`
+			? `${held.grades ? `${signedGrade(held.grades.value)} ` : ""}${held.verdict}`
 			: "";
 	};
 	const lineOf = (version: ExperimentVersion) => {
@@ -99,7 +100,7 @@ export function versionLines(
 		);
 		const isReference = version.key === read.reference.version;
 		const parts = [
-			`${isReference ? "reference " : ""}"${version.name}"`,
+			`${isReference ? "the one to beat: " : ""}"${version.name}"`,
 			isReference
 				? read.fromStart
 					? `from the original: ${foundOf(read.fromStart)} (compare:${read.fromStart})`

@@ -152,7 +152,7 @@ function askedOf(
 	if (!typedB && !open && a.key === b.key)
 		return refused(
 			context,
-			`"${a.name}" is the reference itself: name what to compare it with`,
+			`"${a.name}" is the one to beat itself: name what to compare it with`,
 			a.key === ORIGINAL
 				? [HELP]
 				: [gbenchLine("compare", addressIn(a), ORIGINAL)],

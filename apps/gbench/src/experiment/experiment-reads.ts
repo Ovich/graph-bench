@@ -702,19 +702,20 @@ export function variantsFound(
 	context: ExperimentContext,
 	id: string,
 	words: string,
-): string[] | undefined {
+): { variant: string; replies: number }[] | undefined {
 	const experiment = ofId(context, id);
 	const wanted = words.trim().toLowerCase();
+	const holding =
+		experiment &&
+		context.records.tries
+			.repliesOf(experiment.id)
+			.filter((each) =>
+				answerText(each.response).toLowerCase().includes(wanted),
+			);
 	return (
-		experiment && [
-			...new Set(
-				context.records.tries
-					.repliesOf(experiment.id)
-					.filter((each) =>
-						answerText(each.response).toLowerCase().includes(wanted),
-					)
-					.map((each) => each.variant),
-			),
-		]
+		holding &&
+		[...Map.groupBy(holding, (each) => each.variant)].map(
+			([variant, replies]) => ({ variant, replies: replies.length }),
+		)
 	);
 }

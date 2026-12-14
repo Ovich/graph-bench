@@ -300,13 +300,14 @@ function OpenedExperiment(
 	const { experiment } = props;
 	// the replies are searched where they are: none comes with the experiment
 	const [words, setWords] = useState("");
-	const found = useReadJson<string[]>(
+	const found = useReadJson<{ variant: string; replies: number }[]>(
 		words && !props.lab
 			? `/api/experiments/${encodeURIComponent(experiment.id)}/found?words=${encodeURIComponent(words)}`
 			: undefined,
 		props.liveSeq,
 	);
-	const foundIn = found && "value" in found ? found.value : [];
+	const foundIn =
+		found && "value" in found ? found.value.map(({ variant }) => variant) : [];
 	const named = useMemo(
 		() =>
 			ideasOf(experiment).flatMap((idea) =>

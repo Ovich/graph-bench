@@ -330,7 +330,7 @@ const verbTable: VerbEntry[] = [
 			"  --asked '<your question>' --answer '<their words>'   the person's answer: it lifts every due stop, but a proposal under together: that takes a verdict --agreed",
 			"  --answer '<their words>'   what they said unasked, or their answer to a waiting ask: it lifts that ask, nothing else",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
-			"  --against v:<variant>|original   what the next versions are compared with; a confirmed keep sets it too",
+			"  --against v:<variant>|original   the one to beat: what the next versions are compared with; a confirmed keep sets it too",
 			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary",
 		].join("\n"),
 		flags: {
@@ -351,7 +351,7 @@ const verbTable: VerbEntry[] = [
 		verb: "compare",
 		exits: [EXIT.done, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench compare v:<a> [v:<b>|original]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the reference; v:<a> v:<a>, the judge against itself",
+			"gbench compare v:<a> [v:<b>|original]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the one to beat; v:<a> v:<a>, the judge against itself",
 			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
 			"  --pairs <1-10>   pairs of answers a case, default 3; 1 is a look: one judge, enough for go-on or drop, never better or worse",
 			"  --fresh   a second comparison of the two, on answers none has read: draw them first",

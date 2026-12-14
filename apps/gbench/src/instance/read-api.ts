@@ -397,7 +397,7 @@ const roundOf = (url: URL): number | undefined => {
 	return Number.isInteger(round) && round > 0 ? round : undefined;
 };
 
-/** `GET /api/labs/:name/variants/:variant/context[?round=<r>]`: an ask's round gets the ask's own body as sent. */
+/** `GET /api/labs/:name/variants/:variant/context[?round=<r>][&against=<variant>]`: an ask's round gets the ask's own body as sent. */
 export const variantContextResponse = (
 	records: Records,
 	name: string,
@@ -405,7 +405,13 @@ export const variantContextResponse = (
 	url: URL,
 ): Response =>
 	found(
-		Lab.context({ records }, name, variant, roundOf(url)),
+		Lab.context(
+			{ records },
+			name,
+			variant,
+			roundOf(url),
+			url.searchParams.get("against") ?? undefined,
+		),
 		`no variant v:${variant} in lab ${name}`,
 	);
 

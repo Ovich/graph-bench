@@ -194,7 +194,6 @@ export function gradeCountLines(grades: Graded[]): string[] {
 export function roundGradeCounts(
 	grades: GradeRecord[],
 	tryNs: Set<number>,
-	isIndependent: (grade: GradeRecord) => boolean,
 ): RoundGrades[] {
 	const held = grades.filter(
 		(grade) =>
@@ -209,7 +208,6 @@ export function roundGradeCounts(
 			...(each[0]?.check ? { check: each[0].check } : {}),
 			pass: each.filter((grade) => grade.ok).length,
 			graded: each.length,
-			...(each.some(isIndependent) ? { independent: true } : {}),
 			...(regraded ? { regraded } : {}),
 		};
 	});

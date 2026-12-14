@@ -1353,8 +1353,6 @@ export interface RoundGrades {
 	check?: string;
 	pass: number;
 	graded: number;
-	/** Filed blind, by a peer of the mandate, or by the script a check names. */
-	independent?: true;
 	/** How many replaced the same grader's earlier one. */
 	regraded?: number;
 }
