@@ -7,6 +7,7 @@ import type {
 	Finding,
 	Side,
 } from "@graph-bench/contracts";
+import { keptUntilWrite } from "./kept-readings";
 
 /** What a comparison was started with. */
 export interface ComparisonSetup
@@ -39,6 +40,22 @@ export interface ComparisonSetup
 	isThin?: true;
 	/** Pairs with no usable pick went to a fresh judge once. */
 	askedAgain?: true;
+	/** By a reply's address, its translation for the human. */
+	translations?: Record<string, string>;
+	human?: HumanPicks;
+}
+
+/** What the human judges of a comparison, in the order it is shown to them. */
+export interface HumanPicks {
+	/** `n` of the comparison's pairs; `id` is all the page is told. */
+	pairs: {
+		n: number;
+		id: string;
+		first: Side;
+		better?: Side | "tie";
+		why?: string;
+	}[];
+	finishedAt?: string;
 }
 
 export interface ComparisonRecord {
@@ -115,6 +132,34 @@ export const comparisonReadsOf = (database: Database) => ({
 				)
 				.all(id)
 				.map(({ pair }) => JSON.parse(pair) as PairRecord),
+		/** Those the human judges now, from their first pick until they finish or give up: no page names what they found. */
+		judgedNow: (): readonly number[] =>
+			keptUntilWrite(database, "judged now", () =>
+				database
+					.query<Row, []>(
+						"SELECT * FROM comparisons WHERE json_extract(setup, '$.human') IS NOT NULL",
+					)
+					.all()
+					.flatMap((row) => {
+						const { human } = comparisonOf(row).setup;
+						return !human?.finishedAt && human?.pairs.some((pair) => pair.better)
+							? [row.id]
+							: [];
+					}),
+			),
+		/** By a try's address, the comparisons that read its reply, oldest first. */
+		readBy: (): ReadonlyMap<string, number[]> =>
+			keptUntilWrite(database, "read by", () => {
+				const read = new Map<string, number[]>();
+				for (const { id, address } of database
+					.query<{ id: number; address: string }, []>(
+						`SELECT DISTINCT comparison AS id, 'v:' || json_extract(pair, side.path || '.variant') || '/t:' || json_extract(pair, side.path || '.n') AS address
+						FROM comparison_pairs, (SELECT '$.a' AS path UNION SELECT '$.b') AS side ORDER BY comparison`,
+					)
+					.all())
+					read.set(address, [...(read.get(address) ?? []), id]);
+				return read;
+			}),
 	},
 });
 
