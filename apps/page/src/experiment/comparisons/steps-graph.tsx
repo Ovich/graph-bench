@@ -103,7 +103,8 @@ export function StepsGraph(props: GraphProps) {
 					data-testid="rubric-button"
 					onClick={() => onRubric(inForce.n)}
 				>
-					graded on {countOf(inForce.criteria.length, "criterion", "criteria")}
+					<i>graded on </i>
+					{countOf(inForce.criteria.length, "criterion", "criteria")}
 				</button>
 			</div>
 			<div className={plots.length > 1 ? "cp-frame named" : "cp-frame"}>
@@ -246,7 +247,9 @@ function Legend(props: { held: ExperimentComparisons; marked: Comparison[] }) {
 			{marked.some((each) => each.fromStart) && (
 				<span>
 					<b className="start" />
-					<Explained says={SAYS.start}>against the original</Explained>
+					<Explained says={SAYS.start}>
+						<i>against the </i>original
+					</Explained>
 				</span>
 			)}
 			{held.decisions.some((each) => each.kind === "keep" && !each.waits) && (
@@ -284,6 +287,7 @@ function Marks(
 							(each.kind === "look" || !step) && "look",
 							each.fromStart && "start",
 							lit && lit !== each && "dim",
+							each.n === props.opened && "open",
 						]
 							.filter(Boolean)
 							.join(" ")}

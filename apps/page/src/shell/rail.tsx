@@ -10,7 +10,7 @@ import {
 	isAppServer,
 } from "@graph-bench/contracts";
 import { isLabPlace, type PageAddress } from "../attention";
-import { humanNeededFor, shownStateOf } from "../experiment";
+import { humanNeededFor } from "../experiment";
 import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
@@ -54,6 +54,8 @@ export function Rail(props: {
 	onFold: () => void;
 	experimentCount: number;
 	openExperiment?: ExperimentSummary;
+	/** One that waits for the human, whichever is shown or newest. */
+	waitingExperiment?: ExperimentSummary;
 	onLabs: boolean;
 	labsMarked: boolean;
 	onExperiments: () => void;
@@ -71,9 +73,8 @@ export function Rail(props: {
 	const onExperiments = props.agentAt && isLabPlace(props.agentAt);
 	const servers = props.state?.servers ?? [];
 	const open = props.openExperiment;
-	const waits =
-		(open && shownStateOf(open) === "waiting for the human") ||
-		props.labsMarked;
+	const waiting = props.waitingExperiment;
+	const waits = waiting !== undefined || props.labsMarked;
 	// the narrow rail has one icon for every graph: it wears the strongest of their marks
 	const graphMarks = servers.flatMap((server) =>
 		server.graphs.flatMap((graph) => {
@@ -135,7 +136,11 @@ export function Rail(props: {
 			<button
 				type="button"
 				className={props.onLabs ? "rail-x on" : "rail-x"}
-				title={["Experiments", standing, open && humanNeededFor(open)]
+				title={[
+					"Experiments",
+					standing,
+					waiting && `${waiting.id}, ${humanNeededFor(waiting)}`,
+				]
 					.filter(Boolean)
 					.join(": ")}
 				data-testid="experiments-entry"

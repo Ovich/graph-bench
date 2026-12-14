@@ -206,6 +206,9 @@ export function AppShell() {
 				onFold={rail.toggle}
 				experimentCount={experiments.experiments.length}
 				openExperiment={openExperiment}
+				waitingExperiment={experiments.experiments.find(
+					(each) => each.state !== "ended" && each.waitsForHuman,
+				)}
 				onLabs={labPlace !== undefined}
 				labsMarked={isExperimentsMarked(page) || isBudgetReached(experiments)}
 				onExperiments={() =>

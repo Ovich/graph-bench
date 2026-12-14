@@ -17,7 +17,9 @@ import { isBeingJudgedByHuman, leftToJudge } from "./blind-judging";
 import {
 	type ComparisonRow,
 	decisionOf,
+	earlierWords,
 	judgedByKeyOf,
+	judgesOf,
 	nameOf,
 	ORIGINAL,
 	progressOf,
@@ -85,6 +87,11 @@ export const toneOf = ({ kind, numbers }: Comparison): string =>
 export const judgesWordOf = ({ judges, human }: Comparison): string =>
 	human?.found ? `${judges.of} + human` : countOf(judges.of, "judge");
 
+const LEANS: Record<string, string> = {
+	"leans better": "better",
+	"leans worse": "worse",
+};
+
 function ComparisonCells(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
@@ -97,10 +104,13 @@ function ComparisonCells(props: {
 	const pairs = numbers?.pairs;
 	return (
 		<>
-			<span className="c-id">compare:{n}</span>
+			<span className="c-id">
+				<i>compare:</i>
+				{n}
+			</span>
 			<RowTime at={at} />
 			<span className="c-of">
-				<VersionNumber held={held} of={a} /> ›{" "}
+				<VersionNumber held={held} of={a} /> vs{" "}
 				{kind === "same" ? "itself" : <VersionNumber held={held} of={b} />}
 			</span>
 			<span className={`c-verdict ${tone}`}>
@@ -113,7 +123,7 @@ function ComparisonCells(props: {
 						: kind === "same"
 							? "same pick"
 							: kind === "look"
-								? "look"
+								? `look, ${LEANS[numbers.found] ?? "even"}`
 								: numbers.verdict}
 			</span>
 			<span className={`c-diff ${tone}`}>
@@ -182,7 +192,6 @@ export const shortJudge = (judged: string): string =>
 					/^marked by (\S+?), not through a blind file$/,
 					"$1, not blind",
 				)
-				.replace(/^a script's count:.*/, "script")
 				.replace(/ judges?, blind, and human/, " + human")
 				.replace(", blind", "")
 				.replace("being judged", "judging");
@@ -215,9 +224,17 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 			{key === ORIGINAL ? "the request as recorded" : nameOf(held, key)}
 		</p>
 	);
-	const before = comparison?.earlier?.at(-1);
+	const numbers = comparison?.kind === "same" ? undefined : comparison?.numbers;
 	return (
 		<>
+			{comparison && numbers && (
+				<p>
+					the picks: {sharePercent(numbers.share.value)}% for{" "}
+					{numberOf(held, comparison.a)}, somewhere between{" "}
+					{sharePercent(numbers.share.low)} and{" "}
+					{sharePercent(numbers.share.high)}%; 50 is no difference
+				</p>
+			)}
 			{named(comparison?.a ?? decision?.version ?? "")}
 			{comparison &&
 				(comparison.kind === "same" ? (
@@ -228,9 +245,9 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 			{comparison && !comparison.numbers && (
 				<p className="f">{progressOf(comparison)}</p>
 			)}
-			{comparison?.numbers && comparison.kind !== "same" && (
+			{numbers && (
 				<p className="tip-moved">
-					{comparison.numbers.criteria.map((step) => (
+					{numbers.criteria.map((step) => (
 						<span
 							key={step.name}
 							className={
@@ -243,9 +260,9 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 				</p>
 			)}
 			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}
-			{before && (
+			{comparison && numbers && (
 				<p className="f">
-					compared before: compare:{before.n} was {before.found}
+					{judgesOf(comparison)}. {earlierWords(comparison)}
 				</p>
 			)}
 		</>

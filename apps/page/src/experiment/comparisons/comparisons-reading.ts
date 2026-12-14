@@ -83,6 +83,12 @@ export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 export const judgesOf = ({ judges, human }: Comparison): string =>
 	`${countOf(judges.of, "judge")}, blind${human?.found ? ", and human" : ""}`;
 
+/** What the same two were found to be before this one. */
+export const earlierWords = ({ earlier = [] }: Comparison): string =>
+	earlier.length === 0
+		? ""
+		: `${earlier.length === 1 ? "Second comparison of these two" : "Compared before"}; ${earlier.map(({ n, found }) => `compare:${n} was ${found}`).join(", ")}.`;
+
 export const BEING_JUDGED = "being judged";
 const QUIET_AFTER_MS = 10 * 60_000;
 
@@ -100,12 +106,27 @@ export function progressOf(
 	return words.join(", ");
 }
 
-/** Its judges are out, and nobody else has judged it. */
+/** The finished comparison whose judges read its answers: the newest of those with the most, a human among them first. */
+function readIn(
+	held: ExperimentComparisons,
+	key: VersionKey,
+): Comparison | undefined {
+	const weightOf = ({ judges, human }: Comparison) =>
+		judges.of + (human?.found ? 100 : 0);
+	return held.comparisons
+		.filter(
+			({ a, b, kind, numbers }) =>
+				numbers && kind !== "same" && (a === key || b === key),
+		)
+		.toSorted((one, other) => weightOf(other) - weightOf(one))[0];
+}
+
+/** Its judges are out, and none has read it before. */
 export const beingJudgedOf = (
 	held: ExperimentComparisons,
 	version: ExperimentVersion,
 ): Comparison | undefined =>
-	version.judged
+	readIn(held, version.key)
 		? undefined
 		: held.comparisons.find((each) => each.a === version.key && !each.numbers);
 
@@ -114,27 +135,15 @@ const isBeforeTheRule = (held: ExperimentComparisons): boolean =>
 	held.comparisons.length === 0 &&
 	held.decisions.some((decision) => decision.basis.on === "recorded");
 
-/** Who judged a version, from the strongest judgment it has; what is on record of an old one; or that nobody has. */
+/** Who read its answers and judged them, whatever a decision rests on; what is on record of an old one; or that nobody did. */
 export function judgedByOf(
 	held: ExperimentComparisons,
 	version: ExperimentVersion,
 ): string {
-	const { judged } = version;
-	switch (judged?.on) {
-		case "comparison": {
-			const comparison = held.comparisons.find((each) => each.n === judged.n);
-			return comparison ? judgesOf(comparison) : `compare:${judged.n}`;
-		}
-		case "script":
-			return `a script's count: ${judged.check} ${judged.count} of ${judged.of}`;
-		case "peer":
-			return `${judged.by}'s verdict`;
-		case "human":
-			return "human";
-		case "no answer":
-			return "it never answered";
-	}
+	const read = readIn(held, version.key);
+	if (read) return judgesOf(read);
 	if (beingJudgedOf(held, version)) return BEING_JUDGED;
+	if (version.judged?.on === "peer") return `${version.judged.by}'s verdict`;
 	const basis = decisionOf(held, version.key)?.basis;
 	if (basis?.on === "recorded") return basis.judged;
 	if (!isBeforeTheRule(held)) return "not judged yet";

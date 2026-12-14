@@ -81,7 +81,7 @@ test("an experiment opens on where it stands and its comparisons, the newest fir
 	await expect(rows.first()).toContainText("1/3 judges");
 	await expect(rowOf(page, 9)).toContainText("better");
 	await expect(rowOf(page, 2)).toContainText("worse");
-	await expect(rowOf(page, 2)).toContainText("v2 › original");
+	await expect(rowOf(page, 2)).toContainText("v2 vs original");
 	await expect(rowOf(page, 2).getByTestId("decision")).toHaveText(
 		"dropped agent",
 	);
@@ -93,6 +93,13 @@ test("an experiment opens on where it stands and its comparisons, the newest fir
 	await expect(page.getByRole("tooltip")).toContainText(
 		"one date in two is lost",
 	);
+	await expect(page.getByRole("tooltip")).toContainText("blind");
+	// who read a version's answers, whatever its decision rests on
+	await page.getByRole("button", { name: /^Versions/ }).click();
+	await expect(
+		page.locator(".versions .cp-item:has(.c-did.keep) .c-judges").first(),
+	).toHaveText(/^3 (judges|\+ human)$/);
+	await page.getByRole("button", { name: /^Comparisons/ }).click();
 	// the day once, over its first row
 	await expect(page.locator(".day-line")).toHaveCount(1);
 });
@@ -262,7 +269,7 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	);
 	await expect(page.getByTestId("experiments-entry")).toHaveAttribute(
 		"title",
-		"Experiments: human needed: your judging is not finished",
+		/^Experiments: human needed: exp:\d+, your judging is not finished$/,
 	);
 	await page.reload();
 	await page.getByRole("button", { name: "go on judging" }).click();

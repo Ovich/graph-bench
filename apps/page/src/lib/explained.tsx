@@ -55,7 +55,7 @@ export const Tip = (props: {
 			role="tooltip"
 			id={props.id}
 			className="tip"
-			style={{ width: props.width, ...props.at }}
+			style={{ ...props.at, width: props.width }}
 		>
 			{props.children}
 		</div>,

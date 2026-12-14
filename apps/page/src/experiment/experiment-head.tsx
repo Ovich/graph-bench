@@ -21,7 +21,7 @@ function pickerDetailsOf(experiment: ExperimentSummary): string {
 	return [
 		momentWordsOf(experiment.opened),
 		`${experiment.keptCount} kept`,
-		stateWordsOf(shownStateOf(experiment)),
+		stateWordsOf(experiment.state),
 	].join(" · ");
 }
 
@@ -73,6 +73,9 @@ export function ExperimentPicker(props: {
 							{each.question}
 							<span className="xoptstate">
 								{each.id} · {pickerDetailsOf(each)}
+								{each.state !== "ended" && each.waitsForHuman && (
+									<b> · human needed: {humanNeededFor(each)}</b>
+								)}
 							</span>
 						</button>
 					))}

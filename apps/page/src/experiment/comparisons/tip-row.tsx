@@ -6,6 +6,7 @@ import { momentOf } from "../../lib/local-time";
 import { ToolRow } from "../../lib/tool-page";
 
 const WIDE = 400;
+const LEAST = 230;
 const AFTER_MS = 350;
 
 export function TipRow(props: {
@@ -24,25 +25,37 @@ export function TipRow(props: {
 	const { pointing } = props;
 	const holder = useRef<HTMLDivElement>(null);
 	const later = useRef<ReturnType<typeof setTimeout>>(undefined);
-	const { at, show, hide } = useTip<TipPlace>();
+	const pointer = useRef(0);
+	const { at, show, hide } = useTip<TipPlace & { width: number }>();
 	const open = () => {
 		const row = holder.current?.firstElementChild;
 		const box = row?.getBoundingClientRect();
-		const last = row?.lastElementChild?.getBoundingClientRect();
-		if (!box || !last) return;
-		// beside the figures where there is room, so that it covers no row; else under the row
-		const beside = window.innerWidth - last.right > WIDE + 40;
+		const end = row?.lastElementChild;
+		const last = end?.getBoundingClientRect();
+		if (!box || !end || !last) return;
+		// after the last figure, over no row, if narrower; else under the row, right of what the rows around it found
+		const room = window.innerWidth - last.right - 36;
+		const beside = room >= LEAST;
+		const found = row?.querySelector(".c-diff, .c-step") ?? end;
 		const left = beside
 			? last.right + 24
-			: Math.min(box.left + 16, window.innerWidth - WIDE - 12);
+			: Math.min(
+					Math.max(
+						pointer.current + 16,
+						found.getBoundingClientRect().right + 8,
+					),
+					window.innerWidth - WIDE - 12,
+				);
+		const width = beside ? Math.min(WIDE, room) : WIDE;
 		const isLow = box.bottom > window.innerHeight - 220;
 		show(
 			isLow
 				? {
 						left,
+						width,
 						bottom: window.innerHeight - (beside ? box.bottom : box.top - 4),
 					}
-				: { left, top: beside ? box.top : box.bottom + 4 },
+				: { left, width, top: beside ? box.top : box.bottom + 4 },
 		);
 	};
 	const leave = () => {
@@ -54,6 +67,9 @@ export function TipRow(props: {
 		// biome-ignore lint/a11y/noStaticElementInteractions: the row inside has the keys and the press; this only shows its tip.
 		<div
 			ref={holder}
+			onMouseMove={(event) => {
+				pointer.current = event.clientX;
+			}}
 			onMouseEnter={() => {
 				pointing?.onMouseEnter();
 				later.current = setTimeout(open, AFTER_MS);
@@ -82,7 +98,7 @@ export function TipRow(props: {
 				{props.children}
 			</ToolRow>
 			{at && (
-				<Tip at={at} width={WIDE}>
+				<Tip at={at} width={at.width}>
 					{props.tip}
 				</Tip>
 			)}

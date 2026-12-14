@@ -498,6 +498,10 @@
 	display: block;
 	font: var(--t2) / 16px var(--sans);
 }
+.xpick .xoptstate b {
+	color: var(--wait);
+	font-weight: 600;
+}
 .ideas-list {
 	padding-bottom: 0;
 }

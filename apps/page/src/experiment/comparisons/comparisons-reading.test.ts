@@ -152,6 +152,44 @@ test("who judged a version: its judges, a judge at work, nobody yet; before the 
 	expect(withNoOtherJudge(old)).toEqual({ count: 1, of: 2 });
 });
 
+test("who judged is who read its answers, not what the decision on it rests on", () => {
+	const kept = version("shorter", { judged: { on: "human" } });
+	const counted = version("shorter", {
+		judged: { on: "script", check: "dates", count: 61, of: 63 },
+	});
+	const look = { kind: "look", judges: { count: 1, of: 1 } } as const;
+	const byHuman = {
+		judged: { count: 12, of: 12 },
+		found: {
+			a: 5,
+			b: 3,
+			ties: 4,
+			asJudges: { count: 5, of: 12 },
+			at: "2026-12-14T13:00:00.000Z",
+		},
+	};
+	const said = (of: typeof kept, ...comparisons: Comparison[]) =>
+		judgedByOf(held({ comparisons }), of);
+	expect(said(kept, comparison(1))).toBe("3 judges, blind");
+	expect(said(counted, comparison(1))).toBe("3 judges, blind");
+	// a look after a whole comparison takes nothing from it
+	expect(said(kept, comparison(2, look), comparison(1))).toBe(
+		"3 judges, blind",
+	);
+	expect(said(kept, comparison(2, look))).toBe("1 judge, blind");
+	expect(said(kept, comparison(2), comparison(1, { human: byHuman }))).toBe(
+		"3 judges, blind, and human",
+	);
+	// the other side was read as well
+	expect(said(version("original"), comparison(1))).toBe("3 judges, blind");
+	// a count or a word is no reading
+	expect(said(counted)).toBe("not judged yet");
+	expect(said(kept)).toBe("not judged yet");
+	expect(said(counted, comparison(1, { numbers: undefined }))).toBe(
+		"being judged",
+	);
+});
+
 test("judges at work are counted, one alone is not; since when is said once ten minutes brought no pick", () => {
 	const started = Date.parse("2026-12-14T11:00:00.000Z");
 	const said = (minutes: number, more: Partial<Comparison> = {}) =>

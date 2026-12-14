@@ -885,6 +885,9 @@
 	text-decoration-color: var(--mark);
 	text-underline-offset: 3px;
 }
+.cp-link i {
+	font-style: normal;
+}
 .cp .cp-fold {
 	display: none;
 	flex: none;
@@ -1024,6 +1027,10 @@
 	color: var(--ok);
 	font: 600 11px / 14px var(--sans);
 }
+.cp-dot.open {
+	border-radius: 4px;
+	background: var(--sel);
+}
 .cp-dot.dim {
 	opacity: 0.3;
 }
@@ -1089,7 +1096,7 @@
 .cp .cp-item {
 	display: flex;
 	align-items: center;
-	gap: 20px;
+	gap: 16px;
 	box-sizing: border-box;
 	height: 30px;
 	padding: 0 8px;
@@ -1197,7 +1204,7 @@
 	text-overflow: ellipsis;
 }
 .c-step {
-	width: 128px;
+	width: 134px;
 }
 .c-judged {
 	width: 112px;
@@ -1299,39 +1306,50 @@
 }
 
 /* where it is narrow columns go, the least needed first; never a second line */
-@container list (max-width: 1080px) {
+@container list (max-width: 1120px) {
 	.cp .cp-item {
 		gap: 14px;
 	}
-	.versions .c-cost,
-	.versions .c-lost {
+	.c-cost,
+	.c-lost {
 		display: none;
 	}
 }
-@container list (max-width: 900px) {
+@container list (max-width: 960px) {
+	.cp-unit,
 	.c-tag,
+	.c-pairs,
 	.c-judged {
 		display: none;
+	}
+}
+@container list (max-width: 800px) {
+	.comparisons .c-time,
+	.c-checks,
+	.c-did i {
+		display: none;
+	}
+	.c-did {
+		width: 56px;
 	}
 }
 @container list (max-width: 700px) {
 	.cp .cp-item {
 		gap: 12px;
 	}
-	.c-pairs,
-	.comparisons .c-judges,
-	.comparisons .c-time,
-	.c-did i,
-	.c-checks,
+	.c-id i,
 	.cp-tally,
 	.cp-strip p,
-	.cp-unit,
 	.cp-legend i,
+	.cp-link i,
 	.cp-band em {
 		display: none;
 	}
-	.c-did {
-		width: 56px;
+	.c-id {
+		width: 20px;
+	}
+	.cp-legend {
+		gap: 0 12px;
 	}
 	.cp .cp-strip {
 		flex-direction: column;
@@ -1355,23 +1373,39 @@
 		display: none;
 	}
 }
-@container list (max-width: 600px) {
+@container list (max-width: 630px) {
 	.c-share {
 		display: none;
 	}
 }
-@container list (max-width: 450px) {
+@container list (max-width: 520px) {
 	.cp .cp-item {
 		gap: 8px;
+		padding: 0 4px;
 	}
-	.comparisons .c-of {
-		width: 98px;
+	.versions .c-time {
+		display: none;
 	}
 	.c-verdict {
 		width: 70px;
 	}
-	.c-diff {
+	.c-diff,
+	.c-did {
 		width: 54px;
+	}
+}
+@container list (max-width: 460px) {
+	.c-diff {
+		display: none;
+	}
+	.c-step {
+		width: 90px;
+		text-overflow: ellipsis;
+	}
+}
+@container list (max-width: 400px) {
+	.c-id {
+		display: none;
 	}
 }
 /* a window too low for six rows under it: the chart is its title line until pressed, then the strip is one line */

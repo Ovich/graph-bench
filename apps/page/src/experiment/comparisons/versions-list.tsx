@@ -18,6 +18,7 @@ import {
 	decisionOf,
 	judgedByOf,
 	nameOf,
+	ORIGINAL,
 	versionOfRow,
 } from "./comparisons-reading";
 import { DayLine, RowTime, TipRow } from "./tip-row";
@@ -76,7 +77,7 @@ export function VersionsList(props: {
 												<b className={toneOf(newest)}>
 													{differenceOf(newest.numbers?.grades)}
 												</b>{" "}
-												› {numberOf(held, newest.b)}
+												vs {numberOf(held, newest.b)}
 											</>
 										)}
 									</span>
@@ -96,9 +97,7 @@ export function VersionsList(props: {
 									</span>
 								</>
 							)}
-							<span className="c-tries">
-								{!held && `${row.tryCount} tries`}
-							</span>
+							{!held && <span className="c-tries">{row.tryCount} tries</span>}
 							<span className="c-lost">
 								{row.lost > 0 && `${row.lost} no reply`}
 							</span>
@@ -154,7 +153,7 @@ function VersionTip(props: {
 			{held && version?.from && (
 				<p className="f">
 					made from <code>{numberOf(held, version.from)}</code>{" "}
-					{nameOf(held, version.from)}
+					{version.from !== ORIGINAL && nameOf(held, version.from)}
 				</p>
 			)}
 			{held &&

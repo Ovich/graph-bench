@@ -14,7 +14,7 @@ import { type ReactNode, useState } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { ShareLine, VerdictWord } from "./comparison-words";
-import { nameOf, ORIGINAL } from "./comparisons-reading";
+import { earlierWords, nameOf, ORIGINAL } from "./comparisons-reading";
 import { RubricSheet } from "./rubric-sheet";
 import { SAYS } from "./says";
 import { numberOf } from "./version-name";
@@ -29,7 +29,7 @@ const pairCount = ({ pairs }: ComparisonNumbers) =>
 
 /** Which is better and by how much, then the picks it was read from as a sentence. */
 export function VerdictHead({ comparison, numbers }: Finished) {
-	const { kind, earlier = [], human, casesShared } = comparison;
+	const { kind, earlier, human, casesShared } = comparison;
 	const { verdict, grades, cases } = numbers;
 	// picks and grades may point two ways: then no difference stands beside the word
 	const isBy = grades && grades.value > 0 === (verdict === "better");
@@ -62,13 +62,7 @@ export function VerdictHead({ comparison, numbers }: Finished) {
 				)}
 			</p>
 			<Picks comparison={comparison} numbers={numbers} />
-			{earlier.length > 0 && (
-				<p className="quiet">
-					{earlier.length === 1
-						? `Second comparison of these two; the first, compare:${earlier[0]?.n}, was ${earlier[0]?.found}.`
-						: `Compared before: ${earlier.map(({ n, found }) => `compare:${n} ${found}`).join(", ")}.`}
-				</p>
-			)}
+			{earlier && <p className="quiet">{earlierWords(comparison)}</p>}
 			{human?.found && (
 				<p data-testid="human-found">
 					A human judged {human.judged.count} of them: <b>{human.found.a}</b>{" "}
