@@ -34,7 +34,7 @@ const FIGURE_CHAR = 6.5;
 const GAP = 14;
 const NAME_CHAR = 7.3;
 /** The name is read first: it keeps this much. */
-const NAME_MIN = 140;
+const NAME_MIN = 128;
 const CHECK_MIN = 44;
 
 const widest = (texts: string[]) =>
@@ -92,7 +92,7 @@ export function columnsOf(
 			? [tokensOwn + (columns.tokens.from ? tokensFrom : 0)]
 			: []),
 		...(columns.tries ? [36] : []),
-		Math.max(40, columns.sent * FIGURE_CHAR + 4),
+		columns.sent * FIGURE_CHAR + 4,
 	];
 	const nameWidth = () =>
 		width - sizes().reduce((sum, size) => sum + size + GAP, 0) - 14;

@@ -84,7 +84,7 @@ export function SentAt(props: LastSent) {
 	);
 }
 
-/** What that takes for these rows, whole and where the list is narrow, in characters. */
+/** What that takes for these rows, whole and where the list is narrow, in characters: never less than the word, or the columns would step aside at each send. */
 export function sentCharsOf(rows: LastSent[]): {
 	whole: number;
 	narrow: number;
@@ -95,8 +95,11 @@ export function sentCharsOf(rows: LastSent[]): {
 		return [day ? `${day} ${time}` : time, day ?? time];
 	});
 	return {
-		whole: Math.max(0, ...said.map(([whole]) => whole.length)),
-		narrow: Math.max(0, ...said.map(([, narrow]) => narrow.length)),
+		whole: Math.max(SENDING.length, ...said.map(([whole]) => whole.length)),
+		narrow: Math.max(
+			SENDING.length,
+			...said.map(([, narrow]) => narrow.length),
+		),
 	};
 }
 

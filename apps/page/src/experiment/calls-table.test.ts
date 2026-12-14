@@ -71,7 +71,7 @@ test("narrower, a column goes and the name keeps its room: never a second line",
 	];
 	const seen = [1000, 620, 480, 400, 300, 220].map((width) => {
 		const { columns, nameWidth } = columnsOf(lanes, checks, true, width);
-		expect(nameWidth).toBeGreaterThanOrEqual(width > 220 ? 140 : 60);
+		expect(nameWidth).toBeGreaterThanOrEqual(width > 220 ? 128 : 60);
 		return (
 			columns.checks.length * 10 +
 			columns.checks.filter((check) => check.from).length +

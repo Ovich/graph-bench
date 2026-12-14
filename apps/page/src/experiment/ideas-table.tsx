@@ -231,8 +231,8 @@ export function IdeasTable(props: {
 	);
 }
 
-/** A time's characters in pixels, its head with the arrow at least. */
-const sentWidth = (chars: number) => Math.max(40, Math.ceil(chars * 6.6 + 2));
+/** A time's characters in pixels. */
+const sentWidth = (chars: number) => Math.ceil(chars * 6.6 + 2);
 
 /** What the standings shown take and no more: with none, the names have the room. */
 function standingWidthOf(rows: IdeaRow[]): number {
