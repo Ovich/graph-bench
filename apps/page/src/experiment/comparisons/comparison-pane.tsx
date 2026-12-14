@@ -254,17 +254,14 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 		...pairs.filter((pair) => pair.result !== first),
 	];
 	const openedPair = opened === undefined ? (read ?? ordered[0])?.n : opened;
-	// the ones that ended as the one opened did: `3 of 16`
-	const alike = of(
-		pairs.find((pair) => pair.n === openedPair)?.result ?? first ?? "lost",
-	);
+	// through all that is listed: the chips say what comes first
 	usePaneSteps(
 		"pair",
-		alike.findIndex((pair) => pair.n === openedPair),
-		alike.length,
+		ordered.findIndex((pair) => pair.n === openedPair),
+		ordered.length,
 		(to) => {
-			setOpened(alike[to]?.n);
-			setGone(alike[to]?.n);
+			setOpened(ordered[to]?.n);
+			setGone(ordered[to]?.n);
 		},
 	);
 

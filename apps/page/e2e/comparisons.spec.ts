@@ -541,18 +541,18 @@ test("the arrows go through the panel: its pairs, in a version its cases; j and 
 	// pressed in the list: the arrows are the panel's at once
 	await rowOf(page, 4).click({ position: { x: 300, y: 8 } });
 	const place = page.getByTestId("pane-at");
-	await expect(place).toHaveText("1 of 12");
+	await expect(place).toHaveText("1 of 24");
 	const head = page.locator(".cp-pair.open .cp-row");
 	const name = () => head.innerText();
 	const first = await name();
 	await page.keyboard.press("ArrowDown");
-	await expect(place).toHaveText("2 of 12");
+	await expect(place).toHaveText("2 of 24");
 	await expect(page.locator(".cp-pair.open")).toHaveCount(1);
 	const second = await name();
 	expect(second).not.toBe(first);
 	const top = await topOf(head);
 	await page.keyboard.press("ArrowDown");
-	await expect(place).toHaveText("3 of 12");
+	await expect(place).toHaveText("3 of 24");
 	expect(await topOf(head)).toBe(top);
 	await page.keyboard.press("ArrowUp");
 	await page.getByRole("button", { name: "previous pair" }).click();
@@ -561,8 +561,19 @@ test("the arrows go through the panel: its pairs, in a version its cases; j and 
 		page.getByRole("button", { name: "previous pair" }),
 	).toBeDisabled();
 	await page.keyboard.press("ArrowUp");
-	await expect(place).toHaveText("1 of 12");
+	await expect(place).toHaveText("1 of 24");
 	expect(await addressOf(page)).toBe("compare:4");
+	// past the last lost one, the first won one: what is listed is gone through whole
+	for (let pressed = 1; pressed < 12; pressed++)
+		await page.keyboard.press("ArrowDown");
+	await expect(place).toHaveText("12 of 24");
+	await expect(head).toContainText("lost");
+	await page.keyboard.press("ArrowDown");
+	await expect(place).toHaveText("13 of 24");
+	await expect(head).toContainText("won");
+	for (let pressed = 13; pressed > 1; pressed--)
+		await page.keyboard.press("ArrowUp");
+	await expect(place).toHaveText("1 of 24");
 	// the keys that scroll are the panel's, its title stays
 	const side = page.getByTestId("inspector");
 	const scrolled = () => side.evaluate((each) => each.scrollTop);
@@ -584,7 +595,7 @@ test("the arrows go through the panel: its pairs, in a version its cases; j and 
 	await page.keyboard.press("ArrowUp");
 	await page.getByTestId("side-line").focus();
 	await page.keyboard.press("ArrowDown");
-	await expect(place).toHaveText("1 of 12");
+	await expect(place).toHaveText("1 of 24");
 	// a version: its cases
 	await page.locator(".insp-head .cp-v").first().click();
 	await expect(place).toHaveText(/of 8$/);
