@@ -63,7 +63,7 @@ test("one line: it writes the files, waits for the judges, then gives the verdic
 	expect(done.exit).toBe(EXIT.done);
 	expect(done.data).not.toHaveProperty("lastPickAt");
 	expect(done.text).toContain(
-		'compare:1  v1 "shorter" against the baseline, the original: better',
+		'compare:1  v1 "shorter" against the baseline, the original: improved',
 	);
 	expect(done.next).toEqual(["gbench decide v1 keep '<reason>'"]);
 	expect(numbersIn(done)).toMatchObject({
@@ -142,7 +142,7 @@ test("a look: one file, no verdict, the side it leans to; then a full comparison
 	expect(judgeFileRead(path).pairs.length).toBeLessThanOrEqual(24);
 	judged(look, holds("shorter"));
 	const said = await bench.compare(["v:c0x-2"], { pairs: "1" });
-	expect(said.text).toContain("a look, leans better");
+	expect(said.text).toContain("pilot, leans improved");
 	expect(numbersIn(said).verdict).toBe("not certain");
 	// the whole comparison is for a keep: a look leads to a decision
 	expect(said.next).toEqual([

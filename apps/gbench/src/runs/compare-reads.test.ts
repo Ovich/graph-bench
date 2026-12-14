@@ -146,7 +146,7 @@ test("a version no one judged says nothing; one decided before says who marked i
 	});
 	// the original is in neither number
 	expect((await bench.show("exp:1")).text).toContain(
-		"1 of 1 version: no other judge on record",
+		"1 of 1 version: no independent judge",
 	);
 	grades.add({
 		target: { kind: "try", variant: "c1x-2", n: 1 },
@@ -162,7 +162,9 @@ test("a version no one judged says nothing; one decided before says who marked i
 		on: "recorded",
 		judged: "marked by judge-3, not through a blind file",
 	});
-	expect((await bench.show("exp:1")).text).not.toContain("no other judge");
+	expect((await bench.show("exp:1")).text).not.toContain(
+		"no independent judge",
+	);
 });
 
 test("show compare:<n>: the verdict, then every pair, the lost first; a pair whole; show exp: a line a version", async () => {
@@ -199,8 +201,8 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 	expect(experiment.text).toContain(
 		[
 			"versions: 2, 2 judged or decided on",
-			"  baseline: the original  16 of 16 answers judged  $0.000056",
-			'  v1 "shorter"  +1.8 better  keep, to confirm: it says less (compare:1 against the original, better)  16 of 16 answers judged  $0.000056',
+			"  baseline: the original  16 of 16 samples judged  $0.000056",
+			'  v1 "shorter"  Δ +1.8 improved  keep, waits for the human\'s yes: it says less (compare:1 against the original, improved)  16 of 16 samples judged  $0.000056',
 		].join("\n"),
 	);
 });

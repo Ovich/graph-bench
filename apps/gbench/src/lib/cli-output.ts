@@ -125,6 +125,8 @@ const ASCII_OF_MARK: ReadonlyArray<readonly [string, string]> = [
 	["\u26a0", "!"],
 	["\u2248", "~"],
 	["\u00d7", "x"],
+	["\u0394", "delta"],
+	["\u2212", "-"],
 ];
 
 /**

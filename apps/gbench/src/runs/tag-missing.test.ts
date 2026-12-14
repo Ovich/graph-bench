@@ -54,7 +54,7 @@ test("a 429 without end stops the batch, exit 1, and no other lab starts", async
 	expect(bench.asked.size).toBeLessThan(40);
 });
 
-test("--missing starts a batch and finishes it; again, it sends nothing and says when the newest answer is from", async () => {
+test("--missing starts a batch and finishes it; again, it sends nothing and says when the newest sample is from", async () => {
 	const bench = made();
 	await bench.experiment(50);
 	await withLabs(bench, labNames(10));
@@ -65,7 +65,7 @@ test("--missing starts a batch and finishes it; again, it sends nothing and says
 	expect(again.exit).toBe(0);
 	expect(bench.total()).toBe(30);
 	expect(again.text).toMatch(
-		/10 labs complete, nothing sent; newest answer \d\d:\d\d/,
+		/10 labs complete, nothing sent; newest sample \d\d:\d\d/,
 	);
 	expect(Date.parse((again.data as Data).newestAnswerAt ?? "")).toBeGreaterThan(
 		Date.now() - 60_000,
@@ -386,7 +386,7 @@ test("a model with no price: nothing goes under a budget until one is given, by 
 		"outside any experiment and its budget; no price is known for claude-nobody-knows: gbench experiment --price",
 	);
 	expect(free.text).toContain(
-		"spent an unknown sum (3 answers of a model without a price) on this batch",
+		"spent an unknown sum (3 samples of a model without a price) on this batch",
 	);
 	expect(free.data).toMatchObject({ spent: null });
 	await bench.experiment(2);
@@ -510,12 +510,12 @@ test("a price given later counts what was answered before it; until then every s
 	await withLabs(bench, labNames(3));
 	await bench.resend({ tag: "t", n: "1" });
 	expect((await bench.show("lab:c0x")).text).toContain(
-		"spent an unknown sum (1 answer of a model without a price) on the lab",
+		"spent an unknown sum (1 sample of a model without a price) on the lab",
 	);
 	await bench.experiment(2);
 	const given = await priced(bench, "claude-nobody-knows=3/15");
 	expect(given.text).toContain(
-		"3 answers from before it are counted now: $0.00",
+		"3 samples from before it are counted now: $0.00",
 	);
 	expect(bench.context.records.labs.get("c0x")?.spent).toBeCloseTo(
 		0.000105,

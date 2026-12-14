@@ -1,9 +1,12 @@
 // Who judged a version (the compare spec §4): never the agent that wrote it. A decision rests on one of these judgments, and
 // is refused without; what was decided before that was asked is read as it was.
 import {
+	DECISION_WORDS,
 	type DecisionBasis,
+	FINDING_WORDS,
 	type Finding,
 	NO_OTHER_JUDGE,
+	recordedWords,
 	type VerdictKind,
 	type VersionJudgment,
 	type VersionKey,
@@ -290,7 +293,7 @@ export function evidenceFor(
 			? `it was compared, but not with the baseline, ${versionWords(rival)}`
 			: `no one but its author has judged it${known === NO_OTHER_JUDGE ? "" : ` (${known}: no pick between two versions)`}`;
 	return {
-		refused: `${why}: ${isKeep ? "a keep rests on a full comparison with the baseline, a script's count or the human" : `${kind === "next" ? "go on" : "drop"} rests on a look, a comparison, a peer, a script's count or the human`}`,
+		refused: `${why}: ${isKeep ? "a keep rests on a full comparison with the baseline, a check or the human" : `${saidKind(kind)} rests on a pilot, a comparison, a peer, a check or the human`}`,
 		// good in one sentence is nothing a judge can grade by: the rubric comes first
 		next: [
 			criteriaOf(experiment.mandate).length
@@ -359,13 +362,17 @@ export function restedOn(
 	};
 }
 
+/** As it is printed; typed, it is `go-on`, in the records `next`. */
+export const saidKind = (kind: VerdictKind): string =>
+	kind === "next" ? DECISION_WORDS["go on"] : kind;
+
 /** In a decision's line. */
 export function basisWords(basis: DecisionBasis): string {
 	switch (basis.on) {
 		case "comparison":
-			return `${basis.look ? "a look, " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${basis.found}${basis.rubric ? `, under rubric ${basis.rubric}` : ""}`;
+			return `${basis.look ? "pilot " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${FINDING_WORDS[basis.found]}${basis.rubric ? `, under rubric ${basis.rubric}` : ""}`;
 		case "script":
-			return `the script's count of ${basis.check}, ${basis.count} of ${basis.of}`;
+			return `check ${basis.check}, ${basis.count} of ${basis.of}`;
 		case "peer":
 			return `${basis.by}'s verdict`;
 		case "human":
@@ -373,8 +380,8 @@ export function basisWords(basis: DecisionBasis): string {
 				? `the human's own picks of compare:${basis.picks.n}, ${basis.picks.won} for it and ${basis.picks.lost} against`
 				: "the human";
 		case "no answer":
-			return "its failed sends: it never answered";
+			return "its failed tries: the API never gave an output";
 		case "recorded":
-			return basis.judged;
+			return recordedWords(basis.judged);
 	}
 }

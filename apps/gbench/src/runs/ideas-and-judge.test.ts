@@ -177,7 +177,7 @@ test("a refused keep stops blocking sends once the human overruled it, and reads
 		const shown = b.show();
 		expect(shown).not.toContain("waiting for the human");
 		expect(shown).toContain(
-			"v:a-2  keep: good  (compare:1 against the original, better)  by the agent  proposed",
+			"v:a-2  keep: good  (compare:1 against the original, improved)  by the agent  proposed",
 		);
 		expect(b.records.verdicts.of(1).map((each) => each.kind)).toEqual([
 			"keep",
@@ -336,7 +336,7 @@ test("an answered ask brings back the verdict before it; a decided idea stays de
 		expect(exitOf(b.gate("a-3", "y"))).toBe(EXIT.waitingOnHuman);
 		await b.experiment({ answer: "the auditor" });
 		expect(b.idea("x")).toMatchObject({ standing: "next", found: "8 of 10" });
-		expect(b.show()).toContain("v:a-2  go-on: 8 of 10");
+		expect(b.show()).toContain("v:a-2  continue: 8 of 10");
 		expect(b.show()).toContain("ask: which reader?  by the agent  answered");
 		expect(exitOf(b.gate("a-3", "y"))).toBe(EXIT.done);
 	}
@@ -428,7 +428,7 @@ test("ideas: one why is one idea, an import's own why and none are the variant's
 	expect(b.idea("x").status).toBe("agent reading");
 	await b.verdict(["v:b-2", "next", "8 of 10"]);
 	expect(b.show()).toContain("8 of 10");
-	expect(b.show()).toContain("\nideas: 4  $");
+	expect(b.show()).toContain("\nsent: 4 versions  $");
 });
 
 test("a peer is blind to the whole idea until it files on one of its cases, in text, JSON, brief and section", async () => {
@@ -578,7 +578,7 @@ test("an old experiment, filed before any of this, reads as it was filed: 26 rou
 	expect(b.idea("idea b")).toMatchObject({ standing: "next" });
 	expect(b.idea("idea c")).toMatchObject({ status: "no verdict yet" });
 	// what was decided before is said to have no other judge
-	expect(b.show()).toContain("no other judge on record");
+	expect(b.show()).toContain("no independent judge");
 	expect(b.show()).not.toContain("waiting for the human");
 });
 
@@ -625,12 +625,10 @@ test("an original whose verdict waits for the human comes first, before the idea
 	b.send("b-2", "x");
 	await b.verdict(["v:a", "keep", "as recorded"]);
 	const lines = b.show().split("\n");
-	const original = lines.findIndex((line) =>
-		line.startsWith("original context:"),
-	);
+	const original = lines.findIndex((line) => line.startsWith("original: sent"));
 	expect(original).toBeGreaterThan(0);
 	expect(original).toBeLessThan(
-		lines.findIndex((line) => line.startsWith("ideas: 1  $")),
+		lines.findIndex((line) => line.startsWith("sent: 1 version  $")),
 	);
 	expect(originalsOf(b.detail())[0]?.standing).toBe("the human's call");
 });
@@ -644,14 +642,12 @@ test("the one original line says its marks as an idea's counts are said, over ev
 		b
 			.show()
 			.split("\n")
-			.find((line) => line.startsWith("original context:"));
-	expect(original()).toBe(
-		"original context: sent on 2 recorded calls  $0.0040",
-	);
+			.find((line) => line.startsWith("original: sent"));
+	expect(original()).toBe("original: sent on 2 recorded calls  $0.0040");
 	await b.grade("v:a/t:1", "judge-a", { check: "dates" });
 	await b.grade("v:c/t:1", "judge-a", { check: "dates" });
 	await b.grade("v:a/t:2", "judge-b", { check: "dates" });
 	expect(original()).toBe(
-		"original context: sent on 2 recorded calls  $0.0040 · dates 2 pass / 2 graded (by judge-a); dates 1 pass / 1 graded (by judge-b)",
+		"original: sent on 2 recorded calls  $0.0040 · dates 2 pass / 2 graded (by judge-a); dates 1 pass / 1 graded (by judge-b)",
 	);
 });

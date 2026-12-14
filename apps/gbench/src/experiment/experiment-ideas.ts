@@ -4,6 +4,7 @@ import {
 	type ExperimentDetail,
 	type ExperimentIdea,
 	type IdeaCase,
+	type IdeaStanding,
 } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { firstOf, plural } from "../lib/plural";
@@ -14,6 +15,12 @@ const countsWordsOf = (rounds: Pick<IdeaCase, "rounds">): string[] =>
 	caseCountsOf(rounds).map((count) =>
 		roundGradeLine(count).replace("grades: ", ""),
 	);
+
+/** Where a version stands, where its stored word is not the one printed. */
+const STANDING: Partial<Record<IdeaStanding, string>> = {
+	next: "continue",
+	"to confirm": "keep, waits for the human's yes",
+};
 
 /** What their sends cost: with the original's, it is the experiment's spend. */
 const costOf = (ideas: ExperimentIdea[]): string =>
@@ -57,7 +64,7 @@ export function ideaLines(
 			at: idea.at,
 			waiting: awaitsHuman(idea),
 			lines: [
-				`  ${timeOf(idea.at)}  ${idea.standing ?? idea.status}  ${idea.why ?? `v:${idea.cases[0]?.variant}`}`,
+				`  ${timeOf(idea.at)}  ${(idea.standing && STANDING[idea.standing]) ?? idea.standing ?? idea.status}  ${idea.why ?? `v:${idea.cases[0]?.variant}`}`,
 				...(idea.found
 					? [
 							`      ${idea.found}${notes.length ? `  (${notes.join("; ")})` : ""}`,
@@ -94,7 +101,7 @@ export function ideaLines(
 	});
 	const originalLines = originals.length
 		? [
-				`original context: sent on ${plural(originals.length, "recorded call")}  ${costOf(originals)}${originalCounts.length ? ` · ${originalCounts.join("; ")}` : ""}`,
+				`original: sent on ${plural(originals.length, "recorded call")}  ${costOf(originals)}${originalCounts.length ? ` · ${originalCounts.join("; ")}` : ""}`,
 				...originals.map(
 					(original) =>
 						`  ${timeOf(original.at)}  v:${original.cases[0]?.variant}${original.standing && original.standing !== "baseline" ? `  ${original.standing}` : ""}${original.found ? `  "${original.found}"` : ""}`,
@@ -103,7 +110,7 @@ export function ideaLines(
 		: [];
 	const ideaBlock = ideas.length
 		? [
-				`ideas: ${ideas.length}  ${costOf(ideas)}`,
+				`sent: ${plural(ideas.length, "version")}  ${costOf(ideas)}`,
 				...newestFirst
 					.filter((entry) => entry.waiting)
 					.flatMap((entry) => entry.lines),

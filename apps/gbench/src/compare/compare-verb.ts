@@ -188,7 +188,7 @@ function askedOf(
 		refused(
 			context,
 			typed === ORIGINAL
-				? `the original was not sent under exp:${experiment.id} yet: once it is, its answers from before count too`
+				? `the original was not sent under exp:${experiment.id} yet: once it is, its samples from before count too`
 				: `${typed} is no version of exp:${experiment.id}: compare takes its number, v12, v:<variant>, or original`,
 			[
 				typed === ORIGINAL
@@ -280,7 +280,7 @@ function started(
 	if (look && drawn.pairs.every((pair) => spent.has(addressOf(pair.a))))
 		return refused(
 			context,
-			`most cases have one answer, and compare:${look.id}, a look, has read them: a verdict takes two new ones a case`,
+			`most cases have one sample, and compare:${look.id}, a pilot, has read them: a verdict takes two fresh ones a case`,
 			[
 				...Experiment.draws(context, [b, a]).map(
 					({ line }) => `${line} --missing`,
@@ -485,8 +485,8 @@ function whyNot(
 	if (drawn.pairs.length === 0)
 		return [
 			isFresh
-				? "no answer is left that no comparison of these two, and none a keep stands on, has read: draw them first"
-				: "no case has an answer of both: draw them first",
+				? "no fresh sample is left: a comparison of these two, or one a keep stands on, has read them all; draw them first"
+				: "no case has a sample of both: draw them first",
 			[b, a].map((version) => Experiment.draw(context, version).line),
 		];
 	if (drawn.untold.length)
@@ -541,13 +541,13 @@ function judgesAnswer(
 	return {
 		...comparisonAnswer(context, record),
 		text: [
-			`compare:${record.id}  ${isLook ? "a look, " : ""}${exit === EXIT.done ? "to judge" : "not judged yet"}; ${who}:`,
+			`compare:${record.id}  ${isLook ? "pilot, " : ""}${exit === EXIT.done ? "to judge" : "unjudged"}; ${who}:`,
 			...files.map(
 				(path) => `  Read ${path}, whole, and do exactly what it says.`,
 			),
 			"a judge that may not write answers with its lines: hand them over with --picks -",
 			isLook
-				? "the line below reads this look, once its judge is done"
+				? "the line below reads this pilot, once its judge is done"
 				: "the line below reads this same comparison, once its judges are done",
 		].join("\n"),
 		next: [lineOf(context, record)],

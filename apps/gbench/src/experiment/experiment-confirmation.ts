@@ -103,7 +103,7 @@ export function shortOfConfirming(
 	const rubric = olderRubricOf(experiment, record);
 	if (rubric && !anyRubric)
 		return `it was judged under rubric ${rubric}, and another holds now`;
-	if (setup.kind === "look") return "it is a look";
+	if (setup.kind === "look") return "it is a pilot";
 	if (setup.isVoid) return "too many sends failed or pairs have no pick";
 	// choosing the cases is choosing the answer: those the keep rests on, nearly all
 	const [kept] = keepsOn(context, experiment, a);
@@ -115,11 +115,11 @@ export function shortOfConfirming(
 		(each) => (read.get(each)?.length ?? 0) >= ANSWERS_LEAST,
 	).length;
 	if (whole < CASES_LEAST * asked.length)
-		return `on ${whole} of ${asked.length} cases that the keep rests on, with ${ANSWERS_LEAST} new answers of both`;
+		return `on ${whole} of ${asked.length} cases that the keep rests on, with ${ANSWERS_LEAST} fresh samples of both`;
 	const before = keptOnAll(context, experiment).filter((each) => each < id);
 	const spent = readIn(context, before);
 	return [...readIn(context, [id])].some((address) => spent.has(address))
-		? "it reads answers that a keep rests on"
+		? "it reads samples that a keep rests on"
 		: undefined;
 }
 

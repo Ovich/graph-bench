@@ -154,7 +154,7 @@ test("--again judges the same answers by the new rubric and sends nothing; what 
 	expect(bench.total()).toBe(sent);
 	expect(said.data).toMatchObject({ n: 2, rubric: 2, again: 1 });
 	expect(said.text).toContain(
-		"the answers of compare:1 by rubric 2: its grades are not set against these",
+		"the samples of compare:1 by rubric 2: its grades are not set against these",
 	);
 	const answersOf = (n: number) =>
 		bench.context.records.comparisons
@@ -197,16 +197,16 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 		["gbench compare v1 --again"],
 	]);
 	expect(refused.text).toContain(
-		"compare:1 against the original, better, under rubric 1, and another holds now",
+		"compare:1 against the original, improved, under rubric 1, and another holds now",
 	);
 	expect((await bench.decide(["v1", "go-on", "better"])).text).toContain(
-		"rests on compare:1 against the original, better, under rubric 1",
+		"rests on compare:1 against the original, improved, under rubric 1",
 	);
 	const theirs = await bench.decide(["v1", "keep", "better"], {
 		agreed: "keep it",
 	});
 	expect(theirs.text).toContain(
-		"rests on the human; beside it, compare:1 against the original, better, under rubric 1",
+		"rests on the human; beside it, compare:1 against the original, improved, under rubric 1",
 	);
 	// confirmed under rubric 2, then the rubric changes once more: the same new answers, judged again, nothing sent
 	for (const version of ["v1", "original"])

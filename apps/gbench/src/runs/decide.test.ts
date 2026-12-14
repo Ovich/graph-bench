@@ -67,7 +67,7 @@ test("a look is enough to go on or drop, never to keep; a full comparison is, wi
 	await send("shorter", "2");
 	await compared(bench, ["v:c0x-2"], { pairs: "1" });
 	const went = await bench.decide(["v1", "go-on", "promising"]);
-	expect(went.text).toContain("rests on a look, compare:1");
+	expect(went.text).toContain("rests on pilot compare:1");
 	const keep = await bench.decide(["v:c0x-2", "keep", "it is better"]);
 	expect(keep.exit).toBe(EXIT.refused);
 	expect(keep.next).toEqual(["gbench compare v1"]);
@@ -127,7 +127,7 @@ test("the human, a script's count, a peer, no answer at all: each what it allows
 		source: "words.ts@1",
 	});
 	expect((await bench.decide(["v:c0x-2", "keep", "x"])).text).toContain(
-		"rests on the script's count of length",
+		"rests on check length",
 	);
 	expect(
 		(await bench.decide(["v:c0x-2", "drop", "x"], { on: "check:dates" })).text,
@@ -151,7 +151,7 @@ test("the human, a script's count, a peer, no answer at all: each what it allows
 	const variant = `v:${[...(silent?.cases.values() ?? [])][0]?.name}`;
 	expect((await bench.decide([variant, "go-on", "x"])).exit).toBe(EXIT.refused);
 	expect((await bench.decide([variant, "drop", "it fails"])).text).toContain(
-		"rests on its failed sends",
+		"rests on its failed tries",
 	);
 });
 
@@ -196,7 +196,7 @@ test("after a keep: its answers again with the price, then how far from the orig
 	await send("shorter and kinder", "2");
 	const lucky = await compared(bench, ["v:c0x-3"], { pairs: "2" });
 	expect(lucky.text).toContain(
-		'the answers of v1 "shorter" are those that chose it (compare:1)',
+		'the samples of v1 "shorter" are those that chose it (compare:1)',
 	);
 	// drawn again, they are taken first, and the distance is measured on them
 	await bench.resend({ n: "2" }, ["v:c0x-2"]);

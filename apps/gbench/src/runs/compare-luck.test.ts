@@ -69,21 +69,23 @@ test("a keep on a comparison the version lost is the human's alone, and what it 
 	const refused = await keep(bench, "v1");
 	expect(refused.exit).toBe(EXIT.refused);
 	expect(refused.text).toContain(
-		"compare:1 against the original, worse: only the human",
+		"compare:1 against the original, regressed: only the human",
 	);
 	expect(refused.next).toEqual(["gbench show compare:1"]);
 	const theirs = await keep(bench, "v1", "I like it");
 	expect(theirs.exit).toBe(EXIT.done);
 	expect(theirs.text).toContain("rests on the human");
 	const drop = await bench.decide(["v1", "drop", "it lost"], { agreed: "go" });
-	expect(drop.text).toContain("rests on compare:1 against the original, worse");
+	expect(drop.text).toContain(
+		"rests on compare:1 against the original, regressed",
+	);
 });
 
 test("one answer a case is a look, whatever is asked, and its replies are never judged again for a verdict", async () => {
 	const { bench, send } = await made(7, { n: "1" });
 	await send("shorter", "1");
 	const look = await found(bench, ["v1"], holds("shorter"));
-	expect(look.text).toContain("a look, leans better");
+	expect(look.text).toContain("pilot, leans improved");
 	expect(look.next).toEqual([
 		"gbench resend --tag t --version original --n 3 --missing",
 		"gbench resend --tag t --version v1 --n 3 --missing",
@@ -93,7 +95,7 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 	]);
 	const again = await bench.compare(["v1"]);
 	expect(again.exit).toBe(EXIT.refused);
-	expect(again.text).toContain("compare:1, a look, has read them");
+	expect(again.text).toContain("compare:1, a pilot, has read them");
 	expect(again.next).toEqual(look.next.slice(0, 3));
 	for (const line of again.next.slice(0, 2))
 		await bench.resend({
@@ -102,7 +104,7 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 			...(line.includes("original") ? { version: "original" } : {}),
 		});
 	const full = await found(bench, ["v1"], holds("shorter"));
-	expect(full.text).toContain("against the baseline, the original: better");
+	expect(full.text).toContain("against the baseline, the original: improved");
 	expect(shared(readBy(bench, 1), readBy(bench, 2))).toEqual([]);
 });
 
@@ -129,11 +131,11 @@ test("a full comparison stands until --fresh, and the next says which came befor
 		],
 	});
 	expect(fresh.text).toContain(
-		"comparison 3 of these two: compare:1, not certain; compare:2, a look, leans neither way",
+		"comparison 3 of these two: compare:1, inconclusive; compare:2, pilot, leans even",
 	);
-	expect(fresh.text).toContain(": better, on 6 of 14 cases\n");
+	expect(fresh.text).toContain(": improved, on 6 of 14 cases\n");
 	const shown = await bench.show("exp:1");
-	expect(shown.text).toContain("better, on 6 of 14 cases  compare:3");
+	expect(shown.text).toContain("improved, on 6 of 14 cases  compare:3");
 });
 
 test("what a comparison found is kept as it ends, the same as a read works out", async () => {
@@ -198,7 +200,7 @@ test("a look is what go on rests on, before a script's count; the answer names t
 	await found(bench, ["v1"], holds("shorter"), { pairs: "1" });
 	const went = await bench.decide(["v1", "go-on", "promising"]);
 	expect(went.text).toMatch(
-		/^v1 "shorter" go-on: promising {2}.*rests on a look, compare:1 /,
+		/^v1 "shorter" continue: promising {2}.*rests on pilot compare:1 /,
 	);
 	// marks are read on demand, the versions stand first
 	const shown = (await bench.show("exp:1")).text;
@@ -242,7 +244,7 @@ test("while a keep waits for new answers, what is sent leads to them", async () 
 		fresh: true,
 	});
 	expect(again.text).toContain(
-		"comparison 2 of these two: compare:1 said v1 is better",
+		"comparison 2 of these two: compare:1, v1 improved",
 	);
 });
 
@@ -299,16 +301,16 @@ test("better on the whole says what did not get better; a look near even does no
 		);
 	}
 	const said = (await bench.compare(["v1"])).text.split("\n");
-	expect(said[0]).toContain("better");
-	expect(said).toContain("no certain difference on: answers them");
+	expect(said[0]).toContain("improved");
+	expect(said).toContain("inconclusive on: answers them");
 	// 7 picks of 12 for it
 	await send("kinder", "2");
 	const look = await bench.compare(["v2"], { pairs: "1" });
-	expect(look.text).toContain("reads this look, once its judge is done");
+	expect(look.text).toContain("reads this pilot, once its judge is done");
 	let at = 0;
 	judged(look, (one, two) => holds(at++ < 7 ? "kinder" : "original")(one, two));
 	const near = await bench.compare(["v2"], { pairs: "1" });
-	expect(near.text).toContain("a look, leans neither way: it leans from 60 %");
+	expect(near.text).toContain("pilot, leans even: under 60 % either way");
 	expect(near.data).toMatchObject({ numbers: { share: { value: 7 / 12 } } });
 });
 
@@ -342,7 +344,7 @@ test("an estimate is what such answers cost so far, the most it can cost beside 
 	await bench.experiment(50, "at-end", RUBRIC);
 	const { text } = await bench.resend({ tag: "t", n: "3", dry: true });
 	const [, about = 0, most = 0] =
-		/about \$([\d.]+) as the answers so far, \$([\d.]+) at most/.exec(text) ??
+		/about \$([\d.]+) as the samples so far, \$([\d.]+) at most/.exec(text) ??
 		[];
 	expect(Number(about)).toBeGreaterThan(0);
 	expect(Number(about)).toBeLessThan(Number(most) / 3);

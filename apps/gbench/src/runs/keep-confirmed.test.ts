@@ -84,7 +84,7 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 	]);
 	const lucky = await next("kinder", "v2");
 	expect(lucky.text).toContain(
-		'the answers of v1 "shorter" are those that chose it (compare:1)',
+		'the samples of v1 "shorter" are those that chose it (compare:1)',
 	);
 	expect(lucky.text).toContain("2 versions compared; about 1 in 40");
 	// another baseline does not lift it
@@ -119,7 +119,7 @@ test("less than most shared cases with two new pairs, answers a keep rests on, a
 	await drawAgain(bench, 1, "2");
 	const few = await found(bench, ["v1", "original"], even(), { fresh: true });
 	expect(few.text).toContain(
-		"it confirms nothing of the keep: on 1 of 21 cases that the keep rests on, with 2 new answers of both",
+		"it confirms nothing of the keep: on 1 of 21 cases that the keep rests on, with 2 fresh samples of both",
 	);
 	expect(few.next.at(-1)).toBe("gbench compare v1 original --fresh");
 	expect(stateOf(bench)).toMatchObject({ state: "waiting", by: [] });
@@ -130,7 +130,7 @@ test("less than most shared cases with two new pairs, answers a keep rests on, a
 		fresh: true,
 		pairs: "1",
 	});
-	expect(look.text).toContain("it confirms nothing of the keep: it is a look");
+	expect(look.text).toContain("it confirms nothing of the keep: it is a pilot");
 	await drawAgain(bench, 21, "2");
 	bench.reply(() => new Response("{}", { status: 400 }));
 	await bench.resend({ tag: "t", version: "original", n: "2" });
@@ -177,7 +177,7 @@ test("worse stands whatever is compared after it, until the human's word, howeve
 		await drawAgain(bench, 8);
 		await found(bench, ["v1", "original"], even(), { fresh: true });
 		expect(await shown(bench)).toContain(
-			"is kept, worse than the original on new answers (compare:2; compare:3 not certain): the human keeps it or goes back.",
+			"is kept, worse than the original on new answers (compare:2; compare:3 inconclusive): the human keeps it or goes back.",
 		);
 		const waits = () =>
 			Experiment.list(bench.context as never).experiments[0]?.waitsForHuman;
@@ -204,12 +204,12 @@ test("not settled lets the next keep go; asked again until better, the tries are
 	await drawAgain(bench, 8);
 	await found(bench, ["v1", "original"], even(), { fresh: true });
 	expect(await shown(bench)).toContain(
-		"is kept; on new answers, not certain (compare:2). It may still be slightly better.",
+		"is kept; the new answers cannot tell the two apart (compare:2). It may still be slightly better.",
 	);
 	await drawAgain(bench, 8);
 	await found(bench, ["v1", "original"], holds("shorter"), { fresh: true });
 	expect(await shown(bench)).toContain(
-		"better on new answers, but only the second time it was asked: weak (compare:3; compare:2 not certain).",
+		"better on new answers, but only the second time it was asked (compare:3; compare:2 inconclusive).",
 	);
 	await next("kinder", "v2");
 	expect(await isRefused(keep(bench, "v2"))).toBe(false);
@@ -243,7 +243,7 @@ test("a keep rests on the baseline alone, and says against whom; what the human 
 	await found(bench, ["v1", "v2"], holds("good"));
 	const lost = await keep(bench, "v1");
 	expect(lost.exit).toBe(EXIT.refused);
-	expect(lost.text).toContain("compare:1 against the original, worse");
+	expect(lost.text).toContain("compare:1 against the original, regressed");
 	await found(bench, ["v2"], holds("awful"), { pairs: "1" });
 	expect((await keep(bench, "v2")).text).toContain(
 		"it was compared, but not with the baseline, the original",
@@ -332,7 +332,7 @@ test("a version against itself never answers with another's files; another rule 
 	const flags = { replies: "two.jsonl" };
 	judged(await bench.compare(["v1"], flags, lines), holds("shorter"));
 	const other = await bench.compare(["v1"], flags, lines);
-	expect(other.text).toContain("a look, leans better");
+	expect(other.text).toContain("pilot, leans improved");
 	expect((await bench.compare(["v1"], flags, lines)).text).toBe(other.text);
 	expect((await bench.compare(["v1"])).data).toMatchObject({ n: 1 });
 });
@@ -353,10 +353,11 @@ test("another baseline does not hide a loss to the start: only the human keeps, 
 		["gbench show compare:1"],
 	]);
 	const theirs = await keep(bench, "v1", "I like it");
-	const beside = "the human; beside it, compare:1 against the original, worse";
+	const beside =
+		"the human; beside it, compare:1 against the original, regressed";
 	expect(theirs.text).toContain(`rests on ${beside}`);
 	expect(await shown(bench)).toContain(
-		"(the human; compare:1 against the original, worse)",
+		"(the human; compare:1 against the original, regressed)",
 	);
 });
 
@@ -371,10 +372,10 @@ test("an outage voids the comparison after it, not those that follow", async () 
 	reply((_lab, nth, system = "original") => answered(`${system} ${nth}`));
 	await drawAgain(bench, 8);
 	const first = await found(bench, ["v1"], holds("shorter"), { fresh: true });
-	expect(first.text).toContain("too many sends failed on one side");
+	expect(first.text).toContain("too many tries failed on one side");
 	await drawAgain(bench, 8);
 	const second = await found(bench, ["v1"], holds("shorter"), { fresh: true });
-	expect(second.text).toContain("the original: better");
+	expect(second.text).toContain("the original: improved");
 	expect(second.data).toMatchObject({ failed: { a: 0, b: 0 } });
 });
 
@@ -402,6 +403,6 @@ test("a decision filed before it said against whom is read from its comparison",
 		restsOn: { on: "comparison", n: 1, found: "better" } as never,
 	});
 	expect(await shown(bench)).toContain(
-		"older  (compare:1 against the original, better)",
+		"older  (compare:1 against the original, improved)",
 	);
 });

@@ -23,6 +23,7 @@ import {
 	evidenceFor,
 	luckWords,
 	restedOn,
+	saidKind,
 	versionsCompared,
 } from "./experiment-judged";
 import { experimentOfVariant, lateMark } from "./experiment-late";
@@ -89,7 +90,7 @@ export function verdictLine(
 		experiment && verdict.by === "agent" && verdict.kind !== "ask"
 			? `  (${basisWords(basisOf(context, experiment, verdict))})`
 			: "";
-	return `  ${typedKind(verdict.kind)}: ${verdict.what}${then}${rests}  by ${who}${waitingWords(context, verdict)}${verdict.agreedWords ? `  the human: "${verdict.agreedWords}"` : ""}`;
+	return `  ${saidKind(verdict.kind)}: ${verdict.what}${then}${rests}  by ${who}${waitingWords(context, verdict)}${verdict.agreedWords ? `  the human: "${verdict.agreedWords}"` : ""}`;
 }
 
 /** A peer's refiled verdict on a variant, under the same experiment, supersedes its earlier one in every view; the
@@ -210,8 +211,8 @@ export function filedVerdict(
 		typedVariant && /^v\d+$/.test(typedVariant) && open
 			? versionTyped(context, open, typedVariant)?.newest.name
 			: typedVariant?.replace(/^v:/, "");
-	const kind = KINDS.find(
-		(each) => each === typed || typedKind(each) === typed,
+	const kind = KINDS.find((each) =>
+		[each, typedKind(each), saidKind(each)].includes(typed ?? ""),
 	);
 	// exp-reading-2#1250: a peer files on the variant's own experiment, ended or not; the agent only on the open one
 	const experiment =
@@ -338,17 +339,17 @@ function filedAnswer(
 		: kind === "ask"
 			? "asked, waiting for the human: no send goes until they answer"
 			: !stops
-				? "recorded, to confirm: kept once the human says yes, the sends go on"
+				? "recorded: kept once the human says yes; the sends go on"
 				: kind === "keep"
 					? "recorded, waiting for the human: a keep holds only with their yes"
 					: "proposed, waiting for the human's decision";
 	const lines =
 		options.by === undefined
 			? [
-					`${version?.label ?? `v:${variant}`} ${typedKind(kind)}: ${what}  ${said}${covers}${rests}`,
+					`${version?.label ?? `v:${variant}`} ${saidKind(kind)}: ${what}  ${said}${covers}${rests}`,
 				]
 			: [
-					`${version?.label ?? `v:${variant}`} ${typedKind(kind)} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
+					`${version?.label ?? `v:${variant}`} ${saidKind(kind)} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
 					"the verdicts on it, now that you filed:",
 					...verdictLines(
 						context,

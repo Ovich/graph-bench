@@ -83,7 +83,7 @@ function waitingReason(
 	if (verdict.kind === "ask")
 		return `v:${verdict.variant} asks: ${verdict.what}`;
 	return together
-		? `the proposal to ${verdict.kind === "next" ? "go on from" : verdict.kind} v:${verdict.variant} waits for the human's decision`
+		? `the proposal to ${verdict.kind === "next" ? "continue with" : verdict.kind} v:${verdict.variant} waits for the human's decision`
 		: `a keep of v:${verdict.variant} waits for the human's yes`;
 }
 

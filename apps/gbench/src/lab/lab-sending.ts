@@ -203,7 +203,7 @@ export const unknownCosts = (
 export const spentText = (dollars: number, unknown: number): string =>
 	unknown === 0
 		? moneyText(dollars)
-		: `${dollars ? `${moneyText(dollars)} and ` : ""}an unknown sum (${plural(unknown, "answer")} of a model without a price)`;
+		: `${dollars ? `${moneyText(dollars)} and ` : ""}an unknown sum (${plural(unknown, "sample")} of a model without a price)`;
 
 /** The model of a body no price is known for. */
 const unpricedIn = (

@@ -97,7 +97,7 @@ for (const example of servedExamples) {
 			}
 			const compared = await session.gbench("compare", variant);
 			expect(compared.code).toBe(0);
-			expect(compared.out).toContain(": not certain");
+			expect(compared.out).toContain(": inconclusive");
 			const n = /compare:(\d+)/.exec(compared.out)?.[1];
 			expect((await session.gbench("show", `compare:${n}/1`)).out).toContain(
 				"1 says it in fewer words",

@@ -380,7 +380,7 @@ test("labs of its own for each version: show lists each first request sent with 
 	const { text } = await bench.show("exp:1");
 	const sums = [
 		...text.matchAll(
-			/^(?:ideas: 2|original context: .*calls?) {2}\$([\d.]+)/gm,
+			/^(?:sent: 2 versions|original: .*calls?) {2}\$([\d.]+)/gm,
 		),
 	].map(([, dollars]) => Number(dollars));
 	expect(sums).toHaveLength(2);
