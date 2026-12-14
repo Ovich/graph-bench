@@ -923,6 +923,54 @@
 	background: var(--card);
 	box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
 }
+.cp-sheet.wide {
+	width: min(620px, 100cqw - 74px);
+}
+.cp-sheet nav {
+	display: flex;
+	gap: 6px;
+	margin: 4px 0 8px;
+}
+.cp-sheet p {
+	margin: 6px 0;
+	color: var(--mute);
+}
+.cp-sheet q {
+	color: var(--ink);
+}
+.cp-asks {
+	width: 100%;
+	border-collapse: collapse;
+}
+.cp-asks th,
+.cp-asks td {
+	padding: 6px 14px 6px 0;
+	border-bottom: 1px solid var(--line);
+	font-weight: 400;
+	text-align: left;
+	vertical-align: top;
+}
+.cp-asks thead th,
+.cp-asks .the-same td {
+	color: var(--mute);
+}
+.cp-asks th small {
+	display: block;
+}
+.cp-sheet.wide tbody th {
+	width: 130px;
+}
+.cp-sheet.wide tbody td {
+	width: 220px;
+}
+.cp-asks .reworded td:nth-child(2),
+.cp-asks .dropped td:nth-child(2) {
+	color: var(--err);
+}
+.cp-asks .reworded td:nth-child(3),
+.cp-asks .added td:nth-child(3) {
+	color: var(--ok);
+}
 .cp-sheet .cp-scale {
 	padding-top: 8px;
 	border-top: 1px solid var(--line);

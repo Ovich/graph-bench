@@ -45,7 +45,6 @@ export function StepsGraph(props: {
 		)
 		.reverse();
 	if (steps.length === 0) return null;
-	const rubric = held.rubrics.at(-1);
 	const lit = steps.find((each) => each.n === pointing.at);
 	const kept = new Set(
 		held.decisions
@@ -72,7 +71,7 @@ export function StepsGraph(props: {
 						<i>better or worse than the version named below, in grade points</i>
 					)}
 				</p>
-				{rubric && <RubricButton rubric={rubric} />}
+				<RubricButton held={held} />
 			</div>
 			<Legend steps={steps} kept={kept.size > 0} />
 			<div className="cp-field" style={{ height: HEIGHT }}>

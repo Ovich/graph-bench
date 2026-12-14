@@ -351,3 +351,61 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 		0,
 	);
 });
+
+test("a rubric changed by the human, then a change the agent proposes: old beside new, whose it was, and why", async ({
+	page,
+}) => {
+	const rubricOf = (name: string, asks: string) => {
+		const file = join(scratch, `${name}.json`);
+		writeFileSync(
+			file,
+			JSON.stringify([
+				{ name: "dates kept", asks: "dates kept?" },
+				{ name, asks },
+			]),
+		);
+		return file;
+	};
+	gbench(
+		"experiment",
+		"--rubric",
+		rubricOf("can be followed", "with luggage too?"),
+		"--agreed",
+		"nobody travels without a suitcase",
+	);
+	gbench(
+		"experiment",
+		"--rubric",
+		rubricOf("no hard climb", "is every climb said?"),
+		"--why",
+		"two plans in ten lead up the hill",
+	);
+	await openAt(page, "exp:2");
+	await page.getByTestId("rubric-button").click();
+	const sheet = page.getByTestId("rubric-sheet");
+	// it opens on the one in force, not on the one that waits
+	await expect(sheet.getByTestId("rubric-change")).toContainText(
+		"changed by human: nobody travels without a suitcase",
+	);
+	const reworded = sheet.getByRole("row").filter({ hasText: "reworded" });
+	await expect(reworded).toContainText("can be followed?");
+	await expect(reworded).toContainText("with luggage too?");
+	await sheet.getByRole("button", { name: "proposed" }).click();
+	await expect(sheet.getByTestId("rubric-change")).toContainText(
+		"proposed by agent: two plans in ten lead up the hill",
+	);
+	await expect(sheet).toContainText("Until then rubric 2 holds.");
+	await expect(
+		sheet.getByRole("row").filter({ hasText: "added" }),
+	).toContainText("is every climb said?");
+	await expect(
+		sheet.getByRole("row").filter({ hasText: "dropped" }),
+	).toContainText("with luggage too?");
+	// beside an opened comparison it is no wider than its list
+	await page.keyboard.press("Escape");
+	await rowOf(page, 4).click({ position: { x: 300, y: 8 } });
+	await page.getByTestId("rubric-button").click();
+	const list = await page.locator(".cp").boundingBox();
+	const box = await sheet.boundingBox();
+	expect(box?.x ?? 0).toBeGreaterThanOrEqual(list?.x ?? 0);
+});
