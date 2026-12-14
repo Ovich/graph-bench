@@ -6,6 +6,7 @@ import {
 	type ExperimentIdea,
 	type ExperimentRound,
 	figuresOfTries,
+	ideaKeyOf,
 	ideasOf,
 	type LabDetail,
 	type LabTry,
@@ -40,7 +41,7 @@ export interface CallLane {
 }
 
 export interface IdeaRow {
-	/** Its first variant: what the page's address names. */
+	/** The version it is: the same however often and on whatever call it is sent. */
 	key: string;
 	/** The agent's reason; with none, the first line its edit added or removed. */
 	title: string;
@@ -238,7 +239,7 @@ const newestFirst = (a: CallLane, b: CallLane): number =>
 export const newestRoundOf = (
 	row: IdeaRow,
 ): { variant: string; round: number } => ({
-	variant: row.lanes[0]?.variant ?? row.key,
+	variant: row.lanes[0]?.variant ?? "",
 	round: Math.max(1, ...(row.lanes[0]?.own ?? []).map((round) => round.round)),
 });
 
@@ -321,7 +322,12 @@ export function experimentRowsOf(
 	const ideas = ideasOf(experiment)
 		.map((idea) =>
 			rowOf(
-				idea.cases[0]?.variant ?? "",
+				// the version itself: its newest call is another at each act of a batch
+				ideaKeyOf({
+					variant: idea.cases[0]?.variant ?? "",
+					why: idea.why,
+					edit: idea.cases[0]?.rounds[0]?.edit,
+				}),
 				idea.cases
 					.map((each) => laneOf(each.lab, each.variant, each.rounds))
 					.sort(newestFirst),
@@ -335,7 +341,7 @@ export function experimentRowsOf(
 	);
 	const original = sentAsIs.length
 		? rowOf(
-				sentAsIs[0]?.lab ?? "",
+				"original",
 				sentAsIs
 					.map((call) =>
 						laneOf(call.lab, call.lab, originalRounds.get(call.lab) ?? []),

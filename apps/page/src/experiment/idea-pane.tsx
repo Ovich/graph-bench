@@ -92,14 +92,17 @@ export function IdeaPane(props: {
 	// the records say by themselves that each call got the same edit: one is then read for all
 	const edits = new Set(row.lanes.map((lane) => lane.own[0]?.edit));
 	const oneEdit = edits.size === 1 && !edits.has(undefined);
-	const read = useChanges(
-		idea ? (oneEdit ? row.lanes.slice(0, 1) : row.lanes) : [],
-	);
-	const changes = row.lanes.map((lane) => read.get(lane.variant));
+	// the same one while the pane is open: in a batch another call is the newest at each act, and each would be read
+	const [openedOn] = useState(row.lanes[0]?.variant);
+	const told =
+		row.lanes.find((lane) => lane.variant === openedOn) ?? row.lanes[0];
+	const read = useChanges(idea && told ? (oneEdit ? [told] : row.lanes) : []);
+	const change = told && read.get(told.variant);
 	const alike =
-		changes[0] !== undefined &&
-		(oneEdit || changes.every((change) => change?.key === changes[0]?.key));
-	const one = alike ? changes[0] : undefined;
+		change !== undefined &&
+		(oneEdit ||
+			row.lanes.every((lane) => read.get(lane.variant)?.key === change.key));
+	const one = alike ? change : undefined;
 	return (
 		<div
 			className="ideapane"

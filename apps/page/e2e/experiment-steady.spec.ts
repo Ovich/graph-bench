@@ -167,6 +167,22 @@ test("labs imported and sent for the open experiment never move what the human r
 		]);
 		expect(seen).toHaveLength(1);
 
+		// the version that is read is sent again on each of its calls, each in turn its newest: the pane stays the one it
+		// was, its call open, and what was changed is not read again
+		const contexts: string[] = [];
+		page.on("request", (request) => {
+			if (request.url().includes("/context")) contexts.push(request.url());
+		});
+		await ok("resend", "--tag", "cases", "--n", "1");
+		await expect(page.getByTestId("experiments-screen")).toContainText(
+			`${cases.length * 5 + IMPORTS}`,
+		);
+		await expect(
+			page.getByTestId("opened-idea").locator(".callsec.open .cs-name"),
+		).toContainText("kyoto");
+		// the open call's own is, for that call was sent
+		expect(contexts.filter((url) => !url.includes("kyoto"))).toEqual([]);
+
 		// the human elsewhere: the page stays there as the agent works, and its line leads to the agent
 		await page.evaluate(() => {
 			location.hash = encodeURIComponent('{"address":{"lab":"rome"}}');

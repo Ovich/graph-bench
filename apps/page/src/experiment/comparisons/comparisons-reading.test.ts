@@ -58,7 +58,7 @@ const decision = (more: Partial<VersionDecision>): VersionDecision => ({
 	variant: "shorter",
 	kind: "go on",
 	words: "why",
-	basis: { on: "comparison", n: 1, found: "not certain" },
+	basis: { on: "comparison", n: 1, against: "original", found: "not certain" },
 	at: "2026-12-14T12:00:00.000Z",
 	...more,
 });
@@ -119,7 +119,12 @@ test("a keep on a comparison that was not certain is said so; one that still wai
 
 test("who judged a version: its judges, a judge at work, nobody yet; before the rule, only what is on record", () => {
 	const judged = version("shorter", {
-		judged: { on: "comparison", n: 1, found: "not certain" },
+		judged: {
+			on: "comparison",
+			n: 1,
+			against: "original",
+			found: "not certain",
+		},
 	});
 	const all = held({ comparisons: [comparison(1)] });
 	expect(judgedByOf(all, judged)).toBe("3 judges, blind");
