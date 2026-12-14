@@ -15,11 +15,9 @@ import {
 	roundGradeCounts,
 	type TryRecord,
 } from "../records";
-import type { ExperimentContext, HeldRound } from "./experiment-rounds";
+import type { HeldRound, RecordsContext } from "./experiment-rounds";
 
 /** What the counted marks are read from: the records alone. */
-type RecordsContext = Pick<ExperimentContext, "records">;
-
 /** A variant's grades the experiment counts, or every variant's; every one, with no experiment. */
 export function countedGradesOf(
 	context: RecordsContext,

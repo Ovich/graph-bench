@@ -255,6 +255,21 @@ test("each reply: its number in the version by order of sending, when, and wheth
 		.filter(({ variant }) => variant === "c0x-2")
 		.flatMap(({ tries }) => tries);
 	expect(tried?.readBy).toEqual([1, 2]);
+	// one number for an answer, in its lab and under a pair
+	const replies = again.pairs.flatMap(({ a, b }) => [a, b]);
+	const numbered = new Map(
+		(
+			await Promise.all(
+				[...new Set(again.pairs.map((pair) => pair.case))].map(lab),
+			)
+		).flatMap(({ rounds }) =>
+			rounds.flatMap(({ tries }) =>
+				tries.map(({ address, call }) => [address, call]),
+			),
+		),
+	);
+	for (const { address, call } of replies)
+		expect(numbered.get(address)).toBe(call);
 });
 
 test("a keep may rest on their picks, when they chose it; the CLI says them beside the share, and a call by its number", async () => {

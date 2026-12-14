@@ -25,6 +25,9 @@ export interface ExperimentContext {
 	clock: () => Date;
 }
 
+/** What a read of versions and rounds needs: no time. */
+export type RecordsContext = Pick<ExperimentContext, "records">;
+
 /** A round as the records hold it. */
 export interface HeldRound extends RoundFact, IdeaRound {
 	lab: string;
@@ -44,7 +47,7 @@ export interface HeldRound extends RoundFact, IdeaRound {
 
 /** What makes a variant a baseline or a case of an idea (ideas-and-judge#1265): a lab's first variant, sent as recorded. */
 export function ideaFactsOf(
-	context: ExperimentContext,
+	context: RecordsContext,
 	name: string,
 ): Pick<IdeaRound, "variant" | "why" | "baseline" | "edit"> & { lab: string } {
 	const variant = context.records.variants.get(name);
@@ -72,7 +75,7 @@ export function ideaFactsOf(
  * changes one. Every send's gate asks for them.
  */
 export const roundsOf = (
-	context: ExperimentContext,
+	context: RecordsContext,
 	id: number,
 ): readonly HeldRound[] =>
 	context.records.broughtForward<readonly HeldRound[]>(
@@ -101,7 +104,7 @@ const roundKeyOf = (round: { variant: string; round: number }): string =>
 	`${round.variant}\u0000${round.round}`;
 
 function readRoundsOf(
-	context: ExperimentContext,
+	context: RecordsContext,
 	id: number,
 	variants?: ReadonlySet<string>,
 ): HeldRound[] {

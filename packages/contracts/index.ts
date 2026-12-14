@@ -1097,6 +1097,8 @@ export interface LabTry {
 	cost: number | null;
 	error?: string;
 	grades?: TryGrade[];
+	/** Its number within its version, the one a pair calls it by; absent for an ask and outside an experiment. */
+	call?: number;
 	/** The comparisons that read its reply, `compare:<n>`, oldest first. */
 	readBy?: number[];
 }
