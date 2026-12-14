@@ -20,6 +20,8 @@ export interface HeldVersion {
 	name: string;
 	/** Its newest request, by case. */
 	cases: ReadonlyMap<string, VariantRecord>;
+	/** The case each of its labs is. */
+	caseOfLab: ReadonlyMap<string, string>;
 	/** Every request it was sent as, oldest first. */
 	variants: readonly VariantRecord[];
 	newest: VariantRecord;
@@ -137,6 +139,7 @@ function readVersionsOf(
 					key,
 					name,
 					cases,
+					caseOfLab: new Map(held.map((each) => [each.variant.lab, each.of])),
 					variants,
 					apart: variants.flatMap(({ lab }) => apart.get(lab) ?? []),
 					newest,

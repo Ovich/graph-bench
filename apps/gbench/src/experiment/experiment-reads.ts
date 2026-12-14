@@ -618,7 +618,16 @@ function callsOf(
 			]);
 		},
 	);
-	return [...calls.values()];
+	// said anew at each read: a lab's case can change without a send
+	const cases = new Map(
+		[...versionsOf(context, experiment).values()].flatMap(({ caseOfLab }) => [
+			...caseOfLab,
+		]),
+	);
+	return [...calls.values()].map((call) => {
+		const of = cases.get(call.lab);
+		return of && of !== call.lab ? { ...call, case: of } : call;
+	});
 }
 
 function callsOfRounds(
