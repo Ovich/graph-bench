@@ -280,8 +280,8 @@ export interface ExperimentVersion {
 }
 
 /**
- * The human's own judgment of a comparison, beside the judges' and in none of their numbers. While it goes on, from their
- * first pick to their end, no answer to the page has the comparison's `numbers`, its pairs, its words in Activity or a
+ * The human's own judgment of a comparison, beside the judges' and in none of their numbers. While it goes on, from the
+ * draw to their end, no answer to the page has the comparison's `numbers`, its pairs, its words in Activity or a
  * decision on it.
  */
 export interface HumanJudging {
@@ -424,9 +424,22 @@ export interface BlindJudging {
  */
 export type BlindAct =
 	| { act: "start"; opened: number[] }
-	| { act: "pick"; id: string; better: "1" | "2" | "tie"; why?: string }
+	| {
+			act: "pick";
+			id: string;
+			better: "1" | "2" | "tie";
+			why?: string;
+			/** The pick the page showed until now, absent for none: another tab may have changed it. */
+			was?: "1" | "2" | "tie";
+	  }
 	| { act: "finish" }
 	| { act: "giveUp" };
+
+/** 409. `now`: the pair was picked meanwhile, and this is how it stands. */
+export interface BlindRefusal {
+	refused: string;
+	now?: BlindJudging;
+}
 
 /** `GET /api/comparisons/:n`; `pairs` and `facts` are empty while judges are out, for a pair names its sides. */
 export interface ComparisonDetail extends Comparison {

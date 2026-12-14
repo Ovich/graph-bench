@@ -5,6 +5,7 @@ import type {
 	ActivityRow,
 	BlindAct,
 	BlindJudging,
+	BlindRefusal,
 	HumanJudging,
 	Side,
 } from "@graph-bench/contracts";
@@ -82,7 +83,7 @@ export function blindActed(
 	context: ExperimentContext,
 	n: number,
 	act: BlindAct,
-): BlindJudging | { left: number } | { refused: string } {
+): BlindJudging | { left: number } | BlindRefusal {
 	const { comparisons } = context.records;
 	const record = comparisons.get(n);
 	if (!record?.ended || record.setup.kind === "same")
@@ -90,14 +91,19 @@ export function blindActed(
 	const { human, ...setup } = record.setup;
 	if (human?.finishedAt) return { refused: "they have finished: it stands" };
 	const kept = (now?: HumanPicks) => {
+		const humanSaw = [
+			...(setup.humanSaw ?? []),
+			...(human?.pairs ?? []).map((pair) => pair.n),
+		];
 		comparisons.pick(n, [], {
-			setup: { ...setup, ...(now ? { human: now } : {}) },
+			setup: { ...setup, ...(now ? { human: now } : { humanSaw }) },
 		});
 		return { left: now ? leftIn(now) : 0 };
 	};
 	if (act.act === "start") {
 		// taken up again: the same pairs, their picks kept
-		const now = human ?? drawn(comparisons.pairsOf(n), act.opened ?? []);
+		const seen = [...(act.opened ?? []), ...(setup.humanSaw ?? [])];
+		const now = human ?? drawn(comparisons.pairsOf(n), seen);
 		if (now.pairs.length === 0)
 			return { refused: "no pair is left that they have not seen" };
 		if (!human) kept(now);
@@ -109,12 +115,15 @@ export function blindActed(
 		return leftIn(human)
 			? { refused: `${leftIn(human)} are left to pick` }
 			: kept({ ...human, finishedAt: context.clock().toISOString() });
-	const { id, better, why } = act;
-	if (
-		!["1", "2", "tie"].includes(better) ||
-		!human.pairs.some((pair) => pair.id === id)
-	)
+	const { id, better, why, was } = act;
+	const asked = human.pairs.find((pair) => pair.id === id);
+	if (!["1", "2", "tie"].includes(better) || !asked)
 		return { refused: "a pick is 1, 2 or tie, on a pair they were shown" };
+	if (asked.better !== was)
+		return {
+			refused: "this pair was picked meanwhile, in another tab",
+			now: blindJudging(context, n) as BlindJudging,
+		};
 	return kept({
 		pairs: human.pairs.map((pair) => {
 			if (pair.id !== id) return pair;
