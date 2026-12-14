@@ -6,7 +6,6 @@ import {
 	type ExperimentComparisons,
 	GRADE_SCALE,
 	type PairResult,
-	type Side,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
 import { countOf, percentOf } from "../../lib/amount-words";
@@ -19,6 +18,7 @@ import {
 	VerdictWord,
 } from "./comparison-words";
 import { nameOf, rowsOf, useComparisonDetail } from "./comparisons-reading";
+import { Block, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { PairsPage } from "./pairs-page";
 
 export function ComparisonPane(props: {
@@ -74,29 +74,6 @@ export const ComparisonTitle = (props: {
 			: nameOf(props.held, props.comparison.b)}
 	</span>
 );
-
-/** A few lines, and a press that gives the rest. */
-export function Block(props: {
-	className: string;
-	lines: ReactNode;
-	children: ReactNode;
-}) {
-	const [open, setOpen] = useState(false);
-	return (
-		<div className={`cp-block ${props.className}`}>
-			<button
-				type="button"
-				className="cp-lines"
-				aria-expanded={open}
-				onClick={() => setOpen(!open)}
-			>
-				{props.lines}
-				<i aria-hidden="true">{open ? "▾" : "▸"}</i>
-			</button>
-			{open && <div className="cp-whole">{props.children}</div>}
-		</div>
-	);
-}
 
 const ofAll = ({ count, of }: { count: number; of: number }) =>
 	percentOf(count / of);
@@ -255,9 +232,6 @@ function Itself(props: { comparison: Comparison }) {
 
 // ── its pairs ────────────────────────────────────────────────────────────
 
-/** In the order they come first: what the new version lost is what there is to learn. */
-export const RESULTS: PairResult[] = ["lost", "won", "tied", "no pick"];
-
 function Pairs(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
@@ -338,41 +312,6 @@ function Pairs(props: {
 	);
 }
 
-/** Which side the judge preferred. */
-export const winnerOf = (pair: ComparedPair): Side | undefined =>
-	pair.result === "won" ? "a" : pair.result === "lost" ? "b" : undefined;
-
-/** A version's name over its reply, and which of the two is the new one. */
-export const SideName = (props: {
-	held: ExperimentComparisons;
-	comparison: Comparison;
-	side: Side;
-}) => (
-	<span>
-		{nameOf(props.held, props.comparison[props.side])}
-		{props.side === "a" && <small className="cp-new">new</small>}
-	</span>
-);
-
-/** Each criterion's two grades on one pair. */
-export function PairGrades(props: { pair: ComparedPair }) {
-	const { a, b } = props.pair;
-	if (!a.grades || !b.grades) return null;
-	return (
-		<table className="cp-grades">
-			<tbody>
-				{Object.entries(a.grades).map(([name, grade]) => (
-					<tr key={name}>
-						<th>{name}</th>
-						<td>{grade}</td>
-						<td>{b.grades?.[name]}</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
-	);
-}
-
 function PairSection(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
@@ -381,8 +320,7 @@ function PairSection(props: {
 	onToggle: () => void;
 	onNext?: () => void;
 }) {
-	const { held, comparison, pair, open } = props;
-	const winner = winnerOf(pair);
+	const { pair, open } = props;
 	return (
 		<section
 			className={open ? "cp-pair open" : "cp-pair"}
@@ -416,32 +354,8 @@ function PairSection(props: {
 			</div>
 			{open && (
 				<>
-					<Block
-						className="one"
-						lines={
-							<span className="cp-line">
-								{pair.why ? <q>{pair.why}</q> : "no reason given"}
-							</span>
-						}
-					>
-						<PairGrades pair={pair} />
-						<p>
-							the judge was shown “{nameOf(held, comparison[pair.first])}”
-							first; {pair.a.words} words against {pair.b.words}
-						</p>
-					</Block>
-					<div className="cp-two">
-						{(["a", "b"] as const).map((side) => (
-							<section key={side} className={winner === side ? "is-won" : ""}>
-								<h5>
-									<SideName held={held} comparison={comparison} side={side} />
-									{winner === side && <em>won</em>}
-									<b>{pair[side].grade}</b>
-								</h5>
-								<div>{pair[side].text}</div>
-							</section>
-						))}
-					</div>
+					<PairJudgment {...props} />
+					<PairReplies {...props} />
 				</>
 			)}
 		</section>

@@ -1,0 +1,119 @@
+// One judged pair as it is read, in the pane and over the whole window alike: why one was preferred, and the two replies
+// beside each other, the one that won marked.
+import type {
+	ComparedPair,
+	Comparison,
+	ExperimentComparisons,
+	PairResult,
+} from "@graph-bench/contracts";
+import { type ReactNode, useState } from "react";
+import { nameOf } from "./comparisons-reading";
+
+/** In the order they come first: what the new version lost is what there is to learn. */
+export const RESULTS: PairResult[] = ["lost", "won", "tied", "no pick"];
+
+/** A few lines, and a press that gives the rest. */
+export function Block(props: {
+	className: string;
+	lines: ReactNode;
+	children: ReactNode;
+}) {
+	const [open, setOpen] = useState(false);
+	return (
+		<div className={`cp-block ${props.className}`}>
+			<button
+				type="button"
+				className="cp-lines"
+				aria-expanded={open}
+				onClick={() => setOpen(!open)}
+			>
+				{props.lines}
+				<i aria-hidden="true">{open ? "▾" : "▸"}</i>
+			</button>
+			{open && <div className="cp-whole">{props.children}</div>}
+		</div>
+	);
+}
+
+/** Each criterion's two grades on one pair. */
+export function PairGrades(props: { pair: ComparedPair }) {
+	const { a, b } = props.pair;
+	if (!a.grades || !b.grades) return null;
+	return (
+		<table className="cp-grades">
+			<tbody>
+				{Object.entries(a.grades).map(([name, grade]) => (
+					<tr key={name}>
+						<th>{name}</th>
+						<td>{grade}</td>
+						<td>{b.grades?.[name]}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	);
+}
+
+/** The judge's sentence; pressed, the grades by criterion and what the judge was shown. */
+export function PairJudgment(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+	pair: ComparedPair;
+}) {
+	const { pair } = props;
+	const undecided = pair.result === "tied" || pair.result === "no pick";
+	return (
+		<Block
+			className="one"
+			lines={
+				<span className="cp-line">
+					{undecided && (
+						<b>{pair.result === "tied" ? "no difference" : "no pick"}</b>
+					)}
+					{pair.why && <q>{pair.why}</q>}
+				</span>
+			}
+		>
+			<PairGrades pair={pair} />
+			<p>
+				the judge was shown “{nameOf(props.held, props.comparison[pair.first])}”
+				first; {pair.a.words} words against {pair.b.words}
+			</p>
+		</Block>
+	);
+}
+
+export function PairReplies(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+	pair: ComparedPair;
+}) {
+	const { pair } = props;
+	return (
+		<div className="cp-two">
+			{(["a", "b"] as const).map((side) => {
+				const won = pair.result === (side === "a" ? "won" : "lost");
+				const { text, raw, grade } = pair[side];
+				return (
+					<section key={side} className={won ? "is-won" : ""}>
+						<h5>
+							<span>
+								{nameOf(props.held, props.comparison[side])}
+								{side === "a" && <small className="cp-new">new</small>}
+							</span>
+							{won && <em>won</em>}
+							<b>{grade}</b>
+						</h5>
+						<div>{text}</div>
+						{raw !== undefined && (
+							<details>
+								<summary>as the API gave it</summary>
+								<pre>{raw}</pre>
+							</details>
+						)}
+					</section>
+				);
+			})}
+		</div>
+	);
+}

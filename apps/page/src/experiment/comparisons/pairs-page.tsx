@@ -10,15 +10,9 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import { percentOf } from "../../lib/amount-words";
 import { isTextField } from "../../lib/text-field";
-import {
-	Block,
-	PairGrades,
-	RESULTS,
-	SideName,
-	winnerOf,
-} from "./comparison-pane";
 import { VerdictWord } from "./comparison-words";
 import { nameOf } from "./comparisons-reading";
+import { PairJudgment, PairReplies, RESULTS } from "./pair";
 
 export function PairsPage(props: {
 	held: ExperimentComparisons;
@@ -174,7 +168,6 @@ function PairRead(props: {
 	const messages = facts?.messages ?? [];
 	// the last words and the turn before them are read at once; what came earlier is the case's facts
 	const earlier = messages.slice(0, -2);
-	const winner = winnerOf(pair);
 	return (
 		<main>
 			<small>{pair.case}</small>
@@ -196,41 +189,8 @@ function PairRead(props: {
 					</details>
 				)}
 			</div>
-			<div className="two">
-				{(["a", "b"] as const).map((side) => (
-					<section key={side} className={winner === side ? "is-won" : ""}>
-						<h3>
-							<SideName {...props} side={side} />
-							{winner === side && <em>won</em>}
-							<b>{pair[side].grade}</b>
-						</h3>
-						<div className="text">{pair[side].text}</div>
-						{pair[side].raw !== undefined && (
-							<details>
-								<summary>as the API gave it</summary>
-								<pre>{pair[side].raw}</pre>
-							</details>
-						)}
-					</section>
-				))}
-			</div>
-			<Block
-				className="why"
-				lines={
-					<span className="cp-line">
-						<b>
-							{winner
-								? nameOf(props.held, props.comparison[winner])
-								: pair.result === "tied"
-									? "no difference"
-									: "no pick"}
-						</b>
-						{pair.why && <q>{pair.why}</q>}
-					</span>
-				}
-			>
-				<PairGrades pair={pair} />
-			</Block>
+			<PairJudgment {...props} />
+			<PairReplies {...props} />
 		</main>
 	);
 }
