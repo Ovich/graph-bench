@@ -26,6 +26,7 @@ import { NotRecordingBanner } from "../recording";
 import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
+import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { GraphScreen } from "./graph-screen";
 import {
 	type HistoryPlace,
@@ -50,7 +51,7 @@ import "./app-shell.css";
 /** The page's frame: the rail (project, recording, experiments, graphs), one header line (graph, run, tools, the run's facts), the tool, the foot (Activity, the address). */
 export function AppShell() {
 	const liveSeq = useLiveSeq();
-	const { lastState, disconnected } = useBenchConnection(liveSeq);
+	const { lastState, disconnected, silentMs } = useBenchConnection(liveSeq);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
 	const landingGraph = landingGraphOf(lastState?.servers ?? []);
@@ -226,6 +227,12 @@ export function AppShell() {
 				{/* a lab's sends are kept, recording or not */}
 				{lastState && !lastState.recording.on && !labPlace && (
 					<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
+				)}
+				{!disconnected && silentMs >= SILENCE_SAID_AFTER_MS && (
+					<div className="banner" role="status" data-testid="silent-banner">
+						No answer from the bench for {Math.floor(silentMs / 60_000)} min:
+						what you see is the last state it gave.
+					</div>
 				)}
 				{disconnected && (
 					<div
