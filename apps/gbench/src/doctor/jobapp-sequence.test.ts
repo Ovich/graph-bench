@@ -1,6 +1,6 @@
 // field-019#D20: JOBAPP's sequence, as the field met it: a gone-only [::1] row beside `application` attached on
 // 127.0.0.1; doctor, its `next:` line, doctor again. Nothing is rewritten into a URL it does not own.
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +27,21 @@ const stub = Bun.serve({
 		return new Response("no", { status: 404 });
 	},
 });
-afterAll(() => stub.stop(true));
+// doctor keeps npm's latest version in the bench home: a scratch one, never the person's
+const saved = {
+	GBENCH_HOME: process.env.GBENCH_HOME,
+	GBENCH_NO_HUB: process.env.GBENCH_NO_HUB,
+};
+beforeAll(() => {
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-jobapp-home-"));
+	process.env.GBENCH_NO_HUB = "1";
+});
+afterAll(() => {
+	stub.stop(true);
+	for (const [name, value] of Object.entries(saved))
+		if (value === undefined) delete process.env[name];
+		else process.env[name] = value;
+});
 
 function jobappRecords() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-jobapp-"));
