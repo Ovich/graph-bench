@@ -393,7 +393,10 @@ test("--answers gives a reply that is only a tool call as the blind read does, n
 		answers: true,
 	})) as unknown as { text: string; data: { sides: { tries: unknown[] }[] } };
 	expect(shown.data.sides[0]?.tries).toMatchObject([
-		{ text: `[tool_use ${JSON.stringify(call)}]`, parsed: null },
+		{
+			text: `[tool_use {"type":"tool_use","name":"book","input":{"day":3}}]`,
+			parsed: null,
+		},
 	]);
 	expect(shown.text).toContain('"name":"book"');
 	expect(shown.text).not.toMatch(/^\s*null$/m);

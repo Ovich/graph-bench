@@ -146,6 +146,74 @@ test("a blind read: as many of each version, mixed, the lowest ids kept, and not
 	expect(read.next).toEqual([]);
 });
 
+test("--answers and --blind show the whole answer: the text, then each tool call's name and input, in the reply's order", async () => {
+	const b = bench();
+	const add = await twoVersions(b);
+	b.records.variants.add({
+		name: "tools",
+		lab: "old",
+		snapshot: "u",
+		changes: [],
+	});
+	add("tools", 4, 1);
+	const text = (words: string) => ({ type: "text", text: words });
+	const call = (name: string) => ({
+		type: "tool_use",
+		id: `toolu_${name}`,
+		name,
+		input: { to: name },
+	});
+	const replies: [object[], string][] = [
+		[[text("only words"), text("two blocks")], "only words\ntwo blocks"],
+		[
+			[call("write")],
+			'[tool_use {"type":"tool_use","name":"write","input":{"to":"write"}}]',
+		],
+		[
+			[text("First."), call("write"), text("Then."), call("read")],
+			'First.\n[tool_use {"type":"tool_use","name":"write","input":{"to":"write"}}]\nThen.\n[tool_use {"type":"tool_use","name":"read","input":{"to":"read"}}]',
+		],
+		[
+			[text('{"a":1}'), call("write")],
+			'{\n  "a": 1\n}\n[tool_use {"type":"tool_use","name":"write","input":{"to":"write"}}]',
+		],
+	];
+	for (const [i, [content]] of replies.entries())
+		b.records.tries.update(
+			{ variant: "tools", round: 1, n: i + 1 },
+			{
+				status: "answered",
+				response: {
+					model: "claude-haiku-5-5",
+					stop_reason: "tool_use",
+					content: [{ type: "thinking", thinking: "cand" }, ...content],
+				},
+			},
+		);
+	const wanted = replies.map(([, whole]) => whole);
+	const answers = await b.run(showVerb as never, ["v:tools"], {
+		answers: true,
+	});
+	const { sides } = answers.data as {
+		sides: { tries: { text: string }[] }[];
+	};
+	expect(sides[0]?.tries.map((each) => each.text)).toEqual(wanted);
+	const read = await b.run(showVerb as never, ["v:tools"], { blind: true });
+	const shown = (read.data as { replies: { text: string }[] }).replies;
+	expect(shown.map((each) => each.text).sort()).toEqual([...wanted].sort());
+	for (const out of [answers, read])
+		expect(out.text).toContain('[tool_use {"type":"tool_use","name":"read"');
+	for (const secret of [...SECRETS, "toolu_", "stop_reason", "thinking"])
+		expect(JSON.stringify(read)).not.toContain(secret);
+	// --group reads the text, a tool call only where there is no text
+	const grouped = await b.run(showVerb as never, ["v:tools"], {
+		answers: true,
+		group: "write",
+	});
+	expect(grouped.text).toContain("write ×1  t:2");
+	expect(grouped.text).toContain("(none) ×3");
+});
+
 test("a blind read is refused with one version, an unanswered one, none in an experiment, or another lens", async () => {
 	const b = bench();
 	const add = await twoVersions(b);

@@ -30,8 +30,30 @@ export function tryOfNeutralId(
 	return "missing";
 }
 
-/** The answer alone, its text pretty when it is JSON: never the response, which carries the model and the usage. */
+type ReplyBlock = { type?: string; name?: unknown; input?: unknown };
+
+/**
+ * The answer alone, its text pretty when it is JSON, then each tool call's name and input, in the reply's order: never
+ * the response, which carries the model and the usage, nor a call's id or the thinking.
+ */
 export function replyTextOf(held: TryRecord): string {
+	const content = (held.response as { content?: ReplyBlock[] } | null)?.content;
+	if (
+		Array.isArray(content) &&
+		content.some((block) => block.type === "tool_use")
+	)
+		return content
+			.map((block) =>
+				block.type === "tool_use"
+					? answerText({
+							content: [
+								{ type: block.type, name: block.name, input: block.input },
+							],
+						})
+					: replyTextOf({ ...held, response: { content: [block] } }),
+			)
+			.filter(Boolean)
+			.join("\n");
 	const text = structuredOf(
 		replyValueAt(
 			{ response: held.response, usage: held.usage },

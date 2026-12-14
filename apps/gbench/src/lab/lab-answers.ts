@@ -37,6 +37,8 @@ export function answersOf(
 	grouped?: { value: string; count: number; tries: number[] }[];
 } {
 	const wholes: string[] = [];
+	// what --group matches: the text alone, or the whole of an answer with none
+	const groupable: string[] = [];
 	const held = context.records.tries.ofVariant(variant);
 	const record = context.records.variants.get(variant);
 	const input = record
@@ -76,6 +78,13 @@ export function answersOf(
 					? `failed: ${each.error ?? each.status}`
 					: replyTextOf(each);
 			wholes.push(whole);
+			groupable.push(
+				typeof value === "string"
+					? value
+					: value == null
+						? whole
+						: JSON.stringify(value, null, 2),
+			);
 			const cut = whole.lastIndexOf("\n", maxChars);
 			const text =
 				whole.length <= maxChars
@@ -116,7 +125,7 @@ export function answersOf(
 					grouped: groupedBy(
 						tries.map((each, i) => ({
 							n: each.n,
-							whole: wholes[i] ?? "",
+							whole: groupable[i] ?? "",
 							failed: each.failed,
 						})),
 						group,
