@@ -24,7 +24,8 @@ export function drawOf(
 		? tagged.held.map((lab) => ({ lab, name: requestOf(version, lab) }))
 		: requests.slice(0, 1);
 	const isCurrent = sent.every(
-		({ lab, name }) => variants.ofLab(lab).at(-1)?.name === name,
+		({ lab, name }) =>
+			name !== undefined && variants.ofLab(lab).at(-1)?.name === name,
 	);
 	const names = sent.flatMap(({ name }) => name ?? []);
 	const costs = names
