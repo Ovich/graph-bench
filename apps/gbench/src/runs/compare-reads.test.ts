@@ -59,8 +59,12 @@ test("the experiment's one read: versions, the reference, comparisons with their
 		basis: { on: "comparison", n: 2 },
 		comparison: 2,
 	});
+	const waits = () =>
+		Experiment.detail(bench.context as never, "exp:1")?.waitsForYou;
+	expect(waits()).toBe(true);
 	await bench.decide(["v:c0x-2", "keep"], { agreed: "yes, keep it" });
 	next();
+	expect(waits()).toBeUndefined();
 	// each of these changes what the read answers
 	expect(new Set(stamps).size).toBe(stamps.length);
 	const all = read(bench);

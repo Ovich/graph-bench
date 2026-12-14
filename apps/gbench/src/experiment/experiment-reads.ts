@@ -11,7 +11,13 @@ import type {
 	RoundDotKind,
 	VerbAnswer,
 } from "@graph-bench/contracts";
-import { EXIT, ideasOf, originalsOf } from "@graph-bench/contracts";
+import {
+	EXIT,
+	ideaKeyOf,
+	ideasOf,
+	originalsOf,
+	waitingOf,
+} from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerText } from "../lib/reply-paths";
@@ -416,6 +422,7 @@ function summaryOf(
 			.map((verdict) => verdict.variant),
 	);
 	const shown = shownStateOf(context, experiment);
+	const ideas = heldIdeasOf(context, experiment);
 	return {
 		id: experimentAddress(experiment.id),
 		question: experiment.question,
@@ -427,6 +434,9 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
+		...(ideas.groups.some((group) => waitingOf(group, ideas.facts))
+			? { waitsForYou: true }
+			: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],
 	};
 }
@@ -691,8 +701,12 @@ function stampOf(
 		filed.length,
 		filed.filter((each) => each.state === "held").length,
 		events,
-		// a variant sent for the first time may be a new version
-		new Set(roundsOf(context, id).map((round) => round.variant)).size,
+		// new words are a new version; another case of one is not worth a read in the middle of a batch
+		new Set(
+			roundsOf(context, id).map((round) =>
+				round.baseline ? round.why : ideaKeyOf(round),
+			),
+		).size,
 	];
 	return { comparisonsAt: parts.join(".") };
 }

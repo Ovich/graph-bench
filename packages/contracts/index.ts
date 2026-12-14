@@ -1417,6 +1417,8 @@ export interface ExperimentSummary {
 	ended?: string;
 	roundCount: number;
 	keptCount: number;
+	/** A keep to confirm or a question waits for the person, whether sends stop for it (`state` "with you") or go on. */
+	waitsForYou?: true;
 	/** The labs its rounds were sent on: where the page finds the experiment a `v:<variant>` was sent in. */
 	labs: string[];
 }

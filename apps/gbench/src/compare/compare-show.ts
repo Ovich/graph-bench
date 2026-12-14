@@ -82,7 +82,7 @@ function pairLines(detail: ComparisonDetail, pair: ComparedPair): string[] {
 }
 
 /** The versions judged or decided on, a line each, the reference first; none while there is nothing to say. */
-export function versionLines(
+function versionLines(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): string[] {
