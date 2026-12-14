@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useWidth } from "../lib/clock";
 import { distinctTitles } from "../lib/distinct-titles";
+import { sideOf } from "../lib/side-by-side";
 import { type CallLane, lostOf, medianOf, tokensOutOf } from "./idea-rows";
 
 /** A list of calls comes this many at a time. */
@@ -239,7 +240,7 @@ function useSteady(
 		const { row, top } = held.current ?? {};
 		if (!row?.isConnected || top === undefined) return;
 		const moved = row.getBoundingClientRect().top - top;
-		const scroller = row.closest(".split-side");
+		const scroller = sideOf(row);
 		if (scroller && Math.abs(moved) > 0.5) scroller.scrollTop += moved;
 	});
 	return held.current?.row.dataset.variant;
@@ -249,7 +250,7 @@ function useSteady(
 function rowRead(
 	table: HTMLElement | null,
 ): { row: HTMLElement; top: number } | undefined {
-	const scroller = table?.closest(".split-side");
+	const scroller = sideOf(table);
 	if (!table || !scroller) return undefined;
 	const view = scroller.getBoundingClientRect();
 	const edge =

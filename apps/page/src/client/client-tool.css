@@ -16,6 +16,18 @@
 		display: none;
 	}
 }
+/* beside a wide pane the time since the one before goes: the times are beside each other */
+@container list (max-width: 520px) {
+	.client-list .dt-head,
+	.client-list .dt-row {
+		grid-template-columns: 26px 52px minmax(110px, 1fr) 44px 72px;
+		column-gap: 10px;
+	}
+	.client-list .dt-head > :nth-child(6),
+	.client-list .dt-row > :nth-child(6) {
+		display: none;
+	}
+}
 .client-list .what small {
 	margin-left: 10px;
 	color: var(--faint);

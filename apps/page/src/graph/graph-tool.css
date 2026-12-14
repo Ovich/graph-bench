@@ -352,12 +352,6 @@
 		border-top: 0;
 	}
 }
-@container splitbox (max-width: 1000px) {
-	/* what is opened is a short list: the drawing and the lanes keep the larger part */
-	.graph-tool .split.open {
-		grid-template-rows: minmax(0, 62fr) minmax(0, 38fr);
-	}
-}
 .graph-canvas .node:not(.term) {
 	cursor: pointer;
 }

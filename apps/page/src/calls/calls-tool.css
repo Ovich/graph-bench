@@ -35,6 +35,14 @@
 		column-gap: 10px;
 	}
 }
+@container list (max-width: 520px) {
+	.calls-list .dt-head,
+	.calls-list .dt-row,
+	.calls-list.with-model .dt-head,
+	.calls-list.with-model .dt-row {
+		grid-template-columns: 34px var(--name) minmax(80px, 1fr) 48px 58px;
+	}
+}
 .calls-list .dt-row > * {
 	min-width: 0;
 }

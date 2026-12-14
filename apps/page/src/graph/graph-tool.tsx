@@ -206,6 +206,7 @@ export function GraphTool(props: {
 			onOpen={(node) => open(node === undefined ? {} : { node })}
 			pane={{
 				label: "the node opened",
+				short: true,
 				title: (node) => (
 					<>
 						<span>{node.split(":").join(" › ")}</span>
