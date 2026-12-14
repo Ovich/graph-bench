@@ -1425,8 +1425,8 @@ export interface ExperimentSummary {
 	ended?: string;
 	roundCount: number;
 	keptCount: number;
-	/** What needs the human now, the question first when both do, a kept version that new answers found worse among the decisions; whether sends stop for it (`state` "waiting for the human") or go on. */
-	waitsForHuman?: "question" | "decision";
+	/** What needs the human now: a question first, then a judging of theirs not finished, then a decision, a kept version that new answers found worse among the decisions; whether sends stop for it (`state` "waiting for the human") or go on. */
+	waitsForHuman?: "question" | "judging" | "decision";
 	/** The labs its rounds were sent on: where the page finds the experiment a `v:<variant>` was sent in. */
 	labs: string[];
 }

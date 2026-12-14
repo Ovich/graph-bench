@@ -58,6 +58,7 @@ export interface HumanPicks {
 		why?: string;
 	}[];
 	finishedAt?: string;
+	unseen?: number;
 }
 
 /** The side they picked, of a pair whose first reply was `first`. */

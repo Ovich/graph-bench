@@ -417,6 +417,8 @@ export interface BlindReply {
 export interface BlindJudging {
 	pairs: BlindPair[];
 	left: number;
+	/** Pairs they had not seen, only when that is why fewer are asked than usual. */
+	unseen?: number;
 }
 
 /**

@@ -437,6 +437,12 @@ function summaryOf(
 	const waits = ideas.groups.flatMap(
 		(group) => waitingOf(group, ideas.facts)?.verdict.kind ?? [],
 	);
+	const now = context.records.comparisons.judgedNow();
+	const isJudging =
+		now.length > 0 &&
+		context.records.comparisons
+			.of(experiment.id)
+			.some((each) => now.includes(each.id));
 	const spentHere = context.records.experiments.spendOf(experiment.id);
 	return {
 		id: experimentAddress(experiment.id),
@@ -450,10 +456,14 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
-		...(waits.length ||
-		(isKeepInDoubt(context, experiment) &&
-			!context.records.comparisons.judgedNow().length)
-			? { waitsForHuman: waits.includes("ask") ? "question" : "decision" }
+		...(waits.length || isJudging || isKeepInDoubt(context, experiment)
+			? {
+					waitsForHuman: waits.includes("ask")
+						? "question"
+						: isJudging
+							? "judging"
+							: "decision",
+				}
 			: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],
 	};

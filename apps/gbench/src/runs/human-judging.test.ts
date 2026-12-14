@@ -114,6 +114,7 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 	expect((await pick(second?.id, "tie")).told).toEqual({ left: 10 });
 	expect((await pick("no-such")).status).toBe(409);
 	expect((await act({ act: "finish" })).status).toBe(409);
+	expect(told).not.toHaveProperty("unseen");
 	// taken up again
 	const again = (await act<BlindJudging>({ act: "start", opened: [] })).told;
 	expect(again.pairs.map(({ id }) => id)).toEqual(
@@ -179,10 +180,24 @@ test("from the draw to the end no route says what the judges found; giving up sh
 			expect(seen.has(n)).toBe(false);
 			seen.add(n);
 		}
+		expect((await experiments()).experiments[0]?.waitsForHuman).toBe("judging");
 		// without a single pick too
 		await act({ act: "giveUp" });
 		expect(await found()).toMatch(SAYS);
 	}
+});
+
+test("fewer pairs than usual because they saw the others: it says how many they have not seen", async () => {
+	const { act, records } = await made();
+	const all = records.comparisons.pairsOf(1).map((pair) => pair.n);
+	const left = all.slice(0, 2);
+	const opened = all.filter((n) => !left.includes(n));
+	const { told } = await act<BlindJudging>({ act: "start", opened });
+	expect(told.unseen).toBe(2);
+	// after a reload too
+	expect(
+		(await act<BlindJudging>({ act: "start", opened: [] })).told.unseen,
+	).toBe(2);
 });
 
 test("finished, their picks stand beside the judges' and in none of their numbers", async () => {

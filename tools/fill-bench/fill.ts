@@ -219,6 +219,11 @@ function answered(
 			cost: 0.0004,
 		});
 	}
+	const lab = records.labs.get(records.variants.get(variant)?.lab ?? "");
+	if (lab)
+		records.labs.update(lab.name, {
+			spent: lab.spent + 0.0004 * replies.length,
+		});
 	for (let at = 0; at < failed; at++)
 		records.tries.add({
 			...sent,
