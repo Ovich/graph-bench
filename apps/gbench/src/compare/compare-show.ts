@@ -2,12 +2,12 @@
 import {
 	type ComparedPair,
 	type ComparisonDetail,
+	confirmationWords,
 	EXIT,
 	type ExperimentVersion,
 	type Side,
 	signedGrade,
 	type VerbAnswer,
-	type VersionDecision,
 } from "@graph-bench/contracts";
 import { basisWords, type ExperimentContext } from "../experiment";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -90,18 +90,6 @@ function pairLines(
 	];
 }
 
-/** What new answers made of a keep that holds. */
-function confirmedWords({ confirmed }: VersionDecision): string {
-	if (!confirmed) return "";
-	if (confirmed === "waiting") return ", not confirmed on new answers yet";
-	const { n, found } = confirmed;
-	return found === "better"
-		? `, confirmed on new answers (compare:${n})`
-		: found === "worse"
-			? `, worse than the original on new answers (compare:${n}): the human keeps it or goes back`
-			: `; new answers did not confirm it (compare:${n}, ${found})`;
-}
-
 /** The versions judged or decided on, a line each, the reference first; none while there is nothing to say. */
 function versionLines(
 	context: ExperimentContext,
@@ -128,7 +116,7 @@ function versionLines(
 					: ""
 				: foundOf(version.comparison),
 			decision
-				? `${decision.kind}${decision.waits ? ", to confirm" : ""}${confirmedWords(decision)}: ${decision.words} (${basisWords(decision.basis)})`
+				? `${decision.kind}${decision.waits ? ", to confirm" : ""}${decision.confirmation ? `, ${confirmationWords(decision.confirmation)}` : ""}: ${decision.words} (${basisWords(decision.basis)})`
 				: version.comparison
 					? `compare:${version.comparison}`
 					: "",

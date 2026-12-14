@@ -28,6 +28,7 @@ import {
 	roundGradeLine,
 	type VerdictRecord,
 } from "../records";
+import { isKeepInDoubt } from "./experiment-confirmation";
 import { ideaLines } from "./experiment-ideas";
 import { experimentOfVariant, lateMark } from "./experiment-late";
 import { mandateLines } from "./experiment-mandate";
@@ -43,7 +44,6 @@ const childLines = (children: string[]): string[] =>
 		? [`child: ${children.map((name) => `v:${name}`).join(", ")}`]
 		: [];
 
-import { confirmationOf, lastKept } from "./experiment-reference";
 import { repliesBeside } from "./experiment-replies";
 import {
 	type ExperimentContext,
@@ -427,10 +427,6 @@ function summaryOf(
 	const waits = ideas.groups.flatMap(
 		(group) => waitingOf(group, ideas.facts)?.verdict.kind ?? [],
 	);
-	const last = lastKept(context, experiment);
-	const doubted =
-		!experiment.ended && last && confirmationOf(context, experiment, last.key);
-	const isDoubted = typeof doubted === "object" && doubted.found === "worse";
 	const spentHere = context.records.experiments.spendOf(experiment.id);
 	return {
 		id: experimentAddress(experiment.id),
@@ -444,7 +440,7 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
-		...(waits.length || isDoubted
+		...(waits.length || isKeepInDoubt(context, experiment)
 			? { waitsForHuman: waits.includes("ask") ? "question" : "decision" }
 			: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],

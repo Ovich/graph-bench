@@ -358,7 +358,7 @@ const verbTable: VerbEntry[] = [
 			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
 			"  --pairs <1-10>   pairs of answers a case, default 3; 1 is a look: one judge, enough for go-on or drop, never better or worse; so is any where most cases have one answer",
 			"  --fresh   another comparison of the two, on answers that none of theirs and no keep has read: draw them first; a kept version against the original so is what confirms the keep",
-			'  --replies <file>   each reply as its reader sees it, one line each: {"reply":"v:<variant>/t:<n>","text":"…"}; by one rule for both versions, the file\'s name is the rule\'s',
+			'  --replies <file>   each reply as its reader sees it, one line each: {"reply":"v:<variant>/t:<n>","text":"…"}; by one rule for both versions, the file\'s name is the rule\'s; the same answers by another rule are a look',
 			"  --sources <folder>   <case>.txt, the facts a judge needs and the requests do not share",
 			"  --out <folder>   where the judges' files go, default the bench's own folder for judges",
 			"  --picks <file|->   the lines of judges that could not write their own",

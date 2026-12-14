@@ -177,7 +177,7 @@ test("a refused keep stops blocking sends once the human overruled it, and reads
 		const shown = b.show();
 		expect(shown).not.toContain("waiting for the human");
 		expect(shown).toContain(
-			"v:a-2  keep: good  (compare:1, better)  by the agent  proposed",
+			"v:a-2  keep: good  (compare:1 against the original, better)  by the agent  proposed",
 		);
 		expect(b.records.verdicts.of(1).map((each) => each.kind)).toEqual([
 			"keep",

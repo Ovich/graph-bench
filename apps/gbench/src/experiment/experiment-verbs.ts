@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+	confirmationWords,
 	EXIT,
 	type ExitCode,
 	type VerbAnswer,
@@ -17,6 +18,7 @@ import type {
 	VerdictRecord,
 } from "../records";
 import { ASK_HINT, BUDGET_SUGGESTED, HELP_LINE, WAIT_LINE } from "./consts";
+import { confirmationOf } from "./experiment-confirmation";
 import { endRosterLines } from "./experiment-late";
 import { mandateLines, mandateOf } from "./experiment-mandate";
 import {
@@ -32,7 +34,7 @@ import {
 	stateWords,
 } from "./experiment-state";
 import { settleHints } from "./experiment-stops";
-import { versionTyped } from "./experiment-versions";
+import { versionsOf, versionTyped } from "./experiment-versions";
 
 /** What a verb of the experiment is handed: the records and the project's name. */
 export type ExperimentVerbContext = ExperimentContext & {
@@ -510,6 +512,10 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 				...(unconfirmed.length
 					? [`keeps the human did not confirm: ${unconfirmed.join(", ")}`]
 					: []),
+				...[...versionsOf(context, experiment).values()].flatMap((version) => {
+					const said = confirmationOf(context, experiment, version.key);
+					return said ? [`  ${version.label}: ${confirmationWords(said)}`] : [];
+				}),
 				...roster.lines,
 				words.length ? "the human's words:" : "the human's words: none",
 				...words,

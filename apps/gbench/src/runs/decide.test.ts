@@ -83,8 +83,17 @@ test("a look is enough to go on or drop, never to keep; a full comparison is, wi
 		by: "keep",
 	});
 	expect(bases(bench)).toEqual([
-		["next", { on: "comparison", n: 1, look: true, found: "leans better" }],
-		["keep", { on: "comparison", n: 2, found: "better" }],
+		[
+			"next",
+			{
+				on: "comparison",
+				n: 1,
+				look: true,
+				against: "original",
+				found: "leans better",
+			},
+		],
+		["keep", { on: "comparison", n: 2, against: "original", found: "better" }],
 	]);
 });
 
@@ -232,7 +241,7 @@ test("--against names the reference, original goes back, a drop of a kept versio
 	await bench.decide(["v:c0x-2", "keep"], { agreed: "yes" });
 	expect(referenceIn(bench).by).toBe("keep");
 	await Bun.sleep(5);
-	await bench.decide(["v:c0x-2", "drop", "it was luck"]);
+	await bench.decide(["v:c0x-2", "drop", "it was luck"], { agreed: "drop" });
 	expect(referenceIn(bench)).toMatchObject({
 		version: "original",
 		by: "against",
