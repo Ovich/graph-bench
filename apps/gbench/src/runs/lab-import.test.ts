@@ -166,10 +166,75 @@ test("a lab keeps its file's name, hyphens too; another file that would fall on 
 			])
 		).text,
 	).toContain("2 files: 2 labs with a next request");
+	expect((await imported(bench, [fileOf("new_york")])).text).toContain(
+		"requests/new_york.json would be the lab new_york, which is new york.json",
+	);
 	const other = await imported(bench, [fileOf("new+york")]);
 	expect(other.text).toContain(
 		"requests/new+york.json would be the lab new_york, which is new york.json",
 	);
+});
+
+test("--from a version equal to the files: nothing new comes in, and the labs stay on what they held", async () => {
+	const { bench, cases, send } = await comparedBench(3, { n: "1" });
+	benches.push(bench);
+	await send("shorter", "1");
+	const files = cases.map((name) => fileOf(name));
+	const answer = await imported(bench, files, { from: "original", tag: "t" });
+	expect(answer.text).toContain("3 files: 3 unchanged");
+	await bench.resend({ tag: "t", n: "1" });
+	expect([bench.answeredOf("c1x"), bench.answeredOf("c1x-2")]).toEqual([1, 2]);
+	// and the lab's files are v1's: what it sends is no third request
+	await bench.resend({ n: "1" }, ["c1x"]);
+	expect(bench.context.records.variants.ofLab("c1x")).toHaveLength(2);
+});
+
+test("an older request brought in again is said, with the why it has, not the one given", async () => {
+	const { bench, cases, send } = await comparedBench(3, { n: "1" });
+	benches.push(bench);
+	await send("shorter", "1");
+	await send("kinder", "1");
+	const answer = await imported(
+		bench,
+		cases.map((name) => fileOf(name, "shorter")),
+		{ why: "another word for it", tag: "t" },
+	);
+	expect(answer.text).toContain('3 labs hold v1 "shorter" again');
+	expect(answer.text).toContain("it keeps its own why");
+	expect(bench.context.records.variants.get("c1x-2")?.why).toBe("shorter");
+});
+
+test("after a failed write the same line finishes the version, its why with it; what was made new is named", async () => {
+	const { bench, cases, send } = await comparedBench(2, { n: "1" });
+	benches.push(bench);
+	await send("shorter", "1");
+	const { variants } = bench.context.records;
+	const add = variants.add;
+	variants.add = (variant) => {
+		if (variant.lab === "c1x") throw new Error("disk full");
+		add(variant);
+	};
+	const files = [
+		fileOf("brandnew"),
+		...cases.map((name) => fileOf(name, "kinder")),
+	];
+	const failed = await imported(bench, files, { why: "kinder", tag: "t" });
+	variants.add = add;
+	expect(failed.exit).toBe(EXIT.refused);
+	expect(failed.text).toContain("made before it: brandnew");
+	const again = await imported(bench, files, { why: "kinder", tag: "t" });
+	expect(again.text).toContain(
+		"3 files: 2 labs with a next request: kinder, 1 unchanged",
+	);
+	expect(
+		cases.map((name) => [
+			variants.ofLab(name).length,
+			variants.ofLab(name).at(-1)?.why,
+		]),
+	).toEqual([
+		[3, "kinder"],
+		[3, "kinder"],
+	]);
 });
 
 test("a write that fails half way: every lab holds again what it held", async () => {
