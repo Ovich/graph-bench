@@ -940,3 +940,6 @@
 		white-space: normal;
 	}
 }
+.moment.row {
+	display: grid;
+}

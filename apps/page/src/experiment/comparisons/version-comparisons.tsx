@@ -1,7 +1,7 @@
 // A version's comparisons, in its pane: what was decided on it, what it was compared with, and what was compared with it.
 import type { Comparison, ExperimentComparisons } from "@graph-bench/contracts";
 import { countOf } from "../../lib/amount-words";
-import { Moment } from "../idea-parts";
+import { Moment, RowMoment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Decided, Found } from "./comparison-words";
 import {
@@ -36,7 +36,7 @@ export function VersionComparisons(props: {
 							key={each.n}
 							onClick={() => props.onOpen(each.n)}
 						>
-							<Moment at={each.at} what="compared" />
+							<RowMoment at={each.at} what="compared" />
 							<span>{nameOf(held, each[other])}</span>
 							<Found comparison={each} />
 						</button>

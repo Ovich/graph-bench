@@ -3,7 +3,7 @@
 import type { ExperimentComparisons } from "@graph-bench/contracts";
 import { countOf, dollarsOf } from "../../lib/amount-words";
 import { ToolRow } from "../../lib/tool-page";
-import { Moment } from "../idea-parts";
+import { RowMoment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Decided, Found } from "./comparison-words";
 import {
@@ -51,7 +51,10 @@ export function ComparisonsList(props: {
 							attributes={{ "data-open-key": row.key }}
 							onOpen={() => props.onOpen(row)}
 						>
-							<Moment at={row.at} what={comparison ? "compared" : "decided"} />
+							<RowMoment
+								at={row.at}
+								what={comparison ? "compared" : "decided"}
+							/>
 							<span className="cp-names">
 								<b>{nameOf(held, comparison?.a ?? decision?.version ?? "")}</b>
 								{comparison && (

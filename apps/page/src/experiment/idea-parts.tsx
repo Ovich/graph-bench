@@ -13,6 +13,21 @@ export const Moment = (props: { at: string; what: string }) => (
 	</time>
 );
 
+/** The same at the head of a row: another day stands over its time. */
+export function RowMoment(props: { at: string; what: string }) {
+	const { day, time } = momentOf(props.at);
+	return (
+		<time
+			className="moment row"
+			dateTime={props.at}
+			title={`${props.what} ${wholeMomentOf(props.at)}`}
+		>
+			{day && <span>{day}</span>}
+			<span>{time}</span>
+		</time>
+	);
+}
+
 const SENDING = "sending…";
 /** What a list says of when a row was sent. */
 export interface LastSent {
