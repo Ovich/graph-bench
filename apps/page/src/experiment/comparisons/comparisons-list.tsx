@@ -12,7 +12,6 @@ import {
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
-import { Explained } from "../../lib/explained";
 import type { IdeaRow } from "../idea-rows";
 import { isBeingJudgedByHuman, leftToJudge } from "./blind-judging";
 import { Earlier } from "./comparison-words";
@@ -27,6 +26,7 @@ import {
 	progressOf,
 	versionOfRow,
 } from "./comparisons-reading";
+import { RubricLine, rubricsOver, type Unfolded } from "./rubric-line";
 import { type Pointing, pointed } from "./steps-graph";
 import { DayLine, RowTime, TipRow } from "./tip-row";
 import { numberOf, VersionNumber } from "./version-name";
@@ -38,24 +38,36 @@ export function ComparisonsList(props: {
 	opened?: string;
 	pointing: Pointing;
 	onOpen: (row: ComparisonRow) => void;
-	onRubric: (n: number) => void;
+	/** Which rubrics are unfolded. */
+	unfolded: Unfolded;
+	onUnfold: (unfolded: Unfolded) => void;
 }) {
 	const { held, rows, pointing } = props;
-	if (rows.length === 0) return <p className="cp-none">None yet.</p>;
+	const over = rubricsOver(held, rows);
+	const line = (rubric: Rubric | Omit<Rubric, "n">) => {
+		const key = "n" in rubric ? rubric.n : "proposed";
+		const isOpen = props.unfolded[key] ?? false;
+		return (
+			<RubricLine
+				key={key}
+				held={held}
+				rubric={rubric}
+				isOpen={isOpen}
+				onToggle={() => props.onUnfold({ ...props.unfolded, [key]: !isOpen })}
+			/>
+		);
+	};
 	return (
 		<div className="cp-list comparisons" data-testid="comparisons">
+			{held.rubricProposed && line(held.rubricProposed)}
+			{rows.length === 0 && <p className="cp-none">None yet.</p>}
 			{rows.map((row, index) => {
 				const { comparison, decision } = row;
 				const graphed = comparison?.numbers && comparison.kind !== "same";
 				return (
 					<Fragment key={row.key}>
 						<DayLine at={row.at} above={rows[index - 1]?.at} />
-						<RubricLine
-							held={held}
-							rows={rows}
-							index={index}
-							onRubric={props.onRubric}
-						/>
+						{over[index]?.map(line)}
 						<TipRow
 							rowKey={row.key}
 							className={
@@ -79,7 +91,8 @@ export function ComparisonsList(props: {
 					</Fragment>
 				);
 			})}
-			{held.comparisons.length === 0 && (
+			{over.at(-1)?.map(line)}
+			{held.comparisons.length === 0 && rows.length > 0 && (
 				<Unexplained held={held} versions={props.versions} />
 			)}
 		</div>
@@ -271,58 +284,6 @@ function RowTip(props: { held: ExperimentComparisons; row: ComparisonRow }) {
 		</>
 	);
 }
-
-/** Where the rubric changed: what the rows above it are judged by, and not those below. */
-function RubricLine(props: {
-	held: ExperimentComparisons;
-	rows: ComparisonRow[];
-	index: number;
-	onRubric: (n: number) => void;
-}) {
-	const { held, rows, index } = props;
-	const below = rows[index]?.comparison?.rubric;
-	const above = rows.slice(0, index).findLast((row) => row.comparison)
-		?.comparison?.rubric;
-	const rubric =
-		below && above && below !== above
-			? held.rubrics.find((each) => each.n === above)
-			: undefined;
-	return rubric ? (
-		<p className="day-line rubric" data-testid="rubric-line">
-			<Explained
-				says={
-					<>
-						{rubric.why && <p>The agent: “{rubric.why}”</p>}
-						{rubric.humanWords && <p>The human: “{rubric.humanWords}”</p>}
-						Grades above and below this line are never set against each other.
-					</>
-				}
-				onPress={() => props.onRubric(rubric.n)}
-			>
-				rubric {rubric.n}
-			</Explained>{" "}
-			<RubricChanges rubric={rubric} />{" "}
-			<span>{rubric.why ? "agent, agreed by human" : "human"}</span>
-		</p>
-	) : null;
-}
-export const RubricChanges = ({ rubric }: { rubric: Omit<Rubric, "n"> }) => (
-	<>
-		{rubric.changes?.reworded.map((name) => (
-			<span key={name}>reworded: {name}</span>
-		))}
-		{rubric.changes?.added.map((name) => (
-			<span key={name} className="better">
-				+ {name}
-			</span>
-		))}
-		{rubric.changes?.dropped.map((name) => (
-			<span key={name} className="worse">
-				− {name}
-			</span>
-		))}
-	</>
-);
 
 /** Of what was sent before decisions had to say what they rest on, the part nobody decided or judged anything on. */
 function Unexplained(props: {

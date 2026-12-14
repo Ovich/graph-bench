@@ -101,7 +101,7 @@ test("an experiment opens on where it stands and its comparisons, the newest fir
 	).toHaveText(/^3 (judges|\+ human)$/);
 	await page.getByRole("button", { name: /^Comparisons/ }).click();
 	// the day once, over its first row
-	await expect(page.locator(".day-line")).toHaveCount(1);
+	await expect(page.locator(".day-line:not(.rubric)")).toHaveCount(1);
 });
 
 test("a row pressed stays where it is, opened and closed, and has the focus again", async ({
@@ -157,11 +157,13 @@ test("an opened comparison says what was changed between its two, and what its g
 	await expect(
 		table.getByRole("row").filter({ hasText: "can be followed" }),
 	).toContainText(/\d\.\d.*\d\.\d.*[+−]\d/);
+	// in the list, at the rubric they are given by: the first, under all it judged
+	const line = page.getByTestId("rubric-line");
+	await expect(line).toHaveText(/^.rubric 12 criteria$/);
 	await table.getByRole("button", { name: "by criterion" }).click();
-	await expect(opened.getByTestId("rubric-sheet")).toContainText(
-		"can be followed?",
-	);
-	await page.keyboard.press("Escape");
+	await expect(line).toContainText("can be followed?");
+	await expect(line).toBeInViewport();
+	await expect(opened).toBeVisible();
 	// how sure: one line, and opened what it is made of, each word explained
 	const sure = opened.getByTestId("how-sure");
 	await expect(sure.locator("summary")).toHaveText(
@@ -178,10 +180,20 @@ test("an opened comparison says what was changed between its two, and what its g
 		/call \d+ · sent \d\d:\d\d/,
 	);
 	await openAt(page, "exp:2");
+	await page.getByRole("button", { name: /^Versions/ }).click();
 	await page.getByTestId("rubric-button").click();
-	await expect(page.locator(".cp-sheet")).toContainText("can be followed?");
-	await page.keyboard.press("Escape");
-	await expect(page.locator(".cp-sheet")).toBeHidden();
+	await expect(line).toContainText("can be followed?");
+	await expect(line).toBeInViewport();
+	await line.getByRole("button", { name: "the scale" }).click();
+	await expect(line.locator(".cp-scale")).toBeVisible();
+	// and so from the mandate
+	await line.getByRole("button", { name: /rubric 1/ }).click();
+	await expect(line).not.toContainText("can be followed?");
+	await page.getByTestId("experiment-mandate").locator("summary").click();
+	await page
+		.getByRole("button", { name: "how it changed, in the list" })
+		.click();
+	await expect(line).toContainText("can be followed?");
 });
 
 test("the pairs are read one after another, the lost ones first; Back leaves them in one press", async ({
@@ -424,28 +436,37 @@ test("a rubric changed by the human, then a change the agent proposes: old besid
 		"two plans in ten lead up the hill",
 	);
 	await openAt(page, "exp:2");
-	await page.getByTestId("rubric-button").click();
-	const sheet = page.getByTestId("rubric-sheet");
-	// it opens on the one in force, not on the one that waits
-	await expect(sheet.getByTestId("rubric-change")).toContainText(
-		"changed by human: nobody travels without a suitcase",
-	);
-	const reworded = sheet.getByRole("row").filter({ hasText: "reworded" });
-	await expect(reworded).toContainText("can be followed?");
-	await expect(reworded).toContainText("with luggage too?");
-	await sheet.getByRole("button", { name: "proposed" }).click();
-	await expect(sheet.getByTestId("rubric-change")).toContainText(
+	// the one that waits stands over all, unfolded; its card leads to it
+	const lines = page.getByTestId("rubric-line");
+	await expect(lines).toHaveCount(3);
+	const proposed = lines.nth(0);
+	await expect(proposed).toContainText("human needed");
+	await expect(proposed.getByTestId("rubric-change")).toContainText(
 		"proposed by agent: two plans in ten lead up the hill",
 	);
-	await expect(sheet).toContainText("Until then rubric 2 holds.");
+	await expect(proposed).toContainText("Until then rubric 2 holds.");
 	await expect(
-		sheet.getByRole("row").filter({ hasText: "added" }),
+		proposed.getByRole("row").filter({ hasText: "added" }),
 	).toContainText("is every climb said?");
 	await expect(
-		sheet.getByRole("row").filter({ hasText: "dropped" }),
+		proposed.getByRole("row").filter({ hasText: "dropped" }),
 	).toContainText("with luggage too?");
-	// beside an opened comparison it is no wider than its list
-	await page.keyboard.press("Escape");
+	await page.getByTestId("rubric-waits").getByRole("button").click();
+	await expect(proposed).toBeInViewport();
+	// nothing was compared under the one in force yet: its line stands over those of the one before
+	const inForce = lines.nth(1);
+	await expect(inForce.getByTestId("rubric-change")).toHaveCount(0);
+	await page.getByTestId("rubric-button").click();
+	await expect(inForce.getByTestId("rubric-change")).toContainText(
+		"changed by human: nobody travels without a suitcase",
+	);
+	const reworded = inForce.getByRole("row").filter({ hasText: "reworded" });
+	await expect(reworded).toContainText("can be followed?");
+	await expect(reworded).toContainText("with luggage too?");
+	// first only what changed
+	await expect(inForce).not.toContainText("dates kept?");
+	await inForce.getByRole("button", { name: /all criteria/ }).click();
+	await expect(inForce).toContainText("dates kept?");
 	await rowOf(page, 4).click({ position: { x: 300, y: 8 } });
 	// another rubric holds now than the one its grades were given by
 	await expect(
@@ -455,10 +476,21 @@ test("a rubric changed by the human, then a change the agent proposes: old besid
 	await expect(page.getByTestId("human-decision")).toBeInViewport({ ratio: 1 });
 	await expect(page.getByTestId("rubric-waits")).toBeInViewport({ ratio: 1 });
 	await expect(page.getByTestId("one-to-beat")).toBeHidden();
-	await page.getByTestId("rubric-button").click();
-	const list = await page.locator(".cp").boundingBox();
-	const box = await sheet.boundingBox();
-	expect(box?.x ?? 0).toBeGreaterThanOrEqual(list?.x ?? 0);
+	// beside an opened comparison a line folds and unfolds in its place, and nothing is wider than the list
+	const button = inForce.getByRole("button", { name: /^rubric 2/ });
+	await button.scrollIntoViewIfNeeded();
+	const top = await topOf(button);
+	await button.press("Enter");
+	await expect(inForce.getByTestId("rubric-change")).toHaveCount(0);
+	expect(await topOf(button)).toBe(top);
+	await button.press("Enter");
+	await expect(inForce.getByTestId("rubric-change")).toBeVisible();
+	expect(await topOf(button)).toBe(top);
+	expect(
+		await page
+			.locator(".cp-rows")
+			.evaluate((list) => list.scrollWidth - list.clientWidth),
+	).toBe(0);
 });
 
 test("a call leads from its pair to its version, where it is marked and says which comparisons read it, and back", async ({
@@ -508,20 +540,16 @@ test("what was graded changed between two comparisons: a line says so and why, a
 	page,
 }) => {
 	await openAt(page, "exp:3");
-	const line = page.getByTestId("rubric-line");
-	await expect(line).toHaveCount(1);
+	// under the comparisons it judged, and the first under all
+	await expect(page.getByTestId("rubric-line")).toHaveCount(2);
+	const line = page.getByTestId("rubric-line").first();
 	await expect(line).toContainText("rubric 2");
 	await expect(line).toContainText("reworded: dates kept");
-	await line.getByRole("button", { name: "rubric 2" }).hover();
-	await expect(page.getByRole("tooltip")).toContainText(
-		"an hour lost is a train missed",
-	);
-	await line.getByRole("button", { name: "rubric 2" }).click();
-	await expect(page.getByTestId("rubric-sheet")).toContainText(
-		"dates and hours kept?",
-	);
-	await page.keyboard.press("Escape");
-	await expect(page.getByTestId("rubric-sheet")).toBeHidden();
+	await line.getByRole("button").click();
+	await expect(line).toContainText("an hour lost is a train missed");
+	await expect(line).toContainText("dates and hours kept?");
+	await line.getByRole("button", { name: /rubric 2/ }).click();
+	await expect(line).not.toContainText("an hour lost is a train missed");
 	await expect(page.getByTestId("one-to-beat")).toContainText("under rubric 1");
 	await page.getByRole("button", { name: /^Versions/ }).click();
 	const steps = page.locator(".versions .c-step");

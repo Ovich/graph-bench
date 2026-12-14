@@ -12,6 +12,7 @@ import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { isBeingJudgedByHuman } from "./blind-judging";
 import { nameOf, ORIGINAL } from "./comparisons-reading";
+import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf, useOpenVersion, VersionName } from "./version-name";
 
@@ -44,11 +45,11 @@ interface GraphProps {
 	pointing: Pointing;
 	opened: number | undefined;
 	onOpen: (n: number) => void;
-	onRubric: (n: number) => void;
 }
 
 export function StepsGraph(props: GraphProps) {
-	const { held, pointing, onRubric } = props;
+	const { held, pointing } = props;
+	const openRubric = useOpenRubric();
 	// one a human judges keeps its place, and nothing of how it ended
 	const marked = held.comparisons
 		.filter(
@@ -101,7 +102,7 @@ export function StepsGraph(props: GraphProps) {
 					type="button"
 					className="cp-link"
 					data-testid="rubric-button"
-					onClick={() => onRubric(inForce.n)}
+					onClick={() => openRubric()}
 				>
 					<i>graded on </i>
 					{countOf(inForce.criteria.length, "criterion", "criteria")}
@@ -142,7 +143,7 @@ export function StepsGraph(props: GraphProps) {
 									<button
 										type="button"
 										className="cp-band"
-										onClick={() => onRubric(rubric.n)}
+										onClick={() => openRubric(rubric.n)}
 									>
 										rubric {rubric.n}{" "}
 										{index > 0 && (

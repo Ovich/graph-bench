@@ -621,7 +621,7 @@
 	font: var(--t2) / 18px var(--mono);
 }
 .cp-asks {
-	width: 100%;
+	max-width: 900px;
 	border-collapse: collapse;
 }
 .cp-asks th,
@@ -631,6 +631,9 @@
 	font-weight: 400;
 	text-align: left;
 	vertical-align: top;
+}
+.cp-asks tbody th {
+	width: 130px;
 }
 .cp-asks thead th,
 .cp-asks .the-same td {
@@ -1292,10 +1295,11 @@
 	flex-wrap: wrap;
 	overflow: hidden;
 	position: static;
+	width: 100%;
 	background: var(--bg);
 	font-weight: 400;
 }
-.day-line.rubric .term {
+.day-line.rubric b {
 	color: var(--wait);
 }
 .tip p {
@@ -1311,52 +1315,18 @@
 	color: var(--mute);
 }
 
-/* ── what a grade is given on ── */
-.cp-sheet {
-	position: absolute;
-	top: 78px;
-	right: 20px;
-	z-index: 12;
-	box-sizing: border-box;
-	width: min(400px, 100% - 40px);
-	max-height: calc(100% - 90px);
-	padding: 8px 16px 12px;
-	border: 1px solid var(--line2);
-	border-radius: var(--r);
-	background: var(--card);
-	box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
-	overflow: auto;
-}
-.cp-sheet.wide {
-	width: min(620px, 100% - 40px);
-}
-.cp-by .cp-sheet {
-	top: 30px;
-	right: auto;
-	left: 0;
-	max-height: none;
-}
-.cp-sheet nav {
-	display: flex;
-	gap: 6px;
-	margin: 4px 0 8px;
-}
-.cp-sheet p {
-	margin: 6px 0;
+/* ── what a grade is given on, under its line ── */
+.cp-rubric {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	padding: 8px 8px 14px 24px;
+	border-bottom: 1px solid var(--line);
+	background: var(--bg);
 	color: var(--mute);
 }
-.cp-sheet q {
+.cp-rubric q {
 	color: var(--ink);
-}
-.cp-sheet .cp-scale {
-	padding-top: 8px;
-	border-top: 1px solid var(--line);
-}
-.cp-sheet.wide tbody th {
-	width: 130px;
-}
-.cp-sheet.wide tbody td {
-	width: 220px;
 }
 
 /* where it is narrow columns go, the least needed first; never a second line */
@@ -1402,6 +1372,25 @@
 	}
 	.c-id {
 		width: 24px;
+	}
+	/* the old over the new */
+	.cp-asks tr {
+		display: grid;
+		grid-template-columns: 110px 1fr;
+		border-bottom: 1px solid var(--line);
+	}
+	.cp-asks thead,
+	.cp-asks td:empty {
+		display: none;
+	}
+	.cp-asks td {
+		grid-column: 2;
+		border: 0;
+	}
+	.cp-asks tbody th {
+		grid-row: span 2;
+		width: auto;
+		border: 0;
 	}
 	.c-step {
 		width: 142px;

@@ -31,7 +31,11 @@ import {
 	useComparisons,
 	versionOfRow,
 } from "./comparisons/comparisons-reading";
-import { RubricSheet } from "./comparisons/rubric-sheet";
+import {
+	OpensRubric,
+	type RubricKey,
+	type Unfolded,
+} from "./comparisons/rubric-line";
 import { SAYS } from "./comparisons/says";
 import { Standing } from "./comparisons/standing";
 import { StepsGraph } from "./comparisons/steps-graph";
@@ -360,7 +364,21 @@ function OpenedExperiment(
 	const [first, setFirst] = useState<RepliesFirst>({ kind: "newest" });
 	const [pointedAt, setPointedAt] = useState<number>();
 	const pointing = { at: pointedAt, to: setPointedAt };
-	const [rubric, setRubric] = useState<number | "proposed">();
+	// one that waits for the human is unfolded by itself, where rows stay in sight under it
+	const [unfolded, setUnfolded] = useState<Unfolded>(() => ({
+		proposed: window.innerHeight > 610,
+	}));
+	const openRubric = (key: RubricKey | undefined = held?.rubrics.at(-1)?.n) => {
+		if (key === undefined) return;
+		setTab("comparisons");
+		setUnfolded({ ...unfolded, [key]: true });
+		// once it is drawn
+		requestAnimationFrame(() =>
+			document
+				.querySelector(`[data-rubric="${key}"]`)
+				?.scrollIntoView({ block: "nearest" }),
+		);
+	};
 	// a row pressed is read from its top; an address that came otherwise (typed, Back, a link) names one call of it
 	const pressed = useRef<string>(undefined);
 	const addressed =
@@ -422,7 +440,7 @@ function OpenedExperiment(
 		return held && from && numberOf(held, from);
 	};
 	return (
-		<>
+		<OpensRubric value={openRubric}>
 			{lab ? (
 				<LabHead {...props} lab={lab} />
 			) : (
@@ -587,14 +605,12 @@ function OpenedExperiment(
 													onVersion={openKey}
 													onComparison={openComparison}
 													onJudge={judge}
-													onRubric={() => setRubric("proposed")}
 												/>
 												<StepsGraph
 													held={held}
 													pointing={pointing}
 													opened={place.comparison?.n}
 													onOpen={openComparison}
-													onRubric={setRubric}
 												/>
 											</div>
 											<nav className="cp-tabs">
@@ -633,13 +649,6 @@ function OpenedExperiment(
 													<Tally held={held} />
 												)}
 											</nav>
-											{rubric !== undefined && (
-												<RubricSheet
-													held={held}
-													at={rubric}
-													onShow={setRubric}
-												/>
-											)}
 										</>
 									)}
 									{compared && "problem" in compared && (
@@ -664,7 +673,8 @@ function OpenedExperiment(
 												opened={opened?.key}
 												pointing={pointing}
 												onOpen={(row) => open(asCompared(row))}
-												onRubric={setRubric}
+												unfolded={unfolded}
+												onUnfold={setUnfolded}
 											/>
 										) : versions.length === 0 ? (
 											<div
@@ -697,7 +707,7 @@ function OpenedExperiment(
 					</OpensCall>
 				</OpensVersion>
 			</div>
-		</>
+		</OpensRubric>
 	);
 }
 

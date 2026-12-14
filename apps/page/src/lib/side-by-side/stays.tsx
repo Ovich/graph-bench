@@ -29,11 +29,15 @@ export function Stays(props: {
 		const was = stood.current;
 		stood.current =
 			row && opened ? { key: opened, at: row.offsetTop } : undefined;
-		if (row && list.current && was && was.key === opened)
+		// what is pressed here, a line that unfolds, stays itself where it is
+		if (row && list.current && was?.key === opened && was && !pressed.current)
 			list.current.scrollTop += row.offsetTop - was.at;
 	});
 	useLayoutEffect(() => {
-		if (!settled || opened === met.current) return;
+		if (!settled || opened === met.current) {
+			pressed.current = false;
+			return;
+		}
 		const key = opened ?? met.current;
 		const row = list.current?.querySelector<HTMLElement>(
 			`[data-open-key="${CSS.escape(key ?? "")}"]`,

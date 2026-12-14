@@ -11,12 +11,12 @@ import {
 	signedGrade,
 	type VersionOpinion,
 } from "@graph-bench/contracts";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { Earlier, ShareLine, VerdictWord } from "./comparison-words";
 import { nameOf, ORIGINAL } from "./comparisons-reading";
-import { RubricSheet } from "./rubric-sheet";
+import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf } from "./version-name";
 
@@ -134,7 +134,7 @@ export function ByCriterion(
 	},
 ) {
 	const { held, comparison, numbers } = props;
-	const [rubric, setRubric] = useState<number | "proposed">();
+	const openRubric = useOpenRubric();
 	const { a, b } = comparison;
 	const asked = held.rubrics.find((each) => each.n === comparison.rubric);
 	const checksOf = (key: string) =>
@@ -156,7 +156,7 @@ export function ByCriterion(
 						<th>
 							<Explained
 								says={SAYS.rubric}
-								onPress={() => setRubric(comparison.rubric)}
+								onPress={() => openRubric(comparison.rubric)}
 							>
 								by criterion
 							</Explained>
@@ -219,9 +219,6 @@ export function ByCriterion(
 					})}
 				</tbody>
 			</table>
-			{rubric !== undefined && (
-				<RubricSheet held={held} at={rubric} onShow={setRubric} />
-			)}
 		</div>
 	);
 }

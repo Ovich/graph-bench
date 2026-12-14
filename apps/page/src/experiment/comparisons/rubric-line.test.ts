@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { changeRowsOf } from "./rubric-sheet";
+import { changeRowsOf, rubricsOver } from "./rubric-line";
 
 const asks = (name: string, words = `${name}?`) => ({ name, asks: words });
 
@@ -30,4 +30,20 @@ test("a rubric beside the one before: what stays, what is asked otherwise, what 
 		{ name: "length", what: "added", now: "checked by a script" },
 		{ name: "friend", what: "dropped", before: "friend?" },
 	]);
+});
+
+test("a rubric stands under the comparisons it judged, the first at the end; one that judged none yet stands over all", () => {
+	const rubrics = [1, 2, 3].map((n) => ({ n, criteria: [], at: "" }));
+	const judged = (rubric: number) =>
+		({ comparison: { rubric } }) as Parameters<typeof rubricsOver>[1][number];
+	const over = (rows: Parameters<typeof rubricsOver>[1]) =>
+		rubricsOver({ rubrics }, rows).map((each) => each.map(({ n }) => n));
+	expect(over([judged(2), {}, judged(2), judged(1)])).toEqual([
+		[3],
+		[],
+		[],
+		[2],
+		[1],
+	]);
+	expect(over([])).toEqual([[3, 2, 1]]);
 });

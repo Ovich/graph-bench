@@ -11,13 +11,13 @@ import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
 import { Apart, VerdictWord } from "./comparison-words";
-import { RubricChanges } from "./comparisons-list";
 import {
 	isKeptUncertain,
 	ORIGINAL,
 	waitingOf,
 	withNoOtherJudge,
 } from "./comparisons-reading";
+import { RubricChanges, useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf, VersionNumber } from "./version-name";
 
@@ -26,9 +26,9 @@ export function Standing(props: {
 	onVersion: (key: VersionKey) => void;
 	onComparison: (n: number) => void;
 	onJudge: (n: number) => void;
-	onRubric: () => void;
 }) {
 	const { held } = props;
+	const openRubric = useOpenRubric();
 	const { reference } = held;
 	const [waiting, ...others] = waitingOf(held);
 	const unjudged = withNoOtherJudge(held);
@@ -74,7 +74,7 @@ export function Standing(props: {
 			{held.rubricProposed && (
 				<section className="waits" data-testid="rubric-waits">
 					<h3>human decision</h3>
-					<button type="button" onClick={props.onRubric}>
+					<button type="button" onClick={() => openRubric("proposed")}>
 						Change what is graded?
 					</button>
 					<p>

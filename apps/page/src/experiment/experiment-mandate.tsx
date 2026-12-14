@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
 import { useDismiss } from "../lib/dismiss";
 import { momentWordsOf } from "../lib/local-time";
+import { useOpenRubric } from "./comparisons/rubric-line";
 
 /** The path every request's reply text is at. */
 const REPLY_TEXT = "response.content[0].text";
@@ -43,6 +44,7 @@ const agreementOf = (words: HumanWords[]) =>
 	words.find((each) => each.on === "agreement");
 
 export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
+	const openRubric = useOpenRubric();
 	const { mandate, spent, runSpend, agreedAt } = props.experiment;
 	const unasked = props.experiment.humanWords.filter(
 		(words) => words.on === "answer",
@@ -79,6 +81,18 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 							</span>
 						</div>
 					)) ?? mandate.good}
+					{mandate.checks && (
+						<button
+							type="button"
+							className="cp-link"
+							onClick={() => {
+								setOpen(false);
+								openRubric();
+							}}
+						>
+							how it changed, in the list
+						</button>
+					)}
 				</dd>
 				<dt>read</dt>
 				<dd>
