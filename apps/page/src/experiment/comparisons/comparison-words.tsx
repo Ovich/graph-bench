@@ -23,10 +23,6 @@ import {
 export const A_PAIR =
 	"a pair: one answer of each version to the same case, each answer used once";
 
-/** What the share of a look says: which way, and no more. */
-const leaningOf = (share: number) =>
-	share > 0.5 ? "better" : share < 0.5 ? "worse" : "nowhere";
-
 export function VerdictWord(props: { comparison: Comparison }) {
 	const { kind, numbers } = props.comparison;
 	if (isBeingJudgedByHuman(props.comparison))
@@ -50,11 +46,7 @@ export function VerdictWord(props: { comparison: Comparison }) {
 			</span>
 		);
 	if (kind === "look")
-		return (
-			<span className="cp-verdict look">
-				a look: leans {leaningOf(numbers.share.value)}
-			</span>
-		);
+		return <span className="cp-verdict look">a look: {numbers.found}</span>;
 	return (
 		<span className={`cp-verdict ${numbers.verdict.replace(" ", "-")}`}>
 			{numbers.verdict}
