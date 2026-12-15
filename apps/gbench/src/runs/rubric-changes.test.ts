@@ -214,7 +214,7 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 		await bench.resend({ tag: "t", version, n: "3" });
 	judgedBy(await bench.compare(["v1", "original"], { fresh: true }), CHANGED);
 	expect((await bench.compare(["v1", "original"])).text).toContain(
-		"is kept, and better on new answers too (compare:2).",
+		"is kept, and better on fresh samples too (compare:2).",
 	);
 	await changed(
 		bench,
@@ -226,7 +226,7 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 	const sent = bench.total();
 	const shown = await bench.show("exp:1");
 	expect(shown.text).toContain(
-		"is kept for now: better on new answers under rubric 2 (compare:2), not checked under rubric 3 yet. To check: the new answers of both, judged again.",
+		'Unconfirmed under rubric 3 · confirmed under rubric 2 (compare:2): v1 "shorter" is kept. To check: fresh samples from both, judged again.',
 	);
 	expect(shown.text).not.toContain("may be luck");
 	expect(read(bench).decisions.at(-1)?.confirmation).toMatchObject({
@@ -241,7 +241,7 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 	judged(again, holds("shorter"));
 	expect(
 		(await bench.compare(["v1", "original"], { again: true })).text,
-	).toContain("better on new answers too (compare:3).");
+	).toContain("better on fresh samples too (compare:3).");
 	expect(read(bench).decisions.at(-1)?.confirmation?.older).toBeUndefined();
 	expect(bench.total()).toBe(sent);
 });

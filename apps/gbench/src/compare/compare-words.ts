@@ -93,8 +93,7 @@ function numberLines(
 	const size = `${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T on ${plural(cases, "case")}${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
 	if (kind === "same")
 		return [
-			`judge self-agreement ${numbers.ordersAgree ? outOf(numbers.ordersAgree) : "unknown"}: the same pick when a pair was shown the other way round${bias ? `; ${bias}` : ""}`,
-			size,
+			`judge self-agreement ${numbers.ordersAgree ? `${outOf(numbers.ordersAgree)}, ${numbers.ordersAgree.count} of ${numbers.ordersAgree.of} pairs` : "unknown"}: the same pick when a pair was shown the other way round${bias ? `; ${bias}` : ""}`,
 		];
 	const rows = [
 		...(grades ? [{ name: "Δ grade", sure: "", ...grades }] : []),

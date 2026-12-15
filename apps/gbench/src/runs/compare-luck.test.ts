@@ -274,7 +274,7 @@ test("a confirmation drawn, or with its judges, is not drawn again: every send k
 	const tagged = await bench.resend({ tag: "t", n: "1" });
 	expect(tagged.next).toEqual(["gbench compare v1 original"]);
 	expect((await bench.show("exp:1")).text).toContain(
-		"The check, compare:2 on new answers, is with its judges.",
+		"The check, compare:2 on fresh samples, is with its judges.",
 	);
 	judged(out, holds("shorter"));
 	await bench.compare(["v1", "original"]);

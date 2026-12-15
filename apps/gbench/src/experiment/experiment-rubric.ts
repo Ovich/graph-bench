@@ -110,7 +110,7 @@ export function rubricLines(
 			? [`  before, one sentence: ${before.good}`]
 			: []),
 		...(after.checks ?? []).map(({ name, passesWhen, by }) => {
-			const asks = `${passesWhen}${by === "script" ? " (a script)" : ""}`;
+			const asks = `${passesWhen}${by === "script" ? " (a check)" : ""}`;
 			const was = old.get(name);
 			if (was === undefined) return `  added    ${name}: ${asks}`;
 			return was === passesWhen

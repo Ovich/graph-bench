@@ -184,7 +184,7 @@ test("after a keep: its answers again with the price, then how far from the orig
 	await bench.decide(["v:c0x-2", "keep", "better"]);
 	const yes = await bench.decide(["v:c0x-2", "keep"], { agreed: "yes" });
 	expect(yes.text).toMatch(
-		/is kept for now\..* To check: new answers from both, about \$0\.\d+, judged again/,
+		/is kept\. Part of .* To check: fresh samples from both, about \$0\.\d+, judged again/,
 	);
 	expect(yes.next).toEqual([
 		"gbench resend --tag t --version v1 --n 3",

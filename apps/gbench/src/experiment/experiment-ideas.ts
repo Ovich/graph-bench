@@ -17,7 +17,8 @@ const countsWordsOf = (rounds: Pick<IdeaCase, "rounds">): string[] =>
 	);
 
 /** Where a version stands, where its stored word is not the one printed. */
-const STANDING: Partial<Record<IdeaStanding, string>> = {
+const STANDING: Record<string, string | undefined> = {
+	"no verdict yet": "unjudged",
 	next: "continue",
 	"to confirm": "keep, waits for the human's yes",
 };
@@ -64,7 +65,7 @@ export function ideaLines(
 			at: idea.at,
 			waiting: awaitsHuman(idea),
 			lines: [
-				`  ${timeOf(idea.at)}  ${(idea.standing && STANDING[idea.standing]) ?? idea.standing ?? idea.status}  ${idea.why ?? `v:${idea.cases[0]?.variant}`}`,
+				`  ${timeOf(idea.at)}  ${STANDING[idea.standing ?? idea.status ?? ""] ?? idea.standing ?? idea.status}  ${idea.why ?? `v:${idea.cases[0]?.variant}`}`,
 				...(idea.found
 					? [
 							`      ${idea.found}${notes.length ? `  (${notes.join("; ")})` : ""}`,

@@ -114,7 +114,7 @@ function verdictsLine(
 	const words = proposal && waitingWords(context, proposal).trim();
 	const proposed = proposal
 		? `${saidKind(proposal.kind)} ${words}`
-		: "no verdict";
+		: "unjudged";
 	if (!decision) return proposed;
 	return words && words !== "proposed"
 		? `${saidKind(decision.kind)} (${proposed})`
@@ -209,7 +209,7 @@ export function shownExperiment(
 				(peer.filed || !round.baseline),
 		);
 		return [
-			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries${round.failed ? `, ${round.failed} failed` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
+			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} sent${round.failed ? `, ${round.failed} failed` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
 			...(filed.length
 				? [
 						`    peers: ${peersFiledText(filed)}${!blind && splitOf(onVariant) ? " · split" : ""}`,

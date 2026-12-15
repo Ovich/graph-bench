@@ -225,7 +225,7 @@ export const versionsCompared = (
 export const luckWords = (compared: number): string[] =>
 	compared > 1
 		? [
-				`${compared} versions compared; about 1 in 40 looks better by luck alone`,
+				`${compared} versions compared; about 1 in 40 looks improved by luck alone`,
 			]
 		: [];
 

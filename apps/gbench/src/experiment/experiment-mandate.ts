@@ -235,7 +235,7 @@ export function mandateLines(mandate: Mandate): string[] {
 					"good:",
 					...mandate.checks.map(
 						(check) =>
-							`  ${check.name}: ${check.passesWhen} (${check.by === "script" ? "a script" : "the judge"})`,
+							`  ${check.name}: ${check.passesWhen} (${check.by === "script" ? "a check" : "the judge"})`,
 					),
 				]
 			: [`good: ${mandate.good}`]),
