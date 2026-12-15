@@ -1,5 +1,9 @@
 // The auditor's second walk: what was left of the first, and what it met anew.
+
+import { Database } from "bun:sqlite";
 import { afterEach, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { Experiment, humanVerb } from "../experiment";
 import { waitedOnHuman } from "../experiment/experiment-wait";
@@ -256,4 +260,80 @@ test("a dry send of a tag names each request it would send: after an import, the
 	});
 	expect(original.text).toContain("requests: v:rome, v:oslo");
 	expect(bench.total()).toBe(0);
+});
+
+/** Every row of every table, and every file of every lab's folder: what a dry look must leave as it was. */
+function recordsNow(bench: TagBench): string {
+	const home = dirname(bench.context.folder as string);
+	const [path] = [
+		...new Bun.Glob("**/records.sqlite").scanSync({ cwd: home, dot: true }),
+	];
+	const database = new Database(join(home, path ?? ""), { readonly: true });
+	const tables = database
+		.query<{ name: string }, []>(
+			"SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+		)
+		.all()
+		.map(({ name }) => [name, database.query(`SELECT * FROM "${name}"`).all()]);
+	database.close();
+	const files = bench.context.records.labs
+		.list()
+		.flatMap((lab) =>
+			[...new Bun.Glob("**/*").scanSync({ cwd: lab.folder, dot: true })]
+				.sort()
+				.map((file) => [file, readFileSync(join(lab.folder, file), "utf8")]),
+		);
+	return JSON.stringify({ tables, files });
+}
+
+test("a dry run of every resend form leaves the records and the labs' files exactly as they were", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	bench.reply((_lab, nth, system = "original") =>
+		answered(`${system} answer ${nth}`),
+	);
+	await bench.experiment(50, "at-end", RUBRIC);
+	const cases = ["rome", "oslo"];
+	await imported(
+		bench,
+		cases.map((name) => fileOf(name)),
+		{ tag: "t" },
+	);
+	await imported(
+		bench,
+		cases.map((name) => fileOf(name, "shorter")),
+		{ tag: "t", why: "shorter" },
+	);
+	await imported(bench, [fileOf("lima")], { tag: "u" });
+	const forms: [Record<string, string | boolean>, string[]][] = [
+		[{ tag: "t", version: "original", n: "1" }, []],
+		[{ tag: "t", n: "1" }, []],
+		[{ tag: "t", n: "3", missing: true }, []],
+		[{ tag: "u", n: "1" }, []],
+		// an original brought in alone, never sent: what --version original would store, stored by none of this
+		[{ tag: "u", version: "original", n: "1" }, []],
+		[{ n: "1" }, ["rome"]],
+		[{ n: "1" }, ["v:rome-2"]],
+	];
+	const looked = async () => {
+		for (const [flags, args] of forms) {
+			const before = recordsNow(bench);
+			const dry = await bench.resend({ ...flags, dry: true }, args);
+			expect([JSON.stringify(flags), args, dry.exit]).toEqual([
+				JSON.stringify(flags),
+				args,
+				EXIT.done,
+			]);
+			expect(recordsNow(bench)).toBe(before);
+		}
+	};
+	await looked();
+	// and once versions were sent: --version by number, alone and with a tag
+	await bench.resend({ tag: "t", n: "1" });
+	forms.push(
+		[{ tag: "t", version: "v1", n: "1" }, []],
+		[{ version: "v1", n: "1" }, []],
+	);
+	await looked();
+	expect(bench.total()).toBe(2);
 });

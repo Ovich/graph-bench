@@ -117,7 +117,9 @@ function storedPlanOf(
 ): Planned | string {
 	const index = readIndex(lab.folder);
 	const variant = version ? Experiment.request(version, lab.name) : index.base;
-	if (variant) {
+	// a lab's own request a dry look named its original, never stored: its recorded body is what would go
+	const isStored = !!variant && !!context.records.variants.get(variant);
+	if (variant && (isStored || variant !== lab.name)) {
 		const send = prepared(context, `v:${variant}`, {});
 		if ("exit" in send) return send.text.split("\n")[0] ?? "";
 		const plan = send.plans[0];
@@ -766,7 +768,7 @@ const stillLine = (toGo: number, of: number): string =>
 function askedOf(
 	context: LabContext,
 	tag: string | undefined,
-	{ n, version: typed }: TagOptions,
+	{ n, version: typed, dry }: TagOptions,
 ): { n: number; of: Target; labs: LabRecord[] } | VerbAnswer {
 	const nRefused = nRefusal(
 		context,
@@ -784,7 +786,7 @@ function askedOf(
 	// an original brought in and never sent is the original all the same: it is sent when asked
 	const version =
 		typed === ORIGINAL && tagged && experiment
-			? originalFor(context, held, tagged)
+			? originalFor(context, held, tagged, dry === true)
 			: held;
 	const labs =
 		tagged ??
