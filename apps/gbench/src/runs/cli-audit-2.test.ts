@@ -181,3 +181,34 @@ test("--help names the environment the bench reads, GBENCH_ASCII among it, and -
 	expect(help).toContain("GBENCH_ASCII=1");
 	expect(help).toContain("gbench --version");
 });
+
+test("the skill's order where the experiment already has an original elsewhere: --from original and --version original find each lab's own", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	bench.reply((_lab, nth, system = "original") =>
+		answered(`${system} answer ${nth}`),
+	);
+	await bench.experiment(50, "at-end", RUBRIC);
+	// another lab's original, sent under the experiment: the original is a version already
+	await bench.lab("earlier", "t0", "what is asked");
+	await bench.resend({ tag: "t0", n: "1" });
+	const cases = ["alpha", "beta"];
+	await imported(
+		bench,
+		cases.map((name) => fileOf(name)),
+		{ tag: "t" },
+	);
+	const from = await imported(
+		bench,
+		cases.map((name) => fileOf(name, "shorter")),
+		{ tag: "t", why: "shorter", from: "original" },
+	);
+	expect([from.exit, from.text.split("\n")[0]]).toEqual([
+		EXIT.done,
+		"2 files: 2 labs with a next request from the original: shorter",
+	]);
+	const sent = await bench.resend({ tag: "t", version: "original", n: "1" });
+	expect(sent.exit).toBe(EXIT.done);
+	expect(bench.answeredOf("alpha")).toBe(1);
+	expect(bench.answeredOf("alpha-2")).toBe(0);
+});
