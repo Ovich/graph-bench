@@ -15,7 +15,7 @@ import { A_PAIR, VerdictWord } from "./comparison-words";
 import { JudgingWarning } from "./judging-warning";
 import { PairCase, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { VersionName } from "./version-name";
-import { Picks } from "./what-it-found";
+import { LeftOut, Picks } from "./what-it-found";
 
 const HUMAN_DIFFERS = "human differs";
 /** How the judges' pick ended, or where the human picked otherwise. */
@@ -86,6 +86,7 @@ export function PairsPage(props: {
 				{comparison.numbers && (
 					<Picks comparison={comparison} numbers={comparison.numbers} />
 				)}
+				<LeftOut leftOut={comparison.leftOut} />
 				{comparison.human?.found && (
 					<span data-testid="human-said">
 						you: {comparison.human.found.a} for it, {comparison.human.found.b}{" "}

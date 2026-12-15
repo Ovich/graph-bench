@@ -69,6 +69,7 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 				)}
 			</p>
 			<Picks comparison={comparison} numbers={numbers} />
+			<LeftOut leftOut={comparison.leftOut} />
 			<Earlier comparison={comparison} />
 			{human?.found && (
 				<p data-testid="human-found">
@@ -86,7 +87,17 @@ const OPEN_FOR = {
 	"few cases": "fewer than 6 cases had a winner",
 	"pairs without a pick": "too many pairs have no pick",
 	"failed sends": "too many sends failed on one side",
+	"samples left out": "too many samples of one side were left out",
 } as const;
+
+/** What the agent kept from the judges, beside the verdict: the choice was its own. */
+export const LeftOut = ({ leftOut }: Pick<Comparison, "leftOut">) =>
+	leftOut ? (
+		<p data-testid="left-out">
+			Left out: <b>{leftOut.a}</b> of this version's samples, <b>{leftOut.b}</b>{" "}
+			of the other's: {leftOut.why.join("; ")}.
+		</p>
+	) : null;
 
 /** What the picks came to, as a sentence. */
 export function Picks(props: {
