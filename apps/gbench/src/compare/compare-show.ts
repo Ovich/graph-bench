@@ -1,38 +1,41 @@
-// `gbench show compare:<n>[/<pair>]`, and a line for each version in `show exp:<n>` (the compare spec §5).
+// `gbench show compare:<n>[/<pair>]` as the page's pane; `show '@exp'`'s comparisons and versions, `show baseline`,
+// `--rubrics` and `show v12` as the page draws them (the compare spec §5, the CLI's parity with the page).
 import {
 	type ComparedPair,
 	type ComparisonDetail,
-	DECISION_WORDS,
 	EXIT,
-	type ExperimentVersion,
-	FINDING_WORDS,
-	keepWords,
 	NO_OTHER_JUDGE,
 	recordedWords,
 	type Side,
-	signedGrade,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import {
 	apartOf,
-	basisWords,
 	Experiment,
 	type ExperimentContext,
+	type HeldVersion,
 } from "../experiment";
-import { moneyText } from "../lib/money-text";
+import { Lab, type LabReadContext } from "../lab";
+import { gbenchLine } from "../lib/command-lines";
 import { firstOf, plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail, namesOf } from "./compare-reads";
-import { comparisonAnswer, onCases } from "./compare-words";
+import { comparisonAnswer, readingLineOf } from "./compare-words";
+import { baselineLines, overviewLines, rubricLines } from "./overview-lines";
+import { paneLines } from "./pane-lines";
+import { againstOf, versionLines } from "./version-lines";
 
-const FIRST = ["lost", "won", "tied", "no pick"];
+type ShowContext = ExperimentContext &
+	LabReadContext &
+	Parameters<typeof answerOf>[0];
+
 const gradesOf = ({ a, b }: ComparedPair): string =>
 	a.grade === undefined ? "" : `  ${a.grade} against ${b.grade}`;
 
 export function shownComparison(
-	context: ExperimentContext & Parameters<typeof answerOf>[0],
+	context: ShowContext,
 	typed: string,
 ): VerbAnswer {
 	const [, n, at] = /^compare:(\d+)(?:\/(\d+))?$/.exec(typed) ?? [];
@@ -62,19 +65,32 @@ export function shownComparison(
 					`gbench show compare:${n}`,
 				]);
 	}
-	const pairs = [...detail.pairs].sort(
-		(one, other) =>
-			FIRST.indexOf(one.result ?? "") - FIRST.indexOf(other.result ?? ""),
+	const experiment = context.records.experiments.get(record.experiment);
+	if (!experiment) return { ...whole, data: detail };
+	const held = comparisonsIn(context, experiment);
+	const shown = held.comparisons.find((each) => each.n === record.id);
+	if (!shown) return { ...whole, data: detail };
+	// the diff on the case of its first pair: what the judges read
+	const [first] = detail.pairs;
+	const variantOf = (address: string) => /^v:([^/]+)/.exec(address)?.[1];
+	const [mine, theirs] = [first?.a.address, first?.b.address].map(
+		(address) => address && variantOf(address),
 	);
+	const diff =
+		mine && theirs && shown.kind !== "selfCheck"
+			? (Lab.requestDiff(context, theirs, mine) ?? [])
+			: [];
 	return {
 		...whole,
-		text: [
-			whole.text,
-			...pairs.map(
-				(pair) =>
-					`  compare:${n}/${pair.n}  ${pair.case}  ${pair.result ?? "with its judges"}${gradesOf(pair)}${pair.why ? `  ${pair.why}` : ""}`,
-			),
-		].join("\n"),
+		text: paneLines(held, shown, detail, {
+			diff,
+			scripts: experiment.mandate.checks ?? [],
+			labOf: (address) => {
+				const variant = variantOf(address);
+				return variant && context.records.variants.get(variant)?.lab;
+			},
+		}).join("\n"),
+		next: record.ended ? whole.next : [readingLineOf(context, record)],
 		data: detail,
 	};
 }
@@ -92,13 +108,9 @@ function pairLines(
 		indented(pair[side].text),
 	];
 	return [
-		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: ${pair.result ?? "with its judges"}${gradesOf(pair)}`,
+		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: judge ${pair.result ?? "at work"}${pair.calibration ? ` · human ${pair.calibration.result}${pair.calibration.result === pair.result ? "" : ", calibration differs"}` : ""}${gradesOf(pair)}`,
 		...(pair.why ? [`judge: ${pair.why}`] : []),
-		...(pair.calibration
-			? [
-					`the human's calibration: ${pair.calibration.result}${pair.calibration.why ? `, ${pair.calibration.why}` : ""}`,
-				]
-			: []),
+		...(pair.calibration?.why ? [`human: ${pair.calibration.why}`] : []),
 		...messages.flatMap(({ role, text }) => [`${role}:`, indented(text)]),
 		...(source ? ["facts:", indented(source)] : []),
 		...reply("a"),
@@ -106,89 +118,116 @@ function pairLines(
 	];
 }
 
-/** The versions judged or decided on, a line each, the reference first; none while there is nothing to say. */
-function versionLines(
+/** `show '@exp'`'s part from the comparisons: the counts, the baseline, the comparisons and the versions a line each. */
+function overviewOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-): string[] {
-	const read = comparisonsIn(context, experiment);
-	const held = Experiment.versions(context, experiment).values();
-	const apart = firstOf(apartOf(held));
-	if (read.comparisons.length === 0) {
-		// decisions of before had not to say what they rest on; the original is nobody's to judge
-		const isOld = read.decisions.some(({ basis }) => basis.on === "recorded");
-		const tried = read.versions.filter(({ number }) => number);
-		const alone = tried.filter(
-			({ judged: by }) =>
-				!by || (by.on === "recorded" && by.judged === NO_OTHER_JUDGE),
-		).length;
-		const said = `${alone} of ${plural(tried.length, "version")}: ${recordedWords(NO_OTHER_JUDGE)}`;
-		return [...(isOld && alone ? [said] : []), ...apart];
-	}
-	const foundOf = (n: number | undefined) => {
-		const held = read.comparisons.find((each) => each.n === n);
-		return held?.numbers
-			? `${held.numbers.grades ? `Δ ${signedGrade(held.numbers.grades.value)} ` : ""}${FINDING_WORDS[held.numbers.found]}${onCases(held.numbers.cases, held.casesShared)}${held.leftOut ? `, ${held.leftOut.a + held.leftOut.b} left out` : ""}${held.imported ? `, imported · judged outside the bench · ${held.imported.judge}` : ""}`
-			: "";
-	};
-	const labelOf = ({ number, name }: ExperimentVersion) =>
-		number === undefined ? name : `v${number} "${name}"`;
-	const lineOf = (version: ExperimentVersion) => {
-		const decision = read.decisions.findLast(
-			(each) => each.version === version.key,
-		);
-		const isReference = version.key === read.reference.version;
-		const parts = [
-			`${isReference ? "baseline: " : ""}${labelOf(version)}`,
-			isReference
-				? read.fromStart
-					? `from the original: ${foundOf(read.fromStart)} (compare:${read.fromStart})`
-					: ""
-				: foundOf(version.comparison),
-			decision
-				? `${DECISION_WORDS[decision.kind]}${decision.waits ? ", waits for the human's yes" : ""}: ${decision.words} (${basisWords(decision.basis)}${decision.start ? `; ${basisWords({ on: "comparison", ...decision.start })}` : ""})`
-				: version.comparison
-					? `compare:${version.comparison}`
-					: "",
-			`${version.answersJudged} of ${version.answers} samples judged`,
-			version.cost === null ? "cost unknown" : moneyText(version.cost),
-		];
-		return [
-			`  ${parts.filter(Boolean).join("  ")}`,
-			...(decision?.confirmation
-				? [`    ${keepWords(labelOf(version), decision.confirmation)}`]
-				: []),
-		].join("\n");
-	};
-	const told = read.versions.filter(
-		(version) =>
-			version.key === read.reference.version ||
-			version.comparison !== undefined ||
-			read.decisions.some((each) => each.version === version.key),
+): { counts: string[]; lists: string[] } {
+	const held = comparisonsIn(context, experiment);
+	const failed = Experiment.rounds(context, experiment.id).reduce(
+		(sum, round) => sum + (round.kind === "try" ? round.failed : 0),
+		0,
 	);
-	const isFirst = (version: ExperimentVersion) =>
-		Number(version.key !== read.reference.version);
-	const decided = new Set(read.decisions.map((each) => each.version));
-	const settled = told.filter(
-		({ number, key, answersJudged }) =>
-			number && (answersJudged || decided.has(key)),
+	const { counts, lists } = overviewLines(held, {
+		failed,
+		isEnded: experiment.ended !== undefined,
+	});
+	// decisions of before had not to say what they rest on; the original is nobody's to judge
+	const tried = held.versions.filter(({ number }) => number);
+	const alone = tried.filter(
+		({ judged: by }) =>
+			!by || (by.on === "recorded" && by.judged === NO_OTHER_JUDGE),
 	).length;
-	return [
-		`versions: ${read.versions.filter(({ number }) => number).length}, ${settled} judged or decided on`,
-		...told.sort((one, other) => isFirst(one) - isFirst(other)).map(lineOf),
-		...apart,
-	];
+	const isOld =
+		held.comparisons.length === 0 &&
+		held.decisions.some(({ basis }) => basis.on === "recorded");
+	return {
+		counts,
+		lists: [
+			...lists,
+			...(isOld && alone
+				? [
+						`${alone} of ${plural(tried.length, "version")}: ${recordedWords(NO_OTHER_JUDGE)}`,
+					]
+				: []),
+			...firstOf(apartOf(Experiment.versions(context, experiment).values())),
+		],
+	};
 }
 
-/** The same, for the experiment an address names. */
-export const linesOf = (
-	context: ExperimentContext,
-	typed: string,
-): string[] => {
+/** The experiment an address names: `'@exp'`, `exp:<n>`. */
+const experimentOf = (context: ExperimentContext, typed: string) => {
 	const { experiments } = context.records;
-	const experiment =
-		typed === "@exp"
-			? experiments.current()
-			: experiments.get(Number(typed.slice("exp:".length)));
-	return experiment ? versionLines(context, experiment) : [];
+	return typed === "@exp"
+		? experiments.current()
+		: experiments.get(Number(typed.slice("exp:".length)));
 };
+
+/** The same, for the experiment an address names. */
+export const overviewFor = (context: ExperimentContext, typed: string) => {
+	const experiment = experimentOf(context, typed);
+	return experiment
+		? {
+				...overviewOf(context, experiment),
+				rubrics: rubricLines(comparisonsIn(context, experiment)),
+			}
+		: { counts: [], lists: [], rubrics: [] };
+};
+
+/** `show baseline`: the open experiment's, else the last one's. */
+export function shownBaseline(context: ShowContext): VerbAnswer {
+	const { experiments } = context.records;
+	const experiment = experiments.current() ?? experiments.lastEnded();
+	if (!experiment)
+		return refused(context, "show", "no experiment: no baseline", [
+			"gbench experiment --help",
+		]);
+	const held = comparisonsIn(context, experiment);
+	const version = Experiment.versions(context, experiment).get(
+		held.reference.version,
+	);
+	return {
+		...answerOf(
+			context,
+			"show",
+			baselineLines(held).join("\n"),
+			[version ? gbenchLine("show", version.address) : "gbench show '@exp'"],
+			EXIT.done,
+			{ reference: held.reference },
+		),
+		address: `gbench://${context.records.project.name}/exp:${experiment.id}/baseline`,
+	};
+}
+
+/**
+ * `show v12`, as the page opens a version; `show v12 --diff original|parent|v7` against another than the one it was
+ * compared with; `show v12/<case>`, that case's samples (its variant's show).
+ */
+export function shownVersion(
+	context: ShowContext,
+	experiment: ExperimentRecord,
+	version: HeldVersion,
+	typedAgainst: string | undefined,
+): VerbAnswer {
+	const held = comparisonsIn(context, experiment);
+	const versions = Experiment.versions(context, experiment);
+	const against = againstOf(held, version.key, typedAgainst, versions);
+	if (typeof against === "string")
+		return refused(context, "show", against, [
+			gbenchLine("show", version.address),
+		]);
+	const [firstCase] = version.cases.keys();
+	return answerOf(
+		context,
+		"show",
+		versionLines(context, experiment, held, version, against).join("\n"),
+		[
+			...(firstCase === undefined
+				? []
+				: [gbenchLine("show", `${version.address}/${firstCase}`)]),
+			"gbench show '@exp'",
+		],
+		EXIT.done,
+		held.versions.find((each) => each.key === version.key) ?? {},
+	);
+}

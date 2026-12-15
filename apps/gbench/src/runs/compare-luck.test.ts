@@ -135,7 +135,9 @@ test("a full comparison stands until --fresh, and the next says which came befor
 	);
 	expect(fresh.text).toContain(": improved, on 6 of 14 cases\n");
 	const shown = await bench.show("exp:1");
-	expect(shown.text).toContain("improved, on 6 of 14 cases  compare:3");
+	expect(shown.text).toMatch(
+		/ {2}compare:3 {2}v1 vs original {2}improved {2}.* {2}6 of 14 cases/,
+	);
 });
 
 test("what a comparison found is kept as it ends, the same as a read works out", async () => {
@@ -434,7 +436,9 @@ test("--replies may leave a sample out: its pair goes, and it is said beside the
 			failed: { a: 0, b: 0 },
 			numbers: { verdict, pairs: { won: 22 - gone } },
 		});
-		expect((await bench.show("exp:1")).text).toContain(`, ${gone} left out`);
+		expect((await bench.show("exp:1")).text).toMatch(
+			new RegExp(`compare:\\d+ {2}v1 vs original .* ${gone} left out`),
+		);
 		if (verdict === "better") continue;
 		expect(said.text).toContain("too many samples of one side were left out");
 		// judged again by a later rubric, they are still left out

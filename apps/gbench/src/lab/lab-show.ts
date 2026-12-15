@@ -290,6 +290,25 @@ function tryShown(
 	);
 }
 
+/** Two stored requests file by file, the first as before; undefined where one cannot be read. A lab's own first is its recorded body. */
+export function requestDiffLines(
+	context: Pick<LabContext, "records">,
+	before: string,
+	after: string,
+): string[] | undefined {
+	const bodyOf = (name: string) => {
+		const variant = context.records.variants.get(name);
+		const folder = variant && context.records.labs.get(variant.lab)?.folder;
+		if (!variant || !folder) return undefined;
+		return (
+			readBody(folder, name) ??
+			(name === variant.lab ? readBody(folder, null) : undefined)
+		);
+	};
+	const [old, now] = [bodyOf(before), bodyOf(after)];
+	return old && now ? diffLinesOf(old.files, now.files) : undefined;
+}
+
 /** `--diff`: a variant against its parent, or a lab's folder against the variant it started from. */
 /** Each changed file's line and its unified diff. */
 function diffLinesOf(

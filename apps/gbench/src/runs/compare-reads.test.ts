@@ -195,7 +195,7 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 		.filter((line) => line.startsWith("  compare:1/"));
 	expect(rows).toHaveLength(16);
 	expect(rows[0]).toMatch(
-		/^ {2}compare:1\/\d+ {2}c\dx {2}lost {2}6 against 8 {2}by the rule: \d$/,
+		/^ {2}compare:1\/\d+ {2}c\dx {2}\d of \d {2}lost {2}6 vs 8 {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d( reused)? {2}by the rule: \d$/,
 	);
 	const [pair = ""] = /compare:1\/\d+/.exec(rows[0] ?? "") ?? [];
 	const one = await bench.show(pair);
@@ -209,9 +209,11 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 	const experiment = await bench.show("exp:1");
 	expect(experiment.text).toContain(
 		[
-			"versions: 1, 1 judged or decided on",
-			"  baseline: the original  16 of 16 samples judged  $0.000056",
-			'  v1 "shorter"  Δ +1.8 improved  keep, waits for the human\'s yes: it says less (compare:1 against the original, improved)  16 of 16 samples judged  $0.000056',
+			"comparisons, newest first:",
+			"  compare:1  v1 vs original  improved  Δ +1.8  win rate 94 % (79–100)  16 pairs  2 judges  keep? human",
+			"versions, newest first:",
+			"  v1  Δ +1.8 vs original  2 judges  16/16 judged  $0.000056  keep? human",
+			"  original  2 judges  16/16 judged  $0.000056  baseline",
 		].join("\n"),
 	);
 });
@@ -301,7 +303,7 @@ test("a comparison with its judges sends its pairs, their samples and what they 
 		expect(pair.b).not.toHaveProperty("grade");
 	}
 	expect(Object.keys(out?.facts ?? {}).length).toBeGreaterThan(0);
-	expect((await bench.show("compare:1")).text).toContain("with its judges");
+	expect((await bench.show("compare:1")).text).toContain("judging 1/2");
 	judged(started, holds("shorter"));
 	await bench.compare(["v1"]);
 	const done = Compare.detail(bench.context as never, 1);

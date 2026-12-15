@@ -321,8 +321,9 @@ test("a keep may rest on their picks, when they chose it; the CLI says them besi
 		Array.from({ length: 24 }, (_, at) => bench.show(`compare:1/${at + 1}`)),
 	);
 	expect(
-		said1.filter(({ text }) =>
-			text.includes("the human's calibration: won, shorter"),
+		said1.filter(
+			({ text }) =>
+				text.includes("· human won") && text.includes("human: shorter"),
 		),
 	).toHaveLength(theirs);
 	expect(shown).toMatch(/v1 "shorter" call \d+ {2}v:c\dx-2\/t:\d/);

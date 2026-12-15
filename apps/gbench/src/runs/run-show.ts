@@ -568,13 +568,12 @@ function experimentFormAnswer(
 			[gbenchLine("show", typed, "--answers")],
 		);
 	if (typed === "@exp" || /^exp:\d+$/.test(typed))
-		return Experiment.show(
-			context,
-			typed,
-			reader,
-			reader ? [] : Compare.lines(context, typed),
-			flags.all === true,
-		);
+		return Experiment.show(context, typed, reader, {
+			...(reader ? {} : { overview: Compare.overview(context, typed) }),
+			isWhole: flags.all === true,
+			rounds: flags.rounds === true,
+			rubrics: flags.rubrics === true,
+		});
 	if (flags.brief && /^v:[^/]+$/.test(typed))
 		return Experiment.brief(
 			context,
@@ -1044,6 +1043,8 @@ function lensFlagsOf(flags: Record<string, string | boolean>): string[] {
 
 /** `gbench show`, blind for a peer read `--by` (experiments#D18). */
 export const showVerb: VerbHandler = async (context, given) => {
+	const asPage = await pageFormAnswer(context, given);
+	if (asPage) return asPage;
 	const meant = versionMeant(context, given.args[0] ?? "");
 	if (meant && "refused" in meant)
 		return refused(context, "show", meant.refused, ["gbench show '@exp'"]);
@@ -1063,17 +1064,72 @@ export const showVerb: VerbHandler = async (context, given) => {
 		: answer;
 };
 
+/** Where a graph or a lab bears the name, it is theirs. */
+const isTakenName = (context: InstanceContext, name: string) =>
+	!!context.records.labs.get(name) ||
+	context.records.graphs.list().some(({ graphId }) => graphId === name);
+
+/** What `show v12` may take and still be the version's own view: `--diff` and how it is printed. */
+const VERSION_VIEW_FLAGS = new Set(["diff", "json", "pretty", "max"]);
+
+/**
+ * The forms the page has and a graph or a lab does not: `baseline`; `v12` alone or `--diff [original|parent|v7]`, the
+ * version as the page opens it; `v12/<case>`, that case's samples. Undefined for every other show.
+ */
+async function pageFormAnswer(
+	context: InstanceContext,
+	given: Parameters<VerbHandler>[1],
+): Promise<VerbAnswer | undefined> {
+	const [typed = "", typedAgainst] = given.args;
+	const { experiments } = context.records;
+	const experiment = experiments.current() ?? experiments.lastEnded();
+	if (typed === "baseline" && !isTakenName(context, typed))
+		return Compare.baseline(context);
+	const [, name, place] = /^(v\d+)(?:\/(.+))?$/.exec(typed) ?? [];
+	if (!experiment || !name || isTakenName(context, name)) return undefined;
+	const version = Experiment.versionTyped(context, experiment, name);
+	if (!version) return undefined;
+	if (place !== undefined) {
+		const variant = version.cases.get(place);
+		if (!variant)
+			return refused(
+				context,
+				"show",
+				`${name} has no case ${place}; its cases: ${[...version.cases.keys()].join(", ")}`,
+				[gbenchLine("show", name)],
+			);
+		const shown = await cappedShow(context, {
+			...given,
+			args: [`v:${variant.name}`],
+		});
+		return {
+			...shown,
+			text: `${version.label}, case ${place}: v:${variant.name}\n${shown.text}`,
+		};
+	}
+	const isView = Object.keys(given.flags).every((flag) =>
+		VERSION_VIEW_FLAGS.has(flag),
+	);
+	return isView
+		? Compare.version(
+				context,
+				experiment,
+				version,
+				given.flags.diff === true ? typedAgainst : undefined,
+			)
+		: undefined;
+}
+
 /** `v7`, as the page and the human say it: that version of the open experiment, else of the last ended one; unsaid where a graph or a lab bears the name. */
 function versionMeant(
 	context: InstanceContext,
 	name: string,
 ): { about: string; said: string } | { refused: string } | undefined {
-	const { experiments, graphs, labs } = context.records;
+	const { experiments } = context.records;
 	const experiment = experiments.current() ?? experiments.lastEnded();
 	if (!experiment || !/^v\d+$/.test(name)) return undefined;
 	const version = Experiment.versionTyped(context, experiment, name);
-	const isTaken =
-		labs.get(name) || graphs.list().some(({ graphId }) => graphId === name);
+	const isTaken = isTakenName(context, name);
 	if (!version)
 		return isTaken
 			? undefined

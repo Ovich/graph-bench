@@ -133,11 +133,18 @@ export function shownExperiment(
 	context: ExperimentVerbContext,
 	ref: string,
 	reader: string | undefined,
-	/** What `compare/` says of its versions; a peer reads none. */
-	versions: string[] = [],
-	/** `--all`: every mark too, though versions say how each was judged. */
-	isWhole = false,
+	options: {
+		/** What `compare/` says, as the page: counts, baseline, comparisons and versions, the rubrics. A peer reads none. */
+		overview?: { counts: string[]; lists: string[]; rubrics: string[] };
+		/** `--all`: every mark too, though versions say how each was judged. */
+		isWhole?: boolean;
+		/** `--rounds`: every round and the decisions on them. */
+		rounds?: boolean;
+		/** `--rubrics`: the rubrics' history. */
+		rubrics?: boolean;
+	} = {},
 ): VerbAnswer {
+	const { overview, isWhole = false } = options;
 	const experiment = addressed(context, ref);
 	if (!experiment)
 		return refused(
@@ -240,6 +247,14 @@ export function shownExperiment(
 	// a peer reads what it judges, not what the human is asked
 	const waits = reader === undefined ? humanWaitsOf(context, experiment) : [];
 	const words = humanWordsLines(context, experiment, hidden);
+	const self = experimentAddress(experiment.id);
+	const typedSelf = ref === "@exp" ? "'@exp'" : ref;
+	// as the page: the rounds and the rubrics behind their flags, the peers' briefs said once
+	const isPaged = overview !== undefined;
+	const roundsShown = !isPaged || options.rounds === true;
+	const peers = [...new Set(missing.map((line) => line.split(" --by ")[1]))];
+	const rubricsHeld =
+		overview?.rubrics.filter((line) => line.startsWith("rubric ")).length ?? 0;
 	// D22 (v1-F2): --json carries the experiment, as blind as the text
 	const detail = blindDetail(detailOf(context, experiment), hidden, reader);
 	const ideas = ideasOf(detail);
@@ -249,15 +264,25 @@ export function shownExperiment(
 			context,
 			experiment.id,
 			[
-				`${experimentAddress(experiment.id)}  ${waits.length && shown.state !== "paused" ? "waiting for the human" : stateWords(shown)}`,
+				`${self}  ${waits.length && shown.state !== "paused" ? "waiting for the human" : stateWords(shown)}${isPaged ? `  ${experiment.question}` : ""}`,
+				...(overview?.counts.slice(0, 1) ?? []),
 				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
+				...(overview?.counts.slice(1) ?? []),
 				...(waits.length
 					? ["waits for the human:", ...waits.map((each) => `  ${each}`)]
 					: []),
-				...versions,
+				...(overview?.lists ?? []),
+				...(isPaged && missing.length
+					? [
+							`peers to brief: ${peers.join(", ")}, ${plural(missing.length, "brief")} in all; the first: ${missing[0]}`,
+						]
+					: []),
 				...mandateLines(experiment.mandate),
 				...(isWhole ? judgeTexts(experiment.mandate) : []),
-				...ideaLines(detail, ideas, originals, hasMarks, isWhole),
+				// as the page, the versions' lines say what each is; their marks and cases are --all's
+				...(isPaged && !isWhole
+					? []
+					: ideaLines(detail, ideas, originals, hasMarks, isWhole)),
 				...(hasMarks
 					? []
 					: [
@@ -268,10 +293,25 @@ export function shownExperiment(
 									]
 								: []),
 						]),
-				`rounds:${rounds.length ? "" : " none yet"}`,
-				...roundLines,
-				`verdicts:${shownVerdicts.length ? "" : " none yet"}`,
-				...shownVerdicts,
+				...(isPaged
+					? options.rubrics
+						? overview.rubrics
+						: rubricsHeld
+							? [
+									`rubrics: ${rubricsHeld}, rubric ${rubricsHeld} in force${proposal ? ", one proposed" : ""}: gbench show ${typedSelf} --rubrics`,
+								]
+							: []
+					: []),
+				...(roundsShown
+					? [
+							`rounds:${rounds.length ? "" : " none yet"}`,
+							...roundLines,
+							`decisions:${shownVerdicts.length ? "" : " none yet"}`,
+							...shownVerdicts,
+						]
+					: [
+							`rounds: ${rounds.length}, decisions on them: ${shownVerdicts.length}: gbench show ${typedSelf} --rounds`,
+						]),
 				`the human's words:${words.length ? "" : " none yet"}`,
 				...words,
 			].join("\n"),
@@ -279,7 +319,7 @@ export function shownExperiment(
 				...(proposal
 					? [gbenchLine("experiment", "--agreed", "<their words>")]
 					: []),
-				...missing,
+				...(isPaged ? missing.slice(0, 1) : missing),
 				...(rounds.length
 					? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
 					: experiment.state === "proposed"

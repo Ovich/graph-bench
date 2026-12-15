@@ -54,7 +54,8 @@ const stateOf = (bench: TagBench, key = "why:shorter") =>
 		bench.context.records.experiments.get(1) as ExperimentRecord,
 		key,
 	);
-const shown = async (bench: TagBench) => (await bench.show("exp:1")).text;
+const shown = async (bench: TagBench) =>
+	(await bench.show("exp:1", { rounds: true })).text;
 /** v1 "shorter" kept on compare:1, by the human unless said; v2 "kinder" beats it. */
 async function kept(
 	cases = 8,
@@ -356,7 +357,7 @@ test("another baseline does not hide a loss to the start: only the human keeps, 
 	const beside =
 		"the human; beside it, compare:1 against the original, regressed";
 	expect(theirs.text).toContain(`rests on ${beside}`);
-	expect(await shown(bench)).toContain(
+	expect((await bench.show("v1")).text).toContain(
 		"(the human; compare:1 against the original, regressed)",
 	);
 });
