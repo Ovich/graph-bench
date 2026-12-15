@@ -167,6 +167,7 @@ test("a comparison judged outside the bench is a row like any, said imported, it
 			kind: "imported",
 			imported: { judge: "sonnet-judge-v5", blind: true },
 		});
+		nine.numbers.consistency = { count: 22, of: 25 };
 		await route.fulfill({ json: held });
 	});
 	await openAt(page, "exp:2");
@@ -174,8 +175,9 @@ test("a comparison judged outside the bench is a row like any, said imported, it
 	await expect(judges).toHaveText("imported");
 	await expect(judges).toHaveAttribute("title", /sonnet-judge-v5/);
 	await rowOf(page, 9).click();
+	// its consistency in sight, where its pairs were read both ways round
 	await expect(page.getByTestId("imported")).toHaveText(
-		"imported · judged outside the bench · sonnet-judge-v5",
+		"imported · judged outside the bench · sonnet-judge-v5 · consistency 88%",
 	);
 	// how far to trust it names its judge, never "0 judges"
 	await page.getByTestId("how-sure").locator("summary").click();

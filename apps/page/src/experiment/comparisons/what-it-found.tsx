@@ -89,6 +89,14 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 				<p data-testid="imported">
 					{importedWords(comparison.imported)}
 					{!grades && " · picks only"}
+					{/* where its pairs were read both ways round, as the CLI says it on the same line */}
+					{numbers.consistency && (
+						<>
+							{" · "}
+							<Explained says={SAYS.consistency}>consistency</Explained>{" "}
+							{ofAll(numbers.consistency)}
+						</>
+					)}
 				</p>
 			)}
 			{openFor && <p>inconclusive because {OPEN_FOR[openFor]}</p>}
