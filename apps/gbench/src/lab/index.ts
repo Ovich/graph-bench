@@ -141,7 +141,8 @@ export const resendVerb: VerbHandler<Records> = whyMeasured(
 		const typed = request.args[0];
 		const tag = text(request.flags.tag);
 		const version = text(request.flags.version);
-		if (tag !== undefined) {
+		// `--version` alone: every lab of the experiment that has that version
+		if (tag !== undefined || (version !== undefined && !typed)) {
 			const solo = ["ask", "set", "without", "drop-thinking"].find(
 				(flag) => request.flags[flag] !== undefined,
 			);
@@ -165,8 +166,8 @@ export const resendVerb: VerbHandler<Records> = whyMeasured(
 				context,
 				"resend",
 				request.flags.missing
-					? "--missing finishes a tag: --tag <t>"
-					: "--version sends a tag's labs: --tag <t>",
+					? "--missing finishes a tag or a version: --tag <t>, or --version v12"
+					: "--version sends the labs that have it, never one lab: --version v12, alone or with --tag <t>",
 				["gbench resend --help"],
 			);
 		if (!typed)

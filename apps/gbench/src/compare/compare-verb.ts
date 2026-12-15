@@ -41,7 +41,7 @@ import {
 	groupsOf,
 } from "./compare-pairs";
 import { filesAnswered, numbersIn } from "./compare-reads";
-import { comparisonAnswer } from "./compare-words";
+import { comparisonAnswer, readingLineOf } from "./compare-words";
 import {
 	judgeFileOf,
 	judgesFolderOf,
@@ -79,8 +79,10 @@ const textOf = (value: string | boolean | undefined): string | undefined =>
 export const compareVerb: VerbHandler<Records> = async (given, request) => {
 	const context = given as LabContext;
 	const isRejudged = request.flags.again === true;
-	const args =
+	const picked =
 		isRejudged && !request.args.length ? undecided(context) : request.args;
+	if (!Array.isArray(picked)) return picked;
+	const args = picked;
 	const imported = textOf(request.flags.import);
 	if (imported)
 		return importedComparison(context, args, imported, request.inputText ?? "");
@@ -97,7 +99,11 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 		.of(experiment.id)
 		// what the bench judged: one judged outside it is history, never what follows
 		.filter((each) => isOfBoth(each, a.key, b.key) && !each.setup.imported);
-	const open = ofBoth.findLast((each) => !each.ended);
+	const isLook = ({ setup }: ComparisonRecord) => setup.kind === "look";
+	// a pilot asked is a pilot, never the whole comparison of the two
+	const open = ofBoth.findLast(
+		(each) => !each.ended && (kind !== "look" || isLook(each)),
+	);
 	const picks = request.flags.picks ? (request.inputText ?? "") : "";
 	if (open) return readPicks(context, open, picks);
 	if (request.flags.translations)
@@ -117,7 +123,9 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 	const last =
 		kind === "full"
 			? (ofRule.findLast(isFull) ?? (isAgain ? ofRule.at(-1) : undefined))
-			: ofRule.at(-1);
+			: kind === "look"
+				? ofRule.findLast(isLook)
+				: ofRule.at(-1);
 	if (last && !isFresh) return comparisonAnswer(context, last);
 	return started(
 		isAgain && !isFresh ? { ...asked, kind: "look", most: 1 } : asked,
@@ -155,8 +163,6 @@ const isOfBoth = (
 	b: VersionKey,
 ): boolean =>
 	(record.a === a && record.b === b) || (record.a === b && record.b === a);
-const isOf = (record: ComparisonRecord, key: VersionKey): boolean =>
-	record.a === key || record.b === key;
 const ruleOf = (named: string | undefined) => named?.replace(/@.*$/, "");
 
 /** The line read: the open experiment's rubric, its two versions and what is given with them; or the refusal. */
@@ -194,7 +200,9 @@ function askedOf(
 			context,
 			typed === ORIGINAL
 				? `the original was not sent under exp:${experiment.id} yet: once it is, its samples from before count too`
-				: `${typed} is no version of exp:${experiment.id}: compare takes its number, v12, v:<variant>, or original`,
+				: /^v\d+$/.test(typed)
+					? Experiment.noVersion(context, experiment, typed)
+					: `${typed} is no version of exp:${experiment.id}: compare takes its number, v12, v:<variant>, or original`,
 			[
 				typed === ORIGINAL
 					? Experiment.firstDraw(context)
@@ -208,20 +216,14 @@ function askedOf(
 		]);
 	const a = versionOf(typedA);
 	if (!a) return missing(typedA);
-	// while one of its comparisons is open, the version alone names it
-	const open = context.records.comparisons
-		.of(experiment.id)
-		.findLast(
-			(each) =>
-				!each.ended && each.setup.kind !== "selfCheck" && isOf(each, a.key),
-		);
-	const other = open && (open.a === a.key ? open.b : open.a);
-	const key = other ?? Experiment.reference(context, experiment).version;
+	// alone, a version is compared with the baseline: an open comparison of it with another is named by both
 	const b = typedB
 		? versionOf(typedB)
-		: Experiment.versions(context, experiment).get(key);
+		: Experiment.versions(context, experiment).get(
+				Experiment.reference(context, experiment).version,
+			);
 	if (!b) return missing(typedB ?? ORIGINAL);
-	if (!typedB && !open && a.key === b.key)
+	if (!typedB && a.key === b.key)
 		return refused(
 			context,
 			`${a.label} is the baseline itself: name what to compare it with`,
@@ -416,22 +418,40 @@ const ANSWERS_OWN: ReadonlySet<string> = new Set<keyof ComparisonSetup>([
 	"translations",
 ]);
 
-/** What `--again` takes when it names nothing: the version last compared that nobody decided on, else the last. */
-function undecided(context: LabContext): string[] {
+/**
+ * What `--again` takes when it names nothing: the last comparison of a version nobody kept or dropped; else the refusal
+ * that lists the comparisons, each with its rubric and decision.
+ */
+function undecided(context: LabContext): string[] | VerbAnswer {
 	const experiment = context.records.experiments.current();
 	if (!experiment) return [];
 	const versions = Experiment.versions(context, experiment);
+	const inForce = Experiment.rubrics(experiment).length;
 	const compared = context.records.comparisons
 		.of(experiment.id)
 		.filter((each) => each.setup.kind !== "selfCheck" && !each.setup.imported);
-	const settled = comparisonsIn(context, experiment)
-		.decisions.filter(({ kind }) => kind !== "go on")
-		.map(({ version }) => version);
-	const last =
-		compared.findLast((each) => !settled.includes(each.a)) ?? compared.at(-1);
-	return last
-		? [last.a, last.b].flatMap((key) => versions.get(key)?.address ?? [])
-		: [];
+	const decided = new Map(
+		comparisonsIn(context, experiment)
+			.decisions.filter(({ kind }) => kind !== "go on")
+			.map(({ version, kind }) => [version, kind]),
+	);
+	const rubricOf = ({ setup }: ComparisonRecord) => setup.rubric ?? 1;
+	const addressesOf = ({ a, b }: ComparisonRecord) =>
+		[a, b].map((key) => versions.get(key)?.address ?? key);
+	const last = compared.findLast((each) => !decided.has(each.a));
+	if (last) return addressesOf(last);
+	return refused(
+		context,
+		[
+			`--again alone takes the last comparison of a version not kept or dropped yet: none; name the two, rubric ${inForce} judges them`,
+			...compared.slice(-8).map((each) => {
+				const [a, b] = addressesOf(each);
+				const kind = decided.get(each.a);
+				return `  compare:${each.id}  ${a} vs ${b}  rubric ${rubricOf(each)}${kind ? `  ${a} ${kind === "keep" ? "kept" : "dropped"}` : ""}`;
+			}),
+		].join("\n"),
+		[gbenchLine("compare", "<version>", "<other>", "--again")],
+	);
 }
 
 /** Most cases have one pair: what no verdict can be made of. */
@@ -564,25 +584,10 @@ function judgesAnswer(
 				? "the line below reads this pilot, once its judge is done"
 				: "the line below reads this same comparison, once its judges are done",
 		].join("\n"),
-		next: [lineOf(context, record)],
+		next: [readingLineOf(context, record)],
 		exit,
 	};
 }
-
-/** The line that reads a comparison, again and again until it is finished. */
-const lineOf = (context: LabContext, record: ComparisonRecord): string => {
-	const experiment = context.records.experiments.get(
-		record.experiment,
-	) as ExperimentRecord;
-	const versions = Experiment.versions(context, experiment);
-	return gbenchLine(
-		"compare",
-		...[record.a, record.b].flatMap((key) => {
-			const version = versions.get(key);
-			return version ? [version.address] : [];
-		}),
-	);
-};
 
 /**
  * The judges' picks read, from beside their files and from `--picks`. Judges still out: exit 3, their files named. All

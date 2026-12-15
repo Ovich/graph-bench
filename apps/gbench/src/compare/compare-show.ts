@@ -52,7 +52,7 @@ export function shownComparison(
 							a: namesOf(context, record.experiment, record.a).label,
 							b: namesOf(context, record.experiment, record.b).label,
 						}).join("\n"),
-						[],
+						[`gbench show compare:${n}`],
 						EXIT.done,
 						pair,
 					),

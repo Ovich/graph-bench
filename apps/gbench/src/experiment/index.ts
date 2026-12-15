@@ -73,6 +73,7 @@ import { filedVerdict, isDropped } from "./experiment-verdicts";
 import {
 	callsOf,
 	criteriaOf,
+	noVersionWords,
 	requestOf,
 	versionOfVariant,
 	versionsOf,
@@ -303,6 +304,8 @@ export const Experiment = {
 	rounds: roundsOf,
 	version: versionOfVariant,
 	versionTyped,
+	/** `no v12 in exp:2 (v1–v10)`. */
+	noVersion: noVersionWords,
 	/** A version's answers by the number each is called. */
 	calls: callsOf,
 	/** A lab's request of a version. */

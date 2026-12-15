@@ -229,7 +229,7 @@ test("what says how a judge leans counts only what a judge read", () => {
 		],
 		"selfCheck",
 	);
-	expect(numbers.selfCheck).toEqual({ count: 0, of: 1 });
+	expect(numbers.consistency).toEqual({ count: 0, of: 1 });
 	expect(numbers.second).toEqual({ count: 0, of: 2 });
 	const emptied = of([
 		pair("1", "a", { grades: undefined, words: { a: 9, b: 0 } }),
@@ -304,8 +304,8 @@ test("a self-check: the two orders of a pair, and how often they agree", () => {
 		],
 		"selfCheck",
 	);
-	expect(numbers.selfCheck).toEqual({ count: 1, of: 2 });
-	expect(of(cases("ab")).selfCheck).toBeUndefined();
+	expect(numbers.consistency).toEqual({ count: 1, of: 2 });
+	expect(of(cases("ab")).consistency).toBeUndefined();
 });
 
 const FOUR = ["clarity", "specificity", "voice", "fidelity"];

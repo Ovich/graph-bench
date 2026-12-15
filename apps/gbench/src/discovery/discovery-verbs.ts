@@ -478,7 +478,7 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 			"brief",
 			latest
 				? `app project: latest run ${latest.graphId}/${latest.name}`
-				: "app project: no run yet; capture its calls, or bring recorded requests in from a folder",
+				: `app project: no run yet; capture its calls, or bring recorded requests in from a folder\nsee: ${CONNECT_GUIDE_URL}`,
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
 				: [
@@ -494,7 +494,6 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 								]
 							: []),
 						"gbench capture on",
-						CONNECT_GUIDE_URL,
 					],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },

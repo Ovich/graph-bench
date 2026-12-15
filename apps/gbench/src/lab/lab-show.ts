@@ -324,7 +324,10 @@ function diffShown(
 			...(lines.length ? lines : ["no change against the parent"]),
 			...(ignored.length ? [`ignored: ${ignored.join(", ")}`] : []),
 		].join("\n"),
-		resendNextLines(context, about.replace(/^lab:/, "")).next,
+		// a variant's diff is read, never a send's prompt: what it changed was sent, or is the version's
+		about.startsWith("v:")
+			? [gbenchLine("show", about)]
+			: resendNextLines(context, about.replace(/^lab:/, "")).next,
 		{ changes },
 	);
 }

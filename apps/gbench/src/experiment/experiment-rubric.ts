@@ -30,6 +30,21 @@ const goodIn = ({ good, checks, judge }: Good): Good => ({
 	...(judge ? { judge } : {}),
 });
 
+/** What a rubric asks, as one text whatever order its keys were written in: two that ask the same are equal. */
+const sameText = (rubric: Good | undefined): string => {
+	const sorted = (value: unknown): unknown =>
+		Array.isArray(value)
+			? value.map(sorted)
+			: value && typeof value === "object"
+				? Object.fromEntries(
+						Object.entries(value)
+							.sort(([one], [other]) => (one < other ? -1 : 1))
+							.map(([key, held]) => [key, sorted(held)]),
+					)
+				: value;
+	return rubric ? JSON.stringify(sorted(goodIn(rubric))) : "";
+};
+
 /** Every rubric that held, the one in force last; before a first change, the mandate's own. */
 const heldOf = ({
 	mandate,
@@ -207,6 +222,11 @@ export function rubricGiven(
 	);
 	if ("refused" in given)
 		return refusedWith(`rubric refused: ${given.refused}`);
+	if (sameText(given) === sameText(heldOf(experiment).at(-1)))
+		return refusedWith(
+			"nothing changes: the rubric given is the one in force",
+			"gbench show '@exp'",
+		);
 	const at = context.clock().toISOString();
 	if (words)
 		return rubricAgreed(

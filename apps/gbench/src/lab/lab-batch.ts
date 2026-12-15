@@ -70,19 +70,22 @@ export function taggedLabs(
 
 /** What a send is for: each tagged lab's current variant, or its request of one version (`--version`). */
 interface Target {
-	tag: string;
+	/** None for `--version` alone: every lab of the experiment that has that version. */
+	tag?: string;
 	/** As it was typed, kept though the labs hold it now: every line said next names it. */
 	version?: HeldVersion;
 	/** The tagged labs that never had it. */
 	leftOut?: string[];
 }
 const wordsOf = ({ tag, version }: Target): string =>
-	version ? `${tag} ${version.address}` : tag;
+	[tag ? `tag ${tag}` : "", version?.address ?? ""].filter(Boolean).join(" ");
 const argsOf = ({ tag, version }: Target): string[] => [
-	"--tag",
-	tag,
+	...(tag ? ["--tag", tag] : []),
 	...(version ? ["--version", version.address] : []),
 ];
+/** Where its answer points: the tag, or the version alone. */
+const addressOfTarget = ({ tag, version }: Target): string =>
+	tag ? `tag:${tag}` : (version?.address ?? "");
 
 interface Planned {
 	send: PreparedSend;
@@ -523,7 +526,7 @@ function agreedOrRefused(
 		),
 		dry,
 	);
-	if (!gated.go) return gateRefusal(context, `tag:${of.tag}`, gated);
+	if (!gated.go) return gateRefusal(context, addressOfTarget(of), gated);
 	const estimate = estimateOfAll(context, labs);
 	const { experiments } = context.records;
 	const experiment =
@@ -598,13 +601,15 @@ const afterLine = (
 	const isGraded = variant && context.records.grades.list({ variant }).length;
 	return (
 		Experiment.dueLine(context) ??
-		(isGraded && !version
+		(isGraded && !version && tag
 			? gbenchLine("rates", "--tag", tag)
-			: gbenchLine(
-					"show",
-					`tag:${tag}`,
-					...(version ? ["--version", version.address] : []),
-				))
+			: tag
+				? gbenchLine(
+						"show",
+						`tag:${tag}`,
+						...(version ? ["--version", version.address] : []),
+					)
+				: gbenchLine("show", version?.address ?? "'@exp'"))
 	);
 };
 
@@ -683,7 +688,7 @@ function tagAnswer(
 	// an act only when this call sent
 	return (agreed && sent.length ? sentAnswer : labAnswer)(
 		context,
-		`tag:${of.tag}`,
+		addressOfTarget(of),
 		[
 			...said.head,
 			...(of.leftOut
@@ -702,7 +707,7 @@ function tagAnswer(
 		said.next,
 		said.exit,
 		{
-			tag: of.tag,
+			...(of.tag ? { tag: of.tag } : {}),
 			...(of.version ? { version: of.version.address } : {}),
 			...(of.leftOut ? { leftOut: of.leftOut } : {}),
 			...said.data,
@@ -750,21 +755,35 @@ function drySaid(
 const stillLine = (toGo: number, of: number): string =>
 	`still sending: ${toGo} of ${of} labs to go`;
 
-/** The tries, the version and the tagged labs a send of a tag is for, those without that version named; or its refusal. */
+/**
+ * The tries, the version and the tagged labs a send of a tag is for, those without that version named; with no tag, every
+ * lab of the experiment that has the version; or its refusal.
+ */
 function askedOf(
 	context: LabContext,
-	tag: string,
+	tag: string | undefined,
 	{ n, version: typed }: TagOptions,
 ): { n: number; of: Target; labs: LabRecord[] } | VerbAnswer {
-	const nRefused = nRefusal(context, `--tag ${tag}`, n);
+	const nRefused = nRefusal(
+		context,
+		tag ? `--tag ${tag}` : `--version ${typed}`,
+		n,
+	);
 	if (nRefused) return nRefused;
-	const labs = taggedLabs(context, tag, "resend");
-	if (!Array.isArray(labs)) return labs;
-	const tries = n ?? TRIES_DEFAULT;
-	if (typed === undefined) return { n: tries, labs, of: { tag } };
 	const experiment = context.records.experiments.current();
 	const version =
-		experiment && Experiment.versionTyped(context, experiment, typed);
+		typed === undefined
+			? undefined
+			: experiment && Experiment.versionTyped(context, experiment, typed);
+	const labs = tag
+		? taggedLabs(context, tag, "resend")
+		: context.records.labs
+				.list()
+				.filter((lab) => version?.caseOfLab.has(lab.name));
+	if (!Array.isArray(labs)) return labs;
+	const tries = n ?? TRIES_DEFAULT;
+	if (typed === undefined)
+		return { n: tries, labs, of: { ...(tag ? { tag } : {}) } };
 	const having = version
 		? labs.filter((lab) => Experiment.request(version, lab.name))
 		: [];
@@ -773,15 +792,17 @@ function askedOf(
 			context,
 			"resend",
 			version
-				? `no lab tagged ${tag} has a request of ${version.label}`
+				? `no lab${tag ? ` tagged ${tag}` : ""} has a request of ${version.label}`
 				: experiment && typed === ORIGINAL
 					? `the original was never sent under exp:${experiment.id}, samples from before it are none of its: send it once first`
-					: `${typed} is no version of an open experiment: --version takes its number, v12, or original`,
+					: experiment && /^v\d+$/.test(typed)
+						? Experiment.noVersion(context, experiment, typed)
+						: `${typed} is no version of an open experiment: --version takes its number, v12, or original`,
 			!experiment
 				? ["gbench resend --help"]
 				: version || typed !== ORIGINAL
 					? ["gbench show '@exp'"]
-					: labs.every((lab) => heldVariantOf(lab) === lab.name)
+					: tag && labs.every((lab) => heldVariantOf(lab) === lab.name)
 						? [gbenchLine("resend", "--tag", tag)]
 						: labs.map((lab) => gbenchLine("resend", `v:${lab.name}`)),
 		);
@@ -791,14 +812,18 @@ function askedOf(
 	return {
 		n: tries,
 		labs: having,
-		of: { tag, version, ...(leftOut.length ? { leftOut } : {}) },
+		of: {
+			...(tag ? { tag } : {}),
+			version,
+			...(leftOut.length ? { leftOut } : {}),
+		},
 	};
 }
 
 /** `gbench resend --tag <t> [--n N] [--why '…']`: a new round on every lab; the why is recorded on a variant never sent before. */
 export async function sentTagged(
 	context: LabContext,
-	tag: string,
+	tag: string | undefined,
 	options: TagOptions,
 ): Promise<VerbAnswer> {
 	const { why, dry } = options;
@@ -820,7 +845,7 @@ export async function sentTagged(
 		return refused(
 			context,
 			"resend",
-			`a batch of tag ${wordsOf(running.of)} is running: wait for it, then send again`,
+			`a batch of ${wordsOf(running.of)} is running: wait for it, then send again`,
 			[waitLineOf(running)],
 		);
 	if (dry) return drySaid(context, of, sends, { ...options, n });
@@ -850,7 +875,7 @@ export async function sentTagged(
 	const short = rows.some((row) => !row.variant || row.answered === 0);
 	return tagAnswer(context, of, {
 		head: [
-			`tag ${wordsOf(of)}: ${labs.length} labs, ${n} tries each, ${agreed.words}`,
+			`${wordsOf(of)}: ${labs.length} labs, ${n} tries each, ${agreed.words}`,
 			...(batch.ended ? [] : [stillLine(toGo, labs.length)]),
 		],
 		agreed,
@@ -876,7 +901,7 @@ export async function sentTagged(
  */
 export async function finishedTagged(
 	context: LabContext,
-	tag: string,
+	tag: string | undefined,
 	options: TagOptions,
 ): Promise<VerbAnswer> {
 	const { why, dry } = options;
@@ -975,7 +1000,7 @@ export async function finishedTagged(
 		head: [
 			...(agreed
 				? [
-						`tag ${wordsOf(of)}: ${labs.length} labs, to ${n} samples each, ${agreed.words}`,
+						`${wordsOf(of)}: ${labs.length} labs, to ${n} samples each, ${agreed.words}`,
 					]
 				: []),
 			...(cut
