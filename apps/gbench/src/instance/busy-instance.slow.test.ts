@@ -133,11 +133,12 @@ for (const [when, blocksMs, stopBlocksMs] of [
 				Array.from({ length: COMMANDS }, () => 0),
 			);
 			expect(said.filter((each) => each.includes("stand-in"))).toEqual([]);
-			expect(
-				said.filter((each) =>
-					each.includes("restarted this folder's instance"),
-				),
-			).toHaveLength(1);
+			const restarted = said.filter((each) =>
+				each.includes("restarted this folder's instance"),
+			);
+			expect(restarted).toHaveLength(1);
+			// the address of the page, as on a start
+			expect(restarted[0]).toContain("; the page: http://");
 			expect(processIsAlive(child.pid)).toBe(false);
 			// asked, never killed
 			expect(existsSync(join(folder, "ended-itself"))).toBe(true);
