@@ -128,6 +128,35 @@ test("a row pressed stays where it is, opened and closed, and has the focus agai
 	}
 });
 
+test("the baseline opens on why it is the one, how it came there and what was tried against it; its request is read beside the one before", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	await page.getByTestId("baseline").locator(".cp-v").click();
+	const view = page.getByTestId("baseline-view");
+	await expect(view).toContainText(/why\s*vs /);
+	await expect(view).toContainText(/path\s*original → /);
+	await expect(
+		view.getByRole("link", { name: /^compare:\d+$/ }).first(),
+	).toBeVisible();
+	await expect(page.locator(".insp-title .cp-mark")).toHaveText("baseline");
+	// its samples folded to their line, a press away
+	const fold = page.getByTestId("samples-fold");
+	await expect(fold).toHaveAttribute("aria-expanded", "false");
+	await expect(page.getByTestId("idea-call")).toHaveCount(0);
+	await fold.click();
+	await expect(page.getByTestId("idea-call").first()).toBeVisible();
+	// against the baseline before it by default, and the case chosen on its line
+	const context = page.getByTestId("opened-idea").getByTestId("round-context");
+	await expect(context.locator("> summary")).toContainText(
+		/baseline before|original/,
+	);
+	await context.locator("> summary > b").click();
+	await context.getByRole("button", { name: "whole" }).click();
+	await expect(context.getByTestId("call-block").first()).toBeVisible();
+	await expect(context.getByRole("button", { name: "copy" })).toBeVisible();
+});
+
 test("an address opens what it names, with its row in view", async ({
 	page,
 }) => {
@@ -151,13 +180,10 @@ test("an opened comparison says what was changed between its two, and what its g
 }) => {
 	await openAt(page, "compare:9");
 	const opened = page.getByTestId("opened-comparison");
-	await expect(opened.locator(".changed")).toContainText(/diff from v\d+/);
-	// which part is said only where it is another than the prompt
-	await expect(opened.locator(".changed")).not.toContainText(
-		"the system prompt",
-	);
-	await expect(opened.locator(".changed")).toContainText(
-		"What is closed said first.",
+	// one short line changed: it stands on the line itself
+	const diff = opened.getByTestId("round-context");
+	await expect(diff.locator("> summary")).toContainText(
+		/^diff.*\+ What is closed said first\./,
 	);
 	await expect(opened.getByTestId("verdict")).toContainText(
 		/improved.*Δ \+\d\.\d.*24 W · 0 L · 0 T/,

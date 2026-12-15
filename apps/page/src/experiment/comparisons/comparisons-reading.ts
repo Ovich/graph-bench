@@ -10,12 +10,18 @@ import {
 	type VersionDecision,
 	type VersionKey,
 } from "@graph-bench/contracts";
-import { useVersionedRead } from "../../lab";
+import { type ContextSide, useVersionedRead } from "../../lab";
 import { countOf } from "../../lib/amount-words";
 import { momentWordsOf } from "../../lib/local-time";
 import { useReadJson } from "../../lib/use-read-json";
-import type { IdeaRow } from "../idea-rows";
+import type { CallLane, IdeaRow } from "../idea-rows";
 
+/** `original`, or `v12`; one just sent has none until the bench is read again. */
+export function numberOf(held: ExperimentComparisons, key: VersionKey): string {
+	if (key === ORIGINAL) return "original";
+	const n = held.versions.find((version) => version.key === key)?.number;
+	return n === undefined ? "v…" : `v${n}`;
+}
 export const nameOf = (held: ExperimentComparisons, key: VersionKey): string =>
 	held.versions.find((version) => version.key === key)?.name ??
 	// one that was never sent under the experiment is no version of it
@@ -242,3 +248,74 @@ export const useComparisonDetail = ({
 	);
 
 export const comparisonPathOf = (n: number): string => `/api/comparisons/${n}`;
+
+/** What new versions were compared with, one after the other: the original, then each that was kept, or named by the agent. */
+export function baselinesOf(
+	held: ExperimentComparisons,
+): { version: VersionKey; at: string; decision?: VersionDecision }[] {
+	const { reference } = held;
+	const kept = held.decisions
+		.filter(
+			(decision) =>
+				decision.kind === "keep" &&
+				!decision.waits &&
+				decisionOf(held, decision.version) === decision,
+		)
+		.map((decision) => ({
+			version: decision.version,
+			at: decision.at,
+			decision,
+		}));
+	const named =
+		reference.by === "against" && reference.version !== ORIGINAL
+			? [{ version: reference.version, at: reference.at ?? "" }]
+			: [];
+	return [
+		{ version: ORIGINAL, at: "" },
+		...[...kept, ...named].sort((a, b) => a.at.localeCompare(b.at)),
+	];
+}
+
+/**
+ * What a version's request to a case can be read beside: the baseline of its time, of a baseline the one before it; what it
+ * was made from; the original. Each once.
+ */
+export function sidesOf(
+	held: ExperimentComparisons,
+	rows: IdeaRow[],
+	row: IdeaRow,
+	lane: CallLane,
+): ContextSide[] {
+	const version = versionOfRow(held, row);
+	if (!version || version.key === ORIGINAL) return [];
+	const baselines = baselinesOf(held);
+	const own = baselines.findIndex((each) => each.version === version.key);
+	const before =
+		baselines[own - 1] ?? baselines.findLast((each) => each.at < version.at);
+	const { reference } = held;
+	const role =
+		before?.version === reference.version
+			? "baseline"
+			: `baseline ${version.key === reference.version ? "before" : "then"}`;
+	const keys = [before?.version, version.from, ORIGINAL];
+	return keys.flatMap((key, at) => {
+		if (!key || keys.indexOf(key) !== at) return [];
+		const words = [
+			numberOf(held, key),
+			at === 0 && role,
+			at === 1 && "its parent",
+		]
+			.filter(Boolean)
+			.join(", ");
+		// what it was made from is on its own record
+		if (key === version.from) return [{ words }];
+		const variant =
+			key === ORIGINAL
+				? lane.lab
+				: rowOfVersion(held, rows, key)?.lanes.find(
+						({ lab, address }) =>
+							lab === lane.lab || (address && address === lane.address),
+					)?.variant;
+		return variant ? [{ words, variant }] : [];
+	});
+}

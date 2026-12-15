@@ -195,3 +195,46 @@
 .xpcard > summary .seg {
 	flex: none;
 }
+/* a request folded to what was changed in it */
+.xpcard.ctx {
+	margin: 0 0 14px;
+}
+.ctx > summary {
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	padding: 7px 12px;
+}
+.ctx > summary > .f {
+	min-width: 0;
+}
+.ctx code {
+	margin-right: 6px;
+	padding: 1px 6px;
+	border-radius: 3px;
+	font: 12px / 18px var(--mono);
+}
+.ctx code.add {
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.ctx code.del {
+	background: var(--err-bg);
+	color: var(--err);
+}
+.ctx > summary select {
+	max-width: 240px;
+	padding: 1px 4px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	color: var(--mute);
+	font: 12px / 18px var(--sans);
+}
+.ctx-copy {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: 12px var(--sans);
+	cursor: pointer;
+}

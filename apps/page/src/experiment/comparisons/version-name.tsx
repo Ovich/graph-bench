@@ -2,18 +2,13 @@
 // number is what a human says; pressed, it opens the version, also inside a row that opens something else.
 import type { ExperimentComparisons, VersionKey } from "@graph-bench/contracts";
 import { createContext, useContext } from "react";
-import { nameOf, ORIGINAL } from "./comparisons-reading";
+import { nameOf, numberOf, ORIGINAL } from "./comparisons-reading";
 
 const Opens = createContext<(key: VersionKey) => void>(() => undefined);
 export const OpensVersion = Opens.Provider;
 export const useOpenVersion = () => useContext(Opens);
 
-/** `original`, or `v12`; one just sent has none until the bench is read again. */
-export function numberOf(held: ExperimentComparisons, key: VersionKey): string {
-	if (key === ORIGINAL) return "original";
-	const n = held.versions.find((version) => version.key === key)?.number;
-	return n === undefined ? "v…" : `v${n}`;
-}
+export { numberOf };
 
 type Named = { held: ExperimentComparisons; of: VersionKey };
 export function VersionNumber({

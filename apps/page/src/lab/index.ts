@@ -4,9 +4,9 @@ export {
 	labScreenAddressOf,
 } from "./lab-address";
 export {
+	type ContextSide,
 	contextPathOf,
-	RoundContext,
-	TextDiff,
+	RequestContext,
 } from "./lab-context";
 export {
 	partsRead,

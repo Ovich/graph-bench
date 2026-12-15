@@ -3,9 +3,7 @@
 // What it does choose is which replies come first: the newest, the ones that did not pass a check, the tries with none.
 import type {
 	ExperimentDetail,
-	ExperimentIdea,
 	ExperimentRound,
-	LabContext,
 	LabDetail,
 	LabTry,
 } from "@graph-bench/contracts";
@@ -20,14 +18,12 @@ import {
 	useState,
 } from "react";
 import {
-	contextPathOf,
+	type ContextSide,
 	partsRead,
 	type ReplyPart,
-	RoundContext,
+	RequestContext,
 	replyPartsOf,
 	replyWordsOf,
-	TextDiff,
-	useVersionedRead,
 } from "../lab";
 import { countOf, dollarsOf, tokensOf } from "../lib/amount-words";
 import { clockWords } from "../lib/clock";
@@ -36,7 +32,6 @@ import { foundIn, MarkedText } from "../lib/marked-text";
 import { sideOf } from "../lib/side-by-side";
 import { useReadJson } from "../lib/use-read-json";
 import { type CallColumns, CallsTable, LostOf } from "./calls-table";
-import { changeOf, useChanges, type VariantChange } from "./changes";
 import { ReadBy } from "./comparisons/calls";
 import { Moment, SentAt } from "./idea-parts";
 import {
@@ -56,10 +51,12 @@ export function IdeaPane(props: {
 	experiment: ExperimentDetail;
 	row: IdeaRow;
 	checks: string[];
-	/** The name of what it was made from. */
-	from?: string;
-	/** Its comparisons, over its calls. */
-	children?: ReactNode;
+	/** Its request to a case, beside what it can be read. */
+	sidesOf: (lane: CallLane) => ContextSide[];
+	/** What is known of it, around its request. */
+	about: (request: ReactNode) => ReactNode;
+	/** Its samples, folded to these words: where more is asked of it than what it wrote. */
+	folded?: ReactNode;
 	find: string;
 	/** Each variant's replies that hold the words looked for. */
 	found?: { variant: string; replies: number }[];
@@ -70,7 +67,6 @@ export function IdeaPane(props: {
 	onOpenCall: (address: string) => void;
 }) {
 	const { row, experiment } = props;
-	const { idea } = row;
 	// what the agent looked at first, as it looked at it; whole is one press away
 	const reads = [
 		...new Set(
@@ -88,112 +84,115 @@ export function IdeaPane(props: {
 				: (lane: CallLane) => countFirst(lane.own, first) > 0,
 		[first],
 	);
-	// the records say by themselves that each call got the same edit: one is then read for all
-	const edits = new Set(row.lanes.map((lane) => lane.own[0]?.edit));
-	const oneEdit = edits.size === 1 && !edits.has(undefined);
-	// the same one while the pane is open: in a batch another call is the newest at each act, and each would be read
-	const [openedOn] = useState(row.lanes[0]?.variant);
-	const told =
-		row.lanes.find((lane) => lane.variant === openedOn) ?? row.lanes[0];
-	const read = useChanges(idea && told ? (oneEdit ? [told] : row.lanes) : []);
-	const change = told && read.get(told.variant);
-	const alike =
-		change !== undefined &&
-		(oneEdit ||
-			row.lanes.every((lane) => read.get(lane.variant)?.key === change.key));
-	const one = alike ? change : undefined;
+	// one request is read for all; the records say by themselves which cases got another edit
+	const edit = row.lanes[0]?.own[0]?.edit;
+	const others = row.lanes.filter((lane) => lane.own[0]?.edit !== edit).length;
+	const [chosen, setChosen] = useState<{ open: boolean; named: unknown }>();
+	// what is looked for is looked for in its samples
+	const isUnfolded =
+		!props.folded ||
+		(chosen && chosen.named === props.named
+			? chosen.open
+			: !!props.named || props.find.trim() !== "" || first.kind !== "newest");
 	return (
 		<div
 			className="ideapane"
 			data-testid="opened-idea"
 			data-component="experiment-idea"
 		>
-			{idea && one && !one.parent && (
-				<section className="changed">
-					<h4>Brought in as it is: no recorded change</h4>
-				</section>
+			{props.about(
+				<RequestContext
+					name="context"
+					cases={row.lanes.map((lane) => ({
+						name: lane.name,
+						lab: lane.lab,
+						variant: lane.variant,
+						sides: props.sidesOf(lane),
+					}))}
+					note={
+						others > 0
+							? `differs in ${others} of ${countOf(row.lanes.length, "case")}`
+							: undefined
+					}
+				/>,
 			)}
-			{idea && one?.parent && (
-				<section className="changed" data-component="experiment-change">
-					<h4>
-						diff from{" "}
-						{props.from ??
-							(one.parentIsOriginal ? "the original" : `v:${one.parent}`)}
-						{row.lanes.length > 1 && <small>the same on each call</small>}
-					</h4>
-					<Change change={one} />
-				</section>
+			{props.folded && (
+				<button
+					type="button"
+					className="cp-samples"
+					data-testid="samples-fold"
+					aria-expanded={isUnfolded}
+					onClick={() => setChosen({ open: !isUnfolded, named: props.named })}
+				>
+					{isUnfolded ? "▾" : "▸"} {props.folded}
+				</button>
 			)}
-			{!idea && (
-				<section className="changed">
-					<h4>The request as recorded</h4>
-				</section>
-			)}
-			{props.children}
-			{reads.length > 0 && (
-				<fieldset className="first" data-component="reply-mode">
-					<legend>Replies:</legend>
-					<button
-						type="button"
-						className="dt-chip"
-						aria-pressed={!whole}
-						data-testid="reply-as-read"
-						title={`what the agent read of them: ${reads.join(", ")}`}
-						onClick={() => setWhole(false)}
-					>
-						as read
-					</button>
-					<button
-						type="button"
-						className="dt-chip"
-						aria-pressed={whole}
-						data-testid="reply-whole"
-						onClick={() => setWhole(true)}
-					>
-						whole
-					</button>
-					{!whole && <span className="f">{reads.join(", ")}</span>}
-				</fieldset>
-			)}
-			<FirstChoice
-				row={row}
-				checks={props.checks}
-				first={props.first}
-				onFirst={props.onFirst}
-			/>
-			<CallsTable
-				lanes={row.lanes}
-				checks={props.checks}
-				asked={asked}
-				named={props.named}
-				ruleOf={(check) =>
-					experiment.mandate.checks?.find(({ name }) => name === check)
-						?.passesWhen
-				}
-			>
-				{(lane, line) => (
-					<CallSection
-						key={lane.variant}
-						{...line}
-						lane={lane}
-						idea={idea}
-						change={alike ? undefined : read.get(lane.variant)}
+			{isUnfolded && (
+				<>
+					{reads.length > 0 && (
+						<fieldset className="first" data-component="reply-mode">
+							<legend>Replies:</legend>
+							<button
+								type="button"
+								className="dt-chip"
+								aria-pressed={!whole}
+								data-testid="reply-as-read"
+								title={`what the agent read of them: ${reads.join(", ")}`}
+								onClick={() => setWhole(false)}
+							>
+								as read
+							</button>
+							<button
+								type="button"
+								className="dt-chip"
+								aria-pressed={whole}
+								data-testid="reply-whole"
+								onClick={() => setWhole(true)}
+							>
+								whole
+							</button>
+							{!whole && <span className="f">{reads.join(", ")}</span>}
+						</fieldset>
+					)}
+					<FirstChoice
+						row={row}
+						checks={props.checks}
 						first={props.first}
-						find={props.find}
-						found={
-							props.found?.find((each) => each.variant === lane.variant)
-								?.replies
-						}
-						reads={whole ? [] : reads}
-						named={
-							props.named?.variant === lane.variant
-								? props.named.try
-								: undefined
-						}
-						onOpenCall={props.onOpenCall}
+						onFirst={props.onFirst}
 					/>
-				)}
-			</CallsTable>
+					<CallsTable
+						lanes={row.lanes}
+						checks={props.checks}
+						asked={asked}
+						named={props.named}
+						ruleOf={(check) =>
+							experiment.mandate.checks?.find(({ name }) => name === check)
+								?.passesWhen
+						}
+					>
+						{(lane, line) => (
+							<CallSection
+								key={lane.variant}
+								{...line}
+								lane={lane}
+								first={props.first}
+								find={props.find}
+								found={
+									props.found?.find((each) => each.variant === lane.variant)
+										?.replies
+								}
+								reads={whole ? [] : reads}
+								named={
+									props.named?.variant === lane.variant
+										? props.named.try
+										: undefined
+								}
+								onOpenCall={props.onOpenCall}
+							/>
+						)}
+					</CallsTable>
+				</>
+			)}
 		</div>
 	);
 }
@@ -272,75 +271,11 @@ function FirstChoice(props: {
 export const labOfVariant = (variant: string): string =>
 	variant.replace(/-\d+$/, "");
 
-/** What one version says otherwise than the other it was compared with, on a case both answered. */
-export function ChangedBetween(props: {
-	variant: string;
-	against: string;
-	/** The name of the other. */
-	from: string;
-}) {
-	const { variant, against, from } = props;
-	const lab = labOfVariant(variant);
-	const reading = useVersionedRead<LabContext>(
-		`${contextPathOf(lab, variant)}?against=${encodeURIComponent(against)}`,
-		"",
-	);
-	return (
-		<section className="changed" data-component="experiment-change">
-			<h4>diff from {from}</h4>
-			{!reading ? (
-				<p className="f">reading the two requests…</p>
-			) : "problem" in reading ? (
-				<p className="f">the two could not be read ({reading.problem})</p>
-			) : (
-				<Change change={changeOf({ lab, variant }, reading.value)} />
-			)}
-		</section>
-	);
-}
-
-/** Where in a request a change stands, as it is said. */
-const partWordsOf = (address: string): string => {
-	const [, part, n] = /^(\w+)(?:\[(\d+)\])?/.exec(address) ?? [];
-	if (part === "system") return "the system prompt";
-	if (part === "tools") return "the tools";
-	return part === "messages" ? `message ${Number(n) + 1}` : address;
-};
-
-function Change(props: { change: VariantChange }) {
-	const { blocks, context } = props.change;
-	const parameters = context.parameterChanges ?? [];
-	return (
-		<div className="change rpane">
-			{blocks.map((block) => (
-				<div key={block.address}>
-					{(blocks.length > 1 || !block.address.startsWith("system")) && (
-						<span className="f">{partWordsOf(block.address)}</span>
-					)}
-					<TextDiff block={block} changesOnly />
-				</div>
-			))}
-			{parameters.map((each) => (
-				<p key={each.key}>
-					<code>{each.key}</code>{" "}
-					{"before" in each && <del>{JSON.stringify(each.before)}</del>}{" "}
-					{"after" in each ? JSON.stringify(each.after) : "removed"}
-				</p>
-			))}
-			{blocks.length === 0 && parameters.length === 0 && (
-				<p className="f">Nothing changed in the request.</p>
-			)}
-		</div>
-	);
-}
-
 // ── one recorded call ────────────────────────────────────────────────────
 
 function CallSection(props: {
 	lane: CallLane;
-	idea?: ExperimentIdea;
 	columns: CallColumns;
-	change?: VariantChange;
 	open: boolean;
 	onToggle: () => void;
 	first: RepliesFirst;
@@ -353,7 +288,7 @@ function CallSection(props: {
 	named?: number;
 	onOpenCall: (address: string) => void;
 }) {
-	const { lane, idea, open, columns } = props;
+	const { lane, open, columns } = props;
 	// its lab's rounds as they stand: the lab and its context are read again when one was sent, answered or graded
 	const version = useMemo(
 		() => (open ? JSON.stringify(lane.own) : ""),
@@ -433,7 +368,6 @@ function CallSection(props: {
 							tokens.
 						</p>
 					)}
-					{props.change && <Change change={props.change} />}
 					{words ? (
 						<Tally rounds={lane.own} />
 					) : !lab ? (
@@ -474,11 +408,6 @@ function CallSection(props: {
 								open the recorded call
 							</button>
 						)}
-						<RoundContext
-							lab={{ name: lane.lab }}
-							variant={lane.variant}
-							version={version}
-						/>
 					</div>
 				</div>
 			)}

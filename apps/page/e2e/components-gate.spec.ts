@@ -116,7 +116,7 @@ const PLACES = {
 		"experiment-comparison-row",
 		"experiment-version-row",
 		"experiment-idea",
-		"experiment-change",
+		"experiment-baseline",
 		"experiment-call",
 		"lab-round-context",
 	],
@@ -488,7 +488,13 @@ test("the shell and the tools carry every named component", async ({
 	await openedPane(page, '[data-testid="comparison-row"]');
 	// what was changed is read once the pane is open
 	await expect(
-		page.locator('[data-component="experiment-change"]').first(),
+		page.locator('[data-component="lab-round-context"]').first(),
+	).toBeVisible();
+	await seen(page, "experiments");
+	// the baseline opened from its card
+	await page.getByTestId("baseline").locator(".cp-v").click();
+	await expect(
+		page.locator('[data-component="experiment-baseline"]'),
 	).toBeVisible();
 	await seen(page, "experiments");
 	// A lab outside any experiment: its versions and the same pane.

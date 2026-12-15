@@ -145,21 +145,6 @@
 	font: var(--t2) var(--sans);
 	color: var(--faint);
 }
-.changed {
-	margin: 0 0 14px;
-}
-.change .tdiff {
-	padding: 8px 10px;
-	border: 1px solid var(--line);
-	border-radius: var(--r);
-	max-height: 220px;
-}
-.change > div + div {
-	margin-top: 8px;
-}
-.change .tdiff .del {
-	text-decoration: none;
-}
 .first {
 	display: flex;
 	flex-wrap: wrap;
@@ -397,9 +382,6 @@
 	max-height: 420px;
 	overflow: auto;
 }
-.ideapane .change .tdiff {
-	max-height: 220px;
-}
 .cs-more {
 	display: flex;
 	flex-wrap: wrap;
@@ -417,13 +399,17 @@
 .cs-more > button:hover {
 	text-decoration: underline;
 }
-.cs-more > .xpcard {
-	flex: 1 1 260px;
-	min-width: 0;
-	margin: 0;
-}
-.cs-more > .xpcard[open] {
-	flex-basis: 100%;
+.cp-samples {
+	width: 100%;
+	margin: 0 0 12px;
+	padding: 8px 0 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+	background: none;
+	color: var(--mute);
+	font: var(--t3) / 20px var(--sans);
+	text-align: left;
+	cursor: pointer;
 }
 .tallies {
 	width: 100%;

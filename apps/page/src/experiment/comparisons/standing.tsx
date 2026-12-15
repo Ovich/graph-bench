@@ -96,7 +96,7 @@ export function Standing(props: {
 }
 
 /** As its line in the list has it; while a human judges what it rests on, the bench leaves the decision out. */
-const keptBy = (kept: VersionDecision | undefined) =>
+export const keptBy = (kept: VersionDecision | undefined) =>
 	!kept ? "kept" : kept.humanWords ? "kept by human" : "kept by agent";
 
 const TIMES = ["", "", "second", "third", "fourth", "fifth"];

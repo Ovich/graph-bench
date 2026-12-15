@@ -1,14 +1,10 @@
 // The context of a lab's variant, drawn against its parent (call-labs#D26): folded to its change summary, then changes ·
 // whole · raw, the Parameters card, each changed block as a diff; and a reply's found words marked.
-import type {
-	LabContext,
-	LabDetail,
-	LabParameterChange,
-} from "@graph-bench/contracts";
+import type { LabContext, LabParameterChange } from "@graph-bench/contracts";
 import { useState } from "react";
 import { type ContextBlock, ContextBlocks } from "../calls";
 import { countOf } from "../lib/amount-words";
-import { ValueDiff } from "../lib/json-viewer";
+import { copyText, ValueDiff } from "../lib/json-viewer";
 import { type DiffLine, lineDiffOf } from "../lib/line-diff";
 import { jsonInText } from "../lib/read-json";
 import { TextChange } from "../lib/text-change";
@@ -54,91 +50,210 @@ function Segments<Mode extends string>(props: {
 	);
 }
 
-/** "system[0] · text, messages[2].content[0] · whitespace only", or what the context is when nothing changed. */
-function changeSummaryOf(
-	context: LabContext | undefined,
-	isBaseline: boolean,
-): string {
-	if (!context) return "reading…";
-	const changed = context.blocks.filter((block) => block.change);
-	const keys = (context.parameterChanges ?? []).map((change) => change.key);
-	const parameters = keys.length ? [`parameters · ${keys.join(", ")}`] : [];
-	if (changed.length === 0 && parameters.length) return parameters.join(", ");
-	if (changed.length === 0)
-		return isBaseline
-			? `the call's context · ${countOf(context.blocks.length, "block")}`
-			: `unchanged from ${context.parent ?? "its parent"}`;
-	return [...changed.map(changeWordsOf), ...parameters].join(", ");
+/** What the request is read beside. */
+export interface ContextSide {
+	words: string;
+	/** Absent, what it was made from. */
+	variant?: string;
+}
+/** The same version's request to one case, and what it can be read beside there; none, as it is. */
+export interface ContextCase {
+	name: string;
+	lab: string;
+	variant: string;
+	sides: ContextSide[];
 }
 
-/** `system[0] · 1 line changed` (v17's summary), `tools.json filled`, or the change's kind when it is neither. */
+/** Where in a request a block stands, as it is said. */
+function partOf(address: string): string {
+	const [, part, n] =
+		/^(system|tools|messages)\b(?:\[(\d+)\])?/.exec(address) ?? [];
+	return part === "messages" ? `message ${Number(n) + 1}` : (part ?? address);
+}
+
+/** `system · 6 lines changed`, `tools.json filled`, or the change's kind when it is neither. */
 function changeWordsOf(block: ContextBlock): string {
 	if (block.change === "fill") return `${block.address} filled`;
 	if (block.change !== "text" || block.parentText === undefined)
-		return `${block.address} · ${block.change}`;
+		return `${partOf(block.address)} · ${block.change}`;
 	const diff = lineDiffOf(block.parentText, block.text);
 	const lines = Math.max(
 		diff.filter((line) => line.sign === "+").length,
 		diff.filter((line) => line.sign === "-").length,
 	);
-	return `${block.address} · ${lines} ${lines === 1 ? "line" : "lines"} changed`;
+	return `${partOf(block.address)} · ${countOf(lines, "line")} changed`;
 }
 
-/** The context, folded to its change summary (v17 `StepContext`). */
-export function RoundContext(props: {
-	lab: Pick<LabDetail, "name">;
-	variant: string;
-	/** The lab's rounds as they stand: the context is read again when they change. */
-	version: string;
-}) {
-	const reading = useVersionedRead<LabContext>(
-		contextPathOf(props.lab.name, props.variant),
-		props.version,
+/** Longer ones are counted. */
+const SHORT_LINE = 90;
+
+/** The changed lines themselves when they are one or two short ones, else where and how much; what it is, when nothing changed. */
+function ChangeSummary({ context }: { context: LabContext }) {
+	const changed = context.blocks.filter((block) => block.change);
+	const parameters = (context.parameterChanges ?? []).map((each) =>
+		[
+			each.key,
+			"before" in each && valueText(each.before),
+			"before" in each && "→",
+			"after" in each ? valueText(each.after) : "removed",
+		]
+			.filter(Boolean)
+			.join(" "),
 	);
-	const context = reading && "value" in reading ? reading.value : undefined;
+	const lines = changed
+		.flatMap((block) => lineDiffOf(block.parentText ?? "", block.text))
+		.filter((line) => line.sign !== " " && line.text.trim() !== "");
+	const isShort =
+		changed.every((block) => block.change === "text") &&
+		lines.length > 0 &&
+		lines.length + parameters.length <= 2 &&
+		lines.every((line) => line.text.trim().length <= SHORT_LINE);
+	if (isShort)
+		return (
+			<>
+				{lines.map((line) => (
+					<code
+						key={`${line.sign}${line.text}`}
+						className={line.sign === "+" ? "add" : "del"}
+					>
+						{line.sign === "+" ? "+" : "−"} {line.text.trim()}
+					</code>
+				))}
+				{parameters.join(", ")}
+			</>
+		);
+	return (
+		[...changed.map(changeWordsOf), ...parameters].join(", ") ||
+		(context.parent
+			? "no change"
+			: `as it was sent · ${countOf(context.blocks.length, "block")}`)
+	);
+}
+
+/**
+ * A request, folded to what was changed in it; opened, its changes · whole · raw, and to copy. Beside what it is read, and
+ * to which case, is chosen on its line. The one place a request stands in: a version's, the baseline's, and as `diff` the
+ * two of a comparison, whose other side is given.
+ */
+export function RequestContext(props: {
+	name: "context" | "diff";
+	/** The first is read, until another is chosen. */
+	cases: ContextCase[];
+	/** `differs in 3 of 21 cases`. */
+	note?: string;
+}) {
+	const { name, cases, note } = props;
+	// the same one while it is open: in a batch another case is the newest at each act, and each would be read
+	const [caseOf, setCase] = useState(cases[0]?.variant);
+	const [beside, setBeside] = useState<string>();
 	const [mode, setMode] = useState<ContextMode>("changes");
 	const [open, setOpen] = useState(false);
+	const read = cases.find(({ variant }) => variant === caseOf) ?? cases[0];
+	const { lab = "", variant = "", sides = [] } = read ?? {};
+	const side = sides.find(({ words }) => words === beside) ?? sides[0];
+	// one that was sent never changes
+	const reading = useVersionedRead<LabContext>(
+		contextPathOf(lab, variant) +
+			(side?.variant ? `?against=${encodeURIComponent(side.variant)}` : ""),
+		"",
+	);
+	const context = reading && "value" in reading ? reading.value : undefined;
 	const changed = context?.blocks.filter((block) => block.change) ?? [];
 	// a round that changed only a parameter has changes too: its Parameters card (V4-3)
-	const anyChange =
-		changed.length > 0 || (context?.parameterChanges?.length ?? 0) > 0;
+	const anyParameter = (context?.parameterChanges?.length ?? 0) > 0;
 	const shownMode: ContextMode =
-		mode === "changes" && !anyChange ? "whole" : mode;
+		mode === "changes" && !changed.length && !anyParameter ? "whole" : mode;
+	const copy = () => {
+		if (!context) return;
+		const system = context.blocks.filter(({ address }) =>
+			address.startsWith("system"),
+		);
+		copyText(
+			shownMode === "raw"
+				? JSON.stringify(context.sent ?? null, null, 2)
+				: (system.length ? system : context.blocks)
+						.map(({ text }) => text)
+						.join("\n\n"),
+		);
+	};
 	return (
 		<details
-			className="xpcard"
+			className="xpcard ctx"
 			data-testid="round-context"
 			data-component="lab-round-context"
 			onToggle={(event) => setOpen(event.currentTarget.open)}
 		>
 			<summary>
-				<b>Context</b>
+				<b>{name}</b>
 				<span className="f" data-testid="context-change-summary">
-					{reading && "problem" in reading
-						? `could not be read (${reading.problem})`
-						: changeSummaryOf(context, props.variant === props.lab.name)}
+					{context ? (
+						<ChangeSummary context={context} />
+					) : reading && "problem" in reading ? (
+						`could not be read (${reading.problem})`
+					) : (
+						"reading…"
+					)}
 				</span>
+				{name === "context" && sides.length > 0 && (
+					<Choice
+						label="read beside"
+						options={sides.map(({ words }) => [words, `vs ${words}`])}
+						chosen={side?.words}
+						onChoose={setBeside}
+					/>
+				)}
+				{note && <span className="f">{note}</span>}
+				{open && cases.length > 1 && (
+					<Choice
+						label="the case"
+						options={cases.map((each) => [each.variant, each.name])}
+						chosen={variant}
+						onChoose={setCase}
+					/>
+				)}
 				<span className="grow" />
 				{/* v17 `LabMode`: on the summary line, right, while the context is open */}
 				{context && open && (
-					<Segments
-						modes={["changes", "whole", "raw"]}
-						mode={shownMode}
-						onMode={setMode}
-						testId="context-mode"
-						component="lab-mode"
-					/>
+					<>
+						<Segments
+							modes={["changes", "whole", "raw"]}
+							mode={shownMode}
+							onMode={setMode}
+							testId="context-mode"
+							component="lab-mode"
+						/>
+						{shownMode !== "changes" && (
+							<button
+								type="button"
+								className="ctx-copy"
+								title={
+									shownMode === "raw"
+										? "the request as sent"
+										: "the prompt whole"
+								}
+								onClick={(event) => {
+									event.preventDefault();
+									copy();
+								}}
+							>
+								copy
+							</button>
+						)}
+					</>
 				)}
 			</summary>
-			{context && (
-				<div className="xpbody">
-					<ParametersCard key={context.variant} context={context} />
+			{context && open && (
+				<div className="xpbody rpane">
+					{(anyParameter || shownMode === "raw") && (
+						<ParametersCard
+							key={`${context.variant}${shownMode}`}
+							context={context}
+						/>
+					)}
 					{shownMode === "raw" ? (
 						<pre className="rawctx" data-testid="context-raw">
 							{JSON.stringify(context.sent ?? null, null, 2)}
 						</pre>
-					) : shownMode === "changes" && changed.length === 0 ? (
-						<div className="f labnote">No change in context.</div>
 					) : (
 						<div className="xc" data-component="call-context">
 							<ContextBlocks
@@ -153,6 +268,32 @@ export function RoundContext(props: {
 				</div>
 			)}
 		</details>
+	);
+}
+
+/** One of several, on the line; the only one is said. */
+function Choice(props: {
+	label: string;
+	options: [value: string, words: string][];
+	chosen: string | undefined;
+	onChoose: (value: string) => void;
+}) {
+	if (props.options.length < 2)
+		return <span className="f">{props.options[0]?.[1]}</span>;
+	return (
+		<select
+			aria-label={props.label}
+			value={props.chosen}
+			// inside a summary, a choice never folds its card
+			onClick={(event) => event.preventDefault()}
+			onChange={(event) => props.onChoose(event.target.value)}
+		>
+			{props.options.map(([value, words]) => (
+				<option key={value} value={value}>
+					{words}
+				</option>
+			))}
+		</select>
 	);
 }
 
@@ -307,12 +448,7 @@ function jsonPairOf(before: string, after: string) {
 }
 
 /** A changed block's text against its parent's: JSON by the paths that changed, else as hunks; `whole`, every unchanged line with them. */
-export function TextDiff(props: {
-	block: ContextBlock;
-	whole?: boolean;
-	/** Only the lines added and removed: what changed at a glance, the context being a press away. */
-	changesOnly?: boolean;
-}) {
+export function TextDiff(props: { block: ContextBlock; whole?: boolean }) {
 	const { change, parentText = "", text } = props.block;
 	const json = change === "fill" ? undefined : jsonPairOf(parentText, text);
 	if (json)
@@ -326,13 +462,7 @@ export function TextDiff(props: {
 		change === "fill"
 			? text.split("\n").map((text): DiffLine => ({ sign: "+", text }))
 			: lineDiffOf(parentText, text);
-	const shown = changedLinesOf(
-		props.whole
-			? lines
-			: props.changesOnly
-				? lines.filter((line) => line.sign !== " " && line.text.trim() !== "")
-				: hunksOf(lines),
-	);
+	const shown = changedLinesOf(props.whole ? lines : hunksOf(lines));
 	return (
 		<pre className="tdiff" data-testid="block-diff">
 			{shown.map((line, index) =>

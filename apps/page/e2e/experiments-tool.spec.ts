@@ -171,6 +171,9 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 		await expect(idea).toContainText("yes, keep it");
 		// the peer's opinion in its own words
 		await expect(idea).toContainText("drops the date");
+		// the baseline: what is known of it first, its samples a press away
+		await expect(page.getByTestId("baseline-view")).toBeVisible();
+		await idea.getByTestId("samples-fold").click();
 		await idea.getByTestId("idea-call").locator(".cs-head").waitFor();
 		// its one sample, and no other version's beside it
 		await expect(page.getByTestId("reply")).toHaveCount(1);

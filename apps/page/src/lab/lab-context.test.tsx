@@ -34,7 +34,6 @@ test("a changed block's unchanged lines fold in changes, and all read in whole, 
 const changed = (parentText: string, text: string) =>
 	renderToStaticMarkup(
 		<TextDiff
-			changesOnly
 			block={{
 				address: "messages[0].content[0]",
 				role: "user",

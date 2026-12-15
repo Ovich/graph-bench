@@ -4,14 +4,16 @@ import {
 	type Comparison,
 	DECISION_WORDS,
 	type ExperimentComparisons,
+	type ExperimentVersion,
 	signedGrade,
 	type VersionKey,
 } from "@graph-bench/contracts";
-import { Fragment, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
+import { Baseline } from "./baseline";
 import { isBeingJudgedByHuman } from "./blind-judging";
 import { Decided } from "./comparison-words";
 import { RowTip, shortJudge } from "./comparisons-list";
@@ -29,23 +31,28 @@ export function VersionComparisons(props: {
 	held: ExperimentComparisons;
 	row: IdeaRow;
 	onOpen: (n: number) => void;
+	/** Its request, folded. */
+	children: ReactNode;
 }) {
 	const { held } = props;
 	const version = versionOfRow(held, props.row);
-	if (!version) return null;
+	if (!version) return props.children;
 	const decision = decisionOf(held, version.key);
-	const judgedBy = judgedByOf(held, version);
-	const soFar = judgedSoFarOf(held, version);
+	const isBaseline = version.key === held.reference.version;
 	return (
 		<div className="cp-version">
 			<JudgingWarning held={held} versions={[version.key]} />
-			{decision && (
-				<div className="cp-decision">
-					<Decided decision={decision} />
-					<p>
-						<Confirmed held={held} decision={decision} />
-					</p>
-				</div>
+			{isBaseline ? (
+				<Baseline held={held} />
+			) : (
+				decision && (
+					<div className="cp-decision">
+						<Decided decision={decision} />
+						<p>
+							<Confirmed held={held} decision={decision} />
+						</p>
+					</div>
+				)
 			)}
 			{version.opinions.map((opinion) => (
 				<p key={`${opinion.by}${opinion.at}`}>
@@ -53,19 +60,52 @@ export function VersionComparisons(props: {
 					<Moment at={opinion.at} what="said" />
 				</p>
 			))}
-			<p>
-				{countOf(version.answers, "sample")}, {countOf(version.cases, "case")} ·{" "}
-				<b title={judgedBy}>{shortJudge(judgedBy)}</b>
-				{soFar && `, ${soFar}`}
-				{version.checks.map((check) => (
-					<Fragment key={check.name}>
-						{" · "}
-						{check.name} <b>{check.count}</b>/{check.of}
-					</Fragment>
-				))}
-			</p>
-			<Compared held={held} of={version.key} onOpen={props.onOpen} />
+			{props.children}
+			{!isBaseline && (
+				<>
+					<p>
+						<SamplesOf held={held} version={version} />
+					</p>
+					<Compared held={held} of={version.key} onOpen={props.onOpen} />
+				</>
+			)}
 		</div>
+	);
+}
+
+/** The baseline's samples are folded to their line: what is known of it comes first. */
+export function foldedSamplesOf(held: ExperimentComparisons, row: IdeaRow) {
+	const version = versionOfRow(held, row);
+	return version?.key === held.reference.version ? (
+		<SamplesOf held={held} version={version} />
+	) : undefined;
+}
+
+/** `252 samples, 21 cases · 3 judges · dates 244/252`. */
+function SamplesOf(props: {
+	held: ExperimentComparisons;
+	version: ExperimentVersion;
+}) {
+	const { held, version } = props;
+	const judgedBy = judgedByOf(held, version);
+	const soFar = judgedSoFarOf(held, version);
+	return (
+		<>
+			{countOf(version.answers, "sample")}, {countOf(version.cases, "case")}
+			{judgedBy && (
+				<>
+					{" "}
+					· <b title={judgedBy}>{shortJudge(judgedBy)}</b>
+				</>
+			)}
+			{soFar && `, ${soFar}`}
+			{version.checks.map((check) => (
+				<Fragment key={check.name}>
+					{" · "}
+					{check.name} <b>{check.count}</b>/{check.of}
+				</Fragment>
+			))}
+		</>
 	);
 }
 

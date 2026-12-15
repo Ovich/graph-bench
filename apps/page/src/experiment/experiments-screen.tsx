@@ -18,6 +18,7 @@ import { Stays } from "../lib/side-by-side";
 import { Fact, matchesFilter, ToolPage } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import { useChanges } from "./changes";
+import { VersionTitle } from "./comparisons/baseline";
 import { OpensCall } from "./comparisons/calls";
 import { ComparisonPane, ComparisonTitle } from "./comparisons/comparison-pane";
 import { ComparisonsList, Tally } from "./comparisons/comparisons-list";
@@ -29,6 +30,7 @@ import {
 	isUnchanged,
 	rowOfVersion,
 	rowsOf,
+	sidesOf,
 	useComparisons,
 	versionOfRow,
 } from "./comparisons/comparisons-reading";
@@ -40,12 +42,11 @@ import {
 import { SAYS } from "./comparisons/says";
 import { Standing } from "./comparisons/standing";
 import { StepsGraph } from "./comparisons/steps-graph";
-import { VersionComparisons } from "./comparisons/version-comparisons";
 import {
-	numberOf,
-	OpensVersion,
-	VersionName,
-} from "./comparisons/version-name";
+	foldedSamplesOf,
+	VersionComparisons,
+} from "./comparisons/version-comparisons";
+import { OpensVersion } from "./comparisons/version-name";
 import { VersionsList } from "./comparisons/versions-list";
 import {
 	ExperimentHead,
@@ -439,11 +440,6 @@ function OpenedExperiment(
 					row.variants.includes(place.round?.variant ?? ""),
 				),
 			);
-	/** The name of the version it was made from. */
-	const fromOf = (key: string | undefined) => {
-		const from = held?.versions.find((each) => each.key === key)?.from;
-		return held && from && numberOf(held, from);
-	};
 	return (
 		<OpensRubric value={openRubric}>
 			{lab ? (
@@ -534,7 +530,7 @@ function OpenedExperiment(
 										<>
 											<span className="cp-title">
 												{held && versionOfRow(held, shown.version) ? (
-													<VersionName
+													<VersionTitle
 														held={held}
 														of={versionOfRow(held, shown.version)?.key ?? ""}
 													/>
@@ -558,8 +554,29 @@ function OpenedExperiment(
 											key={shown.key}
 											experiment={experiment}
 											row={shown.version}
-											from={
-												held && fromOf(versionOfRow(held, shown.version)?.key)
+											sidesOf={(lane) =>
+												held
+													? sidesOf(held, versions, shown.version, lane)
+													: shown.version.idea
+														? [
+																{ words: "its parent" },
+																{ words: "original", variant: lane.lab },
+															]
+														: []
+											}
+											folded={held && foldedSamplesOf(held, shown.version)}
+											about={(request) =>
+												held ? (
+													<VersionComparisons
+														held={held}
+														row={shown.version}
+														onOpen={openComparison}
+													>
+														{request}
+													</VersionComparisons>
+												) : (
+													request
+												)
 											}
 											checks={rows.checks}
 											find={filter}
@@ -568,15 +585,7 @@ function OpenedExperiment(
 											named={addressed}
 											onFirst={setFirst}
 											onOpenCall={props.onOpenCall}
-										>
-											{held && (
-												<VersionComparisons
-													held={held}
-													row={shown.version}
-													onOpen={openComparison}
-												/>
-											)}
-										</IdeaPane>
+										/>
 									) : (
 										held &&
 										shown.compared.comparison && (

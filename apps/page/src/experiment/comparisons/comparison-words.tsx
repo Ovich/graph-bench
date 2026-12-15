@@ -50,6 +50,13 @@ export const Picks = ({ pairs }: Pick<ComparisonNumbers, "pairs">) => (
 	</span>
 );
 
+/** `compare:15`, which opens it. */
+export const CompareLink = ({ n }: { n: number }) => (
+	<a className="cp-link" href={`#${encodeURIComponent(`compare:${n}`)}`}>
+		compare:{n}
+	</a>
+);
+
 /** What the same two were found to be before this one; each opens. */
 export function Earlier({ comparison }: { comparison: Comparison }) {
 	const { earlier = [] } = comparison;
@@ -62,8 +69,7 @@ export function Earlier({ comparison }: { comparison: Comparison }) {
 			{earlier.map(({ n, found }, index) => (
 				<span key={n}>
 					{index > 0 && ", "}
-					<a href={`#${encodeURIComponent(`compare:${n}`)}`}>compare:{n}</a> was{" "}
-					{FINDING_WORDS[found]}
+					<CompareLink n={n} /> was {FINDING_WORDS[found]}
 				</span>
 			))}
 		</p>

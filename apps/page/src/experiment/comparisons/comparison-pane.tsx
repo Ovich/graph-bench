@@ -11,10 +11,11 @@ import type {
 	Side,
 } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
+import { RequestContext } from "../../lab";
 import { percentOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { usePaneSteps } from "../../lib/tool-page";
-import { ChangedBetween, labOfVariant } from "../idea-pane";
+import { labOfVariant } from "../idea-pane";
 import {
 	endJudging,
 	isBeingJudgedByHuman,
@@ -114,10 +115,16 @@ function WhatChanged(props: {
 	// with no pair yet the two may be of two cases, whose messages differ by themselves: said by neither
 	if (!pair && labOfVariant(variant) !== labOfVariant(against)) return null;
 	return (
-		<ChangedBetween
-			variant={variant}
-			against={against}
-			from={numberOf(held, comparison.b)}
+		<RequestContext
+			name="diff"
+			cases={[
+				{
+					name: "",
+					lab: labOfVariant(variant),
+					variant,
+					sides: [{ words: numberOf(held, comparison.b), variant: against }],
+				},
+			]}
 		/>
 	);
 }

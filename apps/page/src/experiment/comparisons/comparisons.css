@@ -334,8 +334,48 @@
 	border-top: 1px solid var(--line2);
 	border-bottom: 1px solid var(--line2);
 }
-.cp-decision + .changed {
+.cp-decision + .ctx {
 	margin-top: 10px;
+}
+/* ── the baseline opened ── */
+.cp-mark {
+	display: inline-block;
+	margin-right: 8px;
+	padding: 1px 9px;
+	border-radius: 9px;
+	background: var(--ok);
+	color: var(--bg2);
+	font: 600 var(--t2) / 18px var(--sans);
+}
+/* in a header whose buttons are icons */
+.cp-mark .term {
+	width: auto;
+	height: auto;
+	padding: 0;
+	color: inherit;
+	font: inherit;
+}
+.cp-version .cp-baseline {
+	display: grid;
+	grid-template-columns: 84px minmax(0, 1fr);
+	gap: 9px 12px;
+	margin: 10px 0 14px;
+}
+.cp-baseline dt {
+	color: var(--mute);
+}
+.cp-baseline dd {
+	margin: 0;
+}
+.cp-step {
+	display: inline-block;
+	margin-right: 6px;
+}
+.cp-met {
+	display: grid;
+	grid-template-columns: 78px 88px 100px 42px minmax(0, 1fr);
+	gap: 8px;
+	color: var(--mute);
 }
 .cp-first {
 	display: flex;
@@ -793,7 +833,9 @@
 	min-width: 0;
 }
 .cp .cp-link,
-.cp-pane .cp-link {
+.cp-pane .cp-link,
+.cp-version .cp-link {
+	color: inherit;
 	flex: none;
 	text-decoration: underline;
 	text-decoration-color: var(--mark);
