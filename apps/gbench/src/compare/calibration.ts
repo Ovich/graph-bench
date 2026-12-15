@@ -1,19 +1,19 @@
-// The human as a judge (the compare spec, second slice): pairs drawn by lot, shown with nothing that names a side, each pick
+// The human's calibration (the compare spec, second slice; its name the human's, 2026-12-15): pairs drawn by lot, shown with nothing that names a side, each pick
 // kept at once, taken up again later. What they find stands beside the judges' numbers and is never in them.
 import { randomBytes, randomInt } from "node:crypto";
 import type {
 	ActivityRow,
-	BlindAct,
-	BlindJudging,
-	BlindRefusal,
-	HumanJudging,
+	Calibration,
+	CalibrationAct,
+	CalibrationPairs,
+	CalibrationRefusal,
 	Side,
 } from "@graph-bench/contracts";
 import type { ExperimentContext } from "../experiment";
 import {
+	type CalibrationPicks,
 	type ComparisonRecord,
 	type ComparisonSetup,
-	type HumanPicks,
 	type PairRecord,
 	sidePicked,
 } from "../records";
@@ -26,7 +26,7 @@ const PAIRS_ASKED = 12;
 function drawn(
 	pairs: readonly PairRecord[],
 	opened: readonly number[],
-): HumanPicks {
+): CalibrationPicks {
 	const read = pairs.filter((pair) => pair.file !== undefined);
 	const open = shuffled(read.filter((pair) => !opened.includes(pair.n)));
 	const usual = new Set(read.map((pair) => pair.case)).size;
@@ -51,20 +51,20 @@ export const translationsOf = (
 	return a && b ? { a, b } : {};
 };
 
-const leftIn = ({ pairs }: HumanPicks): number =>
+const leftIn = ({ pairs }: CalibrationPicks): number =>
 	pairs.filter((pair) => !pair.better).length;
 
 /** What they judge now; undefined when they do not. */
-export function blindJudging(
+export function calibrationPairsOf(
 	context: ExperimentContext,
 	n: number,
-): BlindJudging | undefined {
+): CalibrationPairs | undefined {
 	const { comparisons } = context.records;
 	const setup = comparisons.get(n)?.setup;
-	if (!setup?.human || setup.human.finishedAt) return undefined;
+	if (!setup?.calibration || setup.calibration.finishedAt) return undefined;
 	const pairs = new Map(comparisons.pairsOf(n).map((pair) => [pair.n, pair]));
 	return {
-		pairs: setup.human.pairs.map(({ n, first, ...asked }) => {
+		pairs: setup.calibration.pairs.map(({ n, first, ...asked }) => {
 			const pair = pairs.get(n) as PairRecord;
 			const translated = translationsOf(setup, pair);
 			const replyOf = (side: Side) => ({
@@ -77,8 +77,8 @@ export function blindJudging(
 				replies: [replyOf(first), replyOf(otherOf(first))],
 			};
 		}),
-		left: leftIn(setup.human),
-		...(setup.human.unseen ? { unseen: setup.human.unseen } : {}),
+		left: leftIn(setup.calibration),
+		...(setup.calibration.unseen ? { unseen: setup.calibration.unseen } : {}),
 	};
 }
 
@@ -86,51 +86,59 @@ export function blindJudging(
 export function blindActed(
 	context: ExperimentContext,
 	n: number,
-	act: BlindAct,
-): BlindJudging | { left: number } | BlindRefusal {
+	act: CalibrationAct,
+): CalibrationPairs | { left: number } | CalibrationRefusal {
 	const { comparisons } = context.records;
 	const record = comparisons.get(n);
-	if (!record?.ended || record.setup.kind === "same" || record.setup.imported)
+	if (
+		!record?.ended ||
+		record.setup.kind === "selfCheck" ||
+		record.setup.imported
+	)
 		return { refused: `compare:${n} has no two versions judged yet` };
-	const { human, ...setup } = record.setup;
-	if (human?.finishedAt) return { refused: "they have finished: it stands" };
-	const kept = (now?: HumanPicks) => {
-		const humanSaw = [
-			...(setup.humanSaw ?? []),
-			...(human?.pairs ?? []).map((pair) => pair.n),
+	const { calibration, ...setup } = record.setup;
+	if (calibration?.finishedAt)
+		return { refused: "they have finished: it stands" };
+	const kept = (now?: CalibrationPicks) => {
+		const calibrationSeen = [
+			...(setup.calibrationSeen ?? []),
+			...(calibration?.pairs ?? []).map((pair) => pair.n),
 		];
 		comparisons.pick(n, [], {
-			setup: { ...setup, ...(now ? { human: now } : { humanSaw }) },
+			setup: {
+				...setup,
+				...(now ? { calibration: now } : { calibrationSeen }),
+			},
 		});
 		return { left: now ? leftIn(now) : 0 };
 	};
 	if (act.act === "start") {
 		// taken up again: the same pairs, their picks kept
-		const seen = [...(act.opened ?? []), ...(setup.humanSaw ?? [])];
-		const now = human ?? drawn(comparisons.pairsOf(n), seen);
+		const seen = [...(act.opened ?? []), ...(setup.calibrationSeen ?? [])];
+		const now = calibration ?? drawn(comparisons.pairsOf(n), seen);
 		if (now.pairs.length === 0)
 			return { refused: "no pair is left that they have not seen" };
-		if (!human) kept(now);
-		return blindJudging(context, n) as BlindJudging;
+		if (!calibration) kept(now);
+		return calibrationPairsOf(context, n) as CalibrationPairs;
 	}
-	if (!human) return { refused: "they are not judging it" };
+	if (!calibration) return { refused: "they are not calibrating on it" };
 	if (act.act === "giveUp") return kept();
 	if (act.act === "finish")
-		return leftIn(human)
-			? { refused: `${leftIn(human)} are left to pick` }
-			: kept({ ...human, finishedAt: context.clock().toISOString() });
+		return leftIn(calibration)
+			? { refused: `${leftIn(calibration)} are left to pick` }
+			: kept({ ...calibration, finishedAt: context.clock().toISOString() });
 	const { id, better, why, was } = act;
-	const asked = human.pairs.find((pair) => pair.id === id);
+	const asked = calibration.pairs.find((pair) => pair.id === id);
 	if (!["1", "2", "tie"].includes(better) || !asked)
 		return { refused: "a pick is 1, 2 or tie, on a pair they were shown" };
 	if (asked.better !== was)
 		return {
 			refused: "this pair was picked meanwhile, in another tab",
-			now: blindJudging(context, n) as BlindJudging,
+			now: calibrationPairsOf(context, n) as CalibrationPairs,
 		};
 	return kept({
-		...human,
-		pairs: human.pairs.map((pair) => {
+		...calibration,
+		pairs: calibration.pairs.map((pair) => {
 			if (pair.id !== id) return pair;
 			const { why: _before, ...rest } = pair;
 			return { ...rest, better, ...(why?.trim() ? { why: why.trim() } : {}) };
@@ -139,20 +147,20 @@ export function blindActed(
 }
 
 /** How far they are, and what they found once they finished. */
-export function humanJudgingOf(
-	{ setup: { human } }: ComparisonRecord,
+export function calibrationOf(
+	{ setup: { calibration } }: ComparisonRecord,
 	pairs: readonly PairRecord[],
-): HumanJudging | undefined {
-	if (!human) return undefined;
-	const of = human.pairs.length;
-	const judged = { count: of - leftIn(human), of };
-	if (!human.finishedAt) return { judged };
+): Calibration | undefined {
+	if (!calibration) return undefined;
+	const of = calibration.pairs.length;
+	const judged = { count: of - leftIn(calibration), of };
+	if (!calibration.finishedAt) return { judged };
 	const judges = new Map(pairs.map((pair) => [pair.n, pair.better]));
-	const sides = human.pairs.map(sidePicked);
+	const sides = calibration.pairs.map(sidePicked);
 	const count = (better: Side | "tie") =>
 		sides.filter((side) => side === better).length;
-	const compared = human.pairs.filter((pair) => judges.get(pair.n));
-	const asJudges = compared.filter(
+	const compared = calibration.pairs.filter((pair) => judges.get(pair.n));
+	const judgeAgreement = compared.filter(
 		(pair) => judges.get(pair.n) === sidePicked(pair),
 	);
 	return {
@@ -161,8 +169,9 @@ export function humanJudgingOf(
 			a: count("a"),
 			b: count("b"),
 			ties: count("tie"),
-			asJudges: { count: asJudges.length, of: compared.length },
-			at: human.finishedAt,
+			judgeAgreement: { count: judgeAgreement.length, of: compared.length },
+			asJudges: { count: judgeAgreement.length, of: compared.length },
+			at: calibration.finishedAt,
 		},
 	};
 }
@@ -172,14 +181,14 @@ export function humanJudgingOf(
 type Told = Record<string, unknown>;
 
 /**
- * An answer for the page without what a comparison the human judges now found: its numbers, its pairs, every decision on it
+ * An answer for the page without what a comparison under the human's calibration found: its numbers, its pairs, every decision on it
  * and every mention of its finding. The agent's answers are not cut: it has judged nothing and may not say.
  */
 export function withoutJudged<Answer>(
 	context: ExperimentContext,
 	answer: Answer,
 ): Answer {
-	const now = context.records.comparisons.judgedNow();
+	const now = context.records.comparisons.calibratingNow();
 	if (now.length === 0) return answer;
 	const isNow = (n: unknown) => now.includes(n as number);
 	/** `{n, found}` of a basis, a confirmation or an earlier one; `{side, n}`, which says it chose one. */
@@ -223,7 +232,7 @@ export const withoutWords = (
 	row: ActivityRow,
 ): ActivityRow => {
 	const named = context.records.comparisons
-		.judgedNow()
+		.calibratingNow()
 		.find((n) =>
 			new RegExp(`\\bcompare:${n}\\b`).test(`${row.command} ${row.text}`),
 		);
@@ -231,7 +240,7 @@ export const withoutWords = (
 		? {
 				...row,
 				command: undefined,
-				text: `compare:${named}, while you judge it`,
+				text: `compare:${named}, while you calibrate on it`,
 			}
 		: row;
 };

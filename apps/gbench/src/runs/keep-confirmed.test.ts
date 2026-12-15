@@ -314,7 +314,7 @@ test("a version against itself never answers with another's files; another rule 
 	await send("shorter");
 	await bench.compare(["v1"]);
 	const itself = await bench.compare(["v1", "v1"]);
-	expect(itself.data).toMatchObject({ n: 2, kind: "same" });
+	expect(itself.data).toMatchObject({ n: 2, kind: "selfCheck" });
 	judged(await bench.compare(["v1"]), even());
 	await bench.compare(["v1"]);
 	const { tries, variants } = bench.context.records;

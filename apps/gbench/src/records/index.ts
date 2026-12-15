@@ -47,9 +47,9 @@ export type {
 	CapturedCallRecord,
 } from "./captured-calls-records";
 export type {
+	CalibrationPicks,
 	ComparisonRecord,
 	ComparisonSetup,
-	HumanPicks,
 	PairRecord,
 	PairSide,
 } from "./comparisons-records";

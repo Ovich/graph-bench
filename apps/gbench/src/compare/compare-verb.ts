@@ -103,7 +103,7 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 	if (request.flags.translations)
 		return translated(
 			context,
-			ofBoth.findLast((each) => each.setup.kind !== "same"),
+			ofBoth.findLast((each) => each.setup.kind !== "selfCheck"),
 			request.inputText ?? "",
 		);
 	const isFull = ({ setup }: ComparisonRecord) => setup.kind === "full";
@@ -212,7 +212,8 @@ function askedOf(
 	const open = context.records.comparisons
 		.of(experiment.id)
 		.findLast(
-			(each) => !each.ended && each.setup.kind !== "same" && isOf(each, a.key),
+			(each) =>
+				!each.ended && each.setup.kind !== "selfCheck" && isOf(each, a.key),
 		);
 	const other = open && (open.a === a.key ? open.b : open.a);
 	const key = other ?? Experiment.reference(context, experiment).version;
@@ -241,7 +242,7 @@ function askedOf(
 		...(a.key === Experiment.start(context, experiment)
 			? { a: b, b: a }
 			: { a, b }),
-		kind: a.key === b.key ? "same" : most === 1 ? "look" : "full",
+		kind: a.key === b.key ? "selfCheck" : most === 1 ? "look" : "full",
 		most,
 		isFresh: flags.fresh === true,
 		criteria,
@@ -273,7 +274,7 @@ function started(
 	const drawn = drawnPairs(context, {
 		a,
 		b,
-		isSame: asked.kind === "same",
+		isSelfCheck: asked.kind === "selfCheck",
 		most: asked.most,
 		...(texts ? { texts, leftOut } : {}),
 		out: isFresh ? spent : new Set(),
@@ -422,7 +423,7 @@ function undecided(context: LabContext): string[] {
 	const versions = Experiment.versions(context, experiment);
 	const compared = context.records.comparisons
 		.of(experiment.id)
-		.filter((each) => each.setup.kind !== "same" && !each.setup.imported);
+		.filter((each) => each.setup.kind !== "selfCheck" && !each.setup.imported);
 	const settled = comparisonsIn(context, experiment)
 		.decisions.filter(({ kind }) => kind !== "go on")
 		.map(({ version }) => version);

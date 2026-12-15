@@ -93,9 +93,9 @@ function pairLines(
 	return [
 		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: ${pair.result}${gradesOf(pair)}`,
 		...(pair.why ? [`judge: ${pair.why}`] : []),
-		...(pair.human
+		...(pair.calibration
 			? [
-					`the human: ${pair.human.result}${pair.human.why ? `, ${pair.human.why}` : ""}`,
+					`the human's calibration: ${pair.calibration.result}${pair.calibration.why ? `, ${pair.calibration.why}` : ""}`,
 				]
 			: []),
 		...messages.flatMap(({ role, text }) => [`${role}:`, indented(text)]),

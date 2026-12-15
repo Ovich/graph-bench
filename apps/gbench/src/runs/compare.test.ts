@@ -246,10 +246,10 @@ test("a version against itself: each pair in both orders, with two judges, and h
 	// a judge that always takes the first never agrees with itself
 	judged(first, () => "1");
 	const done = await bench.compare(["original", "original"]);
-	expect(done.text).toContain("the judge against itself");
+	expect(done.text).toContain("self-check of the judge");
 	expect(numbersIn(done)).toMatchObject({
 		verdict: "not certain",
-		ordersAgree: { count: 0, of: 6 },
+		selfCheck: { count: 0, of: 6 },
 		second: { count: 0, of: 12 },
 	});
 });

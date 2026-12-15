@@ -16,6 +16,8 @@ import type { InstanceLifetime } from "./lifetime";
 import {
 	activityResponse,
 	cacheResponse,
+	calibratedResponse,
+	calibrationResponse,
 	callDetailResponse,
 	callsResponse,
 	channelLogResponse,
@@ -27,8 +29,6 @@ import {
 	experimentFoundResponse,
 	experimentResponse,
 	experimentsResponse,
-	judgedResponse,
-	judgingResponse,
 	labResponse,
 	labsResponse,
 	liveResponse,
@@ -189,12 +189,29 @@ export function servePage(options: PageServerOptions) {
 			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
 				comparisonResponse(options.verbContext, request.params.n ?? ""),
 			),
-			"/api/comparisons/:n/picks": {
+			"/api/comparisons/:n/calibration": {
 				GET: forPage((request: Bun.BunRequest<string>) =>
-					judgingResponse(options.verbContext, request.params.n ?? ""),
+					calibrationResponse(options.verbContext, request.params.n ?? ""),
 				),
 				POST: forPageWrite((request: Bun.BunRequest<string>) =>
-					judgedResponse(options.verbContext, request.params.n ?? "", request),
+					calibratedResponse(
+						options.verbContext,
+						request.params.n ?? "",
+						request,
+					),
+				),
+			},
+			// the route of before, for pages of 0.1.x
+			"/api/comparisons/:n/picks": {
+				GET: forPage((request: Bun.BunRequest<string>) =>
+					calibrationResponse(options.verbContext, request.params.n ?? ""),
+				),
+				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+					calibratedResponse(
+						options.verbContext,
+						request.params.n ?? "",
+						request,
+					),
 				),
 			},
 			"/api/experiments/:id/found": forPage((request: Bun.BunRequest<string>) =>

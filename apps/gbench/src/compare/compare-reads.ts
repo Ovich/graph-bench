@@ -16,9 +16,9 @@ import {
 } from "../experiment";
 import { Lab } from "../lab";
 import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
+import { calibrationOf, translationsOf } from "./calibration";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf } from "./compare-pairs";
-import { humanJudgingOf, translationsOf } from "./human-judging";
 
 const wordsIn = (text: string): number =>
 	text.split(/\s+/).filter(Boolean).length;
@@ -75,29 +75,29 @@ function readComparison(
 	const isDone = (file: number) =>
 		pairs.every((pair) => pair.file !== file || isPicked(pair));
 	const numbers = record.ended ? numbersIn(record, pairs) : undefined;
-	const human = humanJudgingOf(record, pairs);
+	const calibration = calibrationOf(record, pairs);
 	const held = context.records.comparisons.of(record.experiment);
 	const isOfBoth = ({ a, b }: ComparisonRecord) =>
 		(a === record.a && b === record.b) || (a === record.b && b === record.a);
 	const earlier = held.flatMap((each) => {
 		const found = Experiment.findingOn(each, record.a);
 		return each.id < record.id &&
-			setup.kind !== "same" &&
+			setup.kind !== "selfCheck" &&
 			found &&
 			isOfBoth(each)
 			? [{ n: each.id, found }]
 			: [];
 	});
 	const same =
-		setup.kind === "same"
+		setup.kind === "selfCheck"
 			? undefined
 			: held.findLast(
 					(each) =>
-						each.setup.kind === "same" &&
+						each.setup.kind === "selfCheck" &&
 						each.ended &&
 						each.setup.rubric === setup.rubric,
 				);
-	const itself = same && comparisonOf(context, same).numbers?.ordersAgree;
+	const itself = same && comparisonOf(context, same).numbers?.selfCheck;
 	return {
 		n: record.id,
 		at: record.at,
@@ -133,9 +133,21 @@ function readComparison(
 		failed: setup.failed,
 		...(setup.leftOut ? { leftOut: setup.leftOut } : {}),
 		messagesLeftOut: setup.messagesLeftOut,
-		...(human ? { human } : {}),
-		...(numbers ? { numbers } : {}),
-		...(itself ? { againstItself: { n: same.id, ...itself } } : {}),
+		...(calibration ? { calibration, human: calibration } : {}),
+		...(numbers
+			? {
+					numbers: {
+						...numbers,
+						...(numbers.selfCheck ? { ordersAgree: numbers.selfCheck } : {}),
+					},
+				}
+			: {}),
+		...(itself
+			? {
+					selfCheck: { n: same.id, ...itself },
+					againstItself: { n: same.id, ...itself },
+				}
+			: {}),
 	};
 }
 
@@ -173,9 +185,11 @@ export function comparisonDetail(
 			`${variant}/${nth}`,
 		);
 	const readBy = context.records.comparisons.readBy();
-	const { human } = record.setup;
+	const { calibration } = record.setup;
 	const theirs = new Map(
-		human?.finishedAt ? human.pairs.map((pair) => [pair.n, pair]) : [],
+		calibration?.finishedAt
+			? calibration.pairs.map((pair) => [pair.n, pair])
+			: [],
 	);
 	const replyOf = (pair: PairRecord, side: Side): ComparedReply => {
 		const { variant, n: number, text } = pair[side];
@@ -220,12 +234,13 @@ export function comparisonDetail(
 				first: pair.first,
 				...(pair.why ? { why: pair.why } : {}),
 				...(picked
-					? {
-							human: {
+					? (() => {
+							const calibration = {
 								result: RESULTS[picked],
 								...(pick.why ? { why: pick.why } : {}),
-							},
-						}
+							};
+							return { calibration, human: calibration };
+						})()
 					: {}),
 				a: replyOf(pair, "a"),
 				b: replyOf(pair, "b"),
