@@ -5,6 +5,7 @@ import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
 import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
+import { openUrlOf } from "./hub/hub-record";
 import { projectsText } from "./hub/projects-text";
 import {
 	Instance,
@@ -112,7 +113,8 @@ async function startOrJoinAnswer(
 	const lines = [
 		...(instance.restarted ? [instance.restarted] : []),
 		...(instance.portMoved ? [instance.portMoved] : []),
-		`page ${instance.url}${instance.started ? "" : " (joined)"}`,
+		// the human's link: by way of the index it answers when this bench has ended since, and starts it again
+		`page ${hub && "url" in hub ? openUrlOf(hub.url, folder) : instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
 		...(hub ? [hubLine(hub)] : []),
 		brief.text,
