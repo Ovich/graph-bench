@@ -98,15 +98,22 @@ function decisionsIn(
 }
 
 /** What its answers cost; null while one of them has no price. */
+/** What its sends under this experiment cost: a version sent under several counts in each its own. */
 function costOf(
-	{ tries }: ExperimentContext["records"],
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
 	{ variants }: HeldVersion,
 ): Pick<ExperimentVersion, "cost"> {
-	const held = variants.map(({ name }) => tries.answeredOf(name));
+	const names = new Set(variants.map(({ name }) => name));
+	const tries = Experiment.rounds(context, experiment.id)
+		.filter(({ variant }) => names.has(variant))
+		.flatMap(({ held }) => held);
+	const isUnpriced = ({ status, cost }: (typeof tries)[number]) =>
+		status === "answered" && cost === undefined;
 	return {
-		cost: held.some(({ unpriced }) => unpriced)
+		cost: tries.some(isUnpriced)
 			? null
-			: held.reduce((sum, { dollars }) => sum + dollars, 0),
+			: tries.reduce((sum, { cost = 0 }) => sum + cost, 0),
 	};
 }
 
@@ -169,7 +176,7 @@ function versionsIn(
 					(sum, { name }) => sum + records.tries.answeredOf(name).count,
 					0,
 				),
-				...costOf(records, version),
+				...costOf(context, experiment, version),
 				answersJudged: [...judged.values()].filter(({ variant }) =>
 					names.has(variant),
 				).length,

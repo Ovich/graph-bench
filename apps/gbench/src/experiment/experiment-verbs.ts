@@ -573,7 +573,7 @@ export function ended(context: ExperimentVerbContext): VerbAnswer {
 			[
 				`ended ${experimentAddress(experiment.id)}: ${experiment.question}`,
 				`rounds: ${rounds.length}`,
-				`labs ${moneyText(context.records.experiments.spendOf(experiment.id))} here; ${spendWords(context.records.experiments.questionSpendOf(experiment.question), experiment.mandate.budget)}`,
+				`samples ${moneyText(context.records.experiments.spendOf(experiment.id))} here; ${spendWords(context.records.experiments.questionSpendOf(experiment.question), experiment.mandate.budget)}`,
 				`kept: ${kept.length ? kept.join(", ") : "none"}`,
 				...(unconfirmed.length
 					? [`keeps the human did not confirm: ${unconfirmed.join(", ")}`]
