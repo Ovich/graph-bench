@@ -16,6 +16,7 @@ import {
 	decisionOf,
 	isUnchanged,
 	judgedByOf,
+	judgesOf,
 	nameOf,
 	ORIGINAL,
 	versionOfRow,
@@ -73,7 +74,11 @@ export function VersionsList(props: {
 				const version = held && versionOfRow(held, row);
 				const decision = held && version && decisionOf(held, version.key);
 				const [newest] = held && version ? newestByRubric(held, version) : [];
-				const judged = held && version && judgedByOf(held, version);
+				// the judges of the comparison its figure is from, else who is known to have judged it
+				const judged =
+					held &&
+					version &&
+					(newest?.numbers ? judgesOf(newest) : judgedByOf(held, version));
 				return (
 					<Fragment key={row.key}>
 						{index === listed.length && line}

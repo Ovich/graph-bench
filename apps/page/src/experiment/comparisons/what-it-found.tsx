@@ -301,8 +301,8 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 			`${judges.of}, blind${instructions ? `; instructions ${instructions}` : ""}${messagesLeftOut > 0 ? `; ${countOf(messagesLeftOut, "message")} that differ kept from them` : ""}`,
 		],
 		[
-			"self-check",
-			SAYS.selfCheck,
+			"consistency",
+			SAYS.consistency,
 			selfCheck && `${ofAll(selfCheck)}, compare:${selfCheck.n}`,
 		],
 		[

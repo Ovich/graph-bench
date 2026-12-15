@@ -1536,3 +1536,9 @@
 	margin-right: 6px;
 	vertical-align: middle;
 }
+/* a version's name leads, at rest too */
+.cp-item .cp-v {
+	text-decoration: underline;
+	text-decoration-color: var(--line2);
+	text-underline-offset: 3px;
+}

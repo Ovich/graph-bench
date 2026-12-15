@@ -27,6 +27,7 @@ import {
 	stateKeyOf,
 } from "../lib/kept";
 import { useBeat } from "../lib/pulse";
+import { readJson } from "../lib/read-json";
 import { NotRecordingBanner } from "../recording";
 import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
@@ -145,6 +146,35 @@ export function AppShell() {
 	};
 	/** The landing the page goes to when the link it was opened at names nothing: the bar's words stay. */
 	const keepSaid = useRef(false);
+	/** An experiment or a lab a link names: one read says whether the project has it. */
+	const needsRead = (place: HistoryPlace | undefined): boolean => {
+		const address = place?.address;
+		return (
+			!!address &&
+			isLabPlace(address) &&
+			!address.comparison &&
+			!!(address.experiment || address.lab)
+		);
+	};
+	const missingOf = async (
+		place: HistoryPlace | undefined,
+	): Promise<string | undefined> => {
+		const address = place?.address;
+		if (!needsRead(place) || !address || !isLabPlace(address)) return;
+		const [path, words] = address.experiment
+			? [
+					`/api/experiments/${encodeURIComponent(address.experiment)}`,
+					`no experiment ${address.experiment}`,
+				]
+			: [
+					`/api/labs/${encodeURIComponent(address.lab)}`,
+					`no lab ${address.lab} in this project`,
+				];
+		const read = await readJson(path);
+		return "problem" in read && read.problem.startsWith("404")
+			? words
+			: undefined;
+	};
 	const followLink = async (
 		key: string,
 		known = historyPlaceOfKey(key),
@@ -154,23 +184,26 @@ export function AppShell() {
 			known?.address && isLabPlace(known.address)
 				? known.address.comparison
 				: undefined;
-		const reading = await checkedAddress(
-			known?.address && !comparison
-				? { goTo: known.address }
-				: comparison
-					? {
-							goTo: known?.address as LabPlace,
-							check: { comparison: comparison.n },
-						}
-					: addressFrom(
-							key,
-							projectName,
-							graphs.map((graph) => graph.graph_id),
-							experiments.experiments,
-							{ labsOutside: experiments.labsOutside },
-							labPlace?.experiment ?? openExperiment?.id,
-						),
-		);
+		const missing = await missingOf(known);
+		const reading = missing
+			? { problem: missing }
+			: await checkedAddress(
+					known?.address && !comparison
+						? { goTo: known.address }
+						: comparison
+							? {
+									goTo: known?.address as LabPlace,
+									check: { comparison: comparison.n },
+								}
+							: addressFrom(
+									key,
+									projectName,
+									graphs.map((graph) => graph.graph_id),
+									experiments.experiments,
+									{ labsOutside: experiments.labsOutside },
+									labPlace?.experiment ?? openExperiment?.id,
+								),
+				);
 		if ("problem" in reading) {
 			if (isAtLoad && landing) {
 				keepSaid.current = true;
@@ -178,7 +211,9 @@ export function AppShell() {
 			}
 			return setLinkProblem(`${key}: ${reading.problem}`);
 		}
-		setLinkProblem(undefined);
+		// what the address alone did not say stays said at the bar
+		keepSaid.current = !!reading.said;
+		setLinkProblem(reading.said && `${key}: ${reading.said}`);
 		if (known && !comparison) return restore(known);
 		restore({ ...(known ?? {}), address: reading.goTo });
 	};
@@ -191,7 +226,7 @@ export function AppShell() {
 				place.address && isLabPlace(place.address)
 					? place.address.comparison
 					: undefined;
-			if (comparison && !comparison.calibrating)
+			if ((comparison && !comparison.calibrating) || needsRead(place))
 				followLink(keyInAddress() ?? "", place);
 			else restore(place);
 		},
@@ -208,7 +243,7 @@ export function AppShell() {
 			known?.address && isLabPlace(known.address)
 				? known.address.comparison
 				: undefined;
-		if (!known || (comparison && !comparison.calibrating))
+		if (!known || (comparison && !comparison.calibrating) || needsRead(known))
 			followLink(key, known, true).then(() => undefined);
 	});
 	// the bar says it until the page goes elsewhere

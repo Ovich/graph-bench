@@ -247,6 +247,7 @@ function SelfCheck(props: {
 						<Explained says={SAYS.selfCheck}>
 							<span className="cp-verdict look">self-check</span>
 						</Explained>
+						<Explained says={SAYS.consistency}>consistency</Explained>{" "}
 						<b>{ofAll(selfCheck)}</b>
 					</p>
 					<p>

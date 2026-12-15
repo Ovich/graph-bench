@@ -153,7 +153,7 @@ function ComparisonCells(props: {
 						: kind === "selfCheck"
 							? "self-check"
 							: kind === "look"
-								? `pilot, ${FINDING_WORDS[numbers.found].replace("leans ", "")}`
+								? `pilot, ${FINDING_WORDS[numbers.found]}`
 								: FINDING_WORDS[numbers.found]}
 			</span>
 			<span className="c-diff">
@@ -264,9 +264,16 @@ export function RowTip(props: {
 				))}
 			<p className="f">
 				{momentWordsOf(row.at)}
-				{comparison &&
-					`, ${comparison.numbers ? judgesOf(comparison) : progressOf(comparison)}`}
-				{comparison?.fresh && ", fresh samples"}
+				{[
+					comparison &&
+						(comparison.numbers
+							? judgesOf(comparison)
+							: progressOf(comparison)),
+					comparison?.fresh && "fresh samples",
+				]
+					.filter(Boolean)
+					.map((each) => `, ${each}`)
+					.join("")}
 			</p>
 			{numbers && (
 				<p>

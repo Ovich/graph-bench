@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type {
@@ -454,6 +454,22 @@ test("an experiment's address holds no tool; an address typed over another is re
 		tool: "calls",
 	});
 	try {
+		// the experiment its act names is in the records: a link to one that is not keeps the page where it is
+		const mandate = join(home, "mandate.json");
+		writeFileSync(
+			mandate,
+			JSON.stringify({
+				good: "a shorter plan",
+				read: ["response.content[0].text"],
+				budget: 0.05,
+				involve: "on [keep]",
+				peers: [],
+			}),
+		);
+		expect(
+			gbench("experiment", "Which plan is shorter?", "--mandate", mandate)
+				.status,
+		).toBe(0);
 		const opened = JSON.parse(gbench("--json").stdout) as {
 			data: { url: string };
 		};

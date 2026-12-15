@@ -29,7 +29,9 @@ export const SAYS = {
 	judges:
 		"Agents started only to read these pairs. They never learn which version wrote a sample, and none of them wrote a version.",
 	selfCheck:
-		"Self-check: how often a judge, asked again with the two samples the other way round, picks the same. The further below 100, the more a pick is left to chance.",
+		"A comparison of a version with itself: its win rate should be near 50 %, the judge favouring no side.",
+	consistency:
+		"How often a judge picks the same sample when the order is swapped; higher is better, 70 to 90 % is usual.",
 	chose:
 		"This version was kept because of these same samples, so they may flatter it a little.",
 	reused: "A saved sample, read again here; no new call.",

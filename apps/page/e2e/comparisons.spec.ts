@@ -296,6 +296,21 @@ test("a link that names nothing keeps the page where it is and says so at the ba
 		"no comparison compare:999",
 	);
 	await expect(page.getByTestId("baseline")).toBeVisible();
+	for (const [link, said] of [
+		["exp:99", "no experiment exp:99"],
+		["lab:nothing", "no lab nothing"],
+		["compare:9/999", "no pair 999 in compare:9"],
+	] as const) {
+		await page.goto(`${base}#${encodeURIComponent(link)}`);
+		await expect(page.getByTestId("address-problem")).toContainText(said);
+		await expect(page.getByTestId("baseline")).toBeVisible();
+	}
+	// a version's number alone is read in the experiment shown, and the bar says which
+	await page.goto(`${base}#${encodeURIComponent("v1")}`);
+	await expect(page.getByTestId("address-problem")).toContainText(
+		"v1 of exp:2",
+	);
+	await expect(page.getByTestId("opened-idea")).toBeVisible();
 	// opened at one: the page lands where it would, and says why
 	await page.goto("about:blank");
 	await page.goto(`${base}#${encodeURIComponent("v:nothing-3")}`);
