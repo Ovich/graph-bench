@@ -123,12 +123,12 @@ test("what two compared versions say otherwise: one's request read against the o
 	expect(against("c0x")).not.toEqual(["shorter"]);
 });
 
-test("a difference in one precision everywhere; one that is not 0 keeps its sign", () => {
+test("a difference in one precision everywhere; what rounds to 0.0 has no sign", () => {
 	expect([0, 0.04, -0.04, 0.001, 0.05, -1.25, 2].map(signedGrade)).toEqual([
 		"0.0",
-		"+0.0",
-		"−0.0",
-		"+0.0",
+		"0.0",
+		"0.0",
+		"0.0",
 		"+0.1",
 		"−1.3",
 		"+2.0",

@@ -738,9 +738,12 @@ function drySaid(
 	const agreed = agreedOrRefused(context, of, labs, options);
 	const sendable = !("exit" in agreed);
 	const tries = labs.reduce((sum, each) => sum + each.tries, 0);
+	// what each lab would send, by name: after an import, its newest request unless --version says another
+	const variants = labs.map(({ plan }) => `v:${plan.name}`);
 	return tagAnswer(context, of, {
 		head: [
 			`would send ${tries} samples on ${plural(labs.length, "lab")}${sendable ? `, ${agreed.words}` : ""}`,
+			`requests: ${variants.join(", ")}`,
 		],
 		...(sendable ? { agreed } : {}),
 		rows: [],
@@ -749,7 +752,7 @@ function drySaid(
 			: [`would be refused: ${agreed.text.split("\n")[0]}`],
 		next: sendable ? [] : agreed.next,
 		exit: EXIT.done,
-		data: { dry: true, sendable, tries },
+		data: { dry: true, sendable, tries, variants },
 	});
 }
 

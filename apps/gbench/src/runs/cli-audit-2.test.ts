@@ -212,3 +212,48 @@ test("the skill's order where the experiment already has an original elsewhere: 
 	expect(bench.answeredOf("alpha")).toBe(1);
 	expect(bench.answeredOf("alpha-2")).toBe(0);
 });
+
+test("--again alone never takes two whose comparison is still with its judges: the list says to finish it first", async () => {
+	const { bench, send } = await comparedBench(8);
+	benches.push(bench);
+	await send("shorter");
+	await bench.compare(["v1"]);
+	await bench.experimentVerb(
+		{ rubric: "r.json", agreed: "dates too" },
+		JSON.stringify({
+			good: [RUBRIC[0], { name: "dates", asks: "Is every date right?" }],
+		}),
+	);
+	const none = await bench.compare([], { again: true });
+	expect(none.exit).toBe(EXIT.refused);
+	expect(none.text).toContain(
+		"compare:1  v1 vs original  whole  rubric 1  still with its judges: finish it first",
+	);
+});
+
+test("a dry send of a tag names each request it would send: after an import, the newest; the original by --version", async () => {
+	const bench = tagBench();
+	benches.push(bench);
+	await bench.experiment(50, "at-end", RUBRIC);
+	const cases = ["rome", "oslo"];
+	await imported(
+		bench,
+		cases.map((name) => fileOf(name)),
+		{ tag: "t" },
+	);
+	await imported(
+		bench,
+		cases.map((name) => fileOf(name, "shorter")),
+		{ tag: "t", why: "shorter" },
+	);
+	const newest = await bench.resend({ tag: "t", n: "1", dry: true });
+	expect(newest.text).toContain("requests: v:rome-2, v:oslo-2");
+	const original = await bench.resend({
+		tag: "t",
+		version: "original",
+		n: "1",
+		dry: true,
+	});
+	expect(original.text).toContain("requests: v:rome, v:oslo");
+	expect(bench.total()).toBe(0);
+});
