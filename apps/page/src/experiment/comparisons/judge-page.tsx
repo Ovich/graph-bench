@@ -5,8 +5,10 @@ import type {
 	BlindJudging,
 	BlindPair,
 	BlindReply,
+	ComparisonDetail,
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { readJson } from "../../lib/read-json";
 import { isTextField } from "../../lib/text-field";
 import {
 	endJudging,
@@ -17,6 +19,7 @@ import {
 	whysOf,
 } from "./blind-judging";
 import { CaseAsked } from "./case-asked";
+import { comparisonPathOf } from "./comparisons-reading";
 
 type Better = Extract<BlindAct, { act: "pick" }>["better"];
 const CHOICES: [key: string, better: Better, words: string][] = [
@@ -36,17 +39,53 @@ export function JudgePage(props: JudgePageProps) {
 	const { n } = props;
 	const [judging, setJudging] = useState<BlindJudging>();
 	const [problem, setProblem] = useState<string>();
+	/** How many cases it has, before anything is drawn; none, it was started before and goes on. */
+	const [cases, setCases] = useState<number | "started">();
 	useEffect(() => {
 		let isLeft = false;
-		startJudging(n).then((answer) => {
+		readJudging(n).then(async (going) => {
+			if (going) {
+				if (!isLeft) setJudging(going);
+				return;
+			}
+			const read = await readJson<ComparisonDetail>(comparisonPathOf(n));
 			if (isLeft) return;
-			if ("problem" in answer) setProblem(answer.problem);
-			else setJudging(answer.value);
+			if ("problem" in read) setProblem(read.problem);
+			else setCases(new Set(read.value.pairs.map((pair) => pair.case)).size);
 		});
 		return () => {
 			isLeft = true;
 		};
 	}, [n]);
+	const start = async () => {
+		setCases("started");
+		const answer = await startJudging(n);
+		if ("problem" in answer) setProblem(answer.problem);
+		else setJudging(answer.value);
+	};
+	// nothing is drawn before they say so: a press that opened this by mistake leaves no trace
+	if (typeof cases === "number" && !judging && !problem)
+		return (
+			<div className="cp-pairs judging" data-testid="judge-page">
+				<main className="judge-first">
+					<h2>Judge blind: {cases} pairs</h2>
+					<p>
+						One pair of samples to each case, the two in an order drawn for you.
+						Which version wrote which, and what the judges found, stay hidden
+						until you finish; your picks are kept beside theirs, never in their
+						numbers.
+					</p>
+					<p>
+						<button type="button" className="cp-go" onClick={start}>
+							start
+						</button>{" "}
+						<button type="button" onClick={props.onLeft}>
+							← back
+						</button>
+					</p>
+				</main>
+			</div>
+		);
 	if (judging?.pairs.length)
 		return <Judging {...props} pairs={judging.pairs} unseen={judging.unseen} />;
 	return (

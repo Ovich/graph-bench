@@ -215,13 +215,7 @@ export function AppShell() {
 				waitingExperiment={waitingIn(experiments)}
 				onLabs={labPlace !== undefined}
 				labsMarked={isExperimentsMarked(page) || isBudgetReached(experiments)}
-				onExperiments={() =>
-					show(
-						labPlace
-							? { lab: labPlace.lab, experiment: labPlace.experiment }
-							: firstPlaceOf(experiments),
-					)
-				}
+				onExperiments={() => show(experimentsPlaceOf(experiments, labPlace))}
 				marks={page.marks}
 				shownGraph={graphPlace?.graphId}
 				onShow={(graphId) => show({ graphId })}
@@ -353,6 +347,7 @@ export function AppShell() {
 								labsOutside: experiments.labsOutside,
 								shownRuns: runsHeldWhole,
 							}}
+							current={labPlace?.experiment ?? openExperiment?.id}
 							onGo={goTo}
 							onClose={opened.close}
 						/>
@@ -375,6 +370,29 @@ const isBudgetReached = (list: ExperimentList): boolean =>
 /** The newest experiment, not ended, that needs the human. */
 const waitingIn = (list: ExperimentList) =>
 	list.experiments.find((each) => each.state !== "ended" && each.waitsForHuman);
+
+/** Where the menu's Experiments goes: the one that waits for the human, the picker if several do; else where it was. */
+function experimentsPlaceOf(
+	list: ExperimentList,
+	shown: LabPlace | undefined,
+): LabPlace {
+	const waiting = list.experiments.filter(
+		(each) => each.state !== "ended" && each.waitsForHuman,
+	);
+	const [first] = waiting;
+	if (waiting.length > 1)
+		return {
+			lab: "",
+			experiment: waiting.some(({ id }) => id === shown?.experiment)
+				? shown?.experiment
+				: first?.id,
+			choose: Date.now(),
+		};
+	if (first) return { lab: "", experiment: first.id };
+	return shown
+		? { lab: shown.lab, experiment: shown.experiment }
+		: firstPlaceOf(list);
+}
 
 /** The Experiments screen's first place: the newest experiment that needs the human, else the newest, else the newest lab outside any (experiments#D35 (6)). */
 function firstPlaceOf(list: ExperimentList): LabPlace {

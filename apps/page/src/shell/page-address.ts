@@ -1,9 +1,21 @@
 // What `/` takes (see-graph#D27, prototype p-find): a canonical address, `<graph_id>[/<run>[/<call>]]`, a lab's address, read by `lab/` (call-labs#D15), a comparison's, `compare:<n>[/<pair>]`, or an experiment's, `exp:<n>` and `@exp`, read into where the page goes (calls#D21).
-import type { ExperimentSummary } from "@graph-bench/contracts";
-import type { PageAddress } from "../attention";
+import type {
+	ExperimentComparisons,
+	ExperimentSummary,
+	LabDetail,
+} from "@graph-bench/contracts";
+import type { LabPlace, PageAddress } from "../attention";
 import { comparisonOfTyped, labOfTyped } from "../lab";
+import { readJson } from "../lib/read-json";
 
-type AddressReading = { goTo: PageAddress } | { problem: string };
+/** What only the bench can tell: that a comparison, a variant or a version of the experiment shown is there. */
+type AddressCheck =
+	| { comparison: number }
+	| { variant: string }
+	| { version: string };
+type AddressReading =
+	| { goTo: PageAddress; check?: AddressCheck }
+	| { problem: string };
 
 /** What the page holds to tell an address that opens nothing: the labs outside experiments, and the shown graph's runs when it has read them all. */
 export interface HeldPlaces {
@@ -17,6 +29,8 @@ export function addressFrom(
 	graphIds: string[],
 	experiments: ExperimentSummary[],
 	held: HeldPlaces = { labsOutside: [] },
+	/** The experiment shown, or open: `v7` and `original` are its versions. */
+	current?: string,
 ): AddressReading {
 	const parts = typed
 		.trim()
@@ -26,17 +40,31 @@ export function addressFrom(
 	if (parts[0] === projectName && parts.length > 1) parts.shift();
 	// whose comparison it is the page reads from the comparison itself
 	const comparison = comparisonOfTyped(parts.join("/"));
-	if (comparison) return { goTo: { lab: "", comparison } };
+	if (comparison)
+		return {
+			goTo: { lab: "", comparison },
+			check: { comparison: comparison.n },
+		};
+	const [version, ...after] = parts;
+	if (current && after.length === 0 && /^(v\d+|original)$/.test(version ?? ""))
+		return {
+			goTo: { lab: "", experiment: current },
+			check: { version: version ?? "" },
+		};
 	const experiment = experimentAddressed(parts, experiments);
 	if (experiment) return experiment;
-	const lab = labOfTyped(typed);
+	const lab = labOfTyped(parts.join("/"));
 	if (lab !== undefined) {
 		const sentIn = experiments.find((each) => each.labs.includes(lab));
 		if (!sentIn && !held.labsOutside.includes(lab))
 			return {
 				problem: `no lab ${lab} in this project`,
 			};
-		return { goTo: sentIn ? { lab: "", experiment: sentIn.id } : { lab } };
+		const variant = /^v:([^/]+)/.exec(parts.join("/"))?.[1];
+		return {
+			goTo: sentIn ? { lab: "", experiment: sentIn.id } : { lab },
+			...(variant ? { check: { variant } } : {}),
+		};
 	}
 	const [graphId, run, call, ...rest] = parts;
 	if (!graphId) return { problem: "type an address: <graph_id>/<run>" };
@@ -78,4 +106,52 @@ function experimentAddressed(
 		: {
 				problem: `no experiment ${first}; the project has: ${experiments.map((each) => each.id).join(", ") || "none"}`,
 			};
+}
+
+/** The one read an address asks for, made when it is entered: a version is opened, what is not there is said. */
+export async function checkedAddress(
+	reading: AddressReading,
+): Promise<AddressReading> {
+	if (!("goTo" in reading) || !reading.check) return reading;
+	const { check } = reading;
+	const goTo = reading.goTo as LabPlace;
+	if ("comparison" in check) {
+		const read = await readJson(`/api/comparisons/${check.comparison}`);
+		return "problem" in read
+			? { problem: `no comparison compare:${check.comparison}` }
+			: { goTo };
+	}
+	if ("variant" in check) {
+		const lab = check.variant.replace(/-\d+$/, "");
+		const read = await readJson<LabDetail>(
+			`/api/labs/${encodeURIComponent(lab)}`,
+		);
+		const round =
+			"value" in read
+				? read.value.rounds.findLast(({ variant }) => variant === check.variant)
+				: undefined;
+		return round
+			? {
+					goTo: {
+						...goTo,
+						round: { variant: round.variant, round: round.round },
+					},
+				}
+			: { problem: `no version v:${check.variant} in lab ${lab}` };
+	}
+	const read = await readJson<ExperimentComparisons>(
+		`/api/experiments/${encodeURIComponent(goTo.experiment ?? "")}/comparisons`,
+	);
+	const found =
+		"value" in read
+			? read.value.versions.find(({ key, number }) =>
+					check.version === "original"
+						? key === "original"
+						: `v${number}` === check.version,
+				)
+			: undefined;
+	// the variant opens its version; which round of it, the screen reads from the version
+	return found
+		? { goTo: { ...goTo, round: { variant: found.variant, round: 0 } } }
+		: { problem: `no ${check.version} in ${goTo.experiment}` };
 }

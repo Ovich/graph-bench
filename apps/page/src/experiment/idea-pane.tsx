@@ -63,6 +63,9 @@ export function IdeaPane(props: {
 	first: RepliesFirst;
 	/** The call the address names, when it names one of these. */
 	named?: { variant: string; try?: number };
+	/** The case opened as a place; one pressed open or closed goes there. */
+	openedCase?: string;
+	onCase: (lane: CallLane | undefined) => void;
 	onFirst: (first: RepliesFirst) => void;
 	onOpenCall: (address: string) => void;
 }) {
@@ -165,6 +168,10 @@ export function IdeaPane(props: {
 						checks={props.checks}
 						asked={asked}
 						named={props.named}
+						placed={props.openedCase}
+						onPlace={(variant) =>
+							props.onCase(row.lanes.find((lane) => lane.variant === variant))
+						}
 						ruleOf={(check) =>
 							experiment.mandate.checks?.find(({ name }) => name === check)
 								?.passesWhen

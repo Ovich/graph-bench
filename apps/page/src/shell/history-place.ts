@@ -30,14 +30,16 @@ export function historyKeyOf(place: HistoryPlace): string {
 	// a version's says its experiment too: the variant alone does not
 	const { round } = address;
 	return round && address.experiment
-		? `${address.experiment}/${labScreenAddressOf(address)}/r:${round.round}${round.try ? `/t:${round.try}` : ""}`
+		? `${address.experiment}/${labScreenAddressOf(address)}/r:${round.round}${round.try ? `/t:${round.try}` : ""}${round.case ? "/case" : ""}`
 		: labScreenAddressOf(address);
 }
 
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (/^exp:\d+$/.test(key)) return { address: { lab: "", experiment: key } };
-	const version = /^(exp:\d+)\/v:([^/]+)\/r:(\d+)(?:\/t:(\d+))?$/.exec(key);
+	const version = /^(exp:\d+)\/v:([^/]+)\/r:(\d+)(?:\/t:(\d+))?(\/case)?$/.exec(
+		key,
+	);
 	if (version?.[2])
 		return {
 			address: {
@@ -47,6 +49,7 @@ export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 					variant: version[2],
 					round: Number(version[3]),
 					...(version[4] ? { try: Number(version[4]) } : {}),
+					...(version[5] ? { case: true as const } : {}),
 				},
 			},
 		};

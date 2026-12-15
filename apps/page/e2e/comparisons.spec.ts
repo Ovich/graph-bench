@@ -157,6 +157,62 @@ test("the baseline opens on why it is the one, how it came there and what was tr
 	await expect(context.getByRole("button", { name: "copy" })).toBeVisible();
 });
 
+test("a case opened in a version's panel is a place: Back closes it; a comparison opened from the panel turns the list to it", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	await page.getByRole("button", { name: /^Versions/ }).click();
+	await page.getByTestId("version-row").first().click();
+	const open = page.locator(".callsec.open");
+	const before = await open.count();
+	await page.locator(".callsec:not(.open) .cs-head").first().click();
+	await expect(open).toHaveCount(before + 1);
+	await expect.poll(() => addressOf(page)).toMatch(/\/case$/);
+	await page.goBack();
+	await expect(open).toHaveCount(before);
+	await page.getByTestId("compared").getByRole("button").first().click();
+	await expect(
+		page.getByRole("button", { name: /^Comparisons/ }),
+	).toHaveAttribute("aria-pressed", "true");
+	await expect(page.locator(".cp-item.open")).toBeInViewport();
+});
+
+test("the decision card is one target, its sentence is copied for the chat; the state leads to it", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	const card = page.getByTestId("human-decision");
+	await expect(card.getByRole("button", { name: "copy" })).toHaveAttribute(
+		"title",
+		/copy “exp:2: keep v\d+ \(compare:\d+\)”/,
+	);
+	await card.locator("h3").click();
+	await expect(page.getByTestId("opened-comparison")).toBeVisible();
+	await expect.poll(() => addressOf(page)).toMatch(/^compare:\d+$/);
+	await page.goBack();
+	await expect(page.getByTestId("opened-comparison")).toBeHidden();
+	await page.getByTestId("experiment-state").click();
+	await expect(page.getByTestId("opened-comparison")).toBeVisible();
+});
+
+test("a typed address that is not there is said at the bar, and the page stays", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	const at = await addressOf(page);
+	await page.getByTestId("address-bar").click();
+	await page.getByTestId("address-input").fill("compare:999");
+	await page.keyboard.press("Enter");
+	await expect(page.getByTestId("address-problem")).toHaveText(
+		"no comparison compare:999",
+	);
+	expect(await addressOf(page)).toBe(at);
+	await page.getByTestId("address-input").fill("v1");
+	await page.keyboard.press("Enter");
+	await expect(page.getByTestId("opened-idea")).toBeVisible();
+	await expect(page.locator(".cp-item.open")).toContainText("v1");
+});
+
 test("an address opens what it names, with its row in view", async ({
 	page,
 }) => {
@@ -295,6 +351,10 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	const judge = page.getByTestId("judge-page");
 	const left = page.getByTestId("judge-left");
 	await opened.getByRole("button", { name: "judge blind" }).click();
+	// nothing is drawn before they say so: the count, what stays hidden, and a way back
+	await expect(judge).toContainText(/Judge blind: \d+ pairs/);
+	await expect(left).toHaveCount(0);
+	await judge.getByRole("button", { name: "start" }).click();
 	await expect(left).toHaveText(/8\sleft/);
 	// the page alone, and no word of the two versions, of a result or of an address
 	await expect(page.getByTestId("app-shell")).toHaveCount(0);
@@ -397,6 +457,7 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await page.getByRole("button", { name: "give up, drop my picks" }).click();
 	await expect(rowOf(page, 9)).toContainText("improved");
 	await opened.getByRole("button", { name: "judge blind" }).click();
+	await judge.getByRole("button", { name: "start" }).click();
 	await expect(left).toHaveText(/8\sleft/);
 	const asked: string[] = [];
 	for (let at = 7; at >= 0; at--) {

@@ -124,6 +124,9 @@ export function CallsTable(props: {
 	asked?: (lane: CallLane) => boolean;
 	/** The call an address names: opened and in view, each time another is named. */
 	named?: { variant: string };
+	/** The one opened as a place: Back closes it, and opens the one before. */
+	placed?: string;
+	onPlace: (variant: string | undefined) => void;
 	/** What passing a check is, as the human agreed it. */
 	ruleOf?: (check: string) => string | undefined;
 	children: (
@@ -135,9 +138,18 @@ export function CallsTable(props: {
 		},
 	) => ReactNode;
 }) {
-	const { asked, named, ruleOf } = props;
+	const { asked, named, ruleOf, placed } = props;
 	const { ref, width } = useWidth<HTMLDivElement>();
 	const [chosen, setChosen] = useState<Record<string, boolean>>({});
+	const [placedWas, setPlacedWas] = useState(placed);
+	if (placed !== placedWas) {
+		setPlacedWas(placed);
+		setChosen({
+			...chosen,
+			...(placedWas ? { [placedWas]: false } : {}),
+			...(placed ? { [placed]: true } : {}),
+		});
+	}
 	const [count, setCount] = useState(CALLS_AT_ONCE);
 	// opened as the idea was; more calls coming never close them
 	const [openedFirst] = useState(
@@ -250,7 +262,10 @@ export function CallsTable(props: {
 					{props.children(lane, {
 						open: isOpen(lane),
 						onToggle: () => {
-							setChosen((was) => ({ ...was, [lane.variant]: !isOpen(lane) }));
+							const opens = !isOpen(lane);
+							setChosen((was) => ({ ...was, [lane.variant]: opens }));
+							if (opens) props.onPlace(lane.variant);
+							else if (lane.variant === placed) props.onPlace(undefined);
 							setCurrent(lane.variant);
 							setGone(undefined);
 						},
