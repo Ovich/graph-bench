@@ -63,7 +63,8 @@ export function shownComparison(
 				]);
 	}
 	const pairs = [...detail.pairs].sort(
-		(one, other) => FIRST.indexOf(one.result) - FIRST.indexOf(other.result),
+		(one, other) =>
+			FIRST.indexOf(one.result ?? "") - FIRST.indexOf(other.result ?? ""),
 	);
 	return {
 		...whole,
@@ -71,7 +72,7 @@ export function shownComparison(
 			whole.text,
 			...pairs.map(
 				(pair) =>
-					`  compare:${n}/${pair.n}  ${pair.case}  ${pair.result}${gradesOf(pair)}${pair.why ? `  ${pair.why}` : ""}`,
+					`  compare:${n}/${pair.n}  ${pair.case}  ${pair.result ?? "with its judges"}${gradesOf(pair)}${pair.why ? `  ${pair.why}` : ""}`,
 			),
 		].join("\n"),
 		data: detail,
@@ -91,7 +92,7 @@ function pairLines(
 		indented(pair[side].text),
 	];
 	return [
-		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: ${pair.result}${gradesOf(pair)}`,
+		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: ${pair.result ?? "with its judges"}${gradesOf(pair)}`,
 		...(pair.why ? [`judge: ${pair.why}`] : []),
 		...(pair.calibration
 			? [
