@@ -86,9 +86,28 @@ export function keptOriginal(
 export function unsentOriginalOf(
 	context: LabContext,
 	labs: readonly LabRecord[],
+	/** A dry look: what would be stored, worked out, nothing written. */
+	dry = false,
 ): HeldVersion | undefined {
 	const kept = labs.flatMap((lab) => {
-		const name = keptOriginal(context, lab, readBody(lab.folder, null));
+		const recorded = readBody(lab.folder, null);
+		if (dry) {
+			const held = context.records.variants.get(lab.name);
+			if (held) return [held];
+			// as keptOriginal would store it
+			return lab.source.from === "request" && !lab.error && recorded
+				? [
+						{
+							name: lab.name,
+							lab: lab.name,
+							snapshot: snapshotOf(recorded.files),
+							changes: [],
+							created: context.clock().toISOString(),
+						},
+					]
+				: [];
+		}
+		const name = keptOriginal(context, lab, recorded);
 		const variant = name && context.records.variants.get(name);
 		return variant ? [variant] : [];
 	});
@@ -115,12 +134,13 @@ export function originalFor(
 	context: LabContext,
 	held: HeldVersion | undefined,
 	labs: readonly LabRecord[],
+	dry = false,
 ): HeldVersion | undefined {
 	const without = labs.filter(
 		(lab) => !held?.variants.some((variant) => variant.lab === lab.name),
 	);
 	const unsent = without.length
-		? unsentOriginalOf(context, without)
+		? unsentOriginalOf(context, without, dry)
 		: undefined;
 	if (!held || !unsent) return held ?? unsent;
 	return {
