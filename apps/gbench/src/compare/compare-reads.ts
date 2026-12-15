@@ -61,6 +61,7 @@ export const numbersIn = (
 			kind: setup.kind,
 			criteria: setup.criteria.map(({ name }) => name),
 			isShort: setup.isShort,
+			isCut: setup.leftOut?.tooMany,
 		},
 	);
 
@@ -122,6 +123,7 @@ function readComparison(
 			: {}),
 		...(setup.replies ? { replies: setup.replies } : {}),
 		failed: setup.failed,
+		...(setup.leftOut ? { leftOut: setup.leftOut } : {}),
 		messagesLeftOut: setup.messagesLeftOut,
 		...(human ? { human } : {}),
 		...(numbers ? { numbers } : {}),

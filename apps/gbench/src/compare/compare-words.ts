@@ -37,6 +37,7 @@ const OPEN_FOR = {
 	"few cases": "fewer than 6 cases differ",
 	"pairs without a pick": "too many pairs have no pick",
 	"failed sends": "too many sends failed on one side",
+	"samples left out": "too many samples of one side were left out",
 } as const;
 
 /** Beside a verdict, when it does not speak for all the cases both versions have. */
@@ -210,6 +211,11 @@ export function comparisonAnswer(
 			"compare",
 			[
 				`compare:${record.id}  ${a.label}${against}: ${record.ended ? foundWords(said) : `judges ${said.judges.count} of ${said.judges.of}`}`,
+				...(said.leftOut
+					? [
+							`left out: ${said.leftOut.a} of ${a.label}, ${said.leftOut.b} of ${b.label}: ${said.leftOut.why.join("; ")}`,
+						]
+					: []),
 				...(record.ended
 					? [
 							...numberLines(said, labels, record.setup.judge),

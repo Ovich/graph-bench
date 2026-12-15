@@ -164,6 +164,8 @@ export function numbersOf(
 		kind: "full" | "look" | "same";
 		criteria: readonly string[];
 		isShort: boolean;
+		/** Too many samples of one side were left out. */
+		isCut?: boolean;
 	},
 ): ComparisonNumbers | undefined {
 	const pairs = all.filter((pair) => pair.better !== undefined);
@@ -181,11 +183,13 @@ export function numbersOf(
 		share.low > 0.5 ? "better" : share.high < 0.5 ? "worse" : "not certain";
 	const openFor = options.isShort
 		? "failed sends"
-		: lacksPicks(all)
-			? "pairs without a pick"
-			: uneven < CASES_APART_LEAST
-				? "few cases"
-				: undefined;
+		: options.isCut
+			? "samples left out"
+			: lacksPicks(all)
+				? "pairs without a pick"
+				: uneven < CASES_APART_LEAST
+					? "few cases"
+					: undefined;
 	const isOpen = options.kind !== "full" || openFor !== undefined;
 	const verdict = isOpen ? "not certain" : found;
 

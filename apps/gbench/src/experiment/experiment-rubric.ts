@@ -14,7 +14,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { refused } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { HELP_LINE } from "./consts";
-import { rubricOf } from "./experiment-mandate";
+import { JUDGE_WHOLE, judgeWords, rubricOf } from "./experiment-mandate";
 import { roundsOf } from "./experiment-rounds";
 import { experimentAddress } from "./experiment-state";
 import {
@@ -62,6 +62,7 @@ const shownOf = (
 	at: rubric.at,
 	criteria: criteriaOf(rubric),
 	...(rubric.judge ? { judge: rubric.judge.name } : {}),
+	judgeWords: judgeWords(rubric, before),
 	...(rubric.humanWords ? { humanWords: rubric.humanWords } : {}),
 	...(rubric.why ? { why: rubric.why } : {}),
 	...(before ? { changes: changesOf(before, rubric) } : {}),
@@ -117,6 +118,7 @@ export function rubricLines(
 				: `  reworded ${name}: "${was}" is now "${asks}"`;
 		}),
 		...dropped.map((name) => `  dropped  ${name}: ${old.get(name)}`),
+		`  judge    ${judgeWords(after, before)}${after.judge ? JUDGE_WHOLE : ""}`,
 	];
 }
 

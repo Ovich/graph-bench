@@ -124,7 +124,7 @@ function versionLines(
 	const foundOf = (n: number | undefined) => {
 		const held = read.comparisons.find((each) => each.n === n);
 		return held?.numbers
-			? `${held.numbers.grades ? `${signedGrade(held.numbers.grades.value)} ` : ""}${held.numbers.found}${onCases(held.numbers.cases, held.casesShared)}`
+			? `${held.numbers.grades ? `${signedGrade(held.numbers.grades.value)} ` : ""}${held.numbers.found}${onCases(held.numbers.cases, held.casesShared)}${held.leftOut ? `, ${held.leftOut.a + held.leftOut.b} left out` : ""}`
 			: "";
 	};
 	const labelOf = ({ number, name }: ExperimentVersion) =>

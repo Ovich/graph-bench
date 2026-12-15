@@ -17,7 +17,7 @@ import {
 	ORIGINAL,
 } from "../experiment";
 import type { LabContext } from "../lab";
-import { gbenchLine } from "../lib/command-lines";
+import { gbenchLine, oneLine } from "../lib/command-lines";
 import { namedByText } from "../lib/named-by-text";
 import { firstOf, plural } from "../lib/plural";
 import { refused as refusedAnswer } from "../lib/verb-answers";
@@ -262,14 +262,15 @@ function started(
 	const { context, experiment, a, b, isFresh, replies } = asked;
 	const { comparisons } = context.records;
 	const spent = Experiment.spent(context, experiment, a.key, b.key);
-	const texts = replies && linesOf(replies.text);
+	const leftOut = new Map<string, string>();
+	const texts = replies && linesOf(replies.text, "--replies", leftOut);
 	if (typeof texts === "string") return refused(context, texts, [HELP]);
 	const drawn = drawnPairs(context, {
 		a,
 		b,
 		isSame: asked.kind === "same",
 		most: asked.most,
-		...(texts ? { texts } : {}),
+		...(texts ? { texts, leftOut } : {}),
 		out: isFresh ? spent : new Set(),
 		last: spent,
 	});
@@ -319,6 +320,7 @@ function started(
 		...(replies ? { replies: replies.name } : {}),
 		failed: drawn.failed,
 		isShort: drawn.isShort,
+		...(drawn.leftOut.why.length ? { leftOut: drawn.leftOut } : {}),
 		messagesLeftOut: drawn.messagesLeftOut,
 		facts: drawn.facts,
 	});
@@ -404,7 +406,7 @@ function judgedAgain(
 }
 const ANSWERS_OWN: ReadonlySet<string> = new Set<keyof ComparisonSetup>([
 	...(["kind", "isThin", "casesShared", "choseBy", "replies"] as const),
-	...(["failed", "isShort", "messagesLeftOut", "facts"] as const),
+	...(["failed", "isShort", "leftOut", "messagesLeftOut", "facts"] as const),
 	"translations",
 ]);
 
@@ -437,21 +439,25 @@ const isThinIn = ({ pairs }: Drawn): boolean => {
 
 const blindId = () => `p-${randomBytes(4).toString("hex")}`;
 
-/** `--replies`, one JSON line a reply; or what is wrong with it. */
+/** `--replies`, one JSON line a reply, those left out put in `leftOut`; or what is wrong with it. */
 function linesOf(
 	text: string,
-	flag = "--replies",
+	flag: string,
+	leftOut?: Map<string, string>,
 ): Map<string, string> | string {
 	const lines = text.split("\n").filter((line) => line.trim());
 	const held = new Map<string, string>();
 	for (const [at, line] of lines.entries()) {
-		let said: { reply?: unknown; text?: unknown } = {};
+		let said: { reply?: unknown; text?: unknown; leftOut?: unknown } = {};
 		try {
 			said = JSON.parse(line) as typeof said;
 		} catch {}
-		if (typeof said.reply !== "string" || typeof said.text !== "string")
+		const why = said.text === undefined && leftOut ? said.leftOut : undefined;
+		const text = why ? "" : said.text;
+		if (typeof said.reply !== "string" || typeof text !== "string")
 			return `${flag} line ${at + 1} is no {"reply":"v:<variant>/t:<n>","text":"…"}`;
-		held.set(said.reply, said.text);
+		if (why) leftOut?.set(said.reply, oneLine(String(why)).slice(0, 80));
+		held.set(said.reply, text);
 	}
 	return held;
 }
@@ -484,9 +490,11 @@ function whyNot(
 	}
 	if (drawn.pairs.length === 0)
 		return [
-			isFresh
-				? "no answer is left that no comparison of these two, and none a keep stands on, has read: draw them first"
-				: "no case has an answer of both: draw them first",
+			drawn.leftOut.why.length
+				? "--replies leaves out every pair: nothing is left to judge"
+				: isFresh
+					? "no answer is left that no comparison of these two, and none a keep stands on, has read: draw them first"
+					: "no case has an answer of both: draw them first",
 			[b, a].map((version) => Experiment.draw(context, version).line),
 		];
 	if (drawn.untold.length)
@@ -638,7 +646,9 @@ function readPicks(
 					setup: {
 						...setup,
 						found: numbers.found,
-						...(setup.isShort || lacksPicks(pairs) ? { isVoid: true } : {}),
+						...(setup.isShort || setup.leftOut?.tooMany || lacksPicks(pairs)
+							? { isVoid: true }
+							: {}),
 					},
 				}
 			: {}),

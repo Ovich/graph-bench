@@ -1,7 +1,7 @@
 // The pairs of a comparison (the compare spec §3): which answers stand against which, on which cases, what both answer, and
 // which side a judge sees first. Nothing here is judged, and nothing is written.
 import { randomInt } from "node:crypto";
-import type { CaseFacts, Side } from "@graph-bench/contracts";
+import type { CaseFacts, Comparison, Side } from "@graph-bench/contracts";
 import type { HeldVersion as Version } from "../experiment";
 import { Lab, type LabReadContext } from "../lab";
 import type { PairRecord, PairSide, TryRecord } from "../records";
@@ -19,6 +19,8 @@ export interface Drawing {
 	most: number;
 	/** By address, the reply as its reader sees it (`--replies`). */
 	texts?: ReadonlyMap<string, string>;
+	/** By address, why `--replies` leaves one out, its pair with it. */
+	leftOut?: ReadonlyMap<string, string>;
 	/** Answers to leave out, and those to take only when there are no others, by address. */
 	out: ReadonlySet<string>;
 	last: ReadonlySet<string>;
@@ -33,6 +35,7 @@ export interface Drawn {
 	messagesLeftOut: number;
 	failed: Record<Side, number>;
 	isShort: boolean;
+	leftOut: NonNullable<Comparison["leftOut"]>;
 }
 
 const FAILED_MOST = 0.1;
@@ -64,6 +67,7 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 		messagesLeftOut: 0,
 		failed: { a: 0, b: 0 },
 		isShort: false,
+		leftOut: { a: 0, b: 0, why: [] },
 	};
 	const sent = { a: 0, b: 0 };
 	for (const of of commonCases(a, b)) {
@@ -116,6 +120,15 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 	drawn.isShort = (["a", "b"] as const).some(
 		(side) => drawn.failed[side] > FAILED_MOST * sent[side],
 	);
+	const { pairs, leftOut } = drawn;
+	const whyOf = (side: PairSide) => drawing.leftOut?.get(addressOf(side));
+	for (const side of ["a", "b"] as const) {
+		const whys = pairs.flatMap((pair) => whyOf(pair[side]) ?? []);
+		leftOut[side] = whys.length;
+		leftOut.why = [...new Set([...leftOut.why, ...whys])];
+		if (whys.length > FAILED_MOST * pairs.length) leftOut.tooMany = true;
+	}
+	drawn.pairs = pairs.filter(({ a, b }) => !whyOf(a) && !whyOf(b));
 	return drawn;
 }
 

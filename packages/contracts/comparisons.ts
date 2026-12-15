@@ -104,7 +104,11 @@ export interface ComparisonNumbers {
 	/** In a word: the verdict, or where a look leans, from a share clearly off even. */
 	found: Finding;
 	/** Why it is `not certain` although even lies outside the interval. */
-	openFor?: "few cases" | "pairs without a pick" | "failed sends";
+	openFor?:
+		| "few cases"
+		| "pairs without a pick"
+		| "failed sends"
+		| "samples left out";
 	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
 	share: Interval;
 	cases: number;
@@ -142,6 +146,8 @@ export interface Rubric {
 	criteria: { name: string; asks: string }[];
 	/** The project's own instructions to the judge, `coach@3f2a`. */
 	judge?: string;
+	/** In words, as the CLI prints them: `coach@3f2a, 1,240 characters, changed, 14 lines`. The text whole is in the mandate. */
+	judgeWords?: string;
 	at: string;
 	/** Their words: they asked for it, or said yes. */
 	humanWords?: string;
@@ -356,6 +362,8 @@ export interface Comparison {
 	replies?: string;
 	/** Sends that failed and were left out. */
 	failed: Record<Side, number>;
+	/** Samples whose pair `--replies` left out, and why: the agent's choice, so it is said beside every verdict. `tooMany`: over 1 in 10 of a side, no verdict. */
+	leftOut?: Record<Side, number> & { why: string[]; tooMany?: true };
 	/** Messages that differ between the versions and were kept from the judges, over the cases. */
 	messagesLeftOut: number;
 	human?: HumanJudging;

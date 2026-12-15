@@ -347,3 +347,72 @@ test("an estimate is what such answers cost so far, the most it can cost beside 
 	expect(Number(about)).toBeGreaterThan(0);
 	expect(Number(about)).toBeLessThan(Number(most) / 3);
 });
+
+// ── replies no reader sees ──
+
+/** Every sample of both as its reader sees it; the first of one case each are left out on one side. */
+const repliesOf = (bench: TagBench, cases: string[], gone: number) =>
+	cases
+		.flatMap((of, at) =>
+			[of, `${of}-2`].flatMap((variant) =>
+				[1, 2].map((n) =>
+					JSON.stringify(
+						variant.endsWith("-2") && at < gone && n === 1
+							? { reply: `v:${variant}/t:${n}`, leftOut: "tool call alone" }
+							: {
+									reply: `v:${variant}/t:${n}`,
+									text: variant.endsWith("-2") ? "shorter" : "original",
+								},
+					),
+				),
+			),
+		)
+		.join("\n");
+
+test("--replies may leave a sample out: its pair goes, and it is said beside the verdict; over 1 in 10 of a side there is none", async () => {
+	for (const [gone, verdict] of [
+		[2, "better"],
+		[3, "not certain"],
+	] as const) {
+		const { bench, cases, send } = await made(11, { n: "2" });
+		await send("shorter", "2");
+		const flags = { replies: "shown.jsonl" };
+		const text = repliesOf(bench, cases, gone);
+		judged(await bench.compare(["v1"], flags, text), holds("shorter"));
+		const said = await bench.compare(["v1"]);
+		const line = `left out: ${gone} of v1 "shorter", 0 of the original: tool call alone`;
+		// the second line, right under the verdict
+		expect(said.text.split("\n")[1]).toBe(line);
+		expect(said.data).toMatchObject({
+			leftOut: { a: gone, b: 0, why: ["tool call alone"] },
+			failed: { a: 0, b: 0 },
+			numbers: { verdict, pairs: { won: 22 - gone } },
+		});
+		expect((await bench.show("exp:1")).text).toContain(`, ${gone} left out`);
+		if (verdict === "better") continue;
+		expect(said.text).toContain("too many samples of one side were left out");
+		// judged again by a later rubric, they are still left out
+		expect(said.data).toMatchObject({
+			numbers: { openFor: "samples left out" },
+		});
+	}
+});
+
+test("a line that leaves out says why; a sample with no line is refused as before; all left out is no comparison", async () => {
+	const { bench, cases, send } = await made(6, { n: "2" });
+	await send("shorter", "2");
+	const give = (text: string) =>
+		bench.compare(["v1"], { replies: "shown.jsonl" }, text);
+	const lines = repliesOf(bench, cases, 1).split("\n");
+	expect((await give(lines.slice(1).join("\n"))).text).toContain(
+		"--replies lacks 1 line: ",
+	);
+	const unsaid = lines.join("\n").replace("tool call alone", "");
+	expect((await give(unsaid)).text).toContain('is no {"reply"');
+	const none = lines
+		.map((line) => JSON.parse(line) as { reply: string })
+		.map(({ reply }) => JSON.stringify({ reply, leftOut: "no reader" }));
+	const refused = await give(none.join("\n"));
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain("--replies leaves out every pair");
+});
