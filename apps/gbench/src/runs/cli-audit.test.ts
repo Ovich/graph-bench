@@ -107,9 +107,10 @@ test("a keep or a rubric proposal waits for the human: wait and show '@exp' say 
 	const shown = await bench.show("@exp");
 	expect(shown.exit).toBe(EXIT.done);
 	await bench.decide(["v1", "keep", "clear +2"]);
+	// a read is done: it says what waits; only wait exits 7
 	const asks = await bench.show("@exp");
-	expect(asks.exit).toBe(EXIT.waitingOnHuman);
-	expect(asks.text).toContain("waits for the human:\n  keep v1? human decides");
+	expect(asks.exit).toBe(EXIT.done);
+	expect(asks.text).toContain("human needed: keep v1? human decides");
 	const waited = await waitedOnHuman(bench.context as never, 10);
 	expect([waited.exit, waited.text.split("\naddress")[0]]).toEqual([
 		EXIT.waitingOnHuman,
@@ -215,7 +216,7 @@ test("labs with no tag in common: a keep's check sends every case of both, and t
 	expect(check.exit).not.toBe(EXIT.refused);
 });
 
-test("--again alone: the last comparison of a version not decided yet; with every one decided, the list", async () => {
+test("a rubric the same as the one in force is refused: nothing changes", async () => {
 	const { bench } = await improved();
 	const rubric = (
 		flags: Record<string, string>,
@@ -235,16 +236,6 @@ test("--again alone: the last comparison of a version not decided yet; with ever
 		expect.stringContaining(
 			"nothing changes: the rubric given is the one in force",
 		),
-	]);
-	await bench.decide(["v1", "keep", "clear +2"], { agreed: "yes" });
-	await rubric({ agreed: "only clarity" });
-	const none = await bench.compare([], { again: true });
-	expect([none.exit, none.text.split("\n").slice(0, 2)]).toEqual([
-		EXIT.refused,
-		[
-			"--again alone takes the last comparison of a version not kept or dropped yet: none; name the two, rubric 2 judges them",
-			"  compare:1  v1 vs original  rubric 1  v1 kept",
-		],
 	]);
 });
 

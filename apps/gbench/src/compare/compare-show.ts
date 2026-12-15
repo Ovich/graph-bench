@@ -15,7 +15,7 @@ import {
 	type ExperimentContext,
 	type HeldVersion,
 } from "../experiment";
-import { Lab, type LabReadContext } from "../lab";
+import type { LabReadContext } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { firstOf, plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -24,7 +24,7 @@ import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail, namesOf } from "./compare-reads";
 import { comparisonAnswer, readingLineOf } from "./compare-words";
 import { baselineLines, overviewLines, rubricLines } from "./overview-lines";
-import { paneLines } from "./pane-lines";
+import { paneOf } from "./pane-lines";
 import { againstOf, versionLines } from "./version-lines";
 
 type ShowContext = ExperimentContext &
@@ -65,31 +65,14 @@ export function shownComparison(
 					`gbench show compare:${n}`,
 				]);
 	}
-	const experiment = context.records.experiments.get(record.experiment);
-	if (!experiment) return { ...whole, data: detail };
-	const held = comparisonsIn(context, experiment);
-	const shown = held.comparisons.find((each) => each.n === record.id);
-	if (!shown) return { ...whole, data: detail };
-	// the diff on the case of its first pair: what the judges read
-	const [first] = detail.pairs;
-	const variantOf = (address: string) => /^v:([^/]+)/.exec(address)?.[1];
-	const [mine, theirs] = [first?.a.address, first?.b.address].map(
-		(address) => address && variantOf(address),
-	);
-	const diff =
-		mine && theirs && shown.kind !== "selfCheck"
-			? (Lab.requestDiff(context, theirs, mine) ?? [])
-			: [];
+	// the pane, as the verb prints it but for the block for the human; while judged, the line that reads it
+	const pane = record.ended
+		? comparisonAnswer(context, record, { block: false })
+		: undefined;
+	const lines = pane ? [] : paneOf(context, record);
 	return {
 		...whole,
-		text: paneLines(held, shown, detail, {
-			diff,
-			scripts: experiment.mandate.checks ?? [],
-			labOf: (address) => {
-				const variant = variantOf(address);
-				return variant && context.records.variants.get(variant)?.lab;
-			},
-		}).join("\n"),
+		...(pane ? { text: pane.text } : lines ? { text: lines.join("\n") } : {}),
 		next: record.ended ? whole.next : [readingLineOf(context, record)],
 		data: detail,
 	};
@@ -169,7 +152,10 @@ export const overviewFor = (context: ExperimentContext, typed: string) => {
 	return experiment
 		? {
 				...overviewOf(context, experiment),
-				rubrics: rubricLines(comparisonsIn(context, experiment)),
+				rubrics: rubricLines(
+					comparisonsIn(context, experiment),
+					Experiment.rubricChecks(experiment),
+				),
 			}
 		: { counts: [], lists: [], rubrics: [] };
 };

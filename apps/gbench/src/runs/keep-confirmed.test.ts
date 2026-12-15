@@ -376,7 +376,7 @@ test("an outage voids the comparison after it, not those that follow", async () 
 	expect(first.text).toContain("too many samples failed on one side");
 	await drawAgain(bench, 8);
 	const second = await found(bench, ["v1"], holds("shorter"), { fresh: true });
-	expect(second.text).toContain("the original: improved");
+	expect(second.text).toMatch(/vs the original \(baseline\)\nimproved /);
 	expect(second.data).toMatchObject({ failed: { a: 0, b: 0 } });
 });
 

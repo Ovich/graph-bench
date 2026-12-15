@@ -75,11 +75,11 @@ test("show compare:N as the pane: verdict, decision and who, diff, both grades, 
 	inOrder(pane, [
 		'compare:2  v1 "shorter" vs the original',
 		"improved  Δ +2.0 · 8.0 vs 6.0 of 10  18 W · 0 L · 0 T",
-		"second comparison of these two; compare:1 was leans improved",
+		"comparison 2 of these two: compare:1, pilot, leans improved",
 		'decided: kept human, unconfirmed: "yes"; the agent\'s reason: "clear +2"',
 		"diff, v1 against original:",
-		"rubric 1        v1   original",
-		"  clear         8.0  6.0       +2.0",
+		"rubric 1        v1   original  Δ",
+		"  clear         8.0  6.0       +2.0  99 % CI",
 		"how sure: win rate 100 %, 95 % CI 54–100",
 		"  judges 3, blind",
 		"pairs, 18 pairs, the lost first:",
@@ -164,9 +164,9 @@ test("a calibration under way: named in show '@exp', in the brief, and the human
 		opened: [],
 	})) as CalibrationPairs;
 	const shown = await bench.show("@exp");
-	expect(shown.text).toContain("waits for the human:\n  calibrating compare:2");
+	expect(shown.text).toContain("human needed: calibrating compare:2");
 	expect(Experiment.briefLine(context)).toContain(
-		"waits for the human: calibrating compare:2",
+		"human needed: calibrating compare:2",
 	);
 	for (const { id } of pairs) await judge({ act: "pick", id, better: "2" });
 	await judge({ act: "finish" });

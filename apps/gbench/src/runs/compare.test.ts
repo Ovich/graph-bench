@@ -62,8 +62,8 @@ test("one line: it writes the files, waits for the judges, then gives the verdic
 	const done = await bench.compare(["v:c0x-2"]);
 	expect(done.exit).toBe(EXIT.done);
 	expect(done.data).not.toHaveProperty("lastPickAt");
-	expect(done.text).toContain(
-		'compare:1  v1 "shorter" against the baseline, the original: improved',
+	expect(done.text).toMatch(
+		/^compare:1 {2}v1 "shorter" vs the original \(baseline\)\nimproved /,
 	);
 	expect(done.next).toEqual(["gbench decide v1 keep '<reason>'"]);
 	expect(numbersIn(done)).toMatchObject({
@@ -198,7 +198,7 @@ test("broken and missing lines go once to a fresh judge, under new ids; then the
 	});
 	// 1 of 8 without a pick is over 1 in 10
 	expect(numbersIn(done).verdict).toBe("not certain");
-	expect(done.text).toContain("1 without a pick");
+	expect(done.text).toContain("1 more with no pick");
 });
 
 test("judges that may not write: their lines handed over at once, whatever else is in them", async () => {
@@ -246,10 +246,10 @@ test("a version against itself: each pair in both orders, with two judges, and h
 	// a judge that always takes the first never agrees with itself
 	judged(first, () => "1");
 	const done = await bench.compare(["original", "original"]);
-	expect(done.text).toContain("self-check of the judge");
+	expect(done.text).toContain("self-check, a version against itself");
 	// a version against itself: its win rate near 50, its judge's consistency apart
 	expect(done.text).toMatch(
-		/self-check, a version against itself: win rate \d+ %, near 50 is good · consistency 0 %, 0 of 6 pairs: the same pick when a pair is shown both ways round, 70 to 90 % is usual/,
+		/self-check, a version against itself: win rate \d+ %, near 50 is good\nconsistency 0 %, 0 of 6 pairs: the same pick when a pair is shown both ways round, 70 to 90 % is usual/,
 	);
 	expect(numbersIn(done)).toMatchObject({
 		verdict: "not certain",

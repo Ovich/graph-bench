@@ -3,7 +3,6 @@
 import {
 	DECISION_WORDS,
 	type ExperimentComparisons,
-	keepWords,
 	signedGrade,
 	type VersionKey,
 } from "@graph-bench/contracts";
@@ -21,6 +20,7 @@ import {
 	decisionOf,
 	decisionWords,
 	judgedWords,
+	keepStandWords,
 	labelOf,
 	newestOf,
 	numberOf,
@@ -155,8 +155,8 @@ export function versionLines(
 			? [
 					`${decidedWords(decision)}${decision.humanWords ? `, the human: "${decision.humanWords}"` : ""}`,
 					`  ${decisionWords(decision)}`,
-					...(decision.confirmation
-						? [`  ${keepWords(version.label, decision.confirmation)}`]
+					...(keepStandWords(held, version.key, decision)
+						? [`  ${keepStandWords(held, version.key, decision)}`]
 						: []),
 				]
 			: []),

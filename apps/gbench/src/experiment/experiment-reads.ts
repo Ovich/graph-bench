@@ -273,9 +273,8 @@ export function shownExperiment(
 				...(overview?.counts.slice(0, 1) ?? []),
 				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
 				...(overview?.counts.slice(1) ?? []),
-				...(waits.length
-					? ["waits for the human:", ...waits.map((each) => `  ${each}`)]
-					: []),
+				// as the page says it; only `wait` exits 7 on it, a read is done
+				...(waits.length ? [`human needed: ${waits.join("; ")}`] : []),
 				...(overview?.lists ?? []),
 				...(isPaged && missing.length
 					? [
@@ -291,7 +290,7 @@ export function shownExperiment(
 				...(hasMarks
 					? []
 					: [
-							`marks of each case: gbench show ${ref === "@exp" ? "'@exp'" : ref} --all`,
+							`checks of each case: gbench show ${ref === "@exp" ? "'@exp'" : ref} --all`,
 							...(early > 0
 								? [
 										`${plural(early, "sample")} of the original came before the mandate: in the comparisons, not in these marks`,
@@ -331,7 +330,7 @@ export function shownExperiment(
 						? [gbenchLine("experiment", "--agreed", "<their words>")]
 						: ["gbench resend --help"]),
 			],
-			waits.length ? EXIT.waitingOnHuman : EXIT.done,
+			EXIT.done,
 			{ ...detail, ideas, originals },
 		),
 		kind: "show",
@@ -527,6 +526,10 @@ function summaryOf(
 	const waits = ideas.groups.flatMap(
 		(group) => waitingOf(group, ideas.facts)?.verdict.kind ?? [],
 	);
+	// a question on the experiment, not yet answered
+	const isAsked =
+		!experiment.ended &&
+		context.records.experimentEvents.of(experiment.id).at(-1)?.kind === "asked";
 	const now = context.records.comparisons.calibratingNow();
 	const isJudging =
 		now.length > 0 &&
@@ -547,15 +550,17 @@ function summaryOf(
 		roundCount: rounds.length,
 		keptCount: kept.size,
 		...(waits.length ||
+		isAsked ||
 		isJudging ||
 		isKeepInDoubt(context, experiment) ||
 		rubricProposed(experiment)
 			? {
-					waitsForHuman: waits.includes("ask")
-						? "question"
-						: isJudging
-							? "judging"
-							: "decision",
+					waitsForHuman:
+						waits.includes("ask") || isAsked
+							? "question"
+							: isJudging
+								? "judging"
+								: "decision",
 				}
 			: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],

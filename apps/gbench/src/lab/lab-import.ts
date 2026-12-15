@@ -2,14 +2,14 @@
 // or, where that lab exists, its next variant. All are read before any is written, so a file that is none stops the whole.
 import { basename } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Experiment } from "../experiment";
+import { Experiment, ORIGINAL } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabContext } from "./lab-context";
 import { readFiles, readIndex, writeFiles, writeIndex } from "./lab-folder";
 import { nameRefusal, openedLab } from "./lab-opening";
-import { requestBodyOf } from "./lab-reimport";
+import { requestBodyOf, unsentOriginalOf } from "./lab-reimport";
 
 /** What a lab held before: its index, which says what it sends, and its files. */
 interface Held {
@@ -60,10 +60,19 @@ export function importedFiles(
 	});
 	if (wrong[0]) return refusedWith(wrong.join("\n"));
 	const experiment = experiments.current();
-	const parent =
+	const held =
 		asked.from && experiment
 			? Experiment.versionTyped(context, experiment, asked.from)
 			: undefined;
+	// an original brought in and never sent is the original all the same: what is written from it says so
+	const parent =
+		held ??
+		(asked.from === ORIGINAL
+			? unsentOriginalOf(
+					context,
+					named.flatMap(({ name }) => labs.get(name) ?? []),
+				)
+			: undefined);
 	if (asked.from && !parent)
 		return refusedWith(
 			`--from takes a version of the open experiment, v12 or original, not ${asked.from}`,
