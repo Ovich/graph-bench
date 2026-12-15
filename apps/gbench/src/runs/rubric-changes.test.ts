@@ -2,6 +2,7 @@
 // judges ends under the one it began with, and the same answers can be judged by the new one, nothing sent.
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { Experiment } from "../experiment";
@@ -266,4 +267,38 @@ test("a comparison that could not confirm the keep under its own rubric is no fi
 	expect(read(bench).decisions.at(-1)?.confirmation?.older).toBeUndefined();
 	expect((await bench.show("exp:1")).text).toContain("may be luck");
 	expect(Experiment.dueLine(bench.context as never)).not.toContain("--again");
+});
+
+test("the judge's own instructions are said with the criteria: new, changed by how many lines, dropped; whole with --all", async () => {
+	const { bench } = await made(6);
+	const path = join(bench.context.records.project.folder, "coach.md");
+	const give = (text: string, how: Record<string, string>) => {
+		writeFileSync(path, text);
+		return changed(
+			bench,
+			how,
+			JSON.stringify({ good: RUBRIC, judge: "coach.md" }),
+		);
+	};
+	const whole = "; whole: gbench show '@exp' --all";
+	const first = await give("You read as a coach.\nBe strict.", {
+		agreed: "yes",
+	});
+	expect(first.text).toMatch(/judge {4}coach@\w{4}, 31 characters, new; whole/);
+	const shown = (await bench.show("exp:1")).text;
+	expect(shown).toMatch(/^judge: coach@\w{4}, 31 characters; whole/m);
+	expect(shown).not.toContain("You read as a coach.");
+	// proposed: what changes is said, and can be read before the yes
+	const next = await give("You read as a coach.\nBe fair.\nNo more.", {
+		why: "fairer",
+	});
+	expect(next.text).toContain(`characters, changed, 3 lines${whole}`);
+	const all = (await bench.show("exp:1", { all: true })).text;
+	expect(all).toContain("Be strict.");
+	expect(all).toContain("Be fair.");
+	expect(read(bench).rubricProposed?.judgeWords).toMatch(
+		/^coach@\w{4}, 38 characters, changed, 3 lines$/,
+	);
+	const dropped = await changed(bench, { agreed: "no coach" });
+	expect(dropped.text).toMatch(/judge {4}none, coach@\w{4} dropped$/m);
 });

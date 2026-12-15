@@ -121,6 +121,12 @@ function verdictsLine(
 		: saidKind(decision.kind);
 }
 
+/** What every judge is told beside the criteria, whole: in force, and proposed. */
+const judgeTexts = ({ judge, proposed }: ExperimentRecord["mandate"]) =>
+	[judge, proposed?.judge].flatMap((each) =>
+		each ? [`${each.name}:`, each.text] : [],
+	);
+
 /** `gbench show '@exp'`, `gbench show exp:<n>` (D22). */
 export function shownExperiment(
 	context: ExperimentVerbContext,
@@ -247,6 +253,7 @@ export function shownExperiment(
 					: []),
 				...versions,
 				...mandateLines(experiment.mandate),
+				...(isWhole ? judgeTexts(experiment.mandate) : []),
 				...ideaLines(detail, ideas, originals, hasMarks, isWhole),
 				...(hasMarks
 					? []
