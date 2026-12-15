@@ -20,9 +20,13 @@ export function drawOf(
 		.map((tag) => ({ tag, held: labs.tagged(tag).map(({ name }) => name) }))
 		.filter(({ held }) => requests.every(({ lab }) => held.includes(lab)))
 		.sort((one, other) => one.held.length - other.held.length);
+	// none holds them all: the version alone sends every lab that has it, never one case
 	const sent = tagged
 		? tagged.held.map((lab) => ({ lab, name: requestOf(version, lab) }))
-		: requests.slice(0, 1);
+		: [...version.caseOfLab.keys()].map((lab) => ({
+				lab,
+				name: requestOf(version, lab),
+			}));
 	const names = sent.flatMap(({ name }) => name ?? []);
 	const costs = names
 		.flatMap((name) => tries.ofVariant(name))
@@ -31,8 +35,9 @@ export function drawOf(
 	return {
 		line: gbenchLine(
 			"resend",
-			...(tagged ? ["--tag", tagged.tag] : [`v:${names[0]}`]),
-			...(tagged ? ["--version", version.address] : []),
+			...(tagged ? ["--tag", tagged.tag] : []),
+			"--version",
+			version.address,
 			"--n",
 			`${TRIES}`,
 		),

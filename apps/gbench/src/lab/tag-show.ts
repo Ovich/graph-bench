@@ -85,6 +85,10 @@ export function tagShown(
 		"--out",
 		`${tag}.json`,
 	);
+	// read whole, what comes next is the experiment's, else the tag's rates
+	const after = experiment
+		? "gbench show '@exp'"
+		: gbenchLine("rates", "--tag", tag);
 	const said = (lines: string[], next: string[], data: object) =>
 		answerOf(context, "show", lines.join("\n"), next, EXIT.done, data);
 	if (options.out) {
@@ -95,7 +99,7 @@ export function tagShown(
 			? refused(context, "show", failure, [outLine])
 			: said(
 					[`${head}: ${Math.ceil(whole.length / 1000)} kB written to ${path}`],
-					[],
+					[after],
 					{ tag, out: path },
 				);
 	}
@@ -112,7 +116,7 @@ export function tagShown(
 	);
 	const left = truncated ? [`${labs.length} of ${all.length} labs shown`] : [];
 	return {
-		...said([head, ...lines, ...left], truncated ? [outLine] : [], {
+		...said([head, ...lines, ...left], [truncated ? outLine : after], {
 			tag,
 			labs,
 		}),

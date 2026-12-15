@@ -342,7 +342,7 @@ test("show v1, as the page and the human say it: that version, said first; a gra
 	// no such version: as before
 	const none = await bench.show("v9");
 	expect(none.exit).toBe(2);
-	expect(none.text).toContain("no graph v9 attached");
+	expect(none.text).toContain("no v9 in exp:1 (v1)");
 	// the last ended one answers where none is open
 	await bench.experimentVerb({ end: true });
 	expect((await bench.show("v1")).text).toStartWith(said);

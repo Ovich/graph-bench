@@ -308,7 +308,7 @@ const verbTable: VerbEntry[] = [
 			"  --without '<block>[,<block>]'   send the lab without those blocks (system[1], messages[0].content[2]), its files untouched",
 			"gbench resend --tag <t> [--n <1-20>] [--why '…']   a new round on each tagged lab's current variant, as stored: side by side, gated and priced once",
 			"  --missing   bring each lab to --n samples in all instead, nothing sent twice; run it again on exit 3 only. It finishes, it never draws again: for fresh samples, send without it first",
-			"  --version v12|original   with --tag: each lab's request of that version of the open experiment, not its current one; a lab without it is named and left out",
+			"  --version v12|original   each lab's request of that version of the open experiment, not its current one: with --tag, of the tagged labs, a lab without it named and left out; alone, of every lab that has it",
 			"  --dry   on a tag too: what would be sent, what it may cost, or why it would be refused",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
 			"  without an experiment: the original context's 3 free tries and asks; every other send is a round of an agreed one",

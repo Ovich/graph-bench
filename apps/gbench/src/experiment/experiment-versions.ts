@@ -164,6 +164,23 @@ export const versionTyped = (
 			)
 		: versionOfVariant(context, experiment, typed.replace(/^v:/, ""));
 
+/** A version that is none of the experiment's, said with the numbers it has: `no v12 in exp:2 (v1–v10)`. */
+export function noVersionWords(
+	context: RecordsContext,
+	experiment: ExperimentRecord,
+	typed: string,
+): string {
+	const numbers = [...versionsOf(context, experiment).values()].flatMap(
+		({ number }) => (number === undefined ? [] : [number]),
+	);
+	const held = numbers.length
+		? numbers.length === 1
+			? `v${numbers[0]}`
+			: `v${Math.min(...numbers)}–v${Math.max(...numbers)}`
+		: "no version sent yet";
+	return `no ${typed} in exp:${experiment.id} (${held})`;
+}
+
 /** What a judge grades of the rubric; a script's checks are not shown to it. */
 export const criteriaOf = ({
 	checks = [],

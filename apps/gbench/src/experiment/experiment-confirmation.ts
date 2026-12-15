@@ -218,7 +218,7 @@ function lackingFor(
 }
 
 /** The version kept last, held or still the human's to confirm, whatever was named the baseline since. */
-const lastKept = (
+export const lastKept = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): HeldVersion | undefined =>
@@ -272,6 +272,16 @@ export function waitsForKeep(
 				}
 			: undefined;
 	const kept = kind === "keep" && lastKept(context, experiment);
+	// a keep the human has not said yes to is a proposal: it is not kept, and it is theirs first
+	const isProposed =
+		kept &&
+		kept.key !== version.key &&
+		keepsOn(context, experiment, kept.key).at(-1)?.state === "waiting";
+	if (kept && isProposed)
+		return {
+			refused: `${kept.label} is proposed for keep: the human decides on it before another is kept`,
+			next: [humanLine(kept, "keep"), humanLine(kept, "drop")],
+		};
 	const confirmation = kept && confirmationOf(context, experiment, kept.key);
 	if (!confirmation) return undefined;
 	const { state } = confirmation;

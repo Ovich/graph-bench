@@ -90,7 +90,7 @@ test("a request into a lab that exists: unchanged, then its next variant with th
 		"v:app-2 from the lab's recorded request  imported app.json",
 	);
 	const variant = context.records.variants.get("app-2");
-	expect(variant?.parent).toBeUndefined();
+	expect(variant?.parent).toBe("app");
 	expect(variant?.why).toBe("imported app.json");
 	expect(readIndex(folder).base).toBe("app-2");
 	expect(readFileSync(join(folder, "tools.json"), "utf8")).toContain("missing");

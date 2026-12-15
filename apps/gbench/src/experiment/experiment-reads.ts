@@ -78,6 +78,7 @@ import {
 	visibleVerdicts,
 	waitingWords,
 } from "./experiment-verdicts";
+import { humanWaitsOf } from "./experiment-waits";
 import {
 	gradesByVariantOf,
 	roundFiguresOf,
@@ -236,6 +237,8 @@ export function shownExperiment(
 					);
 	});
 	const proposal = rubricProposed(experiment);
+	// a peer reads what it judges, not what the human is asked
+	const waits = reader === undefined ? humanWaitsOf(context, experiment) : [];
 	const words = humanWordsLines(context, experiment, hidden);
 	// D22 (v1-F2): --json carries the experiment, as blind as the text
 	const detail = blindDetail(detailOf(context, experiment), hidden, reader);
@@ -246,10 +249,10 @@ export function shownExperiment(
 			context,
 			experiment.id,
 			[
-				`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
+				`${experimentAddress(experiment.id)}  ${waits.length && shown.state !== "paused" ? "waiting for the human" : stateWords(shown)}`,
 				`${spendLine(shown.spent, detail.runSpend, experiment.mandate.budget)}${estimatedWords(context, experiment)}`,
-				...(proposal
-					? [`a change of the rubric waits for the human: ${proposal.why}`]
+				...(waits.length
+					? ["waits for the human:", ...waits.map((each) => `  ${each}`)]
 					: []),
 				...versions,
 				...mandateLines(experiment.mandate),
@@ -283,7 +286,7 @@ export function shownExperiment(
 						? [gbenchLine("experiment", "--agreed", "<their words>")]
 						: ["gbench resend --help"]),
 			],
-			EXIT.done,
+			waits.length ? EXIT.waitingOnHuman : EXIT.done,
 			{ ...detail, ideas, originals },
 		),
 		kind: "show",

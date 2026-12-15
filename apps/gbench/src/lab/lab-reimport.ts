@@ -54,6 +54,29 @@ export function writtenOfRequest(body: Buffer): WrittenBody {
 	return { ...spanned, files: filesOfBody(spanned, MISSING_IN_REQUEST) };
 }
 
+/**
+ * A lab brought in from a request and never sent: its request is stored as its first variant, named as the lab, before
+ * the next one is, so that it stays the original whichever is sent first.
+ */
+function keptOriginal(
+	context: LabContext,
+	lab: LabRecord,
+	recorded: WrittenBody | undefined,
+): string | undefined {
+	if (lab.source.from !== "request" || lab.error || !recorded) return undefined;
+	if (!context.records.variants.get(lab.name)) {
+		storeVariant(lab.folder, lab.name, recorded);
+		context.records.variants.add({
+			name: lab.name,
+			lab: lab.name,
+			snapshot: snapshotOf(recorded.files),
+			changes: [],
+			request: JSON.parse(recorded.body.toString("utf8")) as unknown,
+		});
+	}
+	return lab.name;
+}
+
 /** `lab --from-request <file> --as <an existing lab>`: the request as the lab's next variant, or "unchanged". */
 export function reimported(
 	context: LabContext,
@@ -94,6 +117,7 @@ export function reimported(
 		);
 	}
 	const name = nextVariantName(lab.name, taken);
+	const original = index.base ?? keptOriginal(context, lab, compared);
 	const held = readFiles(lab.folder, index).files;
 	const unsent =
 		compared !== undefined && snapshotOf(held) !== snapshotOf(compared.files);
@@ -102,7 +126,7 @@ export function reimported(
 	context.records.variants.add({
 		name,
 		lab: lab.name,
-		...(index.base ? { parent: index.base } : {}),
+		...(original ? { parent: original } : {}),
 		snapshot,
 		why: importedWhy(file),
 		changes,

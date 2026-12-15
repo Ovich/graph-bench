@@ -130,8 +130,8 @@ test("over the budget, no such version, no tag: refused with nothing sent", asyn
 		/^gbench resend --tag t --version original --n \d$/,
 	);
 	for (const [flags, why] of [
-		[{ tag: "t", version: "v9" }, "v9 is no version"],
-		[{ version: "v1" }, "--version sends a tag's labs"],
+		[{ tag: "t", version: "v9" }, "no v9 in exp:1 (v1)"],
+		[{ version: "v9" }, "no v9 in exp:1 (v1)"],
 		[{ tag: "t", version: "v1", set: "a=1" }, "--tag resends each lab's"],
 	] as const) {
 		const refused = await bench.resend(flags);

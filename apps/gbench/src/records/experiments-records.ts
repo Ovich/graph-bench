@@ -63,7 +63,9 @@ type ExperimentChange = Partial<
 		"mandate" | "state" | "agreedWords" | "agreedAt" | "ended" | "paused"
 	>
 >;
-type VerdictChange = Partial<Pick<VerdictRecord, "state" | "agreedWords">>;
+type VerdictChange = Partial<
+	Pick<VerdictRecord, "state" | "agreedWords" | "what">
+>;
 
 type Stored = string | number | null;
 type Row = Record<string, Stored>;
@@ -320,6 +322,11 @@ export function experimentWritesOf(database: Database, now: () => string) {
 				if (change.state !== undefined)
 					database.run("UPDATE verdicts SET state = ? WHERE seq = ?", [
 						change.state,
+						seq,
+					]);
+				if (change.what !== undefined)
+					database.run("UPDATE verdicts SET what = ? WHERE seq = ?", [
+						change.what,
 						seq,
 					]);
 				// experiments#D20 (v1-F3): the human's yes is stamped with its own time

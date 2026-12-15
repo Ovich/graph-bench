@@ -234,7 +234,9 @@ export function comparisonAnswer(
 						]
 					: []),
 			].join("\n"),
-			record.ended ? nextOf(context, record, said) : [],
+			record.ended
+				? nextOf(context, record, said)
+				: [readingLineOf(context, record)],
 			EXIT.done,
 			{ ...said, names: { a: a.name, b: b.name } },
 		),
@@ -310,6 +312,22 @@ function keepLines(
 		...(short ? [`it confirms nothing of the keep: ${short}`] : []),
 		...(version ? Experiment.afterKeep(context, experiment, version).text : []),
 	];
+}
+
+/** The line that reads a comparison, again and again until it is finished. */
+export function readingLineOf(
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): string {
+	const experiment = context.records.experiments.get(record.experiment);
+	const versions = experiment
+		? Experiment.versions(context, experiment)
+		: new Map<string, HeldVersion>();
+	return gbenchLine(
+		"compare",
+		...[record.a, record.b].flatMap((key) => versions.get(key)?.address ?? []),
+		...(record.setup.kind === "look" ? ["--pairs", "1"] : []),
+	);
 }
 
 /** What the verdict leads to: one decision, or the comparison it takes first. */

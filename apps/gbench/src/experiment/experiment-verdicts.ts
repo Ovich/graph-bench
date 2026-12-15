@@ -32,7 +32,11 @@ import {
 	type ExperimentVerbContext,
 	experimentAnswer,
 } from "./experiment-verbs";
-import { versionOfVariant, versionTyped } from "./experiment-versions";
+import {
+	noVersionWords,
+	versionOfVariant,
+	versionTyped,
+} from "./experiment-versions";
 
 const KINDS: readonly VerdictKind[] = ["keep", "drop", "next", "ask"];
 /** Go on is `next` in the records and in the old verb. */
@@ -211,6 +215,11 @@ export function filedVerdict(
 		typedVariant && /^v\d+$/.test(typedVariant) && open
 			? versionTyped(context, open, typedVariant)?.newest.name
 			: typedVariant?.replace(/^v:/, "");
+	if (typedVariant && /^v\d+$/.test(typedVariant) && open && !variant)
+		return refusedWith(
+			noVersionWords(context, open, typedVariant),
+			"gbench show '@exp'",
+		);
 	const kind = KINDS.find((each) =>
 		[each, typedKind(each), saidKind(each)].includes(typed ?? ""),
 	);
@@ -279,6 +288,8 @@ export function filedVerdict(
 		context.records.verdicts.update((proposal as VerdictRecord).seq, {
 			state: "held",
 			agreedWords: options.agreed,
+			// a reason typed with their yes is the reason now
+			...(typedWhat?.trim() ? { what } : {}),
 		});
 	else
 		context.records.verdicts.add({
