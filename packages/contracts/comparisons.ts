@@ -283,7 +283,7 @@ export function keepWords(
 		case "not settled":
 			return `Unconfirmed, inconclusive: ${label} is kept; the fresh samples cannot tell the two apart (${on}). It may still be slightly better.`;
 		case "worse":
-			return `Failed confirmation: ${label} is kept, worse than ${start} on fresh samples (${on}): the human keeps it or goes back.`;
+			return `Failed confirmation: ${label} is kept, worse than ${start} on fresh samples (${on}): human needed, keep it or go back.`;
 		case "overruled":
 			return `Failed confirmation: ${label} is worse on fresh samples (${on}), and the human keeps it.`;
 		case "unchecked":

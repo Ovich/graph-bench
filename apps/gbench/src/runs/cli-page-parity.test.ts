@@ -63,9 +63,9 @@ test("show '@exp' as the page: counts, baseline, the comparisons and the version
 		"rounds: 18, decisions on them: 1: gbench show '@exp' --rounds",
 		"the human's words:",
 	]);
-	expect(shown.text).not.toContain("  v:c0x  round 1");
+	expect(shown.text).not.toContain("  original v:c0x  round 1");
 	const rounds = await bench.show("@exp", { rounds: true });
-	expect(rounds.text).toContain("  v:c0x  round 1");
+	expect(rounds.text).toContain("  original v:c0x  round 1");
 	expect(rounds.text).toContain("decisions:\n");
 });
 

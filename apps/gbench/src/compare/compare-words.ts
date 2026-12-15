@@ -37,7 +37,7 @@ const isFewApart = ({ low, high, clear, differ }: GradeStep): boolean =>
 const OPEN_FOR = {
 	"few cases": "fewer than 6 cases differ",
 	"pairs without a pick": "too many pairs have no pick",
-	"failed sends": "too many tries failed on one side",
+	"failed sends": "too many samples failed on one side",
 	"samples left out": "too many samples of one side were left out",
 } as const;
 
@@ -112,10 +112,10 @@ function numberLines(
 		`win rate ${sharePercent(share.value)} % for ${names.a}, 95 % CI ${sharePercent(share.low)}–${sharePercent(share.high)}; by case, a tie as half, 50 is even. ${size}`,
 		...rows.map(
 			(each) =>
-				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: inconclusive` : ""}`,
+				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} vs ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: inconclusive` : ""}`,
 		),
 		[
-			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "no grades: picks alone"}${numbers.consistency ? `, consistency ${outOf(numbers.consistency)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
+			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "picks only"}${numbers.consistency ? `, consistency ${outOf(numbers.consistency)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
 			...(numbers.alike
 				? [
 						`win rate at equal length ${sharePercent(numbers.alike.share)} % (${numbers.alike.pairs} pairs)`,
@@ -139,7 +139,7 @@ function calibrationLines(
 	const { judged, found } = calibration;
 	return [
 		found
-			? `human calibration: ${judged.of} pairs · judge agreement ${found.judgeAgreement.count}/${found.judgeAgreement.of}; ${found.a} for ${names.a}, ${found.b} for ${names.b}, ${plural(found.ties, "tie")}`
+			? `human calibration: ${judged.of} pairs · ${found.a} W · ${found.b} L · ${found.ties} T for ${names.a} · judge agreement ${found.judgeAgreement.count}/${found.judgeAgreement.of}`
 			: `human calibration under way, ${judged.count} of ${judged.of} pairs so far: tell them nothing of what it found`,
 	];
 }

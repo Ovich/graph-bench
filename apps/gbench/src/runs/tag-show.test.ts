@@ -81,7 +81,7 @@ test("text: each try's reply and tool calls as they are, a failure its reason; n
 	expect(shown.exit).toBe(0);
 	expect(shown.text.split("\naddress: ")[0]).toBe(
 		[
-			"tag t: 2 labs, 4 tries answered, 1 failed",
+			"tag t: 2 labs, 4 samples answered, 1 failed",
 			"v:c0x/t:1  $0.0011",
 			"said\nin two lines",
 			'tool_use save {"note":"x"}',
@@ -155,7 +155,7 @@ test("a tag's --dry: what would be sent and at what price, or why not; nothing s
 	const mark = records.changeMark();
 	const plain = await bench.resend({ tag: "t", n: "3", dry: true });
 	expect(plain.exit).toBe(0);
-	expect(plain.text).toContain("would send 9 tries on 3 labs");
+	expect(plain.text).toContain("would send 9 samples on 3 labs");
 	expect(plain.data).toMatchObject({ dry: true, sendable: true });
 	const over = await bench.resend({ tag: "t", n: "20", dry: true });
 	expect([over.exit, over.text.includes("would be refused: ")]).toEqual([
@@ -170,7 +170,7 @@ test("a tag's --dry: what would be sent and at what price, or why not; nothing s
 		missing: true,
 		dry: true,
 	});
-	expect(missing.text).toContain("would send 8 tries on 3 labs");
+	expect(missing.text).toContain("would send 8 samples on 3 labs");
 	expect(bench.total()).toBe(1);
 	const { Experiment } = await import("../experiment");
 	Experiment.pause(bench.context as never);

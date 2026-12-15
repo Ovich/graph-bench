@@ -166,7 +166,7 @@ test("resend --tag: a failed lab's row says why and the others go; a refused key
 		expect(sent).toHaveLength(3);
 		expect(failed.exit).toBe(1);
 		expect(failed.text).toContain(
-			"c  v:c  round 1  2 tries: 1 failed, 1 not sent (try 1 failed)  400 invalid_request_error: refused",
+			"c  v:c  round 1  2 samples: 1 failed, 1 not sent (sample 1 failed)  400 invalid_request_error: refused",
 		);
 		Object.assign(refusal, { status: 401, type: "authentication_error" });
 		const stopped = await resend();

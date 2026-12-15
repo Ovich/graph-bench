@@ -130,8 +130,9 @@ const ASCII_OF_MARK: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /**
- * Redirected or piped text is read back in a codepage on Windows (`Â·` for `·`): there the marks become ASCII.
- * The human's own words in an answer are left as they are; `--json` stays UTF-8 for a parser.
+ * The marks as ASCII, where the reader asks for it (`GBENCH_ASCII=1`): a shell that reads a pipe in a codepage (Windows
+ * PowerShell 5.1 shows `Â·` for `·`). Every other output is UTF-8, piped or not, so that the block for the human reaches
+ * the chat as the page shows it. The human's own words are left as they are; `--json` is UTF-8 always.
  */
 export function plainMarks(text: string): string {
 	let plain = text;
@@ -152,7 +153,7 @@ export function printAnswer(given: VerbAnswer, typed: string[]): never {
 		console.log(envelopeText(answer, next, pretty));
 	} else {
 		const shown =
-			process.stdout.isTTY === true ? (text: string) => text : plainMarks;
+			process.env.GBENCH_ASCII === "1" ? plainMarks : (text: string) => text;
 		console.log(shown(printableText(answer.text)));
 		for (const line of next) console.log(shown(`next: ${line}`));
 	}

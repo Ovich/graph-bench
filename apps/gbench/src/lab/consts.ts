@@ -59,9 +59,9 @@ export const DECODED_LOSSES =
 /** What a resend refused for a missing key says to do (key-per-send#1251): the key comes from the shell that sends. */
 export const KEY_HINT =
 	"hint: set GBENCH_ANTHROPIC_API_KEY in this shell, then run the same command";
-/** What a lab written new says of its budget: its empty baseline is never sent, so it has no free tries (D19, D38). */
+/** What a lab written new says of its budget: its empty baseline is never sent, so it has no free samples (D19, D38). */
 export const NEW_LAB_NO_FREE_TRIES =
-	"needed: a lab written new has no original context, no free tries";
+	"needed: a lab written new has no original context, no free samples";
 /** The records folder's copies, where a capped `--up-to` points `--out` (fixes#D9, PD85). */
 export const COPIES_DIR = "copies";
 /** The diff lines a variant's brief shows inline (fixes#D9). */

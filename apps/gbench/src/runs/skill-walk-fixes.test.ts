@@ -128,7 +128,7 @@ test("an answer never says lifted while something still waits: it says what, and
 	for (const flags of answers) {
 		const said = await b.experiment(flags);
 		expect(said.text).not.toContain("lifted");
-		expect(said.text).toContain("the proposal to keep v:a-2 waits");
+		expect(said.text).toContain("keep v1? human decides");
 		expect(said.text).toContain("gbench decide v:a-2 go-on|keep|drop --agreed");
 	}
 	// outside together an asked answer does lift a keep, and says so
@@ -138,7 +138,7 @@ test("an answer never says lifted while something still waits: it says what, and
 	await other.resend("a", { ...SET, why: "x" });
 	await other.verdict(["v:a-2", "keep", "good"]);
 	const lifted = await other.experiment({ asked: "go on?", answer: "yes" });
-	expect(lifted.text).toContain("lifted: a keep of v:a-2");
+	expect(lifted.text).toContain("lifted: keep v1? human decides");
 });
 
 test("a refused send leaves the lab's files as they were, whatever refused it; an edit made by hand stays", async () => {

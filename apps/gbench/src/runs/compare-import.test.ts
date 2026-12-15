@@ -79,7 +79,7 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 	);
 	expect(done.text).toContain("12 cases");
 	expect(judges).toContain(
-		"judged outside the bench, no grades: picks alone, consistency 92 %",
+		"judged outside the bench, picks only, consistency 92 %",
 	);
 	expect(done.data).toMatchObject({
 		kind: "imported",

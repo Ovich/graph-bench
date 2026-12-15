@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { envelopeText, plainMarks } from "./cli-output";
 
-test("piped text: the answers' marks become ASCII, other text is kept", () => {
+test("GBENCH_ASCII=1: the answers' marks become ASCII, other text is kept", () => {
 	expect(
 		plainMarks("calls 3 · capture: exact 2/3 … ⚠ refusal → next — done ≈ 2×"),
 	).toBe("calls 3 | capture: exact 2/3 ... ! refusal -> next - done ~ 2x");
@@ -104,4 +104,19 @@ test("--json: `items` not beside an appended shape are ours; the envelope's data
 		shape: "keyed",
 		items: [0.12345679],
 	});
+});
+
+/** What `printAnswer` writes to a pipe, as bytes read as UTF-8. */
+const piped = (env: Record<string, string>) => {
+	const script = `import { printAnswer } from ${JSON.stringify(`${import.meta.dir}/cli-output.ts`)}; printAnswer({ kind: "k", address: "a", data: {}, truncated: false, next: [], exit: 0, text: "v1 vs original   improved  \u0394 +0.8   30 W \u00b7 8 L" }, []);`;
+	const run = Bun.spawnSync(["bun", "-e", script], {
+		env: { ...process.env, ...env },
+		stdout: "pipe",
+	});
+	return new TextDecoder().decode(run.stdout);
+};
+
+test("piped, the marks stay UTF-8, so the block for the human reaches the chat as the page shows it; ASCII only when asked", () => {
+	expect(piped({ GBENCH_ASCII: "" })).toContain("Δ +0.8   30 W · 8 L");
+	expect(piped({ GBENCH_ASCII: "1" })).toContain("delta +0.8   30 W | 8 L");
 });

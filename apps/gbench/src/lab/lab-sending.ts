@@ -554,7 +554,7 @@ function roundLines(
 	outcome: RoundOutcome | undefined,
 	n: number,
 ): string[] {
-	if (!outcome) return [`  ${n} tries still answering`];
+	if (!outcome) return [`  ${n} samples still answering`];
 	return [
 		...outcome.tries.map((each) => {
 			const took = (
@@ -568,7 +568,7 @@ function roundLines(
 			return `  ${tryAddress(variant, each.n)}  ${status}`;
 		}),
 		...(outcome.stoppedAfterFirst
-			? ["  try 1 failed: the other tries were not sent"]
+			? ["  sample 1 failed: the others were not sent"]
 			: []),
 	];
 }
@@ -826,7 +826,7 @@ function dryAnswer(
 	why: string | undefined,
 ): VerbAnswer {
 	const lines = send.plans.flatMap((plan) => [
-		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} tries  body ${plan.written.body.length} bytes`,
+		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} samples  body ${plan.written.body.length} bytes`,
 		...droppedStartLines(context, plan),
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
 		...withoutLines(plan, "would send without"),
@@ -1016,7 +1016,7 @@ export async function sentLab(
 		return sentAnswer(
 			context,
 			lab.name,
-			[...lines, "past 90 s: the tries go on in the background"].join("\n"),
+			[...lines, "past 90 s: the samples go on in the background"].join("\n"),
 			[gbenchLine("show", `v:${last}`)],
 			EXIT.stillRunning,
 			{ variants: outcomes.map((each) => each.plan.name) },

@@ -112,7 +112,7 @@ test("the human, a script's count, a peer, no answer at all: each what it allows
 		(await bench.decide(["v:c0x-2", "go-on", "x"], { by: "editor" })).exit,
 	).toBe(EXIT.done);
 	expect((await bench.decide(["v:c0x-2", "go-on", "x"])).text).toContain(
-		"rests on editor's verdict",
+		"rests on editor's decision",
 	);
 	// a peer is no ground for a keep
 	expect((await bench.decide(["v:c0x-2", "keep", "x"])).exit).toBe(
@@ -151,7 +151,7 @@ test("the human, a script's count, a peer, no answer at all: each what it allows
 	const variant = `v:${[...(silent?.cases.values() ?? [])][0]?.name}`;
 	expect((await bench.decide([variant, "go-on", "x"])).exit).toBe(EXIT.refused);
 	expect((await bench.decide([variant, "drop", "it fails"])).text).toContain(
-		"rests on its failed tries",
+		"rests on its failed samples",
 	);
 });
 

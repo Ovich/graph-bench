@@ -178,7 +178,7 @@ test("worse stands whatever is compared after it, until the human's word, howeve
 		await drawAgain(bench, 8);
 		await found(bench, ["v1", "original"], even(), { fresh: true });
 		expect(await shown(bench)).toContain(
-			"is kept, worse than the original on fresh samples (compare:2; compare:3 inconclusive): the human keeps it or goes back.",
+			"is kept, worse than the original on fresh samples (compare:2; compare:3 inconclusive): human needed, keep it or go back.",
 		);
 		const waits = () =>
 			Experiment.list(bench.context as never).experiments[0]?.waitsForHuman;
@@ -373,7 +373,7 @@ test("an outage voids the comparison after it, not those that follow", async () 
 	reply((_lab, nth, system = "original") => answered(`${system} ${nth}`));
 	await drawAgain(bench, 8);
 	const first = await found(bench, ["v1"], holds("shorter"), { fresh: true });
-	expect(first.text).toContain("too many tries failed on one side");
+	expect(first.text).toContain("too many samples failed on one side");
 	await drawAgain(bench, 8);
 	const second = await found(bench, ["v1"], holds("shorter"), { fresh: true });
 	expect(second.text).toContain("the original: improved");

@@ -40,7 +40,7 @@ import {
 	peersFiledText,
 	splitOf,
 } from "./experiment-peers";
-import { ORIGINAL, versionsOf } from "./experiment-versions";
+import { ORIGINAL, versionOfVariant, versionsOf } from "./experiment-versions";
 
 const childLines = (children: string[]): string[] =>
 	children.length
@@ -161,11 +161,16 @@ export function shownExperiment(
 		...held,
 		reasons: held.reasons.map((reason) =>
 			[...hidden].some((variant) => reason.includes(`v:${variant} `))
-				? "a verdict waits for the human"
+				? "a decision waits for the human"
 				: reason,
 		),
 	};
 	const rounds = roundsOf(context, experiment.id);
+	// a round and a decision are named by their version's number first, as the page names them
+	const versionAddressOf = (variant: string) => {
+		const address = versionOfVariant(context, experiment, variant)?.address;
+		return address ? `${address} ` : "";
+	};
 	const peerNames = experiment.mandate.peers.map((peer) => peer.name);
 	// a peer reads an idea once, on any of its cases; a baseline asks for none
 	const missing = heldIdeasOf(context, experiment).groups.flatMap((group) => {
@@ -217,7 +222,7 @@ export function shownExperiment(
 				(peer.filed || !round.baseline),
 		);
 		return [
-			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} sent${round.failed ? `, ${round.failed} failed` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
+			`  ${versionAddressOf(round.variant)}v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} sent${round.failed ? `, ${round.failed} failed` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
 			...(filed.length
 				? [
 						`    peers: ${peersFiledText(filed)}${!blind && splitOf(onVariant) ? " · split" : ""}`,
@@ -240,7 +245,7 @@ export function shownExperiment(
 					.filter((each) => each.variant === variant)
 					.map(
 						(verdict) =>
-							`  v:${variant}${verdictLine(context, verdict)}${lateMark(context, verdict)}`,
+							`  ${versionAddressOf(variant)}v:${variant}${verdictLine(context, verdict)}${lateMark(context, verdict)}`,
 					);
 	});
 	const proposal = rubricProposed(experiment);
@@ -449,8 +454,8 @@ export function briefOf(
 		...repliesBeside(context, experiment, name, variant.parent, paths),
 		...childLines(children),
 		visible === "hidden"
-			? "verdicts: hidden until you file yours"
-			: `verdicts:${visible.length ? "" : " none yet"}`,
+			? "decisions: hidden until you file yours"
+			: `decisions:${visible.length ? "" : " none yet"}`,
 		...(visible === "hidden" ? [] : verdictLines(context, visible, name)),
 		...briefPeersLine(experiment, verdicts, reader),
 	];
@@ -480,9 +485,9 @@ export function verdictSectionOf(
 		reader,
 		verdictsOnIdea(context, variant),
 	);
-	if (visible === "hidden") return ["verdicts: hidden until you file yours"];
+	if (visible === "hidden") return ["decisions: hidden until you file yours"];
 	return [
-		`verdicts:${visible.length ? "" : " none yet"}`,
+		`decisions:${visible.length ? "" : " none yet"}`,
 		...verdictLines(context, visible, variant),
 	];
 }

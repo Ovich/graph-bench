@@ -188,7 +188,7 @@ test("a try cut, dropped or half answered counts in spent at its estimate, marke
 	expect(tries.ofVariant("half")[0]?.cost).toBeCloseTo(spent, 10);
 	expect(spent).toBeGreaterThan(0);
 	expect(tries.ofVariant("bad")[0]?.cost).toBeUndefined();
-	expect((await bench.show("@exp")).text).toContain("by estimate (1 try)");
+	expect((await bench.show("@exp")).text).toContain("by estimate (1 sample)");
 	// in flight: in no sum
 	tries.add({
 		variant: "half",

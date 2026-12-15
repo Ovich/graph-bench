@@ -205,7 +205,7 @@ test("together: cases of one idea go one after another, another idea is refused,
 	b.send("b-2", " shorter ");
 	const other = b.gate("a-3", "other");
 	expect(exitOf(other)).toBe(EXIT.refused);
-	expect(!other.go && other.why).toContain('no verdict yet on "shorter"');
+	expect(!other.go && other.why).toContain('no decision yet on "shorter"');
 	expect(exitOf(b.gate("a-3"))).toBe(EXIT.refused);
 	expect(Experiment.needsHuman(b.context)).toBe(false);
 
@@ -379,7 +379,7 @@ test("words given unasked are kept verbatim and lift no keep and no flag; an ask
 	await b.experiment({ flag: "out-of-mandate", why: "another model" });
 	await b.experiment({ answer: "look at the long threads" });
 	const stopped = b.gate("a-3", "y");
-	expect(!stopped.go && stopped.why).toContain("a keep of v:a-2");
+	expect(!stopped.go && stopped.why).toContain("keep v:a-2? human decides");
 	expect(!stopped.go && stopped.why).toContain("out-of-mandate");
 	const words = b.detail().humanWords.at(-1);
 	expect(words).toMatchObject({

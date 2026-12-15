@@ -32,7 +32,7 @@ type ShowContext = ExperimentContext &
 	Parameters<typeof answerOf>[0];
 
 const gradesOf = ({ a, b }: ComparedPair): string =>
-	a.grade === undefined ? "" : `  ${a.grade} against ${b.grade}`;
+	a.grade === undefined ? "" : `  ${a.grade} vs ${b.grade}`;
 
 export function shownComparison(
 	context: ShowContext,
@@ -104,7 +104,7 @@ function pairLines(
 	const { messages = [], source } = detail.facts[pair.case] ?? {};
 	const indented = (text: string) => text.replace(/^/gm, "    ");
 	const reply = (side: Side) => [
-		`${labels[side]} call ${pair[side].call}  ${pair[side].address}${pair[side].reused ? "  read by an earlier comparison" : ""}${pair.first === side ? "  shown first" : ""}${pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : ""}`,
+		`${labels[side]} call ${pair[side].call}  ${pair[side].address}${pair[side].reused ? "  reused" : ""}${pair.first === side ? "  shown first" : ""}${pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : ""}`,
 		indented(pair[side].text),
 	];
 	return [

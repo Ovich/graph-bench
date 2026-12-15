@@ -35,12 +35,12 @@ test("each lab's request of that version goes once, at the price said; what the 
 		n: "3",
 		dry: true,
 	});
-	expect(dry.text).toContain("would send 21 tries on 7 labs, under exp:1");
+	expect(dry.text).toContain("would send 21 samples on 7 labs, under exp:1");
 	expect(bench.total()).toBe(total);
 	const sent = await bench.resend({ tag: "t", version: "original", n: "3" });
 	expect(sent.exit).toBe(EXIT.done);
 	expect(sent.text).toMatch(
-		/tag t original: 7 labs, 3 tries each, under exp:1; about \$/,
+		/tag t original: 7 labs, 3 samples each, under exp:1; about \$/,
 	);
 	expect(bench.total()).toBe(total + 21);
 	expect([answersOf(""), answersOf("-2")]).toEqual([
@@ -49,10 +49,10 @@ test("each lab's request of that version goes once, at the price said; what the 
 	]);
 	expect(sent.next).toEqual(["gbench show tag:t --version original"]);
 	expect((await bench.show("tag:t", { version: "original" })).text).toContain(
-		"tag t, the original: 7 labs, 28 tries answered",
+		"tag t, the original: 7 labs, 28 samples answered",
 	);
 	expect((await bench.show("tag:t", { version: "v1" })).text).toContain(
-		'tag t, v1 "shorter": 7 labs, 7 tries answered',
+		'tag t, v1 "shorter": 7 labs, 7 samples answered',
 	);
 	// the tag alone sends v1 as before
 	await bench.resend({ tag: "t", n: "1" });

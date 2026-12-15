@@ -212,7 +212,7 @@ test("after the bench stopped, what was cut is said and sent again, once; stoppe
 		});
 		expect(answer.exit).toBe(0);
 		expect(answer.text).toContain(
-			"2 tries were cut when the bench stopped: sent again",
+			"2 samples were cut when the bench stopped: sent again",
 		);
 		expect((answer.data as Data).cut).toBe(2);
 		expect(bench.total() - before).toBeLessThanOrEqual(4);

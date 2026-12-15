@@ -6,6 +6,7 @@ import { plural } from "../lib/plural";
 import type { ExperimentRecord } from "../records";
 import { type ExperimentContext, stopFactsOf } from "./experiment-rounds";
 import { dueStops } from "./experiment-stops";
+import { versionOfVariant } from "./experiment-versions";
 
 interface ShownState {
 	state: ExperimentState;
@@ -27,7 +28,18 @@ export function shownStateOf(
 	if (experiment.paused) return { state: "paused", reasons: [], spent };
 	if (experiment.state === "proposed")
 		return { state: "proposed", reasons: [], spent };
-	const reasons = dueStops(stopFactsOf(context, experiment));
+	const facts = stopFactsOf(context, experiment);
+	// a decision or a question is named by its version's number, as the page names it
+	const reasons = dueStops(facts).map((reason) =>
+		facts.waiting.reduce((said, { variant }) => {
+			const address = versionOfVariant(context, experiment, variant)?.address;
+			return address
+				? said
+						.replaceAll(`v:${variant} `, `${address} `)
+						.replaceAll(`v:${variant}?`, `${address}?`)
+				: said;
+		}, reason),
+	);
 	if (reasons.length) return { state: "waiting for the human", reasons, spent };
 	if (spent >= experiment.mandate.budget)
 		return { state: "budget reached", reasons: [], spent };
@@ -66,7 +78,7 @@ export function estimatedWords(
 		? `, and an unknown sum (${plural(unpriced, "answer")} of a model without a price)${typed}`
 		: typed;
 	return estimated
-		? `${unknown}, of which about ${moneyText(byEstimate)} by estimate (${estimated} ${estimated === 1 ? "try" : "tries"})`
+		? `${unknown}, of which about ${moneyText(byEstimate)} by estimate (${estimated} ${estimated === 1 ? "sample" : "samples"})`
 		: unknown;
 }
 

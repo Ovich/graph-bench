@@ -163,7 +163,7 @@ export function judgedWords(
 	if (held.comparisons.some((each) => each.a === version.key && !each.numbers))
 		return "judging";
 	const { judged } = version;
-	if (judged?.on === "peer") return `${judged.by}'s verdict`;
+	if (judged?.on === "peer") return `${judged.by}'s decision`;
 	if (judged?.on === "recorded") return recordedWords(judged.judged);
 	if (!isEnded) return "unjudged";
 	return version.key === ORIGINAL ? "" : recordedWords(NO_OTHER_JUDGE);

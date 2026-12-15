@@ -211,11 +211,11 @@ function rowLine(row: Row): string {
 		row.failed ? `${row.failed} failed` : "",
 		row.sending ? `${row.sending} sending` : "",
 		row.notSent
-			? `${row.notSent} ${row.firstFailed ? "not sent (try 1 failed)" : "not started"}`
+			? `${row.notSent} ${row.firstFailed ? "not sent (sample 1 failed)" : "not started"}`
 			: "",
 	].filter(Boolean);
 	const n = row.answered + row.failed + row.sending + row.notSent;
-	return `${row.lab}  v:${row.variant}  round ${row.round}  ${n} tries: ${parts.join(", ")}${row.error ? `  ${row.error}` : ""}`;
+	return `${row.lab}  v:${row.variant}  round ${row.round}  ${n} samples: ${parts.join(", ")}${row.error ? `  ${row.error}` : ""}`;
 }
 
 // ── a batch ──────────────────────────────────────────────────────────────
@@ -568,7 +568,7 @@ function agreedOrRefused(
 	return {
 		experiment: experiment.id,
 		estimate,
-		words: `under exp:${experiment.id}${experiment.state === "proposed" ? ", which waits for the human's yes: before it only the original's free tries go" : ""}; ${estimate.words}, ${moneyText(left)} left of ${moneyText(budget)}`,
+		words: `under exp:${experiment.id}${experiment.state === "proposed" ? ", which waits for the human's yes: before it only the original's free samples go" : ""}; ${estimate.words}, ${moneyText(left)} left of ${moneyText(budget)}`,
 	};
 }
 
@@ -739,7 +739,7 @@ function drySaid(
 	const tries = labs.reduce((sum, each) => sum + each.tries, 0);
 	return tagAnswer(context, of, {
 		head: [
-			`would send ${tries} tries on ${plural(labs.length, "lab")}${sendable ? `, ${agreed.words}` : ""}`,
+			`would send ${tries} samples on ${plural(labs.length, "lab")}${sendable ? `, ${agreed.words}` : ""}`,
 		],
 		...(sendable ? { agreed } : {}),
 		rows: [],
@@ -875,7 +875,7 @@ export async function sentTagged(
 	const short = rows.some((row) => !row.variant || row.answered === 0);
 	return tagAnswer(context, of, {
 		head: [
-			`${wordsOf(of)}: ${labs.length} labs, ${n} tries each, ${agreed.words}`,
+			`${wordsOf(of)}: ${labs.length} labs, ${n} samples each, ${agreed.words}`,
 			...(batch.ended ? [] : [stillLine(toGo, labs.length)]),
 		],
 		agreed,
@@ -1004,7 +1004,7 @@ export async function finishedTagged(
 					]
 				: []),
 			...(cut
-				? [`${cut} tries were cut when the bench stopped: sent again`]
+				? [`${cut} samples were cut when the bench stopped: sent again`]
 				: []),
 			isSending
 				? stillLine(short.length, labs.length)
