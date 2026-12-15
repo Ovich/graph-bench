@@ -37,6 +37,7 @@ import {
 } from "./experiment-rounds";
 import {
 	experimentAddress,
+	namedReasons,
 	shownStateOf,
 	spendWords,
 	stateWords,
@@ -90,7 +91,11 @@ function headLines(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): string[] {
-	const shown = shownStateOf(context, experiment);
+	const shown = namedReasons(
+		context,
+		experiment,
+		shownStateOf(context, experiment),
+	);
 	return [
 		`${experimentAddress(experiment.id)}  ${stateWords(shown)}`,
 		spendWords(shown.spent, experiment.mandate.budget),
@@ -251,7 +256,11 @@ export function answered(
 		context.records.experiments.lastEnded();
 	if (!experiment) return noneOpen(context);
 	const round = roundsOf(context, experiment.id).length;
-	const lifted = shownStateOf(context, experiment).reasons;
+	const lifted = namedReasons(
+		context,
+		experiment,
+		shownStateOf(context, experiment),
+	).reasons;
 	for (const [kind, text] of [
 		["asked", asked],
 		["answered", answer],
@@ -660,7 +669,7 @@ export function listed(context: ExperimentVerbContext): VerbAnswer {
 		).size;
 		return {
 			address: experimentAddress(experiment.id),
-			state: stateWords(shown),
+			state: stateWords(namedReasons(context, experiment, shown)),
 			spent: context.records.experiments.spendOf(experiment.id),
 			rounds: roundsOf(context, experiment.id).length,
 			kept,

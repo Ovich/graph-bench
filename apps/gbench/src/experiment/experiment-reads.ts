@@ -59,6 +59,7 @@ import { runSpendOf, spendLine } from "./experiment-run-spend";
 import {
 	estimatedWords,
 	experimentAddress,
+	namedReasons,
 	shownStateOf,
 	stateWords,
 } from "./experiment-state";
@@ -157,14 +158,17 @@ export function shownExperiment(
 	const hidden = hiddenVariantsOf(context, experiment, reader);
 	const held = shownStateOf(context, experiment);
 	// D18 (v1-F1): a keep waiting on a hidden variant is not named to the reader
-	const shown = {
+	const shown = namedReasons(context, experiment, {
 		...held,
 		reasons: held.reasons.map((reason) =>
-			[...hidden].some((variant) => reason.includes(`v:${variant} `))
+			[...hidden].some(
+				(variant) =>
+					reason.includes(`v:${variant} `) || reason.includes(`v:${variant}?`),
+			)
 				? "a decision waits for the human"
 				: reason,
 		),
-	};
+	});
 	const rounds = roundsOf(context, experiment.id);
 	// a round and a decision are named by their version's number first, as the page names them
 	const versionAddressOf = (variant: string) => {

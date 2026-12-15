@@ -51,6 +51,7 @@ import {
 } from "./experiment-rounds";
 import {
 	estimatedWords,
+	namedReasons,
 	shownStateOf,
 	spendWords,
 	stateWords,
@@ -264,7 +265,7 @@ function briefLine(context: ExperimentContext): string | undefined {
 	const shown = shownStateOf(context, experiment);
 	// what waits for the human, a calibration under way among it, is named here as on the page
 	const waits = humanWaitsOf(context, experiment);
-	return `experiment exp:${experiment.id}: ${experiment.question}  ${stateWords(shown)}  ${spendWords(shown.spent, experiment.mandate.budget)}${waits.length ? `\nhuman needed: ${waits.join("; ")}` : ""}`;
+	return `experiment exp:${experiment.id}: ${experiment.question}  ${stateWords(namedReasons(context, experiment, shown))}  ${spendWords(shown.spent, experiment.mandate.budget)}${waits.length ? `\nhuman needed: ${waits.join("; ")}` : ""}`;
 }
 
 /** Whether the human is waited on now (D21's "waiting for the human" mark). */
