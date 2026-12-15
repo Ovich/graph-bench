@@ -104,7 +104,11 @@ export interface ComparisonNumbers {
 	/** In a word: the verdict, or where a look leans, from a share clearly off even. */
 	found: Finding;
 	/** Why it is `not certain` although even lies outside the interval. */
-	openFor?: "few cases" | "pairs without a pick" | "failed sends";
+	openFor?:
+		| "few cases"
+		| "pairs without a pick"
+		| "failed sends"
+		| "samples left out";
 	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
 	share: Interval;
 	cases: number;
@@ -142,6 +146,8 @@ export interface Rubric {
 	criteria: { name: string; asks: string }[];
 	/** The project's own instructions to the judge, `coach@3f2a`. */
 	judge?: string;
+	/** In words, as the CLI prints them: `coach@3f2a, 1,240 characters, changed, 14 lines`. The text whole is in the mandate. */
+	judgeWords?: string;
 	at: string;
 	/** Their words: they asked for it, or said yes. */
 	humanWords?: string;
@@ -232,6 +238,11 @@ export interface KeepConfirmation {
 }
 
 const ORDINALS = ["", "", "second", "third", "fourth", "fifth"];
+/** A finding on fresh samples, as a keep's state. */
+const CONFIRMED_WORDS: Partial<Record<Finding, string>> = {
+	better: "confirmed",
+	worse: "failed confirmation",
+};
 
 /** A keep in a sentence, the same on the page, in the CLI and at the end; `label` is the version as it is said. */
 export function keepWords(
@@ -253,22 +264,22 @@ export function keepWords(
 				`compare:${held.map(({ n }) => n).join(", ")} ${FINDING_WORDS[found]}`,
 		),
 	].join("; ");
-	const known = older
-		? `: ${older.found} on new answers under rubric ${older.rubric} (compare:${older.n}), not checked under rubric ${older.now} yet.`
-		: `. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks better.`;
+	const head = older
+		? `Unconfirmed under rubric ${older.now} · ${CONFIRMED_WORDS[older.found] ?? FINDING_WORDS[older.found]} under rubric ${older.rubric} (compare:${older.n}): ${label} is kept.`
+		: `Unconfirmed: ${label} is kept. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks improved.`;
 	switch (state) {
 		case "waiting":
-			return `Unconfirmed: ${label} is kept for now${known} ${open ? `The check, compare:${open} on new answers, is with its judges.` : `To check: ${dollars ? `new answers from both, about ${dollarsText(dollars)}` : "the new answers of both"}, judged again.`}`;
+			return `${head} ${open ? `The check, compare:${open} on fresh samples, is with its judges.` : `To check: fresh samples from both${dollars ? `, about ${dollarsText(dollars)}` : ""}, judged again.`}`;
 		case "confirmed":
 			return by.length === 1
-				? `Confirmed: ${label} is kept, and better on new answers too (${on}).`
-				: `Confirmed, weak: ${label} is kept, better on new answers, but only the ${ORDINALS[by.length] ?? `${by.length}th`} time it was asked (${on}).`;
+				? `Confirmed: ${label} is kept, and better on fresh samples too (${on}).`
+				: `Confirmed, weak: ${label} is kept, better on fresh samples, but only the ${ORDINALS[by.length] ?? `${by.length}th`} time it was asked (${on}).`;
 		case "not settled":
-			return `Unconfirmed, inconclusive: ${label} is kept; the new answers cannot tell the two apart (${on}). It may still be slightly better.`;
+			return `Unconfirmed, inconclusive: ${label} is kept; the fresh samples cannot tell the two apart (${on}). It may still be slightly better.`;
 		case "worse":
-			return `Failed confirmation: ${label} is kept, worse than ${start} on new answers (${on}): the human keeps it or goes back.`;
+			return `Failed confirmation: ${label} is kept, worse than ${start} on fresh samples (${on}): the human keeps it or goes back.`;
 		case "overruled":
-			return `Failed confirmation: ${label} is worse on new answers (${on}), and the human keeps it.`;
+			return `Failed confirmation: ${label} is worse on fresh samples (${on}), and the human keeps it.`;
 		case "unchecked":
 			return `Unconfirmed: ${label} is kept; the rubric has no criterion for a judge, so nothing can confirm it.`;
 	}
@@ -374,6 +385,8 @@ export interface Comparison {
 	replies?: string;
 	/** Sends that failed and were left out. */
 	failed: Record<Side, number>;
+	/** Samples whose pair `--replies` left out, and why: the agent's choice, so it is said beside every verdict. `tooMany`: over 1 in 10 of a side, no verdict. */
+	leftOut?: Record<Side, number> & { why: string[]; tooMany?: true };
 	/** Messages that differ between the versions and were kept from the judges, over the cases. */
 	messagesLeftOut: number;
 	human?: HumanJudging;

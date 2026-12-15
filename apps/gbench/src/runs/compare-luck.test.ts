@@ -274,7 +274,7 @@ test("a confirmation drawn, or with its judges, is not drawn again: every send k
 	const tagged = await bench.resend({ tag: "t", n: "1" });
 	expect(tagged.next).toEqual(["gbench compare v1 original"]);
 	expect((await bench.show("exp:1")).text).toContain(
-		"The check, compare:2 on new answers, is with its judges.",
+		"The check, compare:2 on fresh samples, is with its judges.",
 	);
 	judged(out, holds("shorter"));
 	await bench.compare(["v1", "original"]);
@@ -302,7 +302,18 @@ test("better on the whole says what did not get better; a look near even does no
 	}
 	const said = (await bench.compare(["v1"])).text.split("\n");
 	expect(said[0]).toContain("improved");
-	expect(said).toContain("inconclusive on: answers them");
+	// what the agent sends the human, whole
+	expect(said.slice(said.indexOf("for the human, as it stands:") + 1)).toEqual([
+		"exp:1 · keep v1?",
+		expect.stringMatching(
+			/^v1 vs original \(baseline\) {3}improved {2}Δ \+\d\.\d {3}24 W · 0 L · 0 T {3}win rate 100 %, 95 % CI \d+–100$/,
+		),
+		expect.stringMatching(/^improved {6}clear \+\d\.\d$/),
+		"inconclusive  answers them",
+		"change        shorter",
+		expect.stringMatching(/^unconfirmed {3}fresh samples of both/),
+		"1 version tested · compare:1",
+	]);
 	// 7 picks of 12 for it
 	await send("kinder", "2");
 	const look = await bench.compare(["v2"], { pairs: "1" });
@@ -348,4 +359,106 @@ test("an estimate is what such answers cost so far, the most it can cost beside 
 		[];
 	expect(Number(about)).toBeGreaterThan(0);
 	expect(Number(about)).toBeLessThan(Number(most) / 3);
+});
+
+test("the block for the human asks only where a keep is theirs to say: a loss, another rival and a pilot ask nothing", async () => {
+	const { bench, send } = await made(6);
+	await send("shorter");
+	await send("kinder");
+	const lost = (await found(bench, ["v1"], holds("original"))).text;
+	expect(lost).toContain(
+		"for the human, as it stands:\nexp:1\nv1 vs original (baseline)   regressed",
+	);
+	expect(lost).toContain("regressed     clear");
+	expect(lost).not.toContain("unconfirmed ");
+	const rival = (await found(bench, ["v2", "v1"], holds("kinder"))).text;
+	expect(rival).toContain(
+		"for the human, as it stands:\nexp:1\nv2 vs v1   improved",
+	);
+	const pilot = await found(bench, ["v2"], holds("kinder"), { pairs: "1" });
+	expect(pilot.text).not.toContain("for the human");
+});
+
+test("--why over 60 characters is taken, and told; one within them is not", async () => {
+	const { bench } = await made(1);
+	const long =
+		"the dates of the report stand in a list, one line for each stop";
+	await bench.lab("c0x", "t", "what is asked", "list");
+	const sent = await bench.resend({ n: "1", why: long }, ["c0x"]);
+	expect(sent.exit).toBe(EXIT.done);
+	expect(sent.text).toContain(
+		`--why: ${long.length} characters; over 60 the page shows it whole only on hover`,
+	);
+	await bench.lab("c0x", "t", "what is asked", "table");
+	const short = await bench.resend({ n: "1", why: "dates as table" }, ["c0x"]);
+	expect(short.text).not.toContain("characters;");
+});
+
+// ── replies no reader sees ──
+
+/** Every sample of both as its reader sees it; the first of one case each are left out on one side. */
+const repliesOf = (bench: TagBench, cases: string[], gone: number) =>
+	cases
+		.flatMap((of, at) =>
+			[of, `${of}-2`].flatMap((variant) =>
+				[1, 2].map((n) =>
+					JSON.stringify(
+						variant.endsWith("-2") && at < gone && n === 1
+							? { reply: `v:${variant}/t:${n}`, leftOut: "tool call alone" }
+							: {
+									reply: `v:${variant}/t:${n}`,
+									text: variant.endsWith("-2") ? "shorter" : "original",
+								},
+					),
+				),
+			),
+		)
+		.join("\n");
+
+test("--replies may leave a sample out: its pair goes, and it is said beside the verdict; over 1 in 10 of a side there is none", async () => {
+	for (const [gone, verdict] of [
+		[2, "better"],
+		[3, "not certain"],
+	] as const) {
+		const { bench, cases, send } = await made(11, { n: "2" });
+		await send("shorter", "2");
+		const flags = { replies: "shown.jsonl" };
+		const text = repliesOf(bench, cases, gone);
+		judged(await bench.compare(["v1"], flags, text), holds("shorter"));
+		const said = await bench.compare(["v1"]);
+		const line = `left out: ${gone} of v1 "shorter", 0 of the original: tool call alone`;
+		// the second line, right under the verdict
+		expect(said.text.split("\n")[1]).toBe(line);
+		expect(said.data).toMatchObject({
+			leftOut: { a: gone, b: 0, why: ["tool call alone"] },
+			failed: { a: 0, b: 0 },
+			numbers: { verdict, pairs: { won: 22 - gone } },
+		});
+		expect((await bench.show("exp:1")).text).toContain(`, ${gone} left out`);
+		if (verdict === "better") continue;
+		expect(said.text).toContain("too many samples of one side were left out");
+		// judged again by a later rubric, they are still left out
+		expect(said.data).toMatchObject({
+			numbers: { openFor: "samples left out" },
+		});
+	}
+});
+
+test("a line that leaves out says why; a sample with no line is refused as before; all left out is no comparison", async () => {
+	const { bench, cases, send } = await made(6, { n: "2" });
+	await send("shorter", "2");
+	const give = (text: string) =>
+		bench.compare(["v1"], { replies: "shown.jsonl" }, text);
+	const lines = repliesOf(bench, cases, 1).split("\n");
+	expect((await give(lines.slice(1).join("\n"))).text).toContain(
+		"--replies lacks 1 line: ",
+	);
+	const unsaid = lines.join("\n").replace("tool call alone", "");
+	expect((await give(unsaid)).text).toContain('is no {"reply"');
+	const none = lines
+		.map((line) => JSON.parse(line) as { reply: string })
+		.map(({ reply }) => JSON.stringify({ reply, leftOut: "no reader" }));
+	const refused = await give(none.join("\n"));
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain("--replies leaves out every pair");
 });

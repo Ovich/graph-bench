@@ -21,6 +21,7 @@ export interface ComparisonSetup
 		| "casesShared"
 		| "replies"
 		| "failed"
+		| "leftOut"
 		| "messagesLeftOut"
 		| "lastPickAt"
 	> {

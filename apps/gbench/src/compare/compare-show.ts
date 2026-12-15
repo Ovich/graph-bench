@@ -127,7 +127,7 @@ function versionLines(
 	const foundOf = (n: number | undefined) => {
 		const held = read.comparisons.find((each) => each.n === n);
 		return held?.numbers
-			? `${held.numbers.grades ? `Δ ${signedGrade(held.numbers.grades.value)} ` : ""}${FINDING_WORDS[held.numbers.found]}${onCases(held.numbers.cases, held.casesShared)}`
+			? `${held.numbers.grades ? `Δ ${signedGrade(held.numbers.grades.value)} ` : ""}${FINDING_WORDS[held.numbers.found]}${onCases(held.numbers.cases, held.casesShared)}${held.leftOut ? `, ${held.leftOut.a + held.leftOut.b} left out` : ""}`
 			: "";
 	};
 	const labelOf = ({ number, name }: ExperimentVersion) =>
@@ -169,10 +169,11 @@ function versionLines(
 		Number(version.key !== read.reference.version);
 	const decided = new Set(read.decisions.map((each) => each.version));
 	const settled = told.filter(
-		({ key, answersJudged }) => answersJudged || decided.has(key),
+		({ number, key, answersJudged }) =>
+			number && (answersJudged || decided.has(key)),
 	).length;
 	return [
-		`versions: ${read.versions.length}, ${settled} judged or decided on`,
+		`versions: ${read.versions.filter(({ number }) => number).length}, ${settled} judged or decided on`,
 		...told.sort((one, other) => isFirst(one) - isFirst(other)).map(lineOf),
 		...apart,
 	];

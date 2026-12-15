@@ -200,7 +200,7 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 	const experiment = await bench.show("exp:1");
 	expect(experiment.text).toContain(
 		[
-			"versions: 2, 2 judged or decided on",
+			"versions: 1, 1 judged or decided on",
 			"  baseline: the original  16 of 16 samples judged  $0.000056",
 			'  v1 "shorter"  Δ +1.8 improved  keep, waits for the human\'s yes: it says less (compare:1 against the original, improved)  16 of 16 samples judged  $0.000056',
 		].join("\n"),

@@ -9,6 +9,7 @@ import type {
 import { involveWordsOf } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { namedByText } from "../lib/named-by-text";
+import { plural } from "../lib/plural";
 import { INVOLVE_DEFAULT } from "./consts";
 
 /** A mandate refused: the field at fault and why. */
@@ -208,6 +209,23 @@ export function mandateOf(
 	};
 }
 
+export const JUDGE_WHOLE = "; whole: gbench show '@exp' --all";
+
+/** The judge's instructions, how long, and what of them is new: the human agrees to them as to the criteria. */
+export function judgeWords(
+	{ judge }: Pick<Mandate, "judge">,
+	before?: Pick<Mandate, "judge">,
+): string {
+	const old = before?.judge;
+	if (!judge) return old ? `none, ${old.name} dropped` : "none";
+	const lacking = (one: string, other: string) =>
+		one.split("\n").filter((line) => !other.split("\n").includes(line)).length;
+	const lines =
+		old && lacking(judge.text, old.text) + lacking(old.text, judge.text);
+	const changed = lines ? `, changed, ${plural(lines, "line")}` : ", as it is";
+	return `${judge.name}, ${judge.text.length.toLocaleString("en-US")} characters${old ? changed : before ? ", new" : ""}`;
+}
+
 /** The mandate as the human reads it. */
 export function mandateLines(mandate: Mandate): string[] {
 	return [
@@ -217,13 +235,11 @@ export function mandateLines(mandate: Mandate): string[] {
 					"good:",
 					...mandate.checks.map(
 						(check) =>
-							`  ${check.name}: ${check.passesWhen} (${check.by === "script" ? "a script" : "the judge"})`,
+							`  ${check.name}: ${check.passesWhen} (${check.by === "script" ? "a check" : "the judge"})`,
 					),
 				]
 			: [`good: ${mandate.good}`]),
-		...(mandate.judge
-			? [`judge: told also what ${mandate.judge.name} says`]
-			: []),
+		...(mandate.judge ? [`judge: ${judgeWords(mandate)}${JUDGE_WHOLE}`] : []),
 		`read: ${mandate.read.join(", ")}`,
 		`budget: ${moneyText(mandate.budget)} for the question`,
 		`involve: ${involveWordsOf(mandate.involve)}`,

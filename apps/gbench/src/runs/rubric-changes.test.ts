@@ -2,6 +2,7 @@
 // judges ends under the one it began with, and the same answers can be judged by the new one, nothing sent.
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { Experiment } from "../experiment";
@@ -213,7 +214,7 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 		await bench.resend({ tag: "t", version, n: "3" });
 	judgedBy(await bench.compare(["v1", "original"], { fresh: true }), CHANGED);
 	expect((await bench.compare(["v1", "original"])).text).toContain(
-		"is kept, and better on new answers too (compare:2).",
+		"is kept, and better on fresh samples too (compare:2).",
 	);
 	await changed(
 		bench,
@@ -225,7 +226,7 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 	const sent = bench.total();
 	const shown = await bench.show("exp:1");
 	expect(shown.text).toContain(
-		"is kept for now: better on new answers under rubric 2 (compare:2), not checked under rubric 3 yet. To check: the new answers of both, judged again.",
+		'Unconfirmed under rubric 3 · confirmed under rubric 2 (compare:2): v1 "shorter" is kept. To check: fresh samples from both, judged again.',
 	);
 	expect(shown.text).not.toContain("may be luck");
 	expect(read(bench).decisions.at(-1)?.confirmation).toMatchObject({
@@ -240,7 +241,7 @@ test("a keep rests on the rubric in force, its confirmation too; the human's wor
 	judged(again, holds("shorter"));
 	expect(
 		(await bench.compare(["v1", "original"], { again: true })).text,
-	).toContain("better on new answers too (compare:3).");
+	).toContain("better on fresh samples too (compare:3).");
 	expect(read(bench).decisions.at(-1)?.confirmation?.older).toBeUndefined();
 	expect(bench.total()).toBe(sent);
 });
@@ -266,4 +267,38 @@ test("a comparison that could not confirm the keep under its own rubric is no fi
 	expect(read(bench).decisions.at(-1)?.confirmation?.older).toBeUndefined();
 	expect((await bench.show("exp:1")).text).toContain("may be luck");
 	expect(Experiment.dueLine(bench.context as never)).not.toContain("--again");
+});
+
+test("the judge's own instructions are said with the criteria: new, changed by how many lines, dropped; whole with --all", async () => {
+	const { bench } = await made(6);
+	const path = join(bench.context.records.project.folder, "coach.md");
+	const give = (text: string, how: Record<string, string>) => {
+		writeFileSync(path, text);
+		return changed(
+			bench,
+			how,
+			JSON.stringify({ good: RUBRIC, judge: "coach.md" }),
+		);
+	};
+	const whole = "; whole: gbench show '@exp' --all";
+	const first = await give("You read as a coach.\nBe strict.", {
+		agreed: "yes",
+	});
+	expect(first.text).toMatch(/judge {4}coach@\w{4}, 31 characters, new; whole/);
+	const shown = (await bench.show("exp:1")).text;
+	expect(shown).toMatch(/^judge: coach@\w{4}, 31 characters; whole/m);
+	expect(shown).not.toContain("You read as a coach.");
+	// proposed: what changes is said, and can be read before the yes
+	const next = await give("You read as a coach.\nBe fair.\nNo more.", {
+		why: "fairer",
+	});
+	expect(next.text).toContain(`characters, changed, 3 lines${whole}`);
+	const all = (await bench.show("exp:1", { all: true })).text;
+	expect(all).toContain("Be strict.");
+	expect(all).toContain("Be fair.");
+	expect(read(bench).rubricProposed?.judgeWords).toMatch(
+		/^coach@\w{4}, 38 characters, changed, 3 lines$/,
+	);
+	const dropped = await changed(bench, { agreed: "no coach" });
+	expect(dropped.text).toMatch(/judge {4}none, coach@\w{4} dropped$/m);
 });

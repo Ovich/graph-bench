@@ -75,7 +75,7 @@ async function kept(
 test("the next keep waits for it or for the human's word; confirmed, it goes; no keep's answers are new", async () => {
 	const { bench, yes, next } = await kept();
 	expect(yes.text).toContain(
-		'v1 "shorter" is kept for now. Part of its win may be luck: of versions no better than the original, about 1 in 40 looks better. To check: new answers from both, about $',
+		'v1 "shorter" is kept. Part of its win may be luck: of versions no better than the original, about 1 in 40 looks improved. To check: fresh samples from both, about $',
 	);
 	expect(yes.next.slice(0, 3)).toEqual([
 		"gbench resend --tag t --version v1 --n 3",
@@ -86,7 +86,7 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 	expect(lucky.text).toContain(
 		'the samples of v1 "shorter" are those that chose it (compare:1)',
 	);
-	expect(lucky.text).toContain("2 versions compared; about 1 in 40");
+	expect(lucky.text).toContain("2 versions tested · compare:2");
 	// another baseline does not lift it
 	await bench.experimentVerb({ against: "original" });
 	await found(bench, ["v2"], holds("kinder"));
@@ -99,12 +99,12 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 		fresh: true,
 	});
 	expect(borne.text).toContain(
-		'v1 "shorter" is kept, and better on new answers too (compare:4).',
+		'v1 "shorter" is kept, and better on fresh samples too (compare:4).',
 	);
 	expect(borne.next).toEqual(["gbench show '@exp'"]);
 	expect(await isRefused(keep(bench, "v2"))).toBe(false);
 	expect(await shown(bench)).toContain(
-		'v1 "shorter" is kept, and better on new answers too (compare:4).',
+		'v1 "shorter" is kept, and better on fresh samples too (compare:4).',
 	);
 	// the human's word lifts it too
 	await next("calmer", "v3");
@@ -177,7 +177,7 @@ test("worse stands whatever is compared after it, until the human's word, howeve
 		await drawAgain(bench, 8);
 		await found(bench, ["v1", "original"], even(), { fresh: true });
 		expect(await shown(bench)).toContain(
-			"is kept, worse than the original on new answers (compare:2; compare:3 inconclusive): the human keeps it or goes back.",
+			"is kept, worse than the original on fresh samples (compare:2; compare:3 inconclusive): the human keeps it or goes back.",
 		);
 		const waits = () =>
 			Experiment.list(bench.context as never).experiments[0]?.waitsForHuman;
@@ -204,12 +204,12 @@ test("not settled lets the next keep go; asked again until better, the tries are
 	await drawAgain(bench, 8);
 	await found(bench, ["v1", "original"], even(), { fresh: true });
 	expect(await shown(bench)).toContain(
-		"is kept; the new answers cannot tell the two apart (compare:2). It may still be slightly better.",
+		"is kept; the fresh samples cannot tell the two apart (compare:2). It may still be slightly better.",
 	);
 	await drawAgain(bench, 8);
 	await found(bench, ["v1", "original"], holds("shorter"), { fresh: true });
 	expect(await shown(bench)).toContain(
-		"better on new answers, but only the second time it was asked (compare:3; compare:2 inconclusive).",
+		"better on fresh samples, but only the second time it was asked (compare:3; compare:2 inconclusive).",
 	);
 	await next("kinder", "v2");
 	expect(await isRefused(keep(bench, "v2"))).toBe(false);
@@ -224,14 +224,14 @@ test("a keep that waits for the human counts as one: the next waits, the luck is
 	await drawAgain(bench, 8);
 	await found(bench, ["v1", "original"], holds("shorter"), { fresh: true });
 	const yes = await bench.decide(["v1", "keep"], { agreed: "yes" });
-	expect(yes.text).toContain("better on new answers too (compare:3)");
+	expect(yes.text).toContain("better on fresh samples too (compare:3)");
 	expect(yes.next).toEqual(["gbench show '@exp'"]);
 	await keep(bench, "v2", "this one too");
 	const ended = await bench.experimentVerb({ end: true });
 	expect(ended.text).toContain(
-		'v1 "shorter" is kept, and better on new answers too (compare:3).',
+		'v1 "shorter" is kept, and better on fresh samples too (compare:3).',
 	);
-	expect(ended.text).toContain('v2 "kinder" is kept for now.');
+	expect(ended.text).toContain('Unconfirmed: v2 "kinder" is kept.');
 });
 
 test("a keep rests on the baseline alone, and says against whom; what the human kept only the human drops", async () => {

@@ -513,7 +513,7 @@ test("the rubric: criteria a judge grades and a script's checks, 2 to 5 of each,
 		);
 	const b = await bench("at-end", { good: RUBRIC });
 	expect((await b.open()).text).toContain(
-		"  length: under 120 words (a script)",
+		"  length: under 120 words (a check)",
 	);
 	expect(b.detail().mandate.good).toBe(
 		"dates: every date kept; amounts: every amount kept; length: under 120 words",

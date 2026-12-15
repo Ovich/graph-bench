@@ -114,12 +114,18 @@ function verdictsLine(
 	const words = proposal && waitingWords(context, proposal).trim();
 	const proposed = proposal
 		? `${saidKind(proposal.kind)} ${words}`
-		: "no verdict";
+		: "unjudged";
 	if (!decision) return proposed;
 	return words && words !== "proposed"
 		? `${saidKind(decision.kind)} (${proposed})`
 		: saidKind(decision.kind);
 }
+
+/** What every judge is told beside the criteria, whole: in force, and proposed. */
+const judgeTexts = ({ judge, proposed }: ExperimentRecord["mandate"]) =>
+	[judge, proposed?.judge].flatMap((each) =>
+		each ? [`${each.name}:`, each.text] : [],
+	);
 
 /** `gbench show '@exp'`, `gbench show exp:<n>` (D22). */
 export function shownExperiment(
@@ -203,7 +209,7 @@ export function shownExperiment(
 				(peer.filed || !round.baseline),
 		);
 		return [
-			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} tries${round.failed ? `, ${round.failed} failed` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
+			`  v:${round.variant}  round ${round.round}  ${round.kind === "ask" ? "ask" : `${round.tries} sent${round.failed ? `, ${round.failed} failed` : ""}`}  ${round.priced ? moneyText(round.cost) : "cost —"}  ${verdictsLine(context, onVariant, blind)}`,
 			...(filed.length
 				? [
 						`    peers: ${peersFiledText(filed)}${!blind && splitOf(onVariant) ? " · split" : ""}`,
@@ -247,6 +253,7 @@ export function shownExperiment(
 					: []),
 				...versions,
 				...mandateLines(experiment.mandate),
+				...(isWhole ? judgeTexts(experiment.mandate) : []),
 				...ideaLines(detail, ideas, originals, hasMarks, isWhole),
 				...(hasMarks
 					? []
