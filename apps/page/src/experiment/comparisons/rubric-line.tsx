@@ -130,6 +130,11 @@ export const RubricChanges = ({ rubric }: { rubric: Shown }) => (
 				− {name}
 			</span>
 		))}
+		{rubric.judgeWords?.includes("changed") && (
+			<span title={rubric.judgeWords}>
+				judge: {rubric.judgeWords.split(", ")[0]}, changed
+			</span>
+		)}
 	</>
 );
 
@@ -170,11 +175,11 @@ function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
 					))}
 				</tbody>
 			</table>
+			{rubric.judgeWords && rubric.judgeWords !== "none" && (
+				<p>judge: {rubric.judgeWords}</p>
+			)}
 			{all ? (
-				<>
-					<ScaleWords />
-					{rubric.judge && <p>the judge's own instructions: {rubric.judge}</p>}
-				</>
+				<ScaleWords />
 			) : (
 				<button type="button" className="cp-link" onClick={() => setAll(true)}>
 					{before ? "all criteria, and the scale" : "the scale"}

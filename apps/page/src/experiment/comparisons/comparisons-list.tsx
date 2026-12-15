@@ -116,6 +116,8 @@ const unusualOf = (comparison: Comparison): string => {
 			numbers.cases < casesShared &&
 			`${numbers.cases} of ${casesShared} cases`,
 		failed.a + failed.b > 0 && `${failed.a + failed.b} failed`,
+		comparison.leftOut &&
+			`${comparison.leftOut.a + comparison.leftOut.b} left out`,
 		again && "judged again",
 	]
 		.filter(Boolean)
@@ -210,13 +212,26 @@ export function DecisionCell(props: { decision: VersionDecision | undefined }) {
 			className={`c-did ${waits ? "waits" : kind.replace(" ", "-")}`}
 			data-testid="decision"
 		>
-			<b title={kind === "go on" ? SAYS.continue : undefined}>
-				{decidedWord(decision)}
-			</b>{" "}
+			<b title={meaningOf(decision)}>{decidedWord(decision)}</b>{" "}
 			<i>{waits || humanWords ? "human" : "agent"}</i>
 		</span>
 	);
 }
+
+/** What a decision does, in plain words. */
+export const meaningOf = ({ kind, waits }: VersionDecision): string =>
+	waits
+		? SAYS.waits
+		: { keep: SAYS.keep, drop: SAYS.drop, "go on": SAYS.continue }[kind];
+
+/** Whose samples failed, and what that is. */
+const failedOf = (held: ExperimentComparisons, { failed, a, b }: Comparison) =>
+	failed.a + failed.b > 0 && (
+		<p className="f">
+			failed: {failed.a} of {numberOf(held, a)}, {failed.b} of{" "}
+			{numberOf(held, b)}. {SAYS.failed}
+		</p>
+	);
 
 /** The two in words, which criteria moved, and why it was decided so. */
 export function RowTip(props: {
@@ -268,7 +283,13 @@ export function RowTip(props: {
 						))}
 				</p>
 			)}
-			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}
+			{decision && (
+				<p>
+					<b>{decidedWord(decision)}</b> {meaningOf(decision)} “
+					{decision.humanWords ?? decision.words}”
+				</p>
+			)}
+			{comparison && failedOf(held, comparison)}
 			{comparison && <Earlier comparison={comparison} />}
 		</>
 	);

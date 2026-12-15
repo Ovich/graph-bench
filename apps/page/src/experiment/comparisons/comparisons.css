@@ -1048,6 +1048,10 @@
 .cp-tabs > button b {
 	font-weight: 400;
 }
+.cp-tabs > .cp-link {
+	margin-right: 14px;
+	font-size: var(--t2);
+}
 .cp-tally {
 	display: flex;
 	gap: 14px;

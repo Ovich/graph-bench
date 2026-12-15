@@ -80,6 +80,19 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 				</small>
 			</p>
 			{openFor && <p>inconclusive because {OPEN_FOR[openFor]}</p>}
+			{comparison.leftOut && (
+				<p data-testid="left-out">
+					left out:{" "}
+					{(["a", "b"] as const)
+						.filter((side) => comparison.leftOut?.[side])
+						.map(
+							(side) =>
+								`${comparison.leftOut?.[side]} of ${numberOf(held, comparison[side])}`,
+						)
+						.join(", ")}
+					: {comparison.leftOut.why.join("; ")}
+				</p>
+			)}
 			<Earlier comparison={comparison} />
 			{human?.found && (
 				<p data-testid="human-found">
@@ -96,6 +109,7 @@ const OPEN_FOR = {
 	"few cases": "fewer than 6 cases had a winner",
 	"pairs without a pick": "too many pairs have no pick",
 	"failed sends": "too many samples failed on one side",
+	"samples left out": "too many samples of one side were left out",
 } as const;
 
 /** Where it gained and lost: what the judges graded, then what scripts counted. */
@@ -167,7 +181,7 @@ export function ByCriterion(
 									<Delta step={step} />
 								) : (
 									<Explained
-										says={`${signedGrade(step.value)}, no clear difference. ${SAYS["not certain"]}`}
+										says={`n.s., not significant: Δ ${signedGrade(step.value)}. ${SAYS["not certain"]}`}
 									>
 										n.s.
 									</Explained>

@@ -60,7 +60,10 @@ export function Standing(props: {
 							<b>
 								{unjudged.count} of {countOf(unjudged.of, "version")}
 							</b>
-							: {recordedWords(NO_OTHER_JUDGE)}
+							:{" "}
+							<Explained says={SAYS.noJudge}>
+								{recordedWords(NO_OTHER_JUDGE)}
+							</Explained>
 						</span>
 					)}
 					{reference.at && (
@@ -105,7 +108,7 @@ function shortOf({ state, by, open, older }: KeepConfirmation): string {
 	switch (state) {
 		case "waiting":
 			if (older)
-				return `${older.found === "better" ? "confirmed" : older.found === "worse" ? "failed confirmation" : "inconclusive"} under rubric ${older.rubric}`;
+				return `unconfirmed under rubric ${older.now} · ${older.found === "better" ? "confirmed" : older.found === "worse" ? "failed confirmation" : "inconclusive"} under rubric ${older.rubric}`;
 			return open ? "unconfirmed, being judged" : "unconfirmed";
 		case "confirmed":
 			return by.length > 1

@@ -194,6 +194,7 @@ export interface ExperimentRows {
 	checks: string[];
 	tryCount: number;
 	lost: number;
+	firstAt?: string;
 	lastAt?: string;
 }
 
@@ -320,6 +321,7 @@ export function experimentRowsOf(
 		],
 		tryCount: rows.reduce((sum, row) => sum + row.tryCount, 0),
 		lost: rows.reduce((sum, row) => sum + row.lost, 0),
+		firstAt: times[0],
 		lastAt: times.at(-1),
 	};
 }

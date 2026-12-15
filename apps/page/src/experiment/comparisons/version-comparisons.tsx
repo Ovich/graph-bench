@@ -129,10 +129,13 @@ function Compared(props: {
 				<Explained
 					key={each.n}
 					says={
-						<RowTip
-							held={held}
-							row={{ key: "", at: each.at, comparison: each }}
-						/>
+						<>
+							<RowTip
+								held={held}
+								row={{ key: "", at: each.at, comparison: each }}
+							/>
+							<BothSides held={held} comparison={each} />
+						</>
 					}
 					onPress={() => props.onOpen(each.n)}
 				>
@@ -149,7 +152,7 @@ function Compared(props: {
 	);
 }
 
-/** From the side of this version, whichever of the two it was. */
+/** As the other one did against this one: `v10 +0.8`, green, is v10 that won. */
 function StoodOf({
 	comparison,
 	of,
@@ -164,12 +167,28 @@ function StoodOf({
 		);
 	if (kind === "look") return <i>pilot</i>;
 	if (numbers.verdict === "not certain" || !numbers.grades) return <i>n.s.</i>;
-	const value = numbers.grades.value * (a === of ? 1 : -1);
+	const isA = a !== of;
 	return (
-		<b
-			className={(numbers.verdict === "better") === (a === of) ? "up" : "down"}
-		>
-			{signedGrade(value)}
+		<b className={(numbers.verdict === "better") === isA ? "up" : "down"}>
+			{signedGrade(numbers.grades.value * (isA ? 1 : -1))}
 		</b>
+	);
+}
+
+/** `v10 +0.8 against v7 · v7 −0.8 against v10`. */
+function BothSides(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+}) {
+	const { held, comparison } = props;
+	const { a, b, numbers } = comparison;
+	const value = numbers?.grades?.value;
+	if (value === undefined || comparison.kind === "same") return null;
+	const [one, other] = [numberOf(held, a), numberOf(held, b)];
+	return (
+		<p className="f">
+			{one} {signedGrade(value)} against {other} · {other} {signedGrade(-value)}{" "}
+			against {one}
+		</p>
 	);
 }

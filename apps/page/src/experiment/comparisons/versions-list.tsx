@@ -20,6 +20,7 @@ import {
 	ORIGINAL,
 	versionOfRow,
 } from "./comparisons-reading";
+import { SAYS } from "./says";
 import { DayLine, TipRow } from "./tip-row";
 import { numberOf, VersionNumber } from "./version-name";
 
@@ -107,7 +108,8 @@ export function VersionsList(props: {
 												<Delta
 													step={newest.numbers?.grades}
 													verdict={newest.numbers?.verdict}
-												/>{" "}
+												/>
+												{newest.numbers?.verdict === "not certain" && " n.s."}{" "}
 												vs {numberOf(held, newest.b)}
 												{newest.rubric !== inForce && (
 													<i>, rubric {newest.rubric}</i>
@@ -118,9 +120,9 @@ export function VersionsList(props: {
 									<span className="c-judges">{judge}</span>
 								</>
 							)}
-							{version?.key === held?.reference.version && !decision ? (
-								<span className="c-did">
-									<b>baseline</b>
+							{version && version.key === held?.reference.version ? (
+								<span className="c-did keep">
+									<b title={SAYS.baseline}>baseline</b>
 								</span>
 							) : (
 								<DecisionCell decision={decision} />

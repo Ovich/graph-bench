@@ -77,7 +77,7 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 						<div key={check.name} data-component="experiment-rubric">
 							<b>{check.name}</b> {check.passesWhen}{" "}
 							<span className="f">
-								· {check.by === "script" ? "a script" : "the judge"}
+								· {check.by === "script" ? "check" : "judge"}
 							</span>
 						</div>
 					)) ?? mandate.good}
@@ -98,13 +98,13 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 				<dd>
 					{mandate.read.map((path) => (
 						<div key={path}>
-							{path === REPLY_TEXT ? "the reply's text" : <code>{path}</code>}
+							{path === REPLY_TEXT ? "the sample's text" : <code>{path}</code>}
 						</div>
 					))}
 				</dd>
 				<dt>budget</dt>
 				<dd>
-					{dollarsOf(mandate.budget)} for lab tries, {dollarsOf(spent)} spent
+					{dollarsOf(mandate.budget)} for samples, {dollarsOf(spent)} spent
 					{runSpend.runs > 0 && (
 						<div className="f">
 							graph runs are apart: {dollarsOf(runSpend.spent)} over{" "}

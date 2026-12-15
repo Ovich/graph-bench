@@ -240,7 +240,7 @@ function FirstChoice(props: {
 		[{ kind: "newest" }, "newest"],
 		...props.checks.flatMap((check): [RepliesFirst, string][] => {
 			const n = countFirst(row.rounds, { kind: "check", check });
-			return n ? [[{ kind: "check", check }, `${n} not ${check}`]] : [];
+			return n ? [[{ kind: "check", check }, `${n} fail ${check}`]] : [];
 		}),
 		...(row.lost
 			? [[{ kind: "lost" }, `${row.lost} failed`] as [RepliesFirst, string]]

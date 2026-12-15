@@ -9,7 +9,7 @@ export const SAYS = {
 		"The judges were not told which version wrote what, and preferred the other one more often than chance explains.",
 	"not certain":
 		"This many samples cannot tell the two apart. It does not say that they are equal: a small real gain may be missed.",
-	look: "One judge, one sample a case: a direction, no verdict. Enough to go on with a version or to drop it.",
+	look: "One judge, one sample a case: a direction, no verdict. Enough to continue with a version or to drop it.",
 	delta:
 		"Grade points, of 10: this version's mean less the other's. Grey: it may as well be nothing, for the samples differ more than that from case to case.",
 	pairs:
@@ -51,4 +51,13 @@ export const SAYS = {
 		"The baseline compared with the original itself, on fresh samples: how far it is from where it began.",
 	kept: "Kept: from here on, the next ones are compared with it, so the line starts at 0 again.",
 	continue: "Worth more work; it decides nothing.",
+	keep: "Kept: it becomes the baseline, and new versions are compared with it.",
+	drop: "Dropped: no more samples of it are sent.",
+	waits: "Waits for your yes or no, said to your agent in the chat.",
+	noJudge:
+		"No judge but the agent that made it is on record: it was decided before decisions had to say what they rest on.",
+	spent: "What its samples cost so far. The judges are not in it.",
+	budget: "What you agreed to spend on this question.",
+	rubricButton:
+		"The rubric in force; the counts beside it are of all comparisons, under any rubric.",
 } as const;

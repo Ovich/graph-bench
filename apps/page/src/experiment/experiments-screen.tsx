@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { replyWordsOf } from "../lab";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { Explained } from "../lib/explained";
+import { momentWordsOf } from "../lib/local-time";
 import { Stays } from "../lib/side-by-side";
 import { Fact, matchesFilter, ToolPage } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
@@ -450,11 +451,7 @@ function OpenedExperiment(
 					experiments={props.experiments}
 					labsOutside={props.labsOutside}
 					onPick={props.onPick}
-					lastAt={
-						versions.some((row) => row.rounds.some((round) => round.sending))
-							? rows.lastAt
-							: undefined
-					}
+					lastAt={experiment.state === "running" ? rows.lastAt : undefined}
 					unread={props.unread}
 				/>
 			)}
@@ -649,14 +646,14 @@ function OpenedExperiment(
 												</button>
 												<span className="cp-grow" />
 												{held.rubrics.length > 0 && (
-													<button
-														type="button"
-														className="cp-link"
-														data-testid="rubric-button"
-														onClick={() => openRubric()}
-													>
-														rubric {held.rubrics.at(-1)?.n}
-													</button>
+													<span className="cp-link" data-testid="rubric-button">
+														<Explained
+															says={SAYS.rubricButton}
+															onPress={() => openRubric()}
+														>
+															rubric {held.rubrics.at(-1)?.n}
+														</Explained>
+													</span>
 												)}
 												{words && foundIn ? (
 													<FoundWords
@@ -777,7 +774,19 @@ function ExperimentFacts(props: {
 				lead
 				value={rows.tryCount}
 				label={
-					<Explained says={SAYS.samples}>
+					<Explained
+						says={
+							<>
+								{SAYS.samples}
+								{rows.firstAt && rows.lastAt && (
+									<p className="f">
+										sent {momentWordsOf(rows.firstAt)} to{" "}
+										{momentWordsOf(rows.lastAt)}
+									</p>
+								)}
+							</>
+						}
+					>
 						{rows.tryCount === 1 ? "sample" : "samples"}
 					</Explained>
 				}
@@ -807,15 +816,17 @@ function ExperimentFacts(props: {
 				</span>
 			)}
 			<Fact
-				value={dollarsOf(experiment.spent)}
+				value={
+					<Explained says={SAYS.spent}>{dollarsOf(experiment.spent)}</Explained>
+				}
 				label={
 					<>
 						of{" "}
 						<Explained
 							says={
 								experiment.spentHere === undefined
-									? SAYS.money
-									: `${SAYS.money} Of it ${dollarsOf(experiment.spentHere)} here: another experiment asks the same question.`
+									? SAYS.budget
+									: `${SAYS.budget} Of it ${dollarsOf(experiment.spentHere)} here: another experiment asks the same question.`
 							}
 						>
 							{dollarsOf(experiment.budget)}
