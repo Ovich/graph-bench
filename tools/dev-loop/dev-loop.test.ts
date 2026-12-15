@@ -79,3 +79,51 @@ test("an instance of an older dev build is started again on the new one, same po
 		gbench("new000000000", "--stop");
 	}
 }, 60_000);
+
+test("an index of an older build is replaced on its port: it opens an ended project on the new build, not its own", async () => {
+	const home = mkdtempSync(join(tmpdir(), "dev-loop-hub-"));
+	const main = join(
+		import.meta.dir,
+		"..",
+		"..",
+		"apps",
+		"gbench",
+		"src",
+		"main.ts",
+	);
+	const port = 47_893;
+	const env: Record<string, string | undefined> = {
+		...process.env,
+		GBENCH_HOME: home,
+	};
+	const launch = (build: string) =>
+		spawnSync("bun", [main, "__launch", "__serve-hub", String(port)], {
+			env: { ...env, GBENCH_BUILD: build },
+			windowsHide: true,
+		});
+	const buildOf = async () => {
+		for (let tries = 0; tries < 40; tries++) {
+			const ping = await fetch(`http://127.0.0.1:${port}/_hub/ping`)
+				.then((answer) => answer.json())
+				.catch(() => undefined);
+			if (ping) return ping.build;
+			await Bun.sleep(250);
+		}
+		return undefined;
+	};
+	launch("old000000000");
+	expect(await buildOf()).toBe("old000000000");
+	process.env.GBENCH_HOME = home;
+	try {
+		expect(await restartedOn(home, main, "new000000000")).toEqual([
+			"the index",
+		]);
+		expect(await buildOf()).toBe("new000000000");
+		expect(await restartedOn(home, main, "new000000000")).toEqual([]);
+	} finally {
+		delete process.env.GBENCH_HOME;
+		await fetch(`http://127.0.0.1:${port}/_hub/stop`, { method: "POST" }).catch(
+			() => undefined,
+		);
+	}
+}, 60_000);

@@ -89,7 +89,39 @@ export async function restartedOn(
 		});
 		restarted.push(record.folder);
 	}
+	if (await hubReplaced(benchHome, main, build)) restarted.push("the index");
 	return restarted;
+}
+
+/**
+ * The index runs another build: it would open an ended project on its own build, not the installed one. Stopped, and the
+ * new build's started on its port, as the CLI starts it. None that was not running is started.
+ */
+async function hubReplaced(benchHome: string, main: string, build: string) {
+	const path = join(benchHome, "hub.json");
+	if (!existsSync(path)) return false;
+	const { port } = JSON.parse(readFileSync(path, "utf8"));
+	const ping = (route: string, method = "GET") =>
+		fetch(`http://127.0.0.1:${port}${route}`, {
+			method,
+			signal: AbortSignal.timeout(2_000),
+		})
+			.then((answer) => answer.json())
+			.catch(() => undefined);
+	const running = await ping("/_hub/ping");
+	if (!running || running.build === build) return false;
+	await ping("/_hub/stop", "POST");
+	for (let tries = 0; tries < 40 && (await ping("/_hub/ping")); tries++)
+		await Bun.sleep(250);
+	spawnSync("bun", [main, "__launch", "__serve-hub", String(port)], {
+		env: { ...process.env, GBENCH_BUILD: build },
+		windowsHide: true,
+	});
+	for (let tries = 0; tries < 40; tries++) {
+		if ((await ping("/_hub/ping"))?.build === build) return true;
+		await Bun.sleep(250);
+	}
+	return false;
 }
 
 async function loop(
