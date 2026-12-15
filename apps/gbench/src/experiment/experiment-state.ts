@@ -10,8 +10,10 @@ import { versionOfVariant } from "./experiment-versions";
 
 interface ShownState {
 	state: ExperimentState;
-	/** Why the human is waited on, when a stop is due. */
+	/** Why the human is waited on, when a stop is due; a decision names its request, `v:<variant>`, until it is printed. */
 	reasons: string[];
+	/** The requests a waiting decision or question was filed on. */
+	waiting?: string[];
 	/** The question's spend across its experiments (D14). */
 	spent: number;
 }
@@ -29,9 +31,32 @@ export function shownStateOf(
 	if (experiment.state === "proposed")
 		return { state: "proposed", reasons: [], spent };
 	const facts = stopFactsOf(context, experiment);
-	// a decision or a question is named by its version's number, as the page names it
-	const reasons = dueStops(facts).map((reason) =>
-		facts.waiting.reduce((said, { variant }) => {
+	const reasons = dueStops(facts);
+	if (reasons.length)
+		return {
+			state: "waiting for the human",
+			reasons,
+			waiting: facts.waiting.map(({ variant }) => variant),
+			spent,
+		};
+	if (spent >= experiment.mandate.budget)
+		return { state: "budget reached", reasons: [], spent };
+	return { state: "running", reasons: [], spent };
+}
+
+/**
+ * The reasons as they are printed: a decision or a question named by its version's number, as the page names it. Worked
+ * out here, where it is said, not in every read of the state: the versions are no state's to read.
+ */
+export function namedReasons(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	shown: ShownState,
+): ShownState {
+	const waiting = shown.waiting ?? [];
+	if (!waiting.length) return shown;
+	const reasons = shown.reasons.map((reason) =>
+		waiting.reduce((said, variant) => {
 			const address = versionOfVariant(context, experiment, variant)?.address;
 			return address
 				? said
@@ -40,10 +65,7 @@ export function shownStateOf(
 				: said;
 		}, reason),
 	);
-	if (reasons.length) return { state: "waiting for the human", reasons, spent };
-	if (spent >= experiment.mandate.budget)
-		return { state: "budget reached", reasons: [], spent };
-	return { state: "running", reasons: [], spent };
+	return { ...shown, reasons };
 }
 
 /** The state in the CLI's words, which speak of the human (D35 (4)). */

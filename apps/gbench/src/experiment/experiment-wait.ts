@@ -11,7 +11,7 @@ import {
 	WAIT_MOST_S,
 	WAIT_POLL_MS,
 } from "./consts";
-import { shownStateOf, stateWords } from "./experiment-state";
+import { namedReasons, shownStateOf, stateWords } from "./experiment-state";
 import {
 	type ExperimentVerbContext,
 	experimentAnswer,
@@ -43,7 +43,11 @@ export async function waitedOnHuman(
 		const experiment = context.records.experiments.get(
 			opened.id,
 		) as ExperimentRecord;
-		const shown = shownStateOf(context, experiment);
+		const shown = namedReasons(
+			context,
+			experiment,
+			shownStateOf(context, experiment),
+		);
 		const waits = humanWaitsOf(context, experiment);
 		if (
 			(!WAITING_STATES.has(shown.state) && !waits.length) ||
