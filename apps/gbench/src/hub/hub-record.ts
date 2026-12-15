@@ -1,7 +1,14 @@
 // The hub's record, `<bench home>/hub.json` (index slice #1242 §4.4): where the index listens, which process, which
 // version. The only file the hub writes besides deleting a dead home.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { folderHash } from "../lib/folder-hash";
 
 interface HubRecord {
 	port: number;
@@ -23,6 +30,10 @@ export function hubPort(
 }
 
 export const hubUrlOf = (port: number) => `http://localhost:${port}/`;
+
+/** A project's page by way of the index: it answers when the project's bench has ended too, starting it first. */
+export const openUrlOf = (hubUrl: string, folder: string): string =>
+	`${hubUrl}open/${folderHash(realpathSync.native(folder))}`;
 
 const recordPath = (benchHome: string) => join(benchHome, "hub.json");
 
