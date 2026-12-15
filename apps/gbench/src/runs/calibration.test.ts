@@ -1,9 +1,10 @@
-// The human as a judge, through the page's routes: what they are shown names no side, and while they judge no route says
-// what the judges found.
+// The human's calibration, through the page's routes: what they are shown names no side, and while they calibrate no
+// route says what the judges found.
 import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
 import type {
-	BlindAct,
-	BlindJudging,
+	CalibrationAct,
+	CalibrationPairs,
 	ComparisonDetail,
 	ExperimentComparisons,
 	ExperimentDetail,
@@ -12,12 +13,12 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	activityResponse,
+	calibratedResponse,
+	calibrationResponse,
 	comparisonResponse,
 	comparisonsResponse,
 	experimentResponse,
 	experimentsResponse,
-	judgedResponse,
-	judgingResponse,
 	labResponse,
 } from "../instance/read-api";
 import { comparedBench, holds, judged } from "./compare-bench";
@@ -43,9 +44,9 @@ async function made(cases = 14) {
 	return {
 		bench,
 		send,
-		now: async () => judgingResponse(context, "1"),
-		act: async <Told = { left: number }>(act: BlindAct) => {
-			const answer = await judgedResponse(
+		now: async () => calibrationResponse(context, "1"),
+		act: async <Told = { left: number }>(act: CalibrationAct) => {
+			const answer = await calibratedResponse(
 				context,
 				"1",
 				new Request("http://x", { method: "POST", body: JSON.stringify(act) }),
@@ -74,9 +75,9 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 		.pairsOf(1)
 		.filter((pair) => pair.case === "c0x")
 		.map((pair) => pair.n);
-	const { told } = await act<BlindJudging>({ act: "start", opened });
+	const { told } = await act<CalibrationPairs>({ act: "start", opened });
 	expect([told.pairs.length, told.left]).toEqual([12, 12]);
-	const asked = records.comparisons.get(1)?.setup.human?.pairs ?? [];
+	const asked = records.comparisons.get(1)?.setup.calibration?.pairs ?? [];
 	const cases = asked.map(
 		({ n }) =>
 			records.comparisons.pairsOf(1).find((pair) => pair.n === n)?.case,
@@ -95,7 +96,7 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 	const [first, second] = told.pairs;
 	type Better = "1" | "2" | "tie";
 	const pick = (id = "", better: Better = "1", why?: string, was?: Better) =>
-		act<{ left: number; now?: BlindJudging }>({
+		act<{ left: number; now?: CalibrationPairs }>({
 			act: "pick",
 			id,
 			better,
@@ -116,13 +117,14 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 	expect((await act({ act: "finish" })).status).toBe(409);
 	expect(told).not.toHaveProperty("unseen");
 	// taken up again
-	const again = (await act<BlindJudging>({ act: "start", opened: [] })).told;
+	const again = (await act<CalibrationPairs>({ act: "start", opened: [] }))
+		.told;
 	expect(again.pairs.map(({ id }) => id)).toEqual(
 		told.pairs.map(({ id }) => id),
 	);
 	expect(again.pairs[0]).toMatchObject({ better: "2" });
 	expect(again.pairs[0]).not.toHaveProperty("why");
-	expect(((await (await now()).json()) as BlindJudging).left).toBe(10);
+	expect(((await (await now()).json()) as CalibrationPairs).left).toBe(10);
 });
 
 test("from the draw to the end no route says what the judges found; giving up shows all again, and those pairs never come back", async () => {
@@ -151,7 +153,7 @@ test("from the draw to the end no route says what the judges found; giving up sh
 	const before = await found();
 	expect(before).toMatch(SAYS);
 	const stamp = (await experiment()).comparisonsAt;
-	const { told } = await act<BlindJudging>({ act: "start", opened: [] });
+	const { told } = await act<CalibrationPairs>({ act: "start", opened: [] });
 	// drawn, and nothing picked yet
 	expect(await found()).not.toMatch(SAYS);
 	const id = told.pairs[0]?.id ?? "";
@@ -172,7 +174,9 @@ test("from the draw to the end no route says what the judges found; giving up sh
 	expect(await found()).toMatch(SAYS);
 	expect(after.comparisons[0]?.numbers?.verdict).toBe("better");
 	const drawnNow = () =>
-		records.comparisons.get(1)?.setup.human?.pairs.map((pair) => pair.n) ?? [];
+		records.comparisons
+			.get(1)
+			?.setup.calibration?.pairs.map((pair) => pair.n) ?? [];
 	const seen = new Set<number>();
 	for (const _ of [1, 2]) {
 		await act({ act: "start", opened: [] });
@@ -192,42 +196,44 @@ test("fewer pairs than usual because they saw the others: it says how many they 
 	const all = records.comparisons.pairsOf(1).map((pair) => pair.n);
 	const left = all.slice(0, 2);
 	const opened = all.filter((n) => !left.includes(n));
-	const { told } = await act<BlindJudging>({ act: "start", opened });
+	const { told } = await act<CalibrationPairs>({ act: "start", opened });
 	expect(told.unseen).toBe(2);
 	// after a reload too
 	expect(
-		(await act<BlindJudging>({ act: "start", opened: [] })).told.unseen,
+		(await act<CalibrationPairs>({ act: "start", opened: [] })).told.unseen,
 	).toBe(2);
 });
 
 test("finished, their picks stand beside the judges' and in none of their numbers", async () => {
 	const { act, all, one, records } = await made();
 	const before = (await all()).comparisons[0]?.numbers;
-	const { told } = await act<BlindJudging>({ act: "start", opened: [] });
+	const { told } = await act<CalibrationPairs>({ act: "start", opened: [] });
 	for (const [at, pair] of told.pairs.entries()) {
 		const isFirst = pair.replies[0].text.includes("shorter");
-		// eight as the judges, three against, one no difference
+		// eight agree with the judges, three against, one no difference
 		const better = at === 11 ? "tie" : isFirst === at < 8 ? "1" : "2";
 		await act({ act: "pick", id: pair.id, better, why: at ? "" : "shorter" });
 	}
 	expect((await act({ act: "finish" })).told).toEqual({ left: 0 });
 	const [comparison] = (await all()).comparisons;
-	expect(comparison?.human).toMatchObject({
+	expect(comparison?.calibration).toMatchObject({
 		judged: { count: 12, of: 12 },
-		found: { a: 8, b: 3, ties: 1, asJudges: { count: 8, of: 12 } },
+		found: { a: 8, b: 3, ties: 1, judgeAgreement: { count: 8, of: 12 } },
 	});
 	expect(comparison?.numbers).toEqual(before);
 	// who read its answers: the judges, whoever picked after them
 	expect((await all()).versions[1]?.judged).toMatchObject({
 		on: "comparison",
 	});
-	const theirs = (await one()).pairs.flatMap(({ human }) => human ?? []);
+	const theirs = (await one()).pairs.flatMap(
+		({ calibration }) => calibration ?? [],
+	);
 	expect(theirs).toHaveLength(12);
 	expect(theirs.filter(({ why }) => why)).toEqual([
 		{ result: "won", why: "shorter" },
 	]);
 	expect((await act({ act: "giveUp" })).status).toBe(409);
-	expect(records.comparisons.judgedNow()).toEqual([]);
+	expect(records.comparisons.calibratingNow()).toEqual([]);
 });
 
 test("each reply: its number in the version by order of sending, when, and whether one before had read it; a try names its readers", async () => {
@@ -279,9 +285,9 @@ test("a keep may rest on their picks, when they chose it; the CLI says them besi
 	judged(await bench.compare(["v1"]), () => "tie");
 	await bench.compare(["v1"]);
 	const context = bench.context as never;
-	const judge = async (act: BlindAct) =>
+	const judge = async (act: CalibrationAct) =>
 		(
-			await judgedResponse(
+			await calibratedResponse(
 				context,
 				"1",
 				new Request("http://x", { method: "POST", body: JSON.stringify(act) }),
@@ -290,18 +296,18 @@ test("a keep may rest on their picks, when they chose it; the CLI says them besi
 	const { pairs } = (await judge({
 		act: "start",
 		opened: [],
-	})) as BlindJudging;
+	})) as CalibrationPairs;
 	for (const { id, replies } of pairs) {
 		const better = replies[0].text.includes("shorter") ? "1" : "2";
 		await judge({ act: "pick", id, better, why: "shorter" });
 	}
 	expect((await bench.compare(["v1"])).text).toContain(
-		"the human is judging it, 8 of 8 pairs so far: tell them nothing",
+		"human calibration under way, 8 of 8 pairs so far: tell them nothing",
 	);
 	await judge({ act: "finish" });
 	const said = await bench.compare(["v1"]);
 	expect(said.text).toContain(
-		'the human judged 8 pairs: 8 for v1 "shorter", 0 for the original, 0 ties; as the judges on 0 of 8',
+		'human calibration: 8 pairs · judge agreement 0/8; 8 for v1 "shorter", 0 for the original, 0 ties',
 	);
 	const keep = await bench.decide(["v1", "keep", "they chose it"], {
 		on: "human",
@@ -315,7 +321,9 @@ test("a keep may rest on their picks, when they chose it; the CLI says them besi
 		Array.from({ length: 24 }, (_, at) => bench.show(`compare:1/${at + 1}`)),
 	);
 	expect(
-		said1.filter(({ text }) => text.includes("the human: won, shorter")),
+		said1.filter(({ text }) =>
+			text.includes("the human's calibration: won, shorter"),
+		),
 	).toHaveLength(theirs);
 	expect(shown).toMatch(/v1 "shorter" call \d+ {2}v:c\dx-2\/t:\d/);
 });
@@ -339,8 +347,51 @@ test("the agent's translations: on both replies of a pair or on neither, for the
 		expect([a, b].map((reply) => !!reply.translation)).toEqual(
 			of === "c0x" ? [false, false] : [true, true],
 		);
-	const { told } = await act<BlindJudging>({ act: "start", opened: [] });
+	const { told } = await act<CalibrationPairs>({ act: "start", opened: [] });
 	for (const { replies } of told.pairs)
 		expect(!!replies[0].translation).toBe(!!replies[1].translation);
 	expect(told.pairs.some(({ replies }) => replies[0].translation)).toBe(true);
+});
+
+test("records of before read in today's words: a self-check stored as same, a calibration stored as human; --json keeps the old names beside", async () => {
+	const { act, all, bench, records } = await made(8);
+	const { pairs } = (await act<CalibrationPairs>({ act: "start", opened: [] }))
+		.told;
+	for (const { id } of pairs) await act({ act: "pick", id, better: "1" });
+	await act({ act: "finish" });
+	judged(await bench.compare(["original", "original"]), () => "1");
+	await bench.compare(["original", "original"]);
+	// as 0.1.12-era records hold them
+	const { Database } = await import("bun:sqlite");
+	const database = new Database(
+		join(records.project.recordsFolder, "records.sqlite"),
+	);
+	for (const { id, setup } of database
+		.query<{ id: number; setup: string }, []>(
+			"SELECT id, setup FROM comparisons",
+		)
+		.all()) {
+		const { calibration, calibrationSeen, kind, ...rest } = JSON.parse(setup);
+		database.run("UPDATE comparisons SET setup = ? WHERE id = ?", [
+			JSON.stringify({
+				...rest,
+				kind: kind === "selfCheck" ? "same" : kind,
+				...(calibration ? { human: calibration } : {}),
+			}),
+			id,
+		]);
+	}
+	database.close();
+	const { comparisons } = await all();
+	const judgedByThem = comparisons.find((each) => each.n === 1);
+	const check = comparisons.find((each) => each.kind === "selfCheck");
+	expect(check).toMatchObject({ kind: "selfCheck" });
+	expect(judgedByThem?.calibration?.found?.judgeAgreement).toBeDefined();
+	// the old names beside the new, for 0.1.x readers
+	expect(judgedByThem?.human).toEqual(judgedByThem?.calibration);
+	expect(check?.numbers?.ordersAgree).toEqual(check?.numbers?.selfCheck);
+	expect(judgedByThem?.againstItself).toEqual(judgedByThem?.selfCheck);
+	expect((await bench.compare(["original", "original"])).text).toContain(
+		"self-check of the judge",
+	);
 });

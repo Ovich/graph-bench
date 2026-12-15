@@ -81,7 +81,8 @@ const comparedOf = (
 	context.records.comparisons.of(experiment.id).flatMap((each): Compared[] => {
 		const { id: n, a, b, setup } = each;
 		const found = foundOf(each, key);
-		if (!found || setup.kind === "same" || (a !== key && b !== key)) return [];
+		if (!found || setup.kind === "selfCheck" || (a !== key && b !== key))
+			return [];
 		const look = setup.kind === "look" ? { look: true as const } : {};
 		const outside = setup.imported ? { imported: true as const } : {};
 		const rubric = olderRubricOf(experiment, each);
@@ -100,9 +101,9 @@ const pickedOf = (
 ): (VersionJudgment & { on: "human" })[] =>
 	context.records.comparisons
 		.of(experiment.id)
-		.flatMap(({ id: n, a, b, setup: { human } }) => {
-			if (!human?.finishedAt || (a !== key && b !== key)) return [];
-			const sides = human.pairs.map(sidePicked);
+		.flatMap(({ id: n, a, b, setup: { calibration } }) => {
+			if (!calibration?.finishedAt || (a !== key && b !== key)) return [];
+			const sides = calibration.pairs.map(sidePicked);
 			const count = (side: string) =>
 				sides.filter((each) => each === side).length;
 			const [won, lost] = a === key ? ["a", "b"] : ["b", "a"];
@@ -222,7 +223,7 @@ export const versionsCompared = (
 	new Set(
 		context.records.comparisons
 			.of(experiment.id)
-			.filter((each) => each.ended && each.setup.kind !== "same")
+			.filter((each) => each.ended && each.setup.kind !== "selfCheck")
 			.flatMap(({ a, b }) => [a, b])
 			.filter((key) => key !== ORIGINAL),
 	).size;

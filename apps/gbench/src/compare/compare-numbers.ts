@@ -161,7 +161,7 @@ export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
 export function numbersOf(
 	all: readonly JudgedPair[],
 	options: {
-		kind: "full" | "look" | "same" | "imported";
+		kind: "full" | "look" | "selfCheck" | "imported";
 		criteria: readonly string[];
 		isShort: boolean;
 		/** Too many samples of one side were left out. */
@@ -210,8 +210,8 @@ export function numbersOf(
 	const isLook = options.kind === "look";
 	const orders = [...Map.groupBy(read, (pair) => pair.answers).values()];
 	const second = countOf(chosen.map((pair) => pair.better !== pair.first));
-	const ordersAgree =
-		options.kind === "same" || options.kind === "imported"
+	const selfCheck =
+		options.kind === "selfCheck" || options.kind === "imported"
 			? countOf(
 					orders.flatMap(([one, other]) =>
 						one && other ? [one.better === other.better] : [],
@@ -260,6 +260,6 @@ export function numbersOf(
 		...(againstGrades?.count ? { againstGrades } : {}),
 		...(twice ? { pickedTwice: twice } : {}),
 		...(second ? { second } : {}),
-		...(ordersAgree ? { ordersAgree } : {}),
+		...(selfCheck ? { selfCheck } : {}),
 	};
 }

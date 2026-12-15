@@ -23,7 +23,7 @@ const pair = (
 });
 const of = (
 	pairs: JudgedPair[],
-	kind: "full" | "look" | "same" = "full",
+	kind: "full" | "look" | "selfCheck" = "full",
 	isShort = false,
 ) => {
 	const numbers = numbersOf(pairs, { kind, criteria: CRITERIA, isShort });
@@ -142,10 +142,10 @@ test("a pair with no pick is in no number; more than 1 in 10 of them: not certai
 	).toBeUndefined();
 });
 
-test("a look and a comparison short of answers never say better; same against same neither", () => {
+test("a look and a comparison short of answers never say better; a self-check neither", () => {
 	expect(of(cases("aaaaaaaa"), "look").verdict).toBe("not certain");
 	expect(of(cases("aaaaaaaa"), "full", true).verdict).toBe("not certain");
-	expect(of(cases("aaaaaaaa"), "same").verdict).toBe("not certain");
+	expect(of(cases("aaaaaaaa"), "selfCheck").verdict).toBe("not certain");
 });
 
 const graded = (at: number, a: [number, number], b: [number, number]) =>
@@ -227,9 +227,9 @@ test("what says how a judge leans counts only what a judge read", () => {
 			pair("1", "b", { answers: "x", first: "b", words: { a: 9, b: 4 } }),
 			...equal,
 		],
-		"same",
+		"selfCheck",
 	);
-	expect(numbers.ordersAgree).toEqual({ count: 0, of: 1 });
+	expect(numbers.selfCheck).toEqual({ count: 0, of: 1 });
 	expect(numbers.second).toEqual({ count: 0, of: 2 });
 	const emptied = of([
 		pair("1", "a", { grades: undefined, words: { a: 9, b: 0 } }),
@@ -294,7 +294,7 @@ test("the place: how often the reply shown second wins, a tie aside", () => {
 	expect(numbers.second).toEqual({ count: 2, of: 3 });
 });
 
-test("same against same: the two orders of a pair, and how often they agree", () => {
+test("a self-check: the two orders of a pair, and how often they agree", () => {
 	const numbers = of(
 		[
 			pair("1", "a", { answers: "x" }),
@@ -302,10 +302,10 @@ test("same against same: the two orders of a pair, and how often they agree", ()
 			pair("2", "a", { answers: "y" }),
 			pair("2", "b", { answers: "y", first: "b" }),
 		],
-		"same",
+		"selfCheck",
 	);
-	expect(numbers.ordersAgree).toEqual({ count: 1, of: 2 });
-	expect(of(cases("ab")).ordersAgree).toBeUndefined();
+	expect(numbers.selfCheck).toEqual({ count: 1, of: 2 });
+	expect(of(cases("ab")).selfCheck).toBeUndefined();
 });
 
 const FOUR = ["clarity", "specificity", "voice", "fidelity"];
@@ -387,5 +387,5 @@ test("found: a look leans from 60 % and to 40 %, between them neither way; a ful
 	expect(of(cases("aaaaabbbb"), "look").verdict).toBe("not certain");
 	expect(of(cases("aaaaaaaa")).found).toBe("better");
 	expect(of(cases("aaaaabbbb")).found).toBe("not certain");
-	expect(of(cases("aaaaaaaa"), "same").found).toBe("not certain");
+	expect(of(cases("aaaaaaaa"), "selfCheck").found).toBe("not certain");
 });

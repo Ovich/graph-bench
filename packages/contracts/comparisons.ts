@@ -135,7 +135,9 @@ export interface ComparisonNumbers {
 	alike?: { share: number; pairs: number };
 	/** How often the reply shown second won. */
 	second?: Count;
-	/** Same against same alone: how often the two orders of a pair got the same pick. */
+	/** A self-check's own: how often the two orders of a pair got the same pick; an import's where a pair stands in both. */
+	selfCheck?: Count;
+	/** @deprecated `selfCheck`, for 0.1.x readers. */
 	ordersAgree?: Count;
 }
 
@@ -350,11 +352,19 @@ export interface ExperimentVersion {
  * draw to their end, no answer to the page has the comparison's `numbers`, its pairs, its words in Activity or a
  * decision on it.
  */
-export interface HumanJudging {
+export interface Calibration {
 	/** Pairs they picked, of those drawn for them. */
 	judged: Count;
 	/** Once they finished: their picks, and how often they picked as the judges did. */
-	found?: { a: number; b: number; ties: number; asJudges: Count; at: string };
+	found?: {
+		a: number;
+		b: number;
+		ties: number;
+		judgeAgreement: Count;
+		/** @deprecated `judgeAgreement`, for 0.1.x readers. */
+		asJudges?: Count;
+		at: string;
+	};
 }
 
 /** One comparison, finished or not. Its address is `compare:<n>`, a pair's `compare:<n>/<pair>`. */
@@ -363,8 +373,8 @@ export interface Comparison {
 	at: string;
 	a: VersionKey;
 	b: VersionKey;
-	/** `look`: one pair a case, one judge, no verdict. `same`: a version against itself, which checks the judge. */
-	kind: "full" | "look" | "same" | "imported";
+	/** `look`: one pair a case, one judge, no verdict. `selfCheck`: a version against itself, which checks the judge; `same` in records of before. */
+	kind: "full" | "look" | "selfCheck" | "imported";
 	/** `imported`: judged outside the bench, by whom, and whether blind. */
 	imported?: { judge: string; blind: boolean };
 	/** Not the first of these two: on answers none had read. */
@@ -393,10 +403,15 @@ export interface Comparison {
 	leftOut?: Record<Side, number> & { why: string[]; tooMany?: true };
 	/** Messages that differ between the versions and were kept from the judges, over the cases. */
 	messagesLeftOut: number;
-	human?: HumanJudging;
-	/** Absent while judges are out, and while the human judges. */
+	/** The human's calibration: their own blind picks, beside the judges' numbers. */
+	calibration?: Calibration;
+	/** @deprecated `calibration`, for 0.1.x readers. */
+	human?: Calibration;
+	/** Absent while judges are out, and during the human's calibration. */
 	numbers?: ComparisonNumbers;
-	/** The newest same against same of the same rubric: how the judge agreed with itself. */
+	/** The newest self-check of the same rubric: how often its judge picked the same, either way round. */
+	selfCheck?: { n: number } & Count;
+	/** @deprecated `selfCheck`, for 0.1.x readers. */
 	againstItself?: { n: number } & Count;
 }
 
@@ -461,6 +476,8 @@ export interface ComparedPair {
 	/** The judge's one sentence; a tie no judge read says so itself. */
 	why?: string;
 	/** The human's pick, once they finished. */
+	calibration?: { result: Exclude<PairResult, "no pick">; why?: string };
+	/** @deprecated `calibration`, for 0.1.x readers. */
 	human?: { result: Exclude<PairResult, "no pick">; why?: string };
 	a: ComparedReply;
 	b: ComparedReply;
@@ -472,7 +489,7 @@ export interface CaseFacts {
 	source?: string;
 }
 
-/** A pair as the human judges it: two replies and what they answer. Nothing in it names a side, a version, a length or a time. */
+/** A pair as the human sees it in a calibration: two replies and what they answer. Nothing in it names a side, a version, a length or a time. */
 export interface BlindPair {
 	id: string;
 	facts: CaseFacts;
@@ -486,8 +503,8 @@ export interface BlindReply {
 	translation?: string;
 }
 
-/** `GET /api/comparisons/:n/picks`: what the human judges now; 404 when they do not. */
-export interface BlindJudging {
+/** `GET /api/comparisons/:n/calibration` (`/picks` deprecated): the pairs the human calibrates on now; 404 when they do not. */
+export interface CalibrationPairs {
 	pairs: BlindPair[];
 	left: number;
 	/** Pairs they had not seen, only when that is why fewer are asked than usual. */
@@ -495,11 +512,11 @@ export interface BlindJudging {
 }
 
 /**
- * `POST /api/comparisons/:n/picks`, the page's one write here; 409 and `{refused}` when it cannot be. `start` draws the pairs, those already `opened` left out,
- * and answers `BlindJudging`; a pick is saved at once and answers how many are `left`; `finish` keeps them; `giveUp` drops
+ * `POST /api/comparisons/:n/calibration` (`/picks` deprecated), the page's one write here; 409 and `{refused}` when it cannot be. `start` draws the pairs, those already `opened` left out,
+ * and answers `CalibrationPairs`; a pick is saved at once and answers how many are `left`; `finish` keeps them; `giveUp` drops
  * them, and all shows again.
  */
-export type BlindAct =
+export type CalibrationAct =
 	| { act: "start"; opened: number[] }
 	| {
 			act: "pick";
@@ -513,9 +530,9 @@ export type BlindAct =
 	| { act: "giveUp" };
 
 /** 409. `now`: the pair was picked meanwhile, and this is how it stands. */
-export interface BlindRefusal {
+export interface CalibrationRefusal {
 	refused: string;
-	now?: BlindJudging;
+	now?: CalibrationPairs;
 }
 
 /** `GET /api/comparisons/:n`; `pairs` and `facts` are empty while judges are out, for a pair names its sides. */
@@ -527,3 +544,12 @@ export interface ComparisonDetail extends Comparison {
 	/** By case. */
 	facts: Record<string, CaseFacts>;
 }
+
+/** @deprecated The names before the human's word of 2026-12-15, for 0.1.x readers: calibration, self-check. */
+export type HumanJudging = Calibration;
+/** @deprecated `CalibrationPairs`. */
+export type BlindJudging = CalibrationPairs;
+/** @deprecated `CalibrationAct`. */
+export type BlindAct = CalibrationAct;
+/** @deprecated `CalibrationRefusal`. */
+export type BlindRefusal = CalibrationRefusal;

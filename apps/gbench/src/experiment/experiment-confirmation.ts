@@ -31,7 +31,8 @@ export const startOf = (
 	return (
 		context.records.comparisons
 			.of(experiment.id)
-			.find((each) => each.setup.kind !== "same" && !each.setup.imported)?.b ??
+			.find((each) => each.setup.kind !== "selfCheck" && !each.setup.imported)
+			?.b ??
 		[...versions.keys()][0] ??
 		ORIGINAL
 	);
@@ -83,7 +84,7 @@ export function measuresKeep(
 	const [kept] = keepsOn(context, experiment, a);
 	return (
 		kept !== undefined &&
-		setup.kind !== "same" &&
+		setup.kind !== "selfCheck" &&
 		!setup.imported &&
 		a !== b &&
 		b === startOf(context, experiment) &&

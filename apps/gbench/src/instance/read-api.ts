@@ -2,7 +2,7 @@
 import type {
 	ActivityRow,
 	AgentServerState,
-	BlindAct,
+	CalibrationAct,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
@@ -467,23 +467,23 @@ export const comparisonResponse = (
 		`no compare:${n}`,
 	);
 
-/** `GET /api/comparisons/:n/picks`: the pairs the human judges now, nothing in them naming a side. */
-export const judgingResponse = (
+/** `GET /api/comparisons/:n/calibration`: the pairs the human calibrates on now, nothing in them naming a side. */
+export const calibrationResponse = (
 	context: ExperimentContext,
 	n: string,
 ): Response =>
 	found(
 		Compare.judging(context, Number(n)),
-		`compare:${n} is not being judged`,
+		`no calibration on compare:${n} now`,
 	);
 
-/** `POST /api/comparisons/:n/picks`: one act of theirs, kept at once. */
-export async function judgedResponse(
+/** `POST /api/comparisons/:n/calibration`: one act of theirs, kept at once. */
+export async function calibratedResponse(
 	context: ExperimentContext,
 	n: string,
 	request: Request,
 ): Promise<Response> {
-	const act = (await request.json().catch(() => ({}))) as BlindAct;
+	const act = (await request.json().catch(() => ({}))) as CalibrationAct;
 	const answer = Compare.judge(context, Number(n), act);
 	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
 }

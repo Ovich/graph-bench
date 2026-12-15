@@ -479,7 +479,7 @@ function summaryOf(
 	const waits = ideas.groups.flatMap(
 		(group) => waitingOf(group, ideas.facts)?.verdict.kind ?? [],
 	);
-	const now = context.records.comparisons.judgedNow();
+	const now = context.records.comparisons.calibratingNow();
 	const isJudging =
 		now.length > 0 &&
 		context.records.comparisons
@@ -750,8 +750,8 @@ function detailOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): ExperimentDetail {
-	// what the human judges now is in no answer of the page: a decision that stands on it would tell
-	const judged = context.records.comparisons.judgedNow();
+	// what the human calibrates on now is in no answer of the page: a decision that stands on it would tell
+	const judged = context.records.comparisons.calibratingNow();
 	const verdicts = currentVerdicts(
 		context.records.verdicts
 			.of(experiment.id)
@@ -808,12 +808,12 @@ function stampOf(
 		open.length,
 		open.filter((pair) => pair.better).length,
 		filed.length,
-		...held.flatMap(({ setup: { human } }) =>
-			human
+		...held.flatMap(({ setup: { calibration } }) =>
+			calibration
 				? [
-						human.finishedAt
+						calibration.finishedAt
 							? "f"
-							: human.pairs.filter((pair) => pair.better).length,
+							: calibration.pairs.filter((pair) => pair.better).length,
 					]
 				: [],
 		),

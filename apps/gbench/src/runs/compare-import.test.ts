@@ -85,7 +85,7 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 		numbers: {
 			verdict: "better",
 			pairs: { won: 19, lost: 3, tied: 2 },
-			ordersAgree: { count: 11, of: 12 },
+			selfCheck: { count: 11, of: 12 },
 		},
 	});
 	expect(done.data).not.toHaveProperty("numbers.grades");

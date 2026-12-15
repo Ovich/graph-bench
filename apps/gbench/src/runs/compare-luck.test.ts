@@ -223,7 +223,7 @@ test("answers from before the mandate: the refusal gives the line that makes the
 	await bench.resend({ tag: "day", n: "4", missing: true });
 	// the stub answers the same to all: nothing for a judge to read, and all the answers are there
 	expect((await bench.compare(["original", "original"])).data).toMatchObject({
-		kind: "same",
+		kind: "selfCheck",
 		numbers: { cases: 6, answersEach: 4 },
 	});
 });

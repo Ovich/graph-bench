@@ -56,7 +56,7 @@ interface Scenes {
 			ended?: string;
 			a: string;
 			b: string;
-			kind: "full" | "look" | "same";
+			kind: "full" | "look" | "selfCheck";
 			/** Which of the mandate's `rubrics` it was judged by, from 1; absent, the one that holds. */
 			rubric?: number;
 			fresh?: boolean;

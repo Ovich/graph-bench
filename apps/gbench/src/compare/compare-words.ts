@@ -47,7 +47,7 @@ export const onCases = (cases: number, shared: number): string =>
 
 function foundWords(said: Comparison): string {
 	const { kind, numbers, casesShared } = said;
-	if (kind === "same") return "the judge against itself";
+	if (kind === "selfCheck") return "self-check of the judge";
 	if (!numbers) return "nothing to say";
 	const found = `${FINDING_WORDS[numbers.found]}${onCases(numbers.cases, casesShared)}`;
 	if (kind === "imported")
@@ -94,9 +94,9 @@ function numberLines(
 	];
 	const bias = leans.length ? `${leans.join(", ")}; 50 is none` : "";
 	const size = `${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T on ${plural(cases, "case")}${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
-	if (kind === "same")
+	if (kind === "selfCheck")
 		return [
-			`judge self-agreement ${numbers.ordersAgree ? `${outOf(numbers.ordersAgree)}, ${numbers.ordersAgree.count} of ${numbers.ordersAgree.of} pairs` : "unknown"}: the same pick when a pair was shown the other way round${bias ? `; ${bias}` : ""}`,
+			`self-check ${numbers.selfCheck ? `${outOf(numbers.selfCheck)}, ${numbers.selfCheck.count} of ${numbers.selfCheck.of} pairs` : "unknown"}: the same pick when a pair was shown the other way round${bias ? `; ${bias}` : ""}`,
 		];
 	const rows = [
 		...(grades ? [{ name: "Δ grade", sure: "", ...grades }] : []),
@@ -115,32 +115,30 @@ function numberLines(
 				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: inconclusive` : ""}`,
 		),
 		[
-			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "no grades: picks alone"}${numbers.ordersAgree ? `, judge self-agreement ${outOf(numbers.ordersAgree)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
+			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "no grades: picks alone"}${numbers.selfCheck ? `, self-check ${outOf(numbers.selfCheck)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
 			...(numbers.alike
 				? [
 						`win rate at equal length ${sharePercent(numbers.alike.share)} % (${numbers.alike.pairs} pairs)`,
 					]
 				: []),
-			...(said.againstItself
-				? [
-						`judge self-agreement ${outOf(said.againstItself)} (compare:${said.againstItself.n})`,
-					]
+			...(said.selfCheck
+				? [`self-check ${outOf(said.selfCheck)} (compare:${said.selfCheck.n})`]
 				: []),
 		].join("; "),
 	];
 }
 
 /** Beside the judges' share, never in it. */
-function humanLines(
-	{ human }: Comparison,
+function calibrationLines(
+	{ calibration }: Comparison,
 	names: { a: string; b: string },
 ): string[] {
-	if (!human) return [];
-	const { judged, found } = human;
+	if (!calibration) return [];
+	const { judged, found } = calibration;
 	return [
 		found
-			? `the human judged ${judged.of} pairs: ${found.a} for ${names.a}, ${found.b} for ${names.b}, ${plural(found.ties, "tie")}; as the judges on ${found.asJudges.count} of ${found.asJudges.of}`
-			: `the human is judging it, ${judged.count} of ${judged.of} pairs so far: tell them nothing of what it found`,
+			? `human calibration: ${judged.of} pairs · judge agreement ${found.judgeAgreement.count}/${found.judgeAgreement.of}; ${found.a} for ${names.a}, ${found.b} for ${names.b}, ${plural(found.ties, "tie")}`
+			: `human calibration under way, ${judged.count} of ${judged.of} pairs so far: tell them nothing of what it found`,
 	];
 }
 
@@ -157,7 +155,7 @@ function noteLines(
 		((verdict === "better" && grades.value < 0) ||
 			(verdict === "worse" && grades.value > 0));
 	return [
-		...humanLines(said, names),
+		...calibrationLines(said, names),
 		...(said.again
 			? [
 					`the samples of compare:${said.again} by rubric ${said.rubric}: its grades are not set against these`,
@@ -209,7 +207,7 @@ export function comparisonAnswer(
 		experiment &&
 		Experiment.reference(context, experiment).version === record.b;
 	const against =
-		said.kind === "same"
+		said.kind === "selfCheck"
 			? ""
 			: ` against ${isReference ? "the baseline, " : ""}${b.label}`;
 	return {
@@ -246,7 +244,7 @@ export function comparisonAnswer(
 
 /**
  * What the agent sends the human as it stands: the question where a keep is theirs to say, else the result. Nothing for a
- * pilot, for what confirms a keep (that has its own sentence), and while the human judges it themselves.
+ * pilot, for what confirms a keep (that has its own sentence), and while the human calibrates on it.
  */
 function blockLines(
 	context: ExperimentContext,
@@ -254,10 +252,10 @@ function blockLines(
 	record: ComparisonRecord,
 	said: Comparison,
 ): string[] {
-	const { numbers, human } = said;
+	const { numbers, calibration } = said;
 	const versions = Experiment.versions(context, experiment);
 	const [a, b] = [versions.get(record.a), versions.get(record.b)];
-	const isOpen = human && !human.found;
+	const isOpen = calibration && !calibration.found;
 	if (!numbers || !a || !b || said.kind !== "full" || said.fromStart || isOpen)
 		return [];
 	const { verdict, share, pairs, grades, criteria } = numbers;
@@ -325,7 +323,7 @@ function nextOf(
 		? Experiment.versions(context, experiment)
 		: new Map<string, HeldVersion>();
 	const version = versions.get(record.a);
-	if (said.kind === "same" || !said.numbers || !version)
+	if (said.kind === "selfCheck" || !said.numbers || !version)
 		return ["gbench show '@exp'"];
 	// the rubric changed since: its verdict is of what was asked before
 	if (experiment && said.rubric < Experiment.rubrics(experiment).length)

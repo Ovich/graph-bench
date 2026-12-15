@@ -13,8 +13,8 @@ export const addressOf = (side: Pick<PairSide, "variant" | "n">): string =>
 export interface Drawing {
 	a: Version;
 	b: Version;
-	/** A version against itself: its own answers, each pair in both orders. */
-	isSame: boolean;
+	/** A self-check, a version against itself: its own answers, each pair in both orders. */
+	isSelfCheck: boolean;
 	/** Pairs a case, at most. */
 	most: number;
 	/** By address, the reply as its reader sees it (`--replies`). */
@@ -27,7 +27,7 @@ export interface Drawing {
 }
 
 export interface Drawn {
-	/** In both orders for `isSame`; the side shown first and the file are drawn after. */
+	/** In both orders for `isSelfCheck`; the side shown first and the file are drawn after. */
 	pairs: Omit<PairRecord, "blindId" | "first" | "file">[];
 	/** By address, the replies that `--replies` has no line for. */
 	untold: string[];
@@ -59,7 +59,7 @@ export const commonCases = (a: Version, b: Version): string[] =>
 	[...a.cases.keys()].filter((of) => b.cases.has(of)).sort();
 
 export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
-	const { a, b, isSame, texts } = drawing;
+	const { a, b, isSelfCheck, texts } = drawing;
 	const drawn: Drawn = {
 		pairs: [],
 		untold: [],
@@ -93,8 +93,8 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 			return [...held.filter((each) => !isLast(each)), ...held.filter(isLast)];
 		};
 		const one = answersOf(a, "a");
-		const other = isSame ? [] : answersOf(b, "b");
-		const matched = isSame
+		const other = isSelfCheck ? [] : answersOf(b, "b");
+		const matched = isSelfCheck
 			? one.flatMap((each, at) => {
 					const next = one[at + 1];
 					return at % 2 === 0 && next ? [[each, next] as const] : [];
@@ -109,7 +109,7 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 					...[left, right].map(addressOf).filter((each) => !texts.has(each)),
 				);
 			const pair = { case: of, a: left, b: right, ...unread(left, right) };
-			for (const _order of isSame ? [1, 2] : [1])
+			for (const _order of isSelfCheck ? [1, 2] : [1])
 				drawn.pairs.push({ ...pair, n: drawn.pairs.length + 1 });
 		}
 		if (matched.length === 0) continue;
