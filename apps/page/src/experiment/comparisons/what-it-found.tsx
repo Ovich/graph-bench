@@ -303,7 +303,8 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 		[
 			"consistency",
 			SAYS.consistency,
-			selfCheck && `${ofAll(selfCheck)}, compare:${selfCheck.n}`,
+			selfCheck &&
+				`${ofAll(selfCheck)}, compare:${selfCheck.n}${selfCheck.share === undefined ? "" : `; win rate ${sharePercent(selfCheck.share)}%, near 50 is good`}`,
 		],
 		[
 			"chosen by them",

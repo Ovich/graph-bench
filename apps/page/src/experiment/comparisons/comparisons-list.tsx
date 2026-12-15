@@ -134,7 +134,7 @@ function ComparisonCells(props: {
 	const { held, comparison } = props;
 	const { n, at, a, b, kind, numbers, judges } = comparison;
 	const byHuman = isCalibrating(comparison);
-	const agree = numbers?.selfCheck;
+	const agree = numbers?.consistency;
 	return (
 		<>
 			<span className="c-id">{n}</span>

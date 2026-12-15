@@ -10,6 +10,7 @@ import type {
 	PairResult,
 	Side,
 } from "@graph-bench/contracts";
+import { sharePercent } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { RequestContext } from "../../lab";
 import { percentOf } from "../../lib/amount-words";
@@ -238,22 +239,24 @@ function SelfCheck(props: {
 	comparison: Comparison;
 }) {
 	const { held, comparison } = props;
-	const { selfCheck, second, longer } = comparison.numbers ?? {};
+	const { consistency, share, second, longer } = comparison.numbers ?? {};
 	return (
 		<div className="cp-head" data-testid="verdict">
-			{selfCheck && (
+			{consistency && (
 				<>
 					<p className="cp-big">
 						<Explained says={SAYS.selfCheck}>
 							<span className="cp-verdict look">self-check</span>
 						</Explained>
 						<Explained says={SAYS.consistency}>consistency</Explained>{" "}
-						<b>{ofAll(selfCheck)}</b>
+						<b>{ofAll(consistency)}</b>
 					</p>
 					<p>
 						Each pair, two samples of {numberOf(held, comparison.a)}, was read
 						twice, the second time the other way round: the same one was picked
-						in <b>{selfCheck.count}</b> of {selfCheck.of}.
+						in <b>{consistency.count}</b> of {consistency.of}.
+						{share &&
+							` Its win rate is ${sharePercent(share.value)}%: near 50, the judge favours no side.`}
 					</p>
 				</>
 			)}
