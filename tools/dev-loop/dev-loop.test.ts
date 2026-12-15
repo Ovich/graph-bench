@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { devHome, readState, shims, writeState } from "./dev-loop";
+import { devHome, readState, restartedOn, shims, writeState } from "./dev-loop";
 
 test("shims run the gbench entry with all arguments; state round-trips", () => {
 	const s = shims(join("x", "src"), "abc123");
@@ -20,3 +21,61 @@ test("shims run the gbench entry with all arguments; state round-trips", () => {
 		"abc",
 	);
 });
+
+test("an instance of an older dev build is started again on the new one, same port; one of the same build is left", async () => {
+	const home = mkdtempSync(join(tmpdir(), "dev-loop-home-"));
+	const project = mkdtempSync(join(tmpdir(), "dev-loop-project-"));
+	const main = join(
+		import.meta.dir,
+		"..",
+		"..",
+		"apps",
+		"gbench",
+		"src",
+		"main.ts",
+	);
+	const env: Record<string, string | undefined> = {
+		...process.env,
+		GBENCH_HOME: home,
+		GBENCH_NO_HUB: "1",
+	};
+	delete env.GBENCH_ANTHROPIC_API_KEY;
+	delete env.ANTHROPIC_API_KEY;
+	const gbench = (build: string, ...args: string[]) =>
+		spawnSync("bun", [main, ...args], {
+			cwd: project,
+			env: { ...env, GBENCH_BUILD: build },
+			encoding: "utf8",
+			windowsHide: true,
+		});
+	expect(gbench("old000000000", "experiment", "--list").status).toBe(0);
+	const [file = ""] = readdirSync(join(home, "instances")).filter((name) =>
+		name.endsWith(".json"),
+	);
+	const record = () =>
+		JSON.parse(readFileSync(join(home, "instances", file), "utf8"));
+	const before = record();
+	const buildOf = async () =>
+		(
+			await (
+				await fetch(`http://127.0.0.1:${record().port}/_instance/ping`, {
+					headers: { authorization: `Bearer ${record().secret}` },
+				})
+			).json()
+		).build;
+	expect(await buildOf()).toBe("old000000000");
+	process.env.GBENCH_HOME = home;
+	try {
+		expect(await restartedOn(home, main, "new000000000")).toEqual([
+			before.folder,
+		]);
+		expect(await buildOf()).toBe("new000000000");
+		expect(record().port).toBe(before.port);
+		expect(record().pid).not.toBe(before.pid);
+		// the same build again: nothing to do
+		expect(await restartedOn(home, main, "new000000000")).toEqual([]);
+	} finally {
+		delete process.env.GBENCH_HOME;
+		gbench("new000000000", "--stop");
+	}
+}, 60_000);
