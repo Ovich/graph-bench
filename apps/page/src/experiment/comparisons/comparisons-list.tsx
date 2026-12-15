@@ -14,11 +14,13 @@ import { Fragment } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
 import { momentOf, momentWordsOf } from "../../lib/local-time";
 import type { IdeaRow } from "../idea-rows";
-import { isBeingJudgedByHuman, leftToJudge } from "./blind-judging";
+import { isCalibrating, leftToCalibrate } from "./calibration";
 import { Delta, decidedWord, Earlier, Picks } from "./comparison-words";
 import {
 	type ComparisonRow,
 	decisionOf,
+	earlierDecisionsOf,
+	importedWords,
 	judgedByKeyOf,
 	judgesOf,
 	judgesWordOf,
@@ -38,6 +40,8 @@ export function ComparisonsList(props: {
 	held: ExperimentComparisons;
 	rows: ComparisonRow[];
 	versions: IdeaRow[];
+	/** `exp:19`, for where the earlier decisions are read. */
+	experiment: string;
 	opened?: string;
 	pointing: Pointing;
 	onOpen: (row: ComparisonRow) => void;
@@ -66,7 +70,7 @@ export function ComparisonsList(props: {
 			{rows.length === 0 && <p className="cp-none">None yet.</p>}
 			{rows.map((row, index) => {
 				const { comparison, decision } = row;
-				const graphed = comparison?.numbers && comparison.kind !== "same";
+				const graphed = comparison?.numbers && comparison.kind !== "selfCheck";
 				return (
 					<Fragment key={row.key}>
 						<DayLine at={row.at} above={rows[index - 1]?.at} />
@@ -84,10 +88,8 @@ export function ComparisonsList(props: {
 							tip={<RowTip held={held} row={row} />}
 							onOpen={() => props.onOpen(row)}
 						>
-							{comparison ? (
+							{comparison && (
 								<ComparisonCells held={held} comparison={comparison} />
-							) : (
-								<DecisionCells held={held} row={row} />
 							)}
 							<DecisionCell decision={decision} />
 							<span className="c-note">
@@ -98,9 +100,7 @@ export function ComparisonsList(props: {
 				);
 			})}
 			{over.at(-1)?.map(line)}
-			{held.comparisons.length === 0 && rows.length > 0 && (
-				<Unexplained held={held} versions={props.versions} />
-			)}
+			<EarlierDecisions held={held} experiment={props.experiment} />
 		</div>
 	);
 }
@@ -132,37 +132,37 @@ function ComparisonCells(props: {
 }) {
 	const { held, comparison } = props;
 	const { n, at, a, b, kind, numbers, judges } = comparison;
-	const byHuman = isBeingJudgedByHuman(comparison);
-	const agree = numbers?.ordersAgree;
+	const byHuman = isCalibrating(comparison);
+	const agree = numbers?.selfCheck;
 	return (
 		<>
 			<span className="c-id">{n}</span>
 			<span className="c-of">
 				<VersionNumber held={held} of={a} /> vs{" "}
-				{kind === "same" ? "itself" : <VersionNumber held={held} of={b} />}
+				{kind === "selfCheck" ? "itself" : <VersionNumber held={held} of={b} />}
 			</span>
 			<span className={`c-verdict ${numbers ? toneOf(comparison) : "running"}`}>
 				{byHuman
-					? leftToJudge(comparison)
-						? `you: ${leftToJudge(comparison)} left`
-						: "you: finish"
+					? leftToCalibrate(comparison)
+						? `calibrating · ${leftToCalibrate(comparison)} left`
+						: "calibrated: finish"
 					: !numbers
 						? "judging"
-						: kind === "same"
-							? "self-agreement"
+						: kind === "selfCheck"
+							? "self-check"
 							: kind === "look"
 								? `pilot, ${FINDING_WORDS[numbers.found].replace("leans ", "")}`
 								: FINDING_WORDS[numbers.found]}
 			</span>
 			<span className="c-diff">
-				{kind !== "same" ? (
+				{kind !== "selfCheck" ? (
 					<Delta step={numbers?.grades} verdict={numbers?.verdict} />
 				) : (
 					agree && `${sharePercent(agree.count / agree.of)}%`
 				)}
 			</span>
 			<span className="c-share">
-				{kind !== "same" && numbers?.share && (
+				{kind !== "selfCheck" && numbers?.share && (
 					<>
 						{sharePercent(numbers.share.value)}%{" "}
 						<i>
@@ -174,10 +174,13 @@ function ComparisonCells(props: {
 			</span>
 			<span className="c-pairs">
 				{numbers &&
-					kind !== "same" &&
+					kind !== "selfCheck" &&
 					`${numbers.pairs.won + numbers.pairs.lost + numbers.pairs.tied} pairs`}
 			</span>
-			<span className="c-judges">
+			<span
+				className="c-judges"
+				title={comparison.imported && importedWords(comparison.imported)}
+			>
 				{byHuman ? (
 					""
 				) : numbers ? (
@@ -193,25 +196,6 @@ function ComparisonCells(props: {
 	);
 }
 
-/** A decision on a version nobody compared: which, and who is known to have judged it. */
-function DecisionCells(props: {
-	held: ExperimentComparisons;
-	row: ComparisonRow;
-}) {
-	const { held, row } = props;
-	const version = row.decision?.version ?? "";
-	const judged = judgedByKeyOf(held, version) ?? "";
-	return (
-		<>
-			<span className="c-of">
-				<VersionNumber held={held} of={version} />
-			</span>
-			<span className="c-known" title={judged}>
-				{shortJudge(judged)}
-			</span>
-		</>
-	);
-}
 /** Who judged it, in a word or two; whole on the tip. */
 export const shortJudge = (judged: string): string =>
 	recordedWords(judged)
@@ -264,13 +248,14 @@ export function RowTip(props: {
 			{key === ORIGINAL ? "the request as recorded" : nameOf(held, key)}
 		</p>
 	);
-	const numbers = comparison?.kind === "same" ? undefined : comparison?.numbers;
+	const numbers =
+		comparison?.kind === "selfCheck" ? undefined : comparison?.numbers;
 	return (
 		<>
 			{named(comparison?.a ?? decision?.version ?? "")}
 			{comparison &&
-				(comparison.kind === "same" ? (
-					<p>against itself, to check the judge</p>
+				(comparison.kind === "selfCheck" ? (
+					<p>self-check: the judge against itself</p>
 				) : (
 					named(comparison.b)
 				))}
@@ -313,36 +298,24 @@ export function RowTip(props: {
 	);
 }
 
-/** Of what was sent before decisions had to say what they rest on, the part nobody decided or judged anything on. */
-function Unexplained(props: {
+/** Decisions taken before there were comparisons, and that none stands for: said once, and where to read them. */
+function EarlierDecisions(props: {
 	held: ExperimentComparisons;
-	versions: IdeaRow[];
+	experiment: string;
 }) {
-	const { held } = props;
-	const rows = props.versions.filter((row) => {
-		const version = versionOfRow(held, row);
-		return (
-			row.idea &&
-			version &&
-			!version.judged &&
-			decisionOf(held, version.key) === undefined
-		);
-	});
-	if (rows.length === 0) return null;
-	const tries = rows.reduce((sum, row) => sum + row.tryCount, 0);
-	const cost = rows.reduce((sum, row) => sum + row.cost, 0);
-	return (
-		<p className="cp-none">
-			{countOf(tries, "sample")} of these, under {countOf(rows.length, "name")},{" "}
-			{dollarsOf(cost)}: what they were for is not on record
+	const earlier = earlierDecisionsOf(props.held);
+	return earlier.length ? (
+		<p className="cp-none" data-testid="earlier-decisions">
+			{countOf(earlier.length, "earlier decision")} without comparison, in{" "}
+			{props.experiment}'s records: your agent shows them when you ask
 		</p>
-	);
+	) : null;
 }
 
 /** How its comparisons ended, beside the tabs; looks apart, and no check of the judge. */
 export function Tally(props: { held: ExperimentComparisons }) {
 	const finished = props.held.comparisons.filter(
-		(each) => each.numbers && each.kind !== "same",
+		(each) => each.numbers && each.kind !== "selfCheck",
 	);
 	const looks = finished.filter((each) => each.kind === "look").length;
 	return (

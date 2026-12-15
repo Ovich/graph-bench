@@ -21,6 +21,7 @@ import {
 	versionOfRow,
 } from "./comparisons-reading";
 import { SAYS } from "./says";
+import { type Pointing, pointed } from "./steps-graph";
 import { DayLine, TipRow } from "./tip-row";
 import { numberOf, VersionNumber } from "./version-name";
 
@@ -31,6 +32,8 @@ export function VersionsList(props: {
 	opened?: string;
 	/** Words are looked for: what holds them is shown. */
 	isSearched: boolean;
+	/** A version with a mark lights it, and the chart follows. */
+	pointing: Pointing;
 	onOpen: (row: IdeaRow) => void;
 }) {
 	const { held } = props;
@@ -80,6 +83,11 @@ export function VersionsList(props: {
 							address={`v:${newestRoundOf(row).variant}`}
 							open={row.key === props.opened}
 							testId="version-row"
+							pointing={
+								newest?.numbers?.grades
+									? pointed(props.pointing, newest.n)
+									: undefined
+							}
 							component="experiment-version-row"
 							tip={<VersionTip held={held} row={row} version={version} />}
 							onOpen={() => props.onOpen(row)}
@@ -181,7 +189,7 @@ function newestByRubric(
 		(each) =>
 			each.a === version.key &&
 			each.numbers &&
-			each.kind !== "same" &&
+			each.kind !== "selfCheck" &&
 			!each.fromStart,
 	);
 	const rubrics = [...new Set(met.map((each) => each.rubric))];

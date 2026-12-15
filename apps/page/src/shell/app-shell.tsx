@@ -10,9 +10,9 @@ import {
 	usePageAttention,
 } from "../attention";
 import {
+	CalibrationPage,
 	type ExperimentsPick,
 	ExperimentsScreen,
-	JudgePage,
 	useExperimentList,
 } from "../experiment";
 import { labScreenAddressOf } from "../lab";
@@ -181,10 +181,10 @@ export function AppShell() {
 		setTool("state");
 	};
 	// nothing else is drawn while a human judges: the rail, the list and Activity name versions and say how they did
-	if (labPlace?.comparison?.judging) {
+	if (labPlace?.comparison?.calibrating) {
 		const { n } = labPlace.comparison;
 		return (
-			<JudgePage
+			<CalibrationPage
 				key={n}
 				n={n}
 				liveSeq={liveSeq}

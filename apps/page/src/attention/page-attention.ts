@@ -38,7 +38,7 @@ export interface LabPlace {
 	comparison?: {
 		n: number;
 		pair?: number;
-		judging?: true;
+		calibrating?: true;
 		/** A reply, `v:<variant>/t:<n>`: the pair that read it is opened first. */
 		reads?: string;
 	};

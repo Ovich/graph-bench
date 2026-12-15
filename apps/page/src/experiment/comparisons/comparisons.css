@@ -652,30 +652,30 @@
 	display: grid;
 }
 /* ── a human judges: calm in both themes ── */
-.judging span:focus,
+.calibration-page span:focus,
 .cp-pairs > main:focus {
 	outline: none;
 }
-.judging > header {
+.calibration-page > header {
 	background: var(--sel);
 }
-.judging > header > b {
+.calibration-page > header > b {
 	font: 600 16px / 22px var(--sans);
 }
-.judging progress {
+.calibration-page progress {
 	width: 220px;
 	height: 4px;
 	appearance: none;
 }
-.judging progress::-webkit-progress-bar {
+.calibration-page progress::-webkit-progress-bar {
 	border-radius: 2px;
 	background: var(--line2);
 }
-.judging progress::-webkit-progress-value {
+.calibration-page progress::-webkit-progress-value {
 	border-radius: 2px;
 	background: var(--acc);
 }
-.judging > footer {
+.calibration-page > footer {
 	flex: none;
 	display: flex;
 	justify-content: center;
@@ -683,25 +683,25 @@
 	padding: 14px 28px;
 	border-top: 1px solid var(--line2);
 }
-.cp-pairs.judging > footer > :is(button, input) {
+.cp-pairs.calibration-page > footer > :is(button, input) {
 	padding: 7px 18px;
 	border: 1px solid var(--line2);
 	border-radius: 7px;
 	font-weight: 600;
 }
-.cp-pairs.judging > footer > .plain {
+.cp-pairs.calibration-page > footer > .plain {
 	border-color: transparent;
 	font-weight: 400;
 }
-.cp-pairs.judging > footer > input {
+.cp-pairs.calibration-page > footer > input {
 	width: 280px;
 	font-weight: 400;
 }
-.cp-pairs.judging > footer > [aria-pressed="true"] {
+.cp-pairs.calibration-page > footer > [aria-pressed="true"] {
 	border-color: var(--acc);
 	background: var(--sel);
 }
-.judging kbd {
+.calibration-page kbd {
 	margin-right: 8px;
 	padding: 1px 5px;
 	border: 1px solid var(--line2);
@@ -715,10 +715,10 @@
 	border-top: 1px solid var(--line);
 	color: var(--mute);
 }
-.cp-verdict.by-human {
+.cp-verdict.calibrating {
 	white-space: normal;
 }
-.cp-pairs.judging > header > .cp-end {
+.cp-pairs.calibration-page > header > .cp-end {
 	border-color: transparent;
 	background: var(--ink);
 	color: var(--bg2);
@@ -1431,4 +1431,43 @@
 .cp-met .c-did {
 	display: inline;
 	width: auto;
+}
+/* a comparison a human calibrates on: one card, the way on first */
+.cp-card {
+	padding: 14px 16px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+}
+.cp-card h4 {
+	margin: 0 0 6px;
+	font: 600 15px / 22px var(--sans);
+}
+.cp-card p {
+	margin: 0 0 12px;
+	color: var(--mute);
+}
+.cp-card-acts {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.cp-pane .cp-primary {
+	padding: 4px 16px;
+	border-radius: 6px;
+	background: var(--acc);
+	color: var(--bg2);
+	font-weight: 600;
+	line-height: 22px;
+}
+.cp-pane .cp-quiet {
+	color: var(--acc);
+}
+.cp-pane .cp-drop,
+.cp-pane .cp-drop button {
+	color: var(--err);
+}
+.cp-pane .cp-drop button {
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }

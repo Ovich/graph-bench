@@ -18,7 +18,11 @@ export function TipRow(props: {
 	component: string;
 	tip: ReactNode;
 	/** Told while it is pointed at, for what lights up elsewhere. */
-	pointing?: { onMouseEnter: () => void; onMouseLeave: () => void };
+	pointing?: {
+		onMouseEnter: () => void;
+		onMouseLeave: () => void;
+		onFocus?: () => void;
+	};
 	onOpen: () => void;
 	children: ReactNode;
 }) {
@@ -79,7 +83,9 @@ export function TipRow(props: {
 				leave();
 			}}
 			onFocus={(event) => {
-				if (event.target.matches(":focus-visible")) open();
+				if (!event.target.matches(":focus-visible")) return;
+				open();
+				pointing?.onFocus?.();
 			}}
 			onBlur={leave}
 			onClickCapture={leave}

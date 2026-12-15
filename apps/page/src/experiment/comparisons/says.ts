@@ -11,7 +11,7 @@ export const SAYS = {
 		"This many samples cannot tell the two apart. It does not say that they are equal: a small real gain may be missed.",
 	look: "One judge, one sample a case: a direction, no verdict. Enough to continue with a version or to drop it.",
 	delta:
-		"Grade points, of 10: this version's mean less the other's. Grey: it may as well be nothing, for the samples differ more than that from case to case.",
+		"The difference in grade points, of 10: this version's mean less the other's. Grey: it may as well be nothing, for the samples differ more than that from case to case.",
 	pairs:
 		"Pairs the judges gave to this version, to the other, to neither. A pair is one sample of each to the same case, each used once.",
 	winRate:
@@ -28,8 +28,8 @@ export const SAYS = {
 		"The API gave no output. They are left out; many on one side would make the two unfair to compare.",
 	judges:
 		"Agents started only to read these pairs. They never learn which version wrote a sample, and none of them wrote a version.",
-	itself:
-		"How often a judge, asked again with the two samples the other way round, picks the same. The further below 100, the more a pick is left to chance.",
+	selfCheck:
+		"Self-check: how often a judge, asked again with the two samples the other way round, picks the same. The further below 100, the more a pick is left to chance.",
 	chose:
 		"This version was kept because of these same samples, so they may flatter it a little.",
 	reused: "A saved sample, read again here; no new call.",

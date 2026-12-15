@@ -157,6 +157,28 @@ test("the baseline opens on why it is the one, how it came there and what was tr
 	await expect(context.getByRole("button", { name: "copy" })).toBeVisible();
 });
 
+test("a comparison judged outside the bench is a row like any, said imported, its judge on hover and in the panel", async ({
+	page,
+}) => {
+	await page.route(/\/api\/experiments\/[^/]+\/comparisons$/, async (route) => {
+		const held = await (await route.fetch()).json();
+		const nine = held.comparisons.find((each: { n: number }) => each.n === 9);
+		Object.assign(nine, {
+			kind: "imported",
+			imported: { judge: "sonnet-judge-v5", blind: true },
+		});
+		await route.fulfill({ json: held });
+	});
+	await openAt(page, "exp:2");
+	const judges = rowOf(page, 9).locator(".c-judges");
+	await expect(judges).toHaveText("imported");
+	await expect(judges).toHaveAttribute("title", /sonnet-judge-v5/);
+	await rowOf(page, 9).click();
+	await expect(page.getByTestId("imported")).toHaveText(
+		"imported · judged outside the bench · sonnet-judge-v5",
+	);
+});
+
 test("an address opens what it names, with its row in view", async ({
 	page,
 }) => {
@@ -186,7 +208,7 @@ test("an opened comparison says what was changed between its two, and what its g
 		/^diff.*\+ What is closed said first\./,
 	);
 	await expect(opened.getByTestId("verdict")).toContainText(
-		/improved.*Δ \+\d\.\d.*24 W · 0 L · 0 T/,
+		/improved\s*\+\d\.\d.*vs.*of 10.*24 W · 0 L · 0 T/,
 	);
 	// by criterion, and pressed, what each asks
 	const table = opened.getByTestId("by-criterion");
@@ -285,16 +307,16 @@ test("with nothing compared yet, the versions and that nobody has judged them", 
 	await expect(page.getByTestId("steps-graph")).toHaveCount(0);
 });
 
-test("a human judges blind: nothing names a side, what it found is nowhere until they finish, and giving up drops their picks", async ({
+test("a human calibrates, blind: nothing names a side, what it found is nowhere until they finish, and giving up drops their picks", async ({
 	page,
 }) => {
 	await openAt(page, "compare:9");
 	const opened = page.getByTestId("opened-comparison");
 	await expect(opened.getByTestId("compared-pair").first()).toBeVisible();
 	const seen = await opened.locator(".cp-two section > div").allInnerTexts();
-	const judge = page.getByTestId("judge-page");
-	const left = page.getByTestId("judge-left");
-	await opened.getByRole("button", { name: "judge blind" }).click();
+	const judge = page.getByTestId("calibration-page");
+	const left = page.getByTestId("calibration-left");
+	await opened.getByRole("button", { name: "calibrate" }).click();
 	await expect(left).toHaveText(/8\sleft/);
 	// the page alone, and no word of the two versions, of a result or of an address
 	await expect(page.getByTestId("app-shell")).toHaveCount(0);
@@ -302,14 +324,14 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	expect(said).not.toMatch(
 		/compare:|against|better|worse|improved|regressed|inconclusive|win rate|baseline|of 10/,
 	);
-	expect(await addressOf(page)).toBe("judge:9");
+	expect(await addressOf(page)).toBe("calibrate:9");
 
 	// begun, it is hidden before any pick; what was written waits, also through a reload
 	await judge.getByLabel("why").fill("the hours are ri");
 	await page.keyboard.press("Escape");
 	await page.keyboard.press("Escape");
 	await judge.getByRole("button", { name: "go on later" }).click();
-	await expect(rowOf(page, 9)).toContainText("you: 8 left");
+	await expect(rowOf(page, 9)).toContainText("calibrating · 8 left");
 	await expect(rowOf(page, 9)).not.toContainText("improved");
 	await expect(page.getByTestId("compared-pair")).toHaveCount(0);
 	await expect(page.getByTestId("experiment-state")).toHaveAttribute(
@@ -321,7 +343,7 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 		/^Experiments: human needed: exp:\d+, your judging is not finished$/,
 	);
 	await page.reload();
-	await page.getByRole("button", { name: "go on judging" }).click();
+	await page.getByRole("button", { name: "go on calibrating" }).click();
 
 	// Escape leaves the reason and keeps it; another pair and back, it is there
 	const why = judge.getByLabel("why");
@@ -352,12 +374,12 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await expect(left).toHaveText(/6\sleft/);
 
 	// a bench that is silent keeps nothing, and that is said
-	await page.route("**/picks", (route) => route.abort());
+	await page.route("**/calibration", (route) => route.abort());
 	await page.keyboard.press("b");
 	await expect(judge.getByRole("status")).toContainText(
 		"not kept: the bench does not answer",
 	);
-	await page.unroute("**/picks");
+	await page.unroute("**/calibration");
 
 	// another tab picks the next pair: this one says so, and shows that pick
 	await page.keyboard.press("ArrowRight");
@@ -367,10 +389,10 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	const slowly = await page.context().newCDPSession(second);
 	await slowly.send("Emulation.setCPUThrottlingRate", { rate: 20 });
 	await second.goto(page.url());
-	await expect(second.getByTestId("judge-left")).toHaveText(/6\sleft/);
+	await expect(second.getByTestId("calibration-left")).toHaveText(/6\sleft/);
 	await second.keyboard.press("b");
 	await slowly.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-	await expect(second.getByTestId("judge-left")).toHaveText(/5\sleft/);
+	await expect(second.getByTestId("calibration-left")).toHaveText(/5\sleft/);
 	await expect(left).toHaveText(/5\sleft/);
 	await expect(judge.getByRole("status")).toContainText("in another tab");
 	await expect(judge.getByRole("button", { name: "b B" })).toHaveAttribute(
@@ -382,8 +404,10 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	// stopped: how it ended stands nowhere
 	await page.keyboard.press("Escape");
 	await judge.getByRole("button", { name: "go on later" }).click();
-	await expect(page.getByTestId("still-judging")).toContainText(/5\sleft/);
-	await expect(rowOf(page, 9)).toContainText("you: 5 left");
+	await expect(page.getByTestId("still-calibrating")).toContainText(
+		"Calibrating · 5 of 8 left",
+	);
+	await expect(rowOf(page, 9)).toContainText("calibrating · 5 left");
 	await expect(rowOf(page, 9)).not.toContainText("improved");
 	await expect(page.locator('[data-mark="9"] span')).toHaveCount(0);
 	const answer = await page.evaluate(async () => [
@@ -394,9 +418,17 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	expect(answer[1]).not.toContain("what is shut no longer ruins an afternoon");
 
 	// given up: all of it again, and no pick counted
+	// asked in place, never in a dialog
 	await page.getByRole("button", { name: "give up, drop my picks" }).click();
+	await expect(page.getByTestId("still-calibrating")).toContainText(
+		"drop 3 picks?",
+	);
+	await page
+		.getByTestId("still-calibrating")
+		.getByRole("button", { name: "yes" })
+		.click();
 	await expect(rowOf(page, 9)).toContainText("improved");
-	await opened.getByRole("button", { name: "judge blind" }).click();
+	await opened.getByRole("button", { name: "calibrate" }).click();
 	await expect(left).toHaveText(/8\sleft/);
 	const asked: string[] = [];
 	for (let at = 7; at >= 0; at--) {
@@ -405,7 +437,7 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 		);
 		await page.keyboard.press("b");
 		await expect(left).toHaveText(
-			at ? new RegExp(`${at}\\sleft`) : "all judged: finish to see the result",
+			at ? new RegExp(`${at}\\sleft`) : "calibrated: finish to see the result",
 		);
 	}
 	// a pair they had opened is not asked
@@ -418,20 +450,22 @@ test("a human judges blind: nothing names a side, what it found is nowhere until
 	await page.keyboard.press("Enter");
 	await expect(rowOf(page, 9)).toContainText("3 + human");
 	// beside the judges, never in their share
-	await expect(opened.getByTestId("human-found")).toContainText(
-		"human, on 8 of them",
+	await expect(opened.getByTestId("calibration-found")).toContainText(
+		"human calibration: 8 pairs",
 	);
 	// every pair was lost or won by the judges, and "b" was their answer to each: they differ on some
-	await opened.getByRole("button", { name: /human differs/ }).click();
+	await opened.getByRole("button", { name: /calibration differs/ }).click();
 	// the judges' pick and theirs beside each other, in sight
-	await expect(opened.getByTestId("human-pick").first()).toContainText("you: ");
+	await expect(opened.getByTestId("calibration-pick").first()).toContainText(
+		"your calibration: ",
+	);
 	await expect(opened.getByTestId("verdict")).toContainText(/\d+ W/);
-	await expect(opened.getByRole("button", { name: "judge blind" })).toHaveCount(
+	await expect(opened.getByRole("button", { name: "calibrate" })).toHaveCount(
 		0,
 	);
 });
 
-test("a rubric changed by the human, then a change the agent proposes: old beside new, whose it was, and why", async ({
+test("a rubric changed by the calibration, then a change the agent proposes: old beside new, whose it was, and why", async ({
 	page,
 }) => {
 	const rubricOf = (name: string, asks: string) => {
@@ -722,7 +756,7 @@ test("the menu folds to its icons by a press or its key, and stays so after a re
 	await page.reload();
 	await expect(page.getByTestId("baseline")).toBeVisible();
 	expect(await width()).toBe(48);
-	// what must not be missed is still there: recording, what waits for the human, the theme
+	// what must not be missed is still there: recording, what waits for the calibration, the theme
 	await expect(page.getByTestId("experiments-entry")).toHaveAttribute(
 		"title",
 		/human needed/,

@@ -1,5 +1,5 @@
 // Where the experiment stands, in one strip: the version to beat and what new answers said of it, and what waits for the
-// human, each in two lines and as high with the side open as without.
+// calibration, each in two lines and as high with the side open as without.
 import type {
 	ExperimentComparisons,
 	KeepConfirmation,
@@ -29,7 +29,7 @@ export function Standing(props: {
 	held: ExperimentComparisons;
 	onVersion: (key: VersionKey) => void;
 	onComparison: (n: number) => void;
-	onJudge: (n: number) => void;
+	onCalibrate: (n: number) => void;
 }) {
 	const { held } = props;
 	const openRubric = useOpenRubric();
@@ -156,7 +156,7 @@ function Waiting(props: {
 	others: number;
 	onVersion: (key: VersionKey) => void;
 	onComparison: (n: number) => void;
-	onJudge: (n: number) => void;
+	onCalibrate: (n: number) => void;
 }) {
 	const { held, waiting, others } = props;
 	const compared = held.comparisons.find(
@@ -197,13 +197,13 @@ function Waiting(props: {
 				)}
 				<span className="quiet">say yes or no to your agent in the chat</span>
 			</p>
-			{compared && !compared.human && (
+			{compared && !compared.calibration && (
 				<button
 					type="button"
 					className="cp-first-act"
-					onClick={() => props.onJudge(compared.n)}
+					onClick={() => props.onCalibrate(compared.n)}
 				>
-					judge blind
+					calibrate
 				</button>
 			)}
 		</>

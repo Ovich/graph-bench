@@ -14,15 +14,15 @@ import {
 import { percentOf } from "../../lib/amount-words";
 import { Pulse } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
-import { isBeingJudgedByHuman, judgingWords } from "./blind-judging";
+import { calibrationWords, isCalibrating } from "./calibration";
 import { BEING_JUDGED } from "./comparisons-reading";
 
 export function VerdictWord(props: { comparison: Comparison }) {
 	const { kind, numbers } = props.comparison;
-	if (isBeingJudgedByHuman(props.comparison))
+	if (isCalibrating(props.comparison))
 		return (
-			<span className="cp-verdict running by-human">
-				{judgingWords(props.comparison)}
+			<span className="cp-verdict running calibrating">
+				{calibrationWords(props.comparison)}
 			</span>
 		);
 	if (!numbers)
@@ -31,8 +31,8 @@ export function VerdictWord(props: { comparison: Comparison }) {
 				<Pulse beat={1} /> {BEING_JUDGED}
 			</span>
 		);
-	if (kind === "same")
-		return <span className="cp-verdict look">self-agreement</span>;
+	if (kind === "selfCheck")
+		return <span className="cp-verdict look">self-check</span>;
 	return (
 		<span
 			className={`cp-verdict ${kind === "look" ? "look" : numbers.verdict.replace(" ", "-")}`}

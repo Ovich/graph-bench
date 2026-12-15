@@ -1,44 +1,44 @@
 // A human judges a comparison, blind: a place of its own, the only thing drawn while they are in it. Nothing here names a
 // side or says how it ended: no version, length, grade, hour, address or result. Each pick is kept by the bench as it is made.
 import type {
-	BlindAct,
-	BlindJudging,
 	BlindPair,
 	BlindReply,
+	CalibrationAct,
+	CalibrationPairs,
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTextField } from "../../lib/text-field";
 import {
-	endJudging,
+	endCalibration,
 	keepWhys,
-	readJudging,
+	readCalibration,
 	sendPick,
-	startJudging,
+	startCalibration,
 	whysOf,
-} from "./blind-judging";
+} from "./calibration";
 import { CaseAsked } from "./case-asked";
 
-type Better = Extract<BlindAct, { act: "pick" }>["better"];
+type Better = Extract<CalibrationAct, { act: "pick" }>["better"];
 const CHOICES: [key: string, better: Better, words: string][] = [
 	["a", "1", "A"],
 	["0", "tie", "no real difference"],
 	["b", "2", "B"],
 ];
 
-interface JudgePageProps {
+interface CalibrationPageProps {
 	n: number;
 	/** The bench has something new: another tab may have picked. */
 	liveSeq: number;
 	onLeft: () => void;
 }
 
-export function JudgePage(props: JudgePageProps) {
+export function CalibrationPage(props: CalibrationPageProps) {
 	const { n } = props;
-	const [judging, setJudging] = useState<BlindJudging>();
+	const [judging, setJudging] = useState<CalibrationPairs>();
 	const [problem, setProblem] = useState<string>();
 	useEffect(() => {
 		let isLeft = false;
-		startJudging(n).then((answer) => {
+		startCalibration(n).then((answer) => {
 			if (isLeft) return;
 			if ("problem" in answer) setProblem(answer.problem);
 			else setJudging(answer.value);
@@ -50,13 +50,13 @@ export function JudgePage(props: JudgePageProps) {
 	if (judging?.pairs.length)
 		return <Judging {...props} pairs={judging.pairs} unseen={judging.unseen} />;
 	return (
-		<div className="cp-pairs judging" data-testid="judge-page">
+		<div className="cp-pairs calibration-page" data-testid="calibration-page">
 			<main>
 				<p>
 					{problem
 						? `It cannot be judged now: ${problem}`
 						: judging
-							? "You have opened a pair of every case already: none is left to judge blind."
+							? "You have opened a pair of every case already: none is left to calibrate on."
 							: "reading the pairs…"}
 				</p>
 				{(problem || judging) && (
@@ -70,7 +70,7 @@ export function JudgePage(props: JudgePageProps) {
 }
 
 function Judging(
-	props: JudgePageProps & Pick<BlindJudging, "pairs" | "unseen">,
+	props: CalibrationPageProps & Pick<CalibrationPairs, "pairs" | "unseen">,
 ) {
 	const { n, liveSeq } = props;
 	const [pairs, setPairs] = useState(props.pairs);
@@ -106,7 +106,7 @@ function Judging(
 
 	const turn = (to: number) => pairs[to] && setPlace(to);
 	/** What the bench has now, where another tab picked too. */
-	const take = (newest: BlindJudging) => {
+	const take = (newest: CalibrationPairs) => {
 		const now = newest.pairs.find((each) => each.id === pair.id);
 		if (now?.better && now.better !== pair.better) setElsewhere(pair.id);
 		setPairs(newest.pairs);
@@ -116,7 +116,7 @@ function Judging(
 	readAgain.current = async () => {
 		if (elsewhere === "ended") return;
 		const began = acts.current;
-		const newest = await readJudging(n).catch(() => "silent" as const);
+		const newest = await readCalibration(n).catch(() => "silent" as const);
 		if (newest === "silent" || began !== acts.current) return;
 		if (newest) take(newest);
 		else setElsewhere("ended");
@@ -167,7 +167,7 @@ function Judging(
 			keep(pair.better, pair, why);
 	};
 	const leave = async (how?: "finish" | "giveUp") => {
-		const answer = how && (await endJudging(n, how));
+		const answer = how && (await endCalibration(n, how));
 		if (answer && "problem" in answer) return setProblem(answer.problem);
 		props.onLeft();
 	};
@@ -199,7 +199,7 @@ function Judging(
 	const left = pairs.length - picked;
 	if (elsewhere === "ended")
 		return (
-			<div className="cp-pairs judging" data-testid="judge-page">
+			<div className="cp-pairs calibration-page" data-testid="calibration-page">
 				<main>
 					<p>You finished it, or gave it up, in another tab.</p>
 					<button type="button" onClick={props.onLeft}>
@@ -210,15 +210,15 @@ function Judging(
 		);
 	return (
 		<div
-			className="cp-pairs judging"
-			data-testid="judge-page"
-			data-component="judge-page"
+			className="cp-pairs calibration-page"
+			data-testid="calibration-page"
+			data-component="calibration-page"
 		>
 			<header>
 				<b>You are judging</b>
 				<progress value={picked} max={pairs.length} />
-				<span data-testid="judge-left" ref={said} tabIndex={-1}>
-					{left ? `${left}\u00a0left` : "all judged: finish to see the result"}
+				<span data-testid="calibration-left" ref={said} tabIndex={-1}>
+					{left ? `${left}\u00a0left` : "calibrated: finish to see the result"}
 				</span>
 				{props.unseen !== undefined && !isStopping && (
 					<span>

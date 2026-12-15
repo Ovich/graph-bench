@@ -80,17 +80,17 @@ export function PairJudgment(props: {
 			lines={
 				<>
 					<span className="cp-line">
-						{pair.human ? (
+						{pair.calibration ? (
 							<span>the judge: {pickOf(pair.result)}</span>
 						) : (
 							undecided && <b>{pickOf(pair.result)}</b>
 						)}
 						{pair.why && <q>{pair.why}</q>}
 					</span>
-					{pair.human && (
-						<span className="cp-line" data-testid="human-pick">
-							<span>you: {pickOf(pair.human.result)}</span>
-							{pair.human.why && <q>{pair.human.why}</q>}
+					{pair.calibration && (
+						<span className="cp-line" data-testid="calibration-pick">
+							<span>your calibration: {pickOf(pair.calibration.result)}</span>
+							{pair.calibration.why && <q>{pair.calibration.why}</q>}
 						</span>
 					)}
 				</>

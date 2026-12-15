@@ -9,7 +9,7 @@ import {
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Explained, Tip, type TipPlace, useTip } from "../../lib/explained";
-import { isBeingJudgedByHuman } from "./blind-judging";
+import { isCalibrating } from "./calibration";
 import { VerdictWord } from "./comparison-words";
 import { nameOf, ORIGINAL } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
@@ -31,14 +31,16 @@ const WIDE = 300;
 /** The row and its mark show each other: which comparison is pointed at, and how to point. */
 export interface Pointing {
 	at?: number;
-	to: (n: number | undefined) => void;
+	/** From the keys: the chart follows at once, not after the pointer rests. */
+	now?: boolean;
+	to: (n: number | undefined, now?: boolean) => void;
 }
 
 /** What a thing carries to be shown elsewhere while it is pointed at. */
 export const pointed = (pointing: Pointing, n: number) => ({
 	onMouseEnter: () => pointing.to(n),
 	onMouseLeave: () => pointing.to(undefined),
-	onFocus: () => pointing.to(n),
+	onFocus: () => pointing.to(n, true),
 	onBlur: () => pointing.to(undefined),
 });
 
@@ -56,8 +58,8 @@ export function StepsGraph(props: GraphProps) {
 	const marked = held.comparisons
 		.filter(
 			(each) =>
-				each.kind !== "same" &&
-				(each.numbers?.grades || isBeingJudgedByHuman(each)),
+				each.kind !== "selfCheck" &&
+				(each.numbers?.grades || isCalibrating(each)),
 		)
 		.reverse();
 	const plots = held.rubrics
@@ -66,7 +68,7 @@ export function StepsGraph(props: GraphProps) {
 			marks: marked.filter((each) => each.rubric === rubric.n),
 		}))
 		.filter((plot) => plot.marks.length > 0);
-	const { frame, more } = useNewestEnd(marked.length, props.opened);
+	const { frame, more } = useNewestEnd(marked.length, props.opened, pointing);
 	// in a window too low for six rows under it the chart is its title line, until pressed
 	const [unfolded, setUnfolded] = useState(false);
 	const inForce = held.rubrics.at(-1);
@@ -145,7 +147,11 @@ export function StepsGraph(props: GraphProps) {
 }
 
 /** Opened at its newest end and kept there while the human is at it; anywhere else it stays where they left it. */
-function useNewestEnd(count: number, opened: number | undefined) {
+function useNewestEnd(
+	count: number,
+	opened: number | undefined,
+	pointing: Pointing,
+) {
 	const frame = useRef<HTMLElement>(null);
 	const atEnd = useRef(true);
 	const [more, setMore] = useState("");
@@ -190,16 +196,32 @@ function useNewestEnd(count: number, opened: number | undefined) {
 		if (frame.current && atEnd.current)
 			frame.current.scrollLeft = frame.current.scrollWidth;
 	}, [count]);
-	useEffect(() => {
+	/** A mark out of sight to the middle, smoothly; one in sight stays where it is. */
+	const bringIn = (n: number | undefined) => {
 		const box = frame.current;
 		const mark = box
-			?.querySelector(`[data-mark="${opened}"]`)
+			?.querySelector(`[data-mark="${n}"]`)
 			?.getBoundingClientRect();
 		if (!box || !mark) return;
 		const { left, right } = box.getBoundingClientRect();
 		if (mark.left < left + ROOM || mark.right > right - ROOM)
-			box.scrollLeft += (mark.left + mark.right) / 2 - (left + right) / 2;
-	}, [opened]);
+			box.scrollBy({
+				left: (mark.left + mark.right) / 2 - (left + right) / 2,
+				behavior: "smooth",
+			});
+	};
+	// biome-ignore lint/correctness/useExhaustiveDependencies: what is opened, once.
+	useEffect(() => bringIn(opened), [opened]);
+	// the row the list is at: from the keys at once, under the pointer once it rests there
+	// biome-ignore lint/correctness/useExhaustiveDependencies: where the list is, each time it moves.
+	useEffect(() => {
+		if (pointing.at === undefined) return;
+		const later = setTimeout(
+			() => bringIn(pointing.at),
+			pointing.now ? 0 : 300,
+		);
+		return () => clearTimeout(later);
+	}, [pointing.at]);
 	return { frame, more };
 }
 
@@ -278,7 +300,7 @@ function Mark(props: {
 					.filter(Boolean)
 					.join(" ")}
 				style={{ left: props.left }}
-				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${step ? signedGrade(step.value) : "you are judging"}`}
+				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${step ? signedGrade(step.value) : "calibrating"}`}
 				onMouseEnter={open}
 				onMouseLeave={leave}
 				onFocus={open}
@@ -308,9 +330,8 @@ function Mark(props: {
 					</p>
 					{step && (
 						<p>
-							<VerdictWord comparison={comparison} />, Δ{" "}
-							{signedGrade(step.value)}, between {signedGrade(step.low)} and{" "}
-							{signedGrade(step.high)}
+							<VerdictWord comparison={comparison} />, {signedGrade(step.value)}
+							, between {signedGrade(step.low)} and {signedGrade(step.high)}
 						</p>
 					)}
 					{fromStart && <p className="f">{SAYS.start}</p>}

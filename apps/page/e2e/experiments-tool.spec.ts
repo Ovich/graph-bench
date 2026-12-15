@@ -156,12 +156,17 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 		await expect(page.getByTestId("baseline")).toContainText(
 			"a shorter report",
 		);
-		const decided = page.getByTestId("comparison-row");
-		await expect(decided).toHaveCount(1);
-		await expect(decided.getByTestId("decision")).toHaveText("kept human");
-		await decided.hover();
-		await expect(page.getByRole("tooltip")).toContainText("yes, keep it");
+		// no comparison: the decision is said once, and read in its version
+		await page.getByRole("button", { name: "Comparisons 0" }).click();
+		await expect(page.getByTestId("comparison-row")).toHaveCount(0);
+		await expect(page.getByTestId("earlier-decisions")).toContainText(
+			"1 earlier decision without comparison",
+		);
 		await page.getByRole("button", { name: "Versions 1" }).click();
+		// kept, it is the baseline: its row says so
+		await expect(
+			page.getByTestId("version-row").first().locator(".c-did"),
+		).toHaveText("baseline");
 		const rows = page.getByTestId("version-row");
 		await expect(rows).toHaveCount(2);
 		await expect(rows.first()).toContainText("v1");

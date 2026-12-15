@@ -482,6 +482,27 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("tool-tab-state").click();
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
+	// the seeded experiment has decisions and no comparison: one being judged stands in for a row to open
+	await page.route(/\/api\/experiments\/[^/]+\/comparisons$/, async (route) => {
+		const held = await (await route.fetch()).json();
+		const version = held.versions.find(
+			(each: { key: string }) => each.key !== "original",
+		);
+		if (held.comparisons.length === 0 && version)
+			held.comparisons.push({
+				n: 1,
+				at: version.at,
+				a: version.key,
+				b: "original",
+				kind: "full",
+				rubric: 1,
+				judges: { count: 0, of: 3 },
+				failed: { a: 0, b: 0 },
+				casesShared: version.cases,
+				messagesLeftOut: 0,
+			});
+		await route.fulfill({ json: held });
+	});
 	await page.getByTestId("experiments-entry").click();
 	await expect(page.getByTestId("baseline")).toBeVisible();
 	await seen(page, "experiments");

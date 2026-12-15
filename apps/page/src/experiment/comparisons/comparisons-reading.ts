@@ -58,25 +58,36 @@ export interface ComparisonRow {
 	decision?: VersionDecision;
 }
 
-/** Newest first. */
+/** A decision filed with no comparison, on a version an imported comparison judged: it stands on that one's row. */
+const importedFor = (held: ExperimentComparisons, decision: VersionDecision) =>
+	held.comparisons.find(
+		(each) => each.kind === "imported" && each.a === decision.version,
+	);
+
+/** Newest first; a decision stands on the comparison it was filed on, an old one on the imported one of its version. */
 export const rowsOf = (held: ExperimentComparisons): ComparisonRow[] =>
-	[
-		...held.comparisons.map((comparison) => ({
+	held.comparisons
+		.map((comparison) => ({
 			key: `compare:${comparison.n}`,
 			at: comparison.at,
 			comparison,
 			decision: held.decisions.findLast(
-				(decision) => decision.comparison === comparison.n,
+				(decision) =>
+					decision.comparison === comparison.n ||
+					(decision.comparison === undefined &&
+						importedFor(held, decision) === comparison),
 			),
-		})),
-		...held.decisions
-			.filter((decision) => decision.comparison === undefined)
-			.map((decision) => ({
-				key: `decision:${decision.version}:${decision.at}`,
-				at: decision.at,
-				decision,
-			})),
-	].sort((a, b) => (a.at < b.at ? 1 : -1));
+		}))
+		.sort((a, b) => (a.at < b.at ? 1 : -1));
+
+/** Decisions of before comparisons that no imported comparison stands for, each version's last. */
+export const earlierDecisionsOf = (held: ExperimentComparisons) =>
+	held.decisions.filter(
+		(decision) =>
+			decision.comparison === undefined &&
+			!importedFor(held, decision) &&
+			decisionOf(held, decision.version) === decision,
+	);
 
 export const decisionOf = (
 	held: ExperimentComparisons,
@@ -95,7 +106,7 @@ export const inOrderMade = (
 	);
 };
 
-/** What waits for the human, newest first: a later decision on the same version takes its place. */
+/** What waits for the calibration, newest first: a later decision on the same version takes its place. */
 export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 	held.decisions
 		.filter(
@@ -105,23 +116,43 @@ export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 		.reverse();
 
 /** Who judged it: never the agent that wrote the version. */
-export const judgesOf = ({ judges, human }: Comparison): string =>
-	`${countOf(judges.of, "judge")}, blind${human?.found ? ", and human" : ""}`;
+export const judgesOf = ({
+	judges,
+	calibration,
+	imported,
+}: Comparison): string =>
+	imported
+		? importedWords(imported)
+		: `${countOf(judges.of, "judge")}, blind${calibration?.found ? ", and human" : ""}`;
+/** `imported · judged outside the bench · sonnet-judge-v5`. */
+export const importedWords = ({
+	judge,
+	blind,
+}: NonNullable<Comparison["imported"]>): string =>
+	`imported · judged outside the bench · ${judge}${blind ? "" : ", not blind"}`;
 
 /** The same on a line: `3 judges`, `3 + human`. */
-export const judgesWordOf = ({ judges, human }: Comparison): string =>
-	human?.found ? `${judges.of} + human` : countOf(judges.of, "judge");
+export const judgesWordOf = ({
+	judges,
+	calibration,
+	imported,
+}: Comparison): string =>
+	imported
+		? "imported"
+		: calibration?.found
+			? `${judges.of} + human`
+			: countOf(judges.of, "judge");
 
 export const BEING_JUDGED = "being judged";
 const QUIET_AFTER_MS = 10 * 60_000;
 
 /** How far its judges are; since when, once ten minutes brought no new pick: worked out as it is drawn, by no clock. */
 export function progressOf(
-	{ at, judges, human, lastPickAt = at }: Comparison,
+	{ at, judges, calibration, lastPickAt = at }: Comparison,
 	now = Date.now(),
 ): string {
 	// its human judge is told apart, by how many they have left
-	if (human) return "";
+	if (calibration) return "";
 	const words =
 		judges.of > 1 ? [`${judges.count} of ${judges.of} judges done`] : [];
 	if (now - Date.parse(lastPickAt) > QUIET_AFTER_MS)
@@ -134,12 +165,12 @@ function readIn(
 	held: ExperimentComparisons,
 	key: VersionKey,
 ): Comparison | undefined {
-	const weightOf = ({ judges, human }: Comparison) =>
-		judges.of + (human?.found ? 100 : 0);
+	const weightOf = ({ judges, calibration }: Comparison) =>
+		judges.of + (calibration?.found ? 100 : 0);
 	return held.comparisons
 		.filter(
 			({ a, b, kind, numbers }) =>
-				numbers && kind !== "same" && (a === key || b === key),
+				numbers && kind !== "selfCheck" && (a === key || b === key),
 		)
 		.toSorted((one, other) => weightOf(other) - weightOf(one))[0];
 }
@@ -240,11 +271,11 @@ export const useComparisonDetail = ({
 	n,
 	numbers,
 	judges,
-	human,
+	calibration,
 }: Comparison) =>
 	useVersionedRead<ComparisonDetail>(
 		comparisonPathOf(n),
-		numbers ? `finished ${human?.found?.at ?? ""}` : `${judges.count}`,
+		numbers ? `finished ${calibration?.found?.at ?? ""}` : `${judges.count}`,
 	);
 
 export const comparisonPathOf = (n: number): string => `/api/comparisons/${n}`;

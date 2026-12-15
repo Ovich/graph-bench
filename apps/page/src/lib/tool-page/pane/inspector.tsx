@@ -10,17 +10,19 @@ export function InspectorHead(props: {
 	onClose: () => void;
 }) {
 	const { what, at, of, go } = props.steps;
-	const step = (name: string, by: 1 | -1, sign: string, keys: string) => (
-		<button
-			type="button"
-			aria-label={[name, what].filter(Boolean).join(" ")}
-			title={`${[name, what].filter(Boolean).join(" ")} (${keys})`}
-			disabled={at + by < 0 || at + by >= of}
-			onClick={() => go(by)}
-		>
-			{sign}
-		</button>
-	);
+	const step = (name: string, by: 1 | -1, sign: string, keys: string) =>
+		// nothing to step through: no arrows
+		what && of === 0 ? null : (
+			<button
+				type="button"
+				aria-label={[name, what].filter(Boolean).join(" ")}
+				title={`${[name, what].filter(Boolean).join(" ")} (${keys})`}
+				disabled={at + by < 0 || at + by >= of}
+				onClick={() => go(by)}
+			>
+				{sign}
+			</button>
+		);
 	return (
 		<div
 			className="insp-head"

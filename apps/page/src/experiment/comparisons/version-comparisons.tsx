@@ -14,7 +14,8 @@ import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Baseline } from "./baseline";
-import { isBeingJudgedByHuman } from "./blind-judging";
+import { isCalibrating } from "./calibration";
+import { CalibrationWarning } from "./calibration-warning";
 import { Decided } from "./comparison-words";
 import { RowTip, shortJudge } from "./comparisons-list";
 import {
@@ -23,7 +24,6 @@ import {
 	judgedSoFarOf,
 	versionOfRow,
 } from "./comparisons-reading";
-import { JudgingWarning } from "./judging-warning";
 import { Confirmed } from "./standing";
 import { numberOf } from "./version-name";
 
@@ -41,7 +41,7 @@ export function VersionComparisons(props: {
 	const isBaseline = version.key === held.reference.version;
 	return (
 		<div className="cp-version">
-			<JudgingWarning held={held} versions={[version.key]} />
+			<CalibrationWarning held={held} versions={[version.key]} />
 			{isBaseline ? (
 				<Baseline held={held} />
 			) : (
@@ -119,7 +119,7 @@ function Compared(props: {
 	const { held, of } = props;
 	const [all, setAll] = useState(false);
 	const met = held.comparisons.filter(
-		(each) => each.kind !== "same" && (each.a === of || each.b === of),
+		(each) => each.kind !== "selfCheck" && (each.a === of || each.b === of),
 	);
 	if (met.length === 0) return null;
 	return (
@@ -162,9 +162,7 @@ function StoodOf({
 }) {
 	const { kind, numbers, a } = comparison;
 	if (!numbers)
-		return (
-			<i>{isBeingJudgedByHuman(comparison) ? "you are judging" : "judging"}</i>
-		);
+		return <i>{isCalibrating(comparison) ? "calibrating" : "judging"}</i>;
 	if (kind === "look") return <i>pilot</i>;
 	if (numbers.verdict === "not certain" || !numbers.grades) return <i>n.s.</i>;
 	const isA = a !== of;
@@ -183,7 +181,7 @@ function BothSides(props: {
 	const { held, comparison } = props;
 	const { a, b, numbers } = comparison;
 	const value = numbers?.grades?.value;
-	if (value === undefined || comparison.kind === "same") return null;
+	if (value === undefined || comparison.kind === "selfCheck") return null;
 	const [one, other] = [numberOf(held, a), numberOf(held, b)];
 	return (
 		<p className="f">

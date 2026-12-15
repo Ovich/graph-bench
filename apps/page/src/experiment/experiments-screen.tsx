@@ -42,7 +42,7 @@ import {
 } from "./comparisons/rubric-line";
 import { SAYS } from "./comparisons/says";
 import { Standing } from "./comparisons/standing";
-import { StepsGraph } from "./comparisons/steps-graph";
+import { type Pointing, StepsGraph } from "./comparisons/steps-graph";
 import {
 	foldedSamplesOf,
 	VersionComparisons,
@@ -74,7 +74,7 @@ interface ExperimentPlace {
 	comparison?: {
 		n: number;
 		pair?: number;
-		judging?: true;
+		calibrating?: true;
 		reads?: string;
 	};
 }
@@ -369,8 +369,12 @@ function OpenedExperiment(
 	const comparisons = held ? rowsOf(held) : [];
 	const [chosenTab, setTab] = useState<Tab>();
 	const [first, setFirst] = useState<RepliesFirst>({ kind: "newest" });
-	const [pointedAt, setPointedAt] = useState<number>();
-	const pointing = { at: pointedAt, to: setPointedAt };
+	const [pointedAt, setPointedAt] = useState<{ n?: number; now?: boolean }>({});
+	const pointing: Pointing = {
+		at: pointedAt.n,
+		now: pointedAt.now,
+		to: (n, now) => setPointedAt({ n, now }),
+	};
 	// one that waits for the human is unfolded by itself, where rows stay in sight under it
 	const [unfolded, setUnfolded] = useState<Unfolded>(() => ({
 		proposed: window.innerHeight > 610,
@@ -424,7 +428,7 @@ function OpenedExperiment(
 		});
 	};
 	const openComparison = (n: number) => goTo({ comparison: { n } });
-	const judge = (n: number) => goTo({ comparison: { n, judging: true } });
+	const judge = (n: number) => goTo({ comparison: { n, calibrating: true } });
 	const open = (shown: Shown | undefined) => {
 		if (!shown) return goTo({});
 		if ("version" in shown) return openVersion(shown.version);
@@ -593,7 +597,7 @@ function OpenedExperiment(
 												checks={experiment.mandate.checks ?? []}
 												pair={place.comparison?.pair}
 												reads={place.comparison?.reads}
-												onJudge={() =>
+												onCalibrate={() =>
 													place.comparison && judge(place.comparison.n)
 												}
 											/>
@@ -610,7 +614,7 @@ function OpenedExperiment(
 													held={held}
 													onVersion={openKey}
 													onComparison={openComparison}
-													onJudge={judge}
+													onCalibrate={judge}
 												/>
 												<StepsGraph
 													held={held}
@@ -626,16 +630,7 @@ function OpenedExperiment(
 													disabled={words !== ""}
 													onClick={() => setTab("comparisons")}
 												>
-													{held.comparisons.length === 0 &&
-													comparisons.length > 0 ? (
-														<>
-															Decisions <b>{comparisons.length}</b>
-														</>
-													) : (
-														<>
-															Comparisons <b>{held.comparisons.length}</b>
-														</>
-													)}
+													Comparisons <b>{held.comparisons.length}</b>
 												</button>
 												<button
 													type="button"
@@ -688,6 +683,7 @@ function OpenedExperiment(
 												versions={versions}
 												opened={opened?.key}
 												pointing={pointing}
+												experiment={experiment.id}
 												onOpen={(row) => open(asCompared(row))}
 												unfolded={unfolded}
 												onUnfold={setUnfolded}
@@ -713,6 +709,7 @@ function OpenedExperiment(
 													"version" in each ? [each.version] : [],
 												)}
 												opened={opened?.key}
+												pointing={pointing}
 												isSearched={words !== ""}
 												onOpen={openVersion}
 											/>

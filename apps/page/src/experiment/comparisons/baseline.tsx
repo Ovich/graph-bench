@@ -59,7 +59,7 @@ export function Baseline({ held }: { held: ExperimentComparisons }) {
 		.reverse();
 	const challengers = held.comparisons.filter(
 		({ b, kind, at, fromStart }) =>
-			b === version && kind !== "same" && !fromStart && at > since,
+			b === version && kind !== "selfCheck" && !fromStart && at > since,
 	);
 	const rubric = held.rubrics.at(-1);
 	// as it was graded last by what is asked now, whichever of the two it was

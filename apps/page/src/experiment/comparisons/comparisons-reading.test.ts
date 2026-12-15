@@ -6,6 +6,7 @@ import type {
 	VersionDecision,
 } from "@graph-bench/contracts";
 import {
+	earlierDecisionsOf,
 	isKeptUncertain,
 	judgedByOf,
 	judgedSoFarOf,
@@ -76,22 +77,25 @@ const held = (
 	...more,
 });
 
-test("a comparison's line holds the newest decision that stands on it; one that stands on none has its own line", () => {
-	const rows = rowsOf(
-		held({
-			comparisons: [comparison(2), comparison(1)],
-			decisions: [
-				decision({ comparison: 1, words: "first" }),
-				decision({ comparison: 1, words: "then" }),
-				decision({ words: "alone", at: "2026-12-14T11:30:00.000Z" }),
-			],
-		}),
-	);
-	expect(rows.map((row) => [row.comparison?.n, row.decision?.words])).toEqual([
+test("a comparison's line holds the newest decision that stands on it; an old one stands on its version's imported comparison, else it is earlier", () => {
+	const imported = { ...comparison(3), kind: "imported" as const, a: "v-old" };
+	const all = held({
+		comparisons: [imported, comparison(2), comparison(1)],
+		decisions: [
+			decision({ comparison: 1, words: "first" }),
+			decision({ comparison: 1, words: "then" }),
+			decision({ version: "v-old", words: "before comparisons" }),
+			decision({ version: "v-gone", words: "alone" }),
+		],
+	});
+	expect(
+		rowsOf(all).map((row) => [row.comparison?.n, row.decision?.words]),
+	).toEqual([
+		[3, "before comparisons"],
 		[2, undefined],
-		[undefined, "alone"],
 		[1, "then"],
 	]);
+	expect(earlierDecisionsOf(all).map((each) => each.words)).toEqual(["alone"]);
 });
 
 test("a decision that waits does so until a later one on the same version", () => {
@@ -175,7 +179,7 @@ test("who judged is who read its answers, not what the decision on it rests on",
 			a: 5,
 			b: 3,
 			ties: 4,
-			asJudges: { count: 5, of: 12 },
+			judgeAgreement: { count: 5, of: 12 },
 			at: "2026-12-14T13:00:00.000Z",
 		},
 	};
@@ -188,9 +192,9 @@ test("who judged is who read its answers, not what the decision on it rests on",
 		"3 judges, blind",
 	);
 	expect(said(kept, comparison(2, look))).toBe("1 judge, blind");
-	expect(said(kept, comparison(2), comparison(1, { human: byHuman }))).toBe(
-		"3 judges, blind, and human",
-	);
+	expect(
+		said(kept, comparison(2), comparison(1, { calibration: byHuman })),
+	).toBe("3 judges, blind, and human");
 	// the other side was read as well
 	expect(said(version("original"), comparison(1))).toBe("3 judges, blind");
 	// a count or a word is no reading

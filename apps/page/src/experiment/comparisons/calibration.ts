@@ -1,28 +1,28 @@
 // A human as judge of a comparison, as the page asks the bench: the pairs to judge, which name no side, and each pick as it
 // is made. The bench keeps the picks; until they finish or give up it tells nobody how the comparison ended.
 import type {
-	BlindAct,
-	BlindJudging,
-	BlindRefusal,
+	CalibrationAct,
+	CalibrationPairs,
+	CalibrationRefusal,
 	Comparison,
 } from "@graph-bench/contracts";
 
-const pathOf = (n: number): string => `/api/comparisons/${n}/picks`;
+const pathOf = (n: number): string => `/api/comparisons/${n}/calibration`;
 
 /** A human has begun to judge it and has not finished: what it found is in no answer of the bench. */
-export const isBeingJudgedByHuman = ({ human }: Comparison): boolean =>
-	human !== undefined && !human.found;
+export const isCalibrating = ({ calibration }: Comparison): boolean =>
+	calibration !== undefined && !calibration.found;
 
-export const leftToJudge = ({ human }: Comparison): number =>
-	human ? human.judged.of - human.judged.count : 0;
+export const leftToCalibrate = ({ calibration }: Comparison): number =>
+	calibration ? calibration.judged.of - calibration.judged.count : 0;
 
 /** In place of how it ended, in the list and the pane. */
-export function judgingWords(comparison: Comparison): string {
-	const left = leftToJudge(comparison);
+export function calibrationWords(comparison: Comparison): string {
+	const left = leftToCalibrate(comparison);
 	// no break between the number and its word
 	return left
-		? `you are judging, ${left}\u00a0left`
-		: "all judged: finish to see the result";
+		? `calibrating · ${left}\u00a0left`
+		: "calibrated: finish to see the result";
 }
 
 /** The pairs opened on this page, by comparison: whoever saw how one ended is not asked about it. */
@@ -42,17 +42,17 @@ export const whysOf = (n: number): Record<string, string> =>
 export const keepWhys = (n: number, whys: Record<string, string>) =>
 	sessionStorage.setItem(`${WHYS}${n}`, JSON.stringify(whys));
 
-type Answer<T> = { value: T } | { problem: string; now?: BlindJudging };
+type Answer<T> = { value: T } | { problem: string; now?: CalibrationPairs };
 
-async function act<T>(n: number, body: BlindAct): Promise<Answer<T>> {
+async function act<T>(n: number, body: CalibrationAct): Promise<Answer<T>> {
 	try {
 		const response = await fetch(pathOf(n), {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify(body),
 		});
-		const said = (await response.json()) as T | BlindRefusal;
-		const { refused, now } = said as BlindRefusal;
+		const said = (await response.json()) as T | CalibrationRefusal;
+		const { refused, now } = said as CalibrationRefusal;
 		return response.ok ? { value: said as T } : { problem: refused, now };
 	} catch {
 		return { problem: "the bench does not answer" };
@@ -60,20 +60,22 @@ async function act<T>(n: number, body: BlindAct): Promise<Answer<T>> {
 }
 
 /** Begins, or goes on: the same pairs then, with the picks so far. */
-export const startJudging = (n: number) =>
-	act<BlindJudging>(n, { act: "start", opened: seenOf(n) });
+export const startCalibration = (n: number) =>
+	act<CalibrationPairs>(n, { act: "start", opened: seenOf(n) });
 export const sendPick = (
 	n: number,
-	pick: Omit<Extract<BlindAct, { act: "pick" }>, "act">,
+	pick: Omit<Extract<CalibrationAct, { act: "pick" }>, "act">,
 ) => act<{ left: number }>(n, { act: "pick", ...pick });
-export function endJudging(n: number, how: "finish" | "giveUp") {
+export function endCalibration(n: number, how: "finish" | "giveUp") {
 	keepWhys(n, {});
 	return act<{ left: number }>(n, { act: how });
 }
 /** The judging as the bench has it now; undefined once it is finished or given up, here or in another tab. */
-export async function readJudging(
+export async function readCalibration(
 	n: number,
-): Promise<BlindJudging | undefined> {
+): Promise<CalibrationPairs | undefined> {
 	const response = await fetch(pathOf(n));
-	return response.ok ? ((await response.json()) as BlindJudging) : undefined;
+	return response.ok
+		? ((await response.json()) as CalibrationPairs)
+		: undefined;
 }

@@ -22,7 +22,7 @@ import {
 	ShareLine,
 	VerdictWord,
 } from "./comparison-words";
-import { nameOf, ORIGINAL } from "./comparisons-reading";
+import { importedWords, nameOf, ORIGINAL } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf } from "./version-name";
@@ -36,7 +36,7 @@ interface Finished {
 /** What it found, how far apart the two are, and the pairs it was read from. */
 export function VerdictHead({ held, comparison, numbers }: Finished) {
 	const inForce = held.rubrics.at(-1)?.n;
-	const { kind, human, casesShared, at } = comparison;
+	const { kind, calibration, casesShared, at } = comparison;
 	const { verdict, grades, cases, openFor } = numbers;
 	return (
 		<div className="cp-head" data-testid="verdict">
@@ -54,12 +54,13 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 							</>
 						}
 					>
-						Δ <Delta step={grades} verdict={verdict} />
+						<Delta step={grades} verdict={verdict} />
 					</Explained>
 				)}
 				{grades && (
 					<span className="cp-of">
-						{grades.a.toFixed(1)} vs {grades.b.toFixed(1)} <small>of 10</small>
+						· {grades.a.toFixed(1)} vs {grades.b.toFixed(1)}{" "}
+						<small>of 10</small>
 					</span>
 				)}
 				<Explained says={SAYS.pairs}>
@@ -84,6 +85,12 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 					<Moment at={at} what="compared" />
 				</small>
 			</p>
+			{comparison.imported && (
+				<p data-testid="imported">
+					{importedWords(comparison.imported)}
+					{!grades && " · picks only"}
+				</p>
+			)}
 			{openFor && <p>inconclusive because {OPEN_FOR[openFor]}</p>}
 			{comparison.leftOut && (
 				<p data-testid="left-out">
@@ -99,11 +106,13 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 				</p>
 			)}
 			<Earlier comparison={comparison} />
-			{human?.found && (
-				<p data-testid="human-found">
-					human, on {human.judged.count} of them: {human.found.a} W ·{" "}
-					{human.found.b} L · {human.found.ties} T; as the judges on{" "}
-					{human.found.asJudges.count}
+			{calibration?.found && (
+				<p data-testid="calibration-found">
+					human calibration: {calibration.judged.count} pairs ·{" "}
+					{calibration.found.a} W · {calibration.found.b} L ·{" "}
+					{calibration.found.ties} T · judge agreement{" "}
+					{calibration.found.judgeAgreement.count}/
+					{calibration.found.judgeAgreement.of}
 				</p>
 			)}
 		</div>
@@ -164,9 +173,7 @@ export function ByCriterion(
 						</th>
 						{column(a)}
 						{column(b)}
-						<th>
-							<Explained says={SAYS.delta}>Δ</Explained>
-						</th>
+						<th aria-label="difference" />
 					</tr>
 				</thead>
 				<tbody>
@@ -174,7 +181,7 @@ export function ByCriterion(
 						<tr key={step.name}>
 							<th>
 								<Explained
-									says={`${asked?.criteria.find(({ name }) => name === step.name)?.asks ?? ""} Δ lies between ${signedGrade(step.low)} and ${signedGrade(step.high)}.`}
+									says={`${asked?.criteria.find(({ name }) => name === step.name)?.asks ?? ""} The difference lies between ${signedGrade(step.low)} and ${signedGrade(step.high)}.`}
 								>
 									{step.name}
 								</Explained>
@@ -186,7 +193,7 @@ export function ByCriterion(
 									<Delta step={step} />
 								) : (
 									<Explained
-										says={`n.s., not significant: Δ ${signedGrade(step.value)}. ${SAYS["not certain"]}`}
+										says={`n.s., not significant: ${signedGrade(step.value)}. ${SAYS["not certain"]}`}
 									>
 										<span className="faint">
 											{signedGrade(step.value)} n.s.
@@ -250,8 +257,7 @@ export const sharesOf = (count: Count, other: Count): [number, number] => [
 ];
 /** How far to trust it: the win rate in sight, and opened what would make it doubtful. */
 export function HowSure({ held, comparison, numbers }: Finished) {
-	const { judges, failed, againstItself, choseBy, messagesLeftOut } =
-		comparison;
+	const { judges, failed, selfCheck, choseBy, messagesLeftOut } = comparison;
 	const { share, words, longer, alike, second, pairs, answersEach } = numbers;
 	// the bench gives `alike` wherever the longer one wins over 60 % and any pair is about as long
 	const isLongerAlone = longer && longer.count > 0.6 * longer.of && !alike;
@@ -295,9 +301,9 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 			`${judges.of}, blind${instructions ? `; instructions ${instructions}` : ""}${messagesLeftOut > 0 ? `; ${countOf(messagesLeftOut, "message")} that differ kept from them` : ""}`,
 		],
 		[
-			"judge self-agreement",
-			SAYS.itself,
-			againstItself && `${ofAll(againstItself)}, compare:${againstItself.n}`,
+			"self-check",
+			SAYS.selfCheck,
+			selfCheck && `${ofAll(selfCheck)}, compare:${selfCheck.n}`,
 		],
 		[
 			"chosen by them",

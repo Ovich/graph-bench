@@ -14,15 +14,17 @@ import { useEffect, useRef, useState } from "react";
 import { RequestContext } from "../../lab";
 import { percentOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
+import { isTextField } from "../../lib/text-field";
 import { usePaneSteps } from "../../lib/tool-page";
 import { labOfVariant } from "../idea-pane";
 import {
-	endJudging,
-	isBeingJudgedByHuman,
-	judgingWords,
-	leftToJudge,
+	calibrationWords,
+	endCalibration,
+	isCalibrating,
+	leftToCalibrate,
 	sawPair,
-} from "./blind-judging";
+} from "./calibration";
+import { CalibrationWarning } from "./calibration-warning";
 import { Decided, VerdictWord } from "./comparison-words";
 import {
 	judgesOf,
@@ -30,7 +32,6 @@ import {
 	rowsOf,
 	useComparisonDetail,
 } from "./comparisons-reading";
-import { JudgingWarning } from "./judging-warning";
 import { PairCase, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { SAYS } from "./says";
 import { numberOf, VersionName } from "./version-name";
@@ -46,7 +47,7 @@ export function ComparisonPane(props: {
 	/** A reply: the pair that read it is opened, and in sight. */
 	reads?: string;
 	/** A human judges it themselves, blind. */
-	onJudge: () => void;
+	onCalibrate: () => void;
 }) {
 	const { held, comparison } = props;
 	const { kind, numbers } = comparison;
@@ -61,20 +62,23 @@ export function ComparisonPane(props: {
 			data-testid="opened-comparison"
 			data-component="experiment-comparison"
 		>
-			{!isBeingJudgedByHuman(comparison) && (
-				<JudgingWarning held={held} versions={[comparison.a, comparison.b]} />
+			{!isCalibrating(comparison) && (
+				<CalibrationWarning
+					held={held}
+					versions={[comparison.a, comparison.b]}
+				/>
 			)}
-			{isBeingJudgedByHuman(comparison) ? (
-				<StillJudging {...props} />
+			{isCalibrating(comparison) ? (
+				<StillCalibrating {...props} />
 			) : !numbers ? (
 				<>
-					{kind !== "same" && <WhatChanged {...props} />}
+					{kind !== "selfCheck" && <WhatChanged {...props} />}
 					<p className="cp-none">
 						<VerdictWord comparison={comparison} /> {progressOf(comparison)}
 					</p>
 				</>
-			) : kind === "same" ? (
-				<Itself held={held} comparison={comparison} />
+			) : kind === "selfCheck" ? (
+				<SelfCheck held={held} comparison={comparison} />
 			) : (
 				<>
 					<VerdictHead {...{ held, comparison, numbers }} />
@@ -129,38 +133,82 @@ function WhatChanged(props: {
 	);
 }
 
-/** In place of all it found while its human judge has not finished: how many are left, and the way on or out. */
-function StillJudging(props: { comparison: Comparison; onJudge: () => void }) {
+/** In place of all it found while a human calibrates: how many are left, and the way on or out. */
+function StillCalibrating(props: {
+	comparison: Comparison;
+	onCalibrate: () => void;
+}) {
 	const { comparison } = props;
 	const [problem, setProblem] = useState<string>();
+	const [isDropping, setDropping] = useState(false);
+	const left = leftToCalibrate(comparison);
+	const picked = comparison.calibration?.judged.count ?? 0;
+	// nothing to step through here
+	usePaneSteps("pair", -1, 0, () => undefined);
 	const end = async (how: "finish" | "giveUp") => {
 		// the bench then answers with all of it again
-		const answer = await endJudging(comparison.n, how);
+		const answer = await endCalibration(comparison.n, how);
 		if ("problem" in answer) setProblem(answer.problem);
 	};
+	const goOn = left === 0 ? () => end("finish") : props.onCalibrate;
+	const onKey = useRef(goOn);
+	onKey.current = goOn;
+	useEffect(() => {
+		// Enter on the panel presses the way on
+		const press = (event: KeyboardEvent) => {
+			if (event.key !== "Enter" || isTextField(event.target)) return;
+			if ((event.target as HTMLElement).closest?.("button, a, summary")) return;
+			event.preventDefault();
+			onKey.current();
+		};
+		window.addEventListener("keydown", press);
+		return () => window.removeEventListener("keydown", press);
+	}, []);
 	return (
-		<div data-testid="still-judging">
-			<p className="cp-line head">
-				<b>{judgingWords(comparison)}</b>
-			</p>
-			<p>
-				What the judges found, the pairs and the grades are shown again once you
-				finish or give up.
-			</p>
+		<div className="cp-card" data-testid="still-calibrating">
+			<h4>
+				Calibrating ·{" "}
+				{left
+					? `${left} of ${comparison.calibration?.judged.of ?? left} left`
+					: "all picked"}
+			</h4>
+			<p>The result stays hidden until you finish or give up.</p>
 			{problem && <p role="status">{problem}</p>}
-			<p className="cp-first">
-				{leftToJudge(comparison) === 0 && (
-					<button type="button" className="cp-go" onClick={() => end("finish")}>
-						finish
+			<div className="cp-card-acts">
+				<button type="button" className="cp-primary" onClick={goOn}>
+					{left ? "go on calibrating" : "finish, show the result"}
+				</button>
+				{left === 0 && (
+					<button
+						type="button"
+						className="cp-quiet"
+						onClick={props.onCalibrate}
+					>
+						look at them again
 					</button>
 				)}
-				<button type="button" className="cp-go" onClick={props.onJudge}>
-					{leftToJudge(comparison) ? "go on judging" : "look at them again"}
-				</button>
-				<button type="button" className="cp-go" onClick={() => end("giveUp")}>
-					give up, drop my picks
-				</button>
-			</p>
+				<span className="cp-grow" />
+				{isDropping ? (
+					<span className="cp-drop">
+						drop {picked} {picked === 1 ? "pick" : "picks"}?{" "}
+						<button type="button" onClick={() => end("giveUp")}>
+							yes
+						</button>{" "}
+						·{" "}
+						<button type="button" onClick={() => setDropping(false)}>
+							no
+						</button>
+					</span>
+				) : (
+					<button
+						type="button"
+						className="cp-drop"
+						onClick={() => setDropping(true)}
+					>
+						give up, drop my picks
+					</button>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -171,7 +219,7 @@ export const ComparisonTitle = (props: {
 }) => (
 	<span className="cp-title">
 		<VersionName held={props.held} of={props.comparison.a} /> <small>vs</small>{" "}
-		{props.comparison.kind === "same" ? (
+		{props.comparison.kind === "selfCheck" ? (
 			"itself"
 		) : (
 			<VersionName held={props.held} of={props.comparison.b} />
@@ -183,26 +231,26 @@ const ofAll = ({ count, of }: { count: number; of: number }) =>
 	percentOf(count / of);
 
 /** The judge held against itself: one version's own answers, each pair in both orders. No side can be the better one. */
-function Itself(props: {
+function SelfCheck(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
 }) {
 	const { held, comparison } = props;
-	const { ordersAgree, second, longer } = comparison.numbers ?? {};
+	const { selfCheck, second, longer } = comparison.numbers ?? {};
 	return (
 		<div className="cp-head" data-testid="verdict">
-			{ordersAgree && (
+			{selfCheck && (
 				<>
 					<p className="cp-big">
-						<Explained says={SAYS.itself}>
-							<span className="cp-verdict look">self-agreement</span>
+						<Explained says={SAYS.selfCheck}>
+							<span className="cp-verdict look">self-check</span>
 						</Explained>
-						<b>{ofAll(ordersAgree)}</b>
+						<b>{ofAll(selfCheck)}</b>
 					</p>
 					<p>
 						Each pair, two samples of {numberOf(held, comparison.a)}, was read
 						twice, the second time the other way round: the same one was picked
-						in <b>{ordersAgree.count}</b> of {ordersAgree.of}.
+						in <b>{selfCheck.count}</b> of {selfCheck.of}.
 					</p>
 				</>
 			)}
@@ -217,13 +265,16 @@ function Itself(props: {
 
 // ── its pairs ────────────────────────────────────────────────────────────
 
-const HUMAN_DIFFERS = "human differs";
+const CALIBRATION_DIFFERS = "calibration differs";
 /** How the judges' pick ended, or where the human picked otherwise. */
-type PairGroup = PairResult | typeof HUMAN_DIFFERS;
-const GROUPS: PairGroup[] = [...RESULTS, HUMAN_DIFFERS];
-const isIn = ({ result, human }: ComparedPair, group: PairGroup): boolean =>
-	group === HUMAN_DIFFERS
-		? human !== undefined && human.result !== result
+type PairGroup = PairResult | typeof CALIBRATION_DIFFERS;
+const GROUPS: PairGroup[] = [...RESULTS, CALIBRATION_DIFFERS];
+const isIn = (
+	{ result, calibration }: ComparedPair,
+	group: PairGroup,
+): boolean =>
+	group === CALIBRATION_DIFFERS
+		? calibration !== undefined && calibration.result !== result
 		: result === group;
 
 interface PairsProps {
@@ -232,7 +283,7 @@ interface PairsProps {
 	pair?: number;
 	/** A reply: the pair that read it is opened, and in sight. */
 	reads?: string;
-	onJudge: () => void;
+	onCalibrate: () => void;
 }
 function Pairs(props: PairsProps) {
 	const reading = useComparisonDetail(props.comparison);
@@ -287,9 +338,9 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	return (
 		<>
 			<div className="cp-first">
-				{!props.comparison.human && (
-					<button type="button" className="cp-go" onClick={props.onJudge}>
-						judge blind
+				{!props.comparison.calibration && (
+					<button type="button" className="cp-go" onClick={props.onCalibrate}>
+						calibrate
 					</button>
 				)}
 				<span className="cp-grow" />
