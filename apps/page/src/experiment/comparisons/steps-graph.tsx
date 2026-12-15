@@ -9,9 +9,10 @@ import {
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Explained, Tip, type TipPlace, useTip } from "../../lib/explained";
+import { Waits } from "../../lib/pulse";
 import { isCalibrating } from "./calibration";
 import { VerdictWord } from "./comparison-words";
-import { nameOf, ORIGINAL } from "./comparisons-reading";
+import { nameOf, ORIGINAL, waitingOf } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf, useOpenVersion, VersionName } from "./version-name";
@@ -234,6 +235,7 @@ function Marks(
 			.filter((decision) => decision.kind === "keep" && !decision.waits)
 			.map((decision) => decision.comparison),
 	);
+	const waiting = new Set(waitingOf(held).map(({ comparison }) => comparison));
 	return (
 		<div className="cp-field" style={{ height: HEIGHT }}>
 			{marks.map((each, index) => {
@@ -243,6 +245,7 @@ function Marks(
 						held={held}
 						comparison={each}
 						isKept={kept.has(each.n)}
+						waits={waiting.has(each.n)}
 						className={[
 							lit && lit !== each && "dim",
 							each.n === props.opened && "open",
@@ -263,6 +266,8 @@ function Mark(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
 	isKept: boolean;
+	/** A decision on it waits for the human. */
+	waits: boolean;
 	className: string;
 	left: string;
 	pointing: Pointing;
@@ -322,6 +327,11 @@ function Mark(props: {
 					</span>
 				)}
 				{step && isKept && <em style={{ top: yOf(0) + 3 }}>kept</em>}
+				{props.waits && (
+					<s className="cp-waits" style={{ top: yOf(step?.value ?? 0) + 6 }}>
+						<Waits />
+					</s>
+				)}
 			</button>
 			{at && (
 				<Tip at={at} width={WIDE}>

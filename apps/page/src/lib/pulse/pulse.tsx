@@ -2,6 +2,8 @@
 import "./pulse.css";
 
 export function Pulse(props: {
+	/** Something waits for the human: amber, ringing until it is answered. */
+	waits?: boolean;
 	/** `useBeat`'s: another number, another ring. */
 	beat: number;
 	/** Nothing can be learnt: the dot is grey. */
@@ -10,12 +12,19 @@ export function Pulse(props: {
 }) {
 	return (
 		<span
-			className={props.off ? "pulse off" : "pulse"}
+			className={
+				props.off ? "pulse off" : props.waits ? "pulse waits" : "pulse"
+			}
 			title={props.title}
 			data-testid="pulse"
 			data-beat={props.beat}
 		>
-			{props.beat > 0 && !props.off && <i key={props.beat} />}
+			{(props.waits || props.beat > 0) && !props.off && <i key={props.beat} />}
 		</span>
 	);
 }
+
+/** On what waits for the human, and on the places that lead there. */
+export const Waits = (props: { title?: string }) => (
+	<Pulse waits beat={0} title={props.title ?? "waits for you"} />
+);

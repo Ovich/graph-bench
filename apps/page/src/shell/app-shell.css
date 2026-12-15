@@ -181,6 +181,17 @@
 .rail-flag.waiting {
 	background: var(--wait);
 }
+/* the amber dot: after the count, and in the flag's place once the rail is folded */
+span.rail-flag.waiting {
+	display: inline-block;
+	position: static;
+	width: auto;
+	height: auto;
+	margin-left: 6px;
+	background: none;
+	box-shadow: none;
+	line-height: 0;
+}
 .rail-flag.gmark.running {
 	background: var(--bar);
 }
@@ -801,6 +812,10 @@ button.cl:hover {
 	}
 	.rail-flag {
 		display: block;
+	}
+	.rail span.rail-flag.waiting {
+		position: absolute;
+		margin: 0;
 	}
 	.rail-x > .pulse {
 		position: absolute;

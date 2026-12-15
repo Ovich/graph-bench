@@ -30,7 +30,19 @@
 		opacity: 0;
 	}
 }
+/* what waits for the human: amber, its ring again and again until it is answered */
+.pulse.waits {
+	background: var(--wait);
+}
+.pulse.waits > i {
+	border-color: var(--wait);
+	animation: pulse-ring 1.6s ease-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
+	/* still: the amber dot says it */
+	.pulse.waits > i {
+		display: none;
+	}
 	.pulse > i {
 		border: 0;
 		background: var(--acc);

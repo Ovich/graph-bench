@@ -305,6 +305,28 @@ test("a link that names nothing keeps the page where it is and says so at the ba
 	await expect(page.getByTestId("app-shell")).toBeVisible();
 });
 
+test("what waits for the human wears an amber dot, and so do the places that lead to it; under reduced motion it stands still", async ({
+	page,
+}) => {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await openAt(page, "exp:2");
+	const dot = ".pulse.waits";
+	await expect(page.getByTestId("human-decision").locator(dot)).toHaveCount(1);
+	await expect(page.getByTestId("experiments-entry").locator(dot)).toHaveCount(
+		1,
+	);
+	await expect(
+		page.getByTestId("comparison-row").locator(`.c-did ${dot}`),
+	).toHaveCount(1);
+	await expect(page.locator(`[data-mark] ${dot}`)).toHaveCount(1);
+	expect(
+		await page
+			.locator(`${dot} > i`)
+			.first()
+			.evaluate((ring) => getComputedStyle(ring).display),
+	).toBe("none");
+});
+
 test("an address opens what it names, with its row in view", async ({
 	page,
 }) => {

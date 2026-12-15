@@ -7,6 +7,7 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import { useDismiss } from "../lib/dismiss";
 import { momentWordsOf } from "../lib/local-time";
+import { Waits } from "../lib/pulse";
 import { ExperimentMandate } from "./experiment-mandate";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
 import {
@@ -82,7 +83,10 @@ export function ExperimentPicker(props: {
 							<span className="xoptstate">
 								{each.id} · {pickerDetailsOf(each)}
 								{each.state !== "ended" && each.waitsForHuman && (
-									<b> · human needed: {humanNeededFor(each)}</b>
+									<b>
+										{" "}
+										· <Waits /> human needed: {humanNeededFor(each)}
+									</b>
 								)}
 							</span>
 						</button>
@@ -189,6 +193,8 @@ export function ExperimentHead(props: {
 					the bench refused it: {refusal}
 				</span>
 			)}
+			{experiment.state !== "ended" &&
+				(experiment.waitsForHuman || props.onHuman) && <Waits />}
 			<button
 				type="button"
 				className={`pill x-${stateLookOf(shownState)}`}

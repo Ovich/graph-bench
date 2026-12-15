@@ -7,6 +7,7 @@ import {
 } from "@graph-bench/contracts";
 import { createContext, useContext, useState } from "react";
 import { countOf } from "../../lib/amount-words";
+import { Waits } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
 import type { ComparisonRow } from "./comparisons-reading";
 
@@ -97,6 +98,7 @@ export function RubricLine(props: {
 				onClick={props.onToggle}
 			>
 				<i aria-hidden="true">{isOpen ? "▾" : "▸"}</i>
+				{!rubric.n && <Waits />}
 				<b>{rubric.n ? nameOf(rubric) : "human needed: change the rubric?"}</b>
 				{before ? (
 					<RubricChanges rubric={rubric} />

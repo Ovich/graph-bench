@@ -13,6 +13,7 @@ import {
 import { Fragment } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
 import { momentOf, momentWordsOf } from "../../lib/local-time";
+import { Waits } from "../../lib/pulse";
 import type { IdeaRow } from "../idea-rows";
 import { isCalibrating, leftToCalibrate } from "./calibration";
 import { Delta, decidedWord, Earlier, Picks } from "./comparison-words";
@@ -142,6 +143,7 @@ function ComparisonCells(props: {
 				{kind === "selfCheck" ? "itself" : <VersionNumber held={held} of={b} />}
 			</span>
 			<span className={`c-verdict ${numbers ? toneOf(comparison) : "running"}`}>
+				{byHuman && <Waits />}
 				{byHuman
 					? leftToCalibrate(comparison)
 						? `calibrating · ${leftToCalibrate(comparison)} left`
@@ -214,6 +216,7 @@ export function DecisionCell(props: { decision: VersionDecision | undefined }) {
 			className={`c-did ${waits ? "waits" : kind.replace(" ", "-")}`}
 			data-testid="decision"
 		>
+			{waits && <Waits />}
 			<b title={meaningOf(decision)}>{decidedWord(decision)}</b>{" "}
 			<i>{waits || humanWords ? "human" : "agent"}</i>
 		</span>

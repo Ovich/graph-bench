@@ -13,7 +13,7 @@ import { isLabPlace, type PageAddress } from "../attention";
 import { humanNeededFor } from "../experiment";
 import { countOf } from "../lib/amount-words";
 import { releaseFocusAfterPointer } from "../lib/page-key";
-import { Pulse } from "../lib/pulse";
+import { Pulse, Waits } from "../lib/pulse";
 import { RecordBar } from "../recording";
 import { ExperimentsIcon, ProjectsIcon, TOOL_ICONS } from "./icons";
 import {
@@ -163,7 +163,11 @@ export function Rail(props: {
 				<span className="c" data-testid="experiments-count">
 					{props.experimentCount}
 				</span>
-				{waits ? (
+				{waiting ? (
+					<span className="rail-flag waiting">
+						<Waits title={`${waiting.id}, ${humanNeededFor(waiting)}`} />
+					</span>
+				) : waits ? (
 					<i className="rail-flag waiting" />
 				) : (
 					open?.state === "running" && <i className="rail-flag gmark running" />

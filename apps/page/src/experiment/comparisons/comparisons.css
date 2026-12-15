@@ -1521,3 +1521,18 @@
 .insp-head .cp-title .cp-v span {
 	font-family: var(--sans);
 }
+/* on a mark whose decision waits for the human */
+.cp-dot > .cp-waits {
+	position: absolute;
+	left: 50%;
+	margin-left: -2.5px;
+	text-decoration: none;
+	line-height: 0;
+}
+.c-did .pulse,
+.c-verdict .pulse,
+.cp-strip h3 .pulse,
+.day-line.rubric .pulse {
+	margin-right: 6px;
+	vertical-align: middle;
+}

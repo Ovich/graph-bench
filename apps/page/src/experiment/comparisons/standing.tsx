@@ -15,6 +15,7 @@ import {
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { copyText } from "../../lib/json-viewer";
+import { Waits } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
 import { Delta, VerdictWord } from "./comparison-words";
 import {
@@ -185,7 +186,7 @@ function Waiting(props: {
 		// biome-ignore lint/a11y/useKeyWithClickEvents: the button inside takes the keys.
 		<section className="waits" data-testid="human-decision" onClick={open}>
 			<h3>
-				human decision
+				<Waits /> human decision
 				{others > 0 && `, and ${others} more`}
 			</h3>
 			<button type="button" onClick={open}>
