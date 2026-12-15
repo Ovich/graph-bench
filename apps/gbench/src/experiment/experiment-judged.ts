@@ -83,10 +83,13 @@ const comparedOf = (
 		const found = foundOf(each, key);
 		if (!found || setup.kind === "same" || (a !== key && b !== key)) return [];
 		const look = setup.kind === "look" ? { look: true as const } : {};
+		const outside = setup.imported ? { imported: true as const } : {};
 		const rubric = olderRubricOf(experiment, each);
 		const older = rubric ? { rubric } : {};
 		const against = a === key ? b : a;
-		return [{ on: "comparison", n, ...look, against, found, ...older }];
+		return [
+			{ on: "comparison", n, ...look, against, found, ...older, ...outside },
+		];
 	});
 
 /** The human's own picks for a version against another, of each comparison they judged to the end, the newest last. */
@@ -200,7 +203,10 @@ const canRest = (kind: VerdictKind, judgment: VersionJudgment): boolean => {
 		case "script":
 			return true;
 		case "comparison":
-			return kind !== "keep" || !(judgment.look || judgment.rubric);
+			return (
+				kind !== "keep" ||
+				!(judgment.look || judgment.rubric || judgment.imported)
+			);
 		case "peer":
 			return kind !== "keep";
 		case "no answer":
@@ -332,6 +338,11 @@ export const basisOf = (
 	verdict: VerdictRecord,
 ): DecisionBasis => {
 	const { restsOn, variant } = verdict;
+	const version = versionOfVariant(context, experiment, variant);
+	const compared = version ? comparedOf(context, experiment, version) : [];
+	// decided before any comparison: one imported since of the version is what was judged
+	const imported = compared.findLast((each) => each.imported);
+	if (!restsOn && imported) return imported;
 	if (!restsOn)
 		return {
 			on: "recorded",
@@ -339,8 +350,6 @@ export const basisOf = (
 		};
 	if (restsOn.on !== "comparison" || restsOn.against) return restsOn;
 	// one filed before it said against whom
-	const version = versionOfVariant(context, experiment, variant);
-	const compared = version ? comparedOf(context, experiment, version) : [];
 	return compared.find(({ n }) => n === restsOn.n) ?? restsOn;
 };
 
@@ -370,7 +379,7 @@ export const saidKind = (kind: VerdictKind): string =>
 export function basisWords(basis: DecisionBasis): string {
 	switch (basis.on) {
 		case "comparison":
-			return `${basis.look ? "pilot " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${FINDING_WORDS[basis.found]}${basis.rubric ? `, under rubric ${basis.rubric}` : ""}`;
+			return `${basis.look ? "pilot " : basis.imported ? "an imported comparison, " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${FINDING_WORDS[basis.found]}${basis.rubric ? `, under rubric ${basis.rubric}` : ""}`;
 		case "script":
 			return `check ${basis.check}, ${basis.count} of ${basis.of}`;
 		case "peer":

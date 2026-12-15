@@ -162,7 +162,7 @@ function versionsIn(
 						each.kind === kind &&
 						!each.fromStart,
 				);
-			const own = ownOf("full") ?? ownOf("look");
+			const own = ownOf("full") ?? ownOf("look") ?? ownOf("imported");
 			return {
 				key: version.key,
 				name: version.name,

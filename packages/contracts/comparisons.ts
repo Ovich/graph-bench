@@ -175,6 +175,8 @@ export type VersionJudgment =
 			found: Finding;
 			/** `Rubric.n`, when another holds now: go on and drop may rest on it, a keep only by the human's word. */
 			rubric?: number;
+			/** Judged outside the bench: go on and drop may rest on it, never a keep. */
+			imported?: true;
 	  }
 	/** Its count on the version, as it stood: a script's count may speak against it. */
 	| ({ on: "script"; check: string } & Count)
@@ -362,7 +364,9 @@ export interface Comparison {
 	a: VersionKey;
 	b: VersionKey;
 	/** `look`: one pair a case, one judge, no verdict. `same`: a version against itself, which checks the judge. */
-	kind: "full" | "look" | "same";
+	kind: "full" | "look" | "same" | "imported";
+	/** `imported`: judged outside the bench, by whom, and whether blind. */
+	imported?: { judge: string; blind: boolean };
 	/** Not the first of these two: on answers none had read. */
 	fresh?: true;
 	/** One side's answers are those it was kept on, in comparison `n`: its luck is in the numbers. */

@@ -122,6 +122,14 @@ function readComparison(
 			? { lastPickAt: setup.lastPickAt }
 			: {}),
 		...(setup.replies ? { replies: setup.replies } : {}),
+		...(setup.imported
+			? {
+					imported: {
+						judge: setup.imported.judge,
+						blind: setup.imported.blind,
+					},
+				}
+			: {}),
 		failed: setup.failed,
 		...(setup.leftOut ? { leftOut: setup.leftOut } : {}),
 		messagesLeftOut: setup.messagesLeftOut,

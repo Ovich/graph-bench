@@ -45,10 +45,13 @@ const OPEN_FOR = {
 export const onCases = (cases: number, shared: number): string =>
 	cases < shared ? `, on ${cases} of ${shared} cases` : "";
 
-function foundWords({ kind, numbers, casesShared }: Comparison): string {
+function foundWords(said: Comparison): string {
+	const { kind, numbers, casesShared } = said;
 	if (kind === "same") return "the judge against itself";
 	if (!numbers) return "nothing to say";
 	const found = `${FINDING_WORDS[numbers.found]}${onCases(numbers.cases, casesShared)}`;
+	if (kind === "imported")
+		return `${found}, imported · judged outside the bench · ${said.imported?.judge}${said.imported?.blind ? ", blind" : ""}`;
 	return kind === "look"
 		? `pilot, ${found}${numbers.found === "leans neither way" ? `: under ${sharePercent(LEANS_FROM)} % either way` : ""}`
 		: `${found}${numbers.openFor ? `, for ${OPEN_FOR[numbers.openFor]}` : ""}`;
@@ -112,7 +115,7 @@ function numberLines(
 				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: inconclusive` : ""}`,
 		),
 		[
-			`${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
+			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "no grades: picks alone"}${numbers.ordersAgree ? `, judge self-agreement ${outOf(numbers.ordersAgree)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
 			...(numbers.alike
 				? [
 						`win rate at equal length ${sharePercent(numbers.alike.share)} % (${numbers.alike.pairs} pairs)`,
@@ -338,7 +341,7 @@ function nextOf(
 	const decide = (kind: string) =>
 		gbenchLine("decide", version.address, kind, "<reason>");
 	const { verdict, share } = said.numbers;
-	if (said.kind === "look") {
+	if (said.kind === "look" || said.kind === "imported") {
 		const decisions =
 			share.value >= 0.5
 				? [decide("go-on"), decide("drop")]

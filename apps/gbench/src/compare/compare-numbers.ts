@@ -161,7 +161,7 @@ export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
 export function numbersOf(
 	all: readonly JudgedPair[],
 	options: {
-		kind: "full" | "look" | "same";
+		kind: "full" | "look" | "same" | "imported";
 		criteria: readonly string[];
 		isShort: boolean;
 		/** Too many samples of one side were left out. */
@@ -190,11 +190,14 @@ export function numbersOf(
 				: uneven < CASES_APART_LEAST
 					? "few cases"
 					: undefined;
-	const isOpen = options.kind !== "full" || openFor !== undefined;
+	const isVerdict = options.kind === "full" || options.kind === "imported";
+	const isOpen = !isVerdict || openFor !== undefined;
 	const verdict = isOpen ? "not certain" : found;
 
 	const graded = pairs.filter((pair) => pair.grades);
-	const chosen = graded.filter((pair) => pair.better !== "tie");
+	// a judge outside the bench may give picks alone: what reads the picks reads them all
+	const read = options.kind === "imported" ? pairs : graded;
+	const chosen = read.filter((pair) => pair.better !== "tie");
 	const longer = countOf(
 		chosen.flatMap(({ words, better }) =>
 			words.a === words.b ? [] : [words.a > words.b === (better === "a")],
@@ -205,10 +208,10 @@ export function numbersOf(
 			Math.min(words.a, words.b) >= ALIKE_LEAST * Math.max(words.a, words.b),
 	);
 	const isLook = options.kind === "look";
-	const orders = [...Map.groupBy(graded, (pair) => pair.answers).values()];
+	const orders = [...Map.groupBy(read, (pair) => pair.answers).values()];
 	const second = countOf(chosen.map((pair) => pair.better !== pair.first));
 	const ordersAgree =
-		options.kind === "same"
+		options.kind === "same" || options.kind === "imported"
 			? countOf(
 					orders.flatMap(([one, other]) =>
 						one && other ? [one.better === other.better] : [],
@@ -228,9 +231,7 @@ export function numbersOf(
 	return {
 		verdict,
 		found: isLook ? leanOf(share.value) : verdict,
-		...(options.kind === "full" && openFor && found !== "not certain"
-			? { openFor }
-			: {}),
+		...(isVerdict && openFor && found !== "not certain" ? { openFor } : {}),
 		share,
 		cases: byCase.length,
 		uneven,
