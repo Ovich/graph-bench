@@ -70,9 +70,7 @@ export function VersionsList(props: {
 				const version = held && versionOfRow(held, row);
 				const decision = held && version && decisionOf(held, version.key);
 				const [newest] = held && version ? newestByRubric(held, version) : [];
-				const judge = held && version && shortJudge(judgedByOf(held, version));
-				// who judged it, in words: they have the room of the figure it lacks
-				const takesStep = !newest && (judge?.length ?? 0) > 10;
+				const judged = held && version && judgedByOf(held, version);
 				return (
 					<Fragment key={row.key}>
 						{index === listed.length && line}
@@ -102,7 +100,7 @@ export function VersionsList(props: {
 							</span>
 							{held && version && (
 								<>
-									<span className={takesStep ? "c-step none" : "c-step"}>
+									<span className="c-step">
 										{newest && (
 											<>
 												<Delta
@@ -117,9 +115,25 @@ export function VersionsList(props: {
 											</>
 										)}
 									</span>
-									<span className="c-judges">{judge}</span>
+									<span className="c-judges" title={judged}>
+										{judged && shortJudge(judged)}
+									</span>
+									<span className="c-judged">
+										{held.comparisons.length > 0 &&
+											`${version.answersJudged}/${version.answers} judged`}
+									</span>
+									<span className="c-checks">
+										{version.checks.map((check) => (
+											<span key={check.name}>
+												{check.name} {check.count}/{check.of}
+											</span>
+										))}
+									</span>
 								</>
 							)}
+							<span className="c-cost">
+								{dollarsOf(version ? version.cost : row.cost)}
+							</span>
 							{version && version.key === held?.reference.version ? (
 								<span className="c-did keep">
 									<b title={SAYS.baseline}>baseline</b>
@@ -149,19 +163,9 @@ function unusualOf(
 	version: ExperimentVersion | undefined,
 	newest: Comparison | undefined,
 ): string {
-	const beside = held?.versions.find((each) => each.key === newest?.b)?.checks;
-	const worse = version?.checks.filter((check) => {
-		const other = beside?.find(({ name }) => name === check.name);
-		return other && check.count / check.of < other.count / other.of;
-	});
 	return [
 		!held && countOf(row.tryCount, "sample"),
 		row.rounds.some((round) => round.sending) && "sending",
-		version &&
-			version.answersJudged > 0 &&
-			version.answersJudged < version.answers &&
-			`${version.answersJudged}/${version.answers} judged`,
-		...(worse ?? []).map(({ name, count, of }) => `${name} ${count}/${of}`),
 		row.lost > 0 && `${row.lost} failed`,
 	]
 		.filter(Boolean)

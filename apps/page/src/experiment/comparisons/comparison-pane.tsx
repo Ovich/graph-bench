@@ -298,7 +298,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 					<button
 						type="button"
 						key={group}
-						className="dt-chip"
+						className={`dt-chip is-${group.replace(" ", "-")}`}
 						aria-pressed={first === group}
 						onClick={() => {
 							setChosen(group);
@@ -365,7 +365,7 @@ function PairSection(props: {
 					</span>
 					{!open && pair.a.grade !== undefined && (
 						<span>
-							<b>{pair.a.grade}</b> against <b>{pair.b.grade}</b>
+							<b>{pair.a.grade}</b> vs <b>{pair.b.grade}</b>
 						</span>
 					)}
 				</button>

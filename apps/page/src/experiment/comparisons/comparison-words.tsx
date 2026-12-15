@@ -46,7 +46,8 @@ export function VerdictWord(props: { comparison: Comparison }) {
 /** `41 W · 16 L · 6 T`. */
 export const Picks = ({ pairs }: Pick<ComparisonNumbers, "pairs">) => (
 	<span className="cp-picks">
-		{pairs.won} W · {pairs.lost} L · {pairs.tied} T
+		<b className="up">{pairs.won} W</b> · <b className="down">{pairs.lost} L</b>{" "}
+		· <b>{pairs.tied} T</b>
 	</span>
 );
 

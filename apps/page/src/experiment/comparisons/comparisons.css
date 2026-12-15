@@ -120,10 +120,15 @@
 	background: var(--wait);
 	color: var(--bg2);
 }
+.cp-decided em.drop {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--drop);
+	color: var(--drop);
+}
 .cp-decided em.go-on {
 	background: none;
-	box-shadow: inset 0 0 0 1px var(--mark);
-	color: var(--mute);
+	box-shadow: inset 0 0 0 1px var(--acc);
+	color: var(--acc);
 }
 .cp-share {
 	position: relative;
@@ -1142,14 +1147,8 @@
 }
 /* its words over the columns it has nothing for, to where the decision stands */
 .cp-item > .c-known {
-	flex: 0 1 340px;
+	flex: 0 1 544px;
 	text-overflow: ellipsis;
-}
-.c-step.none {
-	display: none;
-}
-.cp-item > .c-step.none + .c-judges {
-	flex: 0 1 332px;
 }
 .c-did {
 	width: 112px;
@@ -1164,9 +1163,17 @@
 .c-did.waits b {
 	color: var(--wait);
 }
-.c-did.drop b,
+/* what was decided wears its colour everywhere; dropped quieter, so that it does not shout over the verdicts */
+.cp,
+.cp-pane,
+.cp-version {
+	--drop: color-mix(in srgb, var(--err) 70%, var(--mute));
+}
+.c-did.drop b {
+	color: var(--drop);
+}
 .c-did.go-on b {
-	color: var(--mute);
+	color: var(--acc);
 }
 .c-version {
 	width: 60px;
@@ -1241,7 +1248,55 @@
 .cp-rubric q {
 	color: var(--ink);
 }
+.c-share {
+	width: 98px;
+	color: var(--ink);
+}
+.c-share i {
+	color: var(--mute);
+}
+.c-pairs {
+	width: 58px;
+}
+.c-judged {
+	width: 112px;
+}
+.c-checks {
+	display: flex;
+	gap: 16px;
+	width: 250px;
+	text-overflow: ellipsis;
+}
+.c-checks small {
+	color: var(--mute);
+	font-size: inherit;
+}
+.c-cost {
+	width: 52px;
+	text-align: right;
+}
 /* where it is narrow columns go, the least needed first; never a second line */
+@container list (max-width: 1160px) {
+	.c-cost {
+		display: none;
+	}
+}
+@container list (max-width: 1000px) {
+	.c-pairs,
+	.c-judged {
+		display: none;
+	}
+}
+@container list (max-width: 870px) {
+	.c-checks {
+		display: none;
+	}
+}
+@container list (max-width: 650px) {
+	.c-share {
+		display: none;
+	}
+}
 @container list (max-width: 760px) {
 	.c-note,
 	.c-did i,
@@ -1254,9 +1309,6 @@
 	}
 	.c-did {
 		width: 58px;
-	}
-	.cp-item > .c-step.none + .c-judges {
-		flex-basis: 294px;
 	}
 	.c-judges {
 		width: 78px;
@@ -1322,9 +1374,6 @@
 	.c-step {
 		width: 130px;
 	}
-	.cp-item > .c-step.none + .c-judges {
-		flex-basis: 216px;
-	}
 }
 @container list (max-width: 490px) {
 	.c-diff {
@@ -1358,4 +1407,28 @@
 	.cp-strip p {
 		display: none;
 	}
+}
+.cp-of {
+	color: var(--mute);
+	font: var(--t3) / 20px var(--sans);
+}
+.cp-picks .up,
+.cp-two h5 em,
+.dt-chip.is-won {
+	color: var(--ok);
+}
+.cp-picks .down,
+.cp-two h5 em.is-lost,
+.dt-chip.is-lost {
+	color: var(--err);
+}
+.cp-picks b {
+	font-weight: inherit;
+}
+.cp-two h5 em.is-lost {
+	font-style: normal;
+}
+.cp-met .c-did {
+	display: inline;
+	width: auto;
 }

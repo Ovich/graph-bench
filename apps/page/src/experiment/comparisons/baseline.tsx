@@ -7,12 +7,8 @@ import type {
 import { type ReactNode, useState } from "react";
 import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
-import {
-	CompareLink,
-	Delta,
-	decidedWord,
-	VerdictWord,
-} from "./comparison-words";
+import { CompareLink, Delta, VerdictWord } from "./comparison-words";
+import { DecisionCell } from "./comparisons-list";
 import { baselinesOf } from "./comparisons-reading";
 import { SAYS } from "./says";
 import { Confirmed, keptBy } from "./standing";
@@ -177,9 +173,9 @@ function Met(props: {
 						/>
 					</span>
 					<span>
+						<DecisionCell decision={decidedOn(held, each.n)} />{" "}
 						{[
 							each.fresh && "fresh samples",
-							decidedOn(held, each.n),
 							each.rubric !== inForce && `rubric ${each.rubric}`,
 						]
 							.filter(Boolean)
@@ -196,7 +192,5 @@ function Met(props: {
 	);
 }
 
-const decidedOn = (held: ExperimentComparisons, n: number) => {
-	const then = held.decisions.findLast((each) => each.comparison === n);
-	return then && decidedWord(then);
-};
+const decidedOn = (held: ExperimentComparisons, n: number) =>
+	held.decisions.findLast((each) => each.comparison === n);

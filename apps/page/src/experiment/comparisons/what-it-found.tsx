@@ -57,6 +57,11 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 						Δ <Delta step={grades} verdict={verdict} />
 					</Explained>
 				)}
+				{grades && (
+					<span className="cp-of">
+						{grades.a.toFixed(1)} vs {grades.b.toFixed(1)} <small>of 10</small>
+					</span>
+				)}
 				<Explained says={SAYS.pairs}>
 					<Picks pairs={numbers.pairs} />
 				</Explained>
@@ -183,7 +188,9 @@ export function ByCriterion(
 									<Explained
 										says={`n.s., not significant: Δ ${signedGrade(step.value)}. ${SAYS["not certain"]}`}
 									>
-										n.s.
+										<span className="faint">
+											{signedGrade(step.value)} n.s.
+										</span>
 									</Explained>
 								)}
 							</td>

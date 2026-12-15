@@ -126,6 +126,7 @@ export function PairReplies(props: {
 		<div className="cp-two">
 			{(["a", "b"] as const).map((side) => {
 				const won = pair.result === (side === "a" ? "won" : "lost");
+				const lost = pair.result === (side === "a" ? "lost" : "won");
 				const { text, raw, grade, translation } = pair[side];
 				return (
 					<section key={side} className={won ? "is-won" : ""}>
@@ -135,6 +136,7 @@ export function PairReplies(props: {
 								{side === "a" && <small className="cp-new">new</small>}
 							</span>
 							{won && <em>won</em>}
+							{lost && <em className="is-lost">lost</em>}
 							<b>{grade}</b>
 						</h5>
 						<CallLine reply={pair[side]} />

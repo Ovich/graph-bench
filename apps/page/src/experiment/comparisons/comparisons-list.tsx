@@ -25,6 +25,7 @@ import {
 	nameOf,
 	ORIGINAL,
 	progressOf,
+	rowOfVersion,
 	versionOfRow,
 } from "./comparisons-reading";
 import { RubricLine, rubricsOver, type Unfolded } from "./rubric-line";
@@ -119,6 +120,7 @@ const unusualOf = (comparison: Comparison): string => {
 		comparison.leftOut &&
 			`${comparison.leftOut.a + comparison.leftOut.b} left out`,
 		again && "judged again",
+		comparison.fresh && "fresh samples",
 	]
 		.filter(Boolean)
 		.join(", ");
@@ -158,6 +160,22 @@ function ComparisonCells(props: {
 				) : (
 					agree && `${sharePercent(agree.count / agree.of)}%`
 				)}
+			</span>
+			<span className="c-share">
+				{kind !== "same" && numbers?.share && (
+					<>
+						{sharePercent(numbers.share.value)}%{" "}
+						<i>
+							({sharePercent(numbers.share.low)}–
+							{sharePercent(numbers.share.high)})
+						</i>
+					</>
+				)}
+			</span>
+			<span className="c-pairs">
+				{numbers &&
+					kind !== "same" &&
+					`${numbers.pairs.won + numbers.pairs.lost + numbers.pairs.tied} pairs`}
 			</span>
 			<span className="c-judges">
 				{byHuman ? (
