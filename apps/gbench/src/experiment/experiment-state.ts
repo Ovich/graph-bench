@@ -51,7 +51,7 @@ export function stateWords(shown: ShownState): string {
 }
 
 export const spendWords = (spent: number, budget: number): string =>
-	`labs ${moneyText(spent)} of ${moneyText(budget)} on the question`;
+	`samples ${moneyText(spent)} of ${moneyText(budget)} on the question`;
 
 /** `, of which about $0.04 by estimate (2 tries)`: those that failed in a way that was probably billed; else nothing. */
 export function estimatedWords(

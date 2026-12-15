@@ -29,5 +29,5 @@ export function spendLine(
 	budget: number,
 ): string {
 	const counted = `${runs.runs} ${runs.runs === 1 ? "run" : "runs"}${runs.unpriced ? `, ${runs.unpriced} unpriced` : ""}`;
-	return `labs ${moneyText(labsSpent)} of ${moneyText(budget)} · runs ${moneyText(runs.spent)} (${counted}), outside the budget`;
+	return `samples ${moneyText(labsSpent)} of ${moneyText(budget)} · runs ${moneyText(runs.spent)} (${counted}), outside the budget`;
 }
