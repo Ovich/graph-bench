@@ -1,8 +1,9 @@
 // What the page reads of an experiment's comparisons, and that no read names a side before the judges are done.
 import { afterEach, expect, test } from "bun:test";
-import { signedGrade } from "@graph-bench/contracts";
+import { type ActivityRow, signedGrade } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { Experiment } from "../experiment";
+import { activityResponse } from "../instance/read-api";
 import { Lab } from "../lab";
 import { comparedBench, holds, judged } from "./compare-bench";
 import type { TagBench } from "./tag-unit-bench";
@@ -222,4 +223,50 @@ test("a version sent under two experiments costs in each what was sent under it:
 		const rows = held.versions.reduce((sum, { cost }) => sum + (cost ?? 0), 0);
 		expect(rows).toBeCloseTo(records.experiments.spendOf(id), 10);
 	}
+});
+
+test("a read of an experiment, a comparison or a variant leads there in Activity, rows filed before too, never to a graph of its name", async () => {
+	const { bench, send } = await made(4, { n: "1" });
+	await send("shorter", "1");
+	judged(await bench.compare(["v1"], { pairs: "1" }), holds("shorter"));
+	await bench.compare(["v1"], { pairs: "1" });
+	const { activity } = bench.context.records;
+	// as they were filed: the address of the answer as a graph, a pair or a try as a run
+	const filed = ["exp:1", "@exp", "compare:1", "v:c0x-2", "research_js"];
+	for (const [at, graphId] of filed.entries())
+		activity.add({
+			kind: "verb",
+			act: false,
+			graphId,
+			...(at === 2 ? { run: "1" } : at === 3 ? { run: "t:1" } : {}),
+			command: `gbench show ${graphId}`,
+			text: "read",
+		});
+	const rows = (await activityResponse(
+		bench.context as never,
+		new URL("http://x/?since=0"),
+	).json()) as ActivityRow[];
+	const placed = rows
+		.slice(-filed.length)
+		.map(({ graphId, run, lab, openExperiment }) => ({
+			graphId,
+			run,
+			lab,
+			openExperiment,
+		}));
+	expect(placed).toEqual(
+		[
+			{ openExperiment: "exp:1" },
+			{ openExperiment: "exp:1" },
+			{ openExperiment: "exp:1" },
+			{ lab: "c0x" },
+			{ graphId: "research_js" },
+		].map((each) => ({
+			graphId: undefined,
+			run: undefined,
+			lab: undefined,
+			openExperiment: undefined,
+			...each,
+		})),
+	);
 });

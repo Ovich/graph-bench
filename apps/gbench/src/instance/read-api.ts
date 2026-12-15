@@ -1,5 +1,6 @@
 // The page's read API (see-graph#D25), behind the page session: state, runs, activity and the live feed.
 import type {
+	ActivityRow,
 	AgentServerState,
 	BlindAct,
 	InstanceState,
@@ -277,7 +278,9 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		servers: serversOf(records, options.discovery),
 		instance: options.instance,
 		runs: records.runs.listings({ limit: NEWEST_RUNS_SIZE }).map(listingOf),
-		activity: records.activity.tail(ACTIVITY_TAIL_SIZE),
+		activity: records.activity
+			.tail(ACTIVITY_TAIL_SIZE)
+			.map((row) => placedRow({ records }, row)),
 		recording: Recording.switchOf(records),
 	};
 }
@@ -523,19 +526,37 @@ export function activityResponse(
 	url: URL,
 ): Response {
 	const since = Number(url.searchParams.get("since") ?? 0);
-	const openExperiment = Experiment.openId(context);
 	return Response.json(
 		context.records.activity
 			.since(Number.isFinite(since) ? since : 0, ACTIVITY_PAGE_MAX)
-			.map((row) =>
-				Compare.hiddenRow(
-					context,
-					openExperiment && row.lab !== undefined && !row.experiment
-						? { ...row, openExperiment }
-						: row,
-				),
-			),
+			.map((row) => Compare.hiddenRow(context, placedRow(context, row))),
 	);
+}
+
+/**
+ * Where a row leads. A read of an experiment, a comparison or a variant was filed with its address as a graph, rows of
+ * before too: it leads to its experiment, or to its lab. A lab's act leads to the experiment open now.
+ */
+export function placedRow(
+	{ records }: Pick<ExperimentContext, "records">,
+	row: ActivityRow,
+): ActivityRow {
+	const { graphId = "", run: _, ...rest } = row;
+	const open = records.experiments.current();
+	const n = Number(/^compare:(\d+)$/.exec(graphId)?.[1]);
+	const experiment =
+		graphId === "@exp"
+			? open?.id
+			: Number(/^exp:(\d+)$/.exec(graphId)?.[1]) ||
+				records.comparisons.get(n)?.experiment;
+	const lab = /^v:/.test(graphId)
+		? records.variants.get(graphId.slice(2))?.lab
+		: undefined;
+	if (experiment) return { ...rest, openExperiment: `exp:${experiment}` };
+	if (lab) return { ...rest, lab };
+	return open && row.lab !== undefined && !row.experiment
+		? { ...row, openExperiment: `exp:${open.id}` }
+		: row;
 }
 
 /** `GET /api/live` (SSE): the newest seq, now and on every records change (see-graph#D25). */
