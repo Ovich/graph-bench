@@ -112,6 +112,7 @@ const piped = (env: Record<string, string>) => {
 	const run = Bun.spawnSync(["bun", "-e", script], {
 		env: { ...process.env, ...env },
 		stdout: "pipe",
+		windowsHide: true,
 	});
 	return new TextDecoder().decode(run.stdout);
 };
