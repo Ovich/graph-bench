@@ -4,7 +4,7 @@ import type { LabContext, LabParameterChange } from "@graph-bench/contracts";
 import { useState } from "react";
 import { type ContextBlock, ContextBlocks } from "../calls";
 import { countOf } from "../lib/amount-words";
-import { copyText, ValueDiff } from "../lib/json-viewer";
+import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
 import { type DiffLine, lineDiffOf } from "../lib/line-diff";
 import { jsonInText } from "../lib/read-json";
 import { TextChange } from "../lib/text-change";
@@ -251,9 +251,15 @@ export function RequestContext(props: {
 						/>
 					)}
 					{shownMode === "raw" ? (
-						<pre className="rawctx" data-testid="context-raw">
-							{JSON.stringify(context.sent ?? null, null, 2)}
-						</pre>
+						// the request as it was sent, read in the page's own viewer; copy gives it exact
+						<div className="rawctx" data-testid="context-raw">
+							<JsonViewer
+								value={context.sent ?? null}
+								path=""
+								openDepth={2}
+								toolbar={false}
+							/>
+						</div>
 					) : (
 						<div className="xc" data-component="call-context">
 							<ContextBlocks

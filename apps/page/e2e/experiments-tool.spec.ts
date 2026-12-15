@@ -231,8 +231,19 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 			.getByTestId("context-mode")
 			.getByRole("button", { name: "raw" })
 			.click();
+		// read in the page's JSON viewer; copy gives the request exactly as sent
+		await expect(
+			idea.getByTestId("context-raw").locator(".jv-tree"),
+		).toContainText("messages");
+		await page
+			.context()
+			.grantPermissions(["clipboard-read", "clipboard-write"]);
+		await idea
+			.getByTestId("round-context")
+			.getByRole("button", { name: "copy" })
+			.click();
 		const raw = JSON.parse(
-			(await idea.getByTestId("context-raw").textContent()) ?? "null",
+			await page.evaluate(() => navigator.clipboard.readText()),
 		) as Record<string, unknown>;
 		expect(raw.stream).toBe(true);
 		expect(raw).toHaveProperty("messages");

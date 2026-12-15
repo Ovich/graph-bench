@@ -372,6 +372,48 @@ test("what waits for the human wears an amber dot, and so do the places that lea
 	).toBe("none");
 });
 
+test("two samples side by side share the pane at every width and divider place, one over the other where narrow; nothing scrolls sideways", async ({
+	page,
+}) => {
+	const long = "x".repeat(600);
+	const json = JSON.stringify({
+		plan: { stops: ["museum", "harbour"], notes: "n ".repeat(200) },
+	});
+	await page.route(/\/api\/comparisons\/9$/, async (route) => {
+		const detail = await (await route.fetch()).json();
+		const [first] = detail.pairs;
+		first.a.text = `${long}\n${json}`;
+		first.b.text = json;
+		await route.fulfill({ json: detail });
+	});
+	await openAt(page, "compare:9");
+	await expect(page.getByTestId("compared-pair").first()).toBeVisible();
+	const sideways = () =>
+		page.evaluate(() => {
+			const side = document.querySelector(".split-side");
+			return [
+				(side?.scrollWidth ?? 0) - (side?.clientWidth ?? 0),
+				document.documentElement.scrollWidth - innerWidth,
+			];
+		});
+	for (const width of [1638, 1440, 1140, 1000, 900]) {
+		await page.setViewportSize({ width, height: 800 });
+		await expect.poll(sideways).toEqual([0, 0]);
+	}
+	// the divider through its range: the pane at its widest and its narrowest
+	await page.setViewportSize({ width: 1440, height: 800 });
+	const line = page.getByRole("separator");
+	for (const to of [120, 1300]) {
+		const box = await line.boundingBox();
+		if (!box) throw new Error("no divider");
+		await page.mouse.move(box.x + box.width / 2, box.y + 200);
+		await page.mouse.down();
+		await page.mouse.move(to, box.y + 200, { steps: 8 });
+		await page.mouse.up();
+		await expect.poll(sideways).toEqual([0, 0]);
+	}
+});
+
 test("an address opens what it names, with its row in view", async ({
 	page,
 }) => {

@@ -437,13 +437,15 @@
 .cp-block.one {
 	margin: 2px 0 10px 50px;
 }
+/* two samples share the width; where one cannot keep about 32 characters, they stand one over the other */
 .cp-two {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 32ch), 1fr));
 	gap: 12px;
 	margin-left: 50px;
 }
 .cp-two section {
+	min-width: 0;
 	padding: 10px 12px;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
@@ -468,6 +470,16 @@
 .cp-two section > div {
 	margin-top: 6px;
 	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+/* a JSON tree or a code block scrolls in its own box, never the pane */
+.cp-two section :is(pre, .jv) {
+	max-width: 100%;
+	overflow-x: auto;
+}
+.cp-two h5 > span:first-child {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 /* ── the pairs, over the whole window ── */
 .cp-pairs {
@@ -1541,4 +1553,11 @@
 	text-decoration: underline;
 	text-decoration-color: var(--line2);
 	text-underline-offset: 3px;
+}
+/* in a narrow pane the pairs give their indent back */
+@container side (max-width: 560px) {
+	.cp-two,
+	.cp-block.one {
+		margin-left: 0;
+	}
 }
