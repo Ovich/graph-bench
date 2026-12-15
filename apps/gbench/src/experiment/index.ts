@@ -299,6 +299,8 @@ export const Experiment = {
 	compared: versionsCompared,
 	/** One `--why` on all its cases, or the original, by key; the one a variant is a request of. */
 	versions: versionsOf,
+	/** Its rounds, its tries in each. */
+	rounds: roundsOf,
 	version: versionOfVariant,
 	versionTyped,
 	/** A version's answers by the number each is called. */

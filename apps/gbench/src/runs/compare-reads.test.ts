@@ -206,3 +206,20 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 		].join("\n"),
 	);
 });
+
+test("a version sent under two experiments costs in each what was sent under it: the rows add up to the experiment's spend", async () => {
+	const { bench, send } = await made(4, { n: "1" });
+	await send("shorter", "1");
+	await bench.experimentVerb({ end: true });
+	await bench.experiment(50);
+	await bench.resend({ tag: "t", n: "1" });
+	const records = bench.context.records;
+	for (const id of [1, 2]) {
+		const held = Compare.in(
+			bench.context as never,
+			records.experiments.get(id) as never,
+		);
+		const rows = held.versions.reduce((sum, { cost }) => sum + (cost ?? 0), 0);
+		expect(rows).toBeCloseTo(records.experiments.spendOf(id), 10);
+	}
+});
