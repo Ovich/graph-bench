@@ -79,6 +79,11 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 	);
 	expect(lines[1]).toMatch(/^improved /);
 	expect(done.text).toContain("cases 12");
+	// its judge named, its biases given whatever they are
+	expect(done.text).toContain(
+		"  judge sonnet-judge-v5, outside the bench, blind",
+	);
+	expect(done.text).toMatch(/\n {2}position bias \d+ %, 50 is none/);
 	expect(judges).toContain(
 		"imported · judged outside the bench · sonnet-judge-v5 · picks only · consistency 92 %",
 	);

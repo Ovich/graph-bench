@@ -107,6 +107,30 @@ export function unsentOriginalOf(
 	};
 }
 
+/**
+ * The original for these labs: the experiment's own where a lab has a request of it, each other lab's own request
+ * brought in and never sent beside it. The original sent elsewhere leaves a lab imported since its original all the same.
+ */
+export function originalFor(
+	context: LabContext,
+	held: HeldVersion | undefined,
+	labs: readonly LabRecord[],
+): HeldVersion | undefined {
+	const without = labs.filter(
+		(lab) => !held?.variants.some((variant) => variant.lab === lab.name),
+	);
+	const unsent = without.length
+		? unsentOriginalOf(context, without)
+		: undefined;
+	if (!held || !unsent) return held ?? unsent;
+	return {
+		...held,
+		cases: new Map([...held.cases, ...unsent.cases]),
+		caseOfLab: new Map([...held.caseOfLab, ...unsent.caseOfLab]),
+		variants: [...held.variants, ...unsent.variants],
+	};
+}
+
 /** `lab --from-request <file> --as <an existing lab>`: the request as the lab's next variant, or "unchanged". */
 export function reimported(
 	context: LabContext,

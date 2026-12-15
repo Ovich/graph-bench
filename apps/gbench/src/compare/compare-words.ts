@@ -296,10 +296,26 @@ function blockLines(
 		(sum, each) => sum + each.dollars,
 		0,
 	);
+	// the checks, a program's pass or fail of each, as the pane's table gives them
+	const held = comparisonsIn(context, experiment);
+	const checksOf = (key: string) =>
+		held.versions.find((version) => version.key === key)?.checks ?? [];
+	const percent = ({ count, of }: Count) => Math.round((100 * count) / of);
+	const checks = checksOf(a.key)
+		.flatMap((check) => {
+			const other = checksOf(b.key).find(({ name }) => name === check.name);
+			return other
+				? [
+						`${check.name} ${check.count}/${check.of} vs ${other.count}/${other.of}${percent(check) === percent(other) ? "" : ` (${percent(other)} % → ${percent(check)} %)`}`,
+					]
+				: [];
+		})
+		.join(", ");
 	const rows = {
 		improved: named((each) => each.clear && each.value > 0),
 		regressed: named((each) => each.clear && each.value < 0),
 		inconclusive: named((each) => !each.clear),
+		checks,
 		change: a.name,
 		unconfirmed:
 			isAsked &&

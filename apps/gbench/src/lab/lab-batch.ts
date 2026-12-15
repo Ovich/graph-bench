@@ -22,7 +22,7 @@ import {
 } from "./consts";
 import type { LabContext } from "./lab-context";
 import { readBody, readIndex } from "./lab-folder";
-import { unsentOriginalOf } from "./lab-reimport";
+import { originalFor } from "./lab-reimport";
 import {
 	boundOf,
 	gatedSendOf,
@@ -780,10 +780,9 @@ function askedOf(
 	if (tagged && !Array.isArray(tagged)) return tagged;
 	// an original brought in and never sent is the original all the same: it is sent when asked
 	const version =
-		held ??
-		(typed === ORIGINAL && tagged && experiment
-			? unsentOriginalOf(context, tagged)
-			: undefined);
+		typed === ORIGINAL && tagged && experiment
+			? originalFor(context, held, tagged)
+			: held;
 	const labs =
 		tagged ??
 		context.records.labs

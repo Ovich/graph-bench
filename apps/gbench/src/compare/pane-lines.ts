@@ -219,18 +219,20 @@ function howSureLines(
 		(each) => each.n === comparison.rubric,
 	)?.judge;
 	const count = pairs.won + pairs.lost + pairs.tied;
+	// an import's judge is no judge of the bench's: its biases are said whatever they are, as nobody else read its pairs
+	const { imported } = comparison;
 	const lines = [
 		`cases ${numbers.cases}${answersEach ? `, ${plural(answersEach, "sample")} each` : ""}: ${plural(count, "pair")}${pairs.noPick ? `, ${pairs.noPick} more with no pick` : ""}`,
 		longer &&
-			longer.count > 0.6 * longer.of &&
+			(imported || longer.count > 0.6 * longer.of) &&
 			`length bias ${ofAll(longer)}, 50 is none; ${Math.round(words.a)} words against ${Math.round(words.b)}${alike ? `; win rate at equal length ${sharePercent(alike.share)} % (${plural(alike.pairs, "pair")})` : "; no two are about as long"}`,
 		second &&
 			bias !== undefined &&
-			(bias > 0.6 || bias < 0.4) &&
+			(imported || bias > 0.6 || bias < 0.4) &&
 			`position bias ${ofAll(second)}, 50 is none`,
 		failed.a + failed.b > 0 &&
 			`failed: ${failed.a} of ${numberOf(held, comparison.a)}, ${failed.b} of ${numberOf(held, comparison.b)}: left out`,
-		`judges ${judges.of}, blind${instructions ? `; instructions ${instructions}` : ""}${comparison.replies ? `; the replies as their reader sees them, by ${comparison.replies}` : ""}${messagesLeftOut > 0 ? `; ${plural(messagesLeftOut, "message")} that differ kept from them: a fact in them goes with --sources` : ""}`,
+		`${imported ? `judge ${imported.judge}, outside the bench${imported.blind ? ", blind" : ", not blind"}` : `judges ${judges.of}, blind`}${instructions ? `; instructions ${instructions}` : ""}${comparison.replies ? `; the replies as their reader sees them, by ${comparison.replies}` : ""}${messagesLeftOut > 0 ? `; ${plural(messagesLeftOut, "message")} that differ kept from them: a fact in them goes with --sources` : ""}`,
 		selfCheck &&
 			`self-check compare:${selfCheck.n}: ${selfCheck.share === undefined ? "" : `win rate ${sharePercent(selfCheck.share)} %, `}consistency ${ofAll(selfCheck)}`,
 		choseBy &&

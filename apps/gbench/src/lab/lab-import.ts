@@ -9,7 +9,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { LabContext } from "./lab-context";
 import { readFiles, readIndex, writeFiles, writeIndex } from "./lab-folder";
 import { nameRefusal, openedLab } from "./lab-opening";
-import { requestBodyOf, unsentOriginalOf } from "./lab-reimport";
+import { originalFor, requestBodyOf } from "./lab-reimport";
 
 /** What a lab held before: its index, which says what it sends, and its files. */
 interface Held {
@@ -66,13 +66,13 @@ export function importedFiles(
 			: undefined;
 	// an original brought in and never sent is the original all the same: what is written from it says so
 	const parent =
-		held ??
-		(asked.from === ORIGINAL
-			? unsentOriginalOf(
+		asked.from === ORIGINAL
+			? originalFor(
 					context,
+					held,
 					named.flatMap(({ name }) => labs.get(name) ?? []),
 				)
-			: undefined);
+			: held;
 	if (asked.from && !parent)
 		return refusedWith(
 			`--from takes a version of the open experiment, v12 or original, not ${asked.from}`,
