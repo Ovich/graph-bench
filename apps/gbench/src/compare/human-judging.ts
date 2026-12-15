@@ -90,7 +90,7 @@ export function blindActed(
 ): BlindJudging | { left: number } | BlindRefusal {
 	const { comparisons } = context.records;
 	const record = comparisons.get(n);
-	if (!record?.ended || record.setup.kind === "same")
+	if (!record?.ended || record.setup.kind === "same" || record.setup.imported)
 		return { refused: `compare:${n} has no two versions judged yet` };
 	const { human, ...setup } = record.setup;
 	if (human?.finishedAt) return { refused: "they have finished: it stands" };

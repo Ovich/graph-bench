@@ -32,6 +32,8 @@ export interface ComparisonSetup
 	isShort: boolean;
 	/** By case. */
 	facts: Record<string, CaseFacts>;
+	/** `--import`: the file's name by its text, the judge, blind or not. */
+	imported?: { file: string; judge: string; blind: boolean };
 	/** The judges' files, in order: the pair at `file` 1 is in the first. */
 	files: string[];
 	/** `Rubric.n`, and what its judges are told beside the criteria: a rubric that changes meanwhile changes neither. */

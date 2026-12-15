@@ -289,7 +289,7 @@ async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 /** The line that says a start, and a taken port when the instance moved (see-graph#D11, v3-F10). */
 function startedLine(running: RunningInstance): string {
 	if (running.replacedVersion !== undefined)
-		return `restarted this folder's instance (was ${running.replacedVersion}); the page: gbench`;
+		return `restarted this folder's instance (was ${running.replacedVersion}); the page: ${pageUrlOf(running.record)}`;
 	const moved =
 		running.takenPort === undefined
 			? ""

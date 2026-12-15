@@ -127,7 +127,7 @@ function versionLines(
 	const foundOf = (n: number | undefined) => {
 		const held = read.comparisons.find((each) => each.n === n);
 		return held?.numbers
-			? `${held.numbers.grades ? `Δ ${signedGrade(held.numbers.grades.value)} ` : ""}${FINDING_WORDS[held.numbers.found]}${onCases(held.numbers.cases, held.casesShared)}${held.leftOut ? `, ${held.leftOut.a + held.leftOut.b} left out` : ""}`
+			? `${held.numbers.grades ? `Δ ${signedGrade(held.numbers.grades.value)} ` : ""}${FINDING_WORDS[held.numbers.found]}${onCases(held.numbers.cases, held.casesShared)}${held.leftOut ? `, ${held.leftOut.a + held.leftOut.b} left out` : ""}${held.imported ? `, imported · judged outside the bench · ${held.imported.judge}` : ""}`
 			: "";
 	};
 	const labelOf = ({ number, name }: ExperimentVersion) =>

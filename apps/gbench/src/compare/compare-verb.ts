@@ -29,6 +29,7 @@ import type {
 	PairRecord,
 	Records,
 } from "../records";
+import { importedComparison } from "./compare-import";
 import { lacksPicks } from "./compare-numbers";
 import { comparisonsIn } from "./compare-overview";
 import {
@@ -80,6 +81,9 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 	const isRejudged = request.flags.again === true;
 	const args =
 		isRejudged && !request.args.length ? undecided(context) : request.args;
+	const imported = textOf(request.flags.import);
+	if (imported)
+		return importedComparison(context, args, imported, request.inputText ?? "");
 	const asked = askedOf(context, { ...request, args });
 	if ("exit" in asked) return asked;
 	const answer = answerFor(asked, request);
@@ -91,7 +95,8 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 	const { context, experiment, a, b, kind, isFresh, replies } = asked;
 	const ofBoth = context.records.comparisons
 		.of(experiment.id)
-		.filter((each) => isOfBoth(each, a.key, b.key));
+		// what the bench judged: one judged outside it is history, never what follows
+		.filter((each) => isOfBoth(each, a.key, b.key) && !each.setup.imported);
 	const open = ofBoth.findLast((each) => !each.ended);
 	const picks = request.flags.picks ? (request.inputText ?? "") : "";
 	if (open) return readPicks(context, open, picks);
@@ -417,7 +422,7 @@ function undecided(context: LabContext): string[] {
 	const versions = Experiment.versions(context, experiment);
 	const compared = context.records.comparisons
 		.of(experiment.id)
-		.filter((each) => each.setup.kind !== "same");
+		.filter((each) => each.setup.kind !== "same" && !each.setup.imported);
 	const settled = comparisonsIn(context, experiment)
 		.decisions.filter(({ kind }) => kind !== "go on")
 		.map(({ version }) => version);
