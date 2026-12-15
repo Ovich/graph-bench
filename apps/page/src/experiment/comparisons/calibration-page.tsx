@@ -5,8 +5,10 @@ import type {
 	BlindReply,
 	CalibrationAct,
 	CalibrationPairs,
+	ComparisonDetail,
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { readJson } from "../../lib/read-json";
 import { isTextField } from "../../lib/text-field";
 import {
 	endCalibration,
@@ -17,6 +19,7 @@ import {
 	whysOf,
 } from "./calibration";
 import { CaseAsked } from "./case-asked";
+import { comparisonPathOf } from "./comparisons-reading";
 
 type Better = Extract<CalibrationAct, { act: "pick" }>["better"];
 const CHOICES: [key: string, better: Better, words: string][] = [
@@ -34,32 +37,68 @@ interface CalibrationPageProps {
 
 export function CalibrationPage(props: CalibrationPageProps) {
 	const { n } = props;
-	const [judging, setJudging] = useState<CalibrationPairs>();
+	const [drawn, setDrawn] = useState<CalibrationPairs>();
 	const [problem, setProblem] = useState<string>();
+	/** How many cases it has, before anything is drawn; none, it was started before and goes on. */
+	const [cases, setCases] = useState<number | "started">();
 	useEffect(() => {
 		let isLeft = false;
-		startCalibration(n).then((answer) => {
+		readCalibration(n).then(async (going) => {
+			if (going) {
+				if (!isLeft) setDrawn(going);
+				return;
+			}
+			const read = await readJson<ComparisonDetail>(comparisonPathOf(n));
 			if (isLeft) return;
-			if ("problem" in answer) setProblem(answer.problem);
-			else setJudging(answer.value);
+			if ("problem" in read) setProblem(read.problem);
+			else setCases(new Set(read.value.pairs.map((pair) => pair.case)).size);
 		});
 		return () => {
 			isLeft = true;
 		};
 	}, [n]);
-	if (judging?.pairs.length)
-		return <Judging {...props} pairs={judging.pairs} unseen={judging.unseen} />;
+	const start = async () => {
+		setCases("started");
+		const answer = await startCalibration(n);
+		if ("problem" in answer) setProblem(answer.problem);
+		else setDrawn(answer.value);
+	};
+	// nothing is drawn before they say so: a press that opened this by mistake leaves no trace
+	if (typeof cases === "number" && !drawn && !problem)
+		return (
+			<div className="cp-pairs calibration-page" data-testid="calibration-page">
+				<main className="calibration-first">
+					<h2>Calibrate: {cases} pairs</h2>
+					<p>
+						One pair of samples to each case, the two in an order drawn for you.
+						Which version wrote which, and what the judges found, stay hidden
+						until you finish; your picks are kept beside theirs, never in their
+						numbers.
+					</p>
+					<p>
+						<button type="button" className="cp-go" onClick={start}>
+							start
+						</button>
+						<button type="button" onClick={props.onLeft}>
+							← back
+						</button>
+					</p>
+				</main>
+			</div>
+		);
+	if (drawn?.pairs.length)
+		return <Calibrating {...props} pairs={drawn.pairs} unseen={drawn.unseen} />;
 	return (
 		<div className="cp-pairs calibration-page" data-testid="calibration-page">
 			<main>
 				<p>
 					{problem
-						? `It cannot be judged now: ${problem}`
-						: judging
+						? `It cannot be calibrated now: ${problem}`
+						: drawn
 							? "You have opened a pair of every case already: none is left to calibrate on."
 							: "reading the pairs…"}
 				</p>
-				{(problem || judging) && (
+				{(problem || drawn) && (
 					<button type="button" onClick={props.onLeft}>
 						← back
 					</button>
@@ -69,7 +108,7 @@ export function CalibrationPage(props: CalibrationPageProps) {
 	);
 }
 
-function Judging(
+function Calibrating(
 	props: CalibrationPageProps & Pick<CalibrationPairs, "pairs" | "unseen">,
 ) {
 	const { n, liveSeq } = props;
@@ -215,7 +254,7 @@ function Judging(
 			data-component="calibration-page"
 		>
 			<header>
-				<b>You are judging</b>
+				<b>You are calibrating</b>
 				<progress value={picked} max={pairs.length} />
 				<span data-testid="calibration-left" ref={said} tabIndex={-1}>
 					{left ? `${left}\u00a0left` : "calibrated: finish to see the result"}

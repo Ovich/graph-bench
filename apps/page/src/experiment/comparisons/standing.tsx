@@ -7,16 +7,19 @@ import type {
 	VersionKey,
 } from "@graph-bench/contracts";
 import {
+	DECISION_WORDS,
 	keepWords,
 	NO_OTHER_JUDGE,
 	recordedWords,
 } from "@graph-bench/contracts";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
+import { copyText } from "../../lib/json-viewer";
 import { Moment } from "../idea-parts";
 import { Delta, VerdictWord } from "./comparison-words";
 import {
 	isKeptUncertain,
+	nameOf,
 	ORIGINAL,
 	waitingOf,
 	withNoOtherJudge,
@@ -27,6 +30,8 @@ import { numberOf, VersionNumber } from "./version-name";
 
 export function Standing(props: {
 	held: ExperimentComparisons;
+	/** `exp:1`, said in what is copied for the chat. */
+	experiment: string;
 	onVersion: (key: VersionKey) => void;
 	onComparison: (n: number) => void;
 	onCalibrate: (n: number) => void;
@@ -76,9 +81,7 @@ export function Standing(props: {
 				</p>
 			</section>
 			{waiting && (
-				<section className="waits" data-testid="human-decision">
-					<Waiting {...props} waiting={waiting} others={others.length} />
-				</section>
+				<Waiting {...props} waiting={waiting} others={others.length} />
 			)}
 			{held.rubricProposed && (
 				<section className="waits" data-testid="rubric-waits">
@@ -152,6 +155,7 @@ export function Confirmed(props: {
 
 function Waiting(props: {
 	held: ExperimentComparisons;
+	experiment: string;
 	waiting: VersionDecision;
 	others: number;
 	onVersion: (key: VersionKey) => void;
@@ -166,8 +170,12 @@ function Waiting(props: {
 		compared
 			? props.onComparison(compared.n)
 			: props.onVersion(waiting.version);
+	const said = `${props.experiment}: ${DECISION_WORDS[waiting.kind]} ${numberOf(held, waiting.version)}${compared ? ` (compare:${compared.n})` : ""}`;
 	return (
-		<>
+		// the card is one target, its comparison; the Keep button in it is the keyboard's way there
+		// biome-ignore lint/a11y/noStaticElementInteractions: the button inside takes the keys.
+		// biome-ignore lint/a11y/useKeyWithClickEvents: the button inside takes the keys.
+		<section className="waits" data-testid="human-decision" onClick={open}>
 			<h3>
 				human decision
 				{others > 0 && `, and ${others} more`}
@@ -175,7 +183,9 @@ function Waiting(props: {
 			<button type="button" onClick={open}>
 				{{ keep: "Keep", drop: "Drop", "go on": "Continue" }[waiting.kind]}
 			</button>{" "}
-			<VersionNumber held={held} of={waiting.version} named asked />
+			<span className="cp-v">
+				{numberOf(held, waiting.version)} {nameOf(held, waiting.version)}?
+			</span>
 			<p>
 				{compared ? (
 					<Explained
@@ -196,16 +206,31 @@ function Waiting(props: {
 					<span>not compared</span>
 				)}
 				<span className="quiet">say yes or no to your agent in the chat</span>
+				<button
+					type="button"
+					className="quiet cp-copy"
+					title={`copy “${said}”`}
+					onClick={(event) => {
+						event.stopPropagation();
+						copyText(said);
+					}}
+				>
+					copy
+				</button>
 			</p>
 			{compared && !compared.calibration && (
 				<button
 					type="button"
 					className="cp-first-act"
-					onClick={() => props.onCalibrate(compared.n)}
+					onClick={(event) => {
+						// its own target in the card
+						event.stopPropagation();
+						props.onCalibrate(compared.n);
+					}}
 				>
 					calibrate
 				</button>
 			)}
-		</>
+		</section>
 	);
 }

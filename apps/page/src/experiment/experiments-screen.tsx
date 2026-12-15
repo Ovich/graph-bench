@@ -3,6 +3,7 @@
 // (PD12, PD94).
 import {
 	type ComparisonDetail,
+	type ExperimentComparisons,
 	type ExperimentDetail,
 	type ExperimentList,
 	type ExperimentRound,
@@ -34,6 +35,7 @@ import {
 	sidesOf,
 	useComparisons,
 	versionOfRow,
+	waitingOf,
 } from "./comparisons/comparisons-reading";
 import {
 	OpensRubric,
@@ -56,6 +58,7 @@ import {
 } from "./experiment-head";
 import { IdeaPane } from "./idea-pane";
 import {
+	type CallLane,
 	type ExperimentRows,
 	experimentOfLab,
 	experimentRowsOf,
@@ -70,7 +73,11 @@ import "./comparisons/comparisons.css";
 
 /** A version, by one of its rounds; or a comparison, and the pair of it read over the whole window. */
 interface ExperimentPlace {
-	round?: Pick<ExperimentRound, "variant" | "round"> & { try?: number };
+	choose?: number;
+	round?: Pick<ExperimentRound, "variant" | "round"> & {
+		try?: number;
+		case?: true;
+	};
 	comparison?: {
 		n: number;
 		pair?: number;
@@ -393,9 +400,12 @@ function OpenedExperiment(
 	// a row pressed is read from its top; an address that came otherwise (typed, Back, a link) names one call of it
 	const pressed = useRef<string>(undefined);
 	const addressed =
-		place.round?.variant === pressed.current ? undefined : place.round;
+		place.round?.variant === pressed.current || place.round?.case
+			? undefined
+			: place.round;
 	useEffect(() => {
-		if (place.round?.variant !== pressed.current) pressed.current = undefined;
+		if (place.round?.variant !== pressed.current && !place.round?.case)
+			pressed.current = undefined;
 	}, [place.round]);
 	// what is typed is looked for in the replies, and only the versions have some; a version's address opens on its line
 	const tab: Tab =
@@ -412,6 +422,16 @@ function OpenedExperiment(
 		pressed.current = round?.variant;
 		goTo({ round });
 	};
+	/** A case opened in a version's panel is a place of its own: Back closes it. */
+	const openCase = (row: IdeaRow, lane: CallLane | undefined) => {
+		const round = lane?.own.at(-1);
+		goTo({
+			round:
+				lane && round
+					? { variant: lane.variant, round: round.round, case: true }
+					: newestRoundOf(row),
+		});
+	};
 	const openKey = (key: string) =>
 		held && openVersion(rowOfVersion(held, versions, key));
 	/** `v:<variant>/t:<n>`: its version, its case opened on it, and it marked. */
@@ -427,8 +447,13 @@ function OpenedExperiment(
 			round: { variant, round: round.round, try: Number(n) },
 		});
 	};
-	const openComparison = (n: number) => goTo({ comparison: { n } });
-	const judge = (n: number) => goTo({ comparison: { n, calibrating: true } });
+	// from the chart or a version, the list turns to where it is
+	const openComparison = (n: number) => {
+		setTab("comparisons");
+		goTo({ comparison: { n } });
+	};
+	const calibrate = (n: number) =>
+		goTo({ comparison: { n, calibrating: true } });
 	const open = (shown: Shown | undefined) => {
 		if (!shown) return goTo({});
 		if ("version" in shown) return openVersion(shown.version);
@@ -457,6 +482,10 @@ function OpenedExperiment(
 					onPick={props.onPick}
 					lastAt={experiment.state === "running" ? rows.lastAt : undefined}
 					unread={props.unread}
+					choose={place.choose}
+					onHuman={
+						held && humanTargetOf(held, openComparison, calibrate, openRubric)
+					}
 				/>
 			)}
 			<div className="toolwrap" data-testid="experiments-screen">
@@ -584,6 +613,10 @@ function OpenedExperiment(
 											found={foundIn}
 											first={first}
 											named={addressed}
+											openedCase={
+												place.round?.case ? place.round.variant : undefined
+											}
+											onCase={(lane) => openCase(shown.version, lane)}
 											onFirst={setFirst}
 											onOpenCall={props.onOpenCall}
 										/>
@@ -598,7 +631,7 @@ function OpenedExperiment(
 												pair={place.comparison?.pair}
 												reads={place.comparison?.reads}
 												onCalibrate={() =>
-													place.comparison && judge(place.comparison.n)
+													place.comparison && calibrate(place.comparison.n)
 												}
 											/>
 										)
@@ -612,9 +645,10 @@ function OpenedExperiment(
 											<div className="cp-top">
 												<Standing
 													held={held}
+													experiment={experiment.id}
 													onVersion={openKey}
 													onComparison={openComparison}
-													onCalibrate={judge}
+													onCalibrate={calibrate}
 												/>
 												<StepsGraph
 													held={held}
@@ -846,4 +880,21 @@ function ExperimentFacts(props: {
 			)}
 		</>
 	);
+}
+
+/** What the state's "human needed" leads to: the decision's comparison, the judging left, else the proposed rubric. */
+function humanTargetOf(
+	held: ExperimentComparisons,
+	openComparison: (n: number) => void,
+	calibrate: (n: number) => void,
+	openRubric: (key: RubricKey) => void,
+): (() => void) | undefined {
+	const calibrating = held.comparisons.find(
+		(each) => each.calibration && !each.calibration.found,
+	);
+	if (calibrating) return () => calibrate(calibrating.n);
+	const n = waitingOf(held)[0]?.comparison;
+	if (n !== undefined) return () => openComparison(n);
+	if (held.rubricProposed) return () => openRubric("proposed");
+	return undefined;
 }

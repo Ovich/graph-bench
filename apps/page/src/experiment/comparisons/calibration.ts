@@ -36,7 +36,7 @@ export function sawPair(n: number, pair: number): void {
 }
 
 /** The reasons written and not yet sent with a pick: kept while the page is left, and gone with the judging. */
-const WHYS = "gbench:judging-whys:";
+const WHYS = "gbench:calibration-whys:";
 export const whysOf = (n: number): Record<string, string> =>
 	JSON.parse(sessionStorage.getItem(`${WHYS}${n}`) ?? "{}");
 export const keepWhys = (n: number, whys: Record<string, string>) =>

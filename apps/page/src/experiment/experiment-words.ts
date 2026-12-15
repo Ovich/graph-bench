@@ -20,7 +20,7 @@ export const humanNeededFor = ({
 	waitsForHuman &&
 	{
 		question: "your agent asked you something in the chat",
-		judging: "your judging is not finished",
+		judging: "your calibration is not finished",
 		decision: "a decision waits for your yes",
 	}[waitsForHuman];
 

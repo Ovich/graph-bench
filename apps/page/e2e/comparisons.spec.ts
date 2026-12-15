@@ -179,6 +179,62 @@ test("a comparison judged outside the bench is a row like any, said imported, it
 	);
 });
 
+test("a case opened in a version's panel is a place: Back closes it; a comparison opened from the panel turns the list to it", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	await page.getByRole("button", { name: /^Versions/ }).click();
+	await page.getByTestId("version-row").first().click();
+	const open = page.locator(".callsec.open");
+	const before = await open.count();
+	await page.locator(".callsec:not(.open) .cs-head").first().click();
+	await expect(open).toHaveCount(before + 1);
+	await expect.poll(() => addressOf(page)).toMatch(/\/case$/);
+	await page.goBack();
+	await expect(open).toHaveCount(before);
+	await page.getByTestId("compared").getByRole("button").first().click();
+	await expect(
+		page.getByRole("button", { name: /^Comparisons/ }),
+	).toHaveAttribute("aria-pressed", "true");
+	await expect(page.locator(".cp-item.open")).toBeInViewport();
+});
+
+test("the decision card is one target, its sentence is copied for the chat; the state leads to it", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	const card = page.getByTestId("human-decision");
+	await expect(card.getByRole("button", { name: "copy" })).toHaveAttribute(
+		"title",
+		/copy “exp:2: keep v\d+ \(compare:\d+\)”/,
+	);
+	await card.locator("h3").click();
+	await expect(page.getByTestId("opened-comparison")).toBeVisible();
+	await expect.poll(() => addressOf(page)).toMatch(/^compare:\d+$/);
+	await page.goBack();
+	await expect(page.getByTestId("opened-comparison")).toBeHidden();
+	await page.getByTestId("experiment-state").click();
+	await expect(page.getByTestId("opened-comparison")).toBeVisible();
+});
+
+test("a typed address that is not there is said at the bar, and the page stays", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	const at = await addressOf(page);
+	await page.getByTestId("address-bar").click();
+	await page.getByTestId("address-input").fill("compare:999");
+	await page.keyboard.press("Enter");
+	await expect(page.getByTestId("address-problem")).toHaveText(
+		"no comparison compare:999",
+	);
+	expect(await addressOf(page)).toBe(at);
+	await page.getByTestId("address-input").fill("v1");
+	await page.keyboard.press("Enter");
+	await expect(page.getByTestId("opened-idea")).toBeVisible();
+	await expect(page.locator(".cp-item.open")).toContainText("v1");
+});
+
 test("an address opens what it names, with its row in view", async ({
 	page,
 }) => {
@@ -317,6 +373,10 @@ test("a human calibrates, blind: nothing names a side, what it found is nowhere 
 	const judge = page.getByTestId("calibration-page");
 	const left = page.getByTestId("calibration-left");
 	await opened.getByRole("button", { name: "calibrate" }).click();
+	// nothing is drawn before they say so: the count, what stays hidden, and a way back
+	await expect(judge).toContainText(/Calibrate: \d+ pairs/);
+	await expect(left).toHaveCount(0);
+	await judge.getByRole("button", { name: "start" }).click();
 	await expect(left).toHaveText(/8\sleft/);
 	// the page alone, and no word of the two versions, of a result or of an address
 	await expect(page.getByTestId("app-shell")).toHaveCount(0);
@@ -336,11 +396,11 @@ test("a human calibrates, blind: nothing names a side, what it found is nowhere 
 	await expect(page.getByTestId("compared-pair")).toHaveCount(0);
 	await expect(page.getByTestId("experiment-state")).toHaveAttribute(
 		"title",
-		"your judging is not finished",
+		"your calibration is not finished",
 	);
 	await expect(page.getByTestId("experiments-entry")).toHaveAttribute(
 		"title",
-		/^Experiments: human needed: exp:\d+, your judging is not finished$/,
+		/^Experiments: human needed: exp:\d+, your calibration is not finished$/,
 	);
 	await page.reload();
 	await page.getByRole("button", { name: "go on calibrating" }).click();
@@ -429,6 +489,7 @@ test("a human calibrates, blind: nothing names a side, what it found is nowhere 
 		.click();
 	await expect(rowOf(page, 9)).toContainText("improved");
 	await opened.getByRole("button", { name: "calibrate" }).click();
+	await judge.getByRole("button", { name: "start" }).click();
 	await expect(left).toHaveText(/8\sleft/);
 	const asked: string[] = [];
 	for (let at = 7; at >= 0; at--) {
@@ -780,16 +841,19 @@ test("in a low window the chart folds to its line, so that rows stay in sight", 
 	await expect(page.locator(".cp-frame")).toBeVisible();
 });
 
-test("with no run to show, the page opens on the experiment that needs the human; a name in a card opens its version", async ({
+test("with no run to show, the page opens on the experiment that needs the human; its card opens the comparison, the baseline's name its version", async ({
 	page,
 }) => {
 	await page.goto(base);
 	await expect.poll(() => addressOf(page)).toBe("exp:2");
+	await page.getByTestId("baseline").locator(".cp-v").click();
+	await expect(page.getByTestId("baseline-view")).toBeVisible();
+	// the decision's card is one target, whatever is pressed in it
 	await page
 		.getByTestId("human-decision")
 		.getByText("What is closed said first")
 		.click();
-	await expect(page.locator(".insp-head .cp-v")).toHaveText("v9");
+	await expect(page.getByTestId("opened-comparison")).toBeVisible();
 });
 
 test("a comparison that comes while another is open moves no row under the human's eyes", async ({

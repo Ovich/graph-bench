@@ -6,7 +6,7 @@ import type {
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
-import { addressFrom, type HeldPlaces } from "./page-address";
+import { addressFrom, checkedAddress, type HeldPlaces } from "./page-address";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
@@ -96,6 +96,8 @@ export function AddressField(props: {
 	graphIds: string[];
 	experiments: ExperimentSummary[];
 	held: HeldPlaces;
+	/** The experiment shown, or open. */
+	current?: string;
 	onGo: (address: PageAddress) => void;
 	onClose: () => void;
 }) {
@@ -116,15 +118,19 @@ export function AddressField(props: {
 					setProblem(null);
 				}}
 				onBlur={props.onClose}
-				onKeyDown={(event) => {
+				onKeyDown={async (event) => {
 					if (event.key === "Escape") props.onClose();
 					if (event.key !== "Enter") return;
-					const reading = addressFrom(
-						typed,
-						props.projectName,
-						props.graphIds,
-						props.experiments,
-						props.held,
+					// read once, when it is entered; the page stays where it is if it is not there
+					const reading = await checkedAddress(
+						addressFrom(
+							typed,
+							props.projectName,
+							props.graphIds,
+							props.experiments,
+							props.held,
+							props.current,
+						),
 					);
 					if ("problem" in reading) return setProblem(reading.problem);
 					props.onGo(reading.goTo);

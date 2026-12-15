@@ -124,6 +124,9 @@ export function CallsTable(props: {
 	asked?: (lane: CallLane) => boolean;
 	/** The call an address names: opened and in view, each time another is named. */
 	named?: { variant: string };
+	/** The one opened as a place: Back closes it, and opens the one before. */
+	placed?: string;
+	onPlace: (variant: string | undefined) => void;
 	/** What passing a check is, as the human agreed it. */
 	ruleOf?: (check: string) => string | undefined;
 	children: (
@@ -135,9 +138,18 @@ export function CallsTable(props: {
 		},
 	) => ReactNode;
 }) {
-	const { asked, named, ruleOf } = props;
+	const { asked, named, ruleOf, placed } = props;
 	const { ref, width } = useWidth<HTMLDivElement>();
 	const [chosen, setChosen] = useState<Record<string, boolean>>({});
+	const [placedWas, setPlacedWas] = useState(placed);
+	if (placed !== placedWas) {
+		setPlacedWas(placed);
+		setChosen({
+			...chosen,
+			...(placedWas ? { [placedWas]: false } : {}),
+			...(placed ? { [placed]: true } : {}),
+		});
+	}
 	const [count, setCount] = useState(CALLS_AT_ONCE);
 	// opened as the idea was; more calls coming never close them
 	const [openedFirst] = useState(
@@ -168,11 +180,15 @@ export function CallsTable(props: {
 	}, [named, ref]);
 	const isFirst = (lane: CallLane) =>
 		Number(lane.variant === ahead) * 2 + Number(asked?.(lane) ?? false);
-	const lanes =
+	const sorted =
 		asked || ahead
 			? [...props.lanes].sort((a, b) => isFirst(b) - isFirst(a))
 			: props.lanes;
 	const read = useSteady(ref, asked);
+	// what stood above the call being read stays above it: holding it never asks to scroll above the top
+	const before = useRef<string[]>([]);
+	const lanes = keptAbove(sorted, before.current, read);
+	before.current = lanes.map((lane) => lane.variant);
 	const readAt = lanes.findIndex((lane) => lane.variant === read);
 	const namedAt = lanes.findIndex((lane) => lane.variant === met?.variant);
 	const drawn = drawnTo(
@@ -250,7 +266,10 @@ export function CallsTable(props: {
 					{props.children(lane, {
 						open: isOpen(lane),
 						onToggle: () => {
-							setChosen((was) => ({ ...was, [lane.variant]: !isOpen(lane) }));
+							const opens = !isOpen(lane);
+							setChosen((was) => ({ ...was, [lane.variant]: opens }));
+							if (opens) props.onPlace(lane.variant);
+							else if (lane.variant === placed) props.onPlace(undefined);
 							setCurrent(lane.variant);
 							setGone(undefined);
 						},
@@ -284,6 +303,28 @@ function bringToTop(table: HTMLElement | null, variant: string) {
 		heads.getBoundingClientRect().height;
 }
 
+/** In the new order, but each call that stood above `read` before is still above it. */
+function keptAbove(
+	lanes: CallLane[],
+	before: string[],
+	read: string | undefined,
+): CallLane[] {
+	const at = read === undefined ? -1 : before.indexOf(read);
+	const held = lanes.find((lane) => lane.variant === read);
+	if (at < 0 || !held) return lanes;
+	const above = new Set(before.slice(0, at));
+	const heldAt = lanes.indexOf(held);
+	const first = lanes.filter(
+		(lane, index) =>
+			lane !== held && (above.has(lane.variant) || index < heldAt),
+	);
+	return [
+		...first,
+		held,
+		...lanes.filter((lane) => lane !== held && !first.includes(lane)),
+	];
+}
+
 /** A line that says it: its tries with no reply. */
 export function LostOf(props: { lane: CallLane }) {
 	const lost = lostOf(props.lane.own);
@@ -312,7 +353,13 @@ function useSteady(
 		if (!row?.isConnected || top === undefined) return;
 		const moved = row.getBoundingClientRect().top - top;
 		const scroller = sideOf(row);
-		if (scroller && Math.abs(moved) > 0.5) scroller.scrollTop += moved;
+		if (!scroller || Math.abs(moved) <= 0.5) return;
+		// near the end there may be too little to scroll by: the table grows by what is missing
+		const room =
+			scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+		if (moved > room && table.current)
+			table.current.style.paddingBottom = `${Number.parseFloat(table.current.style.paddingBottom || "0") + moved - room}px`;
+		scroller.scrollTop += moved;
 	});
 	return held.current?.row.dataset.variant;
 }

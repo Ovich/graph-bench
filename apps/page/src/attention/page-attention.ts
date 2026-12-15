@@ -32,8 +32,14 @@ export interface FromClient {
 export interface LabPlace {
 	lab: string;
 	experiment?: string;
+	/** The picker opened on it, when it was pressed: several wait for the human. */
+	choose?: number;
 	/** `try`: one of its replies, by its number. */
-	round?: LabRoundRef & { try?: number };
+	round?: LabRoundRef & {
+		try?: number;
+		/** Opened as a case in its version's panel. */
+		case?: true;
+	};
 	/** A comparison, and the pair of it that is read, or a human judging it; with no experiment named, the comparison says whose it is. */
 	comparison?: {
 		n: number;

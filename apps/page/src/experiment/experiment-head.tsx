@@ -34,8 +34,13 @@ export function ExperimentPicker(props: {
 	labsOutside: string[];
 	picked: ExperimentsPick;
 	onPick: (pick: ExperimentsPick) => void;
+	/** Changed, it opens: several wait for the human. */
+	opens?: number;
 }) {
 	const [open, setOpen] = useState(false);
+	useEffect(() => {
+		if (props.opens) setOpen(true);
+	}, [props.opens]);
 	const root = useRef<HTMLSpanElement>(null);
 	useDismiss(open, root, () => setOpen(false));
 	const pick = (chosen: ExperimentsPick) => {
@@ -133,6 +138,10 @@ export function ExperimentHead(props: {
 	lastAt?: string;
 	/** The read after the one shown failed, in words: said on the time. */
 	unread?: string;
+	/** The picker opens. */
+	choose?: number;
+	/** To what waits for the human: the card, the proposed rubric or the judging; none, it is said in the chat. */
+	onHuman?: () => void;
 }) {
 	const { experiment } = props;
 	// Pressed, the toggle and the state show the move at once (D25); once the records report it, they alone are shown,
@@ -168,6 +177,7 @@ export function ExperimentHead(props: {
 				labsOutside={props.labsOutside}
 				picked={{ experiment: experiment.id }}
 				onPick={props.onPick}
+				opens={props.choose}
 			/>
 			<span className="grow" />
 			{refusal && (
@@ -175,15 +185,18 @@ export function ExperimentHead(props: {
 					the bench refused it: {refusal}
 				</span>
 			)}
-			<span
+			<button
+				type="button"
 				className={`pill x-${stateLookOf(shownState)}`}
 				data-testid="experiment-state"
 				data-component="experiment-state"
 				data-state={shownState}
 				title={humanNeededFor(experiment)}
+				disabled={!props.onHuman}
+				onClick={props.onHuman}
 			>
 				{stateWordsOf(shownState)}
-			</span>
+			</button>
 			{(experiment.ended ?? props.lastAt) && (
 				<span className="xlast" title={props.unread}>
 					{experiment.ended
