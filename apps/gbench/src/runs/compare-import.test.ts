@@ -102,6 +102,13 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 		),
 	);
 	expect(graded.text).toMatch(/^ {2}dates {2}\+2\.0/m);
+	// a file that judges fewer cases than both versions have says so
+	const fewer = await bench.compare(
+		["v1", "original"],
+		{ import: "fewer.jsonl" },
+		linesOf(cases.slice(0, 10), () => "a"),
+	);
+	expect(fewer.text.split("\n")[0]).toContain("improved, on 10 of 12 cases");
 });
 
 test("imported is history wherever comparisons are shown, and decides nothing that needs the bench's judges", async () => {

@@ -7,6 +7,7 @@ import { namedByText } from "../lib/named-by-text";
 import { firstOf } from "../lib/plural";
 import { refused as refusedAnswer } from "../lib/verb-answers";
 import type { PairRecord } from "../records";
+import { commonCases } from "./compare-pairs";
 import { numbersIn } from "./compare-reads";
 import { comparisonAnswer } from "./compare-words";
 
@@ -81,7 +82,8 @@ export function importedComparison(
 	const setup = {
 		kind: "imported" as const,
 		criteria: criteria.map((name) => ({ name, asks: "" })),
-		casesShared: new Set(held.map((pair) => pair.case)).size,
+		// the cases both versions have, of which the file may judge fewer: "on 20 of 21 cases"
+		casesShared: commonCases(a, b).length,
 		failed: { a: 0, b: 0 },
 		isShort: false,
 		messagesLeftOut: 0,
