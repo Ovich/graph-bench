@@ -299,8 +299,8 @@ function LabFacts(props: {
 		<>
 			<Fact
 				lead
-				value={rows.tryCount}
-				label={`${rows.tryCount === 1 ? "sample" : "samples"} of ${countOf(lab.variantCount, "version")}`}
+				value={rows.tryCount - rows.lost}
+				label={`${rows.tryCount - rows.lost === 1 ? "sample" : "samples"} of ${countOf(lab.variantCount, "version")}`}
 			/>
 			<Fact value={dollarsOf(lab.spent)} label="spent" testId="lab-spent" />
 			{lab.match && (
@@ -867,7 +867,7 @@ function ExperimentFacts(props: {
 		<>
 			<Fact
 				lead
-				value={rows.tryCount}
+				value={rows.tryCount - rows.lost}
 				label={
 					<Explained
 						says={
@@ -882,7 +882,7 @@ function ExperimentFacts(props: {
 							</>
 						}
 					>
-						{rows.tryCount === 1 ? "sample" : "samples"}
+						{rows.tryCount - rows.lost === 1 ? "sample" : "samples"}
 					</Explained>
 				}
 			/>

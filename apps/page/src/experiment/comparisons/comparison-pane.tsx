@@ -242,24 +242,26 @@ function SelfCheck(props: {
 	const { consistency, share, second, longer } = comparison.numbers ?? {};
 	return (
 		<div className="cp-head" data-testid="verdict">
-			{consistency && (
-				<>
-					<p className="cp-big">
-						<Explained says={SAYS.selfCheck}>
-							<span className="cp-verdict look">self-check</span>
-						</Explained>
-						<Explained says={SAYS.consistency}>consistency</Explained>{" "}
-						<b>{ofAll(consistency)}</b>
-					</p>
-					<p>
-						Each pair, two samples of {numberOf(held, comparison.a)}, was read
-						twice, the second time the other way round: the same one was picked
-						in <b>{consistency.count}</b> of {consistency.of}.
-						{share &&
-							` Its win rate is ${sharePercent(share.value)}%: near 50, the judge favours no side.`}
-					</p>
-				</>
-			)}
+			<p className="cp-big">
+				<Explained says={SAYS.selfCheck}>
+					<span className="cp-verdict look">self-check</span>
+				</Explained>
+				{share && (
+					<>
+						<Explained says={SAYS.winRate}>win rate</Explained>{" "}
+						<b>{sharePercent(share.value)}%</b>
+					</>
+				)}
+				<Explained says={SAYS.consistency}>consistency</Explained>{" "}
+				<b>{consistency ? ofAll(consistency) : "not measured"}</b>
+			</p>
+			<p>
+				{numberOf(held, comparison.a)} against itself: a win rate near 50 says
+				the judge favours no side.{" "}
+				{consistency
+					? `Each pair was read twice, the second time the other way round: the same one was picked in ${consistency.count} of ${consistency.of}.`
+					: "No pair was read both ways round."}
+			</p>
 			<p className="quiet">
 				{second && `position bias ${ofAll(second)}`}
 				{longer && `, length bias ${ofAll(longer)}`}; 50 is none.{" "}

@@ -177,6 +177,34 @@ test("a comparison judged outside the bench is a row like any, said imported, it
 	await expect(page.getByTestId("imported")).toHaveText(
 		"imported · judged outside the bench · sonnet-judge-v5",
 	);
+	// how far to trust it names its judge, never "0 judges"
+	await page.getByTestId("how-sure").locator("summary").click();
+	await expect(page.getByTestId("how-sure")).toContainText(
+		"sonnet-judge-v5, judged outside the bench, blind",
+	);
+});
+
+test("a self-check says its win rate, near 50 being good, and its consistency, in its row and its pane", async ({
+	page,
+}) => {
+	await page.route(/\/api\/experiments\/[^/]+\/comparisons$/, async (route) => {
+		const held = await (await route.fetch()).json();
+		const nine = held.comparisons.find((each: { n: number }) => each.n === 9);
+		Object.assign(nine, { kind: "selfCheck", b: nine.a });
+		Object.assign(nine.numbers, {
+			share: { value: 0.52, low: 0.4, high: 0.64 },
+			consistency: { count: 16, of: 21 },
+		});
+		await route.fulfill({ json: held });
+	});
+	await openAt(page, "exp:2");
+	await expect(rowOf(page, 9)).toContainText("self-check");
+	await expect(rowOf(page, 9).locator(".c-share")).toContainText("52%");
+	await expect(rowOf(page, 9).locator(".c-diff")).toContainText("76%");
+	await rowOf(page, 9).click();
+	const verdict = page.getByTestId("verdict");
+	await expect(verdict).toContainText(/win rate\s*52%/);
+	await expect(verdict).toContainText(/consistency\s*76%/);
 });
 
 test("a case opened in a version's panel is a place: Back closes it; a comparison opened from the panel turns the list to it", async ({

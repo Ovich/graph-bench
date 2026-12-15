@@ -63,7 +63,12 @@ export function VersionsList(props: {
 		>
 			<i aria-hidden="true">{isUnfolded ? "▾" : "▸"}</i>
 			<b>{unchanged.length} with no recorded change</b>
-			<span>{countOf(sumOf(unchanged, "tryCount"), "sample")}</span>
+			<span>
+				{countOf(
+					sumOf(unchanged, "tryCount") - sumOf(unchanged, "lost"),
+					"sample",
+				)}
+			</span>
 			<span>{dollarsOf(sumOf(unchanged, "cost"))}</span>
 		</button>
 	);
@@ -166,7 +171,7 @@ export function VersionsList(props: {
 	);
 }
 
-const sumOf = (rows: IdeaRow[], what: "tryCount" | "cost"): number =>
+const sumOf = (rows: IdeaRow[], what: "tryCount" | "cost" | "lost"): number =>
 	rows.reduce((sum, row) => sum + row[what], 0);
 
 /** What most versions need not say: a part judged, a check that fails more than in what it was compared with. */
@@ -177,7 +182,7 @@ function unusualOf(
 	newest: Comparison | undefined,
 ): string {
 	return [
-		!held && countOf(row.tryCount, "sample"),
+		!held && countOf(row.tryCount - row.lost, "sample"),
 		row.rounds.some((round) => round.sending) && "sending",
 		row.lost > 0 && `${row.lost} failed`,
 	]

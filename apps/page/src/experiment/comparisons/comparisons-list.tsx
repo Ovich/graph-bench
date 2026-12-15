@@ -164,7 +164,7 @@ function ComparisonCells(props: {
 				)}
 			</span>
 			<span className="c-share">
-				{kind !== "selfCheck" && numbers?.share && (
+				{numbers?.share && (
 					<>
 						{sharePercent(numbers.share.value)}%{" "}
 						<i>

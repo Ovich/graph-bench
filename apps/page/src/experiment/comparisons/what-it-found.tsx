@@ -298,13 +298,18 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 		[
 			"judges",
 			SAYS.judges,
-			`${judges.of}, blind${instructions ? `; instructions ${instructions}` : ""}${messagesLeftOut > 0 ? `; ${countOf(messagesLeftOut, "message")} that differ kept from them` : ""}`,
+			comparison.imported
+				? `${comparison.imported.judge}, judged outside the bench${comparison.imported.blind ? ", blind" : ", not blind"}`
+				: `${judges.of}, blind${instructions ? `; instructions ${instructions}` : ""}${messagesLeftOut > 0 ? `; ${countOf(messagesLeftOut, "message")} that differ kept from them` : ""}`,
 		],
 		[
 			"consistency",
 			SAYS.consistency,
-			selfCheck &&
-				`${ofAll(selfCheck)}, compare:${selfCheck.n}${selfCheck.share === undefined ? "" : `; win rate ${sharePercent(selfCheck.share)}%, near 50 is good`}`,
+			// this comparison's own where its pairs were read both ways round, else its judge's newest self-check
+			numbers.consistency
+				? `${ofAll(numbers.consistency)}, its pairs read both ways round`
+				: selfCheck &&
+					`${ofAll(selfCheck)}, compare:${selfCheck.n}${selfCheck.share === undefined ? "" : `; win rate ${sharePercent(selfCheck.share)}%, near 50 is good`}`,
 		],
 		[
 			"chosen by them",
