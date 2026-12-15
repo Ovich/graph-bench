@@ -374,7 +374,7 @@ const verbTable: VerbEntry[] = [
 			"  a version is typed by its number, v12, by any of its requests, v:<variant>, or original",
 			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
 			"  --pairs <1-10>   pairs of samples a case, default 3; 1 is a pilot: one judge, a direction and no verdict, enough for go-on or drop; so is any where most cases have one sample",
-			"  --again   the same samples by a rubric that changed since, nothing sent; without a version, the last whole comparison judged under an older rubric whose version has no decision since the rubric in force, a kept baseline among them; none, the list",
+			"  --again   the same samples by a rubric that changed since, nothing sent; without a version, the last whole comparison judged under an older rubric whose version has no decision since the rubric in force, a kept baseline among them, never two whose comparison is still with its judges (finish that first); none, the list",
 			"  --fresh   another comparison of the two, on fresh samples, which none of theirs and no keep has read: draw them first; a kept version against the original so is what confirms the keep",
 			'  --replies <file>   each reply as its reader sees it, one line each: {"reply":"v:<variant>/t:<n>","text":"…"}, or "leftOut":"<why>" in place of the text for one no reader sees, its pair left out and said beside the verdict; by one rule for both versions, the file\'s name is the rule\'s; the same samples by another rule are a pilot',
 			"  --sources <folder>   <case>.txt, the facts a judge needs and the requests do not share",

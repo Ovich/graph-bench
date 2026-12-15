@@ -420,7 +420,8 @@ const ANSWERS_OWN: ReadonlySet<string> = new Set<keyof ComparisonSetup>([
 
 /**
  * What `--again` takes when it names nothing: the last whole comparison judged under an older rubric whose version has no
- * decision under the rubric in force; else the refusal that lists the comparisons, each with its rubric and decision.
+ * decision under the rubric in force, none of the two still with its judges; else the refusal that lists the comparisons,
+ * each with its rubric, whether it is with its judges, and its decision.
  */
 function undecided(context: LabContext): string[] | VerbAnswer {
 	const experiment = context.records.experiments.current();
@@ -442,11 +443,19 @@ function undecided(context: LabContext): string[] | VerbAnswer {
 	const rubricOf = ({ setup }: ComparisonRecord) => setup.rubric ?? 1;
 	const addressesOf = ({ a, b }: ComparisonRecord) =>
 		[a, b].map((key) => versions.get(key)?.address ?? key);
+	// two whose comparison under an older rubric is still with its judges are finished first, never taken here; one
+	// that --again began under the rubric in force is what the same line reads on
+	const isOpen = ({ a, b }: ComparisonRecord) =>
+		compared.some(
+			(each) => !each.ended && rubricOf(each) < inForce && isOfBoth(each, a, b),
+		);
 	const last = compared.findLast(
 		(each) =>
+			each.ended &&
 			each.setup.kind === "full" &&
 			rubricOf(each) < inForce &&
-			!decidedNow.has(each.a),
+			!decidedNow.has(each.a) &&
+			!isOpen(each),
 	);
 	if (last) return addressesOf(last);
 	return refused(
@@ -456,7 +465,7 @@ function undecided(context: LabContext): string[] | VerbAnswer {
 			...compared.slice(-8).map((each) => {
 				const [a, b] = addressesOf(each);
 				const kind = lastKind(each.a);
-				return `  compare:${each.id}  ${a} vs ${b}  ${each.setup.kind === "look" ? "pilot" : "whole"}  rubric ${rubricOf(each)}${kind ? `  ${a} ${kind === "keep" ? "kept" : kind === "drop" ? "dropped" : "continue"}` : ""}`;
+				return `  compare:${each.id}  ${a} vs ${b}  ${each.setup.kind === "look" ? "pilot" : "whole"}  rubric ${rubricOf(each)}${each.ended ? "" : "  still with its judges: finish it first"}${kind ? `  ${a} ${kind === "keep" ? "kept" : kind === "drop" ? "dropped" : "continue"}` : ""}`;
 			}),
 		].join("\n"),
 		[gbenchLine("compare", "<version>", "<other>", "--again")],

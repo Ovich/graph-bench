@@ -43,12 +43,14 @@ export interface CriterionStep extends GradeStep {
 }
 
 /**
- * A difference in words, the same in the CLI and on the page, one precision for all: a sign and one decimal. What is not 0
- * keeps its sign (`+0.0`), so that an end that does not reach 0 is never shown as 0.
+ * A difference in words, the same in the CLI and on the page, one precision for all: a sign and one decimal; what rounds to
+ * 0.0 is `0.0`, no sign.
  */
 export function signedGrade(difference: number): string {
-	if (difference === 0) return "0.0";
-	return `${difference > 0 ? "+" : "−"}${Math.abs(difference).toFixed(1)}`;
+	const size = Math.abs(difference).toFixed(1);
+	// what rounds to nothing is said as nothing, with no sign
+	if (size === "0.0") return "0.0";
+	return `${difference > 0 ? "+" : "−"}${size}`;
 }
 
 /** Out of how many. */
