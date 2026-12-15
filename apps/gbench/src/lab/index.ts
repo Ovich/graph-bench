@@ -36,7 +36,12 @@ import {
 	variantContext,
 } from "./lab-reads";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
-import { type LabShowOptions, labShownFor, variantDiffLines } from "./lab-show";
+import {
+	type LabShowOptions,
+	labShownFor,
+	requestDiffLines,
+	variantDiffLines,
+} from "./lab-show";
 import { tagShown } from "./tag-show";
 
 export { labLinkedBy } from "./lab-addresses";
@@ -249,6 +254,8 @@ export const Lab = {
 	/** A variant's change as a capped diff, for its brief (fixes#D9). */
 	diffLines: (context: LabContext, variant: string): string[] =>
 		variantDiffLines(context, variant, BRIEF_DIFF_LINES),
+	/** Two stored requests, file by file: a version's diff against another. */
+	requestDiff: requestDiffLines,
 	/** `show '<call>[:<block>]' --find 'words'`. */
 	find: foundWords,
 	/** The read API (call-labs#D25). */

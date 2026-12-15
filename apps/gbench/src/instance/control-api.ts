@@ -142,7 +142,7 @@ function sentWordsOf(
 	if (!variant?.why || isImportedWhy(variant.why)) return undefined;
 	const of = records.labs.get(variant.lab)?.source.case ?? variant.lab;
 	const tries = Number(flags.n ?? 3);
-	return `“${variant.why}”: ${tries} ${tries === 1 ? "try" : "tries"} on ${of}`;
+	return `“${variant.why}”: ${tries} ${tries === 1 ? "sample" : "samples"} on ${of}`;
 }
 
 export async function answerVerb(

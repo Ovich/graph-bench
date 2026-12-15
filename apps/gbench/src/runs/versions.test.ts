@@ -315,7 +315,8 @@ test("show names three cases of many and how many more; --all names them all", a
 		(await bench.show("exp:1", flags)).text
 			.split("\n")
 			.find((line) => line.trim().startsWith("cases:"));
-	expect(await casesLine()).toMatch(/v:c4-2, and 3 more$/);
+	// as the page, the versions' lines; their cases are --all's
+	expect(await casesLine()).toBeUndefined();
 	expect(await casesLine({ all: true })).toContain("v:c1-2");
 });
 
@@ -328,11 +329,12 @@ test("show v1, as the page and the human say it: that version, said first; a gra
 	await bench.resend({ tag: "t", n: "1", why: "shorter" });
 	const variant = Object.values(versions(bench)[1]?.[1] ?? {}).at(-1);
 	const said = `v1 "shorter" of exp:1: its newest request, one of 2, v:${variant}`;
-	const reads: Record<string, boolean>[] = [
-		{},
-		{ answers: true },
-		{ diff: true },
-	];
+	// alone or with --diff it is the version as the page opens it; with a flag of v:<variant>, its newest request
+	const page = await bench.show("v1");
+	expect(page.text).toMatch(
+		/^v1 "shorter" · made from original · 2 cases · 2 samples/,
+	);
+	const reads: Record<string, boolean>[] = [{ answers: true }, { brief: true }];
 	for (const flags of reads) {
 		const shown = await bench.show("v1", flags);
 		const same = await bench.show(`v:${variant}`, flags);
@@ -345,7 +347,9 @@ test("show v1, as the page and the human say it: that version, said first; a gra
 	expect(none.text).toContain("no v9 in exp:1 (v1)");
 	// the last ended one answers where none is open
 	await bench.experimentVerb({ end: true });
-	expect((await bench.show("v1")).text).toStartWith(said);
+	expect((await bench.show("v1")).text).toMatch(
+		/^v1 "shorter" · made from original/,
+	);
 	// the name is a graph's
 	bench.context.records.graphs.upsert({
 		graphId: "v1",
@@ -377,7 +381,7 @@ test("labs of its own for each version: show lists each first request sent with 
 	await bench.lab("c3", "plain");
 	await bench.resend({ tag: "plain", n: "1" });
 	const detail = Experiment.detail(bench.context as never, "exp:1");
-	const { text } = await bench.show("exp:1");
+	const { text } = await bench.show("exp:1", { all: true });
 	const sums = [
 		...text.matchAll(
 			/^(?:sent: 2 versions|original: .*calls?) {2}\$([\d.]+)/gm,

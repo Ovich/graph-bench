@@ -137,8 +137,9 @@ test("a failed lab is reported by the call that waited for it, not sent again by
 	await bench.experiment(50);
 	await withLabs(bench, labNames(20));
 	let broken = true;
+	let late = 50;
 	bench.reply(async (lab) => {
-		await Bun.sleep(50);
+		await Bun.sleep(late);
 		return lab === "c0x" && broken ? refusal(400) : answered();
 	});
 	let answer = await bench.resend({ tag: "t", n: "3", missing: true });
@@ -153,10 +154,16 @@ test("a failed lab is reported by the call that waited for it, not sent again by
 	expect(bench.asked.get("c0x")).toBe(1);
 	expect(bench.total()).toBe(19 * 3 + 1);
 	broken = false;
-	expect((await bench.resend({ tag: "t", n: "3", missing: true })).exit).toBe(
-		0,
-	);
+	// slower than the call's bound: it says so, exit 3, and the calls after send nothing twice
+	late = 200;
+	let again = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(again.exit).toBe(3);
+	calls = 1;
+	while (again.exit === 3 && calls++ < 60)
+		again = await bench.resend({ tag: "t", n: "3", missing: true });
+	expect(again.exit).toBe(0);
 	expect(bench.asked.get("c0x")).toBe(4);
+	expect(bench.total()).toBe(20 * 3 + 1);
 });
 
 test("a refused key stops the batch, exit 1; with a good key the rest goes, each try once", async () => {
@@ -205,7 +212,7 @@ test("after the bench stopped, what was cut is said and sent again, once; stoppe
 		});
 		expect(answer.exit).toBe(0);
 		expect(answer.text).toContain(
-			"2 tries were cut when the bench stopped: sent again",
+			"2 samples were cut when the bench stopped: sent again",
 		);
 		expect((answer.data as Data).cut).toBe(2);
 		expect(bench.total() - before).toBeLessThanOrEqual(4);

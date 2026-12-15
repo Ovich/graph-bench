@@ -307,7 +307,7 @@ test("a keep may rest on their picks, when they chose it; the CLI says them besi
 	await judge({ act: "finish" });
 	const said = await bench.compare(["v1"]);
 	expect(said.text).toContain(
-		'human calibration: 8 pairs · judge agreement 0/8; 8 for v1 "shorter", 0 for the original, 0 ties',
+		'human calibration: 8 pairs · 8 W · 0 L · 0 T for v1 "shorter" · judge agreement 0/8',
 	);
 	const keep = await bench.decide(["v1", "keep", "they chose it"], {
 		on: "human",
@@ -321,8 +321,9 @@ test("a keep may rest on their picks, when they chose it; the CLI says them besi
 		Array.from({ length: 24 }, (_, at) => bench.show(`compare:1/${at + 1}`)),
 	);
 	expect(
-		said1.filter(({ text }) =>
-			text.includes("the human's calibration: won, shorter"),
+		said1.filter(
+			({ text }) =>
+				text.includes("· human won") && text.includes("human: shorter"),
 		),
 	).toHaveLength(theirs);
 	expect(shown).toMatch(/v1 "shorter" call \d+ {2}v:c\dx-2\/t:\d/);

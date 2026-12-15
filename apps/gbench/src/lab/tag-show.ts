@@ -77,7 +77,7 @@ export function tagShown(
 	const counted = (status: string) =>
 		statuses.filter((each) => each === status).length;
 	const failed = counted("failed");
-	const head = `tag ${tag}${version ? `, ${version.label}` : ""}: ${all.length} labs, ${counted("answered")} tries answered${failed ? `, ${failed} failed` : ""}`;
+	const head = `tag ${tag}${version ? `, ${version.label}` : ""}: ${all.length} labs, ${counted("answered")} samples answered${failed ? `, ${failed} failed` : ""}`;
 	const outLine = gbenchLine(
 		"show",
 		`tag:${tag}`,

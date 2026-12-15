@@ -99,7 +99,7 @@ export function taggedRates(
 		context,
 		"rates",
 		[
-			`counts only, each lab's current variant, all its rounds${bar === undefined ? "" : `; bar ${bar.toFixed(2)}, the last round's failed tries counted against it`}`,
+			`counts only, each lab's current variant, all its rounds${bar === undefined ? "" : `; bar ${bar.toFixed(2)}, the last round's failed samples counted against it`}`,
 			...lines,
 		].join("\n"),
 		firstBelow

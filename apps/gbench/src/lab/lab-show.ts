@@ -290,6 +290,25 @@ function tryShown(
 	);
 }
 
+/** Two stored requests file by file, the first as before; undefined where one cannot be read. A lab's own first is its recorded body. */
+export function requestDiffLines(
+	context: Pick<LabContext, "records">,
+	before: string,
+	after: string,
+): string[] | undefined {
+	const bodyOf = (name: string) => {
+		const variant = context.records.variants.get(name);
+		const folder = variant && context.records.labs.get(variant.lab)?.folder;
+		if (!variant || !folder) return undefined;
+		return (
+			readBody(folder, name) ??
+			(name === variant.lab ? readBody(folder, null) : undefined)
+		);
+	};
+	const [old, now] = [bodyOf(before), bodyOf(after)];
+	return old && now ? diffLinesOf(old.files, now.files) : undefined;
+}
+
 /** `--diff`: a variant against its parent, or a lab's folder against the variant it started from. */
 /** Each changed file's line and its unified diff. */
 function diffLinesOf(
@@ -401,7 +420,7 @@ function readShown(
 	const counter = options.count ? safeRegex(options.count) : undefined;
 	const lines =
 		shownPaths.length === 0 && options.varies
-			? ["no path varies between the tries"]
+			? ["no path varies between the samples"]
 			: tries.flatMap((each) => [
 					`${tryAddress(each.variant, each.n)}:`,
 					...shownPaths.map((path) => {
@@ -464,7 +483,7 @@ function answersShown(
 	const variationOf = (side: (typeof sides)[number]) =>
 		side.variation === "identical"
 			? `${side.tries.length}/${side.tries.length} identical`
-			: `${side.variation.distinct} distinct of ${side.tries.length} tries`;
+			: `${side.variation.distinct} distinct of ${side.tries.length} samples`;
 	const groupLines = (side: (typeof sides)[number]) =>
 		side.groups.length > 1
 			? side.groups.map((group) => {
@@ -503,7 +522,7 @@ function answersShown(
 			const none = grouped.find((each) => each.value === "(none)")?.count ?? 0;
 			const total = grouped.reduce((sum, each) => sum + each.count, 0);
 			if (none * 2 > total)
-				lines.push("    most tries didn't match: try a looser regex");
+				lines.push("    most samples didn't match: try a looser regex");
 		}
 	else if (sides.length === 1 && sides[0]?.variation === "identical") {
 		const only = sides[0];
@@ -562,7 +581,7 @@ export function labShownFor(
 			return refused(
 				context,
 				"show",
-				"--answers reads a variant's tries: gbench show v:<variant> --answers",
+				"--answers reads a variant's samples: gbench show v:<variant> --answers",
 				[
 					first
 						? gbenchLine("show", `v:${first.name}`, "--answers")

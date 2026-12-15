@@ -59,7 +59,7 @@ export const MANDATE_EXAMPLE = [
 	'  judge: optional, a file of the project\'s own instructions to the judge: "judge": "judges/editor.md"',
 	"  required: good, read, budget; involve (default on [keep, out-of-mandate, against-good]) and peers optional",
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
-	`  the AI bench's habit, a suggestion: 3 tries a wording, 5 wordings, $${BUDGET_SUGGESTED}`,
+	`  the AI bench's habit, a suggestion: 3 samples a wording, 5 wordings, $${BUDGET_SUGGESTED}`,
 	"--agreed, and gbench human --answer: the human's own words, as they said them; the bench cannot know they are theirs",
 ].join("\n");
 

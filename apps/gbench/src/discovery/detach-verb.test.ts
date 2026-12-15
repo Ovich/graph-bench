@@ -59,8 +59,8 @@ test("an unknown target exits 2 with the attached servers as next", async () => 
 });
 
 test("the attach refusal's next: lines, followed in order, end with the graph attached at the new URL (field-019#D20)", async () => {
-	const holder = serveGraphs(4211, ["moved_js"]);
-	const target = serveGraphs(4212, ["moved_js"]);
+	const holder = serveGraphs(0, ["moved_js"]);
+	const target = serveGraphs(0, ["moved_js"]);
 	const { records, detach, context } = attachedFolder();
 	try {
 		const attach = (...args: string[]) =>

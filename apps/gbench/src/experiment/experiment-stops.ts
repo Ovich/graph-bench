@@ -76,15 +76,11 @@ function triggerStops(
 }
 
 /** A waiting verdict's reason, as the human is told it. */
-function waitingReason(
-	verdict: StopFacts["waiting"][number],
-	together: boolean,
-): string {
+function waitingReason(verdict: StopFacts["waiting"][number]): string {
 	if (verdict.kind === "ask")
 		return `v:${verdict.variant} asks: ${verdict.what}`;
-	return together
-		? `the proposal to ${verdict.kind === "next" ? "continue with" : verdict.kind} v:${verdict.variant} waits for the human's decision`
-		: `a keep of v:${verdict.variant} waits for the human's yes`;
+	// as the page says it: the decision with a question mark, and who decides
+	return `${verdict.kind === "next" ? "continue" : verdict.kind} v:${verdict.variant}? human decides`;
 }
 
 /** How each stop due is settled, once each: a verdict by the human's decision, an `ask` by their answer, the rest by a question. */
@@ -135,9 +131,5 @@ export function dueStops(facts: StopFacts): string[] {
 			}
 		}
 	};
-	const together = mode.mode === "together";
-	return [
-		...byMode(),
-		...facts.waiting.map((verdict) => waitingReason(verdict, together)),
-	];
+	return [...byMode(), ...facts.waiting.map(waitingReason)];
 }

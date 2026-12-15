@@ -79,7 +79,7 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 	);
 	expect(done.text).toContain("12 cases");
 	expect(judges).toContain(
-		"judged outside the bench, no grades: picks alone, consistency 92 %",
+		"judged outside the bench, picks only, consistency 92 %",
 	);
 	expect(done.data).toMatchObject({
 		kind: "imported",
@@ -145,7 +145,7 @@ test("imported is history wherever comparisons are shown, and decides nothing th
 		n,
 		imported: true,
 	});
-	expect((await bench.show("exp:1")).text).toContain(
+	expect((await bench.show("v1")).text).toContain(
 		`continue: reads better (an imported comparison, compare:${n} against the original, improved)`,
 	);
 	// decided: continue may rest on it, a keep not

@@ -112,7 +112,7 @@ const ideaOpen: GateCheck = (context, experiment, send) => {
 	return {
 		go: false,
 		exit: EXIT.refused,
-		why: `no verdict yet on ${newest.why ? `"${newest.why}"` : `v:${variant}`}: file it, then the human decides; the same --why adds a case to it`,
+		why: `no decision yet on ${newest.why ? `"${newest.why}"` : `v:${variant}`}: file it, then the human decides; the same --why adds a case to it`,
 		next: [`gbench show v:${variant} --brief`],
 	};
 };
@@ -182,7 +182,7 @@ function answerOf(
 			? {
 					go: false,
 					exit: EXIT.refused,
-					why: "no experiment: without one, only the original context's 3 free tries and asks go; a changed send (an edit, or --without) needs an agreed experiment",
+					why: "no experiment: without one, only the original context's 3 free samples and asks go; a changed send (an edit, or --without) needs an agreed experiment",
 					next: [HELP_LINE],
 				}
 			: { go: true };

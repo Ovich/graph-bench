@@ -8,13 +8,10 @@ import { detachVerb } from "../discovery/discovery-verbs";
 import { Records } from "../records";
 import { doctor, doctorText } from ".";
 
-const PORT = 4221;
-const GONE_ONLY = `http://[::1]:${PORT}`;
-const ATTACHED = `http://127.0.0.1:${PORT}`;
-
+// a free port the system gives, never a fixed one another program may hold
 const stub = Bun.serve({
 	hostname: "127.0.0.1",
-	port: PORT,
+	port: 0,
 	fetch(request) {
 		const path = new URL(request.url).pathname;
 		if (path === "/ok") return Response.json({ ok: true });
@@ -27,6 +24,9 @@ const stub = Bun.serve({
 		return new Response("no", { status: 404 });
 	},
 });
+const PORT = stub.port;
+const GONE_ONLY = `http://[::1]:${PORT}`;
+const ATTACHED = `http://127.0.0.1:${PORT}`;
 // doctor keeps npm's latest version in the bench home: a scratch one, never the human's
 const saved = {
 	GBENCH_HOME: process.env.GBENCH_HOME,

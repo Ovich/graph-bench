@@ -231,7 +231,7 @@ export function filedVerdict(
 	const past = variant ? experimentOfVariant(context, variant) : undefined;
 	if (!experiment && past)
 		return refusedWith(
-			`exp:${past.id} ended: its verdicts stay as they are, a keep is confirmed before --end`,
+			`exp:${past.id} ended: its decisions stay as they are, a keep is confirmed before --end`,
 			gbenchLine("show", `exp:${past.id}`),
 		);
 	const held = experiment && heldIdeasOf(context, experiment);
@@ -350,7 +350,7 @@ function filedAnswer(
 		: kind === "ask"
 			? "asked, waiting for the human: no send goes until they answer"
 			: !stops
-				? "recorded: kept once the human says yes; the sends go on"
+				? "keep? human decides: kept once they say yes; the sends go on"
 				: kind === "keep"
 					? "recorded, waiting for the human: a keep holds only with their yes"
 					: "proposed, waiting for the human's decision";
@@ -361,7 +361,7 @@ function filedAnswer(
 				]
 			: [
 					`${version?.label ?? `v:${variant}`} ${saidKind(kind)} by ${options.by}: ${what}  ${experiment.ended ? `filed late, exp:${experiment.id} ended` : "filed"}`,
-					"the verdicts on it, now that you filed:",
+					"the decisions on it, now that you filed:",
 					...verdictLines(
 						context,
 						currentVerdicts(verdictsOnIdea(context, variant)),

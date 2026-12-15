@@ -77,7 +77,7 @@ test("a brief over more tries than it shows says so, the failed and differing fi
 		tried("w", n, n === 7 ? "odd" : "same", n === 2);
 	for (let n = 1; n <= 5; n++) tried("w-2", n, "same");
 	const brief = briefOf(context, "v:w-2", undefined).text;
-	expect(brief).toContain("tries: v:w-2 5 · parent v:w 15");
+	expect(brief).toContain("samples: v:w-2 5 · parent v:w 15");
 	expect(brief).toContain("showing 5 of 15 tries (failed and differing first");
 	expect(brief).toContain("v:w/t:2  failed: 500 overloaded");
 	expect(brief).toMatch(/v:w\/t:7 {2}response\S*: odd/);

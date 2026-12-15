@@ -110,7 +110,7 @@ function repliesBeside(
 	if (!parent) return ["its replies:", ...own.lines];
 	const theirs = replyLines(context, experiment, parent, paths);
 	return [
-		`tries: v:${variant} ${own.total} · parent v:${parent} ${theirs.total}`,
+		`samples: v:${variant} ${own.total} · parent v:${parent} ${theirs.total}`,
 		"its replies:",
 		...own.lines,
 		`its parent's, v:${parent}:`,

@@ -384,13 +384,13 @@ export function basisWords(basis: DecisionBasis): string {
 		case "script":
 			return `check ${basis.check}, ${basis.count} of ${basis.of}`;
 		case "peer":
-			return `${basis.by}'s verdict`;
+			return `${basis.by}'s decision`;
 		case "human":
 			return basis.picks
 				? `the human's own picks of compare:${basis.picks.n}, ${basis.picks.won} for it and ${basis.picks.lost} against`
 				: "the human";
 		case "no answer":
-			return "its failed tries: the API never gave an output";
+			return "its failed samples: the API never gave an output";
 		case "recorded":
 			return recordedWords(basis.judged);
 	}
