@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { needsExampleGraph } from "./example-graph";
 
 // An experiment on research_js (experiments US4, US5, D24, D25, D27): agreed, two versions decided on, read on the
 // Experiments screen; the human's Pause stops the agent's next send (exit 7) until Continue.
@@ -22,6 +23,7 @@ test("research_js: an agreed experiment's versions, decisions and peers read; Pa
 	);
 	expect(new URL(stub as string).hostname).toBe("127.0.0.1");
 	test.setTimeout(120_000);
+	await needsExampleGraph(url, "research_js");
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
 	const environment = {
 		...process.env,

@@ -22,6 +22,8 @@ export function ToolPage<Item>(props: {
 	placeholder: string;
 	/** Told what is typed, for a page that has it searched elsewhere. */
 	onFilter?: (filter: string) => void;
+	/** Enter in the filter. */
+	onFilterEnter?: () => void;
 	extra?: ReactNode;
 	/** What the filter leaves, in the order shown: the order the arrows step through. */
 	items: (filter: string) => Item[];
@@ -55,6 +57,7 @@ export function ToolPage<Item>(props: {
 			facts={props.facts}
 			placeholder={props.placeholder}
 			onFilter={props.onFilter}
+			onFilterEnter={props.onFilterEnter}
 			extra={props.extra}
 		>
 			{(filter) => {

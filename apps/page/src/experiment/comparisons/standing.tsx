@@ -142,7 +142,15 @@ export function Confirmed(props: {
 	const inForce = held.rubrics.at(-1)?.n ?? 0;
 	return (
 		<span data-testid="confirmed">
-			<Explained says={keepWords(numberOf(held, version), confirmation)}>
+			<Explained
+				says={keepWords(numberOf(held, version), confirmation)}
+				onPress={() => {
+					// the comparison that said it
+					const n = confirmation.by.at(-1)?.n ?? confirmation.older?.n;
+					if (n !== undefined)
+						location.hash = encodeURIComponent(`compare:${n}`);
+				}}
+			>
 				{shortOf(confirmation)}
 			</Explained>
 			{/* another rubric holds now: it was kept by what the older one asked */}

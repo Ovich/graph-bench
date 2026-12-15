@@ -38,9 +38,4 @@ export function VersionNumber({
 }
 
 /** The number, then the sentence; the original's number says it all. */
-export const VersionName = (props: Named) => (
-	<>
-		<VersionNumber {...props} />
-		{props.of !== ORIGINAL && <> {nameOf(props.held, props.of)}</>}
-	</>
-);
+export const VersionName = (props: Named) => <VersionNumber {...props} named />;

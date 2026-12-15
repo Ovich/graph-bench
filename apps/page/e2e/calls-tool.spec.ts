@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { needsExampleGraph } from "./example-graph";
 
 // The Calls tool on research_js (calls#D21, US3): a call seen answering, then ended; one opened, the address set.
 // Needs research_js served against the examples' stand-in, slowed (STUB_FIRST_MS=800): GBENCH_EXAMPLE_JS.
@@ -12,8 +13,8 @@ const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 test("research_js: a call appears answering, fills when it ends, and opens at its address", async ({
 	page,
 }) => {
-	test.skip(!url, "research_js is not served: set GBENCH_EXAMPLE_JS");
 	test.setTimeout(90_000);
+	await needsExampleGraph(url, "research_js");
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
 	const environment = {
 		...process.env,

@@ -313,7 +313,23 @@ function EarlierDecisions(props: {
 }
 
 /** How its comparisons ended, beside the tabs; looks apart, and no check of the judge. */
-export function Tally(props: { held: ExperimentComparisons }) {
+/** What the tallies filter the list by. */
+export type Found = "better" | "worse" | "not certain" | "look";
+export const isFound = (comparison: Comparison | undefined, found: Found) =>
+	!!comparison?.numbers &&
+	(found === "look"
+		? comparison.kind === "look"
+		: comparison.kind !== "look" &&
+			comparison.kind !== "selfCheck" &&
+			comparison.numbers.verdict === found);
+
+export function Tally(props: {
+	held: ExperimentComparisons;
+	chosen: Found | undefined;
+	onChoose: (found: Found | undefined) => void;
+}) {
+	const press = (found: Found) =>
+		props.onChoose(props.chosen === found ? undefined : found);
 	const finished = props.held.comparisons.filter(
 		(each) => each.numbers && each.kind !== "selfCheck",
 	);
@@ -321,20 +337,28 @@ export function Tally(props: { held: ExperimentComparisons }) {
 	return (
 		<span className="cp-tally">
 			{(["better", "worse", "not certain"] as const).map((verdict) => {
-				const count = finished.filter(
-					(each) => each.kind === "full" && each.numbers?.verdict === verdict,
-				).length;
+				const count = finished.filter((each) => isFound(each, verdict)).length;
 				return count ? (
-					<span
+					<button
+						type="button"
 						key={verdict}
 						className={`cp-verdict ${verdict.replace(" ", "-")}`}
+						aria-pressed={props.chosen === verdict}
+						onClick={() => press(verdict)}
 					>
 						{count} {FINDING_WORDS[verdict]}
-					</span>
+					</button>
 				) : null;
 			})}
 			{looks > 0 && (
-				<span className="cp-verdict look">{countOf(looks, "pilot")}</span>
+				<button
+					type="button"
+					className="cp-verdict look"
+					aria-pressed={props.chosen === "look"}
+					onClick={() => press("look")}
+				>
+					{countOf(looks, "pilot")}
+				</button>
 			)}
 		</span>
 	);

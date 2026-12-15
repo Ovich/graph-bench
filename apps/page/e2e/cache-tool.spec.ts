@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { needsExampleGraph } from "./example-graph";
 
 // The Cache tool on research_js (cost-cache#D20, US3): a cold topic writes, its second `think` a parallel double write;
 // the same topic again reads on its calls, and a row opens the call view.
@@ -13,8 +14,8 @@ const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 test("research_js run twice: the first names its double write, the second's calls read", async ({
 	page,
 }) => {
-	test.skip(!url, "research_js is not served: set GBENCH_EXAMPLE_JS");
 	test.setTimeout(110_000);
+	await needsExampleGraph(url, "research_js");
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
 	const environment = {
 		...process.env,

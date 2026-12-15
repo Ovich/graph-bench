@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { needsExampleGraph } from "./example-graph";
 
 // The Graph tool on a review run (see-graph#D26, US3): drawn from /graph, `approve` lit interrupted, the resume line shown.
 // Needs a served example: GBENCH_EXAMPLE_JS or GBENCH_EXAMPLE_PY (see-graph#D36).
@@ -20,6 +21,7 @@ for (const [graphId, url] of examples) {
 			!url,
 			`${graphId}'s example is not served: set GBENCH_EXAMPLE_${graphId.endsWith("js") ? "JS" : "PY"}`,
 		);
+		await needsExampleGraph(url, graphId);
 		const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
 		const environment = {
 			...process.env,

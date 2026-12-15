@@ -1,5 +1,5 @@
 import type { ExperimentList } from "@graph-bench/contracts";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	isExperimentsMarked,
 	isLabPlace,
@@ -11,6 +11,7 @@ import {
 } from "../attention";
 import {
 	CalibrationPage,
+	EMPTY_LIST,
 	type ExperimentsPick,
 	ExperimentsScreen,
 	useExperimentList,
@@ -41,6 +42,7 @@ import {
 import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingGraphOf } from "./landing-graph";
 import { NoGraphYet } from "./no-graph-yet";
+import { addressFrom, checkedAddress } from "./page-address";
 import { usePageTool } from "./page-tools";
 import { Rail } from "./rail";
 import { RunHeader } from "./run-header";
@@ -131,19 +133,90 @@ export function AppShell() {
 	const agentAt = newestAct && placeOf(newestAct);
 	const beat = useBeat(liveSeq);
 	// Back and Forward move through the human's moves (D36).
+	// a link that names nothing keeps the page where it is, and says so at the bar, as a typed address does
+	const [linkProblem, setLinkProblem] = useState<string>();
+	const restore = (place: HistoryPlace) => {
+		if (place.address) {
+			if (!isLabPlace(place.address) && place.tool)
+				shown.keepTool(place.address.graphId);
+			show(place.address);
+		}
+		if (place.tool) setTool(place.tool);
+	};
+	/** The landing the page goes to when the link it was opened at names nothing: the bar's words stay. */
+	const keepSaid = useRef(false);
+	const followLink = async (
+		key: string,
+		known = historyPlaceOfKey(key),
+		isAtLoad = false,
+	) => {
+		const comparison =
+			known?.address && isLabPlace(known.address)
+				? known.address.comparison
+				: undefined;
+		const reading = await checkedAddress(
+			known?.address && !comparison
+				? { goTo: known.address }
+				: comparison
+					? {
+							goTo: known?.address as LabPlace,
+							check: { comparison: comparison.n },
+						}
+					: addressFrom(
+							key,
+							projectName,
+							graphs.map((graph) => graph.graph_id),
+							experiments.experiments,
+							{ labsOutside: experiments.labsOutside },
+							labPlace?.experiment ?? openExperiment?.id,
+						),
+		);
+		if ("problem" in reading) {
+			if (isAtLoad && landing) {
+				keepSaid.current = true;
+				show(landing);
+			}
+			return setLinkProblem(`${key}: ${reading.problem}`);
+		}
+		setLinkProblem(undefined);
+		if (known && !comparison) return restore(known);
+		restore({ ...(known ?? {}), address: reading.goTo });
+	};
 	useBrowserHistory<HistoryPlace>(
 		historyPlaceOf(page.shown, tool),
 		historyKeyOf,
 		historyPlaceOfKey,
 		(place) => {
-			if (place.address) {
-				if (!isLabPlace(place.address) && place.tool)
-					shown.keepTool(place.address.graphId);
-				show(place.address);
-			}
-			if (place.tool) setTool(place.tool);
+			const comparison =
+				place.address && isLabPlace(place.address)
+					? place.address.comparison
+					: undefined;
+			if (comparison && !comparison.calibrating)
+				followLink(keyInAddress() ?? "", place);
+			else restore(place);
 		},
+		(key) => followLink(key),
 	);
+	// the link the page was opened at, once what it may name is read
+	const atLoad = useRef(keyInAddress());
+	useEffect(() => {
+		const key = atLoad.current;
+		if (key === undefined || experiments === EMPTY_LIST || !lastState) return;
+		atLoad.current = undefined;
+		const known = historyPlaceOfKey(key);
+		const comparison =
+			known?.address && isLabPlace(known.address)
+				? known.address.comparison
+				: undefined;
+		if (!known || (comparison && !comparison.calibrating))
+			followLink(key, known, true).then(() => undefined);
+	});
+	// the bar says it until the page goes elsewhere
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once each time the place changes.
+	useEffect(() => {
+		if (keepSaid.current) keepSaid.current = false;
+		else setLinkProblem(undefined);
+	}, [page.shown]);
 	const shownAddress = labPlace
 		? labScreenAddressOf(labPlace)
 		: [graphPlace?.graphId, shown.runName, shown.openedCall]
@@ -354,6 +427,7 @@ export function AppShell() {
 					) : (
 						<AddressBar
 							address={[projectName, shownAddress].join("/")}
+							problem={linkProblem}
 							onOpen={opened.openAddress}
 						/>
 					)

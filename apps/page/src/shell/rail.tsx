@@ -122,7 +122,7 @@ export function Rail(props: {
 				<a
 					className="rail-icon all-projects"
 					href="http://localhost:4174/"
-					title={`all projects on this machine${props.state ? ` · this bench is on port ${props.state.instance.port}` : ""}`}
+					title={`opens the hub: all projects on this machine${props.state ? ` · this bench is on port ${props.state.instance.port}` : ""}`}
 					aria-label="all projects"
 					data-component="all-projects-link"
 				>

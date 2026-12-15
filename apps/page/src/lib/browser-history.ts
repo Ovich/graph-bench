@@ -23,12 +23,14 @@ export function useBrowserHistory<Place>(
 	keyOf: (place: Place) => string,
 	placeOfKey: (key: string) => Place | undefined,
 	onRestore: (place: Place) => void,
+	/** A hash the page did not write: a link or one typed in the browser's bar. */
+	onUnknown?: (key: string) => void,
 ): void {
 	const written = useRef<string | null>(null);
 	const restored = useRef<string | null>(null);
 	const pending = useRef(false);
-	const latest = useRef({ place, keyOf, placeOfKey, onRestore });
-	latest.current = { place, keyOf, placeOfKey, onRestore };
+	const latest = useRef({ place, keyOf, placeOfKey, onRestore, onUnknown });
+	latest.current = { place, keyOf, placeOfKey, onRestore, onUnknown };
 	const key = keyOf(place);
 
 	useEffect(() => {
@@ -57,7 +59,10 @@ export function useBrowserHistory<Place>(
 			const now = latest.current;
 			const read = keyInAddress();
 			const back = read === undefined ? undefined : now.placeOfKey(read);
-			if (back === undefined) return;
+			if (back === undefined) {
+				if (read !== undefined) now.onUnknown?.(read);
+				return;
+			}
 			const backKey = now.keyOf(back);
 			if (backKey === now.keyOf(now.place)) return;
 			restored.current = backKey;

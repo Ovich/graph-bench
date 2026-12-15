@@ -106,7 +106,7 @@ export const inOrderMade = (
 	);
 };
 
-/** What waits for the calibration, newest first: a later decision on the same version takes its place. */
+/** What waits for the human, newest first: a later decision on the same version takes its place. */
 export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 	held.decisions
 		.filter(

@@ -1501,3 +1501,23 @@
 .cp .cp-copy {
 	color: var(--acc);
 }
+.cp-judge-text pre {
+	max-height: 260px;
+	overflow: auto;
+	white-space: pre-wrap;
+	font: 12px / 1.5 var(--mono);
+}
+.cp-tally button {
+	cursor: pointer;
+}
+.cp-tally button[aria-pressed="true"] {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.cp .cp-tally button:hover {
+	text-decoration: underline;
+}
+/* a version's name in a title: its number in the code's letters, its words in the page's */
+.insp-head .cp-title .cp-v span {
+	font-family: var(--sans);
+}

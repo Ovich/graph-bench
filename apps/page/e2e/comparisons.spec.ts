@@ -235,6 +235,76 @@ test("a typed address that is not there is said at the bar, and the page stays",
 	await expect(page.locator(".cp-item.open")).toContainText("v1");
 });
 
+test("each count leads: the tallies filter the list, the versions open their tab; the title says the experiment", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	await expect(page.getByTestId("experiment-picker")).toContainText("exp:2");
+	const rows = page.getByTestId("comparison-row");
+	const all = await rows.count();
+	const improved = page
+		.locator(".cp-tally button")
+		.filter({ hasText: "improved" });
+	await improved.click();
+	await expect(rows.first()).toContainText("improved");
+	expect(await rows.count()).toBeLessThan(all);
+	await improved.click();
+	await expect(rows).toHaveCount(all);
+	await page
+		.locator(".fact")
+		.filter({ hasText: "versions" })
+		.getByRole("button")
+		.click();
+	await expect(page.getByRole("button", { name: /^Versions/ })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	await expect(page.getByTestId("nothing-compared")).toHaveCount(0);
+});
+
+test("a comparison whose judges are at work shows its pairs' samples, and nothing of how they ended", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	await page.getByTestId("comparison-row").first().click();
+	const opened = page.getByTestId("opened-comparison");
+	await expect(opened.getByTestId("compared-pair").first()).toBeVisible();
+	await expect(opened.locator(".cp-row em").first()).toHaveText("judging");
+	await expect(opened).not.toContainText(/\bwon\b|\blost\b|\btied\b/);
+});
+
+test("Enter in Find opens the first version that holds the words, on its case that does", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	const find = page.getByPlaceholder("Find in samples");
+	await find.fill("tram");
+	await expect(page.getByTestId("found-words")).toContainText("in 3");
+	await find.press("Enter");
+	const open = page.locator(".callsec.open");
+	await expect(open).toHaveCount(1);
+	await expect(open.getByTestId("call-found")).toContainText("tram");
+});
+
+test("a link that names nothing keeps the page where it is and says so at the bar, as a typed address does", async ({
+	page,
+}) => {
+	await openAt(page, "exp:2");
+	await expect.poll(() => addressOf(page)).toBe("exp:2");
+	await page.goto(`${base}#${encodeURIComponent("compare:999")}`);
+	await expect(page.getByTestId("address-problem")).toContainText(
+		"no comparison compare:999",
+	);
+	await expect(page.getByTestId("baseline")).toBeVisible();
+	// opened at one: the page lands where it would, and says why
+	await page.goto("about:blank");
+	await page.goto(`${base}#${encodeURIComponent("v:nothing-3")}`);
+	await expect(page.getByTestId("address-problem")).toContainText(
+		"no lab nothing",
+	);
+	await expect(page.getByTestId("app-shell")).toBeVisible();
+});
+
 test("an address opens what it names, with its row in view", async ({
 	page,
 }) => {
@@ -345,7 +415,8 @@ test("words are looked for in the replies: which versions hold them, then which 
 		.filter({ has: page.getByTestId("call-found") });
 	await expect(call).toHaveCount(1);
 	await expect(call.getByTestId("call-found")).toContainText("in 3");
-	await call.locator(".cs-head").click();
+	// opened from a find, the version is on the case that holds the words
+	await expect(call).toHaveClass(/\bopen\b/);
 	await expect(call.getByTestId("find-mark").first()).toHaveText("tram");
 	await find.fill("funicular");
 	await expect(page.getByTestId("found-words")).toContainText("nothing found");
@@ -526,7 +597,7 @@ test("a human calibrates, blind: nothing names a side, what it found is nowhere 
 	);
 });
 
-test("a rubric changed by the calibration, then a change the agent proposes: old beside new, whose it was, and why", async ({
+test("a rubric changed by the human, then a change the agent proposes: old beside new, whose it was, and why", async ({
 	page,
 }) => {
 	const rubricOf = (name: string, asks: string) => {
@@ -650,7 +721,7 @@ test("a call leads from its pair to its version, where it is marked and says whi
 	await page.goBack();
 	await expect(marked).toBeVisible();
 	// the version by its number, each case under the day it was sent
-	await expect(page.locator(".insp-head .cp-v")).toHaveText(/^v\d+$/);
+	await expect(page.locator(".insp-head .cp-v")).toHaveText(/^v\d+ /);
 	// what it was compared with, a press each
 	const compared = page.getByTestId("compared");
 	await expect(compared).toContainText(/^compared/);
@@ -817,7 +888,7 @@ test("the menu folds to its icons by a press or its key, and stays so after a re
 	await page.reload();
 	await expect(page.getByTestId("baseline")).toBeVisible();
 	expect(await width()).toBe(48);
-	// what must not be missed is still there: recording, what waits for the calibration, the theme
+	// what must not be missed is still there: recording, what waits for the human, the theme
 	await expect(page.getByTestId("experiments-entry")).toHaveAttribute(
 		"title",
 		/human needed/,

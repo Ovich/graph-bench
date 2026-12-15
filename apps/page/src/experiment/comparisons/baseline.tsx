@@ -9,7 +9,7 @@ import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
 import { CompareLink, Delta, VerdictWord } from "./comparison-words";
 import { DecisionCell } from "./comparisons-list";
-import { baselinesOf } from "./comparisons-reading";
+import { baselinesOf, nameOf } from "./comparisons-reading";
 import { SAYS } from "./says";
 import { Confirmed, keptBy } from "./standing";
 import { VersionName, VersionNumber } from "./version-name";
@@ -31,7 +31,9 @@ export function VersionTitle(props: {
 					<Explained says={SAYS.baseline}>baseline</Explained>
 				</span>
 			)}
-			<VersionName held={held} of={of} />
+			<span title={nameOf(held, of)}>
+				<VersionName held={held} of={of} />
+			</span>
 			{next && (
 				<small>
 					{" "}

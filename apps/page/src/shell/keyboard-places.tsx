@@ -68,26 +68,44 @@ export function GraphSwitcher(props: {
 						)}
 					</button>
 				))}
-				{shown.length === 0 && <div className="pal-none">no graph matches</div>}
+				{shown.length === 0 && (
+					<div className="pal-none">
+						{props.graphs.length
+							? "no graph matches"
+							: "No graph is attached, so no run is recorded. Your agent attaches your graph; then runs are kept while Record is on."}
+					</div>
+				)}
 			</div>
 		</div>
 	);
 }
 
 /** The place shown, whole, at the foot: click, `/` or Enter to go to another. */
-export function AddressBar(props: { address: string; onOpen: () => void }) {
+export function AddressBar(props: {
+	address: string;
+	/** A link that names nothing: the page stayed where it was. */
+	problem?: string;
+	onOpen: () => void;
+}) {
 	return (
-		<button
-			type="button"
-			className="addr"
-			title={`gbench://${props.address}: the address your agent takes; click to go to another`}
-			data-testid="address-bar"
-			data-component="address-bar"
-			onClick={props.onOpen}
-		>
-			<span className="f">gbench://</span>
-			<b>{props.address}</b>
-		</button>
+		<>
+			{props.problem && (
+				<span className="addr-problem" data-testid="address-problem">
+					{props.problem}
+				</span>
+			)}
+			<button
+				type="button"
+				className="addr"
+				title={`gbench://${props.address}: the address your agent takes; click to go to another`}
+				data-testid="address-bar"
+				data-component="address-bar"
+				onClick={props.onOpen}
+			>
+				<span className="f">gbench://</span>
+				<b>{props.address}</b>
+			</button>
+		</>
 	);
 }
 

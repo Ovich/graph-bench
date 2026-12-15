@@ -30,6 +30,8 @@ export type ExperimentsPick = { experiment: string } | { lab: string };
 
 export function ExperimentPicker(props: {
 	title: string;
+	/** `exp:3`, beside the question. */
+	id?: string;
 	experiments: ExperimentSummary[];
 	labsOutside: string[];
 	picked: ExperimentsPick;
@@ -62,6 +64,7 @@ export function ExperimentPicker(props: {
 				onClick={() => setOpen((was) => !was)}
 			>
 				{props.title}
+				{props.id && <small className="xid"> {props.id}</small>}
 				<span className="xpk">▾</span>
 			</button>
 			{open && (
@@ -173,6 +176,7 @@ export function ExperimentHead(props: {
 		>
 			<ExperimentPicker
 				title={experiment.question}
+				id={experiment.id}
 				experiments={props.experiments}
 				labsOutside={props.labsOutside}
 				picked={{ experiment: experiment.id }}

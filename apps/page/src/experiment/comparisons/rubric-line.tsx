@@ -138,8 +138,15 @@ export const RubricChanges = ({ rubric }: { rubric: Shown }) => (
 	</>
 );
 
+/** The judge's own instructions of a rubric, whole, as the mandate holds them; none, the proposed one's. */
+const JudgeTexts = createContext<(n?: number) => string | undefined>(
+	() => undefined,
+);
+export const OpensJudgeTexts = JudgeTexts.Provider;
+
 function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
 	const [all, setAll] = useState(false);
+	const judgeText = useContext(JudgeTexts)(rubric.n);
 	const rows: RubricRow[] = before
 		? changeRowsOf(rubric, before).filter(
 				(row) => all || row.what !== "the same",
@@ -175,9 +182,16 @@ function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
 					))}
 				</tbody>
 			</table>
-			{rubric.judgeWords && rubric.judgeWords !== "none" && (
-				<p>judge: {rubric.judgeWords}</p>
-			)}
+			{rubric.judgeWords &&
+				rubric.judgeWords !== "none" &&
+				(judgeText ? (
+					<details className="cp-judge-text">
+						<summary>judge: {rubric.judgeWords}</summary>
+						<pre>{judgeText}</pre>
+					</details>
+				) : (
+					<p>judge: {rubric.judgeWords}</p>
+				))}
 			{all ? (
 				<ScaleWords />
 			) : (

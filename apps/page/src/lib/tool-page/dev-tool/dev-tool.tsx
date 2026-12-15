@@ -33,6 +33,7 @@ export function DevTool(props: {
 	followsKeys?: boolean;
 	placeholder: string;
 	onFilter?: (filter: string) => void;
+	onFilterEnter?: () => void;
 	/** After the address: the node chips of Cache. */
 	extra?: ReactNode;
 	className?: string;
@@ -114,6 +115,8 @@ export function DevTool(props: {
 			return;
 		}
 		if (inField) {
+			if (event.key === "Enter" && target === filterField.current)
+				props.onFilterEnter?.();
 			if (event.key === "ArrowDown" && target === filterField.current) {
 				event.preventDefault();
 				rowsIn(root.current)[0]?.focus();

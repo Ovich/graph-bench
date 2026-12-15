@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { needsExampleGraph } from "./example-graph";
 
 // The labs on research_js (call-labs US4, D26, D27): a call's lab opened and sent by the agent, then read on the
 // Experiments screen, its round's panel opened; the call view links to it and copies its context up to a block.
@@ -22,6 +23,7 @@ test("research_js: a lab is listed, its round opens, the call links to it and co
 	);
 	expect(new URL(stub as string).hostname).toBe("127.0.0.1");
 	test.setTimeout(90_000);
+	await needsExampleGraph(url, "research_js");
 	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
 	const environment = {

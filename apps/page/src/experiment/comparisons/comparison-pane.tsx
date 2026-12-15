@@ -76,6 +76,8 @@ export function ComparisonPane(props: {
 					<p className="cp-none">
 						<VerdictWord comparison={comparison} /> {progressOf(comparison)}
 					</p>
+					{/* its samples, read while the judges are at work; what they found comes at the end */}
+					{kind !== "selfCheck" && <Pairs {...props} />}
 				</>
 			) : kind === "selfCheck" ? (
 				<SelfCheck held={held} comparison={comparison} />
@@ -402,9 +404,15 @@ function PairSection(props: {
 		>
 			<div className="cp-row">
 				<button type="button" aria-expanded={open} onClick={props.onToggle}>
-					<em className={`is-${pair.result.replace(" ", "-")}`}>
-						{pair.result}
-					</em>
+					{pair.result ? (
+						<em className={`is-${pair.result.replace(" ", "-")}`}>
+							{pair.result}
+						</em>
+					) : (
+						<em title="its judges are at work; what they found comes at the end">
+							judging
+						</em>
+					)}
 					<span>
 						<PairCase pair={pair} />
 						{pair.of > 1 && (
@@ -423,7 +431,7 @@ function PairSection(props: {
 			</div>
 			{open && (
 				<>
-					<PairJudgment {...props} />
+					{pair.result && <PairJudgment {...props} />}
 					<PairReplies {...props} />
 				</>
 			)}

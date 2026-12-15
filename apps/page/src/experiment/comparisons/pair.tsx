@@ -67,7 +67,7 @@ export function PairJudgment(props: {
 	facts: CaseFacts | undefined;
 }) {
 	const { pair } = props;
-	const pickOf = (result: PairResult) =>
+	const pickOf = (result: PairResult | undefined) =>
 		result === "tied"
 			? "no difference"
 			: result === "no pick"
