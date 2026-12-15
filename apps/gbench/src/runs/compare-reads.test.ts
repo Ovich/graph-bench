@@ -1,11 +1,19 @@
 // What the page reads of an experiment's comparisons, and that no read names a side before the judges are done.
 import { afterEach, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { type ActivityRow, signedGrade } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { Experiment } from "../experiment";
 import { activityResponse } from "../instance/read-api";
 import { Lab } from "../lab";
-import { comparedBench, holds, judged } from "./compare-bench";
+import {
+	comparedBench,
+	filesOf,
+	holds,
+	judged,
+	judgeFileRead,
+	lineOf,
+} from "./compare-bench";
 import type { TagBench } from "./tag-unit-bench";
 
 const benches: TagBench[] = [];
@@ -42,9 +50,9 @@ test("the experiment's one read: versions, the reference, comparisons with their
 	expect(detail).toMatchObject({
 		experiment: "exp:1",
 		names: { a: "shorter", b: "the original" },
-		pairs: [],
-		facts: {},
 	});
+	// its samples, and nothing yet of what was found
+	expect(detail?.pairs.some((pair) => "result" in pair)).toBe(false);
 	judged(look, holds("shorter"));
 	await bench.compare(["v:c0x-2"], { pairs: "1" });
 	next();
@@ -269,4 +277,33 @@ test("a read of an experiment, a comparison or a variant leads there in Activity
 			...each,
 		})),
 	);
+});
+
+test("a comparison with its judges sends its pairs, their samples and what they answer; what was found only once it is finished", async () => {
+	const { bench, send } = await made(6, { n: "2" });
+	await send("shorter", "2");
+	const started = await bench.compare(["v1"]);
+	// one judge has written its picks, the others not yet: still nothing of them
+	const [first] = filesOf(started);
+	const { picks, pairs } = judgeFileRead(first ?? "");
+	writeFileSync(
+		picks,
+		pairs.map((pair) => lineOf(pair, holds("shorter"))).join("\n"),
+	);
+	await bench.compare(["v1"]);
+	const out = Compare.detail(bench.context as never, 1);
+	expect(out?.pairs.length).toBeGreaterThan(0);
+	for (const pair of out?.pairs ?? []) {
+		expect(pair).not.toHaveProperty("result");
+		expect(pair).not.toHaveProperty("why");
+		expect(pair.a.text.length).toBeGreaterThan(0);
+		expect(pair.a).not.toHaveProperty("grades");
+		expect(pair.b).not.toHaveProperty("grade");
+	}
+	expect(Object.keys(out?.facts ?? {}).length).toBeGreaterThan(0);
+	expect((await bench.show("compare:1")).text).toContain("with its judges");
+	judged(started, holds("shorter"));
+	await bench.compare(["v1"]);
+	const done = Compare.detail(bench.context as never, 1);
+	expect(done?.pairs.every((pair) => pair.result === "won")).toBe(true);
 });

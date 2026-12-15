@@ -469,8 +469,8 @@ export interface ComparedPair {
 	/** Which of the case's pairs, and of how many. */
 	nth: number;
 	of: number;
-	/** For `a`. */
-	result: PairResult;
+	/** For `a`; absent while its judges are out, and so are `why` and the grades. */
+	result?: PairResult;
 	/** Which side the judge was shown first. */
 	first: Side;
 	/** The judge's one sentence; a tie no judge read says so itself. */

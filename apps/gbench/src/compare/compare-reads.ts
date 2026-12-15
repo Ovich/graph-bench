@@ -169,14 +169,16 @@ export const namesOf = (
 
 const RESULTS = { a: "won", b: "lost", tie: "tied" } as const;
 
-/** `GET /api/comparisons/:n`: the pairs and the facts only once it is finished, for a pair names its sides. */
+/** `GET /api/comparisons/:n`: its pairs from the start, their samples and what they answer; what the judges found only once it is finished. */
 export function comparisonDetail(
 	context: ExperimentContext,
 	n: number,
 ): ComparisonDetail | undefined {
 	const record = context.records.comparisons.get(n);
 	if (!record) return undefined;
-	const pairs = record.ended ? context.records.comparisons.pairsOf(n) : [];
+	const pairs = context.records.comparisons.pairsOf(n);
+	// while its judges are out a pair is its samples alone: no pick, why or grade, the picked ones neither
+	const isOut = !record.ended;
 	const byCase = Map.groupBy(pairs, (pair) => pair.case);
 	const experiment = context.records.experiments.get(record.experiment);
 	const callOf = (side: Side, { variant, n: nth }: PairRecord["a"]) =>
@@ -198,7 +200,7 @@ export function comparisonDetail(
 					.ofVariant(variant)
 					.find((each) => each.kind === "try" && each.n === number)
 			: undefined;
-		const grades = pair.grades?.[side];
+		const grades = isOut ? undefined : pair.grades?.[side];
 		const address = addressOf(pair[side]);
 		const translation = translationsOf(record.setup, pair)[side];
 		return {
@@ -230,9 +232,11 @@ export function comparisonDetail(
 				case: pair.case,
 				nth: held.indexOf(pair) + 1,
 				of: held.length,
-				result: pair.better ? RESULTS[pair.better] : "no pick",
+				...(isOut
+					? {}
+					: { result: pair.better ? RESULTS[pair.better] : "no pick" }),
 				first: pair.first,
-				...(pair.why ? { why: pair.why } : {}),
+				...(pair.why && !isOut ? { why: pair.why } : {}),
 				...(picked
 					? (() => {
 							const calibration = {
@@ -246,6 +250,6 @@ export function comparisonDetail(
 				b: replyOf(pair, "b"),
 			};
 		}),
-		facts: record.ended ? record.setup.facts : {},
+		facts: record.setup.facts,
 	};
 }
