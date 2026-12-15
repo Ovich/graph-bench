@@ -96,7 +96,7 @@ function numberLines(
 	const size = `${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T on ${plural(cases, "case")}${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
 	if (kind === "selfCheck")
 		return [
-			`self-check ${numbers.selfCheck ? `${outOf(numbers.selfCheck)}, ${numbers.selfCheck.count} of ${numbers.selfCheck.of} pairs` : "unknown"}: the same pick when a pair was shown the other way round${bias ? `; ${bias}` : ""}`,
+			`self-check, a version against itself: win rate ${sharePercent(share.value)} %, near 50 is good · consistency ${numbers.consistency ? `${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} pairs` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual${bias ? `; ${bias}` : ""}`,
 		];
 	const rows = [
 		...(grades ? [{ name: "Δ grade", sure: "", ...grades }] : []),
@@ -115,14 +115,16 @@ function numberLines(
 				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} against ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: inconclusive` : ""}`,
 		),
 		[
-			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "no grades: picks alone"}${numbers.selfCheck ? `, self-check ${outOf(numbers.selfCheck)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
+			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "no grades: picks alone"}${numbers.consistency ? `, consistency ${outOf(numbers.consistency)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
 			...(numbers.alike
 				? [
 						`win rate at equal length ${sharePercent(numbers.alike.share)} % (${numbers.alike.pairs} pairs)`,
 					]
 				: []),
 			...(said.selfCheck
-				? [`self-check ${outOf(said.selfCheck)} (compare:${said.selfCheck.n})`]
+				? [
+						`self-check compare:${said.selfCheck.n}: ${said.selfCheck.share === undefined ? "" : `win rate ${sharePercent(said.selfCheck.share)} %, `}consistency ${outOf(said.selfCheck)}`,
+					]
 				: []),
 		].join("; "),
 	];

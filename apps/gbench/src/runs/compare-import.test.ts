@@ -78,14 +78,16 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 		/^compare:\d+ {2}v1 "shorter" against the baseline, the original: improved, imported · judged outside the bench · sonnet-judge-v5, blind$/,
 	);
 	expect(done.text).toContain("12 cases");
-	expect(judges).toContain("judged outside the bench, no grades: picks alone");
+	expect(judges).toContain(
+		"judged outside the bench, no grades: picks alone, consistency 92 %",
+	);
 	expect(done.data).toMatchObject({
 		kind: "imported",
 		imported: { judge: "sonnet-judge-v5", blind: true },
 		numbers: {
 			verdict: "better",
 			pairs: { won: 19, lost: 3, tied: 2 },
-			selfCheck: { count: 11, of: 12 },
+			consistency: { count: 11, of: 12 },
 		},
 	});
 	expect(done.data).not.toHaveProperty("numbers.grades");

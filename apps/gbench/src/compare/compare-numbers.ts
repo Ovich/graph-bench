@@ -210,7 +210,7 @@ export function numbersOf(
 	const isLook = options.kind === "look";
 	const orders = [...Map.groupBy(read, (pair) => pair.answers).values()];
 	const second = countOf(chosen.map((pair) => pair.better !== pair.first));
-	const selfCheck =
+	const consistency =
 		options.kind === "selfCheck" || options.kind === "imported"
 			? countOf(
 					orders.flatMap(([one, other]) =>
@@ -260,6 +260,6 @@ export function numbersOf(
 		...(againstGrades?.count ? { againstGrades } : {}),
 		...(twice ? { pickedTwice: twice } : {}),
 		...(second ? { second } : {}),
-		...(selfCheck ? { selfCheck } : {}),
+		...(consistency ? { consistency } : {}),
 	};
 }

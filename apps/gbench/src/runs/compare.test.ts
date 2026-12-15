@@ -247,9 +247,13 @@ test("a version against itself: each pair in both orders, with two judges, and h
 	judged(first, () => "1");
 	const done = await bench.compare(["original", "original"]);
 	expect(done.text).toContain("self-check of the judge");
+	// a version against itself: its win rate near 50, its judge's consistency apart
+	expect(done.text).toMatch(
+		/self-check, a version against itself: win rate \d+ %, near 50 is good · consistency 0 %, 0 of 6 pairs: the same pick when a pair is shown both ways round, 70 to 90 % is usual/,
+	);
 	expect(numbersIn(done)).toMatchObject({
 		verdict: "not certain",
-		selfCheck: { count: 0, of: 6 },
+		consistency: { count: 0, of: 6 },
 		second: { count: 0, of: 12 },
 	});
 });

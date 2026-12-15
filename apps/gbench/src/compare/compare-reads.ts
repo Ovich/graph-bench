@@ -97,7 +97,11 @@ function readComparison(
 						each.ended &&
 						each.setup.rubric === setup.rubric,
 				);
-	const itself = same && comparisonOf(context, same).numbers?.selfCheck;
+	const sameNumbers = same && comparisonOf(context, same).numbers;
+	const itself = sameNumbers?.consistency && {
+		...sameNumbers.consistency,
+		share: sameNumbers.share.value,
+	};
 	return {
 		n: record.id,
 		at: record.at,
@@ -138,11 +142,16 @@ function readComparison(
 			? {
 					numbers: {
 						...numbers,
-						...(numbers.selfCheck ? { ordersAgree: numbers.selfCheck } : {}),
+						...(numbers.consistency
+							? {
+									selfCheck: numbers.consistency,
+									ordersAgree: numbers.consistency,
+								}
+							: {}),
 					},
 				}
 			: {}),
-		...(itself
+		...(itself && same
 			? {
 					selfCheck: { n: same.id, ...itself },
 					againstItself: { n: same.id, ...itself },

@@ -376,11 +376,11 @@ const verbTable: VerbEntry[] = [
 			"  --out <folder>   where the judges' files go, default the bench's own folder for judges",
 			"  --translations <file|->   of the replies a comparison read, lines as for --replies: shown to the human alone, beside both replies of a pair, when they judge it",
 			"  --picks <file|->   the lines of judges that could not write their own",
-			"  --json: calibration and selfCheck; human, ordersAgree and againstItself are the same, deprecated, for 0.1.x readers",
+			"  --json: calibration, numbers.consistency and selfCheck (the newest self-check); human, numbers.selfCheck, ordersAgree and againstItself are the same, deprecated, for 0.1.x readers",
 			"gbench compare <a> <b> --import <file|->   verdicts judged outside the bench, a finished comparison of its own: it never confirms a keep nor carries one alone",
 			'  a line each: {"a":"v:<variant>/t:<n>","b":"v:<variant>/t:<n>","first":"a","pick":"a","why":"1: dates kept; 2: one lost","judge":"sonnet-judge-v5","blind":true}',
 			'  "a" a sample of <a>, "b" of <b>; "pick" a|b|tie; "first" a|b, the one shown first, optional; "grades": {"a":{"<criterion>":7},"b":{…}} optional',
-			"  two lines for one pair in both orders give the judge's self-check and position bias; the same file twice is refused",
+			"  two lines for one pair in both orders give the judge's consistency and position bias; the same file twice is refused",
 		].join("\n"),
 		flags: {
 			pairs: "text",
