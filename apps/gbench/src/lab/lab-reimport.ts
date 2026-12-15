@@ -3,6 +3,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { type HeldVersion, ORIGINAL } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
 import { importedWhy, type LabRecord } from "../records";
@@ -58,7 +59,7 @@ export function writtenOfRequest(body: Buffer): WrittenBody {
  * A lab brought in from a request and never sent: its request is stored as its first variant, named as the lab, before
  * the next one is, so that it stays the original whichever is sent first.
  */
-function keptOriginal(
+export function keptOriginal(
 	context: LabContext,
 	lab: LabRecord,
 	recorded: WrittenBody | undefined,
@@ -75,6 +76,35 @@ function keptOriginal(
 		});
 	}
 	return lab.name;
+}
+
+/**
+ * The original of labs brought in from requests and never sent, as a version: each lab's own request, stored as its
+ * original where it was not yet. `--from original` and `--version original` take it before it is sent; once sent, the
+ * experiment's own versions hold it.
+ */
+export function unsentOriginalOf(
+	context: LabContext,
+	labs: readonly LabRecord[],
+): HeldVersion | undefined {
+	const kept = labs.flatMap((lab) => {
+		const name = keptOriginal(context, lab, readBody(lab.folder, null));
+		const variant = name && context.records.variants.get(name);
+		return variant ? [variant] : [];
+	});
+	const newest = kept.at(-1);
+	if (!newest) return undefined;
+	return {
+		key: ORIGINAL,
+		name: "the original",
+		cases: new Map(kept.map((variant) => [variant.lab, variant])),
+		caseOfLab: new Map(kept.map((variant) => [variant.lab, variant.lab])),
+		variants: kept,
+		newest,
+		apart: [],
+		address: ORIGINAL,
+		label: "the original",
+	};
 }
 
 /** `lab --from-request <file> --as <an existing lab>`: the request as the lab's next variant, or "unchanged". */

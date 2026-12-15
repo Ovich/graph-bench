@@ -131,7 +131,7 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 		variants.length ? "variants:" : "no variant yet",
 		...variants.map((variant) => {
 			const tries = context.records.tries.ofVariant(variant.name);
-			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${tries.length} tries  ${costText(tries)}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
+			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${tries.length} samples  ${costText(tries)}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
 		}),
 	];
 	const last = variants.at(-1);
@@ -439,7 +439,7 @@ function readShown(
 		context,
 		variantAddress(variant.name),
 		[
-			`${variantAddress(variant.name)}  ${tries.length} answered tries`,
+			`${variantAddress(variant.name)}  ${tries.length} answered samples`,
 			...lines,
 		].join("\n"),
 		[gbenchLine("show", `v:${variant.name}`)],

@@ -93,6 +93,18 @@ export const rubricsOf = (experiment: ExperimentRecord): Rubric[] => {
 		.map((each, at) => ({ n: at + 1, ...each }));
 };
 
+/** Each rubric's checks, a program's pass or fail, numbered as `rubricsOf` numbers the rubrics. */
+export const rubricChecksOf = (
+	experiment: ExperimentRecord,
+): { name: string; passesWhen: string }[][] =>
+	heldOf(experiment)
+		.filter((each) => criteriaOf(each).length)
+		.map((each) =>
+			(each.checks ?? [])
+				.filter((check) => check.by === "script")
+				.map(({ name, passesWhen }) => ({ name, passesWhen })),
+		);
+
 /** The rubric a comparison was judged by, when another holds now. */
 export const olderRubricOf = (
 	experiment: ExperimentRecord,

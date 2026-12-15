@@ -250,17 +250,16 @@ test("the price said for a draw is of every lab it sends; --json names those lef
 	expect(sent.data).toMatchObject({ version: "v1", leftOut: ["twin"] });
 });
 
-test("an original answered only before the experiment: said so, with the line that sends it", async () => {
+test("an original answered only before the experiment is the original all the same: --version original sends it under it", async () => {
 	const bench = tagBench();
 	benches.push(bench);
 	await bench.lab("c0x", "t", "what is asked");
 	await bench.resend({ n: "1" }, ["c0x"]);
 	await bench.experiment(50);
-	const refused = await bench.resend({ tag: "t", version: "original" });
-	expect(refused.text).toContain("the original was never sent under exp:1");
-	// one line for every lab of the tag, not the first one's alone
-	expect(refused.next).toEqual(["gbench resend --tag t"]);
-	expect(bench.total()).toBe(1);
+	const sent = await bench.resend({ tag: "t", version: "original" });
+	expect(sent.exit).toBe(EXIT.done);
+	expect(sent.text).toContain("sent: the original");
+	expect(bench.total()).toBe(4);
 });
 
 test("a new lab without the version is in no price and not sent: the advised line keeps naming it", async () => {

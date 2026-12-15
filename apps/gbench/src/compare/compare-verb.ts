@@ -419,35 +419,44 @@ const ANSWERS_OWN: ReadonlySet<string> = new Set<keyof ComparisonSetup>([
 ]);
 
 /**
- * What `--again` takes when it names nothing: the last comparison of a version nobody kept or dropped; else the refusal
- * that lists the comparisons, each with its rubric and decision.
+ * What `--again` takes when it names nothing: the last whole comparison judged under an older rubric whose version has no
+ * decision under the rubric in force; else the refusal that lists the comparisons, each with its rubric and decision.
  */
 function undecided(context: LabContext): string[] | VerbAnswer {
 	const experiment = context.records.experiments.current();
 	if (!experiment) return [];
 	const versions = Experiment.versions(context, experiment);
-	const inForce = Experiment.rubrics(experiment).length;
+	const rubrics = Experiment.rubrics(experiment);
+	const inForce = rubrics.length;
+	const since = rubrics.at(-1)?.at ?? "";
 	const compared = context.records.comparisons
 		.of(experiment.id)
 		.filter((each) => each.setup.kind !== "selfCheck" && !each.setup.imported);
-	const decided = new Map(
-		comparisonsIn(context, experiment)
-			.decisions.filter(({ kind }) => kind !== "go on")
-			.map(({ version, kind }) => [version, kind]),
+	const decisions = comparisonsIn(context, experiment).decisions;
+	// a decision taken since the rubric in force holds: its version is not judged again by itself
+	const decidedNow = new Set(
+		decisions.filter(({ at }) => at >= since).map(({ version }) => version),
 	);
+	const lastKind = (key: string) =>
+		decisions.findLast(({ version }) => version === key)?.kind;
 	const rubricOf = ({ setup }: ComparisonRecord) => setup.rubric ?? 1;
 	const addressesOf = ({ a, b }: ComparisonRecord) =>
 		[a, b].map((key) => versions.get(key)?.address ?? key);
-	const last = compared.findLast((each) => !decided.has(each.a));
+	const last = compared.findLast(
+		(each) =>
+			each.setup.kind === "full" &&
+			rubricOf(each) < inForce &&
+			!decidedNow.has(each.a),
+	);
 	if (last) return addressesOf(last);
 	return refused(
 		context,
 		[
-			`--again alone takes the last comparison of a version not kept or dropped yet: none; name the two, rubric ${inForce} judges them`,
+			`--again alone takes the last whole comparison judged under an older rubric whose version has no decision under rubric ${inForce}: none; name the two`,
 			...compared.slice(-8).map((each) => {
 				const [a, b] = addressesOf(each);
-				const kind = decided.get(each.a);
-				return `  compare:${each.id}  ${a} vs ${b}  rubric ${rubricOf(each)}${kind ? `  ${a} ${kind === "keep" ? "kept" : "dropped"}` : ""}`;
+				const kind = lastKind(each.a);
+				return `  compare:${each.id}  ${a} vs ${b}  ${each.setup.kind === "look" ? "pilot" : "whole"}  rubric ${rubricOf(each)}${kind ? `  ${a} ${kind === "keep" ? "kept" : kind === "drop" ? "dropped" : "continue"}` : ""}`;
 			}),
 		].join("\n"),
 		[gbenchLine("compare", "<version>", "<other>", "--again")],

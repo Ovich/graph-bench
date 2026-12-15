@@ -45,6 +45,18 @@ export const comparisonOf = (
 		readComparison(context, record),
 	);
 
+/** One of its samples was read by an earlier comparison: as its pairs say `reused`. */
+const isReused = (context: ExperimentContext, { id }: ComparisonRecord) => {
+	const readBy = context.records.comparisons.readBy();
+	return context.records.comparisons
+		.pairsOf(id)
+		.some((pair) =>
+			[pair.a, pair.b].some((side) =>
+				readBy.get(addressOf(side))?.some((other) => other < id),
+			),
+		);
+};
+
 /** What its pairs come to: a read works it out, and the word of it is kept as it ends. */
 export const numbersIn = (
 	{ setup }: Pick<ComparisonRecord, "setup">,
@@ -108,7 +120,8 @@ function readComparison(
 		a: record.a,
 		b: record.b,
 		kind: setup.kind,
-		...(setup.fresh ? { fresh: true } : {}),
+		// by the pairs' own rule: fresh only where no earlier comparison had read one of its samples
+		...(setup.fresh && !isReused(context, record) ? { fresh: true } : {}),
 		...(setup.choseBy ? { choseBy: setup.choseBy } : {}),
 		...(experiment && Experiment.measuresKeep(context, experiment, record)
 			? { fromStart: true }

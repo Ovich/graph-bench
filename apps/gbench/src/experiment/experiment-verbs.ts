@@ -18,7 +18,13 @@ import type {
 	ExperimentRecord,
 	VerdictRecord,
 } from "../records";
-import { ASK_HINT, BUDGET_SUGGESTED, HELP_LINE, WAIT_LINE } from "./consts";
+import {
+	ANSWER_HINT,
+	ASK_HINT,
+	BUDGET_SUGGESTED,
+	HELP_LINE,
+	WAIT_LINE,
+} from "./consts";
 import { confirmationOf } from "./experiment-confirmation";
 import { saidKind } from "./experiment-judged";
 import { endRosterLines } from "./experiment-late";
@@ -281,6 +287,39 @@ export function answered(
 	};
 }
 
+/** `gbench human '<question>'`: a question to the human on the experiment; every send waits for their answer. */
+export function asked(
+	context: ExperimentVerbContext,
+	experiment: ExperimentRecord,
+	question: string,
+): VerbAnswer {
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "asked",
+		text: question,
+		by: "agent",
+		round: roundsOf(context, experiment.id).length,
+	});
+	const now = context.records.experiments.get(
+		experiment.id,
+	) as ExperimentRecord;
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`asked: ${question}`,
+				"no send goes until they answer: ask them in the chat",
+				...headLines(context, now),
+				ANSWER_HINT,
+			].join("\n"),
+			["gbench wait '@exp'"],
+			EXIT.waitingOnHuman,
+		),
+		acted: true,
+	};
+}
+
 /** `--answer '…'` alone (ideas-and-judge#1265): the human's words nobody asked for, or their answer to a waiting `ask`.
  * They lift that `ask` and nothing else. */
 export function said(
@@ -295,6 +334,7 @@ export function said(
 	const ask = groups
 		.map((group) => waitingOf(group, facts)?.verdict)
 		.find((verdict) => verdict?.kind === "ask");
+	const question = context.records.experimentEvents.of(experiment.id).at(-1);
 	context.records.experimentEvents.add({
 		experiment: experiment.id,
 		kind: "answered",
@@ -307,7 +347,11 @@ export function said(
 			context,
 			experiment.id,
 			[
-				...(ask ? [`asked on v:${ask.variant}: ${ask.what}`] : []),
+				...(question?.kind === "asked"
+					? [`asked: ${question.text}`]
+					: ask
+						? [`asked on v:${ask.variant}: ${ask.what}`]
+						: []),
 				`the human: "${words}"`,
 				...headLines(context, experiment),
 				...stillDueHints(context, experiment),

@@ -228,7 +228,7 @@ const verbTable: VerbEntry[] = [
 			"  --group '<regex>'   with --answers: group samples by the regex's first capture, else its whole match; no match is (none)",
 			"    e.g. --group 'years: (\\d+)'  ->  19 ×7  t:1 t:2 …  ·  15 ×3  t:4 …",
 			"  '@exp' | exp:<n> [--by <peer>]   an experiment as the page shows it: counts, baseline, what waits for the human, the comparisons and the versions a line each, mandate, the human's words",
-			"    --rounds   every round, and the decisions on them   --rubrics   the rubrics' history, whose and why, and what each judged   --all   every mark",
+			"    --rounds   every round, and the decisions on them   --rubrics   the rubrics' history, whose and why, its criteria and checks, and what each judged   --all   the checks of each case",
 			"  compare:<n>[/<pair>]   a comparison as the page's pane: verdict, decision, peers, diff, both grades by criterion, checks, how sure, then its pairs, the lost ones first; one pair whole, the human's calibration pick beside the judge's",
 		].join("\n"),
 		flags: {
@@ -419,7 +419,7 @@ const verbTable: VerbEntry[] = [
 		verb: "human",
 		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
 		usage: [
-			"gbench human '<question>'   you cannot go on without the human: ask them in the chat; this marks it on their page and stops every send until they answer",
+			"gbench human '<question>' [v12]   you cannot go on without the human: ask them in the chat; this marks it on their page and stops every send until they answer. A question on the experiment; with v12, on that version",
 			"  --answer '<their words>'   what they said, word for word, asked or not: it lifts your question; with '<question>' before it, both at once, and it lifts every due stop but a proposal under together: that takes gbench decide --agreed",
 		].join("\n"),
 		flags: { answer: "text" },
@@ -682,6 +682,8 @@ export function usageText(): string {
 					`  ${entry.usage.split("\n")[0]}${entry.sprint ? `   (sprint ${entry.sprint})` : ""}`,
 			),
 		"  every verb takes --json [--pretty] and --help; --json is compact unless --pretty or a terminal",
+		"  gbench --version   the bench's version",
+		"environment: GBENCH_ANTHROPIC_API_KEY  the key resend sends with, from the shell that runs it, never a file · GBENCH_HOME  the bench's home, default ~/.graph-bench · GBENCH_PORT  the index's port, default 4174 · GBENCH_ASCII=1  the marks (· Δ − –) as ASCII, for a shell that reads a pipe in a codepage",
 		`exit codes: ${exitWords(Object.values(EXIT))}`,
 	].join("\n");
 }

@@ -199,14 +199,38 @@ export function versionRow(
 export const decisionWords = (decision: VersionDecision): string =>
 	`${DECISION_WORDS[decision.kind]}${decision.waits ? ", waits for the human's yes" : ""}: ${decision.words} (${basisWords(decision.basis)}${decision.start ? `; ${basisWords({ on: "comparison", ...decision.start })}` : ""})`;
 
+/**
+ * A keep's confirmation as it stands: the baseline's own in full; an earlier keep that another replaced, that it was,
+ * unless it failed its confirmation: that stands until the human's word.
+ */
+export function keepStandWords(
+	held: ExperimentComparisons,
+	key: VersionKey,
+	decision: VersionDecision,
+): string | undefined {
+	const { confirmation } = decision;
+	if (!confirmation || decision.waits) return undefined;
+	const isFailed = ["worse", "overruled"].includes(confirmation.state);
+	// a later keep of another version replaced it
+	const later = held.decisions.find(
+		(each) =>
+			each.kind === "keep" &&
+			!each.waits &&
+			each.version !== key &&
+			each.at > decision.at,
+	);
+	return !later || isFailed
+		? keepWords(labelOf(held, key), confirmation)
+		: `${labelOf(held, key)}: kept, replaced by ${numberOf(held, later.version)}`;
+}
+
 /** Each keep's confirmation as it stands, the version's newest decision only: what is still to check, and what failed. */
 export function confirmationLines(held: ExperimentComparisons): string[] {
 	return held.versions.flatMap((version) => {
 		const decision = decisionOf(held, version.key);
 		// a keep the human has not said yes to is no keep yet: its question stands above
-		return decision?.confirmation && !decision.waits
-			? [keepWords(labelOf(held, version.key), decision.confirmation)]
-			: [];
+		const said = decision && keepStandWords(held, version.key, decision);
+		return said ? [said] : [];
 	});
 }
 
@@ -343,8 +367,13 @@ export function baselineLines(held: ExperimentComparisons): string[] {
 }
 
 /** `show '@exp' --rubrics`: each rubric as it came, whose and why, its words, what changed; the comparisons each judged. */
-export function rubricLines(held: ExperimentComparisons): string[] {
+export function rubricLines(
+	held: ExperimentComparisons,
+	/** Each rubric's checks, by its number from 1. */
+	checks: readonly { name: string; passesWhen: string }[][] = [],
+): string[] {
 	const one = (rubric: Rubric | Omit<Rubric, "n">, title: string) => {
+		const scripts = "n" in rubric ? (checks[rubric.n - 1] ?? []) : [];
 		const changes = rubric.changes;
 		const changed = changes
 			? [
@@ -364,6 +393,9 @@ export function rubricLines(held: ExperimentComparisons): string[] {
 			`${title} · ${rubric.at.slice(0, 16).replace("T", " ")}${rubric.why ? ` · proposed by the agent: ${rubric.why}` : "n" in rubric && rubric.n === 1 && !rubric.changes ? " · the mandate's" : " · asked by the human"}${rubric.humanWords ? ` · the human: "${rubric.humanWords}"` : ""}`,
 			...(changed.length ? [`  ${changed.join(" · ")}`] : []),
 			...rubric.criteria.map(({ name, asks }) => `  ${name}: ${asks}`),
+			...scripts.map(
+				({ name, passesWhen }) => `  ${name}: ${passesWhen} (a check)`,
+			),
 			...(rubric.judge ? [`  judge instructions: ${rubric.judge}`] : []),
 			...(judged.length
 				? [`  judged: ${judged.map((n) => `compare:${n}`).join(", ")}`]

@@ -473,12 +473,17 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 				!/^(\.|node_modules$)/.test(each.name) &&
 				filesNamed([join(context.folder, each.name)])?.length,
 		)?.name;
+		// the open experiment and what waits for the human, as in every brief
+		const experimentLine = Experiment.briefLine(context);
 		return answerOf(
 			context,
 			"brief",
-			latest
-				? `app project: latest run ${latest.graphId}/${latest.name}`
-				: `app project: no run yet; capture its calls, or bring recorded requests in from a folder\nsee: ${CONNECT_GUIDE_URL}`,
+			[
+				latest
+					? `app project: latest run ${latest.graphId}/${latest.name}`
+					: `app project: no run yet; capture its calls, or bring recorded requests in from a folder\nsee: ${CONNECT_GUIDE_URL}`,
+				...(experimentLine ? [experimentLine] : []),
+			].join("\n"),
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
 				: [

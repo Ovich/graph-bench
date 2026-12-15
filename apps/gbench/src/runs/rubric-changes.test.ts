@@ -113,7 +113,7 @@ test("as the agent proposes: nothing changes and nothing stops until their yes; 
 		rubricProposed: { why: "wrong dates win", criteria: CHANGED },
 	});
 	expect((await bench.show("exp:1")).text).toContain(
-		"waits for the human:\n  a change of the rubric: wrong dates win",
+		"human needed: a change of the rubric: wrong dates win",
 	);
 	// the work goes on under the one in force
 	await send("shorter");

@@ -131,5 +131,11 @@ export function dueStops(facts: StopFacts): string[] {
 			}
 		}
 	};
-	return [...byMode(), ...facts.waiting.map(waitingReason)];
+	// a question to the human on the experiment, not yet answered: `asked` is its last event
+	const question = since.at(-1)?.kind === "asked" ? since.at(-1) : undefined;
+	return [
+		...byMode(),
+		...(question ? [`asked: ${question.text}`] : []),
+		...facts.waiting.map(waitingReason),
+	];
 }

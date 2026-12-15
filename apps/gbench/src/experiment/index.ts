@@ -58,6 +58,7 @@ import {
 import {
 	agreed,
 	answered,
+	asked,
 	continued,
 	type ExperimentVerbContext,
 	ended,
@@ -84,6 +85,7 @@ export { apartOf, type HeldVersion, ORIGINAL } from "./experiment-versions";
 
 import {
 	rubricAgreed,
+	rubricChecksOf,
 	rubricGiven,
 	rubricProposed,
 	rubricsOf,
@@ -194,15 +196,27 @@ export const humanVerb: VerbHandler<Records> = async (context, request) => {
 			["gbench human --help"],
 		);
 	const experiment = context.records.experiments.current();
-	const newest = experiment && roundsOf(context, experiment.id).at(-1);
-	return newest
-		? filedVerdict(context, newest.variant, "ask", question, {})
-		: refused(
-				context,
-				"human",
-				"nothing is being sent that a question could stop: ask them in the chat",
-				["gbench show '@exp'"],
-			);
+	if (!experiment)
+		return refused(
+			context,
+			"human",
+			"no open experiment: ask them in the chat",
+			["gbench experiment --help"],
+		);
+	// with a version, the question is on it; without, on the experiment: every send waits for their answer either way
+	const typedVersion = request.args[1];
+	if (typedVersion) {
+		const version = versionTyped(context, experiment, typedVersion);
+		return version
+			? filedVerdict(context, version.newest.name, "ask", question, {})
+			: refused(
+					context,
+					"human",
+					noVersionWords(context, experiment, typedVersion),
+					["gbench show '@exp'"],
+				);
+	}
+	return asked(context, experiment, question);
 };
 
 /** `gbench decide v:<variant> go-on|keep|drop|ask '<reason>' [--on <what>] [--then '<next>'] [--by <peer>] [--agreed '<words>']`; `gbench verdict`, the same. */
@@ -250,7 +264,7 @@ function briefLine(context: ExperimentContext): string | undefined {
 	const shown = shownStateOf(context, experiment);
 	// what waits for the human, a calibration under way among it, is named here as on the page
 	const waits = humanWaitsOf(context, experiment);
-	return `experiment exp:${experiment.id}: ${experiment.question}  ${stateWords(shown)}  ${spendWords(shown.spent, experiment.mandate.budget)}${waits.length ? `\n  waits for the human: ${waits.join("; ")}` : ""}`;
+	return `experiment exp:${experiment.id}: ${experiment.question}  ${stateWords(shown)}  ${spendWords(shown.spent, experiment.mandate.budget)}${waits.length ? `\nhuman needed: ${waits.join("; ")}` : ""}`;
 }
 
 /** Whether the human is waited on now (D21's "waiting for the human" mark). */
@@ -316,6 +330,8 @@ export const Experiment = {
 	criteria: criteriaOf,
 	/** Every rubric a judge could read, the one in force last; one that waits for the human. */
 	rubrics: rubricsOf,
+	/** Each rubric's checks, by the same numbers. */
+	rubricChecks: rubricChecksOf,
 	rubricProposed,
 	/** The experiment a grade or a blind view is read under: the open one, else the one the variant was sent in. */
 	judging: (context: ExperimentContext, variant: string) =>

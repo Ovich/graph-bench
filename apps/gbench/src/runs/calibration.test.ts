@@ -393,6 +393,6 @@ test("records of before read in today's words: a self-check stored as same, a ca
 	expect(check?.numbers?.ordersAgree).toEqual(check?.numbers?.selfCheck);
 	expect(judgedByThem?.againstItself).toEqual(judgedByThem?.selfCheck);
 	expect((await bench.compare(["original", "original"])).text).toContain(
-		"self-check of the judge",
+		"self-check, a version against itself",
 	);
 });

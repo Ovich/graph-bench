@@ -104,7 +104,7 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 			...(line.includes("original") ? { version: "original" } : {}),
 		});
 	const full = await found(bench, ["v1"], holds("shorter"));
-	expect(full.text).toContain("against the baseline, the original: improved");
+	expect(full.text).toMatch(/vs the original \(baseline\)\nimproved /);
 	expect(shared(readBy(bench, 1), readBy(bench, 2))).toEqual([]);
 });
 
@@ -133,7 +133,7 @@ test("a full comparison stands until --fresh, and the next says which came befor
 	expect(fresh.text).toContain(
 		"comparison 3 of these two: compare:1, inconclusive; compare:2, pilot, leans even",
 	);
-	expect(fresh.text).toContain(": improved, on 6 of 14 cases\n");
+	expect(fresh.text).toMatch(/\nimproved .* {2}6 of 14 cases\n/);
 	const shown = await bench.show("exp:1");
 	expect(shown.text).toMatch(
 		/ {2}compare:3 {2}v1 vs original {2}improved {2}.* {2}6 of 14 cases/,
@@ -207,8 +207,10 @@ test("a look is what go on rests on, before a script's count; the answer names t
 	// marks are read on demand, the versions stand first
 	const shown = (await bench.show("exp:1")).text;
 	expect(shown).not.toContain("1 pass / 1 graded");
-	expect(shown.indexOf("versions: 2")).toBeLessThan(shown.indexOf("good:"));
-	expect(shown).toContain("marks of each case: gbench show exp:1 --all");
+	expect(shown.indexOf("versions, newest first:")).toBeLessThan(
+		shown.indexOf("good:"),
+	);
+	expect(shown).toContain("checks of each case: gbench show exp:1 --all");
 	expect((await bench.show("exp:1", { all: true })).text).toContain(
 		"1 pass / 1 graded",
 	);
@@ -303,7 +305,7 @@ test("better on the whole says what did not get better; a look near even does no
 		);
 	}
 	const said = (await bench.compare(["v1"])).text.split("\n");
-	expect(said[0]).toContain("improved");
+	expect(said[1]).toMatch(/^improved /);
 	// what the agent sends the human, whole
 	expect(said.slice(said.indexOf("for the human, as it stands:") + 1)).toEqual([
 		"exp:1 · keep v1?",
@@ -323,7 +325,7 @@ test("better on the whole says what did not get better; a look near even does no
 	let at = 0;
 	judged(look, (one, two) => holds(at++ < 7 ? "kinder" : "original")(one, two));
 	const near = await bench.compare(["v2"], { pairs: "1" });
-	expect(near.text).toContain("pilot, leans even: under 60 % either way");
+	expect(near.text).toContain("pilot, leans even  under 60 % either way");
 	expect(near.data).toMatchObject({ numbers: { share: { value: 7 / 12 } } });
 });
 
@@ -429,8 +431,12 @@ test("--replies may leave a sample out: its pair goes, and it is said beside the
 		judged(await bench.compare(["v1"], flags, text), holds("shorter"));
 		const said = await bench.compare(["v1"]);
 		const line = `left out: ${gone} of v1 "shorter", 0 of the original: tool call alone`;
-		// the second line, right under the verdict
-		expect(said.text.split("\n")[1]).toBe(line);
+		// under the verdict, before the diff
+		const lines = said.text.split("\n");
+		expect(lines.indexOf(line)).toBeGreaterThan(0);
+		expect(lines.indexOf(line)).toBeLessThan(
+			lines.findIndex((each) => each.startsWith("diff,")),
+		);
 		expect(said.data).toMatchObject({
 			leftOut: { a: gone, b: 0, why: ["tool call alone"] },
 			failed: { a: 0, b: 0 },

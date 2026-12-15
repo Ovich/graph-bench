@@ -73,13 +73,14 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 	expect(done.exit).toBe(EXIT.done);
 	const lines = done.text.split("\n");
 	const [head = ""] = lines;
-	const judges = lines.find((line) => line.startsWith("judged outside")) ?? "";
+	const judges = lines.find((line) => line.startsWith("imported ·")) ?? "";
 	expect(head).toMatch(
-		/^compare:\d+ {2}v1 "shorter" against the baseline, the original: improved, imported · judged outside the bench · sonnet-judge-v5, blind$/,
+		/^compare:\d+ {2}v1 "shorter" vs the original \(baseline\)$/,
 	);
-	expect(done.text).toContain("12 cases");
+	expect(lines[1]).toMatch(/^improved /);
+	expect(done.text).toContain("cases 12");
 	expect(judges).toContain(
-		"judged outside the bench, picks only, consistency 92 %",
+		"imported · judged outside the bench · sonnet-judge-v5 · picks only · consistency 92 %",
 	);
 	expect(done.data).toMatchObject({
 		kind: "imported",
@@ -103,14 +104,14 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 			(side) => ({ dates: side === "a" ? 8 : 6 }),
 		),
 	);
-	expect(graded.text).toMatch(/^ {2}dates {2}\+2\.0/m);
+	expect(graded.text).toMatch(/^ {2}dates +8\.0 +6\.0 +\+2\.0 +99 % CI /m);
 	// a file that judges fewer cases than both versions have says so
 	const fewer = await bench.compare(
 		["v1", "original"],
 		{ import: "fewer.jsonl" },
 		linesOf(cases.slice(0, 10), () => "a"),
 	);
-	expect(fewer.text.split("\n")[0]).toContain("improved, on 10 of 12 cases");
+	expect(fewer.text.split("\n")[1]).toMatch(/^improved .*10 of 12 cases/);
 });
 
 test("imported is history wherever comparisons are shown, and decides nothing that needs the bench's judges", async () => {

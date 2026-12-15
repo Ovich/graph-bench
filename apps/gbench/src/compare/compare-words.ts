@@ -19,11 +19,14 @@ import {
 	type ExperimentContext,
 	type HeldVersion,
 } from "../experiment";
+import type { LabReadContext } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
+import { comparisonsIn } from "./compare-overview";
 import { comparisonOf, namesOf } from "./compare-reads";
+import { paneOf } from "./pane-lines";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
 const between = ({ low, high }: Interval, sure = ""): string =>
@@ -104,7 +107,7 @@ function numberLines(
 		...criteria.map((each) => ({
 			...each,
 			name: `  ${each.name}`,
-			sure: ", 99 %",
+			sure: ", 99 % CI",
 		})),
 	];
 	const width = Math.max(0, ...rows.map(({ name }) => name.length));
@@ -197,10 +200,13 @@ function noteLines(
 
 /** `compare:<n>`, said and told what follows; its setup alone while judges are out. */
 export function comparisonAnswer(
-	context: ExperimentContext,
+	context: ExperimentContext & LabReadContext,
 	record: ComparisonRecord,
+	/** `block: false`: no block for the human, as `show` prints it. */
+	options: { block?: boolean } = {},
 ): VerbAnswer {
 	const said = comparisonOf(context, record);
+	const pane = record.ended ? paneOf(context, record) : undefined;
 	const a = namesOf(context, record.experiment, record.a);
 	const b = namesOf(context, record.experiment, record.b);
 	const labels = { a: a.label, b: b.label };
@@ -227,12 +233,6 @@ export function comparisonAnswer(
 					? [
 							...numberLines(said, labels, record.setup.judge),
 							...noteLines(said, labels),
-							...(experiment && said.fromStart
-								? keepLines(context, experiment, record)
-								: []),
-							...(experiment
-								? blockLines(context, experiment, record, said)
-								: []),
 						]
 					: []),
 			].join("\n"),
@@ -242,6 +242,20 @@ export function comparisonAnswer(
 			EXIT.done,
 			{ ...said, names: { a: a.name, b: b.name } },
 		),
+		...(record.ended && pane
+			? {
+					// one layout: the pane `show compare:<n>` prints, what it says of a keep, the block for the human last
+					text: [
+						...pane,
+						...(experiment && said.fromStart
+							? keepLines(context, experiment, record)
+							: []),
+						...(experiment && options.block !== false
+							? blockLines(context, experiment, record, said)
+							: []),
+					].join("\n"),
+				}
+			: {}),
 		address: `gbench://${context.records.project.name}/compare:${record.id}`,
 	};
 }
@@ -358,6 +372,23 @@ function nextOf(
 		];
 	const decide = (kind: string) =>
 		gbenchLine("decide", version.address, kind, "<reason>");
+	// a decision on it that waits for the human: theirs is what comes next
+	const waiting =
+		experiment &&
+		comparisonsIn(context, experiment).decisions.findLast(
+			(each) => each.version === version.key,
+		);
+	if (waiting?.waits)
+		return [
+			gbenchLine(
+				"decide",
+				version.address,
+				waiting.kind === "go on" ? "go-on" : waiting.kind,
+				"<reason>",
+				"--agreed",
+				"<their words>",
+			),
+		];
 	const { verdict, share } = said.numbers;
 	if (said.kind === "look" || said.kind === "imported") {
 		const decisions =

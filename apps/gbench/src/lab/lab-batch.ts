@@ -22,6 +22,7 @@ import {
 } from "./consts";
 import type { LabContext } from "./lab-context";
 import { readBody, readIndex } from "./lab-folder";
+import { unsentOriginalOf } from "./lab-reimport";
 import {
 	boundOf,
 	gatedSendOf,
@@ -771,16 +772,23 @@ function askedOf(
 	);
 	if (nRefused) return nRefused;
 	const experiment = context.records.experiments.current();
-	const version =
+	const held =
 		typed === undefined
 			? undefined
 			: experiment && Experiment.versionTyped(context, experiment, typed);
-	const labs = tag
-		? taggedLabs(context, tag, "resend")
-		: context.records.labs
-				.list()
-				.filter((lab) => version?.caseOfLab.has(lab.name));
-	if (!Array.isArray(labs)) return labs;
+	const tagged = tag ? taggedLabs(context, tag, "resend") : undefined;
+	if (tagged && !Array.isArray(tagged)) return tagged;
+	// an original brought in and never sent is the original all the same: it is sent when asked
+	const version =
+		held ??
+		(typed === ORIGINAL && tagged && experiment
+			? unsentOriginalOf(context, tagged)
+			: undefined);
+	const labs =
+		tagged ??
+		context.records.labs
+			.list()
+			.filter((lab) => version?.caseOfLab.has(lab.name));
 	const tries = n ?? TRIES_DEFAULT;
 	if (typed === undefined)
 		return { n: tries, labs, of: { ...(tag ? { tag } : {}) } };
