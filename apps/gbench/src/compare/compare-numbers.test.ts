@@ -252,6 +252,24 @@ test("a pick for the reply the same judge graded lower is counted", () => {
 	expect(of([graded(2, [8, 8], [4, 4])]).againstGrades).toBeUndefined();
 });
 
+test("a self-check's win rate is over its judged cases: identical replies are left out, and counted", () => {
+	const same = { isEqual: true };
+	const pairs = [
+		pair("1", "a"),
+		pair("2", "a"),
+		pair("3", "b"),
+		pair("4", "tie", same),
+		pair("5", "tie", same),
+	];
+	const check = of(pairs, "selfCheck");
+	expect(check.share.value).toBeCloseTo(2 / 3, 10);
+	expect(check.identicalCases).toBe(2);
+	expect(check.cases).toBe(5);
+	// a full comparison counts them as ties, as before
+	expect(of(pairs).share.value).toBeCloseTo(0.6, 10);
+	expect(of(pairs).identicalCases).toBeUndefined();
+});
+
 test("a share is a whole percent, and never stands on a limit it does not reach", () => {
 	const said = (...shares: number[]) => shares.map(sharePercent);
 	expect(said(0, 0.23, 0.5, 0.723, 1)).toEqual(["0", "23", "50", "72", "100"]);

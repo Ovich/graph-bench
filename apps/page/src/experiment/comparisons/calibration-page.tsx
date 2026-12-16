@@ -1,11 +1,12 @@
 // A human judges a comparison, blind: a place of its own, the only thing drawn while they are in it. Nothing here names a
 // side or says how it ended: no version, length, grade, hour, address or result. Each pick is kept by the bench as it is made.
-import type {
-	BlindPair,
-	BlindReply,
-	CalibrationAct,
-	CalibrationPairs,
-	ComparisonDetail,
+import {
+	type BlindPair,
+	type BlindReply,
+	CORRECTION_PAIRS,
+	type CalibrationAct,
+	type CalibrationPairs,
+	type ComparisonDetail,
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readJson } from "../../lib/read-json";
@@ -39,7 +40,7 @@ export function CalibrationPage(props: CalibrationPageProps) {
 	const { n } = props;
 	const [drawn, setDrawn] = useState<CalibrationPairs>();
 	const [problem, setProblem] = useState<string>();
-	/** How many cases it has, before anything is drawn; none, it was started before and goes on. */
+	/** How many pairs it will ask, before anything is drawn; none, it was started before and goes on. */
 	const [cases, setCases] = useState<number | "started">();
 	useEffect(() => {
 		let isLeft = false;
@@ -51,7 +52,7 @@ export function CalibrationPage(props: CalibrationPageProps) {
 			const read = await readJson<ComparisonDetail>(comparisonPathOf(n));
 			if (isLeft) return;
 			if ("problem" in read) setProblem(read.problem);
-			else setCases(new Set(read.value.pairs.map((pair) => pair.case)).size);
+			else setCases(Math.min(read.value.pairs.length, CORRECTION_PAIRS));
 		});
 		return () => {
 			isLeft = true;
@@ -68,10 +69,10 @@ export function CalibrationPage(props: CalibrationPageProps) {
 		return (
 			<div className="cp-pairs calibration-page" data-testid="calibration-page">
 				<main className="calibration-first">
-					<h2>Calibrate: {cases} pairs</h2>
+					<h2>Correct the judges: {cases} pairs</h2>
 					<p>
-						One pair of samples to each case, the two in an order drawn for you.
-						Which version wrote which, and what the judges found, stay hidden
+						Mostly pairs the judges found close, a few clear ones, the two in an
+						order drawn for you. Which version wrote which, and what the judges found, stay hidden
 						until you finish; your picks are kept beside theirs, never in their
 						numbers.
 					</p>
@@ -93,9 +94,9 @@ export function CalibrationPage(props: CalibrationPageProps) {
 			<main>
 				<p>
 					{problem
-						? `It cannot be calibrated now: ${problem}`
+						? `The judges cannot be corrected on it now: ${problem}`
 						: drawn
-							? "You have opened a pair of every case already: none is left to calibrate on."
+							? "You have opened every pair already: none is left to judge."
 							: "reading the pairs…"}
 				</p>
 				{(problem || drawn) && (
@@ -254,10 +255,10 @@ function Calibrating(
 			data-component="calibration-page"
 		>
 			<header>
-				<b>You are calibrating</b>
+				<b>You are correcting the judges</b>
 				<progress value={picked} max={pairs.length} />
 				<span data-testid="calibration-left" ref={said} tabIndex={-1}>
-					{left ? `${left}\u00a0left` : "calibrated: finish to see the result"}
+					{left ? `${left}\u00a0left` : "all picked: finish to see the result"}
 				</span>
 				{props.unseen !== undefined && !isStopping && (
 					<span>

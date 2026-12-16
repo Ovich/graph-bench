@@ -187,6 +187,8 @@ export interface ComparisonNumbers {
 	pairs: { won: number; lost: number; tied: number; noPick: number };
 	/** Pairs whose two replies are the same: a tie, and no difference in the grades. */
 	equal?: number;
+	/** A self-check's cases whose replies are all identical: left out of its `share`, which is over the others. */
+	identicalCases?: number;
 	/** Absent when every pair was a tie no judge read. */
 	grades?: GradeStep;
 	criteria: CriterionStep[];
@@ -233,6 +235,41 @@ export interface RubricChanges {
 	added: string[];
 	dropped: string[];
 	reworded: string[];
+}
+
+/** A rubric whole, as a draft shows it: judged criteria, a script's checks, the judge's brief text. */
+export interface RubricWhole {
+	criteria: { name: string; asks: string }[];
+	checks: { name: string; passesWhen: string }[];
+	judge?: { name: string; text: string };
+}
+
+/** A step of starting an experiment, in order; `parts` are the five the person agrees to. */
+export type SetupStep =
+	| "question"
+	| "baseline"
+	| "cases"
+	| "rubric"
+	| "budget"
+	| "your yes"
+	| "baseline drawn"
+	| "self-check"
+	| "running";
+
+/** An experiment's start, its parts' current state only (`gbench show '@draft'`, the start page). */
+export interface ExperimentSetup {
+	steps: { step: SetupStep; state: "done" | "current" | "missing" }[];
+	/** The parts still missing before the person's yes, in words. */
+	missing: string[];
+	baseline?: { name: string; why?: string };
+	cases?: { count: number; held: number; source?: string; why?: string };
+	rubric?: RubricWhole & { why?: string };
+	budget?: { dollars: number; estimate?: number; why?: string };
+	involve?: { words: string; why?: string };
+	/** The step the agent worked on last. */
+	touched?: SetupStep;
+	/** The self-check under the rubric in force: `compare:<n>` and whether it held. */
+	selfCheck?: { n: number; passed: boolean };
 }
 
 /** Someone else's judgment of a version, never its author's: what a decision can rest on. */
@@ -436,6 +473,53 @@ export interface Calibration {
 	};
 }
 
+/** Below it, of the pairs both the human and the judge picked a side of, the judges are not trusted on their rubric yet. */
+export const TRUSTED_FROM = 2 / 3;
+/** Pairs the human is asked to correct the judges on, or all of them where fewer were read. */
+export const CORRECTION_PAIRS = 18;
+
+/** The human's finished picks set against a comparison's judges. Never in a judge's file. */
+export interface Corrected {
+	/** The comparison that holds their picks: this one, or the one `--again` judged again. */
+	n: number;
+	/** Pairs both picked a side of, and how many alike. */
+	agreement: Count;
+	/** Pairs either called a tie. */
+	ties: number;
+	/** Pairs the judge picked otherwise. */
+	differ: number;
+	/** Agreement under `TRUSTED_FROM`: revise the rubric before a keep rests on it. */
+	untrusted?: true;
+	/** After `--again`: the same pairs judged by the rubric before. */
+	before?: { n: number; rubric: number; agreement: Count };
+}
+
+/** A pair the judge picked otherwise than the human, whole, as `show compare:<n> --disagreements` gives it. */
+export interface Disagreement {
+	n: number;
+	case: string;
+	/** For `a`. */
+	human: { result: Exclude<PairResult, "no pick">; why?: string };
+	judge: { result: Exclude<PairResult, "no pick">; why?: string };
+	first: Side;
+	a: ComparedReply;
+	b: ComparedReply;
+	facts?: CaseFacts;
+}
+
+/** Where the human and the judges part: the pairs, then where the judges fail on them. */
+export interface Disagreements {
+	n: number;
+	rubric: number;
+	pairs: Disagreement[];
+	corrected: Corrected;
+	/** Of the pairs picked otherwise where the judge picked a side: it took the longer reply, the one shown first. */
+	longer: Count;
+	first: Count;
+	/** By criterion, of those where the human picked a side and the judge graded both: its grade went against their pick. */
+	criteria: ({ name: string } & Count)[];
+}
+
 /** One comparison, finished or not. Its address is `compare:<n>`, a pair's `compare:<n>/<pair>`. */
 export interface Comparison {
 	n: number;
@@ -476,10 +560,14 @@ export interface Comparison {
 	leftOut?: Record<Side, number> & { why: string[]; tooMany?: true };
 	/** Messages that differ between the versions and were kept from the judges, over the cases. */
 	messagesLeftOut: number;
+	/** With `--sources`: the cases a source was given for, of the cases. */
+	sourced?: { count: number; of: number };
 	/** The human's calibration: their own blind picks, beside the judges' numbers. */
 	calibration?: Calibration;
 	/** @deprecated `calibration`, for 0.1.x readers. */
 	human?: Calibration;
+	/** Once the human finished correcting the judges, on this one or the one it judged again: how far its judges agree with them. */
+	corrected?: Corrected;
 	/** Absent while judges are out, and during the human's calibration. */
 	numbers?: ComparisonNumbers;
 	/** The newest self-check of the same rubric, a version against itself: its judge's consistency, and its win rate (near 50 is good). */

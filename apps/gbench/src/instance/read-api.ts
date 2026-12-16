@@ -31,6 +31,7 @@ import {
 	NEWEST_RUNS_SIZE,
 } from "./consts";
 import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
+import type { InstanceContext } from "./verb-routes";
 
 interface ReadApiOptions {
 	records: Records;
@@ -474,7 +475,7 @@ export const calibrationResponse = (
 ): Response =>
 	found(
 		Compare.judging(context, Number(n)),
-		`no calibration on compare:${n} now`,
+		`no correction of the judges on compare:${n} now`,
 	);
 
 /** `POST /api/comparisons/:n/calibration`: one act of theirs, kept at once. */

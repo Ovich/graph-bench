@@ -90,7 +90,7 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 		"gbench resend --tag t --version original --n 3 --missing",
 		"gbench resend --tag t --version v1 --n 3 --missing",
 		"gbench compare v1",
-		"gbench decide v1 go-on '<reason>'",
+		"gbench decide v1 continue '<reason>'",
 		"gbench decide v1 drop '<reason>'",
 	]);
 	const again = await bench.compare(["v1"]);
@@ -326,7 +326,7 @@ test("better on the whole says what did not get better; a look near even does no
 		"inconclusive  answers them",
 		"change        shorter",
 		expect.stringMatching(/^unconfirmed {3}fresh samples of both/),
-		"1 version tested · compare:1",
+		"1 of 1 version compared · compare:1",
 	]);
 	// 7 picks of 12 for it
 	await send("kinder", "2");

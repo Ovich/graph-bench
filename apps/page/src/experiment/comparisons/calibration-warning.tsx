@@ -17,8 +17,8 @@ export function CalibrationWarning(props: {
 	return (
 		<p className="cp-differ" data-testid="calibrating-on-its-samples">
 			{versions.length > 1
-				? "you are calibrating on samples of these two versions: reading them here gives the sides away"
-				: "you are calibrating on samples of this version: reading them here gives the side away"}
+				? "you are correcting the judges on samples of these two versions: reading them here gives the sides away"
+				: "you are correcting the judges on samples of this version: reading them here gives the side away"}
 		</p>
 	);
 }

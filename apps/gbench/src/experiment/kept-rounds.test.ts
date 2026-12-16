@@ -269,16 +269,19 @@ function writeOne(
 			break;
 		case "mandate":
 			records.experiments.update(experiment, {
-				mandate: {
-					...MANDATE,
-					checks: [
-						{
-							name: "dates",
-							passesWhen: "kept",
-							by: roll.of(["script", "judge"]),
-						},
-					],
-				},
+				rubrics: [
+					{
+						good: "g",
+						checks: [
+							{
+								name: "dates",
+								passesWhen: "kept",
+								by: roll.of(["script", "judge"]),
+							},
+						],
+						at: "2026-12-14T10:00:00.000Z",
+					},
+				],
 			});
 			break;
 		case "event":

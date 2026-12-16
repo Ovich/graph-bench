@@ -27,6 +27,11 @@ import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonOf, namesOf } from "./compare-reads";
+import {
+	correctionLines,
+	correctionNext,
+	untrustedWords,
+} from "./corrections";
 import { paneOf } from "./pane-lines";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
@@ -97,7 +102,7 @@ function numberLines(
 	const size = `${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T on ${plural(cases, "case")}${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
 	if (kind === "selfCheck")
 		return [
-			`self-check, a version against itself: win rate ${sharePercent(share.value)} %, near 50 is good · consistency ${numbers.consistency ? `${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} pairs` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual${bias ? `; ${bias}` : ""}`,
+			`self-check, a version against itself: win rate ${sharePercent(share.value)} %${numbers.identicalCases ? ` over ${plural(numbers.cases - numbers.identicalCases, "case")}; ${numbers.identicalCases} identical, not judged;` : ","} near 50 is good · consistency ${numbers.consistency ? `${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} pairs` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual${bias ? `; ${bias}` : ""}`,
 		];
 	const rows = [
 		...(grades ? [{ name: "Δ grade", sure: "", ...grades }] : []),
@@ -131,20 +136,6 @@ function numberLines(
 	];
 }
 
-/** Beside the judges' share, never in it. */
-function calibrationLines(
-	{ calibration }: Comparison,
-	names: { a: string; b: string },
-): string[] {
-	if (!calibration) return [];
-	const { judged, found } = calibration;
-	return [
-		found
-			? `human calibration: ${judged.of} pairs · ${found.a} W · ${found.b} L · ${found.ties} T for ${names.a} · judge agreement ${found.judgeAgreement.count}/${found.judgeAgreement.of}`
-			: `human calibration under way, ${judged.count} of ${judged.of} pairs so far: tell them nothing of what it found`,
-	];
-}
-
 /** The figures stand apart from what may have moved them. */
 function noteLines(
 	said: Comparison,
@@ -158,7 +149,7 @@ function noteLines(
 		((verdict === "better" && grades.value < 0) ||
 			(verdict === "worse" && grades.value > 0));
 	return [
-		...calibrationLines(said, names),
+		...correctionLines(said, names.a),
 		...(said.again
 			? [
 					`the samples of compare:${said.again} by rubric ${said.rubric}: its grades are not set against these`,
@@ -168,9 +159,10 @@ function noteLines(
 		...(isSplit
 			? ["the picks and the grades say opposite things: read the lost pairs"]
 			: []),
-		...(againstGrades
+		// under 1 in 10 is usual: said only above, with what to do
+		...(againstGrades && againstGrades.count * 10 > againstGrades.of
 			? [
-					`${againstGrades.count} of ${againstGrades.of} picks went to the reply the same judge graded lower`,
+					`${againstGrades.count} of ${againstGrades.of} picks went to the reply the same judge graded lower, over 1 in 10: read their why lines`,
 				]
 			: []),
 		...(pickedTwice
@@ -190,7 +182,9 @@ function noteLines(
 			: []),
 		...(said.messagesLeftOut
 			? [
-					`${said.messagesLeftOut} messages differ between the versions and were kept from the judges: if a fact is in them, give it with --sources`,
+					said.sourced
+						? `${said.messagesLeftOut} messages differ and were kept from the judges; your sources stand in on ${said.sourced.count} of ${said.sourced.of} cases`
+						: `${said.messagesLeftOut} messages differ between the versions and were kept from the judges: if a fact is in them, give it with --sources`,
 				]
 			: []),
 	];
@@ -221,7 +215,7 @@ export function comparisonAnswer(
 			context,
 			"compare",
 			[
-				`compare:${record.id}  ${a.label}${against}: ${record.ended ? foundWords(said) : `judges ${said.judges.count} of ${said.judges.of}`}`,
+				`compare:${record.id}  ${a.label}${against}: ${record.ended ? [foundWords(said), untrustedWords(said)].filter(Boolean).join(" · ") : `judges ${said.judges.count} of ${said.judges.of}`}`,
 				...(said.leftOut
 					? [
 							`left out: ${said.leftOut.a} of ${a.label}, ${said.leftOut.b} of ${b.label}: ${said.leftOut.why.join("; ")}`,
@@ -288,9 +282,9 @@ function blockLines(
 				clear ? `${name} ${signedGrade(value)}` : name,
 			)
 			.join(", ");
-	const start = versions.get(Experiment.start(context, experiment)) ?? b;
-	const spent = Experiment.spent(context, experiment, a.key, start.key);
-	const dollars = Experiment.draws(context, [a, start], spent).reduce(
+	// a keep on this one is confirmed against its other side: fresh samples of the two
+	const spent = Experiment.spent(context, experiment, a.key, b.key);
+	const dollars = Experiment.draws(context, [a, b], spent).reduce(
 		(sum, each) => sum + each.dollars,
 		0,
 	);
@@ -315,6 +309,7 @@ function blockLines(
 		inconclusive: named((each) => !each.clear),
 		checks,
 		change: a.name,
+		judges: untrustedWords(said),
 		unconfirmed:
 			isAsked &&
 			`fresh samples of both${dollars ? `, ~${dollarsText(dollars)}` : ""}`,
@@ -326,7 +321,7 @@ function blockLines(
 		...Object.entries(rows).flatMap(([name, row]) =>
 			row ? [`${name.padEnd(12)}  ${row}`] : [],
 		),
-		`${plural(Experiment.compared(context, experiment), "version")} tested · compare:${record.id}`,
+		`${Experiment.compared(context, experiment)} of ${plural([...Experiment.versions(context, experiment).values()].filter(({ number }) => number !== undefined).length, "version")} compared · compare:${record.id}`,
 	];
 }
 
@@ -384,6 +379,24 @@ function nextOf(
 				"--again",
 			),
 		];
+	// the human picked otherwise: read where, propose the revision; a decision may still follow
+	const revise = correctionNext(context, record, said.corrected);
+	if (revise.length) return [...revise, ...decisionsOf(context, record, said)];
+	return decisionsOf(context, record, said);
+}
+
+/** The decisions a verdict leads to, the human's first where one waits. */
+function decisionsOf(
+	context: ExperimentContext,
+	record: ComparisonRecord,
+	said: Comparison,
+): string[] {
+	const experiment = context.records.experiments.get(record.experiment);
+	const versions = experiment
+		? Experiment.versions(context, experiment)
+		: new Map<string, HeldVersion>();
+	const version = versions.get(record.a);
+	if (!version || !said.numbers) return ["gbench show '@exp'"];
 	const decide = (kind: string) =>
 		gbenchLine("decide", version.address, kind, "<reason>");
 	// a decision on it that waits for the human: theirs is what comes next
@@ -397,7 +410,7 @@ function nextOf(
 			gbenchLine(
 				"decide",
 				version.address,
-				waiting.kind === "go on" ? "go-on" : waiting.kind,
+				waiting.kind === "go on" ? "continue" : waiting.kind,
 				"<reason>",
 				"--agreed",
 				"<their words>",
@@ -407,8 +420,8 @@ function nextOf(
 	if (said.kind === "look" || said.kind === "imported") {
 		const decisions =
 			share.value >= 0.5
-				? [decide("go-on"), decide("drop")]
-				: [decide("drop"), decide("go-on")];
+				? [decide("continue"), decide("drop")]
+				: [decide("drop"), decide("continue")];
 		// the whole comparison is for a keep; asked for with too few answers, what it lacks
 		return record.setup.isThin
 			? [
@@ -429,5 +442,5 @@ function nextOf(
 		? [decide("keep")]
 		: verdict === "worse"
 			? [decide("drop")]
-			: [decide("drop"), decide("go-on")];
+			: [decide("drop"), decide("continue")];
 }

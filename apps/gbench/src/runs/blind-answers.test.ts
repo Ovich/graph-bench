@@ -50,7 +50,15 @@ function bench() {
 			experimentVerb as never,
 			["q"],
 			{ agreed: "go" },
-			JSON.stringify({ good, read: ["response.text"], budget: 5, involve }),
+			JSON.stringify({
+				good,
+				read: ["response.text"],
+				baseline: "w",
+				cases: 1,
+				self_check: false,
+				budget: 5,
+				involve,
+			}),
 		);
 	return { context, records, folder, run, open };
 }

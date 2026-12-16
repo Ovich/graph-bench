@@ -42,7 +42,7 @@ import {
 } from "./comparisons-reading";
 import { PairCase, PairJudgment, PairReplies, RESULTS } from "./pair";
 import { SAYS } from "./says";
-import { numberOf, VersionName } from "./version-name";
+import { numberOf, VersionNumber } from "./version-name";
 import { ByCriterion, HowSure, Peers, VerdictHead } from "./what-it-found";
 
 export function ComparisonPane(props: {
@@ -91,19 +91,22 @@ export function ComparisonPane(props: {
 				<SelfCheck held={held} comparison={comparison} />
 			) : (
 				<>
-					<VerdictHead {...{ held, comparison, numbers }} />
+					<VerdictHead
+						{...{ held, comparison, numbers }}
+						onCalibrate={props.onCalibrate}
+					/>
 					{(decision || opinions.length > 0) && (
 						<div className="cp-decision">
 							{decision && <Decided decision={decision} under={comparison} />}
 							<Peers opinions={opinions} />
 						</div>
 					)}
-					<WhatChanged {...props} />
 					<ByCriterion
 						{...{ held, comparison, numbers }}
 						checks={props.checks}
 					/>
 					<HowSure {...{ held, comparison, numbers }} />
+					<WhatChanged {...props} />
 					<Pairs {...props} />
 				</>
 			)}
@@ -177,7 +180,7 @@ function StillCalibrating(props: {
 	return (
 		<div className="cp-card" data-testid="still-calibrating">
 			<h4>
-				Calibrating ·{" "}
+				Correcting the judges ·{" "}
 				{left
 					? `${left} of ${comparison.calibration?.judged.of ?? left} left`
 					: "all picked"}
@@ -186,7 +189,7 @@ function StillCalibrating(props: {
 			{problem && <p role="status">{problem}</p>}
 			<div className="cp-card-acts">
 				<button type="button" className="cp-primary" onClick={goOn}>
-					{left ? "go on calibrating" : "finish, show the result"}
+					{left ? "go on correcting" : "finish, show the result"}
 				</button>
 				{left === 0 && (
 					<button
@@ -228,11 +231,12 @@ export const ComparisonTitle = (props: {
 	comparison: Comparison;
 }) => (
 	<span className="cp-title">
-		<VersionName held={props.held} of={props.comparison.a} /> <small>vs</small>{" "}
+		Comparison between <VersionNumber held={props.held} of={props.comparison.a} />{" "}
+		and{" "}
 		{props.comparison.kind === "selfCheck" ? (
 			"itself"
 		) : (
-			<VersionName held={props.held} of={props.comparison.b} />
+			<VersionNumber held={props.held} of={props.comparison.b} />
 		)}
 	</span>
 );
@@ -280,7 +284,7 @@ function SelfCheck(props: {
 
 // ── its pairs ────────────────────────────────────────────────────────────
 
-const CALIBRATION_DIFFERS = "calibration differs";
+const CALIBRATION_DIFFERS = "you differ";
 /** How the judges' pick ended, or where the human picked otherwise. */
 type PairGroup = PairResult | typeof CALIBRATION_DIFFERS;
 const GROUPS: PairGroup[] = [...RESULTS, CALIBRATION_DIFFERS];
@@ -359,11 +363,6 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	return (
 		<>
 			<div className="cp-first">
-				{!props.comparison.calibration && (
-					<button type="button" className="cp-go" onClick={props.onCalibrate}>
-						calibrate
-					</button>
-				)}
 				<span className="cp-grow" />
 				<span>
 					{countOf(cases.length, "case")}, {pairs.length} pairs; first:
@@ -414,7 +413,8 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 								<PairCase pair={each.pairs[0] as ComparedPair} />
 							</span>
 							<small>
-								{each.won} W · {each.lost} L · {each.tied} T
+								<span className="is-won">{each.won} W</span> ·{" "}
+								<span className="is-lost">{each.lost} L</span> · {each.tied} T
 							</small>
 							<span className="cp-apart">
 								{each.apart === undefined ? "" : signedGrade(each.apart)}
@@ -495,7 +495,7 @@ function PairSection(props: {
 						</em>
 					)}
 					<span>
-						{pair.nth} of {pair.of}
+						sample {pair.nth}
 					</span>
 					{!open && pair.a.grade !== undefined && (
 						<span>

@@ -31,7 +31,8 @@ const detailOf = (
 ) =>
 	({
 		id: "exp:1",
-		mandate: { involve: { mode: "at-end" }, peers: [], checks: [] },
+		mandate: { involve: { mode: "at-end" }, peers: [] },
+		rubrics: [],
 		calls: [{ lab: "l", rounds }],
 		verdicts,
 		events: [],

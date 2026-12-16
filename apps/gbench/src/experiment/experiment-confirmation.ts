@@ -38,6 +38,23 @@ export const startOf = (
 	);
 };
 
+/**
+ * What a version's keep is measured against: the other side of the comparison it was kept on, where the claim was made
+ * (the baseline then, whatever it is now); a version not kept on a comparison, from the start.
+ */
+export const measuredFrom = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	key: VersionKey,
+): VersionKey => {
+	const [kept] = keepsOn(context, experiment, key);
+	const on = context.records.comparisons
+		.of(experiment.id)
+		.find(({ id }) => id === kept?.comparison);
+	const other = on && (on.a === key ? on.b : on.b === key ? on.a : undefined);
+	return other && other !== key ? other : startOf(context, experiment);
+};
+
 /** What comparisons read, by a try's address. */
 const readIn = (
 	context: ExperimentContext,
@@ -75,7 +92,7 @@ export const spentBy = (
 		...keptOnAll(context, experiment),
 	]);
 
-/** A kept version against the start, made after the comparison it was kept on. */
+/** A kept version against what it was kept over, made after the comparison it was kept on. */
 export function measuresKeep(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
@@ -87,7 +104,7 @@ export function measuresKeep(
 		setup.kind !== "selfCheck" &&
 		!setup.imported &&
 		a !== b &&
-		b === startOf(context, experiment) &&
+		b === measuredFrom(context, experiment, a) &&
 		id > (kept.comparison ?? 0)
 	);
 }
@@ -140,9 +157,10 @@ export function confirmationOf(
 	key: VersionKey,
 ): KeepConfirmation | undefined {
 	const keeps = keepsOn(context, experiment, key);
-	const against = startOf(context, experiment);
-	if (!keeps.length || key === against) return undefined;
-	if (criteriaOf(experiment.mandate).length === 0)
+	const against = measuredFrom(context, experiment, key);
+	// the start kept is no claim of a change: nothing to bear out
+	if (!keeps.length || key === startOf(context, experiment)) return undefined;
+	if (criteriaOf(experiment.rubrics.at(-1)).length === 0)
 		return { state: "unchecked", against, by: [] };
 	const told = context.records.comparisons
 		.of(experiment.id)

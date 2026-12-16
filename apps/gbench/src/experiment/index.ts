@@ -65,7 +65,6 @@ import {
 	ended,
 	flagged,
 	listed,
-	opened,
 	paused,
 	pricedAs,
 	said,
@@ -74,6 +73,7 @@ import {
 import { filedVerdict, isDropped } from "./experiment-verdicts";
 import {
 	callsOf,
+	caseCountsOf,
 	criteriaOf,
 	noVersionWords,
 	requestOf,
@@ -84,6 +84,7 @@ import {
 
 export { apartOf, type HeldVersion, ORIGINAL } from "./experiment-versions";
 
+import type { ExperimentRecord } from "../records";
 import {
 	rubricAgreed,
 	rubricChecksOf,
@@ -91,6 +92,15 @@ import {
 	rubricProposed,
 	rubricsOf,
 } from "./experiment-rubric";
+import {
+	draftCreated,
+	draftOnly,
+	flagsGiven,
+	partsSet,
+	selfCheckHolds,
+	setupOf,
+	setupShown,
+} from "./experiment-setup";
 import { waitBoundMs, waitedOnHuman } from "./experiment-wait";
 import { humanWaitsOf } from "./experiment-waits";
 import { peerNextLines } from "./peer-next-lines";
@@ -114,8 +124,6 @@ export const experimentVerb: VerbHandler<Records> = async (
 	if (flags.list) return listed(context);
 	if (flags.end) return ended(context);
 	if (flags.continue) return continued(context, "agent");
-	const against = text(flags.baseline) ?? text(flags.against);
-	if (against !== undefined) return setAgainst(context, against);
 	const flag = text(flags.flag);
 	if (flag !== undefined) return flagged(context, flag, text(flags.why));
 	const asked = text(flags.asked);
@@ -133,49 +141,145 @@ export const experimentVerb: VerbHandler<Records> = async (
 				);
 	const price = text(flags.price);
 	if (price !== undefined) return pricedAs(context, price);
-	const question = request.args[0];
+	return setupVerb(context, request);
+};
+
+/** The parts and the yes: a draft created by its question, filled by part flags or a setup file, agreed; the running one's baseline and rubric. */
+const setupVerb: VerbHandler<Records> = async (context, request) => {
+	const { flags } = request;
+	const [first] = request.args;
+	const typedAddress = first && /^exp:\d+$/.test(first) ? first : undefined;
+	const question = typedAddress ? undefined : first?.trim();
 	const words = text(flags.agreed);
+	const why = text(flags.why);
+	const baseline = text(flags.baseline) ?? text(flags.against);
 	const rubric = text(flags.rubric);
-	if (rubric !== undefined)
-		return rubricGiven(context, rubric, request.inputText, {
-			words,
-			why: text(flags.why),
-		});
-	// their yes is to the mandate, or to the rubric proposed since
-	const open = context.records.experiments.current();
-	const proposal = open?.state === "agreed" && open.mandate.proposed;
-	if (question === undefined && words && proposal)
-		return rubricAgreed(context, open, proposal, words);
-	if (question === undefined)
-		return words === undefined
-			? refused(
-					context,
-					"experiment",
-					"experiment needs a question, or one of its flags",
-					[HELP_LINE],
-				)
-			: agreed(context, words);
-	const proposed = opened(
-		context,
-		question,
-		request.inputText,
-		words !== undefined,
+	// `--mandate`, its name before drafts
+	const isSetup =
+		flags.setup !== undefined ||
+		flags.mandate !== undefined ||
+		(request.inputText !== undefined && rubric === undefined);
+	const draftParts = (["cases", "budget", "involve"] as const).filter(
+		(part) => text(flags[part]) !== undefined,
 	);
-	// D11's US3: a mandate agreed at once
-	if (proposed.exit !== 0 || words === undefined) return proposed;
-	const agreement = agreed(context, words);
-	// fixes#D16: the act's first line says both, so its Activity row is not "proposed" once agreed
-	const id = context.records.experiments.current()?.id;
-	const [, ...mandate] =
-		proposed.text.split("\naddress: ")[0]?.split("\n") ?? [];
-	return {
-		...agreement,
-		text: [
-			`exp:${id} proposed and agreed: ${question}`,
-			...mandate,
-			agreement.text,
-		].join("\n"),
+	const given = () =>
+		flagsGiven(
+			context,
+			{
+				...(baseline !== undefined ? { baseline } : {}),
+				...(text(flags.cases) !== undefined
+					? {
+							cases: text(flags.cases),
+							held: text(flags.held),
+							source: text(flags.source),
+						}
+					: {}),
+				...(rubric !== undefined && rubric !== "keep" ? { rubric } : {}),
+				...(text(flags.budget) !== undefined
+					? { budget: text(flags.budget) }
+					: {}),
+				...(text(flags.involve) !== undefined
+					? { involve: text(flags.involve) }
+					: {}),
+				setup: isSetup,
+			},
+			request.inputText,
+			question,
+		);
+	const draft = context.records.experiments.draft();
+	const open = context.records.experiments.current();
+	const running = open?.state === "agreed" ? open : undefined;
+	const onDraft = (experiment: ExperimentRecord): VerbAnswer => {
+		const read = given();
+		if ("refused" in read)
+			return refused(context, "experiment", read.refused, [
+				read.next ?? HELP_LINE,
+			]);
+		const filled = (read.typed?.length ?? 0) > 0 || isSetup;
+		const set = filled ? partsSet(context, experiment, read, why) : undefined;
+		if (set && set.exit !== 0) return set;
+		if (words === undefined)
+			return set ?? Experiment.showDraft(context, experiment, false);
+		const yes = agreed(
+			context,
+			context.records.experiments.get(experiment.id) as ExperimentRecord,
+			words,
+		);
+		return set && yes.exit === 0
+			? { ...yes, text: `${set.text.split("\naddress: ")[0]}\n${yes.text}` }
+			: yes;
 	};
+	if (question !== undefined) {
+		if (draft?.question === question) return onDraft(draft);
+		const read = given();
+		if ("refused" in read)
+			return refused(context, "experiment", read.refused, [
+				read.next ?? HELP_LINE,
+			]);
+		const made = draftCreated(context, question, read, why);
+		if (made.exit !== 0 || words === undefined) return made;
+		const yes = agreed(
+			context,
+			context.records.experiments.draft() as ExperimentRecord,
+			words,
+		);
+		return yes.exit === 0
+			? { ...yes, text: `${made.text.split("\naddress: ")[0]}\n${yes.text}` }
+			: yes;
+	}
+	const addressed = typedAddress
+		? context.records.experiments.get(Number(typedAddress.slice(4)))
+		: undefined;
+	if (typedAddress && (!addressed || addressed.state === "ended"))
+		return refused(
+			context,
+			"experiment",
+			`no open experiment ${typedAddress}`,
+			["gbench experiment --list"],
+		);
+	// a flag that fits both, with a draft beside the running one: the address says which
+	const fitsRunning =
+		baseline !== undefined ||
+		rubric !== undefined ||
+		(words !== undefined && running?.rubricProposed !== undefined);
+	if (!addressed && draft && running && fitsRunning)
+		return refused(
+			context,
+			"experiment",
+			`exp:${draft.id} (draft) and exp:${running.id} (running): name one`,
+			[
+				`gbench experiment exp:${draft.id} …`,
+				`gbench experiment exp:${running.id} …`,
+			],
+		);
+	const target = addressed ?? draft ?? running;
+	if (!target)
+		return refused(
+			context,
+			"experiment",
+			'no draft and none running: gbench experiment "<question>" starts one',
+			[HELP_LINE],
+		);
+	if (target.state === "draft") return onDraft(target);
+	if (isSetup || draftParts.length)
+		return draftOnly(context, target, [
+			...(isSetup ? (["cases", "budget", "involve"] as const) : draftParts),
+		]);
+	if (baseline !== undefined) return setAgainst(context, target, baseline);
+	if (rubric !== undefined)
+		return rubricGiven(context, target, rubric, request.inputText, {
+			words,
+			why,
+		});
+	if (words !== undefined && target.rubricProposed)
+		return rubricAgreed(context, target, target.rubricProposed, words);
+	if (words !== undefined) return agreed(context, target, words);
+	return refused(
+		context,
+		"experiment",
+		"experiment needs a question, or one of its flags",
+		[HELP_LINE],
+	);
 };
 
 /**
@@ -220,7 +324,7 @@ export const humanVerb: VerbHandler<Records> = async (context, request) => {
 	return asked(context, experiment, question);
 };
 
-/** `gbench decide v:<variant> go-on|keep|drop|ask '<reason>' [--on <what>] [--then '<next>'] [--by <peer>] [--agreed '<words>']`; `gbench verdict`, the same. */
+/** `gbench decide v:<variant> continue|keep|drop|ask '<reason>' [--on <what>] [--then '<next>'] [--by <peer>] [--agreed '<words>']`; `gbench verdict`, the same. */
 export const decideVerb: VerbHandler<Records> = async (context, request) => {
 	const peer = text(request.flags.by);
 	const nextMove = text(request.flags.then)?.trim();
@@ -278,6 +382,11 @@ function needsHuman(context: ExperimentContext): boolean {
 
 export const Experiment = {
 	noPrice: noPriceWords,
+	/** A draft's or a start's parts and steps; the draft as `show '@draft'` prints it. */
+	setup: setupOf,
+	showDraft: setupShown,
+	/** Whether a finished self-check holds. */
+	selfCheckHolds,
 	gate,
 	/** A batch's sends, before the first one leaves. */
 	gateAll,
@@ -329,6 +438,8 @@ export const Experiment = {
 	/** A lab's request of a version. */
 	request: requestOf,
 	criteria: criteriaOf,
+	/** The cases the versions were tried on, of all. */
+	caseCounts: caseCountsOf,
 	/** Every rubric a judge could read, the one in force last; one that waits for the human. */
 	rubrics: rubricsOf,
 	/** Each rubric's checks, by the same numbers. */

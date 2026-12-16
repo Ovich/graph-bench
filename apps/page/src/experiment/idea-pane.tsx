@@ -173,8 +173,9 @@ export function IdeaPane(props: {
 							props.onCase(row.lanes.find((lane) => lane.variant === variant))
 						}
 						ruleOf={(check) =>
-							experiment.mandate.checks?.find(({ name }) => name === check)
-								?.passesWhen
+							experiment.rubrics
+								.at(-1)
+								?.checks?.find(({ name }) => name === check)?.passesWhen
 						}
 					>
 						{(lane, line) => (

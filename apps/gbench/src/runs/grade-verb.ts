@@ -114,7 +114,8 @@ function gradeOne(context: Context, given: Given): Graded | { why: string } {
 			: undefined;
 	const { check } = given;
 	if (check !== undefined) {
-		const names = experiment?.mandate.checks?.map((each) => each.name) ?? [];
+		const names =
+			experiment?.rubrics.at(-1)?.checks?.map((each) => each.name) ?? [];
 		if (typeof check !== "string" || !names.includes(check))
 			return {
 				why: `check: ${names.length ? `one of ${names.join(", ")}` : "the experiment has no rubric"}, not ${String(check)}`,

@@ -65,6 +65,9 @@ async function bench(involve: string, options: Options = {}) {
 				JSON.stringify({
 					good,
 					read: ["response.text"],
+					baseline: "w",
+					cases: 1,
+					self_check: false,
 					budget: 5,
 					involve,
 					peers: (options.peers ?? []).map((name) => ({
@@ -509,13 +512,13 @@ test("the rubric: criteria a judge grades and a script's checks, 2 to 5 of each,
 		["a", "b", "c", "d", "e", "f"].map(check),
 	])
 		expect((await (await bench("at-end")).open("q", good)).text).toContain(
-			"mandate refused: good: a sentence, or 2 or more of { name, asks }",
+			'rubric: { "judged": [{ name, asks }], at most 5',
 		);
 	const b = await bench("at-end", { good: RUBRIC });
 	expect((await b.open()).text).toContain(
-		"  length: under 120 words (a check)",
+		"rubric set to 2 judged of at most 5, 1 checks",
 	);
-	expect(b.detail().mandate.good).toBe(
+	expect(b.detail().rubrics.at(-1)?.good).toBe(
 		"dates: every date kept; amounts: every amount kept; length: under 120 words",
 	);
 	// a project's own: a name of two words and one question, beside a script's check
@@ -527,11 +530,13 @@ test("the rubric: criteria a judge grades and a script's checks, 2 to 5 of each,
 		],
 	});
 	expect((await own.open()).text).toContain(
-		"  answers them: Does it meet what they said? (the judge)",
+		"rubric set to 5 judged of at most 5, 1 checks",
 	);
 	const plain = await bench("at-end");
-	expect((await plain.open()).text).toContain("good: g");
-	expect(plain.detail().mandate.checks).toBeUndefined();
+	expect((await plain.open()).text).toContain(
+		"rubric set to one sentence, nothing to grade: g",
+	);
+	expect(plain.detail().rubrics.at(-1)?.checks).toBeUndefined();
 });
 
 test("an old experiment, filed before any of this, reads as it was filed: 26 rounds, no grades, a next that speaks of waiting", async () => {

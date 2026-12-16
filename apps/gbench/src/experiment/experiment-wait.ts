@@ -18,7 +18,7 @@ import {
 } from "./experiment-verbs";
 import { humanWaitsOf } from "./experiment-waits";
 
-const WAITING_STATES = new Set(["proposed", "paused"]);
+const WAITING_STATES = new Set(["draft", "paused"]);
 
 /** The bound asked, in ms: the default when none, at most WAIT_MOST_S. */
 export function waitBoundMs(

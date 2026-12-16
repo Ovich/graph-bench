@@ -78,6 +78,9 @@ test("labs imported and sent for the open experiment never move what the human r
 				good: "every fact kept",
 				read: ["response.content[0].text"],
 				budget: 5,
+				baseline: "w",
+				cases: 1,
+				self_check: false,
 				involve: "at-end",
 			}),
 		);

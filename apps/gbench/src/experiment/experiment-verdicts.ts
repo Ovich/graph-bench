@@ -1,4 +1,4 @@
-// `gbench decide v:<variant> go-on|keep|drop '<reason>' [--on <what>] [--by <peer>] [--agreed '<their words>']` (D16, D18,
+// `gbench decide v:<variant> continue|keep|drop '<reason>' [--on <what>] [--by <peer>] [--agreed '<their words>']` (D16, D18,
 // D19, the compare spec §4; `gbench verdict` is its old name): what it rests on is another's judgment, never its author's;
 // a keep holds only with the human's yes; peers file blind and see the others' once filed. Under `together` every verdict
 // of the main agent is a proposal; the human's other decision is a row of its own beside it (ideas-and-judge#1265).
@@ -39,9 +39,9 @@ import {
 } from "./experiment-versions";
 
 const KINDS: readonly VerdictKind[] = ["keep", "drop", "next", "ask"];
-/** Go on is `next` in the records and in the old verb. */
+/** Go on is `next` in the records and in the old verb, typed `continue`; `go-on`, its old word, still taken. */
 const typedKind = (kind: VerdictKind): string =>
-	kind === "next" ? "go-on" : kind;
+	kind === "next" ? "continue" : kind;
 
 const verdictBy = (verdict: Pick<VerdictRecord, "by">): string =>
 	verdict.by === "agent" ? "the agent" : verdict.by.peer;
@@ -221,7 +221,9 @@ export function filedVerdict(
 			"gbench show '@exp'",
 		);
 	const kind = KINDS.find((each) =>
-		[each, typedKind(each), saidKind(each)].includes(typed ?? ""),
+		[each, typedKind(each), saidKind(each)].includes(
+			typed === "go-on" ? "continue" : (typed ?? ""),
+		),
 	);
 	// exp-reading-2#1250: a peer files on the variant's own experiment, ended or not; the agent only on the open one
 	const experiment =
@@ -245,7 +247,7 @@ export function filedVerdict(
 		typedWhat?.trim() || (options.agreed === undefined ? "" : proposal?.what);
 	if (!variant || !kind || !what)
 		return refusedWith(
-			"decide needs a version, v12 or v:<variant>, go-on, keep or drop, and the reason",
+			"decide needs a version, v12 or v:<variant>, continue, keep or drop, and the reason",
 			usage,
 		);
 	if (

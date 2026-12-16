@@ -52,6 +52,9 @@ function bench() {
 			JSON.stringify({
 				good: "g",
 				read: ["response.text"],
+				baseline: "w",
+				cases: 1,
+				self_check: false,
 				budget: 5,
 				involve,
 				...more,
@@ -91,8 +94,8 @@ const system = "system[0].system.md";
 
 test("a send stopped by a proposal, a keep or an ask names the command that settles it", async () => {
 	for (const [involve, kind, settles] of [
-		["together", "next", "gbench decide v:a-2 go-on|keep|drop --agreed"],
-		["on [keep]", "keep", "gbench decide v:a-2 go-on|keep|drop --agreed"],
+		["together", "next", "gbench decide v:a-2 continue|keep|drop --agreed"],
+		["on [keep]", "keep", "gbench decide v:a-2 continue|keep|drop --agreed"],
 		["at-end", "ask", "gbench human --answer '<their words>'"],
 	] as const) {
 		const b = bench();
@@ -129,7 +132,9 @@ test("an answer never says lifted while something still waits: it says what, and
 		const said = await b.experiment(flags);
 		expect(said.text).not.toContain("lifted");
 		expect(said.text).toContain("keep v1? human decides");
-		expect(said.text).toContain("gbench decide v:a-2 go-on|keep|drop --agreed");
+		expect(said.text).toContain(
+			"gbench decide v:a-2 continue|keep|drop --agreed",
+		);
 	}
 	// outside together an asked answer does lift a keep, and says so
 	const other = bench();
@@ -249,36 +254,15 @@ test("show '@exp' adds up a case's counts over its rounds, per grader and check"
 	);
 });
 
-test("a proposed rubric is tried on a baseline before the wait; a plain good only waits", async () => {
+test("a draft's one next line is what it needs: the yes once every part is set, never another graph's lab", async () => {
 	const b = bench();
 	await b.lab("a");
 	const proposed = await b.open("at-end", { good: RUBRIC }, false);
-	// the yes is what it needs first
-	expect(proposed.next).toEqual([
-		"gbench experiment --agreed '<their words>'",
-		"gbench resend a",
-		"gbench wait '@exp'",
-	]);
-	b.records.variants.add({ name: "a", lab: "a", snapshot: "s", changes: [] });
-	b.records.tries.add({
-		variant: "a",
-		round: 1,
-		n: 1,
-		kind: "try",
-		status: "answered",
-		sentMs: 1,
-	});
-	const again = await b.open("at-end", { good: RUBRIC }, false);
-	expect(again.next).toEqual([
-		"gbench experiment --agreed '<their words>'",
-		"gbench show v:a --blind",
-		"gbench wait '@exp'",
-	]);
+	expect(proposed.next).toEqual(["gbench experiment --agreed '<their words>'"]);
 	const plain = bench();
 	await plain.lab("a");
 	expect((await plain.open("at-end", {}, false)).next).toEqual([
 		"gbench experiment --agreed '<their words>'",
-		"gbench wait '@exp'",
 	]);
 });
 

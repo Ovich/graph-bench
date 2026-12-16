@@ -34,7 +34,7 @@ export function peerNextLines(
 			.some(
 				(verdict) => typeof verdict.by === "object" && verdict.by.peer === peer,
 			);
-	const hint = `hint: once you have read it: gbench decide v:${variant ?? "<variant>"} go-on|keep|drop '<what holds>' ${byPeer}`;
+	const hint = `hint: once you have read it: gbench decide v:${variant ?? "<variant>"} continue|keep|drop '<what holds>' ${byPeer}`;
 	return {
 		...answer,
 		next,

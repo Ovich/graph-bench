@@ -171,7 +171,19 @@ export function numbersOf(
 	const pairs = all.filter((pair) => pair.better !== undefined);
 	if (pairs.length === 0) return undefined;
 	const byCase = byCaseOf(pairs, worthOf);
-	const share = shareOf(byCase);
+	// a self-check's win rate over the judged cases: a case of identical replies only is a tie nobody judged
+	const identical =
+		options.kind === "selfCheck"
+			? new Set(
+					[...Map.groupBy(pairs, (pair) => pair.case)]
+						.filter(([, held]) => held.every((pair) => pair.isEqual))
+						.map(([of]) => of),
+				)
+			: new Set();
+	const judged = pairs.filter((pair) => !identical.has(pair.case));
+	const share = shareOf(
+		identical.size && judged.length ? byCaseOf(judged, worthOf) : byCase,
+	);
 	const uneven = byCase.filter((each) => each !== 0.5).length;
 	const noPick = all.length - pairs.length;
 	const perCase = new Set(
@@ -234,6 +246,9 @@ export function numbersOf(
 		...(isVerdict && openFor && found !== "not certain" ? { openFor } : {}),
 		share,
 		cases: byCase.length,
+		...(identical.size && judged.length
+			? { identicalCases: identical.size }
+			: {}),
 		uneven,
 		...(perCase.size === 1 && !noPick
 			? { answersEach: pairs.length / byCase.length }

@@ -113,7 +113,6 @@ test("resend --tag: refused before any send when no lab holds it or over the exp
 		question: "q",
 		mandate: {
 			question: "q",
-			good: "g",
 			read: ["response.content[0].text"],
 			budget: 0.001,
 			involve: { mode: "at-end" },

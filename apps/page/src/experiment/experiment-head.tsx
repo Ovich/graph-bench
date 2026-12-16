@@ -85,7 +85,10 @@ export function ExperimentPicker(props: {
 								{each.state !== "ended" && each.waitsForHuman && (
 									<b>
 										{" "}
-										· <Waits /> human needed: {humanNeededFor(each)}
+										· <Waits />
+										{each.waitsForHuman === "yes"
+											? ""
+											: ` human needed: ${humanNeededFor(each)}`}
 									</b>
 								)}
 							</span>

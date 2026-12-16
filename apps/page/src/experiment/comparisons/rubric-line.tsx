@@ -64,7 +64,10 @@ export function rubricsOver(
 		);
 	return [
 		...rows.map(({ comparison }) =>
-			comparison ? judgedBefore(comparison.rubric) : [],
+			// an imported one was judged before the bench held a rubric: one agreed later stands above it (I16)
+			comparison
+				? judgedBefore(comparison.imported ? 0 : comparison.rubric)
+				: [],
 		),
 		left,
 	];

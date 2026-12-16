@@ -19,8 +19,12 @@ export const ANSWER_HINT =
 	"hint: once the human answered: gbench human --answer '<their words>'";
 /** A waiting proposal's or keep's: only the human's decision on it settles it (ideas-and-judge#1265). */
 export const decideHint = (version: string): string =>
-	`hint: ask the human, then: gbench decide ${version} go-on|keep|drop --agreed '<their words>'`;
+	`hint: ask the human, then: gbench decide ${version} continue|keep|drop --agreed '<their words>'`;
 /** The waiting line every exit 7 prints (D19, D35 (1)). */
 export const WAIT_LINE = "gbench wait '@exp'";
 /** The hint a send with no experiment, or a malformed mandate, points to (D12, §6). */
 export const HELP_LINE = "gbench experiment --help";
+/** A self-check holds when its win rate's interval holds 50 % and the judges pick the same this share of pairs shown both ways round. */
+export const SELF_CHECK_CONSISTENCY_LEAST = 0.7;
+/** Samples a case the baseline is drawn with, as a comparison takes by default. */
+export const BASELINE_TRIES = 3;

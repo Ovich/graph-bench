@@ -199,7 +199,7 @@ test("a new plain round, or a purge, leaves no failure of before to tell", async
 test("a mandate not agreed: a lab whose free tries went meanwhile is not sent again, paid", async () => {
 	const bench = made();
 	await bench.experiment(50);
-	bench.context.records.experiments.update(1, { state: "proposed" });
+	bench.context.records.experiments.update(1, { state: "draft" });
 	await withLabs(bench, labNames(8));
 	const hold = held(bench);
 	const batch = bench.resend({ tag: "t", n: "3" });

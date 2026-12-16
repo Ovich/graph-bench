@@ -29,6 +29,9 @@ function projectWith(involve: string, budget = 0.05) {
 	const mandate = JSON.stringify({
 		good: "every fact kept, shorter",
 		read: ["response.content[0].text"],
+		baseline: "w",
+		cases: 1,
+		self_check: false,
 		budget,
 		involve,
 		peers: [{ name: "editor", looks_for: "a terse editor" }],
@@ -382,7 +385,8 @@ test("a proposal agreed at once says its state once, agreed; one not agreed says
 		both.context,
 		request("experiment", [QUESTION], { agreed: "yes, go" }, both.mandate),
 	);
-	expect(agreedAtOnce.text).toContain("proposed and agreed");
+	expect(agreedAtOnce.text).toContain("exp:1 (draft) created");
+	expect(agreedAtOnce.text).toContain("exp:1 agreed, running");
 	expect(agreedAtOnce.text).not.toContain("not agreed");
 	expect(agreedAtOnce.text).not.toContain("once they agree");
 	expect(agreedAtOnce.text.match(/^exp:1 {2}/gm)).toHaveLength(1);
@@ -392,6 +396,9 @@ test("a proposal agreed at once says its state once, agreed; one not agreed says
 		alone.context,
 		request("experiment", [QUESTION], {}, alone.mandate),
 	);
-	expect(proposedOnly.text).toContain("exp:1  proposed, not agreed");
-	expect(proposedOnly.text).toContain("once they agree");
+	expect(proposedOnly.text).toContain("exp:1 (draft) created");
+	expect(proposedOnly.text).toContain("nothing missing");
+	expect(proposedOnly.next).toEqual([
+		"gbench experiment --agreed '<their words>'",
+	]);
 });

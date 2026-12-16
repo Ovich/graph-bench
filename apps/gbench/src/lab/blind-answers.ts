@@ -116,7 +116,7 @@ export function blindShown(
 	const replies = sides
 		.flatMap((side) => side.slice(0, each))
 		.sort((a, b) => (a.id < b.id ? -1 : 1));
-	const { good, checks } = experiment.mandate;
+	const { good = "", checks } = experiment.rubrics.at(-1) ?? {};
 	const judged = checks?.filter((check) => check.by === "judge");
 	const address = `gbench://${context.records.project.name}/exp:${experiment.id}`;
 	return {

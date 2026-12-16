@@ -28,8 +28,8 @@ export function shownStateOf(
 	if (experiment.state === "ended")
 		return { state: "ended", reasons: [], spent };
 	if (experiment.paused) return { state: "paused", reasons: [], spent };
-	if (experiment.state === "proposed")
-		return { state: "proposed", reasons: [], spent };
+	if (experiment.state === "draft")
+		return { state: "draft", reasons: [], spent };
 	const facts = stopFactsOf(context, experiment);
 	const reasons = dueStops(facts);
 	if (reasons.length)
@@ -71,8 +71,8 @@ export function namedReasons(
 /** The state in the CLI's words, which speak of the human (D35 (4)). */
 export function stateWords(shown: ShownState): string {
 	switch (shown.state) {
-		case "proposed":
-			return "proposed, not agreed";
+		case "draft":
+			return "draft, not agreed";
 		case "paused":
 			return "paused by the human";
 		case "waiting for the human":

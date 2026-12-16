@@ -19,7 +19,6 @@ const PRICED = "claude-sonnet-5-5";
 function mandate(question: string, budget = 5): Mandate {
 	return {
 		question,
-		good: "g",
 		read: ["response.content[0].text"],
 		budget,
 		involve: { mode: "at-end" },

@@ -87,7 +87,7 @@ test("the next keep waits for it or for the human's word; confirmed, it goes; no
 	expect(lucky.text).toContain(
 		'the samples of v1 "shorter" are those that chose it (compare:1)',
 	);
-	expect(lucky.text).toContain("2 versions tested · compare:2");
+	expect(lucky.text).toContain("2 of 2 versions compared · compare:2");
 	// another baseline does not lift it
 	await bench.experimentVerb({ against: "original" });
 	await found(bench, ["v2"], holds("kinder"));
@@ -406,4 +406,33 @@ test("a decision filed before it said against whom is read from its comparison",
 	expect(await shown(bench)).toContain(
 		"older  (compare:1 against the original, improved)",
 	);
+});
+
+// ── the field: exp:19 kept v97 over the baseline v86, and was told to confirm it against the original ──
+
+test("a keep over another baseline than the original is confirmed against that one: the lines name it, and it confirms", async () => {
+	const { bench, send } = await comparedBench(8);
+	benches.push(bench);
+	await send("plain");
+	await send("better");
+	await bench.experimentVerb({ against: "v1" });
+	await found(bench, ["v2"], holds("better"));
+	const yes = await keep(bench, "v2", "ok i agree");
+	expect(yes.next.slice(0, 3)).toEqual([
+		"gbench resend --tag t --version v2 --n 3",
+		"gbench resend --tag t --version v1 --n 3",
+		"gbench compare v2 v1 --fresh",
+	]);
+	expect(stateOf(bench, "why:better")).toMatchObject({
+		state: "waiting",
+		against: "why:plain",
+	});
+	await drawAgain(bench, 8, "3", "-2", "-3");
+	const borne = await found(bench, ["v2", "v1"], holds("better"), {
+		fresh: true,
+	});
+	expect(borne.text).toContain(
+		'v2 "better" is kept, and better on fresh samples too (compare:2).',
+	);
+	expect(stateOf(bench, "why:better")).toMatchObject({ state: "confirmed" });
 });

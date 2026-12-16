@@ -82,7 +82,8 @@ export function servePage(options: PageServerOptions) {
 	return Bun.serve({
 		hostname: "127.0.0.1",
 		port,
-		development: false,
+		// GBENCH_HOT (dev tooling): the page bundled again from source on each change, and reloaded in the open browser
+		development: process.env.GBENCH_HOT ? { hmr: true } : false,
 		routes: {
 			// The page at `/` and at every deep path; unknown API and instance routes stay 404 below.
 			"/": pageHtml,

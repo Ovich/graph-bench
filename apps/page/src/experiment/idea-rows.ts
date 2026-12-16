@@ -134,9 +134,11 @@ export function experimentOfLab(lab: LabDetail): ExperimentDetail {
 		keptCount: 0,
 		labs: [lab.name],
 		runSpend: { spent: 0, runs: 0, unpriced: 0 },
+		rubrics: [],
+		setup: { steps: [], missing: [] },
+		cases: { tried: 0, of: 0 },
 		mandate: {
 			question: lab.name,
-			good: "",
 			read: [],
 			budget: 0,
 			involve: { mode: "at-end" },
@@ -308,7 +310,8 @@ export function experimentRowsOf(
 			)
 		: undefined;
 	const rows = [...ideas, ...(original ? [original] : [])];
-	const named = experiment.mandate.checks?.map((check) => check.name) ?? [];
+	const named =
+		experiment.rubrics.at(-1)?.checks?.map((check) => check.name) ?? [];
 	const graded = new Set(rows.flatMap((row) => [...row.counts.keys()]));
 	const rounds = experiment.calls.flatMap((call) => call.rounds);
 	const times = rounds.map((round) => round.at).sort();

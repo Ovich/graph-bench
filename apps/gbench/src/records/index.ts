@@ -868,6 +868,8 @@ function open(folder: string, options: RecordsOptions) {
 		["tries", "cost_estimated", "INTEGER"],
 		["verdicts", "rests_on", "TEXT"],
 		["verdicts", "comparison", "INTEGER"],
+		["experiments", "rubrics", "TEXT"],
+		["experiments", "rubric_proposed", "TEXT"],
 	] as const)
 		if (
 			!database
@@ -876,6 +878,7 @@ function open(folder: string, options: RecordsOptions) {
 				.some((held) => held.name === column)
 		)
 			database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+	rubricsOutOfMandates(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1166,3 +1169,56 @@ function captureFolder(
 }
 
 export const Records = { open, read, captureFolder, summaryAt };
+
+/**
+ * The rubric is the comparisons', not the mandate's: an experiment from before holds it in its mandate (`good`, `checks`,
+ * `judge`, `rubrics`, `proposed`); moved once into its own series, rubric 1 the mandate's, and `proposed` read as `draft`.
+ */
+function rubricsOutOfMandates(database: Database) {
+	const rows = database
+		.query<
+			{
+				id: number;
+				mandate: string;
+				opened: string;
+				agreed_at: string | null;
+				agreed_words: string | null;
+			},
+			[]
+		>(
+			"SELECT id, mandate, opened, agreed_at, agreed_words FROM experiments WHERE rubrics IS NULL",
+		)
+		.all();
+	database.transaction(() => {
+		for (const row of rows) {
+			const { good, checks, judge, rubrics, proposed, ...mandate } = JSON.parse(
+				row.mandate,
+			);
+			const series =
+				rubrics ??
+				(good
+					? [
+							{
+								good,
+								...(checks ? { checks } : {}),
+								...(judge ? { judge } : {}),
+								at: row.agreed_at ?? row.opened,
+								humanWords: row.agreed_words ?? "",
+							},
+						]
+					: []);
+			database.run(
+				"UPDATE experiments SET mandate = ?, rubrics = ?, rubric_proposed = ? WHERE id = ?",
+				[
+					JSON.stringify(mandate),
+					JSON.stringify(series),
+					proposed ? JSON.stringify(proposed) : null,
+					row.id,
+				],
+			);
+		}
+		database.run(
+			"UPDATE experiments SET state = 'draft' WHERE state = 'proposed'",
+		);
+	})();
+}

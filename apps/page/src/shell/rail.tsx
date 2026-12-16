@@ -309,19 +309,19 @@ function GraphRow(props: { graph: GraphState; rail: RailProps }) {
 			data-component="graph-row"
 			onClick={() => rail.onShow(graph.graph_id)}
 		>
+			{/* the mark left of the name; an empty slot keeps the names in line */}
+			<span
+				className={mark ? `gmark ${mark}` : "gmark"}
+				data-testid={mark ? `mark-${graph.graph_id}` : undefined}
+				title={mark}
+			/>
 			<span className="gname">{graph.name}</span>
 			{agentHere && (
 				<Pulse beat={rail.beat} off={rail.disconnected} title={AGENT_HERE} />
 			)}
-			{graph.state && graph.state !== "up" && (
+			{/* down says itself by the red dot; the rarer states keep their word */}
+			{graph.state && graph.state !== "up" && graph.state !== "cant-reach" && (
 				<span className="gstate">{graphStateShort[graph.state]}</span>
-			)}
-			{mark && (
-				<span
-					className={`gmark ${mark}`}
-					data-testid={`mark-${graph.graph_id}`}
-					title={mark}
-				/>
 			)}
 			{graph.runCount !== undefined && (
 				<span
@@ -329,7 +329,7 @@ function GraphRow(props: { graph: GraphState; rail: RailProps }) {
 					data-testid="graph-run-count"
 					title={countOf(graph.runCount, "run")}
 				>
-					{graph.runCount}
+					{countOf(graph.runCount, "run")}
 				</span>
 			)}
 		</button>

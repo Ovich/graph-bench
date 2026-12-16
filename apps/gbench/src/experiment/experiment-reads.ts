@@ -1,5 +1,6 @@
 // What an experiment reads back (D18, D22, D34): `show '@exp'` and `show exp:<n>`, `show v:<variant> --brief`, and
 // the read API's list and detail, every verdict's blindness applied by the reader's `--by`.
+
 import type {
 	ExperimentCallRounds,
 	ExperimentDetail,
@@ -40,7 +41,19 @@ import {
 	peersFiledText,
 	splitOf,
 } from "./experiment-peers";
-import { ORIGINAL, versionOfVariant, versionsOf } from "./experiment-versions";
+import {
+	missingOf,
+	selfCheckDue,
+	setupNext,
+	setupOf,
+	setupShown,
+} from "./experiment-setup";
+import {
+	caseCountsOf,
+	ORIGINAL,
+	versionOfVariant,
+	versionsOf,
+} from "./experiment-versions";
 
 const childLines = (children: string[]): string[] =>
 	children.length
@@ -92,6 +105,7 @@ function addressed(
 	ref: string,
 ): ExperimentRecord | undefined {
 	if (ref === "@exp") return context.records.experiments.current();
+	if (ref === "@draft") return context.records.experiments.draft();
 	const n = /^exp:(\d+)$/.exec(ref)?.[1];
 	return n === undefined
 		? undefined
@@ -124,8 +138,8 @@ function verdictsLine(
 }
 
 /** What every judge is told beside the criteria, whole: in force, and proposed. */
-const judgeTexts = ({ judge, proposed }: ExperimentRecord["mandate"]) =>
-	[judge, proposed?.judge].flatMap((each) =>
+const judgeTexts = ({ rubrics, rubricProposed }: ExperimentRecord) =>
+	[rubrics.at(-1)?.judge, rubricProposed?.judge].flatMap((each) =>
 		each ? [`${each.name}:`, each.text] : [],
 	);
 
@@ -143,6 +157,8 @@ export function shownExperiment(
 		rounds?: boolean;
 		/** `--rubrics`: the rubrics' history. */
 		rubrics?: boolean;
+		/** `--md`: a draft as plain markdown. */
+		isMarkdown?: boolean;
 	} = {},
 ): VerbAnswer {
 	const { overview, isWhole = false } = options;
@@ -151,9 +167,19 @@ export function shownExperiment(
 		return refused(
 			context,
 			"show",
-			ref === "@exp" ? "no open experiment" : `no experiment ${ref}`,
-			["gbench experiment --list"],
+			ref === "@exp"
+				? "no open experiment"
+				: ref === "@draft"
+					? "no draft experiment"
+					: `no experiment ${ref}`,
+			[
+				ref === "@draft"
+					? 'gbench experiment "<question>"'
+					: "gbench experiment --list",
+			],
 		);
+	if (experiment.state === "draft")
+		return setupShown(context, experiment, options.isMarkdown === true);
 	const verdicts = currentVerdicts(context.records.verdicts.of(experiment.id));
 	const hidden = hiddenVariantsOf(context, experiment, reader);
 	const held = shownStateOf(context, experiment);
@@ -285,8 +311,8 @@ export function shownExperiment(
 							`peers to brief: ${peers.join(", ")}, ${plural(missing.length, "brief")} in all; the first: ${missing[0]}`,
 						]
 					: []),
-				...mandateLines(experiment.mandate),
-				...(isWhole ? judgeTexts(experiment.mandate) : []),
+				...mandateLines(experiment.mandate, experiment.rubrics.at(-1)),
+				...(isWhole ? judgeTexts(experiment) : []),
 				// as the page, the versions' lines say what each is; their marks and cases are --all's
 				...(isPaged && !isWhole
 					? []
@@ -324,15 +350,17 @@ export function shownExperiment(
 				...words,
 			].join("\n"),
 			[
+				// before any version: the baseline drawn, then the self-check
+				...(selfCheckDue(context, experiment)
+					? [setupNext(context, experiment)]
+					: []),
 				...(proposal
 					? [gbenchLine("experiment", "--agreed", "<their words>")]
 					: []),
 				...(isPaged ? missing.slice(0, 1) : missing),
 				...(rounds.length
 					? [gbenchLine("show", `v:${rounds.at(-1)?.variant}`, "--brief")]
-					: experiment.state === "proposed"
-						? [gbenchLine("experiment", "--agreed", "<their words>")]
-						: ["gbench resend --help"]),
+					: ["gbench resend --help"]),
 			],
 			EXIT.done,
 			{ ...detail, ideas, originals },
@@ -448,7 +476,9 @@ export function briefOf(
 	);
 	const lines = [
 		`v:${name}${variant.parent ? ` from v:${variant.parent}` : " (original context)"}  lab:${variant.lab}${experiment ? `  ${experimentAddress(experiment.id)}` : ""}`,
-		...(experiment ? [`good: ${experiment.mandate.good}`] : []),
+		...(experiment?.rubrics.length
+			? [`good: ${experiment.rubrics.at(-1)?.good}`]
+			: []),
 		`what changed:${variant.changes.length ? "" : " nothing (the original context)"}`,
 		...variant.changes.map((change) => `  ${change.file}  ${change.change}`),
 		// fixes#D9 (v1-X9): the change itself, capped, read by lab/ and handed in
@@ -553,20 +583,24 @@ function summaryOf(
 		...(experiment.ended ? { ended: experiment.ended } : {}),
 		roundCount: rounds.length,
 		keptCount: kept.size,
-		...(waits.length ||
-		isAsked ||
-		isJudging ||
-		isKeepInDoubt(context, experiment) ||
-		rubricProposed(experiment)
-			? {
-					waitsForHuman:
-						waits.includes("ask") || isAsked
-							? "question"
-							: isJudging
-								? "judging"
-								: "decision",
-				}
-			: {}),
+		...(experiment.state === "draft"
+			? missingOf(experiment).length
+				? {}
+				: { waitsForHuman: "yes" as const }
+			: waits.length ||
+					isAsked ||
+					isJudging ||
+					isKeepInDoubt(context, experiment) ||
+					rubricProposed(experiment)
+				? {
+						waitsForHuman:
+							waits.includes("ask") || isAsked
+								? "question"
+								: isJudging
+									? "judging"
+									: "decision",
+					}
+				: {}),
 		labs: [...new Set(rounds.map((round) => round.lab))],
 	};
 }
@@ -822,6 +856,12 @@ function detailOf(
 		...summaryOf(context, experiment),
 		runSpend: runSpendOf(context, experiment.question),
 		mandate: experiment.mandate,
+		rubrics: experiment.rubrics,
+		...(experiment.rubricProposed
+			? { rubricProposed: experiment.rubricProposed }
+			: {}),
+		setup: setupOf(context, experiment),
+		cases: caseCountsOf(context, experiment),
 		pause: {
 			paused: experiment.paused,
 			...(pauses.at(-1) ? { at: pauses.at(-1)?.at } : {}),
@@ -844,9 +884,10 @@ function detailOf(
 /** What `comparisons` would answer anew for: a version, a comparison, a pick, a decision, a reference. */
 function stampOf(
 	context: ExperimentContext,
-	{ id, mandate }: ExperimentRecord,
+	experiment: ExperimentRecord,
 	events: number,
 ): Pick<ExperimentDetail, "comparisonsAt"> {
+	const { id } = experiment;
 	const { comparisons, verdicts } = context.records;
 	const held = comparisons.of(id);
 	const filed = verdicts.of(id);
@@ -877,7 +918,7 @@ function stampOf(
 		filed.filter((each) => each.state === "held").length,
 		events,
 		versions,
-		mandate.proposed?.at ?? "",
+		experiment.rubricProposed?.at ?? "",
 	];
 	return { comparisonsAt: parts.join(".") };
 }

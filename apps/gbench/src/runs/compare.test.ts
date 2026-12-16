@@ -146,7 +146,7 @@ test("a look: one file, no verdict, the side it leans to; then a full comparison
 	expect(numbersIn(said).verdict).toBe("not certain");
 	// the whole comparison is for a keep: a look leads to a decision
 	expect(said.next).toEqual([
-		"gbench decide v1 go-on '<reason>'",
+		"gbench decide v1 continue '<reason>'",
 		"gbench decide v1 drop '<reason>'",
 	]);
 	const full = await bench.compare(["v:c0x-2"], { pairs: "1" });

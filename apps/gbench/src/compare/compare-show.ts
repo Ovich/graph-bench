@@ -23,6 +23,7 @@ import type { ExperimentRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail, namesOf } from "./compare-reads";
 import { comparisonAnswer, readingLineOf } from "./compare-words";
+import { disagreementsAnswer } from "./corrections";
 import { baselineLines, overviewLines, rubricLines } from "./overview-lines";
 import { paneOf } from "./pane-lines";
 import { againstOf, versionLines } from "./version-lines";
@@ -37,12 +38,22 @@ const gradesOf = ({ a, b }: ComparedPair): string =>
 export function shownComparison(
 	context: ShowContext,
 	typed: string,
+	options: { disagreements?: boolean } = {},
 ): VerbAnswer {
 	const [, n, at] = /^compare:(\d+)(?:\/(\d+))?$/.exec(typed) ?? [];
 	const record = context.records.comparisons.get(Number(n));
 	const detail = record && comparisonDetail(context, record.id);
 	if (!detail)
 		return refused(context, "show", `no ${typed}`, ["gbench show '@exp'"]);
+	const labels = {
+		a: namesOf(context, record.experiment, record.a).label,
+		b: namesOf(context, record.experiment, record.b).label,
+	};
+	if (options.disagreements && at === undefined)
+		return {
+			...disagreementsAnswer(context, record, detail, labels),
+			address: `gbench://${context.records.project.name}/compare:${record.id}`,
+		};
 	const whole = comparisonAnswer(context, record);
 	if (at !== undefined) {
 		const pair = detail.pairs.find((each) => each.n === Number(at));
@@ -51,10 +62,7 @@ export function shownComparison(
 					...answerOf(
 						context,
 						"compare",
-						pairLines(detail, pair, {
-							a: namesOf(context, record.experiment, record.a).label,
-							b: namesOf(context, record.experiment, record.b).label,
-						}).join("\n"),
+						pairLines(detail, pair, labels).join("\n"),
 						[`gbench show compare:${n}`],
 						EXIT.done,
 						pair,
@@ -91,7 +99,7 @@ function pairLines(
 		indented(pair[side].text),
 	];
 	return [
-		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: judge ${pair.result ?? "at work"}${pair.calibration ? ` · human ${pair.calibration.result}${pair.calibration.result === pair.result ? "" : ", calibration differs"}` : ""}${gradesOf(pair)}`,
+		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: judge ${pair.result ?? "at work"}${pair.calibration ? ` · human ${pair.calibration.result}${pair.calibration.result === pair.result ? "" : ", human differs"}` : ""}${gradesOf(pair)}`,
 		...(pair.why ? [`judge: ${pair.why}`] : []),
 		...(pair.calibration?.why ? [`human: ${pair.calibration.why}`] : []),
 		...messages.flatMap(({ role, text }) => [`${role}:`, indented(text)]),
@@ -112,6 +120,7 @@ function overviewOf(
 		0,
 	);
 	const { counts, lists } = overviewLines(held, {
+		cases: Experiment.caseCounts(context, experiment),
 		failed,
 		isEnded: experiment.ended !== undefined,
 	});
@@ -168,6 +177,25 @@ export function shownBaseline(context: ShowContext): VerbAnswer {
 		return refused(context, "show", "no experiment: no baseline", [
 			"gbench experiment --help",
 		]);
+	// a draft's baseline is a part named, not yet the original of anything sent
+	if (experiment.state === "draft") {
+		const named = experiment.mandate.baseline;
+		return answerOf(
+			context,
+			"show",
+			`baseline ${named ?? "missing"} (exp:${experiment.id}, draft)`,
+			[
+				named
+					? "gbench show '@draft'"
+					: gbenchLine(
+							...["experiment", "--baseline", "<lab|tag:<tag>|v:<variant>>"],
+							...["--why", "<why>"],
+						),
+			],
+			EXIT.done,
+			{ baseline: named ?? null },
+		);
+	}
 	const held = comparisonsIn(context, experiment);
 	const version = Experiment.versions(context, experiment).get(
 		held.reference.version,

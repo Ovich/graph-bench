@@ -1,7 +1,5 @@
 // `gbench experiment` (D10, D11, D15, D20): open (or re-propose), agree, ask and answer, flag, continue, end, list;
 // the page's Pause and Continue. The human's words are recorded only as the agent writes them.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import {
 	EXIT,
 	type ExitCode,
@@ -12,6 +10,7 @@ import {
 import { Cost } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type {
 	ExperimentEventRecord,
@@ -28,13 +27,13 @@ import {
 import { confirmationOf } from "./experiment-confirmation";
 import { saidKind } from "./experiment-judged";
 import { endRosterLines } from "./experiment-late";
-import { mandateLines, mandateOf } from "./experiment-mandate";
 import {
 	type ExperimentContext,
 	heldIdeasOf,
 	roundsOf,
 	stopFactsOf,
 } from "./experiment-rounds";
+import { draftAgreed, setupNext, startLines } from "./experiment-setup";
 import {
 	experimentAddress,
 	namedReasons,
@@ -48,23 +47,23 @@ import {
 	versionsOf,
 	versionTyped,
 } from "./experiment-versions";
+import { humanWaitsOf } from "./experiment-waits";
 
 /** What a verb of the experiment is handed: the records and the project's name. */
 export type ExperimentVerbContext = ExperimentContext & {
 	records: { project: { name: string; folder: string } };
 };
 
-/** The mandate's example and the habit, printed by `gbench experiment --help` (D10, D20). */
+/** The setup file's format and the habit, printed by `gbench experiment --help` (D10, D20). */
 export const MANDATE_EXAMPLE = [
-	"example: gbench experiment 'Can the report be shorter, every fact kept?' --mandate mandate.json",
-	"a mandate, from a file or stdin (--mandate <file|->):",
-	'  { "good": "every fact kept, shorter", "read": ["response.content[0].text"], "budget": 0.05,',
-	'    "involve": "every 2 rounds", "peers": [{ "name": "editor", "looks_for": "a terse editor" }] }',
-	"  good: the rubric: 2 to 5 criteria a judge grades from 1 to 10, and what a script checks, each asked of one reply, read alone:",
-	'    "good": [{ "name": "facts", "asks": "Is every fact of the case there?" }, { "name": "length", "passes_when": "under 120 words", "by": "script" }]',
-	'    not "shorter than today\'s": a judge reads a reply, never the change; a plain sentence is taken, but compare then has nothing to grade',
-	'  judge: optional, a file of the project\'s own instructions to the judge: "judge": "judges/editor.md"',
-	"  required: good, read, budget; involve (default on [keep, out-of-mandate, against-good]) and peers optional",
+	"example: gbench experiment 'Can the report be shorter, every fact kept?' --setup setup.json",
+	"a setup, from a file or stdin (--setup <file|->), every part or some; re-sent whole, each part it names replaced:",
+	'  { "baseline": "report-lab" | "tag:<tag>" | "v:<variant>", "cases": { "count": 6, "held": 2, "source": "..." },',
+	'    "rubric": { "judged": [{ "name": "facts", "asks": "Is every fact of the case there?" }],',
+	'                "checks": [{ "name": "length", "passes_when": "under 120 words" }], "judge": "judges/editor.md" },',
+	'    "budget": 0.5, "involve": "every 2 rounds", "why": "<one line>", "whys": { "<part>": "<one line>" } }',
+	'  optional: read (default ["response.content[0].text"]), peers [{ name, looks_for }], self_check: false (the person waived it)',
+	"  rubric: at most 5 judged criteria, graded 1 to 10, each asked of one reply read alone; any number of checks by a script; 2 or more in all",
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
 	`  the AI bench's habit, a suggestion: 3 samples a wording, 5 wordings, $${BUDGET_SUGGESTED}`,
 	"--agreed, and gbench human --answer: the human's own words, as they said them; the bench cannot know they are theirs",
@@ -111,109 +110,21 @@ const stillDueHints = (
 		? settleHints(stopFactsOf(context, experiment))
 		: [];
 
-/** A rubric is tried on recorded answers before the human agrees it: the newest lab's baseline, sent or marked. */
-function trialLines(
-	context: ExperimentContext,
-	{ checks }: ExperimentRecord["mandate"],
-): string[] {
-	const lab = context.records.labs.list().find((each) => !each.error);
-	if (!checks || !lab) return [];
-	const answered = context.records.tries
-		.ofVariant(lab.name)
-		.some((each) => each.status === "answered");
-	return [
-		answered
-			? gbenchLine("show", `v:${lab.name}`, "--blind")
-			: gbenchLine("resend", lab.name),
-	];
-}
-
-/**
- * `gbench experiment "<question>" --mandate <file|->` (D10): proposed until agreed; re-proposed while proposed.
- * `agreedAtOnce`: the human's words follow in the same answer, which reads the state once, after them.
- */
-export function opened(
-	context: ExperimentVerbContext,
-	question: string,
-	mandateText: string | undefined,
-	agreedAtOnce = false,
-): VerbAnswer {
-	const asked = question.trim();
-	if (!mandateText)
-		return refused(
-			context,
-			"experiment",
-			"an experiment needs its mandate: --mandate <file|->",
-			[HELP_LINE],
-		);
-	const mandate = mandateOf(asked, mandateText, (path) =>
-		readFileSync(resolve(context.records.project.folder, path), "utf8"),
-	);
-	if ("refused" in mandate)
-		return refused(
-			context,
-			"experiment",
-			`mandate refused: ${mandate.refused}`,
-			[HELP_LINE],
-		);
-	const current = context.records.experiments.current();
-	if (current && current.state !== "proposed")
-		return refused(
-			context,
-			"experiment",
-			`${experimentAddress(current.id)} is open: one experiment at a time`,
-			["gbench experiment --end"],
-		);
-	if (current && current.question !== asked)
-		return refused(
-			context,
-			"experiment",
-			`${experimentAddress(current.id)} is proposed with another question: end it first`,
-			["gbench experiment --end"],
-		);
-	const id =
-		current?.id ??
-		context.records.experiments.open({ question: asked, mandate });
-	if (current) context.records.experiments.update(id, { mandate });
-	const experiment = context.records.experiments.get(id) as ExperimentRecord;
-	return {
-		...experimentAnswer(
-			context,
-			id,
-			[
-				`${experimentAddress(id)} ${current ? "re-proposed: the mandate replaced" : "proposed"}: ${asked}`,
-				...mandateLines(mandate),
-				...(agreedAtOnce
-					? []
-					: [
-							...headLines(context, experiment),
-							"hint: show the human this mandate; once they agree: gbench experiment --agreed '<their words>'",
-						]),
-			].join("\n"),
-			[
-				gbenchLine("experiment", "--agreed", "<their words>"),
-				...trialLines(context, mandate),
-				WAIT_LINE,
-			],
-		),
-		acted: true,
-	};
-}
-
-/** `--agreed '<their words>'` (D4, D20). */
+/** `--agreed '<their words>'` (D4, D20): the draft runs, every part set; the baseline drawn and the self-check come first. */
 export function agreed(
 	context: ExperimentVerbContext,
+	experiment: ExperimentRecord,
 	words: string,
 ): VerbAnswer {
-	const experiment = context.records.experiments.current();
-	if (!experiment) return noneOpen(context);
-	if (experiment.state !== "proposed")
+	if (experiment.state !== "draft")
 		return refused(
 			context,
 			"experiment",
 			`${experimentAddress(experiment.id)} is already agreed`,
 			["gbench show '@exp'"],
 		);
+	const refusal = draftAgreed(context, experiment, words);
+	if (refusal) return refusal;
 	const at = context.clock().toISOString();
 	context.records.experiments.update(experiment.id, {
 		state: "agreed",
@@ -235,11 +146,11 @@ export function agreed(
 			context,
 			experiment.id,
 			[
-				`agreed: "${words}"`,
+				`${experimentAddress(experiment.id)} agreed, running: "${words}"`,
 				...headLines(context, now),
-				"sends go under the mandate: gbench resend <lab>",
+				...startLines(now),
 			].join("\n"),
-			["gbench show '@exp'"],
+			[setupNext(context, now)],
 		),
 		acted: true,
 	};
@@ -667,18 +578,36 @@ export function listed(context: ExperimentVerbContext): VerbAnswer {
 				)
 				.map((verdict) => verdict.variant),
 		).size;
+		// as show '@exp': a human wait, filed or due, is said as such
+		const waits = humanWaitsOf(context, experiment);
+		const versions = [...versionsOf(context, experiment).values()];
 		return {
 			address: experimentAddress(experiment.id),
-			state: stateWords(namedReasons(context, experiment, shown)),
+			state:
+				waits.length && shown.state !== "paused"
+					? "waiting for the human"
+					: stateWords(namedReasons(context, experiment, shown)),
 			spent: context.records.experiments.spendOf(experiment.id),
 			rounds: roundsOf(context, experiment.id).length,
+			// samples and versions, as show '@exp' and the page count them
+			samples: versions.reduce(
+				(sum, { variants }) =>
+					sum +
+					variants.reduce(
+						(each, { name }) =>
+							each + context.records.tries.answeredOf(name).count,
+						0,
+					),
+				0,
+			),
+			versions: versions.filter(({ number }) => number !== undefined).length,
 			kept,
 			question: experiment.question,
 		};
 	});
 	const lines = rows.map(
 		(row) =>
-			`${row.address}  ${row.state}  ${moneyText(row.spent)}  ${row.rounds} rounds  ${row.kept} kept  ${row.question}`,
+			`${row.address}  ${row.state}  ${moneyText(row.spent)}  ${plural(row.versions, "version")}  ${plural(row.samples, "sample")}  ${row.kept} kept  ${row.question}`,
 	);
 	return experimentAnswer(
 		context,
@@ -693,10 +622,9 @@ export function listed(context: ExperimentVerbContext): VerbAnswer {
 /** `--baseline v:<variant>|original` (the compare spec §1): what the next versions are compared with, until a keep. */
 export function setAgainst(
 	context: ExperimentVerbContext,
+	experiment: ExperimentRecord,
 	typed: string,
 ): VerbAnswer {
-	const experiment = context.records.experiments.current();
-	if (!experiment) return noneOpen(context);
 	const version = versionTyped(context, experiment, typed);
 	if (!version)
 		return refused(
@@ -715,7 +643,7 @@ export function setAgainst(
 		...experimentAnswer(
 			context,
 			experiment.id,
-			`the baseline is now ${version.label}: the next versions are compared with it`,
+			`${experimentAddress(experiment.id)}: baseline set to ${version.label}: the next versions are compared with it`,
 			["gbench show '@exp'"],
 		),
 		acted: true,

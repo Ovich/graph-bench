@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import type {
 	DecisionBasis,
 	Mandate,
+	MandateRubric,
 	Side,
 	VersionJudgment,
 } from "@graph-bench/contracts";
@@ -241,9 +242,18 @@ function answered(
 
 for (const [at, scene] of scenes.experiments.entries()) {
 	now = new Date(scene.opened);
+	// the scene's rubric is the comparisons' series, not the mandate's
+	const {
+		good,
+		checks,
+		rubrics: series,
+		...mandate
+	} = scene.mandate as Mandate &
+		Pick<MandateRubric, "good" | "checks"> & { rubrics?: MandateRubric[] };
 	const id = records.experiments.open({
 		question: scene.question,
-		mandate: scene.mandate,
+		mandate,
+		rubrics: series ?? [{ good, checks, at: scene.opened, humanWords: "go" }],
 	});
 	records.experiments.update(id, {
 		state: "agreed",

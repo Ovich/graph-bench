@@ -73,6 +73,7 @@ import {
 	type RepliesFirst,
 	triesOf,
 } from "./idea-rows";
+import { SetupStepper, StartPage } from "./start-page";
 import "./experiments-screen.css";
 import "./ideas.css";
 import "./comparisons/comparisons.css";
@@ -202,6 +203,22 @@ function ExperimentView(props: ViewProps) {
 				{unreadWordsOf(props.experimentId, reading.problem)}
 			</div>
 		);
+	// a draft opens on its own start page; once running, on this screen
+	if (reading.value.state === "draft")
+		return (
+			<>
+				<header className="hd xhd">
+					<ExperimentPicker
+						title={reading.value.question}
+						experiments={props.experiments}
+						labsOutside={props.labsOutside}
+						picked={{ experiment: reading.value.id }}
+						onPick={props.onPick}
+					/>
+				</header>
+				<StartPage experiment={reading.value} beat={props.liveSeq} />
+			</>
+		);
 	return (
 		<OpenedExperiment
 			key={props.experimentId}
@@ -253,8 +270,8 @@ function labStandingOf(
 ): string {
 	if (open?.state === "budget reached")
 		return `${open.id}'s budget is reached: nothing more is sent under it`;
-	if (open?.state === "proposed")
-		return `${open.id} is proposed: sends wait for your yes`;
+	if (open?.state === "draft")
+		return `${open.id} is a draft: sends wait for your yes`;
 	if (open) return `what it sends now goes under ${open.id}`;
 	if (lab.error) return "its call failed: it has no original to send";
 	return "outside any experiment: only the original context, three times, and asks";
@@ -498,11 +515,8 @@ function OpenedExperiment(
 			<OpensJudgeTexts
 				value={(n) =>
 					n === undefined
-						? experiment.mandate.proposed?.judge?.text
-						: (experiment.mandate.rubrics?.[n - 1]?.judge?.text ??
-							(n === held?.rubrics.at(-1)?.n
-								? experiment.mandate.judge?.text
-								: undefined))
+						? experiment.rubricProposed?.judge?.text
+						: experiment.rubrics[n - 1]?.judge?.text
 				}
 			>
 				{lab ? (
@@ -521,6 +535,9 @@ function OpenedExperiment(
 						}
 					/>
 				)}
+				{!lab && experiment.setup.steps.length > 0 && (
+					<SetupStepper experiment={experiment} beat={props.liveSeq} />
+				)}
 				<div className="toolwrap" data-testid="experiments-screen">
 					<OpensVersion value={openKey}>
 						<OpensCall value={openCall}>
@@ -537,11 +554,7 @@ function OpenedExperiment(
 										<ExperimentFacts
 											experiment={experiment}
 											rows={rows}
-											caseCount={caseCountOf(
-												versions.filter(
-													(row) => !held || !isUnchanged(held, row),
-												),
-											)}
+											cases={experiment.cases}
 											onVersions={() => setTab("versions")}
 											onLost={() => {
 												const lost = versions.filter((row) => row.lost > 0);
@@ -671,7 +684,7 @@ function OpenedExperiment(
 													key={shown.key}
 													held={held}
 													comparison={shown.compared.comparison}
-													checks={experiment.mandate.checks ?? []}
+													checks={experiment.rubrics.at(-1)?.checks ?? []}
 													pair={place.comparison?.pair}
 													reads={place.comparison?.reads}
 													onCalibrate={() =>
@@ -794,8 +807,8 @@ function OpenedExperiment(
 													Nothing sent yet.{" "}
 													{lab
 														? "Your agent sends it when its files are ready."
-														: experiment.state === "proposed"
-															? "You agree the mandate first; the original may go a few times before."
+														: experiment.state === "draft"
+															? "You agree the draft first."
 															: "Your agent sends a lab under it."}
 												</div>
 											) : (
@@ -848,14 +861,12 @@ const asVersion = (version: IdeaRow | undefined): Shown | undefined =>
 	version && { key: version.key, version };
 
 /** What happened, in one line: how much was sent and on what, what got no reply, what it cost of what was agreed. */
-const caseCountOf = (rows: IdeaRow[]): number =>
-	new Set(rows.flatMap((row) => row.lanes.map((lane) => lane.name))).size;
-
 function ExperimentFacts(props: {
 	experiment: ExperimentDetail;
 	rows: ExperimentRows;
 	/** Of the original and the versions with a recorded change. */
-	caseCount: number;
+	/** The bench's count, as `show '@exp'` says it. */
+	cases: { tried: number; of: number };
 	/** Opens the next version with a try that got no reply. */
 	onLost: () => void;
 	onVersions: () => void;
@@ -886,7 +897,7 @@ function ExperimentFacts(props: {
 					</Explained>
 				}
 			/>
-			{versions > 0 && props.caseCount > 0 && (
+			{versions > 0 && props.cases.tried > 0 && (
 				<Fact
 					value={versions}
 					label={
@@ -894,7 +905,9 @@ function ExperimentFacts(props: {
 							<Explained says={SAYS.versions} onPress={props.onVersions}>
 								{versions === 1 ? "version" : "versions"}
 							</Explained>{" "}
-							on {countOf(props.caseCount, "case")}
+							<span title="the most cases one version was tried on">
+								on up to {countOf(props.cases.tried, "case")} each
+							</span>
 						</>
 					}
 				/>

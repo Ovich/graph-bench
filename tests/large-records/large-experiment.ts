@@ -28,6 +28,9 @@ export async function writeLargeExperiment(
 		inputText: JSON.stringify({
 			good: "a short, right answer",
 			read: ["response.text"],
+			baseline: "w",
+			cases: 1,
+			self_check: false,
 			budget: 5,
 			involve: "on [keep]",
 			peers: [],

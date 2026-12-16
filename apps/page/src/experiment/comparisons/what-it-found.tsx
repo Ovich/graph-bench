@@ -4,7 +4,6 @@ import {
 	type Comparison,
 	type ComparisonNumbers,
 	type Count,
-	casesOutOf,
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	type MandateCheck,
@@ -15,10 +14,8 @@ import {
 import type { ReactNode } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
-import { Moment } from "../idea-parts";
 import {
 	Delta,
-	Earlier,
 	Picks,
 	ShareLine,
 	VerdictWord,
@@ -35,16 +32,26 @@ interface Finished {
 }
 
 /** What it found, how far apart the two are, and the pairs it was read from. */
-export function VerdictHead({ held, comparison, numbers }: Finished) {
+export function VerdictHead({
+	held,
+	comparison,
+	numbers,
+	onCalibrate,
+}: Finished & { onCalibrate?: () => void }) {
 	const inForce = held.rubrics.at(-1)?.n;
-	const { kind, calibration, at } = comparison;
-	const { verdict, grades, cases, openFor } = numbers;
+	const { kind, calibration, corrected } = comparison;
+	const { verdict, grades, openFor } = numbers;
 	return (
 		<div className="cp-head" data-testid="verdict">
 			<p className="cp-big">
 				<Explained says={kind === "look" ? SAYS.look : SAYS[verdict]}>
 					<VerdictWord comparison={comparison} />
 				</Explained>
+				{corrected?.untrusted && (
+					<small className="cp-untrusted" data-testid="untrusted">
+						judges not trusted on this rubric yet
+					</small>
+				)}
 				{grades && (
 					<Explained
 						says={
@@ -67,24 +74,22 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 				<Explained says={SAYS.pairs}>
 					<Picks pairs={numbers.pairs} />
 				</Explained>
-				{casesOutOf(comparison) && (
-					<Explained says={unpairedWords(comparison, cases)}>
-						<small>{casesOutOf(comparison)}</small>
-					</Explained>
+				{/* beside the judges' picks: the human checks them, blind, in words a new reader follows (not a button off to the side) */}
+				{onCalibrate && !comparison.calibration && (
+					<button
+						type="button"
+						className="cp-calibrate"
+						title="judge these pairs yourself, blind: where the judge disagrees, the rubric is revised"
+						onClick={onCalibrate}
+					>
+						correct the judges
+					</button>
 				)}
 				{inForce !== undefined && comparison.rubric < inForce && (
 					<Explained says={SAYS.older}>
 						<small>under rubric {comparison.rubric}</small>
 					</Explained>
 				)}
-				{grades && grades.cases < cases && (
-					<small>
-						graded in {grades.cases} of {cases} cases
-					</small>
-				)}
-				<small>
-					<Moment at={at} what="compared" />
-				</small>
 			</p>
 			{comparison.imported && (
 				<p data-testid="imported">
@@ -101,27 +106,23 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 				</p>
 			)}
 			{openFor && <p>inconclusive because {OPEN_FOR[openFor]}</p>}
-			{comparison.leftOut && (
-				<p data-testid="left-out">
-					left out:{" "}
-					{(["a", "b"] as const)
-						.filter((side) => comparison.leftOut?.[side])
-						.map(
-							(side) =>
-								`${comparison.leftOut?.[side]} of ${numberOf(held, comparison[side])}`,
-						)
-						.join(", ")}
-					: {comparison.leftOut.why.join("; ")}
-				</p>
-			)}
-			<Earlier comparison={comparison} />
-			{calibration?.found && (
+			{(calibration?.found || corrected) && (
 				<p data-testid="calibration-found">
-					human calibration: {calibration.judged.count} pairs ·{" "}
-					{calibration.found.a} W · {calibration.found.b} L ·{" "}
-					{calibration.found.ties} T · judge agreement{" "}
-					{calibration.found.judgeAgreement.count}/
-					{calibration.found.judgeAgreement.of}
+					{calibration?.found && (
+						<>
+							your correction: {calibration.judged.count} pairs ·{" "}
+							{calibration.found.a} W · {calibration.found.b} L ·{" "}
+							{calibration.found.ties} T
+						</>
+					)}
+					{corrected && (
+						<>
+							{calibration?.found && " · "}judges agree{" "}
+							{corrected.agreement.count}/{corrected.agreement.of}
+							{corrected.before &&
+								` (${corrected.before.agreement.count}/${corrected.before.agreement.of} under rubric ${corrected.before.rubric})`}
+						</>
+					)}
 				</p>
 			)}
 		</div>
@@ -136,34 +137,6 @@ const OPEN_FOR = {
 } as const;
 
 /** Where it gained and lost: what the judges graded, then what scripts counted. */
-/** Which shared cases gave no pick, and why; where the bench cannot name them, how many. */
-function unpairedWords(comparison: Comparison, cases: number) {
-	const { unpaired, casesShared, casesFresh } = comparison;
-	const on = casesFresh ?? casesShared;
-	return (
-		<>
-			<p>
-				{casesShared} cases have samples of both
-				{casesFresh !== undefined &&
-					`; ${casesFresh} of them have fresh ones, which no earlier comparison of the two read`}
-				; {cases} of the {on} gave a pick.
-			</p>
-			{unpaired ? (
-				unpaired.map((each) => (
-					<p key={each.case}>
-						<b>{each.case}</b>: {each.why}
-					</p>
-				))
-			) : (
-				<p>
-					The other {on - cases}: their samples were left out, failed, or got no
-					pick.
-				</p>
-			)}
-		</>
-	);
-}
-
 export function ByCriterion(
 	props: Finished & {
 		/** What each is asked to pass, as the human agreed it. */

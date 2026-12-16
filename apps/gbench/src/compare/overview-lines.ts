@@ -7,6 +7,7 @@ import {
 	type ExperimentComparisons,
 	type ExperimentVersion,
 	FINDING_WORDS,
+	type KeepConfirmation,
 	keepWords,
 	NO_OTHER_JUDGE,
 	type Rubric,
@@ -45,12 +46,12 @@ const DONE = { keep: "kept", drop: "dropped", "go on": "continue" } as const;
 export const decidedWords = (decision: VersionDecision): string =>
 	`${decision.waits ? `${DECISION_WORDS[decision.kind]}?` : DONE[decision.kind]} ${decision.waits || decision.humanWords ? "human" : "agent"}`;
 
-/** `calibrating · 4 left`, `judging 2/3`, `pilot, leans improved`, `improved`, `self-check`. */
+/** `correcting · 4 left`, `judging 2/3`, `pilot, leans improved`, `improved`, `self-check`. */
 export function verdictWords(comparison: Comparison): string {
 	const { calibration, numbers, kind, judges } = comparison;
 	if (calibration && !calibration.found) {
 		const left = calibration.judged.of - calibration.judged.count;
-		return left ? `calibrating · ${left} left` : "calibrated: finish";
+		return left ? `correcting · ${left} left` : "all picked: finish";
 	}
 	if (!numbers) return `judging ${judges.count}/${judges.of}`;
 	if (kind === "selfCheck") return "self-check";
@@ -251,7 +252,7 @@ export function tallyWords(held: ExperimentComparisons): string {
 	return [...counts, ...(pilots ? [plural(pilots, "pilot")] : [])].join(" · ");
 }
 
-/** `baseline v7 "dates as list" · kept, confirmed (compare:9)`: what every new version is compared with, and why. */
+/** `baseline v7 "dates as list" · kept (compare:8), confirmed (compare:9)`: what every new version is compared with, and why. */
 export function baselineLine(held: ExperimentComparisons): string {
 	const { version, by } = held.reference;
 	const decision = decisionOf(held, version);
@@ -261,10 +262,20 @@ export function baselineLine(held: ExperimentComparisons): string {
 			: by === "against"
 				? "named the baseline"
 				: decision
-					? `${decidedWords(decision)}${decision.confirmation ? `, ${CONFIRMATION_WORDS[decision.confirmation.state]}` : ""}${decision.comparison ? ` (compare:${decision.comparison})` : ""}`
+					? `${decidedWords(decision)}${decision.comparison ? ` (compare:${decision.comparison})` : ""}${confirmationWords(decision.confirmation)}`
 					: "kept";
 	return `baseline ${labelOf(held, version)} · ${how}`;
 }
+
+/** `, confirmed (compare:9)`: its confirmation, by the comparison that told, never the one the keep rested on. */
+const confirmationWords = (confirmation: KeepConfirmation | undefined) => {
+	if (!confirmation) return "";
+	const told =
+		confirmation.state === "waiting" || confirmation.state === "unchecked"
+			? undefined
+			: confirmation.by.at(-1)?.n;
+	return `, ${CONFIRMATION_WORDS[confirmation.state]}${told ? ` (compare:${told})` : ""}`;
+};
 
 export const CONFIRMATION_WORDS = {
 	waiting: "unconfirmed",
@@ -420,9 +431,12 @@ export function rubricLines(
  */
 export function overviewLines(
 	held: ExperimentComparisons,
-	facts: { failed: number; isEnded: boolean },
+	facts: {
+		failed: number;
+		isEnded: boolean;
+		cases: { tried: number; of: number };
+	},
 ): { counts: string[]; lists: string[] } {
-	const cases = Math.max(0, ...held.versions.map((each) => each.cases));
 	const samples = held.versions.reduce((sum, each) => sum + each.answers, 0);
 	const numbered = held.versions.filter((each) => each.number !== undefined);
 	const tally = tallyWords(held);
@@ -443,8 +457,7 @@ export function overviewLines(
 	return {
 		counts: [
 			[
-				plural(cases, "case"),
-				plural(numbered.length, "version"),
+				`${plural(numbered.length, "version")} on up to ${plural(facts.cases.tried, "case")} each`,
 				plural(samples, "sample"),
 				facts.failed ? `${facts.failed} failed` : "",
 			]

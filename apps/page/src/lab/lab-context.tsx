@@ -88,7 +88,11 @@ function changeWordsOf(block: ContextBlock): string {
 const SHORT_LINE = 90;
 
 /** The changed lines themselves when they are one or two short ones, else where and how much; what it is, when nothing changed. */
-function ChangeSummary({ context }: { context: LabContext }) {
+/** `brief`: only a short change said on the line; a long one is left to the card (a comparison's diff). */
+function ChangeSummary({
+	context,
+	brief,
+}: { context: LabContext; brief?: boolean }) {
 	const changed = context.blocks.filter((block) => block.change);
 	const parameters = (context.parameterChanges ?? []).map((each) =>
 		[
@@ -122,6 +126,7 @@ function ChangeSummary({ context }: { context: LabContext }) {
 				{parameters.join(", ")}
 			</>
 		);
+	if (brief) return null;
 	return (
 		[...changed.map(changeWordsOf), ...parameters].join(", ") ||
 		(context.parent
@@ -187,7 +192,7 @@ export function RequestContext(props: {
 				<b>{name}</b>
 				<span className="f" data-testid="context-change-summary">
 					{context ? (
-						<ChangeSummary context={context} />
+						<ChangeSummary context={context} brief={name === "diff"} />
 					) : reading && "problem" in reading ? (
 						`could not be read (${reading.problem})`
 					) : (
@@ -264,6 +269,7 @@ export function RequestContext(props: {
 						<div className="xc" data-component="call-context">
 							<ContextBlocks
 								whole={shownMode === "whole"}
+								folded
 								blocks={shownMode === "changes" ? changed : context.blocks}
 								diff={(block) => (
 									<TextDiff block={block} whole={shownMode === "whole"} />

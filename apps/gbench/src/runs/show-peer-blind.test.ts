@@ -21,13 +21,13 @@ test("a peer's reads --by before it filed print no next: line without --by", asy
 		question: "q",
 		mandate: {
 			question: "q",
-			good: "g",
 			read: ["response.content[0].text"],
 			budget: 1,
 			involve: { mode: "at-end" },
 			peers: [{ name: "editor", looksFor: "a terse editor" }],
 		},
 	});
+	records.experiments.update(id, { state: "agreed" });
 	records.tries.add({
 		variant: "w-2",
 		round: 1,

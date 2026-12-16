@@ -194,7 +194,7 @@ interface Held {
 // ── which side first, and in which file ──────────────────────────────────
 
 /** A judge reads about 20 pairs well (the proof); up to this many rather than a last file of a few. */
-const PAIRS_MOST = 24;
+export const PAIRS_MOST = 24;
 /** About 40,000 tokens: two reads of the judge's file. */
 const LETTERS_MOST = 160_000;
 

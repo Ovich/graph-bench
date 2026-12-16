@@ -45,6 +45,8 @@ export interface ComparisonSetup
 	found?: Finding;
 	/** Too many sends failed, or pairs ended without a pick, for any verdict. */
 	isVoid?: true;
+	/** A self-check, as it ended: whether the judges favoured no side and picked the same both ways round. */
+	selfCheck?: "passed" | "failed";
 	/** A look because most cases had one answer of a version. */
 	isThin?: true;
 	/** Pairs with no usable pick went to a fresh judge once. */

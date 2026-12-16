@@ -1,13 +1,15 @@
-// The human's calibration (the compare spec, second slice; its name the human's, 2026-12-15): pairs drawn by lot, shown with nothing that names a side, each pick
-// kept at once, taken up again later. What they find stands beside the judges' numbers and is never in them.
+// The human's correction of the judges, `calibration` in the records and the API (the compare spec, second slice; renamed
+// 2026-12-16): pairs drawn by lot, mostly close calls, shown with nothing that names a side, each pick kept at once, taken
+// up again later. What they find stands beside the judges' numbers, is never in them, and is never in a judge's file.
 import { randomBytes, randomInt } from "node:crypto";
-import type {
-	ActivityRow,
-	Calibration,
-	CalibrationAct,
-	CalibrationPairs,
-	CalibrationRefusal,
-	Side,
+import {
+	type ActivityRow,
+	CORRECTION_PAIRS,
+	type Calibration,
+	type CalibrationAct,
+	type CalibrationPairs,
+	type CalibrationRefusal,
+	type Side,
 } from "@graph-bench/contracts";
 import type { ExperimentContext } from "../experiment";
 import {
@@ -17,24 +19,47 @@ import {
 	type PairRecord,
 	sidePicked,
 } from "../records";
-import { addressOf, groupsOf, otherOf, shuffled } from "./compare-pairs";
+import { addressOf, otherOf, shuffled } from "./compare-pairs";
 
-/** As many as a human reads with care in one sitting; one a case. */
-const PAIRS_ASKED = 12;
+/** A rubric's correction: as many as a human reads with care in one sitting, a few of them clear calls. */
+const PAIRS_ASKED = CORRECTION_PAIRS;
+const CLEAR_ASKED = 4;
 
-/** One pair a case, by lot; never one they have opened, or one that no judge had to read. */
-function drawn(
+/** Their mean grade, by side; undefined where the judge gave none. */
+const meanOf = (grades: Record<string, number> | undefined) => {
+	const all = Object.values(grades ?? {});
+	return all.length ? all.reduce((sum, each) => sum + each, 0) / all.length : undefined;
+};
+
+/** A call the judges could have made otherwise: split among them on its case, picked twice, against their own grades, or graded within 1. */
+function isClose(pair: PairRecord, pairs: readonly PairRecord[]): boolean {
+	const picks = new Set(
+		pairs.filter((each) => each.case === pair.case && each.better).map((each) => each.better),
+	);
+	const [a, b] = [meanOf(pair.grades?.a), meanOf(pair.grades?.b)];
+	if (picks.size > 1 || pair.twice || a === undefined || b === undefined) return true;
+	const isAgainst = (pair.better === "a" && a < b) || (pair.better === "b" && b < a);
+	return isAgainst || Math.abs(a - b) <= 1;
+}
+
+/** Mostly close calls, a few clear ones to check the rest by, by lot; never one they have opened, or one no judge had to read. */
+export function drawn(
 	pairs: readonly PairRecord[],
 	opened: readonly number[],
 ): CalibrationPicks {
 	const read = pairs.filter((pair) => pair.file !== undefined);
 	const open = shuffled(read.filter((pair) => !opened.includes(pair.n)));
-	const usual = new Set(read.map((pair) => pair.case)).size;
-	const isShort =
-		new Set(open.map((pair) => pair.case)).size < Math.min(usual, PAIRS_ASKED);
+	const close = open.filter((pair) => isClose(pair, read));
+	const clear = open.filter((pair) => !close.includes(pair));
+	const clearTaken = Math.max(CLEAR_ASKED, PAIRS_ASKED - close.length);
+	const taken = [
+		...close.slice(0, PAIRS_ASKED - Math.min(CLEAR_ASKED, clear.length)),
+		...clear.slice(0, clearTaken),
+	].slice(0, PAIRS_ASKED);
+	const isShort = open.length < Math.min(read.length, PAIRS_ASKED);
 	return {
 		...(isShort ? { unseen: open.length } : {}),
-		pairs: (groupsOf(open)[0] ?? []).slice(0, PAIRS_ASKED).map(({ n }) => ({
+		pairs: shuffled(taken).map(({ n }) => ({
 			n,
 			id: randomBytes(6).toString("hex"),
 			first: randomInt(2) ? "a" : "b",
@@ -99,16 +124,10 @@ export function blindActed(
 	const { calibration, ...setup } = record.setup;
 	if (calibration?.finishedAt)
 		return { refused: "they have finished: it stands" };
+	// given up: their picks dropped, the whole draw open again; a pair seen while correcting is not one opened
 	const kept = (now?: CalibrationPicks) => {
-		const calibrationSeen = [
-			...(setup.calibrationSeen ?? []),
-			...(calibration?.pairs ?? []).map((pair) => pair.n),
-		];
 		comparisons.pick(n, [], {
-			setup: {
-				...setup,
-				...(now ? { calibration: now } : { calibrationSeen }),
-			},
+			setup: { ...setup, ...(now ? { calibration: now } : {}) },
 		});
 		return { left: now ? leftIn(now) : 0 };
 	};
@@ -121,7 +140,7 @@ export function blindActed(
 		if (!calibration) kept(now);
 		return calibrationPairsOf(context, n) as CalibrationPairs;
 	}
-	if (!calibration) return { refused: "they are not calibrating on it" };
+	if (!calibration) return { refused: "they are not correcting the judges on it" };
 	if (act.act === "giveUp") return kept();
 	if (act.act === "finish")
 		return leftIn(calibration)
@@ -216,7 +235,8 @@ export function withoutJudged<Answer>(
 			Object.entries(value).flatMap(([key, each]) => {
 				const isNamed =
 					(key === "comparison" || key === "fromStart") && isNow(each);
-				if (says(each) || isNamed || (isJudged && key === "numbers")) return [];
+				const isFound = isJudged && (key === "numbers" || key === "corrected");
+				if (says(each) || isNamed || isFound) return [];
 				if (isJudged && key === "pairs") return [[key, []]];
 				if (isJudged && key === "facts") return [[key, {}]];
 				return [[key, cut(each)]];
@@ -240,7 +260,7 @@ export const withoutWords = (
 		? {
 				...row,
 				command: undefined,
-				text: `compare:${named}, while you calibrate on it`,
+				text: `compare:${named}, while you correct the judges on it`,
 			}
 		: row;
 };

@@ -39,6 +39,7 @@ import {
 	drawnPairs,
 	filesOf,
 	groupsOf,
+	PAIRS_MOST,
 } from "./compare-pairs";
 import { filesAnswered, numbersIn } from "./compare-reads";
 import { comparisonAnswer, readingLineOf } from "./compare-words";
@@ -179,8 +180,8 @@ function askedOf(
 				: "no open experiment: a comparison is judged by a rubric the human agreed to",
 			[experiment ? "gbench show '@exp'" : "gbench experiment --help"],
 		);
-	const { checks } = experiment.mandate;
-	const criteria = Experiment.criteria(experiment.mandate);
+	const checks = experiment.rubrics.at(-1)?.checks;
+	const criteria = Experiment.criteria(experiment.rubrics.at(-1));
 	if (criteria.length === 0)
 		return refused(
 			context,
@@ -343,7 +344,7 @@ function judgedBy(
 	setup: Omit<ComparisonSetup, "files" | "criteria">,
 ): VerbAnswer {
 	const { comparisons } = context.records;
-	const { judge } = experiment.mandate;
+	const judge = experiment.rubrics.at(-1)?.judge;
 	const files = filesOf(
 		drawn.filter((pair) => !pair.better),
 		(pair) =>
@@ -588,14 +589,30 @@ function judgesAnswer(
 	exit: typeof EXIT.done | typeof EXIT.stillRunning,
 ): VerbAnswer {
 	const isLook = record.setup.kind === "look";
+	const at = new Set(files.map((path) => record.setup.files.indexOf(path) + 1));
+	const pairs = context.records.comparisons
+		.pairsOf(record.id)
+		.filter((pair) => pair.file !== undefined && at.has(pair.file)).length;
 	// the judge kept on has met the reference: enough for a look, never for a comparison
 	const who = isLook
-		? "hand this to your judge, or start one (graph-bench:judge, or where that does not exist any fresh agent), in the background"
-		: `start ${files.length === 1 ? "a fresh graph-bench:judge" : `${files.length} fresh graph-bench:judge, one a file, all at once`} (not the one kept on; where it does not exist, any fresh agent), each told`;
+		? [
+				"hand this to your judge, or start one (graph-bench:judge, or where that does not exist any fresh agent), in the background, told:",
+			]
+		: [
+				`judges: ${files.length === 1 ? "1 fresh agent" : `${files.length} fresh agents`} (type graph-bench:judge if you have it)${files.length === 1 ? "" : ", one per file, all at once"}`,
+				...(files.length > 1
+					? [
+							`${files.length} judges: ${plural(pairs, "pair")}, at most ${PAIRS_MOST} a judge`,
+						]
+					: []),
+				"not: the judge kept on for pilots",
+				"each told:",
+			];
 	return {
 		...comparisonAnswer(context, record),
 		text: [
-			`compare:${record.id}  ${isLook ? "pilot, " : ""}${exit === EXIT.done ? "to judge" : "unjudged"}; ${who}:`,
+			`compare:${record.id}  ${isLook ? "pilot, " : ""}${exit === EXIT.done ? "to judge" : "unjudged"}`,
+			...who,
 			...files.map(
 				(path) => `  Read ${path}, whole, and do exactly what it says.`,
 			),
@@ -679,6 +696,16 @@ function readPicks(
 						found: numbers.found,
 						...(setup.isShort || setup.leftOut?.tooMany || lacksPicks(pairs)
 							? { isVoid: true }
+							: {}),
+						...(setup.kind === "selfCheck"
+							? {
+									selfCheck:
+										!setup.isShort &&
+										!lacksPicks(pairs) &&
+										Experiment.selfCheckHolds(numbers)
+											? "passed"
+											: "failed",
+								}
 							: {}),
 					},
 				}

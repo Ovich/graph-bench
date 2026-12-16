@@ -138,6 +138,7 @@ export function CallView(props: {
 								/>
 								<ContextBlocks
 									blocks={call.context}
+									folded
 									prefixEnd={call.cachedPrefixEnd}
 									copyFrom={row.address}
 									labsOfCall={(call.labs ?? []).map((lab) => lab.name)}
@@ -347,13 +348,15 @@ export function ContextBlocks(props: {
 	whole?: boolean;
 	/** Where the cached prefix ends (large-state#D8), marked after its block. */
 	prefixEnd?: CachedPrefixEnd;
+	/** Each block starts folded, opened one by one: a request card (context, diff). */
+	folded?: boolean;
 }) {
 	const sameAs = sameAsOf(props.blocks);
 	return props.blocks.map((block) => (
 		<Fragment key={block.address}>
 			<details
 				className={block.change || props.added ? "xb changed" : "xb"}
-				open
+				open={!props.folded}
 				data-component="call-block"
 				data-testid="call-block"
 				data-change={block.change}

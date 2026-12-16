@@ -162,7 +162,7 @@ function StoodOf({
 }) {
 	const { kind, numbers, a } = comparison;
 	if (!numbers)
-		return <i>{isCalibrating(comparison) ? "calibrating" : "judging"}</i>;
+		return <i>{isCalibrating(comparison) ? "correcting" : "judging"}</i>;
 	if (kind === "look") return <i>pilot</i>;
 	if (numbers.verdict === "not certain" || !numbers.grades) return <i>n.s.</i>;
 	const isA = a !== of;

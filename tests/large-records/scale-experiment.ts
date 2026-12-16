@@ -35,6 +35,9 @@ export async function writeScaleExperiment(
 		inputText: JSON.stringify({
 			good: "reads like a human wrote it",
 			read: ["response.content[0].text"],
+			baseline: "w",
+			cases: 1,
+			self_check: false,
 			budget: 5_000,
 			involve: "at-end",
 			peers: [],

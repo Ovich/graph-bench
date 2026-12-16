@@ -230,6 +230,9 @@ export function tagBench(
 					JSON.stringify({
 						good,
 						read: ["response.text"],
+						baseline: "w",
+						cases: 1,
+						self_check: false,
 						budget,
 						involve,
 						peers: [],

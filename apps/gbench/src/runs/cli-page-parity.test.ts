@@ -46,10 +46,10 @@ test("show '@exp' as the page: counts, baseline, the comparisons and the version
 	const shown = await bench.show("@exp");
 	inOrder(shown.text, [
 		"exp:1  running  does it hold?",
-		"6 cases · 2 versions · 54 samples",
+		"2 versions on up to 6 cases each · 54 samples",
 		"samples $",
 		"comparisons: 1 improved · 1 pilot",
-		'baseline v1 "shorter" · kept human, unconfirmed (compare:2)',
+		'baseline v1 "shorter" · kept human (compare:2), unconfirmed',
 		"comparisons, newest first:",
 		"  compare:3  v2 vs v1  judging 0/3",
 		"  compare:2  v1 vs original  improved  Δ +2.0  win rate 100 % (54–100)  18 pairs  3 judges  kept human",
@@ -117,7 +117,7 @@ test("show baseline: why, path, challengers, weakest", async () => {
 	const { bench } = await walked();
 	expect((await bench.show("baseline")).text).toBe(
 		[
-			'baseline v1 "shorter" · kept human, unconfirmed (compare:2)',
+			'baseline v1 "shorter" · kept human (compare:2), unconfirmed',
 			'"yes"',
 			"why:",
 			"  vs original  compare:2  improved  Δ +2.0  kept human",
@@ -165,9 +165,11 @@ test("a calibration under way: named in show '@exp', in the brief, and the human
 		opened: [],
 	})) as CalibrationPairs;
 	const shown = await bench.show("@exp");
-	expect(shown.text).toContain("human needed: calibrating compare:2");
+	expect(shown.text).toContain(
+		"human needed: correcting the judges on compare:2",
+	);
 	expect(Experiment.briefLine(context)).toContain(
-		"human needed: calibrating compare:2",
+		"human needed: correcting the judges on compare:2",
 	);
 	for (const { id } of pairs) await judge({ act: "pick", id, better: "2" });
 	await judge({ act: "finish" });
@@ -176,7 +178,7 @@ test("a calibration under way: named in show '@exp', in the brief, and the human
 	);
 	expect(
 		texts.some(({ text }) =>
-			/: judge won · human lost, calibration differs/.test(text),
+			/: judge won · human lost, human differs/.test(text),
 		),
 	).toBe(true);
 });

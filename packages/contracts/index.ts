@@ -1245,30 +1245,37 @@ export interface MandateCheck {
 	by: "judge" | "script";
 }
 
-/** The six-field mandate (experiments#D2, #D10), parsed. */
+/** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */
+export type SetupPart = "baseline" | "cases" | "rubric" | "budget" | "involve";
+
+/** The mandate (experiments#D2, #D10), parsed; in a draft, the parts set so far. */
 export interface Mandate {
 	question: string;
-	/** What good means; with a rubric, its checks on one line. */
-	good: string;
-	/** The rubric, 2 to 5 checks; absent when `good` is a plain sentence. */
-	checks?: MandateCheck[];
-	/** The project's own instructions to the judge, whole, and their name, `coach@3f2a`. */
-	judge?: { name: string; text: string };
 	/** The reply's paths read first, `response.content[0].text`. */
 	read: string[];
-	/** Dollars, across the question's experiments (experiments#D3, #D14). */
+	/** Dollars, across the question's experiments (experiments#D3, #D14); 0 while a draft has none. */
 	budget: number;
 	involve: InvolveMode;
 	peers: MandatePeer[];
-	/** Once it changed: every rubric that held, the one in force last. */
-	rubrics?: MandateRubric[];
-	/** One the agent proposes: nothing of it holds before the human's yes. */
-	proposed?: MandateRubric;
+	/** What versions are compared with: a lab, `tag:<tag>` or `v:<variant>`, named explicitly. */
+	baseline?: string;
+	cases?: { count: number; held: number; source?: string };
+	/** Each part set, with its one-line why; absent on an experiment from before drafts, whose parts were all agreed. */
+	parts?: Partial<Record<SetupPart, string>>;
+	/** The self-check before any version; false only when the person waived it. */
+	selfCheck?: false;
+	/** The part the agent set last: the start page's step it shows the agent at. */
+	touched?: SetupPart;
 }
 
 /** A rubric as it was agreed or proposed, whole. */
-export interface MandateRubric
-	extends Pick<Mandate, "good" | "checks" | "judge"> {
+export interface MandateRubric {
+	/** What good means; with criteria, their questions on one line. */
+	good: string;
+	/** Its criteria; absent when `good` is a plain sentence. */
+	checks?: MandateCheck[];
+	/** The project's own instructions to the judge, whole, and their name, `coach@3f2a`. */
+	judge?: { name: string; text: string };
 	at: string;
 	/** The human's: they asked for it, or said yes. */
 	humanWords?: string;
@@ -1277,11 +1284,11 @@ export interface MandateRubric
 }
 
 /** An experiment's stored state (experiments#D13). */
-export type ExperimentStoredState = "proposed" | "agreed" | "ended";
+export type ExperimentStoredState = "draft" | "agreed" | "ended";
 
 /** An experiment's state as shown (experiments#D35 (4)); the page words "paused" and "waiting for the human" as "paused by you" and "waiting for you". */
 export type ExperimentState =
-	| "proposed"
+	| "draft"
 	| "running"
 	| "paused"
 	| "waiting for the human"
@@ -1446,7 +1453,7 @@ export interface ExperimentSummary {
 	roundCount: number;
 	keptCount: number;
 	/** What needs the human now: a question first, then a judging of theirs not finished, then a decision, a kept version that new answers found worse among the decisions; whether sends stop for it (`state` "waiting for the human") or go on. */
-	waitsForHuman?: "question" | "judging" | "decision";
+	waitsForHuman?: "question" | "judging" | "decision" | "yes";
 	/** The labs its rounds were sent on: where the page finds the experiment a `v:<variant>` was sent in. */
 	labs: string[];
 }
@@ -1473,6 +1480,13 @@ export interface ExperimentDetail extends ExperimentSummary {
 	/** The peer it was read `--by`, what it may not see left out. */
 	reader?: string;
 	mandate: Mandate;
+	/** Every rubric, the one in force last (in a draft, the one to agree); one the agent proposes since. */
+	rubrics: MandateRubric[];
+	rubricProposed?: MandateRubric;
+	/** The cases its versions were tried on, of every case it has: the same count as `show '@exp'`. */
+	cases: { tried: number; of: number };
+	/** Its start: the parts, the steps to running. */
+	setup: ExperimentSetup;
 	pause: ExperimentPause;
 	/** Rounds grouped by the call they ran on, oldest first. */
 	calls: ExperimentCallRounds[];
@@ -1959,6 +1973,7 @@ export * from "./amounts";
 export * from "./client-events";
 export * from "./comparisons";
 
+import type { ExperimentSetup } from "./comparisons";
 import type { RoundFigures } from "./ideas";
 
 export * from "./ideas";

@@ -42,7 +42,7 @@ export function countsOf(
 	version: HeldVersion,
 ): { name: string; by: string; count: number; of: number }[] {
 	const marks = gradesByVariantOf(context, experiment);
-	return (experiment.mandate.checks ?? []).flatMap(({ name, by }) => {
+	return (experiment.rubrics.at(-1)?.checks ?? []).flatMap(({ name, by }) => {
 		const held = version.variants.flatMap((variant) =>
 			(marks.get(variant.name) ?? []).filter((mark) => mark.check === name),
 		);
@@ -303,7 +303,7 @@ export function evidenceFor(
 		refused: `${why}: ${isKeep ? "a keep rests on a full comparison with the baseline, a check or the human" : `${saidKind(kind)} rests on a pilot, a comparison, a peer, a check or the human`}`,
 		// good in one sentence is nothing a judge can grade by: the rubric comes first
 		next: [
-			criteriaOf(experiment.mandate).length
+			criteriaOf(experiment.rubrics.at(-1)).length
 				? gbenchLine(
 						"compare",
 						version?.address ?? `v:${variant}`,
@@ -372,7 +372,7 @@ export function restedOn(
 	};
 }
 
-/** As it is printed; typed, it is `go-on`, in the records `next`. */
+/** As it is printed; typed, it is `continue` (`go-on` of old), in the records `next`. */
 export const saidKind = (kind: VerdictKind): string =>
 	kind === "next" ? DECISION_WORDS["go on"] : kind;
 

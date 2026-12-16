@@ -49,6 +49,6 @@ export function humanWaitsOf(
 				]
 			: []),
 		...(proposal ? [`a change of the rubric: ${proposal.why}`] : []),
-		...calibrating.map((each) => `calibrating compare:${each.id}`),
+		...calibrating.map((each) => `correcting the judges on compare:${each.id}`),
 	];
 }

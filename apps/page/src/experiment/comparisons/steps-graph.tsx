@@ -305,7 +305,7 @@ function Mark(props: {
 					.filter(Boolean)
 					.join(" ")}
 				style={{ left: props.left }}
-				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${step ? signedGrade(step.value) : "calibrating"}`}
+				aria-label={`compare:${n}, ${numberOf(held, a)} ${nameOf(held, a)}: ${step ? signedGrade(step.value) : "correcting"}`}
 				onMouseEnter={open}
 				onMouseLeave={leave}
 				onFocus={open}

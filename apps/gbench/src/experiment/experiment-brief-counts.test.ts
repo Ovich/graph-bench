@@ -36,6 +36,9 @@ async function opened(peers: { name: string }[] = []) {
 		good: "g",
 		read: ["response.text"],
 		budget: 5,
+		baseline: "w",
+		cases: 1,
+		self_check: false,
 		involve: "together",
 		peers: peers.map((peer) => ({ ...peer, looks_for: "r" })),
 	});

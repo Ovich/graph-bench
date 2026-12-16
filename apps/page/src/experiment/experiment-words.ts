@@ -20,15 +20,16 @@ export const humanNeededFor = ({
 	waitsForHuman &&
 	{
 		question: "your agent asked you something in the chat",
-		judging: "your calibration is not finished",
+		judging: "your correction of the judges is not finished",
 		decision: "a decision waits for your yes",
+		yes: "your yes",
 	}[waitsForHuman];
 
 /** The head's state, as v17's `ExperimentState` says it to the human. */
 export function stateWordsOf(state: ExperimentState): string {
 	switch (state) {
-		case "proposed":
-			return "proposed, not agreed";
+		case "draft":
+			return "draft";
 		case "running":
 			return "running";
 		case "paused":
@@ -46,7 +47,7 @@ export function stateWordsOf(state: ExperimentState): string {
 export function stateLookOf(state: ExperimentState): string {
 	switch (state) {
 		case "running":
-		case "proposed":
+		case "draft":
 			return "running";
 		case "paused":
 			return "paused";

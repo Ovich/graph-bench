@@ -47,7 +47,7 @@ for (const example of servedExamples) {
 				mandate,
 			);
 			expect(proposed.code).toBe(0);
-			expect(proposed.out).toContain("proposed, not agreed");
+			expect(proposed.out).toContain("(draft) created");
 
 			changeSystemFile(folder, "Write it shorter, every fact kept.");
 			const early = await session.gbench("resend", name, "--n", "1");

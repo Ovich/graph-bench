@@ -60,7 +60,7 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 			? ["--patch", "<file>"]
 			: []),
 		...(request.inputText !== undefined && verb === "experiment"
-			? ["--mandate", "<file>"]
+			? ["--setup", "<file>"]
 			: []),
 	];
 	const words = [
@@ -95,7 +95,8 @@ function experimentActOf(
 						: undefined;
 	if (!act) return undefined;
 	// an act that ended the experiment names the one it ended
-	const named = id ?? /\/(exp:\d+)$/.exec(answer.address)?.[1];
+	// the experiment the answer is about (a draft beside the running one), else the open one
+	const named = /\/(exp:\d+)$/.exec(answer.address)?.[1] ?? id;
 	return named
 		? { id: named, act, needsHuman: Experiment.needsHuman(context) }
 		: undefined;
@@ -126,9 +127,13 @@ function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 				? `printed the ${printed}, as JSON`
 				: `${verb}: ${printed}`);
 	// v2-F1: the row carries its own time, the page shows it in the human's zone; no clock inside the text
-	return summary
-		.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
-		.replace(/\s+\d\d:\d\d:\d\d\b/g, "");
+	return (
+		summary
+			// a markdown title (`show '@draft' --md`): plain, its experiment already named by the row
+			.replace(/^#+\s*(exp:\d+,\s*)?/, "")
+			.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
+			.replace(/\s+\d\d:\d\d:\d\d\b/g, "")
+	);
 }
 
 /** A send in the human's words: what was tried, and on which case; without a --why, its first line as it is. */

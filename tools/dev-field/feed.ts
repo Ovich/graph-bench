@@ -64,8 +64,18 @@ const experiment: Scenario = (repo, devHome) => {
 			},
 		},
 		{
-			args: ["experiment", f.question, "--mandate", mandateFile],
-			before: () => writeFileSync(mandateFile, JSON.stringify(f.mandate)),
+			args: ["experiment", f.question, "--setup", mandateFile],
+			// a draft's every part: the lab its baseline, one case, no self-check in a feed
+			before: () =>
+				writeFileSync(
+					mandateFile,
+					JSON.stringify({
+						...f.mandate,
+						baseline: lab,
+						cases: 1,
+						self_check: false,
+					}),
+				),
 		},
 		{ args: ["experiment", "--agreed", f.agreed] },
 		{

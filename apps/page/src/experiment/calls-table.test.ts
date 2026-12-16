@@ -28,7 +28,8 @@ const lanesOf = (rounds: ExperimentRound[][]): CallLane[] =>
 	experimentRowsOf(
 		{
 			id: "exp:1",
-			mandate: { involve: { mode: "at-end" }, peers: [], checks: [] },
+			mandate: { involve: { mode: "at-end" }, peers: [] },
+			rubrics: [],
 			calls: rounds.map((each) => ({ lab: each[0]?.lab, rounds: each })),
 			verdicts: [],
 			events: [],

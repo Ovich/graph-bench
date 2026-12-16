@@ -23,6 +23,7 @@ import { plural } from "../lib/plural";
 import type { ComparisonRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail } from "./compare-reads";
+import { correctionLines, untrustedWords } from "./corrections";
 import {
 	CONFIRMATION_WORDS,
 	decidedWords,
@@ -54,6 +55,7 @@ function verdictLines(
 			isCalibrating
 				? `${comparison.kind === "look" ? "pilot, " : ""}${FINDING_WORDS[numbers.found]}`
 				: verdictWords(comparison),
+			!isCalibrating && untrustedWords(comparison),
 			comparison.kind === "look" &&
 				numbers.found === "leans neither way" &&
 				`under ${sharePercent(LEANS_FROM)} % either way`,
@@ -83,9 +85,11 @@ function verdictLines(
 		...(isSplit
 			? ["the picks and the grades say opposite things: read the lost pairs"]
 			: []),
-		...(numbers.againstGrades
+		// under 1 in 10 is usual: said only above, with what to do
+		...(numbers.againstGrades &&
+		numbers.againstGrades.count * 10 > numbers.againstGrades.of
 			? [
-					`${numbers.againstGrades.count} of ${numbers.againstGrades.of} picks went to the reply the same judge graded lower`,
+					`${numbers.againstGrades.count} of ${numbers.againstGrades.of} picks went to the reply the same judge graded lower, over 1 in 10: read their why lines`,
 				]
 			: []),
 		...(numbers.pickedTwice
@@ -110,16 +114,7 @@ function verdictLines(
 					`comparison ${earlier.length + 1} of these two: ${earlier.map(({ n, found }) => `compare:${n}${found.startsWith("leans") ? `, pilot, ${FINDING_WORDS[found]}` : found === "not certain" ? `, ${FINDING_WORDS[found]}` : `, ${numberOf(held, comparison.a)} ${FINDING_WORDS[found]}`}`).join("; ")}`,
 				]
 			: []),
-		...(isCalibrating
-			? [
-					`human calibration under way, ${calibration.judged.count} of ${calibration.judged.of} pairs so far: tell them nothing of what it found`,
-				]
-			: []),
-		...(calibration?.found
-			? [
-					`human calibration: ${plural(calibration.judged.count, "pair")} · ${calibration.found.a} W · ${calibration.found.b} L · ${calibration.found.ties} T for ${labelOf(held, comparison.a)} · judge agreement ${calibration.found.judgeAgreement.count}/${calibration.found.judgeAgreement.of}`,
-				]
-			: []),
+		...correctionLines(comparison, labelOf(held, comparison.a)),
 	];
 }
 const OPEN_FOR = {
@@ -218,7 +213,8 @@ function howSureLines(
 	comparison: Comparison,
 	numbers: ComparisonNumbers,
 ): string[] {
-	const { judges, failed, selfCheck, choseBy, messagesLeftOut } = comparison;
+	const { judges, failed, selfCheck, choseBy, messagesLeftOut, sourced } =
+		comparison;
 	const { share, words, longer, alike, second, pairs, answersEach, grades } =
 		numbers;
 	const bias = second && second.count / second.of;
@@ -239,7 +235,7 @@ function howSureLines(
 			`position bias ${ofAll(second)}, 50 is none`,
 		failed.a + failed.b > 0 &&
 			`failed: ${failed.a} of ${numberOf(held, comparison.a)}, ${failed.b} of ${numberOf(held, comparison.b)}: left out`,
-		`${imported ? `judge ${imported.judge}, outside the bench${imported.blind ? ", blind" : ", not blind"}` : `judges ${judges.of}, blind`}${instructions ? `; instructions ${instructions}` : ""}${comparison.replies ? `; the replies as their reader sees them, by ${comparison.replies}` : ""}${messagesLeftOut > 0 ? `; ${plural(messagesLeftOut, "message")} that differ kept from them: a fact in them goes with --sources` : ""}`,
+		`${imported ? `judge ${imported.judge}, outside the bench${imported.blind ? ", blind" : ", not blind"}` : `judges ${judges.of}, blind`}${instructions ? `; instructions ${instructions}` : ""}${comparison.replies ? `; the replies as their reader sees them, by ${comparison.replies}` : ""}${messagesLeftOut > 0 ? (sourced ? `; ${plural(messagesLeftOut, "message")} differ and were kept from the judges; your sources stand in on ${sourced.count} of ${sourced.of} cases` : `; ${plural(messagesLeftOut, "message")} that differ kept from them: a fact in them goes with --sources`) : ""}`,
 		selfCheck &&
 			`self-check compare:${selfCheck.n}: ${selfCheck.share === undefined ? "" : `win rate ${sharePercent(selfCheck.share)} %, `}consistency ${ofAll(selfCheck)}`,
 		choseBy &&
@@ -326,7 +322,7 @@ function selfCheckLines(
 ): string[] {
 	const { share, consistency, second, longer } = numbers;
 	return [
-		`self-check, a version against itself: win rate ${sharePercent(share.value)} %, near 50 is good`,
+		`self-check, a version against itself: win rate ${sharePercent(share.value)} %${numbers.identicalCases ? ` over ${plural(numbers.cases - numbers.identicalCases, "case")}; ${numbers.identicalCases} identical, not judged;` : ","} near 50 is good`,
 		`consistency ${consistency ? `${ofAll(consistency)}, ${consistency.count} of ${consistency.of} pairs` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual`,
 		...(second ? [`position bias ${ofAll(second)}, 50 is none`] : []),
 		...(longer ? [`length bias ${ofAll(longer)}, 50 is none`] : []),
@@ -357,7 +353,7 @@ export function paneOf(
 			: [];
 	return paneLines(held, shown, detail, {
 		diff,
-		scripts: experiment.mandate.checks ?? [],
+		scripts: experiment.rubrics.at(-1)?.checks ?? [],
 		labOf: (address) => {
 			const variant = variantOf(address);
 			return variant && context.records.variants.get(variant)?.lab;

@@ -17,7 +17,9 @@ import {
 	roundsOf,
 	stopFactsOf,
 } from "./experiment-rounds";
+import { selfCheckDue, selfCheckOf, setupNext } from "./experiment-setup";
 import { dueStops, settleHints } from "./experiment-stops";
+import type { ExperimentVerbContext } from "./experiment-verbs";
 
 /** What a send is, as lab/ decides it (§3): the unchanged baseline within its 3 tries is free. */
 export interface GatedSend {
@@ -73,7 +75,7 @@ const paused: GateCheck = (_context, experiment) =>
 		: undefined;
 
 const notAgreed: GateCheck = (_context, experiment, send) =>
-	experiment.state === "proposed" && send.kind === "counted"
+	experiment.state === "draft" && send.kind === "counted"
 		? waiting("the mandate is not agreed", AGREE_HINT)
 		: undefined;
 
@@ -116,6 +118,17 @@ const ideaOpen: GateCheck = (context, experiment, send) => {
 		next: [`gbench show v:${variant} --brief`],
 	};
 };
+
+/** No version before the self-check holds: the baseline and its own draws go. */
+const selfCheckFirst: GateCheck = (context, experiment, send) =>
+	send.baseline || !selfCheckDue(context as ExperimentVerbContext, experiment)
+		? undefined
+		: {
+				go: false,
+				exit: EXIT.refused,
+				why: `no version before the self-check holds: the baseline of exp:${experiment.id} drawn, then judged against itself by fresh judges${selfCheckOf(context as ExperimentVerbContext, experiment) ? "; it failed: revise the rubric with the person's yes, then check again" : ""}`,
+				next: [setupNext(context as ExperimentVerbContext, experiment)],
+			};
 
 /** What is left of the budget once the sends in flight are counted, at what they may cost. */
 export const leftOf = (
@@ -166,6 +179,7 @@ const CHECKS: GateCheck[] = [
 	paused,
 	notAgreed,
 	stopDue,
+	selfCheckFirst,
 	ideaOpen,
 	noPrice,
 	budgetReached,

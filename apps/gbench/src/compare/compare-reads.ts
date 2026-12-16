@@ -17,6 +17,7 @@ import {
 import { Lab } from "../lab";
 import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
 import { calibrationOf, translationsOf } from "./calibration";
+import { correctedOf } from "./corrections";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf, casesUnread, commonCases } from "./compare-pairs";
 
@@ -158,6 +159,7 @@ function readComparison(
 		pairs.every((pair) => pair.file !== file || isPicked(pair));
 	const numbers = record.ended ? numbersIn(record, pairs) : undefined;
 	const calibration = calibrationOf(record, pairs);
+	const corrected = correctedOf(context, record);
 	const held = context.records.comparisons.of(record.experiment);
 	const isOfBoth = ({ a, b }: ComparisonRecord) =>
 		(a === record.a && b === record.b) || (a === record.b && b === record.a);
@@ -221,7 +223,9 @@ function readComparison(
 		failed: setup.failed,
 		...(setup.leftOut ? { leftOut: setup.leftOut } : {}),
 		messagesLeftOut: setup.messagesLeftOut,
+		...sourcedOf(setup.facts),
 		...(calibration ? { calibration, human: calibration } : {}),
+		...(corrected ? { corrected } : {}),
 		...(numbers
 			? {
 					numbers: {
@@ -345,4 +349,13 @@ export function comparisonDetail(
 		}),
 		facts: record.setup.facts,
 	};
+}
+
+/** The cases `--sources` stood in on, of them; nothing without it. */
+function sourcedOf(
+	facts: Record<string, { source?: string }>,
+): Pick<Comparison, "sourced"> {
+	const all = Object.values(facts);
+	const count = all.filter(({ source }) => source).length;
+	return count ? { sourced: { count, of: all.length } } : {};
 }

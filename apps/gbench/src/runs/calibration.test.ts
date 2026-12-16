@@ -68,7 +68,7 @@ async function made(cases = 14) {
 	};
 }
 
-test("12 pairs, one a case, none they opened; the same again when taken up later, each pick changed until the end", async () => {
+test("18 pairs, none they opened; the same again when taken up later, each pick changed until the end", async () => {
 	const { act, now, records } = await made();
 	expect((await now()).status).toBe(404);
 	const opened = records.comparisons
@@ -76,13 +76,12 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 		.filter((pair) => pair.case === "c0x")
 		.map((pair) => pair.n);
 	const { told } = await act<CalibrationPairs>({ act: "start", opened });
-	expect([told.pairs.length, told.left]).toEqual([12, 12]);
+	expect([told.pairs.length, told.left]).toEqual([18, 18]);
 	const asked = records.comparisons.get(1)?.setup.calibration?.pairs ?? [];
 	const cases = asked.map(
 		({ n }) =>
 			records.comparisons.pairsOf(1).find((pair) => pair.n === n)?.case,
 	);
-	expect(new Set(cases).size).toBe(12);
 	expect(cases).not.toContain("c0x");
 	// nothing tells a side, a version, a try or a length: the words, the facts, an id of its own
 	for (const pair of told.pairs) {
@@ -103,7 +102,7 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 			...(why ? { why } : {}),
 			...(was ? { was } : {}),
 		});
-	expect((await pick(first?.id, "1", "clearer")).told).toEqual({ left: 11 });
+	expect((await pick(first?.id, "1", "clearer")).told).toEqual({ left: 17 });
 	// another tab, which has not seen that pick: refused with how it stands
 	const late = await pick(first?.id, "tie");
 	expect(late.status).toBe(409);
@@ -111,8 +110,8 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 		better: "1",
 		why: "clearer",
 	});
-	expect((await pick(first?.id, "2", "", "1")).told).toEqual({ left: 11 });
-	expect((await pick(second?.id, "tie")).told).toEqual({ left: 10 });
+	expect((await pick(first?.id, "2", "", "1")).told).toEqual({ left: 17 });
+	expect((await pick(second?.id, "tie")).told).toEqual({ left: 16 });
 	expect((await pick("no-such")).status).toBe(409);
 	expect((await act({ act: "finish" })).status).toBe(409);
 	expect(told).not.toHaveProperty("unseen");
@@ -124,10 +123,10 @@ test("12 pairs, one a case, none they opened; the same again when taken up later
 	);
 	expect(again.pairs[0]).toMatchObject({ better: "2" });
 	expect(again.pairs[0]).not.toHaveProperty("why");
-	expect(((await (await now()).json()) as CalibrationPairs).left).toBe(10);
+	expect(((await (await now()).json()) as CalibrationPairs).left).toBe(16);
 });
 
-test("from the draw to the end no route says what the judges found; giving up shows all again, and those pairs never come back", async () => {
+test("from the draw to the end no route says what the judges found; giving up shows all again, and the whole draw is open again", async () => {
 	const {
 		act,
 		all,
@@ -163,7 +162,7 @@ test("from the draw to the end no route says what the judges found; giving up sh
 	expect(await found()).not.toMatch(SAYS);
 	expect((await all()).comparisons[0]).toMatchObject({
 		n: 1,
-		human: { judged: { count: 1, of: 12 } },
+		human: { judged: { count: 1, of: 18 } },
 	});
 	expect((await one()).pairs).toEqual([]);
 	// the agent is told as ever
@@ -177,18 +176,28 @@ test("from the draw to the end no route says what the judges found; giving up sh
 		records.comparisons
 			.get(1)
 			?.setup.calibration?.pairs.map((pair) => pair.n) ?? [];
-	const seen = new Set<number>();
+	// given up, the whole draw again: a pair seen while correcting is not one opened
 	for (const _ of [1, 2]) {
 		await act({ act: "start", opened: [] });
-		for (const n of drawnNow()) {
-			expect(seen.has(n)).toBe(false);
-			seen.add(n);
-		}
+		expect(drawnNow()).toHaveLength(18);
 		expect((await experiments()).experiments[0]?.waitsForHuman).toBe("judging");
 		// without a single pick too
 		await act({ act: "giveUp" });
 		expect(await found()).toMatch(SAYS);
 	}
+});
+
+test("given up, the same pairs can be drawn again: one seen while correcting is not one opened", async () => {
+	const { act, records } = await made(6);
+	const all = records.comparisons.pairsOf(1).map((pair) => pair.n).sort((x, y) => x - y);
+	const drawnNow = () =>
+		(records.comparisons.get(1)?.setup.calibration?.pairs ?? []).map((pair) => pair.n).sort((x, y) => x - y);
+	await act({ act: "start", opened: [] });
+	expect(drawnNow()).toEqual(all);
+	await act({ act: "giveUp" });
+	const again = await act<CalibrationPairs>({ act: "start", opened: [all[0] ?? 0] });
+	expect(again.told.pairs).toHaveLength(all.length - 1);
+	expect(drawnNow()).toEqual(all.slice(1));
 });
 
 test("fewer pairs than usual because they saw the others: it says how many they have not seen", async () => {
@@ -210,15 +219,15 @@ test("finished, their picks stand beside the judges' and in none of their number
 	const { told } = await act<CalibrationPairs>({ act: "start", opened: [] });
 	for (const [at, pair] of told.pairs.entries()) {
 		const isFirst = pair.replies[0].text.includes("shorter");
-		// eight agree with the judges, three against, one no difference
-		const better = at === 11 ? "tie" : isFirst === at < 8 ? "1" : "2";
+		// eight agree with the judges, nine against, one no difference
+		const better = at === 17 ? "tie" : isFirst === at < 8 ? "1" : "2";
 		await act({ act: "pick", id: pair.id, better, why: at ? "" : "shorter" });
 	}
 	expect((await act({ act: "finish" })).told).toEqual({ left: 0 });
 	const [comparison] = (await all()).comparisons;
 	expect(comparison?.calibration).toMatchObject({
-		judged: { count: 12, of: 12 },
-		found: { a: 8, b: 3, ties: 1, judgeAgreement: { count: 8, of: 12 } },
+		judged: { count: 18, of: 18 },
+		found: { a: 8, b: 9, ties: 1, judgeAgreement: { count: 8, of: 18 } },
 	});
 	expect(comparison?.numbers).toEqual(before);
 	// who read its answers: the judges, whoever picked after them
@@ -228,7 +237,7 @@ test("finished, their picks stand beside the judges' and in none of their number
 	const theirs = (await one()).pairs.flatMap(
 		({ calibration }) => calibration ?? [],
 	);
-	expect(theirs).toHaveLength(12);
+	expect(theirs).toHaveLength(18);
 	expect(theirs.filter(({ why }) => why)).toEqual([
 		{ result: "won", why: "shorter" },
 	]);
@@ -302,18 +311,21 @@ test("a keep may rest on their picks, when they chose it; the CLI says them besi
 		await judge({ act: "pick", id, better, why: "shorter" });
 	}
 	expect((await bench.compare(["v1"])).text).toContain(
-		"human calibration under way, 8 of 8 pairs so far: tell them nothing",
+		"human correction under way, 18 of 18 pairs so far: tell them nothing",
 	);
 	await judge({ act: "finish" });
 	const said = await bench.compare(["v1"]);
 	expect(said.text).toContain(
-		'human calibration: 8 pairs · 8 W · 0 L · 0 T for v1 "shorter" · judge agreement 0/8',
+		'human correction: 18 pairs · 18 W · 0 L · 0 T for v1 "shorter"',
+	);
+	expect(said.text).toContain(
+		"judges agree with the human on 0/0 decided pairs, 18 ties",
 	);
 	const keep = await bench.decide(["v1", "keep", "they chose it"], {
 		on: "human",
 	});
 	expect(keep.text).toContain(
-		"rests on the human's own picks of compare:1, 8 for it and 0 against",
+		"rests on the human's own picks of compare:1, 18 for it and 0 against",
 	);
 	const shown = (await bench.show("compare:1/1")).text;
 	const theirs = pairs.length;

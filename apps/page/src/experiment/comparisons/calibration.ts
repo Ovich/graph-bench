@@ -21,8 +21,8 @@ export function calibrationWords(comparison: Comparison): string {
 	const left = leftToCalibrate(comparison);
 	// no break between the number and its word
 	return left
-		? `calibrating · ${left}\u00a0left`
-		: "calibrated: finish to see the result";
+		? `correcting · ${left}\u00a0left`
+		: "all picked: finish to see the result";
 }
 
 /** The pairs opened on this page, by comparison: whoever saw how one ended is not asked about it. */

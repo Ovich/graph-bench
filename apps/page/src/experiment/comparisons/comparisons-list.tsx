@@ -36,7 +36,7 @@ import { RubricLine, rubricsOver, type Unfolded } from "./rubric-line";
 import { SAYS } from "./says";
 import { type Pointing, pointed } from "./steps-graph";
 import { DayLine, TipRow } from "./tip-row";
-import { numberOf, VersionNumber } from "./version-name";
+import { numberOf } from "./version-name";
 
 export function ComparisonsList(props: {
 	held: ExperimentComparisons;
@@ -140,15 +140,15 @@ function ComparisonCells(props: {
 		<>
 			<span className="c-id">{n}</span>
 			<span className="c-of">
-				<VersionNumber held={held} of={a} /> vs{" "}
-				{kind === "selfCheck" ? "itself" : <VersionNumber held={held} of={b} />}
+				{numberOf(held, a)} vs{" "}
+				{kind === "selfCheck" ? "itself" : numberOf(held, b)}
 			</span>
 			<span className={`c-verdict ${numbers ? toneOf(comparison) : "running"}`}>
 				{byHuman && <Waits />}
 				{byHuman
 					? leftToCalibrate(comparison)
-						? `calibrating · ${leftToCalibrate(comparison)} left`
-						: "calibrated: finish"
+						? `correcting · ${leftToCalibrate(comparison)} left`
+						: "all picked: finish"
 					: !numbers
 						? "judging"
 						: kind === "selfCheck"
@@ -157,7 +157,11 @@ function ComparisonCells(props: {
 								? `pilot, ${FINDING_WORDS[numbers.found]}`
 								: FINDING_WORDS[numbers.found]}
 			</span>
-			<span className="c-diff">
+			<span
+				className="c-diff"
+				// a self-check's figure is not a step: how often a pair read both ways round got the same pick (I15)
+				title={kind === "selfCheck" && agree ? "consistency" : undefined}
+			>
 				{kind !== "selfCheck" ? (
 					<Delta step={numbers?.grades} verdict={numbers?.verdict} />
 				) : (

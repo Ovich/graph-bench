@@ -12,7 +12,7 @@ import { labOfVariant } from "../idea-pane";
 import { CallLine } from "./calls";
 import { CaseAsked } from "./case-asked";
 import { nameOf } from "./comparisons-reading";
-import { VersionName } from "./version-name";
+import { numberOf, VersionNumber } from "./version-name";
 
 /** In the order they come first: what the new version lost is what there is to learn. */
 export const RESULTS: PairResult[] = ["lost", "won", "tied", "no pick"];
@@ -73,6 +73,14 @@ export function PairJudgment(props: {
 			: result === "no pick"
 				? result
 				: nameOf(props.held, props.comparison[result === "won" ? "a" : "b"]);
+	// the judge reads the two blind as 1 and 2, the first the one it was shown first: said as their versions
+	const shown = [pair.first, pair.first === "a" ? "b" : "a"] as const;
+	const whyOf = (why: string) =>
+		why.replace(
+			/(^|; )([12]):/g,
+			(_, before: string, at: string) =>
+				`${before}${numberOf(props.held, props.comparison[shown[Number(at) - 1] ?? "a"])}:`,
+		);
 	const undecided = pair.result === "tied" || pair.result === "no pick";
 	return (
 		<Block
@@ -85,11 +93,11 @@ export function PairJudgment(props: {
 						) : (
 							undecided && <b>{pickOf(pair.result)}</b>
 						)}
-						{pair.why && <q>{pair.why}</q>}
+						{pair.why && <q>{whyOf(pair.why)}</q>}
 					</span>
 					{pair.calibration && (
 						<span className="cp-line" data-testid="calibration-pick">
-							<span>your calibration: {pickOf(pair.calibration.result)}</span>
+							<span>your pick: {pickOf(pair.calibration.result)}</span>
 							{pair.calibration.why && <q>{pair.calibration.why}</q>}
 						</span>
 					)}
@@ -132,12 +140,12 @@ export function PairReplies(props: {
 					<section key={side} className={won ? "is-won" : ""}>
 						<h5>
 							<span>
-								<VersionName held={props.held} of={props.comparison[side]} />
-								{side === "a" && <small className="cp-new">new</small>}
-							</span>
+								<VersionNumber held={props.held} of={props.comparison[side]} />
+								{side === "a" && <small className="cp-new"> new</small>}
+							</span>{" "}
+							{/* real spaces between the parts: copy and screen readers read words, not "v9newwon8.5" */}
 							{won && <em>won</em>}
-							{lost && <em className="is-lost">lost</em>}
-							<b>{grade}</b>
+							{lost && <em className="is-lost">lost</em>} <b>{grade}</b>
 						</h5>
 						<CallLine reply={pair[side]} />
 						<div>{text}</div>

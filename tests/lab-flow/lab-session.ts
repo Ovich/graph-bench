@@ -79,6 +79,9 @@ export function mandateFileOf(
 	return session.inputFile(`${name}.mandate.json`, {
 		good: "every fact of the report kept, in fewer words",
 		read: ["response.content[0].text"],
+		baseline: "w",
+		cases: 1,
+		self_check: false,
 		...mandate,
 	});
 }

@@ -47,6 +47,7 @@ const STDIN_FLAGS = [
 	"from-request",
 	"patch",
 	"mandate",
+	"setup",
 	"rubric",
 	"why-file",
 	"picks",
@@ -278,13 +279,17 @@ async function instanceAnswer(
 	delete flags.json;
 	delete flags.pretty;
 	try {
-		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--mandate` (experiments#D10)
+		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--setup` (experiments#D10)
 		const patch =
 			flags.patch ??
+			flags.setup ??
 			flags.mandate ??
 			// `--rubric keep` names no file
 			(flags.rubric === "keep" ? undefined : flags.rubric);
 		delete flags.patch;
+		// the file read here; the flag stays, a switch, so the instance knows a setup came
+		if (flags.setup !== undefined || flags.mandate !== undefined)
+			flags.setup = true;
 		delete flags.mandate;
 		// `--why-file <file|->`: a long reason read here, out of the shell's quoting; a verdict's is its '<what holds>'
 		const whyFile = flags["why-file"];

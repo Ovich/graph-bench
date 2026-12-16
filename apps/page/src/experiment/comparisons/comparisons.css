@@ -1229,8 +1229,11 @@
 	overflow: hidden;
 	position: static;
 	width: 100%;
-	background: var(--bg);
+	height: 38px;
+	border-left: 3px solid var(--acc);
+	background: color-mix(in srgb, var(--acc) 6%, var(--bg));
 	font-weight: 400;
+	line-height: 38px;
 }
 .day-line.rubric b {
 	color: var(--wait);
@@ -1268,7 +1271,8 @@
 	color: var(--mute);
 }
 .c-pairs {
-	width: 58px;
+	width: 68px;
+	white-space: nowrap;
 }
 .c-judged {
 	width: 112px;
@@ -1422,6 +1426,10 @@
 }
 .cp-of {
 	color: var(--mute);
+	font: var(--t3) / 20px var(--sans);
+}
+.cp-untrusted {
+	color: var(--err);
 	font: var(--t3) / 20px var(--sans);
 }
 .cp-picks .up,
@@ -1610,7 +1618,8 @@
 	opacity: 0.75;
 }
 .cp-pane .cp-case .cp-row > button:first-child {
-	grid-template-columns: 40px 44px auto;
+	grid-template-columns: 40px max-content auto;
+	white-space: nowrap;
 	justify-content: start;
 	padding: 1px 0 1px 50px;
 }
@@ -1622,4 +1631,21 @@
 }
 .cp-case .cp-pair.open:last-child {
 	padding-bottom: 14px;
+}
+.cp-pane .cp-case-row small .is-won {
+	color: var(--ok);
+}
+.cp-pane .cp-case-row small .is-lost {
+	color: var(--err);
+}
+/* the human's check of the judge, as a word on the verdict line */
+.cp-pane .cp-calibrate {
+	border: 0;
+	padding: 0;
+	background: none;
+	color: var(--acc);
+	font: inherit;
+	font-size: var(--t2);
+	text-decoration: underline dotted;
+	cursor: pointer;
 }

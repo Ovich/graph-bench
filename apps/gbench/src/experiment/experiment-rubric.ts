@@ -1,10 +1,9 @@
 // A rubric that changes (the compare spec §2, second slice). Two ways and no third: the human asked for it, and it holds at
 // once with their words; or the agent proposes it, says why, and nothing changes until their yes. A proposal stops nothing.
-// The mandate keeps every rubric that held: its `checks` and `judge` are always the one in force.
+// The experiment keeps every rubric that held, the one in force last; comparisons name theirs by number.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type {
-	Mandate,
 	MandateRubric,
 	Rubric,
 	RubricChanges,
@@ -15,15 +14,16 @@ import { refused } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { HELP_LINE } from "./consts";
 import { JUDGE_WHOLE, judgeWords, rubricOf } from "./experiment-mandate";
+import { referenceOf } from "./experiment-reference";
 import { roundsOf } from "./experiment-rounds";
 import { experimentAddress } from "./experiment-state";
 import {
 	type ExperimentVerbContext,
 	experimentAnswer,
 } from "./experiment-verbs";
-import { criteriaOf } from "./experiment-versions";
+import { criteriaOf, versionsOf } from "./experiment-versions";
 
-type Good = Pick<Mandate, "good" | "checks" | "judge">;
+type Good = Pick<MandateRubric, "good" | "checks" | "judge">;
 const goodIn = ({ good, checks, judge }: Good): Good => ({
 	good,
 	...(checks ? { checks } : {}),
@@ -45,14 +45,17 @@ const sameText = (rubric: Good | undefined): string => {
 	return rubric ? JSON.stringify(sorted(goodIn(rubric))) : "";
 };
 
-/** Every rubric that held, the one in force last; before a first change, the mandate's own. */
-const heldOf = ({
-	mandate,
-	opened,
-	agreedAt: at = opened,
-	agreedWords: humanWords = "",
-}: ExperimentRecord): MandateRubric[] =>
-	mandate.rubrics ?? [{ ...goodIn(mandate), at, humanWords }];
+/** Every rubric that held, the one in force last. */
+const heldOf = ({ rubrics }: ExperimentRecord): MandateRubric[] => rubrics;
+
+/** The rubric in force, or the draft's to agree. */
+export const rubricInForce = (
+	experiment: ExperimentRecord,
+): MandateRubric | undefined => heldOf(experiment).at(-1);
+
+/** Whether two rubrics ask the same. */
+export const isSameRubric = (one: Good, other: Good | undefined): boolean =>
+	sameText(one) === sameText(other);
 
 /** What one rubric asks that the one before it did not, by the criteria's names. */
 function changesOf(
@@ -117,7 +120,7 @@ export const olderRubricOf = (
 export const rubricProposed = (
 	experiment: ExperimentRecord,
 ): Omit<Rubric, "n"> | undefined => {
-	const { proposed } = experiment.mandate;
+	const proposed = experiment.rubricProposed;
 	return experiment.state === "agreed" && proposed
 		? shownOf(proposed, heldOf(experiment).at(-1))
 		: undefined;
@@ -159,19 +162,10 @@ export function rubricAgreed(
 	const at = context.clock().toISOString();
 	const now = { ...rubric, humanWords: words, at };
 	const before = heldOf(experiment).at(-1);
-	const { experiments, experimentEvents, comparisons } = context.records;
-	const {
-		proposed: _,
-		checks: _old,
-		judge: _told,
-		...rest
-	} = experiment.mandate;
+	const { experiments, experimentEvents } = context.records;
 	experiments.update(experiment.id, {
-		mandate: {
-			...rest,
-			...goodIn(now),
-			rubrics: [...heldOf(experiment), now],
-		},
+		rubrics: [...heldOf(experiment), now],
+		rubricProposed: undefined,
 	});
 	experimentEvents.add({
 		experiment: experiment.id,
@@ -189,12 +183,28 @@ export function rubricAgreed(
 				`rubric ${rubricsOf(held).length} of ${experimentAddress(experiment.id)} holds from the next comparison on: "${words}"`,
 				...rubricLines(before, now),
 			].join("\n"),
-			comparisons.of(experiment.id).some((each) => each.ended)
-				? ["gbench compare --again"]
-				: ["gbench show '@exp'"],
+			nextAfterRubric(context, held, before === undefined),
 		),
 		acted: true,
 	};
+}
+
+/** A first rubric, or only imported comparisons judged: the self-check on the baseline first; else the last one again. */
+function nextAfterRubric(
+	context: ExperimentVerbContext,
+	experiment: ExperimentRecord,
+	isFirst: boolean,
+): string[] {
+	const ended = context.records.comparisons
+		.of(experiment.id)
+		.filter((each) => each.ended);
+	if (!ended.length) return [gbenchLine("compare", "baseline", "baseline")];
+	if (!isFirst && ended.some((each) => !each.setup.imported))
+		return ["gbench compare --again"];
+	const key = referenceOf(context, experiment).version;
+	const address = versionsOf(context, experiment).get(key)?.address ?? key;
+	const baseline = address === "original" ? "baseline" : address;
+	return [gbenchLine("compare", baseline, baseline)];
 }
 
 /**
@@ -203,25 +213,21 @@ export function rubricAgreed(
  */
 export function rubricGiven(
 	context: ExperimentVerbContext,
+	experiment: ExperimentRecord,
 	typed: string,
 	text: string | undefined,
 	{ words, why }: { words: string | undefined; why: string | undefined },
 ): VerbAnswer {
-	const experiment = context.records.experiments.current();
 	const refusedWith = (reason: string, next = HELP_LINE) =>
 		refused(context, "experiment", reason, [next]);
-	if (experiment?.state !== "agreed")
-		return refusedWith(
-			"a rubric changes under an agreed experiment: before that, propose the mandate again with it",
-		);
-	const { mandate } = experiment;
 	if (typed === "keep") {
-		if (!mandate.proposed || !words)
+		if (!experiment.rubricProposed || !words)
 			return refusedWith(
 				"--rubric keep --agreed '<their words>' is the human's no to a proposed one",
 			);
-		const { proposed: _, ...rest } = mandate;
-		context.records.experiments.update(experiment.id, { mandate: rest });
+		context.records.experiments.update(experiment.id, {
+			rubricProposed: undefined,
+		});
 		return experimentAnswer(
 			context,
 			experiment.id,
@@ -253,7 +259,7 @@ export function rubricGiven(
 		);
 	const proposed = { ...given, at, why };
 	context.records.experiments.update(experiment.id, {
-		mandate: { ...mandate, proposed },
+		rubricProposed: proposed,
 	});
 	return {
 		...experimentAnswer(

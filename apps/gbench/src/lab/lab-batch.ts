@@ -326,7 +326,7 @@ function turnOf(
 	const { experiments } = context.records;
 	const under = batch.experiment && experiments.get(batch.experiment);
 	const price = priceOf(context, now.plan);
-	if (under && under.state !== "proposed")
+	if (under && under.state !== "draft")
 		batch.stopped ??=
 			price === null
 				? {
@@ -571,7 +571,7 @@ function agreedOrRefused(
 	return {
 		experiment: experiment.id,
 		estimate,
-		words: `under exp:${experiment.id}${experiment.state === "proposed" ? ", which waits for the human's yes: before it only the original's free samples go" : ""}; ${estimate.words}, ${moneyText(left)} left of ${moneyText(budget)}`,
+		words: `under exp:${experiment.id}${experiment.state === "draft" ? ", which waits for the human's yes: before it only the original's free samples go" : ""}; ${estimate.words}, ${moneyText(left)} left of ${moneyText(budget)}`,
 	};
 }
 

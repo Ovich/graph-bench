@@ -178,7 +178,7 @@ test("good in one sentence: a decision and a comparison lead to a rubric; a prop
 	expect((await bench.compare(["v1"])).next).toEqual([line]);
 	expect(read(bench).rubrics).toEqual([]);
 	expect((await changed(bench, { why: "x" }, '"one sentence"')).text).toContain(
-		"rubric refused: good:",
+		"rubric refused: rubric:",
 	);
 	const answer = await changed(bench, { agreed: "yes, like this" });
 	expect(answer.text).toContain("  before, one sentence: it reads well");

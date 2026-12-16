@@ -104,7 +104,7 @@ function comparedLine(held: ExperimentComparisons, key: VersionKey): string[] {
 		const { numbers, kind } = each;
 		if (!numbers)
 			return each.calibration && !each.calibration.found
-				? "calibrating"
+				? "correcting"
 				: "judging";
 		if (kind === "look") return "pilot";
 		if (numbers.verdict === "not certain" || !numbers.grades) return "n.s.";

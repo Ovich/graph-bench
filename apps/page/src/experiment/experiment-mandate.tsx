@@ -19,7 +19,7 @@ const TRIGGERS = {
 	"against-good": "a version does worse on what is good",
 };
 /** When the agent asks the human, as a human says it. */
-function involveSaidOf(involve: InvolveMode): string {
+export function involveSaidOf(involve: InvolveMode): string {
 	switch (involve.mode) {
 		case "together":
 			return "you decide each step with the agent";
@@ -46,6 +46,7 @@ const agreementOf = (words: HumanWords[]) =>
 export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 	const openRubric = useOpenRubric();
 	const { mandate, spent, runSpend, agreedAt } = props.experiment;
+	const rubric = props.experiment.rubrics.at(-1);
 	const unasked = props.experiment.humanWords.filter(
 		(words) => words.on === "answer",
 	);
@@ -73,15 +74,15 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 				<dd>{mandate.question}</dd>
 				<dt>good</dt>
 				<dd>
-					{mandate.checks?.map((check) => (
+					{rubric?.checks?.map((check) => (
 						<div key={check.name} data-component="experiment-rubric">
 							<b>{check.name}</b> {check.passesWhen}{" "}
 							<span className="f">
 								· {check.by === "script" ? "check" : "judge"}
 							</span>
 						</div>
-					)) ?? mandate.good}
-					{mandate.checks && (
+					)) ?? rubric?.good}
+					{rubric?.checks && (
 						<button
 							type="button"
 							className="cp-link"

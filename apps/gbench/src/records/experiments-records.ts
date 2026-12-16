@@ -6,6 +6,7 @@ import type {
 	ExperimentEventKind,
 	ExperimentStoredState,
 	Mandate,
+	MandateRubric,
 	VerdictKind,
 	VerdictState,
 	VersionJudgment,
@@ -17,6 +18,10 @@ export interface ExperimentRecord {
 	id: number;
 	question: string;
 	mandate: Mandate;
+	/** Its rubrics, numbered from 1 as comparisons name them, the one in force last; in a draft, the one to agree. */
+	rubrics: MandateRubric[];
+	/** One the agent proposes: nothing of it holds before the human's yes. */
+	rubricProposed?: MandateRubric;
 	state: ExperimentStoredState;
 	opened: string;
 	agreedWords?: string;
@@ -60,7 +65,14 @@ export interface VerdictRecord {
 type ExperimentChange = Partial<
 	Pick<
 		ExperimentRecord,
-		"mandate" | "state" | "agreedWords" | "agreedAt" | "ended" | "paused"
+		| "mandate"
+		| "rubrics"
+		| "rubricProposed"
+		| "state"
+		| "agreedWords"
+		| "agreedAt"
+		| "ended"
+		| "paused"
 	>
 >;
 type VerdictChange = Partial<
@@ -81,6 +93,16 @@ const experimentOf = (row: Row): ExperimentRecord => ({
 	id: row.id as number,
 	question: row.question as string,
 	mandate: JSON.parse(row.mandate as string) as Mandate,
+	rubrics: JSON.parse(
+		(row.rubrics as string | null) ?? "[]",
+	) as MandateRubric[],
+	...(row.rubric_proposed
+		? {
+				rubricProposed: JSON.parse(
+					row.rubric_proposed as string,
+				) as MandateRubric,
+			}
+		: {}),
 	state: row.state as ExperimentStoredState,
 	opened: row.opened as string,
 	agreedWords: orUndefined(row.agreed_words as string | null),
@@ -119,6 +141,8 @@ const verdictOf = (row: Row): VerdictRecord => ({
 
 const experimentColumns: Record<keyof ExperimentChange, string> = {
 	mandate: "mandate",
+	rubrics: "rubrics",
+	rubricProposed: "rubric_proposed",
 	state: "state",
 	agreedWords: "agreed_words",
 	agreedAt: "agreed_at",
@@ -130,7 +154,10 @@ function storedExperimentValue(
 	field: keyof ExperimentChange,
 	change: ExperimentChange,
 ): Stored {
-	if (field === "mandate") return JSON.stringify(change.mandate);
+	if (field === "mandate" || field === "rubrics")
+		return JSON.stringify(change[field]);
+	if (field === "rubricProposed")
+		return change.rubricProposed ? JSON.stringify(change.rubricProposed) : null;
 	if (field === "paused") return change.paused ? 1 : 0;
 	return (change[field] as string | undefined) ?? null;
 }
@@ -167,11 +194,20 @@ export function experimentReadsOf(database: Database) {
 					.get(id);
 				return row ? experimentOf(row) : undefined;
 			},
-			/** The one not ended (`@exp`, experiments#D11), if any. */
+			/** The one running (`@exp`, experiments#D11), else the draft, if any. */
 			current: (): ExperimentRecord | undefined => {
 				const row = database
 					.query<Row, []>(
-						"SELECT * FROM experiments WHERE state != 'ended' ORDER BY id DESC LIMIT 1",
+						"SELECT * FROM experiments WHERE state != 'ended' ORDER BY state = 'draft', id DESC LIMIT 1",
+					)
+					.get();
+				return row ? experimentOf(row) : undefined;
+			},
+			/** The draft, if any: one at a time, beside the one running. */
+			draft: (): ExperimentRecord | undefined => {
+				const row = database
+					.query<Row, []>(
+						"SELECT * FROM experiments WHERE state = 'draft' ORDER BY id DESC LIMIT 1",
 					)
 					.get();
 				return row ? experimentOf(row) : undefined;
@@ -236,12 +272,21 @@ export function experimentWritesOf(database: Database, now: () => string) {
 	return {
 		experiments: {
 			...reads.experiments,
-			/** A proposed experiment; its id, the next `n`. */
-			open: (opening: { question: string; mandate: Mandate }): number =>
+			/** A draft; its id, the next `n`. */
+			open: (opening: {
+				question: string;
+				mandate: Mandate;
+				rubrics?: MandateRubric[];
+			}): number =>
 				Number(
 					database.run(
-						"INSERT INTO experiments (question, mandate, state, opened, paused) VALUES (?, ?, 'proposed', ?, 0)",
-						[opening.question, JSON.stringify(opening.mandate), now()],
+						"INSERT INTO experiments (question, mandate, rubrics, state, opened, paused) VALUES (?, ?, ?, 'draft', ?, 0)",
+						[
+							opening.question,
+							JSON.stringify(opening.mandate),
+							JSON.stringify(opening.rubrics ?? []),
+							now(),
+						],
 					).lastInsertRowid,
 				),
 			/**

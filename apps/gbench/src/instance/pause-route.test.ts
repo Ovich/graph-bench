@@ -36,7 +36,6 @@ test("Pause sets the flag with a plain POST; Continue lifts it", async () => {
 		question: "q",
 		mandate: {
 			question: "q",
-			good: "g",
 			read: ["response.content[0].text"],
 			budget: 1,
 			involve: { mode: "at-end" },

@@ -132,6 +132,29 @@ export function AppShell() {
 	const newestAct = newestActOf(rows);
 	const rail = useRailFolded();
 	const agentAt = newestAct && placeOf(newestAct);
+	// the agent touched a draft: its start page comes into view, once per act
+	const touchedId = newestAct?.experiment?.id;
+	const draftTouched =
+		newestAct &&
+		touchedId &&
+		experiments.experiments.some(
+			(each) => each.id === touchedId && each.state === "draft",
+		)
+			? { seq: newestAct.seq, id: touchedId }
+			: undefined;
+	// the newest act when the page loaded is where it stood, not an act: only a later one moves the page, never the
+	// address the person opened
+	const loadedAt = useRef<number | undefined>(undefined);
+	if (loadedAt.current === undefined && newestAct)
+		loadedAt.current = newestAct.seq;
+	const followed = useRef<number | undefined>(undefined);
+	useEffect(() => {
+		if (!draftTouched || followed.current === draftTouched.seq) return;
+		followed.current = draftTouched.seq;
+		if (draftTouched.seq <= (loadedAt.current ?? Number.POSITIVE_INFINITY))
+			return;
+		show({ lab: "", experiment: draftTouched.id });
+	}, [draftTouched, show]);
 	const beat = useBeat(liveSeq);
 	// Back and Forward move through the human's moves (D36).
 	// a link that names nothing keeps the page where it is, and says so at the bar, as a typed address does

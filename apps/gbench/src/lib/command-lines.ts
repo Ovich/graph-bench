@@ -75,6 +75,7 @@ const FILE_FLAGS = [
 	"--why-file",
 	"--patch",
 	"--mandate",
+	"--setup",
 ];
 
 /** The command as typed, its file values made absolute, quoted to re-run; undefined when it cannot run as printed. */

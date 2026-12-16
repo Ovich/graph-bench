@@ -2,7 +2,7 @@
 // from the rounds it was sent in; a version from its requests, so its answers count whenever they were sent.
 import {
 	ideaKeyOf,
-	type Mandate,
+	type MandateRubric,
 	type VersionKey,
 } from "@graph-bench/contracts";
 import type { ExperimentRecord, VariantRecord } from "../records";
@@ -158,9 +158,10 @@ export const versionTyped = (
 	experiment: ExperimentRecord,
 	typed: string,
 ): HeldVersion | undefined =>
-	/^(original|v\d+)$/.test(typed)
+	/^(original|baseline|v\d+)$/.test(typed)
 		? [...versionsOf(context, experiment).values()].find(
-				(version) => version.address === typed,
+				// `baseline`: the experiment's unchanged call, as a draft names it
+				(version) => version.address === typed.replace("baseline", ORIGINAL),
 			)
 		: versionOfVariant(context, experiment, typed.replace(/^v:/, ""));
 
@@ -181,11 +182,32 @@ export function noVersionWords(
 	return `no ${typed} in exp:${experiment.id} (${held})`;
 }
 
+/** The cases the versions were tried on, of every case the experiment has (the original's among them): one count, CLI and page. */
+export function caseCountsOf(
+	context: RecordsContext,
+	experiment: ExperimentRecord,
+): { tried: number; of: number } {
+	const versions = [...versionsOf(context, experiment).values()];
+	// a lab that asks another request than its case counts apart (`own-<lab>`): one probe, not a case of the set
+	const named = (version: HeldVersion) =>
+		[...version.cases.keys()].filter((key) => !key.startsWith("own-"));
+	return {
+		// the most cases one version was tried on: what "on N cases" means beside the versions
+		tried: Math.max(
+			0,
+			...versions
+				.filter(({ number }) => number !== undefined)
+				.map((version) => named(version).length),
+		),
+		of: new Set(versions.flatMap(named)).size,
+	};
+}
+
 /** What a judge grades of the rubric; a script's checks are not shown to it. */
-export const criteriaOf = ({
-	checks = [],
-}: Pick<Mandate, "checks">): { name: string; asks: string }[] =>
-	checks
+export const criteriaOf = (
+	rubric: Pick<MandateRubric, "checks"> | undefined,
+): { name: string; asks: string }[] =>
+	(rubric?.checks ?? [])
 		.filter((check) => check.by === "judge")
 		.map(({ name, passesWhen }) => ({ name, asks: passesWhen }));
 

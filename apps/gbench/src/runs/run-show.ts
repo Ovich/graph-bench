@@ -567,9 +567,12 @@ function experimentFormAnswer(
 			"--answers is its own read: drop --brief, --diff and --read",
 			[gbenchLine("show", typed, "--answers")],
 		);
-	if (typed === "@exp" || /^exp:\d+$/.test(typed))
+	if (typed === "@exp" || typed === "@draft" || /^exp:\d+$/.test(typed))
 		return Experiment.show(context, typed, reader, {
-			...(reader ? {} : { overview: Compare.overview(context, typed) }),
+			isMarkdown: flags.md === true,
+			...(reader || typed === "@draft"
+				? {}
+				: { overview: Compare.overview(context, typed) }),
 			isWhole: flags.all === true,
 			rounds: flags.rounds === true,
 			rubrics: flags.rubrics === true,
@@ -1186,7 +1189,10 @@ const cappedShow: VerbHandler = async (context, request) => {
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
 	const { out } = request.flags;
-	if (typed?.startsWith("compare:")) return Compare.show(context, typed);
+	if (typed?.startsWith("compare:"))
+		return Compare.show(context, typed, {
+			disagreements: request.flags.disagreements === true,
+		});
 	if (typed?.startsWith("tag:"))
 		return Lab.showTag(context, typed.slice("tag:".length), {
 			maxTokens,

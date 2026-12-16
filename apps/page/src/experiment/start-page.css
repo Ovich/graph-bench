@@ -1,0 +1,98 @@
+/* starting an experiment: the stepper, then the parts */
+.start-page {
+	display: grid;
+	align-content: start;
+	gap: 12px;
+	padding: 14px 18px;
+	overflow: auto;
+	font: 13px var(--sans);
+	color: var(--ink);
+}
+.start-head {
+	font: 600 15px var(--sans);
+}
+.stepper {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.stepper .step button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 9px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--mute);
+	font: 12px var(--sans);
+	cursor: pointer;
+}
+.stepper .step.done button {
+	color: var(--ink);
+	border-color: var(--line);
+}
+.stepper .step.current button {
+	border-color: var(--acc);
+	color: var(--ink);
+	font-weight: 600;
+}
+.stepper .step.missing button {
+	border-style: dashed;
+	color: var(--faint);
+}
+.stepper .step.picked button {
+	background: var(--hov);
+}
+.start-parts {
+	display: grid;
+	grid-template-columns: 96px 1fr;
+	gap: 8px 14px;
+	margin: 0;
+}
+.start-parts dt {
+	color: var(--mute);
+}
+.start-parts dd {
+	margin: 0;
+}
+.start-parts .picked {
+	background: var(--hov);
+}
+.start-parts .missing {
+	color: var(--faint);
+	font-style: italic;
+}
+.start-table {
+	border-collapse: collapse;
+}
+.start-table th {
+	padding: 2px 12px 2px 0;
+	text-align: left;
+	font-weight: 500;
+	vertical-align: top;
+	white-space: nowrap;
+}
+.start-table td {
+	padding: 2px 0;
+}
+.start-brief {
+	margin: 8px 0 0;
+	padding: 8px 10px;
+	border-left: 2px solid var(--line2);
+	background: var(--bg);
+	color: var(--ink);
+	font: 12px var(--mono, monospace);
+	white-space: pre-wrap;
+}
+.start-parts h4 {
+	margin: 8px 0 2px;
+	font: 600 12px var(--sans);
+	color: var(--mute);
+}
+.start-parts h4:first-child {
+	margin-top: 0;
+}

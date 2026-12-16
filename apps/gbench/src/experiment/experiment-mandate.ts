@@ -1,10 +1,12 @@
-// The mandate's file (D2, D10): JSON from a file or stdin, its six fields checked, `involve` read into its closed union
-// (D15). What a mandate says is rendered here too, as the human reads it.
+// A draft's setup file (D2, D10): JSON from a file or stdin, each part it holds checked, `involve` read into its closed
+// union (D15); a rubric file alone. What a mandate says is rendered here too, as the human reads it.
 import type {
 	InvolveMode,
 	InvolveTrigger,
 	Mandate,
 	MandateCheck,
+	MandateRubric,
+	SetupPart,
 } from "@graph-bench/contracts";
 import { involveWordsOf } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
@@ -13,8 +15,10 @@ import { plural } from "../lib/plural";
 import { INVOLVE_DEFAULT } from "./consts";
 
 /** A mandate refused: the field at fault and why. */
-interface MandateRefusal {
+export interface MandateRefusal {
 	refused: string;
+	/** The line that gets past it, when it is not the help. */
+	next?: string;
 }
 
 const TRIGGER_WORDS = ["keep", "out-of-mandate", "against-good"] as const;
@@ -28,7 +32,7 @@ function triggerOf(word: string): InvolveTrigger | undefined {
 }
 
 /** `together`, `at-end`, `every <n> rounds`, `every $<x>`, `on [<triggers>]` (D10, D15). */
-function involveOf(typed: string): InvolveMode | undefined {
+export function involveOf(typed: string): InvolveMode | undefined {
 	const words = typed.trim().replace(/\s+/g, " ");
 	if (words === "together") return { mode: "together" };
 	if (words === "at-end") return { mode: "at-end" };
@@ -76,8 +80,9 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 }
 
 const CHECKS_FORM =
-	'good: a sentence, or 2 or more of { name, asks }, graded by a judge, at most 5, and { name, passes_when, by: "script" }, at most 5, each name its own';
-const EACH_MOST = 5;
+	'rubric: { "judged": [{ name, asks }], at most 5, "checks": [{ name, passes_when }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }';
+/** Judged criteria a rubric holds at most; a script's checks, any number. */
+export const JUDGED_MOST = 5;
 
 /** `good` as a rubric (ideas-and-judge#1265). */
 function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
@@ -101,7 +106,7 @@ function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 	const ofJudge = checks.filter((check) => check.by === "judge").length;
 	return value.length >= 2 &&
 		names.size === value.length &&
-		Math.max(ofJudge, checks.length - ofJudge) <= EACH_MOST
+		ofJudge <= JUDGED_MOST
 		? checks
 		: refusal(CHECKS_FORM);
 }
@@ -110,7 +115,7 @@ function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 function judgeOf(
 	path: unknown,
 	readFile: (path: string) => string,
-): Mandate["judge"] | MandateRefusal {
+): MandateRubric["judge"] | MandateRefusal {
 	if (path === undefined) return undefined;
 	if (typeof path !== "string" || !path.trim())
 		return refusal("judge: the path of a text file");
@@ -122,18 +127,33 @@ function judgeOf(
 	}
 }
 
-/** What good means, of a mandate's file or of one that holds a rubric alone. */
+type Good = Pick<MandateRubric, "good" | "checks" | "judge">;
+
+/** What good means, of a setup file's rubric or of a rubric file: `judged` and `checks`, or `good` as before. */
 function goodOf(
-	{ good, judge: path }: Record<string, unknown>,
+	{
+		good: typedGood,
+		judged,
+		checks: scripts,
+		judge: path,
+	}: Record<string, unknown>,
 	readFile: (path: string) => string,
-): Pick<Mandate, "good" | "checks" | "judge"> | MandateRefusal {
+): Good | MandateRefusal {
+	const good =
+		Array.isArray(judged) || Array.isArray(scripts)
+			? [
+					...(Array.isArray(judged) ? judged : []),
+					...(Array.isArray(scripts) ? scripts : []).map((each) =>
+						isRecord(each) ? { ...each, by: "script" } : each,
+					),
+				]
+			: typedGood;
 	const checks = Array.isArray(good) ? checksOf(good) : undefined;
 	if (checks && "refused" in checks) return checks;
 	const said = checks
 		? checks.map((check) => `${check.name}: ${check.passesWhen}`).join("; ")
 		: good;
-	if (typeof said !== "string" || !said.trim())
-		return refusal("good: missing, what a good reply holds");
+	if (typeof said !== "string" || !said.trim()) return refusal(CHECKS_FORM);
 	const judge = judgeOf(path, readFile);
 	if (judge && "refused" in judge) return judge;
 	return {
@@ -143,11 +163,11 @@ function goodOf(
 	};
 }
 
-/** `--rubric <file>`: `{ good: [ … ], judge? }` as in a mandate, or the list alone. */
+/** `--rubric <file>`: `{ judged, checks, judge? }`, `{ good: [ … ], judge? }` as before, or the list alone. */
 export function rubricOf(
 	text: string,
 	readFile: (path: string) => string,
-): ReturnType<typeof goodOf> {
+): Good | MandateRefusal {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);
@@ -155,66 +175,160 @@ export function rubricOf(
 		return refusal("the file is not JSON");
 	}
 	const file = Array.isArray(parsed) ? { good: parsed } : parsed;
-	return isRecord(file) && Array.isArray(file.good)
-		? goodOf(file, readFile)
-		: refusal(CHECKS_FORM);
+	return isRecord(file) ? goodOf(file, readFile) : refusal(CHECKS_FORM);
 }
 
-/** The mandate's file read for the question the command line gives (D10): refused naming the field at fault. */
-export function mandateOf(
-	question: string,
+/** The parts a setup file gives, each checked; the rest left as they are. */
+export interface SetupGiven {
+	baseline?: string;
+	cases?: NonNullable<Mandate["cases"]>;
+	rubric?: Good;
+	budget?: number;
+	involve?: InvolveMode;
+	read?: string[];
+	peers?: Mandate["peers"];
+	selfCheck?: false;
+	/** Each part's why, the file's `why` for those it names none for. */
+	whys: Partial<Record<SetupPart, string>>;
+	/** The parts typed as flags: each says why. */
+	typed?: SetupPart[];
+}
+
+export const SETUP_PARTS: readonly SetupPart[] = [
+	"baseline",
+	"cases",
+	"rubric",
+	"budget",
+	"involve",
+];
+
+/** `--cases`: a count above 0, the held-out ones fewer. */
+export function casesOf(
+	count: unknown,
+	held: unknown = 0,
+	source?: unknown,
+): NonNullable<Mandate["cases"]> | MandateRefusal {
+	const [n, out] = [Number(count), Number(held)];
+	if (!Number.isInteger(n) || n < 1)
+		return refusal("cases: a count, 1 or more");
+	if (!Number.isInteger(out) || out < 0 || out >= n)
+		return refusal("cases: held out, 0 or more and fewer than the count");
+	return {
+		count: n,
+		held: out,
+		...(typeof source === "string" && source.trim()
+			? { source: source.trim() }
+			: {}),
+	};
+}
+
+export const INVOLVE_FORM =
+	"involve: one of together, at-end, every <n> rounds, every $<x>, on [keep, out-of-mandate, against-good, budget <share>]";
+
+/** A setup file (or a mandate file of before: `good` and `judge` are its rubric): refused naming the part at fault. */
+export function setupFileOf(
+	question: string | undefined,
 	text: string,
 	readFile: (path: string) => string,
-): Mandate | MandateRefusal {
+): SetupGiven | MandateRefusal {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);
 	} catch {
-		return refusal("the mandate is not JSON");
+		return refusal("the setup is not JSON");
 	}
-	if (!isRecord(parsed)) return refusal("the mandate is not a JSON object");
+	if (!isRecord(parsed)) return refusal("the setup is not a JSON object");
 	if (
+		question !== undefined &&
 		parsed.question !== undefined &&
 		String(parsed.question).trim() !== question
 	)
 		return refusal("question: the file's differs from the command line's");
-	const good = goodOf(parsed, readFile);
-	if ("refused" in good) return good;
-	const read = parsed.read;
-	if (
-		!Array.isArray(read) ||
-		read.length === 0 ||
-		read.some((path) => typeof path !== "string" || !path.trim())
-	)
-		return refusal("read: missing, the reply paths to read, a list");
-	if (typeof parsed.budget !== "number" || !(parsed.budget > 0))
-		return refusal("budget: missing, dollars above 0");
-	const typedInvolve =
-		parsed.involve === undefined ? INVOLVE_DEFAULT : parsed.involve;
-	const involve =
-		typeof typedInvolve === "string" ? involveOf(typedInvolve) : undefined;
-	if (!involve)
-		return refusal(
-			"involve: one of together, at-end, every <n> rounds, every $<x>, on [keep, out-of-mandate, against-good, budget <share>]",
-		);
-	const peers = peersOf(parsed.peers);
-	if ("refused" in peers) return peers;
-	return {
-		question,
-		...good,
-		read: read as string[],
-		budget: parsed.budget,
-		involve,
-		peers,
+	const whys = isRecord(parsed.whys) ? parsed.whys : {};
+	const fileWhy = typeof parsed.why === "string" ? parsed.why.trim() : "";
+	const given: SetupGiven = { whys: {} };
+	const said = (part: SetupPart) => {
+		const why = whys[part];
+		given.whys[part] =
+			typeof why === "string" && why.trim() ? why.trim() : fileWhy;
 	};
+	if (parsed.baseline !== undefined) {
+		if (typeof parsed.baseline !== "string" || !parsed.baseline.trim())
+			return refusal("baseline: a lab, tag:<tag> or v:<variant>");
+		given.baseline = parsed.baseline.trim();
+		said("baseline");
+	}
+	if (parsed.cases !== undefined) {
+		const cases = isRecord(parsed.cases)
+			? casesOf(parsed.cases.count, parsed.cases.held, parsed.cases.source)
+			: casesOf(parsed.cases);
+		if ("refused" in cases) return cases;
+		given.cases = cases;
+		said("cases");
+	}
+	const rubric = isRecord(parsed.rubric)
+		? parsed.rubric
+		: Array.isArray(parsed.rubric)
+			? { good: parsed.rubric }
+			: parsed.good !== undefined
+				? { good: parsed.good, judge: parsed.judge }
+				: undefined;
+	if (rubric) {
+		const good = goodOf(rubric, readFile);
+		if ("refused" in good) return good;
+		given.rubric = good;
+		said("rubric");
+	}
+	if (parsed.budget !== undefined) {
+		if (typeof parsed.budget !== "number" || !(parsed.budget > 0))
+			return refusal("budget: dollars above 0");
+		given.budget = parsed.budget;
+		said("budget");
+	}
+	if (parsed.involve !== undefined) {
+		const involve =
+			typeof parsed.involve === "string"
+				? involveOf(parsed.involve)
+				: undefined;
+		if (!involve) return refusal(INVOLVE_FORM);
+		given.involve = involve;
+		said("involve");
+	}
+	if (parsed.read !== undefined) {
+		const read = parsed.read;
+		if (
+			!Array.isArray(read) ||
+			read.length === 0 ||
+			read.some((path) => typeof path !== "string" || !path.trim())
+		)
+			return refusal("read: the reply paths to read, a list");
+		given.read = read as string[];
+	}
+	if (parsed.peers !== undefined) {
+		const peers = peersOf(parsed.peers);
+		if ("refused" in peers) return peers;
+		given.peers = peers;
+	}
+	if (parsed.self_check === false) given.selfCheck = false;
+	return given;
 }
+
+/** A draft's mandate before any part is set. */
+export const emptyMandate = (question: string): Mandate => ({
+	question,
+	read: ["response.content[0].text"],
+	budget: 0,
+	involve: involveOf(INVOLVE_DEFAULT) as InvolveMode,
+	peers: [],
+	parts: {},
+});
 
 export const JUDGE_WHOLE = "; whole: gbench show '@exp' --all";
 
 /** The judge's instructions, how long, and what of them is new: the human agrees to them as to the criteria. */
 export function judgeWords(
-	{ judge }: Pick<Mandate, "judge">,
-	before?: Pick<Mandate, "judge">,
+	{ judge }: Pick<MandateRubric, "judge">,
+	before?: Pick<MandateRubric, "judge">,
 ): string {
 	const old = before?.judge;
 	if (!judge) return old ? `none, ${old.name} dropped` : "none";
@@ -226,20 +340,31 @@ export function judgeWords(
 	return `${judge.name}, ${judge.text.length.toLocaleString("en-US")} characters${old ? changed : before ? ", new" : ""}`;
 }
 
-/** The mandate as the human reads it. */
-export function mandateLines(mandate: Mandate): string[] {
+/** The mandate and its rubric as the human reads them. */
+export function mandateLines(
+	mandate: Mandate,
+	rubric: Good | undefined,
+): string[] {
 	return [
 		`question: ${mandate.question}`,
-		...(mandate.checks
+		...(mandate.baseline ? [`baseline: ${mandate.baseline}`] : []),
+		...(mandate.cases
+			? [
+					`cases agreed: ${mandate.cases.count}, ${mandate.cases.held} held out${mandate.cases.source ? `, ${mandate.cases.source}` : ""}`,
+				]
+			: []),
+		...(rubric?.checks
 			? [
 					"good:",
-					...mandate.checks.map(
+					...rubric.checks.map(
 						(check) =>
 							`  ${check.name}: ${check.passesWhen} (${check.by === "script" ? "a check" : "the judge"})`,
 					),
 				]
-			: [`good: ${mandate.good}`]),
-		...(mandate.judge ? [`judge: ${judgeWords(mandate)}${JUDGE_WHOLE}`] : []),
+			: rubric
+				? [`good: ${rubric.good}`]
+				: []),
+		...(rubric?.judge ? [`judge: ${judgeWords(rubric)}${JUDGE_WHOLE}`] : []),
 		`read: ${mandate.read.join(", ")}`,
 		`budget: ${moneyText(mandate.budget)} for the question`,
 		`involve: ${involveWordsOf(mandate.involve)}`,

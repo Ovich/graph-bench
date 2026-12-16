@@ -56,6 +56,9 @@ test("a try sent under the experiment counts its marks only; one sent under none
 		inputText: JSON.stringify({
 			good: "g",
 			read: ["response.text"],
+			baseline: "w",
+			cases: 1,
+			self_check: false,
 			budget: 5,
 			involve: "on [keep]",
 			peers: [],
