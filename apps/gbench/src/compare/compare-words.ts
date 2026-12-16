@@ -3,6 +3,7 @@
 import {
 	type Comparison,
 	type Count,
+	casesOutOf,
 	dollarsText,
 	EXIT,
 	FINDING_WORDS,
@@ -44,15 +45,12 @@ const OPEN_FOR = {
 	"samples left out": "too many samples of one side were left out",
 } as const;
 
-/** Beside a verdict, when it does not speak for all the cases both versions have. */
-export const onCases = (cases: number, shared: number): string =>
-	cases < shared ? `, on ${cases} of ${shared} cases` : "";
-
 function foundWords(said: Comparison): string {
-	const { kind, numbers, casesShared } = said;
+	const { kind, numbers } = said;
 	if (kind === "selfCheck") return "self-check of the judge";
 	if (!numbers) return "nothing to say";
-	const found = `${FINDING_WORDS[numbers.found]}${onCases(numbers.cases, casesShared)}`;
+	const on = casesOutOf(said);
+	const found = `${FINDING_WORDS[numbers.found]}${on ? `, on ${on}` : ""}`;
 	if (kind === "imported")
 		return `${found}, imported · judged outside the bench · ${said.imported?.judge}${said.imported?.blind ? ", blind" : ""}`;
 	return kind === "look"

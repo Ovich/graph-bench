@@ -32,6 +32,8 @@ export interface ComparisonSetup
 	isShort: boolean;
 	/** By case. */
 	facts: Record<string, CaseFacts>;
+	/** A `--fresh` one: the shared cases with answers none of the two's earlier comparisons had read. */
+	freshCases?: string[];
 	/** `--import`: the file's name by its text, the judge, blind or not. */
 	imported?: { file: string; judge: string; blind: boolean };
 	/** The judges' files, in order: the pair at `file` 1 is in the first. */

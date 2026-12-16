@@ -6,13 +6,16 @@ import {
 	type ComparisonDetail,
 	type ComparisonNumbers,
 	type Count,
+	casesOutOf,
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	FINDING_WORDS,
 	LEANS_FROM,
 	type MandateCheck,
+	pairsByCase,
 	sharePercent,
 	signedGrade,
+	worseFirst,
 } from "@graph-bench/contracts";
 import type { ExperimentContext } from "../experiment";
 import { Lab, type LabReadContext } from "../lab";
@@ -57,8 +60,7 @@ function verdictLines(
 			grades &&
 				`Δ ${signedGrade(grades.value)} · ${grades.a.toFixed(1)} vs ${grades.b.toFixed(1)} of 10`,
 			`${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T`,
-			cases < comparison.casesShared &&
-				`${cases} of ${comparison.casesShared} cases`,
+			casesOutOf(comparison),
 			inForce !== undefined &&
 				comparison.rubric < inForce &&
 				`under rubric ${comparison.rubric}`,
@@ -95,6 +97,11 @@ function verdictLines(
 		...(leftOut
 			? [
 					`left out: ${leftOut.a} of ${labelOf(held, comparison.a)}, ${leftOut.b} of ${labelOf(held, comparison.b)}: ${leftOut.why.join("; ")}`,
+				]
+			: []),
+		...(comparison.unpaired
+			? [
+					`no pick on: ${comparison.unpaired.map((each) => `${each.case} (${each.why.startsWith("left out") ? "left out" : each.why})`).join(", ")}`,
 				]
 			: []),
 		...(earlier.length
@@ -244,24 +251,26 @@ function howSureLines(
 	];
 }
 
-const FIRST = ["lost", "won", "tied", "no pick"];
-/** A pair a line, the lost ones first: its case, its lab, each sample's call and address, reused or not, the pick and why. */
+/** A case a line, the worse first, its pairs under it: each sample's call and address, reused or not, the pick and why. */
 export function pairRows(
 	held: ExperimentComparisons,
 	detail: ComparisonDetail,
 	labOf: (address: string) => string | undefined,
 ): string[] {
-	const pairs = [...detail.pairs].sort(
-		(one, other) =>
-			FIRST.indexOf(one.result ?? "") - FIRST.indexOf(other.result ?? ""),
-	);
+	const cases = pairsByCase(detail.pairs).sort(worseFirst);
 	const side = (pair: ComparedPair, of: "a" | "b") =>
 		`${numberOf(held, detail[of])} call ${pair[of].call} ${pair[of].address}${pair[of].reused ? " reused" : ""}`;
 	return [
-		`pairs, ${plural(pairs.length, "pair")}, the lost first:`,
-		...pairs.map((pair) => {
-			const lab = labOf(pair.a.address);
-			return `  compare:${detail.n}/${pair.n}  ${pair.case}${lab && lab !== pair.case ? ` (lab ${lab})` : ""}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade}`}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`;
+		`pairs, ${plural(detail.pairs.length, "pair")} on ${plural(cases.length, "case")}, the worse first:`,
+		...cases.flatMap((each) => {
+			const lab = each.pairs[0] && labOf(each.pairs[0].a.address);
+			return [
+				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}  ${each.won} W · ${each.lost} L · ${each.tied} T${each.apart === undefined ? "" : `  ${signedGrade(each.apart)}`}`,
+				...each.pairs.map(
+					(pair) =>
+						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade}`}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+				),
+			];
 		}),
 	];
 }

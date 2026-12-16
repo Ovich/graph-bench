@@ -800,7 +800,8 @@ test("a call leads from its pair to its version, where it is marked and says whi
 	const call = await pressed.innerText();
 	expect(call).toMatch(/^call \d+$/);
 	const lab = await page
-		.locator(".cp-pair.open .cp-row small")
+		// its lab is said on its case's line
+		.locator(".cp-case:has(.cp-pair.open) .cp-case-row span small")
 		.first()
 		.innerText();
 	await pressed.click();
@@ -946,6 +947,40 @@ test("the arrows go through the panel: its pairs, in a version its cases; j and 
 	const on = await focused();
 	await page.keyboard.press("ArrowDown");
 	expect(await focused()).not.toBe(on);
+});
+
+test("a case a line, its pairs under it: a press folds it, and the arrows open it again", async ({
+	page,
+}) => {
+	await openAt(page, "compare:4");
+	const cases = page.getByTestId("compared-case");
+	const pairs = page.getByTestId("compared-pair");
+	await expect(pairs.first()).toBeVisible();
+	const caseCount = await cases.count();
+	expect(caseCount).toBeGreaterThan(1);
+	expect(caseCount).toBeLessThan(await pairs.count());
+	await expect(cases.first().locator(".cp-case-row")).toContainText(
+		/\d W · \d L · \d T/,
+	);
+	// the worse first, and the pair opened is in it
+	await expect(cases.first().locator(".cp-case-row em")).toHaveText("lost");
+	await expect(cases.first().locator(".cp-pair.open")).toHaveCount(1);
+	const inFirst = await cases.first().getByTestId("compared-pair").count();
+	const second = cases.nth(1);
+	await second.locator(".cp-case-row").click();
+	await expect(second.getByTestId("compared-pair")).toHaveCount(0);
+	await expect(second.locator(".cp-case-row")).toHaveAttribute(
+		"aria-expanded",
+		"false",
+	);
+	await cases.first().locator(".cp-pair.open .cp-row button").focus();
+	for (let pressed = 0; pressed < inFirst; pressed++)
+		await page.keyboard.press("ArrowDown");
+	await expect(second.locator(".cp-pair.open")).toHaveCount(1);
+	await expect(second.locator(".cp-case-row")).toHaveAttribute(
+		"aria-expanded",
+		"true",
+	);
 });
 
 test("the line between list and pane rests where it is let go, also after a reload; past the list's least the pane takes all", async ({

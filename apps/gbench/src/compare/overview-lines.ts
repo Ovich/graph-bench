@@ -2,6 +2,7 @@
 // what waits for the human, then the comparisons a line each and the versions a line each, the newest first.
 import {
 	type Comparison,
+	casesOutOf,
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	type ExperimentVersion,
@@ -69,9 +70,7 @@ const judgesWord = ({ judges, calibration, imported }: Comparison) =>
 /** What most comparisons need not say. */
 const unusualOf = (comparison: Comparison, inForce: number | undefined) =>
 	[
-		comparison.numbers &&
-			comparison.numbers.cases < comparison.casesShared &&
-			`${comparison.numbers.cases} of ${comparison.casesShared} cases`,
+		comparison.numbers && casesOutOf(comparison),
 		comparison.failed.a + comparison.failed.b > 0 &&
 			`${comparison.failed.a + comparison.failed.b} failed`,
 		comparison.leftOut &&

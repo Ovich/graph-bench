@@ -36,6 +36,8 @@ export interface Drawn {
 	failed: Record<Side, number>;
 	isShort: boolean;
 	leftOut: NonNullable<Comparison["leftOut"]>;
+	/** The shared cases a pair was drawn on, before `--replies` left any out. */
+	cases: string[];
 }
 
 const FAILED_MOST = 0.1;
@@ -54,6 +56,21 @@ const triesOn = (
 		: [];
 };
 
+/** The cases both have an answer on that none of `read` holds. */
+export const casesUnread = (
+	context: LabReadContext,
+	a: Version,
+	b: Version,
+	read: ReadonlySet<string>,
+): string[] =>
+	commonCases(a, b).filter((of) =>
+		[a, b].every((version) =>
+			triesOn(context, version, of).some(
+				(each) => each.status === "answered" && !read.has(addressOf(each)),
+			),
+		),
+	);
+
 /** The cases both were sent on. */
 export const commonCases = (a: Version, b: Version): string[] =>
 	[...a.cases.keys()].filter((of) => b.cases.has(of)).sort();
@@ -68,6 +85,7 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 		failed: { a: 0, b: 0 },
 		isShort: false,
 		leftOut: { a: 0, b: 0, why: [] },
+		cases: [],
 	};
 	const sent = { a: 0, b: 0 };
 	for (const of of commonCases(a, b)) {
@@ -113,6 +131,7 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 				drawn.pairs.push({ ...pair, n: drawn.pairs.length + 1 });
 		}
 		if (matched.length === 0) continue;
+		drawn.cases.push(of);
 		const { facts, leftOut } = factsOf(context, a, b, of);
 		drawn.facts[of] = facts;
 		drawn.messagesLeftOut += leftOut;

@@ -69,7 +69,7 @@ test("show '@exp' as the page: counts, baseline, the comparisons and the version
 	expect(rounds.text).toContain("decisions:\n");
 });
 
-test("show compare:N as the pane: verdict, decision and who, diff, both grades, how sure, then the pairs", async () => {
+test("show compare:N as the pane: verdict, decision and who, diff, both grades, how sure, then the pairs by case", async () => {
 	const { bench } = await walked();
 	const pane = (await bench.show("compare:2")).text;
 	inOrder(pane, [
@@ -82,10 +82,11 @@ test("show compare:N as the pane: verdict, decision and who, diff, both grades, 
 		"  clear         8.0  6.0       +2.0  99 % CI",
 		"how sure: win rate 100 %, 95 % CI 54–100",
 		"  judges 3, blind",
-		"pairs, 18 pairs, the lost first:",
+		"pairs, 18 pairs on 6 cases, the worse first:",
 	]);
+	expect(pane).toMatch(/\n {2}c\dx {2}3 W · 0 L · 0 T {2}\+2\.0\n/);
 	expect(pane).toMatch(
-		/ {2}compare:2\/\d+ {2}c\dx {2}\d of 3 {2}won {2}8 vs 6 {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d/,
+		/ {4}compare:2\/\d+ {2}\d of 3 {2}won {2}8 vs 6 {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d/,
 	);
 });
 

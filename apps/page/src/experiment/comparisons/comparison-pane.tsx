@@ -1,5 +1,5 @@
 // A comparison opened: what it found, what was decided on it, what was changed, where it gained and lost and how sure that
-// is, then its pairs, the lost ones first.
+// is, then its pairs under their cases, the worse case first.
 import type {
 	CaseFacts,
 	ComparedPair,
@@ -10,10 +10,17 @@ import type {
 	PairResult,
 	Side,
 } from "@graph-bench/contracts";
-import { sharePercent } from "@graph-bench/contracts";
+import {
+	type CasePairs,
+	caseResultOf,
+	pairsByCase,
+	sharePercent,
+	signedGrade,
+	worseFirst,
+} from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { RequestContext } from "../../lab";
-import { percentOf } from "../../lib/amount-words";
+import { countOf, percentOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { isTextField } from "../../lib/text-field";
 import { usePaneSteps } from "../../lib/tool-page";
@@ -317,6 +324,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	const { pairs } = props.detail;
 	const [chosen, setChosen] = useState<PairGroup>();
 	const [opened, setOpened] = useState<number | null>();
+	const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
 	/** Gone to by the pane's arrows: its head comes under the title. */
 	const [gone, setGone] = useState<number>();
 	const of = (group: PairGroup) => pairs.filter((pair) => isIn(pair, group));
@@ -327,19 +335,24 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	);
 	const first =
 		chosen ?? read?.result ?? GROUPS.find((group) => of(group).length > 0);
-	const ordered = [
-		...(first ? of(first) : []),
-		...pairs.filter((pair) => !first || !isIn(pair, first)),
-	];
-	const openedPair = opened === undefined ? (read ?? ordered[0])?.n : opened;
-	// through all that is listed: the chips say what comes first
+	const cases = casesFirst(pairsByCase(pairs), first);
+	const ordered = cases.flatMap((each) => each.pairs);
+	const openedPair =
+		opened === undefined
+			? (read ?? ordered.find((pair) => !first || isIn(pair, first)))?.n
+			: opened;
+	const unfold = (of: string) =>
+		setFolded((was) => new Set([...was].filter((each) => each !== of)));
+	// through all that is listed, case after case: the chips say what comes first
 	usePaneSteps(
 		"pair",
 		ordered.findIndex((pair) => pair.n === openedPair),
 		ordered.length,
 		(to) => {
-			setOpened(ordered[to]?.n);
-			setGone(ordered[to]?.n);
+			const pair = ordered[to];
+			if (pair) unfold(pair.case);
+			setOpened(pair?.n);
+			setGone(pair?.n);
 		},
 	);
 
@@ -352,7 +365,9 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 					</button>
 				)}
 				<span className="cp-grow" />
-				<span>of the {pairs.length} pairs, first:</span>
+				<span>
+					{countOf(cases.length, "case")}, {pairs.length} pairs; first:
+				</span>
 				{GROUPS.filter((group) => of(group).length > 0).map((group) => (
 					<button
 						type="button"
@@ -361,26 +376,86 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 						aria-pressed={first === group}
 						onClick={() => {
 							setChosen(group);
-							setOpened(of(group)[0]?.n);
+							// the first of the group, in the order it will be listed
+							setOpened(
+								casesFirst(pairsByCase(pairs), group)
+									.flatMap((each) => each.pairs)
+									.find((pair) => isIn(pair, group))?.n,
+							);
 						}}
 					>
 						{of(group).length} {group}
 					</button>
 				))}
 			</div>
-			{ordered.map((pair) => (
-				<PairSection
-					key={pair.n}
-					held={props.held}
-					comparison={props.comparison}
-					pair={pair}
-					facts={props.detail.facts[pair.case]}
-					open={pair.n === openedPair}
-					isGoneTo={pair.n === (gone ?? read?.n)}
-					onToggle={() => setOpened(pair.n === openedPair ? null : pair.n)}
-				/>
-			))}
+			{cases.map((each) => {
+				const isFolded = folded.has(each.case);
+				const result = caseResultOf(each);
+				return (
+					<section
+						key={each.case}
+						className="cp-case"
+						data-testid="compared-case"
+					>
+						<button
+							type="button"
+							className="cp-case-row"
+							aria-expanded={!isFolded}
+							onClick={() =>
+								isFolded
+									? unfold(each.case)
+									: setFolded((was) => new Set([...was, each.case]))
+							}
+						>
+							<em className={result ? `is-${result}` : undefined}>
+								{result ?? "judging"}
+							</em>
+							<span>
+								<PairCase pair={each.pairs[0] as ComparedPair} />
+							</span>
+							<small>
+								{each.won} W · {each.lost} L · {each.tied} T
+							</small>
+							<span className="cp-apart">
+								{each.apart === undefined ? "" : signedGrade(each.apart)}
+							</span>
+						</button>
+						{!isFolded &&
+							each.pairs.map((pair) => (
+								<PairSection
+									key={pair.n}
+									held={props.held}
+									comparison={props.comparison}
+									pair={pair}
+									facts={props.detail.facts[pair.case]}
+									open={pair.n === openedPair}
+									isGoneTo={pair.n === (gone ?? read?.n)}
+									onToggle={() =>
+										setOpened(pair.n === openedPair ? null : pair.n)
+									}
+								/>
+							))}
+					</section>
+				);
+			})}
 		</>
+	);
+}
+
+/** The cases with most pairs in the group first; between them, the worse first, or the better for won. */
+function casesFirst(
+	cases: CasePairs[],
+	group: PairGroup | undefined,
+): CasePairs[] {
+	const shareIn = (each: CasePairs) =>
+		group === undefined
+			? 0
+			: each.pairs.filter((pair) => isIn(pair, group)).length /
+				each.pairs.length;
+	const towards = group === "won" ? -1 : 1;
+	return [...cases].sort(
+		(one, other) =>
+			shareIn(other) - shareIn(one) || towards * worseFirst(one, other),
 	);
 }
 
@@ -420,13 +495,7 @@ function PairSection(props: {
 						</em>
 					)}
 					<span>
-						<PairCase pair={pair} />
-						{pair.of > 1 && (
-							<small>
-								{" "}
-								{pair.nth} of {pair.of}
-							</small>
-						)}
+						{pair.nth} of {pair.of}
 					</span>
 					{!open && pair.a.grade !== undefined && (
 						<span>

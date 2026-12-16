@@ -176,7 +176,7 @@ test("a version no one judged says nothing; one decided before says who marked i
 	);
 });
 
-test("show compare:<n>: the verdict, then every pair, the lost first; a pair whole; show exp: a line a version", async () => {
+test("show compare:<n>: the verdict, then every pair under its case, the worse case first; a pair whole; show exp: a line a version", async () => {
 	const { bench, send } = await made(8, { n: "2" });
 	await send("shorter", "2");
 	const before = await bench.show("exp:1");
@@ -190,12 +190,19 @@ test("show compare:<n>: the verdict, then every pair, the lost first; a pair who
 	await bench.compare(["v:c0x-2"]);
 	const shown = await bench.show("compare:1");
 	expect(shown.address).toMatch(/\/compare:1$/);
-	const rows = shown.text
-		.split("\n")
-		.filter((line) => line.startsWith("  compare:1/"));
+	const lines = shown.text.split("\n");
+	const rows = lines.filter((line) => line.startsWith("    compare:1/"));
 	expect(rows).toHaveLength(16);
+	// a case a line, the worse first, its pairs under it
+	const listed = lines.findIndex((line) => line.startsWith("pairs, "));
+	expect(lines[listed]).toMatch(
+		/^pairs, 16 pairs on \d+ cases, the worse first:$/,
+	);
+	expect(lines[listed + 1]).toMatch(
+		/^ {2}c\dx {2}\d W · [1-9] L · \d T {2}(0\.0|[−+]\d\.\d)$/,
+	);
 	expect(rows[0]).toMatch(
-		/^ {2}compare:1\/\d+ {2}c\dx {2}\d of \d {2}lost {2}6 vs 8 {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d( reused)? {2}by the rule: \d$/,
+		/^ {4}compare:1\/\d+ {2}\d of \d {2}lost {2}6 vs 8 {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d( reused)? {2}by the rule: \d$/,
 	);
 	const [pair = ""] = /compare:1\/\d+/.exec(rows[0] ?? "") ?? [];
 	const one = await bench.show(pair);

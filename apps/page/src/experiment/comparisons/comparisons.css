@@ -1564,3 +1564,62 @@
 		margin-left: 0;
 	}
 }
+/* a case: one line, its pairs under it, quieter and indented under its name */
+.cp-case {
+	border-bottom: 1px solid var(--line);
+	scroll-margin-top: 50px;
+}
+.cp-pane .cp-case-row {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr) auto 36px;
+	align-items: baseline;
+	gap: 10px;
+	width: 100%;
+	padding: 6px 0;
+}
+.cp-pane .cp-case-row em {
+	font-style: normal;
+	color: var(--mute);
+}
+.cp-pane .cp-case-row em.is-won {
+	color: var(--ok);
+}
+.cp-pane .cp-case-row em.is-lost {
+	color: var(--err);
+}
+.cp-pane .cp-case-row small {
+	color: var(--mute);
+	font-variant-numeric: tabular-nums;
+}
+.cp-pane .cp-case-row .cp-apart {
+	text-align: right;
+}
+.cp-case .cp-pair {
+	border-bottom: 0;
+	font-size: var(--t2);
+}
+.cp-case .cp-pair .cp-row {
+	color: var(--mute);
+	font-variant-numeric: tabular-nums;
+}
+.cp-case .cp-pair:not(.open) .cp-row b {
+	font-weight: 400;
+}
+/* a pair's word in its colour, quieter than its case's */
+.cp-case .cp-pair:not(.open) .cp-row em {
+	opacity: 0.75;
+}
+.cp-pane .cp-case .cp-row > button:first-child {
+	grid-template-columns: 40px 44px auto;
+	justify-content: start;
+	padding: 1px 0 1px 50px;
+}
+.cp-case .cp-pair.open .cp-row {
+	color: var(--ink);
+}
+.cp-case .cp-pair:last-child {
+	padding-bottom: 6px;
+}
+.cp-case .cp-pair.open:last-child {
+	padding-bottom: 14px;
+}

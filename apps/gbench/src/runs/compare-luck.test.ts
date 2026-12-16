@@ -125,6 +125,7 @@ test("a full comparison stands until --fresh, and the next says which came befor
 	expect(fresh.data).toMatchObject({
 		n: 3,
 		casesShared: 14,
+		casesFresh: 6,
 		earlier: [
 			{ n: 1, found: "not certain" },
 			{ n: 2, found: "leans neither way" },
@@ -133,10 +134,19 @@ test("a full comparison stands until --fresh, and the next says which came befor
 	expect(fresh.text).toContain(
 		"comparison 3 of these two: compare:1, inconclusive; compare:2, pilot, leans even",
 	);
-	expect(fresh.text).toMatch(/\nimproved .* {2}6 of 14 cases\n/);
+	// out of the cases it could read: the 14 shared hold 6 with answers no comparison before had read
+	expect(fresh.text).toMatch(/\nimproved .* {2}6 fresh cases\n/);
 	const shown = await bench.show("exp:1");
 	expect(shown.text).toMatch(
-		/ {2}compare:3 {2}v1 vs original {2}improved {2}.* {2}6 of 14 cases/,
+		/ {2}compare:3 {2}v1 vs original {2}improved {2}.* {2}6 fresh cases/,
+	);
+	// recorded before the bench kept its fresh cases: worked out from what the comparisons before it read
+	const { comparisons } = bench.context.records;
+	const { freshCases, ...before } = comparisons.get(3)?.setup ?? {};
+	expect(freshCases).toHaveLength(6);
+	comparisons.pick(3, [], { setup: before as never });
+	expect((await bench.show("compare:3")).text).toMatch(
+		/\nimproved .* {2}6 fresh cases\n/,
 	);
 });
 

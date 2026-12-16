@@ -53,6 +53,74 @@ export function signedGrade(difference: number): string {
 	return `${difference > 0 ? "+" : "−"}${size}`;
 }
 
+/** A comparison's pairs on one case: how they ended, and how far apart the two grades stand on it. */
+export interface CasePairs {
+	case: string;
+	/** In the case's order, 1 of 3 first. */
+	pairs: ComparedPair[];
+	won: number;
+	lost: number;
+	tied: number;
+	/** The mean of `a`'s grade less `b`'s, over its graded pairs; absent with none. */
+	apart?: number;
+	/** `a`'s share of its picks, a tie as half; absent with none. */
+	share?: number;
+}
+
+/** Pairs by case, in the order the cases come. */
+export function pairsByCase(pairs: readonly ComparedPair[]): CasePairs[] {
+	return [...Map.groupBy(pairs, (pair) => pair.case)].map(([of, held]) => {
+		const count = (result: PairResult) =>
+			held.filter((pair) => pair.result === result).length;
+		const [won, lost, tied] = [count("won"), count("lost"), count("tied")];
+		const graded = held.flatMap(({ a, b }) =>
+			a.grade === undefined || b.grade === undefined ? [] : [a.grade - b.grade],
+		);
+		const picks = won + lost + tied;
+		return {
+			case: of,
+			pairs: [...held].sort((one, other) => one.nth - other.nth),
+			won,
+			lost,
+			tied,
+			...(graded.length
+				? { apart: graded.reduce((sum, each) => sum + each, 0) / graded.length }
+				: {}),
+			...(picks ? { share: (won + tied / 2) / picks } : {}),
+		};
+	});
+}
+
+/** The case that went worse first: the smaller share, then the lower grade; one with no pick yet last. */
+export const worseFirst = (one: CasePairs, other: CasePairs): number =>
+	(one.share ?? 2) - (other.share ?? 2) ||
+	(one.apart ?? 0) - (other.apart ?? 0);
+
+/** How a case ended for `a`, by its share. */
+export const caseResultOf = ({ share }: CasePairs): PairResult | undefined =>
+	share === undefined
+		? undefined
+		: share > 0.5
+			? "won"
+			: share < 0.5
+				? "lost"
+				: "tied";
+
+/** `20 of 21 cases` when not every shared case gave a pick; a `--fresh` one always, `8 of 9 fresh cases`, `9 fresh cases`. */
+export function casesOutOf({
+	numbers,
+	casesShared,
+	casesFresh,
+}: Pick<Comparison, "numbers" | "casesShared" | "casesFresh">):
+	| string
+	| undefined {
+	if (!numbers) return undefined;
+	const { cases } = numbers;
+	if (casesFresh !== undefined)
+		return `${cases < casesFresh ? `${cases} of ${casesFresh}` : cases} fresh cases`;
+	return cases < casesShared ? `${cases} of ${casesShared} cases` : undefined;
+}
+
 /** Out of how many. */
 export interface Count {
 	count: number;
@@ -386,6 +454,10 @@ export interface Comparison {
 	earlier?: { n: number; found: Finding }[];
 	/** Cases the two share; `numbers.cases` may be fewer. */
 	casesShared: number;
+	/** A `--fresh` one: the shared cases with answers no earlier comparison of the two had read, which it is on. */
+	casesFresh?: number;
+	/** The cases it is on that no pick came from, and why; absent when there are none, or they cannot be named. */
+	unpaired?: { case: string; why: string }[];
 	/** A version that was the reference, against the original: how far it is from the start. */
 	fromStart?: true;
 	/** `Rubric.n`. */

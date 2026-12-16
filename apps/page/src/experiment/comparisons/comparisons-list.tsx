@@ -2,6 +2,7 @@
 // decided. A decision that stands on no comparison has a line of its own; a rubric that changed stands between two.
 import {
 	type Comparison,
+	casesOutOf,
 	type ExperimentComparisons,
 	FINDING_WORDS,
 	type Rubric,
@@ -112,16 +113,16 @@ export const toneOf = ({ kind, numbers }: Comparison): string =>
 
 /** What most comparisons need not say. */
 const unusualOf = (comparison: Comparison): string => {
-	const { numbers, casesShared, failed, again } = comparison;
+	const { failed, again } = comparison;
+	const on = casesOutOf(comparison);
 	return [
-		numbers &&
-			numbers.cases < casesShared &&
-			`${numbers.cases} of ${casesShared} cases`,
+		on,
 		failed.a + failed.b > 0 && `${failed.a + failed.b} failed`,
 		comparison.leftOut &&
 			`${comparison.leftOut.a + comparison.leftOut.b} left out`,
 		again && "judged again",
-		comparison.fresh && "fresh samples",
+		// "8 of 9 fresh cases" says it already
+		comparison.fresh && !(on && comparison.casesFresh) && "fresh samples",
 	]
 		.filter(Boolean)
 		.join(", ");

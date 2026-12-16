@@ -325,6 +325,7 @@ function started(
 		...(choseBy ? { choseBy } : {}),
 		...(isThin ? { isThin: true } : {}),
 		casesShared: commonCases(a, b).length,
+		...(ofBoth.length && isFresh ? { freshCases: drawn.cases } : {}),
 		...(replies ? { replies: replies.name } : {}),
 		failed: drawn.failed,
 		isShort: drawn.isShort,
@@ -415,6 +416,7 @@ function judgedAgain(
 const ANSWERS_OWN: ReadonlySet<string> = new Set<keyof ComparisonSetup>([
 	...(["kind", "isThin", "casesShared", "choseBy", "replies"] as const),
 	...(["failed", "isShort", "leftOut", "messagesLeftOut", "facts"] as const),
+	"freshCases",
 	"translations",
 ]);
 

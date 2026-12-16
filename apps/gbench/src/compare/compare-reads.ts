@@ -18,7 +18,7 @@ import { Lab } from "../lab";
 import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
 import { calibrationOf, translationsOf } from "./calibration";
 import { numbersOf, wholeOf } from "./compare-numbers";
-import { addressOf } from "./compare-pairs";
+import { addressOf, casesUnread, commonCases } from "./compare-pairs";
 
 const wordsIn = (text: string): number =>
 	text.split(/\s+/).filter(Boolean).length;
@@ -77,6 +77,76 @@ export const numbersIn = (
 		},
 	);
 
+/** What the two's comparisons before this one read: a fresh one's answers are none of these. */
+const readBefore = (
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): ReadonlySet<string> => {
+	const { comparisons } = context.records;
+	return new Set(
+		comparisons
+			.of(record.experiment)
+			.filter(
+				(each) =>
+					each.id < record.id &&
+					[record.a, record.b].every((key) => key === each.a || key === each.b),
+			)
+			.flatMap((each) =>
+				comparisons
+					.pairsOf(each.id)
+					.flatMap((pair) => [addressOf(pair.a), addressOf(pair.b)]),
+			),
+	);
+};
+
+/**
+ * The cases it is on: every shared one, or for a `--fresh` one those with answers not read before; of them, those that
+ * gave no pick and why, named where they still add up to the count.
+ */
+function casesIn(
+	context: ExperimentContext,
+	record: ComparisonRecord,
+	pairs: readonly PairRecord[],
+	numbers: ComparisonNumbers | undefined,
+): Pick<Comparison, "casesFresh" | "unpaired"> {
+	const { setup } = record;
+	const isFresh = setup.fresh || setup.freshCases;
+	if (!numbers || (!isFresh && numbers.cases >= setup.casesShared)) return {};
+	const experiment = context.records.experiments.get(record.experiment);
+	const versions = experiment && Experiment.versions(context, experiment);
+	const [a, b] = [versions?.get(record.a), versions?.get(record.b)];
+	// kept since it is recorded; before, worked out from what the two's earlier comparisons read
+	const fresh =
+		setup.freshCases ??
+		(isFresh && a && b
+			? casesUnread(context, a, b, readBefore(context, record))
+			: undefined);
+	if (fresh && fresh.length < numbers.cases) return {};
+	const on = fresh ?? (a && b ? commonCases(a, b) : []);
+	const picked = new Set(
+		pairs.flatMap((pair) => (pair.better ? [pair.case] : [])),
+	);
+	const unpaired = on.filter((each) => !picked.has(each));
+	const missing = (fresh?.length ?? setup.casesShared) - numbers.cases;
+	const { leftOut } = setup;
+	return {
+		...(fresh ? { casesFresh: fresh.length } : {}),
+		// a case sent since has joined the shared ones: which were missing then cannot be told
+		...(missing > 0 && unpaired.length === missing
+			? {
+					unpaired: unpaired.map((each) => ({
+						case: each,
+						why: pairs.some((pair) => pair.case === each)
+							? "no pick"
+							: leftOut?.why.length
+								? `left out: ${leftOut.why.join("; ")}`
+								: "no answer of both to pair",
+					})),
+				}
+			: {}),
+	};
+}
+
 function readComparison(
 	context: ExperimentContext,
 	record: ComparisonRecord,
@@ -128,6 +198,7 @@ function readComparison(
 			: {}),
 		...(earlier.length ? { earlier } : {}),
 		casesShared: setup.casesShared,
+		...casesIn(context, record, pairs, numbers),
 		rubric: setup.rubric ?? 1,
 		...(setup.again ? { again: setup.again } : {}),
 		judges: {

@@ -4,6 +4,7 @@ import {
 	type Comparison,
 	type ComparisonNumbers,
 	type Count,
+	casesOutOf,
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	type MandateCheck,
@@ -36,7 +37,7 @@ interface Finished {
 /** What it found, how far apart the two are, and the pairs it was read from. */
 export function VerdictHead({ held, comparison, numbers }: Finished) {
 	const inForce = held.rubrics.at(-1)?.n;
-	const { kind, calibration, casesShared, at } = comparison;
+	const { kind, calibration, at } = comparison;
 	const { verdict, grades, cases, openFor } = numbers;
 	return (
 		<div className="cp-head" data-testid="verdict">
@@ -66,10 +67,10 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 				<Explained says={SAYS.pairs}>
 					<Picks pairs={numbers.pairs} />
 				</Explained>
-				{cases < casesShared && (
-					<small>
-						{cases} of {casesShared} cases
-					</small>
+				{casesOutOf(comparison) && (
+					<Explained says={unpairedWords(comparison, cases)}>
+						<small>{casesOutOf(comparison)}</small>
+					</Explained>
 				)}
 				{inForce !== undefined && comparison.rubric < inForce && (
 					<Explained says={SAYS.older}>
@@ -135,6 +136,34 @@ const OPEN_FOR = {
 } as const;
 
 /** Where it gained and lost: what the judges graded, then what scripts counted. */
+/** Which shared cases gave no pick, and why; where the bench cannot name them, how many. */
+function unpairedWords(comparison: Comparison, cases: number) {
+	const { unpaired, casesShared, casesFresh } = comparison;
+	const on = casesFresh ?? casesShared;
+	return (
+		<>
+			<p>
+				{casesShared} cases have samples of both
+				{casesFresh !== undefined &&
+					`; ${casesFresh} of them have fresh ones, which no earlier comparison of the two read`}
+				; {cases} of the {on} gave a pick.
+			</p>
+			{unpaired ? (
+				unpaired.map((each) => (
+					<p key={each.case}>
+						<b>{each.case}</b>: {each.why}
+					</p>
+				))
+			) : (
+				<p>
+					The other {on - cases}: their samples were left out, failed, or got no
+					pick.
+				</p>
+			)}
+		</>
+	);
+}
+
 export function ByCriterion(
 	props: Finished & {
 		/** What each is asked to pass, as the human agreed it. */
