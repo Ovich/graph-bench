@@ -290,9 +290,9 @@ function blockLines(
 				clear ? `${name} ${signedGrade(value)}` : name,
 			)
 			.join(", ");
-	const start = versions.get(Experiment.start(context, experiment)) ?? b;
-	const spent = Experiment.spent(context, experiment, a.key, start.key);
-	const dollars = Experiment.draws(context, [a, start], spent).reduce(
+	// a keep on this one is confirmed against its other side: fresh samples of the two
+	const spent = Experiment.spent(context, experiment, a.key, b.key);
+	const dollars = Experiment.draws(context, [a, b], spent).reduce(
 		(sum, each) => sum + each.dollars,
 		0,
 	);
