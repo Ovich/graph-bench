@@ -1543,10 +1543,13 @@
 }
 .c-did .pulse,
 .c-verdict .pulse,
-.cp-strip h3 .pulse,
-.day-line.rubric .pulse {
+.cp-strip h3 .pulse {
 	margin-right: 6px;
 	vertical-align: middle;
+}
+/* the line's gap is 12px: the dot stays close to the words it marks */
+.day-line.rubric .pulse {
+	margin-right: -6px;
 }
 /* a version's name leads, at rest too */
 .cp-item .cp-v {

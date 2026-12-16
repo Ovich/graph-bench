@@ -2,6 +2,8 @@
 	position: relative;
 	display: inline-block;
 	flex: none;
+	/* in a flex row too, on the text's middle, not its top */
+	align-self: center;
 	width: 5px;
 	height: 5px;
 	border-radius: 50%;
