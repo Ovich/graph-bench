@@ -51,14 +51,16 @@ export function RecordBar(props: {
 				className={on ? "rectog on" : "rectog"}
 				data-component="record-toggle"
 				data-testid="record-toggle"
-				aria-pressed={on}
-				title={on ? "stop recording" : "start recording"}
+				role="switch"
+				aria-checked={on}
+				aria-label="recording"
+				title={
+					on ? "recording: press to stop" : "not recording: press to start"
+				}
 				disabled={props.disconnected || asked !== undefined}
 				onClick={press}
 			>
-				<span className={on ? "sonar on" : "sonar"}>
-					<i />
-				</span>
+				<span className={on ? "recsw on" : "recsw"} />
 				<span className="rect" data-testid="recording-state">
 					{on ? (
 						<>
@@ -76,7 +78,7 @@ export function RecordBar(props: {
 	);
 }
 
-/** Recording off (recording#D3, prototype `not-recording`): the bench keeps nothing new. */
+/** Recording off (recording#D3, prototype `not-recording`): the bench keeps no new run. */
 export function NotRecordingBanner(props: { keptBefore: boolean }) {
 	return (
 		<div

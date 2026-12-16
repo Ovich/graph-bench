@@ -4,15 +4,18 @@
 import {
 	EXIT,
 	type ExitCode,
+	editOf,
 	type LabFileChange,
 	type MatchVerdict,
 	matchWordsOf,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { usageOfCall } from "../cost";
+import { Cost, usageOfCall } from "../cost";
 import { Experiment, type GateAnswer, type GatedSend } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
+import { answerText } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
 import { benchKeyMissing } from "./anthropic-endpoint";
@@ -62,9 +65,10 @@ import {
 	writeIndex,
 } from "./lab-folder";
 import { foundCall } from "./lab-opening";
-import { type RoundOutcome, sentRound } from "./lab-tries";
+import { estimateOf, type RoundOutcome, sentRound } from "./lab-tries";
 import { misnamedLines } from "./misnamed-labs";
 import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
+import { dollarsInFlight, roomOf } from "./send-room";
 
 export interface SendOptions {
 	n?: number;
@@ -89,22 +93,6 @@ export interface PlannedVariant {
 	/** The baseline unchanged within its free tries (call-labs#D19). */
 	free: boolean;
 }
-
-const answerText = (response: unknown): string => {
-	const content = (response as { content?: { type?: string; text?: string }[] })
-		?.content;
-	return Array.isArray(content)
-		? content
-				.map((block) =>
-					block.type === "text"
-						? (block.text ?? "")
-						: block.type === "tool_use"
-							? `[tool_use ${JSON.stringify(block)}]`
-							: "",
-				)
-				.join("")
-		: "";
-};
 
 /** A reply's first line, for a try's row. */
 export const firstLineOf = (response: unknown): string => {
@@ -171,20 +159,62 @@ export function gatedSendOf(
 	why: string | undefined,
 ): GatedSend {
 	const tries = triesOfVariant(context, plan.name);
+	const room = roomOf(context.records);
+	// a failed try gave no answer: it uses up no free one; one in flight does, sent yet or not
+	const held =
+		context.records.tries.answeredOf(plan.name).count +
+		room.inFlight(plan.name);
 	const stored = Experiment.ideaFacts(context, plan.name);
 	const baseline = plan.isNew
 		? !plan.parent && plan.name === lab.name && !lab.error
 		: stored.baseline === true;
+	const edit = plan.isNew ? editOf(plan.changes) : stored.edit;
 	// a variant never sent takes this send's why
 	const sentWith = (tries === 0 ? why?.trim() : undefined) || stored.why;
 	return {
 		lab: lab.name,
 		variant: plan.name,
-		kind: isFreeSend(plan, n, tries) ? "free" : "counted",
+		kind: isFreeSend(plan, n, held) ? "free" : "counted",
 		...(sentWith ? { why: sentWith } : {}),
+		...(edit ? { edit } : {}),
 		...(baseline ? { baseline } : {}),
+		inFlight: dollarsInFlight(context.records),
+		...unpricedIn(context, plan.written),
 	};
 }
+
+/** The answers of a variant, or of one round of it, that no price covered. */
+export const unknownCosts = (
+	context: LabContext,
+	variant: string,
+	round?: number,
+): number[] =>
+	context.records.tries
+		.ofVariant(variant)
+		.filter(
+			(each) =>
+				each.status === "answered" &&
+				each.cost === undefined &&
+				(round ?? each.round) === each.round,
+		)
+		.map((each) => each.n);
+
+/** Dollars spent, and what is not known of them: never $0.00 for an answer that was billed. */
+export const spentText = (dollars: number, unknown: number): string =>
+	unknown === 0
+		? moneyText(dollars)
+		: `${dollars ? `${moneyText(dollars)} and ` : ""}an unknown sum (${plural(unknown, "sample")} of a model without a price)`;
+
+/** The model of a body no price is known for. */
+const unpricedIn = (
+	context: LabContext,
+	written: WrittenBody,
+): Pick<GatedSend, "unpriced"> => {
+	const model = modelOf(written);
+	return estimateOf(context, model, written.body.toString("utf8")) === null
+		? { unpriced: model ?? "a request without a model" }
+		: {};
+};
 
 /** The changes a send makes to its parent's body; the thinking rule applied (call-labs#D3, PD64). */
 function bodyChanges(
@@ -288,15 +318,6 @@ function newVariant(
 			onlyFills(parent.files, files, fileChanges),
 		free: false,
 	};
-}
-
-function variantNames(context: LabContext): string[] {
-	return context.records.labs
-		.list()
-		.flatMap((each) => [
-			each.name,
-			...context.records.variants.ofLab(each.name).map((v) => v.name),
-		]);
 }
 
 /** The body changes `--without` makes, or why it is refused (exp-reading#1249). */
@@ -420,7 +441,7 @@ function plannedVariants(
 	if (typeof drops === "string") return drops;
 	const changed =
 		fileChangesOf(parent.files, files).length > 0 || drops.length > 0;
-	const taken = variantNames(context);
+	const taken = context.records.variants.takenNames();
 	const sourceParent =
 		lab.source.from === "variant" ? lab.source.variant : undefined;
 	const make = (name: string, parentName: string | undefined) =>
@@ -533,7 +554,7 @@ function roundLines(
 	outcome: RoundOutcome | undefined,
 	n: number,
 ): string[] {
-	if (!outcome) return [`  ${n} tries still answering`];
+	if (!outcome) return [`  ${n} samples still answering`];
 	return [
 		...outcome.tries.map((each) => {
 			const took = (
@@ -543,11 +564,11 @@ function roundLines(
 			const status =
 				each.answer.status === 200 && !each.answer.error
 					? `answered  ${each.cost === null ? "cost —" : moneyText(each.cost)}  ${took} s  ${firstLineOf(each.answer.message)}`
-					: `failed  ${each.answer.status} ${each.answer.error?.type ?? ""}: ${each.answer.error?.message ?? ""}  no cost`;
+					: `failed  ${each.answer.status} ${each.answer.error?.type ?? ""}: ${each.answer.error?.message ?? ""}  ${each.estimated && each.cost !== null ? `about ${moneyText(each.cost)}, by estimate` : "no cost"}`;
 			return `  ${tryAddress(variant, each.n)}  ${status}`;
 		}),
 		...(outcome.stoppedAfterFirst
-			? ["  try 1 failed: the other tries were not sent"]
+			? ["  sample 1 failed: the others were not sent"]
 			: []),
 	];
 }
@@ -793,7 +814,7 @@ function filledHint(send: PreparedSend, sent: number): string[] {
 	);
 	return filled.length
 		? [
-				`hint: the baseline is the recorded call, so your ${filled.join(", ")} did not go: it is v:${left.name}, sent under an agreed experiment with: ${gbenchLine("resend", send.lab.name, "--why", "filled from the code")}`,
+				`hint: the original context is the recorded call, so your ${filled.join(", ")} did not go: it is v:${left.name}, sent under an agreed experiment with: ${gbenchLine("resend", send.lab.name, "--why", "filled from the code")}`,
 			]
 		: [];
 }
@@ -805,7 +826,7 @@ function dryAnswer(
 	why: string | undefined,
 ): VerbAnswer {
 	const lines = send.plans.flatMap((plan) => [
-		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} tries  body ${plan.written.body.length} bytes`,
+		`would send v:${plan.name}${plan.isNew ? " (new)" : ""}${plan.parent ? ` from ${plan.parent}` : ""}  ${n} samples  body ${plan.written.body.length} bytes`,
 		...droppedStartLines(context, plan),
 		...plan.changes.map((change) => `  ${change.file}  ${change.change}`),
 		...withoutLines(plan, "would send without"),
@@ -857,6 +878,7 @@ export function launchedPlan(
 	n: number,
 	experiment: number | undefined,
 	why: string | undefined,
+	inRoom = false,
 ): { round: number; done: Promise<RoundOutcome> } {
 	const lab = send.lab;
 	// ideas-and-judge#1265: a re-imported variant takes the why of its first send, the gate passed
@@ -864,15 +886,17 @@ export function launchedPlan(
 		context.records.variants.update(plan.name, { why });
 	if (plan.isNew) {
 		storeVariant(lab.folder, plan.name, plan.written);
-		context.records.variants.add({
-			name: plan.name,
-			lab: lab.name,
-			...(plan.parent ? { parent: plan.parent } : {}),
-			snapshot: snapshotOf(plan.written.files),
-			...(why ? { why } : {}),
-			changes: plan.changes,
-			request: JSON.parse(plan.written.body.toString("utf8")) as unknown,
-		});
+		// on record already when a write below failed the time before
+		if (!context.records.variants.get(plan.name))
+			context.records.variants.add({
+				name: plan.name,
+				lab: lab.name,
+				...(plan.parent ? { parent: plan.parent } : {}),
+				snapshot: snapshotOf(plan.written.files),
+				...(why ? { why } : {}),
+				changes: plan.changes,
+				request: JSON.parse(plan.written.body.toString("utf8")) as unknown,
+			});
 	}
 	if (!send.direct) writeIndex(lab.folder, { ...send.index, base: plan.name });
 	const round = sentRound(context, {
@@ -884,6 +908,7 @@ export function launchedPlan(
 		betas: betasOf(plan.written.files),
 		model: modelOf(plan.written),
 		kind: "try",
+		inRoom,
 		...(experiment === undefined ? {} : { experiment }),
 	});
 	const done = round.done.then((outcome) => {
@@ -955,7 +980,7 @@ export async function sentLab(
 		const outcome = ended ? settled[index] : undefined;
 		const variant = context.records.variants.get(plan.name);
 		lines.push(
-			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (baseline)"}  round ${outcome?.round ?? "?"}  ${n} tries${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
+			`v:${plan.name}${(plan.parent ?? variant?.parent) ? `  from ${plan.parent ?? variant?.parent}` : lab.error ? "  from the failed call" : "  (original context)"}  round ${outcome?.round ?? "?"}  ${n} samples${options.why && plan.isNew ? `  why: ${options.why}` : ""}`,
 			...droppedStartLines(context, plan),
 			...plan.changes.map(
 				(change) => `  changed ${change.file}  ${change.change}`,
@@ -970,11 +995,14 @@ export async function sentLab(
 		lines.push(
 			...(send.without.length ? [`dropped: ${send.without.join(", ")}`] : []),
 			...(send.ignored.length ? [`ignored: ${send.ignored.join(", ")}`] : []),
-			`spent ${moneyText(after.spent)} on the lab`,
+			`spent ${spentText(
+				after.spent,
+				outcomes.flatMap(({ plan }) => unknownCosts(context, plan.name)).length,
+			)} on the lab`,
 			...(Experiment.spendLine(context) ?? []),
 		);
 	const last = outcomes.at(-1)?.plan.name ?? lab.name;
-	// D35 (5): what was sent moves a following page, whatever its tries answered
+	// D35 (5): what was sent is an act, whatever its tries answered
 	const acted = outcomes.length ? ({ acted: true } as const) : {};
 	if (refusal)
 		return {
@@ -988,7 +1016,7 @@ export async function sentLab(
 		return sentAnswer(
 			context,
 			lab.name,
-			[...lines, "past 90 s: the tries go on in the background"].join("\n"),
+			[...lines, "past 90 s: the samples go on in the background"].join("\n"),
 			[gbenchLine("show", `v:${last}`)],
 			EXIT.stillRunning,
 			{ variants: outcomes.map((each) => each.plan.name) },
@@ -1013,19 +1041,17 @@ export async function sentLab(
 
 /** The resend's one bound (call-labs#D17): every wait of it ends by then. */
 export function boundOf(context: LabContext): Promise<"bound"> {
-	void context;
 	return new Promise((resolve) => {
-		const timer = setTimeout(() => resolve("bound"), RESEND_BOUND_MS);
+		const timer = setTimeout(
+			() => resolve("bound"),
+			context.boundMs ?? RESEND_BOUND_MS,
+		);
 		timer.unref?.();
 	});
 }
 
-export function modelOf(written: WrittenBody): string | null {
-	const match = /"model":("(?:[^"\\]|\\.)*")/.exec(
-		written.body.toString("utf8"),
-	);
-	return match?.[1] ? (JSON.parse(match[1]) as string) : null;
-}
+export const modelOf = (written: WrittenBody): string | null =>
+	Cost.modelOf(JSON.parse(written.body.toString("utf8")));
 
 /** `gbench resend v:<variant>/t:<n> --ask '<question>'` (call-labs#D21). */
 export async function askedTry(
@@ -1061,6 +1087,8 @@ export async function askedTry(
 	const gated = Experiment.gate(context, {
 		...Experiment.ideaFacts(context, address.variant),
 		kind: "ask",
+		inFlight: dollarsInFlight(context.records),
+		...unpricedIn(context, written),
 	});
 	if (!gated.go) return gateRefusal(context, lab.name, gated);
 	const keyMissing = benchKeyMissing(context.send);

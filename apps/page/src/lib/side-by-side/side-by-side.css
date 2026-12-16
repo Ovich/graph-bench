@@ -1,0 +1,102 @@
+.splitbox {
+	flex: 1;
+	min-height: 0;
+	container-type: size;
+	container-name: splitbox;
+}
+.split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	height: 100%;
+}
+.split.open {
+	grid-template-columns: minmax(380px, 1fr) 0 minmax(400px, var(--side));
+}
+.split.open.full {
+	grid-template-columns: 0 0 minmax(0, 1fr);
+}
+.split-list {
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	container-type: inline-size;
+	container-name: list;
+}
+.split-side {
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	background: var(--card);
+	container-type: inline-size;
+	container-name: side;
+}
+/* the line between the two: thin, with a grip to find it by; its hand reaches a few pixels either way */
+.split-line {
+	position: relative;
+	z-index: 5;
+	width: 11px;
+	margin-left: -5px;
+	cursor: col-resize;
+	touch-action: none;
+	outline: none;
+}
+.split-line::before {
+	content: "";
+	position: absolute;
+	inset: 0 auto 0 5px;
+	width: 1px;
+	background: var(--line);
+}
+.split-line::after {
+	content: "";
+	position: absolute;
+	top: calc(50% - 16px);
+	left: 4px;
+	width: 3px;
+	height: 32px;
+	border-radius: 2px;
+	background: var(--line2);
+}
+.split-line:hover::before,
+.split-line:active::before,
+.split-line:focus-visible::before,
+.split-line:hover::after,
+.split-line:active::after,
+.split-line:focus-visible::after {
+	background: var(--acc);
+}
+/* all of the width: the line waits at the left edge, the way back */
+.split.full > .split-list {
+	visibility: hidden;
+}
+.split.full > .split-line {
+	margin-left: 0;
+}
+.split.full > .split-line::before {
+	left: 0;
+}
+.split.full > .split-line::after {
+	left: 3px;
+}
+@container splitbox (max-width: 1000px) {
+	.split-line {
+		display: none;
+	}
+	.split.full > .split-list {
+		visibility: visible;
+	}
+	.split.open,
+	.split.open.full {
+		grid-template-columns: minmax(0, 1fr);
+		/* a short list takes its own height, the pane the rest */
+		grid-template-rows: fit-content(48%) minmax(52%, 1fr);
+	}
+	.split-side {
+		border-top: 1px solid var(--line2);
+	}
+	.split.open.short {
+		grid-template-rows: minmax(0, 62fr) minmax(0, 38fr);
+	}
+}

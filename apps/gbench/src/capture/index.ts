@@ -1,4 +1,4 @@
-// capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the person's
+// capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the human's
 // project, shows what it will write before it writes, and tells `doctor` what the hooks report.
 import { mkdirSync } from "node:fs";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
@@ -43,7 +43,7 @@ export type { CaptureWriter, ProcessProbe } from "./capture-writers";
 export { writerWords } from "./capture-writers";
 export type { RedactionResult } from "./redaction-self-test";
 
-export interface CaptureRequest {
+interface CaptureRequest {
 	folder: string;
 	address: string;
 	/** `on`, `off`, or nothing for the status. */
@@ -131,7 +131,7 @@ export function realCaptureServices(): CaptureServices {
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 /** The processes listening on the attached local servers' ports, each named by its command. */
-export function portHoldersOf(
+function portHoldersOf(
 	folder: string,
 	home?: string,
 	probe: ProcessProbe = systemProbe,
@@ -163,7 +163,7 @@ export function portHoldersOf(
 	}));
 }
 
-/** Sets the retention the person gave, and says so; a dry run sets nothing. */
+/** Sets the retention the human gave, and says so; a dry run sets nothing. */
 function retentionLines(
 	captureFolder: string,
 	days: number | undefined,
@@ -242,7 +242,7 @@ async function onAnswer(
 			[
 				...told,
 				"",
-				"nothing written: no yes. say yes on a terminal, or pass --yes once the person has agreed",
+				"nothing written: no yes. say yes on a terminal, or pass --yes once the human has agreed",
 			].join("\n"),
 			["gbench capture on --dry-run"],
 		);

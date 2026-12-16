@@ -217,3 +217,45 @@ async function wholeHistory(
 	}
 	return states;
 }
+
+/** A run's states of its thread's history, oldest first; a run that resumed the thread starts with the state it went on from. */
+function statesOfRun(history: ThreadState[], runId: string): ThreadState[] {
+	const own = history
+		.filter((state) => state.metadata?.run_id === runId)
+		.reverse();
+	const [first] = own;
+	const from =
+		first && first.metadata?.source !== "input"
+			? history.find(
+					(state) =>
+						state.checkpoint.checkpoint_id ===
+						first.parent_checkpoint?.checkpoint_id,
+				)
+			: undefined;
+	return from && !own.includes(from) ? [from, ...own] : own;
+}
+
+/**
+ * The root nodes an outside run ran, read from its thread's history where its states name them (`next`), and the
+ * records have none at that step (`recorded`: `<step> <node>`). Only this run's states count (findings#2.3).
+ */
+export function nodesRanInHistory(
+	history: ThreadState[],
+	runId: string,
+	recorded: string[],
+): { node: string; step: number; checkpointId: string; createdAt?: string }[] {
+	const known = new Set(recorded);
+	return statesOfRun(history, runId).flatMap((state) => {
+		const step =
+			(typeof state.metadata?.step === "number" ? state.metadata.step : 0) + 1;
+		// each checkpoint names the nodes that ran next from it; a finished one lists no tasks (Python)
+		return state.next
+			.filter((node) => node !== "__start__" && !known.has(`${step} ${node}`))
+			.map((node) => ({
+				node,
+				step,
+				checkpointId: state.checkpoint.checkpoint_id,
+				...(state.created_at ? { createdAt: state.created_at } : {}),
+			}));
+	});
+}

@@ -43,22 +43,20 @@ const html = renderToStaticMarkup(
 	<CallsTool run={run} rows={[row]} onOpen={() => {}} />,
 );
 
-test("the model cell says `effort <level>` and carries no cache tag; model and in / out are the cells that can hide", () => {
-	expect(html).toContain("claude-sonnet-5-5</b> · effort high");
+test("the model cell names the model and carries no cache tag; model and in / out are the cells that can hide", () => {
+	expect(html).toContain('<span class="calls-model">sonnet-5-5</span>');
 	expect(html).not.toContain('data-testid="cache-outcome"');
-	expect(html).toMatch(/class="calls-call calls-model"/);
 	expect(html).toMatch(/class="r calls-io"/);
-	// node@step is the cell that never hides
-	expect(html).toMatch(/<code class="calls-node"[^>]*>think@3<\/code>/);
+	// the node is the cell that never hides
+	expect(html).toMatch(/<code>think<\/code>/);
 });
 
 test("the stylesheet hides model and in / out, never node@step, as the pane narrows, and sets no sideways scroll", () => {
 	const css = readFileSync(join(import.meta.dir, "calls-tool.css"), "utf8");
 	const hiding = css.match(
-		/@container \(max-width: \d+px\) \{[^@]*?\.calls-model,\s*\.calls-io \{\s*display: none;/,
+		/@container list \(max-width: 700px\) \{\s*\.calls-list \.calls-io \{\s*display: none;/,
 	);
 	expect(hiding).not.toBeNull();
-	expect(css).not.toMatch(/\.calls-node\s*\{[^}]*display:\s*none/);
-	expect(css).toContain("container-type: inline-size");
+	expect(css).not.toMatch(/\.namecell\s*\{[^}]*display:\s*none/);
 	expect(css).not.toMatch(/overflow-x:\s*(auto|scroll)/);
 });

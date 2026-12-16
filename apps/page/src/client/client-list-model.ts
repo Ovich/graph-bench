@@ -2,7 +2,7 @@
 // it, and the one filter over their kinds, mismatches, text and payloads.
 import type { ClientMatch, ClientReading } from "@graph-bench/contracts";
 
-export type ListName = "in" | "out" | "output";
+type ListName = "in" | "out" | "output";
 
 export interface ClientListRow {
 	/** Unique in the page: `in-1`, `out-3`, `output`. */
@@ -13,7 +13,9 @@ export interface ClientListRow {
 	/** Seconds from the run's start to the row's first event, when it was received live. */
 	atSeconds?: number;
 	node: string;
+	/** Counted in its own graph: in a subgraph's namespace, the subgraph's. */
 	step: number | null;
+	namespace?: string;
 	kind: string;
 	summary: string;
 	/** A joined text row: how many events it holds. */
@@ -37,7 +39,7 @@ export const mismatchWordsOf = (row: {
 }): string =>
 	row.looked ? `no write of ${row.looked} in this run` : (row.mismatch ?? "");
 
-export interface ClientLists {
+interface ClientLists {
 	in: ClientListRow[];
 	out: ClientListRow[];
 	output: ClientListRow | null;
@@ -70,6 +72,7 @@ export function listsOf(
 			...(event.atSeconds === undefined ? {} : { atSeconds: event.atSeconds }),
 			node: event.node,
 			step: event.step,
+			namespace: event.namespace,
 			kind: event.kind,
 			summary: event.summary,
 			...(event.fragments === undefined ? {} : { fragments: event.fragments }),
@@ -90,7 +93,7 @@ export function listsOf(
 						node: "—",
 						step: null,
 						kind: "output",
-						summary: `${Object.keys(reading.output).length} output channels`,
+						summary: Object.keys(reading.output).join(", "),
 						payload: reading.output,
 						address: `${base}/output`,
 						match: null,
@@ -99,13 +102,13 @@ export function listsOf(
 }
 
 /** A value on one line, cut. */
-export function oneLineOf(value: unknown): string {
+function oneLineOf(value: unknown): string {
 	const text = typeof value === "string" ? value : JSON.stringify(value);
 	const flat = (text ?? "").replace(/\s+/g, " ");
 	return flat.length > 120 ? `${flat.slice(0, 119)}…` : flat;
 }
 
-export interface ClientFilter {
+interface ClientFilter {
 	kinds: ReadonlySet<string>;
 	mismatchOnly: boolean;
 	query: string;
@@ -145,10 +148,45 @@ export function changeTargetOf(payload: unknown): string {
 		: (Object.keys(payload)[0] ?? "—");
 }
 
-/** How many custom events the rows hold: a joined text row holds its fragments. */
-export const eventCountOf = (out: ClientListRow[]): number =>
-	out.reduce((sum, row) => sum + (row.fragments ?? 1), 0);
-
 /** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
 export const offsetOf = (atSeconds: number | undefined): string =>
 	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;
+
+/** A row of several events says when its first came, not its last: how long after it the next one came is not known. */
+export const isJoined = (row: ClientListRow): boolean =>
+	(row.fragments ?? 1) > 1 || row.repeats !== undefined;
+
+interface Silence {
+	row: ClientListRow;
+	seconds: number;
+}
+
+/**
+ * The longest time with nothing received, when it is known: the times between single events are; after a joined row the
+ * time is at most the distance to its first piece. While any such distance is longer, no longest is stated.
+ */
+export function longestSilenceOf(out: ClientListRow[]): Silence | undefined {
+	const timed = out.filter((row) => row.atSeconds !== undefined);
+	let known: Silence | undefined;
+	let unknown = 0;
+	for (const [index, row] of timed.entries()) {
+		const before = timed[index - 1];
+		if (!before) continue;
+		const seconds = (row.atSeconds ?? 0) - (before.atSeconds ?? 0);
+		if (isJoined(before)) unknown = Math.max(unknown, seconds);
+		else if (seconds > (known?.seconds ?? 0)) known = { row, seconds };
+	}
+	return known && known.seconds >= unknown ? known : undefined;
+}
+
+/** Each row's time since the one before it in the whole list; absent after a joined row, where it is not known. */
+export function sinceBeforeOf(out: ClientListRow[]): Map<string, number> {
+	const since = new Map<string, number>();
+	const timed = out.filter((row) => row.atSeconds !== undefined);
+	for (const [index, row] of timed.entries()) {
+		const before = timed[index - 1];
+		if (before && !isJoined(before))
+			since.set(row.id, (row.atSeconds ?? 0) - (before.atSeconds ?? 0));
+	}
+	return since;
+}

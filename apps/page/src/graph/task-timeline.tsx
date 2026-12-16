@@ -1,201 +1,218 @@
-// The run's timeline (see-graph#D26, graph-bench-state#D13): one lane per task, by namespace, on a seconds axis.
-import type { RunDetail, RunTask } from "@graph-bench/contracts";
+// The run's tasks, a line a node as the drawing names it, on the run's clock: every task of the node a bar, those that
+// overlapped one above the other. A model call that failed is marked on its node's line at its own time, whether or not
+// its task went on. A line opens its node, a bar its task; the playback's moment is one line across them all.
+import type { CallRow, RunDetail, RunTask } from "@graph-bench/contracts";
 import { useState } from "react";
+import { type CallLinks, callNodeOf, taskNodeOf } from "../calls";
+import { countOf } from "../lib/amount-words";
+import { ClockGrid, ClockHead, clockWords } from "../lib/clock";
+import type { GraphOpened } from "../lib/kept";
 import { localTimeOf } from "../lib/local-time";
-import { drawingIdOf, highlightedNodeOf } from "./graph-drawing";
-import { timelineOpeningOf } from "./timeline-opening";
+import { ToolRow } from "../lib/tool-page";
+import { highlightedNodeOf } from "./graph-drawing";
 
-const msOf = (iso: string) => new Date(iso).getTime();
+const msOf = (iso: string) => Date.parse(iso);
+const BAR = 9;
+const LANES_MAX = 6;
 
-/** Seconds between the axis's ticks: the first of these that leaves at most 8 ticks. */
-const TICK_STEPS_S = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
-const MOST_TICKS = 8;
+interface PlacedTask {
+	task: RunTask;
+	fromMs: number;
+	toMs: number;
+	lane: number;
+}
 
-const secondsText = (ms: number) =>
-	`${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
+function placed(tasks: RunTask[], startMs: number, spanMs: number) {
+	const ends: number[] = [];
+	const items = [...tasks]
+		.sort((a, b) => msOf(a.startedAt) - msOf(b.startedAt))
+		.map((task): PlacedTask => {
+			const fromMs = msOf(task.startedAt) - startMs;
+			const toMs = task.endedAt ? msOf(task.endedAt) - startMs : spanMs;
+			let lane = ends.findIndex((end) => end <= fromMs);
+			if (lane < 0) lane = Math.min(ends.length, LANES_MAX - 1);
+			ends[lane] = Math.max(ends[lane] ?? 0, toMs);
+			return { task, fromMs, toMs, lane };
+		});
+	return { items, lanes: Math.max(1, ends.length) };
+}
 
-/** The timeline (graph-bench-state#D13, #D28): collapsed to one line unless the run's view opens it by itself. */
+/** `step 9`, as State counts; inside a subgraph, the run's step that held it. */
+export function stepWordsOf(task: RunTask, links: CallLinks): string {
+	const root = links.rootStepOf.get(task.taskId);
+	return task.namespace
+		? root === undefined
+			? "inside a subgraph"
+			: `inside step ${root}`
+		: `step ${task.step}`;
+}
+
 export function TaskTimeline(props: {
 	run: RunDetail;
-	callMs: number[];
-	/** A task hovered or focused: the graph node it lit, or none when left. */
+	links: CallLinks;
+	failedCalls: CallRow[];
+	/** Subgraphs are drawn closed: their own tasks have no line. */
+	closed: boolean;
+	/** The playback's moment, ms from the run's start; none at its end. */
+	momentMs?: number;
+	opened: GraphOpened;
+	onOpen: (opened: GraphOpened) => void;
+	/** A line hovered or focused: the graph node it lights, or none when left. */
 	onHighlight?: (nodeId: string | null) => void;
 }) {
-	const { tasks } = props.run;
-	const runKey = `${props.run.graphId}/${props.run.name}`;
-	const opening = timelineOpeningOf(tasks, props.callMs);
-	// the person's own toggle holds for the run it was made on
-	const [toggled, setToggled] = useState<{ runKey: string; open: boolean }>();
-	const open = toggled?.runKey === runKey ? toggled.open : opening !== null;
-	const start = Math.min(...tasks.map((task) => msOf(task.startedAt)));
-	const lastSeen = Math.max(
-		...tasks.map((task) => msOf(task.endedAt ?? task.startedAt)),
-		props.run.endedAt ? msOf(props.run.endedAt) : 0,
+	const { run, links, momentMs, opened } = props;
+	const startMs = msOf(run.startedAt);
+	const spanMs = Math.max(
+		1,
+		(run.endedAt ? msOf(run.endedAt) : Date.now()) - startMs,
+		...run.tasks.map((task) => msOf(task.endedAt ?? task.startedAt) - startMs),
 	);
-	const span = Math.max(lastSeen - start, 1);
-	const namespaces = [
-		...new Set(
-			tasks.map((task) =>
-				task.namespace
-					.split("|")
-					.filter(Boolean)
-					.map((segment) => segment.split(":")[0])
-					.join(":"),
-			),
+	const lane = { fromMs: 0, toMs: spanMs };
+	const at = (ms: number) => `${(ms / spanMs) * 100}%`;
+	const nodes = [
+		...Map.groupBy(
+			run.tasks.filter((task) => !props.closed || !task.namespace),
+			taskNodeOf,
 		),
 	];
-	const nodes = [...new Set(tasks.map((task) => task.node))];
 	return (
-		<details
-			className="tl"
+		<section
+			className="tasks"
 			data-testid="task-timeline"
 			data-component="graph-timeline"
-			open={open}
-			onToggle={(event) => {
-				const nowOpen = event.currentTarget.open;
-				if (nowOpen !== open) setToggled({ runKey, open: nowOpen });
-			}}
 		>
-			<summary className="tlh">
-				tasks{" "}
-				<span className="tlh-n">
-					{tasks.length} {tasks.length === 1 ? "task" : "tasks"} over{" "}
-					{secondsText(span)}: {nodes.join(", ")}
-					{opening && ` · opened: ${opening}`}
-				</span>
-			</summary>
-			<SecondsAxis span={span} />
-			{namespaces.map((namespace) => (
-				<div key={namespace || "root"} className="tl-group">
-					{namespace && <div className="tl-ns">{namespace}</div>}
-					{tasks
-						.filter(
-							(task) =>
-								drawingIdOf(task).split(":").slice(0, -1).join(":") ===
-								namespace,
-						)
-						.map((task) => (
-							<TaskRow
-								key={task.taskId}
-								task={task}
-								start={start}
-								span={span}
-								nested={namespace !== ""}
-								runEnded={props.run.endedAt !== undefined}
-								onHighlight={props.onHighlight}
-							/>
-						))}
-				</div>
-			))}
-			<RunCheckpoints run={props.run} />
-		</details>
-	);
-}
-
-/** Seconds from the run's first task, along the lanes. */
-function SecondsAxis(props: { span: number }) {
-	const stepS =
-		TICK_STEPS_S.find((each) => props.span / 1000 / each <= MOST_TICKS) ?? 600;
-	const ticks = Array.from(
-		{ length: Math.floor(props.span / 1000 / stepS) + 1 },
-		(_, index) => index * stepS * 1000,
-	);
-	return (
-		<div className="tl-row tasks-axis" data-testid="timeline-axis">
-			<span className="lab" />
-			<span className="lane">
-				{ticks.map((ms) => (
-					<span
-						key={ms}
-						className="tick"
-						style={{ left: `${(ms / props.span) * 100}%` }}
+			<div className="task-line head">
+				<span>node</span>
+				<ClockHead lane={lane} whole wide />
+			</div>
+			{nodes.map(([id, tasks]) => {
+				const { items, lanes } = placed(tasks, startMs, spanMs);
+				const lit = tasks[0]
+					? props.closed
+						? highlightedNodeOf(tasks[0])
+						: id
+					: null;
+				const path = id.split(":");
+				const failed = props.failedCalls.filter((call) => {
+					const node = callNodeOf(call);
+					return (
+						node === id ||
+						// a closed subgraph's line stands for what ran inside
+						(props.closed && node.startsWith(`${id}:`))
+					);
+				});
+				return (
+					// biome-ignore lint/a11y/noStaticElementInteractions: the highlight follows the pointer and the focus of the line
+					<div
+						key={id}
+						onMouseEnter={() => props.onHighlight?.(lit)}
+						onMouseLeave={() => props.onHighlight?.(null)}
+						onFocus={() => props.onHighlight?.(lit)}
+						onBlur={() => props.onHighlight?.(null)}
 					>
-						{secondsText(ms)}
-					</span>
-				))}
-			</span>
-		</div>
+						<ToolRow
+							className={`task-line${opened.node === id ? " open" : ""}`}
+							testId={`task-row-${id}`}
+							expanded={opened.node === id}
+							onOpen={() =>
+								props.onOpen(opened.node === id ? {} : { node: id })
+							}
+						>
+							<span className="task-name">
+								{path.length > 1 && <i>{path.slice(0, -1).join(" › ")} › </i>}
+								{path.at(-1)}
+								{tasks.length > 1 && <small>×{tasks.length}</small>}
+								{failed.length > 0 && (
+									<small className="failed">
+										{countOf(failed.length, "failed call")}
+									</small>
+								)}
+							</span>
+							<span className="task-box">
+								<span className="task-lane" style={{ height: lanes * BAR + 4 }}>
+									<ClockGrid lane={lane} wide />
+									{items.map(({ task, fromMs, toMs, lane: row }) => (
+										<button
+											type="button"
+											tabIndex={-1}
+											key={task.taskId}
+											className={[
+												task.error
+													? "failed"
+													: task.endedAt || run.endedAt
+														? ""
+														: "running",
+												opened.task === task.taskId ? "on" : "",
+												momentMs !== undefined && fromMs > momentMs
+													? "later"
+													: "",
+											]
+												.filter(Boolean)
+												.join(" ")}
+											style={{
+												left: at(fromMs),
+												width: at(toMs - fromMs),
+												top: row * BAR + 2,
+											}}
+											title={`${path.join(" › ")}, ${stepWordsOf(task, links)}: from ${clockWords(fromMs)}, ${task.endedAt ? `took ${clockWords(toMs - fromMs)}` : "no end recorded"}${task.error ? `; ${task.error}` : ""}`}
+											onClick={() =>
+												props.onOpen({ node: id, task: task.taskId })
+											}
+										/>
+									))}
+									{failed.map((call) => {
+										const sent = call.sentAt ? msOf(call.sentAt) - startMs : 0;
+										return (
+											<em
+												key={call.seq}
+												title={`call ${call.number} failed ${clockWords(sent)} into the run: ${call.error ?? ""}`}
+												style={{ left: at(sent), width: at(call.tookMs ?? 0) }}
+											/>
+										);
+									})}
+								</span>
+								{momentMs !== undefined && (
+									<i className="moment" style={{ left: at(momentMs) }} />
+								)}
+							</span>
+						</ToolRow>
+					</div>
+				);
+			})}
+			<RunCheckpoints run={run} />
+		</section>
 	);
 }
 
-function TaskRow(props: {
-	task: RunTask;
-	start: number;
-	span: number;
-	nested: boolean;
-	runEnded: boolean;
-	onHighlight?: (nodeId: string | null) => void;
-}) {
-	const { task } = props;
-	const startMs = msOf(task.startedAt) - props.start;
-	const left = (startMs / props.span) * 100;
-	const width = task.endedAt
-		? Math.max(
-				((msOf(task.endedAt) - msOf(task.startedAt)) / props.span) * 100,
-				0.6,
-			)
-		: 100 - left;
-	// A task with no end in a run that ended is drawn by the run's end, never as still running (v2-F7).
-	const state = task.error
-		? "failed"
-		: task.endedAt || props.runEnded
-			? "ran"
-			: "open";
-	const took = task.endedAt
-		? `took ${secondsText(msOf(task.endedAt) - msOf(task.startedAt))}`
-		: "no end recorded";
-	return (
-		// A row takes the focus so the keyboard lights its node as the pointer does; it acts on nothing, so it is no button.
-		// biome-ignore lint/a11y/noStaticElementInteractions: hover and focus only light the graph's node.
-		<div
-			className="tl-row task"
-			// biome-ignore lint/a11y/noNoninteractiveTabindex: see above.
-			tabIndex={0}
-			data-testid={`task-row-${task.taskId}`}
-			onMouseEnter={() => props.onHighlight?.(highlightedNodeOf(task))}
-			onMouseLeave={() => props.onHighlight?.(null)}
-			onFocus={() => props.onHighlight?.(highlightedNodeOf(task))}
-			onBlur={() => props.onHighlight?.(null)}
-			title={`${task.node} · step ${task.step} · starts at ${secondsText(startMs)} · ${took}${task.error ? ` · ${task.error}` : ""}`}
-		>
-			<span className="lab" style={{ paddingLeft: props.nested ? 14 : 0 }}>
-				{task.node}
-			</span>
-			<span className="lane">
-				<span
-					className={`bar ${state}`}
-					style={{ left: `${left}%`, width: `${width}%` }}
-				/>
-			</span>
-		</div>
-	);
-}
-
-const clockOf = (iso: string) => localTimeOf(iso);
-
-/** The run's checkpoints as the records hold them, disclosed under Tasks (calls#D36; sprint 2's `--checkpoints` lens). */
+/** The run's checkpoints as the records hold them, disclosed under the tasks (calls#D36). */
 function RunCheckpoints(props: { run: RunDetail }) {
+	const [open, setOpen] = useState(false);
 	const { checkpoints } = props.run;
 	if (checkpoints.length === 0) return null;
 	return (
-		<details className="tl-checkpoints" data-testid="run-checkpoints">
-			<summary>
-				Checkpoints <span className="f">{checkpoints.length}</span>
-			</summary>
+		<details
+			className="tl-checkpoints"
+			data-testid="run-checkpoints"
+			open={open}
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
+			<summary>{countOf(checkpoints.length, "checkpoint")}</summary>
 			<table>
 				<thead>
 					<tr>
 						<th>at</th>
-						<th>ns</th>
-						<th className="r">step</th>
+						<th>in</th>
+						<th className="r" title="a subgraph counts its own steps">
+							step there
+						</th>
 						<th>checkpoint</th>
 					</tr>
 				</thead>
 				<tbody>
 					{checkpoints.map((checkpoint) => (
 						<tr key={`${checkpoint.namespace}|${checkpoint.checkpointId}`}>
-							<td>{clockOf(checkpoint.createdAt)}</td>
-							<td>{checkpoint.namespace || "·"}</td>
+							<td>{localTimeOf(checkpoint.createdAt)}</td>
+							<td>{checkpoint.namespace || "the graph"}</td>
 							<td className="r">{checkpoint.step}</td>
 							<td className="f">{checkpoint.checkpointId.slice(0, 20)}</td>
 						</tr>

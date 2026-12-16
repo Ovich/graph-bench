@@ -192,19 +192,15 @@ export function fillHint(files: WrittenBody["files"]): string | undefined {
 		: undefined;
 }
 
-function takenNames(context: LabContext): string[] {
-	return [
-		...context.records.labs.list().map((lab) => lab.name),
-		...context.records.labs
-			.list()
-			.flatMap((lab) =>
-				context.records.variants.ofLab(lab.name).map((each) => each.name),
-			),
-	];
-}
-
-function nameRefusal(context: LabContext, name: string): string | undefined {
-	return labNameRefusal(name, graphIdsOf(context), takenNames(context));
+export function nameRefusal(
+	context: LabContext,
+	name: string,
+): string | undefined {
+	return labNameRefusal(
+		name,
+		graphIdsOf(context),
+		context.records.variants.takenNames(),
+	);
 }
 
 const graphIdsOf = (context: LabContext): string[] =>
@@ -245,7 +241,7 @@ function madeLab(
 		...(options.error
 			? [
 					`the call failed: ${options.error}`,
-					"no baseline: change its files, then resend (under an agreed experiment)",
+					"no original context: change its files, then resend (under an agreed experiment)",
 				]
 			: []),
 		...(options.note ? [options.note] : []),
@@ -266,7 +262,7 @@ function madeLab(
 			{ lab: name, folder, files: Object.keys(written.files), source },
 		),
 		address: `gbench://${context.records.project.name}/lab:${name}`,
-		// D35 (5): a lab written moves a following page to it
+		// D35 (5): a lab written is an act, its place the lab
 		acted: true,
 	};
 }
@@ -490,14 +486,14 @@ export function openedLab(
 			existing,
 			request.body,
 			file,
-			takenNames(context),
+			context.records.variants.takenNames(),
 		);
 	const refusal = nameRefusal(context, name);
 	if (refusal) {
 		const accepted = acceptedLabNameNear(
 			name,
 			graphIdsOf(context),
-			takenNames(context),
+			context.records.variants.takenNames(),
 		);
 		return refused(context, "lab", refusal, [
 			typeof flags.new === "string"

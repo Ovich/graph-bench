@@ -96,7 +96,7 @@ export interface AttachRefusal {
 }
 
 /** What `detach` took away, and what it could not find. */
-export type DetachOutcome =
+type DetachOutcome =
 	| { kind: "detached"; what: string; graphIds: string[] }
 	| { kind: "unknown-target"; attached: string[] };
 
@@ -396,7 +396,7 @@ export class AttachedServers {
 			attached.push(row);
 			if (!known) newlyAttached.add(graph.graph_id);
 		}
-		// Each attach moves a following page to its first graph by graph_id, the first attach and every later one
+		// Each attach is an act at its first graph by graph_id, the first attach and every later one
 		// (see-graph#D28, #D40 (6), v2-F1): that graph's row is an act; the others only mark new.
 		const byGraphId = [...attached].sort((left, right) =>
 			left.graphId < right.graphId ? -1 : 1,
@@ -504,7 +504,7 @@ export class AttachedServers {
 		await this.recordSchemas(found.connection, [graphId]);
 		if (leftUrl !== undefined && leftUrl !== server.url)
 			this.dropIfEmpty(leftUrl);
-		// D28, D1: a re-point is an attach, its graph an act a following page goes to (v2-F5)
+		// D28, D1: a re-point is an attach, its graph an act (v2-F5)
 		this.records.activity.add({
 			kind: "event",
 			act: true,

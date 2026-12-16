@@ -6,7 +6,7 @@ import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 
 /** A block's identity: the sha256 of its bytes, lowercase hex. */
-export type BlockId = string;
+type BlockId = string;
 
 const REF = "$b";
 const LITERAL = "$o";

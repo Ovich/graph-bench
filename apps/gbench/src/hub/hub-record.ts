@@ -1,9 +1,16 @@
 // The hub's record, `<bench home>/hub.json` (index slice #1242 §4.4): where the index listens, which process, which
 // version. The only file the hub writes besides deleting a dead home.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { folderHash } from "../lib/folder-hash";
 
-export interface HubRecord {
+interface HubRecord {
 	port: number;
 	pid: number;
 	version: string;
@@ -11,7 +18,7 @@ export interface HubRecord {
 }
 
 /** The index's port: 4174, or `GBENCH_PORT` (the hub's alone; the benches keep their own range). */
-export const DEFAULT_HUB_PORT = 4174;
+const DEFAULT_HUB_PORT = 4174;
 
 export function hubPort(
 	env: Record<string, string | undefined> = process.env,
@@ -23,6 +30,10 @@ export function hubPort(
 }
 
 export const hubUrlOf = (port: number) => `http://localhost:${port}/`;
+
+/** A project's page by way of the index: it answers when the project's bench has ended too, starting it first. */
+export const openUrlOf = (hubUrl: string, folder: string): string =>
+	`${hubUrl}open/${folderHash(realpathSync.native(folder))}`;
 
 const recordPath = (benchHome: string) => join(benchHome, "hub.json");
 

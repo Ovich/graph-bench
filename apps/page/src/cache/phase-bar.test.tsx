@@ -22,15 +22,10 @@ const call = {
 	cost: { cost: 0.01 },
 } as unknown as CacheCall;
 
-test("a call's bar carries its own markers, each saying where it sits, and its phases", () => {
+test("a call's bar carries its phases on the run's clock", () => {
 	const clock = clockOf([call]);
 	if (!clock) throw new Error("no clock");
-	const html = renderToStaticMarkup(
-		<PhaseBar call={call} clock={clock} notes={[]} />,
-	);
-	expect(html.match(/data-testid="cache-marker"/g)).toHaveLength(2);
-	expect(html).toContain("cache marker · system");
-	expect(html).toContain("cache marker · message 1");
+	const html = renderToStaticMarkup(<PhaseBar call={call} clock={clock} />);
 	expect(html).toContain('class="an"');
 	expect(html).toContain('data-component="cache-phase-bar"');
 });
@@ -65,4 +60,19 @@ test("the usage pins the markers at the read's and the write's ends; the others 
 	expect(html).toContain('left:60%" title="cache marker · message 2"');
 	expect(html).toContain('left:90%" title="cache marker · message 3"');
 	expect(html).toContain("cache marker · system (≈)");
+});
+
+test("a bar's title says the block that changed, as the CLI does", () => {
+	const html = renderToStaticMarkup(
+		<PromptBar
+			call={{
+				...call,
+				cause: "an earlier block changed",
+				changedBlock: "system[1]",
+			}}
+			widest={2000}
+			notes={[]}
+		/>,
+	);
+	expect(html).toContain("an earlier block changed: system[1]");
 });

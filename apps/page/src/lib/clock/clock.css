@@ -1,0 +1,68 @@
+.runstrip {
+	flex: none;
+	margin: 10px 20px 4px;
+	min-width: 0;
+	user-select: none;
+}
+.runstrip svg {
+	display: block;
+	touch-action: none;
+	cursor: ew-resize;
+}
+.runstrip .grid {
+	stroke: var(--line);
+}
+.runstrip .tick {
+	fill: var(--faint);
+	font: 11px var(--sans);
+}
+.runstrip .inview {
+	fill: var(--sel);
+	stroke: color-mix(in srgb, var(--acc) 55%, transparent);
+}
+.runstrip .item {
+	cursor: pointer;
+}
+.runstrip .item:hover {
+	filter: brightness(0.82);
+}
+[data-theme="dark"] .runstrip .item:hover {
+	filter: brightness(1.3);
+}
+.runstrip .ring {
+	fill: none;
+	stroke: var(--ink);
+	stroke-width: 1.5;
+}
+.clock-axis {
+	position: relative;
+	display: block;
+	height: 16px;
+}
+.clock-axis i {
+	position: absolute;
+	top: 0;
+	font-style: normal;
+	white-space: nowrap;
+	padding-left: 4px;
+	border-left: 1px solid var(--line2);
+	line-height: 16px;
+}
+.clock-axis em {
+	position: absolute;
+	right: 0;
+	top: 0;
+	padding-left: 6px;
+	background: var(--card);
+	font-style: normal;
+	line-height: 16px;
+	color: var(--mute);
+}
+.clock-grid {
+	position: absolute;
+	top: -8px;
+	bottom: -8px;
+	width: 1px;
+	background: var(--line);
+	pointer-events: none;
+}

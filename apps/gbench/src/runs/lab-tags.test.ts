@@ -90,7 +90,7 @@ test("a request into a lab that exists: unchanged, then its next variant with th
 		"v:app-2 from the lab's recorded request  imported app.json",
 	);
 	const variant = context.records.variants.get("app-2");
-	expect(variant?.parent).toBeUndefined();
+	expect(variant?.parent).toBe("app");
 	expect(variant?.why).toBe("imported app.json");
 	expect(readIndex(folder).base).toBe("app-2");
 	expect(readFileSync(join(folder, "tools.json"), "utf8")).toContain("missing");
@@ -113,7 +113,6 @@ test("resend --tag: refused before any send when no lab holds it or over the exp
 		question: "q",
 		mandate: {
 			question: "q",
-			good: "g",
 			read: ["response.content[0].text"],
 			budget: 0.001,
 			involve: { mode: "at-end" },
@@ -129,6 +128,72 @@ test("resend --tag: refused before any send when no lab holds it or over the exp
 	expect(over.text).toContain("on 2 labs (3 tries each)");
 	expect(over.text).toContain("lower --n or agree a larger budget");
 	expect(context.records.tries.ofVariant("a")).toEqual([]);
+});
+
+test("resend --tag: a failed lab's row says why and the others go; a refused key is said on the labs that left", async () => {
+	const context = bench();
+	for (const name of ["a", "b", "c"])
+		await lab(context, name, body(name), "cv");
+	const sent: string[] = [];
+	const refusal = { status: 400, type: "invalid_request_error" };
+	const api = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(received) {
+			sent.push(await received.text());
+			const { status, type } = refusal;
+			return Response.json(
+				{ type: "error", error: { type, message: "refused" } },
+				{ status },
+			);
+		},
+	});
+	const resend = () =>
+		resendVerb(
+			context as never,
+			{
+				args: [],
+				flags: { tag: "cv", n: "2" },
+				send: {
+					apiKey: "stub-not-a-key",
+					baseUrl: `http://127.0.0.1:${api.port}`,
+				},
+			} as never,
+		);
+	try {
+		const failed = await resend();
+		expect(sent).toHaveLength(3);
+		expect(failed.exit).toBe(1);
+		expect(failed.text).toContain(
+			"c  v:c  round 1  2 samples: 1 failed, 1 not sent (sample 1 failed)  400 invalid_request_error: refused",
+		);
+		Object.assign(refusal, { status: 401, type: "authentication_error" });
+		const stopped = await resend();
+		// side by side: one to three were out before the first refusal was heard
+		expect(sent.length).toBeGreaterThanOrEqual(4);
+		expect(stopped.exit).toBe(1);
+		// a failed try uses up no free one: two failed so far, three still go without an experiment
+		const free = await resendVerb(
+			context as never,
+			{
+				args: ["a"],
+				flags: { n: "3" },
+				send: {
+					apiKey: "stub-not-a-key",
+					baseUrl: `http://127.0.0.1:${api.port}`,
+				},
+			} as never,
+		);
+		expect(free.text).toContain("v:a/t:3  failed  401");
+		expect(stopped.text).toContain("401 authentication_error: refused");
+		expect((stopped.data as { labs: unknown[] }).labs).toMatchObject([
+			{ lab: "a", sent: true, error: "401 authentication_error: refused" },
+			{ lab: "b" },
+			{ lab: "c" },
+		]);
+	} finally {
+		api.stop(true);
+	}
 });
 
 test("rates --tag: pass / graded / tries per lab; a bar marks rows under it, not graded and not sent, and exits 1", async () => {
@@ -220,4 +285,21 @@ test("a failed try: its grade refused, an old grade on it not counted, held apar
 		"a  v:a  1 pass / 1 graded / 2 tries, 1 failed (by check)  below bar",
 	);
 	expect(rates.exit).toBe(1);
+	// sent again and answered: the earlier round's failure is still said, no longer against the bar
+	context.records.tries.add({
+		variant: "a",
+		round: 2,
+		n: 3,
+		kind: "try",
+		status: "answered",
+	});
+	const again = await ratesVerb(
+		context as never,
+		request({ tag: "cv", bar: "0.8" }),
+	);
+	expect(again.text).toContain(
+		"a  v:a  1 pass / 1 graded / 3 tries, 1 failed (by check)",
+	);
+	expect(again.text).not.toContain("below bar");
+	expect(again.exit).toBe(0);
 });

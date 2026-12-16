@@ -7,7 +7,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { repairUnreadableFolder, restrictToOwner } from "./owner-only-access";
 
@@ -51,6 +51,43 @@ test.skipIf(!windows)(
 			expect(repairUnreadableFolder(locked)).toBe(true);
 			expect(readdirSync(locked)).toEqual([]);
 			expect(repairUnreadableFolder(locked)).toBe(false);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	},
+);
+
+test.skipIf(!windows)(
+	"Windows: a folder already its owner's is left as it is, what is written in it later is the owner's alone, and one open to others is cut again",
+	() => {
+		const root = scratch();
+		const icacls = (...args: string[]) =>
+			Bun.spawnSync(["icacls", ...args], { windowsHide: true })
+				.stdout.toString()
+				.split(/\r?\n/)
+				.filter((line) => line.includes(":("))
+				.map((line) => line.slice(line.lastIndexOf("\\") + 1).trim());
+		try {
+			const project = join(root, "projects", "abc");
+			mkdirSync(project, { recursive: true });
+			const early = join(project, "early.txt");
+			writeFileSync(early, "before");
+			const user = userInfo().username;
+			expect(restrictToOwner(project, 0o700)).toBe(true);
+			const cut = icacls(project);
+			expect(cut).toEqual([`${user}:(OI)(CI)(F)`]);
+			// the next start: nothing to do, whatever the folder holds
+			expect(restrictToOwner(project, 0o700)).toBe(false);
+			expect(icacls(project)).toEqual(cut);
+			const lab = join(project, "labs", "l1");
+			mkdirSync(lab, { recursive: true });
+			writeFileSync(join(lab, "late.txt"), "after");
+			for (const file of [early, join(lab, "late.txt")])
+				expect(icacls(file)).toEqual([`${user}:(I)(F)`]);
+			// opened to everyone (S-1-1-0) by hand: cut again
+			icacls(project, "/grant", "*S-1-1-0:(OI)(CI)R");
+			expect(icacls(project)).toHaveLength(2);
+			expect(restrictToOwner(project, 0o700)).toBe(true);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type {
@@ -206,7 +206,9 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await page.goto(opened.data.url);
 		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
 		await page.getByTestId("tool-tab-calls").click();
-		await expect(page.getByTestId("run-calls")).toHaveText("3");
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"3 calls",
+		);
 		await expect(page.getByTestId("call-row")).toHaveCount(3);
 
 		await page.getByTestId("run-picker-button").click();
@@ -216,20 +218,26 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 			.filter({ hasText: "r1" })
 			.click();
 
-		// Between the click and r1's answer: the skeleton, none of r2's numbers or rows.
-		await expect(page.getByTestId("summary-strip-skeleton")).toBeVisible();
-		await expect(page.getByTestId("summary-strip")).toHaveCount(0);
+		// Between the click and r1's answer: none of r2's numbers or rows, the header's facts not yet drawn.
+		await expect(page.getByTestId("run-details-button")).toHaveCount(0);
+		await expect(page.getByTestId("run-reading")).toContainText(
+			"reading the run…",
+		);
 		await expect(page.getByTestId("call-row")).toHaveCount(0);
 		await expect(page.getByText("newer_node")).toHaveCount(0);
 		await expect(page.getByTestId("calls-empty")).toHaveCount(0);
 
 		// r1's answer arrives: its own numbers and rows.
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"1 call",
+		);
+		await expect(page.getByTestId("run-details-button")).toContainText("$0.75");
+		await page.getByTestId("run-details-button").click();
 		await expect(page.getByTestId("summary-strip")).toHaveAttribute(
 			"data-run",
 			"r1",
 		);
-		await expect(page.getByTestId("run-calls")).toHaveText("1");
-		await expect(page.getByTestId("run-cost")).toHaveText("$0.750");
+		await page.getByTestId("run-details-button").click();
 		await expect(page.getByTestId("call-row")).toHaveCount(1);
 		await expect(page.getByText("older_node")).toBeVisible();
 
@@ -239,6 +247,58 @@ test("a run switch shows a skeleton, never the previous run's numbers", async ({
 		await expect(page.getByText("no run yet")).toHaveCount(0);
 		await expect(page.getByTestId("run-picker-button")).toContainText("r1");
 	} finally {
+		// a forwarded read still in flight must not fail the test when the bench stops
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+		gbench("--stop");
+	}
+});
+
+// Every read of the run refused at some live seqs: what is shown stays, and is read again when the bench answers.
+test("reads that fail keep the run on screen", async ({ page }) => {
+	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-kept-"));
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: scratch,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: scratch,
+				USERPROFILE: scratch,
+				GBENCH_NO_HUB: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await standInForTheReadApi(page);
+		// the feed ends at each message: the browser asks again, and gets the next seq
+		let seq = 1;
+		await page.route("**/api/live", (route) =>
+			route.fulfill({
+				contentType: "text/event-stream",
+				body: `retry: 200\ndata: {"seq":${seq++}}\n\n`,
+			}),
+		);
+		await page.goto(opened.data.url);
+		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
+		await page.getByTestId("tool-tab-calls").click();
+		await expect(page.getByTestId("call-row")).toHaveCount(3);
+		let refused = 0;
+		await page.route("**/api/runs**", (route) => {
+			refused++;
+			return route.abort();
+		});
+		await expect.poll(() => refused).toBeGreaterThan(6);
+		await expect(page.getByTestId("run-picker-button")).toContainText("r2");
+		await expect(page.getByTestId("run-details-button")).toContainText(
+			"3 calls",
+		);
+		await expect(page.getByTestId("call-row")).toHaveCount(3);
+	} finally {
+		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");
 	}
 });
@@ -296,13 +356,14 @@ test("a reload keeps the place and tool the hash names", async ({ page }) => {
 			"aria-selected",
 			"true",
 		);
-		await expect(page.getByTestId("follow-state")).toHaveText("following");
 		await expect(page.getByTestId("graph-name")).toHaveText(GRAPH);
 		expect(await hashPlace()).toEqual({
 			address: { graphId: GRAPH },
 			tool: "cost",
 		});
 	} finally {
+		// a forwarded read still in flight must not fail the test when the bench stops
+		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");
 	}
 });
@@ -315,7 +376,7 @@ const experimentAct: ActivityRow = {
 	command: "gbench resend a",
 	text: "sent",
 	act: true,
-	experiment: { id: "exp:1", act: "round", withYou: false },
+	experiment: { id: "exp:1", act: "round", needsHuman: false },
 } as ActivityRow;
 
 test("a fresh page lands on the newest act, an experiment, however late Activity answers; its line opens it again", async ({
@@ -347,12 +408,8 @@ test("a fresh page lands on the newest act, an experiment, however late Activity
 		await page.setViewportSize({ width: 820, height: 844 });
 		await page.goto(opened.data.url);
 		const shown = () =>
-			page.evaluate(() =>
-				location.hash
-					? JSON.parse(decodeURIComponent(location.hash.slice(1))).address
-					: undefined,
-			);
-		const there = { lab: "", experiment: "exp:1" };
+			page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
+		const there = "exp:1";
 		await expect.poll(shown).toEqual(there);
 
 		await page.keyboard.press("g");
@@ -362,6 +419,155 @@ test("a fresh page lands on the newest act, an experiment, however late Activity
 		await page.getByTestId("activity-rows").getByRole("button").click();
 		await expect.poll(shown).toEqual(there);
 	} finally {
+		// a forwarded read still in flight must not fail the test when the bench stops
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+		gbench("--stop");
+	}
+});
+
+test("an experiment's address holds no tool; an address typed over another is read as at load, with Back after each", async ({
+	page,
+}) => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-typed-"));
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: home,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: home,
+				USERPROFILE: home,
+				GBENCH_NO_HUB: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	const hashPlace = () =>
+		page.evaluate(() => decodeURIComponent(location.hash.slice(1)));
+	const type = (key: string) =>
+		page.evaluate((typed) => {
+			location.hash = encodeURIComponent(typed);
+		}, key);
+	const experiment = "exp:1";
+	const run = JSON.stringify({
+		address: { graphId: GRAPH, run: "r2" },
+		tool: "calls",
+	});
+	try {
+		// the experiment its act names is in the records: a link to one that is not keeps the page where it is
+		const mandate = join(home, "mandate.json");
+		writeFileSync(
+			mandate,
+			JSON.stringify({
+				good: "a shorter plan",
+				read: ["response.content[0].text"],
+				budget: 0.05,
+				baseline: "w",
+				cases: 1,
+				self_check: false,
+				involve: "on [keep]",
+				peers: [],
+			}),
+		);
+		expect(
+			gbench("experiment", "Which plan is shorter?", "--mandate", mandate)
+				.status,
+		).toBe(0);
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await standInForTheReadApi(page, [experimentAct]);
+		await page.goto(opened.data.url);
+		// an experiment's address names no tool, whichever one was shown before it
+		await expect.poll(hashPlace).toEqual(experiment);
+
+		// a run typed over the experiment: the run, on its tool; Back is the experiment
+		await type(run);
+		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
+		await expect(page.getByTestId("tool-tab-calls")).toHaveAttribute(
+			"aria-selected",
+			"true",
+		);
+		await page.goBack();
+		await expect.poll(hashPlace).toEqual(experiment);
+		await expect(page.getByTestId("address-bar")).not.toContainText(
+			`${GRAPH}/r2`,
+		);
+
+		// the experiment typed over the run, with no tool kept beside it; Back is the run again
+		await type(run);
+		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
+		await type(experiment);
+		await expect(page.getByTestId("address-bar")).not.toContainText(
+			`${GRAPH}/r2`,
+		);
+		await expect.poll(hashPlace).toEqual(experiment);
+		await page.goBack();
+		await expect(page.getByTestId("address-bar")).toContainText(`${GRAPH}/r2`);
+		await expect.poll(hashPlace).toEqual(run);
+	} finally {
+		await page.unrouteAll({ behavior: "ignoreErrors" });
+		gbench("--stop");
+	}
+});
+
+test("a tool's row has nothing to open: no pointer, no hover, a click opens nothing; the arrows pass it", async ({
+	page,
+}) => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-toolrow-"));
+	const gbench = (...args: string[]) =>
+		spawnSync("bun", [entry, ...args], {
+			cwd: home,
+			windowsHide: true,
+			env: {
+				...process.env,
+				HOME: home,
+				USERPROFILE: home,
+				GBENCH_NO_HUB: "1",
+			},
+			encoding: "utf8",
+			timeout: 45_000,
+		});
+	try {
+		const opened = JSON.parse(gbench("--json").stdout) as {
+			data: { url: string };
+		};
+		await standInForTheReadApi(page);
+		const [first, second, third] = rowsOf("r2", 3, "newer_node") as [
+			CallRow,
+			CallRow,
+			CallRow,
+		];
+		const tool: CallRow = {
+			...second,
+			seq: 2,
+			kind: "tool",
+			number: null,
+			address: undefined,
+			model: undefined,
+			name: "word_count",
+		};
+		await page.route(`**/api/runs/${GRAPH}/r2/calls`, (route) =>
+			route.fulfill({ json: [first, tool, { ...third, seq: 3 }] }),
+		);
+		await page.goto(opened.data.url);
+		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
+		await page.getByTestId("tool-tab-calls").click();
+		const toolRow = page.locator('[data-testid="call-row"][data-kind="tool"]');
+		await expect(toolRow).toHaveCount(1);
+		await toolRow.hover();
+		await expect(toolRow).toHaveCSS("cursor", "default");
+		await expect(toolRow).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+		await toolRow.click();
+		await expect(page.getByTestId("call-view")).toHaveCount(0);
+		// the arrows still pass it
+		await page.locator('[data-call="0001"]').focus();
+		await page.keyboard.press("ArrowDown");
+		await expect(toolRow).toBeFocused();
+		await page.keyboard.press("ArrowDown");
+		await expect(page.locator('[data-call="0003"]')).toBeFocused();
+	} finally {
+		await page.unrouteAll({ behavior: "ignoreErrors" });
 		gbench("--stop");
 	}
 });

@@ -3,12 +3,19 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { type RunStatus, shownStatusOf } from "@graph-bench/contracts";
 import { RECORDS_SCHEMA_VERSION } from "./consts";
 
 export type HomeSummary =
 	| {
 			runs: number;
-			lastRun?: { graph: string; run: string; startedAt: string };
+			/** `status` is `interrupted` when the run's thread waits, else the run's own. */
+			lastRun?: {
+				graph: string;
+				run: string;
+				startedAt: string;
+				status: RunStatus;
+			};
 			/** Any run whose status is `running`; the caller ANDs it with a live bench. */
 			graphRunning: boolean;
 			/** A graph an Agent Server serves (by langgraph.json or a URL attached), not an app's captured one. */
@@ -38,8 +45,18 @@ export function summaryAt(homeDir: string): HomeSummary {
 				.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM runs")
 				.get()?.count ?? 0;
 		const last = database
-			.query<{ graph_id: string; name: string; started_at: string }, []>(
-				"SELECT graph_id, name, started_at FROM runs ORDER BY started_at DESC LIMIT 1",
+			.query<
+				{
+					graph_id: string;
+					name: string;
+					started_at: string;
+					status: RunStatus;
+					thread_status: string | null;
+					interrupt: string | null;
+				},
+				[]
+			>(
+				"SELECT graph_id, name, started_at, status, thread_status, interrupt FROM runs ORDER BY started_at DESC LIMIT 1",
 			)
 			.get();
 		const running =
@@ -63,6 +80,11 @@ export function summaryAt(homeDir: string): HomeSummary {
 							graph: last.graph_id,
 							run: last.name,
 							startedAt: last.started_at,
+							status: shownStatusOf({
+								status: last.status,
+								threadStatus: last.thread_status ?? undefined,
+								interrupt: last.interrupt,
+							}),
 						},
 					}
 				: {}),

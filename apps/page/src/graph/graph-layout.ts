@@ -6,7 +6,7 @@ const elk = new ELK();
 const NODE_HEIGHT = 32;
 /** A node that may run gets a second line, its calls and tokens (calls#D36): taller, and wide enough for it. */
 const CARD_HEIGHT = 46;
-const CARD_MIN_WIDTH = 132;
+const CARD_MIN_WIDTH = 108;
 const CHAR_WIDTH = 7.5;
 const NODE_PADDING_X = 28;
 const GROUP_PADDING = "[top=30,left=14,bottom=14,right=14]";
@@ -32,7 +32,27 @@ export interface GraphLayout {
 	height: number;
 }
 
-export async function layoutOf(picture: GraphPicture): Promise<GraphLayout> {
+/** How much larger the drawing must come out sideways to leave the usual top to bottom. */
+const SIDEWAYS_GAIN = 1.1;
+
+/** Top to bottom, unless the room is so wide and low that left to right is drawn clearly larger. */
+export async function layoutOf(
+	picture: GraphPicture,
+	room: { width: number; height: number } | null,
+): Promise<GraphLayout> {
+	const down = await laidOut(picture, "DOWN");
+	if (!room || room.width <= 0 || room.height <= 0) return down;
+	const scaleOf = (layout: GraphLayout) =>
+		Math.min(1, room.width / layout.width, room.height / layout.height);
+	if (scaleOf(down) >= 1) return down;
+	const across = await laidOut(picture, "RIGHT");
+	return scaleOf(across) > scaleOf(down) * SIDEWAYS_GAIN ? across : down;
+}
+
+async function laidOut(
+	picture: GraphPicture,
+	direction: "DOWN" | "RIGHT",
+): Promise<GraphLayout> {
 	const byId = new Map(picture.nodes.map((node) => [node.id, node]));
 	const elkNodeOf = (node: DrawnNode): ElkNode => {
 		const children = picture.nodes
@@ -73,9 +93,10 @@ export async function layoutOf(picture: GraphPicture): Promise<GraphLayout> {
 		id: "root",
 		layoutOptions: {
 			"elk.algorithm": "layered",
-			"elk.direction": "DOWN",
+			"elk.direction": direction,
 			"elk.hierarchyHandling": "INCLUDE_CHILDREN",
-			"elk.layered.spacing.nodeNodeBetweenLayers": "36",
+			"elk.layered.spacing.nodeNodeBetweenLayers":
+				direction === "DOWN" ? "36" : "24",
 			"elk.spacing.nodeNode": "24",
 		},
 		children: topNodes,

@@ -17,7 +17,7 @@ export const zoomIn = (zoom: number): number =>
 export const zoomOut = (zoom: number): number =>
 	clampZoom(Math.ceil(zoom / ZOOM_STEP - 1e-6) * ZOOM_STEP - ZOOM_STEP);
 
-/** The largest 25% step at which the whole graph fits the panel, never above 100% and never under 25%. */
+/** The zoom at which the whole graph just fits the panel, never above 100% and never under 25%. */
 export function fitZoom(
 	content: { width: number; height: number },
 	panel: { width: number; height: number },
@@ -28,7 +28,7 @@ export function fitZoom(
 		panel.width / content.width,
 		panel.height / content.height,
 	);
-	return clampZoom(Math.floor(whole / ZOOM_STEP + 1e-6) * ZOOM_STEP);
+	return clampZoom(Math.floor(whole * 100) / 100);
 }
 
 /** `75%`. */

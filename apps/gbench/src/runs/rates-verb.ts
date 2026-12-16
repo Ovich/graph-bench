@@ -3,6 +3,7 @@
 import { EXIT } from "@graph-bench/contracts";
 import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records, RunRow } from "../records";
@@ -10,9 +11,6 @@ import { RUNS_SCAN_MAX } from "./consts";
 
 const HEADER =
 	"counts only; call grades count per call (a Send fan-out can reach a node several times in one run); runs that crossed a graph reload are not marked yet";
-
-const plural = (count: number, word: string) =>
-	`${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** One version's block: per node and grader, `n pass / m graded / k calls reached (in r runs)`; run grades last. */
 function blockOf(

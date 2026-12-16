@@ -5,18 +5,26 @@ import { Capture, realCaptureServices } from "./capture";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
 import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
+import { openUrlOf } from "./hub/hub-record";
 import { projectsText } from "./hub/projects-text";
 import {
 	Instance,
 	InstanceBusy,
 	InstanceTooNew,
+	LAUNCH_VERB,
+	launchSelf,
+	notEndedWords,
 	SERVE_VERB,
 	type StopOutcome,
 	serveInstance,
 } from "./instance";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { typedCommandLine } from "./lib/command-lines";
-import { readGivenText, UnreadableGivenFile } from "./lib/given-text";
+import {
+	filesNamed,
+	readGivenText,
+	UnreadableGivenFile,
+} from "./lib/given-text";
 import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
 import {
 	type ParsedCommand,
@@ -39,7 +47,12 @@ const STDIN_FLAGS = [
 	"from-request",
 	"patch",
 	"mandate",
+	"setup",
+	"rubric",
 	"why-file",
+	"picks",
+	"replies",
+	"translations",
 ];
 
 type HubOutcome = { url: string } | { unavailable: string } | null;
@@ -101,7 +114,8 @@ async function startOrJoinAnswer(
 	const lines = [
 		...(instance.restarted ? [instance.restarted] : []),
 		...(instance.portMoved ? [instance.portMoved] : []),
-		`page ${instance.url}${instance.started ? "" : " (joined)"}`,
+		// the human's link: by way of the index it answers when this bench has ended since, and starts it again
+		`page ${hub && "url" in hub ? openUrlOf(hub.url, folder) : instance.url}${instance.started ? "" : " (joined)"}`,
 		`instance port ${instance.port}`,
 		...(hub ? [hubLine(hub)] : []),
 		brief.text,
@@ -155,7 +169,7 @@ function stopText(outcome: StopOutcome): string {
 		case "ended":
 			return `stopped pid ${outcome.pid} (not answering)`;
 		case "not-ended":
-			return `could not stop pid ${outcome.pid}: ${outcome.reason}; end that process yourself`;
+			return notEndedWords(outcome);
 	}
 }
 
@@ -211,11 +225,7 @@ function helpAnswer(command: ParsedCommand, address: string): VerbAnswer {
 		text,
 		data: { usage: text },
 		truncated: false,
-		next: [
-			entry.verb && entry.verb !== "doctor"
-				? "gbench --help"
-				: "gbench doctor --url http://localhost:2024",
-		],
+		next: [entry.verb && entry.verb !== "doctor" ? "gbench --help" : "gbench"],
 		exit: EXIT.done,
 	};
 }
@@ -269,16 +279,25 @@ async function instanceAnswer(
 	delete flags.json;
 	delete flags.pretty;
 	try {
-		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--mandate` (experiments#D10)
-		const patch = flags.patch ?? flags.mandate;
+		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--setup` (experiments#D10)
+		const patch =
+			flags.patch ??
+			flags.setup ??
+			flags.mandate ??
+			// `--rubric keep` names no file
+			(flags.rubric === "keep" ? undefined : flags.rubric);
 		delete flags.patch;
+		// the file read here; the flag stays, a switch, so the instance knows a setup came
+		if (flags.setup !== undefined || flags.mandate !== undefined)
+			flags.setup = true;
 		delete flags.mandate;
 		// `--why-file <file|->`: a long reason read here, out of the shell's quoting; a verdict's is its '<what holds>'
 		const whyFile = flags["why-file"];
 		delete flags["why-file"];
 		const why =
 			typeof whyFile === "string" ? await readGivenText(whyFile) : undefined;
-		if (why !== undefined && verb !== "verdict") flags.why = why;
+		const isDecision = verb === "verdict" || verb === "decide";
+		if (why !== undefined && !isDecision) flags.why = why;
 		// run-config#1254: stdin can be read once; two `-` sources in one command are refused
 		const stdinFlags = STDIN_FLAGS.filter((name) => flags[name] === "-");
 		if (stdinFlags.length + (command.args[0] === "-" ? 1 : 0) > 1)
@@ -303,7 +322,7 @@ async function instanceAnswer(
 		const request: VerbRequest = {
 			verb,
 			args:
-				why !== undefined && verb === "verdict"
+				why !== undefined && isDecision
 					? [...command.args.slice(0, 2), why]
 					: command.args,
 			flags,
@@ -328,9 +347,37 @@ async function instanceAnswer(
 			request.configText = await readGivenText(configFile);
 		// from-request#1255: `lab --from-request <path|->` read here, the instance handed its text; the flag stays
 		const fromRequest = flags["from-request"];
-		if (verb === "lab" && typeof fromRequest === "string") {
+		const several =
+			verb === "lab" &&
+			typeof fromRequest === "string" &&
+			(fromRequest === "-"
+				? ["-"]
+				: filesNamed([fromRequest, ...command.args]));
+		if (
+			several &&
+			(several[0] !== fromRequest ||
+				several.length > 1 ||
+				flags.why ||
+				flags.from)
+		)
+			request.files = await Promise.all(
+				several.map(async (path) => ({
+					path: path === "-" ? "stdin" : path,
+					text: await readGivenText(path),
+				})),
+			);
+		else if (verb === "lab" && typeof fromRequest === "string") {
 			request.inputText = await readGivenText(fromRequest);
 			request.inputFile = fromRequest;
+		}
+		// the compare spec: the judges' lines or the replies read here, the flag stays; a folder by its real path
+		if (verb === "compare") {
+			const given =
+				flags.picks ?? flags.replies ?? flags.translations ?? flags.import;
+			if (typeof given === "string")
+				request.inputText = await readGivenText(given);
+			for (const name of ["out", "sources"])
+				if (typeof flags[name] === "string") flags[name] = resolve(flags[name]);
 		}
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
@@ -355,7 +402,7 @@ async function answerOf(typed: string[], folder: string): Promise<VerbAnswer> {
 		]);
 	const { entry, flags } = command;
 	if (flags.help) return helpAnswer(command, address);
-	if (flags.version) return versionAnswer(address);
+	if (flags.version === true) return versionAnswer(address);
 	if (entry.sprint !== undefined)
 		return refusalAnswer(
 			entry.verb,
@@ -425,6 +472,8 @@ if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
+} else if (typed[0] === LAUNCH_VERB) {
+	process.stdout.write(String(launchSelf(typed.slice(1))));
 } else {
 	const answer = await answerOf(typed, process.cwd()).catch(failedAnswer);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)

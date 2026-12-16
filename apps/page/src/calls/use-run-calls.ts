@@ -2,6 +2,7 @@
 import type { CallDetail, CallRow } from "@graph-bench/contracts";
 import { useEffect, useState } from "react";
 import { readJson } from "../lib/read-json";
+import { useReadJson } from "../lib/use-read-json";
 import { OPENED_CALL_RETRY_MS } from "./consts";
 
 /** The opened call as the page has it: the one asked for, read, failed, or still being read; never another call's (V4-2). */
@@ -10,7 +11,7 @@ export type OpenedCall =
 	| { reading: "done"; detail: CallDetail }
 	| { reading: "failed"; problem: string };
 
-export interface RunCalls {
+interface RunCalls {
 	rows: CallRow[];
 	/** The shown run's rows are read; until then `rows` is empty, never another run's (experience-fixes#D13). */
 	rowsRead: boolean;
@@ -19,7 +20,7 @@ export interface RunCalls {
 }
 
 /** A run's read API path; its calls, cost and cache are read beneath it. */
-export const runPathOf = (graphId: string, runName: string) =>
+const runPathOf = (graphId: string, runName: string) =>
 	`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(runName)}`;
 
 const callsPathOf = (graphId: string, runName: string) =>
@@ -32,8 +33,10 @@ export function useRunCalls(
 	callNumber: string | undefined,
 	liveSeq: number,
 ): RunCalls {
-	const [read, setRead] = useState<{ key: string; rows: CallRow[] }>();
-	const rowsKey = graphId && runName ? `${graphId}/${runName}` : undefined;
+	const read = useReadJson<CallRow[]>(
+		graphId && runName ? callsPathOf(graphId, runName) : undefined,
+		liveSeq,
+	);
 	const [opened, setOpened] = useState<
 		{ key: string; call: OpenedCall } | undefined
 	>(undefined);
@@ -42,19 +45,6 @@ export function useRunCalls(
 		graphId && runName && callNumber
 			? `${graphId}/${runName}/${callNumber}`
 			: undefined;
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the list again (see-graph#D25).
-	useEffect(() => {
-		if (!graphId || !runName || !rowsKey) return;
-		let current = true;
-		readJson<CallRow[]>(callsPathOf(graphId, runName)).then((reading) => {
-			if (current && "value" in reading)
-				setRead({ key: rowsKey, rows: reading.value });
-		});
-		return () => {
-			current = false;
-		};
-	}, [graphId, runName, liveSeq]);
 
 	// The opened call, read for its own key: an answer for another key is dropped; a failed read is said and tried again (V4-2).
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq and each retry read the call again.
@@ -66,14 +56,20 @@ export function useRunCalls(
 			`${callsPathOf(graphId, runName)}/${encodeURIComponent(callNumber)}`,
 		).then((reading) => {
 			if (!current) return;
-			setOpened(
-				"value" in reading
-					? { key: openedKey, call: { reading: "done", detail: reading.value } }
+			setOpened((held) => {
+				if ("value" in reading)
+					return {
+						key: openedKey,
+						call: { reading: "done", detail: reading.value },
+					};
+				// read before: it stays, the read tried again
+				return held?.key === openedKey && held.call.reading === "done"
+					? held
 					: {
 							key: openedKey,
 							call: { reading: "failed", problem: reading.problem },
-						},
-			);
+						};
+			});
 			if ("problem" in reading)
 				retryTimer = setTimeout(
 					() => setRetry((count) => count + 1),
@@ -86,8 +82,8 @@ export function useRunCalls(
 		};
 	}, [openedKey, liveSeq, retry]);
 
-	const rowsRead = rowsKey !== undefined && read?.key === rowsKey;
-	const rows = rowsRead && read ? read.rows : [];
+	const rowsRead = read !== undefined && "value" in read;
+	const rows = rowsRead ? read.value : [];
 	if (!openedKey) return { rows, rowsRead };
 	return {
 		rows,

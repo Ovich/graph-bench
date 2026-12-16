@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SummaryStrip } from "../runs";
 import { CallsTool } from "./calls-tool";
 import { captureOffWordsOf } from "./capture-off-words";
-import { stopCountsWordsOf, stopFlagWordsOf } from "./stop-words";
+import { stopFlagWordsOf } from "./stop-words";
+
+const STRIP = { failedCalls: [] as CallRow[], onOpenCall: () => {} };
 
 const STOPS = {
 	research: { end_turn: 2, tool_use: 1 },
@@ -47,24 +49,13 @@ const callsOf = (run: RunDetail, rows: CallRow[], capture?: "off") =>
 		<CallsTool run={run} rows={rows} capture={capture} onOpen={() => {}} />,
 	);
 
-test("the Calls bar counts stop reasons per node as the served run says, abnormal ones flagged", () => {
-	const run = runOf({ stops: STOPS, stopsAbnormal: ["refusal"] });
-	expect(stopCountsWordsOf(run)).toBe(
-		"research 2 end_turn, 1 tool_use · strategy 1 end_turn, ⚠ 1 refusal",
-	);
-	const html = callsOf(run, [modelRow(1)]);
-	expect(html).toContain('data-component="call-stops"');
-	expect(html).toContain("⚠ 1 refusal");
-});
-
-test("a row flags an abnormal stop from the served flag, shows a normal one plainly and a missing one as a dash", () => {
+test("a row flags an abnormal stop from the served flag, leaves a normal one and a missing one unsaid", () => {
 	const html = callsOf(runOf(), [
 		modelRow(1, { stopReason: "refusal", stopAbnormal: true }),
 		modelRow(2, { stopReason: "end_turn", stopAbnormal: false }),
 		modelRow(3, { stopReason: null }),
 	]);
 	expect(html).toContain("⚠ refusal");
-	expect(html).toContain(">end_turn<");
 	expect(html).not.toContain("⚠ end_turn");
 });
 
@@ -84,13 +75,19 @@ test("the run header flags a stop only when a call ended abnormally, naming the 
 		stopFlagWordsOf(runOf({ stops: STOPS, stopsAbnormal: [] })),
 	).toBeUndefined();
 	const flagged = renderToStaticMarkup(
-		<SummaryStrip run={runOf({ stops: STOPS, stopsAbnormal: ["refusal"] })} />,
+		<SummaryStrip
+			{...STRIP}
+			run={runOf({ stops: STOPS, stopsAbnormal: ["refusal"] })}
+		/>,
 	);
 	expect(flagged).toContain("stop");
 	expect(flagged).toContain("⚠ 1 refusal");
 	expect(
 		renderToStaticMarkup(
-			<SummaryStrip run={runOf({ stops: STOPS, stopsAbnormal: [] })} />,
+			<SummaryStrip
+				{...STRIP}
+				run={runOf({ stops: STOPS, stopsAbnormal: [] })}
+			/>,
 		),
 	).not.toContain("run-stop-flag");
 });
@@ -116,12 +113,12 @@ test("the notice shows above the trace and the run header says calls: exact K/M,
 	);
 	expect(html).toContain('data-component="capture-off"');
 	expect(html).toContain("capture off");
-	expect(renderToStaticMarkup(<SummaryStrip run={mixed} />)).toContain(
-		"exact 1/2",
-	);
+	expect(
+		renderToStaticMarkup(<SummaryStrip {...STRIP} run={mixed} />),
+	).toContain("exact 1/2");
 	const allExact = runOf({ captureCounts: { exact: 2, stream: 0, state: 0 } });
 	expect(callsOf(allExact, [modelRow(1)])).not.toContain("capture-off");
-	expect(renderToStaticMarkup(<SummaryStrip run={allExact} />)).not.toContain(
-		"exact 2/2",
-	);
+	expect(
+		renderToStaticMarkup(<SummaryStrip {...STRIP} run={allExact} />),
+	).not.toContain("exact 2/2");
 });

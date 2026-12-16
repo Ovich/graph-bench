@@ -21,7 +21,7 @@ const body = (text: string) => ({
 
 test.skipIf(!process.env.GBENCH_STUB)(
 	process.env.GBENCH_STUB
-		? "resend --tag sends each tagged lab as one batch, one row per lab"
+		? "resend --tag sends each tagged lab as one batch, the complete ones as one line"
 		: "lab tags: skipped, GBENCH_STUB unset",
 	async () => {
 		for (const [name, text] of [
@@ -51,12 +51,9 @@ test.skipIf(!process.env.GBENCH_STUB)(
 		});
 		const sent = await session.gbench("resend", "--tag", "cv", "--n", "2");
 		expect(sent.out).toContain("tag cv: 3 labs, 2 tries each, under exp:1");
-		expect(sent.out).toMatch(
-			/^one {2}v:one {2}round 1 {2}2 tries: 2 answered$/m,
-		);
-		expect(sent.out).toMatch(
-			/^two {2}v:two-2 {2}round 1 {2}2 tries: 2 answered$/m,
-		);
+		expect(sent.out).toMatch(/^complete: 2 labs$/m);
+		const answers = await session.gbench("show", "v:two-2");
+		expect(answers.out.match(/ answered /g)).toHaveLength(2);
 		expect(sent.out).toContain(
 			"empty  not sent: write messages[0].content[0].user.md first",
 		);

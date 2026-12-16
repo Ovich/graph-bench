@@ -14,6 +14,9 @@ export type VerbName =
 	| "lab"
 	| "resend"
 	| "experiment"
+	| "compare"
+	| "decide"
+	| "human"
 	| "verdict"
 	| "purge"
 	| "record"
@@ -32,6 +35,9 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"lab",
 	"resend",
 	"experiment",
+	"compare",
+	"decide",
+	"human",
 	"verdict",
 	"purge",
 	"record",
@@ -58,6 +64,8 @@ export interface VerbRequest {
 	configText?: string;
 	/** grades#1252: the `--input-file` path as typed, for a run's default case. */
 	inputFile?: string;
+	/** `lab --from-request` of several files or a folder, read by the CLI. */
+	files?: { path: string; text: string }[];
 	/** key-per-send#1251: `resend`'s key and base URL from the calling shell, used for that act only. */
 	send?: SendKey;
 	/** The command as the agent typed it, quoted to re-run, a file it named by its absolute path (fixes#D16); absent when it cannot run as printed. */
@@ -73,8 +81,8 @@ export const EXIT = {
 	noProgress: 4,
 	serverUnreachable: 5,
 	interrupted: 6,
-	/** Waiting on the person: the mandate not agreed, a stop due, a keep waiting for the yes, paused (experiments#D19). */
-	waitingOnPerson: 7,
+	/** Waiting on the human: the mandate not agreed, a stop due, a keep waiting for the yes, paused (experiments#D19). */
+	waitingOnHuman: 7,
 } as const;
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
@@ -111,7 +119,13 @@ export interface ProjectEntry {
 	port: number | null;
 	/** `http://localhost:<port>/` when the port is known. */
 	url: string | null;
-	lastRun: { graph: string; run: string; startedAt: string } | null;
+	/** `status` as the run's header says it: `interrupted` when its thread waits; `unknown` when recorded as running and no bench answers. */
+	lastRun: {
+		graph: string;
+		run: string;
+		startedAt: string;
+		status: RunStatus;
+	} | null;
 	runs: number;
 	/** The home directory's size on disk. */
 	bytes: number;
@@ -158,7 +172,7 @@ export interface VerbAnswer {
 	/** The output lines, rendered by the instance; Activity stores the first. */
 	text: string;
 	exit: ExitCode;
-	/** Set by a verb whose answer changed something the page follows (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
+	/** Set by a verb whose answer changed something, an act on the page (a lab written, a send made), whatever its tries answered; never on a refusal or a dry run (see-graph#D28, call-labs D35 (5)). */
 	acted?: true;
 }
 
@@ -249,6 +263,8 @@ export interface RunListing {
 	calls: number;
 	/** run-node#1247: the node a `run --node` started at. */
 	startedAtNode?: string;
+	/** Its own question, recorded only when the run ended on one. */
+	interrupt?: RunInterrupt;
 }
 
 export interface LanggraphConfigState {
@@ -306,9 +322,6 @@ export interface GraphState {
 	runCount?: number;
 }
 
-/** `GET /api/graphs/:graphId/structure`: `/assistants/{id}/graph?xray=1` as the server sends it, never stored (see-graph#D6). */
-export type GraphStructure = unknown;
-
 export type RunStatus =
 	| "pending"
 	| "running"
@@ -320,6 +333,18 @@ export type RunStatus =
 	| "unknown"
 	/** Its recording stopped while it ran (recording#D4): what came after is not kept; the run itself went on. */
 	| "cut";
+
+/** How a run stands, as both sides say it: `cut`; `interrupted` while its thread waits on this run's own question; else its status. */
+export function shownStatusOf(run: {
+	status: RunStatus;
+	threadStatus?: string;
+	interrupt?: unknown;
+}): RunStatus {
+	if (run.status === "cut") return "cut";
+	return run.threadStatus === "interrupted" && run.interrupt
+		? "interrupted"
+		: run.status;
+}
 
 export interface RunSummary {
 	/** run-node#1247: the node a `run --node` started at. */
@@ -342,6 +367,8 @@ export interface RunSummary {
 	calls: number;
 	/** The run's tool calls (calls#D23). */
 	tools: number;
+	/** Its own question, recorded only when the run ended on one. */
+	interrupt?: RunInterrupt;
 	/** Where its calls come from (calls#D18, T14): the bench's stream, the thread's state, or no state kept by the server. */
 	callsFrom: CallsFrom;
 	/**
@@ -420,7 +447,6 @@ export function resumeLineOf(
 export interface RunDetail extends RunSummary {
 	tasks: RunTask[];
 	checkpoints: RunCheckpoint[];
-	interrupt?: RunInterrupt;
 	error?: string;
 	values?: unknown;
 	worktree: string;
@@ -431,7 +457,7 @@ export interface ActivityRow {
 	seq: number;
 	at: string;
 	kind: "verb" | "event";
-	/** Whether the row is an act the page follows (see-graph#D28). */
+	/** Whether the row is an act: where the agent is, which the page says and never follows (see-graph#D28). */
 	act: boolean;
 	graphId?: string;
 	run?: string;
@@ -443,6 +469,8 @@ export interface ActivityRow {
 	command?: string;
 	/** The experiment an experiment's act names (experiments#D21). */
 	experiment?: ExperimentAct;
+	/** On a lab's act that names no experiment, the one open now, `exp:<n>`: the lab was made for it, and its line leads there. */
+	openExperiment?: string;
 	/** An event the verb row that follows already says (an attach's per-graph rows): Activity reads them as that verb's one line (experience-fixes#D16, v2-F2). */
 	saidByVerb?: true;
 	text: string;
@@ -510,6 +538,10 @@ export interface CallRow {
 	cost?: number | null;
 	/** Why `cost` is null (cost-cache#D32: the "—" cell's tooltip). */
 	costWhy?: CostWhy;
+	/** The cost in its four parts, in dollars; absent when not priced. */
+	dollars?: DollarsByKind;
+	/** The task's id, when the capture hook saw the call. */
+	taskId?: string;
 	/** A model call's cache outcome (cost-cache#D15), null for a tool or a custom row. */
 	outcome?: Outcome | null;
 	/** A tool's output or a custom event's data, cut, for the row; a folded custom row's joined text or `kind × N`. */
@@ -622,7 +654,7 @@ export interface CallParameters {
 }
 
 /** The timing stored whole, ms from the run's start (calls#D16). */
-export interface CallTiming {
+interface CallTiming {
 	sentMs?: number;
 	firstContentMs?: number;
 	firstThinkingMs?: number;
@@ -743,6 +775,15 @@ export interface CallCost {
 	geo: 1 | 1.1;
 	/** A write priced as 5 min writes because its split was not reported. */
 	splitNotReported: boolean;
+	dollars?: DollarsByKind;
+}
+
+/** A cost in its parts, in dollars; they sum to it. Absent when not priced. */
+export interface DollarsByKind {
+	read: number;
+	written: number;
+	plain: number;
+	output: number;
 }
 
 /** One node's line of `RunCost.perNode`. */
@@ -756,6 +797,7 @@ export interface NodeCost {
 	why?: CostWhy;
 	/** Its share of the run's cost, 0 to 1 (D34). */
 	share: number;
+	dollars?: DollarsByKind;
 	read: number;
 	written: number;
 	plain: number;
@@ -775,6 +817,7 @@ export interface RunCost {
 	readShare: number | null;
 	/** An outside run, its usage read from its thread's state. */
 	fromState: boolean;
+	dollars?: DollarsByKind;
 	/** Costliest first. */
 	perNode: NodeCost[];
 }
@@ -788,15 +831,6 @@ export type Outcome =
 	| "failed"
 	| "no usage";
 
-export const OUTCOMES: readonly Outcome[] = [
-	"read",
-	"written",
-	"plain",
-	"double write",
-	"failed",
-	"no usage",
-];
-
 /** Why a call read, wrote or did not (cost-cache §3 cache, #D15), verbatim. */
 export type Cause =
 	| "first write of this prefix"
@@ -808,19 +842,8 @@ export type Cause =
 	| "below the model's minimum"
 	| "unexplained";
 
-export const CAUSES: readonly Cause[] = [
-	"first write of this prefix",
-	"an earlier block changed",
-	"the prefix expired",
-	"a parallel call wrote the same prefix",
-	"no marker",
-	"markers set below LangChain: not visible",
-	"below the model's minimum",
-	"unexplained",
-];
-
 /** One block of a call's request, in API order, for its cache bar; no text (cost-cache#D20). */
-export interface CacheBlock {
+interface CacheBlock {
 	/** As `Block.address`: `system[0]`, `messages[2].content[0]`. */
 	address: string;
 	role: Block["role"];
@@ -830,7 +853,7 @@ export interface CacheBlock {
 }
 
 /** A `cache_control` part found in the call's request (cost-cache#D14, #D17). */
-export interface Marker {
+interface Marker {
 	/** The index in `CacheCall.blocks` of the block the prefix ends with. */
 	block: number;
 	ttl: "5m" | "1h";
@@ -852,14 +875,14 @@ export interface Timing {
 export interface DoubleWrite {
 	/** The group's calls, first sent first (`0002`); the first kept `written`. */
 	calls: string[];
-	/** The tokens each wrote, the first's write. */
+	/** The part they wrote in common. */
 	prefixTokens: number;
+	/** The part is split by characters, not counted. */
+	approximate?: true;
 	/** The sum of the later calls' writes. */
 	writtenTwice: number;
 	/** Their writes' cost, null when not priced. */
 	cost: number | null;
-	/** "gate the second call until the first has begun". */
-	fix: string;
 }
 
 /** A cache rule a call's visible markers break (cost-cache#D17). */
@@ -884,6 +907,8 @@ export interface CacheCall {
 	state: CallState;
 	outcome: Outcome;
 	cause: Cause | null;
+	/** With "an earlier block changed": the first block that differs from the node's previous call, `messages[0].content[0]`. */
+	changedBlock?: string;
 	/** A failed call's failure, the provider's words (cost-cache#D15, §6); absent otherwise. */
 	error?: string;
 	/** As reported; `input` null with no usage. */
@@ -899,6 +924,14 @@ export interface CacheCall {
 	timing: Timing | null;
 	cost: CallCost;
 	split: Usage["split"];
+}
+
+/** A call's cause as the CLI and the page both say it: `an earlier block changed: system[1]`; null with none. */
+export function causeWordsOf(
+	call: Pick<CacheCall, "cause" | "changedBlock">,
+): string | null {
+	if (!call.cause) return null;
+	return call.changedBlock ? `${call.cause}: ${call.changedBlock}` : call.cause;
 }
 
 /** `GET /api/runs/:graphId/:run/cache?node=` (cost-cache#D19, #D20): its sums over the calls shown. */
@@ -981,18 +1014,24 @@ export interface CallLab {
 }
 
 /** What a lab was opened from (call-labs#D14, #D24): a call, a variant, or nothing (`--new`). */
-export type LabSource =
+export type LabSource = (
 	| { from: "call"; address: string; graphId: string; node: string; n: number }
 	| { from: "variant"; variant: string }
 	| { from: "new" }
 	// from-request#1255: a Messages body captured elsewhere, its file's basename
-	| { from: "request"; file: string };
+	| { from: "request"; file: string }
+) & {
+	/** `--case`: the case it is, when each version has labs of its own; else its own name. */
+	case?: string;
+};
 
 /** One file's change against the variant's parent (call-labs#D14). */
 export interface LabFileChange {
 	/** The file's name in the lab's folder, `messages[0].content[0].user.md`. */
 	file: string;
 	change: LabChangeKind;
+	/** Equal for the same edit of the same text; absent before this version. */
+	edit?: string;
 }
 
 /** One row of `GET /api/labs`, newest first. */
@@ -1017,7 +1056,7 @@ export interface LabSummary {
 }
 
 /** A lab's variant: one snapshot of its files (call-labs#D14). */
-export interface LabVariant {
+interface LabVariant {
 	name: string;
 	/** `v:<name>`. */
 	address: string;
@@ -1027,6 +1066,13 @@ export interface LabVariant {
 	changes: LabFileChange[];
 	match?: MatchVerdict;
 	created: string;
+}
+
+/** One check's mark on one try, as the experiment it was sent under counts it; every mark when it was sent under none. */
+export interface TryGrade {
+	check?: string;
+	by: string;
+	pass: boolean;
 }
 
 /** One try of a round (call-labs#D17, #D21). */
@@ -1050,6 +1096,11 @@ export interface LabTry {
 	/** Dollars, null when not priced. */
 	cost: number | null;
 	error?: string;
+	grades?: TryGrade[];
+	/** Its number within its version, the one a pair calls it by; absent for an ask and outside an experiment. */
+	call?: number;
+	/** The comparisons that read its reply, `compare:<n>`, oldest first. */
+	readBy?: number[];
 }
 
 /** One round: one `resend` of one variant, or one `--ask` (call-labs#D7). */
@@ -1145,23 +1196,13 @@ export type InvolveTrigger =
 	| { trigger: "against-good" }
 	| { trigger: "budget"; share: number };
 
-/** When the person is brought in (experiments#D4, #D15), a closed union of the mandate's modes. */
+/** When the human is brought in (experiments#D4, #D15), a closed union of the mandate's modes. */
 export type InvolveMode =
 	| { mode: "together" }
 	| { mode: "at-end" }
 	| { mode: "every rounds"; rounds: number }
 	| { mode: "every dollars"; dollars: number }
 	| { mode: "on"; triggers: InvolveTrigger[] };
-
-/** The mandate's default involvement (experiments#D2). */
-export const DEFAULT_INVOLVE: InvolveMode = {
-	mode: "on",
-	triggers: [
-		{ trigger: "keep" },
-		{ trigger: "out-of-mandate" },
-		{ trigger: "against-good" },
-	],
-};
 
 function involveTriggerWordsOf(trigger: InvolveTrigger): string {
 	switch (trigger.trigger) {
@@ -1190,44 +1231,67 @@ export function involveWordsOf(involve: InvolveMode): string {
 }
 
 /** A peer the mandate names (experiments#D6, #D10). */
-export interface MandatePeer {
+interface MandatePeer {
 	name: string;
 	/** What it looks for, the file's `looks_for`. */
 	looksFor: string;
 }
 
-/** One named check of what good means, pass or fail on one reply (ideas-and-judge#1265). */
+/** One thing asked of one reply: a criterion a judge grades from 1 to 10 (the compare spec §2), or a script's check, pass or fail. */
 export interface MandateCheck {
 	name: string;
-	/** The file's `passes_when`. */
+	/** The file's `asks`, or `passes_when`. */
 	passesWhen: string;
 	by: "judge" | "script";
 }
 
-/** The six-field mandate (experiments#D2, #D10), parsed. */
+/** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */
+export type SetupPart = "baseline" | "cases" | "rubric" | "budget" | "involve";
+
+/** The mandate (experiments#D2, #D10), parsed; in a draft, the parts set so far. */
 export interface Mandate {
 	question: string;
-	/** What good means; with a rubric, its checks on one line. */
-	good: string;
-	/** The rubric, 2 to 5 checks; absent when `good` is a plain sentence. */
-	checks?: MandateCheck[];
 	/** The reply's paths read first, `response.content[0].text`. */
 	read: string[];
-	/** Dollars, across the question's experiments (experiments#D3, #D14). */
+	/** Dollars, across the question's experiments (experiments#D3, #D14); 0 while a draft has none. */
 	budget: number;
 	involve: InvolveMode;
 	peers: MandatePeer[];
+	/** What versions are compared with: a lab, `tag:<tag>` or `v:<variant>`, named explicitly. */
+	baseline?: string;
+	cases?: { count: number; held: number; source?: string };
+	/** Each part set, with its one-line why; absent on an experiment from before drafts, whose parts were all agreed. */
+	parts?: Partial<Record<SetupPart, string>>;
+	/** The self-check before any version; false only when the person waived it. */
+	selfCheck?: false;
+	/** The part the agent set last: the start page's step it shows the agent at. */
+	touched?: SetupPart;
+}
+
+/** A rubric as it was agreed or proposed, whole. */
+export interface MandateRubric {
+	/** What good means; with criteria, their questions on one line. */
+	good: string;
+	/** Its criteria; absent when `good` is a plain sentence. */
+	checks?: MandateCheck[];
+	/** The project's own instructions to the judge, whole, and their name, `coach@3f2a`. */
+	judge?: { name: string; text: string };
+	at: string;
+	/** The human's: they asked for it, or said yes. */
+	humanWords?: string;
+	/** The agent's, when it proposed it. */
+	why?: string;
 }
 
 /** An experiment's stored state (experiments#D13). */
-export type ExperimentStoredState = "proposed" | "agreed" | "ended";
+export type ExperimentStoredState = "draft" | "agreed" | "ended";
 
-/** An experiment's state as shown (experiments#D35 (4)); the page words "paused" and "with you" as "paused by you" and "waiting for you". */
+/** An experiment's state as shown (experiments#D35 (4)); the page words "paused" and "waiting for the human" as "paused by you" and "waiting for you". */
 export type ExperimentState =
-	| "proposed"
+	| "draft"
 	| "running"
 	| "paused"
-	| "with you"
+	| "waiting for the human"
 	| "budget reached"
 	| "ended";
 
@@ -1240,6 +1304,10 @@ export type ExperimentEventKind =
 	| "continued"
 	| "stop"
 	| "flag"
+	/** `--against`: what the next versions are compared with; its text a version's key. */
+	| "against"
+	/** The rubric changed; its text the human's words. */
+	| "rubric"
 	| "ended";
 
 /** Who wrote an event or a verdict: the agent, the page (Pause, Continue) or a peer by its name. */
@@ -1255,10 +1323,10 @@ export interface ExperimentEvent {
 	at: string;
 }
 
-/** A verdict's kind (experiments#D16); `ask`, the main agent's only: it cannot go on without the person. */
+/** A verdict's kind (experiments#D16); `ask`, the main agent's only: it cannot go on without the human. */
 export type VerdictKind = "keep" | "drop" | "next" | "ask";
 
-/** Filed without the person's words: a keep and an `ask` wait for them, every verdict under `together`; the rest holds at once (experiments#D16). */
+/** Filed without the human's words: a keep and an `ask` wait for them, every verdict under `together`; the rest holds at once (experiments#D16). */
 export type VerdictState = "held" | "waiting";
 
 export interface ExperimentVerdict {
@@ -1269,21 +1337,21 @@ export interface ExperimentVerdict {
 	what: string;
 	/** The next move it proposes (`--then`). */
 	nextMove?: string;
-	/** What the agent had proposed, when the person decided otherwise. */
+	/** What the agent had proposed, when the human decided otherwise. */
 	proposed?: VerdictKind;
 	by: "agent" | { peer: string };
-	/** The person's words given with `--agreed`. */
+	/** The human's words given with `--agreed`. */
 	agreedWords?: string;
 	state: VerdictState;
 	at: string;
 }
 
-/** The person's words as the agent recorded them (experiments#D20), shown as a quote with its time. */
-export interface PersonWords {
+/** The human's words as the agent recorded them (experiments#D20), shown as a quote with its time. */
+export interface HumanWords {
 	/** What they answered: the mandate's agreement, a question, a verdict's yes. */
 	on: "agreement" | "answer" | "verdict";
 	words: string;
-	/** The agent's question, for an answer; absent when the person spoke unasked. */
+	/** The agent's question, for an answer; absent when the human spoke unasked. */
 	asked?: string;
 	/** The variant a verdict's yes is on, or of the round an answer followed. */
 	variant?: string;
@@ -1293,7 +1361,7 @@ export interface PersonWords {
 }
 
 /** The page's pause flag (experiments#D5, #D23). */
-export interface ExperimentPause {
+interface ExperimentPause {
 	paused: boolean;
 	/** When it was last set or lifted. */
 	at?: string;
@@ -1302,11 +1370,11 @@ export interface ExperimentPause {
 /** A round's dot on the timeline (experiments#D16). */
 export type RoundDotKind = "kept" | "dropped" | "open" | "baseline";
 
-/** A round's decision: its latest held agent verdict (experiments#D16); "agent and person" when it carries the person's words. */
-export interface RoundDecision {
+/** A round's decision: its latest held agent verdict (experiments#D16); "agent and human" when it carries the human's words. */
+interface RoundDecision {
 	kind: VerdictKind;
 	what: string;
-	by: "agent" | "agent and person";
+	by: "agent" | "agent and human";
 }
 
 /** One grader's count on a round, per check (ideas-and-judge#1265). */
@@ -1316,18 +1384,18 @@ export interface RoundGrades {
 	check?: string;
 	pass: number;
 	graded: number;
-	/** Filed blind, by a peer of the mandate, or by the script a check names. */
-	independent?: true;
 	/** How many replaced the same grader's earlier one. */
 	regraded?: number;
 }
 
 /** One round of an experiment (experiments#D15, #D24). */
-export interface ExperimentRound {
+export interface ExperimentRound extends RoundFigures {
 	lab: string;
 	variant: string;
 	/** The variant's `why`; absent for none, and for a re-import's own. */
 	why?: string;
+	/** What its variant changed, as one key (`editOf`). */
+	edit?: string;
 	/** A lab's recorded call, sent unchanged. */
 	baseline?: true;
 	/** The variant's own match verdict ("differs by N tokens"). */
@@ -1356,6 +1424,8 @@ export interface ExperimentRound {
 /** The rounds that ran on one call, under one header `<graph> · <run> · <node> <call> ↗` (experiments#D24, #D35 (7)); a lab opened `--new` has no call. */
 export interface ExperimentCallRounds {
 	lab: string;
+	/** The case it is in a comparison, as its pairs say it; absent where that is the lab itself. */
+	case?: string;
 	/** The call's address the lab was opened from. */
 	call?: string;
 	graphId?: string;
@@ -1374,12 +1444,18 @@ export interface ExperimentSummary {
 	state: ExperimentState;
 	/** The question's spend across its experiments, summed when read (experiments#D14). */
 	spent: number;
+	/** This experiment's own part of it, when others on the question spent too. */
+	spentHere?: number;
 	budget: number;
 	opened: string;
 	agreedAt?: string;
 	ended?: string;
 	roundCount: number;
 	keptCount: number;
+	/** What needs the human now: a question first, then a judging of theirs not finished, then a decision, a kept version that new answers found worse among the decisions; whether sends stop for it (`state` "waiting for the human") or go on. */
+	waitsForHuman?: "question" | "judging" | "decision" | "yes";
+	/** The labs its rounds were sent on: where the page finds the experiment a `v:<variant>` was sent in. */
+	labs: string[];
 }
 
 /** exp-spend: the question's whole-graph runs, started by the bench while one of its experiments was open (`--no-exp` left out). Reported, not held to the budget. */
@@ -1404,16 +1480,27 @@ export interface ExperimentDetail extends ExperimentSummary {
 	/** The peer it was read `--by`, what it may not see left out. */
 	reader?: string;
 	mandate: Mandate;
+	/** Every rubric, the one in force last (in a draft, the one to agree); one the agent proposes since. */
+	rubrics: MandateRubric[];
+	rubricProposed?: MandateRubric;
+	/** The cases its versions were tried on, of every case it has: the same count as `show '@exp'`. */
+	cases: { tried: number; of: number };
+	/** Its start: the parts, the steps to running. */
+	setup: ExperimentSetup;
 	pause: ExperimentPause;
 	/** Rounds grouped by the call they ran on, oldest first. */
 	calls: ExperimentCallRounds[];
 	verdicts: ExperimentVerdict[];
 	events: ExperimentEvent[];
-	personWords: PersonWords[];
+	humanWords: HumanWords[];
+	/** What the agent read of its variants' replies, oldest first. */
+	reads: LabRead[];
+	/** Differs whenever `GET /api/experiments/:id/comparisons` would, an answered try aside; no time. Absent while nothing was sent. */
+	comparisonsAt?: string;
 }
 
-/** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so a following page stays on the experiment. */
-export type ExperimentActKind =
+/** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so its line leads to the experiment. */
+type ExperimentActKind =
 	| "experiment"
 	| "round"
 	| "verdict"
@@ -1421,12 +1508,12 @@ export type ExperimentActKind =
 	| "pause"
 	| "continue";
 
-/** An Activity row's experiment (experiments#D21): `withYou` marks the Experiments entry. */
+/** An Activity row's experiment (experiments#D21): `needsHuman` marks the Experiments entry. */
 export interface ExperimentAct {
 	/** `exp:<n>`. */
 	id: string;
 	act: ExperimentActKind;
-	withYou: boolean;
+	needsHuman: boolean;
 }
 
 // ── State answers (graph-bench-state#D7, #D19) ───────────────────────────
@@ -1446,7 +1533,7 @@ export type StateAnswerKind =
 	| "value";
 
 /** What a bounded answer left out (graph-bench-state#D5, #D20). */
-export interface StateTruncation {
+interface StateTruncation {
 	path: string;
 	total: number;
 	shown: number;
@@ -1531,7 +1618,7 @@ export interface ChannelChange {
 }
 
 /** `state-steps` / `state-step`: one checkpoint's step (US1, US4). */
-export interface StateStepItem {
+interface StateStepItem {
 	address: string;
 	step: number;
 	namespace: string;
@@ -1562,7 +1649,7 @@ export interface PathChangeItem {
 }
 
 /** `found`: where a text first appeared (US3). */
-export interface FoundItem {
+interface FoundItem {
 	address: string;
 	step: number;
 	path: string;
@@ -1590,7 +1677,7 @@ export interface ChannelSchemaItem {
 }
 
 /** A ranked change without its values, for a thread's runs. */
-export type SlimRankedChange = Pick<
+type SlimRankedChange = Pick<
 	RankedChange,
 	"channel" | "tier" | "size" | "summary"
 > & { shapeKind: DiffShape["shape"] };
@@ -1628,13 +1715,13 @@ export interface ContextDiffItem {
 }
 
 /** `value`: one value at an address. */
-export interface ValueItem {
+interface ValueItem {
 	address: string;
 	path: string;
 	value: unknown;
 }
 
-export type StateItemOf<K extends StateAnswerKind> = K extends
+type StateItemOf<K extends StateAnswerKind> = K extends
 	| "state-steps"
 	| "state-step"
 	? StateStepItem
@@ -1667,7 +1754,7 @@ export interface StateViewChange extends ChannelChange {
 }
 
 /** One finished task at a step: its node and the channels its result wrote (graph-bench-state#D2). */
-export interface StateViewTask {
+interface StateViewTask {
 	taskId: string;
 	node: string;
 	wrote: string[];
@@ -1677,6 +1764,8 @@ export interface StateViewTask {
 export interface StateViewStep {
 	address: string;
 	step: number;
+	/** The run's own step this one ran in; its own number at the root. */
+	rootStep: number;
 	/** "" the root; a subgraph's namespace otherwise */
 	namespace: string;
 	source: string | null;
@@ -1879,5 +1968,12 @@ export interface ClientReading {
 	/** The run's final values on the output schema's channels (all of them when the schema is unknown). */
 	output: Record<string, unknown> | null;
 }
+
+export * from "./amounts";
+export * from "./client-events";
+export * from "./comparisons";
+
+import type { ExperimentSetup } from "./comparisons";
+import type { RoundFigures } from "./ideas";
 
 export * from "./ideas";

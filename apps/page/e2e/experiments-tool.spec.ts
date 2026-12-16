@@ -3,17 +3,18 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { needsExampleGraph } from "./example-graph";
 
-// An experiment on research_js (experiments US4, US5, D24, D25, D27): agreed, two rounds with verdicts, read on the
-// Experiments screen; the person's Pause stops the agent's next send (exit 7) until Continue.
+// An experiment on research_js (experiments US4, US5, D24, D25, D27): agreed, two versions decided on, read on the
+// Experiments screen; the human's Pause stops the agent's next send (exit 7) until Continue.
 // Needs research_js served against the examples' stand-in (GBENCH_EXAMPLE_JS) and the bench's own client pointed at a
 // loopback stand-in (GBENCH_STUB, the stand-in's URL; the key is the placeholder): no real model call.
 const url = process.env.GBENCH_EXAMPLE_JS;
 const stub = process.env.GBENCH_STUB;
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
-const WAITING_ON_THE_PERSON = 7;
+const WAITING_ON_THE_HUMAN = 7;
 
-test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause stops the next send until Continue", async ({
+test("research_js: an agreed experiment's versions, decisions and peers read; Pause stops the next send until Continue", async ({
 	page,
 }) => {
 	test.skip(
@@ -22,6 +23,7 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 	);
 	expect(new URL(stub as string).hostname).toBe("127.0.0.1");
 	test.setTimeout(120_000);
+	await needsExampleGraph(url, "research_js");
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
 	const environment = {
 		...process.env,
@@ -83,6 +85,9 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 				good: "every fact kept, the report shorter",
 				read: ["response.content[0].text"],
 				budget: 0.05,
+				baseline: "w",
+				cases: 1,
+				self_check: false,
 				involve: "on [keep]",
 				peers: [{ name: "editor", looks_for: "a terse editor" }],
 			}),
@@ -109,23 +114,23 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 			"1",
 		);
 		expect(shorter.exit, shorter.said).toBe(0);
-		// A keep holds only with the person's yes (D16).
-		const waits = gbench("verdict", "v:warm-2", "keep", "keeps every fact");
-		expect(waits.exit, waits.said).toBe(WAITING_ON_THE_PERSON);
+		// nobody but its author has judged it: no keep, until the human decides it themselves
+		const unjudged = gbench("decide", "v1", "keep", "keeps every fact");
+		expect(unjudged.exit, unjudged.said).toBe(2);
 		const held = gbench(
-			"verdict",
-			"v:warm-2",
+			"decide",
+			"v1",
 			"keep",
 			"keeps every fact",
+			"--on",
+			"human",
 			"--agreed",
 			"yes, keep it",
 		);
 		expect(held.exit, held.said).toBe(0);
-		const dropped = gbench("verdict", "v:warm", "drop", "too long");
-		expect(dropped.exit, dropped.said).toBe(0);
 		const peer = gbench(
-			"verdict",
-			"v:warm-2",
+			"decide",
+			"v1",
 			"drop",
 			"drops the date",
 			"--by",
@@ -147,51 +152,127 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		await page.getByTestId("experiments-entry").click();
 		await expect(page.getByTestId("experiment-picker")).toContainText(question);
 		await expect(page.getByTestId("experiment-state")).toHaveText("running");
+		await page.getByTestId("experiment-mandate").locator("summary").click();
 		await expect(page.getByTestId("experiment-mandate")).toContainText(
-			"involve: on [keep]",
+			"the agent asks you before a version is kept",
 		);
-		// The Overview opens first: the idea in full, its chip, then the baseline the agent dropped.
-		const entries = page.getByTestId("overview-entry");
-		await expect(entries).toHaveCount(2);
-		await expect(entries.first()).toContainText("a shorter report");
-		await expect(entries.first()).toContainText("keeps every fact");
-		await expect(entries.first().getByTestId("idea-standing")).toHaveText(
-			"kept",
+		await page.getByTestId("experiment-mandate").locator("summary").click();
+		// nothing was compared: the decisions stand alone, and the version kept is the one to beat
+		await expect(page.getByTestId("baseline")).toContainText(
+			"a shorter report",
 		);
-		await expect(entries.last().getByTestId("idea-standing")).toHaveText(
-			"dropped",
+		// no comparison: the decision is said once, and read in its version
+		await page.getByRole("button", { name: "Comparisons 0" }).click();
+		await expect(page.getByTestId("comparison-row")).toHaveCount(0);
+		await expect(page.getByTestId("earlier-decisions")).toContainText(
+			"1 earlier decision without comparison",
 		);
-		await entries.first().click();
+		await page.getByRole("button", { name: "Versions 1" }).click();
+		// kept, it is the baseline: its row says so
+		await expect(
+			page.getByTestId("version-row").first().locator(".c-did"),
+		).toHaveText("baseline");
+		const rows = page.getByTestId("version-row");
+		await expect(rows).toHaveCount(2);
+		await expect(rows.first()).toContainText("v1");
+		await expect(rows.last()).toContainText("original");
+		await rows.first().click();
 		const idea = page.getByTestId("opened-idea");
-		await expect(idea.getByTestId("idea-decision")).toContainText(
-			"yes, keep it",
-		);
-		await expect(idea.getByTestId("idea-peers")).toContainText(
-			"drops the date",
-		);
-		await expect(idea.getByTestId("idea-cases")).toContainText("1 try");
+		await expect(idea).toContainText("yes, keep it");
+		// the peer's opinion in its own words
+		await expect(idea).toContainText("drops the date");
+		// the baseline: what is known of it first, its samples a press away
+		await expect(page.getByTestId("baseline-view")).toBeVisible();
+		await idea.getByTestId("samples-fold").click();
+		await idea.getByTestId("idea-call").locator(".cs-head").waitFor();
+		// its one sample, and no other version's beside it
 		await expect(page.getByTestId("reply")).toHaveCount(1);
-		// A later act of the same experiment leaves the person on the idea they opened.
-		const more = gbench("experiment", "--answer", "look at the long reports");
+		// a long one, alone on its case, comes whole; folded, it says so, and a press anywhere on it shows it whole again
+		const text = JSON.stringify({
+			summary: "Every fact is kept. ".repeat(120),
+			facts: ["the date", "the place"],
+			last: "nothing left out",
+		});
+		const labReads = /\/api\/labs\/[^/]+$/;
+		await page.route(labReads, async (route) => {
+			const lab = await (await route.fetch()).json();
+			for (const round of lab.rounds)
+				for (const tried of round.tries)
+					Object.assign(tried, {
+						reply: text,
+						response: { content: [{ type: "text", text }] },
+					});
+			await route.fulfill({ json: lab });
+		});
+		const call = idea.getByTestId("idea-call").locator(".cs-head");
+		await call.click();
+		await call.click();
+		const reply = page.getByTestId("reply").first();
+		await expect(reply).not.toHaveClass(/\bcut\b/);
+		await reply.getByText("fold", { exact: true }).click();
+		await expect(reply.getByText("show all")).toBeVisible();
+		await expect(reply).toHaveClass(/\bcut\b/);
+		await reply.locator(".jv-str").first().click();
+		await expect(reply).not.toHaveClass(/\bcut\b/);
+		await expect(reply.locator(".jv-str").last()).toHaveText(
+			'"nothing left out"',
+		);
+		await reply.getByText("fold", { exact: true }).press("Enter");
+		await expect(reply).toHaveClass(/\bcut\b/);
+		await page.unroute(labReads);
+		await idea.getByTestId("round-context").locator("summary").first().click();
+		// the edit is a parameter: the blocks show in whole
+		await idea
+			.getByTestId("context-mode")
+			.getByRole("button", { name: "whole" })
+			.click();
+		await expect(
+			idea.getByTestId("round-context").getByTestId("call-block").first(),
+		).toBeVisible();
+		// raw is the body as it was sent (D26, D10): the API's keys, never the bench's block list.
+		await idea
+			.getByTestId("context-mode")
+			.getByRole("button", { name: "raw" })
+			.click();
+		// read in the page's JSON viewer; copy gives the request exactly as sent
+		await expect(
+			idea.getByTestId("context-raw").locator(".jv-tree"),
+		).toContainText("messages");
+		await page
+			.context()
+			.grantPermissions(["clipboard-read", "clipboard-write"]);
+		await idea
+			.getByTestId("round-context")
+			.getByRole("button", { name: "copy" })
+			.click();
+		const raw = JSON.parse(
+			await page.evaluate(() => navigator.clipboard.readText()),
+		) as Record<string, unknown>;
+		expect(raw.stream).toBe(true);
+		expect(raw).toHaveProperty("messages");
+		expect(raw).not.toHaveProperty("blocks");
+		// A later act of the same experiment leaves the human on the version they opened.
+		const more = gbench("human", "--answer", "look at the long reports");
 		expect(more.exit, more.said).toBe(0);
 		await expect(idea).toBeVisible();
-		await page.getByTestId("overview-link").click();
-		await expect(page.getByTestId("person-steering")).toContainText(
+		await page.getByTestId("experiment-mandate").locator("summary").click();
+		await expect(page.getByTestId("experiment-mandate")).toContainText(
 			"look at the long reports",
 		);
+		await page.getByTestId("experiment-mandate").locator("summary").click();
 
-		// Pause: the next send waits on the person (exit 7) until Continue (D5, D25).
+		// Pause: the next send waits on the human (exit 7) until Continue (D5, D25).
 		await page.getByTestId("pause-toggle").click();
 		await expect(page.getByTestId("experiment-state")).toHaveText(
-			"paused by you",
+			"paused by human",
 		);
 		await expect(page.getByTestId("pause-toggle")).toHaveAttribute(
 			"aria-pressed",
 			"true",
 		);
 		const refused = gbench("resend", "warm", "--n", "1");
-		expect(refused.exit, refused.said).toBe(WAITING_ON_THE_PERSON);
-		expect(refused.said).toContain("paused by the person");
+		expect(refused.exit, refused.said).toBe(WAITING_ON_THE_HUMAN);
+		expect(refused.said).toContain("paused by the human");
 		// A Continue from the CLI shows on the page as the records report it (D5, R2).
 		const continued = gbench("experiment", "--continue");
 		expect(continued.exit, continued.said).toBe(0);
@@ -202,7 +283,7 @@ test("research_js: an agreed experiment's rounds, verdicts and peers read; Pause
 		);
 		await page.getByTestId("pause-toggle").click();
 		await expect(page.getByTestId("experiment-state")).toHaveText(
-			"paused by you",
+			"paused by human",
 		);
 		await page.getByTestId("pause-toggle").click();
 		await expect(page.getByTestId("experiment-state")).toHaveText("running");

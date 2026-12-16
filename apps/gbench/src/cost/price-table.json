@@ -4,7 +4,9 @@
 	"rowsReadFrom": {
 		"ids": "https://platform.claude.com/docs/en/about-claude/models/overview (Claude API ID)",
 		"prices": "https://platform.claude.com/docs/en/about-claude/pricing (Model pricing)",
-		"cache_min_tokens": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (Cache limitations)"
+		"cache_min_tokens": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching (Cache limitations)",
+		"fast": "the claude-api reference of 2026-11-03, Fast Mode (input and output); its cache columns are inferred at the same twice the standard price, not sourced",
+		"earlier models": "the claude-api reference of 2026-11-03"
 	},
 	"models": {
 		"claude-fable-5-2": {
@@ -46,6 +48,130 @@
 				"write_5m": 0.625,
 				"write_1h": 1
 			}
+		},
+		"claude-mythos-5-2": {
+			"input": 8,
+			"output": 40,
+			"cache_read": 0.2,
+			"write_5m": 10.0,
+			"write_1h": 16,
+			"cache_min_tokens": 512
+		},
+		"claude-fable-5-1": {
+			"input": 10,
+			"output": 50,
+			"cache_read": 0.25,
+			"write_5m": 12.5,
+			"write_1h": 20
+		},
+		"claude-mythos-5-1": {
+			"input": 10,
+			"output": 50,
+			"cache_read": 0.25,
+			"write_5m": 12.5,
+			"write_1h": 20
+		},
+		"claude-fable-5": {
+			"input": 10,
+			"output": 50,
+			"cache_read": 1,
+			"write_5m": 12.5,
+			"write_1h": 20
+		},
+		"claude-mythos-5": {
+			"input": 10,
+			"output": 50,
+			"cache_read": 1,
+			"write_5m": 12.5,
+			"write_1h": 20
+		},
+		"claude-opus-5": {
+			"input": 5,
+			"output": 25,
+			"cache_read": 0.5,
+			"write_5m": 6.25,
+			"write_1h": 10,
+			"cache_min_tokens": 512
+		},
+		"claude-opus-4-8": {
+			"input": 5,
+			"output": 25,
+			"cache_read": 0.5,
+			"write_5m": 6.25,
+			"write_1h": 10,
+			"cache_min_tokens": 1024
+		},
+		"claude-opus-4-7": {
+			"input": 5,
+			"output": 25,
+			"cache_read": 0.5,
+			"write_5m": 6.25,
+			"write_1h": 10,
+			"cache_min_tokens": 2048
+		},
+		"claude-opus-4-6": {
+			"input": 5,
+			"output": 25,
+			"cache_read": 0.5,
+			"write_5m": 6.25,
+			"write_1h": 10,
+			"cache_min_tokens": 4096
+		},
+		"claude-sonnet-5": {
+			"input": 2,
+			"output": 10,
+			"cache_read": 0.2,
+			"write_5m": 2.5,
+			"write_1h": 4,
+			"cache_min_tokens": 1024
+		},
+		"claude-sonnet-4-6": {
+			"input": 3,
+			"output": 15,
+			"cache_read": 0.3,
+			"write_5m": 3.75,
+			"write_1h": 6,
+			"cache_min_tokens": 1024
+		},
+		"claude-haiku-4-5": {
+			"input": 1,
+			"output": 5,
+			"cache_read": 0.1,
+			"write_5m": 1.25,
+			"write_1h": 2,
+			"cache_min_tokens": 4096
+		},
+		"claude-fable-5-2 fast": {
+			"input": 16,
+			"output": 80,
+			"cache_read": 0.4,
+			"write_5m": 20,
+			"write_1h": 32,
+			"cache_min_tokens": 512
+		},
+		"claude-mythos-5-2 fast": {
+			"input": 16,
+			"output": 80,
+			"cache_read": 0.4,
+			"write_5m": 20.0,
+			"write_1h": 32,
+			"cache_min_tokens": 512
+		},
+		"claude-opus-5-5 fast": {
+			"input": 8,
+			"output": 40,
+			"cache_read": 0.4,
+			"write_5m": 10,
+			"write_1h": 16,
+			"cache_min_tokens": 512
+		},
+		"claude-opus-5 fast": {
+			"input": 10,
+			"output": 50,
+			"cache_read": 1.0,
+			"write_5m": 12.5,
+			"write_1h": 20,
+			"cache_min_tokens": 512
 		}
 	}
 }

@@ -16,6 +16,10 @@ export const FREE_TRIES = 3;
 /** `--n`: its default and most (call-labs#D17). */
 export const TRIES_DEFAULT = 3;
 export const TRIES_MOST = 20;
+/** What `show tag:` prints without `--max`: under what an agent's shell shows of a command. */
+export const TAG_SHOWN_TOKENS = 6_000;
+/** How often `--missing` looks whether sends that are not its batch's have ended. */
+export const IN_FLIGHT_LOOK_MS = 50;
 /** `resend` answers within this long; its tries go on past it (call-labs#D17, PD33). */
 export const RESEND_BOUND_MS = 90_000;
 /** `anthropic-version` per the call's language (call-labs#D10, #1124). */
@@ -55,10 +59,13 @@ export const DECODED_LOSSES =
 /** What a resend refused for a missing key says to do (key-per-send#1251): the key comes from the shell that sends. */
 export const KEY_HINT =
 	"hint: set GBENCH_ANTHROPIC_API_KEY in this shell, then run the same command";
-/** What a lab written new says of its budget: its empty baseline is never sent, so it has no free tries (D19, D38). */
+/** What a lab written new says of its budget: its empty baseline is never sent, so it has no free samples (D19, D38). */
 export const NEW_LAB_NO_FREE_TRIES =
-	"needed: a lab written new has no baseline, no free tries";
+	"needed: a lab written new has no original context, no free samples";
 /** The records folder's copies, where a capped `--up-to` points `--out` (fixes#D9, PD85). */
 export const COPIES_DIR = "copies";
 /** The diff lines a variant's brief shows inline (fixes#D9). */
 export const BRIEF_DIFF_LINES = 12;
+
+/** A version's words, as long as a list shows them whole. */
+export const WHY_MOST = 60;

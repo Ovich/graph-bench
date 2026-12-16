@@ -10,8 +10,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
-// The components gate (one-design#D17, #D21): every name of the prototype's legend that the product builds (103: the
-// legend's 105 less `prototype-bar` and `components-legend`) is found by `[data-component="…"]` on the page, in the tool or
+// The components gate (one-design#D17, #D21): every name the redesigned page builds, and `PLACES` lists, is found by `[data-component="…"]` on the page, in the tool or
 // the variant that shows it. The page is the instance's, on the examples: the stand-in (STUB_PORT) and `examples/js-graph`
 // (JS_PORT) served here, the bench's own client pointed at the stand-in with the placeholder key. `mismatch` and
 // `interrupted` come from records seeded before the instance starts (D21). The visual comparison is P3's.
@@ -25,114 +24,100 @@ const stubUrl = `http://127.0.0.1:${STUB_PORT}`;
 const jsUrl = `http://localhost:${JS_PORT}`;
 const FIXTURE_GRAPH = "fixture_graph";
 
-/** The names each place of the page shows, as the legend groups them; the union is D13's 103. */
+/** The names each place of the page shows: the frame, then each tool, each state the walk reaches. */
 const PLACES = {
 	shell: [
-		"top-bar",
-		"instance-switcher",
-		"graph-switcher",
-		"tool-tabs",
-		"run-picker",
-		"address-bar",
+		"cell-overflow",
 		"sidebar-servers",
+		"instance-switcher",
+		"all-projects-link",
+		"record-toggle",
 		"experiments-nav",
 		"server-row",
+		"capture-status",
 		"graph-row",
 		"sources-status",
-		"capture-status",
-		"activity-bar",
+		"top-bar",
+		"graph-switcher",
+		"run-picker",
+		"tool-tabs",
 		"run-header",
+		"activity-bar",
+		"address-bar",
 	],
 	client: [
-		"client-tool",
-		"client-header",
 		"client-bar",
-		"kind-chips",
-		"client-in",
+		"client-facts",
+		"run-strip",
 		"client-out",
-		"client-output",
 		"client-row",
-		"json-viewer",
-		"json-toolbar",
 	],
 	mismatch: ["mismatch-row"],
 	state: [
 		"state-bar",
-		"state-snapshot",
-		"state-changes",
-		"channel-index",
-		"channel-mini-index",
+		"state-facts",
+		"state-channels",
+		"state-channel-row",
+		"state-step",
+		"state-channel",
 		"channel-diff",
-		"run-steps",
-		"thread-timeline",
 		"channel-log",
+		"inspector",
+		"inspector-head",
 	],
 	fromClient: ["from-client"],
 	calls: [
-		"calls-trace",
-		"calls-header",
 		"calls-bar",
+		"calls-facts",
+		"kind-chips",
+		"cache-node-filter",
+		"capture-off",
+		"key",
+		"calls-trace",
 		"call-row",
 		"call-view",
-		"call-request",
-		"call-reply",
-		"reply-footer",
 		"call-model",
 		"call-parameters",
-		"call-block",
+		"call-request",
 		"call-context",
+		"call-block",
+		"call-reply",
+		"json-viewer",
+		"json-toolbar",
 	],
 	graph: [
-		"graph-header",
 		"graph-bar",
+		"graph-facts",
 		"graph-tool",
 		"graph-canvas",
 		"zoom-controls",
 		"minimap",
-		"graph-timeline",
 		"graph-playback",
+		"graph-timeline",
 	],
-	cost: ["cost-header", "cost-bar", "cost-stats"],
+	cost: ["cost-bar", "cost-facts", "cost-kinds", "call-cost"],
 	cache: [
-		"cache-header",
 		"cache-bar",
-		"cache-tool",
-		"cache-stats",
-		"cache-node-filter",
+		"cache-facts",
 		"cache-chart",
 		"cache-prompt-bar",
 		"cache-phase-bar",
-		"cache-view-toggle",
+		"call-cache",
 	],
 	experiments: [
-		"experiments-header",
-		"experiments-bar",
-		"experiments-tool",
 		"experiment-head",
-		"pause-toggle",
 		"experiment-picker",
-		"experiment-budget",
 		"experiment-state",
 		"experiment-mandate",
-		"experiment-steps",
-		"experiment-overview-link",
-		"experiment-idea-row",
-		"experiment-verdict-chip",
-		"experiment-overview",
-		"experiment-overview-entry",
-		"experiment-steering",
-		"experiment-idea",
-		"experiment-self-judged",
 		"experiment-rubric",
-		"experiment-cases",
-		"experiment-check-counts",
-		"experiment-asked",
-		"experiment-decision",
-		"experiment-peers",
-		"lab-mode",
-		"lab-rounds",
-		"lab-round-call",
-		"lab-round-parent",
+		"pause-toggle",
+		"experiments-bar",
+		"experiments-facts",
+		"experiment-comparison-row",
+		"experiment-version-row",
+		"experiment-idea",
+		"experiment-baseline",
+		"experiment-call",
 		"lab-round-context",
 	],
 	noGraph: ["no-graph-yet", "start-command"],
@@ -144,7 +129,6 @@ const PLACES = {
 } as const;
 
 type Place = keyof typeof PLACES;
-const D13_COUNT = 103;
 
 const processes: ChildProcess[] = [];
 const environmentOf = (scratch: string) => ({
@@ -249,6 +233,14 @@ async function seen(page: Page, place: Place) {
 }
 const namesOf = async (page: Page) => new Set(await namesOn(page));
 
+/** The pane beside the list shows a row: it is opened already, or the first row of `rows` opens it. */
+async function openedPane(page: Page, rows: string) {
+	await page.waitForTimeout(500);
+	if (!(await page.getByTestId("inspector").isVisible()))
+		await page.locator(rows).first().click();
+	await expect(page.getByTestId("inspector")).toBeVisible();
+}
+
 /** Opens an address with the address bar's field (a tool with a filter takes `/` for itself), until the address bar says it (the page may still be reading when the key is pressed). */
 async function goTo(page: Page, address: string) {
 	await expect(async () => {
@@ -351,7 +343,8 @@ test.beforeAll(async () => {
 		0,
 	);
 	expect(gbench("resend", "cold", "--n", "1").exit).toBe(0);
-	// An experiment on research's write call, two rounds with verdicts, a peer (experiments US4, US5).
+	// An experiment on research's write call, two versions, a peer and a decision (experiments US4, US5); a comparison with its
+	// pairs is comparisons.spec.ts's.
 	expect(gbench("lab", "research_js/research/0004", "--as", "warm").exit).toBe(
 		0,
 	);
@@ -365,6 +358,9 @@ test.beforeAll(async () => {
 			],
 			read: ["response.content[0].text"],
 			budget: 0.05,
+			baseline: "w",
+			cases: 1,
+			self_check: false,
 			involve: "on [keep]",
 			peers: [{ name: "editor", looks_for: "a terse editor" }],
 		}),
@@ -393,7 +389,6 @@ test.beforeAll(async () => {
 		"1",
 	);
 	step("resend", "v:warm-2/t:1", "--ask", "why so short?");
-	step("verdict", "v:warm-2", "next", "shorter, one date lost");
 	step(
 		"grade",
 		"v:warm-2/t:1",
@@ -405,8 +400,9 @@ test.beforeAll(async () => {
 		"--by",
 		"words",
 	);
-	step("experiment", "--answer", "look at the long reports");
-	step("verdict", "v:warm-2", "drop", "drops the date", "--by", "editor");
+	step("human", "--answer", "look at the long reports");
+	step("decide", "v1", "drop", "drops the date", "--by", "editor");
+	step("decide", "v1", "go-on", "shorter, one date lost", "--on", "peer");
 });
 
 test.afterAll(() => {
@@ -422,6 +418,11 @@ test("the shell and the tools carry every named component", async ({
 	await page.goto(linkOf());
 	await page.getByTestId("sidebar-graph-agent_js").click();
 	await goTo(page, "agent_js/ok");
+	// the run header's figures open the run's details
+	await page.getByTestId("run-details-button").click();
+	await expect(page.locator('[data-component="run-header"]')).toBeVisible();
+	await seen(page, "shell");
+	await page.getByTestId("run-details-button").click();
 	for (const tool of ["state", "calls", "graph", "cost", "cache"] as const) {
 		await page.getByTestId(`tool-tab-${tool}`).click();
 		await expect(page.getByTestId(`tool-tab-${tool}`)).toHaveAttribute(
@@ -431,7 +432,7 @@ test("the shell and the tools carry every named component", async ({
 		await page.waitForTimeout(800);
 		if (tool === "graph")
 			for (let zoomed = 0; zoomed < 6; zoomed++)
-				await page.getByTestId("zoom-in").click();
+				await page.getByRole("button", { name: "zoom in" }).click();
 		if (tool === "calls") {
 			await page.locator('[data-component="call-row"]').first().click();
 			await expect(page.locator('[data-component="call-view"]')).toBeVisible();
@@ -447,10 +448,8 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("tool-tab-state").click();
 	await page.waitForTimeout(800);
 	await seen(page, "state");
-	await page.getByRole("tab", { name: "changes" }).click();
-	await page.waitForTimeout(500);
 	await page
-		.locator('[data-component="channel-index"] [data-row]')
+		.locator('[data-component="state-channels"] [data-row]')
 		.first()
 		.click();
 	await page.waitForTimeout(500);
@@ -478,6 +477,7 @@ test("the shell and the tools carry every named component", async ({
 	).toBeVisible();
 	await seen(page, "runFailed");
 	await goTo(page, `${FIXTURE_GRAPH}/waiting`);
+	await page.getByTestId("run-details-button").click();
 	await expect(page.locator('[data-component="interrupt-pill"]')).toBeVisible();
 	await seen(page, "interrupted");
 	await page.getByTestId("sidebar-graph-nested_js").click();
@@ -485,22 +485,48 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("tool-tab-state").click();
 	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
 	await seen(page, "emptyState");
+	// the seeded experiment has decisions and no comparison: one being judged stands in for a row to open
+	await page.route(/\/api\/experiments\/[^/]+\/comparisons$/, async (route) => {
+		const held = await (await route.fetch()).json();
+		const version = held.versions.find(
+			(each: { key: string }) => each.key !== "original",
+		);
+		if (held.comparisons.length === 0 && version)
+			held.comparisons.push({
+				n: 1,
+				at: version.at,
+				a: version.key,
+				b: "original",
+				kind: "full",
+				rubric: 1,
+				judges: { count: 0, of: 3 },
+				failed: { a: 0, b: 0 },
+				casesShared: version.cases,
+				messagesLeftOut: 0,
+			});
+		await route.fulfill({ json: held });
+	});
 	await page.getByTestId("experiments-entry").click();
-	await expect(page.getByTestId("experiment-overview")).toBeVisible();
+	await expect(page.getByTestId("baseline")).toBeVisible();
 	await seen(page, "experiments");
-	await page.getByTestId("overview-entry").first().click();
-	await expect(page.getByTestId("opened-idea")).toBeVisible();
+	await openedPane(page, '[data-testid="comparison-row"]');
+	// what was changed is read once the pane is open
+	await expect(
+		page.locator('[data-component="lab-round-context"]').first(),
+	).toBeVisible();
 	await seen(page, "experiments");
-	// A lab outside any experiment: its rounds, a round's context in its modes.
+	// the baseline opened from its card
+	await page.getByTestId("baseline").locator(".cp-v").click();
+	await expect(
+		page.locator('[data-component="experiment-baseline"]'),
+	).toBeVisible();
+	await seen(page, "experiments");
+	// A lab outside any experiment: its versions and the same pane.
 	await page.getByTestId("experiment-picker").click();
 	await page.getByRole("button", { name: "cold", exact: true }).click();
-	await page.getByTestId("round-row").first().click();
-	await page
-		.getByTestId("round-context")
-		.first()
-		.locator("summary")
-		.first()
-		.click();
+	await expect(page.getByTestId("lab-head")).toBeVisible();
+	await seen(page, "experiments");
+	await openedPane(page, '[data-testid="version-row"]');
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 });
@@ -510,6 +536,10 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 }) => {
 	// Nothing attached and nothing done yet: the instance's own Activity says what it did, so it is stood in for as well.
 	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
+	// with an experiment, and no run, the page would open on that
+	await page.route("**/api/experiments", (route) =>
+		route.fulfill({ json: { experiments: [], labsOutside: [] } }),
+	);
 	await page.route("**/api/state", async (route) => {
 		const real = await (await route.fetch()).json();
 		await route.fulfill({
@@ -543,9 +573,9 @@ test("a server that stops is said by its banner", async ({ page }) => {
 	await seen(page, "serverDown");
 });
 
-test("every name of D13 was found in its place", () => {
+test("every name of the page was found in its place", () => {
 	const wanted = Object.values(PLACES).flat();
-	expect(new Set(wanted).size).toBe(D13_COUNT);
+	expect(new Set(wanted).size).toBe(wanted.length);
 	const missing = (Object.keys(PLACES) as Place[]).flatMap((place) =>
 		PLACES[place]
 			.filter((name) => !found.get(place)?.has(name))

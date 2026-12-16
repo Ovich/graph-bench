@@ -21,6 +21,12 @@ test("servers silent 2 min, no page, no verb: idle", () => {
 	expect(isIdle(unused, 120_000, durations)).toBe(true);
 });
 
+test("servers silent, but used since: idle 2 min after the last use", () => {
+	const used = { ...unused, lastUseMs: 115_000 };
+	expect(isIdle(used, 234_999, durations)).toBe(false);
+	expect(isIdle(used, 235_000, durations)).toBe(true);
+});
+
 test("an open page or a verb in progress keeps it alive", () => {
 	expect(isIdle({ ...unused, openPages: 1 }, 1e9, durations)).toBe(false);
 	expect(isIdle({ ...unused, verbsInProgress: 1 }, 1e9, durations)).toBe(false);

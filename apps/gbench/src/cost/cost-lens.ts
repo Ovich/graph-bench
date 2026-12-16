@@ -3,13 +3,17 @@
 import {
 	type CallCost,
 	callNumberOf,
+	type DollarsByKind,
 	EXIT,
 	isModelCall,
+	noPriceWordsOf,
 	type RunCost,
+	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText, percentText } from "../lib/money-text";
+import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type { CallRecord, Records, RunRow } from "../records";
 
@@ -18,26 +22,30 @@ export interface CostContext {
 	records: Records;
 }
 
-/** A missing cost and its why (cost-cache §6, US4): `no price`, `no price: model not in state`. */
-export function noPriceText(why: string | undefined): string {
-	return !why || why === "no price" ? "no price" : `no price: ${why}`;
-}
-
 /** A call's cost as every verb prints it: its money, or no price and why. */
 export const callCostText = (cost: CallCost): string =>
-	cost.cost === null ? noPriceText(cost.why) : moneyText(cost.cost);
+	cost.cost === null ? noPriceWordsOf(cost.why) : moneyText(cost.cost);
 
 /** A run's cost as every verb prints it (cost-cache#D34). */
 export const costText = (cost: number | null) =>
 	cost === null ? "— (no call priced)" : moneyText(cost);
 
+/** A cost in its four parts, as `--cost` and `show <run>/<call>` print them. */
+export const dollarsByKindText = (dollars: DollarsByKind): string =>
+	[
+		`cache read ${moneyText(dollars.read)}`,
+		`cache written ${moneyText(dollars.written)}`,
+		`input, not cached ${moneyText(dollars.plain)}`,
+		`output ${moneyText(dollars.output)}`,
+	].join(" · ");
+
 function headline(cost: RunCost): string {
 	return [
 		`cost ${costText(cost.cost)}`,
-		`${cost.calls} calls`,
+		plural(cost.calls, "call"),
 		`in ${cost.input}`,
 		`out ${cost.output}`,
-		`${cost.readShare === null ? "—" : percentText(cost.readShare)} of input read from the cache`,
+		`${cost.readShare === null ? "—" : shareText(cost.readShare)} of input read from the cache`,
 		...(cost.fromState ? ["from state"] : []),
 	].join(" · ");
 }
@@ -46,9 +54,9 @@ function nodeLine(node: RunCost["perNode"][number]): string {
 	return [
 		node.path.join("/") || "—",
 		String(node.calls),
-		node.cost === null ? noPriceText(node.why) : moneyText(node.cost),
-		percentText(node.share),
-		`read ${node.read} · written ${node.written} · plain ${node.plain}`,
+		node.cost === null ? noPriceWordsOf(node.why) : moneyText(node.cost),
+		shareText(node.share),
+		`read ${node.read} · written ${node.written} · not cached ${node.plain}`,
 		`out ${node.output}`,
 	].join("  ");
 }
@@ -63,7 +71,13 @@ export function costLensOf(
 	const lines = [
 		headline(cost),
 		...(cost.notPriced ? [`${cost.notPriced} calls not priced`] : []),
-		...cost.perNode.map(nodeLine),
+		...(cost.dollars ? [`by kind: ${dollarsByKindText(cost.dollars)}`] : []),
+		...cost.perNode.flatMap((node) => [
+			nodeLine(node),
+			...(node.dollars
+				? [`  by kind: ${dollarsByKindText(node.dollars)}`]
+				: []),
+		]),
 	];
 	const costliest = cost.perNode[0]?.path.join("/");
 	const first = calls.find(

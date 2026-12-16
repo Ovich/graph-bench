@@ -13,7 +13,7 @@ import {
 } from "../records";
 import { PREFIX_LIFETIME_MS, PROJECT_RUNS_MAX } from "./consts";
 
-export interface Prefix {
+interface Prefix {
 	hash: string;
 	/** How many blocks it holds, its marker's block the last. */
 	blocks: number;
@@ -32,6 +32,8 @@ export interface ProjectCall {
 	/** In API order; the last the longest. */
 	prefixes: Prefix[];
 	family: string;
+	/** The parallel copy of the outer node it ran in, when the stream said (a call inside a subgraph of a new run). */
+	copy?: string;
 	/** Epoch ms; null for a call not followed live. */
 	sentAt: number | null;
 	firstContentAt: number | null;
@@ -63,9 +65,10 @@ function projectCallOf(
 		context: _context,
 		response: _response,
 		rawInput: _rawInput,
-		params: _params,
+		params,
 		...kept
 	} = call;
+	const copy = (params as { copyId?: unknown } | null)?.copyId;
 	return {
 		run,
 		call: kept,
@@ -79,6 +82,7 @@ function projectCallOf(
 			lifetimeMs: PREFIX_LIFETIME_MS[marker.ttl],
 		})),
 		family: `${call.path.join("/")}@${run.threadId}`,
+		...(typeof copy === "string" ? { copy } : {}),
 		sentAt: at(call.sentMs),
 		firstContentAt: at(call.firstContentMs),
 	};

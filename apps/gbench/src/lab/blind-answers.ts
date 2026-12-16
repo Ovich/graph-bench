@@ -22,16 +22,37 @@ export function tryOfNeutralId(
 	typed: string,
 ): { variant: string; n: number } | "missing" | undefined {
 	if (!NEUTRAL_ID.test(typed)) return undefined;
-	for (const lab of context.records.labs.list())
-		for (const { name } of context.records.variants.ofLab(lab.name))
-			for (const { n, kind } of context.records.tries.ofVariant(name))
-				if (kind === "try" && neutralIdOf(name, n) === typed)
-					return { variant: name, n };
-	return "missing";
+	return (
+		context.records.tries
+			.names()
+			.find(({ variant, n }) => neutralIdOf(variant, n) === typed) ?? "missing"
+	);
 }
 
-/** The answer alone, its text pretty when it is JSON: never the response, which carries the model and the usage. */
+type ReplyBlock = { type?: string; name?: unknown; input?: unknown };
+
+/**
+ * The answer alone, its text pretty when it is JSON, then each tool call's name and input, in the reply's order: never
+ * the response, which carries the model and the usage, nor a call's id or the thinking.
+ */
 export function replyTextOf(held: TryRecord): string {
+	const content = (held.response as { content?: ReplyBlock[] } | null)?.content;
+	if (
+		Array.isArray(content) &&
+		content.some((block) => block.type === "tool_use")
+	)
+		return content
+			.map((block) =>
+				block.type === "tool_use"
+					? answerText({
+							content: [
+								{ type: block.type, name: block.name, input: block.input },
+							],
+						})
+					: replyTextOf({ ...held, response: { content: [block] } }),
+			)
+			.filter(Boolean)
+			.join("\n");
 	const text = structuredOf(
 		replyValueAt(
 			{ response: held.response, usage: held.usage },
@@ -95,7 +116,7 @@ export function blindShown(
 	const replies = sides
 		.flatMap((side) => side.slice(0, each))
 		.sort((a, b) => (a.id < b.id ? -1 : 1));
-	const { good, checks } = experiment.mandate;
+	const { good = "", checks } = experiment.rubrics.at(-1) ?? {};
 	const judged = checks?.filter((check) => check.by === "judge");
 	const address = `gbench://${context.records.project.name}/exp:${experiment.id}`;
 	return {

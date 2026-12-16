@@ -1,69 +1,86 @@
-import type {
-	AgentServerState,
-	ExperimentList,
-	GraphMark,
-	GraphServingState,
-	InstanceState,
-} from "@graph-bench/contracts";
-import { isAppServer } from "@graph-bench/contracts";
-import { type ReactNode, useState } from "react";
+import type { ExperimentList } from "@graph-bench/contracts";
+import { useEffect, useRef, useState } from "react";
 import {
 	isExperimentsMarked,
 	isLabPlace,
 	type LabPlace,
+	newestActOf,
 	type PageAddress,
+	placeOf,
 	usePageAttention,
 } from "../attention";
 import {
+	CalibrationPage,
+	EMPTY_LIST,
 	type ExperimentsPick,
 	ExperimentsScreen,
 	useExperimentList,
 } from "../experiment";
 import { labScreenAddressOf } from "../lab";
-import { useBrowserHistory } from "../lib/browser-history";
+import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
-import { releaseFocusAfterPointer } from "../lib/page-key";
-import { NotRecordingBanner, RecordBar } from "../recording";
+import {
+	type GraphOpened,
+	graphKeyOf,
+	keep,
+	type StateOpened,
+	stateKeyOf,
+} from "../lib/kept";
+import { useBeat } from "../lib/pulse";
+import { readJson } from "../lib/read-json";
+import { NotRecordingBanner } from "../recording";
 import { RunPicker } from "../runs";
 import { useThemeToggle } from "../theme";
 import { ActivityPanel } from "./activity-panel";
-import { ClientMismatchMark } from "./client-mismatch-mark";
+import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { GraphScreen } from "./graph-screen";
 import {
 	type HistoryPlace,
 	historyKeyOf,
-	historyPlaceAtLoad,
+	historyPlaceOf,
+	historyPlaceOfKey,
 } from "./history-place";
-import { AddressField, GraphSwitcher } from "./keyboard-places";
+import { AddressBar, AddressField, GraphSwitcher } from "./keyboard-places";
 import { landingGraphOf } from "./landing-graph";
 import { NoGraphYet } from "./no-graph-yet";
-import { PAGE_TOOLS, type PageTool, usePageTool } from "./page-tools";
-import {
-	attachSourceWordsOf,
-	captureStatusWordsOf,
-} from "./server-status-words";
-import { stateWords } from "./serving-state-words";
+import { addressFrom, checkedAddress } from "./page-address";
+import { usePageTool } from "./page-tools";
+import { Rail } from "./rail";
+import { RunHeader } from "./run-header";
 import { useBenchConnection } from "./use-bench-connection";
 import { useLiveSeq } from "./use-live-seq";
 import { useOpenedPlace } from "./use-opened-place";
+import { useRunState } from "./use-run-channels";
 import { useShownGraph } from "./use-shown-graph";
 
 import "./app-shell.css";
+import { useRailFolded } from "./use-rail-folded";
 
-/** The page's frame as the prototype v17 draws it: top bar (tools, run picker), sidebar, the tool shown, Activity (see-graph#D27, calls#D22). */
+/** The page's frame: the rail (project, recording, experiments, graphs), one header line (graph, run, tools, the run's facts), the tool, the foot (Activity, the address). */
 export function AppShell() {
 	const liveSeq = useLiveSeq();
-	const { lastState, disconnected } = useBenchConnection(liveSeq);
+	const { lastState, disconnected, silentMs } = useBenchConnection(liveSeq);
 	const { theme, toggleTheme } = useThemeToggle();
 	const graphs = (lastState?.servers ?? []).flatMap((server) => server.graphs);
+	const experiments = useExperimentList(liveSeq);
 	const landingGraph = landingGraphOf(lastState?.servers ?? []);
-	const [placeAtLoad] = useState(historyPlaceAtLoad);
-	const { page, rows, show, restore } = usePageAttention(
+	// with no run to look at, the experiments are what there is
+	const hasRuns = graphs.some((graph) => graph.runCount);
+	const landing =
+		!hasRuns && experiments.experiments.length > 0
+			? firstPlaceOf(experiments)
+			: landingGraph
+				? { graphId: landingGraph }
+				: undefined;
+	const [placeAtLoad] = useState(() => {
+		const key = keyInAddress();
+		return key === undefined ? undefined : historyPlaceOfKey(key);
+	});
+	const { page, rows, show } = usePageAttention(
 		liveSeq,
-		landingGraph,
+		landing,
 		placeAtLoad?.address,
 	);
-	const experiments = useExperimentList(liveSeq);
 	const labPlace = labPlaceShown(page.shown);
 	const graphPlace =
 		page.shown && !isLabPlace(page.shown) ? page.shown : undefined;
@@ -75,9 +92,28 @@ export function AppShell() {
 		liveSeq,
 		tool,
 		setTool,
-		show,
 	});
 	const openLab = (lab: string) => show({ lab });
+	// the shown graph's runs, when the list read holds all of them (it is the newest few): a typed run missing from it does not exist
+	const shownRunCount = graphs.find(
+		(graph) => graph.graph_id === graphPlace?.graphId,
+	)?.runCount;
+	const runsHeldWhole =
+		graphPlace &&
+		shown.view.runsRead &&
+		shownRunCount !== undefined &&
+		shown.view.runs.length >= shownRunCount
+			? {
+					graphId: graphPlace.graphId,
+					names: shown.view.runs.map((run) => run.name),
+				}
+			: undefined;
+	/** A place named from elsewhere: one with a call opens on Calls, unless a page that lists calls is shown. */
+	const goTo = (place: PageAddress) => {
+		show(place);
+		if (!isLabPlace(place) && place.call && tool !== "cost" && tool !== "cache")
+			setTool("calls");
+	};
 	/** The Experiments screen at an experiment or at a lab outside any (experiments#D35 (6)). */
 	const openPick = (pick: ExperimentsPick) =>
 		show(
@@ -88,67 +124,208 @@ export function AppShell() {
 	/** `<graph>/<run>/<0001>`: the lab's call, opened in its graph's Calls. */
 	const openCall = (address: string) => {
 		const [graphId = "", run, call] = address.split("/");
-		show({ graphId, run, call });
+		goTo({ graphId, run, call });
 	};
 	const projectName = lastState?.project.name ?? "";
 	const opened = useOpenedPlace();
-	// Back and Forward move through the person's moves (D36).
+	// where the agent is, and a ring each time the records change: an act, or a reply come in for a send under way
+	const newestAct = newestActOf(rows);
+	const rail = useRailFolded();
+	const agentAt = newestAct && placeOf(newestAct);
+	// the agent touched a draft: its start page comes into view, once per act
+	const touchedId = newestAct?.experiment?.id;
+	const draftTouched =
+		newestAct &&
+		touchedId &&
+		experiments.experiments.some(
+			(each) => each.id === touchedId && each.state === "draft",
+		)
+			? { seq: newestAct.seq, id: touchedId }
+			: undefined;
+	// the newest act when the page loaded is where it stood, not an act: only a later one moves the page, never the
+	// address the person opened
+	const loadedAt = useRef<number | undefined>(undefined);
+	if (loadedAt.current === undefined && newestAct)
+		loadedAt.current = newestAct.seq;
+	const followed = useRef<number | undefined>(undefined);
+	useEffect(() => {
+		if (!draftTouched || followed.current === draftTouched.seq) return;
+		followed.current = draftTouched.seq;
+		if (draftTouched.seq <= (loadedAt.current ?? Number.POSITIVE_INFINITY))
+			return;
+		show({ lab: "", experiment: draftTouched.id });
+	}, [draftTouched, show]);
+	const beat = useBeat(liveSeq);
+	// Back and Forward move through the human's moves (D36).
+	// a link that names nothing keeps the page where it is, and says so at the bar, as a typed address does
+	const [linkProblem, setLinkProblem] = useState<string>();
+	const restore = (place: HistoryPlace) => {
+		if (place.address) {
+			if (!isLabPlace(place.address) && place.tool)
+				shown.keepTool(place.address.graphId);
+			show(place.address);
+		}
+		if (place.tool) setTool(place.tool);
+	};
+	/** The landing the page goes to when the link it was opened at names nothing: the bar's words stay. */
+	const keepSaid = useRef(false);
+	/** An experiment or a lab a link names: one read says whether the project has it. */
+	const needsRead = (place: HistoryPlace | undefined): boolean => {
+		const address = place?.address;
+		return (
+			!!address &&
+			isLabPlace(address) &&
+			!address.comparison &&
+			!!(address.experiment || address.lab)
+		);
+	};
+	const missingOf = async (
+		place: HistoryPlace | undefined,
+	): Promise<string | undefined> => {
+		const address = place?.address;
+		if (!needsRead(place) || !address || !isLabPlace(address)) return;
+		const [path, words] = address.experiment
+			? [
+					`/api/experiments/${encodeURIComponent(address.experiment)}`,
+					`no experiment ${address.experiment}`,
+				]
+			: [
+					`/api/labs/${encodeURIComponent(address.lab)}`,
+					`no lab ${address.lab} in this project`,
+				];
+		const read = await readJson(path);
+		return "problem" in read && read.problem.startsWith("404")
+			? words
+			: undefined;
+	};
+	const followLink = async (
+		key: string,
+		known = historyPlaceOfKey(key),
+		isAtLoad = false,
+	) => {
+		const comparison =
+			known?.address && isLabPlace(known.address)
+				? known.address.comparison
+				: undefined;
+		const missing = await missingOf(known);
+		const reading = missing
+			? { problem: missing }
+			: await checkedAddress(
+					known?.address && !comparison
+						? { goTo: known.address }
+						: comparison
+							? {
+									goTo: known?.address as LabPlace,
+									check: { comparison: comparison.n },
+								}
+							: addressFrom(
+									key,
+									projectName,
+									graphs.map((graph) => graph.graph_id),
+									experiments.experiments,
+									{ labsOutside: experiments.labsOutside },
+									labPlace?.experiment ?? openExperiment?.id,
+								),
+				);
+		if ("problem" in reading) {
+			if (isAtLoad && landing) {
+				keepSaid.current = true;
+				show(landing);
+			}
+			return setLinkProblem(`${key}: ${reading.problem}`);
+		}
+		// what the address alone did not say stays said at the bar
+		keepSaid.current = !!reading.said;
+		setLinkProblem(reading.said && `${key}: ${reading.said}`);
+		if (known && !comparison) return restore(known);
+		restore({ ...(known ?? {}), address: reading.goTo });
+	};
 	useBrowserHistory<HistoryPlace>(
-		{ address: page.shown, tool },
+		historyPlaceOf(page.shown, tool),
 		historyKeyOf,
-		true,
+		historyPlaceOfKey,
 		(place) => {
-			if (place.address) restore(place.address);
-			setTool(place.tool);
+			const comparison =
+				place.address && isLabPlace(place.address)
+					? place.address.comparison
+					: undefined;
+			if ((comparison && !comparison.calibrating) || needsRead(place))
+				followLink(keyInAddress() ?? "", place);
+			else restore(place);
 		},
+		(key) => followLink(key),
 	);
+	// the link the page was opened at, once what it may name is read
+	const atLoad = useRef(keyInAddress());
+	useEffect(() => {
+		const key = atLoad.current;
+		if (key === undefined || experiments === EMPTY_LIST || !lastState) return;
+		atLoad.current = undefined;
+		const known = historyPlaceOfKey(key);
+		const comparison =
+			known?.address && isLabPlace(known.address)
+				? known.address.comparison
+				: undefined;
+		if (!known || (comparison && !comparison.calibrating) || needsRead(known))
+			followLink(key, known, true).then(() => undefined);
+	});
+	// the bar says it until the page goes elsewhere
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once each time the place changes.
+	useEffect(() => {
+		if (keepSaid.current) keepSaid.current = false;
+		else setLinkProblem(undefined);
+	}, [page.shown]);
 	const shownAddress = labPlace
 		? labScreenAddressOf(labPlace)
 		: [graphPlace?.graphId, shown.runName, shown.openedCall]
 				.filter(Boolean)
 				.join("/");
-	return (
-		<div className="app" data-testid="app-shell">
-			<CellOverflow />
-			<TopBar
-				state={lastState}
-				disconnected={disconnected}
-				address={[projectName, shownAddress].join("/")}
-				graphName={graphPlace?.graphId}
-				runName={shown.runName}
+	const openExperiment = experiments.experiments.find(
+		(each) => each.state !== "ended",
+	);
+	const runState = useRunState(
+		graphPlace?.graphId ?? "",
+		graphPlace ? shown.shownRun?.name : undefined,
+		liveSeq,
+	);
+	/** The run shown, without the Client row State was opened from. */
+	const runPlace = () => ({
+		graphId: graphPlace?.graphId ?? "",
+		run: shown.runName,
+		...(shown.openedCall ? { call: shown.openedCall } : {}),
+	});
+	// from one page of the run to another: the thing is opened there first, then the page; Back undoes both at once
+	const goToCall = (call: string) => {
+		show({ ...runPlace(), call });
+		setTool("calls");
+	};
+	const goToNode = (node: string, task?: string) => {
+		const opened: GraphOpened = { node, task, call: shown.openedCall };
+		keep(graphKeyOf(graphPlace?.graphId ?? "", shown.runName ?? ""), opened);
+		show(runPlace());
+		setTool("graph");
+	};
+	const goToStep = (step: number, channel?: string) => {
+		const opened: StateOpened = { step, channel: channel ?? null };
+		keep(stateKeyOf(graphPlace?.graphId ?? "", shown.runName ?? ""), opened);
+		show(runPlace());
+		setTool("state");
+	};
+	// nothing else is drawn while a human judges: the rail, the list and Activity name versions and say how they did
+	if (labPlace?.comparison?.calibrating) {
+		const { n } = labPlace.comparison;
+		return (
+			<CalibrationPage
+				key={n}
+				n={n}
 				liveSeq={liveSeq}
-				tool={tool}
-				onTool={(next) => {
-					// leaving State and Client drops the Client row State was opened from
-					if (graphPlace?.fromClient && next !== "state" && next !== "client")
-						show({ graphId: graphPlace.graphId, run: shown.runName });
-					setTool(next);
-				}}
-				runPicker={
-					graphPlace && (
-						<RunPicker
-							reading={!shown.view.runsRead}
-							runs={shown.pickableRuns}
-							picked={shown.runName}
-							liveSeq={liveSeq}
-							onPick={(graphId, run) => show({ graphId, run })}
-						/>
-					)
-				}
-				onOpenAddress={opened.openAddress}
-				addressField={
-					opened.place === "address" ? (
-						<AddressField
-							projectName={projectName}
-							graphIds={graphs.map((graph) => graph.graph_id)}
-							onGo={show}
-							onClose={opened.close}
-						/>
-					) : undefined
-				}
-				theme={theme}
-				onToggleTheme={toggleTheme}
+				onLeft={() => show({ ...labPlace, comparison: { n } })}
 			/>
+		);
+	}
+	return (
+		<div className={rail.folded ? "app folded" : "app"} data-testid="app-shell">
+			<CellOverflow />
 			{opened.place === "graphs" && (
 				<GraphSwitcher
 					graphs={graphs}
@@ -157,25 +334,65 @@ export function AppShell() {
 					onClose={opened.close}
 				/>
 			)}
-			<Sidebar
+			<Rail
 				state={lastState}
+				disconnected={disconnected}
+				theme={theme}
+				onToggleTheme={toggleTheme}
+				folded={rail.folded}
+				onFold={rail.toggle}
 				experimentCount={experiments.experiments.length}
+				openExperiment={openExperiment}
+				waitingExperiment={waitingIn(experiments)}
 				onLabs={labPlace !== undefined}
 				labsMarked={isExperimentsMarked(page) || isBudgetReached(experiments)}
-				onExperiments={() =>
-					show(
-						labPlace
-							? { lab: labPlace.lab, experiment: labPlace.experiment }
-							: firstPlaceOf(experiments),
-					)
-				}
+				onExperiments={() => show(experimentsPlaceOf(experiments, labPlace))}
 				marks={page.marks}
 				shownGraph={graphPlace?.graphId}
 				onShow={(graphId) => show({ graphId })}
+				onGraphs={opened.openGraphs}
+				agentAt={agentAt}
+				beat={beat}
 			/>
+			{graphPlace && (
+				<RunHeader
+					graphName={graphPlace.graphId}
+					run={shown.shownRun}
+					runName={shown.runName}
+					failedCalls={shown.failedCalls}
+					runState={runState}
+					onOpenCall={goToCall}
+					liveSeq={liveSeq}
+					tool={tool}
+					onGraphs={opened.openGraphs}
+					onTool={(next) => {
+						// leaving State and Client drops the Client row State was opened from
+						if (graphPlace.fromClient && next !== "state" && next !== "client")
+							show({ graphId: graphPlace.graphId, run: shown.runName });
+						setTool(next);
+					}}
+					runPicker={
+						<RunPicker
+							reading={!shown.view.runsRead}
+							runs={shown.pickableRuns}
+							thread={runState}
+							picked={shown.runName}
+							liveSeq={liveSeq}
+							onPick={(graphId, run) => show({ graphId, run })}
+						/>
+					}
+				/>
+			)}
 			<main className="main">
-				{lastState && !lastState.recording.on && (
+				{/* a lab's sends are kept, recording or not */}
+				{lastState && !lastState.recording.on && !labPlace && (
 					<NotRecordingBanner keptBefore={lastState.runs.length > 0} />
+				)}
+				{!disconnected && silentMs >= SILENCE_SAID_AFTER_MS && (
+					<div className="banner" role="status" data-testid="silent-banner">
+						No answer from the bench for {Math.floor(silentMs / 60_000)} min:
+						what you see is the last state it gave.
+					</div>
 				)}
 				{disconnected && (
 					<div
@@ -193,12 +410,12 @@ export function AppShell() {
 						experimentId={labPlace.experiment}
 						labName={labPlace.lab || undefined}
 						liveSeq={liveSeq}
-						round={labPlace.round}
-						onRound={(round) =>
+						place={labPlace}
+						onPlace={(place) =>
 							show({
 								lab: labPlace.lab,
 								experiment: labPlace.experiment,
-								round,
+								...place,
 							})
 						}
 						onPick={openPick}
@@ -212,10 +429,17 @@ export function AppShell() {
 						liveSeq={liveSeq}
 						tool={tool}
 						onOpenLab={openLab}
+						onGoToCall={goToCall}
+						onGoToNode={goToNode}
+						onGoToStep={goToStep}
 						onOpenRun={(run) => show({ graphId: graphPlace.graphId, run })}
 						onOpenClient={() => setTool("client")}
 						fromClient={graphPlace.fromClient}
 						onOpenStateWrite={(link) => {
+							keep(stateKeyOf(graphPlace.graphId, shown.runName ?? ""), {
+								step: link.step,
+								channel: link.channel,
+							} satisfies StateOpened);
 							show({
 								graphId: graphPlace.graphId,
 								run: shown.runName,
@@ -241,331 +465,76 @@ export function AppShell() {
 			<ActivityPanel
 				rows={rows}
 				newSeen={page.newSeen}
-				onOpenExperiment={(experiment) => openPick({ experiment })}
+				onGo={goTo}
+				beat={beat}
+				stopped={disconnected}
+				address={
+					opened.place === "address" ? (
+						<AddressField
+							projectName={projectName}
+							graphIds={graphs.map((graph) => graph.graph_id)}
+							experiments={experiments.experiments}
+							held={{
+								labsOutside: experiments.labsOutside,
+								shownRuns: runsHeldWhole,
+							}}
+							current={labPlace?.experiment ?? openExperiment?.id}
+							onGo={goTo}
+							onClose={opened.close}
+						/>
+					) : (
+						<AddressBar
+							address={[projectName, shownAddress].join("/")}
+							problem={linkProblem}
+							onOpen={opened.openAddress}
+						/>
+					)
+				}
 			/>
 		</div>
 	);
 }
 
-/** An experiment at its budget marks the Experiments entry as "with you" does, until `--end` (experience-fixes#D18). */
+/** An experiment at its budget marks the Experiments entry as "waiting for the human" does, until `--end` (experience-fixes#D18). */
 const isBudgetReached = (list: ExperimentList): boolean =>
 	list.experiments.some((each) => each.state === "budget reached");
 
-/** The Experiments screen's first place: the open experiment first, else the newest, else the newest lab outside any (experiments#D35 (6)). */
+/** The newest experiment, not ended, that needs the human. */
+const waitingIn = (list: ExperimentList) =>
+	list.experiments.find((each) => each.state !== "ended" && each.waitsForHuman);
+
+/** Where the menu's Experiments goes: the one that waits for the human, the picker if several do; else where it was. */
+function experimentsPlaceOf(
+	list: ExperimentList,
+	shown: LabPlace | undefined,
+): LabPlace {
+	const waiting = list.experiments.filter(
+		(each) => each.state !== "ended" && each.waitsForHuman,
+	);
+	const [first] = waiting;
+	if (waiting.length > 1)
+		return {
+			lab: "",
+			experiment: waiting.some(({ id }) => id === shown?.experiment)
+				? shown?.experiment
+				: first?.id,
+			choose: Date.now(),
+		};
+	if (first) return { lab: "", experiment: first.id };
+	return shown
+		? { lab: shown.lab, experiment: shown.experiment }
+		: firstPlaceOf(list);
+}
+
+/** The Experiments screen's first place: the newest experiment that needs the human, else the newest, else the newest lab outside any (experiments#D35 (6)). */
 function firstPlaceOf(list: ExperimentList): LabPlace {
-	const experiment = list.experiments[0]?.id;
+	const experiment = (waitingIn(list) ?? list.experiments[0])?.id;
 	return experiment
 		? { lab: "", experiment }
 		: { lab: list.labsOutside[0] ?? "" };
 }
 
-/** The Experiments screen's place; the round the person opened shows until the next act moves the page (v2-F11). */
+/** The Experiments screen's place; with the round the human opened (v2-F11). */
 function labPlaceShown(shown: PageAddress | undefined): LabPlace | undefined {
 	return shown && isLabPlace(shown) ? shown : undefined;
-}
-
-/** The footer sums the servers: all up, or how many are not (v2-F14, prototype p-states 3). */
-function ServersSummary(props: {
-	servers: AgentServerState[];
-	/** An app project: no Agent Server to attach. */
-	app?: boolean;
-}) {
-	const total = props.servers.length;
-	const notUp = props.servers.filter(
-		(server) => (server.state ?? (server.up ? "up" : "cant-reach")) !== "up",
-	);
-	const light =
-		total === 0
-			? "dot off"
-			: notUp.length === 0
-				? "dot"
-				: notUp.length === total
-					? "dot down"
-					: "dot some-down";
-	// app-project#1261: an app project has no Agent Server, only its captured calls
-	if (props.servers.every(isAppServer) && (total > 0 || props.app))
-		return (
-			<span title="an app project: runs built from the app's captured calls">
-				<i className="dot" />
-				app · calls captured
-			</span>
-		);
-	const words =
-		total === 0
-			? "no server attached"
-			: notUp.length === 0
-				? `${total} ${total === 1 ? "server" : "servers"} up`
-				: `${notUp.length} of ${total} ${total === 1 ? "server" : "servers"} not up`;
-	return (
-		<span title="the Agent Servers, by URL, as Studio connects">
-			<i className={light} />
-			{words}
-		</span>
-	);
-}
-
-/** A graph's state in a word, beside its name in the sidebar (v4-F15). */
-const graphStateShort: Record<GraphServingState, string> = {
-	up: "up",
-	reloading: "reloading",
-	"cant-reach": "down",
-	unhealthy: "unhealthy",
-	"needs-credentials": "credentials",
-	gone: "gone",
-};
-
-function TopBar(props: {
-	state: InstanceState | null;
-	/** The bench no longer answers: a grey dot, "disconnected" in the follow slot (experience-fixes#D15). */
-	disconnected: boolean;
-	address: string;
-	/** The `/` field, in place of the address while it is open. */
-	addressField?: ReactNode;
-	onOpenAddress: () => void;
-	theme: string;
-	onToggleTheme: () => void;
-	graphName?: string;
-	runName?: string;
-	liveSeq: number;
-	tool: PageTool;
-	onTool: (tool: PageTool) => void;
-	runPicker?: ReactNode;
-}) {
-	const projectName = props.state?.project.name ?? "";
-	return (
-		<header className="tb" data-component="top-bar">
-			<div
-				className="inst"
-				title={props.state?.project.folder}
-				data-component="instance-switcher"
-			>
-				<span
-					className={props.disconnected ? "dot off" : "dot"}
-					data-testid="bench-dot"
-				/>
-				<b data-testid="project-name">{projectName}</b>
-				{props.state && <span className="f">:{props.state.instance.port}</span>}
-				<a
-					className="f all-projects"
-					href="http://localhost:4174/"
-					title="every project on this machine: the index"
-					data-component="all-projects-link"
-				>
-					all projects
-				</a>
-			</div>
-			<RecordBar
-				recording={props.state?.recording}
-				disconnected={props.disconnected}
-			/>
-			{props.graphName && (
-				<div
-					className="name"
-					data-testid="graph-name"
-					data-component="graph-switcher"
-					title="g: switch graph"
-				>
-					{props.graphName}
-				</div>
-			)}
-			{props.graphName && (
-				<div className="tabs" role="tablist" data-component="tool-tabs">
-					{PAGE_TOOLS.map((each, index) => (
-						<button
-							type="button"
-							role="tab"
-							key={each.tool}
-							aria-selected={props.tool === each.tool}
-							className={props.tool === each.tool ? "tab on" : "tab"}
-							data-testid={`tool-tab-${each.tool}`}
-							onClick={(event) => {
-								props.onTool(each.tool);
-								releaseFocusAfterPointer(event);
-							}}
-						>
-							{each.label}
-							{each.tool === "client" && props.graphName && props.runName && (
-								<ClientMismatchMark
-									graphId={props.graphName}
-									runName={props.runName}
-									liveSeq={props.liveSeq}
-								/>
-							)}
-							<kbd>{index + 1}</kbd>
-						</button>
-					))}
-				</div>
-			)}
-			{props.runPicker}
-			{props.addressField ?? (
-				// biome-ignore lint/a11y/useSemanticElements: the address bar holds the address and opens the field; a button would not hold the text as one.
-				<div
-					className="addr"
-					title="the canonical address, to paste to the agent; / or Enter to go to another"
-					data-testid="address-bar"
-					data-component="address-bar"
-					role="button"
-					tabIndex={0}
-					onKeyDown={(event) => {
-						if (event.key === "Enter") props.onOpenAddress();
-					}}
-					onClick={props.onOpenAddress}
-				>
-					<span className="f">gbench://</span>
-					<b>{props.address}</b>
-				</div>
-			)}
-			<div
-				className={props.disconnected ? "follow" : "follow on"}
-				data-testid="follow-state"
-			>
-				{props.disconnected ? "disconnected" : "following"}
-			</div>
-			<button
-				type="button"
-				className="theme"
-				title="theme"
-				aria-label={
-					props.theme === "dark"
-						? "switch to light theme"
-						: "switch to dark theme"
-				}
-				data-testid="theme-toggle"
-				onClick={(event) => {
-					props.onToggleTheme();
-					releaseFocusAfterPointer(event);
-				}}
-			>
-				{props.theme === "dark" ? "☀" : "☾"}
-			</button>
-		</header>
-	);
-}
-
-export function Sidebar(props: {
-	state: InstanceState | null;
-	experimentCount: number;
-	onLabs: boolean;
-	labsMarked: boolean;
-	onExperiments: () => void;
-	marks: Record<string, GraphMark>;
-	shownGraph?: string;
-	onShow: (graphId: string) => void;
-}) {
-	const servers = props.state?.servers ?? [];
-	return (
-		<nav className="sb" data-component="sidebar-servers">
-			<button
-				type="button"
-				className={props.onLabs ? "xnav on" : "xnav"}
-				title="the project's experiments"
-				data-testid="experiments-entry"
-				data-component="experiments-nav"
-				onClick={props.onExperiments}
-			>
-				<ExperimentsIcon />
-				<span className="xnl">Experiments</span>
-				{props.labsMarked && (
-					<span
-						className="gmark new"
-						data-testid="experiments-mark"
-						title="an experiment waits for you or reached its budget, or a lab acted on while the view was held"
-					/>
-				)}
-				<span className="c" data-testid="experiments-count">
-					{props.experimentCount}
-				</span>
-			</button>
-			{servers.length === 0 && props.state?.langgraphConfig !== null && (
-				<div className="empty2" data-testid="sidebar-no-graph">
-					no graph attached yet
-				</div>
-			)}
-			{servers.map((server) => (
-				<div key={server.url} data-testid="sidebar-server">
-					<div className="srv" data-component="server-row">
-						<span className={server.up ? "dot" : "dot off"} />
-						{isAppServer(server) ? "the app" : server.url} · {server.language}
-						{!isAppServer(server) && captureStatusWordsOf(server) && (
-							<span
-								className="sst"
-								data-testid="server-capture"
-								data-component="capture-status"
-								title={captureStatusWordsOf(server)}
-							>
-								{captureStatusWordsOf(server)}
-							</span>
-						)}
-						<span
-							className="sst attach-source"
-							data-testid="server-attach-source"
-							data-component="attach-source"
-						>
-							{isAppServer(server) ? "" : attachSourceWordsOf(server)}
-						</span>
-						{server.state && server.state !== "up" && (
-							<span className="sst" data-testid="server-state">
-								{stateWords(server.state, server.url)}
-							</span>
-						)}
-					</div>
-					{server.graphs.map((graph) => (
-						<button
-							type="button"
-							className={`g${graph.graph_id === props.shownGraph ? " on" : ""}${graph.state && graph.state !== "up" ? " dim" : ""}`}
-							key={graph.graph_id}
-							data-testid={`sidebar-graph-${graph.graph_id}`}
-							data-component="graph-row"
-							onClick={() => props.onShow(graph.graph_id)}
-						>
-							<span className="gname">{graph.name}</span>
-							{graph.runCount !== undefined && (
-								<span className="c" data-testid="graph-run-count">
-									{graph.runCount}r
-								</span>
-							)}
-							{graph.state && graph.state !== "up" && (
-								<span className="gstate">{graphStateShort[graph.state]}</span>
-							)}
-							{props.marks[graph.graph_id] && (
-								<span
-									className={`gmark ${props.marks[graph.graph_id]}`}
-									data-testid={`mark-${graph.graph_id}`}
-									title={props.marks[graph.graph_id]}
-								/>
-							)}
-						</button>
-					))}
-				</div>
-			))}
-			<div
-				className="sbstat"
-				data-testid="sources-line"
-				data-component="sources-status"
-			>
-				<ServersSummary
-					servers={servers}
-					app={props.state?.langgraphConfig === null}
-				/>
-			</div>
-		</nav>
-	);
-}
-
-/** The prototype's flask, its Experiments icon. */
-function ExperimentsIcon() {
-	return (
-		<svg
-			className="ic"
-			viewBox="0 0 16 16"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="1.5"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-		>
-			<path d="M6 2h4M6.75 2v4.4L3.2 12.6A1 1 0 0 0 4.07 14.1h7.86a1 1 0 0 0 .87-1.5L9.25 6.4V2M4.7 10.25h6.6" />
-		</svg>
-	);
 }

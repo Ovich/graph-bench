@@ -4,6 +4,8 @@
 import type { DiffShape } from "@graph-bench/contracts";
 import { useState } from "react";
 import { JsonViewer } from "../../lib/json-viewer";
+import { TextChange } from "../../lib/text-change";
+import "./changes.css";
 
 /** large-state US5: a long table pages by this many rows. */
 const TABLE_ROWS = 20;
@@ -11,11 +13,47 @@ const MARK = { added: "+", removed: "−", changed: "~", same: " " } as const;
 
 function ValueCell(props: { value: unknown; path: string }) {
 	return typeof props.value === "object" && props.value !== null ? (
-		<JsonViewer value={props.value} path={props.path} openDepth={0} />
+		<JsonViewer
+			value={props.value}
+			path={props.path}
+			openDepth={0}
+			toolbar={false}
+		/>
 	) : (
 		<code className="ch-scalar">
 			{JSON.stringify(props.value) ?? "(absent)"}
 		</code>
+	);
+}
+
+const isPlain = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** An item changed: each field that differs, its old and its new value. */
+function ItemChange(props: { old: unknown; now: unknown; path: string }) {
+	const { old, now, path } = props;
+	if (typeof old === "string" && typeof now === "string")
+		return <TextChange old={old} now={now} />;
+	if (!isPlain(old) || !isPlain(now))
+		return (
+			<div className="ch-was">
+				<ValueCell value={old} path={path} />
+				<span className="ch-arrow">→</span>
+				<ValueCell value={now} path={path} />
+			</div>
+		);
+	const keys = [...new Set([...Object.keys(old), ...Object.keys(now)])].filter(
+		(key) => JSON.stringify(old[key]) !== JSON.stringify(now[key]),
+	);
+	return (
+		<>
+			{keys.map((key) => (
+				<div className="ch-field" key={key}>
+					<code className="ch-key">{key}</code>
+					<ItemChange old={old[key]} now={now[key]} path={`${path}.${key}`} />
+				</div>
+			))}
+		</>
 	);
 }
 
@@ -46,7 +84,7 @@ export function ShapedDiff(props: { shape: DiffShape; path: string }) {
 					<table className="ch-table">
 						<thead>
 							<tr>
-								<th>{shape.keyedBy ?? "match"}</th>
+								<th>{shape.keyedBy ?? ""}</th>
 								<th>change</th>
 								<th>item</th>
 							</tr>
@@ -58,24 +96,18 @@ export function ShapedDiff(props: { shape: DiffShape; path: string }) {
 									key={row.key ?? `value-${page}-${index}`}
 								>
 									<td>
-										<code>{row.key ?? "by value"}</code>
+										<code>{row.key ?? ""}</code>
 									</td>
 									<td className={`ch-how ${row.how}`}>
 										{MARK[row.how]} {row.how}
 									</td>
 									<td>
 										{row.how === "changed" ? (
-											<div className="ch-was">
-												<ValueCell
-													value={row.old}
-													path={`${path}${row.key ?? ""}`}
-												/>
-												<span className="ch-arrow">→</span>
-												<ValueCell
-													value={row.new}
-													path={`${path}${row.key ?? ""}`}
-												/>
-											</div>
+											<ItemChange
+												old={row.old}
+												now={row.new}
+												path={`${path}${row.key ?? ""}`}
+											/>
 										) : (
 											<ValueCell
 												value={row.how === "removed" ? row.old : row.new}

@@ -8,6 +8,7 @@ import {
 	EXIT,
 	type RecordingSummary,
 	type RecordingSwitch,
+	shownStatusOf,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -135,7 +136,7 @@ function briefLine(records: Records): string {
 	const open = records.recordings.current();
 	return open
 		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})`
-		: "recording: off · nothing new is kept · ask the person to press Record on the page, or: gbench record on";
+		: "recording: off · nothing new is kept · ask the human to press Record on the page, or: gbench record on";
 }
 
 /** The answer of a `run` or `resume` while the bench does not record (recording#D3): the run went on, nothing kept. */
@@ -147,7 +148,7 @@ function notRecordedAnswer(
 	return answerOf(
 		context,
 		verb,
-		`${started.graphId}/thread:${started.threadId}  started on its server, not kept: recording: off\nask the person to press Record on the page, or: ${RECORD_ON_LINE}`,
+		`${started.graphId}/thread:${started.threadId}  started on its server, not kept: recording: off\nask the human to press Record on the page, or: ${RECORD_ON_LINE}`,
 		[RECORD_ON_LINE],
 		EXIT.done,
 		{ recorded: false, graph: started.graphId, thread: started.threadId },
@@ -233,7 +234,7 @@ function recordingRunsAnswer(
 			);
 			for (const run of ofGraph.filter((each) => each.threadId === threadId))
 				lines.push(
-					`      ${run.name} ${localSecondsOf(run.startedAt)} ${run.status} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
+					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
 				);
 		}
 	}

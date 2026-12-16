@@ -31,7 +31,7 @@ export function skipReasonOf(
 	return undefined;
 }
 
-export interface VerbResult {
+interface VerbResult {
 	code: number;
 	out: string;
 }

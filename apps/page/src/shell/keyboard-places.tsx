@@ -1,8 +1,12 @@
 // The graph switcher (`g`) and the address field (`/`) of the prototype v17's p-find (see-graph#D27). Read-only: they only move the page.
-import type { GraphMark, GraphState } from "@graph-bench/contracts";
+import type {
+	ExperimentSummary,
+	GraphMark,
+	GraphState,
+} from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
-import { addressFrom } from "./page-address";
+import { addressFrom, checkedAddress, type HeldPlaces } from "./page-address";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
@@ -64,15 +68,54 @@ export function GraphSwitcher(props: {
 						)}
 					</button>
 				))}
-				{shown.length === 0 && <div className="pal-none">no graph matches</div>}
+				{shown.length === 0 && (
+					<div className="pal-none">
+						{props.graphs.length
+							? "no graph matches"
+							: "No graph is attached, so no run is recorded. Your agent attaches your graph; then runs are kept while Record is on."}
+					</div>
+				)}
 			</div>
 		</div>
+	);
+}
+
+/** The place shown, whole, at the foot: click, `/` or Enter to go to another. */
+export function AddressBar(props: {
+	address: string;
+	/** A link that names nothing: the page stayed where it was. */
+	problem?: string;
+	onOpen: () => void;
+}) {
+	return (
+		<>
+			{props.problem && (
+				<span className="addr-problem" data-testid="address-problem">
+					{props.problem}
+				</span>
+			)}
+			<button
+				type="button"
+				className="addr"
+				title={`gbench://${props.address}: the address your agent takes; click to go to another`}
+				data-testid="address-bar"
+				data-component="address-bar"
+				onClick={props.onOpen}
+			>
+				<span className="f">gbench://</span>
+				<b>{props.address}</b>
+			</button>
+		</>
 	);
 }
 
 export function AddressField(props: {
 	projectName: string;
 	graphIds: string[];
+	experiments: ExperimentSummary[];
+	held: HeldPlaces;
+	/** The experiment shown, or open. */
+	current?: string;
 	onGo: (address: PageAddress) => void;
 	onClose: () => void;
 }) {
@@ -93,10 +136,20 @@ export function AddressField(props: {
 					setProblem(null);
 				}}
 				onBlur={props.onClose}
-				onKeyDown={(event) => {
+				onKeyDown={async (event) => {
 					if (event.key === "Escape") props.onClose();
 					if (event.key !== "Enter") return;
-					const reading = addressFrom(typed, props.projectName, props.graphIds);
+					// read once, when it is entered; the page stays where it is if it is not there
+					const reading = await checkedAddress(
+						addressFrom(
+							typed,
+							props.projectName,
+							props.graphIds,
+							props.experiments,
+							props.held,
+							props.current,
+						),
+					);
 					if ("problem" in reading) return setProblem(reading.problem);
 					props.onGo(reading.goTo);
 					props.onClose();

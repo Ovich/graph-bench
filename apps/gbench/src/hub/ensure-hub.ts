@@ -10,7 +10,7 @@ const PING_TIMEOUT_MS = 500;
 const START_LIMIT_MS = 3_000;
 const STOP_LIMIT_MS = 3_000;
 
-export interface HubDeps {
+interface HubDeps {
 	benchHome: string;
 	port: number;
 	/** Starts `serve-hub <port>` detached; its pid. */
@@ -26,7 +26,7 @@ export type HubState =
 	| { running: true; url: string; version: string; pid: number }
 	| { running: false; url: string; heldBy: number | null };
 
-export async function hubPingAt(port: number): Promise<HubPing | null> {
+async function hubPingAt(port: number): Promise<HubPing | null> {
 	try {
 		const response = await fetch(`http://127.0.0.1:${port}/_hub/ping`, {
 			signal: AbortSignal.timeout(PING_TIMEOUT_MS),

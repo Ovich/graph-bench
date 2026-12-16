@@ -1,38 +1,61 @@
-// What the navigation, the Overview and an opened idea draw alike (ideas-and-judge#1265): the mark of where an idea
-// stands, its name, and who judged it. All of it is read from `ideasOf`.
-import type { ExperimentIdea, IdeaStanding } from "@graph-bench/contracts";
+// What the lists and the panes of an experiment draw alike: a moment, when a row was last sent, a version's name.
+import type { ExperimentIdea } from "@graph-bench/contracts";
+import { momentOf, momentWordsOf, wholeMomentOf } from "../lib/local-time";
 
-const CHIP_LOOKS: Record<IdeaStanding, string> = {
-	baseline: "base",
-	next: "next",
-	dropped: "drop",
-	kept: "kept",
-	"to confirm": "confirm",
-	"your call": "call",
-};
+/** A moment beside what happened then, the whole date in its title. */
+export const Moment = (props: { at: string; what: string }) => (
+	<time
+		className="moment"
+		dateTime={props.at}
+		title={`${props.what} ${wholeMomentOf(props.at)}`}
+	>
+		{momentWordsOf(props.at)}
+	</time>
+);
 
-/** The chip of the idea's verdict; with none, a quiet dot that moves while its tries are sent. */
-export function IdeaMark(props: { idea: ExperimentIdea }) {
-	const { standing, status } = props.idea;
-	if (standing)
-		return (
-			<span
-				className={`xchip ${CHIP_LOOKS[standing]}`}
-				data-testid="idea-standing"
-				data-component="experiment-verdict-chip"
-			>
-				{standing}
-			</span>
-		);
+const SENDING = "sending…";
+/** What a list says of when a row was sent. */
+export interface LastSent {
+	/** When its newest round started. */
+	at: string;
+	rounds: { sending?: number }[];
+}
+const isSending = (row: LastSent) => row.rounds.some((round) => round.sending);
+
+/**
+ * When a row's newest round started, the time the order goes by; while a try of it is being sent, that.
+ */
+export function SentAt(props: LastSent & { timeOnly?: boolean }) {
+	const { day, time } = momentOf(props.at);
+	const sending = isSending(props);
 	return (
-		<i
-			className={status === "sending" ? "xdot live" : "xdot"}
-			role="img"
-			aria-label={status}
-			title={status}
-		/>
+		<time
+			className="r sent"
+			dateTime={props.at}
+			title={`last sent ${wholeMomentOf(props.at)}`}
+			data-testid="sent-at"
+		>
+			{sending ? (
+				SENDING
+			) : (
+				<>
+					{day && !props.timeOnly && <span>{day} </span>}
+					<span>{time}</span>
+				</>
+			)}
+		</time>
 	);
 }
+
+/** What that takes for these rows, in characters: never less than the word, or the columns would step aside at each send. */
+export const sentCharsOf = (rows: LastSent[]): number =>
+	Math.max(
+		SENDING.length,
+		...rows.map((row) => {
+			const { day, time } = momentOf(row.at);
+			return isSending(row) ? 0 : (day ? `${day} ${time}` : time).length;
+		}),
+	);
 
 /** The idea in the agent's words; a baseline's is its call, by its lab, and one sent with no why goes by its variant. */
 export const ideaTitleOf = (idea: ExperimentIdea): string =>
@@ -41,37 +64,5 @@ export const ideaTitleOf = (idea: ExperimentIdea): string =>
 		? `The recorded call · ${idea.cases[0]?.lab}`
 		: (idea.cases[0]?.variant ?? ""));
 
-/** The agent's words as a sentence another can follow: a stop unless they end with one. */
-export const sentenceOf = (words: string): string =>
-	/[.!?…:]$/.test(words.trim()) ? words.trim() : `${words.trim()}.`;
-
-/** What the agent asked the person on the idea, and their answer. */
-export function AnsweredAsks(props: { idea: ExperimentIdea }) {
-	return props.idea.asked?.map((each) => (
-		<span className="xline mu" key={each.question} data-testid="idea-answer">
-			asked: {each.question} you: “{each.words}”
-		</span>
-	));
-}
-
-export const isBaselineIdea = (idea: ExperimentIdea): boolean =>
+const isBaselineIdea = (idea: ExperimentIdea): boolean =>
 	idea.cases[0]?.rounds[0]?.baseline === true;
-
-export function JudgedMark(props: { idea: ExperimentIdea }) {
-	const { judged } = props.idea;
-	if (!judged) return null;
-	return (
-		<span
-			className="xself"
-			title={
-				judged === "self-judged"
-					? "a check on one of its versions has no grade by anyone but the main agent"
-					: "its replies were graded by someone who may have known which version each was"
-			}
-			data-testid="idea-judged"
-			data-component="experiment-self-judged"
-		>
-			{judged}
-		</span>
-	);
-}

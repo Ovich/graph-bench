@@ -92,7 +92,7 @@ function exampleValueOf(
 }
 
 /** An input built from the input schema: each property's default, else its first example, nested objects built alike; undefined when a required one has none (D16, D40 (8)). */
-export function exampleFromSchema(schema: unknown): unknown {
+function exampleFromSchema(schema: unknown): unknown {
 	const root = schema as JsonSchema | undefined;
 	if (!root || typeof root !== "object") return undefined;
 	const full = resolved(root, root, 0);

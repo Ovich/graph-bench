@@ -20,9 +20,9 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | cache-header, cache-bar, cache-tool, cache-stats | `agent` (run 2 reads what run 1 wrote), `thread` |
 | cache-node-filter, cache-legend, cache-calls, cache-request-bar, cache-timeline | `agent`, `thread` (5m and 1h markers, a write then reads) |
 | experiments-header, experiments-bar, experiments-tool, experiments-nav | `experiment` |
-| experiment-head, experiment-picker, experiment-state, experiment-budget, experiment-mandate, experiment-steps, experiment-overview, experiment-overview-link, experiment-overview-entry, experiment-idea-row, experiment-verdict-chip, experiment-idea, experiment-decision, experiment-self-judged, experiment-cases | `experiment` (mandate, agreed, a round, a verdict) |
-| experiment-rubric, experiment-check-counts, experiment-steering, experiment-asked | none yet: the components gate makes them (a rubric, a grade, words given unasked, an ask) |
-| experiment-peers | `experiment` (the mandate names a peer, who files its verdict) |
+| experiment-head, experiment-picker, experiment-state, experiment-mandate, experiment-version-row, experiment-idea, experiment-change, experiment-call | `experiment` (mandate, agreed, a version sent) |
+| experiment-comparison-row, experiment-comparison, experiment-pairs | none yet: `apps/page/e2e/comparisons.spec.ts` fills a bench with them (`tools/fill-bench`) |
+| experiment-rubric, experiment-asked | none yet: the components gate makes them (a rubric, a grade, words given unasked, an ask) |
 | pause-toggle | `experiment`, while it is open (press it on the page) |
 | lab-mode, lab-rounds, lab-round-call, lab-round-parent, lab-round-context | `lab`, `experiment` |
 | call-model, call-parameters, call-block, call-context | `agent`, `steps` (parameters `thinking` and `effort`, kept because capture is exact) |

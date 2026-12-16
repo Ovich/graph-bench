@@ -38,6 +38,24 @@ export function pathOfNamespace(namespace: string[]): string[] {
 		.map((part) => part.split(":")[0] ?? part);
 }
 
+/**
+ * The task a call ran in: the id that ends its namespace, `research:<id>|think:<id>`; none where a segment has no id.
+ * `copyId`: inside a subgraph, the id of the first segment, which names the parallel copy of the outer node.
+ */
+export function taskFieldOf(checkpointNs: string): {
+	taskId?: string;
+	copyId?: string;
+} {
+	const ids = checkpointNs
+		.split("|")
+		.filter((part) => part.includes(":"))
+		.map((part) => part.split(":").at(-1));
+	const taskId = ids.at(-1);
+	if (!taskId) return {};
+	const copyId = ids.length > 1 ? ids[0] : undefined;
+	return { taskId, ...(copyId ? { copyId } : {}) };
+}
+
 type Timing = Pick<
 	CallChange,
 	"firstContentMs" | "firstThinkingMs" | "firstTextMs" | "lastChunkMs"
@@ -121,6 +139,7 @@ export class CallFold {
 							...(event.stateMessageIds.length
 								? { stateMessageIds: event.stateMessageIds }
 								: {}),
+							...taskFieldOf(event.at.checkpointNs),
 						},
 						context: event.messages,
 						// call-labs#D34: the start's messages as received, a lab's exact rebuild

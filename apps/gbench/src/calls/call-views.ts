@@ -3,7 +3,6 @@
 import {
 	type Block,
 	type CachedPrefixEnd,
-	type CallCapture,
 	type CallCost,
 	type CallDetail,
 	type CallParameters,
@@ -87,7 +86,7 @@ function blockOf(address: string, role: Block["role"], part: Part): Block {
  * The context's blocks (calls#D13): the system messages' parts lifted out as `system[j]`, then Anthropic's `messages`,
  * consecutive tool and user messages merged into one user message, each part `messages[i].content[j]`.
  */
-export function contextBlocksOf(messages: Message[]): Block[] {
+function contextBlocksOf(messages: Message[]): Block[] {
 	const system = messages
 		.filter((message) => message.role === "system")
 		.flatMap((message) => message.parts)
@@ -138,9 +137,7 @@ export function requestOf(call: CallRecord): {
 const ttlOf = (cacheControl: unknown): "5m" | "1h" =>
 	fieldsOf(cacheControl).ttl === "1h" ? "1h" : "5m";
 
-export function responseBlocksOf(
-	response: StoredResponse | undefined,
-): Block[] {
+function responseBlocksOf(response: StoredResponse | undefined): Block[] {
 	if (!response) return [];
 	return response.parts.map((part, j) =>
 		blockOf(`response.content[${j}]`, "assistant", part),
@@ -193,6 +190,8 @@ export interface CallFacts {
 	cost: CallCost;
 	/** The cost as the CLI prints it, in cost/'s words. */
 	costText: string;
+	/** The cost in its four parts, as the CLI prints them; absent when not priced. */
+	costByKindText?: string;
 }
 
 /** A run's facts by call number, `0001`. */
@@ -201,14 +200,20 @@ export type RunFacts = Map<string, CallFacts>;
 const factsFor = (call: CallRecord, facts: RunFacts | undefined) =>
 	call.n === undefined ? undefined : facts?.get(callNumberOf(call.n));
 
+/** A call's row; `read` is what the hook captured of it, when the caller has it: its capture, effort and task. */
 export function rowOf(
 	run: CallsRun & { startedAt: string },
 	call: CallRecord,
 	facts?: RunFacts,
-	capture?: CallCapture,
-	effort?: string,
+	read?: ReadCall,
 ): CallRow {
 	const found = factsFor(call, facts);
+	const capture = read && call.kind === "model" ? captureOf(read) : undefined;
+	const effort = read ? effortOf(read) : undefined;
+	const ownTask = fieldsOf(call.params).taskId;
+	const taskId =
+		read?.captured?.last.taskId ??
+		(typeof ownTask === "string" ? ownTask : undefined);
 	const usage = fieldsOf(call.usage);
 	const startedAtMs = Date.parse(run.startedAt);
 	const response = replyOf(call);
@@ -255,12 +260,14 @@ export function rowOf(
 		source: call.source,
 		...(capture ? { capture } : {}),
 		...(effort ? { effort } : {}),
+		...(taskId ? { taskId } : {}),
 		...stopFieldsOf(call, response),
 		...(found
 			? {
 					read: found.read,
 					written: found.written,
 					cost: found.cost.cost,
+					...(found.cost.dollars ? { dollars: found.cost.dollars } : {}),
 					...(found.cost.why ? { costWhy: found.cost.why } : {}),
 					outcome: found.outcome,
 				}
@@ -318,13 +325,7 @@ export function detailOf(
 	const context = contextBlocksOf(messages);
 	const cachedPrefixEnd = cachedPrefixEndOf(call, context);
 	return {
-		row: rowOf(
-			run,
-			call,
-			facts,
-			call.kind === "model" ? captureOf(read) : undefined,
-			effortOf(read),
-		),
+		row: rowOf(run, call, facts, read),
 		parameters: parametersOf(read),
 		context,
 		response: responseBlocksOf(response),
@@ -508,26 +509,12 @@ export function rowsOf(
 	reads: ReadCall[],
 	facts?: RunFacts,
 ): CallRow[] {
-	const captureBySeq = new Map(
-		reads.map((read) => [
-			read.record.seq,
-			read.record.kind === "model" ? captureOf(read) : undefined,
-		]),
-	);
-	const effortBySeq = new Map(
-		reads.map((read) => [read.record.seq, effortOf(read)]),
-	);
+	const readBySeq = new Map(reads.map((read) => [read.record.seq, read]));
 	return customRunsOf(reads.map((read) => read.record)).map((events) => {
 		const [first] = events as [CallRecord, ...CallRecord[]];
 		return first.kind === "custom" && events.length > 1
 			? customRowOf(run, events)
-			: rowOf(
-					run,
-					first,
-					facts,
-					captureBySeq.get(first.seq),
-					effortBySeq.get(first.seq),
-				);
+			: rowOf(run, first, facts, readBySeq.get(first.seq));
 	});
 }
 

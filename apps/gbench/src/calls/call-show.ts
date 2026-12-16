@@ -12,6 +12,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import {
 	blockNotesOf,
 	replyMissNote,
@@ -68,7 +69,7 @@ export interface ShowOptions {
 }
 
 /** A `gbench show` line, its address quoted as sh and both PowerShells take it (calls#D19), else a hint (SECURITY.md). */
-export function showLineOf(address: string, ...more: string[]): string {
+function showLineOf(address: string, ...more: string[]): string {
 	return gbenchLine("show", address, ...more);
 }
 
@@ -130,8 +131,6 @@ function rowLine(row: CallRow): string {
 			].join("  ");
 	}
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** `calls: 2 model calls, 1 tool` (calls#D19, D34). */
 export function countsLine(counts: { calls: number; tools: number }): string {
@@ -300,6 +299,7 @@ function headerLine(
 		...cacheAndCostOf(detail, costText),
 		row.state,
 		`capture ${detail.capture}`,
+		...(row.taskId ? [`task ${row.taskId}`] : []),
 		...(row.error ? [`error: ${row.error}`] : []),
 	].join("  ");
 }
@@ -316,7 +316,6 @@ function capturedLine(detail: CallDetail): string[] {
 			`first byte ${msOf(seen.firstByteMs)}`,
 			`took ${msOf(seen.tookMs)}`,
 			`retries ${retries}${retries > 0 ? ` (${seen.attempts.map((attempt) => attempt.status ?? attempt.error ?? "—").join(", ")})` : ""}`,
-			...(seen.taskId ? [`task ${seen.taskId}`] : []),
 			...(seen.error ? [`hook: ${seen.error}`] : []),
 		].join("  "),
 	];
@@ -365,7 +364,10 @@ function callAnswer({
 }: ShownCall): VerbAnswer {
 	const call = read.record;
 	const detail = detailOf(run, read, options.facts);
-	const costText = options.facts?.get(callNumberOf(call.n ?? 0))?.costText;
+	const found = options.facts?.get(callNumberOf(call.n ?? 0));
+	const costText = found?.costText;
+	const costByKindText =
+		detail.row.state === "failed" ? undefined : found?.costByKindText;
 	const runAddress = `${run.graphId}/${run.name}`;
 	if (options.read) {
 		const json = callJsonOf(detail);
@@ -450,6 +452,7 @@ function callAnswer({
 				];
 	const text = [
 		headerLine(address, detail, costText),
+		...(costByKindText ? [`cost by kind: ${costByKindText}`] : []),
 		...notes.header,
 		...capturedLine(detail),
 		parametersLine(detail),

@@ -6,8 +6,10 @@ export {
 	isExperimentsMarked,
 	isLabPlace,
 	type LabPlace,
-	type LabRoundRef,
+	NEWEST_ACT_KEY,
+	newestActOf,
 	type PageAddress,
 	type PageState,
+	placeOf,
 } from "./page-attention";
 export { usePageAttention } from "./use-page-attention";

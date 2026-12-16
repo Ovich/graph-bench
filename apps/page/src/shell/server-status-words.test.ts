@@ -4,7 +4,7 @@ import {
 	captureStatusWordsOf,
 } from "./server-status-words";
 
-test("a server says how and when it was attached, in the person's words", () => {
+test("a server says how and when it was attached, in the human's words", () => {
 	const at = new Date(2026, 11, 10, 9, 58).toISOString();
 	expect(attachSourceWordsOf({ attachedAt: at, attachedBy: "probe" })).toBe(
 		"attached 09:58 by the start probe",

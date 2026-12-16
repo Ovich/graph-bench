@@ -160,8 +160,8 @@ describe("fixes of verify 1", () => {
 		const writers = StateReading.changed(nested, r1, "document").changes.map(
 			(change) => `${change.stepRef} ${change.writer}`,
 		);
-		expect(writers).toContain("state@1/ns:refine@1 outline");
-		expect(writers).toContain("state@1/ns:refine@2 polish");
+		expect(writers).toContain("state@2/ns:refine@1 outline");
+		expect(writers).toContain("state@2/ns:refine@2 polish");
 	});
 
 	test("V1-6: a channel's description from its $defs", () => {
@@ -309,7 +309,7 @@ describe("field fixes 2: subgraph state (graph-bench-field-fixes-2)", () => {
 
 	test("D3/D10: a subgraph's input step reads @input; @-1 is still read back", () => {
 		const steps = StateReading.steps(nested, r1).map((step) => step.stepRef);
-		expect(steps).toContain("state@1/ns:refine@input");
+		expect(steps).toContain("state@2/ns:refine@input");
 		expect(
 			steps.some((step) => step.includes("@-1/") || /ns:[^@]+@-1/.test(step)),
 		).toBe(false);
@@ -317,7 +317,7 @@ describe("field fixes 2: subgraph state (graph-bench-field-fixes-2)", () => {
 			context,
 			nested,
 			r1,
-			"state@1/ns:refine@-1",
+			"state@2/ns:refine@-1",
 			"",
 			{},
 		);

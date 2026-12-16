@@ -17,7 +17,7 @@ export const SSE = [
 	'event: message_stop\ndata: {"type":"message_stop"}\n\n',
 ].join("");
 
-export type Tags = Partial<Record<string, string | number>>;
+type Tags = Partial<Record<string, string | number>>;
 
 export function callLines(
 	pid: number,

@@ -7,8 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Records } from "../records";
-import { Experiment, experimentVerb, verdictVerb } from ".";
+import { Experiment, experimentVerb } from ".";
 import { briefOf } from "./experiment-reads";
+import { decideJudged } from "./judged.test-support";
 
 const clock = () => new Date("2026-12-11T10:00:00Z");
 
@@ -35,6 +36,9 @@ async function opened(peers: { name: string }[] = []) {
 		good: "g",
 		read: ["response.text"],
 		budget: 5,
+		baseline: "w",
+		cases: 1,
+		self_check: false,
 		involve: "together",
 		peers: peers.map((peer) => ({ ...peer, looks_for: "r" })),
 	});
@@ -76,7 +80,7 @@ test("a brief over more tries than it shows says so, the failed and differing fi
 		tried("w", n, n === 7 ? "odd" : "same", n === 2);
 	for (let n = 1; n <= 5; n++) tried("w-2", n, "same");
 	const brief = briefOf(context, "v:w-2", undefined).text;
-	expect(brief).toContain("tries: v:w-2 5 · parent v:w 15");
+	expect(brief).toContain("samples: v:w-2 5 · parent v:w 15");
 	expect(brief).toContain("showing 5 of 15 tries (failed and differing first");
 	expect(brief).toContain("v:w/t:2  failed: 500 overloaded");
 	expect(brief).toMatch(/v:w\/t:7 {2}response\S*: odd/);
@@ -86,7 +90,7 @@ test("a peer's refiled verdict on the same variant supersedes its earlier one in
 	const { context, tried } = await opened([{ name: "p" }]);
 	tried("w", 1, "same");
 	const file = (what: string, kind: string) =>
-		verdictVerb(context, {
+		decideJudged(context, {
 			verb: "verdict",
 			args: ["v:w", kind, what],
 			flags: { by: "p" },
@@ -103,7 +107,7 @@ test("a peer's refiled verdict on the same variant supersedes its earlier one in
 test("verdicts of one variant under two experiments both stand, each named by its experiment", async () => {
 	const { context, records, tried } = await opened([{ name: "p" }]);
 	tried("w", 1, "same");
-	await verdictVerb(context, {
+	await decideJudged(context, {
 		verb: "verdict",
 		args: ["v:w", "next", "under the first"],
 		flags: { by: "p" },

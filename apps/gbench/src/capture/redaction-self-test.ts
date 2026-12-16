@@ -94,7 +94,7 @@ export type RedactionResult =
 	| { kind: "leaked"; record: string }
 	| { kind: "not-run"; why: string };
 
-/** A record's lines as the person reads them: each body decoded from its base64, the rest as the hook wrote it. */
+/** A record's lines as the human reads them: each body decoded from its base64, the rest as the hook wrote it. */
 function readableRecord(lines: string[]): string {
 	return lines
 		.map((line) => {

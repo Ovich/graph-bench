@@ -1,12 +1,13 @@
 // A project's call labs in the records (call-labs#D13, §3): labs, their variants, their tries, the agent's reads.
 // JSON kept as text, read back whole. What a lab does is `lab/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
-import type {
-	LabFileChange,
-	LabSource,
-	MatchVerdict,
-	TryKind,
-	TryStatus,
+import {
+	type LabFileChange,
+	type LabSource,
+	type MatchVerdict,
+	ONE_WORD_TOKENS,
+	type TryKind,
+	type TryStatus,
 } from "@graph-bench/contracts";
 import { blocksOf } from "./blocks";
 
@@ -50,8 +51,10 @@ export interface TryRecord {
 	status: TryStatus;
 	response?: unknown;
 	usage?: unknown;
-	/** Dollars, absent when not priced. */
+	/** Dollars, absent when not priced, and while it is being sent. */
 	cost?: number;
+	/** The cost is an estimate: the try failed in a way that was probably billed. */
+	estimated?: true;
 	error?: string;
 	/** The hash of the body sent. */
 	bodyHash?: string;
@@ -82,6 +85,7 @@ type TryChange = Partial<
 		| "response"
 		| "usage"
 		| "cost"
+		| "estimated"
 		| "error"
 		| "bodyHash"
 	>
@@ -123,6 +127,12 @@ const variantOf = (row: Row): VariantRecord => ({
 	created: row.created as string,
 });
 
+const readOf = (row: Row): ReadRecord => ({
+	variant: row.variant as string,
+	paths: fromJson<string[]>(row.paths) ?? [],
+	at: row.at as string,
+});
+
 const tryOf = (row: Row): TryRecord => ({
 	variant: row.variant as string,
 	round: row.round as number,
@@ -135,7 +145,14 @@ const tryOf = (row: Row): TryRecord => ({
 	status: row.status as TryStatus,
 	response: fromJson(row.response),
 	usage: fromJson(row.usage),
-	cost: orUndefined(row.cost as number | null),
+	// an estimate until it ends: in no sum of costs (the budget counts what is in flight apart)
+	cost:
+		row.status === "sending"
+			? undefined
+			: orUndefined(row.cost as number | null),
+	...(row.cost_estimated && row.status !== "sending"
+		? { estimated: true }
+		: {}),
 	error: orUndefined(row.error as string | null),
 	bodyHash: orUndefined(row.body_hash as string | null),
 	experiment: orUndefined(row.experiment as number | null),
@@ -149,6 +166,7 @@ const tryColumns: Record<keyof TryChange, string> = {
 	response: "response",
 	usage: "usage",
 	cost: "cost",
+	estimated: "cost_estimated",
 	error: "error",
 	bodyHash: "body_hash",
 };
@@ -206,6 +224,23 @@ export function labReadsOf(database: Database) {
 					.get(name);
 				return row ? variantOf(row) : undefined;
 			},
+			/** Every name a lab or a variant holds: a new one must be none of them. */
+			takenNames: (): string[] =>
+				database
+					.query<{ name: string }, []>(
+						"SELECT name FROM labs UNION SELECT name FROM variants",
+					)
+					.all()
+					.map((row) => row.name),
+			/** The variants made from one, in any lab, the newest lab's first. */
+			childrenOf: (parent: string): string[] =>
+				database
+					.query<{ name: string }, [string]>(
+						`SELECT v.name FROM variants v JOIN labs l ON l.name = v.lab WHERE v.parent = ?
+						ORDER BY l.created DESC, l.rowid DESC, v.created, v.rowid`,
+					)
+					.all(parent)
+					.map((row) => row.name),
 			/** Oldest first. */
 			ofLab: (lab: string): VariantRecord[] =>
 				database
@@ -216,6 +251,13 @@ export function labReadsOf(database: Database) {
 					.map(variantOf),
 		},
 		tries: {
+			/** Every try there is, an ask aside, by its variant and number alone. */
+			names: (): { variant: string; n: number }[] =>
+				database
+					.query<{ variant: string; n: number }, []>(
+						"SELECT variant, n FROM tries WHERE kind = 'try'",
+					)
+					.all(),
 			/** Round by round, try by try. */
 			ofVariant: (variant: string): TryRecord[] =>
 				database
@@ -224,6 +266,69 @@ export function labReadsOf(database: Database) {
 					)
 					.all(variant)
 					.map(tryOf),
+			/** Variants' tries with when each was sent, in that order; no reply. */
+			sentOf: (
+				variants: string[],
+			): { variant: string; n: number; sentMs: number }[] =>
+				database
+					.query<{ variant: string; n: number; sentMs: number }, [string]>(
+						"SELECT variant, n, sent_ms AS sentMs FROM tries WHERE kind = 'try' AND variant IN (SELECT value FROM json_each(?)) ORDER BY sent_ms, variant, n",
+					)
+					.all(JSON.stringify(variants)),
+			/** The variant's answered tries, in all its rounds, and when the newest answer came (epoch ms). */
+			answeredOf: (
+				variant: string,
+			): {
+				count: number;
+				newestMs?: number;
+				dollars: number;
+				/** Those no price covered. */
+				unpriced: number;
+			} => {
+				const row = database
+					.query<
+						{
+							count: number;
+							newest: number | null;
+							dollars: number | null;
+							unpriced: number | null;
+						},
+						[string]
+					>(
+						"SELECT COUNT(*) AS count, MAX(ended_ms) AS newest, SUM(cost) AS dollars, SUM(cost IS NULL) AS unpriced FROM tries WHERE variant = ? AND kind = 'try' AND status = 'answered'",
+					)
+					.get(variant);
+				return {
+					count: row?.count ?? 0,
+					dollars: row?.dollars ?? 0,
+					unpriced: row?.unpriced ?? 0,
+					...(row?.newest ? { newestMs: row.newest } : {}),
+				};
+			},
+			/** Answers no price covered when they came: the model each was sent to, and what the API said it used. */
+			unpriced: (): (TryRef & {
+				lab: string;
+				model: string | null;
+				speed: string | null;
+				usage: unknown;
+			})[] =>
+				database
+					.query<
+						TryRef & Record<"lab" | "model" | "speed" | "usage", string>,
+						[]
+					>(
+						`SELECT t.variant, t.round, t.n, t.usage, v.lab, json_extract(v.request, '$.model') AS model, json_extract(v.request, '$.speed') AS speed
+						FROM tries t JOIN variants v ON v.name = t.variant WHERE t.status = 'answered' AND t.cost IS NULL AND t.usage IS NOT NULL`,
+					)
+					.all()
+					.map((row) => ({ ...row, usage: JSON.parse(row.usage) as unknown })),
+			/** The tries of the variant's last round that a stopped instance cut. */
+			cutInLastRoundOf: (variant: string): number =>
+				database
+					.query<{ cut: number }, [string]>(
+						"SELECT COUNT(*) AS cut FROM tries WHERE variant = ?1 AND error LIKE 'cut: %' AND round = (SELECT MAX(round) FROM tries WHERE variant = ?1)",
+					)
+					.get(variant)?.cut ?? 0,
 			/** The variant's last round, 0 when none. */
 			lastRoundOf: (variant: string): number =>
 				database
@@ -238,14 +343,44 @@ export function labReadsOf(database: Database) {
 						"SELECT MAX(n) AS n FROM tries WHERE variant = ? AND kind = 'try'",
 					)
 					.get(variant)?.n ?? 0,
-			/** Every try sent under an experiment, round by round (experiments#D13). */
-			ofExperiment: (experiment: number): TryRecord[] =>
+			/** Every try sent under an experiment, or those of some variants, round by round (experiments#D13); a response only when it is one word's. */
+			ofExperiment: (
+				experiment: number,
+				variants?: ReadonlySet<string>,
+			): TryRecord[] =>
+				database
+					.query<Row, (number | string)[]>(
+						`SELECT variant, round, n, kind, sent_ms, status, usage, cost, cost_estimated, experiment,
+							CASE WHEN json_extract(usage, '$.output_tokens') <= ${ONE_WORD_TOKENS} THEN response END AS response
+							FROM ${
+								// the +: by their variant's key, never every try of the experiment by its index
+								variants
+									? "json_each(?2) AS named CROSS JOIN tries ON variant = named.value WHERE +experiment = ?1"
+									: "tries WHERE experiment = ?1"
+							} ORDER BY tries.rowid`,
+					)
+					.all(experiment, ...(variants ? [JSON.stringify([...variants])] : []))
+					.map(tryOf),
+			/** The experiment the variant's last try under one was sent under. */
+			experimentOf: (variant: string): number | undefined =>
+				database
+					.query<{ experiment: number }, [string]>(
+						"SELECT experiment FROM tries WHERE variant = ? AND experiment IS NOT NULL ORDER BY round DESC, n DESC LIMIT 1",
+					)
+					.get(variant)?.experiment,
+			/** The experiment's answered tries' responses, for a search of them. */
+			repliesOf: (
+				experiment: number,
+			): { variant: string; response: unknown }[] =>
 				database
 					.query<Row, [number]>(
-						"SELECT * FROM tries WHERE experiment = ? ORDER BY rowid",
+						"SELECT variant, response FROM tries WHERE experiment = ? AND kind = 'try' AND response IS NOT NULL",
 					)
 					.all(experiment)
-					.map(tryOf),
+					.map((row) => ({
+						variant: row.variant as string,
+						response: fromJson(row.response),
+					})),
 		},
 		reads: {
 			/** Oldest first. */
@@ -255,11 +390,15 @@ export function labReadsOf(database: Database) {
 						"SELECT * FROM reads WHERE variant = ? ORDER BY seq",
 					)
 					.all(variant)
-					.map((row) => ({
-						variant: row.variant as string,
-						paths: fromJson<string[]>(row.paths) ?? [],
-						at: row.at as string,
-					})),
+					.map(readOf),
+			/** Of every variant sent under the experiment, oldest first. */
+			ofExperiment: (experiment: number): ReadRecord[] =>
+				database
+					.query<Row, [number]>(
+						"SELECT * FROM reads WHERE variant IN (SELECT variant FROM tries WHERE experiment = ?) ORDER BY seq",
+					)
+					.all(experiment)
+					.map(readOf),
 		},
 	};
 }
@@ -296,6 +435,13 @@ export function labWritesOf(database: Database, now: () => string) {
 					]);
 			},
 			/** Adds tags to a lab, keeping those it holds in their order. */
+			/** `--case`: kept in its source, which 0.1.12 passes on. */
+			setCase: (name: string, of: string) => {
+				database.run(
+					"UPDATE labs SET source = json_set(source, '$.case', ?) WHERE name = ?",
+					[of, name],
+				);
+			},
 			addTags: (name: string, tags: string[]) => {
 				const held = reads.labs.get(name)?.tags ?? [];
 				const union = [...new Set([...held, ...tags])];
@@ -346,8 +492,8 @@ export function labWritesOf(database: Database, now: () => string) {
 			add: (row: TryRecord) => {
 				database.run(
 					`INSERT INTO tries (variant, round, n, kind, question, sent_ms, first_content_ms, ended_ms,
-						status, response, usage, cost, error, body_hash, experiment)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						status, response, usage, cost, error, body_hash, experiment, cost_estimated)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					[
 						row.variant,
 						row.round,
@@ -364,8 +510,23 @@ export function labWritesOf(database: Database, now: () => string) {
 						row.error ?? null,
 						row.bodyHash ?? null,
 						row.experiment ?? null,
+						row.estimated ? 1 : null,
 					],
 				);
+			},
+			/** The tries an ended instance left unanswered: failed, so nothing waits for them. */
+			cutSending: (): void => {
+				// each was probably billed: its estimate goes to its lab's spent, as a dropped one's does
+				database.transaction(() => {
+					database.run(
+						`UPDATE labs SET spent = spent + cut.cost FROM (SELECT v.lab, TOTAL(t.cost) AS cost
+							FROM tries t JOIN variants v ON v.name = t.variant WHERE t.status = 'sending' GROUP BY v.lab) AS cut
+							WHERE labs.name = cut.lab`,
+					);
+					database.run(
+						"UPDATE tries SET status = 'failed', error = 'cut: the bench stopped before its answer' WHERE status = 'sending'",
+					);
+				})();
 			},
 			update: (ref: TryRef, change: TryChange) => {
 				const update = changeOf(change, tryColumns, tryJsonFields);

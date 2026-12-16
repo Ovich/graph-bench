@@ -22,12 +22,12 @@ export function runSpendOf(
 	return { spent, runs: runs.length, unpriced };
 }
 
-/** `labs $x · runs $y (m runs[, k unpriced]) · total $z of $b`: the budget holds the labs alone. */
+/** `labs $x of $b · runs $y (m runs[, k unpriced]), outside the budget`: the budget holds the labs alone. */
 export function spendLine(
 	labsSpent: number,
 	runs: RunSpend,
 	budget: number,
 ): string {
 	const counted = `${runs.runs} ${runs.runs === 1 ? "run" : "runs"}${runs.unpriced ? `, ${runs.unpriced} unpriced` : ""}`;
-	return `labs ${moneyText(labsSpent)} · runs ${moneyText(runs.spent)} (${counted}) · total ${moneyText(labsSpent + runs.spent)} of ${moneyText(budget)}`;
+	return `samples ${moneyText(labsSpent)} of ${moneyText(budget)} · runs ${moneyText(runs.spent)} (${counted}), outside the budget`;
 }

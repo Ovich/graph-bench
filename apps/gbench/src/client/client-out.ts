@@ -9,7 +9,7 @@ type Payload = Record<string, unknown>;
 const isPayload = (value: unknown): value is Payload =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-export function kindOf(payload: unknown): string {
+function kindOf(payload: unknown): string {
 	return isPayload(payload) && typeof payload.kind === "string"
 		? payload.kind
 		: "custom";
@@ -55,15 +55,6 @@ function progressOf(progress: unknown): string | undefined {
 	}
 	return shown(progress);
 }
-
-const stringField = (from: unknown, ...names: string[]): string | undefined => {
-	if (!isPayload(from)) return undefined;
-	for (const name of names) {
-		const value = from[name];
-		if (typeof value === "string" && value !== "") return value;
-	}
-	return undefined;
-};
 
 /** The first nested object that says its own string `kind`. */
 const nestedOf = (payload: Payload): Payload | undefined =>

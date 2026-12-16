@@ -1,13 +1,13 @@
-// project (graph-bench-connect#D1): the person's LangGraph project as its `langgraph.json` says it: found from a
+// project (graph-bench-connect#D1): the human's LangGraph project as its `langgraph.json` says it: found from a
 // folder, the command that serves it, what in it would keep it from serving. Files only: starts nothing (D7),
 // writes nothing (D6), never throws.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { COMMAND_SAFE_GRAPH_ID, quotedWord } from "../lib/command-lines";
 
-export type ProjectLanguage = "js" | "python";
+type ProjectLanguage = "js" | "python";
 
-export interface ProjectGraph {
+interface ProjectGraph {
 	id: string;
 	file: string;
 	exportName: string;

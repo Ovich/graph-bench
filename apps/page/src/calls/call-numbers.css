@@ -1,0 +1,38 @@
+.callnos {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 8px;
+	min-width: 0;
+}
+.callnos small {
+	color: var(--faint);
+	font: var(--t2) var(--sans);
+}
+.callnos button,
+.linked {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t2) / 20px var(--mono);
+	white-space: nowrap;
+	cursor: pointer;
+}
+.callnos button:hover,
+.linked:hover {
+	text-decoration: underline;
+}
+.callnos button.failed {
+	color: var(--err);
+}
+.callnos button.on {
+	padding: 0 5px;
+	margin: 0 -5px;
+	border-radius: 3px;
+	background: var(--sel);
+	font-weight: 600;
+}
+.callnos .rest {
+	color: var(--mute);
+}

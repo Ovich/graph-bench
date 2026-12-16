@@ -18,7 +18,7 @@ function stateWords(entry: ProjectEntry): string {
 
 function row(entry: ProjectEntry): string {
 	const last = entry.lastRun
-		? `last ${entry.lastRun.graph}/${entry.lastRun.run} ${entry.lastRun.startedAt}`
+		? `last ${entry.lastRun.graph}/${entry.lastRun.run} ${entry.lastRun.startedAt} · ${entry.lastRun.status}`
 		: "no run";
 	const where = entry.folderGone
 		? (entry.folder ?? "no instance record")

@@ -1,168 +1,251 @@
-/* The index's rules, from the prototype #1108 `index` (index slice #1242); tokens from theme/. */
+/* The index: a line a project, the line its link; what is on disk stands under them. */
 .hubidx {
+	box-sizing: border-box;
+	max-width: 1280px;
 	min-height: 100vh;
-	background: var(--bg);
+	margin: 0 auto;
+	padding: 0 28px 28px;
+	background: var(--card);
 	color: var(--ink);
-	padding: 18px 28px 28px;
-	font: 13px / 1.45 var(--sans);
+	font: var(--t3) / 1.5 var(--sans);
+}
+body:has(.hubidx) {
+	background: var(--card);
 }
 .hubidx .f {
 	color: var(--faint);
 }
-.hubidx .m,
 .hubidx code {
-	font: 12px var(--mono);
+	font: var(--t2) var(--mono);
 }
 .hubidx .dot {
+	flex: none;
 	width: 7px;
 	height: 7px;
 	border-radius: 50%;
 	background: var(--ok);
-	display: inline-block;
 }
 .hubidx .dot.off {
 	background: var(--line2);
 }
 .hubh {
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 12px;
-	padding-bottom: 12px;
+	height: 48px;
 	border-bottom: 1px solid var(--line);
-	margin-bottom: 10px;
 }
 .hubh b {
-	font-size: 15px;
+	font-size: var(--t4);
+	font-weight: 600;
 }
 .hubsp {
 	flex: 1;
 }
 .hubh .theme {
-	background: none;
+	width: 28px;
+	height: 28px;
 	border: 0;
-	color: var(--ink);
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
 	cursor: pointer;
-	font-size: 14px;
+}
+.hubh .theme:hover {
+	background: var(--hov);
 }
 .hubnote {
-	margin: 0 0 10px;
-	padding: 6px 10px;
-	border: 1px solid var(--line2);
-	border-radius: 6px;
-	font-size: 12px;
+	margin: 12px 0 0;
+	padding: 8px 12px;
+	border-radius: var(--r);
+	background: var(--wait-bg);
 }
-.hubtop {
-	display: flex;
-	align-items: center;
+.hubfacts {
+	margin: 14px 0 10px;
+	color: var(--mute);
+}
+.hubfacts b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.hubfacts > b:first-child {
+	font-size: var(--t5);
+	letter-spacing: -0.015em;
+}
+.hubfacts span {
+	margin-left: 20px;
+}
+.hubfacts button {
+	padding: 0;
+	border: 0;
+	border-bottom: 1px solid var(--line2);
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.hubhead,
+.hubrow {
+	display: grid;
+	grid-template-columns:
+		minmax(220px, 1.4fr) minmax(170px, 1.1fr) 92px 44px 66px
+		minmax(120px, 1.2fr) 62px;
 	gap: 16px;
-	flex-wrap: wrap;
-	margin: 0 0 10px;
+	align-items: center;
+	margin: 0 -8px;
+	padding: 0 8px;
+	border-bottom: 1px solid var(--line);
 }
-.hubdata {
-	font-size: 12px;
+.hubhead {
+	padding-bottom: 4px;
+	font: 500 var(--t1) var(--sans);
+	color: var(--faint);
+}
+.hubrow {
+	position: relative;
+	min-height: 34px;
+}
+.hubrow:not(.gone):hover,
+.hubrow:has(a:focus-visible) {
+	background: var(--hov);
+}
+.hubrow > *,
+.hubhead > * {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.hubidx .r {
+	text-align: right;
+}
+.hubname {
+	display: flex;
+	align-items: baseline;
+	gap: 9px;
+}
+.hubname .dot {
+	align-self: center;
+}
+.hubname a,
+.hubname b {
+	color: var(--ink);
+	font-weight: 600;
+	text-decoration: none;
+}
+/* the link covers its line */
+.hubname a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.hubname a:focus-visible {
+	outline: none;
+}
+.hubrow:has(a:focus-visible) {
+	outline: 2px solid var(--acc);
+	outline-offset: -2px;
+}
+.hubname small {
+	color: var(--faint);
+	font-size: var(--t2);
+}
+.hubrow.gone b {
+	color: var(--mute);
+	font-weight: 500;
+}
+.hublast code {
+	color: var(--mute);
+}
+/* a long path is cut at its start: its end says which folder it is */
+.hubfolder {
+	direction: rtl;
+	text-align: left;
+	color: var(--faint);
+	font-size: var(--t2);
+}
+.hubrow .btn {
+	position: relative;
+	z-index: 1;
+}
+.hubclean {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 30px;
+	padding-top: 14px;
+	color: var(--mute);
+}
+.hubclean > b {
+	color: var(--ink);
 }
 .hubpurge {
-	display: flex;
+	display: inline-flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
-	font-size: 12px;
+	gap: 7px;
+	margin-left: auto;
 }
 .hubpurge select,
 .hubpurge .hubn {
-	font: 12px var(--sans);
-	padding: 1px 4px;
-	background: var(--bg2);
-	color: var(--ink);
+	height: 28px;
+	max-width: 190px;
+	padding: 0 6px;
 	border: 1px solid var(--line2);
-	border-radius: 4px;
+	border-radius: var(--r);
+	background: var(--card);
+	color: var(--ink);
+	font: var(--t2) var(--sans);
 }
 .hubpurge .hubn {
 	width: 56px;
 }
 .hubidx .btn {
-	font: 12px var(--sans);
-	padding: 2px 10px;
+	height: 28px;
+	padding: 0 11px;
 	border: 1px solid var(--line2);
-	border-radius: 5px;
-	background: var(--bg2);
+	border-radius: var(--r);
+	background: var(--card);
 	color: var(--ink);
+	font: var(--t2) var(--sans);
 	cursor: pointer;
 }
-.hubres {
-	margin-left: 6px;
+.hubrow .btn {
+	height: 24px;
 }
-.hubt {
-	width: 100%;
-	border-collapse: collapse;
+.hubidx .btn:hover {
+	border-color: var(--mute);
 }
-.hubt th {
-	text-align: left;
-	font-weight: 500;
-	color: var(--faint);
-	font-size: 12px;
-	padding: 4px 8px;
-	border-bottom: 1px solid var(--line);
-}
-.hubt td {
-	padding: 6px 8px;
-	border-bottom: 1px solid var(--line);
-	vertical-align: top;
-}
-.hubt .r {
-	text-align: right;
-}
-.hubt tr.hubrow {
-	cursor: pointer;
-}
-.hubt tr.hubrow:hover {
-	background: var(--hov);
-}
-.hubt tr.hubgone {
-	cursor: default;
-}
-.hubt tr.hubgone td {
-	opacity: 0.75;
-}
-.hubt td .hubres {
-	display: block;
-	margin: 2px 0 0;
-	white-space: nowrap;
-}
-.hubt td.hubfolder {
-	word-break: break-all;
-	max-width: 320px;
-}
-.hubidx .lnk {
-	color: var(--acc);
-	text-decoration: none;
-	cursor: pointer;
-}
-.hubidx button.lnk {
-	background: none;
-	border: 0;
-	padding: 0;
-	font: inherit;
-}
-.hubact {
-	font-size: 12px;
-}
-.hubidx .btn:disabled,
-.hubidx .hubact:disabled {
+.hubidx .btn:disabled {
 	opacity: 0.5;
 	cursor: default;
 }
+.hubres {
+	color: var(--mute);
+	font-size: var(--t2);
+}
 .hubf {
-	margin-top: 20px;
+	margin-top: 18px;
+	font-size: var(--t2);
 }
-
-/* the top purge, the one purge control, and the confirm dialog (prototype #1108 purge-control, purge-confirm) */
-.huball {
-	display: flex;
-	align-items: center;
-	gap: 6px;
+@media (max-width: 1140px) {
+	.hubhead,
+	.hubrow {
+		grid-template-columns:
+			minmax(220px, 1.6fr) minmax(170px, 1.15fr) 92px 44px 66px
+			minmax(90px, 0.6fr) 62px;
+	}
 }
-.hubt td.r .hubpurge {
-	justify-content: flex-end;
+@media (max-width: 1000px) {
+	.hubhead,
+	.hubrow {
+		grid-template-columns: minmax(200px, 1.2fr) minmax(170px, 1fr) 92px 40px 62px 62px;
+	}
+	.hubhead > :nth-child(6),
+	.hubrow > :nth-child(6) {
+		display: none;
+	}
 }
 .hubdlgbg {
 	position: fixed;

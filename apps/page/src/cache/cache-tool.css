@@ -1,64 +1,67 @@
-/* The Cache tool's own parts (prototype `cache-chart`): the four figures, the run's time axis, each call's phase bar and its markers; the frame and rows are the dev-tool's. */
-.cache-stats {
-	gap: 4px 20px;
-	font-size: 11.5px;
+/* The Cache tool: soft fills told apart by lightness; a state is never one of them. The name column takes what it needs
+   from the lanes, the clock's first: the prompts are what is compared. */
+.cache-list .dt-head,
+.cache-list .dt-row {
+	grid-template-columns:
+		36px var(--name) minmax(240px, 1.15fr) minmax(200px, 1fr)
+		62px 62px;
+	column-gap: 14px;
 }
-.cache-stats span {
-	cursor: help;
+@container list (max-width: 980px) {
+	.cache-list .dt-head,
+	.cache-list .dt-row {
+		grid-template-columns: 36px var(--name) minmax(200px, 1.15fr) minmax(
+				180px,
+				1fr
+			) 62px;
+	}
+	.cache-list .cache-in {
+		display: none;
+	}
 }
-.cache-stats b {
-	font: 500 12.5px var(--mono);
+@container list (max-width: 730px) {
+	.cache-list .dt-head,
+	.cache-list .dt-row {
+		grid-template-columns: 34px var(--name) minmax(90px, 1.15fr) minmax(
+				76px,
+				1fr
+			) 58px;
+		column-gap: 10px;
+	}
 }
-.cache-chart-head span {
-	cursor: help;
+/* beside a wide pane the clock goes: the prompts are what is compared */
+@container list (max-width: 520px) {
+	.cache-list .dt-head,
+	.cache-list .dt-row {
+		grid-template-columns: 34px minmax(90px, 1.1fr) minmax(80px, 1fr) 58px;
+	}
+	.cache-list .dt-head > :nth-child(4),
+	.cache-list .dt-row > :nth-child(4) {
+		display: none;
+	}
 }
-.cache-lane.lane-timeline,
-.cache-chart-head .lane-timeline {
-	border-left: 1px solid var(--line);
-	padding-left: 6px;
+.cache-chart-head > span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
-.cache-lane {
-	position: relative;
-	display: block;
+.lane-calls,
+.lane-timeline {
 	min-width: 0;
-	padding: 4px 0;
 }
-.cache-open {
-	font: inherit;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--mute);
-	text-align: left;
-	cursor: pointer;
-}
-.cache-open:hover,
-.cache-open[aria-pressed="true"] {
-	color: var(--ink);
-	text-decoration: underline;
-}
-.dt-call {
-	border-bottom: 1px solid var(--line);
-	padding: 8px 12px 12px 44px;
-}
-/* The bar on the run's clock: prompt read (read · written · not cached), answering; the call's markers on top. */
 .phase-bar {
 	position: relative;
 	display: block;
-	height: 12px;
-	background: repeating-linear-gradient(
-		90deg,
-		transparent 0 calc(25% - 1px),
-		color-mix(in srgb, var(--line) 80%, transparent) calc(25% - 1px) 25%
-	);
+	height: 14px;
 }
 .phase-bar > span {
 	position: absolute;
-	top: 0;
-	bottom: 0;
+	top: 1px;
+	bottom: 1px;
 	display: flex;
+	gap: 1px;
 	min-width: 3px;
-	border-radius: 2px;
+	border-radius: 3px;
 	overflow: hidden;
 }
 .phase-bar b {
@@ -66,8 +69,9 @@
 	height: 100%;
 	flex-basis: 0;
 }
-.phase-bar .pr {
-	display: flex;
+/* a part of nothing takes no gap */
+.phase-bar b[style*="flex-grow: 0"] {
+	display: none;
 }
 .phase-bar .rd {
 	background: var(--read);
@@ -76,14 +80,17 @@
 	background: var(--written);
 }
 .phase-bar .pl {
-	background: color-mix(in srgb, var(--mute) 45%, transparent);
+	background: var(--plain);
 }
 .phase-bar .an {
-	background: color-mix(in srgb, var(--acc) 55%, transparent);
+	background: var(--answer);
 }
-.phase-bar.o-failed .pr,
-.phase-bar.o-double-write .wr {
+.phase-bar .pl {
+	box-shadow: inset 0 0 0 1px var(--plain-edge);
+}
+.phase-bar.o-failed .pl {
 	background: var(--err);
+	box-shadow: none;
 }
 .phase-bar .mk {
 	position: absolute;
@@ -93,44 +100,56 @@
 	height: auto;
 	background: var(--ink);
 	z-index: 1;
-	cursor: help;
 }
-.cache-stats {
-	align-items: center;
+.cacheof {
+	padding: 14px 18px 4px;
+	font: var(--t3) / 1.5 var(--sans);
 }
-.cache-view-toggle {
-	display: none;
-	border: 1px solid var(--line2);
-	border-radius: 4px;
-	overflow: hidden;
-}
-.cache-view-toggle button {
-	font: 11px var(--mono);
-	padding: 1px 8px;
-	border: 0;
-	background: none;
+.cacheof p {
+	margin: 0 0 10px;
 	color: var(--mute);
-	cursor: pointer;
 }
-.cache-view-toggle button[aria-pressed="true"] {
-	background: color-mix(in srgb, var(--ink) 10%, transparent);
+.cacheof p b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.cacheof p > b {
+	display: inline-block;
+}
+.cacheof p > b::first-letter {
+	text-transform: uppercase;
+}
+.cacheof dl {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 26px;
+	margin: 10px 0 12px;
+}
+.cacheof dt {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--t2);
+	color: var(--faint);
+}
+.cacheof dt i.edge {
+	box-shadow: inset 0 0 0 1px var(--plain-edge);
+}
+.cacheof dt i {
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+}
+.cacheof dd {
+	margin: 0;
+	color: var(--mute);
+}
+.cacheof dd b {
+	font-weight: 600;
 	color: var(--ink);
 }
-/* A narrow page shows one lane, the toggle's. */
-@media (max-width: 1180px) {
-	.cache-view-toggle {
-		display: inline-flex;
-	}
-	.cache-view-calls .lane-timeline,
-	.cache-view-timeline .lane-calls {
-		display: none;
-	}
-	.cache-tool .cache-chart .dt-row,
-	.cache-tool .cache-chart-head {
-		--dt-cols: 44px minmax(120px, 1fr) minmax(260px, 5fr) 64px !important;
-	}
-}
-
-.cache-cost {
-	white-space: nowrap;
+.cacheof dd small {
+	margin-left: 8px;
+	font-size: var(--t2);
+	color: var(--faint);
 }

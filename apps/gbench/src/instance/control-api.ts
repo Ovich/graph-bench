@@ -9,13 +9,14 @@ import {
 import { Experiment } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
+import { isImportedWhy } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
-/** The verbs whose answer moves the page (see-graph#D28) when it did not fail or refuse, read by its exit. */
+/** The verbs whose answer is an act (see-graph#D28) when it did not fail or refuse, read by its exit. */
 const actingVerbs = new Set<VerbName>(["attach", "run", "resume"]);
 const actingExits = new Set([0, 3, 6]);
 
-/** Whether an answer moves a following page: a verb that says it acted (a lab written, a send made, call-labs D35 (5)), or one of `actingVerbs` by its exit. */
+/** Whether an answer is an act, where the page says the agent is: a verb that says it acted (a lab written, a send made, call-labs D35 (5)), or one of `actingVerbs` by its exit. */
 export function isAct(verb: VerbName, answer: VerbAnswer): boolean {
 	return (
 		answer.acted === true ||
@@ -59,7 +60,7 @@ function commandOf(verb: VerbName, request: VerbRequest): string {
 			? ["--patch", "<file>"]
 			: []),
 		...(request.inputText !== undefined && verb === "experiment"
-			? ["--mandate", "<file>"]
+			? ["--setup", "<file>"]
 			: []),
 	];
 	const words = [
@@ -84,18 +85,20 @@ function experimentActOf(
 	const act: ExperimentAct["act"] | undefined =
 		verb === "experiment" && answer.acted
 			? "experiment"
-			: verb === "verdict" && answer.acted
+			: (verb === "verdict" || verb === "decide" || verb === "compare") &&
+					answer.acted
 				? "verdict"
-				: verb === "resend" && answer.exit === EXIT.waitingOnPerson
+				: verb === "resend" && answer.exit === EXIT.waitingOnHuman
 					? "stop"
 					: verb === "resend" && answer.acted
 						? "round"
 						: undefined;
 	if (!act) return undefined;
 	// an act that ended the experiment names the one it ended
-	const named = id ?? /\/(exp:\d+)$/.exec(answer.address)?.[1];
+	// the experiment the answer is about (a draft beside the running one), else the open one
+	const named = /\/(exp:\d+)$/.exec(answer.address)?.[1] ?? id;
 	return named
-		? { id: named, act, withYou: Experiment.withYou(context) }
+		? { id: named, act, needsHuman: Experiment.needsHuman(context) }
 		: undefined;
 }
 
@@ -106,7 +109,7 @@ const FRAGMENT_LINE = /^(\{|\[|usage:|address:|hint:)|^\S+$/;
  * The Activity row's one summary line of an act (fixes#D16, v2-X4): the answer's first line that reads alone, before
  * any JSON it prints; else the verb and its first line.
  */
-export function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
+function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 	const lines = answer.text.split("\n").map((line) => line.trim());
 	const jsonStart = lines.findIndex((line) => /^[{[]/.test(line));
 	const prose = jsonStart < 0 ? lines : lines.slice(0, jsonStart);
@@ -123,10 +126,28 @@ export function activitySummaryOf(verb: VerbName, answer: VerbAnswer): string {
 			: jsonStart >= 0
 				? `printed the ${printed}, as JSON`
 				: `${verb}: ${printed}`);
-	// v2-F1: the row carries its own time, the page shows it in the person's zone; no clock inside the text
-	return summary
-		.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
-		.replace(/\s+\d\d:\d\d:\d\d\b/g, "");
+	// v2-F1: the row carries its own time, the page shows it in the human's zone; no clock inside the text
+	return (
+		summary
+			// a markdown title (`show '@draft' --md`): plain, its experiment already named by the row
+			.replace(/^#+\s*(exp:\d+,\s*)?/, "")
+			.replace(/\s*\bsent\s+\d\d:\d\d:\d\d\b/g, "")
+			.replace(/\s+\d\d:\d\d:\d\d\b/g, "")
+	);
+}
+
+/** A send in the human's words: what was tried, and on which case; without a --why, its first line as it is. */
+function sentWordsOf(
+	{ records }: InstanceContext,
+	{ flags }: VerbRequest,
+	{ acted, data }: VerbAnswer,
+): string | undefined {
+	const name = (data as { variants?: string[] } | null)?.variants?.at(-1);
+	const variant = acted && name ? records.variants.get(name) : undefined;
+	if (!variant?.why || isImportedWhy(variant.why)) return undefined;
+	const of = records.labs.get(variant.lab)?.source.case ?? variant.lab;
+	const tries = Number(flags.n ?? 3);
+	return `“${variant.why}”: ${tries} ${tries === 1 ? "sample" : "samples"} on ${of}`;
 }
 
 export async function answerVerb(
@@ -141,7 +162,8 @@ export async function answerVerb(
 		act: isAct(verb, answer),
 		...addressedPlace(answer.address),
 		command: request.command ?? commandOf(verb, request),
-		text: activitySummaryOf(verb, answer),
+		text:
+			sentWordsOf(context, request, answer) ?? activitySummaryOf(verb, answer),
 		...(experiment ? { experiment } : {}),
 	});
 	return answer;

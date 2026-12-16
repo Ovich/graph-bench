@@ -8,7 +8,13 @@ const scratch = mkdtempSync(join(tmpdir(), "gbench-port-"));
 const folder = join(scratch, "project");
 const entry = join(import.meta.dir, "..", "main.ts");
 mkdirSync(folder);
-const environment = { ...process.env, HOME: scratch, USERPROFILE: scratch };
+const environment = {
+	...process.env,
+	HOME: scratch,
+	USERPROFILE: scratch,
+	GBENCH_HOME: join(scratch, ".graph-bench"),
+	GBENCH_NO_HUB: "1",
+};
 
 function gbench(...args: string[]) {
 	const run = Bun.spawnSync(["bun", entry, ...args, "--json"], {

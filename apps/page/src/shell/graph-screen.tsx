@@ -1,9 +1,5 @@
 // A graph's screen (see-graph#D27, calls#D22): its state banner, its run's failure and summary, and the tool chosen.
-import {
-	type GraphServingState,
-	isAppServer,
-	isModelCall,
-} from "@graph-bench/contracts";
+import { type GraphServingState, isAppServer } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import type { FromClient } from "../attention";
 import { CacheTool } from "../cache";
@@ -11,16 +7,10 @@ import { CallsTool } from "../calls";
 import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
-import {
-	RunFailedBanner,
-	runDurationOf,
-	SummaryStrip,
-	SummaryStripSkeleton,
-} from "../runs";
+import { RunFailedBanner } from "../runs";
 import { StateTool } from "../state";
 import type { PageTool } from "./page-tools";
 import { graphBannerOf } from "./serving-state-words";
-import { useRunChannelsChanged } from "./use-run-channels";
 import type { ShownGraph } from "./use-shown-graph";
 
 export function GraphScreen(props: {
@@ -30,6 +20,10 @@ export function GraphScreen(props: {
 	tool: PageTool;
 	onOpenLab: (lab: string) => void;
 	onOpenCall: (call: string | undefined) => void;
+	/** From another page: a model call in Calls, a node in Graph, a step in State. */
+	onGoToCall: (call: string) => void;
+	onGoToNode: (node: string, task?: string) => void;
+	onGoToStep: (step: number, channel?: string) => void;
 	onOpenRun: (run: string) => void;
 	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
 	onOpenStateWrite: (link: StateWriteLink) => void;
@@ -39,25 +33,8 @@ export function GraphScreen(props: {
 	fromClient?: FromClient;
 	onBackToClient: () => void;
 }) {
-	const { shownGraph, shownRun, calls, view, failedCalls, runReading } =
-		props.shown;
+	const { shownGraph, shownRun, calls, view, runReading } = props.shown;
 	const { graphId, tool, liveSeq } = props;
-	const channelsChanged = useRunChannelsChanged(
-		graphId,
-		shownRun?.name,
-		liveSeq,
-	);
-	// Until the place's run arrives, a skeleton: never the previous run's numbers under the new address (experience-fixes#D13).
-	const strip = shownRun ? (
-		<SummaryStrip
-			run={shownRun}
-			failedCalls={failedCalls}
-			channelsChanged={channelsChanged}
-			withoutCacheShare={tool === "cache"}
-		/>
-	) : (
-		runReading && <SummaryStripSkeleton />
-	);
 	const noRunOf = (shownTool: PageTool) =>
 		runReading ? (
 			<RunReading />
@@ -83,110 +60,123 @@ export function GraphScreen(props: {
 					{banner.words}
 				</div>
 			)}
-			{shownRun && <RunFailedBanner run={shownRun} calls={calls.rows} />}
-			{/* The Graph tool holds the strip in its own right pane, above Tasks (prototype v17). */}
-			{/* The strip is on every other tool, State included (one-design v2-F2). */}
-			{tool !== "graph" && strip}
-			<ShownTool
-				tool={tool}
-				client={
-					appRun ? (
-						<AppRunNote />
-					) : shownRun ? (
-						<ClientTool
-							run={shownRun}
-							liveSeq={liveSeq}
-							onOpenStateWrite={props.onOpenStateWrite}
-							focusRow={props.fromClient?.row}
-						/>
-					) : (
-						noRunOf("client")
-					)
-				}
-				state={
-					appRun ? (
-						<AppRunNote />
-					) : shownRun ? (
-						<StateTool
-							graphId={shownRun.graphId}
-							runName={shownRun.name}
-							liveSeq={liveSeq}
-							onOpenRun={props.onOpenRun}
-							fromClient={props.fromClient}
-							onBackToClient={props.onBackToClient}
-						/>
-					) : (
-						noRunOf("state")
-					)
-				}
-				graph={
-					appRun ? (
-						<AppRunNote />
-					) : (
-						<GraphTool
-							graphId={graphId}
-							nodeCalls={props.shown.nodeCalls}
-							callMs={calls.rows.flatMap((row) =>
-								isModelCall(row) && row.tookMs !== undefined
-									? [row.tookMs]
-									: [],
-							)}
-							served={view.served}
-							structureProblem={view.structureProblem}
-							run={shownRun}
-							resumedFrom={view.resumedFrom}
-							xray={view.xray}
-							onXray={view.setXray}
-							summaryStrip={strip}
-							runTime={shownRun && runDurationOf(shownRun)}
-						/>
-					)
-				}
-				calls={
-					shownRun ? (
-						<CallsTool
-							run={shownRun}
-							rows={calls.rows}
-							rowsReading={props.shown.callsReading}
-							opened={calls.opened}
-							openedNumber={props.shown.openedCall}
-							capture={props.shown.serverCapture}
-							onOpenLab={props.onOpenLab}
-							onOpen={props.onOpenCall}
-							onOpenClient={props.onOpenClient}
-						/>
-					) : (
-						noRunOf("calls")
-					)
-				}
-				cost={
-					shownRun ? (
-						<CostTool
-							graphId={shownRun.graphId}
-							runName={shownRun.name}
-							liveSeq={liveSeq}
-							callsFrom={shownRun.callsFrom}
-						/>
-					) : (
-						noRunOf("cost")
-					)
-				}
-				cache={
-					shownRun ? (
-						<CacheTool
-							graphId={shownRun.graphId}
-							runName={shownRun.name}
-							liveSeq={liveSeq}
-							callsFrom={shownRun.callsFrom}
-							opened={calls.opened}
-							openedNumber={props.shown.openedCall}
-							onOpen={props.onOpenCall}
-						/>
-					) : (
-						noRunOf("cache")
-					)
-				}
-			/>
+			{shownRun && (
+				<RunFailedBanner
+					run={shownRun}
+					calls={calls.rows}
+					onOpenCall={props.onGoToCall}
+				/>
+			)}
+			<div className="toolwrap">
+				<ShownTool
+					tool={tool}
+					client={
+						appRun ? (
+							<AppRunNote />
+						) : shownRun ? (
+							<ClientTool
+								key={shownRun.name}
+								run={shownRun}
+								liveSeq={liveSeq}
+								onOpenStateWrite={props.onOpenStateWrite}
+								focusRow={props.fromClient?.row}
+							/>
+						) : (
+							noRunOf("client")
+						)
+					}
+					state={
+						appRun ? (
+							<AppRunNote />
+						) : shownRun ? (
+							<StateTool
+								key={`${shownRun.graphId}/${shownRun.name}`}
+								run={shownRun}
+								calls={calls.rows}
+								pickedCall={props.shown.openedCall}
+								onOpenCall={props.onGoToCall}
+								onOpenNode={props.onGoToNode}
+								liveSeq={liveSeq}
+								fromClient={props.fromClient}
+								onBackToClient={props.onBackToClient}
+							/>
+						) : (
+							noRunOf("state")
+						)
+					}
+					graph={
+						appRun ? (
+							<AppRunNote />
+						) : (
+							<GraphTool
+								key={`${graphId}/${shownRun?.name ?? ""}`}
+								graphId={graphId}
+								calls={calls.rows}
+								openedCall={props.shown.openedCall}
+								to={{
+									onOpenCall: props.onGoToCall,
+									onOpenStep: props.onGoToStep,
+								}}
+								liveSeq={liveSeq}
+								served={view.served}
+								structureProblem={view.structureProblem}
+								run={shownRun}
+								resumedFrom={view.resumedFrom}
+								xray={view.xray}
+								onXray={view.setXray}
+							/>
+						)
+					}
+					calls={
+						shownRun ? (
+							<CallsTool
+								run={shownRun}
+								rows={calls.rows}
+								rowsReading={props.shown.callsReading}
+								opened={calls.opened}
+								openedNumber={props.shown.openedCall}
+								capture={props.shown.serverCapture}
+								onOpenLab={props.onOpenLab}
+								onOpen={props.onOpenCall}
+								onOpenClient={props.onOpenClient}
+							/>
+						) : (
+							noRunOf("calls")
+						)
+					}
+					cost={
+						shownRun ? (
+							<CostTool
+								graphId={shownRun.graphId}
+								runName={shownRun.name}
+								liveSeq={liveSeq}
+								callsFrom={shownRun.callsFrom}
+								rows={calls.rows}
+								opened={calls.opened}
+								openedNumber={props.shown.openedCall}
+								onOpen={props.onOpenCall}
+							/>
+						) : (
+							noRunOf("cost")
+						)
+					}
+					cache={
+						shownRun ? (
+							<CacheTool
+								graphId={shownRun.graphId}
+								runName={shownRun.name}
+								liveSeq={liveSeq}
+								callsFrom={shownRun.callsFrom}
+								opened={calls.opened}
+								openedNumber={props.shown.openedCall}
+								onOpen={props.onOpenCall}
+							/>
+						) : (
+							noRunOf("cache")
+						)
+					}
+				/>
+			</div>
 		</>
 	);
 }
@@ -249,7 +239,7 @@ function RunReading() {
 	);
 }
 
-/** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the person). */
+/** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the human). */
 function NoRunYet(props: { graphId: string; tool: PageTool }) {
 	return (
 		<div

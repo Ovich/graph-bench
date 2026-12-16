@@ -1,7 +1,7 @@
 // A state path (graph-bench-state#D6, #D18): `channel.field[id=<v>].field[<n>]`, read against a state's values.
 
 /** One step of a path: a field, a list item by its key field, or a list item by index. */
-export type PathStep =
+type PathStep =
 	| { field: string }
 	| { keyField: string; keyValue: string }
 	| { index: number };
@@ -9,7 +9,7 @@ export type PathStep =
 /** The fields a list item is keyed by, in order of preference (graph-bench-state#D4). */
 export const ITEM_KEY_FIELDS = ["id", "key", "uuid", "seq"] as const;
 
-export function pathStepsOf(path: string): PathStep[] {
+function pathStepsOf(path: string): PathStep[] {
 	const steps: PathStep[] = [];
 	for (const match of path.matchAll(
 		/([^.[\]]+)|\[([^\]=]+)=([^\]]*)\]|\[(\d+)\]/g,

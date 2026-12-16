@@ -50,6 +50,11 @@ export function taggedRates(
 			tries.filter((each) => each.status === "failed").map((each) => each.n),
 		);
 		const failed = failedNs.size;
+		// an earlier round's failure was sent again since: only the last round's count against the bar
+		const lastRound = Math.max(...tries.map((each) => each.round));
+		const failedLast = tries.filter(
+			(each) => each.status === "failed" && each.round === lastRound,
+		).length;
 		const head = `${lab.name}  v:${variant}`;
 		const failedText = failed ? `, ${failed} failed` : "";
 		const tail = sending ? `  ${sending} sending` : "";
@@ -82,7 +87,7 @@ export function taggedRates(
 		for (const grader of graders) {
 			const held = grades.filter((grade) => grade.by === grader);
 			const pass = held.filter((grade) => grade.ok).length;
-			const below = flagged && pass / (held.length + failed) < bar;
+			const below = flagged && pass / (held.length + failedLast) < bar;
 			rows.push({ ...base, by: grader, pass, graded: held.length, below });
 			lines.push(
 				`${head}  ${pass} pass / ${held.length} graded / ${tries.length} tries${failedText} (by ${grader})${tail}${below ? "  below bar" : ""}`,
@@ -94,7 +99,7 @@ export function taggedRates(
 		context,
 		"rates",
 		[
-			`counts only, each lab's current variant, all its rounds${bar === undefined ? "" : `; bar ${bar.toFixed(2)}`}`,
+			`counts only, each lab's current variant, all its rounds${bar === undefined ? "" : `; bar ${bar.toFixed(2)}, the last round's failed samples counted against it`}`,
 			...lines,
 		].join("\n"),
 		firstBelow

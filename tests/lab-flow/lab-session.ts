@@ -17,7 +17,7 @@ export {
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
 /** The stand-in's base URL, from GBENCH_STUB; throws when it is not a loopback address (§6). */
-export function stubBaseUrl(): string {
+function stubBaseUrl(): string {
 	const named = process.env.GBENCH_STUB ?? "";
 	let host = "";
 	try {
@@ -64,7 +64,7 @@ export function capturedToolsOf(captureFolder: string): unknown {
 }
 
 /** The mandate a flow agrees (experiments#D10): the write call's reply read, every 2 rounds by default. */
-export interface FlowMandate {
+interface FlowMandate {
 	budget: number;
 	involve?: string;
 	peers?: Array<{ name: string; looks_for: string }>;
@@ -79,12 +79,15 @@ export function mandateFileOf(
 	return session.inputFile(`${name}.mandate.json`, {
 		good: "every fact of the report kept, in fewer words",
 		read: ["response.content[0].text"],
+		baseline: "w",
+		cases: 1,
+		self_check: false,
 		...mandate,
 	});
 }
 
 /**
- * Opens an experiment on `question` and records the person's agreement, so a changed send goes (experiments#D12);
+ * Opens an experiment on `question` and records the human's agreement, so a changed send goes (experiments#D12);
  * the experiment stays open until the caller ends it with `gbench experiment --end`.
  */
 export async function openAgreedExperiment(

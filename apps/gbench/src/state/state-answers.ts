@@ -18,6 +18,7 @@ import {
 	countedChange,
 	diffShapeOf,
 	itemStepsOf,
+	itemsChangedWords,
 	occurrenceKeyOf,
 } from "./state-diff";
 import { valueAt } from "./state-paths";
@@ -41,7 +42,7 @@ export interface StateBounds {
 }
 
 /** graph-bench-state#D20: about 4k tokens. */
-export const STATE_ANSWER_CHARS = 16_000;
+const STATE_ANSWER_CHARS = 16_000;
 const CHARS_PER_TOKEN = 4;
 /** graph-bench-state#D5: a string cut here, its full value at its address. */
 export const VALUE_CHARS = 200;
@@ -56,7 +57,7 @@ const showLine = (address: string, ...flags: string[]) =>
 
 /** Dollars to four places; a cost below that is `< $0.0001`, never `$0.0000` (V1-12). */
 const SMALLEST_DOLLARS = 0.0001;
-function dollarsText(dollars: number): string {
+function dollarsToFourPlacesText(dollars: number): string {
 	return dollars > 0 && dollars < SMALLEST_DOLLARS
 		? `< $${SMALLEST_DOLLARS}`
 		: `$${dollars.toFixed(4)}`;
@@ -424,7 +425,7 @@ function changeWords(
 		change.change === "keys changed"
 			? countedChange(change.old, change.new)
 			: change.change === "items changed"
-				? `items changed: ${countedChange(change.old, change.new)}`
+				? itemsChangedWords(change.old, change.new)
 				: change.change;
 	return [`${at}  ${how} (${change.size} chars)${by}${keyed}`];
 }
@@ -449,6 +450,15 @@ function nodesByChanges(steps: StateStep[]): string[] {
 	return [...counts]
 		.sort((left, right) => right[1] - left[1])
 		.map(([node]) => node);
+}
+
+/** `5 steps, 4 more inside subgraphs`: the run's own steps as the page counts them, then the subgraphs' besides. */
+function stepCountWords(
+	steps: { checkpoint: { namespace: string } }[],
+): string {
+	const own = steps.filter((step) => !step.checkpoint.namespace).length;
+	const inside = steps.length - own;
+	return `${own} step${own === 1 ? "" : "s"}${inside ? `, ${inside} more inside subgraphs` : ""}`;
 }
 
 /** The steps whose tasks wrote no channel, as one line: `3 steps wrote nothing: next_step, route ×2` (D2). */
@@ -577,7 +587,7 @@ function stepsAnswer(
 		{
 			kind: "state-steps",
 			address,
-			summary: `${address}: ${steps.length} step${steps.length === 1 ? "" : "s"}${options.node ? ` of ${options.node}` : ""}${changedCount !== undefined ? `, ${options.all ? "all " : ""}${changedCount} channel${changedCount === 1 ? "" : "s"} changed` : ""}`,
+			summary: `${address}: ${stepCountWords(steps)}${options.node ? ` of ${options.node}` : ""}${changedCount !== undefined ? `, ${options.all ? "all " : ""}${changedCount} channel${changedCount === 1 ? "" : "s"} changed` : ""}`,
 			lines,
 			...(changed ? { changed } : {}),
 			...(subgraphChanged?.length ? { subgraphChanged } : {}),
@@ -960,7 +970,7 @@ function threadAnswer(
 				: ["changed: nothing"];
 		return {
 			text: [
-				`${at}  turn ${run.turn}  ${run.status}  ${run.calls} call${run.calls === 1 ? "" : "s"}${run.tokens === null ? "" : `  ${run.tokens} tokens`}${run.costUsd === null ? "" : `  ${dollarsText(run.costUsd)}`}${ms === null ? "" : `  ${(ms / 1000).toFixed(1)} s`}`,
+				`${at}  turn ${run.turn}  ${run.status}  ${run.calls} call${run.calls === 1 ? "" : "s"}${run.tokens === null ? "" : `  ${run.tokens} tokens`}${run.costUsd === null ? "" : `  ${dollarsToFourPlacesText(run.costUsd)}`}${ms === null ? "" : `  ${(ms / 1000).toFixed(1)} s`}`,
 				`  input: ${input}`,
 				...changeLines.map((line) => `  ${line}`),
 			].join("\n"),
@@ -1001,7 +1011,7 @@ function threadAnswer(
 		{
 			kind: "thread-runs",
 			address,
-			summary: `${address}: ${runs.length} run${runs.length === 1 ? "" : "s"}, ${calls} call${calls === 1 ? "" : "s"}${tokens === null ? "" : `, ${tokens} tokens`}${cost === null ? "" : `, ${dollarsText(cost)}`}`,
+			summary: `${address}: ${runs.length} run${runs.length === 1 ? "" : "s"}, ${calls} call${calls === 1 ? "" : "s"}${tokens === null ? "" : `, ${tokens} tokens`}${cost === null ? "" : `, ${dollarsToFourPlacesText(cost)}`}`,
 			lines,
 			next: last
 				? [
@@ -1085,10 +1095,19 @@ function valueAnswer(
 ): VerbAnswer {
 	const at = runAddress(run);
 	const stepRef = canonicalStepRef(typedStepRef);
-	const step = StateReading.steps(source, run).find(
-		(each) => each.stepRef === stepRef,
+	const steps = StateReading.steps(source, run);
+	const roots = steps.flatMap((each) =>
+		each.checkpoint.namespace ? [] : [each.checkpoint.step],
 	);
-	const address = `${at}/${stepRef}${path ? `:${path}` : ""}`;
+	// an address noted before a subgraph's writes had their node's step: the same end, at the next root step
+	const next = stepRef.replace(/^state@(-?\d+)(?=\/ns:)/, (_, typed) => {
+		const later = roots.find((root) => root > Number(typed));
+		return `state@${later ?? typed}`;
+	});
+	const step =
+		steps.find((each) => each.stepRef === stepRef) ??
+		steps.find((each) => each.stepRef === next);
+	const address = `${at}/${step?.stepRef ?? stepRef}${path ? `:${path}` : ""}`;
 	const value = step
 		? path
 			? valueAt(step.checkpoint.values ?? {}, path)

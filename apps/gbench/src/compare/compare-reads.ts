@@ -1,0 +1,361 @@
+// A comparison as it is read, by `compare` and `show compare:<n>`, and by the page: its setup, how far its judges are, and
+// its numbers, worked out again from the picks at each read.
+import type {
+	ComparedPair,
+	ComparedReply,
+	Comparison,
+	ComparisonDetail,
+	ComparisonNumbers,
+	Side,
+	VersionKey,
+} from "@graph-bench/contracts";
+import {
+	Experiment,
+	type ExperimentContext,
+	type HeldVersion,
+} from "../experiment";
+import { Lab } from "../lab";
+import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
+import { calibrationOf, translationsOf } from "./calibration";
+import { correctedOf } from "./corrections";
+import { numbersOf, wholeOf } from "./compare-numbers";
+import { addressOf, casesUnread, commonCases } from "./compare-pairs";
+
+const wordsIn = (text: string): number =>
+	text.split(/\s+/).filter(Boolean).length;
+
+/** A pair whose judge gave it a pick, or that needed none. */
+const isPicked = (pair: PairRecord) => pair.better !== undefined;
+
+/** Which judges have answered: at least one pair of theirs has a pick, or none is left open. */
+export const filesAnswered = (
+	record: ComparisonRecord,
+	pairs: readonly PairRecord[],
+): boolean[] =>
+	record.setup.files.map((_, at) => {
+		const own = pairs.filter((pair) => pair.file === at + 1);
+		return own.length === 0 || own.some(isPicked);
+	});
+
+/** Read once between two writes: the page asks for every comparison of an experiment. */
+export const comparisonOf = (
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): Comparison =>
+	context.records.kept(`comparison ${record.id}`, () =>
+		readComparison(context, record),
+	);
+
+/** One of its samples was read by an earlier comparison: as its pairs say `reused`. */
+const isReused = (context: ExperimentContext, { id }: ComparisonRecord) => {
+	const readBy = context.records.comparisons.readBy();
+	return context.records.comparisons
+		.pairsOf(id)
+		.some((pair) =>
+			[pair.a, pair.b].some((side) =>
+				readBy.get(addressOf(side))?.some((other) => other < id),
+			),
+		);
+};
+
+/** What its pairs come to: a read works it out, and the word of it is kept as it ends. */
+export const numbersIn = (
+	{ setup }: Pick<ComparisonRecord, "setup">,
+	pairs: readonly PairRecord[],
+): ComparisonNumbers | undefined =>
+	numbersOf(
+		pairs.map((pair) => ({
+			...pair,
+			words: { a: wordsIn(pair.a.text), b: wordsIn(pair.b.text) },
+			answers: `${addressOf(pair.a)} ${addressOf(pair.b)}`,
+			isEqual: pair.a.text.trim() === pair.b.text.trim(),
+		})),
+		{
+			kind: setup.kind,
+			criteria: setup.criteria.map(({ name }) => name),
+			isShort: setup.isShort,
+			isCut: setup.leftOut?.tooMany,
+		},
+	);
+
+/** What the two's comparisons before this one read: a fresh one's answers are none of these. */
+const readBefore = (
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): ReadonlySet<string> => {
+	const { comparisons } = context.records;
+	return new Set(
+		comparisons
+			.of(record.experiment)
+			.filter(
+				(each) =>
+					each.id < record.id &&
+					[record.a, record.b].every((key) => key === each.a || key === each.b),
+			)
+			.flatMap((each) =>
+				comparisons
+					.pairsOf(each.id)
+					.flatMap((pair) => [addressOf(pair.a), addressOf(pair.b)]),
+			),
+	);
+};
+
+/**
+ * The cases it is on: every shared one, or for a `--fresh` one those with answers not read before; of them, those that
+ * gave no pick and why, named where they still add up to the count.
+ */
+function casesIn(
+	context: ExperimentContext,
+	record: ComparisonRecord,
+	pairs: readonly PairRecord[],
+	numbers: ComparisonNumbers | undefined,
+): Pick<Comparison, "casesFresh" | "unpaired"> {
+	const { setup } = record;
+	const isFresh = setup.fresh || setup.freshCases;
+	if (!numbers || (!isFresh && numbers.cases >= setup.casesShared)) return {};
+	const experiment = context.records.experiments.get(record.experiment);
+	const versions = experiment && Experiment.versions(context, experiment);
+	const [a, b] = [versions?.get(record.a), versions?.get(record.b)];
+	// kept since it is recorded; before, worked out from what the two's earlier comparisons read
+	const fresh =
+		setup.freshCases ??
+		(isFresh && a && b
+			? casesUnread(context, a, b, readBefore(context, record))
+			: undefined);
+	if (fresh && fresh.length < numbers.cases) return {};
+	const on = fresh ?? (a && b ? commonCases(a, b) : []);
+	const picked = new Set(
+		pairs.flatMap((pair) => (pair.better ? [pair.case] : [])),
+	);
+	const unpaired = on.filter((each) => !picked.has(each));
+	const missing = (fresh?.length ?? setup.casesShared) - numbers.cases;
+	const { leftOut } = setup;
+	return {
+		...(fresh ? { casesFresh: fresh.length } : {}),
+		// a case sent since has joined the shared ones: which were missing then cannot be told
+		...(missing > 0 && unpaired.length === missing
+			? {
+					unpaired: unpaired.map((each) => ({
+						case: each,
+						why: pairs.some((pair) => pair.case === each)
+							? "no pick"
+							: leftOut?.why.length
+								? `left out: ${leftOut.why.join("; ")}`
+								: "no answer of both to pair",
+					})),
+				}
+			: {}),
+	};
+}
+
+function readComparison(
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): Comparison {
+	const { setup } = record;
+	const experiment = context.records.experiments.get(record.experiment);
+	const pairs = context.records.comparisons.pairsOf(record.id);
+	const isDone = (file: number) =>
+		pairs.every((pair) => pair.file !== file || isPicked(pair));
+	const numbers = record.ended ? numbersIn(record, pairs) : undefined;
+	const calibration = calibrationOf(record, pairs);
+	const corrected = correctedOf(context, record);
+	const held = context.records.comparisons.of(record.experiment);
+	const isOfBoth = ({ a, b }: ComparisonRecord) =>
+		(a === record.a && b === record.b) || (a === record.b && b === record.a);
+	const earlier = held.flatMap((each) => {
+		const found = Experiment.findingOn(each, record.a);
+		return each.id < record.id &&
+			setup.kind !== "selfCheck" &&
+			found &&
+			isOfBoth(each)
+			? [{ n: each.id, found }]
+			: [];
+	});
+	const same =
+		setup.kind === "selfCheck"
+			? undefined
+			: held.findLast(
+					(each) =>
+						each.setup.kind === "selfCheck" &&
+						each.ended &&
+						each.setup.rubric === setup.rubric,
+				);
+	const sameNumbers = same && comparisonOf(context, same).numbers;
+	const itself = sameNumbers?.consistency && {
+		...sameNumbers.consistency,
+		share: sameNumbers.share.value,
+	};
+	return {
+		n: record.id,
+		at: record.at,
+		a: record.a,
+		b: record.b,
+		kind: setup.kind,
+		// by the pairs' own rule: fresh only where no earlier comparison had read one of its samples
+		...(setup.fresh && !isReused(context, record) ? { fresh: true } : {}),
+		...(setup.choseBy ? { choseBy: setup.choseBy } : {}),
+		...(experiment && Experiment.measuresKeep(context, experiment, record)
+			? { fromStart: true }
+			: {}),
+		...(earlier.length ? { earlier } : {}),
+		casesShared: setup.casesShared,
+		...casesIn(context, record, pairs, numbers),
+		rubric: setup.rubric ?? 1,
+		...(setup.again ? { again: setup.again } : {}),
+		judges: {
+			count: setup.files.filter((_, at) => record.ended || isDone(at + 1))
+				.length,
+			of: setup.files.length,
+		},
+		...(setup.lastPickAt && !record.ended
+			? { lastPickAt: setup.lastPickAt }
+			: {}),
+		...(setup.replies ? { replies: setup.replies } : {}),
+		...(setup.imported
+			? {
+					imported: {
+						judge: setup.imported.judge,
+						blind: setup.imported.blind,
+					},
+				}
+			: {}),
+		failed: setup.failed,
+		...(setup.leftOut ? { leftOut: setup.leftOut } : {}),
+		messagesLeftOut: setup.messagesLeftOut,
+		...sourcedOf(setup.facts),
+		...(calibration ? { calibration, human: calibration } : {}),
+		...(corrected ? { corrected } : {}),
+		...(numbers
+			? {
+					numbers: {
+						...numbers,
+						...(numbers.consistency
+							? {
+									selfCheck: numbers.consistency,
+									ordersAgree: numbers.consistency,
+								}
+							: {}),
+					},
+				}
+			: {}),
+		...(itself && same
+			? {
+					selfCheck: { n: same.id, ...itself },
+					againstItself: { n: same.id, ...itself },
+				}
+			: {}),
+	};
+}
+
+/** A version's words and how it is said; its key's when the experiment no longer holds it. */
+export const namesOf = (
+	context: ExperimentContext,
+	experiment: number,
+	key: VersionKey,
+): Pick<HeldVersion, "name" | "label"> => {
+	const held = context.records.experiments.get(experiment);
+	const words = key.replace(/^why:/, "");
+	return (
+		(held && Experiment.versions(context, held).get(key)) ?? {
+			name: words,
+			label: `"${words}"`,
+		}
+	);
+};
+
+const RESULTS = { a: "won", b: "lost", tie: "tied" } as const;
+
+/** `GET /api/comparisons/:n`: its pairs from the start, their samples and what they answer; what the judges found only once it is finished. */
+export function comparisonDetail(
+	context: ExperimentContext,
+	n: number,
+): ComparisonDetail | undefined {
+	const record = context.records.comparisons.get(n);
+	if (!record) return undefined;
+	const pairs = context.records.comparisons.pairsOf(n);
+	// while its judges are out a pair is its samples alone: no pick, why or grade, the picked ones neither
+	const isOut = !record.ended;
+	const byCase = Map.groupBy(pairs, (pair) => pair.case);
+	const experiment = context.records.experiments.get(record.experiment);
+	const callOf = (side: Side, { variant, n: nth }: PairRecord["a"]) =>
+		experiment &&
+		Experiment.calls(context, experiment, record[side]).get(
+			`${variant}/${nth}`,
+		);
+	const readBy = context.records.comparisons.readBy();
+	const { calibration } = record.setup;
+	const theirs = new Map(
+		calibration?.finishedAt
+			? calibration.pairs.map((pair) => [pair.n, pair])
+			: [],
+	);
+	const replyOf = (pair: PairRecord, side: Side): ComparedReply => {
+		const { variant, n: number, text } = pair[side];
+		const held = record.setup.replies
+			? context.records.tries
+					.ofVariant(variant)
+					.find((each) => each.kind === "try" && each.n === number)
+			: undefined;
+		const grades = isOut ? undefined : pair.grades?.[side];
+		const address = addressOf(pair[side]);
+		const translation = translationsOf(record.setup, pair)[side];
+		return {
+			address,
+			...(callOf(side, pair[side]) ?? { call: number, sentAt: record.at }),
+			...(readBy.get(address)?.some((id) => id < n) ? { reused: true } : {}),
+			text,
+			...(translation ? { translation } : {}),
+			...(held ? { raw: Lab.replyText(held) } : {}),
+			words: wordsIn(text),
+			...(grades
+				? { grades, grade: Math.round(wholeOf(grades) * 10) / 10 }
+				: {}),
+		};
+	};
+	return {
+		...comparisonOf(context, record),
+		experiment: `exp:${record.experiment}`,
+		names: {
+			a: namesOf(context, record.experiment, record.a).name,
+			b: namesOf(context, record.experiment, record.b).name,
+		},
+		pairs: pairs.map((pair): ComparedPair => {
+			const held = byCase.get(pair.case) ?? [];
+			const pick = theirs.get(pair.n);
+			const picked = pick && sidePicked(pick);
+			return {
+				n: pair.n,
+				case: pair.case,
+				nth: held.indexOf(pair) + 1,
+				of: held.length,
+				...(isOut
+					? {}
+					: { result: pair.better ? RESULTS[pair.better] : "no pick" }),
+				first: pair.first,
+				...(pair.why && !isOut ? { why: pair.why } : {}),
+				...(picked
+					? (() => {
+							const calibration = {
+								result: RESULTS[picked],
+								...(pick.why ? { why: pick.why } : {}),
+							};
+							return { calibration, human: calibration };
+						})()
+					: {}),
+				a: replyOf(pair, "a"),
+				b: replyOf(pair, "b"),
+			};
+		}),
+		facts: record.setup.facts,
+	};
+}
+
+/** The cases `--sources` stood in on, of them; nothing without it. */
+function sourcedOf(
+	facts: Record<string, { source?: string }>,
+): Pick<Comparison, "sourced"> {
+	const all = Object.values(facts);
+	const count = all.filter(({ source }) => source).length;
+	return count ? { sourced: { count, of: all.length } } : {};
+}

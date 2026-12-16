@@ -45,9 +45,10 @@ for (const example of servedExamples) {
 			expect(
 				written.filter((line) => /think.*double write/.test(line)),
 			).toHaveLength(1);
-			expect(firstCache.out).toContain(
-				"fix: gate the second call until the first has begun",
+			expect(firstCache.out).toMatch(
+				/double write: 0002, 0003 both wrote the same [\d≈ ]+ tokens/,
 			);
+			expect(firstCache.out).not.toContain("fix:");
 			if (example.lang === "py")
 				expect(written[3]).toMatch(/write.*split not reported/);
 

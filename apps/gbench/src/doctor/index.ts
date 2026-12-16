@@ -398,7 +398,7 @@ export async function doctor(
 	};
 }
 
-export interface DoctorProject {
+interface DoctorProject {
 	configFile: string;
 	language: "js" | "python";
 	graphs: string[];

@@ -17,11 +17,7 @@ import { firstLineOf } from "./lab-sending";
 
 /** The variants made from this one, in any lab (`lab v:X --as Y` opens a child in a new lab). */
 export const childrenOf = (context: LabContext, name: string): string[] =>
-	context.records.labs
-		.list()
-		.flatMap((lab) => context.records.variants.ofLab(lab.name))
-		.filter((each) => each.parent === name)
-		.map((each) => each.name);
+	context.records.variants.childrenOf(name);
 
 /** `child: v:Y, v:Z`, or nothing. */
 export const childLines = (children: string[]): string[] =>

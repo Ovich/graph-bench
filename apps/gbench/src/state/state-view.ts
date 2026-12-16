@@ -17,6 +17,7 @@ function viewStepOf(run: RunRef, step: ReadStep): StateViewStep {
 	return {
 		address: `${runAddress(run)}/${step.stepRef}`,
 		step: step.checkpoint.step,
+		rootStep: step.rootStep,
 		namespace: step.checkpoint.namespace,
 		source: step.checkpoint.source,
 		nodes: step.nodes,

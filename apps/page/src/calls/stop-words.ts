@@ -4,22 +4,6 @@ import type { RunSummary } from "@graph-bench/contracts";
 
 type StopsOfRun = Pick<RunSummary, "stops" | "stopsAbnormal">;
 
-/** `research 2 end_turn, 1 tool_use · strategy 1 end_turn, ⚠ 1 refusal`: the CLI's `stop:` line, without its label. */
-export function stopCountsWordsOf(run: StopsOfRun): string | undefined {
-	const stops = run.stops ?? {};
-	const abnormal = new Set(run.stopsAbnormal ?? []);
-	const nodes = Object.entries(stops);
-	if (nodes.length === 0) return undefined;
-	return nodes
-		.map(([node, reasons]) => {
-			const counted = Object.entries(reasons).map(([reason, count]) =>
-				abnormal.has(reason) ? `⚠ ${count} ${reason}` : `${count} ${reason}`,
-			);
-			return `${node} ${counted.join(", ")}`;
-		})
-		.join(" · ");
-}
-
 /** The run header's `stop ⚠ 1 refusal`: abnormal ends summed, the first reason named; undefined when every end was normal. */
 export function stopFlagWordsOf(run: StopsOfRun): string | undefined {
 	const abnormal = new Set(run.stopsAbnormal ?? []);

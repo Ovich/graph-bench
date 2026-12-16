@@ -1,54 +1,36 @@
 // The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
-import type { RunDetail } from "@graph-bench/contracts";
-import { notAllExactWordsOf, stopFlagWordsOf } from "../calls";
+import {
+	type CallRow,
+	type RunDetail,
+	shownStatusOf,
+} from "@graph-bench/contracts";
+import { CallNumbers, notAllExactWordsOf, stopFlagWordsOf } from "../calls";
 import { runCostWordsOf } from "../cost";
 import { percentOf } from "../lib/amount-words";
 import { DenseDollars } from "../lib/dense-dollars";
 import { localTimeOf } from "../lib/local-time";
 
-/** The run's duration, or how long so far while it runs. */
+/** Only a run still going says "so far" (redesign#D18); one that ended with no end time recorded has no time to say. */
+const isGoing = (run: RunDetail) =>
+	run.status === "running" || run.status === "pending";
+
+/** The run's duration: how long so far while it goes, `—` when it ended and no end time was recorded. */
 export function runDurationOf(run: RunDetail): string {
-	// A run in progress says how long so far (v2-F12).
 	if (!run.endedAt)
-		return `${((Date.now() - new Date(run.startedAt).getTime()) / 1000).toFixed(1)} s so far`;
+		return isGoing(run)
+			? `${((Date.now() - new Date(run.startedAt).getTime()) / 1000).toFixed(1)} s so far`
+			: "—";
 	const seconds =
 		(new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()) /
 		1000;
 	return `${seconds.toFixed(1)} s`;
 }
 
-/** The strip's labels while the shown run is read: "…" in each value, never another run's numbers (experience-fixes#D13). */
-export function SummaryStripSkeleton() {
-	return (
-		<div
-			className="sumstrip"
-			data-testid="summary-strip-skeleton"
-			data-component="run-header"
-		>
-			{[
-				"status",
-				"run",
-				"thread",
-				"started",
-				"duration",
-				"calls",
-				"cost",
-				"cache read",
-				"channels changed",
-			].map((label) => (
-				<span key={label}>
-					<i>{label}</i>
-					<b>…</b>
-				</span>
-			))}
-		</div>
-	);
-}
-
-/** `failedCalls`: the run's model calls that failed, from its rows; the strip's cost says "failed" when all did (V4-4). */
+/** `failedCalls`: the run's model calls that failed, named here; the strip's cost says "failed" when all did (V4-4). */
 export function SummaryStrip(props: {
 	run: RunDetail;
-	failedCalls?: number;
+	failedCalls: CallRow[];
+	onOpenCall: (number: string) => void;
 	/** The channels the run changed, from its State reading; absent while it is read. */
 	channelsChanged?: string[];
 	/** Cache shows the read share in its own figures (prototype `cache-stats`): the strip leaves it out there. */
@@ -57,8 +39,7 @@ export function SummaryStrip(props: {
 	const { run } = props;
 	const stopFlag = stopFlagWordsOf(run);
 	const notAllExact = notAllExactWordsOf(run.captureCounts);
-	const status =
-		run.threadStatus === "interrupted" ? "interrupted" : run.status;
+	const status = shownStatusOf(run);
 	return (
 		<div
 			className="sumstrip"
@@ -114,6 +95,14 @@ export function SummaryStrip(props: {
 				<i>calls</i>
 				<b data-testid="run-calls">{run.calls}</b>
 			</span>
+			{props.failedCalls.length > 0 && (
+				<span>
+					<i>
+						{props.failedCalls.length === 1 ? "failed call" : "failed calls"}
+					</i>
+					<CallNumbers calls={props.failedCalls} onOpen={props.onOpenCall} />
+				</span>
+			)}
 			{stopFlag && (
 				<span>
 					<i>stop</i>
@@ -146,7 +135,7 @@ export function SummaryStrip(props: {
 					) : typeof run.cost === "number" && run.calls > 0 ? (
 						<DenseDollars dollars={run.cost} />
 					) : (
-						runCostWordsOf(run.cost, run.calls, props.failedCalls)
+						runCostWordsOf(run.cost, run.calls, props.failedCalls.length)
 					)}
 				</b>
 			</span>

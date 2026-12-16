@@ -24,18 +24,20 @@ export function liveInstancePid(record: InstanceRecord | null): number | null {
 }
 
 /**
- * Waits up to `limitMs` for the live instance to answer. Joined when it does; `InstanceBusy` when it does not, so the
- * caller never starts a second instance on another port.
+ * Waits up to `limitMs` for the live instance to answer: its answer; null once its process ended meanwhile (stopped, or
+ * replaced by another command); `InstanceBusy` at the limit, so the caller never starts a second instance on another port.
  */
-export async function joinedWhenAnswers(
+export async function answerOfBusy<Answer>(
 	record: InstanceRecord,
 	pid: number,
-	answers: (record: InstanceRecord) => Promise<boolean>,
+	ask: (record: InstanceRecord) => Promise<Answer | null>,
 	limitMs: number,
-): Promise<InstanceRecord> {
+): Promise<Answer | null> {
 	const deadline = performance.now() + limitMs;
 	do {
-		if (await answers(record)) return record;
+		const answer = await ask(record);
+		if (answer !== null) return answer;
+		if (!processIsAlive(pid)) return null;
 		await Bun.sleep(BUSY_RETRY_PAUSE_MS);
 	} while (performance.now() < deadline);
 	throw new InstanceBusy(pid, record.port);
@@ -48,8 +50,12 @@ export type UnansweringStop =
 	| { kind: "ended"; pid: number }
 	| { kind: "not-ended"; pid: number; reason: string };
 
+/** One that could not be stopped, said the same by `--stop` and by a command that had to replace it. */
+export const notEndedWords = (outcome: { pid: number; reason: string }) =>
+	`could not stop pid ${outcome.pid}: ${outcome.reason}; end that process yourself`;
+
 /** How the stop reads a pid's command line and ends its tree: the OS's, a test's fake. */
-export interface ProcessControl {
+interface ProcessControl {
 	commandLineOf(pid: number): string | null;
 	endProcessTree(pid: number): Promise<boolean>;
 }

@@ -41,36 +41,77 @@ function afterDry(answer: VerbAnswer, typed: string[]): VerbAnswer {
 		: { ...answer, text: `${answer.text}\nhint: send the same without --dry` };
 }
 
-/** Keys whose numbers are dollars (fixes#D11): rounded to 8 decimals, other fractions to 4. */
-const isMoneyKey = (key: string): boolean =>
-	["cost", "spent", "budget", "price"].includes(key) || key.endsWith("Cost");
+/** The keys under which the project's own values stand, copied as they are (findings#B-d). */
+const PROJECT_VALUE_KEYS = new Set([
+	"values",
+	"value",
+	"payload",
+	"old",
+	"new",
+	"before",
+	"after",
+	"result",
+	"response",
+	"body",
+	"sent",
+	"declared",
+	"parameters",
+	"otherParams",
+	"toolChoice",
+	"thinking",
+]);
 
-const roundedNumbers = (key: string, value: unknown): unknown =>
-	typeof value === "number" && !Number.isInteger(value)
-		? Number(value.toFixed(isMoneyKey(key) ? 8 : 4))
-		: value;
+/** `input` and `output` are the project's where they hold an object or a list; `items` beside `shape: "appended"`. */
+function holdsProjectValue(
+	key: string,
+	value: unknown,
+	parent: object,
+): boolean {
+	if (PROJECT_VALUE_KEYS.has(key)) return true;
+	if (key === "input" || key === "output")
+		return typeof value === "object" && value !== null;
+	return key === "items" && "shape" in parent && parent.shape === "appended";
+}
+
+/** Our own fraction: eight significant digits, never fewer than four decimals. */
+function figureOf(value: number): number {
+	if (Number.isInteger(value) || !Number.isFinite(value)) return value;
+	const decimals = Math.max(4, 7 - Math.floor(Math.log10(Math.abs(value))));
+	return Number(value.toFixed(Math.min(decimals, 100)));
+}
+
+/** The answer's data with our own figures cut to `figureOf`, the project's values untouched (fixes#D11, F8). */
+function withFigures(value: unknown, key?: string, parent?: object): unknown {
+	if (key !== undefined && parent && holdsProjectValue(key, value, parent))
+		return value;
+	if (typeof value === "number") return figureOf(value);
+	if (Array.isArray(value)) return value.map((each) => withFigures(each));
+	if (typeof value !== "object" || value === null) return value;
+	return Object.fromEntries(
+		Object.entries(value).map(([each, held]) => [
+			each,
+			withFigures(held, each, value),
+		]),
+	);
+}
 
 /** The `--json` envelope (fixes#D11): compact unless stdout is a terminal or `--pretty` is given. */
-function envelopeText(
+export function envelopeText(
 	answer: VerbAnswer,
 	next: string[],
 	pretty: boolean,
 ): string {
 	// graph-bench-state#D7 (V1-4): a state answer is its own envelope, flat, never nested in `data`
-	if (isStateAnswer(answer.data))
-		return JSON.stringify(
-			{ ...answer.data, next },
-			roundedNumbers,
-			pretty ? 2 : undefined,
-		);
-	const envelope = {
-		kind: answer.kind,
-		address: answer.address,
-		data: answer.data,
-		truncated: answer.truncated,
-		next,
-	};
-	return JSON.stringify(envelope, roundedNumbers, pretty ? 2 : undefined);
+	const envelope = isStateAnswer(answer.data)
+		? { ...answer.data, next }
+		: {
+				kind: answer.kind,
+				address: answer.address,
+				data: answer.data,
+				truncated: answer.truncated,
+				next,
+			};
+	return JSON.stringify(withFigures(envelope), null, pretty ? 2 : undefined);
 }
 
 /** The few non-ASCII marks the answers use, and what stands for each where the output is not a terminal. */
@@ -84,11 +125,14 @@ const ASCII_OF_MARK: ReadonlyArray<readonly [string, string]> = [
 	["\u26a0", "!"],
 	["\u2248", "~"],
 	["\u00d7", "x"],
+	["\u0394", "delta"],
+	["\u2212", "-"],
 ];
 
 /**
- * Redirected or piped text is read back in a codepage on Windows (`Â·` for `·`): there the marks become ASCII.
- * The person's own words in an answer are left as they are; `--json` stays UTF-8 for a parser.
+ * The marks as ASCII, where the reader asks for it (`GBENCH_ASCII=1`): a shell that reads a pipe in a codepage (Windows
+ * PowerShell 5.1 shows `Â·` for `·`). Every other output is UTF-8, piped or not, so that the block for the human reaches
+ * the chat as the page shows it. The human's own words are left as they are; `--json` is UTF-8 always.
  */
 export function plainMarks(text: string): string {
 	let plain = text;
@@ -109,7 +153,7 @@ export function printAnswer(given: VerbAnswer, typed: string[]): never {
 		console.log(envelopeText(answer, next, pretty));
 	} else {
 		const shown =
-			process.stdout.isTTY === true ? (text: string) => text : plainMarks;
+			process.env.GBENCH_ASCII === "1" ? plainMarks : (text: string) => text;
 		console.log(shown(printableText(answer.text)));
 		for (const line of next) console.log(shown(`next: ${line}`));
 	}

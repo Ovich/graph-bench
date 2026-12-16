@@ -1,14 +1,14 @@
 // When the instance ends by itself (graph-bench-connect#D3, #D8, #D20): no page open, no verb in progress, and its
-// servers silent for 2 min, or none attached and nothing came for 10 min. Hides the clocks and the counts.
+// servers silent and nothing come for 2 min, or none attached and nothing came for 10 min. Hides the clocks and the counts.
 import { Discovery } from "../discovery";
 import type { InstanceContext } from "./verb-routes";
 
 /** The idle durations (graph-bench-connect#D3); a test passes shorter ones. */
-export const IDLE_AFTER_SERVERS_SILENT_MS = 2 * 60_000;
-export const IDLE_AFTER_NOTHING_ATTACHED_MS = 10 * 60_000;
-export const LIFETIME_CHECK_EVERY_MS = 1_000;
+const IDLE_AFTER_SERVERS_SILENT_MS = 2 * 60_000;
+const IDLE_AFTER_NOTHING_ATTACHED_MS = 10 * 60_000;
+const LIFETIME_CHECK_EVERY_MS = 1_000;
 
-export interface IdleDurations {
+interface IdleDurations {
 	serversSilentMs: number;
 	nothingAttachedMs: number;
 }
@@ -32,7 +32,8 @@ export function isIdle(
 	if (use.openPages > 0 || use.verbsInProgress > 0) return false;
 	if (use.serversAttached)
 		return (
-			nowMs - (use.lastServerAnswerMs ?? nowMs) >= durations.serversSilentMs
+			nowMs - Math.max(use.lastServerAnswerMs ?? nowMs, use.lastUseMs) >=
+			durations.serversSilentMs
 		);
 	return nowMs - use.lastUseMs >= durations.nothingAttachedMs;
 }
@@ -42,6 +43,8 @@ export interface InstanceLifetime {
 	pageClosed(): void;
 	verbStarted(): void;
 	verbEnded(): void;
+	/** Work that goes on past its verb's answer (a batch's queue, its sends) counts as a verb in progress until it ends. */
+	holdFor(work: Promise<unknown>): void;
 	serverAnswered(): void;
 	stop(): void;
 }
@@ -77,6 +80,14 @@ function start(
 		on.onIdle();
 	};
 	const timer = setInterval(check, LIFETIME_CHECK_EVERY_MS);
+	const verbStarted = () => {
+		use.verbsInProgress++;
+		used();
+	};
+	const verbEnded = () => {
+		use.verbsInProgress = Math.max(0, use.verbsInProgress - 1);
+		used();
+	};
 	return {
 		pageOpened: () => {
 			use.openPages++;
@@ -86,13 +97,11 @@ function start(
 			use.openPages = Math.max(0, use.openPages - 1);
 			used();
 		},
-		verbStarted: () => {
-			use.verbsInProgress++;
-			used();
-		},
-		verbEnded: () => {
-			use.verbsInProgress = Math.max(0, use.verbsInProgress - 1);
-			used();
+		verbStarted,
+		verbEnded,
+		holdFor: (work) => {
+			verbStarted();
+			work.then(verbEnded, verbEnded);
 		},
 		serverAnswered: () => {
 			use.lastServerAnswerMs = now();

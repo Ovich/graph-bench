@@ -27,6 +27,9 @@ test("the brief says why a read path is empty: a field a try cannot hold, and a 
 		good: "g",
 		read: ["outcome", "response.content[0].text"],
 		budget: 1,
+		baseline: "w",
+		cases: 1,
+		self_check: false,
 		involve: "together",
 		peers: [],
 	});

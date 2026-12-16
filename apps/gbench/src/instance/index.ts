@@ -1,6 +1,6 @@
 // The folder's instance (grounding §3, #D19, #D26): started detached, joined when it runs, stopped by `--stop`.
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { parse } from "node:path";
 import {
@@ -11,26 +11,32 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { Cost } from "../cost";
 import { AUTH_ENV } from "../discovery";
 import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
+import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { Project } from "../project";
 import { Records, RecordsTooNew } from "../records";
 import { Runs } from "../runs";
 import { GBENCH_VERSION } from "../version";
 import {
+	answerOfBusy,
 	endUnansweringInstance,
-	joinedWhenAnswers,
+	InstanceBusy,
 	liveInstancePid,
+	notEndedWords,
 	type UnansweringStop,
 } from "./busy-instance";
 import { writeCaptureHookFiles } from "./capture-hook-files";
 import {
 	INSTANCE_BUSY_WAIT_MS,
+	INSTANCE_BUSY_WAIT_VERB_MS,
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
 	INSTANCE_STOP_LIMIT_MS,
+	START_LOCK_STALE_MS,
 	VERB_BOUND_DEFAULT_S,
 	VERB_BOUND_MAX_S,
 	VERB_HOLD_MARGIN_S,
@@ -50,6 +56,7 @@ import { Lifetime } from "./lifetime";
 import { servePage } from "./page-server";
 import { removeRecordedFiles } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
+import type { InstanceContext } from "./verb-routes";
 
 /** The hidden verb the detached child runs. */
 export const SERVE_VERB = "__serve-instance";
@@ -95,8 +102,32 @@ function spawnDetached(canonical: string): number {
 	return spawnSelf([SERVE_VERB, canonical]);
 }
 
-/** This program again, detached and hidden, with `verbArgs` (the instance's serve verb, or the hub's, index#1242 B2). */
+/** The hidden verb of the step between a command and what it starts: it prints the pid and ends. */
+export const LAUNCH_VERB = "__launch";
+
+/**
+ * This program again, detached and hidden, with `verbArgs` (the instance's serve verb, or the hub's, index#1242 B2); its
+ * pid. Windows ends a shell with every process below it, found parent by parent (Git Bash's `timeout`, `taskkill /T`):
+ * started through a step that has ended, the instance is below none, whatever becomes of the command that started it.
+ */
 export function spawnSelf(verbArgs: string[]): number {
+	if (process.platform !== "win32") return launchSelf(verbArgs);
+	const [command, ...args] = selfCommand();
+	const step = spawnSync(
+		command as string,
+		[...args, LAUNCH_VERB, ...verbArgs],
+		{
+			encoding: "utf8",
+			windowsHide: true,
+		},
+	);
+	const pid = Number(step.stdout);
+	if (!pid) throw new Error(`the instance did not start: ${step.stderr}`);
+	return pid;
+}
+
+/** The start itself, from the step or, elsewhere than Windows, from the command. */
+export function launchSelf(verbArgs: string[]): number {
 	const [command, ...args] = selfCommand();
 	mkdirSync(benchHomeFolder(), { recursive: true });
 	const child = spawn(command as string, [...args, ...verbArgs], {
@@ -125,32 +156,60 @@ interface RunningInstance {
 	replacedVersion?: string;
 }
 
+/** How often a command looks again while another replaces the instance. */
+const REPLACING_RETRY_MS = 250;
+
 /** Before 0.1.1 the ping carried no version: such an instance is older than any CLI that reads it. */
 const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
 
 /**
  * The folder's instance, of this CLI's version (graph-bench-connect#D9, #D21): equal joins; an older instance is
- * stopped as `--stop` does and this CLI's started; a newer one throws `InstanceTooNew`.
+ * stopped as `--stop` does and this CLI's started; a newer one throws `InstanceTooNew`. One that lives and does not
+ * answer is busy, not absent: waited for up to `busyWaitMs`, with no start lock taken, then judged as any other.
  */
-async function runningInstance(folder: string): Promise<RunningInstance> {
+async function runningInstance(
+	folder: string,
+	busyWaitMs: number,
+	giveUpAt = performance.now() + busyWaitMs + INSTANCE_STOP_LIMIT_MS,
+): Promise<RunningInstance> {
 	const canonical = canonicalFolder(folder);
 	const record = readInstanceRecord(canonical);
-	const ping =
-		record !== null && record.pid !== null ? await pingOf(record) : null;
-	if (ping === null) return runningOrStarted(folder);
+	if (record === null || record.pid === null) return runningOrStarted(folder);
+	let ping = await pingOf(record);
+	if (ping === null) {
+		const livePid = liveInstancePid(record);
+		if (livePid === null) return runningOrStarted(folder);
+		ping = await answerOfBusy(record, livePid, pingOf, busyWaitMs);
+		// its process ended meanwhile: what runs now is read afresh
+		if (ping === null) return runningInstance(folder, busyWaitMs, giveUpAt);
+	}
 	const instanceVersion = ping.version ?? VERSION_BEFORE_PING_CARRIED_IT;
 	const order = compareVersions(GBENCH_VERSION, instanceVersion);
 	if (order < 0) throw new InstanceTooNew(instanceVersion, GBENCH_VERSION);
 	// fix-group-config-show: a dev CLI never joins an instance started from another source build
 	if (order === 0 && sameBuild(process.env.GBENCH_BUILD, ping.build))
-		return runningOrStarted(folder);
-	await stop(folder);
-	const started = await runningOrStarted(folder);
-	return {
-		...started,
-		replacedVersion:
-			order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion,
-	};
+		return { record, started: false };
+	// one command replaces it; the others, and one that comes to it late, read afresh what runs
+	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
+		if (performance.now() > giveUpAt)
+			throw new InstanceBusy(record.pid, record.port);
+		await Bun.sleep(REPLACING_RETRY_MS);
+		return runningInstance(folder, busyWaitMs, giveUpAt);
+	}
+	try {
+		if (readInstanceRecord(canonical)?.pid === record.pid) {
+			const stopped = await stop(folder, { waitsForBusy: true });
+			if (stopped.kind === "not-ended") throw new Error(notEndedWords(stopped));
+			return {
+				...(await startHoldingLock(canonical)),
+				replacedVersion:
+					order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion,
+			};
+		}
+	} finally {
+		releaseStartLock(canonical);
+	}
+	return runningInstance(folder, busyWaitMs, giveUpAt);
 }
 
 /** A recorded instance that was stopped (pid null) is not pinged: a foreign program on its port may hold the ping to its timeout (v3-F10). */
@@ -166,7 +225,7 @@ async function runningOrStarted(folder: string): Promise<RunningInstance> {
 	const canonical = canonicalFolder(folder);
 	const running = await recordedRunning(readInstanceRecord(canonical));
 	if (running) return { record: running, started: false };
-	if (!takeStartLock(canonical, INSTANCE_START_LIMIT_MS)) {
+	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
 		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26).
 		await waitUntil(
 			async () => {
@@ -193,16 +252,12 @@ async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 	const running = await recordedRunning(recorded);
 	if (running) return { record: running, started: false };
 	const livePid = liveInstancePid(recorded);
-	if (recorded && livePid !== null)
-		return {
-			record: await joinedWhenAnswers(
-				recorded,
-				livePid,
-				instanceAnswers,
-				INSTANCE_BUSY_WAIT_MS,
-			),
-			started: false,
-		};
+	if (
+		recorded &&
+		livePid !== null &&
+		(await answerOfBusy(recorded, livePid, pingOf, INSTANCE_BUSY_WAIT_MS))
+	)
+		return { record: recorded, started: false };
 	// None runs (never started, stopped, or a stale pid): start on the recorded port, else the folder's, else the next free.
 	const preferredPort = recorded?.port ?? hashedPort(canonical);
 	const port = freePortFrom(preferredPort);
@@ -234,7 +289,7 @@ async function startHoldingLock(canonical: string): Promise<RunningInstance> {
 /** The line that says a start, and a taken port when the instance moved (see-graph#D11, v3-F10). */
 function startedLine(running: RunningInstance): string {
 	if (running.replacedVersion !== undefined)
-		return `restarted this folder's instance (was ${running.replacedVersion}); the page: gbench`;
+		return `restarted this folder's instance (was ${running.replacedVersion}); the page: ${pageUrlOf(running.record)}`;
 	const moved =
 		running.takenPort === undefined
 			? ""
@@ -252,7 +307,7 @@ async function startOrJoin(folder: string): Promise<{
 	/** Set when the folder's port was taken and the instance moved: the line that says so (v3-F10). */
 	portMoved?: string;
 }> {
-	const running = await runningInstance(folder);
+	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_MS);
 	return {
 		port: running.record.port,
 		url: pageUrlOf(running.record),
@@ -308,7 +363,7 @@ async function call(
 ): Promise<VerbAnswer> {
 	const refusal = recordsRefusal(folder, verb);
 	if (refusal) return refusal;
-	const running = await runningInstance(folder);
+	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_VERB_MS);
 	const { record } = running;
 	const response = await fetch(
 		`http://127.0.0.1:${record.port}/_instance/verb/${verb}`,
@@ -341,21 +396,49 @@ export type StopOutcome =
 	| { kind: "stopped" }
 	| UnansweringStop;
 
-async function stop(folder: string): Promise<StopOutcome> {
-	const canonical = canonicalFolder(folder);
-	const record = readInstanceRecord(canonical);
-	if (!record) return { kind: "none" };
-	if (await instanceAnswers(record)) {
+/**
+ * Asks the instance to stop until its process has ended: silence is not an end, a busy one is silent too and still
+ * writes. False when it still runs at the limit.
+ */
+async function endedWhenAsked(record: InstanceRecord): Promise<boolean> {
+	const { pid } = record;
+	const deadline = performance.now() + INSTANCE_STOP_LIMIT_MS;
+	do {
 		await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
 			method: "POST",
 			headers: { authorization: `Bearer ${record.secret}` },
 			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
 		}).catch(() => undefined);
-		await waitUntil(
-			async () => !(await instanceAnswers(record)),
-			INSTANCE_STOP_LIMIT_MS,
-			"the instance to stop",
-		);
+		await Bun.sleep(STOP_RETRY_MS);
+		// a record with no pid: its silence is all there is to go by
+		if (pid === null ? !(await instanceAnswers(record)) : !processIsAlive(pid))
+			return true;
+	} while (performance.now() < deadline);
+	return false;
+}
+const STOP_RETRY_MS = 100;
+
+/** `waitsForBusy`: a silent one that lives is asked and waited for, never ended by force, its sends being in flight. */
+async function stop(
+	folder: string,
+	options: { waitsForBusy?: boolean } = {},
+): Promise<StopOutcome> {
+	const canonical = canonicalFolder(folder);
+	const record = readInstanceRecord(canonical);
+	if (!record) return { kind: "none" };
+	if (
+		(options.waitsForBusy && liveInstancePid(record) !== null) ||
+		(await instanceAnswers(record))
+	) {
+		const ended = await endedWhenAsked(record);
+		if (!ended && record.pid === null)
+			throw new Error("gave up waiting for the instance to stop");
+		if (!ended && record.pid !== null)
+			return {
+				kind: "not-ended",
+				pid: record.pid,
+				reason: `it still runs ${INSTANCE_STOP_LIMIT_MS / 1000} s after being asked to stop`,
+			};
 		writeInstanceRecord({ ...record, pid: null, startedAt: null });
 		return { kind: "stopped" };
 	}
@@ -395,13 +478,13 @@ async function read(folder: string): Promise<{
 export const Instance = {
 	startOrJoin,
 	call,
-	stop,
+	stop: (folder: string) => stop(folder),
 	read,
 	recordsRefusal,
 	/** The folder that holds the bench's `projects/`, its instance records and its notes (`~/.graph-bench`). */
 	home: benchHomeFolder,
 };
-export { InstanceBusy } from "./busy-instance";
+export { InstanceBusy, notEndedWords } from "./busy-instance";
 export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
 export { InstanceTooNew } from "./instance-version";
 
@@ -411,17 +494,20 @@ export function serveInstance(canonical: string): void {
 	if (!record) throw new Error(`no instance record for ${canonical}`);
 	writeCaptureHookFiles();
 	const clock = () => new Date();
-	const verbContext = {
+	const verbContext: InstanceContext = {
 		folder: canonical,
 		clock,
 		authHeader: process.env[AUTH_ENV] || undefined,
 		records: Records.open(canonical, { clock }),
+		holdFor: (work) => lifetime.holdFor(work),
 	};
 	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
 	repairUnreadableFolder(verbContext.records.project.captureFolder);
 	// the blocks upgrade cleared the rows (recording-storage#1241): their capture files and lab folders go with them
 	if (verbContext.records.clearedBeforeBlocks)
 		removeRecordedFiles(verbContext.records);
+	// a model priced since: what its answers cost is in no spend yet
+	Cost.countOlder(verbContext);
 	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
 	const app = Project.find(canonical) === null;
 	const captureIntake = Calls.captured.startIntake(verbContext.records, {
@@ -459,4 +545,6 @@ export function serveInstance(canonical: string): void {
 		startAttached: watch.startAttached,
 		onStopAsked: stopServing,
 	});
+	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
+	verbContext.records.tries.cutSending();
 }

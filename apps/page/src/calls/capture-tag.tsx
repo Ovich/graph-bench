@@ -9,7 +9,7 @@ const TONE_OF: Record<CallCapture, string> = {
 };
 
 /** The labels of field-017#D7, on every call row and call view. */
-export const CAPTURE_LABEL_OF: Record<CallCapture, string> = {
+const CAPTURE_LABEL_OF: Record<CallCapture, string> = {
 	exact: "exact",
 	stream: "from stream (tools, tool_choice, thinking unknown)",
 	state: "from state (no request)",

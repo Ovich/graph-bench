@@ -1,20 +1,172 @@
-/* Cost's own parts; the frame, rows and stats are the dev-tool's (lib/dev-tool). */
-.cost-tool .dt-meter {
-	position: relative;
-	display: block;
-	height: 9px;
-	border-radius: 2px;
-	background: color-mix(in srgb, var(--line) 70%, transparent);
+.cost-list .dt-head,
+.cost-list .dt-row {
+	grid-template-columns: 12px var(--name) minmax(220px, 1fr) 66px 40px;
+	column-gap: 12px;
 }
-.cost-tool .dt-meter b {
-	position: absolute;
-	left: 0;
-	top: 0;
-	bottom: 0;
-	background: var(--acc);
-	border-radius: 2px;
+.cost-list {
+	/* a child row's number sits under its node's name */
+	--child: 0;
 }
-.cost-tool .dt-note {
-	padding: 6px 8px;
+/* beside a wide pane the share goes: the bars draw it */
+@container list (max-width: 520px) {
+	.cost-list .dt-head,
+	.cost-list .dt-row {
+		grid-template-columns: 12px var(--name) minmax(90px, 1fr) 66px;
+	}
+	.cost-list .dt-head > :nth-child(5),
+	.cost-list .dt-row > :nth-child(5) {
+		display: none;
+	}
+}
+.kinds {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 34px;
+	margin: 2px 0 12px;
+}
+.kinds dt {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--mute);
+	font: var(--t2) / 18px var(--sans);
+}
+.kinds i,
+.costof td i {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+	flex: none;
+}
+.kinds i.edge,
+.costof td i.edge,
+.kindbar b.edge {
+	box-shadow: inset 0 0 0 1px var(--plain-edge);
+}
+.kinds dd {
 	margin: 0;
+	color: var(--mute);
+	font: var(--t3) / 20px var(--sans);
+}
+.kinds dd b {
+	font-weight: 600;
+	font-size: var(--t4);
+	color: var(--ink);
+}
+.kinds dd.f {
+	color: var(--faint);
+	font-size: var(--t2);
+	line-height: 16px;
+}
+.coststrip {
+	margin: 0 0 6px;
+	min-width: 0;
+	user-select: none;
+}
+.coststrip svg {
+	display: block;
+	overflow: visible;
+}
+.coststrip text {
+	pointer-events: none;
+	fill: var(--faint);
+	font: 11px var(--sans);
+}
+.coststrip .grid {
+	stroke: var(--line);
+}
+.coststrip .base {
+	stroke: var(--line2);
+}
+.coststrip .hit {
+	fill: transparent;
+}
+.coststrip .item {
+	cursor: pointer;
+}
+.coststrip .item:hover .hit {
+	fill: var(--hov);
+}
+.coststrip .ring {
+	fill: none;
+	stroke: var(--ink);
+	stroke-width: 1.5;
+}
+.kindbar {
+	display: block;
+	height: 14px;
+	padding: 1px 0;
+	box-sizing: border-box;
+}
+.kindbar > span {
+	display: flex;
+	gap: 1px;
+	height: 12px;
+	min-width: 2px;
+	border-radius: 3px;
+	overflow: hidden;
+}
+.kindbar b {
+	flex-basis: 0;
+	min-width: 1px;
+}
+.cost-node .namecell code {
+	font-weight: 600;
+}
+.cost-call .kindbar {
+	padding: 3px 0;
+}
+.cost-call .kindbar > span {
+	height: 8px;
+}
+.cost-call > .r {
+	color: var(--mute);
+}
+.cost-of-call {
+	display: flex;
+	gap: 12px;
+	align-items: baseline;
+	overflow: hidden;
+	white-space: nowrap;
+}
+.cost-rest {
+	display: block;
+	margin: 2px 0 6px 16px;
+	padding: 2px 0;
+	border: 0;
+	background: none;
+	color: var(--faint);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.cost-rest:hover {
+	color: var(--ink);
+	text-decoration: underline;
+}
+.costof {
+	padding: 14px 18px 2px;
+}
+.costof table {
+	width: 100%;
+	max-width: 560px;
+	margin-top: 8px;
+	border-collapse: collapse;
+	font: var(--t3) var(--sans);
+}
+.costof th {
+	padding: 2px 0;
+	font: var(--t1) var(--sans);
+	color: var(--faint);
+	text-align: left;
+}
+.costof td {
+	padding: 3px 0;
+	border-top: 1px solid var(--line);
+}
+.costof td i {
+	margin-right: 7px;
+}
+.costof .r {
+	text-align: right;
 }

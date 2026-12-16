@@ -1,6 +1,8 @@
 // The page's read API (see-graph#D25), behind the page session: state, runs, activity and the live feed.
 import type {
+	ActivityRow,
 	AgentServerState,
+	CalibrationAct,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
@@ -13,6 +15,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture, captureFieldsOf } from "../capture";
 import { Client } from "../client";
+import { Compare } from "../compare";
 import { Cost } from "../cost";
 import type { AttachedGraphs } from "../discovery";
 import { Experiment, type ExperimentContext } from "../experiment";
@@ -28,6 +31,7 @@ import {
 	NEWEST_RUNS_SIZE,
 } from "./consts";
 import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
+import type { InstanceContext } from "./verb-routes";
 
 interface ReadApiOptions {
 	records: Records;
@@ -49,6 +53,7 @@ function runSummaryOf(records: Records, run: RunRow): RunSummary {
 		runId: run.runId,
 		status: run.status,
 		threadStatus: run.threadStatus,
+		...(run.interrupt ? { interrupt: run.interrupt } : {}),
 		startedBy: run.startedBy,
 		byBench: run.byBench,
 		startedAt: run.startedAt,
@@ -255,6 +260,7 @@ const listingOf = (row: RunListingRow): RunListing => ({
 	threadId: row.threadId,
 	status: row.status,
 	...(row.threadStatus ? { threadStatus: row.threadStatus } : {}),
+	...(row.interrupt ? { interrupt: row.interrupt } : {}),
 	startedAt: row.startedAt,
 	...(row.endedAt ? { endedAt: row.endedAt } : {}),
 	...(row.recording === undefined ? {} : { recording: row.recording }),
@@ -273,7 +279,9 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		servers: serversOf(records, options.discovery),
 		instance: options.instance,
 		runs: records.runs.listings({ limit: NEWEST_RUNS_SIZE }).map(listingOf),
-		activity: records.activity.tail(ACTIVITY_TAIL_SIZE),
+		activity: records.activity
+			.tail(ACTIVITY_TAIL_SIZE)
+			.map((row) => placedRow({ records }, row)),
 		recording: Recording.switchOf(records),
 	};
 }
@@ -394,7 +402,7 @@ const roundOf = (url: URL): number | undefined => {
 	return Number.isInteger(round) && round > 0 ? round : undefined;
 };
 
-/** `GET /api/labs/:name/variants/:variant/context[?round=<r>]`: an ask's round gets the ask's own body as sent. */
+/** `GET /api/labs/:name/variants/:variant/context[?round=<r>][&against=<variant>]`: an ask's round gets the ask's own body as sent. */
 export const variantContextResponse = (
 	records: Records,
 	name: string,
@@ -402,7 +410,13 @@ export const variantContextResponse = (
 	url: URL,
 ): Response =>
 	found(
-		Lab.context({ records }, name, variant, roundOf(url)),
+		Lab.context(
+			{ records },
+			name,
+			variant,
+			roundOf(url),
+			url.searchParams.get("against") ?? undefined,
+		),
 		`no variant v:${variant} in lab ${name}`,
 	);
 
@@ -432,6 +446,60 @@ export const experimentResponse = (
 	id: string,
 ): Response => found(Experiment.detail(context, id), `no experiment ${id}`);
 
+/** `GET /api/experiments/:id/comparisons`: its versions, comparisons and decisions. */
+export const comparisonsResponse = (
+	context: ExperimentContext,
+	id: string,
+): Response => {
+	const held = context.records.experiments.get(Number(id.replace("exp:", "")));
+	return found(
+		held && Compare.hidden(context, Compare.in(context, held)),
+		`no experiment ${id}`,
+	);
+};
+
+/** `GET /api/comparisons/:n`: one comparison, with its pairs once it is finished. */
+export const comparisonResponse = (
+	context: ExperimentContext,
+	n: string,
+): Response =>
+	found(
+		Compare.hidden(context, Compare.detail(context, Number(n))),
+		`no compare:${n}`,
+	);
+
+/** `GET /api/comparisons/:n/calibration`: the pairs the human calibrates on now, nothing in them naming a side. */
+export const calibrationResponse = (
+	context: ExperimentContext,
+	n: string,
+): Response =>
+	found(
+		Compare.judging(context, Number(n)),
+		`no correction of the judges on compare:${n} now`,
+	);
+
+/** `POST /api/comparisons/:n/calibration`: one act of theirs, kept at once. */
+export async function calibratedResponse(
+	context: ExperimentContext,
+	n: string,
+	request: Request,
+): Promise<Response> {
+	const act = (await request.json().catch(() => ({}))) as CalibrationAct;
+	const answer = Compare.judge(context, Number(n), act);
+	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
+}
+
+/** `GET /api/experiments/:id/found?words=`: the variants with a reply that holds the words. */
+export const experimentFoundResponse = (
+	context: ExperimentContext,
+	id: string,
+	url: URL,
+): Response =>
+	found(
+		Experiment.found(context, id, url.searchParams.get("words") ?? ""),
+		`no experiment ${id}`,
+	);
+
 /** `POST /api/experiment/pause` and `/continue` (experiments#D5, #D23): the page's only write, the flag, its event and Activity row. */
 export function pauseResponse(
 	context: ExperimentContext,
@@ -448,20 +516,48 @@ export function pauseResponse(
 		experiment: {
 			id,
 			act: pressed,
-			withYou: Experiment.withYou(context),
+			needsHuman: Experiment.needsHuman(context),
 		},
 	});
 	return Response.json({ paused: pressed === "pause" });
 }
 
-export function activityResponse(records: Records, url: URL): Response {
+export function activityResponse(
+	context: ExperimentContext,
+	url: URL,
+): Response {
 	const since = Number(url.searchParams.get("since") ?? 0);
 	return Response.json(
-		records.activity.since(
-			Number.isFinite(since) ? since : 0,
-			ACTIVITY_PAGE_MAX,
-		),
+		context.records.activity
+			.since(Number.isFinite(since) ? since : 0, ACTIVITY_PAGE_MAX)
+			.map((row) => Compare.hiddenRow(context, placedRow(context, row))),
 	);
+}
+
+/**
+ * Where a row leads. A read of an experiment, a comparison or a variant was filed with its address as a graph, rows of
+ * before too: it leads to its experiment, or to its lab. A lab's act leads to the experiment open now.
+ */
+export function placedRow(
+	{ records }: Pick<ExperimentContext, "records">,
+	row: ActivityRow,
+): ActivityRow {
+	const { graphId = "", run: _, ...rest } = row;
+	const open = records.experiments.current();
+	const n = Number(/^compare:(\d+)$/.exec(graphId)?.[1]);
+	const experiment =
+		graphId === "@exp"
+			? open?.id
+			: Number(/^exp:(\d+)$/.exec(graphId)?.[1]) ||
+				records.comparisons.get(n)?.experiment;
+	const lab = /^v:/.test(graphId)
+		? records.variants.get(graphId.slice(2))?.lab
+		: undefined;
+	if (experiment) return { ...rest, openExperiment: `exp:${experiment}` };
+	if (lab) return { ...rest, lab };
+	return open && row.lab !== undefined && !row.experiment
+		? { ...row, openExperiment: `exp:${open.id}` }
+		: row;
 }
 
 /** `GET /api/live` (SSE): the newest seq, now and on every records change (see-graph#D25). */

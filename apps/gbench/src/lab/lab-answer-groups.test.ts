@@ -35,7 +35,7 @@ test("--answers names each distinct group's tries and the line where it departs"
 		});
 	});
 	const shown = labShownFor(context, "v:w", { answers: true }).text;
-	expect(shown).toContain("v:w 3 distinct of 5 tries");
+	expect(shown).toContain("v:w 3 distinct of 5 samples");
 	expect(shown).toContain("v:w t:1,t:2,t:4: the most common");
 	expect(shown).toContain("v:w t:3: departs at line 41: end B");
 	expect(shown).toContain("v:w t:5: departs at line 41: end C");
@@ -198,9 +198,9 @@ test("--group with a numeric-looking regex and no capture groups by the whole ma
 	expect(shown).not.toContain("departs at line");
 	expect(shown).not.toContain("most tries didn't match");
 	const loose = labShownFor(context, "v:g", { answers: true, group: "9" }).text;
-	expect(loose).toContain("most tries didn't match: try a looser regex");
+	expect(loose).toContain("most samples didn't match: try a looser regex");
 	const onLab = labShownFor(context, "lab:g", { answers: true });
 	expect(onLab.exit).toBe(2);
-	expect(onLab.text).toContain("--answers reads a variant's tries");
+	expect(onLab.text).toContain("--answers reads a variant's samples");
 	expect(onLab.next).toEqual(["gbench show v:g --answers"]);
 });

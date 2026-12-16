@@ -16,12 +16,17 @@ import type { InstanceLifetime } from "./lifetime";
 import {
 	activityResponse,
 	cacheResponse,
+	calibratedResponse,
+	calibrationResponse,
 	callDetailResponse,
 	callsResponse,
 	channelLogResponse,
 	clientResponse,
+	comparisonResponse,
+	comparisonsResponse,
 	copyResponse,
 	costResponse,
+	experimentFoundResponse,
 	experimentResponse,
 	experimentsResponse,
 	labResponse,
@@ -38,7 +43,7 @@ import {
 } from "./read-api";
 import type { InstanceContext } from "./verb-routes";
 
-export interface PageServerOptions {
+interface PageServerOptions {
 	folder: string;
 	port: number;
 	secret: string;
@@ -77,7 +82,8 @@ export function servePage(options: PageServerOptions) {
 	return Bun.serve({
 		hostname: "127.0.0.1",
 		port,
-		development: false,
+		// GBENCH_HOT (dev tooling): the page bundled again from source on each change, and reloaded in the open browser
+		development: process.env.GBENCH_HOT ? { hmr: true } : false,
 		routes: {
 			// The page at `/` and at every deep path; unknown API and instance routes stay 404 below.
 			"/": pageHtml,
@@ -177,6 +183,45 @@ export function servePage(options: PageServerOptions) {
 			"/api/experiments/:id": forPage((request: Bun.BunRequest<string>) =>
 				experimentResponse(options.verbContext, request.params.id ?? ""),
 			),
+			"/api/experiments/:id/comparisons": forPage(
+				(request: Bun.BunRequest<string>) =>
+					comparisonsResponse(options.verbContext, request.params.id ?? ""),
+			),
+			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
+				comparisonResponse(options.verbContext, request.params.n ?? ""),
+			),
+			"/api/comparisons/:n/calibration": {
+				GET: forPage((request: Bun.BunRequest<string>) =>
+					calibrationResponse(options.verbContext, request.params.n ?? ""),
+				),
+				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+					calibratedResponse(
+						options.verbContext,
+						request.params.n ?? "",
+						request,
+					),
+				),
+			},
+			// the route of before, for pages of 0.1.x
+			"/api/comparisons/:n/picks": {
+				GET: forPage((request: Bun.BunRequest<string>) =>
+					calibrationResponse(options.verbContext, request.params.n ?? ""),
+				),
+				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+					calibratedResponse(
+						options.verbContext,
+						request.params.n ?? "",
+						request,
+					),
+				),
+			},
+			"/api/experiments/:id/found": forPage((request: Bun.BunRequest<string>) =>
+				experimentFoundResponse(
+					options.verbContext,
+					request.params.id ?? "",
+					new URL(request.url),
+				),
+			),
 			"/api/recordings": forPage(() => recordingsResponse(records)),
 			// recording#D1: the page's Record button, the same switch as `gbench record on|off`
 			"/api/record/on": {
@@ -200,7 +245,7 @@ export function servePage(options: PageServerOptions) {
 				),
 			},
 			"/api/activity": forPage((request) =>
-				activityResponse(records, new URL(request.url)),
+				activityResponse(options.verbContext, new URL(request.url)),
 			),
 			"/api/live": (request, server) => {
 				server.timeout(request, 0);

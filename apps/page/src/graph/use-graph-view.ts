@@ -75,10 +75,11 @@ export function useGraphView(
 		if (!graphId) return;
 		let current = true;
 		(async () => {
-			const runs = await readJson<RunSummary[]>(
+			const list = await readJson<RunSummary[]>(
 				`/api/runs?graph=${encodeURIComponent(graphId)}`,
 			);
-			const list = isProblem(runs) ? [] : runs;
+			// the list could not be read: what is shown stays
+			if (isProblem(list)) return;
 			const name = runName ?? list[0]?.name;
 			const run = name
 				? await readJson<RunDetail>(
@@ -97,17 +98,26 @@ export function useGraphView(
 						`/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(earlier.name)}`,
 					)
 				: undefined;
-			if (current)
-				setView((held) => ({
-					...held,
-					runs: list,
-					runsGraphId: graphId,
+			if (!current) return;
+			setView((held) => {
+				const listed = { ...held, runs: list, runsGraphId: graphId };
+				// the run shown is still listed and its read failed: it stays
+				if (
+					!shown &&
+					held.run?.graphId === graphId &&
+					held.run.name === name &&
+					list.some((each) => each.name === name)
+				)
+					return listed;
+				return {
+					...listed,
 					run: shown,
 					resumedFrom:
 						earlierDetail && !isProblem(earlierDetail)
 							? earlierDetail.interrupt
 							: undefined,
-				}));
+				};
+			});
 		})();
 		return () => {
 			current = false;

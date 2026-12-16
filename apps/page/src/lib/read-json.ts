@@ -1,10 +1,16 @@
 // A GET of the instance's read API: its JSON, or the problem in words; never a throw.
 
-export type JsonReading<T> = { value: T } | { problem: string };
+/** `failed`: the value is the last one read, and why the read after it failed. */
+export type JsonReading<T> =
+	| { value: T; failed?: string }
+	| { problem: string };
 
-export async function readJson<T>(path: string): Promise<JsonReading<T>> {
+export async function readJson<T>(
+	path: string,
+	signal?: AbortSignal,
+): Promise<JsonReading<T>> {
 	try {
-		const response = await fetch(path);
+		const response = await fetch(path, { signal });
 		if (!response.ok)
 			return { problem: `${response.status} ${await response.text()}` };
 		return { value: (await response.json()) as T };
@@ -13,13 +19,50 @@ export async function readJson<T>(path: string): Promise<JsonReading<T>> {
 	}
 }
 
+export interface RepeatedRead {
+	again(): void;
+	stop(): void;
+}
+
+/**
+ * One path read at each `again`, one read at a time: what is asked while one is in flight is one more read after it.
+ * A failed read keeps the last good value.
+ */
+export function repeatedRead<T>(
+	path: string,
+	onReading: (reading: JsonReading<T>) => void,
+): RepeatedRead {
+	const stopped = new AbortController();
+	let inFlight = false;
+	let due = false;
+	let held: JsonReading<T> | undefined;
+	const again = async () => {
+		due = true;
+		if (inFlight) return;
+		inFlight = true;
+		while (due) {
+			due = false;
+			const answer = await readJson<T>(path, stopped.signal);
+			if (stopped.signal.aborted) return;
+			held =
+				"problem" in answer && held && "value" in held
+					? { value: held.value, failed: answer.problem }
+					: answer;
+			onReading(held);
+		}
+		inFlight = false;
+	};
+	return { again, stop: () => stopped.abort() };
+}
+
 /** JSON found in a string (graph-bench-large-state#D17): the text before it, and the object or list it holds. */
-export interface JsonInText {
+interface JsonInText {
 	prefix: string;
 	value: unknown;
 }
 
-const asContainer = (text: string): unknown => {
+/** The object or list a text is, the whole of it; undefined when it is none, or broken. */
+export const asContainer = (text: string): unknown => {
 	try {
 		const value: unknown = JSON.parse(text);
 		return value !== null && typeof value === "object" ? value : undefined;

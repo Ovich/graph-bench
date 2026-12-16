@@ -23,13 +23,13 @@ describe("the graph's zoom", () => {
 		expect(zoomIn(0.6)).toBe(0.75);
 		expect(zoomOut(0.6)).toBe(0.5);
 	});
-	test("fit is the largest step that shows the whole graph, never above 100%", () => {
+	test("fit is the largest whole percent that shows the whole graph, within 25% and 100%", () => {
 		expect(
 			fitZoom({ width: 2000, height: 400 }, { width: 800, height: 600 }),
-		).toBe(0.25);
+		).toBe(0.4);
 		expect(
 			fitZoom({ width: 1000, height: 400 }, { width: 800, height: 600 }),
-		).toBe(0.75);
+		).toBe(0.8);
 		expect(
 			fitZoom({ width: 100, height: 100 }, { width: 800, height: 600 }),
 		).toBe(1);

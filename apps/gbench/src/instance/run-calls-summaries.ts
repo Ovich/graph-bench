@@ -6,7 +6,7 @@ import { Calls } from "../calls";
 import { Cost } from "../cost";
 import type { Records, RunRow } from "../records";
 
-export type RunCallsSummary = Pick<
+type RunCallsSummary = Pick<
 	RunSummary,
 	| "calls"
 	| "tools"
@@ -17,7 +17,7 @@ export type RunCallsSummary = Pick<
 >;
 
 /** What a run's price adds up to: priced and read from every call, so the poll leaves it to the run's own answer. */
-export type RunCostSummary = Pick<RunSummary, "cost" | "readShare">;
+type RunCostSummary = Pick<RunSummary, "cost" | "readShare">;
 
 /** More runs than a page ever polls (the newest 20, a run's own page): the oldest kept goes first. */
 const SUMMARIES_KEPT_MOST = 200;

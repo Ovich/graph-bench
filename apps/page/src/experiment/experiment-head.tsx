@@ -3,19 +3,24 @@
 import type {
 	ExperimentDetail,
 	ExperimentSummary,
-	RunSpend,
 } from "@graph-bench/contracts";
-import { useEffect, useState } from "react";
-import { countOf, dollarsOf } from "../lib/amount-words";
-import { localTimeOf } from "../lib/local-time";
+import { useEffect, useRef, useState } from "react";
+import { useDismiss } from "../lib/dismiss";
+import { momentWordsOf } from "../lib/local-time";
+import { Waits } from "../lib/pulse";
+import { ExperimentMandate } from "./experiment-mandate";
 import { type PauseMove, postPauseMove } from "./experiment-pause";
-import { stateLookOf, stateWordsOf } from "./experiment-words";
+import {
+	humanNeededFor,
+	shownStateOf,
+	stateLookOf,
+	stateWordsOf,
+} from "./experiment-words";
 
-/** What tells two experiments apart in the picker: its time, rounds and kept, its state (experience-fixes#D16, v2-X7). */
+/** What tells two experiments apart in the picker: its time, how many were kept, its state (experience-fixes#D16, v2-X7). */
 function pickerDetailsOf(experiment: ExperimentSummary): string {
 	return [
-		localTimeOf(experiment.opened, "minutes"),
-		countOf(experiment.roundCount, "round"),
+		momentWordsOf(experiment.opened),
 		`${experiment.keptCount} kept`,
 		stateWordsOf(experiment.state),
 	].join(" · ");
@@ -26,12 +31,21 @@ export type ExperimentsPick = { experiment: string } | { lab: string };
 
 export function ExperimentPicker(props: {
 	title: string;
+	/** `exp:3`, beside the question. */
+	id?: string;
 	experiments: ExperimentSummary[];
 	labsOutside: string[];
 	picked: ExperimentsPick;
 	onPick: (pick: ExperimentsPick) => void;
+	/** Changed, it opens: several wait for the human. */
+	opens?: number;
 }) {
 	const [open, setOpen] = useState(false);
+	useEffect(() => {
+		if (props.opens) setOpen(true);
+	}, [props.opens]);
+	const root = useRef<HTMLSpanElement>(null);
+	useDismiss(open, root, () => setOpen(false));
 	const pick = (chosen: ExperimentsPick) => {
 		setOpen(false);
 		props.onPick(chosen);
@@ -39,7 +53,7 @@ export function ExperimentPicker(props: {
 	const isPicked = (chosen: ExperimentsPick) =>
 		JSON.stringify(chosen) === JSON.stringify(props.picked);
 	return (
-		<span className="labpick xpick">
+		<span className="labpick xpick" ref={root}>
 			<button
 				type="button"
 				className="xq"
@@ -49,11 +63,9 @@ export function ExperimentPicker(props: {
 				data-testid="experiment-picker"
 				data-component="experiment-picker"
 				onClick={() => setOpen((was) => !was)}
-				onKeyDown={(event) => {
-					if (event.key === "Escape") setOpen(false);
-				}}
 			>
 				{props.title}
+				{props.id && <small className="xid"> {props.id}</small>}
 				<span className="xpk">▾</span>
 			</button>
 			{open && (
@@ -67,8 +79,19 @@ export function ExperimentPicker(props: {
 							}
 							onClick={() => pick({ experiment: each.id })}
 						>
-							<span className="xoptid">{each.id}</span> {each.question}
-							<span className="xoptstate"> · {pickerDetailsOf(each)}</span>
+							{each.question}
+							<span className="xoptstate">
+								{each.id} · {pickerDetailsOf(each)}
+								{each.state !== "ended" && each.waitsForHuman && (
+									<b>
+										{" "}
+										· <Waits />
+										{each.waitsForHuman === "yes"
+											? ""
+											: ` human needed: ${humanNeededFor(each)}`}
+									</b>
+								)}
+							</span>
 						</button>
 					))}
 					{props.labsOutside.length > 0 && (
@@ -116,36 +139,19 @@ function PauseToggle(props: {
 	);
 }
 
-/** exp-spend: labs, runs and their total; the bar and `over` hold the lab spend alone (what the budget enforces). */
-export function BudgetLine(props: {
-	spent: number;
-	budget: number;
-	runSpend?: RunSpend;
-}) {
-	const runs = props.runSpend ?? { spent: 0, runs: 0, unpriced: 0 };
-	const reached = props.spent >= props.budget;
-	const share = props.budget > 0 ? Math.min(1, props.spent / props.budget) : 1;
-	const counted = `${runs.runs} ${runs.runs === 1 ? "run" : "runs"}${runs.unpriced ? `, ${runs.unpriced} unpriced` : ""}`;
-	return (
-		<span
-			className={reached ? "bud over" : "bud"}
-			title="the bar and the budget hold the lab sends; runs are reported, not enforced"
-			data-testid="experiment-budget"
-			data-component="experiment-budget"
-		>
-			{`labs ${dollarsOf(props.spent)} · runs ${dollarsOf(runs.spent)} (${counted}) · total ${dollarsOf(props.spent + runs.spent)} of ${dollarsOf(props.budget)}`}
-			<i>
-				<b style={{ width: `${Math.round(share * 100)}%` }} />
-			</i>
-		</span>
-	);
-}
-
 export function ExperimentHead(props: {
 	experiment: ExperimentDetail;
 	experiments: ExperimentSummary[];
 	labsOutside: string[];
 	onPick: (pick: ExperimentsPick) => void;
+	/** When its last try was sent: a state never stands alone. */
+	lastAt?: string;
+	/** The read after the one shown failed, in words: said on the time. */
+	unread?: string;
+	/** The picker opens. */
+	choose?: number;
+	/** To what waits for the human: the card, the proposed rubric or the judging; none, it is said in the chat. */
+	onHuman?: () => void;
 }) {
 	const { experiment } = props;
 	// Pressed, the toggle and the state show the move at once (D25); once the records report it, they alone are shown,
@@ -157,8 +163,8 @@ export function ExperimentHead(props: {
 		if (pendingPaused === recordedPaused) setPendingPaused(undefined);
 	}, [pendingPaused, recordedPaused]);
 	const paused = pendingPaused ?? recordedPaused;
-	const state =
-		paused && experiment.state !== "ended" ? "paused" : experiment.state;
+	const told = shownStateOf(experiment);
+	const state = paused && told !== "ended" ? "paused" : told;
 	const shownState = !paused && state === "paused" ? "running" : state;
 	const onPressed = (move: PauseMove) => {
 		setPendingPaused(move === "pause");
@@ -170,43 +176,52 @@ export function ExperimentHead(props: {
 		});
 	};
 	return (
-		<div
-			className="xhead"
+		<header
+			className="hd xhd"
 			data-testid="experiment-head"
 			data-component="experiment-head"
 		>
-			<div className="xh1">
-				{experiment.state !== "ended" && (
-					<PauseToggle paused={paused} onPressed={onPressed} />
-				)}
-				<ExperimentPicker
-					title={experiment.question}
-					experiments={props.experiments}
-					labsOutside={props.labsOutside}
-					picked={{ experiment: experiment.id }}
-					onPick={props.onPick}
-				/>
-				<span className="grow" />
-				<BudgetLine
-					spent={experiment.spent}
-					budget={experiment.budget}
-					runSpend={experiment.runSpend}
-				/>
-				<span
-					className={`xstate ${stateLookOf(shownState)}`}
-					data-testid="experiment-state"
-					data-component="experiment-state"
-					data-state={shownState}
-				>
-					{stateWordsOf(shownState)}
-				</span>
-			</div>
+			<ExperimentPicker
+				title={experiment.question}
+				id={experiment.id}
+				experiments={props.experiments}
+				labsOutside={props.labsOutside}
+				picked={{ experiment: experiment.id }}
+				onPick={props.onPick}
+				opens={props.choose}
+			/>
+			<span className="grow" />
 			{refusal && (
-				<div className="labfailed" role="status" data-testid="pause-failed">
+				<span className="labfailed" role="status" data-testid="pause-failed">
 					the bench refused it: {refusal}
-				</div>
+				</span>
 			)}
-		</div>
+			{experiment.state !== "ended" &&
+				(experiment.waitsForHuman || props.onHuman) && <Waits />}
+			<button
+				type="button"
+				className={`pill x-${stateLookOf(shownState)}`}
+				data-testid="experiment-state"
+				data-component="experiment-state"
+				data-state={shownState}
+				title={humanNeededFor(experiment)}
+				disabled={!props.onHuman}
+				onClick={props.onHuman}
+			>
+				{stateWordsOf(shownState)}
+			</button>
+			{(experiment.ended ?? props.lastAt) && (
+				<span className="xlast" title={props.unread}>
+					{experiment.ended
+						? `at ${momentWordsOf(experiment.ended)}`
+						: `last sent ${momentWordsOf(props.lastAt as string)}`}
+				</span>
+			)}
+			<ExperimentMandate experiment={experiment} />
+			{experiment.state !== "ended" && (
+				<PauseToggle paused={paused} onPressed={onPressed} />
+			)}
+		</header>
 	);
 }
 

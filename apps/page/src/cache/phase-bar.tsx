@@ -1,12 +1,19 @@
 // A call's two bars (prototype `cache-prompt-bar`, `cache-phase-bar`). The prompt bar: its input from the same left
-// edge, to scale by tokens, read · written · not cached, so a shared prefix lines up down the rows. The phase bar: one call on the run's clock: prompt read, shaded read · written · not cached from its usage,
-// then answering, from the times the stream gave; each of the call's cache markers a 1 px line where it sits in its
-// prompt. A phase the stream did not time is not drawn: a call with no first token is one prompt-read span to its end.
-import type { CacheCall, Timing } from "@graph-bench/contracts";
+// edge, to scale by tokens, read · written · not cached, so a shared prefix lines up down the rows, each marker a 1 px
+// line where it sits. The phase bar: one call on the run's clock, its two measured times: waiting for the first token,
+// in one fill, the largest part of its prompt, then answering. Only the prompt bar is split: no one timed the parts.
+// A phase the stream did not time is not drawn: a call with no first token is one wait to its end.
+import {
+	type CacheCall,
+	causeWordsOf,
+	type Timing,
+} from "@graph-bench/contracts";
 import { tokensOf } from "../lib/amount-words";
 
 /** The run's clock: its first send and its span, in ms. */
 export interface RunClock {
+	/** The run's first send: what "sent +" counts from, whatever stretch is drawn. */
+	originMs: number;
 	fromMs: number;
 	spanMs: number;
 	latestMs: number;
@@ -26,7 +33,7 @@ export function clockOf(calls: CacheCall[]): RunClock | undefined {
 			].filter((ms): ms is number => ms !== undefined),
 		),
 	);
-	return { fromMs, latestMs, spanMs: latestMs - fromMs || 1 };
+	return { originMs: fromMs, fromMs, latestMs, spanMs: latestMs - fromMs || 1 };
 }
 
 const secondsOf = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
@@ -51,7 +58,7 @@ interface PlacedMarker {
 /** Each marker's place in the input. The usage pins two: the one nearest the read's end sits at
  * `cache_read_input_tokens`, the next nearest the write's end at read + written; the others fall between those
  * anchors in proportion to their blocks' characters, so no marker leaves its segment. */
-function markersOf(call: CacheCall): PlacedMarker[] {
+export function markersOf(call: CacheCall): PlacedMarker[] {
 	const chars = call.blocks.reduce((sum, block) => sum + block.chars, 0);
 	if (chars === 0) return [];
 	const marks = call.markers
@@ -109,7 +116,7 @@ const OUTCOME_WORDS: Record<CacheCall["outcome"], string> = {
 	"no usage": "no usage",
 };
 
-const inputOf = (call: CacheCall) =>
+export const inputOf = (call: CacheCall) =>
 	(call.read ?? 0) + (call.written ?? 0) + (call.plain ?? 0);
 
 /** The largest input among the calls: the prompt bars' full width. */
@@ -144,7 +151,7 @@ export function PromptBar(props: {
 		marks.length
 			? `${marks.length} cache marker${marks.length > 1 ? "s" : ""}`
 			: "",
-		call.cause ?? "",
+		causeWordsOf(call) ?? "",
 		call.error ?? "",
 		...props.notes,
 	]
@@ -167,12 +174,20 @@ export function PromptBar(props: {
 	);
 }
 
-export function PhaseBar(props: {
-	call: CacheCall;
-	clock: RunClock;
-	/** Findings on this call: a double write, a rule broken, said in its tooltip. */
-	notes: string[];
-}) {
+/** What the prompt mostly was: the one fill its wait wears. */
+export function mainPartOf(call: CacheCall): "read" | "written" | "plain" {
+	const { read, written, plain } = call;
+	if ((read ?? 0) >= Math.max(written ?? 0, plain ?? 0) && read) return "read";
+	return (written ?? 0) >= (plain ?? 0) && written ? "written" : "plain";
+}
+
+const MAIN_WORDS = {
+	read: "mostly read from the cache",
+	written: "mostly written to the cache",
+	plain: "mostly not cached",
+};
+
+export function PhaseBar(props: { call: CacheCall; clock: RunClock }) {
 	const { call, clock } = props;
 	const timing = call.timing;
 	if (!timing)
@@ -180,28 +195,15 @@ export function PhaseBar(props: {
 	const at = (ms: number) => ((ms - clock.fromMs) / clock.spanMs) * 100;
 	const end = timing.endedMs ?? clock.latestMs;
 	const firstChunk = firstChunkOf(timing);
-	const promptEnd = firstChunk ?? end;
-	const total = end - timing.sentMs || 1;
-	const promptShare = (promptEnd - timing.sentMs) / total;
-	const marks = markersOf(call);
+	const waitEnd = firstChunk ?? end;
+	const main = mainPartOf(call);
 	const title = [
-		call.path.join(" › "),
-		OUTCOME_WORDS[call.outcome],
-		`sent +${((timing.sentMs - clock.fromMs) / 1000).toFixed(2)} s`,
+		`sent +${((timing.sentMs - clock.originMs) / 1000).toFixed(2)} s`,
 		firstChunk === undefined
-			? `not streamed · took ${secondsOf(end - timing.sentMs)}`
-			: `prompt read ${secondsOf(promptEnd - timing.sentMs)}`,
-		`read ${tokensOf(call.read)} · written ${tokensOf(call.written)} · not cached ${tokensOf(call.plain)}`,
-		firstChunk === undefined ? "" : `answering ${secondsOf(end - firstChunk)}`,
-		marks.length
-			? `${marks.length} cache marker${marks.length > 1 ? "s" : ""}`
-			: "",
-		call.cause ?? "",
-		call.error ?? "",
-		...props.notes,
-	]
-		.filter(Boolean)
-		.join(" · ");
+			? `took ${secondsOf(end - timing.sentMs)}`
+			: `waited ${secondsOf(waitEnd - timing.sentMs)}, answered ${secondsOf(end - firstChunk)}`,
+		call.outcome === "failed" ? (call.error ?? "failed") : MAIN_WORDS[main],
+	].join(" · ");
 	return (
 		<i
 			className={`phase-bar o-${call.outcome.replace(" ", "-")}`}
@@ -212,25 +214,23 @@ export function PhaseBar(props: {
 			<span
 				style={{
 					left: `${at(timing.sentMs)}%`,
-					width: `${Math.max(at(end) - at(timing.sentMs), 0.8)}%`,
+					width: `${at(end) - at(timing.sentMs)}%`,
 				}}
 			>
-				<b className="pr" style={{ flexGrow: promptEnd - timing.sentMs || 1 }}>
-					<b className="rd" style={{ flexGrow: call.read ?? 0 }} />
-					<b className="wr" style={{ flexGrow: call.written ?? 0 }} />
-					<b className="pl" style={{ flexGrow: call.plain ?? 1 }} />
-				</b>
+				<b
+					className={{ read: "rd", written: "wr", plain: "pl" }[main]}
+					style={{ flexGrow: waitEnd - timing.sentMs || 1 }}
+				/>
 				{firstChunk !== undefined && (
 					<b className="an" style={{ flexGrow: end - firstChunk }} />
 				)}
-				<MarkerLines marks={marks} width={promptShare * 100} />
 			</span>
 		</i>
 	);
 }
 
 /** The first chunk the stream gave: the end of the prompt read. */
-function firstChunkOf(timing: Timing): number | undefined {
+export function firstChunkOf(timing: Timing): number | undefined {
 	const chunks = [
 		timing.firstContentMs,
 		timing.firstThinkingMs,

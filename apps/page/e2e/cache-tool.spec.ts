@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { needsExampleGraph } from "./example-graph";
 
 // The Cache tool on research_js (cost-cache#D20, US3): a cold topic writes, its second `think` a parallel double write;
 // the same topic again reads on its calls, and a row opens the call view.
@@ -13,8 +14,8 @@ const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 test("research_js run twice: the first names its double write, the second's calls read", async ({
 	page,
 }) => {
-	test.skip(!url, "research_js is not served: set GBENCH_EXAMPLE_JS");
 	test.setTimeout(110_000);
+	await needsExampleGraph(url, "research_js");
 	const scratch = mkdtempSync(join(tmpdir(), "gbench-e2e-"));
 	const environment = {
 		...process.env,
@@ -49,34 +50,44 @@ test("research_js run twice: the first names its double write, the second's call
 			timeout: 15_000,
 		});
 		await expect(
-			page.locator('[data-outcome="double write"] [data-testid="prompt-bar"]'),
-		).toHaveAttribute("title", /double write with/);
+			page.locator(
+				'[data-testid="cache-call"][data-outcome="double write"] .remark',
+			),
+		).toContainText("double write with");
 		await expect(
 			page.locator('[data-testid="cache-call"][data-outcome="double write"]'),
 		).toHaveCount(1);
 
+		// the second run joins the list; the one being read stays, until the person goes to the newest act
 		expect(gbench("run", "research_js", "--input", input).exit).toBe(0);
+		await page.waitForTimeout(3_000);
+		await expect(
+			page.locator('[data-testid="cache-call"][data-outcome="double write"]'),
+		).toHaveCount(1);
+		await page.keyboard.press("n");
 		await expect(
 			page.locator('[data-testid="cache-call"][data-outcome="read"]'),
 		).toHaveCount(4, { timeout: 15_000 });
 		await expect(page.getByTestId("cache-read")).not.toHaveText("0%");
 
-		// A row opens its data in the json-viewer; its number opens the call itself under it.
+		// A row opens its call in the pane beside the list.
 		const row = (number: string) =>
 			page.locator(`[data-testid="cache-call"][data-call="${number}"]`);
 		await row("0001").click();
 		await expect(row("0001")).toHaveAttribute("aria-expanded", "true");
-		await row("0001").getByRole("button", { name: "0001" }).click();
+		await expect(page.getByTestId("inspector")).toBeVisible();
 		await expect(page.getByTestId("call-view")).toBeVisible();
 
-		// By the keyboard (one-design#D1): the arrows move over the rows, Enter opens one, Escape closes it.
+		// By the keyboard (one-design#D1): with a call open, the arrows open the one before or after it, Escape closes it.
 		await row("0001").focus();
 		await page.keyboard.press("ArrowDown");
 		await expect(row("0002")).toBeFocused();
-		await page.keyboard.press("Enter");
 		await expect(row("0002")).toHaveAttribute("aria-expanded", "true");
 		await page.keyboard.press("ArrowUp");
 		await expect(row("0001")).toBeFocused();
+		await expect(row("0001")).toHaveAttribute("aria-expanded", "true");
+		await page.keyboard.press("Escape");
+		await expect(row("0001")).toHaveAttribute("aria-expanded", "false");
 	} finally {
 		gbench("--stop");
 	}

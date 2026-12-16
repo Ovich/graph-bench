@@ -49,7 +49,7 @@ for (const example of servedExamples) {
 				"--as",
 				failedLab,
 			);
-			expect(opened.out).toContain("no baseline");
+			expect(opened.out).toContain("no original context");
 			const early = await session.gbench("resend", failedLab);
 			expect(early.code).toBe(2);
 			expect(early.out).toContain(

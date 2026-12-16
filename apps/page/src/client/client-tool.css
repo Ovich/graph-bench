@@ -1,121 +1,72 @@
-/* The Client tool's rows, on the dev-tool frame's grid (lib/dev-tool). */
-.client-lists {
-	--dt-cols: 26px 64px 156px 58px minmax(0, 1fr) 214px 96px;
+.client-list .dt-head,
+.client-list .dt-row {
+	grid-template-columns:
+		30px 64px minmax(170px, 1fr) minmax(70px, 120px) 48px 56px
+		minmax(110px, 150px);
+	column-gap: 12px;
 }
-.client-row.text {
-	align-items: start;
-	padding-top: 3px;
-	padding-bottom: 3px;
-	line-height: 1.5;
+@container list (max-width: 720px) {
+	.client-list .dt-head,
+	.client-list .dt-row {
+		grid-template-columns:
+			30px 60px minmax(140px, 1fr) 44px 52px
+			110px;
+	}
+	.client-list .col-node {
+		display: none;
+	}
 }
-.client-row.mis {
-	box-shadow: inset 3px 0 var(--wait);
-	background: color-mix(in srgb, var(--wait) 9%, transparent);
+/* beside a wide pane the time since the one before goes: the times are beside each other */
+@container list (max-width: 520px) {
+	.client-list .dt-head,
+	.client-list .dt-row {
+		grid-template-columns: 26px 52px minmax(110px, 1fr) 44px 72px;
+		column-gap: 10px;
+	}
+	.client-list .dt-head > :nth-child(6),
+	.client-list .dt-row > :nth-child(6) {
+		display: none;
+	}
 }
-.client-time {
+.client-list .what small {
+	margin-left: 10px;
+	color: var(--faint);
+	font: var(--t2) var(--sans);
+}
+.client-list .col-node code {
 	color: var(--mute);
-	white-space: nowrap;
 }
-.client-node {
-	color: var(--acc);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.client-summary {
-	color: var(--ink);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+.client-list .col-node,
+.client-list .col-state {
 	min-width: 0;
-}
-.client-summary.wrap {
-	white-space: normal;
-	overflow: visible;
-	text-overflow: clip;
-}
-.client-key {
-	font: 600 12px var(--mono);
-}
-.client-kind {
-	font: 11px var(--mono);
-	padding: 0 6px;
-	border: 1px solid var(--line2);
-	border-radius: 3px;
-	text-align: center;
-	color: var(--mute);
+	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
-	line-height: 16px;
 }
-.client-kind.k-step,
-.client-kind.k-input,
-.client-kind.k-update,
-.client-kind.k-resume,
-.client-kind.k-output {
-	color: var(--acc);
+.client-list .col-state {
+	font-size: var(--t2);
 }
-.client-kind.k-change {
-	color: var(--written);
-}
-.client-kind.k-text {
-	color: var(--ink);
-}
-.client-kind.k-message {
-	color: var(--read);
-}
-.client-kind.k-notice {
-	color: var(--wait);
-}
-.client-link {
+.ev-kind {
+	color: var(--mute);
+	font: var(--t2) var(--mono);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.client-to {
-	color: var(--acc);
-	background: none;
-	border: 0;
-	padding: 0;
-	font: inherit;
-	cursor: pointer;
-}
-.client-to:hover {
-	text-decoration: underline;
-}
-.client-mismatch {
-	color: var(--wait);
-	font-weight: 700;
-	white-space: nowrap;
-}
-.client-copy {
-	display: inline-flex;
-	gap: 4px;
-	justify-content: flex-end;
-	visibility: hidden;
-}
-.client-row:hover .client-copy,
-.client-row:focus .client-copy {
-	visibility: visible;
-}
-.client-body-head {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 12px;
-	align-items: center;
-	padding: 2px 0 6px;
-}
-.client-fold {
-	display: inline-flex;
-	gap: 6px;
-}
-.client-copy button,
-.client-fold button {
-	font: 11px var(--mono);
-	border: 1px solid var(--line2);
-	border-radius: 3px;
-	background: var(--bg);
+.client-row.l-in .ev-kind,
+.client-row.l-output .ev-kind {
 	color: var(--ink);
-	cursor: pointer;
-	padding: 0 5px;
-	line-height: 16px;
+	font-weight: 600;
+}
+.client-tool .kind-chips .dt-chip {
+	font-family: var(--mono);
+}
+.client-tool .kind-chips .dt-chip b {
+	font-family: var(--sans);
+}
+.fact button[aria-pressed="true"] {
+	padding: 1px 7px;
+	margin: 0 -7px;
+	border-radius: var(--r);
+	background: var(--wait-bg);
 }

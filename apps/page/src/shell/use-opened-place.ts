@@ -6,6 +6,7 @@ export function useOpenedPlace(): {
 	place: "graphs" | "address" | null;
 	close: () => void;
 	openAddress: () => void;
+	openGraphs: () => void;
 } {
 	const [place, setPlace] = useState<"graphs" | "address" | null>(null);
 	useEffect(() => {
@@ -28,5 +29,6 @@ export function useOpenedPlace(): {
 		place,
 		close: () => setPlace(null),
 		openAddress: () => setPlace("address"),
+		openGraphs: () => setPlace("graphs"),
 	};
 }

@@ -32,7 +32,7 @@ export interface FollowedRun {
 	name: string;
 	threadId: string;
 	runId: string;
-	/** The bench's own run: its Activity rows are acts the page follows (D28). */
+	/** The bench's own run: its Activity rows are the agent's acts (D28). */
 	byBench: boolean;
 	/** run-node#1247: the node a `run --node` started at. */
 	startedAtNode?: string;
@@ -480,7 +480,7 @@ export function graphMarkWithRunning(
 	return now === "down" || now === "interrupted" ? now : "running";
 }
 
-/** Whether an attach row marked the graph `new` (whether the person opened it since is the page's to say). */
+/** Whether an attach row marked the graph `new` (whether the human opened it since is the page's to say). */
 function wasMarkedNew(records: Records, graphId: string): boolean {
 	return records.activity
 		.tail(ACTIVITY_LOOKBACK)

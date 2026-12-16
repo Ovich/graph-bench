@@ -4,6 +4,7 @@
 import {
 	type CallCost,
 	type CostWhy,
+	type DollarsByKind,
 	isModelCall,
 	type NodeCost,
 	type RunCost,
@@ -12,6 +13,8 @@ import { ChatUsage, type Usage } from "@graph-bench/langgraph";
 import type { CallRecord } from "../records";
 import { TOKENS_PER_PRICE, US_GEO, US_GEO_FACTOR } from "./consts";
 import type { PriceColumns, PriceTable } from "./price-table";
+
+const sumOf = (values: number[]) => values.reduce((sum, v) => sum + v, 0);
 
 export const usageOfCall = (call: CallRecord): Usage =>
 	ChatUsage.of(call.usage, call.responseUsage);
@@ -33,19 +36,39 @@ function whyUnpriced(
 	return table.rowOf(call.model) ? null : "no price";
 }
 
-function dollarsOf(usage: Usage, prices: PriceColumns): number {
+/** A usage's dollars in its four parts, each × `geo`. */
+function dollarsByKindOf(
+	usage: Usage,
+	prices: PriceColumns,
+	geo: number,
+): DollarsByKind {
 	const split =
 		usage.split === "not reported"
 			? { fiveMin: usage.written, oneHour: 0 }
 			: usage.split;
-	return (
-		(usage.plain * prices.input +
-			usage.read * prices.cache_read +
-			split.fiveMin * prices.write_5m +
-			split.oneHour * prices.write_1h +
-			usage.output * prices.output) /
-		TOKENS_PER_PRICE
-	);
+	const dollars = (tokensTimesPrice: number) =>
+		(tokensTimesPrice / TOKENS_PER_PRICE) * geo;
+	return {
+		read: dollars(usage.read * prices.cache_read),
+		written: dollars(
+			split.fiveMin * prices.write_5m + split.oneHour * prices.write_1h,
+		),
+		plain: dollars(usage.plain * prices.input),
+		output: dollars(usage.output * prices.output),
+	};
+}
+
+const totalOf = (dollars: DollarsByKind) =>
+	dollars.read + dollars.written + dollars.plain + dollars.output;
+
+/** The parts of several priced items, added kind by kind. */
+function addDollars(items: DollarsByKind[]): DollarsByKind {
+	return {
+		read: sumOf(items.map((each) => each.read)),
+		written: sumOf(items.map((each) => each.written)),
+		plain: sumOf(items.map((each) => each.plain)),
+		output: sumOf(items.map((each) => each.output)),
+	};
 }
 
 /** What a call's cache write alone cost (a double write's, cost-cache#D16); null when not priced. */
@@ -57,9 +80,8 @@ export function writeCostOf(
 	const priced = callCostOf(table, call);
 	const row = table.rowOf(call.model);
 	if (priced.cost === null || !row) return null;
-	const writesOnly: Usage = { ...usage, plain: 0, read: 0, output: 0 };
 	const prices = priced.tier === 2 && row.tier2 ? row.tier2 : row;
-	return dollarsOf(writesOnly, prices) * priced.geo;
+	return dollarsByKindOf(usage, prices, priced.geo).written;
 }
 
 /** What the cache changed in a call's price (the Cache tool's figures): reads saved against the input price, the write premium over it; null when not priced. */
@@ -108,15 +130,16 @@ export function usageCostOf(
 	const tier2 =
 		row.tier2 && (usage.input ?? 0) > row.tier2.over ? row.tier2 : null;
 	const geo = usage.inferenceGeo === US_GEO ? US_GEO_FACTOR : 1;
+	const dollars = dollarsByKindOf(usage, tier2 ?? row, geo);
 	return {
-		cost: dollarsOf(usage, tier2 ?? row) * geo,
+		cost: totalOf(dollars),
+		dollars,
 		tier: tier2 ? 2 : 1,
 		geo,
 		splitNotReported: usage.split === "not reported" && usage.written > 0,
 	};
 }
 
-const sumOf = (values: number[]) => values.reduce((sum, v) => sum + v, 0);
 const pricedSum = (costs: (number | null)[]): number | null => {
 	const priced = costs.filter((cost): cost is number => cost !== null);
 	return priced.length ? sumOf(priced) : null;
@@ -130,6 +153,7 @@ export function runCostOf(table: PriceTable, calls: CallRecord[]): RunCost {
 			call,
 			usage: usageOfCall(call),
 			cost: callCost.cost,
+			dollars: callCost.dollars,
 			why: callCost.why,
 		};
 	});
@@ -137,6 +161,9 @@ export function runCostOf(table: PriceTable, calls: CallRecord[]): RunCost {
 	const read = sumOf(priced.map(({ usage }) => usage.read));
 	const runCost =
 		models.length === 0 ? 0 : pricedSum(priced.map((p) => p.cost));
+	const pricedDollars = (entries: typeof priced) =>
+		entries.flatMap((entry) => (entry.dollars ? [entry.dollars] : []));
+	const runDollars = pricedDollars(priced);
 	const byNode = new Map<string, typeof priced>();
 	for (const entry of priced) {
 		const key = entry.call.path.join("/");
@@ -150,6 +177,7 @@ export function runCostOf(table: PriceTable, calls: CallRecord[]): RunCost {
 			...(cost === null && why ? { why } : {}),
 			calls: entries.length,
 			cost,
+			...(cost === null ? {} : { dollars: addDollars(pricedDollars(entries)) }),
 			share: runCost && cost ? cost / runCost : 0,
 			read: sumOf(entries.map((entry) => entry.usage.read)),
 			written: sumOf(entries.map((entry) => entry.usage.written)),
@@ -160,6 +188,7 @@ export function runCostOf(table: PriceTable, calls: CallRecord[]): RunCost {
 	perNode.sort((a, b) => (b.cost ?? -1) - (a.cost ?? -1));
 	return {
 		cost: runCost,
+		...(runDollars.length ? { dollars: addDollars(runDollars) } : {}),
 		calls: models.length,
 		notPriced: priced.filter((entry) => entry.cost === null).length,
 		input,

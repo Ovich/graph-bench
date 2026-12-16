@@ -1,12 +1,23 @@
-/* The frame's rules, from the prototype v16 (grounding#D20); its tokens come from theme/. */
+/* The frame: a rail, one header line, the tool, the foot. The frame is quiet (no fill of its own but the rail's, hairlines
+   only); the sheet in the middle holds the data. */
 .app {
 	display: grid;
-	grid-template-columns: 210px 1fr;
-	grid-template-rows: 44px minmax(0, 1fr) auto;
+	grid-template-columns: 208px minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto;
 	height: 100vh;
+	overflow: hidden;
+	background: var(--card);
 }
 .f {
 	color: var(--faint);
+}
+.grow {
+	flex: 1;
+}
+.ic {
+	width: 16px;
+	height: 16px;
+	flex: none;
 }
 .dot {
 	width: 7px;
@@ -19,296 +30,271 @@
 .dot.off {
 	background: var(--line2);
 }
+.dot.some-down {
+	background: var(--wait);
+}
+.dot.down {
+	background: var(--err);
+}
+.app button:focus-visible,
+.app a:focus-visible,
+.app summary:focus-visible,
+.app select:focus-visible,
+.app input:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: 1px;
+}
 
-.tb {
-	grid-column: 1 / 3;
+/* The rail */
+.rail {
+	grid-row: 1 / 4;
 	display: flex;
-	align-items: stretch;
+	flex-direction: column;
 	gap: 2px;
-	padding: 0 10px;
-	background: var(--bar);
-	border-bottom: 1px solid var(--line);
-	font-size: 13px;
-}
-.tb > * {
-	display: flex;
-	align-items: center;
+	min-height: 0;
 	padding: 0 8px;
-}
-.tb .inst {
-	gap: 6px;
-	font: 12px var(--mono);
-}
-.tb .inst b {
-	font: 600 13px var(--sans);
-	letter-spacing: -0.01em;
-}
-.tb .inst .all-projects {
-	font: 11px var(--sans);
-	text-decoration: none;
-	margin-left: 4px;
-}
-.tb .inst .all-projects:hover {
-	color: var(--acc);
-}
-.tb .addr {
-	flex: 1;
-	gap: 4px;
-	margin: 6px 8px;
-	border: 1px solid var(--line);
-	border-radius: var(--r);
-	background: var(--bg);
-	font: 12.5px var(--mono);
+	background: var(--bar);
+	border-right: 1px solid var(--line);
 	color: var(--mute);
 }
-.tb .addr b {
-	color: var(--ink);
-	font-weight: 500;
+.rail-project {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 48px;
+	flex: none;
+	padding: 0 2px 0 8px;
 }
-.tb .theme {
-	margin: 6px 0;
+.rail-project b {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: 600 var(--t3) var(--sans);
+	color: var(--ink);
+}
+.rail-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	flex: none;
 	border: 0;
 	border-radius: var(--r);
 	background: none;
-	color: var(--mute);
-	font-size: 14px;
-	min-width: 32px;
-	justify-content: center;
+	color: var(--faint);
+	font: var(--t3) var(--sans);
 	cursor: pointer;
 }
-.tb .theme:hover {
-	background: var(--hov);
+.rail-icon:hover {
+	background: var(--line);
+	color: var(--ink);
 }
-
-.sb {
-	display: flex;
-	flex-direction: column;
-	padding: 6px 0 0;
-	background: var(--bar);
-	border-right: 1px solid var(--line);
-	overflow: auto;
+.rail .recbar {
+	padding: 0;
+	margin-bottom: 8px;
 }
-.sb .xnav {
+.rail .rectog {
+	width: 100%;
+	height: 30px;
+	padding: 0 10px 0 6px;
+	gap: 9px;
+	border-color: transparent;
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
+	font: var(--t3) var(--sans);
+}
+.rail .rectog:hover {
+	background: var(--line);
+	border-color: transparent;
+}
+.rail .rectog.on {
+	color: var(--ink);
+	border-color: transparent;
+}
+.rail .rect .f {
+	margin-left: 4px;
+}
+.rail-x {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 9px;
-	margin: 2px 8px 10px;
-	padding: 6px 10px;
+	min-height: 32px;
+	padding: 5px 10px 5px 6px;
+	border: 0;
 	border-radius: var(--r);
-	font: 13px var(--sans);
+	background: none;
+	color: var(--mute);
+	font: var(--t3) / 18px var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+.rail-x:hover {
+	background: var(--line);
 	color: var(--ink);
 }
-.sb .xnav .ic {
-	width: 16px;
-	height: 16px;
-	opacity: 0.75;
+.rail-x.on {
+	background: var(--sel);
+	color: var(--ink);
+	font-weight: 500;
 }
-.sb .xnav .xnl {
+.rail-words {
 	flex: 1;
+	min-width: 0;
 }
-.sb .xnav .c {
-	font: 12px var(--sans);
+.rail-words em {
+	display: block;
+	font: var(--t1) / 15px var(--sans);
 	color: var(--faint);
 }
-.sb .empty2 {
-	padding: 8px 10px 8px 18px;
-	font-size: 13px;
+.rail-words em.waits {
+	color: var(--wait);
+	font-weight: 600;
+}
+.rail .c {
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.rail-flag {
+	display: none;
+	position: absolute;
+	top: 5px;
+	right: 7px;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 2px var(--bar);
+}
+/* where the agent is: beside the name; on the narrow rail under the icon, the marks above it */
+.rail-words:has(+ .pulse),
+.rail .g .gname:has(+ .pulse) {
+	flex: 0 1 auto;
+}
+.rail-words + .pulse,
+.gname + .pulse {
+	margin: 0 auto 0 -2px;
+}
+.rail-flag.waiting {
+	background: var(--wait);
+}
+/* the amber dot: after the count, and in the flag's place once the rail is folded */
+span.rail-flag.waiting {
+	display: inline-block;
+	position: static;
+	width: auto;
+	height: auto;
+	margin-left: 6px;
+	background: none;
+	box-shadow: none;
+	line-height: 0;
+}
+.rail-flag.gmark.running {
+	background: var(--bar);
+}
+.rail-graphs {
+	display: none;
+}
+.rail-servers {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	margin: 6px -8px 0;
+	padding: 0 8px 12px;
+}
+.rail .empty2 {
+	padding: 8px 6px;
+	font-size: var(--t2);
 	line-height: 1.6;
 	color: var(--faint);
 }
-.sb .srv {
+.srv {
 	display: flex;
-	gap: 6px;
+	gap: 8px;
 	align-items: center;
-	padding: 16px 16px 6px;
-	font: 500 11px var(--sans);
+	padding: 14px 10px 5px 8px;
+	font: var(--t1) var(--sans);
 	color: var(--faint);
 }
-.sb .g {
-	margin: 1px 8px;
-	padding: 6px 10px 6px 18px;
-	border-radius: var(--r);
-	font: 13px var(--sans);
-	color: var(--mute);
-}
-.sbstat {
-	margin-top: auto;
-	display: flex;
-	gap: 14px;
-	padding: 12px 16px;
-	border-top: 1px solid var(--line);
-	font: 11px var(--sans);
-	color: var(--faint);
-}
-.sbstat span {
-	display: inline-flex;
-	align-items: center;
-}
-.sbstat i.dot {
-	margin-right: 6px;
-}
-
-.main {
-	overflow: auto;
-	min-width: 0;
-	background: var(--bg);
-}
-.banner {
-	padding: 6px 14px;
-	border-bottom: 1px solid var(--line);
-	background: color-mix(in srgb, var(--wait) 10%, transparent);
-	font-size: 12px;
-}
-.banner.err {
-	background: var(--err-bg);
-}
-.sb .empty2 .cmd {
-	display: block;
-	margin-top: 4px;
-	font: 11.5px var(--mono);
-	color: var(--mute);
-	overflow-wrap: break-word;
-}
-/* The prototype v17's two `.empty` rules, merged: its padding, its margin, and its width as measured there (420 px). */
-.empty {
-	box-sizing: border-box;
-	max-width: 420px;
-	margin: 56px auto;
-	padding: 40px 14px;
-	text-align: center;
-	color: var(--mute);
-	line-height: 1.7;
-	font-size: 13px;
-}
-.empty .m {
-	display: inline-block;
-	margin: 2px 0;
-	padding: 1px 8px;
-	border: 1px solid var(--line2);
-	border-radius: var(--r);
-	background: var(--card);
-	color: var(--ink);
-	font-size: 12px;
-}
-
-.con {
-	grid-column: 1 / 3;
-	display: flex;
-	flex-direction: column;
-	min-height: 0;
-	background: var(--bar);
-	border-top: 1px solid var(--line);
-}
-.con .ch {
-	height: 34px;
-	display: flex;
-	gap: 14px;
-	align-items: center;
-	padding: 0 14px;
-}
-.con .ch b {
-	font: 600 12px var(--sans);
-	color: var(--mute);
-}
-.con .ch .lastcmd {
+.srv-url {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	font: 12px var(--mono);
-	color: var(--mute);
 }
-
-/* Narrow windows: the sidebar and the address field drop, as the prototype v16 does. */
-@media (max-width: 900px) {
-	.app {
-		grid-template-columns: 1fr;
-	}
-	.tb,
-	.con {
-		grid-column: 1;
-	}
-	.sb,
-	.tb .addr {
-		display: none;
-	}
+.rail .sst {
+	padding: 0 8px 4px 23px;
+	font: var(--t1) / 1.45 var(--sans);
+	color: var(--faint);
+	overflow-wrap: anywhere;
 }
-
-/* see-graph#D27: the follow state, the tool tabs, the graphs' marks and states. */
-.tb .follow {
-	font: 12px var(--sans);
+.rail .sst.warn {
 	color: var(--wait);
-	white-space: nowrap;
 }
-.tb .follow.on {
-	color: var(--faint);
-}
-/* The tools and the run picker in the top bar (calls#D22). */
-.tb .name {
-	font: 600 13px var(--mono);
-	color: var(--ink);
-}
-.tb .tabs {
+.rail button.g {
 	display: flex;
-	gap: 2px;
-	padding: 0;
-}
-.tab {
-	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 9px 10px 8px;
-	font: 500 13px var(--sans);
+	gap: 7px;
+	width: 100%;
+	height: 28px;
+	/* the mark's slot (7px and the gap) sits where the indent was: names stay where they were */
+	padding: 0 10px 0 9px;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
 	color: var(--mute);
-	background: none;
-	border: 0;
-	border-bottom: 2px solid transparent;
-	cursor: pointer;
-}
-.tab.on {
-	color: var(--ink);
-	border-bottom-color: var(--acc);
-}
-.tab kbd {
-	font: 10px var(--mono);
-	color: var(--faint);
-	border: 1px solid var(--line2);
-	border-radius: 3px;
-	padding: 0 4px;
-}
-.sb .g .c {
-	margin-left: auto;
-	font: 11px var(--mono);
-	color: var(--faint);
-}
-.sb button.g {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	width: calc(100% - 16px);
-	border: 0;
-	background: none;
+	font: var(--t2) var(--mono);
 	text-align: left;
 	cursor: pointer;
-	font: 12.5px var(--mono);
 }
-.sb button.g:hover {
+.rail button.g:hover {
+	background: var(--line);
 	color: var(--ink);
-	background: var(--hov);
 }
-.sb button.g.on {
+.rail button.g.on {
 	background: var(--sel);
 	color: var(--ink);
 }
-.sb .g .gname {
+.rail .g .gname {
 	flex: 1;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.rail button.g.dim .gname,
+.rail .g .gstate {
+	color: var(--faint);
+}
+.rail .g .gstate {
+	font: var(--t1) var(--sans);
+}
+.never > summary {
+	padding: 6px 10px 6px 23px;
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+	cursor: pointer;
+	list-style: none;
+}
+.never > summary::-webkit-details-marker {
+	display: none;
+}
+.never > summary::after {
+	content: " ▸";
+}
+.never[open] > summary::after {
+	content: " ▾";
+}
+.never > summary:hover {
+	color: var(--ink);
 }
 .gmark {
-	width: 8px;
-	height: 8px;
+	width: 7px;
+	height: 7px;
 	border-radius: 50%;
 	flex: none;
 }
@@ -325,119 +311,352 @@
 .gmark.new {
 	background: var(--acc);
 }
-/* A server's state on its own line(s) under its URL, the sidebar's full width (v2-F2; prototype v17 a-down). */
-.sb .srv {
-	flex-wrap: wrap;
-}
-.srv .sst {
-	flex: 1 0 100%;
-	padding-left: 13px;
-	color: var(--wait);
-	font-size: 11px;
-	line-height: 1.45;
-	white-space: normal;
-	overflow-wrap: break-word;
-}
-.note {
-	color: var(--faint);
-	font-size: 12px;
-}
-
-/* see-graph#D27, prototype p-find: the `g` switcher, the `/` field and the key hints. */
-.pal-back {
-	position: fixed;
-	inset: 0;
-	z-index: 20;
-	display: flex;
-	justify-content: center;
-	align-items: flex-start;
-	padding-top: 90px;
-	background: color-mix(in srgb, var(--bg) 40%, transparent);
-}
-.pal {
-	width: 420px;
-	max-width: calc(100vw - 32px);
-	display: flex;
-	flex-direction: column;
-	padding: 6px;
-	border: 1px solid var(--line2);
-	border-radius: var(--rc);
-	background: var(--card);
-	box-shadow: 0 12px 32px #0003;
-}
-.pal input {
-	margin-bottom: 4px;
-	padding: 8px 10px;
-	border: 1px solid var(--line);
-	border-radius: var(--r);
-	background: var(--bg);
-	color: var(--ink);
-	font: 13px var(--sans);
-}
-.pal-row {
+.rail-foot {
 	display: flex;
 	align-items: center;
-	gap: 10px;
-	padding: 6px 10px;
+	gap: 8px;
+	height: 34px;
+	flex: none;
+	margin: 0 -8px;
+	padding: 0 6px 0 16px;
+	border-top: 1px solid var(--line);
+	font: var(--t1) var(--sans);
+	color: var(--faint);
+}
+.srvsum {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1;
+	min-width: 0;
+	white-space: nowrap;
+}
+.srvsum > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* The header line */
+.hd {
+	grid-column: 2;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 48px;
+	padding: 0 12px 0 14px;
+	border-bottom: 1px solid var(--line);
+	min-width: 0;
+	white-space: nowrap;
+	container-type: inline-size;
+	container-name: hd;
+}
+.hd-graph {
+	flex: 0 1 auto;
+	min-width: 48px;
+	max-width: 190px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	padding: 5px 6px;
 	border: 0;
 	border-radius: var(--r);
 	background: none;
+	color: var(--mute);
+	font: 500 var(--t3) var(--mono);
+	cursor: pointer;
+}
+.hd-graph:hover {
+	background: var(--hov);
 	color: var(--ink);
-	font: 13px var(--sans);
+}
+.hd-sep,
+.hd-chev {
+	color: var(--faint);
+}
+.hd-chev {
+	font-size: var(--t4);
+	line-height: 1;
+}
+.hd .run-picker {
+	flex: 0 1 auto;
+	min-width: 70px;
+	margin-right: 10px;
+}
+.hd .run-button {
+	min-width: 0;
+	max-width: 220px;
+	overflow: hidden;
+	padding: 5px 6px;
+}
+.hd .run-button b {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.hd .run-button .f {
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+}
+.tabs {
+	display: flex;
+	gap: 2px;
+	flex: none;
+}
+.tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 30px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
+	font: 500 var(--t3) var(--sans);
+	cursor: pointer;
+}
+.tab .ic {
+	color: var(--faint);
+}
+.tab:hover {
+	background: var(--hov);
+	color: var(--ink);
+}
+.tab.on {
+	background: var(--sel);
+	color: var(--ink);
+}
+.tab.on .ic {
+	color: var(--acc);
+}
+.tab .tab-warn {
+	color: var(--wait);
+}
+.runfacts {
+	flex: none;
+}
+.runfacts-b {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	height: 30px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
+	font: var(--t3) var(--sans);
+	cursor: pointer;
+}
+.runfacts-b:hover,
+.runfacts-b[aria-expanded="true"] {
+	background: var(--hov);
+	color: var(--ink);
+}
+.rundetails {
+	position: fixed;
+	top: 46px;
+	right: 12px;
+	z-index: 12;
+	width: min(460px, calc(100vw - 80px));
+	border: 1px solid var(--line2);
+	border-radius: var(--rc);
+	background: var(--card);
+	box-shadow: 0 12px 32px rgb(15 20 35 / 0.16);
+	white-space: normal;
+}
+.rundetails .sumstrip {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px 18px;
+	padding: 16px 18px;
+	border: 0;
+}
+.rundetails .sumstrip > span {
+	overflow-wrap: anywhere;
+}
+
+/* The sheet */
+.main {
+	grid-column: 2;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	background: var(--card);
+}
+.app:not(:has(> .hd)) > .main {
+	grid-row: 1 / 3;
+}
+.toolwrap {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+.banner {
+	flex: none;
+	padding: 7px 20px;
+	border-bottom: 1px solid var(--line);
+	background: var(--wait-bg);
+	font-size: var(--t2);
+}
+.banner.err {
+	background: var(--err-bg);
+}
+.banner button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.empty {
+	box-sizing: border-box;
+	max-width: 420px;
+	margin: 56px auto;
+	padding: 40px 14px;
+	text-align: center;
+	color: var(--mute);
+	line-height: 1.7;
+	font-size: var(--t3);
+}
+.empty .m {
+	display: inline-block;
+	margin: 2px 0;
+	padding: 1px 8px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--card);
+	color: var(--ink);
+	font-size: var(--t2);
+}
+.empty a {
+	color: var(--acc);
+	text-decoration: none;
+	border-bottom: 1px solid color-mix(in srgb, var(--acc) 40%, transparent);
+}
+.empty a:hover {
+	border-bottom-color: var(--acc);
+}
+.note {
+	color: var(--faint);
+	font-size: var(--t2);
+}
+code.whole {
+	font: var(--t1) var(--mono);
+	white-space: nowrap;
+}
+
+/* The foot: Activity's last line, the address, the keys */
+.con {
+	grid-column: 2;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	border-top: 1px solid var(--line);
+	background: var(--card);
+}
+.con .ch {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	height: 34px;
+	flex: none;
+	padding: 0 14px;
+	font: var(--t2) var(--sans);
+	color: var(--faint);
+	min-width: 0;
+	white-space: nowrap;
+}
+.con .ch b {
+	font-weight: 500;
+	color: var(--mute);
+}
+.con .ch .lastcmd {
+	flex: 1 1 120px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--mute);
+}
+.con button.lastcmd {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
 	text-align: left;
 	cursor: pointer;
 }
-.pal-row .mono {
-	flex: 1;
+.con button.lastcmd:hover {
+	color: var(--ink);
+	text-decoration: underline;
 }
-.pal-row.on,
-.pal-row:hover {
-	background: var(--sel);
+.con .addr {
+	display: inline-flex;
+	align-items: center;
+	flex: 0 1 auto;
+	min-width: 120px;
+	max-width: 460px;
+	height: 24px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	font: var(--t2) var(--mono);
+	overflow: hidden;
+	cursor: pointer;
 }
-.pal-none {
-	padding: 6px 10px;
-	color: var(--faint);
-	font-size: 12px;
+.con .addr:hover {
+	background: var(--hov);
 }
-.tb .addr.editing input {
+.con .addr b {
+	font: inherit;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.con .addr.editing {
+	flex: 1 0 320px;
+	max-width: none;
+	background: var(--hov);
+	box-shadow: inset 0 0 0 1px var(--acc);
+}
+.con .addr.editing input {
 	flex: 1;
 	min-width: 0;
 	border: 0;
 	background: none;
 	color: var(--ink);
-	font: 12.5px var(--mono);
+	font: var(--t2) var(--mono);
 	outline: none;
 }
 .addr-problem {
+	position: fixed;
+	right: 12px;
+	bottom: 40px;
+	z-index: 12;
+	max-width: min(620px, calc(100vw - 80px));
+	padding: 8px 12px;
+	border-radius: var(--r);
+	background: var(--err-bg);
 	color: var(--err);
-	font: 11.5px var(--sans);
-	white-space: nowrap;
+	font: var(--t2) / 1.5 var(--sans);
+	white-space: normal;
 }
 .con .ch .keys {
-	font: 11.5px var(--sans);
+	flex: none;
 	color: var(--faint);
-	white-space: nowrap;
 }
 .con .ch .keys kbd {
+	margin-left: 8px;
 	padding: 0 4px;
 	border: 1px solid var(--line2);
 	border-radius: 3px;
-	font: 11px var(--mono);
+	font: var(--t1) var(--mono);
 	color: var(--mute);
 }
-.dot.some-down {
-	background: var(--wait);
-}
-.dot.down {
-	background: var(--err);
-}
-/* Names and commands whole, in mono (v2-F17). */
-code.whole {
-	font: 10.5px var(--mono);
-	white-space: nowrap;
-}
-
-/* Activity open (v4-F5, prototype v17's console). */
 .con.open {
 	max-height: 40vh;
 }
@@ -445,24 +664,27 @@ code.whole {
 	display: inline-flex;
 	gap: 6px;
 	align-items: center;
+	flex: none;
 	padding: 0;
 	border: 0;
 	background: none;
 	color: inherit;
+	font: inherit;
 	cursor: pointer;
 }
 .con .ls {
 	overflow: auto;
 	flex: 1;
 	min-height: 0;
+	padding: 4px 0;
 	border-top: 1px solid var(--line);
 }
 .cl {
 	display: grid;
-	grid-template-columns: 70px 54px minmax(0, 1fr) minmax(0, 40%);
+	grid-template-columns: 64px 44px minmax(0, 1fr) minmax(0, 40%);
 	gap: 10px;
 	padding: 2px 14px;
-	font: 12px / 20px var(--mono);
+	font: var(--t2) / 20px var(--mono);
 }
 button.cl {
 	width: 100%;
@@ -480,15 +702,12 @@ button.cl:hover {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.cl .p {
+.cl .p,
+.cl .ag.bench {
 	color: var(--faint);
 }
 .cl .ag {
 	color: var(--acc);
-	font-size: 11px;
-}
-.cl .ag.bench {
-	color: var(--wait);
 }
 .cl .eff {
 	color: var(--mute);
@@ -502,106 +721,170 @@ button.cl:hover {
 .cl.last {
 	background: var(--sel);
 }
-/* A graph whose server is not up (v4-F11, prototype p-states 3). */
-/* Greyed by its state's word and a struck dot, its name kept at 4.5:1 (v4-F15). */
-.sb button.g.dim .gname {
-	color: var(--faint);
-}
-.sb .g .gstate {
-	font: 10.5px var(--sans);
-	color: var(--faint);
-}
 
-/* The page fits its width (v2-F3, calls#D22): the frame's columns never grow past the window, the top bar shrinks its address and run picker first. */
-.app {
-	grid-template-columns: 210px minmax(0, 1fr);
-	overflow: hidden;
+/* The `g` switcher */
+.pal-back {
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	padding-top: 90px;
+	background: rgb(15 20 35 / 0.18);
 }
-.tb {
-	min-width: 0;
-	overflow: hidden;
+.pal {
+	width: 420px;
+	max-width: calc(100vw - 32px);
+	max-height: calc(100vh - 180px);
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	padding: 6px;
+	border: 1px solid var(--line2);
+	border-radius: var(--rc);
+	background: var(--card);
+	box-shadow: 0 12px 32px rgb(15 20 35 / 0.2);
 }
-.tb > * {
-	flex: none;
-	white-space: nowrap;
+.pal input {
+	margin-bottom: 4px;
+	padding: 8px 10px;
+	border: 1px solid var(--line);
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--ink);
+	font: var(--t3) var(--sans);
 }
-.tb .addr {
-	flex: 1 1 0;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.tb .run-button {
-	max-width: 280px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-@media (max-width: 900px) {
-	.app {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-@media (max-width: 1240px) {
-	.tb .run-button {
-		max-width: 160px;
-	}
-	.tb .addr {
-		min-width: 140px;
-	}
-	/* The names give way so the run picker and the follow slot are never cut (prototype `top-bar`). */
-	.tb .run-picker {
-		flex: 0 0 auto;
-	}
-	.tb .inst,
-	.tb .name {
-		flex: 0 1 auto;
-		min-width: 0;
-		overflow: hidden;
-	}
-	.tb .inst b,
-	.tb .name {
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.tab kbd,
-	.tb .inst .f {
-		display: none;
-	}
-}
-/* The Experiments entry is a button (call-labs#D26). */
-.sb button.xnav {
-	width: calc(100% - 16px);
+.pal-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
 	border: 0;
+	border-radius: var(--r);
 	background: none;
-	color: var(--mute);
-	font: 13px var(--sans);
+	color: var(--ink);
+	font: var(--t3) var(--sans);
 	text-align: left;
 	cursor: pointer;
 }
-.sb button.xnav:hover {
-	background: var(--hov);
-	color: var(--ink);
+.pal-row .mono {
+	flex: 1;
 }
-.sb button.xnav.on {
+.pal-row.on,
+.pal-row:hover {
 	background: var(--sel);
-	color: var(--ink);
 }
-
-/* A link in an empty state, in the page's tokens (V2-9). */
-.empty a {
-	color: var(--acc);
-	text-decoration: none;
-	border-bottom: 1px solid color-mix(in srgb, var(--acc) 40%, transparent);
-}
-.empty a:hover {
-	border-bottom-color: var(--acc);
-}
-.tab .tab-warn {
-	margin-left: 4px;
-	color: var(--written);
-}
-
-/* Under each server: its attach source (field-019#D7). */
-.srv .sst.attach-source {
+.pal-none {
+	padding: 6px 10px;
 	color: var(--faint);
+	font-size: var(--t2);
+}
+
+/* Folded, by the human or in a narrow window: the rail keeps every entry as an icon. */
+.app.folded {
+	grid-template-columns: 48px minmax(0, 1fr);
+	.rail {
+		align-items: stretch;
+	}
+	.rail-project {
+		flex-direction: column;
+		gap: 2px;
+		height: auto;
+		padding: 10px 0 4px;
+	}
+	.rail-project b,
+	.rail-project .dot,
+	.rail-words,
+	.rail .c,
+	.rail .rect,
+	.rail-servers,
+	.srvsum > span {
+		display: none;
+	}
+	.rail .rectog,
+	.rail-x {
+		justify-content: center;
+		padding: 0;
+		height: 32px;
+	}
+	.rail-graphs {
+		display: flex;
+	}
+	.rail-flag {
+		display: block;
+	}
+	.rail span.rail-flag.waiting {
+		position: absolute;
+		margin: 0;
+	}
+	.rail-x > .pulse {
+		position: absolute;
+		bottom: 5px;
+		right: 8px;
+		margin: 0;
+	}
+	.rail-foot {
+		flex-direction: column;
+		height: auto;
+		margin-top: auto;
+		padding: 8px 0 6px;
+	}
+	.srvsum {
+		flex: none;
+	}
+}
+/* Narrow windows, a main size: the header keeps its six names. */
+@media (max-width: 1240px) {
+	.hd-graph {
+		max-width: 130px;
+	}
+	.con .ch .keys {
+		display: none;
+	}
+}
+@container hd (max-width: 1120px) {
+	.tab .ic,
+	.hd .run-button .f {
+		display: none;
+	}
+	.tab {
+		padding: 0 9px;
+	}
+}
+@container hd (max-width: 900px) {
+	.rf-calls {
+		display: none;
+	}
+	.runfacts-b {
+		gap: 9px;
+		padding: 0 4px;
+	}
+	.tab {
+		padding: 0 7px;
+	}
+	.hd .run-button {
+		max-width: 150px;
+	}
+	.hd-graph {
+		max-width: 120px;
+	}
+}
+/* `/` is the filter's on a page that has one, and the address field's on any other */
+.keys .finds,
+.keys .in-pane,
+.keys .in-list,
+.app:has([data-inside]) .keys .in-list,
+.app:has(.dt-q) .keys .goes {
+	display: none;
+}
+.app:has([data-inside]) .keys .in-pane,
+.app:has([data-row]):not(:has([data-inside])) .keys .in-list,
+.app:has(.dt-q) .keys .finds {
+	display: inline;
+}
+.rail .g .c {
+	margin-left: auto;
+	text-align: right;
+	white-space: nowrap;
 }

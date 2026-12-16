@@ -1,22 +1,23 @@
 // The run picker (see-graph#D27, calls#D22; recording#D2, #D7): in the top bar, `run <name> · <time> · <n> calls ▾`,
 // opening the two-level selector: the recordings, newest first, then the picked recording's runs as a vertical list by
 // graph, then thread (prototype `recording-selector`, `recording-runs`). Only the run picked is read whole.
-import type {
-	RecordingSummary,
-	RunListing,
-	RunSummary,
+import {
+	type RecordingSummary,
+	type RunListing,
+	type RunStateView,
+	type RunSummary,
+	shownStatusOf,
 } from "@graph-bench/contracts";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import { countOf, dollarsOf, percentOf } from "../lib/amount-words";
+import { clockWords } from "../lib/clock";
 import { localTimeOf } from "../lib/local-time";
 
 const timeOf = (iso: string) => localTimeOf(iso);
-const endOf = (run: Pick<RunSummary, "status" | "threadStatus">) =>
-	run.status === "cut"
-		? "cut by stop"
-		: run.threadStatus === "interrupted"
-			? "interrupted"
-			: run.status;
+const endOf = (
+	run: Pick<RunSummary, "status" | "threadStatus" | "interrupt">,
+) => (run.status === "cut" ? "cut by stop" : shownStatusOf(run));
 const callsOf = (run: { calls: number }) =>
 	`${run.calls} call${run.calls === 1 ? "" : "s"}`;
 
@@ -93,13 +94,15 @@ export function RunPicker(props: {
 	reading: boolean;
 	runs: RunSummary[];
 	picked?: string;
+	/** The state view of the run shown: it lists its thread's runs, each with the channels it changed. */
+	thread?: RunStateView;
 	liveSeq: number;
 	/** A run picked in the selector, of this graph or another. */
 	onPick: (graphId: string, run: string) => void;
 }) {
 	const [open, setOpen] = useState(false);
 	// The top bar clips what overflows it: the menu is placed on the page, under its button.
-	const [menuAt, setMenuAt] = useState({ top: 0, right: 0 });
+	const [menuAt, setMenuAt] = useState({ top: 0, left: 0 });
 	const pickerRef = useRef<HTMLDivElement>(null);
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const shown =
@@ -182,7 +185,7 @@ export function RunPicker(props: {
 					const below = event.currentTarget.getBoundingClientRect();
 					setMenuAt({
 						top: below.bottom + 4,
-						right: Math.max(8, window.innerWidth - below.right),
+						left: Math.max(8, Math.min(below.left, window.innerWidth - 748)),
 					});
 					setOpen((isOpen) => !isOpen);
 				}}
@@ -193,12 +196,8 @@ export function RunPicker(props: {
 					}
 				}}
 			>
-				run <b>{shown?.name}</b>{" "}
-				{shown && (
-					<span className="f">
-						{timeOf(shown.startedAt)} · {callsOf(shown)}
-					</span>
-				)}{" "}
+				<b>{shown?.name}</b>{" "}
+				{shown && <span className="f">{timeOf(shown.startedAt)}</span>}{" "}
 				<span aria-hidden="true">▾</span>
 			</button>
 			{open && (
@@ -209,12 +208,88 @@ export function RunPicker(props: {
 					style={menuAt}
 					onKeyDown={(event) => moveInMenu(event, close)}
 				>
+					<div className="recruns here" data-component="graph-runs">
+						<div className="recst">
+							{shown?.graphId} · {countOf(props.runs.length, "run")}
+						</div>
+						<div className="rrr rrhead" aria-hidden="true">
+							<i />
+							<span>run</span>
+							<span>started</span>
+							<span className="r">time</span>
+							<span className="r">calls</span>
+							<span className="r">cost</span>
+							<span className="r">cache read</span>
+							<span>{props.thread ? "channels changed" : ""}</span>
+							<span />
+						</div>
+						{threadsOf(props.runs, shown?.threadId).map(([thread, runs]) => (
+							<div key={thread} className="rrthread" data-testid="graph-thread">
+								{runs.length > 1 && (
+									<div className="rrth f">
+										{thread === shown?.threadId ? "this thread" : "a thread"},{" "}
+										{runs.length} runs, the first on top
+									</div>
+								)}
+								{runs.map((run) => {
+									const current = run.name === shown?.name;
+									const changed = props.thread?.runs
+										.find((each) => each.run === run.name)
+										?.changes.map((change) => change.channel);
+									return (
+										<button
+											type="button"
+											role="menuitem"
+											key={run.name}
+											className={current ? "rrr on" : "rrr"}
+											aria-current={current}
+											data-testid="graph-run"
+											// biome-ignore lint/a11y/noAutofocus: the menu opens on its picked run, as a menu does
+											autoFocus={current}
+											onClick={() => pick(run.graphId, run.name)}
+										>
+											<i className="rrcheck">{current ? "✓" : ""}</i>
+											<b>{run.name}</b>
+											<span className="f">{timeOf(run.startedAt)}</span>
+											<span className="r">
+												{run.endedAt
+													? clockWords(
+															Date.parse(run.endedAt) -
+																Date.parse(run.startedAt),
+														)
+													: ""}
+											</span>
+											<span className="r">{run.calls}</span>
+											<span className="r">
+												{run.cost == null ? "" : dollarsOf(run.cost)}
+											</span>
+											<span className="r">
+												{run.readShare == null ? "" : percentOf(run.readShare)}
+											</span>
+											<span className="rrch" title={changed?.join(", ")}>
+												{changed && (
+													<>
+														<b>{changed.length}</b> {changed.join(", ")}
+													</>
+												)}
+											</span>
+											<span
+												className={endOf(run) === "success" ? "f" : "rrend"}
+											>
+												{endOf(run)}
+											</span>
+										</button>
+									);
+								})}
+							</div>
+						))}
+					</div>
 					<div
 						className="recsel"
 						data-component="recording-selector"
 						data-testid="recording-selector"
 					>
-						<div className="recst">recordings</div>
+						<div className="recst">Other graphs, by recording</div>
 						{recordings === undefined && <div className="f rrempty">…</div>}
 						{recordings?.map((each) => (
 							<button
@@ -250,7 +325,9 @@ export function RunPicker(props: {
 						) : listed.runs.length === 0 ? (
 							<div className="f rrempty">no run in this recording</div>
 						) : (
-							graphsOf(listed.runs).map(([graphId, threads]) => (
+							graphsOf(
+								listed.runs.filter((run) => run.graphId !== shown?.graphId),
+							).map(([graphId, threads]) => (
 								<div className="rrg" key={graphId}>
 									<div className="rrgh">{graphId}</div>
 									{threads.map((thread) => (
@@ -268,17 +345,7 @@ export function RunPicker(props: {
 													type="button"
 													role="menuitem"
 													key={run.name}
-													className={
-														run.graphId === shown?.graphId &&
-														run.name === shown?.name
-															? "rrr on"
-															: "rrr"
-													}
-													// biome-ignore lint/a11y/noAutofocus: the menu opens on its picked run, as a menu does
-													autoFocus={
-														run.graphId === shown?.graphId &&
-														run.name === shown?.name
-													}
+													className="rrr"
 													onClick={() => pick(run.graphId, run.name)}
 												>
 													{timeOf(run.startedAt)} <b>{run.name}</b>{" "}
@@ -315,6 +382,19 @@ export function RunPicker(props: {
 	);
 }
 
+/** The graph's runs by thread, the one shown first, each thread's oldest first: what a turn added reads downwards. */
+function threadsOf(
+	runs: RunSummary[],
+	shown: string | undefined,
+): [string, RunSummary[]][] {
+	return [...Map.groupBy(runs, (run) => run.threadId)]
+		.map(([thread, held]): [string, RunSummary[]] => [
+			thread,
+			held.toSorted((a, b) => a.startedAt.localeCompare(b.startedAt)),
+		])
+		.sort(([a], [b]) => Number(b === shown) - Number(a === shown));
+}
+
 /** The runs by graph (named order), then by thread (newest thread first), each thread's runs oldest first (its turns). */
 function graphsOf(runs: RunListing[]): [string, RunListing[][]][] {
 	const byGraph = new Map<string, Map<string, RunListing[]>>();
@@ -346,6 +426,10 @@ function moveInMenu(
 	event.preventDefault();
 	event.stopPropagation();
 	const items = Array.from(event.currentTarget.querySelectorAll("button"));
-	const at = items.indexOf(document.activeElement as HTMLButtonElement);
+	const focused = items.indexOf(document.activeElement as HTMLButtonElement);
+	const at =
+		focused < 0
+			? items.findIndex((item) => item.ariaCurrent === "true")
+			: focused;
 	items[(at + step + items.length) % items.length]?.focus();
 }

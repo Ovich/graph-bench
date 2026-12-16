@@ -1,4 +1,4 @@
-// The page speaks to the person: it never shows a `gbench …` command as an instruction (the person's rule, 2026-12-10).
+// The page speaks to the human: it never shows a `gbench …` command as an instruction (the human's rule, 2026-12-10).
 // Commands are for agents, in the CLI's `next:` lines and in docs/parity.md; a page text says what is missing and that
 // the agent does it. Scanned: the page's own source, and the instance's and hub's files whose strings the page shows.
 import { expect, test } from "bun:test";

@@ -9,6 +9,3 @@ export const PROJECT_RUNS_MAX = 10_000;
 export const MARKERS_MAX = 4;
 /** How far back, in blocks, the API looks for an earlier marker's entry (cost-cache#D17). */
 export const LOOKBACK_BLOCKS = 20;
-/** D16's fix, as the developer reads it. */
-export const DOUBLE_WRITE_FIX =
-	"gate the second call until the first has begun";

@@ -1,5 +1,6 @@
-// `gbench wait '@exp' [--for <s>]` (D17, D35 (3)): 0 once nothing waits on the person (agreed, no stop due, not
-// paused), 7 when still waiting at its bound, 2 with no open experiment.
+// `gbench wait '@exp' [--for <s>]` (D17, D35 (3)): 0 once nothing waits for the human (agreed, no stop due, not
+// paused, no keep, proposal or calibration of theirs open), 7 when still waiting at its bound, each named, 2 with no open
+// experiment.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
@@ -10,13 +11,14 @@ import {
 	WAIT_MOST_S,
 	WAIT_POLL_MS,
 } from "./consts";
-import { shownStateOf, stateWords } from "./experiment-state";
+import { namedReasons, shownStateOf, stateWords } from "./experiment-state";
 import {
 	type ExperimentVerbContext,
 	experimentAnswer,
 } from "./experiment-verbs";
+import { humanWaitsOf } from "./experiment-waits";
 
-const WAITING_STATES = new Set(["proposed", "paused", "with you"]);
+const WAITING_STATES = new Set(["draft", "paused"]);
 
 /** The bound asked, in ms: the default when none, at most WAIT_MOST_S. */
 export function waitBoundMs(
@@ -29,7 +31,7 @@ export function waitBoundMs(
 	return Math.min(seconds, WAIT_MOST_S) * 1000;
 }
 
-export async function waitedOnPerson(
+export async function waitedOnHuman(
 	context: ExperimentVerbContext,
 	forMs: number,
 ): Promise<VerbAnswer> {
@@ -41,13 +43,21 @@ export async function waitedOnPerson(
 		const experiment = context.records.experiments.get(
 			opened.id,
 		) as ExperimentRecord;
-		const shown = shownStateOf(context, experiment);
-		if (!WAITING_STATES.has(shown.state) || experiment.state === "ended")
+		const shown = namedReasons(
+			context,
+			experiment,
+			shownStateOf(context, experiment),
+		);
+		const waits = humanWaitsOf(context, experiment);
+		if (
+			(!WAITING_STATES.has(shown.state) && !waits.length) ||
+			experiment.state === "ended"
+		)
 			return {
 				...experimentAnswer(
 					context,
 					experiment.id,
-					`nothing waits on the person: ${stateWords(shown)}`,
+					`nothing waits for the human: ${stateWords(shown)}`,
 					["gbench show '@exp'"],
 				),
 				kind: "wait",
@@ -57,9 +67,12 @@ export async function waitedOnPerson(
 				...experimentAnswer(
 					context,
 					experiment.id,
-					`still ${shown.state === "paused" ? "paused by the person" : stateWords(shown)}`,
+					[
+						`still ${shown.state === "paused" || !waits.length ? stateWords(shown) : "waiting for the human"}`,
+						...waits.map((each) => `  ${each}`),
+					].join("\n"),
 					[WAIT_LINE],
-					EXIT.waitingOnPerson,
+					EXIT.waitingOnHuman,
 				),
 				kind: "wait",
 			};

@@ -1,5 +1,5 @@
 // The stops `involve` makes due (D4, D15): read from the experiment's rounds and events, never stored. Rounds count
-// from the agreement or the last answer to a question, which lifts every due stop. A verdict that waits on the person
+// from the agreement or the last answer to a question, which lifts every due stop. A verdict that waits for the human
 // stops too, by `waitingOf`, the one rule the gate, `show` and the page read (ideas-and-judge#1265).
 import type {
 	ExperimentVerdict,
@@ -26,15 +26,15 @@ export interface EventFact {
 
 export interface StopFacts {
 	mandate: Mandate;
-	rounds: RoundFact[];
+	rounds: readonly RoundFact[];
 	events: EventFact[];
 	/** What the question's other experiments spent (D14). */
 	spentBefore: number;
-	/** The verdicts that stop sends until the person answers. */
+	/** The verdicts that stop sends until the human answers. */
 	waiting: Pick<ExperimentVerdict, "variant" | "kind" | "what">[];
 }
 
-const spendOf = (rounds: RoundFact[]): number =>
+const spendOf = (rounds: readonly RoundFact[]): number =>
 	rounds.reduce((sum, round) => sum + round.cost, 0);
 
 /** The first round count at which the question's spend reached `share` of the budget, if it did. */
@@ -75,30 +75,26 @@ function triggerStops(
 	}
 }
 
-/** A waiting verdict's reason, as the person is told it. */
-function waitingReason(
-	verdict: StopFacts["waiting"][number],
-	together: boolean,
-): string {
+/** A waiting verdict's reason, as the human is told it. */
+function waitingReason(verdict: StopFacts["waiting"][number]): string {
 	if (verdict.kind === "ask")
 		return `v:${verdict.variant} asks: ${verdict.what}`;
-	return together
-		? `the proposal to ${verdict.kind === "next" ? "go on from" : verdict.kind} v:${verdict.variant} waits for the person's decision`
-		: `a keep of v:${verdict.variant} waits for the person's yes`;
+	// as the page says it: the decision with a question mark, and who decides
+	return `${verdict.kind === "next" ? "continue" : verdict.kind} v:${verdict.variant}? human decides`;
 }
 
-/** How each stop due is settled, once each: a verdict by the person's decision, an `ask` by their answer, the rest by a question. */
+/** How each stop due is settled, once each: a verdict by the human's decision, an `ask` by their answer, the rest by a question. */
 export function settleHints(facts: StopFacts): string[] {
 	const hints = facts.waiting.map((verdict) =>
-		verdict.kind === "ask" ? ANSWER_HINT : decideHint(verdict.variant),
+		verdict.kind === "ask" ? ANSWER_HINT : decideHint(`v:${verdict.variant}`),
 	);
 	const others = dueStops(facts).length > facts.waiting.length;
 	return [...new Set([...hints, ...(others ? [ASK_HINT] : [])])];
 }
 
-/** Why the person is waited on now, each reason once; none when the agent may go on. */
+/** Why the human is waited on now, each reason once; none when the agent may go on. */
 export function dueStops(facts: StopFacts): string[] {
-	// words the person gave unasked lift nothing here: an `answered` with no `asked` before it
+	// words the human gave unasked lift nothing here: an `answered` with no `asked` before it
 	const liftAt = facts.events.findLastIndex(
 		(event, index) =>
 			event.kind === "agreed" ||
@@ -112,7 +108,7 @@ export function dueStops(facts: StopFacts): string[] {
 	const byMode = (): string[] => {
 		switch (mode.mode) {
 			case "together":
-				// the person is waited on once the agent has proposed, not at the send
+				// the human is waited on once the agent has proposed, not at the send
 				return [];
 			case "at-end":
 				return [];
@@ -135,9 +131,11 @@ export function dueStops(facts: StopFacts): string[] {
 			}
 		}
 	};
-	const together = mode.mode === "together";
+	// a question to the human on the experiment, not yet answered: `asked` is its last event
+	const question = since.at(-1)?.kind === "asked" ? since.at(-1) : undefined;
 	return [
 		...byMode(),
-		...facts.waiting.map((verdict) => waitingReason(verdict, together)),
+		...(question ? [`asked: ${question.text}`] : []),
+		...facts.waiting.map(waitingReason),
 	];
 }

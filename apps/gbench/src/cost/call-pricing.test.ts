@@ -4,8 +4,10 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CallRecord } from "../records";
-import { runCostOf } from "./call-pricing";
+import type { DollarsByKind } from "@graph-bench/contracts";
+import type { CallRecord, RunRow } from "../records";
+import { callCostOf, runCostOf } from "./call-pricing";
+import { type CostContext, costLensOf, dollarsByKindText } from "./cost-lens";
 import { priceTableOf } from "./price-table";
 
 const table = priceTableOf(mkdtempSync(join(tmpdir(), "gbench-prices-")), {
@@ -111,4 +113,110 @@ test("a run with no call costs 0; one whose calls are all unpriced has no cost",
 			}),
 		]).cost,
 	).toBeNull();
+});
+
+const partsSum = (dollars: {
+	read: number;
+	written: number;
+	plain: number;
+	output: number;
+}) => dollars.read + dollars.written + dollars.plain + dollars.output;
+
+test("a call's four parts, known answers on both price tiers, sum to its cost", () => {
+	const tier1 = callCostOf(
+		table,
+		modelCall(
+			["plan"],
+			"claude-test",
+			{
+				input_tokens: 6_000,
+				output_tokens: 100,
+				input_token_details: { cache_read: 2_000, cache_creation: 3_000 },
+			},
+			{
+				cache_creation: {
+					ephemeral_5m_input_tokens: 0,
+					ephemeral_1h_input_tokens: 3_000,
+				},
+			},
+		),
+	);
+	expect(tier1.tier).toBe(1);
+	expect(tier1.dollars?.read).toBeCloseTo(2e-4, 12);
+	expect(tier1.dollars?.written).toBeCloseTo(6e-3, 12);
+	expect(tier1.dollars?.plain).toBeCloseTo(1e-3, 12);
+	expect(tier1.dollars?.output).toBeCloseTo(5e-4, 12);
+	expect(partsSum(tier1.dollars as DollarsByKind)).toBe(tier1.cost as number);
+
+	// tier 2 (input over 100,000), US-only: × 1.1 on every part
+	const tier2 = callCostOf(
+		table,
+		modelCall(
+			["think"],
+			"claude-test",
+			{ input_tokens: 120_000, output_tokens: 1_000 },
+			{ inference_geo: "us" },
+		),
+	);
+	expect(tier2.tier).toBe(2);
+	expect(tier2.dollars?.read).toBe(0);
+	expect(tier2.dollars?.written).toBe(0);
+	expect(tier2.dollars?.plain).toBeCloseTo(0.264, 12);
+	expect(tier2.dollars?.output).toBeCloseTo(0.011, 12);
+	expect(partsSum(tier2.dollars as DollarsByKind)).toBe(tier2.cost as number);
+});
+
+test("a run's and a node's parts sum to their cost; one with no price carries none", () => {
+	const cost = runCostOf(table, [
+		modelCall(["a"], "claude-test", { input_tokens: 1_000, output_tokens: 10 }),
+		modelCall(["a"], "claude-test", { input_tokens: 2_000, output_tokens: 20 }),
+		modelCall(["b"], "not-a-model", { input_tokens: 10, output_tokens: 1 }),
+	]);
+	expect(cost.dollars?.plain).toBeCloseTo(3_000 / 1e6, 12);
+	expect(cost.dollars?.output).toBeCloseTo(150 / 1e6, 12);
+	expect(partsSum(cost.dollars as DollarsByKind)).toBeCloseTo(
+		cost.cost as number,
+		12,
+	);
+	const [a, b] = cost.perNode;
+	expect(partsSum(a?.dollars as DollarsByKind)).toBeCloseTo(
+		a?.cost as number,
+		12,
+	);
+	expect(b?.cost).toBeNull();
+	expect(b).not.toHaveProperty("dollars");
+	const none = runCostOf(table, [
+		modelCall(["b"], "not-a-model", { input_tokens: 10, output_tokens: 1 }),
+	]);
+	expect(none).not.toHaveProperty("dollars");
+	expect(runCostOf(table, [])).not.toHaveProperty("dollars");
+});
+
+test("the lines print the parts as the plan shows them, and none for a run with no price", () => {
+	const dollars = {
+		read: 0,
+		written: 0.00185,
+		plain: 0.0000088,
+		output: 0.000012,
+	};
+	expect(dollarsByKindText(dollars)).toBe(
+		"cache read $0.00 · cache written $0.0019 · input, not cached $0.0000088 · output $0.000012",
+	);
+	const context = { records: { project: { name: "p" } } } as CostContext;
+	const run = { graphId: "g", name: "r" } as RunRow;
+	const priced = runCostOf(table, [
+		modelCall(["a"], "claude-test", { input_tokens: 1_000, output_tokens: 10 }),
+	]);
+	const lines = costLensOf(context, run, priced, []).text.split("\n");
+	expect(lines.join("\n")).toContain(" · 1 call · ");
+	expect(lines.filter((line) => line.includes("by kind:"))).toEqual([
+		`by kind: ${dollarsByKindText(priced.dollars as DollarsByKind)}`,
+		`  by kind: ${dollarsByKindText(priced.perNode[0]?.dollars as DollarsByKind)}`,
+	]);
+	const unpriced = runCostOf(table, [
+		modelCall(["b"], "not-a-model", { input_tokens: 10, output_tokens: 1 }),
+	]);
+	expect(costLensOf(context, run, unpriced, []).text.includes("by kind")).toBe(
+		false,
+	);
 });

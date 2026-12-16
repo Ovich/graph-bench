@@ -43,7 +43,7 @@ test("lists each kind of home correctly, and the whole bench home's size", async
 		graphRunning: true,
 		runs: 2,
 		url: "http://localhost:47201/",
-		lastRun: { graph: "review", run: "r1" },
+		lastRun: { graph: "review", run: "r1", status: "running" },
 		folderGone: false,
 	});
 	expect(byKey[stopped.key]).toMatchObject({
@@ -92,7 +92,9 @@ test("a stale running row of a dead bench lists graphRunning false and state sto
 	expect(listing.projects.find((p) => p.key === stale.key)).toMatchObject({
 		state: "stopped",
 		graphRunning: false,
+		lastRun: { run: "r1", status: "unknown" },
 	});
+	expect(projectsText(listing)).toContain("· unknown");
 });
 
 test("rows keep a fixed order, by name then key: a purge, a stop or a refresh never moves them", async () => {

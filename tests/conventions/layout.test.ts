@@ -212,6 +212,56 @@ forbiddenImports.push(
 	),
 );
 
+// redesign#D8: the page's Cost, Cache and Experiments tools open the Calls tool's entry as Cache and Lab do (its
+// call view, opened from a row, cost-cache#D20); the page's lib/ imports no tool.
+forbiddenImports.push(
+	...[
+		"calls",
+		"cache",
+		"cost",
+		"client",
+		"state",
+		"graph",
+		"experiment",
+		"lab",
+		"hub",
+		"runs",
+		"shell",
+	].map((tool) => ({
+		from: "apps/page/src/lib/",
+		to: `apps/page/src/${tool}`,
+		why: "the page's lib/ is under the tools, never over them",
+	})),
+);
+
+// redesign#D6: lib/tool-page is the one way to make a list page; what it holds (the bar and keys, the pane, the run's
+// clock against the rows) is imported by nothing outside it but through its entry.
+test("nothing outside lib/tool-page imports what is inside it, only its entry", () => {
+	const inside = "apps/page/src/lib/tool-page";
+	const entry = [inside, `${inside}/index`];
+	const offenders = workspaceImports.filter(
+		(edge) =>
+			lands(edge, inside) &&
+			!edge.from.startsWith(`${inside}/`) &&
+			!entry.includes(edge.to),
+	);
+	expect(describeEdges(offenders)).toEqual([]);
+});
+
+// redesign#D7: calls/ is under Graph and State and knows neither; State never imports Graph.
+forbiddenImports.push(
+	...["graph", "state"].map((tool) => ({
+		from: "apps/page/src/calls/",
+		to: `apps/page/src/${tool}`,
+		why: "calls is under Graph and State, never over them",
+	})),
+	{
+		from: "apps/page/src/state/",
+		to: "apps/page/src/graph",
+		why: "State never imports Graph; Graph imports State's entry",
+	},
+);
+
 // cost-cache §3: the page's Cost and Cache tools read only the contracts, the page's lib/ and theme/, and, for
 // cache/, the Calls tool's entry (its call view, opened from a Cache row, D20).
 const pageToolImportsAllowed: Record<string, string[]> = {
@@ -239,7 +289,7 @@ const pageToolImportsAllowed: Record<string, string[]> = {
 	],
 };
 const opensCallsEntry = (tool: string) =>
-	tool.endsWith("cache") || tool.endsWith("lab");
+	["cache", "cost", "experiment", "lab"].some((name) => tool.endsWith(name));
 const pageCallsEntry = ["apps/page/src/calls", "apps/page/src/calls/index"];
 const pageLabEntry = ["apps/page/src/lab", "apps/page/src/lab/index"];
 const opensLabEntry = (tool: string) => tool.endsWith("experiment");
@@ -279,6 +329,15 @@ forbiddenImports.push(
 		from: "apps/gbench/src/lab/",
 		to: `apps/gbench/src/${caller}`,
 		why: `${caller} composes lab, never the reverse`,
+	})),
+);
+
+// the compare spec: it reads what the lab sent and the experiment's versions; neither knows it.
+forbiddenImports.push(
+	...["experiment", "lab"].map((feature) => ({
+		from: `apps/gbench/src/${feature}/`,
+		to: "apps/gbench/src/compare",
+		why: `compare reads ${feature}, never the reverse`,
 	})),
 );
 

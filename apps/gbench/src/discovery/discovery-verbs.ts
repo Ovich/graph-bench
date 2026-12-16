@@ -1,4 +1,6 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
 	EXIT,
 	resumeLineOf,
@@ -8,6 +10,7 @@ import {
 import { Capture, captureStateText } from "../capture";
 import { Experiment } from "../experiment";
 import { gbenchLine, oneLine } from "../lib/command-lines";
+import { filesNamed } from "../lib/given-text";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
 	VerbContext,
@@ -66,7 +69,7 @@ const UNSAFE_GRAPH_WORDS =
 const UNSAFE_GRAPH_HINT =
 	"hint: name the graph in its langgraph.json with letters, digits, _ . - only, then attach again";
 
-/** What a brief with the person waited on points to (fixes#D9): the experiment, its due stop and how to lift it. */
+/** What a brief with the human waited on points to (fixes#D9): the experiment, its due stop and how to lift it. */
 const EXPERIMENT_SHOW_LINE = "gbench show '@exp'";
 
 /** The first graph's first run (fixes#D7): `--input '@example'` only when buildable. */
@@ -396,11 +399,11 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		waitingNow && servedIds.includes(waitingNow.graphId)
 			? waitingNow
 			: undefined;
-	// fixes#D9 (v1-X8): an experiment waiting on the person ranks first, before a server's fix
-	const dueStop = Experiment.withYou(context)
+	// fixes#D9 (v1-X8): an experiment waiting for the human ranks first, before a server's fix
+	const dueStop = Experiment.needsHuman(context)
 		? [EXPERIMENT_SHOW_LINE]
 		: undefined;
-	// recording#D1: while the bench does not record, turning it on comes first after the person's own waits
+	// recording#D1: while the bench does not record, turning it on comes first after the human's own waits
 	const recordFirst = context.records.recordings.current()
 		? []
 		: [RECORD_ON_LINE];
@@ -463,15 +466,40 @@ function notServedAnswer(context: InstanceContext): VerbAnswer {
 	if (!config) {
 		// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
 		const latest = context.records.runs.list({ limit: 1 })[0];
+		// a folder of recorded requests beside the app is what it is here for
+		const requests = readdirSync(context.folder, { withFileTypes: true }).find(
+			(each) =>
+				each.isDirectory() &&
+				!/^(\.|node_modules$)/.test(each.name) &&
+				filesNamed([join(context.folder, each.name)])?.length,
+		)?.name;
+		// the open experiment and what waits for the human, as in every brief
+		const experimentLine = Experiment.briefLine(context);
 		return answerOf(
 			context,
 			"brief",
-			latest
-				? `app project: latest run ${latest.graphId}/${latest.name}`
-				: "app project: no run yet",
+			[
+				latest
+					? `app project: latest run ${latest.graphId}/${latest.name}`
+					: `app project: no run yet; capture its calls, or bring recorded requests in from a folder\nsee: ${CONNECT_GUIDE_URL}`,
+				...(experimentLine ? [experimentLine] : []),
+			].join("\n"),
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
-				: ["gbench capture on", CONNECT_GUIDE_URL],
+				: [
+						...(requests
+							? [
+									gbenchLine(
+										"lab",
+										"--from-request",
+										requests,
+										"--tag",
+										"<tag>",
+									),
+								]
+							: []),
+						"gbench capture on",
+					],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },
 		);

@@ -1,0 +1,718 @@
+// `gbench compare v:<a> [v:<b>]` (the compare spec §3): the judges' files written, their picks read, the verdict said.
+// One line does all three, run again: what it answers says what is missing.
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+	type VersionKey,
+} from "@graph-bench/contracts";
+import {
+	ANSWERS_LEAST,
+	apartOf,
+	Experiment,
+	type HeldVersion,
+	ORIGINAL,
+} from "../experiment";
+import type { LabContext } from "../lab";
+import { gbenchLine, oneLine } from "../lib/command-lines";
+import { namedByText } from "../lib/named-by-text";
+import { firstOf, plural } from "../lib/plural";
+import { refused as refusedAnswer } from "../lib/verb-answers";
+import type { VerbHandler } from "../lib/verb-handler";
+import type {
+	ComparisonRecord,
+	ComparisonSetup,
+	ExperimentRecord,
+	PairRecord,
+	Records,
+} from "../records";
+import { importedComparison } from "./compare-import";
+import { lacksPicks } from "./compare-numbers";
+import { comparisonsIn } from "./compare-overview";
+import {
+	addressOf,
+	commonCases,
+	type Drawn,
+	drawnPairs,
+	filesOf,
+	groupsOf,
+	PAIRS_MOST,
+} from "./compare-pairs";
+import { filesAnswered, numbersIn } from "./compare-reads";
+import { comparisonAnswer, readingLineOf } from "./compare-words";
+import {
+	judgeFileOf,
+	judgesFolderOf,
+	pairsPicked,
+	picksPathOf,
+	picksWritten,
+	writeJudgeFile,
+} from "./judge-files";
+
+const PAIRS_A_CASE = 3;
+const HELP = "gbench compare --help";
+
+/** What the line asks for, once its versions and the rubric are known. */
+interface Asked {
+	context: LabContext;
+	experiment: ExperimentRecord;
+	a: HeldVersion;
+	b: HeldVersion;
+	kind: ComparisonSetup["kind"];
+	most: number;
+	isFresh: boolean;
+	criteria: ComparisonSetup["criteria"];
+	/** `--replies`: the rule's name, and its lines. */
+	replies?: { name: string; text: string };
+	sources?: string;
+	out?: string;
+}
+
+const refused = (context: LabContext, why: string, next: string[]) =>
+	refusedAnswer(context, "compare", why, next);
+
+const textOf = (value: string | boolean | undefined): string | undefined =>
+	typeof value === "string" && value ? value : undefined;
+
+export const compareVerb: VerbHandler<Records> = async (given, request) => {
+	const context = given as LabContext;
+	const isRejudged = request.flags.again === true;
+	const picked =
+		isRejudged && !request.args.length ? undecided(context) : request.args;
+	if (!Array.isArray(picked)) return picked;
+	const args = picked;
+	const imported = textOf(request.flags.import);
+	if (imported)
+		return importedComparison(context, args, imported, request.inputText ?? "");
+	const asked = askedOf(context, { ...request, args });
+	if ("exit" in asked) return asked;
+	const answer = answerFor(asked, request);
+	const apart = firstOf(apartOf([asked.a, asked.b]));
+	return { ...answer, text: [answer.text, ...apart].join("\n") };
+};
+
+function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
+	const { context, experiment, a, b, kind, isFresh, replies } = asked;
+	const ofBoth = context.records.comparisons
+		.of(experiment.id)
+		// what the bench judged: one judged outside it is history, never what follows
+		.filter((each) => isOfBoth(each, a.key, b.key) && !each.setup.imported);
+	const isLook = ({ setup }: ComparisonRecord) => setup.kind === "look";
+	// a pilot asked is a pilot, never the whole comparison of the two
+	const open = ofBoth.findLast(
+		(each) => !each.ended && (kind !== "look" || isLook(each)),
+	);
+	const picks = request.flags.picks ? (request.inputText ?? "") : "";
+	if (open) return readPicks(context, open, picks);
+	if (request.flags.translations)
+		return translated(
+			context,
+			ofBoth.findLast((each) => each.setup.kind !== "selfCheck"),
+			request.inputText ?? "",
+		);
+	const isFull = ({ setup }: ComparisonRecord) => setup.kind === "full";
+	if (request.flags.again === true)
+		return judgedAgain(asked, ofBoth.findLast(isFull) ?? ofBoth.at(-1));
+	// once a full one exists, its answers by another rule for the replies are a look: only --fresh reads new ones
+	const isAgain = kind === "full" && ofBoth.some(isFull);
+	const ofRule = ofBoth.filter(
+		({ setup }) => !replies || ruleOf(setup.replies) === ruleOf(replies.name),
+	);
+	const last =
+		kind === "full"
+			? (ofRule.findLast(isFull) ?? (isAgain ? ofRule.at(-1) : undefined))
+			: kind === "look"
+				? ofRule.findLast(isLook)
+				: ofRule.at(-1);
+	if (last && !isFresh) return comparisonAnswer(context, last);
+	return started(
+		isAgain && !isFresh ? { ...asked, kind: "look", most: 1 } : asked,
+		ofBoth,
+	);
+}
+
+/** The agent's translations, kept for the human's eyes alone: the judges read what the reader reads. */
+function translated(
+	context: LabContext,
+	record: ComparisonRecord | undefined,
+	text: string,
+): VerbAnswer {
+	const lines = linesOf(text, "--translations");
+	if (!record || typeof lines === "string")
+		return refused(
+			context,
+			typeof lines === "string" ? lines : "no comparison of these two yet",
+			[HELP],
+		);
+	const { translations: held } = record.setup;
+	context.records.comparisons.pick(record.id, [], {
+		setup: {
+			...record.setup,
+			translations: { ...held, ...Object.fromEntries(lines) },
+		},
+	});
+	return comparisonAnswer(context, record);
+}
+
+/** Of these two and no others, whichever was named first. */
+const isOfBoth = (
+	record: ComparisonRecord,
+	a: VersionKey,
+	b: VersionKey,
+): boolean =>
+	(record.a === a && record.b === b) || (record.a === b && record.b === a);
+const ruleOf = (named: string | undefined) => named?.replace(/@.*$/, "");
+
+/** The line read: the open experiment's rubric, its two versions and what is given with them; or the refusal. */
+function askedOf(
+	context: LabContext,
+	{ args, flags, inputText }: Parameters<typeof compareVerb>[1],
+): Asked | VerbAnswer {
+	const experiment = context.records.experiments.current();
+	if (experiment?.state !== "agreed")
+		return refused(
+			context,
+			experiment
+				? "the human has not agreed to the rubric yet"
+				: "no open experiment: a comparison is judged by a rubric the human agreed to",
+			[experiment ? "gbench show '@exp'" : "gbench experiment --help"],
+		);
+	const checks = experiment.rubrics.at(-1)?.checks;
+	const criteria = Experiment.criteria(experiment.rubrics.at(-1));
+	if (criteria.length === 0)
+		return refused(
+			context,
+			checks
+				? "every check of the rubric is a script's: there is nothing for a judge to read; decide on a check's count"
+				: "good is one sentence: a judge needs 2 to 5 criteria, each asked of one reply",
+			[
+				checks
+					? "gbench decide --help"
+					: gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
+			],
+		);
+	const versionOf = (typed: string) =>
+		Experiment.versionTyped(context, experiment, typed);
+	const missing = (typed: string) =>
+		refused(
+			context,
+			typed === ORIGINAL
+				? `the original was not sent under exp:${experiment.id} yet: once it is, its samples from before count too`
+				: /^v\d+$/.test(typed)
+					? Experiment.noVersion(context, experiment, typed)
+					: `${typed} is no version of exp:${experiment.id}: compare takes its number, v12, v:<variant>, or original`,
+			[
+				typed === ORIGINAL
+					? Experiment.firstDraw(context)
+					: "gbench show '@exp'",
+			],
+		);
+	const [typedA, typedB] = args;
+	if (!typedA)
+		return refused(context, "compare needs a version: v12, or v:<variant>", [
+			HELP,
+		]);
+	const a = versionOf(typedA);
+	if (!a) return missing(typedA);
+	// alone, a version is compared with the baseline: an open comparison of it with another is named by both
+	const b = typedB
+		? versionOf(typedB)
+		: Experiment.versions(context, experiment).get(
+				Experiment.reference(context, experiment).version,
+			);
+	if (!b) return missing(typedB ?? ORIGINAL);
+	if (!typedB && a.key === b.key)
+		return refused(
+			context,
+			`${a.label} is the baseline itself: name what to compare it with`,
+			a.key === ORIGINAL
+				? [HELP]
+				: [gbenchLine("compare", a.address, ORIGINAL)],
+		);
+	const most = flags.pairs === undefined ? PAIRS_A_CASE : Number(flags.pairs);
+	if (!Number.isInteger(most) || most < 1 || most > 10)
+		return refused(context, `--pairs takes 1 to 10, not ${flags.pairs}`, [
+			HELP,
+		]);
+	const replies = textOf(flags.replies);
+	return {
+		context,
+		experiment,
+		// what every version is measured from stands second, however it was typed
+		...(a.key === Experiment.start(context, experiment)
+			? { a: b, b: a }
+			: { a, b }),
+		kind: a.key === b.key ? "selfCheck" : most === 1 ? "look" : "full",
+		most,
+		isFresh: flags.fresh === true,
+		criteria,
+		...(replies
+			? {
+					replies: {
+						name: namedByText(replies, inputText ?? ""),
+						text: inputText ?? "",
+					},
+				}
+			: {}),
+		sources: textOf(flags.sources),
+		out: textOf(flags.out),
+	};
+}
+
+// ── a comparison started ─────────────────────────────────────────────────
+
+function started(
+	asked: Asked,
+	ofBoth: readonly ComparisonRecord[],
+): VerbAnswer {
+	const { context, experiment, a, b, isFresh, replies } = asked;
+	const { comparisons } = context.records;
+	const spent = Experiment.spent(context, experiment, a.key, b.key);
+	const leftOut = new Map<string, string>();
+	const texts = replies && linesOf(replies.text, "--replies", leftOut);
+	if (typeof texts === "string") return refused(context, texts, [HELP]);
+	const drawn = drawnPairs(context, {
+		a,
+		b,
+		isSelfCheck: asked.kind === "selfCheck",
+		most: asked.most,
+		...(texts ? { texts, leftOut } : {}),
+		out: isFresh ? spent : new Set(),
+		last: spent,
+	});
+	const why = whyNot(asked, drawn);
+	if (why) return refused(context, ...why);
+	const isThin = asked.kind === "full" && isThinIn(drawn);
+	const look = isThin && ofBoth.findLast((each) => each.setup.kind === "look");
+	if (look && drawn.pairs.every((pair) => spent.has(addressOf(pair.a))))
+		return refused(
+			context,
+			`most cases have one sample, and compare:${look.id}, a pilot, has read them: a verdict takes two fresh ones a case`,
+			[
+				...Experiment.draws(context, [b, a]).map(
+					({ line }) => `${line} --missing`,
+				),
+				gbenchLine("compare", a.address),
+			],
+		);
+	const kind = isThin ? "look" : asked.kind;
+	if (isThin) drawn.pairs = groupsOf(drawn.pairs)[0] ?? [];
+	if (asked.sources) {
+		const lacking = sourced(drawn, asked.sources);
+		if (lacking.length)
+			return refused(
+				context,
+				`the versions share no message on ${lacking.join(", ")}, and ${asked.sources} has no ${lacking[0]}.txt: a judge would not know what the replies answer`,
+				[HELP],
+			);
+	}
+	const choseBy = (["a", "b"] as const).flatMap((side) => {
+		const [keep] = Experiment.keeps(context, experiment, { a, b }[side].key);
+		const n = keep?.comparison;
+		if (n === undefined) return [];
+		const chose = new Set(
+			comparisons.pairsOf(n).flatMap((pair) => [pair.a, pair.b].map(addressOf)),
+		);
+		return drawn.pairs.some((pair) => chose.has(addressOf(pair[side])))
+			? [{ side, n }]
+			: [];
+	})[0];
+	return judgedBy(asked, { a: a.key, b: b.key }, drawn.pairs, {
+		kind,
+		...(ofBoth.length && isFresh ? { fresh: true } : {}),
+		...(choseBy ? { choseBy } : {}),
+		...(isThin ? { isThin: true } : {}),
+		casesShared: commonCases(a, b).length,
+		...(ofBoth.length && isFresh ? { freshCases: drawn.cases } : {}),
+		...(replies ? { replies: replies.name } : {}),
+		failed: drawn.failed,
+		isShort: drawn.isShort,
+		...(drawn.leftOut.why.length ? { leftOut: drawn.leftOut } : {}),
+		messagesLeftOut: drawn.messagesLeftOut,
+		facts: drawn.facts,
+	});
+}
+
+/** Pairs given to judges under the rubric in force: the lot, their files, and the lines that start them. */
+function judgedBy(
+	{ context, experiment, criteria, out }: Asked,
+	{ a, b }: Pick<ComparisonRecord, "a" | "b">,
+	drawn: Drawn["pairs"],
+	setup: Omit<ComparisonSetup, "files" | "criteria">,
+): VerbAnswer {
+	const { comparisons } = context.records;
+	const judge = experiment.rubrics.at(-1)?.judge;
+	const files = filesOf(
+		drawn.filter((pair) => !pair.better),
+		(pair) =>
+			pair.a.text.length +
+			pair.b.text.length +
+			JSON.stringify(setup.facts[pair.case]).length,
+		setup.kind === "look",
+	);
+	const pairs: PairRecord[] = [
+		...drawn
+			.filter((pair) => pair.better)
+			.map((pair) => ({ ...pair, first: "a" as const })),
+		...files.flatMap((file, at) =>
+			file.map((pair) => ({ ...pair, file: at + 1 })),
+		),
+	]
+		.sort((one, other) => one.n - other.n)
+		.map((pair, at) => ({ ...pair, n: at + 1, blindId: blindId() }));
+	const id = comparisons.add(
+		{ experiment: experiment.id, a, b },
+		pairs,
+		(made) => ({
+			...setup,
+			criteria,
+			rubric: Experiment.rubrics(experiment).length,
+			...(judge ? { judge: judge.name, instructions: judge.text } : {}),
+			files: files.map((_, at) =>
+				join(
+					out ?? judgesFolderOf(context.records.project, made),
+					`judge-${at + 1}.txt`,
+				),
+			),
+		}),
+	);
+	const record = comparisons.get(id) as ComparisonRecord;
+	writeMissing(context, record, pairs);
+	return files.length === 0
+		? readPicks(context, record, "")
+		: judgesAnswer(context, record, record.setup.files, EXIT.done);
+}
+
+/** `--again`: the same answers by the rubric that holds now; nothing is sent. One judged by it already is its answer. */
+function judgedAgain(
+	asked: Asked,
+	last: ComparisonRecord | undefined,
+): VerbAnswer {
+	const { context, experiment, a } = asked;
+	if (!last)
+		return refused(context, "no comparison of these two to judge again", [
+			gbenchLine("compare", a.address),
+		]);
+	if ((last.setup.rubric ?? 1) === Experiment.rubrics(experiment).length)
+		return comparisonAnswer(context, last);
+	const drawn = context.records.comparisons
+		.pairsOf(last.id)
+		.map(({ n, case: of, a, b, file, better, why }) => ({
+			...{ n, case: of, a, b },
+			// one that no judge had to read needs none now
+			...(file === undefined ? { better, why } : {}),
+		}));
+	// what the answers are, not what was made of them
+	const setup = Object.fromEntries(
+		Object.entries(last.setup).filter(([key]) => ANSWERS_OWN.has(key)),
+	) as unknown as Parameters<typeof judgedBy>[3];
+	return judgedBy(asked, last, drawn as Drawn["pairs"], {
+		...setup,
+		again: last.id,
+	});
+}
+const ANSWERS_OWN: ReadonlySet<string> = new Set<keyof ComparisonSetup>([
+	...(["kind", "isThin", "casesShared", "choseBy", "replies"] as const),
+	...(["failed", "isShort", "leftOut", "messagesLeftOut", "facts"] as const),
+	"freshCases",
+	"translations",
+]);
+
+/**
+ * What `--again` takes when it names nothing: the last whole comparison judged under an older rubric whose version has no
+ * decision under the rubric in force, none of the two still with its judges; else the refusal that lists the comparisons,
+ * each with its rubric, whether it is with its judges, and its decision.
+ */
+function undecided(context: LabContext): string[] | VerbAnswer {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return [];
+	const versions = Experiment.versions(context, experiment);
+	const rubrics = Experiment.rubrics(experiment);
+	const inForce = rubrics.length;
+	const since = rubrics.at(-1)?.at ?? "";
+	const compared = context.records.comparisons
+		.of(experiment.id)
+		.filter((each) => each.setup.kind !== "selfCheck" && !each.setup.imported);
+	const decisions = comparisonsIn(context, experiment).decisions;
+	// a decision taken since the rubric in force holds: its version is not judged again by itself
+	const decidedNow = new Set(
+		decisions.filter(({ at }) => at >= since).map(({ version }) => version),
+	);
+	const lastKind = (key: string) =>
+		decisions.findLast(({ version }) => version === key)?.kind;
+	const rubricOf = ({ setup }: ComparisonRecord) => setup.rubric ?? 1;
+	const addressesOf = ({ a, b }: ComparisonRecord) =>
+		[a, b].map((key) => versions.get(key)?.address ?? key);
+	// two whose comparison under an older rubric is still with its judges are finished first, never taken here; one
+	// that --again began under the rubric in force is what the same line reads on
+	const isOpen = ({ a, b }: ComparisonRecord) =>
+		compared.some(
+			(each) => !each.ended && rubricOf(each) < inForce && isOfBoth(each, a, b),
+		);
+	const last = compared.findLast(
+		(each) =>
+			each.ended &&
+			each.setup.kind === "full" &&
+			rubricOf(each) < inForce &&
+			!decidedNow.has(each.a) &&
+			!isOpen(each),
+	);
+	if (last) return addressesOf(last);
+	return refused(
+		context,
+		[
+			`--again alone takes the last whole comparison judged under an older rubric whose version has no decision under rubric ${inForce}: none; name the two`,
+			...compared.slice(-8).map((each) => {
+				const [a, b] = addressesOf(each);
+				const kind = lastKind(each.a);
+				return `  compare:${each.id}  ${a} vs ${b}  ${each.setup.kind === "look" ? "pilot" : "whole"}  rubric ${rubricOf(each)}${each.ended ? "" : "  still with its judges: finish it first"}${kind ? `  ${a} ${kind === "keep" ? "kept" : kind === "drop" ? "dropped" : "continue"}` : ""}`;
+			}),
+		].join("\n"),
+		[gbenchLine("compare", "<version>", "<other>", "--again")],
+	);
+}
+
+/** Most cases have one pair: what no verdict can be made of. */
+const isThinIn = ({ pairs }: Drawn): boolean => {
+	const perCase = [...Map.groupBy(pairs, (pair) => pair.case).values()];
+	return (
+		perCase.filter((held) => held.length < ANSWERS_LEAST).length * 2 >=
+		perCase.length
+	);
+};
+
+const blindId = () => `p-${randomBytes(4).toString("hex")}`;
+
+/** `--replies`, one JSON line a reply, those left out put in `leftOut`; or what is wrong with it. */
+function linesOf(
+	text: string,
+	flag: string,
+	leftOut?: Map<string, string>,
+): Map<string, string> | string {
+	const lines = text.split("\n").filter((line) => line.trim());
+	const held = new Map<string, string>();
+	for (const [at, line] of lines.entries()) {
+		let said: { reply?: unknown; text?: unknown; leftOut?: unknown } = {};
+		try {
+			said = JSON.parse(line) as typeof said;
+		} catch {}
+		const why = said.text === undefined && leftOut ? said.leftOut : undefined;
+		const text = why ? "" : said.text;
+		if (typeof said.reply !== "string" || typeof text !== "string")
+			return `${flag} line ${at + 1} is no {"reply":"v:<variant>/t:<n>","text":"…"}`;
+		if (why) leftOut?.set(said.reply, oneLine(String(why)).slice(0, 80));
+		held.set(said.reply, text);
+	}
+	return held;
+}
+
+/** Why no judge can be given these pairs, and the line that helps; undefined when one can. */
+function whyNot(
+	{ context, experiment, a, b, isFresh }: Asked,
+	drawn: Drawn,
+): [why: string, next: string[]] | undefined {
+	if (commonCases(a, b).length === 0) {
+		const sharing = [...Experiment.versions(context, experiment).values()]
+			.filter((each) => each.key !== a.key && commonCases(a, each).length)
+			.sort((x, y) => commonCases(a, y).length - commonCases(a, x).length);
+		const most = firstOf(
+			sharing.map((each) => `${each.address} (${commonCases(a, each).length})`),
+		).join(", ");
+		const why = a.key.startsWith("why:") ? a.name : "<words>";
+		const bring = ["lab", "--from-request", "<folder>", "--tag", "<tag>"];
+		const human = ["decide", a.address, "keep", "<reason>"];
+		return [
+			`${a.label} and ${b.label} share no case; ${most ? `${a.address} shares most with ${most}` : "no other version shares one with it"}. To compare these two, bring the requests of ${a.address} into the labs of ${b.label}, or the human decides`,
+			[
+				...(sharing[0]
+					? [gbenchLine("compare", a.address, sharing[0].address)]
+					: []),
+				gbenchLine(...bring, "--why", why),
+				gbenchLine(...human, "--agreed", "<their words>"),
+			],
+		];
+	}
+	if (drawn.pairs.length === 0)
+		return [
+			drawn.leftOut.why.length
+				? "--replies leaves out every pair: nothing is left to judge"
+				: isFresh
+					? "no fresh sample is left: a comparison of these two, or one a keep stands on, has read them all; draw them first"
+					: "no case has a sample of both: draw them first",
+			[b, a].map((version) => Experiment.draw(context, version).line),
+		];
+	if (drawn.untold.length)
+		return [
+			`--replies lacks ${plural(drawn.untold.length, "line")}: ${drawn.untold.slice(0, 5).join(", ")}${drawn.untold.length > 5 ? " …" : ""}`,
+			[HELP],
+		];
+	return undefined;
+}
+
+/** `<case>.txt` of a folder put with each case's facts; the cases that have neither it nor a shared message. */
+function sourced(drawn: Drawn, folder: string): string[] {
+	return Object.entries(drawn.facts).flatMap(([of, facts]) => {
+		const path = join(folder, `${of}.txt`);
+		if (existsSync(path)) facts.source = readFileSync(path, "utf8");
+		return facts.source || facts.messages.length ? [] : [of];
+	});
+}
+
+// ── the judges ───────────────────────────────────────────────────────────
+
+/** Each judge's file that is not there, written; a comparison's files can always be had again. */
+function writeMissing(
+	context: LabContext,
+	record: ComparisonRecord,
+	pairs: readonly PairRecord[],
+): void {
+	for (const [at, path] of record.setup.files.entries())
+		if (!existsSync(path))
+			writeJudgeFile(
+				path,
+				judgeFileOf(
+					record.setup,
+					pairs.filter((pair) => pair.file === at + 1),
+					picksPathOf(path),
+				),
+			);
+}
+
+/** What to do with the files, short: a look is asked for often. */
+function judgesAnswer(
+	context: LabContext,
+	record: ComparisonRecord,
+	files: readonly string[],
+	exit: typeof EXIT.done | typeof EXIT.stillRunning,
+): VerbAnswer {
+	const isLook = record.setup.kind === "look";
+	const at = new Set(files.map((path) => record.setup.files.indexOf(path) + 1));
+	const pairs = context.records.comparisons
+		.pairsOf(record.id)
+		.filter((pair) => pair.file !== undefined && at.has(pair.file)).length;
+	// the judge kept on has met the reference: enough for a look, never for a comparison
+	const who = isLook
+		? [
+				"hand this to your judge, or start one (graph-bench:judge, or where that does not exist any fresh agent), in the background, told:",
+			]
+		: [
+				`judges: ${files.length === 1 ? "1 fresh agent" : `${files.length} fresh agents`} (type graph-bench:judge if you have it)${files.length === 1 ? "" : ", one per file, all at once"}`,
+				...(files.length > 1
+					? [
+							`${files.length} judges: ${plural(pairs, "pair")}, at most ${PAIRS_MOST} a judge`,
+						]
+					: []),
+				"not: the judge kept on for pilots",
+				"each told:",
+			];
+	return {
+		...comparisonAnswer(context, record),
+		text: [
+			`compare:${record.id}  ${isLook ? "pilot, " : ""}${exit === EXIT.done ? "to judge" : "unjudged"}`,
+			...who,
+			...files.map(
+				(path) => `  Read ${path}, whole, and do exactly what it says.`,
+			),
+			"a judge that may not write answers with its lines: hand them over with --picks -",
+			isLook
+				? "the line below reads this pilot, once its judge is done"
+				: "the line below reads this same comparison, once its judges are done",
+		].join("\n"),
+		next: [readingLineOf(context, record)],
+		exit,
+	};
+}
+
+/**
+ * The judges' picks read, from beside their files and from `--picks`. Judges still out: exit 3, their files named. All
+ * answered and a pick missing or broken: those pairs go once to a fresh judge. Then what has no pick is left out.
+ */
+function readPicks(
+	context: LabContext,
+	record: ComparisonRecord,
+	given: string,
+): VerbAnswer {
+	const { comparisons } = context.records;
+	const { setup, id } = record;
+	const held = comparisons.pairsOf(id);
+	const picked = new Map(
+		pairsPicked(
+			`${picksWritten(setup.files)}\n${given}`,
+			held,
+			setup.criteria,
+		).map((pair) => [pair.n, pair]),
+	);
+	const pairs = held.map((pair) => picked.get(pair.n) ?? pair);
+	const open = pairs.filter((pair) => !pair.better);
+	const answered = filesAnswered(record, pairs);
+	const out = setup.files.filter((_, at) => !answered[at]);
+	if (out.length) {
+		comparisons.pick(
+			id,
+			[...picked.values()],
+			picked.size
+				? { setup: { ...setup, lastPickAt: context.clock().toISOString() } }
+				: {},
+		);
+		const now = comparisons.get(id) as ComparisonRecord;
+		writeMissing(context, now, pairs);
+		return judgesAnswer(context, now, out, EXIT.stillRunning);
+	}
+	if (open.length && !setup.askedAgain) {
+		const groups = groupsOf(open);
+		const files = groups.map((_, at) =>
+			setup.files[0]?.replace(
+				/judge-\d+\.txt$/,
+				`judge-${setup.files.length + at + 1}.txt`,
+			),
+		) as string[];
+		const again = groups.flatMap((group, at) =>
+			group.map((pair) => ({
+				...pair,
+				blindId: blindId(),
+				file: setup.files.length + at + 1,
+			})),
+		);
+		const now: ComparisonSetup = {
+			...setup,
+			files: [...setup.files, ...files],
+			askedAgain: true,
+		};
+		comparisons.pick(id, [...picked.values(), ...again], { setup: now });
+		const asked = { ...record, setup: now };
+		writeMissing(context, asked, comparisons.pairsOf(id));
+		return judgesAnswer(context, asked, files, EXIT.stillRunning);
+	}
+	const numbers = numbersIn(record, pairs);
+	comparisons.pick(id, [...picked.values()], {
+		isEnded: true,
+		...(numbers
+			? {
+					setup: {
+						...setup,
+						found: numbers.found,
+						...(setup.isShort || setup.leftOut?.tooMany || lacksPicks(pairs)
+							? { isVoid: true }
+							: {}),
+						...(setup.kind === "selfCheck"
+							? {
+									selfCheck:
+										!setup.isShort &&
+										!lacksPicks(pairs) &&
+										Experiment.selfCheckHolds(numbers)
+											? "passed"
+											: "failed",
+								}
+							: {}),
+					},
+				}
+			: {}),
+	});
+	return {
+		...comparisonAnswer(context, comparisons.get(id) as ComparisonRecord),
+		acted: true,
+	};
+}

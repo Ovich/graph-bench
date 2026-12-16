@@ -2,6 +2,7 @@
 // back to the index with a note, unknown is 404, a bench that cannot start says why.
 import { expect, test } from "bun:test";
 import { type ActionDeps, openProject } from "./hub-actions";
+import { openUrlOf } from "./hub-record";
 import { forgetSizes } from "./projects";
 import { testHome } from "./test-homes";
 
@@ -58,4 +59,13 @@ test("a bench that cannot start says why", async () => {
 	expect(outcome).toEqual({
 		failed: "this folder's instance runs graph-bench 9.9.9",
 	});
+});
+
+test("the page line's link is the index's for that project: the key the index opens it by", () => {
+	forgetSizes();
+	const home = testHome();
+	const project = home.project("delta", { pid: null });
+	expect(openUrlOf("http://localhost:4174/", project.folder)).toBe(
+		`http://localhost:4174/open/${project.key}`,
+	);
 });

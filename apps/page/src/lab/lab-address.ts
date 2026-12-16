@@ -4,20 +4,45 @@ import type { LabRound } from "@graph-bench/contracts";
 
 const LAB_PREFIX = "lab:";
 const VARIANT_PREFIX = "v:";
+const COMPARISON_PREFIX = "compare:";
 
 /** `lab:<name>`. */
 export const labAddressOf = (name: string): string => `${LAB_PREFIX}${name}`;
 
 /** `v:<variant>`. */
-export const variantAddressOf = (variant: string): string =>
+const variantAddressOf = (variant: string): string =>
 	`${VARIANT_PREFIX}${variant}`;
 
-/** The Experiments screen's address: the opened round's `v:<variant>`, else the experiment's `exp:<n>` (experiments#D22), else `lab:<name>`. */
+/** A comparison, and the pair of it that is read. */
+interface ComparisonRef {
+	n: number;
+	pair?: number;
+}
+
+/** `compare:<n>`, or `compare:<n>/<pair>`. */
+const comparisonAddressOf = ({ n, pair }: ComparisonRef): string =>
+	`${COMPARISON_PREFIX}${n}${pair === undefined ? "" : `/${pair}`}`;
+
+/** What `/` reads as a comparison; undefined for any other address. */
+export function comparisonOfTyped(typed: string): ComparisonRef | undefined {
+	const found = typed.match(/(?:^|\/)compare:(\d+)(?:\/(\d+))?$/);
+	return (
+		(found?.[1] && {
+			n: Number(found[1]),
+			...(found[2] ? { pair: Number(found[2]) } : {}),
+		}) ||
+		undefined
+	);
+}
+
+/** The Experiments screen's address: the opened comparison's, or the opened round's `v:<variant>`, else the experiment's `exp:<n>` (experiments#D22), else `lab:<name>`. */
 export const labScreenAddressOf = (place: {
 	lab: string;
 	experiment?: string;
 	round?: Pick<LabRound, "variant">;
+	comparison?: ComparisonRef;
 }): string => {
+	if (place.comparison) return comparisonAddressOf(place.comparison);
 	if (place.round) return variantAddressOf(place.round.variant);
 	return place.experiment ?? labAddressOf(place.lab);
 };

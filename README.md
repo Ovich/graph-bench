@@ -2,7 +2,7 @@
 
 A local development bench for LangGraph projects: simple to run, on any project with LangGraph in it, with no coupling to the project.
 
-It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. A coding agent drives it with the `gbench` CLI; a person watches the same work on a read-only page: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow. With the opt-in capture described below, the calls it shows are the exact requests and responses, not a reconstruction.
+It attaches to your running Agent Server by URL, the way LangGraph Studio does, and reads everything locally from the Agent Server's API and streams. A coding agent drives it with the `gbench` CLI; a human watches the same work on a read-only page: the graph and its runs, every model call with its context, what the calls cost and what the cache did, and experiments on any call as plain text, without changing the workflow. With the opt-in capture described below, the calls it shows are the exact requests and responses, not a reconstruction.
 
 It sees what passes through the Agent Server: a run your application starts in its own process (calling the compiled graph directly, not through the server's API) never reaches the bench. To watch your app's runs, start them through the server.
 
@@ -65,7 +65,7 @@ What the bench can read and what could go wrong, plainly.
 
 ## Requirements
 
-Node ≥ 20 for a JS Agent Server (LangGraph's JS CLI), Python ≥ 3.11 with `uv` for a Python one; Bun ≥ 1.2 and git to build gbench from source. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the person's subscription); neither for `bun test` or CI.
+Node ≥ 20 for a JS Agent Server (LangGraph's JS CLI), Python ≥ 3.11 with `uv` for a Python one; Bun ≥ 1.2 and git to build gbench from source. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the environment of the shell that starts the bench, only for `gbench resend`; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the human's subscription); neither for `bun test` or CI.
 
 ## Connect your project
 
@@ -111,7 +111,7 @@ Python, `src/graph.py` exporting `graph`:
 
 The model key goes in the server's `.env` (`ANTHROPIC_API_KEY=...`), never in your agent's shell.
 
-The bench's instance stops itself once unused: no page open, no verb in progress, and its server silent for 2 minutes (or nothing attached and nothing asked for 10 minutes). Records stay on disk; the next `gbench` starts afresh. A newer `gbench` restarts an older instance; an older one refuses a newer instance: `gbench --stop`, then again.
+The bench's instance stops itself once unused: no page open, no verb in progress, and its server silent and nothing asked for 2 minutes (or nothing attached and nothing asked for 10 minutes). Records stay on disk; the next `gbench` starts afresh. A newer `gbench` restarts an older instance; an older one refuses a newer instance: `gbench --stop`, then again.
 
 ### Serving pitfalls
 
@@ -177,9 +177,9 @@ What an agent works with, in the words the CLI and the page use:
 - **round**: one send of a variant, its tries, its answers and its cost, read under its variant.
 - **experiment**: a question asked over one or more labs, its rounds counted against a budget, ended with a verdict (`gbench experiment "<question>" --mandate <file>`), addressed `'@exp'` (the open one) or `exp:<n>`. Quote what starts with `@` (`'@exp'`, `'@example'`): PowerShell reads a bare `@` as a splat.
 - **capture**: the opt-in that records every model call exactly as sent and received (`gbench capture on`, see [What capture records](#what-capture-records)); every call carries `capture: exact|stream|state` (in `show` and `--json`): `exact` when the hook captured it, `from stream` when only the stream's view of it exists, `from state` for an outside run read from its state, and a lab from a call that is not `exact` says which parts of its request are unknown. `gbench purge [<graph_id>|<graph_id>/<run>|<graph_id>/thread:<id>] [--all]` deletes what it recorded (`--all` takes no target).
-- **mandate**: what the person agreed the experiment may do and spend; nothing is sent before the person has agreed it.
-- **the person's words**: what the person said in chat, given verbatim (`--agreed`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
-- **Pause**: the person's stop, pressed on the page; while paused, no round is sent until they press Continue.
+- **mandate**: what the human agreed the experiment may do and spend; nothing is sent before the human has agreed it.
+- **the human's words**: what the human said in chat, given verbatim (`--agreed`, `--answer`), never paraphrased; the agent's own question goes to `--asked`.
+- **Pause**: the human's stop, pressed on the page; while paused, no round is sent until they press Continue.
 
 The loop an agent runs: **run → show → lab → resend → experiment → verdict**. Run the graph, read its calls, take the call in question to a lab, edit and resend it, ask the question under an agreed experiment, and close it with a verdict. Every answer ends with a `next:` line, the command that comes next, runnable as printed.
 
@@ -196,7 +196,7 @@ Exit codes, the same for every verb:
 | 4    | no progress           |
 | 5    | unreachable           |
 | 6    | interrupted           |
-| 7    | waiting on the person |
+| 7    | waiting for the human |
 
 `gbench --help` gives the table and the address forms; each verb's `--help` ends on the codes it gives:
 

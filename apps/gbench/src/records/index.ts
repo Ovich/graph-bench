@@ -24,9 +24,11 @@ import {
 	capturedCallReadsOf,
 	capturedCallWritesOf,
 } from "./captured-calls-records";
+import { comparisonReadsOf, comparisonWritesOf } from "./comparisons-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { experimentReadsOf, experimentWritesOf } from "./experiments-records";
 import { gradesOf } from "./grades-records";
+import { broughtForward, changeMarkOf, keptUntilWrite } from "./kept-readings";
 import { labReadsOf, labWritesOf } from "./labs-records";
 import { projectDisplayName } from "./project-name";
 import { deleteRecordings, recordingsBefore } from "./purge-before";
@@ -35,7 +37,7 @@ import {
 	recordingReadsOf,
 	recordingWritesOf,
 } from "./recordings-records";
-import { RECORDS_TABLES } from "./records-schema";
+import { RECORDS_INDEXES, RECORDS_TABLES } from "./records-schema";
 import { stateReadsOf, stateWritesOf } from "./state-records";
 import { summaryAt } from "./summary-at";
 
@@ -44,6 +46,14 @@ export type {
 	CapturedCallCreation,
 	CapturedCallRecord,
 } from "./captured-calls-records";
+export type {
+	CalibrationPicks,
+	ComparisonRecord,
+	ComparisonSetup,
+	PairRecord,
+	PairSide,
+} from "./comparisons-records";
+export { sidePicked } from "./comparisons-records";
 export type {
 	ExperimentEventRecord,
 	ExperimentRecord,
@@ -191,6 +201,17 @@ interface RecordsOptions {
 	home?: string;
 }
 
+/** An act as Activity keeps it: 0.1.12 reads `withYou` there. */
+type StoredAct = Omit<ExperimentAct, "needsHuman"> & { withYou: boolean };
+const actOf = ({ withYou, ...act }: StoredAct): ExperimentAct => ({
+	...act,
+	needsHuman: withYou,
+});
+const storedActOf = ({ needsHuman, ...act }: ExperimentAct): StoredAct => ({
+	...act,
+	withYou: needsHuman,
+});
+
 const RECORDS_PURGED_TABLES = [
 	"runs",
 	"tasks",
@@ -212,6 +233,9 @@ const RECORDS_PURGED_TABLES = [
 	"captured_calls",
 	"recordings",
 	"grades",
+	"comparisons",
+	"comparison_pairs",
+	"experiment_versions",
 ];
 
 /** What the bench recorded before blocks: cleared on the upgrade to schema 8, servers and graphs kept, one Activity row saying so. */
@@ -362,6 +386,7 @@ export interface RunListingRow {
 	startedBy: string;
 	calls: number;
 	startedAtNode?: string;
+	interrupt?: RunInterrupt;
 	/** An app run's nodes, distinct, in the order they first ran: a reading aid telling its runs apart. */
 	nodes?: string[];
 }
@@ -380,6 +405,7 @@ interface StoredListing {
 	model_calls: number;
 	nodes: string | null;
 	started_at_node: string | null;
+	interrupt: string | null;
 	case_name?: string | null;
 }
 
@@ -396,8 +422,35 @@ const listingOf = (row: StoredListing): RunListingRow => ({
 	startedBy: row.started_by,
 	calls: row.model_calls,
 	...(row.started_at_node ? { startedAtNode: row.started_at_node } : {}),
+	...(row.interrupt
+		? { interrupt: fromJson(row.interrupt) as RunInterrupt }
+		: {}),
 	...(row.nodes ? { nodes: [...new Set(row.nodes.split("\u001f"))] } : {}),
 });
+
+/**
+ * An outside run's root nodes were once recorded twice: under their real ids, and again as `<checkpoint id>:<node>` from
+ * the thread's history. Those second ones are left out where a real task of the same node and step exists. The root's
+ * tasks come in order of step, whenever they were recorded, so every reader of a run's nodes sees one order.
+ */
+function readableTasks(tasks: RunTask[]): RunTask[] {
+	const real = new Set(
+		tasks
+			.filter((task) => !task.taskId.endsWith(`:${task.node}`))
+			.map((task) => `${task.namespace}|${task.step}|${task.node}`),
+	);
+	const kept = tasks.filter(
+		(task) =>
+			!task.taskId.endsWith(`:${task.node}`) ||
+			!real.has(`${task.namespace}|${task.step}|${task.node}`),
+	);
+	return [
+		...kept
+			.filter((task) => task.namespace === "")
+			.sort((a, b) => a.step - b.step),
+		...kept.filter((task) => task.namespace !== ""),
+	];
+}
 
 const runChangeColumns: Record<keyof RunChange, string> = {
 	status: "status",
@@ -465,7 +518,7 @@ function readsOf(database: Database, folder: string, path: string) {
 				experiment:
 					row.experiment === null
 						? undefined
-						: (JSON.parse(row.experiment) as ExperimentAct),
+						: actOf(JSON.parse(row.experiment) as StoredAct),
 				...(row.said_by_verb === 1 ? { saidByVerb: true as const } : {}),
 				text: row.text,
 			}));
@@ -582,7 +635,7 @@ function readsOf(database: Database, folder: string, path: string) {
 						[string | null, string | null, number | null, number | null, number]
 					>(
 						`SELECT r.graph_id, r.name, r.thread_id, r.status, r.thread_status, r.started_at, r.ended_at, r.recording,
-							r.by_bench, r.started_by, r.started_at_node,
+							r.by_bench, r.started_by, r.started_at_node, r.interrupt,
 							CASE WHEN r.started_by = 'app' THEN (SELECT COUNT(*) FROM captured_calls cc WHERE cc.run_id = r.run_id)
 								ELSE (SELECT COUNT(*) FROM calls c WHERE c.graph_id = r.graph_id AND c.run_name = r.name AND c.kind = 'model') END AS model_calls,
 							CASE WHEN r.started_by = 'app' THEN (SELECT group_concat(node, char(31)) FROM (SELECT cc.node FROM captured_calls cc WHERE cc.run_id = r.run_id AND cc.node IS NOT NULL ORDER BY cc.started_at, cc.id)) END AS nodes
@@ -623,31 +676,33 @@ function readsOf(database: Database, folder: string, path: string) {
 		},
 		tasks: {
 			list: (run: RunRef): RunTask[] =>
-				database
-					.query<
-						{
-							namespace: string;
-							node: string;
-							task_id: string;
-							step: number;
-							started_at: string;
-							ended_at: string | null;
-							error: string | null;
-						},
-						[string, string]
-					>(
-						"SELECT * FROM tasks WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
-					)
-					.all(run.graphId, run.name)
-					.map((row) => ({
-						namespace: row.namespace,
-						node: row.node,
-						taskId: row.task_id,
-						step: row.step,
-						startedAt: row.started_at,
-						endedAt: orUndefined(row.ended_at),
-						error: orUndefined(row.error),
-					})),
+				readableTasks(
+					database
+						.query<
+							{
+								namespace: string;
+								node: string;
+								task_id: string;
+								step: number;
+								started_at: string;
+								ended_at: string | null;
+								error: string | null;
+							},
+							[string, string]
+						>(
+							"SELECT * FROM tasks WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
+						)
+						.all(run.graphId, run.name)
+						.map((row) => ({
+							namespace: row.namespace,
+							node: row.node,
+							taskId: row.task_id,
+							step: row.step,
+							startedAt: row.started_at,
+							endedAt: orUndefined(row.ended_at),
+							error: orUndefined(row.error),
+						})),
+				),
 		},
 		checkpoints: {
 			list: (run: RunRef): RunCheckpoint[] =>
@@ -692,23 +747,23 @@ function readsOf(database: Database, folder: string, path: string) {
 		/** The newest Activity seq, 0 when none. */
 		seq: newestSeq,
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */
-		changeMark: (): string => {
-			const own =
-				database
-					.query<{ changes: number }, []>("SELECT total_changes() AS changes")
-					.get()?.changes ?? 0;
-			const other =
-				database
-					.query<{ data_version: number }, []>("PRAGMA data_version")
-					.get()?.data_version ?? 0;
-			return `${own}:${other}`;
-		},
+		changeMark: (): string => changeMarkOf(database),
+		/** A reading made once between two writes, shared by every answer that asks it: what it returns is never changed. */
+		kept: <Reading>(name: string, read: () => Reading): Reading =>
+			keptUntilWrite(database, name, read),
+		/** A reading kept over writes, made again only from the variants they touched. */
+		broughtForward: <Reading>(
+			name: string,
+			whole: () => Reading,
+			forward: (held: Reading, touched: ReadonlySet<string>) => Reading,
+		): Reading => broughtForward(database, name, whole, forward),
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
 		...recordingReadsOf(database),
 		...labReadsOf(database),
 		...experimentReadsOf(database),
+		...comparisonReadsOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -792,9 +847,6 @@ function open(folder: string, options: RecordsOptions) {
 		database.run("ALTER TABLE runs ADD COLUMN case_name TEXT");
 	if (!runColumns.some((column) => column.name === "config"))
 		database.run("ALTER TABLE runs ADD COLUMN config TEXT");
-	database.run(
-		"CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at)",
-	);
 	// A variant's sent request, kept as a frame over blocks (recording-storage#1241): the column added in place.
 	const variantColumns = database
 		.query<{ name: string }, []>("PRAGMA table_info(variants)")
@@ -807,12 +859,17 @@ function open(folder: string, options: RecordsOptions) {
 		.all();
 	if (!labColumns.some((column) => column.name === "tags"))
 		database.run("ALTER TABLE labs ADD COLUMN tags TEXT");
-	// ideas-and-judge#1265: a verdict's next move and what the person overruled; a grade's check and whether it was filed on a neutral id. Old rows none.
+	// ideas-and-judge#1265: a verdict's next move and what the human overruled; a grade's check and whether it was filed on a neutral id. Old rows none.
 	for (const [table, column, type] of [
 		["verdicts", "next_move", "TEXT"],
 		["verdicts", "proposed", "TEXT"],
 		["grades", "check_name", "TEXT"],
 		["grades", "blind", "INTEGER"],
+		["tries", "cost_estimated", "INTEGER"],
+		["verdicts", "rests_on", "TEXT"],
+		["verdicts", "comparison", "INTEGER"],
+		["experiments", "rubrics", "TEXT"],
+		["experiments", "rubric_proposed", "TEXT"],
 	] as const)
 		if (
 			!database
@@ -821,6 +878,9 @@ function open(folder: string, options: RecordsOptions) {
 				.some((held) => held.name === column)
 		)
 			database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+	rubricsOutOfMandates(database);
+	// after the columns: an index names some of them
+	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
 	// One format only (recording-storage#1241): the clear and the version's stamp commit together, the stamp last, so a
 	// crash before it leaves an older version whose clear runs again at the next open; the tables and columns above are
@@ -1018,7 +1078,9 @@ function open(folder: string, options: RecordsOptions) {
 							entry.mark === undefined ? null : (entry.mark ?? ""),
 							entry.command ?? null,
 							entry.text,
-							entry.experiment ? JSON.stringify(entry.experiment) : null,
+							entry.experiment
+								? JSON.stringify(storedActOf(entry.experiment))
+								: null,
 							entry.saidByVerb ? 1 : null,
 						],
 					).lastInsertRowid,
@@ -1030,6 +1092,7 @@ function open(folder: string, options: RecordsOptions) {
 		...recordingWritesOf(database, now),
 		...labWritesOf(database, now),
 		...experimentWritesOf(database, now),
+		...comparisonWritesOf(database, now),
 		/** grades#1252: the grades graders attach; the newest per grader and target. */
 		grades: gradesOf(database, now),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
@@ -1106,3 +1169,56 @@ function captureFolder(
 }
 
 export const Records = { open, read, captureFolder, summaryAt };
+
+/**
+ * The rubric is the comparisons', not the mandate's: an experiment from before holds it in its mandate (`good`, `checks`,
+ * `judge`, `rubrics`, `proposed`); moved once into its own series, rubric 1 the mandate's, and `proposed` read as `draft`.
+ */
+function rubricsOutOfMandates(database: Database) {
+	const rows = database
+		.query<
+			{
+				id: number;
+				mandate: string;
+				opened: string;
+				agreed_at: string | null;
+				agreed_words: string | null;
+			},
+			[]
+		>(
+			"SELECT id, mandate, opened, agreed_at, agreed_words FROM experiments WHERE rubrics IS NULL",
+		)
+		.all();
+	database.transaction(() => {
+		for (const row of rows) {
+			const { good, checks, judge, rubrics, proposed, ...mandate } = JSON.parse(
+				row.mandate,
+			);
+			const series =
+				rubrics ??
+				(good
+					? [
+							{
+								good,
+								...(checks ? { checks } : {}),
+								...(judge ? { judge } : {}),
+								at: row.agreed_at ?? row.opened,
+								humanWords: row.agreed_words ?? "",
+							},
+						]
+					: []);
+			database.run(
+				"UPDATE experiments SET mandate = ?, rubrics = ?, rubric_proposed = ? WHERE id = ?",
+				[
+					JSON.stringify(mandate),
+					JSON.stringify(series),
+					proposed ? JSON.stringify(proposed) : null,
+					row.id,
+				],
+			);
+		}
+		database.run(
+			"UPDATE experiments SET state = 'draft' WHERE state = 'proposed'",
+		);
+	})();
+}

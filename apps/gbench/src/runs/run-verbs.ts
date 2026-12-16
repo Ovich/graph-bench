@@ -743,12 +743,16 @@ export function runOfAddress(
 				graphIds.map((each) => gbenchLine(kind, `${each}/@last`)),
 			);
 		const last = runs.records.runs.list({ graphId, limit: 1 })[0];
-		return last
-			? { graphId, name: last.name }
-			: refused(context, kind, `${graphId} has no run yet`, [
-					// fixes#D7: the graph's view names its first run, buildable or not
-					gbenchLine("show", graphId),
-				]);
+		if (last) return { graphId, name: last.name };
+		const known = knownGraph(runs, context, kind, graphId);
+		if ("exit" in known) return known;
+		return refused(context, kind, `${graphId} has no run yet`, [
+			// fixes#D7: the graph's view names its first run, buildable or not
+			gbenchLine("show", graphId),
+			...graphIds
+				.filter((each) => runs.records.runs.countOf(each) > 0)
+				.map((each) => gbenchLine(kind, `${each}/@last`)),
+		]);
 	}
 	if (address.kind !== "run")
 		return refused(
@@ -775,7 +779,7 @@ export function runOfAddress(
 
 /** `gbench wait <run> [--for s]` (D20, D40 (7)). */
 export const waitVerb: VerbHandler = async (context, request) => {
-	// experiments#D17: `wait '@exp'` waits on the person
+	// experiments#D17: `wait '@exp'` waits for the human
 	if (request.args[0] === "@exp")
 		return Experiment.wait(context, request.flags.for);
 	const runs = folderRunsOf(context);

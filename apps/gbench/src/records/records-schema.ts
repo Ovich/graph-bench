@@ -104,4 +104,25 @@ CREATE TABLE IF NOT EXISTS grades (
 	ok INTEGER NOT NULL, why TEXT NOT NULL, by TEXT NOT NULL, source TEXT, at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS grades_run ON grades (graph_id, run_name);
+CREATE TABLE IF NOT EXISTS comparisons (
+	id INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL,
+	at TEXT NOT NULL, ended TEXT, setup TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS experiment_versions (
+	experiment INTEGER NOT NULL, n INTEGER NOT NULL, key TEXT NOT NULL, PRIMARY KEY (experiment, n)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS comparison_pairs (
+	comparison INTEGER NOT NULL, n INTEGER NOT NULL, pair TEXT NOT NULL, PRIMARY KEY (comparison, n)
+) WITHOUT ROWID;
+`;
+
+/** Run once every column is there (an old database gains some in place): a project of thousands of labs is read by these. */
+export const RECORDS_INDEXES = `
+CREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at);
+CREATE INDEX IF NOT EXISTS variants_by_lab ON variants (lab);
+CREATE INDEX IF NOT EXISTS variants_by_parent ON variants (parent);
+CREATE INDEX IF NOT EXISTS tries_by_experiment ON tries (experiment);
+CREATE INDEX IF NOT EXISTS tries_by_spend ON tries (experiment, status, cost, cost_estimated);
+CREATE INDEX IF NOT EXISTS tries_unpriced ON tries (variant) WHERE status = 'answered' AND cost IS NULL;
+CREATE INDEX IF NOT EXISTS grades_by_variant ON grades (variant);
 `;

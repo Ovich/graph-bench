@@ -5,11 +5,3 @@
 	flex: 0 0 auto;
 	flex-wrap: nowrap;
 }
-.kind-chips .dt-chip.mismatch {
-	color: var(--wait);
-	border-color: var(--wait);
-}
-.kind-chips .dt-chip.mismatch[aria-pressed="true"] {
-	background: var(--wait);
-	color: var(--bg);
-}

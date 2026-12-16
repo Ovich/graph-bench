@@ -1,15 +1,13 @@
 // Money, tokens and shares as the page writes them (cost-cache#D18, #D32): "—" where a value is missing.
 
+import { dollarsText, shareText } from "@graph-bench/contracts";
+
 export const MISSING = "—";
 
-/** Dollars: below $1 three significant digits (`$0.0123`), from $1 two decimals (`$12.30`); zero is `$0.00`. */
+/** Dollars, by the one rule of the page and the CLI: from $1 two decimals, below it two figures (`$0.012`). */
 export function dollarsOf(dollars: number | null | undefined): string {
 	if (dollars === null || dollars === undefined) return MISSING;
-	if (dollars === 0) return "$0.00";
-	// The CLI's rule, digit for digit (D32): three significant digits with their trailing zeros, never an exponent.
-	if (dollars < 1)
-		return `$${dollars.toFixed(2 - Math.floor(Math.log10(dollars)))}`;
-	return `$${dollars.toFixed(2)}`;
+	return dollarsText(dollars);
 }
 
 /** Tokens with thousands separators. */
@@ -21,7 +19,7 @@ export function tokensOf(tokens: number | null | undefined): string {
 /** A share, 0 to 1, as a whole percent. */
 export function percentOf(share: number | null | undefined): string {
 	if (share === null || share === undefined) return MISSING;
-	return `${Math.round(share * 100)}%`;
+	return shareText(share);
 }
 
 /** The smallest amount a dense place (a table row, the strip) writes as digits; below it "< $0.0001" (experience-fixes#D16). */

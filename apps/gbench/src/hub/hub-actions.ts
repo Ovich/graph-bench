@@ -30,7 +30,7 @@ export interface ActionDeps extends ListingDeps {
 	purge: (folder: string, olderThan: string) => Promise<VerbAnswer>;
 }
 
-export type OpenOutcome =
+type OpenOutcome =
 	| { redirect: string }
 	| { notFound: string }
 	| { failed: string };
@@ -98,9 +98,7 @@ export async function purgeOlder(
 	return { olderThan, results };
 }
 
-export type DeleteOutcome =
-	| { key: string; bytesFreed: number }
-	| { error: string };
+type DeleteOutcome = { key: string; bytesFreed: number } | { error: string };
 
 /** Removes a home no bench can run in (no record, or its folder gone), its instance record and lock with it. */
 export async function deleteHome(

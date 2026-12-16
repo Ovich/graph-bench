@@ -17,7 +17,7 @@ const FIXTURE_SCRIPT = join(
 	"dev-field",
 	"jobapp-sized-store.ts",
 );
-/** The person's gates (field-019#D21): the first poll after an instance start, and the median of those after it. */
+/** The human's gates (field-019#D21): the first poll after an instance start, and the median of those after it. */
 const COLD_BUDGET_MS = 1_000;
 const WARM_BUDGET_MS = 200;
 const POLLS_MEASURED = 5;

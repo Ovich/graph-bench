@@ -49,7 +49,7 @@ const shifty = async (what: "list" | "unlist") => {
 
 const input = (value: unknown) => ["--input", JSON.stringify(value)];
 
-/** The experiment as a CLI session runs it: a lab from an exact call, a mandate, the person's words (the fixture's), a round, a verdict. */
+/** The experiment as a CLI session runs it: a lab from an exact call, a mandate, the human's words (the fixture's), a round, a verdict. */
 const experiment: Scenario = (repo, devHome) => {
 	const f = fixture(repo, "experiment");
 	const lab = `dev-exp-t${Date.now() % 100_000}`;
@@ -64,8 +64,18 @@ const experiment: Scenario = (repo, devHome) => {
 			},
 		},
 		{
-			args: ["experiment", f.question, "--mandate", mandateFile],
-			before: () => writeFileSync(mandateFile, JSON.stringify(f.mandate)),
+			args: ["experiment", f.question, "--setup", mandateFile],
+			// a draft's every part: the lab its baseline, one case, no self-check in a feed
+			before: () =>
+				writeFileSync(
+					mandateFile,
+					JSON.stringify({
+						...f.mandate,
+						baseline: lab,
+						cases: 1,
+						self_check: false,
+					}),
+				),
 		},
 		{ args: ["experiment", "--agreed", f.agreed] },
 		{
@@ -83,7 +93,7 @@ const experiment: Scenario = (repo, devHome) => {
 	];
 };
 
-export const SCENARIOS: Record<string, Scenario> = {
+const SCENARIOS: Record<string, Scenario> = {
 	agent: (repo) => {
 		const f = fixture(repo, "agent");
 		return [

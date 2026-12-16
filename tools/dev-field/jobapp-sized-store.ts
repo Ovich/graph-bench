@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../../apps/gbench/src/records";
 
-export const JOBAPP_SIZED_RUNS = 191;
+const JOBAPP_SIZED_RUNS = 191;
 /**
  * JOBAPP's newest 20 runs (the ones the page polls) have 4 to 64 calls; its older 171 run longer, 34 on average,
  * about 6.3k calls in all.
@@ -39,13 +39,13 @@ function textOf(seed: number, size: number): string {
 	return `${word} `.repeat(Math.ceil(size / (word.length + 1))).slice(0, size);
 }
 
-export interface JobappSizedStore {
+interface JobappSizedStore {
 	home: string;
 	folder: string;
 	records: Records;
 }
 
-export function buildJobappSizedStore(): JobappSizedStore {
+function buildJobappSizedStore(): JobappSizedStore {
 	const home = mkdtempSync(join(tmpdir(), "gbench-jobapp-sized-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);

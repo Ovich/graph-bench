@@ -78,6 +78,16 @@ export function projectKeys(benchHome: string): string[] {
 	return [...new Set([...fromRecords, ...fromHomes])].sort();
 }
 
+/** A run recorded as running or pending, with no bench to answer for it, ended some way nobody recorded: `unknown`. */
+function lastRunSeen(
+	last: ProjectEntry["lastRun"] | undefined,
+	benchAnswers: boolean,
+): ProjectEntry["lastRun"] {
+	if (!last) return null;
+	const unanswered = last.status === "running" || last.status === "pending";
+	return unanswered && !benchAnswers ? { ...last, status: "unknown" } : last;
+}
+
 export async function projectEntry(
 	benchHome: string,
 	key: string,
@@ -107,7 +117,7 @@ export async function projectEntry(
 		graphRunning: !newer && answered && summary.graphRunning,
 		port,
 		url: port === null ? null : `http://localhost:${port}/`,
-		lastRun: newer ? null : (summary.lastRun ?? null),
+		lastRun: newer ? null : lastRunSeen(summary.lastRun, answered),
 		runs: newer ? 0 : summary.runs,
 		bytes: hasHome ? cachedSize(home, deps) : 0,
 		// a server is attached by langgraph.json or by URL; app only when neither (the verify's m6)
@@ -121,7 +131,7 @@ export async function projectEntry(
 
 /**
  * The index's rows in a fixed order (index slice #1242): by project name, case-insensitive, then by key. Never by
- * state, size or last run, so a purge, a delete or a refresh never moves a row (the person: "when I purge, the order
+ * state, size or last run, so a purge, a delete or a refresh never moves a row (the human: "when I purge, the order
  * changes").
  */
 export function byProjectName(a: ProjectEntry, b: ProjectEntry): number {

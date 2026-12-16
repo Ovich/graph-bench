@@ -56,7 +56,7 @@ test("show --client prints IN, OUT and the output, a change with no state write 
 	const { context, run } = runWithCustomEvents(EVENTS);
 	const answer = Client.showRun(context, run);
 	expect(answer.exit).toBe(0);
-	expect(answer.text).toContain("OUT  2 events");
+	expect(answer.text).toContain("OUT  3 events in 2 rows");
 	expect(answer.text).toContain("text ×2  Hello");
 	expect(answer.text).toContain("⚠ no write of notes in this run");
 	expect(answer.next).toContain("gbench show agent/r1/client/out/1");
@@ -66,7 +66,7 @@ test("show --client prints IN, OUT and the output, a change with no state write 
 test("--kind keeps the rows of those kinds; an unknown kind is refused with the kinds the run has", () => {
 	const { context, run } = runWithCustomEvents(EVENTS);
 	const only = Client.showRun(context, run, { kinds: ["change"] });
-	expect(only.text).toContain("OUT  1 of 2 events");
+	expect(only.text).toContain("OUT  1 of 3 events in 1 of 2 rows");
 	expect(only.text).not.toContain("Hello");
 	const refused = Client.showRun(context, run, { kinds: ["step"] });
 	expect(refused.exit).toBe(2);
@@ -146,7 +146,7 @@ test("the show verb answers --client, --kind and client/out/<n> past its own cap
 	expect(all.exit).toBe(0);
 	expect(all.kind).toBe("client");
 	const kind = await show(["agent/r1"], { client: true, kind: "change" });
-	expect(kind.text).toContain("OUT  1 of 2 events");
+	expect(kind.text).toContain("OUT  1 of 3 events in 1 of 2 rows");
 	const one = await show(["agent/r1/client/out/1"], {});
 	expect(one.kind).toBe("client-event");
 	const trace = await show(["agent/r1"], {});

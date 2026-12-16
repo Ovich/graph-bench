@@ -7,7 +7,6 @@ import { gzipSync } from "node:zlib";
 import { Calls } from ".";
 import {
 	callLines,
-	clock,
 	folderWith,
 	NOW,
 	runWithModelCalls,

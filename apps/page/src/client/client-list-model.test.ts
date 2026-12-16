@@ -1,9 +1,8 @@
 // The Client's lists as rows, and the one filter over them (one-design#D3, #D14).
 import { expect, test } from "bun:test";
-import type { ClientReading } from "@graph-bench/contracts";
+import { type ClientReading, eventCountOf } from "@graph-bench/contracts";
 import {
 	changeTargetOf,
-	eventCountOf,
 	isShown,
 	kindCountsOf,
 	listsOf,

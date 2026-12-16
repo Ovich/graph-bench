@@ -7,19 +7,26 @@ import { EXIT, type PurgeOlderData } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
 import { Discovery } from "../discovery";
+import { Lab } from "../lab";
 import { gbenchLine } from "../lib/command-lines";
 import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import { Runs } from "../runs";
 import { removeRecordedFiles } from "./recorded-files";
 import type { VerbHandler } from "./verb-routes";
 
-const plural = (count: number, word: string) =>
-	`${count} ${word}${count === 1 ? "" : "s"}`;
-
 export const purgeVerb: VerbHandler = async (context, request) => {
 	const { records } = context;
+	const waits = Lab.sendWaitLines(records);
+	if (waits.length)
+		return refused(
+			context,
+			"purge",
+			"labs are being sent or queued: purge once they are in",
+			waits,
+		);
 	const graphId = request.args[0];
 	const all = request.flags.all === true;
 	const olderThan = request.flags["older-than"];
@@ -143,6 +150,7 @@ function purgedOlderThan(
 			});
 		}
 	const deleted = records.deleteRecordings(selected.recordingIds);
+	Lab.forgetGone(records);
 	const bytesAfter = folderSize(home);
 	const data: PurgeOlderData = {
 		olderThan,
@@ -217,6 +225,7 @@ function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
 	records.purgeEverything();
+	Lab.forgetGone(records);
 	return answerOf(
 		context,
 		"purge",
@@ -243,9 +252,9 @@ function assistantIdsOf(
 
 /**
  * A capture file left because a process still writes it names what that process is (dev-mode fix): the attached
- * server, or another program named by its command line. Nothing is stopped: the person or the agent decides.
+ * server, or another program named by its command line. Nothing is stopped: the human or the agent decides.
  */
-export function withWriters(
+function withWriters(
 	records: Parameters<VerbHandler>[0]["records"],
 	purge: CapturedPurge,
 	probe?: ProcessProbe,

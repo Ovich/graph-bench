@@ -6,7 +6,7 @@ import { gbenchLine, runnableLine } from "./command-lines";
 /** `switch` takes no value; `text` takes the next argument. */
 type FlagKind = "switch" | "text";
 
-export interface VerbEntry {
+interface VerbEntry {
 	verb: string;
 	usage: string;
 	/** The sprint that builds it; undefined once built. */
@@ -17,6 +17,8 @@ export interface VerbEntry {
 	answeredBy?: VerbName;
 	/** The exit codes it gives, named in its `--help` (fixes#D6). */
 	exits: ExitCode[];
+	/** It goes on working for who knows it; the help does not name it. */
+	isOldName?: true;
 }
 
 /** What each exit code means (PD33, experiments#D19), the table `--help` prints (fixes#D6). */
@@ -28,7 +30,7 @@ const EXIT_WORDS: Record<ExitCode, string> = {
 	[EXIT.noProgress]: "no progress",
 	[EXIT.serverUnreachable]: "unreachable",
 	[EXIT.interrupted]: "interrupted",
-	[EXIT.waitingOnPerson]: "waiting on the person",
+	[EXIT.waitingOnHuman]: "waiting for the human",
 };
 
 const exitWords = (codes: ExitCode[]): string =>
@@ -41,7 +43,7 @@ const ADDRESS_FORMS = [
 	"  <graph_id>/thread:<id>   a thread            <graph_id>/<run>/<call>[:<block>]   a model call (0001…), one block",
 	"  '@interrupted'   threads waiting on a resume",
 	"  lab:<name>   a lab            v:<variant>[/t:<n>[/ask:<k>]]   a variant, a try, an ask",
-	"  '@exp' | exp:<n>   the open experiment, or one by number",
+	"  '@exp' | exp:<n>   the open experiment, or one by number            compare:<n>[/<pair>]   a comparison, one pair",
 	"  quote what starts with @ ('@exp', '@example'): PowerShell reads a bare @ as a splat",
 ].join("\n");
 
@@ -51,6 +53,15 @@ const JSON_RULES = [
 	"  inline JSON that does not parse is refused, exit 2, with the file form as a hint.",
 	'  --value text that is not JSON is taken as a JSON string: --value yes is "yes".',
 ].join("\n");
+
+const DECISION_FLAGS: Record<string, FlagKind> = {
+	on: "text",
+	agreed: "text",
+	by: "text",
+	// biome-ignore lint/suspicious/noThenProperty: the flag's name, `--then`; a text, never called.
+	then: "text",
+	"why-file": "text",
+};
 
 const verbTable: VerbEntry[] = [
 	{
@@ -89,7 +100,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench capture [on|off] [--dry-run] [--yes] [--retention <days>]   exact capture of every model call: its status; on, shown and asked first; off, taking out what on wrote",
 			"  --dry-run   what on would write, and a fake-key call as the hook would store it; nothing written",
-			"  --yes   answer the question: only on the person's word",
+			"  --yes   answer the question: only on the human's word",
 			"  --retention <days>   how long captured calls are kept (default 7)",
 		].join("\n"),
 		flags: { "dry-run": "switch", yes: "switch", retention: "text" },
@@ -147,11 +158,11 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 			EXIT.serverUnreachable,
 			EXIT.interrupted,
-			EXIT.waitingOnPerson,
+			EXIT.waitingOnHuman,
 		],
 		usage: [
 			"gbench wait <run> [--for 90]   wait on a run",
-			"gbench wait '@exp' [--for 90]   wait on the person: 0 once nothing waits on them, 7 still waiting",
+			"gbench wait '@exp' [--for 90]   wait for the human: 0 once nothing waits on them, 7 still waiting",
 		].join("\n"),
 		flags: { for: "text" },
 		answeredBy: "wait",
@@ -205,14 +216,22 @@ const verbTable: VerbEntry[] = [
 			"  '<graph_id>/<run>/<call>:<block>' --up-to [--check] [--out <file>]   the context up to a block, as {headers, body}",
 			"  '<graph_id>/<run>/<call>[:<block>]' --find '<words>'   the blocks holding the words, as --patch takes them",
 			"  lab:<name> [--diff]   a lab: its call, match, spend, files, variants; the files against their variant",
-			"  v:<variant> [--diff] [--read <path,…> [--varies] [--count <regex>]]   a variant, its tries; a mask over its replies",
+			"  v:<variant> [--diff] [--read <path,…> [--varies] [--count <regex>]]   a variant, its samples; a mask over its replies",
+			"  v7 [--diff original|parent|v6]   version 7 of the open experiment, or of the last one, as the page opens it: head, decision, peers, compared, its diff against the version it was compared with (or the one named), its cases",
+			"  v7/<case>   that case's samples; v7 with another flag of v:<variant> reads its newest request",
+			"  baseline   the baseline as the page shows it: why, path, challengers, weakest",
 			"  v:<variant>/t:<n>[/ask:<k>]   a try's reply, usage and timing; an ask",
+			"  tag:<t> [--max <tokens>] [--out <file>]   every sample of each tagged lab's current variant: text and tool calls; --out writes them all to a file, {tag, labs: [{variant, lab, tries: [{round, n, status, cost, error, content}]}]}, not under data as --json has it. An earlier variant is read by v:",
 			"  v:<variant> --brief [--by <peer>]   what changed and why, its replies beside its parent's; a peer reads --by its name",
 			"  v:<variant> --answers [--with v:<other>] [--max <tokens>]   each try's answer whole, identical ones grouped; two variants try by try",
 			"  v:<variant> --blind [--with v:<other>]   for a judge: the replies of one or two versions, as many of each, mixed under neutral ids, beside what good means; nothing names a version",
-			"  --group '<regex>'   with --answers: group tries by the regex's first capture, else its whole match; no match is (none)",
+			"  --group '<regex>'   with --answers: group samples by the regex's first capture, else its whole match; no match is (none)",
 			"    e.g. --group 'years: (\\d+)'  ->  19 ×7  t:1 t:2 …  ·  15 ×3  t:4 …",
-			"  '@exp' | exp:<n> [--by <peer>]   an experiment: mandate, state, spend, rounds, verdicts, the person's words",
+			"  '@exp' | exp:<n> [--by <peer>]   an experiment as the page shows it: counts, baseline, what waits for the human, the comparisons and the versions a line each, mandate, the human's words",
+			"  '@draft' [--md]   the draft experiment, each part's current state, the rubric whole, what is missing; --md, plain markdown to paste in the chat",
+			"    --rounds   every round, and the decisions on them   --rubrics   the rubrics' history, whose and why, its criteria and checks, and what each judged   --all   the checks of each case",
+			"  compare:<n>[/<pair>]   a comparison as the page's pane: verdict, decision, peers, diff, both grades by criterion, checks, how sure, then its pairs, the lost ones first; one pair whole, the human's pick beside the judge's",
+			"  compare:<n> --disagreements   once the human corrected the judges: each pair the judge picked otherwise, both replies whole, both picks and whys, the grades, the facts; then agreement on decided pairs, ties, and where the judge fails (the longer reply, the one shown first, a criterion graded against their pick)",
 		].join("\n"),
 		flags: {
 			"input-example": "switch",
@@ -224,9 +243,13 @@ const verbTable: VerbEntry[] = [
 			max: "text",
 			"up-to": "switch",
 			check: "switch",
+			version: "text",
 			out: "text",
 			find: "text",
 			diff: "switch",
+			rounds: "switch",
+			rubrics: "switch",
+			md: "switch",
 			varies: "switch",
 			count: "text",
 			brief: "switch",
@@ -248,6 +271,7 @@ const verbTable: VerbEntry[] = [
 			against: "text",
 			client: "switch",
 			kind: "text",
+			disagreements: "switch",
 		},
 		answeredBy: "show",
 	},
@@ -259,14 +283,19 @@ const verbTable: VerbEntry[] = [
 			"  v:<variant> --as <name>   a lab from a variant's files",
 			"  --new <name> [--from <graph_id>/<run>/<call>]   a lab written by hand, the call's model and max_tokens",
 			"  --from-request <file|-> --as <name>   a lab from a Messages request body captured elsewhere (e.g. your app's own call); into a lab that exists, its next variant",
+			"  --from-request <folder> | <file> <file> … --tag <t>   many at once: each file a lab named after it or, where that lab exists, its next variant",
+			"  --why '<words>'   with --from-request: the version these requests are, the change itself in at most 60 characters   --from v12|original   what they were written from, else each lab's newest",
 			"  --tag <t>[,<t>]   on any lab line: tag the lab, for resend --tag and rates --tag",
+			"  --case <name>   on any lab line: the case it is, for compare, when each version has labs of its own; else a lab is its own case",
 		].join("\n"),
 		flags: {
 			as: "text",
 			new: "text",
 			from: "text",
 			"from-request": "text",
+			why: "text",
 			tag: "text",
+			case: "text",
 		},
 		answeredBy: "lab",
 	},
@@ -277,18 +306,21 @@ const verbTable: VerbEntry[] = [
 			EXIT.failed,
 			EXIT.refused,
 			EXIT.stillRunning,
-			EXIT.waitingOnPerson,
+			EXIT.waitingOnHuman,
 		],
 		usage: [
-			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its baseline first), wait up to 90 s",
-			"  --n <1-20>   tries, default 3: try 1, then the rest once its answer began",
+			"gbench resend <lab> | v:<variant>   send the lab's files as a variant (its original context first), wait up to 90 s",
+			"  --n <1-20>   samples, default 3: the first, then the rest once its answer began",
 			"  --why '<words>'   why this variant   --why-file <file|->   the same, read from a file or stdin",
 			"  --set '<file>.json:<path>=<value>'   --patch <file|->   edit the files first",
 			"  --dry   what would be sent, nothing written   --drop-thinking   drop thinking blocks after an edit",
 			"  --without '<block>[,<block>]'   send the lab without those blocks (system[1], messages[0].content[2]), its files untouched",
-			"gbench resend --tag <t> [--n <1-20>] [--why '…']   each tagged lab's current variant as stored, gated and priced once; one round per lab",
+			"gbench resend --tag <t> [--n <1-20>] [--why '…']   a new round on each tagged lab's current variant, as stored: side by side, gated and priced once",
+			"  --missing   bring each lab to --n samples in all instead, nothing sent twice; run it again on exit 3 only. It finishes, it never draws again: for fresh samples, send without it first",
+			"  --version v12|original   each lab's request of that version of the open experiment, not its current one: with --tag, of the tagged labs, a lab without it named and left out; alone, of every lab that has it",
+			"  --dry   on a tag too: what would be sent, what it may cost, or why it would be refused",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
-			"  without an experiment: the baseline's 3 free tries and asks; every other send is a round of an agreed one",
+			"  without an experiment: the original context's 3 free samples and asks; every other send is a round of an agreed one",
 		].join("\n"),
 		flags: {
 			n: "text",
@@ -302,27 +334,48 @@ const verbTable: VerbEntry[] = [
 			without: "text",
 			ask: "text",
 			tag: "text",
+			missing: "switch",
+			version: "text",
 		},
 		answeredBy: "resend",
 	},
 	{
 		verb: "experiment",
-		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
 		usage: [
-			`gbench experiment "<question>" --mandate <file|-> [--agreed '<their words>']   propose an experiment (again, while proposed)`,
-			"  --agreed '<their words>'   the person agreed the mandate",
-			"  --asked '<your question>' --answer '<their words>'   the person's answer: it lifts every due stop, but a proposal under together: that takes a verdict --agreed",
-			"  --answer '<their words>'   what they said unasked, or their answer to a waiting ask: it lifts that ask, nothing else",
+			`gbench experiment "<question>"   a draft experiment, at once; its parts set by the flags below, in any order, each replacing the last`,
+			"  [exp:<n>]   which one, only when a draft and a running one both fit the flag; else the draft, or the running one",
+			"  --baseline <lab|tag:<tag>|v:<variant>> --why '<why>'   what versions are compared with, named; running: v12|v:<variant>",
+			"  --cases <n> [--held <n>] [--source '<where>'] --why '<why>'   how many cases, how many held out",
+			"  --rubric <file|-> --why '<why>'   judged criteria (at most 5) and checks by a script (any number), the judge brief; running: a change you propose",
+			"  --budget <dollars> --why '<why>'   --involve '<mode>' --why '<why>'   how much the person is asked",
+			"  --setup <file|->   every part in one file, re-sent whole; the answer says each part changed, unchanged or replaced",
+			"  --agreed '<their words>'   the person's yes: the draft runs, refused while a part is missing; or their yes to a rubric proposed since",
+			"  after the yes: the baseline drawn, then the self-check (compare baseline baseline); no version before it holds",
+			"  --rubric <file|-> --agreed '<their words>'   running: the rubric changed as the person asked; --rubric keep --agreed is their no",
+			"  --price <model>=<input>/<output>   a model's price in dollars a million tokens, when a send is refused for lack of one; kept for this project",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
-			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary",
+			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary (a draft too)",
 		].join("\n"),
 		flags: {
+			setup: "text",
+			// its name before drafts
 			mandate: "text",
+			price: "text",
+			rubric: "text",
 			agreed: "text",
 			asked: "text",
 			answer: "text",
 			flag: "text",
 			why: "text",
+			baseline: "text",
+			// its name before 2026-12-15
+			against: "text",
+			cases: "text",
+			held: "text",
+			source: "text",
+			budget: "text",
+			involve: "text",
 			continue: "switch",
 			list: "switch",
 			end: "switch",
@@ -330,18 +383,71 @@ const verbTable: VerbEntry[] = [
 		answeredBy: "experiment",
 	},
 	{
-		verb: "verdict",
-		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnPerson],
+		verb: "compare",
+		exits: [EXIT.done, EXIT.refused, EXIT.stillRunning],
 		usage: [
-			"gbench verdict v:<variant> keep|drop|next|ask '<what holds>'   record a verdict on an idea of the open experiment: every case sent with the same why",
-			"  ask '<your question>'   you cannot go on without the person: no send goes until they answer",
-			"  --then '<next move>'   what you would do next",
-			"  --agreed '<their words>'   the person's yes: a keep holds only with it, every verdict under together; with another kind it is their own decision, beside yours",
-			"  --by <peer>   a peer's verdict, its name in the mandate; it sees the others' once filed",
-			"  --why-file <file|->   read '<what holds>' from a file or stdin, out of the shell's quoting",
+			"gbench compare <a> [<b>]   two versions judged blind on the cases both answered, by the rubric; without <b>, against the baseline; <a> <a>, a self-check of the judge",
+			"  a version is typed by its number, v12, by any of its requests, v:<variant>, or original",
+			"  it writes judges' files and says how to start the judges, one fresh subagent a file; the same line again reads their picks and gives the verdict (exit 3: judges are still out)",
+			"  --pairs <1-10>   pairs of samples a case, default 3; 1 is a pilot: one judge, a direction and no verdict, enough for continue or drop; so is any where most cases have one sample",
+			"  --again   the same samples by a rubric that changed since, nothing sent; without a version, the last whole comparison judged under an older rubric whose version has no decision since the rubric in force, a kept baseline among them, never two whose comparison is still with its judges (finish that first); none, the list",
+			"  --fresh   another comparison of the two, on fresh samples, which none of theirs and no keep has read: draw them first; a kept version against the original so is what confirms the keep",
+			'  --replies <file>   each reply as its reader sees it, one line each: {"reply":"v:<variant>/t:<n>","text":"…"}, or "leftOut":"<why>" in place of the text for one no reader sees, its pair left out and said beside the verdict; by one rule for both versions, the file\'s name is the rule\'s; the same samples by another rule are a pilot',
+			"  --sources <folder>   <case>.txt, the facts a judge needs and the requests do not share",
+			"  --out <folder>   where the judges' files go, default the bench's own folder for judges",
+			"  --translations <file|->   of the replies a comparison read, lines as for --replies: shown to the human alone, beside both replies of a pair, when they correct the judges",
+			"  --picks <file|->   the lines of judges that could not write their own",
+			"  --json: calibration (the human's correction of the judges, its field name kept), corrected (how far the judges agree with it on decided pairs, before and after --again; under 2/3, untrusted), numbers.consistency and selfCheck (the newest self-check); human, numbers.selfCheck, ordersAgree and againstItself are the same, deprecated, for 0.1.x readers",
+			"gbench compare <a> <b> --import <file|->   verdicts judged outside the bench, a finished comparison of its own: it never confirms a keep nor carries one alone",
+			'  a line each: {"a":"v:<variant>/t:<n>","b":"v:<variant>/t:<n>","first":"a","pick":"a","why":"1: dates kept; 2: one lost","judge":"sonnet-judge-v5","blind":true}',
+			'  "a" a sample of <a>, "b" of <b>; "pick" a|b|tie; "first" a|b, the one shown first, optional; "grades": {"a":{"<criterion>":7},"b":{…}} optional',
+			"  two lines for one pair in both orders give the judge's consistency and position bias; the same file twice is refused",
 		].join("\n"),
-		// biome-ignore lint/suspicious/noThenProperty: the flag's name, `--then`; a text, never called.
-		flags: { agreed: "text", by: "text", then: "text", "why-file": "text" },
+		flags: {
+			pairs: "text",
+			fresh: "switch",
+			again: "switch",
+			replies: "text",
+			translations: "text",
+			sources: "text",
+			out: "text",
+			picks: "text",
+			import: "text",
+		},
+		answeredBy: "compare",
+	},
+	{
+		verb: "decide",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
+		usage: [
+			"gbench decide v12|v:<variant> continue|keep|drop '<reason>'   decide on a version of the open experiment: every case sent with the same why",
+			"  it rests on someone else's judgment, never yours alone: a comparison, a pilot, a peer, a check or the human; a keep on a full comparison, a check or the human. Without one it is refused, and says what to run. A keep is unconfirmed until fresh samples bear it out; before that no other is kept, but on the human's word",
+			"  --on comparison|peer|check:<name>|human   which of them, when there are several; the strongest otherwise",
+			"  --then '<next move>'   what you would do next",
+			"  --agreed '<their words>'   the human's yes: a keep holds only with it, every decision under together; with another kind it is their own decision, beside yours",
+			"  --by <peer>   a peer's opinion, its name in the mandate; it sees the others' once filed",
+			"  --why-file <file|->   read '<reason>' from a file or stdin, out of the shell's quoting",
+		].join("\n"),
+		flags: DECISION_FLAGS,
+		answeredBy: "decide",
+	},
+	{
+		verb: "human",
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
+		usage: [
+			"gbench human '<question>' [v12]   you cannot go on without the human: ask them in the chat; this marks it on their page and stops every send until they answer. A question on the experiment; with v12, on that version",
+			"  --answer '<their words>'   what they said, word for word, asked or not: it lifts your question; with '<question>' before it, both at once, and it lifts every due stop but a proposal under together: that takes gbench decide --agreed",
+		].join("\n"),
+		flags: { answer: "text" },
+		answeredBy: "human",
+	},
+	{
+		// the old name of `decide`, `next` for continue
+		verb: "verdict",
+		isOldName: true,
+		exits: [EXIT.done, EXIT.refused, EXIT.waitingOnHuman],
+		usage: "gbench verdict is gbench decide now: gbench decide --help",
+		flags: DECISION_FLAGS,
 		answeredBy: "verdict",
 	},
 	{
@@ -391,7 +497,7 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench rates <graph_id> [--by <grader>] [--case <c>] [--version <A>[,<B>]]   counts only, per node: n pass / m graded / k calls reached (in r runs)",
 			"  call grades count per call; run grades per run; --version takes a commit prefix, two at most",
-			"gbench rates --tag <t> [--by <grader>] [--bar <0-1>]   per tagged lab: pass / graded / tries of its current variant; exit 1 when a row is under the bar, not graded or not sent",
+			"gbench rates --tag <t> [--by <grader>] [--bar <0-1>]   per tagged lab: pass / graded / samples of its current variant; exit 1 when a row is under the bar, not graded or not sent",
 		].join("\n"),
 		flags: {
 			by: "text",
@@ -585,11 +691,15 @@ export function parseCommand(
 export function usageText(): string {
 	return [
 		"usage: gbench <verb> …   (gbench <verb> --help for its forms and flags; gbench show --help for addresses)",
-		...verbTable.map(
-			(entry) =>
-				`  ${entry.usage.split("\n")[0]}${entry.sprint ? `   (sprint ${entry.sprint})` : ""}`,
-		),
+		...verbTable
+			.filter((entry) => !entry.isOldName)
+			.map(
+				(entry) =>
+					`  ${entry.usage.split("\n")[0]}${entry.sprint ? `   (sprint ${entry.sprint})` : ""}`,
+			),
 		"  every verb takes --json [--pretty] and --help; --json is compact unless --pretty or a terminal",
+		"  gbench --version   the bench's version",
+		"environment: GBENCH_ANTHROPIC_API_KEY  the key resend sends with, from the shell that runs it, never a file · GBENCH_HOME  the bench's home, default ~/.graph-bench · GBENCH_PORT  the index's port, default 4174 · GBENCH_ASCII=1  the marks (· Δ − –) as ASCII, for a shell that reads a pipe in a codepage",
 		`exit codes: ${exitWords(Object.values(EXIT))}`,
 	].join("\n");
 }

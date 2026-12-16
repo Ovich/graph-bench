@@ -7,9 +7,7 @@ import type {
 	StateViewRun,
 	StateViewStep,
 } from "@graph-bench/contracts";
-
-/** The hover of the folded tier (large-state US2). */
-export const OTHER_TIER_WORDS = "not read by a model call, not an output";
+import { countOf } from "../../lib/amount-words";
 
 /** The run's ranked changes: shown first in the server's order, "other" folded behind one line (D1). */
 export function rankedRowsOf(run: StateViewRun): {
@@ -21,9 +19,6 @@ export function rankedRowsOf(run: StateViewRun): {
 		other: run.ranked.filter((change) => change.tier === "other"),
 	};
 }
-
-const plural = (count: number, noun: string) =>
-	`${count} ${noun}${count === 1 ? "" : "s"}`;
 
 const isMessage = (item: unknown) =>
 	item !== null &&
@@ -40,7 +35,8 @@ const brief = (value: unknown) => {
 export function badgeOf(shape: DiffShape): string {
 	switch (shape.shape) {
 		case "appended":
-			return `+${plural(shape.items.length, shape.items.every(isMessage) ? "message" : "item")}`;
+			if (shape.items.length === 0) return "an empty list";
+			return `+${countOf(shape.items.length, shape.items.every(isMessage) ? "message" : "item")}`;
 		case "keyed":
 			return (["changed", "added", "removed"] as const)
 				.map(
@@ -52,12 +48,19 @@ export function badgeOf(shape: DiffShape): string {
 				.join(" · ");
 		case "text": {
 			const changed = shape.segments.filter((each) => each.how !== "same");
-			return `text · ${plural(changed.length, "passage")} changed`;
+			if (shape.segments.every((each) => each.how === "added"))
+				return `text, ${countOf(
+					changed.reduce((sum, each) => sum + each.text.length, 0),
+					"character",
+				)}`;
+			return `text · ${countOf(changed.length, "passage")} changed`;
 		}
 		case "keys":
-			return plural(shape.keys.length, "key");
+			return countOf(shape.keys.length, "key");
 		case "scalar":
-			return `${brief(shape.old)} → ${brief(shape.new)}`;
+			return shape.old === undefined
+				? `set to ${brief(shape.new)}`
+				: `${brief(shape.old)} → ${brief(shape.new)}`;
 	}
 }
 
@@ -84,10 +87,7 @@ export const shortNamespaceOf = (namespace: string) => {
 	return id ? `${node}:${id.slice(0, 8)}` : node;
 };
 
-/** large-state US2: a step's subgraph namespaces past this start collapsed. */
-export const NAMESPACES_OPEN = 3;
-
-export interface StepRow {
+interface StepRow {
 	step: StateViewStep;
 	/** the subgraphs run under this root step, each its steps, in the order they ran */
 	namespaces: { namespace: string; steps: StateViewStep[] }[];

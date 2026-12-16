@@ -1,0 +1,139 @@
+.insp-head {
+	position: sticky;
+	top: 0;
+	z-index: 4;
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	height: 44px;
+	padding: 0 8px 0 18px;
+	background: var(--card);
+	border-bottom: 1px solid var(--line);
+}
+.insp-title {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	overflow: hidden;
+	white-space: nowrap;
+	font: 600 var(--t4) var(--sans);
+}
+.insp-title > * {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.insp-title > span {
+	flex: 0 0 auto;
+	max-width: 100%;
+}
+.insp-title small {
+	flex: 0 1 auto;
+	font: var(--t2) var(--mono);
+	color: var(--faint);
+}
+.insp-head button {
+	width: 28px;
+	height: 28px;
+	flex: none;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
+	font: var(--t4) / 1 var(--sans);
+	cursor: pointer;
+}
+.insp-head button:hover:enabled {
+	background: var(--hov);
+	color: var(--ink);
+}
+.insp-head button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+/* A page's one line of facts */
+.facts {
+	display: flex;
+	align-items: baseline;
+	gap: 6px 20px;
+	min-width: 0;
+	flex: 1 1 0;
+	/* never cut: what does not fit goes to a second line */
+	flex-wrap: wrap;
+}
+.fact {
+	color: var(--mute);
+	font: var(--t3) var(--sans);
+	white-space: nowrap;
+}
+.fact b {
+	color: var(--ink);
+	font-weight: 600;
+}
+.fact.lead b {
+	font: 600 var(--t5) / 24px var(--sans);
+	letter-spacing: -0.015em;
+}
+.fact.err,
+.fact.err b {
+	color: var(--err);
+}
+.fact.warn,
+.fact.warn b {
+	color: var(--wait);
+}
+.fact button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	text-decoration: underline;
+	text-decoration-color: var(--line2);
+	text-underline-offset: 3px;
+}
+.fact button:hover {
+	color: var(--ink);
+	text-decoration-color: currentColor;
+}
+
+.key {
+	display: flex;
+	flex: none;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 2px 16px;
+	padding: 0 20px 2px;
+	color: var(--faint);
+	font: var(--t2) / 18px var(--sans);
+}
+.key span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+}
+.key i {
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+}
+.key i.edge {
+	box-shadow: inset 0 0 0 1px var(--plain-edge);
+}
+.key i.line {
+	width: 1px;
+	height: 12px;
+	border-radius: 0;
+	background: var(--ink);
+}
+
+@container splitbox (max-width: 1000px) {
+	/* docked under the list, the rows need the height more than the key */
+	.split.open .key:not(.keep) {
+		display: none;
+	}
+}

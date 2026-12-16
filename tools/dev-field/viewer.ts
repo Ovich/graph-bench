@@ -130,7 +130,7 @@ const server = Bun.serve({
 			experimentResponse(context, r.params.id ?? ""),
 		),
 		"/api/activity": get((request) =>
-			activityResponse(records, new URL(request.url)),
+			activityResponse(context, new URL(request.url)),
 		),
 		"/api/live": (request, srv) => {
 			srv.timeout(request, 0);
