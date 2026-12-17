@@ -5,7 +5,7 @@ import { useState } from "react";
 import { type ContextBlock, ContextBlocks } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer, ValueDiff } from "../lib/json-viewer";
-import { type DiffLine, lineDiffOf } from "../lib/line-diff";
+import { type DiffLine, lineDiffOf, lineEndingsOf } from "../lib/line-diff";
 import { jsonInText } from "../lib/read-json";
 import { TextChange } from "../lib/text-change";
 import "./lab-context.css";
@@ -81,7 +81,9 @@ function changeWordsOf(block: ContextBlock): string {
 		diff.filter((line) => line.sign === "+").length,
 		diff.filter((line) => line.sign === "-").length,
 	);
-	return `${partOf(block.address)} · ${countOf(lines, "line")} changed`;
+	const endings = lineEndingsOf(block.parentText, block.text);
+	const words = lines > 0 ? `${countOf(lines, "line")} changed` : "";
+	return `${partOf(block.address)} · ${[words, endings].filter(Boolean).join(", ")}`;
 }
 
 /** Longer ones are counted. */
@@ -92,7 +94,10 @@ const SHORT_LINE = 90;
 function ChangeSummary({
 	context,
 	brief,
-}: { context: LabContext; brief?: boolean }) {
+}: {
+	context: LabContext;
+	brief?: boolean;
+}) {
 	const changed = context.blocks.filter((block) => block.change);
 	const parameters = (context.parameterChanges ?? []).map((each) =>
 		[
@@ -475,8 +480,15 @@ export function TextDiff(props: { block: ContextBlock; whole?: boolean }) {
 			? text.split("\n").map((text): DiffLine => ({ sign: "+", text }))
 			: lineDiffOf(parentText, text);
 	const shown = changedLinesOf(props.whole ? lines : hunksOf(lines));
+	const endings =
+		change === "fill" ? undefined : lineEndingsOf(parentText, text);
 	return (
 		<pre className="tdiff" data-testid="block-diff">
+			{endings && (
+				<span className="fold" data-testid="line-endings">
+					{`  ${endings}\n`}
+				</span>
+			)}
 			{shown.map((line, index) =>
 				"folded" in line ? (
 					// biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines are its order; equal lines repeat.

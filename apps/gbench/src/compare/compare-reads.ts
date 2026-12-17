@@ -21,6 +21,7 @@ import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf, casesUnread, commonCases } from "./compare-pairs";
 import { sentOf } from "./compare-sent";
 import { correctedOf } from "./corrections";
+import { judgeFilesStatus, judgesInLines } from "./judge-status";
 
 const wordsIn = (text: string): number =>
 	text.split(/\s+/).filter(Boolean).length;
@@ -230,6 +231,9 @@ function readComparison(
 				.length,
 			of: setup.files.length,
 		},
+		...(!record.ended && !setup.imported
+			? { judgesIn: judgesInLines(judgeFilesStatus(record, pairs)) }
+			: {}),
 		...(setup.lastPickAt && !record.ended
 			? { lastPickAt: setup.lastPickAt }
 			: {}),

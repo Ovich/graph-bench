@@ -84,8 +84,14 @@ export function ComparisonPane(props: {
 				<>
 					{kind !== "selfCheck" && <WhatChanged {...props} />}
 					<p className="cp-none">
-						<VerdictWord comparison={comparison} /> {progressOf(comparison)}
+						<VerdictWord comparison={comparison} />{" "}
+						{comparison.judgesIn?.[0] ?? progressOf(comparison)}
 					</p>
+					{comparison.judgesIn?.slice(1).map((line) => (
+						<p key={line} className="cp-none failed" data-testid="judge-failed">
+							{line}
+						</p>
+					))}
 					<SentWith {...props} />
 					{/* its samples, read while the judges are at work; what they found comes at the end */}
 					{kind !== "selfCheck" && <Pairs {...props} />}

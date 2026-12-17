@@ -3,7 +3,14 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { devHome, readState, restartedOn, shims, writeState } from "./dev-loop";
+import {
+	devHome,
+	liveInstances,
+	readState,
+	restartedOn,
+	shims,
+	writeState,
+} from "./dev-loop";
 
 test("shims run the gbench entry with all arguments; state round-trips", () => {
 	const s = shims(join("x", "src"), "abc123");
@@ -125,5 +132,49 @@ test("an index of an older build is replaced on its port: it opens an ended proj
 		await fetch(`http://127.0.0.1:${port}/_hub/stop`, { method: "POST" }).catch(
 			() => undefined,
 		);
+	}
+}, 60_000);
+
+test("an instance that was running before the source changed and died after is started again; one already stopped is left", async () => {
+	const home = mkdtempSync(join(tmpdir(), "dev-loop-dead-"));
+	const project = mkdtempSync(join(tmpdir(), "dev-loop-dead-project-"));
+	const main = join(
+		import.meta.dir,
+		"..",
+		"..",
+		"apps",
+		"gbench",
+		"src",
+		"main.ts",
+	);
+	const env: Record<string, string | undefined> = {
+		...process.env,
+		GBENCH_HOME: home,
+		GBENCH_NO_HUB: "1",
+	};
+	delete env.GBENCH_ANTHROPIC_API_KEY;
+	delete env.ANTHROPIC_API_KEY;
+	const gbench = (build: string, ...args: string[]) =>
+		spawnSync("bun", [main, ...args], {
+			cwd: project,
+			env: { ...env, GBENCH_BUILD: build },
+			encoding: "utf8",
+			windowsHide: true,
+		});
+	expect(gbench("old000000000", "experiment", "--list").status).toBe(0);
+	const running = liveInstances(home);
+	expect(running).toHaveLength(1);
+	const { pid } = JSON.parse(readFileSync(running[0] as string, "utf8"));
+	process.kill(pid);
+	await Bun.sleep(500);
+	process.env.GBENCH_HOME = home;
+	try {
+		// read after it died: nothing lives, nothing is started
+		expect(liveInstances(home)).toEqual([]);
+		const [back = ""] = await restartedOn(home, main, "new000000000", running);
+		expect(back).not.toContain("did not come back");
+	} finally {
+		delete process.env.GBENCH_HOME;
+		gbench("new000000000", "--stop");
 	}
 }, 60_000);

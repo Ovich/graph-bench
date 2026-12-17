@@ -66,6 +66,11 @@ import {
 	writeJudgeFile,
 } from "./judge-files";
 import {
+	type JudgeFileStatus,
+	judgeFilesStatus,
+	judgesInLines,
+} from "./judge-status";
+import {
 	answersPathOf,
 	ownAnswered,
 	ownFileAgain,
@@ -1083,7 +1088,6 @@ const ownNames = (setup: ComparisonSetup, files: readonly string[]): string =>
 const ownPaths = (setup: Pick<ComparisonSetup, "own">): string[] =>
 	(setup.own ?? []).flatMap(({ files }) => files);
 
-/** The own judges' files not answered yet. */
 function ownOut(setup: ComparisonSetup): string[] {
 	return (setup.own ?? []).flatMap(({ criterion, files }) => {
 		const held = setup.criteria.find((each) => each.name === criterion);
@@ -1097,6 +1101,7 @@ function judgesAnswer(
 	record: ComparisonRecord,
 	files: readonly string[],
 	exit: typeof EXIT.done | typeof EXIT.stillRunning,
+	status?: readonly JudgeFileStatus[],
 ): VerbAnswer {
 	const isLook = record.setup.kind === "look";
 	const owned = new Set(ownPaths(record.setup));
@@ -1132,6 +1137,7 @@ function judgesAnswer(
 		...comparisonAnswer(context, record),
 		text: [
 			`compare:${record.id}  ${isLook ? "pilot, " : ""}${exit === EXIT.done ? "to judge" : "unjudged"}`,
+			...(status ? judgesInLines(status) : []),
 			...who,
 			...files.map(
 				(path) => `  Read ${path}, whole, and do exactly what it says.`,
@@ -1147,6 +1153,31 @@ function judgesAnswer(
 }
 
 /**
+ * Judges still out, after they were started: how many are in, each failed file with how to run its judge again, and the
+ * line that reads the verdict once all are in. The files are not listed again: their judges were started once.
+ */
+function judgesOut(
+	context: LabContext,
+	record: ComparisonRecord,
+	status: readonly JudgeFileStatus[],
+): VerbAnswer {
+	const failed = status.filter((each) => each.state === "failed");
+	return {
+		...comparisonAnswer(context, record),
+		text: [
+			`compare:${record.id}  judges still out`,
+			...judgesInLines(status),
+			...failed.map(
+				(each) => `  Read ${each.path}, whole, and do exactly what it says.`,
+			),
+			"picks are recorded as each judge's file comes in; the line below reads the verdict once all are in",
+		].join("\n"),
+		next: [readingLineOf(context, record)],
+		exit: EXIT.stillRunning,
+	};
+}
+
+/**
  * The judges' picks read, from beside their files and from `--picks`. Judges still out: exit 3, their files named. All
  * answered and a pick missing or broken: those pairs go once to a fresh judge. Then what has no pick is left out.
  */
@@ -1154,6 +1185,7 @@ function readPicks(
 	context: LabContext,
 	record: ComparisonRecord,
 	given: string,
+	live = false,
 ): VerbAnswer {
 	const { comparisons } = context.records;
 	const { setup, id } = record;
@@ -1171,11 +1203,15 @@ function readPicks(
 		held.map((pair) => picked.get(pair.n) ?? pair),
 	);
 	const open = pairs.filter((pair) => !pair.better);
+	const status = judgeFilesStatus(record, held);
+	// read as it comes in: a file is done when whole, or failed once quiet; one still writing is waited for. Asked by
+	// the agent, once its judges said they are done: a file with any answer is done, what it misses goes to a fresh judge
 	const answered = filesAnswered(record, pairs);
-	const out = [
-		...setup.files.filter((_, at) => !answered[at]),
-		...ownOut(setup),
-	];
+	const out = live
+		? status
+				.filter((each) => each.state === "out" || each.state === "writing")
+				.map((each) => each.path)
+		: [...setup.files.filter((_, at) => !answered[at]), ...ownOut(setup)];
 	if (out.length) {
 		comparisons.pick(
 			id,
@@ -1186,7 +1222,9 @@ function readPicks(
 		);
 		const now = comparisons.get(id) as ComparisonRecord;
 		writeMissing(context, now, pairs);
-		return judgesAnswer(context, now, out, EXIT.stillRunning);
+		return live
+			? judgesOut(context, now, status)
+			: judgesAnswer(context, now, out, EXIT.stillRunning, status);
 	}
 	if (open.length && !setup.askedAgain) {
 		const groups = groupsOf(open);
@@ -1378,4 +1416,33 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 		EXIT.done,
 		{ checks: scripted.ran.map((ran) => checkStepOf(scripted.pairs, ran)) },
 	);
+}
+
+/**
+ * The instance's watch on the judges (one tick): for each open comparison of the running experiment whose judge files
+ * changed state, their picks are recorded at once, and once every file is in the verdict is read, as `compare` reads it.
+ * The agent only starts the judges; `compare` stays the one read of the verdict. Returns the comparisons it read.
+ */
+export function readJudgesNow(
+	context: LabContext,
+	seen: Map<number, string>,
+): number[] {
+	const experiment = context.records.experiments.current();
+	if (!experiment) return [];
+	const read: number[] = [];
+	for (const record of context.records.comparisons.of(experiment.id)) {
+		if (record.ended || record.setup.imported) continue;
+		const status = judgeFilesStatus(
+			record,
+			context.records.comparisons.pairsOf(record.id),
+		);
+		const key = status.map((each) => each.state).join(",");
+		if (seen.get(record.id) === key) continue;
+		seen.set(record.id, key);
+		// only a file that came in is news: one still writing is read at its end
+		if (!status.some((each) => each.state === "in")) continue;
+		readPicks(context, record, "", true);
+		read.push(record.id);
+	}
+	return read;
 }

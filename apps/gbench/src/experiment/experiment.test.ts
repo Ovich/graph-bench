@@ -385,7 +385,7 @@ test("a proposal agreed at once says its state once, agreed; one not agreed says
 		request("experiment", [QUESTION], { agreed: "yes, go" }, both.mandate),
 	);
 	expect(agreedAtOnce.text).toContain("exp:1 (draft) created");
-	expect(agreedAtOnce.text).toContain("exp:1 agreed, running");
+	expect(agreedAtOnce.text).toContain("running, agreed");
 	expect(agreedAtOnce.text).not.toContain("not agreed");
 	expect(agreedAtOnce.text).not.toContain("once they agree");
 	expect(agreedAtOnce.text.match(/^exp:1 {2}/gm)).toHaveLength(1);

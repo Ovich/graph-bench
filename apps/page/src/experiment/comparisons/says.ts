@@ -2,7 +2,7 @@
 // Each stands once, wherever its word does.
 export const SAYS = {
 	baseline:
-		"Every new version is compared with it; it changes when you keep one.",
+		"The prompt every new version is compared with: the original until you keep one.",
 	better:
 		"The judges were not told which version wrote what, and preferred this one more often than chance explains.",
 	worse:

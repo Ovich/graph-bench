@@ -19,6 +19,12 @@ const timeOf = (iso: string) => localTimeOf(iso);
 /** `--asked '…' --answer '…'`: the act records a question with the human's answer, so it is not an open one. */
 const ANSWERED = /--asked\s+(['"])(.+?)\1\s+--answer\s+(['"])(.+?)\3/;
 
+/** The words without the experiment's address they start with, when it already stands before them. */
+const withoutLead = (words: string, lead: string | undefined) =>
+	lead && words.startsWith(`${lead} `)
+		? words.slice(lead.length).trimStart()
+		: words;
+
 /** What a row says, in one line: an answered question with its answer. */
 function wordsOf(row: ActivityRow): string {
 	const answered = row.command && ANSWERED.exec(row.command);
@@ -230,7 +236,7 @@ export function ActivityPanel(props: {
 					>
 						{experimentOf(newest.row) && <b>{experimentOf(newest.row)}</b>}{" "}
 						{timesOf(newest, props.rows)}
-						{wordsOf(newest.row)}
+						{withoutLead(wordsOf(newest.row), experimentOf(newest.row))}
 					</button>
 				) : (
 					<span className="lastcmd" data-testid="activity-last">

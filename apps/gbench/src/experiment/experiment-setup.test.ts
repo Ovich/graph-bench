@@ -232,7 +232,7 @@ test("the ok on start is the yes: the draft runs, then the baseline drawn, then 
 	expect(all.next).toEqual([OK_LINE]);
 	const yes = await bench.verb([], { ok: "yes, go" });
 	expect(yes.exit).toBe(EXIT.done);
-	expect(yes.text).toContain('exp:1 agreed, running: "yes, go"');
+	expect(yes.text).toContain("running, agreed: “yes, go”");
 	expect(yes.text).toContain(
 		"the baseline drawn, the cases' current requests (tag:dev), 3 samples a case",
 	);

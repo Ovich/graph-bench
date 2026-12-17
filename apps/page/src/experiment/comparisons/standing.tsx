@@ -48,39 +48,45 @@ export function Standing(props: {
 			!decision.waits &&
 			decision.version === reference.version,
 	);
+	// the original as baseline, nothing kept nor waiting: the box would hold its own name only
+	const saysNothing =
+		reference.version === ORIGINAL && !unjudged.count && !reference.at;
+	if (saysNothing && !waiting && !held.rubricProposed) return null;
 	return (
 		<div className="cp-strip">
-			<section data-testid="baseline">
-				<h3>
-					<Explained says={SAYS.baseline}>baseline</Explained>
-				</h3>
-				<VersionNumber held={held} of={reference.version} named />
-				<p>
-					{reference.version === ORIGINAL ? (
-						<span>where it started</span>
-					) : (
-						kept && <Confirmed held={held} decision={kept} />
+			{!saysNothing && (
+				<section data-testid="baseline">
+					<h3>
+						<Explained says={SAYS.baseline}>baseline</Explained>
+					</h3>
+					{reference.version !== ORIGINAL && (
+						<VersionNumber held={held} of={reference.version} named />
 					)}
-					{unjudged.count > 0 && (
-						<span data-testid="no-other-judge">
-							<b>
-								{unjudged.count} of {countOf(unjudged.of, "version")}
-							</b>
-							:{" "}
-							<Explained says={SAYS.noJudge}>
-								{recordedWords(NO_OTHER_JUDGE)}
-							</Explained>
-						</span>
-					)}
-					{reference.at && (
-						<span className="quiet">
-							{reference.by === "keep" ? keptBy(kept) : "named by agent"}
-							{kept && isKeptUncertain(held, kept) && ", inconclusive"}{" "}
-							<Moment at={reference.at} what="since" />
-						</span>
-					)}
-				</p>
-			</section>
+					<p>
+						{reference.version !== ORIGINAL && kept && (
+							<Confirmed held={held} decision={kept} />
+						)}
+						{unjudged.count > 0 && (
+							<span data-testid="no-other-judge">
+								<b>
+									{unjudged.count} of {countOf(unjudged.of, "version")}
+								</b>
+								:{" "}
+								<Explained says={SAYS.noJudge}>
+									{recordedWords(NO_OTHER_JUDGE)}
+								</Explained>
+							</span>
+						)}
+						{reference.at && (
+							<span className="quiet">
+								{reference.by === "keep" ? keptBy(kept) : "named by agent"}
+								{kept && isKeptUncertain(held, kept) && ", inconclusive"}{" "}
+								<Moment at={reference.at} what="since" />
+							</span>
+						)}
+					</p>
+				</section>
+			)}
 			{waiting && (
 				<Waiting {...props} waiting={waiting} others={others.length} />
 			)}

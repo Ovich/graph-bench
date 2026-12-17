@@ -150,7 +150,8 @@ export function VersionsList(props: {
 								</>
 							)}
 							<span className="c-cost">
-								{dollarsOf(version ? version.cost : row.cost)}
+								{((version ? version.cost : row.cost) ?? 0) > 0 &&
+									dollarsOf(version ? version.cost : row.cost)}
 							</span>
 							{version && version.key === held?.reference.version ? (
 								<span className="c-did keep">

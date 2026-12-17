@@ -763,14 +763,6 @@ function OpenedExperiment(
 												</nav>
 											</>
 										)}
-										{held &&
-											tab === "versions" &&
-											held.comparisons.length === 0 &&
-											versions.length > 0 && (
-												<p className="cp-none" data-testid="nothing-compared">
-													nothing compared yet
-												</p>
-											)}
 										{compared && "problem" in compared && (
 											<p className="cp-none">
 												its comparisons could not be read ({compared.problem});

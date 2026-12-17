@@ -1,0 +1,116 @@
+// Each judge file's state, read from what stands beside it: not started, still writing, in, or failed. A file is in
+// when every pair (or reply) it holds has a valid answer; one that stopped growing with answers missing or lines that
+// do not read is failed, never a silent gap. The instance records picks as files come in (judge-watch.ts).
+
+import { existsSync, readFileSync, statSync } from "node:fs";
+import type { ComparisonRecord, PairRecord } from "../records";
+import { pairsPicked, picksPathOf } from "./judge-files";
+import { answersPathOf, ownGradesRead } from "./own-judges";
+
+/** A file that has not grown for this long, answers missing, is taken as failed. */
+export const QUIET_MS = 90_000;
+
+export type JudgeFileState = "out" | "writing" | "in" | "failed";
+
+export interface JudgeFileStatus {
+	/** The judge's file, `judge-3.txt` or `own-no-bs-2.txt`. */
+	path: string;
+	kind: "picking" | "own";
+	state: JudgeFileState;
+	/** For a failed one: what is missing or does not read. */
+	why?: string;
+}
+
+const linesOf = (path: string) =>
+	readFileSync(path, "utf8")
+		.split("\n")
+		.filter((line) => line.trim() !== "");
+
+const unreadable = (lines: readonly string[]) =>
+	lines.filter((line) => {
+		try {
+			JSON.parse(line);
+			return false;
+		} catch {
+			return true;
+		}
+	}).length;
+
+function stateOf(
+	answers: string,
+	got: number,
+	of: number,
+	now: number,
+	bad: number,
+): Pick<JudgeFileStatus, "state" | "why"> {
+	if (!existsSync(answers)) return { state: "out" };
+	if (got >= of && bad === 0) return { state: "in" };
+	if (now - statSync(answers).mtimeMs < QUIET_MS) return { state: "writing" };
+	const said = [
+		got < of ? `${got} of ${of} answered` : "",
+		bad ? `${bad} ${bad === 1 ? "line does" : "lines do"} not read` : "",
+	].filter(Boolean);
+	return { state: "failed", why: said.join(", ") };
+}
+
+/** The state of every judge file of a comparison: picking judges first, then each criterion's own judges. */
+export function judgeFilesStatus(
+	record: ComparisonRecord,
+	pairs: readonly PairRecord[],
+	now = Date.now(),
+): JudgeFileStatus[] {
+	const { setup } = record;
+	const picking = setup.files.map((path, at): JudgeFileStatus => {
+		const own = pairs.filter((pair) => pair.file === at + 1);
+		const answers = picksPathOf(path);
+		const lines = existsSync(answers) ? linesOf(answers) : [];
+		const read = pairsPicked(lines.join("\n"), own, setup.criteria).filter(
+			(pair) => pair.better !== undefined,
+		).length;
+		return {
+			path,
+			kind: "picking",
+			...stateOf(answers, read, own.length, now, unreadable(lines)),
+		};
+	});
+	const owned = (setup.own ?? []).flatMap(({ criterion, files }) => {
+		const held = setup.criteria.find((each) => each.name === criterion);
+		if (!held) return [];
+		return files.map((path): JudgeFileStatus => {
+			const answers = answersPathOf(path);
+			const lines = existsSync(answers) ? linesOf(answers) : [];
+			const asked = new Set(
+				readFileSync(path, "utf8").match(/\br-[0-9a-f]{8}\b/g) ?? [],
+			).size;
+			const got = ownGradesRead(held, [path]).size;
+			return {
+				path,
+				kind: "own",
+				...stateOf(answers, got, asked, now, unreadable(lines)),
+			};
+		});
+	});
+	return [...picking, ...owned];
+}
+
+/** `14 of 25 judges in: 9 picking, 16 own`, and each failed file on its own line. */
+export function judgesInLines(status: readonly JudgeFileStatus[]): string[] {
+	if (!status.length) return [];
+	const isIn = status.filter((each) => each.state === "in").length;
+	const picking = status.filter((each) => each.kind === "picking").length;
+	const own = status.length - picking;
+	const parts = own ? `: ${picking} picking, ${own} own` : "";
+	return [
+		`${isIn} of ${status.length} judges in${parts}`,
+		...status
+			.filter((each) => each.state === "failed")
+			.map(
+				(each) =>
+					`judge file ${each.path} failed: ${each.why}; run its judge again on the same file`,
+			),
+	];
+}
+
+/** Every file in: the verdict can be read. */
+export const allIn = (status: readonly JudgeFileStatus[]) =>
+	status.every((each) => each.state === "in");

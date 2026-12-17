@@ -202,6 +202,8 @@ export function judgedByOf(held: Held, version: ExperimentVersion): string {
 	if (basis?.on === "recorded") return basis.judged;
 	// marked by another before decisions had to say what they rest on, and nobody decided on it
 	if (version.judged?.on === "recorded") return version.judged.judged;
+	// the baseline is what others are measured against: nothing to judge on its own row
+	if (version.key === ORIGINAL) return "";
 	// one that ended is judged by nobody any more
 	if (!isBeforeTheRule(held) && !held.isEnded) return "unjudged";
 	return version.key === ORIGINAL ? "" : NO_OTHER_JUDGE;

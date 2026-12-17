@@ -1,6 +1,6 @@
 // The folder's instance (grounding §3, #D19, #D26): started detached, joined when it runs, stopped by `--stop`.
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
-import { isCompiled, selfCommand } from "../lib/self-command";
+
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { parse } from "node:path";
@@ -18,6 +18,7 @@ import { waitUntil } from "../lib/bounded-wait";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { processIsAlive } from "../lib/process-alive";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
+import { isCompiled, selfCommand } from "../lib/self-command";
 import { Project } from "../project";
 import { Records, RecordsTooNew } from "../records";
 import { Runs } from "../runs";
@@ -53,6 +54,7 @@ import {
 	writeInstanceRecord,
 } from "./instance-record";
 import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
+import { startJudgeWatch } from "./judge-watch";
 import { Lifetime } from "./lifetime";
 import { servePage } from "./page-server";
 import { removeRecordedFiles } from "./recorded-files";
@@ -90,7 +92,6 @@ export async function pingOf(
 export function pageUrlOf(record: Pick<InstanceRecord, "port">): string {
 	return `http://localhost:${record.port}/`;
 }
-
 
 function spawnDetached(canonical: string): number {
 	return spawnSelf([SERVE_VERB, canonical]);
@@ -517,6 +518,7 @@ export function serveInstance(canonical: string): void {
 		captureIntake.stop();
 		lifetime.stop();
 		watch.stop();
+		judges.stop();
 		server.stop(true);
 		process.exit(0);
 	};
@@ -530,6 +532,7 @@ export function serveInstance(canonical: string): void {
 		},
 	});
 	const watch = startServerWatch(verbContext, lifetime, { attach: !app });
+	const judges = startJudgeWatch(verbContext);
 	const server = servePage({
 		lifetime,
 		folder: canonical,

@@ -151,7 +151,7 @@ export function agreed(
 			context,
 			experiment.id,
 			[
-				`${experimentAddress(experiment.id)} agreed, running: "${words}"`,
+				`running, agreed: “${words}”`,
 				...headLines(context, now),
 				...startLines(now),
 			].join("\n"),

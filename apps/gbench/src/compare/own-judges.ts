@@ -15,8 +15,8 @@ import type { OwnFiles, OwnGrade, PairRecord } from "../records";
 import { LETTERS_MOST, PAIRS_MOST } from "./compare-pairs";
 import { anchorLines } from "./judge-files";
 
-/** Replies a file holds at most: as many as a picking judge's file reads. */
-const REPLIES_MOST = PAIRS_MOST * 2;
+/** Replies a file holds at most: each is graded alone, so twice a picking judge's sides; the letters bound it too. */
+const REPLIES_MOST = PAIRS_MOST * 4;
 /** Flags read of one reply at most, each cut to this length. */
 const FLAGS_MOST = 20;
 const FLAG_LETTERS_MOST = 300;
@@ -58,27 +58,37 @@ function repliesOf(
 	return [...replies.values()];
 }
 
-/** Replies split into files by count and length, a case's replies together where they fit. */
+/**
+ * Replies split into files by count and length, a case's replies together where they fit. A case's facts are written
+ * once per file, so they count once per file, not once per reply.
+ */
 function sharesOf(
 	replies: readonly OwnReply[],
-	lettersOf: (reply: OwnReply) => number,
+	lettersOf: Letters,
 ): OwnReply[][] {
 	const byCase = [...Map.groupBy(replies, (reply) => reply.case).values()];
 	const shares: OwnReply[][] = [];
 	let share: OwnReply[] = [];
+	let cases = new Set<string>();
 	let letters = 0;
 	for (const reply of byCase.flat()) {
-		const more = lettersOf(reply);
+		const more =
+			lettersOf.reply(reply) +
+			(cases.has(reply.case) ? 0 : lettersOf.facts(reply.case));
 		if (
 			share.length &&
 			(share.length >= REPLIES_MOST || letters + more > LETTERS_MOST)
 		) {
 			shares.push(share);
 			share = [];
+			cases = new Set();
 			letters = 0;
 		}
+		letters +=
+			lettersOf.reply(reply) +
+			(cases.has(reply.case) ? 0 : lettersOf.facts(reply.case));
+		cases.add(reply.case);
 		share.push(reply);
-		letters += more;
 	}
 	if (share.length) shares.push(share);
 	return shares;
@@ -159,11 +169,15 @@ export function ownFilesOf(
 	);
 }
 
-/** A reply's length with its case's: what one judge reads of it. */
-const lettersOf =
-	(facts: Record<string, CaseFacts>) =>
-	(reply: OwnReply): number =>
-		reply.text.length + JSON.stringify(facts[reply.case] ?? {}).length;
+type Letters = {
+	reply: (reply: OwnReply) => number;
+	facts: (of: string) => number;
+};
+/** What one judge reads: each reply, and each case's facts once. */
+const lettersOf = (facts: Record<string, CaseFacts>): Letters => ({
+	reply: (reply) => reply.text.length,
+	facts: (of) => JSON.stringify(facts[of] ?? {}).length,
+});
 
 /** An own judge's file, written again: the same words have the same ids, so its answers still fit. */
 export function ownFileAgain(

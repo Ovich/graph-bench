@@ -637,6 +637,8 @@ export interface Disagreements {
 
 /** One comparison, finished or not. Its address is `compare:<n>`, a pair's `compare:<n>/<pair>`. */
 export interface Comparison {
+	/** While its judges are out: `14 of 25 judges in: 9 picking, 16 own`, then each failed file. */
+	judgesIn?: string[];
 	n: number;
 	at: string;
 	a: VersionKey;
