@@ -22,7 +22,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail, namesOf } from "./compare-reads";
-import { comparisonAnswer, readingLineOf } from "./compare-words";
+import { comparisonAnswer, unfinishedNextOf } from "./compare-words";
 import { baselineLines, overviewLines, rubricLines } from "./overview-lines";
 import { paneOf } from "./pane-lines";
 import { againstOf, versionLines } from "./version-lines";
@@ -74,7 +74,7 @@ export function shownComparison(
 	return {
 		...whole,
 		...(pane ? { text: pane.text } : lines ? { text: lines.join("\n") } : {}),
-		next: record.ended ? whole.next : [readingLineOf(context, record)],
+		next: record.ended ? whole.next : unfinishedNextOf(context, record),
 		data: detail,
 	};
 }

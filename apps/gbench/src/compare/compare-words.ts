@@ -170,7 +170,7 @@ export function comparisonAnswer(
 			].join("\n"),
 			record.ended
 				? nextOf(context, record, said)
-				: [readingLineOf(context, record)],
+				: unfinishedNextOf(context, record),
 			EXIT.done,
 			{ ...said, names: { a: a.name, b: b.name } },
 		),
@@ -264,6 +264,23 @@ function keepLines(
 	return [
 		...(short ? [`it confirms nothing of the keep: ${short}`] : []),
 		...(version ? Experiment.afterKeep(context, experiment, version).text : []),
+	];
+}
+
+/**
+ * What follows an unfinished comparison: the line that reads it; its experiment ended (stopped, v1-F26), the reopen
+ * first, as compare refuses with no open experiment (v2-F16).
+ */
+export function unfinishedNextOf(
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): string[] {
+	const isEnded = context.records.experiments.get(record.experiment)?.ended;
+	return [
+		...(isEnded
+			? [gbenchLine("experiment", `exp:${record.experiment}`, "--reopen")]
+			: []),
+		readingLineOf(context, record),
 	];
 }
 

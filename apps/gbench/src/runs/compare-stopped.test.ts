@@ -2,6 +2,7 @@
 // ended, or every judge file gone from disk. The page's read and `show @exp` say it alike.
 import { afterEach, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
+import { EXIT } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { Experiment } from "../experiment";
 import { comparedBench, filesOf } from "./compare-bench";
@@ -39,6 +40,19 @@ test("an ended experiment's unfinished comparison: stopped, 0 of its judges answ
 	);
 	expect(shown).not.toMatch(/compare:1 .*judging/);
 	expect(Experiment.detail(bench.context as never, "exp:1")).toBeDefined();
+	// v2-F16: its next: lines run as printed, the reopen first, then the compare that reads it
+	const pane = await bench.show("compare:1");
+	expect(pane.next).toEqual([
+		"gbench experiment exp:1 --reopen",
+		"gbench compare v1 original",
+	]);
+	const reopened = await bench.experimentVerb({ reopen: true }, undefined, [
+		"exp:1",
+	]);
+	expect(reopened.exit).not.toBe(EXIT.refused);
+	const reading = await bench.compare(["v1", "original"]);
+	expect(reading.exit).not.toBe(EXIT.refused);
+	expect(reading.text).toContain("compare:1");
 });
 
 test("every judge file gone: stopped, though the experiment is open", async () => {
