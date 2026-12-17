@@ -37,6 +37,7 @@ export const VERB_NAMES: readonly VerbName[] = [
 	"resend",
 	"experiment",
 	"compare",
+	"confirm",
 	"decide",
 	"human",
 	"verdict",
