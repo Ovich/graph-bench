@@ -76,7 +76,7 @@ const rubricOf = (dates: string) => ({
 	checks: CRITERIA.map((name, index) => ({
 		name,
 		passesWhen: index ? `${name}?` : dates,
-		by: "judge",
+		grader: "pairwise",
 	})),
 });
 const experimentOf = (question: string, opened: number) => ({

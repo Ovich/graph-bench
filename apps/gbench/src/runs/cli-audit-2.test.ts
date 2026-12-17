@@ -106,7 +106,7 @@ test("one layout: compare's finished answer is show compare:N, the block for the
 	const { bench, send } = await comparedBench(6, {
 		good: [
 			...RUBRIC,
-			{ name: "short", passes_when: "under 9 words", by: "script" },
+			{ name: "short", passes_when: "under 9 words", grader: "script" },
 		],
 	});
 	benches.push(bench);
@@ -117,8 +117,13 @@ test("one layout: compare's finished answer is show compare:N, the block for the
 	const [pane, block] = verb.text.split("\nfor the human, as it stands:");
 	expect(pane).toBe(shown.text);
 	expect(block).toContain("v1 vs original (baseline)");
-	expect(shown.text).toMatch(/\n {2}clear +8\.0 +6\.0 +\+2\.0 +99 % CI /);
-	expect(shown.text).toContain("how sure: win rate");
+	// each criterion its evidence, a row: win rate on cases and its CI (criterion-verdicts#D3)
+	expect(shown.text).toMatch(
+		/\n {2}clear +100 % \(95 % CI \d+–100\) {2}6 W · 0 T · 0 L on 6 cases · pairwise\n/,
+	);
+	expect(shown.text).toContain(
+		"how sure: per criterion, win rate on cases with its 95 % CI",
+	);
 	expect(shown.text).not.toContain("position bias 50 %");
 	expect(shown.text).toMatch(
 		/\n {2}short \(check\) +not graded +not graded +under 9 words/,

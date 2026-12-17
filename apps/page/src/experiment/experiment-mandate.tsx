@@ -78,7 +78,8 @@ export function ExperimentMandate(props: { experiment: ExperimentDetail }) {
 						<div key={check.name} data-component="experiment-rubric">
 							<b>{check.name}</b> {check.passesWhen}{" "}
 							<span className="f">
-								· {check.by === "script" ? "check" : "judge"}
+								·{" "}
+								{check.grader === "script" ? "check" : `${check.grader} grader`}
 							</span>
 						</div>
 					)) ?? rubric?.good}

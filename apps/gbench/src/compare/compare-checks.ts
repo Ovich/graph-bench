@@ -10,7 +10,7 @@ export const scriptsOf = (
 ): (MandateCheck & { script: string })[] =>
 	(checks ?? []).filter(
 		(check): check is MandateCheck & { script: string } =>
-			check.by === "script" && check.script !== undefined,
+			check.grader === "script" && check.script !== undefined,
 	);
 
 /** A case's sources as one text: its `--sources` file, then what both sides were sent. */
@@ -74,7 +74,9 @@ export function checkedPairs<Pair extends Drawn>(
 			hash: scriptHash(recordsFolder, check.script),
 			reads,
 			...(check.guardrail ? { guardrail: true as const } : {}),
-			...(check.threshold ? { threshold: { share: check.threshold.share } } : {}),
+			...(check.threshold
+				? { threshold: { share: check.threshold.share } }
+				: {}),
 		})),
 		failed,
 	};

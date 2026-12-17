@@ -9,7 +9,7 @@ import { otherOf } from "./compare-pairs";
 
 /** What every judge of a comparison is given beside its pairs. */
 export interface JudgeBrief {
-	criteria: Pick<Criterion, "name" | "asks" | "scale" | "own">[];
+	criteria: Pick<Criterion, "name" | "asks" | "scale" | "grader">[];
 	/** The project's own instructions. */
 	instructions?: string;
 	facts: Record<string, CaseFacts>;
@@ -31,7 +31,8 @@ const indented = (text: string, by: string): string =>
 /** The criteria the judge that picks grades: those with a judge of their own are not its. */
 export const pickersCriteria = (
 	criteria: JudgeBrief["criteria"],
-): JudgeBrief["criteria"] => criteria.filter((each) => !each.own);
+): JudgeBrief["criteria"] =>
+	criteria.filter((each) => each.grader === "pairwise");
 
 /** A criterion's anchors, said under it: `    1  <what a 1 is>`. */
 export const anchorLines = (scale: readonly string[], by: string): string[] =>

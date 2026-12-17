@@ -196,7 +196,7 @@ test("a pick of before reads from the grades, criterion by criterion; a single g
 		criteria: [
 			{ name: "clarity" },
 			{ name: "voice" },
-			{ name: "tone", own: true },
+			{ name: "tone", grader: "single" },
 		],
 	});
 	expect(

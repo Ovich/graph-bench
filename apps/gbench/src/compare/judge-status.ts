@@ -13,7 +13,7 @@ export const QUIET_MS = 90_000;
 export type JudgeFileState = "out" | "writing" | "in" | "failed";
 
 export interface JudgeFileStatus {
-	/** The judge's file, `judge-3.txt` or `own-no-bs-2.txt`. */
+	/** The judge's file, `judge-3.txt` or `single-no-bs-2.txt`. */
 	path: string;
 	kind: "picking" | "own";
 	state: JudgeFileState;

@@ -14,14 +14,13 @@ import {
 } from "@graph-bench/contracts";
 import { Experiment, experimentVerb } from "../experiment";
 import { decideJudged } from "../experiment/judged.test-support";
-import { Lab } from "../lab";
 import { Records } from "../records";
 import { gradeVerb } from "./grade-verb";
 
 const RUBRIC = [
 	{ name: "dates", passes_when: "every date kept" },
 	{ name: "amounts", passes_when: "every amount kept" },
-	{ name: "length", passes_when: "under 120 words", by: "script" },
+	{ name: "length", passes_when: "under 120 words", grader: "script" },
 ];
 
 interface Options {
@@ -185,7 +184,7 @@ test("a refused keep stops blocking sends once the human overruled it, and reads
 		const shown = b.show();
 		expect(shown).not.toContain("waiting for the human");
 		expect(shown).toContain(
-			"v:a-2  keep: good  (compare:1 against the original, improved)  by the agent  proposed",
+			"v:a-2  keep: good  (compare:1 against the original, better on its targets)  by the agent  proposed",
 		);
 		expect(b.records.verdicts.of(1).map((each) => each.kind)).toEqual([
 			"keep",
@@ -531,7 +530,7 @@ test("the rubric: criteria a judge grades and a script's checks, 2 to 5 of each,
 		good: [
 			{ name: "answers them", asks: "Does it meet what they said?" },
 			...["a", "b", "c", "d"].map(check),
-			{ name: "length", passes_when: "under 120 words", by: "script" },
+			{ name: "length", passes_when: "under 120 words", grader: "script" },
 		],
 	});
 	expect((await own.open()).text).toContain(

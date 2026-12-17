@@ -379,7 +379,9 @@ test("an experiment of before: its mandate's rubric becomes rubric 1 of the seri
 	const path = join(first.project.recordsFolder, "records.sqlite");
 	first.close();
 	const database = new Database(path);
-	const checks = [{ name: "facts", passesWhen: "all there", by: "judge" }];
+	const checks = [
+		{ name: "facts", passesWhen: "all there", grader: "pairwise" as const },
+	];
 	database.run(
 		"UPDATE experiments SET rubrics = NULL, state = 'agreed', agreed_at = 'then', agreed_words = 'yes', mandate = ? WHERE id = ?",
 		[

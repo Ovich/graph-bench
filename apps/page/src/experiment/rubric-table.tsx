@@ -77,7 +77,7 @@ function CriterionRow({
 	criterion: Criterion;
 	trust?: Trust;
 }) {
-	const { name, asks, guardrail, own, scale, threshold } = criterion;
+	const { name, asks, guardrail, grader, scale, threshold } = criterion;
 	const bar = thresholdWords(threshold);
 	return (
 		<tr data-component="rubric-criterion">
@@ -86,7 +86,7 @@ function CriterionRow({
 				<span className="rt-q">{asks}</span>
 				<span className="rt-meta">
 					<GraderTag
-						grader={own ? "single" : "pairwise"}
+						grader={grader}
 						scale={scale ? "anchored 1–5 scale" : "1–10"}
 					/>
 					{guardrail && <GuardrailChip />}

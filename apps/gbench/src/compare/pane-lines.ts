@@ -136,17 +136,17 @@ function decidedLines(
 	];
 }
 
-/** How a criterion was graded, after its name: ` (dedicated judge, 1-5, guardrail)`; nothing for the picking judge's 1 to 10. */
+/** How a criterion was graded, after its name: ` (single grader, 1-5, guardrail)`; nothing for the pairwise judge's 1 to 10. */
 const criterionMark = ({
-	own,
+	grader,
 	top,
 	guardrail,
 }: Pick<
 	ComparisonNumbers["criteria"][number],
-	"own" | "top" | "guardrail"
+	"grader" | "top" | "guardrail"
 >) => {
 	const marks = [
-		own && "single grader",
+		grader === "single" && "single grader",
 		top && `1-${top}`,
 		guardrail && "guardrail",
 	].filter(Boolean);
@@ -166,7 +166,9 @@ function rubricTable(
 	// every check of the rubric, graded or not yet: a program's pass or fail beside the judges' grades
 	const names = [
 		...new Set([
-			...scripts.filter(({ by }) => by === "script").map(({ name }) => name),
+			...scripts
+				.filter(({ grader }) => grader === "script")
+				.map(({ name }) => name),
 			...checksOf(comparison.a).map(({ name }) => name),
 		]),
 	].filter((name) => !numbers.checks?.some((each) => each.name === name));
@@ -179,7 +181,7 @@ function rubricTable(
 		count ? `${count.count} of ${count.of}` : "not graded";
 	const share = ({ count, of }: Count) => Math.round((100 * count) / of);
 	const rule = (name: string) =>
-		scripts.find((each) => each.name === name && each.by === "script")
+		scripts.find((each) => each.name === name && each.grader === "script")
 			?.passesWhen;
 	const rows = [
 		[`rubric ${comparison.rubric}`, a, b, "Δ", ""],
@@ -213,6 +215,8 @@ function rubricTable(
 			rule(name) ?? "",
 		]),
 	];
+	// a head alone says nothing: no criterion graded, no script, no check
+	if (rows.length === 1) return [];
 	const widths = [0, 1, 2, 3].map((at) =>
 		Math.max(...rows.map((row) => (row[at] ?? "").length)),
 	);

@@ -110,7 +110,11 @@ export function importedComparison(
 	);
 	const setup = {
 		kind: "imported" as const,
-		criteria: criteria.map((name) => ({ name, asks: "" })),
+		criteria: criteria.map((name) => ({
+			name,
+			asks: "",
+			grader: "pairwise" as const,
+		})),
 		// the cases both versions have, of which the file may judge fewer: "on 20 of 21 cases"
 		casesShared: commonCases(a, b).length,
 		failed: { a: 0, b: 0 },

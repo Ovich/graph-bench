@@ -478,7 +478,7 @@ const wholeOf = (
 	return {
 		criteria: criteriaOf(rubric),
 		checks: (rubric.checks ?? [])
-			.filter((each) => each.by === "script")
+			.filter((each) => each.grader === "script")
 			.map((check) => ({
 				name: check.name,
 				passesWhen: check.passesWhen,
@@ -615,8 +615,8 @@ export function setupMarkdown(
 					"| name | question | graded by | guardrail |",
 					"| --- | --- | --- | --- |",
 					...rubric.criteria.map(
-						({ name, asks, guardrail, own, scale }) =>
-							`| ${cell(name)} | ${cell(asks)} | ${own ? "LLM grader, single" : "LLM grader, pairwise"}, ${scale ? `1-${scale.length}` : "1-10"} | ${guardrail ? "guardrail" : ""} |`,
+						({ name, asks, guardrail, grader, scale }) =>
+							`| ${cell(name)} | ${cell(asks)} | LLM grader, ${grader}, ${scale ? `1-${scale.length}` : "1-10"} | ${guardrail ? "guardrail" : ""} |`,
 					),
 					...rubric.criteria.flatMap(({ name, scale, brief }) =>
 						scale || brief
@@ -707,12 +707,12 @@ function partWords(
 			if (!rubric.checks)
 				return `one sentence, nothing to grade: ${rubric.good}`;
 			{
-				const checks = rubric.checks.filter((each) => each.by === "script");
+				const checks = rubric.checks.filter((each) => each.grader === "script");
 				const run = checks.filter((each) => each.script).length;
 				const guardrails = rubric.checks.filter(
 					(each) => each.guardrail,
 				).length;
-				const own = rubric.checks.filter((each) => each.own);
+				const own = rubric.checks.filter((each) => each.grader === "single");
 				return `${criteriaOf(rubric).length} judged of at most 5${own.length ? ` (${plural(own.length, "single grader")}: ${own.map((each) => each.name).join(", ")})` : ""}, ${plural(checks.length, "check")}${run ? ` (${run} run by the bench)` : ""}${
 					guardrails
 						? `, ${plural(guardrails, "guardrail")}: ${rubric.checks

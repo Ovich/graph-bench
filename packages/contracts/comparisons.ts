@@ -21,6 +21,9 @@ export const GRADE_SCALE: readonly (readonly [grade: number, words: string])[] =
 /** Grades of a criterion with anchors: from 1 to 5, one line each, said to its judge and shown to the human. */
 export const ANCHORED_MOST = 5;
 
+/** Who grades a criterion (criterion-verdicts T5): an LLM reading both answers and picking, one grading each answer alone, or a script. */
+export type Grader = "pairwise" | "single" | "script";
+
 /** A judged criterion of a rubric, as a comparison holds it. */
 export interface Criterion {
 	name: string;
@@ -29,9 +32,9 @@ export interface Criterion {
 	guardrail?: true;
 	/** Its anchors, grade 1 first: graded 1 to 5 by them; absent, 1 to 10 by the bench's scale. */
 	scale?: string[];
-	/** Graded by a judge of its own, each reply alone, never by the judge that picks. */
-	own?: true;
-	/** What its dedicated judge is told beside the question. */
+	/** Who grades it: the pairwise judge, or a single grader of its own, each reply alone. */
+	grader: Exclude<Grader, "script">;
+	/** What its single grader is told beside the question. */
 	brief?: string;
 	/** A bar each side is read against, never blocking a keep: a share of its cases graded `min` or more. */
 	threshold?: Threshold;
@@ -48,8 +51,8 @@ export const gradesTaken = ({ scale }: Pick<Criterion, "scale">): string =>
 	scale ? `1-${scale.length}` : "1-10";
 
 /** Who grades it, in a word: `judge`, `dedicated judge`. */
-export const gradedBy = ({ own }: Pick<Criterion, "own">): string =>
-	own ? "dedicated judge" : "judge";
+export const gradedBy = ({ grader }: Pick<Criterion, "grader">): string =>
+	grader === "single" ? "single grader" : "pairwise judge";
 
 /** A mean over the cases and where it lies, at 95 % unless said. */
 export interface Interval {
@@ -75,8 +78,8 @@ export interface CriterionStep extends GradeStep {
 	name: string;
 	/** A guardrail of the rubric: the version must not be clearly worse on it. */
 	guardrail?: true;
-	/** Graded by a judge of its own, each reply alone. */
-	own?: true;
+	/** Who graded it: the pairwise judge, or a single grader, each reply alone. */
+	grader: Exclude<Grader, "script">;
 	/** Its highest grade where it is not 10: 5, by anchors. */
 	top?: number;
 	/** Each side read against the rubric's bar; never a verdict's. */
@@ -111,7 +114,7 @@ export interface CheckStep {
 /** A guardrail in a word: the side clearly worse on it, or that it could not be told. */
 export interface GuardrailWord {
 	name: string;
-	by: "judge" | "script";
+	grader: Grader;
 	state: "no worse" | "worse" | "not checked";
 	worse?: Side;
 }

@@ -2,7 +2,7 @@
 // its own, each reply alone; the picking judge no longer grades it, and as a guardrail its grades can leave no verdict.
 
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import {
 	comparedBench,
@@ -28,7 +28,7 @@ const ANCHORS = {
 const SHORT = {
 	name: "short",
 	passes_when: "at most 9 words",
-	by: "script",
+	grader: "script",
 	script: "words -9",
 };
 const NO_BS = {
@@ -40,12 +40,13 @@ const NO_BS = {
 	brief: "Flag every claim the sources do not back, filler and buzzwords.",
 };
 
-/** The dedicated judges' files an answer names. */
+/** The single graders' files an answer names: `single-<criterion>-<n>.txt`, `own-…` in a comparison of before. */
 const ownFilesOf = (answer: VerbAnswer): string[] =>
 	answer.text
 		.split("\n")
 		.flatMap(
-			(line) => /Read (.*own-[\w-]+-\d+\.txt), whole/.exec(line)?.[1] ?? [],
+			(line) =>
+				/Read (.*(?:single|own)-[\w-]+-\d+\.txt), whole/.exec(line)?.[1] ?? [],
 		);
 
 /** An dedicated judge at work: each reply alone, graded by a rule on its words, a flag where it is not the top grade. */
@@ -97,6 +98,8 @@ test("an dedicated judge: its own files, the picking judge never grades it, its 
 	const asked = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	expect(asked.text).toMatch(/1 single grader: no BS, each reply alone/);
 	const [own] = ownFilesOf(asked);
+	// a new comparison names its single graders' files so
+	expect(own).toMatch(/[\\/]single-no-bs-1\.txt$/);
 	const ownText = readFileSync(own ?? "", "utf8");
 	expect(ownText).toContain("criterion: no BS: Is every claim backed");
 	expect(ownText).toContain("Flag every claim the sources do not back");
@@ -123,6 +126,39 @@ test("an dedicated judge: its own files, the picking judge never grades it, its 
 	expect(shown.text).toMatch(/flagged 1 vs 0/);
 	const pair = await bench.show("compare:1/1");
 	expect(pair.text).toContain("flagged (no BS):");
+});
+
+test("a comparison of before, its single grader's files named own-*: still read to the end, no judge broken mid-run", async () => {
+	const { bench } = await made();
+	const asked = await bench.compare(["v:c0x-2"], { pairs: "2" });
+	const { comparisons } = bench.context.records;
+	const record = comparisons.get(1);
+	// as a gbench of before wrote it: the files, and the setup that names them
+	const before = (record?.setup.own ?? []).map(({ criterion, files }) => ({
+		criterion,
+		files: files.map((path) => {
+			const old = path.replace(/single-([\w-]+-\d+\.txt)$/, "own-$1");
+			// its answers' path written in it, the old name too
+			writeFileSync(
+				old,
+				readFileSync(path, "utf8").replaceAll("single-no-bs-", "own-no-bs-"),
+			);
+			rmSync(path);
+			return old;
+		}),
+	}));
+	if (!record) throw new Error("no compare:1");
+	comparisons.pick(1, [], { setup: { ...record.setup, own: before } });
+	judged(asked, holds("shorter"));
+	const waiting = await bench.compare(["v:c0x-2"], { pairs: "2" });
+	const [old] = ownFilesOf(waiting);
+	expect(old).toMatch(/[\\/]own-no-bs-1\.txt$/);
+	dedicatedJudged(waiting, (reply) => (reply.includes("shorter") ? 2 : 5));
+	const read = await bench.compare(["v:c0x-2"], { pairs: "2" });
+	expect(read.exit).toBe(EXIT.done);
+	expect((await bench.show("compare:1")).text).toMatch(
+		/no BS \(single grader, 1-5, guardrail\)\s+2\.0\s+5\.0/,
+	);
 });
 
 /** Every picking judge of an answer gives these grades, reply 1 better. */

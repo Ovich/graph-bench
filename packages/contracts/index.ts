@@ -1246,16 +1246,15 @@ export interface MandateCheck {
 	name: string;
 	/** The file's `asks`, or `passes_when`. */
 	passesWhen: string;
-	by: "judge" | "script";
-	/** Must not get worse: a comparison's winner clearly worse on it is never better. */
+	/** Who grades it: an LLM reading both answers (`pairwise`), each alone (`single`), or the bench's script. */
+	grader: Grader;
+	/** Must not get worse: the version clearly worse on it breaches it. */
 	guardrail?: true;
 	/** A script gbench runs on every pair it draws, `<name>` of the project's checks folder or a built-in, with its argument. */
 	script?: string;
 	/** A judged criterion's anchors, grade 1 first: graded 1 to 5 by them. */
 	scale?: string[];
-	/** Graded by a judge of its own, each reply alone (`"by": "dedicated judge"`). */
-	own?: true;
-	/** What its dedicated judge is told beside the question. */
+	/** What its single grader is told beside the question. */
 	brief?: string;
 	/** A bar read beside the verdict, never blocking a keep. */
 	threshold?: { min?: number; share: number };
@@ -2044,7 +2043,7 @@ export * from "./amounts";
 export * from "./client-events";
 export * from "./comparisons";
 
-import type { ExperimentSetup } from "./comparisons";
+import type { ExperimentSetup, Grader } from "./comparisons";
 import type { RoundFigures } from "./ideas";
 
 export * from "./ideas";

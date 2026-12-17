@@ -341,7 +341,7 @@ test("a judge's marks filed as returned land on their tries, blind, and the answ
 	await twoVersions(b, [
 		{ name: "facts", passes_when: "kept" },
 		{ name: "tone", passes_when: "plain" },
-		{ name: "length", passes_when: "short", by: "script" },
+		{ name: "length", passes_when: "short", grader: "script" },
 	]);
 	const read = await blind(b);
 	expect(read.text).toContain("facts: kept\ntone: plain\n");

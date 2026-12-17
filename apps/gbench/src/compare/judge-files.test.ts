@@ -13,9 +13,9 @@ const held = {
 	file: 1,
 } as PairRecord;
 const criteria = [
-	{ name: "clear", asks: "" },
-	{ name: "fits", asks: "" },
-	{ name: "tone", asks: "", own: true as const },
+	{ name: "clear", asks: "", grader: "pairwise" as const },
+	{ name: "fits", asks: "", grader: "pairwise" as const },
+	{ name: "tone", asks: "", grader: "single" as const },
 ];
 
 test("a pick per criterion, as shown: A is the reply shown first; every criterion of the judge's or none", () => {

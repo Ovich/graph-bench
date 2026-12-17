@@ -1,6 +1,6 @@
 // A criterion graded by a judge of its own (`"grader": "single"`): each reply read alone, never beside another, against
 // what its case gives; the grade by the criterion's anchors, and the passages that lower it. Its files stand beside the
-// picking judge's, `own-<criterion>-1.txt`, their answers `own-<criterion>-1.jsonl`; the picking judge no longer grades
+// picking judge's, `single-<criterion>-1.txt` (`own-…` in comparisons of before, read as named), their answers beside it as `.jsonl`; the picking judge no longer grades
 // it, so its grade cannot lean on the pick.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -30,7 +30,7 @@ interface OwnReply {
 
 /** The criteria a judge of their own grades. */
 export const ownCriteria = (criteria: readonly Criterion[]): Criterion[] =>
-	criteria.filter((each) => each.own);
+	criteria.filter((each) => each.grader === "single");
 
 /** In a file's name: `no BS` → `no-bs`. */
 const slugOf = (name: string): string =>
@@ -164,7 +164,8 @@ export function ownFilesOf(
 		(criterion): OwnFiles => ({
 			criterion: criterion.name,
 			files: sharesOf(repliesOf(criterion.name, pairs), lettersOf(facts)).map(
-				(_, at) => join(folder, `own-${slugOf(criterion.name)}-${at + 1}.txt`),
+				(_, at) =>
+					join(folder, `single-${slugOf(criterion.name)}-${at + 1}.txt`),
 			),
 		}),
 	);

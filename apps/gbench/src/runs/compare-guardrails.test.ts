@@ -24,7 +24,7 @@ async function made(guardrail: boolean) {
 		n: "2",
 		good: [
 			...RUBRIC,
-			{ ...SHORT, by: "script", ...(guardrail ? { guardrail: true } : {}) },
+			{ ...SHORT, grader: "script", ...(guardrail ? { guardrail: true } : {}) },
 		],
 	});
 	benches.push(all.bench);

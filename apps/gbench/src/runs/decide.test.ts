@@ -103,7 +103,7 @@ test("the human, a script's count, a peer, no answer at all: each what it allows
 		n: "1",
 		good: [
 			{ name: "clear", asks: "Is it clear?" },
-			{ name: "length", passes_when: "under 9 words", by: "script" },
+			{ name: "length", passes_when: "under 9 words", grader: "script" },
 		],
 		more: { peers: [{ name: "editor", looks_for: "tone" }] },
 	});

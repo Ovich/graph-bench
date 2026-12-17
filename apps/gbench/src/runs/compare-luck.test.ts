@@ -189,7 +189,11 @@ test("a pair picked twice, not the same: the first pick counts, and it is told",
 	const line = (pick: string) =>
 		JSON.stringify({ pair: "p-1", criteria: { clear: { why: "", pick } } });
 	const picked = (text: string, held = pair) =>
-		pairsPicked(text, [held], [{ name: "clear", asks: "" }]);
+		pairsPicked(
+			text,
+			[held],
+			[{ name: "clear", asks: "", grader: "pairwise" }],
+		);
 	expect(picked(`${line("A")}\n${line("A")}`)[0]?.twice).toBeUndefined();
 	const [twice] = picked(`${line("A")}\n${line("B")}`);
 	expect(twice).toMatchObject({
@@ -207,7 +211,7 @@ test("a look is what go on rests on, before a script's count; the answer names t
 		n: "1",
 		good: [
 			...RUBRIC,
-			{ name: "short", passes_when: "under 9 words", by: "script" },
+			{ name: "short", passes_when: "under 9 words", grader: "script" },
 		],
 	});
 	await send("shorter", "1");

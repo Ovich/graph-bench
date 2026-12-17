@@ -276,7 +276,7 @@ function writeOne(
 							{
 								name: "dates",
 								passesWhen: "kept",
-								by: roll.of(["script", "judge"]),
+								grader: roll.of(["script", "pairwise"]),
 							},
 						],
 						at: "2026-12-14T10:00:00.000Z",

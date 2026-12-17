@@ -41,21 +41,23 @@ export function countsOf(
 	version: HeldVersion,
 ): { name: string; by: string; count: number; of: number }[] {
 	const marks = gradesByVariantOf(context, experiment);
-	return (experiment.rubrics.at(-1)?.checks ?? []).flatMap(({ name, by }) => {
-		const held = version.variants.flatMap((variant) =>
-			(marks.get(variant.name) ?? []).filter((mark) => mark.check === name),
-		);
-		return by === "script" && held[0]
-			? [
-					{
-						name,
-						by: held[0].by,
-						count: held.filter((mark) => mark.ok).length,
-						of: held.length,
-					},
-				]
-			: [];
-	});
+	return (experiment.rubrics.at(-1)?.checks ?? []).flatMap(
+		({ name, grader }) => {
+			const held = version.variants.flatMap((variant) =>
+				(marks.get(variant.name) ?? []).filter((mark) => mark.check === name),
+			);
+			return grader === "script" && held[0]
+				? [
+						{
+							name,
+							by: held[0].by,
+							count: held.filter((mark) => mark.ok).length,
+							of: held.length,
+						},
+					]
+				: [];
+		},
+	);
 }
 
 /** What a comparison found of either of its versions. */

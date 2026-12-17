@@ -897,6 +897,7 @@ function open(folder: string, options: RecordsOptions) {
 	heldCasesAsTest(database);
 	gatesAsGuardrails(database);
 	correctionsDropped(database);
+	gradersNamed(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1222,7 +1223,6 @@ function heldCasesAsTest(database: Database) {
 	})();
 }
 
-/** A rubric's "gate" is a "guardrail": stored keys renamed once, in place, a dry run's "holds"/"broken" as "held"/"breached". */
 /**
  * The person's correction of compare:N of before, dropped (criterion-verdicts#D9): its overall picks on a comparison's
  * pairs have no criterion to stand for, so no per-criterion calibration can be made of them. Runs at every open.
@@ -1233,6 +1233,52 @@ function correctionsDropped(database: Database) {
 	);
 }
 
+/** Where a rubric's criteria are stored: the mandate, the rubrics agreed and proposed, a comparison's setup. */
+const RUBRIC_COLUMNS = [
+	["experiments", "mandate"],
+	["experiments", "rubrics"],
+	["experiments", "rubric_proposed"],
+	["comparisons", "setup"],
+] as const;
+
+/**
+ * One name for who grades a criterion (criterion-verdicts T5): a stored criterion's `by: "judge" | "script"` and `own: true`
+ * become `grader: "pairwise" | "single" | "script"`, once, in place; a criterion is an object that asks (`passesWhen`, `asks`),
+ * and one stored with neither was the pairwise judge's.
+ */
+function gradersNamed(database: Database) {
+	const named = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(named);
+		if (value === null || typeof value !== "object") return value;
+		const isCriterion = "passesWhen" in value || "asks" in value;
+		const { by, own, ...rest } = value as Record<string, unknown>;
+		const kept = isCriterion ? rest : (value as Record<string, unknown>);
+		const inner = Object.fromEntries(
+			Object.entries(kept).map(([key, each]) => [key, named(each)]),
+		);
+		if (!isCriterion || "grader" in inner) return inner;
+		return {
+			...inner,
+			grader: by === "script" ? "script" : own ? "single" : "pairwise",
+		};
+	};
+	database.transaction(() => {
+		for (const [table, column] of RUBRIC_COLUMNS) {
+			const rows = database
+				.query<{ id: number; text: string }, []>(
+					`SELECT id, ${column} AS text FROM ${table} WHERE ${column} LIKE '%"by":"judge"%' OR ${column} LIKE '%"by":"script"%' OR ${column} LIKE '%"own":true%' OR (${column} LIKE '%"asks"%' AND ${column} NOT LIKE '%"grader"%')`,
+				)
+				.all();
+			for (const row of rows)
+				database.run(`UPDATE ${table} SET ${column} = ? WHERE id = ?`, [
+					JSON.stringify(named(JSON.parse(row.text))),
+					row.id,
+				]);
+		}
+	})();
+}
+
+/** A rubric's "gate" is a "guardrail": stored keys renamed once, in place, a dry run's "holds"/"broken" as "held"/"breached". */
 function gatesAsGuardrails(database: Database) {
 	const STATES: Record<string, string> = { holds: "held", broken: "breached" };
 	const renamed = (value: unknown): unknown => {
@@ -1251,12 +1297,8 @@ function gatesAsGuardrails(database: Database) {
 			),
 		);
 	};
-	const tables = [
-		["experiments", "mandate"],
-		["comparisons", "setup"],
-	] as const;
 	database.transaction(() => {
-		for (const [table, column] of tables) {
+		for (const [table, column] of RUBRIC_COLUMNS) {
 			const rows = database
 				.query<{ id: number; text: string }, []>(
 					`SELECT id, ${column} AS text FROM ${table} WHERE ${column} LIKE '%"gate"%' OR ${column} LIKE '%"isGate"%'`,

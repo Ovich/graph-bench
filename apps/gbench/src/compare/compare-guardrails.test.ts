@@ -65,13 +65,13 @@ test("the rubric takes guardrail and script, and refuses a script it cannot run"
 		{
 			name: "true",
 			passesWhen: "is every fact right?",
-			by: "judge",
+			grader: "pairwise",
 			guardrail: true,
 		},
 		{
 			name: "short",
 			passesWhen: "45 to 65 words",
-			by: "script",
+			grader: "script",
 			script: "words 45-65",
 		},
 	]);
@@ -134,7 +134,7 @@ test("a version clearly worse on a script guardrail breaches it; the same script
 		worse: "a",
 	});
 	expect(gated?.guardrails).toEqual([
-		{ name: "years", by: "script", state: "worse", worse: "a" },
+		{ name: "years", grader: "script", state: "worse", worse: "a" },
 	]);
 	expect(
 		numbers(pairs, false)?.evidence.find((each) => each.criterion === "years")
@@ -180,7 +180,7 @@ test("a judged guardrail holds the version by its per-case grades", () => {
 		found?.evidence.find((each) => each.criterion === "true")?.guardrail,
 	).toBe("breached");
 	expect(found?.guardrails).toEqual([
-		{ name: "true", by: "judge", state: "worse", worse: "a" },
+		{ name: "true", grader: "pairwise", state: "worse", worse: "a" },
 	]);
 	expect(found?.criteria.find((each) => each.name === "true")?.guardrail).toBe(
 		true,
@@ -194,7 +194,7 @@ test("the bench runs a rubric's scripts on both sides of every pair, and records
 			{
 				name: "short",
 				passesWhen: "short",
-				by: "script",
+				grader: "script",
 				script: "words -3",
 				guardrail: true,
 			},
@@ -243,7 +243,7 @@ test("a project's script runs in a process of its own, from the project's checks
 				{
 					name: "year",
 					passesWhen: "names the year",
-					by: "script",
+					grader: "script",
 					script: "has-year 2024",
 				},
 			],

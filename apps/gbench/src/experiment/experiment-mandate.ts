@@ -182,9 +182,12 @@ function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 		(check): MandateCheck => ({
 			name: String(check.name),
 			passesWhen: String(check.asks ?? check.passes_when).trim(),
-			by: check[CHECK] ? "script" : "judge",
+			grader: check[CHECK]
+				? "script"
+				: check.grader === SINGLE
+					? SINGLE
+					: PAIRWISE,
 			...(check.guardrail ? { guardrail: true as const } : {}),
-			...(check.grader === SINGLE ? { own: true as const } : {}),
 			...(check.threshold !== undefined
 				? {
 						threshold: thresholdOf(
@@ -205,7 +208,7 @@ function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 	const names = new Set(checks.map((check) => check.name));
 	if (names.size !== checks.length)
 		return refusal(`each name its own; ${CHECKS_FORM}`);
-	if (checks.filter((check) => check.by === "judge").length > JUDGED_MOST)
+	if (checks.filter((check) => check.grader !== "script").length > JUDGED_MOST)
 		return refusal(`at most ${JUDGED_MOST} judged criteria; ${CHECKS_FORM}`);
 	if (checks.length < 2)
 		return refusal(`2 or more criteria and checks in all; ${CHECKS_FORM}`);
@@ -249,15 +252,11 @@ function goodOf(
 					),
 				]
 			: Array.isArray(typedGood)
-				? // the one-list form marks a check by `by: "script"`, as before the two lists
+				? // the one-list form marks a check by `"grader": "script"`
 					typedGood.map((each) => {
-						if (!isRecord(each) || each.by === undefined) return each;
-						const { by, ...rest } = each;
-						return by === "script"
-							? { ...rest, [CHECK]: true }
-							: by === "judge"
-								? rest
-								: each;
+						if (!isRecord(each) || each.grader !== "script") return each;
+						const { grader: _, ...rest } = each;
+						return { ...rest, [CHECK]: true };
 					})
 				: typedGood;
 	const checks = Array.isArray(good) ? checksOf(good) : undefined;
@@ -520,7 +519,7 @@ export function mandateLines(
 					"good:",
 					...rubric.checks.map(
 						(check) =>
-							`  ${check.name}: ${check.passesWhen} (${[check.script ? `script ${check.script}` : check.by === "script" ? "a check" : "the judge", ...(check.guardrail ? ["guardrail"] : [])].join(", ")})`,
+							`  ${check.name}: ${check.passesWhen} (${[check.script ? `script ${check.script}` : check.grader === "script" ? "a check" : `the ${check.grader} grader`, ...(check.guardrail ? ["guardrail"] : [])].join(", ")})`,
 					),
 				]
 			: rubric

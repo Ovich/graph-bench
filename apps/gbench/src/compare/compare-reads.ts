@@ -105,7 +105,9 @@ export const numbersIn = (
 			guardrails: setup.criteria.flatMap(({ name, guardrail }) =>
 				guardrail ? [name] : [],
 			),
-			own: setup.criteria.flatMap(({ name, own }) => (own ? [name] : [])),
+			single: setup.criteria.flatMap(({ name, grader }) =>
+				grader === "single" ? [name] : [],
+			),
 			tops: Object.fromEntries(
 				setup.criteria.flatMap(({ name, scale }) =>
 					scale ? [[name, scale.length]] : [],

@@ -80,7 +80,7 @@ export function ByCriterion(
 		if (ranHere.has(check.name)) return [];
 		const other = checksOf(b).find(({ name }) => name === check.name);
 		const rule = props.checks.find(
-			({ name, by }) => by === "script" && name === check.name,
+			({ name, grader }) => grader === "script" && name === check.name,
 		)?.passesWhen;
 		return other
 			? [{ check, other, rule, shares: sharesOf(check, other) }]

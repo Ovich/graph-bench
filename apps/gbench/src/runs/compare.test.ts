@@ -98,7 +98,7 @@ test("a judge's file: told the scale and the rubric, the facts, two replies, and
 	const { bench, send } = await made(6, {
 		good: [
 			...RUBRIC,
-			{ name: "length", passes_when: "under 9 words", by: "script" },
+			{ name: "length", passes_when: "under 9 words", grader: "script" },
 		],
 	});
 	await send("shorter");

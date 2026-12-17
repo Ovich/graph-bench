@@ -354,7 +354,7 @@ test.beforeAll(async () => {
 		JSON.stringify({
 			good: [
 				{ name: "facts", passes_when: "every fact kept" },
-				{ name: "length", passes_when: "under 80 words", by: "script" },
+				{ name: "length", passes_when: "under 80 words", grader: "script" },
 			],
 			read: ["response.content[0].text"],
 			budget: 0.05,

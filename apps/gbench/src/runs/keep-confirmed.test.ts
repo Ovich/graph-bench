@@ -153,7 +153,7 @@ test("typed the other way round it is the same comparison, and confirms", async 
 test("worse stands whatever is compared after it, until the human's word, however it is typed", async () => {
 	const good = [
 		...RUBRIC,
-		{ name: "short", passes_when: "under 9 words", by: "script" },
+		{ name: "short", passes_when: "under 9 words", grader: "script" },
 	];
 	for (const on of [undefined, "human"]) {
 		const { bench, send } = await kept(8, { good });

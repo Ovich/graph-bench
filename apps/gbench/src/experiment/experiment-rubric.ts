@@ -86,34 +86,36 @@ function regradedOf(
 		const was = old.get(name);
 		if (!was) return [];
 		return [
-			!was.guardrail !== !check.guardrail && `guardrail ${check.guardrail ? "on" : "off"} ${name}`,
+			!was.guardrail !== !check.guardrail &&
+				`guardrail ${check.guardrail ? "on" : "off"} ${name}`,
 			was.script !== check.script &&
 				(check.script
 					? `${name} now script ${check.script}`
 					: `${name} no longer a script`),
-			!was.own !== !check.own &&
-				`${name} ${check.own ? "now by a single grader" : "back to the pairwise grader"}`,
+			was.grader !== check.grader &&
+				`${name} now by the ${check.grader} grader`,
 			(was.scale ?? []).join("\n") !== (check.scale ?? []).join("\n") &&
 				(check.scale
 					? `${name} graded 1-${check.scale.length} by anchors`
 					: `${name} graded 1-10`),
-			check.own && was.brief !== check.brief && `${name}'s brief reworded`,
+			check.grader === "single" &&
+				was.brief !== check.brief &&
+				`${name}'s brief reworded`,
 		].filter((each): each is string => Boolean(each));
 	});
 	return regraded.length ? { regraded } : {};
 }
 
-/** How a criterion is graded, after its words: ` (guardrail)`, ` (script words 45-65, guardrail)`, ` (dedicated judge, 1-5, guardrail)`. */
+/** How a criterion is graded, after its words: ` (guardrail)`, ` (script words 45-65, guardrail)`, ` (single grader, 1-5, guardrail)`. */
 export const gradedMark = ({
-	by,
+	grader,
 	script,
 	guardrail,
-	own,
 	scale,
-}: Pick<MandateCheck, "by" | "script" | "guardrail" | "own" | "scale">): string => {
+}: Pick<MandateCheck, "grader" | "script" | "guardrail" | "scale">): string => {
 	const marks = [
-		script ? `script ${script}` : by === "script" ? "a check" : "",
-		own ? "single grader" : "",
+		script ? `script ${script}` : grader === "script" ? "a check" : "",
+		grader === "single" ? "single grader" : "",
 		scale ? `1-${scale.length}` : "",
 		guardrail ? "guardrail" : "",
 	].filter(Boolean);
@@ -126,17 +128,17 @@ const shownOf = (
 ): Omit<Rubric, "n"> => ({
 	at: rubric.at,
 	criteria: criteriaOf(rubric),
-	...(rubric.checks?.some((check) => check.by !== "judge")
+	...(rubric.checks?.some((check) => check.grader === "script")
 		? {
 				checks: rubric.checks
-					.filter((check) => check.by !== "judge")
+					.filter((check) => check.grader === "script")
 					.map(({ name, passesWhen, script, guardrail, threshold }) => ({
-					name,
-					passesWhen,
-					...(threshold ? { threshold } : {}),
-					...(script ? { script } : {}),
-					...(guardrail ? { guardrail } : {}),
-				})),
+						name,
+						passesWhen,
+						...(threshold ? { threshold } : {}),
+						...(script ? { script } : {}),
+						...(guardrail ? { guardrail } : {}),
+					})),
 			}
 		: {}),
 	...(rubric.judge ? { judge: rubric.judge.name } : {}),
@@ -159,12 +161,17 @@ export const rubricsOf = (experiment: ExperimentRecord): Rubric[] => {
 /** Each rubric's checks, a program's pass or fail, numbered as `rubricsOf` numbers the rubrics. */
 export const rubricChecksOf = (
 	experiment: ExperimentRecord,
-): { name: string; passesWhen: string; script?: string; guardrail?: true }[][] =>
+): {
+	name: string;
+	passesWhen: string;
+	script?: string;
+	guardrail?: true;
+}[][] =>
 	heldOf(experiment)
 		.filter((each) => criteriaOf(each).length)
 		.map((each) =>
 			(each.checks ?? [])
-				.filter((check) => check.by === "script")
+				.filter((check) => check.grader === "script")
 				.map(({ name, passesWhen, script, guardrail }) => ({
 					name,
 					passesWhen,

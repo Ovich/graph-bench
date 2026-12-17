@@ -63,9 +63,9 @@ function basisOf(
 	return {
 		rubric: rubric.n,
 		criteria: Object.fromEntries(
-			rubric.criteria.map(({ name, asks, scale, brief, own }) => [
+			rubric.criteria.map(({ name, asks, scale, brief, grader }) => [
 				name,
-				fingerprint({ asks, scale, brief, own }),
+				fingerprint({ asks, scale, brief, grader }),
 			]),
 		),
 		...(rubric.judge ? { judgeBrief: rubric.judge } : {}),
@@ -658,12 +658,12 @@ export function calibrationView(
 	const criteriaShown = (names: string[]): CalibrationCriterion[] =>
 		rubric.criteria
 			.filter(({ name }) => names.includes(name))
-			.map(({ name, asks, scale, guardrail, own }) => ({
+			.map(({ name, asks, scale, guardrail, grader }) => ({
 				name,
 				asks,
 				...(scale ? { scale } : {}),
 				...(guardrail ? { guardrail } : {}),
-				...(own ? { own } : {}),
+				grader,
 			}));
 	const set = shownSet && {
 		n: shownSet.n,

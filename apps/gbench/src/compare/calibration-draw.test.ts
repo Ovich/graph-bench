@@ -28,8 +28,12 @@ import {
 const RUBRIC: Rubric = {
 	n: 1,
 	criteria: [
-		{ name: "clear", asks: "Is it understood at a glance?" },
-		{ name: "plain", asks: "Is it in plain words?" },
+		{
+			name: "clear",
+			asks: "Is it understood at a glance?",
+			grader: "pairwise",
+		},
+		{ name: "plain", asks: "Is it in plain words?", grader: "pairwise" },
 	],
 	at: "2026-12-17T00:00:00Z",
 };
@@ -222,7 +226,7 @@ test("needsRecalibration: on a rubric change, a judge-model change and a brief c
 		...RUBRIC,
 		n: 2,
 		criteria: [
-			{ name: "clear", asks: "One idea a line?" },
+			{ name: "clear", asks: "One idea a line?", grader: "pairwise" },
 			RUBRIC.criteria[1] as Rubric["criteria"][number],
 		],
 	};

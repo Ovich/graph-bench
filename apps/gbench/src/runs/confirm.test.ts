@@ -71,7 +71,7 @@ test("lacking samples: it says what to draw and the confirm line after, every li
 	);
 	expect(asked.next.at(-1)).toBe("gbench confirm v1 --samples 3");
 	for (const line of asked.next.slice(0, -1))
-		expect(line).toMatch(/^gbench resend \S+( --version v1)? --n 3$/);
+		expect(line).toMatch(/^gbench resend \S+ --version (v1|original) --n 3$/);
 });
 
 test("confirmed on fresh samples: the keep records the evidence and the targets; confirm says it with the evidence line", async () => {

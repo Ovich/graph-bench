@@ -278,33 +278,39 @@ export function checkStepOf(
 /** Each guardrail in a word: a judged criterion's per-case grades, or a script's per-case passes. */
 function guardrailsOf(
 	pairs: readonly JudgedPair[],
-	criteria: readonly { name: string; guardrail?: true }[],
+	criteria: readonly {
+		name: string;
+		guardrail?: true;
+		grader: "pairwise" | "single";
+	}[],
 	checks: readonly CheckStep[],
 ): GuardrailWord[] {
-	const judged = criteria.flatMap(({ name, guardrail }): GuardrailWord[] => {
-		if (!guardrail) return [];
-		const byCase = byCaseOf(pairs, ({ grades, isEqual }) =>
-			isEqual
-				? 0
-				: grades && (grades.a[name] as number) - (grades.b[name] as number),
-		);
-		if (!byCase.length) return [{ name, by: "judge", state: "not checked" }];
-		const worse = worseOf(byCase);
-		return [
-			worse
-				? { name, by: "judge", state: "worse", worse }
-				: { name, by: "judge", state: "no worse" },
-		];
-	});
+	const judged = criteria.flatMap(
+		({ name, guardrail, grader }): GuardrailWord[] => {
+			if (!guardrail) return [];
+			const byCase = byCaseOf(pairs, ({ grades, isEqual }) =>
+				isEqual
+					? 0
+					: grades && (grades.a[name] as number) - (grades.b[name] as number),
+			);
+			if (!byCase.length) return [{ name, grader, state: "not checked" }];
+			const worse = worseOf(byCase);
+			return [
+				worse
+					? { name, grader, state: "worse", worse }
+					: { name, grader, state: "no worse" },
+			];
+		},
+	);
 	const scripted = checks.flatMap(
 		({ name, guardrail, worse, a, b }): GuardrailWord[] =>
 			!guardrail
 				? []
 				: !a.of || !b.of
-					? [{ name, by: "script", state: "not checked" }]
+					? [{ name, grader: "script", state: "not checked" }]
 					: worse
-						? [{ name, by: "script", state: "worse", worse }]
-						: [{ name, by: "script", state: "no worse" }],
+						? [{ name, grader: "script", state: "worse", worse }]
+						: [{ name, grader: "script", state: "no worse" }],
 	);
 	return [...judged, ...scripted];
 }
@@ -321,8 +327,8 @@ export function numbersOf(
 		criteria: readonly string[];
 		/** The rubric's guardrails among its criteria. */
 		guardrails?: readonly string[];
-		/** Its criteria graded by a judge of their own. */
-		own?: readonly string[];
+		/** Its criteria graded by a single grader, each reply alone. */
+		single?: readonly string[];
 		/** A criterion's top grade where it is not 10: 5, by anchors. */
 		tops?: Readonly<Record<string, number>>;
 		/** The scripts the bench ran on the pairs. */
@@ -383,6 +389,9 @@ export function numbersOf(
 		byCriterion,
 		options.criteria.map((name) => ({
 			name,
+			grader: options.single?.includes(name)
+				? ("single" as const)
+				: ("pairwise" as const),
 			...(options.guardrails?.includes(name)
 				? { guardrail: true as const }
 				: {}),
@@ -397,7 +406,9 @@ export function numbersOf(
 				...(options.guardrails?.includes(name)
 					? { guardrail: true as const }
 					: {}),
-				...(options.own?.includes(name) ? { own: true as const } : {}),
+				grader: options.single?.includes(name)
+					? ("single" as const)
+					: ("pairwise" as const),
 			})),
 			checks: options.scripts ?? [],
 		},
@@ -465,7 +476,9 @@ export function numbersOf(
 					...(options.guardrails?.includes(name)
 						? { guardrail: true as const }
 						: {}),
-					...(options.own?.includes(name) ? { own: true as const } : {}),
+					grader: options.single?.includes(name)
+						? ("single" as const)
+						: ("pairwise" as const),
 					...(options.tops?.[name] ? { top: options.tops[name] } : {}),
 					...criterionBar(byCriterion, name, options.thresholds?.[name]),
 					...stepOf(
@@ -530,22 +543,23 @@ export function foundOnTargets(
 			: "leans neither way";
 }
 
-/** A criterion as the evidence reads it: a guardrail, a single grader's (`own`), or a script. */
+/** A criterion as the evidence reads it: its grader, and whether it is a guardrail. */
 interface EvidenceCriterion {
 	name: string;
 	guardrail?: true;
-	own?: true;
+	grader?: "pairwise" | "single";
 }
 
 /** `a`'s pick on a criterion of one pair: the pairwise judge's, else by comparing the grades it has (old files, single graders). */
 function pickOn(
 	pair: JudgedPair,
-	{ name, own }: EvidenceCriterion,
+	{ name, grader }: EvidenceCriterion,
 ): CriterionPick | undefined {
 	if (pair.isEqual) return "tie";
-	const picked = own ? undefined : pair.picks?.[name];
+	const isSingle = grader === "single";
+	const picked = isSingle ? undefined : pair.picks?.[name];
 	if (picked) return picked;
-	const grades = own ? pair.ownGrades : (pair.grades ?? pair.ownGrades);
+	const grades = isSingle ? pair.ownGrades : (pair.grades ?? pair.ownGrades);
 	const a = grades?.a[name];
 	const b = grades?.b[name];
 	if (a === undefined || b === undefined) return pair.better;
@@ -623,7 +637,7 @@ export function criterionEvidence(
 			evidenceOf(
 				pairs,
 				criterion.name,
-				criterion.own ? "single" : "pairwise",
+				criterion.grader === "single" ? "single" : "pairwise",
 				(pair) => pickOn(pair, criterion),
 				Boolean(criterion.guardrail),
 				trustOf(criterion.name),

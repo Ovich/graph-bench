@@ -208,17 +208,22 @@ export function caseCountsOf(
 export const criteriaOf = (
 	rubric: Pick<MandateRubric, "checks"> | undefined,
 ): Criterion[] =>
-	(rubric?.checks ?? [])
-		.filter((check) => check.by === "judge")
-		.map(({ name, passesWhen, guardrail, scale, own, brief, threshold }) => ({
-			name,
-			asks: passesWhen,
-			...(guardrail ? { guardrail } : {}),
-			...(threshold ? { threshold } : {}),
-			...(scale ? { scale } : {}),
-			...(own ? { own } : {}),
-			...(brief ? { brief } : {}),
-		}));
+	(rubric?.checks ?? []).flatMap(
+		({ name, passesWhen, guardrail, scale, grader, brief, threshold }) =>
+			grader === "script"
+				? []
+				: [
+						{
+							name,
+							asks: passesWhen,
+							...(guardrail ? { guardrail } : {}),
+							...(threshold ? { threshold } : {}),
+							grader,
+							...(scale ? { scale } : {}),
+							...(brief ? { brief } : {}),
+						},
+					],
+	);
 
 /** The version a variant is a request of; undefined when it is none of the experiment's. */
 export const versionOfVariant = (

@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import { changeRowsOf, rubricsOver } from "./rubric-line";
 
-const asks = (name: string, words = `${name}?`) => ({ name, asks: words });
+const asks = (name: string, words = `${name}?`) => ({
+	name,
+	asks: words,
+	grader: "pairwise" as const,
+});
 
 test("a rubric beside the one before: what stays, what is asked otherwise, what came and what went, a script's check too", () => {
 	const at = "2026-12-14T11:00:00.000Z";
