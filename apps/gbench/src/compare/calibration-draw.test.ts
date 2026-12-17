@@ -13,8 +13,10 @@ import type {
 	ExperimentRecord,
 	PairRecord,
 } from "../records";
+import { agreementLine } from "./calibrate-verb";
 import {
 	agreement,
+	disagreementsOf,
 	draw,
 	kappaOf,
 	label,
@@ -87,6 +89,7 @@ function benchOf(count = 80) {
 		clock: () => new Date(),
 		records: {
 			experiments: { current: () => experiment, get: () => experiment },
+			labs: { get: (name: string) => ({ name }), tagged: () => [] },
 			comparisons: {
 				of: () => comparisons,
 				get: (id: number) => comparisons.find((each) => each.id === id),
@@ -260,4 +263,73 @@ test("skip records the person's words; the rubric stays not calibrated", () => {
 		"skip it, I trust these graders for now",
 	);
 	expect(trustOf(context, experiment, RUBRIC, "clear")).toBe("not calibrated");
+});
+
+test("the draw takes tuning cases only: a test-set case is never drawn nor shown as a disagreement (v2-F2)", () => {
+	const { context, experiment } = benchOf(40);
+	const before = drawn(context);
+	labelled(context, before, 0);
+	// the test set named after that draw: its pairs drop out of what is shown
+	(experiment as unknown as { mandate: object }).mandate = {
+		cases: { testOf: "c2" },
+	};
+	const shown = disagreementsOf(context, before, "clear");
+	expect(shown.some(({ pair }) => pair.n === 2)).toBe(false);
+	const again = verify(context, RUBRIC, "clear") as CalibrationSet;
+	expect(again.pairs.some(({ n }) => n === 2)).toBe(false);
+	const { context: fresh, experiment: named } = benchOf(40);
+	(named as unknown as { mandate: object }).mandate = {
+		cases: { testOf: "c4" },
+	};
+	for (let at = 0; at < 3; at += 1) {
+		const set = draw(fresh, RUBRIC);
+		if ("refused" in set) break;
+		expect(set.pairs.some(({ n }) => n === 4)).toBe(false);
+		labelled(fresh, set, 30);
+	}
+});
+
+test("a skip closes the draw open before it (v2-F4)", () => {
+	const { context, experiment } = benchOf();
+	drawn(context);
+	expect(standingOf(context, experiment).open).toBeDefined();
+	skip(context, RUBRIC, "not now");
+	expect(standingOf(context, experiment).open).toBeUndefined();
+	expect(standingOf(context, experiment).skipped?.words).toBe("not now");
+});
+
+test("κ with no non-tie pick of the grader reads n/a; every line carries the same fields (v2-F9)", () => {
+	const row = {
+		criterion: "clear",
+		n: 30,
+		agreement: 0.5,
+		kappa: 0,
+		kappaCi: [0, 0] as [number, number],
+		confusion: {
+			A: { A: 0, tie: 10, B: 0 },
+			tie: { A: 0, tie: 15, B: 0 },
+			B: { A: 0, tie: 5, B: 0 },
+		},
+		half: {
+			random: { n: 15, agreement: 0.5, kappa: 0 },
+			split: { n: 15, agreement: 0.5, kappa: 0 },
+		},
+		trust: "not trusted" as const,
+	};
+	expect(agreementLine(row)).toBe(
+		"clear  κ n/a: the grader gave no non-tie pick · 50 % · n/a without ties · 30 pairs · not trusted",
+	);
+	const picked = {
+		...row,
+		agreementNoTies: 0.75,
+		kappa: 0.4,
+		kappaCi: [0.1, 0.6] as [number, number],
+		confusion: { ...row.confusion, A: { A: 6, tie: 2, B: 2 } },
+	};
+	expect(agreementLine(picked)).toBe(
+		"clear  κ 0.40 (0.10–0.60) · 50 % · 75 % without ties · 30 pairs · not trusted",
+	);
+	expect(agreementLine(row).split(" · ")).toHaveLength(
+		agreementLine(picked).split(" · ").length,
+	);
 });

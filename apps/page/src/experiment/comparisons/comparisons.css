@@ -2532,3 +2532,24 @@ fieldset.cal-seg {
 	flex: 0 1 250px;
 	min-width: 0;
 }
+.cal-facts {
+	margin-top: 10px;
+	color: var(--mute);
+}
+.cal-facts summary {
+	cursor: pointer;
+	font-size: var(--t2);
+}
+.cal-dis-row summary .cal-cid {
+	flex: 1;
+}
+.cal-why {
+	margin: 8px 0 0;
+	font-size: var(--t2);
+}
+.cal-who {
+	font-size: var(--t1);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--faint);
+}

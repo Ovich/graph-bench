@@ -1,6 +1,6 @@
 // The person's calibration through the agent's verb and the page's route (criterion-verdicts#D4–D8): baseline pairs
 // shown blind, labelled per criterion, agreement per criterion once done; the labels never reach a judge's file.
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type {
@@ -61,12 +61,15 @@ test("the page is shown the draw blind, labels each criterion, and once done rea
 	expect(pairs.length).toBeGreaterThan(0);
 	for (const pair of pairs)
 		expect(Object.keys(pair).sort()).toEqual([
+			"case",
 			"facts",
 			"id",
 			"labels",
 			"replies",
 		]);
-	expect(JSON.stringify(pairs)).not.toMatch(/v1|"n":|compare:|grades/);
+	expect(
+		JSON.stringify(pairs.map(({ case: _, ...shown }) => shown)),
+	).not.toMatch(/v1|"n":|compare:|grades/);
 	const criteria = shown.set?.criteria.map(({ name }) => name) ?? [];
 	expect(criteria).toEqual(rubric.criteria.map(({ name }) => name));
 	// a label kept at once; another tab that has not seen it is refused
@@ -180,4 +183,87 @@ test("a correction of compare:N of before is dropped from the records at open: n
 	expect(Object.keys(setup)).not.toContain("calibration");
 	expect(Object.keys(setup)).not.toContain("human");
 	expect(Object.keys(setup)).not.toContain("calibrationSeen");
+});
+
+/** The verb as the agent calls it, the self-check held. */
+async function calling() {
+	const made_ = await made();
+	const held = spyOn(Experiment, "selfCheck").mockReturnValue({
+		passed: true,
+	} as never);
+	const call = (
+		flags: Record<string, string | boolean> = {},
+		args: string[] = [],
+	) =>
+		calibrateVerb(
+			made_.bench.context as never,
+			{
+				verb: "calibrate",
+				args,
+				flags,
+				folder: ".",
+			} as VerbRequest,
+		);
+	return { ...made_, call, held };
+}
+
+test("gbench calibrate exp:N calibrates the running experiment, or refuses another with why (v1-Q2)", async () => {
+	const { call, held } = await calling();
+	try {
+		const other = await call({}, ["exp:24"]);
+		expect(other.data).toMatchObject({
+			refused: expect.stringContaining("exp:24 is not running, exp:1 is"),
+		});
+		expect(other.next).toEqual(["gbench calibrate exp:1"]);
+		const running = await call({}, ["exp:1"]);
+		expect(running.data).not.toHaveProperty("refused");
+		expect(running.text).toContain("baseline pairs drawn");
+	} finally {
+		held.mockRestore();
+	}
+});
+
+test("--skip while a draw is open closes it: show no longer says labelling (v2-F4)", async () => {
+	const { call, held, view } = await calling();
+	try {
+		await call();
+		expect((await view()).state).toBe("labelling");
+		const skipped = await call({ skip: "not now" });
+		expect(skipped.text).toContain("is closed");
+		const after = await view();
+		expect(after.state).toBe("skipped");
+		expect(after.set).toBeUndefined();
+	} finally {
+		held.mockRestore();
+	}
+});
+
+test("--judge-model while a draw is open is refused with why and a runnable next (v2-F8)", async () => {
+	const { call, held } = await calling();
+	try {
+		await call();
+		const told = await call({ "judge-model": "sonnet" });
+		expect(told.data).toMatchObject({
+			refused: expect.stringContaining("taken at the next draw"),
+		});
+		expect(told.next).toContain("gbench calibrate");
+	} finally {
+		held.mockRestore();
+	}
+});
+
+test("the view names each criterion's grader, lists the rubric's checks, and each pair's case", async () => {
+	const { context, rubric, view } = await made();
+	draw(context, rubric);
+	const shown = await view();
+	expect(shown.criteria.map(({ grader }) => grader)).toEqual(
+		rubric.criteria.map(({ grader }) => grader),
+	);
+	expect(shown.checks).toEqual(
+		(rubric.checks ?? []).map(({ name, guardrail }) => ({
+			name,
+			...(guardrail ? { guardrail } : {}),
+		})),
+	);
+	for (const pair of shown.set?.pairs ?? []) expect(pair.case).toBeTruthy();
 });

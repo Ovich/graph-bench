@@ -11,7 +11,13 @@ import {
 } from "@graph-bench/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTextField } from "../../lib/text-field";
-import { readCalibrationView, sendLabel } from "./calibration";
+import {
+	gradersCountOf,
+	graderWordsOf,
+	hasGraderPick,
+	readCalibrationView,
+	sendLabel,
+} from "./calibration";
 import { CaseAsked } from "./case-asked";
 
 const LABELS: readonly CalibrationLabel[] = ["A", "tie", "B"];
@@ -101,9 +107,6 @@ const Tag = (props: {
 		{props.children}
 	</span>
 );
-
-const graderOf = (criterion: CalibrationCriterion | undefined) =>
-	criterion?.own ? "LLM grader · single" : "LLM grader · pairwise";
 
 const CriterionName = (props: { criterion: CalibrationCriterion }) => (
 	<>
@@ -200,7 +203,10 @@ function Labelling(props: {
 				</div>
 			</Head>
 			<div className="cal-meta">
-				<span className="cal-cid">
+				<span className="cal-cid" data-testid="calibration-case">
+					{pair.case}
+				</span>
+				<span className="cal-faint">
 					pair {place + 1} of {pairs.length}
 				</span>
 				{problem && (
@@ -209,7 +215,6 @@ function Labelling(props: {
 					</span>
 				)}
 			</div>
-			<CaseAsked facts={pair.facts} />
 			<div className="cal-answers">
 				{pair.replies.map((reply, side) => (
 					<Reply
@@ -257,6 +262,10 @@ function Labelling(props: {
 					))}
 				</tbody>
 			</table>
+			<details className="cal-facts">
+				<summary>the case</summary>
+				<CaseAsked facts={pair.facts} />
+			</details>
 			<div className="cal-foot">
 				<span className="cal-kbd" title={KEYS_HELP}>
 					?
@@ -346,8 +355,10 @@ function Standing(props: { view: CalibrationView; onLeft: () => void }) {
 						{pairs.map((pair) => (
 							<details key={pair.id} className="cal-dis-row">
 								<summary>
-									<span>you {pair.person}</span>
-									<span className="cal-faint">grader {pair.grader}</span>
+									<span className="cal-cid">{pair.case}</span>
+									<span>
+										you <b>{pair.person}</b> · grader <b>{pair.grader}</b>
+									</span>
 								</summary>
 								<div className="cal-answers">
 									{pair.replies.map((reply, side) => (
@@ -358,6 +369,11 @@ function Standing(props: { view: CalibrationView; onLeft: () => void }) {
 										/>
 									))}
 								</div>
+								{pair.why && (
+									<p className="cal-why">
+										<span className="cal-who">grader</span> {pair.why}
+									</p>
+								)}
 							</details>
 						))}
 					</div>
@@ -372,7 +388,7 @@ function Standing(props: { view: CalibrationView; onLeft: () => void }) {
 		>
 			<Head
 				title={`Rubric ${view.rubric}`}
-				sub={`${view.criteria.length} LLM-graded`}
+				sub={gradersCountOf(view)}
 				onLeft={props.onLeft}
 			>
 				{due}
@@ -400,10 +416,32 @@ function Standing(props: { view: CalibrationView; onLeft: () => void }) {
 								<CriterionName criterion={criterion} />
 							</td>
 							<td>
-								<Tag>{graderOf(criterion)}</Tag>
+								<Tag>{graderWordsOf(criterion.grader)}</Tag>
 							</td>
 							<td>
 								<Tag kind="wait">not calibrated</Tag>
+							</td>
+						</tr>
+					))}
+					{(view.checks ?? []).map((check) => (
+						<tr key={check.name}>
+							<td>
+								<b>{check.name}</b>
+								{check.guardrail && (
+									<>
+										{" "}
+										<Tag kind="ghost">guardrail</Tag>
+									</>
+								)}
+							</td>
+							<td>
+								<Tag kind="ghost">programmatic grader · deterministic</Tag>
+							</td>
+							<td
+								className="cal-cid"
+								title="a script grades it: no calibration"
+							>
+								—
 							</td>
 						</tr>
 					))}
@@ -454,18 +492,24 @@ function AgreementTable(props: { view: CalibrationView }) {
 								)}
 							</td>
 							<td>
-								<Tag>{graderOf(criterion)}</Tag>
+								{criterion && <Tag>{graderWordsOf(criterion.grader)}</Tag>}
 							</td>
 							<td className="n">{percent(row.agreement)}</td>
-							<td
-								className="n"
-								title={`95 % range ${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])}`}
-							>
-								{kappaText(row.kappa)}{" "}
-								<span className="cal-faint">
-									{kappaText(row.kappaCi[0])}–{kappaText(row.kappaCi[1])}
-								</span>
-							</td>
+							{hasGraderPick(row) ? (
+								<td
+									className="n"
+									title={`95 % range ${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])}`}
+								>
+									{kappaText(row.kappa)}{" "}
+									<span className="cal-faint">
+										{kappaText(row.kappaCi[0])}–{kappaText(row.kappaCi[1])}
+									</span>
+								</td>
+							) : (
+								<td className="n" title="the grader gave no non-tie pick">
+									n/a
+								</td>
+							)}
 							<td>
 								<div className={isBad ? "cal-meter low" : "cal-meter"}>
 									<i

@@ -1011,13 +1011,21 @@ export interface CalibrationCriterion {
 	asks: string;
 	scale?: string[];
 	guardrail?: true;
-	/** Graded by a single grader, each reply alone; else the pairwise judge. */
-	own?: true;
+	/** Who grades it: the pairwise judge, or a single grader of its own, each reply alone. */
+	grader: Exclude<Grader, "script">;
+}
+
+/** A check of the rubric a script grades: it needs no calibration, listed with "—". */
+export interface CalibrationCheck {
+	name: string;
+	guardrail?: true;
 }
 
 /** A pair to label: its facts, both replies blind, the labels so far. */
 export interface CalibrationLabelPair {
 	id: string;
+	/** The case it answers, its lab's name. */
+	case: string;
 	facts: CaseFacts;
 	replies: [BlindReply, BlindReply];
 	labels: Record<string, CalibrationLabel>;
@@ -1026,6 +1034,10 @@ export interface CalibrationLabelPair {
 /** A pair the person and the grader labelled otherwise, on a criterion not trusted. */
 export interface CalibrationDisagreement {
 	id: string;
+	/** The case it answers, its lab's name. */
+	case: string;
+	/** The grader's reason on this criterion, as it wrote it. */
+	why?: string;
 	replies: [BlindReply, BlindReply];
 	person: CalibrationLabel;
 	grader: CalibrationLabel;
@@ -1038,6 +1050,8 @@ export interface CalibrationView {
 	state: "not calibrated" | "labelling" | "done" | "skipped";
 	/** The rubric's judged criteria; a programmatic grader needs no calibration. */
 	criteria: CalibrationCriterion[];
+	/** The rubric's checks a script grades. */
+	checks: CalibrationCheck[];
 	/** Why it is to be done again: the rubric, the judge model or the brief changed. */
 	due?: string;
 	/** The draw being labelled, or the newest one labelled. */

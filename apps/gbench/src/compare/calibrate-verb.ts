@@ -32,14 +32,21 @@ const text = (value: string | boolean | undefined): string | undefined =>
 const percent = (share: number) => `${Math.round(share * 100)} %`;
 const kappaText = (kappa: number) => kappa.toFixed(2);
 
-/** One criterion's line: `clear  κ 0.38 (0.12–0.61) · 60 % · 71 % without ties · 30 pairs · not trusted`. */
+/** Whether the grader picked a side at least once: with ties alone, κ tells nothing. */
+const hasGraderPick = ({ confusion }: CriterionAgreement): boolean =>
+	Object.values(confusion).some(({ A, B }) => A + B > 0);
+
+/**
+ * One criterion's line, the same fields every time:
+ * `clear  κ 0.38 (0.12–0.61) · 60 % · 71 % without ties · 30 pairs · not trusted`.
+ */
 export const agreementLine = (row: CriterionAgreement): string =>
 	[
-		`${row.criterion}  κ ${kappaText(row.kappa)} (${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])})`,
+		hasGraderPick(row)
+			? `${row.criterion}  κ ${kappaText(row.kappa)} (${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])})`
+			: `${row.criterion}  κ n/a: the grader gave no non-tie pick`,
 		percent(row.agreement),
-		...(row.agreementNoTies !== undefined
-			? [`${percent(row.agreementNoTies)} without ties`]
-			: []),
+		`${row.agreementNoTies === undefined ? "n/a" : percent(row.agreementNoTies)} without ties`,
 		`${row.n} pairs`,
 		row.trust,
 	].join(" · ");
@@ -55,6 +62,18 @@ const askLine = (set: CalibrationSet) =>
 
 export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 	const experiment = context.records.experiments.current();
+	const named = request.args.find((each) => /^exp:\d+$/.test(each));
+	if (named && named !== `exp:${experiment?.id}`)
+		return refused(
+			context,
+			KIND,
+			experiment
+				? `calibration labels the running experiment's baseline: ${named} is not running, exp:${experiment.id} is`
+				: `calibration labels the running experiment's baseline: ${named} is not running, and none is`,
+			experiment
+				? [gbenchLine("calibrate", `exp:${experiment.id}`)]
+				: [SHOW_LINE],
+		);
 	const rubric: Rubric | undefined = experiment
 		? Experiment.rubrics(experiment).at(-1)
 		: undefined;
@@ -69,6 +88,7 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 	const judgeModel = text(flags["judge-model"]);
 	const skipWords = text(flags.skip);
 	if (skipWords !== undefined) {
+		const closing = standingOf(context, experiment).open;
 		const skipped = skip(context, rubric, skipWords);
 		if ("refused" in skipped)
 			return refused(context, KIND, skipped.refused, [
@@ -77,7 +97,7 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 		return answerOf(
 			context,
 			KIND,
-			`rubric ${rubric.n}: not calibrated, skipped in their words: “${skipped.words}”`,
+			`rubric ${rubric.n}: not calibrated, skipped in their words: “${skipped.words}”${closing ? `; the draw being labelled (${labelledCount(closing)} of ${closing.pairs.length}) is closed` : ""}`,
 			[SHOW_LINE],
 			EXIT.done,
 			{ skipped: { words: skipped.words, at: skipped.at } },
@@ -149,6 +169,13 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 			{ disagreements: pairs.length },
 		);
 	}
+	if (standing.open && judgeModel !== undefined)
+		return refused(
+			context,
+			KIND,
+			`a draw is being labelled (${labelledCount(standing.open)} of ${standing.open.pairs.length}): the judge model ${judgeModel} is taken at the next draw, once this one is labelled or skipped`,
+			[gbenchLine("calibrate"), "gbench calibrate --skip '<their words>'"],
+		);
 	if (standing.open) {
 		const count = labelledCount(standing.open);
 		return answerOf(

@@ -29,6 +29,7 @@ import {
 } from "@graph-bench/contracts";
 import type { ExperimentContext } from "../experiment";
 import { Experiment, ORIGINAL } from "../experiment";
+import { labsNamed } from "../experiment/experiment-setup";
 import type {
 	CalibrationRecord,
 	CalibrationSkipRecord,
@@ -118,12 +119,24 @@ export function graderPickOf(
 const labelOf = (pick: CriterionPick, first: Side): CalibrationLabel =>
 	pick === "tie" ? "tie" : pick === first ? "A" : "B";
 
-/** The pairs judges read of the baseline under this rubric, none asked in an earlier draw. */
+/** The test set's cases: kept for the end, never drawn nor shown to the person (criterion-verdicts#D4). */
+const testCasesOf = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): Set<string> =>
+	new Set(
+		labsNamed(context, experiment.mandate?.cases?.testOf).map(
+			({ name }) => name,
+		),
+	);
+
+/** The pairs judges read of the baseline's tuning cases under this rubric, none asked in an earlier draw. */
 function baselinePairsOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 	rubric: Rubric,
 ): BaselinePair[] {
+	const testCases = testCasesOf(context, experiment);
 	const asked = new Set(
 		context.records.calibrations
 			.of(experiment.id)
@@ -145,7 +158,10 @@ function baselinePairsOf(
 			const pairs = context.records.comparisons.pairsOf(id);
 			return pairs
 				.filter(
-					(pair) => pair.file !== undefined && !asked.has(`${id}/${pair.n}`),
+					(pair) =>
+						pair.file !== undefined &&
+						!testCases.has(pair.case) &&
+						!asked.has(`${id}/${pair.n}`),
 				)
 				.map((pair) => ({ comparison: id, pair, pairs }));
 		});
@@ -381,10 +397,15 @@ function bothOf(
 			);
 		return pairsOf.get(comparison)?.get(n);
 	};
+	const experiment = context.records.experiments.get(set.experiment);
+	const testCases = experiment
+		? testCasesOf(context, experiment)
+		: new Set<string>();
 	return set.pairs.flatMap((pair) => {
 		const person = pair.labels[criterion];
 		const record = recordOf(pair.comparison, pair.n);
-		const pick = record ? graderPickOf(record, criterion) : undefined;
+		if (!record || testCases.has(record.case)) return [];
+		const pick = graderPickOf(record, criterion);
 		return person && pick
 			? [{ person, grader: labelOf(pick, pair.first), half: pair.half, pair }]
 			: [];
@@ -480,8 +501,10 @@ export function standingOf(
 	const byCriterion = new Map<string, CalibrationSet>();
 	for (const set of sets.filter(isLabelled))
 		for (const criterion of set.criteria) byCriterion.set(criterion, set);
-	const open = sets.findLast((set) => !isLabelled(set));
 	const newest = all.at(-1);
+	// a skip closes the draw open before it (criterion-verdicts#D8)
+	const lastSkip = all.findLast(({ kind }) => kind === "skip")?.n ?? 0;
+	const open = sets.findLast((set) => !isLabelled(set) && set.n > lastSkip);
 	return {
 		...(open ? { open } : {}),
 		byCriterion,
@@ -609,11 +632,18 @@ export function withoutBaselinePicks<Detail extends ComparisonDetail>(
 
 // ── the page ─────────────────────────────────────────────────────────────
 
-/** Both replies of a set's pair, A first, with their translations; and its case's facts. */
+/** A set's pair as the page shows it: its case and facts, both replies A first, the grader's reason by criterion. */
+interface ShownPair {
+	case: string;
+	facts: CaseFacts;
+	replies: [BlindReply, BlindReply];
+	whyOf: (criterion: string) => string | undefined;
+}
+
 function shownPair(
 	context: ExperimentContext,
 	pair: CalibrationSetPair,
-): { facts: CaseFacts; replies: [BlindReply, BlindReply] } | undefined {
+): ShownPair | undefined {
 	const record = context.records.comparisons.get(pair.comparison);
 	const held = context.records.comparisons
 		.pairsOf(pair.comparison)
@@ -625,8 +655,10 @@ function shownPair(
 		...(translated[side] ? { translation: translated[side] } : {}),
 	});
 	return {
+		case: held.case,
 		facts: record.setup.facts[held.case] ?? { messages: [] },
 		replies: [replyOf(pair.first), replyOf(otherOf(pair.first))],
+		whyOf: (criterion) => held.criteria?.[criterion]?.why,
 	};
 }
 
@@ -674,7 +706,17 @@ export function calibrationView(
 		pairs: standing.open
 			? standing.open.pairs.flatMap(({ id: pairId, labels, ...pair }) => {
 					const shown = shownPair(context, { id: pairId, labels, ...pair });
-					return shown ? [{ id: pairId, labels, ...shown }] : [];
+					return shown
+						? [
+								{
+									id: pairId,
+									case: shown.case,
+									facts: shown.facts,
+									replies: shown.replies,
+									labels,
+								},
+							]
+						: [];
 				})
 			: [],
 	};
@@ -694,8 +736,18 @@ export function calibrationView(
 				criterion,
 			).flatMap(({ pair, person, grader }) => {
 				const shown = shownPair(context, pair);
+				const why = shown?.whyOf(criterion);
 				return shown
-					? [{ id: pair.id, replies: shown.replies, person, grader }]
+					? [
+							{
+								id: pair.id,
+								case: shown.case,
+								replies: shown.replies,
+								person,
+								grader,
+								...(why ? { why } : {}),
+							},
+						]
 					: [];
 			}),
 		}));
@@ -711,6 +763,10 @@ export function calibrationView(
 		rubric: rubric.n,
 		state,
 		criteria: criteriaShown(rubric.criteria.map(({ name }) => name)),
+		checks: (rubric.checks ?? []).map(({ name, guardrail }) => ({
+			name,
+			...(guardrail ? { guardrail } : {}),
+		})),
 		...(due ? { due } : {}),
 		...(set ? { set } : {}),
 		...(rows.length && !standing.open ? { agreement: rows } : {}),
