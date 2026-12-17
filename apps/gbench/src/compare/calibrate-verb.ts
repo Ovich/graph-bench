@@ -14,7 +14,7 @@ import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import {
 	agreement,
-	disagreementsOf,
+	disagreementRowsOf,
 	draw,
 	labelledCount,
 	needsRecalibration,
@@ -136,20 +136,16 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 				`${disagreeing} has no finished labels under rubric ${rubric.n}`,
 				[gbenchLine("calibrate")],
 			);
-		const pairs = disagreementsOf(context, set, disagreeing);
-		const lines = pairs.map(({ pair, person, grader }) => {
-			const record = context.records.comparisons
-				.pairsOf(pair.comparison)
-				.find((each) => each.n === pair.n);
-			const shown = (label: "A" | "B") =>
-				record?.[label === "A" ? pair.first : pair.first === "a" ? "b" : "a"]
-					.text ?? "";
-			return [
-				`${record?.case ?? "?"} · person ${person} · grader ${grader}`,
-				`  A: ${shown("A").replace(/\n/g, "\n     ")}`,
-				`  B: ${shown("B").replace(/\n/g, "\n     ")}`,
-			].join("\n");
-		});
+		const pairs = disagreementRowsOf(context, set, disagreeing);
+		const indented = (text: string) => text.replace(/\n/g, "\n     ");
+		const lines = pairs.map(({ case: of, person, grader, replies, why }) =>
+			[
+				`${of} · person ${person} · grader ${grader}`,
+				`  A: ${indented(replies[0].text)}`,
+				`  B: ${indented(replies[1].text)}`,
+				...(why ? [`  grader ${grader}: ${indented(why)}`] : []),
+			].join("\n"),
+		);
 		return answerOf(
 			context,
 			KIND,

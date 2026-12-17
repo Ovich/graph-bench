@@ -13,6 +13,11 @@ import type {
 	Side,
 	VersionJudgment,
 } from "@graph-bench/contracts";
+import {
+	draw,
+	graderPickOf,
+	label,
+} from "../../apps/gbench/src/compare/calibration";
 import { foundOnTargets } from "../../apps/gbench/src/compare/compare-numbers";
 import {
 	evidenceReadingOf,
@@ -29,6 +34,7 @@ import {
 import {
 	type ComparisonRecord,
 	type ExperimentRecord,
+	type PairRecord,
 	Records,
 } from "../../apps/gbench/src/records";
 
@@ -82,8 +88,16 @@ interface Scenes {
 				better?: Side | "tie";
 				grades?: Record<Side, Record<string, number>>;
 				why?: string;
+				/** By criterion, the pairwise judge's pick and why. */
+				criteria?: PairRecord["criteria"];
+				/** By side and criterion, the single grader's grade and flags. */
+				own?: PairRecord["own"];
 			}[];
+			/** A self-check's outcome, as compare records it. */
+			selfCheck?: "passed" | "failed";
 		}[];
+		/** The person's calibration: a draw as the product makes it, labelled as the grader except on the first `disagree` pairs of each criterion. */
+		calibration?: { disagree: Record<string, number> };
 		decisions: {
 			version: string;
 			kind: Kind;
@@ -246,6 +260,31 @@ function answered(
 		});
 }
 
+/** The product's own draw of the baseline's pairs, labelled by the person: as the grader, but otherwise on the first `disagree[criterion]` pairs. */
+function calibrated(
+	experiment: number,
+	disagree: Record<string, number>,
+): void {
+	const held = records.experiments.get(experiment) as ExperimentRecord;
+	const rubric = Experiment.rubrics(held).at(-1);
+	if (!rubric) throw new Error(`exp:${experiment}: no rubric to calibrate`);
+	const set = draw(context as never, rubric);
+	if ("refused" in set) throw new Error(`exp:${experiment}: ${set.refused}`);
+	const other = { A: "B", B: "A", tie: "A" } as const;
+	for (const [place, pair] of set.pairs.entries()) {
+		const record = records.comparisons
+			.pairsOf(pair.comparison)
+			.find(({ n }) => n === pair.n) as PairRecord;
+		for (const criterion of set.criteria) {
+			const pick = graderPickOf(record, criterion) ?? "tie";
+			const grader = pick === "tie" ? "tie" : pick === pair.first ? "A" : "B";
+			const person =
+				place < (disagree[criterion] ?? 0) ? other[grader] : grader;
+			label(context as never, set, pair.id, criterion, person);
+		}
+	}
+}
+
 for (const [at, scene] of scenes.experiments.entries()) {
 	now = new Date(scene.opened);
 	// the scene's rubric is the comparisons' series, not the mandate's
@@ -372,12 +411,15 @@ for (const [at, scene] of scenes.experiments.entries()) {
 				...(pair.better ? { better: pair.better } : {}),
 				...(pair.grades ? { grades: pair.grades } : {}),
 				...(pair.why ? { why: pair.why } : {}),
+				...(pair.criteria ? { criteria: pair.criteria } : {}),
+				...(pair.own ? { own: pair.own } : {}),
 			})),
 			() => ({
 				kind: held.kind,
 				criteria,
 				rubric,
 				...(held.fresh ? { fresh: true } : {}),
+				...(held.selfCheck ? { selfCheck: held.selfCheck } : {}),
 				casesShared: cases.filter((of) =>
 					[held.a, held.b].every((version) => variantOf(version, of)),
 				).length,
@@ -487,6 +529,7 @@ for (const [at, scene] of scenes.experiments.entries()) {
 			by: "agent",
 		});
 	}
+	if (scene.calibration) calibrated(id, scene.calibration.disagree);
 	if (scene.ended)
 		records.experiments.update(id, { state: "ended", ended: scene.ended });
 	console.log(

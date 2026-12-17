@@ -10,6 +10,7 @@ import {
 	CALIBRATION_TRUSTED_FROM,
 	type CalibrationBasis,
 	type CalibrationCriterion,
+	type CalibrationDisagreement,
 	type CalibrationHalf,
 	type CalibrationLabel,
 	type CalibrationLabelAct,
@@ -30,6 +31,7 @@ import {
 import type { ExperimentContext } from "../experiment";
 import { Experiment, ORIGINAL } from "../experiment";
 import { labsNamed } from "../experiment/experiment-setup";
+import { openDrawOf } from "../experiment/experiment-waits";
 import type {
 	CalibrationRecord,
 	CalibrationSkipRecord,
@@ -514,9 +516,7 @@ export function standingOf(
 	for (const set of sets.filter(isLabelled))
 		for (const criterion of set.criteria) byCriterion.set(criterion, set);
 	const newest = all.at(-1);
-	// a skip closes the draw open before it (criterion-verdicts#D8)
-	const lastSkip = all.findLast(({ kind }) => kind === "skip")?.n ?? 0;
-	const open = sets.findLast((set) => !isLabelled(set) && set.n > lastSkip);
+	const open = openDrawOf(all);
 	return {
 		...(open ? { open } : {}),
 		byCriterion,
@@ -677,6 +677,31 @@ function shownPair(
 	};
 }
 
+/** The pairs labelled otherwise on one criterion as the person reads them: case, both replies A first, the grader's why. */
+export const disagreementRowsOf = (
+	context: ExperimentContext,
+	set: CalibrationSet,
+	criterion: string,
+): CalibrationDisagreement[] =>
+	disagreementsOf(context, set, criterion).flatMap(
+		({ pair, person, grader }) => {
+			const shown = shownPair(context, pair);
+			const why = shown?.whyOf(criterion);
+			return shown
+				? [
+						{
+							id: pair.id,
+							case: shown.case,
+							replies: shown.replies,
+							person,
+							grader,
+							...(why ? { why } : {}),
+						},
+					]
+				: [];
+		},
+	);
+
 /** The grader's reason on a criterion: the pairwise judge's, else the single grader's flags, else the judge's whole reason. */
 function graderWhyOf(pair: PairRecord, criterion: string): string | undefined {
 	const said = pair.criteria?.[criterion]?.why;
@@ -691,13 +716,15 @@ function graderWhyOf(pair: PairRecord, criterion: string): string | undefined {
 
 /**
  * The judge's "1" / "2" (the reply it read first, second) as the person's A / B: the same when the judge's first is the
- * person's A (criterion-verdicts#D7). Only a side named alone is renamed: `1:`, `reply 2`, `(1)`.
+ * person's A (criterion-verdicts#D7). Only a digit standing for a side is renamed: `1:`, `reply 2`, `(1)`, `1 and 2`.
  */
 export const asShownSides = (why: string, isSameOrder: boolean): string =>
 	why.replace(
-		/(^|[\s;(])(?:(reply|answer|response) )?([12])(?=[:),]|\s(?:is|was|has)\b|$)/gi,
-		(_, before: string, noun: string | undefined, side: string) =>
-			`${before}${noun ? `${noun} ` : ""}${(side === "1") === isSameOrder ? "A" : "B"}`,
+		/(?<=^|[\s;(])(?:(?:reply|answer|response) )?[12](?=[:),.]|\s(?:and|or|is|was|has)\b|$)|(?<=\b(?:and|or) )[12]\b/gi,
+		(named) =>
+			named.replace(/[12]$/, (side) =>
+				(side === "1") === isSameOrder ? "A" : "B",
+			),
 	);
 
 /** The experiment and its rubric in force, by `exp:<n>` or `<n>`. */
@@ -768,26 +795,11 @@ export function calibrationView(
 		.filter(({ trust }) => trust === "not trusted")
 		.map(({ criterion }) => ({
 			criterion,
-			pairs: disagreementsOf(
+			pairs: disagreementRowsOf(
 				context,
 				standing.byCriterion.get(criterion) as CalibrationSet,
 				criterion,
-			).flatMap(({ pair, person, grader }) => {
-				const shown = shownPair(context, pair);
-				const why = shown?.whyOf(criterion);
-				return shown
-					? [
-							{
-								id: pair.id,
-								case: shown.case,
-								replies: shown.replies,
-								person,
-								grader,
-								...(why ? { why } : {}),
-							},
-						]
-					: [];
-			}),
+			),
 		}));
 	const state: CalibrationView["state"] = standing.open
 		? "labelling"

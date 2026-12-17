@@ -398,4 +398,7 @@ test("the grader's why names the sides as the person saw them, A and B, never 1 
 	expect(asShownSides("reply 2 is plainer, cut 12 words", true)).toBe(
 		"reply B is plainer, cut 12 words",
 	);
+	expect(asShownSides("1 and 2 keep the same dates as 2.", false)).toBe(
+		"B and A keep the same dates as A.",
+	);
 });
