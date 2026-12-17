@@ -280,6 +280,16 @@
 	grid-template-columns: 150px minmax(0, 1fr);
 	gap: 12px;
 }
+/* the request settings: in sight as ink, a setting the two sides differ on in the waiting colour */
+.cp-sent summary span {
+	color: var(--ink);
+	font-variant-numeric: tabular-nums;
+}
+.cp-sent .differs,
+.cp-sent summary span.differs,
+.cp-sent dl > .differs dt {
+	color: var(--wait);
+}
 .cp-sure .cp-share {
 	display: inline-block;
 	margin-right: 10px;

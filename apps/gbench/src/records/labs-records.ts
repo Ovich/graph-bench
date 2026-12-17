@@ -11,6 +11,16 @@ import {
 } from "@graph-bench/contracts";
 import { blocksOf } from "./blocks";
 
+/** A sent request's settings as stored: `thinking` and `format` as their JSON. */
+export interface SentSettings {
+	model?: string;
+	effort?: string;
+	thinking?: string;
+	maxTokens?: number;
+	temperature?: number;
+	format?: string;
+}
+
 export interface LabRecord {
 	name: string;
 	source: LabSource;
@@ -223,6 +233,25 @@ export function labReadsOf(database: Database) {
 					.query<Row, [string]>("SELECT * FROM variants WHERE name = ?")
 					.get(name);
 				return row ? variantOf(row) : undefined;
+			},
+			/** The settings its sent request carries, read without its blocks; undefined when no request is kept. */
+			settingsOf: (name: string): SentSettings | undefined => {
+				const row = database
+					.query<Record<keyof SentSettings, string | number | null>, [string]>(
+						`SELECT json_extract(request, '$.model') AS model, json_extract(request, '$.output_config.effort') AS effort,
+						json_extract(request, '$.thinking') AS thinking, json_extract(request, '$.max_tokens') AS maxTokens,
+						json_extract(request, '$.temperature') AS temperature, json_extract(request, '$.output_config.format') AS format
+						FROM variants WHERE name = ? AND request IS NOT NULL`,
+					)
+					.get(name);
+				return row
+					? (Object.fromEntries(
+							Object.entries(row).map(([key, value]) => [
+								key,
+								value ?? undefined,
+							]),
+						) as SentSettings)
+					: undefined;
 			},
 			/** Every name a lab or a variant holds: a new one must be none of them. */
 			takenNames: (): string[] =>

@@ -19,6 +19,7 @@ import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
 import { calibrationOf, translationsOf } from "./calibration";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf, casesUnread, commonCases } from "./compare-pairs";
+import { sentOf } from "./compare-sent";
 import { correctedOf } from "./corrections";
 
 const wordsIn = (text: string): number =>
@@ -320,6 +321,7 @@ export function comparisonDetail(
 			a: namesOf(context, record.experiment, record.a).name,
 			b: namesOf(context, record.experiment, record.b).name,
 		},
+		sent: sentOf(context, pairs),
 		pairs: pairs.map((pair): ComparedPair => {
 			const held = byCase.get(pair.case) ?? [];
 			const pick = theirs.get(pair.n);

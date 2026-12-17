@@ -70,6 +70,7 @@ export {
 export type {
 	LabRecord,
 	ReadRecord,
+	SentSettings,
 	TryRecord,
 	VariantRecord,
 } from "./labs-records";

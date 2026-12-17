@@ -14,6 +14,7 @@ import {
 	LEANS_FROM,
 	type MandateCheck,
 	pairsByCase,
+	sentRows,
 	sharePercent,
 	signedGrade,
 	worseFirst,
@@ -292,10 +293,22 @@ export function paneLines(
 				...parts.diff.map((line) => `  ${line}`),
 			]
 		: [];
+	// what both sides were sent with and who judged: the diff shows neither
+	const sent = [
+		"sent with:",
+		...sentRows(detail, {
+			a: numberOf(held, comparison.a),
+			b: numberOf(held, comparison.b),
+		}).map(
+			({ label, words, differs }) =>
+				`  ${label.padEnd(14)}${words}${differs ? "  differs" : ""}`,
+		),
+	];
 	if (!numbers)
 		return [
 			head,
 			verdictWords(comparison),
+			...sent,
 			...diff,
 			...pairRows(held, detail, parts.labOf),
 		];
@@ -303,6 +316,7 @@ export function paneLines(
 		return [
 			head,
 			...selfCheckLines(comparison, numbers),
+			...sent,
 			...pairRows(held, detail, parts.labOf),
 		];
 	return [
@@ -312,6 +326,7 @@ export function paneLines(
 		...diff,
 		...rubricTable(held, comparison, numbers, parts.scripts),
 		...howSureLines(held, comparison, numbers),
+		...sent,
 		...pairRows(held, detail, parts.labOf),
 	];
 }
