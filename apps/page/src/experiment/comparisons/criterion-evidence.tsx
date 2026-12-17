@@ -97,6 +97,14 @@ function RateLine({ evidence }: { evidence: CriterionEvidence }) {
 	);
 }
 
+/** A guardrail is said in its own state only: never held when it was not checked (v1-F27). */
+const GUARD_STATES = ["breached", "not checked", "held"] as const;
+const GUARD_WORDS = {
+	breached: "guardrail breached",
+	"not checked": "not checked",
+	held: "held",
+} as const;
+
 /** The lead: one chip per criterion, the targets first, then the guardrails' state. */
 export function EvidenceLead(props: {
 	evidence: readonly CriterionEvidence[];
@@ -106,7 +114,6 @@ export function EvidenceLead(props: {
 	// a guardrail says held or breached, never a side better on it
 	const ordered = all.filter((each) => !each.guardrail);
 	const guarded = all.filter((each) => each.guardrail);
-	const breached = guarded.filter((each) => each.guardrail === "breached");
 	const guardedNames = guarded.map((each) => each.criterion).join(", ");
 	return (
 		<p className="ev-lead" data-testid="evidence-line">
@@ -126,19 +133,19 @@ export function EvidenceLead(props: {
 					)}
 				</span>
 			))}
-			{guarded.length > 0 && (
-				<span
-					className={`ev-guard ${breached.length ? "breached" : "held"}`}
-					data-testid="guardrails"
-					title={`guardrails: ${guardedNames}`}
-				>
-					{breached.length
-						? `guardrail breached on ${breached.map((each) => each.criterion).join(", ")}`
-						: guarded.some((each) => each.guardrail === "not checked")
-							? "guardrails not checked"
-							: `held on ${guardedNames}`}
-				</span>
-			)}
+			{GUARD_STATES.map((state) => {
+				const on = guarded.filter((each) => each.guardrail === state);
+				return on.length ? (
+					<span
+						key={state}
+						className={`ev-guard ${state.replace(" ", "-")}`}
+						data-testid="guardrails"
+						title={`guardrails: ${guardedNames}`}
+					>
+						{GUARD_WORDS[state]} on {on.map((each) => each.criterion).join(", ")}
+					</span>
+				) : null;
+			})}
 		</p>
 	);
 }

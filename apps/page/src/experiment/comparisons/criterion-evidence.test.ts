@@ -58,9 +58,14 @@ test("the better side is the subject, a guardrail never better on (v1-F18, F23)"
 	expect(evidenceWords(held)).not.toMatch(/better on short/);
 });
 
-test("a judge's 1: and 2: are the pair's sides by name (v1-F21)", () => {
-	expect(
-		whyNamed("1: drops offer title; 2: offer title", { a: "v2", b: "original" }),
-	).toBe("v2: drops offer title; original: offer title");
-	expect(whyNamed("tight", { a: "v2", b: "original" })).toBe("tight");
+test("a judge's 1: is the side it was shown first, 2: the other (v1-F21, F24)", () => {
+	const names = { a: "v2", b: "original" };
+	const why = "1: drops offer title; 2: offer title";
+	expect(whyNamed(why, names, "a")).toBe(
+		"v2: drops offer title; original: offer title",
+	);
+	expect(whyNamed(why, names, "b")).toBe(
+		"original: drops offer title; v2: offer title",
+	);
+	expect(whyNamed("tight", names, "b")).toBe("tight");
 });

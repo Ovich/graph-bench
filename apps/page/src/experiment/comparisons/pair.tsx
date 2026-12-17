@@ -9,6 +9,7 @@ import type {
 	ExperimentComparisons,
 	PairResult,
 	ReplyFlag,
+	Side,
 } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
 import { labOfVariant } from "../idea-pane";
@@ -71,17 +72,22 @@ export function DiffChips(props: {
 	names: { a: string; b: string };
 }) {
 	const picks = Object.entries(props.pair.criteria ?? {});
-	return picks.length ? <PickChips picks={picks} names={props.names} /> : null;
+	return picks.length ? (
+		<PickChips picks={picks} names={props.names} first={props.pair.first} />
+	) : null;
 }
 
-/** A judge's why numbers the sides `1:` and `2:`, the pair's first side 1: each said by its version's name instead. */
+/** A judge's why numbers the sides `1:` and `2:` in the order it was shown them, blind: 1 is the side shown `first`. Each said by its version's name instead. */
 export const whyNamed = (
 	why: string | undefined,
 	names: { a: string; b: string },
-) =>
-	why
-		?.replace(/(^|[;.]\s*)1:/g, `$1${names.a}:`)
-		.replace(/(^|[;.]\s*)2:/g, `$1${names.b}:`);
+	first: Side,
+) => {
+	const second: Side = first === "a" ? "b" : "a";
+	return why
+		?.replace(/(^|[;.]\s*)1:/g, `$1${names[first]}:`)
+		.replace(/(^|[;.]\s*)2:/g, `$1${names[second]}:`);
+};
 
 const PICK = {
 	a: ["up", "+"],
@@ -93,6 +99,7 @@ const PICK = {
 function PickChips(props: {
 	picks: [string, NonNullable<ComparedPair["criteria"]>[string]][];
 	names: { a: string; b: string };
+	first: Side;
 }) {
 	return (
 		<span className="cp-chips" data-testid="pair-criteria">
@@ -100,7 +107,7 @@ function PickChips(props: {
 				<span
 					key={name}
 					className={`cp-chip ${PICK[pick][0]}`}
-					title={whyNamed(why, props.names)}
+					title={whyNamed(why, props.names, props.first)}
 				>
 					{name} <b>{PICK[pick][1]}</b>
 				</span>
@@ -277,7 +284,7 @@ function PicksBySide(props: {
 					<tr
 						key={name}
 						className={pick === "tie" ? "is-same" : ""}
-						title={whyNamed(why, props.names)}
+						title={whyNamed(why, props.names, props.pair.first)}
 					>
 						<th>{name}</th>
 						<td className={pick === "a" ? "hi" : ""}>

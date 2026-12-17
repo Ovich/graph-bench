@@ -2560,6 +2560,18 @@ fieldset.cal-seg {
 	flex: 0 0 250px;
 	min-width: 0;
 }
+/* a decision is never clipped: the verdict gives way first (v1-F25) */
+.cp-item > .c-did {
+	flex: none;
+	width: auto;
+	min-width: 112px;
+	white-space: nowrap;
+}
+@container list (max-width: 760px) {
+	.cp-item > .c-verdict {
+		min-width: 0;
+	}
+}
 .cp-item > .c-note {
 	flex: 0 1 260px;
 	min-width: 0;
