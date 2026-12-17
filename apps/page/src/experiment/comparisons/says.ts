@@ -3,12 +3,6 @@
 export const SAYS = {
 	baseline:
 		"The prompt every new version is compared with: the original until you keep one.",
-	better:
-		"The judges were not told which version wrote what, and preferred this one more often than chance explains.",
-	worse:
-		"The judges were not told which version wrote what, and preferred the other one more often than chance explains.",
-	"not certain":
-		"This many samples cannot tell the two apart. It does not say that they are equal: a small real gain may be missed.",
 	evidence:
 		"Each criterion on its own: where the version stands on it, case by case, against the other. No pick across them.",
 	look: "One judge, one sample a case: a direction, no verdict. Enough to continue with a version or to drop it.",
@@ -19,7 +13,7 @@ export const SAYS = {
 	winRate:
 		"By case: every case counts once, a tie as half, so it is not the plain count of pairs. 50 is no difference. The true rate lies in the range 19 times out of 20.",
 	tried:
-		"About 1 version in 40 looks better by luck alone; the more are compared, the likelier that this is one of them. Fresh samples tell.",
+		"About 1 criterion in 40 looks ahead by luck alone; the more are compared, the likelier that this is one of them. Fresh samples tell.",
 	cases:
 		"A case is one recorded situation that both versions answered. With few cases one odd case weighs much, however many samples it has.",
 	length:

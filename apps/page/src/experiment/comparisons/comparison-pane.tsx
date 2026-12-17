@@ -342,7 +342,8 @@ function SelfCheck(props: {
 const CALIBRATION_DIFFERS = "you differ";
 /** How the judges' pick ended, or where the human picked otherwise. */
 type PairGroup = PairResult | typeof CALIBRATION_DIFFERS;
-const GROUPS: PairGroup[] = [...RESULTS, CALIBRATION_DIFFERS];
+/** No pick on the whole pair is a group of its own (criterion-verdicts#D2): only what is missing, or where the human differs. */
+const GROUPS: PairGroup[] = ["no pick", CALIBRATION_DIFFERS];
 const isIn = (
 	{ result, calibration }: ComparedPair,
 	group: PairGroup,
@@ -491,9 +492,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 							{RESULTS.includes(group as PairResult) && (
 								<i className={`cp-dot is-${group.replace(" ", "-")}`} />
 							)}
-							{group === "won" || group === "lost" || group === "tied"
-								? `${group === "won" ? `${names.a} won` : group} ${of(group).length}`
-								: `${group} ${of(group).length}`}
+							{group} {of(group).length}
 						</button>
 					))}
 				</div>
@@ -610,7 +609,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	);
 }
 
-/** The cases with most pairs in the group first; between them, the worse first, or the better for won. */
+/** The cases with most pairs in the group first; between them, the worse first. */
 function casesFirst(
 	cases: CasePairs[],
 	group: PairGroup | undefined,
@@ -620,10 +619,8 @@ function casesFirst(
 			? 0
 			: each.pairs.filter((pair) => isIn(pair, group)).length /
 				each.pairs.length;
-	const towards = group === "won" ? -1 : 1;
 	return [...cases].sort(
-		(one, other) =>
-			shareIn(other) - shareIn(one) || towards * worseFirst(one, other),
+		(one, other) => shareIn(other) - shareIn(one) || worseFirst(one, other),
 	);
 }
 

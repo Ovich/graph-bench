@@ -4,7 +4,6 @@ import {
 	type Comparison,
 	type ComparisonNumbers,
 	DECISION_WORDS,
-	FINDING_WORDS,
 	type GradeStep,
 	NO_OTHER_JUDGE,
 	recordedWords,
@@ -41,14 +40,6 @@ export function VerdictWord(props: { comparison: Comparison }) {
 	);
 }
 
-/** `41 W · 16 L · 6 T`. */
-export const Picks = ({ pairs }: Pick<ComparisonNumbers, "pairs">) => (
-	<span className="cp-picks">
-		<b className="up">{pairs.won} W</b> · <b className="down">{pairs.lost} L</b>{" "}
-		· <b>{pairs.tied} T</b>
-	</span>
-);
-
 /** `compare:15`, which opens it. */
 export const CompareLink = ({ n }: { n: number }) => (
 	<a className="cp-link" href={`#${encodeURIComponent(`compare:${n}`)}`}>
@@ -56,7 +47,7 @@ export const CompareLink = ({ n }: { n: number }) => (
 	</a>
 );
 
-/** What the same two were found to be before this one; each opens. */
+/** The same two compared before this one; each opens. */
 export function Earlier({ comparison }: { comparison: Comparison }) {
 	const { earlier = [] } = comparison;
 	if (earlier.length === 0) return null;
@@ -65,10 +56,10 @@ export function Earlier({ comparison }: { comparison: Comparison }) {
 			{earlier.length === 1
 				? "second comparison of these two; "
 				: "compared before; "}
-			{earlier.map(({ n, found }, index) => (
+			{earlier.map(({ n }, index) => (
 				<span key={n}>
 					{index > 0 && ", "}
-					<CompareLink n={n} /> was {FINDING_WORDS[found]}
+					<CompareLink n={n} />
 				</span>
 			))}
 		</p>
@@ -100,7 +91,7 @@ export const decidedWord = ({ kind, waits }: VersionDecision): string =>
 function basisWordsOf({ basis }: VersionDecision): string {
 	switch (basis.on) {
 		case "comparison":
-			return `, on compare:${basis.n}: ${basis.look ? "pilot, " : ""}${FINDING_WORDS[basis.found]}`;
+			return `, on compare:${basis.n}${basis.look ? ", pilot" : ""}`;
 		case "script":
 			return `, on a check: ${basis.check} ${basis.count} of ${basis.of}`;
 		case "peer":

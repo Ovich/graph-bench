@@ -4,11 +4,9 @@ import {
 	type Comparison,
 	casesOutOf,
 	type ExperimentComparisons,
-	FINDING_WORDS,
 	type Rubric,
 	recordedWords,
 	sharePercent,
-	signedGrade,
 	type VersionDecision,
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
@@ -17,7 +15,7 @@ import { momentOf, momentWordsOf } from "../../lib/local-time";
 import { Waits } from "../../lib/pulse";
 import type { IdeaRow } from "../idea-rows";
 import { isCalibrating, leftToCalibrate } from "./calibration";
-import { Delta, decidedWord, Earlier, Picks } from "./comparison-words";
+import { decidedWord, Earlier } from "./comparison-words";
 import {
 	type ComparisonRow,
 	earlierDecisionsOf,
@@ -28,6 +26,7 @@ import {
 	ORIGINAL,
 	progressOf,
 } from "./comparisons-reading";
+import { EvidenceLead, evidenceWords, targetsOf } from "./criterion-evidence";
 import { RubricLine, rubricsOver, type Unfolded } from "./rubric-line";
 import { SAYS } from "./says";
 import { type Pointing, pointed } from "./steps-graph";
@@ -103,9 +102,11 @@ export function ComparisonsList(props: {
 	);
 }
 
-/** The colour of what it found: a pilot and a check of the judge have none. */
-export const toneOf = ({ kind, numbers }: Comparison): string =>
-	kind === "full" && numbers ? numbers.verdict.replace(" ", "-") : "look";
+/** A guardrail breached shows; otherwise no colour: no comparison is better or worse as a whole (criterion-verdicts#D1). */
+export const toneOf = ({ numbers }: Comparison): string =>
+	numbers?.evidence?.some((each) => each.guardrail === "breached")
+		? "breached"
+		: "look";
 
 /** What most comparisons need not say. */
 const unusualOf = (comparison: Comparison): string => {
@@ -152,26 +153,10 @@ function ComparisonCells(props: {
 						? "judging"
 						: kind === "selfCheck"
 							? "self-check"
-							: kind === "look"
-								? `pilot, ${FINDING_WORDS[numbers.found]}`
-								: FINDING_WORDS[numbers.found]}
+							: `${kind === "look" ? "pilot, " : ""}${evidenceWords(numbers.evidence ?? [], targetsOf(held, comparison)) || "judged"}`}
 			</span>
-			<span className="c-diff">
-				{kind !== "selfCheck" && (
-					<Delta step={numbers?.grades} verdict={numbers?.verdict} />
-				)}
-			</span>
-			<span className="c-share">
-				{numbers?.share && (
-					<>
-						{sharePercent(numbers.share.value)}%{" "}
-						<i>
-							({sharePercent(numbers.share.low)}–
-							{sharePercent(numbers.share.high)})
-						</i>
-					</>
-				)}
-			</span>
+			<span className="c-diff" />
+			<span className="c-share" />
 			<span className="c-pairs">
 				{numbers &&
 					`${numbers.pairs.won + numbers.pairs.lost + numbers.pairs.tied} pairs`}
@@ -271,26 +256,11 @@ export function RowTip(props: {
 					.map((each) => `, ${each}`)
 					.join("")}
 			</p>
-			{numbers && (
-				<p>
-					win rate {sharePercent(numbers.share.value)}%, 95% CI{" "}
-					{sharePercent(numbers.share.low)}–{sharePercent(numbers.share.high)};{" "}
-					<Picks pairs={numbers.pairs} />
-				</p>
-			)}
-			{numbers && (
-				<p className="tip-moved">
-					{numbers.criteria
-						.filter((step) => step.clear)
-						.map((step) => (
-							<span
-								key={step.name}
-								className={step.value > 0 ? "better" : "worse"}
-							>
-								{step.name} {signedGrade(step.value)}
-							</span>
-						))}
-				</p>
+			{numbers && comparison && (
+				<EvidenceLead
+					evidence={numbers.evidence ?? []}
+					targets={targetsOf(held, comparison)}
+				/>
 			)}
 			{decision && (
 				<p>
@@ -319,15 +289,13 @@ function EarlierDecisions(props: {
 }
 
 /** How its comparisons ended, beside the tabs; looks apart, and no check of the judge. */
-/** What the tallies filter the list by. */
-export type Found = "better" | "worse" | "not certain" | "look";
+/** What the tallies filter the list by: pilots, or a guardrail breached on some criterion. */
+export type Found = "breached" | "look";
 export const isFound = (comparison: Comparison | undefined, found: Found) =>
 	!!comparison?.numbers &&
 	(found === "look"
 		? comparison.kind === "look"
-		: comparison.kind !== "look" &&
-			comparison.kind !== "selfCheck" &&
-			comparison.numbers.verdict === found);
+		: toneOf(comparison) === "breached");
 
 export function Tally(props: {
 	held: ExperimentComparisons;
@@ -340,22 +308,19 @@ export function Tally(props: {
 		(each) => each.numbers && each.kind !== "selfCheck",
 	);
 	const looks = finished.filter((each) => each.kind === "look").length;
+	const breached = finished.filter((each) => isFound(each, "breached")).length;
 	return (
 		<span className="cp-tally">
-			{(["better", "worse", "not certain"] as const).map((verdict) => {
-				const count = finished.filter((each) => isFound(each, verdict)).length;
-				return count ? (
-					<button
-						type="button"
-						key={verdict}
-						className={`cp-verdict ${verdict.replace(" ", "-")}`}
-						aria-pressed={props.chosen === verdict}
-						onClick={() => press(verdict)}
-					>
-						{count} {FINDING_WORDS[verdict]}
-					</button>
-				) : null;
-			})}
+			{breached > 0 && (
+				<button
+					type="button"
+					className="cp-verdict breached"
+					aria-pressed={props.chosen === "breached"}
+					onClick={() => press("breached")}
+				>
+					{breached} guardrail breached
+				</button>
+			)}
 			{looks > 0 && (
 				<button
 					type="button"

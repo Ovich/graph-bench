@@ -1,10 +1,9 @@
 // The versions of an experiment, a line each, the newest first: how far it stood from what it was compared with, who judged
 // it, what scripts counted, what it cost, what was decided. What it is stands on its tip, and whole in the pane.
-import {
-	type Comparison,
-	type ExperimentComparisons,
-	type ExperimentVersion,
-	FINDING_WORDS,
+import type {
+	Comparison,
+	ExperimentComparisons,
+	ExperimentVersion,
 } from "@graph-bench/contracts";
 import { Fragment, useState } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
@@ -21,6 +20,7 @@ import {
 	ORIGINAL,
 	versionOfRow,
 } from "./comparisons-reading";
+import { evidenceWords } from "./criterion-evidence";
 import { SAYS } from "./says";
 import { type Pointing, pointed } from "./steps-graph";
 import { DayLine, TipRow } from "./tip-row";
@@ -179,8 +179,8 @@ const sumOf = (rows: IdeaRow[], what: "tryCount" | "cost" | "lost"): number =>
 function unusualOf(
 	held: ExperimentComparisons | undefined,
 	row: IdeaRow,
-	version: ExperimentVersion | undefined,
-	newest: Comparison | undefined,
+	_version: ExperimentVersion | undefined,
+	_newest: Comparison | undefined,
 ): string {
 	return [
 		!held && countOf(row.tryCount - row.lost, "sample"),
@@ -252,7 +252,8 @@ function VersionTip(props: {
 							verdict={each.numbers?.verdict}
 						/>{" "}
 						vs {numberOf(held, each.b)},{" "}
-						{each.numbers && FINDING_WORDS[each.numbers.found]}
+						{each.numbers &&
+							evidenceWords(each.numbers.evidence ?? [], version.targets)}
 					</p>
 				))}
 			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}
