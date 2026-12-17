@@ -49,6 +49,19 @@ function ignoreOf(arg: string): RegExp | undefined {
 	}
 }
 
+/** Why `ignore <regex>` is no regex, or nothing. */
+function ignoreError(arg: string): string | undefined {
+	const ignore = /^ignore\s+(.+)$/.exec(arg.trim());
+	if (!ignore?.[1])
+		return "numbers-in-sources takes nothing, or ignore <regex>";
+	try {
+		new RegExp(ignore[1]);
+		return undefined;
+	} catch (error) {
+		return `numbers-in-sources ignore ${ignore[1]}: not a regex: ${(error as Error).message}`;
+	}
+}
+
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 const digitsOf = (number: string) => number.replace(/[.,](?=\d{3}\b)/g, "");
 
@@ -63,7 +76,9 @@ export const BUILT_IN: Record<
 > = {
 	words: {
 		argError: (arg) =>
-			wordRange(arg) ? undefined : "words takes a range: 45-65, -65 or 45-",
+			wordRange(arg)
+				? undefined
+				: "words takes a range: 45-65, 45- or -65, or one number for at most it",
 		run: ({ reply, arg }) => {
 			const { min, max } = wordRange(arg) ?? {};
 			const count = wordsIn(reply);
@@ -74,10 +89,7 @@ export const BUILT_IN: Record<
 		},
 	},
 	"numbers-in-sources": {
-		argError: (arg) =>
-			!arg.trim() || ignoreOf(arg)
-				? undefined
-				: "numbers-in-sources takes nothing, or ignore <regex>",
+		argError: (arg) => (arg.trim() ? ignoreError(arg) : undefined),
 		run: ({ reply, sources, arg }) => {
 			if (!sources.trim()) return null;
 			const ignore = ignoreOf(arg);
@@ -107,7 +119,9 @@ export const scriptFileOf = (
 	recordsFolder: string,
 	name: string,
 ): string | undefined =>
-	BUILT_IN[name] ? undefined : join(checksFolderOf(recordsFolder), `${name}.mjs`);
+	BUILT_IN[name]
+		? undefined
+		: join(checksFolderOf(recordsFolder), `${name}.mjs`);
 
 /** What is wrong with a script the rubric names, or nothing. */
 export function scriptError(
@@ -117,13 +131,27 @@ export function scriptError(
 	const { name, arg } = scriptParts(script);
 	const builtIn = BUILT_IN[name];
 	if (builtIn) return builtIn.argError(arg);
-	if (!/^[\w-]+$/.test(name)) return `script ${name}: a built-in or a file's name`;
+	if (!/^[\w-]+$/.test(name))
+		return `script ${name}: a built-in or a file's name`;
 	if (!recordsFolder) return undefined;
 	const file = scriptFileOf(recordsFolder, name);
 	return file && !existsSync(file)
 		? `script ${name}: no ${file}; the built-ins are ${Object.keys(BUILT_IN).join(", ")}`
 		: undefined;
 }
+
+/** What is wrong with a rubric's scripts in this project, or nothing: the first a check names that cannot run. */
+export const scriptsError = (
+	recordsFolder: string,
+	checks: readonly { by?: string; script?: string }[] | undefined,
+): string | undefined =>
+	(checks ?? [])
+		.flatMap((check) =>
+			check.by === "script" && check.script !== undefined
+				? [scriptError(recordsFolder, check.script)]
+				: [],
+		)
+		.find(Boolean);
 
 /** A script's hash, as a comparison records it: a built-in's is `built-in`. */
 export function scriptHash(recordsFolder: string, script: string): string {
@@ -135,32 +163,69 @@ export function scriptHash(recordsFolder: string, script: string): string {
 		.slice(0, 8);
 }
 
+/** How long a project's script may take on one reply; the bound the skill states. */
+export const SCRIPT_SECONDS_PER_REPLY = 10;
+
 /** The hidden verb the bench runs a project's script under, in its own process. */
 export const CHECK_VERB = "__check";
 
 /** The child's body: the file's default export on every input of stdin, the answers on stdout. */
 export async function serveCheck(file: string): Promise<void> {
-	const inputs = JSON.parse(await new Response(Bun.stdin.stream()).text()) as CheckInput[];
+	const inputs = JSON.parse(
+		await new Response(Bun.stdin.stream()).text(),
+	) as CheckInput[];
 	const run = (await import(pathToFileURL(file).href)).default as (
 		input: CheckInput,
 	) => unknown;
 	const answers: unknown[] = [];
 	for (const input of inputs) {
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		try {
-			answers.push(await run(input));
+			answers.push(
+				await Promise.race([
+					Promise.resolve().then(() => run(input)),
+					new Promise((_, reject) => {
+						timer = setTimeout(
+							() =>
+								reject(new Error(`took over ${SCRIPT_SECONDS_PER_REPLY} s`)),
+							SCRIPT_SECONDS_PER_REPLY * 1000,
+						);
+					}),
+				]),
+			);
 		} catch (error) {
 			answers.push({ error: String(error) });
+		} finally {
+			clearTimeout(timer);
 		}
 	}
 	process.stdout.write(JSON.stringify(answers));
 }
 
-const markOf = (answer: unknown): CheckMark | null => {
-	if (!answer || typeof answer !== "object") return null;
-	const { pass, why } = answer as { pass?: unknown; why?: unknown };
-	if (typeof pass !== "boolean") return null;
+/** A script's answer as a mark, or why it is none: a throw, or another shape than `{ pass, why }`. */
+const markOf = (answer: unknown): CheckMark | string => {
+	if (answer && typeof answer === "object" && "error" in answer)
+		return `throws: ${String((answer as { error: unknown }).error)}`;
+	if (answer === null) return "nothing to read";
+	if (
+		!answer ||
+		typeof answer !== "object" ||
+		typeof (answer as { pass?: unknown }).pass !== "boolean"
+	)
+		return `answered ${JSON.stringify(answer) ?? String(answer)}, expected { pass, why }`;
+	const { pass, why } = answer as { pass: boolean; why?: unknown };
 	return { pass, ...(typeof why === "string" && why ? { why } : {}) };
 };
+
+/** The reasons a script gave no mark, counted: `throws: Error: boom on 24 replies`. */
+function failedOf(name: string, reasons: string[]): string | undefined {
+	const counted = new Map<string, number>();
+	for (const reason of reasons)
+		if (reason !== "nothing to read")
+			counted.set(reason, (counted.get(reason) ?? 0) + 1);
+	if (!counted.size) return undefined;
+	return `${name} ${[...counted].map(([reason, n]) => `${reason} on ${n} ${n === 1 ? "reply" : "replies"}`).join("; ")}`;
+}
 
 /**
  * One script on many replies: a built-in here, a project's file in a process of its own (`self` runs this program
@@ -177,13 +242,17 @@ export function runScript(
 	const builtIn = BUILT_IN[name];
 	if (builtIn) return { marks: withArg.map((input) => builtIn.run(input)) };
 	const file = scriptFileOf(recordsFolder, name) as string;
-	const ran = spawnSync(self[0] as string, [...self.slice(1), CHECK_VERB, file], {
-		input: JSON.stringify(withArg),
-		encoding: "utf8",
-		timeout: 120_000,
-		windowsHide: true,
-		maxBuffer: 64 * 1024 * 1024,
-	});
+	const ran = spawnSync(
+		self[0] as string,
+		[...self.slice(1), CHECK_VERB, file],
+		{
+			input: JSON.stringify(withArg),
+			encoding: "utf8",
+			timeout: (inputs.length + 1) * SCRIPT_SECONDS_PER_REPLY * 1000,
+			windowsHide: true,
+			maxBuffer: 64 * 1024 * 1024,
+		},
+	);
 	const nothing = inputs.map(() => null);
 	if (ran.status !== 0)
 		return {
@@ -192,8 +261,91 @@ export function runScript(
 		};
 	try {
 		const answers = JSON.parse(ran.stdout) as unknown[];
-		return { marks: inputs.map((_, at) => markOf(answers[at])) };
+		const read = inputs.map((_, at) => markOf(answers[at]));
+		const failed = failedOf(
+			name,
+			read.filter((each): each is string => typeof each === "string"),
+		);
+		return {
+			marks: read.map((each) => (typeof each === "string" ? null : each)),
+			...(failed ? { failed } : {}),
+		};
 	} catch {
 		return { marks: nothing, failed: `${name} answered no JSON` };
 	}
+}
+
+// ── readers: how a reply is read, kept once ──────────────────────────────
+
+/** Where a project's readers are: `readers/<name>.mjs` in its folder of the bench's home. */
+export const readerFileOf = (recordsFolder: string, name: string): string =>
+	join(recordsFolder, "readers", `${name}.mjs`);
+
+/** Whether `--replies` names a reader of the project rather than a file of lines. */
+export const isReader = (recordsFolder: string, typed: string): boolean =>
+	/^[\w-]+$/.test(typed) && existsSync(readerFileOf(recordsFolder, typed));
+
+/** A reader as a comparison records it: `reader:<name>@<hash>`, the hash its file's. */
+export const readerRule = (recordsFolder: string, name: string): string =>
+	`reader:${name}@${createHash("sha256")
+		.update(readFileSync(readerFileOf(recordsFolder, name)))
+		.digest("hex")
+		.slice(0, 8)}`;
+
+/** A recorded rule's reader name, when it is one. */
+export const readerOfRule = (rule: string | undefined): string | undefined =>
+	/^reader:([\w-]+)(?:@|$)/.exec(rule ?? "")?.[1];
+
+/**
+ * A reader on many raw replies, in its own process: each answer the text the judges read, or `{ leftOut: why }` for a
+ * reply not to judge. What it could not read is said in `failed`, each such reply left out with that reason.
+ */
+export function runReader(
+	recordsFolder: string,
+	name: string,
+	inputs: { reply: string; case: string }[],
+	self: string[],
+): { texts: (string | { leftOut: string })[]; failed?: string } {
+	const ran = spawnSync(
+		self[0] as string,
+		[...self.slice(1), CHECK_VERB, readerFileOf(recordsFolder, name)],
+		{
+			input: JSON.stringify(
+				inputs.map((each) => ({ ...each, sources: "", arg: "" })),
+			),
+			encoding: "utf8",
+			timeout: (inputs.length + 1) * SCRIPT_SECONDS_PER_REPLY * 1000,
+			windowsHide: true,
+			maxBuffer: 64 * 1024 * 1024,
+		},
+	);
+	const failedAll = (why: string) => ({
+		texts: inputs.map(() => ({ leftOut: `reader ${name}: ${why}` })),
+		failed: `reader ${name} ${why}`,
+	});
+	if (ran.status !== 0)
+		return failedAll(
+			`failed: ${(ran.stderr || ran.error?.message || "no answer").trim().split("\n")[0]}`,
+		);
+	let answers: unknown[];
+	try {
+		answers = JSON.parse(ran.stdout) as unknown[];
+	} catch {
+		return failedAll("answered no JSON");
+	}
+	const reasons: string[] = [];
+	const texts = inputs.map((_, at) => {
+		const answer = answers[at];
+		if (typeof answer === "string") return answer;
+		if (answer && typeof answer === "object" && "leftOut" in answer)
+			return { leftOut: String((answer as { leftOut: unknown }).leftOut) };
+		const why =
+			answer && typeof answer === "object" && "error" in answer
+				? `throws: ${String((answer as { error: unknown }).error)}`
+				: `answered ${JSON.stringify(answer) ?? String(answer)}, expected a text or { leftOut }`;
+		reasons.push(why);
+		return { leftOut: `reader ${name} ${why}` };
+	});
+	const failed = failedOf(`reader ${name}`, reasons);
+	return { texts, ...(failed ? { failed } : {}) };
 }

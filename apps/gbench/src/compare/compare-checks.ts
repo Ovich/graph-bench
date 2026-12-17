@@ -2,7 +2,7 @@
 // script's hash and the reply it read kept with the comparison, so a verdict names the exact checks it held to.
 import type { CaseFacts, MandateCheck, Side } from "@graph-bench/contracts";
 import type { CheckMark, PairRecord, RanScript } from "../records";
-import { runScript, scriptError, scriptHash } from "../lib/check-scripts";
+import { runScript, scriptHash } from "../lib/check-scripts";
 
 /** The rubric's checks the bench runs itself. */
 export const scriptsOf = (
@@ -19,14 +19,7 @@ export const sourcesText = (facts: CaseFacts | undefined): string =>
 		.filter(Boolean)
 		.join("\n\n");
 
-/** What is wrong with the rubric's scripts in this project, or nothing. */
-export const scriptsError = (
-	recordsFolder: string,
-	checks: readonly MandateCheck[] | undefined,
-): string | undefined =>
-	scriptsOf(checks)
-		.map((check) => scriptError(recordsFolder, check.script))
-		.find(Boolean);
+export { scriptsError } from "../lib/check-scripts";
 
 type Drawn = Pick<PairRecord, "case" | "a" | "b">;
 
@@ -38,7 +31,11 @@ export function checkedPairs<Pair extends Drawn>(
 	facts: Record<string, CaseFacts>,
 	reads: RanScript["reads"],
 	self: string[],
-): { pairs: (Pair & Pick<PairRecord, "checks">)[]; ran: RanScript[]; failed: string[] } {
+): {
+	pairs: (Pair & Pick<PairRecord, "checks">)[];
+	ran: RanScript[];
+	failed: string[];
+} {
 	const scripts = scriptsOf(checks);
 	if (!scripts.length) return { pairs: [...pairs], ran: [], failed: [] };
 	const sides: Side[] = ["a", "b"];

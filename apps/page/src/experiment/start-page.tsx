@@ -179,7 +179,7 @@ function CriterionCard(props: {
 				{props.gate && (
 					<span
 						className="rubric-tag gate"
-						title="A gate: the winner must not be worse on it"
+						title="A gate: the winner must not be clearly worse on it"
 					>
 						gate
 					</span>
@@ -229,8 +229,8 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 			{[...rubric.criteria, ...rubric.checks].some((each) => each.gate) && (
 				<p className="rubric-legend">
 					<span className="rubric-tag gate">gate</span> the winner must not be
-					worse on it: a version better in the picks but worse on a gate is no
-					verdict
+					clearly worse on it, case by case: better in the picks but worse on a
+					gate is no verdict
 				</p>
 			)}
 			<h4>Judged · {rubric.criteria.length} of at most 5</h4>
@@ -248,20 +248,22 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 			</ul>
 			{rubric.checks.length > 0 && (
 				<>
-					<h4>Checked by code · {rubric.checks.length}</h4>
+					<h4>Checks · {rubric.checks.length}</h4>
 					<ul className="rubric-cards">
-						{rubric.checks.map(({ name, passesWhen, gate, script, baseline }) => (
-							<CriterionCard
-								key={name}
-								name={name}
-								asks={passesWhen}
-								grader={script ? "script" : "agent"}
-								scale="pass/fail"
-								{...(gate ? { gate } : {})}
-								{...(script ? { script } : {})}
-								{...(baseline ? { baseline } : {})}
-							/>
-						))}
+						{rubric.checks.map(
+							({ name, passesWhen, gate, script, baseline }) => (
+								<CriterionCard
+									key={name}
+									name={name}
+									asks={passesWhen}
+									grader={script ? "script" : "agent"}
+									scale="pass/fail"
+									{...(gate ? { gate } : {})}
+									{...(script ? { script } : {})}
+									{...(baseline ? { baseline } : {})}
+								/>
+							),
+						)}
 					</ul>
 				</>
 			)}

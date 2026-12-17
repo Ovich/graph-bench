@@ -147,3 +147,29 @@ test("--fresh: the sources the last one read are read again; replies it read are
 	expect(refused.text).toContain("read the replies by as-shown@");
 	expect(refused.text).toContain("give --replies again");
 });
+
+test("--replies <reader> is given once: the next compare reads by it, and says so", async () => {
+	const { bench } = await made();
+	const folder = bench.context.records.project.recordsFolder;
+	mkdirSync(join(folder, "readers"), { recursive: true });
+	writeFileSync(
+		join(folder, "readers", "shown.mjs"),
+		"export default ({ reply }) => `shown: ${reply}`;",
+	);
+	const first = await bench.compare(["v:c0x-2"], {
+		pairs: "2",
+		replies: "shown",
+	});
+	expect(first.exit).toBe(EXIT.done);
+	for (const path of filesOf(first))
+		expect(judgeFileRead(path).pairs[0]?.replies.join(" ")).toContain(
+			"shown: ",
+		);
+	expect(bench.context.records.comparisons.of(1)[0]?.setup.replies).toMatch(
+		/^reader:shown@[0-9a-f]{8}$/,
+	);
+	// read again without --replies: the same rule, the comparison waits for its judges, nothing drawn again
+	const again = await bench.compare(["v:c0x-2"], { pairs: "2" });
+	expect(again.exit).toBe(EXIT.stillRunning);
+	expect(bench.context.records.comparisons.of(1)).toHaveLength(1);
+});

@@ -1,6 +1,7 @@
 // A version's answers drawn again (the compare spec §3, "Fresh answers"): the line that does it and its price. A version
 // kept because its answers won carries their luck into every later comparison, until it has others.
 import { gbenchLine } from "../lib/command-lines";
+import { BASELINE_TRIES } from "./consts";
 import { moneyText } from "../lib/money-text";
 import type { ExperimentRecord } from "../records";
 import type { ExperimentContext } from "./experiment-rounds";
@@ -45,20 +46,20 @@ export function drawOf(
 	};
 }
 
-/** The line that sends the original under the experiment, one answer at least where it has its free ones already. */
-export function firstDraw(context: ExperimentContext): string {
-	const lab = context.records.labs
-		.list()
-		.find((each) => !each.error && context.records.variants.get(each.name));
-	if (!lab) return "gbench resend --help";
-	const held = context.records.tries.answeredOf(lab.name).count;
-	const [tag] = lab.tags;
+/** The line that draws the baseline under the experiment: its cases' current requests, a tag's or one lab's. */
+export function drawLine(cases: string): string {
+	const tag = /^tag:(.+)$/.exec(cases)?.[1];
 	return tag
 		? gbenchLine(
-				"resend",
-				...["--tag", tag, "--n", `${Math.max(TRIES, held + 1)}`, "--missing"],
+				...["resend", "--tag", tag, "--n", `${BASELINE_TRIES}`, "--missing"],
 			)
-		: gbenchLine("resend", `v:${lab.name}`);
+		: gbenchLine("resend", cases, "--n", `${BASELINE_TRIES}`);
+}
+
+/** The line that sends the original under the experiment: the draw of its own cases, never another tag's. */
+export function firstDraw(experiment: ExperimentRecord): string {
+	const cases = experiment.mandate.baseline ?? experiment.mandate.cases?.of;
+	return cases ? drawLine(cases) : "gbench show '@exp'";
 }
 
 /** A verdict takes as many answers a case, on most cases. */

@@ -244,7 +244,7 @@ export interface ComparisonNumbers {
 export interface Rubric {
 	/** Its place in `rubrics`, from 1: what a comparison names. */
 	n: number;
-	criteria: { name: string; asks: string }[];
+	criteria: { name: string; asks: string; gate?: true }[];
 	/** The project's own instructions to the judge, `coach@3f2a`. */
 	judge?: string;
 	/** In words, as the CLI prints them: `coach@3f2a, 1,240 characters, changed, 14 lines`. The text whole is in the mandate. */
@@ -263,6 +263,8 @@ export interface RubricChanges {
 	added: string[];
 	dropped: string[];
 	reworded: string[];
+	/** Who grades it or whether it gates, changed, in words: `gate on clear`, `short now script words -3`. */
+	regraded?: string[];
 }
 
 /** A rubric whole, as a draft shows it: judged criteria, a script's checks, the judge's brief text. */
@@ -884,7 +886,7 @@ export function criteriaDiffering(pair: {
 export const checkWords = ({ name, a, b, unchecked }: CheckStep): string =>
 	`${name} ${a.count}/${a.of} vs ${b.count}/${b.of}${unchecked ? `, ${unchecked} not checked` : ""}`;
 
-/** The gates in one line, each named with its state: `gates: true no worse · career-years worse for v7`. */
+/** The gates in one line, each named with its state: `gates: true not clearly worse · career-years worse for v7`. */
 export function gatesWords(
 	gates: readonly GateWord[] | undefined,
 	names: Record<Side, string>,
@@ -892,7 +894,9 @@ export function gatesWords(
 	if (!gates?.length) return undefined;
 	return `gates: ${gates
 		.map(({ name, state, worse }) =>
-			state === "worse" && worse ? `${name} worse for ${names[worse]}` : `${name} ${state}`,
+			state === "worse" && worse
+				? `${name} worse for ${names[worse]}`
+				: `${name} ${state === "no worse" ? "not clearly worse" : state}`,
 		)
 		.join(" · ")}`;
 }

@@ -521,7 +521,7 @@ test("the rubric: criteria a judge grades and a script's checks, 2 to 5 of each,
 		);
 	const b = await bench("at-end", { good: RUBRIC });
 	expect((await b.open()).text).toContain(
-		"rubric set to 2 judged of at most 5, 1 checks",
+		"rubric set to 2 judged of at most 5, 1 check",
 	);
 	expect(b.detail().rubrics.at(-1)?.good).toBe(
 		"dates: every date kept; amounts: every amount kept; length: under 120 words",
@@ -535,7 +535,7 @@ test("the rubric: criteria a judge grades and a script's checks, 2 to 5 of each,
 		],
 	});
 	expect((await own.open()).text).toContain(
-		"rubric set to 5 judged of at most 5, 1 checks",
+		"rubric set to 5 judged of at most 5, 1 check",
 	);
 	const plain = await bench("at-end");
 	expect((await plain.open()).text).toContain(

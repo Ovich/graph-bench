@@ -1,7 +1,6 @@
 // What a finished comparison found, in the order it is asked about: which is better, where it gained and lost, and how sure
 // that is. Every figure has its label beside it, and the label explains it.
 import {
-	checkWords,
 	type Comparison,
 	type ComparisonNumbers,
 	type Count,
@@ -16,12 +15,7 @@ import {
 import type { ReactNode } from "react";
 import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
-import {
-	Delta,
-	Picks,
-	ShareLine,
-	VerdictWord,
-} from "./comparison-words";
+import { Delta, Picks, ShareLine, VerdictWord } from "./comparison-words";
 import { importedWords, nameOf, ORIGINAL } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
@@ -116,11 +110,6 @@ export function VerdictHead({
 					})}
 				</p>
 			) : null}
-			{numbers.checks?.length ? (
-				<p data-testid="scripts">
-					scripts: {numbers.checks.map(checkWords).join(" · ")}
-				</p>
-			) : null}
 			{(calibration?.found || corrected) && (
 				<p data-testid="calibration-found">
 					{calibration?.found && (
@@ -206,14 +195,23 @@ export function ByCriterion(
 				</thead>
 				<tbody>
 					{numbers.criteria.map((step) => (
-						<tr key={step.name}>
+						<tr
+							key={step.name}
+							className={
+								numbers.gates?.some(
+									(gate) => gate.name === step.name && gate.state === "worse",
+								)
+									? "gate-worse"
+									: undefined
+							}
+						>
 							<th>
 								<Explained
 									says={`${asked?.criteria.find(({ name }) => name === step.name)?.asks ?? ""} The difference lies between ${signedGrade(step.low)} and ${signedGrade(step.high)}.`}
 								>
 									{step.name}
 								</Explained>
-								{step.gate && <small> gate</small>}
+								{step.gate && <span className="gate-chip">gate</span>}
 							</th>
 							<td>{step.a.toFixed(1)}</td>
 							<td>{step.b.toFixed(1)}</td>
@@ -233,9 +231,14 @@ export function ByCriterion(
 						</tr>
 					))}
 					{(numbers.checks ?? []).map((step) => (
-						<tr key={`script ${step.name}`} data-testid="script-row">
+						<tr
+							key={`script ${step.name}`}
+							data-testid="script-row"
+							className={step.gate && step.worse ? "gate-worse" : undefined}
+						>
 							<th>
-								{step.name} <small>script{step.gate ? " · gate" : ""}</small>
+								{step.name} <small>script</small>
+								{step.gate && <span className="gate-chip">gate</span>}
 							</th>
 							<td>
 								{step.a.count} of {step.a.of}

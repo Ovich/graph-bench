@@ -1,9 +1,11 @@
 // A rubric that changes (the compare spec §2, second slice). Two ways and no third: the human asked for it, and it holds at
 // once with their words; or the agent proposes it, says why, and nothing changes until their yes. A proposal stops nothing.
 // The experiment keeps every rubric that held, the one in force last; comparisons name theirs by number.
+import { scriptsError } from "../lib/check-scripts";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type {
+	MandateCheck,
 	MandateRubric,
 	Rubric,
 	RubricChanges,
@@ -70,8 +72,41 @@ function changesOf(
 		reworded: [...now].flatMap(([name, { passesWhen }]) =>
 			old.has(name) && old.get(name)?.passesWhen !== passesWhen ? [name] : [],
 		),
+		...regradedOf(old, now),
 	};
 }
+
+/** A criterion kept whose gate or script changed, in words; nothing when none did. */
+function regradedOf(
+	old: Map<string, MandateCheck>,
+	now: Map<string, MandateCheck>,
+): Pick<RubricChanges, "regraded"> {
+	const regraded = [...now].flatMap(([name, check]) => {
+		const was = old.get(name);
+		if (!was) return [];
+		return [
+			!was.gate !== !check.gate && `gate ${check.gate ? "on" : "off"} ${name}`,
+			was.script !== check.script &&
+				(check.script
+					? `${name} now script ${check.script}`
+					: `${name} no longer a script`),
+		].filter((each): each is string => Boolean(each));
+	});
+	return regraded.length ? { regraded } : {};
+}
+
+/** How a criterion is graded, after its words: ` (gate)`, ` (script words 45-65, gate)`, ` (a check)`. */
+export const gradedMark = ({
+	by,
+	script,
+	gate,
+}: Pick<MandateCheck, "by" | "script" | "gate">): string => {
+	const marks = [
+		script ? `script ${script}` : by === "script" ? "a check" : "",
+		gate ? "gate" : "",
+	].filter(Boolean);
+	return marks.length ? ` (${marks.join(", ")})` : "";
+};
 
 const shownOf = (
 	rubric: MandateRubric,
@@ -99,13 +134,18 @@ export const rubricsOf = (experiment: ExperimentRecord): Rubric[] => {
 /** Each rubric's checks, a program's pass or fail, numbered as `rubricsOf` numbers the rubrics. */
 export const rubricChecksOf = (
 	experiment: ExperimentRecord,
-): { name: string; passesWhen: string }[][] =>
+): { name: string; passesWhen: string; script?: string; gate?: true }[][] =>
 	heldOf(experiment)
 		.filter((each) => criteriaOf(each).length)
 		.map((each) =>
 			(each.checks ?? [])
 				.filter((check) => check.by === "script")
-				.map(({ name, passesWhen }) => ({ name, passesWhen })),
+				.map(({ name, passesWhen, script, gate }) => ({
+					name,
+					passesWhen,
+					...(script ? { script } : {}),
+					...(gate ? { gate } : {}),
+				})),
 		);
 
 /** The rubric a comparison was judged by, when another holds now. */
@@ -131,7 +171,7 @@ export function rubricLines(
 	before: MandateRubric | undefined,
 	after: MandateRubric,
 ): string[] {
-	const { dropped } = changesOf(before, after);
+	const { dropped, regraded = [] } = changesOf(before, after);
 	const old = new Map(
 		(before?.checks ?? []).map((each) => [each.name, each.passesWhen]),
 	);
@@ -139,8 +179,9 @@ export function rubricLines(
 		...(before && !before.checks
 			? [`  before, one sentence: ${before.good}`]
 			: []),
-		...(after.checks ?? []).map(({ name, passesWhen, by }) => {
-			const asks = `${passesWhen}${by === "script" ? " (a check)" : ""}`;
+		...(after.checks ?? []).map((check) => {
+			const { name, passesWhen } = check;
+			const asks = `${passesWhen}${gradedMark(check)}`;
 			const was = old.get(name);
 			if (was === undefined) return `  added    ${name}: ${asks}`;
 			return was === passesWhen
@@ -148,6 +189,7 @@ export function rubricLines(
 				: `  reworded ${name}: "${was}" is now "${asks}"`;
 		}),
 		...dropped.map((name) => `  dropped  ${name}: ${old.get(name)}`),
+		...regraded.map((words) => `  regraded ${words}`),
 		`  judge    ${judgeWords(after, before)}${after.judge ? JUDGE_WHOLE : ""}`,
 	];
 }
@@ -240,6 +282,11 @@ export function rubricGiven(
 	);
 	if ("refused" in given)
 		return refusedWith(`rubric refused: ${given.refused}`);
+	const wrongScript = scriptsError(
+		context.records.project.recordsFolder,
+		given.checks,
+	);
+	if (wrongScript) return refusedWith(`rubric refused: ${wrongScript}`);
 	if (sameText(given) === sameText(heldOf(experiment).at(-1)))
 		return refusedWith(
 			"nothing changes: the rubric given is the one in force",

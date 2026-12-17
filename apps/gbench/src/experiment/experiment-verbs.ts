@@ -17,12 +17,7 @@ import type {
 	ExperimentRecord,
 	VerdictRecord,
 } from "../records";
-import {
-	ANSWER_HINT,
-	ASK_HINT,
-	HELP_LINE,
-	WAIT_LINE,
-} from "./consts";
+import { ANSWER_HINT, ASK_HINT, HELP_LINE, WAIT_LINE } from "./consts";
 import { confirmationOf } from "./experiment-confirmation";
 import { saidKind } from "./experiment-judged";
 import { endRosterLines } from "./experiment-late";
@@ -58,11 +53,18 @@ export const MANDATE_EXAMPLE = [
 	"example: gbench experiment 'Can the report be shorter, every fact kept?' --cases tag:<dev> --held tag:<held> --why '<one line>'",
 	"a setup, from a file or stdin (--setup <file|->), every part or some; re-sent whole, each part it names replaced:",
 	'  { "cases": { "of": "tag:<tag>" | "<lab>", "held": "tag:<tag>", "source": "<where they come from>" },',
-	'    "rubric": { "judged": [{ "name": "facts", "asks": "Is every fact of the case there?" }],',
-	'                "checks": [{ "name": "length", "passes_when": "under 120 words" }], "judge": "judges/editor.md" },',
+	'    "rubric": { "judged": [{ "name": "true", "asks": "Is every fact in the sources?", "gate": true },',
+	'                           { "name": "clear", "asks": "Does it read clearly at a glance?" }],',
+	'                "checks": [{ "name": "length", "passes_when": "45 to 65 words", "script": "words 45-65" },',
+	'                           { "name": "tone", "passes_when": "no first person" }], "judge": "judges/editor.md" },',
 	'    "budget": 0.5, "involve": "every 2 rounds", "why": "<one line>", "whys": { "<part>": "<one line>" } }',
 	'  optional: read (default ["response.content[0].text"]), peers [{ name, looks_for }], self_check: false (the person waived it)',
-	"  rubric: at most 5 judged criteria, graded 1 to 10, each asked of one reply read alone; any number of checks by a script; 2 or more in all",
+	"  rubric: at most 5 judged criteria, graded 1 to 10, each asked of one reply read alone; any number of checks; 2 or more in all",
+	"  a check with script is run by the bench, pass or fail; without one, your agent marks it. built-ins: words 45-65 (or 45-, -65, 65 at most),",
+	"    numbers-in-sources [ignore <regex>]; else <name> runs <bench home>/projects/<id>/checks/<name>.mjs: export default ({ reply, sources, case, arg }) =>",
+	"    ({ pass, why }), or null when it has nothing to read; 10 s a reply; a throw or another shape is reported, never a pass",
+	"  gate: true on a criterion or check: the winner must not be clearly worse on it, case by case; else the verdict is inconclusive",
+	"  try the scripts before they gate: gbench compare <version> --checks-only (after the baseline is drawn; records nothing)",
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
 	"  cases: 20 or more, held ones optional; the baseline, drawn after the yes: 3 samples of each case's current request, the held-out ones left out",
 	"--agreed, and gbench human --answer: the human's own words, as they said them; the bench cannot know they are theirs",

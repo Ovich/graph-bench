@@ -257,8 +257,10 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 		return refused(
 			context,
 			"experiment",
-			'no draft and none running: gbench experiment "<question>" starts one',
-			[HELP_LINE],
+			"no draft and none running: a draft starts with its question and cases",
+			[
+				"gbench experiment '<question>' --cases tag:<tag> --held tag:<tag> --why '<why>'",
+			],
 		);
 	if (target.state === "draft") return onDraft(target);
 	if (isSetup || draftParts.length)

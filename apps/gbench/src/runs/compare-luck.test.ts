@@ -226,19 +226,20 @@ test("a look is what go on rests on, before a script's count; the answer names t
 	);
 });
 
-test("answers from before the mandate: the refusal gives the line that makes them the original's", async () => {
+test("answers from before the mandate: the refusal gives the line that draws the experiment's own cases under it; the old ones count too once it is", async () => {
 	const bench = tagBench();
 	benches.push(bench);
 	for (const name of labNames(6)) await bench.lab(name, "day");
 	await bench.resend({ tag: "day", n: "3" });
-	await bench.experiment(50, "at-end", RUBRIC);
+	await bench.experiment(50, "at-end", RUBRIC, { cases: "tag:day" });
 	const refused = await bench.compare(["original", "original"]);
-	expect(refused.next).toEqual(["gbench resend --tag day --n 4 --missing"]);
-	await bench.resend({ tag: "day", n: "4", missing: true });
+	expect(refused.next).toEqual(["gbench resend --tag day --n 3 --missing"]);
+	const drawn = await bench.resend({ tag: "day", n: "3", missing: true });
+	expect(drawn.text).toContain("sent: the original");
 	// the stub answers the same to all: nothing for a judge to read, and all the answers are there
 	expect((await bench.compare(["original", "original"])).data).toMatchObject({
 		kind: "selfCheck",
-		numbers: { cases: 6, answersEach: 4 },
+		numbers: { cases: 6 },
 	});
 });
 

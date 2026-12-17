@@ -369,10 +369,26 @@ function turnOf(
 }
 
 /** What a variant lacks of `n` answers, those in flight counted as there. */
-const lacksOf = (context: LabContext, variant: string, n: number): number =>
-	n -
-	context.records.tries.answeredOf(variant).count -
-	roomOf(context.records).inFlight(variant);
+/**
+ * What a variant lacks to have N answers. Under an agreed experiment only its own count: answers from before it (a lab's
+ * free ones) are history, and the baseline is drawn under the experiment, never taken from them.
+ */
+const lacksOf = (context: LabContext, variant: string, n: number): number => {
+	const { tries, experiments } = context.records;
+	const open = experiments.current();
+	const held =
+		open?.state === "agreed"
+			? tries
+					.ofVariant(variant)
+					.filter(
+						(each) =>
+							each.kind === "try" &&
+							each.status === "answered" &&
+							each.experiment === open.id,
+					).length
+			: tries.answeredOf(variant).count;
+	return n - held - roomOf(context.records).inFlight(variant);
+};
 
 /** What one send of a plan may cost; null with no price. */
 const priceOf = (context: LabContext, { written }: PlannedVariant) =>

@@ -7,6 +7,7 @@ import {
 	EXIT,
 	type VerbAnswer,
 	type VerbRequest,
+	type MandateCheck,
 	type VersionKey,
 } from "@graph-bench/contracts";
 import {
@@ -33,6 +34,13 @@ import { selfCommand } from "../lib/self-command";
 import { checkWords } from "@graph-bench/contracts";
 import { answerOf } from "../lib/verb-answers";
 import { checkedPairs, scriptsError, scriptsOf } from "./compare-checks";
+import {
+	isReader,
+	readerFileOf,
+	readerOfRule,
+	readerRule,
+	runReader,
+} from "../lib/check-scripts";
 import { checkStepOf } from "./compare-numbers";
 import { importedComparison } from "./compare-import";
 import { lacksPicks } from "./compare-numbers";
@@ -70,8 +78,8 @@ interface Asked {
 	most: number;
 	isFresh: boolean;
 	criteria: ComparisonSetup["criteria"];
-	/** `--replies`: the rule's name, and its lines. */
-	replies?: { name: string; text: string };
+	/** `--replies`: the rule's name, and its lines; or a reader of the project's, which reads every sample itself. */
+	replies?: { name: string; text: string; reader?: string };
 	sources?: string;
 	out?: string;
 	/** Drawn again under its own number: no judge picked on it, and the line gives it other replies or sources. */
@@ -80,6 +88,8 @@ interface Asked {
 	said?: string[];
 	/** `--checks-only`: the rubric's scripts on the samples it would draw, no judge, nothing recorded. */
 	checksOnly?: true;
+	/** The rubric `--checks-only` runs: the one proposed while it waits for the human's yes, else the one in force. */
+	scriptsRubric?: { checks?: readonly MandateCheck[]; words: string };
 }
 
 const refused = (context: LabContext, why: string, next: string[]) =>
@@ -90,6 +100,20 @@ const textOf = (value: string | boolean | undefined): string | undefined =>
 
 export const compareVerb: VerbHandler<Records> = async (given, request) => {
 	const context = given as LabContext;
+	if (request.flags["checks-only"] === true) {
+		const conflict = (
+			["import", "picks", "again", "translations"] as const
+		).find(
+			(flag) =>
+				request.flags[flag] !== undefined && request.flags[flag] !== false,
+		);
+		if (conflict)
+			return refused(
+				context,
+				`--checks-only runs the scripts and records nothing; --${conflict} records: give one or the other`,
+				[gbenchLine("compare", ...request.args, "--checks-only")],
+			);
+	}
 	const isRejudged = request.flags.again === true;
 	const picked =
 		isRejudged && !request.args.length ? undecided(context) : request.args;
@@ -113,7 +137,9 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 		.filter((each) => isOfBoth(each, a.key, b.key) && !each.setup.imported);
 	if (request.flags["checks-only"] === true) {
 		const base = isFresh ? carriedOver(asked, ofBoth) : asked;
-		return "exit" in base ? base : started({ ...base, checksOnly: true }, ofBoth);
+		return "exit" in base
+			? base
+			: started({ ...base, checksOnly: true }, ofBoth);
 	}
 	const isLook = ({ setup }: ComparisonRecord) => setup.kind === "look";
 	// a pilot asked is a pilot, never the whole comparison of the two
@@ -132,6 +158,7 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 				kind: open.setup.kind,
 				replacing: open,
 				said: [
+					...(asked.said ?? []),
 					`compare:${open.id} drawn again: no judge had picked, and this line gives it ${changedOf(asked, open).join(" and ")}; its old files are removed`,
 				],
 			},
@@ -207,6 +234,13 @@ function askedOf(
 	{ args, flags, inputText }: Parameters<typeof compareVerb>[1],
 ): Asked | VerbAnswer {
 	const experiment = context.records.experiments.current();
+	const isChecksOnly = flags["checks-only"] === true;
+	if (isChecksOnly && experiment && experiment.state !== "agreed")
+		return refused(
+			context,
+			"--checks-only reads samples, and a draft has none: once the human agrees, the baseline is drawn; its pass rates then show on each script's card",
+			[gbenchLine("experiment", "--agreed", "<their words>")],
+		);
 	if (experiment?.state !== "agreed")
 		return refused(
 			context,
@@ -215,9 +249,10 @@ function askedOf(
 				: "no open experiment: a comparison is judged by a rubric the human agreed to",
 			[experiment ? "gbench show '@exp'" : "gbench experiment --help"],
 		);
-	const checks = experiment.rubrics.at(-1)?.checks;
+	const proposed = isChecksOnly ? experiment.rubricProposed : undefined;
+	const checks = (proposed ?? experiment.rubrics.at(-1))?.checks;
 	const criteria = Experiment.criteria(experiment.rubrics.at(-1));
-	if (criteria.length === 0)
+	if (criteria.length === 0 && !isChecksOnly)
 		return refused(
 			context,
 			checks
@@ -239,17 +274,19 @@ function askedOf(
 		]);
 	const versionOf = (typed: string) =>
 		Experiment.versionTyped(context, experiment, typed);
+	const isBaseline = (typed: string) =>
+		typed === ORIGINAL || typed === "baseline";
 	const missing = (typed: string) =>
 		refused(
 			context,
-			typed === ORIGINAL
+			isBaseline(typed)
 				? `the original was not sent under exp:${experiment.id} yet: once it is, its samples from before count too`
 				: /^v\d+$/.test(typed)
 					? Experiment.noVersion(context, experiment, typed)
 					: `${typed} is no version of exp:${experiment.id}: compare takes its number, v12, v:<variant>, or original`,
 			[
-				typed === ORIGINAL
-					? Experiment.firstDraw(context)
+				isBaseline(typed)
+					? Experiment.firstDraw(experiment)
 					: "gbench show '@exp'",
 			],
 		);
@@ -292,16 +329,53 @@ function askedOf(
 		most,
 		isFresh: flags.fresh === true,
 		criteria,
-		...(replies
+		...(isChecksOnly
 			? {
-					replies: {
-						name: namedByText(replies, inputText ?? ""),
-						text: inputText ?? "",
+					scriptsRubric: {
+						...(checks ? { checks } : {}),
+						words: proposed
+							? `rubric ${experiment.rubrics.length + 1}, proposed`
+							: `rubric ${experiment.rubrics.length}, in force`,
 					},
 				}
 			: {}),
+		...repliesOf(context, experiment.id, replies, inputText),
 		sources: textOf(flags.sources),
 		out: textOf(flags.out),
+	};
+}
+
+/**
+ * How the judges read a reply: `--replies <reader>`, a file of the project's `readers/`, or `--replies <file>`, lines
+ * naming samples. Given no `--replies`, the experiment's last reader goes on: a rule is given once, never again a compare.
+ */
+function repliesOf(
+	context: LabContext,
+	experiment: number,
+	typed: string | undefined,
+	inputText: string | undefined,
+): Pick<Asked, "replies" | "said"> {
+	const folder = context.records.project.recordsFolder;
+	if (typed && isReader(folder, typed))
+		return {
+			replies: { name: readerRule(folder, typed), text: "", reader: typed },
+		};
+	if (typed)
+		return {
+			replies: {
+				name: namedByText(typed, inputText ?? ""),
+				text: inputText ?? "",
+			},
+		};
+	// the last comparison's rule, never an older one: one set up with lines is read on as it was
+	const last = context.records.comparisons
+		.of(experiment)
+		.findLast((each) => !each.setup.imported);
+	const reader = readerOfRule(last?.setup.replies);
+	if (!last || !reader || !isReader(folder, reader)) return {};
+	return {
+		replies: { name: readerRule(folder, reader), text: "", reader },
+		said: [`replies read by reader ${reader}, as compare:${last.id}`],
 	};
 }
 
@@ -321,8 +395,14 @@ function started(
 		asked.replacing?.id,
 	);
 	const leftOut = new Map<string, string>();
-	const texts = replies && linesOf(replies.text, "--replies", leftOut);
-	if (typeof texts === "string") return refused(context, texts, [HELP]);
+	const read = replies?.reader
+		? readByReader(asked, replies.reader, spent, leftOut)
+		: replies && linesOf(replies.text, "--replies", leftOut);
+	if (typeof read === "string") return refused(context, read, [HELP]);
+	const byReader = read instanceof Map ? undefined : read;
+	const texts: Map<string, string> | undefined =
+		read instanceof Map ? read : byReader?.texts;
+	if (byReader?.failed) asked.said = [...(asked.said ?? []), byReader.failed];
 	const drawn = drawnPairs(context, {
 		a,
 		b,
@@ -556,6 +636,45 @@ const isThinIn = ({ pairs }: Drawn): boolean => {
 
 const blindId = () => `p-${randomBytes(4).toString("hex")}`;
 
+/** A reader on every sample the comparison would draw, raw: each the text the judges read, or left out with its why. */
+function readByReader(
+	asked: Asked,
+	reader: string,
+	spent: ReadonlySet<string>,
+	leftOut: Map<string, string>,
+): { texts: Map<string, string>; failed?: string } {
+	const { context, a, b, isFresh } = asked;
+	const raw = drawnPairs(context, {
+		a,
+		b,
+		isSelfCheck: asked.kind === "selfCheck",
+		most: asked.most,
+		out: isFresh ? spent : new Set(),
+		last: spent,
+	});
+	const samples = new Map<string, { reply: string; case: string }>();
+	for (const pair of raw.pairs)
+		for (const side of [pair.a, pair.b])
+			samples.set(addressOf(side), { reply: side.text, case: pair.case });
+	const addresses = [...samples.keys()];
+	const ran = runReader(
+		context.records.project.recordsFolder,
+		reader,
+		[...samples.values()],
+		selfCommand(),
+	);
+	const texts = new Map<string, string>();
+	ran.texts.forEach((text, at) => {
+		const address = addresses[at] as string;
+		if (typeof text === "string") texts.set(address, text);
+		else {
+			texts.set(address, "");
+			leftOut.set(address, oneLine(text.leftOut).slice(0, 80));
+		}
+	});
+	return { texts, ...(ran.failed ? { failed: ran.failed } : {}) };
+}
+
 /** `--replies`, one JSON line a reply, those left out put in `leftOut`; or what is wrong with it. */
 function linesOf(
 	text: string,
@@ -681,7 +800,7 @@ function carriedOver(
 	if (!asked.replies && last.setup.replies)
 		return refused(
 			context,
-			`compare:${last.id} read the replies by ${last.setup.replies}: give --replies again, its lines covering the fresh samples too, or the judges read other text than it did`,
+			`compare:${last.id} read the replies by ${last.setup.replies}, lines naming samples: give --replies again, its lines covering the fresh samples too; or put a reader in ${readerFileOf(context.records.project.recordsFolder, "<name>")} (export default ({ reply, case }) => text, or { leftOut: why }) and give --replies <name> once: later compares read it themselves`,
 			[
 				gbenchLine(
 					"compare",
@@ -701,7 +820,10 @@ function carriedOver(
 		return {
 			...asked,
 			sources: last.setup.sources,
-			said: [`sources from ${last.setup.sources}, as compare:${last.id}`],
+			said: [
+				...(asked.said ?? []),
+				`sources from ${last.setup.sources}, as compare:${last.id}`,
+			],
 		};
 	if (Object.values(last.setup.facts).some((each) => each.source))
 		return refused(
@@ -889,13 +1011,13 @@ const EXAMPLES_MOST = 3;
 
 /** The rubric's scripts on the samples a comparison would read: each side's pass rate, then failing examples. */
 function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
-	const { context, experiment, a, b } = asked;
-	const checks = experiment.rubrics.at(-1)?.checks;
+	const { context, a, b } = asked;
+	const checks = asked.scriptsRubric?.checks;
 	const scripts = scriptsOf(checks);
 	if (!scripts.length)
 		return refused(
 			context,
-			"the rubric names no script the bench runs: give a check a script",
+			`${asked.scriptsRubric?.words ?? "the rubric"} names no script the bench runs: give a check a script`,
 			[gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>")],
 		);
 	const reads = asked.replies ? "replies" : "raw";
@@ -915,7 +1037,9 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 				.flatMap((pair) => {
 					const mark = pair.checks?.[side][ran.name];
 					return mark && !mark.pass
-						? [`    ${label[side]} ${addressOf(pair[side])} (${pair.case}): ${mark.why ?? "failed"}`]
+						? [
+								`    ${label[side]} ${addressOf(pair[side])} (${pair.case}): ${mark.why ?? "failed"}`,
+							]
 						: [];
 				})
 				.slice(0, EXAMPLES_MOST),
@@ -930,7 +1054,7 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 		"compare",
 		[
 			...(asked.said ?? []),
-			`scripts only, on ${plural(scripted.pairs.length, "pair")} of ${plural(new Set(scripted.pairs.map((pair) => pair.case)).size, "case")}, the reply ${reads === "replies" ? "as --replies gives it" : "as the model wrote it"}; no judge, nothing recorded`,
+			`scripts only, ${asked.scriptsRubric?.words ?? "the rubric in force"}, on ${plural(scripted.pairs.length, "pair")} of ${plural(new Set(scripted.pairs.map((pair) => pair.case)).size, "case")}, the reply ${reads === "replies" ? "as --replies gives it" : "as the model wrote it"}; no judge, nothing recorded`,
 			...lines,
 			...scripted.failed,
 		].join("\n"),

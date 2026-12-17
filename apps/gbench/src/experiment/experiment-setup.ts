@@ -1,6 +1,8 @@
 // Starting an experiment: a draft created with its question and cases, its parts set in any order (each replacing the last,
 // each with its why), the person's yes, the baseline drawn (the cases' current requests, never a part to agree), the
 // self-check, then versions. Only the current state is kept: no part has a history.
+import { scriptsError } from "../lib/check-scripts";
+import { drawLine } from "./experiment-draws";
 import { plural } from "../lib/plural";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -136,16 +138,6 @@ function estimateOf(
 	return mean * BASELINE_TRIES * (mandate.cases.count - mandate.cases.held);
 }
 
-/** The line that draws the baseline under the experiment. */
-export function drawLine(baseline: string): string {
-	const tag = /^tag:(.+)$/.exec(baseline)?.[1];
-	return tag
-		? gbenchLine(
-				...["resend", "--tag", tag, "--n", `${BASELINE_TRIES}`, "--missing"],
-			)
-		: gbenchLine("resend", baseline, "--n", `${BASELINE_TRIES}`);
-}
-
 /** Whether a finished self-check holds: no side favoured, the same pick both ways round most of the time. */
 export function selfCheckHolds(numbers: ComparisonNumbers): boolean {
 	const { share, consistency } = numbers;
@@ -240,8 +232,9 @@ export function setupNext(
 	const [missing] = missingOf(experiment);
 	if (experiment.state === "draft")
 		return missing ? PART_LINES[missing] : AGREED_LINE;
-	const { baseline } = experiment.mandate;
-	if (!isDrawn(context, experiment) && baseline) return drawLine(baseline);
+	// the baseline is the cases' current requests: a named one from before drafts, else the tuning cases themselves
+	const drawn = experiment.mandate.baseline ?? experiment.mandate.cases?.of;
+	if (!isDrawn(context, experiment) && drawn) return drawLine(drawn);
 	const check = selfCheckOf(context, experiment);
 	if (check && !check.passed)
 		return gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>");
@@ -483,10 +476,14 @@ function partWords(
 				const checks = rubric.checks.filter((each) => each.by === "script");
 				const run = checks.filter((each) => each.script).length;
 				const gates = rubric.checks.filter((each) => each.gate).length;
-				return `${criteriaOf(rubric).length} judged of at most 5, ${checks.length} checks${run ? ` (${run} run by the bench)` : ""}${gates ? `, ${plural(gates, "gate")}: ${rubric.checks
-					.filter((each) => each.gate)
-					.map((each) => each.name)
-					.join(", ")}` : ""}${rubric.judge ? `, brief ${rubric.judge.name}` : ""}`;
+				return `${criteriaOf(rubric).length} judged of at most 5, ${plural(checks.length, "check")}${run ? ` (${run} run by the bench)` : ""}${
+					gates
+						? `, ${plural(gates, "gate")}: ${rubric.checks
+								.filter((each) => each.gate)
+								.map((each) => each.name)
+								.join(", ")}`
+						: ""
+				}${rubric.judge ? `, brief ${rubric.judge.name}` : ""}`;
 			}
 		case "budget":
 			return mandate.budget > 0 ? moneyText(mandate.budget) : undefined;
@@ -563,6 +560,11 @@ export function flagsGiven(
 		given.involve = involve;
 		typed.push("involve");
 	}
+	const wrongScript = scriptsError(
+		context.records.project.recordsFolder,
+		given.rubric?.checks,
+	);
+	if (wrongScript) return { refused: `rubric refused: ${wrongScript}` };
 	return { ...given, typed };
 }
 

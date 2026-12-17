@@ -135,6 +135,9 @@ export const RubricChanges = ({ rubric }: { rubric: Shown }) => (
 				− {name}
 			</span>
 		))}
+		{rubric.changes?.regraded?.map((words) => (
+			<span key={words}>{words}</span>
+		))}
 		{rubric.judgeWords?.includes("changed") && (
 			<span title={rubric.judgeWords}>
 				judge: {rubric.judgeWords.split(", ")[0]}, changed
@@ -179,6 +182,8 @@ function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
 						<tr key={row.name} className={row.what.replace(" ", "-")}>
 							<th>
 								{row.name}
+								{rubric.criteria.find((each) => each.name === row.name)
+									?.gate && <span className="gate-chip">gate</span>}
 								{before && <small>{row.what}</small>}
 							</th>
 							{before && <td>{row.what !== "the same" && row.before}</td>}
@@ -197,6 +202,9 @@ function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
 				) : (
 					<p>judge: {rubric.judgeWords}</p>
 				))}
+			{!!rubric.changes?.regraded?.length && (
+				<p className="cp-regraded">{rubric.changes.regraded.join(" · ")}</p>
+			)}
 			{all ? (
 				<ScaleWords />
 			) : (

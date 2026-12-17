@@ -81,52 +81,58 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 }
 
 const CHECKS_FORM =
-	'rubric: { "judged": [{ name, asks, gate? }], at most 5, "checks": [{ name, passes_when, script?, gate? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; script: "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; gate: true, the winner must not be worse on it';
+	'rubric: { "judged": [{ name, asks, gate? }], at most 5, "checks": [{ name, passes_when, script?, gate? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; script: "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; gate: true, the winner must not be clearly worse on it';
 /** Judged criteria a rubric holds at most; a script's checks, any number. */
 export const JUDGED_MOST = 5;
 
+/** What is wrong with one criterion or check of a rubric, naming the field; or nothing. */
+function checkError(check: unknown): string | undefined {
+	if (!isRecord(check)) return `each criterion an object: ${CHECKS_FORM}`;
+	const kind = check.by === "script" ? "check" : "judged";
+	const name = typeof check.name === "string" ? check.name : "";
+	if (!/^[\w-]+( [\w-]+)*$/.test(name))
+		return `${kind} ${JSON.stringify(check.name ?? null)}: name: words, letters, digits or -`;
+	const said = check.asks ?? check.passes_when;
+	if (typeof said !== "string" || !said.trim())
+		return `${kind} ${name}: ${kind === "check" ? "passes_when" : "asks"}: the question, one line`;
+	if (check.by !== undefined && check.by !== "judge" && check.by !== "script")
+		return `${kind} ${name}: by: judge or script`;
+	if (check.gate !== undefined && typeof check.gate !== "boolean")
+		return `${kind} ${name}: gate: true or false`;
+	if (check.script !== undefined) {
+		if (kind !== "check")
+			return `judged ${name}: a script is a check's, not a judged criterion's: move it to "checks"`;
+		if (typeof check.script !== "string" || !check.script.trim())
+			return `check ${name}: script: "words 45-65", "numbers-in-sources" or a file's name`;
+		const wrong = scriptError(undefined, check.script);
+		if (wrong) return `check ${name}: ${wrong}`;
+	}
+	return undefined;
+}
+
 /** `good` as a rubric (ideas-and-judge#1265). */
 function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
-	const checks = value.flatMap((check): MandateCheck[] =>
-		isRecord(check) &&
-		typeof check.name === "string" &&
-		/^[\w-]+( [\w-]+)*$/.test(check.name) &&
-		typeof (check.asks ?? check.passes_when) === "string" &&
-		String(check.asks ?? check.passes_when).trim() &&
-		(check.by === undefined || check.by === "judge" || check.by === "script") &&
-		(check.gate === undefined || typeof check.gate === "boolean") &&
-		(check.script === undefined ||
-			(check.by === "script" &&
-				typeof check.script === "string" &&
-				!scriptError(undefined, check.script)))
-			? [
-					{
-						name: check.name,
-						passesWhen: String(check.asks ?? check.passes_when).trim(),
-						by: check.by ?? "judge",
-						...(check.gate ? { gate: true as const } : {}),
-						...(typeof check.script === "string"
-							? { script: check.script.trim() }
-							: {}),
-					},
-				]
-			: [],
+	const wrong = value.map(checkError).find(Boolean);
+	if (wrong) return refusal(`${wrong}; ${CHECKS_FORM}`);
+	const checks = (value as Record<string, unknown>[]).map(
+		(check): MandateCheck => ({
+			name: String(check.name),
+			passesWhen: String(check.asks ?? check.passes_when).trim(),
+			by: check.by === "script" ? "script" : "judge",
+			...(check.gate ? { gate: true as const } : {}),
+			...(typeof check.script === "string"
+				? { script: check.script.trim() }
+				: {}),
+		}),
 	);
-	const script = value.find(
-		(check) =>
-			isRecord(check) &&
-			typeof check.script === "string" &&
-			scriptError(undefined, check.script),
-	);
-	if (isRecord(script))
-		return refusal(scriptError(undefined, String(script.script)) as string);
 	const names = new Set(checks.map((check) => check.name));
-	const ofJudge = checks.filter((check) => check.by === "judge").length;
-	return value.length >= 2 &&
-		names.size === value.length &&
-		ofJudge <= JUDGED_MOST
-		? checks
-		: refusal(CHECKS_FORM);
+	if (names.size !== checks.length)
+		return refusal(`each name its own; ${CHECKS_FORM}`);
+	if (checks.filter((check) => check.by === "judge").length > JUDGED_MOST)
+		return refusal(`at most ${JUDGED_MOST} judged criteria; ${CHECKS_FORM}`);
+	if (checks.length < 2)
+		return refusal(`2 or more criteria and checks in all; ${CHECKS_FORM}`);
+	return checks;
 }
 
 /** The project's own instructions to the judge, kept whole: what was agreed is what every judge is told. */
@@ -394,7 +400,7 @@ export function mandateLines(
 					"good:",
 					...rubric.checks.map(
 						(check) =>
-							`  ${check.name}: ${check.passesWhen} (${check.by === "script" ? "a check" : "the judge"})`,
+							`  ${check.name}: ${check.passesWhen} (${[check.script ? `script ${check.script}` : check.by === "script" ? "a check" : "the judge", ...(check.gate ? ["gate"] : [])].join(", ")})`,
 					),
 				]
 			: rubric

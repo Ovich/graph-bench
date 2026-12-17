@@ -1678,3 +1678,25 @@
 .cp-pair .cp-grades td.up {
 	color: var(--ok);
 }
+
+/* a gate: the winner must not be clearly worse on it; the same chip as the start page's */
+.gate-chip {
+	margin-left: 6px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--sel);
+	color: var(--acc);
+	font: 600 var(--t1) var(--sans);
+	white-space: nowrap;
+	vertical-align: middle;
+}
+.cp-table tr.gate-worse > * {
+	background: color-mix(in srgb, var(--err) 8%, transparent);
+}
+.cp-table tr.gate-worse .gate-chip {
+	background: color-mix(in srgb, var(--err) 16%, transparent);
+	color: var(--err);
+}
+.cp-regraded {
+	color: var(--mute);
+}

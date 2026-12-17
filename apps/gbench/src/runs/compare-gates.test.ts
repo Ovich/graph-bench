@@ -33,12 +33,22 @@ test("the winner clearly worse on a script gate: inconclusive, the gate and the 
 	const read = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	expect(read.exit).toBe(EXIT.done);
 	const shown = await bench.show("compare:1");
-	expect(shown.text).toContain("inconclusive because the winner is worse on a gate");
+	expect(shown.text).toContain(
+		"inconclusive because the winner is worse on a gate",
+	);
 	expect(shown.text).toMatch(/gates: short worse for /);
 	expect(shown.text).toContain("scripts: short 0/12 vs 12/12");
-	const [setup] = bench.context.records.comparisons.of(1).map((each) => each.setup);
+	const [setup] = bench.context.records.comparisons
+		.of(1)
+		.map((each) => each.setup);
 	expect(setup?.scripts).toEqual([
-		{ name: "short", script: "words -3", hash: "built-in", reads: "raw", gate: true },
+		{
+			name: "short",
+			script: "words -3",
+			hash: "built-in",
+			reads: "raw",
+			gate: true,
+		},
 	]);
 });
 
@@ -55,7 +65,9 @@ test("--checks-only: the scripts on the samples a comparison would read, failing
 	const { bench } = await made(true);
 	const dry = await bench.compare(["v:c0x-2"], { "checks-only": true });
 	expect(dry.exit).toBe(EXIT.done);
-	expect(dry.text).toContain("scripts only, on 12 pairs of 6 cases");
+	expect(dry.text).toContain(
+		"scripts only, rubric 1, in force, on 12 pairs of 6 cases",
+	);
 	expect(dry.text).toMatch(/short 0\/12 vs 12\/12 .*gate\).*worse for/);
 	expect(dry.text).toContain("4 words, -3 asked");
 	expect(bench.context.records.comparisons.of(1)).toHaveLength(0);

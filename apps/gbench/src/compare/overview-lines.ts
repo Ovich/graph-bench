@@ -380,7 +380,12 @@ export function baselineLines(held: ExperimentComparisons): string[] {
 export function rubricLines(
 	held: ExperimentComparisons,
 	/** Each rubric's checks, by its number from 1. */
-	checks: readonly { name: string; passesWhen: string }[][] = [],
+	checks: readonly {
+		name: string;
+		passesWhen: string;
+		script?: string;
+		gate?: true;
+	}[][] = [],
 ): string[] {
 	const one = (rubric: Rubric | Omit<Rubric, "n">, title: string) => {
 		const scripts = "n" in rubric ? (checks[rubric.n - 1] ?? []) : [];
@@ -390,6 +395,7 @@ export function rubricLines(
 					changes.added.length && `added ${changes.added.join(", ")}`,
 					changes.dropped.length && `dropped ${changes.dropped.join(", ")}`,
 					changes.reworded.length && `reworded ${changes.reworded.join(", ")}`,
+					...(changes.regraded ?? []),
 				].filter(Boolean)
 			: [];
 		const judged =
@@ -402,9 +408,12 @@ export function rubricLines(
 		return [
 			`${title} · ${rubric.at.slice(0, 16).replace("T", " ")}${rubric.why ? ` · proposed by the agent: ${rubric.why}` : "n" in rubric && rubric.n === 1 && !rubric.changes ? " · the mandate's" : " · asked by the human"}${rubric.humanWords ? ` · the human: "${rubric.humanWords}"` : ""}`,
 			...(changed.length ? [`  ${changed.join(" · ")}`] : []),
-			...rubric.criteria.map(({ name, asks }) => `  ${name}: ${asks}`),
+			...rubric.criteria.map(
+				({ name, asks, gate }) => `  ${name}: ${asks}${gate ? " (gate)" : ""}`,
+			),
 			...scripts.map(
-				({ name, passesWhen }) => `  ${name}: ${passesWhen} (a check)`,
+				({ name, passesWhen, script, gate }) =>
+					`  ${name}: ${passesWhen} (${[script ? `script ${script}` : "a check", ...(gate ? ["gate"] : [])].join(", ")})`,
 			),
 			...(rubric.judge ? [`  judge instructions: ${rubric.judge}`] : []),
 			...(judged.length

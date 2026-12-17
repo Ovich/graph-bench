@@ -21,14 +21,21 @@ test("words: a range, either end open; it says how many", () => {
 });
 
 test("numbers-in-sources: every number of the reply is in the sources; none to read is no answer, never a pass", () => {
-	expect(run("numbers-in-sources", "12 years, since 2014", "Since 2014 … 12 years")).toEqual({ pass: true });
+	expect(
+		run("numbers-in-sources", "12 years, since 2014", "Since 2014 … 12 years"),
+	).toEqual({ pass: true });
 	expect(run("numbers-in-sources", "15 years", "12 years")).toEqual({
 		pass: false,
 		why: "not in the sources: 15",
 	});
-	expect(run("numbers-in-sources", "15 years in 2026", "nothing", "ignore ^20\\d\\d$")?.why).toBe(
-		"not in the sources: 15",
-	);
+	expect(
+		run(
+			"numbers-in-sources",
+			"15 years in 2026",
+			"nothing",
+			"ignore ^20\\d\\d$",
+		)?.why,
+	).toBe("not in the sources: 15");
 	expect(run("numbers-in-sources", "15 years", "")).toBeNull();
 });
 
@@ -36,13 +43,25 @@ test("the rubric takes gate and script, and refuses a script it cannot run", () 
 	const read = (rubric: unknown) => rubricOf(JSON.stringify(rubric), () => "");
 	const good = read({
 		judged: [{ name: "true", asks: "is every fact right?", gate: true }],
-		checks: [{ name: "short", passes_when: "45 to 65 words", script: "words 45-65" }],
+		checks: [
+			{ name: "short", passes_when: "45 to 65 words", script: "words 45-65" },
+		],
 	});
 	expect("refused" in good).toBe(false);
 	if ("refused" in good) return;
 	expect(good.checks).toEqual([
-		{ name: "true", passesWhen: "is every fact right?", by: "judge", gate: true },
-		{ name: "short", passesWhen: "45 to 65 words", by: "script", script: "words 45-65" },
+		{
+			name: "true",
+			passesWhen: "is every fact right?",
+			by: "judge",
+			gate: true,
+		},
+		{
+			name: "short",
+			passesWhen: "45 to 65 words",
+			by: "script",
+			script: "words 45-65",
+		},
 	]);
 	const wrong = read({
 		judged: [{ name: "clear", asks: "is it clear?" }],
@@ -120,10 +139,15 @@ test("a gate no worse lets the verdict stand; one nothing could be read for is n
 
 test("a judged gate holds the winner by its per-case grades", () => {
 	const worseOnTrue = Array.from({ length: 8 }, (_, at) =>
-		pair(`c${at}`, "a", { a: true, b: true }, {
-			a: { clear: 8, true: 4 },
-			b: { clear: 5, true: 7 },
-		}),
+		pair(
+			`c${at}`,
+			"a",
+			{ a: true, b: true },
+			{
+				a: { clear: 8, true: 4 },
+				b: { clear: 5, true: 7 },
+			},
+		),
 	);
 	const found = numbersOf(worseOnTrue, {
 		kind: "full",
@@ -141,9 +165,21 @@ test("a judged gate holds the winner by its per-case grades", () => {
 test("the bench runs a rubric's scripts on both sides of every pair, and records each with its hash and the reply it read", () => {
 	const ran = checkedPairs(
 		"unused",
-		[{ name: "short", passesWhen: "short", by: "script", script: "words -3", gate: true }],
 		[
-			{ case: "c", a: { variant: "x", n: 1, text: "one two" }, b: { variant: "y", n: 1, text: "one two three four" } },
+			{
+				name: "short",
+				passesWhen: "short",
+				by: "script",
+				script: "words -3",
+				gate: true,
+			},
+		],
+		[
+			{
+				case: "c",
+				a: { variant: "x", n: 1, text: "one two" },
+				b: { variant: "y", n: 1, text: "one two three four" },
+			},
 		],
 		{},
 		"replies",
@@ -154,11 +190,17 @@ test("the bench runs a rubric's scripts on both sides of every pair, and records
 		b: { short: { pass: false, why: "4 words, -3 asked" } },
 	});
 	expect(ran.ran).toEqual([
-		{ name: "short", script: "words -3", hash: "built-in", reads: "replies", gate: true },
+		{
+			name: "short",
+			script: "words -3",
+			hash: "built-in",
+			reads: "replies",
+			gate: true,
+		},
 	]);
 });
 
-test("a project's script runs in a process of its own, from the project's checks folder; one that throws answers nothing", () => {
+test("a project's script runs in a process of its own, from the project's checks folder; a throw grades nothing and is reported", () => {
 	const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
 	const { join } = require("node:path");
 	const { tmpdir } = require("node:os");
@@ -172,20 +214,103 @@ test("a project's script runs in a process of its own, from the project's checks
 		const self = [process.execPath, join(import.meta.dir, "..", "main.ts")];
 		const ran = checkedPairs(
 			folder,
-			[{ name: "year", passesWhen: "names the year", by: "script", script: "has-year 2024" }],
 			[
-				{ case: "c", a: { variant: "x", n: 1, text: "in 2024" }, b: { variant: "y", n: 1, text: "boom" } },
+				{
+					name: "year",
+					passesWhen: "names the year",
+					by: "script",
+					script: "has-year 2024",
+				},
+			],
+			[
+				{
+					case: "c",
+					a: { variant: "x", n: 1, text: "in 2024" },
+					b: { variant: "y", n: 1, text: "boom" },
+				},
 			],
 			{},
 			"raw",
 			self,
 		);
-		expect(ran.failed).toEqual([]);
+		expect(ran.failed).toEqual(["has-year throws: Error: no on 1 reply"]);
 		expect(ran.pairs[0]?.checks).toEqual({
 			a: { year: { pass: true, why: "2024" } },
 			b: { year: null },
 		});
 		expect(ran.ran[0]?.hash).toMatch(/^[0-9a-f]{8}$/);
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
+});
+
+test("a rubric's refusal names the field at fault", () => {
+	const read = (rubric: unknown) => rubricOf(JSON.stringify(rubric), () => "");
+	const refusedOf = (rubric: unknown) => {
+		const given = read(rubric);
+		return "refused" in given ? given.refused : "";
+	};
+	expect(
+		refusedOf({
+			judged: [{ name: "true", asks: "right?", script: "words 3" }],
+			checks: [{ name: "short", passes_when: "short" }],
+		}),
+	).toStartWith(
+		"judged true: a script is a check's, not a judged criterion's: move it to \"checks\";",
+	);
+	expect(
+		refusedOf({
+			judged: [{ name: "true", asks: "right?", gate: "yes" }],
+			checks: [{ name: "short", passes_when: "short" }],
+		}),
+	).toStartWith("judged true: gate: true or false;");
+	expect(
+		refusedOf({
+			judged: [{ name: "true", asks: "right?" }],
+			checks: [
+				{ name: "n", passes_when: "n", script: "numbers-in-sources ignore (" },
+			],
+		}),
+	).toContain("not a regex");
+	expect(scriptError(undefined, "words 65")).toBeUndefined();
+});
+
+test("a reader of the project's reads each raw reply once for every compare: a text, or left out with its why", () => {
+	const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
+	const { join } = require("node:path");
+	const { tmpdir } = require("node:os");
+	const {
+		isReader,
+		readerOfRule,
+		readerRule,
+		runReader,
+	} = require("../lib/check-scripts");
+	const folder = mkdtempSync(join(tmpdir(), "gbench-readers-"));
+	try {
+		mkdirSync(join(folder, "readers"));
+		writeFileSync(
+			join(folder, "readers", "summary.mjs"),
+			"export default ({ reply }) => { const j = JSON.parse(reply); return j.summary ? j.summary : { leftOut: 'no summary' }; };",
+		);
+		expect(isReader(folder, "summary")).toBe(true);
+		expect(isReader(folder, "replies.jsonl")).toBe(false);
+		const rule = readerRule(folder, "summary");
+		expect(rule).toMatch(/^reader:summary@[0-9a-f]{8}$/);
+		expect(readerOfRule(rule)).toBe("summary");
+		const self = [process.execPath, join(import.meta.dir, "..", "main.ts")];
+		const ran = runReader(
+			folder,
+			"summary",
+			[
+				{ reply: '{"summary":"Ten years in sales."}', case: "c" },
+				{ reply: '{"other":1}', case: "c" },
+				{ reply: "not json", case: "c" },
+			],
+			self,
+		);
+		expect(ran.texts[0]).toBe("Ten years in sales.");
+		expect(ran.texts[1]).toEqual({ leftOut: "no summary" });
+		expect(ran.failed).toContain("reader summary throws:");
 	} finally {
 		rmSync(folder, { recursive: true, force: true });
 	}
