@@ -3,13 +3,10 @@
 // versions and rubric; neither imports it.
 
 import {
-	blindActed,
 	calibrationLabelled,
-	calibrationPairsOf,
 	calibrationView,
 	trustOf,
-	withoutJudged,
-	withoutWords,
+	withoutBaselinePicks,
 } from "./calibration";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail } from "./compare-reads";
@@ -34,11 +31,8 @@ export const Compare = {
 	version: shownVersion,
 	/** `show exp:<n>`'s part from the comparisons: counts, baseline, comparisons and versions a line each, the rubrics. */
 	overview: overviewFor,
-	/** The human as a judge: what they judge now, one act of theirs, and what no page is told meanwhile. */
-	judging: calibrationPairsOf,
-	judge: blindActed,
-	hidden: withoutJudged,
-	hiddenRow: withoutWords,
+	/** A comparison of the baseline without its pairs while the person labels calibration pairs: its picks would tell. */
+	hidden: withoutBaselinePicks,
 	/** The person's calibration of the graders, per criterion: the page's view, one label, and a criterion's trust. */
 	calibration: calibrationView,
 	label: calibrationLabelled,

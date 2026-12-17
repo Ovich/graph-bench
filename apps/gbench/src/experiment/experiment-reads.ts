@@ -93,7 +93,7 @@ import {
 	visibleVerdicts,
 	waitingWords,
 } from "./experiment-verdicts";
-import { humanWaitsOf } from "./experiment-waits";
+import { humanWaitsOf, labellingOf } from "./experiment-waits";
 import {
 	gradesByVariantOf,
 	roundFiguresOf,
@@ -565,12 +565,7 @@ function summaryOf(
 	const isAsked =
 		!experiment.ended &&
 		context.records.experimentEvents.of(experiment.id).at(-1)?.kind === "asked";
-	const now = context.records.comparisons.calibratingNow();
-	const isJudging =
-		now.length > 0 &&
-		context.records.comparisons
-			.of(experiment.id)
-			.some((each) => now.includes(each.id));
+	const isJudging = labellingOf(context, experiment) !== undefined;
 	const spentHere = context.records.experiments.spendOf(experiment.id);
 	return {
 		id: experimentAddress(experiment.id),
@@ -842,13 +837,7 @@ function detailOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): ExperimentDetail {
-	// what the human calibrates on now is in no answer of the page: a decision that stands on it would tell
-	const judged = context.records.comparisons.calibratingNow();
-	const verdicts = currentVerdicts(
-		context.records.verdicts
-			.of(experiment.id)
-			.filter(({ comparison }) => !judged.includes(comparison ?? 0)),
-	);
+	const verdicts = currentVerdicts(context.records.verdicts.of(experiment.id));
 	const events = context.records.experimentEvents.of(experiment.id);
 	const pauses = events.filter(
 		(event) => event.kind === "paused" || event.kind === "continued",
@@ -907,15 +896,17 @@ function stampOf(
 		open.length,
 		open.filter(isJudged).length,
 		filed.length,
-		...held.flatMap(({ setup: { calibration } }) =>
-			calibration
-				? [
-						calibration.finishedAt
-							? "f"
-							: calibration.pairs.filter((pair) => pair.better).length,
-					]
-				: [],
-		),
+		// the person's labels: each one changes the calibration's view
+		...context.records.calibrations
+			.of(id)
+			.map((each) =>
+				each.kind === "skip"
+					? "s"
+					: each.pairs.reduce(
+							(sum, pair) => sum + Object.keys(pair.labels).length,
+							0,
+						),
+			),
 		filed.filter((each) => each.state === "held").length,
 		events,
 		versions,

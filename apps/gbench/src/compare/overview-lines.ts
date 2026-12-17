@@ -45,13 +45,9 @@ const DONE = { keep: "kept", drop: "dropped", "go on": "continue" } as const;
 export const decidedWords = (decision: VersionDecision): string =>
 	`${decision.waits ? `${DECISION_WORDS[decision.kind]}?` : DONE[decision.kind]} ${decision.waits || decision.humanWords ? "human" : "agent"}`;
 
-/** `correcting · 4 left`, `judging 2/3`, `pilot, better on clear 70 % (55–82)`, the evidence line, `self-check`. */
+/** `judging 2/3`, `pilot, better on clear 70 % (55–82)`, the evidence line, `self-check`. */
 export function verdictWords(comparison: Comparison): string {
-	const { calibration, numbers, kind, judges } = comparison;
-	if (calibration && !calibration.found) {
-		const left = calibration.judged.of - calibration.judged.count;
-		return left ? `correcting · ${left} left` : "all picked: finish";
-	}
+	const { numbers, kind, judges } = comparison;
 	if (!numbers) return `judging ${judges.count}/${judges.of}`;
 	if (kind === "selfCheck") return "self-check";
 	return kind === "look"
@@ -59,13 +55,9 @@ export function verdictWords(comparison: Comparison): string {
 		: numbers.evidenceLine;
 }
 
-/** `3 judges`, `3 + human`, `imported`. */
-const judgesWord = ({ judges, calibration, imported }: Comparison) =>
-	imported
-		? "imported"
-		: calibration?.found
-			? `${judges.of} + human`
-			: plural(judges.of, "judge");
+/** `3 judges`, `imported`. */
+const judgesWord = ({ judges, imported }: Comparison) =>
+	imported ? "imported" : plural(judges.of, "judge");
 
 /** What most comparisons need not say. */
 const unusualOf = (comparison: Comparison, inForce: number | undefined) =>
@@ -148,12 +140,7 @@ export function judgedWords(
 				kind !== "selfCheck" &&
 				(a === version.key || b === version.key),
 		)
-		.sort(
-			(one, other) =>
-				other.judges.of +
-				(other.calibration?.found ? 100 : 0) -
-				(one.judges.of + (one.calibration?.found ? 100 : 0)),
-		)[0];
+		.sort((one, other) => other.judges.of - one.judges.of)[0];
 	if (read) return judgesWord(read);
 	if (held.comparisons.some((each) => each.a === version.key && !each.numbers))
 		return "judging";

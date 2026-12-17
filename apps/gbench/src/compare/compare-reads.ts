@@ -16,17 +16,11 @@ import {
 	type HeldVersion,
 } from "../experiment";
 import { Lab } from "../lab";
-import {
-	type ComparisonRecord,
-	isJudged,
-	type PairRecord,
-	sidePicked,
-} from "../records";
-import { calibrationOf, translationsOf, trustOf } from "./calibration";
+import { type ComparisonRecord, isJudged, type PairRecord } from "../records";
+import { translationsOf, trustOf } from "./calibration";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf, casesUnread, commonCases } from "./compare-pairs";
 import { sentOf } from "./compare-sent";
-import { correctedOf } from "./corrections";
 import { judgeFilesStatus, judgesInLines } from "./judge-status";
 
 const wordsIn = (text: string): number =>
@@ -238,8 +232,6 @@ function readComparison(
 				return numbersIn(record, pairs, targets, trust);
 			})()
 		: undefined;
-	const calibration = calibrationOf(record, pairs);
-	const corrected = correctedOf(context, record);
 	const held = context.records.comparisons.of(record.experiment);
 	const isOfBoth = ({ a, b }: ComparisonRecord) =>
 		(a === record.a && b === record.b) || (a === record.b && b === record.a);
@@ -304,8 +296,6 @@ function readComparison(
 		...(setup.leftOut ? { leftOut: setup.leftOut } : {}),
 		messagesLeftOut: setup.messagesLeftOut,
 		...sourcedOf(setup.facts),
-		...(calibration ? { calibration, human: calibration } : {}),
-		...(corrected ? { corrected } : {}),
 		...(numbers
 			? {
 					numbers: {
@@ -364,12 +354,6 @@ export function comparisonDetail(
 			`${variant}/${nth}`,
 		);
 	const readBy = context.records.comparisons.readBy();
-	const { calibration } = record.setup;
-	const theirs = new Map(
-		calibration?.finishedAt
-			? calibration.pairs.map((pair) => [pair.n, pair])
-			: [],
-	);
 	const replyOf = (pair: PairRecord, side: Side): ComparedReply => {
 		const { variant, n: number, text } = pair[side];
 		const held = record.setup.replies
@@ -424,8 +408,6 @@ export function comparisonDetail(
 		sent: sentOf(context, pairs),
 		pairs: pairs.map((pair): ComparedPair => {
 			const held = byCase.get(pair.case) ?? [];
-			const pick = theirs.get(pair.n);
-			const picked = pick && sidePicked(pick);
 			return {
 				n: pair.n,
 				case: pair.case,
@@ -442,15 +424,6 @@ export function comparisonDetail(
 				first: pair.first,
 				...(pair.why && !isOut ? { why: pair.why } : {}),
 				...(pair.criteria && !isOut ? { criteria: pair.criteria } : {}),
-				...(picked
-					? (() => {
-							const calibration = {
-								result: RESULTS[picked],
-								...(pick.why ? { why: pick.why } : {}),
-							};
-							return { calibration, human: calibration };
-						})()
-					: {}),
 				a: replyOf(pair, "a"),
 				b: replyOf(pair, "b"),
 			};

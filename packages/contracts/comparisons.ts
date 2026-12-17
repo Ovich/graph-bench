@@ -456,11 +456,8 @@ export type VersionJudgment =
 	/** Its count on the version, as it stood: a script's count may speak against it. */
 	| ({ on: "script"; check: string } & Count)
 	| { on: "peer"; by: string }
-	/** Their word, or their own picks of a comparison once they finished, for this version and against it. */
-	| {
-			on: "human";
-			picks?: { n: number; won: number; lost: number; tied: number };
-	  }
+	/** Their word. */
+	| { on: "human" }
 	/** It never answered: its failed sends are the evidence, for a drop alone. */
 	| { on: "no answer" };
 
@@ -621,73 +618,6 @@ export interface ExperimentVersion {
 	comparison?: number;
 }
 
-/**
- * The human's own judgment of a comparison, beside the judges' and in none of their numbers. While it goes on, from the
- * draw to their end, no answer to the page has the comparison's `numbers`, its pairs, its words in Activity or a
- * decision on it.
- */
-export interface Calibration {
-	/** Pairs they picked, of those drawn for them. */
-	judged: Count;
-	/** Once they finished: their picks, and how often they picked as the judges did. */
-	found?: {
-		a: number;
-		b: number;
-		ties: number;
-		judgeAgreement: Count;
-		/** @deprecated `judgeAgreement`, for 0.1.x readers. */
-		asJudges?: Count;
-		at: string;
-	};
-}
-
-/** Below it, of the pairs both the human and the judge picked a side of, the judges are not trusted on their rubric yet. */
-export const TRUSTED_FROM = 2 / 3;
-/** Pairs the human is asked to correct the judges on, or all of them where fewer were read. */
-export const CORRECTION_PAIRS = 18;
-
-/** The human's finished picks set against a comparison's judges. Never in a judge's file. */
-export interface Corrected {
-	/** The comparison that holds their picks: this one, or the one `--again` judged again. */
-	n: number;
-	/** Pairs both picked a side of, and how many alike. */
-	agreement: Count;
-	/** Pairs either called a tie. */
-	ties: number;
-	/** Pairs the judge picked otherwise. */
-	differ: number;
-	/** Agreement under `TRUSTED_FROM`: revise the rubric before a keep rests on it. */
-	untrusted?: true;
-	/** After `--again`: the same pairs judged by the rubric before. */
-	before?: { n: number; rubric: number; agreement: Count };
-}
-
-/** A pair the judge picked otherwise than the human, whole, as `show compare:<n> --disagreements` gives it. */
-export interface Disagreement {
-	n: number;
-	case: string;
-	/** For `a`. */
-	human: { result: Exclude<PairResult, "no pick">; why?: string };
-	judge: { result: Exclude<PairResult, "no pick">; why?: string };
-	first: Side;
-	a: ComparedReply;
-	b: ComparedReply;
-	facts?: CaseFacts;
-}
-
-/** Where the human and the judges part: the pairs, then where the judges fail on them. */
-export interface Disagreements {
-	n: number;
-	rubric: number;
-	pairs: Disagreement[];
-	corrected: Corrected;
-	/** Of the pairs picked otherwise where the judge picked a side: it took the longer reply, the one shown first. */
-	longer: Count;
-	first: Count;
-	/** By criterion, of those where the human picked a side and the judge graded both: its grade went against their pick. */
-	criteria: ({ name: string } & Count)[];
-}
-
 /** One comparison, finished or not. Its address is `compare:<n>`, a pair's `compare:<n>/<pair>`. */
 export interface Comparison {
 	/** While its judges are out: `14 of 25 judges in: 9 picking, 16 own`, then each failed file. */
@@ -732,13 +662,7 @@ export interface Comparison {
 	messagesLeftOut: number;
 	/** With `--sources`: the cases a source was given for, of the cases. */
 	sourced?: { count: number; of: number };
-	/** The human's calibration: their own blind picks, beside the judges' numbers. */
-	calibration?: Calibration;
-	/** @deprecated `calibration`, for 0.1.x readers. */
-	human?: Calibration;
-	/** Once the human finished correcting the judges, on this one or the one it judged again: how far its judges agree with them. */
-	corrected?: Corrected;
-	/** Absent while judges are out, and during the human's calibration. */
+	/** Absent while judges are out. */
 	numbers?: ComparisonNumbers;
 	/** The newest self-check of the same rubric, a version against itself: its judge's consistency, and its win rate (near 50 is good). */
 	selfCheck?: { n: number; share?: number } & Count;
@@ -838,10 +762,6 @@ export interface ComparedPair {
 	why?: string;
 	/** By criterion, the pairwise judge's pick for a side and its reason; absent while its judges are out. */
 	criteria?: Record<string, { pick: CriterionPick; why?: string }>;
-	/** The human's pick, once they finished. */
-	calibration?: { result: Exclude<PairResult, "no pick">; why?: string };
-	/** @deprecated `calibration`, for 0.1.x readers. */
-	human?: { result: Exclude<PairResult, "no pick">; why?: string };
 	a: ComparedReply;
 	b: ComparedReply;
 }
@@ -852,50 +772,10 @@ export interface CaseFacts {
 	source?: string;
 }
 
-/** A pair as the human sees it in a calibration: two replies and what they answer. Nothing in it names a side, a version, a length or a time. */
-export interface BlindPair {
-	id: string;
-	facts: CaseFacts;
-	replies: readonly [BlindReply, BlindReply];
-	/** Their pick so far; it can change until they finish. */
-	better?: "1" | "2" | "tie";
-	why?: string;
-}
+/** A reply as the person sees it in a calibration: nothing in it names a side, a version, a length or a time. */
 export interface BlindReply {
 	text: string;
 	translation?: string;
-}
-
-/** `GET /api/comparisons/:n/calibration` (`/picks` deprecated): the pairs the human calibrates on now; 404 when they do not. */
-export interface CalibrationPairs {
-	pairs: BlindPair[];
-	left: number;
-	/** Pairs they had not seen, only when that is why fewer are asked than usual. */
-	unseen?: number;
-}
-
-/**
- * `POST /api/comparisons/:n/calibration` (`/picks` deprecated), the page's one write here; 409 and `{refused}` when it cannot be. `start` draws the pairs, those already `opened` left out,
- * and answers `CalibrationPairs`; a pick is saved at once and answers how many are `left`; `finish` keeps them; `giveUp` drops
- * them, and all shows again.
- */
-export type CalibrationAct =
-	| { act: "start"; opened: number[] }
-	| {
-			act: "pick";
-			id: string;
-			better: "1" | "2" | "tie";
-			why?: string;
-			/** The pick the page showed until now, absent for none: another tab may have changed it. */
-			was?: "1" | "2" | "tie";
-	  }
-	| { act: "finish" }
-	| { act: "giveUp" };
-
-/** 409. `now`: the pair was picked meanwhile, and this is how it stands. */
-export interface CalibrationRefusal {
-	refused: string;
-	now?: CalibrationPairs;
 }
 
 /** `GET /api/comparisons/:n`; `pairs` and `facts` are empty while judges are out, for a pair names its sides. */
@@ -1007,15 +887,6 @@ function judgesWords({
 		? `${who}; a pilot: a kept judge allowed`
 		: `${who}; fresh each file as instructed, not recorded`;
 }
-
-/** @deprecated The names before the human's word of 2026-12-15, for 0.1.x readers: calibration, self-check. */
-export type HumanJudging = Calibration;
-/** @deprecated `CalibrationPairs`. */
-export type BlindJudging = CalibrationPairs;
-/** @deprecated `CalibrationAct`. */
-export type BlindAct = CalibrationAct;
-/** @deprecated `CalibrationRefusal`. */
-export type BlindRefusal = CalibrationRefusal;
 
 /** A pair's criteria where its two grades differ, as `specific 8 vs 6`; none differing, `same on every criterion`; ungraded, undefined. Page and CLI say it alike. */
 export function criteriaDiffering(pair: {

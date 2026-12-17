@@ -2,6 +2,7 @@
 // shown blind, labelled per criterion, agreement per criterion once done; the labels never reach a judge's file.
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type {
 	CalibrationLabelAct,
 	CalibrationView,
@@ -152,4 +153,31 @@ test("judge files never hold the person's labels", async () => {
 		for (const pair of set?.pairs ?? []) expect(text).not.toContain(pair.id);
 		expect(text).not.toMatch(/calibrat|label/i);
 	}
+});
+
+test("a correction of compare:N of before is dropped from the records at open: no overall pick stands for a criterion", async () => {
+	const { bench } = await made();
+	const { records } = bench.context;
+	const { Database } = await import("bun:sqlite");
+	const path = join(records.project.recordsFolder, "records.sqlite");
+	const database = new Database(path);
+	const old = {
+		pairs: [{ n: 1, id: "x", first: "a", better: "1" }],
+		finishedAt: "2026-12-01T00:00:00.000Z",
+	};
+	database.run(
+		"UPDATE comparisons SET setup = json_set(setup, '$.calibration', json(?), '$.human', json(?), '$.calibrationSeen', json('[1]')) WHERE id = 1",
+		[JSON.stringify(old), JSON.stringify(old)],
+	);
+	database.close();
+	const { Records } = await import("../records");
+	const reopened = Records.open(records.project.folder, {
+		home: dirname(dirname(dirname(records.project.recordsFolder))),
+		clock: () => new Date(),
+	});
+	const setup = reopened.comparisons.get(1)?.setup ?? {};
+	reopened.close();
+	expect(Object.keys(setup)).not.toContain("calibration");
+	expect(Object.keys(setup)).not.toContain("human");
+	expect(Object.keys(setup)).not.toContain("calibrationSeen");
 });

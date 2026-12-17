@@ -972,7 +972,7 @@ function changedOf(asked: Asked, open: ComparisonRecord): string[] {
 const isRedrawn = (asked: Asked, open: ComparisonRecord) =>
 	changedOf(asked, open).length > 0;
 
-/** No pair of it has a judge's pick, recorded or written beside its file, and the human has not calibrated on it. */
+/** No pair of it has a judge's pick, recorded or written beside its file. */
 function isUnpicked(context: LabContext, open: ComparisonRecord): boolean {
 	const pairs = context.records.comparisons.pairsOf(open.id);
 	const written = open.setup.files.some((path) => {
@@ -981,7 +981,6 @@ function isUnpicked(context: LabContext, open: ComparisonRecord): boolean {
 	});
 	return (
 		!written &&
-		!open.setup.calibration &&
 		pairs.every((pair) => pair.file === undefined || !isJudged(pair))
 	);
 }

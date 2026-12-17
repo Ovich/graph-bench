@@ -13,11 +13,10 @@ import {
 	versionWords,
 } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
-import {
-	type ComparisonRecord,
-	type ExperimentRecord,
-	sidePicked,
-	type VerdictRecord,
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	VerdictRecord,
 } from "../records";
 import {
 	confirmationOf,
@@ -93,29 +92,6 @@ const comparedOf = (
 		];
 	});
 
-/** The human's own picks for a version against another, of each comparison they judged to the end, the newest last. */
-const pickedOf = (
-	context: ExperimentContext,
-	experiment: ExperimentRecord,
-	{ key }: HeldVersion,
-): (VersionJudgment & { on: "human" })[] =>
-	context.records.comparisons
-		.of(experiment.id)
-		.flatMap(({ id: n, a, b, setup: { calibration } }) => {
-			if (!calibration?.finishedAt || (a !== key && b !== key)) return [];
-			const sides = calibration.pairs.map(sidePicked);
-			const count = (side: string) =>
-				sides.filter((each) => each === side).length;
-			const [won, lost] = a === key ? ["a", "b"] : ["b", "a"];
-			const picks = {
-				n,
-				won: count(won),
-				lost: count(lost),
-				tied: count("tie"),
-			};
-			return [{ on: "human" as const, picks }];
-		});
-
 /** The newest full one with what a version is measured from, whatever was named the baseline. */
 const fromStartOf = (
 	context: ExperimentContext,
@@ -179,7 +155,6 @@ export function judgmentsOf(
 		...[full, look]
 			.flatMap((each) => each ?? [])
 			.sort((one, other) => other.n - one.n),
-		...pickedOf(context, experiment, version).slice(-1),
 		...countsOf(context, experiment, version).map(({ name, count, of }) => ({
 			on: "script" as const,
 			check: name,
@@ -195,12 +170,6 @@ export function judgmentsOf(
 const canRest = (kind: VerdictKind, judgment: VersionJudgment): boolean => {
 	switch (judgment.on) {
 		case "human":
-			// their picks speak for a keep only when they chose it
-			return (
-				kind !== "keep" ||
-				!judgment.picks ||
-				judgment.picks.won > judgment.picks.lost
-			);
 		case "script":
 			return true;
 		case "comparison":
@@ -392,9 +361,7 @@ export function basisWords(basis: DecisionBasis): string {
 		case "peer":
 			return `${basis.by}'s decision`;
 		case "human":
-			return basis.picks
-				? `the human's own picks of compare:${basis.picks.n}, ${basis.picks.won} for it and ${basis.picks.lost} against`
-				: "the human";
+			return "the human";
 		case "no answer":
 			return "its failed samples: the API never gave an output";
 		case "recorded":

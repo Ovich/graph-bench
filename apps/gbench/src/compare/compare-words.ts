@@ -25,7 +25,6 @@ import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { calibrationNext } from "./calibration";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonOf, namesOf } from "./compare-reads";
-import { correctionLines, correctionNext, untrustedWords } from "./corrections";
 import { CAVEAT_WORDS, evidenceRows } from "./evidence-words";
 import { paneOf } from "./pane-lines";
 
@@ -121,7 +120,6 @@ function noteLines(
 	const failed = said.failed.a + said.failed.b;
 	const { pickedTwice } = numbers ?? {};
 	return [
-		...correctionLines(said, names.a),
 		...(said.again
 			? [
 					`the samples of compare:${said.again} by rubric ${said.rubric}: its grades are not set against these`,
@@ -178,7 +176,7 @@ export function comparisonAnswer(
 			context,
 			"compare",
 			[
-				`compare:${record.id}  ${a.label}${against}: ${record.ended ? [foundWords(said), untrustedWords(said)].filter(Boolean).join(" · ") : `judges ${said.judges.count} of ${said.judges.of}`}`,
+				`compare:${record.id}  ${a.label}${against}: ${record.ended ? foundWords(said) : `judges ${said.judges.count} of ${said.judges.of}`}`,
 				...(said.leftOut
 					? [
 							`left out: ${said.leftOut.a} of ${a.label}, ${said.leftOut.b} of ${b.label}: ${said.leftOut.why.join("; ")}`,
@@ -225,12 +223,10 @@ function blockLines(
 	record: ComparisonRecord,
 	said: Comparison,
 ): string[] {
-	const { numbers, calibration } = said;
+	const { numbers } = said;
 	const versions = Experiment.versions(context, experiment);
 	const [a, b] = [versions.get(record.a), versions.get(record.b)];
-	const isOpen = calibration && !calibration.found;
-	if (!numbers || !a || !b || said.kind !== "full" || said.fromStart || isOpen)
-		return [];
+	if (!numbers || !a || !b || said.kind !== "full" || said.fromStart) return [];
 	const { grades, criteria, evidence, evidenceLine } = numbers;
 	const isBaseline =
 		Experiment.reference(context, experiment).version === b.key;
@@ -271,7 +267,6 @@ function blockLines(
 		"grades down": named((each) => each.clear && each.value < 0),
 		checks,
 		change: a.name,
-		judges: untrustedWords(said),
 		unconfirmed:
 			isAsked &&
 			`fresh samples of both${dollars ? `, ~${dollarsText(dollars)}` : ""}`,
@@ -345,9 +340,6 @@ function nextOf(
 				"--again",
 			),
 		];
-	// the human picked otherwise: read where, propose the revision; a decision may still follow
-	const revise = correctionNext(context, record, said.corrected);
-	if (revise.length) return [...revise, ...decisionsOf(context, record, said)];
 	return decisionsOf(context, record, said);
 }
 

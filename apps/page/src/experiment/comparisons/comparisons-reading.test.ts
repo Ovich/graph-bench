@@ -153,16 +153,7 @@ test("who judged is who read its answers, not what the decision on it rests on",
 		judged: { on: "script", check: "dates", count: 61, of: 63 },
 	});
 	const look = { kind: "look", judges: { count: 1, of: 1 } } as const;
-	const byHuman = {
-		judged: { count: 12, of: 12 },
-		found: {
-			a: 5,
-			b: 3,
-			ties: 4,
-			judgeAgreement: { count: 5, of: 12 },
-			at: "2026-12-14T13:00:00.000Z",
-		},
-	};
+
 	const said = (of: typeof kept, ...comparisons: Comparison[]) =>
 		judgedByOf(held({ comparisons }), of);
 	expect(said(kept, comparison(1))).toBe("3 judges, blind");
@@ -172,9 +163,6 @@ test("who judged is who read its answers, not what the decision on it rests on",
 		"3 judges, blind",
 	);
 	expect(said(kept, comparison(2, look))).toBe("1 judge, blind");
-	expect(
-		said(kept, comparison(2), comparison(1, { calibration: byHuman })),
-	).toBe("3 judges, blind, and human");
 	// the other side was read as well
 	expect(said(version("original"), comparison(1))).toBe("3 judges, blind");
 	// a count or a word is no reading

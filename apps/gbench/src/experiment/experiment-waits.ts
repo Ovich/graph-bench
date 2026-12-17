@@ -1,6 +1,6 @@
 // What waits for the human's word in an experiment, each named: what `wait '@exp'` waits for and `show '@exp'` names, the
 // same things the page marks. A keep under `at-end` stops no send, yet it waits for them all the same.
-import { waitingOf } from "@graph-bench/contracts";
+import { type CalibrationSet, waitingOf } from "@graph-bench/contracts";
 import type { ExperimentRecord } from "../records";
 import { isKeepInDoubt, lastKept } from "./experiment-confirmation";
 import {
@@ -34,22 +34,7 @@ export function humanWaitsOf(
 		? lastKept(context, experiment)
 		: undefined;
 	const proposal = rubricProposed(experiment);
-	const now = context.records.comparisons.calibratingNow();
-	const calibrating = context.records.comparisons
-		.of(experiment.id)
-		.filter((each) => now.includes(each.id));
-	// the person's calibration labels: a draw not labelled whole waits for them (criterion-verdicts#D4)
-	const labelling = context.records.calibrations
-		.of(experiment.id)
-		.flatMap((each) =>
-			each.kind !== "skip" &&
-			each.pairs.some((pair) =>
-				each.criteria.some((criterion) => !pair.labels[criterion]),
-			)
-				? [each]
-				: [],
-		)
-		.at(-1);
+	const labelling = labellingOf(context, experiment);
 	// what the mandate's involvement makes due, the verdicts apart: they are named below
 	const due = dueStops({ ...stopFactsOf(context, experiment), waiting: [] });
 	return [
@@ -61,9 +46,25 @@ export function humanWaitsOf(
 				]
 			: []),
 		...(proposal ? [`a change of the rubric: ${proposal.why}`] : []),
-		...calibrating.map((each) => `correcting the judges on compare:${each.id}`),
 		...(labelling
 			? [`labelling ${labelling.pairs.length} pairs on the Calibration page`]
 			: []),
 	];
 }
+
+/** The person's calibration draw not labelled whole: it waits for them (criterion-verdicts#D4). */
+export const labellingOf = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): CalibrationSet | undefined =>
+	context.records.calibrations
+		.of(experiment.id)
+		.flatMap((each) =>
+			each.kind !== "skip" &&
+			each.pairs.some((pair) =>
+				each.criteria.some((criterion) => !pair.labels[criterion]),
+			)
+				? [each]
+				: [],
+		)
+		.at(-1);

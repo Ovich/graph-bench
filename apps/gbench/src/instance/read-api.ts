@@ -2,7 +2,6 @@
 import type {
 	ActivityRow,
 	AgentServerState,
-	CalibrationAct,
 	CalibrationLabelAct,
 	InstanceState,
 	LanggraphConfigState,
@@ -453,42 +452,17 @@ export const comparisonsResponse = (
 	id: string,
 ): Response => {
 	const held = context.records.experiments.get(Number(id.replace("exp:", "")));
-	return found(
-		held && Compare.hidden(context, Compare.in(context, held)),
-		`no experiment ${id}`,
-	);
+	return found(held && Compare.in(context, held), `no experiment ${id}`);
 };
 
 /** `GET /api/comparisons/:n`: one comparison, with its pairs once it is finished. */
 export const comparisonResponse = (
 	context: ExperimentContext,
 	n: string,
-): Response =>
-	found(
-		Compare.hidden(context, Compare.detail(context, Number(n))),
-		`no compare:${n}`,
-	);
-
-/** `GET /api/comparisons/:n/calibration`: the pairs the human calibrates on now, nothing in them naming a side. */
-export const calibrationResponse = (
-	context: ExperimentContext,
-	n: string,
-): Response =>
-	found(
-		Compare.judging(context, Number(n)),
-		`no correction of the judges on compare:${n} now`,
-	);
-
-/** `POST /api/comparisons/:n/calibration`: one act of theirs, kept at once. */
-export async function calibratedResponse(
-	context: ExperimentContext,
-	n: string,
-	request: Request,
-): Promise<Response> {
-	const act = (await request.json().catch(() => ({}))) as CalibrationAct;
-	const answer = Compare.judge(context, Number(n), act);
-	return Response.json(answer, { status: "refused" in answer ? 409 : 200 });
-}
+): Response => {
+	const detail = Compare.detail(context, Number(n));
+	return found(detail && Compare.hidden(context, detail), `no compare:${n}`);
+};
 
 /** `GET /api/experiments/:id/calibration`: the person's calibration of its rubric in force. */
 export const experimentCalibrationResponse = (
@@ -552,7 +526,7 @@ export function activityResponse(
 	return Response.json(
 		context.records.activity
 			.since(Number.isFinite(since) ? since : 0, ACTIVITY_PAGE_MAX)
-			.map((row) => Compare.hiddenRow(context, placedRow(context, row))),
+			.map((row) => placedRow(context, row)),
 	);
 }
 

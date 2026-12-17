@@ -2,7 +2,6 @@
 // picks come to is worked out where it is read, never stored.
 import type { Database } from "bun:sqlite";
 import type {
-	BlindPair,
 	CaseFacts,
 	Comparison,
 	Criterion,
@@ -65,36 +64,7 @@ export interface ComparisonSetup
 	askedAgain?: true;
 	/** By a reply's address, its translation for the human. */
 	translations?: Record<string, string>;
-	/** The human's calibration on it: their own blind picks. */
-	calibration?: CalibrationPicks;
-	/** Pairs the human gave up on: seen since with what the judges found, they are never asked again. */
-	calibrationSeen?: number[];
 }
-
-/** The human's calibration on a comparison: the pairs in the order they are shown, and their picks. */
-export interface CalibrationPicks {
-	/** `n` of the comparison's pairs; `id` is all the page is told. */
-	pairs: {
-		n: number;
-		id: string;
-		first: Side;
-		better?: BlindPair["better"];
-		why?: string;
-	}[];
-	finishedAt?: string;
-	unseen?: number;
-}
-
-/** The side they picked, of a pair whose first reply was `first`. */
-export const sidePicked = ({
-	first,
-	better,
-}: CalibrationPicks["pairs"][number]): Side | "tie" | undefined =>
-	better === undefined || better === "tie"
-		? better
-		: (better === "1") === (first === "a")
-			? "a"
-			: "b";
 
 export interface ComparisonRecord {
 	id: number;
@@ -190,24 +160,9 @@ const comparisonOf = ({ ended, setup, ...row }: Row): ComparisonRecord => ({
 	setup: setupOf(JSON.parse(setup)),
 });
 
-/** Records of before name a self-check `same` and the human's calibration `human`: read in today's words. */
-function setupOf({
-	kind,
-	human,
-	humanSaw,
-	...setup
-}: ComparisonSetup & {
-	human?: CalibrationPicks;
-	humanSaw?: number[];
-}): ComparisonSetup {
-	const calibration = setup.calibration ?? human;
-	const seen = setup.calibrationSeen ?? humanSaw;
-	return {
-		...setup,
-		kind: (kind as string) === "same" ? "selfCheck" : kind,
-		...(calibration ? { calibration } : {}),
-		...(seen ? { calibrationSeen: seen } : {}),
-	};
+/** Records of before name a self-check `same`: read in today's words. */
+function setupOf({ kind, ...setup }: ComparisonSetup): ComparisonSetup {
+	return { ...setup, kind: (kind as string) === "same" ? "selfCheck" : kind };
 }
 
 export const comparisonReadsOf = (database: Database) => ({
@@ -236,16 +191,6 @@ export const comparisonReadsOf = (database: Database) => ({
 				)
 				.all(id)
 				.map(({ pair }) => JSON.parse(pair) as PairRecord),
-		/** Those the human calibrates on now, from the draw until they finish or give up: no page names what they found. */
-		calibratingNow: (): readonly number[] =>
-			keptUntilWrite(database, "judged now", () =>
-				database
-					.query<{ id: number }, []>(
-						"SELECT id FROM comparisons WHERE COALESCE(json_extract(setup, '$.calibration'), json_extract(setup, '$.human')) IS NOT NULL AND COALESCE(json_extract(setup, '$.calibration.finishedAt'), json_extract(setup, '$.human.finishedAt')) IS NULL",
-					)
-					.all()
-					.map(({ id }) => id),
-			),
 		/** By a try's address, the comparisons that read its reply, oldest first. */
 		readBy: (): ReadonlyMap<string, number[]> =>
 			keptUntilWrite(database, "read by", () => {

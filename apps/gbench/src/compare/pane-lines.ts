@@ -26,7 +26,6 @@ import { plural } from "../lib/plural";
 import type { ComparisonRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail } from "./compare-reads";
-import { correctionLines, untrustedWords } from "./corrections";
 import { CAVEAT_WORDS, evidenceRows } from "./evidence-words";
 import {
 	CONFIRMATION_WORDS,
@@ -46,15 +45,10 @@ function verdictLines(
 ): string[] {
 	const { grades, cases, caveat } = numbers;
 	const inForce = held.rubrics.at(-1)?.n;
-	const { calibration, leftOut, earlier = [] } = comparison;
-	const isCalibrating = calibration !== undefined && !calibration.found;
+	const { leftOut, earlier = [] } = comparison;
 	return [
 		[
-			// the agent is told what was found, as ever; the human is not, while they calibrate
-			isCalibrating
-				? `${comparison.kind === "look" ? "pilot, " : ""}${numbers.evidenceLine}`
-				: verdictWords(comparison),
-			!isCalibrating && untrustedWords(comparison),
+			verdictWords(comparison),
 			grades &&
 				`Δ ${signedGrade(grades.value)} · ${grades.a.toFixed(1)} vs ${grades.b.toFixed(1)} of 10`,
 			casesOutOf(comparison),
@@ -122,7 +116,6 @@ function verdictLines(
 					`comparison ${earlier.length + 1} of these two: before it ${earlier.map(({ n }) => `compare:${n}`).join(", ")}`,
 				]
 			: []),
-		...correctionLines(comparison, labelOf(held, comparison.a)),
 	];
 }
 
@@ -329,7 +322,7 @@ export function pairRows(
 										.map(([name, { pick }]) => `${name} ${PICK_WORDS[pick]}`)
 										.join(", ")
 								: (pair.result ?? "judging")
-						}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+						}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
 				),
 			];
 		}),

@@ -108,10 +108,7 @@ function comparedLine(held: ExperimentComparisons, key: VersionKey): string[] {
 	if (met.length === 0) return [];
 	const stood = (each: (typeof met)[number]) => {
 		const { numbers, kind } = each;
-		if (!numbers)
-			return each.calibration && !each.calibration.found
-				? "correcting"
-				: "judging";
+		if (!numbers) return "judging";
 		if (kind === "look") return "pilot";
 		// its evidence is said of `a`: as `b`, only a clear grade difference turns round
 		if (each.a === key) return numbers.evidenceLine;

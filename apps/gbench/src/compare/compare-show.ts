@@ -23,7 +23,6 @@ import type { ExperimentRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail, namesOf } from "./compare-reads";
 import { comparisonAnswer, readingLineOf } from "./compare-words";
-import { disagreementsAnswer } from "./corrections";
 import { baselineLines, overviewLines, rubricLines } from "./overview-lines";
 import { paneOf } from "./pane-lines";
 import { againstOf, versionLines } from "./version-lines";
@@ -38,7 +37,6 @@ const gradesOf = ({ a, b }: ComparedPair): string =>
 export function shownComparison(
 	context: ShowContext,
 	typed: string,
-	options: { disagreements?: boolean } = {},
 ): VerbAnswer {
 	const [, n, at] = /^compare:(\d+)(?:\/(\d+))?$/.exec(typed) ?? [];
 	const record = context.records.comparisons.get(Number(n));
@@ -49,11 +47,6 @@ export function shownComparison(
 		a: namesOf(context, record.experiment, record.a).label,
 		b: namesOf(context, record.experiment, record.b).label,
 	};
-	if (options.disagreements && at === undefined)
-		return {
-			...disagreementsAnswer(context, record, detail, labels),
-			address: `gbench://${context.records.project.name}/compare:${record.id}`,
-		};
 	const whole = comparisonAnswer(context, record);
 	if (at !== undefined) {
 		const pair = detail.pairs.find((each) => each.n === Number(at));
@@ -111,9 +104,8 @@ function pairLines(
 						)
 						.join("; ")
 				: (pair.result ?? "at work")
-		}${pair.calibration ? ` · human ${pair.calibration.result}${pair.calibration.result === pair.result ? "" : ", human differs"}` : ""}${gradesOf(pair)}`,
+		}${gradesOf(pair)}`,
 		...(pair.why ? [`judge: ${pair.why}`] : []),
-		...(pair.calibration?.why ? [`human: ${pair.calibration.why}`] : []),
 		...messages.flatMap(({ role, text }) => [`${role}:`, indented(text)]),
 		...(source ? ["facts:", indented(source)] : []),
 		...reply("a"),

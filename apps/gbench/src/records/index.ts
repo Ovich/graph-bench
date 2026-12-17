@@ -55,7 +55,6 @@ export type {
 	CapturedCallRecord,
 } from "./captured-calls-records";
 export type {
-	CalibrationPicks,
 	CheckMark,
 	ComparisonRecord,
 	ComparisonSetup,
@@ -65,7 +64,7 @@ export type {
 	PairSide,
 	RanScript,
 } from "./comparisons-records";
-export { isJudged, sidePicked } from "./comparisons-records";
+export { isJudged } from "./comparisons-records";
 export type {
 	ExperimentEventRecord,
 	ExperimentRecord,
@@ -897,6 +896,7 @@ function open(folder: string, options: RecordsOptions) {
 	baselinesIntoCases(database);
 	heldCasesAsTest(database);
 	gatesAsGuardrails(database);
+	correctionsDropped(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1223,6 +1223,16 @@ function heldCasesAsTest(database: Database) {
 }
 
 /** A rubric's "gate" is a "guardrail": stored keys renamed once, in place, a dry run's "holds"/"broken" as "held"/"breached". */
+/**
+ * The person's correction of compare:N of before, dropped (criterion-verdicts#D9): its overall picks on a comparison's
+ * pairs have no criterion to stand for, so no per-criterion calibration can be made of them. Runs at every open.
+ */
+function correctionsDropped(database: Database) {
+	database.run(
+		"UPDATE comparisons SET setup = json_remove(setup, '$.calibration', '$.calibrationSeen', '$.human', '$.humanSaw') WHERE COALESCE(json_extract(setup, '$.calibration'), json_extract(setup, '$.calibrationSeen'), json_extract(setup, '$.human'), json_extract(setup, '$.humanSaw')) IS NOT NULL",
+	);
+}
+
 function gatesAsGuardrails(database: Database) {
 	const STATES: Record<string, string> = { holds: "held", broken: "breached" };
 	const renamed = (value: unknown): unknown => {

@@ -116,14 +116,8 @@ export const waitingOf = (held: ExperimentComparisons): VersionDecision[] =>
 		.reverse();
 
 /** Who judged it: never the agent that wrote the version. */
-export const judgesOf = ({
-	judges,
-	calibration,
-	imported,
-}: Comparison): string =>
-	imported
-		? importedWords(imported)
-		: `${countOf(judges.of, "judge")}, blind${calibration?.found ? ", and human" : ""}`;
+export const judgesOf = ({ judges, imported }: Comparison): string =>
+	imported ? importedWords(imported) : `${countOf(judges.of, "judge")}, blind`;
 /** `imported · judged outside the bench · sonnet-judge-v5`. */
 export const importedWords = ({
 	judge,
@@ -131,28 +125,18 @@ export const importedWords = ({
 }: NonNullable<Comparison["imported"]>): string =>
 	`imported · judged outside the bench · ${judge}${blind ? "" : ", not blind"}`;
 
-/** The same on a line: `3 judges`, `3 + human`. */
-export const judgesWordOf = ({
-	judges,
-	calibration,
-	imported,
-}: Comparison): string =>
-	imported
-		? "imported"
-		: calibration?.found
-			? `${judges.of} + human`
-			: countOf(judges.of, "judge");
+/** The same on a line: `3 judges`. */
+export const judgesWordOf = ({ judges, imported }: Comparison): string =>
+	imported ? "imported" : countOf(judges.of, "judge");
 
 export const BEING_JUDGED = "being judged";
 const QUIET_AFTER_MS = 10 * 60_000;
 
 /** How far its judges are; since when, once ten minutes brought no new pick: worked out as it is drawn, by no clock. */
 export function progressOf(
-	{ at, judges, calibration, lastPickAt = at }: Comparison,
+	{ at, judges, lastPickAt = at }: Comparison,
 	now = Date.now(),
 ): string {
-	// its human judge is told apart, by how many they have left
-	if (calibration) return "";
 	const words =
 		judges.of > 1 ? [`${judges.count} of ${judges.of} judges done`] : [];
 	if (now - Date.parse(lastPickAt) > QUIET_AFTER_MS)
@@ -160,13 +144,12 @@ export function progressOf(
 	return words.join(", ");
 }
 
-/** The finished comparison whose judges read its answers: the newest of those with the most, a human among them first. */
+/** The finished comparison whose judges read its answers: the newest of those with the most. */
 function readIn(
 	held: ExperimentComparisons,
 	key: VersionKey,
 ): Comparison | undefined {
-	const weightOf = ({ judges, calibration }: Comparison) =>
-		judges.of + (calibration?.found ? 100 : 0);
+	const weightOf = ({ judges }: Comparison) => judges.of;
 	return held.comparisons
 		.filter(
 			({ a, b, kind, numbers }) =>
@@ -254,15 +237,10 @@ export function useComparisons(experiment: ExperimentDetail) {
  * Its pairs, read when it is opened and kept: a finished comparison changes only with a human who judges it, one under
  * way only as a judge answers.
  */
-export const useComparisonDetail = ({
-	n,
-	numbers,
-	judges,
-	calibration,
-}: Comparison) =>
+export const useComparisonDetail = ({ n, numbers, judges }: Comparison) =>
 	useVersionedRead<ComparisonDetail>(
 		comparisonPathOf(n),
-		numbers ? `finished ${calibration?.found?.at ?? ""}` : `${judges.count}`,
+		numbers ? "finished" : `${judges.count}`,
 	);
 
 export const comparisonPathOf = (n: number): string => `/api/comparisons/${n}`;

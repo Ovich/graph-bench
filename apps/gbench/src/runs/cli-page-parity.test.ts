@@ -1,9 +1,8 @@
 // What the page shows, the agent gets from the CLI under the same names and in the same order: the experiment, a
-// comparison's pane, a version, the baseline, the rubrics' history, a calibration under way.
+// comparison's pane, a version, the baseline, the rubrics' history, calibration pairs being labelled.
 import { afterEach, expect, test } from "bun:test";
-import type { CalibrationAct, CalibrationPairs } from "@graph-bench/contracts";
+import { draw } from "../compare/calibration";
 import { Experiment } from "../experiment";
-import { calibratedResponse } from "../instance/read-api";
 import { comparedBench, holds, judged, RUBRIC } from "./compare-bench";
 import type { TagBench } from "./tag-unit-bench";
 
@@ -149,36 +148,15 @@ test("show '@exp' --rubrics: each rubric, whose and why, its words, what changed
 	expect(text).toContain('· asked by the human · the human: "dates too"');
 });
 
-test("a calibration under way: named in show '@exp', in the brief, and the human's pick beside the judge's", async () => {
+test("calibration pairs being labelled: named in show '@exp' and in the brief, as the page has it", async () => {
 	const { bench } = await walked(8);
 	const context = bench.context as never;
-	const judge = async (act: CalibrationAct) =>
-		(
-			await calibratedResponse(
-				context,
-				"2",
-				new Request("http://x", { method: "POST", body: JSON.stringify(act) }),
-			)
-		).json();
-	const { pairs } = (await judge({
-		act: "start",
-		opened: [],
-	})) as CalibrationPairs;
-	const shown = await bench.show("@exp");
-	expect(shown.text).toContain(
-		"human needed: correcting the judges on compare:2",
-	);
-	expect(Experiment.briefLine(context)).toContain(
-		"human needed: correcting the judges on compare:2",
-	);
-	for (const { id } of pairs) await judge({ act: "pick", id, better: "2" });
-	await judge({ act: "finish" });
-	const texts = await Promise.all(
-		Array.from({ length: 24 }, (_, at) => bench.show(`compare:2/${at + 1}`)),
-	);
-	expect(
-		texts.some(({ text }) =>
-			/: judge won · human lost, human differs/.test(text),
-		),
-	).toBe(true);
+	const experiment = bench.context.records.experiments.current();
+	const rubric = experiment ? Experiment.rubrics(experiment).at(-1) : undefined;
+	if (!rubric) throw new Error("no rubric");
+	const set = draw(context, rubric);
+	if ("refused" in set) throw new Error(set.refused);
+	const named = `human needed: labelling ${set.pairs.length} pairs on the Calibration page`;
+	expect((await bench.show("@exp")).text).toContain(named);
+	expect(Experiment.briefLine(context)).toContain(named);
 });
