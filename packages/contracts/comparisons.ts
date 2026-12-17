@@ -331,6 +331,24 @@ export type SetupStep =
 	| "running";
 
 /** An experiment's start, its parts' current state only (`gbench show '@draft'`, the start page). */
+/** A case on the start page: a recorded request, labelled from its lab's name, with a hint of its input. */
+export interface CaseRow {
+	/** The lab's name: the case's id, for the details and its link. */
+	name: string;
+	/** Its name as a person reads it: the start every case shares dropped, dashes as spaces. */
+	label: string;
+	/** Kept aside: never tuned on, used once at the end. */
+	held: boolean;
+	/** Words across its user messages. */
+	words: number;
+	/** Its language, only when plain to see. */
+	language?: string;
+	/** When it was recorded, ISO. */
+	recorded: string;
+	/** The first prose lines of its last user message, cut short. */
+	preview: string;
+}
+
 export interface ExperimentSetup {
 	steps: { step: SetupStep; state: "done" | "current" | "missing" }[];
 	/** The parts still missing before the person's yes, in words. */
@@ -346,6 +364,8 @@ export interface ExperimentSetup {
 		why?: string;
 		/** Fewer cases than a verdict is asked to stand on: said, never refused. */
 		fewer?: string;
+		/** Each case as a row the person reads: tuning ones first, then the held-out ones. */
+		list?: CaseRow[];
 	};
 	rubric?: RubricWhole & { why?: string };
 	budget?: { dollars: number; estimate?: number; why?: string };

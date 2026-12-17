@@ -860,7 +860,7 @@ function detailOf(
 		...(experiment.rubricProposed
 			? { rubricProposed: experiment.rubricProposed }
 			: {}),
-		setup: setupOf(context, experiment),
+		setup: setupOf(context, experiment, true),
 		cases: caseCountsOf(context, experiment),
 		pause: {
 			paused: experiment.paused,

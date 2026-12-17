@@ -27,6 +27,7 @@ import {
 	HELP_LINE,
 	SELF_CHECK_CONSISTENCY_LEAST,
 } from "./consts";
+import { caseRowsOf } from "./case-list";
 import { lastKept } from "./experiment-confirmation";
 import { drawLine } from "./experiment-draws";
 import {
@@ -416,10 +417,21 @@ const wholeOf = (
 	};
 };
 
+/** The labs a cases name holds: a tag's, oldest first, or the one lab. */
+const labsNamed = (context: ExperimentContext, name?: string) => {
+	if (!name) return [];
+	const tag = /^tag:(.+)$/.exec(name)?.[1];
+	if (tag) return context.records.labs.tagged(tag);
+	const lab = context.records.labs.get(name);
+	return lab ? [lab] : [];
+};
+
 /** The start as the page and `--json` read it: each part's current state, the steps. */
 export function setupOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
+	/** The page's read lists each case; the CLI's answers stay short. */
+	withCases = false,
 ): ExperimentSetup {
 	const { mandate } = experiment;
 	const why = (part: SetupPart) => {
@@ -440,6 +452,14 @@ export function setupOf(
 						...why("cases"),
 						...(fewerCasesOf(mandate.cases)
 							? { fewer: fewerCasesOf(mandate.cases) }
+							: {}),
+						...(withCases
+							? {
+									list: caseRowsOf(
+										labsNamed(context, mandate.cases.of),
+										labsNamed(context, mandate.cases.heldOf),
+									),
+								}
 							: {}),
 					},
 				}
