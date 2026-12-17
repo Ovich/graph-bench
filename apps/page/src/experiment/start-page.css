@@ -203,6 +203,31 @@
 .rubric-baseline {
 	font-variant-numeric: tabular-nums;
 }
+/* anchors and a brief folded: the card stays as short as the others until opened */
+.rubric-anchors {
+	color: var(--mute);
+	font: var(--t1) var(--sans);
+}
+.rubric-anchors summary {
+	cursor: pointer;
+	width: fit-content;
+}
+.rubric-anchors ol {
+	margin: 4px 0 0;
+	padding-left: 18px;
+	color: var(--ink);
+	line-height: 1.45;
+}
+.rubric-anchors li::marker {
+	color: var(--mute);
+	font-variant-numeric: tabular-nums;
+}
+.rubric-brief {
+	margin: 4px 0 0;
+	color: var(--ink);
+	line-height: 1.45;
+	white-space: pre-wrap;
+}
 .rubric-legend {
 	display: flex;
 	align-items: center;

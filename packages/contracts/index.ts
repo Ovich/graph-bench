@@ -1247,6 +1247,12 @@ export interface MandateCheck {
 	gate?: true;
 	/** A script gbench runs on every pair it draws, `<name>` of the project's checks folder or a built-in, with its argument. */
 	script?: string;
+	/** A judged criterion's anchors, grade 1 first: graded 1 to 5 by them. */
+	scale?: string[];
+	/** Graded by a judge of its own, each reply alone (`"by": "own judge"`). */
+	own?: true;
+	/** What its own judge is told beside the question. */
+	brief?: string;
 }
 
 /** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */

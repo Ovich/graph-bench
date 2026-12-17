@@ -18,6 +18,31 @@ export const GRADE_SCALE: readonly (readonly [grade: number, words: string])[] =
 		[2, "not met: wrong, confusing or beside the point"],
 	];
 
+/** Grades of a criterion with anchors: from 1 to 5, one line each, said to its judge and shown to the human. */
+export const ANCHORED_MOST = 5;
+
+/** A judged criterion of a rubric, as a comparison holds it. */
+export interface Criterion {
+	name: string;
+	asks: string;
+	/** A gate of the rubric: the winner must not be clearly worse on it. */
+	gate?: true;
+	/** Its anchors, grade 1 first: graded 1 to 5 by them; absent, 1 to 10 by the bench's scale. */
+	scale?: string[];
+	/** Graded by a judge of its own, each reply alone, never by the judge that picks. */
+	own?: true;
+	/** What its own judge is told beside the question. */
+	brief?: string;
+}
+
+/** The grades a criterion takes: `1-5` with anchors, else `1-10`. */
+export const gradesTaken = ({ scale }: Pick<Criterion, "scale">): string =>
+	scale ? `1-${scale.length}` : "1-10";
+
+/** Who grades it, in a word: `judge`, `own judge`. */
+export const gradedBy = ({ own }: Pick<Criterion, "own">): string =>
+	own ? "own judge" : "judge";
+
 /** A mean over the cases and where it lies, at 95 % unless said. */
 export interface Interval {
 	value: number;
@@ -42,6 +67,10 @@ export interface CriterionStep extends GradeStep {
 	name: string;
 	/** A gate of the rubric: the winner must not be clearly worse on it. */
 	gate?: true;
+	/** Graded by a judge of its own, each reply alone. */
+	own?: true;
+	/** Its highest grade where it is not 10: 5, by anchors. */
+	top?: number;
 }
 
 /** A script's pass or fail on both sides of a comparison's pairs, run by the bench as it drew them. */
@@ -246,7 +275,7 @@ export interface ComparisonNumbers {
 export interface Rubric {
 	/** Its place in `rubrics`, from 1: what a comparison names. */
 	n: number;
-	criteria: { name: string; asks: string; gate?: true }[];
+	criteria: Criterion[];
 	/** The project's own instructions to the judge, `coach@3f2a`. */
 	judge?: string;
 	/** In words, as the CLI prints them: `coach@3f2a, 1,240 characters, changed, 14 lines`. The text whole is in the mandate. */
@@ -271,7 +300,7 @@ export interface RubricChanges {
 
 /** A rubric whole, as a draft shows it: judged criteria, a script's checks, the judge's brief text. */
 export interface RubricWhole {
-	criteria: { name: string; asks: string; gate?: true }[];
+	criteria: Criterion[];
 	checks: {
 		name: string;
 		passesWhen: string;
@@ -678,6 +707,15 @@ export interface ComparedReply {
 	grades?: Record<string, number>;
 	/** Their mean, rounded by the bench to one decimal (6, 7.3): shown as it is. Absent with them. */
 	grade?: number;
+	/** What a criterion's own judge flagged in it: the words, and why. */
+	flags?: ReplyFlag[];
+}
+
+/** A passage an own judge flagged in a reply. */
+export interface ReplyFlag {
+	criterion: string;
+	text: string;
+	why: string;
 }
 
 /** One pair of a finished comparison. */

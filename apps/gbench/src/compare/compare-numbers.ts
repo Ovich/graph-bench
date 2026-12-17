@@ -28,8 +28,10 @@ export interface JudgedPair {
 	first: Side;
 	/** Absent when no judge gave a usable pick: the pair is left out of every number. */
 	better?: Side | "tie";
-	/** By criterion; absent for a pair no judge read. */
+	/** By criterion, the picking judge's; absent for a pair no judge read. */
 	grades?: Record<Side, Record<string, number>>;
+	/** By criterion graded by a judge of its own, each reply alone; a side it did not grade has none. */
+	ownGrades?: Record<Side, Record<string, number>>;
 	/** The bench's scripts, by check: pass or fail, null where one could not run. */
 	checks?: Record<Side, Record<string, { pass: boolean } | null>>;
 	/** The two replies are the same. */
@@ -94,7 +96,10 @@ function byCaseOf<Pair extends Pick<JudgedPair, "case">>(
 	const cases = Map.groupBy(
 		pairs.flatMap((pair) => {
 			const value = valueIn(pair);
-			return value === undefined ? [] : [{ of: pair.case, value }];
+			// a grade a judge did not give is no number
+			return value === undefined || !Number.isFinite(value)
+				? []
+				: [{ of: pair.case, value }];
 		}),
 		(each) => each.of,
 	);
@@ -181,7 +186,11 @@ export function isClearlyMore(down: number, up: number): boolean {
 function worseOf(byCase: readonly number[]): Side | undefined {
 	const down = byCase.filter((each) => each < 0).length;
 	const up = byCase.filter((each) => each > 0).length;
-	return isClearlyMore(down, up) ? "a" : isClearlyMore(up, down) ? "b" : undefined;
+	return isClearlyMore(down, up)
+		? "a"
+		: isClearlyMore(up, down)
+			? "b"
+			: undefined;
 }
 
 /** A script's pass or fail on both sides, and the side clearly worse on it. */
@@ -234,8 +243,7 @@ function gatesOf(
 		const byCase = byCaseOf(pairs, ({ grades, isEqual }) =>
 			isEqual
 				? 0
-				: grades &&
-					(grades.a[name] as number) - (grades.b[name] as number),
+				: grades && (grades.a[name] as number) - (grades.b[name] as number),
 		);
 		if (!byCase.length) return [{ name, by: "judge", state: "not checked" }];
 		const worse = worseOf(byCase);
@@ -265,6 +273,10 @@ export function numbersOf(
 		criteria: readonly string[];
 		/** The rubric's gates among its criteria. */
 		gates?: readonly string[];
+		/** Its criteria graded by a judge of their own. */
+		own?: readonly string[];
+		/** A criterion's top grade where it is not 10: 5, by anchors. */
+		tops?: Readonly<Record<string, number>>;
 		/** The scripts the bench ran on the pairs. */
 		scripts?: readonly { name: string; gate?: true }[];
 		isShort: boolean;
@@ -308,8 +320,20 @@ export function numbersOf(
 					: undefined;
 	const isVerdict = options.kind === "full" || options.kind === "imported";
 	const checks = (options.scripts ?? []).map((each) => checkStepOf(all, each));
+	// a criterion's numbers read its own judge's grades where it has one, the picking judge's otherwise
+	const byCriterion = pairs.map((pair) =>
+		pair.ownGrades
+			? {
+					...pair,
+					grades: {
+						a: { ...pair.grades?.a, ...pair.ownGrades.a },
+						b: { ...pair.grades?.b, ...pair.ownGrades.b },
+					},
+				}
+			: pair,
+	);
 	const gates = gatesOf(
-		pairs,
+		byCriterion,
 		options.criteria.map((name) => ({
 			name,
 			...(options.gates?.includes(name) ? { gate: true as const } : {}),
@@ -375,13 +399,21 @@ export function numbersOf(
 		pairs: { won: ended("a"), lost: ended("b"), tied: ended("tie"), noPick },
 		...(equal ? { equal } : {}),
 		...(graded.length ? { grades: stepOf(pairs, wholeOf, T_95, isLook) } : {}),
-		criteria: graded.length
-			? options.criteria.map((name) => ({
-					name,
-					...(options.gates?.includes(name) ? { gate: true as const } : {}),
-					...stepOf(pairs, (grades) => grades[name] as number, T_99, isLook),
-				}))
-			: [],
+		criteria:
+			graded.length || byCriterion.some((pair) => pair.grades)
+				? options.criteria.map((name) => ({
+						name,
+						...(options.gates?.includes(name) ? { gate: true as const } : {}),
+						...(options.own?.includes(name) ? { own: true as const } : {}),
+						...(options.tops?.[name] ? { top: options.tops[name] } : {}),
+						...stepOf(
+							byCriterion,
+							(grades) => grades[name] as number,
+							T_99,
+							isLook,
+						),
+					}))
+				: [],
 		...(checks.length ? { checks } : {}),
 		...(gates.length ? { gates } : {}),
 		words: {

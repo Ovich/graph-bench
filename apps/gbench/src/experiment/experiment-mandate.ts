@@ -8,8 +8,8 @@ import type {
 	MandateRubric,
 	SetupPart,
 } from "@graph-bench/contracts";
+import { ANCHORED_MOST, involveWordsOf } from "@graph-bench/contracts";
 import { scriptError } from "../lib/check-scripts";
-import { involveWordsOf } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { namedByText } from "../lib/named-by-text";
 import { plural } from "../lib/plural";
@@ -81,7 +81,7 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 }
 
 const CHECKS_FORM =
-	'rubric: { "judged": [{ name, asks, gate? }], at most 5, "checks": [{ name, passes_when, script?, gate? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; script: "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; gate: true, the winner must not be clearly worse on it';
+	'rubric: { "judged": [{ name, asks, gate?, scale?, by?, brief? }], at most 5, "checks": [{ name, passes_when, script?, gate? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; script: "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; gate: true, the winner must not be clearly worse on it; scale: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by them; by: "own judge", graded by a judge of its own, each reply alone, told brief';
 /** Judged criteria a rubric holds at most; a script's checks, any number. */
 export const JUDGED_MOST = 5;
 
@@ -95,8 +95,27 @@ function checkError(check: unknown): string | undefined {
 	const said = check.asks ?? check.passes_when;
 	if (typeof said !== "string" || !said.trim())
 		return `${kind} ${name}: ${kind === "check" ? "passes_when" : "asks"}: the question, one line`;
-	if (check.by !== undefined && check.by !== "judge" && check.by !== "script")
-		return `${kind} ${name}: by: judge or script`;
+	if (
+		check.by !== undefined &&
+		check.by !== "judge" &&
+		check.by !== "script" &&
+		check.by !== OWN_JUDGE
+	)
+		return `${kind} ${name}: by: "judge" or "${OWN_JUDGE}"`;
+	if (
+		kind === "check" &&
+		(check.scale !== undefined || check.brief !== undefined)
+	)
+		return `check ${name}: scale and brief are a judged criterion's: a check passes or fails`;
+	if (check.scale !== undefined && !scaleOf(check.scale))
+		return `judged ${name}: scale: { "1": "<what a 1 is>", "2": …, "5": "…" }, ${ANCHORED_MOST} lines, each one line`;
+	if (
+		check.brief !== undefined &&
+		(typeof check.brief !== "string" || !check.brief.trim())
+	)
+		return `judged ${name}: brief: what its own judge is told, text`;
+	if (check.brief !== undefined && check.by !== OWN_JUDGE)
+		return `judged ${name}: brief is told to a criterion's own judge: add "by": "${OWN_JUDGE}"`;
 	if (check.gate !== undefined && typeof check.gate !== "boolean")
 		return `${kind} ${name}: gate: true or false`;
 	if (check.script !== undefined) {
@@ -110,6 +129,28 @@ function checkError(check: unknown): string | undefined {
 	return undefined;
 }
 
+/** A judged criterion graded by a judge of its own, as the rubric file says it. */
+const OWN_JUDGE = "own judge";
+
+/** Anchors, grade 1 first: `{ "1": …, "5": … }` or a list of five; else none. */
+function scaleOf(value: unknown): string[] | undefined {
+	const lines = Array.isArray(value)
+		? value
+		: isRecord(value)
+			? Array.from({ length: ANCHORED_MOST }, (_, at) => value[String(at + 1)])
+			: [];
+	const exact =
+		lines.length === ANCHORED_MOST &&
+		(Array.isArray(value) ||
+			Object.keys(value as object).length === ANCHORED_MOST);
+	return exact &&
+		lines.every(
+			(line) => typeof line === "string" && line.trim() && !line.includes("\n"),
+		)
+		? lines.map((line) => String(line).trim())
+		: undefined;
+}
+
 /** `good` as a rubric (ideas-and-judge#1265). */
 function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 	const wrong = value.map(checkError).find(Boolean);
@@ -120,6 +161,11 @@ function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 			passesWhen: String(check.asks ?? check.passes_when).trim(),
 			by: check.by === "script" ? "script" : "judge",
 			...(check.gate ? { gate: true as const } : {}),
+			...(check.by === OWN_JUDGE ? { own: true as const } : {}),
+			...(check.scale !== undefined
+				? { scale: scaleOf(check.scale) as string[] }
+				: {}),
+			...(typeof check.brief === "string" ? { brief: check.brief.trim() } : {}),
 			...(typeof check.script === "string"
 				? { script: check.script.trim() }
 				: {}),

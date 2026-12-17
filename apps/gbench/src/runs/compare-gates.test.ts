@@ -78,7 +78,7 @@ test("--checks-only: the scripts on the samples a comparison would read, failing
 		"scripts only, rubric 1, in force, on 12 pairs of 6 cases",
 	);
 	expect(dry.text).toMatch(
-		/short v1 .* 0\/12 · the original 12\/12 .*gate\) {2}gate: broken \(.* worse on 6 of 6 cases\)/,
+		/short v1 0\/12 · original 12\/12 .*gate\) {2}gate: broken \(v1 worse on 6 of 6 cases\)/,
 	);
 	expect(dry.text).toContain("no sources: scripts see none");
 	expect(dry.text).toContain("4 words, -3 asked");
@@ -117,7 +117,7 @@ test("--checks-only in a draft: the scripts read the samples its cases already h
 		"on samples from before this experiment: 12 samples per side, the versions of exp:1",
 	);
 	expect(dry.text).toContain("rubric 1 of exp:2 (draft)");
-	expect(dry.text).toMatch(/short v1 .* 0\/12 · the original 12\/12/);
+	expect(dry.text).toMatch(/short v1 0\/12 · original 12\/12/);
 	expect(dry.next).toEqual([
 		"gbench show '@draft'",
 		"gbench experiment --agreed '<their words>'",

@@ -51,6 +51,8 @@ export type {
 	CheckMark,
 	ComparisonRecord,
 	ComparisonSetup,
+	OwnFiles,
+	OwnGrade,
 	PairRecord,
 	PairSide,
 	RanScript,

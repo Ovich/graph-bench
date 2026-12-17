@@ -65,6 +65,8 @@ export const MANDATE_EXAMPLE = [
 	"    numbers-in-sources [ignore <regex>], the regex matched against each number and the up to 3 words after it (\"10 years of career\"); else <name> runs <name>.mjs in the scripts folder every draft prints (scripts: <path>): export default ({ reply, sources, case, arg }) =>",
 	"    ({ pass, why }), or null when it has nothing to read; 10 s a reply; a throw or another shape is reported, never a pass",
 	"  gate: true on a criterion or check: the winner must not be clearly worse on it, case by case; else the verdict is inconclusive",
+	'  scale on a judged criterion: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by these anchors instead of 1 to 10',
+	'  "by": "own judge" on a judged criterion: a judge of its own grades it, each reply alone, told "brief": "<what to flag>"; the picking judge no longer grades it, its files come with the others',
 	'    reply: a string, the answer as the judges would read it without --replies, e.g. "He led 4 teams over 13 years." (a JSON answer pretty-printed)',
 	"  --checks-only: gbench compare <version> [<other>] --checks-only tries the scripts before they gate, free, nothing recorded; in a draft, on the samples its cases already hold",
 	"  readers: replies \"<name>\" (or --replies <name>) is <name>.mjs in the readers folder every draft prints, export default ({ reply, case }) => text; with sources \"<folder>\" (or --sources), kept: every compare reads them, no flag",

@@ -197,8 +197,12 @@ function CriterionCard(props: {
 	script?: string;
 	baseline?: Whole["checks"][number]["baseline"];
 	dryRun?: Whole["checks"][number]["dryRun"];
+	/** Its anchors, grade 1 first. */
+	anchors?: string[];
+	/** What its own judge is told beside the question. */
+	brief?: string;
 }) {
-	const { baseline, dryRun } = props;
+	const { baseline, dryRun, anchors, brief } = props;
 	return (
 		<li className={`rubric-card${props.gate ? " gated" : ""}`}>
 			<div className="rubric-card-head">
@@ -216,6 +220,23 @@ function CriterionCard(props: {
 				</span>
 			</div>
 			<p className="rubric-card-asks">{props.asks}</p>
+			{(anchors || brief) && (
+				<details className="rubric-anchors">
+					<summary>
+						{[anchors && `${anchors.length} anchors`, brief && "brief"]
+							.filter(Boolean)
+							.join(" · ")}
+					</summary>
+					{brief && <p className="rubric-brief">{brief}</p>}
+					{anchors && (
+						<ol>
+							{anchors.map((line) => (
+								<li key={line}>{line}</li>
+							))}
+						</ol>
+					)}
+				</details>
+			)}
 			{(props.script || baseline || dryRun) && (
 				<div className="rubric-card-foot">
 					{props.script && <code>{props.script}</code>}
@@ -279,14 +300,16 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 			)}
 			<h4>Judged · {rubric.criteria.length} of at most 5</h4>
 			<ul className="rubric-cards">
-				{rubric.criteria.map(({ name, asks, gate }) => (
+				{rubric.criteria.map(({ name, asks, gate, own, scale, brief }) => (
 					<CriterionCard
 						key={name}
 						name={name}
 						asks={asks}
-						grader="judge"
-						scale="1–10"
+						grader={own ? "own judge" : "judge"}
+						scale={scale ? `1–${scale.length}` : "1–10"}
 						{...(gate ? { gate } : {})}
+						{...(scale ? { anchors: scale } : {})}
+						{...(brief ? { brief } : {})}
 					/>
 				))}
 			</ul>

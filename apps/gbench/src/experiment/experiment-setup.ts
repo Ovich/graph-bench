@@ -515,8 +515,20 @@ export function setupMarkdown(
 					"| name | question | graded by | gate |",
 					"| --- | --- | --- | --- |",
 					...rubric.criteria.map(
-						({ name, asks, gate }) =>
-							`| ${cell(name)} | ${cell(asks)} | judge, 1-10 | ${gate ? "gate" : ""} |`,
+						({ name, asks, gate, own, scale }) =>
+							`| ${cell(name)} | ${cell(asks)} | ${own ? "own judge" : "judge"}, ${scale ? `1-${scale.length}` : "1-10"} | ${gate ? "gate" : ""} |`,
+					),
+					...rubric.criteria.flatMap(({ name, scale, brief }) =>
+						scale || brief
+							? [
+									"",
+									`${name}:`,
+									...(brief ? ["", `> ${brief}`] : []),
+									...(scale
+										? ["", ...scale.map((line, at) => `${at + 1}. ${line}`)]
+										: []),
+								]
+							: [],
 					),
 					"",
 					`Checks (${rubric.checks.length}):`,
@@ -598,7 +610,8 @@ function partWords(
 				const checks = rubric.checks.filter((each) => each.by === "script");
 				const run = checks.filter((each) => each.script).length;
 				const gates = rubric.checks.filter((each) => each.gate).length;
-				return `${criteriaOf(rubric).length} judged of at most 5, ${plural(checks.length, "check")}${run ? ` (${run} run by the bench)` : ""}${
+				const own = rubric.checks.filter((each) => each.own);
+				return `${criteriaOf(rubric).length} judged of at most 5${own.length ? ` (${plural(own.length, "own judge")}: ${own.map((each) => each.name).join(", ")})` : ""}, ${plural(checks.length, "check")}${run ? ` (${run} run by the bench)` : ""}${
 					gates
 						? `, ${plural(gates, "gate")}: ${rubric.checks
 								.filter((each) => each.gate)

@@ -65,6 +65,13 @@ import {
 	picksWritten,
 	writeJudgeFile,
 } from "./judge-files";
+import {
+	answersPathOf,
+	ownAnswered,
+	ownFileAgain,
+	ownFilesOf,
+	withOwnGrades,
+} from "./own-judges";
 
 const PAIRS_A_CASE = 3;
 const HELP = "gbench compare --help";
@@ -683,24 +690,27 @@ function judgedBy(
 	]
 		.sort((one, other) => one.n - other.n)
 		.map((pair, at) => ({ ...pair, n: at + 1, blindId: blindId() }));
-	const setupOf = (made: number): ComparisonSetup => ({
-		...setup,
-		criteria,
-		rubric: Experiment.rubrics(experiment).length,
-		...(scripted.ran.length ? { scripts: scripted.ran } : {}),
-		...(judge ? { judge: judge.name, instructions: judge.text } : {}),
-		files: files.map((_, at) =>
-			join(
-				out ?? judgesFolderOf(context.records.project, made),
-				`judge-${at + 1}.txt`,
-			),
-		),
-	});
+	const setupOf = (made: number): ComparisonSetup => {
+		const folder = out ?? judgesFolderOf(context.records.project, made);
+		const own = ownFilesOf(criteria, pairs, setup.facts, folder);
+		return {
+			...setup,
+			criteria,
+			rubric: Experiment.rubrics(experiment).length,
+			...(scripted.ran.length ? { scripts: scripted.ran } : {}),
+			...(judge ? { judge: judge.name, instructions: judge.text } : {}),
+			files: files.map((_, at) => join(folder, `judge-${at + 1}.txt`)),
+			...(own.length ? { own } : {}),
+		};
+	};
 	let id: number;
 	if (replacing) {
 		id = replacing.id;
 		for (const path of replacing.setup.files)
 			for (const each of [path, picksPathOf(path)])
+				if (existsSync(each)) rmSync(each);
+		for (const path of ownPaths(replacing.setup))
+			for (const each of [path, answersPathOf(path)])
 				if (existsSync(each)) rmSync(each);
 		comparisons.rebuild(id, pairs, setupOf(id));
 	} else
@@ -708,9 +718,14 @@ function judgedBy(
 	const record = comparisons.get(id) as ComparisonRecord;
 	writeMissing(context, record, pairs);
 	return withLines(
-		files.length === 0
+		files.length === 0 && !record.setup.own
 			? readPicks(context, record, "")
-			: judgesAnswer(context, record, record.setup.files, EXIT.done),
+			: judgesAnswer(
+					context,
+					record,
+					[...record.setup.files, ...ownPaths(record.setup)],
+					EXIT.done,
+				),
 		[...(said ?? []), ...unsourced, ...scripted.failed],
 	);
 }
@@ -1046,6 +1061,34 @@ function writeMissing(
 					picksPathOf(path),
 				),
 			);
+	for (const { criterion, files } of record.setup.own ?? []) {
+		const held = record.setup.criteria.find((each) => each.name === criterion);
+		for (const path of files)
+			if (held && !existsSync(path))
+				writeJudgeFile(
+					path,
+					ownFileAgain(held, path, pairs, record.setup.facts, files),
+				);
+	}
+}
+
+/** The criteria these own judges' files grade, named once each. */
+const ownNames = (setup: ComparisonSetup, files: readonly string[]): string =>
+	(setup.own ?? [])
+		.filter((each) => each.files.some((path) => files.includes(path)))
+		.map((each) => each.criterion)
+		.join(", ");
+
+/** Every own judge's file of a comparison, in order. */
+const ownPaths = (setup: Pick<ComparisonSetup, "own">): string[] =>
+	(setup.own ?? []).flatMap(({ files }) => files);
+
+/** The own judges' files not answered yet. */
+function ownOut(setup: ComparisonSetup): string[] {
+	return (setup.own ?? []).flatMap(({ criterion, files }) => {
+		const held = setup.criteria.find((each) => each.name === criterion);
+		return held ? files.filter((path) => !ownAnswered(held, path)) : [];
+	});
 }
 
 /** What to do with the files, short: a look is asked for often. */
@@ -1056,7 +1099,12 @@ function judgesAnswer(
 	exit: typeof EXIT.done | typeof EXIT.stillRunning,
 ): VerbAnswer {
 	const isLook = record.setup.kind === "look";
-	const at = new Set(files.map((path) => record.setup.files.indexOf(path) + 1));
+	const owned = new Set(ownPaths(record.setup));
+	const ownOut = files.filter((path) => owned.has(path));
+	const pickers = files.filter((path) => !owned.has(path));
+	const at = new Set(
+		pickers.map((path) => record.setup.files.indexOf(path) + 1),
+	);
 	const pairs = context.records.comparisons
 		.pairsOf(record.id)
 		.filter((pair) => pair.file !== undefined && at.has(pair.file)).length;
@@ -1067,9 +1115,14 @@ function judgesAnswer(
 			]
 		: [
 				`judges: ${files.length === 1 ? "1 fresh agent" : `${files.length} fresh agents`} (type graph-bench:judge if you have it)${files.length === 1 ? "" : ", one per file, all at once"}`,
-				...(files.length > 1
+				...(pickers.length > 1
 					? [
-							`${files.length} judges: ${plural(pairs, "pair")}, at most ${PAIRS_MOST} a judge`,
+							`${pickers.length} judges: ${plural(pairs, "pair")}, at most ${PAIRS_MOST} a judge`,
+						]
+					: []),
+				...(ownOut.length
+					? [
+							`${plural(ownOut.length, "own judge")}: ${ownNames(record.setup, ownOut)}, each reply alone`,
 						]
 					: []),
 				"not: the judge kept on for pilots",
@@ -1112,10 +1165,17 @@ function readPicks(
 			setup.criteria,
 		).map((pair) => [pair.n, pair]),
 	);
-	const pairs = held.map((pair) => picked.get(pair.n) ?? pair);
+	const pairs = withOwnGrades(
+		setup.criteria,
+		setup.own,
+		held.map((pair) => picked.get(pair.n) ?? pair),
+	);
 	const open = pairs.filter((pair) => !pair.better);
 	const answered = filesAnswered(record, pairs);
-	const out = setup.files.filter((_, at) => !answered[at]);
+	const out = [
+		...setup.files.filter((_, at) => !answered[at]),
+		...ownOut(setup),
+	];
 	if (out.length) {
 		comparisons.pick(
 			id,
@@ -1154,7 +1214,7 @@ function readPicks(
 		return judgesAnswer(context, asked, files, EXIT.stillRunning);
 	}
 	const numbers = numbersIn(record, pairs);
-	comparisons.pick(id, [...picked.values()], {
+	comparisons.pick(id, setup.own ? pairs : [...picked.values()], {
 		isEnded: true,
 		...(numbers
 			? {
@@ -1263,7 +1323,8 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 		reads,
 		selfCommand(),
 	);
-	const label = { a: a.label, b: b.label };
+	// short names: a version's words once in the head, never on every line
+	const label = { a: a.address, b: b.address };
 	const lines = scripted.ran.flatMap((ran) => {
 		const step = checkStepOf(scripted.pairs, ran);
 		const failing = (["a", "b"] as const).flatMap((side) =>
@@ -1304,6 +1365,7 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 					]),
 			...(hasSources(drawn.facts) ? [] : [NO_SOURCES]),
 			`scripts only, ${asked.scriptsRubric?.words ?? "the rubric in force"}, on ${plural(scripted.pairs.length, "pair")} of ${plural(new Set(scripted.pairs.map((pair) => pair.case)).size, "case")}, the reply ${reads === "replies" ? "as --replies gives it" : "as the model wrote it"}; no judge, nothing recorded but these figures, as the last dry run`,
+			`${a.label} against ${b.label}`,
 			...lines,
 			...scripted.failed,
 		].join("\n"),

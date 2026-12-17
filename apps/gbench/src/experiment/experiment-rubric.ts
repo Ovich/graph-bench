@@ -1,7 +1,7 @@
 // A rubric that changes (the compare spec §2, second slice). Two ways and no third: the human asked for it, and it holds at
 // once with their words; or the agent proposes it, says why, and nothing changes until their yes. A proposal stops nothing.
 // The experiment keeps every rubric that held, the one in force last; comparisons name theirs by number.
-import { scriptsError } from "../lib/check-scripts";
+
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type {
@@ -11,6 +11,7 @@ import type {
 	RubricChanges,
 	VerbAnswer,
 } from "@graph-bench/contracts";
+import { scriptsError } from "../lib/check-scripts";
 import { gbenchLine } from "../lib/command-lines";
 import { refused } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
@@ -90,19 +91,30 @@ function regradedOf(
 				(check.script
 					? `${name} now script ${check.script}`
 					: `${name} no longer a script`),
+			!was.own !== !check.own &&
+				`${name} ${check.own ? "now by its own judge" : "back to the judge that picks"}`,
+			(was.scale ?? []).join("\n") !== (check.scale ?? []).join("\n") &&
+				(check.scale
+					? `${name} graded 1-${check.scale.length} by anchors`
+					: `${name} graded 1-10`),
+			check.own && was.brief !== check.brief && `${name}'s brief reworded`,
 		].filter((each): each is string => Boolean(each));
 	});
 	return regraded.length ? { regraded } : {};
 }
 
-/** How a criterion is graded, after its words: ` (gate)`, ` (script words 45-65, gate)`, ` (a check)`. */
+/** How a criterion is graded, after its words: ` (gate)`, ` (script words 45-65, gate)`, ` (own judge, 1-5, gate)`. */
 export const gradedMark = ({
 	by,
 	script,
 	gate,
-}: Pick<MandateCheck, "by" | "script" | "gate">): string => {
+	own,
+	scale,
+}: Pick<MandateCheck, "by" | "script" | "gate" | "own" | "scale">): string => {
 	const marks = [
 		script ? `script ${script}` : by === "script" ? "a check" : "",
+		own ? "own judge" : "",
+		scale ? `1-${scale.length}` : "",
 		gate ? "gate" : "",
 	].filter(Boolean);
 	return marks.length ? ` (${marks.join(", ")})` : "";

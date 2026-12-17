@@ -63,13 +63,48 @@ export function PairGrades(props: {
 					<tr key={name}>
 						<th>{name}</th>
 						<td className={mark(grade, b.grades?.[name])}>{grade}</td>
-						<td className={b.grades?.[name] === undefined ? undefined : mark(b.grades[name], grade)}>
+						<td
+							className={
+								b.grades?.[name] === undefined
+									? undefined
+									: mark(b.grades[name], grade)
+							}
+						>
 							{b.grades?.[name]}
 						</td>
 					</tr>
 				))}
 			</tbody>
 		</table>
+	);
+}
+
+/** What a criterion's own judge flagged in each reply: the words, and why; nothing where it flagged none. */
+export function PairFlags(props: {
+	pair: ComparedPair;
+	names: { a: string; b: string };
+}) {
+	const sides = (["a", "b"] as const).filter(
+		(side) => props.pair[side].flags?.length,
+	);
+	if (!sides.length) return null;
+	return (
+		<div className="cp-flags" data-testid="pair-flags">
+			{sides.map((side) => (
+				<div key={side}>
+					<h5>flagged in {props.names[side]}</h5>
+					<ul>
+						{props.pair[side].flags?.map((flag) => (
+							<li key={`${flag.criterion} ${flag.text}`}>
+								<span className="cp-flag-of">{flag.criterion}</span>
+								<q>{flag.text}</q>{" "}
+								<span className="cp-flag-why">{flag.why}</span>
+							</li>
+						))}
+					</ul>
+				</div>
+			))}
+		</div>
 	);
 }
 
@@ -98,40 +133,48 @@ export function PairJudgment(props: {
 	const undecided = pair.result === "tied" || pair.result === "no pick";
 	return (
 		<>
-		<Block
-			className="one"
-			lines={
-				<>
-					<span className="cp-line">
-						{pair.calibration ? (
-							<span>the judge: {pickOf(pair.result)}</span>
-						) : (
-							undecided && <b>{pickOf(pair.result)}</b>
-						)}
-						{pair.why && <q>{whyOf(pair.why)}</q>}
-					</span>
-					{pair.calibration && (
-						<span className="cp-line" data-testid="calibration-pick">
-							<span>your pick: {pickOf(pair.calibration.result)}</span>
-							{pair.calibration.why && <q>{pair.calibration.why}</q>}
+			<Block
+				className="one"
+				lines={
+					<>
+						<span className="cp-line">
+							{pair.calibration ? (
+								<span>the judge: {pickOf(pair.result)}</span>
+							) : (
+								undecided && <b>{pickOf(pair.result)}</b>
+							)}
+							{pair.why && <q>{whyOf(pair.why)}</q>}
 						</span>
-					)}
-				</>
-			}
-		>
-			<CaseAsked facts={props.facts} />
-			<p>
-				the judge was shown “{nameOf(props.held, props.comparison[pair.first])}”
-				first; {pair.a.words} words against {pair.b.words}
-			</p>
-		</Block>
-		<PairGrades
-			pair={pair}
-			names={{
-				a: numberOf(props.held, props.comparison.a),
-				b: numberOf(props.held, props.comparison.b),
-			}}
-		/>
+						{pair.calibration && (
+							<span className="cp-line" data-testid="calibration-pick">
+								<span>your pick: {pickOf(pair.calibration.result)}</span>
+								{pair.calibration.why && <q>{pair.calibration.why}</q>}
+							</span>
+						)}
+					</>
+				}
+			>
+				<CaseAsked facts={props.facts} />
+				<p>
+					the judge was shown “
+					{nameOf(props.held, props.comparison[pair.first])}” first;{" "}
+					{pair.a.words} words against {pair.b.words}
+				</p>
+			</Block>
+			<PairGrades
+				pair={pair}
+				names={{
+					a: numberOf(props.held, props.comparison.a),
+					b: numberOf(props.held, props.comparison.b),
+				}}
+			/>
+			<PairFlags
+				pair={pair}
+				names={{
+					a: numberOf(props.held, props.comparison.a),
+					b: numberOf(props.held, props.comparison.b),
+				}}
+			/>
 		</>
 	);
 }

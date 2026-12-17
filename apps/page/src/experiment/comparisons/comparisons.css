@@ -594,6 +594,39 @@
 .cp-grades td.down {
 	font-weight: 600;
 }
+/* an own judge's flags: the words quoted, its reason muted, one line each */
+.cp-flags {
+	display: grid;
+	gap: 6px;
+	margin-top: 8px;
+	font: var(--t2) var(--sans);
+}
+.cp-flags h5 {
+	margin: 0 0 2px;
+	color: var(--mute);
+	font: 600 var(--t1) var(--sans);
+}
+.cp-flags ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 3px;
+}
+.cp-flags q {
+	color: var(--ink);
+}
+.cp-flag-of {
+	margin-right: 6px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: var(--hov);
+	color: var(--mute);
+	font: var(--t1) var(--sans);
+}
+.cp-flag-why {
+	color: var(--mute);
+}
 .cp-scale div {
 	display: grid;
 	grid-template-columns: 28px 1fr;

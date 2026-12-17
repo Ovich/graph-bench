@@ -59,6 +59,18 @@ const isReused = (context: ExperimentContext, { id }: ComparisonRecord) => {
 		);
 };
 
+/** An own judge's grades by side and criterion, the numbers alone. */
+const ownGradesOf = (
+	own: NonNullable<PairRecord["own"]>,
+): Record<Side, Record<string, number>> => ({
+	a: Object.fromEntries(
+		Object.entries(own.a).map(([name, { grade }]) => [name, grade]),
+	),
+	b: Object.fromEntries(
+		Object.entries(own.b).map(([name, { grade }]) => [name, grade]),
+	),
+});
+
 /** What its pairs come to: a read works it out, and the word of it is kept as it ends. */
 export const numbersIn = (
 	{ setup }: Pick<ComparisonRecord, "setup">,
@@ -67,6 +79,7 @@ export const numbersIn = (
 	numbersOf(
 		pairs.map((pair) => ({
 			...pair,
+			...(pair.own ? { ownGrades: ownGradesOf(pair.own) } : {}),
 			words: { a: wordsIn(pair.a.text), b: wordsIn(pair.b.text) },
 			answers: `${addressOf(pair.a)} ${addressOf(pair.b)}`,
 			isEqual: pair.a.text.trim() === pair.b.text.trim(),
@@ -75,6 +88,12 @@ export const numbersIn = (
 			kind: setup.kind,
 			criteria: setup.criteria.map(({ name }) => name),
 			gates: setup.criteria.flatMap(({ name, gate }) => (gate ? [name] : [])),
+			own: setup.criteria.flatMap(({ name, own }) => (own ? [name] : [])),
+			tops: Object.fromEntries(
+				setup.criteria.flatMap(({ name, scale }) =>
+					scale ? [[name, scale.length]] : [],
+				),
+			),
 			scripts: setup.scripts ?? [],
 			isShort: setup.isShort,
 			isCut: setup.leftOut?.tooMany,
@@ -301,6 +320,10 @@ export function comparisonDetail(
 					.find((each) => each.kind === "try" && each.n === number)
 			: undefined;
 		const grades = isOut ? undefined : pair.grades?.[side];
+		const own = isOut ? undefined : pair.own?.[side];
+		const flags = Object.entries(own ?? {}).flatMap(([criterion, said]) =>
+			(said.flags ?? []).map((flag) => ({ criterion, ...flag })),
+		);
 		const address = addressOf(pair[side]);
 		const translation = translationsOf(record.setup, pair)[side];
 		return {
@@ -311,9 +334,16 @@ export function comparisonDetail(
 			...(translation ? { translation } : {}),
 			...(held ? { raw: Lab.replyText(held) } : {}),
 			words: wordsIn(text),
-			...(grades
-				? { grades, grade: Math.round(wholeOf(grades) * 10) / 10 }
+			...(grades || own
+				? {
+						grades: { ...grades, ...ownGradesOf({ a: own ?? {}, b: {} }).a },
+					}
 				: {}),
+			// the mean is the picking judge's alone: an own judge's grade is on its own scale, read apart
+			...(grades && Object.keys(grades).length
+				? { grade: Math.round(wholeOf(grades) * 10) / 10 }
+				: {}),
+			...(flags.length ? { flags } : {}),
 		};
 	};
 	return {

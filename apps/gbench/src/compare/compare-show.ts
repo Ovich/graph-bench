@@ -97,6 +97,9 @@ function pairLines(
 	const reply = (side: Side) => [
 		`${labels[side]} call ${pair[side].call}  ${pair[side].address}${pair[side].reused ? "  reused" : ""}${pair.first === side ? "  shown first" : ""}${pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : ""}`,
 		indented(pair[side].text),
+		...(pair[side].flags ?? []).map(
+			(flag) => `  flagged (${flag.criterion}): "${flag.text}": ${flag.why}`,
+		),
 	];
 	return [
 		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: judge ${pair.result ?? "at work"}${pair.calibration ? ` · human ${pair.calibration.result}${pair.calibration.result === pair.result ? "" : ", human differs"}` : ""}${gradesOf(pair)}`,

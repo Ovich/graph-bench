@@ -169,6 +169,18 @@ function decidedLines(
 	];
 }
 
+/** How a criterion was graded, after its name: ` (own judge, 1-5, gate)`; nothing for the picking judge's 1 to 10. */
+const criterionMark = ({
+	own,
+	top,
+	gate,
+}: Pick<ComparisonNumbers["criteria"][number], "own" | "top" | "gate">) => {
+	const marks = [own && "own judge", top && `1-${top}`, gate && "gate"].filter(
+		Boolean,
+	);
+	return marks.length ? ` (${marks.join(", ")})` : "";
+};
+
 /** The rubric's criteria, both grades and the difference; then the checks that differ, the others in one line. */
 function rubricTable(
 	held: ExperimentComparisons,
@@ -200,7 +212,7 @@ function rubricTable(
 	const rows = [
 		[`rubric ${comparison.rubric}`, a, b, "Δ", ""],
 		...numbers.criteria.map((step) => [
-			`  ${step.name}${step.gate ? " (gate)" : ""}`,
+			`  ${step.name}${criterionMark(step)}`,
 			step.a.toFixed(1),
 			step.b.toFixed(1),
 			`${signedGrade(step.value)}${step.clear ? "" : " n.s."}`,
@@ -278,6 +290,12 @@ function howSureLines(
 	];
 }
 
+/** How many passages own judges flagged on each side: `  flagged 3 vs 0`; nothing when none. */
+const flagsCount = ({ a, b }: ComparedPair): string =>
+	a.flags?.length || b.flags?.length
+		? `  flagged ${a.flags?.length ?? 0} vs ${b.flags?.length ?? 0}`
+		: "";
+
 /** A case a line, the worse first, its pairs under it: each sample's call and address, reused or not, the pick and why. */
 export function pairRows(
 	held: ExperimentComparisons,
@@ -295,7 +313,7 @@ export function pairRows(
 				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}  ${each.won} W · ${each.lost} L · ${each.tied} T${each.apart === undefined ? "" : `  ${signedGrade(each.apart)}`}`,
 				...each.pairs.map(
 					(pair) =>
-						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
 				),
 			];
 		}),

@@ -5,6 +5,7 @@ import type {
 	BlindPair,
 	CaseFacts,
 	Comparison,
+	Criterion,
 	Finding,
 	Side,
 } from "@graph-bench/contracts";
@@ -25,7 +26,9 @@ export interface ComparisonSetup
 		| "messagesLeftOut"
 		| "lastPickAt"
 	> {
-	criteria: { name: string; asks: string; gate?: true }[];
+	criteria: Criterion[];
+	/** Each criterion's own judge files, in order: a criterion graded by a judge of its own, each reply alone. */
+	own?: OwnFiles[];
 	/** The rubric's scripts the bench ran on every pair as it drew them: which, its file's hash, and what reply it read. */
 	scripts?: RanScript[];
 	/** The project's own instructions to the judge: their name, `coach@3f2a`. */
@@ -121,9 +124,23 @@ export interface PairRecord {
 	/** Its judge wrote another pick for it too. */
 	twice?: true;
 	grades?: Record<Side, Record<string, number>>;
+	/** What each criterion's own judge said of each side, by criterion. */
+	own?: Record<Side, Record<string, OwnGrade>>;
 	/** What the bench's scripts found on each side, by check; null where one could not run (nothing it reads). */
 	checks?: Record<Side, Record<string, CheckMark | null>>;
 	why?: string;
+}
+
+/** A criterion's own judges: their files, each a share of the comparison's replies. */
+export interface OwnFiles {
+	criterion: string;
+	files: string[];
+}
+
+/** What a criterion's own judge said of one reply: its grade, and what it flagged. */
+export interface OwnGrade {
+	grade: number;
+	flags?: { text: string; why: string }[];
 }
 
 /** One script's answer on one reply. */

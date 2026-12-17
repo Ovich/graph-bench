@@ -3,13 +3,18 @@
 // or write is allowed that folder once.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type CaseFacts, GRADE_SCALE, type Side } from "@graph-bench/contracts";
+import {
+	type CaseFacts,
+	type Criterion,
+	GRADE_SCALE,
+	type Side,
+} from "@graph-bench/contracts";
 import type { PairRecord } from "../records";
 import { otherOf } from "./compare-pairs";
 
 /** What every judge of a comparison is given beside its pairs. */
 export interface JudgeBrief {
-	criteria: { name: string; asks: string }[];
+	criteria: Pick<Criterion, "name" | "asks" | "scale" | "own">[];
 	/** The project's own instructions. */
 	instructions?: string;
 	facts: Record<string, CaseFacts>;
@@ -28,10 +33,24 @@ const indented = (text: string, by: string): string =>
 		.map((line) => `${by}${line}`)
 		.join("\n");
 
+/** The criteria the judge that picks grades: those with a judge of their own are not its. */
+export const pickersCriteria = (
+	criteria: JudgeBrief["criteria"],
+): JudgeBrief["criteria"] => criteria.filter((each) => !each.own);
+
+/** A criterion's anchors, said under it: `    1  <what a 1 is>`. */
+export const anchorLines = (scale: readonly string[], by: string): string[] =>
+	scale.map((line, at) => `${by}${at + 1}  ${line}`);
+
 const toldTo = (criteria: JudgeBrief["criteria"], picks: string): string => {
 	const example = (grade: number) =>
 		JSON.stringify(
-			Object.fromEntries(criteria.map(({ name }) => [name, grade])),
+			Object.fromEntries(
+				criteria.map(({ name, scale }) => [
+					name,
+					scale ? Math.ceil(grade / 2) : grade,
+				]),
+			),
 		);
 	return `You judge replies of a model, blind. You do not know where a reply comes from; do not ask or guess.
 Read this file whole: if it comes in parts, read every part before you answer. Open nothing else.
@@ -41,7 +60,7 @@ For each pair:
 1. Grade reply 1 on every criterion, then reply 2, each on its own: a whole number from 1 to 10.
 ${GRADE_SCALE.map(([grade, words]) => `   ${String(grade).padStart(2)}  ${words}`).join("\n")}
    The odd numbers lie between. Use all of the scale: an 8 is earned, a plain reply that only does the job is
-   a 6, a fault you can name is a 4 or less.
+   a 6, a fault you can name is a 4 or less.${criteria.some((each) => each.scale) ? "\n   A criterion that lists its own grades under it is graded by those, from 1 to 5, and no other way." : ""}
 2. Say which reply is better as a whole: "1", "2", or "tie" when a careful reader would not choose.
 3. Give the reason in one line of at most 120 characters, the fact that decided, by reply: "1: gives the date asked for; 2: only promises it".
 
@@ -61,11 +80,15 @@ export function judgeFileOf(
 	pairs: readonly PairRecord[],
 	picks: string,
 ): string {
+	const criteria = pickersCriteria(brief.criteria);
 	return [
-		toldTo(brief.criteria, picks),
+		toldTo(criteria, picks),
 		"",
 		"criteria:",
-		...brief.criteria.map(({ name, asks }) => `  ${name}: ${asks}`),
+		...criteria.flatMap(({ name, asks, scale }) => [
+			`  ${name}: ${asks}`,
+			...(scale ? anchorLines(scale, "    ") : []),
+		]),
 		...(brief.instructions ? ["", brief.instructions.trim()] : []),
 		"",
 		`${pairs.length} pairs`,
@@ -147,7 +170,7 @@ export function pairsPicked(
 		}
 		const pair = held.get(String(said?.pair));
 		const [one, two] = [said?.grades_1, said?.grades_2].map((grades) =>
-			gradesOf(grades, criteria),
+			gradesOf(grades, pickersCriteria(criteria)),
 		);
 		const picked = { 1: "1", 2: "2", tie: "tie" }[String(said?.better)];
 		if (!pair || !one || !two || !picked) continue;
@@ -172,18 +195,25 @@ export function pairsPicked(
 	return [...read.values()];
 }
 
-/** Every criterion's grade, whole and from 1 to 10; else none. */
+/** Every criterion's grade, whole and from 1 to its top (10, or 5 by anchors); else none. */
 function gradesOf(
 	said: unknown,
 	criteria: JudgeBrief["criteria"],
 ): Record<string, number> | undefined {
 	const grades = criteria.map(
-		({ name }) => [name, (said as Record<string, unknown>)?.[name]] as const,
+		({ name, scale }) =>
+			[
+				name,
+				(said as Record<string, unknown>)?.[name],
+				scale?.length ?? 10,
+			] as const,
 	);
 	return grades.every(
-		([, grade]) =>
-			Number.isInteger(grade) && Number(grade) >= 1 && Number(grade) <= 10,
+		([, grade, top]) =>
+			Number.isInteger(grade) && Number(grade) >= 1 && Number(grade) <= top,
 	)
-		? (Object.fromEntries(grades) as Record<string, number>)
+		? (Object.fromEntries(
+				grades.map(([name, grade]) => [name, grade]),
+			) as Record<string, number>)
 		: undefined;
 }

@@ -1,6 +1,7 @@
 // An experiment's versions (the compare spec §1): one `--why` on all its cases, and the original. An idea of before is read
 // from the rounds it was sent in; a version from its requests, so its answers count whenever they were sent.
 import {
+	type Criterion,
 	ideaKeyOf,
 	type MandateRubric,
 	type VersionKey,
@@ -206,13 +207,16 @@ export function caseCountsOf(
 /** What a judge grades of the rubric; a script's checks are not shown to it. */
 export const criteriaOf = (
 	rubric: Pick<MandateRubric, "checks"> | undefined,
-): { name: string; asks: string; gate?: true }[] =>
+): Criterion[] =>
 	(rubric?.checks ?? [])
 		.filter((check) => check.by === "judge")
-		.map(({ name, passesWhen, gate }) => ({
+		.map(({ name, passesWhen, gate, scale, own, brief }) => ({
 			name,
 			asks: passesWhen,
 			...(gate ? { gate } : {}),
+			...(scale ? { scale } : {}),
+			...(own ? { own } : {}),
+			...(brief ? { brief } : {}),
 		}));
 
 /** The version a variant is a request of; undefined when it is none of the experiment's. */
