@@ -17,9 +17,6 @@ import { CallLine } from "./calls";
 import { CaseSources } from "./case-sources";
 import { numberOf, VersionNumber } from "./version-name";
 
-/** In the order they come first: what the new version lost is what there is to learn. */
-export const RESULTS: PairResult[] = ["lost", "won", "tied", "no pick"];
-
 /** A few lines, and a press that gives the rest. */
 export function Block(props: {
 	className: string;

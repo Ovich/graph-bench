@@ -36,7 +36,6 @@ import {
 	Outcome,
 	PairCase,
 	PairOpen,
-	RESULTS,
 } from "./pair";
 import { SAYS } from "./says";
 import { numberOf, VersionNumber } from "./version-name";
@@ -238,12 +237,8 @@ function SelfCheck(props: {
 
 // ── its pairs ────────────────────────────────────────────────────────────
 
-/** How the judges' pick ended. */
-type PairGroup = PairResult;
-/** No pick on the whole pair is a group of its own (criterion-verdicts#D2): only what is missing. */
-const GROUPS: PairGroup[] = ["no pick"];
-const isIn = ({ result }: ComparedPair, group: PairGroup): boolean =>
-	result === group;
+/** No pick on the whole pair is the one group of its own (criterion-verdicts#D2): only what is missing. */
+const isNoPick = ({ result }: ComparedPair) => result === "no pick";
 
 interface PairsProps {
 	held: ExperimentComparisons;
@@ -290,7 +285,7 @@ type Flagged = "all" | "flagged" | "unflagged";
 
 function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	const { pairs } = props.detail;
-	const [chosen, setChosen] = useState<PairGroup>();
+	const [isNoPickOnly, setNoPickOnly] = useState(false);
 	const [criterion, setCriterion] = useState("");
 	const [flagged, setFlagged] = useState<Flagged>("all");
 	const [guardrailOnly, setGuardrailOnly] = useState(false);
@@ -306,7 +301,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	);
 	/** Gone to by the pane's arrows: its head comes under the title. */
 	const [gone, setGone] = useState<number>();
-	const of = (group: PairGroup) => pairs.filter((pair) => isIn(pair, group));
+	const noPicks = pairs.filter(isNoPick);
 	const guardrails = new Set(
 		(props.comparison.numbers?.guardrails ?? []).map(
 			(guardrail) => guardrail.name,
@@ -316,7 +311,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 		...new Set(pairs.flatMap((pair) => Object.keys(pair.a.grades ?? {}))),
 	];
 	const kept = (pair: ComparedPair) =>
-		(!chosen || isIn(pair, chosen)) &&
+		(!isNoPickOnly || isNoPick(pair)) &&
 		(!criterion ||
 			(pair.a.grades?.[criterion] !== undefined &&
 				pair.a.grades[criterion] !== pair.b.grades?.[criterion])) &&
@@ -327,8 +322,9 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 			n === props.pair ||
 			(props.reads && [a.address, b.address].includes(props.reads)),
 	);
-	const first =
-		chosen ?? read?.result ?? GROUPS.find((group) => of(group).length > 0);
+	const first: PairResult | undefined = isNoPickOnly
+		? "no pick"
+		: (read?.result ?? (noPicks.length > 0 ? "no pick" : undefined));
 	const cases = casesFirst(pairsByCase(pairs), first)
 		.map((each) => ({ ...each, shown: each.pairs.filter(kept) }))
 		.filter((each) => each.shown.length > 0);
@@ -366,27 +362,22 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 				<div className="cp-tally">
 					<button
 						type="button"
-						aria-pressed={chosen === undefined}
-						onClick={() => setChosen(undefined)}
+						aria-pressed={!isNoPickOnly}
+						onClick={() => setNoPickOnly(false)}
 					>
 						all {pairs.length}
 					</button>
-					{GROUPS.filter((group) => of(group).length > 0).map((group) => (
+					{noPicks.length > 0 && (
 						<button
 							type="button"
-							key={group}
-							className={`dt-chip is-${group.replace(" ", "-")}`}
-							aria-pressed={chosen === group}
-							onClick={() => {
-								setChosen(group);
-							}}
+							className="dt-chip is-no-pick"
+							aria-pressed={isNoPickOnly}
+							onClick={() => setNoPickOnly(true)}
 						>
-							{RESULTS.includes(group as PairResult) && (
-								<i className={`cp-dot is-${group.replace(" ", "-")}`} />
-							)}
-							{group} {of(group).length}
+							<i className="cp-dot is-no-pick" />
+							no pick {noPicks.length}
 						</button>
-					))}
+					)}
 				</div>
 			</div>
 			{(criteria.length > 0 ||
@@ -486,12 +477,12 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 /** The cases with most pairs in the group first; between them, the worse first. */
 function casesFirst(
 	cases: CasePairs[],
-	group: PairGroup | undefined,
+	group: PairResult | undefined,
 ): CasePairs[] {
 	const shareIn = (each: CasePairs) =>
 		group === undefined
 			? 0
-			: each.pairs.filter((pair) => isIn(pair, group)).length /
+			: each.pairs.filter((pair) => pair.result === group).length /
 				each.pairs.length;
 	return [...cases].sort(
 		(one, other) => shareIn(other) - shareIn(one) || worseFirst(one, other),
