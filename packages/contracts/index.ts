@@ -1243,6 +1243,10 @@ export interface MandateCheck {
 	/** The file's `asks`, or `passes_when`. */
 	passesWhen: string;
 	by: "judge" | "script";
+	/** Must not get worse: a comparison's winner clearly worse on it is never better. */
+	gate?: true;
+	/** A script gbench runs on every pair it draws, `<name>` of the project's checks folder or a built-in, with its argument. */
+	script?: string;
 }
 
 /** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */

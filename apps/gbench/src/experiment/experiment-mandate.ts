@@ -8,6 +8,7 @@ import type {
 	MandateRubric,
 	SetupPart,
 } from "@graph-bench/contracts";
+import { scriptError } from "../lib/check-scripts";
 import { involveWordsOf } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { namedByText } from "../lib/named-by-text";
@@ -80,7 +81,7 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 }
 
 const CHECKS_FORM =
-	'rubric: { "judged": [{ name, asks }], at most 5, "checks": [{ name, passes_when }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }';
+	'rubric: { "judged": [{ name, asks, gate? }], at most 5, "checks": [{ name, passes_when, script?, gate? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; script: "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; gate: true, the winner must not be worse on it';
 /** Judged criteria a rubric holds at most; a script's checks, any number. */
 export const JUDGED_MOST = 5;
 
@@ -92,16 +93,33 @@ function checksOf(value: unknown[]): MandateCheck[] | MandateRefusal {
 		/^[\w-]+( [\w-]+)*$/.test(check.name) &&
 		typeof (check.asks ?? check.passes_when) === "string" &&
 		String(check.asks ?? check.passes_when).trim() &&
-		(check.by === undefined || check.by === "judge" || check.by === "script")
+		(check.by === undefined || check.by === "judge" || check.by === "script") &&
+		(check.gate === undefined || typeof check.gate === "boolean") &&
+		(check.script === undefined ||
+			(check.by === "script" &&
+				typeof check.script === "string" &&
+				!scriptError(undefined, check.script)))
 			? [
 					{
 						name: check.name,
 						passesWhen: String(check.asks ?? check.passes_when).trim(),
 						by: check.by ?? "judge",
+						...(check.gate ? { gate: true as const } : {}),
+						...(typeof check.script === "string"
+							? { script: check.script.trim() }
+							: {}),
 					},
 				]
 			: [],
 	);
+	const script = value.find(
+		(check) =>
+			isRecord(check) &&
+			typeof check.script === "string" &&
+			scriptError(undefined, check.script),
+	);
+	if (isRecord(script))
+		return refusal(scriptError(undefined, String(script.script)) as string);
 	const names = new Set(checks.map((check) => check.name));
 	const ofJudge = checks.filter((check) => check.by === "judge").length;
 	return value.length >= 2 &&

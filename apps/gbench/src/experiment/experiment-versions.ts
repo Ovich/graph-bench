@@ -206,10 +206,14 @@ export function caseCountsOf(
 /** What a judge grades of the rubric; a script's checks are not shown to it. */
 export const criteriaOf = (
 	rubric: Pick<MandateRubric, "checks"> | undefined,
-): { name: string; asks: string }[] =>
+): { name: string; asks: string; gate?: true }[] =>
 	(rubric?.checks ?? [])
 		.filter((check) => check.by === "judge")
-		.map(({ name, passesWhen }) => ({ name, asks: passesWhen }));
+		.map(({ name, passesWhen, gate }) => ({
+			name,
+			asks: passesWhen,
+			...(gate ? { gate } : {}),
+		}));
 
 /** The version a variant is a request of; undefined when it is none of the experiment's. */
 export const versionOfVariant = (

@@ -159,6 +159,55 @@ function InvolvePart(props: { setup: ExperimentSetup }) {
 	);
 }
 
+type Whole = NonNullable<ExperimentSetup["rubric"]>;
+
+/** A criterion as a card: its name and who grades it, a gate marked, then its question; a script's rule beneath. */
+function CriterionCard(props: {
+	name: string;
+	asks: string;
+	grader: string;
+	scale: string;
+	gate?: true;
+	script?: string;
+	baseline?: Whole["checks"][number]["baseline"];
+}) {
+	const { baseline } = props;
+	return (
+		<li className={`rubric-card${props.gate ? " gated" : ""}`}>
+			<div className="rubric-card-head">
+				<span className="rubric-card-name">{props.name}</span>
+				{props.gate && (
+					<span
+						className="rubric-tag gate"
+						title="A gate: the winner must not be worse on it"
+					>
+						gate
+					</span>
+				)}
+				<span className="rubric-tag" title={`Graded by ${props.grader}`}>
+					{props.grader} · {props.scale}
+				</span>
+			</div>
+			<p className="rubric-card-asks">{props.asks}</p>
+			{(props.script || baseline) && (
+				<div className="rubric-card-foot">
+					{props.script && <code>{props.script}</code>}
+					{baseline && (
+						<span
+							className="rubric-baseline"
+							title="Its pass rate on the baseline, as the self-check ran it"
+						>
+							baseline {baseline.count}/{baseline.of}
+						</span>
+					)}
+				</div>
+			)}
+		</li>
+	);
+}
+
+const gated = (name: string, gate?: true) => (gate ? `${name} (gate)` : name);
+
 function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 	const { rubric } = props.setup;
 	if (!rubric) return <Missing />;
@@ -166,10 +215,10 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 		return (
 			<>
 				{rubric.criteria.length} judged:{" "}
-				{rubric.criteria.map((c) => c.name).join(", ")}
+				{rubric.criteria.map((c) => gated(c.name, c.gate)).join(", ")}
 				<div className="f">
 					{rubric.checks.length} checks:{" "}
-					{rubric.checks.map((c) => c.name).join(", ")}
+					{rubric.checks.map((c) => gated(c.name, c.gate)).join(", ")}
 					{rubric.judge && ` · judge ${rubric.judge.name}`}
 				</div>
 			</>
@@ -177,29 +226,46 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 	return (
 		<div data-testid="start-rubric">
 			<Why why={rubric.why} />
-			<h4>Judged ({rubric.criteria.length} of at most 5)</h4>
-			<table className="start-table">
-				<tbody>
-					{rubric.criteria.map(({ name, asks }) => (
-						<tr key={name}>
-							<th>{name}</th>
-							<td>{asks}</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-			<h4>Checks ({rubric.checks.length})</h4>
-			<table className="start-table">
-				<tbody>
-					{rubric.checks.map(({ name, passesWhen }) => (
-						<tr key={name}>
-							<th>{name}</th>
-							<td>{passesWhen}</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-			{rubric.judge && <h4>Judge brief, {rubric.judge.name}</h4>}
+			{[...rubric.criteria, ...rubric.checks].some((each) => each.gate) && (
+				<p className="rubric-legend">
+					<span className="rubric-tag gate">gate</span> the winner must not be
+					worse on it: a version better in the picks but worse on a gate is no
+					verdict
+				</p>
+			)}
+			<h4>Judged · {rubric.criteria.length} of at most 5</h4>
+			<ul className="rubric-cards">
+				{rubric.criteria.map(({ name, asks, gate }) => (
+					<CriterionCard
+						key={name}
+						name={name}
+						asks={asks}
+						grader="judge"
+						scale="1–10"
+						{...(gate ? { gate } : {})}
+					/>
+				))}
+			</ul>
+			{rubric.checks.length > 0 && (
+				<>
+					<h4>Checked by code · {rubric.checks.length}</h4>
+					<ul className="rubric-cards">
+						{rubric.checks.map(({ name, passesWhen, gate, script, baseline }) => (
+							<CriterionCard
+								key={name}
+								name={name}
+								asks={passesWhen}
+								grader={script ? "script" : "agent"}
+								scale="pass/fail"
+								{...(gate ? { gate } : {})}
+								{...(script ? { script } : {})}
+								{...(baseline ? { baseline } : {})}
+							/>
+						))}
+					</ul>
+				</>
+			)}
+			{rubric.judge && <h4>Judge brief · {rubric.judge.name}</h4>}
 			{rubric.judge && (
 				<pre className="start-brief" title={rubric.judge.name}>
 					{rubric.judge.text}

@@ -16,6 +16,8 @@ import {
 	pairsByCase,
 	sentRows,
 	sharePercent,
+	checkWords,
+	gatesWords,
 	signedGrade,
 	worseFirst,
 } from "@graph-bench/contracts";
@@ -100,6 +102,15 @@ function verdictLines(
 				]
 			: []),
 		...(openFor ? [`inconclusive because ${OPEN_FOR[openFor]}`] : []),
+		...[
+			gatesWords(numbers.gates, {
+				a: labelOf(held, comparison.a),
+				b: labelOf(held, comparison.b),
+			}),
+		].filter((line): line is string => line !== undefined),
+		...(numbers.checks?.length
+			? [`scripts: ${numbers.checks.map(checkWords).join(" · ")}`]
+			: []),
 		...(leftOut
 			? [
 					`left out: ${leftOut.a} of ${labelOf(held, comparison.a)}, ${leftOut.b} of ${labelOf(held, comparison.b)}: ${leftOut.why.join("; ")}`,
@@ -124,6 +135,7 @@ const OPEN_FOR = {
 	"pairs without a pick": "too many pairs have no pick",
 	"failed sends": "too many samples failed on one side",
 	"samples left out": "too many samples of one side were left out",
+	"worse on a gate": "the winner is worse on a gate",
 } as const;
 
 /** What was decided on it, by whom and why; the peers' opinions of its version. */
@@ -164,7 +176,7 @@ function rubricTable(
 			...scripts.filter(({ by }) => by === "script").map(({ name }) => name),
 			...checksOf(comparison.a).map(({ name }) => name),
 		]),
-	];
+	].filter((name) => !numbers.checks?.some((each) => each.name === name));
 	const checks = names.map((name) => ({
 		name,
 		check: checksOf(comparison.a).find((each) => each.name === name),
@@ -179,11 +191,19 @@ function rubricTable(
 	const rows = [
 		[`rubric ${comparison.rubric}`, a, b, "Δ", ""],
 		...numbers.criteria.map((step) => [
-			`  ${step.name}`,
+			`  ${step.name}${step.gate ? " (gate)" : ""}`,
 			step.a.toFixed(1),
 			step.b.toFixed(1),
 			`${signedGrade(step.value)}${step.clear ? "" : " n.s."}`,
 			`99 % CI ${signedGrade(step.low)} to ${signedGrade(step.high)}${step.cases < numbers.cases ? `, ${step.cases} cases graded` : ""}`,
+		]),
+		// the bench's scripts on these very pairs
+		...(numbers.checks ?? []).map((step) => [
+			`  ${step.name} (script${step.gate ? ", gate" : ""})`,
+			`${step.a.count} of ${step.a.of}`,
+			`${step.b.count} of ${step.b.of}`,
+			step.worse ? `worse for ${step.worse === "a" ? a : b}` : "",
+			scripts.find((each) => each.name === step.name)?.script ?? "",
 		]),
 		// the checks are rows of the same table: a program's pass or fail beside the judges' grades
 		...checks.map(({ name, check, other }) => [

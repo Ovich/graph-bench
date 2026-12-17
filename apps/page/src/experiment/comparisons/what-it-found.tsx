@@ -1,11 +1,13 @@
 // What a finished comparison found, in the order it is asked about: which is better, where it gained and lost, and how sure
 // that is. Every figure has its label beside it, and the label explains it.
 import {
+	checkWords,
 	type Comparison,
 	type ComparisonNumbers,
 	type Count,
 	DECISION_WORDS,
 	type ExperimentComparisons,
+	gatesWords,
 	type MandateCheck,
 	sharePercent,
 	signedGrade,
@@ -106,6 +108,19 @@ export function VerdictHead({
 				</p>
 			)}
 			{openFor && <p>inconclusive because {OPEN_FOR[openFor]}</p>}
+			{numbers.gates?.length ? (
+				<p data-testid="gates">
+					{gatesWords(numbers.gates, {
+						a: numberOf(held, comparison.a),
+						b: numberOf(held, comparison.b),
+					})}
+				</p>
+			) : null}
+			{numbers.checks?.length ? (
+				<p data-testid="scripts">
+					scripts: {numbers.checks.map(checkWords).join(" · ")}
+				</p>
+			) : null}
 			{(calibration?.found || corrected) && (
 				<p data-testid="calibration-found">
 					{calibration?.found && (
@@ -134,6 +149,7 @@ const OPEN_FOR = {
 	"pairs without a pick": "too many pairs have no pick",
 	"failed sends": "too many samples failed on one side",
 	"samples left out": "too many samples of one side were left out",
+	"worse on a gate": "the winner is worse on a gate",
 } as const;
 
 /** Where it gained and lost: what the judges graded, then what scripts counted. */
@@ -149,7 +165,9 @@ export function ByCriterion(
 	const asked = held.rubrics.find((each) => each.n === comparison.rubric);
 	const checksOf = (key: string) =>
 		held.versions.find((version) => version.key === key)?.checks ?? [];
+	const ranHere = new Set((numbers.checks ?? []).map(({ name }) => name));
 	const checks = checksOf(a).flatMap((check) => {
+		if (ranHere.has(check.name)) return [];
 		const other = checksOf(b).find(({ name }) => name === check.name);
 		const rule = props.checks.find(
 			({ name, by }) => by === "script" && name === check.name,
@@ -195,6 +213,7 @@ export function ByCriterion(
 								>
 									{step.name}
 								</Explained>
+								{step.gate && <small> gate</small>}
 							</th>
 							<td>{step.a.toFixed(1)}</td>
 							<td>{step.b.toFixed(1)}</td>
@@ -209,6 +228,26 @@ export function ByCriterion(
 											{signedGrade(step.value)} n.s.
 										</span>
 									</Explained>
+								)}
+							</td>
+						</tr>
+					))}
+					{(numbers.checks ?? []).map((step) => (
+						<tr key={`script ${step.name}`} data-testid="script-row">
+							<th>
+								{step.name} <small>script{step.gate ? " · gate" : ""}</small>
+							</th>
+							<td>
+								{step.a.count} of {step.a.of}
+							</td>
+							<td>
+								{step.b.count} of {step.b.of}
+							</td>
+							<td>
+								{step.worse && (
+									<b className="down">
+										worse for {numberOf(held, comparison[step.worse])}
+									</b>
 								)}
 							</td>
 						</tr>

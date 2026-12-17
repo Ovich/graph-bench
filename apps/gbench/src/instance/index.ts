@@ -1,5 +1,6 @@
 // The folder's instance (grounding §3, #D19, #D26): started detached, joined when it runs, stopped by `--stop`.
 // Hides the port, the record, the secret and the server; callers see `Instance` and `serveInstance` (the detached child's body).
+import { isCompiled, selfCommand } from "../lib/self-command";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { parse } from "node:path";
@@ -90,13 +91,6 @@ export function pageUrlOf(record: Pick<InstanceRecord, "port">): string {
 	return `http://localhost:${record.port}/`;
 }
 
-/** The command that runs this program again: the binary itself once compiled, else bun and the entry. */
-const isCompiled = () =>
-	Bun.main.includes("$bunfs") || Bun.main.includes("~BUN");
-
-function selfCommand(): string[] {
-	return isCompiled() ? [process.execPath] : [process.execPath, Bun.main];
-}
 
 function spawnDetached(canonical: string): number {
 	return spawnSelf([SERVE_VERB, canonical]);

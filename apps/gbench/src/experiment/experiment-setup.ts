@@ -1,6 +1,7 @@
 // Starting an experiment: a draft created with its question and cases, its parts set in any order (each replacing the last,
 // each with its why), the person's yes, the baseline drawn (the cases' current requests, never a part to agree), the
 // self-check, then versions. Only the current state is kept: no part has a history.
+import { plural } from "../lib/plural";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -285,14 +286,37 @@ function involveSaid(involve: InvolveMode): string {
 	}
 }
 
-/** The rubric whole, as a draft shows it. */
-const wholeOf = (rubric: MandateRubric) => ({
-	criteria: criteriaOf(rubric),
-	checks: (rubric.checks ?? [])
-		.filter((check) => check.by === "script")
-		.map(({ name, passesWhen }) => ({ name, passesWhen })),
-	...(rubric.judge ? { judge: rubric.judge } : {}),
-});
+/** The rubric whole, as a draft shows it; a script's pass rate on the baseline once the self-check ran it. */
+const wholeOf = (
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	rubric: MandateRubric,
+) => {
+	const check = selfCheckOf(context, experiment);
+	const pairs = check ? context.records.comparisons.pairsOf(check.n) : [];
+	const baselineOf = (name: string) => {
+		const marks = pairs.flatMap((pair) =>
+			[pair.checks?.a[name], pair.checks?.b[name]].flatMap((mark) =>
+				mark ? [mark.pass] : [],
+			),
+		);
+		return marks.length
+			? { baseline: { count: marks.filter(Boolean).length, of: marks.length } }
+			: {};
+	};
+	return {
+		criteria: criteriaOf(rubric),
+		checks: (rubric.checks ?? [])
+			.filter((each) => each.by === "script")
+			.map(({ name, passesWhen, gate, script }) => ({
+				name,
+				passesWhen,
+				...(gate ? { gate } : {}),
+				...(script ? { script, ...baselineOf(name) } : {}),
+			})),
+		...(rubric.judge ? { judge: rubric.judge } : {}),
+	};
+};
 
 /** The start as the page and `--json` read it: each part's current state, the steps. */
 export function setupOf(
@@ -312,7 +336,14 @@ export function setupOf(
 		missing: missingOf(experiment).map((part) => PART_WORDS[part]),
 		...(mandate.baseline ? { baseline: { name: mandate.baseline } } : {}),
 		...(mandate.cases ? { cases: { ...mandate.cases, ...why("cases") } } : {}),
-		...(rubric ? { rubric: { ...wholeOf(rubric), ...why("rubric") } } : {}),
+		...(rubric
+			? {
+					rubric: {
+						...wholeOf(context, experiment, rubric),
+						...why("rubric"),
+					},
+				}
+			: {}),
 		...(mandate.budget > 0
 			? {
 					budget: {
@@ -372,18 +403,20 @@ export function setupMarkdown(
 					...(rubric.why ? [rubric.why, ""] : []),
 					`Judged (${rubric.criteria.length} of at most 5):`,
 					"",
-					"| name | question |",
-					"| --- | --- |",
+					"| name | question | graded by | gate |",
+					"| --- | --- | --- | --- |",
 					...rubric.criteria.map(
-						({ name, asks }) => `| ${cell(name)} | ${cell(asks)} |`,
+						({ name, asks, gate }) =>
+							`| ${cell(name)} | ${cell(asks)} | judge, 1-10 | ${gate ? "gate" : ""} |`,
 					),
 					"",
 					`Checks (${rubric.checks.length}):`,
 					"",
-					"| name | passes when |",
-					"| --- | --- |",
+					"| name | passes when | graded by | gate | baseline |",
+					"| --- | --- | --- | --- | --- |",
 					...rubric.checks.map(
-						({ name, passesWhen }) => `| ${cell(name)} | ${cell(passesWhen)} |`,
+						({ name, passesWhen, gate, script, baseline }) =>
+							`| ${cell(name)} | ${cell(passesWhen)} | ${script ? `script \`${cell(script)}\`` : "you, with gbench grade"} | ${gate ? "gate" : ""} | ${baseline ? `${baseline.count}/${baseline.of}` : ""} |`,
 					),
 					"",
 					rubric.judge
@@ -446,7 +479,15 @@ function partWords(
 			if (!rubric) return undefined;
 			if (!rubric.checks)
 				return `one sentence, nothing to grade: ${rubric.good}`;
-			return `${criteriaOf(rubric).length} judged of at most 5, ${rubric.checks.filter((each) => each.by === "script").length} checks${rubric.judge ? `, brief ${rubric.judge.name}` : ""}`;
+			{
+				const checks = rubric.checks.filter((each) => each.by === "script");
+				const run = checks.filter((each) => each.script).length;
+				const gates = rubric.checks.filter((each) => each.gate).length;
+				return `${criteriaOf(rubric).length} judged of at most 5, ${checks.length} checks${run ? ` (${run} run by the bench)` : ""}${gates ? `, ${plural(gates, "gate")}: ${rubric.checks
+					.filter((each) => each.gate)
+					.map((each) => each.name)
+					.join(", ")}` : ""}${rubric.judge ? `, brief ${rubric.judge.name}` : ""}`;
+			}
 		case "budget":
 			return mandate.budget > 0 ? moneyText(mandate.budget) : undefined;
 		case "involve":

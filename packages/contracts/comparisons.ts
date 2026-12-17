@@ -40,6 +40,29 @@ export interface GradeStep extends Interval {
 /** A criterion's interval is at 99 %, since up to five are read at once. */
 export interface CriterionStep extends GradeStep {
 	name: string;
+	/** A gate of the rubric: the winner must not be clearly worse on it. */
+	gate?: true;
+}
+
+/** A script's pass or fail on both sides of a comparison's pairs, run by the bench as it drew them. */
+export interface CheckStep {
+	name: string;
+	/** Samples it passed on each side, of those it could run on. */
+	a: Count;
+	b: Count;
+	gate?: true;
+	/** The side clearly worse on it, paired by case: even lies outside the 95 % interval of the per-case pass rates. */
+	worse?: Side;
+	/** Samples it could not run on, for lack of what it reads (sources). */
+	unchecked: number;
+}
+
+/** A gate in a word: the side clearly worse on it, or that it could not be told. */
+export interface GateWord {
+	name: string;
+	by: "judge" | "script";
+	state: "no worse" | "worse" | "not checked";
+	worse?: Side;
 }
 
 /**
@@ -175,7 +198,8 @@ export interface ComparisonNumbers {
 		| "few cases"
 		| "pairs without a pick"
 		| "failed sends"
-		| "samples left out";
+		| "samples left out"
+		| "worse on a gate";
 	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
 	share: Interval;
 	cases: number;
@@ -192,6 +216,10 @@ export interface ComparisonNumbers {
 	/** Absent when every pair was a tie no judge read. */
 	grades?: GradeStep;
 	criteria: CriterionStep[];
+	/** What the bench's scripts found on the pairs; absent when the rubric runs none. */
+	checks?: CheckStep[];
+	/** Each gate of the rubric, the winner held to it. */
+	gates?: GateWord[];
 	/** Mean length of the replies, in words. */
 	words: Record<Side, number>;
 	/** Picks whose winner the same judge graded lower. */
@@ -239,8 +267,16 @@ export interface RubricChanges {
 
 /** A rubric whole, as a draft shows it: judged criteria, a script's checks, the judge's brief text. */
 export interface RubricWhole {
-	criteria: { name: string; asks: string }[];
-	checks: { name: string; passesWhen: string }[];
+	criteria: { name: string; asks: string; gate?: true }[];
+	checks: {
+		name: string;
+		passesWhen: string;
+		gate?: true;
+		/** The script the bench runs, `words 45-65`; absent, the agent runs it and files its grades. */
+		script?: string;
+		/** On the baseline, as the self-check under this rubric ran it. */
+		baseline?: Count;
+	}[];
 	judge?: { name: string; text: string };
 }
 
@@ -842,4 +878,21 @@ export function criteriaDiffering(pair: {
 			? differ.map((each) => `${each.name} ${each.a} vs ${each.b}`).join(", ")
 			: "same on every criterion",
 	};
+}
+
+/** A script's pass rate on both sides, as the verdict says it: `career-years 27/30 vs 21/30`. */
+export const checkWords = ({ name, a, b, unchecked }: CheckStep): string =>
+	`${name} ${a.count}/${a.of} vs ${b.count}/${b.of}${unchecked ? `, ${unchecked} not checked` : ""}`;
+
+/** The gates in one line, each named with its state: `gates: true no worse · career-years worse for v7`. */
+export function gatesWords(
+	gates: readonly GateWord[] | undefined,
+	names: Record<Side, string>,
+): string | undefined {
+	if (!gates?.length) return undefined;
+	return `gates: ${gates
+		.map(({ name, state, worse }) =>
+			state === "worse" && worse ? `${name} worse for ${names[worse]}` : `${name} ${state}`,
+		)
+		.join(" · ")}`;
 }

@@ -48,10 +48,12 @@ export type {
 } from "./captured-calls-records";
 export type {
 	CalibrationPicks,
+	CheckMark,
 	ComparisonRecord,
 	ComparisonSetup,
 	PairRecord,
 	PairSide,
+	RanScript,
 } from "./comparisons-records";
 export { sidePicked } from "./comparisons-records";
 export type {

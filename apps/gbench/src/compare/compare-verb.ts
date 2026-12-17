@@ -29,6 +29,11 @@ import type {
 	PairRecord,
 	Records,
 } from "../records";
+import { selfCommand } from "../lib/self-command";
+import { checkWords } from "@graph-bench/contracts";
+import { answerOf } from "../lib/verb-answers";
+import { checkedPairs, scriptsError, scriptsOf } from "./compare-checks";
+import { checkStepOf } from "./compare-numbers";
 import { importedComparison } from "./compare-import";
 import { lacksPicks } from "./compare-numbers";
 import { comparisonsIn } from "./compare-overview";
@@ -73,6 +78,8 @@ interface Asked {
 	replacing?: ComparisonRecord;
 	/** Said first: what was taken over from an earlier comparison, or rebuilt. */
 	said?: string[];
+	/** `--checks-only`: the rubric's scripts on the samples it would draw, no judge, nothing recorded. */
+	checksOnly?: true;
 }
 
 const refused = (context: LabContext, why: string, next: string[]) =>
@@ -104,6 +111,10 @@ function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {
 		.of(experiment.id)
 		// what the bench judged: one judged outside it is history, never what follows
 		.filter((each) => isOfBoth(each, a.key, b.key) && !each.setup.imported);
+	if (request.flags["checks-only"] === true) {
+		const base = isFresh ? carriedOver(asked, ofBoth) : asked;
+		return "exit" in base ? base : started({ ...base, checksOnly: true }, ofBoth);
+	}
 	const isLook = ({ setup }: ComparisonRecord) => setup.kind === "look";
 	// a pilot asked is a pilot, never the whole comparison of the two
 	const open = ofBoth.findLast(
@@ -218,6 +229,14 @@ function askedOf(
 					: gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
 			],
 		);
+	const wrongScript = scriptsError(
+		context.records.project.recordsFolder,
+		checks,
+	);
+	if (wrongScript)
+		return refused(context, wrongScript, [
+			gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
+		]);
 	const versionOf = (typed: string) =>
 		Experiment.versionTyped(context, experiment, typed);
 	const missing = (typed: string) =>
@@ -315,6 +334,10 @@ function started(
 	});
 	const why = whyNot(asked, drawn);
 	if (why) return refused(context, ...why);
+	if (asked.checksOnly) {
+		if (asked.sources) sourced(drawn, asked.sources);
+		return checksOnlyAnswer(asked, drawn);
+	}
 	const isThin = asked.kind === "full" && isThinIn(drawn);
 	const look = isThin && ofBoth.findLast((each) => each.setup.kind === "look");
 	if (look && drawn.pairs.every((pair) => spent.has(addressOf(pair.a))))
@@ -376,15 +399,23 @@ function judgedBy(
 ): VerbAnswer {
 	const { comparisons } = context.records;
 	const judge = experiment.rubrics.at(-1)?.judge;
+	const scripted = checkedPairs(
+		context.records.project.recordsFolder,
+		experiment.rubrics.at(-1)?.checks,
+		drawn,
+		setup.facts,
+		setup.replies ? "replies" : "raw",
+		selfCommand(),
+	);
 	const files = filesOf(
-		drawn.filter((pair) => !pair.better),
+		scripted.pairs.filter((pair) => !pair.better),
 		(pair) =>
 			pair.a.text.length +
 			pair.b.text.length +
 			JSON.stringify(setup.facts[pair.case]).length,
 	);
 	const pairs: PairRecord[] = [
-		...drawn
+		...scripted.pairs
 			.filter((pair) => pair.better)
 			.map((pair) => ({ ...pair, first: "a" as const })),
 		...files.flatMap((file, at) =>
@@ -397,6 +428,7 @@ function judgedBy(
 		...setup,
 		criteria,
 		rubric: Experiment.rubrics(experiment).length,
+		...(scripted.ran.length ? { scripts: scripted.ran } : {}),
 		...(judge ? { judge: judge.name, instructions: judge.text } : {}),
 		files: files.map((_, at) =>
 			join(
@@ -420,7 +452,7 @@ function judgedBy(
 		files.length === 0
 			? readPicks(context, record, "")
 			: judgesAnswer(context, record, record.setup.files, EXIT.done),
-		said ?? [],
+		[...(said ?? []), ...scripted.failed],
 	);
 }
 
@@ -849,4 +881,61 @@ function readPicks(
 		...comparisonAnswer(context, comparisons.get(id) as ComparisonRecord),
 		acted: true,
 	};
+}
+
+// ── the scripts alone ────────────────────────────────────────────────────
+
+const EXAMPLES_MOST = 3;
+
+/** The rubric's scripts on the samples a comparison would read: each side's pass rate, then failing examples. */
+function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
+	const { context, experiment, a, b } = asked;
+	const checks = experiment.rubrics.at(-1)?.checks;
+	const scripts = scriptsOf(checks);
+	if (!scripts.length)
+		return refused(
+			context,
+			"the rubric names no script the bench runs: give a check a script",
+			[gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>")],
+		);
+	const reads = asked.replies ? "replies" : "raw";
+	const scripted = checkedPairs(
+		context.records.project.recordsFolder,
+		checks,
+		drawn.pairs,
+		drawn.facts,
+		reads,
+		selfCommand(),
+	);
+	const label = { a: a.label, b: b.label };
+	const lines = scripted.ran.flatMap((ran) => {
+		const step = checkStepOf(scripted.pairs, ran);
+		const failing = (["a", "b"] as const).flatMap((side) =>
+			scripted.pairs
+				.flatMap((pair) => {
+					const mark = pair.checks?.[side][ran.name];
+					return mark && !mark.pass
+						? [`    ${label[side]} ${addressOf(pair[side])} (${pair.case}): ${mark.why ?? "failed"}`]
+						: [];
+				})
+				.slice(0, EXAMPLES_MOST),
+		);
+		return [
+			`${checkWords(step)}  (${label.a} vs ${label.b}; ${ran.script}, ${ran.hash}${ran.gate ? ", gate" : ""})${step.worse ? `  worse for ${label[step.worse]}` : ""}`,
+			...failing,
+		];
+	});
+	return answerOf(
+		context,
+		"compare",
+		[
+			...(asked.said ?? []),
+			`scripts only, on ${plural(scripted.pairs.length, "pair")} of ${plural(new Set(scripted.pairs.map((pair) => pair.case)).size, "case")}, the reply ${reads === "replies" ? "as --replies gives it" : "as the model wrote it"}; no judge, nothing recorded`,
+			...lines,
+			...scripted.failed,
+		].join("\n"),
+		[gbenchLine("compare", a.address, b.address)],
+		EXIT.done,
+		{ checks: scripted.ran.map((ran) => checkStepOf(scripted.pairs, ran)) },
+	);
 }

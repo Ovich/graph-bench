@@ -74,6 +74,8 @@ export const numbersIn = (
 		{
 			kind: setup.kind,
 			criteria: setup.criteria.map(({ name }) => name),
+			gates: setup.criteria.flatMap(({ name, gate }) => (gate ? [name] : [])),
+			scripts: setup.scripts ?? [],
 			isShort: setup.isShort,
 			isCut: setup.leftOut?.tooMany,
 		},

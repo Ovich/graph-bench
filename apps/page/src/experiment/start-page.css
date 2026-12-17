@@ -133,3 +133,83 @@
 .start-nav button:disabled {
 	visibility: hidden;
 }
+
+/* the rubric: a card a criterion, who grades it and whether it is a gate at a glance */
+.rubric-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 8px;
+	margin: 0 0 6px;
+	padding: 0;
+	list-style: none;
+}
+.rubric-card {
+	display: grid;
+	align-content: start;
+	gap: 6px;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+	background: var(--card);
+}
+.rubric-card.gated {
+	border-left: 3px solid var(--acc);
+	padding-left: 10px;
+}
+.rubric-card-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.rubric-card-name {
+	flex: 1;
+	min-width: 0;
+	font: 600 var(--t3) var(--sans);
+	overflow-wrap: anywhere;
+}
+.rubric-tag {
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--hov);
+	color: var(--mute);
+	font: var(--t1) var(--sans);
+	white-space: nowrap;
+}
+.rubric-tag.gate {
+	background: var(--sel);
+	color: var(--acc);
+	font-weight: 600;
+}
+.rubric-card-asks {
+	margin: 0;
+	color: var(--ink);
+	line-height: 1.45;
+}
+.rubric-card-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding-top: 6px;
+	border-top: 1px solid var(--line);
+	color: var(--mute);
+	font: var(--t1) var(--sans);
+}
+.rubric-card-foot code {
+	font: var(--t1) var(--mono, monospace);
+	color: var(--ink);
+}
+.rubric-baseline {
+	font-variant-numeric: tabular-nums;
+}
+.rubric-legend {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 2px 0 4px;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+[data-testid="start-rubric"] h4 {
+	margin-top: 12px;
+}

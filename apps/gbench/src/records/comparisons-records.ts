@@ -25,7 +25,9 @@ export interface ComparisonSetup
 		| "messagesLeftOut"
 		| "lastPickAt"
 	> {
-	criteria: { name: string; asks: string }[];
+	criteria: { name: string; asks: string; gate?: true }[];
+	/** The rubric's scripts the bench ran on every pair as it drew them: which, its file's hash, and what reply it read. */
+	scripts?: RanScript[];
 	/** The project's own instructions to the judge: their name, `coach@3f2a`. */
 	judge?: string;
 	/** Too many sends failed on one side. */
@@ -119,7 +121,27 @@ export interface PairRecord {
 	/** Its judge wrote another pick for it too. */
 	twice?: true;
 	grades?: Record<Side, Record<string, number>>;
+	/** What the bench's scripts found on each side, by check; null where one could not run (nothing it reads). */
+	checks?: Record<Side, Record<string, CheckMark | null>>;
 	why?: string;
+}
+
+/** One script's answer on one reply. */
+export interface CheckMark {
+	pass: boolean;
+	why?: string;
+}
+
+/** A script as a comparison ran it. */
+export interface RanScript {
+	name: string;
+	/** As the rubric names it: `words 45-65`, `career-years`. */
+	script: string;
+	/** Of its file; a built-in's is `built-in`. */
+	hash: string;
+	/** The reply as the judges read it (`--replies`), or as the model wrote it. */
+	reads: "replies" | "raw";
+	gate?: true;
 }
 
 interface Row {

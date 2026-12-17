@@ -2,6 +2,7 @@
 import { basename, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
+import { CHECK_VERB, serveCheck } from "./lib/check-scripts";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
 import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
@@ -472,6 +473,8 @@ if (typed[0] === SERVE_VERB) {
 	serveInstance(resolve(typed[1] ?? process.cwd()));
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
+} else if (typed[0] === CHECK_VERB) {
+	await serveCheck(resolve(typed[1] ?? ""));
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));
 } else {

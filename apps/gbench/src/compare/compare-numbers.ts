@@ -5,11 +5,16 @@
 //  4. better or worse only when even (a half) lies outside the interval, and at least 6 cases are not even;
 //  5. grades explain and never decide: their differences are worked out the same way, case by case. Two equal replies are
 //     a difference of nothing; a pair with an empty reply has no grade and is in none of them;
-//  6. what says how a judge leans counts only the pairs a judge read.
+//  6. what says how a judge leans counts only the pairs a judge read;
+//  7. a gate holds the winner: paired by case, a side is worse on it when its cases go down clearly more often than up
+//     (a two-sided sign test at 5 %); a winner worse on a gate is no verdict. A gate nothing could be read for is not
+//     checked, never passed.
 import {
+	type CheckStep,
 	type ComparisonNumbers,
 	type ComparisonVerdict,
 	type Count,
+	type GateWord,
 	type GradeStep,
 	type Interval,
 	leanOf,
@@ -25,6 +30,8 @@ export interface JudgedPair {
 	better?: Side | "tie";
 	/** By criterion; absent for a pair no judge read. */
 	grades?: Record<Side, Record<string, number>>;
+	/** The bench's scripts, by check: pass or fail, null where one could not run. */
+	checks?: Record<Side, Record<string, { pass: boolean } | null>>;
 	/** The two replies are the same. */
 	isEqual: boolean;
 	twice?: true;
@@ -80,9 +87,9 @@ export function intervalOf(
 }
 
 /** Each case's mean of what its pairs say; a pair with nothing to say is left out, and a case with none. */
-function byCaseOf(
-	pairs: readonly JudgedPair[],
-	valueIn: (pair: JudgedPair) => number | undefined,
+function byCaseOf<Pair extends Pick<JudgedPair, "case">>(
+	pairs: readonly Pair[],
+	valueIn: (pair: Pair) => number | undefined,
 ): number[] {
 	const cases = Map.groupBy(
 		pairs.flatMap((pair) => {
@@ -157,12 +164,104 @@ const countOf = (held: readonly boolean[]): Count | undefined =>
 export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
 	all.filter((pair) => !pair.better).length > all.length * NO_PICK_MOST;
 
+/** Two-sided sign test: whether `down` against `up` is clearly more than chance, at 5 %. */
+export function isClearlyMore(down: number, up: number): boolean {
+	const n = down + up;
+	if (down <= up || n === 0) return false;
+	let tail = 0;
+	let ways = 1;
+	for (let k = 0; k <= up; k++) {
+		tail += ways;
+		ways = (ways * (n - k)) / (k + 1);
+	}
+	return (2 * tail) / 2 ** n < 0.05;
+}
+
+/** The side clearly worse, of per-case differences `a − b`. */
+function worseOf(byCase: readonly number[]): Side | undefined {
+	const down = byCase.filter((each) => each < 0).length;
+	const up = byCase.filter((each) => each > 0).length;
+	return isClearlyMore(down, up) ? "a" : isClearlyMore(up, down) ? "b" : undefined;
+}
+
+/** A script's pass or fail on both sides, and the side clearly worse on it. */
+export function checkStepOf(
+	all: readonly Pick<JudgedPair, "case" | "checks">[],
+	{ name, gate }: { name: string; gate?: true },
+): CheckStep {
+	const marks = all.map((pair) => ({
+		pair,
+		a: pair.checks?.a[name],
+		b: pair.checks?.b[name],
+	}));
+	const countOn = (side: Side): Count => {
+		const held = marks.flatMap((each) => (each[side] ? [each[side].pass] : []));
+		return { count: held.filter(Boolean).length, of: held.length };
+	};
+	const both = marks.filter((each) => each.a && each.b);
+	const byCase = byCaseOf(
+		both.map((each) => each.pair),
+		(pair) =>
+			Number(pair.checks?.a[name]?.pass) - Number(pair.checks?.b[name]?.pass),
+	);
+	const worse = worseOf(byCase);
+	return {
+		name,
+		a: countOn("a"),
+		b: countOn("b"),
+		...(gate ? { gate } : {}),
+		...(worse ? { worse } : {}),
+		unchecked: marks.reduce(
+			(sum, each) => sum + Number(!each.a) + Number(!each.b),
+			0,
+		),
+	};
+}
+
+/** Each gate in a word: a judged criterion's per-case grades, or a script's per-case passes. */
+function gatesOf(
+	pairs: readonly JudgedPair[],
+	criteria: readonly { name: string; gate?: true }[],
+	checks: readonly CheckStep[],
+): GateWord[] {
+	const judged = criteria.flatMap(({ name, gate }): GateWord[] => {
+		if (!gate) return [];
+		const byCase = byCaseOf(pairs, ({ grades, isEqual }) =>
+			isEqual
+				? 0
+				: grades &&
+					(grades.a[name] as number) - (grades.b[name] as number),
+		);
+		if (!byCase.length) return [{ name, by: "judge", state: "not checked" }];
+		const worse = worseOf(byCase);
+		return [
+			worse
+				? { name, by: "judge", state: "worse", worse }
+				: { name, by: "judge", state: "no worse" },
+		];
+	});
+	const scripted = checks.flatMap(({ name, gate, worse, a, b }): GateWord[] =>
+		!gate
+			? []
+			: !a.of || !b.of
+				? [{ name, by: "script", state: "not checked" }]
+				: worse
+					? [{ name, by: "script", state: "worse", worse }]
+					: [{ name, by: "script", state: "no worse" }],
+	);
+	return [...judged, ...scripted];
+}
+
 /** What a finished comparison says; undefined when no pair has a pick. `isShort`: too many sends failed on one side. */
 export function numbersOf(
 	all: readonly JudgedPair[],
 	options: {
 		kind: "full" | "look" | "selfCheck" | "imported";
 		criteria: readonly string[];
+		/** The rubric's gates among its criteria. */
+		gates?: readonly string[];
+		/** The scripts the bench ran on the pairs. */
+		scripts?: readonly { name: string; gate?: true }[];
 		isShort: boolean;
 		/** Too many samples of one side were left out. */
 		isCut?: boolean;
@@ -193,7 +292,7 @@ export function numbersOf(
 	);
 	const found: ComparisonVerdict =
 		share.low > 0.5 ? "better" : share.high < 0.5 ? "worse" : "not certain";
-	const openFor = options.isShort
+	const openBefore = options.isShort
 		? "failed sends"
 		: options.isCut
 			? "samples left out"
@@ -203,6 +302,21 @@ export function numbersOf(
 					? "few cases"
 					: undefined;
 	const isVerdict = options.kind === "full" || options.kind === "imported";
+	const checks = (options.scripts ?? []).map((each) => checkStepOf(all, each));
+	const gates = gatesOf(
+		pairs,
+		options.criteria.map((name) => ({
+			name,
+			...(options.gates?.includes(name) ? { gate: true as const } : {}),
+		})),
+		checks,
+	);
+	// the winner worse on a gate: no verdict
+	const winner = found === "better" ? "a" : found === "worse" ? "b" : undefined;
+	const gateBroken = gates.some(
+		(gate) => gate.state === "worse" && gate.worse === winner,
+	);
+	const openFor = gateBroken && winner ? "worse on a gate" : openBefore;
 	const isOpen = !isVerdict || openFor !== undefined;
 	const verdict = isOpen ? "not certain" : found;
 
@@ -259,9 +373,12 @@ export function numbersOf(
 		criteria: graded.length
 			? options.criteria.map((name) => ({
 					name,
+					...(options.gates?.includes(name) ? { gate: true as const } : {}),
 					...stepOf(pairs, (grades) => grades[name] as number, T_99, isLook),
 				}))
 			: [],
+		...(checks.length ? { checks } : {}),
+		...(gates.length ? { gates } : {}),
 		words: {
 			a: mean(byCaseOf(pairs, (pair) => pair.words.a)),
 			b: mean(byCaseOf(pairs, (pair) => pair.words.b)),

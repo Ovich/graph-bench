@@ -1,0 +1,192 @@
+// Grading v2, phase 1: the bench's own scripts, and gates that hold a comparison's winner, paired by case.
+import { expect, test } from "bun:test";
+import type { Side } from "@graph-bench/contracts";
+import { rubricOf } from "../experiment/experiment-mandate";
+import { BUILT_IN, scriptError } from "../lib/check-scripts";
+import { checkedPairs } from "./compare-checks";
+import { isClearlyMore, type JudgedPair, numbersOf } from "./compare-numbers";
+
+const run = (name: string, reply: string, sources = "", arg = "") =>
+	BUILT_IN[name]?.run({ reply, sources, case: "c", arg });
+
+test("words: a range, either end open; it says how many", () => {
+	expect(run("words", "one two three", "", "2-4")).toEqual({
+		pass: true,
+		why: "3 words, 2-4 asked",
+	});
+	expect(run("words", "one two three", "", "-2")?.pass).toBe(false);
+	expect(run("words", "one two three", "", "4-")?.pass).toBe(false);
+	expect(scriptError(undefined, "words 45-65")).toBeUndefined();
+	expect(scriptError(undefined, "words")).toContain("range");
+});
+
+test("numbers-in-sources: every number of the reply is in the sources; none to read is no answer, never a pass", () => {
+	expect(run("numbers-in-sources", "12 years, since 2014", "Since 2014 … 12 years")).toEqual({ pass: true });
+	expect(run("numbers-in-sources", "15 years", "12 years")).toEqual({
+		pass: false,
+		why: "not in the sources: 15",
+	});
+	expect(run("numbers-in-sources", "15 years in 2026", "nothing", "ignore ^20\\d\\d$")?.why).toBe(
+		"not in the sources: 15",
+	);
+	expect(run("numbers-in-sources", "15 years", "")).toBeNull();
+});
+
+test("the rubric takes gate and script, and refuses a script it cannot run", () => {
+	const read = (rubric: unknown) => rubricOf(JSON.stringify(rubric), () => "");
+	const good = read({
+		judged: [{ name: "true", asks: "is every fact right?", gate: true }],
+		checks: [{ name: "short", passes_when: "45 to 65 words", script: "words 45-65" }],
+	});
+	expect("refused" in good).toBe(false);
+	if ("refused" in good) return;
+	expect(good.checks).toEqual([
+		{ name: "true", passesWhen: "is every fact right?", by: "judge", gate: true },
+		{ name: "short", passesWhen: "45 to 65 words", by: "script", script: "words 45-65" },
+	]);
+	const wrong = read({
+		judged: [{ name: "clear", asks: "is it clear?" }],
+		checks: [{ name: "short", passes_when: "short", script: "words many" }],
+	});
+	expect("refused" in wrong && wrong.refused).toContain("range");
+});
+
+test("sign test: 6 down, none up is clear at 5 %; 5 down none up is not; up as often as down never is", () => {
+	expect(isClearlyMore(6, 0)).toBe(true);
+	expect(isClearlyMore(5, 0)).toBe(false);
+	expect(isClearlyMore(9, 1)).toBe(true);
+	expect(isClearlyMore(4, 4)).toBe(false);
+});
+
+let made = 0;
+const pair = (
+	of: string,
+	better: Side,
+	passes: Record<Side, boolean | null>,
+	grades = { a: { clear: 7, true: 7 }, b: { clear: 6, true: 6 } },
+): JudgedPair => ({
+	case: of,
+	first: "a",
+	better,
+	words: { a: 10, b: 10 },
+	isEqual: false,
+	grades,
+	checks: {
+		a: { years: passes.a === null ? null : { pass: passes.a } },
+		b: { years: passes.b === null ? null : { pass: passes.b } },
+	},
+	answers: `pair ${made++}`,
+});
+const numbers = (pairs: JudgedPair[], gate: boolean) =>
+	numbersOf(pairs, {
+		kind: "full",
+		criteria: ["clear", "true"],
+		scripts: [{ name: "years", ...(gate ? { gate: true as const } : {}) }],
+		isShort: false,
+	});
+
+test("a winner clearly worse on a script gate is no verdict; the same script, no gate, changes nothing", () => {
+	const pairs = Array.from({ length: 8 }, (_, at) =>
+		pair(`c${at}`, "a", { a: false, b: true }),
+	);
+	const gated = numbers(pairs, true);
+	expect(gated?.verdict).toBe("not certain");
+	expect(gated?.openFor).toBe("worse on a gate");
+	expect(gated?.checks?.[0]).toMatchObject({
+		name: "years",
+		a: { count: 0, of: 8 },
+		b: { count: 8, of: 8 },
+		worse: "a",
+	});
+	expect(gated?.gates).toEqual([
+		{ name: "years", by: "script", state: "worse", worse: "a" },
+	]);
+	expect(numbers(pairs, false)?.verdict).toBe("better");
+});
+
+test("a gate no worse lets the verdict stand; one nothing could be read for is not checked", () => {
+	const even = Array.from({ length: 8 }, (_, at) =>
+		pair(`c${at}`, "a", at % 2 ? { a: false, b: true } : { a: true, b: false }),
+	);
+	expect(numbers(even, true)?.verdict).toBe("better");
+	expect(numbers(even, true)?.gates?.[0]?.state).toBe("no worse");
+	const unread = Array.from({ length: 8 }, (_, at) =>
+		pair(`c${at}`, "a", { a: null, b: null }),
+	);
+	expect(numbers(unread, true)?.gates?.[0]?.state).toBe("not checked");
+	expect(numbers(unread, true)?.checks?.[0]?.unchecked).toBe(16);
+	expect(numbers(unread, true)?.verdict).toBe("better");
+});
+
+test("a judged gate holds the winner by its per-case grades", () => {
+	const worseOnTrue = Array.from({ length: 8 }, (_, at) =>
+		pair(`c${at}`, "a", { a: true, b: true }, {
+			a: { clear: 8, true: 4 },
+			b: { clear: 5, true: 7 },
+		}),
+	);
+	const found = numbersOf(worseOnTrue, {
+		kind: "full",
+		criteria: ["clear", "true"],
+		gates: ["true"],
+		isShort: false,
+	});
+	expect(found?.verdict).toBe("not certain");
+	expect(found?.gates).toEqual([
+		{ name: "true", by: "judge", state: "worse", worse: "a" },
+	]);
+	expect(found?.criteria.find((each) => each.name === "true")?.gate).toBe(true);
+});
+
+test("the bench runs a rubric's scripts on both sides of every pair, and records each with its hash and the reply it read", () => {
+	const ran = checkedPairs(
+		"unused",
+		[{ name: "short", passesWhen: "short", by: "script", script: "words -3", gate: true }],
+		[
+			{ case: "c", a: { variant: "x", n: 1, text: "one two" }, b: { variant: "y", n: 1, text: "one two three four" } },
+		],
+		{},
+		"replies",
+		[],
+	);
+	expect(ran.pairs[0]?.checks).toEqual({
+		a: { short: { pass: true, why: "2 words, -3 asked" } },
+		b: { short: { pass: false, why: "4 words, -3 asked" } },
+	});
+	expect(ran.ran).toEqual([
+		{ name: "short", script: "words -3", hash: "built-in", reads: "replies", gate: true },
+	]);
+});
+
+test("a project's script runs in a process of its own, from the project's checks folder; one that throws answers nothing", () => {
+	const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
+	const { join } = require("node:path");
+	const { tmpdir } = require("node:os");
+	const folder = mkdtempSync(join(tmpdir(), "gbench-checks-"));
+	try {
+		mkdirSync(join(folder, "checks"));
+		writeFileSync(
+			join(folder, "checks", "has-year.mjs"),
+			"export default ({ reply, arg }) => { if (reply === 'boom') throw new Error('no'); return { pass: reply.includes(arg), why: arg }; };",
+		);
+		const self = [process.execPath, join(import.meta.dir, "..", "main.ts")];
+		const ran = checkedPairs(
+			folder,
+			[{ name: "year", passesWhen: "names the year", by: "script", script: "has-year 2024" }],
+			[
+				{ case: "c", a: { variant: "x", n: 1, text: "in 2024" }, b: { variant: "y", n: 1, text: "boom" } },
+			],
+			{},
+			"raw",
+			self,
+		);
+		expect(ran.failed).toEqual([]);
+		expect(ran.pairs[0]?.checks).toEqual({
+			a: { year: { pass: true, why: "2024" } },
+			b: { year: null },
+		});
+		expect(ran.ran[0]?.hash).toMatch(/^[0-9a-f]{8}$/);
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
+});
