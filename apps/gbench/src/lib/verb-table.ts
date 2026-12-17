@@ -409,9 +409,9 @@ const verbTable: VerbEntry[] = [
 			"  --translations <file|->   of the replies a comparison read, lines as for --replies: shown to the person alone, beside both replies of a pair, when they label calibration pairs",
 			"  --picks <file|->   the lines of judges that could not write their own",
 			"  --json: numbers.consistency and selfCheck (the newest self-check)",
-			"gbench compare <a> <b> --import <file|->   verdicts judged outside the bench, a finished comparison of its own: it never confirms a keep nor carries one alone",
+			"gbench compare <a> <b> --import <file|->   picks judged outside the bench, a finished comparison of its own: it never confirms a keep nor carries one alone",
 			'  a line each: {"a":"v:<variant>/t:<n>","b":"v:<variant>/t:<n>","first":"a","criteria":{"clear":"a","fits the posting":"tie"},"why":"1: dates kept; 2: one lost","judge":"sonnet-judge-v5","blind":true}',
-			'  "a" a sample of <a>, "b" of <b>; "pick" a|b|tie; "first" a|b, the one shown first, optional; "grades": {"a":{"<criterion>":7},"b":{…}} optional',
+			'  "a" a sample of <a>, "b" of <b>; "criteria": {"<criterion>": a|b|tie} for each criterion judged; "first" a|b, the one shown first, optional; "grades": {"a":{"<criterion>":7},"b":{…}} optional',
 			"  two lines for one pair in both orders give the judge's consistency and position bias; the same file twice is refused",
 		].join("\n"),
 		flags: {
