@@ -65,8 +65,8 @@ test("confirm's next: lines run as printed: the test set's request of the kept v
 	for (const line of draws) {
 		const ran = await run(bench, line);
 		expect([line, ran.exit, ran.text]).toEqual([line, EXIT.done, ran.text]);
-		// inside the confirm, a draw leads back to it (v2-F7)
-		expect(ran.next[0]).toBe("gbench confirm v1 --samples 2");
+		// inside the confirm, a draw leads back to it, at the keep's own count (v2-F7)
+		expect(ran.next[0]).toBe("gbench confirm v1 --samples 5");
 	}
 	// the test labs hold v1 now, with its why: the same version, not a new one
 	const v1 = bench.context.records.variants
