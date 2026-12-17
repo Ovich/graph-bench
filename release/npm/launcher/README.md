@@ -1,6 +1,6 @@
 # graph-bench
 
-A local development bench for LangGraph projects: watch runs, every model call, cost and cache, and experiment on calls. It attaches to your running Agent Server by URL, the way LangGraph Studio does; a coding agent drives it with the `gbench` CLI and a person watches the same work on a read-only page. Source, issues and the full README: <https://github.com/Ovich/graph-bench>.
+A local bench for eval-driven development of LangGraph apps: trace every graph run down to each model call, its cost and cache, and measure every prompt change in experiments judged under a rubric you approve. Driven by a CLI for coding agents, watched on a read-only page. It attaches to your running Agent Server by URL, the way LangGraph Studio does. Source, issues and the full README: <https://github.com/Ovich/graph-bench>.
 
 ## Install
 
