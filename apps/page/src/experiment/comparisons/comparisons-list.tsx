@@ -105,7 +105,7 @@ export function ComparisonsList(props: {
 
 /** A guardrail breached shows; otherwise no colour: no comparison is better or worse as a whole (criterion-verdicts#D1). */
 export const toneOf = ({ numbers }: Comparison): string =>
-	numbers?.evidence?.some((each) => each.guardrail === "breached")
+	numbers?.evidence.some((each) => each.guardrail === "breached")
 		? "breached"
 		: "look";
 
@@ -260,7 +260,7 @@ export function RowTip(props: {
 			</p>
 			{numbers && comparison && (
 				<EvidenceLead
-					evidence={numbers.evidence ?? []}
+					evidence={numbers.evidence}
 					targets={targetsOf(held, comparison)}
 				/>
 			)}

@@ -95,7 +95,7 @@ export function ByCriterion(
 				· {numberOf(held, a)} against {numberOf(held, b)}
 			</p>
 			<EvidenceRows
-				evidence={numbers.evidence ?? []}
+				evidence={numbers.evidence}
 				targets={targetsOf(held, comparison)}
 				figures={
 					comparison.rubric === held.rubrics.at(-1)?.n

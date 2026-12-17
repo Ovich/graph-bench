@@ -169,5 +169,5 @@ function StoodOf(props: {
 	if (!numbers) return <i>{unfinishedWord(props.comparison)}</i>;
 	if (kind === "look") return <i>pilot</i>;
 	const names = { a: numberOf(props.held, a), b: numberOf(props.held, b) };
-	return <i>{betterSideWords(numbers.evidence ?? [], names) || "judged"}</i>;
+	return <i>{betterSideWords(numbers.evidence, names) || "judged"}</i>;
 }

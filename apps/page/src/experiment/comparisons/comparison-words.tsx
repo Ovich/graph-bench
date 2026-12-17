@@ -42,7 +42,7 @@ export function VerdictWord(props: { comparison: Comparison }) {
 			title={numbers.evidenceLine}
 		>
 			{kind === "look" && "pilot: "}
-			{evidenceWords(numbers.evidence ?? []) || "judged"}
+			{evidenceWords(numbers.evidence) || "judged"}
 		</span>
 	);
 }

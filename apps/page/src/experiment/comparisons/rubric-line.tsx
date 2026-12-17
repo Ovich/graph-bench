@@ -176,7 +176,7 @@ const trustUnder = (
 ) =>
 	trustOf(
 		comparisons.findLast(
-			(each) => each.rubric === n && each.numbers?.evidence?.length,
+			(each) => each.rubric === n && each.numbers?.evidence.length,
 		)?.numbers?.evidence,
 	);
 

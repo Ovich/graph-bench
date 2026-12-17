@@ -70,7 +70,7 @@ export function Baseline({ held }: { held: ExperimentComparisons }) {
 	const graded = held.comparisons.find(
 		({ a, b, kind, numbers, rubric: by }) =>
 			kind === "full" &&
-			numbers?.evidence?.length &&
+			numbers?.evidence.length &&
 			by === rubric?.n &&
 			(a === version || b === version),
 	);
