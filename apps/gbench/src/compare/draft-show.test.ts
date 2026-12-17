@@ -41,9 +41,15 @@ function project() {
 
 async function filled(bench: ReturnType<typeof project>) {
 	await bench.verb([QUESTION], { cases: "w", why: "one case" });
+	await bench.verb([], { ok: "ok" });
 	await bench.verb([], { rubric: RUBRIC, why: "facts" }, RUBRIC);
-	await bench.verb([], { budget: "0.5", why: "pilot" });
-	return bench.verb([], { involve: "at-end", why: "end" });
+	await bench.verb([], { ok: "ok" });
+	await bench.verb(
+		[],
+		{ mandate: true },
+		JSON.stringify({ budget: 0.5, involve: "at-end", why: "pilot" }),
+	);
+	return bench.verb([], { ok: "ok" });
 }
 
 test("show baseline on a draft: the cases' current requests, drawn after the yes, never the original", async () => {
@@ -59,7 +65,7 @@ test("show baseline on a draft: the cases' current requests, drawn after the yes
 test("one case count, CLI and page: versions tried on so many of all the cases", async () => {
 	const bench = project();
 	await filled(bench);
-	await bench.verb([], { agreed: "go" });
+	await bench.verb([], { ok: "go" });
 	const experiment = bench.records.experiments.get(1) as never;
 	const counts = Experiment.caseCounts(bench.context, experiment);
 	expect(Experiment.detail(bench.context, "exp:1")?.cases).toEqual(counts);

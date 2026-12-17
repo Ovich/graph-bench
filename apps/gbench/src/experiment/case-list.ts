@@ -1,5 +1,5 @@
-// The cases of a draft as the person reads them on the start page: one row a recorded request, labelled from its lab's
-// name, with a hint of its input (its size, its language when plain to see), when it was recorded, and a short preview.
+// The cases of a draft as the person reads them on the start page: one row a recorded request, named by its lab's
+// identifier, with a hint of its input (its size, its language when plain to see), when it was recorded, and a short preview.
 // Generic: it reads the lab's own files, never what a project puts in them.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,10 +12,19 @@ const PREVIEW_LETTERS = 320;
 /** The words a language is plainly told by, its most common short words; a text names one only when it clearly leads. */
 const LANGUAGES: [string, string[]][] = [
 	["English", ["the", "and", "of", "to", "with", "for", "is", "in", "on"]],
-	["French", ["le", "la", "les", "et", "des", "du", "pour", "avec", "est", "une"]],
-	["German", ["der", "die", "das", "und", "mit", "für", "ist", "ein", "eine", "den"]],
+	[
+		"French",
+		["le", "la", "les", "et", "des", "du", "pour", "avec", "est", "une"],
+	],
+	[
+		"German",
+		["der", "die", "das", "und", "mit", "für", "ist", "ein", "eine", "den"],
+	],
 	["Italian", ["il", "di", "che", "per", "con", "una", "gli", "della", "sono"]],
-	["Spanish", ["el", "los", "las", "y", "con", "para", "una", "del", "por", "es"]],
+	[
+		"Spanish",
+		["el", "los", "las", "y", "con", "para", "una", "del", "por", "es"],
+	],
 ];
 
 function languageOf(text: string): string | undefined {
@@ -61,9 +70,9 @@ function userTexts(folder: string): string[] {
 		);
 }
 
-/** The first lines that read as prose: headings, markup and data lines skipped, cut to a short preview. */
-function previewOf(text: string): string {
-	const prose = text
+/** Its prose lines: headings, markup and data lines skipped. */
+const proseLines = (text: string): string[] =>
+	text
 		.split(/\r?\n/)
 		.map((line) => line.trim())
 		.filter(
@@ -71,48 +80,48 @@ function previewOf(text: string): string {
 				line.length > 0 &&
 				!/^(#|[[{<`|]|-{3,})/.test(line) &&
 				/\p{L}{3,}/u.test(line),
-		)
-		.join(" ");
-	const plain = prose || text.replace(/\s+/g, " ").trim();
+		);
+
+/**
+ * What sets a case apart, cut short: its last user message's prose lines that most other cases do not share (the
+ * prompt's own wording is shared), else its first prose lines. The one place a case's preview is made.
+ */
+function previewOf(text: string, shared: Set<string>): string {
+	const lines = proseLines(text);
+	const own = lines.filter((line) => !shared.has(line));
+	const plain =
+		(own.length ? own : lines).join(" ") || text.replace(/\s+/g, " ").trim();
 	return plain.length > PREVIEW_LETTERS
 		? `${plain.slice(0, PREVIEW_LETTERS).trimEnd()}…`
 		: plain;
 }
 
-/** The longest start every name shares, cut back to a whole word: `wb-exp-` of `wb-exp-cook-e1` and `wb-exp-nurse-e1`. */
-function sharedStart(names: string[]): string {
-	if (names.length < 2) return "";
-	let start = names[0] ?? "";
-	for (const name of names) {
-		while (!name.startsWith(start)) start = start.slice(0, -1);
-	}
-	const cut = Math.max(start.lastIndexOf("-"), start.lastIndexOf("_"));
-	return cut >= 0 ? start.slice(0, cut + 1) : "";
-}
-
-/** A name a person reads: the start every case shares dropped, dashes and underscores as spaces. */
-const labelOf = (name: string, shared: string): string =>
-	name.slice(shared.length).replace(/[-_]+/g, " ").trim() || name;
-
-/** One row a case: the tuning ones first, then the held-out ones; each group in the order its tag holds them. */
-export function caseRowsOf(tuning: LabRecord[], held: LabRecord[]): CaseRow[] {
-	const shared = sharedStart([...tuning, ...held].map(({ name }) => name));
-	const rowOf = (lab: LabRecord, isHeld: boolean): CaseRow => {
-		const texts = userTexts(lab.folder);
+/** One row a case: the tuning ones first, then the test ones; each group in the order its tag holds them. */
+export function caseRowsOf(tuning: LabRecord[], test: LabRecord[]): CaseRow[] {
+	const labs = [
+		...tuning.map((lab) => ({ lab, isTest: false })),
+		...test.map((lab) => ({ lab, isTest: true })),
+	].map((each) => ({ ...each, texts: userTexts(each.lab.folder) }));
+	// a line in more than half the cases is the prompt's, not the case's
+	const counts = new Map<string, number>();
+	for (const { texts } of labs)
+		for (const line of new Set(proseLines(texts.at(-1) ?? "")))
+			counts.set(line, (counts.get(line) ?? 0) + 1);
+	const shared = new Set(
+		[...counts]
+			.filter(([, n]) => labs.length > 1 && n * 2 > labs.length)
+			.map(([line]) => line),
+	);
+	return labs.map(({ lab, isTest, texts }) => {
 		const all = texts.join("\n");
 		const language = languageOf(all);
 		return {
 			name: lab.name,
-			label: labelOf(lab.name, shared),
-			held: isHeld,
+			isTest,
 			words: (all.match(/\S+/g) ?? []).length,
 			...(language ? { language } : {}),
 			recorded: lab.created,
-			preview: previewOf(texts.at(-1) ?? ""),
+			preview: previewOf(texts.at(-1) ?? "", shared),
 		};
-	};
-	return [
-		...tuning.map((lab) => rowOf(lab, false)),
-		...held.map((lab) => rowOf(lab, true)),
-	];
+	});
 }

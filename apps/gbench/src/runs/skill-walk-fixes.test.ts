@@ -259,15 +259,15 @@ test("show '@exp' adds up a case's counts over its rounds, per grader and check"
 	);
 });
 
-test("a draft's one next line is what it needs: the yes once every part is set, never another graph's lab", async () => {
+test("a draft's one next line is what it needs: the ok on the open step, never another graph's lab", async () => {
 	const b = bench();
 	await b.lab("a");
 	const proposed = await b.open("at-end", { good: RUBRIC }, false);
-	expect(proposed.next).toEqual(["gbench experiment --agreed '<their words>'"]);
+	expect(proposed.next).toEqual(["gbench experiment --ok '<their words>'"]);
 	const plain = bench();
 	await plain.lab("a");
 	expect((await plain.open("at-end", {}, false)).next).toEqual([
-		"gbench experiment --agreed '<their words>'",
+		"gbench experiment --ok '<their words>'",
 	]);
 });
 

@@ -466,7 +466,7 @@ test("counts start at the agreement and stop at the end; a check is the open exp
 	await b.open();
 	b.send("a");
 	await b.grade("v:a/t:1", "judge-1", { check: "dates" });
-	await b.experiment({ agreed: "go" });
+	await b.experiment({ ok: "go" });
 	expect(b.show()).not.toContain("judge-1");
 	await b.grade("v:a/t:1", "judge", { check: "dates" });
 	await b.grade("v:a/t:1", "judge", { check: "dates" });

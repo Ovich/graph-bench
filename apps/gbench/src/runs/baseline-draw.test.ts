@@ -19,7 +19,7 @@ test("after the yes, the next line draws the experiment's own cases, and --missi
 	await bench.resend({ tag: "dev", n: "3", missing: true });
 	const before = bench.total();
 	const started = await bench.experiment(5, "at-end", undefined, {
-		cases: { of: "tag:dev", held: "tag:held" },
+		cases: { of: "tag:dev", test: "tag:held" },
 		self_check: undefined,
 		rubric: {
 			judged: [

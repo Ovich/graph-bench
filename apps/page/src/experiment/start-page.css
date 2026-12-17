@@ -47,103 +47,310 @@
 .stepper .step.picked button {
 	background: var(--hov);
 }
-.start-parts {
-	display: grid;
-	grid-template-columns: 96px 1fr;
-	gap: 8px 14px;
-	margin: 0;
+/* the draft's wizard: four steps, data first */
+.start-page {
+	max-width: 800px;
 }
-.start-parts dt {
-	color: var(--mute);
-}
-.start-parts dd {
-	margin: 0;
-}
-.start-parts .picked {
-	background: var(--hov);
-}
-.start-parts .missing,
-.start-step .missing {
-	color: var(--faint);
-	font-style: italic;
-}
-.start-table {
-	border-collapse: collapse;
-}
-.start-table th {
-	padding: 2px 12px 2px 0;
-	text-align: left;
-	font-weight: 500;
-	vertical-align: top;
-	white-space: nowrap;
-}
-.start-table td {
-	padding: 2px 0;
-}
-.start-brief {
-	margin: 8px 0 0;
-	padding: 8px 10px;
-	border-left: 2px solid var(--line2);
-	background: var(--bg);
-	color: var(--ink);
-	font: 12px var(--mono, monospace);
-	white-space: pre-wrap;
-}
-.start-parts h4,
-.start-step h4 {
-	margin: 8px 0 2px;
-	font: 600 12px var(--sans);
-	color: var(--mute);
-}
-.start-parts h4:first-child {
-	margin-top: 0;
-}
-/* the wizard: one part at a time */
-.stepper.wizard .step button small {
-	color: var(--faint);
-	font: 11px var(--mono, monospace);
-}
-.start-step {
-	display: grid;
-	align-content: start;
-	gap: 6px;
-	min-height: 160px;
-	padding: 12px 0;
-	border-top: 1px solid var(--line);
-	max-width: 960px;
-}
-.start-step h3 {
-	margin: 0 0 4px;
-	font: 600 13px var(--sans);
-}
-.start-nav {
+.sp-head {
 	display: flex;
-	justify-content: space-between;
-	max-width: 960px;
-}
-.start-nav button {
-	padding: 3px 9px;
-	border: 1px solid var(--line);
-	border-radius: var(--r);
-	background: var(--bg);
-	color: var(--mute);
-	font: 12px var(--sans);
-	cursor: pointer;
-}
-.start-nav button:disabled {
-	visibility: hidden;
-}
-
-/* the rubric: a card a criterion, who grades it and whether it is a gate at a glance */
-.rubric-cards {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	align-items: baseline;
 	gap: 8px;
+	font: 600 var(--t4) var(--sans);
+}
+.sp-head span {
+	color: var(--mute);
+	font-weight: 400;
+}
+.sp-stepper {
+	display: flex;
 	margin: 0 0 6px;
 	padding: 0;
 	list-style: none;
+	border-bottom: 1px solid var(--line);
 }
-.rubric-card {
+.sp-stepper button {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin-bottom: -1px;
+	padding: 8px 14px 9px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: none;
+	color: var(--mute);
+	font: var(--t3) var(--sans);
+	cursor: pointer;
+}
+.sp-stepper .n {
+	display: inline-grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	border: 1px solid var(--line2);
+	border-radius: 50%;
+	color: var(--faint);
+	font-size: var(--t1);
+}
+.sp-stepper .closed .n {
+	border-color: transparent;
+	background: var(--ok-bg);
+	color: var(--ok);
+}
+.sp-stepper .current .n {
+	border-color: var(--acc);
+	color: var(--acc);
+}
+.sp-stepper .later button {
+	opacity: 0.55;
+}
+.sp-stepper [aria-current="step"] {
+	border-bottom-color: var(--acc);
+	color: var(--ink);
+	font-weight: 600;
+}
+.sp-step {
+	display: grid;
+	gap: 14px;
+}
+.sp-step.later {
+	opacity: 0.55;
+}
+.sp-okline {
+	display: flex;
+	gap: 6px;
+	align-items: baseline;
+	margin: 0;
+	color: var(--ok);
+	font-size: var(--t2);
+}
+.sp-okline span {
+	color: var(--mute);
+}
+.sp-okline.current span {
+	color: var(--wait);
+}
+.sp-term {
+	cursor: help;
+}
+.sp-notset {
+	margin: 0;
+	color: var(--faint);
+	font-style: italic;
+}
+.sp-count {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: baseline;
+	margin: 0;
+	font: 600 var(--t4) var(--sans);
+}
+.sp-count span {
+	color: var(--mute);
+	font-weight: 400;
+}
+.sp-split {
+	display: grid;
+	gap: 8px;
+}
+.sp-split-bar {
+	display: flex;
+	gap: 3px;
+	height: 10px;
+	overflow: hidden;
+	border-radius: 999px;
+}
+.sp-split-bar .tune {
+	background: var(--acc);
+}
+.sp-split-bar .test {
+	background: repeating-linear-gradient(
+		135deg,
+		var(--line2) 0 4px,
+		var(--plain) 4px 8px
+	);
+}
+.sp-figures {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 36px;
+}
+.sp-figure {
+	display: grid;
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.sp-figure b {
+	color: var(--ink);
+	font: 600 28px / 1.1 var(--sans);
+	letter-spacing: -0.02em;
+}
+.sp-figure.test b {
+	color: var(--mute);
+}
+.sp-why {
+	max-width: 62ch;
+	margin: 0;
+	padding: 2px 0 2px 14px;
+	border-left: 2px solid var(--line2);
+	color: var(--mute);
+}
+.sp-why p {
+	margin: 0;
+	font-style: italic;
+}
+.sp-why cite {
+	display: block;
+	margin-top: 2px;
+	color: var(--faint);
+	font-size: var(--t1);
+	font-style: normal;
+}
+.sp-caution {
+	max-width: 62ch;
+	margin: 0;
+	padding: 10px 12px;
+	border-radius: var(--r);
+	background: var(--wait-bg);
+	color: var(--wait);
+}
+.sp-group {
+	display: grid;
+	gap: 6px;
+}
+.sp-group h4,
+.sp-subhead {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	margin: 6px 0 0;
+	font: 600 var(--t3) var(--sans);
+}
+.sp-group h4 span,
+.sp-subhead span {
+	color: var(--faint);
+	font-weight: 400;
+}
+.sp-group h4 small {
+	margin-left: auto;
+	color: var(--faint);
+	font-weight: 400;
+	font-size: var(--t2);
+}
+.sp-cases {
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	list-style: none;
+	border: 1px solid var(--line);
+	border-radius: var(--rc);
+}
+.sp-case + .sp-case {
+	border-top: 1px solid var(--line);
+}
+.sp-case > button {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 12px;
+	align-items: center;
+	width: 100%;
+	padding: 7px 12px;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	text-align: left;
+	cursor: pointer;
+}
+.sp-case > button:hover,
+.sp-case.open > button {
+	background: var(--hov);
+}
+.sp-case-name {
+	font: var(--t2) var(--mono);
+	overflow-wrap: anywhere;
+}
+.sp-case-hint {
+	display: flex;
+	gap: 10px;
+	color: var(--faint);
+	font-size: var(--t2);
+	white-space: nowrap;
+}
+.sp-case-open {
+	display: grid;
+	gap: 6px;
+	padding: 2px 12px 12px;
+}
+.sp-case-open p {
+	max-width: 70ch;
+	margin: 0;
+	font-size: var(--t2);
+	line-height: 1.5;
+}
+.sp-case-open a,
+.sp-details a {
+	width: fit-content;
+	color: var(--acc);
+	font-size: var(--t2);
+	text-decoration: none;
+}
+.sp-case-open a:hover {
+	text-decoration: underline;
+}
+.sp-details {
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.sp-details summary,
+.sp-brief summary,
+.sp-fold summary {
+	width: fit-content;
+	color: var(--faint);
+	cursor: pointer;
+}
+.sp-details dl {
+	display: grid;
+	gap: 4px;
+	margin: 10px 0 0;
+}
+.sp-details dl > div {
+	display: grid;
+	grid-template-columns: 150px 1fr;
+	gap: 14px;
+}
+.sp-details dt {
+	color: var(--faint);
+}
+.sp-details dd {
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.sp-path {
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	direction: rtl;
+	text-align: left;
+	vertical-align: bottom;
+}
+.sp-rubric {
+	display: grid;
+	gap: 10px;
+}
+.sp-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.sp-card {
 	display: grid;
 	align-content: start;
 	gap: 6px;
@@ -152,132 +359,135 @@
 	border-radius: var(--rc);
 	background: var(--card);
 }
-.rubric-card.gated {
-	border-left: 3px solid var(--acc);
+.sp-card.gated {
 	padding-left: 10px;
+	border-left: 3px solid var(--acc);
 }
-.rubric-card-head {
+.sp-card-head {
 	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 6px;
 	align-items: center;
-	gap: 6px;
 }
-.rubric-card-name {
-	flex: 1;
-	min-width: 0;
-	font: 600 var(--t3) var(--sans);
-	overflow-wrap: anywhere;
+.sp-card-head b {
+	flex: 1 0 100%;
+	font-weight: 600;
 }
-.rubric-tag {
+.sp-card p {
+	margin: 0;
+	line-height: 1.45;
+}
+.sp-tag,
+.sp-gate {
 	padding: 1px 7px;
 	border-radius: 999px;
 	background: var(--hov);
 	color: var(--mute);
-	font: var(--t1) var(--sans);
+	font-size: var(--t1);
 	white-space: nowrap;
 }
-.rubric-tag.gate {
+.sp-gate {
+	display: inline-flex;
+	gap: 4px;
+	align-items: center;
 	background: var(--sel);
 	color: var(--acc);
 	font-weight: 600;
 }
-.rubric-card-asks {
-	margin: 0;
-	color: var(--ink);
-	line-height: 1.45;
-}
-/* the rule, then its figures beneath: each on its own line, never squeezed side by side */
-.rubric-card-foot {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 2px;
-	padding-top: 6px;
-	border-top: 1px solid var(--line);
+.sp-fold {
 	color: var(--mute);
-	font: var(--t1) var(--sans);
+	font-size: var(--t2);
 }
-.rubric-card-foot code {
-	font: var(--t1) var(--mono, monospace);
-	color: var(--ink);
-}
-.rubric-baseline {
-	font-variant-numeric: tabular-nums;
-}
-/* anchors and a brief folded: the card stays as short as the others until opened */
-.rubric-anchors {
-	color: var(--mute);
-	font: var(--t1) var(--sans);
-}
-.rubric-anchors summary {
-	cursor: pointer;
-	width: fit-content;
-}
-.rubric-anchors ol {
+.sp-fold ol {
 	margin: 4px 0 0;
 	padding-left: 18px;
 	color: var(--ink);
 	line-height: 1.45;
 }
-.rubric-anchors li::marker {
-	color: var(--mute);
-	font-variant-numeric: tabular-nums;
-}
-.rubric-brief {
+.sp-fold p {
 	margin: 4px 0 0;
 	color: var(--ink);
-	line-height: 1.45;
-	white-space: pre-wrap;
 }
-.rubric-legend {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	margin: 2px 0 4px;
+.sp-card-foot {
+	display: grid;
+	gap: 2px;
+	padding-top: 6px;
+	border-top: 1px solid var(--line);
 	color: var(--mute);
-	font: var(--t2) var(--sans);
+	font-size: var(--t1);
 }
-[data-testid="start-rubric"] h4 {
-	margin-top: 12px;
-}
-
-/* fewer cases than asked: said beside them, never a refusal */
-.sp-fewer {
-	color: var(--wait);
-	font-size: 12px;
-}
-
-/* what every compare reads, given once: a short line, a long path cut with the whole on hover */
-.sp-given {
-	color: var(--mute);
-	font: var(--t1) var(--sans);
-	display: flex;
-	align-items: baseline;
-	gap: 4px;
-	min-width: 0;
-}
-.sp-given code {
-	font: var(--t1) var(--mono, monospace);
-	color: var(--ink);
-}
-.sp-path {
-	display: inline-block;
-	max-width: 36ch;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	vertical-align: bottom;
-	direction: rtl;
-	text-align: left;
-}
-.rubric-gate-state {
-	font-weight: 500;
-}
-.rubric-gate-state.holds {
+.sp-gate-state.holds {
 	color: var(--ok);
 }
-.rubric-gate-state.broken {
+.sp-gate-state.broken {
 	color: var(--err);
 }
+.sp-brief {
+	color: var(--mute);
+	font-size: var(--t2);
+}
+.sp-brief pre {
+	max-width: 80ch;
+	margin: 6px 0 0;
+	padding-left: 12px;
+	border-left: 2px solid var(--line2);
+	color: var(--ink);
+	font: var(--t2) / 1.5 var(--sans);
+	white-space: pre-wrap;
+}
+.sp-summary {
+	display: grid;
+	grid-template-columns: 150px 1fr;
+	gap: 10px 18px;
+	margin: 0;
+}
+.sp-summary dt {
+	color: var(--mute);
+}
+.sp-summary dd {
+	margin: 0;
+}
 .sp-yes {
-	margin-top: 14px;
+	padding: 12px 14px;
+	border-radius: var(--rc);
+	background: var(--sel);
+}
+.sp-nav {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 10px;
+}
+.sp-nav button {
+	padding: 5px 12px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	color: var(--ink);
+	font: var(--t3) var(--sans);
+	cursor: pointer;
+}
+@media (max-width: 640px) {
+	.sp-stepper button {
+		padding: 8px 8px 9px;
+	}
+	.sp-stepper .label {
+		display: none;
+	}
+	.sp-stepper [aria-current="step"] .label {
+		display: inline;
+	}
+	.sp-case > button {
+		grid-template-columns: 1fr;
+	}
+	.sp-case-hint {
+		flex-wrap: wrap;
+		white-space: normal;
+	}
+	.sp-summary,
+	.sp-details dl > div {
+		grid-template-columns: 1fr;
+	}
+	.sp-figures {
+		gap: 24px;
+	}
 }

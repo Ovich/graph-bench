@@ -112,7 +112,7 @@ test("the gate's order: paused, then not agreed, then a due stop, then the budge
 	expect(exitOf(proposed)).toBe(EXIT.waitingOnHuman);
 	await experimentVerb(
 		project.context,
-		request("experiment", [], { agreed: "go" }),
+		request("experiment", [], { ok: "go" }),
 	);
 	expect(exitOf(sendRound(project, "w-2", 0.001))).toBe(EXIT.done);
 	const stopped = sendRound(project, "w-3");
@@ -396,8 +396,6 @@ test("a proposal agreed at once says its state once, agreed; one not agreed says
 		request("experiment", [QUESTION], {}, alone.mandate),
 	);
 	expect(proposedOnly.text).toContain("exp:1 (draft) created");
-	expect(proposedOnly.text).toContain("nothing missing");
-	expect(proposedOnly.next).toEqual([
-		"gbench experiment --agreed '<their words>'",
-	]);
+	expect(proposedOnly.text).toContain("step 4 start is on the page");
+	expect(proposedOnly.next).toEqual(["gbench experiment --ok '<their words>'"]);
 });

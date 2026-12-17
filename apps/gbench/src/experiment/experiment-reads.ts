@@ -174,7 +174,7 @@ export function shownExperiment(
 					: `no experiment ${ref}`,
 			[
 				ref === "@draft"
-					? "gbench experiment '<question>' --cases tag:<tag> --held tag:<tag> --why '<why>'"
+					? "gbench experiment '<question>' --cases tag:<tag> --test tag:<tag> --why '<why>'"
 					: "gbench experiment --list",
 			],
 		);

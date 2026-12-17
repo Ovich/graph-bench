@@ -101,6 +101,11 @@ import {
 	selfCheckHolds,
 	setupOf,
 	setupShown,
+	stepOk,
+	stepOkKept,
+	stepReopened,
+	stepsOnly,
+	wholeOksKept,
 } from "./experiment-setup";
 import { waitBoundMs, waitedOnHuman } from "./experiment-wait";
 import { humanWaitsOf } from "./experiment-waits";
@@ -155,14 +160,18 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 	const why = text(flags.why);
 	const baseline = text(flags.baseline) ?? text(flags.against);
 	const rubric = text(flags.rubric);
-	// `--mandate`, its name before drafts
-	const isSetup =
-		flags.setup !== undefined ||
-		flags.mandate !== undefined ||
-		(request.inputText !== undefined && rubric === undefined);
+	const ok = text(flags.ok);
+	const step = text(flags.step);
+	// `--mandate <file>`: step 3 in one file
+	const isMandate = flags.mandate !== undefined;
 	const draftParts = (["cases", "budget", "involve"] as const).filter(
 		(part) => text(flags[part]) !== undefined,
 	);
+	const draftNow = context.records.experiments.draft();
+	if (flags.setup !== undefined) return stepsOnly(context, draftNow, "--setup");
+	// a whole setup in one text, no flag naming it: the instance's own callers (tests, seeding) only, never the CLI
+	const isWhole =
+		request.inputText !== undefined && rubric === undefined && !isMandate;
 	const given = () =>
 		flagsGiven(
 			context,
@@ -171,7 +180,7 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 				...(text(flags.cases) !== undefined
 					? {
 							cases: text(flags.cases),
-							held: text(flags.held),
+							test: text(flags.test),
 							source: text(flags.source),
 						}
 					: {}),
@@ -188,7 +197,8 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 				...(text(flags.sources) !== undefined
 					? { sources: text(flags.sources) }
 					: {}),
-				setup: isSetup,
+				mandate: isMandate,
+				whole: isWhole,
 			},
 			request.inputText,
 			question,
@@ -196,26 +206,59 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 	const draft = context.records.experiments.draft();
 	const open = context.records.experiments.current();
 	const running = open?.state === "agreed" ? open : undefined;
+	/** A whole setup with its yes: every step closed by the same words, then running. */
+	const wholeAgreed = (
+		experiment: ExperimentRecord,
+		set: VerbAnswer | undefined,
+	): VerbAnswer => {
+		const now = context.records.experiments.get(
+			experiment.id,
+		) as ExperimentRecord;
+		const yes = agreed(context, now, words as string);
+		if (yes.exit !== 0) return yes;
+		wholeOksKept(
+			context,
+			context.records.experiments.get(experiment.id) as ExperimentRecord,
+			words as string,
+		);
+		return set
+			? { ...yes, text: `${set.text.split("\naddress: ")[0]}\n${yes.text}` }
+			: yes;
+	};
+
 	const onDraft = (experiment: ExperimentRecord): VerbAnswer => {
+		if (words !== undefined && !isWhole)
+			return stepsOnly(context, experiment, "--agreed");
+		if (step !== undefined) return stepReopened(context, experiment, step);
+		if (ok !== undefined) {
+			const closed = stepOk(context, experiment, ok);
+			if (closed !== "start") return closed;
+			const yes = agreed(context, experiment, ok);
+			if (yes.exit === 0)
+				stepOkKept(
+					context,
+					context.records.experiments.get(experiment.id) as ExperimentRecord,
+					ok,
+				);
+			return yes;
+		}
 		const read = given();
 		if ("refused" in read)
 			return refused(context, "experiment", read.refused, [
 				read.next ?? HELP_LINE,
 			]);
 		const filled =
-			(read.typed?.length ?? 0) > 0 || isSetup || read.given !== undefined;
-		const set = filled ? partsSet(context, experiment, read, why) : undefined;
+			(read.typed?.length ?? 0) > 0 ||
+			isMandate ||
+			isWhole ||
+			read.given !== undefined;
+		const set = filled
+			? partsSet(context, experiment, read, why, false, isWhole)
+			: undefined;
 		if (set && set.exit !== 0) return set;
 		if (words === undefined)
 			return set ?? Experiment.showDraft(context, experiment, false);
-		const yes = agreed(
-			context,
-			context.records.experiments.get(experiment.id) as ExperimentRecord,
-			words,
-		);
-		return set && yes.exit === 0
-			? { ...yes, text: `${set.text.split("\naddress: ")[0]}\n${yes.text}` }
-			: yes;
+		return wholeAgreed(experiment, set);
 	};
 	if (question !== undefined) {
 		if (draft?.question === question) return onDraft(draft);
@@ -224,16 +267,14 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 			return refused(context, "experiment", read.refused, [
 				read.next ?? HELP_LINE,
 			]);
-		const made = draftCreated(context, question, read, why);
+		if (words !== undefined && !isWhole)
+			return stepsOnly(context, draft, "--agreed");
+		const made = draftCreated(context, question, read, why, isWhole);
 		if (made.exit !== 0 || words === undefined) return made;
-		const yes = agreed(
-			context,
+		return wholeAgreed(
 			context.records.experiments.draft() as ExperimentRecord,
-			words,
+			made,
 		);
-		return yes.exit === 0
-			? { ...yes, text: `${made.text.split("\naddress: ")[0]}\n${yes.text}` }
-			: yes;
 	}
 	const addressed = typedAddress
 		? context.records.experiments.get(Number(typedAddress.slice(4)))
@@ -267,21 +308,30 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 			"experiment",
 			"no draft and none running: a draft starts with its question and cases",
 			[
-				"gbench experiment '<question>' --cases tag:<tag> --held tag:<tag> --why '<why>'",
+				"gbench experiment '<question>' --cases tag:<tag> --test tag:<tag> --why '<why>'",
 			],
 		);
 	if (target.state === "draft") return onDraft(target);
 	const isGiven =
 		text(flags.replies) !== undefined || text(flags.sources) !== undefined;
-	if (isGiven && !isSetup && !draftParts.length && rubric === undefined) {
+	if (ok !== undefined || step !== undefined)
+		return refused(
+			context,
+			"experiment",
+			`${`exp:${target.id}`} is running: --ok and --step close and open a draft's steps`,
+			["gbench show '@exp'"],
+		);
+	if (isGiven && !isMandate && !draftParts.length && rubric === undefined) {
 		const read = given();
 		if ("refused" in read)
 			return refused(context, "experiment", read.refused, [HELP_LINE]);
 		return givenKept(context, target, read.given ?? {});
 	}
-	if (isSetup || draftParts.length)
+	if (isWhole && words === undefined && !draftParts.length)
+		return draftOnly(context, target, ["cases", "budget", "involve"]);
+	if (isMandate || draftParts.length)
 		return draftOnly(context, target, [
-			...(isSetup ? (["cases", "budget", "involve"] as const) : draftParts),
+			...(isMandate ? (["budget", "involve"] as const) : draftParts),
 		]);
 	if (baseline !== undefined) return setAgainst(context, target, baseline);
 	if (rubric !== undefined)

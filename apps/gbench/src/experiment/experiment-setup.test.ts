@@ -1,5 +1,6 @@
-// Starting an experiment: a draft created by its question and cases (by tag), its parts set and replaced, the person's
-// yes refused while a part is missing, the baseline the cases' current requests, versions gated by the self-check.
+// Starting an experiment: a draft created by its question and cases (by tag), set one step at a time (cases, rubric,
+// mandate, start), each closed by the person's ok; the ok on start is the yes; the baseline the cases' current requests,
+// versions gated by the self-check.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
@@ -52,13 +53,23 @@ function project() {
 	return { home, folder, records, context, verb };
 }
 
-const CASES = { cases: "tag:dev", held: "tag:held", why: "two people" };
+const CASES = { cases: "tag:dev", test: "tag:held", why: "two people" };
 
+const MANDATE = JSON.stringify({
+	budget: 0.5,
+	involve: "at-end",
+	why: "a pilot, they read the end",
+});
+const OK_LINE = "gbench experiment --ok '<their words>'";
+
+/** Steps 1 to 3 set and closed by the person's oks: the start open, its ok the yes. */
 async function filled(bench: ReturnType<typeof project>) {
 	await bench.verb([QUESTION], CASES);
+	await bench.verb([], { ok: "these cases" });
 	await bench.verb([], { rubric: RUBRIC, why: "facts first" }, RUBRIC);
-	await bench.verb([], { budget: "0.5", why: "a pilot" });
-	return bench.verb([], { involve: "at-end", why: "they read the end" });
+	await bench.verb([], { ok: "that rubric" });
+	await bench.verb([], { mandate: true }, MANDATE);
+	return bench.verb([], { ok: "fine" });
 }
 
 test("a draft is created with its question and cases by tag; each answer says what is missing and ends with one next line", async () => {
@@ -71,20 +82,19 @@ test("a draft is created with its question and cases by tag; each answer says wh
 	expect(made.exit).toBe(EXIT.done);
 	expect(made.text).toContain(`exp:1 (draft) created: ${QUESTION}`);
 	expect(made.text).toContain(
-		"cases set to 1 to tune on (tag:dev), 1 held out (tag:held)",
+		"cases set to 1 to tune on (tag:dev), 1 test (tag:held)",
 	);
 	expect(made.text).toContain(
-		"missing before the person's yes: rubric, budget, involvement",
+		'step 1 cases is on the page: ask the person "The cases are on the page, step 1.',
 	);
-	expect(made.next).toHaveLength(1);
-	expect(made.next[0]).toContain("--rubric");
+	expect(made.next).toEqual([OK_LINE]);
 	const draft = bench.records.experiments.draft();
 	expect(draft?.state).toBe("draft");
 	// the baseline is the cases' current requests, never a part
 	expect(draft?.mandate.baseline).toBe("tag:dev");
 	expect(draft?.mandate.cases).toMatchObject({
 		of: "tag:dev",
-		heldOf: "tag:held",
+		testOf: "tag:held",
 	});
 	// one draft at a time
 	expect((await bench.verb(["Another?"], CASES)).exit).toBe(EXIT.refused);
@@ -106,18 +116,16 @@ test("no baseline in a draft: refused, the cases name it; cases whose labs are n
 	expect(unknown.next).toEqual(["gbench lab --help"]);
 });
 
-test("parts set in any order, each with its why, each replacing the one before; a flag without --why is refused", async () => {
+test("one step at a time: a later step's part is refused, the open one set and replaced, each with its why", async () => {
 	const bench = project();
 	await bench.verb([QUESTION], CASES);
-	expect((await bench.verb([], { budget: "1" })).text).toContain(
+	const early = await bench.verb([], { rubric: RUBRIC, why: "x" }, RUBRIC);
+	expect(early.exit).toBe(EXIT.refused);
+	expect(early.text).toContain("step 1 cases is open: one step at a time");
+	expect(early.next).toEqual([OK_LINE]);
+	await bench.verb([], { ok: "these cases" });
+	expect((await bench.verb([], { rubric: RUBRIC }, RUBRIC)).text).toContain(
 		"each part says why",
-	);
-	const set = await bench.verb([], { budget: "1", why: "a start" });
-	expect(set.text).toContain("exp:1 (draft): budget set to $1.00");
-	const replaced = await bench.verb([], { budget: "2", why: "more cases" });
-	expect(replaced.text).toContain("exp:1 (draft): budget replaced: $2.00");
-	expect(bench.records.experiments.draft()?.mandate.parts?.budget).toBe(
-		"more cases",
 	);
 	const sixJudged = JSON.stringify({
 		judged: ["a", "b", "c", "d", "e", "f"].map((name) => ({ name, asks: "?" })),
@@ -125,38 +133,104 @@ test("parts set in any order, each with its why, each replacing the one before; 
 	expect(
 		(await bench.verb([], { rubric: sixJudged, why: "x" }, sixJudged)).text,
 	).toContain("at most 5");
+	const set = await bench.verb(
+		[],
+		{ rubric: RUBRIC, why: "facts first" },
+		RUBRIC,
+	);
+	expect(set.text).toContain("exp:1 (draft): rubric set to");
+	expect(set.text).toContain("step 2 rubric is on the page");
+	// the step closed: its part refused until it is opened again
+	await bench.verb([], { ok: "that rubric" });
+	const closed = await bench.verb([], { cases: "tag:dev", why: "x" });
+	expect(closed.text).toContain(
+		"step 1 cases has the person's ok: reopen it first",
+	);
+	expect(closed.next).toEqual(["gbench experiment --step cases"]);
+	const unsaid = JSON.stringify({ budget: 1, involve: "at-end" });
+	expect((await bench.verb([], { mandate: true }, unsaid)).text).toContain(
+		"each part says why",
+	);
+	const first = await bench.verb([], { mandate: true }, MANDATE);
+	expect(first.text).toContain("budget set to $0.50");
+	const again = JSON.stringify({ budget: 2, why: "more cases" });
+	const replaced = await bench.verb([], { mandate: true }, again);
+	expect(replaced.text).toContain("exp:1 (draft): budget replaced: $2.00");
+	expect(bench.records.experiments.draft()?.mandate.parts?.budget).toBe(
+		"more cases",
+	);
+	const rubricInMandate = JSON.stringify({
+		budget: 1,
+		rubric: JSON.parse(RUBRIC),
+	});
+	expect(
+		(await bench.verb([], { mandate: true }, rubricInMandate)).text,
+	).toContain("the rubric is step 2's");
 });
 
-test("a setup file, re-sent whole: each part changed, unchanged or replaced", async () => {
-	const bench = project();
-	const file = (budget: number) =>
-		JSON.stringify({
-			cases: { of: "tag:dev", held: "tag:held" },
-			rubric: JSON.parse(RUBRIC),
-			budget,
-			involve: "at-end",
-			why: "kept in the repo",
-		});
-	const first = await bench.verb([QUESTION], { setup: true }, file(1));
-	expect(first.text).toContain("cases set to 1 to tune on");
-	expect(first.text).toContain("nothing missing");
-	const again = await bench.verb([], { setup: true }, file(2));
-	expect(again.text).toContain("cases unchanged:");
-	expect(again.text).toContain("rubric unchanged:");
-	expect(again.text).toContain("budget replaced: $2.00");
-});
-
-test("the person's yes is refused while a part is missing, naming each; then the baseline drawn, then the self-check", async () => {
+test("--ok closes the open step once set; --step opens a closed one again, the later keeping their content", async () => {
 	const bench = project();
 	await bench.verb([QUESTION], CASES);
-	const early = await bench.verb([], { agreed: "go" });
-	expect(early.exit).toBe(EXIT.refused);
-	expect(early.text).toContain(
-		"cannot be agreed yet, missing: rubric, budget, involvement",
+	await bench.verb([], { ok: "these cases" });
+	const unset = await bench.verb([], { ok: "fine" });
+	expect(unset.exit).toBe(EXIT.refused);
+	expect(unset.text).toContain("step 2 rubric is not set yet");
+	expect(unset.next[0]).toContain("--rubric");
+	await bench.verb([], { rubric: RUBRIC, why: "facts first" }, RUBRIC);
+	const closed = await bench.verb([], { ok: "that rubric" });
+	expect(closed.text).toContain('step 2 rubric ok: "that rubric"');
+	expect(closed.text).toContain("step 3 mandate is open: set it");
+	expect(closed.next[0]).toContain("--mandate");
+	const draft = () => bench.records.experiments.draft() as never;
+	expect(
+		Experiment.setup(bench.context, draft()).wizard?.map((each) => each.state),
+	).toEqual(["closed", "closed", "current", "later"]);
+	const back = await bench.verb([], { step: "cases" });
+	expect(back.text).toContain(
+		"step 1 cases open again; rubric keeps its content and needs a new ok",
 	);
+	expect(back.next).toEqual([OK_LINE]);
+	const wizard = Experiment.setup(bench.context, draft()).wizard;
+	expect(wizard?.map((each) => each.state)).toEqual([
+		"current",
+		"later",
+		"later",
+		"later",
+	]);
+	expect(wizard?.[1]?.set).toBe(true);
+	expect((await bench.verb([], { step: "start" })).exit).toBe(EXIT.refused);
+});
+
+test("--setup and a draft's --agreed are gone: refused, the open step's command given", async () => {
+	const bench = project();
+	const setup = await bench.verb([QUESTION], { setup: true }, MANDATE);
+	expect(setup.exit).toBe(EXIT.refused);
+	expect(setup.text).toContain(
+		"--setup is gone: a draft is set one step at a time",
+	);
+	expect(setup.next[0]).toContain("--cases 'tag:<tag>'");
+	await bench.verb([QUESTION], CASES);
+	const agreed = await bench.verb([], { agreed: "go" });
+	expect(agreed.exit).toBe(EXIT.refused);
+	expect(agreed.text).toContain(
+		"a draft's yes is the person's ok on step 4 start",
+	);
+	expect(agreed.next).toEqual([OK_LINE]);
+	// a draft is created with step 1 alone
+	const crowded = await project().verb([QUESTION], { ...CASES, budget: "1" });
+	expect(crowded.exit).toBe(EXIT.refused);
+	expect(crowded.text).toContain(
+		"a draft is created with its cases, step 1, alone",
+	);
+});
+
+test("the ok on start is the yes: the draft runs, then the baseline drawn, then the self-check", async () => {
+	const bench = project();
 	const all = await filled(bench);
-	expect(all.next).toEqual(["gbench experiment --agreed '<their words>'"]);
-	const yes = await bench.verb([], { agreed: "yes, go" });
+	expect(all.text).toContain('step 3 mandate ok: "fine"');
+	expect(all.text).toContain("step 4 start is on the page");
+	expect(all.next).toEqual([OK_LINE]);
+	const yes = await bench.verb([], { ok: "yes, go" });
 	expect(yes.exit).toBe(EXIT.done);
 	expect(yes.text).toContain('exp:1 agreed, running: "yes, go"');
 	expect(yes.text).toContain(
@@ -238,23 +312,20 @@ test("the person's yes is refused while a part is missing, naming each; then the
 test("a draft beside the running one: a flag that fits both names one; a running one keeps its parts", async () => {
 	const bench = project();
 	await filled(bench);
-	await bench.verb([], { agreed: "go" });
+	await bench.verb([], { ok: "go" });
 	await bench.verb(["Next question?"], CASES);
 	const both = await bench.verb([], { rubric: RUBRIC, why: "x" }, RUBRIC);
 	expect(both.exit).toBe(EXIT.refused);
 	expect(both.text).toContain("exp:2 (draft) and exp:1 (running): name one");
+	await bench.verb(["exp:2"], { ok: "these" });
 	expect(
 		(await bench.verb(["exp:2"], { rubric: RUBRIC, why: "x" }, RUBRIC)).text,
 	).toContain("exp:2 (draft): rubric set to");
 	expect(
 		(await bench.verb(["exp:1"], { budget: "9", why: "x" })).text,
 	).toContain("stay as agreed");
-	// cases fit the draft alone
-	expect((await bench.verb([], { cases: "tag:dev", why: "x" })).text).toContain(
-		"exp:2 (draft): cases replaced: 1 to tune on (tag:dev), 0 held out",
-	);
-	expect((await bench.verb([], { agreed: "go" })).text).toContain(
-		"missing: budget, involvement",
+	expect((await bench.verb(["exp:1"], { ok: "x" })).text).toContain(
+		"--ok and --step close and open a draft's steps",
 	);
 });
 
@@ -273,7 +344,7 @@ test("show '@draft' --md: plain markdown, the rubric whole, nothing missing wait
 	expect(shown.text).toContain(
 		"The baseline is these cases' current requests, drawn after the yes.",
 	);
-	expect(shown.text).toContain("## Waiting for you: your yes");
+	expect(shown.text).toContain("## Waiting for you: your ok on step 4 start");
 	expect(shown.text).not.toMatch(/[─│┌]/);
 	expect(Experiment.list(bench.context).experiments[0]?.waitsForHuman).toBe(
 		"yes",
@@ -358,7 +429,7 @@ test("the start's steps: a draft's, a running one's until its self-check holds; 
 		Experiment.setup(bench.context, bench.records.experiments.get(1) as never)
 			.steps.length,
 	).toBe(8);
-	await bench.verb([], { agreed: "go" });
+	await bench.verb([], { ok: "go" });
 	expect(
 		Experiment.setup(bench.context, bench.records.experiments.get(1) as never)
 			.steps.length,
@@ -389,12 +460,12 @@ test("involvement: a draft's default is missing on both sides; a draft from befo
 	bench.records.experiments.update(fresh.id, {
 		mandate: { ...before, involve: { mode: "at-end" } },
 	});
-	const set = await bench.verb([], { budget: "5", why: "test" });
-	expect(set.text).toContain("missing before the person's yes: rubric");
-	expect(set.text).not.toContain("involvement");
 	const now = bench.records.experiments.draft();
 	if (!now) throw new Error("no draft");
 	expect(Experiment.setup(bench.context, now).involve).toBeDefined();
+	expect(Experiment.setup(bench.context, now).missing).not.toContain(
+		"involvement",
+	);
 });
 
 test("a draft of before that named its baseline apart: the tag moved into its cases, its part and step dropped", () => {
@@ -411,7 +482,7 @@ test("a draft of before that named its baseline apart: the tag moved into its ca
 			involve: { mode: "at-end" },
 			peers: [],
 			baseline: "tag:wb-summary-dev",
-			cases: { count: 10, held: 5 },
+			cases: { count: 10, testCount: 5 },
 			parts: {
 				baseline: "today's coach",
 				cases: "ten people",
@@ -425,7 +496,7 @@ test("a draft of before that named its baseline apart: the tag moved into its ca
 	const { mandate } = reopened.experiments.get(id) ?? {};
 	expect(mandate?.cases).toEqual({
 		count: 10,
-		held: 5,
+		testCount: 5,
 		of: "tag:wb-summary-dev",
 	});
 	expect(mandate?.baseline).toBe("tag:wb-summary-dev");

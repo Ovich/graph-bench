@@ -1,10 +1,12 @@
-// Starting an experiment: the stepper the agent drives, then each part as it stands now. Read-only: the agent fills it
-// through the CLI, the person answers in the chat. The cases are information; the rubric and the mandate wait for the
-// person's one yes; the baseline (the cases' current requests) and the self-check come after it, as results.
+// Starting an experiment: four steps the agent sets one at a time (cases, rubric, mandate, start), each shown here and
+// closed by the person's ok, given in the chat; the ok on the start is the yes. Read-only, data first: the words a newcomer
+// may need sit on the terms themselves, shown on hover, never on the page.
 import type {
+	CaseRow,
 	ExperimentDetail,
 	ExperimentSetup,
 	SetupStep,
+	WizardStep,
 } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { dollarsOf } from "../lib/amount-words";
@@ -55,144 +57,198 @@ export function SetupStepper(props: {
 	);
 }
 
-const Missing = () => <span className="missing">missing</span>;
+/** The words a newcomer may need, on the term itself: shown on hover, never on the page. */
+const HELP = {
+	tuning:
+		"Cases recorded from the app. Each new version of the prompt answers them and is compared with the current prompt's answers.",
+	test: "Never used to tune the prompt. Checked once at the end, to see that the gain holds on cases the agent has not seen.",
+	judges:
+		"Language models that compare a new version's answers with the current ones, blind, on each question.",
+	own: "A judge of its own grades this question alone, each answer on its own.",
+	code: "A small script that passes or fails each answer on a fixed rule.",
+	agent: "The agent marks each answer pass or fail on this rule.",
+	gate: "Must not get worse: a version clearly worse on it is never better, whatever it wins.",
+	baseline:
+		"The current prompt answers each case 3 times: what every version is compared with.",
+	selfCheck:
+		"The judges compare the baseline with itself, to check they grade consistently.",
+} as const;
 
-const Why = (props: { why?: string }) =>
-	props.why ? <div className="f">{props.why}</div> : null;
+const Term = (props: { help: string; children: React.ReactNode }) => (
+	<span className="sp-term" title={props.help}>
+		{props.children}
+	</span>
+);
 
-/** The wizard's pages: the cases (information), the rubric and the mandate (the person's yes covers both), the start. */
-const PAGES = ["cases", "rubric", "mandate", "start"] as const;
-type Page = (typeof PAGES)[number];
+const NotSet = () => <p className="sp-notset">Not set yet.</p>;
 
-/** The page a server step opens on: budget and involvement are the mandate, the yes is the start. */
-const pageOf = (step?: SetupStep): Page | undefined =>
-	step === "cases" || step === "rubric"
-		? step
-		: step === "budget"
-			? "mandate"
-			: step === "your yes"
-				? "start"
-				: undefined;
+/** The agent's reason, in its words, set apart from the data. */
+const AgentWhy = (props: { why?: string }) =>
+	props.why ? (
+		<blockquote className="sp-why" data-component="agent-why">
+			<p>{props.why}</p>
+			<cite>the agent</cite>
+		</blockquote>
+	) : null;
 
-const isSet = (setup: ExperimentSetup, page: Page): boolean =>
-	page === "start"
-		? setup.missing.length === 0
-		: page === "mandate"
-			? Boolean(setup.budget && setup.involve)
-			: Boolean(setup[page]);
+/** Technical details, folded: tags, files, folders. */
+function Details(props: { rows: [string, React.ReactNode][] }) {
+	const rows = props.rows.filter(([, value]) => value);
+	if (!rows.length) return null;
+	return (
+		<details className="sp-details" data-component="step-details">
+			<summary>Details</summary>
+			<dl>
+				{rows.map(([key, value]) => (
+					<div key={key}>
+						<dt>{key}</dt>
+						<dd>{value}</dd>
+					</div>
+				))}
+			</dl>
+		</details>
+	);
+}
 
-function CasesPart(props: { setup: ExperimentSetup; compact?: boolean }) {
-	const { cases } = props.setup;
-	if (!cases) return <Missing />;
+const Path = (props: { path: string }) => (
+	<code className="sp-path" title={props.path}>
+		{props.path}
+	</code>
+);
+
+const GateChip = () => (
+	<span className="sp-gate" title={HELP.gate}>
+		<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+			<path
+				d="M6 1 10.5 2.8v3c0 2.6-1.9 4.4-4.5 5.2C3.4 10.2 1.5 8.4 1.5 5.8v-3Z"
+				fill="currentColor"
+			/>
+		</svg>
+		must not get worse
+	</span>
+);
+
+const dayOf = (iso: string) =>
+	new Date(iso).toLocaleDateString(undefined, {
+		day: "numeric",
+		month: "short",
+	});
+
+/** One list of cases, a flat row each by its lab's identifier; a row opens to what sets it apart and its link. */
+function CaseList(props: { title: string; help: string; rows: CaseRow[] }) {
+	const [open, setOpen] = useState<string>();
+	if (!props.rows.length) return null;
+	const days = new Set(props.rows.map((row) => dayOf(row.recorded)));
+	return (
+		<section className="sp-group" data-component="case-list">
+			<h4>
+				<Term help={props.help}>{props.title}</Term>{" "}
+				<span>{props.rows.length}</span>
+				{days.size === 1 && <small>{[...days][0]}</small>}
+			</h4>
+			<ul className="sp-cases">
+				{props.rows.map((row) => {
+					const isOpen = open === row.name;
+					return (
+						<li
+							key={row.name}
+							className={`sp-case${isOpen ? " open" : ""}`}
+							data-component="case-row"
+						>
+							<button
+								type="button"
+								aria-expanded={isOpen}
+								onClick={() => setOpen(isOpen ? undefined : row.name)}
+							>
+								<code className="sp-case-name">{row.name}</code>
+								<span className="sp-case-hint">
+									{row.language && <span>{row.language}</span>}
+									<span>~{row.words.toLocaleString()} words</span>
+									{days.size > 1 && <span>{dayOf(row.recorded)}</span>}
+								</span>
+							</button>
+							{isOpen && (
+								<div className="sp-case-open">
+									{row.preview && <p>{row.preview}</p>}
+									<a href={`#lab:${row.name}`}>open the case</a>
+								</div>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+		</section>
+	);
+}
+
+function CasesStep(props: { setup: ExperimentSetup }) {
+	const { cases, given } = props.setup;
+	if (!cases) return <NotSet />;
+	const tuning = cases.count - cases.testCount;
+	const list = cases.list ?? [];
 	return (
 		<>
-			{/* one line: the step lays its children out a row each */}
-			<div>
-				{cases.of ? (
-					<>
-						{cases.count - cases.held} to tune on <code>{cases.of}</code>,{" "}
-						{cases.held} held out
-						{cases.heldOf && <code> {cases.heldOf}</code>}
-					</>
-				) : (
-					<>
-						{cases.count}, {cases.held} held out
-					</>
-				)}
-				{cases.source &&
-					cases.source !==
-						`${cases.of}${cases.heldOf ? `, held out ${cases.heldOf}` : ""}` &&
-					` · ${cases.source}`}
-			</div>
-			<Why why={cases.why} />
-			<GivenLine given={props.setup.given} />
-			{cases.fewer && <div className="sp-fewer">{cases.fewer}</div>}
-			{!props.compact && (
-				<div className="f">
-					the baseline is these cases' current requests, drawn after the yes
-				</div>
-			)}
-		</>
-	);
-}
-
-/** What every compare reads, given once: the reader by name, the sources folder, its path cut short with the whole on hover. */
-function GivenLine(props: { given: ExperimentSetup["given"] }) {
-	const { replies, sources } = props.given ?? {};
-	if (!replies && !sources) return null;
-	return (
-		<div className="sp-given">
-			{replies && (
-				<>
-					replies read by <code>{replies}</code>
-				</>
-			)}
-			{replies && sources && " · "}
-			{sources && (
-				<>
-					sources{" "}
-					<code className="sp-path" title={sources}>
-						{sources}
-					</code>
-				</>
-			)}
-		</div>
-	);
-}
-
-function MandatePart(props: { setup: ExperimentSetup }) {
-	return (
-		<dl className="start-parts">
-			<dt>budget</dt>
-			<dd>
-				<BudgetPart setup={props.setup} />
-			</dd>
-			<dt>involvement</dt>
-			<dd>
-				<InvolvePart setup={props.setup} />
-			</dd>
-		</dl>
-	);
-}
-
-function BudgetPart(props: { setup: ExperimentSetup }) {
-	const { budget } = props.setup;
-	return budget ? (
-		<>
-			{dollarsOf(budget.dollars)}
-			{budget.estimate !== undefined && (
-				<span className="f">
-					{" "}
-					· baseline ~{dollarsOf(budget.estimate)} to draw
+			<h3 className="sp-count" data-component="case-count">
+				Cases {cases.count}
+				<span>
+					· {tuning} tuning · {cases.testCount} test
 				</span>
+			</h3>
+			<div className="sp-split" data-component="case-split">
+				<div className="sp-split-bar" aria-hidden="true">
+					<span className="tune" style={{ flex: tuning }} />
+					{cases.testCount > 0 && (
+						<span className="test" style={{ flex: cases.testCount }} />
+					)}
+				</div>
+				<div className="sp-figures">
+					<div className="sp-figure">
+						<b>{tuning}</b>
+						<Term help={HELP.tuning}>tuning cases</Term>
+					</div>
+					<div className="sp-figure test">
+						<b>{cases.testCount}</b>
+						<Term help={HELP.test}>test cases</Term>
+					</div>
+				</div>
+			</div>
+			{cases.fewer && (
+				<p className="sp-caution" role="note" data-component="caution">
+					{cases.fewer}
+				</p>
 			)}
-			<Why why={budget.why} />
+			<AgentWhy why={cases.why} />
+			<CaseList
+				title="Tuning cases"
+				help={HELP.tuning}
+				rows={list.filter((row) => !row.isTest)}
+			/>
+			<CaseList
+				title="Test cases"
+				help={HELP.test}
+				rows={list.filter((row) => row.isTest)}
+			/>
+			<Details
+				rows={[
+					["to tune", cases.of && <code>{cases.of}</code>],
+					["test", cases.testOf && <code>{cases.testOf}</code>],
+					["source", cases.source],
+					["answers read by", given?.replies && <code>{given.replies}</code>],
+					["sources", given?.sources && <Path path={given.sources} />],
+				]}
+			/>
 		</>
-	) : (
-		<Missing />
-	);
-}
-
-function InvolvePart(props: { setup: ExperimentSetup }) {
-	const { involve } = props.setup;
-	return involve ? (
-		<>
-			{involve.words}
-			<Why why={involve.why} />
-		</>
-	) : (
-		<Missing />
 	);
 }
 
 type Whole = NonNullable<ExperimentSetup["rubric"]>;
 
-/** A criterion as a card: its name and who grades it, a gate marked, then its question; a script's rule beneath. */
+/** A criterion as a card: its name, a gate marked, who grades it; its question; its levels folded; a script's rule. */
 function CriterionCard(props: {
 	name: string;
 	asks: string;
 	grader: string;
-	scale: string;
+	graderHelp: string;
 	gate?: true;
 	script?: string;
 	baseline?: Whole["checks"][number]["baseline"];
@@ -204,61 +260,48 @@ function CriterionCard(props: {
 }) {
 	const { baseline, dryRun, anchors, brief } = props;
 	return (
-		<li className={`rubric-card${props.gate ? " gated" : ""}`}>
-			<div className="rubric-card-head">
-				<span className="rubric-card-name">{props.name}</span>
-				{props.gate && (
-					<span
-						className="rubric-tag gate"
-						title="A gate: the winner must not be clearly worse on it"
-					>
-						gate
-					</span>
-				)}
-				<span className="rubric-tag" title={`Graded by ${props.grader}`}>
-					{props.grader} · {props.scale}
+		<li
+			className={`sp-card${props.gate ? " gated" : ""}`}
+			data-component="criterion-card"
+		>
+			<div className="sp-card-head">
+				<b>{props.name}</b>
+				{props.gate && <GateChip />}
+				<span className="sp-tag" title={props.graderHelp}>
+					{props.grader}
 				</span>
 			</div>
-			<p className="rubric-card-asks">{props.asks}</p>
-			{(anchors || brief) && (
-				<details className="rubric-anchors">
-					<summary>
-						{[anchors && `${anchors.length} anchors`, brief && "brief"]
-							.filter(Boolean)
-							.join(" · ")}
-					</summary>
-					{brief && <p className="rubric-brief">{brief}</p>}
-					{anchors && (
-						<ol>
-							{anchors.map((line) => (
-								<li key={line}>{line}</li>
-							))}
-						</ol>
-					)}
+			<p>{props.asks}</p>
+			{anchors && (
+				<details className="sp-fold">
+					<summary>1 to {anchors.length}</summary>
+					<ol>
+						{anchors.map((line) => (
+							<li key={line}>{line}</li>
+						))}
+					</ol>
+				</details>
+			)}
+			{brief && (
+				<details className="sp-fold">
+					<summary>its judge is told</summary>
+					<p>{brief}</p>
 				</details>
 			)}
 			{(props.script || baseline || dryRun) && (
-				<div className="rubric-card-foot">
+				<div className="sp-card-foot">
 					{props.script && <code>{props.script}</code>}
 					{baseline && (
-						<span
-							className="rubric-baseline"
-							title="Its pass rate on the baseline, as the self-check ran it"
-						>
+						<span title="Its pass rate on the baseline, as the self-check ran it">
 							baseline {baseline.count}/{baseline.of}
 						</span>
 					)}
 					{dryRun && (
-						<span
-							className="rubric-baseline"
-							title="Its pass rates in the last dry run (--checks-only), on samples the cases already held"
-						>
+						<span title="Its pass rates in the last dry run, on answers the cases already held">
 							dry run: {dryRun.a.name} {dryRun.a.count}/{dryRun.a.of} ·{" "}
 							{dryRun.b.name} {dryRun.b.count}/{dryRun.b.of}
 							{dryRun.gate && (
-								<b
-									className={`rubric-gate-state ${dryRun.gate.replace(" ", "-")}`}
-								>
+								<b className={`sp-gate-state ${dryRun.gate.replace(" ", "-")}`}>
 									{" "}
 									· {dryRun.gate}
 								</b>
@@ -271,42 +314,24 @@ function CriterionCard(props: {
 	);
 }
 
-const gated = (name: string, gate?: true) => (gate ? `${name} (gate)` : name);
-
-function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
+function RubricStep(props: { setup: ExperimentSetup }) {
 	const { rubric } = props.setup;
-	if (!rubric) return <Missing />;
-	if (props.compact)
-		return (
-			<>
-				{rubric.criteria.length} judged:{" "}
-				{rubric.criteria.map((c) => gated(c.name, c.gate)).join(", ")}
-				<div className="f">
-					{rubric.checks.length} checks:{" "}
-					{rubric.checks.map((c) => gated(c.name, c.gate)).join(", ")}
-					{rubric.judge && ` · judge ${rubric.judge.name}`}
-				</div>
-			</>
-		);
+	if (!rubric) return <NotSet />;
 	return (
-		<div data-testid="start-rubric">
-			<Why why={rubric.why} />
-			{[...rubric.criteria, ...rubric.checks].some((each) => each.gate) && (
-				<p className="rubric-legend">
-					<span className="rubric-tag gate">gate</span> the winner must not be
-					clearly worse on it, case by case: better in the picks but worse on a
-					gate is no verdict
-				</p>
-			)}
-			<h4>Judged · {rubric.criteria.length} of at most 5</h4>
-			<ul className="rubric-cards">
+		<div className="sp-rubric" data-testid="start-rubric">
+			<AgentWhy why={rubric.why} />
+			<h4 className="sp-subhead">
+				<Term help={HELP.judges}>Graded by AI judges</Term>{" "}
+				<span>{rubric.criteria.length}</span>
+			</h4>
+			<ul className="sp-cards">
 				{rubric.criteria.map(({ name, asks, gate, own, scale, brief }) => (
 					<CriterionCard
 						key={name}
 						name={name}
 						asks={asks}
-						grader={own ? "own judge" : "judge"}
-						scale={scale ? `1–${scale.length}` : "1–10"}
+						grader={`${own ? "own AI judge" : "AI judge"} · 1–${scale ? scale.length : 10}`}
+						graderHelp={own ? HELP.own : HELP.judges}
 						{...(gate ? { gate } : {})}
 						{...(scale ? { anchors: scale } : {})}
 						{...(brief ? { brief } : {})}
@@ -315,16 +340,19 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 			</ul>
 			{rubric.checks.length > 0 && (
 				<>
-					<h4>Checks · {rubric.checks.length}</h4>
-					<ul className="rubric-cards">
+					<h4 className="sp-subhead">
+						<Term help={HELP.code}>Checked by code</Term>{" "}
+						<span>{rubric.checks.length}</span>
+					</h4>
+					<ul className="sp-cards">
 						{rubric.checks.map(
 							({ name, passesWhen, gate, script, baseline, dryRun }) => (
 								<CriterionCard
 									key={name}
 									name={name}
 									asks={passesWhen}
-									grader={script ? "script" : "agent"}
-									scale="pass/fail"
+									grader={`${script ? "code check" : "agent check"} · pass/fail`}
+									graderHelp={script ? HELP.code : HELP.agent}
 									{...(gate ? { gate } : {})}
 									{...(script ? { script } : {})}
 									{...(baseline ? { baseline } : {})}
@@ -335,35 +363,144 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 					</ul>
 				</>
 			)}
-			{rubric.judge && <h4>Judge brief · {rubric.judge.name}</h4>}
 			{rubric.judge && (
-				<pre className="start-brief" title={rubric.judge.name}>
-					{rubric.judge.text}
-				</pre>
+				<details className="sp-brief" data-component="judge-brief">
+					<summary>Judge's instructions</summary>
+					<pre>{rubric.judge.text}</pre>
+				</details>
 			)}
+			<Details
+				rows={[["judge", rubric.judge && <code>{rubric.judge.name}</code>]]}
+			/>
 		</div>
 	);
 }
 
-/** A draft experiment: its own page, one part at a time, the agent's last part first. */
+const NotYet = () => <span className="sp-notset">not set yet</span>;
+
+function MandateStep(props: { setup: ExperimentSetup }) {
+	const { budget, involve } = props.setup;
+	if (!budget && !involve) return <NotSet />;
+	return (
+		<>
+			<div className="sp-figures">
+				<div className="sp-figure">
+					<b>{budget ? dollarsOf(budget.dollars) : "–"}</b>
+					<span>budget</span>
+				</div>
+				{budget?.estimate !== undefined && (
+					<div className="sp-figure test">
+						<b>~{dollarsOf(budget.estimate)}</b>
+						<Term help={HELP.baseline}>baseline</Term>
+					</div>
+				)}
+			</div>
+			<dl className="sp-summary">
+				<dt>Asks you</dt>
+				<dd>{involve ? involve.words : <NotYet />}</dd>
+			</dl>
+			<AgentWhy why={budget?.why ?? involve?.why} />
+		</>
+	);
+}
+
+const named = (items: { name: string }[]) =>
+	items.map((each) => each.name).join(", ");
+
+function StartStep(props: { experiment: ExperimentDetail; isOpen: boolean }) {
+	const { setup, question } = props.experiment;
+	const { cases, rubric, budget, involve } = setup;
+	const gates = rubric
+		? [...rubric.criteria, ...rubric.checks].filter((each) => each.gate)
+		: [];
+	return (
+		<>
+			<dl className="sp-summary" data-component="start-summary">
+				<dt>Question</dt>
+				<dd>{question}</dd>
+				<dt>Cases</dt>
+				<dd>
+					{cases ? (
+						`${cases.count - cases.testCount} tuning, ${cases.testCount} test`
+					) : (
+						<NotYet />
+					)}
+				</dd>
+				<dt>Graded by AI judges</dt>
+				<dd>{rubric ? named(rubric.criteria) : <NotYet />}</dd>
+				{rubric && rubric.checks.length > 0 && (
+					<>
+						<dt>Checked by code</dt>
+						<dd>{named(rubric.checks)}</dd>
+					</>
+				)}
+				{gates.length > 0 && (
+					<>
+						<dt>
+							<Term help={HELP.gate}>Must not get worse</Term>
+						</dt>
+						<dd>{named(gates)}</dd>
+					</>
+				)}
+				<dt>Budget</dt>
+				<dd>{budget ? dollarsOf(budget.dollars) : <NotYet />}</dd>
+				<dt>Asks you</dt>
+				<dd>{involve ? involve.words : <NotYet />}</dd>
+				<dt>After your yes</dt>
+				<dd>
+					<Term help={HELP.baseline}>baseline</Term>
+					{budget?.estimate !== undefined &&
+						` (~${dollarsOf(budget.estimate)})`}
+					, <Term help={HELP.selfCheck}>self-check</Term>, then new versions
+				</dd>
+			</dl>
+			{props.isOpen && setup.missing.length === 0 && (
+				<div className="sp-yes" data-component="yes-prompt">
+					<b>Say yes to the agent in the chat.</b>
+				</div>
+			)}
+		</>
+	);
+}
+
+const PAGES: readonly WizardStep[] = ["cases", "rubric", "mandate", "start"];
+const TITLES: Record<WizardStep, string> = {
+	cases: "Cases",
+	rubric: "Rubric",
+	mandate: "Mandate",
+	start: "Start",
+};
+
+/** The page of the part the agent set last: budget and involvement are the mandate. */
+const pageOf = (step?: SetupStep): WizardStep | undefined =>
+	step === "cases" || step === "rubric"
+		? step
+		: step === "budget"
+			? "mandate"
+			: undefined;
+
+/** A draft experiment: its own page, one step at a time, the open one first. */
 export function StartPage(props: {
 	experiment: ExperimentDetail;
 	beat: number;
 }) {
 	const { experiment } = props;
 	const { setup } = experiment;
+	const wizard =
+		setup.wizard ??
+		PAGES.map((step) => ({ step, state: "later" as const, set: false }));
+	const open = wizard.find((each) => each.state === "current")?.step ?? "start";
 	const touched = pageOf(setup.touched);
-	const [page, setPage] = useState<Page>(
-		touched ?? PAGES.find((each) => !isSet(setup, each)) ?? "start",
-	);
-	// the agent acts: its part comes up; a reload reads the same part and stays
-	const seen = useRef(setup.touched);
+	const [page, setPage] = useState<WizardStep>(open);
+	// a step closes, or the agent sets one: its page comes up; a reload reads the same page and stays
+	const seen = useRef({ touched: setup.touched, open });
 	useEffect(() => {
-		if (setup.touched !== seen.current) {
-			seen.current = setup.touched;
-			if (touched) setPage(touched);
-		}
-	}, [setup.touched, touched]);
+		const was = seen.current;
+		if (was.touched === setup.touched && was.open === open) return;
+		seen.current = { touched: setup.touched, open };
+		if (was.open !== open) setPage(open);
+		else if (touched) setPage(touched);
+	}, [setup.touched, open, touched]);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (
@@ -372,122 +509,93 @@ export function StartPage(props: {
 			)
 				return;
 			const at = PAGES.indexOf(page);
-			const step = (by: number) => setPage(PAGES[at + by] ?? page);
-			if (event.key === "ArrowRight" && at < PAGES.length - 1) step(1);
-			else if (event.key === "ArrowLeft" && at > 0) step(-1);
+			if (event.key === "ArrowRight" && at < PAGES.length - 1)
+				setPage(PAGES[at + 1] ?? page);
+			else if (event.key === "ArrowLeft" && at > 0)
+				setPage(PAGES[at - 1] ?? page);
 			else return;
 			event.preventDefault();
 		};
 		addEventListener("keydown", onKey);
 		return () => removeEventListener("keydown", onKey);
 	}, [page]);
-	const waits = experiment.state === "draft" && setup.missing.length === 0;
 	const at = PAGES.indexOf(page);
+	const shown = wizard[at];
+	const before = PAGES[at - 1];
+	const after = PAGES[at + 1];
 	return (
 		<div
 			className="start-page"
 			data-testid="start-page"
 			data-component="start-page"
 		>
-			<header className="start-head">
-				<b>{experiment.id}</b> draft
+			<header className="sp-head">
+				<b>{experiment.id}</b> <span>draft</span>
 			</header>
 			<ol
-				className="stepper wizard"
+				className="sp-stepper"
 				data-testid="setup-stepper"
 				data-component="setup-stepper"
 			>
-				{PAGES.map((each, n) => {
-					const standing = isSet(setup, each) ? "done" : "missing";
-					return (
-						<li
-							key={each}
-							className={`step ${standing}${page === each ? " picked current" : ""}`}
-							data-step={each}
-							data-state={standing}
+				{wizard.map(({ step, state, set }, n) => (
+					<li
+						key={step}
+						className={`${state}${set ? " set" : ""}`}
+						data-step={step}
+						data-state={state}
+					>
+						<button
+							type="button"
+							onClick={() => setPage(step)}
+							aria-current={page === step ? "step" : undefined}
 						>
-							<button
-								type="button"
-								onClick={() => setPage(each)}
-								aria-current={page === each ? "step" : undefined}
-							>
-								<small>{n + 1}</small>
-								{each}
-								{each === "start" && waits && <Waits />}
-								{each === touched && <Pulse beat={props.beat} />}
-							</button>
-						</li>
-					);
-				})}
+							<span className="n">{state === "closed" ? "✓" : n + 1}</span>
+							<span className="label">{TITLES[step]}</span>
+							{state === "current" && set && <Waits />}
+							{state === "current" && step === touched && (
+								<Pulse beat={props.beat} />
+							)}
+						</button>
+					</li>
+				))}
 			</ol>
-			<section className="start-step" data-testid="start-step" data-page={page}>
-				<h3>
-					{page}
-					<span className="f">
-						{" "}
-						·{" "}
-						{page === "start"
-							? waits
-								? "all parts set: the person's yes covers rubric and mandate"
-								: `missing: ${setup.missing.join(", ")}`
-							: page === "cases"
-								? "information"
-								: isSet(setup, page)
-									? "set"
-									: "missing"}
-						{page === touched && " · changed last by the agent"}
-					</span>
-				</h3>
-				{page === "cases" && <CasesPart setup={setup} />}
-				{page === "rubric" && <RubricPart setup={setup} />}
-				{page === "mandate" && <MandatePart setup={setup} />}
-				{page === "start" && (
-					<dl className="start-parts">
-						<dt>cases</dt>
-						<dd>
-							<CasesPart setup={setup} compact />
-						</dd>
-						<dt>rubric</dt>
-						<dd>
-							<RubricPart setup={setup} compact />
-						</dd>
-						<dt>budget</dt>
-						<dd>
-							<BudgetPart setup={setup} />
-						</dd>
-						<dt>involvement</dt>
-						<dd>
-							<InvolvePart setup={setup} />
-						</dd>
-						<dt>after the yes</dt>
-						<dd>
-							the baseline drawn
-							{setup.baseline && <code> {setup.baseline.name}</code>}, then the
-							self-check
-						</dd>
-					</dl>
-				)}
-				{page === "start" && (
-					<p className="f sp-yes">
-						your yes goes to the agent in chat; it records it
+			<section
+				className={`sp-step${shown?.state === "later" ? " later" : ""}`}
+				data-testid="start-step"
+				data-page={page}
+			>
+				{shown?.state === "closed" && shown.ok !== undefined && (
+					<p className="sp-okline" data-component="step-ok">
+						✓ <span>your ok:</span> “{shown.ok}”
 					</p>
 				)}
+				{shown?.state === "current" && page !== "start" && (
+					<p className="sp-okline current" data-component="step-ok">
+						<span>
+							{shown.set ? "waiting for your ok" : "being set by the agent"}
+						</span>
+					</p>
+				)}
+				{page === "cases" && <CasesStep setup={setup} />}
+				{page === "rubric" && <RubricStep setup={setup} />}
+				{page === "mandate" && <MandateStep setup={setup} />}
+				{page === "start" && (
+					<StartStep experiment={experiment} isOpen={open === "start"} />
+				)}
 			</section>
-			<nav className="start-nav">
-				<button
-					type="button"
-					disabled={at === 0}
-					onClick={() => setPage(PAGES[at - 1] ?? page)}
-				>
-					← {PAGES[at - 1] ?? ""}
-				</button>
-				<button
-					type="button"
-					disabled={at === PAGES.length - 1}
-					onClick={() => setPage(PAGES[at + 1] ?? page)}
-				>
-					{PAGES[at + 1] ?? ""} →
-				</button>
+			<nav className="sp-nav">
+				{before ? (
+					<button type="button" onClick={() => setPage(before)}>
+						← {TITLES[before]}
+					</button>
+				) : (
+					<span />
+				)}
+				{after && (
+					<button type="button" onClick={() => setPage(after)}>
+						{TITLES[after]} →
+					</button>
+				)}
 			</nav>
 		</div>
 	);

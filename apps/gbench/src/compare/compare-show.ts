@@ -193,7 +193,7 @@ export function shownBaseline(context: ShowContext): VerbAnswer {
 				named
 					? "gbench show '@draft'"
 					: gbenchLine(
-							...["experiment", "--cases", "tag:<tag>", "--held", "tag:<tag>"],
+							...["experiment", "--cases", "tag:<tag>", "--test", "tag:<tag>"],
 							...["--why", "<why>"],
 						),
 			],

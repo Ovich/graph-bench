@@ -302,7 +302,7 @@ test("experiment, verdict and wait: proposed, agreed, a peer's verdict, none ope
 	expectRunnable(context, proposed);
 	expectRunnable(
 		context,
-		await experimentVerb(context, request("experiment", [], { agreed: "yes" })),
+		await experimentVerb(context, request("experiment", [], { ok: "yes" })),
 	);
 	spentRound(context, "warm-2", 0.0001);
 	for (const answer of [

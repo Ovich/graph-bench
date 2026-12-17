@@ -1,7 +1,7 @@
 // An experiment as versions, comparisons and decisions (the compare spec): what `GET /api/experiments/:id/comparisons` and
 // `GET /api/comparisons/:n` answer. Every number is worked out by the bench from the judges' picks; a reader of these adds,
 // subtracts and averages nothing. Side `a` is the version that was compared, `b` what it was compared with.
-import type { LabFileChange } from ".";
+import type { LabFileChange, WizardStep } from ".";
 import { dollarsText } from "./amounts";
 
 /** What names a version in these answers: `original`, or a key of its words. Never shown: a version's `name` is. */
@@ -331,40 +331,49 @@ export type SetupStep =
 	| "running";
 
 /** An experiment's start, its parts' current state only (`gbench show '@draft'`, the start page). */
-/** A case on the start page: a recorded request, labelled from its lab's name, with a hint of its input. */
+/** A case on the start page: a recorded request, by its lab's identifier, with a hint of its input. */
 export interface CaseRow {
-	/** The lab's name: the case's id, for the details and its link. */
+	/** The lab's name: the case's identifier, shown as it is, and its link. */
 	name: string;
-	/** Its name as a person reads it: the start every case shares dropped, dashes as spaces. */
-	label: string;
-	/** Kept aside: never tuned on, used once at the end. */
-	held: boolean;
+	/** A test case: never tuned on, used once at the end. */
+	isTest: boolean;
 	/** Words across its user messages. */
 	words: number;
 	/** Its language, only when plain to see. */
 	language?: string;
 	/** When it was recorded, ISO. */
 	recorded: string;
-	/** The first prose lines of its last user message, cut short. */
+	/** What sets it apart from the other cases: its last user message's own lines, cut short. */
 	preview: string;
 }
 
 export interface ExperimentSetup {
 	steps: { step: SetupStep; state: "done" | "current" | "missing" }[];
+	/**
+	 * A draft's four steps, in order: closed (the person's ok, in their words), current (the one open: set or not yet), later
+	 * (dimmed, viewable). Absent once the yes is given.
+	 */
+	wizard?: {
+		step: WizardStep;
+		state: "closed" | "current" | "later";
+		/** Its content is there to show, whatever its ok. */
+		set: boolean;
+		ok?: string;
+	}[];
 	/** The parts still missing before the person's yes, in words. */
 	missing: string[];
 	/** The baseline, by definition the cases' current requests: drawn after the yes, never a part to agree. */
 	baseline?: { name: string };
 	cases?: {
 		count: number;
-		held: number;
+		testCount: number;
 		source?: string;
 		of?: string;
-		heldOf?: string;
+		testOf?: string;
 		why?: string;
 		/** Fewer cases than a verdict is asked to stand on: said, never refused. */
 		fewer?: string;
-		/** Each case as a row the person reads: tuning ones first, then the held-out ones. */
+		/** Each case as a row the person reads: tuning ones first, then the test ones. */
 		list?: CaseRow[];
 	};
 	rubric?: RubricWhole & { why?: string };

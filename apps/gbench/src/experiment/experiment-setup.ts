@@ -14,7 +14,9 @@ import {
 	type MandateRubric,
 	type SetupPart,
 	type SetupStep,
+	type StepOk,
 	type VerbAnswer,
+	type WizardStep,
 } from "@graph-bench/contracts";
 import { isReader, readerFileOf, scriptsError } from "../lib/check-scripts";
 import { gbenchLine } from "../lib/command-lines";
@@ -22,12 +24,12 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
+import { caseRowsOf } from "./case-list";
 import {
 	BASELINE_TRIES,
 	HELP_LINE,
 	SELF_CHECK_CONSISTENCY_LEAST,
 } from "./consts";
-import { caseRowsOf } from "./case-list";
 import { lastKept } from "./experiment-confirmation";
 import { drawLine } from "./experiment-draws";
 import {
@@ -55,24 +57,61 @@ const PART_WORDS: Record<SetupPart, string> = {
 	involve: "involvement",
 };
 
-/** The flag that sets each part, as a `next:` line shows it. */
-const PART_LINES: Record<SetupPart, string> = {
+/** The command that sets each step, as a `next:` line shows it; the start has nothing to set, only the yes. */
+const STEP_LINES: Record<Exclude<WizardStep, "start">, string> = {
 	cases: gbenchLine(
-		...["experiment", "--cases", "tag:<tag>", "--held", "tag:<tag>"],
+		...["experiment", "--cases", "tag:<tag>", "--test", "tag:<tag>"],
 		...["--why", "<why>"],
 	),
 	rubric: gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
-	budget: gbenchLine("experiment", "--budget", "<dollars>", "--why", "<why>"),
-	involve: gbenchLine(
-		...["experiment", "--involve", "<mode>", "--why", "<why>"],
-	),
+	mandate: gbenchLine("experiment", "--mandate", "<file>"),
 };
 
-export const AGREED_LINE = gbenchLine(
-	"experiment",
-	"--agreed",
-	"<their words>",
-);
+/** The flag that sets each part: a part's step's. */
+const PART_LINES: Record<SetupPart, string> = {
+	cases: STEP_LINES.cases,
+	rubric: STEP_LINES.rubric,
+	budget: STEP_LINES.mandate,
+	involve: STEP_LINES.mandate,
+};
+
+/** The person's ok on the open step, their words; on the start, their yes. */
+export const OK_LINE = gbenchLine("experiment", "--ok", "<their words>");
+
+/** A draft's steps, in their fixed order. */
+export const WIZARD: readonly WizardStep[] = [
+	"cases",
+	"rubric",
+	"mandate",
+	"start",
+];
+
+/** The step a part is set on. */
+const stepOfPart = (part: SetupPart): WizardStep =>
+	part === "budget" || part === "involve" ? "mandate" : part;
+
+/** What the agent asks the person, the step on the page before them; their answer is the ok. */
+const ASKS: Record<WizardStep, string> = {
+	cases:
+		"The cases are on the page, step 1. Are these the right cases to tune on, and to test on at the end?",
+	rubric: "The rubric is on the page, step 2. Does it grade what matters?",
+	mandate:
+		"The budget and when I ask you are on the page, step 3. Are they right?",
+	start: "The whole experiment is on the page, step 4. Shall I start it?",
+};
+
+/** The person's oks so far, in order. */
+export const oksOf = (experiment: ExperimentRecord): StepOk[] =>
+	experiment.mandate.oks ?? [];
+
+/** The open step: the first without the person's ok. */
+export const openStepOf = (experiment: ExperimentRecord): WizardStep =>
+	WIZARD.find((step) => !oksOf(experiment).some((ok) => ok.step === step)) ??
+	"start";
+
+/** `step 2 rubric`, as answers name a step. */
+const stepName = (step: WizardStep) =>
+	`step ${WIZARD.indexOf(step) + 1} ${step}`;
 
 const isSet = (experiment: ExperimentRecord, part: SetupPart): boolean => {
 	const { mandate } = experiment;
@@ -109,6 +148,41 @@ export const foldersLine = (context: ExperimentContext): string => {
 export const missingOf = (experiment: ExperimentRecord): SetupPart[] =>
 	SETUP_PARTS.filter((part) => !isSet(experiment, part));
 
+/** Whether a step's content is there: the start's, every part. */
+export const isStepSet = (
+	experiment: ExperimentRecord,
+	step: WizardStep,
+): boolean =>
+	step === "start"
+		? missingOf(experiment).length === 0
+		: SETUP_PARTS.filter((part) => stepOfPart(part) === step).every((part) =>
+				isSet(experiment, part),
+			);
+
+/** The four steps as the page reads them: closed with the person's words, the open one, the later ones. */
+export function wizardOf(
+	experiment: ExperimentRecord,
+): NonNullable<ExperimentSetup["wizard"]> {
+	const open = WIZARD.indexOf(openStepOf(experiment));
+	return WIZARD.map((step, at) => {
+		const ok = oksOf(experiment).find((each) => each.step === step);
+		return {
+			step,
+			state: at < open ? "closed" : at === open ? "current" : "later",
+			set: isStepSet(experiment, step),
+			...(ok ? { ok: ok.words } : {}),
+		};
+	});
+}
+
+/** The answer's line on the open step: what to set, or what to ask the person. */
+function stepLine(experiment: ExperimentRecord): string {
+	const step = openStepOf(experiment);
+	return isStepSet(experiment, step)
+		? `${stepName(step)} is on the page: ask the person "${ASKS[step]}", then record their answer`
+		: `${stepName(step)} is open: set it, then the person's ok`;
+}
+
 /** The cases typed, counted against the labs: a tag must hold labs already recorded, a lab must be one. */
 function casesRead(
 	context: ExperimentContext,
@@ -119,21 +193,21 @@ function casesRead(
 		const tag = /^tag:(.+)$/.exec(name)?.[1];
 		return tag ? labs.tagged(tag).length : labs.get(name) ? 1 : 0;
 	};
-	for (const name of [typed.of, typed.heldOf].filter(Boolean) as string[])
+	for (const name of [typed.of, typed.testOf].filter(Boolean) as string[])
 		if (!count(name))
 			return {
 				refused: `cases: no ${name.startsWith("tag:") ? `lab tagged ${name.slice(4)}` : `lab ${name}`}: not yet recorded; send or import its labs first (outside the experiment), then --cases`,
 				next: "gbench lab --help",
 			};
-	const held = typed.heldOf ? count(typed.heldOf) : 0;
+	const testCount = typed.testOf ? count(typed.testOf) : 0;
 	return {
-		count: count(typed.of) + held,
-		held,
+		count: count(typed.of) + testCount,
+		testCount,
 		of: typed.of,
-		...(typed.heldOf ? { heldOf: typed.heldOf } : {}),
+		...(typed.testOf ? { testOf: typed.testOf } : {}),
 		source:
 			typed.source ??
-			`${typed.of}${typed.heldOf ? `, held out ${typed.heldOf}` : ""}`,
+			`${typed.of}${typed.testOf ? `, test ${typed.testOf}` : ""}`,
 	};
 }
 
@@ -160,7 +234,9 @@ function estimateOf(
 		.flatMap((each) => (each.kind === "try" ? (each.cost ?? []) : []));
 	if (!costs.length) return undefined;
 	const mean = costs.reduce((sum, cost) => sum + cost, 0) / costs.length;
-	return mean * BASELINE_TRIES * (mandate.cases.count - mandate.cases.held);
+	return (
+		mean * BASELINE_TRIES * (mandate.cases.count - mandate.cases.testCount)
+	);
 }
 
 /** Whether a finished self-check holds: no side favoured, the same pick both ways round most of the time. */
@@ -256,8 +332,11 @@ export function setupNexts(
 	experiment: ExperimentRecord,
 ): string[] {
 	const next = setupNext(context, experiment);
-	if (experiment.state !== "draft" || next !== AGREED_LINE) return [next];
-	const dry = dryRunLine(context, experiment);
+	if (experiment.state !== "draft" || next !== OK_LINE) return [next];
+	const dry =
+		openStepOf(experiment) === "rubric"
+			? dryRunLine(context, experiment)
+			: undefined;
 	return dry ? [dry, next] : [next];
 }
 
@@ -302,9 +381,12 @@ export function setupNext(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
 ): string {
-	const [missing] = missingOf(experiment);
-	if (experiment.state === "draft")
-		return missing ? PART_LINES[missing] : AGREED_LINE;
+	if (experiment.state === "draft") {
+		const step = openStepOf(experiment);
+		return isStepSet(experiment, step) || step === "start"
+			? OK_LINE
+			: STEP_LINES[step];
+	}
 	// the baseline is the cases' current requests: a named one from before drafts, else the tuning cases themselves
 	const drawn = experiment.mandate.baseline ?? experiment.mandate.cases?.of;
 	if (!isDrawn(context, experiment) && drawn) return drawLine(drawn);
@@ -323,10 +405,7 @@ const warningsOf = (experiment: ExperimentRecord): string[] => {
 };
 
 function missingLine(experiment: ExperimentRecord): string {
-	const missing = missingOf(experiment);
-	return missing.length
-		? `missing before the person's yes: ${missing.map((part) => PART_WORDS[part]).join(", ")}`
-		: "nothing missing: show the person the draft (gbench show '@draft' --md), then their yes";
+	return stepLine(experiment);
 }
 
 const TRIGGERS = {
@@ -443,6 +522,7 @@ export function setupOf(
 	const check = selfCheckOf(context, experiment);
 	return {
 		steps: stepsOf(context, experiment),
+		...(experiment.state === "draft" ? { wizard: wizardOf(experiment) } : {}),
 		missing: missingOf(experiment).map((part) => PART_WORDS[part]),
 		...(mandate.baseline ? { baseline: { name: mandate.baseline } } : {}),
 		...(mandate.cases
@@ -457,7 +537,7 @@ export function setupOf(
 							? {
 									list: caseRowsOf(
 										labsNamed(context, mandate.cases.of),
-										labsNamed(context, mandate.cases.heldOf),
+										labsNamed(context, mandate.cases.testOf),
 									),
 								}
 							: {}),
@@ -497,12 +577,12 @@ export function setupOf(
 	};
 }
 
-/** The cases in words: named, the tuning and held-out counts with their names; of before, as they were given. */
+/** The cases in words: named, the tuning and test counts with their names; of before, as they were given. */
 function casesWords(cases: NonNullable<Mandate["cases"]>): string {
 	const said = cases.of
-		? `${cases.count - cases.held} to tune on (${cases.of}), ${cases.held} held out${cases.heldOf ? ` (${cases.heldOf})` : ""}`
-		: `${cases.count}, ${cases.held} held out`;
-	const named = `${cases.of}${cases.heldOf ? `, held out ${cases.heldOf}` : ""}`;
+		? `${cases.count - cases.testCount} to tune on (${cases.of}), ${cases.testCount} test${cases.testOf ? ` (${cases.testOf})` : ""}`
+		: `${cases.count}, ${cases.testCount} test`;
+	const named = `${cases.of}${cases.testOf ? `, test ${cases.testOf}` : ""}`;
 	return cases.source && cases.source !== named
 		? `${said}, ${cases.source}`
 		: said;
@@ -582,8 +662,8 @@ export function setupMarkdown(
 		"## missing",
 		setup.missing.length ? setup.missing.join(", ") : "nothing",
 		"",
-		experiment.state === "draft" && !setup.missing.length
-			? "## Waiting for you: your yes"
+		experiment.state === "draft"
+			? `## Waiting for you: ${isStepSet(experiment, openStepOf(experiment)) ? `your ok on ${stepName(openStepOf(experiment))}` : `${stepName(openStepOf(experiment))}, being set`}`
 			: "## Nothing needed from you",
 	].join("\n");
 }
@@ -661,26 +741,44 @@ export function flagsGiven(
 	flags: {
 		baseline?: string;
 		cases?: string;
-		held?: string;
+		test?: string;
 		source?: string;
 		rubric?: string;
 		budget?: string;
 		involve?: string;
 		replies?: string;
 		sources?: string;
-		setup?: boolean;
+		/** `--mandate <file>`: step 3 in one file, the budget and the involvement (with read, peers, self_check). */
+		mandate?: boolean;
+		/** A whole setup, every part, handed by the instance's own callers (tests, seeding); no CLI flag gives it. */
+		whole?: boolean;
 	},
 	text: string | undefined,
 	question?: string,
 ): SetupGiven | MandateRefusal {
 	const readFile = (path: string) =>
 		readFileSync(resolve(context.records.project.folder, path), "utf8");
-	const file = flags.setup
-		? setupFileOf(question, text ?? "", readFile)
-		: { whys: {} };
+	const file =
+		flags.mandate || flags.whole
+			? setupFileOf(question, text ?? "", readFile)
+			: { whys: {} };
 	if ("refused" in file) return file;
+	if (flags.mandate && (file.casesTyped || file.rubric))
+		return {
+			refused: `--mandate is step 3: budget, involve (and read, peers, self_check); ${file.casesTyped ? "the cases are step 1's" : "the rubric is step 2's"}`,
+			next: file.casesTyped ? STEP_LINES.cases : STEP_LINES.rubric,
+		};
+	if (flags.mandate && file.budget === undefined && file.involve === undefined)
+		return {
+			refused:
+				'--mandate: { "budget": <dollars>, "involve": "<mode>", "why": "<why>" }',
+		};
 	const given: SetupGiven = file;
 	const typed: SetupPart[] = [];
+	// a mandate file's parts say why, in the file or by --why, as flags do
+	if (flags.mandate)
+		for (const part of ["budget", "involve"] as const)
+			if (given[part] !== undefined) typed.push(part);
 	if (flags.baseline !== undefined)
 		return {
 			refused:
@@ -688,7 +786,7 @@ export function flagsGiven(
 			next: PART_LINES.cases,
 		};
 	if (flags.cases !== undefined) {
-		const cases = casesTyped(flags.cases, flags.held, flags.source);
+		const cases = casesTyped(flags.cases, flags.test, flags.source);
 		if ("refused" in cases) return cases;
 		given.casesTyped = cases;
 		typed.push("cases");
@@ -817,8 +915,14 @@ export function partsSet(
 	given: SetupGiven,
 	why: string | undefined,
 	created = false,
+	/** A whole setup: every part at once, no step order (the instance's own callers only). */
+	whole = false,
 ): VerbAnswer {
 	const parts = partsIn(given);
+	const order = whole
+		? undefined
+		: stepOrderRefusal(context, experiment, parts);
+	if (order) return order;
 	const unsaid = unsaidOf(given, why);
 	if (unsaid) return refusedWith(context, unsaid);
 	const at = context.clock().toISOString();
@@ -852,6 +956,16 @@ export function partsSet(
 		...(given.given ? { given: { ...mandate.given, ...given.given } } : {}),
 		parts: said,
 		...(parts.length ? { touched: parts.at(-1) } : {}),
+		// a whole setup closes steps 1 to 3 at once, the start left open for the yes
+		...(whole
+			? {
+					oks: WIZARD.filter((step) => step !== "start").map((step) => ({
+						step,
+						words: "",
+						at,
+					})),
+				}
+			: {}),
 	};
 	const rubrics =
 		given.rubric &&
@@ -908,6 +1022,7 @@ export function draftCreated(
 	question: string,
 	given: SetupGiven,
 	why: string | undefined,
+	whole = false,
 ): VerbAnswer {
 	const held = context.records.experiments.draft();
 	if (held)
@@ -923,7 +1038,17 @@ export function draftCreated(
 			"a draft is created with its cases: their labs recorded first (outside the experiment), then named by tag",
 			gbenchLine(
 				...["experiment", question, "--cases", "tag:<tag>"],
-				...["--held", "tag:<tag>", "--why", "<why>"],
+				...["--test", "tag:<tag>", "--why", "<why>"],
+			),
+		);
+	const later = partsIn(given).find((part) => stepOfPart(part) !== "cases");
+	if (later && !whole)
+		return refusedWith(
+			context,
+			`a draft is created with its cases, step 1, alone: ${stepName(stepOfPart(later))} once step 1 has the person's ok`,
+			gbenchLine(
+				...["experiment", question, "--cases", "tag:<tag>"],
+				...["--test", "tag:<tag>", "--why", "<why>"],
 			),
 		);
 	const unsaid = unsaidOf(given, why);
@@ -938,7 +1063,28 @@ export function draftCreated(
 		given,
 		why,
 		true,
+		whole,
 	);
+}
+
+/**
+ * A whole setup's steps closed at once (the instance's own callers only): with its yes, every step's ok those words; without,
+ * steps 1 to 3, the start left open for the yes.
+ */
+export function wholeOksKept(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	words?: string,
+): void {
+	const at = context.clock().toISOString();
+	context.records.experiments.update(experiment.id, {
+		mandate: {
+			...experiment.mandate,
+			oks: WIZARD.filter((step) => words !== undefined || step !== "start").map(
+				(step) => ({ step, words: words ?? "", at }),
+			),
+		},
+	});
 }
 
 /** `--agreed '<their words>'` on a draft: running, once every part is set and none other runs. */
@@ -996,3 +1142,141 @@ export const draftOnly = (
 		`${experimentAddress(experiment.id)} is running: ${parts.map((part) => PART_WORDS[part]).join(", ")} stay as agreed; set in a draft`,
 		"gbench show '@exp'",
 	);
+
+/** A part typed for another step than the open one: one step at a time, each with the person's ok. */
+function stepOrderRefusal(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	parts: SetupPart[],
+): VerbAnswer | undefined {
+	if (experiment.state !== "draft") return undefined;
+	const open = openStepOf(experiment);
+	const other = parts.map(stepOfPart).find((step) => step !== open);
+	if (!other) return undefined;
+	return WIZARD.indexOf(other) < WIZARD.indexOf(open)
+		? refusedWith(
+				context,
+				`${stepName(other)} has the person's ok: reopen it first; the steps after keep their content and need a new ok`,
+				gbenchLine("experiment", "--step", other),
+			)
+		: refusedWith(
+				context,
+				`${stepName(open)} is open: one step at a time, ${stepName(other)} once ${stepName(open)} has the person's ok`,
+				setupNext(context, experiment),
+			);
+}
+
+/** The ok's words kept on the draft's open step; the start's is the yes, given by `agreed`. */
+export function stepOkKept(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	words: string,
+): void {
+	const step = openStepOf(experiment);
+	const at = context.clock().toISOString();
+	context.records.experiments.update(experiment.id, {
+		mandate: {
+			...experiment.mandate,
+			oks: [...oksOf(experiment), { step, words, at }],
+		},
+	});
+}
+
+/** `--ok '<their words>'` on a step before the start: closed, the next one open; refused while the step is not set. */
+export function stepOk(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	words: string,
+): VerbAnswer | "start" {
+	const step = openStepOf(experiment);
+	if (!isStepSet(experiment, step))
+		return refusedWith(
+			context,
+			`${stepName(step)} is not set yet: set it, show it to the person, then their ok`,
+			setupNext(context, experiment),
+		);
+	if (step === "start") return "start";
+	stepOkKept(context, experiment, words);
+	const now = context.records.experiments.get(
+		experiment.id,
+	) as ExperimentRecord;
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`${experimentAddress(experiment.id)} (draft): ${stepName(step)} ok: "${words}"`,
+				...warningsOf(now),
+				stepLine(now),
+			].join("\n"),
+			setupNexts(context, now),
+		),
+		acted: true,
+	};
+}
+
+/** `--step <name>`: a closed step open again; the steps after keep their content and need a new ok. */
+export function stepReopened(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	name: string,
+): VerbAnswer {
+	const step = WIZARD.find((each) => each === name && each !== "start");
+	if (!step)
+		return refusedWith(
+			context,
+			`--step cases|rubric|mandate: the step to open again (the start has no content, only the yes)`,
+			setupNext(context, experiment),
+		);
+	const kept = oksOf(experiment).filter(
+		(ok) => WIZARD.indexOf(ok.step) < WIZARD.indexOf(step),
+	);
+	const parts = SETUP_PARTS.filter((part) => stepOfPart(part) === step);
+	context.records.experiments.update(experiment.id, {
+		mandate: {
+			...experiment.mandate,
+			oks: kept,
+			...(parts[0] ? { touched: parts[0] } : {}),
+		},
+	});
+	const now = context.records.experiments.get(
+		experiment.id,
+	) as ExperimentRecord;
+	const later = WIZARD.slice(WIZARD.indexOf(step) + 1).filter((each) =>
+		oksOf(experiment).some((ok) => ok.step === each),
+	);
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			[
+				`${experimentAddress(experiment.id)} (draft): ${stepName(step)} open again${later.length ? `; ${later.join(", ")} ${later.length === 1 ? "keeps its content and needs" : "keep their content and need"} a new ok` : ""}`,
+				stepLine(now),
+			].join("\n"),
+			setupNexts(context, now),
+		),
+		acted: true,
+	};
+}
+
+/** `--setup` and a draft's `--agreed`, gone: one step at a time, the yes the start's ok. */
+export function stepsOnly(
+	context: ExperimentContext,
+	experiment: ExperimentRecord | undefined,
+	typed: "--setup" | "--agreed",
+): VerbAnswer {
+	const why =
+		typed === "--setup"
+			? "--setup is gone: a draft is set one step at a time (cases, rubric, mandate, start), each shown to the person on the page and closed by their ok"
+			: "a draft's yes is the person's ok on step 4 start, once steps 1 to 3 have theirs: gbench experiment --ok '<their words>'";
+	return refusedWith(
+		context,
+		experiment ? `${why}; ${stepLine(experiment)}` : why,
+		experiment
+			? setupNext(context, experiment)
+			: gbenchLine(
+					...["experiment", "<question>", "--cases", "tag:<tag>"],
+					...["--test", "tag:<tag>", "--why", "<why>"],
+				),
+	);
+}

@@ -885,6 +885,7 @@ function open(folder: string, options: RecordsOptions) {
 			database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 	rubricsOutOfMandates(database);
 	baselinesIntoCases(database);
+	heldCasesAsTest(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1180,6 +1181,35 @@ export const Records = { open, read, captureFolder, summaryAt };
  * A draft's baseline is not a part: it is its cases' current requests. A draft from before named it apart: its name moved
  * once into its cases (what they are), its own why and step dropped.
  */
+/** "Held-out" cases are "test" cases: an experiment's stored `held` and `heldOf` renamed once, in place, nothing else kept. */
+function heldCasesAsTest(database: Database) {
+	const rows = database
+		.query<{ id: number; mandate: string }, []>(
+			`SELECT id, mandate FROM experiments WHERE mandate LIKE '%"held%'`,
+		)
+		.all();
+	database.transaction(() => {
+		for (const row of rows) {
+			const mandate = JSON.parse(row.mandate);
+			const cases = mandate.cases;
+			if (!cases || !("held" in cases || "heldOf" in cases)) continue;
+			const { held, heldOf, ...rest } = cases;
+			const next = {
+				...mandate,
+				cases: {
+					...rest,
+					testCount: held ?? 0,
+					...(heldOf !== undefined ? { testOf: heldOf } : {}),
+				},
+			};
+			database.run("UPDATE experiments SET mandate = ? WHERE id = ?", [
+				JSON.stringify(next),
+				row.id,
+			]);
+		}
+	})();
+}
+
 function baselinesIntoCases(database: Database) {
 	const rows = database
 		.query<{ id: number; mandate: string }, []>(

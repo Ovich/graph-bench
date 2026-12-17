@@ -274,20 +274,20 @@ export const SETUP_PARTS: readonly SetupPart[] = [
 	"involve",
 ];
 
-/** `--cases <tag:<tag>|lab> [--held <tag:<tag>|lab>]`: the cases named, counted later against the labs. */
+/** `--cases <tag:<tag>|lab> [--test <tag:<tag>|lab>]`: the tuning and the test cases named, counted later against the labs. */
 export interface CasesTyped {
 	of: string;
-	heldOf?: string;
+	testOf?: string;
 	source?: string;
 }
 
 export const CASES_FORM =
-	"cases: name them: --cases tag:<tag> [--held tag:<tag>] (or one lab); send or import their labs first (outside the experiment)";
+	"cases: name them: --cases tag:<tag> [--test tag:<tag>] (or one lab); send or import their labs first (outside the experiment)";
 
 /** The names typed for the cases, before their labs are counted: a tag, or one lab; never a count. */
 export function casesTyped(
 	cases: unknown,
-	held?: unknown,
+	test?: unknown,
 	source?: unknown,
 ): CasesTyped | MandateRefusal {
 	const nameOf = (typed: unknown) => {
@@ -296,14 +296,14 @@ export function casesTyped(
 	};
 	const of = nameOf(cases);
 	if (!of) return refusal(CASES_FORM);
-	const typedHeld = held === undefined || held === "" ? undefined : held;
-	const heldOf = typedHeld === undefined ? undefined : nameOf(typedHeld);
-	if (typedHeld !== undefined && !heldOf) return refusal(CASES_FORM);
-	if (heldOf === of)
-		return refusal("cases: the held-out ones differ from the cases");
+	const typedTest = test === undefined || test === "" ? undefined : test;
+	const testOf = typedTest === undefined ? undefined : nameOf(typedTest);
+	if (typedTest !== undefined && !testOf) return refusal(CASES_FORM);
+	if (testOf === of)
+		return refusal("cases: the test cases differ from the tuning ones");
 	return {
 		of,
-		...(heldOf ? { heldOf } : {}),
+		...(testOf ? { testOf } : {}),
 		...(typeof source === "string" && source.trim()
 			? { source: source.trim() }
 			: {}),
@@ -348,7 +348,7 @@ export function setupFileOf(
 		const cases = isRecord(parsed.cases)
 			? casesTyped(
 					parsed.cases.of ?? parsed.cases.tag,
-					parsed.cases.held,
+					parsed.cases.test,
 					parsed.cases.source,
 				)
 			: casesTyped(parsed.cases);
@@ -451,7 +451,7 @@ export function mandateLines(
 		...(mandate.baseline ? [`baseline: ${mandate.baseline}`] : []),
 		...(mandate.cases
 			? [
-					`cases agreed: ${mandate.cases.count}, ${mandate.cases.held} held out${mandate.cases.source ? `, ${mandate.cases.source}` : ""}`,
+					`cases agreed: ${mandate.cases.count}, ${mandate.cases.testCount} test${mandate.cases.source ? `, ${mandate.cases.source}` : ""}`,
 				]
 			: []),
 		...(rubric?.checks

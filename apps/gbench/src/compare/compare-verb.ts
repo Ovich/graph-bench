@@ -20,7 +20,7 @@ import {
 	type HeldVersion,
 	ORIGINAL,
 } from "../experiment";
-import { AGREED_LINE } from "../experiment/experiment-setup";
+import { OK_LINE } from "../experiment/experiment-setup";
 import type { LabContext } from "../lab";
 import {
 	isReader,
@@ -415,12 +415,12 @@ function keptSaid(
 		: [];
 }
 
-/** The labs a draft tunes on; never its held-out ones. */
+/** The labs a draft tunes on; never its test cases. */
 const draftLabsOf = (
 	context: LabContext,
 	draft: ExperimentRecord,
 ): Set<string> => {
-	// the held-out cases stay unread until the end, by the scripts too
+	// the test cases stay unread until the end, by the scripts too
 	const named = [draft.mandate.cases?.of];
 	return new Set(
 		named.flatMap((name) => {
@@ -1373,7 +1373,7 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 		[
 			...(asked.before === undefined
 				? [gbenchLine("compare", a.address, b.address)]
-				: ["gbench show '@draft'", AGREED_LINE]),
+				: ["gbench show '@draft'", OK_LINE]),
 		],
 		EXIT.done,
 		{ checks: scripted.ran.map((ran) => checkStepOf(scripted.pairs, ran)) },

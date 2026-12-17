@@ -1258,6 +1258,16 @@ export interface MandateCheck {
 /** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */
 export type SetupPart = "cases" | "rubric" | "budget" | "involve";
 
+/** A draft's steps, in their fixed order: each set by the agent, shown on the page, closed by the person's ok; the last ok is the yes. */
+export type WizardStep = "cases" | "rubric" | "mandate" | "start";
+
+/** The person's ok on a step, in their words, as the agent recorded it. */
+export interface StepOk {
+	step: WizardStep;
+	words: string;
+	at: string;
+}
+
 /** The mandate (experiments#D2, #D10), parsed; in a draft, the parts set so far. */
 export interface Mandate {
 	question: string;
@@ -1269,13 +1279,13 @@ export interface Mandate {
 	peers: MandatePeer[];
 	/** What versions are compared with: in a draft, the cases' own name (`of`), never set apart; running, a kept version. */
 	baseline?: string;
-	/** The cases, named: `of` the tuning ones, `heldOf` the held-out ones, each `tag:<tag>` or a lab; counts are their labs. */
+	/** The cases, named: `of` the tuning ones, `testOf` the test ones, each `tag:<tag>` or a lab; counts are their labs. */
 	cases?: {
 		count: number;
-		held: number;
+		testCount: number;
 		source?: string;
 		of?: string;
-		heldOf?: string;
+		testOf?: string;
 	};
 	/** Each part set, with its one-line why; absent on an experiment from before drafts, whose parts were all agreed. */
 	parts?: Partial<Record<SetupPart, string>>;
@@ -1293,6 +1303,8 @@ export interface Mandate {
 	dryRun?: DryRun;
 	/** The part the agent set last: the start page's step it shows the agent at. */
 	touched?: SetupPart;
+	/** The person's ok on each closed step, in order; the open step is the first without one. */
+	oks?: StepOk[];
 }
 
 /** The last dry run's figures: `a` and `b` as the versions were named, a gate's state beside its counts. */

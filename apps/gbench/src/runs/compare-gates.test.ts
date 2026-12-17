@@ -106,6 +106,7 @@ test("--checks-only in a draft: the scripts read the samples its cases already h
 	const made2 = await verb(["Shorter?"], { cases: "tag:t", why: "the same" });
 	expect(made2.text).toContain("warning: 6 cases, fewer than the 20 asked");
 	expect(made2.text).toMatch(/scripts: .*checks, readers: .*readers/);
+	await verb([], { ok: "these cases" });
 	const rubric = JSON.stringify({
 		judged: [{ name: "clear", asks: "Is it clear?" }],
 		checks: [{ ...SHORT, gate: true }],
@@ -120,7 +121,7 @@ test("--checks-only in a draft: the scripts read the samples its cases already h
 	expect(dry.text).toMatch(/short v1 0\/12 · original 12\/12/);
 	expect(dry.next).toEqual([
 		"gbench show '@draft'",
-		"gbench experiment --agreed '<their words>'",
+		"gbench experiment --ok '<their words>'",
 	]);
 	// only the figures are kept, on the draft, for its rubric cards
 	const draft = bench.context.records.experiments.get(2);
@@ -159,7 +160,7 @@ test("--replies naming no reader and no file: refused with both paths tried", as
 	);
 });
 
-test("a complete draft with a script: the free dry run comes before the yes; the sources kept are read with no flag", async () => {
+test("a rubric step set with a script: the free dry run comes before its ok; the sources kept are read with no flag", async () => {
 	const { bench } = await made(true);
 	await bench.experimentVerb({ end: true });
 	const verb = (
@@ -177,27 +178,26 @@ test("a complete draft with a script: the free dry run comes before the yes; the
 				...(inputText ? { inputText } : {}),
 			} as VerbRequest,
 		);
-	await verb(["Shorter?"], { cases: "tag:t", why: "the same" });
+	const sources = join(bench.context.records.project.recordsFolder, "src");
+	mkdirSync(sources, { recursive: true });
+	const opened = await verb(["Shorter?"], {
+		cases: "tag:t",
+		why: "the same",
+		sources,
+	});
+	expect(opened.text).toContain(
+		`sources from ${sources}: every compare reads them`,
+	);
+	await verb([], { ok: "these cases" });
 	const rubric = JSON.stringify({
 		judged: [{ name: "clear", asks: "Is it clear?" }],
 		checks: [{ ...SHORT, gate: true }],
 	});
-	await verb([], { rubric: "r.json", why: "short" }, rubric);
-	await verb([], { budget: "1", why: "small" });
-	const sources = join(bench.context.records.project.recordsFolder, "src");
-	mkdirSync(sources, { recursive: true });
-	const complete = await verb([], {
-		involve: "at-end",
-		why: "alone",
-		sources,
-	});
-	expect(complete.text).toContain(
-		`sources from ${sources}: every compare reads them`,
-	);
+	const complete = await verb([], { rubric: "r.json", why: "short" }, rubric);
 	expect(complete.next[0]).toMatch(
 		/^gbench compare .* original --checks-only$/,
 	);
-	expect(complete.next[1]).toContain("--agreed");
+	expect(complete.next[1]).toContain("--ok");
 	const dry = await bench.compare(["v:c0x-2"], { "checks-only": true });
 	expect(dry.text).toContain(`sources ${sources}: as exp:2 keeps them`);
 });

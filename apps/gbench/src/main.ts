@@ -284,15 +284,13 @@ async function instanceAnswer(
 		// call-labs#D20: `--patch <file|->` read here, the instance handed its text; the same for `--setup` (experiments#D10)
 		const patch =
 			flags.patch ??
-			flags.setup ??
 			flags.mandate ??
 			// `--rubric keep` names no file
 			(flags.rubric === "keep" ? undefined : flags.rubric);
 		delete flags.patch;
-		// the file read here; the flag stays, a switch, so the instance knows a setup came
-		if (flags.setup !== undefined || flags.mandate !== undefined)
-			flags.setup = true;
-		delete flags.mandate;
+		// the file read here; the flag stays, a switch, so the instance knows which came (`--setup` only to be refused)
+		if (flags.setup !== undefined) flags.setup = true;
+		if (flags.mandate !== undefined) flags.mandate = true;
 		// `--why-file <file|->`: a long reason read here, out of the shell's quoting; a verdict's is its '<what holds>'
 		const whyFile = flags["why-file"];
 		delete flags["why-file"];
