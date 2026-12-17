@@ -1,6 +1,6 @@
 # Parity: what the page shows, what the CLI gives
 
-The page and the CLI read the same records, so an agent reads everything a human sees (one-design#D6, #D16). One row per component of the page (114 names; the prototype's own `prototype-bar` and `components-legend` are not built). **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
+The page and the CLI read the same records, so an agent reads everything a human sees (one-design#D6, #D16). One row per component of the page (127 names; the prototype's own `prototype-bar` and `components-legend` are not built). **Chrome** (bars, headers, banners, tabs, toolbars) shows no data of its own: `—`, "no data (chrome)".
 
 Reading a row: the command prints the data as text; with `--json` it prints one envelope `{kind, address, data, truncated, next, text, exit}`, and the last column is the path into it. `gbench show --help` lists every form.
 
@@ -9,6 +9,7 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | Component               | What data                                                                                     | CLI command                                          | `--json` path                                             |
 | ----------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
 | `graph-bar`             | no data (chrome)                                                                              | —                                                    | —                                                         |
+| `graphs-group`           | no data (chrome)                                                                              | —                                                    | —                                                         |
 | `cost-bar`              | no data (chrome)                                                                              | —                                                    | —                                                         |
 | `cache-bar`             | no data (chrome)                                                                              | —                                                    | —                                                         |
 | `experiments-bar`       | no data (chrome)                                                                              | —                                                    | —                                                         |
@@ -79,7 +80,7 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | `yes-prompt`            | the start step open and set: the yes is said to the agent in the chat                         | `gbench show '@draft'`                               | `data.setup.wizard`                                       |
 | `experiment-idea`       | a version opened: what it changed, its comparisons, its replies                               | `gbench show '@exp'`                                 | `data.ideas[]`                                            |
 | `experiment-comparison` | what a comparison of two versions found, by criterion, and the decision on it                 | `gbench show compare:<n>`                            | `data`                                                    |
-| `calibration-page`      | the human corrects the judges, blind: how many are left; once they finish, what they picked   | `gbench show compare:<n>`                            | `data.human`                                              |
+| `calibration-page`      | the human labels baseline pairs blind, per criterion; then each grader's agreement, κ, trust  | `gbench calibrate`                                   | `data.agreement`                                          |
 | `lab-rounds`            | a variant and its tries                                                                       | `gbench show v:<variant>`                            | `data`                                                    |
 | `lab-round-call`        | a try's reply, usage and timing                                                               | `gbench show v:<variant>/t:<n>`                      | `data`                                                    |
 | `lab-round-parent`      | what changed and why, its replies beside its parent's                                         | `gbench show v:<variant> --brief`                    | `data`                                                    |
@@ -133,5 +134,5 @@ Reading a row: the command prints the data as text; with `--json` it prints one 
 | `calls-facts`           | the run's calls: count, time, tokens, cost, failures                                          | `gbench show <graph_id>/<run>`                       | `data.calls`                                              |
 | `cost-facts`            | the run's cost, tokens and cache read share                                                   | `gbench show <graph_id>/<run> --cost`                | `data`                                                    |
 | `cache-facts`           | read share, saved, on writes, missed                                                          | `gbench show <graph_id>/<run> --cache`               | `data.share`, `data.saved`, `data.onWrites`, `data.calls` |
-| `experiments-facts`     | the open experiment: state, spend, rounds, verdicts                                           | `gbench show '@exp'`                                 | `data`                                                    |
+| `experiments-facts`     | the open experiment: state, spend, rounds, evidence                                           | `gbench show '@exp'`                                 | `data`                                                    |
 | `lab-rebuilt`           | a lab opened from a call the hook did not see                                                 | `gbench show lab:<name>`                             | `data.note`, `data.capture`                               |
