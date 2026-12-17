@@ -412,6 +412,17 @@ function bothOf(
 	});
 }
 
+/** Why κ tells nothing: the grader or the person gave one label every time (criterion-verdicts#D4, v2-F9). */
+export function kappaNaOf(both: readonly Both[]): string | undefined {
+	const only = (labels: CalibrationLabel[]) =>
+		new Set(labels).size === 1 ? labels[0] : undefined;
+	const grader = only(both.map(({ grader }) => grader));
+	if (grader === "tie") return "the grader gave no non-tie pick";
+	if (grader) return `the grader picked ${grader} every time`;
+	const person = only(both.map(({ person }) => person));
+	return person ? `the person labelled ${person} every time` : undefined;
+}
+
 /** Per criterion of the set, how far its grader agrees with the person. */
 export function agreement(
 	context: ExperimentContext,
@@ -456,6 +467,7 @@ export function agreement(
 				split: halfOf(both.filter(({ half }) => half === "split")),
 			},
 			trust: trustOfKappa(kappa),
+			...(kappaNaOf(both) ? { kappaNa: kappaNaOf(both) } : {}),
 		};
 	});
 }
@@ -658,9 +670,35 @@ function shownPair(
 		case: held.case,
 		facts: record.setup.facts[held.case] ?? { messages: [] },
 		replies: [replyOf(pair.first), replyOf(otherOf(pair.first))],
-		whyOf: (criterion) => held.criteria?.[criterion]?.why,
+		whyOf: (criterion) => {
+			const why = graderWhyOf(held, criterion);
+			return why && asShownSides(why, held.first === pair.first);
+		},
 	};
 }
+
+/** The grader's reason on a criterion: the pairwise judge's, else the single grader's flags, else the judge's whole reason. */
+function graderWhyOf(pair: PairRecord, criterion: string): string | undefined {
+	const said = pair.criteria?.[criterion]?.why;
+	if (said) return said;
+	const flags = (["a", "b"] as const).flatMap((side) =>
+		(pair.own?.[side][criterion]?.flags ?? []).map(
+			({ text, why }) => `${side === pair.first ? "1" : "2"}: “${text}” ${why}`,
+		),
+	);
+	return flags.length ? flags.join("; ") : pair.why;
+}
+
+/**
+ * The judge's "1" / "2" (the reply it read first, second) as the person's A / B: the same when the judge's first is the
+ * person's A (criterion-verdicts#D7). Only a side named alone is renamed: `1:`, `reply 2`, `(1)`.
+ */
+export const asShownSides = (why: string, isSameOrder: boolean): string =>
+	why.replace(
+		/(^|[\s;(])(?:(reply|answer|response) )?([12])(?=[:),]|\s(?:is|was|has)\b|$)/gi,
+		(_, before: string, noun: string | undefined, side: string) =>
+			`${before}${noun ? `${noun} ` : ""}${(side === "1") === isSameOrder ? "A" : "B"}`,
+	);
 
 /** The experiment and its rubric in force, by `exp:<n>` or `<n>`. */
 function experimentRubricOf(context: ExperimentContext, id: string) {

@@ -16,8 +16,10 @@ import type {
 import { agreementLine } from "./calibrate-verb";
 import {
 	agreement,
+	asShownSides,
 	disagreementsOf,
 	draw,
+	kappaNaOf,
 	kappaOf,
 	label,
 	needsRecalibration,
@@ -315,12 +317,14 @@ test("κ with no non-tie pick of the grader reads n/a; every line carries the sa
 			split: { n: 15, agreement: 0.5, kappa: 0 },
 		},
 		trust: "not trusted" as const,
+		kappaNa: "the grader gave no non-tie pick",
 	};
 	expect(agreementLine(row)).toBe(
 		"clear  κ n/a: the grader gave no non-tie pick · 50 % · n/a without ties · 30 pairs · not trusted",
 	);
+	const { kappaNa: _, ...told } = row;
 	const picked = {
-		...row,
+		...told,
 		agreementNoTies: 0.75,
 		kappa: 0.4,
 		kappaCi: [0.1, 0.6] as [number, number],
@@ -331,5 +335,67 @@ test("κ with no non-tie pick of the grader reads n/a; every line carries the sa
 	);
 	expect(agreementLine(row).split(" · ")).toHaveLength(
 		agreementLine(picked).split(" · ").length,
+	);
+});
+
+test("κ n/a with why when one side gives a single label: never 0.00 (0.00–0.00) (v2-F9)", () => {
+	const of = (pairs: [string, string][]) =>
+		pairs.map(([person, grader]) => ({
+			person,
+			grader,
+			half: "random",
+		})) as Parameters<typeof kappaNaOf>[0];
+	expect(
+		kappaNaOf(
+			of([
+				["A", "A"],
+				["B", "A"],
+				["tie", "A"],
+			]),
+		),
+	).toBe("the grader picked A every time");
+	expect(
+		kappaNaOf(
+			of([
+				["A", "tie"],
+				["B", "tie"],
+			]),
+		),
+	).toBe("the grader gave no non-tie pick");
+	expect(
+		kappaNaOf(
+			of([
+				["tie", "A"],
+				["tie", "B"],
+			]),
+		),
+	).toBe("the person labelled tie every time");
+	expect(
+		kappaNaOf(
+			of([
+				["A", "A"],
+				["B", "B"],
+			]),
+		),
+	).toBeUndefined();
+	const { context } = benchOf();
+	const set = drawn(context);
+	labelled(context, set, 15);
+	const [row] = agreement(
+		context,
+		context.records.calibrations.of(1)[0] as CalibrationSet,
+	);
+	expect(row?.kappaNa).toBeUndefined();
+});
+
+test("the grader's why names the sides as the person saw them, A and B, never 1 and 2 (v1-F4)", () => {
+	expect(asShownSides("1: dangling line; 2: shorter", true)).toBe(
+		"A: dangling line; B: shorter",
+	);
+	expect(asShownSides("1: dangling line; 2: shorter", false)).toBe(
+		"B: dangling line; A: shorter",
+	);
+	expect(asShownSides("reply 2 is plainer, cut 12 words", true)).toBe(
+		"reply B is plainer, cut 12 words",
 	);
 });

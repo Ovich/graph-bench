@@ -1,6 +1,7 @@
 // What waits for the human's word in an experiment, each named: what `wait '@exp'` waits for and `show '@exp'` names, the
 // same things the page marks. A keep under `at-end` stops no send, yet it waits for them all the same.
 import { type CalibrationSet, waitingOf } from "@graph-bench/contracts";
+import { standingOf } from "../compare/calibration";
 import type { ExperimentRecord } from "../records";
 import { isKeepInDoubt, lastKept } from "./experiment-confirmation";
 import {
@@ -56,15 +57,4 @@ export function humanWaitsOf(
 export const labellingOf = (
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
-): CalibrationSet | undefined =>
-	context.records.calibrations
-		.of(experiment.id)
-		.flatMap((each) =>
-			each.kind !== "skip" &&
-			each.pairs.some((pair) =>
-				each.criteria.some((criterion) => !pair.labels[criterion]),
-			)
-				? [each]
-				: [],
-		)
-		.at(-1);
+): CalibrationSet | undefined => standingOf(context, experiment).open;

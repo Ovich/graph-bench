@@ -1003,6 +1003,8 @@ export interface CriterionAgreement {
 	/** The same on the pairs drawn by lot and on those where the judges split. */
 	half: Record<CalibrationHalf, HalfAgreement>;
 	trust: Trust;
+	/** Why κ tells nothing here: one side gave a single label every time; κ and its range are then 0. */
+	kappaNa?: string;
 }
 
 /** A criterion as the person labels it. */

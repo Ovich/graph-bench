@@ -4,7 +4,6 @@ import type {
 	CalibrationCriterion,
 	CalibrationLabelAct,
 	CalibrationView,
-	CriterionAgreement,
 } from "@graph-bench/contracts";
 
 const viewPathOf = (experiment: string): string =>
@@ -60,7 +59,3 @@ export const gradersCountOf = (
 			? [`${(view.checks ?? []).length} programmatic`]
 			: []),
 	].join(" · ");
-
-/** Whether the grader picked a side at least once: with ties alone, κ tells nothing. */
-export const hasGraderPick = ({ confusion }: CriterionAgreement): boolean =>
-	Object.values(confusion).some(({ A, B }) => A + B > 0);

@@ -9,8 +9,9 @@ import type {
 	VerbRequest,
 } from "@graph-bench/contracts";
 import { calibrateVerb } from "../compare";
-import { draw } from "../compare/calibration";
+import { draw, standingOf, verify } from "../compare/calibration";
 import { Experiment } from "../experiment";
+import { labellingOf } from "../experiment/experiment-waits";
 import {
 	experimentCalibrationLabelledResponse,
 	experimentCalibrationResponse,
@@ -266,4 +267,45 @@ test("the view names each criterion's grader, lists the rubric's checks, and eac
 		})),
 	);
 	for (const pair of shown.set?.pairs ?? []) expect(pair.case).toBeTruthy();
+});
+
+test("--skip closing an open --verify draw clears the human wait: show no longer asks for labels (v2-F4)", async () => {
+	const { call, held, context, rubric, bench } = await calling();
+	try {
+		const experiment = bench.context.records.experiments.current();
+		if (!experiment) throw new Error("no experiment");
+		const set = verify(context, rubric, rubric.criteria[0]?.name ?? "");
+		expect("refused" in set).toBe(false);
+		expect(labellingOf(context, experiment)).toBeDefined();
+		await call({ skip: "not now" });
+		expect(standingOf(context, experiment).open).toBeUndefined();
+		expect(labellingOf(context, experiment)).toBeUndefined();
+		const shown = await bench.show("@exp");
+		expect(shown.text).not.toContain("Calibration page");
+	} finally {
+		held.mockRestore();
+	}
+});
+
+test("each disagreement carries the grader's why, sides named A / B (v1-F4)", async () => {
+	const { context, rubric, view, labelled } = await made();
+	draw(context, rubric);
+	const { set } = await view();
+	for (const pair of set?.pairs ?? [])
+		for (const { name } of set?.criteria ?? []) {
+			const shorterFirst = pair.replies[0].text.includes("shorter");
+			await labelled({
+				act: "label",
+				id: pair.id,
+				criterion: name,
+				pick: shorterFirst ? "B" : "A",
+			});
+		}
+	const done = await view();
+	const pairs = (done.disagreements ?? []).flatMap(({ pairs }) => pairs);
+	expect(pairs.length).toBeGreaterThan(0);
+	for (const pair of pairs) {
+		expect(pair.why).toBeTruthy();
+		expect(pair.why).not.toMatch(/(^|[\s;(])[12](:|$)/);
+	}
 });

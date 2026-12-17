@@ -2288,6 +2288,7 @@ mark.cp-flag {
 	color: var(--err);
 }
 .cal-tag.wait {
+	border: 0;
 	background: var(--wait-bg);
 	color: var(--wait);
 }

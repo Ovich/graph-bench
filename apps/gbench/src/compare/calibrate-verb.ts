@@ -32,19 +32,15 @@ const text = (value: string | boolean | undefined): string | undefined =>
 const percent = (share: number) => `${Math.round(share * 100)} %`;
 const kappaText = (kappa: number) => kappa.toFixed(2);
 
-/** Whether the grader picked a side at least once: with ties alone, κ tells nothing. */
-const hasGraderPick = ({ confusion }: CriterionAgreement): boolean =>
-	Object.values(confusion).some(({ A, B }) => A + B > 0);
-
 /**
  * One criterion's line, the same fields every time:
  * `clear  κ 0.38 (0.12–0.61) · 60 % · 71 % without ties · 30 pairs · not trusted`.
  */
 export const agreementLine = (row: CriterionAgreement): string =>
 	[
-		hasGraderPick(row)
-			? `${row.criterion}  κ ${kappaText(row.kappa)} (${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])})`
-			: `${row.criterion}  κ n/a: the grader gave no non-tie pick`,
+		row.kappaNa
+			? `${row.criterion}  κ n/a: ${row.kappaNa}`
+			: `${row.criterion}  κ ${kappaText(row.kappa)} (${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])})`,
 		percent(row.agreement),
 		`${row.agreementNoTies === undefined ? "n/a" : percent(row.agreementNoTies)} without ties`,
 		`${row.n} pairs`,

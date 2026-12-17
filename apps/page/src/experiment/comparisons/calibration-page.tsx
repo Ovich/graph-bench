@@ -14,7 +14,6 @@ import { isTextField } from "../../lib/text-field";
 import {
 	gradersCountOf,
 	graderWordsOf,
-	hasGraderPick,
 	readCalibrationView,
 	sendLabel,
 } from "./calibration";
@@ -96,7 +95,7 @@ const Head = (props: {
 );
 
 const Tag = (props: {
-	kind?: "ok" | "bad" | "wait" | "ghost";
+	kind?: "ok" | "bad" | "wait" | "plain" | "ghost";
 	title?: string;
 	children: React.ReactNode;
 }) => (
@@ -371,7 +370,8 @@ function Standing(props: { view: CalibrationView; onLeft: () => void }) {
 								</div>
 								{pair.why && (
 									<p className="cal-why">
-										<span className="cal-who">grader</span> {pair.why}
+										<span className="cal-who">grader {pair.grader}:</span>{" "}
+										{pair.why}
 									</p>
 								)}
 							</details>
@@ -392,7 +392,7 @@ function Standing(props: { view: CalibrationView; onLeft: () => void }) {
 				onLeft={props.onLeft}
 			>
 				{due}
-				<Tag kind="wait" title="gbench calibrate">
+				<Tag kind="plain" title="gbench calibrate">
 					not calibrated
 				</Tag>
 			</Head>
@@ -419,7 +419,7 @@ function Standing(props: { view: CalibrationView; onLeft: () => void }) {
 								<Tag>{graderWordsOf(criterion.grader)}</Tag>
 							</td>
 							<td>
-								<Tag kind="wait">not calibrated</Tag>
+								<Tag kind="plain">not calibrated</Tag>
 							</td>
 						</tr>
 					))}
@@ -495,7 +495,7 @@ function AgreementTable(props: { view: CalibrationView }) {
 								{criterion && <Tag>{graderWordsOf(criterion.grader)}</Tag>}
 							</td>
 							<td className="n">{percent(row.agreement)}</td>
-							{hasGraderPick(row) ? (
+							{!row.kappaNa ? (
 								<td
 									className="n"
 									title={`95 % range ${kappaText(row.kappaCi[0])}–${kappaText(row.kappaCi[1])}`}
@@ -506,7 +506,7 @@ function AgreementTable(props: { view: CalibrationView }) {
 									</span>
 								</td>
 							) : (
-								<td className="n" title="the grader gave no non-tie pick">
+								<td className="n" title={row.kappaNa}>
 									n/a
 								</td>
 							)}
