@@ -247,7 +247,6 @@ export interface RubricWhole {
 /** A step of starting an experiment, in order; `parts` are the five the person agrees to. */
 export type SetupStep =
 	| "question"
-	| "baseline"
 	| "cases"
 	| "rubric"
 	| "budget"
@@ -261,8 +260,16 @@ export interface ExperimentSetup {
 	steps: { step: SetupStep; state: "done" | "current" | "missing" }[];
 	/** The parts still missing before the person's yes, in words. */
 	missing: string[];
-	baseline?: { name: string; why?: string };
-	cases?: { count: number; held: number; source?: string; why?: string };
+	/** The baseline, by definition the cases' current requests: drawn after the yes, never a part to agree. */
+	baseline?: { name: string };
+	cases?: {
+		count: number;
+		held: number;
+		source?: string;
+		of?: string;
+		heldOf?: string;
+		why?: string;
+	};
 	rubric?: RubricWhole & { why?: string };
 	budget?: { dollars: number; estimate?: number; why?: string };
 	involve?: { words: string; why?: string };

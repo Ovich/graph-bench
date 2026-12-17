@@ -177,18 +177,20 @@ export function shownBaseline(context: ShowContext): VerbAnswer {
 		return refused(context, "show", "no experiment: no baseline", [
 			"gbench experiment --help",
 		]);
-	// a draft's baseline is a part named, not yet the original of anything sent
+	// a draft's baseline is its cases' current requests, drawn after the yes
 	if (experiment.state === "draft") {
 		const named = experiment.mandate.baseline;
 		return answerOf(
 			context,
 			"show",
-			`baseline ${named ?? "missing"} (exp:${experiment.id}, draft)`,
+			named
+				? `baseline: the cases' current requests (${named}), drawn after the yes (exp:${experiment.id}, draft)`
+				: `baseline: the cases' current requests, once the cases are named (exp:${experiment.id}, draft)`,
 			[
 				named
 					? "gbench show '@draft'"
 					: gbenchLine(
-							...["experiment", "--baseline", "<lab|tag:<tag>|v:<variant>>"],
+							...["experiment", "--cases", "tag:<tag>", "--held", "tag:<tag>"],
 							...["--why", "<why>"],
 						),
 			],

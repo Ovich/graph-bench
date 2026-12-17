@@ -1246,7 +1246,7 @@ export interface MandateCheck {
 }
 
 /** A part of a draft the person agrees to; the rubric is the comparisons', held as a series beside the mandate. */
-export type SetupPart = "baseline" | "cases" | "rubric" | "budget" | "involve";
+export type SetupPart = "cases" | "rubric" | "budget" | "involve";
 
 /** The mandate (experiments#D2, #D10), parsed; in a draft, the parts set so far. */
 export interface Mandate {
@@ -1257,9 +1257,16 @@ export interface Mandate {
 	budget: number;
 	involve: InvolveMode;
 	peers: MandatePeer[];
-	/** What versions are compared with: a lab, `tag:<tag>` or `v:<variant>`, named explicitly. */
+	/** What versions are compared with: in a draft, the cases' own name (`of`), never set apart; running, a kept version. */
 	baseline?: string;
-	cases?: { count: number; held: number; source?: string };
+	/** The cases, named: `of` the tuning ones, `heldOf` the held-out ones, each `tag:<tag>` or a lab; counts are their labs. */
+	cases?: {
+		count: number;
+		held: number;
+		source?: string;
+		of?: string;
+		heldOf?: string;
+	};
 	/** Each part set, with its one-line why; absent on an experiment from before drafts, whose parts were all agreed. */
 	parts?: Partial<Record<SetupPart, string>>;
 	/** The self-check before any version; false only when the person waived it. */

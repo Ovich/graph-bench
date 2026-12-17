@@ -140,8 +140,7 @@ function expectRunnable(context: Project, answer: VerbAnswer): void {
 const MANDATE = JSON.stringify({
 	good: "every fact kept, shorter",
 	read: ["response.content[0].text"],
-	baseline: "w",
-	cases: 1,
+	cases: "warm",
 	self_check: false,
 	budget: 0.0015,
 	involve: "on [keep]",

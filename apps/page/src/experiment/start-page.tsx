@@ -1,5 +1,6 @@
 // Starting an experiment: the stepper the agent drives, then each part as it stands now. Read-only: the agent fills it
-// through the CLI, the person answers in the chat.
+// through the CLI, the person answers in the chat. The cases are information; the rubric and the mandate wait for the
+// person's one yes; the baseline (the cases' current requests) and the self-check come after it, as results.
 import type {
 	ExperimentDetail,
 	ExperimentSetup,
@@ -59,57 +60,72 @@ const Missing = () => <span className="missing">missing</span>;
 const Why = (props: { why?: string }) =>
 	props.why ? <div className="f">{props.why}</div> : null;
 
-/** The wizard's pages: the five parts the person agrees to, then all of them at once. */
-const PAGES = [
-	"baseline",
-	"cases",
-	"rubric",
-	"budget",
-	"involvement",
-	"summary",
-] as const;
+/** The wizard's pages: the cases (information), the rubric and the mandate (the person's yes covers both), the start. */
+const PAGES = ["cases", "rubric", "mandate", "start"] as const;
 type Page = (typeof PAGES)[number];
 
-/** The page a server step opens on: involvement rides with budget there, the yes is the summary. */
+/** The page a server step opens on: budget and involvement are the mandate, the yes is the start. */
 const pageOf = (step?: SetupStep): Page | undefined =>
-	step === "baseline" ||
-	step === "cases" ||
-	step === "rubric" ||
-	step === "budget"
+	step === "cases" || step === "rubric"
 		? step
-		: step === "your yes"
-			? "summary"
-			: undefined;
+		: step === "budget"
+			? "mandate"
+			: step === "your yes"
+				? "start"
+				: undefined;
 
 const isSet = (setup: ExperimentSetup, page: Page): boolean =>
-	page === "summary"
+	page === "start"
 		? setup.missing.length === 0
-		: page === "involvement"
-			? Boolean(setup.involve)
+		: page === "mandate"
+			? Boolean(setup.budget && setup.involve)
 			: Boolean(setup[page]);
 
-function BaselinePart(props: { setup: ExperimentSetup }) {
-	const { baseline } = props.setup;
-	return baseline ? (
+function CasesPart(props: { setup: ExperimentSetup; compact?: boolean }) {
+	const { cases } = props.setup;
+	if (!cases) return <Missing />;
+	return (
 		<>
-			<code>{baseline.name}</code>
-			<Why why={baseline.why} />
+			{/* one line: the step lays its children out a row each */}
+			<div>
+				{cases.of ? (
+					<>
+						{cases.count - cases.held} to tune on <code>{cases.of}</code>,{" "}
+						{cases.held} held out
+						{cases.heldOf && <code> {cases.heldOf}</code>}
+					</>
+				) : (
+					<>
+						{cases.count}, {cases.held} held out
+					</>
+				)}
+				{cases.source &&
+					cases.source !==
+						`${cases.of}${cases.heldOf ? `, held out ${cases.heldOf}` : ""}` &&
+					` · ${cases.source}`}
+			</div>
+			<Why why={cases.why} />
+			{!props.compact && (
+				<div className="f">
+					the baseline is these cases' current requests, drawn after the yes
+				</div>
+			)}
 		</>
-	) : (
-		<Missing />
 	);
 }
 
-function CasesPart(props: { setup: ExperimentSetup }) {
-	const { cases } = props.setup;
-	return cases ? (
-		<>
-			{cases.count}, {cases.held} held out
-			{cases.source && ` · ${cases.source}`}
-			<Why why={cases.why} />
-		</>
-	) : (
-		<Missing />
+function MandatePart(props: { setup: ExperimentSetup }) {
+	return (
+		<dl className="start-parts">
+			<dt>budget</dt>
+			<dd>
+				<BudgetPart setup={props.setup} />
+			</dd>
+			<dt>involvement</dt>
+			<dd>
+				<InvolvePart setup={props.setup} />
+			</dd>
+		</dl>
 	);
 }
 
@@ -119,7 +135,10 @@ function BudgetPart(props: { setup: ExperimentSetup }) {
 		<>
 			{dollarsOf(budget.dollars)}
 			{budget.estimate !== undefined && (
-				<span className="f"> · baseline ~{dollarsOf(budget.estimate)}</span>
+				<span className="f">
+					{" "}
+					· baseline drawn ~{dollarsOf(budget.estimate)}
+				</span>
 			)}
 			<Why why={budget.why} />
 		</>
@@ -199,7 +218,7 @@ export function StartPage(props: {
 	const { setup } = experiment;
 	const touched = pageOf(setup.touched);
 	const [page, setPage] = useState<Page>(
-		touched ?? PAGES.find((each) => !isSet(setup, each)) ?? "summary",
+		touched ?? PAGES.find((each) => !isSet(setup, each)) ?? "start",
 	);
 	// the agent acts: its part comes up; a reload reads the same part and stays
 	const seen = useRef(setup.touched);
@@ -258,7 +277,7 @@ export function StartPage(props: {
 							>
 								<small>{n + 1}</small>
 								{each}
-								{each === "summary" && waits && <Waits />}
+								{each === "start" && waits && <Waits />}
 								{each === touched && <Pulse beat={props.beat} />}
 							</button>
 						</li>
@@ -271,30 +290,26 @@ export function StartPage(props: {
 					<span className="f">
 						{" "}
 						·{" "}
-						{page === "summary"
+						{page === "start"
 							? waits
-								? "all parts set"
+								? "all parts set: the person's yes covers rubric and mandate"
 								: `missing: ${setup.missing.join(", ")}`
-							: isSet(setup, page)
-								? "set"
-								: "missing"}
+							: page === "cases"
+								? "information"
+								: isSet(setup, page)
+									? "set"
+									: "missing"}
 						{page === touched && " · changed last by the agent"}
 					</span>
 				</h3>
-				{page === "baseline" && <BaselinePart setup={setup} />}
 				{page === "cases" && <CasesPart setup={setup} />}
 				{page === "rubric" && <RubricPart setup={setup} />}
-				{page === "budget" && <BudgetPart setup={setup} />}
-				{page === "involvement" && <InvolvePart setup={setup} />}
-				{page === "summary" && (
+				{page === "mandate" && <MandatePart setup={setup} />}
+				{page === "start" && (
 					<dl className="start-parts">
-						<dt>baseline</dt>
-						<dd>
-							<BaselinePart setup={setup} />
-						</dd>
 						<dt>cases</dt>
 						<dd>
-							<CasesPart setup={setup} />
+							<CasesPart setup={setup} compact />
 						</dd>
 						<dt>rubric</dt>
 						<dd>
@@ -307,6 +322,12 @@ export function StartPage(props: {
 						<dt>involvement</dt>
 						<dd>
 							<InvolvePart setup={setup} />
+						</dd>
+						<dt>after the yes</dt>
+						<dd>
+							the baseline drawn
+							{setup.baseline && <code> {setup.baseline.name}</code>}, then the
+							self-check
 						</dd>
 					</dl>
 				)}

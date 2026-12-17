@@ -879,6 +879,7 @@ function open(folder: string, options: RecordsOptions) {
 		)
 			database.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
 	rubricsOutOfMandates(database);
+	baselinesIntoCases(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1169,6 +1170,38 @@ function captureFolder(
 }
 
 export const Records = { open, read, captureFolder, summaryAt };
+
+/**
+ * A draft's baseline is not a part: it is its cases' current requests. A draft from before named it apart: its name moved
+ * once into its cases (what they are), its own why and step dropped.
+ */
+function baselinesIntoCases(database: Database) {
+	const rows = database
+		.query<{ id: number; mandate: string }, []>(
+			"SELECT id, mandate FROM experiments WHERE state = 'draft'",
+		)
+		.all();
+	database.transaction(() => {
+		for (const row of rows) {
+			const mandate = JSON.parse(row.mandate);
+			if (!(mandate.parts && "baseline" in mandate.parts)) continue;
+			const named: string | undefined = mandate.baseline;
+			const { baseline: _why, ...parts } = mandate.parts;
+			const next = {
+				...mandate,
+				parts,
+				...(mandate.touched === "baseline" ? { touched: "cases" } : {}),
+				...(named && mandate.cases && !mandate.cases.of
+					? { cases: { ...mandate.cases, of: named } }
+					: {}),
+			};
+			database.run("UPDATE experiments SET mandate = ? WHERE id = ?", [
+				JSON.stringify(next),
+				row.id,
+			]);
+		}
+	})();
+}
 
 /**
  * The rubric is the comparisons', not the mandate's: an experiment from before holds it in its mandate (`good`, `checks`,

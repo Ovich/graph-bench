@@ -196,7 +196,7 @@ interface Held {
 /** A judge reads about 20 pairs well (the proof); up to this many rather than a last file of a few. */
 export const PAIRS_MOST = 24;
 /** About 40,000 tokens: two reads of the judge's file. */
-const LETTERS_MOST = 160_000;
+export const LETTERS_MOST = 160_000;
 
 export function shuffled<Item>(items: readonly Item[]): Item[] {
 	const left = [...items];
@@ -219,14 +219,14 @@ export function groupsOf<Pair extends { case: string }>(
 
 /**
  * The pairs judges have to read, as files: each shows each side first as often as the other, give or take one, and the odd
- * ones are shared out, so the comparison is even too. A look is one file, of as many cases as it holds, by lot.
+ * ones are shared out, so the comparison is even too. A look keeps every file of its pairs too: one judge reads them
+ * all, and no case drawn is dropped for being over the letters one file holds.
  */
 export function filesOf<
 	Pair extends Pick<PairRecord, "n" | "case" | "a" | "b">,
 >(
 	pairs: readonly Pair[],
 	lettersOf: (pair: Pair) => number,
-	isLook: boolean,
 ): (Pair & { first: Side })[][] {
 	const files = groupsOf(pairs).flatMap((group) => {
 		// a case over the limit has its own file, read in parts
@@ -246,7 +246,7 @@ export function filesOf<
 	});
 	const shown = new Map<string, Side>();
 	let odd: Side = randomInt(2) ? "a" : "b";
-	return (isLook ? files.slice(0, 1) : files).map((file) => {
+	return files.map((file) => {
 		const start = odd;
 		if (file.length % 2) odd = otherOf(odd);
 		const sides = shuffled(

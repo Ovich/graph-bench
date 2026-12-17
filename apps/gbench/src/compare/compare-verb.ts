@@ -351,7 +351,6 @@ function judgedBy(
 			pair.a.text.length +
 			pair.b.text.length +
 			JSON.stringify(setup.facts[pair.case]).length,
-		setup.kind === "look",
 	);
 	const pairs: PairRecord[] = [
 		...drawn

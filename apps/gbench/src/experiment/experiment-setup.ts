@@ -1,5 +1,6 @@
-// Starting an experiment: a draft, its parts set in any order (each replacing the last, each with its why), the person's
-// yes, the baseline drawn, the self-check, then versions. Only the current state is kept: no part has a history.
+// Starting an experiment: a draft created with its question and cases, its parts set in any order (each replacing the last,
+// each with its why), the person's yes, the baseline drawn (the cases' current requests, never a part to agree), the
+// self-check, then versions. Only the current state is kept: no part has a history.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -23,7 +24,8 @@ import {
 	SELF_CHECK_CONSISTENCY_LEAST,
 } from "./consts";
 import {
-	casesOf,
+	type CasesTyped,
+	casesTyped,
 	emptyMandate,
 	INVOLVE_FORM,
 	involveOf,
@@ -40,7 +42,6 @@ import { experimentAnswer } from "./experiment-verbs";
 import { criteriaOf, ORIGINAL, versionsOf } from "./experiment-versions";
 
 const PART_WORDS: Record<SetupPart, string> = {
-	baseline: "baseline",
 	cases: "cases",
 	rubric: "rubric",
 	budget: "budget",
@@ -49,12 +50,8 @@ const PART_WORDS: Record<SetupPart, string> = {
 
 /** The flag that sets each part, as a `next:` line shows it. */
 const PART_LINES: Record<SetupPart, string> = {
-	baseline: gbenchLine(
-		...["experiment", "--baseline", "<lab|tag:<tag>|v:<variant>>"],
-		...["--why", "<why>"],
-	),
 	cases: gbenchLine(
-		...["experiment", "--cases", "<n>", "--held", "<n>"],
+		...["experiment", "--cases", "tag:<tag>", "--held", "tag:<tag>"],
 		...["--why", "<why>"],
 	),
 	rubric: gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
@@ -69,8 +66,6 @@ const AGREED_LINE = gbenchLine("experiment", "--agreed", "<their words>");
 const isSet = (experiment: ExperimentRecord, part: SetupPart): boolean => {
 	const { mandate } = experiment;
 	switch (part) {
-		case "baseline":
-			return mandate.baseline !== undefined;
 		case "cases":
 			return mandate.cases !== undefined;
 		case "rubric":
@@ -86,23 +81,32 @@ const isSet = (experiment: ExperimentRecord, part: SetupPart): boolean => {
 export const missingOf = (experiment: ExperimentRecord): SetupPart[] =>
 	SETUP_PARTS.filter((part) => !isSet(experiment, part));
 
-/** Why a baseline cannot be named: none of the project's labs, tags or variants. */
-function baselineRefusal(
+/** The cases typed, counted against the labs: a tag must hold labs already recorded, a lab must be one. */
+function casesRead(
 	context: ExperimentContext,
-	typed: string,
-): string | undefined {
-	const { labs, variants } = context.records;
-	if (/^(original|baseline)$/.test(typed))
-		return "baseline: name it, a lab, tag:<tag> or v:<variant>; original names nothing in a draft";
-	const tag = /^tag:(.+)$/.exec(typed)?.[1];
-	const found = tag
-		? labs.tagged(tag).length > 0
-		: typed.startsWith("v:")
-			? variants.get(typed.slice(2)) !== undefined
-			: labs.get(typed) !== undefined;
-	return found
-		? undefined
-		: `baseline: no ${tag ? "lab tagged" : typed.startsWith("v:") ? "variant" : "lab"} ${tag ?? typed.replace(/^v:/, "")}: not yet recorded; send or import its labs first (outside the experiment), then --baseline`;
+	typed: CasesTyped,
+): NonNullable<Mandate["cases"]> | { refused: string; next?: string } {
+	const { labs } = context.records;
+	const count = (name: string) => {
+		const tag = /^tag:(.+)$/.exec(name)?.[1];
+		return tag ? labs.tagged(tag).length : labs.get(name) ? 1 : 0;
+	};
+	for (const name of [typed.of, typed.heldOf].filter(Boolean) as string[])
+		if (!count(name))
+			return {
+				refused: `cases: no ${name.startsWith("tag:") ? `lab tagged ${name.slice(4)}` : `lab ${name}`}: not yet recorded; send or import its labs first (outside the experiment), then --cases`,
+				next: "gbench lab --help",
+			};
+	const held = typed.heldOf ? count(typed.heldOf) : 0;
+	return {
+		count: count(typed.of) + held,
+		held,
+		of: typed.of,
+		...(typed.heldOf ? { heldOf: typed.heldOf } : {}),
+		source:
+			typed.source ??
+			`${typed.of}${typed.heldOf ? `, held out ${typed.heldOf}` : ""}`,
+	};
 }
 
 /** The baseline's labs, each its unchanged call. */
@@ -128,7 +132,7 @@ function estimateOf(
 		.flatMap((each) => (each.kind === "try" ? (each.cost ?? []) : []));
 	if (!costs.length) return undefined;
 	const mean = costs.reduce((sum, cost) => sum + cost, 0) / costs.length;
-	return mean * BASELINE_TRIES * mandate.cases.count;
+	return mean * BASELINE_TRIES * (mandate.cases.count - mandate.cases.held);
 }
 
 /** The line that draws the baseline under the experiment. */
@@ -138,12 +142,7 @@ export function drawLine(baseline: string): string {
 		? gbenchLine(
 				...["resend", "--tag", tag, "--n", `${BASELINE_TRIES}`, "--missing"],
 			)
-		: gbenchLine(
-				"resend",
-				baseline.startsWith("v:") ? baseline : `v:${baseline}`,
-				"--n",
-				`${BASELINE_TRIES}`,
-			);
+		: gbenchLine("resend", baseline, "--n", `${BASELINE_TRIES}`);
 }
 
 /** Whether a finished self-check holds: no side favoured, the same pick both ways round most of the time. */
@@ -211,7 +210,6 @@ export function stepsOf(
 	const checked = !isDraft && !selfCheckDue(context, experiment);
 	const done: Record<SetupStep, boolean> = {
 		question: true,
-		baseline: !missing.has("baseline"),
 		cases: !missing.has("cases"),
 		rubric: !missing.has("rubric"),
 		budget: !missing.has("budget") && !missing.has("involve"),
@@ -242,11 +240,7 @@ export function setupNext(
 	if (experiment.state === "draft")
 		return missing ? PART_LINES[missing] : AGREED_LINE;
 	const { baseline } = experiment.mandate;
-	// a file's baseline that names no lab: named again before anything is drawn
-	if (!isDrawn(context, experiment) && baseline)
-		return baselineRefusal(context, baseline)
-			? PART_LINES.baseline
-			: drawLine(baseline);
+	if (!isDrawn(context, experiment) && baseline) return drawLine(baseline);
 	const check = selfCheckOf(context, experiment);
 	if (check && !check.passed)
 		return gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>");
@@ -316,9 +310,7 @@ export function setupOf(
 	return {
 		steps: stepsOf(context, experiment),
 		missing: missingOf(experiment).map((part) => PART_WORDS[part]),
-		...(mandate.baseline
-			? { baseline: { name: mandate.baseline, ...why("baseline") } }
-			: {}),
+		...(mandate.baseline ? { baseline: { name: mandate.baseline } } : {}),
 		...(mandate.cases ? { cases: { ...mandate.cases, ...why("cases") } } : {}),
 		...(rubric ? { rubric: { ...wholeOf(rubric), ...why("rubric") } } : {}),
 		...(mandate.budget > 0
@@ -345,6 +337,17 @@ export function setupOf(
 	};
 }
 
+/** The cases in words: named, the tuning and held-out counts with their names; of before, as they were given. */
+function casesWords(cases: NonNullable<Mandate["cases"]>): string {
+	const said = cases.of
+		? `${cases.count - cases.held} to tune on (${cases.of}), ${cases.held} held out${cases.heldOf ? ` (${cases.heldOf})` : ""}`
+		: `${cases.count}, ${cases.held} held out`;
+	const named = `${cases.of}${cases.heldOf ? `, held out ${cases.heldOf}` : ""}`;
+	return cases.source && cases.source !== named
+		? `${said}, ${cases.source}`
+		: said;
+}
+
 /** `gbench show '@draft' --md`: plain markdown, the page's words, to paste into the chat unchanged. */
 export function setupMarkdown(
 	context: ExperimentContext,
@@ -358,14 +361,9 @@ export function setupMarkdown(
 	return [
 		`# ${experimentAddress(experiment.id)}, ${experiment.state === "draft" ? "draft" : "starting"}: ${experiment.question}`,
 		"",
-		"## baseline",
-		setup.baseline
-			? `${setup.baseline.name}${said(setup.baseline.why)}`
-			: "missing",
-		"",
 		"## cases",
 		setup.cases
-			? `${setup.cases.count}, ${setup.cases.held} held out${setup.cases.source ? `, from ${setup.cases.source}` : ""}${said(setup.cases.why)}`
+			? `${casesWords(setup.cases)}${said(setup.cases.why)}\n\nThe baseline is these cases' current requests, drawn after the yes.`
 			: "missing",
 		"",
 		"## rubric",
@@ -442,13 +440,8 @@ function partWords(
 	const { mandate } = experiment;
 	const rubric = experiment.rubrics.at(-1);
 	switch (part) {
-		case "baseline":
-			return mandate.baseline;
 		case "cases":
-			return (
-				mandate.cases &&
-				`${mandate.cases.count}, ${mandate.cases.held} held out${mandate.cases.source ? `, ${mandate.cases.source}` : ""}`
-			);
+			return mandate.cases && casesWords(mandate.cases);
 		case "rubric":
 			if (!rubric) return undefined;
 			if (!rubric.checks)
@@ -493,23 +486,22 @@ export function flagsGiven(
 	if ("refused" in file) return file;
 	const given: SetupGiven = file;
 	const typed: SetupPart[] = [];
-	if (flags.baseline !== undefined) {
-		const wrong = baselineRefusal(context, flags.baseline.trim());
-		if (wrong)
-			return {
-				refused: wrong,
-				...(/^(original|baseline)$/.test(flags.baseline.trim())
-					? {}
-					: { next: "gbench lab --help" }),
-			};
-		given.baseline = flags.baseline.trim();
-		typed.push("baseline");
-	}
+	if (flags.baseline !== undefined)
+		return {
+			refused:
+				"baseline: not a part of a draft: it is the cases' current requests, drawn after the yes; name the cases with --cases tag:<tag>",
+			next: PART_LINES.cases,
+		};
 	if (flags.cases !== undefined) {
-		const cases = casesOf(flags.cases, flags.held ?? 0, flags.source);
+		const cases = casesTyped(flags.cases, flags.held, flags.source);
+		if ("refused" in cases) return cases;
+		given.casesTyped = cases;
+		typed.push("cases");
+	}
+	if (given.casesTyped) {
+		const cases = casesRead(context, given.casesTyped);
 		if ("refused" in cases) return cases;
 		given.cases = cases;
-		typed.push("cases");
 	}
 	if (flags.rubric !== undefined) {
 		const rubric = rubricOf(text ?? "", readFile);
@@ -580,8 +572,13 @@ export function partsSet(
 	const before = experiment;
 	const next: Mandate = {
 		...mandate,
-		...(given.baseline !== undefined ? { baseline: given.baseline } : {}),
-		...(given.cases ? { cases: given.cases } : {}),
+		// the baseline is the cases' current requests: their tag, never named apart
+		...(given.cases
+			? {
+					cases: given.cases,
+					...(given.cases.of ? { baseline: given.cases.of } : {}),
+				}
+			: {}),
 		...(given.budget !== undefined ? { budget: given.budget } : {}),
 		...(given.involve ? { involve: given.involve } : {}),
 		...(given.read ? { read: given.read } : {}),
@@ -630,7 +627,7 @@ export function partsSet(
 	};
 }
 
-/** `gbench experiment "<question>"`: a draft at once, the question its only part needed; one draft at a time. */
+/** `gbench experiment "<question>" --cases tag:<tag>`: a draft created with its question and cases; one draft at a time. */
 export function draftCreated(
 	context: ExperimentContext,
 	question: string,
@@ -643,6 +640,16 @@ export function draftCreated(
 			context,
 			`${experimentAddress(held.id)} is the draft, one at a time: fill it, or end it first`,
 			"gbench show '@draft'",
+		);
+	// the draft is created with its cases: before them there is nothing to agree on
+	if (!given.cases)
+		return refusedWith(
+			context,
+			"a draft is created with its cases: their labs recorded first (outside the experiment), then named by tag",
+			gbenchLine(
+				...["experiment", question, "--cases", "tag:<tag>"],
+				...["--held", "tag:<tag>", "--why", "<why>"],
+			),
 		);
 	const unsaid = unsaidOf(given, why);
 	if (unsaid) return refusedWith(context, unsaid);
@@ -695,9 +702,11 @@ export function startLines(experiment: ExperimentRecord): string[] {
 	if (experiment.mandate.parts === undefined) return [];
 	const { baseline } = experiment.mandate;
 	return experiment.mandate.selfCheck === false
-		? [`baseline ${baseline}: draw it first, then versions (self-check waived)`]
+		? [
+				`the baseline, the cases' current requests (${baseline}): draw it first, then versions (self-check waived)`,
+			]
 		: [
-				`before any version: the baseline ${baseline} drawn, then the self-check, the baseline against itself by fresh judges`,
+				`before any version: the baseline drawn, the cases' current requests (${baseline}), ${BASELINE_TRIES} samples a case; then the self-check, the baseline against itself by fresh judges`,
 			];
 }
 

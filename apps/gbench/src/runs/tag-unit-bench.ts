@@ -220,8 +220,17 @@ export function tagBench(
 			humanVerb(context, request("human", args, answer ? { answer } : {})),
 		decide: (args, flags = {}) =>
 			decideVerb(context, request("decide", args, flags)),
-		experiment: (budget, involve = "at-end", good = "holds", more = {}) =>
-			experimentVerb(
+		experiment: (budget, involve = "at-end", good = "holds", more = {}) => {
+			// the cases are named by a lab recorded first: one of its own, outside what the tests send
+			if (!context.records.labs.get("w")) {
+				mkdirSync(join(folder, "w"), { recursive: true });
+				context.records.labs.create({
+					name: "w",
+					source: { from: "new" },
+					folder: join(folder, "w"),
+				});
+			}
+			return experimentVerb(
 				context,
 				request(
 					"experiment",
@@ -230,8 +239,7 @@ export function tagBench(
 					JSON.stringify({
 						good,
 						read: ["response.text"],
-						baseline: "w",
-						cases: 1,
+						cases: "w",
 						self_check: false,
 						budget,
 						involve,
@@ -239,7 +247,8 @@ export function tagBench(
 						...more,
 					}),
 				),
-			),
+			);
+		},
 		experimentVerb: (flags, inputText) =>
 			experimentVerb(context, request("experiment", [], flags, inputText)),
 		restarted: () => {

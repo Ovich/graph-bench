@@ -1,4 +1,4 @@
-// A draft as compare/ shows it: `show baseline` names the part or its lack; one case count for the CLI and the page.
+// A draft as compare/ shows it: `show baseline` says it is the cases' current requests; one case count for the CLI and the page.
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,24 +40,20 @@ function project() {
 }
 
 async function filled(bench: ReturnType<typeof project>) {
-	await bench.verb([QUESTION]);
-	await bench.verb([], { baseline: "w", why: "recorded" });
-	await bench.verb([], { cases: "6", held: "2", why: "six" });
+	await bench.verb([QUESTION], { cases: "w", why: "one case" });
 	await bench.verb([], { rubric: RUBRIC, why: "facts" }, RUBRIC);
 	await bench.verb([], { budget: "0.5", why: "pilot" });
 	return bench.verb([], { involve: "at-end", why: "end" });
 }
 
-test("show baseline on a draft: the part named, or missing, never the original", async () => {
+test("show baseline on a draft: the cases' current requests, drawn after the yes, never the original", async () => {
 	const bench = project();
-	await bench.verb([QUESTION]);
-	const missing = shownBaseline(bench.context as never);
-	expect(missing.text).toBe("baseline missing (exp:1, draft)");
-	expect(missing.next[0]).toContain("gbench experiment --baseline");
-	await bench.verb([], { baseline: "w", why: "recorded" });
-	expect(shownBaseline(bench.context as never).text).toBe(
-		"baseline w (exp:1, draft)",
+	await bench.verb([QUESTION], { cases: "w", why: "one case" });
+	const shown = shownBaseline(bench.context as never);
+	expect(shown.text).toBe(
+		"baseline: the cases' current requests (w), drawn after the yes (exp:1, draft)",
 	);
+	expect(shown.next).toEqual(["gbench show '@draft'"]);
 });
 
 test("one case count, CLI and page: versions tried on so many of all the cases", async () => {
