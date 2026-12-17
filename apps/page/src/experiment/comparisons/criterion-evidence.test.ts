@@ -6,6 +6,7 @@ import {
 	targetsFirst,
 	trustOf,
 } from "./criterion-evidence";
+import { trustFiguresWords } from "../rubric-table";
 import { whyNamed } from "./pair";
 
 const of = (
@@ -68,4 +69,18 @@ test("a judge's 1: is the side it was shown first, 2: the other (v1-F21, F24)", 
 		"original: drops offer title; v2: offer title",
 	);
 	expect(whyNamed("tight", names, "b")).toBe("tight");
+});
+
+test("a trust's tooltip gives the served κ, its range, the pairs and the bar (v1-F28)", () => {
+	expect(
+		trustFiguresWords({ n: 30, kappa: 0.41, kappaCi: [0.18, 0.63] }),
+	).toBe("κ 0.41 (0.18–0.63) on 30 pairs, bar 0.6");
+	expect(
+		trustFiguresWords({
+			n: 12,
+			kappa: 0,
+			kappaCi: [0, 0],
+			kappaNa: "the grader gave one label every time",
+		}),
+	).toBe("κ n/a: the grader gave one label every time; on 12 pairs");
 });

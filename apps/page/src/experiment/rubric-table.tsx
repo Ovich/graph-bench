@@ -1,7 +1,13 @@
 // A rubric as the standard analytic grid, the same in the start page and under a comparison: each LLM-graded criterion
 // a row, its levels 1 to 5 the columns; the programmatic graders a table of their own, deterministic; the instructions
 // folded. The words a newcomer needs sit on hover.
-import type { Criterion, RubricWhole, Trust } from "@graph-bench/contracts";
+import {
+	CALIBRATION_TRUSTED_FROM,
+	type Criterion,
+	type RubricWhole,
+	type Trust,
+	type TrustFigures,
+} from "@graph-bench/contracts";
 import "./start-page.css";
 
 export const RUBRIC_HELP = {
@@ -28,10 +34,26 @@ export const TRUST_HELP: Record<Trust, string> = {
 	"not calibrated": "Its grader was not checked against your own labels.",
 };
 
-export const TrustChip = ({ trust }: { trust: Trust }) => (
+/** The served figures a trust rests on, as 1323: `κ 0.41 (0.18–0.63) on 30 pairs, bar 0.6`; no figure worked out here. */
+export const trustFiguresWords = (figures: TrustFigures): string =>
+	figures.kappaNa
+		? `κ n/a: ${figures.kappaNa}; on ${figures.n} pairs`
+		: `κ ${figures.kappa.toFixed(2)} (${figures.kappaCi[0].toFixed(2)}–${figures.kappaCi[1].toFixed(2)}) on ${figures.n} pairs, bar ${CALIBRATION_TRUSTED_FROM}`;
+
+export const TrustChip = ({
+	trust,
+	figures,
+}: {
+	trust: Trust;
+	figures?: TrustFigures;
+}) => (
 	<span
 		className={`ev-trust ${trust.replace(" ", "-")}`}
-		title={TRUST_HELP[trust]}
+		title={
+			figures
+				? `${trustFiguresWords(figures)}. ${TRUST_HELP[trust]}`
+				: TRUST_HELP[trust]
+		}
 		data-testid="trust"
 	>
 		{trust}
@@ -84,9 +106,11 @@ const thresholdWords = (threshold: Criterion["threshold"]) =>
 function CriterionRow({
 	criterion,
 	trust,
+	figures,
 }: {
 	criterion: Criterion;
 	trust?: Trust;
+	figures?: TrustFigures;
 }) {
 	const { name, asks, guardrail, grader, scale, threshold } = criterion;
 	const bar = thresholdWords(threshold);
@@ -120,7 +144,7 @@ function CriterionRow({
 			)}
 			{trust !== undefined && (
 				<td className="rt-trust">
-					<TrustChip trust={trust} />
+					<TrustChip trust={trust} figures={figures} />
 				</td>
 			)}
 		</tr>
@@ -183,6 +207,8 @@ export function RubricTable(props: {
 	judge?: { name: string; text?: string };
 	/** Each criterion's trust, where a comparison under it said: a column of its own. */
 	trust?: Record<string, Trust>;
+	/** By criterion, the figures its trust rests on, for the rubric in force. */
+	figures?: Record<string, TrustFigures>;
 }) {
 	const { criteria, checks, judge, trust } = props;
 	const isTrustShown = trust !== undefined && Object.keys(trust).length > 0;
@@ -220,6 +246,7 @@ export function RubricTable(props: {
 											? (trust[criterion.name] ?? "not calibrated")
 											: undefined
 									}
+									figures={props.figures?.[criterion.name]}
 								/>
 							))}
 						</tbody>

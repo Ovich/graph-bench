@@ -538,14 +538,24 @@ export function trustOf(
 	rubric: Rubric,
 	criterion: string,
 ): Trust {
+	return (
+		agreementOf(context, experiment, rubric, criterion)?.trust ??
+		"not calibrated"
+	);
+}
+
+/** A criterion's agreement with the person under the rubric in force; undefined when its labels were under other words. */
+function agreementOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	rubric: Rubric,
+	criterion: string,
+): CriterionAgreement | undefined {
 	const { byCriterion } = standingOf(context, experiment);
 	const set = byCriterion.get(criterion);
 	const now = basisOf(rubric, undefined).criteria[criterion];
-	if (!set || set.basis.criteria[criterion] !== now) return "not calibrated";
-	return (
-		agreement(context, { ...set, criteria: [criterion] })[0]?.trust ??
-		"not calibrated"
-	);
+	if (!set || set.basis.criteria[criterion] !== now) return undefined;
+	return agreement(context, { ...set, criteria: [criterion] })[0];
 }
 
 /**
@@ -612,10 +622,14 @@ export function calibrationSummaryOf(
 		context.records.experiments.current()?.id === experiment.id
 			? needsRecalibration(context, rubric)
 			: undefined;
+	const agreed = rubric.criteria.flatMap(({ name }) => {
+		const found = agreementOf(context, experiment, rubric, name);
+		return found ? [[name, found] as const] : [];
+	});
 	const trust = Object.fromEntries(
 		rubric.criteria.map(({ name }) => [
 			name,
-			trustOf(context, experiment, rubric, name),
+			agreed.find(([each]) => each === name)?.[1].trust ?? "not calibrated",
 		]),
 	);
 	return {
@@ -631,6 +645,16 @@ export function calibrationSummaryOf(
 			? { labelled: { count: labelledCount(open), of: open.pairs.length } }
 			: {}),
 		trust,
+		...(agreed.length
+			? {
+					agreement: Object.fromEntries(
+						agreed.map(([name, { n, kappa, kappaCi, kappaNa }]) => [
+							name,
+							{ n, kappa, kappaCi, ...(kappaNa ? { kappaNa } : {}) },
+						]),
+					),
+				}
+			: {}),
 	};
 }
 

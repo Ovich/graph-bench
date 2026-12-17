@@ -5,6 +5,7 @@ import type {
 	Comparison,
 	CriterionEvidence,
 	Trust,
+	TrustFigures,
 } from "@graph-bench/contracts";
 import { GraderTag, TrustChip } from "../rubric-table";
 
@@ -160,6 +161,8 @@ const GRADER = {
 export function EvidenceRows(props: {
 	evidence: readonly CriterionEvidence[];
 	targets?: readonly string[];
+	/** By criterion, what its trust rests on: given when the comparison is under the rubric in force. */
+	figures?: Record<string, TrustFigures>;
 }) {
 	return (
 		<table className="cp-table ev-rows" data-testid="by-criterion">
@@ -220,7 +223,10 @@ export function EvidenceRows(props: {
 									guardrail {each.guardrail}
 								</span>
 							)}{" "}
-							<TrustChip trust={each.trust} />
+							<TrustChip
+								trust={each.trust}
+								figures={props.figures?.[each.criterion]}
+							/>
 						</td>
 					</tr>
 				))}

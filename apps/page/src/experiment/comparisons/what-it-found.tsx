@@ -97,6 +97,11 @@ export function ByCriterion(
 			<EvidenceRows
 				evidence={numbers.evidence ?? []}
 				targets={targetsOf(held, comparison)}
+				figures={
+					comparison.rubric === held.rubrics.at(-1)?.n
+						? held.calibration?.agreement
+						: undefined
+				}
 			/>
 			{checks.length > 0 && (
 				<table className="cp-table" data-testid="version-checks">

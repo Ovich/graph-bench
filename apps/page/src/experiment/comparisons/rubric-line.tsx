@@ -5,6 +5,7 @@ import type {
 	ExperimentComparisons,
 	Rubric,
 	Trust,
+	TrustFigures,
 } from "@graph-bench/contracts";
 import { createContext, useContext } from "react";
 import { Waits } from "../../lib/pulse";
@@ -83,6 +84,7 @@ export const useOpenRubric = () => useContext(Opens);
 export function RubricLine(props: {
 	held: Pick<ExperimentComparisons, "rubrics"> & {
 		comparisons?: ExperimentComparisons["comparisons"];
+		calibration?: ExperimentComparisons["calibration"];
 	};
 	rubric: Shown;
 	isOpen: boolean;
@@ -121,6 +123,13 @@ export function RubricLine(props: {
 					rubric={rubric}
 					before={before}
 					trust={trustUnder(props.held.comparisons, rubric.n)}
+					// the calibration's figures are of the rubric in force only
+					figures={
+						rubric.n !== undefined &&
+						rubric.n === props.held.rubrics.at(-1)?.n
+							? props.held.calibration?.agreement
+							: undefined
+					}
 				/>
 			)}
 		</section>
@@ -175,10 +184,12 @@ function Opened({
 	rubric,
 	before,
 	trust,
+	figures,
 }: {
 	rubric: Shown;
 	before?: Shown;
 	trust?: Record<string, Trust>;
+	figures?: Record<string, TrustFigures>;
 }) {
 	const judgeText = useContext(JudgeTexts)(rubric.n);
 	const rows: RubricRow[] = before
@@ -217,6 +228,7 @@ function Opened({
 				criteria={rubric.criteria}
 				checks={rubric.checks ?? []}
 				trust={trust}
+				figures={figures}
 				{...(rubric.judge
 					? {
 							judge: {

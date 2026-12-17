@@ -723,7 +723,15 @@ export interface CalibrationSummary {
 	/** While labelling. */
 	labelled?: Count;
 	trust: Record<string, Trust>;
+	/** By calibrated criterion, the figures its trust rests on: what the trust's tooltip says (v1-F28). */
+	agreement?: Record<string, TrustFigures>;
 }
+
+/** What a criterion's trust rests on: κ, its range, the pairs it was read on, or why κ tells nothing. */
+export type TrustFigures = Pick<
+	CriterionAgreement,
+	"n" | "kappa" | "kappaCi" | "kappaNa"
+>;
 
 export type PairResult = "won" | "lost" | "tied" | "no pick";
 
