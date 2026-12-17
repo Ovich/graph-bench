@@ -56,7 +56,7 @@ import {
 	groupsOf,
 	PAIRS_MOST,
 } from "./compare-pairs";
-import { filesAnswered, numbersIn } from "./compare-reads";
+import { evidenceReadingOf, filesAnswered, numbersIn } from "./compare-reads";
 import { comparisonAnswer, readingLineOf } from "./compare-words";
 import {
 	judgeFileOf,
@@ -1252,8 +1252,8 @@ function readPicks(
 		writeMissing(context, asked, comparisons.pairsOf(id));
 		return judgesAnswer(context, asked, files, EXIT.stillRunning);
 	}
-	const targets = Experiment.targetsOf(context, record.experiment, record.a);
-	const numbers = numbersIn(record, pairs, targets);
+	const { targets, trust } = evidenceReadingOf(context, record);
+	const numbers = numbersIn(record, pairs, targets, trust);
 	comparisons.pick(id, setup.own ? pairs : [...picked.values()], {
 		isEnded: true,
 		...(numbers

@@ -1,7 +1,11 @@
 // The numbers of a comparison, criterion by criterion (criterion-verdicts#D1, D3): on cases worked out by hand, then on the
 // judges' answers of the proof, whose grade results another program worked out before this one was written.
 import { expect, test } from "bun:test";
-import { type Side, sharePercent } from "@graph-bench/contracts";
+import {
+	type CriterionEvidence,
+	type Side,
+	sharePercent,
+} from "@graph-bench/contracts";
 import {
 	criterionEvidence,
 	evidenceLine,
@@ -134,7 +138,7 @@ test("a share is a whole percent, and never stands on a limit it does not reach"
 	expect(sharePercent(0.6 - 1e-12)).toBe("60");
 });
 
-const clarity = (numbers: { evidence: { criterion: string }[] }) =>
+const clarity = (numbers: { evidence: CriterionEvidence[] }) =>
 	numbers.evidence.find((each) => each.criterion === "clarity");
 
 test("a case counts once on a criterion, a tie as half; wins, ties and losses are cases", () => {
@@ -247,7 +251,7 @@ test("a guardrail is breached when its cases go down clearly more often than up;
 	);
 });
 
-test("the targets lead the line, whatever they say; never a winner word", () => {
+test("the targets lead the line, whatever they say; no overall pick is said", () => {
 	const numbers = numbersOf(
 		[...Array(8)].map((_, at) =>
 			pair(`c${at}`, undefined, {

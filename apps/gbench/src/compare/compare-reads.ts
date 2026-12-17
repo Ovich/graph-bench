@@ -7,6 +7,7 @@ import type {
 	ComparisonDetail,
 	ComparisonNumbers,
 	Side,
+	Trust,
 	VersionKey,
 } from "@graph-bench/contracts";
 import {
@@ -21,7 +22,7 @@ import {
 	type PairRecord,
 	sidePicked,
 } from "../records";
-import { calibrationOf, translationsOf } from "./calibration";
+import { calibrationOf, translationsOf, trustOf } from "./calibration";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf, casesUnread, commonCases } from "./compare-pairs";
 import { sentOf } from "./compare-sent";
@@ -83,6 +84,8 @@ export const numbersIn = (
 	pairs: readonly PairRecord[],
 	/** The criteria version `a` targets: they lead the evidence line. */
 	targets: readonly string[] = [],
+	/** By criterion, from the person's calibration; absent, `not calibrated`. */
+	trust: Readonly<Record<string, Trust>> = {},
 ): ComparisonNumbers | undefined =>
 	numbersOf(
 		pairs.map((pair) => ({
@@ -123,8 +126,32 @@ export const numbersIn = (
 			isShort: setup.isShort,
 			isCut: setup.leftOut?.tooMany,
 			targets,
+			trust,
 		},
 	);
+
+/** What the version targets, and each criterion's trust under the comparison's rubric: what its evidence is read with. */
+export function evidenceReadingOf(
+	context: ExperimentContext,
+	record: ComparisonRecord,
+): { targets: string[]; trust: Record<string, Trust> } {
+	const experiment = context.records.experiments.get(record.experiment);
+	const rubric =
+		experiment &&
+		Experiment.rubrics(experiment).find(({ n }) => n === record.setup.rubric);
+	return {
+		targets: Experiment.targetsOf(context, record.experiment, record.a),
+		trust:
+			experiment && rubric
+				? Object.fromEntries(
+						record.setup.criteria.map(({ name }) => [
+							name,
+							trustOf(context, experiment, rubric, name),
+						]),
+					)
+				: {},
+	};
+}
 
 /** What the two's comparisons before this one read: a fresh one's answers are none of these. */
 const readBefore = (
@@ -206,11 +233,10 @@ function readComparison(
 	const isDone = (file: number) =>
 		pairs.every((pair) => pair.file !== file || isPicked(pair));
 	const numbers = record.ended
-		? numbersIn(
-				record,
-				pairs,
-				Experiment.targetsOf(context, record.experiment, record.a),
-			)
+		? (() => {
+				const { targets, trust } = evidenceReadingOf(context, record);
+				return numbersIn(record, pairs, targets, trust);
+			})()
 		: undefined;
 	const calibration = calibrationOf(record, pairs);
 	const corrected = correctedOf(context, record);

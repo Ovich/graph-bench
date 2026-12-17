@@ -1,4 +1,4 @@
-// Grading v2, phase 1: the bench's own scripts, and guardrails that hold a comparison's winner, paired by case.
+// Grading v2, phase 1: the bench's own scripts, and guardrails that hold the version compared, paired by case.
 import { expect, test } from "bun:test";
 import type { Side } from "@graph-bench/contracts";
 import { rubricOf } from "../experiment/experiment-mandate";

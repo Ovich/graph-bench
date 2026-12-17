@@ -152,7 +152,8 @@ function ComparisonCells(props: {
 			<span className="c-share" />
 			<span className="c-pairs">
 				{numbers &&
-					`${numbers.pairs.won + numbers.pairs.lost + numbers.pairs.tied} pairs`}
+					// deprecated counts, no longer served: w2's T2 replaces this cell with the evidence
+					`${numbers.cases} cases`}
 			</span>
 			<span
 				className="c-judges"

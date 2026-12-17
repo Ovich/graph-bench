@@ -21,15 +21,27 @@ const criteria = [
 test("a pick per criterion, as shown: A is the reply shown first; every criterion of the judge's or none", () => {
 	const line = JSON.stringify({
 		pair: "p-1",
-		criteria: { clear: { why: "A names the date", pick: "A" }, fits: { why: "same", pick: "tie" } },
+		criteria: {
+			clear: { why: "A names the date", pick: "A" },
+			fits: { why: "same", pick: "tie" },
+		},
 	});
 	const [picked] = pairsPicked(line, [held], criteria);
 	// shown first is b
-	expect(picked?.criteria).toEqual({ clear: { pick: "b", why: "A names the date" }, fits: { pick: "tie", why: "same" } });
+	expect(picked?.criteria).toEqual({
+		clear: { pick: "b", why: "A names the date" },
+		fits: { pick: "tie", why: "same" },
+	});
 	expect(picked).not.toHaveProperty("better");
-	const lacking = JSON.stringify({ pair: "p-1", criteria: { clear: { why: "", pick: "A" } } });
+	const lacking = JSON.stringify({
+		pair: "p-1",
+		criteria: { clear: { why: "", pick: "A" } },
+	});
 	expect(pairsPicked(lacking, [held], criteria)).toEqual([]);
-	const wrong = JSON.stringify({ pair: "p-1", criteria: { clear: { pick: "1" }, fits: { pick: "B" } } });
+	const wrong = JSON.stringify({
+		pair: "p-1",
+		criteria: { clear: { pick: "1" }, fits: { pick: "B" } },
+	});
 	expect(pairsPicked(wrong, [held], criteria)).toEqual([]);
 });
 
@@ -42,7 +54,13 @@ test("a file of before: its grades become a pick by comparison, criterion by cri
 		better: "2",
 	});
 	const [picked] = pairsPicked(line, [held], criteria);
-	expect(picked?.criteria).toEqual({ clear: { pick: "b" }, fits: { pick: "tie" } });
-	expect(picked?.grades).toEqual({ b: { clear: 8, fits: 5 }, a: { clear: 6, fits: 5 } });
+	expect(picked?.criteria).toEqual({
+		clear: { pick: "b" },
+		fits: { pick: "tie" },
+	});
+	expect(picked?.grades).toEqual({
+		b: { clear: 8, fits: 5 },
+		a: { clear: 6, fits: 5 },
+	});
 	expect(picked).not.toHaveProperty("better");
 });

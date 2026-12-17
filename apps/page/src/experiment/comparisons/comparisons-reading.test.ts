@@ -46,6 +46,7 @@ const comparison = (n: number, more: Partial<Comparison> = {}): Comparison => ({
 	messagesLeftOut: 0,
 	numbers: {
 		evidence: [],
+		evidenceLine: "",
 		verdict: "not certain",
 		found: "not certain",
 		share: { value: 0.55, low: 0.4, high: 0.7 },

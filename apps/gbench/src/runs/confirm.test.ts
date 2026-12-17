@@ -20,7 +20,9 @@ async function keptBench() {
 	await targetedAll(all.bench, ["v1"]);
 	judged(await all.bench.compare(["v1"]), holds("shorter"));
 	await all.bench.compare(["v1"]);
-	const kept = await all.bench.decide(["v1", "keep", "reads better"], { agreed: "yes" });
+	const kept = await all.bench.decide(["v1", "keep", "reads better"], {
+		agreed: "yes",
+	});
 	expect(kept.exit).toBe(EXIT.done);
 	return all.bench;
 }
@@ -28,15 +30,22 @@ async function keptBench() {
 /** New answers of both versions on every case, none read yet. */
 async function drawnAgain(bench: TagBench, cases = 6) {
 	for (const ending of ["", "-2"])
-		for (let at = 0; at < cases; at++) await bench.resend({ n: "3" }, [`v:c${at}x${ending}`]);
+		for (let at = 0; at < cases; at++)
+			await bench.resend({ n: "3" }, [`v:c${at}x${ending}`]);
 }
 
 const confirmationOf = (bench: TagBench) => {
-	const experiment = bench.context.records.experiments.get(1) as ExperimentRecord;
-	const [v1] = [...Experiment.versions(bench.context as never, experiment).values()].filter(
-		(each) => each.label.startsWith("v1"),
+	const experiment = bench.context.records.experiments.get(
+		1,
+	) as ExperimentRecord;
+	const [v1] = [
+		...Experiment.versions(bench.context as never, experiment).values(),
+	].filter((each) => each.label.startsWith("v1"));
+	return Experiment.confirmation(
+		bench.context as never,
+		experiment,
+		v1?.key ?? "",
 	);
-	return Experiment.confirmation(bench.context as never, experiment, v1?.key ?? "");
 };
 
 test("refused: no version, a version kept nowhere, samples out of 1 to 20; each with the line that helps", async () => {
@@ -57,7 +66,9 @@ test("lacking samples: it says what to draw and the confirm line after, every li
 	const bench = await keptBench();
 	const asked = await bench.confirm(["v1"], { samples: "3" });
 	expect(asked.exit).toBe(EXIT.done);
-	expect(asked.text).toMatch(/3 new samples a case on all \d+ cases, the tuning set and the test set/);
+	expect(asked.text).toMatch(
+		/3 new samples a case on all \d+ cases, the tuning set and the test set/,
+	);
 	expect(asked.next.at(-1)).toBe("gbench confirm v1 --samples 3");
 	for (const line of asked.next.slice(0, -1))
 		expect(line).toMatch(/^gbench resend \S+( --version v1)? --n 3$/);
@@ -65,13 +76,28 @@ test("lacking samples: it says what to draw and the confirm line after, every li
 
 test("confirmed on fresh samples: the keep records the evidence and the targets; confirm says it with the evidence line", async () => {
 	const bench = await keptBench();
-	expect(confirmationOf(bench)).toMatchObject({ state: "waiting", targets: ["clear", "answers them"] });
+	expect(confirmationOf(bench)).toMatchObject({
+		state: "waiting",
+		targets: ["clear", "answers them"],
+	});
 	await drawnAgain(bench);
-	judged(await bench.compare(["v1", "original"], { fresh: true }), holds("shorter"));
+	judged(
+		await bench.compare(["v1", "original"], { fresh: true }),
+		holds("shorter"),
+	);
 	await bench.compare(["v1", "original"]);
 	const recorded = confirmationOf(bench);
-	expect(recorded).toMatchObject({ state: "confirmed", targets: ["clear", "answers them"] });
-	expect(recorded?.evidence?.map(({ criterion, wins, cases }) => [criterion, wins, cases])).toEqual([
+	expect(recorded).toMatchObject({
+		state: "confirmed",
+		targets: ["clear", "answers them"],
+	});
+	expect(
+		recorded?.evidence?.map(({ criterion, wins, cases }) => [
+			criterion,
+			wins,
+			cases,
+		]),
+	).toEqual([
 		["clear", 6, 6],
 		["answers them", 6, 6],
 	]);

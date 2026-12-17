@@ -172,7 +172,8 @@ export function HowSure({ held, comparison, numbers }: Finished) {
 	const instructions = held.rubrics.find(
 		(each) => each.n === comparison.rubric,
 	)?.judge;
-	const count = pairs.won + pairs.lost + pairs.tied;
+	// deprecated counts, no longer served: w2's T2 replaces them with the evidence
+	const count = (pairs.won ?? 0) + (pairs.lost ?? 0) + (pairs.tied ?? 0);
 	const lines: [label: string, says: string, value: ReactNode][] = [
 		[
 			"cases",
