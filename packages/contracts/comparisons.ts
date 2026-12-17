@@ -25,7 +25,7 @@ export const ANCHORED_MOST = 5;
 export interface Criterion {
 	name: string;
 	asks: string;
-	/** A guardrail of the rubric: the winner must not be clearly worse on it. */
+	/** A guardrail of the rubric: the version must not be clearly worse on it. */
 	guardrail?: true;
 	/** Its anchors, grade 1 first: graded 1 to 5 by them; absent, 1 to 10 by the bench's scale. */
 	scale?: string[];
@@ -73,7 +73,7 @@ export interface GradeStep extends Interval {
 /** A criterion's interval is at 99 %, since up to five are read at once. */
 export interface CriterionStep extends GradeStep {
 	name: string;
-	/** A guardrail of the rubric: the winner must not be clearly worse on it. */
+	/** A guardrail of the rubric: the version must not be clearly worse on it. */
 	guardrail?: true;
 	/** Graded by a judge of its own, each reply alone. */
 	own?: true;
@@ -126,7 +126,7 @@ export type Trust = "trusted" | "not trusted" | "not calibrated";
 export type GuardrailState = "held" | "breached" | "not checked";
 
 /**
- * One criterion's evidence, `a` against `b`, counted on cases (criterion-verdicts#D1, D3): no overall winner exists.
+ * One criterion's evidence, `a` against `b`, counted on cases (criterion-verdicts#D1, D3): there is no overall pick.
  * `winRate` is `a`'s share of its cases, a tie as half; `ci95` its 95 % interval.
  */
 export interface CriterionEvidence {
@@ -155,7 +155,7 @@ export function signedGrade(difference: number): string {
 	return `${difference > 0 ? "+" : "−"}${size}`;
 }
 
-/** A comparison's pairs on one case: how they ended, and how far apart the two grades stand on it. */
+/** A comparison's pairs on one case: their picks for `a` (by criterion, each one), and how far apart the two grades stand on it. */
 export interface CasePairs {
 	case: string;
 	/** In the case's order, 1 of 3 first. */
@@ -172,8 +172,17 @@ export interface CasePairs {
 /** Pairs by case, in the order the cases come. */
 export function pairsByCase(pairs: readonly ComparedPair[]): CasePairs[] {
 	return [...Map.groupBy(pairs, (pair) => pair.case)].map(([of, held]) => {
+		// a pair judged by criterion counts each criterion's pick; one of before, its result as a whole
+		const RESULT_OF = { a: "won", b: "lost", tie: "tied" } as const;
+		const results = held.flatMap((pair): PairResult[] =>
+			pair.criteria
+				? Object.values(pair.criteria).map(({ pick }) => RESULT_OF[pick])
+				: pair.result
+					? [pair.result]
+					: [],
+		);
 		const count = (result: PairResult) =>
-			held.filter((pair) => pair.result === result).length;
+			results.filter((each) => each === result).length;
 		const [won, lost, tied] = [count("won"), count("lost"), count("tied")];
 		const graded = held.flatMap(({ a, b }) =>
 			a.grade === undefined || b.grade === undefined ? [] : [a.grade - b.grade],
@@ -270,26 +279,30 @@ export const versionWords = (key: VersionKey): string =>
 export interface ComparisonNumbers {
 	/** Per criterion, in the rubric's order, scripts last (criterion-verdicts#D1). */
 	evidence: CriterionEvidence[];
-	/** From the picks alone; a look's is always `not certain`, its `found` says which way it leans. */
-	verdict: ComparisonVerdict;
-	/** In a word: the verdict, or where a look leans, from a share clearly off even. */
-	found: Finding;
-	/** Why it is `not certain` although even lies outside the interval. */
+	/** The evidence in one line, the version's targets first: the CLI and the page show it as it is. */
+	evidenceLine: string;
+	/** Why the evidence is to be read with care: sends failed, samples left out, too many pairs without a pick. */
+	caveat?: "pairs without a pick" | "failed sends" | "samples left out";
+	/** @deprecated no overall verdict exists (criterion-verdicts#D1); not filled. Removed with the page's last reader. */
+	verdict?: ComparisonVerdict;
+	/** @deprecated as `verdict`. */
+	found?: Finding;
+	/** @deprecated `caveat`; not filled. */
 	openFor?:
 		| "few cases"
 		| "pairs without a pick"
 		| "failed sends"
 		| "samples left out"
 		| "worse on a guardrail";
-	/** The picks for `a`, 0 to 1, over the cases; even is 0.5. */
-	share: Interval;
+	/** @deprecated the overall win rate is gone (criterion-verdicts#D1): `evidence`; not filled. */
+	share?: Interval;
 	cases: number;
-	/** Cases that are not even. */
-	uneven: number;
+	/** @deprecated not filled. */
+	uneven?: number;
 	/** Pairs a case, where every case has as many and none lacks a pick. */
 	answersEach?: number;
-	/** Pairs by how they ended for `a`; `noPick`, left out of every number. */
-	pairs: { won: number; lost: number; tied: number; noPick: number };
+	/** `noPick`: pairs no judge read, left out of every number; `won`, `lost`, `tied` deprecated, not filled. */
+	pairs: { won?: number; lost?: number; tied?: number; noPick: number };
 	/** Pairs whose two replies are the same: a tie, and no difference in the grades. */
 	equal?: number;
 	/** A self-check's cases whose replies are all identical: left out of its `share`, which is over the others. */
@@ -299,11 +312,11 @@ export interface ComparisonNumbers {
 	criteria: CriterionStep[];
 	/** What the bench's scripts found on the pairs; absent when the rubric runs none. */
 	checks?: CheckStep[];
-	/** Each guardrail of the rubric, the winner held to it. */
+	/** Each guardrail of the rubric, version `a` held to it. */
 	guardrails?: GuardrailWord[];
 	/** Mean length of the replies, in words. */
 	words: Record<Side, number>;
-	/** Picks whose winner the same judge graded lower. */
+	/** @deprecated not filled: the pairwise judge gives no whole pick to set against its grades. */
 	againstGrades?: Count;
 	/** Pairs the judge wrote two different picks for: the first counts. */
 	pickedTwice?: number;
@@ -469,6 +482,17 @@ export type VersionJudgment =
 	| { on: "no answer" };
 
 /** What a finding and a decision are called wherever they are printed (the human, 2026-12-15); records and `--json` keep theirs. */
+/** A comparison's standing on the version's targets, in words (criterion-verdicts#D3): no overall pick is said. */
+export const STANDING_WORDS: Record<Finding, string> = {
+	better: "better on its targets",
+	worse: "worse on a target or a guardrail",
+	"not certain": "not settled on its targets",
+	"leans better": "leans better on its targets",
+	"leans worse": "leans worse on a target",
+	"leans neither way": "not settled on its targets",
+};
+
+/** @deprecated `STANDING_WORDS`: no overall pick is said (criterion-verdicts#D1); the page's last reader goes with T2. */
 export const FINDING_WORDS: Record<Finding, string> = {
 	better: "improved",
 	worse: "regressed",
@@ -535,36 +559,29 @@ export function keepWords(
 	{ state, against, by, dollars, open, older }: KeepConfirmation,
 ): string {
 	const start = versionWords(against);
+	// the comparison that tells first, then the others: each one's evidence is its own line (criterion-verdicts#D1)
 	const shown = by.findLast(
 		({ found }) => state !== "worse" || found === "worse",
 	);
-	const others = Map.groupBy(
-		by.filter((each) => each !== shown),
-		(each) => each.found,
-	);
-	const on = [
-		`compare:${shown?.n}`,
-		...[...others].map(
-			([found, held]) =>
-				`compare:${held.map(({ n }) => n).join(", ")} ${FINDING_WORDS[found]}`,
-		),
-	].join("; ");
+	const on = [shown, ...by.filter((each) => each !== shown)]
+		.flatMap((each) => (each ? [`compare:${each.n}`] : []))
+		.join(", ");
 	const head = older
-		? `Unconfirmed under rubric ${older.now} · ${CONFIRMED_WORDS[older.found] ?? FINDING_WORDS[older.found]} under rubric ${older.rubric} (compare:${older.n}): ${label} is kept.`
-		: `Unconfirmed: ${label} is kept. Part of its win may be luck: of versions no better than ${start}, about 1 in 40 looks improved.`;
+		? `Unconfirmed under rubric ${older.now} · ${CONFIRMED_WORDS[older.found] ?? "not settled"} under rubric ${older.rubric} (compare:${older.n}): ${label} is kept.`
+		: `Unconfirmed: ${label} is kept. Part of what it gained may be luck: of versions no better than ${start}, about 1 in 40 looks better on its targets by chance.`;
 	switch (state) {
 		case "waiting":
 			return `${head} ${open ? `The check, compare:${open} on fresh samples, is with its judges.` : `To check: fresh samples from both${dollars ? `, about ${dollarsText(dollars)}` : ""}, judged again.`}`;
 		case "confirmed":
 			return by.length === 1
-				? `Confirmed: ${label} is kept, and better on fresh samples too (${on}).`
-				: `Confirmed, weak: ${label} is kept, better on fresh samples, but only the ${ORDINALS[by.length] ?? `${by.length}th`} time it was asked (${on}).`;
+				? `Confirmed: ${label} is kept; on fresh samples its targets held up and the guardrails held (${on}).`
+				: `Confirmed, weak: ${label} is kept; its targets held up on fresh samples, but only the ${ORDINALS[by.length] ?? `${by.length}th`} time it was asked (${on}).`;
 		case "not settled":
-			return `Unconfirmed, inconclusive: ${label} is kept; the fresh samples cannot tell the two apart (${on}). It may still be slightly better.`;
+			return `Unconfirmed: ${label} is kept; on fresh samples its targets did not clearly hold up (${on}).`;
 		case "worse":
-			return `Failed confirmation: ${label} is kept, worse than ${start} on fresh samples (${on}): human needed, keep it or go back.`;
+			return `Failed confirmation: ${label} is kept, worse than ${start} on a target or a guardrail on fresh samples (${on}): human needed, keep it or go back.`;
 		case "overruled":
-			return `Failed confirmation: ${label} is worse on fresh samples (${on}), and the human keeps it.`;
+			return `Failed confirmation: ${label} is worse on a target or a guardrail on fresh samples (${on}), and the human keeps it.`;
 		case "unchecked":
 			return `Unconfirmed: ${label} is kept; the rubric has no criterion for a judge, so nothing can confirm it.`;
 	}

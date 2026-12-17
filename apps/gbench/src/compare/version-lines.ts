@@ -113,8 +113,10 @@ function comparedLine(held: ExperimentComparisons, key: VersionKey): string[] {
 				? "correcting"
 				: "judging";
 		if (kind === "look") return "pilot";
-		if (numbers.verdict === "not certain" || !numbers.grades) return "n.s.";
-		return signedGrade(numbers.grades.value * (each.a === key ? 1 : -1));
+		// its evidence is said of `a`: as `b`, only a clear grade difference turns round
+		if (each.a === key) return numbers.evidenceLine;
+		if (!numbers.grades?.clear) return "n.s.";
+		return signedGrade(-numbers.grades.value);
 	};
 	return [
 		`compared: ${met

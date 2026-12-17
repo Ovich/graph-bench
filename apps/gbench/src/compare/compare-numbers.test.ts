@@ -1,8 +1,15 @@
-// The numbers of a comparison: on cases worked out by hand, then on the judges' answers of the proof, whose results another
-// program worked out before this one was written.
+// The numbers of a comparison, criterion by criterion (criterion-verdicts#D1, D3): on cases worked out by hand, then on the
+// judges' answers of the proof, whose grade results another program worked out before this one was written.
 import { expect, test } from "bun:test";
 import { type Side, sharePercent } from "@graph-bench/contracts";
-import { intervalOf, type JudgedPair, numbersOf } from "./compare-numbers";
+import {
+	criterionEvidence,
+	evidenceLine,
+	foundOnTargets,
+	intervalOf,
+	type JudgedPair,
+	numbersOf,
+} from "./compare-numbers";
 import { PROOF } from "./compare-proof.fixture";
 
 const CRITERIA = ["clarity", "voice"];
@@ -14,7 +21,7 @@ const pair = (
 ): JudgedPair => ({
 	case: of,
 	first: "a",
-	...(better ? { better } : {}),
+	...(better ? { picks: { clarity: better, voice: better } } : {}),
 	words: { a: 10, b: 10 },
 	isEqual: false,
 	grades: { a: { clarity: 6, voice: 6 }, b: { clarity: 6, voice: 6 } },
@@ -50,102 +57,11 @@ test("a case counts once however many pairs it has", () => {
 		pair("one", "a"),
 		pair("two", "b"),
 	]);
-	expect(numbers.share.value).toBe(0.5);
+	expect(numbers.evidence[0]?.winRate).toBe(0.5);
 	expect(numbers.cases).toBe(2);
-	expect(numbers.pairs).toEqual({ won: 3, lost: 1, tied: 0, noPick: 0 });
+	expect(numbers.pairs).toEqual({ noPick: 0 });
 	expect(numbers.answersEach).toBeUndefined();
 	expect(of([...cases("ab"), ...cases("ab")]).answersEach).toBe(2);
-});
-
-test("a tie is half to each: it pulls towards even and never counts as won", () => {
-	const numbers = of(cases("aaaatttt"));
-	expect(numbers.share.value).toBe(0.75);
-	expect(numbers.uneven).toBe(4);
-});
-
-test("better and worse are the same numbers seen from the other side", () => {
-	const won = of(cases("aaaaaaaaab"));
-	const lost = of(cases("bbbbbbbbba"));
-	expect(won.verdict).toBe("better");
-	expect(lost.verdict).toBe("worse");
-	expect(won.share.value + lost.share.value).toBeCloseTo(1, 10);
-	expect(won.share.low + lost.share.high).toBeCloseTo(1, 10);
-	// 0.9, spread 0.31623, t 2.262 for 9 degrees
-	expect(won.share.low).toBeCloseTo(
-		0.9 - (2.262 * 0.316228) / Math.sqrt(10),
-		5,
-	);
-	expect(won.share.high).toBe(1);
-});
-
-test("even inside the interval: not certain", () => {
-	const numbers = of(cases("aaaaaabbbb"));
-	expect(numbers.verdict).toBe("not certain");
-	expect(numbers.share.low).toBeLessThan(0.5);
-	expect(numbers.share.high).toBeGreaterThan(0.5);
-});
-
-test("never certain under 6 cases that are not even", () => {
-	expect(of(cases("aaaaa")).verdict).toBe("not certain");
-	expect(of(cases("aaaaaa")).verdict).toBe("better");
-	expect(of(cases("bbbbbb")).verdict).toBe("worse");
-	// 4 won and 17 even: the interval leaves even out, and 4 that agree happen 1 time in 8
-	const even = of(cases(`aaaa${"t".repeat(17)}`));
-	expect(even.share.low).toBeGreaterThan(0.5);
-	expect(even.verdict).toBe("not certain");
-});
-
-test("every case won: the interval's far end is 0.025 to the power 1/cases, not certainty", () => {
-	expect(of(cases("aaaaaa")).share).toEqual({
-		value: 1,
-		low: 0.025 ** (1 / 6),
-		high: 1,
-	});
-	expect(0.025 ** (1 / 6)).toBeCloseTo(0.5407, 4);
-	expect(of(cases("bbbbbb")).share.high).toBeCloseTo(1 - 0.5407, 4);
-});
-
-test("one case: the interval is everything, and all of it is a number", () => {
-	const one = of([
-		pair("only", "a", {
-			grades: { a: { clarity: 8, voice: 8 }, b: { clarity: 4, voice: 4 } },
-		}),
-		pair("only", "b", { grades: undefined }),
-	]);
-	expect(one.share).toEqual({ value: 0.5, low: 0, high: 1 });
-	expect(one.grades).toMatchObject({
-		value: 4,
-		low: -9,
-		high: 9,
-		clear: false,
-	});
-	expect(JSON.parse(JSON.stringify(one))).toEqual(one);
-});
-
-test("a pair with no pick is in no number; more than 1 in 10 of them: not certain", () => {
-	const few = of([...cases("aaaaaaaaa"), pair("x", undefined)]);
-	expect(few.pairs.noPick).toBe(1);
-	expect(few.cases).toBe(9);
-	expect(few.verdict).toBe("better");
-	const many = of([
-		...cases("aaaaaaaa"),
-		pair("x", undefined),
-		pair("y", undefined),
-	]);
-	expect(many.verdict).toBe("not certain");
-	expect(
-		numbersOf([pair("x", undefined)], {
-			kind: "full",
-			criteria: [],
-			isShort: false,
-		}),
-	).toBeUndefined();
-});
-
-test("a look and a comparison short of answers never say better; a self-check neither", () => {
-	expect(of(cases("aaaaaaaa"), "look").verdict).toBe("not certain");
-	expect(of(cases("aaaaaaaa"), "full", true).verdict).toBe("not certain");
-	expect(of(cases("aaaaaaaa"), "selfCheck").verdict).toBe("not certain");
 });
 
 const graded = (at: number, a: [number, number], b: [number, number]) =>
@@ -174,17 +90,6 @@ test("grades: a reply's is the mean of its criteria; the difference has its inte
 		5,
 	);
 	expect(voice?.value).toBeCloseTo(4 / 3, 10);
-});
-
-test("the grades never change the verdict", () => {
-	const numbers = of(
-		[..."bbbbbbbb"].map((_, at) => ({
-			...graded(at, [10, 10], [2, 2]),
-			better: "b" as const,
-		})),
-	);
-	expect(numbers.verdict).toBe("worse");
-	expect(numbers.grades?.value).toBe(8);
 });
 
 const unread = { grades: undefined, isEqual: true, better: "tie" as const };
@@ -217,59 +122,6 @@ test("a criterion is certain only where 6 cases differ", () => {
 	expect(same.criteria[0]).toMatchObject({ low: 4, high: 4, clear: false });
 });
 
-test("what says how a judge leans counts only what a judge read", () => {
-	const equal = [...Array(8)].map((_, at) =>
-		pair(`e${at}`, "tie", { ...unread, answers: `e${at % 4}` }),
-	);
-	const numbers = of(
-		[
-			pair("1", "a", { answers: "x", words: { a: 9, b: 4 } }),
-			pair("1", "b", { answers: "x", first: "b", words: { a: 9, b: 4 } }),
-			...equal,
-		],
-		"selfCheck",
-	);
-	expect(numbers.consistency).toEqual({ count: 0, of: 1 });
-	expect(numbers.second).toEqual({ count: 0, of: 2 });
-	const emptied = of([
-		pair("1", "a", { grades: undefined, words: { a: 9, b: 0 } }),
-		pair("2", "b", { words: { a: 9, b: 4 } }),
-	]);
-	expect(emptied.longer).toEqual({ count: 0, of: 1 });
-});
-
-test("an interval clear of even under a verdict that stays open says which rule left it open", () => {
-	expect(of(cases(`aaaa${"t".repeat(17)}`)).openFor).toBe("few cases");
-	expect(of(cases("aaaaaaaa"), "full", true).openFor).toBe("failed sends");
-	expect(of(cases("aabb")).openFor).toBeUndefined();
-	expect(of(cases("aaaaaaaa")).openFor).toBeUndefined();
-});
-
-test("a pick for the reply the same judge graded lower is counted", () => {
-	expect(
-		of([graded(1, [4, 4], [8, 8]), graded(2, [8, 8], [4, 4])]).againstGrades,
-	).toEqual({ count: 1, of: 2 });
-	expect(of([graded(2, [8, 8], [4, 4])]).againstGrades).toBeUndefined();
-});
-
-test("a self-check's win rate is over its judged cases: identical replies are left out, and counted", () => {
-	const same = { isEqual: true };
-	const pairs = [
-		pair("1", "a"),
-		pair("2", "a"),
-		pair("3", "b"),
-		pair("4", "tie", same),
-		pair("5", "tie", same),
-	];
-	const check = of(pairs, "selfCheck");
-	expect(check.share.value).toBeCloseTo(2 / 3, 10);
-	expect(check.identicalCases).toBe(2);
-	expect(check.cases).toBe(5);
-	// a full comparison counts them as ties, as before
-	expect(of(pairs).share.value).toBeCloseTo(0.6, 10);
-	expect(of(pairs).identicalCases).toBeUndefined();
-});
-
 test("a share is a whole percent, and never stands on a limit it does not reach", () => {
 	const said = (...shares: number[]) => shares.map(sharePercent);
 	expect(said(0, 0.23, 0.5, 0.723, 1)).toEqual(["0", "23", "50", "72", "100"]);
@@ -282,48 +134,198 @@ test("a share is a whole percent, and never stands on a limit it does not reach"
 	expect(sharePercent(0.6 - 1e-12)).toBe("60");
 });
 
-test("length: how often the longer reply wins; the share at similar length only past 60 %", () => {
-	const long = { a: 100, b: 50 };
-	const alike = { a: 100, b: 95 };
-	const some = of([
-		pair("1", "a", { words: long }),
-		pair("2", "a", { words: long }),
-		pair("3", "b", { words: alike }),
-		pair("4", "tie", { words: alike }),
-		pair("5", "a", { words: { a: 7, b: 7 } }),
+const clarity = (numbers: { evidence: { criterion: string }[] }) =>
+	numbers.evidence.find((each) => each.criterion === "clarity");
+
+test("a case counts once on a criterion, a tie as half; wins, ties and losses are cases", () => {
+	const numbers = of([
+		pair("one", "a"),
+		pair("one", "a"),
+		pair("one", "a"),
+		...cases("btt"),
 	]);
-	// the tie and the equal lengths choose between no two lengths
-	expect(some.longer).toEqual({ count: 2, of: 3 });
-	expect(some.alike).toEqual({ share: 0.5, pairs: 3 });
-	const none = of([
-		pair("1", "a", { words: long }),
-		pair("2", "b", { words: long }),
-	]);
-	expect(none.alike).toBeUndefined();
+	expect(clarity(numbers)).toMatchObject({
+		wins: 1,
+		ties: 2,
+		losses: 1,
+		cases: 4,
+		winRate: 0.5,
+	});
 });
 
-test("the place: how often the reply shown second wins, a tie aside", () => {
+test("the win rate's 95 % CI is over the cases: 0.9, spread 0.31623, t 2.262 for 9 degrees", () => {
+	const won = clarity(of(cases("aaaaaaaaab")));
+	expect(won?.winRate).toBeCloseTo(0.9, 10);
+	expect(won?.ci95[0]).toBeCloseTo(0.9 - (2.262 * 0.316228) / Math.sqrt(10), 5);
+	expect(won?.ci95[1]).toBe(1);
+	const lost = clarity(of(cases("bbbbbbbbba")));
+	expect((won?.ci95[0] ?? 0) + (lost?.ci95[1] ?? 0)).toBeCloseTo(1, 10);
+});
+
+test("every case won: the interval's far end is 0.025 to the power 1/cases, not certainty", () => {
+	expect(clarity(of(cases("aaaaaa")))?.ci95).toEqual([0.025 ** (1 / 6), 1]);
+});
+
+test("each criterion has its own evidence, picked per criterion: no overall pick", () => {
+	const split = [...Array(8)].map((_, at) =>
+		pair(`c${at}`, undefined, { picks: { clarity: "a", voice: "b" } }),
+	);
+	const numbers = of(split);
+	expect(
+		numbers.evidence.map(({ criterion, wins, losses }) => [
+			criterion,
+			wins,
+			losses,
+		]),
+	).toEqual([
+		["clarity", 8, 0],
+		["voice", 0, 8],
+	]);
+	expect(numbers).not.toHaveProperty("verdict");
+	expect(numbers).not.toHaveProperty("share");
+	expect(numbers.evidenceLine).toBe(
+		"better on clarity 100 % (63–100) · worse on voice 0 % (0–37)",
+	);
+});
+
+test("a pick of before reads from the grades, criterion by criterion; a single grader's from its own grades", () => {
+	const old = [...Array(6)].map((_, at) =>
+		pair(`o${at}`, undefined, {
+			grades: { a: { clarity: 8, voice: 5 }, b: { clarity: 6, voice: 5 } },
+			ownGrades: { a: { tone: 2 }, b: { tone: 4 } },
+		}),
+	);
+	const evidence = criterionEvidence(old, {
+		criteria: [
+			{ name: "clarity" },
+			{ name: "voice" },
+			{ name: "tone", own: true },
+		],
+	});
+	expect(
+		evidence.map(({ criterion, grader, wins, ties, losses }) => [
+			criterion,
+			grader,
+			wins,
+			ties,
+			losses,
+		]),
+	).toEqual([
+		["clarity", "pairwise", 6, 0, 0],
+		["voice", "pairwise", 0, 6, 0],
+		["tone", "single", 0, 0, 6],
+	]);
+	expect(evidence.every(({ trust }) => trust === "not calibrated")).toBe(true);
+	expect(
+		criterionEvidence(
+			old,
+			{ criteria: [{ name: "clarity" }] },
+			{ clarity: "not trusted" },
+		)[0]?.trust,
+	).toBe("not trusted");
+});
+
+test("a guardrail is breached when its cases go down clearly more often than up; nothing read, not checked", () => {
+	const down = [...Array(6)].map((_, at) =>
+		pair(`d${at}`, undefined, { picks: { clarity: "a", voice: "b" } }),
+	);
+	const evidence = criterionEvidence(down, {
+		criteria: [{ name: "clarity" }, { name: "voice", guardrail: true }],
+		checks: [{ name: "years", guardrail: true }],
+	});
+	expect(evidence.map(({ guardrail }) => guardrail)).toEqual([
+		undefined,
+		"breached",
+		"not checked",
+	]);
+	expect(evidenceLine(evidence)).toContain("guardrail breached on voice");
+	const held = criterionEvidence(cases("aaaaaa"), {
+		criteria: [{ name: "clarity", guardrail: true }],
+	});
+	expect(evidenceLine(held)).toBe(
+		"better on clarity 100 % (54–100) · guardrails held",
+	);
+});
+
+test("the targets lead the line, whatever they say; never a winner word", () => {
+	const numbers = numbersOf(
+		[...Array(8)].map((_, at) =>
+			pair(`c${at}`, undefined, {
+				picks: { clarity: "a", voice: at % 2 ? "a" : "b" },
+			}),
+		),
+		{ kind: "full", criteria: CRITERIA, isShort: false, targets: ["voice"] },
+	);
+	expect(numbers?.evidenceLine).toBe(
+		"same on voice · better on clarity 100 % (63–100)",
+	);
+	expect(numbers?.evidenceLine).not.toMatch(/winner|improved|inconclusive/i);
+	expect(evidenceLine(numbers?.evidence ?? [])).toBe(
+		"better on clarity 100 % (63–100) · same on voice",
+	);
+});
+
+test("the gate's standing reads the targets alone: better only when every target is, never without targets", () => {
+	const { evidence } = of(cases("aaaaaaaa"));
+	expect(foundOnTargets("full", { evidence }, ["clarity"])).toBe("better");
+	expect(foundOnTargets("full", { evidence }, [])).toBe("not certain");
+	expect(foundOnTargets("look", { evidence }, ["clarity"])).toBe(
+		"leans better",
+	);
+	expect(foundOnTargets("full", of(cases("bbbbbbbb")), ["voice"])).toBe(
+		"worse",
+	);
+});
+
+test("a pair no judge read is in no number; more than 1 in 10 of them is a caveat", () => {
+	const few = of([
+		...cases("aaaaaaaaa"),
+		pair("x", undefined, { grades: undefined }),
+	]);
+	expect([few.pairs.noPick, few.cases, few.caveat]).toEqual([1, 9, undefined]);
+	const many = of([
+		...cases("aaaaaaaa"),
+		pair("x", undefined, { grades: undefined }),
+		pair("y", undefined, { grades: undefined }),
+	]);
+	expect(many.caveat).toBe("pairs without a pick");
+	expect(of(cases("aaaaaaaa"), "full", true).caveat).toBe("failed sends");
+	expect(
+		numbersOf([pair("x", undefined, { grades: undefined })], {
+			kind: "full",
+			criteria: [],
+			isShort: false,
+		}),
+	).toBeUndefined();
+});
+
+test("how a judge leans: every pairwise pick on a criterion is a witness, a tie aside", () => {
 	const numbers = of([
-		pair("1", "b", { first: "a" }),
-		pair("2", "a", { first: "a" }),
-		pair("3", "a", { first: "b" }),
+		pair("1", "b", { first: "a", words: { a: 100, b: 50 } }),
+		pair("2", "a", { first: "a", words: { a: 100, b: 50 } }),
+		pair("3", "a", { first: "b", words: { a: 7, b: 7 } }),
 		pair("4", "tie", { first: "b" }),
 	]);
-	expect(numbers.second).toEqual({ count: 2, of: 3 });
+	// two criteria a pair: the second shown won on 1 and 3, on both criteria
+	expect(numbers.second).toEqual({ count: 4, of: 6 });
+	expect(numbers.longer).toEqual({ count: 2, of: 4 });
 });
 
-test("a self-check: the two orders of a pair, and how often they agree", () => {
+test("a self-check: the two orders of a pair agree criterion by criterion", () => {
 	const numbers = of(
 		[
 			pair("1", "a", { answers: "x" }),
 			pair("1", "a", { answers: "x", first: "b" }),
 			pair("2", "a", { answers: "y" }),
-			pair("2", "b", { answers: "y", first: "b" }),
+			pair("2", undefined, {
+				answers: "y",
+				first: "b",
+				picks: { clarity: "a", voice: "b" },
+			}),
 		],
 		"selfCheck",
 	);
-	expect(numbers.consistency).toEqual({ count: 1, of: 2 });
-	expect(of(cases("ab")).consistency).toBeUndefined();
+	expect(numbers.consistency).toEqual({ count: 3, of: 4 });
 });
 
 const FOUR = ["clarity", "specificity", "voice", "fidelity"];
@@ -352,58 +354,35 @@ const proofOf = (part: keyof typeof PROOF) => {
 	if (!numbers) throw new Error("no numbers");
 	return numbers;
 };
-const percents = ({
-	value,
-	low,
-	high,
-}: {
-	value: number;
-	low: number;
-	high: number;
-}) => [value, low, high].map((each) => Math.round(each * 100));
-const points = ({
-	value,
-	low,
-	high,
-}: {
-	value: number;
-	low: number;
-	high: number;
-}) => [value, low, high].map((each) => Number(each.toFixed(2)));
 
 test.each([
-	["a20", "not certain", [64, 45, 82], 14, [0.5, -0.14, 1.14]],
-	["a5", "better", [80, 55, 100], 8, [0.55, -0.41, 1.51]],
-	["b20", "not certain", [50, 33, 67], 13, [-0.04, -0.61, 0.52]],
-	["b5", "not certain", [50, 26, 74], 4, [-0.28, -0.94, 0.39]],
+	["a20", [0.5, -0.14, 1.14]],
+	["a5", [0.55, -0.41, 1.51]],
+	["b20", [-0.04, -0.61, 0.52]],
+	["b5", [-0.28, -0.94, 0.39]],
 ] as const)(
-	"the proof's %s: %s, as the other program found",
-	(part, verdict, share, uneven, grades) => {
+	"the proof's %s: its grade difference as the other program found, and evidence on every criterion",
+	(part, grades) => {
 		const numbers = proofOf(part);
-		expect(numbers.verdict).toBe(verdict);
-		expect(percents(numbers.share)).toEqual([...share]);
-		expect(numbers.uneven).toBe(uneven);
-		expect(points(numbers.grades as never)).toEqual([...grades]);
+		const { value, low, high } = numbers.grades ?? {
+			value: 0,
+			low: 0,
+			high: 0,
+		};
+		expect([value, low, high].map((each) => Number(each.toFixed(2)))).toEqual([
+			...grades,
+		]);
+		expect(numbers.evidence.map(({ criterion }) => criterion)).toEqual(FOUR);
+		expect(numbers.evidence.every(({ cases }) => cases === numbers.cases)).toBe(
+			true,
+		);
 	},
 );
 
-test("the proof's lengths and places, as the other program found", () => {
-	const { longer, second, criteria } = proofOf("a20");
-	expect([longer?.count, longer?.of]).toEqual([17, 35]);
-	expect([second?.count, second?.of]).toEqual([18, 35]);
+test("the proof's criterion steps, as the other program found", () => {
+	const { criteria } = proofOf("a20");
 	const specificity = criteria.find(({ name }) => name === "specificity");
 	expect(specificity?.value).toBeCloseTo(1.3, 2);
 	expect(specificity?.clear).toBe(true);
-	// at 95 % it would have been clear: 0.03 to 1.62
 	expect(criteria.find(({ name }) => name === "voice")?.clear).toBe(false);
-});
-
-test("found: a look leans from 60 % and to 40 %, between them neither way; a full one says its verdict", () => {
-	expect(of(cases("aaabb"), "look").found).toBe("leans better");
-	expect(of(cases("bbbaa"), "look").found).toBe("leans worse");
-	expect(of(cases("aaaaabbbb"), "look").found).toBe("leans neither way");
-	expect(of(cases("aaaaabbbb"), "look").verdict).toBe("not certain");
-	expect(of(cases("aaaaaaaa")).found).toBe("better");
-	expect(of(cases("aaaaabbbb")).found).toBe("not certain");
-	expect(of(cases("aaaaaaaa"), "selfCheck").found).toBe("not certain");
 });

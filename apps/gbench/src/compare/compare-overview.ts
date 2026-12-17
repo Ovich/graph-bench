@@ -13,7 +13,7 @@ import {
 	type HeldVersion,
 	ORIGINAL,
 } from "../experiment";
-import type { ExperimentRecord } from "../records";
+import { type ExperimentRecord, isJudged } from "../records";
 import { calibrationSummaryOf } from "./calibration";
 import { addressOf } from "./compare-pairs";
 import { comparisonOf } from "./compare-reads";
@@ -132,7 +132,7 @@ function versionsIn(
 		records.comparisons
 			.of(experiment.id)
 			.flatMap((each) => records.comparisons.pairsOf(each.id))
-			.filter((pair) => pair.file !== undefined && pair.better !== undefined)
+			.filter((pair) => pair.file !== undefined && isJudged(pair))
 			.flatMap(({ a, b }) => [a, b])
 			.map((side) => [addressOf(side), side]),
 	);

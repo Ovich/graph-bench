@@ -3,7 +3,7 @@
 // do not read is failed, never a silent gap. The instance records picks as files come in (judge-watch.ts).
 
 import { existsSync, readFileSync, statSync } from "node:fs";
-import type { ComparisonRecord, PairRecord } from "../records";
+import { type ComparisonRecord, isJudged, type PairRecord } from "../records";
 import { pairsPicked, picksPathOf } from "./judge-files";
 import { answersPathOf, ownGradesRead } from "./own-judges";
 
@@ -65,7 +65,7 @@ export function judgeFilesStatus(
 		const answers = picksPathOf(path);
 		const lines = existsSync(answers) ? linesOf(answers) : [];
 		const read = pairsPicked(lines.join("\n"), own, setup.criteria).filter(
-			(pair) => pair.better !== undefined,
+			isJudged,
 		).length;
 		return {
 			path,

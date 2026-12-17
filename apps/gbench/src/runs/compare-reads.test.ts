@@ -198,18 +198,19 @@ test("show compare:<n>: the verdict, then every pair under its case, the worse c
 	expect(lines[listed]).toMatch(
 		/^pairs, 16 pairs on \d+ cases, the worse first:$/,
 	);
-	expect(lines[listed + 1]).toMatch(
-		/^ {2}c\dx {2}\d W · [1-9] L · \d T {2}(0\.0|[−+]\d\.\d)$/,
-	);
+	// a case's picks for v1, each criterion's of each pair
+	expect(lines[listed + 1]).toMatch(/^ {2}c\dx {2}\d+ W · [1-9]\d* L · \d+ T$/);
 	expect(rows[0]).toMatch(
-		/^ {4}compare:1\/\d+ {2}\d of \d {2}lost {2}6 vs 8 \(clear 6 vs 8, answers them 6 vs 8\) {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d( reused)? {2}by the rule: \d$/,
+		/^ {4}compare:1\/\d+ {2}\d of \d {2}clear lost, answers them lost {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d( reused)?$/,
 	);
 	const [pair = ""] = /compare:1\/\d+/.exec(rows[0] ?? "") ?? [];
 	const one = await bench.show(pair);
 	expect(one.address).toMatch(new RegExp(`/${pair}$`));
 	expect(one.text).toContain("what is asked");
 	expect(one.text).toContain("shorter answer 16");
-	expect(one.text).toContain('{"clear":6,"answers them":6}');
+	expect(one.text).toMatch(
+		/judge clear lost \(by the rule: \d\); answers them lost/,
+	);
 	expect((await bench.show("compare:1/99")).exit).toBe(2);
 	expect((await bench.show("compare:9")).exit).toBe(2);
 	await bench.decide(["v:c0x-2", "keep", "it says less"]);
@@ -217,9 +218,9 @@ test("show compare:<n>: the verdict, then every pair under its case, the worse c
 	expect(experiment.text).toContain(
 		[
 			"comparisons, newest first:",
-			"  compare:1  v1 vs original  improved  Δ +1.8  win rate 94 % (79–100)  16 pairs  2 judges  keep? human",
+			"  compare:1  v1 vs original  better on clear 94 % (79–100), answers them 94 % (79–100)  8 cases  2 judges  keep? human",
 			"versions, newest first:",
-			"  v1  Δ +1.8 vs original  2 judges  16/16 judged  $0.000056  keep? human",
+			"  v1  vs original  2 judges  16/16 judged  $0.000056  keep? human",
 			"  original  2 judges  16/16 judged  $0.000056  baseline",
 		].join("\n"),
 	);
@@ -304,6 +305,7 @@ test("a comparison with its judges sends its pairs, their samples and what they 
 	expect(out?.pairs.length).toBeGreaterThan(0);
 	for (const pair of out?.pairs ?? []) {
 		expect(pair).not.toHaveProperty("result");
+		expect(pair).not.toHaveProperty("criteria");
 		expect(pair).not.toHaveProperty("why");
 		expect(pair.a.text.length).toBeGreaterThan(0);
 		expect(pair.a).not.toHaveProperty("grades");
@@ -314,5 +316,10 @@ test("a comparison with its judges sends its pairs, their samples and what they 
 	judged(started, holds("shorter"));
 	await bench.compare(["v1"]);
 	const done = Compare.detail(bench.context as never, 1);
-	expect(done?.pairs.every((pair) => pair.result === "won")).toBe(true);
+	expect(
+		done?.pairs.every((pair) =>
+			Object.values(pair.criteria ?? {}).every(({ pick }) => pick === "a"),
+		),
+	).toBe(true);
+	expect(done?.pairs[0]).not.toHaveProperty("result");
 });

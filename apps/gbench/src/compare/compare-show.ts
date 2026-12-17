@@ -102,7 +102,16 @@ function pairLines(
 		),
 	];
 	return [
-		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: judge ${pair.result ?? "at work"}${pair.calibration ? ` · human ${pair.calibration.result}${pair.calibration.result === pair.result ? "" : ", human differs"}` : ""}${gradesOf(pair)}`,
+		`compare:${detail.n}/${pair.n}  ${pair.case}, pair ${pair.nth} of ${pair.of}: judge ${
+			pair.criteria
+				? Object.entries(pair.criteria)
+						.map(
+							([name, { pick, why }]) =>
+								`${name} ${pick === "tie" ? "tie" : pick === "a" ? "won" : "lost"}${why ? ` (${why})` : ""}`,
+						)
+						.join("; ")
+				: (pair.result ?? "at work")
+		}${pair.calibration ? ` · human ${pair.calibration.result}${pair.calibration.result === pair.result ? "" : ", human differs"}` : ""}${gradesOf(pair)}`,
 		...(pair.why ? [`judge: ${pair.why}`] : []),
 		...(pair.calibration?.why ? [`human: ${pair.calibration.why}`] : []),
 		...messages.flatMap(({ role, text }) => [`${role}:`, indented(text)]),

@@ -5,16 +5,14 @@ import {
 	type Comparison,
 	type ComparisonDetail,
 	type ComparisonNumbers,
-	type CriterionStep,
 	type Count,
+	type CriterionStep,
 	casesOutOf,
 	checkWords,
 	criteriaDiffering,
 	DECISION_WORDS,
 	type ExperimentComparisons,
-	FINDING_WORDS,
 	guardrailsWords,
-	LEANS_FROM,
 	type MandateCheck,
 	pairsByCase,
 	sentRows,
@@ -29,6 +27,7 @@ import type { ComparisonRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonDetail } from "./compare-reads";
 import { correctionLines, untrustedWords } from "./corrections";
+import { CAVEAT_WORDS, evidenceRows } from "./evidence-words";
 import {
 	CONFIRMATION_WORDS,
 	decidedWords,
@@ -39,34 +38,25 @@ import {
 
 const ofAll = ({ count, of }: Count) => `${sharePercent(count / of)} %`;
 
-/** `improved  Δ +0.8 · 7.9 vs 7.1 of 10 · 30 W · 8 L · 4 T`, and what it needs said beside. */
+/** The evidence line, `Δ +0.8 · 7.9 vs 7.1 of 10`, a row per criterion, and what it needs said beside. */
 function verdictLines(
 	held: ExperimentComparisons,
 	comparison: Comparison,
 	numbers: ComparisonNumbers,
 ): string[] {
-	const { grades, pairs, cases, openFor } = numbers;
+	const { grades, cases, caveat } = numbers;
 	const inForce = held.rubrics.at(-1)?.n;
 	const { calibration, leftOut, earlier = [] } = comparison;
 	const isCalibrating = calibration !== undefined && !calibration.found;
-	const { verdict } = numbers;
-	const isSplit =
-		grades &&
-		((verdict === "better" && grades.value < 0) ||
-			(verdict === "worse" && grades.value > 0));
 	return [
 		[
 			// the agent is told what was found, as ever; the human is not, while they calibrate
 			isCalibrating
-				? `${comparison.kind === "look" ? "pilot, " : ""}${FINDING_WORDS[numbers.found]}`
+				? `${comparison.kind === "look" ? "pilot, " : ""}${numbers.evidenceLine}`
 				: verdictWords(comparison),
 			!isCalibrating && untrustedWords(comparison),
-			comparison.kind === "look" &&
-				numbers.found === "leans neither way" &&
-				`under ${sharePercent(LEANS_FROM)} % either way`,
 			grades &&
 				`Δ ${signedGrade(grades.value)} · ${grades.a.toFixed(1)} vs ${grades.b.toFixed(1)} of 10`,
-			`${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T`,
 			casesOutOf(comparison),
 			inForce !== undefined &&
 				comparison.rubric < inForce &&
@@ -87,22 +77,13 @@ function verdictLines(
 					`the samples of compare:${comparison.again} by rubric ${comparison.rubric}: its grades are not set against these`,
 				]
 			: []),
-		...(isSplit
-			? ["the picks and the grades say opposite things: read the lost pairs"]
-			: []),
-		// under 1 in 10 is usual: said only above, with what to do
-		...(numbers.againstGrades &&
-		numbers.againstGrades.count * 10 > numbers.againstGrades.of
-			? [
-					`${numbers.againstGrades.count} of ${numbers.againstGrades.of} picks went to the reply the same judge graded lower, over 1 in 10: read their why lines`,
-				]
-			: []),
+		...evidenceRows(numbers.evidence),
 		...(numbers.pickedTwice
 			? [
 					`${numbers.pickedTwice} pairs were picked twice, not the same: the first pick counts`,
 				]
 			: []),
-		...(openFor ? [`inconclusive because ${OPEN_FOR[openFor]}`] : []),
+		...(caveat ? [`read with care: ${CAVEAT_WORDS[caveat]}`] : []),
 		...[
 			guardrailsWords(numbers.guardrails, {
 				a: labelOf(held, comparison.a),
@@ -137,20 +118,13 @@ function verdictLines(
 			: []),
 		...(earlier.length
 			? [
-					// a verdict found at the third try says less
-					`comparison ${earlier.length + 1} of these two: ${earlier.map(({ n, found }) => `compare:${n}${found.startsWith("leans") ? `, pilot, ${FINDING_WORDS[found]}` : found === "not certain" ? `, ${FINDING_WORDS[found]}` : `, ${numberOf(held, comparison.a)} ${FINDING_WORDS[found]}`}`).join("; ")}`,
+					// evidence found at the third try says less
+					`comparison ${earlier.length + 1} of these two: before it ${earlier.map(({ n }) => `compare:${n}`).join(", ")}`,
 				]
 			: []),
 		...correctionLines(comparison, labelOf(held, comparison.a)),
 	];
 }
-const OPEN_FOR = {
-	"few cases": "fewer than 6 cases had a winner",
-	"pairs without a pick": "too many pairs have no pick",
-	"failed sends": "too many samples failed on one side",
-	"samples left out": "too many samples of one side were left out",
-	"worse on a guardrail": "the winner is worse on a guardrail",
-} as const;
 
 /** What was decided on it, by whom and why; the peers' opinions of its version. */
 function decidedLines(
@@ -179,10 +153,15 @@ const criterionMark = ({
 	own,
 	top,
 	guardrail,
-}: Pick<ComparisonNumbers["criteria"][number], "own" | "top" | "guardrail">) => {
-	const marks = [own && "single grader", top && `1-${top}`, guardrail && "guardrail"].filter(
-		Boolean,
-	);
+}: Pick<
+	ComparisonNumbers["criteria"][number],
+	"own" | "top" | "guardrail"
+>) => {
+	const marks = [
+		own && "single grader",
+		top && `1-${top}`,
+		guardrail && "guardrail",
+	].filter(Boolean);
 	return marks.length ? ` (${marks.join(", ")})` : "";
 };
 
@@ -228,7 +207,9 @@ function rubricTable(
 			`  ${step.name} (script${step.guardrail ? ", guardrail" : ""})`,
 			`${step.a.count} of ${step.a.of}`,
 			`${step.b.count} of ${step.b.of}`,
-			step.guardrail && step.worse ? `worse for ${step.worse === "a" ? a : b}` : "",
+			step.guardrail && step.worse
+				? `worse for ${step.worse === "a" ? a : b}`
+				: "",
 			scripts.find((each) => each.name === step.name)?.script ?? "",
 		]),
 		// the checks are rows of the same table: a program's pass or fail beside the judges' grades
@@ -285,17 +266,16 @@ function howSureLines(
 ): string[] {
 	const { judges, failed, selfCheck, choseBy, messagesLeftOut, sourced } =
 		comparison;
-	const { share, words, longer, alike, second, pairs, answersEach, grades } =
-		numbers;
+	const { words, longer, alike, second, pairs, answersEach, grades } = numbers;
 	const bias = second && second.count / second.of;
 	const instructions = held.rubrics.find(
 		(each) => each.n === comparison.rubric,
 	)?.judge;
-	const count = pairs.won + pairs.lost + pairs.tied;
+	const count = numbers.cases;
 	// an import's judge is no judge of the bench's: its biases are said whatever they are, as nobody else read its pairs
 	const { imported } = comparison;
 	const lines = [
-		`cases ${numbers.cases}${answersEach ? `, ${plural(answersEach, "sample")} each` : ""}: ${plural(count, "pair")}${pairs.noPick ? `, ${pairs.noPick} more with no pick` : ""}`,
+		`cases ${numbers.cases}${answersEach ? `, ${plural(answersEach, "sample")} each` : ""}: ${plural(count, "case")} read${pairs.noPick ? `, ${pairs.noPick} pairs with no pick` : ""}`,
 		longer &&
 			(imported || longer.count > 0.6 * longer.of) &&
 			`length bias ${ofAll(longer)}, 50 is none; ${Math.round(words.a)} words against ${Math.round(words.b)}${alike ? `; win rate at equal length ${sharePercent(alike.share)} % (${plural(alike.pairs, "pair")})` : "; no two are about as long"}`,
@@ -312,10 +292,13 @@ function howSureLines(
 			`the samples of ${labelOf(held, comparison[choseBy.side])} are those that chose it (compare:${choseBy.n}): its luck is in this`,
 	];
 	return [
-		`how sure: win rate ${sharePercent(share.value)} %, 95 % CI ${sharePercent(share.low)}–${sharePercent(share.high)}; by case, a tie as half, 50 is even${grades ? `; Δ ${signedGrade(grades.value)}, 95 % CI ${signedGrade(grades.low)} to ${signedGrade(grades.high)}` : ""}`,
+		`how sure: per criterion, win rate on cases with its 95 % CI, a tie as half, 50 is even${grades ? `; Δ ${signedGrade(grades.value)}, 95 % CI ${signedGrade(grades.low)} to ${signedGrade(grades.high)}` : ""}`,
 		...lines.flatMap((line) => (line ? [`  ${line}`] : [])),
 	];
 }
+
+/** A criterion's pick for `a`, as a pair row says it. */
+const PICK_WORDS = { a: "won", b: "lost", tie: "tied" } as const;
 
 /** How many passages dedicated judges flagged on each side: `  flagged 3 vs 0`; nothing when none. */
 const flagsCount = ({ a, b }: ComparedPair): string =>
@@ -340,7 +323,13 @@ export function pairRows(
 				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}  ${each.won} W · ${each.lost} L · ${each.tied} T${each.apart === undefined ? "" : `  ${signedGrade(each.apart)}`}`,
 				...each.pairs.map(
 					(pair) =>
-						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${
+							pair.criteria
+								? Object.entries(pair.criteria)
+										.map(([name, { pick }]) => `${name} ${PICK_WORDS[pick]}`)
+										.join(", ")
+								: (pair.result ?? "judging")
+						}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
 				),
 			];
 		}),
@@ -405,15 +394,15 @@ export function paneLines(
 	];
 }
 
-/** A version against itself: its win rate, near 50 when the judge favours no side, and its consistency. */
+/** A version against itself: each criterion near 50 when the judge favours no side, and its consistency. */
 function selfCheckLines(
 	comparison: Comparison,
 	numbers: ComparisonNumbers,
 ): string[] {
-	const { share, consistency, second, longer } = numbers;
+	const { consistency, second, longer } = numbers;
 	return [
-		`self-check, a version against itself: win rate ${sharePercent(share.value)} %${numbers.identicalCases ? ` over ${plural(numbers.cases - numbers.identicalCases, "case")}; ${numbers.identicalCases} identical, not judged;` : ","} near 50 is good`,
-		`consistency ${consistency ? `${ofAll(consistency)}, ${consistency.count} of ${consistency.of} pairs` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual`,
+		`self-check, a version against itself, per criterion near 50 is good${numbers.identicalCases ? ` (${numbers.identicalCases} identical cases, ties)` : ""}: ${numbers.evidenceLine}`,
+		`consistency ${consistency ? `${ofAll(consistency)}, ${consistency.count} of ${consistency.of} picks` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual`,
 		...(second ? [`position bias ${ofAll(second)}, 50 is none`] : []),
 		...(longer ? [`length bias ${ofAll(longer)}, 50 is none`] : []),
 		`judges ${comparison.judges.of}, blind`,

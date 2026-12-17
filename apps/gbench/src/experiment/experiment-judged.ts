@@ -3,10 +3,10 @@
 import {
 	DECISION_WORDS,
 	type DecisionBasis,
-	FINDING_WORDS,
 	type Finding,
 	NO_OTHER_JUDGE,
 	recordedWords,
+	STANDING_WORDS,
 	type VerdictKind,
 	type VersionJudgment,
 	type VersionKey,
@@ -232,7 +232,7 @@ export const versionsCompared = (
 export const luckWords = (compared: number): string[] =>
 	compared > 1
 		? [
-				`${compared} versions compared; about 1 in 40 looks improved by luck alone`,
+				`${compared} versions compared; about 1 in 40 looks better on its targets by luck alone`,
 			]
 		: [];
 
@@ -269,11 +269,17 @@ export function evidenceFor(
 	if (version && !asked.isHumans) {
 		const waits = waitsForKeep(context, experiment, version, kind);
 		if (waits) return waits;
-		if (isKeep && lost)
+		if (isKeep && lost) {
+			// the refusal names what it rests on: the evidence, its targets first (criterion-verdicts#D3)
+			const evidence =
+				"n" in lost
+					? context.records.comparisons.get(lost.n)?.setup.evidenceLine
+					: undefined;
 			return {
-				refused: `${basisWords(lost)}: only the human can keep it`,
+				refused: `${basisWords(lost)}${evidence ? ` (${evidence})` : ""}: only the human can keep it`,
 				next: [gbenchLine("show", `compare:${"n" in lost ? lost.n : ""}`)],
 			};
+		}
 	}
 	const all = [
 		...ground,
@@ -380,7 +386,7 @@ export const saidKind = (kind: VerdictKind): string =>
 export function basisWords(basis: DecisionBasis): string {
 	switch (basis.on) {
 		case "comparison":
-			return `${basis.look ? "pilot " : basis.imported ? "an imported comparison, " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${FINDING_WORDS[basis.found]}${basis.rubric ? `, under rubric ${basis.rubric}` : ""}`;
+			return `${basis.look ? "pilot " : basis.imported ? "an imported comparison, " : ""}compare:${basis.n} against ${versionWords(basis.against)}, ${STANDING_WORDS[basis.found]}${basis.rubric ? `, under rubric ${basis.rubric}` : ""}`;
 		case "script":
 			return `check ${basis.check}, ${basis.count} of ${basis.of}`;
 		case "peer":

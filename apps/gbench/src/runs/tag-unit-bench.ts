@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
-import { compareVerb } from "../compare";
+import { compareVerb, confirmVerb } from "../compare";
 import { decideVerb, experimentVerb, humanVerb } from "../experiment";
 import { labVerb, resendVerb } from "../lab";
 import { Records } from "../records";
@@ -102,6 +102,10 @@ export interface TagBench {
 		args: string[],
 		flags?: Record<string, string | boolean>,
 		inputText?: string,
+	) => Promise<VerbAnswer>;
+	confirm: (
+		args: string[],
+		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
 	human: (args: string[], answer?: string) => Promise<VerbAnswer>;
 	decide: (
@@ -216,6 +220,8 @@ export function tagBench(
 		rates: (flags) => ratesVerb(context, request("rates", [], flags)),
 		compare: (args, flags = {}, inputText) =>
 			compareVerb(context, request("compare", args, flags, inputText)),
+		confirm: (args, flags = {}) =>
+			confirmVerb(context, request("confirm", args, flags)),
 		human: (args, answer) =>
 			humanVerb(context, request("human", args, answer ? { answer } : {})),
 		decide: (args, flags = {}) =>

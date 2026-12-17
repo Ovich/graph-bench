@@ -72,6 +72,7 @@ import {
 	reopened,
 	said,
 	setAgainst,
+	setTargets,
 	testUsedAt,
 } from "./experiment-verbs";
 import { filedVerdict, isDropped } from "./experiment-verdicts";
@@ -116,6 +117,7 @@ import { waitBoundMs, waitedOnHuman } from "./experiment-wait";
 import { humanWaitsOf } from "./experiment-waits";
 import { peerNextLines } from "./peer-next-lines";
 import { triesGradesOf } from "./round-grades";
+import { targetsOf } from "./version-targets";
 
 export { ANSWERS_LEAST } from "./experiment-draws";
 export type { GateAnswer, GatedSend } from "./experiment-gate";
@@ -342,6 +344,9 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 			...(isMandate ? (["budget", "involve"] as const) : draftParts),
 		]);
 	if (baseline !== undefined) return setAgainst(context, target, baseline);
+	const targets = text(flags.targets);
+	if (targets !== undefined)
+		return setTargets(context, target, text(flags.version), targets);
 	if (rubric !== undefined)
 		return rubricGiven(context, target, rubric, request.inputText, {
 			words,
@@ -465,6 +470,8 @@ export const Experiment = {
 	selfCheckHolds,
 	/** The newest finished self-check under the rubric in force, and whether it held. */
 	selfCheck: selfCheckOf,
+	/** The criteria a version targets, as the agent named them. */
+	targetsOf,
 	gate,
 	/** A batch's sends, before the first one leaves. */
 	gateAll,

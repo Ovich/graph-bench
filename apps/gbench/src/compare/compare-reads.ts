@@ -15,7 +15,12 @@ import {
 	type HeldVersion,
 } from "../experiment";
 import { Lab } from "../lab";
-import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
+import {
+	type ComparisonRecord,
+	isJudged,
+	type PairRecord,
+	sidePicked,
+} from "../records";
 import { calibrationOf, translationsOf } from "./calibration";
 import { numbersOf, wholeOf } from "./compare-numbers";
 import { addressOf, casesUnread, commonCases } from "./compare-pairs";
@@ -27,7 +32,7 @@ const wordsIn = (text: string): number =>
 	text.split(/\s+/).filter(Boolean).length;
 
 /** A pair whose judge gave it a pick, or that needed none. */
-const isPicked = (pair: PairRecord) => pair.better !== undefined;
+const isPicked = isJudged;
 
 /** Which judges have answered: at least one pair of theirs has a pick, or none is left open. */
 export const filesAnswered = (
@@ -76,10 +81,22 @@ const ownGradesOf = (
 export const numbersIn = (
 	{ setup }: Pick<ComparisonRecord, "setup">,
 	pairs: readonly PairRecord[],
+	/** The criteria version `a` targets: they lead the evidence line. */
+	targets: readonly string[] = [],
 ): ComparisonNumbers | undefined =>
 	numbersOf(
 		pairs.map((pair) => ({
 			...pair,
+			...(pair.criteria
+				? {
+						picks: Object.fromEntries(
+							Object.entries(pair.criteria).map(([name, { pick }]) => [
+								name,
+								pick,
+							]),
+						),
+					}
+				: {}),
 			...(pair.own ? { ownGrades: ownGradesOf(pair.own) } : {}),
 			words: { a: wordsIn(pair.a.text), b: wordsIn(pair.b.text) },
 			answers: `${addressOf(pair.a)} ${addressOf(pair.b)}`,
@@ -88,7 +105,9 @@ export const numbersIn = (
 		{
 			kind: setup.kind,
 			criteria: setup.criteria.map(({ name }) => name),
-			guardrails: setup.criteria.flatMap(({ name, guardrail }) => (guardrail ? [name] : [])),
+			guardrails: setup.criteria.flatMap(({ name, guardrail }) =>
+				guardrail ? [name] : [],
+			),
 			own: setup.criteria.flatMap(({ name, own }) => (own ? [name] : [])),
 			tops: Object.fromEntries(
 				setup.criteria.flatMap(({ name, scale }) =>
@@ -103,6 +122,7 @@ export const numbersIn = (
 			),
 			isShort: setup.isShort,
 			isCut: setup.leftOut?.tooMany,
+			targets,
 		},
 	);
 
@@ -185,7 +205,13 @@ function readComparison(
 	const pairs = context.records.comparisons.pairsOf(record.id);
 	const isDone = (file: number) =>
 		pairs.every((pair) => pair.file !== file || isPicked(pair));
-	const numbers = record.ended ? numbersIn(record, pairs) : undefined;
+	const numbers = record.ended
+		? numbersIn(
+				record,
+				pairs,
+				Experiment.targetsOf(context, record.experiment, record.a),
+			)
+		: undefined;
 	const calibration = calibrationOf(record, pairs);
 	const corrected = correctedOf(context, record);
 	const held = context.records.comparisons.of(record.experiment);
@@ -210,10 +236,7 @@ function readComparison(
 						each.setup.rubric === setup.rubric,
 				);
 	const sameNumbers = same && comparisonOf(context, same).numbers;
-	const itself = sameNumbers?.consistency && {
-		...sameNumbers.consistency,
-		share: sameNumbers.share.value,
-	};
+	const itself = sameNumbers?.consistency && { ...sameNumbers.consistency };
 	return {
 		n: record.id,
 		at: record.at,
@@ -384,9 +407,15 @@ export function comparisonDetail(
 				of: held.length,
 				...(isOut
 					? {}
-					: { result: pair.better ? RESULTS[pair.better] : "no pick" }),
+					: pair.better
+						? { result: RESULTS[pair.better] }
+						: // judged by criterion: its picks are in `criteria`, no result as a whole
+							pair.criteria
+							? {}
+							: { result: "no pick" as const }),
 				first: pair.first,
 				...(pair.why && !isOut ? { why: pair.why } : {}),
+				...(pair.criteria && !isOut ? { criteria: pair.criteria } : {}),
 				...(picked
 					? (() => {
 							const calibration = {

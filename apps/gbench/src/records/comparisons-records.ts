@@ -6,6 +6,7 @@ import type {
 	CaseFacts,
 	Comparison,
 	Criterion,
+	CriterionEvidence,
 	Finding,
 	Side,
 } from "@graph-bench/contracts";
@@ -48,8 +49,12 @@ export interface ComparisonSetup
 	/** `Rubric.n`, and what its judges are told beside the criteria: a rubric that changes meanwhile changes neither. */
 	rubric?: number;
 	instructions?: string;
-	/** What it found, kept as it ended: a decision asks for it where no pick is read. */
+	/** Its standing on version `a`'s targets, kept as it ended (criterion-verdicts#D3): the gate's word, never shown. */
 	found?: Finding;
+	/** Each criterion's evidence, kept as it ended: what a keep's confirmation records. */
+	evidence?: CriterionEvidence[];
+	/** The same in one line, the targets first, as it ended: what a refusal that rests on it cites. */
+	evidenceLine?: string;
 	/** Too many sends failed, or pairs ended without a pick, for any verdict. */
 	isVoid?: true;
 	/** A self-check, as it ended: whether the judges favoured no side and picked the same both ways round. */
@@ -120,6 +125,9 @@ export interface PairRecord {
 	first: Side;
 	/** Its file's place from 1; absent for a pair no judge has to read. */
 	file?: number;
+	/** By criterion, the pairwise judge's pick for a side and its reason (criterion-verdicts#D2). */
+	criteria?: Record<string, { pick: Side | "tie"; why?: string }>;
+	/** @deprecated records of before: a pick as a whole; read only as "judged", and as a tie of two equal replies. */
 	better?: Side | "tie";
 	/** Its judge wrote another pick for it too. */
 	twice?: true;
@@ -130,6 +138,11 @@ export interface PairRecord {
 	checks?: Record<Side, Record<string, CheckMark | null>>;
 	why?: string;
 }
+
+/** A judge has answered on it: a pick on its criteria, or, in records of before, a pick as a whole. */
+export const isJudged = (
+	pair: Pick<PairRecord, "criteria" | "better">,
+): boolean => pair.criteria !== undefined || pair.better !== undefined;
 
 /** A criterion's dedicated judges: their files, each a share of the comparison's replies. */
 export interface OwnFiles {

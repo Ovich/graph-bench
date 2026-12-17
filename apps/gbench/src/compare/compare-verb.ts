@@ -35,16 +35,17 @@ import { firstOf, plural } from "../lib/plural";
 import { selfCommand } from "../lib/self-command";
 import { answerOf, refused as refusedAnswer } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
-import type {
-	ComparisonRecord,
-	ComparisonSetup,
-	ExperimentRecord,
-	PairRecord,
-	Records,
+import {
+	type ComparisonRecord,
+	type ComparisonSetup,
+	type ExperimentRecord,
+	isJudged,
+	type PairRecord,
+	type Records,
 } from "../records";
 import { checkedPairs, scriptsError, scriptsOf } from "./compare-checks";
 import { importedComparison } from "./compare-import";
-import { checkStepOf, lacksPicks } from "./compare-numbers";
+import { checkStepOf, foundOnTargets } from "./compare-numbers";
 import { comparisonsIn } from "./compare-overview";
 import {
 	addressOf,
@@ -981,7 +982,7 @@ function isUnpicked(context: LabContext, open: ComparisonRecord): boolean {
 	return (
 		!written &&
 		!open.setup.calibration &&
-		pairs.every((pair) => pair.file === undefined || !pair.better)
+		pairs.every((pair) => pair.file === undefined || !isJudged(pair))
 	);
 }
 
@@ -1052,7 +1053,7 @@ const withLines = (answer: VerbAnswer, lines: readonly string[]): VerbAnswer =>
 
 /** Each judge's file that is not there, written; a comparison's files can always be had again. */
 function writeMissing(
-	context: LabContext,
+	_context: LabContext,
 	record: ComparisonRecord,
 	pairs: readonly PairRecord[],
 ): void {
@@ -1202,7 +1203,7 @@ function readPicks(
 		setup.own,
 		held.map((pair) => picked.get(pair.n) ?? pair),
 	);
-	const open = pairs.filter((pair) => !pair.better);
+	const open = pairs.filter((pair) => !isJudged(pair));
 	const status = judgeFilesStatus(record, held);
 	// read as it comes in: a file is done when whole, or failed once quiet; one still writing is waited for. Asked by
 	// the agent, once its judges said they are done: a file with any answer is done, what it misses goes to a fresh judge
@@ -1251,23 +1252,22 @@ function readPicks(
 		writeMissing(context, asked, comparisons.pairsOf(id));
 		return judgesAnswer(context, asked, files, EXIT.stillRunning);
 	}
-	const numbers = numbersIn(record, pairs);
+	const targets = Experiment.targetsOf(context, record.experiment, record.a);
+	const numbers = numbersIn(record, pairs, targets);
 	comparisons.pick(id, setup.own ? pairs : [...picked.values()], {
 		isEnded: true,
 		...(numbers
 			? {
 					setup: {
 						...setup,
-						found: numbers.found,
-						...(setup.isShort || setup.leftOut?.tooMany || lacksPicks(pairs)
-							? { isVoid: true }
-							: {}),
+						found: foundOnTargets(setup.kind, numbers, targets),
+						evidence: numbers.evidence,
+						evidenceLine: numbers.evidenceLine,
+						...(numbers.caveat ? { isVoid: true } : {}),
 						...(setup.kind === "selfCheck"
 							? {
 									selfCheck:
-										!setup.isShort &&
-										!lacksPicks(pairs) &&
-										Experiment.selfCheckHolds(numbers)
+										!numbers.caveat && Experiment.selfCheckHolds(numbers)
 											? "passed"
 											: "failed",
 								}
@@ -1300,7 +1300,10 @@ const hasSources = (facts: Record<string, { source?: string }>): boolean =>
 const guardrailOf = (step: CheckStep): "held" | "breached" | "not checked" =>
 	!step.byCase?.of ? "not checked" : step.worse === "a" ? "breached" : "held";
 
-function guardrailState(step: CheckStep, label: Record<"a" | "b", string>): string {
+function guardrailState(
+	step: CheckStep,
+	label: Record<"a" | "b", string>,
+): string {
 	const { of = 0, aLower = 0 } = step.byCase ?? {};
 	const state = guardrailOf(step);
 	return state === "breached"
@@ -1378,7 +1381,9 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 				.slice(0, EXAMPLES_MOST),
 		);
 		// a plain check states its counts; only a guardrail is read as holding or broken
-		const tail = ran.guardrail ? `  guardrail ${guardrailState(step, label)}` : "";
+		const tail = ran.guardrail
+			? `  guardrail ${guardrailState(step, label)}`
+			: "";
 		return [
 			`${checkWords(step, label)}  (${ran.script}, ${ran.hash}${ran.guardrail ? ", guardrail" : ""})${tail}`,
 			...failing,

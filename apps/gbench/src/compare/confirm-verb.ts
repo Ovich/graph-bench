@@ -9,6 +9,7 @@ import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
+import { evidenceLine } from "./compare-numbers";
 import { compareVerb } from "./compare-verb";
 
 /** Samples a case, each side, when neither the flag nor the mandate says. */
@@ -88,6 +89,9 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 				[
 					...(reopenedText ? [reopenedText] : []),
 					keepWords(kept.label, confirmation),
+					...(confirmation.evidence
+						? [evidenceLine(confirmation.evidence, confirmation.targets)]
+						: []),
 				].join("\n"),
 				["gbench show '@exp'"],
 				EXIT.done,
@@ -103,9 +107,7 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 	// the new samples a side holds on a lab: answered, read by no comparison of the two, nor by a keep
 	const freshOn = (key: string, lab: string): number => {
 		const version = versions.get(key);
-		const request = version?.cases.get(
-			version.caseOfLab.get(lab) ?? "",
-		)?.name;
+		const request = version?.cases.get(version.caseOfLab.get(lab) ?? "")?.name;
 		return request
 			? context.records.tries
 					.ofVariant(request)
@@ -152,7 +154,10 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 					`confirm ${kept.label} against ${other?.label ?? against}: ${samples} new samples a case on all ${labs.length} cases, the tuning set and the test set, about ${moneyText(dollars)}`,
 					"draw them, then run this line again: it compares them, blind, under the rubric in force",
 				].join("\n"),
-				[...lines, gbenchLine("confirm", kept.address, "--samples", `${samples}`)],
+				[
+					...lines,
+					gbenchLine("confirm", kept.address, "--samples", `${samples}`),
+				],
 				EXIT.done,
 			),
 		};

@@ -63,15 +63,21 @@ test("one line: it writes the files, waits for the judges, then gives the verdic
 	expect(done.exit).toBe(EXIT.done);
 	expect(done.data).not.toHaveProperty("lastPickAt");
 	expect(done.text).toMatch(
-		/^compare:1 {2}v1 "shorter" vs the original \(baseline\)\nimproved /,
+		/^compare:1 {2}v1 "shorter" vs the original \(baseline\)\nbetter on clear 100 % \(63–100\), answers them 100 % \(63–100\)\n/,
 	);
-	expect(done.next).toEqual(["gbench decide v1 keep '<reason>'"]);
+	expect(done.text).not.toMatch(/winner|improved|inconclusive/i);
+	// no targets named: naming them comes first, never guessed
+	expect(done.next).toEqual([
+		"gbench experiment --version v1 --targets '<criterion>,<criterion>'",
+		"gbench decide v1 drop '<reason>'",
+		"gbench decide v1 continue '<reason>'",
+	]);
 	expect(numbersIn(done)).toMatchObject({
-		verdict: "better",
 		cases: 8,
-		pairs: { won: 24, lost: 0, tied: 0, noPick: 0 },
-		second: { count: 12, of: 24 },
+		pairs: { noPick: 0 },
+		second: { count: 24, of: 48 },
 	});
+	expect(numbersIn(done)).not.toHaveProperty("verdict");
 	// again: the same answer, nothing asked of anyone
 	expect((await bench.compare(["v:c0x-2", "original"])).text).toBe(done.text);
 	expect((await bench.compare(["original", "v:c0x-2"])).text).toBe(done.text);
@@ -83,9 +89,8 @@ test("one line: it writes the files, waits for the judges, then gives the verdic
 	expect(detail.pairs[0]).toMatchObject({
 		nth: 1,
 		of: 3,
-		result: "won",
-		a: { grade: 8, words: 3 },
-		b: { grade: 6 },
+		criteria: { clear: { pick: "a" } },
+		a: { words: 3 },
 	});
 });
 
@@ -99,9 +104,8 @@ test("a judge's file: told the scale and the rubric, the facts, two replies, and
 	await send("shorter");
 	const files = filesOf(await bench.compare(["v:c0x-2"]));
 	const text = files.map((path) => readFileSync(path, "utf8")).join("\n");
-	expect(text).toContain(
-		"10  fully met; a demanding reader would change nothing",
-	);
+	expect(text).toContain('Then pick: "A", "B", or "tie"');
+	expect(text).toContain("Never say which reply is better as a whole");
 	expect(text).toContain("  answers them: Does it meet what was asked?");
 	expect(text).not.toContain("under 9 words");
 	// no variant, version, case or comparison by name; the words of the version stand in no request shown
@@ -144,8 +148,8 @@ test("a look: every case drawn, no verdict, the side it leans to; then a full co
 	).toBe(26);
 	judged(look, holds("shorter"));
 	const said = await bench.compare(["v:c0x-2"], { pairs: "1" });
-	expect(said.text).toContain("pilot, leans improved");
-	expect(numbersIn(said).verdict).toBe("not certain");
+	expect(said.text).toContain("pilot, better on clear");
+	expect(numbersIn(said)).not.toHaveProperty("verdict");
 	// the whole comparison is for a keep: a look leads to a decision
 	expect(said.next).toEqual([
 		"gbench decide v1 continue '<reason>'",
@@ -173,7 +177,7 @@ test("broken and missing lines go once to a fresh judge, under new ids; then the
 	const { picks, pairs } = judgeFileRead(path);
 	const lines = pairs.map((pair) => lineOf(pair, holds("shorter")));
 	const broken = JSON.parse(lines[1] as string);
-	broken.grades_1.clear = 11;
+	broken.criteria.clear.pick = "C";
 	writeFileSync(
 		picks,
 		["```", "not json", JSON.stringify(broken), ...lines.slice(2), "```"].join(
@@ -192,15 +196,10 @@ test("broken and missing lines go once to a fresh judge, under new ids; then the
 	writeFileSync(asked.picks, lineOf(asked.pairs[0] as never, holds("shorter")));
 	const done = await bench.compare(["v:c0x-2"]);
 	expect(done.exit).toBe(EXIT.done);
-	expect(numbersIn(done).pairs).toEqual({
-		won: 7,
-		lost: 0,
-		tied: 0,
-		noPick: 1,
-	});
+	expect(numbersIn(done).pairs).toEqual({ noPick: 1 });
 	// 1 of 8 without a pick is over 1 in 10
-	expect(numbersIn(done).verdict).toBe("not certain");
-	expect(done.text).toContain("1 more with no pick");
+	expect(numbersIn(done).caveat).toBe("pairs without a pick");
+	expect(done.text).toContain("read with care: too many pairs have no pick");
 });
 
 test("judges that may not write: their lines handed over at once, whatever else is in them", async () => {
@@ -216,7 +215,7 @@ test("judges that may not write: their lines handed over at once, whatever else 
 		`Here are my picks:\n${lines.join("\n")}\nDone.`,
 	);
 	expect(done.exit).toBe(EXIT.done);
-	expect(numbersIn(done).pairs.won).toBe(12);
+	expect(numbersIn(done).evidence[0]).toMatchObject({ wins: 6, cases: 6 });
 });
 
 test("a judge's file that is gone is written again, the same", async () => {
@@ -251,12 +250,11 @@ test("a version against itself: each pair in both orders, with two judges, and h
 	expect(done.text).toContain("self-check, a version against itself");
 	// a version against itself: its win rate near 50, its judge's consistency apart
 	expect(done.text).toMatch(
-		/self-check, a version against itself: win rate \d+ %, near 50 is good\nconsistency 0 %, 0 of 6 pairs: the same pick when a pair is shown both ways round, 70 to 90 % is usual/,
+		/self-check, a version against itself, per criterion near 50 is good: same on clear, answers them\nconsistency 0 %, 0 of 12 picks: the same pick when a pair is shown both ways round, 70 to 90 % is usual/,
 	);
 	expect(numbersIn(done)).toMatchObject({
-		verdict: "not certain",
-		consistency: { count: 0, of: 6 },
-		second: { count: 0, of: 12 },
+		consistency: { count: 0, of: 12 },
+		second: { count: 0, of: 24 },
 	});
 });
 
@@ -286,7 +284,7 @@ test("--replies: the judge reads the reader's text; a reply without a line, and 
 	// an empty reply loses, and no judge is asked
 	const done = await bench.compare(["v:c0x-2"], flags, lines.join("\n"));
 	expect(done.exit).toBe(EXIT.done);
-	expect(numbersIn(done).pairs.won).toBe(12);
+	expect(numbersIn(done).evidence[0]).toMatchObject({ wins: 6, cases: 6 });
 	expect(numbersIn(done).grades).toBeUndefined();
 	expect(done.text).toMatch(/as-shown@[0-9a-f]{4}/);
 	expect(detailOf(bench, 1).pairs[0]).toMatchObject({
@@ -326,4 +324,34 @@ test("refused, each with the line that helps", async () => {
 	expect(why.exit).toBe(EXIT.refused);
 	expect(why.text).toContain("a judge needs 2 to 5 criteria");
 	expect(existsSync("nothing")).toBe(false);
+});
+
+test("--targets: the version's criteria, of the rubric only, lead its evidence line; refused without --version or with another name", async () => {
+	const { bench, send } = await made(8);
+	await send("shorter");
+	const alone = await bench.experimentVerb({ targets: "clear" });
+	expect(alone.exit).toBe(EXIT.refused);
+	expect(alone.next).toEqual([
+		"gbench experiment --version v12 --targets '<criterion>,<criterion>'",
+	]);
+	const unknown = await bench.experimentVerb({
+		version: "v1",
+		targets: "clear,warmth",
+	});
+	expect(unknown.exit).toBe(EXIT.refused);
+	expect(unknown.text).toContain(
+		"--targets takes the rubric's criteria, comma-separated (clear, answers them): not warmth",
+	);
+	const set = await bench.experimentVerb({
+		version: "v1",
+		targets: "answers them",
+	});
+	expect(set.exit).toBe(EXIT.done);
+	expect(set.next).toEqual(["gbench compare v1"]);
+	judged(await bench.compare(["v1"]), (one, two) => holds("shorter")(one, two));
+	const done = await bench.compare(["v1"]);
+	expect(done.text.split("\n")[1]).toBe(
+		"better on answers them 100 % (63–100), clear 100 % (63–100)",
+	);
+	expect(done.next).toEqual(["gbench decide v1 keep '<reason>'"]);
 });

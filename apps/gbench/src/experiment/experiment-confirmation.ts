@@ -21,6 +21,7 @@ import {
 	ORIGINAL,
 	versionsOf,
 } from "./experiment-versions";
+import { targetsOf } from "./version-targets";
 
 /** What a kept version is measured from: the original; where it was never sent, what was first compared with. */
 export const startOf = (
@@ -200,8 +201,13 @@ export function confirmationOf(
 		state === "waiting"
 			? lackingFor(context, experiment, key, against, older !== undefined)
 			: {};
+	// what the newest comparison that tells found, criterion by criterion, and what the version targets (criterion-verdicts#D3)
+	const evidence = held.at(-1)?.setup.evidence;
+	const targets = targetsOf(context, experiment.id, key);
 	return {
 		...{ state, against, by },
+		...(evidence ? { evidence } : {}),
+		...(targets.length ? { targets } : {}),
 		...(older ? { older } : {}),
 		...(dollars ? { dollars } : {}),
 		...(open ? { open } : {}),

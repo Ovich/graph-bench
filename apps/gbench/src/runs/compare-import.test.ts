@@ -77,7 +77,8 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 	expect(head).toMatch(
 		/^compare:\d+ {2}v1 "shorter" vs the original \(baseline\)$/,
 	);
-	expect(lines[1]).toMatch(/^improved /);
+	// a file of before gives a pick alone: one criterion, the judge's pick
+	expect(lines[1]).toMatch(/^better on the judge's pick \d+ % /);
 	expect(done.text).toContain("cases 12");
 	// its judge named, its biases given whatever they are
 	expect(done.text).toContain(
@@ -91,8 +92,15 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 		kind: "imported",
 		imported: { judge: "sonnet-judge-v5", blind: true },
 		numbers: {
-			verdict: "better",
-			pairs: { won: 19, lost: 3, tied: 2 },
+			evidence: [
+				{
+					criterion: "the judge's pick",
+					wins: 9,
+					ties: 2,
+					losses: 1,
+					cases: 12,
+				},
+			],
 			consistency: { count: 11, of: 12 },
 		},
 	});
@@ -116,7 +124,7 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 		{ import: "fewer.jsonl" },
 		linesOf(cases.slice(0, 10), () => "a"),
 	);
-	expect(fewer.text.split("\n")[1]).toMatch(/^improved .*10 of 12 cases/);
+	expect(fewer.text.split("\n")[1]).toMatch(/^better on .*10 of 12 cases/);
 });
 
 test("imported is history wherever comparisons are shown, and decides nothing that needs the bench's judges", async () => {
@@ -152,7 +160,7 @@ test("imported is history wherever comparisons are shown, and decides nothing th
 		imported: true,
 	});
 	expect((await bench.show("v1")).text).toContain(
-		`continue: reads better (an imported comparison, compare:${n} against the original, improved)`,
+		`continue: reads better (an imported comparison, compare:${n} against the original, not settled on its targets)`,
 	);
 	// decided: continue may rest on it, a keep not
 	const going = await bench.decide(["v1", "go-on", "dates kept"]);

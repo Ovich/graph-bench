@@ -239,12 +239,11 @@ function estimateOf(
 	);
 }
 
-/** Whether a finished self-check holds: no side favoured, the same pick both ways round most of the time. */
+/** Whether a finished self-check holds: no side favoured on any criterion, the same pick both ways round most of the time. */
 export function selfCheckHolds(numbers: ComparisonNumbers): boolean {
-	const { share, consistency } = numbers;
+	const { evidence, consistency } = numbers;
 	return (
-		share.low <= 0.5 &&
-		share.high >= 0.5 &&
+		evidence.every(({ ci95: [low, high] }) => low <= 0.5 && high >= 0.5) &&
 		consistency !== undefined &&
 		consistency.of > 0 &&
 		consistency.count / consistency.of >= SELF_CHECK_CONSISTENCY_LEAST
@@ -710,7 +709,9 @@ function partWords(
 			{
 				const checks = rubric.checks.filter((each) => each.by === "script");
 				const run = checks.filter((each) => each.script).length;
-				const guardrails = rubric.checks.filter((each) => each.guardrail).length;
+				const guardrails = rubric.checks.filter(
+					(each) => each.guardrail,
+				).length;
 				const own = rubric.checks.filter((each) => each.own);
 				return `${criteriaOf(rubric).length} judged of at most 5${own.length ? ` (${plural(own.length, "single grader")}: ${own.map((each) => each.name).join(", ")})` : ""}, ${plural(checks.length, "check")}${run ? ` (${run} run by the bench)` : ""}${
 					guardrails

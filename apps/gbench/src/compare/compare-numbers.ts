@@ -1,29 +1,28 @@
-// What a comparison's picks come to. A human believes these numbers, so every rule is here, and nothing else is:
-//  1. a pick is worth 1 to the side it chose, 0 to the other, half to each on a tie;
+// What a comparison's picks come to, criterion by criterion (criterion-verdicts#D1): there is no overall pick. A human
+// believes these numbers, so every rule is here, and nothing else is:
+//  1. on a criterion, a pick is worth 1 to the side it chose, 0 to the other, half to each on a tie;
 //  2. several answers to one case are not several witnesses: a case counts once, as the mean of its pairs;
-//  3. the result is the mean over the cases, with a t interval: mean ± t × spread between the cases ÷ √cases;
-//  4. better or worse only when even (a half) lies outside the interval, and at least 6 cases are not even;
+//  3. a criterion's win rate is the mean over the cases, with a t interval: mean ± t × spread between the cases ÷ √cases;
+//  4. better or worse on it only when even (a half) lies outside the interval;
 //  5. grades explain and never decide: their differences are worked out the same way, case by case. Two equal replies are
 //     a difference of nothing; a pair with an empty reply has no grade and is in none of them;
-//  6. what says how a judge leans counts only the pairs a judge read;
-//  7. a guardrail holds the winner: paired by case, a side is worse on it when its cases go down clearly more often than up
-//     (a two-sided sign test at 5 %); a winner worse on a guardrail is no verdict. A guardrail nothing could be read for is not
-//     checked, never passed.
-import {
-	type Bar,
-	type CheckStep,
-	type ComparisonNumbers,
-	type ComparisonVerdict,
-	type Count,
-	type CriterionEvidence,
-	type CriterionPick,
-	type GradeStep,
-	type GuardrailWord,
-	type Interval,
-	leanOf,
-	type Side,
-	type Threshold,
-	type Trust,
+//  6. what says how a judge leans counts only the picks a judge gave;
+//  7. a guardrail holds the version: paired by case, it is breached when its cases go down clearly more often than up
+//     (a two-sided sign test at 5 %). A guardrail nothing could be read for is not checked, never passed.
+import type {
+	Bar,
+	CheckStep,
+	ComparisonNumbers,
+	Count,
+	CriterionEvidence,
+	CriterionPick,
+	Finding,
+	GradeStep,
+	GuardrailWord,
+	Interval,
+	Side,
+	Threshold,
+	Trust,
 } from "@graph-bench/contracts";
 
 /** One pair as it was judged. */
@@ -31,7 +30,8 @@ export interface JudgedPair {
 	case: string;
 	/** Which side the judge was shown first. */
 	first: Side;
-	/** Absent when no judge gave a usable pick: the pair is left out of every number. */
+	/** A pick for the whole pair from no judge of criteria: two equal replies, an empty one, a pick of before or of an
+	 * import. Each criterion reads it last, after its own pick and its grades. */
 	better?: Side | "tie";
 	/** By criterion, the pairwise judge's pick (criterion-verdicts#D2); absent in files of before, read from the grades. */
 	picks?: Record<string, CriterionPick>;
@@ -114,9 +114,6 @@ function byCaseOf<Pair extends Pick<JudgedPair, "case">>(
 		mean(held.map(({ value }) => value)),
 	);
 }
-
-const worthOf = ({ better }: JudgedPair): number | undefined =>
-	better === undefined ? undefined : { a: 1, tie: 0.5, b: 0 }[better];
 
 /** The share of the picks `a` has, over the cases. */
 function shareOf(byCase: readonly number[]): Interval {
@@ -204,9 +201,16 @@ function criterionBar(
 	return { bar: barOf(threshold, countOn("a"), countOn("b")) };
 }
 
-/** Too many pairs without a pick for any verdict. */
-export const lacksPicks = (all: readonly Pick<JudgedPair, "better">[]) =>
-	all.filter((pair) => !pair.better).length > all.length * NO_PICK_MOST;
+/** A judge, or the replies themselves, settled it: picks on its criteria, grades, or a pick of before. */
+const isRead = (pair: JudgedPair): boolean =>
+	pair.picks !== undefined ||
+	pair.better !== undefined ||
+	pair.grades !== undefined ||
+	pair.ownGrades !== undefined;
+
+/** Too many pairs without a pick to read the evidence plainly. */
+export const lacksPicks = (all: readonly JudgedPair[]) =>
+	all.filter((pair) => !isRead(pair)).length > all.length * NO_PICK_MOST;
 
 /** Two-sided sign test: whether `down` against `up` is clearly more than chance, at 5 %. */
 export function isClearlyMore(down: number, up: number): boolean {
@@ -305,7 +309,11 @@ function guardrailsOf(
 	return [...judged, ...scripted];
 }
 
-/** What a finished comparison says; undefined when no pair has a pick. `isShort`: too many sends failed on one side. */
+/** Every pairwise pick of a pair, by criterion: what says how the judge leans (rule 6). */
+const judgePicksOf = (pair: JudgedPair): CriterionPick[] =>
+	Object.values(pair.picks ?? {});
+
+/** What a finished comparison says; undefined when no pair was read. `isShort`: too many sends failed on one side. */
 export function numbersOf(
 	all: readonly JudgedPair[],
 	options: {
@@ -330,50 +338,36 @@ export function numbersOf(
 		isCut?: boolean;
 		/** By criterion, from calibration; absent, `not calibrated`. */
 		trust?: Readonly<Record<string, Trust>>;
+		/** The criteria version `a` targets: they lead the evidence line. */
+		targets?: readonly string[];
 	},
 ): ComparisonNumbers | undefined {
-	const pairs = all.filter((pair) => pair.better !== undefined);
+	const pairs = all.filter(isRead);
 	if (pairs.length === 0) return undefined;
-	const byCase = byCaseOf(pairs, worthOf);
-	// a self-check's win rate over the judged cases: a case of identical replies only is a tie nobody judged
-	const identical =
-		options.kind === "selfCheck"
-			? new Set(
-					[...Map.groupBy(pairs, (pair) => pair.case)]
-						.filter(([, held]) => held.every((pair) => pair.isEqual))
-						.map(([of]) => of),
-				)
-			: new Set();
-	const judged = pairs.filter((pair) => !identical.has(pair.case));
-	const share = shareOf(
-		identical.size && judged.length ? byCaseOf(judged, worthOf) : byCase,
-	);
-	const uneven = byCase.filter((each) => each !== 0.5).length;
+	const cases = new Set(pairs.map((pair) => pair.case)).size;
+	const identical = [...Map.groupBy(pairs, (pair) => pair.case)].filter(
+		([, held]) => held.every((pair) => pair.isEqual),
+	).length;
 	const noPick = all.length - pairs.length;
 	const perCase = new Set(
 		[...Map.groupBy(pairs, (pair) => pair.case).values()].map(
 			(held) => held.length,
 		),
 	);
-	const found: ComparisonVerdict =
-		share.low > 0.5 ? "better" : share.high < 0.5 ? "worse" : "not certain";
-	const openBefore = options.isShort
+	const caveat = options.isShort
 		? "failed sends"
 		: options.isCut
 			? "samples left out"
 			: lacksPicks(all)
 				? "pairs without a pick"
-				: uneven < CASES_APART_LEAST
-					? "few cases"
-					: undefined;
-	const isVerdict = options.kind === "full" || options.kind === "imported";
+				: undefined;
 	const checks = (options.scripts ?? []).map((each) => {
 		const step = checkStepOf(all, each);
 		return each.threshold
 			? { ...step, bar: barOf(each.threshold, step.a, step.b) }
 			: step;
 	});
-	// a criterion's numbers read its dedicated judge's grades where it has one, the picking judge's otherwise
+	// a criterion's grades read its dedicated judge's where it has one, the picking judge's otherwise
 	const byCriterion = pairs.map((pair) =>
 		pair.ownGrades
 			? {
@@ -395,52 +389,8 @@ export function numbersOf(
 		})),
 		checks,
 	);
-	// the winner worse on a guardrail: no verdict
-	const winner = found === "better" ? "a" : found === "worse" ? "b" : undefined;
-	const guardrailBreached = guardrails.some(
-		(guardrail) => guardrail.state === "worse" && guardrail.worse === winner,
-	);
-	const openFor =
-		guardrailBreached && winner ? "worse on a guardrail" : openBefore;
-	const isOpen = !isVerdict || openFor !== undefined;
-	const verdict = isOpen ? "not certain" : found;
-
-	const graded = pairs.filter((pair) => pair.grades);
-	// a judge outside the bench may give picks alone: what reads the picks reads them all
-	const read = options.kind === "imported" ? pairs : graded;
-	const chosen = read.filter((pair) => pair.better !== "tie");
-	const longer = countOf(
-		chosen.flatMap(({ words, better }) =>
-			words.a === words.b ? [] : [words.a > words.b === (better === "a")],
-		),
-	);
-	const alike = graded.filter(
-		({ words }) =>
-			Math.min(words.a, words.b) >= ALIKE_LEAST * Math.max(words.a, words.b),
-	);
-	const isLook = options.kind === "look";
-	const orders = [...Map.groupBy(read, (pair) => pair.answers).values()];
-	const second = countOf(chosen.map((pair) => pair.better !== pair.first));
-	const consistency =
-		options.kind === "selfCheck" || options.kind === "imported"
-			? countOf(
-					orders.flatMap(([one, other]) =>
-						one && other ? [one.better === other.better] : [],
-					),
-				)
-			: undefined;
-	const againstGrades = countOf(
-		chosen.map(({ grades, better }) => {
-			const apart = grades ? wholeOf(grades.a) - wholeOf(grades.b) : 0;
-			return better === "a" ? apart < 0 : apart > 0;
-		}),
-	);
-	const equal = pairs.filter((pair) => pair.isEqual).length;
-	const twice = pairs.filter((pair) => pair.twice).length;
-	const ended = (better: JudgedPair["better"]) =>
-		pairs.filter((pair) => pair.better === better).length;
 	const evidence = criterionEvidence(
-		all,
+		pairs,
 		{
 			criteria: options.criteria.map((name) => ({
 				name,
@@ -453,41 +403,81 @@ export function numbersOf(
 		},
 		options.trust,
 	);
+	const graded = pairs.filter((pair) => pair.grades);
+	const isLook = options.kind === "look";
+	// how the judge leans: each pairwise pick on a criterion is one witness; a judge outside the bench gives a pair's pick alone
+	const leansOn = pairs.flatMap((pair) =>
+		(pair.picks
+			? judgePicksOf(pair)
+			: options.kind === "imported" && pair.better
+				? [pair.better]
+				: []
+		).map((pick) => ({ pair, pick })),
+	);
+	const chosen = leansOn.filter(({ pick }) => pick !== "tie");
+	const longer = countOf(
+		chosen.flatMap(({ pair: { words }, pick }) =>
+			words.a === words.b ? [] : [words.a > words.b === (pick === "a")],
+		),
+	);
+	const alike = leansOn.filter(
+		({ pair: { words } }) =>
+			Math.min(words.a, words.b) >= ALIKE_LEAST * Math.max(words.a, words.b),
+	);
+	const second = countOf(chosen.map(({ pair, pick }) => pick !== pair.first));
+	const orders = [
+		...Map.groupBy(
+			pairs.filter((pair) => pair.picks || pair.better),
+			(pair) => pair.answers,
+		).values(),
+	];
+	const sameOrder = (one: JudgedPair, other: JudgedPair): boolean[] =>
+		one.picks && other.picks
+			? Object.entries(one.picks).map(
+					([name, pick]) => other.picks?.[name] === pick,
+				)
+			: [one.better === other.better];
+	const consistency =
+		options.kind === "selfCheck" || options.kind === "imported"
+			? countOf(
+					orders.flatMap(([one, other]) =>
+						one && other ? sameOrder(one, other) : [],
+					),
+				)
+			: undefined;
+	const equal = pairs.filter((pair) => pair.isEqual).length;
+	const twice = pairs.filter((pair) => pair.twice).length;
 	return {
 		evidence,
-		verdict,
-		found: isLook ? leanOf(share.value) : verdict,
-		...(isVerdict && openFor && found !== "not certain" ? { openFor } : {}),
-		share,
-		cases: byCase.length,
-		...(identical.size && judged.length
-			? { identicalCases: identical.size }
+		evidenceLine: evidenceLine(evidence, options.targets),
+		...(caveat ? { caveat } : {}),
+		cases,
+		...(identical && options.kind === "selfCheck"
+			? { identicalCases: identical }
 			: {}),
-		uneven,
 		...(perCase.size === 1 && !noPick
-			? { answersEach: pairs.length / byCase.length }
+			? { answersEach: pairs.length / cases }
 			: {}),
-		pairs: { won: ended("a"), lost: ended("b"), tied: ended("tie"), noPick },
+		pairs: { noPick },
 		...(equal ? { equal } : {}),
 		...(graded.length ? { grades: stepOf(pairs, wholeOf, T_95, isLook) } : {}),
-		criteria:
-			graded.length || byCriterion.some((pair) => pair.grades)
-				? options.criteria.map((name) => ({
-						name,
-						...(options.guardrails?.includes(name)
-							? { guardrail: true as const }
-							: {}),
-						...(options.own?.includes(name) ? { own: true as const } : {}),
-						...(options.tops?.[name] ? { top: options.tops[name] } : {}),
-						...criterionBar(byCriterion, name, options.thresholds?.[name]),
-						...stepOf(
-							byCriterion,
-							(grades) => grades[name] as number,
-							T_99,
-							isLook,
-						),
-					}))
-				: [],
+		criteria: byCriterion.some((pair) => pair.grades)
+			? options.criteria.map((name) => ({
+					name,
+					...(options.guardrails?.includes(name)
+						? { guardrail: true as const }
+						: {}),
+					...(options.own?.includes(name) ? { own: true as const } : {}),
+					...(options.tops?.[name] ? { top: options.tops[name] } : {}),
+					...criterionBar(byCriterion, name, options.thresholds?.[name]),
+					...stepOf(
+						byCriterion,
+						(grades) => grades[name] as number,
+						T_99,
+						isLook,
+					),
+				}))
+			: [],
 		...(checks.length ? { checks } : {}),
 		...(guardrails.length ? { guardrails } : {}),
 		words: {
@@ -497,14 +487,49 @@ export function numbersOf(
 		...(longer ? { longer } : {}),
 		...(longer && longer.count > LONGER_WINS_MOST * longer.of && alike.length
 			? {
-					alike: { share: mean(byCaseOf(alike, worthOf)), pairs: alike.length },
+					alike: {
+						share: mean(alike.map(({ pick }) => PICK_WORTH[pick])),
+						pairs: new Set(alike.map(({ pair }) => pair)).size,
+					},
 				}
 			: {}),
-		...(againstGrades?.count ? { againstGrades } : {}),
 		...(twice ? { pickedTwice: twice } : {}),
 		...(second ? { second } : {}),
 		...(consistency ? { consistency } : {}),
 	};
+}
+
+/**
+ * Where a comparison leaves version `a` on the criteria it targets (criterion-verdicts#D3, the gate's own word, never
+ * shown): `better` when every target is clearly better and no guardrail breached; `worse` when a target is clearly worse
+ * or a guardrail breached; `not certain` otherwise, and always without targets: never guessed.
+ */
+export function standingOnTargets(
+	evidence: readonly CriterionEvidence[],
+	targets: readonly string[],
+): "better" | "worse" | "not certain" {
+	const targeted = evidence.filter((each) => targets.includes(each.criterion));
+	if (evidence.some((each) => each.guardrail === "breached")) return "worse";
+	if (targeted.some((each) => standingOf(each) === "worse")) return "worse";
+	return targeted.length &&
+		targeted.every((each) => standingOf(each) === "better")
+		? "better"
+		: "not certain";
+}
+
+/** The gate's word for a finished comparison, kept on its record: a look only leans (criterion-verdicts#D3, A). */
+export function foundOnTargets(
+	kind: "full" | "look" | "selfCheck" | "imported",
+	{ evidence }: Pick<ComparisonNumbers, "evidence">,
+	targets: readonly string[],
+): Finding {
+	const standing = standingOnTargets(evidence, targets);
+	if (kind !== "look") return standing;
+	return standing === "better"
+		? "leans better"
+		: standing === "worse"
+			? "leans worse"
+			: "leans neither way";
 }
 
 /** A criterion as the evidence reads it: a guardrail, a single grader's (`own`), or a script. */
@@ -525,7 +550,7 @@ function pickOn(
 	const grades = own ? pair.ownGrades : (pair.grades ?? pair.ownGrades);
 	const a = grades?.a[name];
 	const b = grades?.b[name];
-	if (a === undefined || b === undefined) return undefined;
+	if (a === undefined || b === undefined) return pair.better;
 	return a > b ? "a" : a < b ? "b" : "tie";
 }
 
@@ -632,7 +657,7 @@ const ratedOn = (each: CriterionEvidence): string =>
 	`${each.criterion} ${percent(each.winRate)} % (${percent(each.ci95[0])}–${percent(each.ci95[1])})${each.trust === "not trusted" ? " (not trusted)" : ""}`;
 
 /**
- * The evidence in one line, the targets first, never a winner (criterion-verdicts#D3):
+ * The evidence in one line, the targets first, never an overall pick (criterion-verdicts#D3):
  * `better on clear 68 % (55–79), fits the posting 61 % (48–73) · same on plain · guardrails held`.
  */
 export function evidenceLine(

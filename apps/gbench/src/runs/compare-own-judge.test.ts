@@ -49,7 +49,10 @@ const ownFilesOf = (answer: VerbAnswer): string[] =>
 		);
 
 /** An dedicated judge at work: each reply alone, graded by a rule on its words, a flag where it is not the top grade. */
-function dedicatedJudged(answer: VerbAnswer, gradeOf: (reply: string) => number) {
+function dedicatedJudged(
+	answer: VerbAnswer,
+	gradeOf: (reply: string) => number,
+) {
 	for (const path of ownFilesOf(answer)) {
 		const text = readFileSync(path, "utf8");
 		const answers = /and nothing else, to\n(.*)\n/.exec(text)?.[1] ?? "";
@@ -113,10 +116,10 @@ test("an dedicated judge: its own files, the picking judge never grades it, its 
 	const read = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	expect(read.exit).toBe(EXIT.done);
 	const shown = await bench.show("compare:1");
-	expect(shown.text).toContain(
-		"inconclusive because the winner is worse on a guardrail",
+	expect(shown.text).toContain("guardrail breached on no BS");
+	expect(shown.text).toMatch(
+		/no BS \(single grader, 1-5, guardrail\)\s+2\.0\s+5\.0/,
 	);
-	expect(shown.text).toMatch(/no BS \(single grader, 1-5, guardrail\)\s+2\.0\s+5\.0/);
 	expect(shown.text).toMatch(/flagged 1 vs 0/);
 	const pair = await bench.show("compare:1/1");
 	expect(pair.text).toContain("flagged (no BS):");
@@ -151,7 +154,7 @@ function gradedAs(
 	}
 }
 
-test("anchors under the picking judge: graded 1 to 5, a 6 is no grade", async () => {
+test("anchors under the pairwise judge: picked by them; a line of before graded 6 on them is no pick", async () => {
 	const anchored = async () => {
 		const all = await comparedBench(6, {
 			n: "2",
@@ -167,7 +170,9 @@ test("anchors under the picking judge: graded 1 to 5, a 6 is no grade", async ()
 		.split("\n")
 		.flatMap((line) => /Read (.*judge-\d+\.txt), whole/.exec(line)?.[1] ?? []);
 	const { told } = judgeFileRead(path ?? "");
-	expect(told).toContain("graded by those, from 1 to 5");
+	expect(told).toContain(
+		"is read by those: pick the reply that stands higher on them",
+	);
 	expect(told).toContain("5  every claim backed, nothing added for show");
 	gradedAs(
 		asked,

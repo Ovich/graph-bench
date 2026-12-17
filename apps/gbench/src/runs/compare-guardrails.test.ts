@@ -22,7 +22,10 @@ const SHORT = {
 async function made(guardrail: boolean) {
 	const all = await comparedBench(6, {
 		n: "2",
-		good: [...RUBRIC, { ...SHORT, by: "script", ...(guardrail ? { guardrail: true } : {}) }],
+		good: [
+			...RUBRIC,
+			{ ...SHORT, by: "script", ...(guardrail ? { guardrail: true } : {}) },
+		],
 	});
 	benches.push(all.bench);
 	// "much shorter answer N": 4 words, over the guardrail; the original's "original answer N", 3
@@ -30,16 +33,14 @@ async function made(guardrail: boolean) {
 	return all;
 }
 
-test("the winner clearly worse on a script guardrail: inconclusive, the guardrail and the pass rates said", async () => {
+test("a version clearly worse on a script guardrail: the guardrail breached, the pass rates said", async () => {
 	const { bench } = await made(true);
 	const asked = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	judged(asked, holds("shorter"));
 	const read = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	expect(read.exit).toBe(EXIT.done);
 	const shown = await bench.show("compare:1");
-	expect(shown.text).toContain(
-		"inconclusive because the winner is worse on a guardrail",
-	);
+	expect(shown.text).toContain("guardrail breached on short");
 	expect(shown.text).toMatch(/guardrails: short worse for /);
 	expect(shown.text).toMatch(
 		/scripts: short v1 .* 0\/12 · the original 12\/12/,
@@ -58,12 +59,12 @@ test("the winner clearly worse on a script guardrail: inconclusive, the guardrai
 	]);
 });
 
-test("the same script with no guardrail: the verdict stands, the pass rates beside it", async () => {
+test("the same script with no guardrail: evidence alone, the pass rates beside it", async () => {
 	const { bench } = await made(false);
 	judged(await bench.compare(["v:c0x-2"], { pairs: "2" }), holds("shorter"));
 	await bench.compare(["v:c0x-2"], { pairs: "2" });
 	const shown = await bench.show("compare:1");
-	expect(shown.text).not.toContain("worse on a guardrail");
+	expect(shown.text).not.toContain("guardrail breached");
 	expect(shown.text).toMatch(
 		/scripts: short v1 .* 0\/12 · the original 12\/12/,
 	);

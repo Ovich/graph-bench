@@ -29,7 +29,7 @@ export function judgeFileRead(path: string): {
 		picks,
 		pairs: cases.map((each) => {
 			const [, facts = "", id = "", one = "", two = ""] =
-				/^([\s\S]*?)^(p-\w+)\n {2}reply 1:\n([\s\S]*?)\n {2}reply 2:\n([\s\S]*)$/m.exec(
+				/^([\s\S]*?)^(p-\w+)\n {2}reply A:\n([\s\S]*?)\n {2}reply B:\n([\s\S]*)$/m.exec(
 					each,
 				) ?? [];
 			const plain = (reply: string) => reply.replace(/^ {4}/gm, "").trim();
@@ -39,18 +39,35 @@ export function judgeFileRead(path: string): {
 }
 
 export type Rule = (one: string, two: string) => "1" | "2" | "tie";
+/** A judge's line, per criterion (criterion-verdicts#D2): the rule's pick on every criterion, reason first. */
 export const lineOf = (pair: SeenPair, rule: Rule, names = RUBRIC) => {
 	const better = rule(...pair.replies);
-	const grades = (grade: number) =>
-		Object.fromEntries(names.map(({ name }) => [name, grade]));
+	const pick = { 1: "A", 2: "B", tie: "tie" }[better];
 	return JSON.stringify({
 		pair: pair.id,
-		grades_1: grades(better === "1" ? 8 : 6),
-		grades_2: grades(better === "2" ? 8 : 6),
-		better,
-		why: `by the rule: ${better}`,
+		criteria: Object.fromEntries(
+			names.map(({ name }) => [name, { why: `by the rule: ${better}`, pick }]),
+		),
 	});
 };
+
+/** Each version compared targets every criterion of the rubric: what keeps and confirmations rest on (criterion-verdicts#D3). */
+export async function targetedAll(
+	bench: {
+		experimentVerb: (
+			flags: Record<string, string | boolean>,
+		) => Promise<VerbAnswer>;
+	},
+	versions: readonly string[],
+	names = RUBRIC,
+): Promise<void> {
+	for (const version of versions)
+		if (version !== "original")
+			await bench.experimentVerb({
+				version,
+				targets: names.map(({ name }) => name).join(","),
+			});
+}
 
 export const filesOf = (answer: VerbAnswer): string[] =>
 	answer.text

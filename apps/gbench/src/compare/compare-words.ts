@@ -1,16 +1,13 @@
-// What a finished comparison says in the CLI: the verdict, the share, each difference with its interval, and what a judge
-// may have leaned to; then the one command that follows.
+// What a finished comparison says in the CLI: each criterion's evidence (criterion-verdicts#D1), each grade difference
+// with its interval, and what a judge may have leaned to; then the one command that follows.
 import {
 	type Comparison,
 	type Count,
 	casesOutOf,
 	dollarsText,
 	EXIT,
-	FINDING_WORDS,
-	type Finding,
 	type GradeStep,
 	type Interval,
-	LEANS_FROM,
 	sharePercent,
 	signedGrade,
 	type VerbAnswer,
@@ -29,6 +26,7 @@ import { calibrationNext } from "./calibration";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonOf, namesOf } from "./compare-reads";
 import { correctionLines, correctionNext, untrustedWords } from "./corrections";
+import { CAVEAT_WORDS, evidenceRows } from "./evidence-words";
 import { paneOf } from "./pane-lines";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
@@ -39,43 +37,22 @@ const between = ({ low, high }: Interval, sure = ""): string =>
 const isFewApart = ({ low, high, clear, differ }: GradeStep): boolean =>
 	!clear && differ < 6 && (low > 0 || high < 0);
 
-/** Why a share clear of even is no verdict. */
-const OPEN_FOR = {
-	"few cases": "fewer than 6 cases differ",
-	"pairs without a pick": "too many pairs have no pick",
-	"failed sends": "too many samples failed on one side",
-	"samples left out": "too many samples of one side were left out",
-	"worse on a guardrail": "the winner is worse on a guardrail",
-} as const;
-
 function foundWords(said: Comparison): string {
 	const { kind, numbers } = said;
 	if (kind === "selfCheck") return "self-check of the judge";
 	if (!numbers) return "nothing to say";
 	const on = casesOutOf(said);
-	const found = `${FINDING_WORDS[numbers.found]}${on ? `, on ${on}` : ""}`;
+	const found = `${numbers.evidenceLine}${on ? `, on ${on}` : ""}${numbers.caveat ? `; read with care: ${CAVEAT_WORDS[numbers.caveat]}` : ""}`;
 	if (kind === "imported")
 		return `${found}, imported · judged outside the bench · ${said.imported?.judge}${said.imported?.blind ? ", blind" : ""}`;
-	return kind === "look"
-		? `pilot, ${found}${numbers.found === "leans neither way" ? `: under ${sharePercent(LEANS_FROM)} % either way` : ""}`
-		: `${found}${numbers.openFor ? `, for ${OPEN_FOR[numbers.openFor]}` : ""}`;
+	return kind === "look" ? `pilot, ${found}` : found;
 }
 
-const earlierWords = (found: Finding, name = ""): string =>
-	found.startsWith("leans")
-		? `, pilot, ${FINDING_WORDS[found]}`
-		: found === "not certain"
-			? `, ${FINDING_WORDS[found]}`
-			: `, ${name} ${FINDING_WORDS[found]}`;
-
-/** The comparisons of the same two before it: a verdict found at the third try says less. */
-const repeatLines = (
-	{ earlier = [] }: Comparison,
-	names: { a: string },
-): string[] =>
+/** The comparisons of the same two before it: evidence found at the third try says less. */
+const repeatLines = ({ earlier = [] }: Comparison): string[] =>
 	earlier.length
 		? [
-				`comparison ${earlier.length + 1} of these two: ${earlier.map(({ n, found }) => `compare:${n}${earlierWords(found, names.a.split(" ")[0])}`).join("; ")}`,
+				`comparison ${earlier.length + 1} of these two: before it ${earlier.map(({ n }) => `compare:${n}`).join(", ")}`,
 			]
 		: [];
 
@@ -87,7 +64,7 @@ function numberLines(
 ) {
 	const { numbers, kind } = said;
 	if (!numbers) return ["no judge gave a pick: nothing to say"];
-	const { share, cases, pairs, grades, criteria, longer, second } = numbers;
+	const { cases, pairs, grades, criteria, longer, second, evidence } = numbers;
 	const leans = [
 		...(longer
 			? [`length bias ${outOf(longer)} (wins of the longer reply)`]
@@ -97,10 +74,10 @@ function numberLines(
 			: []),
 	];
 	const bias = leans.length ? `${leans.join(", ")}; 50 is none` : "";
-	const size = `${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T on ${plural(cases, "case")}${pairs.noPick ? `, ${pairs.noPick} without a pick` : ""}`;
+	const size = `${plural(cases, "case")}${pairs.noPick ? `, ${pairs.noPick} pairs without a pick` : ""}`;
 	if (kind === "selfCheck")
 		return [
-			`self-check, a version against itself: win rate ${sharePercent(share.value)} %${numbers.identicalCases ? ` over ${plural(numbers.cases - numbers.identicalCases, "case")}; ${numbers.identicalCases} identical, not judged;` : ","} near 50 is good · consistency ${numbers.consistency ? `${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} pairs` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual${bias ? `; ${bias}` : ""}`,
+			`self-check, a version against itself, per criterion near 50 is good${numbers.identicalCases ? ` (${numbers.identicalCases} identical cases, ties)` : ""}: ${numbers.evidenceLine} · consistency ${numbers.consistency ? `${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} picks` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual${bias ? `; ${bias}` : ""}`,
 		];
 	const rows = [
 		...(grades ? [{ name: "Δ grade", sure: "", ...grades }] : []),
@@ -113,10 +90,11 @@ function numberLines(
 	];
 	const width = Math.max(0, ...rows.map(({ name }) => name.length));
 	return [
-		`win rate ${sharePercent(share.value)} % for ${names.a}, 95 % CI ${sharePercent(share.low)}–${sharePercent(share.high)}; by case, a tie as half, 50 is even. ${size}`,
+		`per criterion, win rate for ${names.a} on cases, a tie as half, 50 is even; ${size}`,
+		...evidenceRows(evidence),
 		...rows.map(
 			(each) =>
-				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} vs ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ: inconclusive` : ""}`,
+				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} vs ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ` : ""}`,
 		),
 		[
 			`${said.imported ? `judged outside the bench, ${grades ? "grades given" : "picks only"}${numbers.consistency ? `, consistency ${outOf(numbers.consistency)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
@@ -141,11 +119,7 @@ function noteLines(
 ): string[] {
 	const { numbers, choseBy } = said;
 	const failed = said.failed.a + said.failed.b;
-	const { verdict, grades, againstGrades, pickedTwice } = numbers ?? {};
-	const isSplit =
-		grades &&
-		((verdict === "better" && grades.value < 0) ||
-			(verdict === "worse" && grades.value > 0));
+	const { pickedTwice } = numbers ?? {};
 	return [
 		...correctionLines(said, names.a),
 		...(said.again
@@ -153,16 +127,7 @@ function noteLines(
 					`the samples of compare:${said.again} by rubric ${said.rubric}: its grades are not set against these`,
 				]
 			: []),
-		...repeatLines(said, names),
-		...(isSplit
-			? ["the picks and the grades say opposite things: read the lost pairs"]
-			: []),
-		// under 1 in 10 is usual: said only above, with what to do
-		...(againstGrades && againstGrades.count * 10 > againstGrades.of
-			? [
-					`${againstGrades.count} of ${againstGrades.of} picks went to the reply the same judge graded lower, over 1 in 10: read their why lines`,
-				]
-			: []),
+		...repeatLines(said),
 		...(pickedTwice
 			? [
 					`${pickedTwice} pairs were picked twice, not the same: the first pick counts`,
@@ -266,12 +231,12 @@ function blockLines(
 	const isOpen = calibration && !calibration.found;
 	if (!numbers || !a || !b || said.kind !== "full" || said.fromStart || isOpen)
 		return [];
-	const { verdict, share, pairs, grades, criteria } = numbers;
+	const { grades, criteria, evidence, evidenceLine } = numbers;
 	const isBaseline =
 		Experiment.reference(context, experiment).version === b.key;
 	const isAsked =
 		isBaseline &&
-		verdict === "better" &&
+		record.setup.found === "better" &&
 		said.rubric === Experiment.rubrics(experiment).length;
 	const named = (is: (each: (typeof criteria)[number]) => boolean) =>
 		criteria
@@ -302,9 +267,8 @@ function blockLines(
 		})
 		.join(", ");
 	const rows = {
-		improved: named((each) => each.clear && each.value > 0),
-		regressed: named((each) => each.clear && each.value < 0),
-		inconclusive: named((each) => !each.clear),
+		"grades up": named((each) => each.clear && each.value > 0),
+		"grades down": named((each) => each.clear && each.value < 0),
 		checks,
 		change: a.name,
 		judges: untrustedWords(said),
@@ -315,7 +279,8 @@ function blockLines(
 	return [
 		"for the human, as it stands:",
 		`exp:${experiment.id}${isAsked ? ` · keep ${a.address}?` : ""}`,
-		`${a.address} vs ${b.address}${isBaseline ? " (baseline)" : ""}   ${FINDING_WORDS[verdict]}${grades ? `  Δ ${signedGrade(grades.value)}` : ""}   ${pairs.won} W · ${pairs.lost} L · ${pairs.tied} T   win rate ${sharePercent(share.value)} %, 95 % CI ${sharePercent(share.low)}–${sharePercent(share.high)}`,
+		`${a.address} vs ${b.address}${isBaseline ? " (baseline)" : ""}   ${evidenceLine}${grades ? `  Δ ${signedGrade(grades.value)}` : ""}`,
+		...evidenceRows(evidence),
 		...Object.entries(rows).flatMap(([name, row]) =>
 			row ? [`${name.padEnd(12)}  ${row}`] : [],
 		),
@@ -417,10 +382,10 @@ function decisionsOf(
 				"<their words>",
 			),
 		];
-	const { verdict, share } = said.numbers;
+	const standing = record.setup.found;
 	if (said.kind === "look" || said.kind === "imported") {
 		const decisions =
-			share.value >= 0.5
+			standing !== "worse" && standing !== "leans worse"
 				? [decide("continue"), decide("drop")]
 				: [decide("drop"), decide("continue")];
 		// the whole comparison is for a keep; asked for with too few answers, what it lacks
@@ -439,9 +404,23 @@ function decisionsOf(
 		const { next } = Experiment.afterKeep(context, experiment, version);
 		return next.length ? next : ["gbench show '@exp'"];
 	}
-	return verdict === "better"
+	// no targets: what it was made to improve is the agent's to name first, never guessed (criterion-verdicts#D3)
+	const targetsFirst =
+		experiment &&
+		!Experiment.targetsOf(context, experiment.id, version.key).length
+			? [
+					gbenchLine(
+						"experiment",
+						"--version",
+						version.address,
+						"--targets",
+						"<criterion>,<criterion>",
+					),
+				]
+			: [];
+	return standing === "better"
 		? [decide("keep")]
-		: verdict === "worse"
+		: standing === "worse"
 			? [decide("drop")]
-			: [decide("drop"), decide("continue")];
+			: [...targetsFirst, decide("drop"), decide("continue")];
 }

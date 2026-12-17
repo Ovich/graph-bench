@@ -1376,6 +1376,8 @@ export type ExperimentEventKind =
 	| "ended"
 	/** `exp:<n> --reopen`: an ended one running again. */
 	| "reopened"
+	/** `--version v12 --targets …`: the criteria a version targets; its text `{"version","targets"}` (criterion-verdicts#D3). */
+	| "targets"
 	/** A running experiment's budget or involvement raised or changed, with the person's words. */
 	| "mandate changed";
 

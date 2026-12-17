@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { EXIT } from "@graph-bench/contracts";
 import { Experiment } from "../experiment";
 import { basisOf } from "../experiment/experiment-judged";
-import { comparedBench, holds, judged } from "./compare-bench";
+import { comparedBench, holds, judged, targetedAll } from "./compare-bench";
 import type { TagBench } from "./tag-unit-bench";
 
 const benches: TagBench[] = [];
@@ -34,6 +34,7 @@ const compared = async (
 	args: string[],
 	flags: Record<string, string | boolean> = {},
 ) => {
+	await targetedAll(bench, args);
 	judged(await bench.compare(args, flags), holds("shorter"));
 	return bench.compare(args, flags);
 };
@@ -186,7 +187,10 @@ test("after a keep: its answers again with the price, then how far from the orig
 	expect(yes.text).toMatch(
 		/is kept\. Part of .* To check: fresh samples from both, about \$0\.\d+, judged again/,
 	);
-	expect(yes.next).toEqual(["gbench confirm v1 --samples 5", "gbench show '@exp'"]);
+	expect(yes.next).toEqual([
+		"gbench confirm v1 --samples 5",
+		"gbench show '@exp'",
+	]);
 	// a new version against answers that chose the reference: said
 	await send("shorter and kinder", "2");
 	const lucky = await compared(bench, ["v:c0x-3"], { pairs: "2" });

@@ -81,7 +81,7 @@ function peersOf(value: unknown): Mandate["peers"] | MandateRefusal {
 }
 
 const CHECKS_FORM =
-	'rubric: { "judged": [{ name, asks, grader?, guardrail?, scale?, brief?, threshold? }], at most 5, "checks": [{ name, passes_when, script, guardrail?, threshold? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; grader: "pairwise" (default: an LLM reads both answers and picks) or "single" (an LLM grades each answer alone, told brief); a check is a programmatic grader, deterministic: script "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; guardrail: true, the winner must not be clearly worse on it; scale: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by them; threshold: { "min": 4, "share": 0.9 } (a check: { "share": 0.9 }), a bar read beside the verdict, never blocking';
+	'rubric: { "judged": [{ name, asks, grader?, guardrail?, scale?, brief?, threshold? }], at most 5, "checks": [{ name, passes_when, script, guardrail?, threshold? }], any number, 2 or more in all, each name its own, "judge": "<brief file>" }; grader: "pairwise" (default: an LLM reads both answers and picks) or "single" (an LLM grades each answer alone, told brief); a check is a programmatic grader, deterministic: script "words 45-65", "numbers-in-sources" or a file of the project\'s checks folder; guardrail: true, the version must not be clearly worse on it; scale: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by them; threshold: { "min": 4, "share": 0.9 } (a check: { "share": 0.9 }), a bar read beside the evidence, never blocking';
 /** Judged criteria a rubric holds at most; a script's checks, any number. */
 export const JUDGED_MOST = 5;
 
@@ -99,8 +99,7 @@ function checkError(check: unknown): string | undefined {
 		return `${kind} ${name}: by is now grader: "grader": "pairwise" or "single"; a check is graded by its script`;
 	if (
 		check.grader !== undefined &&
-		(kind === "check" ||
-			(check.grader !== PAIRWISE && check.grader !== SINGLE))
+		(kind === "check" || (check.grader !== PAIRWISE && check.grader !== SINGLE))
 	)
 		return kind === "check"
 			? `check ${name}: grader: a check is a programmatic grader, its script names it`

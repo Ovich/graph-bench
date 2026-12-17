@@ -65,7 +65,7 @@ export type {
 	PairSide,
 	RanScript,
 } from "./comparisons-records";
-export { sidePicked } from "./comparisons-records";
+export { isJudged, sidePicked } from "./comparisons-records";
 export type {
 	ExperimentEventRecord,
 	ExperimentRecord,

@@ -5,7 +5,6 @@ import { writeFileSync } from "node:fs";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { numbersIn } from "../compare/compare-reads";
 import { pairsPicked } from "../compare/judge-files";
-import { Experiment } from "../experiment";
 import type { ComparisonRecord, PairRecord } from "../records";
 import {
 	comparedBench,
@@ -38,6 +37,13 @@ async function found(
 	rule: Rule,
 	flags: Record<string, string | boolean> = {},
 ): Promise<VerbAnswer> {
+	// the version targets every criterion: what keeps and confirms rest on (criterion-verdicts#D3)
+	const [version = ""] = args;
+	if (version !== "original")
+		await bench.experimentVerb({
+			version,
+			targets: RUBRIC.map(({ name }) => name).join(","),
+		});
 	judged(await bench.compare(args, flags), rule);
 	const { fresh: _, ...again } = flags;
 	return bench.compare(args, again);
@@ -69,7 +75,7 @@ test("a keep on a comparison the version lost is the human's alone, and what it 
 	const refused = await keep(bench, "v1");
 	expect(refused.exit).toBe(EXIT.refused);
 	expect(refused.text).toContain(
-		"compare:1 against the original, regressed: only the human",
+		"compare:1 against the original, worse on a target or a guardrail (worse on clear 0 % (0–37), answers them 0 % (0–37)): only the human can keep it",
 	);
 	expect(refused.next).toEqual(["gbench show compare:1"]);
 	const theirs = await keep(bench, "v1", "I like it");
@@ -77,7 +83,7 @@ test("a keep on a comparison the version lost is the human's alone, and what it 
 	expect(theirs.text).toContain("rests on the human");
 	const drop = await bench.decide(["v1", "drop", "it lost"], { agreed: "go" });
 	expect(drop.text).toContain(
-		"rests on compare:1 against the original, regressed",
+		"rests on compare:1 against the original, worse on a target or a guardrail",
 	);
 });
 
@@ -85,7 +91,7 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 	const { bench, send } = await made(7, { n: "1" });
 	await send("shorter", "1");
 	const look = await found(bench, ["v1"], holds("shorter"));
-	expect(look.text).toContain("pilot, leans improved");
+	expect(look.text).toContain("pilot, better on clear");
 	expect(look.next).toEqual([
 		"gbench resend --tag t --version original --n 3 --missing",
 		"gbench resend --tag t --version v1 --n 3 --missing",
@@ -104,7 +110,7 @@ test("one answer a case is a look, whatever is asked, and its replies are never 
 			...(line.includes("original") ? { version: "original" } : {}),
 		});
 	const full = await found(bench, ["v1"], holds("shorter"));
-	expect(full.text).toMatch(/vs the original \(baseline\)\nimproved /);
+	expect(full.text).toMatch(/vs the original \(baseline\)\nbetter on clear /);
 	expect(shared(readBy(bench, 1), readBy(bench, 2))).toEqual([]);
 });
 
@@ -132,13 +138,13 @@ test("a full comparison stands until --fresh, and the next says which came befor
 		],
 	});
 	expect(fresh.text).toContain(
-		"comparison 3 of these two: compare:1, inconclusive; compare:2, pilot, leans even",
+		"comparison 3 of these two: before it compare:1, compare:2",
 	);
 	// out of the cases it could read: the 14 shared hold 6 with answers no comparison before had read
-	expect(fresh.text).toMatch(/\nimproved .* {2}6 fresh cases\n/);
+	expect(fresh.text).toMatch(/\nbetter on clear .* {2}6 fresh cases\n/);
 	const shown = await bench.show("exp:1");
 	expect(shown.text).toMatch(
-		/ {2}compare:3 {2}v1 vs original {2}improved {2}.* {2}6 fresh cases/,
+		/ {2}compare:3 {2}v1 vs original {2}better on clear .* {2}6 fresh cases/,
 	);
 	// recorded before the bench kept its fresh cases: worked out from what the comparisons before it read
 	const { comparisons } = bench.context.records;
@@ -146,7 +152,7 @@ test("a full comparison stands until --fresh, and the next says which came befor
 	expect(freshCases).toHaveLength(6);
 	comparisons.pick(3, [], { setup: before as never });
 	expect((await bench.show("compare:3")).text).toMatch(
-		/\nimproved .* {2}6 fresh cases\n/,
+		/\nbetter on clear .* {2}6 fresh cases\n/,
 	);
 });
 
@@ -157,8 +163,16 @@ test("what a comparison found is kept as it ends, the same as a read works out",
 	await found(bench, ["v1"], holds("shorter"), { pairs: "1" });
 	const { comparisons } = bench.context.records;
 	for (const record of comparisons.of(1)) {
-		const numbers = numbersIn(record, comparisons.pairsOf(record.id));
-		expect(numbers?.found).toBe((record as ComparisonRecord).setup.found);
+		const numbers = numbersIn(record, comparisons.pairsOf(record.id), [
+			"clear",
+			"answers them",
+		]);
+		expect(numbers?.evidence).toEqual(
+			(record as ComparisonRecord).setup.evidence,
+		);
+		expect(numbers?.evidenceLine).toBe(
+			(record as ComparisonRecord).setup.evidenceLine,
+		);
 	}
 });
 
@@ -172,24 +186,20 @@ test("a pair picked twice, not the same: the first pick counts, and it is told",
 		first: "a",
 		file: 1,
 	} as PairRecord;
-	const line = (better: string) =>
-		JSON.stringify({
-			pair: "p-1",
-			grades_1: { clear: 8 },
-			grades_2: { clear: 3 },
-			better,
-			why: "",
-		});
+	const line = (pick: string) =>
+		JSON.stringify({ pair: "p-1", criteria: { clear: { why: "", pick } } });
 	const picked = (text: string, held = pair) =>
 		pairsPicked(text, [held], [{ name: "clear", asks: "" }]);
-	expect(picked(`${line("1")}\n${line("1")}`)[0]?.twice).toBeUndefined();
-	const [twice] = picked(`${line("1")}\n${line("2")}`);
-	expect(twice).toMatchObject({ better: "a", twice: true });
-	// the second one written after the first was read
-	expect(picked(line("2"), { ...pair, better: "a" })[0]).toMatchObject({
-		better: "a",
+	expect(picked(`${line("A")}\n${line("A")}`)[0]?.twice).toBeUndefined();
+	const [twice] = picked(`${line("A")}\n${line("B")}`);
+	expect(twice).toMatchObject({
+		criteria: { clear: { pick: "a" } },
 		twice: true,
 	});
+	// the second one written after the first was read
+	expect(
+		picked(line("B"), { ...pair, criteria: { clear: { pick: "a" } } })[0],
+	).toMatchObject({ criteria: { clear: { pick: "a" } }, twice: true });
 });
 
 test("a look is what go on rests on, before a script's count; the answer names the version, not a request of it", async () => {
@@ -257,7 +267,7 @@ test("while a keep waits for new answers, what is sent leads to them", async () 
 		fresh: true,
 	});
 	expect(again.text).toContain(
-		"comparison 2 of these two: compare:1, v1 improved",
+		"comparison 2 of these two: before it compare:1",
 	);
 });
 
@@ -296,9 +306,10 @@ test("a confirmation drawn, or with its judges, is not drawn again: every send k
 	]);
 });
 
-test("better on the whole says what did not get better; a look near even does not lean", async () => {
+test("each criterion says its own: better on one, the same on another; a look near even is the same", async () => {
 	const { bench, send } = await made(12, { n: "2" });
 	await send("shorter", "2");
+	await bench.experimentVerb({ version: "v1", targets: "clear" });
 	for (const path of filesOf(await bench.compare(["v1"]))) {
 		const { picks, pairs } = judgeFileRead(path);
 		writeFileSync(
@@ -306,27 +317,29 @@ test("better on the whole says what did not get better; a look near even does no
 			pairs
 				.map((pair) => {
 					const line = JSON.parse(lineOf(pair, holds("shorter")));
-					for (const grades of [line.grades_1, line.grades_2])
-						grades["answers them"] = 7;
+					line.criteria["answers them"].pick = "tie";
 					return JSON.stringify(line);
 				})
 				.join("\n"),
 		);
 	}
 	const said = (await bench.compare(["v1"])).text.split("\n");
-	expect(said[1]).toMatch(/^improved /);
+	expect(said[1]).toBe("better on clear 100 % (74–100) · same on answers them");
 	// what the agent sends the human, whole
 	expect(said.slice(said.indexOf("for the human, as it stands:") + 1)).toEqual([
 		"exp:1 · keep v1?",
+		"v1 vs original (baseline)   better on clear 100 % (74–100) · same on answers them",
 		expect.stringMatching(
-			/^v1 vs original \(baseline\) {3}improved {2}Δ \+\d\.\d {3}24 W · 0 L · 0 T {3}win rate 100 %, 95 % CI \d+–100$/,
+			/^ {2}clear {9}100 % \(95 % CI 74–100\) {2}12 W · 0 T · 0 L on 12 cases · pairwise$/,
 		),
-		expect.stringMatching(/^improved {6}clear \+\d\.\d$/),
-		"inconclusive  answers them",
+		expect.stringMatching(
+			/^ {2}answers them {2}50 % .*0 W · 12 T · 0 L on 12 cases · pairwise$/,
+		),
 		"change        shorter",
 		expect.stringMatching(/^unconfirmed {3}fresh samples of both/),
 		"1 of 1 version compared · compare:1",
 	]);
+	expect(said.join("\n")).not.toMatch(/winner|improved|inconclusive/i);
 	// 7 picks of 12 for it
 	await send("kinder", "2");
 	const look = await bench.compare(["v2"], { pairs: "1" });
@@ -334,8 +347,10 @@ test("better on the whole says what did not get better; a look near even does no
 	let at = 0;
 	judged(look, (one, two) => holds(at++ < 7 ? "kinder" : "original")(one, two));
 	const near = await bench.compare(["v2"], { pairs: "1" });
-	expect(near.text).toContain("pilot, leans even  under 60 % either way");
-	expect(near.data).toMatchObject({ numbers: { share: { value: 7 / 12 } } });
+	expect(near.text).toContain("pilot, same on clear, answers them");
+	expect(near.data).toMatchObject({
+		numbers: { evidence: [{ winRate: 7 / 12 }, { winRate: 7 / 12 }] },
+	});
 });
 
 test("go on draws more of that version; the end names versions, and what was never judged", async () => {
@@ -380,13 +395,12 @@ test("the block for the human asks only where a keep is theirs to say: a loss, a
 	await send("kinder");
 	const lost = (await found(bench, ["v1"], holds("original"))).text;
 	expect(lost).toContain(
-		"for the human, as it stands:\nexp:1\nv1 vs original (baseline)   regressed",
+		"for the human, as it stands:\nexp:1\nv1 vs original (baseline)   worse on clear",
 	);
-	expect(lost).toContain("regressed     clear");
 	expect(lost).not.toContain("unconfirmed ");
 	const rival = (await found(bench, ["v2", "v1"], holds("kinder"))).text;
 	expect(rival).toContain(
-		"for the human, as it stands:\nexp:1\nv2 vs v1   improved",
+		"for the human, as it stands:\nexp:1\nv2 vs v1   better on clear",
 	);
 	const pilot = await found(bench, ["v2"], holds("kinder"), { pairs: "1" });
 	expect(pilot.text).not.toContain("for the human");
@@ -410,7 +424,7 @@ test("--why over 60 characters is taken, and told; one within them is not", asyn
 // ── replies no reader sees ──
 
 /** Every sample of both as its reader sees it; the first of one case each are left out on one side. */
-const repliesOf = (bench: TagBench, cases: string[], gone: number) =>
+const repliesOf = (_bench: TagBench, cases: string[], gone: number) =>
 	cases
 		.flatMap((of, at) =>
 			[of, `${of}-2`].flatMap((variant) =>
@@ -429,9 +443,9 @@ const repliesOf = (bench: TagBench, cases: string[], gone: number) =>
 		.join("\n");
 
 test("--replies may leave a sample out: its pair goes, and it is said beside the verdict; over 1 in 10 of a side there is none", async () => {
-	for (const [gone, verdict] of [
-		[2, "better"],
-		[3, "not certain"],
+	for (const [gone, caveat] of [
+		[2, undefined],
+		[3, "samples left out"],
 	] as const) {
 		const { bench, cases, send } = await made(11, { n: "2" });
 		await send("shorter", "2");
@@ -449,16 +463,19 @@ test("--replies may leave a sample out: its pair goes, and it is said beside the
 		expect(said.data).toMatchObject({
 			leftOut: { a: gone, b: 0, why: ["tool call alone"] },
 			failed: { a: 0, b: 0 },
-			numbers: { verdict, pairs: { won: 22 - gone } },
+			numbers: { evidence: [{ cases: 11 }, { cases: 11 }] },
 		});
+		expect((said.data as { numbers: { caveat?: string } }).numbers.caveat).toBe(
+			caveat,
+		);
 		expect((await bench.show("exp:1")).text).toMatch(
 			new RegExp(`compare:\\d+ {2}v1 vs original .* ${gone} left out`),
 		);
-		if (verdict === "better") continue;
+		if (!caveat) continue;
 		expect(said.text).toContain("too many samples of one side were left out");
 		// judged again by a later rubric, they are still left out
 		expect(said.data).toMatchObject({
-			numbers: { openFor: "samples left out" },
+			numbers: { caveat: "samples left out" },
 		});
 	}
 });

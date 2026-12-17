@@ -6,7 +6,6 @@ import {
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	type ExperimentVersion,
-	FINDING_WORDS,
 	type KeepConfirmation,
 	keepWords,
 	NO_OTHER_JUDGE,
@@ -46,7 +45,7 @@ const DONE = { keep: "kept", drop: "dropped", "go on": "continue" } as const;
 export const decidedWords = (decision: VersionDecision): string =>
 	`${decision.waits ? `${DECISION_WORDS[decision.kind]}?` : DONE[decision.kind]} ${decision.waits || decision.humanWords ? "human" : "agent"}`;
 
-/** `correcting · 4 left`, `judging 2/3`, `pilot, leans improved`, `improved`, `self-check`. */
+/** `correcting · 4 left`, `judging 2/3`, `pilot, better on clear 70 % (55–82)`, the evidence line, `self-check`. */
 export function verdictWords(comparison: Comparison): string {
 	const { calibration, numbers, kind, judges } = comparison;
 	if (calibration && !calibration.found) {
@@ -56,8 +55,8 @@ export function verdictWords(comparison: Comparison): string {
 	if (!numbers) return `judging ${judges.count}/${judges.of}`;
 	if (kind === "selfCheck") return "self-check";
 	return kind === "look"
-		? `pilot, ${FINDING_WORDS[numbers.found]}`
-		: FINDING_WORDS[numbers.found];
+		? `pilot, ${numbers.evidenceLine}`
+		: numbers.evidenceLine;
 }
 
 /** `3 judges`, `3 + human`, `imported`. */
@@ -102,8 +101,7 @@ export function comparisonRow(
 	const inForce = held.rubrics.at(-1)?.n;
 	const decision = decisionOn(held, comparison);
 	const isSelf = kind === "selfCheck";
-	const pairs =
-		numbers && numbers.pairs.won + numbers.pairs.lost + numbers.pairs.tied;
+	const pairs = numbers?.cases;
 	const cells = [
 		`compare:${n}`,
 		`${numberOf(held, a)} vs ${isSelf ? "itself" : numberOf(held, b)}`,
@@ -112,10 +110,7 @@ export function comparisonRow(
 			? numbers?.consistency &&
 				`consistency ${sharePercent(numbers.consistency.count / numbers.consistency.of)} %`
 			: numbers?.grades && `Δ ${signedGrade(numbers.grades.value)}`,
-		!isSelf &&
-			numbers &&
-			`win rate ${sharePercent(numbers.share.value)} % (${sharePercent(numbers.share.low)}–${sharePercent(numbers.share.high)})`,
-		!isSelf && pairs && `${pairs} pairs`,
+		!isSelf && pairs && plural(pairs, "case"),
 		numbers && judgesWord(comparison),
 		decision && decidedWords(decision),
 		unusualOf(comparison, inForce).join(", "),
@@ -182,7 +177,7 @@ export function versionRow(
 	const cells = [
 		numberOf(held, version.key),
 		newest &&
-			`${step ? `Δ ${signedGrade(step.value)}${newest.numbers?.verdict === "not certain" ? " n.s." : ""} ` : ""}vs ${numberOf(held, newest.b)}${newest.rubric !== inForce ? `, rubric ${newest.rubric}` : ""}`,
+			`${step ? `Δ ${signedGrade(step.value)}${step.clear ? "" : " n.s."} ` : ""}vs ${numberOf(held, newest.b)}${newest.rubric !== inForce ? `, rubric ${newest.rubric}` : ""}`,
 		judgedWords(held, version, isEnded),
 		held.comparisons.length > 0 &&
 			`${version.answersJudged}/${version.answers} judged`,
@@ -195,7 +190,7 @@ export function versionRow(
 	return `  ${cells.filter(Boolean).join("  ")}`;
 }
 
-/** `keep: clear +2 (compare:2 against the original, improved; …)`: a decision, its reason and what it rests on. */
+/** `keep: clear +2 (compare:2 against the original, better on its targets; …)`: a decision, its reason and what it rests on. */
 export const decisionWords = (decision: VersionDecision): string =>
 	`${DECISION_WORDS[decision.kind]}${decision.waits ? ", waits for the human's yes" : ""}: ${decision.words} (${basisWords(decision.basis)}${decision.start ? `; ${basisWords({ on: "comparison", ...decision.start })}` : ""})`;
 
@@ -234,20 +229,13 @@ export function confirmationLines(held: ExperimentComparisons): string[] {
 	});
 }
 
-/** `3 improved · 1 regressed · 4 inconclusive · 5 pilots`: how the finished ones ended, a self-check aside. */
+/** `4 compared · 5 pilots`: how many finished, a self-check aside; what each found is its own evidence. */
 export function tallyWords(held: ExperimentComparisons): string {
 	const finished = held.comparisons.filter(
 		(each) => each.numbers && each.kind !== "selfCheck",
 	);
 	const whole = finished.filter((each) => each.kind !== "look");
-	const counts = (["better", "worse", "not certain"] as const).flatMap(
-		(verdict) => {
-			const count = whole.filter(
-				(each) => each.numbers?.verdict === verdict,
-			).length;
-			return count ? [`${count} ${FINDING_WORDS[verdict]}`] : [];
-		},
-	);
+	const counts = whole.length ? [`${whole.length} compared`] : [];
 	const pilots = finished.length - whole.length;
 	return [...counts, ...(pilots ? [plural(pilots, "pilot")] : [])].join(" · ");
 }
@@ -280,7 +268,7 @@ const confirmationWords = (confirmation: KeepConfirmation | undefined) => {
 export const CONFIRMATION_WORDS = {
 	waiting: "unconfirmed",
 	confirmed: "confirmed",
-	"not settled": "unconfirmed, inconclusive",
+	"not settled": "unconfirmed, targets not settled",
 	worse: "failed confirmation",
 	overruled: "failed confirmation, kept by the human",
 	unchecked: "unconfirmed, nothing can confirm it",
@@ -409,7 +397,8 @@ export function rubricLines(
 			`${title} · ${rubric.at.slice(0, 16).replace("T", " ")}${rubric.why ? ` · proposed by the agent: ${rubric.why}` : "n" in rubric && rubric.n === 1 && !rubric.changes ? " · the mandate's" : " · asked by the human"}${rubric.humanWords ? ` · the human: "${rubric.humanWords}"` : ""}`,
 			...(changed.length ? [`  ${changed.join(" · ")}`] : []),
 			...rubric.criteria.map(
-				({ name, asks, guardrail }) => `  ${name}: ${asks}${guardrail ? " (guardrail)" : ""}`,
+				({ name, asks, guardrail }) =>
+					`  ${name}: ${asks}${guardrail ? " (guardrail)" : ""}`,
 			),
 			...scripts.map(
 				({ name, passesWhen, script, guardrail }) =>

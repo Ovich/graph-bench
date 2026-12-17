@@ -10,7 +10,6 @@ import {
 import { Cost } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
-import type { SetupGiven } from "./experiment-mandate";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -22,6 +21,7 @@ import { ANSWER_HINT, ASK_HINT, HELP_LINE, WAIT_LINE } from "./consts";
 import { confirmationOf } from "./experiment-confirmation";
 import { saidKind } from "./experiment-judged";
 import { endRosterLines } from "./experiment-late";
+import type { SetupGiven } from "./experiment-mandate";
 import {
 	type ExperimentContext,
 	heldIdeasOf,
@@ -48,6 +48,7 @@ import {
 	versionTyped,
 } from "./experiment-versions";
 import { humanWaitsOf } from "./experiment-waits";
+import type { TargetsSaid } from "./version-targets";
 
 /** What a verb of the experiment is handed: the records and the project's name. */
 export type ExperimentVerbContext = ExperimentContext & {
@@ -69,7 +70,7 @@ export const MANDATE_EXAMPLE = [
 	"  a check with script is run by the bench, pass or fail; without one, your agent marks it. built-ins: words 45-65 (or 45-, -65, 65 at most),",
 	'    numbers-in-sources [ignore <regex>], the regex matched against each number and the up to 3 words after it ("10 years of career"); else <name> runs <name>.mjs in the scripts folder every draft prints (scripts: <path>): export default ({ reply, sources, case, arg }) =>',
 	"    ({ pass, why }), or null when it has nothing to read; 10 s a reply; a throw or another shape is reported, never a pass",
-	"  guardrail: true on a criterion or check: the winner must not be clearly worse on it, case by case; else the verdict is inconclusive",
+	"  guardrail: true on a criterion or check: the version must not be clearly worse on it, case by case; else the guardrail is breached",
 	'  scale on a judged criterion: { "1": "<what a 1 is>", … "5": "…" }, graded 1 to 5 by these anchors instead of 1 to 10',
 	'  "grader" on a judged criterion: "pairwise" (default: the LLM that reads both replies and picks) or "single" (an LLM grades it alone, each reply, told "brief": "<what to flag>"; its files come with the others); a check is a programmatic grader, deterministic',
 	'  threshold on a criterion or check: { "min": 4, "share": 0.9 } (a check: { "share": 0.9 }), each side meets bar or below bar; never blocks a keep',
@@ -786,6 +787,67 @@ export function mandateChanged(
 				`budget ${moneyText(mandate.budget)}, ${mandate.involve.mode}, confirm kept versions: ${mandate.confirm?.mode ?? "ask"}, ${mandate.confirm?.samples ?? 5} samples a case`,
 			].join("\n"),
 			["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/** The rubric's names a target may take: its judged criteria and its scripts. */
+const rubricNamesOf = (experiment: ExperimentRecord): string[] =>
+	(experiment.rubrics.at(-1)?.checks ?? []).map(({ name }) => name);
+
+/** `experiment --version v12 --targets 'clear,fits the posting'`: what the version was made to improve. */
+export function setTargets(
+	context: ExperimentVerbContext,
+	experiment: ExperimentRecord,
+	typedVersion: string | undefined,
+	typedTargets: string,
+): VerbAnswer {
+	const usage =
+		"gbench experiment --version v12 --targets '<criterion>,<criterion>'";
+	if (!typedVersion)
+		return refused(
+			context,
+			"experiment",
+			"--targets needs --version v12: the version they are of",
+			[usage],
+		);
+	const version = versionTyped(context, experiment, typedVersion);
+	if (!version)
+		return refused(
+			context,
+			"experiment",
+			`--version takes a version of exp:${experiment.id}, v12 or v:<variant>: not ${typedVersion}`,
+			["gbench show '@exp'"],
+		);
+	const names = rubricNamesOf(experiment);
+	const targets = typedTargets
+		.split(",")
+		.map((each) => each.trim())
+		.filter(Boolean);
+	const unknown = targets.filter((each) => !names.includes(each));
+	if (!targets.length || unknown.length)
+		return refused(
+			context,
+			"experiment",
+			`--targets takes the rubric's criteria, comma-separated (${names.join(", ") || "none yet"}): not ${unknown.join(", ") || "nothing"}`,
+			[usage],
+		);
+	context.records.experimentEvents.add({
+		experiment: experiment.id,
+		kind: "targets",
+		text: JSON.stringify({
+			version: version.key,
+			targets,
+		} satisfies TargetsSaid),
+		by: "agent",
+	});
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			`exp:${experiment.id}: ${version.label} targets ${targets.join(", ")}: they lead its evidence`,
+			[`gbench compare ${version.address}`],
 		),
 		acted: true,
 	};

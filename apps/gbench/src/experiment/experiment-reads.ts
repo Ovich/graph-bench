@@ -27,6 +27,7 @@ import { refused } from "../lib/verb-answers";
 import {
 	type ExperimentRecord,
 	type GradeRecord,
+	isJudged,
 	roundGradeLine,
 	type VerdictRecord,
 } from "../records";
@@ -904,7 +905,7 @@ function stampOf(
 	const parts = [
 		held.length,
 		open.length,
-		open.filter((pair) => pair.better).length,
+		open.filter(isJudged).length,
 		filed.length,
 		...held.flatMap(({ setup: { calibration } }) =>
 			calibration

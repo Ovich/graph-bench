@@ -1,15 +1,34 @@
 // `gbench compare <a> <b> --import <file|->`: verdicts judged outside the bench, a line each, become a finished comparison of
 // its own kind. Its figures are worked out by the same functions as any; it never confirms a keep nor carries one alone.
-import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import type { VerbAnswer } from "@graph-bench/contracts";
 import { Experiment, type HeldVersion } from "../experiment";
 import { Lab, type LabContext } from "../lab";
 import { namedByText } from "../lib/named-by-text";
 import { firstOf } from "../lib/plural";
 import { refused as refusedAnswer } from "../lib/verb-answers";
 import type { PairRecord } from "../records";
+import { foundOnTargets } from "./compare-numbers";
 import { commonCases } from "./compare-pairs";
 import { numbersIn } from "./compare-reads";
 import { comparisonAnswer } from "./compare-words";
+
+/** The one criterion of an import of before that gives a pick alone. */
+const IMPORTED_PICK = "the judge's pick";
+
+/** A line's picks by criterion, every one a side or a tie; else none. */
+function picksOf(said: unknown): PairRecord["criteria"] | undefined {
+	if (!said || typeof said !== "object") return undefined;
+	const entries = Object.entries(said as Record<string, unknown>);
+	return entries.length &&
+		entries.every(([, pick]) => ["a", "b", "tie"].includes(String(pick)))
+		? Object.fromEntries(
+				entries.map(([name, pick]) => [
+					name,
+					{ pick: pick as "a" | "b" | "tie" },
+				]),
+			)
+		: undefined;
+}
 
 const HELP = "gbench compare --help";
 
@@ -46,7 +65,9 @@ export function importedComparison(
 			const [one, other] = (["a", "b"] as const).map((side) =>
 				sampleOf(context, sides[side], said[side]),
 			);
-			const isPick = ["a", "b", "tie"].includes(String(said.pick));
+			const picks = picksOf(said.criteria);
+			const isPick =
+				picks !== undefined || ["a", "b", "tie"].includes(String(said.pick));
 			const isFirst = ["a", "b", undefined].includes(said.first as string);
 			if (
 				!one ||
@@ -56,7 +77,7 @@ export function importedComparison(
 				typeof said.judge !== "string"
 			) {
 				wrong.push(
-					`line ${at + 1}: ${!one ? `"a" is no sample of ${a.address}` : !other ? `"b" is no sample of ${b.address}` : 'it needs "pick": a|b|tie, "judge", and "first" a|b when given'}`,
+					`line ${at + 1}: ${!one ? `"a" is no sample of ${a.address}` : !other ? `"b" is no sample of ${b.address}` : 'it needs "criteria": {"<name>": a|b|tie} (or "pick": a|b|tie, of before), "judge", and "first" a|b when given'}`,
 				);
 				return [];
 			}
@@ -67,18 +88,26 @@ export function importedComparison(
 					a: one.side,
 					b: other.side,
 					first: (said.first ?? "a") as "a" | "b",
-					better: said.pick as "a" | "b" | "tie",
+					...(picks
+						? { criteria: picks }
+						: { better: said.pick as "a" | "b" | "tie" }),
 					why: String(said.why ?? ""),
 					...(grades ? { grades } : {}),
 					judge: said.judge,
 					blind: said.blind === true,
-				} as Omit<PairRecord, "n" | "blindId">,
+				} as Omit<PairRecord, "n" | "blindId"> & {
+					judge: string;
+					blind: boolean;
+				},
 			];
 		});
 	if (wrong.length || !pairs.length)
 		return refused(firstOf(wrong.length ? wrong : ["no line"]).join("\n"));
 	const held = pairs as (PairRecord & { judge: string; blind: boolean })[];
-	const criteria = Object.keys(held[0]?.grades?.a ?? {});
+	// by criterion as the file names them; a file of before with a pick alone stands as one criterion, the judge's pick
+	const criteria = Object.keys(
+		held[0]?.criteria ?? held[0]?.grades?.a ?? { [IMPORTED_PICK]: 0 },
+	);
 	const setup = {
 		kind: "imported" as const,
 		criteria: criteria.map((name) => ({ name, asks: "" })),
@@ -106,10 +135,20 @@ export function importedComparison(
 		record,
 		() => setup,
 	);
-	const numbers = numbersIn({ setup }, record);
+	const targets = Experiment.targetsOf(context, experiment.id, a.key);
+	const numbers = numbersIn({ setup }, record, targets);
 	comparisons.pick(id, [], {
 		isEnded: true,
-		...(numbers ? { setup: { ...setup, found: numbers.found } } : {}),
+		...(numbers
+			? {
+					setup: {
+						...setup,
+						found: foundOnTargets("imported", numbers, targets),
+						evidence: numbers.evidence,
+						evidenceLine: numbers.evidenceLine,
+					},
+				}
+			: {}),
 	});
 	const made = comparisons.get(id);
 	return made
