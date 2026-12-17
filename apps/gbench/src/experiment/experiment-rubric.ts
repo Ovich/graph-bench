@@ -126,6 +126,16 @@ const shownOf = (
 ): Omit<Rubric, "n"> => ({
 	at: rubric.at,
 	criteria: criteriaOf(rubric),
+	...(rubric.checks?.length
+		? {
+				checks: rubric.checks.map(({ name, passesWhen, script, gate }) => ({
+					name,
+					passesWhen,
+					...(script ? { script } : {}),
+					...(gate ? { gate } : {}),
+				})),
+			}
+		: {}),
 	...(rubric.judge ? { judge: rubric.judge.name } : {}),
 	judgeWords: judgeWords(rubric, before),
 	...(rubric.humanWords ? { humanWords: rubric.humanWords } : {}),

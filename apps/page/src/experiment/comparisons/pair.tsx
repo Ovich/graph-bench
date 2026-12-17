@@ -14,7 +14,7 @@ import { criteriaDiffering } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
 import { labOfVariant } from "../idea-pane";
 import { CallLine } from "./calls";
-import { CaseAsked } from "./case-asked";
+import { CaseSources } from "./case-sources";
 import { nameOf } from "./comparisons-reading";
 import { numberOf, VersionNumber } from "./version-name";
 
@@ -146,7 +146,10 @@ function JudgeLine(props: {
 				</>
 			}
 		>
-			<CaseAsked facts={props.facts} />
+			{/* the line shows the reason cut to one line: whole here only when it is longer */}
+			{(pair.why?.length ?? 0) > 140 && (
+				<p className="cp-why-whole">{whyIn(pair, names)}</p>
+			)}
 			<p>the judge was shown {nameOf(held, comparison[pair.first])} first</p>
 		</Block>
 	);
@@ -405,9 +408,9 @@ export function PairOpen(props: {
 			{props.pair.result && <JudgeLine {...props} />}
 			<div className={sources ? "cp-beside" : undefined}>
 				<Answers {...props} />
-				{sources && (
+				{sources && props.facts && (
 					<aside className="cp-sources">
-						<CaseAsked facts={props.facts} open />
+						<CaseSources facts={props.facts} />
 					</aside>
 				)}
 			</div>

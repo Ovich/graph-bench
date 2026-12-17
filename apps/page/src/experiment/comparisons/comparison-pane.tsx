@@ -405,7 +405,15 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	const [flagged, setFlagged] = useState<Flagged>("all");
 	const [gateOnly, setGateOnly] = useState(false);
 	const [opened, setOpened] = useState<number | null>();
-	const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+	// entered fresh, every case starts folded: only a pair linked to is open, and its case with it
+	const linked = pairs.find(
+		({ n, a, b }) =>
+			n === props.pair ||
+			(props.reads && [a.address, b.address].includes(props.reads)),
+	);
+	const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(
+		() => new Set(linked ? [linked.case] : []),
+	);
 	/** Gone to by the pane's arrows: its head comes under the title. */
 	const [gone, setGone] = useState<number>();
 	const of = (group: PairGroup) => pairs.filter((pair) => isIn(pair, group));
@@ -433,12 +441,10 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 		.map((each) => ({ ...each, shown: each.pairs.filter(kept) }))
 		.filter((each) => each.shown.length > 0);
 	const ordered = cases.flatMap((each) => each.shown);
-	const openedPair =
-		opened === undefined
-			? (read ?? ordered.find((pair) => !first || isIn(pair, first)))?.n
-			: opened;
-	const unfold = (of: string) =>
-		setFolded((was) => new Set([...was].filter((each) => each !== of)));
+	const openedPair = opened === undefined ? read?.n : opened;
+	const unfold = (of: string) => setUnfolded((was) => new Set([...was, of]));
+	const fold = (of: string) =>
+		setUnfolded((was) => new Set([...was].filter((each) => each !== of)));
 	// through all that is listed, case after case
 	usePaneSteps(
 		"pair",
@@ -481,11 +487,6 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 							aria-pressed={chosen === group}
 							onClick={() => {
 								setChosen(group);
-								setOpened(
-									casesFirst(pairsByCase(pairs), group)
-										.flatMap((each) => each.pairs)
-										.find((pair) => isIn(pair, group))?.n,
-								);
 							}}
 						>
 							{RESULTS.includes(group as PairResult) && (
@@ -545,7 +546,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 			)}
 			{cases.length === 0 && <p className="cp-none">no sample shown</p>}
 			{cases.map((each) => {
-				const isFolded = folded.has(each.case);
+				const isFolded = !unfolded.has(each.case);
 				return (
 					<section
 						key={each.case}
@@ -556,11 +557,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 							type="button"
 							className="cp-case-row"
 							aria-expanded={!isFolded}
-							onClick={() =>
-								isFolded
-									? unfold(each.case)
-									: setFolded((was) => new Set([...was, each.case]))
-							}
+							onClick={() => (isFolded ? unfold(each.case) : fold(each.case))}
 						>
 							<span className="cp-cid">
 								<PairCase pair={each.pairs[0] as ComparedPair} />

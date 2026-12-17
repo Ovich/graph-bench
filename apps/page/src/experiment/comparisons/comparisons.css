@@ -1086,13 +1086,15 @@
 	color: var(--ink);
 }
 /* ── the lists: one line a row ── */
+/* one step across the lists: 8px in from the edge, 16px between columns, 30px a line */
 .cp-tabs {
 	display: flex;
 	align-items: center;
+	margin-bottom: 8px;
 	border-bottom: 1px solid var(--line2);
 }
 .cp .cp-tabs > button {
-	padding: 3px 12px;
+	padding: 4px 8px;
 	color: var(--mute);
 	white-space: nowrap;
 }
@@ -1167,7 +1169,7 @@
 	width: 26px;
 }
 .c-of {
-	width: 130px;
+	width: 144px;
 	text-overflow: ellipsis;
 }
 .cp .c-of > .cp-v:first-child,
@@ -1197,7 +1199,7 @@
 	text-align: right;
 }
 .c-judges {
-	width: 116px;
+	width: 80px;
 	text-overflow: ellipsis;
 }
 /* its words over the columns it has nothing for, to where the decision stands */
@@ -1272,11 +1274,12 @@
 	overflow: hidden;
 	position: static;
 	width: 100%;
-	height: 38px;
-	border-left: 3px solid var(--acc);
+	height: 30px;
+	/* marked inside the edge, so its words start where the rows' do */
+	box-shadow: inset 2px 0 0 var(--acc);
 	background: color-mix(in srgb, var(--acc) 6%, var(--bg));
 	font-weight: 400;
-	line-height: 38px;
+	line-height: 30px;
 }
 .day-line.rubric b {
 	color: var(--wait);
@@ -1298,7 +1301,7 @@
 	display: grid;
 	justify-items: start;
 	gap: 8px;
-	padding: 8px 8px 14px 24px;
+	padding: 8px 8px 16px 16px;
 	border-bottom: 1px solid var(--line);
 	background: var(--bg);
 	color: var(--mute);
@@ -1307,14 +1310,15 @@
 	color: var(--ink);
 }
 .c-share {
-	width: 98px;
+	width: 84px;
 	color: var(--ink);
 }
 .c-share i {
 	color: var(--mute);
 }
 .c-pairs {
-	width: 68px;
+	width: 64px;
+	text-align: right;
 	white-space: nowrap;
 }
 .c-judged {
@@ -1996,6 +2000,7 @@ mark.cp-flag {
 .cp-beside {
 	display: grid;
 	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+	align-items: start;
 	gap: 12px;
 }
 @media (max-width: 900px) {
@@ -2021,6 +2026,40 @@ mark.cp-flag {
 .cp-sources pre {
 	font-family: var(--mono);
 	font-size: var(--t1);
+}
+/* each source file a titled part; the panel scrolls, a part folds */
+.cp-source-parts {
+	display: grid;
+	gap: 8px;
+}
+.cp-source-parts > details + details {
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+}
+.cp-sources summary {
+	color: var(--ink);
+	font-weight: 600;
+	cursor: pointer;
+}
+.cp-sources pre {
+	max-height: 320px;
+	overflow: auto;
+	padding: 8px;
+	border-radius: var(--rc);
+	background: var(--bg2);
+	white-space: pre;
+}
+.cp-sources h5 {
+	margin: 8px 0 4px;
+	font: 600 var(--t2) / 1.5 var(--sans);
+}
+.cp-sources ul {
+	margin: 0 0 8px;
+	padding-left: 16px;
+}
+.cp-why-whole {
+	color: var(--ink);
+	white-space: pre-wrap;
 }
 .cp-under {
 	display: flex;

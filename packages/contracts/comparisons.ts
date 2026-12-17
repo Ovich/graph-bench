@@ -276,6 +276,8 @@ export interface Rubric {
 	/** Its place in `rubrics`, from 1: what a comparison names. */
 	n: number;
 	criteria: Criterion[];
+	/** What is checked pass or fail: by the bench's scripts, or by the agent. */
+	checks?: Pick<RubricWhole["checks"][number], "name" | "passesWhen" | "script" | "gate">[];
 	/** The project's own instructions to the judge, `coach@3f2a`. */
 	judge?: string;
 	/** In words, as the CLI prints them: `coach@3f2a, 1,240 characters, changed, 14 lines`. The text whole is in the mandate. */

@@ -12,7 +12,7 @@ import {
 	type VersionDecision,
 } from "@graph-bench/contracts";
 import { Fragment } from "react";
-import { countOf, dollarsOf } from "../../lib/amount-words";
+import { countOf } from "../../lib/amount-words";
 import { momentOf, momentWordsOf } from "../../lib/local-time";
 import { Waits } from "../../lib/pulse";
 import type { IdeaRow } from "../idea-rows";
@@ -20,17 +20,13 @@ import { isCalibrating, leftToCalibrate } from "./calibration";
 import { Delta, decidedWord, Earlier, Picks } from "./comparison-words";
 import {
 	type ComparisonRow,
-	decisionOf,
 	earlierDecisionsOf,
 	importedWords,
-	judgedByKeyOf,
 	judgesOf,
 	judgesWordOf,
 	nameOf,
 	ORIGINAL,
 	progressOf,
-	rowOfVersion,
-	versionOfRow,
 } from "./comparisons-reading";
 import { RubricLine, rubricsOver, type Unfolded } from "./rubric-line";
 import { SAYS } from "./says";
@@ -115,7 +111,11 @@ export const toneOf = ({ kind, numbers }: Comparison): string =>
 const unusualOf = (comparison: Comparison): string => {
 	const { failed, again } = comparison;
 	const on = casesOutOf(comparison);
+	const agree =
+		comparison.kind === "selfCheck" && comparison.numbers?.consistency;
 	return [
+		// a self-check's figure is not a step: how often a pair read both ways round got the same pick (I15)
+		agree && `${sharePercent(agree.count / agree.of)}% consistent`,
 		on,
 		failed.a + failed.b > 0 && `${failed.a + failed.b} failed`,
 		comparison.leftOut &&
@@ -135,7 +135,6 @@ function ComparisonCells(props: {
 	const { held, comparison } = props;
 	const { n, at, a, b, kind, numbers, judges } = comparison;
 	const byHuman = isCalibrating(comparison);
-	const agree = numbers?.consistency;
 	return (
 		<>
 			<span className="c-id">{n}</span>
@@ -157,15 +156,9 @@ function ComparisonCells(props: {
 								? `pilot, ${FINDING_WORDS[numbers.found]}`
 								: FINDING_WORDS[numbers.found]}
 			</span>
-			<span
-				className="c-diff"
-				// a self-check's figure is not a step: how often a pair read both ways round got the same pick (I15)
-				title={kind === "selfCheck" && agree ? "consistency" : undefined}
-			>
-				{kind !== "selfCheck" ? (
+			<span className="c-diff">
+				{kind !== "selfCheck" && (
 					<Delta step={numbers?.grades} verdict={numbers?.verdict} />
-				) : (
-					agree && `${sharePercent(agree.count / agree.of)}%`
 				)}
 			</span>
 			<span className="c-share">
@@ -181,7 +174,6 @@ function ComparisonCells(props: {
 			</span>
 			<span className="c-pairs">
 				{numbers &&
-					kind !== "selfCheck" &&
 					`${numbers.pairs.won + numbers.pairs.lost + numbers.pairs.tied} pairs`}
 			</span>
 			<span
@@ -193,10 +185,9 @@ function ComparisonCells(props: {
 				) : numbers ? (
 					judgesWordOf(comparison)
 				) : (
-					<>
+					<span title={`since ${momentOf(at).time}`}>
 						{judges.count}/{judges.of}
-						<i> since {momentOf(at).time}</i>
-					</>
+					</span>
 				)}
 			</span>
 		</>

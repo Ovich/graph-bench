@@ -1,14 +1,11 @@
 // What a grade is given on, as a line of the list: it stands under the comparisons it judged, and unfolds under itself. A
 // rubric changes only by a human, or proposed by the agent and agreed by a human. Unfolded, first what changed.
-import {
-	type ExperimentComparisons,
-	GRADE_SCALE,
-	type Rubric,
-} from "@graph-bench/contracts";
-import { createContext, useContext, useState } from "react";
-import { countOf } from "../../lib/amount-words";
+
+import type { ExperimentComparisons, Rubric } from "@graph-bench/contracts";
+import { createContext, useContext } from "react";
 import { Waits } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
+import { RubricCards, rubricCount } from "../rubric-cards";
 import type { ComparisonRow } from "./comparisons-reading";
 
 /** Its `n`, or the one that waits for the human. */
@@ -106,9 +103,7 @@ export function RubricLine(props: {
 				{before ? (
 					<RubricChanges rubric={rubric} />
 				) : (
-					<span>
-						{countOf(rubric.criteria.length, "criterion", "criteria")}
-					</span>
+					<span>{rubricCount(rubric)}</span>
 				)}
 				{before && rubric.n && (
 					<span>{rubric.why ? "agent, agreed by human" : "human"}</span>
@@ -153,22 +148,15 @@ const JudgeTexts = createContext<(n?: number) => string | undefined>(
 export const OpensJudgeTexts = JudgeTexts.Provider;
 
 function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
-	const [all, setAll] = useState(false);
 	const judgeText = useContext(JudgeTexts)(rubric.n);
 	const rows: RubricRow[] = before
-		? changeRowsOf(rubric, before).filter(
-				(row) => all || row.what !== "the same",
-			)
-		: rubric.criteria.map(({ name, asks }) => ({
-				name,
-				what: "added",
-				now: asks,
-			}));
+		? changeRowsOf(rubric, before).filter((row) => row.what !== "the same")
+		: [];
 	return (
 		<div className="cp-rubric">
 			<WhoseChange rubric={rubric} before={before} />
-			<table className={before ? "cp-asks" : "cp-asks first"}>
-				{before && (
+			{before && rows.length > 0 && (
+				<table className="cp-asks">
 					<thead>
 						<tr>
 							<th />
@@ -176,42 +164,35 @@ function Opened({ rubric, before }: { rubric: Shown; before?: Shown }) {
 							<th>{nameOf(rubric)}</th>
 						</tr>
 					</thead>
-				)}
-				<tbody>
-					{rows.map((row) => (
-						<tr key={row.name} className={row.what.replace(" ", "-")}>
-							<th>
-								{row.name}
-								{rubric.criteria.find((each) => each.name === row.name)
-									?.gate && <span className="gate-chip">gate</span>}
-								{before && <small>{row.what}</small>}
-							</th>
-							{before && <td>{row.what !== "the same" && row.before}</td>}
-							<td>{row.now}</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-			{rubric.judgeWords &&
-				rubric.judgeWords !== "none" &&
-				(judgeText ? (
-					<details className="cp-judge-text">
-						<summary>judge: {rubric.judgeWords}</summary>
-						<pre>{judgeText}</pre>
-					</details>
-				) : (
-					<p>judge: {rubric.judgeWords}</p>
-				))}
+					<tbody>
+						{rows.map((row) => (
+							<tr key={row.name} className={row.what.replace(" ", "-")}>
+								<th>
+									{row.name}
+									<small>{row.what}</small>
+								</th>
+								<td>{row.what !== "the same" && row.before}</td>
+								<td>{row.now}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
 			{!!rubric.changes?.regraded?.length && (
 				<p className="cp-regraded">{rubric.changes.regraded.join(" · ")}</p>
 			)}
-			{all ? (
-				<ScaleWords />
-			) : (
-				<button type="button" className="cp-link" onClick={() => setAll(true)}>
-					{before ? "all criteria, and the scale" : "the scale"}
-				</button>
-			)}
+			<RubricCards
+				criteria={rubric.criteria}
+				checks={rubric.checks ?? []}
+				{...(rubric.judge
+					? {
+							judge: {
+								name: rubric.judge,
+								...(judgeText ? { text: judgeText } : {}),
+							},
+						}
+					: {})}
+			/>
 		</div>
 	);
 }
@@ -245,15 +226,3 @@ function WhoseChange(props: { rubric: Shown; before?: Shown }) {
 		</p>
 	);
 }
-
-/** What the numbers from 1 to 10 mean, to the judges and here. */
-const ScaleWords = () => (
-	<dl className="cp-scale">
-		{GRADE_SCALE.map(([grade, words]) => (
-			<div key={grade}>
-				<dt>{grade}</dt>
-				<dd>{words}</dd>
-			</div>
-		))}
-	</dl>
-);
