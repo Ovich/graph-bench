@@ -419,8 +419,8 @@ export function comparisonDetail(
 					? {}
 					: pair.better
 						? { result: RESULTS[pair.better] }
-						: // judged by criterion: its picks are in `criteria`, no result as a whole
-							pair.criteria
+						: // judged by criterion: its picks are in `criteria`, no result as a whole; one in no judge's file owes none
+							pair.criteria || pair.file === undefined
 							? {}
 							: { result: "no pick" as const }),
 				first: pair.first,

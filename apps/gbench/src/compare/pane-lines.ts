@@ -184,7 +184,8 @@ function rubricTable(
 		scripts.find((each) => each.name === name && each.grader === "script")
 			?.passesWhen;
 	const rows = [
-		[`rubric ${comparison.rubric}`, a, b, "Δ", ""],
+		// the grade points `a` stands from `b`, worded so in every shell (no Δ: criterion-verdicts T10)
+		[`rubric ${comparison.rubric}`, a, b, "apart", ""],
 		...numbers.criteria.map((step) => [
 			`  ${step.name}${criterionMark(step)}`,
 			step.a.toFixed(1),
@@ -277,7 +278,7 @@ function howSureLines(
 			`position bias ${ofAll(second)}, 50 is none`,
 		failed.a + failed.b > 0 &&
 			`failed: ${failed.a} of ${numberOf(held, comparison.a)}, ${failed.b} of ${numberOf(held, comparison.b)}: left out`,
-		`${imported ? `judge ${imported.judge}, outside the bench${imported.blind ? ", blind" : ", not blind"}` : `judges ${judges.of}, blind`}${instructions ? `; instructions ${instructions}` : ""}${comparison.replies ? `; the replies as their reader sees them, by ${comparison.replies}` : ""}${messagesLeftOut > 0 ? (sourced ? `; ${plural(messagesLeftOut, "message")} differ and were kept from the judges; your sources stand in on ${sourced.count} of ${sourced.of} cases` : `; ${plural(messagesLeftOut, "message")} that differ kept from them: a fact in them goes with --sources`) : ""}`,
+		`${imported ? `judge ${imported.judge}, outside the bench${imported.blind ? ", blind" : ", not blind"}` : judges.of ? `judges ${judges.of}, blind` : "no picking judge: the single graders and scripts alone, blind"}${instructions ? `; instructions ${instructions}` : ""}${comparison.replies ? `; the replies as their reader sees them, by ${comparison.replies}` : ""}${messagesLeftOut > 0 ? (sourced ? `; ${plural(messagesLeftOut, "message")} differ and were kept from the judges; your sources stand in on ${sourced.count} of ${sourced.of} cases` : `; ${plural(messagesLeftOut, "message")} that differ kept from them: a fact in them goes with --sources`) : ""}`,
 		selfCheck &&
 			`self-check compare:${selfCheck.n}: ${selfCheck.share === undefined ? "" : `win rate ${sharePercent(selfCheck.share)} %, `}consistency ${ofAll(selfCheck)}`,
 		choseBy &&
@@ -291,6 +292,14 @@ function howSureLines(
 
 /** A criterion's pick for `a`, as a pair row says it. */
 const PICK_WORDS = { a: "won", b: "lost", tie: "tied" } as const;
+
+/** A pair's picks, `clear won, plain tied`; its result as a whole; nothing once read with no pick owed (no picking judge). */
+const pickWords = (pair: ComparedPair, isRead: boolean): string =>
+	pair.criteria
+		? Object.entries(pair.criteria)
+				.map(([name, { pick }]) => `${name} ${PICK_WORDS[pick]}`)
+				.join(", ")
+		: (pair.result ?? (isRead ? "" : "judging"));
 
 /** How many passages dedicated judges flagged on each side: `  flagged 3 vs 0`; nothing when none. */
 const flagsCount = ({ a, b }: ComparedPair): string =>
@@ -312,16 +321,11 @@ export function pairRows(
 		...cases.flatMap((each) => {
 			const lab = each.pairs[0] && labOf(each.pairs[0].a.address);
 			return [
-				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}  ${each.won} W · ${each.lost} L · ${each.tied} T${each.apart === undefined ? "" : `  ${signedGrade(each.apart)}`}`,
+				// a case's picks counted only where a picking judge had it: a rubric may have no pairwise criterion
+				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}${each.share === undefined ? "" : `  ${each.won} W · ${each.lost} L · ${each.tied} T`}${each.apart === undefined ? "" : `  ${signedGrade(each.apart)}`}`,
 				...each.pairs.map(
 					(pair) =>
-						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${
-							pair.criteria
-								? Object.entries(pair.criteria)
-										.map(([name, { pick }]) => `${name} ${PICK_WORDS[pick]}`)
-										.join(", ")
-								: (pair.result ?? "judging")
-						}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pickWords(pair, detail.numbers !== undefined)}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
 				),
 			];
 		}),

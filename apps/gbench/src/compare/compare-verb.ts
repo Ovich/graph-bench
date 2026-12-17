@@ -62,6 +62,7 @@ import {
 	judgeFileOf,
 	judgesFolderOf,
 	pairsPicked,
+	pickersCriteria,
 	picksPathOf,
 	picksWritten,
 	writeJudgeFile,
@@ -679,8 +680,10 @@ function judgedBy(
 	);
 	const unsourced =
 		scripted.ran.length > 0 && !hasSources(setup.facts) ? [NO_SOURCES] : [];
+	// a rubric with no pairwise criterion asks no picking judge: no file of theirs is written (criterion-verdicts#D3)
+	const isPicking = pickersCriteria(criteria).length > 0;
 	const files = filesOf(
-		scripted.pairs.filter((pair) => !pair.better),
+		scripted.pairs.filter((pair) => isPicking && !pair.better),
 		(pair) =>
 			pair.a.text.length +
 			pair.b.text.length +
@@ -690,6 +693,12 @@ function judgedBy(
 		...scripted.pairs
 			.filter((pair) => pair.better)
 			.map((pair) => ({ ...pair, first: "a" as const })),
+		// no picking judge: each pair read by the single graders and the scripts alone, in no judge's file
+		...(isPicking
+			? []
+			: scripted.pairs
+					.filter((pair) => !pair.better)
+					.map((pair) => ({ ...pair, first: "a" as const }))),
 		...files.flatMap((file, at) =>
 			file.map((pair) => ({ ...pair, file: at + 1 })),
 		),
@@ -1202,7 +1211,10 @@ function readPicks(
 		setup.own,
 		held.map((pair) => picked.get(pair.n) ?? pair),
 	);
-	const open = pairs.filter((pair) => !isJudged(pair));
+	// a pick is owed only on a pair in a picking judge's file: none where the rubric has no pairwise criterion
+	const open = pairs.filter(
+		(pair) => pair.file !== undefined && !isJudged(pair),
+	);
 	const status = judgeFilesStatus(record, held);
 	// read as it comes in: a file is done when whole, or failed once quiet; one still writing is waited for. Asked by
 	// the agent, once its judges said they are done: a file with any answer is done, what it misses goes to a fresh judge

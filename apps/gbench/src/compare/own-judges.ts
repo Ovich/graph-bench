@@ -44,13 +44,20 @@ export const answersPathOf = (file: string): string =>
 	file.replace(/\.txt$/, ".jsonl");
 
 /** The replies its judges read: both sides of every pair a judge has to read, each set of words once. */
+/**
+ * A pair its single graders read: every pair but two equal replies (tied when drawn), whether a picking judge has it in a
+ * file or not; a rubric may have no pairwise criterion (criterion-verdicts#D3).
+ */
+const isGraded = (pair: Pick<PairRecord, "better">): boolean =>
+	pair.better === undefined;
+
 function repliesOf(
 	criterion: string,
 	pairs: readonly PairRecord[],
 ): OwnReply[] {
 	const replies = new Map<string, OwnReply>();
 	for (const pair of pairs)
-		if (pair.file !== undefined)
+		if (isGraded(pair))
 			for (const side of [pair.a, pair.b]) {
 				const id = idOf(criterion, pair.case, side.text);
 				replies.set(id, { id, case: pair.case, text: side.text });
@@ -252,7 +259,7 @@ export function withOwnGrades(
 	});
 	if (!read.length) return [...pairs];
 	return pairs.map((pair) => {
-		if (pair.file === undefined) return pair;
+		if (!isGraded(pair)) return pair;
 		const sides = Object.fromEntries(
 			(["a", "b"] as const).map((side) => [
 				side,
