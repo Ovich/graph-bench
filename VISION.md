@@ -8,15 +8,30 @@ On deterministic code, a coding agent can check its own work: a test passes or f
 
 ## What graph-bench is
 
-graph-bench is a **local, agent-first bench for LangGraph applications, with the person in command**. It is driven by a coding agent through a CLI and a skill. The person watches and decides on a page in their browser. It needs no account and no hosted service, and nothing leaves the machine except the model calls the person has agreed to.
+graph-bench is a **local, agent-first bench for eval-driven development of LangGraph applications, with the person in command**. It is driven by a coding agent through a CLI and a skill. The person watches and decides on a page in their browser. It needs no account and no hosted service, and nothing leaves the machine except the model calls the person has agreed to.
 
-It turns improvement into a disciplined loop:
+Eval-driven development means no prompt change is kept on impression: every change is an experiment, measured on the application's own recorded cases against a rubric the person approved, and kept only when the evidence says it is better. It turns improvement into a disciplined loop:
 
 - **Observe:** a summary of what ran (cost, failures, variance) first, then targeted drill-down to the node, call or block that matters. Every answer is bounded and every item is addressable, so the agent pays only for the context it needs.
 - **Hypothesise:** the agent isolates the behaviour in question, down to a single model call, and forms a change.
 - **Experiment:** the change is tried against a measure of "better" the person agreed to, repeated until the bench can say **better, worse or inconclusive**, at a stated sample size and cost. The bench judges significance; the agent does not eyeball it. A win at one call is confirmed on the whole graph before it counts.
 - **Decide:** the person keeps a result, or rejects it, from a decision record the bench assembles: the change, the measured effect, its confidence, the cost.
 - **Learn:** what was proven, and what failed, becomes knowledge for the next loop.
+
+## How an experiment works
+
+An experiment answers one question about one call, such as "do the CV experience lines read clearer, with no claim the profile doesn't back?". The agent sets it up one step at a time, and the person reviews each step on the page and gives their ok:
+
+1. **Cases:** recorded calls from the real application, split into **tuning cases**, which the agent works on, and **test cases**, kept aside and used once at the end.
+2. **Rubric:** what "better" means, as criteria the person approves. Each criterion names its grader: the **AI judge** (blind, pairwise), its **own AI judge** (one criterion, each answer graded alone against its sources, with the claims it flags), or a **code check** (a deterministic script). Any criterion can be a **gate**: it must not get worse. Grades are 1–10, or 1–5 against anchors written in the rubric.
+3. **Mandate:** the budget, and when the agent must ask.
+4. **Start:** the person's yes. The bench draws the **baseline** (today's prompt, sampled on every tuning case) and runs a **self-check** (the baseline against itself) to show the judges are consistent before any version counts.
+
+Then the loop runs. The agent writes a version, the bench samples it, fresh judges compare its answers with the baseline's case by case without knowing which is which, and the bench gives a verdict: **improved, worse or inconclusive**, with the win rate per case, its confidence interval and the length bias. A version that wins but is clearly worse on a gate (a sign test, case by case) gets no verdict. Code checks can be dry-run on existing answers for free before anything is judged. The person keeps a version or not; a keep counts only once fresh samples confirm it, and a rubric change undoes confirmations still pending. The test cases then show whether the gain holds on cases the agent never tuned on.
+
+Runs are never self-judged: verdicts come from fresh judges and scripts under the person's rubric, never from the agent that wrote the version. The person can read every pair, see the judge's reason and the flags, and correct a judge.
+
+_Planned:_ judging each pair in both orders on a sample, to measure position bias; error analysis of the baseline in the wizard, so recurring failures become criteria; and calibration, where the person labels pairs once per rubric and sees how often the judges agree, per criterion.
 
 ## How the work is shared
 
@@ -34,14 +49,14 @@ Each item below is built when real use asks (rule 0), first for JOBAPP's cv-edit
 
 - **Cases:** a case is a named input, reused all along, and nothing more: no schema, no import or export, no versions. It can simply be the input file a run used, its name the case label, so there is no case store. N runs of a case is one command.
 - **Labels:** runs carry labels: the case, and the graph's version (the commit, or a content hash or "dirty" marker for uncommitted edits). Counts and rates are shown per label.
-- **Grades:** the bench never grades. It stores the grade the agent attaches to a call, a run or a try (pass or fail, or a score, with a one-line reason) and shows rates per node or label, since one run can route right and write wrong ("planner routing 9/10, headline writer 6/9"). A node reached only sometimes is rated over the runs that reached it ("6/9 reached"). Who grades is the agent's and the person's choice; the person owns the rubric, and with it what "better" means.
+- **Grades:** outside an experiment, the bench stores the grade the agent attaches to a call, a run or a try (pass or fail, or a score, with a one-line reason) and shows rates per node or label, since one run can route right and write wrong ("planner routing 9/10, headline writer 6/9"). A node reached only sometimes is rated over the runs that reached it ("6/9 reached"). Inside an experiment, grading follows the rubric the person approved (see _How an experiment works_); the person owns the rubric, and with it what "better" means.
 - **Reloads:** a run that crossed a graph reload is marked and left out of rates.
 
 Outside an experiment the bench shows counts and rates per label side by side, two versions at a time (before and after one change), never many, with no verdict and no significance; a verdict stays inside an experiment, which also confirms a call-level win on the whole graph (see _Experiment_ above). Downstream nodes are judged on a fixed upstream output, so a change upstream marks the downstream rates stale. Experiments start from a recorded call today, so a new graph's first run must be recorded.
 
 The section's participants follow each other live (principle 9).
 
-What it does not become: a test suite, CI, a dataset manager, a general eval framework, a grader of the person's domain, or a project scaffolder. It stays a bench (cases, runs, rates), decided by the person, and kept as simple as the work allows.
+What it does not become: a test suite, CI, a dataset manager, a general-purpose eval framework detached from the application's own calls, a grader of the person's domain, or a project scaffolder. It stays a bench (cases, runs, rates), decided by the person, and kept as simple as the work allows.
 
 ## Principles
 
@@ -71,7 +86,7 @@ Each stage answers one question: what stands between the next team and value?
 1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. _(Released as 0.1.0.)_
 2. **Effortless adoption:** any LangGraph project connects with no setup knowledge, and the bench runs cleanly on the person's machine.
 3. **Real applications:** multi-turn conversations and run configuration, worked as naturally as a single run. This follows adoption immediately, because most production graphs are conversational.
-4. **Rigorous experiments:** the measure of better, significance and the decision record made first-class, across calls and whole graphs, including a graph built from scratch (cases, labels, rates), first from JOBAPP's cv-editor; the stage order bends to use.
+4. **Rigorous experiments:** eval-driven development made first-class: the measure of better, significance and the decision record, across calls and whole graphs, including a graph built from scratch (cases, labels, rates), first from JOBAPP's cv-editor; the stage order bends to use. _(In use on calls: tuning and test cases, baseline and self-check, rubrics with AI judges, own judges, code checks and gates, verdicts with confidence intervals, keeps confirmed on fresh samples.)_
 5. **A bench that learns:** each project keeps a local knowledge base drawn from its own experiments, positive and negative, from research-proven techniques, and from how the person works. The agent draws on it to propose the next experiment. The person confirms what becomes established.
 
 Throughout, releases stay verifiable end to end, and the skill always matches the bench it drives.
