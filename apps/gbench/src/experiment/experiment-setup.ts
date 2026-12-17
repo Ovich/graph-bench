@@ -26,6 +26,7 @@ import {
 	HELP_LINE,
 	SELF_CHECK_CONSISTENCY_LEAST,
 } from "./consts";
+import { lastKept } from "./experiment-confirmation";
 import { drawLine } from "./experiment-draws";
 import {
 	type CasesTyped,
@@ -65,7 +66,11 @@ const PART_LINES: Record<SetupPart, string> = {
 	),
 };
 
-const AGREED_LINE = gbenchLine("experiment", "--agreed", "<their words>");
+export const AGREED_LINE = gbenchLine(
+	"experiment",
+	"--agreed",
+	"<their words>",
+);
 
 const isSet = (experiment: ExperimentRecord, part: SetupPart): boolean => {
 	const { mandate } = experiment;
@@ -255,8 +260,8 @@ export function setupNexts(
 }
 
 /**
- * `gbench compare <v> original --checks-only` on a complete draft whose rubric names a script: the newest version of the
- * experiment that last sent on the draft's tuning cases, as `--checks-only` in a draft reads them.
+ * `gbench compare <v> original --checks-only` on a complete draft whose rubric names a script: the version kept last by the
+ * experiment that last sent on the draft's tuning cases, else `<version>`: a dropped version is no one to try.
  */
 function dryRunLine(
 	context: ExperimentContext,
@@ -280,10 +285,10 @@ function dryRunLine(
 		if (each.id === draft.id || each.state === "draft") continue;
 		const versions = [...versionsOf(context, each).values()].filter(touches);
 		if (!versions.length) continue;
-		const newest = versions.findLast((version) => version.key !== ORIGINAL);
+		const kept = lastKept(context, each);
 		return gbenchLine(
 			"compare",
-			newest?.address ?? ORIGINAL,
+			kept && kept.key !== ORIGINAL ? kept.address : "<version>",
 			ORIGINAL,
 			"--checks-only",
 		);
@@ -368,6 +373,19 @@ const wholeOf = (
 			? { baseline: { count: marks.filter(Boolean).length, of: marks.length } }
 			: {};
 	};
+	const dry = experiment.mandate.dryRun;
+	const dryRunOf = (name: string) => {
+		const ran = dry?.checks.find((each) => each.name === name);
+		return dry && ran
+			? {
+					dryRun: {
+						a: { name: dry.a, ...ran.a },
+						b: { name: dry.b, ...ran.b },
+						...(ran.gate ? { gate: ran.gate } : {}),
+					},
+				}
+			: {};
+	};
 	return {
 		criteria: criteriaOf(rubric),
 		checks: (rubric.checks ?? [])
@@ -376,7 +394,7 @@ const wholeOf = (
 				name,
 				passesWhen,
 				...(gate ? { gate } : {}),
-				...(script ? { script, ...baselineOf(name) } : {}),
+				...(script ? { script, ...baselineOf(name), ...dryRunOf(name) } : {}),
 			})),
 		...(rubric.judge ? { judge: rubric.judge } : {}),
 	};
@@ -435,6 +453,7 @@ export function setupOf(
 					},
 				}
 			: {}),
+		...(mandate.given ? { given: mandate.given } : {}),
 		...(mandate.touched && experiment.state === "draft"
 			? { touched: mandate.touched === "involve" ? "budget" : mandate.touched }
 			: {}),
@@ -660,7 +679,11 @@ export function flagsGiven(
 		...(flags.sources !== undefined ? { sources: flags.sources } : {}),
 	});
 	if ("refused" in read) return read;
-	return { ...given, ...(read.replies || read.sources ? { given: read } : {}), typed };
+	return {
+		...given,
+		...(read.replies || read.sources ? { given: read } : {}),
+		typed,
+	};
 }
 
 /** The reader and sources folder typed, each checked: the reader's file there, the folder by its real path. */
@@ -796,15 +819,18 @@ export function partsSet(
 		experiment.id,
 	) as ExperimentRecord;
 	const kept = given.given ? givenWords(now.mandate.given) : undefined;
-	const lines = [...parts.map((part) => {
-		const was = partWords(before, part);
-		const is = partWords(now, part) ?? "";
-		const same =
-			part === "rubric"
-				? rubrics === experiment.rubrics && was !== undefined
-				: was === is;
-		return `${PART_WORDS[part]} ${was === undefined ? "set to" : same ? "unchanged:" : "replaced:"} ${is}`;
-	}), ...(kept ? [kept] : [])];
+	const lines = [
+		...parts.map((part) => {
+			const was = partWords(before, part);
+			const is = partWords(now, part) ?? "";
+			const same =
+				part === "rubric"
+					? rubrics === experiment.rubrics && was !== undefined
+					: was === is;
+			return `${PART_WORDS[part]} ${was === undefined ? "set to" : same ? "unchanged:" : "replaced:"} ${is}`;
+		}),
+		...(kept ? [kept] : []),
+	];
 	const address = `${experimentAddress(experiment.id)} (draft)`;
 	const head = created
 		? [`${address} created: ${experiment.question}`, ...lines]

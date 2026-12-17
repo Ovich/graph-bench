@@ -7,17 +7,17 @@ import {
 	type ComparisonNumbers,
 	type Count,
 	casesOutOf,
+	checkWords,
 	criteriaDiffering,
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	FINDING_WORDS,
+	gatesWords,
 	LEANS_FROM,
 	type MandateCheck,
 	pairsByCase,
 	sentRows,
 	sharePercent,
-	checkWords,
-	gatesWords,
 	signedGrade,
 	worseFirst,
 } from "@graph-bench/contracts";
@@ -109,7 +109,16 @@ function verdictLines(
 			}),
 		].filter((line): line is string => line !== undefined),
 		...(numbers.checks?.length
-			? [`scripts: ${numbers.checks.map(checkWords).join(" · ")}`]
+			? [
+					`scripts: ${numbers.checks
+						.map((step) =>
+							checkWords(step, {
+								a: labelOf(held, comparison.a),
+								b: labelOf(held, comparison.b),
+							}),
+						)
+						.join("; ")}`,
+				]
 			: []),
 		...(leftOut
 			? [
@@ -202,7 +211,7 @@ function rubricTable(
 			`  ${step.name} (script${step.gate ? ", gate" : ""})`,
 			`${step.a.count} of ${step.a.of}`,
 			`${step.b.count} of ${step.b.of}`,
-			step.worse ? `worse for ${step.worse === "a" ? a : b}` : "",
+			step.gate && step.worse ? `worse for ${step.worse === "a" ? a : b}` : "",
 			scripts.find((each) => each.name === step.name)?.script ?? "",
 		]),
 		// the checks are rows of the same table: a program's pass or fail beside the judges' grades

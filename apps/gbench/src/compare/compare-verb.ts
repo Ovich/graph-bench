@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import {
 	type CheckStep,
 	checkWords,
+	type DryRun,
 	EXIT,
 	type MandateCheck,
 	type VerbAnswer,
@@ -19,6 +20,7 @@ import {
 	type HeldVersion,
 	ORIGINAL,
 } from "../experiment";
+import { AGREED_LINE } from "../experiment/experiment-setup";
 import type { LabContext } from "../lab";
 import {
 	isReader,
@@ -88,7 +90,12 @@ interface Asked {
 	/** `--checks-only`: the rubric's scripts on the samples it would draw, no judge, nothing recorded. */
 	checksOnly?: true;
 	/** The rubric `--checks-only` runs: the one proposed while it waits for the human's yes, else the one in force. */
-	scriptsRubric?: { checks?: readonly MandateCheck[]; words: string };
+	/** `of`: the experiment whose rubric it is, which keeps the run's figures as its last dry run. */
+	scriptsRubric?: {
+		checks?: readonly MandateCheck[];
+		words: string;
+		of: ExperimentRecord;
+	};
 	/** `--checks-only` in a draft: the experiment whose samples the scripts read, from before this one. */
 	before?: number;
 }
@@ -342,6 +349,7 @@ function askedOf(
 						words: proposed
 							? `rubric ${experiment.rubrics.length + 1}, proposed`
 							: `rubric ${experiment.rubrics.length}, in force`,
+						of: experiment,
 					},
 				}
 			: {}),
@@ -491,6 +499,7 @@ function draftChecksAsked(
 		scriptsRubric: {
 			...(rubric?.checks ? { checks: rubric.checks } : {}),
 			words: `rubric ${n} of exp:${draft.id} (draft)`,
+			of: draft,
 		},
 		before: source.id,
 		...read,
@@ -512,7 +521,9 @@ function repliesOf(
 ): Pick<Asked, "replies" | "said"> | { unread: string } {
 	const folder = context.records.project.recordsFolder;
 	if (!typed && kept && isReader(folder, kept))
-		return { replies: { name: readerRule(folder, kept), text: "", reader: kept } };
+		return {
+			replies: { name: readerRule(folder, kept), text: "", reader: kept },
+		};
 	if (typed && isReader(folder, typed))
 		return {
 			replies: { name: readerRule(folder, typed), text: "", reader: typed },
@@ -1184,12 +1195,41 @@ const hasSources = (facts: Record<string, { source?: string }>): boolean =>
  * A gate in the dry run, for the version tried (the first side): `gate: holds`, or `gate: broken (worse on 4 of 10 cases)`;
  * nothing read on both sides of a case, `gate: not checked`.
  */
-function gateWords(step: CheckStep, label: Record<"a" | "b", string>): string {
+const gateOf = (step: CheckStep): "holds" | "broken" | "not checked" =>
+	!step.byCase?.of ? "not checked" : step.worse === "a" ? "broken" : "holds";
+
+function gateState(step: CheckStep, label: Record<"a" | "b", string>): string {
 	const { of = 0, aLower = 0 } = step.byCase ?? {};
-	if (of === 0) return "gate: not checked";
-	return step.worse === "a"
-		? `gate: broken (${label.a} worse on ${aLower} of ${of} cases)`
-		: "gate: holds";
+	const state = gateOf(step);
+	return state === "broken"
+		? `broken (${label.a} worse on ${aLower} of ${of} cases)`
+		: state;
+}
+
+/** The figures alone, kept on the rubric's experiment as its last dry run: the start page shows them on the cards. */
+function keepDryRun(
+	asked: Asked,
+	ran: { ran: { name: string; gate?: boolean }; step: CheckStep }[],
+): void {
+	const owner = asked.scriptsRubric?.of;
+	if (!owner) return;
+	const dryRun: DryRun = {
+		at: new Date().toISOString(),
+		// short names for the cards: v7, original
+		a: asked.a.address,
+		b: asked.b.address,
+		checks: ran.map(({ ran, step }) => ({
+			name: ran.name,
+			a: { count: step.a.count, of: step.a.of },
+			b: { count: step.b.count, of: step.b.of },
+			...(ran.gate ? { gate: gateOf(step) } : {}),
+		})),
+	};
+	// read again: the same run may have kept a reader or sources on it a moment ago
+	const now = asked.context.records.experiments.get(owner.id) ?? owner;
+	asked.context.records.experiments.update(owner.id, {
+		mandate: { ...now.mandate, dryRun },
+	});
 }
 
 /** The rubric's scripts on the samples a comparison would read: each side's pass rate, then failing examples. */
@@ -1227,16 +1267,20 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 				})
 				.slice(0, EXAMPLES_MOST),
 		);
-		const tail = ran.gate
-			? `  ${gateWords(step, label)}`
-			: step.worse
-				? `  worse for ${label[step.worse]}`
-				: "";
+		// a plain check states its counts; only a gate is read as holding or broken
+		const tail = ran.gate ? `  gate: ${gateState(step, label)}` : "";
 		return [
-			`${checkWords(step)}  (${label.a} vs ${label.b}; ${ran.script}, ${ran.hash}${ran.gate ? ", gate" : ""})${tail}`,
+			`${checkWords(step, label)}  (${ran.script}, ${ran.hash}${ran.gate ? ", gate" : ""})${tail}`,
 			...failing,
 		];
 	});
+	keepDryRun(
+		asked,
+		scripted.ran.map((ran) => ({
+			ran,
+			step: checkStepOf(scripted.pairs, ran),
+		})),
+	);
 	return answerOf(
 		context,
 		"compare",
@@ -1248,15 +1292,15 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 						`on samples from before this experiment: ${plural(scripted.pairs.length, "sample")} per side, the versions of exp:${asked.before}`,
 					]),
 			...(hasSources(drawn.facts) ? [] : [NO_SOURCES]),
-			`scripts only, ${asked.scriptsRubric?.words ?? "the rubric in force"}, on ${plural(scripted.pairs.length, "pair")} of ${plural(new Set(scripted.pairs.map((pair) => pair.case)).size, "case")}, the reply ${reads === "replies" ? "as --replies gives it" : "as the model wrote it"}; no judge, nothing recorded`,
+			`scripts only, ${asked.scriptsRubric?.words ?? "the rubric in force"}, on ${plural(scripted.pairs.length, "pair")} of ${plural(new Set(scripted.pairs.map((pair) => pair.case)).size, "case")}, the reply ${reads === "replies" ? "as --replies gives it" : "as the model wrote it"}; no judge, nothing recorded but these figures, as the last dry run`,
 			...lines,
 			...scripted.failed,
 		].join("\n"),
 		// in a draft, no comparison until the yes: what is missing from it comes next
 		[
-			asked.before === undefined
-				? gbenchLine("compare", a.address, b.address)
-				: "gbench show '@draft'",
+			...(asked.before === undefined
+				? [gbenchLine("compare", a.address, b.address)]
+				: ["gbench show '@draft'", AGREED_LINE]),
 		],
 		EXIT.done,
 		{ checks: scripted.ran.map((ran) => checkStepOf(scripted.pairs, ran)) },

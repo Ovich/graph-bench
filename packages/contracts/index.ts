@@ -1280,8 +1280,26 @@ export interface Mandate {
 	 * its real path. Set in the draft, by flags or the setup file, or by the first compare that gives them; a flag overrides.
 	 */
 	given?: { replies?: string; sources?: string };
+	/**
+	 * The last `--checks-only` run on this experiment's rubric: each script's pass counts, the two versions named, a gate's
+	 * state. Only these figures, never a comparison: the start page shows them on the rubric's cards.
+	 */
+	dryRun?: DryRun;
 	/** The part the agent set last: the start page's step it shows the agent at. */
 	touched?: SetupPart;
+}
+
+/** The last dry run's figures: `a` and `b` as the versions were named, a gate's state beside its counts. */
+export interface DryRun {
+	at: string;
+	a: string;
+	b: string;
+	checks: {
+		name: string;
+		a: { count: number; of: number };
+		b: { count: number; of: number };
+		gate?: "holds" | "broken" | "not checked";
+	}[];
 }
 
 /** A rubric as it was agreed or proposed, whole. */

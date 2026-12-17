@@ -105,6 +105,7 @@ function CasesPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 					` · ${cases.source}`}
 			</div>
 			<Why why={cases.why} />
+			<GivenLine given={props.setup.given} />
 			{cases.fewer && <div className="sp-fewer">{cases.fewer}</div>}
 			{!props.compact && (
 				<div className="f">
@@ -112,6 +113,30 @@ function CasesPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 				</div>
 			)}
 		</>
+	);
+}
+
+/** What every compare reads, given once: the reader by name, the sources folder, its path cut short with the whole on hover. */
+function GivenLine(props: { given: ExperimentSetup["given"] }) {
+	const { replies, sources } = props.given ?? {};
+	if (!replies && !sources) return null;
+	return (
+		<div className="sp-given">
+			{replies && (
+				<>
+					replies read by <code>{replies}</code>
+				</>
+			)}
+			{replies && sources && " · "}
+			{sources && (
+				<>
+					sources{" "}
+					<code className="sp-path" title={sources}>
+						{sources}
+					</code>
+				</>
+			)}
+		</div>
 	);
 }
 
@@ -138,7 +163,7 @@ function BudgetPart(props: { setup: ExperimentSetup }) {
 			{budget.estimate !== undefined && (
 				<span className="f">
 					{" "}
-					· baseline drawn ~{dollarsOf(budget.estimate)}
+					· baseline ~{dollarsOf(budget.estimate)} to draw
 				</span>
 			)}
 			<Why why={budget.why} />
@@ -171,8 +196,9 @@ function CriterionCard(props: {
 	gate?: true;
 	script?: string;
 	baseline?: Whole["checks"][number]["baseline"];
+	dryRun?: Whole["checks"][number]["dryRun"];
 }) {
-	const { baseline } = props;
+	const { baseline, dryRun } = props;
 	return (
 		<li className={`rubric-card${props.gate ? " gated" : ""}`}>
 			<div className="rubric-card-head">
@@ -190,7 +216,7 @@ function CriterionCard(props: {
 				</span>
 			</div>
 			<p className="rubric-card-asks">{props.asks}</p>
-			{(props.script || baseline) && (
+			{(props.script || baseline || dryRun) && (
 				<div className="rubric-card-foot">
 					{props.script && <code>{props.script}</code>}
 					{baseline && (
@@ -199,6 +225,23 @@ function CriterionCard(props: {
 							title="Its pass rate on the baseline, as the self-check ran it"
 						>
 							baseline {baseline.count}/{baseline.of}
+						</span>
+					)}
+					{dryRun && (
+						<span
+							className="rubric-baseline"
+							title="Its pass rates in the last dry run (--checks-only), on samples the cases already held"
+						>
+							dry run: {dryRun.a.name} {dryRun.a.count}/{dryRun.a.of} ·{" "}
+							{dryRun.b.name} {dryRun.b.count}/{dryRun.b.of}
+							{dryRun.gate && (
+								<b
+									className={`rubric-gate-state ${dryRun.gate.replace(" ", "-")}`}
+								>
+									{" "}
+									· {dryRun.gate}
+								</b>
+							)}
 						</span>
 					)}
 				</div>
@@ -252,7 +295,7 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 					<h4>Checks · {rubric.checks.length}</h4>
 					<ul className="rubric-cards">
 						{rubric.checks.map(
-							({ name, passesWhen, gate, script, baseline }) => (
+							({ name, passesWhen, gate, script, baseline, dryRun }) => (
 								<CriterionCard
 									key={name}
 									name={name}
@@ -262,6 +305,7 @@ function RubricPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 									{...(gate ? { gate } : {})}
 									{...(script ? { script } : {})}
 									{...(baseline ? { baseline } : {})}
+									{...(dryRun ? { dryRun } : {})}
 								/>
 							),
 						)}
@@ -399,6 +443,11 @@ export function StartPage(props: {
 							self-check
 						</dd>
 					</dl>
+				)}
+				{page === "start" && (
+					<p className="f sp-yes">
+						your yes goes to the agent in chat; it records it
+					</p>
 				)}
 			</section>
 			<nav className="start-nav">

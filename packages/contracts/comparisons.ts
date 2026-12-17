@@ -280,6 +280,12 @@ export interface RubricWhole {
 		script?: string;
 		/** On the baseline, as the self-check under this rubric ran it. */
 		baseline?: Count;
+		/** The last `--checks-only`: each version's count, named, and a gate's state. */
+		dryRun?: {
+			a: { name: string } & Count;
+			b: { name: string } & Count;
+			gate?: "holds" | "broken" | "not checked";
+		};
 	}[];
 	judge?: { name: string; text: string };
 }
@@ -315,6 +321,8 @@ export interface ExperimentSetup {
 	rubric?: RubricWhole & { why?: string };
 	budget?: { dollars: number; estimate?: number; why?: string };
 	involve?: { words: string; why?: string };
+	/** What every compare reads, given once: the reader's name, the sources folder's path. */
+	given?: { replies?: string; sources?: string };
 	/** The step the agent worked on last. */
 	touched?: SetupStep;
 	/** The self-check under the rubric in force: `compare:<n>` and whether it held. */
@@ -887,8 +895,12 @@ export function criteriaDiffering(pair: {
 }
 
 /** A script's pass rate on both sides, as the verdict says it: `career-years 27/30 vs 21/30`. */
-export const checkWords = ({ name, a, b, unchecked }: CheckStep): string =>
-	`${name} ${a.count}/${a.of} vs ${b.count}/${b.of}${unchecked ? `, ${unchecked} not checked` : ""}`;
+/** One script's pass counts, each side named, no direction: `length v7 26/30 · original 14/30`. */
+export const checkWords = (
+	{ name, a, b, unchecked }: CheckStep,
+	names: Record<Side, string>,
+): string =>
+	`${name} ${names.a} ${a.count}/${a.of} · ${names.b} ${b.count}/${b.of}${unchecked ? `, ${unchecked} not checked` : ""}`;
 
 /** The gates in one line, each named with its state: `gates: true not clearly worse · career-years worse for v7`. */
 export function gatesWords(

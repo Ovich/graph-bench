@@ -1,8 +1,9 @@
 // Grading v2, phase 1, through the verbs: the bench runs a rubric's script on every pair it draws, and a gate the winner
 // is clearly worse on leaves no verdict; `--checks-only` runs the scripts alone.
+
+import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, expect, test } from "bun:test";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { experimentVerb } from "../experiment";
 import { comparedBench, holds, judged, RUBRIC } from "./compare-bench";
@@ -40,7 +41,9 @@ test("the winner clearly worse on a script gate: inconclusive, the gate and the 
 		"inconclusive because the winner is worse on a gate",
 	);
 	expect(shown.text).toMatch(/gates: short worse for /);
-	expect(shown.text).toContain("scripts: short 0/12 vs 12/12");
+	expect(shown.text).toMatch(
+		/scripts: short v1 .* 0\/12 · the original 12\/12/,
+	);
 	const [setup] = bench.context.records.comparisons
 		.of(1)
 		.map((each) => each.setup);
@@ -61,7 +64,9 @@ test("the same script with no gate: the verdict stands, the pass rates beside it
 	await bench.compare(["v:c0x-2"], { pairs: "2" });
 	const shown = await bench.show("compare:1");
 	expect(shown.text).not.toContain("worse on a gate");
-	expect(shown.text).toContain("scripts: short 0/12 vs 12/12");
+	expect(shown.text).toMatch(
+		/scripts: short v1 .* 0\/12 · the original 12\/12/,
+	);
 });
 
 test("--checks-only: the scripts on the samples a comparison would read, failing examples, nothing recorded", async () => {
@@ -72,7 +77,7 @@ test("--checks-only: the scripts on the samples a comparison would read, failing
 		"scripts only, rubric 1, in force, on 12 pairs of 6 cases",
 	);
 	expect(dry.text).toMatch(
-		/short 0\/12 vs 12\/12 .*gate\)  gate: broken \(.* worse on 6 of 6 cases\)/,
+		/short v1 .* 0\/12 · the original 12\/12 .*gate\) {2}gate: broken \(.* worse on 6 of 6 cases\)/,
 	);
 	expect(dry.text).toContain("no sources: scripts see none");
 	expect(dry.text).toContain("4 words, -3 asked");
@@ -111,8 +116,21 @@ test("--checks-only in a draft: the scripts read the samples its cases already h
 		"on samples from before this experiment: 12 samples per side, the versions of exp:1",
 	);
 	expect(dry.text).toContain("rubric 1 of exp:2 (draft)");
-	expect(dry.text).toMatch(/short 0\/12 vs 12\/12/);
-	expect(dry.next).toEqual(["gbench show '@draft'"]);
+	expect(dry.text).toMatch(/short v1 .* 0\/12 · the original 12\/12/);
+	expect(dry.next).toEqual([
+		"gbench show '@draft'",
+		"gbench experiment --agreed '<their words>'",
+	]);
+	// only the figures are kept, on the draft, for its rubric cards
+	const draft = bench.context.records.experiments.get(2);
+	expect(draft?.mandate.dryRun?.checks).toEqual([
+		{
+			name: "short",
+			a: { count: 0, of: 12 },
+			b: { count: 12, of: 12 },
+			gate: "broken",
+		},
+	]);
 });
 
 test("--replies naming no reader and no file: refused with both paths tried", async () => {
@@ -159,7 +177,9 @@ test("a complete draft with a script: the free dry run comes before the yes; the
 	expect(complete.text).toContain(
 		`sources from ${sources}: every compare reads them`,
 	);
-	expect(complete.next[0]).toMatch(/^gbench compare .* original --checks-only$/);
+	expect(complete.next[0]).toMatch(
+		/^gbench compare .* original --checks-only$/,
+	);
 	expect(complete.next[1]).toContain("--agreed");
 	const dry = await bench.compare(["v:c0x-2"], { "checks-only": true });
 	expect(dry.text).toContain(`sources ${sources}: as exp:2 keeps them`);
