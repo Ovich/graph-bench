@@ -56,7 +56,7 @@ const comparisonOf = (minute: number, answers: number[], fresh = false) => ({
 				b: Object.fromEntries(CRITERIA.map((each) => [each, 3])),
 			},
 			// the guardrail is its single grader's, each reply alone: read, so it can hold (v1-F27)
-			own: { a: { [SINGLE]: 5 }, b: { [SINGLE]: 4 } },
+			single: { a: { [SINGLE]: 5 }, b: { [SINGLE]: 4 } },
 		})),
 	),
 });

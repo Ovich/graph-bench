@@ -91,7 +91,7 @@ interface Scenes {
 				/** By criterion, the pairwise judge's pick and why. */
 				criteria?: PairRecord["criteria"];
 				/** By side and criterion, the single grader's grade (a number: a grade, no flag) or grade and flags; each reply graded alone. */
-				own?: Record<Side, Record<string, number | OwnGrade>>;
+				single?: Record<Side, Record<string, number | SingleGrade>>;
 			}[];
 			/** A self-check's outcome, as compare records it. */
 			selfCheck?: "passed" | "failed";
@@ -231,12 +231,12 @@ function answered(
 	// what was sent together is a round
 	const hours = [...new Set(sentAt)];
 	for (const [at, text] of replies.entries()) {
-		const own = sentAt[at];
-		const sentMs = own ? new Date(own).getTime() : sent.sentMs;
+		const sentThen = sentAt[at];
+		const sentMs = sentThen ? new Date(sentThen).getTime() : sent.sentMs;
 		records.tries.add({
 			...sent,
 			n: at + 1,
-			round: own ? hours.indexOf(own) + 1 : 1,
+			round: sentThen ? hours.indexOf(sentThen) + 1 : 1,
 			sentMs,
 			status: "answered",
 			endedMs: sentMs + 4_000,
@@ -410,7 +410,7 @@ for (const [at, scene] of scenes.experiments.entries()) {
 				...(pair.judge ? { file: pair.judge } : {}),
 				...(pair.better ? { better: pair.better } : {}),
 				...(pair.grades ? { grades: pair.grades } : {}),
-				...(pair.own ? { own: ownGradesOf(pair.own) } : {}),
+				...(pair.single ? { single: singleGradesOf(pair.single) } : {}),
 				...(pair.why ? { why: pair.why } : {}),
 				...(pair.criteria ? { criteria: pair.criteria } : {}),
 			})),
@@ -544,14 +544,14 @@ for (const lab of scenes.labs ?? []) {
 }
 console.log(`written for ${folder}, under ${home}`);
 
-type OwnGrade = NonNullable<PairRecord["own"]>[Side][string];
+type SingleGrade = NonNullable<PairRecord["single"]>[Side][string];
 /** A scene's single grades, as a single grader's answers are kept: a bare number is a grade with no flag. */
-function ownGradesOf(
-	own: Record<Side, Record<string, number | OwnGrade>>,
-): NonNullable<PairRecord["own"]> {
+function singleGradesOf(
+	grades: Record<Side, Record<string, number | SingleGrade>>,
+): NonNullable<PairRecord["single"]> {
 	const graded = (side: Side) =>
 		Object.fromEntries(
-			Object.entries(own[side]).map(([name, grade]) => [
+			Object.entries(grades[side]).map(([name, grade]) => [
 				name,
 				typeof grade === "number" ? { grade } : grade,
 			]),

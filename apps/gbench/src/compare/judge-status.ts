@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { type ComparisonRecord, isJudged, type PairRecord } from "../records";
 import { pairsPicked, picksPathOf } from "./judge-files";
-import { answersPathOf, ownGradesRead } from "./own-judges";
+import { answersPathOf, singleGradesRead } from "./single-graders";
 
 /** Why a judge file is failed when the file itself was removed from disk. */
 export const JUDGE_FILE_GONE = "its file is gone";
@@ -18,7 +18,7 @@ export type JudgeFileState = "out" | "writing" | "in" | "failed";
 export interface JudgeFileStatus {
 	/** The judge's file, `judge-3.txt` or `single-no-bs-2.txt`. */
 	path: string;
-	kind: "picking" | "own";
+	kind: "picking" | "single";
 	state: JudgeFileState;
 	/** For a failed one: what is missing or does not read. */
 	why?: string;
@@ -70,10 +70,10 @@ export function judgeFilesStatus(
 ): JudgeFileStatus[] {
 	const { setup } = record;
 	const picking = setup.files.map((path, at): JudgeFileStatus => {
-		const own = pairs.filter((pair) => pair.file === at + 1);
+		const filed = pairs.filter((pair) => pair.file === at + 1);
 		const answers = picksPathOf(path);
 		const lines = existsSync(answers) ? linesOf(answers) : [];
-		const read = pairsPicked(lines.join("\n"), own, setup.criteria).filter(
+		const read = pairsPicked(lines.join("\n"), filed, setup.criteria).filter(
 			isJudged,
 		).length;
 		const old = ofBefore(lines);
@@ -88,10 +88,10 @@ export function judgeFilesStatus(
 		return {
 			path,
 			kind: "picking",
-			...stateOf(answers, read, own.length, now, unreadable(lines)),
+			...stateOf(answers, read, filed.length, now, unreadable(lines)),
 		};
 	});
-	const owned = (setup.own ?? []).flatMap(({ criterion, files }) => {
+	const owned = (setup.single ?? []).flatMap(({ criterion, files }) => {
 		const held = setup.criteria.find((each) => each.name === criterion);
 		if (!held) return [];
 		return files.map((path): JudgeFileStatus => {
@@ -99,14 +99,14 @@ export function judgeFilesStatus(
 			const lines = existsSync(answers) ? linesOf(answers) : [];
 			// A judge's file removed from disk (compare:44 of a live project) is failed, never a read that throws.
 			if (!existsSync(path))
-				return { path, kind: "own", state: "failed", why: JUDGE_FILE_GONE };
+				return { path, kind: "single", state: "failed", why: JUDGE_FILE_GONE };
 			const asked = new Set(
 				readFileSync(path, "utf8").match(/\br-[0-9a-f]{8}\b/g) ?? [],
 			).size;
-			const got = ownGradesRead(held, [path]).size;
+			const got = singleGradesRead(held, [path]).size;
 			return {
 				path,
-				kind: "own",
+				kind: "single",
 				...stateOf(answers, got, asked, now, unreadable(lines)),
 			};
 		});

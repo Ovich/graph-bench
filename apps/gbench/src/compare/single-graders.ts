@@ -11,7 +11,7 @@ import {
 	GRADE_SCALE,
 	type Side,
 } from "@graph-bench/contracts";
-import type { OwnFiles, OwnGrade, PairRecord } from "../records";
+import type { PairRecord, SingleGrade, SingleGraderFiles } from "../records";
 import { LETTERS_MOST, PAIRS_MOST } from "./compare-pairs";
 import { anchorLines } from "./judge-files";
 
@@ -22,14 +22,14 @@ const FLAGS_MOST = 20;
 const FLAG_LETTERS_MOST = 300;
 
 /** A reply as its dedicated judge reads it: blind, one id for the same words on the same case. */
-interface OwnReply {
+interface SingleGraderReply {
 	id: string;
 	case: string;
 	text: string;
 }
 
 /** The criteria a judge of their own grades. */
-export const ownCriteria = (criteria: readonly Criterion[]): Criterion[] =>
+export const singleCriteria = (criteria: readonly Criterion[]): Criterion[] =>
 	criteria.filter((each) => each.grader === "single");
 
 /** In a file's name: `no BS` → `no-bs`. */
@@ -54,8 +54,8 @@ const isGraded = (pair: Pick<PairRecord, "better">): boolean =>
 function repliesOf(
 	criterion: string,
 	pairs: readonly PairRecord[],
-): OwnReply[] {
-	const replies = new Map<string, OwnReply>();
+): SingleGraderReply[] {
+	const replies = new Map<string, SingleGraderReply>();
 	for (const pair of pairs)
 		if (isGraded(pair))
 			for (const side of [pair.a, pair.b]) {
@@ -70,12 +70,12 @@ function repliesOf(
  * once per file, so they count once per file, not once per reply.
  */
 function sharesOf(
-	replies: readonly OwnReply[],
+	replies: readonly SingleGraderReply[],
 	lettersOf: Letters,
-): OwnReply[][] {
+): SingleGraderReply[][] {
 	const byCase = [...Map.groupBy(replies, (reply) => reply.case).values()];
-	const shares: OwnReply[][] = [];
-	let share: OwnReply[] = [];
+	const shares: SingleGraderReply[][] = [];
+	let share: SingleGraderReply[] = [];
 	let cases = new Set<string>();
 	let letters = 0;
 	for (const reply of byCase.flat()) {
@@ -113,9 +113,9 @@ const gradesSaid = ({ scale }: Criterion): string[] =>
 			];
 
 /** One dedicated judge's file, whole. */
-function ownFileOf(
+function singleGraderFileOf(
 	criterion: Criterion,
-	replies: readonly OwnReply[],
+	replies: readonly SingleGraderReply[],
 	facts: Record<string, CaseFacts>,
 	answers: string,
 ): string {
@@ -160,15 +160,15 @@ const indented = (text: string): string =>
 		.map((line) => `    ${line}`)
 		.join("\n");
 
-/** Each own criterion's files in `folder`, by name: none for a rubric without one. `writeMissing` writes them. */
-export function ownFilesOf(
+/** Each single-graded criterion's files in `folder`, by name: none for a rubric without one. `writeMissing` writes them. */
+export function singleGraderFilesOf(
 	criteria: readonly Criterion[],
 	pairs: readonly PairRecord[],
 	facts: Record<string, CaseFacts>,
 	folder: string,
-): OwnFiles[] {
-	return ownCriteria(criteria).map(
-		(criterion): OwnFiles => ({
+): SingleGraderFiles[] {
+	return singleCriteria(criteria).map(
+		(criterion): SingleGraderFiles => ({
 			criterion: criterion.name,
 			files: sharesOf(repliesOf(criterion.name, pairs), lettersOf(facts)).map(
 				(_, at) =>
@@ -179,7 +179,7 @@ export function ownFilesOf(
 }
 
 type Letters = {
-	reply: (reply: OwnReply) => number;
+	reply: (reply: SingleGraderReply) => number;
 	facts: (of: string) => number;
 };
 /** What one judge reads: each reply, and each case's facts once. */
@@ -189,7 +189,7 @@ const lettersOf = (facts: Record<string, CaseFacts>): Letters => ({
 });
 
 /** An dedicated judge's file, written again: the same words have the same ids, so its answers still fit. */
-export function ownFileAgain(
+export function singleGraderFileAgain(
 	criterion: Criterion,
 	path: string,
 	pairs: readonly PairRecord[],
@@ -198,7 +198,7 @@ export function ownFileAgain(
 ): string {
 	const shares = sharesOf(repliesOf(criterion.name, pairs), lettersOf(facts));
 	const share = shares[files.indexOf(path)] ?? [];
-	return ownFileOf(criterion, share, facts, answersPathOf(path));
+	return singleGraderFileOf(criterion, share, facts, answersPathOf(path));
 }
 
 interface SaidGrade {
@@ -208,12 +208,12 @@ interface SaidGrade {
 }
 
 /** What its judges wrote: by reply id, the first whole line for each; a line that is no grade is as if not written. */
-export function ownGradesRead(
+export function singleGradesRead(
 	criterion: Criterion,
 	files: readonly string[],
-): Map<string, OwnGrade> {
+): Map<string, SingleGrade> {
 	const top = criterion.scale?.length ?? 10;
-	const read = new Map<string, OwnGrade>();
+	const read = new Map<string, SingleGrade>();
 	for (const path of files.map(answersPathOf)) {
 		if (!existsSync(path)) continue;
 		for (const line of readFileSync(path, "utf8").split("\n")) {
@@ -244,18 +244,18 @@ export function ownGradesRead(
 }
 
 /** Whether a file's judge has answered: at least one grade read from beside it. */
-export const ownAnswered = (criterion: Criterion, path: string): boolean =>
-	ownGradesRead(criterion, [path]).size > 0;
+export const singleAnswered = (criterion: Criterion, path: string): boolean =>
+	singleGradesRead(criterion, [path]).size > 0;
 
 /** The pairs with each dedicated judge's grades on both their sides; a side it did not grade has none. */
-export function withOwnGrades(
+export function withSingleGrades(
 	criteria: readonly Criterion[],
-	own: readonly OwnFiles[] | undefined,
+	graders: readonly SingleGraderFiles[] | undefined,
 	pairs: readonly PairRecord[],
 ): PairRecord[] {
-	const read = (own ?? []).flatMap(({ criterion, files }) => {
+	const read = (graders ?? []).flatMap(({ criterion, files }) => {
 		const held = criteria.find((each) => each.name === criterion);
-		return held ? [[criterion, ownGradesRead(held, files)] as const] : [];
+		return held ? [[criterion, singleGradesRead(held, files)] as const] : [];
 	});
 	if (!read.length) return [...pairs];
 	return pairs.map((pair) => {
@@ -272,21 +272,21 @@ export function withOwnGrades(
 					}),
 				),
 			]),
-		) as Record<Side, Record<string, OwnGrade>>;
+		) as Record<Side, Record<string, SingleGrade>>;
 		return Object.keys(sides.a).length || Object.keys(sides.b).length
-			? { ...pair, own: sides }
+			? { ...pair, single: sides }
 			: pair;
 	});
 }
 
 /** The grades by side, the picking judge's and each dedicated judge's together: what a criterion's numbers read. */
-export function gradesWithOwn(
-	pair: Pick<PairRecord, "grades" | "own">,
+export function gradesWithSingle(
+	pair: Pick<PairRecord, "grades" | "single">,
 ): Record<Side, Record<string, number>> | undefined {
-	if (!pair.own) return pair.grades;
+	if (!pair.single) return pair.grades;
 	const ownOf = (side: Side) =>
 		Object.fromEntries(
-			Object.entries(pair.own?.[side] ?? {}).map(([name, { grade }]) => [
+			Object.entries(pair.single?.[side] ?? {}).map(([name, { grade }]) => [
 				name,
 				grade,
 			]),

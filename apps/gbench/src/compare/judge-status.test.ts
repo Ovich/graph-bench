@@ -60,7 +60,7 @@ test("a judge file is in once every pair has a pick; half written is writing, th
 
 test("v2-F14: judges in by kind, a kind with none left out: single graders alone say `6 single`", () => {
 	const single = (state: "in" | "out") =>
-		({ path: "single-no-bs-1.txt", kind: "own", state }) as const;
+		({ path: "single-no-bs-1.txt", kind: "single", state }) as const;
 	expect(judgesInLines([single("in"), single("in"), single("out")])).toEqual([
 		"2 of 3 judges in: 3 single",
 	]);

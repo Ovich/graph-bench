@@ -59,11 +59,11 @@ export type {
 	CheckMark,
 	ComparisonRecord,
 	ComparisonSetup,
-	OwnFiles,
-	OwnGrade,
 	PairRecord,
 	PairSide,
 	RanScript,
+	SingleGrade,
+	SingleGraderFiles,
 } from "./comparisons-records";
 export { isJudged } from "./comparisons-records";
 export type {
@@ -901,6 +901,7 @@ function open(folder: string, options: RecordsOptions) {
 	gradersNamed(database);
 	pairsByCriterion(database);
 	judgeLinesByCriterion(database);
+	singleGradesNamed(database);
 	// after the columns: an index names some of them
 	database.run(RECORDS_INDEXES);
 	const now = () => options.clock().toISOString();
@@ -1278,6 +1279,22 @@ function gradersNamed(database: Database) {
 					row.id,
 				]);
 		}
+	})();
+}
+
+/**
+ * A single grader's grades and files as the contracts name the grader (criterion-verdicts T32): a pair's and a setup's
+ * stored `own` become `single`, once, in place. A judge file keeps its name (T5).
+ */
+function singleGradesNamed(database: Database) {
+	database.transaction(() => {
+		for (const [table, column] of [
+			["comparison_pairs", "pair"],
+			["comparisons", "setup"],
+		] as const)
+			database.run(
+				`UPDATE ${table} SET ${column} = json_remove(json_set(${column}, '$.single', ${column} -> '$.own'), '$.own') WHERE ${column} -> '$.own' IS NOT NULL`,
+			);
 	})();
 }
 

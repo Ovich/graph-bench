@@ -83,7 +83,11 @@ test("compare:42 of before: a pick per pairwise criterion from the grades, the w
 		"INSERT INTO comparisons (id, experiment, a, b, at, setup) VALUES (42, 25, 'why:x', 'original', ?, ?)",
 		[
 			"2026-12-17T19:00:00.000Z",
-			JSON.stringify({ kind: "full", criteria: CRITERIA }),
+			JSON.stringify({
+				kind: "full",
+				criteria: CRITERIA,
+				own: [{ criterion: "no BS", files: ["own-no-bs-1.txt"] }],
+			}),
 		],
 	);
 	for (const pair of [PAIR_1, PAIR_2, SAME])
@@ -110,9 +114,16 @@ test("compare:42 of before: a pick per pairwise criterion from the grades, the w
 		expect(pair?.better).toBeUndefined();
 		expect(pair?.why).toBeUndefined();
 		// the single grader's grades and the picking judge's grades stay: bars and calibration read them
-		expect(pair?.own).toEqual(OWN);
+		expect(pair?.single).toEqual(OWN);
 		expect(pair?.grades).toBeDefined();
 	}
+	// the setup's single graders, their file named as it was written (T32)
+	const setup = records.comparisons.get(42)?.setup;
+	expect(setup?.single).toEqual([
+		{ criterion: "no BS", files: ["own-no-bs-1.txt"] },
+	]);
+	expect(setup).not.toHaveProperty("own");
+	for (const pair of migrated) expect(pair).not.toHaveProperty("own");
 	// two equal replies, never judged: their tie stands as it is written today
 	expect(same).toMatchObject({ better: "tie" });
 	expect(same?.criteria).toBeUndefined();

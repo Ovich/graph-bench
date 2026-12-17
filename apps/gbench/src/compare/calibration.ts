@@ -111,8 +111,8 @@ export function graderPickOf(
 	).criteria?.[criterion]?.pick;
 	if (picked) return picked;
 	const [a, b] = [
-		pair.grades?.a[criterion] ?? pair.own?.a[criterion]?.grade,
-		pair.grades?.b[criterion] ?? pair.own?.b[criterion]?.grade,
+		pair.grades?.a[criterion] ?? pair.single?.a[criterion]?.grade,
+		pair.grades?.b[criterion] ?? pair.single?.b[criterion]?.grade,
 	];
 	if (a === undefined || b === undefined) return undefined;
 	return a === b ? "tie" : a > b ? "a" : "b";
@@ -737,7 +737,7 @@ function graderWhyOf(pair: PairRecord, criterion: string): string | undefined {
 	const said = pair.criteria?.[criterion]?.why;
 	if (said) return said;
 	const flags = (["a", "b"] as const).flatMap((side) =>
-		(pair.own?.[side][criterion]?.flags ?? []).map(
+		(pair.single?.[side][criterion]?.flags ?? []).map(
 			({ text, why }) => `${side === pair.first ? "1" : "2"}: “${text}” ${why}`,
 		),
 	);

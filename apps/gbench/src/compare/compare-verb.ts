@@ -78,11 +78,11 @@ import {
 } from "./judge-status";
 import {
 	answersPathOf,
-	ownAnswered,
-	ownFileAgain,
-	ownFilesOf,
-	withOwnGrades,
-} from "./own-judges";
+	singleAnswered,
+	singleGraderFileAgain,
+	singleGraderFilesOf,
+	withSingleGrades,
+} from "./single-graders";
 
 const PAIRS_A_CASE = 3;
 const HELP = "gbench compare --help";
@@ -723,7 +723,12 @@ function judgedBy(
 		.map((pair, at) => ({ ...pair, n: at + 1, blindId: blindId() }));
 	const setupOf = (made: number): ComparisonSetup => {
 		const folder = out ?? judgesFolderOf(context.records.project, made);
-		const own = ownFilesOf(criteria, pairs, setup.facts, folder);
+		const singleGraders = singleGraderFilesOf(
+			criteria,
+			pairs,
+			setup.facts,
+			folder,
+		);
 		return {
 			...setup,
 			criteria,
@@ -731,7 +736,7 @@ function judgedBy(
 			...(scripted.ran.length ? { scripts: scripted.ran } : {}),
 			...(judge ? { judge: judge.name, instructions: judge.text } : {}),
 			files: files.map((_, at) => join(folder, `judge-${at + 1}.txt`)),
-			...(own.length ? { own } : {}),
+			...(singleGraders.length ? { single: singleGraders } : {}),
 		};
 	};
 	let id: number;
@@ -740,7 +745,7 @@ function judgedBy(
 		for (const path of replacing.setup.files)
 			for (const each of [path, picksPathOf(path)])
 				if (existsSync(each)) rmSync(each);
-		for (const path of ownPaths(replacing.setup))
+		for (const path of singleGraderPaths(replacing.setup))
 			for (const each of [path, answersPathOf(path)])
 				if (existsSync(each)) rmSync(each);
 		comparisons.rebuild(id, pairs, setupOf(id));
@@ -749,12 +754,12 @@ function judgedBy(
 	const record = comparisons.get(id) as ComparisonRecord;
 	writeMissing(context, record, pairs);
 	return withLines(
-		files.length === 0 && !record.setup.own
+		files.length === 0 && !record.setup.single
 			? readPicks(context, record, "")
 			: judgesAnswer(
 					context,
 					record,
-					[...record.setup.files, ...ownPaths(record.setup)],
+					[...record.setup.files, ...singleGraderPaths(record.setup)],
 					EXIT.done,
 				),
 		[...(said ?? []), ...unsourced, ...scripted.failed],
@@ -1091,32 +1096,35 @@ function writeMissing(
 					picksPathOf(path),
 				),
 			);
-	for (const { criterion, files } of record.setup.own ?? []) {
+	for (const { criterion, files } of record.setup.single ?? []) {
 		const held = record.setup.criteria.find((each) => each.name === criterion);
 		for (const path of files)
 			if (held && !existsSync(path))
 				writeJudgeFile(
 					path,
-					ownFileAgain(held, path, pairs, record.setup.facts, files),
+					singleGraderFileAgain(held, path, pairs, record.setup.facts, files),
 				);
 	}
 }
 
 /** The criteria these dedicated judges' files grade, named once each. */
-const ownNames = (setup: ComparisonSetup, files: readonly string[]): string =>
-	(setup.own ?? [])
+const singleGraderNames = (
+	setup: ComparisonSetup,
+	files: readonly string[],
+): string =>
+	(setup.single ?? [])
 		.filter((each) => each.files.some((path) => files.includes(path)))
 		.map((each) => each.criterion)
 		.join(", ");
 
 /** Every dedicated judge's file of a comparison, in order. */
-const ownPaths = (setup: Pick<ComparisonSetup, "own">): string[] =>
-	(setup.own ?? []).flatMap(({ files }) => files);
+const singleGraderPaths = (setup: Pick<ComparisonSetup, "single">): string[] =>
+	(setup.single ?? []).flatMap(({ files }) => files);
 
-function ownOut(setup: ComparisonSetup): string[] {
-	return (setup.own ?? []).flatMap(({ criterion, files }) => {
+function singleGradersOut(setup: ComparisonSetup): string[] {
+	return (setup.single ?? []).flatMap(({ criterion, files }) => {
 		const held = setup.criteria.find((each) => each.name === criterion);
-		return held ? files.filter((path) => !ownAnswered(held, path)) : [];
+		return held ? files.filter((path) => !singleAnswered(held, path)) : [];
 	});
 }
 
@@ -1129,8 +1137,8 @@ function judgesAnswer(
 	status?: readonly JudgeFileStatus[],
 ): VerbAnswer {
 	const isLook = record.setup.kind === "look";
-	const owned = new Set(ownPaths(record.setup));
-	const ownOut = files.filter((path) => owned.has(path));
+	const owned = new Set(singleGraderPaths(record.setup));
+	const singleGradersOut = files.filter((path) => owned.has(path));
 	const pickers = files.filter((path) => !owned.has(path));
 	const at = new Set(
 		pickers.map((path) => record.setup.files.indexOf(path) + 1),
@@ -1150,9 +1158,9 @@ function judgesAnswer(
 							`${pickers.length} judges: ${plural(pairs, "pair")}, at most ${PAIRS_MOST} a judge`,
 						]
 					: []),
-				...(ownOut.length
+				...(singleGradersOut.length
 					? [
-							`${plural(ownOut.length, "single grader")}: ${ownNames(record.setup, ownOut)}, each reply alone`,
+							`${plural(singleGradersOut.length, "single grader")}: ${singleGraderNames(record.setup, singleGradersOut)}, each reply alone`,
 						]
 					: []),
 				"not: the judge kept on for pilots",
@@ -1222,9 +1230,9 @@ function readPicks(
 			setup.criteria,
 		).map((pair) => [pair.n, pair]),
 	);
-	const pairs = withOwnGrades(
+	const pairs = withSingleGrades(
 		setup.criteria,
-		setup.own,
+		setup.single,
 		held.map((pair) => picked.get(pair.n) ?? pair),
 	);
 	// a pick is owed only on a pair in a picking judge's file: none where the rubric has no pairwise criterion
@@ -1239,7 +1247,10 @@ function readPicks(
 		? status
 				.filter((each) => each.state === "out" || each.state === "writing")
 				.map((each) => each.path)
-		: [...setup.files.filter((_, at) => !answered[at]), ...ownOut(setup)];
+		: [
+				...setup.files.filter((_, at) => !answered[at]),
+				...singleGradersOut(setup),
+			];
 	if (out.length) {
 		comparisons.pick(
 			id,
@@ -1281,7 +1292,7 @@ function readPicks(
 	}
 	const { targets, trust } = evidenceReadingOf(context, record);
 	const numbers = numbersIn(record, pairs, targets, trust);
-	comparisons.pick(id, setup.own ? pairs : [...picked.values()], {
+	comparisons.pick(id, setup.single ? pairs : [...picked.values()], {
 		isEnded: true,
 		...(numbers
 			? {

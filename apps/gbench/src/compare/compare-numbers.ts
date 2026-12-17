@@ -38,7 +38,7 @@ export interface JudgedPair {
 	/** By criterion, the picking judge's; absent for a pair no judge read. */
 	grades?: Record<Side, Record<string, number>>;
 	/** By criterion graded by a judge of its own, each reply alone; a side it did not grade has none. */
-	ownGrades?: Record<Side, Record<string, number>>;
+	singleGrades?: Record<Side, Record<string, number>>;
 	/** The bench's scripts, by check: pass or fail, null where one could not run. */
 	checks?: Record<Side, Record<string, { pass: boolean } | null>>;
 	/** The two replies are the same. */
@@ -206,7 +206,7 @@ const isRead = (pair: JudgedPair): boolean =>
 	pair.picks !== undefined ||
 	pair.better !== undefined ||
 	pair.grades !== undefined ||
-	pair.ownGrades !== undefined;
+	pair.singleGrades !== undefined;
 
 /** Too many pairs without a pick to read the evidence plainly. */
 export const lacksPicks = (all: readonly JudgedPair[]) =>
@@ -375,12 +375,12 @@ export function numbersOf(
 	});
 	// a criterion's grades read its dedicated judge's where it has one, the picking judge's otherwise
 	const byCriterion = pairs.map((pair) =>
-		pair.ownGrades
+		pair.singleGrades
 			? {
 					...pair,
 					grades: {
-						a: { ...pair.grades?.a, ...pair.ownGrades.a },
-						b: { ...pair.grades?.b, ...pair.ownGrades.b },
+						a: { ...pair.grades?.a, ...pair.singleGrades.a },
+						b: { ...pair.grades?.b, ...pair.singleGrades.b },
 					},
 				}
 			: pair,
@@ -559,7 +559,9 @@ function pickOn(
 	const isSingle = grader === "single";
 	const picked = isSingle ? undefined : pair.picks?.[name];
 	if (picked) return picked;
-	const grades = isSingle ? pair.ownGrades : (pair.grades ?? pair.ownGrades);
+	const grades = isSingle
+		? pair.singleGrades
+		: (pair.grades ?? pair.singleGrades);
 	const a = grades?.a[name];
 	const b = grades?.b[name];
 	if (a === undefined || b === undefined) return pair.better;

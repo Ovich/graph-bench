@@ -41,7 +41,7 @@ const NO_BS = {
 };
 
 /** The single graders' files an answer names: `single-<criterion>-<n>.txt`, `own-…` in a comparison of before. */
-const ownFilesOf = (answer: VerbAnswer): string[] =>
+const singleGraderFilesOf = (answer: VerbAnswer): string[] =>
 	answer.text
 		.split("\n")
 		.flatMap(
@@ -54,7 +54,7 @@ function dedicatedJudged(
 	answer: VerbAnswer,
 	gradeOf: (reply: string) => number,
 ) {
-	for (const path of ownFilesOf(answer)) {
+	for (const path of singleGraderFilesOf(answer)) {
 		const text = readFileSync(path, "utf8");
 		const answers = /and nothing else, to\n(.*)\n/.exec(text)?.[1] ?? "";
 		const replies = [
@@ -97,7 +97,7 @@ test("an dedicated judge: its own files, the picking judge never grades it, its 
 	const { bench } = await made();
 	const asked = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	expect(asked.text).toMatch(/1 single grader: no BS, each reply alone/);
-	const [own] = ownFilesOf(asked);
+	const [own] = singleGraderFilesOf(asked);
 	// a new comparison names its single graders' files so
 	expect(own).toMatch(/[\\/]single-no-bs-1\.txt$/);
 	const ownText = readFileSync(own ?? "", "utf8");
@@ -114,7 +114,7 @@ test("an dedicated judge: its own files, the picking judge never grades it, its 
 	// the picks are in, its dedicated judge is not: still out
 	const waiting = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	expect(waiting.exit).toBe(EXIT.stillRunning);
-	expect(ownFilesOf(waiting)).toEqual([own ?? ""]);
+	expect(singleGraderFilesOf(waiting)).toEqual([own ?? ""]);
 	dedicatedJudged(waiting, (reply) => (reply.includes("shorter") ? 2 : 5));
 	const read = await bench.compare(["v:c0x-2"], { pairs: "2" });
 	expect(read.exit).toBe(EXIT.done);
@@ -134,7 +134,7 @@ test("a comparison of before, its single grader's files named own-*: still read 
 	const { comparisons } = bench.context.records;
 	const record = comparisons.get(1);
 	// as a gbench of before wrote it: the files, and the setup that names them
-	const before = (record?.setup.own ?? []).map(({ criterion, files }) => ({
+	const before = (record?.setup.single ?? []).map(({ criterion, files }) => ({
 		criterion,
 		files: files.map((path) => {
 			const old = path.replace(/single-([\w-]+-\d+\.txt)$/, "own-$1");
@@ -148,10 +148,10 @@ test("a comparison of before, its single grader's files named own-*: still read 
 		}),
 	}));
 	if (!record) throw new Error("no compare:1");
-	comparisons.pick(1, [], { setup: { ...record.setup, own: before } });
+	comparisons.pick(1, [], { setup: { ...record.setup, single: before } });
 	judged(asked, holds("shorter"));
 	const waiting = await bench.compare(["v:c0x-2"], { pairs: "2" });
-	const [old] = ownFilesOf(waiting);
+	const [old] = singleGraderFilesOf(waiting);
 	expect(old).toMatch(/[\\/]own-no-bs-1\.txt$/);
 	dedicatedJudged(waiting, (reply) => (reply.includes("shorter") ? 2 : 5));
 	const read = await bench.compare(["v:c0x-2"], { pairs: "2" });

@@ -189,7 +189,7 @@ test("a pick of before reads from the grades, criterion by criterion; a single g
 	const old = [...Array(6)].map((_, at) =>
 		pair(`o${at}`, undefined, {
 			grades: { a: { clarity: 8, voice: 5 }, b: { clarity: 6, voice: 5 } },
-			ownGrades: { a: { tone: 2 }, b: { tone: 4 } },
+			singleGrades: { a: { tone: 2 }, b: { tone: 4 } },
 		}),
 	);
 	const evidence = criterionEvidence(old, {

@@ -10,11 +10,11 @@ const othersMarkOf = (database: Database): number =>
 
 /** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`). */
 export const changeMarkOf = (database: Database): string => {
-	const own =
+	const mine =
 		database
 			.query<{ changes: number }, []>("SELECT total_changes() AS changes")
 			.get()?.changes ?? 0;
-	return `${own}:${othersMarkOf(database)}`;
+	return `${mine}:${othersMarkOf(database)}`;
 };
 
 const readingsOf = new WeakMap<

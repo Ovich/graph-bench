@@ -165,7 +165,7 @@ function versionsIn(
 						each.kind === kind &&
 						!each.fromStart,
 				);
-			const own = ownOf("full") ?? ownOf("look") ?? ownOf("imported");
+			const ofItsKind = ownOf("full") ?? ownOf("look") ?? ownOf("imported");
 			return {
 				key: version.key,
 				name: version.name,
@@ -201,7 +201,7 @@ function versionsIn(
 					: isOld
 						? { judged: { on: "recorded", judged: known } }
 						: {}),
-				...(own ? { comparison: own.n } : {}),
+				...(ofItsKind ? { comparison: ofItsKind.n } : {}),
 			};
 		},
 	);

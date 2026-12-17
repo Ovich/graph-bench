@@ -92,7 +92,7 @@ const pairs = CITIES.flatMap((name, city) =>
 				),
 				b: Object.fromEntries(PAIRWISE.map((each) => [each, 3])),
 			},
-			own: {
+			single: {
 				a: { [SINGLE]: { grade: 4 } },
 				b: {
 					[SINGLE]: {

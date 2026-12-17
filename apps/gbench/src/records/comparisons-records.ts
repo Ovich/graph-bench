@@ -28,7 +28,7 @@ export interface ComparisonSetup
 	> {
 	criteria: Criterion[];
 	/** Each criterion's dedicated judge files, in order: a criterion graded by a judge of its own, each reply alone. */
-	own?: OwnFiles[];
+	single?: SingleGraderFiles[];
 	/** The rubric's scripts the bench ran on every pair as it drew them: which, its file's hash, and what reply it read. */
 	scripts?: RanScript[];
 	/** The project's own instructions to the judge: their name, `coach@3f2a`. */
@@ -103,7 +103,7 @@ export interface PairRecord {
 	twice?: true;
 	grades?: Record<Side, Record<string, number>>;
 	/** What each criterion's dedicated judge said of each side, by criterion. */
-	own?: Record<Side, Record<string, OwnGrade>>;
+	single?: Record<Side, Record<string, SingleGrade>>;
 	/** What the bench's scripts found on each side, by check; null where one could not run (nothing it reads). */
 	checks?: Record<Side, Record<string, CheckMark | null>>;
 	why?: string;
@@ -115,13 +115,13 @@ export const isJudged = (
 ): boolean => pair.criteria !== undefined || pair.better !== undefined;
 
 /** A criterion's dedicated judges: their files, each a share of the comparison's replies. */
-export interface OwnFiles {
+export interface SingleGraderFiles {
 	criterion: string;
 	files: string[];
 }
 
 /** What a criterion's dedicated judge said of one reply: its grade, and what it flagged. */
-export interface OwnGrade {
+export interface SingleGrade {
 	grade: number;
 	flags?: { text: string; why: string }[];
 }

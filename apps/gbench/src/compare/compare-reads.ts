@@ -36,8 +36,8 @@ export const filesAnswered = (
 	pairs: readonly PairRecord[],
 ): boolean[] =>
 	record.setup.files.map((_, at) => {
-		const own = pairs.filter((pair) => pair.file === at + 1);
-		return own.length === 0 || own.some(isPicked);
+		const filed = pairs.filter((pair) => pair.file === at + 1);
+		return filed.length === 0 || filed.some(isPicked);
 	});
 
 /** Read once between two writes: the page asks for every comparison of an experiment. */
@@ -62,14 +62,14 @@ const isReused = (context: ExperimentContext, { id }: ComparisonRecord) => {
 };
 
 /** An dedicated judge's grades by side and criterion, the numbers alone. */
-const ownGradesOf = (
-	own: NonNullable<PairRecord["own"]>,
+const singleGradesOf = (
+	single: NonNullable<PairRecord["single"]>,
 ): Record<Side, Record<string, number>> => ({
 	a: Object.fromEntries(
-		Object.entries(own.a).map(([name, { grade }]) => [name, grade]),
+		Object.entries(single.a).map(([name, { grade }]) => [name, grade]),
 	),
 	b: Object.fromEntries(
-		Object.entries(own.b).map(([name, { grade }]) => [name, grade]),
+		Object.entries(single.b).map(([name, { grade }]) => [name, grade]),
 	),
 });
 
@@ -95,7 +95,7 @@ export const numbersIn = (
 						),
 					}
 				: {}),
-			...(pair.own ? { ownGrades: ownGradesOf(pair.own) } : {}),
+			...(pair.single ? { singleGrades: singleGradesOf(pair.single) } : {}),
 			words: { a: wordsIn(pair.a.text), b: wordsIn(pair.b.text) },
 			answers: `${addressOf(pair.a)} ${addressOf(pair.b)}`,
 			isEqual: pair.a.text.trim() === pair.b.text.trim(),
@@ -233,7 +233,7 @@ function stoppedOf(
 	if (experiment?.ended) return { stopped: "experiment ended" };
 	const files = [
 		...record.setup.files,
-		...(record.setup.own ?? []).flatMap((each) => each.files),
+		...(record.setup.single ?? []).flatMap((each) => each.files),
 	];
 	if (files.length > 0 && files.every((path) => !existsSync(path)))
 		return { stopped: "judge files gone" };
@@ -247,12 +247,12 @@ function readComparison(
 	const { setup } = record;
 	const experiment = context.records.experiments.get(record.experiment);
 	const pairs = context.records.comparisons.pairsOf(record.id);
-	const singleFiles = (setup.own ?? []).flatMap(({ files }) => files);
+	const singleFiles = (setup.single ?? []).flatMap(({ files }) => files);
 	const singleIn = new Set(
 		record.ended
 			? []
 			: judgeFilesStatus(record, pairs)
-					.filter((each) => each.kind === "own" && each.state === "in")
+					.filter((each) => each.kind === "single" && each.state === "in")
 					.map((each) => each.path),
 	);
 	const isDone = (file: number) =>
@@ -393,8 +393,8 @@ export function comparisonDetail(
 					.find((each) => each.kind === "try" && each.n === number)
 			: undefined;
 		const grades = isOut ? undefined : pair.grades?.[side];
-		const own = isOut ? undefined : pair.own?.[side];
-		const flags = Object.entries(own ?? {}).flatMap(([criterion, said]) =>
+		const single = isOut ? undefined : pair.single?.[side];
+		const flags = Object.entries(single ?? {}).flatMap(([criterion, said]) =>
 			(said.flags ?? []).map((flag) => ({ criterion, ...flag })),
 		);
 		const address = addressOf(pair[side]);
@@ -416,9 +416,12 @@ export function comparisonDetail(
 			...(translation ? { translation } : {}),
 			...(held ? { raw: Lab.replyText(held) } : {}),
 			words: wordsIn(text),
-			...(grades || own
+			...(grades || single
 				? {
-						grades: { ...grades, ...ownGradesOf({ a: own ?? {}, b: {} }).a },
+						grades: {
+							...grades,
+							...singleGradesOf({ a: single ?? {}, b: {} }).a,
+						},
 					}
 				: {}),
 			// the mean is the picking judge's alone: an dedicated judge's grade is on its own scale, read apart
