@@ -44,15 +44,16 @@ export function Block(props: {
 	);
 }
 
-/** An outcome as a dot; its word is there for readers and copy, not for the eye. */
+/** A pair judged as a dot, hollow where no judge picked: no side wins a pair as a whole (criterion-verdicts#D2). */
 export function Outcome({ result }: { result: PairResult }) {
+	const word = result === "no pick" ? "no pick" : "judged";
 	return (
 		<span className="cp-outcome">
 			<i
-				className={`cp-dot is-${result.replace(" ", "-")}`}
+				className={`cp-dot${result === "no pick" ? " is-no-pick" : ""}`}
 				aria-hidden="true"
 			/>
-			<span className="cp-sr">{result}</span>
+			<span className="cp-sr">{word}</span>
 		</span>
 	);
 }
@@ -137,27 +138,17 @@ function JudgeLine(props: {
 }) {
 	const { pair, held, comparison } = props;
 	const names = namesOf(held, comparison);
-	const pickOf = (result: PairResult | undefined) =>
-		result === "tied"
-			? "no difference"
-			: result === "no pick"
-				? result
-				: nameOf(held, comparison[result === "won" ? "a" : "b"]);
 	return (
 		<Block
 			className="one"
 			lines={
-				<>
-					<span className="cp-line cp-judge">
-						<span className="cp-who">judge</span>
-						<span>
-							{(pair.result === "tied" || pair.result === "no pick") && (
-								<b>{pickOf(pair.result)}. </b>
-							)}
-							{whyIn(pair, names)}
-						</span>
+				<span className="cp-line cp-judge">
+					<span className="cp-who">judge</span>
+					<span>
+						{pair.result === "no pick" && <b>no pick. </b>}
+						{whyIn(pair, names)}
 					</span>
-				</>
+				</span>
 			}
 		>
 			{/* the line shows the reason cut to one line: whole here only when it is longer */}
@@ -273,17 +264,15 @@ function Answers(props: {
 		<div className="cp-two">
 			{(["a", "b"] as const).map((side) => {
 				const other = pair[side === "a" ? "b" : "a"];
-				const picked = pair.result === (side === "a" ? "won" : "lost");
 				const reply: ComparedReply = pair[side];
 				const flags = reply.flags ?? [];
 				return (
-					<section key={side} className={picked ? "is-won" : ""}>
+					<section key={side}>
 						<h5>
 							<span>
 								<VersionNumber held={props.held} of={props.comparison[side]} />
 								{side === "a" && <small className="cp-new"> new</small>}
 							</span>
-							{picked && <em>picked</em>}
 							{reply.grade !== undefined && <b>{reply.grade}</b>}
 						</h5>
 						<AnswerText text={reply.text} other={other.text} flags={flags} />

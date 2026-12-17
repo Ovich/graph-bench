@@ -14,15 +14,12 @@ import {
 	type CasePairs,
 	pairsByCase,
 	sentRows,
-	sharePercent,
-	signedGrade,
 	worseFirst,
 } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
 import { RequestContext } from "../../lab";
 import { countOf, percentOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
-import { isTextField } from "../../lib/text-field";
 import { usePaneSteps } from "../../lib/tool-page";
 import { labOfVariant } from "../idea-pane";
 import { CalibrationWarning } from "./calibration-warning";
@@ -207,25 +204,18 @@ function SelfCheck(props: {
 	comparison: Comparison;
 }) {
 	const { held, comparison } = props;
-	const { consistency, share, second, longer } = comparison.numbers ?? {};
+	const { consistency, second, longer } = comparison.numbers ?? {};
 	return (
 		<div className="cp-head" data-testid="verdict">
 			<p className="cp-big">
 				<Explained says={SAYS.selfCheck}>
 					<span className="cp-verdict look">self-check</span>
 				</Explained>
-				{share && (
-					<>
-						<Explained says={SAYS.winRate}>win rate</Explained>{" "}
-						<b>{sharePercent(share.value)}%</b>
-					</>
-				)}
 				<Explained says={SAYS.consistency}>consistency</Explained>{" "}
 				<b>{consistency ? ofAll(consistency) : "not measured"}</b>
 			</p>
 			<p>
-				{numberOf(held, comparison.a)} against itself: a win rate near 50 says
-				the judge favours no side.{" "}
+				{numberOf(held, comparison.a)} against itself.{" "}
 				{consistency
 					? `Each pair was read twice, the second time the other way round: the same one was picked in ${consistency.count} of ${consistency.of}.`
 					: "No pair was read both ways round."}
@@ -353,7 +343,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 		},
 	);
 	const most = Math.max(...pairsByCase(pairs).map((each) => each.pairs.length));
-	const names = { a: numberOf(props.held, props.comparison.a) };
+	const _names = { a: numberOf(props.held, props.comparison.a) };
 
 	return (
 		<>
@@ -463,10 +453,7 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 							<span className="cp-cid">
 								<PairCase pair={each.pairs[0] as ComparedPair} />
 							</span>
-							<span
-								className="cp-dots"
-								title={`${names.a}'s result on each sample`}
-							>
+							<span className="cp-dots" title="each sample judged">
 								{each.pairs.map((pair) =>
 									pair.result ? (
 										<Outcome key={pair.n} result={pair.result} />
@@ -474,12 +461,6 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 										<i key={pair.n} className="cp-dot" />
 									),
 								)}
-							</span>
-							<span
-								className={`cp-apart ${each.apart === undefined ? "" : each.apart > 0.05 ? "up" : each.apart < -0.05 ? "down" : ""}`}
-								title={`${names.a}'s mean grade less the other's`}
-							>
-								{each.apart === undefined ? "" : signedGrade(each.apart)}
 							</span>
 						</button>
 						{!isFolded &&
@@ -529,7 +510,7 @@ function PairSection(props: {
 	isGoneTo: boolean;
 	onToggle: () => void;
 }) {
-	const { pair, open, comparison, isGoneTo } = props;
+	const { pair, open, isGoneTo } = props;
 	const root = useRef<HTMLElement>(null);
 	useEffect(() => {
 		if (isGoneTo) root.current?.scrollIntoView({ block: "start" });
@@ -550,13 +531,6 @@ function PairSection(props: {
 						</em>
 					)}
 					<span className="cp-nth">sample {pair.nth}</span>
-					<span className="cp-g">
-						{pair.a.grade !== undefined && (
-							<>
-								{pair.a.grade} vs {pair.b.grade}
-							</>
-						)}
-					</span>
 					{pair.result && !open && <DiffChips pair={pair} />}
 				</button>
 			</div>

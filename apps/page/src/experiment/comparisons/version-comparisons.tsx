@@ -5,7 +5,6 @@ import {
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	type ExperimentVersion,
-	signedGrade,
 	type VersionKey,
 } from "@graph-bench/contracts";
 import { Fragment, type ReactNode, useState } from "react";
@@ -23,7 +22,7 @@ import {
 	judgedSoFarOf,
 	versionOfRow,
 } from "./comparisons-reading";
-import { EvidenceLead } from "./criterion-evidence";
+import { EvidenceLead, evidenceWords } from "./criterion-evidence";
 import { Confirmed } from "./standing";
 import { numberOf } from "./version-name";
 
@@ -138,18 +137,15 @@ function Compared(props: {
 				<Explained
 					key={each.n}
 					says={
-						<>
-							<RowTip
-								held={held}
-								row={{ key: "", at: each.at, comparison: each }}
-							/>
-							<BothSides held={held} comparison={each} />
-						</>
+						<RowTip
+							held={held}
+							row={{ key: "", at: each.at, comparison: each }}
+						/>
 					}
 					onPress={() => props.onOpen(each.n)}
 				>
 					{numberOf(held, each.a === of ? each.b : each.a)}{" "}
-					<StoodOf comparison={each} of={of} />
+					<StoodOf comparison={each} />
 				</Explained>
 			))}
 			{!all && met.length > SHOWN && (
@@ -161,40 +157,10 @@ function Compared(props: {
 	);
 }
 
-/** As the other one did against this one: `v10 +0.8`, green, is v10 that won. */
-function StoodOf({
-	comparison,
-	of,
-}: {
-	comparison: Comparison;
-	of: VersionKey;
-}) {
-	const { kind, numbers, a } = comparison;
+/** What it found, in the compared version's words (criterion-verdicts#D1): no grade step, no side above the other. */
+function StoodOf({ comparison }: { comparison: Comparison }) {
+	const { kind, numbers } = comparison;
 	if (!numbers) return <i>judging</i>;
 	if (kind === "look") return <i>pilot</i>;
-	if (numbers.verdict === "not certain" || !numbers.grades) return <i>n.s.</i>;
-	const isA = a !== of;
-	return (
-		<b className={(numbers.verdict === "better") === isA ? "up" : "down"}>
-			{signedGrade(numbers.grades.value * (isA ? 1 : -1))}
-		</b>
-	);
-}
-
-/** `v10 +0.8 against v7 · v7 −0.8 against v10`. */
-function BothSides(props: {
-	held: ExperimentComparisons;
-	comparison: Comparison;
-}) {
-	const { held, comparison } = props;
-	const { a, b, numbers } = comparison;
-	const value = numbers?.grades?.value;
-	if (value === undefined || comparison.kind === "selfCheck") return null;
-	const [one, other] = [numberOf(held, a), numberOf(held, b)];
-	return (
-		<p className="f">
-			{one} {signedGrade(value)} against {other} · {other} {signedGrade(-value)}{" "}
-			against {one}
-		</p>
-	);
+	return <i>{evidenceWords(numbers.evidence ?? []) || "judged"}</i>;
 }

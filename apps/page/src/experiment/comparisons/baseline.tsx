@@ -7,9 +7,10 @@ import type {
 import { type ReactNode, useState } from "react";
 import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
-import { CompareLink, Delta, VerdictWord } from "./comparison-words";
+import { CompareLink, VerdictWord } from "./comparison-words";
 import { DecisionCell } from "./comparisons-list";
 import { baselinesOf, nameOf } from "./comparisons-reading";
+import { ComparisonWords } from "./criterion-evidence";
 import { SAYS } from "./says";
 import { Confirmed, keptBy } from "./standing";
 import { VersionName, VersionNumber } from "./version-name";
@@ -102,10 +103,7 @@ export function Baseline({ held }: { held: ExperimentComparisons }) {
 								<span key={each.version} className="cp-step">
 									{index > 0 && "→ "}
 									<VersionNumber held={held} of={each.version} />{" "}
-									<Delta
-										step={step?.numbers?.grades}
-										verdict={step?.numbers?.verdict}
-									/>
+									{step && <ComparisonWords held={held} comparison={step} />}
 									{step && step.rubric !== rubric?.n && (
 										<small> rubric {step.rubric}</small>
 									)}
@@ -168,12 +166,6 @@ function Met(props: {
 					</span>
 					<CompareLink n={each.n} />
 					<VerdictWord comparison={each} />
-					<span>
-						<Delta
-							step={each.numbers?.grades}
-							verdict={each.numbers?.verdict}
-						/>
-					</span>
 					<span>
 						<DecisionCell decision={decidedOn(held, each.n)} />{" "}
 						{[

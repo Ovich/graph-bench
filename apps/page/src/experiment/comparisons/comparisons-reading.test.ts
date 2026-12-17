@@ -7,7 +7,6 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	earlierDecisionsOf,
-	isKeptUncertain,
 	judgedByOf,
 	judgedSoFarOf,
 	progressOf,
@@ -47,12 +46,8 @@ const comparison = (n: number, more: Partial<Comparison> = {}): Comparison => ({
 	numbers: {
 		evidence: [],
 		evidenceLine: "",
-		verdict: "not certain",
-		found: "not certain",
-		share: { value: 0.55, low: 0.4, high: 0.7 },
 		cases: 21,
-		uneven: 18,
-		pairs: { won: 33, lost: 26, tied: 4, noPick: 0 },
+		pairs: { noPick: 0 },
 		criteria: [],
 		words: { a: 50, b: 60 },
 	},
@@ -106,23 +101,6 @@ test("a decision that waits does so until a later one on the same version", () =
 	expect(
 		waitingOf(held({ decisions: [waits, decision({ kind: "drop" })] })),
 	).toEqual([]);
-});
-
-test("a keep on a comparison that was not certain is said so; one that still waits is no keep", () => {
-	const all = held({ comparisons: [comparison(1)] });
-	expect(isKeptUncertain(all, decision({ kind: "keep" }))).toBe(true);
-	expect(isKeptUncertain(all, decision({ kind: "keep", waits: true }))).toBe(
-		false,
-	);
-	expect(
-		isKeptUncertain(
-			all,
-			decision({
-				kind: "keep",
-				basis: { on: "script", check: "dates", count: 61, of: 63 },
-			}),
-		),
-	).toBe(false);
 });
 
 test("who judged a version: its judges, a judge at work, nobody yet; before the rule, only what is on record", () => {

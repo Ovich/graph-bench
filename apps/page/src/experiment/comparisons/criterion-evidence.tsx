@@ -1,7 +1,11 @@
 // A comparison's evidence, one criterion at a time, as the API gives it (criterion-verdicts#D1, D3): the targets first,
 // each criterion's win rate with its 95 % CI, its guardrail and whether its grader is trusted. No single pick: the page only
 // reads where each interval lies against even; it never counts a win rate itself.
-import type { CriterionEvidence, Trust } from "@graph-bench/contracts";
+import type {
+	Comparison,
+	CriterionEvidence,
+	Trust,
+} from "@graph-bench/contracts";
 import { GraderTag, TrustChip } from "../rubric-table";
 
 export type Standing = "better" | "worse" | "same";
@@ -201,3 +205,17 @@ export const targetsOf = (
 	{ a }: { a: string },
 ): string[] | undefined =>
 	held.versions.find((each) => each.key === a)?.targets;
+
+/** A comparison's evidence in a few words, its version's targets first: what stands where a grade step stood. */
+export const ComparisonWords = (props: {
+	held: { versions: readonly { key: string; targets?: string[] }[] };
+	comparison: Pick<Comparison, "a" | "numbers">;
+}) =>
+	props.comparison.numbers ? (
+		<span className="cp-apart">
+			{evidenceWords(
+				props.comparison.numbers.evidence ?? [],
+				targetsOf(props.held, props.comparison),
+			) || "judged"}
+		</span>
+	) : null;

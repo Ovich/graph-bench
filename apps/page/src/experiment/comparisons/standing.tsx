@@ -17,7 +17,7 @@ import { Explained } from "../../lib/explained";
 import { copyText } from "../../lib/json-viewer";
 import { Waits } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
-import { Delta, VerdictWord } from "./comparison-words";
+import { VerdictWord } from "./comparison-words";
 import {
 	nameOf,
 	ORIGINAL,
@@ -207,11 +207,7 @@ function Waiting(props: {
 							</>
 						}
 					>
-						<VerdictWord comparison={compared} />{" "}
-						<Delta
-							step={compared.numbers?.grades}
-							verdict={compared.numbers?.verdict}
-						/>
+						<VerdictWord comparison={compared} />
 					</Explained>
 				) : (
 					<span>not compared</span>

@@ -236,21 +236,6 @@ export function withNoOtherJudge(held: ExperimentComparisons) {
 	};
 }
 
-/** Kept on a comparison that could not tell the two apart: it must never look like a proof. */
-export function isKeptUncertain(
-	held: ExperimentComparisons,
-	decision: VersionDecision,
-): boolean {
-	const { basis } = decision;
-	return (
-		decision.kind === "keep" &&
-		!decision.waits &&
-		basis.on === "comparison" &&
-		held.comparisons.find((each) => each.n === basis.n)?.numbers?.verdict ===
-			"not certain"
-	);
-}
-
 /**
  * The experiment's comparisons, read again only when the bench says they changed: a try that is answered changes none, so
  * an act of the agent costs no second read.

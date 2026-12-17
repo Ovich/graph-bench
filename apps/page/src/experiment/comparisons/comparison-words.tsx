@@ -2,12 +2,9 @@
 // chosen: neither is ever drawn as the other.
 import {
 	type Comparison,
-	type ComparisonNumbers,
 	DECISION_WORDS,
-	type GradeStep,
 	NO_OTHER_JUDGE,
 	recordedWords,
-	signedGrade,
 	type VersionDecision,
 } from "@graph-bench/contracts";
 import { Pulse } from "../../lib/pulse";
@@ -58,22 +55,6 @@ export function Earlier({ comparison }: { comparison: Comparison }) {
 		</p>
 	);
 }
-
-/** `+0.8`: how far it stands from what it was compared with; grey where that may be nothing, or the verdict is open. */
-export const Delta = (props: {
-	step?: GradeStep;
-	verdict?: ComparisonNumbers["verdict"];
-}) =>
-	props.step ? (
-		<span
-			className={`cp-apart ${props.verdict === "not certain" ? "faint" : lookOf(props.step)}`}
-		>
-			{signedGrade(props.step.value)}
-		</span>
-	) : null;
-
-const lookOf = (step: GradeStep) =>
-	!step.clear ? "faint" : step.value > 0 ? "up" : "down";
 
 const DONE = { keep: "kept", drop: "dropped", "go on": "continue" } as const;
 /** `keep?` while it waits for the human. */

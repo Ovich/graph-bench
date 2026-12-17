@@ -283,26 +283,11 @@ export interface ComparisonNumbers {
 	evidenceLine: string;
 	/** Why the evidence is to be read with care: sends failed, samples left out, too many pairs without a pick. */
 	caveat?: "pairs without a pick" | "failed sends" | "samples left out";
-	/** @deprecated no overall verdict exists (criterion-verdicts#D1); not filled. Removed with the page's last reader. */
-	verdict?: ComparisonVerdict;
-	/** @deprecated as `verdict`. */
-	found?: Finding;
-	/** @deprecated `caveat`; not filled. */
-	openFor?:
-		| "few cases"
-		| "pairs without a pick"
-		| "failed sends"
-		| "samples left out"
-		| "worse on a guardrail";
-	/** @deprecated the overall win rate is gone (criterion-verdicts#D1): `evidence`; not filled. */
-	share?: Interval;
 	cases: number;
-	/** @deprecated not filled. */
-	uneven?: number;
 	/** Pairs a case, where every case has as many and none lacks a pick. */
 	answersEach?: number;
-	/** `noPick`: pairs no judge read, left out of every number; `won`, `lost`, `tied` deprecated, not filled. */
-	pairs: { won?: number; lost?: number; tied?: number; noPick: number };
+	/** `noPick`: pairs no judge read, left out of every number. */
+	pairs: { noPick: number };
 	/** Pairs whose two replies are the same: a tie, and no difference in the grades. */
 	equal?: number;
 	/** A self-check's cases whose replies are all identical: left out of its `share`, which is over the others. */
@@ -316,8 +301,6 @@ export interface ComparisonNumbers {
 	guardrails?: GuardrailWord[];
 	/** Mean length of the replies, in words. */
 	words: Record<Side, number>;
-	/** @deprecated not filled: the pairwise judge gives no whole pick to set against its grades. */
-	againstGrades?: Count;
 	/** Pairs the judge wrote two different picks for: the first counts. */
 	pickedTwice?: number;
 	/** How often the longer reply won, of the picks that chose between two lengths. */
@@ -492,15 +475,6 @@ export const STANDING_WORDS: Record<Finding, string> = {
 	"leans neither way": "not settled on its targets",
 };
 
-/** @deprecated `STANDING_WORDS`: no overall pick is said (criterion-verdicts#D1); the page's last reader goes with T2. */
-export const FINDING_WORDS: Record<Finding, string> = {
-	better: "improved",
-	worse: "regressed",
-	"not certain": "inconclusive",
-	"leans better": "leans improved",
-	"leans worse": "leans regressed",
-	"leans neither way": "leans even",
-};
 export const DECISION_WORDS: Record<"go on" | "keep" | "drop", string> = {
 	"go on": "continue",
 	keep: "keep",

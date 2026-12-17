@@ -9,7 +9,6 @@ import { Fragment, useState } from "react";
 import { countOf, dollarsOf } from "../../lib/amount-words";
 import { momentWordsOf } from "../../lib/local-time";
 import { type IdeaRow, newestRoundOf } from "../idea-rows";
-import { Delta } from "./comparison-words";
 import { DecisionCell, shortJudge } from "./comparisons-list";
 import {
 	decisionOf,
@@ -20,7 +19,7 @@ import {
 	ORIGINAL,
 	versionOfRow,
 } from "./comparisons-reading";
-import { evidenceWords } from "./criterion-evidence";
+import { ComparisonWords } from "./criterion-evidence";
 import { SAYS } from "./says";
 import { type Pointing, pointed } from "./steps-graph";
 import { DayLine, TipRow } from "./tip-row";
@@ -121,12 +120,8 @@ export function VersionsList(props: {
 									<span className="c-step">
 										{newest && (
 											<>
-												<Delta
-													step={newest.numbers?.grades}
-													verdict={newest.numbers?.verdict}
-												/>
-												{newest.numbers?.verdict === "not certain" && " n.s."}{" "}
-												vs {numberOf(held, newest.b)}
+												<ComparisonWords held={held} comparison={newest} /> vs{" "}
+												{numberOf(held, newest.b)}
 												{newest.rubric !== inForce && (
 													<i>, rubric {newest.rubric}</i>
 												)}
@@ -247,13 +242,8 @@ function VersionTip(props: {
 				newestByRubric(held, version).map((each) => (
 					<p key={each.n} className="f">
 						{held.rubrics.length > 1 && `rubric ${each.rubric}: `}
-						<Delta
-							step={each.numbers?.grades}
-							verdict={each.numbers?.verdict}
-						/>{" "}
-						vs {numberOf(held, each.b)},{" "}
-						{each.numbers &&
-							evidenceWords(each.numbers.evidence ?? [], version.targets)}
+						vs {numberOf(held, each.b)}:{" "}
+						<ComparisonWords held={held} comparison={each} />
 					</p>
 				))}
 			{decision && <p>“{decision.humanWords ?? decision.words}”</p>}
