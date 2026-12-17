@@ -210,7 +210,12 @@ function kept(
 
 export interface CalibrationRefused {
 	refused: string;
+	/** What makes it possible, when it is not the next calibrate: a fresh self-check draws new baseline pairs. */
+	next?: string[];
 }
+
+/** The self-check run again on fresh answers: new baseline pairs a judge reads, to draw from. */
+export const FRESH_SELF_CHECK = "gbench compare baseline baseline --fresh";
 
 /** Draws `kind`'s pairs for `criteria`; refused when no baseline pair is left. */
 function drawnSet(
@@ -227,6 +232,7 @@ function drawnSet(
 	if (open.length === 0)
 		return {
 			refused: `no baseline pair judged under rubric ${rubric.n} is left to label: run the self-check first`,
+			next: [FRESH_SELF_CHECK],
 		};
 	return kept(context, experiment, {
 		kind,

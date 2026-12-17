@@ -116,7 +116,12 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 			]);
 		const set = verify(context, rubric, verifying);
 		if ("refused" in set)
-			return refused(context, KIND, set.refused, [gbenchLine("calibrate")]);
+			return refused(
+				context,
+				KIND,
+				set.refused,
+				set.next ?? [gbenchLine("calibrate")],
+			);
 		return answerOf(
 			context,
 			KIND,
@@ -183,9 +188,12 @@ export const calibrateVerb: VerbHandler<Records> = async (context, request) => {
 	if (standing.byCriterion.size === 0 || due) {
 		const set = draw(context, rubric, judgeModel);
 		if ("refused" in set)
-			return refused(context, KIND, set.refused, [
-				gbenchLine("compare", "baseline", "baseline"),
-			]);
+			return refused(
+				context,
+				KIND,
+				set.refused,
+				set.next ?? [gbenchLine("compare", "baseline", "baseline")],
+			);
 		const split = set.pairs.filter(({ half }) => half === "split").length;
 		return answerOf(
 			context,

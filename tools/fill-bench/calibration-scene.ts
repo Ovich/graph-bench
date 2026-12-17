@@ -40,9 +40,10 @@ const versionOf = (key: string, words: string | null, minute: number) => ({
 	replies: Object.fromEntries(
 		CITIES.map((name) => [
 			name,
-			ANSWERS.map(
-				(nth) =>
-					`${words ?? "As recorded"}: ${name}, answer ${nth}. 9:00 museum, 13:00 lunch, 16:00 the old town.`,
+			ANSWERS.map((nth) =>
+				words === null
+					? `${name}, day ${nth}: museum at 9, then lunch, then the old town.`
+					: `${name}, day ${nth}:\n- 9:00 museum\n- 13:00 lunch\n- 16:00 the old town`,
 			),
 		]),
 	),

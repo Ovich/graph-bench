@@ -309,3 +309,30 @@ test("each disagreement carries the grader's why, sides named A / B (v1-F4)", as
 		expect(pair.why).not.toMatch(/(^|[\s;(])[12](:|$)/);
 	}
 });
+
+test("--verify with no baseline pair left points to a fresh self-check, runnable as printed (v2-F17)", async () => {
+	const { call, held, context, rubric, bench } = await calling();
+	try {
+		// every baseline pair asked once already
+		for (let left = true; left; ) {
+			const set = draw(context, rubric);
+			left = !("refused" in set);
+			if ("refused" in set) break;
+			for (const pair of set.pairs)
+				for (const criterion of set.criteria)
+					bench.context.records.calibrations.label(
+						set.n,
+						pair.id,
+						criterion,
+						"tie",
+					);
+		}
+		const told = await call({ verify: rubric.criteria[0]?.name ?? "" });
+		expect(told.data).toMatchObject({
+			refused: expect.stringContaining("no baseline pair"),
+		});
+		expect(told.next).toEqual(["gbench compare baseline baseline --fresh"]);
+	} finally {
+		held.mockRestore();
+	}
+});
