@@ -12,7 +12,7 @@ import {
 	type Side,
 } from "@graph-bench/contracts";
 import type { PairRecord, SingleGrade, SingleGraderFiles } from "../records";
-import { LETTERS_MOST, PAIRS_MOST } from "./compare-pairs";
+import { LETTERS_MOST, PAIRS_MOST, settledPick } from "./compare-pairs";
 import { anchorLines } from "./judge-files";
 
 /** Replies a file holds at most: each is graded alone, so twice a picking judge's sides; the letters bound it too. */
@@ -48,8 +48,8 @@ export const answersPathOf = (file: string): string =>
  * A pair its single graders read: every pair but two equal replies (tied when drawn), whether a picking judge has it in a
  * file or not; a rubric may have no pairwise criterion (criterion-verdicts#D3).
  */
-const isGraded = (pair: Pick<PairRecord, "better">): boolean =>
-	pair.better === undefined;
+const isGraded = (pair: Pick<PairRecord, "a" | "b">): boolean =>
+	!settledPick(pair);
 
 function repliesOf(
 	criterion: string,

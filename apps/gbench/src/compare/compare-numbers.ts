@@ -30,9 +30,6 @@ export interface JudgedPair {
 	case: string;
 	/** Which side the judge was shown first. */
 	first: Side;
-	/** A pick for the whole pair from no judge of criteria: two equal replies, an empty one, a pick of before or of an
-	 * import. Each criterion reads it last, after its own pick and its grades. */
-	better?: Side | "tie";
 	/** By criterion, the pairwise judge's pick (criterion-verdicts#D2); absent in files of before, read from the grades. */
 	picks?: Record<string, CriterionPick>;
 	/** By criterion, the picking judge's; absent for a pair no judge read. */
@@ -201,10 +198,9 @@ function criterionBar(
 	return { bar: barOf(threshold, countOn("a"), countOn("b")) };
 }
 
-/** A judge, or the replies themselves, settled it: picks on its criteria, grades, or a pick of before. */
+/** A judge, or the replies themselves, settled it: picks on its criteria, or grades. */
 const isRead = (pair: JudgedPair): boolean =>
 	pair.picks !== undefined ||
-	pair.better !== undefined ||
 	pair.grades !== undefined ||
 	pair.singleGrades !== undefined;
 
@@ -415,14 +411,9 @@ export function numbersOf(
 		options.trust,
 	);
 	const isLook = options.kind === "look";
-	// how the judge leans: each pairwise pick on a criterion is one witness; a judge outside the bench gives a pair's pick alone
+	// how the judge leans: each pairwise pick on a criterion is one witness
 	const leansOn = pairs.flatMap((pair) =>
-		(pair.picks
-			? judgePicksOf(pair)
-			: options.kind === "imported" && pair.better
-				? [pair.better]
-				: []
-		).map((pick) => ({ pair, pick })),
+		judgePicksOf(pair).map((pick) => ({ pair, pick })),
 	);
 	const chosen = leansOn.filter(({ pick }) => pick !== "tie");
 	const longer = countOf(
@@ -437,16 +428,14 @@ export function numbersOf(
 	const second = countOf(chosen.map(({ pair, pick }) => pick !== pair.first));
 	const orders = [
 		...Map.groupBy(
-			pairs.filter((pair) => pair.picks || pair.better),
+			pairs.filter((pair) => pair.picks),
 			(pair) => pair.answers,
 		).values(),
 	];
 	const sameOrder = (one: JudgedPair, other: JudgedPair): boolean[] =>
-		one.picks && other.picks
-			? Object.entries(one.picks).map(
-					([name, pick]) => other.picks?.[name] === pick,
-				)
-			: [one.better === other.better];
+		Object.entries(one.picks ?? {}).map(
+			([name, pick]) => other.picks?.[name] === pick,
+		);
 	const consistency =
 		options.kind === "selfCheck" || options.kind === "imported"
 			? countOf(
@@ -564,7 +553,7 @@ function pickOn(
 		: (pair.grades ?? pair.singleGrades);
 	const a = grades?.a[name];
 	const b = grades?.b[name];
-	if (a === undefined || b === undefined) return pair.better;
+	if (a === undefined || b === undefined) return undefined;
 	return a > b ? "a" : a < b ? "b" : "tie";
 }
 

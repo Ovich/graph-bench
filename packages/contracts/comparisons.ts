@@ -771,8 +771,6 @@ export interface ComparedPair {
 	result?: PairResult;
 	/** Which side the judge was shown first. */
 	first: Side;
-	/** The judge's one sentence; a tie no judge read says so itself. */
-	why?: string;
 	/** By criterion, the pairwise judge's pick for a side and its reason; absent while its judges are out. */
 	criteria?: Record<string, { pick: CriterionPick; why?: string }>;
 	a: ComparedReply;

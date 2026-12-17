@@ -322,7 +322,7 @@ export function pairRows(
 						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pickWords(
 							pair,
 							detail.numbers !== undefined || detail.stopped !== undefined,
-						)}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+						)}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}  ${side(pair, "a")} · ${side(pair, "b")}`,
 				),
 			];
 		}),

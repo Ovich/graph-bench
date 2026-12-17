@@ -287,7 +287,9 @@ test("--replies: the judge reads the reader's text; a reply without a line, and 
 	expect(numbersIn(done).evidence[0]).toMatchObject({ wins: 6, cases: 6 });
 	expect(done.text).toMatch(/as-shown@[0-9a-f]{4}/);
 	expect(detailOf(bench, 1).pairs[0]).toMatchObject({
-		why: "the other reply is empty: not judged",
+		criteria: {
+			clear: { pick: "a", why: "the other reply is empty: not judged" },
+		},
 		b: { text: "", raw: expect.stringContaining("original answer") },
 	});
 	// without the rule, another comparison

@@ -97,8 +97,6 @@ export interface PairRecord {
 	file?: number;
 	/** By criterion, the pairwise judge's pick for a side and its reason (criterion-verdicts#D2). */
 	criteria?: Record<string, { pick: Side | "tie"; why?: string }>;
-	/** @deprecated records of before: a pick as a whole; read only as "judged", and as a tie of two equal replies. */
-	better?: Side | "tie";
 	/** Its judge wrote another pick for it too. */
 	twice?: true;
 	grades?: Record<Side, Record<string, number>>;
@@ -106,13 +104,11 @@ export interface PairRecord {
 	single?: Record<Side, Record<string, SingleGrade>>;
 	/** What the bench's scripts found on each side, by check; null where one could not run (nothing it reads). */
 	checks?: Record<Side, Record<string, CheckMark | null>>;
-	why?: string;
 }
 
-/** A judge has answered on it: a pick on its criteria, or, in records of before, a pick as a whole. */
-export const isJudged = (
-	pair: Pick<PairRecord, "criteria" | "better">,
-): boolean => pair.criteria !== undefined || pair.better !== undefined;
+/** A judge has answered on it, or the replies settled it: a pick on its criteria. */
+export const isJudged = (pair: Pick<PairRecord, "criteria">): boolean =>
+	pair.criteria !== undefined;
 
 /** A criterion's dedicated judges: their files, each a share of the comparison's replies. */
 export interface SingleGraderFiles {

@@ -55,6 +55,7 @@ import {
 	filesOf,
 	groupsOf,
 	PAIRS_MOST,
+	settledPick,
 } from "./compare-pairs";
 import { evidenceReadingOf, filesAnswered, numbersIn } from "./compare-reads";
 import {
@@ -698,23 +699,29 @@ function judgedBy(
 		scripted.ran.length > 0 && !hasSources(setup.facts) ? [NO_SOURCES] : [];
 	// a rubric with no pairwise criterion asks no picking judge: no file of theirs is written (criterion-verdicts#D3)
 	const isPicking = pickersCriteria(criteria).length > 0;
+	const isAsked = (pair: (typeof scripted.pairs)[number]) => !settledPick(pair);
 	const files = filesOf(
-		scripted.pairs.filter((pair) => isPicking && !pair.better),
+		scripted.pairs.filter((pair) => isPicking && isAsked(pair)),
 		(pair) =>
 			pair.a.text.length +
 			pair.b.text.length +
 			JSON.stringify(setup.facts[pair.case]).length,
 	);
+	// settled with no judge, its pick on every criterion; with no picking judge, the rest read by the single graders and scripts
+	const settledOf = (pair: (typeof scripted.pairs)[number]) => {
+		const settled = settledPick(pair);
+		return settled
+			? {
+					criteria: Object.fromEntries(
+						criteria.map(({ name }) => [name, settled]),
+					),
+				}
+			: {};
+	};
 	const pairs: PairRecord[] = [
 		...scripted.pairs
-			.filter((pair) => pair.better)
-			.map((pair) => ({ ...pair, first: "a" as const })),
-		// no picking judge: each pair read by the single graders and the scripts alone, in no judge's file
-		...(isPicking
-			? []
-			: scripted.pairs
-					.filter((pair) => !pair.better)
-					.map((pair) => ({ ...pair, first: "a" as const }))),
+			.filter((pair) => !isPicking || !isAsked(pair))
+			.map((pair) => ({ ...pair, ...settledOf(pair), first: "a" as const })),
 		...files.flatMap((file, at) =>
 			file.map((pair) => ({ ...pair, file: at + 1 })),
 		),
@@ -780,11 +787,7 @@ function judgedAgain(
 		return comparisonAnswer(context, last);
 	const drawn = context.records.comparisons
 		.pairsOf(last.id)
-		.map(({ n, case: of, a, b, file, better, why }) => ({
-			...{ n, case: of, a, b },
-			// one that no judge had to read needs none now
-			...(file === undefined ? { better, why } : {}),
-		}));
+		.map(({ n, case: of, a, b }) => ({ n, case: of, a, b }));
 	// what the answers are, not what was made of them
 	const setup = Object.fromEntries(
 		Object.entries(last.setup).filter(([key]) => ANSWERS_OWN.has(key)),

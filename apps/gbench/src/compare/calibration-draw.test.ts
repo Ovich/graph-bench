@@ -54,7 +54,6 @@ const pairOf = (n: number, close: boolean): PairRecord => ({
 	b: side("o"),
 	first: "a",
 	file: 1,
-	better: "a",
 	grades: close
 		? { a: { clear: 7, plain: 7 }, b: { clear: 6, plain: 6 } }
 		: { a: { clear: 9, plain: 9 }, b: { clear: 3, plain: 3 } },

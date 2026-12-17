@@ -105,7 +105,6 @@ function pairLines(
 						.join("; ")
 				: (pair.result ?? "at work")
 		}${gradesOf(pair)}`,
-		...(pair.why ? [`judge: ${pair.why}`] : []),
 		...messages.flatMap(({ role, text }) => [`${role}:`, indented(text)]),
 		...(source ? ["facts:", indented(source)] : []),
 		...reply("a"),

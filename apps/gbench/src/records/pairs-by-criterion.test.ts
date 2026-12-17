@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { Records } from ".";
+import { pairByCriterion } from "./pairs-by-criterion";
 
 const CRITERIA = [
 	{ name: "no BS", asks: "no BS?", own: true },
@@ -111,8 +112,8 @@ test("compare:42 of before: a pick per pairwise criterion from the grades, the w
 		clear: { pick: "a", why: PAIR_2.why },
 	});
 	for (const pair of [one, two]) {
-		expect(pair?.better).toBeUndefined();
-		expect(pair?.why).toBeUndefined();
+		expect(pair && "better" in pair).toBe(false);
+		expect(pair && "why" in pair).toBe(false);
 		// the single grader's grades and the picking judge's grades stay: bars and calibration read them
 		expect(pair?.single).toEqual(OWN);
 		expect(pair?.grades).toBeDefined();
@@ -125,8 +126,15 @@ test("compare:42 of before: a pick per pairwise criterion from the grades, the w
 	expect(setup).not.toHaveProperty("own");
 	for (const pair of migrated) expect(pair).not.toHaveProperty("own");
 	// two equal replies, never judged: their tie stands as it is written today
-	expect(same).toMatchObject({ better: "tie" });
-	expect(same?.criteria).toBeUndefined();
+	// two equal replies, never judged: their tie stands on every criterion, the why with it (T30)
+	const tied = { pick: "tie" as const, why: SAME.why };
+	expect(same?.criteria).toEqual({
+		"no BS": tied,
+		"fits the posting": tied,
+		plain: tied,
+		clear: tied,
+	});
+	expect(same && "better" in same).toBe(false);
 	records.close();
 	// once: a second open finds nothing left to rewrite
 	const again = Records.open(folder, options);
@@ -161,7 +169,13 @@ test("a judge's answer file of before is rewritten on disk once at the open: a p
 		].join("\n"),
 	);
 	const before = new Database(
-		join(home, ".graph-bench", "projects", folderHash(folder), "records.sqlite"),
+		join(
+			home,
+			".graph-bench",
+			"projects",
+			folderHash(folder),
+			"records.sqlite",
+		),
 	);
 	before.run(
 		"INSERT INTO comparisons (id, experiment, a, b, at, setup) VALUES (7, 1, 'why:x', 'original', ?, ?)",
@@ -188,4 +202,16 @@ test("a judge's answer file of before is rewritten on disk once at the open: a p
 	// once: a second open leaves it as it is
 	Records.open(folder, options).close();
 	expect(readFileSync(answers, "utf8")).toBe(migrated);
+});
+
+test("an import of before with a whole pick and no criterion: the pick stands as the judge's pick", () => {
+	expect(
+		pairByCriterion(
+			{ case: "c0x", better: "b", why: "2 reads better" },
+			new Set(),
+		),
+	).toEqual({
+		case: "c0x",
+		criteria: { "the judge's pick": { pick: "b", why: "2 reads better" } },
+	});
 });

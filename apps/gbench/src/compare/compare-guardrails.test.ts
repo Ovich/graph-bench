@@ -98,7 +98,7 @@ const pair = (
 ): JudgedPair => ({
 	case: of,
 	first: "a",
-	better,
+	picks: { clear: better },
 	words: { a: 10, b: 10 },
 	isEqual: false,
 	grades,

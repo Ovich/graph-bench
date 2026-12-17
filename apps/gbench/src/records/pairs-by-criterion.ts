@@ -1,7 +1,8 @@
 // Pairs judged in the old format (criterion-verdicts#D2, T11): the picking judge graded each side per criterion and
 // picked the pair as a whole (`better`, one `why`). Rewritten once, at the records' open, to a pick per criterion: the
 // side its grade is higher on, a tie where equal, the pair's why kept as each criterion's why. `better` and the pair's
-// `why` go; the grades stay (a criterion's bar and a calibration read them). Imported comparisons keep their whole pick.
+// `why` go; the grades stay (a criterion's bar and a calibration read them). A whole pick with no grades (two equal
+// replies, an empty one, an import of before) stands on every criterion of its comparison (T30).
 import type { Database } from "bun:sqlite";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -21,13 +22,29 @@ interface StoredCriterion {
 	grader?: string;
 }
 
-/** The pair with a pick per pairwise criterion its two sides were graded on; undefined when it was not of the old format. */
+/** An import of before named no criterion: its whole pick stands as one. */
+const WHOLE_PICK = "the judge's pick";
+
+/**
+ * The pair with a pick per pairwise criterion its two sides were graded on, or its whole pick on each of `named`;
+ * undefined when it was not of the old format.
+ */
 export function pairByCriterion(
 	pair: OldPair,
 	pairwise: ReadonlySet<string>,
+	named: readonly string[] = [],
 ): OldPair | undefined {
-	if (pair.criteria || !pair.grades) return undefined;
-	const { better: _whole, why, ...rest } = pair;
+	if (pair.criteria) return undefined;
+	const { better: whole, why, ...rest } = pair;
+	if (!pair.grades) {
+		if (!whole) return undefined;
+		const settled = { pick: whole, ...(why ? { why } : {}) };
+		const names = named.length ? named : [WHOLE_PICK];
+		return {
+			...rest,
+			criteria: Object.fromEntries(names.map((name) => [name, settled])),
+		};
+	}
 	const { a, b } = pair.grades;
 	const criteria: CriterionPicks = {};
 	for (const name of Object.keys(a)) {
@@ -111,7 +128,7 @@ export function judgeLinesByCriterion(database: Database) {
 export function pairsByCriterion(database: Database) {
 	const comparisons = database
 		.query<{ id: number; setup: string }, []>(
-			`SELECT id, setup FROM comparisons WHERE id IN (SELECT DISTINCT comparison FROM comparison_pairs WHERE pair LIKE '%"grades":%' AND pair NOT LIKE '%"criteria":%') AND json_extract(setup, '$.kind') IS NOT 'imported'`,
+			`SELECT id, setup FROM comparisons WHERE id IN (SELECT DISTINCT comparison FROM comparison_pairs WHERE (pair LIKE '%"grades":%' OR pair LIKE '%"better":%') AND pair NOT LIKE '%"criteria":%')`,
 		)
 		.all();
 	database.transaction(() => {
@@ -126,7 +143,11 @@ export function pairsByCriterion(database: Database) {
 				)
 				.all(comparison.id);
 			for (const row of rows) {
-				const next = pairByCriterion(JSON.parse(row.pair), pairwise);
+				const next = pairByCriterion(
+					JSON.parse(row.pair),
+					pairwise,
+					(setup.criteria ?? []).map((each) => each.name),
+				);
 				if (next)
 					database.run(
 						"UPDATE comparison_pairs SET pair = ? WHERE comparison = ? AND n = ?",

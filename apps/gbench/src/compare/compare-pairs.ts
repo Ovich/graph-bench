@@ -126,7 +126,7 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 				drawn.untold.push(
 					...[left, right].map(addressOf).filter((each) => !texts.has(each)),
 				);
-			const pair = { case: of, a: left, b: right, ...unread(left, right) };
+			const pair = { case: of, a: left, b: right };
 			for (const _order of isSelfCheck ? [1, 2] : [1])
 				drawn.pairs.push({ ...pair, n: drawn.pairs.length + 1 });
 		}
@@ -151,19 +151,18 @@ export function drawnPairs(context: LabReadContext, drawing: Drawing): Drawn {
 	return drawn;
 }
 
-/** What needs no judge: two equal replies are a tie, and an empty one loses to a reply. */
-function unread(
-	a: PairSide,
-	b: PairSide,
-): Pick<PairRecord, "better" | "why"> | undefined {
+/** What needs no judge, on every criterion: two equal replies are a tie, and an empty one loses to a reply. */
+export function settledPick({
+	a,
+	b,
+}: Pick<PairRecord, "a" | "b">):
+	| { pick: Side | "tie"; why: string }
+	| undefined {
 	const [one, other] = [a.text.trim(), b.text.trim()];
 	if (one === other)
-		return { better: "tie", why: "the two replies are the same: not judged" };
+		return { pick: "tie", why: "the two replies are the same: not judged" };
 	if (one && other) return undefined;
-	return {
-		better: one ? "a" : "b",
-		why: "the other reply is empty: not judged",
-	};
+	return { pick: one ? "a" : "b", why: "the other reply is empty: not judged" };
 }
 
 /** The messages both requests hold, in order; never the system prompt, the tools or a message that differs. */

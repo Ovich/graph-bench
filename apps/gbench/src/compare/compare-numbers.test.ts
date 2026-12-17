@@ -333,7 +333,10 @@ const proofOf = (part: keyof typeof PROOF) => {
 		const [of = "", pick = "", a, b, long, other] = line.split(" ");
 		return {
 			case: of,
-			better: pick[0] === "t" ? "tie" : (pick[0] as Side),
+			// the proof's whole pick, on each criterion
+			picks: Object.fromEntries(
+				FOUR.map((name) => [name, pick[0] === "t" ? "tie" : (pick[0] as Side)]),
+			),
 			first: pick[1] as Side,
 			grades: { a: marks(a), b: marks(b) },
 			words: { a: Number(long), b: Number(other) },

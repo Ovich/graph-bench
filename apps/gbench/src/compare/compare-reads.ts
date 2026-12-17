@@ -348,8 +348,6 @@ export const namesOf = (
 	);
 };
 
-const RESULTS = { a: "won", b: "lost", tie: "tied" } as const;
-
 /** `GET /api/comparisons/:n`: its pairs from the start, their samples and what they answer; what the judges found only once it is finished. */
 export function comparisonDetail(
 	context: ExperimentContext,
@@ -430,16 +428,11 @@ export function comparisonDetail(
 				case: pair.case,
 				nth: held.indexOf(pair) + 1,
 				of: held.length,
-				...(isOut
+				// judged by criterion: its picks are in `criteria`, no result as a whole; one in no judge's file owes none
+				...(isOut || pair.criteria || pair.file === undefined
 					? {}
-					: pair.better
-						? { result: RESULTS[pair.better] }
-						: // judged by criterion: its picks are in `criteria`, no result as a whole; one in no judge's file owes none
-							pair.criteria || pair.file === undefined
-							? {}
-							: { result: "no pick" as const }),
+					: { result: "no pick" as const }),
 				first: pair.first,
-				...(pair.why && !isOut ? { why: pair.why } : {}),
 				...(pair.criteria && !isOut ? { criteria: pair.criteria } : {}),
 				a: replyOf(pair, "a"),
 				b: replyOf(pair, "b"),

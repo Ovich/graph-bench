@@ -48,7 +48,6 @@ const BOOTSTRAP_RESAMPLES = 1000;
 interface BaselinePair {
 	comparison: number;
 	pair: PairRecord;
-	pairs: readonly PairRecord[];
 }
 
 const isCalibrationSet = (
@@ -84,19 +83,12 @@ const meanOf = (grades: Record<string, number> | undefined) => {
 		: undefined;
 };
 
-/** A call the judges could have made otherwise: split among them on its case, picked twice, against their own grades, or graded within 1. */
-function isClose(pair: PairRecord, pairs: readonly PairRecord[]): boolean {
-	const picks = new Set(
-		pairs
-			.filter((each) => each.case === pair.case && each.better)
-			.map((each) => each.better),
-	);
+/** A call the judges could have made otherwise: picked twice, ungraded, or graded within 1. */
+function isClose(pair: PairRecord): boolean {
 	const [a, b] = [meanOf(pair.grades?.a), meanOf(pair.grades?.b)];
-	if (picks.size > 1 || pair.twice || a === undefined || b === undefined)
-		return true;
-	const isAgainst =
-		(pair.better === "a" && a < b) || (pair.better === "b" && b < a);
-	return isAgainst || Math.abs(a - b) <= 1;
+	return (
+		pair.twice || a === undefined || b === undefined || Math.abs(a - b) <= 1
+	);
 }
 
 /** The grader's pick on one criterion of a pair: its own pick, else the side graded higher. */
@@ -157,15 +149,15 @@ function baselinePairsOf(
 				(setup.rubric ?? 1) === rubric.n,
 		)
 		.flatMap(({ id }) => {
-			const pairs = context.records.comparisons.pairsOf(id);
-			return pairs
+			return context.records.comparisons
+				.pairsOf(id)
 				.filter(
 					(pair) =>
 						pair.file !== undefined &&
 						!testCases.has(pair.case) &&
 						!asked.has(`${id}/${pair.n}`),
 				)
-				.map((pair) => ({ comparison: id, pair, pairs }));
+				.map((pair) => ({ comparison: id, pair }));
 		});
 }
 
@@ -174,9 +166,7 @@ function drawnPairs(
 	open: readonly BaselinePair[],
 	count: number,
 ): CalibrationSetPair[] {
-	const split = shuffled(
-		open.filter(({ pair, pairs }) => isClose(pair, pairs)),
-	);
+	const split = shuffled(open.filter(({ pair }) => isClose(pair)));
 	const splitTaken = split.slice(0, Math.ceil(count / 2));
 	const rest = shuffled(open.filter((each) => !splitTaken.includes(each)));
 	const randomTaken = rest.slice(0, count - splitTaken.length);
@@ -732,7 +722,7 @@ export const disagreementRowsOf = (
 		},
 	);
 
-/** The grader's reason on a criterion: the pairwise judge's, else the single grader's flags, else the judge's whole reason. */
+/** The grader's reason on a criterion: the pairwise judge's, else the single grader's flags. */
 function graderWhyOf(pair: PairRecord, criterion: string): string | undefined {
 	const said = pair.criteria?.[criterion]?.why;
 	if (said) return said;
@@ -741,7 +731,7 @@ function graderWhyOf(pair: PairRecord, criterion: string): string | undefined {
 			({ text, why }) => `${side === pair.first ? "1" : "2"}: “${text}” ${why}`,
 		),
 	);
-	return flags.length ? flags.join("; ") : pair.why;
+	return flags.length ? flags.join("; ") : undefined;
 }
 
 /**
