@@ -239,9 +239,7 @@ test("a guardrail is breached when its cases go down clearly more often than up;
 	const held = criterionEvidence(cases("aaaaaa"), {
 		criteria: [{ name: "clarity", guardrail: true }],
 	});
-	expect(evidenceLine(held)).toBe(
-		"better on clarity 100 % (54–100) · guardrails held",
-	);
+	expect(evidenceLine(held)).toBe("guardrails held");
 });
 
 test("the targets lead the line, whatever they say; no overall pick is said", () => {

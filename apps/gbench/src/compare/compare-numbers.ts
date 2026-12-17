@@ -685,7 +685,10 @@ export function evidenceLine(
 		...evidence.filter((each) => !targets.includes(each.criterion)),
 	];
 	const named = (standing: "better" | "worse" | "same", rated: boolean) => {
-		const held = ordered.filter((each) => standingOf(each) === standing);
+		// a guardrail is said held or breached only, never won (v1-F29)
+		const held = ordered.filter(
+			(each) => !each.guardrail && standingOf(each) === standing,
+		);
 		return held.length
 			? [
 					`${standing} on ${held.map((each) => (rated ? ratedOn(each) : each.criterion)).join(", ")}`,
