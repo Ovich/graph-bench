@@ -101,7 +101,7 @@ test("one a judge has picked on stays as it was set up, and says so", async () =
 	expect(existsSync(one)).toBe(true);
 });
 
-test("--fresh: the sources the last one read are read again; replies it read are asked for again", async () => {
+test("--fresh: the sources the experiment keeps are read again; replies given as lines are asked for again", async () => {
 	const { bench, cases } = await made();
 	const sources = mkdtempSync(join(tmpdir(), "gbench-sources-"));
 	folders.push(sources);
@@ -118,7 +118,7 @@ test("--fresh: the sources the last one read are read again; replies it read are
 			await bench.resend({ n: "2" }, [`v:c${at}x${ending}`]);
 	const fresh = await bench.compare(["v:c0x-2"], { pairs: "2", fresh: true });
 	expect(fresh.exit).toBe(EXIT.done);
-	expect(fresh.text).toContain(`sources from ${sources}, as compare:1`);
+	expect(fresh.text).toContain(`sources ${sources}: as exp:1 keeps them`);
 	expect(readFileSync(filesOf(fresh)[0] ?? "", "utf8")).toContain("facts of");
 
 	const ruled = await made();

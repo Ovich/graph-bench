@@ -39,6 +39,20 @@ test("numbers-in-sources: every number of the reply is in the sources; none to r
 	expect(run("numbers-in-sources", "15 years", "")).toBeNull();
 });
 
+test("numbers-in-sources ignore: the regex reads each number with the up to 3 words after it", () => {
+	const ignoring = (reply: string) =>
+		run("numbers-in-sources", reply, "Since 2014", "ignore (years?|ans)");
+	expect(ignoring("10 years of career, since 2014")).toEqual({ pass: true });
+	expect(ignoring("27 ans d'expérience")).toEqual({ pass: true });
+	expect(ignoring("10 years and 4 teams")?.why).toBe(
+		"not in the sources: 4",
+	);
+	// past three words the context ends
+	expect(ignoring("4 teams led well over years")?.why).toBe(
+		"not in the sources: 4",
+	);
+});
+
 test("the rubric takes gate and script, and refuses a script it cannot run", () => {
 	const read = (rubric: unknown) => rubricOf(JSON.stringify(rubric), () => "");
 	const good = read({

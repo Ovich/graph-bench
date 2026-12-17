@@ -1275,6 +1275,11 @@ export interface Mandate {
 	parts?: Partial<Record<SetupPart, string>>;
 	/** The self-check before any version; false only when the person waived it. */
 	selfCheck?: false;
+	/**
+	 * What every compare of the experiment reads, given once: the reader of `--replies` by name, the `--sources` folder by
+	 * its real path. Set in the draft, by flags or the setup file, or by the first compare that gives them; a flag overrides.
+	 */
+	given?: { replies?: string; sources?: string };
 	/** The part the agent set last: the start page's step it shows the agent at. */
 	touched?: SetupPart;
 }

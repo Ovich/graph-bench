@@ -96,6 +96,7 @@ import {
 	draftCreated,
 	draftOnly,
 	flagsGiven,
+	givenKept,
 	partsSet,
 	selfCheckHolds,
 	setupOf,
@@ -181,6 +182,12 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 				...(text(flags.involve) !== undefined
 					? { involve: text(flags.involve) }
 					: {}),
+				...(text(flags.replies) !== undefined
+					? { replies: text(flags.replies) }
+					: {}),
+				...(text(flags.sources) !== undefined
+					? { sources: text(flags.sources) }
+					: {}),
 				setup: isSetup,
 			},
 			request.inputText,
@@ -195,7 +202,8 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 			return refused(context, "experiment", read.refused, [
 				read.next ?? HELP_LINE,
 			]);
-		const filled = (read.typed?.length ?? 0) > 0 || isSetup;
+		const filled =
+			(read.typed?.length ?? 0) > 0 || isSetup || read.given !== undefined;
 		const set = filled ? partsSet(context, experiment, read, why) : undefined;
 		if (set && set.exit !== 0) return set;
 		if (words === undefined)
@@ -263,6 +271,14 @@ const setupVerb: VerbHandler<Records> = async (context, request) => {
 			],
 		);
 	if (target.state === "draft") return onDraft(target);
+	const isGiven =
+		text(flags.replies) !== undefined || text(flags.sources) !== undefined;
+	if (isGiven && !isSetup && !draftParts.length && rubric === undefined) {
+		const read = given();
+		if ("refused" in read)
+			return refused(context, "experiment", read.refused, [HELP_LINE]);
+		return givenKept(context, target, read.given ?? {});
+	}
 	if (isSetup || draftParts.length)
 		return draftOnly(context, target, [
 			...(isSetup ? (["cases", "budget", "involve"] as const) : draftParts),

@@ -387,6 +387,9 @@ async function instanceAnswer(
 			for (const name of ["out", "sources"])
 				if (typeof flags[name] === "string") flags[name] = resolve(flags[name]);
 		}
+		// the folder the experiment keeps for every compare, by its real path
+		if (verb === "experiment" && typeof flags.sources === "string")
+			flags.sources = resolve(flags.sources);
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
 		const typedLine = typedCommandLine(typed, folder);
 		if (typedLine) request.command = typedLine;

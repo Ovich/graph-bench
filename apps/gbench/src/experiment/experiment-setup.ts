@@ -2,7 +2,7 @@
 // each with its why), the person's yes, the baseline drawn (the cases' current requests, never a part to agree), the
 // self-check, then versions. Only the current state is kept: no part has a history.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
 	type ComparisonNumbers,
@@ -15,7 +15,7 @@ import {
 	type SetupStep,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { scriptsError } from "../lib/check-scripts";
+import { isReader, readerFileOf, scriptsError } from "../lib/check-scripts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -243,6 +243,54 @@ export function stepsOf(
 }
 
 /** The one `next:` line of a draft or a start: what it needs first. */
+/** The next lines of a draft's answer: complete, with scripts and samples to try them on, the free dry run before the yes. */
+export function setupNexts(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): string[] {
+	const next = setupNext(context, experiment);
+	if (experiment.state !== "draft" || next !== AGREED_LINE) return [next];
+	const dry = dryRunLine(context, experiment);
+	return dry ? [dry, next] : [next];
+}
+
+/**
+ * `gbench compare <v> original --checks-only` on a complete draft whose rubric names a script: the newest version of the
+ * experiment that last sent on the draft's tuning cases, as `--checks-only` in a draft reads them.
+ */
+function dryRunLine(
+	context: ExperimentContext,
+	draft: ExperimentRecord,
+): string | undefined {
+	const rubric = draft.rubricProposed ?? draft.rubrics.at(-1);
+	if (!rubric?.checks?.some((check) => check.script)) return undefined;
+	const of = draft.mandate.cases?.of;
+	const tag = of && /^tag:(.+)$/.exec(of)?.[1];
+	const labs = new Set(
+		tag
+			? context.records.labs.tagged(tag).map((lab) => lab.name)
+			: of
+				? [of]
+				: [],
+	);
+	const touches = (version: { cases: ReadonlyMap<string, { lab: string }> }) =>
+		[...version.cases.values()].some((variant) => labs.has(variant.lab));
+	// newest first, as --checks-only in a draft finds them
+	for (const each of context.records.experiments.list()) {
+		if (each.id === draft.id || each.state === "draft") continue;
+		const versions = [...versionsOf(context, each).values()].filter(touches);
+		if (!versions.length) continue;
+		const newest = versions.findLast((version) => version.key !== ORIGINAL);
+		return gbenchLine(
+			"compare",
+			newest?.address ?? ORIGINAL,
+			ORIGINAL,
+			"--checks-only",
+		);
+	}
+	return undefined;
+}
+
 export function setupNext(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
@@ -490,7 +538,7 @@ export function setupShown(
 			missingLine(experiment),
 			foldersLine(context),
 		].join("\n"),
-		[setupNext(context, experiment)],
+		setupNexts(context, experiment),
 		0,
 		setupOf(context, experiment),
 	);
@@ -550,6 +598,8 @@ export function flagsGiven(
 		rubric?: string;
 		budget?: string;
 		involve?: string;
+		replies?: string;
+		sources?: string;
 		setup?: boolean;
 	},
 	text: string | undefined,
@@ -604,7 +654,68 @@ export function flagsGiven(
 		given.rubric?.checks,
 	);
 	if (wrongScript) return { refused: `rubric refused: ${wrongScript}` };
-	return { ...given, typed };
+	const read = givenRead(context, {
+		...given.given,
+		...(flags.replies !== undefined ? { replies: flags.replies } : {}),
+		...(flags.sources !== undefined ? { sources: flags.sources } : {}),
+	});
+	if ("refused" in read) return read;
+	return { ...given, ...(read.replies || read.sources ? { given: read } : {}), typed };
+}
+
+/** The reader and sources folder typed, each checked: the reader's file there, the folder by its real path. */
+function givenRead(
+	context: ExperimentContext,
+	typed: { replies?: string; sources?: string },
+): { replies?: string; sources?: string } | MandateRefusal {
+	const folder = context.records.project.recordsFolder;
+	if (typed.replies !== undefined && !isReader(folder, typed.replies))
+		return {
+			refused: `replies: no reader ${readerFileOf(folder, typed.replies)}: write it there, export default ({ reply, case }) => text`,
+		};
+	const sources =
+		typed.sources === undefined
+			? undefined
+			: resolve(context.records.project.folder, typed.sources);
+	if (sources && !(existsSync(sources) && statSync(sources).isDirectory()))
+		return { refused: `sources: no folder ${sources}` };
+	return {
+		...(typed.replies ? { replies: typed.replies } : {}),
+		...(sources ? { sources } : {}),
+	};
+}
+
+/** `--replies <reader>` or `--sources <folder>` on a running experiment: kept for every compare after. */
+export function givenKept(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+	given: NonNullable<Mandate["given"]>,
+): VerbAnswer {
+	const mandate = {
+		...experiment.mandate,
+		given: { ...experiment.mandate.given, ...given },
+	};
+	context.records.experiments.update(experiment.id, { mandate });
+	return {
+		...experimentAnswer(
+			context,
+			experiment.id,
+			`${experimentAddress(experiment.id)}: ${givenWords(mandate.given)}`,
+			["gbench show '@exp'"],
+		),
+		acted: true,
+	};
+}
+
+/** The reader and sources the experiment keeps, in one line: what every compare reads without flags. */
+export function givenWords(given: Mandate["given"]): string | undefined {
+	const parts = [
+		...(given?.replies ? [`replies by reader ${given.replies}`] : []),
+		...(given?.sources ? [`sources from ${given.sources}`] : []),
+	];
+	return parts.length
+		? `${parts.join(", ")}: every compare reads them`
+		: undefined;
 }
 
 /** A part typed as a flag says why in one line; a setup file's parts may say it in the file. */
@@ -666,6 +777,7 @@ export function partsSet(
 		...(given.read ? { read: given.read } : {}),
 		...(given.peers ? { peers: given.peers } : {}),
 		...(given.selfCheck === false ? { selfCheck: false as const } : {}),
+		...(given.given ? { given: { ...mandate.given, ...given.given } } : {}),
 		parts: said,
 		...(parts.length ? { touched: parts.at(-1) } : {}),
 	};
@@ -683,7 +795,8 @@ export function partsSet(
 	const now = context.records.experiments.get(
 		experiment.id,
 	) as ExperimentRecord;
-	const lines = parts.map((part) => {
+	const kept = given.given ? givenWords(now.mandate.given) : undefined;
+	const lines = [...parts.map((part) => {
 		const was = partWords(before, part);
 		const is = partWords(now, part) ?? "";
 		const same =
@@ -691,7 +804,7 @@ export function partsSet(
 				? rubrics === experiment.rubrics && was !== undefined
 				: was === is;
 		return `${PART_WORDS[part]} ${was === undefined ? "set to" : same ? "unchanged:" : "replaced:"} ${is}`;
-	});
+	}), ...(kept ? [kept] : [])];
 	const address = `${experimentAddress(experiment.id)} (draft)`;
 	const head = created
 		? [`${address} created: ${experiment.question}`, ...lines]
@@ -708,7 +821,7 @@ export function partsSet(
 				missingLine(now),
 				...(created || parts.includes("rubric") ? [foldersLine(context)] : []),
 			].join("\n"),
-			[setupNext(context, now)],
+			setupNexts(context, now),
 		),
 		acted: true,
 	};

@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+	type CheckStep,
 	checkWords,
 	EXIT,
 	type MandateCheck,
@@ -313,13 +314,16 @@ function askedOf(
 		return refused(context, `--pairs takes 1 to 10, not ${flags.pairs}`, [
 			HELP,
 		]);
+	const kept = experiment.mandate.given;
 	const read = repliesOf(
 		context,
 		experiment.id,
 		textOf(flags.replies),
 		inputText,
+		kept?.replies,
 	);
 	if ("unread" in read) return refused(context, read.unread, [HELP]);
+	const sources = textOf(flags.sources) ?? kept?.sources;
 	return {
 		context,
 		experiment,
@@ -342,9 +346,55 @@ function askedOf(
 				}
 			: {}),
 		...read,
-		sources: textOf(flags.sources),
+		said: [...(read.said ?? []), ...keptSaid(experiment, flags)],
+		sources,
 		out: textOf(flags.out),
 	};
+}
+
+/**
+ * The first compare that gives a reader or a sources folder the experiment has none of: kept, so later compares need no
+ * flag; said in one line.
+ */
+function keptFirst(asked: Asked): void {
+	const { context, experiment } = asked;
+	const kept = experiment.mandate.given ?? {};
+	const adds = {
+		...(asked.replies?.reader && !kept.replies
+			? { replies: asked.replies.reader }
+			: {}),
+		...(asked.sources && !kept.sources ? { sources: asked.sources } : {}),
+	};
+	if (!adds.replies && !adds.sources) return;
+	context.records.experiments.update(experiment.id, {
+		mandate: { ...experiment.mandate, given: { ...kept, ...adds } },
+	});
+	asked.said = [
+		...(asked.said ?? []),
+		`exp:${experiment.id} keeps ${[
+			...(adds.replies ? [`reader ${adds.replies}`] : []),
+			...(adds.sources ? [`sources ${adds.sources}`] : []),
+		].join(" and ")}: later compares need no flag`,
+	];
+}
+
+/** One line for what a compare reads because the experiment keeps it, not because the line gave it. */
+function keptSaid(
+	experiment: ExperimentRecord,
+	flags: Parameters<typeof compareVerb>[1]["flags"],
+): string[] {
+	const kept = experiment.mandate.given;
+	const used = [
+		...(kept?.replies && textOf(flags.replies) === undefined
+			? [`reader ${kept.replies}`]
+			: []),
+		...(kept?.sources && textOf(flags.sources) === undefined
+			? [`sources ${kept.sources}`]
+			: []),
+	];
+	return used.length
+		? [`${used.join(", ")}: as exp:${experiment.id} keeps them`]
+		: [];
 }
 
 /** The labs a draft tunes on; never its held-out ones. */
@@ -418,7 +468,13 @@ function draftChecksAsked(
 			`${missing} has no samples on the draft's cases in exp:${source.id}, the experiment that last sent on them`,
 			[gbenchLine("show", `exp:${source.id}`)],
 		);
-	const read = repliesOf(context, source.id, textOf(flags.replies), inputText);
+	const read = repliesOf(
+		context,
+		source.id,
+		textOf(flags.replies),
+		inputText,
+		draft.mandate.given?.replies,
+	);
 	if ("unread" in read) return refused(context, read.unread, [HELP]);
 	const proposed = draft.rubricProposed;
 	const rubric = proposed ?? draft.rubrics.at(-1);
@@ -438,7 +494,8 @@ function draftChecksAsked(
 		},
 		before: source.id,
 		...read,
-		sources: textOf(flags.sources),
+		said: [...(read.said ?? []), ...keptSaid(draft, flags)],
+		sources: textOf(flags.sources) ?? draft.mandate.given?.sources,
 	};
 }
 
@@ -451,8 +508,11 @@ function repliesOf(
 	experiment: number,
 	typed: string | undefined,
 	inputText: string | undefined,
+	kept?: string,
 ): Pick<Asked, "replies" | "said"> | { unread: string } {
 	const folder = context.records.project.recordsFolder;
+	if (!typed && kept && isReader(folder, kept))
+		return { replies: { name: readerRule(folder, kept), text: "", reader: kept } };
 	if (typed && isReader(folder, typed))
 		return {
 			replies: { name: readerRule(folder, typed), text: "", reader: typed },
@@ -554,6 +614,7 @@ function started(
 			? [{ side, n }]
 			: [];
 	})[0];
+	keptFirst(asked);
 	return judgedBy(asked, { a: a.key, b: b.key }, drawn.pairs, {
 		kind,
 		...(ofBoth.length && isFresh ? { fresh: true } : {}),
@@ -588,6 +649,8 @@ function judgedBy(
 		setup.replies ? "replies" : "raw",
 		selfCommand(),
 	);
+	const unsourced =
+		scripted.ran.length > 0 && !hasSources(setup.facts) ? [NO_SOURCES] : [];
 	const files = filesOf(
 		scripted.pairs.filter((pair) => !pair.better),
 		(pair) =>
@@ -633,7 +696,7 @@ function judgedBy(
 		files.length === 0
 			? readPicks(context, record, "")
 			: judgesAnswer(context, record, record.setup.files, EXIT.done),
-		[...(said ?? []), ...scripted.failed],
+		[...(said ?? []), ...unsourced, ...scripted.failed],
 	);
 }
 
@@ -1110,6 +1173,25 @@ function readPicks(
 
 const EXAMPLES_MOST = 3;
 
+/** Said where scripts run on no case's `--sources`: a script reading them answers nothing, or wrongly. */
+const NO_SOURCES =
+	"no sources: scripts see none; give --sources <folder> once, the experiment keeps it";
+
+const hasSources = (facts: Record<string, { source?: string }>): boolean =>
+	Object.values(facts).some((each) => Boolean(each?.source));
+
+/**
+ * A gate in the dry run, for the version tried (the first side): `gate: holds`, or `gate: broken (worse on 4 of 10 cases)`;
+ * nothing read on both sides of a case, `gate: not checked`.
+ */
+function gateWords(step: CheckStep, label: Record<"a" | "b", string>): string {
+	const { of = 0, aLower = 0 } = step.byCase ?? {};
+	if (of === 0) return "gate: not checked";
+	return step.worse === "a"
+		? `gate: broken (${label.a} worse on ${aLower} of ${of} cases)`
+		: "gate: holds";
+}
+
 /** The rubric's scripts on the samples a comparison would read: each side's pass rate, then failing examples. */
 function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 	const { context, a, b } = asked;
@@ -1145,8 +1227,13 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 				})
 				.slice(0, EXAMPLES_MOST),
 		);
+		const tail = ran.gate
+			? `  ${gateWords(step, label)}`
+			: step.worse
+				? `  worse for ${label[step.worse]}`
+				: "";
 		return [
-			`${checkWords(step)}  (${label.a} vs ${label.b}; ${ran.script}, ${ran.hash}${ran.gate ? ", gate" : ""})${step.worse ? `  worse for ${label[step.worse]}` : ""}`,
+			`${checkWords(step)}  (${label.a} vs ${label.b}; ${ran.script}, ${ran.hash}${ran.gate ? ", gate" : ""})${tail}`,
 			...failing,
 		];
 	});
@@ -1160,6 +1247,7 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 				: [
 						`on samples from before this experiment: ${plural(scripted.pairs.length, "sample")} per side, the versions of exp:${asked.before}`,
 					]),
+			...(hasSources(drawn.facts) ? [] : [NO_SOURCES]),
 			`scripts only, ${asked.scriptsRubric?.words ?? "the rubric in force"}, on ${plural(scripted.pairs.length, "pair")} of ${plural(new Set(scripted.pairs.map((pair) => pair.case)).size, "case")}, the reply ${reads === "replies" ? "as --replies gives it" : "as the model wrote it"}; no judge, nothing recorded`,
 			...lines,
 			...scripted.failed,

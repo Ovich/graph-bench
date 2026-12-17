@@ -213,6 +213,8 @@ export interface SetupGiven {
 	read?: string[];
 	peers?: Mandate["peers"];
 	selfCheck?: false;
+	/** The reader and sources folder every compare reads, as typed: checked once the project's folders are known. */
+	given?: { replies?: string; sources?: string };
 	/** Each part's why, the file's `why` for those it names none for. */
 	whys: Partial<Record<SetupPart, string>>;
 	/** The parts typed as flags: each says why. */
@@ -352,6 +354,17 @@ export function setupFileOf(
 		given.peers = peers;
 	}
 	if (parsed.self_check === false) given.selfCheck = false;
+	for (const key of ["replies", "sources"] as const) {
+		const value = parsed[key];
+		if (value === undefined) continue;
+		if (typeof value !== "string" || !value.trim())
+			return refusal(
+				key === "replies"
+					? "replies: a reader's name, the file <name>.mjs in the readers folder"
+					: "sources: a folder of <case>.txt",
+			);
+		given.given = { ...given.given, [key]: value.trim() };
+	}
 	return given;
 }
 

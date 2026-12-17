@@ -211,6 +211,11 @@ export function checkStepOf(
 		b: countOn("b"),
 		...(gate ? { gate } : {}),
 		...(worse ? { worse } : {}),
+		byCase: {
+			of: byCase.length,
+			aLower: byCase.filter((each) => each < 0).length,
+			bLower: byCase.filter((each) => each > 0).length,
+		},
 		unchecked: marks.reduce(
 			(sum, each) => sum + Number(!each.a) + Number(!each.b),
 			0,

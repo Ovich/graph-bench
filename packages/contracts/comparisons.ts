@@ -55,6 +55,8 @@ export interface CheckStep {
 	worse?: Side;
 	/** Samples it could not run on, for lack of what it reads (sources). */
 	unchecked: number;
+	/** Cases read on both sides, and those where each side passed less often: what a gate's state rests on. */
+	byCase?: { of: number; aLower: number; bLower: number };
 }
 
 /** A gate in a word: the side clearly worse on it, or that it could not be told. */

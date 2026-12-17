@@ -65,6 +65,13 @@ function ignoreError(arg: string): string | undefined {
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 const digitsOf = (number: string) => number.replace(/[.,](?=\d{3}\b)/g, "");
 
+/** What `ignore <regex>` is matched against: the number and the up to 3 words after it, `10 years of career`. */
+export const withWordsAfter = (text: string, match: RegExpMatchArray): string => {
+	const after = text.slice((match.index ?? 0) + match[0].length);
+	const words = /^(?:[^\S\n]*[^\s\d]+){0,3}/u.exec(after)?.[0] ?? "";
+	return `${match[0]}${words}`;
+};
+
 /** The bench's own scripts: each checks its argument as the rubric is read, and answers one reply. */
 export const BUILT_IN: Record<
 	string,
@@ -98,9 +105,13 @@ export const BUILT_IN: Record<
 			);
 			const missing = [
 				...new Set(
-					(reply.match(NUMBER) ?? []).filter(
-						(each) => !ignore?.test(each) && !found.has(digitsOf(each)),
-					),
+					[...reply.matchAll(NUMBER)]
+						.filter(
+							(match) =>
+								!ignore?.test(withWordsAfter(reply, match)) &&
+								!found.has(digitsOf(match[0])),
+						)
+						.map((match) => match[0]),
 				),
 			];
 			return missing.length
