@@ -358,6 +358,7 @@ const verbTable: VerbEntry[] = [
 			"  --price <model>=<input>/<output>   a model's price in dollars a million tokens, when a send is refused for lack of one; kept for this project",
 			"  --flag out-of-mandate|against-good --why '<why>'   a step out of the mandate, a result against what good means",
 			"  --continue   lift the person's pause   --list   every experiment   --end   close it with its summary (a draft too)",
+			"  exp:<n> --reopen   an ended one running again, rubric, mandate, cases and keeps as they were, its budget too; one at a time",
 		].join("\n"),
 		flags: {
 			// gone: refused, one step at a time
@@ -385,6 +386,7 @@ const verbTable: VerbEntry[] = [
 			continue: "switch",
 			list: "switch",
 			end: "switch",
+			reopen: "switch",
 		},
 		answeredBy: "experiment",
 	},

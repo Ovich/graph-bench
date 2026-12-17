@@ -1365,7 +1365,9 @@ export type ExperimentEventKind =
 	| "against"
 	/** The rubric changed; its text the human's words. */
 	| "rubric"
-	| "ended";
+	| "ended"
+	/** `exp:<n> --reopen`: an ended one running again. */
+	| "reopened";
 
 /** Who wrote an event or a verdict: the agent, the page (Pause, Continue) or a peer by its name. */
 export type ExperimentActor = "agent" | "page" | { peer: string };

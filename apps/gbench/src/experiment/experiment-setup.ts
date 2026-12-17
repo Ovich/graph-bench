@@ -497,7 +497,7 @@ const wholeOf = (
 };
 
 /** The labs a cases name holds: a tag's, oldest first, or the one lab. */
-const labsNamed = (context: ExperimentContext, name?: string) => {
+export const labsNamed = (context: ExperimentContext, name?: string) => {
 	if (!name) return [];
 	const tag = /^tag:(.+)$/.exec(name)?.[1];
 	if (tag) return context.records.labs.tagged(tag);

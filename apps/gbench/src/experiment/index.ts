@@ -67,6 +67,7 @@ import {
 	listed,
 	paused,
 	pricedAs,
+	reopened,
 	said,
 	setAgainst,
 } from "./experiment-verbs";
@@ -129,6 +130,7 @@ export const experimentVerb: VerbHandler<Records> = async (
 	const { flags } = request;
 	if (flags.list) return listed(context);
 	if (flags.end) return ended(context);
+	if (flags.reopen) return reopened(context, request.args[0]);
 	if (flags.continue) return continued(context, "agent");
 	const flag = text(flags.flag);
 	if (flag !== undefined) return flagged(context, flag, text(flags.why));

@@ -27,7 +27,12 @@ import {
 	roundsOf,
 	stopFactsOf,
 } from "./experiment-rounds";
-import { draftAgreed, setupNext, startLines } from "./experiment-setup";
+import {
+	draftAgreed,
+	labsNamed,
+	setupNext,
+	startLines,
+} from "./experiment-setup";
 import {
 	experimentAddress,
 	namedReasons,
@@ -490,6 +495,84 @@ export function humanWordsLines(
 				: [],
 		),
 	];
+}
+
+/** When the test cases were first sent under the experiment, if ever: a reopened one says so once. */
+export function testUsedAt(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): string | undefined {
+	const testLabs = new Set(
+		labsNamed(context, experiment.mandate.cases?.testOf).map((lab) => lab.name),
+	);
+	if (!testLabs.size) return undefined;
+	const sent = context.records.tries
+		.ofExperiment(experiment.id)
+		.flatMap((each) =>
+			each.sentMs !== undefined &&
+			testLabs.has(context.records.variants.get(each.variant)?.lab ?? "")
+				? [each.sentMs]
+				: [],
+		);
+	return sent.length ? new Date(Math.min(...sent)).toISOString() : undefined;
+}
+
+/** `exp:<n> --reopen`: an ended experiment running again as it was, nothing asked again. */
+export function reopened(
+	context: ExperimentVerbContext,
+	address: string | undefined,
+): VerbAnswer {
+	const id =
+		address && /^exp:\d+$/.test(address) ? Number(address.slice(4)) : undefined;
+	if (id === undefined)
+		return refused(context, "experiment", "--reopen names the experiment", [
+			"gbench experiment exp:<n> --reopen",
+			"gbench experiment --list",
+		]);
+	const experiment = context.records.experiments.get(id);
+	if (!experiment)
+		return refused(context, "experiment", `no exp:${id}`, [
+			"gbench experiment --list",
+		]);
+	if (experiment.state !== "ended")
+		return refused(
+			context,
+			"experiment",
+			`exp:${id} is ${experiment.state === "draft" ? "a draft" : "running"}: only an ended one reopens`,
+			[`gbench show 'exp:${id}'`],
+		);
+	const open = context.records.experiments.current();
+	if (open && open.state !== "draft")
+		return refused(
+			context,
+			"experiment",
+			`exp:${open.id} is running: one at a time, end it first`,
+			["gbench experiment --end"],
+		);
+	context.records.experiments.update(id, { state: "agreed", ended: undefined });
+	context.records.experimentEvents.add({
+		experiment: id,
+		kind: "reopened",
+		by: "agent",
+		round: roundsOf(context, id).length,
+	});
+	const now = context.records.experiments.get(id) as ExperimentRecord;
+	const used = testUsedAt(context, now);
+	const spent = context.records.experiments.questionSpendOf(now.question);
+	return experimentAnswer(
+		context,
+		id,
+		[
+			`reopened ${experimentAddress(id)}: ${now.question}`,
+			...headLines(context, now),
+			"rubric, mandate, cases, reader, sources and keeps as they were",
+			...(used ? [`test cases already used at ${used}`] : []),
+			...(spent >= now.mandate.budget
+				? ["budget reached: no send goes until the budget is raised"]
+				: []),
+		].join("\n"),
+		["gbench show '@exp'"],
+	);
 }
 
 /** `--end` (D11): closed with its summary, its rounds staying readable. */
