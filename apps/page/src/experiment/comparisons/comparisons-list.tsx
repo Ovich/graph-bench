@@ -25,7 +25,7 @@ import {
 	ORIGINAL,
 	progressOf,
 } from "./comparisons-reading";
-import { EvidenceLead, evidenceWords, targetsOf } from "./criterion-evidence";
+import { EvidenceLead, targetsOf } from "./criterion-evidence";
 import { RubricLine, rubricsOver, type Unfolded } from "./rubric-line";
 import { SAYS } from "./says";
 import { type Pointing, pointed } from "./steps-graph";
@@ -141,20 +141,17 @@ function ComparisonCells(props: {
 				{numberOf(held, a)} vs{" "}
 				{kind === "selfCheck" ? "itself" : numberOf(held, b)}
 			</span>
-			<span className={`c-verdict ${numbers ? toneOf(comparison) : "running"}`}>
+			<span
+				className={`c-verdict ${numbers ? `evidence ${toneOf(comparison)}` : "running"}`}
+				title={numbers?.evidenceLine}
+			>
 				{!numbers
 					? "judging"
 					: kind === "selfCheck"
 						? "self-check"
-						: `${kind === "look" ? "pilot, " : ""}${evidenceWords(numbers.evidence ?? [], targetsOf(held, comparison)) || "judged"}`}
+						: `${kind === "look" ? "pilot, " : ""}${numbers.evidenceLine}`}
 			</span>
-			<span className="c-diff" />
-			<span className="c-share" />
-			<span className="c-pairs">
-				{numbers &&
-					// deprecated counts, no longer served: w2's T2 replaces this cell with the evidence
-					`${numbers.cases} cases`}
-			</span>
+			<span className="c-pairs">{numbers && `${numbers.cases} cases`}</span>
 			<span
 				className="c-judges"
 				title={comparison.imported && importedWords(comparison.imported)}

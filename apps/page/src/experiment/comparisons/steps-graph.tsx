@@ -11,7 +11,6 @@ import { Explained, Tip, type TipPlace, useTip } from "../../lib/explained";
 import { Waits } from "../../lib/pulse";
 import { nameOf, ORIGINAL, waitingOf } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
-import { SAYS } from "./says";
 import { numberOf, useOpenVersion, VersionName } from "./version-name";
 
 const HEIGHT = 44;
@@ -306,8 +305,6 @@ function Mark(props: {
 						{n} · <VersionName held={held} of={a} /> vs {numberOf(held, b)}
 					</p>
 					{numbers?.evidenceLine && <p>{numbers.evidenceLine}</p>}
-					{fromStart && <p className="f">{SAYS.start}</p>}
-					{isKept && <p className="f">{SAYS.kept}</p>}
 				</Tip>
 			)}
 		</>

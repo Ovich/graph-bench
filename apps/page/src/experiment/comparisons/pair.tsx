@@ -10,12 +10,10 @@ import type {
 	PairResult,
 	ReplyFlag,
 } from "@graph-bench/contracts";
-import { criteriaDiffering } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
 import { labOfVariant } from "../idea-pane";
 import { CallLine } from "./calls";
 import { CaseSources } from "./case-sources";
-import { nameOf } from "./comparisons-reading";
 import { numberOf, VersionNumber } from "./version-name";
 
 /** In the order they come first: what the new version lost is what there is to learn. */
@@ -67,25 +65,10 @@ export const namesOf = (
 	b: numberOf(held, comparison.b),
 });
 
-/** The criteria whose two grades differ, as chips: `clear 3·4`; a pair with none says so. */
+/** The pair's picks per criterion, as chips; none while its judges are out (criterion-verdicts#D2). */
 export function DiffChips(props: { pair: ComparedPair }) {
 	const picks = Object.entries(props.pair.criteria ?? {});
-	if (picks.length) return <PickChips picks={picks} />;
-	const differing = criteriaDiffering(props.pair);
-	if (!differing) return null;
-	return (
-		<span className="cp-chips" data-testid="pair-criteria">
-			{differing.differ.length ? (
-				differing.differ.map((each) => (
-					<span key={each.name} className="cp-chip">
-						{each.name} <b>{each.a}</b>·<b>{each.b}</b>
-					</span>
-				))
-			) : (
-				<span className="cp-chip">same grades</span>
-			)}
-		</span>
-	);
+	return picks.length ? <PickChips picks={picks} /> : null;
 }
 
 const PICK = {
@@ -106,57 +89,6 @@ function PickChips(props: {
 				</span>
 			))}
 		</span>
-	);
-}
-
-/** The judge's sentence in the versions' names: it reads them blind as 1 and 2, the first the one it was shown first. */
-function whyIn(
-	pair: ComparedPair,
-	names: { a: string; b: string },
-): ReactNode[] {
-	const shown = [pair.first, pair.first === "a" ? "b" : "a"] as const;
-	return (pair.why ?? "").split(/((?:^|; )[12]:)/).map((part, at) => {
-		const said = /^(; )?([12]):$/.exec(part);
-		if (!said) return part;
-		const side = shown[Number(said[2]) - 1] ?? "a";
-		return (
-			// biome-ignore lint/suspicious/noArrayIndexKey: the sentence's parts keep their order.
-			<span key={at}>
-				{said[1]}
-				<b>{names[side]}:</b>
-			</span>
-		);
-	});
-}
-
-/** The judge, attributed; pressed, what was asked and which it was shown first. */
-function JudgeLine(props: {
-	held: ExperimentComparisons;
-	comparison: Comparison;
-	pair: ComparedPair;
-	facts: CaseFacts | undefined;
-}) {
-	const { pair, held, comparison } = props;
-	const names = namesOf(held, comparison);
-	return (
-		<Block
-			className="one"
-			lines={
-				<span className="cp-line cp-judge">
-					<span className="cp-who">judge</span>
-					<span>
-						{pair.result === "no pick" && <b>no pick. </b>}
-						{whyIn(pair, names)}
-					</span>
-				</span>
-			}
-		>
-			{/* the line shows the reason cut to one line: whole here only when it is longer */}
-			{(pair.why?.length ?? 0) > 140 && (
-				<p className="cp-why-whole">{whyIn(pair, names)}</p>
-			)}
-			<p>the judge was shown {nameOf(held, comparison[pair.first])} first</p>
-		</Block>
 	);
 }
 
@@ -273,7 +205,6 @@ function Answers(props: {
 								<VersionNumber held={props.held} of={props.comparison[side]} />
 								{side === "a" && <small className="cp-new"> new</small>}
 							</span>
-							{reply.grade !== undefined && <b>{reply.grade}</b>}
 						</h5>
 						<AnswerText text={reply.text} other={other.text} flags={flags} />
 						<LooseFlags text={reply.text} flags={flags} />
@@ -308,57 +239,40 @@ function Answers(props: {
 	);
 }
 
-/** The grades that differ, the higher one marked; every criterion on demand. */
-function Grades(props: {
+/** Opened: each criterion and the side its grader picked, its why on hover. */
+function PicksBySide(props: {
 	pair: ComparedPair;
 	names: { a: string; b: string };
 }) {
-	const [all, setAll] = useState(false);
-	const { a, b } = props.pair;
-	if (!a.grades || !b.grades) return null;
-	const rows = Object.entries(a.grades).map(([name, mine]) => ({
-		name,
-		a: mine,
-		b: b.grades?.[name],
-	}));
-	const differ = rows.filter((row) => row.b !== undefined && row.b !== row.a);
-	const shown = all ? rows : differ;
+	const picks = Object.entries(props.pair.criteria ?? {});
+	if (!picks.length) return null;
 	return (
-		<div className="cp-grades-at">
-			{shown.length > 0 && (
-				<table className="cp-grades" data-testid="pair-grades">
-					<thead>
-						<tr>
-							<th>{all ? "grades" : "grades that differ"}</th>
-							<td>{props.names.a}</td>
-							<td>{props.names.b}</td>
-						</tr>
-					</thead>
-					<tbody>
-						{shown.map((row) => (
-							<tr key={row.name} className={row.b === row.a ? "is-same" : ""}>
-								<th>{row.name}</th>
-								<td
-									className={row.b !== undefined && row.a > row.b ? "hi" : ""}
-								>
-									{row.a}
-								</td>
-								<td
-									className={row.b !== undefined && row.b > row.a ? "hi" : ""}
-								>
-									{row.b}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			)}
-			{differ.length < rows.length && (
-				<button type="button" className="cp-link" onClick={() => setAll(!all)}>
-					{all ? "only those that differ" : "all criteria"}
-				</button>
-			)}
-		</div>
+		<table className="cp-grades" data-testid="pair-picks">
+			<thead>
+				<tr>
+					<th>picks</th>
+					<td>{props.names.a}</td>
+					<td>{props.names.b}</td>
+				</tr>
+			</thead>
+			<tbody>
+				{picks.map(([name, { pick, why }]) => (
+					<tr
+						key={name}
+						className={pick === "tie" ? "is-same" : ""}
+						title={why}
+					>
+						<th>{name}</th>
+						<td className={pick === "a" ? "hi" : ""}>
+							{pick === "a" ? "✓" : ""}
+						</td>
+						<td className={pick === "b" ? "hi" : ""}>
+							{pick === "b" ? "✓" : ""}
+						</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
 	);
 }
 
@@ -407,7 +321,6 @@ export function PairOpen(props: {
 	const names = namesOf(props.held, props.comparison);
 	return (
 		<div className="cp-open">
-			{props.pair.result && <JudgeLine {...props} />}
 			<div className={sources ? "cp-beside" : undefined}>
 				<Answers {...props} />
 				{sources && props.facts && (
@@ -417,7 +330,7 @@ export function PairOpen(props: {
 				)}
 			</div>
 			<div className="cp-under">
-				{props.pair.result && <Grades pair={props.pair} names={names} />}
+				<PicksBySide pair={props.pair} names={names} />
 				<span className="cp-grow" />
 				{props.facts && (
 					<button

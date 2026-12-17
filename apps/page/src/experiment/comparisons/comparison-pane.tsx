@@ -453,15 +453,6 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 							<span className="cp-cid">
 								<PairCase pair={each.pairs[0] as ComparedPair} />
 							</span>
-							<span className="cp-dots" title="each sample judged">
-								{each.pairs.map((pair) =>
-									pair.result ? (
-										<Outcome key={pair.n} result={pair.result} />
-									) : (
-										<i key={pair.n} className="cp-dot" />
-									),
-								)}
-							</span>
 						</button>
 						{!isFolded &&
 							each.shown.map((pair) => (

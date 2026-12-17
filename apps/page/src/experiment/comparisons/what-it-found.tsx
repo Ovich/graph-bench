@@ -15,7 +15,7 @@ import { countOf } from "../../lib/amount-words";
 import { Explained } from "../../lib/explained";
 import { VerdictWord } from "./comparison-words";
 import { importedWords } from "./comparisons-reading";
-import { EvidenceLead, EvidenceRows, targetsOf } from "./criterion-evidence";
+import { EvidenceRows, targetsOf } from "./criterion-evidence";
 import { useOpenRubric } from "./rubric-line";
 import { SAYS } from "./says";
 import { numberOf } from "./version-name";
@@ -42,10 +42,6 @@ export function VerdictHead({ held, comparison, numbers }: Finished) {
 					</Explained>
 				)}
 			</p>
-			<EvidenceLead
-				evidence={numbers.evidence ?? []}
-				targets={targetsOf(held, comparison)}
-			/>
 			{comparison.imported && (
 				<p data-testid="imported">
 					{importedWords(comparison.imported)}

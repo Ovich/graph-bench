@@ -388,9 +388,18 @@
 }
 .cp-met {
 	display: grid;
-	grid-template-columns: 78px 88px 100px 42px minmax(0, 1fr);
+	grid-template-columns: 78px 88px minmax(0, 1fr) auto;
 	gap: 8px;
 	color: var(--mute);
+}
+/* its evidence on one line, cut only at the end of the room, whole on hover (v1-F7) */
+.cp-met > :nth-child(3) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.cp-met > :last-child {
+	white-space: nowrap;
 }
 .cp-first {
 	display: flex;
@@ -804,12 +813,12 @@
 	grid-template-columns: minmax(0, 1fr);
 	align-content: start;
 	gap: 3px;
-	height: 218px;
+	height: 143px;
 	overflow: hidden;
 }
 /* one rubric, no line that names them */
 .cp-top:not(:has(.named)) {
-	height: 203px;
+	height: 128px;
 }
 .cp-top:not(:has(.cp-over)) {
 	height: 60px;
@@ -2502,4 +2511,24 @@ fieldset.cal-seg {
 	border: 0;
 	background: none;
 	cursor: pointer;
+}
+
+/* the evidence line in a list row: whole while there is room, cut only at the row's end, whole on hover (v1-F5) */
+.cp-item > .c-verdict.evidence {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+}
+.cp-item > .c-step {
+	flex: 1 1 auto;
+	width: auto;
+	min-width: 200px;
+	white-space: nowrap;
+	overflow: hidden;
+}
+.cp-item > .c-checks {
+	flex: 0 1 250px;
+	min-width: 0;
 }

@@ -23,7 +23,10 @@ export function VerdictWord(props: { comparison: Comparison }) {
 	if (kind === "selfCheck")
 		return <span className="cp-verdict look">self-check</span>;
 	return (
-		<span className={`cp-verdict ${kind === "look" ? "look" : "evidence"}`}>
+		<span
+			className={`cp-verdict ${kind === "look" ? "look" : "evidence"}`}
+			title={numbers.evidenceLine}
+		>
 			{kind === "look" && "pilot: "}
 			{evidenceWords(numbers.evidence ?? []) || "judged"}
 		</span>

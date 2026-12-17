@@ -1,6 +1,7 @@
 // The baseline opened: why it is the one, how it came there, what was tried against it since, and where it is weakest.
 import type {
 	Comparison,
+	CriterionEvidence,
 	ExperimentComparisons,
 	VersionKey,
 } from "@graph-bench/contracts";
@@ -69,14 +70,20 @@ export function Baseline({ held }: { held: ExperimentComparisons }) {
 	const graded = held.comparisons.find(
 		({ a, b, kind, numbers, rubric: by }) =>
 			kind === "full" &&
-			numbers?.criteria.length &&
+			numbers?.evidence?.length &&
 			by === rubric?.n &&
 			(a === version || b === version),
 	);
-	const side = graded?.a === version ? "a" : "b";
-	const [weakest] = [...(graded?.numbers?.criteria ?? [])].sort(
-		(one, other) => one[side] - other[side],
-	);
+	// the evidence is said of `a`: the baseline as `b` reads it the other way round
+	const ofVersion = (
+		each: CriterionEvidence,
+	): { rate: number; ci95: [number, number] } =>
+		graded?.a === version
+			? { rate: each.winRate, ci95: each.ci95 }
+			: { rate: 1 - each.winRate, ci95: [1 - each.ci95[1], 1 - each.ci95[0]] };
+	const [weakest] = [...(graded?.numbers?.evidence ?? [])]
+		.filter((each) => each.cases > 0)
+		.sort((one, other) => ofVersion(one).rate - ofVersion(other).rate);
 	return (
 		<div data-testid="baseline-view" data-component="experiment-baseline">
 			{decision && (
@@ -123,14 +130,16 @@ export function Baseline({ held }: { held: ExperimentComparisons }) {
 					<Told of="weakest">
 						<Explained
 							says={
-								rubric?.criteria.find(({ name }) => name === weakest.name)
+								rubric?.criteria.find(({ name }) => name === weakest.criterion)
 									?.asks ?? ""
 							}
 						>
-							{weakest.name}
+							{weakest.criterion}
 						</Explained>{" "}
-						<b>{weakest[side].toFixed(1)}</b> of 10, rubric {graded.rubric}, in{" "}
-						<CompareLink n={graded.n} />
+						<b>{Math.round(ofVersion(weakest).rate * 100)} %</b> (
+						{Math.round(ofVersion(weakest).ci95[0] * 100)}–
+						{Math.round(ofVersion(weakest).ci95[1] * 100)}), rubric{" "}
+						{graded.rubric}, in <CompareLink n={graded.n} />
 					</Told>
 				)}
 			</dl>
@@ -165,7 +174,11 @@ function Met(props: {
 						<VersionNumber held={held} of={each[other]} />
 					</span>
 					<CompareLink n={each.n} />
-					<VerdictWord comparison={each} />
+					{each.numbers ? (
+						<ComparisonWords held={held} comparison={each} />
+					) : (
+						<VerdictWord comparison={each} />
+					)}
 					<span>
 						<DecisionCell decision={decidedOn(held, each.n)} />{" "}
 						{[

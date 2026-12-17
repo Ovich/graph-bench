@@ -212,10 +212,7 @@ export const ComparisonWords = (props: {
 	comparison: Pick<Comparison, "a" | "numbers">;
 }) =>
 	props.comparison.numbers ? (
-		<span className="cp-apart">
-			{evidenceWords(
-				props.comparison.numbers.evidence ?? [],
-				targetsOf(props.held, props.comparison),
-			) || "judged"}
+		<span className="cp-apart" title={props.comparison.numbers.evidenceLine}>
+			{props.comparison.numbers.evidenceLine}
 		</span>
 	) : null;
