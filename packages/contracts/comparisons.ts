@@ -312,10 +312,6 @@ export interface ComparisonNumbers {
 	second?: Count;
 	/** Consistency: how often a pair shown both ways round got the same pick; a self-check's, and an import's where a pair stands in both. */
 	consistency?: Count;
-	/** @deprecated `consistency`: a self-check is a version against itself, this is its judge's consistency. */
-	selfCheck?: Count;
-	/** @deprecated `consistency`, for 0.1.x readers. */
-	ordersAgree?: Count;
 }
 
 /** What the human agreed that a good reply is. */
@@ -686,8 +682,6 @@ export interface Comparison {
 	numbers?: ComparisonNumbers;
 	/** The newest self-check of the same rubric, a version against itself: its judge's consistency, and its win rate (near 50 is good). */
 	selfCheck?: { n: number; share?: number } & Count;
-	/** @deprecated `selfCheck`, for 0.1.x readers. */
-	againstItself?: { n: number } & Count;
 }
 
 /** `GET /api/experiments/:id/comparisons`. */

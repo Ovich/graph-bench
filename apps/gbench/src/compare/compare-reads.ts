@@ -327,25 +327,8 @@ function readComparison(
 		...(setup.leftOut ? { leftOut: setup.leftOut } : {}),
 		messagesLeftOut: setup.messagesLeftOut,
 		...sourcedOf(setup.facts),
-		...(numbers
-			? {
-					numbers: {
-						...numbers,
-						...(numbers.consistency
-							? {
-									selfCheck: numbers.consistency,
-									ordersAgree: numbers.consistency,
-								}
-							: {}),
-					},
-				}
-			: {}),
-		...(itself && same
-			? {
-					selfCheck: { n: same.id, ...itself },
-					againstItself: { n: same.id, ...itself },
-				}
-			: {}),
+		...(numbers ? { numbers } : {}),
+		...(itself && same ? { selfCheck: { n: same.id, ...itself } } : {}),
 	};
 }
 
