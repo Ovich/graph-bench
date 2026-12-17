@@ -543,6 +543,10 @@ th.rt-crit b {
 	gap: 6px;
 	font-weight: 400;
 }
+/* a guardrail: the accent inset on its row head, as 1323 */
+.rt-gated > th.rt-crit {
+	box-shadow: inset 3px 0 0 var(--acc);
+}
 .rt-none {
 	color: var(--faint);
 	font-style: italic;

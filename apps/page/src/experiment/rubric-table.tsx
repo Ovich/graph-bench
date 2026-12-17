@@ -38,26 +38,37 @@ export const TrustChip = ({ trust }: { trust: Trust }) => (
 	</span>
 );
 
+/** The guardrail's mark, as prototype 1323 draws it. */
+const Shield = () => (
+	<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+		<path
+			d="M6 1 10.5 2.8v3c0 2.6-1.9 4.4-4.5 5.2C3.4 10.2 1.5 8.4 1.5 5.8v-3Z"
+			fill="currentColor"
+		/>
+	</svg>
+);
+
 export const GuardrailChip = () => (
 	<span className="sp-guardrail" title={HELP.guardrail}>
+		<Shield />
 		guardrail
 	</span>
 );
 
-/** Deterministic or an LLM's judgement: what the person must see at a glance on every criterion and result. */
+/** Deterministic or an LLM's judgement: what the person must see at a glance on every criterion and result; its scale on hover. */
 export const GraderTag = (props: {
 	grader: "pairwise" | "single" | "programmatic" | "agent";
 	scale?: string;
 }) => (
 	<span
 		className={`sp-kind ${props.grader === "programmatic" ? "det" : "llm"}`}
-		title={HELP[props.grader]}
+		title={`${HELP[props.grader]}${props.scale ? ` Scale: ${props.scale}.` : ""}`}
 	>
 		{props.grader === "programmatic"
 			? "programmatic grader · deterministic"
 			: props.grader === "agent"
 				? "agent grader"
-				: `LLM grader · ${props.grader}${props.scale ? ` · ${props.scale}` : ""}`}
+				: `LLM grader · ${props.grader}`}
 	</span>
 );
 
@@ -80,7 +91,10 @@ function CriterionRow({
 	const { name, asks, guardrail, grader, scale, threshold } = criterion;
 	const bar = thresholdWords(threshold);
 	return (
-		<tr data-component="rubric-criterion">
+		<tr
+			data-component="rubric-criterion"
+			className={guardrail ? "rt-gated" : undefined}
+		>
 			<th scope="row" className="rt-crit">
 				<b>{name}</b>
 				<span className="rt-q">{asks}</span>
@@ -118,7 +132,10 @@ function CheckRow({ check }: { check: Check }) {
 		check;
 	const bar = thresholdWords(threshold);
 	return (
-		<tr data-component="rubric-check">
+		<tr
+			data-component="rubric-check"
+			className={guardrail ? "rt-gated" : undefined}
+		>
 			<th scope="row" className="rt-crit">
 				<b>{name}</b>
 				<span className="rt-meta">
@@ -215,7 +232,10 @@ export function RubricTable(props: {
 						<thead>
 							<tr>
 								<th scope="col" className="rt-crit">
-									Checks <span className="rt-n">{checks.length}</span>
+									{checks.every((each) => each.script)
+										? "Programmatic · deterministic"
+										: "Checks"}{" "}
+									<span className="rt-n">{checks.length}</span>
 								</th>
 								<th scope="col">passes when</th>
 								<th scope="col">script</th>
@@ -238,7 +258,10 @@ export function RubricTable(props: {
 			))}
 			{judge?.text && (
 				<details className="sp-brief" data-component="judge-brief">
-					<summary>What the pairwise grader is told</summary>
+					<summary>
+						What the pairwise grader is told{" "}
+						<span className="rt-n">{judge.name}</span>
+					</summary>
 					<pre>{judge.text}</pre>
 				</details>
 			)}

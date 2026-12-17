@@ -1253,7 +1253,8 @@
 .day-line {
 	position: sticky;
 	top: 0;
-	z-index: 1;
+	/* over the rubric table's sticky column and an opened rubric's head (v1-F6) */
+	z-index: 3;
 	display: flex;
 	gap: 12px;
 	height: 22px;
@@ -2181,6 +2182,15 @@ mark.cp-flag {
 .ev-trust.not-trusted {
 	color: var(--err);
 }
+/* trust is plain words, as 1323: no pill (v1-F13) */
+.ev-trust {
+	padding: 0;
+	border-radius: 0;
+	background: none;
+}
+.ev-trust.not-calibrated {
+	font-style: italic;
+}
 .ev-chip.target {
 	box-shadow: inset 0 0 0 1px var(--acc);
 }
@@ -2257,6 +2267,8 @@ mark.cp-flag {
 	background: var(--acc);
 }
 .cal-tag {
+	/* graph-tool.css's .wait draws a left border: none on a tag (v1-F13) */
+	border: 0;
 	display: inline-flex;
 	align-items: center;
 	padding: 0 7px;
@@ -2278,6 +2290,12 @@ mark.cp-flag {
 .cal-tag.wait {
 	background: var(--wait-bg);
 	color: var(--wait);
+}
+/* not calibrated: plain italic words, as 1323's trust column */
+.cal-tag.plain {
+	padding: 0;
+	background: none;
+	font-style: italic;
 }
 .cal-tag.ghost {
 	background: none;

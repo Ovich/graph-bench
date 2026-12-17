@@ -14,7 +14,10 @@ import type {
 	VersionJudgment,
 } from "@graph-bench/contracts";
 import { foundOnTargets } from "../../apps/gbench/src/compare/compare-numbers";
-import { numbersIn } from "../../apps/gbench/src/compare/compare-reads";
+import {
+	evidenceReadingOf,
+	numbersIn,
+} from "../../apps/gbench/src/compare/compare-reads";
 import { Experiment } from "../../apps/gbench/src/experiment";
 import { labVerb } from "../../apps/gbench/src/lab";
 import {
@@ -52,6 +55,8 @@ interface Scenes {
 			/** When each reply was sent, in the same order; absent, 'at'. */
 			sent?: Record<string, string[]>;
 			failed?: Record<string, number>;
+			/** The criteria it was made to improve, as `--targets` names them: a keep is confirmed on them. */
+			targets?: string[];
 		}[];
 		comparisons: {
 			at: string;
@@ -281,6 +286,16 @@ for (const [at, scene] of scenes.experiments.entries()) {
 	);
 	for (const version of scene.versions) {
 		now = new Date(version.at);
+		if (version.targets)
+			records.experimentEvents.add({
+				experiment: id,
+				kind: "targets",
+				text: JSON.stringify({
+					version: keys.get(version.key),
+					targets: version.targets,
+				}),
+				by: "agent",
+			});
 		for (const [place, of] of cases.entries()) {
 			const replies = version.replies[of];
 			if (!replies) continue;
@@ -392,15 +407,25 @@ for (const [at, scene] of scenes.experiments.entries()) {
 		numbers.push(number);
 		if (held.ended) {
 			now = new Date(held.ended);
-			const { setup } = records.comparisons.get(number) as ComparisonRecord;
-			const found = numbersIn({ setup }, records.comparisons.pairsOf(number));
+			const record = records.comparisons.get(number) as ComparisonRecord;
+			const { setup } = record;
+			// as compare records it: the finding on the version's targets, the evidence per criterion beside it
+			const { targets, trust } = evidenceReadingOf(context as never, record);
+			const found = numbersIn(
+				record,
+				records.comparisons.pairsOf(number),
+				targets,
+				trust,
+			);
 			records.comparisons.pick(number, [], {
 				isEnded: true,
 				...(found
 					? {
 							setup: {
 								...setup,
-								found: foundOnTargets(setup.kind, found, []),
+								found: foundOnTargets(setup.kind, found, targets),
+								evidence: found.evidence,
+								evidenceLine: found.evidenceLine,
 							},
 						}
 					: {}),

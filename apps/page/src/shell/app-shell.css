@@ -1,5 +1,10 @@
 /* The frame: a rail, one header line, the tool, the foot. The frame is quiet (no fill of its own but the rail's, hairlines
    only); the sheet in the middle holds the data. */
+/* the frame stays put: only its panes scroll, never the document under it (v1-F11) */
+html:has(.app),
+body:has(.app) {
+	overflow: hidden;
+}
 .app {
 	display: grid;
 	grid-template-columns: 208px minmax(0, 1fr);

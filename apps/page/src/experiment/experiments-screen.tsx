@@ -986,7 +986,7 @@ function CalibrationLink(props: {
 				? untrusted
 					? [`${untrusted} not trusted`, "bad"]
 					: ["trusted", "ok"]
-				: ["not calibrated", "wait"];
+				: ["not calibrated", "plain"];
 	return (
 		<button
 			type="button"
