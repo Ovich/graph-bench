@@ -1,16 +1,15 @@
-// What a finished comparison says in the CLI: each criterion's evidence (criterion-verdicts#D1), each grade difference
-// with its interval, and what a judge may have leaned to; then the one command that follows.
+// What a finished comparison says in the CLI: each criterion's evidence (criterion-verdicts#D1), and what a judge may
+// have leaned to; a keep standing on either side; then the one command that follows.
 import {
 	type Comparison,
 	type Count,
 	casesOutOf,
 	dollarsText,
 	EXIT,
-	type GradeStep,
-	type Interval,
+	type ExperimentComparisons,
 	sharePercent,
-	signedGrade,
 	type VerbAnswer,
+	type VersionKey,
 } from "@graph-bench/contracts";
 import {
 	Experiment,
@@ -26,16 +25,10 @@ import { calibrationNext } from "./calibration";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonOf, namesOf } from "./compare-reads";
 import { CAVEAT_WORDS, evidenceRows } from "./evidence-words";
+import { CONFIRMATION_WORDS, decisionOf, numberOf } from "./overview-lines";
 import { paneOf } from "./pane-lines";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;
-const between = ({ low, high }: Interval, sure = ""): string =>
-	`(${signedGrade(low)} to ${signedGrade(high)}${sure})`;
-
-/** Its interval is clear of 0, and too few cases differ for that to count. */
-const isFewApart = ({ low, high, clear, differ }: GradeStep): boolean =>
-	!clear && differ < 6 && (low > 0 || high < 0);
-
 function foundWords(said: Comparison): string {
 	const { kind, numbers } = said;
 	if (kind === "selfCheck") return "self-check of the judge";
@@ -78,22 +71,9 @@ function numberLines(
 		return [
 			`self-check, a version against itself, per criterion near 50 is good${numbers.identicalCases ? ` (${numbers.identicalCases} identical cases, ties)` : ""}: ${numbers.evidenceLine} · consistency ${numbers.consistency ? `${outOf(numbers.consistency)}, ${numbers.consistency.count} of ${numbers.consistency.of} picks` : "unknown"}: the same pick when a pair is shown both ways round, 70 to 90 % is usual${bias ? `; ${bias}` : ""}`,
 		];
-	const rows = [
-		// several criteria, several chances of a false one: each is asked more
-		...criteria.map((each) => ({
-			...each,
-			name: `  ${each.name}`,
-			sure: ", 99 % CI",
-		})),
-	];
-	const width = Math.max(0, ...rows.map(({ name }) => name.length));
 	return [
 		`per criterion, win rate for ${names.a} on cases, a tie as half, 50 is even; ${size}`,
 		...evidenceRows(evidence),
-		...rows.map(
-			(each) =>
-				`${each.name.padEnd(width)}  ${signedGrade(each.value)}  ${between(each, each.sure).padEnd(15)}  ${each.a.toFixed(1)} vs ${each.b.toFixed(1)}${numbers.equal ? " where they differ" : ""}${each.cases < cases ? `, ${each.cases} cases graded` : ""}${isFewApart(each) ? `, only ${plural(each.differ, "case")} differ` : ""}`,
-		),
 		[
 			`${said.imported ? `judged outside the bench, ${criteria.length ? "grades given" : "picks only"}${numbers.consistency ? `, consistency ${outOf(numbers.consistency)}` : ""}` : `${said.judges.of} ${said.judges.of === 1 ? "judge" : "judges"}`}${judge ? `, ${judge}` : ""}${said.replies ? `, ${said.replies}` : ""}${bias ? `: ${bias}` : ""}`,
 			...(numbers.alike
@@ -226,20 +206,13 @@ function blockLines(
 	const versions = Experiment.versions(context, experiment);
 	const [a, b] = [versions.get(record.a), versions.get(record.b)];
 	if (!numbers || !a || !b || said.kind !== "full" || said.fromStart) return [];
-	const { criteria, evidence, evidenceLine } = numbers;
+	const { evidence, evidenceLine } = numbers;
 	const isBaseline =
 		Experiment.reference(context, experiment).version === b.key;
 	const isAsked =
 		isBaseline &&
 		record.setup.found === "better" &&
 		said.rubric === Experiment.rubrics(experiment).length;
-	const named = (is: (each: (typeof criteria)[number]) => boolean) =>
-		criteria
-			.filter(is)
-			.map(({ name, value, clear }) =>
-				clear ? `${name} ${signedGrade(value)}` : name,
-			)
-			.join(", ");
 	// a keep on this one is confirmed against its other side: fresh samples of the two
 	const spent = Experiment.spent(context, experiment, a.key, b.key);
 	const dollars = Experiment.draws(context, [a, b], spent).reduce(
@@ -262,8 +235,6 @@ function blockLines(
 		})
 		.join(", ");
 	const rows = {
-		"grades up": named((each) => each.clear && each.value > 0),
-		"grades down": named((each) => each.clear && each.value < 0),
 		checks,
 		change: a.name,
 		unconfirmed:
@@ -414,4 +385,43 @@ function decisionsOf(
 		: standing === "worse"
 			? [decide("drop")]
 			: [...targetsFirst, decide("drop"), decide("continue")];
+}
+
+/**
+ * A keep standing on either side of a compare, said first (v2-F13): `v7 kept on the person's word, unconfirmed; it rests
+ * on no comparison`; and, when this line drew one, that it is the next step: `compare:50 drawn: the next step, v7 against
+ * original under rubric 4`.
+ */
+export function keepStandsLines(
+	held: ExperimentComparisons,
+	sides: readonly VersionKey[],
+	drawn: number | undefined,
+): string[] {
+	const kept = sides.flatMap((key) => {
+		const decision = decisionOf(held, key);
+		return decision?.kind === "keep" && !decision.waits ? [decision] : [];
+	});
+	const inForce = held.rubrics.at(-1)?.n;
+	const [a, b] = sides.map((key) => numberOf(held, key));
+	return [
+		...kept.map((decision) => {
+			const restsOn =
+				decision.basis.on === "comparison"
+					? decision.basis.n
+					: decision.comparison;
+			const who =
+				decision.humanWords !== undefined
+					? "on the person's word"
+					: "by the agent";
+			const confirmation = decision.confirmation
+				? `, ${CONFIRMATION_WORDS[decision.confirmation.state]}`
+				: "";
+			return `${numberOf(held, decision.version)} kept ${who}${confirmation}; it rests on ${restsOn === undefined ? "no comparison" : `compare:${restsOn}`}`;
+		}),
+		...(drawn !== undefined && kept.length
+			? [
+					`compare:${drawn} drawn: the next step, ${a} against ${b}${inForce === undefined ? "" : ` under rubric ${inForce}`}`,
+				]
+			: []),
+	];
 }

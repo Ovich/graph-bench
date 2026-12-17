@@ -41,7 +41,8 @@ test("a version clearly worse on a script guardrail: the guardrail breached, the
 	expect(read.exit).toBe(EXIT.done);
 	const shown = await bench.show("compare:1");
 	expect(shown.text).toContain("guardrail breached on short");
-	expect(shown.text).toMatch(/guardrails: short worse for /);
+	// v2-F12: a guardrail's state, never a verdict's words
+	expect(shown.text).toContain("guardrails: short: breached");
 	expect(shown.text).toMatch(/scripts: short v1 0\/12 · original 12\/12/);
 	const [setup] = bench.context.records.comparisons
 		.of(1)

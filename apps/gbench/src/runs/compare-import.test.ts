@@ -117,7 +117,9 @@ test("imported: a finished comparison, its figures as any; said whose; no grades
 			(side) => ({ dates: side === "a" ? 8 : 6 }),
 		),
 	);
-	expect(graded.text).toMatch(/^ {2}dates +8\.0 +6\.0 +\+2\.0 +99 % CI /m);
+	// v2-F1: each side's mean alone, no Δ beside it
+	expect(graded.text).toMatch(/^ {2}dates +8\.0 +6\.0$/m);
+	expect(graded.text).not.toMatch(/Δ|\+2\.0|99 % CI/);
 	// a file that judges fewer cases than both versions have says so
 	const fewer = await bench.compare(
 		["v1", "original"],

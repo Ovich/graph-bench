@@ -919,20 +919,31 @@ export const checkWords = (
 ): string =>
 	`${name} ${names.a} ${a.count}/${a.of} · ${names.b} ${b.count}/${b.of}${unchecked ? `, ${unchecked} not checked` : ""}`;
 
-/** The guardrails in one line, each named with its state: `guardrails: true not clearly worse · career-years worse for v7`. */
+/**
+ * The guardrails in one line, each with its state for the version (`a`): `guardrails: no BS: held · short: breached`.
+ * Held when `a` is not clearly worse on it, the other side being worse included; breached when `a` is (v2-F12).
+ */
 export function guardrailsWords(
 	guardrails: readonly GuardrailWord[] | undefined,
-	names: Record<Side, string>,
 ): string | undefined {
 	if (!guardrails?.length) return undefined;
 	return `guardrails: ${guardrails
-		.map(({ name, state, worse }) =>
-			state === "worse" && worse
-				? `${name} worse for ${names[worse]}`
-				: `${name} ${state === "no worse" ? "not clearly worse" : state}`,
+		.map(
+			({ name, state, worse }) => `${name}: ${guardrailStateOf(state, worse)}`,
 		)
 		.join(" · ")}`;
 }
+
+/** A guardrail's state for the version `a`, from how the evidence read it. */
+export const guardrailStateOf = (
+	state: GuardrailWord["state"],
+	worse: Side | undefined,
+): GuardrailState =>
+	state === "not checked"
+		? "not checked"
+		: state === "worse" && worse === "a"
+			? "breached"
+			: "held";
 
 // ── calibration: the person's own labels, per criterion, against the graders (criterion-verdicts#D4–D9) ──
 

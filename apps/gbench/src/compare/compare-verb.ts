@@ -57,7 +57,11 @@ import {
 	PAIRS_MOST,
 } from "./compare-pairs";
 import { evidenceReadingOf, filesAnswered, numbersIn } from "./compare-reads";
-import { comparisonAnswer, readingLineOf } from "./compare-words";
+import {
+	comparisonAnswer,
+	keepStandsLines,
+	readingLineOf,
+} from "./compare-words";
 import {
 	judgeFileOf,
 	judgesFolderOf,
@@ -148,9 +152,21 @@ export const compareVerb: VerbHandler<Records> = async (given, request) => {
 		return importedComparison(context, args, imported, request.inputText ?? "");
 	const asked = askedOf(context, { ...request, args });
 	if ("exit" in asked) return asked;
+	const { comparisons } = context.records;
+	const newest = comparisons.of(asked.experiment.id).at(-1)?.id ?? 0;
 	const answer = answerFor(asked, request);
 	const apart = firstOf(apartOf([asked.a, asked.b]));
-	return { ...answer, text: [answer.text, ...apart].join("\n") };
+	// a keep on either side is said first, and a comparison this line drew as the step that follows it (v2-F13)
+	const drawn = comparisons.of(asked.experiment.id).at(-1)?.id;
+	const keep =
+		answer.exit === EXIT.refused
+			? []
+			: keepStandsLines(
+					comparisonsIn(context, asked.experiment),
+					[asked.a.key, asked.b.key],
+					drawn !== undefined && drawn > newest ? drawn : undefined,
+				);
+	return { ...answer, text: [...keep, answer.text, ...apart].join("\n") };
 };
 
 function answerFor(asked: Asked, request: VerbRequest): VerbAnswer {

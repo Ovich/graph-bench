@@ -17,7 +17,6 @@ import {
 	pairsByCase,
 	sentRows,
 	sharePercent,
-	signedGrade,
 	worseFirst,
 } from "@graph-bench/contracts";
 import type { ExperimentContext } from "../experiment";
@@ -73,12 +72,9 @@ function verdictLines(
 				]
 			: []),
 		...(caveat ? [`read with care: ${CAVEAT_WORDS[caveat]}`] : []),
-		...[
-			guardrailsWords(numbers.guardrails, {
-				a: labelOf(held, comparison.a),
-				b: labelOf(held, comparison.b),
-			}),
-		].filter((line): line is string => line !== undefined),
+		...[guardrailsWords(numbers.guardrails)].filter(
+			(line): line is string => line !== undefined,
+		),
 		...(numbers.checks?.length
 			? [
 					`scripts: ${numbers.checks
@@ -153,7 +149,7 @@ const criterionMark = ({
 	return marks.length ? ` (${marks.join(", ")})` : "";
 };
 
-/** The rubric's criteria, both grades and the difference; then the checks that differ, the others in one line. */
+/** The rubric's criteria, each side's mean grade; the scripts' pass counts; then the checks that differ, the others in one line. */
 function rubricTable(
 	held: ExperimentComparisons,
 	comparison: Comparison,
@@ -184,24 +180,22 @@ function rubricTable(
 		scripts.find((each) => each.name === name && each.grader === "script")
 			?.passesWhen;
 	const rows = [
-		// the grade points `a` stands from `b`, worded so in every shell (no Δ: criterion-verdicts T10)
-		[`rubric ${comparison.rubric}`, a, b, "apart", ""],
+		// each side's mean grade alone: how far apart and how sure is the evidence's, per criterion, never a Δ (v2-F1)
+		[`rubric ${comparison.rubric}`, a, b, "", ""],
 		...numbers.criteria.map((step) => [
 			`  ${step.name}${criterionMark(step)}`,
 			step.a.toFixed(1),
 			step.b.toFixed(1),
-			`${signedGrade(step.value)}${step.clear ? "" : " n.s."}`,
-			`99 % CI ${signedGrade(step.low)} to ${signedGrade(step.high)}${step.cases < numbers.cases ? `, ${step.cases} cases graded` : ""}`,
+			step.cases < numbers.cases ? `${step.cases} cases graded` : "",
+			"",
 		]),
-		// the bench's scripts on these very pairs
+		// the bench's scripts on these very pairs; a guardrail's state is the guardrails line's
 		...(numbers.checks ?? []).map((step) => [
 			`  ${step.name} (script${step.guardrail ? ", guardrail" : ""})`,
 			`${step.a.count} of ${step.a.of}`,
 			`${step.b.count} of ${step.b.of}`,
-			step.guardrail && step.worse
-				? `worse for ${step.worse === "a" ? a : b}`
-				: "",
 			scripts.find((each) => each.name === step.name)?.script ?? "",
+			"",
 		]),
 		// the checks are rows of the same table: a program's pass or fail beside the judges' grades
 		...checks.map(({ name, check, other }) => [
@@ -322,7 +316,7 @@ export function pairRows(
 			const lab = each.pairs[0] && labOf(each.pairs[0].a.address);
 			return [
 				// a case's picks counted only where a picking judge had it: a rubric may have no pairwise criterion
-				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}${each.share === undefined ? "" : `  ${each.won} W · ${each.lost} L · ${each.tied} T`}${each.apart === undefined ? "" : `  ${signedGrade(each.apart)}`}`,
+				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}${each.share === undefined ? "" : `  ${each.won} W · ${each.lost} L · ${each.tied} T`}`,
 				...each.pairs.map(
 					(pair) =>
 						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pickWords(pair, detail.numbers !== undefined)}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${flagsCount(pair)}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,

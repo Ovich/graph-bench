@@ -87,7 +87,10 @@ test("--again alone: the last whole comparison under an older rubric of a versio
 	);
 	// v1's keep was before the rubric in force: its whole comparison is judged again; v2's pilot is never taken
 	const again = await bench.compare([], { again: true });
-	expect(again.text).toMatch(/^compare:3 /);
+	// v2-F13: the keep it measures said first, the draw said to be the next step
+	expect(again.text).toMatch(
+		/^v1 kept on the person's word, unconfirmed; it rests on compare:1\ncompare:3 drawn: the next step, v1 against original under rubric 2\ncompare:3 {2}to judge$/m,
+	);
 	expect(again.next[0]).toBe("gbench compare v1 original");
 	judged(again, holds("shorter"));
 	await bench.compare(["v1", "original"], { again: true });

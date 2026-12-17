@@ -96,13 +96,17 @@ export function judgeFilesStatus(
 	return [...picking, ...owned];
 }
 
-/** `14 of 25 judges in: 9 picking, 16 own`, and each failed file on its own line. */
+/** `14 of 25 judges in: 9 picking, 16 single`, a kind with none left out (`6 of 6 judges in: 6 single`); each failed file on its own line. */
 export function judgesInLines(status: readonly JudgeFileStatus[]): string[] {
 	if (!status.length) return [];
 	const isIn = status.filter((each) => each.state === "in").length;
 	const picking = status.filter((each) => each.kind === "picking").length;
-	const own = status.length - picking;
-	const parts = own ? `: ${picking} picking, ${own} own` : "";
+	const single = status.length - picking;
+	const kinds = [
+		picking ? `${picking} picking` : "",
+		single ? `${single} single` : "",
+	].filter(Boolean);
+	const parts = single ? `: ${kinds.join(", ")}` : "";
 	return [
 		`${isIn} of ${status.length} judges in${parts}`,
 		...status
