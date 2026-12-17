@@ -55,7 +55,9 @@ export function RecordBar(props: {
 				aria-checked={on}
 				aria-label="recording"
 				title={
-					on ? "recording: press to stop" : "not recording: press to start"
+					on
+						? "recording runs of these graphs: press to stop"
+						: "record runs of these graphs"
 				}
 				disabled={props.disconnected || asked !== undefined}
 				onClick={press}

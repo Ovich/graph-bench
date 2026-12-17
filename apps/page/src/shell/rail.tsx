@@ -129,10 +129,6 @@ export function Rail(props: {
 					<ProjectsIcon />
 				</a>
 			</div>
-			<RecordBar
-				recording={props.state?.recording}
-				disconnected={props.disconnected}
-			/>
 			<button
 				type="button"
 				className={props.onLabs ? "rail-x on" : "rail-x"}
@@ -173,31 +169,39 @@ export function Rail(props: {
 					open?.state === "running" && <i className="rail-flag gmark running" />
 				)}
 			</button>
-			<button
-				type="button"
-				className="rail-x rail-graphs"
-				title={[
-					"graphs (g)",
-					...graphMarks.map(
-						(each) => `${each.name}: ${GRAPH_MARK_WORDS[each.mark]}`,
-					),
-				].join("\n")}
-				onClick={props.onGraphs}
-			>
-				{TOOL_ICONS.graph}
-				{props.agentAt && !onExperiments && pulse}
-				{strongest && <i className={`rail-flag gmark ${strongest}`} />}
-			</button>
-			<div className="rail-servers">
-				{servers.length === 0 && props.state?.langgraphConfig !== null && (
-					<div className="empty2" data-testid="sidebar-no-graph">
-						no graph attached yet
-					</div>
-				)}
-				{servers.map((server) => (
-					<Server key={server.url} server={server} rail={props} />
-				))}
-			</div>
+			{/* the switch records the graphs' runs only: it stands with them, under their heading */}
+			<section className="rail-group" data-component="graphs-group">
+				<h2 className="rail-head">Graphs</h2>
+				<button
+					type="button"
+					className="rail-x rail-graphs"
+					title={[
+						"graphs (g)",
+						...graphMarks.map(
+							(each) => `${each.name}: ${GRAPH_MARK_WORDS[each.mark]}`,
+						),
+					].join("\n")}
+					onClick={props.onGraphs}
+				>
+					{TOOL_ICONS.graph}
+					{props.agentAt && !onExperiments && pulse}
+					{strongest && <i className={`rail-flag gmark ${strongest}`} />}
+				</button>
+				<RecordBar
+					recording={props.state?.recording}
+					disconnected={props.disconnected}
+				/>
+				<div className="rail-servers">
+					{servers.length === 0 && props.state?.langgraphConfig !== null && (
+						<div className="empty2" data-testid="sidebar-no-graph">
+							no graph attached yet
+						</div>
+					)}
+					{servers.map((server) => (
+						<Server key={server.url} server={server} rail={props} />
+					))}
+				</div>
+			</section>
 			<div
 				className="rail-foot"
 				data-testid="sources-line"

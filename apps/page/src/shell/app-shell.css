@@ -99,7 +99,6 @@ body:has(.app) {
 }
 .rail .recbar {
 	padding: 0;
-	margin-bottom: 8px;
 }
 .rail .rectog {
 	width: 100%;
@@ -202,6 +201,24 @@ span.rail-flag.waiting {
 }
 .rail-graphs {
 	display: none;
+}
+/* the graphs' own group: its heading, the switch that records their runs, the servers and their graphs */
+.rail-group {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+	margin-top: 14px;
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+}
+.rail-head {
+	margin: 0 0 4px;
+	padding: 0 8px;
+	font: 600 var(--t1) var(--sans);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--faint);
 }
 .rail-servers {
 	flex: 1;
@@ -800,6 +817,7 @@ button.cl:hover {
 	}
 	.rail-project b,
 	.rail-project .dot,
+	.rail-head,
 	.rail-words,
 	.rail .c,
 	.rail .rect,
