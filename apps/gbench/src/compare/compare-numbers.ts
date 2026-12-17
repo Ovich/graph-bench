@@ -15,12 +15,15 @@ import {
 	type ComparisonNumbers,
 	type ComparisonVerdict,
 	type Count,
-	type GuardrailWord,
+	type CriterionEvidence,
+	type CriterionPick,
 	type GradeStep,
+	type GuardrailWord,
 	type Interval,
 	leanOf,
 	type Side,
 	type Threshold,
+	type Trust,
 } from "@graph-bench/contracts";
 
 /** One pair as it was judged. */
@@ -30,6 +33,8 @@ export interface JudgedPair {
 	first: Side;
 	/** Absent when no judge gave a usable pick: the pair is left out of every number. */
 	better?: Side | "tie";
+	/** By criterion, the pairwise judge's pick (criterion-verdicts#D2); absent in files of before, read from the grades. */
+	picks?: Record<string, CriterionPick>;
 	/** By criterion, the picking judge's; absent for a pair no judge read. */
 	grades?: Record<Side, Record<string, number>>;
 	/** By criterion graded by a judge of its own, each reply alone; a side it did not grade has none. */
@@ -191,7 +196,10 @@ function criterionBar(
 			const grade = pair.grades?.[side][name];
 			return grade === undefined ? [] : [grade];
 		});
-		return { count: grades.filter((grade) => grade >= min).length, of: grades.length };
+		return {
+			count: grades.filter((grade) => grade >= min).length,
+			of: grades.length,
+		};
 	};
 	return { bar: barOf(threshold, countOn("a"), countOn("b")) };
 }
@@ -284,14 +292,15 @@ function guardrailsOf(
 				: { name, by: "judge", state: "no worse" },
 		];
 	});
-	const scripted = checks.flatMap(({ name, guardrail, worse, a, b }): GuardrailWord[] =>
-		!guardrail
-			? []
-			: !a.of || !b.of
-				? [{ name, by: "script", state: "not checked" }]
-				: worse
-					? [{ name, by: "script", state: "worse", worse }]
-					: [{ name, by: "script", state: "no worse" }],
+	const scripted = checks.flatMap(
+		({ name, guardrail, worse, a, b }): GuardrailWord[] =>
+			!guardrail
+				? []
+				: !a.of || !b.of
+					? [{ name, by: "script", state: "not checked" }]
+					: worse
+						? [{ name, by: "script", state: "worse", worse }]
+						: [{ name, by: "script", state: "no worse" }],
 	);
 	return [...judged, ...scripted];
 }
@@ -319,6 +328,8 @@ export function numbersOf(
 		isShort: boolean;
 		/** Too many samples of one side were left out. */
 		isCut?: boolean;
+		/** By criterion, from calibration; absent, `not calibrated`. */
+		trust?: Readonly<Record<string, Trust>>;
 	},
 ): ComparisonNumbers | undefined {
 	const pairs = all.filter((pair) => pair.better !== undefined);
@@ -378,7 +389,9 @@ export function numbersOf(
 		byCriterion,
 		options.criteria.map((name) => ({
 			name,
-			...(options.guardrails?.includes(name) ? { guardrail: true as const } : {}),
+			...(options.guardrails?.includes(name)
+				? { guardrail: true as const }
+				: {}),
 		})),
 		checks,
 	);
@@ -387,7 +400,8 @@ export function numbersOf(
 	const guardrailBreached = guardrails.some(
 		(guardrail) => guardrail.state === "worse" && guardrail.worse === winner,
 	);
-	const openFor = guardrailBreached && winner ? "worse on a guardrail" : openBefore;
+	const openFor =
+		guardrailBreached && winner ? "worse on a guardrail" : openBefore;
 	const isOpen = !isVerdict || openFor !== undefined;
 	const verdict = isOpen ? "not certain" : found;
 
@@ -425,7 +439,22 @@ export function numbersOf(
 	const twice = pairs.filter((pair) => pair.twice).length;
 	const ended = (better: JudgedPair["better"]) =>
 		pairs.filter((pair) => pair.better === better).length;
+	const evidence = criterionEvidence(
+		all,
+		{
+			criteria: options.criteria.map((name) => ({
+				name,
+				...(options.guardrails?.includes(name)
+					? { guardrail: true as const }
+					: {}),
+				...(options.own?.includes(name) ? { own: true as const } : {}),
+			})),
+			checks: options.scripts ?? [],
+		},
+		options.trust,
+	);
 	return {
+		evidence,
 		verdict,
 		found: isLook ? leanOf(share.value) : verdict,
 		...(isVerdict && openFor && found !== "not certain" ? { openFor } : {}),
@@ -445,7 +474,9 @@ export function numbersOf(
 			graded.length || byCriterion.some((pair) => pair.grades)
 				? options.criteria.map((name) => ({
 						name,
-						...(options.guardrails?.includes(name) ? { guardrail: true as const } : {}),
+						...(options.guardrails?.includes(name)
+							? { guardrail: true as const }
+							: {}),
 						...(options.own?.includes(name) ? { own: true as const } : {}),
 						...(options.tops?.[name] ? { top: options.tops[name] } : {}),
 						...criterionBar(byCriterion, name, options.thresholds?.[name]),
@@ -474,4 +505,188 @@ export function numbersOf(
 		...(second ? { second } : {}),
 		...(consistency ? { consistency } : {}),
 	};
+}
+
+/** A criterion as the evidence reads it: a guardrail, a single grader's (`own`), or a script. */
+interface EvidenceCriterion {
+	name: string;
+	guardrail?: true;
+	own?: true;
+}
+
+/** `a`'s pick on a criterion of one pair: the pairwise judge's, else by comparing the grades it has (old files, single graders). */
+function pickOn(
+	pair: JudgedPair,
+	{ name, own }: EvidenceCriterion,
+): CriterionPick | undefined {
+	if (pair.isEqual) return "tie";
+	const picked = own ? undefined : pair.picks?.[name];
+	if (picked) return picked;
+	const grades = own ? pair.ownGrades : (pair.grades ?? pair.ownGrades);
+	const a = grades?.a[name];
+	const b = grades?.b[name];
+	if (a === undefined || b === undefined) return undefined;
+	return a > b ? "a" : a < b ? "b" : "tie";
+}
+
+/** `a`'s pass against `b`'s on a script, as a pick; none where either could not run. */
+function pickOnCheck(
+	pair: JudgedPair,
+	name: string,
+): CriterionPick | undefined {
+	const a = pair.checks?.a[name];
+	const b = pair.checks?.b[name];
+	if (!a || !b) return undefined;
+	return a.pass === b.pass ? "tie" : a.pass ? "a" : "b";
+}
+
+const PICK_WORTH: Record<CriterionPick, number> = { a: 1, tie: 0.5, b: 0 };
+
+/** One criterion's evidence from each pair's pick: cases count once, as the mean of their pairs (rule 2). */
+function evidenceOf(
+	pairs: readonly JudgedPair[],
+	criterion: string,
+	grader: CriterionEvidence["grader"],
+	pickIn: (pair: JudgedPair) => CriterionPick | undefined,
+	guardrail: boolean,
+	trust: Trust,
+): CriterionEvidence {
+	const byCase = byCaseOf(pairs, (pair) => {
+		const pick = pickIn(pair);
+		return pick && PICK_WORTH[pick];
+	});
+	const share = byCase.length
+		? shareOf(byCase)
+		: { value: 0.5, low: 0, high: 1 };
+	// a guardrail breaks when `a` lost clearly more cases than it won on it (rule 7)
+	const worse = worseOf(byCase.map((each) => each - 0.5));
+	return {
+		criterion,
+		grader,
+		wins: byCase.filter((each) => each > 0.5).length,
+		ties: byCase.filter((each) => each === 0.5).length,
+		losses: byCase.filter((each) => each < 0.5).length,
+		cases: byCase.length,
+		winRate: share.value,
+		ci95: [share.low, share.high],
+		...(guardrail
+			? {
+					guardrail: !byCase.length
+						? ("not checked" as const)
+						: worse === "a"
+							? ("breached" as const)
+							: ("held" as const),
+				}
+			: {}),
+		trust,
+	};
+}
+
+/**
+ * Each criterion's evidence, `a` against `b` (criterion-verdicts#D1, D3): the rubric's judged criteria, then its scripts.
+ * `trust` comes from calibration, by criterion; a criterion it does not name is `not calibrated`.
+ */
+export function criterionEvidence(
+	pairs: readonly JudgedPair[],
+	rubric: {
+		criteria: readonly EvidenceCriterion[];
+		checks?: readonly { name: string; guardrail?: true }[];
+	},
+	trust: Readonly<Record<string, Trust>> = {},
+): CriterionEvidence[] {
+	const trustOf = (name: string): Trust => trust[name] ?? "not calibrated";
+	return [
+		...rubric.criteria.map((criterion) =>
+			evidenceOf(
+				pairs,
+				criterion.name,
+				criterion.own ? "single" : "pairwise",
+				(pair) => pickOn(pair, criterion),
+				Boolean(criterion.guardrail),
+				trustOf(criterion.name),
+			),
+		),
+		...(rubric.checks ?? []).map(({ name, guardrail }) =>
+			evidenceOf(
+				pairs,
+				name,
+				"script",
+				(pair) => pickOnCheck(pair, name),
+				Boolean(guardrail),
+				trustOf(name),
+			),
+		),
+	];
+}
+
+const percent = (share: number): string => `${Math.round(share * 100)}`;
+
+/** A criterion's standing: better or worse when even lies outside its interval, same otherwise; none without a case. */
+const standingOf = ({
+	cases,
+	ci95: [low, high],
+}: CriterionEvidence): "better" | "worse" | "same" | undefined =>
+	!cases ? undefined : low > 0.5 ? "better" : high < 0.5 ? "worse" : "same";
+
+const ratedOn = (each: CriterionEvidence): string =>
+	`${each.criterion} ${percent(each.winRate)} % (${percent(each.ci95[0])}–${percent(each.ci95[1])})${each.trust === "not trusted" ? " (not trusted)" : ""}`;
+
+/**
+ * The evidence in one line, the targets first, never a winner (criterion-verdicts#D3):
+ * `better on clear 68 % (55–79), fits the posting 61 % (48–73) · same on plain · guardrails held`.
+ */
+export function evidenceLine(
+	evidence: readonly CriterionEvidence[],
+	targets: readonly string[] = [],
+): string {
+	const ordered = [
+		...targets.flatMap((name) =>
+			evidence.filter((each) => each.criterion === name),
+		),
+		...evidence.filter((each) => !targets.includes(each.criterion)),
+	];
+	const named = (standing: "better" | "worse" | "same", rated: boolean) => {
+		const held = ordered.filter((each) => standingOf(each) === standing);
+		return held.length
+			? [
+					`${standing} on ${held.map((each) => (rated ? ratedOn(each) : each.criterion)).join(", ")}`,
+				]
+			: [];
+	};
+	const unread = ordered
+		.filter((each) => !each.cases)
+		.map((each) => each.criterion);
+	const guarded = ordered.filter((each) => each.guardrail);
+	const breached = guarded
+		.filter((each) => each.guardrail === "breached")
+		.map((each) => each.criterion);
+	const unchecked = guarded
+		.filter((each) => each.guardrail === "not checked")
+		.map((each) => each.criterion);
+	const guardrails = !guarded.length
+		? []
+		: breached.length
+			? [`guardrail breached on ${breached.join(", ")}`]
+			: unchecked.length
+				? [`guardrails not checked on ${unchecked.join(", ")}`]
+				: ["guardrails held"];
+	// the targets lead: one a target is on comes first, whatever it says
+	const leading = targets.length
+		? (["better", "worse", "same"] as const).filter((standing) =>
+				ordered.some(
+					(each) =>
+						targets.includes(each.criterion) && standingOf(each) === standing,
+				),
+			)
+		: [];
+	const rest = (["better", "worse", "same"] as const).filter(
+		(standing) => !leading.includes(standing),
+	);
+	return [
+		...[...leading, ...rest].flatMap((standing) =>
+			named(standing, standing !== "same"),
+		),
+		...(unread.length ? [`not read on ${unread.join(", ")}`] : []),
+		...guardrails,
+	].join(" · ");
 }

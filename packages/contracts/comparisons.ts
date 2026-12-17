@@ -116,6 +116,34 @@ export interface GuardrailWord {
 	worse?: Side;
 }
 
+/** A grader's pick on one criterion of a pair (criterion-verdicts#D2). */
+export type CriterionPick = Side | "tie";
+
+/** Whether a criterion's grader agreed with the person's own labels (criterion-verdicts#D4); calibration supplies it. */
+export type Trust = "trusted" | "not trusted" | "not calibrated";
+
+/** A guardrail's state on one criterion: the version must not be clearly worse on it. */
+export type GuardrailState = "held" | "breached" | "not checked";
+
+/**
+ * One criterion's evidence, `a` against `b`, counted on cases (criterion-verdicts#D1, D3): no overall winner exists.
+ * `winRate` is `a`'s share of its cases, a tie as half; `ci95` its 95 % interval.
+ */
+export interface CriterionEvidence {
+	criterion: string;
+	/** Who answered on it: the pairwise judge, a single grader's anchored grades, or a script. */
+	grader: "pairwise" | "single" | "script";
+	/** Cases `a` won, tied and lost. */
+	wins: number;
+	ties: number;
+	losses: number;
+	cases: number;
+	winRate: number;
+	ci95: [low: number, high: number];
+	guardrail?: GuardrailState;
+	trust: Trust;
+}
+
 /**
  * A difference in words, the same in the CLI and on the page, one precision for all: a sign and one decimal; what rounds to
  * 0.0 is `0.0`, no sign.
@@ -240,6 +268,8 @@ export const versionWords = (key: VersionKey): string =>
 
 /** What the picks of a finished comparison come to. */
 export interface ComparisonNumbers {
+	/** Per criterion, in the rubric's order, scripts last (criterion-verdicts#D1). */
+	evidence: CriterionEvidence[];
 	/** From the picks alone; a look's is always `not certain`, its `found` says which way it leans. */
 	verdict: ComparisonVerdict;
 	/** In a word: the verdict, or where a look leans, from a share clearly off even. */
@@ -297,7 +327,10 @@ export interface Rubric {
 	n: number;
 	criteria: Criterion[];
 	/** What is checked pass or fail: by the bench's scripts, or by the agent. */
-	checks?: Pick<RubricWhole["checks"][number], "name" | "passesWhen" | "script" | "guardrail" | "threshold">[];
+	checks?: Pick<
+		RubricWhole["checks"][number],
+		"name" | "passesWhen" | "script" | "guardrail" | "threshold"
+	>[];
 	/** The project's own instructions to the judge, `coach@3f2a`. */
 	judge?: string;
 	/** In words, as the CLI prints them: `coach@3f2a, 1,240 characters, changed, 14 lines`. The text whole is in the mandate. */
@@ -483,6 +516,10 @@ export interface KeepConfirmation {
 	open?: number;
 	/** While it waits, the newest comparison that would tell, had the rubric it was judged by not changed to `now`. */
 	older?: { n: number; found: Finding; rubric: number; now: number };
+	/** The fresh comparison's evidence, per criterion, as `confirm` recorded it. */
+	evidence?: CriterionEvidence[];
+	/** The criteria the version targets: what `confirmed` held up on. */
+	targets?: string[];
 }
 
 const ORDINALS = ["", "", "second", "third", "fourth", "fifth"];
@@ -574,6 +611,8 @@ export interface ExperimentVersion {
 	/** What it was made from, and what that changed; on the newest case. */
 	from?: VersionKey;
 	changes: LabFileChange[];
+	/** The criteria it was made to improve, from `--targets`: they lead its evidence line, never guessed. */
+	targets?: string[];
 	/** When its first request was sent. */
 	at: string;
 	cases: number;
@@ -795,6 +834,8 @@ export interface ComparedPair {
 	first: Side;
 	/** The judge's one sentence; a tie no judge read says so itself. */
 	why?: string;
+	/** By criterion, the pairwise judge's pick for a side and its reason; absent while its judges are out. */
+	criteria?: Record<string, { pick: CriterionPick; why?: string }>;
 	/** The human's pick, once they finished. */
 	calibration?: { result: Exclude<PairResult, "no pick">; why?: string };
 	/** @deprecated `calibration`, for 0.1.x readers. */
