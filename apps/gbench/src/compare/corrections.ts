@@ -18,11 +18,7 @@ import { Experiment, type ExperimentContext } from "../experiment";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
-import {
-	type ComparisonRecord,
-	type PairRecord,
-	sidePicked,
-} from "../records";
+import { type ComparisonRecord, type PairRecord, sidePicked } from "../records";
 
 type Theirs = { side: Side | "tie"; why?: string };
 
@@ -38,13 +34,17 @@ function picksFor(
 			picks: new Map(
 				calibration.pairs.flatMap((pair) => {
 					const side = sidePicked(pair);
-					return side ? [[pair.n, { side, ...(pair.why ? { why: pair.why } : {}) }]] : [];
+					return side
+						? [[pair.n, { side, ...(pair.why ? { why: pair.why } : {}) }]]
+						: [];
 				}),
 			),
 		};
 	const before = again ? context.records.comparisons.get(again) : undefined;
 	// --again keeps the pairs and their numbers: a pick on one is a pick on the other
-	return before && before.id < record.id ? picksFor(context, before) : undefined;
+	return before && before.id < record.id
+		? picksFor(context, before)
+		: undefined;
 }
 
 /** Their picks against a judge's, pair by pair. */
@@ -54,9 +54,13 @@ function agreementOf(
 ): Omit<Corrected, "n" | "before"> {
 	const both = pairs.flatMap((pair) => {
 		const theirs = picks.get(pair.n);
-		return theirs && pair.better ? [{ theirs: theirs.side, judge: pair.better }] : [];
+		return theirs && pair.better
+			? [{ theirs: theirs.side, judge: pair.better }]
+			: [];
 	});
-	const decided = both.filter(({ theirs, judge }) => theirs !== "tie" && judge !== "tie");
+	const decided = both.filter(
+		({ theirs, judge }) => theirs !== "tie" && judge !== "tie",
+	);
 	const agreement = {
 		count: decided.filter(({ theirs, judge }) => theirs === judge).length,
 		of: decided.length,
@@ -81,7 +85,9 @@ export function correctedOf(
 	if (!held || held.picks.size === 0) return undefined;
 	const { comparisons } = context.records;
 	const now = agreementOf(held.picks, comparisons.pairsOf(record.id));
-	const again = record.setup.again ? comparisons.get(record.setup.again) : undefined;
+	const again = record.setup.again
+		? comparisons.get(record.setup.again)
+		: undefined;
 	return {
 		n: held.n,
 		...now,
@@ -90,7 +96,8 @@ export function correctedOf(
 					before: {
 						n: again.id,
 						rubric: again.setup.rubric ?? 1,
-						agreement: agreementOf(held.picks, comparisons.pairsOf(again.id)).agreement,
+						agreement: agreementOf(held.picks, comparisons.pairsOf(again.id))
+							.agreement,
 					},
 				}
 			: {}),
@@ -99,7 +106,13 @@ export function correctedOf(
 
 const RESULTS = { a: "won", b: "lost", tie: "tied" } as const;
 const sideOf = (result: ComparedPair["result"]): Side | "tie" | undefined =>
-	result === "won" ? "a" : result === "lost" ? "b" : result === "tied" ? "tie" : undefined;
+	result === "won"
+		? "a"
+		: result === "lost"
+			? "b"
+			: result === "tied"
+				? "tie"
+				: undefined;
 
 /** The pairs picked otherwise, whole, and where the judge fails on them; undefined before the human finished. */
 export function disagreementsOf(
@@ -119,8 +132,14 @@ export function disagreementsOf(
 			{
 				n: pair.n,
 				case: pair.case,
-				human: { result: RESULTS[theirs.side], ...(theirs.why ? { why: theirs.why } : {}) },
-				judge: { result: RESULTS[judge], ...(pair.why ? { why: pair.why } : {}) },
+				human: {
+					result: RESULTS[theirs.side],
+					...(theirs.why ? { why: theirs.why } : {}),
+				},
+				judge: {
+					result: RESULTS[judge],
+					...(pair.why ? { why: pair.why } : {}),
+				},
 				first: pair.first,
 				a: pair.a,
 				b: pair.b,
@@ -129,14 +148,22 @@ export function disagreementsOf(
 		];
 	});
 	const picked = pairs.filter(({ judge }) => judge.result !== "tied");
-	const judgeSide = ({ judge }: Disagreement): Side => (judge.result === "won" ? "a" : "b");
-	const count = (is: (each: Disagreement) => boolean, among = picked): Count => ({
+	const judgeSide = ({ judge }: Disagreement): Side =>
+		judge.result === "won" ? "a" : "b";
+	const count = (
+		is: (each: Disagreement) => boolean,
+		among = picked,
+	): Count => ({
 		count: among.filter(is).length,
 		of: among.length,
 	});
 	// a criterion fails where the judge graded the side they picked lower
-	const graded = pairs.filter(({ human, a, b }) => human.result !== "tied" && a.grades && b.grades);
-	const names = [...new Set(graded.flatMap(({ a }) => Object.keys(a.grades ?? {})))];
+	const graded = pairs.filter(
+		({ human, a, b }) => human.result !== "tied" && a.grades && b.grades,
+	);
+	const names = [
+		...new Set(graded.flatMap(({ a }) => Object.keys(a.grades ?? {}))),
+	];
 	return {
 		n: record.id,
 		rubric: record.setup.rubric ?? 1,
@@ -148,7 +175,10 @@ export function disagreementsOf(
 		}),
 		first: count((each) => judgeSide(each) === each.first),
 		criteria: names.flatMap((name) => {
-			const of = graded.filter(({ a, b }) => a.grades?.[name] !== undefined && b.grades?.[name] !== undefined);
+			const of = graded.filter(
+				({ a, b }) =>
+					a.grades?.[name] !== undefined && b.grades?.[name] !== undefined,
+			);
 			const against = of.filter(({ human, a, b }) => {
 				const [theirs, other] = human.result === "won" ? [a, b] : [b, a];
 				return (theirs.grades?.[name] ?? 0) < (other.grades?.[name] ?? 0);
@@ -159,7 +189,9 @@ export function disagreementsOf(
 }
 
 /** The judges, as the verdict says them once the human corrected them: a few words, only when they are not trusted. */
-export const untrustedWords = ({ corrected }: Pick<Comparison, "corrected">): string =>
+export const untrustedWords = ({
+	corrected,
+}: Pick<Comparison, "corrected">): string =>
 	corrected?.untrusted ? "judges not trusted on this rubric yet" : "";
 
 /** Beside the judges' share, never in it: the correction, how far the judges agree, before and after `--again`. */
@@ -186,7 +218,9 @@ export function correctionLines(
 					? ` under rubric ${comparison.rubric}, ${agree(corrected.before.agreement)} under rubric ${corrected.before.rubric} (compare:${corrected.before.n})`
 					: "",
 				corrected.ties ? `, ${plural(corrected.ties, "tie")}` : "",
-				corrected.n === comparison.n ? "" : `, by the picks of compare:${corrected.n}`,
+				corrected.n === comparison.n
+					? ""
+					: `, by the picks of compare:${corrected.n}`,
 				corrected.untrusted
 					? `: under 2/3, revise the rubric before a keep rests on it`
 					: corrected.differ
@@ -205,7 +239,8 @@ export function correctionNext(
 ): string[] {
 	const experiment = context.records.experiments.get(record.experiment);
 	if (!corrected?.differ || !experiment) return [];
-	if ((record.setup.rubric ?? 1) < Experiment.rubrics(experiment).length) return [];
+	if ((record.setup.rubric ?? 1) < Experiment.rubrics(experiment).length)
+		return [];
 	return [
 		gbenchLine("show", `compare:${record.id}`, "--disagreements"),
 		gbenchLine("experiment", "--rubric", "<file>", "--why", "<why>"),
@@ -220,13 +255,16 @@ function nextAfter(
 ): string[] {
 	const experiment = context.records.experiments.get(record.experiment);
 	const isChanged =
-		experiment && (record.setup.rubric ?? 1) < Experiment.rubrics(experiment).length;
+		experiment &&
+		(record.setup.rubric ?? 1) < Experiment.rubrics(experiment).length;
 	if (isChanged && experiment) {
 		const versions = Experiment.versions(context, experiment);
 		return [
 			gbenchLine(
 				"compare",
-				...[record.a, record.b].flatMap((key) => versions.get(key)?.address ?? []),
+				...[record.a, record.b].flatMap(
+					(key) => versions.get(key)?.address ?? [],
+				),
 				"--again",
 			),
 		];
@@ -261,10 +299,13 @@ export function disagreementsAnswer(
 		found.first.of && `took the one shown first ${share(found.first)}`,
 		...found.criteria
 			.filter(({ count }) => count)
-			.map((each) => `${each.name} graded against the human's pick ${share(each)}`),
+			.map(
+				(each) => `${each.name} graded against the human's pick ${share(each)}`,
+			),
 	].filter(Boolean);
 	const pairLines = (pair: Disagreement) => {
-		const grades = (side: Side) => (pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : "");
+		const grades = (side: Side) =>
+			pair[side].grades ? `  ${JSON.stringify(pair[side].grades)}` : "";
 		const reply = (side: Side) => [
 			`${labels[side]}${pair.first === side ? "  shown first" : ""}  ${pair[side].words} words${grades(side)}`,
 			indented(pair[side].text),
@@ -274,7 +315,10 @@ export function disagreementsAnswer(
 			`compare:${record.id}/${pair.n}  ${pair.case}: human ${word[pair.human.result]} · judge ${word[pair.judge.result]}`,
 			...(pair.human.why ? [`human: ${pair.human.why}`] : []),
 			...(pair.judge.why ? [`judge: ${pair.judge.why}`] : []),
-			...(pair.facts?.messages ?? []).flatMap(({ role, text }) => [`${role}:`, indented(text)]),
+			...(pair.facts?.messages ?? []).flatMap(({ role, text }) => [
+				`${role}:`,
+				indented(text),
+			]),
 			...(pair.facts?.source ? ["facts:", indented(pair.facts.source)] : []),
 			...reply("a"),
 			...reply("b"),

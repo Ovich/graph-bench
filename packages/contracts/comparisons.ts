@@ -740,6 +740,16 @@ export interface ComparedReply {
 	grade?: number;
 	/** What a criterion's own judge flagged in it: the words, and why. */
 	flags?: ReplyFlag[];
+	/** The rubric's scripts on it, in the rubric's order: passed, failed, or `null` where it could not run. */
+	checks?: ReplyCheck[];
+}
+
+/** One script's answer on one reply. */
+export interface ReplyCheck {
+	name: string;
+	pass: boolean | null;
+	why?: string;
+	gate?: true;
 }
 
 /** A passage an own judge flagged in a reply. */

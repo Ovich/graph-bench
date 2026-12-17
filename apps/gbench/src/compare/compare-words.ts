@@ -27,11 +27,7 @@ import { answerOf } from "../lib/verb-answers";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
 import { comparisonsIn } from "./compare-overview";
 import { comparisonOf, namesOf } from "./compare-reads";
-import {
-	correctionLines,
-	correctionNext,
-	untrustedWords,
-} from "./corrections";
+import { correctionLines, correctionNext, untrustedWords } from "./corrections";
 import { paneOf } from "./pane-lines";
 
 const outOf = ({ count, of }: Count): string => `${sharePercent(count / of)} %`;

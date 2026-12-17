@@ -67,7 +67,13 @@ export function versionDiff(
 	);
 	const lines =
 		mine && theirs ? Lab.requestDiff(context, theirs, mine) : undefined;
-	if (shared === undefined || !lines) return { lines: [] };
+	if (shared === undefined) return { lines: [] };
+	// a case both have whose requests could not be read is not a case they do not share
+	if (!lines)
+		return {
+			case: shared,
+			lines: [`its request on ${shared} could not be read on one side`],
+		};
 	return { case: shared, lines: lines.length ? lines : ["no change"] };
 }
 

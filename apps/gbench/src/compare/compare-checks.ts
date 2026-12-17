@@ -1,8 +1,8 @@
 // The rubric's scripts on a comparison's pairs: run once as the pairs are drawn, each answer kept with its pair, each
 // script's hash and the reply it read kept with the comparison, so a verdict names the exact checks it held to.
 import type { CaseFacts, MandateCheck, Side } from "@graph-bench/contracts";
-import type { CheckMark, PairRecord, RanScript } from "../records";
 import { runScript, scriptHash } from "../lib/check-scripts";
+import type { CheckMark, PairRecord, RanScript } from "../records";
 
 /** The rubric's checks the bench runs itself. */
 export const scriptsOf = (

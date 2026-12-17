@@ -178,6 +178,31 @@ export function changeKindOf(before: string, after: string): LabChangeKind {
 	return "text";
 }
 
+/** A file's line endings: all `\r\n`, all `\n`, or a mix (or none to tell). */
+function endingsOf(text: string): "crlf" | "lf" | "mixed" {
+	const crlf = (text.match(/\r\n/g) ?? []).length;
+	const all = (text.match(/\n/g) ?? []).length;
+	return crlf === 0 ? "lf" : crlf === all ? "crlf" : "mixed";
+}
+
+/**
+ * The agent's edited files in the line endings their parent had: an editor that writes `\r\n` into an `\n` file would
+ * otherwise send every line changed. A file whose only change is its endings was changed on purpose, and stays.
+ */
+export function keptEndings(parent: LabFiles, current: LabFiles): LabFiles {
+	return Object.fromEntries(
+		Object.entries(current).map(([file, text]) => {
+			const before = parent[file];
+			if (before === undefined || changeKindOf(before, text) !== "text")
+				return [file, text];
+			const style = endingsOf(before);
+			if (style === "mixed" || endingsOf(text) === style) return [file, text];
+			const lf = text.replace(/\r\n/g, "\n");
+			return [file, style === "lf" ? lf : lf.replace(/\n/g, "\r\n")];
+		}),
+	);
+}
+
 /** The files that changed against the variant they started from. */
 export function fileChangesOf(
 	parent: LabFiles,

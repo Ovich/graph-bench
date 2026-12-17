@@ -47,6 +47,7 @@ import {
 	bodyChangesOf,
 	fileChangesOf,
 	fileOfSpan,
+	keptEndings,
 	type LabFiles,
 	missingFiles,
 	missingParams,
@@ -437,6 +438,7 @@ function plannedVariants(
 	const base = index.base;
 	const parent = readBody(lab.folder, base);
 	if (!parent) return "the lab's recorded body is missing from .lab/";
+	files = keptEndings(parent.files, files);
 	const drops = dropsOf(parent, files, without);
 	if (typeof drops === "string") return drops;
 	const changed =

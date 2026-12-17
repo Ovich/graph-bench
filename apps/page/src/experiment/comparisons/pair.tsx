@@ -1,12 +1,16 @@
-// One judged pair as it is read, in the pane and over the whole window alike: why one was preferred, and the two replies
-// beside each other, the one that won marked.
+// One judged pair as it is read: a quiet row (its outcome as a dot, its two grades, the criteria that differ), and opened,
+// the judge's reason in the versions' names, the two answers side by side (the picked one's edge lit, the words that differ
+// tinted, an own judge's flags underlined where they are), the grades that differ, and the case's sources one press away.
 import type {
 	CaseFacts,
 	ComparedPair,
+	ComparedReply,
 	Comparison,
 	ExperimentComparisons,
 	PairResult,
+	ReplyFlag,
 } from "@graph-bench/contracts";
+import { criteriaDiffering } from "@graph-bench/contracts";
 import { type ReactNode, useState } from "react";
 import { labOfVariant } from "../idea-pane";
 import { CallLine } from "./calls";
@@ -40,142 +44,389 @@ export function Block(props: {
 	);
 }
 
-/** Each criterion's two grades on one pair, the higher one marked, under the two versions' names. */
-export function PairGrades(props: {
-	pair: ComparedPair;
-	names: { a: string; b: string };
-}) {
-	const { a, b } = props.pair;
-	if (!a.grades || !b.grades) return null;
-	const mark = (own: number, other: number | undefined) =>
-		other !== undefined && own > other ? "up" : undefined;
+/** An outcome as a dot; its word is there for readers and copy, not for the eye. */
+export function Outcome({ result }: { result: PairResult }) {
 	return (
-		<table className="cp-grades" data-testid="pair-grades">
-			<thead>
-				<tr>
-					<th>by criterion</th>
-					<td>{props.names.a}</td>
-					<td>{props.names.b}</td>
-				</tr>
-			</thead>
-			<tbody>
-				{Object.entries(a.grades).map(([name, grade]) => (
-					<tr key={name}>
-						<th>{name}</th>
-						<td className={mark(grade, b.grades?.[name])}>{grade}</td>
-						<td
-							className={
-								b.grades?.[name] === undefined
-									? undefined
-									: mark(b.grades[name], grade)
-							}
-						>
-							{b.grades?.[name]}
-						</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
+		<span className="cp-outcome">
+			<i
+				className={`cp-dot is-${result.replace(" ", "-")}`}
+				aria-hidden="true"
+			/>
+			<span className="cp-sr">{result}</span>
+		</span>
 	);
 }
 
-/** What a criterion's own judge flagged in each reply: the words, and why; nothing where it flagged none. */
-export function PairFlags(props: {
-	pair: ComparedPair;
-	names: { a: string; b: string };
-}) {
-	const sides = (["a", "b"] as const).filter(
-		(side) => props.pair[side].flags?.length,
-	);
-	if (!sides.length) return null;
+/** `a`'s and `b`'s names, as the versions are numbered. */
+export const namesOf = (
+	held: ExperimentComparisons,
+	comparison: Comparison,
+) => ({
+	a: numberOf(held, comparison.a),
+	b: numberOf(held, comparison.b),
+});
+
+/** The criteria whose two grades differ, as chips: `clear 3·4`; a pair with none says so. */
+export function DiffChips(props: { pair: ComparedPair }) {
+	const differing = criteriaDiffering(props.pair);
+	if (!differing) return null;
 	return (
-		<div className="cp-flags" data-testid="pair-flags">
-			{sides.map((side) => (
-				<div key={side}>
-					<h5>flagged in {props.names[side]}</h5>
-					<ul>
-						{props.pair[side].flags?.map((flag) => (
-							<li key={`${flag.criterion} ${flag.text}`}>
-								<span className="cp-flag-of">{flag.criterion}</span>
-								<q>{flag.text}</q>{" "}
-								<span className="cp-flag-why">{flag.why}</span>
-							</li>
-						))}
-					</ul>
-				</div>
-			))}
-		</div>
+		<span className="cp-chips" data-testid="pair-criteria">
+			{differing.differ.length ? (
+				differing.differ.map((each) => (
+					<span key={each.name} className="cp-chip">
+						{each.name} <b>{each.a}</b>·<b>{each.b}</b>
+					</span>
+				))
+			) : (
+				<span className="cp-chip">same grades</span>
+			)}
+		</span>
 	);
 }
 
-/** The judge's sentence; pressed, what was asked and what the judge was shown. */
-export function PairJudgment(props: {
+/** The judge's sentence in the versions' names: it reads them blind as 1 and 2, the first the one it was shown first. */
+function whyIn(
+	pair: ComparedPair,
+	names: { a: string; b: string },
+): ReactNode[] {
+	const shown = [pair.first, pair.first === "a" ? "b" : "a"] as const;
+	return (pair.why ?? "").split(/((?:^|; )[12]:)/).map((part, at) => {
+		const said = /^(; )?([12]):$/.exec(part);
+		if (!said) return part;
+		const side = shown[Number(said[2]) - 1] ?? "a";
+		return (
+			// biome-ignore lint/suspicious/noArrayIndexKey: the sentence's parts keep their order.
+			<span key={at}>
+				{said[1]}
+				<b>{names[side]}:</b>
+			</span>
+		);
+	});
+}
+
+/** The judge, attributed; pressed, what was asked and which it was shown first. */
+function JudgeLine(props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
 	pair: ComparedPair;
 	facts: CaseFacts | undefined;
 }) {
-	const { pair } = props;
+	const { pair, held, comparison } = props;
+	const names = namesOf(held, comparison);
 	const pickOf = (result: PairResult | undefined) =>
 		result === "tied"
 			? "no difference"
 			: result === "no pick"
 				? result
-				: nameOf(props.held, props.comparison[result === "won" ? "a" : "b"]);
-	// the judge reads the two blind as 1 and 2, the first the one it was shown first: said as their versions
-	const shown = [pair.first, pair.first === "a" ? "b" : "a"] as const;
-	const whyOf = (why: string) =>
-		why.replace(
-			/(^|; )([12]):/g,
-			(_, before: string, at: string) =>
-				`${before}${numberOf(props.held, props.comparison[shown[Number(at) - 1] ?? "a"])}:`,
-		);
-	const undecided = pair.result === "tied" || pair.result === "no pick";
+				: nameOf(held, comparison[result === "won" ? "a" : "b"]);
 	return (
-		<>
-			<Block
-				className="one"
-				lines={
-					<>
-						<span className="cp-line">
-							{pair.calibration ? (
-								<span>the judge: {pickOf(pair.result)}</span>
-							) : (
-								undecided && <b>{pickOf(pair.result)}</b>
+		<Block
+			className="one"
+			lines={
+				<>
+					<span className="cp-line cp-judge">
+						<span className="cp-who">judge</span>
+						<span>
+							{(pair.result === "tied" || pair.result === "no pick") && (
+								<b>{pickOf(pair.result)}. </b>
 							)}
-							{pair.why && <q>{whyOf(pair.why)}</q>}
+							{whyIn(pair, names)}
 						</span>
-						{pair.calibration && (
-							<span className="cp-line" data-testid="calibration-pick">
-								<span>your pick: {pickOf(pair.calibration.result)}</span>
-								{pair.calibration.why && <q>{pair.calibration.why}</q>}
+					</span>
+					{pair.calibration && (
+						<span className="cp-line cp-judge" data-testid="calibration-pick">
+							<span className="cp-who">you</span>
+							<span>
+								{pickOf(pair.calibration.result)}
+								{pair.calibration.why && `: ${pair.calibration.why}`}
 							</span>
-						)}
-					</>
-				}
+						</span>
+					)}
+				</>
+			}
+		>
+			<CaseAsked facts={props.facts} />
+			<p>the judge was shown {nameOf(held, comparison[pair.first])} first</p>
+		</Block>
+	);
+}
+
+const wordKey = (word: string) =>
+	word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+
+/** Each word of `mine` and whether the other answer lacks it: case and punctuation set aside. */
+function wordsApart(
+	mine: string,
+	other: string,
+): { text: string; apart: boolean }[] {
+	const left = new Map<string, number>();
+	for (const word of other.split(/\s+/)) {
+		const key = wordKey(word);
+		if (key) left.set(key, (left.get(key) ?? 0) + 1);
+	}
+	return mine.split(/(\s+)/).map((text) => {
+		const key = wordKey(text);
+		if (!key) return { text, apart: false };
+		const count = left.get(key) ?? 0;
+		if (count > 0) left.set(key, count - 1);
+		return { text, apart: count === 0 };
+	});
+}
+
+/** Where each flag sits in the text, first found, the overlapping ones dropped. */
+function flagSpans(text: string, flags: ReplyFlag[]) {
+	const lower = text.toLowerCase();
+	const spans = flags.flatMap((flag) => {
+		const at = text.indexOf(flag.text);
+		const found = at >= 0 ? at : lower.indexOf(flag.text.toLowerCase());
+		return found >= 0
+			? [{ from: found, to: found + flag.text.length, flag }]
+			: [];
+	});
+	spans.sort((one, other) => one.from - other.from);
+	return spans.filter(
+		(span, at) => at === 0 || span.from >= (spans[at - 1]?.to ?? 0),
+	);
+}
+
+/** An answer's text: the words the other lacks tinted, each flag underlined with its why. */
+function AnswerText(props: {
+	text: string;
+	other: string;
+	flags: ReplyFlag[];
+}) {
+	const { text } = props;
+	const tinted = (part: string, key: string) =>
+		wordsApart(part, props.other).map((word, at) =>
+			word.apart ? (
+				// biome-ignore lint/suspicious/noArrayIndexKey: a text's words keep their order.
+				<ins key={`${key} ${at}`}>{word.text}</ins>
+			) : (
+				word.text
+			),
+		);
+	const spans = flagSpans(text, props.flags);
+	const out: ReactNode[] = [];
+	let at = 0;
+	for (const span of spans) {
+		if (span.from > at)
+			out.push(...tinted(text.slice(at, span.from), `t${at}`));
+		out.push(
+			<mark
+				key={`f${span.from}`}
+				className="cp-flag"
+				title={`${span.flag.criterion}: ${span.flag.why}`}
 			>
-				<CaseAsked facts={props.facts} />
-				<p>
-					the judge was shown “
-					{nameOf(props.held, props.comparison[pair.first])}” first;{" "}
-					{pair.a.words} words against {pair.b.words}
+				{tinted(text.slice(span.from, span.to), `f${span.from}`)}
+			</mark>,
+		);
+		at = span.to;
+	}
+	if (at < text.length) out.push(...tinted(text.slice(at), `t${at}`));
+	return <div className="cp-text">{out}</div>;
+}
+
+/** The flags no span of the text holds: said under it, so none is lost. */
+function LooseFlags(props: { text: string; flags: ReplyFlag[] }) {
+	const placed = new Set(
+		flagSpans(props.text, props.flags).map((span) => span.flag),
+	);
+	const loose = props.flags.filter((flag) => !placed.has(flag));
+	if (!loose.length) return null;
+	return (
+		<ul className="cp-loose">
+			{loose.map((flag) => (
+				<li key={`${flag.criterion} ${flag.text}`}>
+					<q>{flag.text}</q> {flag.why}
+				</li>
+			))}
+		</ul>
+	);
+}
+
+/** The two answers, side by side; the picked one's edge lit. */
+function Answers(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+	pair: ComparedPair;
+}) {
+	const { pair } = props;
+	return (
+		<div className="cp-two">
+			{(["a", "b"] as const).map((side) => {
+				const other = pair[side === "a" ? "b" : "a"];
+				const picked = pair.result === (side === "a" ? "won" : "lost");
+				const reply: ComparedReply = pair[side];
+				const flags = reply.flags ?? [];
+				return (
+					<section key={side} className={picked ? "is-won" : ""}>
+						<h5>
+							<span>
+								<VersionNumber held={props.held} of={props.comparison[side]} />
+								{side === "a" && <small className="cp-new"> new</small>}
+							</span>
+							{picked && <em>picked</em>}
+							{reply.grade !== undefined && <b>{reply.grade}</b>}
+						</h5>
+						<AnswerText text={reply.text} other={other.text} flags={flags} />
+						<LooseFlags text={reply.text} flags={flags} />
+						{reply.translation && (
+							<div className="cp-translated">{reply.translation}</div>
+						)}
+						<footer className="cp-foot">
+							{reply.checks?.map((check) => (
+								<span
+									key={check.name}
+									className={`cp-chip ${check.pass === null ? "" : check.pass ? "is-pass" : "is-fail"}`}
+									title={
+										check.why ??
+										(check.pass === null ? "could not run" : undefined)
+									}
+								>
+									{check.pass === null ? "–" : check.pass ? "✓" : "✗"}{" "}
+									{check.name}
+									{check.gate && <span className="cp-sr"> (gate)</span>}
+								</span>
+							))}
+							{flags.length > 0 && (
+								<span className="cp-chip is-fail">{flags.length} flagged</span>
+							)}
+							<span className="cp-meta">
+								{reply.words} words · <CallLine reply={reply} />
+							</span>
+						</footer>
+					</section>
+				);
+			})}
+		</div>
+	);
+}
+
+/** The grades that differ, the higher one marked; every criterion on demand. */
+function Grades(props: {
+	pair: ComparedPair;
+	names: { a: string; b: string };
+}) {
+	const [all, setAll] = useState(false);
+	const { a, b } = props.pair;
+	if (!a.grades || !b.grades) return null;
+	const rows = Object.entries(a.grades).map(([name, mine]) => ({
+		name,
+		a: mine,
+		b: b.grades?.[name],
+	}));
+	const differ = rows.filter((row) => row.b !== undefined && row.b !== row.a);
+	const shown = all ? rows : differ;
+	return (
+		<div className="cp-grades-at">
+			{shown.length > 0 && (
+				<table className="cp-grades" data-testid="pair-grades">
+					<thead>
+						<tr>
+							<th>{all ? "grades" : "grades that differ"}</th>
+							<td>{props.names.a}</td>
+							<td>{props.names.b}</td>
+						</tr>
+					</thead>
+					<tbody>
+						{shown.map((row) => (
+							<tr key={row.name} className={row.b === row.a ? "is-same" : ""}>
+								<th>{row.name}</th>
+								<td
+									className={row.b !== undefined && row.a > row.b ? "hi" : ""}
+								>
+									{row.a}
+								</td>
+								<td
+									className={row.b !== undefined && row.b > row.a ? "hi" : ""}
+								>
+									{row.b}
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)}
+			{differ.length < rows.length && (
+				<button type="button" className="cp-link" onClick={() => setAll(!all)}>
+					{all ? "only those that differ" : "all criteria"}
+				</button>
+			)}
+		</div>
+	);
+}
+
+/** The two samples' addresses, to copy into a command. */
+function Addresses({ pair }: { pair: ComparedPair }) {
+	return (
+		<details className="cp-addresses">
+			<summary>samples</summary>
+			{(["a", "b"] as const).map((side) => (
+				<p key={side}>
+					<code>{pair[side].address}</code>{" "}
+					<button
+						type="button"
+						className="cp-link"
+						onClick={() =>
+							void navigator.clipboard?.writeText(pair[side].address)
+						}
+					>
+						copy
+					</button>
 				</p>
-			</Block>
-			<PairGrades
-				pair={pair}
-				names={{
-					a: numberOf(props.held, props.comparison.a),
-					b: numberOf(props.held, props.comparison.b),
-				}}
-			/>
-			<PairFlags
-				pair={pair}
-				names={{
-					a: numberOf(props.held, props.comparison.a),
-					b: numberOf(props.held, props.comparison.b),
-				}}
-			/>
-		</>
+			))}
+			{(["a", "b"] as const).map(
+				(side) =>
+					pair[side].raw !== undefined && (
+						<details key={`raw ${side}`}>
+							<summary>
+								{side === "a" ? "first" : "second"} as the API gave it
+							</summary>
+							<pre>{pair[side].raw}</pre>
+						</details>
+					),
+			)}
+		</details>
+	);
+}
+
+/** A pair opened. */
+export function PairOpen(props: {
+	held: ExperimentComparisons;
+	comparison: Comparison;
+	pair: ComparedPair;
+	facts: CaseFacts | undefined;
+}) {
+	const [sources, setSources] = useState(false);
+	const names = namesOf(props.held, props.comparison);
+	return (
+		<div className="cp-open">
+			{props.pair.result && <JudgeLine {...props} />}
+			<div className={sources ? "cp-beside" : undefined}>
+				<Answers {...props} />
+				{sources && (
+					<aside className="cp-sources">
+						<CaseAsked facts={props.facts} open />
+					</aside>
+				)}
+			</div>
+			<div className="cp-under">
+				{props.pair.result && <Grades pair={props.pair} names={names} />}
+				<span className="cp-grow" />
+				{props.facts && (
+					<button
+						type="button"
+						className="cp-link"
+						aria-pressed={sources}
+						onClick={() => setSources(!sources)}
+					>
+						{sources ? "hide the sources" : "sources"}
+					</button>
+				)}
+				<Addresses pair={props.pair} />
+			</div>
+		</div>
 	);
 }
 
@@ -186,44 +437,5 @@ export function PairCase({ pair }: { pair: ComparedPair }) {
 		<>
 			{pair.case} {lab !== pair.case && <small>{lab}</small>}
 		</>
-	);
-}
-
-export function PairReplies(props: {
-	held: ExperimentComparisons;
-	comparison: Comparison;
-	pair: ComparedPair;
-}) {
-	const { pair } = props;
-	return (
-		<div className="cp-two">
-			{(["a", "b"] as const).map((side) => {
-				const won = pair.result === (side === "a" ? "won" : "lost");
-				const lost = pair.result === (side === "a" ? "lost" : "won");
-				const { text, raw, grade, translation } = pair[side];
-				return (
-					<section key={side} className={won ? "is-won" : ""}>
-						<h5>
-							<span>
-								<VersionNumber held={props.held} of={props.comparison[side]} />
-								{side === "a" && <small className="cp-new"> new</small>}
-							</span>{" "}
-							{/* real spaces between the parts: copy and screen readers read words, not "v9newwon8.5" */}
-							{won && <em>won</em>}
-							{lost && <em className="is-lost">lost</em>} <b>{grade}</b>
-						</h5>
-						<CallLine reply={pair[side]} />
-						<div>{text}</div>
-						{translation && <div className="cp-translated">{translation}</div>}
-						{raw !== undefined && (
-							<details>
-								<summary>as the API gave it</summary>
-								<pre>{raw}</pre>
-							</details>
-						)}
-					</section>
-				);
-			})}
-		</div>
 	);
 }

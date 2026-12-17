@@ -330,6 +330,15 @@ export function comparisonDetail(
 		);
 		const address = addressOf(pair[side]);
 		const translation = translationsOf(record.setup, pair)[side];
+		const checks = (record.setup.scripts ?? []).map((ran) => {
+			const mark = pair.checks?.[side]?.[ran.name] ?? null;
+			return {
+				name: ran.name,
+				pass: mark ? mark.pass : null,
+				...(mark?.why ? { why: mark.why } : {}),
+				...(ran.gate ? { gate: true as const } : {}),
+			};
+		});
 		return {
 			address,
 			...(callOf(side, pair[side]) ?? { call: number, sentAt: record.at }),
@@ -348,6 +357,7 @@ export function comparisonDetail(
 				? { grade: Math.round(wholeOf(grades) * 10) / 10 }
 				: {}),
 			...(flags.length ? { flags } : {}),
+			...(checks.length ? { checks } : {}),
 		};
 	};
 	return {

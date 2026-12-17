@@ -27,7 +27,9 @@ test("the baseline names the comparison it was kept on, and the one that confirm
 				by: [{ n: 16, found: "better" }],
 			}),
 		),
-	).toBe('baseline v97 "rule 2" · kept human (compare:15), confirmed (compare:16)');
+	).toBe(
+		'baseline v97 "rule 2" · kept human (compare:15), confirmed (compare:16)',
+	);
 });
 
 test("while it waits, only the comparison it was kept on", () => {

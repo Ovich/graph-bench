@@ -42,7 +42,7 @@ import {
 	rowsOf,
 	useComparisonDetail,
 } from "./comparisons-reading";
-import { PairCase, PairJudgment, PairReplies, RESULTS } from "./pair";
+import { DiffChips, Outcome, PairCase, PairOpen, RESULTS } from "./pair";
 import { SAYS } from "./says";
 import { numberOf, VersionNumber } from "./version-name";
 import { ByCriterion, HowSure, Peers, VerdictHead } from "./what-it-found";
@@ -382,14 +382,46 @@ function Pairs(props: PairsProps) {
 	);
 }
 
+/** A pair's sides that an own judge flagged. */
+const isFlagged = (pair: ComparedPair) =>
+	Boolean(pair.a.flags?.length || pair.b.flags?.length);
+
+/** A pair where a gate's two sides differ: its grade, or its script's answer. */
+const onGate = (pair: ComparedPair, gates: ReadonlySet<string>) =>
+	[...gates].some(
+		(gate) =>
+			(pair.a.grades?.[gate] !== undefined &&
+				pair.a.grades[gate] !== pair.b.grades?.[gate]) ||
+			pair.a.checks?.find((each) => each.name === gate)?.pass !==
+				pair.b.checks?.find((each) => each.name === gate)?.pass,
+	);
+
+type Flagged = "all" | "flagged" | "unflagged";
+
 function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	const { pairs } = props.detail;
 	const [chosen, setChosen] = useState<PairGroup>();
+	const [criterion, setCriterion] = useState("");
+	const [flagged, setFlagged] = useState<Flagged>("all");
+	const [gateOnly, setGateOnly] = useState(false);
 	const [opened, setOpened] = useState<number | null>();
 	const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
 	/** Gone to by the pane's arrows: its head comes under the title. */
 	const [gone, setGone] = useState<number>();
 	const of = (group: PairGroup) => pairs.filter((pair) => isIn(pair, group));
+	const gates = new Set(
+		(props.comparison.numbers?.gates ?? []).map((gate) => gate.name),
+	);
+	const criteria = [
+		...new Set(pairs.flatMap((pair) => Object.keys(pair.a.grades ?? {}))),
+	];
+	const kept = (pair: ComparedPair) =>
+		(!chosen || isIn(pair, chosen)) &&
+		(!criterion ||
+			(pair.a.grades?.[criterion] !== undefined &&
+				pair.a.grades[criterion] !== pair.b.grades?.[criterion])) &&
+		(flagged === "all" || isFlagged(pair) === (flagged === "flagged")) &&
+		(!gateOnly || onGate(pair, gates));
 	const read = pairs.find(
 		({ n, a, b }) =>
 			n === props.pair ||
@@ -397,15 +429,17 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 	);
 	const first =
 		chosen ?? read?.result ?? GROUPS.find((group) => of(group).length > 0);
-	const cases = casesFirst(pairsByCase(pairs), first);
-	const ordered = cases.flatMap((each) => each.pairs);
+	const cases = casesFirst(pairsByCase(pairs), first)
+		.map((each) => ({ ...each, shown: each.pairs.filter(kept) }))
+		.filter((each) => each.shown.length > 0);
+	const ordered = cases.flatMap((each) => each.shown);
 	const openedPair =
 		opened === undefined
 			? (read ?? ordered.find((pair) => !first || isIn(pair, first)))?.n
 			: opened;
 	const unfold = (of: string) =>
 		setFolded((was) => new Set([...was].filter((each) => each !== of)));
-	// through all that is listed, case after case: the chips say what comes first
+	// through all that is listed, case after case
 	usePaneSteps(
 		"pair",
 		ordered.findIndex((pair) => pair.n === openedPair),
@@ -417,37 +451,101 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 			setGone(pair?.n);
 		},
 	);
+	const most = Math.max(...pairsByCase(pairs).map((each) => each.pairs.length));
+	const names = { a: numberOf(props.held, props.comparison.a) };
 
 	return (
 		<>
 			<div className="cp-first">
+				<h3>
+					Cases{" "}
+					<span>
+						{countOf(pairsByCase(pairs).length, "case")} ·{" "}
+						{countOf(most, "sample")} each
+					</span>
+				</h3>
 				<span className="cp-grow" />
-				<span>
-					{countOf(cases.length, "case")}, {pairs.length} pairs; first:
-				</span>
-				{GROUPS.filter((group) => of(group).length > 0).map((group) => (
+				<div className="cp-tally">
 					<button
 						type="button"
-						key={group}
-						className={`dt-chip is-${group.replace(" ", "-")}`}
-						aria-pressed={first === group}
-						onClick={() => {
-							setChosen(group);
-							// the first of the group, in the order it will be listed
-							setOpened(
-								casesFirst(pairsByCase(pairs), group)
-									.flatMap((each) => each.pairs)
-									.find((pair) => isIn(pair, group))?.n,
-							);
-						}}
+						aria-pressed={chosen === undefined}
+						onClick={() => setChosen(undefined)}
 					>
-						{of(group).length} {group}
+						all {pairs.length}
 					</button>
-				))}
+					{GROUPS.filter((group) => of(group).length > 0).map((group) => (
+						<button
+							type="button"
+							key={group}
+							className={`dt-chip is-${group.replace(" ", "-")}`}
+							aria-pressed={chosen === group}
+							onClick={() => {
+								setChosen(group);
+								setOpened(
+									casesFirst(pairsByCase(pairs), group)
+										.flatMap((each) => each.pairs)
+										.find((pair) => isIn(pair, group))?.n,
+								);
+							}}
+						>
+							{RESULTS.includes(group as PairResult) && (
+								<i className={`cp-dot is-${group.replace(" ", "-")}`} />
+							)}
+							{group === "won" || group === "lost" || group === "tied"
+								? `${group === "won" ? `${names.a} won` : group} ${of(group).length}`
+								: `${group} ${of(group).length}`}
+						</button>
+					))}
+				</div>
 			</div>
+			{(criteria.length > 0 || pairs.some(isFlagged) || gates.size > 0) && (
+				<div className="cp-filters">
+					{criteria.length > 0 && (
+						<label>
+							where{" "}
+							<select
+								value={criterion}
+								onChange={(event) => setCriterion(event.target.value)}
+							>
+								<option value="">any criterion</option>
+								{criteria.map((each) => (
+									<option key={each} value={each}>
+										{each}
+									</option>
+								))}
+							</select>{" "}
+							differs
+						</label>
+					)}
+					{pairs.some(isFlagged) && (
+						<div className="cp-tally">
+							{(["all", "flagged", "unflagged"] as const).map((each) => (
+								<button
+									type="button"
+									key={each}
+									aria-pressed={flagged === each}
+									onClick={() => setFlagged(each)}
+								>
+									{each === "all" ? "flagged or not" : each}
+								</button>
+							))}
+						</div>
+					)}
+					{gates.size > 0 && (
+						<button
+							type="button"
+							className="cp-gate-filter"
+							aria-pressed={gateOnly}
+							onClick={() => setGateOnly(!gateOnly)}
+						>
+							where a gate differs
+						</button>
+					)}
+				</div>
+			)}
+			{cases.length === 0 && <p className="cp-none">no sample shown</p>}
 			{cases.map((each) => {
 				const isFolded = folded.has(each.case);
-				const result = caseResultOf(each);
 				return (
 					<section
 						key={each.case}
@@ -464,22 +562,30 @@ function PairsRead(props: PairsProps & { detail: ComparisonDetail }) {
 									: setFolded((was) => new Set([...was, each.case]))
 							}
 						>
-							<em className={result ? `is-${result}` : undefined}>
-								{result ?? "judging"}
-							</em>
-							<span>
+							<span className="cp-cid">
 								<PairCase pair={each.pairs[0] as ComparedPair} />
 							</span>
-							<small>
-								<span className="is-won">{each.won} W</span> ·{" "}
-								<span className="is-lost">{each.lost} L</span> · {each.tied} T
-							</small>
-							<span className="cp-apart">
+							<span
+								className="cp-dots"
+								title={`${names.a}'s result on each sample`}
+							>
+								{each.pairs.map((pair) =>
+									pair.result ? (
+										<Outcome key={pair.n} result={pair.result} />
+									) : (
+										<i key={pair.n} className="cp-dot" />
+									),
+								)}
+							</span>
+							<span
+								className={`cp-apart ${each.apart === undefined ? "" : each.apart > 0.05 ? "up" : each.apart < -0.05 ? "down" : ""}`}
+								title={`${names.a}'s mean grade less the other's`}
+							>
 								{each.apart === undefined ? "" : signedGrade(each.apart)}
 							</span>
 						</button>
 						{!isFolded &&
-							each.pairs.map((pair) => (
+							each.shown.map((pair) => (
 								<PairSection
 									key={pair.n}
 									held={props.held}
@@ -544,33 +650,24 @@ function PairSection(props: {
 			<div className="cp-row">
 				<button type="button" aria-expanded={open} onClick={props.onToggle}>
 					{pair.result ? (
-						<em className={`is-${pair.result.replace(" ", "-")}`}>
-							{pair.result}
-						</em>
+						<Outcome result={pair.result} />
 					) : (
 						<em title="its judges are at work; what they found comes at the end">
 							judging
 						</em>
 					)}
-					<span>sample {pair.nth}</span>
-					{pair.a.grade !== undefined && (
-						<span>
-							<b>{pair.a.grade}</b> vs <b>{pair.b.grade}</b>
-						</span>
-					)}
-					{pair.a.grade !== undefined && (
-						<small className="cp-crit" data-testid="pair-criteria">
-							{criteriaDiffering(pair)?.words}
-						</small>
-					)}
+					<span className="cp-nth">sample {pair.nth}</span>
+					<span className="cp-g">
+						{pair.a.grade !== undefined && (
+							<>
+								{pair.a.grade} vs {pair.b.grade}
+							</>
+						)}
+					</span>
+					{pair.result && !open && <DiffChips pair={pair} />}
 				</button>
 			</div>
-			{open && (
-				<>
-					{pair.result && <PairJudgment {...props} />}
-					<PairReplies {...props} />
-				</>
-			)}
+			{open && <PairOpen {...props} />}
 		</section>
 	);
 }

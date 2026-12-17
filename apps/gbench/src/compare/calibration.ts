@@ -4,11 +4,11 @@
 import { randomBytes, randomInt } from "node:crypto";
 import {
 	type ActivityRow,
-	CORRECTION_PAIRS,
 	type Calibration,
 	type CalibrationAct,
 	type CalibrationPairs,
 	type CalibrationRefusal,
+	CORRECTION_PAIRS,
 	type Side,
 } from "@graph-bench/contracts";
 import type { ExperimentContext } from "../experiment";
@@ -28,17 +28,23 @@ const CLEAR_ASKED = 4;
 /** Their mean grade, by side; undefined where the judge gave none. */
 const meanOf = (grades: Record<string, number> | undefined) => {
 	const all = Object.values(grades ?? {});
-	return all.length ? all.reduce((sum, each) => sum + each, 0) / all.length : undefined;
+	return all.length
+		? all.reduce((sum, each) => sum + each, 0) / all.length
+		: undefined;
 };
 
 /** A call the judges could have made otherwise: split among them on its case, picked twice, against their own grades, or graded within 1. */
 function isClose(pair: PairRecord, pairs: readonly PairRecord[]): boolean {
 	const picks = new Set(
-		pairs.filter((each) => each.case === pair.case && each.better).map((each) => each.better),
+		pairs
+			.filter((each) => each.case === pair.case && each.better)
+			.map((each) => each.better),
 	);
 	const [a, b] = [meanOf(pair.grades?.a), meanOf(pair.grades?.b)];
-	if (picks.size > 1 || pair.twice || a === undefined || b === undefined) return true;
-	const isAgainst = (pair.better === "a" && a < b) || (pair.better === "b" && b < a);
+	if (picks.size > 1 || pair.twice || a === undefined || b === undefined)
+		return true;
+	const isAgainst =
+		(pair.better === "a" && a < b) || (pair.better === "b" && b < a);
 	return isAgainst || Math.abs(a - b) <= 1;
 }
 
@@ -140,7 +146,8 @@ export function blindActed(
 		if (!calibration) kept(now);
 		return calibrationPairsOf(context, n) as CalibrationPairs;
 	}
-	if (!calibration) return { refused: "they are not correcting the judges on it" };
+	if (!calibration)
+		return { refused: "they are not correcting the judges on it" };
 	if (act.act === "giveUp") return kept();
 	if (act.act === "finish")
 		return leftIn(calibration)

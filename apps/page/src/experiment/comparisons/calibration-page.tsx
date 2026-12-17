@@ -3,9 +3,9 @@
 import {
 	type BlindPair,
 	type BlindReply,
-	CORRECTION_PAIRS,
 	type CalibrationAct,
 	type CalibrationPairs,
+	CORRECTION_PAIRS,
 	type ComparisonDetail,
 } from "@graph-bench/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -72,9 +72,9 @@ export function CalibrationPage(props: CalibrationPageProps) {
 					<h2>Correct the judges: {cases} pairs</h2>
 					<p>
 						Mostly pairs the judges found close, a few clear ones, the two in an
-						order drawn for you. Which version wrote which, and what the judges found, stay hidden
-						until you finish; your picks are kept beside theirs, never in their
-						numbers.
+						order drawn for you. Which version wrote which, and what the judges
+						found, stay hidden until you finish; your picks are kept beside
+						theirs, never in their numbers.
 					</p>
 					<p>
 						<button type="button" className="cp-go" onClick={start}>
