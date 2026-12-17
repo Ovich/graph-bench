@@ -1,11 +1,9 @@
 // Starting an experiment: a draft created with its question and cases, its parts set in any order (each replacing the last,
 // each with its why), the person's yes, the baseline drawn (the cases' current requests, never a part to agree), the
 // self-check, then versions. Only the current state is kept: no part has a history.
-import { scriptsError } from "../lib/check-scripts";
-import { drawLine } from "./experiment-draws";
-import { plural } from "../lib/plural";
+
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import {
 	type ComparisonNumbers,
 	type ExperimentSetup,
@@ -17,8 +15,10 @@ import {
 	type SetupStep,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { scriptsError } from "../lib/check-scripts";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { refused } from "../lib/verb-answers";
 import type { ExperimentRecord } from "../records";
 import {
@@ -26,6 +26,7 @@ import {
 	HELP_LINE,
 	SELF_CHECK_CONSISTENCY_LEAST,
 } from "./consts";
+import { drawLine } from "./experiment-draws";
 import {
 	type CasesTyped,
 	casesTyped,
@@ -78,6 +79,23 @@ const isSet = (experiment: ExperimentRecord, part: SetupPart): boolean => {
 		case "involve":
 			return !mandate.parts || "involve" in mandate.parts;
 	}
+};
+
+/** The cases a verdict is asked to stand on, as the help says: fewer is warned, never refused. */
+export const CASES_ASKED = 20;
+
+/** Fewer cases than asked, in words; nothing when there are enough. */
+export const fewerCasesOf = (
+	cases: Mandate["cases"] | undefined,
+): string | undefined =>
+	cases && cases.count < CASES_ASKED
+		? `${cases.count} cases, fewer than the ${CASES_ASKED} asked: only a large difference can show; add cases to the tags for more`
+		: undefined;
+
+/** Where the project's own scripts and readers are: one line, so no agent guesses the bench's home. */
+export const foldersLine = (context: ExperimentContext): string => {
+	const folder = context.records.project.recordsFolder;
+	return `scripts: ${join(folder, "checks")}, readers: ${join(folder, "readers")}`;
 };
 
 /** The parts still missing before the person's yes. */
@@ -244,6 +262,11 @@ export function setupNext(
 }
 
 /** What is still missing, as every draft answer ends. */
+const warningsOf = (experiment: ExperimentRecord): string[] => {
+	const fewer = fewerCasesOf(experiment.mandate.cases);
+	return fewer ? [`warning: ${fewer}`] : [];
+};
+
 function missingLine(experiment: ExperimentRecord): string {
 	const missing = missingOf(experiment);
 	return missing.length
@@ -328,7 +351,17 @@ export function setupOf(
 		steps: stepsOf(context, experiment),
 		missing: missingOf(experiment).map((part) => PART_WORDS[part]),
 		...(mandate.baseline ? { baseline: { name: mandate.baseline } } : {}),
-		...(mandate.cases ? { cases: { ...mandate.cases, ...why("cases") } } : {}),
+		...(mandate.cases
+			? {
+					cases: {
+						...mandate.cases,
+						...why("cases"),
+						...(fewerCasesOf(mandate.cases)
+							? { fewer: fewerCasesOf(mandate.cases) }
+							: {}),
+					},
+				}
+			: {}),
 		...(rubric
 			? {
 					rubric: {
@@ -450,7 +483,13 @@ export function setupShown(
 	const answer = experimentAnswer(
 		context,
 		experiment.id,
-		`${text}\n\n${missingLine(experiment)}`,
+		[
+			text,
+			"",
+			...warningsOf(experiment),
+			missingLine(experiment),
+			foldersLine(context),
+		].join("\n"),
 		[setupNext(context, experiment)],
 		0,
 		setupOf(context, experiment),
@@ -663,7 +702,12 @@ export function partsSet(
 		...experimentAnswer(
 			context,
 			experiment.id,
-			[...head, missingLine(now)].join("\n"),
+			[
+				...head,
+				...warningsOf(now),
+				missingLine(now),
+				...(created || parts.includes("rubric") ? [foldersLine(context)] : []),
+			].join("\n"),
 			[setupNext(context, now)],
 		),
 		acted: true,

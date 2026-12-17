@@ -50,8 +50,9 @@ export type ExperimentVerbContext = ExperimentContext & {
 
 /** The setup file's format and the habit, printed by `gbench experiment --help` (D10, D20). */
 export const MANDATE_EXAMPLE = [
-	"example: gbench experiment 'Can the report be shorter, every fact kept?' --cases tag:<dev> --held tag:<held> --why '<one line>'",
-	"a setup, from a file or stdin (--setup <file|->), every part or some; re-sent whole, each part it names replaced:",
+	"one command, every part: gbench experiment '<question>' --setup <file|->  (the setup below; re-sent whole, each part it names replaced)",
+	"or part by part: gbench experiment 'Can the report be shorter, every fact kept?' --cases tag:<dev> --held tag:<held> --why '<one line>'",
+	"the setup:",
 	'  { "cases": { "of": "tag:<tag>" | "<lab>", "held": "tag:<tag>", "source": "<where they come from>" },',
 	'    "rubric": { "judged": [{ "name": "true", "asks": "Is every fact in the sources?", "gate": true },',
 	'                           { "name": "clear", "asks": "Does it read clearly at a glance?" }],',
@@ -61,12 +62,13 @@ export const MANDATE_EXAMPLE = [
 	'  optional: read (default ["response.content[0].text"]), peers [{ name, looks_for }], self_check: false (the person waived it)',
 	"  rubric: at most 5 judged criteria, graded 1 to 10, each asked of one reply read alone; any number of checks; 2 or more in all",
 	"  a check with script is run by the bench, pass or fail; without one, your agent marks it. built-ins: words 45-65 (or 45-, -65, 65 at most),",
-	"    numbers-in-sources [ignore <regex>]; else <name> runs <bench home>/projects/<id>/checks/<name>.mjs: export default ({ reply, sources, case, arg }) =>",
+	"    numbers-in-sources [ignore <regex>]; else <name> runs <name>.mjs in the scripts folder every draft prints (scripts: <path>): export default ({ reply, sources, case, arg }) =>",
 	"    ({ pass, why }), or null when it has nothing to read; 10 s a reply; a throw or another shape is reported, never a pass",
 	"  gate: true on a criterion or check: the winner must not be clearly worse on it, case by case; else the verdict is inconclusive",
-	"  try the scripts before they gate: gbench compare <version> --checks-only (after the baseline is drawn; records nothing)",
+	'    reply: a string, the answer as the judges would read it without --replies, e.g. "He led 4 teams over 13 years." (a JSON answer pretty-printed)',
+	"  try the scripts before they gate: gbench compare <version> [<other>] --checks-only; records nothing; in a draft it reads the samples its cases already hold",
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
-	"  cases: 20 or more, held ones optional; the baseline, drawn after the yes: 3 samples of each case's current request, the held-out ones left out",
+	"  cases: 20 or more (fewer is warned, not refused), held ones optional; the baseline, drawn after the yes: 3 samples of each case's current request, the held-out ones left out",
 	"--agreed, and gbench human --answer: the human's own words, as they said them; the bench cannot know they are theirs",
 ].join("\n");
 

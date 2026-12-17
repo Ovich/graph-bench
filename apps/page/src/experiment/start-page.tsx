@@ -105,6 +105,7 @@ function CasesPart(props: { setup: ExperimentSetup; compact?: boolean }) {
 					` · ${cases.source}`}
 			</div>
 			<Why why={cases.why} />
+			{cases.fewer && <div className="sp-fewer">{cases.fewer}</div>}
 			{!props.compact && (
 				<div className="f">
 					the baseline is these cases' current requests, drawn after the yes

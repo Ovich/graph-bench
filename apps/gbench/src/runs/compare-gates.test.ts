@@ -1,7 +1,8 @@
 // Grading v2, phase 1, through the verbs: the bench runs a rubric's script on every pair it draws, and a gate the winner
 // is clearly worse on leaves no verdict; `--checks-only` runs the scripts alone.
 import { afterEach, expect, test } from "bun:test";
-import { EXIT } from "@graph-bench/contracts";
+import { EXIT, type VerbRequest } from "@graph-bench/contracts";
+import { experimentVerb } from "../experiment";
 import { comparedBench, holds, judged, RUBRIC } from "./compare-bench";
 import type { TagBench } from "./tag-unit-bench";
 
@@ -71,4 +72,49 @@ test("--checks-only: the scripts on the samples a comparison would read, failing
 	expect(dry.text).toMatch(/short 0\/12 vs 12\/12 .*gate\).*worse for/);
 	expect(dry.text).toContain("4 words, -3 asked");
 	expect(bench.context.records.comparisons.of(1)).toHaveLength(0);
+});
+
+test("--checks-only in a draft: the scripts read the samples its cases already hold, no yes first", async () => {
+	const { bench } = await made(true);
+	await bench.experimentVerb({ end: true });
+	const verb = (
+		args: string[],
+		flags: Record<string, string | boolean>,
+		inputText?: string,
+	) =>
+		experimentVerb(
+			bench.context as unknown as Parameters<typeof experimentVerb>[0],
+			{
+				verb: "experiment",
+				args,
+				flags,
+				folder: ".",
+				...(inputText ? { inputText } : {}),
+			} as VerbRequest,
+		);
+	const made2 = await verb(["Shorter?"], { cases: "tag:t", why: "the same" });
+	expect(made2.text).toContain("warning: 6 cases, fewer than the 20 asked");
+	expect(made2.text).toMatch(/scripts: .*checks, readers: .*readers/);
+	const rubric = JSON.stringify({
+		judged: [{ name: "clear", asks: "Is it clear?" }],
+		checks: [{ ...SHORT, gate: true }],
+	});
+	await verb([], { rubric: "r.json", why: "short" }, rubric);
+	const dry = await bench.compare(["v:c0x-2"], { "checks-only": true });
+	expect(dry.exit).toBe(EXIT.done);
+	expect(dry.text).toContain(
+		"on samples from before this experiment: 12 samples per side, the versions of exp:1",
+	);
+	expect(dry.text).toContain("rubric 1 of exp:2 (draft)");
+	expect(dry.text).toMatch(/short 0\/12 vs 12\/12/);
+	expect(dry.next).toEqual(["gbench show '@draft'"]);
+});
+
+test("--replies naming no reader and no file: refused with both paths tried", async () => {
+	const { bench } = await made(false);
+	const asked = await bench.compare(["v:c0x-2"], { replies: "nosuch" });
+	expect(asked.exit).toBe(EXIT.refused);
+	expect(asked.text).toMatch(
+		/no reader .*readers[\\/]nosuch\.mjs, and no file .*nosuch/,
+	);
 });

@@ -307,6 +307,8 @@ export interface ExperimentSetup {
 		of?: string;
 		heldOf?: string;
 		why?: string;
+		/** Fewer cases than a verdict is asked to stand on: said, never refused. */
+		fewer?: string;
 	};
 	rubric?: RubricWhole & { why?: string };
 	budget?: { dollars: number; estimate?: number; why?: string };

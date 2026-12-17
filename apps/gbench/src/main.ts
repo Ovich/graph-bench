@@ -1,8 +1,8 @@
 // gbench's entry (grounding §3, see-graph#D39): reads a verb by its row and hands it to the instance, or answers it here.
+import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices } from "./capture";
-import { CHECK_VERB, serveCheck } from "./lib/check-scripts";
 import { doctor, doctorText, MalformedServerAddress } from "./doctor";
 import { MANDATE_EXAMPLE } from "./experiment";
 import { HUB_SERVE_VERB, Hub, serveHub, startsHub } from "./hub";
@@ -19,6 +19,7 @@ import {
 	type StopOutcome,
 	serveInstance,
 } from "./instance";
+import { CHECK_VERB, serveCheck } from "./lib/check-scripts";
 import { EXIT, printAnswer, refusalAnswer } from "./lib/cli-output";
 import { typedCommandLine } from "./lib/command-lines";
 import {
@@ -375,7 +376,13 @@ async function instanceAnswer(
 		if (verb === "compare") {
 			const given =
 				flags.picks ?? flags.replies ?? flags.translations ?? flags.import;
-			if (typeof given === "string")
+			// `--replies <reader>` names a file of the project's readers/, read by the instance: no file here to read
+			const isReaderName =
+				given === flags.replies &&
+				typeof given === "string" &&
+				/^[\w-]+$/.test(given) &&
+				!existsSync(given);
+			if (typeof given === "string" && !isReaderName)
 				request.inputText = await readGivenText(given);
 			for (const name of ["out", "sources"])
 				if (typeof flags[name] === "string") flags[name] = resolve(flags[name]);

@@ -2,12 +2,13 @@
 // One line does all three, run again: what it answers says what is missing.
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
+	checkWords,
 	EXIT,
+	type MandateCheck,
 	type VerbAnswer,
 	type VerbRequest,
-	type MandateCheck,
 	type VersionKey,
 } from "@graph-bench/contracts";
 import {
@@ -18,10 +19,18 @@ import {
 	ORIGINAL,
 } from "../experiment";
 import type { LabContext } from "../lab";
+import {
+	isReader,
+	readerFileOf,
+	readerOfRule,
+	readerRule,
+	runReader,
+} from "../lib/check-scripts";
 import { gbenchLine, oneLine } from "../lib/command-lines";
 import { namedByText } from "../lib/named-by-text";
 import { firstOf, plural } from "../lib/plural";
-import { refused as refusedAnswer } from "../lib/verb-answers";
+import { selfCommand } from "../lib/self-command";
+import { answerOf, refused as refusedAnswer } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type {
 	ComparisonRecord,
@@ -30,20 +39,9 @@ import type {
 	PairRecord,
 	Records,
 } from "../records";
-import { selfCommand } from "../lib/self-command";
-import { checkWords } from "@graph-bench/contracts";
-import { answerOf } from "../lib/verb-answers";
 import { checkedPairs, scriptsError, scriptsOf } from "./compare-checks";
-import {
-	isReader,
-	readerFileOf,
-	readerOfRule,
-	readerRule,
-	runReader,
-} from "../lib/check-scripts";
-import { checkStepOf } from "./compare-numbers";
 import { importedComparison } from "./compare-import";
-import { lacksPicks } from "./compare-numbers";
+import { checkStepOf, lacksPicks } from "./compare-numbers";
 import { comparisonsIn } from "./compare-overview";
 import {
 	addressOf,
@@ -90,6 +88,8 @@ interface Asked {
 	checksOnly?: true;
 	/** The rubric `--checks-only` runs: the one proposed while it waits for the human's yes, else the one in force. */
 	scriptsRubric?: { checks?: readonly MandateCheck[]; words: string };
+	/** `--checks-only` in a draft: the experiment whose samples the scripts read, from before this one. */
+	before?: number;
 }
 
 const refused = (context: LabContext, why: string, next: string[]) =>
@@ -235,12 +235,8 @@ function askedOf(
 ): Asked | VerbAnswer {
 	const experiment = context.records.experiments.current();
 	const isChecksOnly = flags["checks-only"] === true;
-	if (isChecksOnly && experiment && experiment.state !== "agreed")
-		return refused(
-			context,
-			"--checks-only reads samples, and a draft has none: once the human agrees, the baseline is drawn; its pass rates then show on each script's card",
-			[gbenchLine("experiment", "--agreed", "<their words>")],
-		);
+	if (isChecksOnly && experiment?.state === "draft")
+		return draftChecksAsked(context, experiment, args, flags, inputText);
 	if (experiment?.state !== "agreed")
 		return refused(
 			context,
@@ -317,7 +313,13 @@ function askedOf(
 		return refused(context, `--pairs takes 1 to 10, not ${flags.pairs}`, [
 			HELP,
 		]);
-	const replies = textOf(flags.replies);
+	const read = repliesOf(
+		context,
+		experiment.id,
+		textOf(flags.replies),
+		inputText,
+	);
+	if ("unread" in read) return refused(context, read.unread, [HELP]);
 	return {
 		context,
 		experiment,
@@ -339,9 +341,104 @@ function askedOf(
 					},
 				}
 			: {}),
-		...repliesOf(context, experiment.id, replies, inputText),
+		...read,
 		sources: textOf(flags.sources),
 		out: textOf(flags.out),
+	};
+}
+
+/** The labs a draft tunes on; never its held-out ones. */
+const draftLabsOf = (
+	context: LabContext,
+	draft: ExperimentRecord,
+): Set<string> => {
+	// the held-out cases stay unread until the end, by the scripts too
+	const named = [draft.mandate.cases?.of];
+	return new Set(
+		named.flatMap((name) => {
+			if (!name) return [];
+			const tag = /^tag:(.+)$/.exec(name)?.[1];
+			return tag
+				? context.records.labs.tagged(tag).map((lab) => lab.name)
+				: [name];
+		}),
+	);
+};
+
+/** A version kept to the draft's cases: their newest requests only. */
+const onLabs = (
+	version: HeldVersion,
+	labs: ReadonlySet<string>,
+): HeldVersion => ({
+	...version,
+	cases: new Map(
+		[...version.cases].filter(([, variant]) => labs.has(variant.lab)),
+	),
+});
+
+/**
+ * `--checks-only` in a draft: no sample is the draft's yet, so the scripts read the samples its cases already hold,
+ * the versions of the newest earlier experiment that sent on them. Never the yes first: a rubric is tried before it is agreed.
+ */
+function draftChecksAsked(
+	context: LabContext,
+	draft: ExperimentRecord,
+	args: string[],
+	flags: Parameters<typeof compareVerb>[1]["flags"],
+	inputText: string | undefined,
+): Asked | VerbAnswer {
+	const labs = draftLabsOf(context, draft);
+	const source = context.records.experiments
+		.list()
+		.find(
+			(each) =>
+				each.id !== draft.id &&
+				each.state !== "draft" &&
+				[...Experiment.versions(context, each).values()].some(
+					(version) => onLabs(version, labs).cases.size > 0,
+				),
+		);
+	if (!source)
+		return refused(
+			context,
+			`--checks-only reads samples, and no experiment has sent on the draft's cases yet: send them once (outside the experiment), or agree and draw the baseline`,
+			[gbenchLine("lab", "--help")],
+		);
+	const [typedA = ORIGINAL, typedB = ORIGINAL] = args;
+	const versionOf = (typed: string) => {
+		const held = Experiment.versionTyped(context, source, typed);
+		return held && onLabs(held, labs);
+	};
+	const a = versionOf(typedA);
+	const b = versionOf(typedB);
+	const missing = !a?.cases.size ? typedA : !b?.cases.size ? typedB : undefined;
+	if (missing || !a || !b)
+		return refused(
+			context,
+			`${missing} has no samples on the draft's cases in exp:${source.id}, the experiment that last sent on them`,
+			[gbenchLine("show", `exp:${source.id}`)],
+		);
+	const read = repliesOf(context, source.id, textOf(flags.replies), inputText);
+	if ("unread" in read) return refused(context, read.unread, [HELP]);
+	const proposed = draft.rubricProposed;
+	const rubric = proposed ?? draft.rubrics.at(-1);
+	const n = draft.rubrics.length + (proposed ? 1 : 0);
+	return {
+		context,
+		experiment: source,
+		a,
+		b,
+		kind: a.key === b.key ? "selfCheck" : "full",
+		most: flags.pairs === undefined ? PAIRS_A_CASE : Number(flags.pairs),
+		isFresh: false,
+		criteria: Experiment.criteria(rubric),
+		scriptsRubric: {
+			...(rubric?.checks ? { checks: rubric.checks } : {}),
+			words: `rubric ${n} of exp:${draft.id} (draft)`,
+		},
+		before: source.id,
+		...read,
+		sources: textOf(flags.sources),
 	};
 }
 
@@ -354,11 +451,15 @@ function repliesOf(
 	experiment: number,
 	typed: string | undefined,
 	inputText: string | undefined,
-): Pick<Asked, "replies" | "said"> {
+): Pick<Asked, "replies" | "said"> | { unread: string } {
 	const folder = context.records.project.recordsFolder;
 	if (typed && isReader(folder, typed))
 		return {
 			replies: { name: readerRule(folder, typed), text: "", reader: typed },
+		};
+	if (typed && inputText === undefined)
+		return {
+			unread: `--replies ${typed}: no reader ${readerFileOf(folder, typed)}, and no file ${resolve(typed)}`,
 		};
 	if (typed)
 		return {
@@ -1054,11 +1155,21 @@ function checksOnlyAnswer(asked: Asked, drawn: Drawn): VerbAnswer {
 		"compare",
 		[
 			...(asked.said ?? []),
+			...(asked.before === undefined
+				? []
+				: [
+						`on samples from before this experiment: ${plural(scripted.pairs.length, "sample")} per side, the versions of exp:${asked.before}`,
+					]),
 			`scripts only, ${asked.scriptsRubric?.words ?? "the rubric in force"}, on ${plural(scripted.pairs.length, "pair")} of ${plural(new Set(scripted.pairs.map((pair) => pair.case)).size, "case")}, the reply ${reads === "replies" ? "as --replies gives it" : "as the model wrote it"}; no judge, nothing recorded`,
 			...lines,
 			...scripted.failed,
 		].join("\n"),
-		[gbenchLine("compare", a.address, b.address)],
+		// in a draft, no comparison until the yes: what is missing from it comes next
+		[
+			asked.before === undefined
+				? gbenchLine("compare", a.address, b.address)
+				: "gbench show '@draft'",
+		],
 		EXIT.done,
 		{ checks: scripted.ran.map((ran) => checkStepOf(scripted.pairs, ran)) },
 	);

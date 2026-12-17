@@ -213,3 +213,9 @@
 [data-testid="start-rubric"] h4 {
 	margin-top: 12px;
 }
+
+/* fewer cases than asked: said beside them, never a refusal */
+.sp-fewer {
+	color: var(--wait);
+	font-size: 12px;
+}
