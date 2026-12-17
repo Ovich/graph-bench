@@ -6,6 +6,7 @@ import {
 	type PairResult,
 	pairsByCase,
 	worseFirst,
+	criteriaDiffering,
 } from "./comparisons";
 
 const pair = (
@@ -63,4 +64,18 @@ test("the cases a verdict is out of: the shared ones, or a fresh comparison's ow
 	expect(said(21, 21)).toBeUndefined();
 	expect(said(8, 30, 9)).toBe("8 of 9 fresh cases");
 	expect(said(9, 30, 9)).toBe("9 fresh cases");
+});
+
+test("criteriaDiffering names the criteria whose grades differ", () => {
+	expect(
+		criteriaDiffering({
+			a: { grades: { true: 8, specific: 8, flows: 7 } },
+			b: { grades: { true: 8, specific: 6, flows: 6 } },
+		})?.words,
+	).toBe("specific 8 vs 6, flows 7 vs 6");
+	expect(
+		criteriaDiffering({ a: { grades: { x: 5 } }, b: { grades: { x: 5 } } })
+			?.words,
+	).toBe("same on every criterion");
+	expect(criteriaDiffering({ a: {}, b: {} })).toBeUndefined();
 });

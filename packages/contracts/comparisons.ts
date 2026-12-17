@@ -721,3 +721,23 @@ export type BlindJudging = CalibrationPairs;
 export type BlindAct = CalibrationAct;
 /** @deprecated `CalibrationRefusal`. */
 export type BlindRefusal = CalibrationRefusal;
+
+/** A pair's criteria where its two grades differ, as `specific 8 vs 6`; none differing, `same on every criterion`; ungraded, undefined. Page and CLI say it alike. */
+export function criteriaDiffering(pair: {
+	a: { grades?: Record<string, number> };
+	b: { grades?: Record<string, number> };
+}): { words: string; differ: { name: string; a: number; b: number }[] } | undefined {
+	const { a, b } = { a: pair.a.grades, b: pair.b.grades };
+	if (!a || !b) return undefined;
+	const differ = Object.entries(a).flatMap(([name, grade]) =>
+		b[name] !== undefined && b[name] !== grade
+			? [{ name, a: grade, b: b[name] }]
+			: [],
+	);
+	return {
+		differ,
+		words: differ.length
+			? differ.map((each) => `${each.name} ${each.a} vs ${each.b}`).join(", ")
+			: "same on every criterion",
+	};
+}

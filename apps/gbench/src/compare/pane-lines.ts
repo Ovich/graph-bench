@@ -7,6 +7,7 @@ import {
 	type ComparisonNumbers,
 	type Count,
 	casesOutOf,
+	criteriaDiffering,
 	DECISION_WORDS,
 	type ExperimentComparisons,
 	FINDING_WORDS,
@@ -264,7 +265,7 @@ export function pairRows(
 				`  ${each.case}${lab && lab !== each.case ? ` (lab ${lab})` : ""}  ${each.won} W · ${each.lost} L · ${each.tied} T${each.apart === undefined ? "" : `  ${signedGrade(each.apart)}`}`,
 				...each.pairs.map(
 					(pair) =>
-						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade}`}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
+						`    compare:${detail.n}/${pair.n}  ${pair.of > 1 ? `${pair.nth} of ${pair.of}  ` : ""}${pair.result ?? "judging"}${pair.a.grade === undefined ? "" : `  ${pair.a.grade} vs ${pair.b.grade} (${criteriaDiffering(pair)?.words})`}${pair.calibration ? `  human: ${pair.calibration.result}` : ""}  ${side(pair, "a")} · ${side(pair, "b")}${pair.why ? `  ${pair.why}` : ""}`,
 				),
 			];
 		}),

@@ -86,7 +86,7 @@ test("show compare:N as the pane: verdict, decision and who, diff, both grades, 
 	]);
 	expect(pane).toMatch(/\n {2}c\dx {2}3 W · 0 L · 0 T {2}\+2\.0\n/);
 	expect(pane).toMatch(
-		/ {4}compare:2\/\d+ {2}\d of 3 {2}won {2}8 vs 6 {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d/,
+		/ {4}compare:2\/\d+ {2}\d of 3 {2}won {2}8 vs 6 \(clear 8 vs 6, answers them 8 vs 6\) {2}v1 call \d+ v:c\dx-2\/t:\d( reused)? · original call \d+ v:c\dx\/t:\d/,
 	);
 });
 

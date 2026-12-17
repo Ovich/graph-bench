@@ -11,6 +11,7 @@ import type {
 	Side,
 } from "@graph-bench/contracts";
 import {
+	criteriaDiffering,
 	type CasePairs,
 	caseResultOf,
 	pairsByCase,
@@ -497,10 +498,15 @@ function PairSection(props: {
 					<span>
 						sample {pair.nth}
 					</span>
-					{!open && pair.a.grade !== undefined && (
+					{pair.a.grade !== undefined && (
 						<span>
 							<b>{pair.a.grade}</b> vs <b>{pair.b.grade}</b>
 						</span>
+					)}
+					{pair.a.grade !== undefined && (
+						<small className="cp-crit" data-testid="pair-criteria">
+							{criteriaDiffering(pair)?.words}
+						</small>
 					)}
 				</button>
 			</div>
