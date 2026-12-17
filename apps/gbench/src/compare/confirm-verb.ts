@@ -81,7 +81,8 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 			`gbench confirm ${kept.address} --samples ${CONFIRM_SAMPLES}`,
 		]);
 	const confirmation = Experiment.confirmation(context, experiment, kept.key);
-	if (confirmation && confirmation.state !== "waiting")
+	const again = request.flags.again === true;
+	if (confirmation && confirmation.state !== "waiting" && !again)
 		return {
 			...answerOf(
 				context,
@@ -100,6 +101,24 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 	const against = Experiment.measuredFrom(context, experiment, kept.key);
 	const other = versions.get(against);
 	const sides = [kept, ...(other ? [other] : [])];
+	const head = `confirm ${kept.label} against ${other?.label ?? against}`;
+	// its own comparison, with the judges or read: run again, it says that comparison's result and draws nothing
+	if (confirmation?.open !== undefined && !again) {
+		const read = await compareVerb(context, {
+			...request,
+			verb: "compare",
+			args: sides.map((side) => side.address),
+			flags: {},
+		} as typeof request);
+		return {
+			...read,
+			text: [
+				...(reopenedText ? [reopenedText] : []),
+				`${head}: compare:${confirmation.open}`,
+				read.text,
+			].join("\n"),
+		} satisfies VerbAnswer;
+	}
 	const spent = Experiment.spent(context, experiment, kept.key, against);
 	const labs = casesNamed(experiment).flatMap((name) =>
 		labsOf(context.records, name),
@@ -129,7 +148,9 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 				return gbenchLine(
 					"resend",
 					...(tag ? ["--tag", tag] : [name]),
-					...(side.key === "original" ? [] : ["--version", side.address]),
+					// the original named too: without --version a tag sends each lab's current variant, not the original
+					"--version",
+					side.address,
 					"--n",
 					`${samples}`,
 				);
@@ -156,7 +177,14 @@ export const confirmVerb: VerbHandler<Records> = async (context, request) => {
 				].join("\n"),
 				[
 					...lines,
-					gbenchLine("confirm", kept.address, "--samples", `${samples}`),
+					gbenchLine(
+						"confirm",
+						kept.address,
+						"--samples",
+						`${samples}`,
+						// drawn on purpose again: the line after the draws compares them, though a comparison was made
+						...(again ? ["--again"] : []),
+					),
 				],
 				EXIT.done,
 			),

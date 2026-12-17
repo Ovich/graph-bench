@@ -437,8 +437,10 @@ const verbTable: VerbEntry[] = [
 			"gbench confirm v12 [--samples 5]   confirm a keep: new samples of it and of what it was kept over, on every case (tuning set and test set), then one blind comparison under the rubric and guardrails in force; it records, decides nothing",
 			"  missing samples: it gives the resend lines and their price, then run it again; an ended experiment that kept it reopens",
 			"  --samples <1-20>   a case, each side; else the mandate's (confirm.samples), else 5",
+			"  run again while its comparison is with the judges, or after: that comparison's result, nothing drawn",
+			"  --again   new samples and another comparison, though one was made",
 		].join("\n"),
-		flags: { samples: "text" },
+		flags: { samples: "text", again: "switch" },
 		answeredBy: "confirm",
 	},
 	{

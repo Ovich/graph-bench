@@ -3,7 +3,7 @@
 // line names it.
 import { afterEach, expect, test } from "bun:test";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { comparedBench, holds, judged } from "./compare-bench";
+import { comparedBench, filesOf, holds, judged } from "./compare-bench";
 import type { TagBench } from "./tag-unit-bench";
 
 const benches: TagBench[] = [];
@@ -76,6 +76,27 @@ test("confirm's next: lines run as printed: the test set's request of the kept v
 	const compared = await run(bench, confirmLine);
 	expect(compared.exit).not.toBe(EXIT.refused);
 	expect(compared.text).not.toContain("new samples a case on all");
+	// the judges read; the same line again prints the comparison's result, and draws nothing
+	judged(compared, holds("shorter"));
+	for (const rule of ["first", "again"]) {
+		const before = bench.total();
+		const result = await run(bench, confirmLine);
+		expect([rule, result.exit]).toEqual([rule, EXIT.done]);
+		expect(result.next.some((line) => line.startsWith("gbench resend"))).toBe(
+			false,
+		);
+		expect(result.text).not.toContain("new samples a case on all");
+		expect(bench.total()).toBe(before);
+	}
+	// only --again draws anew
+	const anew = await bench.confirm(["v1"], { samples: "2", again: true });
+	expect(anew.next.some((line) => line.startsWith("gbench resend"))).toBe(true);
+	for (const line of anew.next.slice(0, -1))
+		expect((await run(bench, line)).exit).toBe(EXIT.done);
+	expect(anew.next.at(-1)).toBe("gbench confirm v1 --samples 2 --again");
+	const second = await run(bench, anew.next.at(-1) as string);
+	expect(second.text).not.toContain("new samples a case on all");
+	expect(filesOf(second).length).toBeGreaterThan(0);
 }, 30_000);
 
 test("a version never sent on a lab is carried there from its edit; on other text, the reason says what to send", async () => {
@@ -94,6 +115,13 @@ test("a version never sent on a lab is carried there from its edit; on other tex
 		).toBe(2);
 	// a test lab whose system differs: v1's edit was made on other text
 	await bench.lab("h2x", "h", "what is asked", "another system");
-	const apart = await bench.resend({ tag: "h", version: "v1", n: "1", dry: true });
-	expect(apart.text).toContain("v1's edit of system[0].system.md was made on other text than h2x's (on c0x): send it from your code under its why 'shorter'");
+	const apart = await bench.resend({
+		tag: "h",
+		version: "v1",
+		n: "1",
+		dry: true,
+	});
+	expect(apart.text).toContain(
+		"v1's edit of system[0].system.md was made on other text than h2x's (on c0x): send it from your code under its why 'shorter'",
+	);
 });
