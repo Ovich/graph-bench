@@ -157,15 +157,6 @@ function JudgeLine(props: {
 							{whyIn(pair, names)}
 						</span>
 					</span>
-					{pair.calibration && (
-						<span className="cp-line cp-judge" data-testid="calibration-pick">
-							<span className="cp-who">you</span>
-							<span>
-								{pickOf(pair.calibration.result)}
-								{pair.calibration.why && `: ${pair.calibration.why}`}
-							</span>
-						</span>
-					)}
 				</>
 			}
 		>

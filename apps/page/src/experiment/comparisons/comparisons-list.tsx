@@ -14,7 +14,6 @@ import { countOf } from "../../lib/amount-words";
 import { momentOf, momentWordsOf } from "../../lib/local-time";
 import { Waits } from "../../lib/pulse";
 import type { IdeaRow } from "../idea-rows";
-import { isCalibrating, leftToCalibrate } from "./calibration";
 import { decidedWord, Earlier } from "./comparison-words";
 import {
 	type ComparisonRow,
@@ -135,7 +134,6 @@ function ComparisonCells(props: {
 }) {
 	const { held, comparison } = props;
 	const { n, at, a, b, kind, numbers, judges } = comparison;
-	const byHuman = isCalibrating(comparison);
 	return (
 		<>
 			<span className="c-id">{n}</span>
@@ -144,16 +142,11 @@ function ComparisonCells(props: {
 				{kind === "selfCheck" ? "itself" : numberOf(held, b)}
 			</span>
 			<span className={`c-verdict ${numbers ? toneOf(comparison) : "running"}`}>
-				{byHuman && <Waits />}
-				{byHuman
-					? leftToCalibrate(comparison)
-						? `correcting · ${leftToCalibrate(comparison)} left`
-						: "all picked: finish"
-					: !numbers
-						? "judging"
-						: kind === "selfCheck"
-							? "self-check"
-							: `${kind === "look" ? "pilot, " : ""}${evidenceWords(numbers.evidence ?? [], targetsOf(held, comparison)) || "judged"}`}
+				{!numbers
+					? "judging"
+					: kind === "selfCheck"
+						? "self-check"
+						: `${kind === "look" ? "pilot, " : ""}${evidenceWords(numbers.evidence ?? [], targetsOf(held, comparison)) || "judged"}`}
 			</span>
 			<span className="c-diff" />
 			<span className="c-share" />
@@ -165,9 +158,7 @@ function ComparisonCells(props: {
 				className="c-judges"
 				title={comparison.imported && importedWords(comparison.imported)}
 			>
-				{byHuman ? (
-					""
-				) : numbers ? (
+				{numbers ? (
 					judgesWordOf(comparison)
 				) : (
 					<span title={`since ${momentOf(at).time}`}>

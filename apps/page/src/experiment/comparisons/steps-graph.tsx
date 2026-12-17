@@ -10,7 +10,6 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Explained, Tip, type TipPlace, useTip } from "../../lib/explained";
 import { Waits } from "../../lib/pulse";
-import { isCalibrating } from "./calibration";
 import { VerdictWord } from "./comparison-words";
 import { nameOf, ORIGINAL, waitingOf } from "./comparisons-reading";
 import { useOpenRubric } from "./rubric-line";
@@ -55,13 +54,8 @@ interface GraphProps {
 export function StepsGraph(props: GraphProps) {
 	const { held, pointing } = props;
 	const openRubric = useOpenRubric();
-	// one a human judges keeps its place, and nothing of how it ended
 	const marked = held.comparisons
-		.filter(
-			(each) =>
-				each.kind !== "selfCheck" &&
-				(each.numbers?.grades || isCalibrating(each)),
-		)
+		.filter((each) => each.kind !== "selfCheck" && each.numbers?.grades)
 		.reverse();
 	const plots = held.rubrics
 		.map((rubric) => ({

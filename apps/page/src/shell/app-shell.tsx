@@ -249,7 +249,7 @@ export function AppShell() {
 				place.address && isLabPlace(place.address)
 					? place.address.comparison
 					: undefined;
-			if ((comparison && !comparison.calibrating) || needsRead(place))
+			if (comparison || needsRead(place))
 				followLink(keyInAddress() ?? "", place);
 			else restore(place);
 		},
@@ -266,7 +266,7 @@ export function AppShell() {
 			known?.address && isLabPlace(known.address)
 				? known.address.comparison
 				: undefined;
-		if (!known || (comparison && !comparison.calibrating) || needsRead(known))
+		if (!known || comparison || needsRead(known))
 			followLink(key, known, true).then(() => undefined);
 	});
 	// the bar says it until the page goes elsewhere

@@ -14,7 +14,6 @@ import { Explained } from "../../lib/explained";
 import { Moment } from "../idea-parts";
 import type { IdeaRow } from "../idea-rows";
 import { Baseline } from "./baseline";
-import { isCalibrating } from "./calibration";
 import { CalibrationWarning } from "./calibration-warning";
 import { Decided } from "./comparison-words";
 import { RowTip, shortJudge } from "./comparisons-list";
@@ -171,8 +170,7 @@ function StoodOf({
 	of: VersionKey;
 }) {
 	const { kind, numbers, a } = comparison;
-	if (!numbers)
-		return <i>{isCalibrating(comparison) ? "correcting" : "judging"}</i>;
+	if (!numbers) return <i>judging</i>;
 	if (kind === "look") return <i>pilot</i>;
 	if (numbers.verdict === "not certain" || !numbers.grades) return <i>n.s.</i>;
 	const isA = a !== of;

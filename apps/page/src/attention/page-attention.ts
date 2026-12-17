@@ -42,11 +42,10 @@ export interface LabPlace {
 		/** Opened as a case in its version's panel. */
 		case?: true;
 	};
-	/** A comparison, and the pair of it that is read, or a human judging it; with no experiment named, the comparison says whose it is. */
+	/** A comparison, and the pair of it that is read; with no experiment named, the comparison says whose it is. */
 	comparison?: {
 		n: number;
 		pair?: number;
-		calibrating?: true;
 		/** A reply, `v:<variant>/t:<n>`: the pair that read it is opened first. */
 		reads?: string;
 	};

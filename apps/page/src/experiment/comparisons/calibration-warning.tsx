@@ -1,24 +1,21 @@
-// While a human judges, the same answers can still be read elsewhere, beside their version's name: said where they stand.
+// While the person labels calibration pairs, the baseline's samples can still be read elsewhere, with what the judges
+// picked on them: said where they stand (criterion-verdicts#D4, D6).
 import type { ExperimentComparisons, VersionKey } from "@graph-bench/contracts";
-import { isCalibrating } from "./calibration";
 
-/** `versions`: whose answers stand here; warned of when they judge a comparison of all of them. */
+const BASELINE: VersionKey = "original";
+
+/** `versions`: whose answers stand here; warned of when one is the baseline the person labels. */
 export function CalibrationWarning(props: {
 	held: ExperimentComparisons;
 	versions: VersionKey[];
 }) {
 	const { held, versions } = props;
-	const isJudged = held.comparisons.some(
-		(each) =>
-			isCalibrating(each) &&
-			versions.every((key) => key === each.a || key === each.b),
-	);
-	if (!isJudged) return null;
+	if (held.calibration?.state !== "labelling" || !versions.includes(BASELINE))
+		return null;
 	return (
 		<p className="cp-differ" data-testid="calibrating-on-its-samples">
-			{versions.length > 1
-				? "you are correcting the judges on samples of these two versions: reading them here gives the sides away"
-				: "you are correcting the judges on samples of this version: reading them here gives the side away"}
+			you are labelling calibration pairs of the baseline: what the judges
+			picked here gives them away
 		</p>
 	);
 }

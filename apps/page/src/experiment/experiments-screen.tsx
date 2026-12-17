@@ -91,7 +91,6 @@ interface ExperimentPlace {
 	comparison?: {
 		n: number;
 		pair?: number;
-		calibrating?: true;
 		reads?: string;
 	};
 }
@@ -495,8 +494,6 @@ function OpenedExperiment(
 		setTab("comparisons");
 		goTo({ comparison: { n } });
 	};
-	const calibrate = (n: number) =>
-		goTo({ comparison: { n, calibrating: true } });
 	const open = (shown: Shown | undefined) => {
 		if (!shown) return goTo({});
 		if ("version" in shown) return openVersion(shown.version);
@@ -535,7 +532,7 @@ function OpenedExperiment(
 						choose={place.choose}
 						onHuman={
 							held &&
-							humanTargetOf(held, openComparison, calibrate, openRubric, () =>
+							humanTargetOf(held, openComparison, openRubric, () =>
 								goTo({ calibration: true }),
 							)
 						}
@@ -693,9 +690,6 @@ function OpenedExperiment(
 													checks={experiment.rubrics.at(-1)?.checks ?? []}
 													pair={place.comparison?.pair}
 													reads={place.comparison?.reads}
-													onCalibrate={() =>
-														place.comparison && calibrate(place.comparison.n)
-													}
 												/>
 											)
 										),
@@ -711,7 +705,6 @@ function OpenedExperiment(
 														experiment={experiment.id}
 														onVersion={openKey}
 														onComparison={openComparison}
-														onCalibrate={calibrate}
 													/>
 													<StepsGraph
 														held={held}
@@ -967,15 +960,10 @@ function ExperimentFacts(props: {
 function humanTargetOf(
 	held: ExperimentComparisons,
 	openComparison: (n: number) => void,
-	calibrate: (n: number) => void,
 	openRubric: (key: RubricKey) => void,
 	openCalibration: () => void,
 ): (() => void) | undefined {
 	if (held.calibration?.state === "labelling") return () => openCalibration();
-	const calibrating = held.comparisons.find(
-		(each) => each.calibration && !each.calibration.found,
-	);
-	if (calibrating) return () => calibrate(calibrating.n);
 	const n = waitingOf(held)[0]?.comparison;
 	if (n !== undefined) return () => openComparison(n);
 	if (held.rubricProposed) return () => openRubric("proposed");

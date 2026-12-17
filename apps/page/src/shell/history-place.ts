@@ -27,9 +27,6 @@ export function historyKeyOf(place: HistoryPlace): string {
 		return `${labScreenAddressOf(address)}/${address.comparison.reads}`;
 	if (address.calibration && address.experiment)
 		return `${address.experiment}/calibration`;
-	// which is judged, and nothing that tells its sides
-	if (address.comparison?.calibrating)
-		return `calibrate:${address.comparison.n}`;
 	// a version's says its experiment too: the variant alone does not
 	const { round } = address;
 	return round && address.experiment
@@ -61,14 +58,6 @@ export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 		};
 	const lab = /^lab:([^/]+)$/.exec(key)?.[1];
 	if (lab) return { address: { lab } };
-	const judged = /^(?:calibrate|judge):(\d+)$/.exec(key)?.[1];
-	if (judged)
-		return {
-			address: {
-				lab: "",
-				comparison: { n: Number(judged), calibrating: true },
-			},
-		};
 	const read = /^compare:(\d+)\/(v:[^/]+\/t:\d+)$/.exec(key);
 	if (read)
 		return {

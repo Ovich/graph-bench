@@ -25,12 +25,6 @@ import { Explained } from "../../lib/explained";
 import { isTextField } from "../../lib/text-field";
 import { usePaneSteps } from "../../lib/tool-page";
 import { labOfVariant } from "../idea-pane";
-import {
-	endCalibration,
-	isCalibrating,
-	leftToCalibrate,
-	sawPair,
-} from "./calibration";
 import { CalibrationWarning } from "./calibration-warning";
 import { Decided, VerdictWord } from "./comparison-words";
 import {
@@ -53,8 +47,6 @@ export function ComparisonPane(props: {
 	pair?: number;
 	/** A reply: the pair that read it is opened, and in sight. */
 	reads?: string;
-	/** A human judges it themselves, blind. */
-	onCalibrate: () => void;
 }) {
 	const { held, comparison } = props;
 	const { kind, numbers } = comparison;
@@ -69,15 +61,8 @@ export function ComparisonPane(props: {
 			data-testid="opened-comparison"
 			data-component="experiment-comparison"
 		>
-			{!isCalibrating(comparison) && (
-				<CalibrationWarning
-					held={held}
-					versions={[comparison.a, comparison.b]}
-				/>
-			)}
-			{isCalibrating(comparison) ? (
-				<StillCalibrating {...props} />
-			) : !numbers ? (
+			<CalibrationWarning held={held} versions={[comparison.a, comparison.b]} />
+			{!numbers ? (
 				<>
 					{kind !== "selfCheck" && <WhatChanged {...props} />}
 					<p className="cp-none">
@@ -100,10 +85,7 @@ export function ComparisonPane(props: {
 				</>
 			) : (
 				<>
-					<VerdictHead
-						{...{ held, comparison, numbers }}
-						onCalibrate={props.onCalibrate}
-					/>
+					<VerdictHead {...{ held, comparison, numbers }} />
 					{(decision || opinions.length > 0) && (
 						<div className="cp-decision">
 							{decision && <Decided decision={decision} under={comparison} />}
@@ -201,86 +183,6 @@ function WhatChanged(props: {
 	);
 }
 
-/** In place of all it found while a human calibrates: how many are left, and the way on or out. */
-function StillCalibrating(props: {
-	comparison: Comparison;
-	onCalibrate: () => void;
-}) {
-	const { comparison } = props;
-	const [problem, setProblem] = useState<string>();
-	const [isDropping, setDropping] = useState(false);
-	const left = leftToCalibrate(comparison);
-	const picked = comparison.calibration?.judged.count ?? 0;
-	// nothing to step through here
-	usePaneSteps("pair", -1, 0, () => undefined);
-	const end = async (how: "finish" | "giveUp") => {
-		// the bench then answers with all of it again
-		const answer = await endCalibration(comparison.n, how);
-		if ("problem" in answer) setProblem(answer.problem);
-	};
-	const goOn = left === 0 ? () => end("finish") : props.onCalibrate;
-	const onKey = useRef(goOn);
-	onKey.current = goOn;
-	useEffect(() => {
-		// Enter on the panel presses the way on
-		const press = (event: KeyboardEvent) => {
-			if (event.key !== "Enter" || isTextField(event.target)) return;
-			if ((event.target as HTMLElement).closest?.("button, a, summary")) return;
-			event.preventDefault();
-			onKey.current();
-		};
-		window.addEventListener("keydown", press);
-		return () => window.removeEventListener("keydown", press);
-	}, []);
-	return (
-		<div className="cp-card" data-testid="still-calibrating">
-			<h4>
-				Correcting the judges ·{" "}
-				{left
-					? `${left} of ${comparison.calibration?.judged.of ?? left} left`
-					: "all picked"}
-			</h4>
-			<p>The result stays hidden until you finish or give up.</p>
-			{problem && <p role="status">{problem}</p>}
-			<div className="cp-card-acts">
-				<button type="button" className="cp-primary" onClick={goOn}>
-					{left ? "go on correcting" : "finish, show the result"}
-				</button>
-				{left === 0 && (
-					<button
-						type="button"
-						className="cp-quiet"
-						onClick={props.onCalibrate}
-					>
-						look at them again
-					</button>
-				)}
-				<span className="cp-grow" />
-				{isDropping ? (
-					<span className="cp-drop">
-						drop {picked} {picked === 1 ? "pick" : "picks"}?{" "}
-						<button type="button" onClick={() => end("giveUp")}>
-							yes
-						</button>{" "}
-						·{" "}
-						<button type="button" onClick={() => setDropping(false)}>
-							no
-						</button>
-					</span>
-				) : (
-					<button
-						type="button"
-						className="cp-drop"
-						onClick={() => setDropping(true)}
-					>
-						give up, drop my picks
-					</button>
-				)}
-			</div>
-		</div>
-	);
-}
-
 export const ComparisonTitle = (props: {
 	held: ExperimentComparisons;
 	comparison: Comparison;
@@ -339,18 +241,12 @@ function SelfCheck(props: {
 
 // ── its pairs ────────────────────────────────────────────────────────────
 
-const CALIBRATION_DIFFERS = "you differ";
-/** How the judges' pick ended, or where the human picked otherwise. */
-type PairGroup = PairResult | typeof CALIBRATION_DIFFERS;
-/** No pick on the whole pair is a group of its own (criterion-verdicts#D2): only what is missing, or where the human differs. */
-const GROUPS: PairGroup[] = ["no pick", CALIBRATION_DIFFERS];
-const isIn = (
-	{ result, calibration }: ComparedPair,
-	group: PairGroup,
-): boolean =>
-	group === CALIBRATION_DIFFERS
-		? calibration !== undefined && calibration.result !== result
-		: result === group;
+/** How the judges' pick ended. */
+type PairGroup = PairResult;
+/** No pick on the whole pair is a group of its own (criterion-verdicts#D2): only what is missing. */
+const GROUPS: PairGroup[] = ["no pick"];
+const isIn = ({ result }: ComparedPair, group: PairGroup): boolean =>
+	result === group;
 
 interface PairsProps {
 	held: ExperimentComparisons;
@@ -358,7 +254,6 @@ interface PairsProps {
 	pair?: number;
 	/** A reply: the pair that read it is opened, and in sight. */
 	reads?: string;
-	onCalibrate: () => void;
 }
 function Pairs(props: PairsProps) {
 	const reading = useComparisonDetail(props.comparison);
@@ -639,9 +534,6 @@ function PairSection(props: {
 	useEffect(() => {
 		if (isGoneTo) root.current?.scrollIntoView({ block: "start" });
 	}, [isGoneTo]);
-	useEffect(() => {
-		if (open) sawPair(comparison.n, pair.n);
-	}, [open, comparison.n, pair.n]);
 	return (
 		<section
 			ref={root}

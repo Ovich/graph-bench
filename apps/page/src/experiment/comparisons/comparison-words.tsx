@@ -12,18 +12,11 @@ import {
 } from "@graph-bench/contracts";
 import { Pulse } from "../../lib/pulse";
 import { Moment } from "../idea-parts";
-import { calibrationWords, isCalibrating } from "./calibration";
 import { BEING_JUDGED } from "./comparisons-reading";
 import { evidenceWords } from "./criterion-evidence";
 
 export function VerdictWord(props: { comparison: Comparison }) {
 	const { kind, numbers } = props.comparison;
-	if (isCalibrating(props.comparison))
-		return (
-			<span className="cp-verdict running calibrating">
-				{calibrationWords(props.comparison)}
-			</span>
-		);
 	if (!numbers)
 		return (
 			<span className="cp-verdict running">

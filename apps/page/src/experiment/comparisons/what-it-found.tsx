@@ -27,14 +27,9 @@ interface Finished {
 }
 
 /** What it found, how far apart the two are, and the pairs it was read from. */
-export function VerdictHead({
-	held,
-	comparison,
-	numbers,
-	onCalibrate,
-}: Finished & { onCalibrate?: () => void }) {
+export function VerdictHead({ held, comparison, numbers }: Finished) {
 	const inForce = held.rubrics.at(-1)?.n;
-	const { kind, calibration, corrected } = comparison;
+	const { kind } = comparison;
 	const { grades } = numbers;
 	return (
 		<div className="cp-head" data-testid="verdict">
@@ -42,22 +37,6 @@ export function VerdictHead({
 				<Explained says={kind === "look" ? SAYS.look : SAYS.evidence}>
 					<VerdictWord comparison={comparison} />
 				</Explained>
-				{corrected?.untrusted && (
-					<small className="cp-untrusted" data-testid="untrusted">
-						judges not trusted on this rubric yet
-					</small>
-				)}
-				{/* beside the judges' picks: the human checks them, blind, in words a new reader follows (not a button off to the side) */}
-				{onCalibrate && !comparison.calibration && (
-					<button
-						type="button"
-						className="cp-calibrate"
-						title="judge these pairs yourself, blind: where the judge disagrees, the rubric is revised"
-						onClick={onCalibrate}
-					>
-						correct the judges
-					</button>
-				)}
 				{inForce !== undefined && comparison.rubric < inForce && (
 					<Explained says={SAYS.older}>
 						<small>under rubric {comparison.rubric}</small>
@@ -78,25 +57,6 @@ export function VerdictHead({
 							{" · "}
 							<Explained says={SAYS.consistency}>consistency</Explained>{" "}
 							{ofAll(numbers.consistency)}
-						</>
-					)}
-				</p>
-			)}
-			{(calibration?.found || corrected) && (
-				<p data-testid="calibration-found">
-					{calibration?.found && (
-						<>
-							your correction: {calibration.judged.count} pairs ·{" "}
-							{calibration.found.a} W · {calibration.found.b} L ·{" "}
-							{calibration.found.ties} T
-						</>
-					)}
-					{corrected && (
-						<>
-							{calibration?.found && " · "}judges agree{" "}
-							{corrected.agreement.count}/{corrected.agreement.of}
-							{corrected.before &&
-								` (${corrected.before.agreement.count}/${corrected.before.agreement.of} under rubric ${corrected.before.rubric})`}
 						</>
 					)}
 				</p>

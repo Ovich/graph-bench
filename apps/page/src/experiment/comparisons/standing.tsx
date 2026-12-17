@@ -34,7 +34,6 @@ export function Standing(props: {
 	experiment: string;
 	onVersion: (key: VersionKey) => void;
 	onComparison: (n: number) => void;
-	onCalibrate: (n: number) => void;
 }) {
 	const { held } = props;
 	const openRubric = useOpenRubric();
@@ -173,7 +172,6 @@ function Waiting(props: {
 	others: number;
 	onVersion: (key: VersionKey) => void;
 	onComparison: (n: number) => void;
-	onCalibrate: (n: number) => void;
 }) {
 	const { held, waiting, others } = props;
 	const compared = held.comparisons.find(
@@ -231,19 +229,6 @@ function Waiting(props: {
 					copy
 				</button>
 			</p>
-			{compared && !compared.calibration && (
-				<button
-					type="button"
-					className="cp-first-act"
-					onClick={(event) => {
-						// its own target in the card
-						event.stopPropagation();
-						props.onCalibrate(compared.n);
-					}}
-				>
-					calibrate
-				</button>
-			)}
 		</section>
 	);
 }
