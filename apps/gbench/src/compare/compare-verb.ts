@@ -94,6 +94,8 @@ interface Asked {
 	scriptsRubric?: {
 		checks?: readonly MandateCheck[];
 		words: string;
+		/** Its number: the last dry run's figures are kept under it. */
+		n: number;
 		of: ExperimentRecord;
 	};
 	/** `--checks-only` in a draft: the experiment whose samples the scripts read, from before this one. */
@@ -349,6 +351,7 @@ function askedOf(
 						words: proposed
 							? `rubric ${experiment.rubrics.length + 1}, proposed`
 							: `rubric ${experiment.rubrics.length}, in force`,
+						n: experiment.rubrics.length + (proposed ? 1 : 0),
 						of: experiment,
 					},
 				}
@@ -499,6 +502,7 @@ function draftChecksAsked(
 		scriptsRubric: {
 			...(rubric?.checks ? { checks: rubric.checks } : {}),
 			words: `rubric ${n} of exp:${draft.id} (draft)`,
+			n,
 			of: draft,
 		},
 		before: source.id,
@@ -1209,17 +1213,24 @@ function gateState(step: CheckStep, label: Record<"a" | "b", string>): string {
 /** The figures alone, kept on the rubric's experiment as its last dry run: the start page shows them on the cards. */
 function keepDryRun(
 	asked: Asked,
-	ran: { ran: { name: string; gate?: boolean }; step: CheckStep }[],
+	ran: {
+		ran: { name: string; script: string; gate?: boolean };
+		step: CheckStep;
+	}[],
 ): void {
-	const owner = asked.scriptsRubric?.of;
-	if (!owner) return;
+	const rubric = asked.scriptsRubric;
+	if (!rubric) return;
+	const owner = rubric.of;
 	const dryRun: DryRun = {
 		at: new Date().toISOString(),
+		rubric: rubric.n,
 		// short names for the cards: v7, original
 		a: asked.a.address,
 		b: asked.b.address,
 		checks: ran.map(({ ran, step }) => ({
 			name: ran.name,
+			script: ran.script,
+			...(ran.gate ? { isGate: true as const } : {}),
 			a: { count: step.a.count, of: step.a.of },
 			b: { count: step.b.count, of: step.b.of },
 			...(ran.gate ? { gate: gateOf(step) } : {}),

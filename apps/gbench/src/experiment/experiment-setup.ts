@@ -10,6 +10,7 @@ import {
 	type InvolveMode,
 	involveWordsOf,
 	type Mandate,
+	type MandateCheck,
 	type MandateRubric,
 	type SetupPart,
 	type SetupStep,
@@ -374,8 +375,17 @@ const wholeOf = (
 			: {};
 	};
 	const dry = experiment.mandate.dryRun;
-	const dryRunOf = (name: string) => {
-		const ran = dry?.checks.find((each) => each.name === name);
+	// figures from a run under this rubric and this very check: a changed check, or another rubric, shows none
+	const dryRunOf = (check: MandateCheck) => {
+		const ran =
+			dry?.rubric === experiment.rubrics.length
+				? dry.checks.find(
+						(each) =>
+							each.name === check.name &&
+							each.script === check.script &&
+							Boolean(each.isGate) === Boolean(check.gate),
+					)
+				: undefined;
 		return dry && ran
 			? {
 					dryRun: {
@@ -390,11 +400,17 @@ const wholeOf = (
 		criteria: criteriaOf(rubric),
 		checks: (rubric.checks ?? [])
 			.filter((each) => each.by === "script")
-			.map(({ name, passesWhen, gate, script }) => ({
-				name,
-				passesWhen,
-				...(gate ? { gate } : {}),
-				...(script ? { script, ...baselineOf(name), ...dryRunOf(name) } : {}),
+			.map((check) => ({
+				name: check.name,
+				passesWhen: check.passesWhen,
+				...(check.gate ? { gate: check.gate } : {}),
+				...(check.script
+					? {
+							script: check.script,
+							...baselineOf(check.name),
+							...dryRunOf(check),
+						}
+					: {}),
 			})),
 		...(rubric.judge ? { judge: rubric.judge } : {}),
 	};

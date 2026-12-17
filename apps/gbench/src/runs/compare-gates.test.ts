@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { experimentVerb } from "../experiment";
+import { setupOf } from "../experiment/experiment-setup";
 import { comparedBench, holds, judged, RUBRIC } from "./compare-bench";
 import type { TagBench } from "./tag-unit-bench";
 
@@ -126,11 +127,27 @@ test("--checks-only in a draft: the scripts read the samples its cases already h
 	expect(draft?.mandate.dryRun?.checks).toEqual([
 		{
 			name: "short",
+			script: "words -3",
+			isGate: true,
 			a: { count: 0, of: 12 },
 			b: { count: 12, of: 12 },
 			gate: "broken",
 		},
 	]);
+	const card = () =>
+		setupOf(
+			bench.context as unknown as Parameters<typeof setupOf>[0],
+			bench.context.records.experiments.get(2)!,
+		).rubric?.checks.find((each) => each.name === "short");
+	expect(card()?.dryRun?.gate).toBe("broken");
+	// the check changed: its old figures no longer show on its card
+	const changed = JSON.stringify({
+		judged: [{ name: "clear", asks: "Is it clear?" }],
+		checks: [{ ...SHORT, script: "words -5", gate: true }],
+	});
+	await verb([], { rubric: "r.json", why: "longer" }, changed);
+	expect(card()?.script).toBe("words -5");
+	expect(card()?.dryRun).toBeUndefined();
 });
 
 test("--replies naming no reader and no file: refused with both paths tried", async () => {

@@ -1292,10 +1292,15 @@ export interface Mandate {
 /** The last dry run's figures: `a` and `b` as the versions were named, a gate's state beside its counts. */
 export interface DryRun {
 	at: string;
+	/** The rubric's number it ran under: a card shows the figures only while that rubric is the one shown. */
+	rubric: number;
 	a: string;
 	b: string;
 	checks: {
 		name: string;
+		/** The check as it ran, script with its argument and whether it gated: a changed check shows no figures. */
+		script: string;
+		isGate?: true;
 		a: { count: number; of: number };
 		b: { count: number; of: number };
 		gate?: "holds" | "broken" | "not checked";
