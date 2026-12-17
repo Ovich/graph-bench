@@ -20,7 +20,6 @@ import type {
 import {
 	ANSWER_HINT,
 	ASK_HINT,
-	BUDGET_SUGGESTED,
 	HELP_LINE,
 	WAIT_LINE,
 } from "./consts";
@@ -56,16 +55,16 @@ export type ExperimentVerbContext = ExperimentContext & {
 
 /** The setup file's format and the habit, printed by `gbench experiment --help` (D10, D20). */
 export const MANDATE_EXAMPLE = [
-	"example: gbench experiment 'Can the report be shorter, every fact kept?' --setup setup.json",
+	"example: gbench experiment 'Can the report be shorter, every fact kept?' --cases tag:<dev> --held tag:<held> --why '<one line>'",
 	"a setup, from a file or stdin (--setup <file|->), every part or some; re-sent whole, each part it names replaced:",
-	'  { "baseline": "report-lab" | "tag:<tag>" | "v:<variant>", "cases": { "count": 6, "held": 2, "source": "..." },',
+	'  { "cases": { "of": "tag:<tag>" | "<lab>", "held": "tag:<tag>", "source": "<where they come from>" },',
 	'    "rubric": { "judged": [{ "name": "facts", "asks": "Is every fact of the case there?" }],',
 	'                "checks": [{ "name": "length", "passes_when": "under 120 words" }], "judge": "judges/editor.md" },',
 	'    "budget": 0.5, "involve": "every 2 rounds", "why": "<one line>", "whys": { "<part>": "<one line>" } }',
 	'  optional: read (default ["response.content[0].text"]), peers [{ name, looks_for }], self_check: false (the person waived it)',
 	"  rubric: at most 5 judged criteria, graded 1 to 10, each asked of one reply read alone; any number of checks by a script; 2 or more in all",
 	"  involve: together | at-end | every <n> rounds | every $<x> | on [keep, out-of-mandate, against-good, budget <share>]",
-	`  the AI bench's habit, a suggestion: 3 samples a wording, 5 wordings, $${BUDGET_SUGGESTED}`,
+	"  cases: 20 or more, held ones optional; the baseline, drawn after the yes: 3 samples of each case's current request, the held-out ones left out",
 	"--agreed, and gbench human --answer: the human's own words, as they said them; the bench cannot know they are theirs",
 ].join("\n");
 
