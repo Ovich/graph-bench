@@ -87,13 +87,11 @@ interface Scenes {
 				judge?: number;
 				better?: Side | "tie";
 				grades?: Record<Side, Record<string, number>>;
-				/** A single grader's grade of each side, by criterion: each reply graded alone. */
-				own?: Record<Side, Record<string, number>>;
 				why?: string;
 				/** By criterion, the pairwise judge's pick and why. */
 				criteria?: PairRecord["criteria"];
-				/** By side and criterion, the single grader's grade and flags. */
-				own?: PairRecord["own"];
+				/** By side and criterion, the single grader's grade (a number: a grade, no flag) or grade and flags; each reply graded alone. */
+				own?: Record<Side, Record<string, number | OwnGrade>>;
 			}[];
 			/** A self-check's outcome, as compare records it. */
 			selfCheck?: "passed" | "failed";
@@ -415,7 +413,6 @@ for (const [at, scene] of scenes.experiments.entries()) {
 				...(pair.own ? { own: ownGradesOf(pair.own) } : {}),
 				...(pair.why ? { why: pair.why } : {}),
 				...(pair.criteria ? { criteria: pair.criteria } : {}),
-				...(pair.own ? { own: pair.own } : {}),
 			})),
 			() => ({
 				kind: held.kind,
@@ -547,13 +544,17 @@ for (const lab of scenes.labs ?? []) {
 }
 console.log(`written for ${folder}, under ${home}`);
 
-/** A scene's single grades, as a single grader's answers are kept: a grade each, no flag. */
+type OwnGrade = NonNullable<PairRecord["own"]>[Side][string];
+/** A scene's single grades, as a single grader's answers are kept: a bare number is a grade with no flag. */
 function ownGradesOf(
-	own: Record<Side, Record<string, number>>,
-): Record<Side, Record<string, { grade: number }>> {
+	own: Record<Side, Record<string, number | OwnGrade>>,
+): NonNullable<PairRecord["own"]> {
 	const graded = (side: Side) =>
 		Object.fromEntries(
-			Object.entries(own[side]).map(([name, grade]) => [name, { grade }]),
+			Object.entries(own[side]).map(([name, grade]) => [
+				name,
+				typeof grade === "number" ? { grade } : grade,
+			]),
 		);
 	return { a: graded("a"), b: graded("b") };
 }
